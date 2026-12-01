@@ -1,0 +1,34 @@
+# F-LAUNCH-10 (the screen only): the real launcher follows the Look. Names under icons is switched off and on (the line 'Talk to the AI' under CHAT is on one of the two screens), and the launcher layout is cycled three times: one layout shows page buttons, the last is the paged layout again with eight icons.
+timeout: 360
+--- ui
+home
+settings Appearance
+key i
+home
+key 2
+snap
+settings Appearance
+key i
+home
+key 2
+snap
+settings Appearance
+key y
+home
+key 2
+buttons
+settings Appearance
+key y
+home
+key 2
+buttons
+settings Appearance
+key y
+home
+key 2
+buttons
+--- expect
+times ^Talk to the AI$ 1
+must ^Ask your files$
+times ^BUTTONS: .*; page 1 ; page 2 ; previous page ; next page 1
+times ^BUTTONS: .*; TALES ; VOICE ; LAB ; LEARN ; go to The machine 2

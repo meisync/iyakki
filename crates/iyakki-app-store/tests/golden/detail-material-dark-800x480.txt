@@ -1,0 +1,49 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 34.25 12.5 15 d0bcffff bold Back
+hit 20 8 63.3 24 1 button Back
+text 91.3 8.525 17 e6e0e9ff bold Folder%20tidy
+hit 91.3 8 688.7 24 0 text Folder%20tidy
+clip 20 40 760 420
+rrect 20 40 89.399994 24 12 d0bcffff
+text 34.25 44.5 15 000000ff bold Install
+hit 20 40 89.399994 24 7 button Install
+text 127.649994 44.5 15 d0bcffff bold Rename
+hit 113.399994 40 80.7 24 51 button Rename
+text 212.34999 44.5 15 d0bcffff bold Tags
+hit 198.09999 40 63.3 24 52 button Tags
+text 279.65 44.5 15 d0bcffff bold Group
+hit 265.4 40 72 24 53 button Group
+text 355.65 44.5 15 d0bcffff bold Check%20for%20news
+hit 341.4 40 150.29999 24 2 button Check%20for%20news
+text 20 72 13 8fd6a0ff bold Verified
+text 80.32 72 13 cac4d0ff bold %20%20Available
+text 163.26 72 13 cac4d0ff bold %20%20Free%20%C2%B7%201.2.0
+text 20 95.55 14 e6e0e9ff regular Sorts%20a%20messy%20folder
+text 20 130.45001 12 d0bcffff bold WHAT%20IT%20CAN%20DO
+rrect 20 155.1 6 6 3 f0c068ff
+text 34 148.65001 14 f0c068ff regular Read%20files%20you%20choose
+rrect 20 174.00002 6 6 3 f0c068ff
+text 34 167.55002 14 f0c068ff regular Run%20a%20program%20on%20this%20computer
+text 20 186.45001 13 cac4d0ff regular This%20is%20what%20the%20catalog%20says.%20The%20install%20review%20reads%20the%20package%20itself%20and%20shows%20what%20it%20really%20asks
+text 20 204.00002 13 cac4d0ff regular for.
+text 20 231.55002 12 d0bcffff bold WHAT%27S%20NEW
+text 20 249.75002 14 cac4d0ff regular Faster%20scans%20of%20large%20folders.
+text 20 278.65002 12 d0bcffff bold DETAILS
+text 20 296.85 14 cac4d0ff regular Type%3A%20Tool
+text 20 315.75 14 cac4d0ff regular Licence%3A%20Apache-2.0
+text 20 334.65 14 cac4d0ff regular Size%3A%2012%20KB
+text 20 353.55 14 cac4d0ff regular Publisher%3A%20Acme%20Labs
+text 20 372.44998 14 cac4d0ff regular Catalog%3A%20Main%20catalog
+text 20 401.34998 12 d0bcffff bold YOURS
+text 20 419.55 14 cac4d0ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you%20see
+text 20 438.44998 14 cac4d0ff regular them.
+text 20 467.34998 12 d0bcffff bold YOUR%20RATING
+text 34.25 490.05 15 d0bcffff bold 1%20star
+text 118.95 490.05 15 d0bcffff bold 2%20stars
+text 212.34999 490.05 15 d0bcffff bold 3%20stars
+text 305.75 490.05 15 d0bcffff bold 4%20stars
+text 399.15 490.05 15 d0bcffff bold 5%20stars
+text 492.55 490.05 15 d0bcffff bold Comment
+text 20 515.55 13 cac4d0ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip

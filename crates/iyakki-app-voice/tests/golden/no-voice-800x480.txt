@@ -1,0 +1,50 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Read%20aloud
+hit 20 8 760 22.95 0 text Read%20aloud
+clip 20 38.95 760 421.05
+rrect 20 38.95 760 53.8 8 1f222bff
+text 28 46.95 14 f0c068ff regular No%20reading%20voice%20is%20set%20up.%20Kokoro%20is%20a%20natural%20English%20voice%20that%20runs%20on%20this%20computer%3B%20Store%2C
+text 28 65.85 14 f0c068ff regular then%20Setup%2C%20sets%20it%20up.%20Voice%20settings%20are%20in%20Settings.
+rrect 20 100.75 98.6 24 8 1c1f28ff
+text 34.5 105.25 15 eaedf4ff bold No%20voice
+hit 20 100.75 98.6 24.000004 6 button No%20voice
+text 20 130.75 14 eaedf4ff regular Speed%201.00x
+rrect 20 153.65001 81.2 24 8 1c1f28ff
+text 34.5 158.15001 15 eaedf4ff bold Slower
+hit 20 153.65001 81.2 24.000008 7 button Slower
+rrect 105.2 153.65001 81.2 24 8 1c1f28ff
+text 119.7 158.15001 15 eaedf4ff bold Faster
+hit 105.2 153.65001 81.2 24.000008 8 button Faster
+rrect 20 185.65001 760 133.4 6 11131aff
+outline 20 185.65001 760 133.4 6 2 46e1ffff
+clip 21 186.65001 758 131.4
+text 30 195.65001 14 9ea5b7ff regular Paste%20or%20type%20the%20text%20to%20read%20aloud
+rect 30 195.65001 2 18.9 46e1ffff
+endclip
+hit 20 185.65001 760 133.4 160 field Text%20to%20read%20aloud
+rrect 20 327.05002 63.8 24 8 15171fff
+text 34.5 331.55002 15 9ea5b7ff bold Read
+hit 20 327.05002 63.8 24 1 button Read
+rrect 87.8 327.05002 150.79999 24 8 15171fff
+text 102.3 331.55002 15 9ea5b7ff bold Read%20selection
+hit 87.8 327.05002 150.79999 24 2 button Read%20selection
+rrect 242.59999 327.05002 63.8 24 8 15171fff
+text 257.09998 331.55002 15 9ea5b7ff bold Stop
+hit 242.59999 327.05002 63.8 24 4 button Stop
+rrect 310.4 327.05002 176.9 24 8 15171fff
+text 324.9 331.55002 15 9ea5b7ff bold Previous%20sentence
+hit 310.4 327.05002 176.9 24 11 button Previous%20sentence
+rrect 491.3 327.05002 142.1 24 8 15171fff
+text 505.8 331.55002 15 9ea5b7ff bold Next%20sentence
+hit 491.3 327.05002 142.1 24 12 button Next%20sentence
+rrect 637.4 327.05002 72.5 24 8 15171fff
+text 651.9 331.55002 15 9ea5b7ff bold Clear
+hit 637.4 327.05002 72.5 24 5 button Clear
+rrect 20 355.05002 107.299995 24 8 1c1f28ff
+text 34.5 359.55002 15 eaedf4ff bold Open%20file
+hit 20 355.05002 107.299995 24 13 button Open%20file
+rrect 131.29999 355.05002 72.5 24 8 1c1f28ff
+text 145.79999 359.55002 15 eaedf4ff bold Paste
+hit 131.29999 355.05002 72.5 24 14 button Paste
+endclip

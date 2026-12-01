@@ -1,0 +1,48 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+clip 12 88.8 336 639.2
+text 12 88.8 12 f0c068ff regular Critical%20path%20%283%20rows%29%3A%20F-APP-03%20-%3E%20F-APP-05%20-%3E%20F%E2%80%A6
+text 12 105.600006 12 74d6a0ff regular Ready%20now%3A%20F-APP-03%2C%20F-APP-04%2C%20F-APP-09
+line 117 172.4 117 188.4 1 acb2c2ff
+line 117 230.40001 117 246.40001 2 f0c068ff
+line 117 288.40002 117 304.40002 2 f0c068ff
+rrect 12 130.4 210 42 10 0c0e13ff
+outline 12 130.4 210 42 10 1 acb2c2ff
+text 16 132.4 12 acb2c2ff bold F-APP-01
+text 16 149.2 12 eaedf4ff regular Sign%20in%20with%20a%20password
+hit 12 130.4 210 42 1600 button F-APP-01%20done
+rrect 12 188.4 210 42 10 0c0e13ff
+outline 12 188.4 210 42 10 2 f0c068ff
+text 16 190.4 12 74d6a0ff bold F-APP-03
+text 16 207.2 12 eaedf4ff regular Share%20a%20folder%20with%20another%20p%E2%80%A6
+hit 12 188.4 210 42 1602 button F-APP-03%20ready
+rrect 12 246.40001 210 42 10 0c0e13ff
+outline 12 246.40001 210 42 10 2 f0c068ff
+text 16 248.40001 12 7ca4f6ff bold F-APP-05
+text 16 265.2 12 eaedf4ff regular Print%20a%20page
+hit 12 246.40001 210 42 1604 button F-APP-05%20waiting%20on%20F-APP-03
+rrect 12 304.40002 210 42 10 0c0e13ff
+outline 12 304.40002 210 42 10 2 f0c068ff
+text 16 306.40002 12 7ca4f6ff bold F-APP-06
+text 16 323.2 12 eaedf4ff regular Export%20the%20calendar
+hit 12 304.40002 210 42 1605 button F-APP-06%20waiting%20on%20F-APP-05
+endclip

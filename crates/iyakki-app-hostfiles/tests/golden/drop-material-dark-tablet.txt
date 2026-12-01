@@ -1,0 +1,61 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 20 e6e0e9ff bold Host%20files
+shadow 20 43 760 389.5 16 6 0000005a
+rrect 20 43 760 389.5 12 2b2930ff
+rrect 28 51 744 24 8 211f26ff
+rrect 28 51 744 24 8 e6e0e91e
+outline 28 51 744 24 8 2 d0bcffff
+text 58.5 55.5 15 e6e0e9ff regular Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+hit 28 51 744 24 3008 item Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+rrect 28 79 744 24 8 211f26ff
+text 58.5 83.5 15 e6e0e9ff regular Share%20a%20folder%20of%20your%20computer%E2%80%A6
+hit 28 79 744 24 3009 item Share%20a%20folder%20of%20your%20computer%E2%80%A6
+text 28 410.5 12 b0abb8ff regular 2%20of%202
+text 36 448.75 15 d0bcffff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close
+rect 0 0 800 480 0a090caa
+shadow 100 198 600 84 16 6 0000005a
+rrect 100 198 600 84 12 211f26ff
+outline 100 198 600 84 16 2 d0bcffff
+rect 112 204 15 0.5 d0bcffff
+rect 112 275.5 15 0.5 d0bcffff
+rect 142 204 15 0.5 d0bcffff
+rect 142 275.5 15 0.5 d0bcffff
+rect 172 204 15 0.5 d0bcffff
+rect 172 275.5 15 0.5 d0bcffff
+rect 202 204 15 0.5 d0bcffff
+rect 202 275.5 15 0.5 d0bcffff
+rect 232 204 15 0.5 d0bcffff
+rect 232 275.5 15 0.5 d0bcffff
+rect 262 204 15 0.5 d0bcffff
+rect 262 275.5 15 0.5 d0bcffff
+rect 292 204 15 0.5 d0bcffff
+rect 292 275.5 15 0.5 d0bcffff
+rect 322 204 15 0.5 d0bcffff
+rect 322 275.5 15 0.5 d0bcffff
+rect 352 204 15 0.5 d0bcffff
+rect 352 275.5 15 0.5 d0bcffff
+rect 382 204 15 0.5 d0bcffff
+rect 382 275.5 15 0.5 d0bcffff
+rect 412 204 15 0.5 d0bcffff
+rect 412 275.5 15 0.5 d0bcffff
+rect 442 204 15 0.5 d0bcffff
+rect 442 275.5 15 0.5 d0bcffff
+rect 472 204 15 0.5 d0bcffff
+rect 472 275.5 15 0.5 d0bcffff
+rect 502 204 15 0.5 d0bcffff
+rect 502 275.5 15 0.5 d0bcffff
+rect 532 204 15 0.5 d0bcffff
+rect 532 275.5 15 0.5 d0bcffff
+rect 562 204 15 0.5 d0bcffff
+rect 562 275.5 15 0.5 d0bcffff
+rect 592 204 15 0.5 d0bcffff
+rect 592 275.5 15 0.5 d0bcffff
+rect 622 204 15 0.5 d0bcffff
+rect 622 275.5 15 0.5 d0bcffff
+rect 652 204 15 0.5 d0bcffff
+rect 652 275.5 15 0.5 d0bcffff
+text 241.66 210 14 e6e0e9ff bold Drop%20to%20import%20into%20your%20Uploads%20folder
+text 135.44998 234.9 13 cac4d0ff regular Copied%20into%20your%20account%3B%20nothing%20on%20the%20computer%20changes.%20A%20folder%20can%20be
+text 310.625 252.45 13 cac4d0ff regular linked%20read-only%20instead.

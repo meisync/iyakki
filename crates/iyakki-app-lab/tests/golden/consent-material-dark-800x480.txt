@@ -1,0 +1,77 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+rect 20 34.5 84.899994 0.5 49454fff
+rrect 24 33.5 76.899994 1.5 0.75 d0bcffff
+text 31.999998 14 15 d0bcffff bold Picture
+hit 20 8 84.899994 27 100 tab Picture
+rect 108.899994 34.5 76.2 0.5 49454fff
+text 120.899994 14 15 cac4d0ff bold Vision
+hit 108.899994 8 76.2 27 101 tab Vision
+rect 189.09999 34.5 67.5 0.5 49454fff
+text 201.09999 14 15 cac4d0ff bold Video
+hit 189.09999 8 67.5 27 102 tab Video
+clip 20 43 760 417
+text 20 43 13 cac4d0ff regular Runs%20on%20cloud%20%28remote%2C%20the%20internet%29
+rrect 20 64.55 760 76.7 8 36343bff
+rect 28 139.25 744 2 d0bcffff
+clip 21 65.55 758 74.7
+text 30 74.55 14 e6e0e9ff regular a%20red%20barn
+rect 107 74.55 1 18.9 d0bcffff
+endclip
+hit 20 64.55 760 76.7 200 field What%20the%20picture%20should%20show
+text 34.25 153.75 15 d0bcffff bold watercolor
+hit 20 149.25 115.5 24 300 button watercolor
+text 153.75 153.75 15 d0bcffff bold photo
+hit 139.5 149.25 72 24 301 button photo
+text 229.75 153.75 15 d0bcffff bold cinematic
+hit 215.5 149.25 106.799995 24 302 button cinematic
+text 340.55 153.75 15 d0bcffff bold anime
+hit 326.3 149.25 72 24 303 button anime
+text 416.55 153.75 15 d0bcffff bold pencil
+hit 402.3 149.25 80.7 24 304 button pencil
+rrect 20 181.25 98.1 24 12 d0bcffff
+text 34.25 185.75 15 000000ff bold Generate
+hit 20 181.25 98.1 24 1 button Generate
+text 136.35 185.75 15 b0abb8ff bold Stop
+hit 122.1 181.25 63.3 24 2 button Stop
+text 203.65 185.75 15 d0bcffff bold Model%3A%20image-1%20on%20cloud
+hit 189.4 181.25 228.59999 24 3 button Model%3A%20image-1%20on%20cloud
+text 436.25 185.75 15 d0bcffff bold Options%3A%20512x512
+hit 422 181.25 167.7 24 4 button Options%3A%20512x512
+text 607.95 185.75 15 b0abb8ff bold Save%20picture
+hit 593.7 181.25 132.9 24 5 button Save%20picture
+text 34.25 213.75 15 d0bcffff bold Read%20model%20lists
+hit 20 209.25 167.7 24 6 button Read%20model%20lists
+text 20 241.25 14 cac4d0ff regular The%20picture%20will%20be%20here.%20Describe%20it%20above%20and%20press%20Generate.
+text 34.25 272.65 15 d0bcffff bold Compare%20with%3A%20none
+hit 20 268.15 185.09999 24 1000 button Compare%20with%3A%20none
+text 223.34999 272.65 15 b0abb8ff bold Reuse%20seed
+hit 209.09999 268.15 115.5 24 1001 button Reuse%20seed
+text 342.84998 272.65 15 d0bcffff bold New%20seed
+hit 328.59998 268.15 98.1 24 1002 button New%20seed
+text 444.94998 272.65 15 d0bcffff bold Copy%20words
+hit 430.69998 268.15 115.5 24 1003 button Copy%20words
+text 20 300.15 15 cac4d0ff bold Log
+hit 20 300.15 760 20.25 0 text Log
+text 20 324.4 13 cac4d0ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%203189073388%20HTTP%20200%201.2%20s
+text 34.25 350.44998 15 d0bcffff bold Copy%20log
+hit 20 345.94998 98.1 24 1005 button Copy%20log
+text 136.35 350.44998 15 d0bcffff bold Clear%20log
+hit 122.1 345.94998 106.799995 24 1006 button Clear%20log
+endclip
+rect 0 0 800 480 0a090c82
+hit 0 0 800 480 140 button Behind%20the%20dialog
+shadow 205 166.65 390 146.7 16 6 0000005a
+rrect 205 166.65 390 146.7 28 2b2930ff
+text 217 178.65 20 e6e0e9ff bold Send%20this%20to%20another%20computer%3F
+clip 217 211.65 366 56.699997
+text 217 211.65 14 cac4d0ff regular The%20words%20you%20typed%20will%20be%20sent%20to%20cloud%20%28the
+text 217 230.54999 14 cac4d0ff regular internet%29.%20Nothing%20is%20sent%20until%20you%20say%20yes%3B
+text 217 249.45 14 cac4d0ff regular the%20yes%20is%20kept%20for%20this%20session%20only.
+endclip
+text 415.9 280.34998 15 d0bcffff bold Cancel
+hit 397 274.34998 90 27 141 button Cancel
+rrect 493 274.34998 90 27 13.5 d0bcffff
+text 520.6 280.34998 15 000000ff bold Send
+hit 493 274.34998 90 27 142 button Send
+outline 493 274.34998 90 27 12 2 d0bcffff

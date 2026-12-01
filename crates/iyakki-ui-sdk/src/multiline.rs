@@ -1,0 +1,848 @@
+//! `MultiLine`: a multi-line text input (F-SDK-601) for a chat composer or a notes field. Lines wrap at the width, a caret, a selection (shift and
+//! arrows, Ctrl+A, a long press picks a word), the box grows from [`MIN_ROWS`] lines to [`MAX_ROWS`] and then scrolls (wheel, keys, a finger), typing
+//! and pasting stop at a maximum number of characters and a notice with the counts says what was left out.
+//!
+//! ```text
+//! let mut t = MultiLine::new(710, "Message");  t.set("a prefill");  t.enter = EnterMode::Send;
+//! event(ev):   match t.event(&ev) { Outcome::Submit(text) => { send(text); t.clear() }, Outcome::Copy(s) | Outcome::Cut(s) => clipboard(s),
+//!                                   Outcome::PasteWanted => ask the host for the clipboard and give it back as `UiEvent::Text`, _ => {} }
+//! wants_keyboard(): t.wants_keyboard()      // true while the box has the focus (a tap on it, or `t.set_focus(true)`)
+//! view:        let h = t.height(c, &metrics, w);  t.draw(c, th, &metrics, Rect::new(x, y, w, h))
+//! ```
+//!
+//! Keys: Enter sends and Shift+Enter makes a new line ([`EnterMode::Send`]), or Enter makes a new line and Ctrl+Enter or Shift+Enter sends
+//! ([`EnterMode::Newline`]); the app chooses. Shift and Ctrl+Shift only reach an app that says `UiApp::wants_all_keys`. Arrows, Home and End work on
+//! the wrapped lines; Ctrl+Left and Ctrl+Right jump a word; Ctrl+A selects all; Ctrl+C and Ctrl+X give the selection back to the app
+//! ([`Outcome::Copy`], [`Outcome::Cut`]); Ctrl+V says [`Outcome::PasteWanted`] (the text arrives as `UiEvent::Text`, as typed text and an input
+//! method's text do). Tab and Esc are left to the app. The box is one field for the screen reader, named by `label`, holding the text.
+
+use std::collections::HashMap;
+
+use crate::canvas::{Canvas, Hit, Role, TextStyle};
+use crate::event::{Gesture, Mods, UiEvent, UiKey};
+use crate::geom::Rect;
+use crate::size::{Metrics, TypeRole};
+use crate::theme::Theme;
+use crate::tokens::{Line, Space};
+use crate::widgets;
+
+/// The most characters of one message that can be typed or pasted unless the app says otherwise.
+pub const DEFAULT_MAX: usize = 20_000;
+/// Lines the box shows when it is empty, and the most it grows to before it scrolls.
+pub const MIN_ROWS: usize = 3;
+pub const MAX_ROWS: usize = 10;
+/// Heartbeats for one half of the caret's blink (the host beats about 30 times a second).
+const BLINK_TICKS: u32 = 15;
+/// The longest text the screen reader is given as the field's value.
+const A11Y_VALUE: usize = 2000;
+const A_BOX: u32 = 0;
+/// How many action numbers a multi-line input uses from its base.
+pub const ACTIONS: u32 = 4;
+
+/// What Enter does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnterMode {
+    /// Enter sends, Shift+Enter makes a new line (a chat).
+    Send,
+    /// Enter makes a new line, Ctrl+Enter and Shift+Enter send (a notes field).
+    Newline,
+}
+
+/// What an event meant for the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// Not the box's: the app handles it (Tab, Esc, a key of its own, an event that is not for the box).
+    Ignored,
+    /// Used, and nothing changed the text (a caret move, a scroll, a focus).
+    Used,
+    /// The text changed.
+    Edited,
+    /// The person asked to send this text (it is still in the box until the app calls [`MultiLine::clear`]).
+    Submit(String),
+    /// Ctrl+C: put this on the clipboard.
+    Copy(String),
+    /// Ctrl+X: put this on the clipboard (it is already out of the box).
+    Cut(String),
+    /// Ctrl+V: give the clipboard's text back as `UiEvent::Text`.
+    PasteWanted,
+}
+
+pub struct MultiLine {
+    base: u32,
+    /// The name the screen reader says.
+    pub label: String,
+    /// Shown dimmed while the box is empty.
+    pub placeholder: String,
+    pub enter: EnterMode,
+    pub min_rows: usize,
+    pub max_rows: usize,
+    chars: Vec<char>,
+    max: usize,
+    cur: usize,
+    anchor: Option<usize>,
+    /// The first line shown.
+    top: usize,
+    /// The wrapped lines as (first char, one past the last char of the line's text).
+    lines: Vec<(usize, usize)>,
+    focus: bool,
+    blink: u32,
+    /// What the last edit did not take: (characters offered in all, the limit).
+    cut: Option<(usize, usize)>,
+    want_col: Option<usize>,
+    follow: bool,
+    cw: HashMap<char, f32>,
+    cw_size: f32,
+    laid: (u32, u32, u64),
+    ver: u64,
+    /// Where the box was drawn last, its line height and padding (a press maps back through these).
+    area: Rect,
+    line_h: f32,
+    pad: f32,
+    rows_shown: usize,
+    drag_from: Option<usize>,
+    /// A stretch lit as it is read aloud (character offsets), drawn under the text like a selection and kept in view.
+    mark: Option<(usize, usize)>,
+}
+
+impl MultiLine {
+    pub fn new(action_base: u32, label: &str) -> MultiLine {
+        MultiLine {
+            base: action_base,
+            label: label.into(),
+            placeholder: String::new(),
+            enter: EnterMode::Send,
+            min_rows: MIN_ROWS,
+            max_rows: MAX_ROWS,
+            chars: Vec::new(),
+            max: DEFAULT_MAX,
+            cur: 0,
+            anchor: None,
+            top: 0,
+            lines: vec![(0, 0)],
+            focus: false,
+            blink: 0,
+            cut: None,
+            want_col: None,
+            follow: true,
+            cw: HashMap::new(),
+            cw_size: 0.0,
+            laid: (0, 0, u64::MAX),
+            ver: 0,
+            area: Rect::default(),
+            line_h: 1.0,
+            pad: 0.0,
+            rows_shown: MIN_ROWS,
+            drag_from: None,
+            mark: None,
+        }
+    }
+
+    pub fn owns(&self, a: u32) -> bool {
+        (self.base..self.base + ACTIONS).contains(&a)
+    }
+
+    /// The most characters the box takes (at least 1). Text that is longer is cut and the notice says so.
+    pub fn set_max(&mut self, max: usize) {
+        self.max = max.max(1);
+        if self.chars.len() > self.max {
+            let n = self.chars.len();
+            self.chars.truncate(self.max);
+            self.cur = self.cur.min(self.chars.len());
+            self.anchor = None;
+            self.cut = Some((n, self.max));
+            self.edited();
+        }
+    }
+
+    pub fn max(&self) -> usize {
+        self.max
+    }
+
+    pub fn len(&self) -> usize {
+        self.chars.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.chars.is_empty()
+    }
+
+    pub fn text(&self) -> String {
+        self.chars.iter().collect()
+    }
+
+    /// Replace the text (a draft, a prefill). The caret goes to the end; what does not fit is left out and the notice says so.
+    pub fn set(&mut self, t: &str) {
+        let all = clean(t);
+        let n = all.len();
+        self.chars = all.into_iter().take(self.max).collect();
+        self.cut = (n > self.max).then_some((n, self.max));
+        self.cur = self.chars.len();
+        self.anchor = None;
+        self.top = 0;
+        self.follow = true;
+        self.edited();
+    }
+
+    /// Empty the box (after a send).
+    pub fn clear(&mut self) {
+        self.chars.clear();
+        self.cur = 0;
+        self.anchor = None;
+        self.top = 0;
+        self.cut = None;
+        self.follow = true;
+        self.edited();
+    }
+
+    pub fn set_focus(&mut self, on: bool) {
+        self.focus = on;
+        self.blink = 0;
+    }
+
+    pub fn focus(&self) -> bool {
+        self.focus
+    }
+
+    /// For `UiApp::wants_keyboard`: the box has the focus, so a touch shell raises its keyboard.
+    pub fn wants_keyboard(&self) -> bool {
+        self.focus
+    }
+
+    /// The caret as a character number.
+    /// Light a stretch of the text (characters `from` to `to`, a sentence being read), or put the light out with `None`. A new stretch scrolls into view
+    /// unless the person scrolled away from it since.
+    pub fn set_mark(&mut self, mark: Option<(usize, usize)>) {
+        let mark = mark.map(|(a, b)| (a.min(self.chars.len()), b.min(self.chars.len()))).filter(|(a, b)| a < b);
+        if mark != self.mark {
+            self.mark = mark;
+            self.follow = true;
+        }
+    }
+
+    /// The stretch that is lit, when one is.
+    pub fn mark(&self) -> Option<(usize, usize)> {
+        self.mark
+    }
+
+    pub fn caret(&self) -> usize {
+        self.cur
+    }
+
+    /// The selected characters as (from, to), or none.
+    pub fn selection(&self) -> Option<(usize, usize)> {
+        let a = self.anchor?;
+        (a != self.cur).then(|| (a.min(self.cur), a.max(self.cur)))
+    }
+
+    pub fn selected_text(&self) -> Option<String> {
+        let (a, b) = self.selection()?;
+        Some(self.chars[a..b].iter().collect())
+    }
+
+    /// How many lines the text takes at the width of the last layout.
+    pub fn line_count(&self) -> usize {
+        self.lines.len()
+    }
+
+    /// The first line shown.
+    pub fn top_line(&self) -> usize {
+        self.top
+    }
+
+    /// The notice for the screen reader and the screen: the counts when text was left out or the box is nearly full.
+    pub fn notice(&self) -> Option<String> {
+        if let Some((n, max)) = self.cut {
+            return Some(format!("{} of {} characters fit: {} left out", thousands(max), thousands(n), thousands(n - max.min(n))));
+        }
+        (self.chars.len() * 5 >= self.max * 4).then(|| format!("{} of {} characters", thousands(self.chars.len()), thousands(self.max)))
+    }
+
+    fn edited(&mut self) {
+        self.ver += 1;
+        self.want_col = None;
+        self.blink = 0;
+        self.lines = logical_lines(&self.chars);
+        self.laid.2 = u64::MAX;
+    }
+
+    // ---- editing ----
+
+    fn delete_selection(&mut self) -> bool {
+        if let Some((a, b)) = self.selection() {
+            self.chars.drain(a..b);
+            self.cur = a;
+            self.anchor = None;
+            true
+        } else {
+            self.anchor = None;
+            false
+        }
+    }
+
+    /// Put `s` at the caret (over the selection). What does not fit is left out. Returns whether the text changed.
+    pub fn insert(&mut self, s: &str) -> bool {
+        let add = clean(s);
+        let had = self.delete_selection();
+        if add.is_empty() {
+            if had {
+                self.edited();
+            }
+            return had;
+        }
+        let room = self.max.saturating_sub(self.chars.len());
+        let offered = add.len();
+        self.cut = (offered > room).then_some((self.chars.len() + offered, self.max));
+        let take = offered.min(room);
+        self.chars.splice(self.cur..self.cur, add.into_iter().take(take));
+        self.cur += take;
+        self.follow = true;
+        self.edited();
+        take > 0 || had
+    }
+
+    fn word_start(&self, from: usize) -> usize {
+        let mut i = from;
+        while i > 0 && self.chars[i - 1].is_whitespace() {
+            i -= 1;
+        }
+        while i > 0 && !self.chars[i - 1].is_whitespace() {
+            i -= 1;
+        }
+        i
+    }
+
+    fn word_end(&self, from: usize) -> usize {
+        let n = self.chars.len();
+        let mut i = from;
+        while i < n && self.chars[i].is_whitespace() {
+            i += 1;
+        }
+        while i < n && !self.chars[i].is_whitespace() {
+            i += 1;
+        }
+        i
+    }
+
+    fn move_to(&mut self, p: usize, extend: bool) {
+        let p = p.min(self.chars.len());
+        if extend {
+            self.anchor.get_or_insert(self.cur);
+        } else {
+            self.anchor = None;
+        }
+        self.cur = p;
+        self.follow = true;
+        self.blink = 0;
+    }
+
+    /// The line the caret is on: the last whose first char is at or before it.
+    fn line_of(&self, pos: usize) -> usize {
+        self.lines.iter().rposition(|&(s, _)| s <= pos).unwrap_or(0)
+    }
+
+    fn vertical(&mut self, d: i64, extend: bool) {
+        let li = self.line_of(self.cur) as i64;
+        let to = li + d;
+        if to < 0 || to >= self.lines.len() as i64 {
+            // at the first or last line the caret goes to the start or the end, as in other fields
+            let p = if to < 0 { 0 } else { self.chars.len() };
+            self.move_to(p, extend);
+            self.want_col = None;
+            return;
+        }
+        let col = self.want_col.unwrap_or(self.cur - self.lines[li as usize].0);
+        let (s, e) = self.lines[to as usize];
+        self.move_to((s + col).min(e), extend);
+        self.want_col = Some(col);
+    }
+
+    /// A key without modifiers.
+    pub fn key(&mut self, k: UiKey) -> Outcome {
+        self.key_mod(k, Mods::NONE)
+    }
+
+    /// A key with the modifiers held.
+    pub fn key_mod(&mut self, k: UiKey, m: Mods) -> Outcome {
+        if m.alt {
+            return Outcome::Ignored;
+        }
+        let ext = m.shift;
+        match k {
+            UiKey::Char(c) if m.ctrl => match c.to_ascii_lowercase() {
+                'a' => {
+                    self.anchor = Some(0);
+                    self.cur = self.chars.len();
+                    self.follow = true;
+                    Outcome::Used
+                }
+                'c' => self.selected_text().map_or(Outcome::Used, Outcome::Copy),
+                'x' => match self.selected_text() {
+                    Some(s) => {
+                        self.delete_selection();
+                        self.edited();
+                        Outcome::Cut(s)
+                    }
+                    None => Outcome::Used,
+                },
+                'v' => Outcome::PasteWanted,
+                _ => Outcome::Ignored,
+            },
+            UiKey::Char(c) => {
+                if c.is_control() {
+                    return Outcome::Ignored;
+                }
+                if self.insert(&c.to_string()) {
+                    Outcome::Edited
+                } else {
+                    Outcome::Used
+                }
+            }
+            UiKey::Enter => {
+                let send = match self.enter {
+                    EnterMode::Send => !m.shift && !m.ctrl,
+                    EnterMode::Newline => m.shift || m.ctrl,
+                };
+                if send {
+                    if self.chars.iter().all(|c| c.is_whitespace()) {
+                        return Outcome::Used;
+                    }
+                    return Outcome::Submit(self.text());
+                }
+                self.insert("\n");
+                Outcome::Edited
+            }
+            UiKey::Backspace => {
+                if !self.delete_selection() {
+                    if self.cur == 0 {
+                        return Outcome::Used;
+                    }
+                    let from = if m.ctrl { self.word_start(self.cur) } else { self.cur - 1 };
+                    self.chars.drain(from..self.cur);
+                    self.cur = from;
+                }
+                self.follow = true;
+                self.edited();
+                Outcome::Edited
+            }
+            UiKey::Delete => {
+                if !self.delete_selection() {
+                    if self.cur >= self.chars.len() {
+                        return Outcome::Used;
+                    }
+                    let to = if m.ctrl { self.word_end(self.cur) } else { self.cur + 1 };
+                    self.chars.drain(self.cur..to);
+                }
+                self.follow = true;
+                self.edited();
+                Outcome::Edited
+            }
+            UiKey::Left => {
+                let p = match (self.selection(), ext) {
+                    (Some((a, _)), false) => a,
+                    _ if m.ctrl => self.word_start(self.cur),
+                    _ => self.cur.saturating_sub(1),
+                };
+                self.move_to(p, ext);
+                self.want_col = None;
+                Outcome::Used
+            }
+            UiKey::Right => {
+                let p = match (self.selection(), ext) {
+                    (Some((_, b)), false) => b,
+                    _ if m.ctrl => self.word_end(self.cur),
+                    _ => self.cur + 1,
+                };
+                self.move_to(p, ext);
+                self.want_col = None;
+                Outcome::Used
+            }
+            UiKey::Up => {
+                self.vertical(-1, ext);
+                Outcome::Used
+            }
+            UiKey::Down => {
+                self.vertical(1, ext);
+                Outcome::Used
+            }
+            UiKey::PageUp | UiKey::PageDown => {
+                let d = self.rows_shown.max(1) as i64;
+                self.vertical(if k == UiKey::PageUp { -d } else { d }, ext);
+                Outcome::Used
+            }
+            UiKey::Home => {
+                let p = if m.ctrl { 0 } else { self.lines[self.line_of(self.cur)].0 };
+                self.move_to(p, ext);
+                self.want_col = None;
+                Outcome::Used
+            }
+            UiKey::End => {
+                let p = if m.ctrl { self.chars.len() } else { self.lines[self.line_of(self.cur)].1 };
+                self.move_to(p, ext);
+                self.want_col = None;
+                Outcome::Used
+            }
+            _ => Outcome::Ignored,
+        }
+    }
+
+    /// Scroll by `n` lines (the wheel: positive is towards the start). The box stops following the caret until the next edit or caret move.
+    pub fn wheel(&mut self, n: i32) -> bool {
+        let max = self.lines.len().saturating_sub(self.rows_shown.max(1));
+        self.top = (self.top as i64 - n as i64).clamp(0, max as i64) as usize;
+        self.follow = false;
+        true
+    }
+
+    /// Where a point in the pane falls in the text, from the last draw.
+    fn pos_at(&self, x: f32, y: f32) -> usize {
+        let row = ((y - self.area.y - self.pad) / self.line_h.max(1.0)).floor().max(0.0) as usize;
+        let li = (self.top + row).min(self.lines.len() - 1);
+        let (s, e) = self.lines[li];
+        let mut acc = 0.0;
+        let x0 = self.area.x + self.pad;
+        for (i, ch) in self.chars[s..e].iter().enumerate() {
+            let w = self.cw.get(ch).copied().unwrap_or(0.0);
+            if x < x0 + acc + w / 2.0 {
+                return s + i;
+            }
+            acc += w;
+        }
+        e
+    }
+
+    /// A finger's gesture: a tap puts the caret there (and gives the box the focus), a long press picks the word, a drag scrolls the lines. True
+    /// when it was the box's.
+    pub fn gesture(&mut self, g: &Gesture) -> bool {
+        match *g {
+            Gesture::Tap { x, y } if self.area.contains(x, y) => {
+                self.focus = true;
+                let p = self.pos_at(x, y);
+                self.move_to(p, false);
+                true
+            }
+            Gesture::LongPress { x, y } if self.area.contains(x, y) => {
+                self.focus = true;
+                let p = self.pos_at(x, y);
+                if self.chars.is_empty() {
+                    return true;
+                }
+                let mut i = p.min(self.chars.len() - 1);
+                if self.chars[i].is_whitespace() && i > 0 {
+                    i -= 1;
+                }
+                let (mut a, mut b) = (i, i);
+                while a > 0 && !self.chars[a - 1].is_whitespace() {
+                    a -= 1;
+                }
+                while b < self.chars.len() && !self.chars[b].is_whitespace() {
+                    b += 1;
+                }
+                self.anchor = Some(a);
+                self.cur = b;
+                self.follow = false;
+                true
+            }
+            Gesture::DragStart { x, y } => {
+                self.drag_from = self.area.contains(x, y).then_some(self.top);
+                self.drag_from.is_some()
+            }
+            Gesture::Drag { dy, .. } | Gesture::DragEnd { dy, .. } => match self.drag_from {
+                Some(from) => {
+                    let rows = (-dy / self.line_h.max(1.0)).round() as i64;
+                    let max = self.lines.len().saturating_sub(self.rows_shown.max(1));
+                    self.top = (from as i64 + rows).clamp(0, max as i64) as usize;
+                    self.follow = false;
+                    if matches!(g, Gesture::DragEnd { .. }) {
+                        self.drag_from = None;
+                    }
+                    true
+                }
+                None => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// One call for every event the box cares about: keys, text, wheel, gestures, a tap on its hit region, the heartbeat (the caret's blink).
+    pub fn event(&mut self, ev: &UiEvent) -> Outcome {
+        match ev {
+            UiEvent::Key(k) if self.focus => self.key(*k),
+            UiEvent::KeyMod(k, m) if self.focus => self.key_mod(*k, *m),
+            UiEvent::Text(t) if self.focus => {
+                if self.insert(t) {
+                    Outcome::Edited
+                } else {
+                    Outcome::Used
+                }
+            }
+            UiEvent::Wheel(n) => {
+                if self.area.w > 0.0 {
+                    self.wheel(*n);
+                    Outcome::Used
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            UiEvent::Gesture(g) => {
+                if self.gesture(g) {
+                    Outcome::Used
+                } else {
+                    Outcome::Ignored
+                }
+            }
+            UiEvent::Action(a) if self.owns(*a) => {
+                self.focus = true;
+                Outcome::Used
+            }
+            UiEvent::Tick => {
+                self.blink = self.blink.wrapping_add(1);
+                Outcome::Ignored
+            }
+            _ => Outcome::Ignored,
+        }
+    }
+
+    // ---- layout and drawing ----
+
+    fn size(m: &Metrics) -> f32 {
+        m.size(TypeRole::Body)
+    }
+
+    fn pad_of(m: &Metrics) -> f32 {
+        m.gap(Space::Md) + m.gap(Space::Xxs)
+    }
+
+    fn layout(&mut self, c: &mut dyn Canvas, size: f32, width: f32) {
+        let key = (width.max(0.0).to_bits(), size.to_bits(), self.ver);
+        if self.laid == key {
+            return;
+        }
+        if self.cw_size != size {
+            self.cw.clear();
+            self.cw_size = size;
+        }
+        for &ch in &self.chars {
+            if ch != '\n' && !self.cw.contains_key(&ch) {
+                let w = c.measure(size, &ch.to_string(), TextStyle::Regular);
+                self.cw.insert(ch, w);
+            }
+        }
+        let w_of = |ch: char| self.cw.get(&ch).copied().unwrap_or(0.0);
+        let max_w = width.max(size);
+        let mut lines = Vec::new();
+        let mut seg = 0;
+        let n = self.chars.len();
+        loop {
+            let end = self.chars[seg..].iter().position(|&c| c == '\n').map_or(n, |p| seg + p);
+            // wrap chars[seg..end]
+            let (mut start, mut acc, mut brk) = (seg, 0.0f32, None::<usize>);
+            let mut i = seg;
+            while i < end {
+                let cw = w_of(self.chars[i]);
+                if acc + cw > max_w && i > start {
+                    let cut = brk.filter(|&b| b > start).unwrap_or(i);
+                    lines.push((start, cut));
+                    start = cut;
+                    acc = self.chars[start..i].iter().map(|&c| w_of(c)).sum();
+                    brk = self.chars[start..i].iter().rposition(|&c| c == ' ').map(|p| start + p + 1);
+                }
+                if self.chars[i] == ' ' {
+                    brk = Some(i + 1);
+                }
+                acc += cw;
+                i += 1;
+            }
+            lines.push((start, end));
+            if end >= n {
+                break;
+            }
+            seg = end + 1;
+        }
+        self.lines = lines;
+        self.laid = key;
+    }
+
+    fn rows_for(&self, lines: usize) -> usize {
+        lines.clamp(self.min_rows.max(1), self.max_rows.max(self.min_rows).max(1))
+    }
+
+    /// The height the box and its notice need at this width (the box grows with its lines up to `max_rows`).
+    pub fn height(&mut self, c: &mut dyn Canvas, m: &Metrics, width: f32) -> f32 {
+        let (size, pad) = (Self::size(m), Self::pad_of(m));
+        self.layout(c, size, (width - 2.0 * pad - m.gap(Space::Sm)).max(0.0));
+        let lh = m.leading(size);
+        let boxh = (self.rows_for(self.lines.len()) as f32 * lh + 2.0 * pad).max(m.control_h());
+        boxh + self.notice_h(m)
+    }
+
+    fn notice_h(&self, m: &Metrics) -> f32 {
+        if self.notice().is_some() {
+            m.size(TypeRole::Caption) + m.gap(Space::Xs)
+        } else {
+            0.0
+        }
+    }
+
+    fn x_of(&self, li: usize, pos: usize) -> f32 {
+        let (s, e) = self.lines[li];
+        self.chars[s..pos.clamp(s, e)].iter().map(|c| self.cw.get(c).copied().unwrap_or(0.0)).sum()
+    }
+
+    /// Draw in `area` (take its height from [`MultiLine::height`] to let the box grow). Returns the rectangle of the box itself.
+    pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect) -> Rect {
+        let (size, pad) = (Self::size(m), Self::pad_of(m));
+        let lh = m.leading(size);
+        let nh = self.notice_h(m);
+        let bar = m.gap(Space::Sm);
+        self.layout(c, size, (area.w - 2.0 * pad - bar).max(0.0));
+        let want = (self.rows_for(self.lines.len()) as f32 * lh + 2.0 * pad).max(m.control_h());
+        let boxr = Rect::new(area.x, area.y, area.w, want.min((area.h - nh).max(m.control_h())).max(m.control_h()));
+        widgets::input_box(c, th, m, boxr, self.focus);
+        let rows = (((boxr.h - 2.0 * pad) / lh).floor() as usize).max(1);
+        self.rows_shown = rows;
+        self.line_h = lh;
+        self.pad = pad;
+        self.area = boxr;
+        let nl = self.lines.len();
+        // the lit sentence is what the box follows while one is lit; else the caret
+        let cl = self.line_of(self.mark.map_or(self.cur, |m| m.0));
+        if self.follow {
+            if cl < self.top {
+                self.top = cl;
+            } else if cl >= self.top + rows {
+                self.top = cl + 1 - rows;
+            }
+        }
+        self.top = self.top.min(nl.saturating_sub(rows));
+        let (x0, y0) = (boxr.x + pad, boxr.y + pad);
+        let inner = Rect::new(boxr.x + 1.0, boxr.y + 1.0, (boxr.w - 2.0).max(0.0), (boxr.h - 2.0).max(0.0));
+        let (top, sel, cur, focus, blink_on) = (self.top, self.selection(), self.cur, self.focus, (self.blink / BLINK_TICKS) % 2 == 0);
+        let mark = self.mark;
+        let mut pieces: Vec<(f32, String)> = Vec::new();
+        let mut rects: Vec<Rect> = Vec::new();
+        let mut lit: Vec<Rect> = Vec::new();
+        let mut caret = None;
+        for (k, li) in (top..nl.min(top + rows)).enumerate() {
+            let y = y0 + k as f32 * lh;
+            let (s, e) = self.lines[li];
+            pieces.push((y, self.chars[s..e].iter().collect()));
+            if let Some((a, b)) = mark {
+                if a <= e && b > s {
+                    let (from, to) = (self.x_of(li, a.max(s)), self.x_of(li, b.min(e)));
+                    if to > from {
+                        lit.push(Rect::new(x0 + from, y, to - from, lh));
+                    }
+                }
+            }
+            if let Some((a, b)) = sel {
+                if a <= e && b > s {
+                    let (lo, hi) = (a.max(s), b.min(e));
+                    let from = self.x_of(li, lo);
+                    let mut to = self.x_of(li, hi);
+                    // the line break itself is selected: a little extra shows it
+                    if b > e && self.lines.get(li + 1).is_some_and(|n| n.0 > e) {
+                        to += size / 3.0;
+                    }
+                    if to > from {
+                        rects.push(Rect::new(x0 + from, y, to - from, lh));
+                    }
+                }
+            }
+            if li == self.line_of(cur) {
+                caret = Some(Rect::new(x0 + self.x_of(li, cur), y, m.line(Line::Thick), lh));
+            }
+        }
+        let empty = self.chars.is_empty();
+        let ph = self.placeholder.clone();
+        c.clipped(inner, &mut |c| {
+            for r in &lit {
+                c.rect(*r, th.card_sel);
+            }
+            for r in &rects {
+                c.rect(*r, th.card_sel);
+            }
+            if empty && !ph.is_empty() {
+                c.text(x0, y0, size, th.dim, &ph, TextStyle::Regular);
+            }
+            for (y, s) in &pieces {
+                if !s.is_empty() {
+                    c.text(x0, *y, size, th.text, s, TextStyle::Regular);
+                }
+            }
+            if focus && blink_on {
+                if let Some(r) = caret {
+                    c.rect(r, th.accent);
+                }
+            }
+        });
+        // the scroll bar, when the text is longer than the box
+        if nl > rows {
+            let track = Rect::new(boxr.right() - bar, boxr.y + pad / 2.0, bar / 2.0, (boxr.h - pad).max(0.0));
+            let th_h = (track.h * rows as f32 / nl as f32).max(m.line(Line::Thick) * 2.0).min(track.h);
+            let ty = track.y + (track.h - th_h) * self.top as f32 / (nl - rows).max(1) as f32;
+            c.rrect(Rect::new(track.x, ty, track.w, th_h), track.w / 2.0, th.muted);
+        }
+        let mut value: String = self.chars.iter().take(A11Y_VALUE).collect();
+        if self.chars.len() > A11Y_VALUE {
+            value.push('\u{2026}');
+        }
+        let name = if self.label.trim().is_empty() { "Text".to_string() } else { self.label.clone() };
+        c.hit(boxr, Hit { action: self.base + A_BOX, name, role: Role::Field, state: 0, value });
+        if let Some(n) = self.notice() {
+            let cs = m.size(TypeRole::Caption);
+            let r = Rect::new(area.x, boxr.bottom() + m.gap(Space::Xs), area.w, cs);
+            let ink = if self.cut.is_some() { th.err } else { th.dim };
+            let t = crate::canvas::fit(c, cs, &n, TextStyle::Regular, r.w);
+            c.text(r.x, r.y, cs, ink, &t, TextStyle::Regular);
+            c.hit(r, Hit::new(self.base + A_BOX + 1, n, Role::Text));
+        }
+        boxr
+    }
+}
+
+/// Text as the box keeps it: line breaks as `\n`, a tab as four spaces, no other control characters.
+fn clean(s: &str) -> Vec<char> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '\r' => {
+                if it.peek() == Some(&'\n') {
+                    it.next();
+                }
+                out.push('\n');
+            }
+            '\t' => out.extend([' '; 4]),
+            c if c.is_control() && c != '\n' => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// The lines before any wrapping: the text split at its line breaks (there is always at least one, maybe empty).
+fn logical_lines(chars: &[char]) -> Vec<(usize, usize)> {
+    let mut v = Vec::new();
+    let mut s = 0;
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '\n' {
+            v.push((s, i));
+            s = i + 1;
+        }
+    }
+    v.push((s, chars.len()));
+    v
+}
+
+/// `12345` as "12,345".
+pub fn thousands(n: usize) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}

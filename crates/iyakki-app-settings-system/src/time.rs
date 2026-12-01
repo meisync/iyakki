@@ -1,0 +1,292 @@
+//! Settings -> Time as a `SettingsPanel` (deep link `tab:time`): the zone, the 12/24-hour clock, seconds and network time. The zone and the network time are the
+//! machine's (administrators; every change is audited as `settings.time`); the 12/24-hour choice and seconds are each person's own. Asking the time server
+//! runs in the background and is read on the heartbeat. Keys as before: `z` zone, `a` detect on/off, `d` detect now, `u` the machine's own zone, `h` 12/24
+//! hour, `s` seconds, `n` network time, `c` server, `y` ask now, `b` set the clock back to the network time, `r` read again.
+
+use iyakki_settings_panel::{Gate, SettingsPanel};
+use iyakki_ui_sdk::app::Flow;
+use iyakki_ui_sdk::assistant::ToolSpec;
+use iyakki_ui_sdk::canvas::{Canvas, TextStyle};
+use iyakki_ui_sdk::cx::UiCx;
+use iyakki_ui_sdk::event::{UiEvent, UiKey};
+use iyakki_ui_sdk::modalform::ModalForm;
+use iyakki_ui_sdk::size::TypeRole;
+
+use crate::draw::{Ink, Tone};
+use crate::page::{Acts, Modals, Out, Shell};
+use crate::ports::TimePort;
+
+/// The words the search finds the page by.
+pub const KEYWORDS: &str = "time clock date zone timezone time zone hour 12 24 seconds ntp network time server sync set clock wrong detect automatically daylight";
+
+const A_FORM: u32 = 2000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Act {
+    Zone,
+    Auto,
+    Detect,
+    Machine,
+    Hour,
+    Seconds,
+    Ntp,
+    Server,
+    Ask,
+    SetBack,
+}
+
+const KEYS: [(char, Act); 10] = [('z', Act::Zone), ('a', Act::Auto), ('d', Act::Detect), ('u', Act::Machine), ('h', Act::Hour), ('s', Act::Seconds), ('n', Act::Ntp), ('c', Act::Server), ('y', Act::Ask), ('b', Act::SetBack)];
+
+pub struct TimePanel {
+    shell: Shell<Act>,
+    modals: Modals<u8>,
+    st: State,
+}
+
+struct State {
+    port: Box<dyn TimePort>,
+    status: Option<(bool, String)>,
+}
+
+impl TimePanel {
+    pub fn new(port: Box<dyn TimePort>) -> TimePanel {
+        TimePanel { shell: Shell::default(), modals: Modals::default(), st: State { port, status: None } }
+    }
+    pub fn status(&self) -> Option<&(bool, String)> {
+        self.st.status.as_ref()
+    }
+    pub fn modal_open(&self) -> bool {
+        self.modals.is_open()
+    }
+}
+
+impl State {
+    fn say(&mut self, ok: bool, t: impl Into<String>) {
+        self.status = Some((ok, t.into()));
+    }
+
+    /// The machine's time is for administrators, and not for a window on someone's computer.
+    fn machine(&mut self) -> bool {
+        if !self.port.is_admin() {
+            self.port.audit("settings.denied", "Time");
+            self.say(false, "Only administrators can change this.");
+            return false;
+        }
+        if !self.port.writable() {
+            self.say(false, "This window follows the clock and time zone of the computer it runs on. They are changed on the IYAKKI system itself.");
+            return false;
+        }
+        true
+    }
+
+    fn poll(&mut self) {
+        if let Some(r) = self.port.sync_result() {
+            match r {
+                Ok(m) => self.say(true, m),
+                Err(e) => self.say(false, e),
+            }
+        }
+    }
+
+    fn changed(&mut self, r: Result<(), String>, what: &str) -> bool {
+        match r {
+            Ok(()) => {
+                self.port.audit("settings.time", what);
+                true
+            }
+            Err(e) => {
+                self.say(false, e);
+                false
+            }
+        }
+    }
+
+    fn detect(&mut self) {
+        self.port.audit("settings.time.detect", "");
+        match self.port.detect_zone() {
+            Ok(m) => self.say(true, m),
+            Err(e) => self.say(false, e),
+        }
+    }
+
+    fn act(&mut self, a: Act, m: &mut Modals<u8>) {
+        match a {
+            Act::Hour => {
+                let (h12, secs) = self.port.clock_face();
+                self.port.set_clock_face(!h12, secs);
+                self.say(true, if h12 { "24-hour clock." } else { "12-hour clock with AM and PM." });
+            }
+            Act::Seconds => {
+                let (h12, secs) = self.port.clock_face();
+                self.port.set_clock_face(h12, !secs);
+                self.say(true, if secs { "The clock shows hours and minutes." } else { "The clock shows seconds too." });
+            }
+            _ if !self.machine() => {}
+            Act::Zone => m.open_form(0, ModalForm::new(A_FORM, "Time zone").text("Zone name (type part of it, for example Berlin)", "", "for example Europe/Berlin")),
+            Act::Machine => {
+                let r = self.port.use_machine_zone();
+                if self.changed(r, "zone=default") {
+                    self.say(true, "Using the time zone the machine itself has (UTC when it has none).");
+                }
+            }
+            Act::Auto => {
+                let on = !self.port.zone_auto();
+                let r = self.port.set_zone_auto(on);
+                if self.changed(r, if on { "zone=auto" } else { "zone=fixed" }) {
+                    if on {
+                        self.detect();
+                    } else {
+                        self.say(true, "The time zone stays as it is now; choose another one with Time zone.");
+                    }
+                }
+            }
+            Act::Detect => {
+                if !self.port.zone_auto() {
+                    self.say(false, "Switch on Detect automatically first: it asks an internet service which zone this network's public IP address is in.");
+                } else {
+                    self.detect();
+                }
+            }
+            Act::Ntp => {
+                let off = !self.port.no_ntp();
+                let r = self.port.set_ntp_off(off);
+                if self.changed(r, if off { "ntp=off" } else { "ntp=on" }) {
+                    self.say(true, if off { "The clock is no longer set from the network." } else { "The clock is set from the network when it is online." });
+                }
+            }
+            Act::Server => m.open_form(1, ModalForm::new(A_FORM, "Time server").text("Host name (empty = time.cloudflare.com, then pool.ntp.org)", &self.port.ntp_server(), "for example ntp.example.org")),
+            Act::Ask | Act::SetBack => {
+                let back = a == Act::SetBack;
+                self.port.audit("settings.time.sync", if back { "allow back" } else { "" });
+                match self.port.sync(back) {
+                    Ok(()) => self.say(true, "Asking the time server..."),
+                    Err(e) => self.say(false, e),
+                }
+            }
+        }
+    }
+
+    fn submit(&mut self, kind: u8, f: &ModalForm) -> Result<String, String> {
+        if !self.port.is_admin() {
+            return Err("Only administrators can change this.".into());
+        }
+        let text = f.value(0).trim().to_string();
+        if kind == 0 {
+            let names = self.port.zone_names();
+            let low = text.to_lowercase();
+            let Some(zone) = names.iter().find(|n| n.to_lowercase() == low).cloned() else {
+                let near: Vec<&String> = names.iter().filter(|n| !low.is_empty() && n.to_lowercase().contains(&low)).take(6).collect();
+                return Err(if near.is_empty() { "No time zone has that name. Try the form Europe/Berlin.".to_string() } else { format!("Which one? {}", near.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")) });
+            };
+            // a zone chosen by hand is fixed: automatic detection stops
+            self.port.set_zone(&zone)?;
+            self.port.audit("settings.time", &format!("zone={zone}"));
+            return Ok(format!("Time zone: {zone} (fixed)."));
+        }
+        if !text.is_empty() && !self.port.valid_server(&text) {
+            return Err("Use a host name or address: letters, digits, '.' and '-'.".into());
+        }
+        self.port.set_server(&text)?;
+        self.port.audit("settings.time", "ntp server");
+        Ok(if text.is_empty() { "Using the usual time servers.".to_string() } else { format!("Time server: {text}.") })
+    }
+
+    fn body(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, acts: &mut Acts<Act>) -> f32 {
+        let mut y = ink.status(c, 0.0, 0.0, w, &self.status.clone());
+        if let Some(b) = self.port.syncing() {
+            y = ink.para(c, 0.0, y, w, &format!("{b}..."), TypeRole::Small, Tone::Muted, TextStyle::Regular);
+        }
+        if !self.port.writable() {
+            y = ink.para(c, 0.0, y, w, "A desktop window follows the clock and time zone of the computer it runs on. Only your own clock face (12/24-hour, seconds) is changed here.", TypeRole::Small, Tone::Muted, TextStyle::Regular);
+        }
+        for r in self.port.rows() {
+            y = ink.kv(c, 0.0, y, w, &r.label, &r.value, if r.warn { Tone::Warn } else { Tone::Text });
+        }
+        let b = |l: &str, a: Act, p: bool, acts: &mut Acts<Act>| (l.to_string(), acts.reg(a), p);
+        let items = vec![
+            b("Time zone", Act::Zone, true, acts),
+            b("Detect automatically on/off", Act::Auto, false, acts),
+            b("Detect now", Act::Detect, false, acts),
+            b("Machine's own zone", Act::Machine, false, acts),
+            b("12/24 hour", Act::Hour, true, acts),
+            b("Seconds", Act::Seconds, false, acts),
+            b("Network time on/off", Act::Ntp, false, acts),
+            b("Time server", Act::Server, false, acts),
+            b("Ask server now", Act::Ask, true, acts),
+            b("Set the clock to the network time", Act::SetBack, false, acts),
+        ];
+        ink.buttons(c, 0.0, y, w, &items)
+    }
+}
+
+impl SettingsPanel for TimePanel {
+    fn id(&self) -> &'static str {
+        "time"
+    }
+    fn title(&self) -> String {
+        "Time".into()
+    }
+    fn area(&self) -> &'static str {
+        crate::AREA
+    }
+    fn group(&self) -> &'static str {
+        crate::GROUP
+    }
+    fn keywords(&self) -> &'static str {
+        KEYWORDS
+    }
+    fn gate(&self) -> Gate {
+        Gate::EVERYONE
+    }
+    fn port(&self) -> &'static str {
+        "TimePort"
+    }
+    fn summary(&self) -> Option<String> {
+        self.st.port.rows().into_iter().find(|r| r.label == "Time zone").map(|r| format!("Time zone: {}", r.value))
+    }
+    fn tool_specs(&self) -> Vec<ToolSpec> {
+        vec![
+            ToolSpec::new("time_status", "Say the time zone, network time and server. Changes nothing.", r#"{"type":"object","properties":{}}"#, false),
+            ToolSpec::new("time_set", "Change the time zone, network time or the time server (administrators).", r#"{"type":"object","properties":{"zone":{"type":"string"},"no_ntp":{"type":"boolean"},"ntp_server":{"type":"string"}}}"#, true),
+            ToolSpec::new("clock_face_set", "Change the person's own 12-hour clock and seconds.", r#"{"type":"object","properties":{"hour12":{"type":"boolean"},"seconds":{"type":"boolean"}}}"#, true),
+        ]
+    }
+
+    fn event(&mut self, ev: &UiEvent, _cx: &mut UiCx) -> Flow {
+        if let UiEvent::Tick = ev {
+            self.st.poll();
+            return Flow::Stay;
+        }
+        if self.modals.is_open() {
+            match self.modals.feed(ev) {
+                Out::Submit(k, f) => match self.st.submit(k, &f) {
+                    Ok(m) => self.st.say(true, m),
+                    Err(e) => self.modals.reopen(k, f, &e),
+                },
+                Out::Yes(_) | Out::No(_) | Out::None => {}
+            }
+            return Flow::Stay;
+        }
+        match ev {
+            UiEvent::Key(UiKey::Esc) => return Flow::Back,
+            UiEvent::Key(UiKey::Char('r')) => self.st.say(true, "Read again."),
+            UiEvent::Key(UiKey::Char(ch)) => {
+                if let Some((_, a)) = KEYS.iter().find(|(k, _)| k == ch) {
+                    self.st.act(*a, &mut self.modals);
+                }
+            }
+            other => {
+                if let Some(a) = self.shell.event(other) {
+                    self.st.act(a, &mut self.modals);
+                }
+            }
+        }
+        Flow::Stay
+    }
+
+    fn view(&mut self, canvas: &mut dyn Canvas, cx: &UiCx) {
+        let st = &mut self.st;
+        self.shell.draw(canvas, cx, &mut |c, ink, w, acts| st.body(c, ink, w, acts));
+        self.modals.draw(canvas, cx);
+    }
+}

@@ -1,0 +1,51 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold Store
+hit 20 8 760 22.95 0 text Store
+outline 20 38.95 760 27 13.5 0.5 49454fff
+text 80.2 44.95 15 49454fff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+rrect 210.5 39.45 189 26 13 e8def8ff
+text 265.85 44.95 15 1d1b20ff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+text 451.5 44.95 15 49454fff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 49454fff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+rrect 20 73.95 141.6 24 12 6750a4ff
+rrect 20 73.95 141.6 24 12 ffffff14
+text 34.250004 78.45 15 ffffffff bold Type%3A%20Drivers
+hit 20 73.95 141.6 24 35 button Type%3A%20Drivers
+text 179.85 78.45 15 6750a4ff bold Check%20for%20news
+hit 165.6 73.95 150.29999 24 2 button Check%20for%20news
+text 20 103.95 13 49454fff regular Drivers%20for%20Example%20Computer%20Model%201
+rrect 20 127.5 760 24 8 e7e0ecff
+rect 28 149.5 744 2 6750a4ff
+text 30 132 15 5e5a66ff regular Search%20drivers
+hit 20 127.5 760 24 1800 field Search%20drivers
+rrect 20 157.5 760 48.45 12 e8def8ff
+hit 20 157.5 760 48.449997 1808 item Wi-Fi%20card
+outline 20 157.5 760 48.45 12 0.5 6750a4a0
+text 675.05 175.225 13 5e5a66ff regular Not%20installed
+text 77 163.5 14 1d1b20ff bold Wi-Fi%20card
+text 77 182.4 13 5e5a66ff regular Works%20with%20this%20machine%20%C2%B7%20The%20driver%20of%20the%20Wi-Fi%20card
+rrect 20 211.95 760 48.45 12 f3edf7ff
+hit 20 211.95 760 48.449997 1809 item Sound%20chip
+text 675.05 229.675 13 5e5a66ff regular Not%20installed
+text 77 217.95 14 1d1b20ff bold Sound%20chip
+text 77 236.84999 13 5e5a66ff regular Works%20with%20this%20machine%20%C2%B7%20The%20driver%20of%20the%20Sound%20chip
+rrect 20 266.4 760 48.45 12 f3edf7ff
+hit 20 266.4 760 48.450012 1810 item FaceTime%20camera
+text 675.05 284.125 13 5e5a66ff regular Not%20installed
+text 77 272.4 14 1d1b20ff bold FaceTime%20camera
+text 77 291.3 13 5e5a66ff regular Works%20with%20this%20machine%20%C2%B7%20The%20driver%20of%20the%20FaceTime%20camera
+rrect 20 320.85 760 48.45 12 f3edf7ff
+hit 20 320.85 760 48.450012 1811 item Touch%20pad
+text 703.65 338.575 13 5e5a66ff regular Installed
+text 77 326.85 14 1d1b20ff bold Touch%20pad
+text 77 345.75 13 5e5a66ff regular Works%20with%20this%20machine%20%C2%B7%20The%20driver%20of%20the%20Touch%20pad
+rrect 20 375.30002 760 48.45 12 f3edf7ff
+hit 20 375.30002 760 48.450012 1812 item Firmware%20note
+text 675.05 393.02502 13 5e5a66ff regular Not%20installed
+text 77 381.30002 14 1d1b20ff bold Firmware%20note
+text 77 400.2 13 5e5a66ff regular Works%20with%20this%20machine%20%C2%B7%20The%20driver%20of%20the%20Firmware%20note

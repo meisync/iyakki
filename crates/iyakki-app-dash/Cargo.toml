@@ -1,0 +1,18 @@
+[package]
+name = "iyakki-app-dash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "DASH as an SDK app (migration of the native tile, owner decision 2026-11-26), the read slice: the list of boards, a board with its panels (line, area, bars, stat, gauge, table), one panel enlarged, the time range and the data sources, as a UiApp over a DashPort. The same source runs in the shell and in the browser preview."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. Boards, panels and results are plain data of
+# `iyakki_ui_sdk::dash`; the shell's port converts them from the dashboard engine, so the app and its in-memory port need no engine crate.
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

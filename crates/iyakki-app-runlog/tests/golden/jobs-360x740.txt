@@ -1,0 +1,27 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 66.8 31.499998 8 1c1f28ff
+text 28.000002 16.25 15 eaedf4ff bold Runs
+hit 12 8 66.8 31.499998 1 button Runs
+rrect 86.8 8 171.2 31.499998 8 ffc45eff
+text 102.8 16.25 15 000000ff bold Jobs%20%281%20running%29
+hit 86.8 8 171.2 31.499998 2 button Jobs%20%281%20running%29
+rrect 12 47.5 336 72 10 0c0e13ff
+rrect 20 55.5 320 24 6 1f222bff
+outline 20 55.5 320 24 6 2 ffc45eff
+text 281.95 61 13 9ea5b7ff regular running
+text 50.5 60 15 eaedf4ff regular Build%20the%20docs
+hit 20 55.5 320 24 308 item Build%20the%20docs
+text 20 97.5 12 9ea5b7ff regular 2%20of%202
+rrect 12 127.5 336 600.5 10 0c0e13ff
+text 20 135.5 14 eaedf4ff bold Build%20the%20docs
+text 20 155.1 12 46e1ffff bold running%20%C2%B7%201m%2000s
+rrect 20 175.90001 320 12 6 15171fff
+rrect 20 175.90001 128 12 6 46e1ffff
+text 20 191.90001 12 9ea5b7ff mono page%2012%20of%2030
+rrect 20 212.70001 58.1 31.499998 8 1c1f28ff
+text 36 220.95001 15 eaedf4ff bold Log
+hit 20 212.70001 58.1 31.499998 11 button Log
+rrect 86.1 212.70001 66.8 31.499998 8 1c1f28ff
+text 102.1 220.95001 15 eaedf4ff bold Stop
+hit 86.1 212.70001 66.8 31.499998 12 button Stop

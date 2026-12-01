@@ -1,0 +1,230 @@
+iyakki-display-list 1 800 480
+clip 20 0 760 480
+text 20 22.9 17 eaedf4ff bold Install%20and%20run%20apps%20from%20your%20own%20computer
+rect 20 48.85 760 1 3a3f4eff
+hit 20 22.9 760 26.95 0 text Install%20and%20run%20apps%20from%20your%20own%20computer
+text 20 55.85 13 acb2c2ff regular Like%20adb%20for%20IYAKKI%3A%20a%20paired%20computer%20can%20install%2C%20upgrade%20and%20remove%20tile%20apps%2C%20skills%2C%20MCP%20servers%20and
+text 20 73.4 13 acb2c2ff regular extensions%2C%20read%20their%20logs%2C%20open%20them%20on%20this%20screen%20and%20take%20a%20screenshot%20%28iyakki%20dev%20...%29.
+hit 20 55.85 760 35.100006 0 text Like%20adb%20for%20IYAKKI%3A%20a%20paired%20computer%20can%20install%2C%20upgrade%20and%20remove%20tile%20apps%2C%20skills%2C%20MCP%20servers%20and%20extensions%2C%20read%20their%20logs%2C%20open%20them%20on%20this%20screen%20and%20take%20a%20screenshot%20%28iyakki%20dev%20...%29.
+text 20 94.950005 13 acb2c2ff regular What%20it%20installs%20is%20labelled%20Developer%20%28local%29%2C%20goes%20through%20the%20STORE%27s%20checks%20and%20is%20never%20updated%20from
+text 20 112.50001 13 acb2c2ff regular a%20store.%20Driver%20packs%20and%20kernel%20modules%20cannot%20be%20installed%20this%20way.%20Off%20by%20default%3B%20every%20action%20is
+text 20 130.05 13 acb2c2ff regular logged.
+hit 20 94.950005 760 52.65 0 text What%20it%20installs%20is%20labelled%20Developer%20%28local%29%2C%20goes%20through%20the%20STORE%27s%20checks%20and%20is%20never%20updated%20from%20a%20store.%20Driver%20packs%20and%20kernel%20modules%20cannot%20be%20installed%20this%20way.%20Off%20by%20default%3B%20every%20action%20is%20logged.
+text 20 151.6 17 f0c068ff bold Developer%20mode%3A%20on%20%28port%207700%29%2C%20switches%20off%20after%204%20h
+hit 20 151.6 760 22.949997 0 text Developer%20mode%3A%20on%20%28port%207700%29%2C%20switches%20off%20after%204%20h
+rrect 20 178.55 760 29.550001 6 1f222bff
+text 26 184.55 13 acb2c2ff regular Port%207700%20%28TLS%29%20.%20next%20switch-on%20switches%20off%20after%204%20h%20.%20tap%20to%20change%20%28h%29
+hit 20 178.55 760 29.550001 3000 button Port%207700%20%28TLS%29%20.%20next%20switch-on%20switches%20off%20after%204%20h%20.%20tap%20to%20change%20%28h%29
+rrect 20 212.1 119 30 8 1c1f28ff
+text 36 219.6 15 eaedf4ff bold Switch%20off
+hit 20 212.1 119 30 3001 button Switch%20off
+rrect 145 212.1 162.5 30 8 1c1f28ff
+text 161 219.6 15 eaedf4ff bold Switch-off%20time
+hit 145 212.1 162.5 30 3002 button Switch-off%20time
+rrect 313.5 212.1 162.5 30 8 7ca4f6ff
+text 329.5 219.6 15 000000ff bold Pair%20a%20computer
+hit 313.5 212.1 162.5 30 3003 button Pair%20a%20computer
+rrect 482 212.1 127.7 30 8 1c1f28ff
+text 498 219.6 15 eaedf4ff bold Cancel%20code
+hit 482 212.1 127.7 30 3004 button Cancel%20code
+rrect 615.7 212.1 110.299995 30 8 7ca4f6ff
+text 631.7 219.6 15 000000ff bold Copy%20code
+hit 615.7 212.1 110.299995 30 3005 button Copy%20code
+rrect 20 248.1 119 30 8 1c1f28ff
+text 36 255.6 15 eaedf4ff bold Extend%204%20h
+hit 20 248.1 119 30 3006 button Extend%204%20h
+rrect 145 248.1 206 30 8 1c1f28ff
+text 161 255.6 15 eaedf4ff bold Whole%20network%20on%2Foff
+hit 145 248.1 206 30 3007 button Whole%20network%20on%2Foff
+rrect 357 248.1 188.59999 30 8 1c1f28ff
+text 373 255.6 15 eaedf4ff bold Connect%20over%20USB-C
+hit 357 248.1 188.59999 30 3008 button Connect%20over%20USB-C
+text 20 292.1 17 eaedf4ff bold Pair%20a%20computer%20%28tap%20the%20code%20to%20copy%20it%29
+rect 20 318.05002 760 1 3a3f4eff
+hit 20 292.1 760 26.95 0 text Pair%20a%20computer%20%28tap%20the%20code%20to%20copy%20it%29
+rrect 20 325.05002 760 29.550001 6 1f222bff
+text 26 331.05002 13 f0c068ff regular 123456
+hit 20 325.05002 760 29.550001 3009 button 123456
+text 20 358.6 13 eaedf4ff mono AB%3ACD%3AEF%3A01%3A23%3A45
+hit 20 358.6 760 17.549988 0 text AB%3ACD%3AEF%3A01%3A23%3A45
+text 20 380.15 13 acb2c2ff regular On%20the%20computer%3A%20iyakki%20dev%20pair%20192.168.1.5%3A7700%20-%20then%20type%20this%20code.%20It%20will%20act%20as%20admin%20%284%3A59%20left%29.
+hit 20 380.15 760 17.549988 0 text On%20the%20computer%3A%20iyakki%20dev%20pair%20192.168.1.5%3A7700%20-%20then%20type%20this%20code.%20It%20will%20act%20as%20admin%20%284%3A59%20left%29.
+text 20 401.69998 13 f0c068ff regular What%20the%20new%20computer%20will%20be%20allowed%20%28tap%20a%20line%29%3A
+hit 20 401.69998 760 17.549988 0 text What%20the%20new%20computer%20will%20be%20allowed%20%28tap%20a%20line%29%3A
+rrect 20 423.24997 760 29.550001 6 1f222bff
+text 26 429.24997 13 f0c068ff regular %5Bx%5D%20debug%20look%20at%20the%20screen%20and%20logs
+hit 20 423.24997 760 29.550001 3010 button %5Bx%5D%20debug%20%20look%20at%20the%20screen%20and%20logs
+rrect 20 456.79996 760 29.550001 6 1f222bff
+text 26 462.79996 13 acb2c2ff regular %5B%20%5D%20files%20read%20and%20write%20files
+hit 20 456.79996 760 29.550001 3011 button %5B%20%5D%20files%20%20read%20and%20write%20files
+rrect 20 490.34995 760 29.550001 6 1f222bff
+text 26 496.34995 13 acb2c2ff regular %5B%20%5D%20shell%20run%20commands
+hit 20 490.34995 760 29.550001 3012 button %5B%20%5D%20shell%20%20run%20commands
+rrect 20 523.89996 760 29.550001 6 1f222bff
+text 26 529.89996 13 acb2c2ff regular %5B%20%5D%20power%20restart%20or%20switch%20off
+hit 20 523.89996 760 29.550001 3013 button %5B%20%5D%20power%20%20restart%20or%20switch%20off
+rrect 20 557.44995 760 29.550001 6 1f222bff
+text 26 563.44995 13 f0c068ff regular the%20firewall%20blocks%20the%20developer%20port%20from%20192.168.1.9%3A%20Allow%20%28tap%20to%20allow%29
+hit 20 557.44995 760 29.550001 3014 button the%20firewall%20blocks%20the%20developer%20port%20from%20192.168.1.9%3A%20Allow%20%28tap%20to%20allow%29
+rrect 20 590.99994 760 47.100002 6 1f222bff
+text 26 596.99994 13 acb2c2ff regular Firewall%3A%20only%20the%20address%20of%20each%20paired%20computer%20is%20let%20in%20%28default%29.%20Tap%20to%20allow%20the%20whole%20network
+text 26 614.5499 13 acb2c2ff regular of%20each%20paired%20computer%20%28any%20computer%20there%20could%20then%20reach%20the%20port%3B%20only%20paired%20keys%20can%20act%29.
+hit 20 590.99994 760 47.100002 3015 button Firewall%3A%20only%20the%20address%20of%20each%20paired%20computer%20is%20let%20in%20%28default%29.%20Tap%20to%20allow%20the%20whole%20network%20of%20each%20paired%20computer%20%28any%20computer%20there%20could%20then%20reach%20the%20port%3B%20only%20paired%20keys%20can%20act%29.
+rrect 20 642.0999 760 29.550001 6 1f222bff
+text 26 648.0999 13 acb2c2ff regular desk%20runs%20commands%20without%20asking%20until%20tomorrow%20%28never%20as%20root%29.%20Tap%20to%20ask%20each%20time%20again.
+hit 20 642.0999 760 29.550001 3016 button desk%20runs%20commands%20without%20asking%20until%20tomorrow%20%28never%20as%20root%29.%20Tap%20to%20ask%20each%20time%20again.
+text 20 675.6499 14 ff8080ff bold laptop%20asks%20to%20RUN%20COMMANDS%20on%20this%20device%20as%20admin%20-%20install%20a%20tile.
+hit 20 675.6499 760 18.900024 0 text laptop%20asks%20to%20RUN%20COMMANDS%20on%20this%20device%20as%20admin%20-%20install%20a%20tile.
+rrect 20 698.5499 119 30 8 1c1f28ff
+text 36 706.0499 15 eaedf4ff bold 10%20minutes
+hit 20 698.5499 119 30 3017 button 10%20minutes
+rrect 145 698.5499 92.899994 30 8 1c1f28ff
+text 161 706.0499 15 eaedf4ff bold 4%20hours
+hit 145 698.5499 92.899994 30 3018 button 4%20hours
+rrect 243.9 698.5499 92.899994 30 8 1c1f28ff
+text 259.9 706.0499 15 eaedf4ff bold 8%20hours
+hit 243.9 698.5499 92.899994 30 3019 button 8%20hours
+rrect 342.8 698.5499 101.6 30 8 1c1f28ff
+text 358.8 706.0499 15 eaedf4ff bold 12%20hours
+hit 342.8 698.5499 101.6 30 3020 button 12%20hours
+rrect 450.4 698.5499 127.7 30 8 1c1f28ff
+text 466.4 706.0499 15 eaedf4ff bold One%20session
+hit 450.4 698.5499 127.7 30 3021 button One%20session
+rrect 20 734.5499 275.59998 30 8 1c1f28ff
+text 35.999992 742.0499 15 eaedf4ff bold Yes%2C%20and%20stop%20asking%20for%208%20h
+hit 20 734.5499 275.59998 30 3022 button Yes%2C%20and%20stop%20asking%20for%208%20h
+rrect 301.59998 734.5499 84.2 30 8 1c1f28ff
+text 317.59998 742.0499 15 eaedf4ff bold Refuse
+hit 301.59998 734.5499 84.2 30 3023 button Refuse
+text 20 770.5499 17 eaedf4ff bold Open%20sessions%20%28Disconnect%20ends%20the%20chosen%20computer%27s%29
+rect 20 796.49994 760 1 3a3f4eff
+hit 20 770.5499 760 26.95 0 text Open%20sessions%20%28Disconnect%20ends%20the%20chosen%20computer%27s%29
+text 20 803.49994 13 eaedf4ff mono laptop%20%28admin%29%20.%20debug%20.%20open%203%20min
+hit 20 803.49994 760 17.550001 0 text laptop%20%28admin%29%20.%20debug%20.%20open%203%20min
+rrect 20 823.0499 760 27 8 1f222bff
+rrect 20 823.0499 380 27 8 7ca4f6ff
+text 170.85 829.0499 15 000000ff bold Computers
+hit 20 823.0499 380 27 110 tab Computers
+text 537.8 829.0499 15 acb2c2ff bold Activity%20log
+hit 400 823.0499 380 27 111 tab Activity%20log
+rrect 20 858.0499 377 67.350006 6 1f222bff
+text 28 864.0499 15 eaedf4ff bold WASM%20tiles%20%28experimental%29
+text 28 884.2999 13 acb2c2ff regular Tile%20apps%20with%20a%20.wasm%20module%20run%20in%20the
+text 28 901.8499 13 acb2c2ff regular sandboxed%20tile%20host.%20Off%20by%20default.
+rrect 347 881.2249 42 21 10.5 15171fff
+outline 347 881.2249 42 21 10.5 1 3a3f4eff
+rrect 351 885.2249 13 13 6.5 acb2c2ff
+hit 20 858.0499 377 67.350006 1000 button WASM%20tiles%20%28experimental%29
+rrect 403 858.0499 377 67.350006 6 1f222bff
+text 411 864.0499 15 eaedf4ff bold Core%20contract%20channel
+text 411 884.2999 13 acb2c2ff regular A%20computer%20holds%20no%20contract%20scope%20until
+text 411 901.8499 13 acb2c2ff regular you%20grant%20one%20below.%20Off%20by%20default.
+rrect 730 881.2249 42 21 10.5 15171fff
+outline 730 881.2249 42 21 10.5 1 3a3f4eff
+rrect 734 885.2249 13 13 6.5 acb2c2ff
+hit 403 858.0499 377 67.350006 1016 button Core%20contract%20channel
+rrect 20 931.3999 377 87.600006 6 1f222bff
+text 28 956.2999 15 eaedf4ff bold Relay
+text 28 976.5499 13 acb2c2ff regular Relay%20at%20wss%3A%2F%2Frelay.example
+rrect 347 964.6999 42 21 10.5 15171fff
+outline 347 964.6999 42 21 10.5 1 3a3f4eff
+rrect 351 968.6999 13 13 6.5 acb2c2ff
+hit 20 931.3999 377 87.600006 1032 button Relay
+rrect 403 931.3999 377 87.600006 6 1f222bff
+text 411 937.3999 15 eaedf4ff bold UI%20socket%20%28a%20UI%20program%20on%20this
+text 411 957.6499 15 eaedf4ff bold machine%29
+text 411 977.8999 13 acb2c2ff regular A%20unix%20socket%2C%20no%20network%20port.%20Off%20by
+text 411 995.4499 13 acb2c2ff regular default.
+rrect 730 964.6999 42 21 10.5 15171fff
+outline 730 964.6999 42 21 10.5 1 3a3f4eff
+rrect 734 968.6999 13 13 6.5 acb2c2ff
+hit 403 931.3999 377 87.600006 1048 button UI%20socket%20%28a%20UI%20program%20on%20this%20machine%29
+rrect 20 1024.9999 377 105.15 6 1f222bff
+text 28 1030.9999 15 eaedf4ff bold Resume%20after%20a%20restart%20%28developer
+text 28 1051.2499 15 eaedf4ff bold machines%29
+text 28 1071.4999 13 acb2c2ff regular While%20developer%20mode%20is%20on%2C%20a%20restarted
+text 28 1089.0499 13 acb2c2ff regular desktop%20puts%20the%20person%20back%20without%20the
+text 28 1106.6 13 acb2c2ff regular password%3B%20the%20vault%20stays%20locked.
+rrect 347 1067.0748 42 21 10.5 15171fff
+outline 347 1067.0748 42 21 10.5 1 3a3f4eff
+rrect 351 1071.0748 13 13 6.5 acb2c2ff
+hit 20 1024.9999 377 105.15 1064 button Resume%20after%20a%20restart%20%28developer%20machines%29
+rrect 20 1138.1499 760 47.100002 6 1f222bff
+text 26 1144.1499 13 acb2c2ff regular Relay%20certificate%20fingerprint%3A%20none%20%28an%20https%20relay%20is%20not%20used%29%20.%20tap%20to%20type%20it.%20An%20https%20relay%20is
+text 26 1161.7 13 acb2c2ff regular only%20used%20for%20the%20certificate%20you%20name%20here.
+hit 20 1138.1499 760 47.100002 3024 button Relay%20certificate%20fingerprint%3A%20none%20%28an%20https%20relay%20is%20not%20used%29%20.%20tap%20to%20type%20it.%20An%20https%20relay%20is%20only%20used%20for%20the%20certificate%20you%20name%20here.
+text 20 1189.2499 17 eaedf4ff bold Paired%20computers%20%28tap%20one%20to%20choose%20it%29
+rect 20 1215.1998 760 1 3a3f4eff
+hit 20 1189.2499 760 26.95 0 text Paired%20computers%20%28tap%20one%20to%20choose%20it%29
+rrect 20 1222.1998 760 24 6 2e3446ff
+text 30 1226.6998 15 eaedf4ff regular laptop
+hit 20 1222.1998 760 24 3025 item laptop
+text 20 1250.1998 13 acb2c2ff regular key%20ab12%20.%20acts%20as%20admin%20.%20paired%20today%20.%20scopes%3A%20debug%2C%20power%2C%20shell
+hit 20 1250.1998 760 17.550049 0 text key%20ab12%20.%20acts%20as%20admin%20.%20paired%20today%20.%20scopes%3A%20debug%2C%20power%2C%20shell
+rrect 20 1271.7499 760 24 6 1f222bff
+text 30 1276.2499 15 eaedf4ff regular desk
+hit 20 1271.7499 760 24 3026 item desk
+text 20 1299.7499 17 eaedf4ff bold What%20laptop%20may%20do%20%28tap%20a%20line%20to%20turn%20it%20on%20or%20off%29
+rect 20 1325.6998 760 1 3a3f4eff
+hit 20 1299.7499 760 26.95 0 text What%20laptop%20may%20do%20%28tap%20a%20line%20to%20turn%20it%20on%20or%20off%29
+text 20 1332.6998 13 acb2c2ff regular Grant%20all%20diagnostic%20scopes%20gives%3A%20debug%2C%20files%2C%20input%2C%20kube%20and%20shell%20%28a%20shell%20still%20needs%20your%20approval
+text 20 1350.2499 13 acb2c2ff regular each%20time%29.%20It%20never%20gives%20updates%2C%20restart%2Fpower%2C%20port%20forwarding%2C%20system%20files%2C%20password%20fields%20or
+text 20 1367.7999 13 acb2c2ff regular settings.
+hit 20 1332.6998 760 52.650146 0 text Grant%20all%20diagnostic%20scopes%20gives%3A%20debug%2C%20files%2C%20input%2C%20kube%20and%20shell%20%28a%20shell%20still%20needs%20your%20approval%20each%20time%29.%20It%20never%20gives%20updates%2C%20restart%2Fpower%2C%20port%20forwarding%2C%20system%20files%2C%20password%20fields%20or%20settings.
+rrect 20 1389.35 266.9 30 8 7ca4f6ff
+text 36 1396.85 15 000000ff bold Grant%20all%20diagnostic%20scopes
+hit 20 1389.35 266.9 30 3027 button Grant%20all%20diagnostic%20scopes
+rrect 20 1425.35 760 29.550001 6 1f222bff
+text 26 1431.35 13 f0c068ff regular %5Bx%5D%20debug%20look%20at%20the%20screen%20and%20logs
+hit 20 1425.35 760 29.550001 3028 button %5Bx%5D%20debug%20%20look%20at%20the%20screen%20and%20logs
+rrect 20 1458.9 760 29.550001 6 1f222bff
+text 26 1464.9 13 acb2c2ff regular %5B%20%5D%20files%20read%20and%20write%20files
+hit 20 1458.9 760 29.550001 3029 button %5B%20%5D%20files%20%20read%20and%20write%20files
+rrect 20 1492.4501 760 29.550001 6 1f222bff
+text 26 1498.4501 13 ff8080ff regular %5Bx%5D%20shell%20run%20commands
+hit 20 1492.4501 760 29.550001 3030 button %5Bx%5D%20shell%20%20run%20commands
+rrect 20 1526.0001 760 29.550001 6 1f222bff
+text 26 1532.0001 13 ff8080ff regular %5Bx%5D%20power%20restart%20or%20switch%20off
+hit 20 1526.0001 760 29.550001 3031 button %5Bx%5D%20power%20%20restart%20or%20switch%20off
+text 20 1559.5502 17 eaedf4ff bold What%20programs%20of%20laptop%20may%20call%20in%20the%20web%20service%20%28tap%3A%20none%2C%20reading%20only%E2%80%A6
+rect 20 1585.5001 760 1 3a3f4eff
+hit 20 1559.5502 760 26.95 0 text What%20programs%20of%20laptop%20may%20call%20in%20the%20web%20service%20%28tap%3A%20none%2C%20reading%20only%2C%20all%29
+rrect 20 1592.5001 760 29.550001 6 1f222bff
+text 26 1598.5001 13 acb2c2ff regular %5B%20%5D%20api%3Aflows%20flows
+hit 20 1592.5001 760 29.550001 3032 button %5B%20%20%5D%20api%3Aflows%20%20flows
+rrect 20 1626.0502 760 29.550001 6 1f222bff
+text 26 1632.0502 13 acb2c2ff regular %5B%20%5D%20api%3Afiles%20files
+hit 20 1626.0502 760 29.550001 3033 button %5B%20%20%5D%20api%3Afiles%20%20files
+text 20 1659.6002 17 eaedf4ff bold What%20laptop%20may%20do%20in%20the%20core%20contract%20%28tap%20a%20line%29
+rect 20 1685.5502 760 1 3a3f4eff
+hit 20 1659.6002 760 26.95 0 text What%20laptop%20may%20do%20in%20the%20core%20contract%20%28tap%20a%20line%29
+rrect 20 1692.5502 760 29.550001 6 1f222bff
+text 26 1698.5502 13 acb2c2ff regular %5B%20%5D%20settings%3Aread
+hit 20 1692.5502 760 29.550001 3034 button %5B%20%5D%20settings%3Aread
+rrect 20 1726.1002 760 29.550001 6 1f222bff
+text 26 1732.1002 13 acb2c2ff regular %5B%20%5D%20chat
+hit 20 1726.1002 760 29.550001 3035 button %5B%20%5D%20chat
+rrect 20 1759.6503 760 47.100002 6 1f222bff
+text 26 1765.6503 13 f0c068ff regular %5Bx%5D%20Allow%20restarts%20from%20this%20computer%20without%20asking%20%28until%20developer%20mode%20is%20switched%20off%3B%20restart%20and
+text 26 1783.2003 13 f0c068ff regular switch-off%20only%2C%20every%20use%20is%20logged%29.%20Tap%20to%20stop.
+hit 20 1759.6503 760 47.100002 3036 button %5Bx%5D%20Allow%20restarts%20from%20this%20computer%20without%20asking%20%28until%20developer%20mode%20is%20switched%20off%3B%20restart%20and%20switch-off%20only%2C%20every%20use%20is%20logged%29.%20Tap%20to%20stop.
+rrect 20 1810.7502 760 47.100002 6 1f222bff
+text 26 1816.7502 13 acb2c2ff regular %5B%20%5D%20Keep%20until%20I%20switch%20it%20off%20%28also%20keeps%20developer%20mode%20on%3A%20its%20automatic%20switch-off%20no%20longer
+text 26 1834.3003 13 acb2c2ff regular applies%29.%20Tap%20to%20keep.
+hit 20 1810.7502 760 47.100002 3037 button %5B%20%5D%20Keep%20until%20I%20switch%20it%20off%20%28also%20keeps%20developer%20mode%20on%3A%20its%20automatic%20switch-off%20no%20longer%20applies%29.%20Tap%20to%20keep.
+rrect 20 1861.8502 760 47.100002 6 1f222bff
+text 26 1867.8502 13 acb2c2ff regular %5B%20%5D%20Patches%20without%20asking%3A%20this%20computer%20may%20patch%20the%20apps%20program%2C%20tile%20apps%20and%20layers%20with%20no%20card%3B
+text 26 1885.4003 13 acb2c2ff regular kept%20until%20you%20switch%20it%20off.%20Tap%20to%20allow.
+hit 20 1861.8502 760 47.100002 3038 button %5B%20%5D%20Patches%20without%20asking%3A%20this%20computer%20may%20patch%20the%20apps%20program%2C%20tile%20apps%20and%20layers%20with%20no%20card%3B%20kept%20until%20you%20switch%20it%20off.%20Tap%20to%20allow.
+rrect 20 1912.9502 760 64.65 6 1f222bff
+text 26 1918.9502 13 ff8080ff regular %5Bx%5D%20TRUSTED%20DEV%20COMPUTER%20%28until%20you%20switch%20it%20off%29%3A%20for%20dev%20and%20test%20machines%20only.%20Every%20approval%20this
+text 26 1936.5002 13 ff8080ff regular computer%20would%20raise%20is%20answered%20yes%20by%20itself%20and%20logged%3B%20passwords%2C%20the%20vault%20and%20root%20are%20never
+text 26 1954.0503 13 ff8080ff regular covered.%20Tap%20to%20switch%20off.
+hit 20 1912.9502 760 64.65 3039 button %5Bx%5D%20TRUSTED%20DEV%20COMPUTER%20%28until%20you%20switch%20it%20off%29%3A%20for%20dev%20and%20test%20machines%20only.%20Every%20approval%20this%20computer%20would%20raise%20is%20answered%20yes%20by%20itself%20and%20logged%3B%20passwords%2C%20the%20vault%20and%20root%20are%20never%20covered.%20Tap%20to%20switch%20off.
+rrect 20 1981.6002 119 30 8 1c1f28ff
+text 36 1989.1002 15 eaedf4ff bold Disconnect
+hit 20 1981.6002 119 30 3040 button Disconnect
+rrect 145 1981.6002 206 30 8 1c1f28ff
+text 161 1989.1002 15 eaedf4ff bold Remove%20this%20computer
+hit 145 1981.6002 206 30 3041 button Remove%20this%20computer
+endclip

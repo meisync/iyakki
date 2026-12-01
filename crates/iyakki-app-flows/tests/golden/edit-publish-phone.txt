@@ -1,0 +1,85 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Edit%20%C2%B7%20Morning%20report
+text 12 35.8 12 acb2c2ff regular published%20v3%20%C2%B7%203%20steps%20%C2%B7%20changes%20not%20saved
+rrect 12 60.6 63.8 24 8 1c1f28ff
+text 26.5 65.1 15 eaedf4ff bold Back
+hit 12 60.6 63.8 24 21 button Back
+rrect 79.8 60.6 63.8 24 8 8a80ffff
+text 94.3 65.1 15 000000ff bold Save
+hit 79.8 60.6 63.8 24 29 button Save
+rrect 147.6 60.6 89.899994 24 8 1c1f28ff
+text 162.1 65.1 15 eaedf4ff bold Publish
+hit 147.6 60.6 89.899994 24 30 button Publish
+rrect 241.5 60.6 98.6 24 8 1c1f28ff
+text 256 65.1 15 eaedf4ff bold Add%20step
+hit 241.5 60.6 98.6 24 22 button Add%20step
+rrect 12 88.6 72.5 24 8 1c1f28ff
+text 26.5 93.1 15 eaedf4ff bold Graph
+hit 12 88.6 72.5 24 31 button Graph
+rrect 88.5 88.6 63.8 24 8 1c1f28ff
+text 103 93.1 15 eaedf4ff bold Text
+hit 88.5 88.6 63.8 24 32 button Text
+rrect 156.3 88.6 81.2 24 8 1c1f28ff
+text 170.8 93.1 15 eaedf4ff bold Change
+hit 156.3 88.6 81.2 24 23 button Change
+rrect 12 116.6 124.7 24 8 ff8080ff
+text 26.5 121.1 15 000000ff bold Delete%20step
+hit 12 116.6 124.7 24 24 button Delete%20step
+rrect 140.7 116.6 89.899994 24 8 1c1f28ff
+text 155.2 121.1 15 eaedf4ff bold Move%20up
+hit 140.7 116.6 89.899994 24 25 button Move%20up
+rrect 234.59999 116.6 107.299995 24 8 1c1f28ff
+text 249.09999 121.1 15 eaedf4ff bold Move%20down
+hit 234.59999 116.6 107.299995 24 26 button Move%20down
+rrect 12 144.6 63.8 24 8 1c1f28ff
+text 26.5 149.1 15 eaedf4ff bold Copy
+hit 12 144.6 63.8 24 41 button Copy
+rrect 79.8 144.6 63.8 24 8 1c1f28ff
+text 94.3 149.1 15 eaedf4ff bold Undo
+hit 79.8 144.6 63.8 24 27 button Undo
+rrect 12 176.6 336 220.56001 10 0c0e13ff
+rrect 20 184.6 320 24 6 1f222bff
+text 191.25 190.1 13 9ea5b7ff regular approval%20%C2%B7%201%20setti%E2%80%A6
+text 50.5 189.1 15 eaedf4ff regular Ask%20before%20send%E2%80%A6
+hit 20 184.6 320 24 1308 item Ask%20before%20sending
+rrect 20 212.6 320 24 6 2e3446ff
+outline 20 212.6 320 24 6 2 8a80ffff
+text 210.45 218.1 13 9ea5b7ff regular http%20%C2%B7%202%20settings
+text 50.5 217.1 15 eaedf4ff regular Read%20the%20calendar
+hit 20 212.6 320 24 1309 item Read%20the%20calendar
+rrect 20 240.6 320 24 6 1f222bff
+text 196.15 246.1 13 9ea5b7ff regular notify%20%C2%B7%202%20settings
+text 50.5 245.1 15 eaedf4ff regular Send%20the%20mail
+hit 20 240.6 320 24 1310 item Send%20the%20mail
+text 20 375.16003 12 9ea5b7ff regular 3%20of%203%20%C2%B7%201%20chosen
+rrect 12 405.16003 336 322.84003 10 0c0e13ff
+rrect 20 413.16003 320 24 6 1f222bff
+outline 20 413.16003 320 24 6 2 8a80ffff
+text 210.45 418.66003 13 9ea5b7ff regular Read%20the%20calendar
+text 50.5 417.66003 15 eaedf4ff regular Name
+hit 20 413.16003 320 24 1408 item Name
+rrect 20 441.16003 320 24 6 1f222bff
+text 191.25 446.66003 13 9ea5b7ff regular https%3A%2F%2Fcalendar.l%E2%80%A6
+text 50.5 445.66003 15 eaedf4ff regular url
+hit 20 441.16003 320 24 1409 item url
+rrect 20 469.16003 320 24 6 1f222bff
+text 317.7 474.66003 13 9ea5b7ff regular 30
+text 50.5 473.66003 15 eaedf4ff regular timeout
+hit 20 469.16003 320 24 1410 item timeout
+text 20 706.00006 12 9ea5b7ff regular 3%20of%203
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 320 button Behind%20the%20dialog
+rrect 8 296.65 344 146.7 10 0c0e13ff
+text 20 308.65 20 eaedf4ff bold Publish%20this%20flow%3F
+clip 20 341.65 320 56.699997
+text 20 341.65 14 acb2c2ff regular Version%204%20of%20Morning%20report%20becomes%20what
+text 20 360.55 14 acb2c2ff regular runs%20from%20now%20on.%20Your%20changes%20that%20are
+text 20 379.44998 14 acb2c2ff regular not%20saved%20are%20saved%20first.
+endclip
+text 172.9 410.34998 15 8a80ffff bold Cancel
+hit 154 404.34998 90 27 321 button Cancel
+rrect 250 404.34998 90 27 8 8a80ffff
+text 264.55 410.34998 15 000000ff bold Publish
+hit 250 404.34998 90 27 322 button Publish
+outline 250 404.34998 90 27 8 2 8a80ffff

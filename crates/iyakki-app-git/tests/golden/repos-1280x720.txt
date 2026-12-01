@@ -1,0 +1,46 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+rrect 95.8 8 81.2 24 8 1c1f28ff
+text 110.3 12.5 15 eaedf4ff bold Filter
+hit 95.8 8 81.2 24 61 button Filter
+text 28 40 14 eaedf4ff bold Work%20GitHub%20%C2%B7%20github.example.org
+text 28 59.6 12 acb2c2ff regular 4%20repositories
+rrect 28 82.399994 1224 609.6 10 0c0e13ff
+rrect 36 90.399994 1208 27 6 15171fff
+text 42 96.399994 15 eaedf4ff bold Name
+hit 36 90.399994 383 27 11000 button Sort%20by%20Name
+text 431 96.399994 15 eaedf4ff bold Description
+hit 425 90.399994 440 27 11001 button Sort%20by%20Description
+text 877 96.399994 15 eaedf4ff bold Updated
+hit 871 90.399994 212 27 11002 button Sort%20by%20Updated
+text 1194.5 96.399994 15 eaedf4ff bold Stars
+hit 1089 90.399994 155 27 11003 button Sort%20by%20Stars
+rrect 36 121.399994 1208 28 6 1f222bff
+outline 36 121.399994 1208 28 6 2 7ca4f6ff
+text 42 127.899994 15 eaedf4ff regular team%2Fwebsite
+text 431 127.899994 15 eaedf4ff regular The%20public%20site
+text 877 127.899994 15 eaedf4ff regular 2026-10-06%2015%3A20
+text 1221.5 127.899994 15 eaedf4ff regular 12
+hit 36 121.399994 1208 28 11016 item team%2Fwebsite
+rrect 36 153.4 1208 28 6 1f222bff
+text 42 159.9 15 eaedf4ff regular team%2Ftools%20%28private%29
+text 431 159.9 15 eaedf4ff regular Small%20tools
+text 877 159.9 15 eaedf4ff regular 2026-10-05%2011%3A33
+text 1229.75 159.9 15 eaedf4ff regular 3
+hit 36 153.4 1208 28 11017 item team%2Ftools%20%28private%29
+rrect 36 185.4 1208 28 6 1f222bff
+text 42 191.9 15 eaedf4ff regular team%2Fnotes
+text 431 191.9 15 eaedf4ff regular ~
+text 877 191.9 15 eaedf4ff regular 2026-09-21%2014%3A13
+text 1229.75 191.9 15 eaedf4ff regular 0
+hit 36 185.4 1208 28 11018 item team%2Fnotes
+rrect 36 217.4 1208 28 6 1f222bff
+text 42 223.9 15 eaedf4ff regular team%2Fgadget
+text 431 223.9 15 eaedf4ff regular A%20new%20gadget
+text 877 223.9 15 eaedf4ff regular 2026-09-10%2000%3A26
+text 1229.75 223.9 15 eaedf4ff regular 1
+hit 36 217.4 1208 28 11019 item team%2Fgadget
+text 36 670 12 9ea5b7ff regular 4%20of%204

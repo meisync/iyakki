@@ -1,0 +1,82 @@
+[package]
+name = "iyakki-remote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The shell in a web browser: an HTTPS and WebSocket server of our own, browser sign-in with the shell's accounts, and the screen streamed to a canvas with keys and mouse sent back."
+
+[features]
+default = []
+# `inprocess-shell`: the old way to draw a browser tab, one `Shell` per tab inside the core (`shellscreen.rs`, `ShellGate`). The image's feature set
+# does NOT enable it: the core there asks the supervised program `iyakki-ui` to draw the tab (`uiscreen.rs`, `UiGate`, mode 2 of
+# docs/development/REMOTE-CLIENT-MODES-PLAN.md), so `cargo tree -p iyakki-remote` holds no `iyakki-shell` (F-SDK-1361, F-SDK-1420). A dev build and the
+# QEMU harness keep it until the program's path passes the same checks (CLIENT-SPLIT-DESIGN step 8).
+inprocess-shell = ["dep:iyakki-shell"]
+
+[dependencies]
+iyakki-shell = { path = "../iyakki-shell", optional = true }
+iyakki-websession.workspace = true
+iyakki-shared.workspace = true
+iyakki-webview.workspace = true
+iyakki-shellenv = { path = "../iyakki-shellenv" }
+iyakki-accounts = { path = "../iyakki-accounts" }
+iyakki-core-local.workspace = true
+iyakki-uikit = { path = "../iyakki-uikit" }
+iyakki-camio.workspace = true
+iyakki-agent.workspace = true
+iyakki-agent-api.workspace = true
+iyakki-remoteframe.workspace = true
+ed25519-dalek = "3"
+iyakki-fw.workspace = true
+iyakki-sec.workspace = true
+iyakki-link.workspace = true
+iyakki-client-engine.workspace = true
+iyakki-core-api.workspace = true
+iyakki-proxy = { path = "../iyakki-proxy" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
+sha2 = "0.10"
+tiny-skia = "0.11"
+miniz_oxide = "0.8"
+serde_json = "1"
+log.workspace = true
+
+[dev-dependencies]
+iyakki-compose = { path = "../iyakki-compose" }
+iyakki-core-fake.workspace = true
+iyakki-flow.workspace = true
+iyakki-web.workspace = true
+iyakki-sec.workspace = true
+# the window program's end-to-end test (tests/window_browser.rs) drives iyakki-connect against this server
+iyakki-connect = { path = "../iyakki-connect" }
+zeroize = "1"
+iyakki-testkit = { path = "../iyakki-testkit" }
+
+# the tests that build a person's shell in this process need the feature (`cargo test -p iyakki-remote --features inprocess-shell`)
+[[test]]
+name = "shell"
+required-features = ["inprocess-shell"]
+
+[[test]]
+name = "cloudshell"
+required-features = ["inprocess-shell"]
+
+[[test]]
+name = "core_contract"
+required-features = ["inprocess-shell"]
+
+[[test]]
+name = "devmode"
+required-features = ["inprocess-shell"]
+
+[[test]]
+name = "devmode_adb"
+required-features = ["inprocess-shell"]
+
+[[test]]
+name = "measure"
+required-features = ["inprocess-shell"]
+
+[[example]]
+name = "demo"
+required-features = ["inprocess-shell"]

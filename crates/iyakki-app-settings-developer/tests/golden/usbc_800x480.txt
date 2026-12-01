@@ -1,0 +1,52 @@
+iyakki-display-list 1 800 480
+clip 20 0 760 480
+text 20 22.9 17 eaedf4ff bold Connect%20two%20computers%20with%20one%20cable
+rect 20 48.85 760 1 3a3f4eff
+hit 20 22.9 760 26.95 0 text Connect%20two%20computers%20with%20one%20cable
+text 20 55.85 13 acb2c2ff regular Two%20IYAKKI%20computers%20joined%20by%20one%20cable%2C%20no%20Wi-Fi%20and%20no%20Ethernet.%20This%20works%20over%20a%20Thunderbolt%203%2C
+text 20 73.4 13 acb2c2ff regular Thunderbolt%204%20or%20USB4%20cable%20between%20two%20Thunderbolt%2FUSB4%20ports%20%2810%20to%2020%20Gbit%2Fs%29%2C%20or%20over%20a%20host-to-host
+text 20 90.950005 13 acb2c2ff regular USB%20bridge%20cable.%20A%20plain%20USB-C%20cable%20between%20two%20PCs%20cannot%20work%3A%20both%20ports%20are%20USB%20hosts.
+hit 20 55.85 760 52.65001 0 text Two%20IYAKKI%20computers%20joined%20by%20one%20cable%2C%20no%20Wi-Fi%20and%20no%20Ethernet.%20This%20works%20over%20a%20Thunderbolt%203%2C%20Thunderbolt%204%20or%20USB4%20cable%20between%20two%20Thunderbolt%2FUSB4%20ports%20%2810%20to%2020%20Gbit%2Fs%29%2C%20or%20over%20a%20host-to-host%20USB%20bridge%20cable.%20A%20plain%20USB-C%20cable%20between%20two%20PCs%20cannot%20work%3A%20both%20ports%20are%20USB%20hosts.
+rrect 20 112.50001 127.7 30 8 7ca4f6ff
+text 36 120.00001 15 000000ff bold Check%20again
+hit 20 112.50001 127.7 30 3000 button Check%20again
+rrect 153.7 112.50001 110.299995 30 8 7ca4f6ff
+text 169.7 120.00001 15 000000ff bold Authorize
+hit 153.7 112.50001 110.299995 30 3001 button Authorize
+rrect 270 112.50001 171.2 30 8 1c1f28ff
+text 286 120.00001 15 eaedf4ff bold Copy%20diagnostics
+hit 270 112.50001 171.2 30 3002 button Copy%20diagnostics
+rrect 447.2 112.50001 162.5 30 8 1c1f28ff
+text 463.2 120.00001 15 eaedf4ff bold Fixed%20addresses
+hit 447.2 112.50001 162.5 30 3003 button Fixed%20addresses
+rrect 615.7 112.50001 119 30 8 1c1f28ff
+text 631.7 120.00001 15 eaedf4ff bold Allow%20more
+hit 615.7 112.50001 119 30 3004 button Allow%20more
+rrect 20 148.5 66.8 30 8 1c1f28ff
+text 36 156 15 eaedf4ff bold Back
+hit 20 148.5 66.8 30 3005 button Back
+rrect 20 184.5 760 29.550001 6 1f222bff
+text 26 190.5 13 eaedf4ff regular Last%20result%3A%20Cable%20found%2C%20waiting%20for%20the%20other%20computer%20%28tap%20to%20check%20again%29
+hit 20 184.5 760 29.550001 3006 button Last%20result%3A%20Cable%20found%2C%20waiting%20for%20the%20other%20computer%20%28tap%20to%20check%20again%29
+text 20 226.05 13 74d6a0ff regular %5Bok%5D%20Cable%3A%20A%20Thunderbolt%20link%20is%20up
+hit 20 226.05 760 17.550003 0 text %5Bok%5D%20Cable%3A%20A%20Thunderbolt%20link%20is%20up
+rrect 20 247.6 760 29.550001 6 1f222bff
+text 26 253.6 13 ff8080ff regular %5B%21%5D%20Authorize%3A%20A%20device%20waits%20for%20your%20approval
+hit 20 247.6 760 29.550001 3007 button %5B%21%5D%20Authorize%3A%20A%20device%20waits%20for%20your%20approval
+rrect 20 281.15 760 29.550001 6 1f222bff
+text 26 287.15 13 acb2c2ff regular %5B..%5D%20Pair%3A%20Type%20the%20code%20of%20the%20other%20computer
+hit 20 281.15 760 29.550001 3008 button %5B..%5D%20Pair%3A%20Type%20the%20code%20of%20the%20other%20computer
+text 20 314.69998 17 eaedf4ff bold The%20link
+rect 20 340.65 760 1 3a3f4eff
+hit 20 314.69998 760 26.95 0 text The%20link
+text 20 347.65 13 eaedf4ff mono thunderbolt0%20.%20169.254.1.2%20.%2010%20Gbit%2Fs%20.%20other%20computer%3A%20not%20found%20yet
+hit 20 347.65 760 17.549988 0 text thunderbolt0%20.%20169.254.1.2%20.%2010%20Gbit%2Fs%20.%20other%20computer%3A%20not%20found%20yet
+rrect 20 369.19998 760 29.550001 6 1f222bff
+text 26 375.19998 13 acb2c2ff regular Fixed%20private%20addresses%20%28tap%20or%20f%29%3A%20off
+hit 20 369.19998 760 29.550001 3009 button Fixed%20private%20addresses%20%28tap%20or%20f%29%3A%20off
+rrect 20 402.74997 760 29.550001 6 1f222bff
+text 26 408.74997 13 acb2c2ff regular Allow%20more%20than%20developer%20mode%20and%20ping%20on%20the%20cable%20%28tap%20or%20m%29%3A%20off
+hit 20 402.74997 760 29.550001 3010 button Allow%20more%20than%20developer%20mode%20and%20ping%20on%20the%20cable%20%28tap%20or%20m%29%3A%20off
+text 20 436.29996 13 acb2c2ff regular Last%20speed%201.20%20Gbit%2Fs
+hit 20 436.29996 760 17.549988 0 text Last%20speed%201.20%20Gbit%2Fs
+endclip

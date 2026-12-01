@@ -1,0 +1,38 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 e6e0e9ff bold Your%20documents%20%282%29
+text 20 34.95 13 cac4d0ff regular These%20are%20what%20the%20assistant%20can%20search.%20Delete%20the%20ones%20you%20do%20not%20need%3B%20samples%20are%20marked.
+rrect 20 60.5 80.7 24 12 f2b8b5ff
+text 34.25 65 15 000000ff bold Delete
+hit 20 60.5 80.7 24 47 button Delete
+rrect 104.7 60.5 150.29999 24 12 d0bcffff
+text 118.95 65 15 000000ff bold Back%20to%20search
+hit 104.7 60.5 150.29999 24 46 button Back%20to%20search
+clip 20 92.5 760 367.5
+rrect 20 92.5 760 52.450005 12 211f26ff
+rect 20 96.5 4.5 44.450005 46e1ffff
+text 28 100.5 14 e6e0e9ff bold Operations%20guide
+text 28 119.4 13 f0c068ff regular SAMPLE%20%C2%B7%20shared%20%C2%B7%206%20passages
+hit 20 92.5 760 52.450005 1000 item Operations%20guide
+rrect 20 148.95001 760 52.450005 12 3f3a4dff
+outline 20 148.95001 760 52.450005 8 2 d0bcffff
+rect 20 152.95001 4.5 44.450005 8fd6a0ff
+text 28 156.95001 14 e6e0e9ff bold Notes%20on%20the%20deploy
+text 28 175.85 13 cac4d0ff regular mine%20%C2%B7%202%20passages
+hit 20 148.95001 760 52.450005 1001 item Notes%20on%20the%20deploy
+endclip
+rect 0 0 800 480 0a090c82
+hit 0 0 800 480 2000 button Behind%20the%20dialog
+shadow 205 176.1 390 127.8 16 6 0000005a
+rrect 205 176.1 390 127.8 28 2b2930ff
+text 217 188.1 20 e6e0e9ff bold Delete%20this%20document%3F
+clip 217 221.1 366 37.8
+text 217 221.1 14 cac4d0ff regular Delete%20%E2%80%9CNotes%20on%20the%20deploy%E2%80%9D%20from%20your
+text 217 240 14 cac4d0ff regular documents%3F
+endclip
+text 415.9 270.9 15 d0bcffff bold Cancel
+hit 397 264.9 90 27 2001 button Cancel
+outline 397 264.9 90 27 12 2 d0bcffff
+rrect 493 264.9 90 27 13.5 f2b8b5ff
+text 511.9 270.9 15 000000ff bold Delete
+hit 493 264.9 90 27 2002 button Delete

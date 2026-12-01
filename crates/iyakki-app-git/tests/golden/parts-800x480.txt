@@ -1,0 +1,56 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+rrect 87.8 8 185.59999 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Stage%20chosen%20parts
+hit 87.8 8 185.59999 24 78 button Stage%20chosen%20parts
+rrect 277.4 8 194.29999 24 8 1c1f28ff
+text 291.9 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 277.4 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 475.69998 8 89.899994 24 8 1c1f28ff
+text 490.19998 12.5 15 eaedf4ff bold Refresh
+hit 475.69998 8 89.899994 24 2 button Refresh
+rrect 20 40 243.2 420 10 0c0e13ff
+rrect 28 48 227.2 24 6 11131aff
+outline 28 48 227.2 24 6 1 3a3f4eff
+text 38 52.5 15 9ea5b7ff regular Search
+hit 28 48 227.2 24 100 field Search
+rrect 28 78 227.2 24 6 1f222bff
+text 211.45 83.5 13 9ea5b7ff regular trunk
+text 58.5 82.5 15 eaedf4ff regular notes
+hit 28 78 227.2 24 108 item notes
+rrect 28 106 227.2 24 6 1f222bff
+text 152.85 111.5 13 9ea5b7ff regular feature%2Fsear%E2%80%A6
+text 58.5 110.5 15 eaedf4ff regular tools
+hit 28 106 227.2 24 109 item tools
+rrect 28 134 227.2 24 6 1f222bff
+outline 28 134 227.2 24 6 2 7ca4f6ff
+text 218.59999 139.5 13 9ea5b7ff regular main
+text 58.5 138.5 15 eaedf4ff regular website
+hit 28 134 227.2 24 110 item website
+text 28 438 12 9ea5b7ff regular 3%20of%203
+text 271.2 40 14 eaedf4ff bold Parts%20of%20src%2Fmain.rs
+text 271.2 59.6 12 acb2c2ff regular 0%20of%202%20chosen%20%C2%B7%20Space%20chooses%2C%20s%20stages%20the%20chosen%20parts
+rrect 271.2 82.399994 508.8 377.6 10 0c0e13ff
+rrect 708.2 90.399994 63.8 24 8 1c1f28ff
+text 722.7 94.899994 15 eaedf4ff bold None
+hit 708.2 90.399994 63.8 24 17003 button None
+rrect 647.10004 90.399994 55.1 24 8 1c1f28ff
+text 661.60004 94.899994 15 eaedf4ff bold All
+hit 647.10004 90.399994 55.1 24 17002 button All
+rrect 279.2 90.399994 361.9 24 6 11131aff
+outline 279.2 90.399994 361.9 24 6 2 7ca4f6ff
+text 289.2 94.899994 15 9ea5b7ff regular Search
+hit 279.2 90.399994 361.9 24 17000 field Search
+rrect 279.2 120.399994 492.8 24 6 1f222bff
+outline 279.2 120.399994 492.8 24 6 2 7ca4f6ff
+outline 309.7 124.899994 15 15 6 1 3a3f4eff
+text 330.7 124.899994 15 eaedf4ff regular Part%201%3A%20%40%40%20-1%2C4%20%2B1%2C4%20%40%40
+hit 279.2 120.399994 492.8 24 17008 item Part%201%3A%20%40%40%20-1%2C4%20%2B1%2C4%20%40%40
+rrect 279.2 148.4 492.8 24 6 1f222bff
+outline 309.7 152.9 15 15 6 1 3a3f4eff
+text 330.7 152.9 15 eaedf4ff regular Part%202%3A%20%40%40%20-20%2C3%20%2B20%2C4%20%40%40
+hit 279.2 148.4 492.8 24 17009 item Part%202%3A%20%40%40%20-20%2C3%20%2B20%2C4%20%40%40
+text 279.2 438 12 9ea5b7ff regular 2%20of%202

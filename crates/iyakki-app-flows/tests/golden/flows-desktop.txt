@@ -1,0 +1,58 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold FLOWS
+rect 28 65.8 67.5 1 3a3f4eff
+rect 28 64.8 67.5 2 8a80ffff
+text 40 45.8 15 eaedf4ff bold Flows
+hit 28 39.8 67.5 27 200 tab Flows
+rect 99.5 65.8 60 1 3a3f4eff
+text 112.1 45.8 15 acb2c2ff bold Runs
+hit 99.5 39.8 60 27 201 tab Runs
+rrect 28 74.8 55.1 24 8 8a80ffff
+text 42.5 79.3 15 000000ff bold Run
+hit 28 74.8 55.1 24 3 button Run
+rrect 87.1 74.8 107.299995 24 8 1c1f28ff
+text 101.6 79.3 15 eaedf4ff bold Run%20draft
+hit 87.1 74.8 107.299995 24 4 button Run%20draft
+rrect 198.4 74.8 63.8 24 8 1c1f28ff
+text 212.9 79.3 15 eaedf4ff bold Edit
+hit 198.4 74.8 63.8 24 13 button Edit
+rrect 266.2 74.8 89.899994 24 8 1c1f28ff
+text 280.7 79.3 15 eaedf4ff bold Refresh
+hit 266.2 74.8 89.899994 24 2 button Refresh
+rrect 360.1 74.8 98.6 24 8 1c1f28ff
+text 374.6 79.3 15 eaedf4ff bold New%20flow
+hit 360.1 74.8 98.6 24 17 button New%20flow
+rrect 462.7 74.8 107.299995 24 8 1c1f28ff
+text 477.2 79.3 15 eaedf4ff bold Templates
+hit 462.7 74.8 107.299995 24 18 button Templates
+rrect 574 74.8 81.2 24 8 1c1f28ff
+text 588.5 79.3 15 eaedf4ff bold Import
+hit 574 74.8 81.2 24 19 button Import
+rrect 659.2 74.8 89.899994 24 8 1c1f28ff
+text 673.7 79.3 15 eaedf4ff bold History
+hit 659.2 74.8 89.899994 24 21 button History
+rrect 753.1 74.8 81.2 24 8 1c1f28ff
+text 767.6 79.3 15 eaedf4ff bold Export
+hit 753.1 74.8 81.2 24 20 button Export
+rrect 838.3 74.8 98.6 24 8 1c1f28ff
+text 852.8 79.3 15 eaedf4ff bold Webhooks
+hit 838.3 74.8 98.6 24 22 button Webhooks
+rrect 940.89996 74.8 124.7 24 8 ff8080ff
+text 955.39996 79.3 15 000000ff bold Delete%20flow
+hit 940.89996 74.8 124.7 24 23 button Delete%20flow
+rrect 28 106.8 1224 585.2 10 0c0e13ff
+rrect 36 114.8 1208 24 6 11131aff
+outline 36 114.8 1208 24 6 1 3a3f4eff
+text 46 119.3 15 9ea5b7ff regular Search
+hit 36 114.8 1208 24 1000 field Search
+rrect 36 144.8 1208 24 6 1f222bff
+outline 36 144.8 1208 24 6 2 8a80ffff
+text 1064.4 150.3 13 9ea5b7ff regular v3%20%C2%B7%203%20steps%20%C2%B7%201%20trigger
+text 66.5 149.3 15 eaedf4ff regular Morning%20report
+hit 36 144.8 1208 24 1008 item Morning%20report
+rrect 36 172.8 1208 24 6 1f222bff
+text 1071.55 178.3 13 9ea5b7ff regular not%20published%20%C2%B7%202%20steps
+text 66.5 177.3 15 eaedf4ff regular Backup%20the%20notes
+hit 36 172.8 1208 24 1009 item Backup%20the%20notes
+text 36 670 12 9ea5b7ff regular 2%20of%202

@@ -1,0 +1,21 @@
+[package]
+name = "iyakki-app-doctor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "DOCTOR as an SDK app (migration of the native tiles, owner decision 2026-11-26): what is wrong with this computer in plain words, each finding with one fix button, and the redacted support bundle in a dialog, as a UiApp over a DoctorPort. The same source runs in the shell and in the browser preview."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. The model (a finding, a fix, a
+# place to save) is the facade's plain data, re-exported by `iyakki_ui_sdk::doctor`, so the old tile and this app share it.
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+# the older tile and its facade: the parity tests only (removed with the tile)
+iyakki-tile-doctor = { path = "../iyakki-tile-doctor" }
+iyakki-tile-api = { path = "../iyakki-tile-api" }

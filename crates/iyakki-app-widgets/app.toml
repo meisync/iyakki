@@ -1,0 +1,11 @@
+id = "widgets"
+title = "Widgets"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["reports"]
+# the tile declares tile ABI 1; the reports and marks live in the tile's own `storage` of the core
+tile_abi = 1
+tile_caps = ["storage", "dock"]

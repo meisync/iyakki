@@ -1,0 +1,343 @@
+//! The Lemonade, Model host and Model options panels on the in-memory ports: the model list is a chooser whose rows follow a download's percent on every beat,
+//! what a model can be used for follows its type, a download or a load asks first, a server on another machine gets sound only after a yes, a model host is
+//! tested and added with a key that never leaves the port, and a request option is a number the port checks.
+
+use super::kit_tests::*;
+use crate::lemonade::LemonadePanel;
+use crate::modelhost::ModelHostPanel;
+use crate::modelopts::ModelOptsPanel;
+use crate::page::{Body, Pg};
+use crate::ports::*;
+use iyakki_settings_panel::{Open, SettingsPanel};
+use iyakki_ui_sdk::event::UiKey;
+
+fn lem(admin: bool) -> (MemLemonade, H<LemonadePanel>) {
+    let m = MemLemonade::new(admin);
+    let h = host(crate::lemonade::panel(Box::new(m.clone())), TALL);
+    (m, h)
+}
+
+fn mh(admin: bool) -> (MemModelHost, H<ModelHostPanel>) {
+    let m = MemModelHost::new(admin);
+    let h = host(crate::modelhost::panel(Box::new(m.clone())), TALL);
+    (m, h)
+}
+
+fn mo(admin: bool) -> (MemModelOpts, H<ModelOptsPanel>) {
+    let m = MemModelOpts::new(admin);
+    let h = host(crate::modelopts::panel(Box::new(m.clone())), TALL);
+    (m, h)
+}
+
+/// Choose the row with this id in the open chooser (Down from the top, then Enter).
+fn choose_row<B: Body>(h: &mut H<Pg<B>>, id: &str) {
+    let rows = h.app.p.modals().pick_rows();
+    let at = rows.iter().position(|r| r == id).unwrap_or_else(|| panic!("no row {id:?} in {rows:?}"));
+    for _ in 0..at {
+        press(h, UiKey::Down);
+    }
+    press(h, UiKey::Enter);
+}
+
+// ---- Lemonade ----
+
+#[test]
+fn the_page_says_what_the_server_has_and_where_it_runs() {
+    let (_m, mut h) = lem(true);
+    let l = h.record();
+    assert!(has_text(&l, "lemonade  (localhost (this computer))") && has_text(&l, "Runs on: GPU") && has_text(&l, "Models: 4 installed"), "{:?}", l.texts());
+    assert!(has_text(&l, "No download is going on."));
+    let p = crate::lemonade::panel(Box::new(MemLemonade::new(true)));
+    assert!(p.summary().unwrap().contains("4 installed"));
+}
+
+#[test]
+fn the_model_list_is_a_chooser_whose_rows_follow_a_download_on_every_beat() {
+    let (m, mut h) = lem(true);
+    key(&mut h, 'm');
+    assert!(h.app.p.modals().is_pick());
+    assert_eq!(h.app.p.modals().pick_rows(), ["Qwen3-8B", "nomic-embed", "whisper-small", "kokoro", "SD-Turbo"]);
+    let l = h.record();
+    assert!(has_text(&l, "Image") && has_text(&l, "not downloaded"));
+    assert!(!has_text(&l, "downloading"));
+    m.set_progress("SD-Turbo", Some(40));
+    beat(&mut h);
+    let l = h.record();
+    assert!(has_text(&l, "downloading 40%"), "{:?}", l.texts());
+    m.set_progress("SD-Turbo", Some(85));
+    beat(&mut h);
+    assert!(has_text(&h.record(), "downloading 85%"));
+    press(&mut h, UiKey::Esc);
+    assert!(has_text(&h.record(), "Downloading SD-Turbo: 85%"), "the page shows the progress too");
+}
+
+#[test]
+fn a_download_asks_first_naming_the_model_its_size_and_the_place_and_is_audited() {
+    let (m, mut h) = lem(true);
+    key(&mut h, 'm');
+    choose_row(&mut h, "SD-Turbo");
+    assert!(has_text(&h.record(), "Download"), "the actions of a model not downloaded");
+    press(&mut h, UiKey::Enter);
+    let l = h.record();
+    assert!(has_text(&l, "Download SD-Turbo (2.6 GB)") && has_text(&l, "localhost (this computer)"), "{:?}", l.texts());
+    assert!(m.audited().is_empty(), "nothing before the yes");
+    tap(&mut h, "Download");
+    assert!(m.audited().contains(&("settings.lemonade.pull".to_string(), "lemonade/SD-Turbo".to_string())));
+    assert!(has_text(&h.record(), "Downloading SD-Turbo; the progress shows below."));
+    assert!(has_text(&h.record(), "Downloading SD-Turbo: 0%"));
+}
+
+#[test]
+fn what_a_model_can_be_used_for_follows_its_type_and_is_audited() {
+    let (m, mut h) = lem(true);
+    key(&mut h, 'm');
+    choose_row(&mut h, "Qwen3-8B");
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.used(), vec![("Qwen3-8B".to_string(), LemAction::UseChat)]);
+    assert!(m.audited().contains(&("settings.chat_model".to_string(), "lemonade/Qwen3-8B".to_string())));
+    key(&mut h, 'm');
+    choose_row(&mut h, "nomic-embed");
+    press(&mut h, UiKey::Enter);
+    assert!(m.audited().contains(&("settings.embedding_model".to_string(), "lemonade/nomic-embed".to_string())));
+}
+
+#[test]
+fn a_loaded_model_is_unloaded_at_once_and_a_load_asks_first() {
+    let (m, mut h) = lem(true);
+    key(&mut h, 'm');
+    choose_row(&mut h, "Qwen3-8B");
+    press(&mut h, UiKey::Down);
+    press(&mut h, UiKey::Enter);
+    assert!(m.audited().contains(&("settings.lemonade.unload".to_string(), "lemonade/Qwen3-8B".to_string())));
+    assert!(has_text(&h.record(), "Working: unloading Qwen3-8B"));
+    m.finish(Ok("unloaded".into()));
+    beat(&mut h);
+    key(&mut h, 'm');
+    choose_row(&mut h, "nomic-embed");
+    press(&mut h, UiKey::Down);
+    press(&mut h, UiKey::Enter);
+    assert!(has_text(&h.record(), "Load nomic-embed (2.6 GB) into memory"));
+    tap(&mut h, "Load");
+    assert!(m.audited().contains(&("settings.lemonade.load".to_string(), "lemonade/nomic-embed".to_string())));
+}
+
+#[test]
+fn sound_goes_to_a_server_on_another_machine_only_after_a_yes() {
+    let (m, mut h) = lem(true);
+    m.set_remote(true);
+    key(&mut h, 'm');
+    choose_row(&mut h, "whisper-small");
+    press(&mut h, UiKey::Enter);
+    let l = h.record();
+    assert!(has_text(&l, "runs on another machine") && has_text(&l, "Send sound to lemon-box from now on?"), "{:?}", l.texts());
+    assert!(m.used().is_empty() && !m.remote_allowed());
+    tap(&mut h, "Yes, send");
+    assert!(m.remote_allowed());
+    assert_eq!(m.used(), vec![("whisper-small".to_string(), LemAction::UseStt)]);
+    assert!(m.audited().iter().any(|(a, d)| a == "settings.voice.remote_ok" && d == "lemonade"));
+    assert!(m.audited().iter().any(|(a, d)| a == "settings.voice" && d == "stt lemonade lemonade/whisper-small"));
+}
+
+#[test]
+fn a_reading_voice_is_chosen_from_the_models_voices() {
+    let (m, mut h) = lem(true);
+    key(&mut h, 'm');
+    choose_row(&mut h, "kokoro");
+    press(&mut h, UiKey::Enter);
+    assert_eq!(h.app.p.modals().pick_rows(), ["af_heart", "am_adam"]);
+    press(&mut h, UiKey::Down);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.used(), vec![("kokoro".to_string(), LemAction::UseVoice)]);
+    assert!(m.audited().iter().any(|(a, d)| a == "settings.voice" && d == "tts lemonade lemonade/kokoro am_adam"));
+}
+
+#[test]
+fn a_person_who_is_not_an_administrator_reads_the_models_and_changes_nothing() {
+    let (m, mut h) = lem(false);
+    key(&mut h, 'm');
+    choose_row(&mut h, "Qwen3-8B");
+    assert!(!h.app.p.modal_open());
+    assert!(h.app.p.status().unwrap().1.contains("Only an administrator can change what it is used for"));
+    assert!(m.used().is_empty());
+    assert!(action_of(&h.record(), "Move to the CPU").is_none());
+    key(&mut h, 'g');
+    assert!(m.audited().contains(&("settings.denied".to_string(), "Lemonade".to_string())));
+    assert_eq!(m.compute_for_test(), "GPU");
+}
+
+#[test]
+fn the_server_moves_to_the_cpu_as_a_job_and_the_refresh_is_a_job_too() {
+    let (m, mut h) = lem(true);
+    tap(&mut h, "Move to the CPU");
+    assert!(m.audited().contains(&("settings.lemonade.compute".to_string(), "cpu".to_string())));
+    assert!(has_text(&h.record(), "Working: moving Lemonade to the CPU"));
+    tap(&mut h, "Refresh");
+    assert!(h.app.p.status().unwrap().1.contains("Wait until"));
+    m.finish(Ok("lemonade: 5 models read".into()));
+    beat(&mut h);
+    assert!(has_text(&h.record(), "Runs on: CPU") && has_text(&h.record(), "5 models read"));
+    tap(&mut h, "Open Models");
+    assert_eq!(h.app.p.take_open(), Some(Open::Tab("models".into())));
+}
+
+impl MemLemonade {
+    fn compute_for_test(&self) -> String {
+        LemonadePort::compute(self)
+    }
+}
+
+// ---- Model host ----
+
+#[test]
+fn the_model_host_is_for_administrators_and_lists_the_kept_hosts() {
+    let p = crate::modelhost::panel(Box::new(MemModelHost::new(true)));
+    assert!(p.gate().admin_only && p.deep_links() == ["modelhost:"]);
+    let (_m, mut h) = mh(true);
+    let l = h.record();
+    assert!(has_text(&l, "mac-studio") && has_text(&l, "Mac at 192.168.1.20") && has_text(&l, "Kept hosts: 1"));
+}
+
+#[test]
+fn a_host_is_tested_then_added_with_a_key_that_is_never_shown_or_audited() {
+    let (m, mut h) = mh(true);
+    key(&mut h, 'e');
+    fill(&mut h, &[Some("garage"), Some("192.168.1.44"), Some("sk-CANARY-host-key-9"), Some("")]);
+    assert!(!h.app.p.modal_open());
+    assert!(has_text(&h.record(), "API key: typed (not shown)"));
+    key(&mut h, 'a');
+    assert!(has_text(&h.record(), "Working: testing, then adding the host to Models"));
+    assert_eq!(m.tested(), vec![("192.168.1.44".to_string(), true)]);
+    assert_eq!(m.keys(), vec!["sk-CANARY-host-key-9".to_string()]);
+    m.finish(Ok("Added to Models as mac-garage.".into()));
+    beat(&mut h);
+    let l = h.record();
+    assert!(has_text(&l, "mac-garage"));
+    for (a, d) in m.audited() {
+        assert!(!a.contains("CANARY") && !d.contains("CANARY"), "{a} {d}");
+    }
+    assert!(!everything(&l).contains("CANARY"));
+    assert!(m.audited().iter().any(|(a, d)| a == "settings.modelhost.add" && d.contains("192.168.1.44")));
+}
+
+#[test]
+fn an_address_outside_the_local_network_needs_the_word_typed_on_purpose() {
+    let (m, mut h) = mh(true);
+    key(&mut h, 'e');
+    fill(&mut h, &[Some("far"), Some("203.0.113.9"), Some(""), Some("")]);
+    assert!(h.app.p.modal_open() && has_text(&h.record(), "type PUBLIC"));
+    fill_again(&mut h, &[Some("far"), Some("203.0.113.9"), Some(""), Some("PUBLIC")]);
+    assert!(!h.app.p.modal_open());
+    key(&mut h, 't');
+    assert_eq!(m.tested(), vec![("203.0.113.9".to_string(), false)]);
+}
+
+#[test]
+fn a_test_without_an_address_says_so_and_starts_nothing() {
+    let (m, mut h) = mh(true);
+    key(&mut h, 't');
+    assert!(h.app.p.status().unwrap().1.contains("address"));
+    assert!(m.tested().is_empty() && m.audited().is_empty());
+}
+
+#[test]
+fn a_scan_fills_the_address_of_a_found_server() {
+    let (m, mut h) = mh(true);
+    key(&mut h, 's');
+    assert!(has_text(&h.record(), "Working: scanning your local network"));
+    m.set_found(vec![FoundRow { address: "192.168.1.77:11434".into(), app: "Ollama".into() }]);
+    m.finish(Ok("1 found".into()));
+    beat(&mut h);
+    tap(&mut h, "192.168.1.77:11434  (Ollama)");
+    assert!(has_text(&h.record(), "Address: 192.168.1.77:11434"));
+    assert!(m.audited().contains(&("settings.modelhost.scan".to_string(), "local /24".to_string())));
+}
+
+#[test]
+fn a_kept_host_is_published_and_removing_it_asks_first() {
+    let (m, mut h) = mh(true);
+    tap(&mut h, "Publish to the cluster");
+    assert!(m.audited().contains(&("settings.modelhost.action".to_string(), "mac-studio publish".to_string())));
+    m.finish(Ok("Published".into()));
+    beat(&mut h);
+    assert!(has_text(&h.record(), "published to the cluster") && action_of(&h.record(), "Take out of the cluster").is_some());
+    tap(&mut h, "Remove");
+    assert!(has_text(&h.record(), "Remove the model host"));
+    assert_eq!(m.host_ids().len(), 1);
+    tap_last(&mut h, "Remove");
+    assert!(m.host_ids().is_empty());
+}
+
+#[test]
+fn the_item_modelhost_pc_picks_the_pc() {
+    let (_m, mut h) = mh(true);
+    h.app.p.open_item("modelhost:pc");
+    assert!(has_text(&h.record(), "Computer: PC"));
+}
+
+// ---- Model options ----
+
+#[test]
+fn an_option_is_a_number_the_port_checks_and_the_change_is_audited() {
+    let (m, mut h) = mo(true);
+    let l = h.record();
+    assert!(has_text(&l, "local-ollama  llama3") && has_text(&l, "Options: provider defaults") && has_text(&l, "temperature"));
+    tap_part(&mut h, "temperature");
+    assert!(has_text(&h.record(), "0 to 2. Lower is steadier"));
+    fill(&mut h, &[Some("warm")]);
+    assert!(h.app.p.modal_open() && has_text(&h.record(), "temperature: a number"));
+    fill_again(&mut h, &[Some("0.2")]);
+    assert_eq!(m.value("local-ollama", "temperature").as_deref(), Some("0.2"));
+    assert!(m.audited().contains(&("settings.model_options".to_string(), "local-ollama/llama3 temperature".to_string())));
+    assert!(has_text(&h.record(), "Options: temperature 0.2"));
+}
+
+#[test]
+fn a_provider_without_a_chat_model_says_to_choose_one_first_and_a_note_names_a_field_it_ignores() {
+    let (m, mut h) = mo(true);
+    tap_part(&mut h, "openai");
+    let l = h.record();
+    assert!(has_text(&l, "not used by OpenAI") && has_text(&l, "Choose a chat model for this provider first"));
+    assert!(action_part(&l, "thinking_budget").is_none() && action_part(&l, "max_tokens").is_none(), "no field can be changed before a chat model is chosen");
+    assert!(m.audited().is_empty());
+}
+
+#[test]
+fn clearing_all_options_asks_and_a_listed_model_is_chosen_from_the_list() {
+    let (m, mut h) = mo(true);
+    m.set_field_for_test("local-ollama", "top_p", "0.9");
+    key(&mut h, 'c');
+    assert!(has_text(&h.record(), "Clear all request options of local-ollama"));
+    tap(&mut h, "Clear");
+    assert_eq!(m.value("local-ollama", "top_p"), None);
+    assert!(m.audited().contains(&("settings.model_options".to_string(), "local-ollama/llama3 cleared".to_string())));
+    key(&mut h, 'l');
+    assert!(has_text(&h.record(), "Working: asking local-ollama for its models"));
+    m.set_list(Ok(vec!["alpha-1".into(), "beta-2".into()]));
+    m.finish(Ok(String::new()));
+    beat(&mut h);
+    assert!(h.app.p.modal_open() && h.app.p.modals().is_pick());
+    press(&mut h, UiKey::Down);
+    press(&mut h, UiKey::Enter);
+    assert!(m.audited().contains(&("settings.chat_model".to_string(), "local-ollama/beta-2".to_string())));
+}
+
+#[test]
+fn a_list_that_failed_is_said_and_a_user_changes_no_option() {
+    let (m, mut h) = mo(true);
+    key(&mut h, 'l');
+    m.set_list(Err("401 unauthorised".into()));
+    m.finish(Ok(String::new()));
+    beat(&mut h);
+    assert!(h.app.p.status().unwrap().1.contains("401 unauthorised"));
+    let (m, mut h) = mo(false);
+    assert!(action_of(&h.record(), "List chat models").is_none() && action_of(&h.record(), "Clear all options").is_none());
+    key(&mut h, 'c');
+    key(&mut h, 'l');
+    assert!(m.audited().iter().all(|(a, _)| a == "settings.denied"));
+}
+
+impl MemModelOpts {
+    fn set_field_for_test(&self, p: &str, f: &str, v: &str) {
+        ModelOptsPort::set_field(self, p, f, v).unwrap();
+    }
+}

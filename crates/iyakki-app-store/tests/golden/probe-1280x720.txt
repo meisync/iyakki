@@ -1,0 +1,26 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+text 99.8 8.525 17 eaedf4ff bold Add%20the%20store%20%E2%80%9CTeam%20store%E2%80%9D%3F
+hit 99.8 8 1152.2 24 0 text Add%20the%20store%20%E2%80%9CTeam%20store%E2%80%9D%3F
+clip 28 40 1224 652
+rrect 28 40 359.59998 24 8 7ca4f6ff
+text 42.5 44.5 15 000000ff bold The%20fingerprints%20match%3A%20add%20this%20store
+hit 28 40 359.59998 24 55 button The%20fingerprints%20match%3A%20add%20this%20store
+rrect 391.59998 40 81.2 24 8 1c1f28ff
+text 406.09998 44.5 15 eaedf4ff bold Cancel
+hit 391.59998 40 81.2 24 9 button Cancel
+text 28 72 14 eaedf4ff regular Nothing%20is%20added%20yet.%20Compare%20the%20key%27s%20fingerprint%20below%20with%20the%20one%20the%20store%27s%20owner%20gave%20you%20%28on%20their%20page%2C%20in%20a%20message%2C%20on%20paper%29.%20Add%20the%20store%20only
+text 28 90.9 14 eaedf4ff regular if%20they%20are%20the%20same.
+text 28 119.8 12 7ca4f6ff bold THE%20STORE
+text 28 138 14 eaedf4ff bold Team%20store
+text 28 156.9 13 acb2c2ff regular https%3A%2F%2Fteam.example.test%2Fcatalog.json
+text 28 174.45 14 acb2c2ff regular 12%20items%2C%20list%20number%207
+text 28 203.34999 12 7ca4f6ff bold WHO%20VOUCHES%20FOR%20IT
+text 28 221.54999 14 f0c068ff regular Not%20vouched%20for%20by%20IYAKKI%3A%20Team%20CA.%20Add%20it%20only%20if%20you%20know%20who%20runs%20it.
+text 28 250.44998 12 7ca4f6ff bold THE%20KEY%27S%20FINGERPRINT
+text 28 268.64996 14 eaedf4ff mono AB12%20CD34%20EF56%20AB12%20CD34%20EF56%20AB12%20CD34
+text 28 293.55 13 acb2c2ff regular Once%20added%2C%20the%20store%27s%20key%20is%20pinned%3A%20a%20store%20whose%20key%20changes%20later%20is%20refused.%20Its%20items%20are%20still%20reviewed%20before%20any%20install.
+endclip

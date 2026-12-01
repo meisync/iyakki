@@ -1,0 +1,22 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 600 button Behind%20the%20dialog
+rrect 360 277.625 560 164.75 10 0c0e13ff
+text 372 289.625 20 eaedf4ff bold Open%20a%20PDF
+clip 372 322.625 536 74.75
+text 372 322.625 13 eaedf4ff bold File%20path
+rrect 372 342.175 536 27 6 11131aff
+outline 372 342.175 536 27 6 2 7ca4f6ff
+clip 380 342.175 520 27
+text 380 348.175 15 eaedf4ff regular ~
+rect 380 348.175 2 18 7ca4f6ff
+endclip
+hit 372 342.175 536 27 608 field File%20path
+text 372 375.175 12 9ea5b7ff regular %2Fhome%2Fyou%2FDownloads%2Ffile.pdf
+endclip
+text 740.9 409.375 15 7ca4f6ff bold Cancel
+hit 722 403.375 90 27 601 button Cancel
+rrect 818 403.375 90 27 8 7ca4f6ff
+text 845.6 409.375 15 000000ff bold Open
+hit 818 403.375 90 27 602 button Open

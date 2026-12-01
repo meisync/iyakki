@@ -1,0 +1,144 @@
+//! FIREWALL built as a real WASM tile (src/guest.rs, `--features tile`) and run in the real sandbox through the tile host against a SCRIPTED core: the `firewall`
+//! domain is answered by this file (the real web service answers it in `iyakki-agent`, `tilefirewall.rs`). The test builds the guest with the installed wasm32
+//! target (offline) and says why it skipped when that target is not installed.
+use iyakki_tile_abi::{Color, DisplayList, Event, Op};
+use iyakki_tile_host::{Budgets, ServiceBackend, TileManifest, TileRunner};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+
+const THEME: Event = Event::Theme { dark: false, accent: Color(40, 110, 220, 255), background: Color(245, 245, 245, 255), foreground: Color(20, 20, 20, 255) };
+
+fn target_installed() -> bool {
+    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    sysroot.is_some_and(|s| PathBuf::from(s).join("lib/rustlib/wasm32-unknown-unknown/lib").is_dir())
+}
+
+fn build_once() -> Option<Vec<u8>> {
+    if !target_installed() {
+        eprintln!("skipped: the wasm32-unknown-unknown target is not installed");
+        return None;
+    }
+    let (dir, own) = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(d) => (PathBuf::from(d), false),
+        None => (std::env::temp_dir().join(format!("iyakki-app-firewall-wasm-{}", std::process::id())), true),
+    };
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let out = Command::new(cargo)
+        .args(["build", "--release", "--lib", "--offline", "--target", "wasm32-unknown-unknown", "-p", "iyakki-app-firewall", "--features", "tile"])
+        .env("CARGO_TARGET_DIR", &dir)
+        .env_remove("RUSTFLAGS")
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("cargo starts");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let bytes = std::fs::read(dir.join("wasm32-unknown-unknown/release/iyakki_app_firewall.wasm")).expect("the wasm file");
+    if own {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    Some(bytes)
+}
+
+/// A scripted core. `pending`: a change waits for Keep or Undo and the countdown loses ten seconds at every read; otherwise the firewall is on with two rules
+/// and a bad news line.
+struct Core {
+    log: Mutex<Vec<String>>,
+    pending: bool,
+    reads: Mutex<i64>,
+}
+
+impl Core {
+    fn new(pending: bool) -> Arc<Core> {
+        Arc::new(Core { log: Mutex::new(Vec::new()), pending, reads: Mutex::new(0) })
+    }
+}
+
+impl ServiceBackend for Core {
+    fn call(&self, d: &str, m: &str, j: &str) -> Result<String, String> {
+        self.log.lock().unwrap().push(format!("{d}.{m} {j}"));
+        let _: Value = serde_json::from_str(j).map_err(|_| "bad json".to_string())?;
+        let v = match (d, m) {
+            ("firewall", "facts") => {
+                let n = {
+                    let mut r = self.reads.lock().unwrap();
+                    *r += 1;
+                    *r
+                };
+                if self.pending {
+                    json!({ "status": { "kind": "pending", "secs_left": 70 - 10 * n }, "open_rules": 1, "outgoing": null, "last_error": null, "warnings": [], "blocked_recent": 0 })
+                } else {
+                    json!({ "status": { "kind": "on" }, "open_rules": 2, "outgoing": { "block_by_default": true, "rules": 3, "forwards": 0, "port_forwards": 1 }, "last_error": null, "warnings": ["Port 22 is open to every network."], "blocked_recent": 7 })
+                }
+            }
+            ("firewall", "open_rules") => json!({}),
+            ("dock", _) => json!({}),
+            _ => return Err("no such call".into()),
+        };
+        Ok(v.to_string())
+    }
+}
+
+fn runner(wasm: &[u8], core: &Arc<Core>, w: i32, h: i32) -> TileRunner {
+    let mut r = TileRunner::load(wasm, TileManifest::new("firewall", &["firewall", "dock"]), Budgets::default(), Some(core.clone() as Arc<dyn ServiceBackend>), 7).expect("the host accepts the tile");
+    r.init(w, h, 100, THEME).unwrap();
+    r
+}
+
+fn texts(l: &DisplayList) -> Vec<String> {
+    l.ops.iter().filter_map(|o| if let Op::Text { text, .. } = o { Some(text.clone()) } else { None }).collect()
+}
+
+fn count(core: &Core, what: &str) -> usize {
+    core.log.lock().unwrap().iter().filter(|l| l.starts_with(what)).count()
+}
+
+#[test]
+fn firewall_as_a_real_wasm_tile_asks_nothing_while_the_module_is_made_reads_at_the_first_heartbeat_and_draws_the_words() {
+    let Some(wasm) = build_once() else { return };
+    assert!(wasm.len() < 4_000_000, "the tile is {} bytes", wasm.len());
+    let core = Core::new(false);
+    let mut w = runner(&wasm, &core, 800, 480);
+    assert!(core.log.lock().unwrap().is_empty(), "nothing is asked while the module is made: {:?}", core.log.lock().unwrap());
+    w.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    assert_eq!(count(&core, "firewall.facts"), 1, "{:?}", core.log.lock().unwrap());
+    let said = texts(&w.frame().unwrap()).join(" ");
+    for want in ["Open the rules", "Read again", "The firewall is ON", "Incoming: 2 rules allowed", "Outgoing:", "Port 22 is open", "7 connections blocked lately"] {
+        assert!(said.contains(want), "{want} in {said}");
+    }
+    // `s` asks the shell for the rules page: one call, nothing else changes
+    w.event(&[Event::Key { code: 115, mods: 0, down: true }]).unwrap();
+    assert_eq!(count(&core, "firewall.open_rules"), 1, "{:?}", core.log.lock().unwrap());
+    // `r` reads again at once
+    w.event(&[Event::Key { code: 114, mods: 0, down: true }]).unwrap();
+    assert_eq!(count(&core, "firewall.facts"), 2);
+}
+
+#[test]
+fn firewall_as_a_real_wasm_tile_reads_again_on_its_own_while_a_change_waits_for_keep_or_undo() {
+    let Some(wasm) = build_once() else { return };
+    let core = Core::new(true);
+    let mut w = runner(&wasm, &core, 800, 480);
+    w.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    let said = texts(&w.frame().unwrap()).join(" ");
+    assert!(said.contains("keep it within 60 seconds"), "{said}");
+    // two seconds of the host's clock later the countdown is read again, without any key
+    for _ in 0..20 {
+        w.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    }
+    assert!(count(&core, "firewall.facts") >= 2, "{:?}", core.log.lock().unwrap());
+    let said = texts(&w.frame().unwrap()).join(" ");
+    assert!(said.contains("keep it within 50 seconds") || said.contains("keep it within 40 seconds"), "{said}");
+}
+
+#[test]
+fn firewall_as_a_real_wasm_tile_without_the_capability_is_refused_before_the_core_and_says_so() {
+    let Some(wasm) = build_once() else { return };
+    let core = Core::new(false);
+    let mut r = TileRunner::load(&wasm, TileManifest::new("firewall", &["dock"]), Budgets::default(), Some(core.clone() as Arc<dyn ServiceBackend>), 7).expect("the host accepts the tile");
+    r.init(800, 480, 100, THEME).unwrap();
+    r.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    assert_eq!(count(&core, "firewall."), 0, "the core was not reached: {:?}", core.log.lock().unwrap());
+    let said = texts(&r.frame().unwrap()).join(" ");
+    assert!(said.contains("The firewall state is not available now."), "{said}");
+}

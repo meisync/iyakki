@@ -1,0 +1,926 @@
+//! The ports of the `agents` Settings area (plan `docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md`, 2.2 and 2.4): what the Agents, Assistant, Host access, Apps
+//! access and App events pages ask of the machine, and an in-memory fake of each. The crate never touches the machine: the real implementation of each trait is
+//! the shell adapter's. A port call that changes something answers with the words to show (or the reason it was refused); the panel writes the audit line.
+//! Work that takes time (the test of an agent) is started with one call and read with a polled call.
+
+use std::sync::{Arc, Mutex};
+
+/// What every page of the area asks: who the person is and the audit log.
+pub trait AreaPort {
+    /// The person is an administrator.
+    fn is_admin(&self) -> bool;
+    /// One line of the audit log (the action name and what was done; never a secret).
+    fn audit(&self, action: &str, detail: &str);
+}
+
+/// A shared list of audit lines (the fakes keep them here).
+pub type AuditLog = Arc<Mutex<Vec<(String, String)>>>;
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+macro_rules! area_port {
+    ($t:ty) => {
+        impl AreaPort for $t {
+            fn is_admin(&self) -> bool {
+                lock(&self.inner).admin
+            }
+            fn audit(&self, a: &str, d: &str) {
+                lock(&self.audit).push((a.into(), d.into()));
+            }
+        }
+        impl $t {
+            pub fn audited(&self) -> Vec<(String, String)> {
+                lock(&self.audit).clone()
+            }
+            pub fn set_admin(&self, admin: bool) {
+                lock(&self.inner).admin = admin;
+            }
+            /// The next call that can be refused answers with this reason, once.
+            pub fn refuse_next(&self, why: &str) {
+                lock(&self.inner).refuse = Some(why.to_string());
+            }
+        }
+    };
+}
+
+// ---- Agents -------------------------------------------------------------------------------------------------------------------------------
+
+/// One line of the model chooser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelOpt {
+    pub id: String,
+    /// The short name shown in the list of models.
+    pub label: String,
+    /// The whole line of the chooser: the label, the note, where it comes from, whether the plan has it.
+    pub line: String,
+}
+
+/// Where the person stands with the vendor's own sign-in (never a password).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignIn {
+    pub signed_out: bool,
+    pub text: String,
+}
+
+/// One agent as the page shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentRow {
+    pub id: String,
+    pub label: String,
+    /// The look at the program has been made.
+    pub checked: bool,
+    pub installed: bool,
+    pub ready: bool,
+    pub version: String,
+    /// What to do when it is not ready.
+    pub fix: String,
+    /// The model chosen (empty: the agent's own).
+    pub model: String,
+    /// `Bridged` agents use IYAKKI's tools; the others are advisors.
+    pub bridged: bool,
+    pub mode: String,
+    pub auto: bool,
+    pub key: bool,
+    pub default: bool,
+    pub shown: bool,
+    pub pdf: bool,
+    pub custom: bool,
+    pub copilot: bool,
+    /// The name of the program in the CLI tile, when it can be installed from there.
+    pub cli: Option<String>,
+    pub models: Vec<ModelOpt>,
+    pub models_source: String,
+    /// The vendor sign-in, when the agent has one and is installed.
+    pub signin: Option<SignIn>,
+}
+
+/// The fields of the custom agent form.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CustomDraft {
+    pub id: String,
+    pub name: String,
+    pub command: String,
+    pub key_env: String,
+    pub models_command: String,
+}
+
+/// The project context of the workspace last opened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContextInfo {
+    pub workspace: String,
+    /// What agents may add: the words of the setting.
+    pub agents_may_add: String,
+    pub share_external: bool,
+}
+
+/// The test of an agent (a slow request, run by the port).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TestState {
+    Idle,
+    Running(String),
+    Done(Result<String, String>),
+}
+
+pub trait AgentsPort: AreaPort {
+    fn agents(&self) -> Vec<AgentRow>;
+    /// Look at the agents again (their version and sign-in status; no model is called).
+    fn check(&self);
+    /// What installing this agent from the CLI tile would run, in words; none when it cannot be installed from here.
+    fn install_plan(&self, id: &str) -> Option<String>;
+    fn install(&self, id: &str) -> Result<String, String>;
+    /// The names in the system vault (an error when it is locked or empty).
+    fn key_names(&self) -> Result<Vec<String>, String>;
+    /// Use this vault name as the agent's API key (none: its own sign-in).
+    fn set_key(&self, id: &str, name: Option<&str>) -> Result<String, String>;
+    fn set_model(&self, id: &str, model: &str, remember: bool) -> Result<String, String>;
+    fn set_auto(&self, id: &str, on: bool) -> Result<String, String>;
+    fn set_pdf(&self, id: &str, on: bool) -> Result<String, String>;
+    fn set_advisor(&self, on: bool) -> Result<String, String>;
+    fn set_default(&self, id: Option<&str>) -> Result<String, String>;
+    fn set_shown(&self, id: &str, shown: bool) -> Result<String, String>;
+    fn custom(&self, id: &str) -> Option<CustomDraft>;
+    fn save_custom(&self, editing: Option<&str>, d: &CustomDraft) -> Result<String, String>;
+    fn remove_custom(&self, id: &str) -> Result<String, String>;
+    fn test_start(&self, id: &str) -> Result<(), String>;
+    /// The test now; a finished one is handed over once.
+    fn test_poll(&self) -> TestState;
+    /// Start the vendor's own sign-in (or sign-out) where the person sees it.
+    fn login(&self, id: &str, logout: bool) -> Result<String, String>;
+    fn context(&self) -> Option<ContextInfo>;
+    fn context_cycle_add(&self) -> Result<String, String>;
+    fn context_toggle_share(&self) -> Result<String, String>;
+}
+
+struct AgentsInner {
+    admin: bool,
+    refuse: Option<String>,
+    rows: Vec<AgentRow>,
+    checks: usize,
+    keys: Vec<String>,
+    key_set: Vec<(String, Option<String>)>,
+    hold: bool,
+    test: TestState,
+    logins: Vec<(String, bool)>,
+    context: Option<ContextInfo>,
+    installs: Vec<String>,
+    customs: Vec<CustomDraft>,
+}
+
+#[derive(Clone)]
+pub struct MemAgents {
+    inner: Arc<Mutex<AgentsInner>>,
+    pub audit: AuditLog,
+}
+
+fn agent(id: &str, label: &str, installed: bool, bridged: bool, copilot: bool, cli: Option<&str>) -> AgentRow {
+    let models = vec![ModelOpt { id: "default".into(), label: "Default".into(), line: "Default  [built in]".into() }, ModelOpt { id: "big".into(), label: "Big".into(), line: "Big  [from the program]".into() }];
+    AgentRow {
+        id: id.into(),
+        label: label.into(),
+        checked: true,
+        installed,
+        ready: installed,
+        version: if installed { "1.2.3".into() } else { String::new() },
+        fix: if installed { String::new() } else { format!("{label} is not installed. Press i to install it.") },
+        model: String::new(),
+        bridged,
+        mode: if bridged { "bridged".into() } else { "advisor".into() },
+        auto: false,
+        key: false,
+        default: false,
+        shown: true,
+        pdf: false,
+        custom: false,
+        copilot,
+        cli: cli.map(Into::into),
+        models,
+        models_source: "built in".into(),
+        signin: installed.then(|| SignIn { signed_out: false, text: "signed in as a person".into() }),
+    }
+}
+
+impl MemAgents {
+    pub fn new(admin: bool) -> MemAgents {
+        let rows = vec![agent("claude-code", "Claude Code", true, true, false, Some("claude-code")), agent("github-copilot", "GitHub Copilot", false, false, true, Some("github-copilot"))];
+        let inner = AgentsInner { admin, refuse: None, rows, checks: 0, keys: vec!["anthropic-key".into()], key_set: Vec::new(), hold: false, test: TestState::Idle, logins: Vec::new(), context: Some(ContextInfo { workspace: "demo".into(), agents_may_add: "ask first".into(), share_external: false }), installs: Vec::new(), customs: Vec::new() };
+        MemAgents { inner: Arc::new(Mutex::new(inner)), audit: Default::default() }
+    }
+    pub fn row(&self, id: &str) -> Option<AgentRow> {
+        lock(&self.inner).rows.iter().find(|r| r.id == id).cloned()
+    }
+    pub fn checks(&self) -> usize {
+        lock(&self.inner).checks
+    }
+    pub fn installs(&self) -> Vec<String> {
+        lock(&self.inner).installs.clone()
+    }
+    pub fn key_sets(&self) -> Vec<(String, Option<String>)> {
+        lock(&self.inner).key_set.clone()
+    }
+    pub fn logins(&self) -> Vec<(String, bool)> {
+        lock(&self.inner).logins.clone()
+    }
+    pub fn no_keys(&self) {
+        lock(&self.inner).keys.clear();
+    }
+    pub fn no_workspace(&self) {
+        lock(&self.inner).context = None;
+    }
+    pub fn context_now(&self) -> Option<ContextInfo> {
+        lock(&self.inner).context.clone()
+    }
+    /// While held, a started test stays running; `release` finishes it with this answer.
+    pub fn hold_tests(&self, hold: bool) {
+        lock(&self.inner).hold = hold;
+    }
+    pub fn release(&self, answer: Result<String, String>) {
+        let mut i = lock(&self.inner);
+        if matches!(i.test, TestState::Running(_)) {
+            i.test = TestState::Done(answer);
+        }
+    }
+    pub fn signed_out(&self, id: &str) {
+        if let Some(r) = lock(&self.inner).rows.iter_mut().find(|r| r.id == id) {
+            r.signin = Some(SignIn { signed_out: true, text: "not signed in".into() });
+        }
+    }
+}
+
+area_port!(MemAgents);
+
+impl MemAgents {
+    fn change(&self, id: &str, f: impl FnOnce(&mut AgentRow)) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        match i.rows.iter_mut().find(|r| r.id == id) {
+            Some(r) => {
+                f(r);
+                Ok(())
+            }
+            None => Err("There is no such agent.".into()),
+        }
+    }
+}
+
+impl AgentsPort for MemAgents {
+    fn agents(&self) -> Vec<AgentRow> {
+        lock(&self.inner).rows.clone()
+    }
+    fn check(&self) {
+        lock(&self.inner).checks += 1;
+    }
+    fn install_plan(&self, id: &str) -> Option<String> {
+        self.row(id).and_then(|r| r.cli).map(|c| format!("This runs the installer for {c}."))
+    }
+    fn install(&self, id: &str) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.installs.push(id.into());
+        if let Some(r) = i.rows.iter_mut().find(|r| r.id == id) {
+            r.installed = true;
+            r.ready = true;
+        }
+        Ok(format!("Installing {id} (progress is in the CLI tile; this page updates when it is done)."))
+    }
+    fn key_names(&self) -> Result<Vec<String>, String> {
+        let i = lock(&self.inner);
+        if i.keys.is_empty() {
+            Err("The system vault is locked or empty. Add the key in Settings \u{2192} Vault first.".into())
+        } else {
+            Ok(i.keys.clone())
+        }
+    }
+    fn set_key(&self, id: &str, name: Option<&str>) -> Result<String, String> {
+        self.change(id, |r| r.key = name.is_some())?;
+        lock(&self.inner).key_set.push((id.into(), name.map(Into::into)));
+        Ok(match name {
+            None => "No API key: the program's own sign-in is used.".to_string(),
+            Some(n) => format!("The key `{n}` from the vault is passed to the program as an environment variable (never on the command line)."),
+        })
+    }
+    fn set_model(&self, id: &str, model: &str, remember: bool) -> Result<String, String> {
+        self.change(id, |r| {
+            r.model = model.into();
+            if remember && !model.is_empty() && !r.models.iter().any(|m| m.id == model) {
+                r.models.push(ModelOpt { id: model.into(), label: model.into(), line: format!("{model}  [yours]") });
+            }
+        })?;
+        Ok(if remember { format!("Model set to {model} (remembered for this agent).") } else if model.is_empty() { "The agent chooses its own model.".into() } else { format!("Model: {model}.") })
+    }
+    fn set_auto(&self, id: &str, on: bool) -> Result<String, String> {
+        let label = self.row(id).map_or(id.to_string(), |r| r.label);
+        self.change(id, |r| r.auto = on)?;
+        Ok(format!("Auto is {} for {label}.", if on { "allowed" } else { "off" }))
+    }
+    fn set_pdf(&self, id: &str, on: bool) -> Result<String, String> {
+        let label = self.row(id).map_or(id.to_string(), |r| r.label);
+        self.change(id, |r| r.pdf = on)?;
+        Ok(if on { format!("{label} is marked as writing PDF files itself: the assistant's pdf_create is not offered to it.") } else { format!("{label} is offered the assistant's pdf_create again.") })
+    }
+    fn set_advisor(&self, on: bool) -> Result<String, String> {
+        self.change("github-copilot", |r| {
+            r.bridged = !on;
+            r.mode = if on { "advisor".into() } else { "bridged".into() };
+        })?;
+        Ok(if on { "GitHub Copilot is an advisor now: read-only, no IYAKKI tools; you apply its edits.".into() } else { "GitHub Copilot works through IYAKKI's tools and approvals again (its own write, shell and web tools stay off).".into() })
+    }
+    fn set_default(&self, id: Option<&str>) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        for r in i.rows.iter_mut() {
+            r.default = Some(r.id.as_str()) == id;
+        }
+        let label = id.and_then(|id| i.rows.iter().find(|r| r.id == id).map(|r| r.label.clone()));
+        Ok(match label {
+            Some(l) => format!("New chats start with {l}."),
+            None => "New chats start with the built-in model.".into(),
+        })
+    }
+    fn set_shown(&self, id: &str, shown: bool) -> Result<String, String> {
+        let label = self.row(id).map_or(id.to_string(), |r| r.label);
+        self.change(id, |r| r.shown = shown)?;
+        Ok(format!("{label} {} in the model list.", if shown { "shown" } else { "hidden" }))
+    }
+    fn custom(&self, id: &str) -> Option<CustomDraft> {
+        lock(&self.inner).customs.iter().find(|c| c.id == id).cloned()
+    }
+    fn save_custom(&self, editing: Option<&str>, d: &CustomDraft) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        if d.id.is_empty() || !d.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err("The id is letters, digits and dashes.".into());
+        }
+        if d.command.is_empty() {
+            return Err("A custom agent needs a command.".into());
+        }
+        match editing {
+            Some(old) => {
+                if let Some(c) = i.customs.iter_mut().find(|c| c.id == old) {
+                    *c = d.clone();
+                }
+                if let Some(r) = i.rows.iter_mut().find(|r| r.id == format!("custom:{old}")) {
+                    r.label = d.name.clone();
+                }
+            }
+            None => {
+                i.customs.push(d.clone());
+                let mut r = agent(&format!("custom:{}", d.id), if d.name.is_empty() { &d.id } else { &d.name }, true, false, false, None);
+                r.custom = true;
+                r.signin = None;
+                i.rows.push(r);
+            }
+        }
+        Ok(format!("Saved the custom agent `{}`. Press d to check it.", d.id))
+    }
+    fn remove_custom(&self, id: &str) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.customs.retain(|c| c.id != id);
+        i.rows.retain(|r| r.id != format!("custom:{id}"));
+        Ok(format!("Removed `{id}`."))
+    }
+    fn test_start(&self, id: &str) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if matches!(i.test, TestState::Running(_)) {
+            return Err("A test is already running.".into());
+        }
+        let label = i.rows.iter().find(|r| r.id == id).map(|r| r.label.clone()).ok_or("There is no such agent.")?;
+        i.test = if i.hold { TestState::Running(format!("testing {label}")) } else { TestState::Done(Ok(format!("{label} 1.2.3: answered \u{201c}OK\u{201d}."))) };
+        Ok(())
+    }
+    fn test_poll(&self) -> TestState {
+        let mut i = lock(&self.inner);
+        match &i.test {
+            TestState::Done(_) => std::mem::replace(&mut i.test, TestState::Idle),
+            other => other.clone(),
+        }
+    }
+    fn login(&self, id: &str, logout: bool) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        let Some(r) = i.rows.iter().find(|r| r.id == id) else { return Err("There is no such agent.".into()) };
+        if r.custom {
+            return Err("A custom agent signs in the way its own command does; there is no Login button for it.".into());
+        }
+        if !r.installed {
+            return Err(format!("{} is not installed yet; press i to install it first.", r.label));
+        }
+        i.logins.push((id.into(), logout));
+        Ok(if logout { "Signing out..." } else { "The vendor's sign-in opens in a terminal." }.into())
+    }
+    fn context(&self) -> Option<ContextInfo> {
+        lock(&self.inner).context.clone()
+    }
+    fn context_cycle_add(&self) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        let c = i.context.as_mut().ok_or("Open a workspace in the AI IDE first: the project context belongs to a workspace.")?;
+        c.agents_may_add = if c.agents_may_add == "ask first" { "never".into() } else { "ask first".into() };
+        Ok(format!("Agents may add to the project context of {}: {}. Everyone who clones the project gets this setting.", c.workspace, c.agents_may_add))
+    }
+    fn context_toggle_share(&self) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        let c = i.context.as_mut().ok_or("Open a workspace in the AI IDE first: the project context belongs to a workspace.")?;
+        c.share_external = !c.share_external;
+        Ok(format!("{} the context of {} in CLAUDE.md / AGENTS.md (between the iyakki:context markers). Everyone who clones the project gets this setting.", if c.share_external { "Sharing" } else { "No longer sharing" }, c.workspace))
+    }
+}
+
+// ---- Assistant ----------------------------------------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Workspace {
+    pub name: String,
+    pub entries: usize,
+    pub chats: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Preset {
+    pub name: String,
+    pub summary: String,
+}
+
+/// One of the Waiting settings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wait {
+    pub key: String,
+    pub label: String,
+    pub value: String,
+    pub hint: String,
+}
+
+pub trait AssistantPort: AreaPort {
+    /// Whether the work of a workspace is remembered.
+    fn remember(&self) -> bool;
+    fn set_remember(&self, on: bool) -> Result<(), String>;
+    fn workspaces(&self) -> Vec<Workspace>;
+    /// The chats of one workspace with the entries of each.
+    fn chats(&self, workspace: &str) -> Vec<(String, usize)>;
+    /// Forget a workspace's history or one chat; how many entries went.
+    fn forget_workspace(&self, workspace: &str) -> usize;
+    fn forget_chat(&self, workspace: &str, chat: &str) -> usize;
+    fn presets(&self) -> Vec<Preset>;
+    fn chosen_preset(&self) -> Option<String>;
+    fn choose_preset(&self, name: Option<&str>) -> Result<(), String>;
+    /// The providers that can have limits of their own.
+    fn providers(&self) -> Vec<String>;
+    /// Seconds the model may think and stay silent (0: the default); none for all models.
+    fn limits(&self, provider: Option<&str>) -> (u32, u32);
+    fn set_limits(&self, provider: Option<&str>, think: u32, silence: u32) -> Result<(), String>;
+    fn waiting(&self) -> Vec<Wait>;
+    /// Switch (dir 0) or step (-1, +1) one Waiting setting: the new value in words, or the refusal.
+    fn waiting_change(&self, key: &str, dir: i32) -> Result<String, String>;
+}
+
+struct AsstInner {
+    admin: bool,
+    refuse: Option<String>,
+    remember: bool,
+    ws: Vec<(String, Vec<(String, usize)>)>,
+    presets: Vec<Preset>,
+    chosen: Option<String>,
+    providers: Vec<String>,
+    all: (u32, u32),
+    per: Vec<(String, (u32, u32))>,
+    waits: Vec<(String, String, String, String)>,
+}
+
+#[derive(Clone)]
+pub struct MemAssistant {
+    inner: Arc<Mutex<AsstInner>>,
+    pub audit: AuditLog,
+}
+
+impl MemAssistant {
+    pub fn new(admin: bool) -> MemAssistant {
+        let ws = vec![("demo".to_string(), vec![("one".to_string(), 3), ("two".to_string(), 5)]), ("notes".to_string(), vec![("a".to_string(), 2)])];
+        let waits = vec![("auto_continue".into(), "Continue by itself".into(), "on".into(), "The assistant carries on when what it waited for is done.".into()), ("max_wakes_per_day".into(), "Wakes per day".into(), "20".into(), "How often it may wake up in a day.".into())];
+        let inner = AsstInner { admin, refuse: None, remember: true, ws, presets: vec![Preset { name: "careful".into(), summary: "Checks twice".into() }], chosen: None, providers: vec!["lemonade".into()], all: (0, 0), per: Vec::new(), waits };
+        MemAssistant { inner: Arc::new(Mutex::new(inner)), audit: Default::default() }
+    }
+}
+
+area_port!(MemAssistant);
+
+impl AssistantPort for MemAssistant {
+    fn remember(&self) -> bool {
+        lock(&self.inner).remember
+    }
+    fn set_remember(&self, on: bool) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.remember = on;
+        Ok(())
+    }
+    fn workspaces(&self) -> Vec<Workspace> {
+        lock(&self.inner).ws.iter().map(|(n, c)| Workspace { name: n.clone(), entries: c.iter().map(|x| x.1).sum(), chats: c.len() }).collect()
+    }
+    fn chats(&self, workspace: &str) -> Vec<(String, usize)> {
+        lock(&self.inner).ws.iter().find(|w| w.0 == workspace).map(|w| w.1.clone()).unwrap_or_default()
+    }
+    fn forget_workspace(&self, workspace: &str) -> usize {
+        let mut i = lock(&self.inner);
+        let n = i.ws.iter().find(|w| w.0 == workspace).map_or(0, |w| w.1.iter().map(|x| x.1).sum());
+        i.ws.retain(|w| w.0 != workspace);
+        n
+    }
+    fn forget_chat(&self, workspace: &str, chat: &str) -> usize {
+        let mut i = lock(&self.inner);
+        let mut n = 0;
+        if let Some(w) = i.ws.iter_mut().find(|w| w.0 == workspace) {
+            n = w.1.iter().find(|c| c.0 == chat).map_or(0, |c| c.1);
+            w.1.retain(|c| c.0 != chat);
+        }
+        n
+    }
+    fn presets(&self) -> Vec<Preset> {
+        lock(&self.inner).presets.clone()
+    }
+    fn chosen_preset(&self) -> Option<String> {
+        lock(&self.inner).chosen.clone()
+    }
+    fn choose_preset(&self, name: Option<&str>) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        if let Some(n) = name {
+            if !i.presets.iter().any(|p| p.name == n) {
+                return Err(format!("There is no assistant preset called {n} any more."));
+            }
+        }
+        i.chosen = name.map(Into::into);
+        Ok(())
+    }
+    fn providers(&self) -> Vec<String> {
+        lock(&self.inner).providers.clone()
+    }
+    fn limits(&self, provider: Option<&str>) -> (u32, u32) {
+        let i = lock(&self.inner);
+        match provider {
+            None => i.all,
+            Some(p) => i.per.iter().find(|x| x.0 == p).map_or((0, 0), |x| x.1),
+        }
+    }
+    fn set_limits(&self, provider: Option<&str>, think: u32, silence: u32) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if !i.admin {
+            return Err("Only an administrator changes how long a model may think or stay silent.".into());
+        }
+        match provider {
+            None => i.all = (think, silence),
+            Some(p) => {
+                i.per.retain(|x| x.0 != p);
+                if think != 0 || silence != 0 {
+                    i.per.push((p.into(), (think, silence)));
+                }
+            }
+        }
+        Ok(())
+    }
+    fn waiting(&self) -> Vec<Wait> {
+        lock(&self.inner).waits.iter().map(|w| Wait { key: w.0.clone(), label: w.1.clone(), value: w.2.clone(), hint: w.3.clone() }).collect()
+    }
+    fn waiting_change(&self, key: &str, dir: i32) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        let w = i.waits.iter_mut().find(|w| w.0 == key).ok_or("There is no such setting.")?;
+        w.2 = match key {
+            "auto_continue" => if w.2 == "on" { "off" } else { "on" }.to_string(),
+            _ => (w.2.parse::<i64>().unwrap_or(20) + if dir == 0 { 1 } else { i64::from(dir) } * 5).clamp(1, 500).to_string(),
+        };
+        Ok(w.2.clone())
+    }
+}
+
+// ---- Host access --------------------------------------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mount {
+    pub name: String,
+    pub path: String,
+    pub write: bool,
+    pub available: bool,
+    /// How big it is, in words; none while it is being counted.
+    pub size: Option<String>,
+}
+
+pub trait HostAccessPort: AreaPort {
+    /// Host files exist only in the desktop window; the words of why not otherwise.
+    fn enabled(&self) -> bool;
+    fn unavailable_text(&self) -> String;
+    /// The home folder of the computer, for the words of the page.
+    fn home(&self) -> String;
+    fn mounts(&self) -> Vec<Mount>;
+    fn set_write(&self, name: &str, on: bool) -> Result<(), String>;
+    /// Share a folder of the computer read-only under this name (empty: the folder's own name).
+    fn share(&self, path: &str, name: &str) -> Result<Mount, String>;
+    /// Replace the link with a copy inside the account.
+    fn convert_to_copy(&self, name: &str) -> Result<(), String>;
+    fn unlink(&self, name: &str) -> Result<(), String>;
+    /// Copy these files of the computer into the account.
+    fn import(&self, path: &str) -> Result<usize, String>;
+    /// The audit lines about host files, newest first.
+    fn trail(&self) -> Vec<String>;
+}
+
+struct HostInner {
+    admin: bool,
+    refuse: Option<String>,
+    enabled: bool,
+    mounts: Vec<Mount>,
+    imports: Vec<String>,
+    trail: Vec<String>,
+}
+
+#[derive(Clone)]
+pub struct MemHost {
+    inner: Arc<Mutex<HostInner>>,
+    pub audit: AuditLog,
+}
+
+impl MemHost {
+    pub fn new(enabled: bool) -> MemHost {
+        let mounts = vec![Mount { name: "docs".into(), path: "/home/person/Documents".into(), write: false, available: true, size: Some("12 files · 3 MB".into()) }, Mount { name: "usb".into(), path: "/home/person/usb".into(), write: false, available: false, size: None }];
+        MemHost { inner: Arc::new(Mutex::new(HostInner { admin: true, refuse: None, enabled, mounts, imports: Vec::new(), trail: vec!["2026-11-27 host.mount.mode host:docs read-only".into()] })), audit: Default::default() }
+    }
+    pub fn mounts_now(&self) -> Vec<Mount> {
+        lock(&self.inner).mounts.clone()
+    }
+    pub fn imports(&self) -> Vec<String> {
+        lock(&self.inner).imports.clone()
+    }
+}
+
+area_port!(MemHost);
+
+impl HostAccessPort for MemHost {
+    fn enabled(&self) -> bool {
+        lock(&self.inner).enabled
+    }
+    fn unavailable_text(&self) -> String {
+        "Host files are only available in the desktop window, where the computer's own folders exist.".into()
+    }
+    fn home(&self) -> String {
+        "/home/person".into()
+    }
+    fn mounts(&self) -> Vec<Mount> {
+        lock(&self.inner).mounts.clone()
+    }
+    fn set_write(&self, name: &str, on: bool) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.mounts.iter_mut().find(|m| m.name == name).map(|m| m.write = on).ok_or_else(|| "There is no such folder.".to_string())
+    }
+    fn share(&self, path: &str, name: &str) -> Result<Mount, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        if !path.starts_with("/home/person/") {
+            return Err("Only folders inside your home folder can be shared.".into());
+        }
+        let n = if name.is_empty() { path.rsplit('/').next().unwrap_or("folder").to_string() } else { name.to_string() };
+        if i.mounts.iter().any(|m| m.name == n) {
+            return Err(format!("host:{n} is already shared."));
+        }
+        let m = Mount { name: n, path: path.into(), write: false, available: true, size: None };
+        i.mounts.push(m.clone());
+        Ok(m)
+    }
+    fn convert_to_copy(&self, name: &str) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.mounts.retain(|m| m.name != name);
+        Ok(())
+    }
+    fn unlink(&self, name: &str) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.mounts.retain(|m| m.name != name);
+        Ok(())
+    }
+    fn import(&self, path: &str) -> Result<usize, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        i.imports.push(path.into());
+        Ok(1)
+    }
+    fn trail(&self) -> Vec<String> {
+        lock(&self.inner).trail.clone()
+    }
+}
+
+// ---- Apps access --------------------------------------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Grant {
+    pub installation: String,
+    pub app: String,
+    pub version: String,
+    pub who: String,
+    pub capability: String,
+    pub revoked: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogLine {
+    pub when: String,
+    pub person: String,
+    pub app: String,
+    pub capability: String,
+    pub target: String,
+    pub allowed: bool,
+    pub reason: String,
+}
+
+pub trait AppAccessPort: AreaPort {
+    fn grants(&self) -> Vec<Grant>;
+    /// Take one capability from one installation. `Ok(false)`: it did not hold it.
+    fn revoke(&self, installation: &str, capability: &str) -> Result<bool, String>;
+    /// Limit one capability to `hours` (none: no limit). `Ok(false)`: no such grant.
+    fn limit(&self, installation: &str, capability: &str, hours: Option<u32>) -> Result<bool, String>;
+    fn log(&self, lines: usize) -> Vec<LogLine>;
+    fn clear_log(&self);
+}
+
+struct AccessInner {
+    admin: bool,
+    refuse: Option<String>,
+    grants: Vec<Grant>,
+    limits: Vec<(String, String, Option<u32>)>,
+    log: Vec<LogLine>,
+}
+
+#[derive(Clone)]
+pub struct MemAppAccess {
+    inner: Arc<Mutex<AccessInner>>,
+    pub audit: AuditLog,
+}
+
+impl MemAppAccess {
+    pub fn new(admin: bool) -> MemAppAccess {
+        let g = |app: &str, cap: &str| Grant { installation: format!("tile/user/owner/{app}"), app: app.into(), version: "1.0".into(), who: "owner".into(), capability: cap.into(), revoked: false };
+        let log = vec![LogLine { when: "27 Nov 10:00".into(), person: "owner".into(), app: "scanner".into(), capability: "camera.view".into(), target: "cam1".into(), allowed: true, reason: String::new() }, LogLine { when: "27 Nov 10:05".into(), person: "owner".into(), app: "scanner".into(), capability: "camera.view".into(), target: "cam2".into(), allowed: false, reason: "not allowed".into() }];
+        MemAppAccess { inner: Arc::new(Mutex::new(AccessInner { admin, refuse: None, grants: vec![g("scanner", "camera.view"), g("scanner", "events.battery"), g("notes", "camera.view")], limits: Vec::new(), log })), audit: Default::default() }
+    }
+    pub fn limits(&self) -> Vec<(String, String, Option<u32>)> {
+        lock(&self.inner).limits.clone()
+    }
+    pub fn log_len(&self) -> usize {
+        lock(&self.inner).log.len()
+    }
+    pub fn grants_now(&self) -> Vec<Grant> {
+        lock(&self.inner).grants.clone()
+    }
+}
+
+area_port!(MemAppAccess);
+
+impl AppAccessPort for MemAppAccess {
+    fn grants(&self) -> Vec<Grant> {
+        lock(&self.inner).grants.clone()
+    }
+    fn revoke(&self, installation: &str, capability: &str) -> Result<bool, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        match i.grants.iter_mut().find(|g| g.installation == installation && g.capability == capability && !g.revoked) {
+            Some(g) => {
+                g.revoked = true;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+    fn limit(&self, installation: &str, capability: &str, hours: Option<u32>) -> Result<bool, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        if !i.grants.iter().any(|g| g.installation == installation && g.capability == capability && !g.revoked) {
+            return Ok(false);
+        }
+        i.limits.push((installation.into(), capability.into(), hours));
+        Ok(true)
+    }
+    fn log(&self, lines: usize) -> Vec<LogLine> {
+        lock(&self.inner).log.iter().take(lines).cloned().collect()
+    }
+    fn clear_log(&self) {
+        lock(&self.inner).log.clear();
+    }
+}
+
+// ---- App events ---------------------------------------------------------------------------------------------------------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventRow {
+    pub app: String,
+    pub event: String,
+    pub filter: String,
+    pub enabled: bool,
+    pub gives: String,
+    pub pending: usize,
+}
+
+pub trait AppEventsPort: AreaPort {
+    fn rows(&self) -> Vec<EventRow>;
+    fn set_enabled(&self, app: &str, event: &str, filter: &str, on: bool) -> Result<(), String>;
+    /// Take the permission this event needs away from the app; the scope it was.
+    fn take_permission(&self, app: &str, event: &str) -> Result<String, String>;
+}
+
+struct EventsInner {
+    admin: bool,
+    refuse: Option<String>,
+    rows: Vec<EventRow>,
+    taken: Vec<(String, String)>,
+}
+
+#[derive(Clone)]
+pub struct MemAppEvents {
+    inner: Arc<Mutex<EventsInner>>,
+    pub audit: AuditLog,
+}
+
+impl MemAppEvents {
+    pub fn new() -> MemAppEvents {
+        let r = |app: &str, event: &str, filter: &str, gives: &str, pending: usize| EventRow { app: app.into(), event: event.into(), filter: filter.into(), enabled: true, gives: gives.into(), pending };
+        let rows = vec![r("clock", "battery.low", "", "the battery level", 2), r("clock", "network.up", "wifi", "when the network comes back", 0)];
+        MemAppEvents { inner: Arc::new(Mutex::new(EventsInner { admin: false, refuse: None, rows, taken: Vec::new() })), audit: Default::default() }
+    }
+    pub fn rows_now(&self) -> Vec<EventRow> {
+        lock(&self.inner).rows.clone()
+    }
+    pub fn taken(&self) -> Vec<(String, String)> {
+        lock(&self.inner).taken.clone()
+    }
+    pub fn empty(&self) {
+        lock(&self.inner).rows.clear();
+    }
+}
+
+impl Default for MemAppEvents {
+    fn default() -> Self {
+        MemAppEvents::new()
+    }
+}
+
+area_port!(MemAppEvents);
+
+impl AppEventsPort for MemAppEvents {
+    fn rows(&self) -> Vec<EventRow> {
+        lock(&self.inner).rows.clone()
+    }
+    fn set_enabled(&self, app: &str, event: &str, filter: &str, on: bool) -> Result<(), String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        match i.rows.iter_mut().find(|r| r.app == app && r.event == event && r.filter == filter) {
+            Some(r) => {
+                r.enabled = on;
+                if !on {
+                    r.pending = 0;
+                }
+                Ok(())
+            }
+            None => Err("That registration is gone.".into()),
+        }
+    }
+    fn take_permission(&self, app: &str, event: &str) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        let scope = format!("events.{}", event.split('.').next().unwrap_or(event));
+        i.rows.retain(|r| !(r.app == app && r.event.starts_with(event.split('.').next().unwrap_or(event))));
+        i.taken.push((app.into(), scope.clone()));
+        Ok(scope)
+    }
+}

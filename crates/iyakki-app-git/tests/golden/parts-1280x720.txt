@@ -1,0 +1,56 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+rrect 95.8 8 185.59999 24 8 1c1f28ff
+text 110.3 12.5 15 eaedf4ff bold Stage%20chosen%20parts
+hit 95.8 8 185.59999 24 78 button Stage%20chosen%20parts
+rrect 285.4 8 194.29999 24 8 1c1f28ff
+text 299.9 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 285.4 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 483.69998 8 89.899994 24 8 1c1f28ff
+text 498.19998 12.5 15 eaedf4ff bold Refresh
+hit 483.69998 8 89.899994 24 2 button Refresh
+rrect 28 40 364 652 10 0c0e13ff
+rrect 36 48 348 24 6 11131aff
+outline 36 48 348 24 6 1 3a3f4eff
+text 46 52.5 15 9ea5b7ff regular Search
+hit 36 48 348 24 100 field Search
+rrect 36 78 348 24 6 1f222bff
+text 340.25 83.5 13 9ea5b7ff regular trunk
+text 66.5 82.5 15 eaedf4ff regular notes
+hit 36 78 348 24 108 item notes
+rrect 36 106 348 24 6 1f222bff
+text 275.9 111.5 13 9ea5b7ff regular feature%2Fsearch
+text 66.5 110.5 15 eaedf4ff regular tools
+hit 36 106 348 24 109 item tools
+rrect 36 134 348 24 6 1f222bff
+outline 36 134 348 24 6 2 7ca4f6ff
+text 347.4 139.5 13 9ea5b7ff regular main
+text 66.5 138.5 15 eaedf4ff regular website
+hit 36 134 348 24 110 item website
+text 36 670 12 9ea5b7ff regular 3%20of%203
+text 400 40 14 eaedf4ff bold Parts%20of%20src%2Fmain.rs
+text 400 59.6 12 acb2c2ff regular 0%20of%202%20chosen%20%C2%B7%20Space%20chooses%2C%20s%20stages%20the%20chosen%20parts
+rrect 400 82.399994 852 609.6 10 0c0e13ff
+rrect 1180.2 90.399994 63.8 24 8 1c1f28ff
+text 1194.7 94.899994 15 eaedf4ff bold None
+hit 1180.2 90.399994 63.8 24 17003 button None
+rrect 1119.1 90.399994 55.1 24 8 1c1f28ff
+text 1133.6 94.899994 15 eaedf4ff bold All
+hit 1119.1 90.399994 55.1 24 17002 button All
+rrect 408 90.399994 705.10004 24 6 11131aff
+outline 408 90.399994 705.10004 24 6 2 7ca4f6ff
+text 418 94.899994 15 9ea5b7ff regular Search
+hit 408 90.399994 705.10004 24 17000 field Search
+rrect 408 120.399994 836 24 6 1f222bff
+outline 408 120.399994 836 24 6 2 7ca4f6ff
+outline 438.5 124.899994 15 15 6 1 3a3f4eff
+text 459.5 124.899994 15 eaedf4ff regular Part%201%3A%20%40%40%20-1%2C4%20%2B1%2C4%20%40%40
+hit 408 120.399994 836 24 17008 item Part%201%3A%20%40%40%20-1%2C4%20%2B1%2C4%20%40%40
+rrect 408 148.4 836 24 6 1f222bff
+outline 438.5 152.9 15 15 6 1 3a3f4eff
+text 459.5 152.9 15 eaedf4ff regular Part%202%3A%20%40%40%20-20%2C3%20%2B20%2C4%20%40%40
+hit 408 148.4 836 24 17009 item Part%202%3A%20%40%40%20-20%2C3%20%2B20%2C4%20%40%40
+text 408 670 12 9ea5b7ff regular 2%20of%202

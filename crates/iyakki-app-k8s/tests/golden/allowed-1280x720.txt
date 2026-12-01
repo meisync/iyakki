@@ -1,0 +1,85 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 324.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+hit 28 8 324.8 24 42 button Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+rrect 356.8 8 150.79999 24 8 1c1f28ff
+text 371.3 12.5 15 eaedf4ff bold Namespace%3A%20all
+hit 356.8 8 150.79999 24 43 button Namespace%3A%20all
+rrect 511.59998 8 116 24 8 1c1f28ff
+text 526.1 12.5 15 eaedf4ff bold Kind%3A%20Pods
+hit 511.59998 8 116 24 44 button Kind%3A%20Pods
+rrect 631.6 8 81.2 24 8 1c1f28ff
+text 646.1 12.5 15 eaedf4ff bold Filter
+hit 631.6 8 81.2 24 45 button Filter
+rrect 716.8 8 89.899994 24 8 1c1f28ff
+text 731.3 12.5 15 eaedf4ff bold Refresh
+hit 716.8 8 89.899994 24 41 button Refresh
+rrect 810.69995 8 98.6 24 8 1c1f28ff
+text 825.19995 12.5 15 eaedf4ff bold Forwards
+hit 810.69995 8 98.6 24 52 button Forwards
+rrect 913.2999 8 176.9 24 8 46e1ffff
+text 927.7999 12.5 15 000000ff bold Allow%20changes%3A%20on
+hit 913.2999 8 176.9 24 50 button Allow%20changes%3A%20on
+rrect 1094.2 8 116 24 8 1c1f28ff
+text 1108.7 12.5 15 eaedf4ff bold Apply%20YAML
+hit 1094.2 8 116 24 51 button Apply%20YAML
+text 28 40 13 74d6a0ff regular Changes%20are%20allowed%20on%20cluster%20%22dev%22%20%28local%29.%20Every%20change%20asks%20first.
+hit 28 40 1224 24 71 button Dismiss%20message
+text 28 63.550003 13 acb2c2ff regular 5%20pods
+rrect 28 85.100006 1224 606.9 10 0c0e13ff
+rrect 36 93.100006 1208 27 6 15171fff
+text 42 99.100006 15 eaedf4ff bold Name
+hit 36 93.100006 343.7959 27 100000 button Sort%20by%20Name
+text 391.7959 99.100006 15 eaedf4ff bold Namespace
+hit 385.7959 93.100006 176.85715 27 100001 button Sort%20by%20Namespace
+text 574.6531 99.100006 15 eaedf4ff bold Ready
+hit 568.6531 93.100006 143.46939 27 100002 button Sort%20by%20Ready
+text 724.12244 99.100006 15 eaedf4ff bold Status
+hit 718.12244 93.100006 226.93877 27 100003 button Sort%20by%20Status
+text 957.0612 99.100006 15 eaedf4ff bold Restarts
+hit 951.0612 93.100006 143.46939 27 100004 button Sort%20by%20Restarts
+text 1106.5306 99.100006 15 eaedf4ff bold Age
+hit 1100.5306 93.100006 143.46936 27 100005 button Sort%20by%20Age
+rrect 36 124.100006 1208 28 6 1f222bff
+outline 36 124.100006 1208 28 6 2 46e1ffff
+text 42 130.6 15 74d6a0ff regular web-6d8f9c7b5-abcde
+text 391.7959 130.6 15 74d6a0ff regular default
+text 574.6531 130.6 15 74d6a0ff regular 1%2F1
+text 724.12244 130.6 15 74d6a0ff regular Running
+text 957.0612 130.6 15 74d6a0ff regular 0
+text 1106.5306 130.6 15 74d6a0ff regular 3d
+hit 36 124.100006 1208 28 100016 item web-6d8f9c7b5-abcde
+rrect 36 156.1 1208 28 6 1f222bff
+text 42 162.6 15 74d6a0ff regular web-6d8f9c7b5-fghij
+text 391.7959 162.6 15 74d6a0ff regular default
+text 574.6531 162.6 15 74d6a0ff regular 1%2F1
+text 724.12244 162.6 15 74d6a0ff regular Running
+text 957.0612 162.6 15 74d6a0ff regular 2
+text 1106.5306 162.6 15 74d6a0ff regular 3d
+hit 36 156.1 1208 28 100017 item web-6d8f9c7b5-fghij
+rrect 36 188.1 1208 28 6 1f222bff
+text 42 194.6 15 74d6a0ff regular db-0
+text 391.7959 194.6 15 74d6a0ff regular data
+text 574.6531 194.6 15 74d6a0ff regular 1%2F1
+text 724.12244 194.6 15 74d6a0ff regular Running
+text 957.0612 194.6 15 74d6a0ff regular 0
+text 1106.5306 194.6 15 74d6a0ff regular 3d
+hit 36 188.1 1208 28 100018 item db-0
+rrect 36 220.1 1208 28 6 1f222bff
+text 42 226.6 15 ff8080ff regular api-7c9d4f8b6-klmno
+text 391.7959 226.6 15 ff8080ff regular kube-system
+text 574.6531 226.6 15 ff8080ff regular 0%2F1
+text 724.12244 226.6 15 ff8080ff regular CrashLoopBackOff
+text 957.0612 226.6 15 ff8080ff regular 14
+text 1106.5306 226.6 15 ff8080ff regular 3d
+hit 36 220.1 1208 28 100019 item api-7c9d4f8b6-klmno
+rrect 36 252.1 1208 28 6 1f222bff
+text 42 258.6 15 acb2c2ff regular batch-28391
+text 391.7959 258.6 15 acb2c2ff regular data
+text 574.6531 258.6 15 acb2c2ff regular 0%2F1
+text 724.12244 258.6 15 acb2c2ff regular Completed
+text 957.0612 258.6 15 acb2c2ff regular 0
+text 1106.5306 258.6 15 acb2c2ff regular 3d
+hit 36 252.1 1208 28 100020 item batch-28391
+text 36 670 12 9ea5b7ff regular 5%20of%205

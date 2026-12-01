@@ -1,0 +1,54 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 137.1 1 3a3f4eff
+text 40.000004 14 15 acb2c2ff bold Notifications
+hit 28 8 137.1 27 10 tab Notifications
+rect 169.1 34 67.5 1 3a3f4eff
+text 181.1 14 15 acb2c2ff bold Tasks
+hit 169.1 8 67.5 27 11 tab Tasks
+rect 240.6 34 102.299995 1 3a3f4eff
+rect 240.6 33 102.299995 2 f0c068ff
+text 252.6 14 15 eaedf4ff bold Approvals
+hit 240.6 8 102.299995 27 12 tab Approvals
+rrect 28 43 89.899994 24 8 f0c068ff
+text 42.5 47.5 15 000000ff bold Approve
+hit 28 43 89.899994 24 60 button Approve
+rrect 121.899994 43 81.2 24 8 ff8080ff
+text 136.4 47.5 15 000000ff bold Reject
+hit 121.899994 43 81.2 24 61 button Reject
+rrect 207.09999 43 89.899994 24 8 1c1f28ff
+text 221.59999 47.5 15 eaedf4ff bold Details
+hit 207.09999 43 89.899994 24 62 button Details
+clip 28 75 1224 617
+rrect 28 75 1224 52.450005 6 2e3446ff
+outline 28 75 1224 52.450005 6 2 f0c068ff
+rect 28 79 4.5 44.450005 ff8080ff
+hit 28 75 1224 52.450005 100 item files_delete%3A%20Delete%2012%20files%20in%20Downloads
+text 36 83 14 eaedf4ff bold files_delete%20%C2%B7%20Delete%2012%20files%20in%20Downloads
+text 1093.85 85.95 13 acb2c2ff regular high%20risk%20%C2%B7%202%20min%20ago
+text 36 101.9 13 9ea5b7ff regular asked%20in%3A%20Tidy%20my%20downloads
+rrect 28 131.45001 1224 52.450005 6 1f222bff
+rect 28 135.45001 4.5 44.450005 74d6a0ff
+hit 28 131.45001 1224 52.450005 101 item calendar_add%3A%20Add%20Trip%20to%20Lisbon%20on%202026-12-12
+text 36 139.45001 14 eaedf4ff bold calendar_add%20%C2%B7%20Add%20Trip%20to%20Lisbon%20on%202026-12-12
+text 1108.15 142.4 13 acb2c2ff regular low%20risk%20%C2%B7%20just%20now
+text 36 158.35 13 9ea5b7ff regular asked%20in%3A%20Plan%20a%20trip
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 2100 button Behind%20the%20dialog
+rrect 445 239.4 390 241.2 10 0c0e13ff
+text 457 251.4 20 eaedf4ff bold Approval%20details%20%C2%B7%20files_delete
+clip 457 284.4 366 151.2
+text 457 284.4 14 acb2c2ff regular Delete%2012%20files%20in%20Downloads
+text 457 303.3 14 acb2c2ff regular ~
+text 457 322.19998 14 acb2c2ff regular Asked%20in%3A%20Tidy%20my%20downloads
+text 457 341.09998 14 acb2c2ff regular Risk%3A%20high
+text 457 360 14 acb2c2ff regular ~
+text 457 378.9 14 acb2c2ff regular report-old.pdf
+text 457 397.8 14 acb2c2ff regular report-older.pdf
+text 457 416.7 14 acb2c2ff regular %E2%80%A6%2010%20more
+endclip
+rrect 733 441.59998 90 27 8 f0c068ff
+text 769.3 447.59998 15 000000ff bold OK
+hit 733 441.59998 90 27 2101 button OK
+outline 733 441.59998 90 27 8 2 f0c068ff

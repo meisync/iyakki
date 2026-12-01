@@ -1,0 +1,29 @@
+[package]
+name = "iyakki-app-devtools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "DEV TOOLS as an SDK app (migration of the native tiles, owner decision 2026-11-26): thirteen developer tools (JSON, query, Base64, JWT, URL, hash, UUID and time, regex, diff, converters, ping, port checker, QR code) as a UiApp over a DevToolsPort. The same source runs in the shell and in the browser preview."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. The tools are the pure engine's plain
+# functions, re-exported by `iyakki_ui_sdk::devtools`, so the old tile and this app share them.
+
+[lib]
+# cdylib: the wasm32 build (`--features tile`, src/guest.rs) is a WASM tile; on the host the crate is an ordinary library.
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+# only for the wasm32 build (the tile's door and the dock behind it)
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+# the older tile: the parity test only (removed with the tile)
+iyakki-tile-devtools = { path = "../iyakki-tile-devtools", features = ["testing"] }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+
+[features]
+# The wasm32 export (src/guest.rs): the tools run inside the sandbox; the files, ping and saved pictures say they need the core.
+tile = ["dep:iyakki-sdk-tile"]

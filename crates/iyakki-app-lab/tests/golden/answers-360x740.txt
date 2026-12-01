@@ -1,0 +1,95 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 84.899994 1 3a3f4eff
+text 23.999998 14 15 acb2c2ff bold Picture
+hit 12 8 84.899994 27 100 tab Picture
+rect 100.899994 34 76.2 1 3a3f4eff
+rect 100.899994 33 76.2 2 ff50beff
+text 112.899994 14 15 eaedf4ff bold Vision
+hit 100.899994 8 76.2 27 101 tab Vision
+rect 181.09999 34 67.5 1 3a3f4eff
+text 193.09999 14 15 acb2c2ff bold Video
+hit 181.09999 8 67.5 27 102 tab Video
+text 12 43 13 74d6a0ff regular Answered%3A%20gpt-vision%20on%20cloud.
+hit 12 43 336 24 13 button Dismiss%20message
+clip 12 68.55 336 659.45
+text 12 68.55 14 eaedf4ff regular Picture%3A%20file%20Pictures%2Fa.png
+rrect 12 91.450005 124.7 24 8 1c1f28ff
+text 26.5 95.950005 15 eaedf4ff bold From%20a%20file
+hit 12 91.450005 124.7 24.000002 9 button From%20a%20file
+rrect 140.7 91.450005 81.2 24 8 1c1f28ff
+text 155.2 95.950005 15 eaedf4ff bold Camera
+hit 140.7 91.450005 81.2 24.000002 10 button Camera
+rrect 225.9 91.450005 81.2 24 8 1c1f28ff
+text 240.4 95.950005 15 eaedf4ff bold Screen
+hit 225.9 91.450005 81.2 24.000002 11 button Screen
+rrect 12 123.450005 336 76.7 6 11131aff
+outline 12 123.450005 336 76.7 6 1 3a3f4eff
+clip 13 124.450005 334 74.7
+text 22 133.45001 14 eaedf4ff regular What%20is%20this%3F
+endclip
+hit 12 123.450005 336 76.700005 220 field Question%20about%20the%20picture
+rrect 12 208.15001 211.7 24 8 1c1f28ff
+text 26.5 212.65001 15 eaedf4ff bold Describe%20this%20picture
+hit 12 208.15001 211.7 24 320 button Describe%20this%20picture
+rrect 12 236.15001 142.1 24 8 1c1f28ff
+text 26.500004 240.65001 15 eaedf4ff bold Read%20the%20text
+hit 12 236.15001 142.1 24 321 button Read%20the%20text
+rrect 12 264.15002 333.5 24 8 1c1f28ff
+text 26.5 268.65002 15 eaedf4ff bold What%20is%20wrong%20with%20this%20screenshot%3F
+hit 12 264.15002 333.5 24 322 button What%20is%20wrong%20with%20this%20screenshot%3F
+rrect 12 292.15002 168.2 24 8 1c1f28ff
+text 26.5 296.65002 15 eaedf4ff bold List%20the%20objects
+hit 12 292.15002 168.2 24 323 button List%20the%20objects
+rrect 12 324.15002 55.1 24 8 ff50beff
+text 26.5 328.65002 15 000000ff bold Ask
+hit 12 324.15002 55.1 24 1 button Ask
+rrect 71.1 324.15002 63.8 24 8 15171fff
+text 85.6 328.65002 15 9ea5b7ff bold Stop
+hit 71.1 324.15002 63.8 24 2 button Stop
+rrect 12 352.15002 255.2 24 8 1c1f28ff
+text 26.5 356.65002 15 eaedf4ff bold Model%3A%20Qwen-VL%20on%20lemonade
+hit 12 352.15002 255.2 24 3 button Model%3A%20Qwen-VL%20on%20lemonade
+rrect 12 380.15002 194.29999 24 8 1c1f28ff
+text 26.5 384.65002 15 eaedf4ff bold Any%20chat%20model%3A%20off
+hit 12 380.15002 194.29999 24 12 button Any%20chat%20model%3A%20off
+rrect 12 408.15002 168.2 24 8 1c1f28ff
+text 26.5 412.65002 15 eaedf4ff bold Read%20model%20lists
+hit 12 408.15002 168.2 24 6 button Read%20model%20lists
+text 12 440.15002 13 acb2c2ff regular Runs%20on%20lemonade%20%28this%20computer%29
+text 12 461.7 15 acb2c2ff bold Answer
+hit 12 461.7 336 20.25 0 text Answer
+text 12 485.95 14 eaedf4ff regular A%20red%20bar%20chart%20on%20a%20white%20page%2C%20four%20bars%2C
+text 12 504.84998 14 eaedf4ff regular the%20third%20is%20the%20highest.
+hit 12 485.95 336 37.799988 0 text Answer%20text
+text 12 527.75 13 acb2c2ff regular gpt-vision%20on%20cloud%20%C2%B7%20900%20ms%20%C2%B7%20120%20tokens%20in%2C
+text 12 545.3 13 acb2c2ff regular 18%20out
+text 12 562.85 13 acb2c2ff regular Sending%20640x480%2C%2038%20KB%20from%20file
+text 12 580.39996 13 acb2c2ff regular Pictures%2Fa.png
+rrect 12 605.94995 336 24 8 1c1f28ff
+text 27.75 610.44995 15 eaedf4ff bold Compare%20with%3A%20gpt-vision%20%C2%B7%20on%20clou%E2%80%A6
+hit 12 605.94995 336 24 1000 button Compare%20with%3A%20gpt-vision%20%C2%B7%20on%20cloud%20%C2%B7%20remote%20%C2%B7%206.9%20GB
+rrect 12 633.94995 124.7 24 8 1c1f28ff
+text 26.5 638.44995 15 eaedf4ff bold Copy%20answer
+hit 12 633.94995 124.7 24 1004 button Copy%20answer
+text 12 665.94995 13 acb2c2ff bold Side%20by%20side
+text 12 687.49994 13 ff50beff bold Qwen-VL%20on%20lemonade
+text 12 705.0499 14 eaedf4ff regular A%20red%20bar%20chart%20on%20a
+text 12 723.94995 14 eaedf4ff regular white%20page%2C%20four
+text 12 742.85 14 eaedf4ff regular bars%2C%20the%20third%20is
+text 12 761.75 14 eaedf4ff regular the%20highest.
+text 184 687.49994 13 ff50beff bold gpt-vision%20on%20cloud
+text 184 705.0499 14 eaedf4ff regular A%20red%20bar%20chart%20on%20a
+text 184 723.94995 14 eaedf4ff regular white%20page%2C%20four
+text 184 742.85 14 eaedf4ff regular bars%2C%20the%20third%20is
+text 184 761.75 14 eaedf4ff regular the%20highest.
+text 12 788.65 15 acb2c2ff bold Log
+text 12 812.9 13 acb2c2ff regular vision%20lemonade%20%2F%20Qwen-VL%20file%20Pictures%2Fa.png
+text 12 830.45 13 acb2c2ff regular HTTP%20200
+text 12 848 13 acb2c2ff regular vision%20cloud%20%2F%20gpt-vision%20file%20Pictures%2Fa.png
+text 12 865.55 13 acb2c2ff regular HTTP%20200
+rrect 12 887.1 98.6 24 8 1c1f28ff
+text 26.5 891.6 15 eaedf4ff bold Copy%20log
+rrect 114.6 887.1 107.299995 24 8 1c1f28ff
+text 129.1 891.6 15 eaedf4ff bold Clear%20log
+endclip

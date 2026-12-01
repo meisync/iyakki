@@ -1,0 +1,14 @@
+[package]
+name = "iyakki-splash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The boot screen's state and picture (progress, notes, the log tail, the drawing): below the shell, so the core can show it without linking the shell and the apps (F-SDK-1350)."
+
+[dependencies]
+iyakki-uikit = { path = "../iyakki-uikit" }
+tiny-skia = "0.11"
+iyakki-core-api = { path = "../iyakki-core-api" }
+iyakki-core-local = { path = "../iyakki-core-local" }
+libc = "0.2"
+log.workspace = true

@@ -1,0 +1,4 @@
+# Pages of the program that are handed the folder of the kernel's facts (`/proc`, `/sys`) by the host facts or the agent and read it themselves
+# (tests/ui_port_fs_ratchet.rs, F-SDK-1461, F-SDK-1820). One line per file: <file in crates/iyakki-apps/src> <count>. Only shrinks.
+# EMPTY since F-SDK-1820 (2026-11-29): `proc_root` and `sys_root` left the host facet; the backlights, the Apple keyboard driver, the touch screens, the
+# microphones, the cameras and the T2 microphone switch are served calls of the core (`host().backlights`, `backlight_step`, `apple_keyboard_apply`, ...).

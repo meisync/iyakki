@@ -1,0 +1,418 @@
+//! The Remote access set on the in-memory port: four panels over one port (the web service, Connect a client, Machines for flows and the SFTP server).
+//! The web switch refuses to start without an administrator account with a password and is audited; the SFTP server asks before it starts and before
+//! account passwords are allowed; keys are public lines only; the one-time link is on the page with its QR code and never in the audit; devices are
+//! revoked and their permissions switched; a machine holds the NAME of a vault entry, never a token; everything is for administrators; the four pages
+//! draw at five sizes at both text sizes and answer a finger.
+
+use std::rc::Rc;
+
+use super::kit_tests::*;
+use crate::ports::*;
+use crate::remote::{set, RemotePanel, Section, KEYWORDS, KEYWORDS_CONNECT};
+use iyakki_settings_panel::SettingsPanel;
+use iyakki_ui_sdk::app::Flow;
+use iyakki_ui_sdk::event::UiKey;
+
+type H = iyakki_ui_sdk::host::Host<PanelApp<RemotePanel>>;
+
+fn panel(m: &MemRemote, id: &'static str, title: &'static str, keywords: &'static str, sections: &'static [Section]) -> RemotePanel {
+    RemotePanel::new(Rc::new(m.clone()), id, title, keywords, sections)
+}
+
+fn all(m: &MemRemote) -> RemotePanel {
+    panel(m, "remote", "Remote access", KEYWORDS, &[Section::Web, Section::Sftp, Section::Machines, Section::Connect, Section::Modes])
+}
+
+fn remote() -> (MemRemote, H) {
+    let m = MemRemote::new();
+    let h = host(all(&m), TALL);
+    (m, h)
+}
+
+fn status(h: &H) -> String {
+    h.app.p.status().map(|s| s.1.clone()).unwrap_or_default()
+}
+
+fn phone() -> Device {
+    Device { id: "d1".into(), name: "Maria's phone".into(), by: "admin".into(), last_seen: "5 min ago".into(), active: true }
+}
+
+fn audits(m: &MemRemote) -> Vec<String> {
+    m.audit_log().into_iter().map(|(a, _)| a).collect()
+}
+
+#[test]
+fn the_set_is_five_panels_over_one_port_four_for_administrators_and_the_mode_picker_for_everyone() {
+    let ps = set(Rc::new(MemRemote::new()));
+    assert_eq!(ps.iter().map(|p| p.id()).collect::<Vec<_>>(), ["remote", "connect", "machines", "sftp", "clientmode"]);
+    assert_eq!(ps[0].aliases(), ["webaccess"]);
+    assert_eq!(ps[4].aliases(), ["remotemode", "clientmodes"]);
+    for p in &ps {
+        // F-SDK-1750: the mode picker alone is for everyone (a person chooses their own sign-ins' mode); the rest stay administrators'
+        assert_eq!(p.gate().admin_only, p.id() != "clientmode", "{}", p.id());
+        assert!(!p.gate().hidden_in_cloud, "{}", p.id());
+        assert_eq!((p.port(), p.area()), ("RemotePort", "netservices"), "{}", p.id());
+        assert!(!p.keywords().is_empty() && !p.title().is_empty(), "{}", p.id());
+    }
+    assert!(ps[0].keywords().contains("vnc") && ps[1].keywords().contains("revoke"));
+    let names = |i: usize| ps[i].tool_specs().into_iter().map(|t| (t.name, t.ask)).collect::<Vec<_>>();
+    assert_eq!(names(0), vec![("remote_mode_status".to_string(), false), ("remote_mode_set".to_string(), true)], "the web switch has no tool of its own; the mode picker has two");
+    assert_eq!(names(1).iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["client_devices", "client_device_revoke", "client_device_permission", "client_device_role"]);
+    assert_eq!(names(2).iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["remote_machines", "remote_machine_add", "remote_machine_remove"]);
+    assert_eq!(names(3).iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["sftp_status", "sftp_set"]);
+    assert!(!names(1)[0].1 && names(1)[1].1 && !names(2)[0].1 && names(2)[2].1 && !names(3)[0].1 && names(3)[1].1);
+    assert_eq!(ps[0].summary().unwrap(), "Off: nothing listens, no browser can reach this desktop");
+    assert_eq!(ps[1].summary().unwrap(), "0 devices enrolled");
+    assert_eq!(names(4), names(0), "the mode page offers the two mode tools");
+    assert!(ps[4].keywords().contains("my browser") && ps[4].summary().unwrap().starts_with("Machine default: "), "{}", ps[4].summary().unwrap());
+}
+
+#[test]
+fn a_person_who_is_not_an_administrator_sees_the_mode_page_alone_and_changes_only_their_own_choice() {
+    let m = MemRemote::new();
+    m.set_admin(false);
+    let mut h = host(panel(&m, "clientmode", "Remote client mode", crate::remote::KEYWORDS_MODE, &[Section::Modes]), TALL);
+    let l = h.record();
+    assert!(has_text(&l, "Remote client mode (EXPERIMENTAL)") && has_text(&l, "Your own choice: none"), "the page is there for a person who is not an administrator");
+    assert!(!has_text(&l, "What this exposes") && !has_text(&l, "Certificate fingerprint") && !has_text(&l, "SFTP file server") && !has_text(&l, "Add a machine"), "no other section of Remote access");
+    assert!(has_text(&l, "Only administrators can change the machine's default; your own choice is yours."));
+    assert!(!has_text(&l, "Machine default: Frame"), "no button for the machine's default");
+    key(&mut h, 'v');
+    assert_eq!(m.modes_now().person.as_deref(), Some("frame"), "{}", status(&h));
+    let default_before = m.modes_now().machine_default;
+    key(&mut h, 'V');
+    assert_eq!(m.modes_now().machine_default, default_before, "the machine's default stays an administrator's");
+    assert!(status(&h).contains("Only administrators can change this."), "{}", status(&h));
+    key(&mut h, 'e');
+    assert!(!m.web_now().on, "no web switch on this page, whoever presses e");
+}
+
+#[test]
+fn serving_the_desktop_is_off_by_default_audited_and_shows_the_addresses_and_the_fingerprint() {
+    let (m, mut h) = remote();
+    let l = h.record();
+    assert!(has_text(&l, "Remote access: Off: nothing listens") && !has_text(&l, "Certificate fingerprint"));
+    key(&mut h, 'e');
+    assert!(m.web_now().on && status(&h).contains("Serving this desktop to browsers: open https://iyakki-30ed15.local:8443.") && status(&h).contains("Press e again to stop."));
+    assert_eq!(m.audit_log(), vec![("settings.web_access".to_string(), "on (port 8443, HTTPS)".to_string())]);
+    let l = h.record();
+    assert!(has_text(&l, "https://192.168.1.20:8443") && has_text(&l, "Certificate fingerprint (SHA-256)") && has_text(&l, "AA:BB:CC:DD:EE:FF:00:11"));
+    assert!(has_text(&l, "What this exposes"));
+    press(&mut h, UiKey::Enter);
+    assert!(!m.web_now().on && status(&h).contains("No longer serving this desktop to browsers"));
+    assert_eq!(m.audit_log()[1], ("settings.web_access".to_string(), "off (port 8443, HTTPS)".to_string()));
+}
+
+#[test]
+fn it_refuses_to_start_when_no_administrator_could_sign_in_and_says_why_on_the_page_too() {
+    let (m, mut h) = remote();
+    m.set_has_admin_password(false);
+    assert!(has_text(&h.record(), "There is no administrator account with a password on this machine"));
+    key(&mut h, 'e');
+    assert!(!m.web_now().on && !h.app.p.status().unwrap().0 && status(&h).contains("Make one in Settings, Account first."));
+    assert!(m.audit_log().is_empty(), "nothing was done, so nothing is recorded");
+}
+
+#[test]
+fn the_port_for_browsers_is_checked_and_audited() {
+    let (m, mut h) = remote();
+    key(&mut h, 'p');
+    assert_eq!(h.app.p.form().unwrap().value(0), "8443");
+    fill(&mut h, &[F::T("0")]);
+    assert!(h.app.p.form_open() && status(&h).contains("The port is a number from 1024 to 65535"), "{}", status(&h));
+    for _ in 0..5 {
+        press(&mut h, UiKey::Backspace);
+    }
+    fill(&mut h, &[F::T("9443")]);
+    assert!(!h.app.p.form_open() && m.web_now().port == 9443 && status(&h).contains("The port for browsers is 9443. It is used when you switch the service on."), "{}", status(&h));
+    assert_eq!(m.audit_log(), vec![("settings.web_access.port".to_string(), "9443".to_string())]);
+}
+
+#[test]
+fn the_sftp_server_asks_before_it_starts_and_stops_at_once() {
+    let (m, mut h) = remote();
+    key(&mut h, 'F');
+    assert!(!h.app.p.asking() && status(&h).contains("Not started: nobody could log in"), "{}", status(&h));
+    m.put_sftp_key("admin", "SHA256:aaaa");
+    key(&mut h, 'F');
+    assert!(h.app.p.asking() && h.app.p.question().unwrap().contains("It opens port 2222 to the local network only."));
+    press(&mut h, UiKey::Esc);
+    assert!(!m.sftp_now().running);
+    key(&mut h, 'F');
+    press(&mut h, UiKey::Enter);
+    assert!(m.sftp_now().running && status(&h).contains("The SFTP server is on at port 2222."), "{}", status(&h));
+    let l = h.record();
+    assert!(has_text(&l, "sftp -P 2222 NAME@192.168.1.20") && has_text(&l, "SHA256:hostkeyfingerprint (Ed25519)"));
+    tap(&mut h, "Stop SFTP");
+    assert!(!m.sftp_now().running && status(&h).contains("The SFTP server is stopped and its firewall opening is closed."));
+}
+
+#[test]
+fn account_passwords_for_sftp_need_the_card_and_keys_are_public_lines_only() {
+    let (m, mut h) = remote();
+    key(&mut h, 'W');
+    assert!(h.app.p.asking() && h.app.p.question().unwrap().contains("Anyone on the local network could then try to guess a password"));
+    press(&mut h, UiKey::Right);
+    press(&mut h, UiKey::Enter);
+    assert!(m.sftp_now().password_login);
+    key(&mut h, 'W');
+    assert!(!m.sftp_now().password_login && !h.app.p.asking(), "switching it off needs no card");
+    assert_eq!(m.audit_log(), vec![("sftp.password_login".to_string(), "on".to_string()), ("sftp.password_login".to_string(), "off".to_string())]);
+    // keys
+    key(&mut h, 'K');
+    fill(&mut h, &[F::S, F::T("-----BEGIN OPENSSH PRIVATE KEY-----")]);
+    assert!(h.app.p.form_open() && status(&h).contains("That is not a public key line. Never paste a private key."), "{}", status(&h));
+    assert!(!m.audit_log().iter().any(|(a, _)| a == "sftp.key_add"));
+    press(&mut h, UiKey::Esc);
+    key(&mut h, 'K');
+    fill(&mut h, &[F::T("Bad Name"), F::T("ssh-ed25519 AAAAC3Nza maria@laptop")]);
+    assert!(status(&h).contains("The account must be a name"), "{}", status(&h));
+    press(&mut h, UiKey::Esc);
+    key(&mut h, 'K');
+    fill(&mut h, &[F::S, F::T("ssh-ed25519 AAAAC3Nzabcdefghij maria@laptop")]);
+    assert!(!h.app.p.form_open() && status(&h).contains("added for admin"), "{}", status(&h));
+    assert!(m.sftp_now().keys[0].1.len() == 1 && m.audit_log().iter().any(|(a, d)| a == "sftp.key_add" && d.starts_with("admin ")));
+    let fp = m.sftp_now().keys[0].1[0].clone();
+    key(&mut h, 'R');
+    fill(&mut h, &[F::S, F::T(Box::leak(fp.into_boxed_str()))]);
+    assert!(m.sftp_now().keys[0].1.is_empty() && status(&h).contains("Key removed for admin."));
+}
+
+#[test]
+fn accounts_the_time_limit_and_the_host_key_copy() {
+    let (m, mut h) = remote();
+    key(&mut h, 'U');
+    assert_eq!(h.app.p.form().unwrap().value(0), "admin");
+    fill(&mut h, &[F::T(", maria")]);
+    assert_eq!(m.sftp_now().users, vec!["admin".to_string(), "maria".to_string()]);
+    assert!(status(&h).contains("SFTP accounts allowed: admin, maria."));
+    key(&mut h, 'T');
+    assert!(status(&h).contains("for 8 hours") && m.audit_log().iter().any(|(a, d)| a == "sftp.expiry" && d == "for 8 hours"));
+    key(&mut h, 'C');
+    assert!(status(&h).contains("The host key is made when the server first starts") && m.clipboard().is_empty());
+    m.put_sftp_key("admin", "SHA256:aaaa");
+    key(&mut h, 'F');
+    press(&mut h, UiKey::Enter);
+    key(&mut h, 'C');
+    assert_eq!(m.clipboard(), vec!["SHA256:hostkeyfingerprint".to_string()]);
+}
+
+#[test]
+fn machines_for_flows_hold_the_name_of_a_vault_entry_never_a_token() {
+    let m = MemRemote::new();
+    let mut h = host(panel(&m, "machines", "Machines for flows", crate::remote::KEYWORDS_MACHINES, &[Section::Machines]), TALL);
+    assert!(has_text(&h.record(), "No machine is saved. M adds one"));
+    key(&mut h, 'M');
+    fill(&mut h, &[F::T("lab"), F::S, F::T("lab token"), F::S]);
+    assert!(h.app.p.form_open() && status(&h).contains("give the NAME of the vault entry that holds the token"), "{}", status(&h));
+    press(&mut h, UiKey::Up);
+    for _ in 0..9 {
+        press(&mut h, UiKey::Backspace);
+    }
+    fill(&mut h, &[F::T("lab-token"), F::S]);
+    assert!(!h.app.p.form_open());
+    assert_eq!(m.machines(), vec![Machine { name: "lab".into(), url: "https://".into(), token: "lab-token".into(), private_ca: false }]);
+    // the address field was left as "https://": a real address next time
+    key(&mut h, 'M');
+    fill(&mut h, &[F::T("lab2"), F::T("lab2.local:8443"), F::T("lab-token"), F::T("-----BEGIN PRIVATE KEY-----")]);
+    assert!(h.app.p.form_open() && status(&h).contains("That is a private key"), "{}", status(&h));
+    press(&mut h, UiKey::Esc);
+    key(&mut h, 'X');
+    assert_eq!(h.app.p.form().unwrap().value(0), "lab");
+    fill(&mut h, &[F::S]);
+    assert!(m.machines().is_empty() && status(&h).contains("Forgot the machine lab."));
+    assert_eq!(m.audit_log().iter().map(|(a, d)| (a.as_str(), d.as_str())).collect::<Vec<_>>(), [("flow.remote_machine", "saved lab https://"), ("flow.remote_machine", "removed lab")]);
+    key(&mut h, 'X');
+    fill(&mut h, &[F::T("x")]);
+    assert!(h.app.p.form_open() && status(&h).contains("No machine has that name."));
+}
+
+#[test]
+fn connect_a_client_is_off_until_switched_on_and_the_one_time_link_is_on_the_page_with_its_qr_code_but_never_in_the_audit() {
+    let m = MemRemote::new();
+    let mut h = host(panel(&m, "connect", "Connect a client", KEYWORDS_CONNECT, &[Section::Connect]), TALL);
+    let l = h.record();
+    assert!(has_text(&l, "Client connections: off, the endpoint answers nothing") && has_text(&l, "k switches it on."));
+    key(&mut h, 'l');
+    assert!(status(&h).contains("Switch client connections on first (k)."));
+    key(&mut h, 'k');
+    assert!(m.connect_on() && status(&h).contains("Client connections (experimental) are on."));
+    key(&mut h, 'l');
+    let l = h.record();
+    assert!(has_text(&l, "One-time link, works once, 10 min left") && has_text(&l, "https://iyakki-30ed15.local:8443/c#one-time-token") && has_text(&l, "QR code of the one-time link"));
+    assert_eq!(h.app.p.link().map(|l| l.minutes_left), Some(10));
+    assert_eq!(m.audit_log(), vec![("settings.client_endpoint".to_string(), "on".to_string()), ("settings.client_link".to_string(), "one-time, 10 min".to_string())]);
+    assert!(!m.audit_log().iter().any(|(_, d)| d.contains("one-time-token") || d.contains("https://")), "the link is never in the audit");
+    key(&mut h, 'k');
+    assert!(h.app.p.link().is_none() && status(&h).contains("Client connections are off"));
+    assert!(!has_text(&h.record(), "one-time-token"));
+}
+
+#[test]
+fn a_device_is_chosen_by_a_tap_and_revoked_and_its_permissions_and_role_are_switched_and_audited() {
+    let m = MemRemote::new();
+    m.put_device(phone(), &[("sound", false), ("clipboard", true), ("cameras", false), ("camera", false), ("microphone", false)]);
+    m.put_device(Device { id: "d2".into(), name: "Tablet".into(), by: "admin".into(), last_seen: "2 days ago".into(), active: true }, &[("sound", false)]);
+    let mut h = host(panel(&m, "connect", "Connect a client", KEYWORDS_CONNECT, &[Section::Connect]), TALL);
+    key(&mut h, 'k');
+    let l = h.record();
+    assert!(has_text(&l, "1. Maria's phone   enrolled by admin, last seen 5 min ago") && has_text(&l, "2. Tablet"));
+    tap_starting(&mut h, "2. Tablet");
+    key(&mut h, 'd');
+    assert_eq!(h.app.p.permissions_of(), Some("d2"));
+    key(&mut h, 'd');
+    assert!(h.app.p.permissions_of().is_none());
+    tap_starting(&mut h, "1. Maria");
+    tap(&mut h, "Device permissions");
+    assert_eq!(h.app.p.permissions_of(), Some("d1"));
+    let l = h.record();
+    assert!(has_text(&l, "Role of Maria's phone: viewer, it only watches.") && has_text(&l, "2. clipboard: on") && has_text(&l, "1. sound: off"));
+    key(&mut h, '1');
+    assert!(m.permissions("d1")[0].on && status(&h).contains("Maria's phone may now ask to use sound."), "{}", status(&h));
+    key(&mut h, '2');
+    assert!(!m.permissions("d1")[1].on && status(&h).contains("may no longer use clipboard."));
+    key(&mut h, 'r');
+    assert_eq!(m.role("d1").0, "listener");
+    tap(&mut h, "Next role");
+    assert_eq!(m.role("d1").0, "presenter");
+    key(&mut h, 'x');
+    assert!(!m.devices()[0].active && status(&h).contains("Maria's phone is revoked: it cannot connect again"), "{}", status(&h));
+    assert!(h.app.p.permissions_of().is_none(), "a revoked device's permissions are taken off the page");
+    assert!(has_text(&h.record(), "Maria's phone   revoked"));
+    let log = audits(&m);
+    assert_eq!(log, ["settings.client_endpoint", "settings.client_permission", "settings.client_permission", "settings.client_role", "settings.client_role", "settings.client_revoke"]);
+    assert!(m.audit_log()[1].1.starts_with("sound on Maria's phone d1"), "{:?}", m.audit_log()[1]);
+}
+
+#[test]
+fn everything_here_is_for_administrators_and_nothing_is_changed_for_anyone_else() {
+    let (m, mut h) = remote();
+    m.put_device(phone(), &[("sound", false)]);
+    m.set_admin(false);
+    for c in ['e', 'p', 'F', 'U', 'W', 'K', 'R', 'T', 'C', 'M', 'X', 'k', 'l', 'x', 'd'] {
+        key(&mut h, c);
+        assert!(status(&h).contains("Only administrators can change this."), "{c}: {}", status(&h));
+        assert!(!h.app.p.form_open() && !h.app.p.asking(), "{c}");
+    }
+    assert!(m.audit_log().is_empty() && !m.web_now().on && !m.connect_on() && m.devices()[0].active);
+    assert!(has_text(&h.record(), "Only administrators can change this."));
+}
+
+#[test]
+fn a_busy_service_is_said_in_the_reply_and_on_the_page() {
+    let (m, mut h) = remote();
+    m.set_busy(Some("The web service is busy: try again in a moment."));
+    assert!(has_text(&h.record(), "The web service is busy"));
+    key(&mut h, 'e');
+    assert!(!h.app.p.status().unwrap().0 && status(&h).contains("The web service is busy") && !m.web_now().on);
+    assert!(m.audit_log().is_empty());
+    assert_eq!(press(&mut h, UiKey::Esc), Flow::Back);
+}
+
+#[test]
+fn the_pages_draw_at_five_sizes_and_both_text_sizes_and_every_control_answers_a_finger() {
+    let make = |i: usize| {
+        let m = MemRemote::new();
+        m.put_device(phone(), &[("sound", false)]);
+        m.put_machine(Machine { name: "lab".into(), url: "https://lab.local:8443".into(), token: "lab-token".into(), private_ca: true });
+        let m = Rc::new(m);
+        // a panel of the set, by position, with the connect part on
+        let _ = m.set_connect(true);
+        let mut ps = set(m);
+        let b: Box<dyn SettingsPanel> = ps.remove(i);
+        Wrap(b)
+    };
+    for (i, word) in [(0, "Serve this desktop to browsers"), (1, "Stop client connections"), (2, "Add a machine for flows"), (3, "Start SFTP")] {
+        at_every_size(&|| make(i), &[word], None);
+        touchable(&|| make(i));
+    }
+    at_every_size(&|| make(0), &["Change port"], Some('p'));
+    at_every_size(&|| make(2), &["Forget a machine"], Some('M'));
+}
+
+/// A panel of the set behind its trait object, so the helpers (which take one panel type) can drive any of the four.
+struct Wrap(Box<dyn SettingsPanel>);
+
+impl SettingsPanel for Wrap {
+    fn id(&self) -> &'static str {
+        self.0.id()
+    }
+    fn title(&self) -> String {
+        self.0.title()
+    }
+    fn area(&self) -> &'static str {
+        self.0.area()
+    }
+    fn group(&self) -> &'static str {
+        self.0.group()
+    }
+    fn keywords(&self) -> &'static str {
+        self.0.keywords()
+    }
+    fn port(&self) -> &'static str {
+        self.0.port()
+    }
+    fn event(&mut self, ev: &iyakki_ui_sdk::event::UiEvent, cx: &mut iyakki_ui_sdk::cx::UiCx) -> Flow {
+        self.0.event(ev, cx)
+    }
+    fn view(&mut self, canvas: &mut dyn iyakki_ui_sdk::canvas::Canvas, cx: &iyakki_ui_sdk::cx::UiCx) {
+        self.0.view(canvas, cx)
+    }
+}
+
+// ---- the remote client mode picker (F-SDK-1424, experimental)
+
+#[test]
+fn the_page_shows_the_modes_labelled_experimental_with_the_reason_a_mode_is_not_ready() {
+    let (m, mut h) = remote();
+    m.put_mode_ready("frame", false, "mode_not_built", "the frame is not built into this image");
+    let l = h.record();
+    assert!(has_text(&l, "Remote client mode (EXPERIMENTAL)"), "labelled");
+    assert!(has_text(&l, "Machine default: Screen picture") && has_text(&l, "Your own choice: none, you follow the machine default") && has_text(&l, "Served now: Screen picture"));
+    assert!(has_text(&l, "Frame: not ready (mode_not_built): the frame is not built into this image"), "a mode that is not ready is shown, not hidden");
+    assert!(has_text(&l, "Screen picture: ready.") && has_text(&l, "Experimental and off by default"));
+}
+
+#[test]
+fn v_changes_the_persons_own_choice_through_the_core_which_audits_old_and_new_and_a_refusal_changes_nothing() {
+    let (m, mut h) = remote();
+    key(&mut h, 'v');
+    // the person follows the machine default, so the next word is frame
+    assert_eq!(m.modes_now().person.as_deref(), Some("frame"), "{}", status(&h));
+    assert!(status(&h).contains("your own choice is now frame"), "{}", status(&h));
+    for want in [Some("pixel"), Some("browser"), None] {
+        key(&mut h, 'v');
+        assert_eq!(m.modes_now().person.as_deref(), want);
+    }
+    assert_eq!(m.audit_log().iter().map(|(a, d)| format!("{a} {d}")).collect::<Vec<_>>(), vec!["remote.mode.set own choice machine default -> frame", "remote.mode.set own choice frame -> pixel", "remote.mode.set own choice pixel -> browser", "remote.mode.set own choice browser -> default"]);
+    m.refuse_next("the core says no");
+    key(&mut h, 'v');
+    assert!(status(&h).contains("the core says no") && !h.app.p.status().unwrap().0, "{}", status(&h));
+    assert_eq!(m.modes_now().person, None, "a refused change changes nothing");
+    assert_eq!(m.audit_log().len(), 4, "and writes no line");
+}
+
+#[test]
+fn the_machine_default_is_for_administrators_and_a_person_who_is_not_one_cannot_change_it() {
+    let (m, mut h) = remote();
+    key(&mut h, 'V');
+    assert_eq!(m.modes_now().machine_default, "browser", "the next word after pixel is browser");
+    assert_eq!(m.audit_log().last().unwrap().1, "machine default pixel -> browser");
+    m.set_admin(false);
+    key(&mut h, 'V');
+    assert_eq!(m.modes_now().machine_default, "browser");
+    assert!(status(&h).contains("Only administrators can change this."), "{}", status(&h));
+    let n = m.audit_log().len();
+    key(&mut h, 'v');
+    assert_eq!(m.audit_log().len(), n + 1, "a person's own choice is still theirs to make");
+}
+
+#[test]
+fn a_core_that_serves_no_picker_says_so_on_the_page_instead_of_a_made_up_state() {
+    let (m, mut h) = remote();
+    m.set_modes_unavailable(Some("this core serves no picker"));
+    let l = h.record();
+    assert!(has_text(&l, "The remote client modes are not available: this core serves no picker") && !has_text(&l, "Machine default:"));
+    key(&mut h, 'v');
+    assert_eq!(m.modes_now().person, None, "nothing was guessed");
+}

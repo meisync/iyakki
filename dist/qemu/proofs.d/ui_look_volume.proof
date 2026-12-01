@@ -1,0 +1,15 @@
+# F-LAUNCH-19 (the screen only): the top bar's volume button is on the real Home screen, goes when the Look's volume item is switched off (Appearance, key v) and comes back when it is switched on again.
+timeout: 240
+--- ui
+home
+settings Appearance
+key v
+home
+buttons
+settings Appearance
+key v
+home
+buttons
+--- expect
+times ^BUTTONS: IYAKKI menu ; inbox ; layout ; clock ; developer mode on ; group Ask & Create 1
+times ^BUTTONS: IYAKKI menu ; inbox ; layout ; clock ; developer mode on ; volume ; group Ask & Create 1

@@ -1,0 +1,49 @@
+[package]
+name = "iyakki-ui-preview"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The browser preview of an SDK app (docs/development/UI-SDK.md): a small loopback HTTP server that gives a browser the display list of the
+# app and applies the input the browser sends back. It is a developer tool for looking at an app in a tab (and the test of the browser
+# renderer); it listens on 127.0.0.1 only. It does not reach the machine for the app: the app only has the ports of the SDK.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-app-sample = { path = "../iyakki-app-sample" }
+iyakki-app-usage = { path = "../iyakki-app-usage" }
+iyakki-app-calendar = { path = "../iyakki-app-calendar" }
+iyakki-app-firewall = { path = "../iyakki-app-firewall" }
+iyakki-app-radio = { path = "../iyakki-app-radio" }
+iyakki-app-cameras = { path = "../iyakki-app-cameras" }
+iyakki-app-hostfiles = { path = "../iyakki-app-hostfiles" }
+iyakki-app-remotefiles = { path = "../iyakki-app-remotefiles" }
+iyakki-app-scan = { path = "../iyakki-app-scan" }
+iyakki-app-runs = { path = "../iyakki-app-runs" }
+iyakki-app-flows = { path = "../iyakki-app-flows" }
+iyakki-app-runlog = { path = "../iyakki-app-runlog" }
+iyakki-app-doctor = { path = "../iyakki-app-doctor" }
+iyakki-app-devtools = { path = "../iyakki-app-devtools" }
+iyakki-app-checkup = { path = "../iyakki-app-checkup" }
+iyakki-app-system = { path = "../iyakki-app-system" }
+iyakki-app-mesh = { path = "../iyakki-app-mesh" }
+iyakki-app-rag = { path = "../iyakki-app-rag" }
+iyakki-app-inbox = { path = "../iyakki-app-inbox" }
+iyakki-app-git = { path = "../iyakki-app-git" }
+iyakki-app-board = { path = "../iyakki-app-board" }
+iyakki-app-k8s = { path = "../iyakki-app-k8s" }
+iyakki-app-dash = { path = "../iyakki-app-dash" }
+iyakki-app-learn = { path = "../iyakki-app-learn" }
+iyakki-app-lab = { path = "../iyakki-app-lab" }
+iyakki-app-voice = { path = "../iyakki-app-voice" }
+iyakki-app-store = { path = "../iyakki-app-store" }
+iyakki-app-tales = { path = "../iyakki-app-tales" }
+iyakki-app-widgets = { path = "../iyakki-app-widgets" }
+iyakki-app-chat = { path = "../iyakki-app-chat" }
+iyakki-settings-panel = { path = "../iyakki-settings-panel" }
+iyakki-client-engine = { path = "../iyakki-client-engine" }
+
+[dev-dependencies]
+# the pixel canvas and the toolkit's theme, for the pictures and the pixel checks of the Material flavours (tests/material_shots.rs)
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-app-settings-look = { path = "../iyakki-app-settings-look" }

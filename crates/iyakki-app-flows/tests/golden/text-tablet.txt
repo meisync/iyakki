@@ -1,0 +1,66 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Edit%20%C2%B7%20Morning%20report
+text 20 35.8 12 acb2c2ff regular published%20v3%20%C2%B7%203%20steps%20%C2%B7%20saved
+rrect 20 60.6 63.8 24 8 1c1f28ff
+text 34.5 65.1 15 eaedf4ff bold Back
+hit 20 60.6 63.8 24 21 button Back
+rrect 87.8 60.6 89.899994 24 8 1c1f28ff
+text 102.3 65.1 15 eaedf4ff bold Publish
+hit 87.8 60.6 89.899994 24 30 button Publish
+rrect 181.7 60.6 98.6 24 8 1c1f28ff
+text 196.2 65.1 15 eaedf4ff bold Add%20step
+hit 181.7 60.6 98.6 24 22 button Add%20step
+rrect 284.3 60.6 72.5 24 8 1c1f28ff
+text 298.8 65.1 15 eaedf4ff bold Graph
+hit 284.3 60.6 72.5 24 31 button Graph
+rrect 360.8 60.6 72.5 24 8 1c1f28ff
+text 375.3 65.1 15 eaedf4ff bold Steps
+hit 360.8 60.6 72.5 24 33 button Steps
+rrect 437.3 60.6 81.2 24 8 1c1f28ff
+text 451.8 65.1 15 eaedf4ff bold Change
+hit 437.3 60.6 81.2 24 23 button Change
+rrect 522.5 60.6 124.7 24 8 ff8080ff
+text 537 65.1 15 000000ff bold Delete%20step
+hit 522.5 60.6 124.7 24 24 button Delete%20step
+rrect 651.2 60.6 63.8 24 8 1c1f28ff
+text 665.7 65.1 15 eaedf4ff bold Copy
+hit 651.2 60.6 63.8 24 41 button Copy
+rrect 20 92.6 288.8 367.4 10 0c0e13ff
+rrect 28 100.6 272.8 24 6 1f222bff
+outline 28 100.6 272.8 24 6 2 8a80ffff
+text 235.59999 106.1 13 9ea5b7ff regular a%20%C2%B7%20http
+text 58.5 105.1 15 eaedf4ff regular Read%20the%20calendar
+hit 28 100.6 272.8 24 2008 item Read%20the%20calendar
+rrect 28 128.6 272.8 24 6 1f222bff
+text 206.99998 134.1 13 9ea5b7ff regular b%20%C2%B7%20approval
+text 58.5 133.1 15 eaedf4ff regular Ask%20before%20sendi%E2%80%A6
+hit 28 128.6 272.8 24 2009 item Ask%20before%20sending
+rrect 28 156.6 272.8 24 6 1f222bff
+text 221.29999 162.1 13 9ea5b7ff regular c%20%C2%B7%20notify
+text 58.5 161.1 15 eaedf4ff regular Send%20the%20mail
+hit 28 156.6 272.8 24 2010 item Send%20the%20mail
+rrect 28 184.6 272.8 24 6 1f222bff
+text 257.05 190.1 13 9ea5b7ff regular arrow
+text 58.5 189.1 15 eaedf4ff regular Read%20the%20calendar%20-%3E%20A%E2%80%A6
+hit 28 184.6 272.8 24 2011 item Read%20the%20calendar%20-%3E%20Ask%20before%20sending
+rrect 28 212.6 272.8 24 6 1f222bff
+text 257.05 218.1 13 9ea5b7ff regular arrow
+text 58.5 217.1 15 eaedf4ff regular Ask%20before%20sending%20-%3E%20%E2%80%A6
+hit 28 212.6 272.8 24 2012 item Ask%20before%20sending%20-%3E%20Send%20the%20mail
+text 28 438 12 9ea5b7ff regular 5%20of%205
+rrect 316.8 92.6 463.2 367.4 10 0c0e13ff
+rrect 324.8 100.6 447.2 24 6 1f222bff
+outline 324.8 100.6 447.2 24 6 2 8a80ffff
+text 642.45 106.1 13 9ea5b7ff regular Read%20the%20calendar
+text 355.3 105.1 15 eaedf4ff regular Name
+hit 324.8 100.6 447.2 24 1408 item Name
+rrect 324.8 128.6 447.2 24 6 1f222bff
+text 563.8 134.1 13 9ea5b7ff regular https%3A%2F%2Fcalendar.local%2Ftoday
+text 355.3 133.1 15 eaedf4ff regular url
+hit 324.8 128.6 447.2 24 1409 item url
+rrect 324.8 156.6 447.2 24 6 1f222bff
+text 749.7 162.1 13 9ea5b7ff regular 30
+text 355.3 161.1 15 eaedf4ff regular timeout
+hit 324.8 156.6 447.2 24 1410 item timeout
+text 324.8 438 12 9ea5b7ff regular 3%20of%203

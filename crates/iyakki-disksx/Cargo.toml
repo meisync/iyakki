@@ -1,0 +1,9 @@
+[package]
+name = "iyakki-disksx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The disk engine's names for the UI and the agent: a re-export of the engine that now lives in iyakki-core-local (F-SPLIT-03, F-ARCH-07)."
+
+[dependencies]
+iyakki-core-local = { path = "../iyakki-core-local" }

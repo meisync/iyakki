@@ -1,0 +1,11 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+text 20 40 14 eaedf4ff bold README.md
+clip 20 65.6 760 394.4
+text 20 65.6 12 eaedf4ff mono %23%20Website
+text 20 81.8 12 eaedf4ff mono ~
+text 20 98 12 eaedf4ff mono The%20public%20site%20of%20the%20team.
+endclip

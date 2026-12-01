@@ -1,0 +1,44 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+text 20 38.95 13 1b6b34ff regular Saved%20%22The%20Moon%20Boat%22%20in%20the%20library.
+hit 20 38.95 760 24 13 button Dismiss%20message
+clip 20 64.5 760 395.5
+rrect 20 64.5 63.3 24 12 6750a4ff
+text 34.25 69 15 ffffffff bold Read
+hit 20 64.5 63.3 24 4 button Read
+text 101.55 69 15 5e5a66ff bold Save%20story
+hit 87.3 64.5 115.5 24 8 button Save%20story
+text 221.05 69 15 6750a4ff bold Add%20to%20favourites
+hit 206.8 64.5 176.4 24 9 button Add%20to%20favourites
+text 401.45 69 15 6750a4ff bold Make%20PDF
+hit 387.2 64.5 98.1 24 10 button Make%20PDF
+rrect 489.30002 64.5 132.9 24 12 b3261eff
+text 503.55002 69 15 ffffffff bold Delete%20story
+hit 489.30002 64.5 132.9 24 11 button Delete%20story
+text 640.45 69 15 6750a4ff bold Change%20it
+hit 626.2 64.5 106.799995 24 430 button Change%20it
+text 34.250004 97 15 6750a4ff bold Make%20pictures
+hit 20 92.5 141.6 24 432 button Make%20pictures
+text 179.85 97 15 6750a4ff bold Back
+hit 165.6 92.5 63.3 24 12 button Back
+text 20 124.5 17 1d1b20ff bold The%20Moon%20Boat
+text 20 155.45 14 1d1b20ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 20 182.35 14 1d1b20ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+endclip
+rect 0 0 800 480 1d1b2082
+hit 0 0 800 480 260 button Behind%20the%20dialog
+shadow 205 176.1 390 127.8 16 6 0000005a
+rrect 205 176.1 390 127.8 28 ece6f0ff
+text 217 188.1 20 1d1b20ff bold Delete%20this%20story%3F
+clip 217 221.1 366 37.8
+text 217 221.1 14 49454fff regular %22The%20Moon%20Boat%22%20is%20deleted%20with%20its%20text.%20This
+text 217 240 14 49454fff regular cannot%20be%20undone.
+endclip
+text 373.5 270.9 15 6750a4ff bold Cancel
+hit 354.6 264.9 90 27 261 button Cancel
+outline 354.6 264.9 90 27 12 2 6750a4ff
+rrect 450.6 264.9 132.4 27 13.5 b3261eff
+text 464.6 270.9 15 ffffffff bold Delete%20story
+hit 450.6 264.9 132.4 27 262 button Delete%20story

@@ -1,0 +1,58 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 e6e0e9ff bold Morning%20report%20%C2%B7%20run2
+rrect 20 35.8 61.239998 21 10.5 f2b8b5ff
+text 28 39.8 13 000000ff bold failed
+hit 20 35.8 61.239998 21 0 text failed
+text 89.24 37.9 12 cac4d0ff regular v1%20%C2%B7%20manual%20%C2%B7%20started%203m%20ago%20%C2%B7%20took%2012%20s
+text 34.25 69.3 15 d0bcffff bold Back
+hit 20 64.8 63.3 24 1 button Back
+text 101.55 69.3 15 d0bcffff bold Graph
+hit 87.3 64.8 72 24 14 button Graph
+text 177.55 69.3 15 d0bcffff bold Timing
+hit 163.3 64.8 80.7 24 15 button Timing
+rrect 248 64.8 106.799995 24 12 d0bcffff
+text 262.25 69.3 15 000000ff bold Run%20again
+hit 248 64.8 106.799995 24 7 button Run%20again
+text 373.05 69.3 15 d0bcffff bold Retry
+hit 358.8 64.8 72 24 8 button Retry
+text 449.05 69.3 15 d0bcffff bold Skip
+hit 434.8 64.8 63.3 24 9 button Skip
+text 516.35 69.3 15 d0bcffff bold Run%20from%20here
+hit 502.09998 64.8 141.6 24 10 button Run%20from%20here
+text 661.94995 69.3 15 d0bcffff bold Refresh
+hit 647.69995 64.8 89.399994 24 2 button Refresh
+text 20 96.8 14 f2b8b5ff regular Failed%3A%20the%20mail%20server%20did%20not%20answer.%201%20of%202%20steps%20done
+shadow 20 120.4 288.8 339.6 16 6 0000005a
+rrect 20 120.4 288.8 339.6 12 2b2930ff
+rrect 28 128.4 272.8 24 8 36343bff
+rect 36 151.9 256.8 0.5 cac4d0ff
+text 38 132.9 15 b0abb8ff regular Search
+hit 28 128.4 272.8 24 1200 field Search
+rrect 28 158.4 272.8 24 8 211f26ff
+text 264.19998 163.9 13 b0abb8ff regular done
+text 58.5 162.9 15 e6e0e9ff regular Read%20the%20calendar
+hit 28 158.4 272.8 24 1208 item Read%20the%20calendar
+rrect 28 186.4 272.8 24 8 3f3a4dff
+rrect 28 186.4 272.8 24 8 e6e0e91e
+outline 28 186.4 272.8 24 8 2 d0bcffff
+text 206.99998 191.9 13 b0abb8ff regular failed%20%C2%B7%203%2F3
+text 58.5 190.9 15 e6e0e9ff regular Ask%20before%20sendi%E2%80%A6
+hit 28 186.4 272.8 24 1209 item Ask%20before%20sending
+text 28 438 12 b0abb8ff regular 2%20of%202%20%C2%B7%201%20chosen
+rect 316.8 146.9 76.2 0.5 49454fff
+rrect 320.8 145.9 68.2 1.5 0.75 d0bcffff
+text 328.8 126.4 15 d0bcffff bold Output
+hit 316.8 120.4 76.2 27 240 tab Output
+rect 397 146.9 67.5 0.5 49454fff
+text 409 126.4 15 cac4d0ff bold Input
+hit 397 120.4 67.5 27 241 tab Input
+rect 468.5 146.9 60 0.5 49454fff
+text 485.45 126.4 15 cac4d0ff bold Log
+hit 468.5 120.4 60 27 242 tab Log
+rect 532.5 146.9 93.6 0.5 49454fff
+text 544.5 126.4 15 cac4d0ff bold Attempts
+hit 532.5 120.4 93.6 27 243 tab Attempts
+text 316.8 153.4 12 cac4d0ff bold Ask%20before%20sending%20%C2%B7%20failed
+text 316.8 174.2 14 e6e0e9ff regular error%3A%20the%20mail%20server%20did%20not%20answer
+hit 316.8 174.2 463.2 19.6 0 text error%3A%20the%20mail%20server%20did%20not%20answer

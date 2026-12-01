@@ -1,0 +1,74 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 20 34 84.899994 1 3a3f4eff
+text 31.999998 14 15 acb2c2ff bold Picture
+hit 20 8 84.899994 27 100 tab Picture
+rect 108.899994 34 76.2 1 3a3f4eff
+rect 108.899994 33 76.2 2 ff50beff
+text 120.899994 14 15 eaedf4ff bold Vision
+hit 108.899994 8 76.2 27 101 tab Vision
+rect 189.09999 34 67.5 1 3a3f4eff
+text 201.09999 14 15 acb2c2ff bold Video
+hit 189.09999 8 67.5 27 102 tab Video
+clip 20 43 760 417
+text 20 43 14 eaedf4ff regular Picture%3A%20none%20yet
+rrect 20 65.9 124.7 24 8 1c1f28ff
+text 34.5 70.4 15 eaedf4ff bold From%20a%20file
+hit 20 65.9 124.7 24.000002 9 button From%20a%20file
+rrect 148.7 65.9 81.2 24 8 1c1f28ff
+text 163.2 70.4 15 eaedf4ff bold Camera
+hit 148.7 65.9 81.2 24.000002 10 button Camera
+rrect 233.9 65.9 81.2 24 8 1c1f28ff
+text 248.4 70.4 15 eaedf4ff bold Screen
+hit 233.9 65.9 81.2 24.000002 11 button Screen
+rrect 20 97.9 760 76.7 6 11131aff
+outline 20 97.9 760 76.7 6 1 3a3f4eff
+clip 21 98.9 758 74.7
+text 30 107.9 14 9ea5b7ff regular Ask%20about%20the%20picture
+endclip
+hit 20 97.9 760 76.700005 220 field Question%20about%20the%20picture
+rrect 20 182.6 211.7 24 8 1c1f28ff
+text 34.5 187.1 15 eaedf4ff bold Describe%20this%20picture
+hit 20 182.6 211.7 24 320 button Describe%20this%20picture
+rrect 235.7 182.6 142.1 24 8 1c1f28ff
+text 250.2 187.1 15 eaedf4ff bold Read%20the%20text
+hit 235.7 182.6 142.1 24 321 button Read%20the%20text
+rrect 381.8 182.6 333.5 24 8 1c1f28ff
+text 396.3 187.1 15 eaedf4ff bold What%20is%20wrong%20with%20this%20screenshot%3F
+hit 381.8 182.6 333.5 24 322 button What%20is%20wrong%20with%20this%20screenshot%3F
+rrect 20 210.6 168.2 24 8 1c1f28ff
+text 34.5 215.1 15 eaedf4ff bold List%20the%20objects
+hit 20 210.6 168.2 24 323 button List%20the%20objects
+rrect 20 242.6 55.1 24 8 ff50beff
+text 34.5 247.1 15 000000ff bold Ask
+hit 20 242.6 55.1 24 1 button Ask
+rrect 79.1 242.6 63.8 24 8 15171fff
+text 93.6 247.1 15 9ea5b7ff bold Stop
+hit 79.1 242.6 63.8 24 2 button Stop
+rrect 146.9 242.6 255.2 24 8 1c1f28ff
+text 161.4 247.1 15 eaedf4ff bold Model%3A%20Qwen-VL%20on%20lemonade
+hit 146.9 242.6 255.2 24 3 button Model%3A%20Qwen-VL%20on%20lemonade
+rrect 406.1 242.6 194.29999 24 8 1c1f28ff
+text 420.6 247.1 15 eaedf4ff bold Any%20chat%20model%3A%20off
+hit 406.1 242.6 194.29999 24 12 button Any%20chat%20model%3A%20off
+rrect 604.4 242.6 168.2 24 8 1c1f28ff
+text 618.9 247.1 15 eaedf4ff bold Read%20model%20lists
+hit 604.4 242.6 168.2 24 6 button Read%20model%20lists
+text 20 274.6 13 acb2c2ff regular Runs%20on%20lemonade%20%28this%20computer%29
+text 20 296.15002 14 acb2c2ff regular The%20answer%20will%20be%20here.%20Choose%20a%20picture%2C%20type%20a%20question%20and%20press%20Ask.
+rrect 20 323.05002 185.59999 24 8 1c1f28ff
+text 34.5 327.55002 15 eaedf4ff bold Compare%20with%3A%20none
+hit 20 323.05002 185.59999 24 1000 button Compare%20with%3A%20none
+rrect 209.59999 323.05002 124.7 24 8 15171fff
+text 224.09999 327.55002 15 9ea5b7ff bold Copy%20answer
+hit 209.59999 323.05002 124.7 24 1004 button Copy%20answer
+text 20 355.05002 15 acb2c2ff bold Log
+hit 20 355.05002 760 20.25 0 text Log
+text 20 379.30002 13 acb2c2ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%203189073388%20HTTP%20200%201.2%20s
+rrect 20 400.85 98.6 24 8 1c1f28ff
+text 34.5 405.35 15 eaedf4ff bold Copy%20log
+hit 20 400.85 98.6 24 1005 button Copy%20log
+rrect 122.6 400.85 107.299995 24 8 1c1f28ff
+text 137.1 405.35 15 eaedf4ff bold Clear%20log
+hit 122.6 400.85 107.299995 24 1006 button Clear%20log
+endclip

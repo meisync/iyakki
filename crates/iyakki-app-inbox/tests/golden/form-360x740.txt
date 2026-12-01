@@ -1,0 +1,101 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 137.1 1 3a3f4eff
+text 24.000004 14 15 acb2c2ff bold Notifications
+hit 12 8 137.1 27 10 tab Notifications
+rect 153.1 34 67.5 1 3a3f4eff
+rect 153.1 33 67.5 2 f0c068ff
+text 165.1 14 15 eaedf4ff bold Tasks
+hit 153.1 8 67.5 27 11 tab Tasks
+rect 224.6 34 102.299995 1 3a3f4eff
+text 236.6 14 15 acb2c2ff bold Approvals
+hit 224.6 8 102.299995 27 12 tab Approvals
+rrect 12 43 98.6 24 8 f0c068ff
+text 26.5 47.5 15 000000ff bold New%20task
+hit 12 43 98.6 24 50 button New%20task
+rrect 114.6 43 63.8 24 8 1c1f28ff
+text 129.1 47.5 15 eaedf4ff bold Edit
+hit 114.6 43 63.8 24 51 button Edit
+rrect 182.4 43 116 24 8 1c1f28ff
+text 196.9 47.5 15 eaedf4ff bold Next%20state
+hit 182.4 43 116 24 52 button Next%20state
+rrect 12 71 133.4 24 8 1c1f28ff
+text 26.5 75.5 15 eaedf4ff bold Back%20a%20state
+hit 12 71 133.4 24 53 button Back%20a%20state
+rrect 149.4 71 98.6 24 8 1c1f28ff
+text 163.9 75.5 15 eaedf4ff bold Priority
+hit 149.4 71 98.6 24 54 button Priority
+rrect 252 71 63.8 24 8 1c1f28ff
+text 266.5 75.5 15 eaedf4ff bold Drop
+hit 252 71 63.8 24 55 button Drop
+rrect 12 99 81.2 24 8 ff8080ff
+text 26.5 103.5 15 000000ff bold Delete
+hit 12 99 81.2 24 43 button Delete
+rrect 97.2 99 124.7 24 8 1c1f28ff
+text 111.7 103.5 15 eaedf4ff bold Filter%3A%20all
+hit 97.2 99 124.7 24 56 button Filter%3A%20all
+clip 12 131 336 597
+rrect 12 131 336 52.450005 6 2e3446ff
+outline 12 131 336 52.450005 6 2 f0c068ff
+rect 12 135 4.5 44.450005 f0c068ff
+hit 12 131 336 52.450005 100 item Pay%20the%20invoice
+text 20 139 14 eaedf4ff bold Pay%20the%20invoice
+text 289.95 141.95 13 acb2c2ff regular pending
+text 20 157.9 13 9ea5b7ff regular pending%20%C2%B7%20high%20%C2%B7%20due%202026-11-29%2012%3A00%20%C2%B7%20fro%E2%80%A6
+rrect 12 187.45001 336 52.450005 6 1f222bff
+rect 12 191.45001 4.5 44.450005 f0c068ff
+hit 12 187.45001 336 52.450005 101 item Review%20the%20deploy%20notes
+text 20 195.45001 14 eaedf4ff bold Review%20the%20deploy%20notes
+text 304.25 198.4 13 acb2c2ff regular doing
+text 20 214.35 13 9ea5b7ff regular doing%20%C2%B7%20normal
+rrect 12 243.90001 336 52.450005 6 1f222bff
+rect 12 247.90001 4.5 44.450005 74d6a0ff
+hit 12 243.90001 336 52.449997 102 item Water%20the%20plants
+text 20 251.90001 14 acb2c2ff regular Water%20the%20plants
+text 311.4 254.85 13 acb2c2ff regular done
+text 20 270.8 13 9ea5b7ff regular done%20%C2%B7%20low%20%C2%B7%20due%202026-11-28%2011%3A00
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 600 button Behind%20the%20dialog
+rrect 8 175.5 344 389 10 0c0e13ff
+text 20 187.5 20 eaedf4ff bold New%20task
+clip 20 220.5 320 299
+text 20 220.5 13 eaedf4ff bold Title
+rrect 20 240.05 320 27 6 11131aff
+outline 20 240.05 320 27 6 2 f0c068ff
+clip 28 240.05 304 27
+text 28 246.05 15 eaedf4ff regular ~
+rect 28 246.05 2 18 f0c068ff
+endclip
+hit 20 240.05 320 27 608 field Title
+text 20 273.05 12 9ea5b7ff regular what%20needs%20doing%3F
+text 20 295.25 13 acb2c2ff bold Due
+rrect 20 314.8 320 27 6 11131aff
+outline 20 314.8 320 27 6 1 3a3f4eff
+clip 28 314.8 304 27
+text 28 320.8 15 eaedf4ff regular ~
+endclip
+hit 20 314.8 320 27 612 field Due
+text 20 347.8 12 9ea5b7ff regular YYYY-MM-DD%20or%20YYYY-MM-DD%20HH%3AMM%2C%20empty%20for%20none
+text 20 370 13 acb2c2ff bold Priority
+rrect 20 389.55 320 27 6 11131aff
+outline 20 389.55 320 27 6 1 3a3f4eff
+clip 28 389.55 304 27
+text 28 395.55 15 eaedf4ff regular normal
+endclip
+hit 20 389.55 320 27 616 field Priority
+text 20 422.55 12 9ea5b7ff regular low%2C%20normal%20or%20high
+text 20 444.75 13 acb2c2ff bold Notes
+rrect 20 464.3 320 27 6 11131aff
+outline 20 464.3 320 27 6 1 3a3f4eff
+clip 28 464.3 304 27
+text 28 470.3 15 eaedf4ff regular ~
+endclip
+hit 20 464.3 320 27 620 field Notes
+text 20 497.3 12 9ea5b7ff regular optional
+endclip
+text 172.9 531.5 15 f0c068ff bold Cancel
+hit 154 525.5 90 27 601 button Cancel
+rrect 250 525.5 90 27 8 f0c068ff
+text 277.6 531.5 15 000000ff bold Save
+hit 250 525.5 90 27 602 button Save

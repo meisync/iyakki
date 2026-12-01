@@ -1,0 +1,37 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 93.6 1 3a3f4eff
+rect 28 33 93.6 2 46e1ffff
+text 40 14 15 eaedf4ff bold Services
+hit 28 8 93.6 27 10 tab Services
+rect 125.6 34 67.5 1 3a3f4eff
+text 137.6 14 15 acb2c2ff bold Nodes
+hit 125.6 8 67.5 27 11 tab Nodes
+rect 197.1 34 102.299995 1 3a3f4eff
+text 209.1 14 15 acb2c2ff bold Key%2FValue
+hit 197.1 8 102.299995 27 12 tab Key%2FValue
+rect 303.4 34 67.5 1 3a3f4eff
+text 315.4 14 15 acb2c2ff bold Setup
+hit 303.4 8 67.5 27 13 tab Setup
+text 28 43 13 74d6a0ff regular dc1%20%C2%B7%20Consul%201.19.0%20%C2%B7%20leader%2010.0.0.1%3A8300%20%C2%B7%201%20server%28s%29
+hit 28 43 1224 17.550001 0 text Cluster
+rrect 28 68.55 63.8 24 8 1c1f28ff
+text 42.5 73.05 15 eaedf4ff bold Back
+hit 28 68.55 63.8 24 48 button Back
+rrect 95.8 68.55 89.899994 24 8 1c1f28ff
+text 110.3 73.05 15 eaedf4ff bold Refresh
+hit 95.8 68.55 89.899994 24 46 button Refresh
+text 28 100.55 13 acb2c2ff regular Instances%20of%20web
+clip 28 126.100006 1224 565.9
+rrect 28 126.100006 1224 52.450005 6 2e3446ff
+outline 28 126.100006 1224 52.450005 6 2 46e1ffff
+rect 28 130.1 4.5 44.450005 ff8080ff
+hit 28 126.100006 1224 52.450005 100 item n1%20%20%2010.0.0.5%3A80
+text 36 134.1 14 eaedf4ff bold n1%20%20%2010.0.0.5%3A80
+text 36 153 13 acb2c2ff regular critical%20%C2%B7%20http%3A%20connection%20refused
+rrect 28 182.55002 1224 52.450005 6 1f222bff
+rect 28 186.55002 4.5 44.450005 74d6a0ff
+hit 28 182.55002 1224 52.450005 101 item n2%20%20%2010.0.0.6%3A80
+text 36 190.55002 14 eaedf4ff bold n2%20%20%2010.0.0.6%3A80
+text 36 209.45001 13 acb2c2ff regular passing%20%C2%B7%201%20check%28s%29%20ok
+endclip

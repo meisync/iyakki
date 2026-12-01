@@ -1,0 +1,23 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold Remote%20files
+rrect 28 43 150.79999 24 8 7ca4f6ff
+text 42.499996 47.5 15 000000ff bold New%20connection
+hit 28 43 150.79999 24 20 button New%20connection
+rrect 182.79999 43 63.8 24 8 1c1f28ff
+text 197.29999 47.5 15 eaedf4ff bold Edit
+hit 182.79999 43 63.8 24 37 button Edit
+rrect 250.59999 43 81.2 24 8 ff8080ff
+text 265.09998 47.5 15 000000ff bold Remove
+hit 250.59999 43 81.2 24 38 button Remove
+rrect 335.8 43 107.299995 24 8 1c1f28ff
+text 350.3 47.5 15 eaedf4ff bold Transfers
+hit 335.8 43 107.299995 24 21 button Transfers
+rrect 28 75 1224 48.45 8 2e3446ff
+hit 28 75 1224 48.45 3008 item nas
+outline 28 75 1224 48.45 8 1 7ca4f6a0
+text 85 81 14 eaedf4ff bold nas
+text 85 99.9 13 9ea5b7ff regular SFTP%20%C2%B7%20amy%40nas.lan%3A22%20%C2%B7%20password%20in%20the%20vault
+rrect 28 680.5 75.5 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Close
+hit 28 680.5 75.5 31.499998 10 button Close

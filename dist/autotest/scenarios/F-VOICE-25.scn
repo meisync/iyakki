@@ -1,0 +1,19 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 23a2dda199e190bd; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-VOICE-25
+targets: qemu
+profile: ram
+feature-sha: 23a2dda199e190bd
+doc: Settings, Voice shows the Dictation ends on a pause row (read only)
+clause: 1 Settings, Voice shows the row Dictation ends on a pause with its state
+not-covered: the pause timing itself, the room-noise learning and never ending before speech
+not-covered: turning the speech into text
+click-if-button Not now
+key s
+wait app=Settings
+skip-unless-button Voice
+click-sidebar Voice
+wait app=Settings page="Voice"
+shot page
+expect-not-blank
+expect-text Dictation ends on a pause
+expect-page Voice

@@ -1,0 +1,34 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 41 button Refresh
+rrect 173.7 8 63.8 24 8 1c1f28ff
+text 188.2 12.5 15 eaedf4ff bold Test
+hit 173.7 8 63.8 24 52 button Test
+rrect 241.5 8 98.6 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Test%20all
+hit 241.5 8 98.6 24 53 button Test%20all
+text 12 36 14 eaedf4ff bold Data%20sources
+rrect 12 62.9 336 665.1 10 0c0e13ff
+rrect 20 70.9 320 24 6 11131aff
+outline 20 70.9 320 24 6 2 7ca4f6ff
+text 30 75.4 15 9ea5b7ff regular Search
+hit 20 70.9 320 24 200000 field Search
+rrect 20 100.9 320 24 6 1f222bff
+outline 20 100.9 320 24 6 2 7ca4f6ff
+text 217.6 106.4 13 9ea5b7ff regular system%20%C2%B7%20Working
+text 50.5 105.4 15 eaedf4ff regular This%20computer
+hit 20 100.9 320 24 200008 item This%20computer
+rrect 20 128.9 320 24 6 1f222bff
+text 191.25 134.4 13 9ea5b7ff regular prometheus%20%C2%B7%20Faile%E2%80%A6
+text 50.5 133.4 15 eaedf4ff regular Prometheus%20%28lab%29
+hit 20 128.9 320 24 200009 item Prometheus%20%28lab%29
+rrect 20 156.9 320 24 6 1f222bff
+text 191.25 162.4 13 9ea5b7ff regular files%20%C2%B7%20Not%20tried%20%E2%80%A6
+text 50.5 161.4 15 eaedf4ff regular CSV%20files
+hit 20 156.9 320 24 200010 item CSV%20files
+text 20 706 12 9ea5b7ff regular 3%20of%203

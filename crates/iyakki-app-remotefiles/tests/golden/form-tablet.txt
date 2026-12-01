@@ -1,0 +1,98 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 600 button Behind%20the%20dialog
+rrect 120 8 560 464 10 0c0e13ff
+text 132 20 20 eaedf4ff bold New%20connection
+rect 120 49.5 560 1 3a3f4eff
+rect 120 429.5 560 1 3a3f4eff
+clip 132 53 512 374
+text 132 53 13 acb2c2ff regular The%20password%20or%20key%20stays%20in%20your%20vault%2C%20never%20in%20a%20settings%20file.
+text 132 70.55 13 acb2c2ff regular Leave%20the%20password%20empty%20when%20editing%20to%20keep%20the%20one%20stored.
+text 132 94.100006 13 eaedf4ff bold Name
+rrect 132 113.65 512 27 6 11131aff
+outline 132 113.65 512 27 6 2 7ca4f6ff
+clip 140 113.65 496 27
+text 140 119.65 15 eaedf4ff regular ~
+rect 140 119.65 2 18 7ca4f6ff
+endclip
+hit 132 113.65 512 27 608 field Name
+text 132 146.65 12 9ea5b7ff regular a%20short%20name%2C%20such%20as%20office-nas
+text 132 168.85 13 acb2c2ff bold Protocol
+rrect 132 188.40001 27 27 8 1c1f28ff
+outline 132 188.40001 27 27 8 1 3a3f4eff
+rect 138.75 200.90001 13.5 2 eaedf4ff
+hit 132 188.40001 27 27 614 button Previous%20Protocol
+rrect 617 188.40001 27 27 8 1c1f28ff
+outline 617 188.40001 27 27 8 1 3a3f4eff
+rect 623.75 200.90001 13.5 2 eaedf4ff
+rect 629.5 195.15001 2 13.5 eaedf4ff
+hit 617 188.40001 27 27 615 button Next%20Protocol
+text 326.125 194.40001 15 eaedf4ff regular SFTP%20%28over%20SSH%29
+hit 165 188.40001 446 27 612 button Protocol%3A%20SFTP%20%28over%20SSH%29
+text 132 221.40001 13 acb2c2ff bold Host
+rrect 132 240.95001 512 27 6 11131aff
+outline 132 240.95001 512 27 6 1 3a3f4eff
+clip 140 240.95001 496 27
+text 140 246.95001 15 eaedf4ff regular ~
+endclip
+hit 132 240.95001 512 27 616 field Host
+text 132 273.95 12 9ea5b7ff regular name%20or%20address
+text 132 296.15002 13 acb2c2ff bold Port
+rrect 132 315.7 512 27 6 11131aff
+outline 132 315.7 512 27 6 1 3a3f4eff
+clip 140 315.7 496 27
+text 140 321.7 15 eaedf4ff regular ~
+endclip
+hit 132 315.7 512 27 620 field Port
+text 132 348.7 12 9ea5b7ff regular empty%3A%20the%20protocol%27s%20usual%20port
+text 132 370.90002 13 acb2c2ff bold User
+rrect 132 390.45 512 27 6 11131aff
+outline 132 390.45 512 27 6 1 3a3f4eff
+clip 140 390.45 496 27
+text 140 396.45 15 eaedf4ff regular ~
+endclip
+hit 132 390.45 512 27 624 field User
+text 132 423.45 12 9ea5b7ff regular login%20name
+text 132 445.65002 13 acb2c2ff bold Password
+rrect 132 465.2 512 27 6 11131aff
+outline 132 465.2 512 27 6 1 3a3f4eff
+clip 140 465.2 496 27
+text 140 471.2 15 eaedf4ff regular ~
+endclip
+hit 132 465.2 512 27 628 field Password
+text 132 498.2 12 9ea5b7ff regular kept%20in%20the%20vault
+text 132 520.4 13 acb2c2ff bold Vault%20key
+rrect 132 539.95 27 27 8 1c1f28ff
+outline 132 539.95 27 27 8 1 3a3f4eff
+rect 138.75 552.45 13.5 2 eaedf4ff
+hit 132 539.95 27 27 634 button Previous%20Vault%20key
+rrect 617 539.95 27 27 8 1c1f28ff
+outline 617 539.95 27 27 8 1 3a3f4eff
+rect 623.75 552.45 13.5 2 eaedf4ff
+rect 629.5 546.7 2 13.5 eaedf4ff
+hit 617 539.95 27 27 635 button Next%20Vault%20key
+text 289 545.95 15 eaedf4ff regular %28none%3A%20use%20the%20password%29
+hit 165 539.95 446 27 632 button Vault%20key%3A%20%28none%3A%20use%20the%20password%29
+text 132 572.95 12 9ea5b7ff regular for%20SFTP%3A%20sign%20in%20with%20a%20key%20from%20your%20vault%20instead%20of%20a%20password
+text 132 595.15 13 acb2c2ff bold Plain%20FTP
+rrect 132 614.7 27 27 8 1c1f28ff
+outline 132 614.7 27 27 8 1 3a3f4eff
+rect 138.75 627.2 13.5 2 eaedf4ff
+hit 132 614.7 27 27 638 button Previous%20Plain%20FTP
+rrect 617 614.7 27 27 8 1c1f28ff
+outline 617 614.7 27 27 8 1 3a3f4eff
+rect 623.75 627.2 13.5 2 eaedf4ff
+rect 629.5 621.45 2 13.5 eaedf4ff
+hit 617 614.7 27 27 639 button Next%20Plain%20FTP
+text 198.25 620.7 15 eaedf4ff regular I%20do%20not%20accept%20sending%20everything%20unencrypted
+hit 165 614.7 446 27 636 button Plain%20FTP%3A%20I%20do%20not%20accept%20sending%20everything%20unencrypted
+endclip
+rrect 653 53 6 374 3 15171fff
+rrect 653 53 6 235.2043 3 acb2c2ff
+hit 644 53 24 374 606 button Scroll%20bar
+text 500.9 439 15 7ca4f6ff bold Cancel
+hit 482 433 90 27 601 button Cancel
+rrect 578 433 90 27 8 7ca4f6ff
+text 605.6 439 15 000000ff bold Save
+hit 578 433 90 27 602 button Save

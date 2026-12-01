@@ -1,0 +1,52 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 107.299995 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Copy%20diff
+hit 79.8 8 107.299995 24 3 button Copy%20diff
+rrect 191.1 8 133.4 24 8 1c1f28ff
+text 205.6 12.5 15 eaedf4ff bold Side%20by%20side
+hit 191.1 8 133.4 24 11 button Side%20by%20side
+rrect 12 36 211.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Keep%20long%20lines%20whole
+hit 12 36 211.7 24 12 button Keep%20long%20lines%20whole
+rrect 12 64 194.29999 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 12 64 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 210.29999 64 89.899994 24 8 1c1f28ff
+text 224.79999 68.5 15 eaedf4ff bold Refresh
+hit 210.29999 64 89.899994 24 2 button Refresh
+text 12 96 14 eaedf4ff bold src%2Fmain.rs
+text 12 115.6 12 acb2c2ff regular 1%20file%20%C2%B7%20%2B2%20-1
+rrect 12 138.4 336 589.6 10 0c0e13ff
+clip 20 146.4 320 573.6
+rrect 20 146.4 320 23.550001 6 2a3243ff
+text 26 149.4 13 eaedf4ff bold src%2Fmain.rs
+text 281.22 149.4 13 acb2c2ff bold M%20%2B2%20-1
+text 20 169.95 13 acb2c2ff mono diff%20--git%20a%2Fsrc%2Fmain.rs%20b%2Fsrc%2Fmain.rs
+text 20 187.5 13 acb2c2ff mono index%201111111..2222222%20100644
+text 20 205.04999 13 acb2c2ff mono ---%20a%2Fsrc%2Fmain.rs
+text 20 222.6 13 acb2c2ff mono %2B%2B%2B%20b%2Fsrc%2Fmain.rs
+text 20 240.15 13 7ca4f6ff mono %40%40%20-1%2C5%20%2B1%2C6%20%40%40
+text 20 257.7 13 eaedf4ff mono %20
+text 27.8 257.7 13 ff50beff mono fn
+text 43.4 257.7 13 eaedf4ff mono %20main%28%29%20%7B
+rect 20 275.25 320 17.550001 4c353cff
+text 20 275.25 13 ff8080ff mono -%20%20%20%20println%21%28
+text 129.20001 275.25 13 f0c068ff mono %22hello%22
+text 183.8 275.25 13 ff8080ff mono %29%3B
+rect 20 292.8 320 17.550001 304642ff
+rect 176 292.8 54.600002 17.550001 457360ff
+text 20 292.8 13 74d6a0ff mono %2B%20%20%20%20println%21%28
+text 129.20001 292.8 13 f0c068ff mono %22hello%2C%20world%22
+text 238.40001 292.8 13 74d6a0ff mono %29%3B
+rect 20 310.35 320 17.550001 304642ff
+text 20 310.35 13 74d6a0ff mono %2B%20%20%20%20run%28%29%3B
+text 20 327.90002 13 eaedf4ff mono %20%7D
+text 20 345.45 13 eaedf4ff mono %20
+text 20 363 13 eaedf4ff mono %20
+text 27.8 363 13 ff50beff mono fn
+text 43.4 363 13 eaedf4ff mono %20run%28%29%20%7B%7D
+endclip

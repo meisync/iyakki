@@ -1,0 +1,85 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Store
+hit 28 8 1224 22.95 0 text Store
+rrect 28 38.95 1224 27 8 1f222bff
+text 115.600006 44.95 15 acb2c2ff bold Discover
+hit 28 38.95 244.8 27 160 tab Discover
+text 356.05 44.95 15 acb2c2ff bold Installed
+hit 272.8 38.95 244.8 27 161 tab Installed
+text 596.5 44.95 15 acb2c2ff bold Publishers
+hit 517.6 38.95 244.8 27 162 tab Publishers
+text 850 44.95 15 acb2c2ff bold Settings
+hit 762.4 38.95 244.8 27 163 tab Settings
+rrect 1007.2 38.95 244.8 27 8 7ca4f6ff
+text 1107.85 44.95 15 000000ff bold Setup
+hit 1007.2 38.95 244.8 27 164 tab Setup
+rrect 28 73.95 1224 27 8 1f222bff
+rrect 28 73.95 408 27 8 7ca4f6ff
+text 197.2 79.95 15 000000ff bold Software
+hit 28 73.95 408 27 200 tab Software
+text 605.2 79.95 15 acb2c2ff bold Hardware
+hit 436 73.95 408 27 201 tab Hardware
+text 1013.2 79.95 15 acb2c2ff bold Services
+hit 844 73.95 408 27 202 tab Services
+clip 28 108.95 1224 583.05
+text 28 108.95 14 f0c068ff regular Only%20administrators%20change%20the%20machine%3A%20you%20can%20read%20this%20page.
+text 28 133.84999 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+text 28 157.4 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for%20models
+text 28 180.95 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has%20no%20graphics%20card%20for%20it.%20An%20administrator%20can%20switch%20on%20Show%20all%20AI%20tools.
+rrect 28 204.5 81.2 24 8 1c1f28ff
+text 42.5 209 15 eaedf4ff bold Search
+hit 28 204.5 81.2 24 2130 button Search
+rrect 113.2 204.5 107.299995 24 8 1c1f28ff
+text 127.7 209 15 eaedf4ff bold Show%3A%20All
+hit 113.2 204.5 107.299995 24 2131 button Show%3A%20All
+rrect 224.5 204.5 133.4 24 8 1c1f28ff
+text 239 209 15 eaedf4ff bold Section%3A%20All
+hit 224.5 204.5 133.4 24 2132 button Section%3A%20All
+text 28 246.5 12 7ca4f6ff bold RUNTIMES
+text 28 264.7 14 eaedf4ff bold Python
+rrect 28 290.05 6 6 3 74d6a0ff
+text 42 283.59998 14 acb2c2ff regular Installed
+text 28 302.5 13 acb2c2ff regular The%20language%20of%20most%20data%20tools.
+text 28 320.05 13 acb2c2ff regular about%2040%20MB
+rrect 28 343.59998 168.2 24 8 1c1f28ff
+text 42.5 348.09998 15 eaedf4ff bold Reinstall%20Python
+hit 28 343.59998 168.2 24 2000 button Reinstall%20Python
+rrect 200.2 343.59998 150.79999 24 8 1c1f28ff
+text 214.7 348.09998 15 eaedf4ff bold Details%20Python
+hit 200.2 343.59998 150.79999 24 2600 button Details%20Python
+text 28 385.59998 12 7ca4f6ff bold CLUSTER
+text 28 403.8 14 eaedf4ff bold k3s
+rrect 28 429.15002 6 6 3 acb2c2ff
+text 42 422.7 14 acb2c2ff regular Not%20installed
+text 28 441.59998 13 acb2c2ff regular The%20managed%20development%20cluster.
+text 28 459.14996 13 acb2c2ff regular about%2080%20MB
+rrect 28 482.69995 124.7 24 8 1c1f28ff
+text 42.5 487.19995 15 eaedf4ff bold Install%20k3s
+hit 28 482.69995 124.7 24 2001 button Install%20k3s
+rrect 156.7 482.69995 124.7 24 8 1c1f28ff
+text 171.2 487.19995 15 eaedf4ff bold Details%20k3s
+hit 156.7 482.69995 124.7 24 2601 button Details%20k3s
+text 28 524.69995 12 7ca4f6ff bold LOCAL%20MODELS
+text 28 542.89996 14 eaedf4ff bold Ollama
+rrect 28 568.25 6 6 3 acb2c2ff
+text 42 561.8 14 acb2c2ff regular Not%20installed
+text 28 580.69995 13 acb2c2ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 28 598.24994 13 acb2c2ff regular Installs%20k3s%20first%20%C2%B7%20Needed%20by%20the%20assistant%27s%20local%20models%20%C2%B7%20about%20900%20MB
+rrect 28 621.8 150.79999 24 8 1c1f28ff
+text 42.499996 626.3 15 eaedf4ff bold Install%20Ollama
+hit 28 621.8 150.79999 24 2002 button Install%20Ollama
+rrect 182.79999 621.8 150.79999 24 8 1c1f28ff
+text 197.29999 626.3 15 eaedf4ff bold Details%20Ollama
+hit 182.79999 621.8 150.79999 24 2602 button Details%20Ollama
+text 28 663.8 12 7ca4f6ff bold FIRMWARE
+text 28 682 14 eaedf4ff bold Realtek%20network%20firmware
+rrect 28 707.35004 6 6 3 acb2c2ff
+text 42 700.9 14 acb2c2ff regular Not%20installed
+text 28 719.80005 13 acb2c2ff regular Firmware%20for%20the%20Realtek%20network%20card%20of%20this%20machine.
+text 28 737.35004 13 acb2c2ff regular about%203%20MB
+rrect 28 760.9 272.59998 24 8 1c1f28ff
+text 42.499992 765.4 15 eaedf4ff bold Read%20the%20licence%20and%20install
+rrect 304.59998 760.9 307.4 24 8 1c1f28ff
+text 319.09998 765.4 15 eaedf4ff bold Details%20Realtek%20network%20firmware
+endclip

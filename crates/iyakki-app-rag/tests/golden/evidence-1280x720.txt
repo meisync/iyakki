@@ -1,0 +1,49 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Evidence%20ledger%20%C2%B7%20run%201%20of%201
+rrect 28 34.95 72.5 24 8 15171fff
+text 42.5 39.45 15 9ea5b7ff bold Older
+hit 28 34.95 72.5 24 48 button Older
+rrect 104.5 34.95 72.5 24 8 15171fff
+text 119 39.45 15 9ea5b7ff bold Newer
+hit 104.5 34.95 72.5 24 49 button Newer
+rrect 181 34.95 63.8 24 8 74d6a0ff
+text 195.5 39.45 15 000000ff bold Back
+hit 181 34.95 63.8 24 46 button Back
+text 28 66.95 13 74d6a0ff bold Agentic%20%C2%B7%202%20of%2012%20searches
+hit 28 66.95 1224 17.550001 0 text Run%20summary
+clip 28 90.5 1224 601.5
+text 28 90.5 14 eaedf4ff bold line%201
+text 28 109.4 14 eaedf4ff bold line%202
+text 28 128.3 14 eaedf4ff bold line%203
+text 28 147.2 14 eaedf4ff bold line%204
+text 28 166.1 14 eaedf4ff bold line%205
+text 28 185 14 eaedf4ff bold line%206
+text 28 203.9 14 eaedf4ff bold line%207
+text 28 222.8 14 eaedf4ff bold line%208
+text 28 241.7 14 eaedf4ff bold line%209
+text 28 260.59998 14 eaedf4ff bold line%2010
+text 28 279.5 14 eaedf4ff bold line%2011
+text 28 298.39996 14 eaedf4ff bold line%2012
+text 28 317.3 14 eaedf4ff bold line%2013
+text 28 336.19995 14 eaedf4ff bold line%2014
+text 28 355.09998 14 eaedf4ff bold line%2015
+text 28 373.99997 14 eaedf4ff bold line%2016
+text 28 392.89996 14 eaedf4ff bold line%2017
+text 28 411.79996 14 eaedf4ff bold line%2018
+text 28 430.69995 14 eaedf4ff bold line%2019
+text 28 449.59995 14 eaedf4ff bold line%2020
+text 28 468.49994 14 eaedf4ff bold line%2021
+text 28 487.39993 14 eaedf4ff bold line%2022
+text 28 506.29993 14 eaedf4ff bold line%2023
+text 28 525.19995 14 eaedf4ff bold line%2024
+text 28 544.0999 14 eaedf4ff bold line%2025
+text 28 562.9999 14 eaedf4ff bold line%2026
+text 28 581.8999 14 eaedf4ff bold line%2027
+text 28 600.7999 14 eaedf4ff bold line%2028
+text 28 619.6999 14 eaedf4ff bold line%2029
+text 28 638.5999 14 eaedf4ff bold line%2030
+text 28 657.49994 14 eaedf4ff bold line%2031
+text 28 676.39996 14 eaedf4ff bold line%2032
+hit 28 90.5 1224 601.5 0 text Evidence%20of%20run%20r1
+endclip

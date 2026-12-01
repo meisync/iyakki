@@ -1,0 +1,53 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 8 8 20 eaedf4ff bold New%20chat
+rrect 274.3 8 63.8 24 8 1c1f28ff
+text 288.8 12.5 15 eaedf4ff bold File
+hit 274.3 8 63.8 24 14 button File
+rrect 342.09998 8 124.7 24 8 4f8cffff
+text 356.59998 12.5 15 000000ff bold Tools%3A%20pick
+hit 342.09998 8 124.7 24 16 button Tools%3A%20pick
+rrect 470.8 8 89.899994 24 8 1c1f28ff
+text 485.3 12.5 15 eaedf4ff bold Earlier
+hit 470.8 8 89.899994 24 11 button Earlier
+rrect 564.69995 8 98.6 24 8 4f8cffff
+text 579.19995 12.5 15 000000ff bold New%20chat
+hit 564.69995 8 98.6 24 10 button New%20chat
+rrect 667.2999 8 124.7 24 8 15171fff
+text 681.7999 12.5 15 9ea5b7ff bold Delete%20chat
+hit 667.2999 8 124.7 24 24 button Delete%20chat
+rrect 8 41 784 24 6 11131aff
+outline 8 41 784 24 6 2 4f8cffff
+text 18 45.5 15 eaedf4ff regular now%2C%20web_search
+rect 142.75 45.5 2 18 4f8cffff
+hit 8 41 784 24 22 field Tool%20names%2C%20a%20comma%20between%20them
+rrect 8 71 159.5 24 8 4f8cffff
+text 22.5 75.5 15 000000ff bold Use%20these%20tools
+hit 8 71 159.5 24 19 button Use%20these%20tools
+rrect 171.5 71 176.9 24 8 1c1f28ff
+text 186 75.5 15 eaedf4ff bold Cancel%20tool%20names
+hit 171.5 71 176.9 24 20 button Cancel%20tool%20names
+rrect 16 416 698.2 48 6 11131aff
+outline 16 416 698.2 48 6 2 4f8cffff
+text 26 432.5 15 9ea5b7ff regular Ask%20the%20assistant
+hit 16 416 698.2 48 200 field Ask%20the%20assistant
+rrect 686.2 420 24 24 8 1c1f28ff
+path - eaedf4ff 1.5 M693.8:425;L702.60004:425;Q704.2:425:704.2:426.6;L704.2:438.4;Q704.2:440:702.60004:440;L693.8:440;Q692.2:440:692.2:438.4;L692.2:426.6;Q692.2:425:693.8:425;Z
+path - eaedf4ff 1.5 M696.60004:423.6;L699.8:423.6;Q700.60004:423.6:700.60004:424.4;L700.60004:425.2;Q700.60004:426:699.8:426;L696.60004:426;Q695.8:426:695.8:425.2;L695.8:424.4;Q695.8:423.6:696.60004:423.6;Z
+path - eaedf4ff 1.5 M694.60004:431;L701.8:431
+path - eaedf4ff 1.5 M694.60004:434;L701.8:434
+path - eaedf4ff 1.5 M694.60004:437;L699.2:437
+hit 686.2 420 24 24 13 button Paste
+rrect 720.2 440 63.799988 24 8 4f8cffff
+text 734.7 444.5 15 000000ff bold Send
+hit 720.2 440 63.799988 24 201 button Send
+text 16 393.5 13 acb2c2ff regular model%3A%20default
+rrect 122.1 388 150.79999 24 8 1c1f28ff
+text 136.59999 392.5 15 eaedf4ff bold Model%3A%20default
+hit 122.1 388 150.79999 24 205 button Model%3A%20default
+rrect 276.9 388 142.1 24 8 1c1f28ff
+text 291.4 392.5 15 eaedf4ff bold Role%3A%20default
+hit 276.9 388 142.1 24 206 button Role%3A%20default
+clip 16 109 768 273
+text 16 109 14 9ea5b7ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a%20task%20in%20this%20app.
+endclip

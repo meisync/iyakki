@@ -1,0 +1,43 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 600 button Behind%20the%20dialog
+rrect 8 212.2 344 315.6 10 0c0e13ff
+text 20 224.2 20 eaedf4ff bold Add%20a%20partition
+clip 20 257.2 320 225.6
+text 20 257.2 13 acb2c2ff regular sdb%20%28Acme%20Stick%2C%208.0%20GB%2C%20serial%20SER12345%29
+text 20 280.75 13 eaedf4ff bold Size
+rrect 20 300.30002 320 27 6 11131aff
+outline 20 300.30002 320 27 6 2 7ca4f6ff
+clip 28 300.30002 304 27
+text 28 306.30002 15 eaedf4ff regular ~
+rect 28 306.30002 2 18 7ca4f6ff
+endclip
+hit 20 300.30002 320 27 608 field Size
+text 20 333.30002 12 9ea5b7ff regular empty%20%3D%20all%20free%20space%20%28e.g.%208%20GB%2C%20500%20MB%29
+text 20 355.5 13 acb2c2ff bold Label%20%28name%29
+rrect 20 375.05002 320 27 6 11131aff
+outline 20 375.05002 320 27 6 1 3a3f4eff
+clip 28 375.05002 304 27
+text 28 381.05002 15 eaedf4ff regular ~
+endclip
+hit 20 375.05002 320 27 612 field Label%20%28name%29
+text 20 408.05002 12 9ea5b7ff regular optional
+text 20 430.25 13 acb2c2ff bold File%20system
+rrect 20 449.80002 27 27 8 1c1f28ff
+outline 20 449.80002 27 27 8 1 3a3f4eff
+rect 26.75 462.30002 13.5 2 eaedf4ff
+hit 20 449.80002 27 27 618 button Previous%20File%20system
+rrect 313 449.80002 27 27 8 1c1f28ff
+outline 313 449.80002 27 27 8 1 3a3f4eff
+rect 319.75 462.30002 13.5 2 eaedf4ff
+rect 325.5 456.55002 2 13.5 eaedf4ff
+hit 313 449.80002 27 27 619 button Next%20File%20system
+text 163.5 455.80002 15 eaedf4ff regular ext4
+hit 53 449.80002 254 27 616 button File%20system%3A%20ext4
+endclip
+text 104.4 494.80002 15 7ca4f6ff bold Cancel
+hit 85.5 488.80002 90 27 601 button Cancel
+rrect 181.5 488.80002 158.5 27 8 7ca4f6ff
+text 195.5 494.80002 15 000000ff bold Review%20the%20plan
+hit 181.5 488.80002 158.5 27 602 button Review%20the%20plan

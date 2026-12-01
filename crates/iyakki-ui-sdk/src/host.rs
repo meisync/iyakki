@@ -1,0 +1,459 @@
+//! The host: the one piece that drives an app on any target. It owns the app and its context data, turns raw pointers into gestures and
+//! taps into actions (through the hit regions of the last frame), resizes and moves the pane, and publishes the dock status.
+//! The desktop shell, the browser preview and the tests all use this same driver, so an app behaves the same everywhere.
+
+use iyakki_uikit::look::Look;
+use crate::typeface::TypeStyle;
+
+use crate::app::{Flow, UiApp};
+use crate::canvas::{Canvas, Hit, Role};
+use crate::cx::{Hover, UiCx};
+use crate::desktop::{Arrangement, DockPort, Pane, ViewInfo, WallpaperPort};
+use crate::event::{Gesture, Mods, Phase, Pointer, UiEvent, UiKey};
+use crate::gesture::Recognizer;
+use crate::geom::Rect;
+use crate::list::{DisplayList, ListCanvas, Op};
+use crate::tokens::{Line, Radius};
+use crate::refresh::Refresher;
+
+pub struct Host<A: UiApp> {
+    pub app: A,
+    pub look: Look,
+    pub arrangement: Arrangement,
+    pub pane: Pane,
+    pub view: ViewInfo,
+    pub touch: bool,
+    pub text_scale: f32,
+    /// The person's type choices (family, line height, letter spacing, tabular figures); the shell sets them from the core's settings.
+    pub type_style: TypeStyle,
+    /// The width (pane units) of the bottom-right corner the host keeps for a button of its own, such as the on-screen keyboard's; 0 when none. What `UiCx::corner_reserve` tells the app.
+    pub corner_reserve: f32,
+    pub dock: Box<dyn DockPort>,
+    pub wallpaper: Box<dyn WallpaperPort>,
+    recognizer: Recognizer,
+    last: Option<DisplayList>,
+    /// Where the current drag began and the action of the hit region under it (for drag and drop).
+    drag: Option<((f32, f32), Option<u32>)>,
+    /// The pointer over the pane with no button or finger down, and the hit region of the last frame under it.
+    hover: Hover,
+    /// The clock of the last heartbeat (`tick`), in milliseconds: what `UiCx::now_ms` tells the app.
+    now_ms: u64,
+    /// When each port the app asked about was last refreshed, and whether the pane is shown (nothing is refreshed while it is not).
+    refresher: Refresher,
+    active: bool,
+    /// A long press was made since the flag was last taken (the shell reads it to keep its own long-press menu from opening on top).
+    long_pressed: bool,
+    /// The action of the control the keyboard walk is on (F-SDK-284), when the app asked for the walk and the person pressed Tab.
+    walk: Option<u32>,
+}
+
+/// A control as big as this share of the pane each way is a backdrop, not a button (the keyboard walk skips it).
+const WALK_BACKDROP: f32 = 0.9;
+
+impl<A: UiApp> Host<A> {
+    /// The pane starts as the whole primary screen in the view "main".
+    pub fn new(app: A, look: Look, arrangement: Arrangement, dock: Box<dyn DockPort>, wallpaper: Box<dyn WallpaperPort>) -> Host<A> {
+        let s = arrangement.primary().clone();
+        let (w, h) = s.logical_size();
+        Host {
+            app,
+            look,
+            pane: Pane { screen: s.id, view: "main".into(), w, h },
+            view: ViewInfo { name: "main".into(), index: 0, count: 1 },
+            arrangement,
+            touch: false,
+            text_scale: 1.0,
+            type_style: TypeStyle::default(),
+            corner_reserve: 0.0,
+            dock,
+            wallpaper,
+            recognizer: Recognizer::new(),
+            last: None,
+            drag: None,
+            hover: Hover::default(),
+            now_ms: 0,
+            refresher: Refresher::new(),
+            active: true,
+            long_pressed: false,
+            walk: None,
+        }
+    }
+
+    /// The controls the keyboard walk visits: the buttons, links and tabs of the last frame that are not disabled and not as big as the pane (a backdrop),
+    /// one for each action, in the order they were drawn.
+    fn walk_targets(&self) -> Vec<(Rect, u32)> {
+        let Some(l) = self.last.as_ref() else { return Vec::new() };
+        let mut out: Vec<(Rect, u32)> = Vec::new();
+        for op in &l.ops {
+            if let Op::Hit(r, h) = op {
+                let kind_ok = matches!(h.role, Role::Button | Role::Link | Role::Tab);
+                let backdrop = r.w >= l.width * WALK_BACKDROP && r.h >= l.height * WALK_BACKDROP;
+                if kind_ok && h.state & Hit::DISABLED == 0 && !backdrop && r.w > 0.0 && r.h > 0.0 && !out.iter().any(|(_, a)| *a == h.action) {
+                    out.push((*r, h.action));
+                }
+            }
+        }
+        out
+    }
+
+    /// The name of the control the keyboard walk is on (for a test and for a screen reader's focus).
+    pub fn walk_name(&self) -> Option<String> {
+        let a = self.walk?;
+        let l = self.last.as_ref()?;
+        l.ops.iter().find_map(|op| if let Op::Hit(_, h) = op { (h.action == a && matches!(h.role, Role::Button | Role::Link | Role::Tab)).then(|| h.name.clone()) } else { None })
+    }
+
+    /// The keyboard walk: true when the key was the walk's (the app is not told).
+    fn walk_key(&mut self, k: UiKey, mods: Mods) -> Option<Flow> {
+        match k {
+            UiKey::Tab if mods == Mods::NONE || mods == Mods::SHIFT => {
+                let t = self.walk_targets();
+                if t.is_empty() {
+                    return None;
+                }
+                let at = self.walk.and_then(|a| t.iter().position(|(_, x)| *x == a));
+                let next = match (at, mods == Mods::SHIFT) {
+                    (None, false) => 0,
+                    (None, true) => t.len() - 1,
+                    (Some(i), false) => (i + 1) % t.len(),
+                    (Some(i), true) => (i + t.len() - 1) % t.len(),
+                };
+                self.walk = Some(t[next].1);
+                Some(Flow::Stay)
+            }
+            UiKey::Enter | UiKey::Char(' ') if mods == Mods::NONE => {
+                let a = self.walk.filter(|a| self.walk_targets().iter().any(|(_, x)| x == a))?;
+                Some(self.event_to_app(&UiEvent::Action(a)))
+            }
+            UiKey::Esc if mods == Mods::NONE && self.walk.is_some() => {
+                self.walk = None;
+                Some(Flow::Stay)
+            }
+            _ => None,
+        }
+    }
+
+    /// Give the app one event. An app that asked for the keyboard walk ([`UiApp::wants_walk`]) is not told the keys the walk uses.
+    pub fn event(&mut self, ev: &UiEvent) -> Flow {
+        if self.app.wants_walk() {
+            let walked = match ev {
+                UiEvent::Key(k) if !self.app.wants_keyboard() => self.walk_key(*k, Mods::NONE),
+                UiEvent::KeyMod(k, m) if !self.app.wants_keyboard() => self.walk_key(*k, *m),
+                // a pointer takes the ring away: the person is using the pointer now
+                UiEvent::Pointer(p) if p.phase == Phase::Down => {
+                    self.walk = None;
+                    None
+                }
+                _ => None,
+            };
+            if let Some(f) = walked {
+                return f;
+            }
+        }
+        self.event_to_app(ev)
+    }
+
+    fn event_to_app(&mut self, ev: &UiEvent) -> Flow {
+        let Host { app, look, arrangement, pane, view, touch, text_scale, type_style, dock, wallpaper, now_ms, hover, corner_reserve, .. } = self;
+        let flow = {
+            let mut cx = UiCx { look, arrangement, pane, view, touch: *touch, text_scale: *text_scale, type_style: *type_style, now_ms: *now_ms, hover: *hover, corner_reserve: *corner_reserve, dock: &mut **dock, wallpaper: &mut **wallpaper };
+            app.event(ev, &mut cx)
+        };
+        if let Some(st) = app.dock_status() {
+            dock.set_status(app.id(), st);
+        }
+        flow
+    }
+
+    /// The action of the hit region of the last frame at a place: what a tap there would be told (the tile adapter uses it to tell a tap
+    /// the host already resolved from the tile ABI's `Hit` event for the same tap).
+    pub fn action_at(&self, x: f32, y: f32) -> Option<u32> {
+        self.last.as_ref().and_then(|l| l.hit_test(x, y)).map(|h| h.action)
+    }
+
+    /// Whether the app wants the on-screen keyboard now (a field is in focus). The shell, the tile adapter and the browser read this after
+    /// each event and show or hide the keyboard.
+    pub fn wants_keyboard(&self) -> bool {
+        self.app.wants_keyboard()
+    }
+
+    /// A raw pointer: it goes to the app, and the gestures it makes follow; a tap on a hit region of the last frame is its `Action`.
+    pub fn pointer(&mut self, p: Pointer) -> Flow {
+        self.track_hover(&p);
+        let mut flow = self.event(&UiEvent::Pointer(p));
+        for g in self.recognizer.feed(&p) {
+            flow = self.gesture(g, flow);
+        }
+        flow
+    }
+
+    /// A finger of a touch screen, in the app's own units: only the gestures come out (drag, swipe, long press, pinch), never `Tap`, and the app
+    /// is not told a `Pointer`. The desktop shell makes the click of a tap itself from its hit regions (`Event::Row`), and `Pointer` would be a
+    /// second press; so a tap through here is not an `Action` a second time. The mouse is `Host::mouse`, which keeps its tap.
+    pub fn finger(&mut self, x: f32, y: f32, phase: Phase, t_ms: u64) -> Flow {
+        let p = Pointer { id: 1, x, y, phase, t_ms };
+        let mut flow = Flow::Stay;
+        for g in self.recognizer.feed(&p) {
+            if !matches!(g, Gesture::Tap { .. }) {
+                flow = self.gesture(g, flow);
+            }
+        }
+        flow
+    }
+
+    /// Keep the hover: the place of the mouse (id 0, not a finger) after every press, move and lift; a cancel or a touch host has none.
+    fn track_hover(&mut self, p: &Pointer) {
+        if self.touch || p.phase == Phase::Cancel {
+            self.hover = Hover::default();
+        } else if p.id == 0 {
+            self.hover.at = Some((p.x, p.y));
+            self.hover.action = self.action_at(p.x, p.y);
+            match p.phase {
+                Phase::Down => {
+                    self.hover.pressed = self.hover.action;
+                    self.hover.pressed_at = Some((p.x, p.y));
+                    self.hover.pressed_ms = self.now_ms;
+                }
+                _ => {
+                    self.hover.pressed = None;
+                    self.hover.pressed_at = None;
+                }
+            }
+        }
+    }
+
+    /// The pointer left the pane (the mouse went over the header or another pane): nothing is hovered any more.
+    pub fn pointer_left(&mut self) {
+        self.hover = Hover::default();
+    }
+
+    /// Where the pointer is over the pane and what it is over (what `UiCx::hover` tells the app).
+    pub fn hover(&self) -> Hover {
+        self.hover
+    }
+
+    /// The pane is shown (true, the start) or hidden (false: another view, a screen that is off): while it is hidden no port is refreshed, and when it is shown
+    /// again a port whose time passed is refreshed at the next heartbeat.
+    pub fn set_active(&mut self, on: bool) {
+        self.active = on;
+    }
+
+    pub fn active(&self) -> bool {
+        self.active
+    }
+
+    /// A port of the app's plan has news (a push from the core or the shell): the app is told now (`UiEvent::Refresh`) and the port's timer starts again.
+    /// False, and nothing is sent, for a port that is not in the app's plan or while the pane is hidden (the next refresh after it is shown reads the news).
+    pub fn port_ready(&mut self, port: &str) -> bool {
+        if !self.active {
+            return false;
+        }
+        let Some(r) = self.app.refresh_plan().into_iter().find(|r| r.port == port) else { return false };
+        self.refresher.touched(r.port, self.now_ms);
+        self.event(&UiEvent::Refresh(r.port));
+        true
+    }
+
+    /// A key press with the modifiers held, from any host: an app that says `wants_all_keys` gets `UiEvent::key_with` (a plain press is still `Key`);
+    /// any other app gets what it always did: a plain press, Shift with an arrow as the arrow, and nothing for Ctrl, Alt, Home, End, Page Up, Page Down
+    /// and the function keys.
+    pub fn key(&mut self, k: UiKey, m: Mods) -> Flow {
+        if self.app.wants_all_keys() {
+            self.event(&UiEvent::key_with(k, m))
+        } else if k.is_extended() || m.ctrl || m.alt {
+            Flow::Stay
+        } else {
+            self.event(&UiEvent::Key(k))
+        }
+    }
+
+    /// Whether the app wants the keys beyond the plain ones (`UiApp::wants_all_keys`): a host with its own key map asks before it maps them.
+    pub fn wants_all_keys(&self) -> bool {
+        self.app.wants_all_keys()
+    }
+
+    /// Whether the app wants the raw pointer over its pictures (`UiApp::wants_pointer`).
+    pub fn wants_pointer(&self) -> bool {
+        self.app.wants_pointer()
+    }
+
+    /// Whether the app sends Alt on to a remote program (`UiApp::wants_alt`).
+    pub fn wants_alt(&self) -> bool {
+        self.app.wants_alt()
+    }
+
+    /// Whether the app handles the finger's gestures (`UiApp::wants_touch`): the shell asks before it sends fingers.
+    pub fn wants_touch(&self) -> bool {
+        self.app.wants_touch()
+    }
+
+    /// Whether a long press was made since the last call (and forget it).
+    pub fn take_long_press(&mut self) -> bool {
+        std::mem::take(&mut self.long_pressed)
+    }
+
+    /// Whether the app wants pointer moves (`UiApp::wants_hover`): the shell asks before it sends them.
+    pub fn wants_hover(&self) -> bool {
+        // a skin with state layers (the Material family) draws a hover and a press on every control, so every app of it wants the moves
+        self.app.wants_hover() || crate::skin::Skin::of(&self.look).layers.any()
+    }
+
+    fn gesture(&mut self, g: Gesture, so_far: Flow) -> Flow {
+        let mut flow = so_far;
+        if matches!(g, Gesture::LongPress { .. }) {
+            self.long_pressed = true;
+        }
+        let action = match g {
+            Gesture::Tap { x, y } => self.last.as_ref().and_then(|l| l.hit_test(x, y)).map(|h| h.action),
+            _ => None,
+        };
+        if self.event(&UiEvent::Gesture(g)) == Flow::Back {
+            flow = Flow::Back;
+        }
+        // drag and drop: a drag that starts on a hit region and ends over a different one is a Drop of the first onto the second
+        match g {
+            Gesture::DragStart { x, y } => self.drag = Some(((x, y), self.action_at(x, y))),
+            Gesture::DragEnd { dx, dy } => {
+                if let Some(((sx, sy), Some(from))) = self.drag.take() {
+                    if let Some(to) = self.action_at(sx + dx, sy + dy).filter(|t| *t != from) {
+                        if self.event(&UiEvent::Drop { from, to }) == Flow::Back {
+                            flow = Flow::Back;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        if let Some(a) = action {
+            if self.event(&UiEvent::Action(a)) == Flow::Back {
+                flow = Flow::Back;
+            }
+        }
+        flow
+    }
+
+    /// The clock moved on (long presses) and the heartbeat.
+    pub fn tick(&mut self, now_ms: u64) -> Flow {
+        self.now_ms = now_ms;
+        let mut flow = Flow::Stay;
+        for g in self.recognizer.tick(now_ms) {
+            flow = self.gesture(g, flow);
+        }
+        if self.event(&UiEvent::Tick) == Flow::Back {
+            flow = Flow::Back;
+        }
+        // the ports the app asked to be told about (F-SDK-343): the host keeps the time, the app is told when it is due
+        let plan = self.app.refresh_plan();
+        if !plan.is_empty() || !self.refresher.is_empty() {
+            for port in self.refresher.due(now_ms, &plan, self.active) {
+                if self.event(&UiEvent::Refresh(port)) == Flow::Back {
+                    flow = Flow::Back;
+                }
+            }
+        }
+        flow
+    }
+
+    /// Mouse press, release and move are `Pointer`s too (id 0).
+    pub fn mouse(&mut self, x: f32, y: f32, phase: Phase, t_ms: u64) -> Flow {
+        self.pointer(Pointer { id: 0, x, y, phase, t_ms })
+    }
+
+    /// The pane was resized (a window drag, a rotation).
+    pub fn resize(&mut self, w: f32, h: f32) {
+        if (self.pane.w, self.pane.h) != (w, h) {
+            self.pane.w = w;
+            self.pane.h = h;
+            self.event(&UiEvent::Resized);
+        }
+    }
+
+    /// The pane moved to another screen and view (size from the screen unless the caller resizes it after).
+    pub fn move_to(&mut self, screen: u32, view: ViewInfo) {
+        let s = self.arrangement.resolve(screen).clone();
+        let (w, h) = s.logical_size();
+        self.pane = Pane { screen: s.id, view: view.name.clone(), w, h };
+        self.view = view;
+        self.event(&UiEvent::Resized);
+    }
+
+    /// The shell's pane manager says where this app is drawn now: the pane (screen, view, size in logical units) and the view's place in the
+    /// person's views. `Resized` is sent only when something changed (so a still pane costs the app nothing). True when it did.
+    pub fn place(&mut self, pane: Pane, view: ViewInfo) -> bool {
+        if self.pane == pane && self.view == view {
+            return false;
+        }
+        self.pane = pane;
+        self.view = view;
+        self.event(&UiEvent::Resized);
+        true
+    }
+
+    /// A screen was unplugged: a pane that was on it moves back to the primary screen, so nothing is lost.
+    pub fn unplug_screen(&mut self, id: u32) -> bool {
+        if !self.arrangement.unplug(id) {
+            return false;
+        }
+        if self.pane.screen == id {
+            let v = self.view.clone();
+            let p = self.arrangement.primary().id;
+            self.move_to(p, v);
+        }
+        true
+    }
+
+    /// Draw the frame on a canvas (the pane takes the canvas's size).
+    pub fn draw(&mut self, canvas: &mut dyn Canvas) {
+        let (w, h) = canvas.size();
+        self.pane.w = w;
+        self.pane.h = h;
+        let Host { app, look, arrangement, pane, view, touch, text_scale, type_style, dock, wallpaper, now_ms, hover, corner_reserve, walk, last, .. } = self;
+        let cx = UiCx { look, arrangement, pane, view, touch: *touch, text_scale: *text_scale, type_style: *type_style, now_ms: *now_ms, hover: *hover, corner_reserve: *corner_reserve, dock: &mut **dock, wallpaper: &mut **wallpaper };
+        canvas.set_type(cx.type_style.opts());
+        app.view(canvas, &cx);
+        // the keyboard walk's ring over the control it is on (the places come from the last frame, which has the same layout unless the screen just changed)
+        if let Some(a) = *walk {
+            if let Some((r, _)) = last.as_ref().map(|l| l.ops.iter().filter_map(|op| if let Op::Hit(r, h) = op { Some((*r, h)) } else { None }).find(|(_, h)| h.action == a && matches!(h.role, Role::Button | Role::Link | Role::Tab))).flatten() {
+                let m = cx.metrics();
+                let grow = m.line(Line::Normal);
+                canvas.outline(Rect::new(r.x - grow, r.y - grow, r.w + 2.0 * grow, r.h + 2.0 * grow), m.radius(Radius::Md), m.line(Line::Thick), cx.colors().accent);
+            }
+        }
+        canvas.finish_frame();
+        canvas.set_type(Default::default());
+    }
+
+    /// Draw the frame as a display list (what a browser or client gets) and keep it for hit testing.
+    /// Switch the skin (the Look) live: the app keeps its state and the next frame is drawn with the new one. The person's choice per
+    /// account is kept by the core (`look_registry`), not here.
+    pub fn set_look(&mut self, look: Look) {
+        self.look = look;
+    }
+
+    /// The person's type choices changed (Settings): the next frame uses them.
+    pub fn set_type_style(&mut self, t: TypeStyle) {
+        self.type_style = t;
+    }
+
+    pub fn record(&mut self) -> DisplayList {
+        let mut c = ListCanvas::new(self.pane.w, self.pane.h);
+        self.draw(&mut c);
+        let list = c.finish();
+        self.last = Some(list.clone());
+        self.refresh_hover();
+        list
+    }
+
+    /// The new frame may have put another control under a pointer that did not move (a list scrolled, a row appeared).
+    fn refresh_hover(&mut self) {
+        if let Some((x, y)) = self.hover.at {
+            self.hover.action = self.action_at(x, y);
+        }
+    }
+
+    /// Remember a frame drawn some other way (the raster path records the same hits) for tap resolution.
+    pub fn set_last(&mut self, list: DisplayList) {
+        self.last = Some(list);
+        self.refresh_hover();
+    }
+}

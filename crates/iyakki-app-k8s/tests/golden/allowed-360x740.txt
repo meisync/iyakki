@@ -1,0 +1,72 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 324.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+hit 12 8 324.8 24 42 button Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+rrect 12 36 150.79999 24 8 1c1f28ff
+text 26.499996 40.5 15 eaedf4ff bold Namespace%3A%20all
+hit 12 36 150.79999 24 43 button Namespace%3A%20all
+rrect 166.79999 36 116 24 8 1c1f28ff
+text 181.29999 40.5 15 eaedf4ff bold Kind%3A%20Pods
+hit 166.79999 36 116 24 44 button Kind%3A%20Pods
+rrect 12 64 81.2 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Filter
+hit 12 64 81.2 24 45 button Filter
+rrect 97.2 64 89.899994 24 8 1c1f28ff
+text 111.7 68.5 15 eaedf4ff bold Refresh
+hit 97.2 64 89.899994 24 41 button Refresh
+rrect 191.09999 64 98.6 24 8 1c1f28ff
+text 205.59999 68.5 15 eaedf4ff bold Forwards
+hit 191.09999 64 98.6 24 52 button Forwards
+rrect 12 92 176.9 24 8 46e1ffff
+text 26.5 96.5 15 000000ff bold Allow%20changes%3A%20on
+hit 12 92 176.9 24 50 button Allow%20changes%3A%20on
+rrect 192.9 92 116 24 8 1c1f28ff
+text 207.4 96.5 15 eaedf4ff bold Apply%20YAML
+hit 192.9 92 116 24 51 button Apply%20YAML
+text 12 124 13 74d6a0ff regular Changes%20are%20allowed%20on%20cluster%20%22dev%22%20%28local%29.
+text 12 141.55 13 74d6a0ff regular Every%20change%20asks%20first.
+hit 12 124 336 35.100006 71 button Dismiss%20message
+text 12 165.1 13 acb2c2ff regular 5%20pods
+rrect 12 186.65001 336 541.35 10 0c0e13ff
+rrect 20 194.65001 320 27 6 15171fff
+text 26 200.65001 15 eaedf4ff bold Name
+hit 20 194.65001 87.02564 27 100000 button Sort%20by%20Name
+text 119.02564 200.65001 15 eaedf4ff bold Namesp%E2%80%A6
+hit 113.02564 194.65001 71.128204 27 100001 button Sort%20by%20Namespace
+text 196.15384 200.65001 15 eaedf4ff bold Ready
+hit 190.15384 194.65001 67.948715 27 100002 button Sort%20by%20Ready
+text 270.10254 200.65001 15 eaedf4ff bold Status
+hit 264.10254 194.65001 75.89744 27 100003 button Sort%20by%20Status
+rrect 20 225.65001 320 28 6 1f222bff
+outline 20 225.65001 320 28 6 2 46e1ffff
+text 26 232.15001 15 74d6a0ff regular web-6d8f%E2%80%A6
+text 119.02564 232.15001 15 74d6a0ff regular default
+text 196.15384 232.15001 15 74d6a0ff regular 1%2F1
+text 270.10254 232.15001 15 74d6a0ff regular Running
+hit 20 225.65001 320 28 100016 item web-6d8f9c7b5-abcde
+rrect 20 257.65002 320 28 6 1f222bff
+text 26 264.15002 15 74d6a0ff regular web-6d8f%E2%80%A6
+text 119.02564 264.15002 15 74d6a0ff regular default
+text 196.15384 264.15002 15 74d6a0ff regular 1%2F1
+text 270.10254 264.15002 15 74d6a0ff regular Running
+hit 20 257.65002 320 28 100017 item web-6d8f9c7b5-fghij
+rrect 20 289.65002 320 28 6 1f222bff
+text 26 296.15002 15 74d6a0ff regular db-0
+text 119.02564 296.15002 15 74d6a0ff regular data
+text 196.15384 296.15002 15 74d6a0ff regular 1%2F1
+text 270.10254 296.15002 15 74d6a0ff regular Running
+hit 20 289.65002 320 28 100018 item db-0
+rrect 20 321.65002 320 28 6 1f222bff
+text 26 328.15002 15 ff8080ff regular api-7c9d%E2%80%A6
+text 119.02564 328.15002 15 ff8080ff regular kube-s%E2%80%A6
+text 196.15384 328.15002 15 ff8080ff regular 0%2F1
+text 270.10254 328.15002 15 ff8080ff regular CrashLo%E2%80%A6
+hit 20 321.65002 320 28 100019 item api-7c9d4f8b6-klmno
+rrect 20 353.65002 320 28 6 1f222bff
+text 26 360.15002 15 acb2c2ff regular batch-28%E2%80%A6
+text 119.02564 360.15002 15 acb2c2ff regular data
+text 196.15384 360.15002 15 acb2c2ff regular 0%2F1
+text 270.10254 360.15002 15 acb2c2ff regular Complet%E2%80%A6
+hit 20 353.65002 320 28 100020 item batch-28391
+text 20 706 12 9ea5b7ff regular 5%20of%205%20%C2%B7%202%20columns%20hidden

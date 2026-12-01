@@ -1,0 +1,46 @@
+iyakki-display-list 3 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold Net%20scan
+text 28 43 12 9ea5b7ff bold NETWORK
+text 28 59.2 14 eaedf4ff bold eth0%20%20192.168.7.4%2F30%20%20%281%20addresses%29
+rrect 28 82.1 63.8 24 8 ff8080ff
+text 42.5 86.6 15 000000ff bold Stop
+hit 28 82.1 63.8 24 21 button Stop
+rrect 95.8 82.1 89.899994 24 8 1c1f28ff
+text 110.3 86.6 15 eaedf4ff bold Devices
+hit 95.8 82.1 89.899994 24 22 button Devices
+rrect 189.7 82.1 133.4 24 8 15171fff
+text 204.2 86.6 15 9ea5b7ff bold Next%20network
+hit 189.7 82.1 133.4 24 23 button Next%20network
+rrect 327.09998 82.1 142.1 24 8 15171fff
+text 341.59998 86.6 15 9ea5b7ff bold Type%20a%20target
+hit 327.09998 82.1 142.1 24 24 button Type%20a%20target
+text 28 114.1 13 acb2c2ff regular Scanning
+text 416.88 114.1 13 eaedf4ff bold 0%20of%201%20probes%20%C2%B7%200%20machine%28s%29
+rrect 28 133.65 600 8 4 3a3f4eff
+hit 28 114.1 600 27.549995 0 text Scanning
+rrect 28 149.65 1224 27 8 1f222bff
+rrect 28 149.65 204 27 8 7ca4f6ff
+text 108.25 155.65 15 000000ff bold All%200
+hit 28 149.65 204 27 100 tab All%200
+text 268.75 155.65 15 acb2c2ff bold Model%20servers%200
+hit 232 149.65 204 27 101 tab Model%20servers%200
+text 498.85 155.65 15 acb2c2ff bold Cameras%200
+hit 436 149.65 204 27 102 tab Cameras%200
+text 711.55 155.65 15 acb2c2ff bold Media%200
+hit 640 149.65 204 27 103 tab Media%200
+text 906.85 155.65 15 acb2c2ff bold Devices%200
+hit 844 149.65 204 27 104 tab Devices%200
+text 1119.55 155.65 15 acb2c2ff bold Risks%200
+hit 1048 149.65 204 27 105 tab Risks%200
+text 600.56 427.65 17 eaedf4ff bold Looking%E2%80%A6
+text 497.55 456.6 14 acb2c2ff regular Press%20Scan%20to%20scan%20the%20local%20network.
+hit 415 427.65 450 47.850006 0 text Looking%E2%80%A6
+path - 9ea5b7ff 3 M626:395.65;L626:387.65;L634:387.65
+path - 9ea5b7ff 3 M646:387.65;L654:387.65;L654:395.65
+path - 9ea5b7ff 3 M654:407.65;L654:415.65;L646:415.65
+path - 9ea5b7ff 3 M634:415.65;L626:415.65;L626:407.65
+path - 9ea5b7ff 3 M626:401.65;L654:401.65
+rrect 28 680.5 75.5 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Close
+hit 28 680.5 75.5 31.499998 10 button Close

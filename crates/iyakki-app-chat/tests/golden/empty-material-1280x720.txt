@@ -1,0 +1,56 @@
+iyakki-display-list 3 1280 720
+grad 0 0 1280 720 fcfdf6ff f1f5eaff
+rect 0 0 255 720 e0e4d8ff
+text 8 14 12 44483dff bold CHATS
+text 197.95 12.5 15 2e6b1eff bold Hide
+hit 183.7 8 63.3 24 23 button Hide
+rrect 8 38 115.5 24 12 2e6b1eff
+text 22.25 42.5 15 ffffffff bold %2B%20New%20chat
+hit 8 38 115.5 24 10 button %2B%20New%20chat
+rrect 8 70 239 47.1 12 d7e8cdff
+rect 8 78 1 31.099998 2e6b1eff
+text 16 76 14 1a1c18ff bold New%20chat
+text 16 94.9 12 44483dff regular not%20saved%20yet
+text 263 8 20 1a1c18ff bold New%20chat
+rrect 628.6 8 63.3 24 12 d7e8cdff
+text 642.85 12.5 15 1a1c18ff bold File
+hit 628.6 8 63.3 24 14 button File
+rrect 695.89996 8 115.5 24 12 d7e8cdff
+text 710.14996 12.5 15 1a1c18ff bold Tools%3A%20all
+hit 695.89996 8 115.5 24 16 button Tools%3A%20all
+rrect 815.39996 8 89.399994 24 12 d7e8cdff
+text 829.64996 12.5 15 1a1c18ff bold Earlier
+hit 815.39996 8 89.399994 24 11 button Earlier
+rrect 908.7999 8 98.1 24 12 2e6b1eff
+text 923.0499 12.5 15 ffffffff bold New%20chat
+hit 908.7999 8 98.1 24 10 button New%20chat
+rrect 1010.8999 8 124.2 24 12 e0e4d8ff
+text 1025.1499 12.5 15 596053ff bold Delete%20chat
+hit 1010.8999 8 124.2 24 24 button Delete%20chat
+rrect 1139.0999 8 132.9 24 12 d7e8cdff
+text 1153.3499 12.5 15 1a1c18ff bold Chats%3A%20shown
+hit 1139.0999 8 132.9 24 23 button Chats%3A%20shown
+rrect 271 656 923.7 48 8 e3e8dbff
+rect 279 702 907.7 2 2e6b1eff
+text 281 672.5 15 596053ff regular Ask%20the%20assistant
+hit 271 656 923.7 48 200 field Ask%20the%20assistant
+rrect 1166.7 660 24 24 12 d7e8cdff
+path - 1a1c18ff 1.5 M1174.2999:665;L1183.1:665;Q1184.7:665:1184.7:666.6;L1184.7:678.4;Q1184.7:680:1183.1:680;L1174.2999:680;Q1172.7:680:1172.7:678.4;L1172.7:666.6;Q1172.7:665:1174.2999:665;Z
+path - 1a1c18ff 1.5 M1177.1:663.6;L1180.2999:663.6;Q1181.1:663.6:1181.1:664.4;L1181.1:665.2;Q1181.1:666:1180.2999:666;L1177.1:666;Q1176.2999:666:1176.2999:665.2;L1176.2999:664.4;Q1176.2999:663.6:1177.1:663.6;Z
+path - 1a1c18ff 1.5 M1175.1:671;L1182.2999:671
+path - 1a1c18ff 1.5 M1175.1:674;L1182.2999:674
+path - 1a1c18ff 1.5 M1175.1:677;L1179.7:677
+hit 1166.7 660 24 24 13 button Paste
+rrect 1200.7 680 63.299988 24 12 2e6b1eff
+text 1214.95 684.5 15 ffffffff bold Send
+hit 1200.7 680 63.299988 24 201 button Send
+text 271 633.5 13 44483dff regular model%3A%20default
+rrect 377.1 628 150.29999 24 12 d7e8cdff
+text 391.35 632.5 15 1a1c18ff bold Model%3A%20default
+hit 377.1 628 150.29999 24 205 button Model%3A%20default
+rrect 531.4 628 141.6 24 12 d7e8cdff
+text 545.65 632.5 15 1a1c18ff bold Role%3A%20default
+hit 531.4 628 141.6 24 206 button Role%3A%20default
+clip 287.5 49 960 573
+text 287.5 49 17 596053ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a%20task%20in%20this%20app.
+endclip

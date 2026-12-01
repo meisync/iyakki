@@ -1,0 +1,36 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+text 20 38.95 13 74d6a0ff regular The%20story%20is%20written.%20Press%20Save%20story%20to%20keep%20it%20in%20your%20library.
+hit 20 38.95 760 24 13 button Dismiss%20message
+clip 20 64.5 760 395.5
+rrect 20 64.5 63.8 24 8 f0c068ff
+text 34.5 69 15 000000ff bold Read
+hit 20 64.5 63.8 24 4 button Read
+rrect 87.8 64.5 116 24 8 1c1f28ff
+text 102.3 69 15 eaedf4ff bold Save%20story
+hit 87.8 64.5 116 24 8 button Save%20story
+rrect 207.8 64.5 63.8 24 8 1c1f28ff
+text 222.3 69 15 eaedf4ff bold Back
+hit 207.8 64.5 63.8 24 12 button Back
+text 20 96.5 17 eaedf4ff bold The%20Moon%20Boat
+text 20 127.45 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 20 154.35 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 260 button Behind%20the%20dialog
+rrect 205 153.15 390 173.7 10 0c0e13ff
+text 217 165.15 20 eaedf4ff bold Send%20this%20story%20to%20another
+text 217 192.15 20 eaedf4ff bold machine%3F
+clip 217 225.15 366 56.699997
+text 217 225.15 14 acb2c2ff regular The%20story%20you%20read%20would%20be%20sent%20to
+text 217 244.04999 14 acb2c2ff regular speech.example.net%2C%20another%20machine%2C%20to%20be
+text 217 262.94998 14 acb2c2ff regular turned%20into%20sound.
+endclip
+text 373.5 293.84998 15 f0c068ff bold Cancel
+hit 354.6 287.84998 90 27 261 button Cancel
+rrect 450.6 287.84998 132.4 27 8 f0c068ff
+text 464.6 293.84998 15 000000ff bold Yes%2C%20read%20it
+hit 450.6 287.84998 132.4 27 262 button Yes%2C%20read%20it
+outline 450.6 287.84998 132.4 27 8 2 f0c068ff

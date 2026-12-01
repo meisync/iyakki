@@ -1,0 +1,88 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 ff8080ff bold 5%20things%20to%20look%20at
+hit 20 8 760 22.95 0 text 5%20things%20to%20look%20at
+rrect 20 38.95 124.7 24 8 1c1f28ff
+text 34.5 43.45 15 eaedf4ff bold Check%20again
+hit 20 38.95 124.7 24 1 button Check%20again
+rrect 148.7 38.95 176.9 24 8 ff8080ff
+text 163.2 43.45 15 000000ff bold Share%20diagnostics
+hit 148.7 38.95 176.9 24 2 button Share%20diagnostics
+rrect 329.59998 38.95 133.4 24 8 1c1f28ff
+text 344.09998 43.45 15 eaedf4ff bold Manual%20tests
+hit 329.59998 38.95 133.4 24 3 button Manual%20tests
+text 20 70.95 13 74d6a0ff regular Saved%20on%20my%20home%20folder%3A%20home%2Fiyakki-diagnostics.txt
+hit 20 70.95 760 24 4 button Dismiss%20message
+clip 20 96.5 736 363.5
+rrect 20 96.5 736 88.90001 8 2e3446ff
+outline 20 96.5 736 88.90001 8 2 ff8080ff
+hit 20 96.5 736 88.90001 100 item The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can%20reach%20services%20on%20this%20one.
+rrect 28 109.275 8 8 4 ff8080ff
+text 44 104.5 13 ff8080ff bold problem
+text 44 122.05 14 eaedf4ff regular The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can
+text 44 140.95 14 eaedf4ff regular reach%20services%20on%20this%20one.
+text 44 159.85 13 9ea5b7ff mono nft%20table%20inet%20iyakki%20missing%3B%203%20listeners%20on%200.0.0.0
+rrect 527.6 128.95001 220.4 24 8 1c1f28ff
+text 542.1 133.45001 15 eaedf4ff bold Open%20the%20firewall%20page
+hit 527.6 128.95001 220.4 24 1000 button Open%20the%20firewall%20page
+rrect 20 193.40001 736 88.90001 8 1f222bff
+hit 20 193.40001 736 88.90001 101 item The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+rrect 28 206.17502 8 8 4 ff8080ff
+text 44 201.40001 13 ff8080ff bold problem
+text 44 218.95001 14 eaedf4ff regular The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not
+text 44 237.85 14 eaedf4ff regular available.
+text 44 256.75 13 9ea5b7ff mono vault%3A%20sealed%20since%20boot
+rrect 553.7 225.85 194.29999 24 8 1c1f28ff
+text 568.2 230.35 15 eaedf4ff bold Open%20the%20vault%20page
+hit 553.7 225.85 194.29999 24 1001 button Open%20the%20vault%20page
+rrect 20 290.30002 736 70.00001 8 1f222bff
+hit 20 290.30002 736 70 102 item Developer%20mode%20switches%20off%20in%2020%20minutes.
+rrect 28 303.075 8 8 4 f0c068ff
+text 44 298.30002 13 f0c068ff bold warning
+text 44 315.85004 14 eaedf4ff regular Developer%20mode%20switches%20off%20in%2020%20minutes.
+text 44 334.75 13 9ea5b7ff mono until%201700003600
+rrect 484.1 313.30002 263.9 24 8 1c1f28ff
+text 498.6 317.80002 15 eaedf4ff bold Keep%20it%20on%20for%204%20more%20hours
+hit 484.1 313.30002 263.9 24 1002 button Keep%20it%20on%20for%204%20more%20hours
+rrect 20 368.30002 736 70.00001 8 1f222bff
+hit 20 368.30002 736 70 103 item The%20disk%20has%206%20percent%20free.
+rrect 28 381.075 8 8 4 f0c068ff
+text 44 376.30002 13 f0c068ff bold warning
+text 44 393.85 14 eaedf4ff regular The%20disk%20has%206%20percent%20free.
+text 44 412.75 13 9ea5b7ff mono %2F%2094%25%20of%2058%20GB
+rrect 553.7 391.30002 194.29999 24 8 1c1f28ff
+text 568.2 395.80002 15 eaedf4ff bold Open%20the%20disks%20page
+hit 553.7 391.30002 194.29999 24 1003 button Open%20the%20disks%20page
+rrect 20 446.30002 736 70.00001 8 1f222bff
+rrect 28 459.075 8 8 4 46e1ffff
+text 44 454.30002 13 46e1ffff bold note
+text 44 471.85 14 eaedf4ff regular The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+text 44 490.75 13 9ea5b7ff mono ntp%20last%20sync%20-259200%20s
+endclip
+rrect 765 96.5 6 363.5 3 15171fff
+rrect 765 96.5 6 308.86453 3 acb2c2ff
+hit 756 96.5 24 363.5 10 button Scroll%20bar
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 2000 button Behind%20the%20dialog
+rrect 120 48.274994 560 383.45 10 0c0e13ff
+text 132 60.274994 20 eaedf4ff bold Share%20diagnostics
+text 132 89.274994 13 acb2c2ff regular Saved%3A%20home%2Fiyakki-diagnostics.txt
+clip 132 112.825 536 273.9
+text 132 112.825 14 eaedf4ff regular %3D%3D%3D%20IYAKKI%20support%20bundle%20%3D%3D%3D
+text 132 137.72499 14 eaedf4ff regular findings%3A%205
+text 132 162.625 14 eaedf4ff regular %3D%3D%3D%20findings%20%3D%3D%3D
+text 132 187.525 14 eaedf4ff regular firewall.off%20problem
+text 132 212.42499 14 eaedf4ff regular vault.locked%20problem
+text 132 237.325 14 eaedf4ff regular devmode.soon%20warning
+text 132 262.22498 14 eaedf4ff regular disk.low%20warning
+text 132 287.125 14 eaedf4ff regular clock.note%20note
+text 132 312.02496 14 eaedf4ff regular %3D%3D%3D%20machine%20%3D%3D%3D
+text 132 336.925 14 eaedf4ff regular memory%208%20GB
+text 132 361.82495 14 eaedf4ff regular disk%2058%20GB
+endclip
+text 393.25 398.72498 15 ff8080ff bold Close
+hit 370 392.72498 90 27 2001 button Close
+rrect 466 392.72498 202 27 8 ff8080ff
+text 480 398.72498 15 000000ff bold Copy%20the%20file%27s%20path
+hit 466 392.72498 202 27 2002 button Copy%20the%20file%27s%20path
+outline 466 392.72498 202 27 8 2 ff8080ff

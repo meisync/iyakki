@@ -1,0 +1,52 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Back
+hit 20 8 63.3 24 1 button Back
+text 91.3 8.525 17 1d1b20ff bold Meeting%20notes
+hit 91.3 8 688.7 24 0 text Meeting%20notes
+clip 20 40 760 420
+text 34.25 44.5 15 6750a4ff bold Turn%20off
+hit 20 40 98.1 24 31 button Turn%20off
+text 136.35 44.5 15 6750a4ff bold Pin%20this%20version
+hit 122.1 40 167.7 24 32 button Pin%20this%20version
+text 308.05 44.5 15 6750a4ff bold Go%20back%20to%201.1.0
+hit 293.8 40 167.7 24 33 button Go%20back%20to%201.1.0
+text 479.75 44.5 15 6750a4ff bold Restore%20data
+hit 465.5 40 132.9 24 67 button Restore%20data
+rrect 602.4 40 80.7 24 12 b3261eff
+text 616.65 44.5 15 ffffffff bold Remove
+hit 602.4 40 80.7 24 8 button Remove
+text 701.35004 44.5 15 6750a4ff bold Rename
+hit 687.10004 40 80.7 24 51 button Rename
+text 34.25 72.5 15 6750a4ff bold Tags
+hit 20 68 63.3 24 52 button Tags
+text 101.55 72.5 15 6750a4ff bold Group
+hit 87.3 68 72 24 53 button Group
+text 177.55 72.5 15 6750a4ff bold Check%20for%20news
+hit 163.3 68 150.29999 24 2 button Check%20for%20news
+text 20 100 13 1b6b34ff bold On
+text 35.08 100 13 49454fff bold %20%20Up%20to%20date
+text 125.56 100 13 49454fff bold %20%20Skills%20%C2%B7%201.2.0
+text 20 123.55 14 1d1b20ff regular Minutes%20and%20action%20lists
+text 20 158.45001 12 6750a4ff bold DETAILS
+text 20 176.65001 14 49454fff regular Type%3A%20Skills
+text 20 195.55 14 49454fff regular Version%3A%201.2.0
+text 20 214.45 14 49454fff regular Kept%20for%20going%20back%3A%201.1.0
+text 20 233.34999 14 49454fff regular Publisher%3A%20Notes%20Co
+text 20 252.24998 14 49454fff regular Installed%20for%3A%20you
+text 20 271.14996 14 49454fff regular Size%3A%2012%20KB
+text 20 300.05 12 6750a4ff bold COPIES%20OF%20ITS%20DATA
+text 20 318.25 14 49454fff regular pre-update-1.1.0-200%3A%205%20files%2C%204%20KB
+text 20 337.15 14 49454fff regular pre-update-1.0.0-100%3A%203%20files%2C%202%20KB
+text 20 366.05 12 6750a4ff bold YOURS
+text 20 384.25 14 49454fff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you%20see
+text 20 403.15 14 49454fff regular them.
+text 20 432.05 12 6750a4ff bold YOUR%20RATING
+text 34.25 454.75 15 6750a4ff bold 1%20star
+text 118.95 454.75 15 6750a4ff bold 2%20stars
+text 212.34999 454.75 15 6750a4ff bold 3%20stars
+text 305.75 454.75 15 6750a4ff bold 4%20stars
+text 399.15 454.75 15 6750a4ff bold 5%20stars
+text 492.55 454.75 15 6750a4ff bold Comment
+text 20 480.25 13 49454fff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip

@@ -1,0 +1,8 @@
+id = "k8s"
+title = "K8S"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["k8s"]

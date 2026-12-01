@@ -1,0 +1,111 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Store
+hit 28 8 1224 22.95 0 text Store
+rrect 28 38.95 1224 27 8 1f222bff
+text 115.600006 44.95 15 acb2c2ff bold Discover
+hit 28 38.95 244.8 27 160 tab Discover
+text 356.05 44.95 15 acb2c2ff bold Installed
+hit 272.8 38.95 244.8 27 161 tab Installed
+text 596.5 44.95 15 acb2c2ff bold Publishers
+hit 517.6 38.95 244.8 27 162 tab Publishers
+text 850 44.95 15 acb2c2ff bold Settings
+hit 762.4 38.95 244.8 27 163 tab Settings
+rrect 1007.2 38.95 244.8 27 8 7ca4f6ff
+text 1107.85 44.95 15 000000ff bold Setup
+hit 1007.2 38.95 244.8 27 164 tab Setup
+rrect 28 73.95 1224 27 8 1f222bff
+rrect 28 73.95 408 27 8 7ca4f6ff
+text 197.2 79.95 15 000000ff bold Software
+hit 28 73.95 408 27 200 tab Software
+text 605.2 79.95 15 acb2c2ff bold Hardware
+hit 436 73.95 408 27 201 tab Hardware
+text 1013.2 79.95 15 acb2c2ff bold Services
+hit 844 73.95 408 27 202 tab Services
+clip 28 108.95 1224 583.05
+text 28 108.95 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+text 28 132.5 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for%20models
+text 28 156.05 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has%20no%20graphics%20card%20for%20it.%20An%20administrator%20can%20switch%20on%20Show%20all%20AI%20tools.
+rrect 28 179.6 176.9 24 8 1c1f28ff
+text 42.5 184.1 15 eaedf4ff bold Show%20all%20AI%20tools
+hit 28 179.6 176.9 24 2134 button Show%20all%20AI%20tools
+rrect 28 211.6 81.2 24 8 1c1f28ff
+text 42.5 216.1 15 eaedf4ff bold Search
+hit 28 211.6 81.2 24 2130 button Search
+rrect 113.2 211.6 107.299995 24 8 1c1f28ff
+text 127.7 216.1 15 eaedf4ff bold Show%3A%20All
+hit 113.2 211.6 107.299995 24 2131 button Show%3A%20All
+rrect 224.5 211.6 133.4 24 8 1c1f28ff
+text 239 216.1 15 eaedf4ff bold Section%3A%20All
+hit 224.5 211.6 133.4 24 2132 button Section%3A%20All
+text 28 253.59999 12 7ca4f6ff bold RUNTIMES
+rrect 28 271.8 333.5 24 8 1c1f28ff
+text 42.5 276.3 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Runtimes
+hit 28 271.8 333.5 24 2100 button Install%20what%20is%20missing%20in%20Runtimes
+text 28 303.8 14 eaedf4ff bold Python
+rrect 28 329.14996 6 6 3 74d6a0ff
+text 42 322.69998 14 acb2c2ff regular Installed
+text 28 341.59998 13 acb2c2ff regular The%20language%20of%20most%20data%20tools.
+text 28 359.14996 13 acb2c2ff regular about%2040%20MB
+rrect 28 382.69995 168.2 24 8 1c1f28ff
+text 42.5 387.19995 15 eaedf4ff bold Reinstall%20Python
+hit 28 382.69995 168.2 24 2000 button Reinstall%20Python
+rrect 200.2 382.69995 150.79999 24 8 1c1f28ff
+text 214.7 387.19995 15 eaedf4ff bold Details%20Python
+hit 200.2 382.69995 150.79999 24 2600 button Details%20Python
+rrect 355 382.69995 176.9 24 8 1c1f28ff
+text 369.5 387.19995 15 eaedf4ff bold Run%20the%20self-test
+hit 355 382.69995 176.9 24 2300 button Run%20the%20self-test
+rrect 535.9 382.69995 142.1 24 8 ff8080ff
+text 550.4 387.19995 15 000000ff bold Remove%20Python
+hit 535.9 382.69995 142.1 24 2200 button Remove%20Python
+text 28 424.69995 12 7ca4f6ff bold CLUSTER
+rrect 28 442.89996 324.8 24 8 1c1f28ff
+text 42.5 447.39996 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Cluster
+hit 28 442.89996 324.8 24 2101 button Install%20what%20is%20missing%20in%20Cluster
+text 28 474.89996 14 eaedf4ff bold k3s
+rrect 28 500.25 6 6 3 74d6a0ff
+text 42 493.8 14 acb2c2ff regular Stopped
+text 28 512.69995 13 acb2c2ff regular The%20managed%20development%20cluster.
+text 28 530.24994 13 acb2c2ff regular about%2080%20MB
+rrect 28 553.7999 107.299995 24 8 1c1f28ff
+text 42.5 558.2999 15 eaedf4ff bold Start%20k3s
+hit 28 553.7999 107.299995 24 2001 button Start%20k3s
+rrect 139.29999 553.7999 124.7 24 8 1c1f28ff
+text 153.79999 558.2999 15 eaedf4ff bold Details%20k3s
+hit 139.29999 553.7999 124.7 24 2601 button Details%20k3s
+rrect 268 553.7999 116 24 8 ff8080ff
+text 282.5 558.2999 15 000000ff bold Remove%20k3s
+hit 268 553.7999 116 24 2201 button Remove%20k3s
+text 28 595.7999 12 7ca4f6ff bold LOCAL%20MODELS
+rrect 28 613.99994 368.3 24 8 1c1f28ff
+text 42.5 618.49994 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Local%20models
+hit 28 613.99994 368.3 23.99997 2102 button Install%20what%20is%20missing%20in%20Local%20models
+text 28 645.99994 14 eaedf4ff bold Ollama
+rrect 28 671.35 6 6 3 74d6a0ff
+text 42 664.89996 14 acb2c2ff regular Installed
+text 28 683.8 13 acb2c2ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 28 701.35 13 acb2c2ff regular about%20900%20MB
+rrect 28 724.89996 124.7 24 8 1c1f28ff
+text 42.5 729.39996 15 eaedf4ff bold Open%20Ollama
+rrect 156.7 724.89996 150.79999 24 8 1c1f28ff
+text 171.2 729.39996 15 eaedf4ff bold Details%20Ollama
+rrect 311.5 724.89996 211.7 24 8 1c1f28ff
+text 326 729.39996 15 eaedf4ff bold Move%20into%20the%20cluster
+rrect 527.2 724.89996 194.29999 24 8 ff8080ff
+text 541.7 729.39996 15 000000ff bold Undo%20what%20it%20set%20up
+rrect 725.5 724.89996 142.1 24 8 ff8080ff
+text 740 729.39996 15 000000ff bold Remove%20Ollama
+text 28 766.89996 12 7ca4f6ff bold FIRMWARE
+rrect 28 785.1 333.5 24 8 1c1f28ff
+text 42.5 789.6 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Firmware
+text 28 817.1 14 eaedf4ff bold Realtek%20network%20firmware
+rrect 28 842.45 6 6 3 acb2c2ff
+text 42 836 14 acb2c2ff regular Not%20installed
+text 28 854.9 13 acb2c2ff regular Firmware%20for%20the%20Realtek%20network%20card%20of%20this%20machine.
+text 28 872.45 13 acb2c2ff regular about%203%20MB
+rrect 28 896 272.59998 24 8 1c1f28ff
+text 42.499992 900.5 15 eaedf4ff bold Read%20the%20licence%20and%20install
+rrect 304.59998 896 307.4 24 8 1c1f28ff
+text 319.09998 900.5 15 eaedf4ff bold Details%20Realtek%20network%20firmware
+endclip

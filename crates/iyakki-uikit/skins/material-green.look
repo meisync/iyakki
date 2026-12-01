@@ -1,0 +1,31 @@
+# Material green: the Material family in a light green flavour.
+[look]
+name = Material green
+
+[colours]
+base = light
+bg_top = #fcfdf6
+bg_bottom = #f1f5ea
+card = #eef2e6
+card_hover = #e7ecdf
+card_sel = #d7e8cd
+border = #c4c8bb
+accent = #2e6b1e
+text = #1a1c18
+muted = #44483d
+dim = #596053
+err = #ba1a1a
+ok = #1e6b2e
+panel = #e7ecdf
+field = #e3e8db
+well = #e0e4d8
+button = #d7e8cd
+button_hot = #c9dcbe
+
+[shape]
+shape = round
+edge = thin
+
+[effects]
+elevation = low
+chrome = material

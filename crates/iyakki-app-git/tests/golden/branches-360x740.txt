@@ -1,0 +1,36 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 116 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold New%20branch
+hit 79.8 8 116 24 76 button New%20branch
+rrect 199.8 8 81.2 24 8 1c1f28ff
+text 214.3 12.5 15 eaedf4ff bold Switch
+hit 199.8 8 81.2 24 77 button Switch
+rrect 12 36 194.29999 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 12 36 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 210.29999 36 89.899994 24 8 1c1f28ff
+text 224.79999 40.5 15 eaedf4ff bold Refresh
+hit 210.29999 36 89.899994 24 2 button Refresh
+text 12 68 14 eaedf4ff bold Branches%20of%20website
+rrect 12 93.6 336 24 6 11131aff
+outline 12 93.6 336 24 6 2 7ca4f6ff
+text 22 98.1 15 9ea5b7ff regular Search
+hit 12 93.6 336 24 16000 field Search
+rrect 12 123.6 336 48.45 8 2e3446ff
+hit 12 123.6 336 48.45 16008 item main
+outline 12 123.6 336 48.45 8 1 7ca4f6a0
+rrect 24 149.925 4 4.9 6 46e1ffff
+rrect 30 140.90085 4 13.924149 6 84b1e9ff
+rrect 36 147.59958 4 7.225425 6 c180d4ff
+rrect 42 141.50009 4 13.324911 6 ff50beff
+text 214.45 141.325 13 9ea5b7ff regular current%20%C2%B7%20default
+text 69 129.6 14 74d6a0ff bold main
+text 69 148.5 13 9ea5b7ff regular Work%20on%20main
+rrect 12 178.05 336 48.45 8 1f222bff
+hit 12 178.05 336 48.45 16009 item feature%2Fsearch
+text 69 184.05 14 eaedf4ff bold feature%2Fsearch
+text 69 202.95 13 9ea5b7ff regular Work%20on%20feature%2Fsearch

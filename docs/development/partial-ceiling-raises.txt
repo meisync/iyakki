@@ -1,0 +1,1001 @@
+# Rows that may raise the partial ceiling (docs/development/partial-ceiling.txt), one `F-ID reason` per line.
+# A new feature row that starts out partial, or a `done` row honestly demoted because a change needs a new manual test, is listed here with
+# its reason, and the ceiling is raised by the number of newly listed ids in the same commit. Never list a row to hide a gap.
+F-CHAT-02 2026-11-12 new row: the chat tools for desktop views, notifications, screen saver, apps access, keyboard, time and more (unit-tested, not yet tried by a model)
+F-NET-06 2026-11-12 demoted from done: the Wi-Fi row now names the Broadcom 4360 card without a driver (KI-094); to re-check on the Mac mini 2014
+F-CLI-08 2026-11-12 planned -> partial: terminal engine and pseudo-terminal session built and tested; the tile that draws it is still open
+F-BROW-94 2026-11-12 planned -> partial: streamed downloads and file uploads are built and tested on fakes; a real server and a screen look are still to do
+F-BROW-96 2026-11-12 planned -> partial: name/address fill and sign-in removal built and tested on fixture pages; real sites not tried
+F-BROW-97 2026-11-12 planned -> partial: text-only zoom and Ctrl+wheel built and tested; a real mouse and screen not tried
+F-FW-13 2026-11-12 new row: VPN networks count as the local network (built and tested on fakes; a live tunnel with the real kernel table not tried)
+F-FLOW-14 2026-11-12 planned -> partial: Thrift over HTTP JSON built and tested against a scripted host; no real Thrift server tried
+F-MEDIA-02 2026-11-12 planned -> partial: UPnP/DLNA protocol half built and tested; no socket, no player tried
+F-WEBSVC-06 2026-11-12 planned -> partial: api scope families and the per-computer store built and tested; sign-in with a paired key, enforcement and Settings still open
+F-MSG-07 2026-11-12 moved from planned: the inbound mirror, its tools and the background round are built and unit-tested against a fake homeserver; no real homeserver or model has used it and the m key on the Notifications page awaits a look on a screen
+F-FILE-06 2026-11-12 moved from planned: the Settings controls, cards and fingerprint copy are built and tested with a fake firewall; the screen was not looked at and the real firewall opening was not tried from the page
+F-BOOT-30 2026-11-12 planner and controller built and unit-tested; the recording, the Linux advisor and the shell call remain
+F-BOOT-31 2026-11-12 setting, plan and gate arithmetic built; the Settings switch, boot step and a real-machine run remain
+F-PKG-05 2026-11-12 checker and budget file built; the ceilings come from documents, not yet from measured build outputs, and idle RAM has no ceiling
+F-INST-13 2026-11-12 planner and save/verify side built on image files; the --bios option, the write step and a BIOS boot test remain
+F-LINAPP-13 2026-11-12 policy, rule set and commands built; the Linux step, the page switch and a chat tool remain
+F-SCRN-05 2026-11-12 slideshow, starfield and the start-now chord built; video keep-awake and multi-display backlight remain, and the screens need eyes
+F-TOK-04 2026-11-12 new row: live harness for tool use by a small model; one model measured, run is opt-in and not in the normal tests
+F-PDF-14 2026-11-12 new row: the native_pdf_output field and the offer rule are built and tested; no Settings control or chat tool sets the field yet
+F-TALES-22 2026-11-12 new row: Save PDF is built and layout-tested at the four sizes; the screen and a real viewer were not looked at
+F-STUDY-08 2026-11-12 new row: Export PDF buttons built and layout-tested; the screens were not looked at
+F-PDF-11 2026-11-12 planned -> partial: embedded DejaVu subsets for Greek, Cyrillic and symbols built and tested with the repo's reader and an independent font reader; no real PDF viewer has opened a file
+F-ASSIST-47 2026-11-12 new screen: Settings -> Assistant is tested at four sizes, by keys and clicks, but a person has not looked at it
+F-ASSIST-46 2026-11-12 new screen: the stall limits and the footer token rate are tested but not looked at on a screen
+F-EXTA-17 2026-11-12 new chip: hit-tested at four sizes, not looked at on a screen
+F-DATA-08 2026-11-12 new table drawing and button in the chat: tested at four sizes, not looked at on a screen
+F-PDF-12 2026-11-12 new chat-to-viewer hand-off: each link is tested, the whole path was not seen on a screen
+F-SHELL-60 2026-11-12 forms converted to the file picker are tested but not looked at on a screen; the other fields are split to F-SHELL-61
+F-ASSIST-48 2026-11-12 new form field in the IDE project settings: tested, not looked at on a screen
+F-SHELL-61 2026-11-12 Browse on five path boxes: hit-tested at four sizes, not looked at on a screen
+F-BROX-01 2026-11-12 planned -> partial: the Downloads list opens text, tables and media in their tiles (request tested; the tile hand-over is not driven end to end)
+F-BROX-02 2026-11-12 planned -> partial: start page thumbnails built and tested on fixture sites; not seen on a real screen
+F-FW-14 2026-11-12 planned -> partial: per-rule counters and sets for long address lists built and tested on the generator, evaluator and netlink bytes; loaded into a real kernel once in a private namespace without traffic; counting under real packets not seen
+F-IDE-25 2026-11-12 moved from planned: the embed facility and the docked preview are built and tested at four sizes with a made-up app and the real tile app; the look was not seen on a screen
+F-DEV-16 2026-11-12 planned -> partial: the real terminal for `iyakki dev shell --tty` (pty, window size, Ctrl+C) is built and tested on a macOS pty; the Linux pty run and the client loop against a paired device have not been run
+F-WEBSVC-07 2026-11-12 stale planned row corrected to partial: the flow and tile routes already existed and are tested; data import is split into F-WEBSVC-08 and waits for an owner decision
+F-DEV-16 2026-11-12 listed at the M17 merge (round2 raised the partial count without listing it): real pty terminal built and tested on macOS only; the Linux run and a paired client from a real terminal are not tried
+F-WEBSVC-07 2026-11-12 listed at the M17 merge (round2 raised the partial count without listing it): flow routes ran on a fake engine only and one tile test fails on the Mac
+F-BROW-28 2026-11-12 planned -> partial: element sizes, getComputedStyle, matchMedia, IntersectionObserver and ResizeObserver are built and tested on small offline pages (estimated layout, not compared with a real browser); position, floats and real fonts are not done
+F-BROW-99 2026-11-12 planned -> partial: the engine compile cache on hosts without /proc and the href/src memo are built and measured in a release build on a Mac mini; the cost of the page scripts themselves is unchanged
+F-DISP-13 2026-11-12 new row: a display whose mode list is wrong (a 4K monitor listed at 1080p after the first USB-C plug) is read again by itself and by Look again; fake sysfs tests only, hardware re-test open (KI-160)
+F-KBD-20 2026-11-12 new row: pointer speed for a mouse and a touchpad (unit and page tests; not tried on a real mouse)
+F-RADIO-13 2026-11-13 planned -> partial: the search box is built and unit-tested in the shell's test rig; not looked at on a real screen
+F-VOICE-42 2026-11-13 new row: voice backend seam, `voice_backends` tool and the spoken-approvals setting (fakes only; the running session is not moved onto the registry yet)
+F-ASSIST-52 2026-11-13 new row: Google Gemini as the chat and tool-calling provider (experimental, optional, off by default); built and tested with a fake transport only (KI-460)
+F-VOICE-41 2026-11-13 new row: Google Gemini speech-to-text (experimental, optional, off by default); built and tested with a fake transport only, no real key and no call to Google (KI-460)
+F-CORE-19 2026-11-13 hello deprecations, update side and compat report built with fakes; peers are paired computers only
+F-CORE-22 2026-11-13 C interface rules and symbol gate built; the shared library itself does not exist yet
+F-BROX-04 2026-11-13 planned -> partial: animated WebP was already decoded and shown; the row was never updated: now tested through a page
+F-BROX-11 2026-11-13 planned -> partial: Happy Eyeballs built; tested with injected connects and on the loopback, not on a network with a dead IPv6 route
+F-BROX-12 2026-11-13 planned -> partial: async/defer order and parallel script fetching built; tested with a fake web, not on a real site
+F-BROX-13 2026-11-13 planned -> partial: decoded-picture cache built; tested on the cache and through a page, not measured on a real page
+F-BROX-14 2026-11-13 planned -> partial: parsed-style cache built; tested for identical results, not measured on a real page
+F-BROX-05 2026-11-13 planned -> partial: the row text was out of date: clipping, mask, blur and text were already built; patterns and other filters are not
+F-BROX-06 2026-11-13 planned -> partial: inline svg built; tested on the model and a page, not seen on a screen
+F-PICT-01 2026-11-13 planned -> partial: most already built (srcset, picture, lazy, gif loops) plus inline svg today; svg patterns missing
+F-WEB-05 2026-11-13 planned -> partial: iyakki-edit built as a WebAssembly module with a C-style interface and driven by node; no editor page uses it yet (KI-732)
+F-WEB-50 2026-11-13 planned -> partial: the audit route is paged and the Cloud access page shows older entries; tested in the service harness and under node, not in a real browser (KI-730)
+F-WEB-51 2026-11-13 planned -> partial: run and flow-run events on the event stream and the pages that refresh from it; tested in the harness and under node, not in a real browser (KI-730)
+F-WEB-52 2026-11-13 planned -> partial: the Chat page over the Runs routes; tested under node, not in a real browser (KI-730)
+F-WEBSVC-09 2026-11-13 planned -> partial: run progress and flow-run status on the services event WebSocket
+F-WEBSVC-09 2026-11-13 planned -> partial: run progress and flow-run status on the service event WebSocket; tested in the harness
+F-WEBSVC-10 2026-11-13 planned -> partial: GET /metrics with a small set of numbers and JSON logs; tested in the harness (KI-731)
+F-BROX-07 2026-11-13 planned -> partial: PDF passwords (RC4 and AES-128) built and tested with system-made files; AES-256 not supported (KI-710)
+F-DOCTOR-03 2026-11-13 dev doctor endpoint, verb and doctor_report chat tool built; live path untested without a device
+F-CORE-23 2026-11-13 golden fixtures for three binary formats built; the other fixtures and findings F-5, F-9, F-10 are open (KI-720)
+F-CORE-20 2026-11-13 two-phase migration library and boot-confirm wiring built; no real migration uses it yet
+F-CORE-24 2026-11-13 wizard engine state machine built; screen, chat tool and install hook not built (KI-721)
+F-BROX-10 2026-11-13 planned -> partial: HTTP/2 core (HPACK, framing, flow control) built and tested against the RFC examples; not connected to the browser's client (KI-712)
+F-BROW-98 2026-11-13 planned -> partial: mixed-content blocking for scripts and style sheets built; certificate view and known-bad list not (KI-713)
+F-CORE-25 2026-11-13 snapshot and migration runner with rollback built; WASM migrators, automatic snapshot before an update and chat tool not built (KI-722)
+F-UPD-01 2026-11-13 signed update bundle reader built; channel, official key, command and chat tool not built (KI-723)
+F-SDK-15 2026-11-13 dash and flows engine backends built; k3s namespace not built (KI-724)
+F-WEB-57 2026-11-13 planned -> partial: a tile call that asks first waits for the person's own click through the approvals routes; tested in the harness (KI-733)
+F-DASH-19 2026-11-13 planned -> partial: S3-compatible object storage as a DASH source with SigV4 signing; tested against the AWS examples and a fake server (KI-734)
+F-FLOW-16 2026-11-13 planned -> partial: run a flow on another IYAKKI through its web service (client library); tested against the real routes in one process (KI-735)
+F-FILE-14 2026-11-13 planned -> partial: ECDSA P-384 login keys for the SSH server, tried with a real OpenSSH client; RSA host key and P-521 not done (KI-736)
+F-VAULT-07 2026-11-13 planned -> partial: timed checkpoint of protected browser data built and tested with fake files and a fake clock; not tried with a real WPE profile
+F-VAULT-08 2026-11-13 planned -> partial: sealing at the lock screen built and tested on the module; the lock screen wiring is not driven by a shell test (KI-742)
+F-VAULT-09 2026-11-13 planned -> partial: never-keep and clear-on-exit built for site data; cookies are all or nothing (KI-740); fake files only
+F-VAULT-10 2026-11-13 planned -> partial: the reader browser data file inside the sealed profile, tested with fake files
+F-VOICE-36 2026-11-13 planned -> partial: echo canceller built and tested on synthetic signals; not in the audio path (KI-743)
+F-VOICE-37 2026-11-13 planned -> partial: finished work is spoken later through the waker, tested with fake ports; the live waker was compiled, not run
+F-VOICE-39 2026-11-13 planned -> partial: top-bar microphone glyph, tested as slot logic; not looked at on a screen
+F-VOICE-40 2026-11-13 planned -> partial: spoken turns are marked in the Voice conversation thread (text mark); unit-tested
+F-CORE-21 2026-11-13 rollback harness written, never run (KI-750)
+F-CORE-18 2026-11-13 contract 0.2 with base64 chunks built; pushed events not built (KI-751)
+F-BROX-08 2026-11-13 planned -> partial: PDF form fields filled in the viewer and the assistant and written as an incremental update; radio buttons, signatures, multi-line wrapping not done (KI-715)
+F-BJS-01 2026-11-13 planned -> partial: LivePage::interact (click, input, check, navigation after a click) built and tested at crate level; the browser does not use it yet (KI-716)
+F-SHARE-07 2026-11-13 planned -> partial: IPv6 loopback listener and IPv6 bind addresses for shares; HTTPS, .local, tool not done (KI-760)
+F-K8S-26 2026-11-13 planned -> partial: custom resource instances at the data layer against a fake kubectl; no tile page (KI-761)
+F-WEB-55 2026-11-13 planned -> partial: the Runs page as a wasm32 tile reading the person's runs through a read-only service domain; tested in the sandbox and the routes (KI-762)
+F-FLOW-16 2026-11-13 Impl 30 -> 60 (no new partial row): the remote_flow node, saved machines and chat tools
+F-WEBSVC-11 2026-11-13 planned -> partial: accounts moved into their own crate; no headless feature yet (KI-763)
+F-K3S-30 2026-11-13 Podman clock-step and certificate restart built, fake runner only
+F-LINAPP-16 2026-11-13 sandbox root to image library built; no command or tool yet, not run on a cluster (KI-781)
+F-RAG-14 2026-11-13 planned -> partial: second step that orders found passages (lexical and Lemonade reranker); fake server only
+F-RAG-15 2026-11-13 planned -> partial: Graph RAG with plain-rule name extraction; English-shaped (KI-745)
+F-RAG-16 2026-11-13 planned -> partial: single web pages kept as documents; fake page source
+F-PDF-08 2026-11-13 planned -> partial: reading order merged earlier, text from Identity-H TrueType fonts without ToUnicode now read; other font kinds not (KI-747)
+F-CAM-18 2026-11-13 planned -> partial: vision summary of a single motion event after opt-in; fake model only (KI-770)
+F-KBD-08 2026-11-13 planned -> partial: DDC/CI messages and rules against a fake monitor; no real bus (KI-748)
+F-NET-27 2026-11-13 planned -> partial: play, pause, stop and volume keys of a phone act on the player and volume; not tried on a phone (KI-771)
+F-GPU-02 2026-11-13 ROCm verdict, AMD plugin manifest and smoke pod built; no card, no pinned images, no Quick install entry (KI-782)
+F-WASM-12 2026-11-13 planned -> partial: picture table and both renderers built and equal in real Chrome; bundle manifest loader and service hand-over not built (KI-790)
+F-WEB-56 2026-11-13 planned -> partial: a read-only Settings overview as a wasm32 tile; tested in the sandbox and the routes (KI-764)
+F-WEB-54 2026-11-13 planned -> partial: a scratch editor as a wasm32 tile on iyakki-edit; no files (KI-765)
+F-WEB-53 2026-11-13 planned -> partial: one-conversation Chat as a wasm32 tile through chat.send and runs.get (KI-766)
+F-SHELL-62 2026-11-13 planned -> partial: theme files with readability rules, per-person choice and chat tools; no Settings listing and no live preview (KI-749); tested with temp files
+F-VAULT-11 2026-11-13 planned -> partial: the sealed browser data moves by export and import (chat tools, asks) with a one-session claim for the move; key not moved, running sessions do not hold the claim (KI-772); temp-folder tests
+F-BROW-33 2026-11-13 planned -> partial: the per-release site list and the script that runs it in the full engine are written and their specs parse; never run on the real sites; usability needs accounts (KI-791)
+F-IDE-25 2026-11-13 planned -> partial: the docked Preview was already built and tested (5 tests pass); never looked at on a screen
+F-VOICE-38 2026-11-13 planned -> partial: audio paths checked, whole loop over the page microphone tested with fakes (KI-810)
+F-ARCH-05 2026-11-13 planned -> partial: Os trait, LocalOs and AppCx.os built; no tile uses them yet (KI-812)
+F-BROX-15 2026-11-13 planned -> partial: speed report tool and the first fix (frame buffers share the parsed fonts); style and layout speed not changed (KI-840)
+F-WEBSVC-12 2026-11-13 planned -> partial: the flows-runner profile (sign-in and the person's flows) over the headless binary; tested in the harness and by script (KI-821)
+F-CHECKUP-04 2026-11-13 planned -> partial: GPU and USB steps built and tested on made-up machines; wording not judged on a real machine (KI-850)
+F-LINAPP-15 2026-11-13 planned -> partial: build job generator, packer, digest reader, image app writer and the image_build tool, with a fake cluster; no builder image, never run on a cluster (KI-851)
+F-CORE-26 2026-11-13 planned -> partial: the update-check badge text for needs-a-newer-IYAKKI built; the member kinds and the broker enforcement are open (KI-728)
+F-ARCH-06 2026-11-13 planned -> partial: Audio trait, Os::audio, disks and net, Fake and Local implementations; no tile moved (KI-852)
+F-DEVMODE-08 2026-11-13 reopened 2026-11-13 by owner decision: built by iyakki dev scan (F-NAME-04)
+F-LINAPP-12 2026-11-13 reopened 2026-11-13 by owner decision: the open gaps in its notes are real
+F-LINAPP-14 2026-11-13 reopened 2026-11-13 by owner decision: the pod fallback is not finished
+F-EDIT-17 2026-11-13 planned -> partial: iyakki-ui removed and iyakki-gui on iyakki-edit; the editor window compiles but was never started (Manual needed)
+F-SND-12 2026-11-13 planned -> partial: the media player's sound goes through the mixer when it is on, tested with a fake ffmpeg and sink; not run on a Linux sound card
+F-LOOK-01 2026-11-15 new partial row: Look stage 1+2 data and format written and tested; shell wiring, drawing, Settings page, chat tools and store packages not done
+F-LOOK-02 2026-11-15 new partial row: Look stage 1+2 data and format written and tested; shell wiring, drawing, Settings page, chat tools and store packages not done
+F-LOOK-03 2026-11-15 new partial row: Look stage 1+2 data and format written and tested; shell wiring, drawing, Settings page, chat tools and store packages not done
+F-LOOK-04 2026-11-15 new partial row: Look stage 1+2 data and format written and tested; shell wiring, drawing, Settings page, chat tools and store packages not done
+F-LOOK-05 2026-11-15 new partial row: Look stage 1+2 data and format written and tested; shell wiring, drawing, Settings page, chat tools and store packages not done
+F-GEMVOICE-01 2026-11-15 new row: Gemini voice slice 1 (fake server only; EXPERIMENTAL)
+F-GEMVOICE-02 2026-11-15 new row: Gemini voice slice 1 (fake server only; EXPERIMENTAL)
+F-GEMVOICE-03 2026-11-15 new row: Gemini voice slice 1 (fake server only; EXPERIMENTAL)
+F-GEMVOICE-04 2026-11-15 new row: Gemini voice slice 1 (fake server only; EXPERIMENTAL)
+F-GEMVOICE-05 2026-11-15 new row: Gemini voice slice 1 (fake server only; EXPERIMENTAL)
+F-GEMVOICE-06 2026-11-15 new row: Gemini voice slice 1 (fake server only; EXPERIMENTAL)
+F-ROUTER-01 2026-11-15 new partial row: model router slice 1 (registry, plan, escalation, strategy plugin, chat tools) written and tested on fake models only; no real model run, no core API or capability, no Settings page, not wired into the chat chain
+F-ROUTER-02 2026-11-15 new partial row: model router slice 1 (registry, plan, escalation, strategy plugin, chat tools) written and tested on fake models only; no real model run, no core API or capability, no Settings page, not wired into the chat chain
+F-ROUTER-04 2026-11-15 new partial row: model router slice 1 (registry, plan, escalation, strategy plugin, chat tools) written and tested on fake models only; no real model run, no core API or capability, no Settings page, not wired into the chat chain
+F-ROUTER-05 2026-11-15 new partial row: model router slice 1 (registry, plan, escalation, strategy plugin, chat tools) written and tested on fake models only; no real model run, no core API or capability, no Settings page, not wired into the chat chain
+F-ROUTER-06 2026-11-15 new partial row: model router slice 1 (registry, plan, escalation, strategy plugin, chat tools) written and tested on fake models only; no real model run, no core API or capability, no Settings page, not wired into the chat chain
+F-ROUTER-07 2026-11-15 new partial row: model router slice 1 (registry, plan, escalation, strategy plugin, chat tools) written and tested on fake models only; no real model run, no core API or capability, no Settings page, not wired into the chat chain
+F-GEMVOICE-07 2026-11-15 planned -> partial: tool calls through the chat wrappers, fake server only (EXPERIMENTAL)
+F-GEMVOICE-09 2026-11-15 new row: wake phrase hand-off engine, fake spotter only (EXPERIMENTAL)
+F-GEMVOICE-10 2026-11-15 new row: Gemini voice slice 4 (fake sink and synthetic signals only; EXPERIMENTAL)
+F-GEMVOICE-11 2026-11-15 new row: Gemini voice slice 4 (fake sink and synthetic signals only; EXPERIMENTAL)
+F-GEMVOICE-12 2026-11-15 new row: Gemini voice slice 4 (fake sink and synthetic signals only; EXPERIMENTAL)
+F-GEMVOICE-13 2026-11-15 new row: Gemini voice shell side (fakes only; EXPERIMENTAL)
+F-GEMVOICE-14 2026-11-15 new row: Gemini voice shell side (fakes only; EXPERIMENTAL)
+F-LAUNCH-01 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-02 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-03 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-04 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-05 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-06 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-10 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-11 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-12 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-13 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-LAUNCH-14 2026-11-15 new partial row: the new home screen (launcher slices 1 to 3: pages, icons, dock, Look wiring, Appearance page; tested with fakes and renders, not seen on a real screen)
+F-MODELPICK-01 2026-11-15 new partial row: tested with fake screens and fake servers only, not seen on a real screen or against the real NVIDIA service
+F-MODELPICK-02 2026-11-15 new partial row: tested with fake screens and fake servers only, not seen on a real screen or against the real NVIDIA service
+F-NVIDIA-01 2026-11-15 new partial row: tested with fake screens and fake servers only, not seen on a real screen or against the real NVIDIA service
+F-NVIDIA-02 2026-11-15 new partial row: tested with fake screens and fake servers only, not seen on a real screen or against the real NVIDIA service
+F-BSHARE-01 2026-11-15 new partial row: proven with the real server binary in a real container, not yet on a k3s pod or from a second person's machine
+F-BSHARE-02 2026-11-15 new partial row: publish and fetch run against a real container and a local store; no second person has fetched a build
+F-BSHARE-03 2026-11-15 new partial row: chat tools tested with a fake backend and a fake streamer only, not seen on a real screen
+F-BSHARE-04 2026-11-15 new partial row: manifests accepted by the real k3s API but no pod could stay running (node disk-pressure from a 97% full disk)
+F-DEV-17 2026-11-15 new partial row: device UI test runner (unit tests and one real Lenovo run; the QEMU pairing path needs tesseract and was not run)
+F-DEV-18 2026-11-15 new partial row: why no other computer is seen on a one-cable link and the replug watch (not finished: last form never compiled; earlier form passed on fakes; not run on a device)
+F-SPLIT-01 2026-11-15 new partial row: the ui layer rules and the layer test are built; the program iyakki-ui does not exist yet and nothing ran on a device
+F-SPLIT-02 2026-11-15 new partial row: pack building is tested; the send/apply path and a device run are not
+F-SDK-17 2026-11-15 new partial row: UI SDK proof slice, tested with fakes and in memory only, not seen on a real screen or in a browser
+F-SDK-18 2026-11-15 new partial row: UI SDK proof slice, tested with fakes and in memory only, not seen on a real screen or in a browser
+F-SDK-19 2026-11-15 new partial row: UI SDK proof slice, tested with fakes and in memory only, not seen on a real screen or in a browser
+F-KBD-21 2026-11-15 new partial row: Home swipe tested with fake event streams only, not tried on a real trackpad or touch screen
+F-SPLIT-03 2026-11-15 row was planned, now partial: inventory, ratchet, Core handle and the mixer slice are built; the process cut is not
+F-DEVMODE-19 2026-11-15 new partial row: alpha.5 developer-mode pairing work, tested with fakes only, not tried on a real device
+F-DEVMODE-20 2026-11-15 new partial row: alpha.5 developer-mode pairing work, tested with fakes only, not tried on a real device
+F-DEVMODE-21 2026-11-15 new partial row: alpha.5 developer-mode pairing work, tested with fakes only, not tried on a real device
+F-DEVMODE-22 2026-11-15 new partial row: alpha.5 developer-mode pairing work, tested with fakes only, not tried on a real device
+F-SPLIT-05 2026-11-15 new partial row: layer decision and loop script tested; the push to a device is not run
+F-SPLIT-06 2026-11-15 new partial row: live restart module tested with fakes and one real exec; not wired into PID 1 and not run on any device
+F-INST-26 2026-11-15 planned row now built to a refuse-and-name decision, tested on an sfdisk-made table; not tried on a real disk
+F-INST-27 2026-11-15 planned row now a command line shrink tested on image files with the real tools; no window page or chat tool yet (F-INST-30)
+F-STORE-06 2026-11-15 planned row found already built (SquashFS root with an overlay, run in QEMU today); real firmware not tried
+F-BOOT-14 2026-11-15 planned row found already built as the lean boot (first stage plus root.sfs), run in QEMU today; real firmware gain not measured
+F-BOOT-15 2026-11-15 planned row found already built (critical and late boot split), unit tested; the order is not timed on a real machine
+F-UPG-07 2026-11-15 planned row now has the generic earlier-release checks and the capture script; the beta fixture itself does not exist yet
+F-DEV-19 2026-11-15 row left planned: the two chat tools are written (Impl 100) and tested with the fake link environment only, not run on a device
+F-SDK-20 2026-11-15 row left planned: the JavaScript renderer is written and run in a real Chrome against the real preview server; no phone, no person watching
+F-SDK-21 2026-11-15 row left planned: iyakki new-app is written and a generated app was built and tested with real cargo; the rest of the old row is F-SDK-23
+F-SPLIT-04 2026-11-15 row left planned: the client crate, the line transport, the reference server and the sample UI process are written and run over real sockets against a fake machine; the real core does not serve it yet (F-SPLIT-07)
+F-FLEET-01 2026-11-15 new partial row: fleet core slice built and tested on loopback and fakes; no two real computers and no screen yet
+F-FLEET-02 2026-11-15 new partial row: fleet core slice built and tested on loopback and fakes; no two real computers and no screen yet
+F-FLEET-07 2026-11-15 new partial row: fleet core slice built and tested on loopback and fakes; no two real computers and no screen yet
+F-FLEET-09 2026-11-15 new partial row: fleet core slice built and tested on loopback and fakes; no two real computers and no screen yet
+F-WASM-13 2026-11-15 row left partial: the font table is built and both renderers draw the same pixels in node and in a real Chrome; nobody has looked at the text on a screen or a phone
+F-WASM-06 2026-11-15 row left partial: shared-page snapshots and the measured fork budget are built and run on real Wasmtime sessions; the copy-on-write goal is the new planned row F-WASM-14
+F-ARCH-07 2026-11-15 row left partial: the sysinfo module moved into iyakki-core-local with its tests and every contract gate green; the rest of the extraction (about 500 agent reads, the shell, 44 tile lines) is not started
+F-SDK-14 2026-11-15 row left partial: the Markdown viewer exists as an SDK app tested in the harness; it is not a registered tile and markdown.view is not wired to it
+F-NET-26 2026-11-15 planned row now partial: A2DP source stream, real L2CAP sender and chat tools built; tested against our own sink and an independent SBC decoder, no real headphones tried
+F-RADIO-11 2026-11-15 planned row now partial: in-house Ogg Vorbis decoder and helper built and checked against ffmpeg's decode; Opus, the image install and a real speaker are not done
+F-PDF-09 2026-11-15 planned row now partial: in-house OCR built and measured on rendered and Ghostscript/ImageMagick pages; Latin script only, no real scanner pages
+F-BROX-09 2026-11-15 planned row now partial: the PDF viewer reads scanned pages with the in-house OCR; tested in the viewer harness, no device screen
+F-A11Y-06 2026-11-15 planned row now built as a vertical slice (ABI 2 Access operation into the toolkit tree, fakes only); Browser page nodes, guest SDK helper, web UI list and store lint remain
+F-CORE-17 2026-11-15 planned row now built against an in-memory relay (envelope, sealing, replay, expiry, switches, first-contact question); the owner-run relay and the network loop remain
+F-LAUNCH-07 2026-11-15 planned row became partial: code complete, pixel-checked in the real renderer, not seen on a real screen (Manual needed)
+F-LAUNCH-08 2026-11-15 planned row became partial: widget board written and tested on a fake core and fake machine, not seen on a real screen or touched (Manual needed); Impl 90
+F-LAUNCH-09 2026-11-15 planned row became partial: seven apps named through the core, one through App::status, the rest not done (Impl 60)
+F-SHELL-42 2026-11-15 planned row became partial: two font families chosen per person, tested with the real fonts and renderer, not seen on a real screen (Manual needed)
+F-SHELL-63 2026-11-15 planned row became partial: hand-picked Light colours checked by arithmetic on every colour in the source, not seen on a real screen (Manual needed)
+F-DISP-14 2026-11-15 planned row became partial: single-screen resolution tested on the fake card and made-up connectors only; the real KMS backend has never run (Impl 60)
+F-PDF-15 2026-11-16 planned row now partial: shaped and right-to-left PDF text written and checked with Ghostscript, pdffonts and pdftotext; no person has looked at a page in a real viewer
+F-DRIVERS-14 2026-11-16 planned row now partial: fan controller written and tested on a fake sysfs tree; no init service and no Mac run
+F-PKG-11 2026-11-16 planned row now partial: module split, optional-pack manifest and gzip writer tested (real gzip); no kernel option, build step or image
+F-APPSTORE-13 2026-11-16 planned row now partial: checkout address, licence receipt and refund path with chat tools tested with generated keys; Buy button and provider return not wired
+F-APPSTORE-14 2026-11-16 planned row now partial: root-key line and hosted-catalog audits tested with generated test roots; the real key, hosting and review are the owner's
+F-FLEET-03 2026-11-16 planned row built to 80/50 and left partial: an accepted task runs as a real task manager task and was proven on real loopback hubs and git with a scripted runner; the per-member memory cap, the Tasks tab view of a received task and a real two-computer run are open
+F-FLEET-04 2026-11-16 planned row built to 70/50 and left partial: the shared Context and the lost-member requeue are proven on real hubs and notes files; the rows-with-members drawing on the IDE Board and automatic requeue are not built
+F-FLEET-05 2026-11-16 planned row built to 80/50 and left partial: the Git bundle hand-back is proven with real git and loopback hubs; agent-typed questions and resuming a half-sent bundle are not built
+F-FLEET-06 2026-11-16 planned row built to 80/50 and left partial: the integration branch with ordering, conflicts and failing tests is proven with real git; follow-up tasks cannot yet start from the integration branch on a worker
+F-ROUTER-03 2026-11-16 planned row built to 70/30 and left partial: photo and sound requests are proven with fake models and fake senses only; the microphone has no path to the router and the camera adapter was never run on a camera
+F-ROUTER-08 2026-11-16 planned row built to 70/50 and left partial: a router step goes to the fitting fleet member in a three-hub loopback test with a scripted runner; the strategy plugin does not yet see the members and no two real computers ran it
+F-SPLIT-07 2026-11-16 planned row now partial: the real core serves the UI-client transport on a unix socket behind an off-by-default switch; no supervised UI program, pushed events or pairing yet
+F-WASM-14 2026-11-16 planned row now partial: copy-on-write image and fork measured at a constant 41 us; image making copies, snapshot/restore and branches still copy
+F-NET-28 2026-11-16 planned row now partial: the mixer's output routes into the A2DP stream with a recording fake sender; no Settings entry, no real headphones
+F-RADIO-14 2026-11-16 planned row now partial: build scripts install the audio helper (script-tested); no image built or boot-tested
+F-RADIO-15 2026-11-16 planned row now partial: Opus container, packet layer and range decoder checked against ffmpeg-made files; CELT and SILK decoders not written
+F-INST-30 2026-11-16 planned row now partial: chat tools plan and shrink with approvals, proven with the real tools on an image file; no window or boot pages
+F-INBOX-09 2026-11-16 planned row now partial: Web Push sender/receiver crypto proven with the RFC 8291 vector and OpenSSL; no page side, no real push service
+F-BROX-03 2026-11-16 planned row now partial: passkey authenticator proven against Chrome's virtual authenticator and OpenSSL; no page-facing navigator.credentials
+F-MSG-08 2026-11-16 planned row now partial: Olm and Megolm and the add-on's receive path checked against a second implementation; key query, claim and send not built
+F-SDK-22 2026-11-16 planned row now partial: the client WASM module draws the display list shapes, tree and input lines (real Chrome, real module); text is drawn by the page, not the module
+F-SDK-23 2026-11-16 planned row now partial: an SDK app builds as a real WASM tile and runs in the tile host against a scripted core; no device, no real core behind it
+F-FLEET-08 2026-11-16 planned row now partial: fleet members at an explicit tls:// address over real TLS on loopback with the pinned certificate; no second machine, no Settings switch, no relay
+F-VPN-05 2026-11-16 planned row now partial: init starts the privileged VPN helper as a supervised child (real child process test); session without root, roaming and hardware still open
+F-FW-10 2026-11-16 planned row now partial: outgoing and forwarding rule generator and checks, accepted by real nft -c in a private namespace; applying, tile and page not built
+F-SDK-16 2026-11-16 planned row now partial: listen backend over capture and recogniser traits tested through the real bridge with fakes; real microphone and engine, and the payment decision, open
+F-DEVMODE-23 2026-11-16 new partial row: keep the restart grant until switched off (unit tests only; no device run)
+F-WEBSVC-13 2026-11-16 planned row now partial: api:metrics scope for paired computers built and tested through the real routes; no device or Prometheus run
+F-WEBSVC-14 2026-11-16 planned row now partial: CLI follow of the event socket built and tested over real TLS in the harness; data-import and tile events not sent
+F-A11Y-07 2026-11-16 planned row now partial: braille translation, panning and routing written with unit tests; no display driver
+F-WEB-58 2026-11-16 planned row now partial: clipboard service domain and Ctrl+C/X/V in the Web Edit tile; browser clipboard bridge not built
+F-WEBSVC-08 2026-11-16 planned row now partial: data imports on the cloud profile wait for an approval from another sign-in, tested through the real routes on fakes; not run on a cloud machine
+F-BSHARE-05 2026-11-16 planned row now partial: promote dev to beta and per-person read tokens, 38 script checks against a local store; HTTPS, device fetch, base-aware packs, aarch64 not built
+F-BOOT-04 2026-11-16 planned row now partial: the broker rules as code with fakes; not wired into boot and not run on hardware
+F-AI-02 2026-11-16 planned row now partial: live checks for OpenAI, Claude and Gemini written as ignored tests; not run, no API keys
+F-PKG-07 2026-11-16 planned row now partial: Windows disk list, system-disk refusal and raw-write order tested on Linux with a fake; no Windows system calls
+F-FLEET-11 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-FLEET-13 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-FLEET-12 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-FLEET-16 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-FLEET-17 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-FLEET-15 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-BROX-19 2026-11-16 planned row now partial: web-font widths and kerning (TrueType/OpenType) in the box estimate, tested with a made font and a page; WOFF/WOFF2 not read
+F-LAUNCH-17 2026-11-16 new status: planned row built, Impl 100, Test 50, Manual needed (not yet seen on a real screen)
+F-LAUNCH-18 2026-11-16 new status: planned row built, Impl 100, Test 50, Manual needed (not yet seen on a real screen)
+F-LAUNCH-19 2026-11-16 new status: planned row built (volume item), Impl 100, Test 50, Manual needed
+F-LAUNCH-16 2026-11-16 new status: planned row built (scroll and edge resize), Impl 100, Test 50, Manual needed (touch and wheel not tried)
+F-LINAPP-17 2026-11-16 new status: planned row built, Impl 100, Test 50, Manual needed (live Ubuntu server and key rotation not tried)
+F-SDK-24 2026-11-16 new status: planned row partly built (dock calls through chat tools), Impl 100, Test 30; glue not run by a real tile in a browser
+F-PKG-08 2026-11-16 blocked row now partial: the writer window's state machine and view model tested without a screen; no renderer, no real write from the window
+F-VOICE-43 2026-11-16 blocked row now partial: Alexa Voice Service protocol logic tested against a fake service; no client id, no HTTP/2 transport, no MP3 decoder
+F-INST-28 2026-11-16 blocked row now partial: aarch64 install template layout and marker written and checked with sgdisk; genimage never run, planner not aarch64-aware, nothing booted
+F-BROW-40 2026-11-16 blocked row now partial: browser engine package install logic tested against a fake store; not out of the base image, not published, not wired
+F-ROUTER-09 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-ROUTER-11 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-ROUTER-12 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-ROUTER-13 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-ROUTER-14 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-ROUTER-15 2026-11-16 planned row now partial: built in lane q-impl-core, fakes and loopback tests only
+F-CORE-27 2026-11-16 planned row now partial: planned row now partial: the shared library crate with the version and hello functions, its header script and gate rows; calls, events and the image loader not built
+F-CORE-28 2026-11-16 planned row now partial: planned row now partial: declarative app data migrations run by the real wizard environment, tested on temp folders and a fake store
+F-BROX-16 2026-11-16 planned row now partial: Developer tools console for the full engine through the helper's Script message, tested against the fake helper; Elements tab and real WebKit not done
+F-BROX-17 2026-11-16 planned row now partial: ClearCache helper message sent when the reader's cache is emptied, tested with the fake helper; the C handler is written but not compiled or run
+F-CLOUD-76 2026-11-16 blocked row now partial: the native tile connector's client half tested against the real cloud service on loopback TLS; shell side and a tenant pod open
+F-GEMVOICE-08 2026-11-16 blocked row now partial: language setting and token cost meter built and tested on the fake live server; the microphone and shell parts open
+F-BROX-18 2026-11-16 planned row now partial: video cap setting, chat tools and the MediaPolicy helper message with a fake-helper test; the C half waits for the video lane
+F-BROX-20 2026-11-16 planned row now partial: decoders choice and the same message; tenant setting and the helper side not built
+F-CORE-29 2026-11-16 planned row now partial: planned row now partial: live sessions and the radio decoder helper listed in the compat report
+F-CORE-33 2026-11-16 planned row now partial: planned row now partial: network client and outgoing loop proven over loopback HTTP; no real relay, no Settings row
+F-LAUNCH-21 2026-11-16 new status: planned row built, Impl 100, Test 50, Manual needed (the core's answer with a real waiting approval and a real screen not tried)
+F-LAUNCH-15 2026-11-16 new status: planned row built (picture from a file), Impl 100, Test 50, Manual needed (real screen; contrast over photographs not measured)
+F-SDK-25 2026-11-16 new status: planned row partly built (wallpaper port through chat tools), Impl 100, Test 30; glue not run by a real tile in a browser
+F-SHELL-65 2026-11-16 planned row now partial: resume of the signed-in person after a shell restart on a developer machine (owner answered yes); fakes and files only, no device run
+F-CORE-30 2026-11-16 planned row now partial: planned row now partial: the cross-process token lock only; the rest of the list not built
+F-CORE-32 2026-11-16 planned row now partial: planned row now partial: automatic declarative data move after an update; WASM migrators not built
+F-VOICE-44 2026-11-16 planned row now partial: planned row now partial: the mixer's whole output as the echo reference, synthetic fixture only
+F-WEB-59 2026-11-16 planned row now partial: assistant proposals and diffs in the Web Edit tile through the assist service domain, tested natively, in wasm and through the real routes; mouse review and selection context not built
+F-CLOUD-77 2026-11-16 planned row now partial: SSH tunnel and VPN peer targets for the local listener (route targets, flags, chat tool), tested with loopback upstreams; the device listener gets no VPN networks yet and nothing ran on a real tunnel or WireGuard
+F-LAUNCH-20 2026-11-16 new status: planned row built (bar buttons as a list, Look order), Impl 100, Test 50, Manual needed (real screen)
+F-SDK-33 2026-11-16 new status: planned row partly built (dock.status from a core source), Impl 100, Test 30; glue not run by a real tile in a browser
+F-SDK-26 2026-11-16 planned row now partial: drag and drop in the UI SDK host (SDK harness test only); display list operations split into a new planned row
+F-SDK-30 2026-11-16 planned row now partial: per-screen wallpaper and dock position kept through the core handle (files and fakes); the shell pane manager and the shell dock do not use them yet
+F-DISP-15 2026-11-16 planned row now partial: camera and media layout fixes found by the overflow sweep; the launcher at 800x480 and the media library page still overflow
+F-RAG-18 2026-11-16 planned row now partial: planned row now partial: recurring-term entities and a graph kept on disk; model-based extraction not built
+F-RAG-17 2026-11-16 planned row now partial: planned row now partial: refresh of kept pages by a tool call; no timer and no crawling
+F-CAM-21 2026-11-16 planned row now partial: planned row now partial: inbox notes carrying a thumbnail, drawn in the Inbox tile; fakes and test rig only
+F-GEMVOICE-16 2026-11-16 planned row now partial: planned row now partial: crossfaded early start of the next segment; fake sink and clock only
+F-CAM-19 2026-11-16 planned row now partial: planned row now partial: second copy of the recording ledger; shared camera connection and H.264 playback not built
+F-FLEET-14 2026-11-16 planned row now partial: planned row now partial: follow-up base shipped as a bundle; no Settings page for integration
+F-PDF-17 2026-11-16 planned row now partial: CCITT Group 3 and 4 fax pictures decoded and read by text recognition; JBIG2, JPEG 2000, accents and other scripts not built
+F-PDF-16 2026-11-16 planned row now partial: Thai word breaking, synthetic bold and shaped footer title built; rare scripts have no font
+F-SDK-60 2026-11-16 new partial row: embedded browser core facet and fake written; real session, agent adapter and hardware not done
+F-SDK-61 2026-11-16 new partial row: BrowserView and the sample browser pane written and run on fakes; not seen on a screen
+F-SDK-80 2026-11-16 planned row now partial: new row written with tests listed; real screen, browser and device runs not done
+F-SDK-81 2026-11-16 planned row now partial: new row written with tests listed; real screen, browser and device runs not done
+F-SDK-82 2026-11-16 planned row now partial: new row written with tests listed; real screen, browser and device runs not done
+F-SDK-83 2026-11-16 planned row now partial: new row written with tests listed; real screen, browser and device runs not done
+F-SDK-27 2026-11-16 planned row now partial: covered by the tests of F-SDK-21 and F-SDK-23 (owner rule: not deprecated)
+F-SDK-31 2026-11-16 planned row now partial: Markdown file list from the person's own home through the core (real folders and fakes; no screen)
+F-PDF-18 2026-11-16 planned row now partial: CFF Type1C built-in encodings read; CID-keyed CFF and table analysis not built; right-to-left lines read back in typed order
+F-LAUNCH-23 2026-11-16 new status: planned row built (bar off with handle and b key), Impl 100, Test 50, Manual needed (real screen and touch)
+F-SHELL-66 2026-11-16 new partial row: frame pieces kept between frames (28.7 to 7.4 ms on the build host); not measured on a Mac mini
+F-SDK-100 2026-11-16 new partial row: embeddable file browser (FilesView, Files facet, real and fake adapters); not seen on a real screen
+F-SDK-28 2026-11-16 planned row now partial: glyph atlas in the client engine module, tested natively and in real Chrome 154 (37 checks); no Firefox, Safari or person
+F-SDK-29 2026-11-16 planned row now partial: the served preview page uses the engine module (real Chrome run); the web UI and client pages do not
+F-SDK-161 2026-11-16 new partial row: facet for embedded camera views with a fake (unit tests, surface gate); contract socket and WASM tile are F-SDK-166
+F-SDK-162 2026-11-16 new partial row: camera views over the real hub and the loopback RTSP camera; no real camera, no PTZ source, shell sign not wired (F-SDK-165, F-SDK-167)
+F-SDK-140 2026-11-16 new partial row: embedded media facet, fake and home policy (Test 50, fake only)
+F-SDK-141 2026-11-16 new partial row: embedded player on the device, sound (Test 70 with a recording sink; Manual needed)
+F-SKIN-01 2026-11-16 new partial row: design tokens beyond colour (skin parts in the Look, Tokens in Metrics, widgets and two apps read only tokens); tested on the recording canvas, not seen on a screen
+F-SKIN-02 2026-11-16 new partial row: audit of hard-coded styling and the style-literal scan over widgets, ChatView, SAMPLE and the Markdown viewer; rough rule, Files/Browser/Terminal/Editor views not on this branch yet
+F-SKIN-03 2026-11-16 planned row now partial: shipped skins, validator, registry listing, per-person choice, live switch in the SDK host, cx.skin and the accent contrast fit; fonts in skins and the shell's own screens not done
+F-SDK-62 2026-11-16 planned row now partial: real embedded browser session written and run against a loopback server; not seen on a screen, full engine not embeddable
+F-SDK-63 2026-11-16 planned row now partial: device adapter written and run on the build host; account policy and audit sink not set by the shell, downloads not saved
+F-SDK-65 2026-11-16 planned row now partial: chat tools for the embedded browser switch run on the fake core; no Settings page control
+F-ROUTER-10 2026-11-16 planned row now partial: planned row now partial: parallel steps, tools for executors and the plan in the IDE's ROUTER panel; fake models and a fake provider server only, executors use free tools only
+F-VOICE-46 2026-11-16 planned row now partial: planned row now partial: chime, counters and the second check of the wake phrase; fakes only, never a real voice or engine
+F-GEMVOICE-15 2026-11-16 planned row now partial: planned row now partial: one account tool chain shared by the chat and the voice session; not tried in a live voice session
+F-CORE-31 2026-11-16 planned row now partial: planned row now partial: wake counters migrate through the two-phase library; temporary folders only, no installed schema-1 file exists yet
+F-SDK-164 2026-11-16 new partial row: the display list picture operation, tested natively and under node, not in a real browser
+F-SDK-160 2026-11-16 planned row now partial: CameraView widget with an in-memory port and a fake clock; no real screen or camera
+F-SDK-163 2026-11-16 planned row now partial: SAMPLE cameras tab over the in-memory and fake cores, not seen on a screen
+F-SDK-165 2026-11-16 planned row now partial: chat tools for the camera-views switch; no Settings row, shell sign not wired
+F-SKIN-04 2026-11-16 planned row now partial: font roles, cx.fonts, line height, letter spacing, tabular figures, per-script coverage; tested on the recording and pixel canvases
+F-SKIN-05 2026-11-16 planned row now partial: display list version 2 (textx, blur) in the Rust reader and writer, the pixel canvas, the engine and the browser renderer; browser harness not run
+F-SKIN-06 2026-11-16 planned row now partial: display_type tools and Settings keys for line height, letter spacing, tabular figures; tested on fakes
+F-SKIN-07 2026-11-16 planned row now partial: theming matrix tests (themes x size classes x text sizes x families) on the recording canvas
+F-SDK-102 2026-11-16 new partial row: embeddable terminal (TerminalView, Terminal facet with approvals through the core); not seen on a real screen
+F-SDK-104 2026-11-16 new partial row: embeddable text editor (EditorView over iyakki-edit, assistant hook as context and review); not seen on a real screen, not yet wired to the assistant component
+F-SDK-105 2026-11-16 new status: planned row built (editor assistant wiring), Impl 100, Test 50; not tried with a real model
+F-SDK-142 2026-11-16 planned row now partial: in-house FLAC decoder, Test 70 against ffmpeg on fixtures
+F-SDK-145 2026-11-16 planned row now partial: AudioView, Test 50 on the in-memory port, Manual needed
+F-SDK-146 2026-11-16 planned row now partial: SAMPLE Sound pane and the shell adapter, Test 50
+F-SDK-148 2026-11-16 new partial row: embedded media switch and chat tools, Test 50
+F-SDK-180 2026-11-16 new partial row: SDK developer guide and generated reference, Impl 100, Test 50
+F-SDK-181 2026-11-16 new partial row: tested recipes, Test 50 on fakes
+F-SDK-182 2026-11-16 new partial row: new-app improvements, Test 70
+F-SDK-183 2026-11-16 new partial row: SDK authoring skills, Test 50
+F-SDK-184 2026-11-16 new partial row: app-check, Test 50
+F-SDK-185 2026-11-16 new partial row: app-authoring benchmark, Test 50
+F-SDK-186 2026-11-16 new partial row: explaining failure messages, Test 70
+F-LAUNCH-24 2026-11-16 new status: planned row built (bar at the bottom, panels upward), Impl 100, Test 50, Manual needed (real screen)
+F-SDK-101 2026-11-16 new status: planned row built (file changes through the core with approvals), Impl 100, Test 50; not seen on a real screen
+F-SDK-106 2026-11-16 new partial row: tile home.list and home.read (read-only files in a WASM tile); not run by a real tile in a browser
+F-SDK-108 2026-11-16 new partial row: tile browser.* calls over the core's browser sessions; not run by a real tile in a browser
+F-SDK-143 2026-11-16 planned row now partial: Motion-JPEG in AVI video path, Test 70; other codecs missing
+F-SDK-144 2026-11-16 planned row now partial: internet addresses through the host policy, Test 70 on loopback
+F-SDK-147 2026-11-16 planned row now partial: media pictures through the camera lane image operation, Test 30
+F-SDK-149 2026-11-16 planned row now partial: MediaView, Test 50 on the in-memory port
+F-REL-11 2026-11-15 new partial row: layered tests and stamps, tested with fake trees and a fake cargo only, no end-to-end gate run yet
+F-SPLIT-08 2026-11-16 planned row now partial: the dev loop subcommand is written and tested with injected steps; not run against a device
+F-SDK-187 2026-11-16 new partial row: barcode encoders and BarcodeView, Test 70
+F-DEVMODE-30 2026-11-16 new partial row: trusted dev computer and Patches without asking, tested on a temporary folder only, not run on a device
+F-DEVMODE-31 2026-11-16 new partial row: chat tools of the trusted-computer switch, unit-tested only, not tried with a model
+F-DEVMODE-32 2026-11-16 new partial row: why Restarts without asking went off and the fixes, the Lenovo not re-tried yet
+F-SDK-188 2026-11-17 new partial row: app events engine and catalogue, Impl 100, Test 50
+F-SDK-189 2026-11-17 new partial row: AppEvents facet and its fake, Impl 100, Test 50
+F-SDK-190 2026-11-17 new partial row: local app events store and AgentCore wiring, Impl 90, Test 30
+F-SDK-191 2026-11-17 new partial row: SDK EventsPort, MemEvents and EventRouter, Impl 100, Test 50
+F-SDK-192 2026-11-17 new partial row: Settings page App events, Impl 100, Test 50
+F-SDK-193 2026-11-17 new partial row: chat tools app_events_*, Impl 100, Test 50
+F-SDK-194 2026-11-17 new partial row: SDK sample Events pane, adapter, recipe and app-check rules, Impl 100, Test 50
+F-SDK-195 2026-11-17 re-split from a planned row into a partial row: app event source connectivity, Impl 100, Test 50
+F-SDK-196 2026-11-17 re-split from a planned row into a partial row: sessions and vault, Impl 100, Test 50
+F-SDK-198 2026-11-17 re-split from a planned row into a partial row: display, accessibility and clock, Impl 100, Test 50
+F-SDK-199 2026-11-17 re-split from a planned row into a partial row: settings, flows, apps, updates, Impl 100, Test 50
+F-SDK-200 2026-11-17 re-split from a planned row into a partial row: files.changed with the file policy, Impl 100, Test 50
+F-SDK-201 2026-11-17 re-split from a planned row into a partial row: core-bound event actions, Impl 100, Test 50
+F-SDK-197 2026-11-17 re-split from a planned row into a partial row: devices, volumes and the scheduled backup, Impl 100, Test 50
+F-SDK-210 2026-11-17 new partial row: power, memory, heat, inbox and VPN event sources, Impl 100, Test 50
+F-SDK-212 2026-11-17 new partial row: app foreground and background events, Impl 100, Test 50
+F-SDK-213 2026-11-17 new partial row: app.permissions event, Impl 100, Test 50
+F-SDK-214 2026-11-17 new partial row: SDK side of app.permissions, Impl 100, Test 50
+F-SDK-215 2026-11-17 new partial row: sources of app.permissions, Impl 100, Test 50
+F-SDK-216 2026-11-17 new partial row: chat tool app_permissions_status, Impl 100, Test 50
+F-SDK-218 2026-11-18 new partial row: the person takes a permission away from an app, Impl 100, Test 50
+F-SDK-204 2026-11-18 planned row started (now partial): further app event sources, Impl 60, Test 30
+F-SDK-205 2026-11-18 planned row started (now partial): further app event sources, Impl 40, Test 30
+F-SDK-206 2026-11-18 planned row started (now partial): further app event sources, Impl 70, Test 30
+F-SDK-207 2026-11-18 planned row started (now partial): further app event sources, Impl 50, Test 30
+F-SDK-211 2026-11-18 planned row started (now partial): further app event sources, Impl 80, Test 30
+F-SDK-167 2026-11-18 planned row started (now partial): ONVIF PTZ, Impl 90, Test 50
+F-SDK-217 2026-11-18 planned row started (now partial): app.permissions pulled sources, Impl 55, Test 30
+F-BROW-100 2026-11-18 planned row now partial: code written (site_apps), Impl 85, Test 30
+F-BROW-101 2026-11-18 planned row now partial: protected-video message and detection written, Impl 60, Test 30
+F-VOICE-04 2026-11-18 planned row now partial: verification-only, code written elsewhere, Impl 100, Test 0
+F-VOICE-20 2026-11-18 planned row now partial: verification-only, code written elsewhere, Impl 100, Test 0
+F-VOICE-24 2026-11-18 planned row now partial: verification-only, code written elsewhere, Impl 100, Test 0
+F-BROW-64 2026-11-18 planned row now partial: code written under F-BROW-62/80, real playback open, Impl 100, Test 50
+F-SDK-208 2026-11-18 planned row re-rated (now partial): the core timer thread exists, Impl 60, Test 50
+F-SDK-103 2026-11-18 planned row now partial: the whole-session terminal on a pseudo-terminal is written, vi, top and ssh not run, Impl 100, Test 50
+F-SDK-107 2026-11-18 planned row now partial: home.change with the answer taken in the page is written, no real tile run, Impl 100, Test 50
+F-SDK-32 2026-11-18 planned row now partial: the per-app k3s namespace backend is written, no real cluster run, Impl 100, Test 50
+F-SDK-202 2026-11-18 planned row now partial: app events to WASM tiles (ABI 3) and client devices (contract 0.3) written, no real tile or client run, Impl 100, Test 50
+F-SDK-203 2026-11-18 planned row now partial: usb, sharing, location, storage quota and wake events written, no real device run, Impl 100, Test 50
+F-SDK-209 2026-11-18 planned row now partial: three QEMU session checks written, none run, Impl 100, Test 0
+F-BACKUP-06 2026-11-18 planned row now partial: incremental chain code written, Impl 70, Test 50
+F-BACKUP-04 2026-11-18 planned row now partial: share flow with fake mounter, Impl 65, Test 50
+F-BACKUP-05 2026-11-18 planned row now partial: system area, Impl 70, Test 50
+F-SDK-35 2026-11-18 planned row now partial: display list version 3 written, Impl 100, Test 50
+F-SDK-84 2026-11-18 new partial row: tile assistant.* calls over the core's embedded assistant; not run by a real tile in a browser
+F-SDK-85 2026-11-18 planned row now partial: assistant.* over the UI socket with pushed events, Impl 100, Test 50; no real UI program outside the repository
+F-SDK-166 2026-11-18 planned row now partial: cameras domain of the tile call and cameras.* over the UI socket, Impl 100, Test 50; no real camera
+F-WASM-16 2026-11-18 planned row now partial: bundle format for tile pictures (app.json images, install images), Impl 100, Test 50; not seen on a real screen
+F-WASM-17 2026-11-18 planned row now partial: shell renderer path and pictures.load route, Impl 100, Test 50; not seen on a real screen
+F-WASM-07 2026-11-18 planned row now partial: pause-in-process meaning built (D-WASM-07), Impl 100, Test 70; the serialisable meaning stays an owner choice
+F-WASM-15 2026-11-18 planned row now partial: images for text, passive-data and imported-memory guests, restore and incremental images, Impl 100, Test 70
+F-SDK-64 2026-11-18 planned row now partial: tile browser calls (F-SDK-108) and the client engine drawing a core session's frame, Impl 100, Test 50; not on a real screen
+F-ROUTER-40 2026-11-18 planned row now partial: a step's tool that asks is a card through the core, Impl 100, Test 50
+F-FLEET-10 2026-11-18 planned row now partial: relay transport and Settings controls written against FakeRelay, Impl 90, Test 50
+F-LAUNCH-22 2026-11-18 planned row now partial: built with the default of its D-LAUNCH decision, Impl 100, Test 50
+F-LAUNCH-25 2026-11-18 planned row now partial: built with the default of its D-LAUNCH decision, Impl 50, Test 50
+F-HOTSPOT-22 2026-11-18 planned row now partial: SAE exchange, frame driver and AKM-SAE handshake written with fakes, Impl 80, Test 30
+F-SYS-10 2026-11-18 planned row now partial: conntrack per-process bytes and ssh login owner written with made-up /proc, Impl 85, Test 30
+F-LINAPP-19 2026-11-18 planned row now partial: signed Release verification written with throw-away key fixtures, Impl 60, Test 30
+F-LINAPP-18 2026-11-18 planned row now partial: device grants for sandboxes written, tested on stand-ins, Impl 80, Test 30
+F-WEBSVC-15 2026-11-18 planned row now partial: headless image variant and size script written, never built, Impl 80, Test 0
+F-KBD-22 2026-11-18 planned row now partial: Fn-hold cycling written and tested with fakes, Impl 100, Test 50
+F-LOSS-06 2026-11-18 planned row now partial: hardware recipe and judging code written, never run on a device, Impl 100, Test 50
+F-REL-12 2026-11-18 new partial row: flaky-test cure (testkit, audit, ratchet, hunter), Impl 100, Test 70
+F-SDK-34 2026-11-18 planned row now partial: pinch event, dock.open, on-screen keyboard from wants_keyboard and pane placement written, Impl 80, Test 30
+F-CAM-20 2026-11-18 planned row now partial: code written, Impl 85, Test 30
+F-MEDIA-12 2026-11-18 planned row now partial: code written, Impl 85, Test 30
+F-BROX-22 2026-11-18 planned row now partial: code written, Impl 90, Test 50
+F-VOICE-45 2026-11-18 planned row now partial: code written, Impl 85, Test 30
+F-GEMVOICE-40 2026-11-18 planned row now partial: code written, Impl 40, Test 50
+F-VOICE-61 2026-11-18 planned row now partial: code written, Impl 60, Test 50
+F-VOICE-60 2026-11-18 planned row now partial: code written, Impl 55, Test 30
+F-RADIO-12 2026-11-18 planned row now partial: code written, Impl 25, Test 30
+F-RADIO-16 2026-11-18 planned row now partial: code written, Impl 15, Test 30
+F-MEDIA-11 2026-11-18 planned row now partial: code written, Impl 85, Test 50
+F-BROX-21 2026-11-18 planned row now partial: code written, Impl 70, Test 30
+F-SDK-209 2026-11-18 planned row now partial: code written, Impl 100, Test 0 (checks written, none run yet)
+F-BOOT-12 2026-11-18 planned row now partial: code written (formats and firmware verdict), Impl 30, Test 30
+F-SHELL-64 2026-11-18 planned row now partial: opt-in recording and replay layer written, Impl 100, Test 50 (fakes and screens equal to single-thread, no Mac mini measurement)
+F-NET-29 2026-11-19 planned row now partial: code written (Bluetooth AAC through the add-on), Impl 100, Test 50
+F-BROW-90 2026-11-18 planned row now partial: Rust plug-in registry, hooks and chat tools written, helper C side not, Impl 70, Test 50
+F-PKG-04 2026-11-18 blocked row now partial: the person's-click firmware path (F-DRIVERS-51) is the row's delivered form under D-HW-IMAGE (a), Impl 100, Test 50
+F-INST-29 2026-11-18 blocked row now partial: the 4096-byte-sector byte handling is written and tested on byte images, Impl 60, Test 30
+F-APPLE-02 2026-11-18 planned row now partial: recipe generator and chat tool written, Impl 70, Test 30
+F-APPLE-03 2026-11-18 planned row now partial: the earlier recipe/config files counted, Impl 35, Test 30
+F-INST-12 2026-11-18 blocked row now partial: macOS and Windows planner disk readers written and tested with fakes, Impl 40, Test 30
+F-RADIO-17 2026-11-19 new partial row: radio retry and switch to the next station, Impl 100, Test 50
+F-BROX-23 2026-11-21 new partial row: graphics acceleration abstraction (probe, chain, processor paths, golden harness), Impl 60, Test 30
+F-BROX-24 2026-11-21 new partial row: full engine acceleration plan and start environment, Impl 90, Test 30
+F-BROX-25 2026-11-21 new partial row: acceleration switches (person, site, administrator), Settings and chat tools, Impl 100, Test 50
+F-QA-16 2026-11-21 new partial row: test automation runner and evidence-rule enforcer, Impl 90, Test 50
+
+F-DOCTOR-04 2026-11-21 new partial row: Manual tests tab, Impl 90, Test 50
+F-DOCTOR-05 2026-11-21 new partial row: manual test chat tools, Impl 100, Test 50
+F-DOCTOR-06 2026-11-21 new partial row: first 30 human checklists, Impl 100, Test 50
+F-CORE-29a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-CORE-29b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-CORE-20a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-CORE-20b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-189a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-189b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-191a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-191b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-212a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-212b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-213a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-213b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-214a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SDK-214b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SKIN-07a 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-SKIN-07b 2026-11-21 new partial row: sub-row of the pilot split (lane SPLIT1), Impl 100, Test 50
+F-DOCTOR-07 2026-11-21 new partial row: Manual tests machine pick, Impl 100, Test 50
+
+F-SPLIT-09 2026-11-21 new partial row: acting person bound to the UI socket login and one-time approval ticket, Impl 100, Test 50
+
+F-RPI-01 2026-11-21 new partial row: Pi 5 boot volume files, Impl 100, Test 50
+F-RPI-02 2026-11-21 new partial row: stage 1 on a Pi volume, Impl 100, Test 50
+F-RPI-03 2026-11-21 new partial row: Pi firmware by button, Impl 100, Test 50
+F-RPI-04 2026-11-21 new partial row: Pi 5 kernel and image recipe, Impl 100, Test 50
+F-RPI-05 2026-11-21 new partial row: Pi 5 QEMU start proof, Impl 100, Test 50
+F-RPI-08 2026-11-21 new partial row: Pi 5 first boot guide and checklist, Impl 100, Test 0
+
+F-KV260-01 2026-11-21 new partial row: KV260 SD image recipe and kernel fragment, Impl 100, Test 50
+F-KV260-02 2026-11-21 new partial row: KV260 SD writer, Impl 100, Test 50
+F-KV260-03 2026-11-21 new partial row: KV260 userspace in QEMU zcu102, Impl 100, Test 0
+F-KV260-04 2026-11-21 new partial row: KV260 first-boot guide and checklist, Impl 100, Test 0
+F-UPD-27 2026-11-21 new partial row: update fault injection on the real engine and fakes with a model of the next starts, Impl 100, Test 50
+F-UPD-28 2026-11-21 new partial row: QEMU fault injection by the real GRUB (written, not run), Impl 100, Test 0
+F-UPD-29 2026-11-21 new partial row: upgrade from the old pack to the newest by the signed path, then rollback, on real packs (written, not run), Impl 100, Test 0
+F-UPD-30 2026-11-21 new partial row: hardware power-cut checklist for the update steps, Impl 100, Test 0
+F-QA-17 2026-11-21 new partial row: beta documents (install guide, recovery guide, known limits), Impl 100, Test 50
+F-LIFE-01 2026-11-24 new partial row: volume set again after wake, Impl 100, Test 50
+F-LIFE-02 2026-11-24 new partial row: atomic story and run saves, Impl 100, Test 50
+F-LIFE-03 2026-11-24 new partial row: backup time in the future, Impl 100, Test 50
+F-LIFE-04 2026-11-24 new partial row: audit gap line, Impl 100, Test 50
+F-LIFE-05 2026-11-24 new partial row: clock set back and triggers, Impl 100, Test 50
+F-LIFE-06 2026-11-24 new partial row: browser session idle by wall clock, Impl 100, Test 50
+F-LIFE-07 2026-11-24 new partial row: temp file sweep, Impl 100, Test 50
+F-LIFE-08 2026-11-24 new partial row: bounded health check connect, Impl 100, Test 50
+F-LIFE-09 2026-11-24 new partial row: online needs a default route, Impl 100, Test 50
+F-LIFE-10 2026-11-24 new partial row: audit time never goes back, Impl 100, Test 50
+F-LIFE-21 2026-11-24 new partial row: Power page words read in QEMU (scenario written, not run), Impl 100, Test 70
+F-LIFE-20 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 100, Test 30; real hardware run still to do
+F-LIFE-11 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 100, Test 30; real hardware run still to do
+F-LIFE-14 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 90, Test 30; real hardware run still to do
+F-LIFE-16 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 100, Test 30; real hardware run still to do
+F-LIFE-17 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 100, Test 30; real hardware run still to do
+F-LIFE-15 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 100, Test 30; real hardware run still to do
+F-LIFE-12 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 100, Test 30; real hardware run still to do
+F-LIFE-19 2026-11-24 planned -> partial: code written and unit-tested on fakes, Impl 80, Test 30; real hardware run still to do
+
+F-SESS-01 2026-11-24 new partial row: session end registry, sound and capture owners registered, process resources left to SO2, Impl 70, Test 50
+F-LIFE-13 2026-11-24 planned row written and fixed in code (lane SO2): lock and suspend stop capture, Impl 100, Test 50, real lock and sleep run needed
+F-NET-07a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-NET-07b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-DISP-14a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-DISP-14b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-A11Y-02a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-A11Y-02b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-ASSIST-46a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-ASSIST-46b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-ASSIST-47a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-ASSIST-47b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-WEB-15a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-WEB-15b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FLEET-14a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FLEET-14b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FLEET-15a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FLEET-15b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FLEET-09a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FLEET-09b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-DEV-11a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-DEV-11b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-BROX-25a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-BROX-25b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FILE-06a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-FILE-06b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SDK-215a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-SDK-215b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SKIN-06a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SKIN-06b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SND-10a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SND-10b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SND-15a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-SND-15b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-BROW-79a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-BROW-79b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-BROW-92a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-BROW-92b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-GEMVOICE-13a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-GEMVOICE-13b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-VPN-12a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-VPN-12b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-HOTSPOT-12a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-HOTSPOT-12b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-LAUNCH-06a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-LAUNCH-06b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-LAUNCH-12a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-LAUNCH-12b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-LAUNCH-20a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 0
+F-LAUNCH-20b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-LAUNCH-13a 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+F-LAUNCH-13b 2026-11-24 new partial row: sub-row of the batch F split (lane SC2), Impl 100, Test 50
+
+F-BOOTARM-01 2026-11-24 new partial row: iyakki-boot builds and passes its QEMU tests for aarch64 (real kernel under the loader), boards not tried, Impl 100, Test 50
+F-BOOTARM-02 2026-11-24 new partial row: board table and generator crate with byte-for-byte golden tests, baseline builds not switched yet, Impl 100, Test 50
+F-BOOTARM-03 2026-11-24 new partial row: KV260 loader variant card and QEMU card test, board needed, Impl 100, Test 50
+F-BOOTARM-04 2026-11-24 new partial row: Pi 5 loader variant card with pinned U-Boot download, button not written, board needed, Impl 70, Test 50
+F-BOOTARM-05 2026-11-24 new partial row: first-boot guides and checklists for the two loader variants, nothing run on a board, Impl 100, Test 0
+F-UPD-31 2026-11-24 new partial row: update fault injection on the loader's layout (QEMU script, unit sweep, two retry bugs fixed), Impl 100, Test 50
+F-BOOT-46 2026-11-25 planned to partial: KV260 loader through the board's U-Boot ran on the real board, Impl 100, Test 70
+F-QA-18 2026-11-25 new partial row: smart gate (selection logic tested, runner not yet run end to end), Impl 100, Test 30
+F-SHELL-67 2026-11-25 planned to partial: Back is a real button on all 42 tiles and Back/Home ask before dropping unsaved work in EDIT, CHAT editor, DASH; rest split to F-SHELL-68..70, Impl 60, Test 50
+F-SDK-219 2026-11-26 new partial row: USAGE as an SDK app (pilot of the tile migration), mounted in the shell; hover, chat tool and the browser tile host domain open, Impl 90, Test 50
+F-SDK-223 2026-11-26 new partial row: Calendar written on the UI SDK (pilot of the native tile migration), Impl 90, Test 50
+F-SDK-224 2026-11-26 new partial row: the shell opens Calendar on the SDK as the person's choice over the real store, Impl 100, Test 70
+F-SDK-225 2026-11-26 new partial row: the Calendar app as a WASM tile run through the tile host against a scripted core, Impl 100, Test 30
+F-K8S-32 2026-11-26 planned to partial: developer namespace core, command line and chat tools built and tested with fakes, tile prompt, real-cluster proof, screen cards and builder pod split to F-K8S-33..36, Impl 70, Test 50
+F-K8S-34 2026-11-27 planned to partial: first real run of the developer namespace on the Lenovo's k3s (namespace, ConfigMap, Job as the service account, egress, logs), Impl 100, Test 70; the rest of the row is unproven
+F-K8S-37 2026-11-27 new partial row: kube load of a source tar into a developer volume claim, Impl 100, Test 50
+F-SDK-228 2026-11-27 new partial row: ListView widget with search filter and selection, Impl 100, Test 50
+F-SDK-229 2026-11-27 new partial row: TreeView widget with search filter, expand and selection, Impl 100, Test 50
+F-K8S-36 2026-11-27 planned to partial: first real build Job on the Lenovo through a loaded volume claim, Impl 40, Test 70
+F-SDK-260 2026-11-27 new partial row: FIREWALL as an SDK app (port, app, shell tile, preview, parity tests), Impl 100, Test 50
+F-SDK-230 2026-11-27 new partial row: RADIO written on the UI SDK (app crate, port, in-memory port, ListView stations), Impl 100, Test 50
+F-SDK-231 2026-11-27 new partial row: the shell opens RADIO on the SDK as the person's choice over the real player, Impl 100, Test 70
+F-SDK-280 2026-11-27 new partial row: RUNS written on the UI SDK (app crate, port, in-memory port, ListView runs, question with Approve and Deny, Stop), Impl 100, Test 50
+F-SDK-281 2026-11-27 new partial row: the shell opens RUNS on the SDK as the person's choice over the real run store, Impl 100, Test 50
+F-SDK-300 2026-11-27 new partial row: UI SDK chatdesk port (earlier runs, tools mode, files, copy slot) and its in-memory desk, Impl 100, Test 50
+F-SDK-301 2026-11-27 new partial row: CHAT written on the UI SDK (app crate on ChatView and ListView, tools, parity tests), Impl 100, Test 50
+F-SDK-302 2026-11-27 new partial row: the shell opens CHAT on the SDK as the person's choice over the core's assistant, runs and copy slot, Impl 100, Test 30
+F-SDK-340 2026-11-27 new partial row: UI SDK ScrollArea (shared widget W1), Impl 100, Test 50
+F-SDK-341 2026-11-27 new partial row: UI SDK hover host side (W2), Impl 100, Test 50
+F-SDK-222 2026-11-27 planned row now partial: pointer hover routes in the shell, browser renderer and tile (built, fakes only), Impl 100, Test 50
+F-SDK-342 2026-11-27 new partial row: UI SDK key modifiers and more keys (W12), Impl 100, Test 50
+F-SDK-343 2026-11-27 new partial row: UI SDK port refresh owned by the host (W16), Impl 100, Test 50
+F-SDK-360 2026-11-27 new partial row: UI SDK widget `FormRows` (`iyakki_ui_sdk::formrows`, shared widget W4): the rows, Impl 100, Test 50
+F-SDK-361 2026-11-27 new partial row: UI SDK widget `Dialog` (`iyakki_ui_sdk::modal`, shared widget W3): a modal messa, Impl 100, Test 50
+F-SDK-362 2026-11-27 new partial row: UI SDK widget `ModalForm` (`iyakki_ui_sdk::modalform`, shared widget W3): a moda, Impl 100, Test 50
+F-SDK-363 2026-11-27 new partial row: UI SDK widget `TabStrip` (`iyakki_ui_sdk::tabs`, shared widget W6): a row of tab, Impl 100, Test 50
+F-SDK-364 2026-11-27 new partial row: UI SDK display parts `cards` (`iyakki_ui_sdk::cards`, shared widget W7): stat ca, Impl 100, Test 50
+F-SDK-365 2026-11-27 new partial row: UI SDK icons (`iyakki_ui_sdk::icons`, `Canvas::icon`, shared widget W8): the 41 , Impl 100, Test 50
+F-SDK-320 2026-11-27 new partial row: UI SDK runlog port (run store, jobs, audit, copy slot), its in-memory port and the words of a record, Impl 100, Test 50
+F-SDK-321 2026-11-27 new partial row: the full RUNS screen written on the UI SDK (app crate, ListView runs and jobs, parity tests), Impl 100, Test 50
+F-SDK-322 2026-11-27 new partial row: the shell opens the full RUNS screen on the SDK as the person's choice over the real run store and job engine, Impl 100, Test 50
+F-SDK-323 2026-11-27 new partial row: browser preview of the full RUNS screen, Impl 100, Test 30
+F-SDK-324 2026-11-27 new partial row: chat tools runs_list, runs_get, runs_stop and run_delete, Impl 100, Test 50
+F-SDK-380 2026-11-27 new partial row: Settings panel contract and host registry, Impl 30, Test 30
+F-SDK-381 2026-11-27 new partial row: 16 empty Settings area crates and the devices library, Impl 5, Test 30
+F-SDK-382 2026-11-27 new partial row: Settings wave-0 mechanical split (ports, shared tests, SharePanel), Impl 70, Test 50
+F-SDK-383 2026-11-27 new partial row: settings id and arm in the SDK-version choice, Impl 100, Test 50
+F-SDK-440 2026-11-27 new partial row: SDK touch conformance helper and 8 app tests, Impl 100, Test 50
+F-SDK-441 2026-11-27 new partial row: touch into ListView and TreeView (finger scroll added), Impl 100, Test 50
+F-SDK-442 2026-11-27 new partial row: touch into tabs, chips and card buttons, Impl 100, Test 50
+F-SDK-443 2026-11-27 new partial row: touch into form rows and the slider drag, Impl 100, Test 50
+F-SDK-444 2026-11-27 new partial row: touch into Dialog and ModalForm and the keyboard flag, Impl 100, Test 50
+F-SDK-445 2026-11-27 new partial row: touch into ScrollArea, Impl 100, Test 50
+F-SDK-390 2026-11-27 new partial row: Settings Developer mode SDK panel, Impl 85, Test 30
+F-SDK-391 2026-11-27 new partial row: Settings Git and SSH keys SDK panel, Impl 70, Test 30
+F-SDK-392 2026-11-27 new partial row: Settings USB-C SDK panel, Impl 90, Test 30
+F-SDK-400 2026-11-27 new partial row: Settings Firewall panel on the SDK over a port, Impl 70, Test 50
+F-SDK-401 2026-11-27 new partial row: Settings Shared folders panel on the SDK over a port, Impl 70, Test 50
+F-SDK-420 2026-11-27 new partial row: Settings area screen panels (Display, Displays, Screen saver, Accessibility) on fakes, Impl 70, Test 30
+F-SDK-421 2026-11-27 new partial row: Settings area look panels (Appearance, Home layout, Desktop views) on fakes, Impl 80, Test 30
+F-SDK-422 2026-11-27 new partial row: Settings area sound-keys panels (Sound, System sounds, Keyboard) on fakes, Impl 60, Test 30
+F-SDK-500 2026-11-27 new partial row: Settings area data panels (Backup, Storage, Install, System update, Setup steps) on fakes, Impl 80, Test 30
+F-SDK-502 2026-11-27 new partial row: Settings area account panels (Account, Vault, Vault state, Secret providers, Encrypted home) on fakes, Impl 80, Test 30
+F-SDK-460 2026-11-27 new partial row: real ports for five Settings areas on fakes, Impl 80, Test 30
+F-SDK-461 2026-11-27 new partial row: Settings host with real panels and classic fallback, Impl 85, Test 30
+F-SDK-480 2026-11-27 new partial row: Settings SSH tunnels panel on the SDK over a port with a fake, Impl 90, Test 50
+F-SDK-481 2026-11-27 new partial row: Settings VPN panel on the SDK over a port with a fake, Impl 90, Test 50
+F-SDK-482 2026-11-27 new partial row: Settings Domains panel on the SDK over a port with a fake, Impl 75, Test 50
+F-SDK-483 2026-11-27 new partial row: Settings Remote access set (Remote, Connect, Machines, SFTP) panel on the SDK over a port with a fake, Impl 75, Test 50
+F-SDK-484 2026-11-27 new partial row: Settings Clusters (dev cluster) panel on the SDK over a port with a fake, Impl 60, Test 50
+F-SDK-485 2026-11-27 new partial row: Settings Fleet panel on the SDK over a port with a fake, Impl 90, Test 50
+F-SDK-520 2026-11-27 new partial row: Settings data shell adapters over the old ports, Impl 85, Test 30
+F-SDK-521 2026-11-27 new partial row: Settings account shell adapters over the old ports, Impl 90, Test 30
+F-SDK-522 2026-11-27 new partial row: Settings netservices shell adapters over the old ports, Impl 85, Test 30
+F-SDK-523 2026-11-27 new partial row: Settings cluster shell adapters over the old ports, Impl 70, Test 30
+F-SDK-580 2026-11-27 new partial row: Settings agents area (Agents, Assistant, Host access, Apps access, App events) panels on the SDK over ports with fakes, Impl 90, Test 30
+F-SDK-581 2026-11-27 new partial row: Settings browser area panel (sixteen sections and header rules) on the SDK over a port with a fake, Impl 90, Test 30
+F-SDK-583 2026-11-27 new partial row: Settings agents and browser shell adapters over the old ports, Impl 85, Test 30
+F-SDK-524 2026-11-27 new partial row: Settings system area panels on fakes, Impl 90, Test 30
+F-SDK-525 2026-11-27 new partial row: Settings people area panels on fakes, Impl 90, Test 30
+F-SDK-526 2026-11-27 new partial row: Settings system and people shell adapters, Impl 90, Test 30
+F-SDK-560 2026-11-27 new partial row: Settings models area panels over fakes, Impl 80, Test 30
+F-SDK-561 2026-11-27 new partial row: Settings voice area panels over fakes, Impl 75, Test 30
+F-SDK-562 2026-11-27 new partial row: Settings models shell adapters over fakes, Impl 80, Test 30
+F-SDK-563 2026-11-27 new partial row: Settings voice shell adapters over fakes, Impl 80, Test 30
+F-SDK-600 2026-11-27 new partial row: Picker widget over a recording canvas, Impl 90, Test 50
+F-SDK-601 2026-11-27 new partial row: MultiLine widget over a recording canvas, Impl 90, Test 50
+F-SDK-602 2026-11-27 new partial row: Toasts, StatusLine and Tooltip over a recording canvas, Impl 90, Test 50
+F-SDK-640 2026-11-27 new partial row: shared Devices pane moved into iyakki-settings-devices over six ports, Impl 90, Test 30
+F-SDK-620 2026-11-27 new partial row: rich text block widget on fakes, Impl 90, Test 50
+F-SDK-621 2026-11-27 new partial row: context menu widget on fakes, Impl 100, Test 50
+F-SDK-622 2026-11-27 new partial row: table widget on fakes, Impl 90, Test 50
+F-SDK-623 2026-11-27 new partial row: path field with chooser widget on fakes, Impl 90, Test 50
+F-SDK-660 2026-11-27 new partial row: device UI scenarios for the SDK Settings, Impl 100, Test 70
+F-SDK-661 2026-11-27 new partial row: QEMU image recipe of the current commit, Impl 100, Test 70
+F-SDK-641 2026-11-27 planned row now partial: Bluetooth pane, model and port moved into iyakki-settings-devices on fakes, Impl 85, Test 30
+F-SDK-680 2026-11-27 new partial row: WIDGETS, the component test bench written on the UI SDK (crate `iyakki-app-widgets`), Impl 100, Test 50
+F-SDK-681 2026-11-27 new partial row: WIDGETS per-component checklists, Impl 100, Test 50
+F-SDK-682 2026-11-27 new partial row: WIDGETS live event log, Impl 100, Test 50
+F-SDK-683 2026-11-27 new partial row: WIDGETS Report issue on every screen (also the list screen of a narrow pane), Impl 100, Test 50
+F-SDK-684 2026-11-27 new partial row: WIDGETS on the device shell, Impl 100, Test 50
+F-SDK-685 2026-11-27 new partial row: WIDGETS chat tool `widgets_reports` (free, read only), Impl 100, Test 50
+F-SDK-740 2026-11-27 new partial row: a finger on a touch screen reaches an SDK app (Event::Touch, Host::finger), Impl 90, Test 50, Manual needed on a real touch screen
+F-SDK-800 2026-11-27 new partial row: UI SDK skins (chrome), classic compact futuristic, Impl 90, Test 50
+F-SDK-801 2026-11-27 new partial row: dialog anatomy with footer presets, Impl 90, Test 50
+F-SDK-802 2026-11-27 new partial row: custom themes as data with a contrast validator and live theme x skin switch, Impl 100, Test 50
+F-SDK-803 2026-11-27 new partial row: WIDGETS bench Dialogs page and Theme/Skin choosers, Impl 100, Test 50
+F-SDK-804 2026-11-27 new partial row: public dialog parts and worked example, Impl 90, Test 50
+F-SDK-720 2026-11-27 planned row now partial: Developer mode page served over the UI socket, Impl 100, Test 50
+F-SDK-723 2026-11-28 planned -> partial: eight of fifteen facets served over the UI socket (D-SPLIT-10-FACETS), Impl 55, Test 30, the rest quiet with reasons
+F-SDK-806 2026-11-28 new partial row: skin effects as data (glow, gradient, shadow, eased state), Impl 90, Test 50
+F-SDK-807 2026-11-28 new partial row: CSS-like text of a skin and theme, Impl 90, Test 50
+F-SDK-808 2026-11-28 new partial row: Radio on skin and theme tokens, Impl 90, Test 50
+F-SDK-811 2026-11-28 new partial row: Material-style dialog (variants, tokens, transition, thin wrapper), Impl 90, Test 50
+F-SDK-812 2026-11-28 new partial row: Radio page matches the older tile (nav panel, station cards, glowing card, wallpaper), Impl 90, Test 50
+F-SDK-805 2026-11-28 planned row started: the callers of the Material dialog (ModalForm, Settings confirms, Calendar), Impl 70, Test 50
+F-SDK-817 2026-11-28 new partial row: the Material skin family and its four flavours, Impl 55, Test 50
+F-SDK-870 2026-11-28 new partial row: scrolling of every list and pane of the SDK apps and the bench under wheel, trackpad, finger and keys, Impl 90, Test 50
+F-SDK-920 2026-11-28 new partial row: HOST FILES as an SDK app (all screens of the old dialog over a port, shell port and tile built, not routed or chat-reachable yet), Impl 90, Test 50
+F-SDK-900 2026-11-28 new partial row: UI SDK doctor port (DoctorPort) and its in-memory port MemDoctor, Impl 100, Test 50
+F-SDK-901 2026-11-28 new partial row: DOCTOR written on the UI SDK (app crate iyakki-app-doctor, findings, fixes, share dialog), Impl 100, Test 50
+F-SDK-902 2026-11-28 new partial row: the shell opens DOCTOR on the SDK as the person's choice over the real readers, Impl 100, Test 50
+F-SDK-903 2026-11-28 new partial row: browser preview of DOCTOR, Impl 100, Test 30
+F-SDK-940 2026-11-28 new partial row: CAMERAS as an SDK app (grid, enlarge, snapshot, move; management pages not yet), Impl 55, Test 50
+F-SDK-941 2026-11-28 new partial row: the shell opens CAMERAS on the SDK as the person's choice, Impl 100, Test 50
+F-SDK-942 2026-11-28 new partial row: the list of cameras in CameraView scrolls by wheel, trackpad, finger and keys, Impl 100, Test 50
+F-SDK-990 2026-11-28 new partial row: Radio language search field and the ListView options it needed (search_label, name_only, foot_text, pinned items), Impl 90, Test 50
+F-SDK-960 2026-11-28 new partial row: LINUX WINDOW on the UI SDK (port, app, shell port, mount), Impl 85, Test 50
+F-SDK-922 2026-11-28 new partial row (was planned): REMOTE FILES as an SDK app (all screens of the old tile over a port, shell port and tile routed as the person's choice, not run on a screen), Impl 90, Test 50
+F-SDK-923 2026-11-28 new partial row (was planned): NET SCAN as an SDK app (all screens of the old tile over a port, shell port and tile routed as the person's choice, not run on a screen), Impl 90, Test 50
+F-SDK-927 2026-11-28 new partial row: the SDK tool bar with a More menu, Impl 100, Test 50
+F-SDK-910 2026-11-28 was planned, now partial: SYSTEM on the UI SDK (overview, processes, agents, hardware, mine), Impl 70, Test 50
+F-SDK-911 2026-11-28 was planned, now partial: CHECKUP on the UI SDK (the 14 steps with bars, target, keys, tone, microphone, camera), Impl 90, Test 50
+F-SDK-912 2026-11-28 was planned, now partial: DEVTOOLS on the UI SDK (thirteen tools, QR page), Impl 90, Test 50
+F-SDK-980 2026-11-28 new partial row: HitClip in the UI SDK, Impl 100, Test 50
+F-SDK-983 2026-11-28 new partial row: UI SDK ports devtools, checkup and system with in-memory ports, Impl 100, Test 50
+F-SDK-913 2026-11-28 was planned, now partial: MESH on the UI SDK (services, nodes, key/value store, setup), Impl 90, Test 50
+F-SDK-914 2026-11-28 was planned, now partial: RAG on the UI SDK (search, ask, research loop, documents, evidence), Impl 90, Test 50
+F-SDK-915 2026-11-28 was planned, now partial: INBOX on the UI SDK (a slice: notifications, tasks, approvals), Impl 70, Test 50
+F-SDK-964 2026-11-28 was planned, now partial: LEARN on the UI SDK (plans, quizzes, result, calendar, PDF, delete dialog), Impl 70, Test 50
+F-SDK-965 2026-11-28 was planned, now partial: VOICE on the UI SDK, the READ ALOUD slice, Impl 40, Test 50
+F-SDK-1040 2026-11-28 new partial row: UI SDK module learn (port and in-memory port), Impl 100, Test 50
+F-SDK-1050 2026-11-28 new partial row: UI SDK module voice (port and in-memory port), Impl 100, Test 50
+F-SDK-924 2026-11-28 was planned, now partial: DISKS on the UI SDK (drives, drive screen, mount, eject, unlock, partition manager with reviewed plan and cancel window), Impl 90, Test 50
+F-SDK-925 2026-11-28 was planned, now partial: PDF reader slice on the UI SDK (open, password, pages, zoom, find, copy text), Impl 55, Test 50
+F-SDK-926 2026-11-28 was planned, now partial: FLOWS slice 1 on the UI SDK (flow list, run list, run page and its changes), Impl 25, Test 30
+F-SDK-947 2026-11-28 was planned, now partial: GIT on the UI SDK, first slice (local clones: status, log, diffs; read only), Impl 30, Test 50
+F-SDK-1180 2026-11-28 new partial row: UI SDK DiffView widget, Impl 70, Test 50
+F-SDK-916 2026-11-28 was planned, now partial: LAB on the UI SDK, the PICTURE and VISION slice (a port with an in-memory fake, the app, the shell port, goldens, touch and scroll tests), Impl 55, Test 50
+F-SDK-1080 2026-11-28 new partial row: UI SDK module store (port and in-memory port), Impl 100, Test 50
+F-SDK-917 2026-11-28 was planned, now partial: STORE Discover slice on the UI SDK (browse, details, install review and install, remove), Impl 20, Test 50
+F-SDK-967 2026-11-28 was planned, now partial: TALES on the UI SDK, the WRITE AND LISTEN slice (write tab, story page, library, PDF, read aloud), Impl 30, Test 50
+F-SDK-1100 2026-11-28 new partial row: UI SDK module tales (port and in-memory port), Impl 100, Test 50
+F-SDK-946 2026-11-28 was planned, now partial: K8S on the UI SDK, the read-only slice (clusters, namespaces, kinds, the table, Summary, YAML, Events and Logs of one object), Impl 70, Test 50
+F-SDK-815 2026-11-28 was planned, now partial: Material look for the pixel-toolkit dialogs through one shared painter (scrim, rounded raised frame, filled and text buttons), Impl 50, Test 30
+F-SDK-816 2026-11-28 was planned, now partial: Material look for the shell chrome (app bar, sign-in bar, dock plate, Home plate and cells, tiles, approval card, sign-in), Impl 60, Test 30
+F-SDK-948 2026-11-28 was planned, now partial: DASH on the UI SDK, the read slice (boards, a board's panels drawn by the SDK chart widget, the time range, one panel enlarged, the sources), Impl 50, Test 30
+F-SDK-1240 2026-11-28 was planned, now partial: a chart widget in the SDK (line, area, bars, stat, gauge, table) from Theme and Metrics tokens, Impl 70, Test 30
+F-SDK-966 2026-11-28 was planned, now partial: BOARD on the UI SDK, first slice (rows by status, one row, a move with its comment, undo), Impl 30, Test 50
+F-SDK-1260 2026-11-28 new partial row: a dialog dims and blocks the whole app surface (Canvas::defer), Impl 90, Test 50
+F-SDK-1270 2026-11-28 new partial row: one Appearance switch per SDK app id, built from the one list, Impl 100, Test 50
+F-SPLIT-10 2026-11-28 planned row now partial: the core's firewall and shared folders served over the UI socket, Impl 100, Test 50
+F-SDK-722 2026-11-28 planned row now partial: the compatibility report with peers for administrators served over the UI socket, Impl 100, Test 50
+F-SDK-721 2026-11-29 planned row now partial: the core built with the image feature set (no shell thread), the last resort of the UI program and its status, Impl 40, Test 50
+F-SDK-1350 2026-11-29 planned row now partial: the core's boot environment pieces (host name code, ShellPaths, top report, boot screen state) moved below the shell, Impl 40, Test 30
+F-SDK-1370 2026-11-29 new partial row: the resume of the UI program only for the person the core's ticket names, truthful vault words, Impl 100, Test 50
+F-SDK-1371 2026-11-29 new partial row: the core adopts the k3s a live restart left running instead of starting a second one, Impl 100, Test 50
+F-SDK-1372 2026-11-29 new partial row: the pushed UI program keeps running after a live restart of the core, Impl 100, Test 50
+F-SDK-1370 2026-11-29 Test 50 to 70: QEMU ui_default_resume_vault (vault read from the core after a kill with resume) and one real run on the Mac mini 2018
+F-SDK-1372 2026-11-29 Test 50 to 70: QEMU live_core_keeps_ui_program and one real run on the Mac mini 2018 (UI push, then core push, the pushed UI program kept)
+F-SDK-1360 2026-11-29 planned row started: ShellEnv and its construction below the shell (crate iyakki-shellenv), Impl 70, Test 30
+F-SDK-1480 2026-11-29 new partial row: the image core links no shell (features split, compose apps-wiring), Impl 100, Test 50
+F-SDK-1481 2026-11-29 new partial row: the core early-boot indicator (status file, still picture), Impl 100, Test 30
+F-SDK-1482 2026-11-29 new partial row: the UI program shows the boot screen until the core is ready, Impl 100, Test 30
+F-SDK-1361 2026-11-29 planned row started: the core links no shell for the browser client in the image feature set (ratchet), in-process screen behind inprocess-shell, Impl 100, Test 50
+F-SDK-1420 2026-11-29 planned row started: UiScreen and UiGate over the broker, shared picture file, input mapping moved to the shell, Impl 100, Test 50
+F-SDK-1421 2026-11-29 planned row started: the program web worker, WebSessions object, token and caps, Impl 100, Test 50
+F-SDK-1121 2026-11-29 planned row written: K8S changes in the SDK app (port, dialogs, Allow switch), Impl 100, Test 50
+F-SDK-1123 2026-11-29 planned row written: K8S chat tools k8s_clusters, k8s_list, k8s_get, k8s_change, Impl 100, Test 50
+F-SDK-1500 2026-11-29 new partial row: K8S SDK shell port of the changes over the model actions, Impl 100, Test 50
+F-SDK-1520 2026-11-29 new partial row: GIT on the SDK, stage, unstage and commit with the card (Impl 100, Test 50)
+F-SDK-1521 2026-11-29 new partial row: GIT chat tools for the SDK app, reads free and writes ask (Impl 100, Test 50)
+F-SDK-1560 2026-11-29 new partial row: STORE Installed page on the SDK, Impl 70, Test 50
+F-SDK-1561 2026-11-29 new partial row: STORE Settings page on the SDK, Impl 60, Test 50
+F-SDK-1564 2026-11-29 new partial row: STORE chat tools for Installed and Settings, Impl 100, Test 50
+F-SDK-1540 2026-11-29 new partial row: FLOWS editor as a step list on the UI SDK, Impl 90, Test 50
+F-SDK-1541 2026-11-29 new partial row: the shell port of the FLOWS editor (draft, kinds, save, publish), Impl 90, Test 30
+F-SDK-1542 2026-11-29 new partial row: FLOWS editor reachable by the existing chat tools flow_get, flow_edit, flow_publish, Impl 80, Test 30
+F-SDK-1400 2026-11-29 new partial row: the full web engine served by the core, Impl 70, Test 50
+F-SDK-1401 2026-11-29 new partial row: the Browser tile over an engine session of the core, Impl 70, Test 50
+F-SDK-310 2026-11-29 planned row started: chat_new and chat_earlier_open by tool, applied after the answer, Impl 100, Test 50
+F-SDK-1004 2026-11-29 planned row started: INBOX chat tools (4 free, 8 asking) in the app crate, Impl 100, Test 50
+F-SDK-1002 2026-11-29 planned row started: INBOX group list, add to calendar, trust devices, Impl 70, Test 50
+F-SDK-1102 2026-11-29 planned row started: TALES chat tools (3 free, 9 asking) in the app crate, Impl 100, Test 50
+F-SDK-1600 2026-11-29 new partial row: PDF go to page, page list, seven chat tools, Impl 100, Test 50
+F-SDK-1601 2026-11-29 new partial row: VOICE previous and next sentence, seven chat tools, Impl 100, Test 50
+F-SDK-1302 2026-11-29 planned row became partial: the ui_socket facet is served read only (owner option 1), Impl 100, Test 50
+F-SDK-1390 2026-11-29 new partial row: the Developer mode page of the program shows the core's UI socket state with no switch, Impl 100, Test 50
+F-SDK-1720 2026-11-29 new partial row: in-house background drawn from each Look's palette, Impl 100, Test 50
+F-SDK-1721 2026-11-29 new partial row: Background choice (Theme default, Plain, own image), own choice wins over a Look change, Impl 100, Test 50
+F-SDK-1722 2026-11-29 new partial row: picture route of the Look backgrounds (cover, focal point, contrast guarantee), Impl 100, Test 50
+F-SDK-1700 2026-11-29 new partial row: SDK Chat toolbar never cuts a label, Impl 100, Test 50
+F-SDK-1701 2026-11-29 new partial row: SDK Chat takes the CHAT screen layout (list of chats, header chips, outlined box, footer, two-row field), Impl 100, Test 50
+F-SDK-1702 2026-11-29 new partial row: the corner kept for the keyboard button (UiCx::corner_reserve), Impl 100, Test 50
+F-SDK-1703 2026-11-29 new partial row: chat tools chat_earlier_delete and chat_list_show, Impl 100, Test 50
+F-SDK-1300 2026-11-29 planned row started: the ports of SDK apps read files through the core (Core::port_files), Impl 70, Test 50
+F-SDK-1301 2026-11-29 planned row started: Linux windows and the Voice page ask the host facet instead of reading /proc, Impl 70, Test 50
+F-SDK-1483 2026-11-29 planned row started: the chat run engine below the apps (iyakki-chatrun), Impl 100, Test 50
+F-SDK-1605 2026-11-29 planned row started: the engine side of routing the SDK apps' tools to the assistant, Impl 30, Test 30
+F-SDK-1780 2026-11-29 new partial row: the run engine offers the tools the SDK apps declare through an AppToolHost (the host in the screen program is F-SDK-1781), Impl 70, Test 50
+F-SDK-1422 2026-11-29 planned row started: the frame (mode 1) first slice, Impl 100, Test 50
+F-SDK-1423 2026-11-29 planned row started: the connect download route and the mode argument with its fallback, Impl 100, Test 50
+F-SDK-1424 2026-11-29 planned row started: the remote client mode picker, Impl 100, Test 50
+F-SDK-1410 2026-11-29 planned row now partial: content filter handed to the core as data, Impl 100, Test 50
+F-SDK-1411 2026-11-29 planned row now partial: fast frame path (memory file over the socket), Impl 100, Test 50
+F-SDK-1412 2026-11-29 planned row now partial: safe graphics fall back served by the core, Impl 100, Test 30
+F-SDK-1413 2026-11-29 planned row now partial: media page and chat assistant page served by the core, Impl 100, Test 30
+F-SDK-1414 2026-11-29 planned row now partial: chat tool web_engine_status, Impl 100, Test 50
+F-SDK-1723 2026-11-29 blocked row now partial: eight pictures drawn by the repository's own generator and compiled in; unit tests ran and the pictures were looked at, no real screen
+F-SDK-1303 2026-11-29 planned row started: QEMU checks of the S1 facets on the default image written, not run, Impl 80, Test 0
+F-SDK-1462 2026-11-29 planned row started: QEMU checks of the S10 ports written, not run, Impl 90, Test 0
+F-SDK-1425 2026-11-29 planned row started: QEMU checks of the remote client mode 2 written, modes 1 and 3 and the picker skeletons, not run, Impl 60, Test 0
+F-SDK-1840 2026-11-29 new partial row: QEMU checks of the boot indicator and boot screen hand-over, Impl 100, Test 0
+F-SDK-1841 2026-11-29 new partial row: QEMU check of the UI socket page against the socket, Impl 100, Test 0
+F-SDK-1842 2026-11-29 new partial row: QEMU check of the web engine profile folder and limits, Impl 100, Test 0
+F-SDK-1843 2026-11-29 new partial row: QEMU check of the remote client pixel stream, Impl 100, Test 0
+F-SDK-1844 2026-11-29 new partial row: QEMU checks of remote client refusals and limits, Impl 100, Test 0
+F-SDK-1845 2026-11-29 new partial row: QEMU check of the remote client when the UI program is killed, Impl 100, Test 0
+F-SDK-1846 2026-11-29 new partial row: skeleton QEMU check of mode 1, Impl 30, Test 0
+F-SDK-1847 2026-11-29 new partial row: skeleton QEMU check of mode 3, Impl 30, Test 0
+F-SDK-1848 2026-11-29 new partial row: skeleton QEMU check of the mode picker, Impl 30, Test 0
+F-SDK-1849 2026-11-29 new partial row: the split proof runner and summary, Impl 100, Test 50
+F-SDK-1000 2026-11-29 planned row written: MESH chat tools, Impl 100, Test 50
+F-SDK-982 2026-11-29 planned row written: SYSTEM, CHECKUP and DEVTOOLS chat tools, Impl 100, Test 50
+F-SDK-1243 2026-11-29 planned row written: DASH chat tools, Impl 100, Test 50
+F-SDK-904 2026-11-29 planned row written: DOCTOR chat tools, Impl 100, Test 50
+F-SDK-1122 2026-11-29 planned -> partial: K8S port-forwards, the shell in a pod, Related, Instances and reveal written and tested on fakes (Impl 100, Test 50)
+F-SDK-2102 2026-11-29 new partial row: K8S chat tools of the second slice, tested on the in-memory cluster (Impl 100, Test 50)
+F-SDK-1181 2026-11-29 planned -> partial: GIT hosts, the repository table and one repository read only, tested over fakes and a scripted host (Impl 100, Test 50)
+F-SDK-1182 2026-11-29 planned -> partial: GIT fetch, pull, push and clone as jobs with the host-key question, cards tested, a started batch not run (Impl 100, Test 30)
+F-SDK-1183 2026-11-29 planned -> partial: GIT chat tools for the hosts, the branches, the parts and the jobs, tested on fakes (Impl 100, Test 50)
+F-SDK-1184 2026-11-29 planned -> partial: GIT reads of the clones and the hosts on threads with Stop waiting, tested on fakes (Impl 100, Test 50)
+F-SDK-1522 2026-11-29 planned -> partial: GIT branch create and switch, amend, chosen parts and a sign-off, run against the real git program (Impl 100, Test 70)
+F-SDK-1081 2026-11-29 planned row written: STORE Installed own titles tags groups chips, Impl 90, Test 50
+F-SDK-1082 2026-11-29 planned row written: STORE Publishers and Settings, Impl 90, Test 50
+F-SDK-1085 2026-11-29 planned row written: STORE jobs with progress and Cancel, Impl 90, Test 50
+F-SDK-1562 2026-11-29 planned row written: STORE key check, sticks, publish target, file install, Buy, Impl 90, Test 50
+F-SDK-1563 2026-11-29 planned row written: STORE Drivers, rating, Open, Impl 90, Test 50
+F-SDK-1003 2026-11-29 planned row now partial: INBOX secret requests and browser questions written, Impl 100, Test 50
+F-SDK-921 2026-11-29 planned row now partial: HOST FILES app id, tile, tools, drop overlay, Impl 60, Test 30
+F-SDK-945 2026-11-29 planned row now partial: CAMERAS management port and screens, Impl 70, Test 50
+F-SDK-949 2026-11-29 planned row now partial: CAMERAS preview and tile port, Impl 50, Test 30
+F-SDK-981 2026-11-29 planned row written: SYSTEM grouped by service, what is this pod busy with and the dev cluster log window, Impl 100, Test 50
+F-SDK-905 2026-11-29 planned row written: the Manual tests tab of DOCTOR on the SDK, Impl 90, Test 50
+F-SDK-1001 2026-11-29 planned row written: select part of the RAG answer with the pointer (SelectableText), Impl 100, Test 50
+F-SDK-997 2026-11-29 planned row started: Disks chat tools mount, unmount, eject, Impl 100, Test 50
+F-SDK-1224 2026-11-29 planned row started: Board chat tools view, filter, read again, undo, Impl 100, Test 50
+F-SDK-961 2026-11-29 planned row started: Linux window chat tools, Impl 100, Test 50
+F-SDK-1063 2026-11-29 planned row started: Lab chat tools, Impl 100, Test 50
+F-SDK-1162 2026-11-29 planned row started: Flows step chat tools, Impl 100, Test 50
+F-SDK-1052 2026-11-29 planned row started: Voice progress bar jump, first of five parts, Impl 20, Test 50
+F-SDK-1460 2026-11-29 planned row started: host-files facet served by the core, Impl 100, Test 50
+F-SDK-1461 2026-11-29 planned row started: the Store asks the core for camera and firmware hardware, Impl 100, Test 50
+F-SDK-1820 2026-11-29 planned row started: the Settings and Browser device calls served by the core, proc_root and sys_root gone from the host facet, Impl 100, Test 50
+F-SDK-1443 2026-11-29 planned row started: a browser tab of another account draws with its own handles, Impl 90, Test 50
+F-SDK-2400 2026-11-29 new partial row: Pi 5 card recipe fixes (D0 tree, mode, key, UI program, stamp), Impl 100, Test 50
+F-SDK-2401 2026-11-29 new partial row: board card image accepted by the installer with its own MBR, Impl 100, Test 50
+F-SDK-1441 2026-11-29 planned row started: the page devices carried to the program, Impl 100, Test 50
+F-SDK-1442 2026-11-29 planned row started: the machine cameras for a client from a core-built hub, Impl 100, Test 30
+F-SDK-2200 2026-11-29 planned row built: the wasm32 build of the SDK dependency chain, Impl 100, Test 50
+F-SDK-2201 2026-11-29 planned row built: the mesh domain of the browser tile host, Impl 100, Test 50
+F-SDK-2360 2026-11-29 new partial row: the usage domain of the browser tile host, Impl 100, Test 50
+F-SDK-2361 2026-11-29 new partial row: DEV TOOLS as a WASM tile, Impl 100, Test 50
+F-SDK-2362 2026-11-29 new partial row: WIDGETS as a WASM tile, Impl 100, Test 50
+F-SDK-2363 2026-11-29 new partial row: the WASM tile ratchet script, Impl 100, Test 50
+F-SDK-2420 2026-11-29 new partial row: Pi 5 netboot TFTP server, Impl 100, Test 30
+F-SDK-2421 2026-11-29 new partial row: Pi 5 netboot stage and serve script, Impl 90, Test 30
+F-SDK-2460 2026-11-29 new partial row: chat grants reach the bottom of the account chain, wrapper approval-hook scan, Impl 100, Test 70
+F-SDK-2440 2026-11-29 new partial row: SDK Chat gets the account tools, Impl 100, Test 70
+F-SDK-2441 2026-11-29 new partial row: model and role chooser, Impl 100, Test 70
+F-SDK-2442 2026-11-29 new partial row: remembered model and role, Impl 100, Test 50
+F-SDK-2443 2026-11-29 new partial row: Tools chip honoured by the core, Impl 100, Test 50
+F-SDK-311 2026-11-29 new partial row: was planned, now partial: the model and role default choice is built, Impl 15, Test 50
+F-SDK-312 2026-11-29 new partial row: was planned, now partial: the tools half is built, Impl 30, Test 50
+F-SDK-2467 2026-11-29 new partial row: the UI program mirrors the core's start-up registry (sign-in strip stuck at 0 ready in the split), Impl 100, Test 50
+F-SDK-220 2026-11-29 new partial row: was planned, now partial: the USAGE chat tools are written and tested on the in-memory port, Impl 100, Test 50
+F-SDK-2600 2026-11-29 new partial row: RAG as a WASM tile written, run in the sandbox against a scripted core, Impl 100, Test 50
+F-SDK-2482 2026-11-29 new partial row: SYSTEM as a WASM tile written, run in the sandbox against a scripted core, Impl 100, Test 50
+F-SDK-2484 2026-11-29 new partial row: INBOX as a WASM tile written, run in the sandbox against a scripted core, Impl 100, Test 50
+F-SDK-2486 2026-11-29 new partial row: LEARN as a WASM tile written, run in the sandbox against a scripted core, Impl 100, Test 50
+F-SDK-2490 2026-11-29 new partial row: CALENDAR chat tools for the screen's switches, Impl 100, Test 50
+F-SDK-2480 2026-11-29 new partial row: was planned, now partial: the tools of the open SDK apps reach the assistant, Impl 100, Test 50
+F-SDK-1781 2026-11-29 new partial row: was planned, now partial: the screen program serves the tool list and answers the calls, Impl 100, Test 50
+F-SDK-2468 2026-11-29 new partial row: was planned, now partial: the network area (Network, Link, Share internet, Bluetooth) is written, Impl 100, Test 50
+F-SDK-2601 2026-11-29 planned row started: the browser tile host serves the `rag` domain (written, run in the sandbox over a made-up knowledge base), Impl 100, Test 50
+F-SDK-2483 2026-11-29 planned row started: the browser tile host serves the `system` domain (written, run in the sandbox over a made-up machine), Impl 85, Test 50
+F-SDK-2485 2026-11-29 planned row started: the browser tile host serves the `inbox` domain (written, run in the sandbox over a made-up inbox), Impl 90, Test 50
+F-SDK-2487 2026-11-29 planned row started: the browser tile host serves the `learn` domain (written, run in the sandbox over a made-up study store), Impl 100, Test 50
+F-SDK-2700 2026-11-29 planned row started: HOST FILES as a WASM tile and its domain in the browser tile host (written, run in the sandbox), Impl 100, Test 50
+F-SDK-2702 2026-11-29 planned row started: REMOTE FILES and SCAN as WASM tiles, their domains and the browser preview (written, run in the sandbox), Impl 85, Test 50
+F-SDK-1083 2026-11-29 new partial row: was planned, now partial: Setup cards, plans, licences, hardware and services on the SDK app, Impl 60, Test 50
+F-SDK-3400 2026-11-29 new partial row: was planned, now partial: removing software from the Setup page on the SDK, Impl 85, Test 50
+F-SDK-3401 2026-11-29 new partial row: was planned, now partial: Setup search, chips and Show all AI tools on the SDK, Impl 90, Test 50
+F-SDK-3402 2026-11-29 new partial row: was planned, now partial: Setup details page, cluster choice and live progress on the SDK, Impl 85, Test 50
+F-SDK-3403 2026-11-29 new partial row: was planned, now partial: Setup extra buttons, the web engine package card and the hardware firmware routes on the SDK, Impl 90, Test 50
+F-SDK-1220 2026-11-29 new partial row: was planned, now partial: BOARD hand-offs to the AI IDE and the fleet chips as port calls, Impl 60, Test 50
+F-SDK-1221 2026-11-29 new partial row: was planned, now partial: BOARD add, edit and delete forms with the conflict dialog, Impl 95, Test 70
+F-SDK-1222 2026-11-29 new partial row: was planned, now partial: BOARD columns, table, phases, graph and review cards, Impl 85, Test 50
+F-SDK-1223 2026-11-29 new partial row: was planned, now partial: BOARD test results, coverage and agents, Impl 70, Test 50
+F-SDK-1101 2026-11-29 new partial row: was planned, now partial: TALES hints, model chooser, preferences, revisions with versions, pictures list and saved sound, Impl 50, Test 50
+F-SDK-1060 2026-11-29 new partial row: was planned, now partial: LAB two models side by side, Impl 85, Test 50
+F-SDK-1061 2026-11-29 new partial row: was planned, now partial: LAB video tab, Impl 60, Test 50
+F-SDK-1062 2026-11-29 new partial row: was planned, now partial: LAB seeds, the strip, copying and the log buttons, Impl 60, Test 50
+F-SDK-402 2026-11-29 new partial row: was planned, now partial: Firewall Outgoing view, rule end times and copy/import of rules on the SDK, Impl 100, Test 30
+F-SDK-403 2026-11-29 new partial row: was planned, now partial: Shared folders QR code, package drop and casting buttons on the SDK, Impl 100, Test 30
+F-SDK-486 2026-11-29 new partial row: was planned, now partial: file chooser behind the Browse button of Settings path fields, Impl 100, Test 30
+F-SDK-487 2026-11-29 new partial row: was planned, now partial: netservices and cluster shell adapters (checked: written), Impl 100, Test 30
+F-SDK-501 2026-11-29 new partial row: was planned, now partial: data area Browse chooser and partition indent, Impl 100, Test 30
+F-SDK-503 2026-11-29 new partial row: was planned, now partial: account area Browse chooser for the new key file, Impl 100, Test 30
+F-SDK-582 2026-11-29 new partial row: was planned, now partial: browser filter-list Browse chooser and host page titles, Impl 100, Test 30
+F-SDK-584 2026-11-29 new partial row: was planned, now partial: Settings host list shows page titles (checked: built), Impl 100, Test 30
+F-SDK-810 2026-11-29 new partial row: was planned, now partial: hard-coded colours moved onto named tokens, 448 to 366 literals, Impl 20, Test 30
+F-SDK-813 2026-11-29 new partial row: was planned, now partial: Material switch, slider, radio and tab bar from the controls token, Impl 70, Test 30
+F-SDK-814 2026-11-29 new partial row: was planned, now partial: state layers (hover, press, focus) and a press ripple from the state_layer token, Impl 80, Test 50
+F-SDK-3000 2026-11-29 new partial row: the graph widget (model and GraphView), Impl 100, Test 50
+F-SDK-3001 2026-11-29 new partial row: the FLOWS port grows (arrows, places, history, export, import, templates, webhooks), Impl 100, Test 50
+F-SDK-3002 2026-11-29 new partial row: chat tools for the FLOWS pages and graph, Impl 100, Test 50
+F-SDK-3003 2026-11-29 new partial row: the DASH port grows (editor, templates, export, import, shares, zoom), Impl 100, Test 50
+F-SDK-3004 2026-11-29 new partial row: the chart widget grows (stacked, pie, donut, heatmap, thresholds, right axis, tooltip), Impl 100, Test 50
+F-SDK-3005 2026-11-29 new partial row: chat tools for the DASH editing side, Impl 100, Test 50
+F-SDK-1160 2026-11-29 new partial row: was planned, now partial: the FLOWS graph (editor and run), Impl 90, Test 50
+F-SDK-1161 2026-11-29 new partial row: was planned, now partial: history, roll back, export, import, templates, new, delete, webhooks, Impl 100, Test 30
+F-SDK-1163 2026-11-29 new partial row: was planned, now partial: FLOWS as a WASM tile and in the preview, Impl 100, Test 50
+F-SDK-1241 2026-11-29 new partial row: was planned, now partial: the DASH editor, Impl 100, Test 50
+F-SDK-1242 2026-11-29 new partial row: was planned, now partial: the rest of the DASH screen, Impl 100, Test 50
+F-SDK-2332 2026-11-29 new partial row: was planned, now partial: worker threads of the apps and the shell start through tab::spawn_named with a ratchet, Impl 100, Test 50
+F-SDK-2331 2026-11-29 new partial row: was planned, now partial: chat tools for the keyboard light test, the screen dim test, the touch probe and the built-in microphone switch, Impl 100, Test 50
+F-SDK-2330 2026-11-29 new partial row: was planned, now partial: function keys, Touch Bar sliders, screen saver dim and radio keys asked of the core, Impl 100, Test 50
+F-SDK-1750 2026-11-29 new partial row: was planned, now partial: the remote client mode page for a person who is not an administrator, Impl 100, Test 50
+F-SDK-1753 2026-11-29 new partial row: was planned, now partial: a frame sign-in opens no screen session in the program, Impl 100, Test 50
+F-SDK-1800 2026-11-29 new partial row: was planned, now partial: the sound doctor of a served page read by the core, Impl 100, Test 50
+F-SDK-2310 2026-11-29 new partial row: was planned, now partial: the core resumes recordings and motion watches at sign-in, Impl 100, Test 30
+F-SDK-3202 2026-11-29 planned row now partial: device keys at the machine's screen, Impl 100, Test 50
+F-SDK-313 2026-11-29 new partial row: was planned, now partial: the SDK Chat has the keys (Ctrl chords, Page keys), hover on the list of chats and the Settings choice, Impl 100, Test 50
+F-SDK-1704 2026-11-29 new partial row: was planned, now partial: My documents, Read aloud, the age and tool calls of a chat and formatted answers on the SDK Chat, Impl 100, Test 50
+F-SDK-998 2026-11-30 new partial row: was planned, now partial: PDF text selection, copy and lit search matches on the SDK, Impl 50, Test 50
+F-SDK-1041 2026-11-30 new partial row: was planned, now partial: LEARN written lessons (LessonPort, page, tools, shell port) on the SDK, Impl 80, Test 50
+F-SDK-1042 2026-11-30 new partial row: was planned, now partial: LEARN lesson parity test and picture writer, Impl 25, Test 30
+F-SDK-1051 2026-11-30 new partial row: was planned, now partial: VOICE Dictate on the SDK (DictatePort, page, tools, shell port), Impl 45, Test 50
+F-SDK-221 2026-11-29 new partial row: was planned, now partial: the usage domain for the browser tile host (stale row: it was in the tree since F-SDK-2360), Impl 100, Test 50
+F-SDK-226 2026-11-29 new partial row: was planned, now partial: the calendar domain, its real port and the heavy-tile budgets for the browser tile host, Impl 70, Test 50
+F-SDK-232 2026-11-29 new partial row: was planned, now partial: RADIO as a WASM tile in the browser tile host with its real port, Impl 90, Test 50
+F-SDK-261 2026-11-29 new partial row: was planned, now partial: the FIREWALL chat tool firewall_status, Impl 100, Test 50
+F-SDK-262 2026-11-29 new partial row: was planned, now partial: FIREWALL as a WASM tile with its domain and real port, Impl 90, Test 50
+F-SDK-263 2026-11-29 new partial row: was planned, now partial: the FIREWALL screen reads again on its own while a change waits, Impl 60, Test 50
+F-SDK-282 2026-11-29 new partial row: was planned, now partial: the RUNS chat tools (list, get, stop, approve, deny), Impl 100, Test 50
+F-SDK-283 2026-11-29 new partial row: was planned, now partial: RUNS as a WASM tile, runs-sdk beside the older tile, Impl 90, Test 50
+F-SDK-284 2026-11-29 new partial row: was planned, now partial: the keyboard walk over named controls in the host, Impl 100, Test 50
+F-SDK-325 2026-11-29 new partial row: was planned, now partial: Page Up, Page Down, Home and End in the full RUNS screen, Impl 100, Test 50
+F-SDK-326 2026-11-29 new partial row: was planned, now partial: selecting and copying text in the full RUNS record and job log, Impl 85, Test 50
+F-SDK-329 2026-11-29 new partial row: was planned, now partial: the full RUNS screen as a WASM tile with the runlog domain, Impl 85, Test 50
+F-SDK-760 2026-11-29 new partial row: was planned, now partial: the live restart keeps the person signed in, Impl 100, Test 50
+F-SDK-761 2026-11-29 new partial row: was planned, now partial: children of the core survive a live restart without duplicates, Impl 100, Test 50
+F-SDK-762 2026-11-29 new partial row: was planned, now partial: the live restart waits for every sign-in and vault operation, Impl 100, Test 50
+F-SDK-763 2026-11-29 new partial row: was planned, now partial: a pushed core program is kept for the next start, Impl 100, Test 30
+F-SDK-724 2026-11-29 new partial row: was planned, now partial: tile walk against the old way, Impl 70, Test 30
+F-SDK-2101 2026-11-29 new partial row: was planned, now partial: K8S rows coloured by health, folded YAML, long lines continued, Impl 100, Test 50
+F-SDK-2103 2026-11-29 new partial row: was planned, now partial: copy of the clone address and the page address of a repository, Impl 100, Test 50
+F-SDK-2105 2026-11-29 new partial row: was planned, now partial: a field of several lines in ModalForm and the GIT commit details, Impl 100, Test 50
+F-SDK-2106 2026-11-29 new partial row: was planned, now partial: DiffView side by side, word marks, syntax colours, sideways scroll, Impl 100, Test 50
+F-SDK-963 2026-11-29 new partial row: was planned, now partial: LINUX WINDOW long press and pinch on a touch screen, Impl 100, Test 50
+F-SDK-642 2026-11-29 new partial row: was planned, now partial: Display and Sound read one shared Devices pane (checked: built, equality tested on a fake machine), Impl 100, Test 50
+F-SDK-4301 2026-11-29 new partial row: Settings Overview as a panel with the real attention list, Impl 100, Test 50
+F-SDK-4302 2026-11-29 new partial row: chat tools of the Settings host (search, open a page, attention), Impl 100, Test 50
+F-SDK-4303 2026-11-29 new partial row: a settings panel asks the shell to open another app, Impl 100, Test 50
+F-SDK-4304 2026-11-29 new partial row: chat tools for the sound cards and the speech engines, Impl 100, Test 50
+F-SDK-3704 2026-11-29 new partial row: was planned, now partial: the passwords waiting for a locked vault as a list in the Vault panel, Impl 100, Test 50
+F-SDK-3200 2026-11-30 new partial row: was planned, now partial: worker threads below the apps audited, the list-tile jobs and the preload workers keep the tab, Impl 100, Test 70
+F-SDK-3201 2026-11-30 new partial row: was planned, now partial: the Apple keyboard sync and Touch Bar restore take no /sys folder from the shell, Impl 100, Test 50
+F-SDK-3203 2026-11-30 new partial row: was planned, now partial: the Stop it question for a served page answered by the core by the program's name, Impl 100, Test 50
+F-SDK-1752 2026-11-30 new partial row: was planned, now partial: frame pictures decoded, resized and re-encoded by the core, Impl 50, Test 50
+F-SDK-1782 2026-11-30 new partial row: was planned, now partial: a keyboard change made by chat reaches the screen program's input within a second, Impl 100, Test 50
+F-SDK-6700 2026-11-30 new partial row: the external agents' sign-in served by the core to the UI program (KI-1096), Impl 100, Test 50
+F-SDK-7400 2026-11-29 new partial row: quick install and the coding agents' installs served by the core over the UI socket (KI-1098), Impl 100, Test 50
+F-SDK-3010 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-1103 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-1064 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-3603 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-2800 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-2801 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-2802 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-2803 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-2807 2026-11-30 was planned, now partial: browser tile host arm or port written in lane A2, Impl 100 (see the row), Test as the row says
+F-SDK-6718 2026-11-30 was planned, now partial: Browser graphics object CoreWebGraphics written in lane G2 (KI-1097), Impl 100, Test 0 until run
+F-SDK-6725 2026-11-30 was planned, now partial: client devices object CoreClientMedia written in lane G2 (KI-1097), Impl 100, Test 0 until run
+F-SDK-6726 2026-11-30 was planned, now partial: wake-word browser-session object CoreBrowserSource written in lane G2 (KI-1097), Impl 100, Test 0 until run
+F-SDK-6705 2026-11-29 was planned, now partial: hw_firmware served as CoreHwFirmware, Impl 25, Test 30
+F-SDK-6722 2026-11-29 was planned, now partial: gpu_page served as CoreGpuPage, Impl 25, Test 30
+F-SDK-6731 2026-11-29 was planned, now partial: sound_probe 4 of 17 calls served, Impl 25, Test 30
+
+F-SDK-6713 2026-11-29 was planned, now partial: the clock from the network served as CoreNtp (KI-1097), Impl 100, Test 30 (golden only; socket tests not run on macOS)
+F-SDK-7401 2026-11-30 new partial row: GIT clone from an address in the Git app (SDK), Impl 100, Test 30 (fakes only; the real start path not run)
+F-SDK-7404 2026-11-30 new partial row: AI IDE Git tab staging and commit, Impl 100, Test 30
+F-SDK-7405 2026-11-30 new partial row: the assistant runs as the signed-in person on the UI door, Impl 100, Test 50
+F-SDK-7403 2026-11-30 was planned, now partial: the Git jobs served as CoreGit and CoreGitBatch (KI-3902), Impl 90, Test 30 (Mac unit tests only; the real-socket test is written, not run)
+F-SDK-7407 2026-11-30 new partial row: one approval card at a time for an external agent, Impl 100, Test 50
+F-SDK-7408 2026-11-30 new partial row: edit_file tool, Impl 100, Test 50
+F-SDK-6714 2026-11-30 was planned, now partial: Settings Startup disk works through Os::startup_disk (seen on a device, read side), Impl 100, Test 70
+F-SDK-6702 2026-11-30 was planned, now partial: workspace_locks served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6706 2026-11-30 was planned, now partial: context_intent served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6711 2026-11-30 was planned, now partial: host_engines served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6715 2026-11-30 was planned, now partial: proc_owner served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6717 2026-11-30 was planned, now partial: dict_fix served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6719 2026-11-30 was planned, now partial: lemonade_compute served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6721 2026-11-30 was planned, now partial: cluster_registry served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-7410 2026-11-30 new partial row: the Copilot model list (built-in from the SDK list), Impl 50, Test 50
+F-SDK-6712 2026-11-30 was planned, now partial: profile_store served by the core, done by the AI IDE, Impl 100, Test 70
+F-SDK-6723 2026-11-30 was planned, now partial: profile_lock served by the core, done by the AI IDE, Impl 100, Test 0
+F-SDK-6716 2026-11-30 was planned, now partial: keyboard_apple served by the core, Impl 100, Test 70
+F-SDK-6703 2026-11-30 was planned, now partial: served by the core, done by the AI IDE and reviewed, Impl 100, Test 70
+F-SDK-6709 2026-11-30 was planned, now partial: served by the core, done by the AI IDE and reviewed, Impl 100, Test 70
+F-SDK-6724 2026-11-30 was planned, now partial: served by the core, done by the AI IDE and reviewed, Impl 100, Test 70
+F-SDK-6704 2026-11-30 was planned, now partial: av_build served by the core, Impl 100, Test 70
+F-SDK-6728 2026-11-30 was planned, now partial: helpers_b6 plain calls served by the core, done by the AI IDE and reviewed, Impl 100, Test 70

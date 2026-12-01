@@ -1,0 +1,11 @@
+id = "devtools"
+title = "Developer tools"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["devtools"]
+# the tile declares tile ABI 1; it calls only the dock (the tools are pure; files and the network need a core domain, F-SDK-2364)
+tile_abi = 1
+tile_caps = ["dock"]

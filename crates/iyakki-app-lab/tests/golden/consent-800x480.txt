@@ -1,0 +1,92 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 20 34 84.899994 1 3a3f4eff
+rect 20 33 84.899994 2 ff50beff
+text 31.999998 14 15 eaedf4ff bold Picture
+hit 20 8 84.899994 27 100 tab Picture
+rect 108.899994 34 76.2 1 3a3f4eff
+text 120.899994 14 15 acb2c2ff bold Vision
+hit 108.899994 8 76.2 27 101 tab Vision
+rect 189.09999 34 67.5 1 3a3f4eff
+text 201.09999 14 15 acb2c2ff bold Video
+hit 189.09999 8 67.5 27 102 tab Video
+clip 20 43 760 417
+text 20 43 13 acb2c2ff regular Runs%20on%20cloud%20%28remote%2C%20the%20internet%29
+rrect 20 64.55 760 76.7 6 11131aff
+outline 20 64.55 760 76.7 6 2 ff50beff
+clip 21 65.55 758 74.7
+text 30 74.55 14 eaedf4ff regular a%20red%20barn
+rect 107 74.55 2 18.9 ff50beff
+endclip
+hit 20 64.55 760 76.7 200 field What%20the%20picture%20should%20show
+rrect 20 149.25 116 24 8 1c1f28ff
+text 34.5 153.75 15 eaedf4ff bold watercolor
+hit 20 149.25 116 24 300 button watercolor
+rrect 140 149.25 72.5 24 8 1c1f28ff
+text 154.5 153.75 15 eaedf4ff bold photo
+hit 140 149.25 72.5 24 301 button photo
+rrect 216.5 149.25 107.299995 24 8 1c1f28ff
+text 231 153.75 15 eaedf4ff bold cinematic
+hit 216.5 149.25 107.299995 24 302 button cinematic
+rrect 327.8 149.25 72.5 24 8 1c1f28ff
+text 342.3 153.75 15 eaedf4ff bold anime
+hit 327.8 149.25 72.5 24 303 button anime
+rrect 404.3 149.25 81.2 24 8 1c1f28ff
+text 418.8 153.75 15 eaedf4ff bold pencil
+hit 404.3 149.25 81.2 24 304 button pencil
+rrect 20 181.25 98.6 24 8 ff50beff
+text 34.5 185.75 15 000000ff bold Generate
+hit 20 181.25 98.6 24 1 button Generate
+rrect 122.6 181.25 63.8 24 8 15171fff
+text 137.1 185.75 15 9ea5b7ff bold Stop
+hit 122.6 181.25 63.8 24 2 button Stop
+rrect 190.4 181.25 229.09999 24 8 1c1f28ff
+text 204.9 185.75 15 eaedf4ff bold Model%3A%20image-1%20on%20cloud
+hit 190.4 181.25 229.09999 24 3 button Model%3A%20image-1%20on%20cloud
+rrect 423.5 181.25 168.2 24 8 1c1f28ff
+text 438 185.75 15 eaedf4ff bold Options%3A%20512x512
+hit 423.5 181.25 168.2 24 4 button Options%3A%20512x512
+rrect 595.7 181.25 133.4 24 8 15171fff
+text 610.2 185.75 15 9ea5b7ff bold Save%20picture
+hit 595.7 181.25 133.4 24 5 button Save%20picture
+rrect 20 209.25 168.2 24 8 1c1f28ff
+text 34.5 213.75 15 eaedf4ff bold Read%20model%20lists
+hit 20 209.25 168.2 24 6 button Read%20model%20lists
+text 20 241.25 14 acb2c2ff regular The%20picture%20will%20be%20here.%20Describe%20it%20above%20and%20press%20Generate.
+rrect 20 268.15 185.59999 24 8 1c1f28ff
+text 34.5 272.65 15 eaedf4ff bold Compare%20with%3A%20none
+hit 20 268.15 185.59999 24 1000 button Compare%20with%3A%20none
+rrect 209.59999 268.15 116 24 8 15171fff
+text 224.09999 272.65 15 9ea5b7ff bold Reuse%20seed
+hit 209.59999 268.15 116 24 1001 button Reuse%20seed
+rrect 329.59998 268.15 98.6 24 8 1c1f28ff
+text 344.09998 272.65 15 eaedf4ff bold New%20seed
+hit 329.59998 268.15 98.6 24 1002 button New%20seed
+rrect 432.19998 268.15 116 24 8 1c1f28ff
+text 446.69998 272.65 15 eaedf4ff bold Copy%20words
+hit 432.19998 268.15 116 24 1003 button Copy%20words
+text 20 300.15 15 acb2c2ff bold Log
+hit 20 300.15 760 20.25 0 text Log
+text 20 324.4 13 acb2c2ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%203189073388%20HTTP%20200%201.2%20s
+rrect 20 345.94998 98.6 24 8 1c1f28ff
+text 34.5 350.44998 15 eaedf4ff bold Copy%20log
+hit 20 345.94998 98.6 24 1005 button Copy%20log
+rrect 122.6 345.94998 107.299995 24 8 1c1f28ff
+text 137.1 350.44998 15 eaedf4ff bold Clear%20log
+hit 122.6 345.94998 107.299995 24 1006 button Clear%20log
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 140 button Behind%20the%20dialog
+rrect 205 166.65 390 146.7 10 0c0e13ff
+text 217 178.65 20 eaedf4ff bold Send%20this%20to%20another%20computer%3F
+clip 217 211.65 366 56.699997
+text 217 211.65 14 acb2c2ff regular The%20words%20you%20typed%20will%20be%20sent%20to%20cloud%20%28the
+text 217 230.54999 14 acb2c2ff regular internet%29.%20Nothing%20is%20sent%20until%20you%20say%20yes%3B
+text 217 249.45 14 acb2c2ff regular the%20yes%20is%20kept%20for%20this%20session%20only.
+endclip
+text 415.9 280.34998 15 ff50beff bold Cancel
+hit 397 274.34998 90 27 141 button Cancel
+rrect 493 274.34998 90 27 8 ff50beff
+text 520.6 280.34998 15 000000ff bold Send
+hit 493 274.34998 90 27 142 button Send
+outline 493 274.34998 90 27 8 2 ff50beff

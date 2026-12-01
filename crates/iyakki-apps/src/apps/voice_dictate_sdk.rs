@@ -1,0 +1,297 @@
+//! Dictate on the UI SDK, the shell's side (F-SDK-1051): the VOICE app's `DictatePort` over the same services the usual VOICE screen dictates with (`voice_port.rs`):
+//! the person's Voice right, the recorders (the machine's microphone, or the browser's in a browser session), the speech-to-text engine of the voice desk and its consent
+//! card, the pause detector, the "Correct my wording" corrector and the audit log. A recording starts only when the app asks; the sound is turned into text on a thread
+//! of its own and the app takes the answers with `poll`. Nothing is written to disk.
+
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::sync::Arc;
+
+use iyakki_tile_voice::port::{Fixer, VoicePort as Old};
+use iyakki_ui_sdk::dictate::{Consent, DictateEvent, DictatePort, EndReason, Mic, MAX_RECORD_SECS};
+use iyakki_voice_model::dictfix;
+use iyakki_voice_model::voicedesk::{self as vd, Capture, PauseDetector, Recorders};
+
+use super::voice_port::CxPort;
+use super::AppCx;
+
+type Heard = Result<String, String>;
+
+pub struct CoreDictatePort {
+    cx: AppCx,
+    recorders: Arc<dyn Recorders>,
+    mic: Option<String>,
+    cap: Option<Box<dyn Capture>>,
+    pause: Option<PauseDetector>,
+    peak: f32,
+    ended: Option<EndReason>,
+    heard: Vec<Receiver<Heard>>,
+    fixes: Vec<(usize, Receiver<dictfix::Fixed>)>,
+    own: Vec<DictateEvent>,
+    chunks: usize,
+    earlier: String,
+}
+
+impl CoreDictatePort {
+    pub fn new(cx: &AppCx) -> CoreDictatePort {
+        let rig = CxPort(cx).rig();
+        let saved = cx.voice_settings().mic;
+        CoreDictatePort { cx: cx.clone(), recorders: rig.recorders, mic: Some(saved).filter(|m| !m.is_empty()), cap: None, pause: None, peak: 0.0, ended: None, heard: Vec::new(), fixes: Vec::new(), own: Vec::new(), chunks: 0, earlier: String::new() }
+    }
+
+    fn port(&self) -> CxPort<'_> {
+        CxPort(&self.cx)
+    }
+
+    /// The recording is over: the sound is turned into text on a thread of its own.
+    fn end(&mut self, why: EndReason, keep: bool) {
+        let Some(cap) = self.cap.take() else { return };
+        self.pause = None;
+        if !keep {
+            drop(cap);
+            return;
+        }
+        let Some(engine) = self.port().voicedesk().stt_engine() else {
+            self.own.push(DictateEvent::Failed("No speech-to-text is set up.".into()));
+            return;
+        };
+        let desk = self.port().voicedesk();
+        let (tx, rx) = channel();
+        crate::tab::spawn(move || {
+            let r = cap.stop().and_then(|pcm| desk.transcribe(&engine, &pcm));
+            let _ = tx.send(r);
+        });
+        self.heard.push(rx);
+        self.ended = Some(why);
+        self.own.push(DictateEvent::Ended(why));
+    }
+
+    fn start_fix(&mut self, n: usize, raw: &str) {
+        if !self.cx.voice_settings().fix_wording {
+            return;
+        }
+        let fixer: Fixer = self.port().dict_fixer();
+        let mut ctx = dictfix::Context::new();
+        ctx.earlier = self.earlier.clone();
+        let raw = raw.to_string();
+        let (tx, rx) = channel();
+        crate::tab::spawn(move || {
+            let _ = tx.send(fixer(&raw, &ctx));
+        });
+        self.fixes.push((n, rx));
+    }
+}
+
+impl Drop for CoreDictatePort {
+    fn drop(&mut self) {
+        // the app is closed: the microphone is let go
+        self.cap = None;
+    }
+}
+
+impl DictatePort for CoreDictatePort {
+    fn mics(&mut self) -> Vec<Mic> {
+        self.recorders.mics().into_iter().map(|m| Mic { id: m.id, name: m.label }).collect()
+    }
+
+    fn choose_mic(&mut self, id: Option<&str>) -> Result<(), String> {
+        if let Some(i) = id {
+            if !self.recorders.mics().iter().any(|m| m.id == i) {
+                return Err("That microphone is not connected.".into());
+            }
+        }
+        self.port().set_voice_mic(id.unwrap_or(""))?;
+        self.mic = id.map(str::to_string);
+        Ok(())
+    }
+
+    fn ready(&mut self) -> Result<(), String> {
+        let p = self.port();
+        if !p.voice_allowed() {
+            p.record("voice.refused", "dictate");
+            return Err("Your account does not include Voice.".into());
+        }
+        let mics = self.recorders.mics();
+        if mics.is_empty() {
+            return Err(p.no_mic_text(&self.recorders.product(), p.t2_mic_hidden()));
+        }
+        if p.voicedesk().stt_engine().is_none() {
+            return Err("No speech-to-text is set up. Install Whisper with Settings -> Models (Lemonade) or set one in Settings -> Voice.".into());
+        }
+        Ok(())
+    }
+
+    fn consent(&mut self) -> Option<Consent> {
+        let p = self.port();
+        if let Some(engine) = p.voicedesk().stt_engine() {
+            if let Some((dest, text)) = p.voicedesk().consent_text(&engine, true) {
+                return Some(Consent { server: dest.server, text });
+            }
+        }
+        if p.voice_settings().fix_wording {
+            if let dictfix::Target::NeedsConsent(_, server, text) = p.dict_target() {
+                return Some(Consent { server, text });
+            }
+        }
+        None
+    }
+
+    fn allow_server(&mut self, server: &str) -> Result<(), String> {
+        let p = self.port();
+        p.record("voice.remote_ok", server);
+        p.allow_speech_server(server)
+    }
+
+    fn start(&mut self) -> Result<(), String> {
+        self.ready()?;
+        if self.cap.is_some() {
+            return Err("It is already recording.".into());
+        }
+        let mics = self.recorders.mics();
+        let saved = self.mic.clone().unwrap_or_default();
+        let mic = vd::pick_mic(&mics, &saved);
+        let v = self.cx.voice_settings();
+        let cmd = self.port().record_cmd_for(&v.record_cmd, mic);
+        match self.recorders.start(&cmd, MAX_RECORD_SECS as usize) {
+            Ok(c) => {
+                self.cap = Some(c);
+                self.pause = PauseDetector::from_auto(v.auto_stop, v.pause_ms);
+                self.peak = 0.0;
+                self.ended = None;
+                self.port().record("voice.record", "");
+                Ok(())
+            }
+            Err(e) => Err(format!("The microphone could not be opened: {e}")),
+        }
+    }
+
+    fn stop(&mut self, keep: bool) {
+        self.end(EndReason::Stop, keep);
+    }
+
+    fn recording(&mut self) -> bool {
+        self.cap.is_some()
+    }
+
+    fn poll(&mut self) -> Vec<DictateEvent> {
+        let mut out = std::mem::take(&mut self.own);
+        // the microphone
+        if let Some(c) = self.cap.as_mut() {
+            let (alive, full, secs, level, ms) = (c.is_alive(), c.is_full(), c.elapsed().as_secs(), c.level(), c.elapsed().as_millis() as u64);
+            self.peak = level.max(self.peak * 0.97);
+            out.push(DictateEvent::Level { level, peak: self.peak, secs: secs as u32 });
+            let paused = alive && self.pause.as_mut().is_some_and(|p| p.tick(level, ms));
+            if paused {
+                self.end(EndReason::Pause, true);
+            } else if !alive {
+                // the program ended by itself (no device, busy): what it said is the error, anything it did capture is used
+                self.end(EndReason::Stop, true);
+            } else if full || secs >= u64::from(MAX_RECORD_SECS) {
+                self.end(EndReason::Limit, true);
+            }
+            out.append(&mut self.own);
+        }
+        // the speech that was turned into text
+        let mut i = 0;
+        while i < self.heard.len() {
+            match self.heard[i].try_recv() {
+                Ok(Ok(raw)) => {
+                    self.heard.remove(i);
+                    self.chunks += 1;
+                    let n = self.chunks;
+                    out.push(DictateEvent::Text { n, text: raw.clone() });
+                    self.start_fix(n, &raw);
+                    self.earlier.push_str(&raw);
+                    self.earlier.push(' ');
+                }
+                Ok(Err(e)) => {
+                    self.heard.remove(i);
+                    out.push(if vd::is_no_words(&e) { DictateEvent::NoWords } else { DictateEvent::Failed(e) });
+                }
+                Err(TryRecvError::Empty) => i += 1,
+                Err(TryRecvError::Disconnected) => {
+                    self.heard.remove(i);
+                    out.push(DictateEvent::Failed("The speech engine stopped without an answer.".into()));
+                }
+            }
+        }
+        // the corrections
+        let mut i = 0;
+        while i < self.fixes.len() {
+            let n = self.fixes[i].0;
+            match self.fixes[i].1.try_recv() {
+                Ok(f) => {
+                    self.fixes.remove(i);
+                    match f.kept_because {
+                        Some(why) => out.push(DictateEvent::FixFailed { n, why }),
+                        None if f.needs_consent.is_some() => out.push(DictateEvent::FixFailed { n, why: "the assistant is on another machine you have not agreed to yet".into() }),
+                        None => out.push(DictateEvent::Fixed { n, text: f.text }),
+                    }
+                }
+                Err(TryRecvError::Empty) => i += 1,
+                Err(TryRecvError::Disconnected) => {
+                    self.fixes.remove(i);
+                    out.push(DictateEvent::FixFailed { n, why: "the corrector stopped without an answer".into() });
+                }
+            }
+        }
+        out
+    }
+
+    fn keep_listening(&mut self) -> bool {
+        self.cx.voice_settings().keep_listening
+    }
+
+    fn set_keep_listening(&mut self, on: bool) -> Result<(), String> {
+        self.port().update_voice(&mut |v| v.keep_listening = on)
+    }
+
+    fn fix_wording(&mut self) -> bool {
+        self.cx.voice_settings().fix_wording
+    }
+
+    fn set_fix_wording(&mut self, on: bool) -> Result<(), String> {
+        self.port().dict_set_enabled(on)
+    }
+
+    fn copy_text(&mut self, text: &str) {
+        crate::ui::clipboard::copy(text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::apps::tests::cx_with_admin_store;
+
+    #[test]
+    fn the_port_judges_the_voice_right_lists_microphones_and_starts_nothing_by_itself() {
+        let cx = cx_with_admin_store("dictate-sdk-port");
+        let mut p = CoreDictatePort::new(&cx);
+        assert!(!p.recording(), "nothing records until the app asks");
+        assert!(p.poll().is_empty());
+        // an unknown microphone is refused in words
+        assert!(p.choose_mic(Some("no-such-mic")).is_err());
+        // a test machine has no speech-to-text set up or no microphone: the refusal is a sentence, never a panic, and nothing records
+        if let Err(e) = p.start() {
+            assert!(!e.is_empty());
+            assert!(!p.recording());
+        } else {
+            p.stop(false);
+            assert!(!p.recording());
+        }
+        // stopping with nothing recording is harmless
+        p.stop(true);
+        assert!(p.poll().is_empty());
+    }
+
+    #[test]
+    fn the_settings_switches_are_the_voice_settings_the_usual_screen_reads() {
+        let cx = cx_with_admin_store("dictate-sdk-settings");
+        let mut p = CoreDictatePort::new(&cx);
+        let before = p.keep_listening();
+        p.set_keep_listening(!before).expect("the setting is saved");
+        assert_eq!(p.keep_listening(), !before);
+        assert_eq!(cx.voice_settings().keep_listening, !before, "the usual screen reads the same setting");
+        p.set_keep_listening(before).unwrap();
+    }
+}

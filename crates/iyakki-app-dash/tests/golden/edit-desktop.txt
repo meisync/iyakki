@@ -1,0 +1,70 @@
+iyakki-display-list 1 1280 900
+grad 0 0 1280 900 16181fff 0b0c11ff
+text 28 8 14 eaedf4ff bold Edit%20%C2%B7%20This%20computer
+text 28 26.9 13 acb2c2ff regular 6%20panels%20%C2%B7%20saved
+rrect 28 50.45 63.8 24 8 1c1f28ff
+text 42.5 54.95 15 eaedf4ff bold Back
+hit 28 50.45 63.8 24 100 button Back
+rrect 95.8 50.45 107.299995 24 8 1c1f28ff
+text 110.3 54.95 15 eaedf4ff bold Add%20panel
+hit 95.8 50.45 107.299995 24 102 button Add%20panel
+rrect 207.1 50.45 116 24 8 1c1f28ff
+text 221.6 54.95 15 eaedf4ff bold Edit%20panel
+hit 207.1 50.45 116 24 103 button Edit%20panel
+rrect 327.1 50.45 107.299995 24 8 1c1f28ff
+text 341.6 54.95 15 eaedf4ff bold Duplicate
+hit 327.1 50.45 107.299995 24 104 button Duplicate
+rrect 438.4 50.45 133.4 24 8 1c1f28ff
+text 452.9 54.95 15 eaedf4ff bold Remove%20panel
+hit 438.4 50.45 133.4 24 105 button Remove%20panel
+rrect 575.8 50.45 72.5 24 8 1c1f28ff
+text 590.3 54.95 15 eaedf4ff bold About
+hit 575.8 50.45 72.5 24 114 button About
+rrect 652.3 50.45 107.299995 24 8 1c1f28ff
+text 666.8 54.95 15 eaedf4ff bold Variables
+hit 652.3 50.45 107.299995 24 117 button Variables
+rrect 763.6 50.45 116 24 8 1c1f28ff
+text 778.1 54.95 15 eaedf4ff bold Move%20right
+hit 763.6 50.45 116 24 107 button Move%20right
+rrect 883.6 50.45 107.299995 24 8 1c1f28ff
+text 898.1 54.95 15 eaedf4ff bold Move%20down
+hit 883.6 50.45 107.299995 24 109 button Move%20down
+rrect 994.89996 50.45 72.5 24 8 1c1f28ff
+text 1009.39996 54.95 15 eaedf4ff bold Wider
+hit 994.89996 50.45 72.5 24 110 button Wider
+rrect 1071.3999 50.45 98.6 24 8 1c1f28ff
+text 1085.8999 54.95 15 eaedf4ff bold Narrower
+hit 1071.3999 50.45 98.6 24 111 button Narrower
+rrect 28 78.45 81.2 24 8 1c1f28ff
+text 42.5 82.95 15 eaedf4ff bold Taller
+hit 28 78.45 81.2 24 112 button Taller
+rrect 113.2 78.45 89.899994 24 8 1c1f28ff
+text 127.7 82.95 15 eaedf4ff bold Shorter
+hit 113.2 78.45 89.899994 24 113 button Shorter
+rrect 28 108.45 1224 763.55 10 0c0e13ff
+rrect 36 116.45 1208 24 6 1f222bff
+outline 36 116.45 1208 24 6 2 7ca4f6ff
+text 864.19995 121.95 13 9ea5b7ff regular Line%20%C2%B7%20column%201%2C%20row%201%2C%2012%20wide%2C%206%20high%20%C2%B7%20cpu%20metric
+text 66.5 120.95 15 eaedf4ff regular CPU
+hit 36 116.45 1208 24 608 item CPU
+rrect 36 144.45 1208 24 6 1f222bff
+text 857.05 149.95 13 9ea5b7ff regular Area%20%C2%B7%20column%2013%2C%20row%201%2C%2012%20wide%2C%206%20high%20%C2%B7%20mem%20metric
+text 66.5 148.95 15 eaedf4ff regular Memory
+hit 36 144.45 1208 24 609 item Memory
+rrect 36 172.45 1208 24 6 1f222bff
+text 864.19995 177.95 13 9ea5b7ff regular Bars%20%C2%B7%20column%201%2C%20row%207%2C%208%20wide%2C%205%20high%20%C2%B7%20disk%20metric
+text 66.5 176.95 15 eaedf4ff regular Disk%20use
+hit 36 172.45 1208 24 610 item Disk%20use
+rrect 36 200.45 1208 24 6 1f222bff
+text 878.5 205.95 13 9ea5b7ff regular Stat%20%C2%B7%20column%209%2C%20row%207%2C%204%20wide%2C%205%20high%20%C2%B7%20up%20metric
+text 66.5 204.95 15 eaedf4ff regular Uptime
+hit 36 200.45 1208 24 611 item Uptime
+rrect 36 228.45 1208 24 6 1f222bff
+text 849.9 233.95 13 9ea5b7ff regular Gauge%20%C2%B7%20column%2013%2C%20row%207%2C%204%20wide%2C%205%20high%20%C2%B7%20temp%20metric
+text 66.5 232.95 15 eaedf4ff regular Temperature
+hit 36 228.45 1208 24 612 item Temperature
+rrect 36 256.45 1208 24 6 1f222bff
+text 857.05 261.95 13 9ea5b7ff regular Table%20%C2%B7%20column%2017%2C%20row%207%2C%208%20wide%2C%205%20high%20%C2%B7%20top%20metric
+text 66.5 260.95 15 eaedf4ff regular Busiest%20processes
+hit 36 256.45 1208 24 613 item Busiest%20processes
+text 36 850 12 9ea5b7ff regular 6%20of%206

@@ -1,0 +1,52 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 159.5 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Start%20a%20forward
+hit 79.8 8 159.5 24 53 button Start%20a%20forward
+rrect 243.3 8 63.8 24 8 1c1f28ff
+text 257.8 12.5 15 eaedf4ff bold Stop
+hit 243.3 8 63.8 24 54 button Stop
+text 12 40 13 acb2c2ff regular Forwards%20of%20Dev%20cluster%20%28managed%20k3s%29%3A%202%20runn%E2%80%A6
+rrect 12 61.550003 336 666.45 10 0c0e13ff
+rrect 20 69.55 320 24 6 11131aff
+outline 20 69.55 320 24 6 2 46e1ffff
+text 30 74.05 15 9ea5b7ff regular Search
+hit 20 69.55 320 24 210000 field Search
+rrect 20 99.55 320 24 6 1f222bff
+outline 20 99.55 320 24 6 2 46e1ffff
+text 317.7 105.05 13 9ea5b7ff regular %231
+text 50.5 104.05 15 eaedf4ff regular 127.0.0.1%3A40001%20%E2%86%92%20default%2Fsvc%2F%E2%80%A6
+hit 20 99.55 320 24 210008 item 127.0.0.1%3A40001%20%E2%86%92%20default%2Fsvc%2Fweb%3A80
+rrect 20 127.55 320 24 6 1f222bff
+text 317.7 133.05 13 9ea5b7ff regular %232
+text 50.5 132.05 15 eaedf4ff regular 127.0.0.1%3A15432%20%E2%86%92%20data%2Fpod%2Fdb-%E2%80%A6
+hit 20 127.55 320 24 210009 item 127.0.0.1%3A15432%20%E2%86%92%20data%2Fpod%2Fdb-0%3A5432
+text 20 706 12 9ea5b7ff regular 2%20of%202
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 300000 button Behind%20the%20dialog
+rrect 8 246.525 344 246.95001 10 0c0e13ff
+text 20 258.525 20 eaedf4ff bold Start%20a%20port-forward
+clip 20 291.525 320 115.850006
+text 20 291.525 13 acb2c2ff regular For%20example%20svc%2Fweb%2080%20or%20pod%2Fweb-1
+text 20 309.07498 13 acb2c2ff regular 18080%3A8080.
+text 20 332.625 13 eaedf4ff bold Forward%20to
+rrect 20 352.175 320 27 6 11131aff
+outline 20 352.175 320 27 6 2 46e1ffff
+clip 28 352.175 304 27
+text 28 358.175 15 eaedf4ff regular svc%2Fweb%2080
+rect 110.5 358.175 2 18 46e1ffff
+endclip
+hit 20 352.175 320 27 300016 field Forward%20to
+text 20 385.175 12 9ea5b7ff regular svc%2Fweb%2080
+endclip
+text 20 413.375 13 ff8080ff regular Pick%20one%20namespace%20first%20%28n%29%3A%20a%20forward%20goes
+text 20 430.925 13 ff8080ff regular to%20one%20namespace.
+text 172.9 460.47498 15 46e1ffff bold Cancel
+hit 154 454.47498 90 27 300001 button Cancel
+rrect 250 454.47498 90 27 8 46e1ffff
+text 268.9 460.47498 15 000000ff bold Review
+hit 250 454.47498 90 27 300002 button Review
+outline 250 454.47498 90 27 8 2 46e1ffff

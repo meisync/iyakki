@@ -1,0 +1,174 @@
+# Layer of each workspace crate, for dist/scripts/test-affected.py and the layered test gate (dist/scripts/testlayers.py). First matching glob wins; a crate with no match is an ERROR.
+# base: libraries below the core. core: the core and what only the core side uses. agent: the agent program (chat, tools, services). ui: the shell and the drawing/tile interface.
+# apps: the tile crates. tools: host-side tools that are not part of the running system (release checker, store server, SDK emulator, lint).
+# First draft: while the shell program holds the core, a ui change still rebuilds the one `iyakki` program (see dist/buildroot/layers.txt).
+iyakki-tile-api   ui
+iyakki-tile-kit   ui
+iyakki-tile-*     apps
+iyakki-shell      ui
+iyakki-apps       apps
+iyakki-uikit      ui
+iyakki-shellenv   ui   # ShellEnv and its construction (accounts, audit, services, browser network); below the shell and the apps so the core builds it without them; F-SDK-1360
+iyakki-camio      ui   # the machine's cameras below the apps and the run engine (uikit, shared); F-SDK-1442
+iyakki-chatrun    ui   # the assistant run engine and the app context below the apps (chat tool chain, core run starter, AppCx base RunCx); F-SDK-1483
+iyakki-splash     ui   # the boot screen state and picture (uikit only); below the shell so the core needs no shell for it; F-SDK-1350
+iyakki-querybox   ui   # the query box of the DASH and FLOWS tiles (uikit + the text engine); alpha.8 N1
+iyakki-ide-model  ui   # the AI IDE pane layout and router panel (uikit only); alpha.10 Q5
+iyakki-chatview   ui   # the chat transcript view + picture cache (uikit, chat-model, web); alpha.10 Q3
+iyakki-ui-sdk     ui
+iyakki-app-sample apps
+iyakki-app-edit apps
+iyakki-app-terminal apps
+iyakki-sdk-tile   apps
+iyakki-app-markdown apps
+iyakki-app-usage apps
+iyakki-app-calendar apps
+iyakki-app-firewall apps
+iyakki-app-hostfiles apps
+iyakki-app-remotefiles apps
+iyakki-app-scan apps
+iyakki-app-disks apps
+iyakki-app-pdf apps
+iyakki-app-radio apps
+iyakki-app-cameras apps
+iyakki-app-linuxwin apps
+iyakki-app-runs apps
+iyakki-app-flows apps
+iyakki-app-runlog apps
+iyakki-app-doctor apps
+iyakki-app-devtools apps
+iyakki-app-checkup apps
+iyakki-app-system apps
+iyakki-app-mesh apps
+iyakki-app-rag apps
+iyakki-app-inbox apps
+iyakki-app-git apps
+iyakki-app-board apps
+iyakki-app-k8s apps
+iyakki-app-dash apps
+iyakki-app-learn apps
+iyakki-app-lab apps
+iyakki-app-voice apps
+iyakki-app-store apps
+iyakki-app-tales apps
+iyakki-app-widgets apps
+iyakki-app-chat apps
+iyakki-app-settings apps   # the Settings host on the UI SDK (plan SDK-MIGRATION-BIG-SCREENS-PLAN.md)
+iyakki-app-settings-* apps
+iyakki-settings-panel apps
+iyakki-settings-devices apps
+iyakki-ui-preview ui
+iyakki-ui-client  ui
+iyakki-ui-rpc     ui
+iyakki-ui-bin     ui
+iyakki-web        ui
+iyakki-core*      core
+iyakki-compose    core   # the composition root: names both the agent and the UI (alpha.6 split F)
+iyakki-agent      agent
+iyakki-remote     core
+iyakki-remoteframe core   # the page frame of the remote client mode 1 (iyakki-web, iyakki-sec only); F-SDK-1422
+iyakki-memx        core   # the knowledge base, embedder and history (F-SPLIT-03), below the agent
+iyakki-disksx      core   # re-export of the disk engine in iyakki-core-local
+iyakki-flowsx      core   # pure FLOWS parts (F-SPLIT-03), below the agent; same layer as the engine it builds on
+iyakki-flows-model base   # the FLOWS tile's data and job traits as a leaf crate; iyakki-flowsx and iyakki-shared re-export the old paths (alpha.8 N1)
+iyakki-flows-sdkport apps   # the FLOWS app's port over the account's flows jobs, shared by the shell (iyakki-apps) and the browser tile host in the agent (F-SDK-3010)
+iyakki-scan-models   apps   # the rules that add a found model server to Settings from a NET SCAN result, shared by the shell and the browser tile host (F-SDK-2800)
+iyakki-flow*      core
+iyakki-usb        core
+iyakki-connect    core
+
+# host-side tools
+iyakki-relcheck     tools
+iyakki-store-server tools
+iyakki-relay        tools   # the owner-run relay mailbox server (F-CORE-17, docs/RELAY.md)
+iyakki-sdk-emulator tools
+iyakki-lint         tools
+
+# Everything below is the base layer, named one by one on purpose: there is NO catch-all. A workspace crate with no line here fails
+# `python3 dist/scripts/testlayers.py check` (and the test layer_split), so a new crate must be given a layer when it is added.
+iyakki-accounts           base
+iyakki-archive            base
+iyakki-battery            base
+iyakki-bindelta           base
+iyakki-camdetect          base
+iyakki-client-engine      base
+iyakki-board-model        base
+iyakki-k8s-model          base
+iyakki-cluster-model      base
+iyakki-study-model        base
+iyakki-inbox-model        base
+iyakki-story-model        base
+iyakki-voice-model        base
+iyakki-store-model        base   # the pure STORE model (packages, skills, catalog, trust, lifecycle, organize, ratings, licence, update check); iyakki-shared re-exports the old paths (alpha.10 AP2)
+iyakki-story-kit          base
+iyakki-chat-model         base
+iyakki-sysinfo-model      base
+iyakki-scene              base
+iyakki-piclog             base
+iyakki-hostrules          base
+iyakki-speechtime         base
+iyakki-lab-model          base
+iyakki-serde-static       base
+iyakki-frames             base
+iyakki-provider-kind      base
+iyakki-git-model          base   # the GIT tile's data and read-only engine (gitsite, gitconn, gitbrowse, gitjobs data); iyakki-shared re-exports the old paths (alpha.8 N1)
+iyakki-credguard          base   # the credential detector (pure); iyakki-shared re-exports it (alpha.8 N1)
+iyakki-clock              base
+iyakki-devtools-engine    base   # the DEV TOOLS tile's thirteen tools as plain functions (alpha.7 SDK batch 1)
+iyakki-testkit            base   # test support only (locks, ports, waits, gated children); a dev-dependency, never shipped
+iyakki-clockfloor         base
+iyakki-data               base
+iyakki-devctl             base
+iyakki-diskcrypt          base
+iyakki-disks-model        base
+iyakki-drivers            base
+iyakki-edit               base
+iyakki-edit-wasm          base
+iyakki-extagentx          base
+iyakki-enchome            base
+iyakki-filter             base
+iyakki-fw                 base
+iyakki-hostfiles          base   # host files bridge rules (window mode); iyakki-shared re-exports it (alpha.7 SDK batch 1)
+iyakki-linuxinit          base   # the Linux apps sandbox program side, network plan, device nodes, forwarding switch and quiet print macros; iyakki-shared re-exports it (F-ARCH-07)
+iyakki-hotspot            base
+iyakki-hw                 base
+iyakki-hwinfo             base
+iyakki-js                 base
+iyakki-ledger             base
+iyakki-link               base
+iyakki-macrecovery        base
+iyakki-mem                base
+iyakki-netscan            base
+iyakki-openpgp            base
+iyakki-pdf                base
+iyakki-proxy              base
+iyakki-qr                 base
+iyakki-regex              base
+iyakki-rfb                base
+iyakki-rtsp               base
+iyakki-schema             base
+iyakki-sec                base
+iyakki-sshfs              base
+iyakki-stage1             base
+iyakki-storage            base
+iyakki-swarm              base
+iyakki-vfs                base
+iyakki-volcrypt           base
+iyakki-vpn                base
+iyakki-vt                 base
+iyakki-wake               base
+iyakki-wasm               base
+iyakki-webview            base
+iyakki-websession         base   # the browser sessions of the pixel-stream mode as data (commands, reports, the picture file, the core broker); shared by the core and the UI program; F-SDK-1420, F-SDK-1421
+iyakki-wordtime           base
+iyakki-zram               base
+iyakki-audiodec           base
+iyakki-audiolink          base   # the cloud audio frames, pinned TLS link and device client (shared by the agent and the connector)
+iyakki-cloudmode          base
+iyakki-filescope          base
+iyakki-shared             base
+iyakki-site-apps          base   # sites installed as app tiles: record, manifest, origin rules (F-BROW-100); the shell keeps the file (alpha.7 SDK batch 1)
+iyakki-dash               base
+iyakki-webcrypto          base
+iyakki-agent-api          base
+iyakki-remoteframe        base   # mode 1 of the remote client: the page model as script-free HTML with one-use tokens (iyakki-web, iyakki-sec only); used by the agent and the remote server; F-SDK-1422

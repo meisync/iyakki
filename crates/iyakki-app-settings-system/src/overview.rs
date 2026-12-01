@@ -1,0 +1,164 @@
+//! Settings -> Overview as a `SettingsPanel` (deep link `tab:overview`): the page Settings opens on. It lists what needs attention (no AI model chosen,
+//! firewall open, clock wrong, Bluetooth firmware missing, an update that did not finish, data kept only in RAM), each with the button that opens the page
+//! that fixes it, then the things people change most as one-tap buttons, and a button that opens a support bundle in DOCTOR. What needs attention is the
+//! port's answer ([`OverviewPort::attention`]): the adapter reads it from the pages' own machine state, so this panel holds no other page's state and the
+//! frozen panel contract needs no new method. A request to open a page is handed to the host with [`SettingsPanel::take_open`] (`Open::Tab`), the support
+//! bundle with `Open::App("doctor", "share")`. Keys: Up and Down choose a line, Enter fixes it, `s` shares diagnostics.
+
+use iyakki_settings_panel::{Gate, Open, SettingsPanel};
+use iyakki_ui_sdk::app::Flow;
+use iyakki_ui_sdk::assistant::ToolSpec;
+use iyakki_ui_sdk::canvas::{Canvas, TextStyle};
+use iyakki_ui_sdk::cx::UiCx;
+use iyakki_ui_sdk::event::{UiEvent, UiKey};
+use iyakki_ui_sdk::size::TypeRole;
+
+use crate::draw::{Ink, Tone};
+use crate::page::{Acts, Shell};
+use crate::ports::OverviewPort;
+
+/// The words the search finds the page by.
+pub const KEYWORDS: &str = "overview home start summary attention recommended problems fix status";
+
+/// Things people look for most: (what they want to do, the page that does it).
+pub const COMMON: [(&str, &str); 9] = [
+    ("Join WiFi", "network"),
+    ("Change my password", "account"),
+    ("Bigger text", "display"),
+    ("Choose the AI model", "models"),
+    ("Sound and volume", "sound"),
+    ("Time zone and clock", "time"),
+    ("Firewall", "firewall"),
+    ("Name of this computer", "computer"),
+    ("Where my data is kept", "storage"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Act {
+    /// Fix the line of the list at this index.
+    Fix(usize),
+    Common(usize),
+    Share,
+}
+
+pub struct OverviewPanel {
+    shell: Shell<Act>,
+    st: State,
+}
+
+struct State {
+    port: Box<dyn OverviewPort>,
+    sel: usize,
+    open: Option<Open>,
+}
+
+impl OverviewPanel {
+    pub fn new(port: Box<dyn OverviewPort>) -> OverviewPanel {
+        OverviewPanel { shell: Shell::default(), st: State { port, sel: 0, open: None } }
+    }
+}
+
+impl State {
+    fn act(&mut self, a: Act) {
+        match a {
+            Act::Fix(i) => {
+                if let Some(at) = self.port.attention().get(i) {
+                    self.open = Some(Open::Tab(at.page.clone()));
+                }
+            }
+            Act::Common(i) => {
+                if let Some((_, page)) = COMMON.get(i) {
+                    self.open = Some(Open::Tab((*page).to_string()));
+                }
+            }
+            Act::Share => {
+                if self.port.allows_doctor() {
+                    self.port.audit("settings.overview.diagnostics", "");
+                    self.open = Some(Open::App("doctor".into(), "share".into()));
+                }
+            }
+        }
+    }
+
+    fn body(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, acts: &mut Acts<Act>) -> f32 {
+        let list = self.port.attention();
+        self.sel = self.sel.min(list.len().saturating_sub(1));
+        let mut y = 0.0;
+        if list.is_empty() {
+            y = ink.para(c, 0.0, y, w, "Everything looks fine.", TypeRole::Heading, Tone::Good, TextStyle::Bold);
+            y = ink.para(c, 0.0, y, w, "Nothing needs your attention. Use the list, or the search box, to find a setting.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
+        } else {
+            y = ink.para(c, 0.0, y, w, &format!("Needs attention ({})", list.len()), TypeRole::Heading, Tone::Warn, TextStyle::Bold);
+            for (i, at) in list.iter().enumerate() {
+                let mark = if i == self.sel { "\u{203a} " } else { "" };
+                y = ink.para(c, 0.0, y, w, &format!("{mark}{}", at.title), TypeRole::Body, Tone::Text, TextStyle::Bold);
+                y = ink.para(c, 0.0, y, w, &at.why, TypeRole::Small, Tone::Muted, TextStyle::Regular);
+                y = ink.buttons(c, 0.0, y, w, &[(format!("Fix it: {}", at.title), acts.reg(Act::Fix(i)), i == self.sel)]);
+            }
+        }
+        y = ink.para(c, 0.0, y, w, "Common things", TypeRole::Body, Tone::Text, TextStyle::Bold);
+        let mut b: Vec<(String, u32, bool)> = COMMON.iter().enumerate().map(|(i, (label, _))| ((*label).to_string(), acts.reg(Act::Common(i)), false)).collect();
+        if self.port.allows_doctor() {
+            b.push(("Share diagnostics".into(), acts.reg(Act::Share), false));
+        }
+        ink.buttons(c, 0.0, y, w, &b)
+    }
+}
+
+impl SettingsPanel for OverviewPanel {
+    fn id(&self) -> &'static str {
+        "overview"
+    }
+    fn title(&self) -> String {
+        "Overview".into()
+    }
+    fn area(&self) -> &'static str {
+        crate::AREA
+    }
+    fn group(&self) -> &'static str {
+        crate::GROUP
+    }
+    fn keywords(&self) -> &'static str {
+        KEYWORDS
+    }
+    fn gate(&self) -> Gate {
+        Gate::EVERYONE
+    }
+    fn port(&self) -> &'static str {
+        "OverviewPort"
+    }
+    fn summary(&self) -> Option<String> {
+        let list = self.st.port.attention();
+        Some(if list.is_empty() { "Everything looks fine.".to_string() } else { format!("{} need attention: {}", list.len(), list.iter().map(|a| a.title.as_str()).collect::<Vec<_>>().join("; ")) })
+    }
+    fn take_open(&mut self) -> Option<Open> {
+        self.st.open.take()
+    }
+    fn tool_specs(&self) -> Vec<ToolSpec> {
+        vec![ToolSpec::new("settings_attention_status", "Say what needs attention in Settings now (the firewall, no AI model, the clock, an update that did not finish, data kept only in memory) and which page fixes each. Changes nothing.", r#"{"type":"object","properties":{}}"#, false)]
+    }
+
+    fn event(&mut self, ev: &UiEvent, _cx: &mut UiCx) -> Flow {
+        match ev {
+            UiEvent::Key(UiKey::Esc) => return Flow::Back,
+            UiEvent::Key(UiKey::Up) => self.st.sel = self.st.sel.saturating_sub(1),
+            UiEvent::Key(UiKey::Down) => self.st.sel = (self.st.sel + 1).min(self.st.port.attention().len().saturating_sub(1)),
+            UiEvent::Key(UiKey::Enter) => {
+                let i = self.st.sel;
+                self.st.act(Act::Fix(i));
+            }
+            UiEvent::Key(UiKey::Char('s')) => self.st.act(Act::Share),
+            other => {
+                if let Some(a) = self.shell.event(other) {
+                    self.st.act(a);
+                }
+            }
+        }
+        Flow::Stay
+    }
+
+    fn view(&mut self, canvas: &mut dyn Canvas, cx: &UiCx) {
+        let st = &mut self.st;
+        self.shell.draw(canvas, cx, &mut |c, ink, w, acts| st.body(c, ink, w, acts));
+    }
+}

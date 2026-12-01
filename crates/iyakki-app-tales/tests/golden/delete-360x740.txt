@@ -1,0 +1,51 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Tales
+hit 12 8 336 22.95 0 text Tales
+text 12 38.95 13 74d6a0ff regular Saved%20%22The%20Moon%20Boat%22%20in%20the%20library.
+hit 12 38.95 336 24 13 button Dismiss%20message
+clip 12 64.5 336 663.5
+rrect 12 64.5 63.8 24 8 f0c068ff
+text 26.5 69 15 000000ff bold Read
+hit 12 64.5 63.8 24 4 button Read
+rrect 79.8 64.5 116 24 8 15171fff
+text 94.3 69 15 9ea5b7ff bold Save%20story
+hit 79.8 64.5 116 24 8 button Save%20story
+rrect 12 92.5 176.9 24 8 1c1f28ff
+text 26.5 97 15 eaedf4ff bold Add%20to%20favourites
+hit 12 92.5 176.9 24 9 button Add%20to%20favourites
+rrect 192.9 92.5 98.6 24 8 1c1f28ff
+text 207.4 97 15 eaedf4ff bold Make%20PDF
+hit 192.9 92.5 98.6 24 10 button Make%20PDF
+rrect 12 120.5 133.4 24 8 ff8080ff
+text 26.5 125 15 000000ff bold Delete%20story
+hit 12 120.5 133.4 24 11 button Delete%20story
+rrect 149.4 120.5 107.299995 24 8 1c1f28ff
+text 163.9 125 15 eaedf4ff bold Change%20it
+hit 149.4 120.5 107.299995 24 430 button Change%20it
+rrect 12 148.5 142.1 24 8 1c1f28ff
+text 26.500004 153 15 eaedf4ff bold Make%20pictures
+hit 12 148.5 142.1 24 432 button Make%20pictures
+rrect 158.1 148.5 63.8 24 8 1c1f28ff
+text 172.6 153 15 eaedf4ff bold Back
+hit 158.1 148.5 63.8 24 12 button Back
+text 12 180.5 17 eaedf4ff bold The%20Moon%20Boat
+text 12 211.45 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He
+text 12 230.34999 14 eaedf4ff regular stepped%20in%20and%20it%20floated%20up.
+text 12 257.25 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.
+text 12 276.14996 14 eaedf4ff regular They%20sailed%20on%20until%20morning.
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 260 button Behind%20the%20dialog
+rrect 8 306.1 344 127.8 10 0c0e13ff
+text 20 318.1 20 eaedf4ff bold Delete%20this%20story%3F
+clip 20 351.1 320 37.8
+text 20 351.1 14 acb2c2ff regular %22The%20Moon%20Boat%22%20is%20deleted%20with%20its%20text.
+text 20 370 14 acb2c2ff regular This%20cannot%20be%20undone.
+endclip
+text 130.5 400.9 15 f0c068ff bold Cancel
+hit 111.600006 394.9 90 27 261 button Cancel
+outline 111.600006 394.9 90 27 8 2 f0c068ff
+rrect 207.6 394.9 132.4 27 8 ff8080ff
+text 221.6 400.9 15 000000ff bold Delete%20story
+hit 207.6 394.9 132.4 27 262 button Delete%20story

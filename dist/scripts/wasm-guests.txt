@@ -1,0 +1,32 @@
+# Every crate that builds a WASM tile guest (src/guest.rs) and tests it in the real sandbox (tests/wasm32_guest.rs).
+# dist/scripts/check-wasm-guests.sh builds and runs them all; the test `wasm_guest_list_is_complete` in crates/iyakki-sdk-tile fails when a crate has
+# a src/guest.rs and is not listed here (or is listed and has no guest or no wasm32_guest test). One crate name per line.
+iyakki-app-calendar
+iyakki-app-cameras
+iyakki-app-chat
+iyakki-app-devtools
+iyakki-app-edit
+iyakki-app-hostfiles
+iyakki-app-flows
+iyakki-app-inbox
+iyakki-app-learn
+iyakki-app-mesh
+iyakki-app-rag
+iyakki-app-remotefiles
+iyakki-app-scan
+iyakki-app-system
+iyakki-app-tales
+iyakki-app-lab
+iyakki-app-terminal
+iyakki-app-usage
+iyakki-app-widgets
+iyakki-sdk-tile
+iyakki-tile-chat
+iyakki-tile-edit
+iyakki-tile-example
+iyakki-tile-runs
+iyakki-tile-settings
+iyakki-app-firewall
+iyakki-app-radio
+iyakki-app-runs
+iyakki-app-runlog

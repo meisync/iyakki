@@ -1,0 +1,75 @@
+iyakki-display-list 3 2560 1600
+grad 0 0 2560 1600 16181fff 0b0c11ff
+rect 0 0 255 1600 15171fff
+text 8 14 12 acb2c2ff bold CHATS
+text 197.7 12.5 15 4f8cffff bold Hide
+hit 183.2 8 63.8 24 23 button Hide
+rrect 8 38 116 24 8 4f8cffff
+text 22.5 42.5 15 000000ff bold %2B%20New%20chat
+hit 8 38 116 24 10 button %2B%20New%20chat
+rrect 8 70 239 47.1 6 2e3446ff
+rect 8 76 2 35.1 4f8cffff
+text 16 76 14 eaedf4ff bold New%20chat
+text 16 94.9 12 acb2c2ff regular not%20saved%20yet
+rrect 8 121.1 239 47.1 6 1f222bff
+text 16 127.1 14 eaedf4ff bold what%20is%20the%20weather
+text 16 146 12 acb2c2ff regular completed
+hit 8 121.1 239 47.1 100 item what%20is%20the%20weather
+rrect 8 172.2 239 47.1 6 1f222bff
+text 16 178.2 14 eaedf4ff bold an%20old%20question%20with%20a%20rat%E2%80%A6
+text 16 197.09999 12 acb2c2ff regular failed
+hit 8 172.2 239 47.1 101 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+text 263 8 20 eaedf4ff bold New%20chat
+rrect 1896.9 8 63.8 24 8 1c1f28ff
+text 1911.4 12.5 15 eaedf4ff bold File
+hit 1896.9 8 63.8 24 14 button File
+rrect 1964.7001 8 124.7 24 8 4f8cffff
+text 1979.2001 12.5 15 000000ff bold Tools%3A%20pick
+hit 1964.7001 8 124.7 24 16 button Tools%3A%20pick
+rrect 2093.4001 8 89.899994 24 8 1c1f28ff
+text 2107.9001 12.5 15 eaedf4ff bold Earlier
+hit 2093.4001 8 89.899994 24 11 button Earlier
+rrect 2187.3 8 98.6 24 8 4f8cffff
+text 2201.8 12.5 15 000000ff bold New%20chat
+hit 2187.3 8 98.6 24 10 button New%20chat
+rrect 2289.9001 8 124.7 24 8 15171fff
+text 2304.4001 12.5 15 9ea5b7ff bold Delete%20chat
+hit 2289.9001 8 124.7 24 24 button Delete%20chat
+rrect 2418.6 8 133.4 24 8 1c1f28ff
+text 2433.1 12.5 15 eaedf4ff bold Chats%3A%20shown
+hit 2418.6 8 133.4 24 23 button Chats%3A%20shown
+rrect 263 41 2289 24 6 11131aff
+outline 263 41 2289 24 6 2 4f8cffff
+text 273 45.5 15 eaedf4ff regular now%2C%20web_search
+rect 397.75 45.5 2 18 4f8cffff
+hit 263 41 2289 24 22 field Tool%20names%2C%20a%20comma%20between%20them
+rrect 263 71 159.5 24 8 4f8cffff
+text 277.5 75.5 15 000000ff bold Use%20these%20tools
+hit 263 71 159.5 24 19 button Use%20these%20tools
+rrect 426.5 71 176.9 24 8 1c1f28ff
+text 441 75.5 15 eaedf4ff bold Cancel%20tool%20names
+hit 426.5 71 176.9 24 20 button Cancel%20tool%20names
+rrect 271 1536 2203.2 48 6 11131aff
+outline 271 1536 2203.2 48 6 2 4f8cffff
+text 281 1552.5 15 9ea5b7ff regular Ask%20the%20assistant
+hit 271 1536 2203.2 48 200 field Ask%20the%20assistant
+rrect 2446.2 1540 24 24 8 1c1f28ff
+path - eaedf4ff 1.5 M2453.8:1545;L2462.5999:1545;Q2464.2:1545:2464.2:1546.6;L2464.2:1558.4;Q2464.2:1560:2462.5999:1560;L2453.8:1560;Q2452.2:1560:2452.2:1558.4;L2452.2:1546.6;Q2452.2:1545:2453.8:1545;Z
+path - eaedf4ff 1.5 M2456.5999:1543.6;L2459.8:1543.6;Q2460.5999:1543.6:2460.5999:1544.4;L2460.5999:1545.2;Q2460.5999:1546:2459.8:1546;L2456.5999:1546;Q2455.8:1546:2455.8:1545.2;L2455.8:1544.4;Q2455.8:1543.6:2456.5999:1543.6;Z
+path - eaedf4ff 1.5 M2454.5999:1551;L2461.8:1551
+path - eaedf4ff 1.5 M2454.5999:1554;L2461.8:1554
+path - eaedf4ff 1.5 M2454.5999:1557;L2459.2:1557
+hit 2446.2 1540 24 24 13 button Paste
+rrect 2480.2 1560 63.8 24 8 4f8cffff
+text 2494.7 1564.5 15 000000ff bold Send
+hit 2480.2 1560 63.8 24 201 button Send
+text 271 1513.5 13 acb2c2ff regular model%3A%20default
+rrect 377.1 1508 150.79999 24 8 1c1f28ff
+text 391.6 1512.5 15 eaedf4ff bold Model%3A%20default
+hit 377.1 1508 150.79999 24 205 button Model%3A%20default
+rrect 531.9 1508 142.1 24 8 1c1f28ff
+text 546.4 1512.5 15 eaedf4ff bold Role%3A%20default
+hit 531.9 1508 142.1 24 206 button Role%3A%20default
+clip 927.5 109 960 1393
+text 927.5 109 17 9ea5b7ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a%20task%20in%20this%20app.
+endclip

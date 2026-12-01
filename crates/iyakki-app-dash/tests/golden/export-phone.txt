@@ -1,0 +1,30 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+text 12 40 14 eaedf4ff bold Exported%20%C2%B7%20This%20computer
+rrect 12 62.9 336 665.1 10 0c0e13ff
+rrect 20 70.9 320 24 6 1f222bff
+outline 20 70.9 320 24 6 2 7ca4f6ff
+text 50.5 75.4 15 eaedf4ff regular dashboard%20This%20computer
+hit 20 70.9 320 24 220008 item dashboard%20This%20computer
+rrect 20 98.9 320 24 6 1f222bff
+text 50.5 103.4 15 eaedf4ff regular panel%20cpu%20%7C%20Line%20%7C%20CPU%20%7C%20cpu%20metr%E2%80%A6
+hit 20 98.9 320 24 220009 item panel%20cpu%20%7C%20Line%20%7C%20CPU%20%7C%20cpu%20metric
+rrect 20 126.9 320 24 6 1f222bff
+text 50.5 131.4 15 eaedf4ff regular panel%20mem%20%7C%20Area%20%7C%20Memory%20%7C%20mem%20m%E2%80%A6
+hit 20 126.9 320 24 220010 item panel%20mem%20%7C%20Area%20%7C%20Memory%20%7C%20mem%20metric
+rrect 20 154.9 320 24 6 1f222bff
+text 50.5 159.4 15 eaedf4ff regular panel%20disk%20%7C%20Bars%20%7C%20Disk%20use%20%7C%20di%E2%80%A6
+hit 20 154.9 320 24 220011 item panel%20disk%20%7C%20Bars%20%7C%20Disk%20use%20%7C%20disk%20metric
+rrect 20 182.9 320 24 6 1f222bff
+text 50.5 187.4 15 eaedf4ff regular panel%20up%20%7C%20Stat%20%7C%20Uptime%20%7C%20up%20met%E2%80%A6
+hit 20 182.9 320 24 220012 item panel%20up%20%7C%20Stat%20%7C%20Uptime%20%7C%20up%20metric
+rrect 20 210.9 320 24 6 1f222bff
+text 50.5 215.4 15 eaedf4ff regular panel%20temp%20%7C%20Gauge%20%7C%20Temperature%20%E2%80%A6
+hit 20 210.9 320 24 220013 item panel%20temp%20%7C%20Gauge%20%7C%20Temperature%20%7C%20temp%20metric
+rrect 20 238.9 320 24 6 1f222bff
+text 50.5 243.4 15 eaedf4ff regular panel%20top%20%7C%20Table%20%7C%20Busiest%20proce%E2%80%A6
+hit 20 238.9 320 24 220014 item panel%20top%20%7C%20Table%20%7C%20Busiest%20processes%20%7C%20top%20metric
+text 20 706 12 9ea5b7ff regular 7%20of%207

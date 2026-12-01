@@ -1,0 +1,9 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha a4aae7b485f658f8; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-CORE-07
+targets: qemu
+profile: ram
+feature-sha: a4aae7b485f658f8
+doc: `dev info` shows the compatibility line with the contract version of hello
+clause: 1 `dev info` shows the core line with its contract version
+not-covered: negotiate, Transport, LocalSeat, CallError codes, idempotency, the rate limiter and the catalogue (type-level, unit tests)
+expect-info compat\s+core \S+ · contract

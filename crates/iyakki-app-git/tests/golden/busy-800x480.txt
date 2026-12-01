@@ -1,0 +1,90 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 72.5 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Stage
+hit 20 8 72.5 24 5 button Stage
+rrect 96.5 8 107.299995 24 8 1c1f28ff
+text 111 12.5 15 eaedf4ff bold Stage%20all
+hit 96.5 8 107.299995 24 7 button Stage%20all
+rrect 207.79999 8 81.2 24 8 1c1f28ff
+text 222.29999 12.5 15 eaedf4ff bold Commit
+hit 207.79999 8 81.2 24 8 button Commit
+rrect 293 8 63.8 24 8 1c1f28ff
+text 307.5 12.5 15 eaedf4ff bold More
+hit 293 8 63.8 24 70 button More
+rrect 360.8 8 133.4 24 8 1c1f28ff
+text 375.3 12.5 15 eaedf4ff bold Stop%20waiting
+hit 360.8 8 133.4 24 79 button Stop%20waiting
+rrect 498.19998 8 89.899994 24 8 1c1f28ff
+text 512.69995 12.5 15 eaedf4ff bold Refresh
+hit 498.19998 8 89.899994 24 2 button Refresh
+text 20 40 12 7ca4f6ff regular Fetch%E2%80%A6%20
+rrect 20 60.8 243.2 399.2 10 0c0e13ff
+rrect 28 68.8 227.2 24 6 11131aff
+outline 28 68.8 227.2 24 6 1 3a3f4eff
+text 38 73.3 15 9ea5b7ff regular Search
+hit 28 68.8 227.2 24 100 field Search
+rrect 28 98.8 227.2 24 6 1f222bff
+text 211.45 104.3 13 9ea5b7ff regular trunk
+text 58.5 103.3 15 eaedf4ff regular notes
+hit 28 98.8 227.2 24 108 item notes
+rrect 28 126.8 227.2 24 6 1f222bff
+text 152.85 132.3 13 9ea5b7ff regular feature%2Fsear%E2%80%A6
+text 58.5 131.3 15 eaedf4ff regular tools
+hit 28 126.8 227.2 24 109 item tools
+rrect 28 154.8 227.2 24 6 1f222bff
+outline 28 154.8 227.2 24 6 2 7ca4f6ff
+text 218.59999 160.3 13 9ea5b7ff regular main
+text 58.5 159.3 15 eaedf4ff regular website
+hit 28 154.8 227.2 24 110 item website
+text 28 438 12 9ea5b7ff regular 3%20of%203
+text 271.2 60.8 17 eaedf4ff bold website
+text 271.2 84.6 14 acb2c2ff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 271.2 104.2 14 f0c068ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 271.2 123.799995 12 9ea5b7ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+rrect 271.2 146.59999 508.8 27 8 1f222bff
+rrect 271.2 146.59999 254.4 27 8 7ca4f6ff
+text 367.95 152.59999 15 000000ff bold Changes
+hit 271.2 146.59999 254.4 27 10 tab Changes
+text 622.35 152.59999 15 acb2c2ff bold History
+hit 525.6 146.59999 254.4 27 11 tab History
+rrect 271.2 181.59999 508.8 278.40002 10 0c0e13ff
+rrect 279.2 189.59999 492.8 24 6 1f222bff
+outline 279.2 189.59999 492.8 24 6 2 7ca4f6ff
+text 756.85 195.09999 13 9ea5b7ff regular M
+text 309.7 194.09999 15 eaedf4ff regular src%2Fmain.rs
+hit 279.2 189.59999 492.8 24 308 item src%2Fmain.rs
+rrect 279.2 217.59999 492.8 24 6 1f222bff
+text 706.8 223.09999 13 9ea5b7ff regular M%20staged
+text 309.7 222.09999 15 eaedf4ff regular src%2Flib.rs
+hit 279.2 217.59999 492.8 24 309 item src%2Flib.rs
+rrect 279.2 245.59999 492.8 24 6 1f222bff
+text 756.85 251.09999 13 9ea5b7ff regular %3F
+text 309.7 250.09999 15 eaedf4ff regular docs%2Fnotes.md
+hit 279.2 245.59999 492.8 24 310 item docs%2Fnotes.md
+rrect 279.2 273.59998 492.8 24 6 1f222bff
+text 706.8 279.09998 13 9ea5b7ff regular D%20staged
+text 309.7 278.09998 15 eaedf4ff regular old.txt
+hit 279.2 273.59998 492.8 24 311 item old.txt
+text 279.2 438 12 9ea5b7ff regular 4%20of%204
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 1500 button Behind%20the%20dialog
+rrect 205 109.95001 390 260.09998 10 0c0e13ff
+text 217 121.95001 20 eaedf4ff bold A%20new%20host%3A%20git.example.org
+clip 217 154.95001 366 170.09999
+text 217 154.95001 14 acb2c2ff regular You%20have%20not%20connected%20to%20git.example.org
+text 217 173.85 14 acb2c2ff regular before.%20It%20presents%3A
+text 217 192.75002 14 acb2c2ff regular ~
+text 217 211.65001 14 acb2c2ff regular ssh-ed25519%20SHA256%3Aabcd
+text 217 230.55002 14 acb2c2ff regular ~
+text 217 249.45001 14 acb2c2ff regular Compare%20this%20fingerprint%20with%20the%20one%20the%20site
+text 217 268.35 14 acb2c2ff regular publishes%20or%20your%20server%27s%20owner%20gave%20you.
+text 217 287.25 14 acb2c2ff regular Trust%20it%20only%20if%20it%20is%20the%20same%3A%20nothing%20is
+text 217 306.15002 14 acb2c2ff regular sent%20to%20the%20host%20before%20that.
+endclip
+text 347.4 337.05 15 7ca4f6ff bold Cancel
+hit 328.5 331.05 90 27 1501 button Cancel
+rrect 424.5 331.05 158.5 27 8 7ca4f6ff
+text 438.5 337.05 15 000000ff bold Trust%20this%20host
+hit 424.5 331.05 158.5 27 1502 button Trust%20this%20host
+outline 424.5 331.05 158.5 27 8 2 7ca4f6ff

@@ -1,0 +1,12 @@
+id = "lab"
+title = "Lab"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["lab"]
+# the tile declares tile ABI 1; the capabilities the tile calls, checked by the host before anything reaches the core
+# (the `lab` domain is spoken by `iyakki_sdk_tile::lab`; the browser tile host's arm is `webservice/tilelab.rs`)
+tile_abi = 1
+tile_caps = ["lab", "dock"]

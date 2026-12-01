@@ -1,0 +1,103 @@
+//! The tests of the chat tool (F-SDK-261) and of the screen keeping itself fresh (F-SDK-263).
+
+use super::*;
+use crate::FirewallApp;
+
+// ---- F-SDK-261: the chat tool
+
+#[test]
+fn the_status_tool_is_free_and_there_is_no_asking_tool_because_the_screen_has_no_switch() {
+    let specs = crate::tool_specs();
+    assert_eq!(specs.len(), 1);
+    assert_eq!(specs[0].name, "firewall_status");
+    assert!(!specs[0].ask, "a read changes nothing, so it does not ask");
+}
+
+#[test]
+fn the_status_tool_says_the_headline_and_the_lines_of_the_screen_and_records_the_read_like_read_again() {
+    let mem = MemFirewall::new(busy());
+    let mut app = FirewallApp::new(Box::new(mem.clone()));
+    let reads = mem.reads();
+    let said = app.run_tool("firewall_status", "{}").unwrap();
+    assert!(said.starts_with("The firewall is off."), "{said}");
+    for l in app.lines() {
+        assert!(said.contains(&l.text), "the screen's line {:?} is in the answer: {said}", l.text);
+    }
+    assert_eq!(mem.reads(), reads + 1, "one read through the port, as the screen's own Read again");
+    assert!(mem.audit().iter().filter(|(a, _)| a == "firewall.tile.read").count() >= 2);
+    // the headline follows the state
+    for (status, want) in [
+        (FwStatus::On, "The firewall is on."),
+        (FwStatus::Pending { secs_left: 40 }, "waiting for Keep or Undo"),
+        (FwStatus::OffThisBoot, "The firewall is off."),
+        (FwStatus::NotProtected("no kernel support".into()), "not protected"),
+    ] {
+        mem.set_facts(facts_with(|f| f.status = status.clone()));
+        let said = app.run_tool("firewall_status", "{}").unwrap();
+        assert!(said.contains(want), "{status:?}: {said}");
+    }
+}
+
+#[test]
+fn the_status_tool_says_so_in_words_when_the_core_does_not_answer_and_refuses_a_tool_it_does_not_have() {
+    let mem = MemFirewall::down();
+    let mut app = FirewallApp::new(Box::new(mem.clone()));
+    assert_eq!(app.run_tool("firewall_status", "{}").unwrap_err(), "The firewall state is not available now.");
+    assert!(app.run_tool("firewall_set", "{}").unwrap_err().contains("no tool"));
+}
+
+// ---- F-SDK-263: the screen keeps itself fresh
+
+fn heartbeats(h: &mut Host<FirewallApp>, from_ms: u64, to_ms: u64, step: u64) {
+    let mut t = from_ms;
+    while t <= to_ms {
+        h.tick(t);
+        t += step;
+    }
+}
+
+#[test]
+fn a_deferred_app_asks_nothing_until_its_first_heartbeat() {
+    let mem = MemFirewall::new(facts_with(|_| {}));
+    let mut h = Host::new(FirewallApp::deferred(Box::new(mem.clone())), Look::default(), Arrangement::single(800, 480), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    assert_eq!(mem.reads(), 0, "nothing is asked while the app is made");
+    h.tick(100);
+    assert_eq!(mem.reads(), 1);
+    assert!(has_text(&h.record(), "The firewall is ON"));
+}
+
+#[test]
+fn while_a_change_waits_for_keep_or_undo_the_countdown_is_read_again_every_two_seconds_without_any_key() {
+    let mem = MemFirewall::new(facts_with(|f| f.status = FwStatus::Pending { secs_left: 58 }));
+    let mut h = host(&mem, 800, 480);
+    assert!(h.app.waiting());
+    let start = mem.reads();
+    h.tick(100);
+    assert_eq!(mem.reads(), start, "the first heartbeat only sets the clock of an app that read at once");
+    mem.set_facts(facts_with(|f| f.status = FwStatus::Pending { secs_left: 50 }));
+    heartbeats(&mut h, 200, 1_900, 100);
+    assert_eq!(mem.reads(), start, "not due yet at 1.9 s");
+    h.tick(2_100);
+    assert_eq!(mem.reads(), start + 1);
+    assert!(has_text(&h.record(), "keep it within 50 seconds"), "{:?}", h.record().texts());
+    // the change is kept: the app slows down to the half-minute rhythm
+    mem.set_facts(facts_with(|_| {}));
+    h.tick(4_200);
+    assert_eq!(mem.reads(), start + 2);
+    assert!(!h.app.waiting());
+    heartbeats(&mut h, 4_300, 30_000, 100);
+    assert_eq!(mem.reads(), start + 2, "no read in the half minute after");
+    h.tick(34_300);
+    assert_eq!(mem.reads(), start + 3);
+}
+
+#[test]
+fn a_read_that_fails_while_waiting_shows_the_refusal_and_stops_the_quick_rhythm() {
+    let mem = MemFirewall::new(facts_with(|f| f.status = FwStatus::Pending { secs_left: 30 }));
+    let mut h = host(&mem, 800, 480);
+    h.tick(100);
+    mem.set_down(true);
+    h.tick(2_100);
+    assert!(!h.app.waiting());
+    assert_eq!(h.app.refusal(), Some("The firewall state is not available now."));
+}

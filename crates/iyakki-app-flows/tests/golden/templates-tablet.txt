@@ -1,0 +1,20 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Templates
+rrect 20 39.8 63.8 24 8 1c1f28ff
+text 34.5 44.3 15 eaedf4ff bold Back
+hit 20 39.8 63.8 24 61 button Back
+rrect 87.8 39.8 124.7 24 8 8a80ffff
+text 102.3 44.3 15 000000ff bold Make%20a%20flow
+hit 87.8 39.8 124.7 24 62 button Make%20a%20flow
+rrect 20 71.8 760 388.2 10 0c0e13ff
+rrect 28 79.8 744 24 6 1f222bff
+outline 28 79.8 744 24 6 2 8a80ffff
+text 411.25 85.3 13 9ea5b7ff regular Collect%20a%20few%20numbers%20every%20morning%20and%20mail%20the%E2%80%A6
+text 58.5 84.3 15 eaedf4ff regular Daily%20report
+hit 28 79.8 744 24 2608 item Daily%20report
+rrect 28 107.8 744 24 6 1f222bff
+text 478 113.3 13 9ea5b7ff regular Copy%20a%20folder%20somewhere%20else%20every%20night
+text 58.5 112.3 15 eaedf4ff regular Backup%20a%20folder
+hit 28 107.8 744 24 2609 item Backup%20a%20folder
+text 28 438 12 9ea5b7ff regular 2%20of%202

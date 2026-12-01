@@ -1,0 +1,13 @@
+[package]
+name = "iyakki-remoteframe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "F-SDK-1422, mode 1 of the remote client (docs/development/REMOTE-CLIENT-MODES-PLAN.md section 3): the facet `RemoteFrame` over the page model of iyakki-web. The core fetches a page for a signed-in person, turns the page model into script-free HTML with its own style sheet, rewrites every link and picture to a one-use token of the frame, refuses private and local addresses unless an administrator allowed the host, and keeps a table of frames per person. No shell, no apps, no agent."
+
+[dependencies]
+iyakki-web.workspace = true
+iyakki-sec.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny-skia = "0.11"

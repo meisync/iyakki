@@ -1,0 +1,44 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold Store
+hit 20 8 760 22.95 0 text Store
+outline 20 38.95 760 27 13.5 0.5 49454fff
+text 80.2 44.95 15 49454fff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+text 265.85 44.95 15 49454fff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+rrect 400.5 39.45 189 26 13 e8def8ff
+rrect 400 38.95 190 27 13.5 1d1b2014
+text 451.5 44.95 15 1d1b20ff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 49454fff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+rrect 20 73.95 760 24 8 e7e0ecff
+rect 28 95.95 744 2 6750a4ff
+text 30 78.45 15 5e5a66ff regular Search%20publishers
+hit 20 73.95 760 24 1600 field Search%20publishers
+rrect 20 103.95 760 48.45 12 e8def8ff
+hit 20 103.95 760 48.449997 1608 item Acme%20Labs
+outline 20 103.95 760 48.45 12 0.5 6750a4a0
+text 77 109.95 14 1d1b20ff bold Acme%20Labs
+text 77 128.84999 13 5e5a66ff regular Verified%20%C2%B7%202%20apps
+rrect 20 158.4 760 48.45 12 f3edf7ff
+hit 20 158.4 760 48.449997 1609 item IYAKKI
+text 77 164.4 14 1d1b20ff bold IYAKKI
+text 77 183.29999 13 5e5a66ff regular Official%20%C2%B7%201%20app
+rrect 20 212.84999 760 48.45 12 f3edf7ff
+hit 20 212.84999 760 48.449997 1610 item Nobody
+text 77 218.84999 14 1d1b20ff bold Nobody
+text 77 237.74998 13 5e5a66ff regular Unsigned%20%C2%B7%201%20app
+rrect 20 267.3 760 48.45 12 f3edf7ff
+hit 20 267.3 760 48.450012 1611 item Notes%20Co
+text 77 273.3 14 1d1b20ff bold Notes%20Co
+text 77 292.19998 13 5e5a66ff regular Trusted%20%C2%B7%201%20app
+rrect 20 321.75 760 48.45 12 f3edf7ff
+hit 20 321.75 760 48.450012 1612 item Pixel%20Works
+text 77 327.75 14 1d1b20ff bold Pixel%20Works
+text 77 346.65 13 5e5a66ff regular Verified%20%C2%B7%201%20app
+rrect 20 376.2 760 48.45 12 f3edf7ff
+hit 20 376.2 760 48.450012 1613 item The%20team
+text 77 382.2 14 1d1b20ff bold The%20team
+text 77 401.1 13 5e5a66ff regular Community%20%C2%B7%201%20app

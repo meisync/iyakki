@@ -1,0 +1,51 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold FLOWS
+rect 20 66.3 67.5 0.5 cac4d0ff
+rrect 24 65.3 59.5 1.5 0.75 6750a4ff
+text 32 45.8 15 6750a4ff bold Flows
+hit 20 39.8 67.5 27 200 tab Flows
+rect 91.5 66.3 60 0.5 cac4d0ff
+text 104.1 45.8 15 49454fff bold Runs
+hit 91.5 39.8 60 27 201 tab Runs
+rrect 20 74.8 54.6 24 12 6750a4ff
+text 34.25 79.3 15 ffffffff bold Run
+hit 20 74.8 54.6 24 3 button Run
+text 92.85 79.3 15 6750a4ff bold Run%20draft
+hit 78.6 74.8 106.799995 24 4 button Run%20draft
+text 203.65 79.3 15 6750a4ff bold Edit
+hit 189.4 74.8 63.3 24 13 button Edit
+text 270.95 79.3 15 6750a4ff bold Refresh
+hit 256.7 74.8 89.399994 24 2 button Refresh
+text 364.35 79.3 15 6750a4ff bold New%20flow
+hit 350.1 74.8 98.1 24 17 button New%20flow
+text 466.45 79.3 15 6750a4ff bold Templates
+hit 452.2 74.8 106.799995 24 18 button Templates
+text 577.25 79.3 15 6750a4ff bold Import
+hit 563 74.8 80.7 24 19 button Import
+text 661.95 79.3 15 6750a4ff bold History
+hit 647.7 74.8 89.399994 24 21 button History
+text 34.25 107.3 15 6750a4ff bold Export
+hit 20 102.8 80.7 24 20 button Export
+text 118.95 107.3 15 6750a4ff bold Webhooks
+hit 104.7 102.8 98.1 24 22 button Webhooks
+rrect 206.79999 102.8 124.2 24 12 b3261eff
+text 221.04999 107.3 15 ffffffff bold Delete%20flow
+hit 206.79999 102.8 124.2 24 23 button Delete%20flow
+shadow 20 134.8 760 325.2 16 6 0000005a
+rrect 20 134.8 760 325.2 12 ece6f0ff
+rrect 28 142.8 744 24 8 e7e0ecff
+rect 36 166.3 728 0.5 49454fff
+text 38 147.3 15 5e5a66ff regular Search
+hit 28 142.8 744 24 1000 field Search
+rrect 28 172.8 744 24 8 f3edf7ff
+rrect 28 172.8 744 24 8 1d1b201e
+outline 28 172.8 744 24 8 2 6750a4ff
+text 592.4 178.3 13 5e5a66ff regular v3%20%C2%B7%203%20steps%20%C2%B7%201%20trigger
+text 58.5 177.3 15 1d1b20ff regular Morning%20report
+hit 28 172.8 744 24 1008 item Morning%20report
+rrect 28 200.8 744 24 8 f3edf7ff
+text 599.55 206.3 13 5e5a66ff regular not%20published%20%C2%B7%202%20steps
+text 58.5 205.3 15 1d1b20ff regular Backup%20the%20notes
+hit 28 200.8 744 24 1009 item Backup%20the%20notes
+text 28 438 12 5e5a66ff regular 2%20of%202

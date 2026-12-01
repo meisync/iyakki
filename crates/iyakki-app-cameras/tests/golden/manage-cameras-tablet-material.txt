@@ -1,0 +1,33 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 20 20 eaedf4ff bold Manage%20cameras
+rrect 20 55 115.5 24 12 7ca4f6ff
+text 34.25 59.5 15 000000ff bold Add%20camera
+hit 20 55 115.5 24 710 button Add%20camera
+text 153.75 59.5 15 7ca4f6ff bold Edit
+hit 139.5 55 63.3 24 711 button Edit
+rrect 206.8 55 80.7 24 12 ff8080ff
+text 221.05 59.5 15 000000ff bold Remove
+hit 206.8 55 80.7 24 712 button Remove
+text 305.75 59.5 15 7ca4f6ff bold Listen
+hit 291.5 55 80.7 24 714 button Listen
+text 390.45 59.5 15 7ca4f6ff bold Recordings
+hit 376.2 55 115.5 24 715 button Recordings
+text 509.95 59.5 15 7ca4f6ff bold Motion
+hit 495.7 55 80.7 24 716 button Motion
+text 34.25 87.5 15 7ca4f6ff bold Back%20to%20the%20pictures
+hit 20 83 202.5 24 717 button Back%20to%20the%20pictures
+shadow 20 115 760 345 16 6 0000005a
+rrect 20 115 760 345 12 0c0e13ff
+rrect 28 123 744 24 8 1f222bff
+text 58.5 127.5 15 eaedf4ff regular Built-in%20camera
+hit 28 123 744 24 4008 item Built-in%20camera
+rrect 28 151 744 24 8 1f222bff
+rrect 28 151 744 24 8 eaedf41e
+outline 28 151 744 24 8 2 7ca4f6ff
+text 58.5 155.5 15 eaedf4ff regular Front%20door
+hit 28 151 744 24 4009 item Front%20door
+rrect 28 179 744 24 8 1f222bff
+text 58.5 183.5 15 eaedf4ff regular Yard
+hit 28 179 744 24 4010 item Yard
+text 28 438 12 9ea5b7ff regular 3%20of%203

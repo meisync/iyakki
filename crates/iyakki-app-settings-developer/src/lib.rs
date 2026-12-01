@@ -1,0 +1,47 @@
+//! Settings area `developer` on the UI SDK (lane S2 of `docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md`): three panels, each a `SettingsPanel` over its own
+//! port in [`ports`]: Developer mode ([`developer::DeveloperPanel`], `tab:developer`, administrators), Git and SSH keys ([`git::GitPanel`], `tab:git`, also
+//! `tab:gitkeys`, item `git:add`) and Connect over USB-C ([`usbc::UsbcPanel`], `tab:usbc`, administrators). The crate touches no machine: the real ports are
+//! the shell adapter's (over the developer-mode service, the git key store and the direct-link engine), [`ports::MemDeveloper`], [`ports::MemGitKeys`] and
+//! [`ports::MemUsbc`] are the in-memory fakes the tests and the browser preview use.
+//!
+//! [`panels`] returns the three panels over the fakes (the registry's frozen call takes no port); the shell adapter calls [`panels_with`] with the real ports.
+
+use iyakki_settings_panel::SettingsPanel;
+
+pub mod developer;
+mod draw;
+pub mod git;
+pub mod ports;
+pub mod usbc;
+
+use ports::{DeveloperPort, GitKeysPort, UsbcPort};
+
+/// The crate's area name (the registry lists panels by it).
+pub const AREA: &str = "developer";
+/// The heading of the left list the pages sit under (one of the eight of the old screen).
+pub const GROUP: &str = "Developer";
+/// The pages of this area, by their deep-link name (`tab:<name>`).
+pub const PAGES: &[&str] = &["developer", "gitkeys", "usbc"];
+/// The words each page is found by in the search: `(page, words)` (the old `Tab::keywords`; the USB-C page was inside Developer mode).
+pub const KEYWORDS: &[(&str, &str)] = &[("developer", developer::KEYWORDS), ("gitkeys", git::KEYWORDS), ("usbc", usbc::KEYWORDS)];
+
+/// The panels of this area over the in-memory fakes.
+pub fn panels() -> Vec<Box<dyn SettingsPanel>> {
+    panels_with(Box::new(ports::MemDeveloper::new()), Box::new(ports::MemGitKeys::new()), Box::new(ports::MemUsbc::new()))
+}
+
+/// The panels of this area over these ports (the shell adapter passes the real ones).
+pub fn panels_with(dev: Box<dyn DeveloperPort>, git: Box<dyn GitKeysPort>, usbc: Box<dyn UsbcPort>) -> Vec<Box<dyn SettingsPanel>> {
+    vec![Box::new(developer::DeveloperPanel::new(dev)), Box::new(git::GitPanel::new(git)), Box::new(usbc::UsbcPanel::new(usbc))]
+}
+
+#[cfg(test)]
+mod kit_tests;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod developer_tests;
+#[cfg(test)]
+mod git_tests;
+#[cfg(test)]
+mod usbc_tests;

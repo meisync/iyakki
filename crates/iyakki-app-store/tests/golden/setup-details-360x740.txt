@@ -1,0 +1,26 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold Ollama
+hit 83.8 8 264.2 24 0 text Ollama
+clip 12 40 336 688
+rrect 12 40 63.8 24 8 1c1f28ff
+text 26.5 44.5 15 eaedf4ff bold Back
+hit 12 40 63.8 24 1 button Back
+rrect 12 72 220.4 24 8 1c1f28ff
+text 26.5 76.5 15 eaedf4ff bold Choose%20another%20cluster
+hit 12 72 220.4 24 2670 button Choose%20another%20cluster
+text 12 104 14 eaedf4ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 12 128.9 14 f0c068ff bold Recommended%3A%20Needed%20by%20the%20assistant%27s
+text 12 147.8 14 f0c068ff bold local%20models
+text 12 176.70001 12 7ca4f6ff bold FACTS
+text 12 194.90001 14 acb2c2ff regular Size%20and%20time%3A%20about%20900%20MB
+text 12 213.8 14 acb2c2ff regular Licence%3A%20Apache-2.0
+text 12 232.7 14 acb2c2ff regular Where%20it%20goes%3A%20this%20computer
+text 12 251.59999 14 acb2c2ff regular Needs%3A%20k3s
+text 12 270.5 14 acb2c2ff regular On%20this%20machine%3A%20not%20installed
+text 12 289.39996 14 acb2c2ff regular Item%20id%3A%20ollama
+text 12 308.3 14 acb2c2ff regular Same%20as%20typing%3A%20iyakki%20quick-install%20ollama
+endclip

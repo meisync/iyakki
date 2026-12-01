@@ -1,0 +1,32 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold FLOWS
+rect 20 65.8 67.5 1 3a3f4eff
+text 32 45.8 15 acb2c2ff bold Flows
+hit 20 39.8 67.5 27 200 tab Flows
+rect 91.5 65.8 60 1 3a3f4eff
+rect 91.5 64.8 60 2 8a80ffff
+text 104.1 45.8 15 eaedf4ff bold Runs
+hit 91.5 39.8 60 27 201 tab Runs
+rrect 20 74.8 89.899994 24 8 1c1f28ff
+text 34.5 79.3 15 eaedf4ff bold Refresh
+hit 20 74.8 89.899994 24 2 button Refresh
+rrect 20 106.8 760 353.2 10 0c0e13ff
+rrect 28 114.8 744 24 6 11131aff
+outline 28 114.8 744 24 6 1 3a3f4eff
+text 38 119.3 15 9ea5b7ff regular Search
+hit 28 114.8 744 24 1100 field Search
+rrect 28 144.8 744 24 6 1f222bff
+outline 28 144.8 744 24 6 2 8a80ffff
+text 585.25 150.3 13 9ea5b7ff regular needs%20you%20%C2%B7%20v1%20%C2%B7%20just%20now
+text 58.5 149.3 15 eaedf4ff regular run1%20%C2%B7%20Morning%20report
+hit 28 144.8 744 24 1108 item run1%20%C2%B7%20Morning%20report
+rrect 28 172.8 744 24 6 1f222bff
+text 621 178.3 13 9ea5b7ff regular failed%20%C2%B7%20v1%20%C2%B7%203m%20ago
+text 58.5 177.3 15 eaedf4ff regular run2%20%C2%B7%20Morning%20report
+hit 28 172.8 744 24 1109 item run2%20%C2%B7%20Morning%20report
+rrect 28 200.8 744 24 6 1f222bff
+text 599.55 206.3 13 9ea5b7ff regular succeeded%20%C2%B7%20v1%20%C2%B7%202h%20ago
+text 58.5 205.3 15 eaedf4ff regular run3%20%C2%B7%20Backup%20the%20notes
+hit 28 200.8 744 24 1110 item run3%20%C2%B7%20Backup%20the%20notes
+text 28 438 12 9ea5b7ff regular 3%20of%203

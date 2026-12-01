@@ -1,0 +1,13 @@
+# F-SHELL-28 (the Setup tab's list only): the STORE tile's Setup tab of the real shell lists Node.js, Python 3 and k3s under Get started and Claude Code among the coding agents, with Install all recommended and this machine's hardware line. Nothing was installed.
+timeout: 240
+--- ui
+tile Devices & System | STORE
+click Setup
+snap
+--- expect
+must ^Node\.js$
+must ^Python 3$
+must ^k3s$
+must Claude Code
+must ^Install all recommended \(\d+\)$
+must ^This machine: .*RAM

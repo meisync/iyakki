@@ -1,0 +1,42 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 fcfdf6ff f1f5eaff
+text 8 8 20 1a1c18ff bold New%20chat
+rrect 285.5 8 63.3 24 12 d7e8cdff
+text 299.75 12.5 15 1a1c18ff bold File
+hit 285.5 8 63.3 24 14 button File
+rrect 352.8 8 115.5 24 12 d7e8cdff
+text 367.05 12.5 15 1a1c18ff bold Tools%3A%20all
+hit 352.8 8 115.5 24 16 button Tools%3A%20all
+rrect 472.3 8 89.399994 24 12 d7e8cdff
+text 486.55 12.5 15 1a1c18ff bold Earlier
+hit 472.3 8 89.399994 24 11 button Earlier
+rrect 565.69995 8 98.1 24 12 2e6b1eff
+text 579.94995 12.5 15 ffffffff bold New%20chat
+hit 565.69995 8 98.1 24 10 button New%20chat
+rrect 667.7999 8 124.2 24 12 e0e4d8ff
+text 682.0499 12.5 15 596053ff bold Delete%20chat
+hit 667.7999 8 124.2 24 24 button Delete%20chat
+rrect 16 416 698.7 48 8 e3e8dbff
+rect 24 462 682.7 2 2e6b1eff
+text 26 432.5 15 596053ff regular Ask%20the%20assistant
+hit 16 416 698.7 48 200 field Ask%20the%20assistant
+rrect 686.7 420 24 24 12 d7e8cdff
+path - 1a1c18ff 1.5 M694.3:425;L703.10004:425;Q704.7:425:704.7:426.6;L704.7:438.4;Q704.7:440:703.10004:440;L694.3:440;Q692.7:440:692.7:438.4;L692.7:426.6;Q692.7:425:694.3:425;Z
+path - 1a1c18ff 1.5 M697.10004:423.6;L700.3:423.6;Q701.10004:423.6:701.10004:424.4;L701.10004:425.2;Q701.10004:426:700.3:426;L697.10004:426;Q696.3:426:696.3:425.2;L696.3:424.4;Q696.3:423.6:697.10004:423.6;Z
+path - 1a1c18ff 1.5 M695.10004:431;L702.3:431
+path - 1a1c18ff 1.5 M695.10004:434;L702.3:434
+path - 1a1c18ff 1.5 M695.10004:437;L699.7:437
+hit 686.7 420 24 24 13 button Paste
+rrect 720.7 440 63.299988 24 12 2e6b1eff
+text 734.95 444.5 15 ffffffff bold Send
+hit 720.7 440 63.299988 24 201 button Send
+text 16 393.5 13 44483dff regular model%3A%20default
+rrect 122.1 388 150.29999 24 12 d7e8cdff
+text 136.34999 392.5 15 1a1c18ff bold Model%3A%20default
+hit 122.1 388 150.29999 24 205 button Model%3A%20default
+rrect 276.4 388 141.6 24 12 d7e8cdff
+text 290.65 392.5 15 1a1c18ff bold Role%3A%20default
+hit 276.4 388 141.6 24 206 button Role%3A%20default
+clip 16 49 768 333
+text 16 49 14 596053ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a%20task%20in%20this%20app.
+endclip

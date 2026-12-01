@@ -1,0 +1,29 @@
+[package]
+name = "iyakki-app-system"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "SYSTEM as an SDK app (migration of the native tiles, owner decision 2026-11-26): what the machine is doing (overview, processes, agents, hardware, the programs started for the person) as a UiApp over a SystemPort. The same source runs in the shell and in the browser preview."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. The agent runs, the WebAssembly tasks and
+# the dev cluster's health are the facade's plain data, re-exported by `iyakki_ui_sdk::system`, so the older tile and this app share them.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+serde_json = { version = "1", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-kit = { path = "../iyakki-tile-kit" }
+serde_json = "1"
+
+[features]
+# The wasm32 export (src/guest.rs) and the core-backed port over the tile's `call` (src/core_port.rs).
+tile = ["dep:iyakki-sdk-tile", "dep:serde_json"]

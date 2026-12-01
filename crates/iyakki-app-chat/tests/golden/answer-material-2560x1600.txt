@@ -1,0 +1,64 @@
+iyakki-display-list 3 2560 1600
+grad 0 0 2560 1600 fcfdf6ff f1f5eaff
+rect 0 0 255 1600 e0e4d8ff
+text 8 14 12 44483dff bold CHATS
+text 197.95 12.5 15 2e6b1eff bold Hide
+hit 183.7 8 63.3 24 23 button Hide
+rrect 8 38 115.5 24 12 2e6b1eff
+text 22.25 42.5 15 ffffffff bold %2B%20New%20chat
+hit 8 38 115.5 24 10 button %2B%20New%20chat
+rrect 8 70 239 47.1 12 d7e8cdff
+rect 8 78 1 31.099998 2e6b1eff
+text 16 76 14 1a1c18ff bold what%20time%20is%20it
+text 16 94.9 12 44483dff regular completed
+text 263 8 20 1a1c18ff bold what%20time%20is%20it
+rrect 1841.3 8 63.3 24 12 d7e8cdff
+text 1855.55 12.5 15 1a1c18ff bold Copy
+hit 1841.3 8 63.3 24 12 button Copy
+rrect 1908.6001 8 63.3 24 12 d7e8cdff
+text 1922.8501 12.5 15 1a1c18ff bold File
+hit 1908.6001 8 63.3 24 14 button File
+rrect 1975.9001 8 115.5 24 12 d7e8cdff
+text 1990.1501 12.5 15 1a1c18ff bold Tools%3A%20all
+hit 1975.9001 8 115.5 24 16 button Tools%3A%20all
+rrect 2095.4001 8 89.399994 24 12 d7e8cdff
+text 2109.6501 12.5 15 1a1c18ff bold Earlier
+hit 2095.4001 8 89.399994 24 11 button Earlier
+rrect 2188.8 8 98.1 24 12 2e6b1eff
+text 2203.05 12.5 15 ffffffff bold New%20chat
+hit 2188.8 8 98.1 24 10 button New%20chat
+rrect 2290.9001 8 124.2 24 12 e0e4d8ff
+text 2305.1501 12.5 15 596053ff bold Delete%20chat
+hit 2290.9001 8 124.2 24 24 button Delete%20chat
+rrect 2419.1 8 132.9 24 12 d7e8cdff
+text 2433.35 12.5 15 1a1c18ff bold Chats%3A%20shown
+hit 2419.1 8 132.9 24 23 button Chats%3A%20shown
+text 263 41 12 44483dff regular completed
+rrect 271 1536 2203.7 48 8 e3e8dbff
+rect 279 1582 2187.7 2 2e6b1eff
+text 281 1552.5 15 596053ff regular Ask%20the%20assistant
+hit 271 1536 2203.7 48 200 field Ask%20the%20assistant
+rrect 2446.7 1540 24 24 12 d7e8cdff
+path - 1a1c18ff 1.5 M2454.3:1545;L2463.0999:1545;Q2464.7:1545:2464.7:1546.6;L2464.7:1558.4;Q2464.7:1560:2463.0999:1560;L2454.3:1560;Q2452.7:1560:2452.7:1558.4;L2452.7:1546.6;Q2452.7:1545:2454.3:1545;Z
+path - 1a1c18ff 1.5 M2457.0999:1543.6;L2460.3:1543.6;Q2461.0999:1543.6:2461.0999:1544.4;L2461.0999:1545.2;Q2461.0999:1546:2460.3:1546;L2457.0999:1546;Q2456.3:1546:2456.3:1545.2;L2456.3:1544.4;Q2456.3:1543.6:2457.0999:1543.6;Z
+path - 1a1c18ff 1.5 M2455.0999:1551;L2462.3:1551
+path - 1a1c18ff 1.5 M2455.0999:1554;L2462.3:1554
+path - 1a1c18ff 1.5 M2455.0999:1557;L2459.7:1557
+hit 2446.7 1540 24 24 13 button Paste
+rrect 2480.7 1560 63.3 24 12 2e6b1eff
+text 2494.95 1564.5 15 ffffffff bold Send
+hit 2480.7 1560 63.3 24 201 button Send
+text 271 1513.5 13 44483dff regular model%3A%20default
+rrect 377.1 1508 150.29999 24 12 d7e8cdff
+text 391.35 1512.5 15 1a1c18ff bold Model%3A%20default
+hit 377.1 1508 150.29999 24 205 button Model%3A%20default
+rrect 531.4 1508 141.6 24 12 d7e8cdff
+text 545.65 1512.5 15 1a1c18ff bold Role%3A%20default
+hit 531.4 1508 141.6 24 206 button Role%3A%20default
+clip 927.5 69.2 960 1432.8
+rrect 927.5 69.2 960 34.95 12 d7e8cdff
+outline 927.5 69.2 960 34.95 12 0.5 2e6b1eff
+text 935.5 75.2 17 1a1c18ff regular what%20time%20is%20it
+text 941.5 112.149994 17 1a1c18ff regular It%20is%20noon.
+text 941.5 135.09999 17 1a1c18ff regular The%20sun%20is%20out%20and%20the%20day%20is%20long%20enough%20to%20wrap%20onto%20a%20second%20line%20of%20the%20transcript.
+endclip

@@ -1,0 +1,43 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 66.8 31.499998 8 1c1f28ff
+text 44 16.25 15 eaedf4ff bold Runs
+hit 28 8 66.8 31.499998 1 button Runs
+rrect 102.8 8 171.2 31.499998 8 ffc45eff
+text 118.8 16.25 15 000000ff bold Jobs%20%281%20running%29
+hit 102.8 8 171.2 31.499998 2 button Jobs%20%281%20running%29
+rrect 28 47.5 392 644.5 10 0c0e13ff
+rrect 36 55.5 376 24 6 1f222bff
+outline 36 55.5 376 24 6 2 ffc45eff
+text 353.95 61 13 9ea5b7ff regular running
+text 66.5 60 15 eaedf4ff regular Build%20the%20docs
+hit 36 55.5 376 24 308 item Build%20the%20docs
+rrect 36 83.5 376 24 6 1f222bff
+text 339.65 89 13 9ea5b7ff regular succeeded
+text 66.5 88 15 eaedf4ff regular Download%20the%20model
+hit 36 83.5 376 24 309 item Download%20the%20model
+text 36 670 12 9ea5b7ff regular 2%20of%202
+rrect 428 47.5 824 644.5 10 0c0e13ff
+text 436 55.5 14 eaedf4ff bold Build%20the%20docs
+text 436 75.1 12 46e1ffff bold running%20%C2%B7%201m%2000s
+rrect 436 95.899994 808 12 6 15171fff
+rrect 436 95.899994 323.2 12 6 46e1ffff
+text 436 111.899994 12 9ea5b7ff mono page%2012%20of%2030
+rrect 436 132.7 58.1 31.499998 8 ffc45eff
+text 452 140.95 15 000000ff bold Log
+hit 436 132.7 58.1 31.499998 11 button Log
+rrect 502.1 132.7 66.8 31.499998 8 1c1f28ff
+text 518.10004 140.95 15 eaedf4ff bold Stop
+hit 502.1 132.7 66.8 31.499998 12 button Stop
+outline 436 172.2 808 511.8 6 1 46e1ffff
+text 442 178.2 12 eaedf4ff bold Log%20%C2%B7%20Build%20the%20docs%20%C2%B7%20running
+rrect 442 199 101.6 31.499998 8 1c1f28ff
+text 458 207.25 15 eaedf4ff bold Copy%20log
+hit 442 199 101.6 31.499998 15 button Copy%20log
+rrect 551.6 199 75.5 31.499998 8 1c1f28ff
+text 567.6 207.25 15 eaedf4ff bold Close
+hit 551.6 199 75.5 31.499998 14 button Close
+text 1178.6 178.2 12 9ea5b7ff regular Following
+text 442 234.5 12 acb2c2ff mono page%201%20of%2030
+text 442 251.3 12 acb2c2ff mono page%202%20of%2030
+text 442 268.1 12 acb2c2ff mono page%2012%20of%2030

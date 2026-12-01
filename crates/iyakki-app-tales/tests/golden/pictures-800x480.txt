@@ -1,0 +1,41 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+text 20 38.95 13 74d6a0ff regular Drew%202%20pictures.
+hit 20 38.95 760 24 13 button Dismiss%20message
+clip 20 64.5 760 395.5
+rrect 20 64.5 63.8 24 8 f0c068ff
+text 34.5 69 15 000000ff bold Read
+hit 20 64.5 63.8 24 4 button Read
+rrect 87.8 64.5 116 24 8 15171fff
+text 102.3 69 15 9ea5b7ff bold Save%20story
+hit 87.8 64.5 116 24 8 button Save%20story
+rrect 207.8 64.5 220.4 24 8 1c1f28ff
+text 222.3 69 15 eaedf4ff bold Remove%20from%20favourites
+hit 207.8 64.5 220.4 24 9 button Remove%20from%20favourites
+rrect 432.2 64.5 98.6 24 8 1c1f28ff
+text 446.7 69 15 eaedf4ff bold Make%20PDF
+hit 432.2 64.5 98.6 24 10 button Make%20PDF
+rrect 534.8 64.5 133.4 24 8 ff8080ff
+text 549.3 69 15 000000ff bold Delete%20story
+hit 534.8 64.5 133.4 24 11 button Delete%20story
+rrect 672.19995 64.5 107.299995 24 8 1c1f28ff
+text 686.69995 69 15 eaedf4ff bold Change%20it
+hit 672.19995 64.5 107.299995 24 430 button Change%20it
+rrect 20 92.5 63.8 24 8 1c1f28ff
+text 34.5 97 15 eaedf4ff bold Back
+hit 20 92.5 63.8 24 12 button Back
+text 20 124.5 17 eaedf4ff bold The%20Little%20Lantern
+text 20 155.45 14 eaedf4ff regular Once%20a%20small%20lantern%20lived%20on%20a%20hill.%20It%20was%20afraid%20of%20the%20dark.
+text 20 182.35 14 eaedf4ff regular One%20night%20a%20moth%20came%20and%20sat%20on%20its%20glass.%20They%20became%20friends.
+text 20 209.25 13 acb2c2ff bold Pictures
+text 20 230.8 14 eaedf4ff regular 1.%20Once%20a%20small%20lantern%20lived%20on%20a%20hill.%20It%20%28drawn%2C%20built-in%29
+text 20 253.7 14 eaedf4ff regular 2.%20One%20night%20a%20moth%20came%20and%20sat%20on%20its%20gla%20%28drawn%2C%20built-in%29
+rrect 20 276.59998 98.6 24 8 1c1f28ff
+text 34.5 281.09998 15 eaedf4ff bold Redraw%201
+hit 20 276.59998 98.6 24 441 button Redraw%201
+rrect 122.6 276.59998 98.6 24 8 1c1f28ff
+text 137.1 281.09998 15 eaedf4ff bold Redraw%202
+hit 122.6 276.59998 98.6 24 442 button Redraw%202
+endclip

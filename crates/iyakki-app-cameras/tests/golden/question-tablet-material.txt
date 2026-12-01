@@ -1,0 +1,18 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 20 760 440 12 15171fff
+clip 20 20 760 440
+text 30 30 15 eaedf4ff bold Cameras
+rrect 30 54.5 740 359.5 12 1f222bff
+outline 30 54.5 740 359.5 12 0.5 3a3f4eff
+clip 30 54.5 740 359.5
+text 42 66.5 15 eaedf4ff bold cameras%20%28Cameras%29%20wants%20to%20show%201%20camera%3A%20Front%20door
+text 42 90.75 13 acb2c2ff regular Live%20pictures%20only.%20Nothing%20is%20recorded%20or%20saved%20by%20the%20view.%20A%20sign%20shows%20while%20it%20is%20open%20and
+text 42 107.65 13 acb2c2ff regular visible.
+endclip
+rrect 30 426 366 24 12 7ca4f6ff
+text 191.25 430.5 15 000000ff bold Allow
+hit 30 426 366 24 601 button Allow
+text 569.6 430.5 15 7ca4f6ff bold Deny
+hit 404 426 366 24 602 button Deny
+endclip

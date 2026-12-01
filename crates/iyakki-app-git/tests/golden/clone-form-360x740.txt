@@ -1,0 +1,58 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 72.5 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Clone
+hit 79.8 8 72.5 24 64 button Clone
+rrect 156.3 8 185.59999 24 8 1c1f28ff
+text 170.8 12.5 15 eaedf4ff bold Copy%20clone%20address
+hit 156.3 8 185.59999 24 66 button Copy%20clone%20address
+rrect 12 36 168.2 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Copy%20web%20address
+hit 12 36 168.2 24 67 button Copy%20web%20address
+text 12 68 17 eaedf4ff bold team%2Fgadget
+text 12 91.8 12 acb2c2ff regular public%20%C2%B7%201%20star%20%C2%B7%20Apache-2.0
+rect 12 140.6 67.5 1 3a3f4eff
+rect 12 139.6 67.5 2 7ca4f6ff
+text 24 120.600006 15 eaedf4ff bold Files
+hit 12 114.600006 67.5 27 12000 tab Files
+rect 83.5 140.6 93.6 1 3a3f4eff
+text 95.5 120.600006 15 acb2c2ff bold Branches
+hit 83.5 114.600006 93.6 27 12001 tab Branches
+rect 181.1 140.6 60 1 3a3f4eff
+text 193.70001 120.600006 15 acb2c2ff bold Tags
+hit 181.1 114.600006 60 27 12002 tab Tags
+rect 245.1 140.6 76.2 1 3a3f4eff
+text 257.1 120.600006 15 acb2c2ff bold Issues
+hit 245.1 114.600006 76.2 27 12003 tab Issues
+rect 12 169.6 137.1 1 3a3f4eff
+text 24.000004 149.6 15 acb2c2ff bold Pull%20requests
+hit 12 143.6 137.1 27 12004 tab Pull%20requests
+rect 153.1 169.6 84.899994 1 3a3f4eff
+text 165.1 149.6 15 acb2c2ff bold Details
+hit 153.1 143.6 84.899994 27 12005 tab Details
+text 12 178.6 14 ff8080ff regular The%20host%20does%20not%20have%20that%20%28404%29%3A%20the%20rep%E2%80%A6
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 1500 button Behind%20the%20dialog
+rrect 8 225.85 344 288.3 10 0c0e13ff
+text 20 237.85 20 eaedf4ff bold Clone%20this%20repository%3F
+clip 20 270.85 320 132.3
+text 20 270.85 14 acb2c2ff regular team%2Fgadget%20from%20Work%20GitHub%20%28GitHub%2C
+text 20 289.75 14 acb2c2ff regular github.example.org%29
+text 20 308.65 14 acb2c2ff regular Copied%20into%20Repositories%2Fgadget%20on%20this
+text 20 327.55 14 acb2c2ff regular computer.
+text 20 346.45 14 acb2c2ff regular Signs%20in%20with%3A%20token%20in%20the%20vault
+text 20 365.35 14 acb2c2ff regular The%20files%20come%20to%20this%20computer%3B%20nothing
+text 20 384.25 14 acb2c2ff regular on%20the%20host%20changes.
+endclip
+text 153.9 481.15002 15 7ca4f6ff bold Cancel
+text 312.2 482.65002 12 acb2c2ff regular Esc
+hit 20 475.15002 320 27 1501 button Cancel
+text 88.65 448.15002 15 7ca4f6ff bold Clone%20with%20submodules
+hit 20 442.15002 320 27 1502 button Clone%20with%20submodules
+rrect 20 409.15002 320 27 8 7ca4f6ff
+text 158.25 415.15002 15 000000ff bold Clone
+hit 20 409.15002 320 27 1503 button Clone
+outline 20 409.15002 320 27 8 2 7ca4f6ff

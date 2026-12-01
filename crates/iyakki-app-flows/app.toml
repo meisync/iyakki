@@ -1,0 +1,12 @@
+id = "flows"
+title = "Flows"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["flows", "dock"]
+# the tile declares tile ABI 1; the capabilities the tile calls, checked by the host before anything reaches the core
+# (the `flows` domain is spoken by `iyakki_sdk_tile::flows`; the browser tile host's arm for it is the row F-SDK-3010)
+tile_abi = 1
+tile_caps = ["flows", "dock"]

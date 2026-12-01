@@ -1,0 +1,37 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 12 20 eaedf4ff bold Recordings%20%C2%B7%20Front%20door
+text 12 47 13 acb2c2ff regular Recording%20is%20off.%20Mode%3A%20off.
+text 12 64.55 13 acb2c2ff regular Kept%3A%2014%20days%2C%20at%20most%202048%20MB%20for%20this
+text 12 82.100006 13 acb2c2ff regular camera%3B%20now%202%20pictures%20stretches%2C%200%20MB.%20The
+text 12 99.65001 13 acb2c2ff regular key%20is%20in%20your%20vault.
+text 12 117.20001 13 acb2c2ff regular All%20cameras%20together%3A%2010240%20MB%2C%202048%20MB%20of%20the
+text 12 134.75002 13 acb2c2ff regular disk%20kept%20free.
+hit 12 47 336 105.30002 734 text Details
+rrect 12 160.30002 211.7 24 8 7ca4f6ff
+text 26.5 164.80002 15 000000ff bold Change%20recording%20mode
+hit 12 160.30002 211.7 24 718 button Change%20recording%20mode
+rrect 12 188.30002 185.59999 24 8 1c1f28ff
+text 26.5 192.80002 15 eaedf4ff bold Windows%20and%20limits
+hit 12 188.30002 185.59999 24 719 button Windows%20and%20limits
+rrect 12 216.30002 203 24 8 1c1f28ff
+text 26.5 220.80002 15 eaedf4ff bold Watch%20the%20chosen%20day
+hit 12 216.30002 203 24 720 button Watch%20the%20chosen%20day
+rrect 219 216.30002 116 24 8 1c1f28ff
+text 233.5 220.80002 15 eaedf4ff bold Who%20looked
+hit 219 216.30002 116 24 721 button Who%20looked
+rrect 12 244.30002 220.4 24 8 1c1f28ff
+text 26.5 248.80002 15 eaedf4ff bold Limits%20for%20all%20cameras
+hit 12 244.30002 220.4 24 722 button Limits%20for%20all%20cameras
+rrect 236.4 244.30002 63.8 24 8 1c1f28ff
+text 250.9 248.80002 15 eaedf4ff bold Back
+hit 236.4 244.30002 63.8 24 717 button Back
+rrect 12 276.30002 336 451.69998 10 0c0e13ff
+rrect 20 284.30002 320 24 6 1f222bff
+outline 20 284.30002 320 24 6 2 7ca4f6ff
+text 50.5 288.80002 15 eaedf4ff regular Today
+hit 20 284.30002 320 24 4008 item Today
+rrect 20 312.30002 320 24 6 1f222bff
+text 50.5 316.80002 15 eaedf4ff regular Yesterday
+hit 20 312.30002 320 24 4009 item Yesterday
+text 20 706 12 9ea5b7ff regular 2%20of%202

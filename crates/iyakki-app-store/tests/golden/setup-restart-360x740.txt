@@ -1,0 +1,128 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+text 33.2 44.95 15 acb2c2ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+text 140.85 44.95 15 acb2c2ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+text 61.2 73.95 15 acb2c2ff bold Settings
+hit 12 67.95 168 27 163 tab Settings
+rrect 180 67.95 168 27 8 7ca4f6ff
+text 242.25 73.95 15 000000ff bold Setup
+hit 180 67.95 168 27 164 tab Setup
+rrect 12 102.95 336 27 8 1f222bff
+rrect 12 102.95 112 27 8 7ca4f6ff
+text 33.2 108.95 15 000000ff bold Software
+hit 12 102.95 112 27 200 tab Software
+text 145.2 108.95 15 acb2c2ff bold Hardware
+hit 124 102.95 112 27 201 tab Hardware
+text 257.2 108.95 15 acb2c2ff bold Services
+hit 236 102.95 112 27 202 tab Services
+clip 12 137.95 336 590.05
+text 12 137.95 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+text 12 161.5 14 f0c068ff bold A%20firmware%20install%20is%20finished%20and%20wants
+text 12 180.4 14 f0c068ff bold a%20restart.
+rrect 12 205.29999 176.9 24 8 7ca4f6ff
+text 26.5 209.79999 15 000000ff bold Restart%20to%20finish
+hit 12 205.29999 176.9 24 2123 button Restart%20to%20finish
+rrect 12 237.29999 263.9 24 8 1c1f28ff
+text 26.5 241.79999 15 eaedf4ff bold Install%20all%20recommended%20%281%29
+hit 12 237.29999 263.9 24 2120 button Install%20all%20recommended%20%281%29
+text 12 269.3 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for
+text 12 286.85 13 acb2c2ff regular models
+text 12 310.40002 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has
+text 12 327.95 13 f0c068ff regular no%20graphics%20card%20for%20it.%20An%20administrator%20can
+text 12 345.5 13 f0c068ff regular switch%20on%20Show%20all%20AI%20tools.
+rrect 12 369.05002 176.9 24 8 1c1f28ff
+text 26.5 373.55002 15 eaedf4ff bold Show%20all%20AI%20tools
+hit 12 369.05002 176.9 24 2134 button Show%20all%20AI%20tools
+rrect 12 401.05005 81.2 24 8 1c1f28ff
+text 26.5 405.55005 15 eaedf4ff bold Search
+hit 12 401.05005 81.2 24 2130 button Search
+rrect 97.2 401.05005 107.299995 24 8 1c1f28ff
+text 111.7 405.55005 15 eaedf4ff bold Show%3A%20All
+hit 97.2 401.05005 107.299995 24 2131 button Show%3A%20All
+rrect 208.5 401.05005 133.4 24 8 1c1f28ff
+text 223 405.55005 15 eaedf4ff bold Section%3A%20All
+hit 208.5 401.05005 133.4 24 2132 button Section%3A%20All
+text 12 443.05005 12 7ca4f6ff bold RUNTIMES
+rrect 12 461.25006 333.5 24 8 1c1f28ff
+text 26.5 465.75006 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Runtimes
+hit 12 461.25006 333.5 24 2100 button Install%20what%20is%20missing%20in%20Runtimes
+text 12 493.25006 14 eaedf4ff bold Python
+rrect 12 518.60004 6 6 3 74d6a0ff
+text 26 512.15 14 acb2c2ff regular Installed
+text 12 531.05005 13 acb2c2ff regular The%20language%20of%20most%20data%20tools.
+text 12 548.60004 13 acb2c2ff regular about%2040%20MB
+rrect 12 572.15 168.2 24 8 1c1f28ff
+text 26.5 576.65 15 eaedf4ff bold Reinstall%20Python
+hit 12 572.15 168.2 24 2000 button Reinstall%20Python
+rrect 184.2 572.15 150.79999 24 8 1c1f28ff
+text 198.7 576.65 15 eaedf4ff bold Details%20Python
+hit 184.2 572.15 150.79999 24 2600 button Details%20Python
+rrect 12 600.15 176.9 24 8 1c1f28ff
+text 26.5 604.65 15 eaedf4ff bold Run%20the%20self-test
+hit 12 600.15 176.9 24 2300 button Run%20the%20self-test
+rrect 192.9 600.15 142.1 24 8 ff8080ff
+text 207.4 604.65 15 000000ff bold Remove%20Python
+hit 192.9 600.15 142.1 24 2200 button Remove%20Python
+text 12 642.15 12 7ca4f6ff bold CLUSTER
+rrect 12 660.35004 324.8 24 8 1c1f28ff
+text 26.5 664.85004 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Cluster
+hit 12 660.35004 324.8 24 2101 button Install%20what%20is%20missing%20in%20Cluster
+text 12 692.35004 14 eaedf4ff bold k3s
+rrect 12 717.7001 6 6 3 acb2c2ff
+text 26 711.25006 14 acb2c2ff regular Not%20installed
+text 12 730.1501 13 acb2c2ff regular The%20managed%20development%20cluster.
+text 12 747.7001 13 acb2c2ff regular about%2080%20MB
+rrect 12 771.25006 124.7 24 8 1c1f28ff
+text 26.5 775.75006 15 eaedf4ff bold Install%20k3s
+rrect 140.7 771.25006 124.7 24 8 1c1f28ff
+text 155.2 775.75006 15 eaedf4ff bold Details%20k3s
+text 12 813.25006 12 7ca4f6ff bold LOCAL%20MODELS
+rrect 12 831.4501 336 24 8 1c1f28ff
+text 27.75 835.9501 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Local%20m%E2%80%A6
+text 12 863.4501 14 eaedf4ff bold Ollama
+rrect 12 888.8001 6 6 3 acb2c2ff
+text 26 882.3501 14 acb2c2ff regular Not%20installed
+text 12 901.2501 13 acb2c2ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 12 918.8001 13 acb2c2ff regular Installs%20k3s%20first%20%C2%B7%20Needed%20by%20the%20assistant%27s
+text 12 936.3501 13 acb2c2ff regular local%20models%20%C2%B7%20about%20900%20MB
+rrect 12 959.9001 150.79999 24 8 1c1f28ff
+text 26.499996 964.4001 15 eaedf4ff bold Install%20Ollama
+rrect 166.79999 959.9001 150.79999 24 8 1c1f28ff
+text 181.29999 964.4001 15 eaedf4ff bold Details%20Ollama
+text 12 1001.9001 12 7ca4f6ff bold FIRMWARE
+rrect 12 1020.1001 333.5 24 8 1c1f28ff
+text 26.5 1024.6001 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Firmware
+text 12 1052.1001 14 eaedf4ff bold Realtek%20network%20firmware
+rrect 12 1077.4501 6 6 3 74d6a0ff
+text 26 1071.0001 14 acb2c2ff regular Installed
+text 12 1089.9001 13 acb2c2ff regular Firmware%20for%20the%20Realtek%20network%20card%20of%20this
+text 12 1107.4501 13 acb2c2ff regular machine.
+text 12 1125.0001 13 acb2c2ff regular about%203%20MB
+rrect 12 1148.55 324.8 24 8 1c1f28ff
+text 26.5 1153.05 15 eaedf4ff bold Reinstall%20Realtek%20network%20firmware
+rrect 12 1176.55 307.4 24 8 1c1f28ff
+text 26.5 1181.05 15 eaedf4ff bold Details%20Realtek%20network%20firmware
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 140 button Behind%20the%20dialog
+rrect 8 296.65 344 146.7 10 0c0e13ff
+text 20 308.65 20 eaedf4ff bold Restart%20this%20machine%20now%3F
+clip 20 341.65 320 56.699997
+text 20 341.65 14 acb2c2ff regular A%20firmware%20install%20finishes%20after%20a
+text 20 360.55 14 acb2c2ff regular restart.%20Save%20what%20you%20are%20doing%20first%3A
+text 20 379.44998 14 acb2c2ff regular every%20app%20is%20closed.
+endclip
+text 172.9 410.34998 15 7ca4f6ff bold Cancel
+hit 154 404.34998 90 27 141 button Cancel
+outline 154 404.34998 90 27 8 2 7ca4f6ff
+rrect 250 404.34998 90 27 8 ff8080ff
+text 264.55 410.34998 15 000000ff bold Restart
+hit 250 404.34998 90 27 142 button Restart

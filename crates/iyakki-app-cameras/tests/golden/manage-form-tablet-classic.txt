@@ -1,0 +1,123 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 20 20 eaedf4ff bold Manage%20cameras
+rrect 20 55 116 24 8 7ca4f6ff
+text 34.5 59.5 15 000000ff bold Add%20camera
+hit 20 55 116 24 710 button Add%20camera
+rrect 140 55 63.8 24 8 1c1f28ff
+text 154.5 59.5 15 eaedf4ff bold Edit
+hit 140 55 63.8 24 711 button Edit
+rrect 207.8 55 81.2 24 8 ff8080ff
+text 222.3 59.5 15 000000ff bold Remove
+hit 207.8 55 81.2 24 712 button Remove
+rrect 293 55 81.2 24 8 1c1f28ff
+text 307.5 59.5 15 eaedf4ff bold Listen
+hit 293 55 81.2 24 714 button Listen
+rrect 378.2 55 116 24 8 1c1f28ff
+text 392.7 59.5 15 eaedf4ff bold Recordings
+hit 378.2 55 116 24 715 button Recordings
+rrect 498.2 55 81.2 24 8 1c1f28ff
+text 512.7 59.5 15 eaedf4ff bold Motion
+hit 498.2 55 81.2 24 716 button Motion
+rrect 20 83 203 24 8 1c1f28ff
+text 34.5 87.5 15 eaedf4ff bold Back%20to%20the%20pictures
+hit 20 83 203 24 717 button Back%20to%20the%20pictures
+rrect 20 115 760 345 10 0c0e13ff
+rrect 28 123 744 24 6 1f222bff
+text 58.5 127.5 15 eaedf4ff regular Built-in%20camera
+hit 28 123 744 24 4008 item Built-in%20camera
+rrect 28 151 744 24 6 1f222bff
+outline 28 151 744 24 6 2 7ca4f6ff
+text 58.5 155.5 15 eaedf4ff regular Front%20door
+hit 28 151 744 24 4009 item Front%20door
+rrect 28 179 744 24 6 1f222bff
+text 58.5 183.5 15 eaedf4ff regular Yard
+hit 28 179 744 24 4010 item Yard
+text 28 438 12 9ea5b7ff regular 3%20of%203
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 1200 button Behind%20the%20dialog
+rrect 120 8 560 464 10 0c0e13ff
+text 132 20 20 eaedf4ff bold Edit%20camera
+rect 120 49.5 560 1 3a3f4eff
+rect 120 429.5 560 1 3a3f4eff
+clip 132 53 512 374
+text 132 53 13 acb2c2ff regular The%20password%20goes%20to%20your%20vault%20and%20is%20never%20shown%20again.
+text 132 76.55 13 eaedf4ff bold Name
+rrect 132 96.100006 512 27 6 11131aff
+outline 132 96.100006 512 27 6 2 7ca4f6ff
+clip 140 96.100006 496 27
+text 140 102.100006 15 eaedf4ff regular Front%20door
+rect 222.5 102.100006 2 18 7ca4f6ff
+endclip
+hit 132 96.100006 512 27 1208 field Name
+text 132 129.1 12 9ea5b7ff regular what%20you%20call%20it
+text 132 151.3 13 acb2c2ff bold Address
+rrect 132 170.85 512 27 6 11131aff
+outline 132 170.85 512 27 6 1 3a3f4eff
+clip 140 170.85 496 27
+text 140 176.85 15 eaedf4ff regular rtsp%3A%2F%2F192.168.1.20%2Fstream1
+endclip
+hit 132 170.85 512 27 1212 field Address
+text 132 203.85 12 9ea5b7ff regular rtsp%3A%2F%2F%2C%20rtsps%3A%2F%2F%2C%20http%3A%2F%2F%20or%20https%3A%2F%2F%20%28no%20user%20name%20or%20password%20in%20it%29
+text 132 226.05 13 acb2c2ff bold User
+rrect 132 245.6 512 27 6 11131aff
+outline 132 245.6 512 27 6 1 3a3f4eff
+clip 140 245.6 496 27
+text 140 251.6 15 eaedf4ff regular viewer
+endclip
+hit 132 245.6 512 27 1216 field User
+text 132 278.6 12 9ea5b7ff regular the%20camera%27s%20user%20name%2C%20if%20it%20has%20one
+text 132 300.8 13 acb2c2ff bold Password
+rrect 132 320.35 512 27 6 11131aff
+outline 132 320.35 512 27 6 1 3a3f4eff
+clip 140 320.35 496 27
+text 140 326.35 15 eaedf4ff regular ~
+endclip
+hit 132 320.35 512 27 1220 field Password
+text 132 353.35 12 9ea5b7ff regular empty%20keeps%20the%20stored%20one
+text 132 375.55002 13 acb2c2ff bold Remove%20the%20stored%20password
+rrect 132 395.1 27 27 8 1c1f28ff
+outline 132 395.1 27 27 8 1 3a3f4eff
+rect 138.75 407.6 13.5 2 eaedf4ff
+hit 132 395.1 27 27 1226 button Previous%20Remove%20the%20stored%20password
+rrect 617 395.1 27 27 8 1c1f28ff
+outline 617 395.1 27 27 8 1 3a3f4eff
+rect 623.75 407.6 13.5 2 eaedf4ff
+rect 629.5 401.85 2 13.5 eaedf4ff
+hit 617 395.1 27 27 1227 button Next%20Remove%20the%20stored%20password
+text 379.75 401.1 15 eaedf4ff regular No
+hit 165 395.1 446 27 1224 button Remove%20the%20stored%20password%3A%20No
+text 132 428.1 12 9ea5b7ff regular Yes%20forgets%20it
+text 132 450.30002 13 acb2c2ff bold bob%20may%20watch
+rrect 132 469.85 27 27 8 1c1f28ff
+outline 132 469.85 27 27 8 1 3a3f4eff
+rect 138.75 482.35 13.5 2 eaedf4ff
+hit 132 469.85 27 27 1230 button Previous%20bob%20may%20watch
+rrect 617 469.85 27 27 8 1c1f28ff
+outline 617 469.85 27 27 8 1 3a3f4eff
+rect 623.75 482.35 13.5 2 eaedf4ff
+rect 629.5 476.6 2 13.5 eaedf4ff
+hit 617 469.85 27 27 1231 button Next%20bob%20may%20watch
+text 375.625 475.85 15 eaedf4ff regular Yes
+hit 165 469.85 446 27 1228 button bob%20may%20watch%3A%20Yes
+text 132 502.85 13 acb2c2ff bold cy%20may%20watch
+rrect 132 522.4 27 27 8 1c1f28ff
+outline 132 522.4 27 27 8 1 3a3f4eff
+rect 138.75 534.9 13.5 2 eaedf4ff
+hit 132 522.4 27 27 1234 button Previous%20cy%20may%20watch
+rrect 617 522.4 27 27 8 1c1f28ff
+outline 617 522.4 27 27 8 1 3a3f4eff
+rect 623.75 534.9 13.5 2 eaedf4ff
+rect 629.5 529.15 2 13.5 eaedf4ff
+hit 617 522.4 27 27 1235 button Next%20cy%20may%20watch
+text 379.75 528.4 15 eaedf4ff regular No
+hit 165 522.4 446 27 1232 button cy%20may%20watch%3A%20No
+endclip
+rrect 653 53 6 374 3 15171fff
+rrect 653 53 6 278.41562 3 acb2c2ff
+hit 644 53 24 374 1206 button Scroll%20bar
+text 500.9 439 15 7ca4f6ff bold Cancel
+hit 482 433 90 27 1201 button Cancel
+rrect 578 433 90 27 8 7ca4f6ff
+text 605.6 439 15 000000ff bold Save
+hit 578 433 90 27 1202 button Save

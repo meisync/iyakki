@@ -1,0 +1,55 @@
+//! Settings area `agents` on the UI SDK (lane S9 of `docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md`): five pages, each a `SettingsPanel` over its own port in
+//! [`ports`]: Agents ([`agents::AgentsPanel`], `tab:agents`, administrators), Assistant ([`assistant::AssistantPanel`], `tab:assistant`, aliases `history`,
+//! `forget`, `stall`), Host access ([`hostaccess::HostAccessPanel`], `tab:hostaccess`), Apps access ([`appaccess::AppAccessPanel`], `tab:appaccess`, alias
+//! `permissions`, administrators) and App events ([`appevents::AppEventsPanel`], `tab:appevents`, alias `events`). The crate touches no machine: the real ports
+//! are the shell adapter's, [`ports::MemAgents`] and the other `Mem*` types are the in-memory fakes the tests and the browser preview use. The slow test of an
+//! agent is started with one port call and read with a polled call on every heartbeat.
+//!
+//! The registry calls [`panels`] with no arguments (frozen in wave 0), so it returns no panel: the shell adapter builds the panels with [`panels_with`] over the
+//! real ports, so a page never shows the fake data.
+
+use iyakki_settings_panel::SettingsPanel;
+
+pub mod agents;
+pub mod appaccess;
+pub mod appevents;
+mod draw;
+pub mod assistant;
+pub mod hostaccess;
+mod kit;
+pub mod ports;
+
+/// The crate's area name (the registry lists panels by it).
+pub const AREA: &str = "agents";
+/// The heading of the left list the pages sit under (one of the eight of the old screen).
+pub const GROUP: &str = "Apps & AI";
+/// The pages of this area, by their deep-link name (`tab:<name>`).
+pub const PAGES: &[&str] = &["agents", "assistant", "hostaccess", "appaccess", "appevents"];
+/// The title of every page, `(page, title)`: what the host's list shows for a page that has no panel yet (KI-1055).
+pub const TITLES: &[(&str, &str)] = &[("agents", "Agents"), ("assistant", "Assistant"), ("hostaccess", "Host access"), ("appaccess", "Apps access"), ("appevents", "App events")];
+/// The words each page is found by in the search: `(page, words)` (the old `Tab::keywords`).
+pub const KEYWORDS: &[(&str, &str)] = &[("agents", agents::KEYWORDS), ("assistant", assistant::KEYWORDS), ("hostaccess", hostaccess::KEYWORDS), ("appaccess", appaccess::KEYWORDS), ("appevents", appevents::KEYWORDS)];
+
+/// The panels the registry lists today: none (see the crate doc). Use [`panels_with`].
+pub fn panels() -> Vec<Box<dyn SettingsPanel>> {
+    Vec::new()
+}
+
+/// The panels of this area over the in-memory fakes (the browser preview and the tests), in the order of [`PAGES`].
+pub fn preview_panels() -> Vec<Box<dyn SettingsPanel>> {
+    panels_with(Box::new(ports::MemAgents::new(true)), Box::new(ports::MemAssistant::new(true)), Box::new(ports::MemHost::new(true)), Box::new(ports::MemAppAccess::new(true)), Box::new(ports::MemAppEvents::new()))
+}
+
+/// The panels of this area over these ports (the shell adapter passes the real ones), in the order of [`PAGES`].
+pub fn panels_with(agents: Box<dyn ports::AgentsPort>, assistant: Box<dyn ports::AssistantPort>, host: Box<dyn ports::HostAccessPort>, appaccess: Box<dyn ports::AppAccessPort>, appevents: Box<dyn ports::AppEventsPort>) -> Vec<Box<dyn SettingsPanel>> {
+    vec![Box::new(agents::AgentsPanel::new(agents)), Box::new(assistant::AssistantPanel::new(assistant)), Box::new(hostaccess::HostAccessPanel::new(host)), Box::new(appaccess::AppAccessPanel::new(appaccess)), Box::new(appevents::AppEventsPanel::new(appevents))]
+}
+
+#[cfg(test)]
+mod agents_tests;
+#[cfg(test)]
+mod kit_tests;
+#[cfg(test)]
+mod other_tests;
+#[cfg(test)]
+mod tests;

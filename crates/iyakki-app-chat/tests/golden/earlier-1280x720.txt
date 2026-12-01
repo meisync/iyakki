@@ -1,0 +1,49 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 255 720 15171fff
+text 8 14 12 acb2c2ff bold CHATS
+text 197.7 12.5 15 4f8cffff bold Hide
+hit 183.2 8 63.8 24 23 button Hide
+rrect 8 38 116 24 8 4f8cffff
+text 22.5 42.5 15 000000ff bold %2B%20New%20chat
+hit 8 38 116 24 10 button %2B%20New%20chat
+rrect 8 70 239 47.1 6 2e3446ff
+rect 8 76 2 35.1 4f8cffff
+text 16 76 14 eaedf4ff bold New%20chat
+text 16 94.9 12 acb2c2ff regular not%20saved%20yet
+rrect 8 121.1 239 47.1 6 1f222bff
+text 16 127.1 14 eaedf4ff bold what%20is%20the%20weather
+text 16 146 12 acb2c2ff regular completed
+hit 8 121.1 239 47.1 100 item what%20is%20the%20weather
+rrect 8 172.2 239 47.1 6 1f222bff
+text 16 178.2 14 eaedf4ff bold an%20old%20question%20with%20a%20rat%E2%80%A6
+text 16 197.09999 12 acb2c2ff regular failed
+hit 8 172.2 239 47.1 101 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+text 263 8 20 eaedf4ff bold New%20chat
+rrect 830.80005 8 72.5 24 8 4f8cffff
+text 845.30005 12.5 15 000000ff bold Close
+hit 830.80005 8 72.5 24 11 button Close
+rrect 907.30005 8 98.6 24 8 4f8cffff
+text 921.80005 12.5 15 000000ff bold New%20chat
+hit 907.30005 8 98.6 24 10 button New%20chat
+rrect 1009.9 8 124.7 24 8 15171fff
+text 1024.4 12.5 15 9ea5b7ff bold Delete%20chat
+hit 1009.9 8 124.7 24 24 button Delete%20chat
+rrect 1138.6 8 133.4 24 8 1c1f28ff
+text 1153.1 12.5 15 eaedf4ff bold Chats%3A%20shown
+hit 1138.6 8 133.4 24 23 button Chats%3A%20shown
+rrect 263 41 1009 671 10 0c0e13ff
+rrect 271 49 993 24 6 11131aff
+outline 271 49 993 24 6 2 4f8cffff
+text 281 53.5 15 9ea5b7ff regular Search
+hit 271 49 993 24 3000 field Search
+rrect 271 79 993 24 6 1f222bff
+outline 271 79 993 24 6 2 4f8cffff
+text 1191.65 84.5 13 9ea5b7ff regular completed
+text 301.5 83.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 271 79 993 24 3008 item what%20is%20the%20weather
+rrect 271 107 993 24 6 1f222bff
+text 1213.1 112.5 13 9ea5b7ff regular failed
+text 301.5 111.5 15 eaedf4ff regular an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+hit 271 107 993 24 3009 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+text 271 690 12 9ea5b7ff regular 2%20of%202

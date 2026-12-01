@@ -1,0 +1,87 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 20 34 84.899994 1 3a3f4eff
+rect 20 33 84.899994 2 ff50beff
+text 31.999998 14 15 eaedf4ff bold Picture
+hit 20 8 84.899994 27 100 tab Picture
+rect 108.899994 34 76.2 1 3a3f4eff
+text 120.899994 14 15 acb2c2ff bold Vision
+hit 108.899994 8 76.2 27 101 tab Vision
+rect 189.09999 34 67.5 1 3a3f4eff
+text 201.09999 14 15 acb2c2ff bold Video
+hit 189.09999 8 67.5 27 102 tab Video
+text 20 43 13 74d6a0ff regular Done%3A%20SD-Turbo%20on%20lemonade.
+hit 20 43 760 24 13 button Dismiss%20message
+clip 20 68.55 760 391.45
+text 20 68.55 13 acb2c2ff regular Runs%20on%20lemonade%20%28this%20computer%29
+rrect 20 90.100006 760 76.7 6 11131aff
+outline 20 90.100006 760 76.7 6 1 3a3f4eff
+clip 21 91.100006 758 74.7
+text 30 100.100006 14 eaedf4ff regular a%20barn
+endclip
+hit 20 90.100006 760 76.7 200 field What%20the%20picture%20should%20show
+rrect 20 174.8 760 76.7 6 11131aff
+outline 20 174.8 760 76.7 6 1 3a3f4eff
+clip 21 175.8 758 74.7
+text 30 184.8 14 9ea5b7ff regular Optional%3A%20what%20to%20leave%20out
+endclip
+hit 20 174.8 760 76.7 210 field What%20it%20should%20not%20show
+rrect 20 259.5 116 24 8 1c1f28ff
+text 34.5 264 15 eaedf4ff bold watercolor
+hit 20 259.5 116 24 300 button watercolor
+rrect 140 259.5 72.5 24 8 1c1f28ff
+text 154.5 264 15 eaedf4ff bold photo
+hit 140 259.5 72.5 24 301 button photo
+rrect 216.5 259.5 107.299995 24 8 1c1f28ff
+text 231 264 15 eaedf4ff bold cinematic
+hit 216.5 259.5 107.299995 24 302 button cinematic
+rrect 327.8 259.5 72.5 24 8 1c1f28ff
+text 342.3 264 15 eaedf4ff bold anime
+hit 327.8 259.5 72.5 24 303 button anime
+rrect 404.3 259.5 81.2 24 8 1c1f28ff
+text 418.8 264 15 eaedf4ff bold pencil
+hit 404.3 259.5 81.2 24 304 button pencil
+rrect 20 291.5 98.6 24 8 ff50beff
+text 34.5 296 15 000000ff bold Generate
+hit 20 291.5 98.6 24 1 button Generate
+rrect 122.6 291.5 63.8 24 8 15171fff
+text 137.1 296 15 9ea5b7ff bold Stop
+hit 122.6 291.5 63.8 24 2 button Stop
+rrect 190.4 291.5 263.9 24 8 1c1f28ff
+text 204.9 296 15 eaedf4ff bold Model%3A%20SD-Turbo%20on%20lemonade
+hit 190.4 291.5 263.9 24 3 button Model%3A%20SD-Turbo%20on%20lemonade
+rrect 458.3 291.5 168.2 24 8 1c1f28ff
+text 472.8 296 15 eaedf4ff bold Options%3A%20512x512
+hit 458.3 291.5 168.2 24 4 button Options%3A%20512x512
+rrect 630.5 291.5 133.4 24 8 1c1f28ff
+text 645 296 15 eaedf4ff bold Save%20picture
+hit 630.5 291.5 133.4 24 5 button Save%20picture
+rrect 20 319.5 168.2 24 8 1c1f28ff
+text 34.5 324 15 eaedf4ff bold Read%20model%20lists
+hit 20 319.5 168.2 24.000015 6 button Read%20model%20lists
+image 216.39998 351.5 367.20004 275.40002 rgba 32 24 2 SgCg/0oAoP9KAKD/SgCg/0oAoP9KAKD/SgCg/0oAoP9yAIL/cgCC/3IAgv9yAIL/cgCC/3IAgv9yAIL/cgCC/5oAZP+aAGT/mgBk/5oAZP+aAGT/mgBk/5oAZP+aAGT/wgBG/8IARv/CAEb/wgBG/8IARv/CAEb/wgBG/8IARv9KCqD/Sgqg/0oKoP9KCqD/Sgqg/0oKoP9KCqD/Sgqg/3IKgv9yCoL/cgqC/3IKgv9yCoL/cgqC/3IKgv9yCoL/mgpk/5oKZP+aCmT/mgpk/5oKZP+aCmT/mgpk/5oKZP/CCkb/wgpG/8IKRv/CCkb/wgpG/8IKRv/CCkb/wgpG/0oVoP9KFaD/ShWg/0oVoP9KFaD/ShWg/0oVoP9KFaD/chWC/3IVgv9yFYL/chWC/3IVgv9yFYL/chWC/3IVgv+aFWT/mhVk/5oVZP+aFWT/mhVk/5oVZP+aFWT/mhVk/8IVRv/CFUb/whVG/8IVRv/CFUb/whVG/8IVRv/CFUb/Sh+g/0ofoP9KH6D/Sh+g/0ofoP9KH6D/Sh+g/0ofoP9yH4L/ch+C/3Ifgv9yH4L/ch+C/3Ifgv9yH4L/ch+C/5ofZP+aH2T/mh9k/5ofZP+aH2T/mh9k/5ofZP+aH2T/wh9G/8IfRv/CH0b/wh9G/8IfRv/CH0b/wh9G/8IfRv9KKqD/Siqg/0oqoP9KKqD/Siqg/0oqoP9KKqD/Siqg/3Iqgv9yKoL/ciqC/3Iqgv9yKoL/ciqC/3Iqgv9yKoL/mipk/5oqZP+aKmT/mipk/5oqZP+aKmT/mipk/5oqZP/CKkb/wipG/8IqRv/CKkb/wipG/8IqRv/CKkb/wipG/0o1oP9KNaD/SjWg/0o1oP9KNaD/SjWg/0o1oP9KNaD/cjWC/3I1gv9yNYL/cjWC/3I1gv9yNYL/cjWC/3I1gv+aNWT/mjVk/5o1ZP+aNWT/mjVk/5o1ZP+aNWT/mjVk/8I1Rv/CNUb/wjVG/8I1Rv/CNUb/wjVG/8I1Rv/CNUb/Sj+g/0o/oP9KP6D/Sj+g/0o/oP9KP6D/Sj+g/0o/oP9yP4L/cj+C/3I/gv9yP4L/cj+C/3I/gv9yP4L/cj+C/5o/ZP+aP2T/mj9k/5o/ZP+aP2T/mj9k/5o/ZP+aP2T/wj9G/8I/Rv/CP0b/wj9G/8I/Rv/CP0b/wj9G/8I/Rv9KSqD/Skqg/0pKoP9KSqD/Skqg/0pKoP9KSqD/Skqg/3JKgv9ySoL/ckqC/3JKgv9ySoL/ckqC/3JKgv9ySoL/mkpk/5pKZP+aSmT/mkpk/5pKZP+aSmT/mkpk/5pKZP/CSkb/wkpG/8JKRv/CSkb/wkpG/8JKRv/CSkb/wkpG/0pVoP9KVaD/SlWg/0pVoP9KVaD/SlWg/0pVoP9KVaD/clWC/3JVgv9yVYL/clWC/3JVgv9yVYL/clWC/3JVgv+aVWT/mlVk/5pVZP+aVWT/mlVk/5pVZP+aVWT/mlVk/8JVRv/CVUb/wlVG/8JVRv/CVUb/wlVG/8JVRv/CVUb/Sl+g/0pfoP9KX6D/Sl+g/0pfoP9KX6D/Sl+g/0pfoP9yX4L/cl+C/3Jfgv9yX4L/cl+C/3Jfgv9yX4L/cl+C/5pfZP+aX2T/ml9k/5pfZP+aX2T/ml9k/5pfZP+aX2T/wl9G/8JfRv/CX0b/wl9G/8JfRv/CX0b/wl9G/8JfRv9KaqD/Smqg/0pqoP9KaqD/Smqg/0pqoP9KaqD/Smqg/3Jqgv9yaoL/cmqC/3Jqgv9yaoL/cmqC/3Jqgv9yaoL/mmpk/5pqZP+aamT/mmpk/5pqZP+aamT/mmpk/5pqZP/Cakb/wmpG/8JqRv/Cakb/wmpG/8JqRv/Cakb/wmpG/0p0oP9KdKD/SnSg/0p0oP9KdKD/SnSg/0p0oP9KdKD/cnSC/3J0gv9ydIL/cnSC/3J0gv9ydIL/cnSC/3J0gv+adGT/mnRk/5p0ZP+adGT/mnRk/5p0ZP+adGT/mnRk/8J0Rv/CdEb/wnRG/8J0Rv/CdEb/wnRG/8J0Rv/CdEb/Sn+g/0p/oP9Kf6D/Sn+g/0p/oP9Kf6D/Sn+g/0p/oP9yf4L/cn+C/3J/gv9yf4L/cn+C/3J/gv9yf4L/cn+C/5p/ZP+af2T/mn9k/5p/ZP+af2T/mn9k/5p/ZP+af2T/wn9G/8J/Rv/Cf0b/wn9G/8J/Rv/Cf0b/wn9G/8J/Rv9KiqD/Soqg/0qKoP9KiqD/Soqg/0qKoP9KiqD/Soqg/3KKgv9yioL/coqC/3KKgv9yioL/coqC/3KKgv9yioL/mopk/5qKZP+aimT/mopk/5qKZP+aimT/mopk/5qKZP/Cikb/wopG/8KKRv/Cikb/wopG/8KKRv/Cikb/wopG/0qUoP9KlKD/SpSg/0qUoP9KlKD/SpSg/0qUoP9KlKD/cpSC/3KUgv9ylIL/cpSC/3KUgv9ylIL/cpSC/3KUgv+alGT/mpRk/5qUZP+alGT/mpRk/5qUZP+alGT/mpRk/8KURv/ClEb/wpRG/8KURv/ClEb/wpRG/8KURv/ClEb/Sp+g/0qfoP9Kn6D/Sp+g/0qfoP9Kn6D/Sp+g/0qfoP9yn4L/cp+C/3Kfgv9yn4L/cp+C/3Kfgv9yn4L/cp+C/5qfZP+an2T/mp9k/5qfZP+an2T/mp9k/5qfZP+an2T/wp9G/8KfRv/Cn0b/wp9G/8KfRv/Cn0b/wp9G/8KfRv9KqqD/Sqqg/0qqoP9KqqD/Sqqg/0qqoP9KqqD/Sqqg/3Kqgv9yqoL/cqqC/3Kqgv9yqoL/cqqC/3Kqgv9yqoL/mqpk/5qqZP+aqmT/mqpk/5qqZP+aqmT/mqpk/5qqZP/Cqkb/wqpG/8KqRv/Cqkb/wqpG/8KqRv/Cqkb/wqpG/0q0oP9KtKD/SrSg/0q0oP9KtKD/SrSg/0q0oP9KtKD/crSC/3K0gv9ytIL/crSC/3K0gv9ytIL/crSC/3K0gv+atGT/mrRk/5q0ZP+atGT/mrRk/5q0ZP+atGT/mrRk/8K0Rv/CtEb/wrRG/8K0Rv/CtEb/wrRG/8K0Rv/CtEb/Sr+g/0q/oP9Kv6D/Sr+g/0q/oP9Kv6D/Sr+g/0q/oP9yv4L/cr+C/3K/gv9yv4L/cr+C/3K/gv9yv4L/cr+C/5q/ZP+av2T/mr9k/5q/ZP+av2T/mr9k/5q/ZP+av2T/wr9G/8K/Rv/Cv0b/wr9G/8K/Rv/Cv0b/wr9G/8K/Rv9KyaD/Ssmg/0rJoP9KyaD/Ssmg/0rJoP9KyaD/Ssmg/3LJgv9yyYL/csmC/3LJgv9yyYL/csmC/3LJgv9yyYL/mslk/5rJZP+ayWT/mslk/5rJZP+ayWT/mslk/5rJZP/CyUb/wslG/8LJRv/CyUb/wslG/8LJRv/CyUb/wslG/0rUoP9K1KD/StSg/0rUoP9K1KD/StSg/0rUoP9K1KD/ctSC/3LUgv9y1IL/ctSC/3LUgv9y1IL/ctSC/3LUgv+a1GT/mtRk/5rUZP+a1GT/mtRk/5rUZP+a1GT/mtRk/8LURv/C1Eb/wtRG/8LURv/C1Eb/wtRG/8LURv/C1Eb/St+g/0rfoP9K36D/St+g/0rfoP9K36D/St+g/0rfoP9y34L/ct+C/3Lfgv9y34L/ct+C/3Lfgv9y34L/ct+C/5rfZP+a32T/mt9k/5rfZP+a32T/mt9k/5rfZP+a32T/wt9G/8LfRv/C30b/wt9G/8LfRv/C30b/wt9G/8LfRv9K6aD/Sumg/0rpoP9K6aD/Sumg/0rpoP9K6aD/Sumg/3Lpgv9y6YL/cumC/3Lpgv9y6YL/cumC/3Lpgv9y6YL/mulk/5rpZP+a6WT/mulk/5rpZP+a6WT/mulk/5rpZP/C6Ub/wulG/8LpRv/C6Ub/wulG/8LpRv/C6Ub/wulG/0r0oP9K9KD/SvSg/0r0oP9K9KD/SvSg/0r0oP9K9KD/cvSC/3L0gv9y9IL/cvSC/3L0gv9y9IL/cvSC/3L0gv+a9GT/mvRk/5r0ZP+a9GT/mvRk/5r0ZP+a9GT/mvRk/8L0Rv/C9Eb/wvRG/8L0Rv/C9Eb/wvRG/8L0Rv/C9Eb/
+hit 216.39998 351.5 367.20004 108.5 0 image Picture%202%20of%202%3A%20a%20barn
+text 20 630.9 13 acb2c2ff regular SD-Turbo%20on%20lemonade%20%C2%B7%2032x24%20%C2%B7%20seed%201538014409%20%C2%B7%201.2%20s
+rrect 20 652.45 72.5 24 8 1c1f28ff
+text 34.5 656.95 15 eaedf4ff bold Older
+rrect 96.5 652.45 72.5 24 8 15171fff
+text 111 656.95 15 9ea5b7ff bold Newer
+rrect 20 684.45 185.59999 24 8 1c1f28ff
+text 34.5 688.95 15 eaedf4ff bold Compare%20with%3A%20none
+rrect 209.59999 684.45 116 24 8 1c1f28ff
+text 224.09999 688.95 15 eaedf4ff bold Reuse%20seed
+rrect 329.59998 684.45 98.6 24 8 1c1f28ff
+text 344.09998 688.95 15 eaedf4ff bold New%20seed
+rrect 432.19998 684.45 116 24 8 1c1f28ff
+text 446.69998 688.95 15 eaedf4ff bold Copy%20words
+text 20 716.45 13 acb2c2ff bold Pictures%20of%20this%20session
+image 20 744 48 36 rgba 32 24 1 JQCg/yUAoP8lAKD/JQCg/yUAoP8lAKD/JQCg/yUAoP9NAIL/TQCC/00Agv9NAIL/TQCC/00Agv9NAIL/TQCC/3UAZP91AGT/dQBk/3UAZP91AGT/dQBk/3UAZP91AGT/nQBG/50ARv+dAEb/nQBG/50ARv+dAEb/nQBG/50ARv8lCqD/JQqg/yUKoP8lCqD/JQqg/yUKoP8lCqD/JQqg/00Kgv9NCoL/TQqC/00Kgv9NCoL/TQqC/00Kgv9NCoL/dQpk/3UKZP91CmT/dQpk/3UKZP91CmT/dQpk/3UKZP+dCkb/nQpG/50KRv+dCkb/nQpG/50KRv+dCkb/nQpG/yUVoP8lFaD/JRWg/yUVoP8lFaD/JRWg/yUVoP8lFaD/TRWC/00Vgv9NFYL/TRWC/00Vgv9NFYL/TRWC/00Vgv91FWT/dRVk/3UVZP91FWT/dRVk/3UVZP91FWT/dRVk/50VRv+dFUb/nRVG/50VRv+dFUb/nRVG/50VRv+dFUb/JR+g/yUfoP8lH6D/JR+g/yUfoP8lH6D/JR+g/yUfoP9NH4L/TR+C/00fgv9NH4L/TR+C/00fgv9NH4L/TR+C/3UfZP91H2T/dR9k/3UfZP91H2T/dR9k/3UfZP91H2T/nR9G/50fRv+dH0b/nR9G/50fRv+dH0b/nR9G/50fRv8lKqD/JSqg/yUqoP8lKqD/JSqg/yUqoP8lKqD/JSqg/00qgv9NKoL/TSqC/00qgv9NKoL/TSqC/00qgv9NKoL/dSpk/3UqZP91KmT/dSpk/3UqZP91KmT/dSpk/3UqZP+dKkb/nSpG/50qRv+dKkb/nSpG/50qRv+dKkb/nSpG/yU1oP8lNaD/JTWg/yU1oP8lNaD/JTWg/yU1oP8lNaD/TTWC/001gv9NNYL/TTWC/001gv9NNYL/TTWC/001gv91NWT/dTVk/3U1ZP91NWT/dTVk/3U1ZP91NWT/dTVk/501Rv+dNUb/nTVG/501Rv+dNUb/nTVG/501Rv+dNUb/JT+g/yU/oP8lP6D/JT+g/yU/oP8lP6D/JT+g/yU/oP9NP4L/TT+C/00/gv9NP4L/TT+C/00/gv9NP4L/TT+C/3U/ZP91P2T/dT9k/3U/ZP91P2T/dT9k/3U/ZP91P2T/nT9G/50/Rv+dP0b/nT9G/50/Rv+dP0b/nT9G/50/Rv8lSqD/JUqg/yVKoP8lSqD/JUqg/yVKoP8lSqD/JUqg/01Kgv9NSoL/TUqC/01Kgv9NSoL/TUqC/01Kgv9NSoL/dUpk/3VKZP91SmT/dUpk/3VKZP91SmT/dUpk/3VKZP+dSkb/nUpG/51KRv+dSkb/nUpG/51KRv+dSkb/nUpG/yVVoP8lVaD/JVWg/yVVoP8lVaD/JVWg/yVVoP8lVaD/TVWC/01Vgv9NVYL/TVWC/01Vgv9NVYL/TVWC/01Vgv91VWT/dVVk/3VVZP91VWT/dVVk/3VVZP91VWT/dVVk/51VRv+dVUb/nVVG/51VRv+dVUb/nVVG/51VRv+dVUb/JV+g/yVfoP8lX6D/JV+g/yVfoP8lX6D/JV+g/yVfoP9NX4L/TV+C/01fgv9NX4L/TV+C/01fgv9NX4L/TV+C/3VfZP91X2T/dV9k/3VfZP91X2T/dV9k/3VfZP91X2T/nV9G/51fRv+dX0b/nV9G/51fRv+dX0b/nV9G/51fRv8laqD/JWqg/yVqoP8laqD/JWqg/yVqoP8laqD/JWqg/01qgv9NaoL/TWqC/01qgv9NaoL/TWqC/01qgv9NaoL/dWpk/3VqZP91amT/dWpk/3VqZP91amT/dWpk/3VqZP+dakb/nWpG/51qRv+dakb/nWpG/51qRv+dakb/nWpG/yV0oP8ldKD/JXSg/yV0oP8ldKD/JXSg/yV0oP8ldKD/TXSC/010gv9NdIL/TXSC/010gv9NdIL/TXSC/010gv91dGT/dXRk/3V0ZP91dGT/dXRk/3V0ZP91dGT/dXRk/510Rv+ddEb/nXRG/510Rv+ddEb/nXRG/510Rv+ddEb/JX+g/yV/oP8lf6D/JX+g/yV/oP8lf6D/JX+g/yV/oP9Nf4L/TX+C/01/gv9Nf4L/TX+C/01/gv9Nf4L/TX+C/3V/ZP91f2T/dX9k/3V/ZP91f2T/dX9k/3V/ZP91f2T/nX9G/51/Rv+df0b/nX9G/51/Rv+df0b/nX9G/51/Rv8liqD/JYqg/yWKoP8liqD/JYqg/yWKoP8liqD/JYqg/02Kgv9NioL/TYqC/02Kgv9NioL/TYqC/02Kgv9NioL/dYpk/3WKZP91imT/dYpk/3WKZP91imT/dYpk/3WKZP+dikb/nYpG/52KRv+dikb/nYpG/52KRv+dikb/nYpG/yWUoP8llKD/JZSg/yWUoP8llKD/JZSg/yWUoP8llKD/TZSC/02Ugv9NlIL/TZSC/02Ugv9NlIL/TZSC/02Ugv91lGT/dZRk/3WUZP91lGT/dZRk/3WUZP91lGT/dZRk/52URv+dlEb/nZRG/52URv+dlEb/nZRG/52URv+dlEb/JZ+g/yWfoP8ln6D/JZ+g/yWfoP8ln6D/JZ+g/yWfoP9Nn4L/TZ+C/02fgv9Nn4L/TZ+C/02fgv9Nn4L/TZ+C/3WfZP91n2T/dZ9k/3WfZP91n2T/dZ9k/3WfZP91n2T/nZ9G/52fRv+dn0b/nZ9G/52fRv+dn0b/nZ9G/52fRv8lqqD/Jaqg/yWqoP8lqqD/Jaqg/yWqoP8lqqD/Jaqg/02qgv9NqoL/TaqC/02qgv9NqoL/TaqC/02qgv9NqoL/dapk/3WqZP91qmT/dapk/3WqZP91qmT/dapk/3WqZP+dqkb/napG/52qRv+dqkb/napG/52qRv+dqkb/napG/yW0oP8ltKD/JbSg/yW0oP8ltKD/JbSg/yW0oP8ltKD/TbSC/020gv9NtIL/TbSC/020gv9NtIL/TbSC/020gv91tGT/dbRk/3W0ZP91tGT/dbRk/3W0ZP91tGT/dbRk/520Rv+dtEb/nbRG/520Rv+dtEb/nbRG/520Rv+dtEb/Jb+g/yW/oP8lv6D/Jb+g/yW/oP8lv6D/Jb+g/yW/oP9Nv4L/Tb+C/02/gv9Nv4L/Tb+C/02/gv9Nv4L/Tb+C/3W/ZP91v2T/db9k/3W/ZP91v2T/db9k/3W/ZP91v2T/nb9G/52/Rv+dv0b/nb9G/52/Rv+dv0b/nb9G/52/Rv8lyaD/Jcmg/yXJoP8lyaD/Jcmg/yXJoP8lyaD/Jcmg/03Jgv9NyYL/TcmC/03Jgv9NyYL/TcmC/03Jgv9NyYL/dclk/3XJZP91yWT/dclk/3XJZP91yWT/dclk/3XJZP+dyUb/nclG/53JRv+dyUb/nclG/53JRv+dyUb/nclG/yXUoP8l1KD/JdSg/yXUoP8l1KD/JdSg/yXUoP8l1KD/TdSC/03Ugv9N1IL/TdSC/03Ugv9N1IL/TdSC/03Ugv911GT/ddRk/3XUZP911GT/ddRk/3XUZP911GT/ddRk/53URv+d1Eb/ndRG/53URv+d1Eb/ndRG/53URv+d1Eb/Jd+g/yXfoP8l36D/Jd+g/yXfoP8l36D/Jd+g/yXfoP9N34L/Td+C/03fgv9N34L/Td+C/03fgv9N34L/Td+C/3XfZP9132T/dd9k/3XfZP9132T/dd9k/3XfZP9132T/nd9G/53fRv+d30b/nd9G/53fRv+d30b/nd9G/53fRv8l6aD/Jemg/yXpoP8l6aD/Jemg/yXpoP8l6aD/Jemg/03pgv9N6YL/TemC/03pgv9N6YL/TemC/03pgv9N6YL/delk/3XpZP916WT/delk/3XpZP916WT/delk/3XpZP+d6Ub/nelG/53pRv+d6Ub/nelG/53pRv+d6Ub/nelG/yX0oP8l9KD/JfSg/yX0oP8l9KD/JfSg/yX0oP8l9KD/TfSC/030gv9N9IL/TfSC/030gv9N9IL/TfSC/030gv919GT/dfRk/3X0ZP919GT/dfRk/3X0ZP919GT/dfRk/530Rv+d9Eb/nfRG/530Rv+d9Eb/nfRG/530Rv+d9Eb/
+image 72 744 48 36 rgba 32 24 2 SgCg/0oAoP9KAKD/SgCg/0oAoP9KAKD/SgCg/0oAoP9yAIL/cgCC/3IAgv9yAIL/cgCC/3IAgv9yAIL/cgCC/5oAZP+aAGT/mgBk/5oAZP+aAGT/mgBk/5oAZP+aAGT/wgBG/8IARv/CAEb/wgBG/8IARv/CAEb/wgBG/8IARv9KCqD/Sgqg/0oKoP9KCqD/Sgqg/0oKoP9KCqD/Sgqg/3IKgv9yCoL/cgqC/3IKgv9yCoL/cgqC/3IKgv9yCoL/mgpk/5oKZP+aCmT/mgpk/5oKZP+aCmT/mgpk/5oKZP/CCkb/wgpG/8IKRv/CCkb/wgpG/8IKRv/CCkb/wgpG/0oVoP9KFaD/ShWg/0oVoP9KFaD/ShWg/0oVoP9KFaD/chWC/3IVgv9yFYL/chWC/3IVgv9yFYL/chWC/3IVgv+aFWT/mhVk/5oVZP+aFWT/mhVk/5oVZP+aFWT/mhVk/8IVRv/CFUb/whVG/8IVRv/CFUb/whVG/8IVRv/CFUb/Sh+g/0ofoP9KH6D/Sh+g/0ofoP9KH6D/Sh+g/0ofoP9yH4L/ch+C/3Ifgv9yH4L/ch+C/3Ifgv9yH4L/ch+C/5ofZP+aH2T/mh9k/5ofZP+aH2T/mh9k/5ofZP+aH2T/wh9G/8IfRv/CH0b/wh9G/8IfRv/CH0b/wh9G/8IfRv9KKqD/Siqg/0oqoP9KKqD/Siqg/0oqoP9KKqD/Siqg/3Iqgv9yKoL/ciqC/3Iqgv9yKoL/ciqC/3Iqgv9yKoL/mipk/5oqZP+aKmT/mipk/5oqZP+aKmT/mipk/5oqZP/CKkb/wipG/8IqRv/CKkb/wipG/8IqRv/CKkb/wipG/0o1oP9KNaD/SjWg/0o1oP9KNaD/SjWg/0o1oP9KNaD/cjWC/3I1gv9yNYL/cjWC/3I1gv9yNYL/cjWC/3I1gv+aNWT/mjVk/5o1ZP+aNWT/mjVk/5o1ZP+aNWT/mjVk/8I1Rv/CNUb/wjVG/8I1Rv/CNUb/wjVG/8I1Rv/CNUb/Sj+g/0o/oP9KP6D/Sj+g/0o/oP9KP6D/Sj+g/0o/oP9yP4L/cj+C/3I/gv9yP4L/cj+C/3I/gv9yP4L/cj+C/5o/ZP+aP2T/mj9k/5o/ZP+aP2T/mj9k/5o/ZP+aP2T/wj9G/8I/Rv/CP0b/wj9G/8I/Rv/CP0b/wj9G/8I/Rv9KSqD/Skqg/0pKoP9KSqD/Skqg/0pKoP9KSqD/Skqg/3JKgv9ySoL/ckqC/3JKgv9ySoL/ckqC/3JKgv9ySoL/mkpk/5pKZP+aSmT/mkpk/5pKZP+aSmT/mkpk/5pKZP/CSkb/wkpG/8JKRv/CSkb/wkpG/8JKRv/CSkb/wkpG/0pVoP9KVaD/SlWg/0pVoP9KVaD/SlWg/0pVoP9KVaD/clWC/3JVgv9yVYL/clWC/3JVgv9yVYL/clWC/3JVgv+aVWT/mlVk/5pVZP+aVWT/mlVk/5pVZP+aVWT/mlVk/8JVRv/CVUb/wlVG/8JVRv/CVUb/wlVG/8JVRv/CVUb/Sl+g/0pfoP9KX6D/Sl+g/0pfoP9KX6D/Sl+g/0pfoP9yX4L/cl+C/3Jfgv9yX4L/cl+C/3Jfgv9yX4L/cl+C/5pfZP+aX2T/ml9k/5pfZP+aX2T/ml9k/5pfZP+aX2T/wl9G/8JfRv/CX0b/wl9G/8JfRv/CX0b/wl9G/8JfRv9KaqD/Smqg/0pqoP9KaqD/Smqg/0pqoP9KaqD/Smqg/3Jqgv9yaoL/cmqC/3Jqgv9yaoL/cmqC/3Jqgv9yaoL/mmpk/5pqZP+aamT/mmpk/5pqZP+aamT/mmpk/5pqZP/Cakb/wmpG/8JqRv/Cakb/wmpG/8JqRv/Cakb/wmpG/0p0oP9KdKD/SnSg/0p0oP9KdKD/SnSg/0p0oP9KdKD/cnSC/3J0gv9ydIL/cnSC/3J0gv9ydIL/cnSC/3J0gv+adGT/mnRk/5p0ZP+adGT/mnRk/5p0ZP+adGT/mnRk/8J0Rv/CdEb/wnRG/8J0Rv/CdEb/wnRG/8J0Rv/CdEb/Sn+g/0p/oP9Kf6D/Sn+g/0p/oP9Kf6D/Sn+g/0p/oP9yf4L/cn+C/3J/gv9yf4L/cn+C/3J/gv9yf4L/cn+C/5p/ZP+af2T/mn9k/5p/ZP+af2T/mn9k/5p/ZP+af2T/wn9G/8J/Rv/Cf0b/wn9G/8J/Rv/Cf0b/wn9G/8J/Rv9KiqD/Soqg/0qKoP9KiqD/Soqg/0qKoP9KiqD/Soqg/3KKgv9yioL/coqC/3KKgv9yioL/coqC/3KKgv9yioL/mopk/5qKZP+aimT/mopk/5qKZP+aimT/mopk/5qKZP/Cikb/wopG/8KKRv/Cikb/wopG/8KKRv/Cikb/wopG/0qUoP9KlKD/SpSg/0qUoP9KlKD/SpSg/0qUoP9KlKD/cpSC/3KUgv9ylIL/cpSC/3KUgv9ylIL/cpSC/3KUgv+alGT/mpRk/5qUZP+alGT/mpRk/5qUZP+alGT/mpRk/8KURv/ClEb/wpRG/8KURv/ClEb/wpRG/8KURv/ClEb/Sp+g/0qfoP9Kn6D/Sp+g/0qfoP9Kn6D/Sp+g/0qfoP9yn4L/cp+C/3Kfgv9yn4L/cp+C/3Kfgv9yn4L/cp+C/5qfZP+an2T/mp9k/5qfZP+an2T/mp9k/5qfZP+an2T/wp9G/8KfRv/Cn0b/wp9G/8KfRv/Cn0b/wp9G/8KfRv9KqqD/Sqqg/0qqoP9KqqD/Sqqg/0qqoP9KqqD/Sqqg/3Kqgv9yqoL/cqqC/3Kqgv9yqoL/cqqC/3Kqgv9yqoL/mqpk/5qqZP+aqmT/mqpk/5qqZP+aqmT/mqpk/5qqZP/Cqkb/wqpG/8KqRv/Cqkb/wqpG/8KqRv/Cqkb/wqpG/0q0oP9KtKD/SrSg/0q0oP9KtKD/SrSg/0q0oP9KtKD/crSC/3K0gv9ytIL/crSC/3K0gv9ytIL/crSC/3K0gv+atGT/mrRk/5q0ZP+atGT/mrRk/5q0ZP+atGT/mrRk/8K0Rv/CtEb/wrRG/8K0Rv/CtEb/wrRG/8K0Rv/CtEb/Sr+g/0q/oP9Kv6D/Sr+g/0q/oP9Kv6D/Sr+g/0q/oP9yv4L/cr+C/3K/gv9yv4L/cr+C/3K/gv9yv4L/cr+C/5q/ZP+av2T/mr9k/5q/ZP+av2T/mr9k/5q/ZP+av2T/wr9G/8K/Rv/Cv0b/wr9G/8K/Rv/Cv0b/wr9G/8K/Rv9KyaD/Ssmg/0rJoP9KyaD/Ssmg/0rJoP9KyaD/Ssmg/3LJgv9yyYL/csmC/3LJgv9yyYL/csmC/3LJgv9yyYL/mslk/5rJZP+ayWT/mslk/5rJZP+ayWT/mslk/5rJZP/CyUb/wslG/8LJRv/CyUb/wslG/8LJRv/CyUb/wslG/0rUoP9K1KD/StSg/0rUoP9K1KD/StSg/0rUoP9K1KD/ctSC/3LUgv9y1IL/ctSC/3LUgv9y1IL/ctSC/3LUgv+a1GT/mtRk/5rUZP+a1GT/mtRk/5rUZP+a1GT/mtRk/8LURv/C1Eb/wtRG/8LURv/C1Eb/wtRG/8LURv/C1Eb/St+g/0rfoP9K36D/St+g/0rfoP9K36D/St+g/0rfoP9y34L/ct+C/3Lfgv9y34L/ct+C/3Lfgv9y34L/ct+C/5rfZP+a32T/mt9k/5rfZP+a32T/mt9k/5rfZP+a32T/wt9G/8LfRv/C30b/wt9G/8LfRv/C30b/wt9G/8LfRv9K6aD/Sumg/0rpoP9K6aD/Sumg/0rpoP9K6aD/Sumg/3Lpgv9y6YL/cumC/3Lpgv9y6YL/cumC/3Lpgv9y6YL/mulk/5rpZP+a6WT/mulk/5rpZP+a6WT/mulk/5rpZP/C6Ub/wulG/8LpRv/C6Ub/wulG/8LpRv/C6Ub/wulG/0r0oP9K9KD/SvSg/0r0oP9K9KD/SvSg/0r0oP9K9KD/cvSC/3L0gv9y9IL/cvSC/3L0gv9y9IL/cvSC/3L0gv+a9GT/mvRk/5r0ZP+a9GT/mvRk/5r0ZP+a9GT/mvRk/8L0Rv/C9Eb/wvRG/8L0Rv/C9Eb/wvRG/8L0Rv/C9Eb/
+text 20 798 15 acb2c2ff bold Log
+text 20 822.25 13 acb2c2ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%203189073388%20HTTP%20200%201.2%20s
+text 20 839.8 13 acb2c2ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%201538014409%20HTTP%20200%201.2%20s
+rrect 20 861.35 98.6 24 8 1c1f28ff
+text 34.5 865.85 15 eaedf4ff bold Copy%20log
+rrect 122.6 861.35 107.299995 24 8 1c1f28ff
+text 137.1 865.85 15 eaedf4ff bold Clear%20log
+endclip

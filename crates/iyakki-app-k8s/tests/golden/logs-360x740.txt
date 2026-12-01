@@ -1,0 +1,73 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 41 button Refresh
+rrect 173.7 8 150.79999 24 8 1c1f28ff
+text 188.2 12.5 15 eaedf4ff bold Container%3A%20app
+hit 173.7 8 150.79999 24 47 button Container%3A%20app
+rrect 12 36 142.1 24 8 1c1f28ff
+text 26.500004 40.5 15 eaedf4ff bold Previous%3A%20off
+hit 12 36 142.1 24 48 button Previous%3A%20off
+rrect 158.1 36 107.299995 24 8 1c1f28ff
+text 172.6 40.5 15 eaedf4ff bold Tail%3A%20100
+hit 158.1 36 107.299995 24 49 button Tail%3A%20100
+rrect 12 64 185.59999 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 12 64 185.59999 24 50 button Allow%20changes%3A%20off
+text 12 96 14 eaedf4ff bold Pods%20%C2%B7%20default%2Fweb-6d8f9c7b5-abcde
+rect 12 144.9 84.899994 1 3a3f4eff
+text 23.999998 124.9 15 acb2c2ff bold Summary
+hit 12 118.9 84.899994 27 10 tab Summary
+rect 100.899994 144.9 60 1 3a3f4eff
+text 113.49999 124.9 15 acb2c2ff bold YAML
+hit 100.899994 118.9 60 27 11 tab YAML
+rect 164.9 144.9 76.2 1 3a3f4eff
+text 176.9 124.9 15 acb2c2ff bold Events
+hit 164.9 118.9 76.2 27 12 tab Events
+rect 245.09999 144.9 60 1 3a3f4eff
+rect 245.09999 143.9 60 2 46e1ffff
+text 257.69998 124.9 15 eaedf4ff bold Logs
+hit 245.09999 118.9 60 27 13 tab Logs
+rect 12 173.9 84.899994 1 3a3f4eff
+text 23.999998 153.9 15 acb2c2ff bold Related
+hit 12 147.9 84.899994 27 14 tab Related
+clip 12 182.9 336 545.1
+text 12 182.9 12 eaedf4ff mono 2031-01-01T10%3A00%3A00Z%20%5Bapp%5D%20line%200
+text 12 199.09999 12 eaedf4ff mono 2031-01-01T10%3A00%3A01Z%20%5Bapp%5D%20line%201
+text 12 215.29999 12 eaedf4ff mono 2031-01-01T10%3A00%3A02Z%20%5Bapp%5D%20line%202
+text 12 231.5 12 eaedf4ff mono 2031-01-01T10%3A00%3A03Z%20%5Bapp%5D%20line%203
+text 12 247.7 12 eaedf4ff mono 2031-01-01T10%3A00%3A04Z%20%5Bapp%5D%20line%204
+text 12 263.9 12 eaedf4ff mono 2031-01-01T10%3A00%3A05Z%20%5Bapp%5D%20line%205
+text 12 280.09998 12 eaedf4ff mono 2031-01-01T10%3A00%3A06Z%20%5Bapp%5D%20line%206
+text 12 296.3 12 eaedf4ff mono 2031-01-01T10%3A00%3A07Z%20%5Bapp%5D%20line%207
+text 12 312.5 12 eaedf4ff mono 2031-01-01T10%3A00%3A08Z%20%5Bapp%5D%20line%208
+text 12 328.69998 12 eaedf4ff mono 2031-01-01T10%3A00%3A09Z%20%5Bapp%5D%20line%209
+text 12 344.89996 12 eaedf4ff mono 2031-01-01T10%3A00%3A10Z%20%5Bapp%5D%20line%2010
+text 12 361.09998 12 eaedf4ff mono 2031-01-01T10%3A00%3A11Z%20%5Bapp%5D%20line%2011
+text 12 377.3 12 eaedf4ff mono 2031-01-01T10%3A00%3A12Z%20%5Bapp%5D%20line%2012
+text 12 393.49997 12 eaedf4ff mono 2031-01-01T10%3A00%3A13Z%20%5Bapp%5D%20line%2013
+text 12 409.69995 12 eaedf4ff mono 2031-01-01T10%3A00%3A14Z%20%5Bapp%5D%20line%2014
+text 12 425.89996 12 eaedf4ff mono 2031-01-01T10%3A00%3A15Z%20%5Bapp%5D%20line%2015
+text 12 442.09998 12 eaedf4ff mono 2031-01-01T10%3A00%3A16Z%20%5Bapp%5D%20line%2016
+text 12 458.3 12 eaedf4ff mono 2031-01-01T10%3A00%3A17Z%20%5Bapp%5D%20line%2017
+text 12 474.5 12 eaedf4ff mono 2031-01-01T10%3A00%3A18Z%20%5Bapp%5D%20line%2018
+text 12 490.7 12 eaedf4ff mono 2031-01-01T10%3A00%3A19Z%20%5Bapp%5D%20line%2019
+text 12 506.90002 12 eaedf4ff mono 2031-01-01T10%3A00%3A20Z%20%5Bapp%5D%20line%2020
+text 12 523.10004 12 eaedf4ff mono 2031-01-01T10%3A00%3A21Z%20%5Bapp%5D%20line%2021
+text 12 539.30005 12 eaedf4ff mono 2031-01-01T10%3A00%3A22Z%20%5Bapp%5D%20line%2022
+text 12 555.50006 12 eaedf4ff mono 2031-01-01T10%3A00%3A23Z%20%5Bapp%5D%20line%2023
+text 12 571.7001 12 eaedf4ff mono 2031-01-01T10%3A00%3A24Z%20%5Bapp%5D%20line%2024
+text 12 587.9001 12 eaedf4ff mono 2031-01-01T10%3A00%3A25Z%20%5Bapp%5D%20line%2025
+text 12 604.1001 12 eaedf4ff mono 2031-01-01T10%3A00%3A26Z%20%5Bapp%5D%20line%2026
+text 12 620.3001 12 eaedf4ff mono 2031-01-01T10%3A00%3A27Z%20%5Bapp%5D%20line%2027
+text 12 636.5001 12 eaedf4ff mono 2031-01-01T10%3A00%3A28Z%20%5Bapp%5D%20line%2028
+text 12 652.70013 12 eaedf4ff mono 2031-01-01T10%3A00%3A29Z%20%5Bapp%5D%20line%2029
+text 12 668.90015 12 eaedf4ff mono 2031-01-01T10%3A00%3A30Z%20%5Bapp%5D%20line%2030
+text 12 685.10016 12 eaedf4ff mono 2031-01-01T10%3A00%3A31Z%20%5Bapp%5D%20line%2031
+text 12 701.3002 12 eaedf4ff mono 2031-01-01T10%3A00%3A32Z%20%5Bapp%5D%20line%2032
+text 12 717.5001 12 eaedf4ff mono 2031-01-01T10%3A00%3A33Z%20%5Bapp%5D%20line%2033
+endclip

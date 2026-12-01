@@ -1,0 +1,37 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 93.6 1 3a3f4eff
+text 40 14 15 acb2c2ff bold Overview
+hit 28 8 93.6 27 10 tab Overview
+rect 125.6 34 102.299995 1 3a3f4eff
+text 137.6 14 15 acb2c2ff bold Processes
+hit 125.6 8 102.299995 27 11 tab Processes
+rect 231.9 34 76.2 1 3a3f4eff
+rect 231.9 33 76.2 2 74d6a0ff
+text 243.9 14 15 eaedf4ff bold Agents
+hit 231.9 8 76.2 27 12 tab Agents
+rect 312.09998 34 93.6 1 3a3f4eff
+text 324.09998 14 15 acb2c2ff bold Hardware
+hit 312.09998 8 93.6 27 13 tab Hardware
+rect 409.69998 34 60 1 3a3f4eff
+text 422.3 14 15 acb2c2ff bold Mine
+hit 409.69998 8 60 27 14 tab Mine
+rrect 28 43 142.1 24 8 1c1f28ff
+text 42.500004 47.5 15 eaedf4ff bold Stop%20this%20run
+hit 28 43 142.1 24 62 button Stop%20this%20run
+rrect 174.1 43 142.1 24 8 ff8080ff
+text 188.6 47.5 15 000000ff bold Stop%20all%20runs
+hit 174.1 43 142.1 24 63 button Stop%20all%20runs
+clip 28 75 1224 617
+rrect 28 75 1224 52.450005 6 2e3446ff
+outline 28 75 1224 52.450005 6 2 74d6a0ff
+hit 28 75 1224 52.450005 100 item ada%27s%20run
+text 36 83 14 eaedf4ff bold ada
+text 1115.3 85.95 13 acb2c2ff regular 7%20steps%2C%201%20waiting
+text 36 101.9 13 9ea5b7ff regular Summarise%20the%20audit%20log%20%C2%B7%20asked%20to%20read%20a%20file
+rrect 28 131.45001 1224 52.450005 6 1f222bff
+hit 28 131.45001 1224 52.450005 101 item bob%27s%20run
+text 36 139.45001 14 eaedf4ff bold bob
+text 1193.95 142.4 13 acb2c2ff regular 3%20steps
+text 36 158.35 13 9ea5b7ff regular Plan%20a%20trip%20%C2%B7%20thinking
+endclip

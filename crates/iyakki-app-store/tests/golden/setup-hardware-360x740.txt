@@ -1,0 +1,37 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+text 33.2 44.95 15 acb2c2ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+text 140.85 44.95 15 acb2c2ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+text 61.2 73.95 15 acb2c2ff bold Settings
+hit 12 67.95 168 27 163 tab Settings
+rrect 180 67.95 168 27 8 7ca4f6ff
+text 242.25 73.95 15 000000ff bold Setup
+hit 180 67.95 168 27 164 tab Setup
+rrect 12 102.95 336 27 8 1f222bff
+text 33.2 108.95 15 acb2c2ff bold Software
+hit 12 102.95 112 27 200 tab Software
+rrect 124 102.95 112 27 8 7ca4f6ff
+text 145.2 108.95 15 000000ff bold Hardware
+hit 124 102.95 112 27 201 tab Hardware
+text 257.2 108.95 15 acb2c2ff bold Services
+hit 236 102.95 112 27 202 tab Services
+clip 12 137.95 336 590.05
+text 12 141.95 12 7ca4f6ff bold THIS%20MACHINE
+text 12 160.15 14 eaedf4ff regular a%20test%20machine%2C%208%20GB%20of%20memory
+text 12 189.04999 12 7ca4f6ff bold GRAPHICS
+text 12 207.25 14 eaedf4ff regular One%20graphics%20card%3B%20no%20compute%20stack
+text 12 226.15 14 eaedf4ff regular installed.
+text 12 255.05 12 7ca4f6ff bold FIRMWARE
+text 12 273.25 14 eaedf4ff regular Realtek%20network%20firmware%3A%20not%20installed
+text 12 298.15 13 acb2c2ff regular Firmware%20cards%20are%20on%20the%20Software%20page%3B%20each
+text 12 315.7 13 acb2c2ff regular asks%20for%20the%20vendor%27s%20licence%20before%20anything
+text 12 333.25 13 acb2c2ff regular is%20fetched.
+endclip

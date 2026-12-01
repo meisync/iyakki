@@ -1,0 +1,54 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+rrect 95.8 8 89.899994 24 8 1c1f28ff
+text 110.3 12.5 15 eaedf4ff bold Refresh
+hit 95.8 8 89.899994 24 2 button Refresh
+rrect 189.7 8 63.8 24 8 15171fff
+text 204.2 12.5 15 9ea5b7ff bold Undo
+hit 189.7 8 63.8 24 3 button Undo
+rrect 257.5 8 124.7 24 8 1c1f28ff
+text 272 12.5 15 eaedf4ff bold Full%20screen
+hit 257.5 8 124.7 24 3100 button Full%20screen
+rrect 386.2 8 124.7 24 8 1c1f28ff
+text 400.7 12.5 15 eaedf4ff bold Close%20board
+hit 386.2 8 124.7 24 3101 button Close%20board
+rrect 28 40 63.8 24 8 1c1f28ff
+text 42.5 44.5 15 eaedf4ff bold List
+hit 28 40 63.8 24 400 button List
+rrect 95.8 40 89.899994 24 8 1c1f28ff
+text 110.3 44.5 15 eaedf4ff bold Columns
+hit 95.8 40 89.899994 24 401 button Columns
+rrect 189.7 40 72.5 24 8 1c1f28ff
+text 204.2 44.5 15 eaedf4ff bold Table
+hit 189.7 40 72.5 24 402 button Table
+rrect 266.2 40 81.2 24 8 1c1f28ff
+text 280.7 44.5 15 eaedf4ff bold Phases
+hit 266.2 40 81.2 24 403 button Phases
+rrect 351.40002 40 72.5 24 8 1c1f28ff
+text 365.90002 44.5 15 eaedf4ff bold Graph
+hit 351.40002 40 72.5 24 404 button Graph
+rrect 427.90002 40 98.6 24 8 1c1f28ff
+text 442.40002 44.5 15 eaedf4ff bold Review%201
+hit 427.90002 40 98.6 24 405 button Review%201
+rrect 530.5 40 98.6 24 8 7ca4f6ff
+text 545 44.5 15 000000ff bold Agents%201
+hit 530.5 40 98.6 24 406 button Agents%201
+rrect 633.1 40 72.5 24 8 1c1f28ff
+text 647.6 44.5 15 eaedf4ff bold Tests
+hit 633.1 40 72.5 24 407 button Tests
+rrect 709.6 40 89.899994 24 8 1c1f28ff
+text 724.1 44.5 15 eaedf4ff bold Add%20row
+hit 709.6 40 89.899994 24 610 button Add%20row
+text 28 72 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+rrect 28 92.8 176.9 24 8 7ca4f6ff
+text 42.5 97.3 15 000000ff bold Assign%20ready%20rows
+hit 28 92.8 176.9 24 607 button Assign%20ready%20rows
+clip 28 124.8 1224 567.2
+text 28 124.8 14 eaedf4ff bold Agent%201%20%C2%B7%20built-in%20%20%C2%B7%20%20working%20%20%C2%B7%20%2040%25
+text 28 144.40001 12 acb2c2ff regular rows%3A%20F-APP-03
+text 28 161.20001 12 9ea5b7ff regular writing%20the%20dialog
+text 28 186 14 74d6a0ff regular Ready%20to%20start%20%283%29%3A%20F-APP-03%2C%20F-APP-04%2C%20F-APP-09
+endclip

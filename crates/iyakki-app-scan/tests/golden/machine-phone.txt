@@ -1,0 +1,19 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Net%20scan%20%C2%B7%20192.168.7.6
+text 12 43 13 9ea5b7ff regular hardware%20address%20AA%3ABB%3ACC%3A00%3A00%3A06
+rrect 12 68.55 133.4 24 8 1c1f28ff
+text 26.5 73.05 15 eaedf4ff bold Copy%20address
+hit 12 68.55 133.4 24 25 button Copy%20address
+rrect 149.4 68.55 142.1 24 8 7ca4f6ff
+text 163.9 73.05 15 000000ff bold Add%20to%20models
+hit 149.4 68.55 142.1 24 26 button Add%20to%20models
+rrect 12 100.55 336 48.45 8 2e3446ff
+hit 12 100.55 336 48.45 3208 item Ollama%200.5.7
+outline 12 100.55 336 48.45 8 1 7ca4f6a0
+text 271.65 118.275 13 9ea5b7ff regular 11434%2Ftcp
+text 69 106.55 14 eaedf4ff bold Ollama%200.5.7
+text 69 125.450005 13 9ea5b7ff regular answers%20the%20public%20version%E2%80%A6
+rrect 12 700.5 66.8 31.499998 8 1c1f28ff
+text 28.000002 708.75 15 eaedf4ff bold Back
+hit 12 700.5 66.8 31.499998 10 button Back

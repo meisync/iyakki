@@ -1,0 +1,41 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 e6e0e9ff bold Store
+hit 20 8 760 22.95 0 text Store
+outline 20 38.95 760 27 13.5 0.5 cac4d0ff
+text 80.2 44.95 15 cac4d0ff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+rrect 210.5 39.45 189 26 13 3f3a4dff
+rrect 210 38.95 190 27 13.5 e6e0e914
+text 265.85 44.95 15 e6e0e9ff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+text 451.5 44.95 15 cac4d0ff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 cac4d0ff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+text 34.25 78.45 15 d0bcffff bold Type%3A%20All
+hit 20 73.95 106.799995 24 35 button Type%3A%20All
+text 145.04999 78.45 15 d0bcffff bold Updates%3A%201
+hit 130.79999 73.95 115.5 24 46 button Updates%3A%201
+text 264.55 78.45 15 d0bcffff bold View%3A%20Flat
+hit 250.29999 73.95 115.5 24 48 button View%3A%20Flat
+rrect 369.8 73.95 115.5 24 12 d0bcffff
+text 384.05 78.45 15 000000ff bold Update%20all
+hit 369.8 73.95 115.5 24 34 button Update%20all
+text 503.55 78.45 15 d0bcffff bold Check%20for%20news
+hit 489.3 73.95 150.29999 24 2 button Check%20for%20news
+rrect 20 103.95 760 24 8 36343bff
+rect 28 125.95 744 2 d0bcffff
+text 30 108.45 15 b0abb8ff regular Search%20what%20is%20installed
+hit 20 103.95 760 24 1200 field Search%20what%20is%20installed
+rrect 20 133.95 760 48.45 12 3f3a4dff
+hit 20 133.95 760 48.449997 1208 item Meeting%20notes
+outline 20 133.95 760 48.45 12 0.5 d0bcffa0
+text 753.7 151.675 13 b0abb8ff regular On
+text 77 139.95 14 e6e0e9ff bold Meeting%20notes
+text 77 158.84999 13 b0abb8ff regular Skills%20%C2%B7%201.2.0%20%C2%B7%20Notes%20Co%20%C2%B7%20Minutes%20and%20action%20lists
+rrect 20 188.4 760 48.45 12 211f26ff
+hit 20 188.4 760 48.449997 1209 item PDF%20merge
+text 682.2 206.125 13 b0abb8ff regular Update%202.0.0
+text 77 194.4 14 e6e0e9ff bold PDF%20merge
+text 77 213.29999 13 b0abb8ff regular Apps%20%C2%B7%201.0.0%20%C2%B7%20Acme%20Labs%20%C2%B7%20Joins%20PDF%20files

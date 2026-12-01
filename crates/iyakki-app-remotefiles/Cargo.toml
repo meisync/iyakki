@@ -1,0 +1,29 @@
+[package]
+name = "iyakki-app-remotefiles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "REMOTE FILES as an SDK app (owner decision 2026-11-26: every app on the UI SDK): an SFTP and FTPS client with saved connections, the server's identity confirmed on first contact and refused when it changes, a folder browser with sorting, upload and download with progress and resume, rename, new folder, delete after asking, and a transfer queue, as a UiApp over a RemoteFilesPort. The same source is a shell tile and a browser-preview app."
+
+# Moved from the native tile `iyakki-tile-remotefiles` (docs/development/SDK-MIGRATION-TEMPLATE.md). It depends on `iyakki-ui-sdk` and nothing else from
+# IYAKKI: the servers, the vault and the transfer queue are reached only through `iyakki_ui_sdk::remotefiles::RemoteFilesPort`.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+serde_json = { version = "1", optional = true }
+serde = { version = "1", optional = true }
+
+[dev-dependencies]
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-kit = { path = "../iyakki-tile-kit" }
+serde_json = "1"
+
+[features]
+# The wasm32 export (src/guest.rs) and the core-backed port over the tile's `call` (src/core_port.rs).
+tile = ["dep:iyakki-sdk-tile", "dep:serde_json", "dep:serde"]

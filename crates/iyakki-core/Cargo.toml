@@ -1,0 +1,64 @@
+[package]
+name = "iyakki-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "iyakki"
+path = "src/main.rs"
+
+[features]
+default = ["swarm", "egress", "shell", "web", "web-inprocess", "ui-thread"]
+swarm = ["dep:iyakki-swarm", "dep:tokio"]
+egress = ["dep:iyakki-proxy"]
+# `headless`: the web service without the desktop (`iyakki serve --profile ...`): the agent, no shell, no screen, no browser engine
+headless = ["dep:iyakki-agent", "dep:iyakki-dash"]
+# `shell`: the core's part of the desktop: the UI socket, the shell environment, the early-boot indicator, the chat run starter. It does NOT link the shell crate
+# (`ui-thread` does, F-SDK-1480) and not the apps either: the chat run starter is built over `iyakki-chatrun` (F-SDK-1483)
+shell = ["headless", "dep:iyakki-compose", "dep:iyakki-splash", "dep:iyakki-shellenv"]
+web = ["shell", "dep:iyakki-remote", "dep:iyakki-websession"]
+# `web-inprocess`: a browser tab may also be drawn by a shell inside the core (a dev build with the shell as a thread, the QEMU harness). The image
+# (`device`) does NOT enable it: its browser tabs are drawn by the supervised program `iyakki-ui` and the core's browser front end links no shell
+# (F-SDK-1361, F-SDK-1420; ratchet in tests/ui_split_dependencies.rs). It brings the shell and the shell's core factory (`iyakki-compose/shell-wiring`).
+web-inprocess = ["web", "iyakki-remote/inprocess-shell", "iyakki-compose/shell-wiring"]
+# `ui-thread`: the shell as a thread of the core (the old way, `iyakki.ui=thread`, and the fall-back after the UI program was given up on). A dev build keeps it;
+# the image does NOT (`device`): its last resort is a bounded retry of the program with a loud status (F-SDK-721, `uiwatch`)
+ui-thread = ["shell", "dep:iyakki-shell", "iyakki-compose/shell-wiring"]
+# the feature set of the image's program (dist/buildroot: `--no-default-features --features iyakki-core/device`)
+device = ["swarm", "egress", "web"]
+
+[dependencies]
+iyakki-core-local.workspace = true
+iyakki-ledger.workspace = true
+iyakki-swarm = { path = "../iyakki-swarm", optional = true }
+iyakki-proxy = { path = "../iyakki-proxy", optional = true }
+iyakki-shell = { path = "../iyakki-shell", optional = true }
+iyakki-splash = { path = "../iyakki-splash", optional = true }
+iyakki-shellenv = { path = "../iyakki-shellenv", optional = true }
+iyakki-compose = { path = "../iyakki-compose", default-features = false, optional = true }
+iyakki-agent = { path = "../iyakki-agent", optional = true }
+iyakki-dash = { path = "../iyakki-dash", optional = true }
+iyakki-remote = { path = "../iyakki-remote", optional = true }
+iyakki-websession = { path = "../iyakki-websession", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"], optional = true }
+iyakki-sec.workspace = true
+iyakki-accounts = { path = "../iyakki-accounts" }
+iyakki-core-api.workspace = true
+iyakki-devctl.workspace = true
+iyakki-storage.workspace = true
+iyakki-zram.workspace = true
+iyakki-fw.workspace = true
+iyakki-vpn = { path = "../iyakki-vpn" }
+iyakki-usb = { path = "../iyakki-usb" }
+iyakki-hwinfo.workspace = true
+iyakki-drivers.workspace = true
+iyakki-vfs.workspace = true
+iyakki-wasm.workspace = true
+thiserror.workspace = true
+log.workspace = true
+libc = "0.2"
+serde_json = "1"
+
+[dev-dependencies]
+iyakki-relcheck = { path = "../iyakki-relcheck" }

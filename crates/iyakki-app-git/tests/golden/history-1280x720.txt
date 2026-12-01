@@ -1,0 +1,114 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 142.1 24 8 1c1f28ff
+text 42.500004 12.5 15 eaedf4ff bold Older%20commits
+hit 28 8 142.1 24 4 button Older%20commits
+rrect 174.1 8 63.8 24 8 1c1f28ff
+text 188.6 12.5 15 eaedf4ff bold More
+hit 174.1 8 63.8 24 70 button More
+rrect 241.90001 8 194.29999 24 8 1c1f28ff
+text 256.40002 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 241.90001 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 440.2 8 89.899994 24 8 1c1f28ff
+text 454.7 12.5 15 eaedf4ff bold Refresh
+hit 440.2 8 89.899994 24 2 button Refresh
+rrect 28 40 364 652 10 0c0e13ff
+rrect 36 48 348 24 6 11131aff
+outline 36 48 348 24 6 1 3a3f4eff
+text 46 52.5 15 9ea5b7ff regular Search
+hit 36 48 348 24 100 field Search
+rrect 36 78 348 24 6 1f222bff
+text 340.25 83.5 13 9ea5b7ff regular trunk
+text 66.5 82.5 15 eaedf4ff regular notes
+hit 36 78 348 24 108 item notes
+rrect 36 106 348 24 6 1f222bff
+text 275.9 111.5 13 9ea5b7ff regular feature%2Fsearch
+text 66.5 110.5 15 eaedf4ff regular tools
+hit 36 106 348 24 109 item tools
+rrect 36 134 348 24 6 1f222bff
+outline 36 134 348 24 6 2 7ca4f6ff
+text 347.4 139.5 13 9ea5b7ff regular main
+text 66.5 138.5 15 eaedf4ff regular website
+hit 36 134 348 24 110 item website
+text 36 670 12 9ea5b7ff regular 3%20of%203
+text 400 40 17 eaedf4ff bold website
+text 400 63.8 14 acb2c2ff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 400 83.4 14 f0c068ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 400 103 12 9ea5b7ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+rrect 400 125.8 852 27 8 1f222bff
+text 582.55 131.8 15 acb2c2ff bold Changes
+hit 400 125.8 426 27 10 tab Changes
+rrect 826 125.8 426 27 8 7ca4f6ff
+text 1008.55 131.8 15 000000ff bold History
+hit 826 125.8 426 27 11 tab History
+rrect 400 160.8 852 531.2 10 0c0e13ff
+rrect 408 168.8 836 24 6 11131aff
+outline 408 168.8 836 24 6 1 3a3f4eff
+text 418 173.3 15 9ea5b7ff regular Search
+hit 408 168.8 836 24 300 field Search
+rrect 408 198.8 836 24 6 1f222bff
+outline 408 198.8 836 24 6 2 7ca4f6ff
+text 1143.05 204.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 203.3 15 eaedf4ff regular Change%20number%200
+hit 408 198.8 836 24 308 item Change%20number%200
+rrect 408 226.8 836 24 6 1f222bff
+text 1143.05 232.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 231.3 15 eaedf4ff regular Change%20number%201
+hit 408 226.8 836 24 309 item Change%20number%201
+rrect 408 254.8 836 24 6 1f222bff
+text 1143.05 260.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 259.3 15 eaedf4ff regular Change%20number%202
+hit 408 254.8 836 24 310 item Change%20number%202
+rrect 408 282.8 836 24 6 1f222bff
+text 1143.05 288.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 287.3 15 eaedf4ff regular Change%20number%203
+hit 408 282.8 836 24 311 item Change%20number%203
+rrect 408 310.8 836 24 6 1f222bff
+text 1143.05 316.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 315.3 15 eaedf4ff regular Change%20number%204
+hit 408 310.8 836 24 312 item Change%20number%204
+rrect 408 338.8 836 24 6 1f222bff
+text 1143.05 344.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 343.3 15 eaedf4ff regular Change%20number%205
+hit 408 338.8 836 24 313 item Change%20number%205
+rrect 408 366.8 836 24 6 1f222bff
+text 1143.05 372.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 371.3 15 eaedf4ff regular Change%20number%206
+hit 408 366.8 836 24 314 item Change%20number%206
+rrect 408 394.8 836 24 6 1f222bff
+text 1143.05 400.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 399.3 15 eaedf4ff regular Change%20number%207
+hit 408 394.8 836 24 315 item Change%20number%207
+rrect 408 422.8 836 24 6 1f222bff
+text 1143.05 428.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 427.3 15 eaedf4ff regular Change%20number%208
+hit 408 422.8 836 24 316 item Change%20number%208
+rrect 408 450.8 836 24 6 1f222bff
+text 1143.05 456.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 455.3 15 eaedf4ff regular Change%20number%209
+hit 408 450.8 836 24 317 item Change%20number%209
+rrect 408 478.8 836 24 6 1f222bff
+text 1143.05 484.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 483.3 15 eaedf4ff regular Change%20number%2010
+hit 408 478.8 836 24 318 item Change%20number%2010
+rrect 408 506.8 836 24 6 1f222bff
+text 1143.05 512.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 511.3 15 eaedf4ff regular Change%20number%2011
+hit 408 506.8 836 24 319 item Change%20number%2011
+rrect 408 534.8 836 24 6 1f222bff
+text 1143.05 540.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 539.3 15 eaedf4ff regular Change%20number%2012
+hit 408 534.8 836 24 320 item Change%20number%2012
+rrect 408 562.8 836 24 6 1f222bff
+text 1143.05 568.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 567.3 15 eaedf4ff regular Change%20number%2013
+hit 408 562.8 836 24 321 item Change%20number%2013
+rrect 408 590.8 836 24 6 1f222bff
+text 1143.05 596.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 438.5 595.3 15 eaedf4ff regular Change%20number%2014
+hit 408 590.8 836 24 322 item Change%20number%2014
+rrect 408 618.8 836 24 6 1f222bff
+text 1143.05 624.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 438.5 623.3 15 eaedf4ff regular Change%20number%2015
+hit 408 618.8 836 24 323 item Change%20number%2015
+text 408 670 12 9ea5b7ff regular 50%20of%2050

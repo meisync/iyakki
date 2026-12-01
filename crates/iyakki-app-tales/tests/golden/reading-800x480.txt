@@ -1,0 +1,25 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+clip 20 38.95 760 421.05
+rrect 20 38.95 72.5 24 8 f0c068ff
+text 34.5 43.45 15 000000ff bold Pause
+hit 20 38.95 72.5 24 5 button Pause
+rrect 96.5 38.95 133.4 24 8 1c1f28ff
+text 111 43.45 15 eaedf4ff bold Stop%20reading
+hit 96.5 38.95 133.4 24 6 button Stop%20reading
+rrect 233.9 38.95 116 24 8 1c1f28ff
+text 248.4 43.45 15 eaedf4ff bold Save%20story
+hit 233.9 38.95 116 24 8 button Save%20story
+rrect 353.9 38.95 63.8 24 8 1c1f28ff
+text 368.4 43.45 15 eaedf4ff bold Back
+hit 353.9 38.95 63.8 24 12 button Back
+text 20 70.95 14 f0c068ff bold The%20Moon%20Boat
+text 20 93.850006 13 acb2c2ff regular Reading%20%C2%B7%20sentence%201%20of%205
+rrect 20 115.40001 760 8 4 15171fff
+hit 20 115.40001 760 13 14 text Reading%20progress
+text 20 131.40001 17 eaedf4ff bold The%20Moon%20Boat
+text 20 162.35 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 20 189.25 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+endclip

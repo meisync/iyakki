@@ -1,0 +1,58 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 ff8080ff bold 5%20things%20to%20look%20at
+hit 28 8 1224 22.95 0 text 5%20things%20to%20look%20at
+rrect 28 38.95 124.7 24 8 1c1f28ff
+text 42.5 43.45 15 eaedf4ff bold Check%20again
+hit 28 38.95 124.7 24 1 button Check%20again
+rrect 156.7 38.95 176.9 24 8 ff8080ff
+text 171.2 43.45 15 000000ff bold Share%20diagnostics
+hit 156.7 38.95 176.9 24 2 button Share%20diagnostics
+rrect 337.59998 38.95 133.4 24 8 1c1f28ff
+text 352.09998 43.45 15 eaedf4ff bold Manual%20tests
+hit 337.59998 38.95 133.4 24 3 button Manual%20tests
+clip 28 70.95 1224 621.05
+rrect 28 70.95 1224 70.00001 8 2e3446ff
+outline 28 70.95 1224 70.00001 8 2 ff8080ff
+hit 28 70.95 1224 70.00001 100 item The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can%20reach%20services%20on%20this%20one.
+rrect 36 83.725 8 8 4 ff8080ff
+text 52 78.95 13 ff8080ff bold problem
+text 52 96.5 14 eaedf4ff regular The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can%20reach%20services%20on%20this%20one.
+text 52 115.399994 13 9ea5b7ff mono nft%20table%20inet%20iyakki%20missing%3B%203%20listeners%20on%200.0.0.0
+rrect 1023.6 93.95 220.4 24 8 1c1f28ff
+text 1038.1 98.45 15 eaedf4ff bold Open%20the%20firewall%20page
+hit 1023.6 93.95 220.4 24 1000 button Open%20the%20firewall%20page
+rrect 28 148.95001 1224 70.00001 8 1f222bff
+hit 28 148.95001 1224 70.00001 101 item The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+rrect 36 161.725 8 8 4 ff8080ff
+text 52 156.95001 13 ff8080ff bold problem
+text 52 174.5 14 eaedf4ff regular The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+text 52 193.40001 13 9ea5b7ff mono vault%3A%20sealed%20since%20boot
+rrect 1049.7 171.95001 194.29999 24 8 1c1f28ff
+text 1064.2 176.45001 15 eaedf4ff bold Open%20the%20vault%20page
+hit 1049.7 171.95001 194.29999 24 1001 button Open%20the%20vault%20page
+rrect 28 226.95001 1224 70.00001 8 1f222bff
+hit 28 226.95001 1224 70.000015 102 item Developer%20mode%20switches%20off%20in%2020%20minutes.
+rrect 36 239.725 8 8 4 f0c068ff
+text 52 234.95001 13 f0c068ff bold warning
+text 52 252.50002 14 eaedf4ff regular Developer%20mode%20switches%20off%20in%2020%20minutes.
+text 52 271.40002 13 9ea5b7ff mono until%201700003600
+rrect 980.1 249.95001 263.9 24 8 1c1f28ff
+text 994.6 254.45001 15 eaedf4ff bold Keep%20it%20on%20for%204%20more%20hours
+hit 980.1 249.95001 263.9 24 1002 button Keep%20it%20on%20for%204%20more%20hours
+rrect 28 304.95 1224 70.00001 8 1f222bff
+hit 28 304.95 1224 70 103 item The%20disk%20has%206%20percent%20free.
+rrect 36 317.72504 8 8 4 f0c068ff
+text 52 312.95 13 f0c068ff bold warning
+text 52 330.5 14 eaedf4ff regular The%20disk%20has%206%20percent%20free.
+text 52 349.40002 13 9ea5b7ff mono %2F%2094%25%20of%2058%20GB
+rrect 1049.7 327.95 194.29999 24 8 1c1f28ff
+text 1064.2 332.45 15 eaedf4ff bold Open%20the%20disks%20page
+hit 1049.7 327.95 194.29999 24 1003 button Open%20the%20disks%20page
+rrect 28 382.95 1224 70.00001 8 1f222bff
+hit 28 382.95 1224 70 104 item The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+rrect 36 395.72504 8 8 4 46e1ffff
+text 52 390.95 13 46e1ffff bold note
+text 52 408.5 14 eaedf4ff regular The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+text 52 427.40002 13 9ea5b7ff mono ntp%20last%20sync%20-259200%20s
+endclip

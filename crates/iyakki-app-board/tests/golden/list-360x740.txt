@@ -1,0 +1,70 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 89.899994 24 8 1c1f28ff
+text 26.499998 12.5 15 eaedf4ff bold Refresh
+hit 12 8 89.899994 24 2 button Refresh
+rrect 105.899994 8 63.8 24 8 15171fff
+text 120.399994 12.5 15 9ea5b7ff bold Undo
+hit 105.899994 8 63.8 24 3 button Undo
+rrect 173.7 8 72.5 24 8 1c1f28ff
+text 188.2 12.5 15 eaedf4ff bold Views
+hit 173.7 8 72.5 24 609 button Views
+text 12 40 12 acb2c2ff regular FEATURES.md%20%C2%B7%209%20rows%20%C2%B7%2025%25%20done
+rrect 12 60.8 336 27 8 1f222bff
+rrect 12 89.8 336 27 8 1f222bff
+rrect 12 60.8 112 27 8 7ca4f6ff
+text 46.25 66.8 15 000000ff bold All%209
+hit 12 60.8 112 27 10 tab All%209
+text 140.85 66.8 15 acb2c2ff bold planned%203
+hit 124 60.8 112 27 11 tab planned%203
+text 252.85 66.8 15 acb2c2ff bold partial%202
+hit 236 60.8 112 27 12 tab partial%202
+text 41.9 95.8 15 acb2c2ff bold done%202
+hit 12 89.8 112 27 13 tab done%202
+text 140.85 95.8 15 acb2c2ff bold blocked%201
+hit 124 89.8 112 27 14 tab blocked%201
+text 244.15 95.8 15 acb2c2ff bold deprecated%E2%80%A6
+hit 236 89.8 112 27 15 tab deprecated%201
+rrect 12 124.8 336 603.2 10 0c0e13ff
+rrect 20 132.8 320 24 6 11131aff
+outline 20 132.8 320 24 6 1 3a3f4eff
+text 30 137.3 15 9ea5b7ff regular Search
+hit 20 132.8 320 24 300 field Search
+rrect 20 162.8 320 24 6 1f222bff
+outline 20 162.8 320 24 6 2 7ca4f6ff
+text 267.65 168.3 13 9ea5b7ff regular done%20100%25
+text 50.5 167.3 15 eaedf4ff regular F-APP-01%20%20Sign%20in%20with%20a%E2%80%A6
+hit 20 162.8 320 24 308 item F-APP-01%20%20Sign%20in%20with%20a%20password
+rrect 20 190.8 320 24 6 1f222bff
+text 303.4 196.3 13 9ea5b7ff regular done
+text 50.5 195.3 15 eaedf4ff regular F-APP-02%20%20Lock%20the%20screen%20af%E2%80%A6
+hit 20 190.8 320 24 309 item F-APP-02%20%20Lock%20the%20screen%20after%20a%20time
+rrect 20 218.8 320 24 6 1f222bff
+text 253.35 224.3 13 9ea5b7ff regular partial%2060%25
+text 50.5 223.3 15 eaedf4ff regular F-APP-03%20%20Share%20a%20fold%E2%80%A6
+hit 20 218.8 320 24 310 item F-APP-03%20%20Share%20a%20folder%20with%20another%20person
+rrect 20 246.8 320 24 6 1f222bff
+text 253.35 252.3 13 9ea5b7ff regular partial%2030%25
+text 50.5 251.3 15 eaedf4ff regular F-APP-04%20%20Search%20insid%E2%80%A6
+hit 20 246.8 320 24 311 item F-APP-04%20%20Search%20inside%20a%20document
+rrect 20 274.8 320 24 6 1f222bff
+text 281.95 280.3 13 9ea5b7ff regular planned
+text 50.5 279.3 15 eaedf4ff regular F-APP-05%20%20Print%20a%20page
+hit 20 274.8 320 24 312 item F-APP-05%20%20Print%20a%20page
+rrect 20 302.8 320 24 6 1f222bff
+text 281.95 308.3 13 9ea5b7ff regular planned
+text 50.5 307.3 15 eaedf4ff regular F-APP-06%20%20Export%20the%20calen%E2%80%A6
+hit 20 302.8 320 24 313 item F-APP-06%20%20Export%20the%20calendar
+rrect 20 330.8 320 24 6 1f222bff
+text 281.95 336.3 13 9ea5b7ff regular blocked
+text 50.5 335.3 15 eaedf4ff regular F-APP-07%20%20Read%20the%20camera%20%E2%80%A6
+hit 20 330.8 320 24 314 item F-APP-07%20%20Read%20the%20camera%20of%20a%20paired%20computer
+rrect 20 358.8 320 24 6 1f222bff
+text 260.5 364.3 13 9ea5b7ff regular deprecated
+text 50.5 363.3 15 eaedf4ff regular F-APP-08%20%20Old%20sync%20form%E2%80%A6
+hit 20 358.8 320 24 315 item F-APP-08%20%20Old%20sync%20format
+rrect 20 386.8 320 24 6 1f222bff
+text 281.95 392.3 13 9ea5b7ff regular planned
+text 50.5 391.3 15 eaedf4ff regular F-APP-09%20%20Dark%20mode%20for%20th%E2%80%A6
+hit 20 386.8 320 24 316 item F-APP-09%20%20Dark%20mode%20for%20the%20lock%20screen
+text 20 706 12 9ea5b7ff regular 9%20of%209

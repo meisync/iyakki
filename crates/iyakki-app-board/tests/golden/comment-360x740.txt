@@ -1,0 +1,41 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 40 89.899994 24 8 1c1f28ff
+text 26.499998 44.5 15 eaedf4ff bold Actions
+hit 12 40 89.899994 24 611 button Actions
+clip 12 72 336 656
+text 12 72 17 eaedf4ff bold F-APP-05%20Print%20a%20page
+text 12 101.8 14 7ca4f6ff regular planned%20%C2%B7%20P3%20%C2%B7%20priority%20P2
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 70 button Behind%20the%20dialog
+rrect 8 287.625 344 164.75 10 0c0e13ff
+text 20 299.625 20 eaedf4ff bold Why%20is%20F-APP-05%20partial%3F
+clip 20 332.625 320 74.75
+text 20 332.625 13 eaedf4ff bold Comment
+rrect 20 352.175 320 27 6 11131aff
+outline 20 352.175 320 27 6 2 7ca4f6ff
+clip 28 352.175 304 27
+text 28 358.175 15 eaedf4ff regular ~
+rect 28 358.175 2 18 7ca4f6ff
+endclip
+hit 20 352.175 320 27 78 field Comment
+text 20 385.175 12 9ea5b7ff regular what%20is%20left%20to%20do%20%28required%29
+endclip
+text 172.9 419.375 15 7ca4f6ff bold Cancel
+hit 154 413.375 90 27 71 button Cancel
+rrect 250 413.375 90 27 8 7ca4f6ff
+text 277.6 419.375 15 000000ff bold Move
+hit 250 413.375 90 27 72 button Move

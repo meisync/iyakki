@@ -1,0 +1,11 @@
+id = "cameras"
+title = "Cameras"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["cameras"]
+# the capabilities the tile calls, checked before anything reaches the core (the core has no `cameras` namespace in its tile host yet: see the migration notes)
+tile_abi = 1
+tile_caps = ["cameras", "dock"]

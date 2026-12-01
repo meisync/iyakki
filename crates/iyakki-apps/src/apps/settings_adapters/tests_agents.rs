@@ -1,0 +1,394 @@
+//! Tests of the real Settings ports of the agents and browser areas over the old page ports of the shell's test context (a private data folder per test, the fake
+//! core, the test kit's agent): what each adapter reads, what it changes through the old functions, what an ordinary account is refused, and that a canary text
+//! standing for a header value never comes back in an audit line, a sentence or a `Debug` text. Slow work is only started where it needs no network. Nothing sleeps.
+
+use iyakki_app_settings::SettingsHostApp;
+use iyakki_app_settings_agents::ports::{CustomDraft, TestState};
+use iyakki_app_settings_browser::desc::{RK, SECTIONS};
+use iyakki_app_settings_browser::ports::{HeaderRule, Secret};
+use iyakki_ui_sdk::app::UiApp;
+use iyakki_ui_sdk::desktop::{Arrangement, MemDock, MemWallpaper};
+use iyakki_ui_sdk::host::Host;
+use iyakki_ui_sdk::list::Op;
+use iyakki_ui_sdk::look::Look;
+
+use super::{agents, browser, Env};
+use crate::apps::tests::cx_with_admin_store;
+
+const CANARY: &str = "CANARY-5b21e7-never-shown";
+
+/// An `Env` over the shell's test context: the person is an administrator or an ordinary account.
+fn world(tag: &str, admin: bool) -> Env {
+    let cx = cx_with_admin_store(tag);
+    let mut env = cx.settings_env();
+    env.admin = admin;
+    env
+}
+
+fn audited(env: &Env, what: &str) -> bool {
+    env.audit_log.recent(500).iter().any(|l| l.contains(what))
+}
+
+// ---- the registry -------------------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn the_real_registry_opens_a_panel_for_every_page_of_the_agents_and_browser_areas_and_their_aliases() {
+    let env = world("sg-registry", true);
+    let r = super::real_registry(&env);
+    for tab in ["agents", "assistant", "history", "forget", "stall", "hostaccess", "appaccess", "permissions", "appevents", "events", "browser"] {
+        assert!(r.find(tab).is_some(), "{tab} opens a panel");
+    }
+    let mut with: Vec<&str> = r.areas().iter().filter(|a| a.panels > 0).map(|a| a.area).collect();
+    with.sort_unstable();
+    assert!(with.contains(&"agents") && with.contains(&"browser"));
+    assert_eq!(r.areas().iter().find(|a| a.area == "agents").unwrap().panels, 5);
+    assert_eq!(r.areas().iter().find(|a| a.area == "browser").unwrap().panels, 1);
+}
+
+#[test]
+fn the_first_frame_of_each_panel_inside_the_settings_host_has_no_text_at_the_pane_edge() {
+    let env = world("sg-edge", true);
+    for tab in ["agents", "assistant", "hostaccess", "appaccess", "appevents", "browser"] {
+        for (w, h) in [(360u32, 740u32), (800, 480), (1280, 720)] {
+            let app = SettingsHostApp::with_registry(super::real_registry(&env)).for_person(true, false);
+            let mut host = Host::new(app, Look::default(), Arrangement::single(w, h), Box::new(MemDock::knowing(&["settings"])), Box::new(MemWallpaper::default()));
+            host.app.open_item(&format!("tab:{tab}"));
+            let l = host.record();
+            let tops: Vec<f32> = l.ops.iter().filter_map(|o| if let Op::Text { x, y, .. } = o { (*x > w as f32 * 0.25 || w < 500).then_some(*y) } else { None }).collect();
+            assert!(!tops.is_empty(), "{tab} {w}x{h}: something is drawn");
+            assert!(tops.iter().all(|y| *y >= 8.0), "{tab} {w}x{h}: nothing starts at the pane edge: {tops:?}");
+        }
+    }
+}
+
+#[test]
+fn the_adapters_name_no_shell_context_and_both_files_are_listed_migrated_files() {
+    let list = include_str!("../../../../iyakki-core/tests/data/migrated_tiles.list");
+    for (f, text) in [("agents", include_str!("agents.rs")), ("browser", include_str!("browser.rs"))] {
+        let path = format!("crates/iyakki-apps/src/apps/settings_adapters/{f}.rs");
+        assert!(list.lines().any(|l| l.starts_with(&path)), "{path} is on the migrated list");
+        assert!(!text.split("#[cfg(test)]").next().unwrap().contains("AppCx"), "{f} names the shell context");
+    }
+}
+
+// ---- agents -------------------------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn the_agents_are_listed_with_their_rules_and_changes_go_through_the_settings_the_old_page_wrote() {
+    let env = world("sg-agents", true);
+    let (a, ..) = agents::ports(&env);
+    let rows = a.agents();
+    let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+    assert!(ids.contains(&"claude-code") && ids.contains(&"copilot"), "{ids:?}");
+    let claude = rows.iter().find(|r| r.id == "claude-code").unwrap();
+    assert_eq!((claude.label.as_str(), claude.cli.as_deref(), claude.copilot, claude.custom), ("Claude Code", Some("claude-code"), false, false));
+    assert_eq!(a.set_default(Some("claude-code")).unwrap(), "New chats start with Claude Code.");
+    assert_eq!(env.settings_get().agents.default.as_deref(), Some("claude-code"));
+    a.set_default(None).unwrap();
+    assert!(env.settings_get().agents.default.is_none());
+    assert_eq!(a.set_auto("claude-code", true).unwrap(), "Auto is allowed for Claude Code.");
+    assert!(env.settings_get().agents.claude.allow_auto);
+    a.set_pdf("copilot", true).unwrap();
+    assert!(env.settings_get().agents.copilot.native_pdf_output);
+    a.set_advisor(true).unwrap();
+    assert!(env.settings_get().agents.copilot.advisor_only);
+    a.set_shown("claude-code", false).unwrap();
+    assert!(!env.settings_get().agents.claude.enabled);
+    assert!(a.set_shown("custom:x", false).is_err(), "a custom agent is removed, not hidden");
+    assert!(!audited(&env, "settings.agents"), "the panel writes the audit line, the adapter writes none of its own");
+}
+
+#[test]
+fn a_model_is_chosen_remembered_and_a_bad_id_is_refused_before_anything_is_saved() {
+    let env = world("sg-model", true);
+    let (a, ..) = agents::ports(&env);
+    assert!(a.set_model("claude-code", "bad id!", true).unwrap_err().contains("letters, digits"));
+    assert_eq!(env.settings_get().agents.claude.model, "");
+    assert_eq!(a.set_model("claude-code", "claude-sonnet-5", true).unwrap(), "Model set to claude-sonnet-5 (remembered for this agent).");
+    let c = env.settings_get().agents.claude;
+    assert_eq!(c.model, "claude-sonnet-5");
+    assert!(c.custom_models.contains(&"claude-sonnet-5".to_string()));
+    assert_eq!(a.set_model("claude-code", "", false).unwrap(), "The agent chooses its own model.");
+}
+
+#[test]
+fn a_custom_agent_is_saved_edited_keeping_what_the_form_does_not_hold_and_removed() {
+    let env = world("sg-custom", true);
+    let (a, ..) = agents::ports(&env);
+    let d = CustomDraft { id: "aider".into(), name: "Aider".into(), command: "aider --yes --message {prompt}".into(), key_env: "OPENAI_API_KEY".into(), models_command: String::new() };
+    assert!(a.save_custom(None, &d).unwrap().contains("Saved the custom agent `aider`"));
+    assert_eq!(a.custom("aider").unwrap(), d);
+    a.set_auto("custom:aider", true).unwrap();
+    a.set_model("custom:aider", "gpt-x", false).unwrap();
+    let edited = CustomDraft { name: "Aider 2".into(), ..d.clone() };
+    a.save_custom(Some("aider"), &edited).unwrap();
+    let c = env.settings_get().agents.custom.into_iter().find(|c| c.id == "aider").unwrap();
+    assert_eq!((c.name.as_str(), c.allow_auto, c.model.as_str()), ("Aider 2", true, "gpt-x"), "the editing keeps the model and Auto");
+    a.set_default(Some("custom:aider")).unwrap();
+    assert_eq!(a.remove_custom("aider").unwrap(), "Removed `aider`.");
+    assert!(a.custom("aider").is_none() && env.settings_get().agents.default.is_none(), "the default goes with it");
+}
+
+#[test]
+fn an_ordinary_account_changes_no_agent_and_the_refusal_is_the_old_sentence() {
+    let env = world("sg-agents-plain", false);
+    let (a, ..) = agents::ports(&env);
+    for r in [a.set_default(Some("claude-code")), a.set_auto("claude-code", true), a.set_pdf("claude-code", true), a.set_advisor(true), a.set_model("claude-code", "x", false), a.set_key("claude-code", None), a.install("claude-code"), a.remove_custom("x")] {
+        assert_eq!(r.unwrap_err(), "Only administrators change this.");
+    }
+    assert!(a.test_start("claude-code").is_err() && a.save_custom(None, &CustomDraft { id: "x".into(), command: "y".into(), ..Default::default() }).is_err());
+    assert!(env.settings_get().agents.default.is_none() && !env.settings_get().agents.claude.allow_auto);
+}
+
+#[test]
+fn sign_in_context_and_the_test_job_say_why_when_they_cannot_start() {
+    let env = world("sg-agents-misc", true);
+    let (a, ..) = agents::ports(&env);
+    assert!(a.login("claude-code", false).unwrap_err().contains("not installed yet"));
+    assert!(a.login("custom:x", false).unwrap_err().contains("A custom agent signs in"));
+    assert!(a.context().is_none());
+    assert!(a.context_cycle_add().unwrap_err().contains("Open a workspace in the AI IDE first"));
+    assert!(a.context_toggle_share().is_err());
+    assert_eq!(a.test_poll(), TestState::Idle);
+    assert!(a.test_start("nobody").unwrap_err().contains("no such agent"));
+    assert!(a.install_plan("custom:x").is_none() && a.install("custom:x").is_err());
+    a.check();
+}
+
+// ---- assistant ----------------------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn the_history_switch_and_the_limits_are_the_machines_settings_and_the_limits_are_an_administrators() {
+    let env = world("sg-assistant", true);
+    let (_, s, ..) = agents::ports(&env);
+    assert!(s.remember());
+    s.set_remember(false).unwrap();
+    assert!(!s.remember() && env.settings_get().no_workspace_history);
+    s.set_limits(None, 60, 120).unwrap();
+    assert_eq!((s.limits(None), env.settings_get().think_limit_secs, env.settings_get().silence_limit_secs), ((60, 120), 60, 120));
+    s.set_limits(Some("lemonade"), 30, 0).unwrap();
+    assert_eq!(s.limits(Some("lemonade")), (30, 0));
+    s.set_limits(Some("lemonade"), 0, 0).unwrap();
+    assert!(!env.settings_get().provider_limits.contains_key("lemonade"), "no limits of its own: it follows all models");
+    let plain = world("sg-assistant-plain", false);
+    let (_, s2, ..) = agents::ports(&plain);
+    assert_eq!(s2.set_limits(None, 30, 30).unwrap_err(), "Only an administrator changes how long a model may think or stay silent.");
+    assert_eq!(s2.limits(None), (0, 0));
+}
+
+#[test]
+fn the_history_of_the_workspaces_and_the_presets_start_empty_and_forgetting_nothing_forgets_nothing() {
+    let env = world("sg-assistant-hist", true);
+    let (_, s, ..) = agents::ports(&env);
+    assert!(s.workspaces().is_empty() && s.presets().is_empty() && s.chosen_preset().is_none());
+    assert_eq!((s.forget_workspace("none"), s.forget_chat("none", "x")), (0, 0));
+    assert!(s.choose_preset(Some("nothing")).is_err(), "a preset that is not installed cannot be chosen");
+    s.choose_preset(None).unwrap();
+}
+
+#[test]
+fn the_waiting_settings_come_from_the_ledger_and_a_change_is_kept_and_checked() {
+    let env = world("sg-assistant-wait", true);
+    let (_, s, ..) = agents::ports(&env);
+    let rows = s.waiting();
+    assert!(rows.iter().any(|r| r.key == "auto_continue"), "{rows:?}");
+    let before = rows.iter().find(|r| r.key == "auto_continue").unwrap().value.clone();
+    let after = s.waiting_change("auto_continue", 0).unwrap();
+    assert_ne!(before, after, "a switch flips");
+    assert_eq!(s.waiting().iter().find(|r| r.key == "auto_continue").unwrap().value, after);
+    assert!(s.waiting_change("nothing", 0).is_err());
+    let n = s.waiting_change("max_wakes_per_day", 1).unwrap();
+    assert!(n.parse::<u32>().is_ok());
+}
+
+// ---- host access --------------------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn host_files_are_off_in_a_tile_window_and_the_page_says_so_and_changes_nothing() {
+    let _g = iyakki_shared::hostfiles::test_guard();
+    iyakki_shared::hostfiles::set_enabled(false);
+    let env = world("sg-host-off", true);
+    let (_, _, h, ..) = agents::ports(&env);
+    assert!(!h.enabled() && h.mounts().is_empty());
+    assert!(h.unavailable_text().contains("Host files are only available"));
+    assert!(h.share("Documents", "").is_err());
+}
+
+#[test]
+fn a_host_folder_is_shared_read_only_switched_to_writing_listed_and_unlinked_through_the_old_store() {
+    let _g = iyakki_shared::hostfiles::test_guard();
+    let env = world("sg-host-on", true);
+    let home = env.dir.join("hosthome");
+    std::fs::create_dir_all(home.join("Docs")).unwrap();
+    std::fs::write(home.join("Docs").join("a.txt"), "hello").unwrap();
+    iyakki_shared::hostfiles::set_enabled(true);
+    iyakki_shared::hostfiles::set_host_home(Some(home.clone()));
+    let (_, _, h, ..) = agents::ports(&env);
+    assert!(h.enabled());
+    assert!(h.share("../elsewhere", "").is_err() && h.share(home.to_str().unwrap(), "").is_err(), "outside or the whole home is refused");
+    let m = h.share("Docs", "").unwrap();
+    assert_eq!((m.name.as_str(), m.write, m.available), ("Docs", false, true));
+    assert!(h.share("Docs", "").unwrap_err().contains("already shared"));
+    let list = h.mounts();
+    assert_eq!(list.len(), 1);
+    h.set_write("Docs", true).unwrap();
+    assert!(h.mounts()[0].write);
+    assert!(h.set_write("Nothing", true).is_err());
+    assert_eq!(h.convert_to_copy("Docs").unwrap_err(), "That is done in the classic Settings.");
+    assert_eq!(h.import("Docs").unwrap_err(), "That is done in the classic Settings.");
+    h.unlink("Docs").unwrap();
+    assert!(h.mounts().is_empty());
+    env.audit("host.mount.mode", "host:Docs read-write");
+    assert!(h.trail().iter().any(|l| l.contains("host.mount.mode")));
+    iyakki_shared::hostfiles::set_host_home(None);
+    iyakki_shared::hostfiles::set_enabled(false);
+}
+
+// ---- apps access and app events ------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn apps_access_starts_empty_refuses_an_ordinary_account_and_clears_the_log_for_an_administrator() {
+    let env = world("sg-access", true);
+    let (_, _, _, acc, _) = agents::ports(&env);
+    assert!(acc.grants().is_empty() && acc.log(40).is_empty());
+    assert!(!acc.revoke("tile/user/root/none", "camera.view").unwrap_or(false), "nothing is held, nothing is taken");
+    assert!(!acc.limit("tile/user/root/none", "camera.view", Some(3)).unwrap_or(false));
+    acc.clear_log();
+    let plain = world("sg-access-plain", false);
+    let (_, _, _, acc2, _) = agents::ports(&plain);
+    assert_eq!(acc2.revoke("x", "y").unwrap_err(), "Only administrators change this.");
+    assert_eq!(acc2.limit("x", "y", None).unwrap_err(), "Only administrators change this.");
+}
+
+#[test]
+fn app_events_list_the_persons_registrations_and_an_unknown_event_has_no_permission_to_take_away() {
+    let env = world("sg-events", true);
+    let (_, _, _, _, ev) = agents::ports(&env);
+    let rows = ev.rows();
+    assert!(rows.iter().all(|r| !r.app.is_empty() && !r.event.is_empty()));
+    assert_eq!(ev.take_permission("clock", "no.such.event").unwrap_err(), "That event has no permission to take away.");
+    assert!(ev.set_enabled("nobody", "no.such.event", "", false).is_err());
+}
+
+// ---- browser ------------------------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn every_row_of_the_table_has_something_to_show_in_the_real_snapshot() {
+    let env = world("sg-browser-read", true);
+    let b = browser::ports(&env);
+    let s = b.read();
+    for sec in SECTIONS {
+        for r in sec.rows {
+            match r.kind {
+                RK::Switch => assert!(s.on(r.key).is_some(), "no switch {}", r.key),
+                RK::Choice => assert!(s.at(r.key).is_some(), "no choice {}", r.key),
+                RK::Lines => assert!(s.get(r.key).is_some(), "no lines {}", r.key),
+                RK::Info => {}
+            }
+        }
+        for btn in sec.buttons {
+            for f in btn.form.iter().flat_map(|f| f.fields) {
+                assert!(f.init.is_empty() || s.text_of(f.init).is_some(), "{}: the form starts from {}", btn.id, f.init);
+            }
+        }
+    }
+    assert_eq!((s.on("js_all"), s.on("images"), s.on("cookies")), (Some(true), Some(true), Some(true)), "everything is on by default");
+    assert!(s.text_of("gfx.title").unwrap().starts_with("Graphics: "));
+}
+
+#[test]
+fn the_switches_and_choices_are_the_persons_browser_file_and_the_old_words() {
+    let env = world("sg-browser-set", true);
+    let b = browser::ports(&env);
+    assert_eq!(b.set("images", 0).unwrap(), "Pictures: off.");
+    assert_eq!(b.set("js_all", 0).unwrap(), "Scripts on every site: off.");
+    assert_eq!(b.set("cookies", 0).unwrap(), "Cookies: off.");
+    let s = b.read();
+    assert_eq!((s.on("images"), s.on("js_all"), s.on("cookies"), s.on("styles")), (Some(false), Some(false), Some(false), Some(true)));
+    assert_eq!(b.set("search", 1).unwrap(), "Search engine: DuckDuckGo.");
+    assert_eq!(b.read().at("search"), Some(1));
+    assert_eq!(b.set("cache", 2).unwrap(), "Cache size: Small.");
+    assert_eq!(b.set("video_cap", 2).unwrap(), "Video quality: up to 720 pixels tall.");
+    assert_eq!(b.set("codecs", 0).unwrap(), "Audio and video add-on decoders: off.");
+    assert!(b.set("search", 99).is_err() && b.set("nothing", 1).is_err());
+    assert_eq!(b.read().at("video_cap"), Some(2));
+}
+
+#[test]
+fn what_only_an_administrator_changes_is_refused_to_an_ordinary_account() {
+    let env = world("sg-browser-plain", false);
+    let b = browser::ports(&env);
+    assert!(b.set("accel_all", 0).unwrap_err().contains("administrator"));
+    assert!(b.set("hwdecode", 1).unwrap_err().contains("administrator"));
+    assert!(b.run("gfx_change").unwrap_err().contains("administrator"));
+    assert!(b.run("gfx_retry").unwrap_err().contains("administrator"));
+    assert!(b.set("images", 0).is_ok(), "the page is the person's own");
+}
+
+#[test]
+fn short_words_bad_sites_the_proxy_and_the_site_lists_go_through_the_old_checks() {
+    let env = world("sg-browser-forms", true);
+    let b = browser::ports(&env);
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    assert!(b.submit("short_add", &s(&["YT!", "https://x.org/?q=%s"])).is_err());
+    assert_eq!(b.submit("short_add", &s(&["yt", "https://x.org/?q=%s"])).unwrap(), "Short word yt saved.");
+    assert!(b.read().text_of("short.help").unwrap().contains("yt"));
+    assert_eq!(b.submit("short_remove", &s(&["yt"])).unwrap(), "Short word yt removed.");
+    assert!(b.submit("short_remove", &s(&["yt"])).is_err());
+    assert!(b.submit("bad_add", &s(&["", ""])).is_err());
+    assert!(b.submit("bad_add", &s(&["evil.example", "test"])).unwrap().contains("evil.example"));
+    assert_eq!(b.read().text_of("bad.help"), Some("Now: 1 site."));
+    assert!(b.submit("bad_remove", &s(&["other.example"])).is_err());
+    assert_eq!(b.submit("bad_remove", &s(&["all"])).unwrap(), "The list is empty (1 removed).");
+    assert!(b.submit("proxy_set", &s(&["no colon here"])).is_err());
+    assert!(b.submit("proxy_set", &s(&["proxy.example:3128"])).unwrap().contains("proxy.example:3128"));
+    assert_eq!(b.read().text_of("proxy.value"), Some("proxy.example:3128"));
+    assert!(b.submit("proxy_set", &s(&[""])).unwrap().contains("directly"));
+    assert!(b.submit("sites_never", &s(&["a.example, b.example"])).unwrap().contains("2 site(s)"));
+    assert_eq!(b.read().text_of("choices.never.value"), Some("a.example, b.example"));
+    assert!(b.submit("sites_clear", &s(&["bad host!"])).is_err());
+    assert!(b.submit("forget_site", &s(&["nope.org"])).unwrap_err().contains("not in the list"));
+    assert!(b.submit("block_url", &s(&["ftp://example.org/list"])).unwrap_err().contains("https://"));
+    assert!(b.submit("block_file", &s(&["/no/such/file.txt"])).unwrap_err().contains("does not exist"));
+    assert!(b.submit("block_file", &s(&[""])).is_err());
+    assert!(b.submit("cert_check", &s(&["not a site!"])).unwrap_err().contains("not a site name"));
+    assert!(b.submit("cert_check", &s(&["example.org:99999"])).unwrap_err().contains("port"));
+    assert!(b.run("dev_use:camera|nothing").is_err());
+}
+
+#[test]
+fn the_protection_choices_are_the_persons_policy_file() {
+    let env = world("sg-browser-policy", true);
+    let b = browser::ports(&env);
+    assert_eq!(b.set("lock_seal", 1).unwrap(), "Seal at the lock screen: on.");
+    assert_eq!(b.set("clear_cookies", 1).unwrap(), "Cookies left out at sign-out: yes.");
+    assert_eq!(b.set("writeback", 2).unwrap(), "Write back every 10 minutes.");
+    let s = b.read();
+    assert_eq!((s.on("lock_seal"), s.on("clear_cookies"), s.at("writeback")), (Some(true), Some(true), Some(2)));
+    assert!(b.set("writeback", 9).is_err());
+}
+
+#[test]
+fn a_header_rule_value_goes_to_the_old_rule_store_and_never_back_into_a_text_a_log_or_a_debug_line() {
+    let env = world("sg-browser-headers", true);
+    let b = browser::ports(&env);
+    let rule = HeaderRule { name: "Staging".into(), header: "X-Api-Key".into(), domains: "api.example.org".into(), ..Default::default() };
+    let value = Secret::new(CANARY);
+    assert!(!format!("{value:?}").contains(CANARY));
+    match b.header_save(None, &rule, &value) {
+        Ok(saved) => {
+            assert!(saved.enabled && !saved.id.is_empty());
+            assert!(!format!("{:?}", b.headers()).contains(CANARY), "the rules never hold the value");
+            let off = b.header_enable(&saved.id, false).unwrap();
+            assert!(!off.enabled);
+            b.header_save(Some(&saved.id), &HeaderRule { name: "Staging 2".into(), ..rule.clone() }, &Secret::new("")).unwrap();
+            assert_eq!(b.headers()[0].name, "Staging 2");
+            assert!(!b.headers()[0].enabled, "an edit keeps the switch");
+            assert_eq!(b.header_delete(&saved.id).unwrap().name, "Staging 2");
+            assert!(b.headers().is_empty());
+        }
+        Err(e) => assert!(!e.contains(CANARY), "a refusal does not echo the value: {e}"),
+    }
+    assert!(b.header_delete("nothing").is_err() && b.header_enable("nothing", true).is_err());
+    assert!(!env.audit_log.recent(500).iter().any(|l| l.contains(CANARY)), "the audit log holds a secret");
+}

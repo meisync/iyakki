@@ -1,0 +1,88 @@
+iyakki-display-list 2 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Remote%20files
+outline 20 43 45.9 24 12 0.5 3a3f4eff
+text 34.25 47.5 15 eaedf4ff bold Up
+hit 20 43 45.9 24 22 button Up
+outline 69.9 43 80.7 24 12 0.5 3a3f4eff
+text 84.15 47.5 15 eaedf4ff bold Upload
+hit 69.9 43 80.7 24 23 button Upload
+outline 154.6 43 98.1 24 12 0.5 3a3f4eff
+text 168.85 47.5 15 eaedf4ff bold Download
+hit 154.6 43 98.1 24 24 button Download
+outline 256.7 43 115.5 24 12 0.5 3a3f4eff
+text 270.95 47.5 15 eaedf4ff bold New%20folder
+hit 256.7 43 115.5 24 25 button New%20folder
+outline 376.2 43 80.7 24 12 0.5 3a3f4eff
+text 390.45 47.5 15 eaedf4ff bold Rename
+hit 376.2 43 80.7 24 26 button Rename
+shadow 460.90002 43 80.7 24 12 6 ff808046
+rrect 460.90002 43 80.7 24 12 ff8080c8
+text 475.15002 47.5 15 000000ff bold Delete
+hit 460.90002 43 80.7 24 27 button Delete
+outline 545.60004 43 80.7 24 12 0.5 3a3f4eff
+text 559.85004 47.5 15 eaedf4ff bold Reload
+hit 545.60004 43 80.7 24 28 button Reload
+outline 630.30005 43 72 24 12 0.5 3a3f4eff
+text 644.55005 47.5 15 eaedf4ff bold Queue
+hit 630.30005 43 72 24 21 button Queue
+text 20 75 14 eaedf4ff mono nas%20%20%C2%B7%20%20%2F
+blur 20 97.9 98.25 27 16
+rrect 20 97.9 98.25 27 13.5 23262ec8
+outline 20 97.9 98.25 27 13.5 0.5 3a3f4eff
+outline 20 97.9 98.25 27 13.5 2 7ca4f6ff
+text 32 103.9 15 eaedf4ff regular Name%20%28up%29
+hit 20 97.9 98.25 27 30 button Name%20%28up%29
+blur 122.25 97.9 57 27 16
+rrect 122.25 97.9 57 27 13.5 23262ec8
+outline 122.25 97.9 57 27 13.5 0.5 3a3f4eff
+outline 122.25 97.9 57 27 13.5 0.5 3a3f4eff
+text 134.25 103.9 15 eaedf4ff regular Size
+hit 122.25 97.9 57 27 31 button Size
+blur 183.25 97.9 90 27 16
+rrect 183.25 97.9 90 27 13.5 23262ec8
+outline 183.25 97.9 90 27 13.5 0.5 3a3f4eff
+outline 183.25 97.9 90 27 13.5 0.5 3a3f4eff
+text 195.25 103.9 15 eaedf4ff regular Modified
+hit 183.25 97.9 90 27 32 button Modified
+shadow 20 132.9 760 264.05002 16 6 0000005a
+shadow 20 132.9 760 264.05002 16 6 7ca4f646
+blur 20 132.9 760 264.05002 16
+clip 20 132.9 760 16
+rrect 20 132.9 760 264.05002 16 272a32c8
+endclip
+clip 20 380.95 760 16
+rrect 20 132.9 760 264.05002 16 1f222ac8
+endclip
+grad 20 148.9 760 232.05002 272a32c8 1f222ac8
+outline 20 132.9 760 264.05002 16 0.5 3a3f4eff
+outline 20 132.9 760 264.05002 16 0.5 7ca4f6aa
+blur 28 140.9 744 24 16
+rrect 28 140.9 744 24 8 1f222bc8
+outline 28 140.9 744 24 8 0.5 3a3f4eff
+outline 28 140.9 744 24 8 2 7ca4f6ff
+text 692.5 146.4 13 9ea5b7ff regular 1970-01-01
+text 58.5 145.4 15 eaedf4ff regular docs%2F
+hit 28 140.9 744 24 3008 item docs%2F
+blur 28 168.9 744 24 16
+rrect 28 168.9 744 24 8 1f222bc8
+outline 28 168.9 744 24 8 0.5 3a3f4eff
+text 649.6 174.4 13 9ea5b7ff regular 4%20KB%20%201970-01-01
+text 58.5 173.4 15 eaedf4ff regular alpha.bin
+hit 28 168.9 744 24 3009 item alpha.bin
+blur 28 196.9 744 24 16
+rrect 28 196.9 744 24 8 1f222bc8
+outline 28 196.9 744 24 8 0.5 3a3f4eff
+text 649.6 202.4 13 9ea5b7ff regular 70%20B%20%201970-01-01
+text 58.5 201.4 15 eaedf4ff regular Beta.txt
+hit 28 196.9 744 24 3010 item Beta.txt
+blur 28 224.9 744 24 16
+rrect 28 224.9 744 24 8 1f222bc8
+outline 28 224.9 744 24 8 0.5 3a3f4eff
+text 649.6 230.4 13 9ea5b7ff regular 10%20B%20%201970-01-01
+text 58.5 229.4 15 eaedf4ff regular zeta.txt
+hit 28 224.9 744 24 3011 item zeta.txt
+text 28 374.95 12 9ea5b7ff regular 4%20of%204
+outline 20 440.5 119 31.499998 12 0.5 3a3f4eff
+text 36 448.75 15 eaedf4ff bold Disconnect
+hit 20 440.5 119 31.499998 10 button Disconnect

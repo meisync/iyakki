@@ -1,0 +1,41 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 e6e0e9ff bold Read%20aloud
+hit 20 8 760 22.95 0 text Read%20aloud
+clip 20 38.95 760 421.05
+text 34.25 43.45 15 d0bcffff bold Voice%3A%20Kokoro%20%28this%20computer%29
+hit 20 38.95 280.8 24 6 button Voice%3A%20Kokoro%20%28this%20computer%29
+text 20 68.95 14 e6e0e9ff regular Speed%201.00x
+text 34.25 96.350006 15 d0bcffff bold Slower
+hit 20 91.850006 80.7 24 7 button Slower
+text 118.95 96.350006 15 d0bcffff bold Faster
+hit 104.7 91.850006 80.7 24 8 button Faster
+rrect 20 123.850006 760 133.4 8 36343bff
+rect 28 256.75 744 0.5 cac4d0ff
+clip 21 124.850006 758 131.4
+rect 30 133.85 138.59998 18.9 3f3a4dff
+text 30 133.85 14 e6e0e9ff regular The%20sun%20is%20a%20star.%20It%20is%20very%20hot.%20Planets%20go%20round%20it.
+endclip
+hit 20 123.850006 760 133.4 160 field Text%20to%20read%20aloud
+text 20 265.25 14 d0bcffff bold The%20sun%20is%20a%20star.
+text 20 288.15 13 cac4d0ff regular Reading%20%C2%B7%20sentence%201%20of%203
+rrect 20 309.69998 760 8 4 1d1b20ff
+hit 20 309.69998 760 13 10 text Reading%20progress
+rrect 20 325.69998 72 24 12 d0bcffff
+text 34.25 330.19998 15 000000ff bold Pause
+hit 20 325.69998 72 24 3 button Pause
+text 110.25 330.19998 15 b0abb8ff bold Read%20selection
+hit 96 325.69998 150.29999 24 2 button Read%20selection
+text 264.55 330.19998 15 d0bcffff bold Stop
+hit 250.29999 325.69998 63.3 24 4 button Stop
+text 331.84998 330.19998 15 b0abb8ff bold Previous%20sentence
+hit 317.59998 325.69998 176.4 24 11 button Previous%20sentence
+text 512.25 330.19998 15 d0bcffff bold Next%20sentence
+hit 497.99997 325.69998 141.6 24 12 button Next%20sentence
+text 657.85 330.19998 15 d0bcffff bold Clear
+hit 643.6 325.69998 72 24 5 button Clear
+text 34.25 358.19998 15 b0abb8ff bold Open%20file
+hit 20 353.69998 106.799995 24 13 button Open%20file
+text 145.04999 358.19998 15 b0abb8ff bold Paste
+hit 130.79999 353.69998 72 24 14 button Paste
+endclip

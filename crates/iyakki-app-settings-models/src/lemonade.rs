@@ -1,0 +1,343 @@
+//! Settings -> Lemonade models as a `SettingsPanel` (deep link `tab:lemonade`): the models of an AMD Lemonade server by type (Chat, Vision, Embeddings,
+//! Image, Speech-to-text, Text-to-speech) with their state (loaded, available, not downloaded) and the downloads in progress. The model list is a list in a
+//! chooser (the SDK has no select widget) whose rows show a download's percent, read again on every beat from [`LemonadePort::pulls`]; choosing a model
+//! offers what fits its type: use it as the chat model, for embeddings, as the TALES picture model, as the reading voice or for speech-to-text, and
+//! Download or Load, which ask first on a card naming the model, its size and where the server runs. A server on another machine gets text or sound only
+//! after a yes (once per server). Administrators change things; anyone reads. Keys: `m` models, `r` refresh, `g` GPU or CPU, Up and Down choose a server.
+//! Not here: the Omni collections (use all parts, install missing parts and undo), which the classic Settings still does.
+
+use iyakki_settings_panel::{Gate, Open};
+use iyakki_ui_sdk::assistant::ToolSpec;
+use iyakki_ui_sdk::canvas::Canvas;
+
+use crate::draw::{Ink, Tone};
+use crate::page::{admin_only, line, note, working, Acts, Body, Meta, Modals, Pg, Status};
+use crate::ports::{LemAction, LemModelRow, LemonadePort};
+
+/// The words the search finds the page by.
+pub const KEYWORDS: &str = "lemonade amd local models pull download load unload gpu cpu chat vision embeddings image speech voice whisper kokoro omni";
+
+pub type LemonadePanel = Pg<Lemonade>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Pick(usize),
+    Models,
+    Refresh,
+    Compute,
+    Back,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// The list of the server's models.
+    Models,
+    /// What to do with the chosen model.
+    Actions,
+    /// Which voice reads aloud.
+    Voice,
+    Pull,
+    Load,
+    /// Yes to sending text to a server on another machine, then the voice is used.
+    RemoteVoice,
+    /// Yes to sending sound to a server on another machine, then speech-to-text is used.
+    RemoteStt,
+}
+
+pub struct Lemonade {
+    port: Box<dyn LemonadePort>,
+    sel: usize,
+    status: Status,
+    open: Option<Open>,
+    /// The model the actions chooser and the questions are about.
+    model: String,
+    voice: String,
+    /// The models chooser is open (its rows follow the downloads).
+    browsing: bool,
+    /// The actions of the chosen model, by the number the chooser's rows carry.
+    actions: Vec<LemAction>,
+}
+
+pub fn panel(port: Box<dyn LemonadePort>) -> LemonadePanel {
+    let meta = Meta { id: "lemonade", aliases: &[], title: "Lemonade models", keywords: KEYWORDS, gate: Gate::EVERYONE, port: "LemonadePort", deep_links: &[], tools: tools };
+    Pg::new(meta, crate::AREA, crate::GROUP, Lemonade { port, sel: 0, status: None, open: None, model: String::new(), voice: String::new(), browsing: false, actions: vec![] })
+}
+
+fn tools() -> Vec<ToolSpec> {
+    let none = r#"{"type":"object","properties":{}}"#;
+    vec![
+        ToolSpec::new("lemonade_compute_status", "Say whether the Lemonade server runs its models on the GPU or the CPU. Changes nothing.", none, false),
+        ToolSpec::new("lemonade_compute_set", "Move the Lemonade server's models to the GPU or the CPU. The person approves first.", r#"{"type":"object","properties":{"on":{"type":"string","enum":["gpu","cpu"]}},"required":["on"]}"#, true),
+    ]
+}
+
+fn detail_of(m: &LemModelRow, pulls: &[crate::ports::PullRow]) -> String {
+    // a download's percent comes first: the detail column is narrow and cuts the end
+    match pulls.iter().find(|p| p.model == m.id) {
+        Some(p) => format!("downloading {} \u{b7} {}", p.percent.map_or(p.note.clone(), |n| format!("{n}%")), m.kind),
+        None => format!("{} \u{b7} {} \u{b7} {}", m.kind, m.status, m.size),
+    }
+}
+
+impl Lemonade {
+    fn provider(&self) -> Option<String> {
+        self.port.servers().into_iter().nth(self.sel)
+    }
+
+    fn rows(&self) -> Vec<(String, String, String)> {
+        let Some(p) = self.provider() else { return vec![] };
+        let pulls = self.port.pulls(&p);
+        self.port.models(&p).iter().map(|m| (m.id.clone(), m.id.clone(), detail_of(m, &pulls))).collect()
+    }
+
+    fn row_of(&self, model: &str) -> Option<LemModelRow> {
+        let p = self.provider()?;
+        self.port.models(&p).into_iter().find(|m| m.id == model)
+    }
+
+    fn result(&mut self, r: Result<String, String>) {
+        match r {
+            Ok(m) => self.say(true, m),
+            Err(e) => self.say(false, e),
+        }
+    }
+
+    fn start(&mut self, r: Result<(), String>) {
+        if let Err(e) = r {
+            self.say(false, e);
+        }
+    }
+
+    /// Use the model for one thing, writing the audit line of the old page.
+    fn use_it(&mut self, what: LemAction, voice: Option<&str>) {
+        let (Some(p), model) = (self.provider(), self.model.clone()) else { return };
+        let r = self.port.use_model(&p, &model, what, voice);
+        if r.is_ok() {
+            match what {
+                LemAction::UseChat => self.port.audit("settings.chat_model", &format!("{p}/{model}")),
+                LemAction::UseEmbed => self.port.audit("settings.embedding_model", &format!("{p}/{model}")),
+                LemAction::UsePictures => self.port.audit("story.picture_model", &format!("{p} {model}")),
+                LemAction::UseStt => self.port.audit("settings.voice", &format!("stt lemonade {p}/{model}")),
+                LemAction::UseVoice => self.port.audit("settings.voice", &format!("tts lemonade {p}/{model} {}", voice.unwrap_or(""))),
+                _ => {}
+            }
+        }
+        self.result(r);
+    }
+}
+
+impl Body for Lemonade {
+    type Act = Act;
+    type Kind = Kind;
+
+    fn status_mut(&mut self) -> &mut Status {
+        &mut self.status
+    }
+
+    fn tick(&mut self, m: &mut Modals<Kind>) {
+        if let Some(r) = self.port.take_done() {
+            self.result(r);
+        }
+        if self.browsing && m.is_pick() {
+            m.refresh_pick(&self.rows());
+        }
+    }
+
+    fn key(&mut self, c: char) -> Option<Act> {
+        match c {
+            'm' => Some(Act::Models),
+            'r' => Some(Act::Refresh),
+            'g' => Some(Act::Compute),
+            _ => None,
+        }
+    }
+
+    fn act(&mut self, a: Act, m: &mut Modals<Kind>) {
+        match a {
+            Act::Pick(i) => self.sel = i,
+            Act::Back => self.open = Some(Open::Tab("models".into())),
+            Act::Models => {
+                let rows = self.rows();
+                match self.provider() {
+                    None => self.say(false, "There is no Lemonade provider yet: add one in Models (type Lemonade or Auto-detect)."),
+                    Some(_) if rows.is_empty() => self.say(false, "The models are not read yet: choose Refresh."),
+                    Some(p) => {
+                        self.browsing = true;
+                        m.pick(Kind::Models, &format!("Models on {p}"), &rows);
+                    }
+                }
+            }
+            Act::Refresh => match self.provider() {
+                Some(p) => {
+                    let r = self.port.start_refresh(&p);
+                    self.start(r);
+                }
+                None => self.say(false, "There is no Lemonade provider yet."),
+            },
+            Act::Compute => {
+                if !admin_only(&*self.port, &mut self.status, "Lemonade") {
+                    return;
+                }
+                let next = if self.port.compute() == "GPU" { "cpu" } else { "gpu" };
+                self.port.audit("settings.lemonade.compute", next);
+                let r = self.port.start_compute_toggle();
+                self.start(r);
+            }
+        }
+    }
+
+    fn no(&mut self, k: Kind, _m: &mut Modals<Kind>) {
+        if k == Kind::Models {
+            self.browsing = false;
+        }
+    }
+
+    fn picked(&mut self, k: Kind, id: &str, m: &mut Modals<Kind>) {
+        match k {
+            Kind::Models => {
+                self.browsing = false;
+                let Some(row) = self.row_of(id) else { return self.say(false, format!("{id} is no longer listed.")) };
+                let Some(p) = self.provider() else { return };
+                if !self.port.is_admin() {
+                    return self.say(false, format!("{id} is {} on {p}. Only an administrator can change what it is used for.", row.status));
+                }
+                self.model = id.to_string();
+                self.actions = row.actions.clone();
+                if self.actions.is_empty() {
+                    return self.say(true, format!("{id} ({}, {}): nothing to choose for this type.", row.kind, row.status));
+                }
+                let rows: Vec<(String, String, String)> = self.actions.iter().enumerate().map(|(i, a)| (i.to_string(), a.label().to_string(), String::new())).collect();
+                m.pick(Kind::Actions, &format!("{id} ({}, {})", row.kind, row.status), &rows);
+            }
+            Kind::Actions => {
+                let Some(what) = id.parse::<usize>().ok().and_then(|i| self.actions.get(i).copied()) else { return };
+                if !admin_only(&*self.port, &mut self.status, "Lemonade") {
+                    return;
+                }
+                let (Some(p), model) = (self.provider(), self.model.clone()) else { return };
+                let size = self.row_of(&model).map(|r| r.size).unwrap_or_default();
+                let place = self.port.place(&p);
+                match what {
+                    LemAction::UseChat | LemAction::UseEmbed | LemAction::UsePictures => self.use_it(what, None),
+                    LemAction::UseStt => match self.port.needs_remote_yes(&p) {
+                        Some(host) => m.ask(Kind::RemoteStt, "Send sound to another machine?", &format!("{p} ({host}) runs on another machine. Speech-to-text with it sends what the microphone hears, and speech made for reading aloud, to that machine. Send sound to {host} from now on?"), "Yes, send", true),
+                        None => self.use_it(what, None),
+                    },
+                    LemAction::UseVoice => {
+                        let voices = self.port.voices(&model);
+                        if voices.is_empty() {
+                            return self.say(false, format!("{model} lists no voices."));
+                        }
+                        let rows: Vec<(String, String, String)> = voices.into_iter().map(|v| (v.clone(), v, String::new())).collect();
+                        m.pick(Kind::Voice, &format!("Voice of {model}"), &rows);
+                    }
+                    LemAction::Pull => m.ask(Kind::Pull, "Download a model", &format!("Download {model} ({size}) into the Lemonade server {place}? Lemonade fetches it from its model source and keeps it on that machine. Progress shows on this page."), "Download", false),
+                    LemAction::Load => m.ask(Kind::Load, "Load a model", &format!("Load {model} ({size}) into memory on the Lemonade server {place}? It uses that machine's memory until it is unloaded. Lemonade also loads a model by itself on its first use."), "Load", false),
+                    LemAction::Unload => {
+                        self.port.audit("settings.lemonade.unload", &format!("{p}/{model}"));
+                        let r = self.port.start_load(&p, &model, false);
+                        self.start(r);
+                    }
+                }
+            }
+            Kind::Voice => {
+                self.voice = id.to_string();
+                let Some(p) = self.provider() else { return };
+                match self.port.needs_remote_yes(&p) {
+                    Some(host) => m.ask(Kind::RemoteVoice, "Send text to another machine?", &format!("{p} ({host}) runs on another machine. Reading aloud with it sends the text being read (stories, chat replies) to that machine, and its sound comes back from there. Send text to {host} from now on?"), "Yes, send", true),
+                    None => {
+                        let v = self.voice.clone();
+                        self.use_it(LemAction::UseVoice, Some(&v));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn yes(&mut self, k: Kind, _m: &mut Modals<Kind>) {
+        if !admin_only(&*self.port, &mut self.status, "Lemonade") {
+            return;
+        }
+        let (Some(p), model) = (self.provider(), self.model.clone()) else { return };
+        match k {
+            Kind::Pull => {
+                self.port.audit("settings.lemonade.pull", &format!("{p}/{model}"));
+                let r = self.port.start_pull(&p, &model);
+                self.result(r);
+            }
+            Kind::Load => {
+                self.port.audit("settings.lemonade.load", &format!("{p}/{model}"));
+                let r = self.port.start_load(&p, &model, true);
+                self.start(r);
+            }
+            Kind::RemoteVoice | Kind::RemoteStt => {
+                self.port.audit("settings.voice.remote_ok", &p);
+                if let Err(e) = self.port.allow_remote(&p) {
+                    return self.say(false, e);
+                }
+                if k == Kind::RemoteVoice {
+                    let v = self.voice.clone();
+                    self.use_it(LemAction::UseVoice, Some(&v));
+                } else {
+                    self.use_it(LemAction::UseStt, None);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn summary(&self) -> Option<String> {
+        let p = self.provider()?;
+        let ms = self.port.models(&p);
+        let have = ms.iter().filter(|m| m.downloaded || m.loaded).count();
+        Some(format!("{have} installed \u{b7} {} available on {p}", ms.len() - have))
+    }
+
+    fn take_open(&mut self) -> Option<Open> {
+        self.open.take()
+    }
+
+    fn body(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, acts: &mut Acts<Act>) -> f32 {
+        let servers = self.port.servers();
+        self.sel = self.sel.min(servers.len().saturating_sub(1));
+        let st = self.status.clone();
+        let mut y = ink.status(c, 0.0, 0.0, w, &st);
+        y = working(c, ink, y, w, self.port.busy());
+        if servers.is_empty() {
+            let id = acts.reg(Act::Back);
+            y = ink.para(c, 0.0, y, w, "There is no Lemonade provider yet. Add one in Models: type Lemonade, or Auto-detect with the server's address.", iyakki_ui_sdk::size::TypeRole::Body, Tone::Muted, iyakki_ui_sdk::canvas::TextStyle::Regular);
+            return ink.buttons(c, 0.0, y, w, &[("Open Models".to_string(), id, true)]);
+        }
+        for (i, s) in servers.iter().enumerate() {
+            let id = acts.reg(Act::Pick(i));
+            y = ink.tap(c, 0.0, y, w, &format!("{s}  ({})", self.port.place(s)), Tone::Text, id, Some(i == self.sel));
+        }
+        let p = servers[self.sel].clone();
+        let models = self.port.models(&p);
+        y = line(c, ink, y, w, "Runs on", &self.port.compute(), Tone::Text);
+        if models.is_empty() {
+            y = note(c, ink, y, w, "The models are not read yet: choose Refresh.");
+        } else {
+            let have = models.iter().filter(|m| m.downloaded || m.loaded).count();
+            y = line(c, ink, y, w, "Models", &format!("{have} installed \u{b7} {} available", models.len() - have), Tone::Text);
+        }
+        let pulls = self.port.pulls(&p);
+        if pulls.is_empty() {
+            y = note(c, ink, y, w, "No download is going on.");
+        }
+        for pr in &pulls {
+            let said = match pr.percent {
+                Some(n) => format!("Downloading {}: {n}%", pr.model),
+                None => format!("Downloading {}: {}", pr.model, pr.note),
+            };
+            y = ink.para(c, 0.0, y, w, &said, iyakki_ui_sdk::size::TypeRole::Body, Tone::Warn, iyakki_ui_sdk::canvas::TextStyle::Regular);
+        }
+        let mut b = vec![("Models".to_string(), acts.reg(Act::Models), true), ("Refresh".to_string(), acts.reg(Act::Refresh), false)];
+        if self.port.is_admin() {
+            b.push((format!("Move to the {}", if self.port.compute() == "GPU" { "CPU" } else { "GPU" }), acts.reg(Act::Compute), false));
+        }
+        b.push(("Open Models".to_string(), acts.reg(Act::Back), false));
+        ink.buttons(c, 0.0, y, w, &b)
+    }
+}

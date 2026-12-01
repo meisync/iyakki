@@ -1,0 +1,10 @@
+# F-DISP-14 (the page only): Settings, Displays opened in the real shell of the guest (a virtual screen): the display, its Resolution row, main display, mirror or extend and the touch rows. No size is chosen.
+timeout: 120
+--- ui
+settings Displays
+snap
+buttons
+--- expect
+must ^BUTTONS: .*display Virtual-1 ; Resolution ; Main display
+must ^Several displays: resolution, which is the main one
+must ^Resolution$

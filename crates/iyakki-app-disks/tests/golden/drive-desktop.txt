@@ -1,0 +1,53 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold Disks%20%C2%B7%20sdb
+text 28 43 14 eaedf4ff bold Acme%20Stick
+text 28 61.9 13 acb2c2ff regular sdb%20%C2%B7%208.0%20GB%20%C2%B7%20USB%20%C2%B7%20GPT
+text 28 79.450005 13 9ea5b7ff regular serial%20SER12345
+rrect 28 101.00001 83.86 21 10.5 2e3446ff
+text 36 105.00001 13 eaedf4ff bold REMOVABLE
+hit 28 101.00001 83.86 21 0 text REMOVABLE
+rrect 28 130 72.5 24 8 7ca4f6ff
+text 42.5 134.5 15 000000ff bold Mount
+hit 28 130 72.5 24 20 button Mount
+rrect 104.5 130 89.899994 24 8 15171fff
+text 119 134.5 15 9ea5b7ff bold Unmount
+hit 104.5 130 89.899994 24 21 button Unmount
+rrect 198.4 130 63.8 24 8 15171fff
+text 212.9 134.5 15 9ea5b7ff bold Open
+hit 198.4 130 63.8 24 23 button Open
+rrect 266.2 130 72.5 24 8 1c1f28ff
+text 280.7 134.5 15 eaedf4ff bold Eject
+hit 266.2 130 72.5 24 22 button Eject
+rrect 342.7 130 116 24 8 1c1f28ff
+text 357.2 134.5 15 eaedf4ff bold Properties
+hit 342.7 130 116 24 24 button Properties
+rrect 462.7 130 89.899994 24 8 1c1f28ff
+text 477.2 134.5 15 eaedf4ff bold Refresh
+hit 462.7 130 89.899994 24 25 button Refresh
+rrect 556.6 130 150.79999 24 8 1c1f28ff
+text 571.1 134.5 15 eaedf4ff bold Read-only%3A%20off
+hit 556.6 130 150.79999 24 29 button Read-only%3A%20off
+rrect 711.39996 130 211.7 24 8 1c1f28ff
+text 725.89996 134.5 15 eaedf4ff bold Programs%20may%20run%3A%20off
+hit 711.39996 130 211.7 24 30 button Programs%20may%20run%3A%20off
+rrect 927.1 130 107.299995 24 8 1c1f28ff
+text 941.6 134.5 15 eaedf4ff bold Advanced%E2%80%A6
+hit 927.1 130 107.299995 24 31 button Advanced%E2%80%A6
+text 28 162 14 74d6a0ff regular Looking%20at%20the%20drives%20again.
+text 28 188.9 17 eaedf4ff bold Partitions
+rect 28 214.84999 1224 1 3a3f4eff
+hit 28 188.9 1224 26.95 0 text Partitions
+rrect 28 219.84999 1224 21 6 15171fff
+rrect 29 220.84999 1222 19 6 74d6a082
+outline 29 220.84999 1222 19 6 2 eaedf4ff
+hit 29 220.84999 1222 19 100 button partition%20STICK
+rrect 28 248.84999 1224 48.45 8 2e3446ff
+hit 28 248.84999 1224 48.45 3208 item 1%20%20STICK%20%28ext4%29
+outline 28 248.84999 1224 48.45 8 1 7ca4f6a0
+text 1182.8 266.57498 13 9ea5b7ff regular not%20open
+text 85 254.84999 14 eaedf4ff bold 1%20%20STICK%20%28ext4%29
+text 85 273.75 13 9ea5b7ff regular 8.0%20GB
+rrect 28 680.5 66.8 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Back
+hit 28 680.5 66.8 31.499998 10 button Back

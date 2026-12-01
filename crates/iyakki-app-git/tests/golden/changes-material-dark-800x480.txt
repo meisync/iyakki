@@ -1,0 +1,66 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 34.25 12.5 15 d0bcffff bold Stage
+hit 20 8 72 24 5 button Stage
+text 110.25 12.5 15 d0bcffff bold Stage%20all
+hit 96 8 106.799995 24 7 button Stage%20all
+text 221.04999 12.5 15 d0bcffff bold Commit
+hit 206.79999 8 80.7 24 8 button Commit
+text 305.75 12.5 15 d0bcffff bold More
+hit 291.5 8 63.3 24 70 button More
+text 373.05 12.5 15 d0bcffff bold Clone%20from%20address%E2%80%A6
+hit 358.8 8 193.79999 24 82 button Clone%20from%20address%E2%80%A6
+text 570.85 12.5 15 d0bcffff bold Refresh
+hit 556.6 8 89.399994 24 2 button Refresh
+shadow 20 40 243.2 420 16 6 0000005a
+rrect 20 40 243.2 420 12 2b2930ff
+rrect 28 48 227.2 24 8 36343bff
+rect 36 71.5 211.2 0.5 cac4d0ff
+text 38 52.5 15 b0abb8ff regular Search
+hit 28 48 227.2 24 100 field Search
+rrect 28 78 227.2 24 8 211f26ff
+text 211.45 83.5 13 b0abb8ff regular trunk
+text 58.5 82.5 15 e6e0e9ff regular notes
+hit 28 78 227.2 24 108 item notes
+rrect 28 106 227.2 24 8 211f26ff
+text 152.85 111.5 13 b0abb8ff regular feature%2Fsear%E2%80%A6
+text 58.5 110.5 15 e6e0e9ff regular tools
+hit 28 106 227.2 24 109 item tools
+rrect 28 134 227.2 24 8 211f26ff
+rrect 28 134 227.2 24 8 e6e0e91e
+outline 28 134 227.2 24 8 2 d0bcffff
+text 218.59999 139.5 13 b0abb8ff regular main
+text 58.5 138.5 15 e6e0e9ff regular website
+hit 28 134 227.2 24 110 item website
+text 28 438 12 b0abb8ff regular 3%20of%203
+text 271.2 40 17 e6e0e9ff bold website
+text 271.2 63.8 14 cac4d0ff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 271.2 83.4 14 f0c068ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 271.2 103 12 b0abb8ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+outline 271.2 125.8 508.8 27 13.5 0.5 cac4d0ff
+rrect 271.7 126.3 253.4 26 13 3f3a4dff
+text 367.95 131.8 15 e6e0e9ff bold Changes
+hit 271.2 125.8 254.4 27 10 tab Changes
+text 622.35 131.8 15 cac4d0ff bold History
+hit 525.6 125.8 254.4 27 11 tab History
+shadow 271.2 160.8 508.8 299.2 16 6 0000005a
+rrect 271.2 160.8 508.8 299.2 12 2b2930ff
+rrect 279.2 168.8 492.8 24 8 211f26ff
+rrect 279.2 168.8 492.8 24 8 e6e0e91e
+outline 279.2 168.8 492.8 24 8 2 d0bcffff
+text 756.85 174.3 13 b0abb8ff regular M
+text 309.7 173.3 15 e6e0e9ff regular src%2Fmain.rs
+hit 279.2 168.8 492.8 24 308 item src%2Fmain.rs
+rrect 279.2 196.8 492.8 24 8 211f26ff
+text 706.8 202.3 13 b0abb8ff regular M%20staged
+text 309.7 201.3 15 e6e0e9ff regular src%2Flib.rs
+hit 279.2 196.8 492.8 24 309 item src%2Flib.rs
+rrect 279.2 224.8 492.8 24 8 211f26ff
+text 756.85 230.3 13 b0abb8ff regular %3F
+text 309.7 229.3 15 e6e0e9ff regular docs%2Fnotes.md
+hit 279.2 224.8 492.8 24 310 item docs%2Fnotes.md
+rrect 279.2 252.8 492.8 24 8 211f26ff
+text 706.8 258.3 13 b0abb8ff regular D%20staged
+text 309.7 257.3 15 e6e0e9ff regular old.txt
+hit 279.2 252.8 492.8 24 311 item old.txt
+text 279.2 438 12 b0abb8ff regular 4%20of%204

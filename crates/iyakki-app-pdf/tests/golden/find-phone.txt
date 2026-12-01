@@ -1,0 +1,22 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 600 button Behind%20the%20dialog
+rrect 8 287.625 344 164.75 10 0c0e13ff
+text 20 299.625 20 eaedf4ff bold Find%20in%20this%20PDF
+clip 20 332.625 320 74.75
+text 20 332.625 13 eaedf4ff bold Find
+rrect 20 352.175 320 27 6 11131aff
+outline 20 352.175 320 27 6 2 7ca4f6ff
+clip 28 352.175 304 27
+text 28 358.175 15 eaedf4ff regular ~
+rect 28 358.175 2 18 7ca4f6ff
+endclip
+hit 20 352.175 320 27 608 field Find
+text 20 385.175 12 9ea5b7ff regular words%20to%20look%20for%20in%20every%20page
+endclip
+text 172.9 419.375 15 7ca4f6ff bold Cancel
+hit 154 413.375 90 27 601 button Cancel
+rrect 250 413.375 90 27 8 7ca4f6ff
+text 277.6 419.375 15 000000ff bold Find
+hit 250 413.375 90 27 602 button Find

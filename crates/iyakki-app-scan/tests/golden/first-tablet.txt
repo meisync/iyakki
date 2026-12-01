@@ -1,0 +1,43 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Net%20scan
+text 20 43 12 9ea5b7ff bold NETWORK
+text 20 59.2 14 eaedf4ff bold eth0%20%20192.168.7.4%2F30%20%20%281%20addresses%29
+rrect 20 82.1 63.8 24 8 7ca4f6ff
+text 34.5 86.6 15 000000ff bold Scan
+hit 20 82.1 63.8 24 20 button Scan
+rrect 87.8 82.1 89.899994 24 8 1c1f28ff
+text 102.3 86.6 15 eaedf4ff bold Devices
+hit 87.8 82.1 89.899994 24 22 button Devices
+rrect 181.7 82.1 133.4 24 8 1c1f28ff
+text 196.2 86.6 15 eaedf4ff bold Next%20network
+hit 181.7 82.1 133.4 24 23 button Next%20network
+rrect 319.09998 82.1 142.1 24 8 1c1f28ff
+text 333.59998 86.6 15 eaedf4ff bold Type%20a%20target
+hit 319.09998 82.1 142.1 24 24 button Type%20a%20target
+text 20 114.1 14 acb2c2ff regular Press%20Scan.%20Only%20the%20local%20network%20is%20touched%2C%20and%20only%20public%20questions%20are%20asked.
+rrect 20 141 760 27 8 1f222bff
+rrect 20 141 126.666664 27 8 7ca4f6ff
+text 61.583332 147 15 000000ff bold All%200
+hit 20 141 126.666664 27 100 tab All%200
+text 153.44998 147 15 acb2c2ff bold Model%20server%E2%80%A6
+hit 146.66666 141 126.666664 27 101 tab Model%20servers%200
+text 297.51666 147 15 acb2c2ff bold Cameras%200
+hit 273.3333 141 126.666664 27 102 tab Cameras%200
+text 432.88333 147 15 acb2c2ff bold Media%200
+hit 400 141 126.666664 27 103 tab Media%200
+text 550.85 147 15 acb2c2ff bold Devices%200
+hit 526.6666 141 126.666664 27 104 tab Devices%200
+text 686.2167 147 15 acb2c2ff bold Risks%200
+hit 653.3333 141 126.666664 27 105 tab Risks%200
+text 301.4 303.325 17 eaedf4ff bold Nothing%20scanned%20yet.
+text 257.55 332.27502 14 acb2c2ff regular Press%20Scan%20to%20scan%20the%20local%20network.
+hit 175 303.325 450 47.850006 0 text Nothing%20scanned%20yet.
+path - 9ea5b7ff 3 M386:271.325;L386:263.325;L394:263.325
+path - 9ea5b7ff 3 M406:263.325;L414:263.325;L414:271.325
+path - 9ea5b7ff 3 M414:283.325;L414:291.325;L406:291.325
+path - 9ea5b7ff 3 M394:291.325;L386:291.325;L386:283.325
+path - 9ea5b7ff 3 M386:277.325;L414:277.325
+rrect 20 440.5 75.5 31.499998 8 1c1f28ff
+text 36 448.75 15 eaedf4ff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close

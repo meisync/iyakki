@@ -1,0 +1,20 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha fda8c70c97cc730d; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-ROUTER-14
+targets: qemu
+profile: ram
+feature-sha: fda8c70c97cc730d
+doc: Settings, the router page shows the per-run budget (read only)
+clause: 1 Settings, Model router shows the Budget of a run row
+not-covered: the per-day limit
+not-covered: the limit stopping a run in progress
+click-if-button Not now
+key s
+wait app=Settings
+skip-unless-button Model router (experimental)
+click-sidebar Model router (experimental)
+wait app=Settings page="Model router (experimental)"
+shot page
+expect-not-blank
+expect-text Budget of a run
+expect-text tokens
+expect-page Model router (experimental)
