@@ -1,0 +1,18 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha fefb8848a5b208bc; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-DASH-08
+targets: qemu
+profile: ram
+feature-sha: fefb8848a5b208bc
+doc: The DASH tile opens with its Sources toolbar (read only)
+clause: 1 The DASH tile opens and shows the Sources button
+not-covered: the assistant's tools, the compact picture and its token budget
+not-covered: the approval of a change
+click-if-button Not now
+skip-unless-button group Data
+click group Data
+skip-unless-button DASH
+click DASH
+wait app=DASH
+shot page
+expect-not-blank
+expect-text Sources

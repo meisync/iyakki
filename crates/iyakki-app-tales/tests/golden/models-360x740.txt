@@ -1,0 +1,101 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Tales
+hit 12 8 336 22.95 0 text Tales
+rect 12 64.95 67.5 1 3a3f4eff
+rect 12 63.949997 67.5 2 f0c068ff
+text 24 44.95 15 eaedf4ff bold Write
+hit 12 38.95 67.5 27 100 tab Write
+rect 83.5 64.95 84.899994 1 3a3f4eff
+text 95.5 44.95 15 acb2c2ff bold Library
+hit 83.5 38.95 84.899994 27 101 tab Library
+clip 12 73.95 336 654.05
+text 12 73.95 13 acb2c2ff bold Your%20idea
+rrect 12 95.5 336 114.5 6 11131aff
+outline 12 95.5 336 114.5 6 1 3a3f4eff
+clip 13 96.5 334 112.5
+text 22 105.5 14 9ea5b7ff regular Describe%20the%20story%3A%20who%20is%20in%20it%2C%20where%20it%20happens%2C%20what%20goes%20wrong
+endclip
+hit 12 95.5 336 114.5 280 field Your%20story%20idea
+text 12 218 13 acb2c2ff bold Who%20is%20it%20for
+rrect 12 239.55 336 27 8 1f222bff
+rrect 12 239.55 112 27 8 f0c068ff
+text 50.6 245.55 15 000000ff bold Kids
+hit 12 239.55 112 27 140 tab Kids
+text 158.25 245.55 15 acb2c2ff bold Teens
+hit 124 239.55 112 27 141 tab Teens
+text 265.9 245.55 15 acb2c2ff bold Adults
+hit 236 239.55 112 27 142 tab Adults
+text 12 274.55 13 acb2c2ff bold Kind%20of%20story
+rrect 12 296.1 336 27 8 1f222bff
+rrect 12 325.1 336 27 8 1f222bff
+rrect 12 296.1 112 27 8 f0c068ff
+text 37.550003 302.1 15 000000ff bold Bedtime
+hit 12 296.1 112 27 170 tab Bedtime
+text 140.85 302.1 15 acb2c2ff bold Adventure
+hit 124 296.1 112 27 171 tab Adventure
+text 261.55 302.1 15 acb2c2ff bold Fantasy
+hit 236 296.1 112 27 172 tab Fantasy
+text 41.9 331.10004 15 acb2c2ff bold Sci-fi
+hit 12 325.1 112 27.000015 173 tab Sci-fi
+text 158.25 331.10004 15 acb2c2ff bold Moral
+hit 124 325.1 112 27.000015 174 tab Moral
+text 270.25 331.10004 15 acb2c2ff bold Funny
+hit 236 325.1 112 27.000015 175 tab Funny
+text 12 360.10004 13 acb2c2ff bold Length
+rrect 12 381.65002 336 27 8 1f222bff
+rrect 12 410.65002 336 27 8 1f222bff
+rrect 12 381.65002 168 27 8 f0c068ff
+text 30.75 387.65002 15 000000ff bold Short%20%C2%B7%201-2%20min
+hit 12 381.65002 168 27 200 tab Short%20%C2%B7%201-2%20min
+text 203.1 387.65002 15 acb2c2ff bold Medium%20%C2%B7%205%20min
+hit 180 381.65002 168 27 201 tab Medium%20%C2%B7%205%20min
+text 123.45 416.65002 15 acb2c2ff bold Long%20%C2%B7%2010%20min
+hit 12 410.65002 336 27 202 tab Long%20%C2%B7%2010%20min
+text 12 445.65002 13 acb2c2ff bold Tone
+rrect 12 467.2 336 27 8 1f222bff
+rrect 12 496.2 336 27 8 1f222bff
+rrect 12 467.2 84 27 8 f0c068ff
+text 36.6 473.2 15 000000ff bold Calm
+hit 12 467.2 84 27 230 tab Calm
+text 103.2 473.2 15 acb2c2ff bold Cheerful
+hit 96 467.2 84 27 231 tab Cheerful
+text 204.6 473.2 15 acb2c2ff bold Warm
+hit 180 467.2 84 27 232 tab Warm
+text 271.2 473.2 15 acb2c2ff bold Exciting
+hit 264 467.2 84 27 233 tab Exciting
+text 136.5 502.2 15 acb2c2ff bold Mysterious
+hit 12 496.2 336 27 234 tab Mysterious
+rrect 12 531.2 176.9 24 8 1c1f28ff
+text 26.5 535.7 15 eaedf4ff bold Language%3A%20English
+hit 12 531.2 176.9 24 3 button Language%3A%20English
+rrect 12 563.2 281.3 24 8 1c1f28ff
+text 26.5 567.7 15 eaedf4ff bold Model%3A%20Built-in%20writing%20model
+hit 12 563.2 281.3 24 420 button Model%3A%20Built-in%20writing%20model
+rrect 12 591.2 336 24 8 1c1f28ff
+text 27.75 595.7 15 eaedf4ff bold Keep%20a%20story%20when%20it%20is%20written%3A%20o%E2%80%A6
+hit 12 591.2 336 24 421 button Keep%20a%20story%20when%20it%20is%20written%3A%20off
+rrect 12 619.2 336 24 8 1c1f28ff
+text 27.75 623.7 15 eaedf4ff bold Read%20a%20story%20aloud%20when%20it%20is%20writ%E2%80%A6
+hit 12 619.2 336 24 422 button Read%20a%20story%20aloud%20when%20it%20is%20written%3A%20off
+rrect 12 651.2 133.4 24 8 15171fff
+text 26.5 655.7 15 9ea5b7ff bold Create%20story
+hit 12 651.2 133.4 24 1 button Create%20story
+rrect 149.4 651.2 72.5 24 8 15171fff
+text 163.9 655.7 15 9ea5b7ff bold Clear
+hit 149.4 651.2 72.5 24 2 button Clear
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 260 button Behind%20the%20dialog
+rrect 8 301 344 138 10 0c0e13ff
+text 20 313 20 eaedf4ff bold Writing%20model
+clip 20 346 320 48
+rrect 20 346 320 24 6 2e3446ff
+outline 20 346 320 24 6 2 f0c068ff
+text 28 351 14 eaedf4ff regular Built-in%20writing%20model
+hit 20 346 320 24 268 item Built-in%20writing%20model
+text 28 375 14 eaedf4ff regular A%20coding%20agent%20%28outside%20the%20system%29
+hit 20 370 320 24 269 item A%20coding%20agent%20%28outside%20the%20system%29
+endclip
+text 268.9 406 15 f0c068ff bold Cancel
+hit 250 400 90 27 261 button Cancel

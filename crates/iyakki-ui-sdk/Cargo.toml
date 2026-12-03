@@ -1,0 +1,42 @@
+[package]
+name = "iyakki-ui-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The UI SDK (docs/development/UI-SDK.md): what an app is written against so that it draws on the device, in a window, in a browser tab
+# or in a client. The `Canvas` trait, the display list, size classes, gestures, and the desktop parts (Look, dock, wallpaper, screens,
+# views). Depends on `iyakki-uikit` only (the Look and the pixel canvas); never on the agent, the shell or the core: an SDK app reaches the
+# machine through ports it is handed (the core rule), so the crate has no file, socket or device access of its own.
+
+[dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", optional = true }
+# the editing engine (a text buffer with undo, the highlighter, the line diff and the assistant's edit proposals): plain Rust, no dependencies, no I/O
+iyakki-edit = { path = "../iyakki-edit", optional = true }
+
+# the plain data of the usage chart (ranges, buckets, series): the same types the USAGE tile reads, so the SDK app and the tile share one model.
+# The data module only: no drawing toolkit, no agent (the `ui` feature of the facade is off).
+iyakki-tile-api = { path = "../iyakki-tile-api", default-features = false, optional = true }
+# the thirteen developer tools as plain functions (JSON, Base64, JWT, regex, diff, QR ...): no screen, no file, no socket; shared with the older DEV TOOLS tile
+iyakki-devtools-engine = { path = "../iyakki-devtools-engine", optional = true }
+# the INBOX's notes, tasks and their rules (kinds, priorities, states, snoozing): plain data and pure functions, shared with the older INBOX tile (its store is not used here)
+iyakki-inbox-model = { path = "../iyakki-inbox-model", optional = true }
+# the study plans, quizzes and the scoring rule (data types and pure functions, no I/O): the same types the older LEARN tile reads
+iyakki-study-model = { path = "../iyakki-study-model", optional = true }
+# the LAB's models, requests, bounds and log lines (plain data and pure functions, no I/O): the same types the older LAB tile reads
+iyakki-lab-model = { path = "../iyakki-lab-model", optional = true }
+
+# the TALES story, its options and the library entry (data types and pure functions, no I/O): the same types the older TALES tile reads
+iyakki-story-model = { path = "../iyakki-story-model", optional = true }
+
+# the drive model (disks, partitions, plans, the confirmation rule): plain data and logic with no I/O, shared with the older DISKS tile
+iyakki-disks-model = { path = "../iyakki-disks-model", optional = true }
+
+[features]
+# The pixel side (Look, dock, wallpaper, the host, the raster canvas, the input session). Off, the crate is the display list alone
+# (canvas, geometry, list, events, size classes, gestures): what the client WASM engine links (F-SDK-22), with no fonts or rasteriser.
+default = ["uikit"]
+uikit = ["dep:iyakki-uikit", "dep:iyakki-edit", "dep:iyakki-tile-api", "dep:iyakki-devtools-engine", "dep:iyakki-study-model", "dep:iyakki-lab-model", "dep:iyakki-disks-model", "dep:iyakki-inbox-model", "dep:iyakki-story-model"]
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

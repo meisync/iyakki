@@ -1,0 +1,145 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Store
+hit 28 8 1224 22.95 0 text Store
+rrect 28 38.95 1224 27 8 1f222bff
+text 115.600006 44.95 15 acb2c2ff bold Discover
+hit 28 38.95 244.8 27 160 tab Discover
+text 356.05 44.95 15 acb2c2ff bold Installed
+hit 272.8 38.95 244.8 27 161 tab Installed
+text 596.5 44.95 15 acb2c2ff bold Publishers
+hit 517.6 38.95 244.8 27 162 tab Publishers
+text 850 44.95 15 acb2c2ff bold Settings
+hit 762.4 38.95 244.8 27 163 tab Settings
+rrect 1007.2 38.95 244.8 27 8 7ca4f6ff
+text 1107.85 44.95 15 000000ff bold Setup
+hit 1007.2 38.95 244.8 27 164 tab Setup
+rrect 28 73.95 1224 27 8 1f222bff
+rrect 28 73.95 408 27 8 7ca4f6ff
+text 197.2 79.95 15 000000ff bold Software
+hit 28 73.95 408 27 200 tab Software
+text 605.2 79.95 15 acb2c2ff bold Hardware
+hit 436 73.95 408 27 201 tab Hardware
+text 1013.2 79.95 15 acb2c2ff bold Services
+hit 844 73.95 408 27 202 tab Services
+rrect 28 108.95 1224 38.9 6 11131aff
+outline 28 108.95 1224 38.9 6 1 3a3f4eff
+clip 29 109.95 1222 36.9
+text 38 118.95 14 9ea5b7ff regular Type%20to%20narrow%3A%20a%20name%2C%20what%20it%20does%2C%20a%20section
+endclip
+hit 28 108.95 1224 38.9 2140 field Search%20the%20cards
+clip 28 155.85 1224 536.14996
+text 28 155.85 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+rrect 28 179.40001 263.9 24 8 1c1f28ff
+text 42.5 183.90001 15 eaedf4ff bold Install%20all%20recommended%20%281%29
+hit 28 179.40001 263.9 24.000002 2120 button Install%20all%20recommended%20%281%29
+text 28 211.40001 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for%20models
+text 28 234.95001 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has%20no%20graphics%20card%20for%20it.%20An%20administrator%20can%20switch%20on%20Show%20all%20AI%20tools.
+rrect 28 258.5 176.9 24 8 1c1f28ff
+text 42.5 263 15 eaedf4ff bold Show%20all%20AI%20tools
+hit 28 258.5 176.9 24 2134 button Show%20all%20AI%20tools
+rrect 28 290.5 107.299995 24 8 1c1f28ff
+text 42.5 295 15 eaedf4ff bold Show%3A%20All
+hit 28 290.5 107.299995 24 2131 button Show%3A%20All
+rrect 139.29999 290.5 133.4 24 8 1c1f28ff
+text 153.79999 295 15 eaedf4ff bold Section%3A%20All
+hit 139.29999 290.5 133.4 24 2132 button Section%3A%20All
+text 28 332.5 12 7ca4f6ff bold RUNTIMES
+rrect 28 350.7 333.5 24 8 1c1f28ff
+text 42.5 355.2 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Runtimes
+hit 28 350.7 333.5 24 2100 button Install%20what%20is%20missing%20in%20Runtimes
+text 28 382.7 14 eaedf4ff bold Python
+rrect 28 408.05 6 6 3 74d6a0ff
+text 42 401.6 14 acb2c2ff regular Installed
+text 28 420.5 13 acb2c2ff regular The%20language%20of%20most%20data%20tools.
+text 28 438.05 13 acb2c2ff regular about%2040%20MB
+rrect 28 461.59998 168.2 24 8 1c1f28ff
+text 42.5 466.09998 15 eaedf4ff bold Reinstall%20Python
+hit 28 461.59998 168.2 24 2000 button Reinstall%20Python
+rrect 200.2 461.59998 150.79999 24 8 1c1f28ff
+text 214.7 466.09998 15 eaedf4ff bold Details%20Python
+hit 200.2 461.59998 150.79999 24 2600 button Details%20Python
+rrect 355 461.59998 176.9 24 8 1c1f28ff
+text 369.5 466.09998 15 eaedf4ff bold Run%20the%20self-test
+hit 355 461.59998 176.9 24 2300 button Run%20the%20self-test
+rrect 535.9 461.59998 142.1 24 8 ff8080ff
+text 550.4 466.09998 15 000000ff bold Remove%20Python
+hit 535.9 461.59998 142.1 24 2200 button Remove%20Python
+text 28 503.59998 12 7ca4f6ff bold CLUSTER
+rrect 28 521.8 324.8 24 8 1c1f28ff
+text 42.5 526.3 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Cluster
+hit 28 521.8 324.8 24 2101 button Install%20what%20is%20missing%20in%20Cluster
+text 28 553.8 14 eaedf4ff bold k3s
+rrect 28 579.15 6 6 3 acb2c2ff
+text 42 572.69995 14 acb2c2ff regular Not%20installed
+text 28 591.6 13 acb2c2ff regular The%20managed%20development%20cluster.
+text 28 609.14996 13 acb2c2ff regular about%2080%20MB
+rrect 28 632.69995 124.7 24 8 1c1f28ff
+text 42.5 637.19995 15 eaedf4ff bold Install%20k3s
+hit 28 632.69995 124.7 24 2001 button Install%20k3s
+rrect 156.7 632.69995 124.7 24 8 1c1f28ff
+text 171.2 637.19995 15 eaedf4ff bold Details%20k3s
+hit 156.7 632.69995 124.7 24 2601 button Details%20k3s
+text 28 674.69995 12 7ca4f6ff bold LOCAL%20MODELS
+rrect 28 692.9 368.3 24 8 1c1f28ff
+text 42.5 697.4 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Local%20models
+text 28 724.9 14 eaedf4ff bold Ollama
+rrect 28 750.25 6 6 3 acb2c2ff
+text 42 743.80005 14 acb2c2ff regular Not%20installed
+text 28 762.7001 13 acb2c2ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 28 780.25 13 acb2c2ff regular Installs%20k3s%20first%20%C2%B7%20Needed%20by%20the%20assistant%27s%20local%20models%20%C2%B7%20about%20900%20MB
+rrect 28 803.80005 150.79999 24 8 1c1f28ff
+text 42.499996 808.30005 15 eaedf4ff bold Install%20Ollama
+rrect 182.79999 803.80005 150.79999 24 8 1c1f28ff
+text 197.29999 808.30005 15 eaedf4ff bold Details%20Ollama
+text 28 845.80005 12 7ca4f6ff bold FIRMWARE
+rrect 28 864 333.5 24 8 1c1f28ff
+text 42.5 868.5 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Firmware
+text 28 896 14 eaedf4ff bold Realtek%20network%20firmware
+rrect 28 921.3501 6 6 3 acb2c2ff
+text 42 914.9 14 acb2c2ff regular Not%20installed
+text 28 933.80005 13 acb2c2ff regular Firmware%20for%20the%20Realtek%20network%20card%20of%20this%20machine.
+text 28 951.3501 13 acb2c2ff regular about%203%20MB
+rrect 28 974.9 272.59998 24 8 1c1f28ff
+text 42.499992 979.4 15 eaedf4ff bold Read%20the%20licence%20and%20install
+rrect 304.59998 974.9 307.4 24 8 1c1f28ff
+text 319.09998 979.4 15 eaedf4ff bold Details%20Realtek%20network%20firmware
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 1400 button Behind%20the%20dialog
+rrect 360 222.025 560 275.95 10 0c0e13ff
+text 372 234.025 20 eaedf4ff bold Realtek%20network%20firmware%3A%20the%20vendor%27s%20licence
+clip 372 267.025 536 185.95001
+text 372 267.025 13 acb2c2ff regular Realtek%20network%20firmware%20is%20made%20by%20Realtek.%20Licence%3A%20Redistributable%20as
+text 372 284.57498 13 acb2c2ff regular is%3B%20no%20changes%2C%20no%20warranty.%20Without%20it%3A%20the%20network%20card%20may%20not%20work.
+text 372 302.125 13 acb2c2ff regular Nothing%20is%20downloaded%20or%20installed%20before%20you%20choose%20I%20accept.
+text 372 325.675 13 eaedf4ff bold The%20licence
+rrect 372 345.225 27 27 8 1c1f28ff
+outline 372 345.225 27 27 8 1 3a3f4eff
+rect 378.75 357.725 13.5 2 eaedf4ff
+hit 372 345.225 27 27 1410 button Previous%20The%20licence
+rrect 881 345.225 27 27 8 1c1f28ff
+outline 881 345.225 27 27 8 1 3a3f4eff
+rect 887.75 357.725 13.5 2 eaedf4ff
+rect 893.5 351.975 2 13.5 eaedf4ff
+hit 881 345.225 27 27 1411 button Next%20The%20licence
+outline 405 345.225 470 27 6 2 7ca4f6ff
+text 578.125 351.225 15 eaedf4ff regular I%20do%20not%20accept
+hit 405 345.225 470 27 1408 button The%20licence%3A%20I%20do%20not%20accept
+text 372 378.225 13 acb2c2ff bold Files%20from%20a%20folder%20or%20stick%20%28empty%3A%20download%20them%29
+rrect 818 397.775 90 27 8 1c1f28ff
+text 836.9 403.775 15 eaedf4ff bold Browse
+hit 818 397.775 90 27 1413 button Browse%20for%20Files%20from%20a%20folder%20or%20stick%20%28empty%3A%20download%20them%29
+rrect 372 397.775 440 27 6 11131aff
+outline 372 397.775 440 27 6 1 3a3f4eff
+clip 380 397.775 424 27
+text 380 403.775 15 eaedf4ff regular ~
+endclip
+hit 372 397.775 440 27 1412 field Files%20from%20a%20folder%20or%20stick%20%28empty%3A%20download%20them%29
+text 372 430.775 12 9ea5b7ff regular %2Fmnt%2Fusb%2Ffirmware
+endclip
+text 740.9 464.975 15 7ca4f6ff bold Cancel
+hit 722 458.975 90 27 1401 button Cancel
+rrect 818 458.975 90 27 8 7ca4f6ff
+text 841.25 464.975 15 000000ff bold Go%20on
+hit 818 458.975 90 27 1402 button Go%20on

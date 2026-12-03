@@ -1,0 +1,21 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 4dd312f7c43f2587; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-INST-22
+targets: qemu
+profile: ram
+feature-sha: 4dd312f7c43f2587
+doc: Store, Setup lists Ollama (read only, nothing is installed)
+clause: 1 Store, Setup lists the item Ollama in the AI and models group
+not-covered: the pod, adding it to Models when it answers and moving a host Ollama in
+click-if-button Not now
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait text="Setup"
+skip-unless-button Setup
+click Setup
+wait text="This machine"
+click AI and models
+shot page
+expect-not-blank
+expect-text Ollama

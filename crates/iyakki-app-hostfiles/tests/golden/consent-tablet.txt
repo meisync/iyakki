@@ -1,0 +1,31 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 300 button Behind%20the%20dialog
+rrect 205 30.300003 390 419.4 10 0c0e13ff
+text 217 42.300003 20 eaedf4ff bold Host%20files%3A%20what%20you%20are
+text 217 69.3 20 eaedf4ff bold allowing
+clip 217 102.3 366 302.4
+text 217 102.3 14 acb2c2ff regular Host%20files%20lets%20IYAKKI%20use%20files%20from%20the
+text 217 121.200005 14 acb2c2ff regular computer%20this%20window%20runs%20on%20%28%2Fhost%29.
+text 217 140.1 14 acb2c2ff regular ~
+text 217 159 14 acb2c2ff regular Import%20copies%20files%20you%20choose%20into%20your
+text 217 177.9 14 acb2c2ff regular account.%20Nothing%20is%20changed%20on%20the%20computer.
+text 217 196.8 14 acb2c2ff regular ~
+text 217 215.70001 14 acb2c2ff regular Share%20a%20folder%20lets%20IYAKKI%20and%20its%20assistant
+text 217 234.6 14 acb2c2ff regular read%20that%20one%20folder%20in%20place%2C%20read-only%20unless
+text 217 253.5 14 acb2c2ff regular you%20turn%20writing%20on.
+text 217 272.4 14 acb2c2ff regular ~
+text 217 291.3 14 acb2c2ff regular Nothing%20else%20of%20the%20computer%20is%20reachable%3A%20not
+text 217 310.19998 14 acb2c2ff regular hidden%20folders%2C%20not%20other%20people%27s%20folders%2C%20not
+text 217 329.09998 14 acb2c2ff regular anything%20you%20did%20not%20choose.
+text 217 347.99997 14 acb2c2ff regular ~
+text 217 366.89996 14 acb2c2ff regular You%20can%20stop%20sharing%20a%20folder%20at%20any%20time%20and
+text 217 385.8 14 acb2c2ff regular access%20ends%20at%20once.
+endclip
+text 286.5 416.7 15 7ca4f6ff bold Cancel
+hit 267.6 410.7 90 27 301 button Cancel
+rrect 363.6 410.7 219.4 27 8 7ca4f6ff
+text 377.6 416.7 15 000000ff bold I%20understand%2C%20continue
+hit 363.6 410.7 219.4 27 302 button I%20understand%2C%20continue
+outline 363.6 410.7 219.4 27 8 2 7ca4f6ff

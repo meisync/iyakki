@@ -1,0 +1,438 @@
+iyakki-display-list 1 1280 900
+clip 0 0 1280 900
+rrect 0 0 480 135 16 e8def8ff
+rrect 8 8 464 103 12 f3edf7ff
+rrect 71.17084 15.338749 28.325 28.325 9.064 6750a4ff
+rrect 71.17084 15.338749 28.325 12.74625 9.064 e8def8ff
+rrect 71.17084 21.00375 28.325 22.660002 9.064 6750a4ff
+text 71.17084 44.66375 12 49454fff regular App
+rrect 225.83751 15.338749 28.325 28.325 9.064 086a84ff
+rrect 225.83751 15.338749 28.325 12.74625 9.064 e8def8ff
+rrect 225.83751 21.00375 28.325 22.660002 9.064 086a84ff
+text 225.83751 44.66375 12 49454fff regular App
+rrect 380.50418 15.338749 28.325 28.325 9.064 1b6b34ff
+rrect 380.50418 15.338749 28.325 12.74625 9.064 e8def8ff
+rrect 380.50418 21.00375 28.325 22.660002 9.064 1b6b34ff
+text 380.50418 44.66375 12 49454fff regular App
+rrect 71.17084 66.83875 28.325 28.325 9.064 8a5a00ff
+rrect 71.17084 66.83875 28.325 12.74625 9.064 e8def8ff
+rrect 71.17084 72.50375 28.325 22.660002 9.064 8a5a00ff
+text 71.17084 96.16376 12 49454fff regular App
+rrect 225.83751 66.83875 28.325 28.325 9.064 a3195eff
+rrect 225.83751 66.83875 28.325 12.74625 9.064 e8def8ff
+rrect 225.83751 72.50375 28.325 22.660002 9.064 a3195eff
+text 225.83751 96.16376 12 49454fff regular App
+rrect 380.50418 66.83875 28.325 28.325 9.064 b3261eff
+rrect 380.50418 66.83875 28.325 12.74625 9.064 e8def8ff
+rrect 380.50418 72.50375 28.325 22.660002 9.064 b3261eff
+text 380.50418 96.16376 12 49454fff regular App
+rrect 120 121 240 12 8 ece6f0ff
+outline 120 121 240 12 8 1 cac4d0ff
+rrect 123.6 123.4 7.2000003 7.2000003 2.16 6750a4ff
+rrect 126.479996 131.6 1.44 1.44 0.72 6750a4ff
+rrect 133.68 123.4 7.2000003 7.2000003 2.16 086a84ff
+rrect 143.76 123.4 7.2000003 7.2000003 2.16 1b6b34ff
+rrect 153.84 123.4 7.2000003 7.2000003 2.16 8a5a00ff
+hit 0 0 480 135 0 image Preview%3A%20squircle%20icons%2C%20gradient%20style%2C%20launcher%20paged%2C%20dock%20bottom
+text 0 143 17 1d1b20ff bold Background
+rect 0 169.45 1280 0.5 cac4d0ff
+hit 0 143 1280 26.95 0 text Background
+rrect 2 175.95 178.85715 33.6 12 e8def8ff
+outline 2 175.95 178.85715 33.6 12 2 6750a4ff
+text 10 185.75 14 1d1b20ff regular Theme%20default
+hit 2 175.95 178.85715 33.6 3700 button Wallpaper%20Theme%20default
+rrect 184.85715 175.95 178.85715 33.6 12 f3edf7ff
+text 192.85715 185.75 14 1d1b20ff regular Plain
+hit 184.85715 175.95 178.85715 33.6 3701 button Wallpaper%20Plain
+rrect 367.7143 175.95 178.85715 33.6 12 f3edf7ff
+text 375.7143 185.75 14 1d1b20ff regular Daylight
+hit 367.7143 175.95 178.85715 33.6 3702 button Wallpaper%20Daylight
+rrect 550.5714 175.95 178.85715 33.6 12 f3edf7ff
+text 558.5714 185.75 14 1d1b20ff regular Dusk
+hit 550.5714 175.95 178.85715 33.6 3703 button Wallpaper%20Dusk
+rrect 733.4286 175.95 178.85715 33.6 12 f3edf7ff
+text 741.4286 185.75 14 1d1b20ff regular Meadow
+hit 733.4286 175.95 178.85715 33.6 3704 button Wallpaper%20Meadow
+rrect 916.28577 175.95 178.85715 33.6 12 f3edf7ff
+text 924.28577 185.75 14 1d1b20ff regular Slate
+hit 916.28577 175.95 178.85715 33.6 3705 button Wallpaper%20Slate
+rrect 1099.1428 175.95 178.85715 33.6 12 f3edf7ff
+text 1107.1428 185.75 14 1d1b20ff regular Pick%20an%20image
+hit 1099.1428 175.95 178.85715 33.6 3706 button Wallpaper%20Pick%20an%20image
+text 0 217.54999 14 49454fff regular Pinned%20apps%3A%203%20in%20the%20dock%20%28Chat%2C%20Browser%2C%20IDE%29
+hit 0 217.54999 1280 18.9 0 text Pinned%20apps%3A%203%20in%20the%20dock%20%28Chat%2C%20Browser%2C%20IDE%29
+text 0 236.44998 14 49454fff regular Skin%20file%3A%20no%20skin%20file%20%28the%20Look%20you%20chose%20draws%20alone%29
+hit 0 236.44998 1280 18.9 0 text Skin%20file%3A%20no%20skin%20file%20%28the%20Look%20you%20chose%20draws%20alone%29
+text 0 263.34998 17 1d1b20ff bold Look
+rect 0 289.8 1280 0.5 cac4d0ff
+hit 0 263.34998 1280 26.95 0 text Look
+rrect 0 296.3 637 156.35 12 f3edf7ff
+text 8 302.3 15 1d1b20ff bold Look
+text 8 322.55 13 49454fff regular Default%2C%20Compact%2C%20Classic%20and%20your%20own%20files%3B%20choosing%20one%20also%20takes%20its%20generated
+text 8 340.09998 13 49454fff regular background%2C%20unless%20you%20chose%20your%20own.
+rrect 8 361.65 621 27 12 f3edf7ff
+outline 14 367.65 15 15 7.5 0.5 6750a4ff
+rrect 18.2 371.85 6.6000004 6.6000004 7.5 6750a4ff
+text 37 367.65 15 1d1b20ff regular Default
+hit 8 361.65 621 27 203 button Look%3A%20Default
+rrect 8 390.65 621 27 12 f3edf7ff
+outline 14 396.65 15 15 7.5 0.5 49454fff
+text 37 396.65 15 1d1b20ff regular Compact
+hit 8 390.65 621 27 204 button Look%3A%20Compact
+rrect 8 419.65 621 27 12 f3edf7ff
+outline 14 425.65 15 15 7.5 0.5 49454fff
+text 37 425.65 15 1d1b20ff regular Classic
+hit 8 419.65 621 27 205 button Look%3A%20Classic
+text 0 460.65 17 1d1b20ff bold Type
+rect 0 487.1 1280 0.5 cac4d0ff
+hit 0 460.65 1280 26.95 0 text Type
+rrect 0 493.6 637 109.8 12 f3edf7ff
+text 8 499.6 15 1d1b20ff bold Text%20font
+text 8 519.85 13 49454fff regular DejaVu%20Sans%20or%20Liberation%20Sans%20for%20the%20interface%3B%20the%20size%20stays%20as%20you%20chose%20it.
+rrect 8 541.4 621 27 12 f3edf7ff
+outline 14 547.4 15 15 7.5 0.5 6750a4ff
+rrect 18.2 551.60004 6.6000004 6.6000004 7.5 6750a4ff
+text 37 547.4 15 1d1b20ff regular DejaVu%20Sans%20%28Bitstream%20Vera%29
+hit 8 541.4 621 27 219 button Text%20font%3A%20DejaVu%20Sans%20%28Bitstream%20Vera%29
+rrect 8 570.4 621 27 12 f3edf7ff
+outline 14 576.4 15 15 7.5 0.5 49454fff
+text 37 576.4 15 1d1b20ff regular Liberation%20Sans%20%28SIL%20OFL%29
+hit 8 570.4 621 27 220 button Text%20font%3A%20Liberation%20Sans%20%28SIL%20OFL%29
+rrect 643 493.6 637 109.8 12 f3edf7ff
+text 651 499.6 15 1d1b20ff bold Code%20font
+text 651 519.85 13 49454fff regular DejaVu%20Sans%20Mono%20or%20Liberation%20Mono%20for%20code%20and%20fixed-width%20text.
+rrect 651 541.4 621 27 12 f3edf7ff
+outline 657 547.4 15 15 7.5 0.5 6750a4ff
+rrect 661.2 551.60004 6.6000004 6.6000004 7.5 6750a4ff
+text 680 547.4 15 1d1b20ff regular DejaVu%20Sans%20Mono%20%28Bitstream%20Vera%29
+hit 651 541.4 621 27 235 button Code%20font%3A%20DejaVu%20Sans%20Mono%20%28Bitstream%20Vera%29
+rrect 651 570.4 621 27 12 f3edf7ff
+outline 657 576.4 15 15 7.5 0.5 49454fff
+text 680 576.4 15 1d1b20ff regular Liberation%20Mono%20%28SIL%20OFL%29
+hit 651 570.4 621 27 236 button Code%20font%3A%20Liberation%20Mono%20%28SIL%20OFL%29
+rrect 0 609.4 637 138.8 12 f3edf7ff
+text 8 615.4 15 1d1b20ff bold Line%20height
+text 8 635.65 13 49454fff regular Tight%2C%20normal%20or%20loose%3B%20apps%20made%20with%20the%20UI%20SDK%20follow%20it.
+rrect 8 657.2 621 27 12 f3edf7ff
+outline 14 663.2 15 15 7.5 0.5 49454fff
+text 37 663.2 15 1d1b20ff regular tight
+hit 8 657.2 621 27 251 button Line%20height%3A%20tight
+rrect 8 686.2 621 27 12 f3edf7ff
+outline 14 692.2 15 15 7.5 0.5 6750a4ff
+rrect 18.2 696.4 6.6000004 6.6000004 7.5 6750a4ff
+text 37 692.2 15 1d1b20ff regular normal
+hit 8 686.2 621 27 252 button Line%20height%3A%20normal
+rrect 8 715.2 621 27 12 f3edf7ff
+outline 14 721.2 15 15 7.5 0.5 49454fff
+text 37 721.2 15 1d1b20ff regular loose
+hit 8 715.2 621 27 253 button Line%20height%3A%20loose
+rrect 643 609.4 637 138.8 12 f3edf7ff
+text 651 615.4 15 1d1b20ff bold Letter%20spacing
+text 651 635.65 13 49454fff regular Normal%2C%20wide%20or%20wider.
+rrect 651 657.2 621 27 12 f3edf7ff
+outline 657 663.2 15 15 7.5 0.5 6750a4ff
+rrect 661.2 667.4 6.6000004 6.6000004 7.5 6750a4ff
+text 680 663.2 15 1d1b20ff regular normal
+hit 651 657.2 621 27 267 button Letter%20spacing%3A%20normal
+rrect 651 686.2 621 27 12 f3edf7ff
+outline 657 692.2 15 15 7.5 0.5 49454fff
+text 680 692.2 15 1d1b20ff regular wide
+hit 651 686.2 621 27 268 button Letter%20spacing%3A%20wide
+rrect 651 715.2 621 27 12 f3edf7ff
+outline 657 721.2 15 15 7.5 0.5 49454fff
+text 680 721.2 15 1d1b20ff regular wider
+hit 651 715.2 621 27 269 button Letter%20spacing%3A%20wider
+rrect 0 754.2 637 49.800003 12 f3edf7ff
+text 8 760.2 15 1d1b20ff bold Tabular%20figures
+text 8 780.45 13 49454fff regular Digits%20of%20one%20width%2C%20for%20columns%20of%20numbers.
+rrect 587 768.60004 42 21 10.5 e6e0e9ff
+outline 587 768.60004 42 21 10.5 1 49454fff
+rrect 593.6 775.2 7.8 7.8 3.9 49454fff
+hit 0 754.2 637 49.800003 280 button Tabular%20figures
+text 0 812 17 1d1b20ff bold Icons
+rect 0 838.45 1280 0.5 cac4d0ff
+hit 0 812 1280 26.95 0 text Icons
+rrect 0 844.95 637 196.8 12 f3edf7ff
+text 8 850.95 15 1d1b20ff bold Icon%20style
+text 8 871.2 13 49454fff regular Gradient%2C%20flat%2C%20outline%2C%20glass%20or%203d.
+rrect 8 892.75 621 27 12 f3edf7ff
+outline 14 898.75 15 15 7.5 0.5 6750a4ff
+rrect 18.2 902.95 6.6000004 6.6000004 7.5 6750a4ff
+text 37 898.75 15 1d1b20ff regular gradient
+hit 8 892.75 621 27 299 button Icon%20style%3A%20gradient
+rrect 8 921.75 621 27 12 f3edf7ff
+outline 14 927.75 15 15 7.5 0.5 49454fff
+text 37 927.75 15 1d1b20ff regular flat
+hit 8 921.75 621 27 300 button Icon%20style%3A%20flat
+rrect 8 950.75 621 27 12 f3edf7ff
+outline 14 956.75 15 15 7.5 0.5 49454fff
+text 37 956.75 15 1d1b20ff regular outline
+hit 8 950.75 621 27 301 button Icon%20style%3A%20outline
+rrect 8 979.75 621 27 12 f3edf7ff
+outline 14 985.75 15 15 7.5 0.5 49454fff
+text 37 985.75 15 1d1b20ff regular glass
+hit 8 979.75 621 27 302 button Icon%20style%3A%20glass
+rrect 8 1008.75 621 27 12 f3edf7ff
+outline 14 1014.75 15 15 7.5 0.5 49454fff
+text 37 1014.75 15 1d1b20ff regular 3d
+hit 8 1008.75 621 27 303 button Icon%20style%3A%203d
+rrect 643 844.95 637 196.8 12 f3edf7ff
+text 651 850.95 15 1d1b20ff bold Icon%20shape
+text 651 871.2 13 49454fff regular Squircle%2C%20circle%2C%20rounded%20or%20square.
+rrect 651 892.75 621 27 12 f3edf7ff
+outline 657 898.75 15 15 7.5 0.5 6750a4ff
+rrect 661.2 902.95 6.6000004 6.6000004 7.5 6750a4ff
+text 680 898.75 15 1d1b20ff regular squircle
+hit 651 892.75 621 27 315 button Icon%20shape%3A%20squircle
+rrect 651 921.75 621 27 12 f3edf7ff
+outline 657 927.75 15 15 7.5 0.5 49454fff
+text 680 927.75 15 1d1b20ff regular circle
+hit 651 921.75 621 27 316 button Icon%20shape%3A%20circle
+rrect 651 950.75 621 27 12 f3edf7ff
+outline 657 956.75 15 15 7.5 0.5 49454fff
+text 680 956.75 15 1d1b20ff regular rounded
+hit 651 950.75 621 27 317 button Icon%20shape%3A%20rounded
+rrect 651 979.75 621 27 12 f3edf7ff
+outline 657 985.75 15 15 7.5 0.5 49454fff
+text 680 985.75 15 1d1b20ff regular square
+hit 651 979.75 621 27 318 button Icon%20shape%3A%20square
+rrect 0 1047.75 637 138.8 12 f3edf7ff
+text 8 1053.75 15 1d1b20ff bold Icon%20size
+text 8 1074 13 49454fff regular S%2C%20M%20or%20L.
+rrect 8 1095.55 621 27 12 f3edf7ff
+outline 14 1101.55 15 15 7.5 0.5 49454fff
+text 37 1101.55 15 1d1b20ff regular S
+hit 8 1095.55 621 27 331 button Icon%20size%3A%20S
+rrect 8 1124.55 621 27 12 f3edf7ff
+outline 14 1130.55 15 15 7.5 0.5 6750a4ff
+rrect 18.2 1134.75 6.6000004 6.6000004 7.5 6750a4ff
+text 37 1130.55 15 1d1b20ff regular M
+hit 8 1124.55 621 27 332 button Icon%20size%3A%20M
+rrect 8 1153.55 621 27 12 f3edf7ff
+outline 14 1159.55 15 15 7.5 0.5 49454fff
+text 37 1159.55 15 1d1b20ff regular L
+hit 8 1153.55 621 27 333 button Icon%20size%3A%20L
+rrect 643 1047.75 637 138.8 12 f3edf7ff
+text 651 1098.25 15 1d1b20ff bold Names%20under%20icons
+text 651 1118.5 13 49454fff regular The%20app%20name%20and%20its%20line.
+rrect 1230 1106.65 42 21 10.5 6750a4ff
+rrect 1255 1110.65 13 13 6.5 ffffffff
+line 1258.51 1117.41 1260.72 1119.62 0.5 6750a4ff
+line 1260.72 1119.62 1264.62 1114.9401 0.5 6750a4ff
+hit 643 1047.75 637 138.8 344 button Names%20under%20icons
+text 0 1194.55 17 1d1b20ff bold Launcher
+rect 0 1221 1280 0.5 cac4d0ff
+hit 0 1194.55 1280 26.95 0 text Launcher
+rrect 0 1227.5 637 254.8 12 f3edf7ff
+text 8 1233.5 15 1d1b20ff bold Launcher
+text 8 1253.75 13 49454fff regular Paged%2C%20grid%20or%20list.
+rrect 8 1275.3 621 27 12 f3edf7ff
+outline 14 1281.3 15 15 7.5 0.5 6750a4ff
+rrect 18.2 1285.5 6.6000004 6.6000004 7.5 6750a4ff
+text 37 1281.3 15 1d1b20ff regular paged
+hit 8 1275.3 621 27 363 button Launcher%3A%20paged
+rrect 8 1304.3 621 27 12 f3edf7ff
+outline 14 1310.3 15 15 7.5 0.5 49454fff
+text 37 1310.3 15 1d1b20ff regular grid
+hit 8 1304.3 621 27 364 button Launcher%3A%20grid
+rrect 8 1333.3 621 27 12 f3edf7ff
+outline 14 1339.3 15 15 7.5 0.5 49454fff
+text 37 1339.3 15 1d1b20ff regular list
+hit 8 1333.3 621 27 365 button Launcher%3A%20list
+rrect 643 1227.5 637 254.8 12 f3edf7ff
+text 651 1233.5 15 1d1b20ff bold Columns
+text 651 1253.75 13 49454fff regular Automatic%2C%20or%203%20to%208%20across.
+rrect 651 1275.3 621 27 12 f3edf7ff
+outline 657 1281.3 15 15 7.5 0.5 6750a4ff
+rrect 661.2 1285.5 6.6000004 6.6000004 7.5 6750a4ff
+text 680 1281.3 15 1d1b20ff regular automatic
+hit 651 1275.3 621 27 379 button Columns%3A%20automatic
+rrect 651 1304.3 621 27 12 f3edf7ff
+outline 657 1310.3 15 15 7.5 0.5 49454fff
+text 680 1310.3 15 1d1b20ff regular 3
+hit 651 1304.3 621 27 380 button Columns%3A%203
+rrect 651 1333.3 621 27 12 f3edf7ff
+outline 657 1339.3 15 15 7.5 0.5 49454fff
+text 680 1339.3 15 1d1b20ff regular 4
+hit 651 1333.3 621 27 381 button Columns%3A%204
+rrect 651 1362.3 621 27 12 f3edf7ff
+outline 657 1368.3 15 15 7.5 0.5 49454fff
+text 680 1368.3 15 1d1b20ff regular 5
+hit 651 1362.3 621 27 382 button Columns%3A%205
+rrect 651 1391.3 621 27 12 f3edf7ff
+outline 657 1397.3 15 15 7.5 0.5 49454fff
+text 680 1397.3 15 1d1b20ff regular 6
+hit 651 1391.3 621 27 383 button Columns%3A%206
+rrect 651 1420.3 621 27 12 f3edf7ff
+outline 657 1426.3 15 15 7.5 0.5 49454fff
+text 680 1426.3 15 1d1b20ff regular 7
+hit 651 1420.3 621 27 384 button Columns%3A%207
+rrect 651 1449.3 621 27 12 f3edf7ff
+outline 657 1455.3 15 15 7.5 0.5 49454fff
+text 680 1455.3 15 1d1b20ff regular 8
+hit 651 1449.3 621 27 385 button Columns%3A%208
+rrect 0 1488.3 637 138.8 12 f3edf7ff
+text 8 1494.3 15 1d1b20ff bold Spacing
+text 8 1514.55 13 49454fff regular Compact%2C%20comfortable%20or%20roomy.
+rrect 8 1536.1001 621 27 12 f3edf7ff
+outline 14 1542.1001 15 15 7.5 0.5 49454fff
+text 37 1542.1001 15 1d1b20ff regular compact
+hit 8 1536.1001 621 27 395 button Spacing%3A%20compact
+rrect 8 1565.1001 621 27 12 f3edf7ff
+outline 14 1571.1001 15 15 7.5 0.5 6750a4ff
+rrect 18.2 1575.3 6.6000004 6.6000004 7.5 6750a4ff
+text 37 1571.1001 15 1d1b20ff regular comfortable
+hit 8 1565.1001 621 27 396 button Spacing%3A%20comfortable
+rrect 8 1594.1001 621 27 12 f3edf7ff
+outline 14 1600.1001 15 15 7.5 0.5 49454fff
+text 37 1600.1001 15 1d1b20ff regular roomy
+hit 8 1594.1001 621 27 397 button Spacing%3A%20roomy
+text 0 1635.1001 17 1d1b20ff bold Dock
+rect 0 1661.55 1280 0.5 cac4d0ff
+hit 0 1635.1001 1280 26.95 0 text Dock
+rrect 0 1668.05 637 167.8 12 f3edf7ff
+text 8 1674.05 15 1d1b20ff bold Dock
+text 8 1694.3 13 49454fff regular Bottom%2C%20left%2C%20right%20or%20off.
+rrect 8 1715.8501 621 27 12 f3edf7ff
+outline 14 1721.8501 15 15 7.5 0.5 6750a4ff
+rrect 18.2 1726.05 6.6000004 6.6000004 7.5 6750a4ff
+text 37 1721.8501 15 1d1b20ff regular bottom
+hit 8 1715.8501 621 27 411 button Dock%3A%20bottom
+rrect 8 1744.8501 621 27 12 f3edf7ff
+outline 14 1750.8501 15 15 7.5 0.5 49454fff
+text 37 1750.8501 15 1d1b20ff regular left
+hit 8 1744.8501 621 27 412 button Dock%3A%20left
+rrect 8 1773.8501 621 27 12 f3edf7ff
+outline 14 1779.8501 15 15 7.5 0.5 49454fff
+text 37 1779.8501 15 1d1b20ff regular right
+hit 8 1773.8501 621 27 413 button Dock%3A%20right
+rrect 8 1802.8501 621 27 12 f3edf7ff
+outline 14 1808.8501 15 15 7.5 0.5 49454fff
+text 37 1808.8501 15 1d1b20ff regular off
+hit 8 1802.8501 621 27 414 button Dock%3A%20off
+rrect 643 1668.05 637 167.8 12 f3edf7ff
+text 651 1733.05 15 1d1b20ff bold Dot%20under%20running%20apps
+text 651 1753.3 13 49454fff regular In%20the%20dock.
+rrect 1230 1741.4501 42 21 10.5 6750a4ff
+rrect 1255 1745.4501 13 13 6.5 ffffffff
+line 1258.51 1752.2101 1260.72 1754.42 0.5 6750a4ff
+line 1260.72 1754.42 1264.62 1749.7401 0.5 6750a4ff
+hit 643 1668.05 637 167.8 424 button Dot%20under%20running%20apps
+text 0 1843.8501 17 1d1b20ff bold Top%20bar
+rect 0 1870.3 1280 0.5 cac4d0ff
+hit 0 1843.8501 1280 26.95 0 text Top%20bar
+rrect 0 1876.8 637 49.800003 12 f3edf7ff
+text 8 1882.8 15 1d1b20ff bold Clock%20in%20the%20top%20bar
+text 8 1903.05 13 49454fff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your%20account%20and%20power%20always%20stay.
+rrect 587 1891.2001 42 21 10.5 6750a4ff
+rrect 612 1895.2001 13 13 6.5 ffffffff
+line 615.51 1901.9601 617.72 1904.17 0.5 6750a4ff
+line 617.72 1904.17 621.62 1899.4901 0.5 6750a4ff
+hit 0 1876.8 637 49.800003 440 button Clock%20in%20the%20top%20bar
+rrect 643 1876.8 637 49.800003 12 f3edf7ff
+text 651 1882.8 15 1d1b20ff bold Battery%20in%20the%20top%20bar
+text 651 1903.05 13 49454fff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your%20account%20and%20power%20always%20stay.
+rrect 1230 1891.2001 42 21 10.5 6750a4ff
+rrect 1255 1895.2001 13 13 6.5 ffffffff
+line 1258.51 1901.9601 1260.72 1904.17 0.5 6750a4ff
+line 1260.72 1904.17 1264.62 1899.4901 0.5 6750a4ff
+hit 643 1876.8 637 49.800003 456 button Battery%20in%20the%20top%20bar
+rrect 0 1932.6001 637 49.800003 12 f3edf7ff
+text 8 1938.6001 15 1d1b20ff bold Network%20in%20the%20top%20bar
+text 8 1958.8501 13 49454fff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your%20account%20and%20power%20always%20stay.
+rrect 587 1947.0001 42 21 10.5 6750a4ff
+rrect 612 1951.0001 13 13 6.5 ffffffff
+line 615.51 1957.7601 617.72 1959.9701 0.5 6750a4ff
+line 617.72 1959.9701 621.62 1955.2902 0.5 6750a4ff
+hit 0 1932.6001 637 49.800003 472 button Network%20in%20the%20top%20bar
+rrect 643 1932.6001 637 49.800003 12 f3edf7ff
+text 651 1938.6001 15 1d1b20ff bold Volume%20in%20the%20top%20bar
+text 651 1958.8501 13 49454fff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your%20account%20and%20power%20always%20stay.
+rrect 1230 1947.0001 42 21 10.5 6750a4ff
+rrect 1255 1951.0001 13 13 6.5 ffffffff
+line 1258.51 1957.7601 1260.72 1959.9701 0.5 6750a4ff
+line 1260.72 1959.9701 1264.62 1955.2902 0.5 6750a4ff
+hit 643 1932.6001 637 49.800003 488 button Volume%20in%20the%20top%20bar
+rrect 0 1988.4001 637 49.800003 12 f3edf7ff
+text 8 1994.4001 15 1d1b20ff bold Apps%20button%20in%20the%20top%20bar
+text 8 2014.6501 13 49454fff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your%20account%20and%20power%20always%20stay.
+rrect 587 2002.8002 42 21 10.5 6750a4ff
+rrect 612 2006.8002 13 13 6.5 ffffffff
+line 615.51 2013.5602 617.72 2015.7701 0.5 6750a4ff
+line 617.72 2015.7701 621.62 2011.0902 0.5 6750a4ff
+hit 0 1988.4001 637 49.800003 504 button Apps%20button%20in%20the%20top%20bar
+text 0 2046.2002 17 1d1b20ff bold Experimental%20versions%20on%20the%20UI%20SDK
+rect 0 2072.6501 1280 0.5 cac4d0ff
+hit 0 2046.2002 1280 26.95 0 text Experimental%20versions%20on%20the%20UI%20SDK
+rrect 0 2079.1501 637 67.350006 12 f3edf7ff
+text 8 2085.1501 15 1d1b20ff bold Use%20the%20new%20screens%20everywhere%20%28experimental%29
+text 8 2105.4001 13 49454fff regular Every%20app%20with%20a%20version%20on%20the%20UI%20SDK%20opens%20it%20at%20once%3B%20each%20app%20can%20still%20be
+text 8 2122.9502 13 49454fff regular switched%20back%20on%20its%20own%20row.
+rrect 587 2102.3252 42 21 10.5 e6e0e9ff
+outline 587 2102.3252 42 21 10.5 1 49454fff
+rrect 593.6 2108.9253 7.8 7.8 3.9 49454fff
+hit 0 2079.1501 637 67.350006 520 button Use%20the%20new%20screens%20everywhere%20%28experimental%29
+rrect 643 2079.1501 637 67.350006 12 f3edf7ff
+text 651 2085.1501 15 1d1b20ff bold EDIT%20version%20%28experimental%29
+text 651 2105.4001 13 49454fff regular The%20editor%20written%20on%20the%20UI%20SDK%3A%20pinch%20changes%20the%20text%20size%3B%20the%20usual%20one
+text 651 2122.9502 13 49454fff regular stays.
+rrect 1230 2102.3252 42 21 10.5 e6e0e9ff
+outline 1230 2102.3252 42 21 10.5 1 49454fff
+rrect 1236.6 2108.9253 7.8 7.8 3.9 49454fff
+hit 643 2079.1501 637 67.350006 536 button EDIT%20version%20%28experimental%29
+rrect 0 2152.5002 637 67.350006 12 f3edf7ff
+text 8 2158.5002 15 1d1b20ff bold CLI%20version%20%28experimental%29
+text 8 2178.7502 13 49454fff regular The%20command%20line%20written%20on%20the%20UI%20SDK%2C%20with%20the%20whole-session%20terminal%3B%20the
+text 8 2196.3003 13 49454fff regular usual%20one%20stays.
+rrect 587 2175.6753 42 21 10.5 e6e0e9ff
+outline 587 2175.6753 42 21 10.5 1 49454fff
+rrect 593.6 2182.2754 7.8 7.8 3.9 49454fff
+hit 0 2152.5002 637 67.350006 552 button CLI%20version%20%28experimental%29
+rrect 643 2152.5002 637 67.350006 12 f3edf7ff
+text 651 2167.2751 15 1d1b20ff bold CALENDAR%20version%20%28experimental%29
+text 651 2187.5251 13 49454fff regular The%20calendar%20written%20on%20the%20UI%20SDK%3B%20the%20usual%20one%20stays.
+rrect 1230 2175.6753 42 21 10.5 e6e0e9ff
+outline 1230 2175.6753 42 21 10.5 1 49454fff
+rrect 1236.6 2182.2754 7.8 7.8 3.9 49454fff
+hit 643 2152.5002 637 67.350006 568 button CALENDAR%20version%20%28experimental%29
+rrect 0 2225.8503 637 67.350006 12 f3edf7ff
+text 8 2231.8503 15 1d1b20ff bold RADIO%20version%20%28experimental%29
+text 8 2252.1003 13 49454fff regular The%20radio%20written%20on%20the%20UI%20SDK%2C%20stations%20in%20a%20searchable%20list%3B%20the%20usual%20one
+text 8 2269.6504 13 49454fff regular stays.
+rrect 587 2249.0254 42 21 10.5 e6e0e9ff
+outline 587 2249.0254 42 21 10.5 1 49454fff
+rrect 593.6 2255.6255 7.8 7.8 3.9 49454fff
+hit 0 2225.8503 637 67.350006 584 button RADIO%20version%20%28experimental%29
+rrect 643 2225.8503 637 67.350006 12 f3edf7ff
+text 651 2231.8503 15 1d1b20ff bold RUNS%20version%20%28experimental%29
+text 651 2252.1003 13 49454fff regular The%20small%20runs%20screen%20written%20on%20the%20UI%20SDK%20%28not%20the%20full%20timeline%29%3B%20the%20usual
+text 651 2269.6504 13 49454fff regular one%20stays.
+rrect 1230 2249.0254 42 21 10.5 e6e0e9ff
+outline 1230 2249.0254 42 21 10.5 1 49454fff
+rrect 1236.6 2255.6255 7.8 7.8 3.9 49454fff
+hit 643 2225.8503 637 67.350006 600 button RUNS%20version%20%28experimental%29
+rrect 0 2299.2004 637 67.350006 12 f3edf7ff
+text 8 2305.2004 15 1d1b20ff bold CHAT%20version%20%28experimental%29
+text 8 2325.4504 13 49454fff regular The%20small%20chat%20written%20on%20the%20UI%20SDK%20%28not%20the%20full%20chat%20screen%29%3B%20the%20usual%20one
+text 8 2343.0005 13 49454fff regular stays.
+rrect 587 2322.3755 42 21 10.5 e6e0e9ff
+outline 587 2322.3755 42 21 10.5 1 49454fff
+rrect 593.6 2328.9756 7.8 7.8 3.9 49454fff
+hit 0 2299.2004 637 67.350006 616 button CHAT%20version%20%28experimental%29
+rrect 643 2299.2004 637 67.350006 12 f3edf7ff
+text 651 2305.2004 15 1d1b20ff bold RUNS%20full%20screen%20version%20%28experimental%29
+text 651 2325.4504 13 49454fff regular The%20full%20RUNS%20screen%20%28timeline%2C%20integrity%20check%2C%20jobs%29%20written%20on%20the%20UI%20SDK%3B
+text 651 2343.0005 13 49454fff regular the%20usual%20one%20stays.
+rrect 1230 2322.3755 42 21 10.5 e6e0e9ff
+outline 1230 2322.3755 42 21 10.5 1 49454fff
+rrect 1236.6 2328.9756 7.8 7.8 3.9 49454fff
+hit 643 2299.2004 637 67.350006 632 button RUNS%20full%20screen%20version%20%28experimental%29
+text 14 2379.0505 15 6750a4ff bold Pin%20an%20app
+hit 0 2374.5505 115 24 3600 button Pin%20an%20app
+text 135 2379.0505 15 6750a4ff bold Take%20the%20last%20app%20out
+hit 121 2374.5505 210.7 24 3601 button Take%20the%20last%20app%20out
+text 351.7 2379.0505 15 6750a4ff bold Usual%20dock%20apps
+hit 337.7 2374.5505 158.5 24 3602 button Usual%20dock%20apps
+text 0 2406.5505 14 49454fff regular Larger%20text%2C%20reduced%20motion%20and%20High%20contrast%20overrule%20a%20Look%2C%20and%20the%20sign-in%20screen%20is%20always%20the%20default%20Dark%20look.
+hit 0 2406.5505 1280 18.9 0 text Larger%20text%2C%20reduced%20motion%20and%20High%20contrast%20overrule%20a%20Look%2C%20and%20the%20sign-in%20screen%20is%20always%20the%20default%20Dark%20look.
+endclip

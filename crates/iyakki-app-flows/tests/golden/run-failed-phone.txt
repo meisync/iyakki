@@ -1,0 +1,71 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Morning%20report%20%C2%B7%20run2
+rrect 12 35.8 61.239998 21 10.5 ff8080ff
+text 20 39.8 13 000000ff bold failed
+hit 12 35.8 61.239998 21 0 text failed
+text 81.24 37.9 12 acb2c2ff regular v1%20%C2%B7%20manual%20%C2%B7%20started%203m%20ago%20%C2%B7%20took%2012%20s
+rrect 12 64.8 63.8 24 8 1c1f28ff
+text 26.5 69.3 15 eaedf4ff bold Back
+hit 12 64.8 63.8 24 1 button Back
+rrect 79.8 64.8 72.5 24 8 1c1f28ff
+text 94.3 69.3 15 eaedf4ff bold Graph
+hit 79.8 64.8 72.5 24 14 button Graph
+rrect 156.3 64.8 81.2 24 8 1c1f28ff
+text 170.8 69.3 15 eaedf4ff bold Timing
+hit 156.3 64.8 81.2 24 15 button Timing
+rrect 12 92.8 107.299995 24 8 8a80ffff
+text 26.5 97.3 15 000000ff bold Run%20again
+hit 12 92.8 107.299995 24 7 button Run%20again
+rrect 123.299995 92.8 72.5 24 8 1c1f28ff
+text 137.79999 97.3 15 eaedf4ff bold Retry
+hit 123.299995 92.8 72.5 24 8 button Retry
+rrect 199.79999 92.8 98.6 24 8 1c1f28ff
+text 214.29999 97.3 15 eaedf4ff bold Pictures
+hit 199.79999 92.8 98.6 24 31 button Pictures
+rrect 12 120.8 107.299995 24 8 1c1f28ff
+text 26.5 125.3 15 eaedf4ff bold QA%20report
+hit 12 120.8 107.299995 24 32 button QA%20report
+rrect 123.299995 120.8 63.8 24 8 1c1f28ff
+text 137.79999 125.3 15 eaedf4ff bold Skip
+hit 123.299995 120.8 63.8 24 9 button Skip
+rrect 191.1 120.8 142.1 24 8 1c1f28ff
+text 205.6 125.3 15 eaedf4ff bold Run%20from%20here
+hit 191.1 120.8 142.1 24 10 button Run%20from%20here
+rrect 12 148.8 89.899994 24 8 1c1f28ff
+text 26.499998 153.3 15 eaedf4ff bold Refresh
+hit 12 148.8 89.899994 24 2 button Refresh
+text 12 180.8 14 ff8080ff regular Failed%3A%20the%20mail%20server%20did%20not%20answer.%201
+text 12 200.40001 14 ff8080ff regular of%202%20steps%20done
+text 12 224.00002 14 ff8080ff bold Failed%20at%20Ask%20before%20sending
+rrect 12 247.60002 336 192.15999 10 0c0e13ff
+rrect 20 255.60002 320 24 6 11131aff
+outline 20 255.60002 320 24 6 1 3a3f4eff
+text 30 260.10004 15 9ea5b7ff regular Search
+hit 20 255.60002 320 24 1200 field Search
+rrect 20 285.60004 320 24 6 1f222bff
+text 303.4 291.10004 13 9ea5b7ff regular done
+text 50.5 290.10004 15 eaedf4ff regular Read%20the%20calendar
+hit 20 285.60004 320 24 1208 item Read%20the%20calendar
+rrect 20 313.60004 320 24 6 2e3446ff
+outline 20 313.60004 320 24 6 2 8a80ffff
+text 246.2 319.10004 13 9ea5b7ff regular failed%20%C2%B7%203%2F3
+text 50.5 318.10004 15 eaedf4ff regular Ask%20before%20sending
+hit 20 313.60004 320 24 1209 item Ask%20before%20sending
+text 20 417.76 12 9ea5b7ff regular 2%20of%202%20%C2%B7%201%20chosen
+rect 12 473.76 76.2 1 3a3f4eff
+rect 12 472.76 76.2 2 8a80ffff
+text 24 453.76 15 eaedf4ff bold Output
+hit 12 447.76 76.2 27 240 tab Output
+rect 92.2 473.76 67.5 1 3a3f4eff
+text 104.2 453.76 15 acb2c2ff bold Input
+hit 92.2 447.76 67.5 27 241 tab Input
+rect 163.7 473.76 60 1 3a3f4eff
+text 180.65 453.76 15 acb2c2ff bold Log
+hit 163.7 447.76 60 27 242 tab Log
+rect 227.7 473.76 93.6 1 3a3f4eff
+text 239.7 453.76 15 acb2c2ff bold Attempts
+hit 227.7 447.76 93.6 27 243 tab Attempts
+text 12 480.76 12 acb2c2ff bold Ask%20before%20sending%20%C2%B7%20failed
+text 12 501.56 14 eaedf4ff regular error%3A%20the%20mail%20server%20did%20not%20answer
+hit 12 501.56 336 19.6 0 text error%3A%20the%20mail%20server%20did%20not%20answer

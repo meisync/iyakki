@@ -1,0 +1,20 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 300 button Behind%20the%20dialog
+rrect 205 129.6 390 220.8 10 0c0e13ff
+text 217 141.6 20 eaedf4ff bold Bring%20in%20%E2%80%9CAlbum%E2%80%9D%3A%20link%20it%20or
+text 217 168.6 20 eaedf4ff bold copy%20it%3F
+clip 217 201.6 366 37.8
+text 217 201.6 14 acb2c2ff regular 8%20files%20%C2%B7%200%20MB%20%C2%B7%20mostly%20music%2C%20video%20or
+text 217 220.5 14 acb2c2ff regular pictures
+endclip
+text 373.9 317.40002 15 7ca4f6ff bold Cancel
+text 555.2 318.90002 12 acb2c2ff regular Esc
+hit 217 311.40002 366 27 301 button Cancel
+text 330.4 284.40002 15 7ca4f6ff bold Copy%20into%20IYAKKI
+hit 217 278.40002 366 27 302 button Copy%20into%20IYAKKI
+rrect 217 245.40001 366 27 8 7ca4f6ff
+text 273.85 251.40001 15 000000ff bold Link%20read-only%20%20%28recommended%29
+hit 217 245.40001 366 27 303 button Link%20read-only%20%20%28recommended%29
+outline 217 245.40001 366 27 8 2 7ca4f6ff

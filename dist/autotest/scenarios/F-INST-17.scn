@@ -1,0 +1,22 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha b98b46d8fdd791f5; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-INST-17
+targets: qemu
+profile: ram
+feature-sha: b98b46d8fdd791f5
+doc: Store, Setup lists RustFS (read only, nothing is installed)
+clause: 1 Store, Setup lists the item RustFS (object storage, S3, Rust, young) in the Data group
+not-covered: the pod, the S3 endpoint and the install on a cluster
+click-if-button Not now
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait text="Setup"
+skip-unless-button Setup
+click Setup
+wait text="This machine"
+click Data
+scroll down
+shot page
+expect-not-blank
+expect-text RustFS

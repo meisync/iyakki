@@ -1,0 +1,114 @@
+//! The few drawing helpers the pages of the area share: wrapped paragraphs, a tappable paragraph that says whether it is on, a wrapping row of buttons and the
+//! status line. Everything is sized from the skin's tokens and coloured from the theme (no number or colour of its own). A paragraph is a `Text`
+//! hit region, so a screen reader hears it; a tappable one is a button (checked when on).
+
+use iyakki_ui_sdk::canvas::{Canvas, Hit, Role, TextStyle};
+use iyakki_ui_sdk::chatview::wrap;
+use iyakki_ui_sdk::geom::{Color, Rect};
+use iyakki_ui_sdk::size::{Metrics, TypeRole};
+use iyakki_ui_sdk::theme::Theme;
+use iyakki_ui_sdk::tokens::Space;
+use iyakki_ui_sdk::widgets;
+
+/// The theme and the metrics of one frame.
+#[derive(Clone, Copy)]
+pub struct Ink<'a> {
+    pub th: &'a Theme,
+    pub m: &'a Metrics,
+}
+
+/// The colour of a line of words: plain, quiet, a warning, a good or a bad answer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tone {
+    Text,
+    Muted,
+    Warn,
+    Good,
+    Bad,
+}
+
+impl Ink<'_> {
+    pub fn color(&self, t: Tone) -> Color {
+        match t {
+            Tone::Text => self.th.text,
+            Tone::Muted => self.th.muted,
+            Tone::Warn => self.th.amber,
+            Tone::Good => self.th.ok,
+            Tone::Bad => self.th.err,
+        }
+    }
+
+    /// A wrapped paragraph at `(x, y)` `w` wide; returns the y below it (with a small gap). Each paragraph is one `Text` region for a screen reader.
+    pub fn para(&self, c: &mut dyn Canvas, x: f32, y: f32, w: f32, text: &str, role: TypeRole, tone: Tone, style: TextStyle) -> f32 {
+        let size = self.m.size(role);
+        let lead = self.m.leading(size);
+        let top = y;
+        let mut y = y;
+        for l in wrap(c, size, style, text, w) {
+            c.text(x, y, size, self.color(tone), &l, style);
+            y += lead;
+        }
+        if y > top {
+            c.hit(Rect::new(x, top, w, y - top), Hit::new(0, text.to_string(), Role::Text));
+        }
+        y + self.m.gap(Space::Xs)
+    }
+
+    /// A paragraph that is also a button for `action`; `checked` puts a tick box in front of it and sets the state a screen reader hears.
+    #[allow(clippy::too_many_arguments)]
+    pub fn tap(&self, c: &mut dyn Canvas, x: f32, y: f32, w: f32, text: &str, tone: Tone, action: u32, checked: Option<bool>) -> f32 {
+        let size = self.m.size(TypeRole::Small);
+        let lead = self.m.leading(size);
+        let pad = self.m.gap(Space::Sm);
+        let lines = wrap(c, size, TextStyle::Regular, text, (w - 2.0 * pad).max(0.0));
+        let h = (lines.len() as f32 * lead + 2.0 * pad).max(self.m.min_target());
+        let r = Rect::new(x, y, w, h);
+        widgets::surface(c, self.th, self.m, r, self.th.card, iyakki_ui_sdk::tokens::Radius::Sm, false);
+        let mut ty = y + (h - lines.len() as f32 * lead) / 2.0;
+        for l in &lines {
+            c.text(x + pad, ty, size, self.color(tone), l, TextStyle::Regular);
+            ty += lead;
+        }
+        let state = match checked {
+            Some(true) => Hit::CHECKED,
+            _ => 0,
+        };
+        c.hit(r, Hit::new(action, text.to_string(), Role::Button).with_state(state));
+        y + h + self.m.gap(Space::Xs)
+    }
+
+    /// Buttons side by side, wrapping to the next line; `(label, action, primary)`. Returns the y below them.
+    pub fn buttons(&self, c: &mut dyn Canvas, x: f32, y: f32, w: f32, items: &[(String, u32, bool)]) -> f32 {
+        let size = self.m.size(TypeRole::Label);
+        let h = self.m.min_target().max(size * 2.0);
+        let gap = self.m.gap(Space::Sm);
+        let (mut bx, mut by) = (x, y);
+        for (label, action, primary) in items {
+            let bw = (c.measure(size, label, TextStyle::Bold) + 2.0 * self.m.gap(Space::Xl)).min(w);
+            if bx > x && bx + bw > x + w {
+                bx = x;
+                by += h + gap;
+            }
+            widgets::button(c, self.th, self.m, Rect::new(bx, by, bw, h), label, *action, *primary);
+            bx += bw + gap;
+        }
+        by + h + gap
+    }
+
+
+    /// A heading with a rule under it.
+    pub fn section(&self, c: &mut dyn Canvas, x: f32, y: f32, w: f32, text: &str) -> f32 {
+        let h = iyakki_ui_sdk::cards::section_title(c, self.th, self.m, Rect::new(x, y, w, 0.0), text);
+        y + h + self.m.gap(Space::Sm)
+    }
+
+
+    /// The answer of the last change: good news in the good colour, a refusal in the bad one.
+    pub fn status(&self, c: &mut dyn Canvas, x: f32, y: f32, w: f32, s: &Option<(bool, String)>) -> f32 {
+        match s {
+            Some((ok, t)) => self.para(c, x, y, w, t, TypeRole::Body, if *ok { Tone::Good } else { Tone::Bad }, TextStyle::Bold),
+            // the line stays reserved while there is no answer, so the buttons do not move down when one arrives (KI-1056)
+            None => y + self.m.leading(self.m.size(TypeRole::Body)) + self.m.gap(Space::Xs),
+        }
+    }
+}

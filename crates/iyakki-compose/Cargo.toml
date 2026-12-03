@@ -1,0 +1,54 @@
+[package]
+name = "iyakki-compose"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The composition root: the one crate that names both the agent and the UI. It builds the real agent handles and installs them for the apps and the shell."
+
+[dependencies]
+iyakki-agent.workspace = true
+iyakki-agent-api.workspace = true
+iyakki-buildvol.workspace = true
+iyakki-fw.workspace = true
+iyakki-apps = { path = "../iyakki-apps", optional = true }
+iyakki-chatrun.workspace = true
+iyakki-shell = { path = "../iyakki-shell", optional = true }
+iyakki-core-api.workspace = true
+iyakki-core-local.workspace = true
+iyakki-accounts = { path = "../iyakki-accounts" }
+iyakki-shellenv = { path = "../iyakki-shellenv" }
+iyakki-sec.workspace = true
+iyakki-shared.workspace = true
+iyakki-proxy = { path = "../iyakki-proxy" }
+iyakki-web = { workspace = true }
+iyakki-ui-client = { path = "../iyakki-ui-client" }
+iyakki-ui-rpc = { path = "../iyakki-ui-rpc" }
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-websession = { path = "../iyakki-websession" }
+
+[features]
+default = ["shell-wiring"]
+# `shell-wiring`: the installers for the shell and the apps in this program (`wire`, the core factory). Without it the crate is the UI-socket serving part
+# only (`rpc`, `frames`, `open_services`, `real_services`) and its tree holds neither the shell nor the apps (F-SDK-721)
+shell-wiring = ["apps-wiring", "dep:iyakki-shell"]
+# `apps-wiring`: the apps' handles and the chat run starter the UI socket serves (`wire_apps`, `core_run_starter`), without the shell. The core without the shell
+# thread builds without it (F-SDK-1483: the chat run starter is built over `iyakki-chatrun`, below the apps)
+apps-wiring = ["dep:iyakki-apps"]
+
+[[test]]
+name = "real_wiring"
+required-features = ["shell-wiring"]
+
+[[test]]
+name = "remote_devmode_api"
+required-features = ["shell-wiring"]
+
+[dev-dependencies]
+iyakki-testkit = { path = "../iyakki-testkit" }
+iyakki-app-sample = { path = "../iyakki-app-sample" }
+iyakki-uikit = { path = "../iyakki-uikit" }
+iyakki-sec.workspace = true
+iyakki-core-fake = { path = "../iyakki-core-fake" }
+serde_json = "1"
+iyakki-flow.workspace = true
+iyakki-webview = { workspace = true }

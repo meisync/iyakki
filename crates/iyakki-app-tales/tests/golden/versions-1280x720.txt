@@ -1,0 +1,50 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Tales
+hit 28 8 1224 22.95 0 text Tales
+text 28 38.95 13 74d6a0ff regular The%20story%20was%20changed.%20The%20text%20before%20is%20kept%3A%20Versions%20lists%20it.
+hit 28 38.95 1224 24 13 button Dismiss%20message
+clip 28 64.5 1224 627.5
+rrect 28 64.5 63.8 24 8 f0c068ff
+text 42.5 69 15 000000ff bold Read
+hit 28 64.5 63.8 24 4 button Read
+rrect 95.8 64.5 116 24 8 15171fff
+text 110.3 69 15 9ea5b7ff bold Save%20story
+hit 95.8 64.5 116 24 8 button Save%20story
+rrect 215.8 64.5 176.9 24 8 1c1f28ff
+text 230.3 69 15 eaedf4ff bold Add%20to%20favourites
+hit 215.8 64.5 176.9 24 9 button Add%20to%20favourites
+rrect 396.7 64.5 98.6 24 8 1c1f28ff
+text 411.2 69 15 eaedf4ff bold Make%20PDF
+hit 396.7 64.5 98.6 24 10 button Make%20PDF
+rrect 499.30002 64.5 133.4 24 8 ff8080ff
+text 513.80005 69 15 000000ff bold Delete%20story
+hit 499.30002 64.5 133.4 24 11 button Delete%20story
+rrect 636.7 64.5 107.299995 24 8 1c1f28ff
+text 651.2 69 15 eaedf4ff bold Change%20it
+hit 636.7 64.5 107.299995 24 430 button Change%20it
+rrect 748 64.5 133.4 24 8 1c1f28ff
+text 762.5 69 15 eaedf4ff bold Versions%20%281%29
+hit 748 64.5 133.4 24 431 button Versions%20%281%29
+rrect 885.4 64.5 142.1 24 8 1c1f28ff
+text 899.9 69 15 eaedf4ff bold Make%20pictures
+hit 885.4 64.5 142.1 24 432 button Make%20pictures
+rrect 1031.5 64.5 63.8 24 8 1c1f28ff
+text 1046 69 15 eaedf4ff bold Back
+hit 1031.5 64.5 63.8 24 12 button Back
+text 28 96.5 17 eaedf4ff bold The%20Brave%20Teapot
+text 28 127.45 14 eaedf4ff regular A%20teapot%20wanted%20to%20see%20the%20sea.%20It%20rolled%20off%20the%20shelf%20and%20out%20of%20the%20door.
+text 28 154.35 14 eaedf4ff regular %28Changed%3A%20shorter.%29
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 260 button Behind%20the%20dialog
+rrect 445 303 390 114 10 0c0e13ff
+text 457 315 20 eaedf4ff bold Go%20back%20to
+clip 457 348 366 24
+rrect 457 348 366 24 6 2e3446ff
+outline 457 348 366 24 6 2 f0c068ff
+text 465 353 14 eaedf4ff regular Version%201%3A%20shorter%20%2820%20words%29
+hit 457 348 366 24 268 item Version%201%3A%20shorter%20%2820%20words%29
+endclip
+text 751.9 384 15 f0c068ff bold Cancel
+hit 733 378 90 27 261 button Cancel

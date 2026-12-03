@@ -1,0 +1,50 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 72.5 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Clone
+hit 79.8 8 72.5 24 64 button Clone
+rrect 156.3 8 185.59999 24 8 1c1f28ff
+text 170.8 12.5 15 eaedf4ff bold Copy%20clone%20address
+hit 156.3 8 185.59999 24 66 button Copy%20clone%20address
+rrect 12 36 168.2 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Copy%20web%20address
+hit 12 36 168.2 24 67 button Copy%20web%20address
+text 12 68 17 eaedf4ff bold team%2Fwebsite
+text 12 91.8 12 acb2c2ff regular public%20%C2%B7%2012%20stars%20%C2%B7%20Apache-2.0
+rect 12 140.6 67.5 1 3a3f4eff
+text 24 120.600006 15 acb2c2ff bold Files
+hit 12 114.600006 67.5 27 12000 tab Files
+rect 83.5 140.6 93.6 1 3a3f4eff
+text 95.5 120.600006 15 acb2c2ff bold Branches
+hit 83.5 114.600006 93.6 27 12001 tab Branches
+rect 181.1 140.6 60 1 3a3f4eff
+text 193.70001 120.600006 15 acb2c2ff bold Tags
+hit 181.1 114.600006 60 27 12002 tab Tags
+rect 245.1 140.6 76.2 1 3a3f4eff
+rect 245.1 139.6 76.2 2 7ca4f6ff
+text 257.1 120.600006 15 eaedf4ff bold Issues
+hit 245.1 114.600006 76.2 27 12003 tab Issues
+rect 12 169.6 137.1 1 3a3f4eff
+text 24.000004 149.6 15 acb2c2ff bold Pull%20requests
+hit 12 143.6 137.1 27 12004 tab Pull%20requests
+rect 153.1 169.6 84.899994 1 3a3f4eff
+text 165.1 149.6 15 acb2c2ff bold Details
+hit 153.1 143.6 84.899994 27 12005 tab Details
+rrect 12 178.6 336 549.4 10 0c0e13ff
+rrect 20 186.6 320 24 6 11131aff
+outline 20 186.6 320 24 6 2 7ca4f6ff
+text 30 191.1 15 9ea5b7ff regular Search
+hit 20 186.6 320 24 14200 field Search
+rrect 20 216.6 320 24 6 1f222bff
+outline 20 216.6 320 24 6 2 7ca4f6ff
+text 260.5 222.1 13 9ea5b7ff regular open%20%C2%B7%20Amy
+text 50.5 221.1 15 eaedf4ff regular %237%20The%20header%20jumps
+hit 20 216.6 320 24 14208 item %237%20The%20header%20jumps
+rrect 20 244.6 320 24 6 1f222bff
+text 246.2 250.1 13 9ea5b7ff regular closed%20%C2%B7%20Amy
+text 50.5 249.1 15 eaedf4ff regular %233%20Dark%20mode
+hit 20 244.6 320 24 14209 item %233%20Dark%20mode
+text 20 706 12 9ea5b7ff regular 2%20of%202

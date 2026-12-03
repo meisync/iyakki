@@ -1,0 +1,61 @@
+# F-VPN-01, F-VPN-02 (in part): the real `iyakki vpn inspect` on hand-written WireGuard and OpenVPN profiles (not a provider's file): a clean profile is accepted, script and routing-table settings (PostUp, Table, up, script-security, compress) are REFUSED with a reason, inline secret blocks are counted and never printed, no key or value reaches the output, a missing user name and password is said. Not the import into the manager, not a connection.
+timeout: 60
+--- run
+cat > good.conf <<'E'
+[Interface]
+PrivateKey = oK56DE9Qrr4l5EYdI+pOlcOahZxUbvrkiBsGXkW3bGM=
+Address = 10.8.0.2/32
+DNS = 10.8.0.1
+[Peer]
+PublicKey = Qt5K5kyVQmGmQpDBXJVnWdkVRrRS1BTbaGAxbxRZ0ns=
+AllowedIPs = 10.8.0.0/24
+Endpoint = vpn.example.org:51820
+E
+sed 's/^DNS = .*/DNS = 10.8.0.1\nPostUp = iptables -A FORWARD -i %i -j ACCEPT\nTable = 123/' good.conf > bad.conf
+cat > good.ovpn <<'E'
+client
+dev tun
+proto udp
+remote vpn.example.org 1194
+auth-user-pass
+cipher AES-256-GCM
+<ca>
+-----BEGIN CERTIFICATE-----
+MIIB
+-----END CERTIFICATE-----
+</ca>
+<tls-crypt>
+-----BEGIN OpenVPN Static key V1-----
+0011223344556677
+-----END OpenVPN Static key V1-----
+</tls-crypt>
+E
+sed 's/^proto udp/proto udp\nup \/etc\/openvpn\/up.sh\nscript-security 2\ncompress lzo/' good.ovpn > bad.ovpn
+iyakki vpn inspect good.conf > good.conf.out 2>&1; echo "good wireguard rc=$?"
+iyakki vpn inspect bad.conf > bad.conf.out 2>&1; echo "bad wireguard rc=$?"
+iyakki vpn inspect good.ovpn > good.ovpn.out 2>&1; echo "good openvpn rc=$?"
+iyakki vpn inspect bad.ovpn > bad.ovpn.out 2>&1; echo "bad openvpn rc=$?"
+sed 's/^/GOODWG: /' good.conf.out | grep -E "Kind|PrivateKey|Would IYAKKI accept"
+sed 's/^/BADWG: /' bad.conf.out | grep -E "PostUp|Table|First problem"
+sed 's/^/GOODOVPN: /' good.ovpn.out | grep -E "Kind|user name and password: YES|tls-crypt|Would IYAKKI accept"
+sed 's/^/BADOVPN: /' bad.ovpn.out | grep -E "   up |script-security|compress |First problem"
+cat good.conf.out bad.conf.out good.ovpn.out bad.ovpn.out > all.out
+if grep -E "oK56DE9Qrr4l5EYdI|Qt5K5kyVQmGmQpDBXJVnWd|0011223344556677|iptables -A FORWARD|up.sh" all.out; then echo "A VALUE REACHED THE OUTPUT"; else echo "no key, secret block or command line reached the output"; fi
+--- expect
+must ^good wireguard rc=0
+must ^bad wireguard rc=1
+must ^good openvpn rc=0
+must ^bad openvpn rc=1
+must GOODWG: .*Kind: WireGuard profile
+must GOODWG: .*Would IYAKKI accept this profile as it is: YES
+must BADWG: .*PostUp +1 +REFUSED +it would run a command as root
+must BADWG: .*Table +1 +REFUSED
+must GOODOVPN: .*Kind: OpenVPN profile
+must GOODOVPN: .*Needs a user name and password: YES
+must GOODOVPN: .*tls-crypt +1 +secret: would be moved to the vault
+must GOODOVPN: .*Would IYAKKI accept this profile as it is: YES
+must BADOVPN: .* up +1 +REFUSED +it runs a program as root
+must BADOVPN: .*script-security +1 +REFUSED
+must BADOVPN: .*compress +1 +REFUSED
+must ^no key, secret block or command line reached the output
+not A VALUE REACHED THE OUTPUT

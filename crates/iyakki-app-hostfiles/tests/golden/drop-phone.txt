@@ -1,0 +1,43 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Host%20files
+rrect 12 43 336 649.5 10 0c0e13ff
+rrect 20 51 320 24 6 1f222bff
+outline 20 51 320 24 6 2 7ca4f6ff
+text 50.5 55.5 15 eaedf4ff regular Import%20files%20or%20folders%20from%20your%E2%80%A6
+hit 20 51 320 24 3008 item Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+rrect 20 79 320 24 6 1f222bff
+text 50.5 83.5 15 eaedf4ff regular Share%20a%20folder%20of%20your%20computer%E2%80%A6
+hit 20 79 320 24 3009 item Share%20a%20folder%20of%20your%20computer%E2%80%A6
+text 20 670.5 12 9ea5b7ff regular 2%20of%202
+rrect 12 700.5 75.5 31.499998 8 1c1f28ff
+text 28 708.75 15 eaedf4ff bold Close
+hit 12 700.5 75.5 31.499998 10 button Close
+rect 0 0 360 740 0b0c0faa
+rrect 12 309.775 336 120.450005 10 1f222bff
+outline 12 309.775 336 120.450005 10 2 7ca4f6ff
+rect 24 315.775 15 1 7ca4f6ff
+rect 24 423.225 15 1 7ca4f6ff
+rect 54 315.775 15 1 7ca4f6ff
+rect 54 423.225 15 1 7ca4f6ff
+rect 84 315.775 15 1 7ca4f6ff
+rect 84 423.225 15 1 7ca4f6ff
+rect 114 315.775 15 1 7ca4f6ff
+rect 114 423.225 15 1 7ca4f6ff
+rect 144 315.775 15 1 7ca4f6ff
+rect 144 423.225 15 1 7ca4f6ff
+rect 174 315.775 15 1 7ca4f6ff
+rect 174 423.225 15 1 7ca4f6ff
+rect 204 315.775 15 1 7ca4f6ff
+rect 204 423.225 15 1 7ca4f6ff
+rect 234 315.775 15 1 7ca4f6ff
+rect 234 423.225 15 1 7ca4f6ff
+rect 264 315.775 15 1 7ca4f6ff
+rect 264 423.225 15 1 7ca4f6ff
+rect 294 315.775 15 1 7ca4f6ff
+rect 294 423.225 15 1 7ca4f6ff
+text 50.08 321.775 14 eaedf4ff bold Drop%20to%20import%20into%20your%20Uploads
+text 155.64 340.675 14 eaedf4ff bold folder
+text 37 365.57498 13 acb2c2ff regular Copied%20into%20your%20account%3B%20nothing%20on%20the
+text 37 383.12497 13 acb2c2ff regular computer%20changes.%20A%20folder%20can%20be%20linked
+text 115.65 400.67496 13 acb2c2ff regular read-only%20instead.

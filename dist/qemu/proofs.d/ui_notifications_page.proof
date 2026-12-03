@@ -1,0 +1,11 @@
+# F-MSG-07 (the page only): Settings, Notifications opened in the real shell: the Matrix account controls (connect, test message, copy messages to the INBOX, room in or out, remove) next to the per-source show, quiet or off rows. No account is made.
+timeout: 120
+--- ui
+settings Notifications
+snap
+buttons
+--- expect
+must ^Where to reach me: nothing set up\. Press a to connect a Matrix account
+must ^BUTTONS: .*Matrix account\.\.\. ; Test message ; Copy messages to INBOX ; Room in or out of the copy
+must ^BUTTONS: .*Quiet \(panel only\)
+must What may reach the bell and the inbox

@@ -1,0 +1,13 @@
+[package]
+name = "iyakki-app-settings-people"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A Settings area on the UI SDK (plan docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, section 2.4): the panels of the pages named in `PAGES`, each a `SettingsPanel` over its own port. Wave 0: the crate is empty on purpose (no panel yet); the old screen in `iyakki-apps` still shows these pages. Rule: depends on `iyakki-ui-sdk` and `iyakki-settings-*` only."
+
+# Rule (docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, 2.2 and 2.4): an area crate depends on `iyakki-ui-sdk` and on `iyakki-settings-*` crates, no other IYAKKI crate.
+# The lane that fills the area edits this file and `src/**`, nothing else.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-settings-panel = { path = "../iyakki-settings-panel" }

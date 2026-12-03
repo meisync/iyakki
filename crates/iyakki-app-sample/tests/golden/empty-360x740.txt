@@ -1,0 +1,25 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 12 22 eaedf4ff bold Sample
+text 12 41.7 12 acb2c2ff regular compact%20pane%2C%20360%20x%20740%2C%20view%20main
+rrect 12 65.9 260.5 24 6 11131aff
+outline 12 65.9 260.5 24 6 1 3a3f4eff
+text 22 70.4 15 9ea5b7ff regular New%20note
+hit 12 65.9 260.5 24 1 field New%20note
+rrect 280.5 65.9 67.5 24 8 7ca4f6ff
+text 301.2 70.4 15 000000ff bold Add
+hit 280.5 65.9 67.5 24 2 button Add
+clip 12 101.9 336 546.1
+rrect 12 101.9 336 30 6 2e3446ff
+text 22 109.4 15 eaedf4ff regular %5B%20%5D%20Try%20the%20wallpaper%20picker
+hit 12 101.9 336 30 100 item %5B%20%5D%20Try%20the%20wallpaper%20picker
+rrect 12 135.9 336 30 6 1f222bff
+text 22 143.4 15 eaedf4ff regular %5B%20%5D%20Resize%20the%20window
+hit 12 135.9 336 30 101 item %5B%20%5D%20Resize%20the%20window
+endclip
+rrect 12 672 150 24 8 1c1f28ff
+text 26.100002 676.5 15 eaedf4ff bold Clear%20done%20%280%29
+hit 12 672 150 24 3 button Clear%20done%20%280%29
+rrect 12 704 336 24 8 1c1f28ff
+text 132.15 708.5 15 eaedf4ff bold Pin%20to%20dock
+hit 12 704 336 24 4 button Pin%20to%20dock

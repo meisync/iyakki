@@ -1,0 +1,148 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 89.899994 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Refresh
+hit 28 8 89.899994 24 2 button Refresh
+rrect 121.899994 8 63.8 24 8 15171fff
+text 136.4 12.5 15 9ea5b7ff bold Undo
+hit 121.899994 8 63.8 24 3 button Undo
+rrect 28 40 63.8 24 8 7ca4f6ff
+text 42.5 44.5 15 000000ff bold List
+hit 28 40 63.8 24 400 button List
+rrect 95.8 40 89.899994 24 8 1c1f28ff
+text 110.3 44.5 15 eaedf4ff bold Columns
+hit 95.8 40 89.899994 24 401 button Columns
+rrect 189.7 40 72.5 24 8 1c1f28ff
+text 204.2 44.5 15 eaedf4ff bold Table
+hit 189.7 40 72.5 24 402 button Table
+rrect 266.2 40 81.2 24 8 1c1f28ff
+text 280.7 44.5 15 eaedf4ff bold Phases
+hit 266.2 40 81.2 24 403 button Phases
+rrect 351.40002 40 72.5 24 8 1c1f28ff
+text 365.90002 44.5 15 eaedf4ff bold Graph
+hit 351.40002 40 72.5 24 404 button Graph
+rrect 427.90002 40 98.6 24 8 1c1f28ff
+text 442.40002 44.5 15 eaedf4ff bold Review%200
+hit 427.90002 40 98.6 24 405 button Review%200
+rrect 530.5 40 98.6 24 8 1c1f28ff
+text 545 44.5 15 eaedf4ff bold Agents%200
+hit 530.5 40 98.6 24 406 button Agents%200
+rrect 633.1 40 72.5 24 8 1c1f28ff
+text 647.6 44.5 15 eaedf4ff bold Tests
+hit 633.1 40 72.5 24 407 button Tests
+rrect 709.6 40 89.899994 24 8 1c1f28ff
+text 724.1 44.5 15 eaedf4ff bold Add%20row
+hit 709.6 40 89.899994 24 610 button Add%20row
+text 28 72 12 acb2c2ff regular FEATURES.md%20%C2%B7%209%20rows%20%C2%B7%2025%25%20done
+rrect 28 92.8 476 27 8 1f222bff
+rrect 28 121.8 476 27 8 1f222bff
+rrect 28 92.8 95.2 27 8 7ca4f6ff
+text 53.85 98.8 15 000000ff bold All%209
+hit 28 92.8 95.2 27 10 tab All%209
+text 131.65 98.8 15 acb2c2ff bold planned%203
+hit 123.2 92.8 95.2 27 11 tab planned%203
+text 226.84999 98.8 15 acb2c2ff bold partial%202
+hit 218.4 92.8 95.2 27 12 tab partial%202
+text 335.09998 98.8 15 acb2c2ff bold done%202
+hit 313.59998 92.8 95.2 27 13 tab done%202
+text 417.25 98.8 15 acb2c2ff bold blocked%201
+hit 408.8 92.8 95.2 27 14 tab blocked%201
+text 213.8 127.8 15 acb2c2ff bold deprecated%201
+hit 28 121.8 476 27 15 tab deprecated%201
+rrect 28 156.8 476 535.2 10 0c0e13ff
+rrect 36 164.8 460 24 6 11131aff
+outline 36 164.8 460 24 6 1 3a3f4eff
+text 46 169.3 15 9ea5b7ff regular Search
+hit 36 164.8 460 24 300 field Search
+rrect 36 194.8 460 24 6 1f222bff
+text 423.65 200.3 13 9ea5b7ff regular done%20100%25
+text 66.5 199.3 15 eaedf4ff regular F-APP-01%20%20Sign%20in%20with%20a%20password
+hit 36 194.8 460 24 308 item F-APP-01%20%20Sign%20in%20with%20a%20password
+rrect 36 222.8 460 24 6 1f222bff
+text 459.4 228.3 13 9ea5b7ff regular done
+text 66.5 227.3 15 eaedf4ff regular F-APP-02%20%20Lock%20the%20screen%20after%20a%20time
+hit 36 222.8 460 24 309 item F-APP-02%20%20Lock%20the%20screen%20after%20a%20time
+rrect 36 250.8 460 24 6 1f222bff
+text 409.35 256.3 13 9ea5b7ff regular partial%2060%25
+text 66.5 255.3 15 eaedf4ff regular F-APP-03%20%20Share%20a%20folder%20with%20another%20p%E2%80%A6
+hit 36 250.8 460 24 310 item F-APP-03%20%20Share%20a%20folder%20with%20another%20person
+rrect 36 278.8 460 24 6 1f222bff
+text 409.35 284.3 13 9ea5b7ff regular partial%2030%25
+text 66.5 283.3 15 eaedf4ff regular F-APP-04%20%20Search%20inside%20a%20document
+hit 36 278.8 460 24 311 item F-APP-04%20%20Search%20inside%20a%20document
+rrect 36 306.8 460 24 6 1f222bff
+outline 36 306.8 460 24 6 2 7ca4f6ff
+text 437.95 312.3 13 9ea5b7ff regular planned
+text 66.5 311.3 15 eaedf4ff regular F-APP-05%20%20Print%20a%20page
+hit 36 306.8 460 24 312 item F-APP-05%20%20Print%20a%20page
+rrect 36 334.8 460 24 6 1f222bff
+text 437.95 340.3 13 9ea5b7ff regular planned
+text 66.5 339.3 15 eaedf4ff regular F-APP-06%20%20Export%20the%20calendar
+hit 36 334.8 460 24 313 item F-APP-06%20%20Export%20the%20calendar
+rrect 36 362.8 460 24 6 1f222bff
+text 437.95 368.3 13 9ea5b7ff regular blocked
+text 66.5 367.3 15 eaedf4ff regular F-APP-07%20%20Read%20the%20camera%20of%20a%20paired%20compu%E2%80%A6
+hit 36 362.8 460 24 314 item F-APP-07%20%20Read%20the%20camera%20of%20a%20paired%20computer
+rrect 36 390.8 460 24 6 1f222bff
+text 416.5 396.3 13 9ea5b7ff regular deprecated
+text 66.5 395.3 15 eaedf4ff regular F-APP-08%20%20Old%20sync%20format
+hit 36 390.8 460 24 315 item F-APP-08%20%20Old%20sync%20format
+rrect 36 418.8 460 24 6 1f222bff
+text 437.95 424.3 13 9ea5b7ff regular planned
+text 66.5 423.3 15 eaedf4ff regular F-APP-09%20%20Dark%20mode%20for%20the%20lock%20screen
+hit 36 418.8 460 24 316 item F-APP-09%20%20Dark%20mode%20for%20the%20lock%20screen
+text 36 670 12 9ea5b7ff regular 9%20of%209
+rrect 512 72 159.5 24 8 1c1f28ff
+text 526.5 76.5 15 eaedf4ff bold Move%20to%20partial
+hit 512 72 159.5 24 201 button Move%20to%20partial
+rrect 675.5 72 133.4 24 8 1c1f28ff
+text 690 76.5 15 eaedf4ff bold Move%20to%20done
+hit 675.5 72 133.4 24 202 button Move%20to%20done
+rrect 812.9 72 159.5 24 8 1c1f28ff
+text 827.4 76.5 15 eaedf4ff bold Move%20to%20blocked
+hit 812.9 72 159.5 24 203 button Move%20to%20blocked
+rrect 976.4 72 185.59999 24 8 1c1f28ff
+text 990.9 76.5 15 eaedf4ff bold Move%20to%20deprecated
+hit 976.4 72 185.59999 24 204 button Move%20to%20deprecated
+rrect 1166 72 63.8 24 8 1c1f28ff
+text 1180.5 76.5 15 eaedf4ff bold Edit
+hit 1166 72 63.8 24 600 button Edit
+rrect 512 100 203 24 8 1c1f28ff
+text 526.5 104.5 15 eaedf4ff bold Edit%20tests%20and%20files
+hit 512 100 203 24 608 button Edit%20tests%20and%20files
+rrect 719 100 81.2 24 8 1c1f28ff
+text 733.5 104.5 15 eaedf4ff bold Delete
+hit 719 100 81.2 24 601 button Delete
+rrect 804.2 100 142.1 24 8 15171fff
+text 818.7 104.5 15 9ea5b7ff bold Ask%20assistant
+hit 804.2 100 142.1 24 602 button Ask%20assistant
+rrect 950.30005 100 185.59999 24 8 1c1f28ff
+text 964.80005 104.5 15 eaedf4ff bold Assign%20to%20an%20agent
+hit 950.30005 100 185.59999 24 603 button Assign%20to%20an%20agent
+rrect 1139.9 100 72.5 24 8 15171fff
+text 1154.4 104.5 15 9ea5b7ff bold Notes
+hit 1139.9 100 72.5 24 604 button Notes
+clip 512 132 740 560
+text 512 132 17 eaedf4ff bold F-APP-05%20Print%20a%20page
+text 512 161.8 14 7ca4f6ff regular planned%20%C2%B7%20P3%20%C2%B7%20priority%20P2
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 70 button Behind%20the%20dialog
+rrect 360 277.625 560 164.75 10 0c0e13ff
+text 372 289.625 20 eaedf4ff bold Why%20is%20F-APP-05%20partial%3F
+clip 372 322.625 536 74.75
+text 372 322.625 13 eaedf4ff bold Comment
+rrect 372 342.175 536 27 6 11131aff
+outline 372 342.175 536 27 6 2 7ca4f6ff
+clip 380 342.175 520 27
+text 380 348.175 15 eaedf4ff regular ~
+rect 380 348.175 2 18 7ca4f6ff
+endclip
+hit 372 342.175 536 27 78 field Comment
+text 372 375.175 12 9ea5b7ff regular what%20is%20left%20to%20do%20%28required%29
+endclip
+text 740.9 409.375 15 7ca4f6ff bold Cancel
+hit 722 403.375 90 27 71 button Cancel
+rrect 818 403.375 90 27 8 7ca4f6ff
+text 845.6 409.375 15 000000ff bold Move
+hit 818 403.375 90 27 72 button Move

@@ -1,0 +1,47 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold PDF%20%C2%B7%20notes.pdf
+text 20 43 13 acb2c2ff regular Page%201%20of%203%20%C2%B7%20fit%20width%20%C2%B7%20notes%20%C2%B7%20A.%20Writer
+outline 20 68.55 141.6 24 12 0.5 3a3f4eff
+text 34.250004 73.05 15 9ea5b7ff bold Previous%20page
+hit 20 68.55 141.6 24 20 button Previous%20page
+shadow 165.6 68.55 106.799995 24 12 6 7ca4f646
+rrect 165.6 68.55 106.799995 24 12 7ca4f6c8
+text 179.85 73.05 15 000000ff bold Next%20page
+hit 165.6 68.55 106.799995 24 21 button Next%20page
+outline 276.4 68.55 115.5 24 12 0.5 3a3f4eff
+text 290.65 73.05 15 eaedf4ff bold Go%20to%20page
+hit 276.4 68.55 115.5 24 29 button Go%20to%20page
+outline 395.9 68.55 106.799995 24 12 0.5 3a3f4eff
+text 410.15 73.05 15 eaedf4ff bold Page%20list
+hit 395.9 68.55 106.799995 24 30 button Page%20list
+outline 506.69998 68.55 98.1 24 12 0.5 3a3f4eff
+text 520.94995 73.05 15 eaedf4ff bold Zoom%20out
+hit 506.69998 68.55 98.1 24 22 button Zoom%20out
+outline 608.8 68.55 89.399994 24 12 0.5 3a3f4eff
+text 623.05 73.05 15 eaedf4ff bold Zoom%20in
+hit 608.8 68.55 89.399994 24 23 button Zoom%20in
+outline 20 96.55 106.799995 24 12 0.5 3a3f4eff
+text 34.25 101.05 15 9ea5b7ff bold Fit%20width
+hit 20 96.55 106.799995 24 24 button Fit%20width
+outline 130.79999 96.55 63.3 24 12 0.5 3a3f4eff
+text 145.04999 101.05 15 eaedf4ff bold Find
+hit 130.79999 96.55 63.3 24 25 button Find
+outline 198.09999 96.55 115.5 24 12 0.5 3a3f4eff
+text 212.34999 101.05 15 9ea5b7ff bold Next%20match
+hit 198.09999 96.55 115.5 24 26 button Next%20match
+outline 317.59998 96.55 106.799995 24 12 0.5 3a3f4eff
+text 331.84998 101.05 15 eaedf4ff bold Copy%20page
+hit 317.59998 96.55 106.799995 24 27 button Copy%20page
+outline 428.39996 96.55 141.6 24 12 0.5 3a3f4eff
+text 442.64996 101.05 15 eaedf4ff bold Copy%20all%20text
+hit 428.39996 96.55 141.6 24 28 button Copy%20all%20text
+clip 20 128.55 736 303.95
+hit 27.5 136.05 721 296.45 50 image page%201%20part%201%20of%204
+endclip
+rrect 765 128.55 6 303.95 3 15171fff
+rrect 765 128.55 6 96.68823 3 acb2c2ff
+hit 756 128.55 24 303.95 3300 button Scroll%20bar
+outline 20 440.5 75.5 31.499998 12 0.5 3a3f4eff
+text 36 448.75 15 eaedf4ff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close

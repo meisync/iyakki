@@ -1,0 +1,15 @@
+[package]
+name = "iyakki-app-settings-network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A Settings area on the UI SDK (plan docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, section 2.4): the panels of the pages named in `PAGES`, each a `SettingsPanel` over its own port. Lane H (F-SDK-2468): Network, Link, Share internet and Bluetooth, each over its own port with an in-memory fake; the real ports are the shell adapter's. A change that can cut the connection in use asks first and offers Revert for 30 seconds (D-NETWORK-01).Rule: depends on `iyakki-ui-sdk` and `iyakki-settings-*` only."
+
+# Rule (docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, 2.2 and 2.4): an area crate depends on `iyakki-ui-sdk` and on `iyakki-settings-*` crates, no other IYAKKI crate.
+# The lane that fills the area edits this file and `src/**`, nothing else.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-settings-panel = { path = "../iyakki-settings-panel" }
+# The Bluetooth page's view model and its port (F-SDK-640, F-SDK-641): plain values, no drawing.
+iyakki-settings-devices = { path = "../iyakki-settings-devices" }

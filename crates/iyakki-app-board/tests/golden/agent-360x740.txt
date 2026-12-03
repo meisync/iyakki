@@ -1,0 +1,45 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+rrect 12 88.8 63.8 24 8 ff8080ff
+text 26.5 93.3 15 000000ff bold Stop
+hit 12 88.8 63.8 24 3460 button Stop
+rrect 79.8 88.8 72.5 24 8 1c1f28ff
+text 94.3 93.3 15 eaedf4ff bold Pause
+hit 79.8 88.8 72.5 24 3461 button Pause
+rrect 156.3 88.8 81.2 24 8 15171fff
+text 170.8 93.3 15 9ea5b7ff bold Resume
+hit 156.3 88.8 81.2 24 3462 button Resume
+rrect 241.5 88.8 89.899994 24 8 7ca4f6ff
+text 256 93.3 15 000000ff bold Message
+hit 241.5 88.8 89.899994 24 3463 button Message
+clip 12 120.8 336 607.2
+text 12 120.8 14 eaedf4ff bold Agent%201%20%C2%B7%20built-in%20%20%C2%B7%20%20working%20%20%C2%B7%20%2040%25
+text 12 140.40001 12 acb2c2ff regular rows%3A%20F-APP-03
+text 12 165.20001 14 7ca4f6ff bold Timeline
+text 12 184.8 12 acb2c2ff regular Nothing%20yet.
+text 12 209.6 14 7ca4f6ff bold Files%20it%20holds
+text 12 229.20001 12 acb2c2ff regular None.
+text 12 254 14 7ca4f6ff bold Notes%20it%20added
+text 12 273.6 12 acb2c2ff regular None.
+text 12 298.40002 14 7ca4f6ff bold Files%20another%20agent%20holds%20too
+text 12 318 12 acb2c2ff regular None.
+endclip

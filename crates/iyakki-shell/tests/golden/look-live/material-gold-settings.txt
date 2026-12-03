@@ -1,0 +1,96 @@
+iyakki-display-list 2 1280 800
+grad 0 0 1280 800 fffbffff fbf3e4ff
+shadow 8 8 352 784 16 6 0000005a
+rrect 8 8 352 784 12 f1e8d2ff
+rrect 16 16 336 24 8 ede3ccff
+rect 24 38 320 2 7a5900ff
+textx 26 20.5 15 675f50ff regular dejavu 0 0 Search
+hit 16 16 336 24 20000 field Search
+rrect 16 46 336 24 8 f8f0dcff
+rrect 16 46 336 24 8 1e1b161e
+outline 16 46 336 24 8 2 7a5900ff
+line 24 54.25 27.75 61.75 1 4d4639ff
+line 27.75 61.75 31.5 54.25 1 4d4639ff
+textx 46.5 50.5 15 1e1b16ff regular dejavu 0 0 Account
+hit 16 46 336 24 20008 item Account
+rrect 16 74 336 24 8 f8f0dcff
+textx 69 78.5 15 1e1b16ff regular dejavu 0 0 Account
+hit 16 74 336 24 20009 item Account
+rrect 16 102 336 24 8 f8f0dcff
+textx 69 106.5 15 1e1b16ff regular dejavu 0 0 Vault
+hit 16 102 336 24 20010 item Vault
+rrect 16 130 336 24 8 f8f0dcff
+textx 69 134.5 15 1e1b16ff regular dejavu 0 0 Secret%20providers
+hit 16 130 336 24 20011 item Secret%20providers
+rrect 16 158 336 24 8 f8f0dcff
+textx 69 162.5 15 1e1b16ff regular dejavu 0 0 Encrypted%20home
+hit 16 158 336 24 20012 item Encrypted%20home
+rrect 16 186 336 24 8 f8f0dcff
+textx 69 190.5 15 1e1b16ff regular dejavu 0 0 Vault%20state
+hit 16 186 336 24 20013 item Vault%20state
+rrect 16 214 336 24 8 f8f0dcff
+line 24 222.25 27.75 229.75 1 4d4639ff
+line 27.75 229.75 31.5 222.25 1 4d4639ff
+textx 46.5 218.5 15 1e1b16ff regular dejavu 0 0 Data
+hit 16 214 336 24 20014 item Data
+rrect 16 242 336 24 8 f8f0dcff
+textx 69 246.5 15 1e1b16ff regular dejavu 0 0 Backup%20and%20restore
+hit 16 242 336 24 20015 item Backup%20and%20restore
+rrect 16 270 336 24 8 f8f0dcff
+textx 69 274.5 15 1e1b16ff regular dejavu 0 0 Storage
+hit 16 270 336 24 20016 item Storage
+rrect 16 298 336 24 8 f8f0dcff
+textx 69 302.5 15 1e1b16ff regular dejavu 0 0 Install%20to%20disk
+hit 16 298 336 24 20017 item Install%20to%20disk
+rrect 16 326 336 24 8 f8f0dcff
+textx 69 330.5 15 1e1b16ff regular dejavu 0 0 System%20update
+hit 16 326 336 24 20018 item System%20update
+rrect 16 354 336 24 8 f8f0dcff
+textx 69 358.5 15 1e1b16ff regular dejavu 0 0 Setup%20steps
+hit 16 354 336 24 20019 item Setup%20steps
+rrect 16 382 336 24 8 f8f0dcff
+line 24 390.25 27.75 397.75 1 4d4639ff
+line 27.75 397.75 31.5 390.25 1 4d4639ff
+textx 46.5 386.5 15 1e1b16ff regular dejavu 0 0 People
+hit 16 382 336 24 20020 item People
+rrect 16 410 336 24 8 f8f0dcff
+textx 69 414.5 15 1e1b16ff regular dejavu 0 0 Cloud%20mode
+hit 16 410 336 24 20021 item Cloud%20mode
+rrect 16 438 336 24 8 f8f0dcff
+textx 69 442.5 15 1e1b16ff regular dejavu 0 0 Cloud%20access
+hit 16 438 336 24 20022 item Cloud%20access
+rrect 16 466 336 24 8 f8f0dcff
+textx 69 470.5 15 1e1b16ff regular dejavu 0 0 Notifications
+hit 16 466 336 24 20023 item Notifications
+rrect 16 494 336 24 8 f8f0dcff
+textx 69 498.5 15 1e1b16ff regular dejavu 0 0 Matrix%20account
+hit 16 494 336 24 20024 item Matrix%20account
+rrect 16 522 336 24 8 f8f0dcff
+textx 69 526.5 15 1e1b16ff regular dejavu 0 0 Announce%20this%20device
+hit 16 522 336 24 20025 item Announce%20this%20device
+rrect 16 550 336 24 8 f8f0dcff
+line 24 558.25 27.75 565.75 1 4d4639ff
+line 27.75 565.75 31.5 558.25 1 4d4639ff
+textx 46.5 554.5 15 1e1b16ff regular dejavu 0 0 System
+hit 16 550 336 24 20026 item System
+rrect 16 578 336 24 8 f8f0dcff
+textx 69 582.5 15 1e1b16ff regular dejavu 0 0 Overview
+hit 16 578 336 24 20027 item Overview
+rrect 16 606 336 24 8 f8f0dcff
+textx 69 610.5 15 1e1b16ff regular dejavu 0 0 Time
+hit 16 606 336 24 20028 item Time
+rrect 16 634 336 24 8 f8f0dcff
+textx 69 638.5 15 1e1b16ff regular dejavu 0 0 Battery
+hit 16 634 336 24 20029 item Battery
+rrect 16 662 336 24 8 f8f0dcff
+textx 69 666.5 15 1e1b16ff regular dejavu 0 0 Power
+hit 16 662 336 24 20030 item Power
+rrect 16 690 336 24 8 f8f0dcff
+textx 69 694.5 15 1e1b16ff regular dejavu 0 0 This%20computer
+hit 16 690 336 24 20031 item This%20computer
+rrect 16 718 336 24 8 f8f0dcff
+textx 69 722.5 15 1e1b16ff regular dejavu 0 0 Startup
+hit 16 718 336 24 20032 item Startup
+textx 16 770 12 675f50ff regular dejavu 0 0 90%20of%2090
+textx 388 28 14 4d4639ff regular dejavu 0 0 Choose%20a%20page%20on%20the%20left.
+

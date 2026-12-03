@@ -1,0 +1,81 @@
+iyakki-display-list 1 800 480
+clip 20 0 760 480
+text 20 22.9 13 acb2c2ff regular Connections%3A%20a%20git%20host%20you%20use%20%28GitHub%2C%20GitLab%2C%20a%20Gitea%20or%20Forgejo%20server%2C%20any%20other%29%20with%20how%20you%20sign
+text 20 40.45 13 acb2c2ff regular in%2C%20tested%20against%20the%20host%27s%20own%20API.%20The%20AI%20IDE%20offers%20the%20same%20list%20to%20connect%20a%20project.%20Tokens%20live
+text 20 58 13 acb2c2ff regular in%20your%20vault%20and%20are%20never%20shown%20again.
+hit 20 22.9 760 52.65 0 text Connections%3A%20a%20git%20host%20you%20use%20%28GitHub%2C%20GitLab%2C%20a%20Gitea%20or%20Forgejo%20server%2C%20any%20other%29%20with%20how%20you%20sign%20in%2C%20tested%20against%20the%20host%27s%20own%20API.%20The%20AI%20IDE%20offers%20the%20same%20list%20to%20connect%20a%20project.%20Tokens%20live%20in%20your%20vault%20and%20are%20never%20shown%20again.
+text 20 79.55 13 acb2c2ff regular Keys%20for%20git%20over%20SSH%20are%20made%20here%20or%20imported%2C%20and%20kept%20encrypted%20in%20your%20vault.%20The%20private%20half%20is
+text 20 97.100006 13 acb2c2ff regular never%20shown%20and%20never%20written%20to%20a%20file%3A%20git%20gets%20it%20from%20a%20small%20key%20service%20in%20memory%20only%20while%20a
+text 20 114.65001 13 acb2c2ff regular clone%2C%20fetch%20or%20pull%20runs%2C%20and%20every%20use%20is%20logged%20%28host%20and%20key%20name%29.
+hit 20 79.55 760 52.65001 0 text Keys%20for%20git%20over%20SSH%20are%20made%20here%20or%20imported%2C%20and%20kept%20encrypted%20in%20your%20vault.%20The%20private%20half%20is%20never%20shown%20and%20never%20written%20to%20a%20file%3A%20git%20gets%20it%20from%20a%20small%20key%20service%20in%20memory%20only%20while%20a%20clone%2C%20fetch%20or%20pull%20runs%2C%20and%20every%20use%20is%20logged%20%28host%20and%20key%20name%29.
+text 20 136.20001 13 acb2c2ff regular Add%20the%20public%20half%20to%20the%20git%20site%20once.%20A%20new%20host%27s%20fingerprint%20is%20shown%20and%20confirmed%20before%20the%20first
+text 20 153.75002 13 acb2c2ff regular connection%3B%20a%20changed%20host%20key%20is%20refused.
+hit 20 136.20001 760 35.100006 0 text Add%20the%20public%20half%20to%20the%20git%20site%20once.%20A%20new%20host%27s%20fingerprint%20is%20shown%20and%20confirmed%20before%20the%20first%20connection%3B%20a%20changed%20host%20key%20is%20refused.
+rrect 20 175.30002 153.79999 30 8 7ca4f6ff
+text 35.999996 182.80002 15 000000ff bold Add%20connection
+hit 20 175.30002 153.79999 30 3000 button Add%20connection
+rrect 179.79999 175.30002 66.8 30 8 1c1f28ff
+text 195.79999 182.80002 15 eaedf4ff bold Test
+hit 179.79999 175.30002 66.8 30 3001 button Test
+rrect 252.59999 175.30002 66.8 30 8 1c1f28ff
+text 268.59998 182.80002 15 eaedf4ff bold Edit
+hit 252.59999 175.30002 66.8 30 3002 button Edit
+rrect 325.4 175.30002 136.4 30 8 1c1f28ff
+text 341.4 182.80002 15 eaedf4ff bold Make%20default
+hit 325.4 175.30002 136.4 30 3003 button Make%20default
+rrect 467.8 175.30002 179.9 30 8 1c1f28ff
+text 483.8 182.80002 15 eaedf4ff bold Remove%20connection
+hit 467.8 175.30002 179.9 30 3004 button Remove%20connection
+rrect 20 211.30002 136.4 30 8 1c1f28ff
+text 36 218.80002 15 eaedf4ff bold Generate%20key
+hit 20 211.30002 136.4 30 3005 button Generate%20key
+rrect 162.4 211.30002 119 30 8 1c1f28ff
+text 178.4 218.80002 15 eaedf4ff bold Import%20key
+hit 162.4 211.30002 119 30 3006 button Import%20key
+rrect 287.4 211.30002 162.5 30 8 1c1f28ff
+text 303.4 218.80002 15 eaedf4ff bold Copy%20public%20key
+hit 287.4 211.30002 162.5 30 3007 button Copy%20public%20key
+rrect 455.9 211.30002 171.2 30 8 1c1f28ff
+text 471.9 218.80002 15 eaedf4ff bold QR%20of%20public%20key
+hit 455.9 211.30002 171.2 30 3008 button QR%20of%20public%20key
+rrect 633.1 211.30002 84.2 30 8 1c1f28ff
+text 649.1 218.80002 15 eaedf4ff bold Unlock
+hit 633.1 211.30002 84.2 30 3009 button Unlock
+rrect 20 247.30002 119 30 8 1c1f28ff
+text 36 254.80002 15 eaedf4ff bold Delete%20key
+hit 20 247.30002 119 30 3010 button Delete%20key
+rrect 145 247.30002 127.7 30 8 7ca4f6ff
+text 161 254.80002 15 000000ff bold Host%20to%20key
+hit 145 247.30002 127.7 30 3011 button Host%20to%20key
+rrect 278.7 247.30002 75.5 30 8 1c1f28ff
+text 294.7 254.80002 15 eaedf4ff bold Token
+hit 278.7 247.30002 75.5 30 3012 button Token
+rrect 360.2 247.30002 127.7 30 8 1c1f28ff
+text 376.2 254.80002 15 eaedf4ff bold Remove%20rule
+hit 360.2 247.30002 127.7 30 3013 button Remove%20rule
+rrect 493.90002 247.30002 127.7 30 8 1c1f28ff
+text 509.90002 254.80002 15 eaedf4ff bold Forget%20host
+hit 493.90002 247.30002 127.7 30 3014 button Forget%20host
+rrect 20 291.30002 760 24 6 2e3446ff
+text 30 295.80002 15 eaedf4ff regular connection%20%20work
+hit 20 291.30002 760 24 3015 item connection%20%20work
+text 28 319.30002 13 acb2c2ff regular https%3A%2F%2Fgit.example.org%20.%20admin%20.%20not%20tested%20yet%20%28T%29
+hit 28 319.30002 752 17.550001 0 text https%3A%2F%2Fgit.example.org%20.%20admin%20.%20not%20tested%20yet%20%28T%29
+text 20 338.85 13 acb2c2ff regular Your%20code%20and%20sign-in%20go%20to%20git.example.org%20%28this%20machine%27s%20network%29.
+hit 20 338.85 760 17.549988 0 text Your%20code%20and%20sign-in%20go%20to%20git.example.org%20%28this%20machine%27s%20network%29.
+rrect 20 360.4 760 24 6 1f222bff
+text 30 364.9 15 eaedf4ff regular key%20%20deploy
+hit 20 360.4 760 24 3016 item key%20%20deploy
+text 28 388.4 13 acb2c2ff regular SHA256%3AZm9vYmFy%20.%20used%20for%20github.com%20.%20passphrase%20asked
+hit 28 388.4 752 17.550001 0 text SHA256%3AZm9vYmFy%20.%20used%20for%20github.com%20.%20passphrase%20asked
+rrect 20 407.94998 760 24 6 1f222bff
+text 30 412.44998 15 eaedf4ff regular host%20github.com
+hit 20 407.94998 760 24 3017 item host%20github.com
+text 28 435.94998 13 acb2c2ff regular ssh%3A%20key%20deploy
+hit 28 435.94998 752 17.550001 0 text ssh%3A%20key%20deploy
+rrect 20 455.49997 760 24 6 1f222bff
+text 30 459.99997 15 eaedf4ff regular trusted%20%20github.com
+hit 20 455.49997 760 24 3018 item trusted%20%20github.com
+text 28 483.49997 13 acb2c2ff regular ssh-ed25519%20SHA256%3Aabc
+hit 28 483.49997 752 17.550001 0 text ssh-ed25519%20SHA256%3Aabc
+endclip

@@ -1,0 +1,68 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 34.25 12.5 15 d0bcffff bold Back
+hit 20 8 63.3 24 40 button Back
+text 101.55 12.5 15 d0bcffff bold Refresh
+hit 87.3 8 89.399994 24 41 button Refresh
+rrect 180.7 8 176.4 24 12 d0bcffff
+text 194.95 12.5 15 000000ff bold Allow%20changes%3A%20on
+hit 180.7 8 176.4 24 50 button Allow%20changes%3A%20on
+text 375.34998 12.5 15 d0bcffff bold Forward
+hit 361.09998 8 89.399994 24 57 button Forward
+text 468.74997 12.5 15 d0bcffff bold Restart
+hit 454.49997 8 89.399994 24 60 button Restart
+text 562.14996 12.5 15 d0bcffff bold Scale
+hit 547.89996 8 72 24 61 button Scale
+text 638.14996 12.5 15 d0bcffff bold Delete
+hit 623.89996 8 80.7 24 62 button Delete
+text 20 40 14 e6e0e9ff bold Deployments%20%C2%B7%20default%2Fweb
+rect 20 89.4 84.899994 0.5 49454fff
+rrect 24 88.4 76.899994 1.5 0.75 d0bcffff
+text 31.999998 68.9 15 d0bcffff bold Summary
+hit 20 62.9 84.899994 27 10 tab Summary
+rect 108.899994 89.4 60 0.5 49454fff
+text 121.49999 68.9 15 cac4d0ff bold YAML
+hit 108.899994 62.9 60 27 11 tab YAML
+rect 172.9 89.4 76.2 0.5 49454fff
+text 184.9 68.9 15 cac4d0ff bold Events
+hit 172.9 62.9 76.2 27 12 tab Events
+rect 253.09999 89.4 84.899994 0.5 49454fff
+text 265.09998 68.9 15 cac4d0ff bold Related
+hit 253.09999 62.9 84.899994 27 13 tab Related
+clip 20 97.9 760 362.1
+text 20 97.9 13 b0abb8ff bold Name
+text 155 97.9 13 e6e0e9ff regular web
+text 20 117.450005 13 b0abb8ff bold Namespace
+text 155 117.450005 13 e6e0e9ff regular default
+text 20 137 13 b0abb8ff bold Status
+text 155 137 13 e6e0e9ff regular Running
+text 20 156.55 13 b0abb8ff bold Node
+text 155 156.55 13 e6e0e9ff regular dev-node
+endclip
+rect 0 0 800 480 0a090c82
+hit 0 0 800 480 300000 button Behind%20the%20dialog
+shadow 205 110.75 390 258.5 16 6 0000005a
+rrect 205 110.75 390 258.5 28 2b2930ff
+text 217 122.75 20 e6e0e9ff bold Delete%20deployment%20web
+clip 217 155.75 366 168.5
+text 217 155.75 13 cac4d0ff regular On%20cluster%20%22dev%22%20%28local%29
+text 217 173.3 13 cac4d0ff regular ~
+text 217 190.85 13 cac4d0ff regular It%20is%20removed%20from%20the%20cluster.%20This%20cannot%20be
+text 217 208.4 13 cac4d0ff regular undone%2C%20and%20anything%20that%20depends%20on%20it%20stops
+text 217 225.95001 13 cac4d0ff regular working.
+text 217 249.5 13 e6e0e9ff bold Type%20the%20name%20to%20confirm
+rrect 217 269.05002 366 27 8 36343bff
+rect 225 294.05002 350 2 d0bcffff
+clip 225 269.05002 350 27
+text 225 275.05002 15 e6e0e9ff regular ~
+rect 225 275.05002 1 18 d0bcffff
+endclip
+hit 217 269.05002 366 27 300016 field Type%20the%20name%20to%20confirm
+text 217 302.05002 12 b0abb8ff regular web
+endclip
+text 415.9 336.25 15 d0bcffff bold Cancel
+hit 397 330.25 90 27 300001 button Cancel
+rrect 493 330.25 90 27 13.5 d0bcffff
+text 511.9 336.25 15 000000ff bold Delete
+hit 493 330.25 90 27 300002 button Delete
+outline 493 330.25 90 27 12 2 d0bcffff

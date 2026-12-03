@@ -1,0 +1,66 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+rect 20 34.5 84.899994 0.5 49454fff
+rrect 24 33.5 76.899994 1.5 0.75 d0bcffff
+text 31.999998 14 15 d0bcffff bold Picture
+hit 20 8 84.899994 27 100 tab Picture
+rect 108.899994 34.5 76.2 0.5 49454fff
+text 120.899994 14 15 cac4d0ff bold Vision
+hit 108.899994 8 76.2 27 101 tab Vision
+rect 189.09999 34.5 67.5 0.5 49454fff
+text 201.09999 14 15 cac4d0ff bold Video
+hit 189.09999 8 67.5 27 102 tab Video
+text 20 43 13 8fd6a0ff regular Done%3A%20SD-Turbo%20on%20lemonade.
+hit 20 43 760 24 13 button Dismiss%20message
+clip 20 68.55 760 391.45
+text 20 68.55 13 cac4d0ff regular Runs%20on%20lemonade%20%28this%20computer%29
+rrect 20 90.100006 760 76.7 8 36343bff
+rect 28 164.8 744 2 d0bcffff
+clip 21 91.100006 758 74.7
+text 30 100.100006 14 e6e0e9ff regular a%20fox%20in%20the%20snow
+rect 160.89998 100.100006 1 18.9 d0bcffff
+endclip
+hit 20 90.100006 760 76.7 200 field What%20the%20picture%20should%20show
+rrect 20 174.8 760 76.7 8 36343bff
+rect 28 251 744 0.5 cac4d0ff
+clip 21 175.8 758 74.7
+text 30 184.8 14 b0abb8ff regular Optional%3A%20what%20to%20leave%20out
+endclip
+hit 20 174.8 760 76.7 210 field What%20it%20should%20not%20show
+text 34.25 264 15 d0bcffff bold watercolor
+hit 20 259.5 115.5 24 300 button watercolor
+text 153.75 264 15 d0bcffff bold photo
+hit 139.5 259.5 72 24 301 button photo
+text 229.75 264 15 d0bcffff bold cinematic
+hit 215.5 259.5 106.799995 24 302 button cinematic
+text 340.55 264 15 d0bcffff bold anime
+hit 326.3 259.5 72 24 303 button anime
+text 416.55 264 15 d0bcffff bold pencil
+hit 402.3 259.5 80.7 24 304 button pencil
+rrect 20 291.5 98.1 24 12 d0bcffff
+text 34.25 296 15 000000ff bold Generate
+hit 20 291.5 98.1 24 1 button Generate
+text 136.35 296 15 b0abb8ff bold Stop
+hit 122.1 291.5 63.3 24 2 button Stop
+text 203.65 296 15 d0bcffff bold Model%3A%20SD-Turbo%20on%20lemonade
+hit 189.4 291.5 263.4 24 3 button Model%3A%20SD-Turbo%20on%20lemonade
+text 471.05 296 15 d0bcffff bold Options%3A%20512x512
+hit 456.8 291.5 167.7 24 4 button Options%3A%20512x512
+text 642.75 296 15 d0bcffff bold Save%20picture
+hit 628.5 291.5 132.9 24 5 button Save%20picture
+text 34.25 324 15 d0bcffff bold Read%20model%20lists
+hit 20 319.5 167.7 24.000015 6 button Read%20model%20lists
+image 216.39998 351.5 367.20004 275.40002 rgba 32 24 1 JQCg/yUAoP8lAKD/JQCg/yUAoP8lAKD/JQCg/yUAoP9NAIL/TQCC/00Agv9NAIL/TQCC/00Agv9NAIL/TQCC/3UAZP91AGT/dQBk/3UAZP91AGT/dQBk/3UAZP91AGT/nQBG/50ARv+dAEb/nQBG/50ARv+dAEb/nQBG/50ARv8lCqD/JQqg/yUKoP8lCqD/JQqg/yUKoP8lCqD/JQqg/00Kgv9NCoL/TQqC/00Kgv9NCoL/TQqC/00Kgv9NCoL/dQpk/3UKZP91CmT/dQpk/3UKZP91CmT/dQpk/3UKZP+dCkb/nQpG/50KRv+dCkb/nQpG/50KRv+dCkb/nQpG/yUVoP8lFaD/JRWg/yUVoP8lFaD/JRWg/yUVoP8lFaD/TRWC/00Vgv9NFYL/TRWC/00Vgv9NFYL/TRWC/00Vgv91FWT/dRVk/3UVZP91FWT/dRVk/3UVZP91FWT/dRVk/50VRv+dFUb/nRVG/50VRv+dFUb/nRVG/50VRv+dFUb/JR+g/yUfoP8lH6D/JR+g/yUfoP8lH6D/JR+g/yUfoP9NH4L/TR+C/00fgv9NH4L/TR+C/00fgv9NH4L/TR+C/3UfZP91H2T/dR9k/3UfZP91H2T/dR9k/3UfZP91H2T/nR9G/50fRv+dH0b/nR9G/50fRv+dH0b/nR9G/50fRv8lKqD/JSqg/yUqoP8lKqD/JSqg/yUqoP8lKqD/JSqg/00qgv9NKoL/TSqC/00qgv9NKoL/TSqC/00qgv9NKoL/dSpk/3UqZP91KmT/dSpk/3UqZP91KmT/dSpk/3UqZP+dKkb/nSpG/50qRv+dKkb/nSpG/50qRv+dKkb/nSpG/yU1oP8lNaD/JTWg/yU1oP8lNaD/JTWg/yU1oP8lNaD/TTWC/001gv9NNYL/TTWC/001gv9NNYL/TTWC/001gv91NWT/dTVk/3U1ZP91NWT/dTVk/3U1ZP91NWT/dTVk/501Rv+dNUb/nTVG/501Rv+dNUb/nTVG/501Rv+dNUb/JT+g/yU/oP8lP6D/JT+g/yU/oP8lP6D/JT+g/yU/oP9NP4L/TT+C/00/gv9NP4L/TT+C/00/gv9NP4L/TT+C/3U/ZP91P2T/dT9k/3U/ZP91P2T/dT9k/3U/ZP91P2T/nT9G/50/Rv+dP0b/nT9G/50/Rv+dP0b/nT9G/50/Rv8lSqD/JUqg/yVKoP8lSqD/JUqg/yVKoP8lSqD/JUqg/01Kgv9NSoL/TUqC/01Kgv9NSoL/TUqC/01Kgv9NSoL/dUpk/3VKZP91SmT/dUpk/3VKZP91SmT/dUpk/3VKZP+dSkb/nUpG/51KRv+dSkb/nUpG/51KRv+dSkb/nUpG/yVVoP8lVaD/JVWg/yVVoP8lVaD/JVWg/yVVoP8lVaD/TVWC/01Vgv9NVYL/TVWC/01Vgv9NVYL/TVWC/01Vgv91VWT/dVVk/3VVZP91VWT/dVVk/3VVZP91VWT/dVVk/51VRv+dVUb/nVVG/51VRv+dVUb/nVVG/51VRv+dVUb/JV+g/yVfoP8lX6D/JV+g/yVfoP8lX6D/JV+g/yVfoP9NX4L/TV+C/01fgv9NX4L/TV+C/01fgv9NX4L/TV+C/3VfZP91X2T/dV9k/3VfZP91X2T/dV9k/3VfZP91X2T/nV9G/51fRv+dX0b/nV9G/51fRv+dX0b/nV9G/51fRv8laqD/JWqg/yVqoP8laqD/JWqg/yVqoP8laqD/JWqg/01qgv9NaoL/TWqC/01qgv9NaoL/TWqC/01qgv9NaoL/dWpk/3VqZP91amT/dWpk/3VqZP91amT/dWpk/3VqZP+dakb/nWpG/51qRv+dakb/nWpG/51qRv+dakb/nWpG/yV0oP8ldKD/JXSg/yV0oP8ldKD/JXSg/yV0oP8ldKD/TXSC/010gv9NdIL/TXSC/010gv9NdIL/TXSC/010gv91dGT/dXRk/3V0ZP91dGT/dXRk/3V0ZP91dGT/dXRk/510Rv+ddEb/nXRG/510Rv+ddEb/nXRG/510Rv+ddEb/JX+g/yV/oP8lf6D/JX+g/yV/oP8lf6D/JX+g/yV/oP9Nf4L/TX+C/01/gv9Nf4L/TX+C/01/gv9Nf4L/TX+C/3V/ZP91f2T/dX9k/3V/ZP91f2T/dX9k/3V/ZP91f2T/nX9G/51/Rv+df0b/nX9G/51/Rv+df0b/nX9G/51/Rv8liqD/JYqg/yWKoP8liqD/JYqg/yWKoP8liqD/JYqg/02Kgv9NioL/TYqC/02Kgv9NioL/TYqC/02Kgv9NioL/dYpk/3WKZP91imT/dYpk/3WKZP91imT/dYpk/3WKZP+dikb/nYpG/52KRv+dikb/nYpG/52KRv+dikb/nYpG/yWUoP8llKD/JZSg/yWUoP8llKD/JZSg/yWUoP8llKD/TZSC/02Ugv9NlIL/TZSC/02Ugv9NlIL/TZSC/02Ugv91lGT/dZRk/3WUZP91lGT/dZRk/3WUZP91lGT/dZRk/52URv+dlEb/nZRG/52URv+dlEb/nZRG/52URv+dlEb/JZ+g/yWfoP8ln6D/JZ+g/yWfoP8ln6D/JZ+g/yWfoP9Nn4L/TZ+C/02fgv9Nn4L/TZ+C/02fgv9Nn4L/TZ+C/3WfZP91n2T/dZ9k/3WfZP91n2T/dZ9k/3WfZP91n2T/nZ9G/52fRv+dn0b/nZ9G/52fRv+dn0b/nZ9G/52fRv8lqqD/Jaqg/yWqoP8lqqD/Jaqg/yWqoP8lqqD/Jaqg/02qgv9NqoL/TaqC/02qgv9NqoL/TaqC/02qgv9NqoL/dapk/3WqZP91qmT/dapk/3WqZP91qmT/dapk/3WqZP+dqkb/napG/52qRv+dqkb/napG/52qRv+dqkb/napG/yW0oP8ltKD/JbSg/yW0oP8ltKD/JbSg/yW0oP8ltKD/TbSC/020gv9NtIL/TbSC/020gv9NtIL/TbSC/020gv91tGT/dbRk/3W0ZP91tGT/dbRk/3W0ZP91tGT/dbRk/520Rv+dtEb/nbRG/520Rv+dtEb/nbRG/520Rv+dtEb/Jb+g/yW/oP8lv6D/Jb+g/yW/oP8lv6D/Jb+g/yW/oP9Nv4L/Tb+C/02/gv9Nv4L/Tb+C/02/gv9Nv4L/Tb+C/3W/ZP91v2T/db9k/3W/ZP91v2T/db9k/3W/ZP91v2T/nb9G/52/Rv+dv0b/nb9G/52/Rv+dv0b/nb9G/52/Rv8lyaD/Jcmg/yXJoP8lyaD/Jcmg/yXJoP8lyaD/Jcmg/03Jgv9NyYL/TcmC/03Jgv9NyYL/TcmC/03Jgv9NyYL/dclk/3XJZP91yWT/dclk/3XJZP91yWT/dclk/3XJZP+dyUb/nclG/53JRv+dyUb/nclG/53JRv+dyUb/nclG/yXUoP8l1KD/JdSg/yXUoP8l1KD/JdSg/yXUoP8l1KD/TdSC/03Ugv9N1IL/TdSC/03Ugv9N1IL/TdSC/03Ugv911GT/ddRk/3XUZP911GT/ddRk/3XUZP911GT/ddRk/53URv+d1Eb/ndRG/53URv+d1Eb/ndRG/53URv+d1Eb/Jd+g/yXfoP8l36D/Jd+g/yXfoP8l36D/Jd+g/yXfoP9N34L/Td+C/03fgv9N34L/Td+C/03fgv9N34L/Td+C/3XfZP9132T/dd9k/3XfZP9132T/dd9k/3XfZP9132T/nd9G/53fRv+d30b/nd9G/53fRv+d30b/nd9G/53fRv8l6aD/Jemg/yXpoP8l6aD/Jemg/yXpoP8l6aD/Jemg/03pgv9N6YL/TemC/03pgv9N6YL/TemC/03pgv9N6YL/delk/3XpZP916WT/delk/3XpZP916WT/delk/3XpZP+d6Ub/nelG/53pRv+d6Ub/nelG/53pRv+d6Ub/nelG/yX0oP8l9KD/JfSg/yX0oP8l9KD/JfSg/yX0oP8l9KD/TfSC/030gv9N9IL/TfSC/030gv9N9IL/TfSC/030gv919GT/dfRk/3X0ZP919GT/dfRk/3X0ZP919GT/dfRk/530Rv+d9Eb/nfRG/530Rv+d9Eb/nfRG/530Rv+d9Eb/
+hit 216.39998 351.5 367.20004 108.5 0 image Picture%201%20of%201%3A%20a%20fox%20in%20the%20snow
+text 20 630.9 13 cac4d0ff regular SD-Turbo%20on%20lemonade%20%C2%B7%2032x24%20%C2%B7%20seed%203189073388%20%C2%B7%201.2%20s
+text 34.25 656.95 15 b0abb8ff bold Older
+text 110.25 656.95 15 b0abb8ff bold Newer
+text 34.25 688.95 15 d0bcffff bold Compare%20with%3A%20none
+text 223.34999 688.95 15 d0bcffff bold Reuse%20seed
+text 342.84998 688.95 15 d0bcffff bold New%20seed
+text 444.94998 688.95 15 d0bcffff bold Copy%20words
+text 20 716.45 15 cac4d0ff bold Log
+text 20 740.7 13 cac4d0ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%203189073388%20HTTP%20200%201.2%20s
+text 34.25 766.75 15 d0bcffff bold Copy%20log
+text 136.35 766.75 15 d0bcffff bold Clear%20log
+endclip

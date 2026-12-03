@@ -1,0 +1,27 @@
+# F-FLOW-17 and F-FLOW-18 (the screen only): FLOWS, From template lists the QA templates (login smoke test, responsive screenshots, console errors and broken links); the login template is made and its designer offers the browser step and, in Flow settings, the browser steps question (ask or trusted) and the browser profile (isolated or my profile). No run, no page was opened.
+timeout: 300
+--- ui
+tile Build | FLOWS
+click From template (t)
+snap
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Enter
+snap
+buttons
+--- expect
+must ^QA: login form smoke test: Browser nodes
+must ^QA: responsive screenshots at 3 sizes
+must ^QA: console errors and broken links
+must ^Made .qa-login-smoke. from the template\.
+must ^Login form smoke test  ▾$
+must ^BUTTONS: .*; browser: Opens pages, waits, clicks, fills, reads and checks
+must ^Browser steps: ask at each run$
+must ^Browser profile$
+must ^trusted$
+must ^isolated$
+must ^my profile$

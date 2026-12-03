@@ -1,0 +1,73 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 360 720 15171fff
+text 8 14 12 acb2c2ff bold CHATS
+text 302.7 12.5 15 4f8cffff bold Hide
+hit 288.2 8 63.8 24 23 button Hide
+rrect 8 38 116 24 8 4f8cffff
+text 22.5 42.5 15 000000ff bold %2B%20New%20chat
+hit 8 38 116 24 10 button %2B%20New%20chat
+rrect 8 70 133.4 24 8 1c1f28ff
+text 22.5 74.5 15 eaedf4ff bold Group%3A%20state
+hit 8 70 133.4 24 39 button Group%3A%20state
+rrect 8 100 344 575.6 10 0c0e13ff
+rrect 16 108 328 24 6 11131aff
+outline 16 108 328 24 6 2 4f8cffff
+text 26 112.5 15 9ea5b7ff regular Filter%20chats
+hit 16 108 328 24 6000 field Filter%20chats
+rrect 16 138 328 24 6 2e3446ff
+outline 16 138 328 24 6 2 4f8cffff
+text 243.04999 143.5 13 9ea5b7ff regular not%20saved%20yet
+text 46.5 142.5 15 eaedf4ff regular New%20chat
+hit 16 138 328 24 6008 item New%20chat
+rrect 16 166 328 24 6 1f222bff
+line 24 174.25 27.75 181.75 2 acb2c2ff
+line 27.75 181.75 31.5 174.25 2 acb2c2ff
+text 328.85 171.5 13 9ea5b7ff regular 1
+text 46.5 170.5 15 eaedf4ff regular Completed
+hit 16 166 328 24 6009 item Completed
+rrect 16 194 328 24 6 1f222bff
+text 271.65 199.5 13 9ea5b7ff regular completed
+text 69 198.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 16 194 328 24 6010 item what%20is%20the%20weather
+rrect 16 222 328 24 6 1f222bff
+line 24 230.25 27.75 237.75 2 acb2c2ff
+line 27.75 237.75 31.5 230.25 2 acb2c2ff
+text 328.85 227.5 13 9ea5b7ff regular 1
+text 46.5 226.5 15 eaedf4ff regular Failed
+hit 16 222 328 24 6011 item Failed
+rrect 16 250 328 24 6 1f222bff
+text 293.1 255.5 13 9ea5b7ff regular failed
+text 69 254.5 15 eaedf4ff regular an%20old%20question%20with%20a%20ra%E2%80%A6
+hit 16 250 328 24 6012 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+text 16 653.6 12 9ea5b7ff regular 5%20of%205%20%C2%B7%201%20chosen
+text 14 679.6 12 acb2c2ff regular New%20chat
+text 14 695.8 12 acb2c2ff regular not%20saved%20yet
+text 368 8 20 eaedf4ff bold New%20chat
+rrect 830.80005 8 72.5 24 8 4f8cffff
+text 845.30005 12.5 15 000000ff bold Close
+hit 830.80005 8 72.5 24 11 button Close
+rrect 907.30005 8 98.6 24 8 4f8cffff
+text 921.80005 12.5 15 000000ff bold New%20chat
+hit 907.30005 8 98.6 24 10 button New%20chat
+rrect 1009.9 8 124.7 24 8 15171fff
+text 1024.4 12.5 15 9ea5b7ff bold Delete%20chat
+hit 1009.9 8 124.7 24 24 button Delete%20chat
+rrect 1138.6 8 133.4 24 8 1c1f28ff
+text 1153.1 12.5 15 eaedf4ff bold Chats%3A%20shown
+hit 1138.6 8 133.4 24 23 button Chats%3A%20shown
+rrect 368 41 904 671 10 0c0e13ff
+rrect 1191.5 49 72.5 24 8 1c1f28ff
+text 1206 53.5 15 eaedf4ff bold Clear
+hit 1191.5 49 72.5 24 3001 button Clear
+rrect 376 49 809.5 24 6 11131aff
+outline 376 49 809.5 24 6 2 4f8cffff
+text 386 53.5 15 eaedf4ff regular weath
+rect 428.25 53.5 2 18 4f8cffff
+hit 376 49 809.5 24 3000 field Search
+rrect 376 79 888 24 6 1f222bff
+outline 376 79 888 24 6 2 4f8cffff
+text 1191.65 84.5 13 9ea5b7ff regular completed
+text 406.5 83.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 376 79 888 24 3008 item what%20is%20the%20weather
+text 376 690 12 9ea5b7ff regular 1%20of%202

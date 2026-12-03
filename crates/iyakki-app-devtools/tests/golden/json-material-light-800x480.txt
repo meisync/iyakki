@@ -1,0 +1,81 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+clip 20 8 210 452
+rrect 20 8 210 24 8 e8def8ff
+text 30 12.5 15 1d1b20ff regular JSON
+hit 20 8 210 24 1000 item JSON
+rrect 20 34 210 24 8 f3edf7ff
+text 30 38.5 15 1d1b20ff regular JSON%20query
+hit 20 34 210 24 1001 item JSON%20query
+rrect 20 60 210 24 8 f3edf7ff
+text 30 64.5 15 1d1b20ff regular Base64
+hit 20 60 210 24 1002 item Base64
+rrect 20 86 210 24 8 f3edf7ff
+text 30 90.5 15 1d1b20ff regular JWT
+hit 20 86 210 24 1003 item JWT
+rrect 20 112 210 24 8 f3edf7ff
+text 30 116.5 15 1d1b20ff regular URL
+hit 20 112 210 24 1004 item URL
+rrect 20 138 210 24 8 f3edf7ff
+text 30 142.5 15 1d1b20ff regular Hash
+hit 20 138 210 24 1005 item Hash
+rrect 20 164 210 24 8 f3edf7ff
+text 30 168.5 15 1d1b20ff regular UUID%20%2F%20time
+hit 20 164 210 24 1006 item UUID%20%2F%20time
+rrect 20 190 210 24 8 f3edf7ff
+text 30 194.5 15 1d1b20ff regular Regex
+hit 20 190 210 24 1007 item Regex
+rrect 20 216 210 24 8 f3edf7ff
+text 30 220.5 15 1d1b20ff regular Diff
+hit 20 216 210 24 1008 item Diff
+rrect 20 242 210 24 8 f3edf7ff
+text 30 246.5 15 1d1b20ff regular Converters
+hit 20 242 210 24 1009 item Converters
+rrect 20 268 210 24 8 f3edf7ff
+text 30 272.5 15 1d1b20ff regular Ping
+hit 20 268 210 24 1010 item Ping
+rrect 20 294 210 24 8 f3edf7ff
+text 30 298.5 15 1d1b20ff regular Port%20checker
+hit 20 294 210 24 1011 item Port%20checker
+rrect 20 320 210 24 8 f3edf7ff
+text 30 324.5 15 1d1b20ff regular QR%20code
+hit 20 320 210 24 1012 item QR%20code
+endclip
+clip 238 8 542 452
+text 238 8 17 1d1b20ff bold JSON
+hit 238 8 542 22.95 0 text JSON
+text 238 30.95 13 49454fff regular Format%2C%20minify%2C%20validate%20%28an%20error%20names%20its%20line%20and%20column%29%20or%20sort%20the
+text 238 48.5 13 49454fff regular keys.
+text 238 74.05 13 5e5a66ff regular JSON
+rrect 238 91.600006 542 57.8 8 e7e0ecff
+rect 246 147.40001 526 2 6750a4ff
+clip 239 92.600006 540 55.8
+text 248 101.600006 14 1d1b20ff regular %7B%22b%22%3A1%2C%22a%22%3A%5B1%2C2%5D%7D
+rect 378.89996 101.600006 1 18.9 6750a4ff
+endclip
+hit 238 91.600006 542 57.800003 30 field JSON
+rrect 238 157.40001 80.7 24 12 6750a4ff
+text 252.25 161.90001 15 ffffffff bold Format
+hit 238 157.40001 80.7 24 100 button Format
+text 336.95 161.90001 15 6750a4ff bold Minify
+hit 322.7 157.40001 80.7 24 101 button Minify
+text 421.65 161.90001 15 6750a4ff bold Validate
+hit 407.4 157.40001 98.1 24 102 button Validate
+text 523.75 161.90001 15 6750a4ff bold Sort%20keys
+hit 509.5 157.40001 106.799995 24 103 button Sort%20keys
+text 252.25 189.90001 15 6750a4ff bold Paste%20into%20input
+hit 238 185.40001 167.7 24 10001 button Paste%20into%20input
+text 423.95 189.90001 15 6750a4ff bold Copy%20output
+hit 409.7 185.40001 124.2 24 10002 button Copy%20output
+text 552.15 189.90001 15 6750a4ff bold Clear
+hit 537.9 185.40001 72 24 10003 button Clear
+rrect 238 217.40001 542 138.85 12 e6e0e9ff
+hit 238 217.40001 542 24 6 text Output
+text 246 225.40001 13 1d1b20ff mono %7B
+text 246 242.95001 13 1d1b20ff mono %22a%22%3A%20%5B
+text 246 260.5 13 1d1b20ff mono 1%2C
+text 246 278.05002 13 1d1b20ff mono 2
+text 246 295.6 13 1d1b20ff mono %5D%2C
+text 246 313.15002 13 1d1b20ff mono %22b%22%3A%201
+text 246 330.7 13 1d1b20ff mono %7D
+endclip

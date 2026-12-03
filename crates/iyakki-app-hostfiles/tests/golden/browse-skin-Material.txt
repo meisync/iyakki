@@ -1,0 +1,28 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Import%20from%20your%20computer%3A%20%7E
+shadow 20 43 760 389.5 16 6 0000005a
+rrect 20 43 760 389.5 12 0c0e13ff
+rrect 28 51 744 24 8 1f222bff
+rrect 28 51 744 24 8 eaedf41e
+outline 28 51 744 24 8 2 7ca4f6ff
+text 58.5 55.5 15 eaedf4ff regular Home
+hit 28 51 744 24 3008 item Home
+rrect 28 79 744 24 8 1f222bff
+text 58.5 83.5 15 eaedf4ff regular Documents
+hit 28 79 744 24 3009 item Documents
+rrect 28 107 744 24 8 1f222bff
+text 58.5 111.5 15 eaedf4ff regular Music
+hit 28 107 744 24 3010 item Music
+rrect 28 135 744 24 8 1f222bff
+text 58.5 139.5 15 eaedf4ff regular Documents%2F
+hit 28 135 744 24 3011 item Documents%2F
+rrect 28 163 744 24 8 1f222bff
+text 58.5 167.5 15 eaedf4ff regular Music%2F
+hit 28 163 744 24 3012 item Music%2F
+rrect 28 191 744 24 8 1f222bff
+text 58.5 195.5 15 eaedf4ff regular Small%2F
+hit 28 191 744 24 3013 item Small%2F
+text 28 410.5 12 9ea5b7ff regular 6%20of%206
+text 36 448.75 15 7ca4f6ff bold Back
+hit 20 440.5 66.8 31.499998 10 button Back

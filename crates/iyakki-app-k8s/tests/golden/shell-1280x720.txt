@@ -1,0 +1,29 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 40 button Back
+text 99.8 13 14 eaedf4ff bold Shell%20in%20default%2Fweb-6d8f9c7b5-abcde
+rrect 28 40 1224 652 10 11131aff
+rrect 36 660 1077.1 24 6 11131aff
+outline 36 660 1077.1 24 6 2 46e1ffff
+text 46 664.5 15 9ea5b7ff regular %24%20type%20a%20command
+hit 36 660 1077.1 24 400000 field %24%20type%20a%20command
+rrect 1119.1 660 63.8 24 8 1c1f28ff
+text 1133.6 664.5 15 eaedf4ff bold Full
+hit 1119.1 660 63.8 24 400006 button Full
+rrect 1188.9 660 55.1 24 8 46e1ffff
+text 1203.4 664.5 15 000000ff bold Run
+hit 1188.9 660 55.1 24 400001 button Run
+rrect 36 591.1 1208 62.9 8 2e3446ff
+outline 36 591.1 1208 62.9 8 2 f0c068ff
+text 44 597.1 14 eaedf4ff bold Open%20a%20shell%20inside%20pod%20web-6d8f9c7b5-abcde%20%28namespace%20default%29%3F%20It%20is%20not%20checked%20line%20by%20line%2C%20and%20what%20you%20type%20is%20not%20recorded.
+rrect 44 624 592 24 8 46e1ffff
+text 318.25 628.5 15 000000ff bold Allow
+hit 44 624 592 24 400002 button Allow
+rrect 644 624 592 24 8 1c1f28ff
+text 922.6 628.5 15 eaedf4ff bold Deny
+hit 644 624 592 24 400003 button Deny
+clip 36 48 1208 537.1
+endclip
+text 36 48 13 9ea5b7ff regular Nothing%20here%20yet.

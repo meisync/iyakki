@@ -1,0 +1,442 @@
+//! The IDE functions that take `&dyn IdePortMore` instead of the shell context (alpha.11 IDE split): a workspace opens, files open, tasks start and the
+//! docked preview takes events through a fake port, with no shell between. The facets a test needs from a real stack (the agent's functions, the task
+//! manager) are handed to the fake from a test context; everything the IDE says about the person and what is recorded comes from the fake.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use iyakki_core_api::Core;
+use iyakki_sec::policy::{CliLevel, Role};
+
+use super::board::BoardAct;
+use super::edit::EditApp;
+use super::ide::{IdeApp, MainTab};
+use super::ide_bottom::Tab as BTab;
+use super::ide_port::{CxIde, FakeIdePort, IdePort};
+use super::ide_port_more::{FakeIdeMore, IdePortMore};
+use super::ide_preview::CLOSE;
+use super::AppCx;
+use crate::apps::tests::{cx_with_admin_store, temp_dir};
+use crate::ui::{Event, Key};
+
+/// The tools a task run would get: none (the tests start no run).
+struct NoTools;
+impl iyakki_shared::agent::Tools for NoTools {
+    fn defs(&self) -> Vec<iyakki_shared::agent::ToolDef> {
+        vec![]
+    }
+    fn call(&self, _name: &str, _args: &serde_json::Value) -> Result<String, String> {
+        Err("none".into())
+    }
+    fn describe(&self, _name: &str, _args: &serde_json::Value) -> String {
+        String::new()
+    }
+}
+
+/// A test context (only its real facets are used), the folder the person may use, and the fake port over the same data folder.
+fn world(tag: &str) -> (AppCx, PathBuf, FakeIdeMore) {
+    let cx = cx_with_admin_store(tag);
+    let base = std::fs::canonicalize(temp_dir(&format!("idemore-{tag}"))).unwrap();
+    let real = CxIde(&cx);
+    let fake = FakeIdePort::new("root", Role::Admin, cx.data_dir(), real.core(), real.settings())
+        .with_tasks_facet(real.tasks_facet())
+        .with_inbox(real.inbox())
+        .with_runs(real.runs())
+        .with_chat_backend(Arc::new(iyakki_shared::chat::Unconfigured));
+    let mut p = FakeIdeMore::new(fake).with_agent(cx.agent.clone());
+    p.base.policy.fs_read = vec![base.display().to_string()];
+    p.base.policy.fs_write = vec![base.display().to_string()];
+    p.base.policy.cli = CliLevel::Full;
+    p.base.policy.agent = true;
+    p.base.tools = Some(Arc::new(NoTools));
+    (cx, base, p)
+}
+
+fn project(base: &Path, name: &str) -> PathBuf {
+    let d = base.join(name);
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("src/main.rs"), "fn main() {}\n").unwrap();
+    std::fs::write(d.join("notes.txt"), "hello\nsecond line\n").unwrap();
+    d
+}
+
+fn opened(tag: &str) -> (AppCx, PathBuf, FakeIdeMore, IdeApp) {
+    let (cx, base, p) = world(tag);
+    let mut app = IdeApp::new(&cx);
+    let d = project(&base, "alpha");
+    app.add_and_open("Alpha", &d, &p).unwrap();
+    (cx, d, p, app)
+}
+
+#[test]
+fn a_workspace_opens_through_the_fake_port_and_every_step_is_audited_as_the_signed_in_person() {
+    let (_cx, d, p, mut app) = opened("open");
+    assert_eq!(app.active_ws().unwrap().meta.name, "Alpha");
+    let lines = p.base.audited();
+    assert!(lines.iter().any(|l| l.0 == "root" && l.1 == "ide.workspace.add"), "{lines:?}");
+    assert!(lines.iter().any(|l| l.0 == "root" && l.1 == "ide.workspace.open"), "{lines:?}");
+    let attached = p.base.fleet_attached();
+    assert_eq!(attached.len(), 1, "full command-line permission and not read-only: the workspace joins the fleet");
+    assert_eq!(attached[0].0, std::fs::canonicalize(&d).unwrap());
+    app.close_ws(0, &p);
+    assert!(app.active_ws().is_none());
+}
+
+#[test]
+fn a_folder_outside_the_readable_scope_is_refused_before_anything_is_written_or_audited() {
+    let (cx, base, mut p) = world("scope");
+    let mut app = IdeApp::new(&cx);
+    let d = project(&base, "alpha");
+    p.base.policy.fs_read = vec![base.join("only-here").display().to_string()];
+    let e = app.add_and_open("Alpha", &d, &p).unwrap_err();
+    assert!(e.contains("outside the folders your account may read"), "{e}");
+    assert!(p.base.audited().is_empty(), "nothing was done, so nothing is logged");
+    assert!(app.active_ws().is_none());
+}
+
+#[test]
+fn creating_a_workspace_names_the_parent_and_the_write_scope_when_it_refuses() {
+    let (cx, base, mut p) = world("create");
+    let mut app = IdeApp::new(&cx);
+    let e = app.create_workspace("Beta", Path::new(""), false, &p).unwrap_err();
+    assert!(e.starts_with("Choose a parent folder"), "{e}");
+    p.base.policy.fs_write = vec![base.join("only-here").display().to_string()];
+    let e = app.create_workspace("Beta", &base, false, &p).unwrap_err();
+    assert!(e.contains("outside the folders your account may write"), "{e}");
+    assert!(p.base.audited().is_empty());
+}
+
+#[test]
+fn the_default_parent_is_the_remembered_folder_when_the_person_may_write_there_else_their_own_folder() {
+    let (cx, base, mut p) = world("parent");
+    let mut app = IdeApp::new(&cx);
+    let remembered = base.join("remembered");
+    std::fs::create_dir_all(&remembered).unwrap();
+    app.reg.parent = Some(remembered.display().to_string());
+    assert_eq!(app.default_parent(&p), remembered);
+    p.base.policy.fs_write = vec![base.join("only-here").display().to_string()];
+    assert_eq!(app.default_parent(&p), app.fallback_parent(), "no writable remembered folder and no home: the account's own folder");
+}
+
+#[test]
+fn the_new_workspace_form_offers_the_default_parent_the_port_decides() {
+    let (cx, _base, mut p) = world("form");
+    let mut app = IdeApp::new(&cx);
+    p.base.policy.fs_write = vec!["/nowhere".into()];
+    app.open_new_workspace_form(&p);
+    assert!(app.modal.is_some(), "the form is open");
+    assert_eq!(app.default_parent(&p), app.fallback_parent());
+}
+
+#[test]
+fn deploy_names_the_reason_it_is_off_from_the_ports_policy() {
+    let (_cx, _d, mut p, app) = opened("deploy");
+    let w = app.active_ws().unwrap();
+    assert!(w.deploy_block(&p).unwrap().contains("no cluster is connected"), "full permission, no cluster");
+    p.base.policy.cli = CliLevel::Restricted;
+    assert!(w.deploy_block(&p).unwrap().contains("may not run programs"));
+}
+
+#[test]
+fn tasks_need_the_full_command_line_permission_the_port_reports() {
+    let (_cx, _d, mut p, mut app) = opened("tasks");
+    p.base.policy.cli = CliLevel::Restricted;
+    let e = app.spawn_tasks(vec![], &p).unwrap_err();
+    assert!(e.contains("full command-line permission"), "{e}");
+    p.base.policy.cli = CliLevel::Full;
+    let ids = app.spawn_tasks(vec![], &p).unwrap();
+    assert!(ids.is_empty());
+    assert_eq!(app.active_ws().unwrap().main_tab, MainTab::Tasks, "the runner was made through the port and the Tasks tab is shown");
+}
+
+#[test]
+fn the_agents_a_task_may_use_come_from_the_port_with_the_built_in_assistant_first() {
+    let (cx, _base, p) = world("agents");
+    let app = IdeApp::new(&cx);
+    let agents = app.task_agents(&p);
+    assert_eq!(agents[0], ("builtin".to_string(), String::new()));
+    assert_eq!(agents.len(), 1 + p.agents_cfg().all().len(), "then the external agents the port's configuration lists");
+}
+
+#[test]
+fn a_file_opens_in_the_editor_through_the_ports_editor_and_a_refusal_leaves_it_closed() {
+    let (_cx, d, p, mut app) = opened("openfile");
+    app.open_file("notes.txt", Some(1), &p);
+    {
+        let w = app.active_ws().unwrap();
+        assert_eq!(w.main_tab, MainTab::Editor);
+        assert_eq!(w.editor.path().map(|x| std::fs::canonicalize(x).unwrap()), Some(std::fs::canonicalize(d.join("notes.txt")).unwrap()));
+    }
+    let (_cx2, _d2, mut p2, mut app2) = opened("openfile-refused");
+    p2.base.policy.fs_read = vec!["/nowhere".into()];
+    app2.open_file("notes.txt", None, &p2);
+    assert!(app2.active_ws().unwrap().editor.path().is_none(), "the editor's port refused the read");
+}
+
+#[test]
+fn a_board_row_opens_its_file_at_the_line_through_the_port() {
+    let (_cx, d, p, mut app) = opened("board");
+    app.handle_board_act(BoardAct::Open("notes.txt".into(), 2), &p);
+    let w = app.active_ws().unwrap();
+    assert_eq!(w.editor.path().map(|x| std::fs::canonicalize(x).unwrap()), Some(std::fs::canonicalize(d.join("notes.txt")).unwrap()));
+}
+
+#[test]
+fn running_the_tests_without_full_permission_opens_the_problems_tab_and_says_why() {
+    let (_cx, _d, mut p, mut app) = opened("tests");
+    p.base.policy.cli = CliLevel::Restricted;
+    app.run_tests(&p);
+    let w = app.active_ws().unwrap();
+    assert_eq!(w.bottom_tab, BTab::Problems);
+    assert!(w.prefs.bottom_open);
+}
+
+#[test]
+fn the_docked_preview_gets_events_through_the_port_and_its_close_button_never_reaches_it() {
+    let (cx, _base, p) = world("preview");
+    let mut app = IdeApp::new(&cx);
+    app.dock_preview(Box::new(EditApp::with_port(&*p.edit_port())));
+    assert!(app.has_preview());
+    assert!(!app.preview_event(&Event::Key(Key::Char('x')), &p), "the fake preview answers nothing, so the editor keeps the key");
+    assert_eq!(p.seen().preview_events.len(), 1);
+    assert!(app.preview_event(&Event::AreaAt(CLOSE, 0.0, 0.0), &p));
+    assert!(!app.has_preview());
+    assert_eq!(p.seen().preview_events.len(), 1, "Close is the IDE's own button");
+}
+
+#[test]
+fn the_shell_context_is_itself_a_port_so_the_entry_points_pass_it_unchanged() {
+    let (cx, _base, p) = world("cxport");
+    let app = IdeApp::new(&cx);
+    let port: &dyn IdePortMore = &cx;
+    assert_eq!(port.user(), "root");
+    port.audit("ide.more.test", "one");
+    assert!(port.audit_recent(5).iter().any(|l| l.contains("ide.more.test")));
+    assert_eq!(app.default_parent(port).is_absolute(), app.default_parent(&p).is_absolute());
+    assert_eq!(app.task_agents(port).first().map(|a| a.0.as_str()), Some("builtin"));
+}
+
+#[test]
+#[should_panic(expected = "did not give the fake an agent")]
+fn a_fake_port_never_falls_back_to_the_real_agent() {
+    let (_cx, _base, _p) = world("noagent");
+    let dir = temp_dir("idemore-noagent-2");
+    let store = Arc::new(std::sync::Mutex::new(iyakki_shared::settings::SettingsStore::open(&dir.join("settings.json")).unwrap()));
+    let bare = FakeIdeMore::new(FakeIdePort::new("ada", Role::Admin, &dir, Arc::new(iyakki_core_fake::FakeCore::new()) as Arc<dyn Core>, iyakki_agent_api::SettingsRef::of_store(&store)));
+    let _ = bare.agent();
+}
+
+#[test]
+fn the_platform_panel_opens_through_the_port_with_the_ports_platform_services() {
+    let (cx, _base, mut p) = world("platform");
+    p.base = p.base.with_platform(CxIde(&cx).platform_services());
+    let mut app = IdeApp::new(&cx);
+    app.open_platform(0, false, &p);
+    assert_eq!(p.seen().platform_panels, 1, "the panel was built by the port, once");
+    app.open_platform(0, true, &p);
+    assert_eq!(p.seen().platform_panels, 2);
+}
+
+#[test]
+fn the_cluster_switcher_comes_from_the_port_and_a_fake_one_has_no_cluster_to_switch_to() {
+    let (_cx, _base, p) = world("clusterhost");
+    let h = p.cluster_host(5000, "Shop");
+    assert_eq!(p.seen().cluster_hosts, vec![(5000, "Shop".to_string())]);
+    drop(h);
+}
+
+#[test]
+fn the_shell_context_builds_the_cluster_switcher_and_hands_out_itself_as_the_git_port() {
+    let (cx, _base, _p) = world("clusterreal");
+    let port: &dyn IdePortMore = &cx;
+    let _h = port.cluster_host(5000, "Shop");
+    assert_eq!(iyakki_tile_git::GitPort::user(port.git_port()), "root");
+}
+
+#[test]
+#[should_panic(expected = "the fake has no Git port")]
+fn a_fake_port_has_no_git_port_and_says_so() {
+    let (_cx, _base, p) = world("nogit");
+    let _ = p.git_port();
+}
+
+#[test]
+fn the_chat_pane_gets_its_events_through_the_port() {
+    let (_cx, _base, p) = world("chathandle");
+    let mut chat = super::chat::ChatApp::new();
+    assert!(matches!(p.chat_handle(&mut chat, &Event::Tick), super::Flow::Stay));
+    assert!(matches!(p.chat_handle(&mut chat, &Event::Key(Key::Esc)), super::Flow::Stay));
+    assert_eq!(p.seen().chat_events.len(), 2);
+    assert!(p.seen().chat_events[0].contains("Tick"), "{:?}", p.seen().chat_events);
+}
+
+#[test]
+fn the_browser_reader_is_driven_through_the_port_forwarders() {
+    let (cx, _base, p) = world("reader");
+    let mut reader = super::browser::BrowserApp::new_embedded(&cx);
+    p.reader_open_url(&mut reader, "https://example.org/");
+    p.reader_reload(&mut reader);
+    p.reader_tick(&mut reader);
+    assert!(matches!(p.reader_handle(&mut reader, &Event::Scroll(3)), super::Flow::Stay));
+    let seen = p.seen();
+    assert_eq!(seen.reader_urls, vec!["https://example.org/".to_string()]);
+    assert_eq!((seen.reader_reloads, seen.reader_ticks), (1, 1));
+    assert_eq!(seen.reader_events.len(), 1);
+}
+
+#[test]
+fn the_shell_context_forwards_the_reader_calls_to_a_real_reader() {
+    let (cx, _base, _p) = world("readerreal");
+    let port: &dyn IdePortMore = &cx;
+    let mut reader = port.reader_new();
+    port.reader_tick(&mut reader);
+    let _ = port.reader_handle(&mut reader, &Event::Tick);
+    assert!(reader.current_url().is_none(), "a fresh embedded reader shows no page");
+}
+
+#[test]
+#[should_panic(expected = "the fake has no browser reader")]
+fn a_fake_port_builds_no_browser_reader() {
+    let (_cx, _base, p) = world("noreader");
+    let _ = p.reader_new();
+}
+
+// ---- the SDK Board app as the IDE's Board tab (F-SDK-3100)
+
+fn opened_with_sdk_board(tag: &str) -> (AppCx, PathBuf, FakeIdeMore, IdeApp) {
+    let (cx, base, p) = world(tag);
+    let p = p.with_board_sdk();
+    let mut app = IdeApp::new(&cx);
+    let d = project(&base, "alpha");
+    app.add_and_open("Alpha", &d, &p).unwrap();
+    (cx, d, p, app)
+}
+
+fn link_of(app: &IdeApp) -> Arc<super::board_host::HostLink> {
+    let root = app.active_ws().unwrap().root();
+    super::board_host::lookup(&root).expect("the workspace is registered as the board's host")
+}
+
+#[test]
+fn without_the_choice_the_board_tab_is_the_usual_one_and_nothing_is_registered() {
+    let (_cx, _d, _p, app) = opened("sdkboard-off");
+    let w = app.active_ws().unwrap();
+    assert!(w.board_sdk.is_none() && w.board_host.is_none());
+    assert!(super::board_host::lookup(&w.root()).is_none());
+}
+
+#[test]
+fn with_the_choice_the_workspace_hosts_the_sdk_board_and_closing_it_ends_the_registration() {
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-on");
+    let root = app.active_ws().unwrap().root();
+    assert!(app.active_ws().unwrap().board_sdk.is_some());
+    assert!(super::board_host::lookup(&root).is_some());
+    app.close_ws(0, &p);
+    assert!(super::board_host::lookup(&root).is_none(), "the host is gone with the workspace");
+}
+
+#[test]
+fn what_the_sdk_board_hands_off_is_done_as_the_usual_board_tab_does_it() {
+    use iyakki_ui_sdk::board::HostAct;
+    let (_cx, d, p, mut app) = opened_with_sdk_board("sdkboard-acts");
+    app.show_main(MainTab::Board);
+    let link = link_of(&app);
+    link.push(HostAct::OpenFile("notes.txt".into(), 2));
+    app.board_sdk_event(&Event::Tick, &p);
+    let w = app.active_ws().unwrap();
+    assert_eq!(w.editor.path().map(|x| std::fs::canonicalize(x).unwrap()), Some(std::fs::canonicalize(d.join("notes.txt")).unwrap()), "open at a line");
+    assert_eq!(w.main_tab, MainTab::Editor, "the file is in the editor tab");
+    app.show_main(MainTab::Board);
+    link.push(HostAct::FullScreen);
+    app.board_sdk_event(&Event::Tick, &p);
+    assert!(app.active_ws().unwrap().board_full, "full screen toggled");
+    link.push(HostAct::Close);
+    app.board_sdk_event(&Event::Tick, &p);
+    let w = app.active_ws().unwrap();
+    assert!(!w.board_full && w.main_tab == MainTab::Editor, "closed");
+    assert!(link.take().is_empty(), "the queue was taken");
+}
+
+#[test]
+fn the_sdk_board_gets_ticks_always_and_other_events_only_while_the_board_tab_shows() {
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-events");
+    app.show_main(MainTab::Editor);
+    assert!(!app.board_sdk_event(&Event::Key(Key::Down), &p), "not the board's tab: the key is the editor's");
+    assert!(p.seen().preview_events.is_empty());
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(p.seen().preview_events.len(), 1, "a tick always reaches the app, so it polls its port");
+    app.show_main(MainTab::Board);
+    app.board_sdk_event(&Event::MouseMove(10, 10), &p);
+    assert_eq!(p.seen().preview_events.len(), 2, "on the board's tab the events go to the app");
+}
+
+#[test]
+fn the_sdk_board_draws_in_the_board_tab_instead_of_the_usual_one() {
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-draw");
+    app.show_main(MainTab::Board);
+    let mut g = crate::gfx::Gfx::new(1280, 720);
+    app.render_ide(&mut g, crate::ui::R::new(0.0, 0.0, 1280.0, 674.0), 1.0, &p, 0);
+    assert!(p.seen().preview_renders >= 1, "the embedded app was drawn");
+}
+
+#[test]
+fn the_auto_assign_setting_and_an_agents_control_from_the_sdk_board_reach_the_ides_task_manager() {
+    use iyakki_ui_sdk::board::HostAct;
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-agents");
+    app.show_main(MainTab::Board);
+    let link = link_of(&app);
+    link.push(HostAct::AutoAssign("ask".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(app.active_ws().unwrap().board.ext.auto, iyakki_shared::tasks::AutoAssign::Ask);
+    link.push(HostAct::AutoAssign("on".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(app.active_ws().unwrap().board.ext.auto, iyakki_shared::tasks::AutoAssign::On);
+    link.push(HostAct::AutoAssign("whatever".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(app.active_ws().unwrap().board.ext.auto, iyakki_shared::tasks::AutoAssign::Off, "an unknown word turns it off rather than on");
+    // an agent that is not there is the IDE's own refusal in its status line, not a crash
+    link.push(HostAct::AgentCmd("nobody".into(), 'p'));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert!(app.active_ws().is_some());
+}
+
+// F-SDK-6200: the row the SDK board opened becomes the selected row of the IDE's own board model, which the Board tab's context menu
+// ("Run selected row as a task") and the key shortcuts read. To remove: delete this test, `HostAct::Select` and its arm in `ide.rs`.
+#[test]
+fn the_row_the_sdk_board_opened_is_the_row_the_ides_board_menu_and_keys_act_on() {
+    use iyakki_ui_sdk::board::HostAct;
+    let (cx, base, p) = world("sdkboard-select");
+    let p = p.with_board_sdk();
+    let mut app = IdeApp::new(&cx);
+    let d = project(&base, "alpha");
+    std::fs::write(d.join("FEATURES.md"), "<!-- summary:start -->done 0 \u{b7} partial 0 \u{b7} planned 2 \u{b7} blocked 0 \u{b7} deprecated 0 \u{b7} total 2<!-- summary:end -->\n\n| ID | Feature | Phase | Status | Pri | Progress | Tests | Depends | Notes |\n|---|---|---|---|---|---|---|---|---|\n| F-A-01 | First | P1 | planned | P0 | 0% | \u{2014} |  |  |\n| F-A-02 | Second | P1 | planned | P0 | 0% | \u{2014} |  |  |\n").unwrap();
+    app.add_and_open("Alpha", &d, &p).unwrap();
+    app.show_main(MainTab::Board);
+    let link = link_of(&app);
+    assert_ne!(app.active_ws().unwrap().board.selected().map(|f| f.id), Some("F-A-02".to_string()), "the first row is the start");
+    link.push(HostAct::Select("F-A-02".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(app.active_ws().unwrap().board.selected().map(|f| f.id), Some("F-A-02".to_string()));
+    // a row the board does not have changes nothing
+    link.push(HostAct::Select("F-NOPE".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(app.active_ws().unwrap().board.selected().map(|f| f.id), Some("F-A-02".to_string()));
+}
+
+// F-SDK-6202: the IDE tells the host link its current auto-assign setting on every beat, so the SDK board's policy button shows it.
+// To remove: delete this test and the `set_policy` call in `board_sdk_event`.
+#[test]
+fn the_ide_tells_the_sdk_board_its_current_auto_assign_setting_on_every_beat() {
+    use iyakki_ui_sdk::board::HostAct;
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-policy");
+    let link = link_of(&app);
+    assert_eq!(link.policy(), None, "nothing said before the first beat");
+    app.board_sdk_event(&Event::Tick, &p);
+    assert!(matches!(link.policy().as_deref(), Some("ask" | "auto" | "leave")), "the first beat says it: {:?}", link.policy());
+    link.push(HostAct::AutoAssign("on".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(link.policy().as_deref(), Some("auto"));
+    link.push(HostAct::AutoAssign("ask".into()));
+    app.board_sdk_event(&Event::Tick, &p);
+    assert_eq!(link.policy().as_deref(), Some("ask"));
+}

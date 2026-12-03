@@ -1,0 +1,34 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+rect 20 34.5 93.6 0.5 49454fff
+rrect 24 33.5 85.6 1.5 0.75 d0bcffff
+text 32 14 15 d0bcffff bold Services
+hit 20 8 93.6 27 10 tab Services
+rect 117.6 34.5 67.5 0.5 49454fff
+text 129.6 14 15 cac4d0ff bold Nodes
+hit 117.6 8 67.5 27 11 tab Nodes
+rect 189.1 34.5 102.299995 0.5 49454fff
+text 201.1 14 15 cac4d0ff bold Key%2FValue
+hit 189.1 8 102.299995 27 12 tab Key%2FValue
+rect 295.4 34.5 67.5 0.5 49454fff
+text 307.4 14 15 cac4d0ff bold Setup
+hit 295.4 8 67.5 27 13 tab Setup
+text 20 43 13 8fd6a0ff regular dc1%20%C2%B7%20Consul%201.19.0%20%C2%B7%20leader%2010.0.0.1%3A8300%20%C2%B7%201%20server%28s%29
+hit 20 43 760 17.550001 0 text Cluster
+text 34.25 73.05 15 d0bcffff bold Open
+hit 20 68.55 63.3 24 47 button Open
+text 101.55 73.05 15 d0bcffff bold Refresh
+hit 87.3 68.55 89.399994 24 46 button Refresh
+clip 20 100.55 760 359.45
+rrect 20 100.55 760 52.450005 12 3f3a4dff
+outline 20 100.55 760 52.450005 8 2 d0bcffff
+rect 20 104.55 4.5 44.450005 d0bcffff
+hit 20 100.55 760 52.450005 100 item web
+text 28 108.55 14 e6e0e9ff bold web
+text 28 127.450005 13 cac4d0ff regular v1
+rrect 20 157 760 52.450005 12 211f26ff
+rect 20 161 4.5 44.450005 d0bcffff
+hit 20 157 760 52.450005 101 item api
+text 28 165 14 e6e0e9ff bold api
+text 28 183.90001 13 cac4d0ff regular no%20tags
+endclip

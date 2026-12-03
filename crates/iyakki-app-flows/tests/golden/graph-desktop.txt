@@ -1,0 +1,106 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Edit%20%C2%B7%20Morning%20report
+text 28 35.8 12 acb2c2ff regular published%20v3%20%C2%B7%203%20steps%20%C2%B7%20saved
+rrect 28 60.6 63.8 24 8 1c1f28ff
+text 42.5 65.1 15 eaedf4ff bold Back
+hit 28 60.6 63.8 24 21 button Back
+rrect 95.8 60.6 89.899994 24 8 1c1f28ff
+text 110.3 65.1 15 eaedf4ff bold Publish
+hit 95.8 60.6 89.899994 24 30 button Publish
+rrect 189.7 60.6 98.6 24 8 1c1f28ff
+text 204.2 65.1 15 eaedf4ff bold Add%20step
+hit 189.7 60.6 98.6 24 22 button Add%20step
+rrect 292.3 60.6 124.7 24 8 1c1f28ff
+text 306.8 65.1 15 eaedf4ff bold Add%20setting
+hit 292.3 60.6 124.7 24 1010 button Add%20setting
+rrect 421 60.6 89.899994 24 8 1c1f28ff
+text 435.5 65.1 15 eaedf4ff bold History
+hit 421 60.6 89.899994 24 1012 button History
+rrect 514.9 60.6 168.2 24 8 1c1f28ff
+text 529.4 65.1 15 eaedf4ff bold Add%20HTTP%20request
+hit 514.9 60.6 168.2 24 1000 button Add%20HTTP%20request
+rrect 687.10004 60.6 124.7 24 8 1c1f28ff
+text 701.60004 65.1 15 eaedf4ff bold Add%20Command
+hit 687.10004 60.6 124.7 24 1001 button Add%20Command
+rrect 815.80005 60.6 168.2 24 8 1c1f28ff
+text 830.30005 65.1 15 eaedf4ff bold Add%20Ask%20a%20person
+hit 815.80005 60.6 168.2 24 1002 button Add%20Ask%20a%20person
+rrect 988.00006 60.6 116 24 8 1c1f28ff
+text 1002.50006 65.1 15 eaedf4ff bold Add%20Notify
+hit 988.00006 60.6 116 24 1003 button Add%20Notify
+rrect 1108 60.6 63.8 24 8 1c1f28ff
+text 1122.5 65.1 15 eaedf4ff bold Text
+hit 1108 60.6 63.8 24 32 button Text
+rrect 1175.8 60.6 72.5 24 8 1c1f28ff
+text 1190.3 65.1 15 eaedf4ff bold Steps
+hit 1175.8 60.6 72.5 24 33 button Steps
+rrect 28 88.6 81.2 24 8 1c1f28ff
+text 42.5 93.1 15 eaedf4ff bold Change
+hit 28 88.6 81.2 24 23 button Change
+rrect 113.2 88.6 124.7 24 8 ff8080ff
+text 127.7 93.1 15 000000ff bold Delete%20step
+hit 113.2 88.6 124.7 24 24 button Delete%20step
+rrect 241.9 88.6 63.8 24 8 1c1f28ff
+text 256.4 93.1 15 eaedf4ff bold Copy
+hit 241.9 88.6 63.8 24 41 button Copy
+rrect 309.7 88.6 89.899994 24 8 1c1f28ff
+text 324.2 93.1 15 eaedf4ff bold Connect
+hit 309.7 88.6 89.899994 24 34 button Connect
+rrect 403.6 88.6 63.8 24 8 1c1f28ff
+text 418.1 93.1 15 eaedf4ff bold Tidy
+hit 403.6 88.6 63.8 24 37 button Tidy
+rrect 471.40002 88.6 89.899994 24 8 1c1f28ff
+text 485.90002 93.1 15 eaedf4ff bold Zoom%20in
+hit 471.40002 88.6 89.899994 24 38 button Zoom%20in
+rrect 565.30005 88.6 98.6 24 8 1c1f28ff
+text 579.80005 93.1 15 eaedf4ff bold Zoom%20out
+hit 565.30005 88.6 98.6 24 39 button Zoom%20out
+rrect 667.9 88.6 55.1 24 8 1c1f28ff
+text 682.4 93.1 15 eaedf4ff bold Fit
+hit 667.9 88.6 55.1 24 40 button Fit
+rrect 28 120.6 758.88 571.4 8 15171fff
+clip 28 120.6 758.88 571.4
+line 407.44 323.30002 407.44 379.30002 1 acb2c2ff
+line 407.44 379.30002 403.44 371.30002 1 acb2c2ff
+line 407.44 379.30002 411.44 371.30002 1 acb2c2ff
+line 407.44 433.30002 407.44 489.30002 1 acb2c2ff
+line 407.44 489.30002 403.44 481.30002 1 acb2c2ff
+line 407.44 489.30002 411.44 481.30002 1 acb2c2ff
+rrect 322.44 269.30002 170 54 8 2e3446ff
+outline 322.44 269.30002 170 54 8 2 8a80ffff
+text 328.44 275.30002 14 eaedf4ff bold Read%20the%20calendar
+text 328.44 305.30002 12 acb2c2ff regular http
+rrect 322.44 379.30002 170 54 8 1f222bff
+outline 322.44 379.30002 170 54 8 1 3a3f4eff
+text 328.44 385.30002 14 eaedf4ff bold Ask%20before%20sending
+text 328.44 415.30002 12 acb2c2ff regular approval
+rrect 322.44 489.30002 170 54 8 1f222bff
+outline 322.44 489.30002 170 54 8 1 3a3f4eff
+text 328.44 495.30002 14 eaedf4ff bold Send%20the%20mail
+text 328.44 525.30005 12 acb2c2ff regular notify
+endclip
+clip 28 120.6 758.88 571.4
+rrect 401.44 317.30002 12 12 6 8a80ffff
+endclip
+hit 395.44 339.30002 24 24 3200 button Arrow%20Read%20the%20calendar%20to%20Ask%20before%20sending
+hit 395.44 449.30002 24 24 3201 button Arrow%20Ask%20before%20sending%20to%20Send%20the%20mail
+hit 322.44 269.30002 170 54 3000 button Step%20Read%20the%20calendar
+hit 322.44 379.30002 170 54 3001 button Step%20Ask%20before%20sending
+hit 322.44 489.30002 170 54.00003 3002 button Step%20Send%20the%20mail
+hit 395.44 311.30002 24 24 3601 button Join%20from%20Read%20the%20calendar
+rrect 794.88 120.6 457.12 571.4 10 0c0e13ff
+rrect 802.88 128.6 441.12 24 6 1f222bff
+outline 802.88 128.6 441.12 24 6 2 8a80ffff
+text 1114.45 134.1 13 9ea5b7ff regular Read%20the%20calendar
+text 833.38 133.1 15 eaedf4ff regular Name
+hit 802.88 128.6 441.12 24 1408 item Name
+rrect 802.88 156.6 441.12 24 6 1f222bff
+text 1035.8 162.1 13 9ea5b7ff regular https%3A%2F%2Fcalendar.local%2Ftoday
+text 833.38 161.1 15 eaedf4ff regular url
+hit 802.88 156.6 441.12 24 1409 item url
+rrect 802.88 184.6 441.12 24 6 1f222bff
+text 1221.7 190.1 13 9ea5b7ff regular 30
+text 833.38 189.1 15 eaedf4ff regular timeout
+hit 802.88 184.6 441.12 24 1410 item timeout
+text 802.88 670 12 9ea5b7ff regular 3%20of%203

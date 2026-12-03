@@ -1,0 +1,72 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+text 33.2 44.95 15 acb2c2ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+text 140.85 44.95 15 acb2c2ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+text 61.2 73.95 15 acb2c2ff bold Settings
+hit 12 67.95 168 27 163 tab Settings
+rrect 180 67.95 168 27 8 7ca4f6ff
+text 242.25 73.95 15 000000ff bold Setup
+hit 180 67.95 168 27 164 tab Setup
+rrect 12 102.95 336 27 8 1f222bff
+rrect 12 102.95 112 27 8 7ca4f6ff
+text 33.2 108.95 15 000000ff bold Software
+hit 12 102.95 112 27 200 tab Software
+text 145.2 108.95 15 acb2c2ff bold Hardware
+hit 124 102.95 112 27 201 tab Hardware
+text 257.2 108.95 15 acb2c2ff bold Services
+hit 236 102.95 112 27 202 tab Services
+rrect 12 137.95 336 38.9 6 11131aff
+outline 12 137.95 336 38.9 6 2 7ca4f6ff
+clip 13 138.95 334 36.9
+text 22 147.95 14 eaedf4ff regular olla
+rect 52.800003 147.95 2 18.9 7ca4f6ff
+endclip
+hit 12 137.95 336 38.9 2140 field Search%20the%20cards
+clip 12 184.85 336 543.14996
+text 12 184.85 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+rrect 12 208.40001 263.9 24 8 1c1f28ff
+text 26.5 212.90001 15 eaedf4ff bold Install%20all%20recommended%20%281%29
+hit 12 208.40001 263.9 24.000002 2120 button Install%20all%20recommended%20%281%29
+text 12 240.40001 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for
+text 12 257.95 13 acb2c2ff regular models
+text 12 281.5 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has
+text 12 299.05002 13 f0c068ff regular no%20graphics%20card%20for%20it.%20An%20administrator%20can
+text 12 316.60004 13 f0c068ff regular switch%20on%20Show%20all%20AI%20tools.
+rrect 12 340.15002 176.9 24 8 1c1f28ff
+text 26.5 344.65002 15 eaedf4ff bold Show%20all%20AI%20tools
+hit 12 340.15002 176.9 24 2134 button Show%20all%20AI%20tools
+rrect 12 372.15002 107.299995 24 8 1c1f28ff
+text 26.5 376.65002 15 eaedf4ff bold Show%3A%20All
+hit 12 372.15002 107.299995 24 2131 button Show%3A%20All
+rrect 123.299995 372.15002 133.4 24 8 1c1f28ff
+text 137.79999 376.65002 15 eaedf4ff bold Section%3A%20All
+hit 123.299995 372.15002 133.4 24 2132 button Section%3A%20All
+rrect 260.69998 372.15002 72.5 24 8 1c1f28ff
+text 275.19998 376.65002 15 eaedf4ff bold Clear
+hit 260.69998 372.15002 72.5 24 2133 button Clear
+text 12 404.15002 13 acb2c2ff regular 1%20of%204%20shown
+text 12 437.7 12 7ca4f6ff bold LOCAL%20MODELS
+rrect 12 455.90002 336 24 8 1c1f28ff
+text 27.75 460.40002 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Local%20m%E2%80%A6
+hit 12 455.90002 336 24 2102 button Install%20what%20is%20missing%20in%20Local%20models
+text 12 487.90002 14 eaedf4ff bold Ollama
+rrect 12 513.25 6 6 3 acb2c2ff
+text 26 506.80002 14 acb2c2ff regular Not%20installed
+text 12 525.7 13 acb2c2ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 12 543.25 13 acb2c2ff regular Installs%20k3s%20first%20%C2%B7%20Needed%20by%20the%20assistant%27s
+text 12 560.8 13 acb2c2ff regular local%20models%20%C2%B7%20about%20900%20MB
+rrect 12 584.35 150.79999 24 8 1c1f28ff
+text 26.499996 588.85 15 eaedf4ff bold Install%20Ollama
+hit 12 584.35 150.79999 24 2000 button Install%20Ollama
+rrect 166.79999 584.35 150.79999 24 8 1c1f28ff
+text 181.29999 588.85 15 eaedf4ff bold Details%20Ollama
+hit 166.79999 584.35 150.79999 24 2600 button Details%20Ollama
+endclip

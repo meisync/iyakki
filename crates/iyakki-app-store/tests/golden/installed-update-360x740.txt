@@ -1,0 +1,22 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold Update%20%E2%80%9CPDF%20merge%E2%80%9D%3F
+hit 83.8 8 264.2 24 0 text Update%20%E2%80%9CPDF%20merge%E2%80%9D%3F
+clip 12 40 336 688
+rrect 12 40 142.1 24 8 7ca4f6ff
+text 26.500004 44.5 15 000000ff bold Update%20anyway
+hit 12 40 142.1 24 13 button Update%20anyway
+rrect 158.1 40 81.2 24 8 1c1f28ff
+text 172.6 44.5 15 eaedf4ff bold Cancel
+hit 158.1 40 81.2 24 9 button Cancel
+text 12 72 14 eaedf4ff bold 1.0.0%20-%3E%202.0.0
+text 12 106.9 12 7ca4f6ff bold PERMISSIONS
+rrect 12 131.55 6 6 3 f0c068ff
+text 26 125.100006 14 f0c068ff bold New%3A%20Read%20files%20you%20choose
+text 12 150 13 acb2c2ff regular The%20old%20version%20is%20kept%20for%20one%20rollback.%20If
+text 12 167.55002 13 acb2c2ff regular the%20new%20one%20fails%20its%20check%20after%20installing%2C
+text 12 185.1 13 acb2c2ff regular the%20old%20one%20is%20put%20back.
+endclip

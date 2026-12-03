@@ -1,0 +1,19 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 97a21a678e9dab74; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-RADIO-07
+targets: qemu
+profile: ram
+feature-sha: 97a21a678e9dab74
+doc: The RADIO tile opens with the Tamil tab and its stations (read only, nothing is played)
+clause: 1 The RADIO tile opens on the Tamil tab and lists Tamil Hits
+not-covered: playing a station and the sound
+not-covered: stations of other languages
+click-if-button Not now
+skip-unless-button group Media
+click group Media
+skip-unless-button RADIO
+click RADIO
+wait app=RADIO
+shot page
+expect-not-blank
+expect-text Tamil
+expect-text Tamil Hits

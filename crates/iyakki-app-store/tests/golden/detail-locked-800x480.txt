@@ -1,0 +1,60 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+text 91.8 8.525 17 eaedf4ff bold Night%20sky
+hit 91.8 8 688.2 24 0 text Night%20sky
+clip 20 40 760 420
+rrect 20 40 194.29999 24 8 1c1f28ff
+text 34.5 44.5 15 eaedf4ff bold Review%20%28why%20locked%29
+hit 20 40 194.29999 24 7 button Review%20%28why%20locked%29
+rrect 218.29999 40 55.1 24 8 1c1f28ff
+text 232.79999 44.5 15 eaedf4ff bold Buy
+hit 218.29999 40 55.1 24 42 button Buy
+rrect 277.4 40 81.2 24 8 1c1f28ff
+text 291.9 44.5 15 eaedf4ff bold Rename
+hit 277.4 40 81.2 24 51 button Rename
+rrect 362.59998 40 63.8 24 8 1c1f28ff
+text 377.09998 44.5 15 eaedf4ff bold Tags
+hit 362.59998 40 63.8 24 52 button Tags
+rrect 430.39996 40 72.5 24 8 1c1f28ff
+text 444.89996 44.5 15 eaedf4ff bold Group
+hit 430.39996 40 72.5 24 53 button Group
+rrect 506.89996 40 150.79999 24 8 1c1f28ff
+text 521.39996 44.5 15 eaedf4ff bold Check%20for%20news
+hit 506.89996 40 150.79999 24 2 button Check%20for%20news
+text 20 72 13 74d6a0ff bold Verified
+text 80.32 72 13 f0c068ff bold %20%20Locked
+text 140.64 72 13 acb2c2ff bold %20%20%244%20once%20%C2%B7%201.2.0
+text 20 95.55 14 eaedf4ff regular A%20dark%20theme%20with%20stars
+text 20 120.450005 14 f0c068ff bold This%20app%20is%20paid%20and%20locked%20until%20its%20licence%20is%20added%20%28Settings%2C%20Add%20a%20licence%29.%20Buy%20opens
+text 20 139.35 14 f0c068ff bold the%20seller%27s%20own%20page%3B%20IYAKKI%20never%20sees%20the%20payment.
+text 20 168.25 12 7ca4f6ff bold WHAT%20IT%20CAN%20DO
+text 20 186.45001 14 acb2c2ff regular No%20extra%20access%20is%20listed.
+text 20 205.35 13 acb2c2ff regular This%20is%20what%20the%20catalog%20says.%20The%20install%20review%20reads%20the%20package%20itself%20and%20shows%20what%20it%20really%20asks
+text 20 222.90001 13 acb2c2ff regular for.
+text 20 250.45001 12 7ca4f6ff bold DETAILS
+text 20 268.65002 14 acb2c2ff regular Type%3A%20Theme
+text 20 287.55 14 acb2c2ff regular Licence%3A%20Apache-2.0
+text 20 306.45 14 acb2c2ff regular Size%3A%2012%20KB
+text 20 325.35 14 acb2c2ff regular Publisher%3A%20Pixel%20Works
+text 20 344.25 14 acb2c2ff regular Catalog%3A%20Main%20catalog
+text 20 373.15 12 7ca4f6ff bold YOURS
+text 20 391.35 14 acb2c2ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you%20see
+text 20 410.25 14 acb2c2ff regular them.
+text 20 439.15 12 7ca4f6ff bold YOUR%20RATING
+rrect 20 457.35 81.2 24 8 1c1f28ff
+text 34.5 461.85 15 eaedf4ff bold 1%20star
+rrect 105.2 457.35 89.899994 24 8 1c1f28ff
+text 119.7 461.85 15 eaedf4ff bold 2%20stars
+rrect 199.09999 457.35 89.899994 24 8 1c1f28ff
+text 213.59999 461.85 15 eaedf4ff bold 3%20stars
+rrect 293 457.35 89.899994 24 8 1c1f28ff
+text 307.5 461.85 15 eaedf4ff bold 4%20stars
+rrect 386.9 457.35 89.899994 24 8 1c1f28ff
+text 401.4 461.85 15 eaedf4ff bold 5%20stars
+rrect 480.8 457.35 89.899994 24 8 1c1f28ff
+text 495.3 461.85 15 eaedf4ff bold Comment
+text 20 487.35 13 acb2c2ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip

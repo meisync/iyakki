@@ -1,0 +1,8 @@
+[package]
+name = "iyakki-approot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Every app has its own root folder in the person's home (F-APPFS-01), removed with or without its data (F-APPFS-02): std only"
+
+[dependencies]

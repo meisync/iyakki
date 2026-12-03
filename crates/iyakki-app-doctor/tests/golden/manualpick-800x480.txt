@@ -1,0 +1,26 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Manual%20tests
+hit 20 8 760 22.95 0 text Manual%20tests
+clip 20 38.95 760 421.05
+text 20 38.95 22 eaedf4ff bold Which%20computer%20is%20this%3F
+hit 20 38.95 760 29.7 0 text Which%20computer%20is%20this%3F
+text 20 76.65 13 acb2c2ff regular Pick%20it%20once.%20The%20answers%20are%20filed%20under%20that%20name%3B%20the%20program%20never%20guesses%20it.%20Keys%3A%20Up%2C%20Down%20and
+text 20 94.2 13 acb2c2ff regular Enter%2C%20or%20the%20number.
+rrect 20 119.75 760 24 6 2e3446ff
+outline 20 119.75 760 24 6 2 ff8080ff
+hit 20 119.75 760 24 7040 item Mac%20mini%20%282018%29
+text 28 122.3 14 eaedf4ff regular 1%20%20Mac%20mini%20%282018%29
+rrect 20 147.75 760 24 6 1f222bff
+hit 20 147.75 760 24 7041 item MacBook%20Pro
+text 28 150.3 14 eaedf4ff regular 2%20%20MacBook%20Pro
+rrect 20 175.75 760 24 6 1f222bff
+hit 20 175.75 760 24 7042 item Lenovo
+text 28 178.3 14 eaedf4ff regular 3%20%20Lenovo
+rrect 20 203.75 760 24 6 1f222bff
+hit 20 203.75 760 24 7043 item HP
+text 28 206.3 14 eaedf4ff regular 4%20%20HP
+rrect 20 231.75 760 24 6 1f222bff
+hit 20 231.75 760 24 7044 item Other%20computer
+text 28 234.3 14 eaedf4ff regular 5%20%20Other%20computer
+endclip

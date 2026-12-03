@@ -1,0 +1,49 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Back
+hit 20 8 63.3 24 1 button Back
+text 101.55 12.5 15 6750a4ff bold Filter
+hit 87.3 8 80.7 24 61 button Filter
+text 20 40 14 1d1b20ff bold Work%20GitHub%20%C2%B7%20github.example.org
+text 20 59.6 12 49454fff regular 4%20repositories
+shadow 20 82.399994 760 377.6 16 6 0000005a
+rrect 20 82.399994 760 377.6 12 ece6f0ff
+rrect 28 90.399994 744 27 8 e6e0e9ff
+line 252.24 97.149994 252.24 110.649994 0.5 cac4d0ff
+text 34 96.399994 15 1d1b20ff bold Name
+hit 28 90.399994 225.24 27 11000 button Sort%20by%20Name
+line 512.64 97.149994 512.64 110.649994 0.5 cac4d0ff
+text 265.24 96.399994 15 1d1b20ff bold Description
+hit 259.24 90.399994 254.40001 27 11001 button Sort%20by%20Description
+line 656.4 97.149994 656.4 110.649994 0.5 cac4d0ff
+text 525.64 96.399994 15 1d1b20ff bold Updated
+hit 519.64 90.399994 137.76 27 11002 button Sort%20by%20Updated
+line 771 97.149994 771 110.649994 0.5 cac4d0ff
+text 722.5 96.399994 15 1d1b20ff bold Stars
+hit 663.4 90.399994 108.599976 27 11003 button Sort%20by%20Stars
+rrect 28 121.399994 744 28 12 f3edf7ff
+outline 28 121.399994 744 28 8 2 6750a4ff
+text 34 127.899994 15 1d1b20ff regular team%2Fwebsite
+text 265.24 127.899994 15 1d1b20ff regular The%20public%20site
+text 525.64 127.899994 15 1d1b20ff regular 2026-10-06%2015%3A%E2%80%A6
+text 749.5 127.899994 15 1d1b20ff regular 12
+hit 28 121.399994 744 28 11016 item team%2Fwebsite
+rrect 28 153.4 744 28 12 f3edf7ff
+text 34 159.9 15 1d1b20ff regular team%2Ftools%20%28private%29
+text 265.24 159.9 15 1d1b20ff regular Small%20tools
+text 525.64 159.9 15 1d1b20ff regular 2026-10-05%2011%3A%E2%80%A6
+text 757.75 159.9 15 1d1b20ff regular 3
+hit 28 153.4 744 28 11017 item team%2Ftools%20%28private%29
+rrect 28 185.4 744 28 12 f3edf7ff
+text 34 191.9 15 1d1b20ff regular team%2Fnotes
+text 265.24 191.9 15 1d1b20ff regular ~
+text 525.64 191.9 15 1d1b20ff regular 2026-09-21%2014%3A%E2%80%A6
+text 757.75 191.9 15 1d1b20ff regular 0
+hit 28 185.4 744 28 11018 item team%2Fnotes
+rrect 28 217.4 744 28 12 f3edf7ff
+text 34 223.9 15 1d1b20ff regular team%2Fgadget
+text 265.24 223.9 15 1d1b20ff regular A%20new%20gadget
+text 525.64 223.9 15 1d1b20ff regular 2026-09-10%2000%3A%E2%80%A6
+text 757.75 223.9 15 1d1b20ff regular 1
+hit 28 217.4 744 28 11019 item team%2Fgadget
+text 28 438 12 5e5a66ff regular 4%20of%204

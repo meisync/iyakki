@@ -1,0 +1,60 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Manual%20tests
+hit 12 8 336 22.95 0 text Manual%20tests
+clip 12 38.95 336 689.05
+text 12 38.95 13 acb2c2ff regular 2%20of%2011%20steps%20answered%20%C2%B7%204%20scenarios%20still
+text 12 56.5 13 acb2c2ff regular open%20%C2%B7%201%20failed%20%C2%B7%20this%20computer%3A%20Lenovo
+hit 12 38.95 336 35.100002 0 text Progress
+rrect 12 82.05 98.6 24 8 1c1f28ff
+text 26.5 86.55 15 eaedf4ff bold Findings
+hit 12 82.05 98.6 24.000004 7031 button Findings
+rrect 114.6 82.05 89.899994 24 8 1c1f28ff
+text 129.1 86.55 15 eaedf4ff bold Earlier
+hit 114.6 82.05 89.899994 24.000004 7026 button Earlier
+rrect 208.5 82.05 63.8 24 8 1c1f28ff
+text 223 86.55 15 eaedf4ff bold Next
+hit 208.5 82.05 63.8 24.000004 7025 button Next
+rrect 12 110.05 142.1 24 8 1c1f28ff
+text 26.500004 114.55 15 eaedf4ff bold This%20computer
+hit 12 110.05 142.1 24 7030 button This%20computer
+rrect 158.1 110.05 185.59999 24 8 1c1f28ff
+text 172.6 114.55 15 eaedf4ff bold Only%20this%20computer
+hit 158.1 110.05 185.59999 24 7023 button Only%20this%20computer
+rrect 12 138.05 237.79999 24 8 1c1f28ff
+text 26.5 142.55 15 eaedf4ff bold Only%20what%20needs%20a%20person
+hit 12 138.05 237.79999 24 7024 button Only%20what%20needs%20a%20person
+rrect 12 166.05 150.79999 24 8 1c1f28ff
+text 26.499996 170.55 15 eaedf4ff bold Export%20answers
+hit 12 166.05 150.79999 24 7021 button Export%20answers
+rrect 166.79999 166.05 150.79999 24 8 1c1f28ff
+text 181.29999 170.55 15 eaedf4ff bold Import%20answers
+hit 166.79999 166.05 150.79999 24 7022 button Import%20answers
+text 12 198.05 13 74d6a0ff regular Step%202%20fail.
+hit 12 198.05 336 24 7029 button Dismiss%20message
+text 12 227.6 13 9ea5b7ff bold SOUND
+rrect 12 249.15001 336 52.450005 6 2e3446ff
+outline 12 249.15001 336 52.450005 6 2 ff8080ff
+hit 12 249.15001 336 52.450012 5000 item SND-EAR-01%20Sound%20by%20ear
+text 20 257.15002 14 eaedf4ff bold Sound%20by%20ear
+rrect 20 280.825 8 8 4 ff8080ff
+text 32 276.05002 13 ff8080ff regular fail%20%C2%B7%20any%20machine
+text 12 309.60004 13 9ea5b7ff bold BLUETOOTH
+rrect 12 331.15002 336 52.450005 6 1f222bff
+hit 12 331.15002 336 52.450012 5001 item BT-PAIR-01%20Pair%20a%20Bluetooth%20speaker
+text 20 339.15002 14 eaedf4ff bold Pair%20a%20Bluetooth%20speaker
+rrect 20 362.825 8 8 4 9ea5b7ff
+text 32 358.05002 13 9ea5b7ff regular not%20started%20%C2%B7%20lenovo
+text 12 391.60004 13 9ea5b7ff bold CAMERA
+rrect 12 413.15002 336 52.450005 6 1f222bff
+hit 12 413.15002 336 52.450012 5002 item CAM-01%20Camera%20picture
+text 20 421.15002 14 eaedf4ff bold Camera%20picture
+rrect 20 444.825 8 8 4 9ea5b7ff
+text 32 440.05002 13 9ea5b7ff regular not%20started%20%C2%B7%20any%20machine
+text 12 473.60004 13 9ea5b7ff bold SOUND
+rrect 12 495.15002 336 52.450005 6 1f222bff
+hit 12 495.15002 336 52.450012 5003 item SND-EAR-02%20Volume%20keys
+text 20 503.15002 14 eaedf4ff bold Volume%20keys
+rrect 20 526.825 8 8 4 9ea5b7ff
+text 32 522.05 13 9ea5b7ff regular not%20started%20%C2%B7%20any%20machine
+endclip

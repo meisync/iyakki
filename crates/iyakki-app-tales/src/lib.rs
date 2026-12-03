@@ -1,0 +1,1400 @@
+//! TALES as an SDK app, the WRITE AND LISTEN slice (migration of the native tile to the UI SDK, owner decision 2026-11-26): describe a story, choose who it is for, the
+//! kind, the length, the language and the tone, have the model write it while the page shows it, keep it in the library, open it again, read it aloud with the sentence
+//! being said shown, make a PDF and mark favourites. As `UiApp` over a [`TalesPort`]. The pictures and picture models, the chat that revises a story with its versions,
+//! the saved sound, the external coding agents, the model chooser and the hints read from the idea (the older tile's other areas) are the row F-SDK-1101.
+//!
+//! * Two tabs, Write and Library, then the story page. Nothing is written until Create story is pressed: the port says whether a writing model is set up, the options
+//!   are checked by the model crate's own rule, and the model is given no tools.
+//! * A story that was written is **not** in the library until it is saved (Save story); a saved story can be a favourite, made into a PDF and deleted (asked first in a
+//!   Material dialog). Reading aloud goes through the port: it judges the account's right, the sound output, and says when the text would go to a machine the person
+//!   has not agreed to yet; a dialog asks and the port keeps a yes.
+//! * The app opens no file, calls no model, starts no speech engine and opens no sound output: all of it is the port's.
+//!
+//! Keys: Left / Right change tab (or the choice under the cursor of the options), Tab or e puts the idea box in your hands, Ctrl+Enter creates, l chooses the language; in the
+//! library Up / Down choose, Enter opens, f favourite, x delete; on a story Space reads or pauses, s stops, w stops writing, v saves, p makes the PDF, f favourite, x
+//! delete, Esc goes back. Every colour is the Look's, every size the skin's; every page scrolls by wheel, trackpad, a finger and keys.
+
+use iyakki_ui_sdk::app::{Flow, UiApp};
+use iyakki_ui_sdk::canvas::{fit, Canvas, Hit, Role, TextStyle};
+use iyakki_ui_sdk::chatview::wrap;
+use iyakki_ui_sdk::assistant::ToolSpec;
+use iyakki_ui_sdk::cx::UiCx;
+use iyakki_ui_sdk::event::{Mods, UiEvent, UiKey};
+use iyakki_ui_sdk::geom::Rect;
+use iyakki_ui_sdk::hitclip::HitClip;
+use iyakki_ui_sdk::modal::{Dialog, DialogEvent};
+use iyakki_ui_sdk::multiline::{EnterMode, MultiLine, Outcome};
+use iyakki_ui_sdk::scrollarea::ScrollArea;
+use iyakki_ui_sdk::scrollroute::ScrollRoute;
+use iyakki_ui_sdk::size::{Metrics, TypeRole};
+use iyakki_ui_sdk::tabs::TabStrip;
+use iyakki_ui_sdk::tales::{reading_text, Audience, Genre, Length, MemTales, PictureMode, ReadState, Reading, Story, StoryEntry, StoryOptions, TalesPort, Tone, Writing, LANGUAGES, MAX_TOPIC};
+use iyakki_ui_sdk::theme::Theme;
+use iyakki_ui_sdk::toolargs::Args;
+use iyakki_ui_sdk::tokens::{Radius, Space};
+use iyakki_ui_sdk::modalform::{FormEvent, ModalForm};
+use iyakki_ui_sdk::tales::{Hint, Model, PictureInfo, Prefs, Version};
+use iyakki_ui_sdk::widgets::{self, ButtonSpec};
+
+mod more;
+#[cfg(all(target_arch = "wasm32", feature = "tile"))]
+mod guest;
+
+/// `tile.wasm`: the wasm32 build of this app (`cargo build --release --lib --target wasm32-unknown-unknown -p iyakki-app-tales --features tile`, recorded in
+/// `tile.wasm.sha256`), the module a browser tile host serves as the TALES tile (F-SDK-1103). `tests/wasm32_guest.rs` builds it again and checks it behaves.
+#[cfg(not(target_arch = "wasm32"))]
+pub const TILE_WASM: &[u8] = include_bytes!("../tile.wasm");
+
+/// The capabilities the tile asks for (the same as `tile_caps` in `app.toml`): the `tales` domain (the wire is `iyakki_sdk_tile::tales`) and the dock.
+pub const TILE_CAPS: [&str; 2] = ["tales", "dock"];
+
+/// The app id the launcher, the dock and the policy know it by.
+pub const ID: &str = "tales";
+
+/// The colour of the tile: the Look's amber (the older tile's lamplight gold), so no colour is written here.
+pub fn accent(th: &Theme) -> [u8; 4] {
+    th.amber
+}
+
+pub const HINT: &str = "←→ tab · Ctrl+Enter create · Enter open · Space read · v save · Esc back";
+
+/// Every key and click, one per line (the help popup).
+pub const HELP: [&str; 5] = [
+    "TALES writes a story from your idea: type it in the box, choose who it is for, the kind, the length, the language and the tone, and press Create story (Ctrl+Enter). The model writes it while the page shows it; it gets no tools and cannot touch your files.",
+    "A new story is not kept until you press Save story (v). The Library tab lists the saved ones: Enter opens, f makes a favourite, x deletes (asked first).",
+    "Read (Space) reads the story aloud with the voice you set in Settings, Voice, and shows the sentence being said; s stops. Text goes to another machine only after you said yes to that machine.",
+    "p makes a PDF of a saved story in Downloads.",
+    "Pictures, the chat that changes a story, saved sound and the model chooser are in the usual screen of Tales; this version does not have them yet.",
+];
+
+// ---- action numbers (a hit region's action)
+const A_CREATE: u32 = 1;
+const A_CLEAR: u32 = 2;
+const A_LANG: u32 = 3;
+const A_READ: u32 = 4;
+const A_PAUSE: u32 = 5;
+const A_STOP_READ: u32 = 6;
+const A_STOP_WRITE: u32 = 7;
+const A_SAVE: u32 = 8;
+const A_FAV: u32 = 9;
+const A_PDF: u32 = 10;
+const A_DELETE: u32 = 11;
+const A_BACK: u32 = 12;
+const A_DISMISS: u32 = 13;
+const A_PROGRESS: u32 = 14;
+const A_TABS: u32 = 100;
+const A_AUDIENCE: u32 = 140;
+const A_GENRE: u32 = 170;
+const A_LENGTH: u32 = 200;
+const A_TONE: u32 = 230;
+const A_DIALOG: u32 = 260;
+const A_TEXT: u32 = 280;
+const A_SCROLL: u32 = 300;
+// the later additions (more.rs); every number is under A_ROW, which the library rows start at
+const A_HINT: u32 = 400;
+const A_MODEL: u32 = 420;
+const A_PREF: u32 = 421;
+const A_REVISE: u32 = 430;
+const A_VERSIONS: u32 = 431;
+const A_PICS: u32 = 432;
+const A_AUDIO: u32 = 433;
+const A_REDRAW: u32 = 440;
+const A_FORM: u32 = 500;
+/// Row `i` of the library is `A_ROW + i`.
+const A_ROW: u32 = 1000;
+
+/// The scrollable regions of the frame (the route's own numbers).
+const REGION_TEXT: u8 = 1;
+const REGION_PAGE: u8 = 2;
+
+// ---- named proportions
+const BOTH_SIDES: f32 = 2.0;
+/// The rows the idea box shows before it scrolls inside.
+const BOX_ROWS: usize = 5;
+/// The most lines of the sentence being said and of a message.
+const SENTENCE_LINES: usize = 4;
+const MESSAGE_LINES: usize = 3;
+/// How often the library and the writing model are looked at again, in the host's milliseconds.
+const LOOK_MS: u64 = 2000;
+/// A share as a percent.
+const PERCENT: f32 = 100.0;
+
+/// The most characters of a story a tool hands back at once (the answer says how many there are).
+pub const MAX_TOOL_TEXT: usize = 20_000;
+
+/// The position of the choice a person's word names among `all`: the whole label, or its first word, in any case ("medium" for "Medium \u{b7} 5 min").
+fn pick_label<T: Copy>(all: &[T], id: fn(T) -> &'static str, label: fn(T) -> &'static str, word: &str) -> Option<usize> {
+    let w = word.trim().to_lowercase();
+    if w.is_empty() {
+        return None;
+    }
+    all.iter().position(|v| {
+        let l = label(*v).to_lowercase();
+        id(*v) == w || l == w || l.split([' ', '\u{b7}']).next().is_some_and(|f| f == w)
+    })
+}
+
+/// The tools the app offers to the person's assistant: three free reads (the library, the story on the page, a story's text) and an asking tool for every change a
+/// control makes: write, stop writing, open, save, favourite, delete, PDF, read aloud and its pause, resume and stop.
+pub fn tool_specs() -> Vec<ToolSpec> {
+    let none = "{\"type\":\"object\",\"properties\":{}}";
+    let id = "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}";
+    let mut v = vec![
+        ToolSpec::new("tales_library_list", "List the person's saved stories (id, title, genre, words, favourite), newest first", none, false),
+        ToolSpec::new("tales_story_status", "Say what the story page shows: the title, whether the model is still writing, whether it is saved, whether it is being read aloud", none, false),
+        ToolSpec::new("tales_story_text", "Give the text of the story on the page (the title and every paragraph)", none, false),
+        ToolSpec::new(
+            "tales_write",
+            "Ask the writing model for a story from an idea (audience: kids, teens, adults; genre, length and tone by their names on the Write tab; language by name)",
+            "{\"type\":\"object\",\"properties\":{\"idea\":{\"type\":\"string\"},\"audience\":{\"type\":\"string\"},\"genre\":{\"type\":\"string\"},\"length\":{\"type\":\"string\"},\"tone\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"}},\"required\":[\"idea\"]}",
+            true,
+        ),
+        ToolSpec::new("tales_write_stop", "Stop the model writing; what came so far stays", none, true),
+        ToolSpec::new("tales_open", "Open a saved story on the story page (id from tales_library_list)", id, true),
+        ToolSpec::new("tales_save", "Keep the story on the page in the library", none, true),
+        ToolSpec::new("tales_favourite", "Turn the star of the saved story on the page on or off", none, true),
+        ToolSpec::new("tales_pdf", "Make a PDF of the saved story on the page in the person's Downloads", none, true),
+        ToolSpec::new("tales_delete", "Delete a saved story with its text for good (id from tales_library_list)", id, true),
+        ToolSpec::new("tales_read", "Read the story on the page aloud; a voice on another machine asks the person first", none, true),
+        ToolSpec::new("tales_read_control", "Pause, resume or stop the reading aloud", "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"description\":\"pause, resume or stop\"}},\"required\":[\"action\"]}", true),
+    ];
+    v.extend(more::tools_more());
+    v
+}
+
+/// What the page shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum View {
+    /// The two tabs: Write and Library.
+    Home,
+    /// A story, being written, just written or opened from the library.
+    Story,
+}
+
+/// What the dialog asks.
+enum Modal {
+    /// Text would go to a machine the person has not agreed to yet; a yes goes on to read.
+    Consent { server: String },
+    /// The language of the story.
+    Language,
+    /// Delete the story with this id.
+    Delete(String),
+    /// The writing model.
+    Model,
+    /// Go back to an earlier text of the story.
+    Versions,
+}
+
+/// The story on the story page.
+struct Open {
+    story: Story,
+    /// Its library entry once it is saved (or when it was opened from the library).
+    saved: Option<StoryEntry>,
+    /// What it was asked with (kept for the entry when it is saved).
+    opts: StoryOptions,
+    /// The model is still writing it.
+    writing: bool,
+}
+
+pub struct TalesApp {
+    port: Box<dyn TalesPort>,
+    view: View,
+    tabs: TabStrip,
+    idea: MultiLine,
+    audience: TabStrip,
+    genre: TabStrip,
+    length: TabStrip,
+    tone: TabStrip,
+    lang: usize,
+    library: Vec<StoryEntry>,
+    sel: usize,
+    open: Option<Open>,
+    /// What is being read: the text as it was when the reading began.
+    job: Option<String>,
+    state: ReadState,
+    ready: Result<(), String>,
+    msg: Option<(String, bool)>,
+    modal: Option<Modal>,
+    dlg: Option<Dialog>,
+    scroll: ScrollArea,
+    route: ScrollRoute,
+    last_look: Option<u64>,
+    /// Where each library row was drawn last frame (top, height), so a key can keep the chosen one in view.
+    row_at: Vec<(f32, f32)>,
+    /// What the idea suggests, and the words of the suggestions the person took away.
+    hints: Vec<Hint>,
+    dismissed: Vec<String>,
+    /// The audience, kind, length, tone and language the person chose themselves (a suggestion never overrides them).
+    explicit: [bool; 5],
+    /// The writing models of the port (empty: the port has none and the later additions are not shown) and the one in use.
+    models: Vec<Model>,
+    model_id: String,
+    prefs: Prefs,
+    versions: Vec<Version>,
+    pics: Vec<PictureInfo>,
+    /// The pixels of each picture of `pics` when the port can show them (F-SDK-3111).
+    pic_images: Vec<Option<iyakki_ui_sdk::canvas::Image>>,
+    /// What was done with the pictures of the saved story on the page, oldest first (F-SDK-3111; the port may keep none).
+    pic_log: Vec<String>,
+    /// The saved story the model is changing now.
+    revising: Option<String>,
+    form: Option<ModalForm>,
+    /// The port has not been asked yet (a tile asks at its first heartbeat).
+    pending: bool,
+}
+
+fn strip<T: Copy>(base: u32, all: &[T], label: fn(T) -> &'static str) -> TabStrip {
+    let labels: Vec<&str> = all.iter().map(|v| label(*v)).collect();
+    TabStrip::segmented(base, &labels)
+}
+
+impl TalesApp {
+    /// The app over a port; the library and the writing model are looked at once now.
+    pub fn new(port: Box<dyn TalesPort>) -> TalesApp {
+        let mut app = TalesApp::deferred(port);
+        app.load();
+        app
+    }
+
+    /// The app over a port that is not asked yet: the first heartbeat asks. A WASM tile starts like this, because its door to the core opens with the first
+    /// event, not while the module is being made (F-SDK-1103).
+    pub fn deferred(port: Box<dyn TalesPort>) -> TalesApp {
+        let mut idea = MultiLine::new(A_TEXT, "Your story idea");
+        idea.enter = EnterMode::Newline;
+        idea.min_rows = BOX_ROWS;
+        idea.max_rows = BOX_ROWS;
+        idea.set_max(MAX_TOPIC);
+        idea.placeholder = "Describe the story: who is in it, where it happens, what goes wrong".into();
+        TalesApp {
+            port,
+            view: View::Home,
+            tabs: TabStrip::tabs(A_TABS, &["Write", "Library"]),
+            idea,
+            audience: strip(A_AUDIENCE, Audience::ALL, Audience::label),
+            genre: strip(A_GENRE, Genre::ALL, Genre::label),
+            length: strip(A_LENGTH, Length::ALL, Length::label),
+            tone: strip(A_TONE, Tone::ALL, Tone::label),
+            lang: 0,
+            library: Vec::new(),
+            sel: 0,
+            open: None,
+            job: None,
+            state: ReadState::idle(),
+            ready: Ok(()),
+            pending: true,
+            msg: None,
+            modal: None,
+            dlg: None,
+            scroll: ScrollArea::new(A_SCROLL),
+            route: ScrollRoute::new(),
+            last_look: None,
+            row_at: Vec::new(),
+            hints: Vec::new(),
+            dismissed: Vec::new(),
+            explicit: [false; 5],
+            models: Vec::new(),
+            model_id: String::new(),
+            prefs: Prefs::default(),
+            versions: Vec::new(),
+            pics: Vec::new(),
+            pic_images: Vec::new(),
+            pic_log: Vec::new(),
+            revising: None,
+            form: None,
+        }
+    }
+
+    /// Ask the port for the library, the writing model and the choices (once, at the start).
+    fn load(&mut self) {
+        self.pending = false;
+        self.library = self.port.library();
+        self.ready = self.port.write_ready();
+        self.models = self.port.models();
+        self.model_id = self.port.model();
+        self.prefs = self.port.prefs();
+    }
+
+    /// An app over the in-memory library: what a host shows before it has the core.
+    pub fn empty() -> TalesApp {
+        TalesApp::new(Box::new(MemTales::demo()))
+    }
+
+    // ---- what a test reads
+    pub fn idea(&self) -> String {
+        self.idea.text()
+    }
+    pub fn set_idea(&mut self, t: &str) {
+        self.idea.set(t);
+        self.refresh_hints();
+    }
+    pub fn view(&self) -> &View {
+        &self.view
+    }
+    /// The tab chosen on the home page (0 Write, 1 Library).
+    pub fn tab(&self) -> usize {
+        self.tabs.selected()
+    }
+    pub fn language(&self) -> &'static str {
+        LANGUAGES[self.lang]
+    }
+    pub fn options(&self) -> StoryOptions {
+        let mut o = StoryOptions {
+            topic: self.idea.text().trim().to_string(),
+            audience: Audience::ALL[self.audience.selected()],
+            genre: Genre::ALL[self.genre.selected()],
+            length: Length::ALL[self.length.selected()],
+            language: LANGUAGES[self.lang].to_string(),
+            tone: Tone::ALL[self.tone.selected()],
+            characters: String::new(),
+            // this slice has no pictures
+            pictures: PictureMode::Off,
+            ..StoryOptions::default()
+        };
+        self.apply_hints(&mut o);
+        o
+    }
+    pub fn story_title(&self) -> Option<String> {
+        self.open.as_ref().map(|o| o.story.title.clone())
+    }
+    pub fn story_text(&self) -> Option<String> {
+        self.open.as_ref().map(|o| reading_text(&o.story))
+    }
+    pub fn is_writing(&self) -> bool {
+        self.open.as_ref().is_some_and(|o| o.writing)
+    }
+    pub fn is_reading(&self) -> bool {
+        self.job.is_some()
+    }
+    pub fn saved_id(&self) -> Option<String> {
+        self.open.as_ref().and_then(|o| o.saved.as_ref().map(|e| e.id.clone()))
+    }
+    pub fn message(&self) -> Option<&(String, bool)> {
+        self.msg.as_ref()
+    }
+    pub fn asking(&self) -> bool {
+        self.modal.is_some()
+    }
+    pub fn library_len(&self) -> usize {
+        self.library.len()
+    }
+
+    fn say(&mut self, m: impl Into<String>, ok: bool) {
+        self.msg = Some((m.into(), ok));
+    }
+
+    /// Look at the library and the writing model again (the chat or another screen may have changed them).
+    pub fn look(&mut self) {
+        self.library = self.port.library();
+        self.sel = self.sel.min(self.library.len().saturating_sub(1));
+        self.ready = self.port.write_ready();
+    }
+
+    /// Run one of the app's tools (what the person's assistant asked); each calls the function the button calls.
+    pub fn run_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
+        let args = Args::parse(args_json)?;
+        self.msg = None;
+        let said = |me: &TalesApp, ok: &str| match &me.msg {
+            Some((m, false)) => Err(m.clone()),
+            Some((m, true)) => Ok(m.clone()),
+            None => Ok(ok.to_string()),
+        };
+        match tool {
+            "tales_library_list" => {
+                self.look();
+                if self.library.is_empty() {
+                    return Ok("The library has no stories yet.".into());
+                }
+                Ok(self.library.iter().map(|e| format!("{}: {} ({}, {} words{})", e.id, e.title, e.genre, e.words, if e.favourite { ", favourite" } else { "" })).collect::<Vec<_>>().join("\n"))
+            }
+            "tales_story_status" => {
+                self.poll();
+                let Some(o) = self.open.as_ref() else { return Ok("No story is on the page.".into()) };
+                let title = if o.story.title.is_empty() { "(no title yet)".to_string() } else { o.story.title.clone() };
+                Ok(format!(
+                    "\"{title}\": {}; {}; {}.",
+                    if o.writing { "the model is still writing" } else { "written" },
+                    match &o.saved {
+                        Some(e) => format!("saved as {}{}", e.id, if e.favourite { " (favourite)" } else { "" }),
+                        None => "not saved".to_string(),
+                    },
+                    if self.job.is_some() { format!("being read aloud (sentence {} of {})", self.state.chunk + 1, self.state.chunks.max(1)) } else { "not being read".to_string() }
+                ))
+            }
+            "tales_story_text" => {
+                self.poll();
+                let t = self.story_text().filter(|t| !t.trim().is_empty()).ok_or("No story is on the page.")?;
+                let n = t.chars().count();
+                if n > MAX_TOOL_TEXT {
+                    let head: String = t.chars().take(MAX_TOOL_TEXT).collect();
+                    return Ok(format!("{head}\n(the first {MAX_TOOL_TEXT} of {n} characters)"));
+                }
+                Ok(t)
+            }
+            "tales_write" => {
+                let idea = args.str("idea").map(str::trim).filter(|t| !t.is_empty()).ok_or("the idea of the story is needed")?;
+                // every word is checked before anything is changed
+                let mut chosen = [None::<usize>; 4];
+                let words = [("audience", args.str("audience")), ("genre", args.str("genre")), ("length", args.str("length")), ("tone", args.str("tone"))];
+                for (i, (name, w)) in words.iter().enumerate() {
+                    if let Some(w) = w.filter(|w| !w.trim().is_empty()) {
+                        let at = match i {
+                            0 => pick_label(Audience::ALL, Audience::id, Audience::label, w),
+                            1 => pick_label(Genre::ALL, Genre::id, Genre::label, w),
+                            2 => pick_label(Length::ALL, Length::id, Length::label, w),
+                            _ => pick_label(Tone::ALL, Tone::id, Tone::label, w),
+                        };
+                        chosen[i] = Some(at.ok_or_else(|| format!("There is no {name} called \"{w}\" on the Write tab."))?);
+                    }
+                }
+                let lang = match args.str("language").map(str::trim).filter(|l| !l.is_empty()) {
+                    Some(l) => Some(LANGUAGES.iter().position(|x| x.eq_ignore_ascii_case(l)).ok_or_else(|| format!("The languages are {}.", LANGUAGES.join(", ")))?),
+                    None => None,
+                };
+                if self.is_writing() {
+                    return Err("The model is already writing a story.".into());
+                }
+                self.idea.set(idea);
+                if let Some(i) = chosen[0] {
+                    self.audience.set_selected(i);
+                }
+                if let Some(i) = chosen[1] {
+                    self.genre.set_selected(i);
+                }
+                if let Some(i) = chosen[2] {
+                    self.length.set_selected(i);
+                }
+                if let Some(i) = chosen[3] {
+                    self.tone.set_selected(i);
+                }
+                if let Some(i) = lang {
+                    self.lang = i;
+                }
+                for (i, c) in chosen.iter().enumerate() {
+                    if c.is_some() {
+                        self.explicit[i] = true;
+                    }
+                }
+                if lang.is_some() {
+                    self.explicit[4] = true;
+                }
+                self.create();
+                said(self, "The model is writing the story.").map(|m| if self.is_writing() { "The model is writing the story; it appears on the story page.".to_string() } else { m })
+            }
+            "tales_write_stop" => {
+                if !self.is_writing() {
+                    return Err("The model is not writing.".into());
+                }
+                self.stop_writing();
+                Ok("Stopped; what came so far stays on the page.".into())
+            }
+            "tales_open" => {
+                self.look();
+                let id = args.str("id").ok_or("the story id is needed")?;
+                let i = self.library.iter().position(|e| e.id == id).ok_or("There is no saved story with that id.")?;
+                self.sel = i;
+                self.open_entry(i);
+                said(self, "The story is on the page.")
+            }
+            "tales_save" => {
+                if self.open.is_none() {
+                    return Err("No story is on the page.".into());
+                }
+                if self.is_writing() {
+                    return Err("The model is still writing; save when it is done.".into());
+                }
+                self.save();
+                said(self, "Saved.")
+            }
+            "tales_favourite" => {
+                self.favourite();
+                let on = self.open.as_ref().and_then(|o| o.saved.as_ref()).is_some_and(|e| e.favourite);
+                said(self, if on { "The story is a favourite." } else { "The story is no longer a favourite." })
+            }
+            "tales_pdf" => {
+                self.make_pdf();
+                said(self, "The PDF is made.")
+            }
+            "tales_delete" => {
+                self.look();
+                let id = args.str("id").ok_or("the story id is needed")?.to_string();
+                if !self.library.iter().any(|e| e.id == id) {
+                    return Err("There is no saved story with that id.".into());
+                }
+                // the person has just been asked by the core's card, so the screen's own question is not asked twice
+                self.do_delete(&id);
+                said(self, "Deleted.")
+            }
+            "tales_read" => {
+                self.play();
+                if self.modal.is_some() {
+                    return Ok("The person is asked first: the story would go to another machine they have not agreed to yet.".into());
+                }
+                match &self.msg {
+                    Some((m, false)) => Err(m.clone()),
+                    _ => Ok("Reading started.".into()),
+                }
+            }
+            "tales_read_control" => {
+                self.state = self.port.read_state();
+                match args.str("action").unwrap_or("") {
+                    "stop" => self.stop_reading(),
+                    a @ ("pause" | "resume") => {
+                        if !self.state.active() {
+                            return Err("Nothing is being read.".into());
+                        }
+                        let paused = self.state.status == Reading::Paused;
+                        if (a == "resume") != paused {
+                            return Err(if paused { "It is paused; use resume." } else { "It is not paused." }.into());
+                        }
+                        self.pause_toggle();
+                    }
+                    _ => return Err("the action is pause, resume or stop".into()),
+                }
+                Ok("Done.".into())
+            }
+            other => self.run_tool_more(other, &args),
+        }
+    }
+
+    // ---- writing
+
+    /// Check the options and ask the model for the story.
+    pub fn create(&mut self) {
+        if self.is_writing() {
+            return;
+        }
+        if !self.port.allowed() {
+            self.say("Tales is not enabled for your account.", false);
+            return;
+        }
+        if let Err(e) = self.port.write_ready() {
+            self.ready = Err(e.clone());
+            self.say(e, false);
+            return;
+        }
+        let opts = match self.options().validated() {
+            Ok(o) => o,
+            Err(e) => {
+                self.say(e, false);
+                return;
+            }
+        };
+        self.stop_reading();
+        if let Err(e) = self.port.write_start(&opts) {
+            self.say(e, false);
+            return;
+        }
+        self.msg = None;
+        self.idea.set_focus(false);
+        self.open = Some(Open { story: Story::default(), saved: None, opts, writing: true });
+        self.view = View::Story;
+        self.scroll.to_top();
+    }
+
+    pub fn stop_writing(&mut self) {
+        if self.is_writing() {
+            self.port.write_stop();
+            self.poll();
+            if let Some(o) = self.open.as_mut() {
+                o.writing = false;
+            }
+        }
+    }
+
+    pub fn save(&mut self) {
+        let Some(o) = self.open.as_mut() else { return };
+        if o.saved.is_some() {
+            self.say("This story is already in the library.", true);
+            return;
+        }
+        match self.port.save(&o.story, &o.opts) {
+            Ok(e) => {
+                let msg = format!("Saved \"{}\" in the library.", e.title);
+                o.saved = Some(e);
+                self.library = self.port.library();
+                self.refresh_story_extras();
+                self.say(msg, true);
+            }
+            Err(e) => self.say(e, false),
+        }
+    }
+
+    fn open_entry(&mut self, i: usize) {
+        let Some(e) = self.library.get(i).cloned() else { return };
+        match self.port.open(&e.id) {
+            Ok((entry, story)) => {
+                self.stop_reading();
+                let opts = StoryOptions { topic: entry.topic.clone(), language: entry.language.clone(), ..StoryOptions::default() };
+                self.open = Some(Open { story, saved: Some(entry), opts, writing: false });
+                self.view = View::Story;
+                self.msg = None;
+                self.scroll.to_top();
+                self.refresh_story_extras();
+            }
+            Err(e) => self.say(e, false),
+        }
+    }
+
+    pub fn favourite(&mut self) {
+        let Some(e) = self.open.as_ref().and_then(|o| o.saved.clone()) else {
+            self.say("Save the story first.", false);
+            return;
+        };
+        match self.port.set_favourite(&e.id, !e.favourite) {
+            Ok(()) => {
+                if let Some(s) = self.open.as_mut().and_then(|o| o.saved.as_mut()) {
+                    s.favourite = !e.favourite;
+                }
+                self.library = self.port.library();
+            }
+            Err(m) => self.say(m, false),
+        }
+    }
+
+    pub fn make_pdf(&mut self) {
+        let Some(id) = self.saved_id() else {
+            self.say("Save the story first, then make the PDF.", false);
+            return;
+        };
+        match self.port.pdf(&id) {
+            Ok(m) => self.say(m, true),
+            Err(e) => self.say(e, false),
+        }
+    }
+
+    fn ask_delete(&mut self, id: String, title: &str) {
+        self.dlg = Some(Dialog::ask(A_DIALOG, "Delete this story?", &format!("\"{title}\" is deleted with its text. This cannot be undone."), "Delete story", true));
+        self.modal = Some(Modal::Delete(id));
+    }
+
+    fn delete_chosen(&mut self) {
+        match (&self.view, self.open.as_ref().and_then(|o| o.saved.clone()), self.library.get(self.sel).cloned()) {
+            (View::Story, Some(e), _) => self.ask_delete(e.id.clone(), &e.title),
+            (View::Home, _, Some(e)) if self.tabs.selected() == 1 => self.ask_delete(e.id.clone(), &e.title),
+            (View::Story, None, _) => self.say("This story is not saved, so there is nothing to delete.", false),
+            _ => {}
+        }
+    }
+
+    fn do_delete(&mut self, id: &str) {
+        match self.port.delete(id) {
+            Ok(()) => {
+                if self.saved_id().as_deref() == Some(id) {
+                    self.stop_reading();
+                    self.open = None;
+                    self.view = View::Home;
+                }
+                self.library = self.port.library();
+                self.sel = self.sel.min(self.library.len().saturating_sub(1));
+                self.say("The story is deleted.", true);
+            }
+            Err(e) => self.say(e, false),
+        }
+    }
+
+    // ---- reading
+
+    /// Read the story on the page aloud.
+    pub fn play(&mut self) {
+        if self.state.active() {
+            return;
+        }
+        let Some(text) = self.story_text().filter(|t| !t.trim().is_empty()) else {
+            self.say("There is nothing to read yet.", false);
+            return;
+        };
+        if !self.port.allowed() {
+            self.say("Tales is not enabled for your account.", false);
+            return;
+        }
+        if self.port.sound_output().is_err() {
+            self.say("No sound output: choose where sound plays in Settings -> Sound.", false);
+            return;
+        }
+        if let Some(c) = self.port.consent() {
+            self.dlg = Some(Dialog::ask(A_DIALOG, "Send this story to another machine?", &c.text, "Yes, read it", false));
+            self.modal = Some(Modal::Consent { server: c.server });
+            return;
+        }
+        match self.port.read_start(&text, 0) {
+            Ok(_) => {
+                self.job = Some(text);
+                self.msg = None;
+                self.state = self.port.read_state();
+            }
+            Err(e) => self.say(e, false),
+        }
+    }
+
+    pub fn pause_toggle(&mut self) {
+        self.state = self.port.read_state();
+        match self.state.status {
+            Reading::Playing | Reading::Buffering => self.port.read_pause(),
+            Reading::Paused => self.port.read_resume(),
+            _ => return,
+        }
+        self.state = self.port.read_state();
+    }
+
+    pub fn stop_reading(&mut self) {
+        if self.job.take().is_some() || self.state.active() {
+            self.port.read_stop();
+        }
+        self.state = ReadState::idle();
+    }
+
+    fn consent_yes(&mut self) {
+        self.dlg = None;
+        let Some(Modal::Consent { server }) = self.modal.take() else { return };
+        if let Err(e) = self.port.allow_server(&server) {
+            self.say(e, false);
+            return;
+        }
+        self.play();
+    }
+
+    fn close_modal(&mut self) {
+        self.modal = None;
+        self.dlg = None;
+    }
+
+    fn open_languages(&mut self) {
+        self.dlg = Some(Dialog::choose(A_DIALOG, "Language of the story", &LANGUAGES));
+        self.modal = Some(Modal::Language);
+    }
+
+    /// Take what the model has written so far and what the reader says.
+    fn poll(&mut self) {
+        if self.open.as_ref().is_some_and(|o| o.writing) {
+            match self.port.write_state() {
+                Writing::Working(st) => {
+                    if let Some(o) = self.open.as_mut() {
+                        o.story = st;
+                    }
+                }
+                Writing::Done(st) => {
+                    if let Some(o) = self.open.as_mut() {
+                        o.story = st;
+                        o.writing = false;
+                    }
+                    if self.revising.is_some() {
+                        self.after_revision();
+                    } else {
+                        self.say("The story is written. Press Save story to keep it in your library.", true);
+                        self.after_written();
+                    }
+                }
+                Writing::Failed(e) => {
+                    if let Some(o) = self.open.as_mut() {
+                        o.writing = false;
+                    }
+                    self.say(e, false);
+                }
+                Writing::Idle => {
+                    if let Some(o) = self.open.as_mut() {
+                        o.writing = false;
+                    }
+                }
+            }
+        }
+        if self.job.is_some() {
+            self.state = self.port.read_state();
+            match self.state.status.clone() {
+                Reading::Done => {
+                    self.job = None;
+                    self.say("Finished reading.", true);
+                }
+                Reading::Failed(e) => {
+                    self.job = None;
+                    self.say(e, false);
+                }
+                Reading::Idle => self.job = None,
+                _ => {}
+            }
+        }
+    }
+
+    fn back(&mut self) -> Flow {
+        if self.view == View::Story {
+            self.stop_reading();
+            if self.is_writing() {
+                self.stop_writing();
+            }
+            self.view = View::Home;
+            self.look();
+            return Flow::Stay;
+        }
+        Flow::Back
+    }
+
+    // ---- events
+
+    fn dialog_event(&mut self, ev: &UiEvent) -> Flow {
+        let r = match (ev, self.dlg.as_mut()) {
+            (UiEvent::Action(a), Some(d)) if d.owns(*a) => d.action(*a),
+            (UiEvent::Key(k), Some(d)) => d.key(*k),
+            (UiEvent::KeyMod(k, m), Some(d)) => d.key_mod(*k, m.shift),
+            (UiEvent::Wheel(n), Some(d)) => {
+                d.wheel(*n);
+                DialogEvent::None
+            }
+            (UiEvent::Pointer(p), Some(d)) => {
+                d.pointer(p);
+                DialogEvent::None
+            }
+            (UiEvent::Gesture(g), Some(d)) => {
+                d.gesture(g);
+                DialogEvent::None
+            }
+            _ => DialogEvent::None,
+        };
+        match r {
+            DialogEvent::Answer(id) => match self.modal.take() {
+                Some(Modal::Consent { server }) if id == "confirm" => {
+                    self.modal = Some(Modal::Consent { server });
+                    self.consent_yes();
+                }
+                Some(Modal::Language) => {
+                    self.dlg = None;
+                    if let Some(n) = Dialog::choice_of(&id).filter(|n| *n < LANGUAGES.len()) {
+                        self.lang = n;
+                        self.explicit[4] = true;
+                    }
+                }
+                Some(Modal::Model) => {
+                    self.dlg = None;
+                    if let Some(n) = Dialog::choice_of(&id) {
+                        self.choose_model(n);
+                    }
+                }
+                Some(Modal::Versions) => {
+                    self.dlg = None;
+                    if let Some(n) = Dialog::choice_of(&id) {
+                        self.restore_version(n);
+                    }
+                }
+                Some(Modal::Delete(story)) if id == "confirm" => {
+                    self.dlg = None;
+                    self.do_delete(&story);
+                }
+                _ => self.close_modal(),
+            },
+            DialogEvent::Cancel => self.close_modal(),
+            _ => {}
+        }
+        Flow::Stay
+    }
+
+    fn after_box(&mut self, o: Outcome) {
+        if o == Outcome::Edited {
+            self.msg = None;
+            self.refresh_hints();
+        }
+    }
+
+    fn on_write_tab(&self) -> bool {
+        self.view == View::Home && self.tabs.selected() == 0
+    }
+
+    fn key(&mut self, k: UiKey, m: Mods) -> Flow {
+        if k == UiKey::Esc {
+            if self.is_writing() || self.state.active() {
+                if self.is_writing() {
+                    self.stop_writing();
+                } else {
+                    self.stop_reading();
+                }
+                return Flow::Stay;
+            }
+            if self.idea.focus() {
+                self.idea.set_focus(false);
+                return Flow::Stay;
+            }
+            return self.back();
+        }
+        if self.on_write_tab() {
+            if m.ctrl && matches!(k, UiKey::Enter) {
+                self.create();
+                return Flow::Stay;
+            }
+            if self.idea.focus() {
+                let o = self.idea.key_mod(k, m);
+                self.after_box(o);
+                return Flow::Stay;
+            }
+        }
+        match self.view {
+            View::Home => self.key_home(k),
+            View::Story => self.key_story(k),
+        }
+        Flow::Stay
+    }
+
+    fn key_home(&mut self, k: UiKey) {
+        if self.tabs.key(k) {
+            self.after_tab();
+            return;
+        }
+        if self.tabs.selected() == 0 {
+            match k {
+                UiKey::Char('e') | UiKey::Tab | UiKey::Enter => self.idea.set_focus(true),
+                UiKey::Char('l') => self.open_languages(),
+                UiKey::Char('m') => self.open_models(),
+                _ => {
+                    if !self.strip_key(k) {
+                        self.scroll.key(k);
+                    }
+                }
+            }
+            return;
+        }
+        match k {
+            UiKey::Up if self.sel > 0 => {
+                self.sel -= 1;
+                self.keep_in_view();
+            }
+            UiKey::Down if self.sel + 1 < self.library.len() => {
+                self.sel += 1;
+                self.keep_in_view();
+            }
+            UiKey::Enter => self.open_entry(self.sel),
+            UiKey::Char('x') => self.delete_chosen(),
+            UiKey::Char('f') => {
+                if let Some(e) = self.library.get(self.sel).cloned() {
+                    match self.port.set_favourite(&e.id, !e.favourite) {
+                        Ok(()) => self.library = self.port.library(),
+                        Err(m) => self.say(m, false),
+                    }
+                }
+            }
+            _ => {
+                self.scroll.key(k);
+            }
+        }
+    }
+
+    fn key_story(&mut self, k: UiKey) {
+        match k {
+            UiKey::Char(' ') => {
+                if self.state.active() {
+                    self.pause_toggle();
+                } else {
+                    self.play();
+                }
+            }
+            UiKey::Char('s') => self.stop_reading(),
+            UiKey::Char('w') => self.stop_writing(),
+            UiKey::Char('v') => self.save(),
+            UiKey::Char('p') => self.make_pdf(),
+            UiKey::Char('f') => self.favourite(),
+            UiKey::Char('x') => self.delete_chosen(),
+            UiKey::Char('c') => self.open_revise(),
+            UiKey::Char('u') => self.open_versions(),
+            _ => {
+                self.scroll.key(k);
+            }
+        }
+    }
+
+    fn after_tab(&mut self) {
+        self.tabs.take_changed();
+        self.msg = None;
+        self.scroll.to_top();
+        if self.tabs.selected() == 1 {
+            self.idea.set_focus(false);
+            self.look();
+        }
+    }
+
+    fn keep_in_view(&mut self) {
+        if let Some((top, h)) = self.row_at.get(self.sel).copied() {
+            self.scroll.ensure_visible(top, h);
+        }
+    }
+
+    fn scroll_event(&mut self, ev: &UiEvent) {
+        let over_box = self.route.wheel_target() == Some(REGION_TEXT);
+        match ev {
+            UiEvent::Wheel(n) => {
+                if over_box {
+                    self.idea.wheel(*n);
+                } else {
+                    self.scroll.wheel(*n);
+                }
+            }
+            UiEvent::Gesture(g) => {
+                if self.route.gesture_target(g) == Some(REGION_TEXT) {
+                    self.idea.gesture(g);
+                } else {
+                    self.scroll.gesture(g);
+                }
+            }
+            UiEvent::Pointer(p) => {
+                self.scroll.pointer(p);
+            }
+            _ => {}
+        }
+    }
+
+    /// An option of the form changed by a tap.
+    fn form_action(&mut self, a: u32) -> bool {
+        let which = if self.audience.owns(a) {
+            0
+        } else if self.genre.owns(a) {
+            1
+        } else if self.length.owns(a) {
+            2
+        } else if self.tone.owns(a) {
+            3
+        } else {
+            return false;
+        };
+        self.explicit[which] = true;
+        self.audience.action(a) || self.genre.action(a) || self.length.action(a) || self.tone.action(a)
+    }
+}
+
+// ---- drawing
+
+/// Wrapped text drawn at `x, y` in `w`, at most `max` lines: the new `y`.
+#[allow(clippy::too_many_arguments)]
+fn para(c: &mut dyn Canvas, m: &Metrics, x: f32, y: f32, w: f32, role: TypeRole, col: [u8; 4], style: TextStyle, text: &str, max: usize) -> f32 {
+    let size = m.size(role);
+    let mut y = y;
+    for l in wrap(c, size, style, text, w).iter().take(max) {
+        c.text(x, y, size, col, l, style);
+        y += m.leading(size);
+    }
+    y
+}
+
+impl TalesApp {
+    /// The sentence being said, from the text that is read.
+    fn sentence(&self) -> String {
+        let Some(text) = &self.job else { return String::new() };
+        let (a, b) = self.state.range;
+        text.chars().skip(a).take(b.saturating_sub(a)).collect::<String>().trim().to_string()
+    }
+
+    /// A small label above a group of options.
+    fn group(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32, label: &str) -> f32 {
+        para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Bold, label, 1) + m.gap(Space::Xs)
+    }
+
+    fn draw_write(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, view_w: f32, origin: (f32, f32)) -> f32 {
+        let (body, gap, pad) = (m.size(TypeRole::Body), m.gap(Space::Md), m.gap(Space::Md));
+        let mut y = 0.0;
+        // a writing model has to exist before anything can be written
+        if let Err(why) = self.ready.clone() {
+            let lines = wrap(c, body, TextStyle::Regular, &why, view_w - BOTH_SIDES * pad);
+            let h = BOTH_SIDES * pad + lines.len() as f32 * m.leading(body);
+            widgets::surface(c, th, m, Rect::new(0.0, y, view_w, h), th.card, Radius::Md, false);
+            let ny = para(c, m, pad, y + pad, view_w - BOTH_SIDES * pad, TypeRole::Body, th.amber, TextStyle::Regular, &why, lines.len());
+            y = ny + pad + gap;
+        }
+        y = self.group(c, th, m, y, view_w, "Your idea");
+        let h = self.idea.height(c, m, view_w);
+        let r = self.idea.draw(c, th, m, Rect::new(0.0, y, view_w, h));
+        if self.idea.line_count() > BOX_ROWS {
+            self.route.region(REGION_TEXT, Rect::new(origin.0 + r.x, origin.1 + r.y, r.w, r.h));
+        }
+        y += h + gap;
+        y = self.group(c, th, m, y, view_w, "Who is it for");
+        y += self.audience.draw(c, th, m, Rect::new(0.0, y, view_w, 0.0)) + gap;
+        y = self.group(c, th, m, y, view_w, "Kind of story");
+        y += self.genre.draw(c, th, m, Rect::new(0.0, y, view_w, 0.0)) + gap;
+        y = self.group(c, th, m, y, view_w, "Length");
+        y += self.length.draw(c, th, m, Rect::new(0.0, y, view_w, 0.0)) + gap;
+        y = self.group(c, th, m, y, view_w, "Tone");
+        y += self.tone.draw(c, th, m, Rect::new(0.0, y, view_w, 0.0)) + gap;
+        let label = format!("Language: {}", LANGUAGES[self.lang]);
+        let spec = ButtonSpec { key_hint: Some("l"), ..ButtonSpec::new(&label, A_LANG, false) };
+        let bw = widgets::button_width(c, m, &label).min(view_w);
+        widgets::button_with(c, th, m, Rect::new(0.0, y, bw, m.control_h()), &spec);
+        y += m.control_h() + gap;
+        y = self.draw_write_extras(c, th, m, y, view_w);
+        let specs = [
+            ButtonSpec { key_hint: Some("Ctrl+Enter"), enabled: !self.idea.is_empty() && self.ready.is_ok(), ..ButtonSpec::new("Create story", A_CREATE, true) },
+            ButtonSpec { enabled: !self.idea.is_empty(), ..ButtonSpec::new("Clear", A_CLEAR, false) },
+        ];
+        widgets::button_flow(c, th, m, Rect::new(0.0, y, view_w, 0.0), &specs).bottom + gap
+    }
+
+    fn draw_library(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, view_w: f32) -> f32 {
+        let (gap, pad) = (m.gap(Space::Sm), m.gap(Space::Md));
+        let mut y = 0.0;
+        self.row_at.clear();
+        if self.library.is_empty() {
+            let words = "No stories yet. Write one on the Write tab, then press Save story to keep it here.";
+            return para(c, m, 0.0, y, view_w, TypeRole::Body, th.muted, TextStyle::Regular, words, MESSAGE_LINES) + gap;
+        }
+        let (title_sz, small) = (m.size(TypeRole::Body), m.size(TypeRole::Small));
+        for (i, e) in self.library.clone().iter().enumerate() {
+            let on = i == self.sel;
+            let meta = format!("{} · {} · {} · {} words{}", e.genre, e.audience, e.language, e.words, if e.favourite { " · favourite" } else { "" });
+            let h = BOTH_SIDES * pad + m.leading(title_sz) + m.leading(small);
+            let r = Rect::new(0.0, y, view_w, h);
+            widgets::surface(c, th, m, r, th.card, Radius::Md, on);
+            if on {
+                c.rrect(Rect::new(r.x, r.y, m.gap(Space::Xs), r.h), m.gap(Space::Xs) / BOTH_SIDES, th.accent);
+            }
+            let title = fit(c, title_sz, &e.title, TextStyle::Bold, view_w - BOTH_SIDES * pad);
+            c.text(pad, y + pad, title_sz, th.text, &title, TextStyle::Bold);
+            let meta_fit = fit(c, small, &meta, TextStyle::Regular, view_w - BOTH_SIDES * pad);
+            c.text(pad, y + pad + m.leading(title_sz), small, th.muted, &meta_fit, TextStyle::Regular);
+            c.hit(r, Hit::new(A_ROW + i as u32, e.title.clone(), Role::ListItem).with_value(meta).with_state(if on { Hit::SELECTED } else { 0 }));
+            self.row_at.push((y, h));
+            y += h + gap;
+        }
+        y
+    }
+
+    fn draw_story(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, view_w: f32) -> f32 {
+        let (gap, body) = (m.gap(Space::Md), m.size(TypeRole::Body));
+        let mut y = 0.0;
+        let (writing, saved) = (self.is_writing(), self.open.as_ref().and_then(|o| o.saved.clone()));
+        let has_story = self.open.as_ref().is_some_and(|o| !o.story.blocks.is_empty());
+        // the buttons first, so they are in view
+        let active = self.state.active();
+        let paused = self.state.status == Reading::Paused;
+        let play = if active { if paused { "Resume" } else { "Pause" } } else { "Read" };
+        let fav = if saved.as_ref().is_some_and(|e| e.favourite) { "Remove from favourites" } else { "Add to favourites" };
+        let extra = self.story_extra_buttons();
+        let mut specs = vec![ButtonSpec { key_hint: Some("Space"), enabled: active || has_story, ..ButtonSpec::new(play, if active { A_PAUSE } else { A_READ }, true) }];
+        if active {
+            specs.push(ButtonSpec { key_hint: Some("s"), ..ButtonSpec::new("Stop reading", A_STOP_READ, false) });
+        }
+        if writing {
+            specs.push(ButtonSpec { key_hint: Some("w"), ..ButtonSpec::new("Stop writing", A_STOP_WRITE, false) });
+        }
+        specs.push(ButtonSpec { key_hint: Some("v"), enabled: has_story && !writing && saved.is_none(), ..ButtonSpec::new("Save story", A_SAVE, false) });
+        if saved.is_some() {
+            specs.push(ButtonSpec { key_hint: Some("f"), ..ButtonSpec::new(fav, A_FAV, false) });
+            specs.push(ButtonSpec { key_hint: Some("p"), ..ButtonSpec::new("Make PDF", A_PDF, false) });
+            specs.push(ButtonSpec { key_hint: Some("x"), danger: true, ..ButtonSpec::new("Delete story", A_DELETE, false) });
+        }
+        specs.extend(extra.iter().map(|(l, a, on)| ButtonSpec { enabled: *on, ..ButtonSpec::new(l, *a, false) }));
+        specs.push(ButtonSpec::new("Back", A_BACK, false));
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, view_w, 0.0), &specs).bottom + gap;
+
+        // the sentence being said and the progress
+        if self.job.is_some() {
+            let s = self.sentence();
+            if !s.is_empty() {
+                y = para(c, m, 0.0, y, view_w, TypeRole::Body, th.accent, TextStyle::Bold, &s, SENTENCE_LINES) + m.gap(Space::Xs);
+            }
+            let status = match self.state.status {
+                Reading::Paused => "Paused",
+                Reading::Buffering => "Getting the next sentence ready",
+                _ => "Reading",
+            };
+            let line = format!("{status} · sentence {} of {}", self.state.chunk + 1, self.state.chunks.max(1));
+            y = para(c, m, 0.0, y, view_w, TypeRole::Small, th.muted, TextStyle::Regular, &line, 1);
+            let bar = Rect::new(0.0, y + m.gap(Space::Xs), view_w, m.gap(Space::Md));
+            c.rrect(bar, bar.h / BOTH_SIDES, th.well);
+            let f = self.state.fraction.clamp(0.0, 1.0);
+            if f > 0.0 {
+                c.rrect(Rect::new(bar.x, bar.y, (bar.w * f).max(bar.h), bar.h), bar.h / BOTH_SIDES, th.accent);
+            }
+            c.hit(Rect::new(bar.x, bar.y, bar.w, bar.h.max(m.size(TypeRole::Small))), Hit::new(A_PROGRESS, "Reading progress", Role::Text).with_value(format!("{} percent", (f * PERCENT).round())));
+            y = bar.bottom() + gap;
+        }
+
+        // the story
+        let Some(o) = self.open.as_ref() else { return y };
+        if writing {
+            let words = o.story.words();
+            let line = if words == 0 { "The model is writing…".to_string() } else { format!("The model is writing… {words} words so far") };
+            y = para(c, m, 0.0, y, view_w, TypeRole::Small, th.muted, TextStyle::Regular, &line, 1) + m.gap(Space::Xs);
+        }
+        // F-SDK-3111: the first picture is the cover, above the title
+        y = self.draw_cover(c, m, y, view_w);
+        if !o.story.title.is_empty() {
+            y = para(c, m, 0.0, y, view_w, TypeRole::Large, th.text, TextStyle::Bold, &o.story.title, SENTENCE_LINES * SENTENCE_LINES) + gap;
+        }
+        for b in &o.story.blocks {
+            let (role, style) = match b {
+                iyakki_ui_sdk::tales::Block::Heading(_) => (TypeRole::Body, TextStyle::Bold),
+                iyakki_ui_sdk::tales::Block::Para(_) => (TypeRole::Body, TextStyle::Regular),
+            };
+            let lines = wrap(c, m.size(role), style, b.text(), view_w).len();
+            y = para(c, m, 0.0, y, view_w, role, th.text, style, b.text(), lines.max(1)) + gap;
+        }
+        if !o.story.partial.is_empty() {
+            let lines = wrap(c, body, TextStyle::Regular, &o.story.partial, view_w).len();
+            y = para(c, m, 0.0, y, view_w, TypeRole::Body, th.muted, TextStyle::Regular, &o.story.partial, lines.max(1)) + gap;
+        }
+        self.draw_pictures(c, th, m, y, view_w)
+    }
+}
+
+impl UiApp for TalesApp {
+    fn tool_specs(&self) -> Vec<iyakki_ui_sdk::assistant::ToolSpec> {
+        tool_specs()
+    }
+    fn run_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
+        TalesApp::run_tool(self, tool, args_json)
+    }
+    fn id(&self) -> &'static str {
+        ID
+    }
+
+    fn title(&self) -> String {
+        "Tales".into()
+    }
+
+    fn hint(&self) -> String {
+        HINT.into()
+    }
+
+    fn help(&self) -> Vec<String> {
+        HELP.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// The keyboard walk (F-SDK-284, F-SDK-7495, lane W4-W2 2026-12-02): Tab and Shift+Tab move a focus ring over the buttons and tabs, Enter or Space press the
+    /// focused one. Key decision: Tab used to put the keyboard in the idea box, the same as `e` and Enter, which stay. While the box has the keyboard (wants_keyboard) the walk is not offered. Remove this method (and the test `the_keyboard_walk_reaches_every_button_and_tab`) to turn the walk off.
+    fn wants_walk(&self) -> bool {
+        true
+    }
+
+    fn wants_keyboard(&self) -> bool {
+        (self.on_write_tab() && self.idea.wants_keyboard() && self.dlg.is_none()) || self.form.is_some()
+    }
+
+    fn wants_hover(&self) -> bool {
+        true
+    }
+
+    fn wants_all_keys(&self) -> bool {
+        true
+    }
+
+    fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.route.track(ev, cx.hover.at);
+        if matches!(ev, UiEvent::Tick) {
+            if self.pending {
+                self.load();
+            }
+            self.poll();
+            self.idea.event(ev);
+            if self.last_look.is_none_or(|t| cx.now_ms.saturating_sub(t) >= LOOK_MS) {
+                // the first beat only starts the clock: the library was looked at when the app was made
+                if self.last_look.is_some() && self.view == View::Home && !self.idea.focus() {
+                    self.look();
+                }
+                self.last_look = Some(cx.now_ms);
+            }
+            return Flow::Stay;
+        }
+        if self.form.is_some() {
+            return self.form_event(ev);
+        }
+        if self.dlg.is_some() {
+            return self.dialog_event(ev);
+        }
+        match ev {
+            UiEvent::Action(a) if self.extras_action(*a) => {}
+            UiEvent::Key(k) => return self.key(*k, Mods::NONE),
+            UiEvent::KeyMod(k, m) => return self.key(*k, *m),
+            UiEvent::Text(t) => {
+                if self.on_write_tab() {
+                    self.idea.set_focus(true);
+                    if self.idea.insert(t) {
+                        self.after_box(Outcome::Edited);
+                    }
+                }
+            }
+            UiEvent::Action(A_DISMISS) => self.msg = None,
+            UiEvent::Action(A_CREATE) => self.create(),
+            UiEvent::Action(A_CLEAR) => {
+                self.idea.clear();
+                self.refresh_hints();
+                self.msg = None;
+            }
+            UiEvent::Action(A_LANG) => self.open_languages(),
+            UiEvent::Action(A_READ) => self.play(),
+            UiEvent::Action(A_PAUSE) => self.pause_toggle(),
+            UiEvent::Action(A_STOP_READ) => self.stop_reading(),
+            UiEvent::Action(A_STOP_WRITE) => self.stop_writing(),
+            UiEvent::Action(A_SAVE) => self.save(),
+            UiEvent::Action(A_FAV) => self.favourite(),
+            UiEvent::Action(A_PDF) => self.make_pdf(),
+            UiEvent::Action(A_DELETE) => self.delete_chosen(),
+            UiEvent::Action(A_BACK) => return self.back(),
+            UiEvent::Action(a) if self.view == View::Home && self.tabs.owns(*a) => {
+                self.tabs.action(*a);
+                self.after_tab();
+            }
+            UiEvent::Action(a) if self.view == View::Home && *a >= A_ROW => {
+                let i = (*a - A_ROW) as usize;
+                self.sel = i.min(self.library.len().saturating_sub(1));
+                self.open_entry(i);
+            }
+            UiEvent::Action(a) if self.view == View::Home && self.form_action(*a) => {}
+            UiEvent::Action(a) if self.idea.owns(*a) => {
+                let o = self.idea.event(ev);
+                self.after_box(o);
+            }
+            UiEvent::Action(a) if self.scroll.owns(*a) => {
+                self.scroll.action(*a);
+            }
+            UiEvent::Wheel(_) | UiEvent::Gesture(_) | UiEvent::Pointer(_) => self.scroll_event(ev),
+            _ => {}
+        }
+        Flow::Stay
+    }
+
+    fn view(&mut self, c: &mut dyn Canvas, cx: &UiCx) {
+        let (w, h) = c.size();
+        let th = cx.colors_with_accent(accent(cx.colors()));
+        let m = cx.metrics();
+        c.gradient(Rect::new(0.0, 0.0, w, h), th.bg_top, th.bg_bottom);
+        self.route.begin_frame();
+        let g = m.gutter();
+        let (x, width) = (g, (w - BOTH_SIDES * g).max(0.0));
+        let gap = m.gap(Space::Md);
+        let mut y = gap;
+
+        let big = m.size(TypeRole::Large);
+        let head = fit(c, big, "Tales", TextStyle::Bold, width);
+        c.text(x, y, big, th.text, &head, TextStyle::Bold);
+        c.hit(Rect::new(x, y, width, m.leading(big)), Hit::new(0, head, Role::Text));
+        y += m.leading(big) + gap;
+
+        if self.view == View::Home {
+            y += self.tabs.draw(c, &th, &m, Rect::new(x, y, width, 0.0)) + gap;
+        }
+
+        // the answer to the last action
+        if let Some((text, good)) = self.msg.clone() {
+            let top = y;
+            y = para(c, &m, x, y, width, TypeRole::Small, if good { th.ok } else { th.err }, TextStyle::Regular, &text, MESSAGE_LINES);
+            c.hit(Rect::new(x, top, width, (y - top).max(m.min_target())), Hit::new(A_DISMISS, "Dismiss message", Role::Button).with_value(text));
+            y += gap;
+        }
+
+        // the page
+        let room = Rect::new(x, y, width, (h - y - g).max(0.0));
+        self.route.region(REGION_PAGE, room);
+        let mut scroll = std::mem::replace(&mut self.scroll, ScrollArea::new(A_SCROLL));
+        let which = (self.view.clone(), self.tabs.selected());
+        scroll.draw(c, &th, &m, room, &mut |cc0, view| {
+            let mut cc = HitClip::over(cc0, view, m.min_target());
+            match which {
+                (View::Story, _) => self.draw_story(&mut cc, &th, &m, view.w),
+                (View::Home, 0) => self.draw_write(&mut cc, &th, &m, view.w, (room.x, room.y - view.top)),
+                _ => self.draw_library(&mut cc, &th, &m, view.w),
+            }
+        });
+        self.scroll = scroll;
+        if let Some(d) = &self.dlg {
+            d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        if let Some(f) = &self.form {
+            f.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

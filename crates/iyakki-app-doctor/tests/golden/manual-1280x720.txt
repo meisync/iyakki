@@ -1,0 +1,118 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Manual%20tests
+hit 28 8 1224 22.95 0 text Manual%20tests
+text 28 38.95 13 acb2c2ff regular 2%20of%2011%20steps%20answered%20%C2%B7%204%20scenarios%20still%20open%20%C2%B7%201%20failed%20%C2%B7%20this%20computer%3A%20Lenovo
+hit 28 38.95 1224 24 0 text Progress
+rrect 28 64.5 98.6 24 8 1c1f28ff
+text 42.5 69 15 eaedf4ff bold Findings
+hit 28 64.5 98.6 24 7031 button Findings
+rrect 130.6 64.5 89.899994 24 8 1c1f28ff
+text 145.1 69 15 eaedf4ff bold Earlier
+hit 130.6 64.5 89.899994 24 7026 button Earlier
+rrect 224.5 64.5 63.8 24 8 1c1f28ff
+text 239 69 15 eaedf4ff bold Next
+hit 224.5 64.5 63.8 24 7025 button Next
+rrect 292.3 64.5 142.1 24 8 1c1f28ff
+text 306.8 69 15 eaedf4ff bold This%20computer
+hit 292.3 64.5 142.1 24 7030 button This%20computer
+rrect 438.4 64.5 185.59999 24 8 1c1f28ff
+text 452.9 69 15 eaedf4ff bold Only%20this%20computer
+hit 438.4 64.5 185.59999 24 7023 button Only%20this%20computer
+rrect 628 64.5 237.79999 24 8 1c1f28ff
+text 642.5 69 15 eaedf4ff bold Only%20what%20needs%20a%20person
+hit 628 64.5 237.79999 24 7024 button Only%20what%20needs%20a%20person
+rrect 869.8 64.5 150.79999 24 8 1c1f28ff
+text 884.3 69 15 eaedf4ff bold Export%20answers
+hit 869.8 64.5 150.79999 24 7021 button Export%20answers
+rrect 1024.6 64.5 150.79999 24 8 1c1f28ff
+text 1039.1 69 15 eaedf4ff bold Import%20answers
+hit 1024.6 64.5 150.79999 24 7022 button Import%20answers
+text 28 96.5 13 74d6a0ff regular Step%202%20fail.
+hit 28 96.5 1224 24 7029 button Dismiss%20message
+clip 28 122.05 416 569.95
+text 28 122.05 13 9ea5b7ff bold SOUND
+rrect 28 143.6 416 52.450005 6 2e3446ff
+outline 28 143.6 416 52.450005 6 2 ff8080ff
+hit 28 143.6 416 52.450005 5000 item SND-EAR-01%20Sound%20by%20ear
+text 36 151.6 14 eaedf4ff bold Sound%20by%20ear
+rrect 36 175.27501 8 8 4 ff8080ff
+text 48 170.5 13 ff8080ff regular fail%20%C2%B7%20any%20machine
+text 28 204.05002 13 9ea5b7ff bold BLUETOOTH
+rrect 28 225.6 416 52.450005 6 1f222bff
+hit 28 225.6 416 52.450005 5001 item BT-PAIR-01%20Pair%20a%20Bluetooth%20speaker
+text 36 233.6 14 eaedf4ff bold Pair%20a%20Bluetooth%20speaker
+rrect 36 257.27502 8 8 4 9ea5b7ff
+text 48 252.50002 13 9ea5b7ff regular not%20started%20%C2%B7%20lenovo
+text 28 286.05002 13 9ea5b7ff bold CAMERA
+rrect 28 307.60004 416 52.450005 6 1f222bff
+hit 28 307.60004 416 52.450012 5002 item CAM-01%20Camera%20picture
+text 36 315.60004 14 eaedf4ff bold Camera%20picture
+rrect 36 339.27502 8 8 4 9ea5b7ff
+text 48 334.5 13 9ea5b7ff regular not%20started%20%C2%B7%20any%20machine
+text 28 368.05005 13 9ea5b7ff bold SOUND
+rrect 28 389.60004 416 52.450005 6 1f222bff
+hit 28 389.60004 416 52.450012 5003 item SND-EAR-02%20Volume%20keys
+text 36 397.60004 14 eaedf4ff bold Volume%20keys
+rrect 36 421.27502 8 8 4 9ea5b7ff
+text 48 416.5 13 9ea5b7ff regular not%20started%20%C2%B7%20any%20machine
+endclip
+clip 452 122.05 800 569.95
+text 452 122.05 22 eaedf4ff bold Sound%20by%20ear
+text 452 151.75 13 acb2c2ff regular SND-EAR-01%20%C2%B7%20Sound%20%C2%B7%20manual%20checklist%20%C2%B7%20any%20machine
+text 452 169.3 13 ff8080ff bold State%3A%20fail
+text 452 190.85 13 acb2c2ff regular Before%20you%20start%3A%20Headphones%20are%20plugged%20in.
+rrect 452 212.40001 800 70.00001 6 1f222bff
+hit 452 212.40001 800 70 6000 item Step%201%3A%20Do%20thing%201%20of%20Sound%20by%20ear.
+text 460 220.40001 14 eaedf4ff regular 1.%20Do%20thing%201%20of%20Sound%20by%20ear.
+text 460 239.30002 13 acb2c2ff regular Expect%3A%20You%20see%20result%201.
+text 460 256.85 13 74d6a0ff bold Pass
+rrect 452 286.40002 800 70.00001 6 1f222bff
+hit 452 286.40002 800 70 6001 item Step%202%3A%20Do%20thing%202%20of%20Sound%20by%20ear.
+text 460 294.40002 14 eaedf4ff regular 2.%20Do%20thing%202%20of%20Sound%20by%20ear.
+text 460 313.3 13 acb2c2ff regular Expect%3A%20You%20see%20result%202.
+text 460 330.85 13 ff8080ff bold Fail
+rrect 452 360.40002 800 70.00001 6 2e3446ff
+outline 452 360.40002 800 70.00001 6 2 ff8080ff
+hit 452 360.40002 800 70 6002 item Step%203%3A%20Do%20thing%203%20of%20Sound%20by%20ear.
+text 460 368.40002 14 eaedf4ff regular 3.%20Do%20thing%203%20of%20Sound%20by%20ear.
+text 460 387.3 13 acb2c2ff regular Expect%3A%20You%20see%20result%203.
+text 460 404.84998 13 9ea5b7ff bold not%20answered
+rrect 452 434.40002 63.8 24 8 1c1f28ff
+text 466.5 438.90002 15 eaedf4ff bold Pass
+hit 452 434.40002 63.8 24 7000 button Pass
+rrect 519.8 434.40002 63.8 24 8 ff8080ff
+text 534.3 438.90002 15 000000ff bold Fail
+hit 519.8 434.40002 63.8 24 7001 button Fail
+rrect 587.6 434.40002 124.7 24 8 1c1f28ff
+text 602.1 438.90002 15 eaedf4ff bold Cannot%20test
+hit 587.6 434.40002 124.7 24 7002 button Cannot%20test
+rrect 716.3 434.40002 63.8 24 8 1c1f28ff
+text 730.8 438.90002 15 eaedf4ff bold Skip
+hit 716.3 434.40002 63.8 24 7003 button Skip
+rrect 452 466.40002 800 70.00001 6 1f222bff
+hit 452 466.40002 800 70 6003 item Step%204%3A%20Do%20thing%204%20of%20Sound%20by%20ear.
+text 460 474.40002 14 eaedf4ff regular 4.%20Do%20thing%204%20of%20Sound%20by%20ear.
+text 460 493.3 13 acb2c2ff regular Expect%3A%20You%20see%20result%204.
+text 460 510.84998 13 9ea5b7ff bold not%20answered
+text 452 540.4 13 acb2c2ff regular Every%20step%20still%20open%3A
+rrect 452 557.95 98.6 24 8 1c1f28ff
+text 466.5 562.45 15 eaedf4ff bold Pass%20all
+hit 452 557.95 98.6 24 7010 button Pass%20all
+rrect 554.6 557.95 98.6 24 8 ff8080ff
+text 569.1 562.45 15 000000ff bold Fail%20all
+hit 554.6 557.95 98.6 24 7011 button Fail%20all
+rrect 657.2 557.95 159.5 24 8 1c1f28ff
+text 671.7 562.45 15 eaedf4ff bold Cannot%20test%20all
+hit 657.2 557.95 159.5 24 7012 button Cannot%20test%20all
+rrect 820.7 557.95 98.6 24 8 1c1f28ff
+text 835.2 562.45 15 eaedf4ff bold Skip%20all
+hit 820.7 557.95 98.6 24 7013 button Skip%20all
+text 452 589.95 13 acb2c2ff regular Note%3A%20none
+rrect 452 607.5 107.299995 24 8 1c1f28ff
+text 466.5 612 15 eaedf4ff bold Edit%20note
+hit 452 607.5 107.299995 24 7020 button Edit%20note
+rrect 563.3 607.5 107.299995 24 8 1c1f28ff
+text 577.8 612 15 eaedf4ff bold Next%20step
+hit 563.3 607.5 107.299995 24 7028 button Next%20step
+endclip

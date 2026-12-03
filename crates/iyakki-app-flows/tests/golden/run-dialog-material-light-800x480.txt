@@ -1,0 +1,77 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold Morning%20report%20%C2%B7%20run2
+rrect 20 35.8 61.239998 21 10.5 b3261eff
+text 28 39.8 13 ffffffff bold failed
+hit 20 35.8 61.239998 21 0 text failed
+text 89.24 37.9 12 49454fff regular v1%20%C2%B7%20manual%20%C2%B7%20started%203m%20ago%20%C2%B7%20took%2012%20s
+text 34.25 69.3 15 6750a4ff bold Back
+hit 20 64.8 63.3 24 1 button Back
+text 101.55 69.3 15 6750a4ff bold Graph
+hit 87.3 64.8 72 24 14 button Graph
+text 177.55 69.3 15 6750a4ff bold Timing
+hit 163.3 64.8 80.7 24 15 button Timing
+rrect 248 64.8 106.799995 24 12 6750a4ff
+text 262.25 69.3 15 ffffffff bold Run%20again
+hit 248 64.8 106.799995 24 7 button Run%20again
+text 373.05 69.3 15 6750a4ff bold Retry
+hit 358.8 64.8 72 24 8 button Retry
+text 449.05 69.3 15 6750a4ff bold Pictures
+hit 434.8 64.8 98.1 24 31 button Pictures
+text 551.14996 69.3 15 6750a4ff bold QA%20report
+hit 536.89996 64.8 106.799995 24 32 button QA%20report
+text 661.94995 69.3 15 6750a4ff bold Skip
+hit 647.69995 64.8 63.3 24 9 button Skip
+text 34.250004 97.3 15 6750a4ff bold Run%20from%20here
+hit 20 92.8 141.6 24 10 button Run%20from%20here
+text 179.85 97.3 15 6750a4ff bold Refresh
+hit 165.6 92.8 89.399994 24 2 button Refresh
+text 20 124.8 14 b3261eff regular Failed%3A%20the%20mail%20server%20did%20not%20answer.%201%20of%202%20steps%20done
+text 20 148.40001 14 b3261eff bold Failed%20at%20Ask%20before%20sending
+shadow 20 172.00002 288.8 288 16 6 0000005a
+rrect 20 172.00002 288.8 288 12 ece6f0ff
+rrect 28 180.00002 272.8 24 8 e7e0ecff
+rect 36 203.50002 256.8 0.5 49454fff
+text 38 184.50002 15 5e5a66ff regular Search
+hit 28 180.00002 272.8 24 1200 field Search
+rrect 28 210.00002 272.8 24 8 f3edf7ff
+text 264.19998 215.50002 13 5e5a66ff regular done
+text 58.5 214.50002 15 1d1b20ff regular Read%20the%20calendar
+hit 28 210.00002 272.8 24 1208 item Read%20the%20calendar
+rrect 28 238.00002 272.8 24 8 e8def8ff
+rrect 28 238.00002 272.8 24 8 1d1b201e
+outline 28 238.00002 272.8 24 8 2 6750a4ff
+text 206.99998 243.50002 13 5e5a66ff regular failed%20%C2%B7%203%2F3
+text 58.5 242.50002 15 1d1b20ff regular Ask%20before%20sendi%E2%80%A6
+hit 28 238.00002 272.8 24 1209 item Ask%20before%20sending
+text 28 438 12 5e5a66ff regular 2%20of%202%20%C2%B7%201%20chosen
+rect 316.8 198.50002 76.2 0.5 cac4d0ff
+rrect 320.8 197.50002 68.2 1.5 0.75 6750a4ff
+text 328.8 178.00002 15 6750a4ff bold Output
+hit 316.8 172.00002 76.2 27 240 tab Output
+rect 397 198.50002 67.5 0.5 cac4d0ff
+text 409 178.00002 15 49454fff bold Input
+hit 397 172.00002 67.5 27 241 tab Input
+rect 468.5 198.50002 60 0.5 cac4d0ff
+text 485.45 178.00002 15 49454fff bold Log
+hit 468.5 172.00002 60 27 242 tab Log
+rect 532.5 198.50002 93.6 0.5 cac4d0ff
+text 544.5 178.00002 15 49454fff bold Attempts
+hit 532.5 172.00002 93.6 27 243 tab Attempts
+text 316.8 205.00002 12 49454fff bold Ask%20before%20sending%20%C2%B7%20failed
+text 316.8 225.80002 14 1d1b20ff regular error%3A%20the%20mail%20server%20did%20not%20answer
+hit 316.8 225.80002 463.2 19.6 0 text error%3A%20the%20mail%20server%20did%20not%20answer
+rect 0 0 800 480 1d1b2082
+hit 0 0 800 480 280 button Behind%20the%20dialog
+shadow 205 185.55 390 108.9 16 6 0000005a
+rrect 205 185.55 390 108.9 28 ece6f0ff
+text 217 197.55 20 1d1b20ff bold Run%20again%20from%20this%20step%3F
+clip 217 230.55 366 18.9
+text 217 230.55 14 49454fff regular Step%20b%20and%20every%20step%20after%20it%20run%20again.
+endclip
+text 312.6 261.45 15 6750a4ff bold Cancel
+hit 293.7 255.45 90 27 281 button Cancel
+rrect 389.7 255.45 193.29999 27 13.5 6750a4ff
+text 403.7 261.45 15 ffffffff bold Run%20again%20from%20here
+hit 389.7 255.45 193.29999 27 282 button Run%20again%20from%20here
+outline 389.7 255.45 193.29999 27 12 2 6750a4ff

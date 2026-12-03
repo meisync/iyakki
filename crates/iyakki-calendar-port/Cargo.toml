@@ -1,0 +1,11 @@
+[package]
+name = "iyakki-calendar-port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The CALENDAR app's port over the core's calendar facet (F-SDK-3804): one port for the shell's tile and the browser tile host, so the app crate keeps its lean manifest."
+
+[dependencies]
+iyakki-app-calendar = { path = "../iyakki-app-calendar" }
+iyakki-core-api = { path = "../iyakki-core-api" }
+iyakki-clock = { path = "../iyakki-clock" }

@@ -1,0 +1,28 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+rect 20 34.5 67.5 0.5 cac4d0ff
+rrect 24 33.5 59.5 1.5 0.75 6750a4ff
+text 32 14 15 6750a4ff bold Plans
+hit 20 8 67.5 27 100 tab Plans
+rect 91.5 34.5 84.899994 0.5 cac4d0ff
+text 103.5 14 15 49454fff bold Quizzes
+hit 91.5 8 84.899994 27 101 tab Quizzes
+clip 20 43 760 417
+rrect 20 43 63.3 24 12 6750a4ff
+text 34.25 47.5 15 ffffffff bold Open
+hit 20 43 63.3 24 7 button Open
+text 101.55 47.5 15 6750a4ff bold Save%20as%20PDF
+hit 87.3 43 124.2 24 5 button Save%20as%20PDF
+rrect 215.5 43 80.7 24 12 b3261eff
+text 229.75 47.5 15 ffffffff bold Delete
+hit 215.5 43 80.7 24 4 button Delete
+rrect 20 75 760 52.450005 12 e8def8ff
+outline 20 75 760 52.450005 12 2 6750a4ff
+hit 20 75 760 52.450005 1000 item Programming%20basics
+text 28 83 14 1d1b20ff bold Programming%20basics
+text 28 101.9 13 49454fff regular 1%20of%205%20done%20%C2%B7%20next%3A%202026-12-02%20Loops%20and%20conditions
+rrect 20 133.45001 760 52.450005 12 f3edf7ff
+hit 20 133.45001 760 52.450005 1001 item Basic%20Spanish%20greetings
+text 28 141.45001 14 1d1b20ff bold Basic%20Spanish%20greetings
+text 28 160.35 13 49454fff regular 2%20of%203%20done%20%C2%B7%20next%3A%202026-12-03%20Introducing%20yourself%20%C2%B7%20in%20the%20calendar
+endclip

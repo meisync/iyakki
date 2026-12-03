@@ -1,0 +1,23 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Your%20documents%20%282%29
+text 12 34.95 13 acb2c2ff regular These%20are%20what%20the%20assistant%20can%20search.%20Dele%E2%80%A6
+rrect 12 60.5 81.2 24 8 ff8080ff
+text 26.5 65 15 000000ff bold Delete
+hit 12 60.5 81.2 24 47 button Delete
+rrect 97.2 60.5 150.79999 24 8 74d6a0ff
+text 111.7 65 15 000000ff bold Back%20to%20search
+hit 97.2 60.5 150.79999 24 46 button Back%20to%20search
+clip 12 92.5 336 635.5
+rrect 12 92.5 336 52.450005 6 2e3446ff
+outline 12 92.5 336 52.450005 6 2 74d6a0ff
+rect 12 96.5 4.5 44.450005 46e1ffff
+text 20 100.5 14 eaedf4ff bold Operations%20guide
+text 20 119.4 13 f0c068ff regular SAMPLE%20%C2%B7%20shared%20%C2%B7%206%20passages
+hit 12 92.5 336 52.450005 1000 item Operations%20guide
+rrect 12 148.95001 336 52.450005 6 1f222bff
+rect 12 152.95001 4.5 44.450005 74d6a0ff
+text 20 156.95001 14 eaedf4ff bold Notes%20on%20the%20deploy
+text 20 175.85 13 acb2c2ff regular mine%20%C2%B7%202%20passages
+hit 12 148.95001 336 52.450005 1001 item Notes%20on%20the%20deploy
+endclip

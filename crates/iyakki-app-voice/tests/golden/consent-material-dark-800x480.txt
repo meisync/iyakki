@@ -1,0 +1,51 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 e6e0e9ff bold Read%20aloud
+hit 20 8 760 22.95 0 text Read%20aloud
+clip 20 38.95 760 421.05
+text 34.25 43.45 15 d0bcffff bold Voice%3A%20Studio%20voice%20%28a%20server%29
+hit 20 38.95 289.5 24 6 button Voice%3A%20Studio%20voice%20%28a%20server%29
+text 20 68.95 14 b0abb8ff regular Speed%3A%20fixed%20for%20this%20voice
+rrect 20 95.850006 760 133.4 8 36343bff
+rect 28 227.24998 744 2 d0bcffff
+clip 21 96.850006 758 131.4
+text 30 105.850006 14 e6e0e9ff regular The%20sun%20is%20a%20star.%20It%20is%20very%20hot.%20Planets%20go%20round%20it.
+rect 453.50018 105.850006 1 18.9 d0bcffff
+endclip
+hit 20 95.850006 760 133.4 160 field Text%20to%20read%20aloud
+text 20 233.24998 13 cac4d0ff regular Looks%20like%20English
+rrect 20 258.8 63.3 24 12 d0bcffff
+text 34.25 263.3 15 000000ff bold Read
+hit 20 258.8 63.3 24 1 button Read
+text 101.55 263.3 15 b0abb8ff bold Read%20selection
+hit 87.3 258.8 150.29999 24 2 button Read%20selection
+text 255.84999 263.3 15 b0abb8ff bold Stop
+hit 241.59999 258.8 63.3 24 4 button Stop
+text 323.15 263.3 15 b0abb8ff bold Previous%20sentence
+hit 308.9 258.8 176.4 24 11 button Previous%20sentence
+text 503.55 263.3 15 b0abb8ff bold Next%20sentence
+hit 489.3 258.8 141.6 24 12 button Next%20sentence
+text 649.15 263.3 15 d0bcffff bold Clear
+hit 634.9 258.8 72 24 5 button Clear
+text 34.25 291.3 15 d0bcffff bold Open%20file
+hit 20 286.8 106.799995 23.999985 13 button Open%20file
+text 145.04999 291.3 15 d0bcffff bold Paste
+hit 130.79999 286.8 72 23.999985 14 button Paste
+endclip
+rect 0 0 800 480 0a090c82
+hit 0 0 800 480 140 button Behind%20the%20dialog
+shadow 205 153.15 390 173.7 16 6 0000005a
+rrect 205 153.15 390 173.7 28 2b2930ff
+text 217 165.15 20 e6e0e9ff bold Send%20this%20text%20to%20another
+text 217 192.15 20 e6e0e9ff bold machine%3F
+clip 217 225.15 366 56.699997
+text 217 225.15 14 cac4d0ff regular The%20text%20you%20read%20would%20be%20sent%20to
+text 217 244.04999 14 cac4d0ff regular speech.example.net%2C%20another%20machine%2C%20to%20be
+text 217 262.94998 14 cac4d0ff regular turned%20into%20sound.
+endclip
+text 373.5 293.84998 15 d0bcffff bold Cancel
+hit 354.6 287.84998 90 27 141 button Cancel
+rrect 450.6 287.84998 132.4 27 13.5 d0bcffff
+text 464.6 293.84998 15 000000ff bold Yes%2C%20read%20it
+hit 450.6 287.84998 132.4 27 142 button Yes%2C%20read%20it
+outline 450.6 287.84998 132.4 27 12 2 d0bcffff

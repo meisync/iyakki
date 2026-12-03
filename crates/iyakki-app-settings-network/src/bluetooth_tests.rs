@@ -1,0 +1,415 @@
+//! The Bluetooth panel over the library's in-memory machine (`FakeBluetooth`): the controller and its one switch, the paired devices and their buttons, a scan
+//! and pairing (a number to compare, a passkey or PIN typed into a secret field, a plain yes), the audio card, and D-NETWORK-01 for a phone's tether that is
+//! the connection in use (stopping it and switching Bluetooth off ask and offer Revert; forgetting asks and says Revert cannot bring a pairing back).
+
+use super::kit_tests::*;
+use crate::bluetooth::BluetoothPanel;
+use iyakki_settings_devices::bt::{DeviceView, Found, Kind, LinkState, PairState, ScanView, TetherState, TetherView};
+use iyakki_settings_devices::FakeBluetooth;
+use iyakki_settings_panel::SettingsPanel;
+use iyakki_ui_sdk::app::Flow;
+use iyakki_ui_sdk::event::UiKey;
+use std::sync::Arc;
+
+type H = iyakki_ui_sdk::host::Host<PanelApp<BluetoothPanel>>;
+
+const PHONE: &str = "AA:BB:CC:DD:EE:02";
+
+struct T {
+    f: FakeBluetooth,
+    h: H,
+    ms: u64,
+}
+
+impl T {
+    fn new(f: FakeBluetooth) -> T {
+        let h = host(BluetoothPanel::new(Arc::new(f.clone())), TALL);
+        let mut t = T { f, h, ms: 0 };
+        t.tick();
+        t
+    }
+
+    fn tick(&mut self) {
+        self.ms += 100;
+        self.h.tick(self.ms);
+    }
+
+    fn status(&self) -> String {
+        self.h.app.p.status().map(|s| s.1.clone()).unwrap_or_default()
+    }
+
+    fn ok(&self) -> bool {
+        self.h.app.p.status().is_some_and(|s| s.0)
+    }
+
+    /// Give the scan thread turns (and the page its heartbeats) until the scan has ended and its result is in the list.
+    fn wait_scan(&mut self) {
+        for _ in 0..5_000_000u32 {
+            self.tick();
+            if self.h.app.p.model().scanning() == ScanView::Idle {
+                return;
+            }
+            std::thread::yield_now();
+        }
+        panic!("the scan did not finish");
+    }
+
+    fn confirm(&mut self) {
+        press(&mut self.h, UiKey::Right);
+        press(&mut self.h, UiKey::Enter);
+    }
+
+    /// A phone is paired, and its tether is the connection in use.
+    fn phone_tethering(&mut self) {
+        self.f.set(|m| {
+            m.devices.push(DeviceView { address: PHONE.into(), addr_type: 0, name: "Pixel".into(), kind: "phone".into(), state: LinkState::Disconnected });
+            m.tether = TetherView { address: PHONE.into(), name: "Pixel".into(), state: TetherState::Connected };
+            m.tether_ip = Some("192.168.44.2".into());
+        });
+        self.tick();
+        press(&mut self.h, UiKey::Down);
+    }
+}
+
+fn found(name: &str, address: &str, rssi: i8, kind: Kind) -> Found {
+    Found { address: address.into(), addr_type: 0, rssi, name: name.into(), class: None, appearance: None, services: vec![], kind }
+}
+
+#[test]
+fn the_panel_is_a_hardware_page_for_everyone_with_the_old_search_words_and_the_seven_tools() {
+    let t = T::new(FakeBluetooth::working());
+    let p = &t.h.app.p;
+    assert_eq!((p.id(), p.port(), p.title().as_str()), ("bluetooth", "BtPort", "Bluetooth"));
+    let g = p.gate();
+    assert!(!g.admin_only && g.hidden_in_cloud);
+    assert!(p.keywords().contains("headphones") && p.keywords().contains("tether"));
+    let tools = p.tool_specs();
+    assert_eq!(tools.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["bluetooth_list", "bluetooth_tether_status", "bluetooth_audio_status", "bluetooth_pair_status", "bluetooth_scan", "bluetooth_pair", "bluetooth_pair_answer"]);
+    assert_eq!(tools.iter().filter(|x| x.ask).count(), 3, "scan, pair and the answer ask");
+    assert_eq!(p.summary().unwrap(), "On; 1 paired");
+}
+
+#[test]
+fn the_page_shows_the_controller_the_switch_and_the_paired_keyboard() {
+    let mut t = T::new(FakeBluetooth::working());
+    let l = t.h.record();
+    assert!(has_text(&l, "Bluetooth: On") && has_text(&l, "Controller hci0: Intel") && has_text(&l, "address 11:22:33:44:55:66"), "{:?}", names(&l));
+    assert!(has_text(&l, "K380 [Not connected]") && has_text(&l, "Connect") && has_text(&l, "Forget"));
+    assert!(has_text(&l, "Paired devices") && has_text(&l, "Nearby devices") && has_text(&l, "Sound from a phone"));
+}
+
+#[test]
+fn enter_connects_the_chosen_device_and_a_second_enter_disconnects_it() {
+    let mut t = T::new(FakeBluetooth::working());
+    press(&mut t.h, UiKey::Enter);
+    assert_eq!(t.f.calls(), ["connect AA:BB:CC:DD:EE:01"]);
+    assert!(t.ok() && t.status().contains("Connecting"), "{}", t.status());
+    t.tick();
+    assert!(has_text(&t.h.record(), "K380 [Connected]"));
+    tap(&mut t.h, "Disconnect");
+    assert_eq!(t.f.calls().last().unwrap(), "disconnect AA:BB:CC:DD:EE:01");
+}
+
+#[test]
+fn switching_bluetooth_off_without_a_tether_asks_nothing() {
+    let mut t = T::new(FakeBluetooth::working());
+    tap(&mut t.h, "Switch Bluetooth off");
+    assert!(!t.h.app.p.asking());
+    assert_eq!(t.f.calls(), ["switch off"]);
+    t.tick();
+    let l = t.h.record();
+    assert!(has_text(&l, "Bluetooth: Off") && has_text(&l, "Switch Bluetooth on"));
+    key(&mut t.h, 'b');
+    t.tick();
+    assert!(has_text(&t.h.record(), "Bluetooth: On"));
+}
+
+#[test]
+fn a_blocked_radio_says_why_and_cannot_be_switched_here() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| m.state.switches[0].hard = true);
+    t.tick();
+    // the hardware is read again every two seconds
+    for _ in 0..30 {
+        t.tick();
+    }
+    let l = t.h.record();
+    assert!(has_text(&l, "Blocked by the hardware switch") && has_text(&l, "A key or switch on the machine has Bluetooth off"), "{:?}", names(&l));
+    key(&mut t.h, 'b');
+    assert!(!t.ok() && t.status().contains("A key or switch on the machine has Bluetooth off"), "{}", t.status());
+    assert!(t.f.calls().is_empty());
+}
+
+#[test]
+fn a_mac_in_its_start_up_state_offers_the_firmware_and_the_driver_fixes() {
+    let mut t = T::new(FakeBluetooth::rom());
+    let l = t.h.record();
+    assert!(has_text(&l, "Get firmware") && has_text(&l, "Load the driver anyway") && has_text(&l, "Needs firmware"), "{:?}", names(&l));
+    tap(&mut t.h, "Get firmware");
+    assert!(t.status().contains("Store: Setup"), "{}", t.status());
+    tap(&mut t.h, "Load the driver anyway");
+    assert_eq!(t.f.calls(), ["load anyway"]);
+    assert!(t.status().contains("driver file(s) given back"), "{}", t.status());
+}
+
+#[test]
+fn a_scan_lists_what_can_be_paired_and_says_why_the_rest_cannot() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| m.scan = vec![found("MX Anywhere", "AA:00:00:00:00:01", -50, Kind::Mouse), found("Smart fridge", "AA:00:00:00:00:02", -60, Kind::Other)]);
+    key(&mut t.h, 's');
+    assert!(has_text(&t.h.record(), "Stop scanning"));
+    t.wait_scan();
+    let l = t.h.record();
+    assert!(has_text(&l, "MX Anywhere (Mouse, strong signal). Choose to pair."), "{:?}", names(&l));
+    assert!(has_text(&l, "Smart fridge (Device, strong signal). Only keyboards, mice, game pads, phones, headphones and speakers can be paired here."), "a named device that cannot be paired is listed with its reason");
+    assert!(t.f.calls().contains(&"scan 0 15".to_string()));
+}
+
+#[test]
+fn a_scan_that_fails_says_why() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| m.scan_error = Some("the controller is busy".into()));
+    key(&mut t.h, 's');
+    t.wait_scan();
+    assert!(has_text(&t.h.record(), "The scan failed: the controller is busy"));
+}
+
+#[test]
+fn pairing_with_a_number_to_compare_asks_yes_or_no_and_the_answer_goes_to_the_machine() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| {
+        m.scan = vec![found("MX Anywhere", "AA:00:00:00:00:01", -50, Kind::Mouse)];
+        m.pair_on_start = PairState::Confirm("MX Anywhere".into(), 123456);
+    });
+    key(&mut t.h, 's');
+    t.wait_scan();
+    tap_starting(&mut t.h, "MX Anywhere");
+    assert_eq!(t.f.calls().last().unwrap(), "pair AA:00:00:00:00:01");
+    t.tick();
+    let l = t.h.record();
+    assert!(has_text(&l, "Does MX Anywhere show 123456? If the numbers are the same, choose Yes."), "{:?}", names(&l));
+    tap(&mut t.h, "Yes");
+    assert_eq!(t.f.calls().last().unwrap(), "answer true");
+    assert!(t.status().contains("Confirmed."));
+    // a no is a no
+    tap(&mut t.h, "No");
+    assert_eq!(t.f.calls().last().unwrap(), "answer false");
+}
+
+#[test]
+fn a_passkey_is_typed_into_a_secret_field_checked_before_it_is_sent_and_never_shown() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| {
+        m.scan = vec![found("Old keyboard", "AA:00:00:00:00:03", -50, Kind::Keyboard)];
+        m.pair_on_start = PairState::TypePasskey("Old keyboard".into());
+    });
+    key(&mut t.h, 's');
+    t.wait_scan();
+    tap_starting(&mut t.h, "Old keyboard");
+    t.tick();
+    assert!(t.h.app.p.form_open(), "the page asks for the digits");
+    fill(&mut t.h, &[F::T("12")]);
+    assert!(t.h.app.p.form_open() && t.status().contains("exactly 6 digits"), "{}", t.status());
+    fill(&mut t.h, &[F::T("654321")]);
+    assert!(!t.h.app.p.form_open());
+    assert_eq!(t.f.typed(), Some(Some("654321".to_string())));
+    assert!(!t.f.calls().iter().any(|c| c.contains("654321")), "{:?}", t.f.calls());
+    assert!(!has_text(&t.h.record(), "654321"));
+}
+
+#[test]
+fn a_pin_that_is_too_long_is_refused_and_giving_up_cancels_the_pairing() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| {
+        m.scan = vec![found("Old keyboard", "AA:00:00:00:00:03", -50, Kind::Keyboard)];
+        m.pair_on_start = PairState::TypePin("Old keyboard".into(), false);
+    });
+    key(&mut t.h, 's');
+    t.wait_scan();
+    tap_starting(&mut t.h, "Old keyboard");
+    t.tick();
+    assert!(t.h.app.p.form_open());
+    fill(&mut t.h, &[F::T("12345678901234567")]);
+    assert!(t.h.app.p.form_open() && t.status().contains("at most 16 characters"), "{}", t.status());
+    press(&mut t.h, UiKey::Esc);
+    tap(&mut t.h, "Cancel pairing");
+    assert_eq!(t.f.typed(), Some(None));
+    assert!(t.status().contains("Pairing cancelled."));
+}
+
+#[test]
+fn a_device_that_cannot_be_paired_here_says_so_and_nothing_is_asked_of_the_machine() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| m.scan = vec![found("Some watch", "AA:00:00:00:00:04", -50, Kind::Other)]);
+    key(&mut t.h, 's');
+    t.wait_scan();
+    // searched for by name it is listed with its note: show everything
+    let n = t.h.app.p.model().nearby("watch", false);
+    assert_eq!(n.rows.len(), 1);
+    assert!(!n.rows[0].pairable && !n.rows[0].note.is_empty());
+}
+
+#[test]
+fn the_audio_card_lets_a_phone_pair_for_two_minutes_and_closes_it_again() {
+    let mut t = T::new(FakeBluetooth::working());
+    tap(&mut t.h, "Let a phone pair");
+    assert_eq!(t.f.calls().last().unwrap(), "audio pairing true");
+    assert!(t.status().contains("visible to phones for two minutes"), "{}", t.status());
+    t.tick();
+    assert!(has_text(&t.h.record(), "Close pairing for phones"));
+    tap(&mut t.h, "Close pairing for phones");
+    assert_eq!(t.f.calls().last().unwrap(), "audio pairing false");
+}
+
+#[test]
+fn stopping_the_tether_in_use_names_it_asks_and_revert_starts_it_again_for_thirty_seconds() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.phone_tethering();
+    assert!(has_text(&t.h.record(), "Pixel [Tethering]") && has_text(&t.h.record(), "address 192.168.44.2"));
+    tap(&mut t.h, "Stop tether");
+    assert!(t.h.app.p.asking());
+    let q = t.h.app.p.question().unwrap();
+    assert!(q.contains("This will cut the connection you are using now: Bluetooth tether through Pixel (192.168.44.2).") && q.contains("30 seconds to press Revert"), "{q}");
+    // a no changes nothing
+    press(&mut t.h, UiKey::Esc);
+    assert!(!t.f.calls().contains(&"tether off".to_string()));
+    tap(&mut t.h, "Stop tether");
+    t.confirm();
+    assert_eq!(t.f.calls().last().unwrap(), "tether off");
+    let (secs, what) = t.h.app.p.revert_left().unwrap();
+    assert_eq!((secs, what.as_str()), (30, "stopped the tether through Pixel"));
+    t.tick();
+    assert!(has_text(&t.h.record(), "You stopped the tether through Pixel. You can put it back for"));
+    tap(&mut t.h, "Revert");
+    assert_eq!(t.f.calls().last().unwrap(), &format!("tether {PHONE}"));
+    assert!(t.h.app.p.revert_left().is_none());
+}
+
+#[test]
+fn the_revert_of_a_tether_closes_after_thirty_seconds() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.phone_tethering();
+    tap(&mut t.h, "Stop tether");
+    t.confirm();
+    let at = t.ms;
+    t.h.tick(at + 29_000);
+    assert!(t.h.app.p.revert_left().is_some());
+    t.h.tick(at + 31_000);
+    assert!(t.h.app.p.revert_left().is_none() && t.status().contains("30 seconds to revert are over"), "{}", t.status());
+    key(&mut t.h, 'r');
+    assert!(!t.ok() && t.status().contains("nothing to revert"));
+}
+
+#[test]
+fn switching_bluetooth_off_while_a_tether_is_the_connection_in_use_asks_and_revert_brings_both_back() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.phone_tethering();
+    tap(&mut t.h, "Switch Bluetooth off");
+    assert!(t.h.app.p.asking());
+    let q = t.h.app.p.question().unwrap();
+    assert!(q.contains("cut the connection you are using now: Bluetooth tether through Pixel (192.168.44.2)") && q.contains("the phone's internet goes with it"), "{q}");
+    t.confirm();
+    assert_eq!(t.f.calls(), ["switch off"]);
+    // switching the radio off takes the tether down with it
+    t.f.set(|m| m.tether.state = TetherState::Idle);
+    t.tick();
+    assert!(t.h.app.p.revert_left().is_some());
+    tap(&mut t.h, "Revert");
+    assert_eq!(t.f.calls()[1], "switch on");
+    t.tick();
+    t.tick();
+    assert!(t.f.calls().contains(&format!("tether {PHONE}")), "{:?}", t.f.calls());
+}
+
+#[test]
+fn forgetting_the_phone_whose_tether_is_in_use_asks_and_says_revert_cannot_bring_a_pairing_back() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.phone_tethering();
+    tap(&mut t.h, "Forget");
+    assert!(t.h.app.p.asking());
+    let q = t.h.app.p.question().unwrap();
+    assert!(q.contains("cut the connection you are using now: Bluetooth tether through Pixel") && q.contains("Revert cannot bring back"), "{q}");
+    t.confirm();
+    assert_eq!(t.f.calls().last().unwrap(), &format!("forget {PHONE}"));
+    assert!(t.h.app.p.revert_left().is_none(), "there is nothing to revert");
+}
+
+#[test]
+fn forgetting_a_device_that_is_not_in_use_asks_the_plain_question() {
+    let mut t = T::new(FakeBluetooth::working());
+    tap(&mut t.h, "Forget");
+    assert!(t.h.app.p.asking());
+    let q = t.h.app.p.question().unwrap();
+    assert!(!q.contains("cut the connection") && q.contains("pair it again"), "{q}");
+    press(&mut t.h, UiKey::Esc);
+    assert!(t.f.calls().is_empty());
+    key(&mut t.h, 'f');
+    t.confirm();
+    assert_eq!(t.f.calls(), ["forget AA:BB:CC:DD:EE:01"]);
+}
+
+#[test]
+fn a_computer_with_no_bluetooth_says_so_and_esc_leaves() {
+    let mut t = T::new(FakeBluetooth::none());
+    let l = t.h.record();
+    assert!(has_text(&l, "No Bluetooth adapter"), "{:?}", names(&l));
+    key(&mut t.h, 'b');
+    assert!(!t.ok() && t.status().contains("No Bluetooth adapter was found"), "{}", t.status());
+    assert_eq!(press(&mut t.h, UiKey::Esc), Flow::Back);
+}
+
+#[test]
+fn the_page_draws_at_five_sizes_and_both_text_sizes_and_every_control_answers_a_finger() {
+    let make = || BluetoothPanel::new(Arc::new(FakeBluetooth::working()));
+    at_every_size(&make, &["Switch Bluetooth off", "Scan", "Paired devices", "Nearby devices", "Let a phone pair"], None);
+    touchable(&make);
+}
+
+// ---- the outcome lines go to the system log (F-SDK-2474)
+
+#[test]
+fn the_outcome_lines_of_a_connection_and_a_switch_go_to_the_system_log_and_never_a_passkey() {
+    let mut t = T::new(FakeBluetooth::working());
+    // the page's first look may say what it found; every line after that is an outcome of what the person did
+    let base = t.f.system_lines().len();
+    press(&mut t.h, UiKey::Enter);
+    t.tick();
+    t.tick();
+    let lines = t.f.system_lines();
+    assert!(lines.len() > base, "the connection left a line: {lines:?}");
+    assert!(lines[base..].iter().any(|l| l.to_lowercase().contains("connect")), "{lines:?}");
+    tap(&mut t.h, "Disconnect");
+    t.tick();
+    tap(&mut t.h, "Switch Bluetooth off");
+    t.tick();
+    t.tick();
+    let after = t.f.system_lines();
+    assert!(after.len() > lines.len(), "the disconnect and the switch left lines too: {after:?}");
+    // every line is taken once: a quiet beat adds nothing
+    let n = after.len();
+    t.tick();
+    t.tick();
+    assert_eq!(t.f.system_lines().len(), n);
+    // what a person typed for a passkey is never in a line
+    assert!(after.iter().all(|l| !l.contains("123456")), "{after:?}");
+}
+
+/// F-SDK-2900 (Bluetooth page): the four readings run through `run_tool` and change nothing; the tools that scan, pair or answer are refused in words
+/// (the question is asked on the page), never run from the chat. Written test first: before the page had `run_tool` these calls were refused.
+#[test]
+fn the_bluetooth_readings_run_through_run_tool_and_change_nothing() {
+    let mut t = T::new(FakeBluetooth::working());
+    let p = &mut t.h.app.p;
+    assert!(p.runs_tools(), "the host offers this page's tools only when the page runs them");
+    let list = p.run_tool("bluetooth_list", "{}").unwrap();
+    assert!(list.contains("K380") && list.contains("not connected") && list.contains("AA:BB:CC:DD:EE:01"), "{list}");
+    let tether = p.run_tool("bluetooth_tether_status", "{}").unwrap();
+    assert!(tether.contains("No phone") || tether.contains("not connected"), "{tether}");
+    let audio = p.run_tool("bluetooth_audio_status", "{}").unwrap();
+    assert!(!audio.is_empty(), "{audio}");
+    assert_eq!(p.run_tool("bluetooth_pair_status", "{}").unwrap(), "Nothing is pairing now.");
+    assert!(p.run_tool("bluetooth_scan", "{}").is_err(), "the scan is asked on the page, not run from the chat");
+    assert!(p.run_tool("bluetooth_pair", r#"{"address":"AA:BB:CC:DD:EE:03"}"#).is_err());
+    assert!(p.run_tool("bluetooth_pair_answer", r#"{"yes":true}"#).is_err());
+    assert!(t.f.calls().is_empty(), "the readings touch nothing: {:?}", t.f.calls());
+}

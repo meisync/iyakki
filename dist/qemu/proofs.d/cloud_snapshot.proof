@@ -1,0 +1,28 @@
+# F-CLOUD-25: a snapshot of a tenant volume through the real `iyakki cloud snapshot`: create, list, verify, restore into a new folder, a second restore refused, prune, a damaged archive refused.
+timeout: 90
+--- run
+mkdir -p data/cloud/files/sub
+echo hello > data/cloud/files/a.txt
+head -c 100000 /dev/urandom > data/cloud/files/sub/b.bin
+ln -s /etc/passwd data/cloud/files/lnk
+iyakki cloud snapshot create --data data --keep 3
+ID=$(iyakki cloud snapshot list --data data | awk 'NR==1{print $1}')
+echo "ID=$ID"
+iyakki cloud snapshot verify "$ID" --data data
+iyakki cloud snapshot restore "$ID" --data data
+cmp data/cloud/restored/$ID/a.txt data/cloud/files/a.txt && echo "SAME a.txt"
+iyakki cloud snapshot restore "$ID" --data data 2>&1; echo "second restore rc=$?"
+sleep 1; iyakki cloud snapshot create --data data >/dev/null
+iyakki cloud snapshot prune --keep 1 --data data
+ID2=$(iyakki cloud snapshot list --data data | awk 'NR==1{print $1}')
+echo tamper >> data/cloud/snapshots/$ID2/data.tar.zst
+iyakki cloud snapshot verify "$ID2" --data data 2>&1; echo "damaged verify rc=$?"
+--- expect
+must ^snapshot \S+: 2 files
+must not archived: lnk \(link\)
+must is intact \(2 files
+must ^restored 2 files and 1 folders
+must ^SAME a.txt
+must exists already; choose another folder
+must removed 1 snapshot
+must the archive does not match the manifest

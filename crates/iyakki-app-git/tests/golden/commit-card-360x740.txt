@@ -1,0 +1,77 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 72.5 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Stage
+hit 79.8 8 72.5 24 5 button Stage
+rrect 156.3 8 107.299995 24 8 1c1f28ff
+text 170.8 12.5 15 eaedf4ff bold Stage%20all
+hit 156.3 8 107.299995 24 7 button Stage%20all
+rrect 12 36 81.2 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Commit
+hit 12 36 81.2 24 8 button Commit
+rrect 97.2 36 63.8 24 8 1c1f28ff
+text 111.7 40.5 15 eaedf4ff bold More
+hit 97.2 36 63.8 24 70 button More
+rrect 12 64 194.29999 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 12 64 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 210.29999 64 89.899994 24 8 1c1f28ff
+text 224.79999 68.5 15 eaedf4ff bold Refresh
+hit 210.29999 64 89.899994 24 2 button Refresh
+text 12 96 17 eaedf4ff bold website
+text 12 119.8 14 acb2c2ff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 12 139.40001 14 f0c068ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 12 159.00002 12 9ea5b7ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+rrect 12 181.80002 336 27 8 1f222bff
+rrect 12 181.80002 168 27 8 7ca4f6ff
+text 65.55 187.80002 15 000000ff bold Changes
+hit 12 181.80002 168 27 10 tab Changes
+text 233.55 187.80002 15 acb2c2ff bold History
+hit 180 181.80002 168 27 11 tab History
+rrect 12 216.80002 336 511.19998 10 0c0e13ff
+rrect 20 224.80002 320 24 6 1f222bff
+outline 20 224.80002 320 24 6 2 7ca4f6ff
+text 324.85 230.30002 13 9ea5b7ff regular M
+text 50.5 229.30002 15 eaedf4ff regular src%2Fmain.rs
+hit 20 224.80002 320 24 308 item src%2Fmain.rs
+rrect 20 252.80002 320 24 6 1f222bff
+text 274.8 258.30002 13 9ea5b7ff regular M%20staged
+text 50.5 257.30002 15 eaedf4ff regular src%2Flib.rs
+hit 20 252.80002 320 24 309 item src%2Flib.rs
+rrect 20 280.80002 320 24 6 1f222bff
+text 324.85 286.30002 13 9ea5b7ff regular %3F
+text 50.5 285.30002 15 eaedf4ff regular docs%2Fnotes.md
+hit 20 280.80002 320 24 310 item docs%2Fnotes.md
+rrect 20 308.80002 320 24 6 1f222bff
+text 274.8 314.30002 13 9ea5b7ff regular D%20staged
+text 50.5 313.30002 15 eaedf4ff regular old.txt
+hit 20 308.80002 320 24 311 item old.txt
+text 20 706 12 9ea5b7ff regular 4%20of%204
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 1500 button Behind%20the%20dialog
+rrect 8 197.5 344 345 10 0c0e13ff
+text 20 209.5 20 eaedf4ff bold Commit%202%20files%20on%20main
+clip 20 242.5 320 189
+text 20 242.5 14 acb2c2ff regular Commit%202%20files%20on%20main%3A
+text 20 261.4 14 acb2c2ff regular M%20src%2Flib.rs
+text 20 280.3 14 acb2c2ff regular D%20old.txt
+text 20 299.2 14 acb2c2ff regular Message%3A%20Fix%20the%20title
+text 20 318.1 14 acb2c2ff regular Nothing%20is%20pushed%3A%20the%20commit%20stays%20on
+text 20 337 14 acb2c2ff regular this%20computer.
+text 20 355.9 14 acb2c2ff regular ~
+text 20 374.8 14 acb2c2ff regular The%20second%20button%20adds%20a%20Signed-off-by
+text 20 393.7 14 acb2c2ff regular line%20with%20your%20name%20and%20e-mail%20from%20your
+text 20 412.59998 14 acb2c2ff regular Git%20settings.
+endclip
+text 153.9 509.5 15 7ca4f6ff bold Cancel
+text 312.2 511 12 acb2c2ff regular Esc
+hit 20 503.5 320 27 1501 button Cancel
+text 97.350006 476.5 15 7ca4f6ff bold Commit%20and%20sign%20off
+hit 20 470.5 320 27 1502 button Commit%20and%20sign%20off
+rrect 20 437.5 320 27 8 7ca4f6ff
+text 153.9 443.5 15 000000ff bold Commit
+hit 20 437.5 320 27 1503 button Commit
+outline 20 437.5 320 27 8 2 7ca4f6ff

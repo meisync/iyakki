@@ -1,0 +1,57 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 81.2 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold README
+hit 79.8 8 81.2 24 63 button README
+rrect 165 8 72.5 24 8 1c1f28ff
+text 179.5 12.5 15 eaedf4ff bold Clone
+hit 165 8 72.5 24 64 button Clone
+rrect 12 36 185.59999 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Copy%20clone%20address
+hit 12 36 185.59999 24 66 button Copy%20clone%20address
+rrect 12 64 168.2 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Copy%20web%20address
+hit 12 64 168.2 24 67 button Copy%20web%20address
+text 12 96 17 eaedf4ff bold team%2Fwebsite
+text 12 119.8 12 acb2c2ff regular public%20%C2%B7%2012%20stars%20%C2%B7%20Apache-2.0
+rect 12 168.6 67.5 1 3a3f4eff
+rect 12 167.6 67.5 2 7ca4f6ff
+text 24 148.6 15 eaedf4ff bold Files
+hit 12 142.6 67.5 27 12000 tab Files
+rect 83.5 168.6 93.6 1 3a3f4eff
+text 95.5 148.6 15 acb2c2ff bold Branches
+hit 83.5 142.6 93.6 27 12001 tab Branches
+rect 181.1 168.6 60 1 3a3f4eff
+text 193.70001 148.6 15 acb2c2ff bold Tags
+hit 181.1 142.6 60 27 12002 tab Tags
+rect 245.1 168.6 76.2 1 3a3f4eff
+text 257.1 148.6 15 acb2c2ff bold Issues
+hit 245.1 142.6 76.2 27 12003 tab Issues
+rect 12 197.6 137.1 1 3a3f4eff
+text 24.000004 177.6 15 acb2c2ff bold Pull%20requests
+hit 12 171.6 137.1 27 12004 tab Pull%20requests
+rect 153.1 197.6 84.899994 1 3a3f4eff
+text 165.1 177.6 15 acb2c2ff bold Details
+hit 153.1 171.6 84.899994 27 12005 tab Details
+text 12 206.6 12 9ea5b7ff mono %2F
+rrect 12 223.40001 336 504.60004 10 0c0e13ff
+rrect 20 231.40001 320 24 6 11131aff
+outline 20 231.40001 320 24 6 2 7ca4f6ff
+text 30 235.90001 15 9ea5b7ff regular Search
+hit 20 231.40001 320 24 13000 field Search
+rrect 20 261.40002 320 24 6 1f222bff
+outline 20 261.40002 320 24 6 2 7ca4f6ff
+text 50.5 265.90002 15 eaedf4ff regular src%2F
+hit 20 261.40002 320 24 13008 item src%2F
+rrect 20 289.40002 320 24 6 1f222bff
+text 296.25 294.90002 13 9ea5b7ff regular 120%20B
+text 50.5 293.90002 15 eaedf4ff regular README.md
+hit 20 289.40002 320 24 13009 item README.md
+rrect 20 317.40002 320 24 6 1f222bff
+text 289.1 322.90002 13 9ea5b7ff regular 8.8%20KB
+text 50.5 321.90002 15 eaedf4ff regular logo.png
+hit 20 317.40002 320 24 13010 item logo.png
+text 20 706.00006 12 9ea5b7ff regular 3%20of%203

@@ -1,0 +1,73 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+text 99.8 8.525 17 eaedf4ff bold Meeting%20notes
+hit 99.8 8 1152.2 24 0 text Meeting%20notes
+clip 28 40 1224 652
+rrect 28 40 81.2 24 8 ff8080ff
+text 42.5 44.5 15 000000ff bold Remove
+hit 28 40 81.2 24 8 button Remove
+rrect 113.2 40 81.2 24 8 1c1f28ff
+text 127.7 44.5 15 eaedf4ff bold Rename
+hit 113.2 40 81.2 24 51 button Rename
+rrect 198.4 40 63.8 24 8 1c1f28ff
+text 212.9 44.5 15 eaedf4ff bold Tags
+hit 198.4 40 63.8 24 52 button Tags
+rrect 266.2 40 72.5 24 8 1c1f28ff
+text 280.7 44.5 15 eaedf4ff bold Group
+hit 266.2 40 72.5 24 53 button Group
+rrect 342.7 40 150.79999 24 8 1c1f28ff
+text 357.2 44.5 15 eaedf4ff bold Check%20for%20news
+hit 342.7 40 150.79999 24 2 button Check%20for%20news
+text 28 72 13 7ca4f6ff bold Trusted
+text 80.78 72 13 74d6a0ff bold %20%20Installed
+text 163.72 72 13 acb2c2ff bold %20%20Free%20%C2%B7%201.2.0
+text 28 95.55 14 eaedf4ff regular Minutes%20and%20action%20lists
+text 28 130.45001 12 7ca4f6ff bold WHAT%20IT%20CAN%20DO
+text 28 148.65001 14 acb2c2ff regular Nothing%3A%20a%20skill%20is%20text%20the%20assistant%20reads.%20It%20runs%20nothing%20and%20asks%20for%20no%20access.
+text 28 167.55002 13 acb2c2ff regular This%20is%20what%20the%20catalog%20says.%20The%20install%20review%20reads%20the%20package%20itself%20and%20shows%20what%20it%20really%20asks%20for.
+text 28 195.1 12 7ca4f6ff bold DETAILS
+text 28 213.3 14 acb2c2ff regular Type%3A%20Skill
+text 28 232.2 14 acb2c2ff regular Licence%3A%20Apache-2.0
+text 28 251.09999 14 acb2c2ff regular Size%3A%2012%20KB
+text 28 270 14 acb2c2ff regular Publisher%3A%20Notes%20Co
+text 28 288.89996 14 acb2c2ff regular Catalog%3A%20Main%20catalog
+text 28 317.8 12 7ca4f6ff bold YOURS
+text 28 336 14 acb2c2ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you%20see%20them.
+text 28 364.9 12 7ca4f6ff bold YOUR%20RATING
+rrect 28 383.1 81.2 24 8 1c1f28ff
+text 42.5 387.6 15 eaedf4ff bold 1%20star
+hit 28 383.1 81.2 24 71 button 1%20star
+rrect 113.2 383.1 89.899994 24 8 1c1f28ff
+text 127.7 387.6 15 eaedf4ff bold 2%20stars
+hit 113.2 383.1 89.899994 24 72 button 2%20stars
+rrect 207.09999 383.1 89.899994 24 8 1c1f28ff
+text 221.59999 387.6 15 eaedf4ff bold 3%20stars
+hit 207.09999 383.1 89.899994 24 73 button 3%20stars
+rrect 301 383.1 89.899994 24 8 1c1f28ff
+text 315.5 387.6 15 eaedf4ff bold 4%20stars
+hit 301 383.1 89.899994 24 74 button 4%20stars
+rrect 394.9 383.1 89.899994 24 8 1c1f28ff
+text 409.4 387.6 15 eaedf4ff bold 5%20stars
+hit 394.9 383.1 89.899994 24 75 button 5%20stars
+rrect 488.8 383.1 89.899994 24 8 1c1f28ff
+text 503.3 387.6 15 eaedf4ff bold Comment
+hit 488.8 383.1 89.899994 24 65 button Comment
+text 28 413.1 13 acb2c2ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 140 button Behind%20the%20dialog
+rrect 445 296.1 390 127.8 10 0c0e13ff
+text 457 308.1 20 eaedf4ff bold Remove%20Meeting%20notes%3F
+clip 457 341.1 366 37.8
+text 457 341.1 14 acb2c2ff regular Remove%20the%20skill%20%22Meeting%20notes%22%3F%20You%20can
+text 457 360 14 acb2c2ff regular install%20it%20again%20from%20the%20store.
+endclip
+text 655.9 390.9 15 7ca4f6ff bold Cancel
+hit 637 384.9 90 27 141 button Cancel
+outline 637 384.9 90 27 8 2 7ca4f6ff
+rrect 733 384.9 90 27 8 ff8080ff
+text 751.9 390.9 15 000000ff bold Remove
+hit 733 384.9 90 27 142 button Remove

@@ -1,0 +1,16 @@
+[package]
+name = "iyakki-flows-sdkport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ports the shell and the browser tile host share: the FLOWS app's port over the account's flows jobs (iyakki_agent_api::FlowsJobs): the conversions from the engine's runs and flows to the UI SDK's plain pages, shared by the shell (iyakki-apps) and the browser tile host (iyakki-agent), which may not use each other."
+
+[dependencies]
+iyakki-agent-api = { workspace = true }
+iyakki-flow = { workspace = true }
+iyakki-flows-model = { workspace = true }
+iyakki-sec = { workspace = true }
+iyakki-clock = { workspace = true }
+iyakki-shared = { workspace = true }
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+serde_json = "1"

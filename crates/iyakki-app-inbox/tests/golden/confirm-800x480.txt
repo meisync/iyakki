@@ -1,0 +1,79 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 20 34 137.1 1 3a3f4eff
+rect 20 33 137.1 2 f0c068ff
+text 32.000004 14 15 eaedf4ff bold Notifications
+hit 20 8 137.1 27 10 tab Notifications
+rect 161.1 34 67.5 1 3a3f4eff
+text 173.1 14 15 acb2c2ff bold Tasks
+hit 161.1 8 67.5 27 11 tab Tasks
+rect 232.6 34 102.299995 1 3a3f4eff
+text 244.6 14 15 acb2c2ff bold Approvals
+hit 232.6 8 102.299995 27 12 tab Approvals
+rrect 20 43 63.8 24 8 f0c068ff
+text 34.5 47.5 15 000000ff bold Open
+hit 20 43 63.8 24 44 button Open
+rrect 87.8 43 150.79999 24 8 1c1f28ff
+text 102.3 47.5 15 eaedf4ff bold Read%20or%20unread
+hit 87.8 43 150.79999 24 40 button Read%20or%20unread
+rrect 242.59999 43 63.8 24 8 1c1f28ff
+text 257.09998 47.5 15 eaedf4ff bold Flag
+hit 242.59999 43 63.8 24 41 button Flag
+rrect 310.4 43 81.2 24 8 1c1f28ff
+text 324.9 47.5 15 eaedf4ff bold Snooze
+hit 310.4 43 81.2 24 42 button Snooze
+rrect 395.59998 43 124.7 24 8 1c1f28ff
+text 410.09998 47.5 15 eaedf4ff bold Mute%20source
+hit 395.59998 43 124.7 24 47 button Mute%20source
+rrect 524.3 43 159.5 24 8 1c1f28ff
+text 538.8 47.5 15 eaedf4ff bold Add%20to%20calendar
+hit 524.3 43 159.5 24 57 button Add%20to%20calendar
+rrect 687.8 43 81.2 24 8 ff8080ff
+text 702.3 47.5 15 000000ff bold Delete
+hit 687.8 43 81.2 24 43 button Delete
+rrect 20 71 98.6 24 8 1c1f28ff
+text 34.5 75.5 15 eaedf4ff bold All%20read
+hit 20 71 98.6 24 45 button All%20read
+rrect 122.6 71 116 24 8 ff8080ff
+text 137.1 75.5 15 000000ff bold Clear%20read
+hit 122.6 71 116 24 46 button Clear%20read
+clip 20 103 760 357
+rrect 20 103 760 52.450005 6 2e3446ff
+outline 20 103 760 52.450005 6 2 f0c068ff
+rect 20 107 4.5 44.450005 f0c068ff
+hit 20 103 760 52.450005 100 item Unread%3A%20Disk%20almost%20full
+text 28 111 14 eaedf4ff bold Disk%20almost%20full
+text 636.15 113.95 13 acb2c2ff regular flagged%20%C2%B7%202%20min%20ago
+text 28 129.9 13 9ea5b7ff regular The%20data%20disk%20has%203%20GB%20left.
+rrect 20 159.45001 760 52.450005 6 1f222bff
+rect 20 163.45001 4.5 44.450005 f0c068ff
+hit 20 159.45001 760 52.450005 101 item Unread%3A%20Stand-up%20in%2010%20minutes
+text 28 167.45001 14 eaedf4ff bold Stand-up%20in%2010%20minutes
+text 707.65 170.4 13 acb2c2ff regular 3%20min%20ago
+text 28 186.35 13 9ea5b7ff regular reminder
+rrect 20 215.90001 760 52.450005 6 1f222bff
+rect 20 219.90001 4.5 44.450005 f0c068ff
+hit 20 215.90001 760 52.449997 102 item Run%20finished%3A%20summarise%20the%20audit%20log
+text 28 223.90001 14 acb2c2ff regular Run%20finished%3A%20summarise%20the%20audit%20log
+text 707.65 226.85 13 acb2c2ff regular 4%20min%20ago
+text 28 242.8 13 9ea5b7ff regular The%20summary%20is%20in%20your%20files.
+rrect 20 272.35 760 52.450005 6 1f222bff
+rect 20 276.35 4.5 44.450005 9ea5b7ff
+hit 20 272.35 760 52.450012 103 item Unread%3A%20Download%20finished
+text 28 280.35 14 eaedf4ff bold Download%20finished
+text 707.65 283.3 13 acb2c2ff regular 5%20min%20ago
+text 28 299.25 13 9ea5b7ff regular report.pdf
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 2000 button Behind%20the%20dialog
+rrect 205 185.55 390 108.9 10 0c0e13ff
+text 217 197.55 20 eaedf4ff bold Delete%20this%20note%3F
+clip 217 230.55 366 18.9
+text 217 230.55 14 acb2c2ff regular Delete%20%E2%80%9CDisk%20almost%20full%E2%80%9D%3F
+endclip
+text 415.9 261.45 15 f0c068ff bold Cancel
+hit 397 255.45 90 27 2001 button Cancel
+outline 397 255.45 90 27 8 2 f0c068ff
+rrect 493 255.45 90 27 8 ff8080ff
+text 511.9 261.45 15 000000ff bold Delete
+hit 493 255.45 90 27 2002 button Delete

@@ -1,0 +1,46 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 93.6 1 3a3f4eff
+rect 12 33 93.6 2 74d6a0ff
+text 24 14 15 eaedf4ff bold Overview
+hit 12 8 93.6 27 10 tab Overview
+rect 109.6 34 102.299995 1 3a3f4eff
+text 121.6 14 15 acb2c2ff bold Processes
+hit 109.6 8 102.299995 27 11 tab Processes
+rect 215.9 34 76.2 1 3a3f4eff
+text 227.9 14 15 acb2c2ff bold Agents
+hit 215.9 8 76.2 27 12 tab Agents
+rect 12 63 93.6 1 3a3f4eff
+text 24 43 15 acb2c2ff bold Hardware
+hit 12 37 93.6 27 13 tab Hardware
+rect 109.6 63 60 1 3a3f4eff
+text 122.2 43 15 acb2c2ff bold Mine
+hit 109.6 37 60 27 14 tab Mine
+rrect 12 72 124.7 24 8 1c1f28ff
+text 26.5 76.5 15 eaedf4ff bold Cluster%20log
+hit 12 72 124.7 24 68 button Cluster%20log
+text 12 104 22 eaedf4ff bold The%20dev%20cluster%27s%20log
+rrect 12 141.7 63.8 24 8 1c1f28ff
+text 26.5 146.2 15 eaedf4ff bold Copy
+hit 12 141.7 63.8 24 72 button Copy
+rrect 79.8 141.7 72.5 24 8 1c1f28ff
+text 94.3 146.2 15 eaedf4ff bold Close
+hit 79.8 141.7 72.5 24 69 button Close
+clip 12 173.7 336 554.3
+hit 12 173.7 336 111.600006 3100 text Text
+rrect 12 173.7 336 111.600006 6 15171fff
+text 18 179.7 12 9ea5b7ff regular Code
+rrect 282 173.7 60 24 8 1c1f28ff
+text 294.6 178.2 15 eaedf4ff bold Copy
+hit 282 173.7 60 24 3101 button Copy%20code
+text 18 203.7 14 eaedf4ff mono level%3Dinfo
+text 110.40001 203.7 14 eaedf4ff mono msg%3D%22starting%22
+text 18 222.6 14 eaedf4ff mono level%3Derror
+text 118.8 222.6 14 eaedf4ff mono msg%3D%22image
+text 211.20001 222.6 14 eaedf4ff mono %2Apull%2A
+text 270 222.6 14 eaedf4ff mono failed
+text 328.80002 222.6 14 eaedf4ff mono %5B
+text 18 241.5 14 eaedf4ff mono retry%5D%28x%29%22
+text 18 260.4 14 eaedf4ff mono third
+text 68.4 260.4 14 eaedf4ff mono line
+endclip

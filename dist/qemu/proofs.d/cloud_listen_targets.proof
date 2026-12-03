@@ -1,0 +1,28 @@
+# F-CLOUD-77 (in part): the route file's refusals for VPN-peer and SSH-tunnel targets through the real `iyakki cloud routes` (a public peer address, port 0, a bad tunnel id) and the real listener answering 502, not a hang, for a peer that is dead, a peer outside the allowed VPN networks, and a tunnel route with no tunnel file. No SSH tunnel and no WireGuard peer is made (no second computer here).
+timeout: 180
+--- run
+chk() { printf '{"routes":[{"host":"a.example.test","target":%s,"listen":19380,"access":"public"}]}' "$1" > r.json; iyakki cloud routes --file r.json 2>&1 | head -3 | tr '\n' ' '; echo "rc=$?"; }
+echo "PRIVATE PEER: $(chk '{"peer":{"addr":"10.8.0.5","port":8080}}')"
+echo "PUBLIC PEER: $(chk '{"peer":{"addr":"8.8.8.8","port":8080}}')"
+echo "PORT ZERO: $(chk '{"peer":{"addr":"10.8.0.5","port":0}}')"
+echo "TUNNEL ID: $(chk '{"tunnel":{"id":"../x"}}')"
+cat > routes.json <<'JSON'
+{"routes":[
+ {"host":"inpeer.example.test","target":{"peer":{"addr":"10.8.0.5","port":19399}},"listen":19380,"access":"public"},
+ {"host":"outpeer.example.test","target":{"peer":{"addr":"192.168.77.9","port":19399}},"listen":19380,"access":"public"},
+ {"host":"tunnel.example.test","target":{"tunnel":{"id":"t1"}},"listen":19380,"access":"public"}
+]}
+JSON
+setsid iyakki cloud listen --routes routes.json --bind 127.0.0.1 --no-firewall --peer-net 10.8.0.0/24 </dev/null >listen.log 2>&1 &
+echo $! > pid
+for i in 1 2 3 4 5 6 7 8 9 10; do wget -q -T 2 -O /dev/null --header 'Host: nobody.example.test' http://127.0.0.1:19380/ 2>/dev/null; grep -q "on port 19380" listen.log && break; sleep 1; done
+for h in inpeer outpeer tunnel; do echo "$h: $(wget -S -T 25 -O /dev/null --header "Host: $h.example.test" http://127.0.0.1:19380/ 2>&1 | grep -m1 'HTTP/' | sed 's/^ *//')"; done
+kill $(cat pid) 2>/dev/null
+--- expect
+must ^PRIVATE PEER: .*served by the local listener
+must ^PUBLIC PEER: .*8\.8\.8\.8 is not a private address
+must ^PORT ZERO: .*port 0 is not a port
+must ^TUNNEL ID: .*is not an SSH tunnel id
+must ^inpeer: HTTP/1.[01] 502
+must ^outpeer: HTTP/1.[01] 502
+must ^tunnel: HTTP/1.[01] 502

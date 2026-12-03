@@ -1,0 +1,262 @@
+F-IDE-27	partial	80	Feature ledger, the file store: the events of a feature as one JSON line each under the pe
+F-IDE-28	planned	0	Feature ledger, the core's automation: branch and merge status computed from git by conten
+F-IDE-29	planned	0	Feature ledger, decisions and the implementation trail: every decision recorded with its r
+F-IDE-30	planned	0	Feature ledger, the Features screen of the AI IDE: the list with branch, merge status, age
+F-IDE-31	planned	0	Feature ledger, chat tools feature_list, feature_show, feature_decide, feature_note: reads
+F-IDE-32	planned	0	Feature ledger, the database store behind the same port (the core's database or one the pe
+F-IDE-33	planned	0	Feature ledger, import of LANE-LEDGER.txt and of today's branches as events, so no lane of
+F-IDE-35	planned	0	Feature ledger, the DAG view: Expand on a feature page draws what it did as a graph left t
+F-IDE-36	planned	0	Feature ledger, restart detection and the resume card: a boot id in each state event, work
+F-IDE-37	planned	0	Feature ledger, resume per agent: continue the agent's own session where it can (Claude Co
+F-IDE-38	partial	60	Hands-off, the fully automatic approval mode, slice 1 (docs/development/HANDS-OFF-PLAN.md)
+F-IDE-39	planned	0	Hands-off, slice 2: the workspace's Hands-off settings (the list of secrets the agent may 
+F-IDE-40	planned	0	Hands-off, slice 3: the chip: ApprovalMode of the chat SDK gets Hands-off (Ask first, Auto
+F-SDK-1801	planned	0	The desktop dev machine's host session (window mode) served by the core: the dev thread an
+F-SDK-34	partial	99	UI SDK wiring still left: dock.open for a tile, names for a screen reader in a tile (the t
+F-SDK-226	partial	70	Calendar needs from the core what the SDK version cannot make up: a calendar facet in iyak
+F-SDK-227	planned	0	Calendar leaves the old tile: close the parity gaps listed in docs/development/SDK-MIGRATI
+F-SDK-945	partial	70	CAMERAS, the parts the SDK app does not have yet: a management port (CamerasAdminPort in t
+F-SDK-7402	planned	0	GIT (AI IDE): a visible "Clone…" button on the AI IDE's Git tab (ide_gitview.rs, the "Th
+F-SDK-7403	partial	90	The core serves the Git jobs (clone, fetch, pull, push, with the host-key questions) to th
+F-SDK-7406	planned	0	Fetch and Pull of the Git app update a shallow single-branch clone (or say in words why th
+F-SDK-7409	planned	0	The external coding agents are detected again after an in-place restart of the core, the c
+F-SDK-7410	partial	50	The model chooser lists the models of GitHub Copilot (Auto, Claude, GPT and the others of 
+F-SDK-7411	planned	0	AI IDE feature-to-task map: each feature (a FEATURES.md row or a person-made goal) lists t
+F-SDK-7412	planned	0	Apps and tiles (the AI IDE first) can be sent to the background and brought back to the fo
+F-SDK-7413	partial	85	A compressed build volume on IYAKKI OS: the kernel gets BTRFS with zstd, the image carries
+F-SDK-7415	partial	60	The core serves seven of the 11 plain calls of the generated facade trait AgentSettings as
+F-SDK-7416	partial	90	CHAT on the SDK: the core call that sets the approval mode for the session (and the person
+F-SDK-7417	partial	85	CHAT on the SDK: the shell handles the request (edit, open:PATH) through the core's files 
+F-SDK-7418	partial	70	CHAT on the SDK: the core's dictation door (microphone right, the card, the audit line, th
+F-SDK-2100	partial	35	K8S (SDK): Launch cloud mode, the cluster switcher's own page and the 'active cluster' han
+F-SDK-4800	partial	50	K8S (SDK): a WASM tile of the app (guest, tests/wasm32_guest.rs, entry in dist/scripts/was
+F-SDK-4801	partial	12	GIT (SDK): what the host screens still leave out of the old tile: the test dot of a connec
+F-SDK-2104	partial	50	GIT (SDK): the writes (stage, unstage, commit, amend, create and switch a branch, stage pa
+F-SDK-2107	partial	50	DASH (SDK): a WASM tile of the app, a parity test with the old tile over one scripted data
+F-SDK-1240	partial	70	A chart widget in the SDK (iyakki_ui_sdk::chart, plain data of iyakki_ui_sdk::dash): line 
+F-SDK-949	partial	50	CAMERAS in the browser preview and as a WASM tile: iyakki-ui-preview --app cameras over a 
+F-SDK-232	planned	0	Radio as a WASM tile in the browser tile host: a CoreRadio port in iyakki-sdk-tile over th
+F-SDK-233	planned	0	Radio leaves the old tile: media keys in the UiApp contract so the shell's keys reach Radi
+F-SDK-3500	partial	70	CHAT on the SDK: the approval modes of the usual CHAT screen (Ask first, Auto-approve safe
+F-SDK-3501	partial	70	CHAT on the SDK: the agent switch (the conversation may or may not use the machine's tools
+F-SDK-3502	partial	60	CHAT on the SDK: Edit, open a file of the person in the editor from the chat (the usual sc
+F-SDK-3503	partial	70	CHAT on the SDK: the microphone, dictate a message into the line
+F-SDK-3504	planned	0	CHAT as a browser tile (chat-sdk): My documents and Read aloud
+F-SDK-3505	planned	0	CHAT app: use the view's before_send hook instead of wrapping send_action
+F-SDK-3506	planned	0	CHAT leaves the old tile for good: flip the default of chat in sdkapps to the SDK version 
+F-SDK-905	partial	90	The Manual tests tab of DOCTOR on the UI SDK (the older tile hands the tab to a shell-owne
+F-SDK-913	partial	97	MESH on the UI SDK (crate iyakki-app-mesh over MeshPort, SDK module iyakki_ui_sdk::mesh wi
+F-SDK-914	partial	95	RAG on the UI SDK (crate iyakki-app-rag over RagPort, SDK module iyakki_ui_sdk::rag with M
+F-SDK-915	partial	70	INBOX on the UI SDK, a slice (crate iyakki-app-inbox over InboxPort, SDK module iyakki_ui_
+F-SDK-917	partial	90	STORE on the UI SDK, DISCOVER slice (owner decision 2026-11-26): crate iyakki-app-store ov
+F-SDK-3401	partial	95	STORE on the UI SDK: Setup, search, the Show chip (All, Installed, Not installed, Recommen
+F-SDK-3402	partial	90	STORE on the UI SDK: Setup, the Details page of a card (size and time, licence, where it g
+F-SDK-3405	planned	0	STORE on the UI SDK: Setup, parity with the usual Setup tab and the default switch (a pict
+F-SDK-3900	planned	0	A skin text (the skin and theme blocks of F-SDK-807 and the extras of F-SDK-800) loads in 
+F-SDK-3901	planned	0	The lock screen and the cyan extras of the top bar (Home, volume, Settings) take the Mater
+F-SDK-3902	planned	0	Material for the screens of the old toolkit that draw their own panel with rrect and are n
+F-SDK-3903	partial	70	UI SDK icon weight reaches the named icons (the icon set draws its strokes with the skin's
+F-SDK-3904	partial	60	UI SDK dialog rich body: a link in a rich body of a dialog is followed (opened through the
+F-SDK-3800	planned	0	The FIREWALL tile in the browser opens the Settings tile for its "Open the rules" button: 
+F-SDK-3802	partial	50	The FIREWALL screen reads again when the firewall reports a change, through the events por
+F-SDK-7489	planned	0	The firewall engine raises the app event firewall.changed when the rules, the status or a 
+F-SDK-3804	planned	0	A calendar facet in iyakki-core-api (events, alarms, the clock and zone, and the audit lin
+F-SDK-2481	partial	80	STORE on the UI SDK: drag an item from one group to another and put items in an order insi
+F-SDK-7445	partial	60	STORE on the UI SDK: Discover, the Update and Remove buttons on the cards of installed ite
+F-SDK-2900	planned	0	The Settings host app's panel tools (tool_specs of the settings- panel crates: account, va
+F-SDK-2901	partial	90	The SAMPLE app's tools (SampleApp::run_tool with a ToolInvocation, held by its embedded Ch
+F-SDK-2902	planned	0	The default-image session check (dist/qemu) that opens an SDK app (PDF or Inbox) on the sc
+F-SDK-2903	planned	0	A person's switch (Settings and a chat tool that asks) to stop offering the open apps' too
+F-SDK-326	partial	85	Selecting and copying text inside the record and the job log (the older tile selects with 
+F-SDK-327	partial	67	Motion of the Jobs list, built part: a spinner in the gutter of each running row that turn
+F-SDK-7488	planned	0	The shell redraws an open SDK screen only while the app says it moves: the shell's loop as
+F-SDK-329	partial	85	The full RUNS screen as a WASM tile in the browser tile host: a CoreRunLog port in iyakki-
+F-SDK-330	planned	0	The full RUNS screen leaves the old tile: flip the default of runlog in sdkapps, a Setting
+F-SDK-331	planned	0	The Jobs strip of the chat and of the AI IDE's chat pane (iyakki-tile-runlog::jobs, drawn 
+F-SDK-380	partial	30	Settings on the UI SDK, the panel contract and the host: crate iyakki-settings-panel (Sett
+F-SDK-447	planned	0	Touch on real screens: the Lenovo and the Mac mini 2018 touch runs of lists, tabs, forms, 
+F-SDK-460	partial	80	Real ports for five Settings areas (screen, look, sound-keys, developer, firewall-shares):
+F-SDK-390	partial	85	Settings Developer mode page as an SDK panel (iyakki-app-settings-developer::developer::De
+F-SDK-391	partial	70	Settings Git and SSH keys page as an SDK panel (iyakki-app-settings-developer::git::GitPan
+F-SDK-392	partial	90	Settings USB-C page as an SDK panel (iyakki-app-settings-developer::usbc::UsbcPanel, tab:u
+F-SDK-421	partial	80	Settings area look on the UI SDK: the panels Appearance (Look, wallpaper swatches with a l
+F-SDK-422	partial	90	Settings area sound-keys on the UI SDK: the panels Sound (output, volume and mute, microph
+F-SDK-262	partial	90	FIREWALL as a WASM tile: CoreFirewall port in iyakki-sdk-tile::ports over the tile's call(
+F-SDK-263	partial	60	FIREWALL screen keeps itself fresh: read again on its own while a change waits for Keep or
+F-SDK-924	partial	80	DISKS (the drives tile iyakki-tile-disks, F-DISKS-06) as an SDK app: crate iyakki-app-disk
+F-SDK-925	partial	55	PDF (reader tile iyakki-tile-pdf) as an SDK app, the reader slice: crate iyakki-app-pdf op
+F-SDK-998	partial	50	PDF on the UI SDK, text selection and the lit search matches: the port sends the character
+F-SDK-1160	partial	90	FLOWS on the UI SDK, slice 2b: the flow graph: the editor shows the flow as boxes and arro
+F-SDK-1542	partial	80	FLOWS editor reachable by chat: the editor's functions are the existing tools flow_get (fr
+F-SDK-1543	planned	0	FLOWS on the UI SDK, slice 2b: the graph of the editor and of a run (canvas with nodes and
+F-SDK-1544	planned	0	FLOWS editor, what the step list leaves out: a step's nested settings and credentials, add
+F-SDK-3020	planned	0	FLOWS graph: join two steps by dragging from a box to another (a handle on the box, a rubb
+F-SDK-3021	planned	0	FLOWS board (the lanes of the old tile: runs by status) on the UI SDK
+F-SDK-3022	planned	0	FLOWS account defaults, the outside-message policy and creating, regenerating and opening 
+F-SDK-3023	planned	0	FLOWS node updates (a step whose kind has a newer version: list, apply to one or all, say 
+F-SDK-3024	planned	0	FLOWS assistant beside the flow, the failure card of a run and the offer to fix it, on the
+F-SDK-3025	planned	0	FLOWS pictures of a browser-run step and the QA report on the UI SDK
+F-SDK-3030	planned	0	DASH query box: a multiline editor with the engine's completion (names of metrics, tables,
+F-SDK-3031	planned	0	DASH assistant beside the board (ask for a panel, explain a number) on the UI SDK
+F-SDK-3032	planned	0	DASH adding and editing a data source (kind, address, sign-in by a vault reference) and te
+F-SDK-3034	planned	0	DASH tooltip on the cards of the board (not only on the enlarged panel)
+F-SDK-990	partial	90	Radio language search: a field at the top of the language list (placeholder and name Searc
+F-SDK-283	partial	90	RUNS as a WASM tile: CoreRuns port in iyakki-sdk-tile::ports over the tile's call("runs", 
+F-SDK-285	planned	0	The full RUNS screen on the UI SDK (iyakki-tile-runlog + apps/runs.rs): written as the sec
+F-SDK-500	partial	80	Settings area data on the UI SDK: the panels Backup and restore (areas with include or lea
+F-SDK-502	partial	80	Settings area account on the UI SDK: the panels Account (limits, change password with thre
+F-SDK-521	partial	90	Real shell ports of the Settings area account (Account, Vault, Vault state, Secret provide
+F-SDK-580	partial	90	Settings area agents on the UI SDK: the panels Agents (list with rules, install asked firs
+F-SDK-581	partial	90	Settings area browser on the UI SDK: the Browser page as one generic SettingsPanel driven 
+F-SDK-583	partial	85	Real shell ports of the Settings areas agents and browser: the area traits over the agents
+F-SDK-620	partial	90	UI SDK rich text block iyakki_ui_sdk::richtext::RichText (shared widget W10): a small Mark
+F-SDK-622	partial	90	UI SDK table iyakki_ui_sdk::table::Table (shared widget W13): fixed and weighted columns w
+F-SDK-623	partial	90	UI SDK path field with a chooser iyakki_ui_sdk::pathfield::PathField (shared widget W14): 
+F-SDK-624	planned	0	Parts of the rich text, context menu, table and path field not built: quote and rule lines
+F-SDK-524	partial	90	Settings area system on the UI SDK (lane S7): eight panels, each a SettingsPanel over its 
+F-SDK-525	partial	90	Settings area people on the UI SDK (lane S7): five panels over their own ports with in-mem
+F-SDK-526	partial	90	Real shell ports of the Settings areas system and people (adapters over the old ports and 
+F-SDK-560	partial	80	Settings Models area as nine SettingsPanels in iyakki-app-settings-models over their own p
+F-SDK-562	partial	80	Shell adapters for the models ports: real Models, Model host, Model options, Lemonade, Gem
+F-SDK-600	partial	90	UI SDK widget Picker (W5): a select with a search; the closed field shows the chosen optio
+F-SDK-601	partial	90	UI SDK widget MultiLine (W9): a multi-line text input with wrapping, caret, selection (Shi
+F-SDK-602	partial	90	UI SDK widgets Toasts (a queue of at most three, timed by UiEvent::Tick, a tap puts one aw
+F-SDK-640	partial	90	Shared Devices pane as a library: DevicesPane (rows and keys of Network, Display and Sound
+F-SDK-641	partial	85	Bluetooth page logic as a library: BluetoothPane (state machine, rows to choose, keys, sca
+F-SDK-3701	planned	0	The Platform services page and the Clusters registry page of the Clusters area as Settings
+F-SDK-3705	planned	0	Host access: making a copy of a shared folder, importing files, and a folder chooser over 
+F-SDK-3707	planned	0	A chat tool for the package drop of Shared folders (Receive a package)
+F-SDK-4300	planned	0	The Keyboard page's scroll-test area (a tall list of numbered rows to try the scroll setti
+F-SDK-740	partial	90	A finger on a touch screen reaches an SDK app: the shell gives the finger (Event::Touch, d
+F-SDK-800	partial	90	UI SDK skins (iyakki_ui_sdk::skin): the chrome of the widgets apart from colour, as plain 
+F-SDK-801	partial	90	UI SDK dialog anatomy (Dialog::with_footer, iyakki_ui_sdk::modal and dialogparts): one dia
+F-SDK-804	partial	90	UI SDK extension point for dialogs: the parts of the dialog are public (dialogparts::Panel
+F-SDK-806	partial	80	UI SDK skin effects (iyakki_ui_sdk::effects), as data in the skin: state rules for a widge
+F-SDK-807	partial	90	UI SDK CSS-like text of a skin and a theme (iyakki_ui_sdk::stylesheet, no dependency): sel
+F-SDK-808	partial	90	Radio app colours from the theme and the skin: the dial, the transport, the volume bars an
+F-SDK-810	partial	20	Move the remaining hard-coded colours onto Theme, Skin and Look tokens: 457 literals at th
+F-SDK-811	partial	90	UI SDK Material-style dialog (iyakki_ui_sdk::modal::Dialog, design language only, all code
+F-SDK-812	partial	90	Radio page matches the older tile's layout and design on the SDK: no background of its own
+F-SDK-817	partial	70	The Material family as a skin family (not a dialog style): chrome = material (Skin::materi
+F-SDK-813	partial	70	Material family, the widgets that do not read the family yet: switch, slider, tab bar and 
+F-SDK-814	partial	80	Material family, state layers and motion: hover, press and focus layers on text, tonal and
+F-SDK-815	partial	60	Move the dialogs that still draw with the older pixel toolkit (iyakki-uikit Gfx: the shell
+F-SDK-816	partial	70	Material family in the shell chrome: top bar, dock, launcher, notification and approval ca
+F-SDK-870	partial	90	Every scrollable list and pane of the SDK apps and the Widgets bench scrolls by mouse whee
+F-SDK-960	partial	85	LINUX WINDOW on the UI SDK (owner decision 2026-11-26): crate iyakki-app-linuxwin over iya
+F-SDK-962	planned	0	LINUX WINDOW as a WASM tile and in the browser: CoreLinuxWin in iyakki-sdk-tile, a core ar
+F-SDK-4802	planned	0	LINUX WINDOW polish that needs the SDK: a picture sharp on a screen with scale above 1 (th
+F-SDK-965	partial	40	VOICE on the UI SDK, READ ALOUD slice (owner decision 2026-11-26): crate iyakki-app-voice 
+F-SDK-1041	partial	80	LEARN on the UI SDK: the written lesson of a plan's day as a second port LessonPort (iyakk
+F-SDK-1042	partial	25	LEARN and VOICE on the UI SDK, the checklist items left: for LEARN the lessons' parity tes
+F-SDK-1051	partial	45	VOICE on the UI SDK, Dictate: a page behind the Dictate button over a DictatePort (iyakki_
+F-SDK-3600	partial	90	PDF on the UI SDK, form fields and Save copy: the list of the fields of a form, filling th
+F-SDK-3602	planned	0	LEARN lesson page on the UI SDK, the rest of the older page: a click on a section heading 
+F-SDK-3604	planned	0	VOICE on the UI SDK, parity and pictures with the older tile: a parity test (tests/parity.
+F-SDK-3605	partial	60	VOICE on the UI SDK, the voice recorder: record, list the recordings, play, rename and del
+F-SDK-3606	partial	60	VOICE on the UI SDK, My IYAKKI: push to talk, the assistant's approval cards and mute (voi
+F-SDK-3607	partial	60	VOICE on the UI SDK, the Assistant pane of Dictate and its extras: Shorter, Formal, Transl
+F-SDK-1220	partial	60	BOARD: the AI IDE's Board tab and a person's choice use the SDK app: a policy app id (or a
+F-SDK-1223	partial	90	BOARD on the UI SDK: test results and coverage per row, the Tests and Coverage buttons, un
+F-SDK-3100	partial	90	BOARD: the AI IDE hosts the SDK Board app as its Board tab: a policy app id or an IDE tab 
+F-SDK-3101	partial	95	BOARD on the UI SDK: the graph as the older tile draws it: pan, zoom and fit, edges routed
+F-SDK-3102	partial	60	BOARD: the shell port runs the project's test and coverage commands and starts an agent on
+F-SDK-3103	partial	90	BOARD on the UI SDK: the agent's own panel (its timeline, the files it holds, the notes it
+F-SDK-6200	planned	0	BOARD hosted in the AI IDE: the Board tab's own context menu items (run the selected row a
+F-SDK-6201	planned	0	BOARD: a runner facet in the core so a board with no AI IDE runs the project's test and co
+F-SDK-6202	planned	0	BOARD agent panel: show the current auto-assign setting on its button, and send a typed me
+F-SDK-1101	partial	60	TALES on the UI SDK: the rest of the older tile: pictures (drawings the model writes, a pi
+F-SDK-3110	partial	70	TALES on the UI SDK: the shell port's own writing models and the external coding agent as 
+F-SDK-3111	planned	0	TALES on the UI SDK: the picture itself drawn on the story page (picture log, coverage of 
+F-SDK-7450	planned	0	TALES on the UI SDK: the shell port's pictures and saved sound: listing and making the pic
+F-SDK-724	partial	70	One boot-test run compares the default program with the old way on the same image for ever
+F-SDK-764	planned	0	A hot push on a real device (Lenovo, Mac mini): three pushes in a row with the screen, tou
+F-SDK-1260	partial	80	A dialog is modal for the whole app: Canvas::defer / finish_frame draw a dialog (Dialog::d
+F-SDK-1303	partial	80	QEMU session checks of the default image for the facets served by lane S1: the System page
+F-SDK-1462	partial	90	QEMU session checks of the default image for the ports moved by lane S10: Dev tools reads 
+F-SDK-1362	planned	0	The boot screen loop (backend::run_splash, fb.rs, screen and display facts) below the shel
+F-SDK-1380	planned	0	The input device layer (poll_devices, BackgroundScan, Device, InputState and what they use
+F-SDK-1381	planned	0	The framebuffer (fb.rs, 1002 lines), the screen facts (screen.rs) and the display code (iy
+F-SDK-1425	partial	60	The ratchet and the proof for the remote client modes: a test that iyakki-remote names no 
+F-SDK-1443	partial	90	A browser tab of another account than the person at the machine's screen draws with that a
+F-SDK-1444	planned	0	Remove the cargo feature inprocess-shell of iyakki-remote (and web-inprocess of the core) 
+F-SDK-1751	planned	0	Forms, login pages and downloads in the frame (mode 1): a form is sent through the core wi
+F-SDK-1752	partial	50	Frame pictures resized and re-encoded by the core, and the frame's fetch pinned to the add
+F-SDK-6500	planned	0	The frame's fetch pinned to the address that was checked: the name is resolved once (Frame
+F-SDK-1754	planned	0	Mode 3 after it started: the connect program's window shows the fallback with a Retry when
+F-SDK-6501	planned	0	The /client/ws hello reads the mode book: a client that asked for another mode in its hell
+F-SDK-1846	partial	30	SKELETON of the QEMU check of mode 1 (frame / proxy): /frame/ with a test page served by t
+F-SDK-1847	partial	30	SKELETON of the QEMU check of mode 3 (local browser): a real iyakki-connect window run aga
+F-SDK-1848	partial	30	SKELETON of the QEMU check of the mode picker: /modes, the Settings row, the machine defau
+F-SDK-2421	partial	90	dist/rpi/pi5-netboot-serve.sh: stages a copy of a make-pi-image.sh build for a network boo
+F-SDK-2422	planned	0	Pi 5 EEPROM set-up for network boot: boot.conf (BOOT_ORDER, TFTP_IP, timeouts) applied wit
+F-SDK-2423	planned	0	A tiny in-house DHCP responder (one lease, next-server and option 66 set to the PC) for a 
+F-SDK-2424	planned	0	First network boot of a Raspberry Pi 5 from the developer PC to a login prompt, with the d
+F-SDK-2425	planned	0	HTTP boot (BOOT_ORDER digit 7, HTTP_HOST) of the same file set for faster transfer of the 
+F-SDK-2426	planned	0	Card-less root: the aarch64 first stage takes the root from the full RAM disk when no boot
+F-SDK-2427	planned	0	The universal boot loader fetches its kernel, dtb and initrd over the network (own TFTP cl
+F-SDK-2461	planned	0	Raspberry Pi 5 Bluetooth firmware as a person-click download pack beside rpi5-wifi: the CY
+F-SDK-2462	planned	0	On-screen keyboard button follows the hardware: a setting Show the on-screen keyboard butt
+F-SDK-2463	planned	0	Full web engine (WPE WebKit and iyakki-webview-helper) on the Raspberry Pi 5 image: a Buil
+F-SDK-2464	planned	0	USB attach, end to end and proven on one machine per kind: a keyboard, a mouse, a USB driv
+F-SDK-2465	planned	0	Files view for drives and the person's standard folders: a removable drive (pendrive, card
+F-SDK-2466	planned	0	One Share switch per folder or drive in the Files view, turning on network access for it: 
+F-SDK-2469	planned	0	Chat tools that set up and upgrade the managed k3s cluster: cluster_setup (the plan first,
+F-SDK-2470	planned	0	The files of the classic Settings screen that were not split by area: the form dispatchers
+F-SDK-2494	planned	0	CALENDAR (SDK): the pointer hover on a day of the month, the radial glow behind the clock 
+F-SDK-2483	partial	85	The browser tile host serves the system domain to the SYSTEM tile: webservice/tilesystem.r
+F-SDK-2485	partial	90	The browser tile host serves the inbox domain to the INBOX tile: webservice/tileinbox.rs d
+F-SDK-2491	planned	0	Parity tests of the SDK apps SYSTEM, MESH, INBOX and LEARN against their older tiles (test
+F-SDK-2492	planned	0	INBOX (SDK): the Tasks page writes a heading (the state and how many) before each group of
+F-SDK-2493	planned	0	The Material form clips the hit regions of its scrolled-out fields to its scroll window (K
+F-SDK-2701	planned	0	HOST FILES: DATA, the chat and Settings open the SDK app instead of the older dialog iyakk
+F-SDK-2702	partial	85	REMOTE FILES and SCAN (SDK) as WASM tiles and in the browser preview: guest.rs and core_po
+F-SDK-2471	planned	0	REMOTE FILES (SDK): a file dropped on the window is uploaded into the open folder of the s
+F-SDK-2475	planned	0	The classic network, hardware, share and Bluetooth pages (settings_hw.rs Network half, set
+F-SDK-2804	planned	0	The seven SDK tiles run in a real browser against the real core: RAG, SYSTEM, INBOX, LEARN
+F-SDK-2805	planned	0	HOST FILES in a browser: say what "the computer" is for a tile in a page (the machine that
+F-SDK-2806	planned	0	Small pictures of motion notes in the INBOX tile: a binary answer on the tile door (the ti
+F-SDK-4900	planned	0	More than one signed-in person stays signed in after a live restart of the core: the resum
+F-SDK-4901	planned	0	The apps that were open come back after a live restart of the core for every person, not o
+F-SDK-4902	planned	0	Helpers the core started stay running through a live restart and the new supervisor takes 
+F-SDK-4903	planned	0	The live restart waits for the encrypted-home format and migrate forms and the Disks unloc
+F-SDK-4904	planned	0	The CAMERA tile is compared between the UI program and the old way with a virtual camera i
+F-SDK-5600	planned	0	Chat can set a picture as the wallpaper: a tool display_wallpaper_picture_set (the person 
+F-SDK-5700	planned	0	The Chat model chooser is a tree like the Settings models area: provider groups that fold,
+F-SDK-5800	planned	0	Real-time options for the Raspberry Pi 5 and other boards: first CPU isolation (kernel com
+F-SDK-5701	planned	0	The Chat's list of chats is a tree with a filter: chats grouped (by day or week, by state 
+F-SDK-5801	planned	0	The full web engine on the machines the owner tests with: the Mac mini 2018 (Macmini8,1, i
+F-SDK-5900	planned	0	One Files app for every place files live: the person's own files (today the Files tile and
+F-SDK-5901	planned	0	Cloud drive connectors for the one Files app (F-SDK-5900): Google Drive, Microsoft OneDriv
+F-SDK-5950	planned	0	Hand work to Copilot from the AI IDE so that IYAKKI development is shared: the Board's Ass
+F-SDK-6600	planned	0	First boot of IYAKKI on an NVIDIA Jetson Nano (aarch64, Tegra X1) from a microSD card with
+F-SDK-6710	planned	0	The core serves the facet story of the agent facade to the UI program (today RemoteAgentAp
+F-SDK-6727	partial	80	The core serves the facet helpers_b4 of the agent facade to the UI program (today RemoteAg
+F-SDK-6729	partial	50	The core serves the facet helpers_b7 of the agent facade to the UI program (today RemoteAg
+F-SDK-6731	partial	25	The core serves five of the 17 calls of the facet sound_probe as one object CoreSoundProbe
+F-SDK-5702	planned	0	Radio: the languages and stations as a tree with search (languages fold, a count on each, 
+F-SDK-6601	planned	0	Virtual machines on IYAKKI with QEMU and KVM: the host kernel gets KVM (Intel, AMD, arm64)
+F-SDK-6001	planned	0	TALES real port in the browser tile host: a port over the account's story library, so the 
+F-SDK-6002	planned	0	LAB real port in the browser tile host: a port over the machine's picture models (catalogu
+F-SDK-7424	planned	0	LAB on the UI SDK: parity tests that drive the older tile and the SDK app with the same fa
+F-SDK-7480	planned	0	VOICE on the UI SDK, the shell port of the Assistant pane: CoreDictatePort::assist over th
+F-SDK-7481	planned	0	VOICE on the UI SDK, the shell port of the recorder: a RecorderPort over the core's record
+F-SDK-7482	planned	0	VOICE on the UI SDK, the shell port of My IYAKKI: a MinePort over the session worker, the 
+F-SDK-7484	planned	0	GIT on the UI SDK: the README drawn as Markdown, a picture drawn, the comments of an issue
+F-SDK-7485	planned	0	GIT on the UI SDK: open a connection's own web page in the browser (asks first) and open a
+F-SDK-6005	planned	0	LESSON real port in the browser tile host: the written lessons of the learn domain answere
+F-SDK-6006	planned	0	VOICE Dictate as a WASM tile with a browser tile host arm: the dictation port over the til
+F-SDK-7490	planned	0	Model picker (AI IDE assistant, Chat and Settings): the full model name is always readable
+F-SDK-6300	planned	0	VOICE on the UI SDK, the parity test with the older tile: tests/parity.rs that drives iyak
+F-SDK-6301	planned	0	A log of an SSH tunnel and of a VPN profile on the netservices pages (their connection lin
+F-SDK-7493	planned	0	The core restores the account's shared folders at sign-in for the UI program: the shell ca
+F-SDK-7495	planned	0	Keyboard walk (F-SDK-284) on the remaining SDK screens, with the key decision per screen w
+F-SDK-7496	planned	0	CHAT, a message that cannot be sent now (no model answering, offline, a refusal at send) i
+F-SDK-7497	planned	0	DASH repair of an unreachable data source, the other outcomes of the plan: when the cluste
+F-SDK-7498	planned	0	Settings pages say 'nothing' when the core did not answer: a page that reads a core call m
+F-SDK-7499	planned	0	Esc or q on Home signs the person out without a question: ask 'Sign out?' with Yes and No 
+F-SDK-7500	planned	0	Agent chats: a status line that always says idle, thinking, waiting for you (which card) o
+F-SDK-7501	planned	0	Approval cards: a countdown before a card times out into denied, the card reachable from t
+F-SDK-7502	planned	0	Startup disk page: after 'make IYAKKI the first entry' show the order before and after in 
+F-SDK-7503	planned	0	Developer mode page: a short top summary (paired computers, update state, previous version
+F-SDK-7504	planned	0	DOCTOR and evidence results in one place: a page that lists the last DOCTOR run per comput

@@ -1,0 +1,72 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+text 99.8 8.525 17 eaedf4ff bold Meeting%20notes
+hit 99.8 8 1152.2 24 0 text Meeting%20notes
+clip 28 40 1224 652
+rrect 28 40 98.6 24 8 1c1f28ff
+text 42.5 44.5 15 eaedf4ff bold Turn%20off
+hit 28 40 98.6 24 31 button Turn%20off
+rrect 130.6 40 168.2 24 8 1c1f28ff
+text 145.1 44.5 15 eaedf4ff bold Pin%20this%20version
+hit 130.6 40 168.2 24 32 button Pin%20this%20version
+rrect 302.8 40 168.2 24 8 1c1f28ff
+text 317.3 44.5 15 eaedf4ff bold Go%20back%20to%201.1.0
+hit 302.8 40 168.2 24 33 button Go%20back%20to%201.1.0
+rrect 475 40 133.4 24 8 1c1f28ff
+text 489.5 44.5 15 eaedf4ff bold Restore%20data
+hit 475 40 133.4 24 67 button Restore%20data
+rrect 612.4 40 81.2 24 8 ff8080ff
+text 626.9 44.5 15 000000ff bold Remove
+hit 612.4 40 81.2 24 8 button Remove
+rrect 697.60004 40 81.2 24 8 1c1f28ff
+text 712.10004 44.5 15 eaedf4ff bold Rename
+hit 697.60004 40 81.2 24 51 button Rename
+rrect 782.80005 40 63.8 24 8 1c1f28ff
+text 797.30005 44.5 15 eaedf4ff bold Tags
+hit 782.80005 40 63.8 24 52 button Tags
+rrect 850.60004 40 72.5 24 8 1c1f28ff
+text 865.10004 44.5 15 eaedf4ff bold Group
+hit 850.60004 40 72.5 24 53 button Group
+rrect 927.10004 40 150.79999 24 8 1c1f28ff
+text 941.60004 44.5 15 eaedf4ff bold Check%20for%20news
+hit 927.10004 40 150.79999 24 2 button Check%20for%20news
+text 28 72 13 74d6a0ff bold On
+text 43.08 72 13 acb2c2ff bold %20%20Up%20to%20date
+text 133.56 72 13 acb2c2ff bold %20%20Skills%20%C2%B7%201.2.0
+text 28 95.55 14 eaedf4ff regular Minutes%20and%20action%20lists
+text 28 130.45001 12 7ca4f6ff bold DETAILS
+text 28 148.65001 14 acb2c2ff regular Type%3A%20Skills
+text 28 167.55002 14 acb2c2ff regular Version%3A%201.2.0
+text 28 186.45001 14 acb2c2ff regular Kept%20for%20going%20back%3A%201.1.0
+text 28 205.35 14 acb2c2ff regular Publisher%3A%20Notes%20Co
+text 28 224.25 14 acb2c2ff regular Installed%20for%3A%20you
+text 28 243.15 14 acb2c2ff regular Size%3A%2012%20KB
+text 28 272.05 12 7ca4f6ff bold COPIES%20OF%20ITS%20DATA
+text 28 290.25 14 acb2c2ff regular pre-update-1.1.0-200%3A%205%20files%2C%204%20KB
+text 28 309.15 14 acb2c2ff regular pre-update-1.0.0-100%3A%203%20files%2C%202%20KB
+text 28 338.05 12 7ca4f6ff bold YOURS
+text 28 356.25 14 acb2c2ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you%20see%20them.
+text 28 385.15 12 7ca4f6ff bold YOUR%20RATING
+rrect 28 403.35 81.2 24 8 1c1f28ff
+text 42.5 407.85 15 eaedf4ff bold 1%20star
+hit 28 403.35 81.2 24 71 button 1%20star
+rrect 113.2 403.35 89.899994 24 8 1c1f28ff
+text 127.7 407.85 15 eaedf4ff bold 2%20stars
+hit 113.2 403.35 89.899994 24 72 button 2%20stars
+rrect 207.09999 403.35 89.899994 24 8 1c1f28ff
+text 221.59999 407.85 15 eaedf4ff bold 3%20stars
+hit 207.09999 403.35 89.899994 24 73 button 3%20stars
+rrect 301 403.35 89.899994 24 8 1c1f28ff
+text 315.5 407.85 15 eaedf4ff bold 4%20stars
+hit 301 403.35 89.899994 24 74 button 4%20stars
+rrect 394.9 403.35 89.899994 24 8 1c1f28ff
+text 409.4 407.85 15 eaedf4ff bold 5%20stars
+hit 394.9 403.35 89.899994 24 75 button 5%20stars
+rrect 488.8 403.35 89.899994 24 8 1c1f28ff
+text 503.3 407.85 15 eaedf4ff bold Comment
+hit 488.8 403.35 89.899994 24 65 button Comment
+text 28 433.35 13 acb2c2ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip

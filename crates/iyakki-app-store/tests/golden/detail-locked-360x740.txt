@@ -1,0 +1,71 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold Night%20sky
+hit 83.8 8 264.2 24 0 text Night%20sky
+clip 12 40 336 688
+rrect 12 40 194.29999 24 8 1c1f28ff
+text 26.5 44.5 15 eaedf4ff bold Review%20%28why%20locked%29
+hit 12 40 194.29999 24 7 button Review%20%28why%20locked%29
+rrect 210.29999 40 55.1 24 8 1c1f28ff
+text 224.79999 44.5 15 eaedf4ff bold Buy
+hit 210.29999 40 55.1 24 42 button Buy
+rrect 12 68 81.2 24 8 1c1f28ff
+text 26.5 72.5 15 eaedf4ff bold Rename
+hit 12 68 81.2 24 51 button Rename
+rrect 97.2 68 63.8 24 8 1c1f28ff
+text 111.7 72.5 15 eaedf4ff bold Tags
+hit 97.2 68 63.8 24 52 button Tags
+rrect 165 68 72.5 24 8 1c1f28ff
+text 179.5 72.5 15 eaedf4ff bold Group
+hit 165 68 72.5 24 53 button Group
+rrect 12 96 150.79999 24 8 1c1f28ff
+text 26.499996 100.5 15 eaedf4ff bold Check%20for%20news
+hit 12 96 150.79999 24 2 button Check%20for%20news
+text 12 128 13 74d6a0ff bold Verified
+text 72.32 128 13 f0c068ff bold %20%20Locked
+text 132.64 128 13 acb2c2ff bold %20%20%244%20once%20%C2%B7%201.2.0
+text 12 151.55 14 eaedf4ff regular A%20dark%20theme%20with%20stars
+text 12 176.45 14 f0c068ff bold This%20app%20is%20paid%20and%20locked%20until%20its
+text 12 195.34999 14 f0c068ff bold licence%20is%20added%20%28Settings%2C%20Add%20a
+text 12 214.24998 14 f0c068ff bold licence%29.%20Buy%20opens%20the%20seller%27s%20own
+text 12 233.14998 14 f0c068ff bold page%3B%20IYAKKI%20never%20sees%20the%20payment.
+text 12 262.05 12 7ca4f6ff bold WHAT%20IT%20CAN%20DO
+text 12 280.24997 14 acb2c2ff regular No%20extra%20access%20is%20listed.
+text 12 299.14996 13 acb2c2ff regular This%20is%20what%20the%20catalog%20says.%20The%20install
+text 12 316.69995 13 acb2c2ff regular review%20reads%20the%20package%20itself%20and%20shows%20what
+text 12 334.24994 13 acb2c2ff regular it%20really%20asks%20for.
+text 12 361.79993 12 7ca4f6ff bold DETAILS
+text 12 379.99994 14 acb2c2ff regular Type%3A%20Theme
+text 12 398.89993 14 acb2c2ff regular Licence%3A%20Apache-2.0
+text 12 417.79993 14 acb2c2ff regular Size%3A%2012%20KB
+text 12 436.69992 14 acb2c2ff regular Publisher%3A%20Pixel%20Works
+text 12 455.5999 14 acb2c2ff regular Catalog%3A%20Main%20catalog
+text 12 484.4999 12 7ca4f6ff bold YOURS
+text 12 502.69992 14 acb2c2ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A
+text 12 521.5999 14 acb2c2ff regular Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.
+text 12 540.4999 14 acb2c2ff regular Only%20you%20see%20them.
+text 12 569.3999 12 7ca4f6ff bold YOUR%20RATING
+rrect 12 587.5999 81.2 24 8 1c1f28ff
+text 26.5 592.0999 15 eaedf4ff bold 1%20star
+hit 12 587.5999 81.2 24 71 button 1%20star
+rrect 97.2 587.5999 89.899994 24 8 1c1f28ff
+text 111.7 592.0999 15 eaedf4ff bold 2%20stars
+hit 97.2 587.5999 89.899994 24 72 button 2%20stars
+rrect 191.09999 587.5999 89.899994 24 8 1c1f28ff
+text 205.59999 592.0999 15 eaedf4ff bold 3%20stars
+hit 191.09999 587.5999 89.899994 24 73 button 3%20stars
+rrect 12 615.5999 89.899994 24 8 1c1f28ff
+text 26.499998 620.0999 15 eaedf4ff bold 4%20stars
+hit 12 615.5999 89.899994 24 74 button 4%20stars
+rrect 105.899994 615.5999 89.899994 24 8 1c1f28ff
+text 120.399994 620.0999 15 eaedf4ff bold 5%20stars
+hit 105.899994 615.5999 89.899994 24 75 button 5%20stars
+rrect 199.79999 615.5999 89.899994 24 8 1c1f28ff
+text 214.29999 620.0999 15 eaedf4ff bold Comment
+hit 199.79999 615.5999 89.899994 24 65 button Comment
+text 12 645.5999 13 acb2c2ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches
+text 12 663.1499 13 acb2c2ff regular nobody.
+endclip

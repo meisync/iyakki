@@ -1,0 +1,12 @@
+id = "dash"
+title = "DASH"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["dash", "assistant", "dock"]
+# the tile declares tile ABI 1; the capabilities it calls, checked by the host before anything reaches the core
+# (the browser tile host serves the `dash` domain: crates/iyakki-agent/src/webservice/tiledash.rs)
+tile_abi = 1
+tile_caps = ["dash", "assistant", "dock"]

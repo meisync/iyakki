@@ -1,0 +1,19 @@
+# Appended AFTER iyakki_web.fragment (and after iyakki_rpi5.fragment) for the aarch64 "rpi5web" variant: ARCH=aarch64 dist/buildroot/build.sh rpi5web
+# F-SDK-2463: the full web engine (WPE WebKit + iyakki-webview-helper) on the Raspberry Pi 5, so the Browser tile shows Google, YouTube and other
+# large sites properly instead of the built-in reader. docs/FULL-BROWSER.md; the served-engine path (WEB-ENGINE-SERVED-PLAN.md) needs no change.
+#
+# What differs from the PC recipe:
+#  * Software rendering only for now: Mesa's llvmpipe (already on in iyakki_web.fragment; the Pi 5 has four Cortex-A76 cores). The Pi's own GPU
+#    (V3D 7.1, Mesa driver v3d + the kernel's v3d DRM driver) is LATER: the line below stays a comment until a board run shows it renders the
+#    helper's offscreen pages correctly (a broken GPU path must never be picked up by Mesa's automatic choice on a card that used to work).
+#  * No AMD GPU driver (radeonsi is on in the PC fragment; a Pi has no AMD GPU, and it is a long LLVM-heavy build).
+#  * No Intel options (WEB_IRIS / WEB_CROCUS / WEB_VAAPI are refused by build.sh for this variant).
+# Needs an aarch64 build host (an Apple Silicon Mac or a k3s builder builds aarch64 natively); the build takes hours (WPE WebKit).
+# The Pi image script then takes this build's images/ as --userland (dist/rpi/make-pi-image.sh; it prints "the userland has the full web engine").
+# Not run on a board yet: queued in docs/development/BOARD-RUNS-WHEN-CONNECTED.md.
+
+# no AMD GPU on a Pi
+# BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_RADEONSI is not set
+# the Pi's own GPU, later (see above): the driver is NOT enabled
+# BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_V3D is not set
+# llvmpipe is already enabled by iyakki_web.fragment (BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_LLVMPIPE=y); virgl stays for virtual machines on Apple Silicon

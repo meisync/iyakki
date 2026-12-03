@@ -1,0 +1,52 @@
+iyakki-display-list 3 360 740
+grad 0 0 360 740 fcfdf6ff f1f5eaff
+text 8 8 20 1a1c18ff bold what%20time%20is%20it
+rrect 8 39 63.3 24 12 d7e8cdff
+text 22.25 43.5 15 1a1c18ff bold Copy
+hit 8 39 63.3 24 12 button Copy
+rrect 75.3 39 63.3 24 12 d7e8cdff
+text 89.55 43.5 15 1a1c18ff bold File
+hit 75.3 39 63.3 24 14 button File
+rrect 142.6 39 115.5 24 12 d7e8cdff
+text 156.85 43.5 15 1a1c18ff bold Tools%3A%20all
+hit 142.6 39 115.5 24 16 button Tools%3A%20all
+rrect 262.1 39 89.399994 24 12 d7e8cdff
+text 276.35 43.5 15 1a1c18ff bold Earlier
+hit 262.1 39 89.399994 24 11 button Earlier
+rrect 8 67 98.1 24 12 2e6b1eff
+text 22.25 71.5 15 ffffffff bold New%20chat
+hit 8 67 98.1 24 10 button New%20chat
+rrect 110.1 67 124.2 24 12 e0e4d8ff
+text 124.35 71.5 15 596053ff bold Delete%20chat
+hit 110.1 67 124.2 24 24 button Delete%20chat
+text 8 97 12 44483dff regular completed
+rrect 16 676 258.7 48 8 e3e8dbff
+rect 24 722 242.70001 2 2e6b1eff
+text 26 692.5 15 596053ff regular Ask%20the%20assistant
+hit 16 676 258.7 48 200 field Ask%20the%20assistant
+rrect 246.70001 680 24 24 12 d7e8cdff
+path - 1a1c18ff 1.5 M254.30002:685;L263.1:685;Q264.7:685:264.7:686.6;L264.7:698.4;Q264.7:700:263.1:700;L254.30002:700;Q252.70001:700:252.70001:698.4;L252.70001:686.6;Q252.70001:685:254.30002:685;Z
+path - 1a1c18ff 1.5 M257.1:683.6;L260.30002:683.6;Q261.1:683.6:261.1:684.4;L261.1:685.2;Q261.1:686:260.30002:686;L257.1:686;Q256.30002:686:256.30002:685.2;L256.30002:684.4;Q256.30002:683.6:257.1:683.6;Z
+path - 1a1c18ff 1.5 M255.1:691;L262.30002:691
+path - 1a1c18ff 1.5 M255.1:694;L262.30002:694
+path - 1a1c18ff 1.5 M255.1:697;L259.7:697
+hit 246.70001 680 24 24 13 button Paste
+rrect 280.7 700 63.299988 24 12 2e6b1eff
+text 294.95 704.5 15 ffffffff bold Send
+hit 280.7 700 63.299988 24 201 button Send
+rrect 16 648 150.29999 24 12 d7e8cdff
+text 30.249996 652.5 15 1a1c18ff bold Model%3A%20default
+hit 16 648 150.29999 24 205 button Model%3A%20default
+rrect 170.29999 648 141.6 24 12 d7e8cdff
+text 184.54999 652.5 15 1a1c18ff bold Role%3A%20default
+hit 170.29999 648 141.6 24 206 button Role%3A%20default
+text 16 625.8 12 44483dff regular Idle
+clip 16 125.2 328 496.59998
+rrect 16 125.2 328 30.9 12 d7e8cdff
+outline 16 125.2 328 30.9 12 0.5 2e6b1eff
+text 24 131.2 14 1a1c18ff regular what%20time%20is%20it
+text 30 164.1 14 1a1c18ff regular It%20is%20noon.
+text 30 183 14 1a1c18ff regular The%20sun%20is%20out%20and%20the%20day%20is%20long
+text 30 201.9 14 1a1c18ff regular enough%20to%20wrap%20onto%20a%20second%20line%20of
+text 30 220.79999 14 1a1c18ff regular the%20transcript.
+endclip

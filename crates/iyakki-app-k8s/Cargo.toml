@@ -1,0 +1,28 @@
+[package]
+name = "iyakki-app-k8s"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "K8S as an SDK app (migration of the native tile, owner decision 2026-11-26), the read-only slice: choose a cluster, a namespace and a kind, read the table of objects, and open one to read its Summary, YAML, Events and Logs, as a UiApp over a K8sPort. The same source runs in the shell and in the browser preview."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. The cluster, namespace, table and detail shapes are
+# plain data of `iyakki_ui_sdk::k8s`; the shell's port converts them from the cluster model, so the app and its in-memory port need no model crate.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+serde_json = { version = "1", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+serde_json = "1"
+
+[features]
+# The wasm32 export (src/guest.rs) and the core-backed port over the tile's `call` (src/core_port.rs).
+tile = ["dep:iyakki-sdk-tile", "dep:serde_json"]

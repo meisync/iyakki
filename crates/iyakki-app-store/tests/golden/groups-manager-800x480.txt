@@ -1,0 +1,40 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+text 91.8 8.525 17 eaedf4ff bold Your%20groups
+hit 91.8 8 688.2 24 0 text Your%20groups
+clip 20 40 760 420
+rrect 20 40 107.299995 24 8 7ca4f6ff
+text 34.5 44.5 15 000000ff bold New%20group
+hit 20 40 107.299995 24 49 button New%20group
+rrect 20 77.45 8 8 4 7ca4f6ff
+text 34 72 14 eaedf4ff bold Work%20%28accent%29
+rrect 20 96.9 124.7 24 8 1c1f28ff
+text 34.5 101.4 15 eaedf4ff bold Rename%20Work
+hit 20 96.9 124.7 24 400 button Rename%20Work
+rrect 148.7 96.9 150.79999 24 8 1c1f28ff
+text 163.2 101.4 15 eaedf4ff bold Colour%20of%20Work
+hit 148.7 96.9 150.79999 24 440 button Colour%20of%20Work
+rrect 303.5 96.9 107.299995 24 8 1c1f28ff
+text 318 101.4 15 eaedf4ff bold Fold%20Work
+hit 303.5 96.9 107.299995 24 480 button Fold%20Work
+rrect 414.8 96.9 124.7 24 8 ff8080ff
+text 429.3 101.4 15 000000ff bold Delete%20Work
+hit 414.8 96.9 124.7 24 520 button Delete%20Work
+rrect 20 134.35 8 8 4 74d6a0ff
+text 34 128.9 14 eaedf4ff bold Home%20%28green%29
+rrect 20 153.8 124.7 24 8 1c1f28ff
+text 34.5 158.3 15 eaedf4ff bold Rename%20Home
+hit 20 153.8 124.7 24 401 button Rename%20Home
+rrect 148.7 153.8 150.79999 24 8 1c1f28ff
+text 163.2 158.3 15 eaedf4ff bold Colour%20of%20Home
+hit 148.7 153.8 150.79999 24 441 button Colour%20of%20Home
+rrect 303.5 153.8 107.299995 24 8 1c1f28ff
+text 318 158.3 15 eaedf4ff bold Fold%20Home
+hit 303.5 153.8 107.299995 24 481 button Fold%20Home
+rrect 414.8 153.8 124.7 24 8 ff8080ff
+text 429.3 158.3 15 000000ff bold Delete%20Home
+hit 414.8 153.8 124.7 24 521 button Delete%20Home
+endclip

@@ -1,0 +1,62 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Remote%20files
+rrect 20 43 46.4 24 8 1c1f28ff
+text 34.5 47.5 15 eaedf4ff bold Up
+hit 20 43 46.4 24 22 button Up
+rrect 70.4 43 81.2 24 8 1c1f28ff
+text 84.9 47.5 15 eaedf4ff bold Upload
+hit 70.4 43 81.2 24 23 button Upload
+rrect 155.6 43 98.6 24 8 1c1f28ff
+text 170.1 47.5 15 eaedf4ff bold Download
+hit 155.6 43 98.6 24 24 button Download
+rrect 258.2 43 116 24 8 1c1f28ff
+text 272.7 47.5 15 eaedf4ff bold New%20folder
+hit 258.2 43 116 24 25 button New%20folder
+rrect 378.2 43 81.2 24 8 1c1f28ff
+text 392.7 47.5 15 eaedf4ff bold Rename
+hit 378.2 43 81.2 24 26 button Rename
+rrect 463.40002 43 81.2 24 8 ff8080ff
+text 477.90002 47.5 15 000000ff bold Delete
+hit 463.40002 43 81.2 24 27 button Delete
+rrect 548.60004 43 81.2 24 8 1c1f28ff
+text 563.10004 47.5 15 eaedf4ff bold Reload
+hit 548.60004 43 81.2 24 28 button Reload
+rrect 633.80005 43 72.5 24 8 1c1f28ff
+text 648.30005 47.5 15 eaedf4ff bold Queue
+hit 633.80005 43 72.5 24 21 button Queue
+text 20 75 14 eaedf4ff mono nas%20%20%C2%B7%20%20%2F
+rrect 20 97.9 98.25 27 10 2e3446ff
+outline 20 97.9 98.25 27 10 2 7ca4f6ff
+text 32 103.9 15 eaedf4ff regular Name%20%28up%29
+hit 20 97.9 98.25 27 30 button Name%20%28up%29
+rrect 122.25 97.9 57 27 10 1f222bff
+outline 122.25 97.9 57 27 10 1 3a3f4eff
+text 134.25 103.9 15 eaedf4ff regular Size
+hit 122.25 97.9 57 27 31 button Size
+rrect 183.25 97.9 90 27 10 1f222bff
+outline 183.25 97.9 90 27 10 1 3a3f4eff
+text 195.25 103.9 15 eaedf4ff regular Modified
+hit 183.25 97.9 90 27 32 button Modified
+rrect 20 132.9 760 264.05002 10 0c0e13ff
+rrect 28 140.9 744 24 6 1f222bff
+outline 28 140.9 744 24 6 2 7ca4f6ff
+text 692.5 146.4 13 9ea5b7ff regular 1970-01-01
+text 58.5 145.4 15 eaedf4ff regular docs%2F
+hit 28 140.9 744 24 3008 item docs%2F
+rrect 28 168.9 744 24 6 1f222bff
+text 649.6 174.4 13 9ea5b7ff regular 4%20KB%20%201970-01-01
+text 58.5 173.4 15 eaedf4ff regular alpha.bin
+hit 28 168.9 744 24 3009 item alpha.bin
+rrect 28 196.9 744 24 6 1f222bff
+text 649.6 202.4 13 9ea5b7ff regular 70%20B%20%201970-01-01
+text 58.5 201.4 15 eaedf4ff regular Beta.txt
+hit 28 196.9 744 24 3010 item Beta.txt
+rrect 28 224.9 744 24 6 1f222bff
+text 649.6 230.4 13 9ea5b7ff regular 10%20B%20%201970-01-01
+text 58.5 229.4 15 eaedf4ff regular zeta.txt
+hit 28 224.9 744 24 3011 item zeta.txt
+text 28 374.95 12 9ea5b7ff regular 4%20of%204
+rrect 20 440.5 119 31.499998 8 1c1f28ff
+text 36 448.75 15 eaedf4ff bold Disconnect
+hit 20 440.5 119 31.499998 10 button Disconnect

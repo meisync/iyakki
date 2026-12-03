@@ -1,0 +1,27 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 8 8 20 eaedf4ff bold New%20chat
+rrect 488.2 8 72.5 24 8 4f8cffff
+text 502.7 12.5 15 000000ff bold Close
+hit 488.2 8 72.5 24 11 button Close
+rrect 564.7 8 98.6 24 8 4f8cffff
+text 579.2 12.5 15 000000ff bold New%20chat
+hit 564.7 8 98.6 24 10 button New%20chat
+rrect 667.3 8 124.7 24 8 15171fff
+text 681.8 12.5 15 9ea5b7ff bold Delete%20chat
+hit 667.3 8 124.7 24 24 button Delete%20chat
+rrect 8 41 784 431 10 0c0e13ff
+rrect 16 49 768 24 6 11131aff
+outline 16 49 768 24 6 2 4f8cffff
+text 26 53.5 15 9ea5b7ff regular Search
+hit 16 49 768 24 3000 field Search
+rrect 16 79 768 24 6 1f222bff
+outline 16 79 768 24 6 2 4f8cffff
+text 711.65 84.5 13 9ea5b7ff regular completed
+text 46.5 83.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 16 79 768 24 3008 item what%20is%20the%20weather
+rrect 16 107 768 24 6 1f222bff
+text 733.1 112.5 13 9ea5b7ff regular failed
+text 46.5 111.5 15 eaedf4ff regular an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+hit 16 107 768 24 3009 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+text 16 450 12 9ea5b7ff regular 2%20of%202

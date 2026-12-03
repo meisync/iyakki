@@ -1,0 +1,39 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 93.6 1 3a3f4eff
+text 24 14 15 acb2c2ff bold Overview
+hit 12 8 93.6 27 10 tab Overview
+rect 109.6 34 102.299995 1 3a3f4eff
+text 121.6 14 15 acb2c2ff bold Processes
+hit 109.6 8 102.299995 27 11 tab Processes
+rect 215.9 34 76.2 1 3a3f4eff
+text 227.9 14 15 acb2c2ff bold Agents
+hit 215.9 8 76.2 27 12 tab Agents
+rect 12 63 93.6 1 3a3f4eff
+text 24 43 15 acb2c2ff bold Hardware
+hit 12 37 93.6 27 13 tab Hardware
+rect 109.6 63 60 1 3a3f4eff
+rect 109.6 62 60 2 74d6a0ff
+text 122.2 43 15 eaedf4ff bold Mine
+hit 109.6 37 60 27 14 tab Mine
+rrect 12 72 63.8 24 8 1c1f28ff
+text 26.5 76.5 15 eaedf4ff bold Stop
+hit 12 72 63.8 24 60 button Stop
+rrect 79.8 72 63.8 24 8 ff8080ff
+text 94.3 76.5 15 000000ff bold Kill
+hit 79.8 72 63.8 24 61 button Kill
+clip 12 104 336 624
+rrect 12 104 336 52.450005 6 2e3446ff
+outline 12 104 336 52.450005 6 2 74d6a0ff
+hit 12 104 336 52.450005 100 item python3%202201
+text 20 112 14 eaedf4ff bold python3%20%282201%29
+text 20 130.9 13 9ea5b7ff regular ada%20%C2%B7%20python3%20build.py%20%C2%B7%202%20connections
+rrect 12 160.45001 336 52.450005 6 1f222bff
+hit 12 160.45001 336 52.450005 101 item ffmpeg%202202
+text 20 168.45001 14 eaedf4ff bold ffmpeg%20%282202%29
+text 20 187.35 13 9ea5b7ff regular ada%20%C2%B7%20ffmpeg%20-i%20in.mp4%20out.webm
+rrect 12 216.90001 336 52.450005 6 1f222bff
+hit 12 216.90001 336 52.449997 102 item bash%202203
+text 20 224.90001 14 eaedf4ff bold bash%20%282203%29
+text 20 243.8 13 9ea5b7ff regular ada%20%C2%B7%20a%20terminal%20%C2%B7%20it%20is%20this%20shell
+endclip

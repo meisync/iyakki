@@ -1,0 +1,68 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 34.25 12.5 15 d0bcffff bold Back
+hit 20 8 63.3 24 1 button Back
+text 101.55 12.5 15 d0bcffff bold Copy%20diff
+hit 87.3 8 106.799995 24 3 button Copy%20diff
+text 212.35 12.5 15 d0bcffff bold Side%20by%20side
+hit 198.1 8 132.9 24 11 button Side%20by%20side
+text 349.25 12.5 15 d0bcffff bold Keep%20long%20lines%20whole
+hit 335 8 211.2 24 12 button Keep%20long%20lines%20whole
+text 564.45 12.5 15 d0bcffff bold Clone%20from%20address%E2%80%A6
+hit 550.2 8 193.79999 24 82 button Clone%20from%20address%E2%80%A6
+text 34.25 40.5 15 d0bcffff bold Refresh
+hit 20 36 89.399994 24 2 button Refresh
+shadow 20 68 243.2 392 16 6 0000005a
+rrect 20 68 243.2 392 12 2b2930ff
+rrect 28 76 227.2 24 8 36343bff
+rect 36 99.5 211.2 0.5 cac4d0ff
+text 38 80.5 15 b0abb8ff regular Search
+hit 28 76 227.2 24 100 field Search
+rrect 28 106 227.2 24 8 211f26ff
+text 211.45 111.5 13 b0abb8ff regular trunk
+text 58.5 110.5 15 e6e0e9ff regular notes
+hit 28 106 227.2 24 108 item notes
+rrect 28 134 227.2 24 8 211f26ff
+text 152.85 139.5 13 b0abb8ff regular feature%2Fsear%E2%80%A6
+text 58.5 138.5 15 e6e0e9ff regular tools
+hit 28 134 227.2 24 109 item tools
+rrect 28 162 227.2 24 8 211f26ff
+rrect 28 162 227.2 24 8 e6e0e91e
+outline 28 162 227.2 24 8 2 d0bcffff
+text 218.59999 167.5 13 b0abb8ff regular main
+text 58.5 166.5 15 e6e0e9ff regular website
+hit 28 162 227.2 24 110 item website
+text 28 438 12 b0abb8ff regular 3%20of%203
+text 271.2 68 14 e6e0e9ff bold src%2Fmain.rs
+text 271.2 87.6 12 cac4d0ff regular 1%20file%20%C2%B7%20%2B2%20-1
+shadow 271.2 110.399994 508.8 349.6 16 6 0000005a
+rrect 271.2 110.399994 508.8 349.6 12 2b2930ff
+clip 279.2 118.399994 492.8 333.6
+rrect 279.2 118.399994 492.8 23.550001 8 363240ff
+text 285.2 121.399994 13 e6e0e9ff bold src%2Fmain.rs
+text 713.22 121.399994 13 cac4d0ff bold M%20%2B2%20-1
+text 279.2 141.95 13 cac4d0ff mono diff%20--git%20a%2Fsrc%2Fmain.rs%20b%2Fsrc%2Fmain.rs
+text 279.2 159.5 13 cac4d0ff mono index%201111111..2222222%20100644
+text 279.2 177.04999 13 cac4d0ff mono ---%20a%2Fsrc%2Fmain.rs
+text 279.2 194.6 13 cac4d0ff mono %2B%2B%2B%20b%2Fsrc%2Fmain.rs
+text 279.2 212.15 13 d0bcffff mono %40%40%20-1%2C5%20%2B1%2C6%20%40%40
+text 279.2 229.70001 13 e6e0e9ff mono %20
+text 287 229.70001 13 ff50beff mono fn
+text 302.6 229.70001 13 e6e0e9ff mono %20main%28%29%20%7B
+rect 279.2 247.25 492.8 17.550001 4b3e43ff
+text 279.2 247.25 13 f2b8b5ff mono -%20%20%20%20println%21%28
+text 388.40002 247.25 13 f0c068ff mono %22hello%22
+text 443 247.25 13 f2b8b5ff mono %29%3B
+rect 279.2 264.8 492.8 17.550001 37443eff
+rect 435.2 264.8 54.600002 17.550001 53715dff
+text 279.2 264.8 13 8fd6a0ff mono %2B%20%20%20%20println%21%28
+text 388.40002 264.8 13 f0c068ff mono %22hello%2C%20world%22
+text 497.60004 264.8 13 8fd6a0ff mono %29%3B
+rect 279.2 282.35 492.8 17.550001 37443eff
+text 279.2 282.35 13 8fd6a0ff mono %2B%20%20%20%20run%28%29%3B
+text 279.2 299.90002 13 e6e0e9ff mono %20%7D
+text 279.2 317.45 13 e6e0e9ff mono %20
+text 279.2 335 13 e6e0e9ff mono %20
+text 287 335 13 ff50beff mono fn
+text 302.6 335 13 e6e0e9ff mono %20run%28%29%20%7B%7D
+endclip

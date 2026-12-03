@@ -1,0 +1,26 @@
+# F-LIFE-08: the real `iyakki healthcheck` (the program's HTTP health check): it answers a healthy loopback server, tries the next address of a name when the first is refused (localhost has ::1 and 127.0.0.1, the server listens on 127.0.0.1 only), and gives up on an address that never answers within a few seconds instead of the system's two minutes.
+timeout: 120
+--- run
+printf '%s' 'tok-0123456789-0123456789-abcdef' > tok
+iyakki pkg keygen cat >/dev/null
+mkdir -p st
+setsid iyakki store-server --data $W/st --listen 127.0.0.1:19071 --publish-token-file $W/tok --catalog-key-file $W/cat.key </dev/null >st.log 2>&1 &
+echo $! > pid
+for i in 1 2 3 4 5 6 7 8 9 10; do iyakki healthcheck http://127.0.0.1:19071/healthz && break; sleep 1; done
+iyakki healthcheck http://127.0.0.1:19071/healthz; echo "HEALTHY rc=$?"
+iyakki healthcheck http://localhost:19071/healthz; echo "NAME WITH TWO ADDRESSES rc=$?"
+iyakki healthcheck http://127.0.0.1:19071/nosuchpath; echo "WRONG PATH rc=$?"
+iyakki healthcheck http://127.0.0.1:19070/healthz; echo "CLOSED PORT rc=$?"
+T0=$(date +%s)
+iyakki healthcheck http://10.0.2.77:80/healthz; echo "SILENT ADDRESS rc=$?"
+T1=$(date +%s)
+echo "SILENT ADDRESS SECONDS: $((T1 - T0))"
+if [ $((T1 - T0)) -lt 15 ]; then echo "GAVE UP IN UNDER 15 SECONDS"; fi
+kill $(cat pid) 2>/dev/null
+--- expect
+must ^HEALTHY rc=0
+must ^NAME WITH TWO ADDRESSES rc=0
+must ^WRONG PATH rc=1
+must ^CLOSED PORT rc=1
+must ^SILENT ADDRESS rc=1
+must ^GAVE UP IN UNDER 15 SECONDS

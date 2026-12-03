@@ -1,0 +1,33 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Store
+hit 20 8 760 22.95 0 text Store
+rrect 20 38.95 760 27 8 1f222bff
+text 61.2 44.95 15 acb2c2ff bold Discover
+hit 20 38.95 152 27 160 tab Discover
+text 208.85 44.95 15 acb2c2ff bold Installed
+hit 172 38.95 152 27 161 tab Installed
+text 356.5 44.95 15 acb2c2ff bold Publishers
+hit 324 38.95 152 27 162 tab Publishers
+text 517.2 44.95 15 acb2c2ff bold Settings
+hit 476 38.95 152 27 163 tab Settings
+rrect 628 38.95 152 27 8 7ca4f6ff
+text 682.25 44.95 15 000000ff bold Setup
+hit 628 38.95 152 27 164 tab Setup
+rrect 20 73.95 760 27 8 1f222bff
+text 111.86667 79.95 15 acb2c2ff bold Software
+hit 20 73.95 253.33333 27 200 tab Software
+text 365.19998 79.95 15 acb2c2ff bold Hardware
+hit 273.3333 73.95 253.33333 27 201 tab Hardware
+rrect 526.6666 73.95 253.33333 27 8 7ca4f6ff
+text 618.5333 79.95 15 000000ff bold Services
+hit 526.6666 73.95 253.33333 27 202 tab Services
+clip 20 108.95 760 351.05
+text 20 112.95 12 7ca4f6ff bold THE%20MANAGED%20CLUSTER%20%28K3S%29
+rrect 20 137.6 6 6 3 acb2c2ff
+text 34 131.15 14 eaedf4ff bold Not%20installed
+text 20 150.04999 14 acb2c2ff regular k3s%20is%20not%20installed.%20Install%20it%20from%20the%20Software%20page%3B%20the%20services%20that%20run%20in%20a%20cluster%20need
+text 20 168.95 14 acb2c2ff regular it.
+text 20 197.85 12 7ca4f6ff bold ADD-ONS%20AND%20TOOLKITS
+text 20 216.05 14 acb2c2ff regular None%20are%20set%20up.
+endclip

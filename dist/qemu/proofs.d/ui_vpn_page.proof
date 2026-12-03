@@ -1,0 +1,12 @@
+# F-VPN-12 (the page only): Settings, Network, VPN opened in the real shell of the guest: the import, enable, mode and filters, delete and retry controls and the plain words about modes and the kill switch.
+timeout: 120
+--- ui
+settings VPN
+snap
+buttons
+--- expect
+must ^BUTTONS: .*Import file ; Import clipboard ; Enable / Disable ; Mode and filters ; Delete ; Login ; Retry
+must FULL sends all traffic through the VPN\. HYBRID sends only what your filters match
+must The kill switch is off
+must No profiles yet\. Press i to import one\.
+must IYAKKI provides no VPN service

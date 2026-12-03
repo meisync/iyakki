@@ -1,0 +1,25 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold RUNS
+rrect 20 39.8 92.899994 31.499998 8 1c1f28ff
+text 36 48.05 15 eaedf4ff bold Refresh
+hit 20 39.8 92.899994 31.499998 2 button Refresh
+rrect 20 79.299995 760 380.7 10 0c0e13ff
+rrect 28 87.299995 744 24 6 11131aff
+outline 28 87.299995 744 24 6 1 3a3f4eff
+text 38 91.799995 15 9ea5b7ff regular Search
+hit 28 87.299995 744 24 100 field Search
+rrect 28 117.299995 744 24 6 1f222bff
+outline 28 117.299995 744 24 6 2 286edcff
+text 713.95 122.799995 13 9ea5b7ff regular running
+text 58.5 121.799995 15 eaedf4ff regular Tidy%20the%20notes%20folder%20and%20delete%20the%20old%20drafts
+hit 28 117.299995 744 24 108 item Tidy%20the%20notes%20folder%20and%20delete%20the%20old%20drafts
+rrect 28 145.29999 744 24 6 1f222bff
+text 699.65 150.79999 13 9ea5b7ff regular completed
+text 58.5 149.79999 15 eaedf4ff regular What%20is%20on%20my%20calendar%20this%20week
+hit 28 145.29999 744 24 109 item What%20is%20on%20my%20calendar%20this%20week
+rrect 28 173.29999 744 24 6 1f222bff
+text 721.1 178.79999 13 9ea5b7ff regular failed
+text 58.5 177.79999 15 eaedf4ff regular Summarise%20the%20quarterly%20report
+hit 28 173.29999 744 24 110 item Summarise%20the%20quarterly%20report
+text 28 438 12 9ea5b7ff regular 3%20of%203

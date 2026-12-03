@@ -1,0 +1,76 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Morning%20report%20%C2%B7%20run1
+rrect 20 35.8 83.86 21 10.5 f0c068ff
+text 28 39.8 13 000000ff bold needs%20you
+hit 20 35.8 83.86 21 0 text needs%20you
+text 111.86 37.9 12 acb2c2ff regular v3%20%C2%B7%20manual%20%C2%B7%20started%20just%20now%20%C2%B7%20waiting%20for%20you
+rrect 20 64.8 63.8 24 8 1c1f28ff
+text 34.5 69.3 15 eaedf4ff bold Back
+hit 20 64.8 63.8 24 1 button Back
+rrect 87.8 64.8 72.5 24 8 1c1f28ff
+text 102.3 69.3 15 eaedf4ff bold Graph
+hit 87.8 64.8 72.5 24 14 button Graph
+rrect 164.3 64.8 81.2 24 8 1c1f28ff
+text 178.8 69.3 15 eaedf4ff bold Timing
+hit 164.3 64.8 81.2 24 15 button Timing
+rrect 249.5 64.8 89.899994 24 8 8a80ffff
+text 264 69.3 15 000000ff bold Approve
+hit 249.5 64.8 89.899994 24 11 button Approve
+rrect 343.4 64.8 81.2 24 8 1c1f28ff
+text 357.9 69.3 15 eaedf4ff bold Reject
+hit 343.4 64.8 81.2 24 12 button Reject
+rrect 428.59998 64.8 98.6 24 8 ff8080ff
+text 443.09998 69.3 15 000000ff bold Stop%20run
+hit 428.59998 64.8 98.6 24 6 button Stop%20run
+rrect 531.19995 64.8 98.6 24 8 1c1f28ff
+text 545.69995 69.3 15 eaedf4ff bold Pictures
+hit 531.19995 64.8 98.6 24 31 button Pictures
+rrect 633.7999 64.8 107.299995 24 8 1c1f28ff
+text 648.2999 69.3 15 eaedf4ff bold QA%20report
+hit 633.7999 64.8 107.299995 24 32 button QA%20report
+rrect 20 92.8 63.8 24 8 1c1f28ff
+text 34.5 97.3 15 eaedf4ff bold Skip
+hit 20 92.8 63.8 24 9 button Skip
+rrect 87.8 92.8 142.1 24 8 1c1f28ff
+text 102.3 97.3 15 eaedf4ff bold Run%20from%20here
+hit 87.8 92.8 142.1 24 10 button Run%20from%20here
+rrect 233.90001 92.8 89.899994 24 8 1c1f28ff
+text 248.40001 97.3 15 eaedf4ff bold Refresh
+hit 233.90001 92.8 89.899994 24 2 button Refresh
+text 20 124.8 14 acb2c2ff regular Waiting%20for%20you.%20Sending%20the%20mail%20needs%20your%20answer.
+rrect 20 148.40001 288.8 311.59998 10 0c0e13ff
+rrect 28 156.40001 272.8 24 6 11131aff
+outline 28 156.40001 272.8 24 6 1 3a3f4eff
+text 38 160.90001 15 9ea5b7ff regular Search
+hit 28 156.40001 272.8 24 1200 field Search
+rrect 28 186.40001 272.8 24 6 1f222bff
+text 264.19998 191.90001 13 9ea5b7ff regular done
+text 58.5 190.90001 15 eaedf4ff regular Read%20the%20calendar
+hit 28 186.40001 272.8 24 1208 item Read%20the%20calendar
+rrect 28 214.40001 272.8 24 6 2e3446ff
+outline 28 214.40001 272.8 24 6 2 8a80ffff
+text 242.74998 219.90001 13 9ea5b7ff regular waiting
+text 58.5 218.90001 15 eaedf4ff regular Ask%20before%20sending
+hit 28 214.40001 272.8 24 1209 item Ask%20before%20sending
+rrect 28 242.40001 272.8 24 6 1f222bff
+text 242.74998 247.90001 13 9ea5b7ff regular pending
+text 58.5 246.90001 15 eaedf4ff regular Send%20the%20mail
+hit 28 242.40001 272.8 24 1210 item Send%20the%20mail
+text 28 438 12 9ea5b7ff regular 3%20of%203%20%C2%B7%201%20chosen
+rect 316.8 174.40001 76.2 1 3a3f4eff
+rect 316.8 173.40001 76.2 2 8a80ffff
+text 328.8 154.40001 15 eaedf4ff bold Output
+hit 316.8 148.40001 76.2 27 240 tab Output
+rect 397 174.40001 67.5 1 3a3f4eff
+text 409 154.40001 15 acb2c2ff bold Input
+hit 397 148.40001 67.5 27 241 tab Input
+rect 468.5 174.40001 60 1 3a3f4eff
+text 485.45 154.40001 15 acb2c2ff bold Log
+hit 468.5 148.40001 60 27 242 tab Log
+rect 532.5 174.40001 93.6 1 3a3f4eff
+text 544.5 154.40001 15 acb2c2ff bold Attempts
+hit 532.5 148.40001 93.6 27 243 tab Attempts
+text 316.8 181.40001 12 acb2c2ff bold Ask%20before%20sending%20%C2%B7%20waiting
+text 316.8 202.20001 14 eaedf4ff regular %28nothing%29
+hit 316.8 202.20001 463.2 19.6 0 text %28nothing%29

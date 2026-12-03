@@ -1,0 +1,28 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 12 40 336 24 6 11131aff
+outline 12 40 336 24 6 2 7ca4f6ff
+text 22 44.5 15 9ea5b7ff regular Search
+hit 12 40 336 24 10000 field Search
+rrect 12 70 336 48.45 8 2e3446ff
+hit 12 70 336 48.45 10008 item Work%20GitHub
+outline 12 70 336 48.45 8 1 7ca4f6a0
+rrect 69 90.225 8 8 4 74d6a0ff
+text 228.75 87.725 13 9ea5b7ff regular GitHub%20%C2%B7%20worked
+text 83 76 14 eaedf4ff bold Work%20GitHub
+text 83 94.9 13 9ea5b7ff regular github.example.org%E2%80%A6
+rrect 12 124.45 336 48.45 8 1f222bff
+hit 12 124.45 336 48.45 10009 item Lab%20server
+rrect 69 144.675 8 8 4 ff8080ff
+text 209.5 142.175 13 9ea5b7ff regular GitLab%20%C2%B7%20did%20not%E2%80%A6
+text 83 130.45 14 eaedf4ff bold Lab%20server
+text 83 149.34999 13 9ea5b7ff regular git.lab.example%E2%80%A6
+rrect 12 178.9 336 48.45 8 1f222bff
+hit 12 178.9 336 48.45 10010 item Backup%20box
+rrect 69 199.125 8 8 4 acb2c2ff
+text 221.6 196.625 13 9ea5b7ff regular SSH%20%C2%B7%20not%20tested
+text 83 184.9 14 eaedf4ff bold Backup%20box
+text 83 203.79999 13 9ea5b7ff regular backup.example.or%E2%80%A6

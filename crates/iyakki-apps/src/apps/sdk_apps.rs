@@ -1,0 +1,2035 @@
+//! USAGE (the pilot of moving the native tiles onto the SDK) is mounted here too, and unlike EDIT and CLI it has no switch: it is the one USAGE
+//! screen, the older tile (`iyakki-tile-usage`, adapter `usage.rs`) stays in the tree until the parity list in
+//! docs/development/SDK-MIGRATION-TEMPLATE.md is closed.
+//!
+//! EDIT and CLI written on the UI SDK, in the shell (F-SDK-34): the apps are the crates `iyakki-app-edit` and `iyakki-app-terminal`; this file
+//! is the shell side they share, the same as SAMPLE's (`sample.rs`): shell events become SDK events (and the touch screen's pinch becomes the
+//! SDK's pinch gesture, which changes the text size), the SDK's frame is drawn on the screen through the raster canvas, and the first time the
+//! tile gets the session its ports become the core's (the person's own files, assistant and terminal, the dock, the wallpaper and the app's own
+//! kept text size). The old EDIT and CLI screens stay; the person chooses the SDK version (`iyakki_shared::sdkapps`, Settings -> Appearance or
+//! the chat tool `display_sdk_apps_set`) and the shell then opens this tile under the same app id, so the policy, the dock, the launcher and
+//! the audit are the old app's own.
+
+use iyakki_app_calendar::CalendarApp;
+use iyakki_app_chat::ChatApp;
+use iyakki_app_checkup::CheckupApp as CheckupSdkApp;
+use iyakki_app_system::SystemApp as SystemSdkApp;
+use iyakki_app_mesh::MeshApp as MeshSdkApp;
+use iyakki_app_rag::RagApp as RagSdkApp;
+use iyakki_app_inbox::InboxApp as InboxSdkApp;
+use iyakki_app_git::GitApp as GitSdkApp;
+use iyakki_app_dash::DashApp as DashSdkApp;
+use iyakki_app_board::BoardApp as BoardSdkApp;
+use iyakki_app_k8s::K8sApp as K8sSdkApp;
+use iyakki_app_devtools::DevToolsApp;
+use iyakki_app_disks::DisksApp as SdkDisksApp;
+use iyakki_app_doctor::DoctorApp;
+use iyakki_app_pdf::PdfApp as SdkPdfApp;
+use iyakki_app_edit::EditApp;
+use iyakki_app_learn::LearnApp as LearnSdkApp;
+use iyakki_app_lab::LabApp as LabSdkApp;
+use iyakki_app_voice::VoiceApp as VoiceSdkApp;
+use iyakki_app_store::StoreApp as StoreSdkApp;
+use iyakki_app_tales::TalesApp as TalesSdkApp;
+use iyakki_app_firewall::FirewallApp;
+use iyakki_app_files::FilesApp;
+use iyakki_app_hostfiles::HostFilesApp;
+use iyakki_app_cameras::CamerasApp;
+use iyakki_app_linuxwin::LinuxWinApp;
+use iyakki_app_radio::RadioApp;
+use iyakki_app_remotefiles::RemoteFilesApp as SdkRemoteFilesApp;
+use iyakki_app_scan::ScanApp as SdkScanApp;
+use iyakki_app_runlog::RunLogApp;
+use iyakki_app_runs::RunsApp;
+use iyakki_app_flows::FlowsApp as FlowsSdkApp;
+use iyakki_app_settings::SettingsHostApp;
+use iyakki_app_terminal::CliApp;
+use iyakki_app_usage::UsageApp;
+use iyakki_app_widgets::WidgetsApp;
+use iyakki_core_api::Core;
+use iyakki_ui_sdk::app::{Flow as UiFlow, UiApp};
+use iyakki_ui_sdk::desktop::{Arrangement, MemDock, MemWallpaper, Screen};
+use iyakki_ui_sdk::event::{Gesture, Mods, UiEvent, UiKey};
+use iyakki_ui_sdk::files::MemFiles;
+use iyakki_ui_sdk::host::Host;
+use iyakki_ui_sdk::ports::{check_key, PortError, StoragePort};
+use iyakki_ui_sdk::raster::RasterCanvas;
+use iyakki_ui_sdk::terminal::MemTerminal;
+use iyakki_ui_sdk::usage::{Range, Scope, Series, UsageError, UsagePort};
+use std::sync::Arc;
+
+use super::sample::{look_now, type_now, CoreDock, CoreFilesPort, CoreTerminalPort, CoreWallpaper, SampleTile};
+use super::{App, AppCx, Flow};
+use crate::gfx::{Gfx, Icon};
+use crate::ui::{Event, Key, Nav, TouchPhase, R};
+
+/// What the shell says about the app: the old app's own title, icon and colour, so the tile is the same app to the person.
+struct Look {
+    title: &'static str,
+    icon: Icon,
+    accent: [u8; 4],
+    hint: &'static str,
+}
+
+/// The app's kept text (the text size) in the core's app data for this person, under the app's own id.
+pub struct AppStorage {
+    core: Arc<dyn Core>,
+    user: String,
+    app: &'static str,
+}
+
+impl AppStorage {
+    pub fn new(core: Arc<dyn Core>, user: &str, app: &'static str) -> AppStorage {
+        AppStorage { core, user: user.to_string(), app }
+    }
+}
+
+impl StoragePort for AppStorage {
+    fn get(&mut self, key: &str) -> Option<String> {
+        self.core.app_data().get(&self.user, self.app, key)
+    }
+    fn set(&mut self, key: &str, value: &str) -> Result<(), PortError> {
+        check_key(key)?;
+        self.core.app_data().set(&self.user, self.app, key, value).map_err(|e| if e.contains("256") { PortError::TooBig } else { PortError::Denied })
+    }
+    fn remove(&mut self, key: &str) -> Result<(), PortError> {
+        self.core.app_data().remove(&self.user, self.app, key).map_err(|_| PortError::Denied)
+    }
+    fn keys(&mut self) -> Vec<String> {
+        self.core.app_data().keys(&self.user, self.app)
+    }
+}
+
+/// A key of the shell as the SDK's key and the modifiers held, for an app that says `wants_all_keys` (F-SDK-342): Ctrl and Alt with a letter (the
+/// letter in lower case, Shift as a modifier when the letter came as a capital), Shift with Tab (`BackTab`) and with the arrows, Home, End, Page Up,
+/// Page Down and F1 to F12. A key the SDK has no name for is `None`.
+pub(super) fn key_parts(k: &Key) -> Option<(UiKey, Mods)> {
+    let lower = |c: char, m: Mods| (UiKey::Char(c.to_ascii_lowercase()), Mods { shift: c.is_ascii_uppercase(), ..m });
+    Some(match k {
+        Key::Char(c) => (UiKey::Char(*c), Mods::NONE),
+        Key::Ctrl(c) => lower(*c, Mods::CTRL),
+        Key::Alt(c) => lower(*c, Mods::ALT),
+        Key::Enter => (UiKey::Enter, Mods::NONE),
+        Key::Backspace => (UiKey::Backspace, Mods::NONE),
+        Key::Delete => (UiKey::Delete, Mods::NONE),
+        Key::Tab => (UiKey::Tab, Mods::NONE),
+        Key::BackTab => (UiKey::Tab, Mods::SHIFT),
+        Key::Esc => (UiKey::Esc, Mods::NONE),
+        Key::Up => (UiKey::Up, Mods::NONE),
+        Key::Down => (UiKey::Down, Mods::NONE),
+        Key::Left => (UiKey::Left, Mods::NONE),
+        Key::Right => (UiKey::Right, Mods::NONE),
+        Key::Home => (UiKey::Home, Mods::NONE),
+        Key::End => (UiKey::End, Mods::NONE),
+        Key::PageUp => (UiKey::PageUp, Mods::NONE),
+        Key::PageDown => (UiKey::PageDown, Mods::NONE),
+        Key::F(n) if (1..=12).contains(n) => (UiKey::F(*n), Mods::NONE),
+        Key::Nav { nav, shift, ctrl } => {
+            let k = match nav {
+                Nav::Left => UiKey::Left,
+                Nav::Right => UiKey::Right,
+                Nav::Up => UiKey::Up,
+                Nav::Down => UiKey::Down,
+                Nav::Home => UiKey::Home,
+                Nav::End => UiKey::End,
+                Nav::PageUp => UiKey::PageUp,
+                Nav::PageDown => UiKey::PageDown,
+            };
+            (k, Mods { shift: *shift, ctrl: *ctrl, alt: false })
+        }
+        _ => return None,
+    })
+}
+
+/// F-SDK-7488: how often (ms) the shell has to draw an SDK app whose screen is not moving: only a safety net, since a change asks for its own frame.
+const IDLE_REDRAW_MS: u64 = 250;
+/// F-SDK-8906: the net of an app that says its last tick changed nothing (`UiApp::changed_by_tick`) and that nothing moves: one second.
+const QUIET_REDRAW_MS: u64 = 1000;
+
+/// One SDK app as the shell's tile.
+pub struct SdkAppTile<A: UiApp> {
+    host: Host<A>,
+    look: Look,
+    /// Makes the app with the core's ports for this person (once, when the tile has seen the session).
+    make: fn(&AppCx, &str) -> A,
+    /// An app whose port must ask the shell to open another place with a detail (Settings -> Firewall) is made with the tile's request slot too.
+    make_asked: Option<fn(&AppCx, &str, &Asked) -> A>,
+    bound: bool,
+    shape: (u32, u32, f32),
+    /// Where the app was drawn last (the pinch is told in screen pixels; the app wants its own units).
+    area: R,
+    started: std::time::Instant,
+    asked: Asked,
+    /// The last place of the pointer told to the app (whole pixels), so a still pointer sends nothing: moves are rate limited by position.
+    moved: Option<(i32, i32)>,
+    /// A finger of the touch screen is down and was given to the host (`Event::Touch`): the wheel steps it makes are the drag's own, so they
+    /// are kept back (the list is scrolled once).
+    finger: bool,
+    /// Where the pane was and how big when the finger came down: a pane that moved or changed size mid-drag cancels the finger.
+    finger_pane: Option<(R, (u32, u32, f32))>,
+    /// Where the app's picture (a region of the role `Image`) was drawn last, in the app's units: the place a press over it is measured from
+    /// (only for an app that says `wants_pointer`).
+    surface: Option<iyakki_ui_sdk::geom::Rect>,
+}
+
+/// What an app asked the shell to open: the app id, or the app id and a detail with a tab between them (Settings, `tab:firewall`).
+pub(super) type Asked = Arc<std::sync::Mutex<Option<String>>>;
+
+impl<A: UiApp> SdkAppTile<A> {
+    fn with(app: A, look: Look, make: fn(&AppCx, &str) -> A) -> SdkAppTile<A> {
+        let host = Host::new(app, look_now(), Arrangement::single(1280, 720), Box::new(MemDock::knowing(&[])), Box::new(MemWallpaper::default()));
+        SdkAppTile { host, look, make, make_asked: None, bound: false, shape: (1280, 720, 1.0), area: R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, started: std::time::Instant::now(), asked: Default::default(), moved: None, finger: false, finger_pane: None, surface: None }
+    }
+
+    fn bind(&mut self, cx: &AppCx) {
+        if self.bound {
+            return;
+        }
+        self.bound = true;
+        let user = cx.session.user.clone();
+        if user.is_empty() {
+            return;
+        }
+        self.host.app = match self.make_asked {
+            Some(make) => make(cx, &user, &self.asked),
+            None => (self.make)(cx, &user),
+        };
+        self.host.dock = Box::new(CoreDock { core: cx.core.clone(), cx: cx.clone(), asked: self.asked.clone() });
+        self.host.wallpaper = Box::new(CoreWallpaper { core: cx.core.clone(), cx: cx.clone() });
+    }
+
+    /// The SDK event for a shell event: the usual ones (`SampleTile::map`), and the touch screen's pinch in the app's own units.
+    fn map(&self, ev: &Event) -> Option<UiEvent> {
+        match ev {
+            Event::Pinch { scale_milli, x, y } => Some(UiEvent::Gesture(Gesture::Pinch { scale: *scale_milli as f32 / 1000.0, x: (*x as f32 - self.area.x) / self.shape.2, y: (*y as f32 - self.area.y) / self.shape.2 })),
+            Event::PinchEnd { scale_milli } => Some(UiEvent::Gesture(Gesture::PinchEnd { scale: *scale_milli as f32 / 1000.0 })),
+            other => SampleTile::map(other),
+        }
+    }
+
+    /// The finger of a touch screen, in the app's own units. It goes to the host only when the app asked for fingers and the finger came down
+    /// on this pane; a finger that began elsewhere (the top bar, another pane) is never given to the app, and a move or lift without a down
+    /// of ours is dropped. The host makes no tap of it (the shell's click does).
+    fn touch(&mut self, phase: TouchPhase, x: i32, y: i32) {
+        use iyakki_ui_sdk::event::Phase;
+        if !self.host.wants_touch() {
+            return;
+        }
+        let t_ms = self.started.elapsed().as_millis() as u64;
+        let (px, py) = ((x as f32 - self.area.x) / self.shape.2, (y as f32 - self.area.y) / self.shape.2);
+        match phase {
+            TouchPhase::Down => {
+                if self.finger {
+                    self.host.finger(px, py, Phase::Cancel, t_ms);
+                    self.finger = false;
+                }
+                if self.area.contains(x, y) {
+                    self.host.take_long_press();
+                    self.host.finger(px, py, Phase::Down, t_ms);
+                    self.finger = true;
+                    self.finger_pane = Some((self.area, self.shape));
+                }
+            }
+            TouchPhase::Move if self.finger => {
+                self.host.finger(px, py, Phase::Move, t_ms);
+            }
+            TouchPhase::Up if self.finger => {
+                self.finger = false;
+                self.host.finger(px, py, Phase::Up, t_ms);
+            }
+            TouchPhase::Cancel if self.finger => {
+                self.finger = false;
+                self.host.finger(px, py, Phase::Cancel, t_ms);
+            }
+            _ => {}
+        }
+    }
+
+    /// The app, for a test.
+    pub fn app(&self) -> &A {
+        &self.host.app
+    }
+}
+
+impl<A: UiApp> App for SdkAppTile<A> {
+    fn title(&self) -> &'static str {
+        self.look.title
+    }
+    fn icon(&self) -> Icon {
+        self.look.icon
+    }
+    fn accent(&self) -> [u8; 4] {
+        self.look.accent
+    }
+    fn hint(&self) -> String {
+        // the app's own words when it has them, else the shell's line for the tile
+        let h = self.host.app.hint();
+        if h.is_empty() { self.look.hint.into() } else { h }
+    }
+    fn help(&self) -> Vec<String> {
+        let h = self.host.app.help();
+        if h.is_empty() { self.hint().split(" · ").map(str::to_string).collect() } else { h }
+    }
+    fn wants_keyboard(&self) -> bool {
+        self.host.wants_keyboard()
+    }
+    /// F-SDK-7488: the shell draws this app at the frame rate (33 ms) only while the app says something on its screen moves (`UiApp::wants_frames`), and at the
+    /// slow safety rate otherwise: an event, a tick that changed something or a pointer move still asks for its own frame. To remove: delete this method (the
+    /// trait default is the shell's 100 ms net).
+    fn idle_redraw_ms(&self) -> u64 {
+        if self.host.wants_frames() {
+            33
+        } else if self.host.quiet() {
+            QUIET_REDRAW_MS
+        } else {
+            IDLE_REDRAW_MS
+        }
+    }
+    /// The app's chat tools once it has its ports (before that it is a placeholder with no person behind it and offers none).
+    fn app_tools(&self) -> Vec<(&'static str, iyakki_ui_sdk::assistant::ToolSpec)> {
+        if !self.bound {
+            return Vec::new();
+        }
+        let id = self.host.app.id();
+        self.host.app.tool_specs().into_iter().map(|t| (id, t)).collect()
+    }
+    fn run_app_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
+        if !self.bound {
+            return Err("the app is not ready".into());
+        }
+        self.host.app.run_tool(tool, args_json)
+    }
+    /// F-SDK-233: a play, pause, next, previous or stop key reaches the open app through `UiApp::media_key`; true when the app used it, so the shell's
+    /// own answer is skipped. The volume and brightness keys are not media keys: they stay the shell's.
+    fn media_key(&mut self, k: crate::fnkeys::FnKey, _cx: &AppCx) -> bool {
+        use crate::fnkeys::FnKey;
+        use iyakki_ui_sdk::radio::MediaKey;
+        if !self.bound {
+            return false;
+        }
+        let key = match k {
+            FnKey::PlayPause => MediaKey::PlayPause,
+            FnKey::Next => MediaKey::Next,
+            FnKey::Prev => MediaKey::Prev,
+            FnKey::Stop => MediaKey::Stop,
+            _ => return false,
+        };
+        self.host.app.media_key(key)
+    }
+    fn wants_touch(&self) -> bool {
+        self.host.wants_touch()
+    }
+    fn wants_alt(&self) -> bool {
+        self.host.wants_alt()
+    }
+    fn take_long_press(&mut self) -> bool {
+        self.host.take_long_press()
+    }
+    fn drag_hover(&mut self, on: bool) -> bool {
+        self.host.app.drop_hover(on)
+    }
+    /// F-SDK-2701, F-SDK-2471: an app that takes drops (`UiApp::drop_paths`) gets the dropped paths and the shell opens no import dialog of its own; any other app keeps the default.
+    fn on_drop(&mut self, paths: &[std::path::PathBuf], _cx: &AppCx) -> super::DropAction {
+        let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        match self.host.app.drop_paths(&paths) {
+            None => super::DropAction::Uploads,
+            Some(note) if note.is_empty() => super::DropAction::Taken,
+            Some(note) => super::DropAction::Ignore(note),
+        }
+    }
+    fn advance_clock(&mut self, ms: u64) {
+        let back = std::time::Duration::from_millis(ms);
+        self.started = self.started.checked_sub(back).unwrap_or(self.started);
+    }
+    /// A finger drag already scrolls what is under it through the host's gestures: its wheel steps are taken here and dropped, so a list is not
+    /// scrolled twice. Every other wheel step (a wheel, a touchpad, a finger of an app that did not ask) goes the usual way.
+    fn scroll_px(&mut self, _px: i32, _cx: &AppCx) -> bool {
+        self.finger
+    }
+    fn place(&mut self, w: f32, h: f32, view: &str, index: usize, count: usize) {
+        let pane = iyakki_ui_sdk::desktop::Pane { screen: self.host.pane.screen, view: view.to_string(), w, h };
+        self.host.place(pane, iyakki_ui_sdk::desktop::ViewInfo { name: view.to_string(), index, count });
+    }
+    fn open_item(&mut self, item: &str, cx: &AppCx) {
+        self.bind(cx);
+        self.host.app.open_item(item);
+    }
+    fn take_request(&mut self) -> Option<(String, String)> {
+        self.host.app.take_request()
+    }
+    fn take_jump(&mut self) -> Option<(String, String)> {
+        self.asked.lock().unwrap_or_else(|e| e.into_inner()).take().map(|a| match a.split_once('\t') {
+            Some((app, item)) => (app.to_string(), item.to_string()),
+            None => (a, String::new()),
+        })
+    }
+    fn handle(&mut self, ev: &Event, cx: &AppCx) -> Flow {
+        self.bind(cx);
+        let flow = match ev {
+            // hover (F-SDK-341): only an app that draws one is sent the pointer, in its own units; leaving the pane clears it
+            Event::MouseMove(x, y) if self.host.wants_hover() || self.host.wants_pointer() => {
+                if self.moved != Some((*x, *y)) {
+                    self.moved = Some((*x, *y));
+                    let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
+                    if self.area.contains(*x, *y) {
+                        let t_ms = self.started.elapsed().as_millis() as u64;
+                        self.host.mouse(px, py, iyakki_ui_sdk::event::Phase::Move, t_ms);
+                    } else {
+                        self.host.pointer_left();
+                    }
+                }
+                None
+            }
+            // the raw pointer over the app's picture (a remote screen): the press with its place, the lift, and the right button
+            Event::AreaAt(_, x, y) if self.host.wants_pointer() => self.surface.map(|r| {
+                let (px, py) = (r.x + *x / self.shape.2, r.y + *y / self.shape.2);
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                self.host.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 0, x: px, y: py, phase: iyakki_ui_sdk::event::Phase::Down, t_ms }))
+            }),
+            Event::MouseUp(x, y) if self.host.wants_pointer() => {
+                let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                Some(self.host.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 0, x: px, y: py, phase: iyakki_ui_sdk::event::Phase::Up, t_ms })))
+            }
+            Event::MouseRight(x, y) if self.host.wants_pointer() || self.host.wants_secondary() => {
+                let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                let p = |phase| UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: iyakki_ui_sdk::event::SECONDARY, x: px, y: py, phase, t_ms });
+                self.host.event(&p(iyakki_ui_sdk::event::Phase::Down));
+                Some(self.host.event(&p(iyakki_ui_sdk::event::Phase::Up)))
+            }
+            // the keys beyond the plain ones go to an app that asked for them, through the host's one gate; any other app keeps the older map below
+            Event::Key(k) if self.host.wants_all_keys() => key_parts(k).map(|(uk, m)| self.host.key(uk, m)),
+            Event::Tick => Some(self.host.tick(self.started.elapsed().as_millis() as u64)),
+            Event::Touch(phase, x, y) => {
+                self.touch(*phase, *x, *y);
+                None
+            }
+            // the wheel steps of a finger that is dragging (the shell turns them into notches when a menu is over the pane) are the drag's own
+            Event::Scroll(_) if self.finger => None,
+            _ => self.map(ev).map(|e| self.host.event(&e)),
+        };
+        match flow {
+            Some(UiFlow::Back) => Flow::Back,
+            _ => Flow::Stay,
+        }
+    }
+    fn list_frame(&mut self, w: f32, h: f32, cx: &AppCx) -> Option<String> {
+        self.bind(cx);
+        self.host.look = look_now();
+        self.host.type_style = type_now();
+        self.host.resize(w, h);
+        Some(self.host.record().to_text())
+    }
+    fn list_apply(&mut self, batch: &str, cx: &AppCx) -> Option<Result<(String, bool), String>> {
+        self.bind(cx);
+        self.host.look = look_now();
+        self.host.type_style = type_now();
+        Some(iyakki_ui_sdk::wire::apply_batch(&mut self.host, batch))
+    }
+    fn render(&mut self, g: &mut Gfx, area: R, s: f32, cx: &AppCx, _tick: u64) {
+        self.bind(cx);
+        let want = (area.w.round() as u32, area.h.round() as u32, s);
+        if want != self.shape {
+            self.shape = want;
+            self.host.arrangement = Arrangement::new(vec![Screen { id: 0, name: "screen".into(), width: want.0, height: want.1, scale: want.2, x: 0, y: 0, primary: true }]);
+        }
+        // the pane moved or changed size under a finger: the units of the drag no longer match, so the finger is let go
+        if self.finger && self.finger_pane.is_some_and(|(a, s)| a != area || s != self.shape) {
+            self.finger = false;
+            let t_ms = self.started.elapsed().as_millis() as u64;
+            self.host.finger(0.0, 0.0, iyakki_ui_sdk::event::Phase::Cancel, t_ms);
+        }
+        self.area = area;
+        // the on-screen keyboard's button floats at the bottom right while a line has the keys: the app keeps its controls out of that corner
+        self.host.corner_reserve = if self.host.wants_keyboard() { crate::osk::Osk::corner_reserve(area.w, area.h, s) } else { 0.0 };
+        self.host.look = look_now();
+        self.host.type_style = type_now();
+        // an app that draws a hover: every control is a probe (the shell draws again when the pointer crosses its edge), and the frame's hit
+        // regions are kept so the host knows what is under the pointer
+        let pointer = self.host.wants_pointer();
+        let probe = self.host.wants_hover() || pointer;
+        let mut rc = RasterCanvas::new(g, area, s).with_hover_probes(probe).with_pointer_surface(pointer);
+        self.host.draw(&mut rc);
+        if probe {
+            let hits = rc.take_hits();
+            if pointer {
+                self.surface = hits.ops.iter().find_map(|o| if let iyakki_ui_sdk::list::Op::Hit(r, h) = o { (h.role == iyakki_ui_sdk::canvas::Role::Image).then_some(*r) } else { None });
+            }
+            self.host.set_last(hits);
+        }
+    }
+}
+
+/// EDIT on the UI SDK: the person's files, the assistant beside the editor and the kept text size, all through the core.
+pub type EditTile = SdkAppTile<EditApp>;
+/// CLI on the UI SDK: the core's terminal (lines and the whole session) and the kept text size.
+pub type CliTile = SdkAppTile<CliApp>;
+/// CALENDAR on the UI SDK (pilot of the migration of the native tiles): the person's events and alarms, the machine's zone and the audit log,
+/// all through the calendar port (`calendar_sdk.rs`).
+pub type CalendarTile = SdkAppTile<CalendarApp>;
+
+/// RADIO on the UI SDK (migration of the native tiles): the player, the person's stations, the directory search and the speaker question, all through
+/// the radio port (`radio_sdk.rs`); the person's choice like CALENDAR (`display_sdk_apps_set` with app `radio`).
+pub type RadioTile = SdkAppTile<RadioApp>;
+
+/// RUNS on the UI SDK (migration of the web tile `iyakki-tile-runs`): the person's runs, one run's lines, its waiting questions and Stop, through the
+/// runs port (`runs_sdk.rs`); the person's choice like RADIO (`display_sdk_apps_set` with app `runs`). The fuller RUNS screen stays the default.
+pub type RunsTile = SdkAppTile<RunsApp>;
+
+/// FLOWS on the UI SDK, slice 1 (migration of the native tile `iyakki-tile-flows`): the flow list, the run list and one run's page (steps, output, input,
+/// log, attempts, stop, retry, skip, run from here, approve, reject) through the flows port (`flows_sdk.rs`); the person's choice under the id `flows`
+/// (`display_sdk_apps_set` with app `flows`). The native FLOWS screen (editor, graph, board, defaults, hooks, assistant) stays the default.
+pub type FlowsSdkTile = SdkAppTile<FlowsSdkApp>;
+
+/// The full RUNS screen on the UI SDK (migration of the native tile `iyakki-tile-runlog`): the run list and the record step by step with its integrity check,
+/// delete (asks first), Copy transcript, the links to the task and the row, and the detached jobs with their log, Stop and Dismiss, through the run-log port
+/// (`runlog_sdk.rs`); the person's choice under the id `runlog` (`display_sdk_apps_set` with app `runlog`). It opens in place of the usual RUNS screen.
+pub type RunLogTile = SdkAppTile<RunLogApp>;
+
+/// WIDGETS on the UI SDK: the component test bench (every shared widget and embedded view by hand, a checklist and a live event log per component, Report issue,
+/// Reports and Summary), over the core's app data (`widgets_sdk.rs`); the person's choice under the id `widgets` (`display_sdk_apps_set` with app `widgets`).
+/// It opens in place of SAMPLE, the first app written only against the SDK.
+pub type WidgetsTile = SdkAppTile<WidgetsApp>;
+
+/// DOCTOR on the UI SDK (migration of the native tile `iyakki-tile-doctor`): the findings with their fix buttons and the share-diagnostics dialog, through the
+/// doctor port (`doctor_sdk.rs`); the person's choice under the id `doctor` (`display_sdk_apps_set` with app `doctor`). The usual screen stays the default
+/// (and still has the Manual tests tab).
+pub type DoctorTile = SdkAppTile<DoctorApp>;
+
+/// DEV TOOLS on the UI SDK (migration of the native tile `iyakki-tile-devtools`): the thirteen developer tools through the devtools port (`devtools_sdk.rs`);
+/// the person's choice under the id `devtools` (`display_sdk_apps_set` with app `devtools`). The usual screen stays the default.
+pub type DevToolsTile = SdkAppTile<DevToolsApp>;
+
+/// CHECK-UP on the UI SDK (migration of the native tile `iyakki-tile-checkup`): the guided hardware self-test through the checkup port (`checkup_sdk.rs`); the
+/// person's choice under the id `checkup` (`display_sdk_apps_set` with app `checkup`). The usual screen stays the default.
+pub type CheckupTile = SdkAppTile<CheckupSdkApp>;
+
+/// SYSTEM on the UI SDK (migration of the native tile `iyakki-tile-system`): what the machine is doing through the system port (`system_sdk.rs`); the person's
+/// choice under the id `system` (`display_sdk_apps_set` with app `system`). The usual screen stays the default.
+pub type SystemTile = SdkAppTile<SystemSdkApp>;
+
+/// MESH on the UI SDK (migration of the native tile `iyakki-tile-mesh`): a Consul cluster's services, nodes and key/value store through the mesh port (`mesh_sdk.rs`);
+/// the person's choice under the id `mesh` (`display_sdk_apps_set` with app `mesh`). The usual screen stays the default.
+pub type MeshTile = SdkAppTile<MeshSdkApp>;
+
+/// RAG on the UI SDK (migration of the native tile `iyakki-tile-rag`): search the person's documents, ask the model, the research loop, the documents list and the
+/// evidence page through the rag port (`rag_sdk.rs`); the person's choice under the id `rag` (`display_sdk_apps_set` with app `rag`). The usual screen stays the default.
+pub type RagTile = SdkAppTile<RagSdkApp>;
+
+/// INBOX on the UI SDK (migration of the native tile `iyakki-tile-inbox`): notifications, tasks and the tool calls that wait for an answer through the inbox port
+/// (`inbox_sdk.rs`); the person's choice under the id `inbox` (`display_sdk_apps_set` with app `inbox`). The usual screen stays the default.
+pub type InboxTile = SdkAppTile<InboxSdkApp>;
+
+/// GIT on the UI SDK (migration of the native tile `iyakki-tile-git`, first slice: the clones on this computer, their status, log and diffs, read only) through
+/// the git port (`git_sdk.rs`); the person's choice under the id `git` (`display_sdk_apps_set` with app `git`). The usual screen stays the default.
+pub type GitSdkTile = SdkAppTile<GitSdkApp>;
+
+/// DASH on the UI SDK (migration of the native tile `iyakki-tile-dash`, read slice): the boards, a board's panels drawn by the SDK chart widget, one panel enlarged, the time range
+/// and the data sources, through the dash port (`dash_sdk.rs`); the person's choice under the id `dash` (`display_sdk_apps_set` with app `dash`). The usual screen stays the
+/// default (it has the editor, the query box, sharing and the assistant beside the board).
+pub type DashSdkTile = SdkAppTile<DashSdkApp>;
+/// BOARD on the UI SDK (migration of the native tile `iyakki-tile-board`, first slice: the rows by status, one row in full, a move with its comment, one step back)
+/// through the board port (`board_sdk.rs`). BOARD is a tab of the AI IDE and has no app id of its own in the policy, so no person's choice opens this tile yet.
+pub type BoardSdkTile = SdkAppTile<BoardSdkApp>;
+
+/// K8S on the UI SDK (migration of the native tile `iyakki-tile-k8s`, read-only slice): the clusters, namespaces and kinds, the table of objects and the Summary, YAML,
+/// Events and Logs of one object through the cluster port (`k8s_sdk.rs`); the person's choice under the id `k8s` (`display_sdk_apps_set` with app `k8s`). The usual screen stays the default.
+pub type K8sSdkTile = SdkAppTile<K8sSdkApp>;
+/// LEARN on the UI SDK (migration of the native tile `iyakki-tile-learn`): the study plans and quizzes through the learn port (`learn_sdk.rs`); the person's choice under
+/// the id `learn` (`display_sdk_apps_set` with app `learn`). The usual screen stays the default (it has the written lessons).
+pub type LearnTile = SdkAppTile<LearnSdkApp>;
+/// LAB on the UI SDK, the PICTURE and VISION slice (migration of the native tile `iyakki-tile-lab`): pictures from words and questions about a picture through the lab port
+/// (`lab_sdk.rs`); the person's choice under the id `lab` (`display_sdk_apps_set` with app `lab`). The usual screen stays the default (it has compare, video and the clipboard).
+pub type LabTile = SdkAppTile<LabSdkApp>;
+
+/// VOICE on the UI SDK, the READ ALOUD slice (migration of the native tile `iyakki-tile-voice`): read a text aloud through the voice port (`voice_sdk.rs`); the person's choice
+/// under the id `voice` (`display_sdk_apps_set` with app `voice`). The usual screen stays the default (it has dictation, the recorder and My IYAKKI).
+pub type VoiceTile = SdkAppTile<VoiceSdkApp>;
+
+/// STORE on the UI SDK, the DISCOVER slice (migration of the native tile `iyakki-tile-store`): browse the catalogs, the details, the install review and the install, and remove,
+/// through the store port (`store_sdk.rs`); the person's choice under the id `store` (`display_sdk_apps_set` with app `store`). The usual screen stays the default (it has
+/// Installed, Publishers, Settings and Setup).
+pub type StoreSdkTile = SdkAppTile<StoreSdkApp>;
+/// TALES on the UI SDK, the WRITE AND LISTEN slice (the native tile is `iyakki-tile-tales`): describe a story, have it written, keep it in the library, read it aloud and
+/// make a PDF, through the tales port (`tales_sdk.rs`); the person's choice under the id `tales` (`display_sdk_apps_set` with app `tales`). The usual screen stays the default (it
+/// has the pictures, the chat that revises a story, saved sound and the external agents).
+pub type TalesTile = SdkAppTile<TalesSdkApp>;
+
+/// USAGE on the UI SDK: the usage log of this install, read through the core's facet, for the signed-in person.
+pub type UsageTile = SdkAppTile<UsageApp>;
+
+/// The colour of the USAGE tile (the older tile's own, so the tile is the same app to the person).
+pub(super) const USAGE_ACCENT: [u8; 4] = iyakki_uikit::legacy_ink::INK_FF82AA;
+
+/// The core's usage log behind the SDK app's port: this person's own numbers, and everyone's for a person whose policy may manage settings
+/// (the same rule the older tile applied). A program that is not given the usage log (the UI over the core's socket) answers `Unavailable`, so
+/// the screen says so in words instead of showing an empty chart.
+pub struct CoreUsagePort {
+    src: Option<Arc<dyn iyakki_tile_api::usage::UsageSource>>,
+    user: String,
+    may_see_all: bool,
+}
+
+impl CoreUsagePort {
+    pub fn of(cx: &AppCx, user: &str) -> CoreUsagePort {
+        CoreUsagePort { src: cx.b4().usage_source(), user: user.to_string(), may_see_all: cx.session.policy.manage_settings }
+    }
+}
+
+impl UsagePort for CoreUsagePort {
+    fn can_see_everyone(&mut self) -> bool {
+        self.may_see_all
+    }
+    fn series(&mut self, range: Range, scope: Scope) -> Result<Series, UsageError> {
+        let src = self.src.as_ref().ok_or(UsageError::Unavailable)?;
+        let now = src.now_unix();
+        match scope {
+            Scope::Mine => Ok(src.series(range, now, Some(&self.user))),
+            Scope::Everyone if self.may_see_all => Ok(src.series(range, now, None)),
+            Scope::Everyone => Err(UsageError::Denied),
+        }
+    }
+}
+
+fn make_usage(cx: &AppCx, user: &str) -> UsageApp {
+    UsageApp::new(Box::new(CoreUsagePort::of(cx, user)))
+}
+
+fn make_edit(cx: &AppCx, user: &str) -> EditApp {
+    let files = CoreFilesPort { core: cx.core.clone(), user: user.to_string() };
+    let assistant = super::assistant_port::CoreAssistantPort::new(cx.core.clone(), user, iyakki_app_edit::ID);
+    EditApp::new(Box::new(files)).with_assistant(Box::new(assistant)).with_storage(Box::new(AppStorage::new(cx.core.clone(), user, iyakki_app_edit::ID))).with_jobs(Box::new(super::runlog_sdk::CoreRunLogPort::new(cx)))
+}
+
+fn make_cli(cx: &AppCx, user: &str) -> CliApp {
+    CliApp::new(Box::new(CoreTerminalPort::for_app(cx.core.clone(), user.to_string(), iyakki_app_terminal::ID))).with_storage(Box::new(AppStorage::new(cx.core.clone(), user, iyakki_app_terminal::ID)))
+}
+
+fn make_calendar(cx: &AppCx, user: &str) -> CalendarApp {
+    CalendarApp::new(Box::new(super::calendar_sdk::core_calendar_port(cx.calendar(), cx.audit.clone(), user)))
+}
+
+impl CalendarTile {
+    pub fn new() -> CalendarTile {
+        let waiting = iyakki_app_calendar::port::MemCalendar::at(iyakki_clock::now_unix());
+        SdkAppTile::with(CalendarApp::new(Box::new(waiting)), Look { title: "Calendar", icon: Icon::Calendar, accent: iyakki_app_calendar::ACCENT, hint: "SDK version · ←→ day · ↑↓ week · T today · N new event · A alarms shown/hidden · D delete · Tab clock · Esc back" }, make_calendar)
+    }
+}
+
+impl Default for CalendarTile {
+    fn default() -> Self {
+        CalendarTile::new()
+    }
+}
+
+/// The name the chat's assistant sessions are opened under (the app id).
+pub const CHAT_APP: &str = iyakki_app_chat::ID;
+
+/// CHAT on the UI SDK (migration of the native tiles): the conversation through the core's assistant, the person's earlier runs and the shell's copy slot,
+/// through the chat desk port (`chat_sdk.rs`); the person's choice like RADIO (`display_sdk_apps_set` with app `chat`).
+pub type ChatTile = SdkAppTile<ChatApp>;
+
+fn make_chat(cx: &AppCx, _user: &str) -> ChatApp {
+    // F-SDK-9303: the Jobs strip over the core's run-log port (the person's own detached jobs); hidden until the chip is pressed, so the core is not asked
+    ChatApp::new(Box::new(super::chat_sdk::CoreChatDeskPort::new(cx))).with_jobs(Box::new(super::runlog_sdk::CoreRunLogPort::new(cx)))
+}
+
+impl ChatTile {
+    pub fn new() -> ChatTile {
+        SdkAppTile::with(ChatApp::empty(), Look { title: "Chat", icon: Icon::Chat, accent: iyakki_app_chat::ACCENT, hint: iyakki_app_chat::HINT }, make_chat)
+    }
+}
+
+impl Default for ChatTile {
+    fn default() -> Self {
+        ChatTile::new()
+    }
+}
+
+/// SETTINGS on the UI SDK, the thin host (`iyakki-app-settings`; plan `docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md`). It shows the real panels of
+/// the areas that have real ports (`settings_adapters`: screen, look, sound and keys, developer, firewall and shared folders) and, for every other page, one
+/// line that says it opens in the classic Settings and a button that opens the classic screen on that page. The person's choice (`display_sdk_apps_set`
+/// with app `settings`) opens it; the classic screen stays the default.
+pub type SettingsHostTile = SdkAppTile<SettingsHostApp>;
+
+thread_local! {
+    /// The next opening of Settings is the classic screen (the host's "open in the classic Settings" button asked for it); read once by [`tile_for_in`].
+    static CLASSIC_ONCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// This machine runs in cloud mode (the shell says so before it opens a tile): the hardware pages stay hidden.
+    static CLOUD_MODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The request id of the host's "open in the classic Settings" button.
+pub const CLASSIC_SETTINGS: &str = iyakki_app_settings::CLASSIC_APP;
+
+/// The next opening of Settings is the classic screen, whatever the person chose (the shell calls this for the host's classic request).
+pub fn open_classic_settings_once() {
+    CLASSIC_ONCE.with(|c| c.set(true));
+}
+
+/// The Look page's real port, the one the Settings tile's Look panel changes the person's Look through (the same adapter, cut from the shell context).
+/// Public so a shell test can take a Look the way the person does, without clicking through the panel.
+pub fn look_appearance_port(cx: &AppCx) -> Box<dyn iyakki_app_settings_look::ports::AppearancePort> {
+    super::settings_adapters::look::ports(&cx.settings_env()).appearance
+}
+
+fn make_settings_host(cx: &AppCx, _user: &str) -> SettingsHostApp {
+    let env = cx.settings_env();
+    let admin = env.admin;
+    super::settings_adapters::offer_file_chooser(&env);
+    SettingsHostApp::with_registry(super::settings_adapters::real_registry(&env)).for_person(admin, CLOUD_MODE.with(|c| c.get()))
+}
+
+impl SettingsHostTile {
+    pub fn new() -> SettingsHostTile {
+        SdkAppTile::with(SettingsHostApp::empty(), Look { title: "Settings", icon: Icon::Settings, accent: crate::ui::ACCENT_MAIN, hint: iyakki_app_settings::HINT }, make_settings_host)
+    }
+}
+
+impl Default for SettingsHostTile {
+    fn default() -> Self {
+        SettingsHostTile::new()
+    }
+}
+
+/// CAMERAS on the UI SDK (migration of the native tile `iyakki-tile-cameras`): the cameras the person may watch, the core's question before any picture,
+/// enlarge, snapshot and moving a camera, through the core's camera facet (`cameras_port.rs`); the person's choice like RADIO (`display_sdk_apps_set` with
+/// app `cameras`). Adding or removing a saved camera, certificates, sound, recordings and motion pages stay in the usual screen (see F-SDK-945).
+pub type CamerasTile = SdkAppTile<CamerasApp>;
+
+fn make_cameras(cx: &AppCx, user: &str) -> CamerasApp {
+    let app = CamerasApp::new(Box::new(super::cameras_port::CoreCameraPort::new(cx.core.clone(), user, iyakki_app_cameras::ID)));
+    // the management side (add, edit, remove, access, certificate, sound, recordings, motion) when the core serves cameras to this program
+    match super::cameras_admin_port::CoreCamerasAdmin::new(cx) {
+        Some(p) => app.with_admin(Box::new(p)),
+        None => app,
+    }
+}
+
+impl CamerasTile {
+    pub fn new() -> CamerasTile {
+        SdkAppTile::with(CamerasApp::empty(), Look { title: "Cameras", icon: Icon::Camera, accent: crate::apps::cameras::ACCENT, hint: iyakki_app_cameras::HINT }, make_cameras)
+    }
+}
+
+impl Default for CamerasTile {
+    fn default() -> Self {
+        CamerasTile::new()
+    }
+}
+
+fn make_radio(cx: &AppCx, _user: &str) -> RadioApp {
+    RadioApp::new(Box::new(super::radio_sdk::CoreRadioPort::new(cx)))
+}
+
+/// LINUX WINDOW on the UI SDK: the sandbox's windows through the port in `linuxwin_sdk.rs`; the person's choice like RADIO (`display_sdk_apps_set`, app `linuxwin`).
+pub type LinuxWinSdkTile = SdkAppTile<LinuxWinApp>;
+
+fn make_linuxwin(cx: &AppCx, _user: &str) -> LinuxWinApp {
+    LinuxWinApp::new(Box::new(super::linuxwin_sdk::CoreLinuxWinPort::new(cx)))
+}
+
+impl LinuxWinSdkTile {
+    pub fn new() -> LinuxWinSdkTile {
+        SdkAppTile::with(LinuxWinApp::empty(), Look { title: "LINUX WINDOW", icon: Icon::Cli, accent: iyakki_app_linuxwin::ACCENT, hint: iyakki_app_linuxwin::HINT }, make_linuxwin)
+    }
+}
+
+impl Default for LinuxWinSdkTile {
+    fn default() -> Self {
+        LinuxWinSdkTile::new()
+    }
+}
+
+impl RadioTile {
+    pub fn new() -> RadioTile {
+        SdkAppTile::with(RadioApp::empty(), Look { title: "Radio", icon: Icon::Radio, accent: iyakki_app_radio::ACCENT, hint: iyakki_app_radio::HINT }, make_radio)
+    }
+}
+
+impl Default for RadioTile {
+    fn default() -> Self {
+        RadioTile::new()
+    }
+}
+
+/// FILES on the UI SDK (F-SDK-5900): the one Files app. Its first place is the person's own files through the core (`CoreFilesPort`); the other places (host, remote, object
+/// storage, drives) are connectors the person switches on, none of which is wired to a real service yet, so today the strip shows My files only.
+pub type FilesTile = SdkAppTile<FilesApp>;
+
+/// The header accent of FILES: its own, so no other app's header looks like it (`design_tests::each_apps_header_carries_its_own_accent`).
+pub const FILES_ACCENT: [u8; 4] = iyakki_ui_sdk::themecolours::FILES;
+
+fn make_files(cx: &AppCx, user: &str) -> FilesApp {
+    FilesApp::new(Box::new(CoreFilesPort { core: cx.core.clone(), user: user.to_string() }), Vec::new())
+}
+
+impl FilesTile {
+    pub fn new() -> FilesTile {
+        SdkAppTile::with(FilesApp::empty(), Look { title: "Files", icon: Icon::Data, accent: FILES_ACCENT, hint: "1-9 choose a place · / search · Enter open · Backspace up · Esc back" }, make_files)
+    }
+}
+
+impl Default for FilesTile {
+    fn default() -> Self {
+        FilesTile::new()
+    }
+}
+
+/// HOST FILES on the UI SDK: the computer the window runs on, through the host files port (`hostfiles_sdk.rs`). It has no app id of its own in the policy yet (the
+/// older dialog is opened by DATA, the chat and Settings), so `tile_for` does not route to it; a caller that wants it makes `HostFilesTile::new()`.
+pub type HostFilesTile = SdkAppTile<HostFilesApp>;
+
+/// F-SDK-2701: how a caller (DATA, the chat, Settings) wants HOST FILES to open: the entries the older dialog had (`HostDialog::save_bytes`, `mount_menu`, `import_paths`, the
+/// share chooser), now on the SDK app. A tile made with an entry takes it ONCE when it first binds (`make_hostfiles`), so one slot holds it between the two; the slot is one-shot and
+/// per process, which is enough while one such tile opens at a time (a second `HostFilesTile::save` before the first tile bound would replace the first: stricter and simpler
+/// than a tile field the generic `SdkAppTile` has no place for). To remove: this enum, the slot, the four constructors and their test.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HostEntry {
+    /// Save these bytes out to the computer (the folder chooser, then the name).
+    Save { name: String, bytes: Vec<u8> },
+    /// The options of one shared folder.
+    MountMenu(String),
+    /// Choose a folder of the computer to share.
+    Share,
+    /// Put these files of the computer into the account.
+    Import(Vec<String>),
+}
+
+static HOST_ENTRY: std::sync::Mutex<Option<HostEntry>> = std::sync::Mutex::new(None);
+
+/// The app for an entry over this port (the pure choice, tested without a core).
+pub(crate) fn hostfiles_for_entry(port: Box<dyn iyakki_ui_sdk::hostfiles::HostFilesPort>, entry: Option<HostEntry>) -> HostFilesApp {
+    match entry {
+        None => HostFilesApp::new(port),
+        Some(HostEntry::Save { name, bytes }) => HostFilesApp::save_bytes(port, &name, &bytes),
+        Some(HostEntry::MountMenu(name)) => HostFilesApp::mount_menu(port, &name),
+        Some(HostEntry::Share) => HostFilesApp::share(port),
+        Some(HostEntry::Import(paths)) => HostFilesApp::import_paths(port, paths),
+    }
+}
+
+fn make_hostfiles(cx: &AppCx, _user: &str) -> HostFilesApp {
+    let entry = HOST_ENTRY.lock().unwrap_or_else(|e| e.into_inner()).take();
+    hostfiles_for_entry(Box::new(super::hostfiles_sdk::CoreHostFilesPort::new(cx)), entry)
+}
+
+/// F-SDK-2701: leave an entry for the HOST FILES tile the shell is about to open (`Shell::open(PApp::HostFiles)` builds the tile; it takes the entry when it binds).
+pub fn set_host_entry(entry: HostEntry) {
+    *HOST_ENTRY.lock().unwrap_or_else(|e| e.into_inner()) = Some(entry);
+}
+
+impl HostFilesTile {
+    pub fn new() -> HostFilesTile {
+        SdkAppTile::with(HostFilesApp::empty(), Look { title: "Host files", icon: Icon::Data, accent: crate::fx::AMBER, hint: iyakki_app_hostfiles::HINT }, make_hostfiles)
+    }
+
+    /// HOST FILES opened on an entry (see [`HostEntry`]): the tile takes it when it binds.
+    pub fn with_entry(entry: HostEntry) -> HostFilesTile {
+        *HOST_ENTRY.lock().unwrap_or_else(|e| e.into_inner()) = Some(entry);
+        HostFilesTile::new()
+    }
+
+    /// Save bytes out to the computer (the old `HostDialog::save_bytes`).
+    pub fn save(name: &str, bytes: &[u8]) -> HostFilesTile {
+        HostFilesTile::with_entry(HostEntry::Save { name: name.to_string(), bytes: bytes.to_vec() })
+    }
+
+    /// The options of one shared folder (the old `HostDialog::mount_menu`).
+    pub fn mount_menu(name: &str) -> HostFilesTile {
+        HostFilesTile::with_entry(HostEntry::MountMenu(name.to_string()))
+    }
+
+    /// Choose a folder of the computer to share.
+    pub fn share() -> HostFilesTile {
+        HostFilesTile::with_entry(HostEntry::Share)
+    }
+}
+
+#[cfg(test)]
+mod hostfiles_entry_tests {
+    use super::*;
+    use iyakki_ui_sdk::hostfiles::MemHostFiles;
+
+    #[test]
+    fn each_entry_opens_the_app_where_the_older_dialog_opened_and_a_tile_takes_its_entry_once() {
+        let mem = || Box::new(MemHostFiles::example()) as Box<dyn iyakki_ui_sdk::hostfiles::HostFilesPort>;
+        let plain = hostfiles_for_entry(mem(), None).screen_title();
+        let share = hostfiles_for_entry(mem(), Some(HostEntry::Share));
+        assert_ne!(share.screen_title(), plain, "the share entry goes straight to the folder chooser, not the menu");
+        let save = hostfiles_for_entry(mem(), Some(HostEntry::Save { name: "report.txt".into(), bytes: b"abc".to_vec() }));
+        assert_ne!(save.screen_title(), plain, "the save entry stages the bytes and goes to the folder chooser");
+        let mount = hostfiles_for_entry(mem(), Some(HostEntry::MountMenu("docs".into())));
+        // a name that is not shared falls back to the menu (the options of a real shared folder are the app's own tests)
+        assert_eq!(mount.items(), hostfiles_for_entry(mem(), None).items(), "an unknown shared name shows the menu");
+        // the tile holds its entry until it binds, and takes it once
+        let _t = HostFilesTile::save("a.txt", b"x");
+        assert_eq!(HOST_ENTRY.lock().unwrap().clone(), Some(HostEntry::Save { name: "a.txt".into(), bytes: b"x".to_vec() }));
+        let taken = HOST_ENTRY.lock().unwrap().take();
+        assert!(taken.is_some() && HOST_ENTRY.lock().unwrap().is_none(), "taken once");
+    }
+}
+
+impl Default for HostFilesTile {
+    fn default() -> Self {
+        HostFilesTile::new()
+    }
+}
+
+/// REMOTE FILES (SFTP and FTPS) on the UI SDK, through the person's manager of sessions, pinned identities, vault and transfers (`remotefiles_sdk.rs`). The
+/// person's choice under the id `remote` (the older screen stays the default).
+pub type RemoteFilesTile = SdkAppTile<SdkRemoteFilesApp>;
+
+fn make_remotefiles(cx: &AppCx, _user: &str) -> SdkRemoteFilesApp {
+    SdkRemoteFilesApp::new(Box::new(super::remotefiles_sdk::CoreRemoteFilesPort::new(cx)))
+}
+
+impl RemoteFilesTile {
+    pub fn new() -> RemoteFilesTile {
+        SdkAppTile::with(SdkRemoteFilesApp::empty(), Look { title: "Remote files", icon: Icon::Data, accent: super::remotefiles::ACCENT, hint: iyakki_app_remotefiles::HINT }, make_remotefiles)
+    }
+}
+
+impl Default for RemoteFilesTile {
+    fn default() -> Self {
+        RemoteFilesTile::new()
+    }
+}
+
+/// NET SCAN on the UI SDK, through the core's permission-checked scanner, the account's host policy and the new-device watch (`scan_sdk.rs`). The person's
+/// choice under the id `scan` (the older screen stays the default).
+pub type NetScanTile = SdkAppTile<SdkScanApp>;
+
+fn make_netscan(cx: &AppCx, _user: &str) -> SdkScanApp {
+    SdkScanApp::new(Box::new(super::scan_sdk::CoreScanPort::new(cx)))
+}
+
+impl NetScanTile {
+    pub fn new() -> NetScanTile {
+        SdkAppTile::with(SdkScanApp::empty(), Look { title: "Net scan", icon: Icon::Scan, accent: super::scan::ACCENT, hint: iyakki_app_scan::HINT }, make_netscan)
+    }
+}
+
+impl Default for NetScanTile {
+    fn default() -> Self {
+        NetScanTile::new()
+    }
+}
+
+/// DISKS on the UI SDK, through the core's drive engine, the signed-in person and the audit log (`disks_sdk.rs`). The person's choice under the id `disks`
+/// (the older screen stays the default).
+pub type DisksSdkTile = SdkAppTile<SdkDisksApp>;
+
+fn make_disks(cx: &AppCx, _user: &str) -> SdkDisksApp {
+    SdkDisksApp::new(Box::new(super::disks_sdk::CoreDisksPort::new(cx)))
+}
+
+impl DisksSdkTile {
+    pub fn new() -> DisksSdkTile {
+        SdkAppTile::with(SdkDisksApp::empty(), Look { title: "Disks", icon: Icon::Disks, accent: super::disks_tile::ACCENT, hint: iyakki_app_disks::HINT }, make_disks)
+    }
+}
+
+impl Default for DisksSdkTile {
+    fn default() -> Self {
+        DisksSdkTile::new()
+    }
+}
+
+/// PDF on the UI SDK, through the person's file rules, Downloads folder and audit log and a reader worker (`pdf_sdk.rs`). The person's choice under the id
+/// `pdf` (the older screen stays the default).
+pub type PdfSdkTile = SdkAppTile<SdkPdfApp>;
+
+fn make_pdf(cx: &AppCx, _user: &str) -> SdkPdfApp {
+    SdkPdfApp::new(Box::new(super::pdf_sdk::CorePdfPort::new(cx)))
+}
+
+impl PdfSdkTile {
+    pub fn new() -> PdfSdkTile {
+        SdkAppTile::with(SdkPdfApp::empty(), Look { title: "PDF", icon: Icon::Data, accent: super::pdfview::ACCENT, hint: iyakki_app_pdf::HINT }, make_pdf)
+    }
+}
+
+impl Default for PdfSdkTile {
+    fn default() -> Self {
+        PdfSdkTile::new()
+    }
+}
+
+/// F-SDK-8400: FLOWS gets the core's assistant port for a conversation of its own named `flows` (the Assistant button, the offer to fix a failed run). To remove: drop
+/// `.with_assistant(..)` here and in `make_dash`.
+fn make_flows(cx: &AppCx, user: &str) -> FlowsSdkApp {
+    let assistant = super::assistant_port::CoreAssistantPort::new(cx.core.clone(), user, iyakki_app_flows::ID);
+    match super::flows_sdk::core_flows_port(cx) {
+        Some(p) => FlowsSdkApp::new(Box::new(p)),
+        None => FlowsSdkApp::empty(),
+    }
+    .with_assistant(Box::new(assistant))
+}
+
+impl FlowsSdkTile {
+    pub fn new() -> FlowsSdkTile {
+        SdkAppTile::with(FlowsSdkApp::empty(), Look { title: "FLOWS", icon: Icon::Flows, accent: iyakki_tile_flows::ACCENT, hint: iyakki_app_flows::HINT }, make_flows)
+    }
+}
+
+impl Default for FlowsSdkTile {
+    fn default() -> Self {
+        FlowsSdkTile::new()
+    }
+}
+
+fn make_runs(cx: &AppCx, _user: &str) -> RunsApp {
+    RunsApp::new(Box::new(super::runs_sdk::CoreRunsPort::new(cx)))
+}
+
+impl RunsTile {
+    pub fn new() -> RunsTile {
+        SdkAppTile::with(RunsApp::empty(), Look { title: "Runs", icon: Icon::Runs, accent: iyakki_tile_runlog::ACCENT, hint: iyakki_app_runs::HINT }, make_runs)
+    }
+}
+
+impl Default for RunsTile {
+    fn default() -> Self {
+        RunsTile::new()
+    }
+}
+
+fn make_widgets(cx: &AppCx, user: &str) -> WidgetsApp {
+    WidgetsApp::new(Box::new(super::widgets_sdk::CoreReportPort::new(cx.core.clone(), user)))
+}
+
+impl WidgetsTile {
+    pub fn new() -> WidgetsTile {
+        SdkAppTile::with(WidgetsApp::empty(), Look { title: "Widgets", icon: Icon::Clipboard, accent: iyakki_app_widgets::ACCENT, hint: iyakki_app_widgets::HINT }, make_widgets)
+    }
+}
+
+impl Default for WidgetsTile {
+    fn default() -> Self {
+        WidgetsTile::new()
+    }
+}
+
+fn make_system(cx: &AppCx, _user: &str) -> SystemSdkApp {
+    SystemSdkApp::new(Box::new(super::system_sdk::CoreSystemPort::new(cx)))
+}
+
+impl SystemTile {
+    pub fn new() -> SystemTile {
+        SdkAppTile::with(SystemSdkApp::empty(), Look { title: "System", icon: Icon::System, accent: iyakki_tile_system::SystemApp::with_roots(iyakki_core_api::sysinfo::SysRoots::real(), "/".into()).accent(), hint: iyakki_app_system::HINT }, make_system)
+    }
+}
+
+impl Default for SystemTile {
+    fn default() -> Self {
+        SystemTile::new()
+    }
+}
+
+fn make_mesh(cx: &AppCx, _user: &str) -> MeshSdkApp {
+    MeshSdkApp::new(Box::new(super::mesh_sdk::CoreMeshPort::new(cx)))
+}
+
+impl MeshTile {
+    pub fn new() -> MeshTile {
+        SdkAppTile::with(MeshSdkApp::empty(), Look { title: "Mesh", icon: Icon::Mesh, accent: iyakki_tile_mesh::ACCENT, hint: iyakki_app_mesh::HINT }, make_mesh)
+    }
+}
+
+impl Default for MeshTile {
+    fn default() -> Self {
+        MeshTile::new()
+    }
+}
+
+fn make_rag(cx: &AppCx, _user: &str) -> RagSdkApp {
+    RagSdkApp::new(Box::new(super::rag_sdk::CoreRagPort::new(cx)))
+}
+
+impl RagTile {
+    pub fn new() -> RagTile {
+        SdkAppTile::with(RagSdkApp::empty(), Look { title: "RAG", icon: Icon::Rag, accent: iyakki_tile_rag::ACCENT, hint: iyakki_app_rag::HINT }, make_rag)
+    }
+}
+
+impl Default for RagTile {
+    fn default() -> Self {
+        RagTile::new()
+    }
+}
+
+fn make_board(cx: &AppCx, _user: &str) -> BoardSdkApp {
+    BoardSdkApp::new(Box::new(super::board_sdk::CoreBoardPort::new(cx)))
+}
+
+impl BoardSdkTile {
+    pub fn new() -> BoardSdkTile {
+        SdkAppTile::with(BoardSdkApp::empty(), Look { title: "BOARD", icon: Icon::Ide, accent: super::ide::ACCENT, hint: iyakki_app_board::HINT }, make_board)
+    }
+}
+
+impl Default for BoardSdkTile {
+    fn default() -> Self {
+        BoardSdkTile::new()
+    }
+}
+
+fn make_git(cx: &AppCx, _user: &str) -> GitSdkApp {
+    GitSdkApp::new(Box::new(super::git_sdk::CoreGitPort::new(cx)))
+}
+
+impl GitSdkTile {
+    pub fn new() -> GitSdkTile {
+        SdkAppTile::with(GitSdkApp::empty(), Look { title: "GIT", icon: Icon::Git, accent: iyakki_tile_git::ACCENT, hint: iyakki_app_git::HINT }, make_git)
+    }
+}
+
+impl Default for GitSdkTile {
+    fn default() -> Self {
+        GitSdkTile::new()
+    }
+}
+
+/// F-SDK-8400: DASH gets the core's assistant port for a conversation of its own named `dash` (the Assistant button beside a board, explain a number).
+fn make_dash(cx: &AppCx, user: &str) -> DashSdkApp {
+    let assistant = super::assistant_port::CoreAssistantPort::new(cx.core.clone(), user, iyakki_app_dash::ID);
+    DashSdkApp::new(Box::new(super::dash_sdk::CoreDashPort::new(cx))).with_assistant(Box::new(assistant))
+}
+
+impl DashSdkTile {
+    pub fn new() -> DashSdkTile {
+        SdkAppTile::with(DashSdkApp::empty(), Look { title: "DASH", icon: Icon::Dash, accent: iyakki_tile_dash::app::ACCENT, hint: iyakki_app_dash::HINT }, make_dash)
+    }
+}
+
+impl Default for DashSdkTile {
+    fn default() -> Self {
+        DashSdkTile::new()
+    }
+}
+
+fn make_k8s(cx: &AppCx, _user: &str) -> K8sSdkApp {
+    K8sSdkApp::new(Box::new(super::k8s_sdk::CoreK8sPort::new(cx)))
+}
+
+impl K8sSdkTile {
+    pub fn new() -> K8sSdkTile {
+        SdkAppTile::with(K8sSdkApp::empty(), Look { title: "K8S", icon: Icon::K8s, accent: iyakki_tile_k8s::ACCENT, hint: iyakki_app_k8s::HINT }, make_k8s)
+    }
+}
+
+impl Default for K8sSdkTile {
+    fn default() -> Self {
+        K8sSdkTile::new()
+    }
+}
+
+fn make_inbox(cx: &AppCx, _user: &str) -> InboxSdkApp {
+    InboxSdkApp::new(Box::new(super::inbox_sdk::CoreInboxPort::new(cx)))
+}
+
+impl InboxTile {
+    pub fn new() -> InboxTile {
+        SdkAppTile::with(InboxSdkApp::empty(), Look { title: "Inbox", icon: Icon::Bell, accent: iyakki_tile_inbox::app::ACCENT, hint: iyakki_app_inbox::HINT }, make_inbox)
+    }
+}
+
+impl Default for InboxTile {
+    fn default() -> Self {
+        InboxTile::new()
+    }
+}
+
+fn make_learn(cx: &AppCx, _user: &str) -> LearnSdkApp {
+    LearnSdkApp::new(Box::new(super::learn_sdk::CoreLearnPort::new(cx))).with_lessons(Box::new(super::learn_lesson_sdk::CoreLessonPort::new(cx)))
+}
+
+impl LearnTile {
+    pub fn new() -> LearnTile {
+        SdkAppTile::with(LearnSdkApp::empty(), Look { title: "Learn", icon: Icon::Learn, accent: iyakki_tile_learn::ACCENT, hint: iyakki_app_learn::HINT }, make_learn)
+    }
+}
+
+impl Default for LearnTile {
+    fn default() -> Self {
+        LearnTile::new()
+    }
+}
+
+fn make_lab(cx: &AppCx, _user: &str) -> LabSdkApp {
+    LabSdkApp::new(Box::new(super::lab_sdk::CoreLabPort::new(cx)))
+}
+
+impl LabTile {
+    pub fn new() -> LabTile {
+        SdkAppTile::with(LabSdkApp::empty(), Look { title: "Lab", icon: Icon::Lab, accent: iyakki_tile_lab::ACCENT, hint: iyakki_app_lab::HINT }, make_lab)
+    }
+}
+
+impl Default for LabTile {
+    fn default() -> Self {
+        LabTile::new()
+    }
+}
+
+fn make_store(cx: &AppCx, _user: &str) -> StoreSdkApp {
+    StoreSdkApp::new(Box::new(super::store_sdk::CoreStorePort::new(cx)))
+}
+
+impl StoreSdkTile {
+    pub fn new() -> StoreSdkTile {
+        SdkAppTile::with(StoreSdkApp::empty(), Look { title: "Store", icon: Icon::Store, accent: iyakki_tile_store::store::ACCENT, hint: iyakki_app_store::HINT }, make_store)
+    }
+}
+
+impl Default for StoreSdkTile {
+    fn default() -> Self {
+        StoreSdkTile::new()
+    }
+}
+
+pub(super) fn make_voice(cx: &AppCx, _user: &str) -> VoiceSdkApp {
+    VoiceSdkApp::new(Box::new(super::voice_sdk::CoreVoicePort::new(cx)))
+        .with_dictate(Box::new(super::voice_dictate_sdk::CoreDictatePort::new(cx)))
+        .with_recorder(Box::new(super::voice_rec_sdk::CoreRecorderPort::new(cx)))
+        .with_mine(Box::new(super::voice_mine_sdk::CoreMinePort::new(cx)))
+}
+
+impl VoiceTile {
+    pub fn new() -> VoiceTile {
+        SdkAppTile::with(VoiceSdkApp::empty(), Look { title: "Voice", icon: Icon::Speaker, accent: iyakki_tile_voice::ACCENT, hint: iyakki_app_voice::HINT }, make_voice)
+    }
+}
+
+fn make_tales(cx: &AppCx, _user: &str) -> TalesSdkApp {
+    TalesSdkApp::new(Box::new(super::tales_sdk::CoreTalesPort::new(cx)))
+}
+
+impl TalesTile {
+    pub fn new() -> TalesTile {
+        SdkAppTile::with(TalesSdkApp::empty(), Look { title: "Tales", icon: Icon::Tales, accent: iyakki_tile_tales::ACCENT, hint: iyakki_app_tales::HINT }, make_tales)
+    }
+}
+
+impl Default for TalesTile {
+    fn default() -> Self {
+        TalesTile::new()
+    }
+}
+
+impl Default for VoiceTile {
+    fn default() -> Self {
+        VoiceTile::new()
+    }
+}
+
+fn make_checkup(cx: &AppCx, _user: &str) -> CheckupSdkApp {
+    CheckupSdkApp::new(Box::new(super::checkup_sdk::CoreCheckupPort::new(cx)))
+}
+
+impl CheckupTile {
+    pub fn new() -> CheckupTile {
+        SdkAppTile::with(CheckupSdkApp::empty(), Look { title: "Check-up", icon: Icon::Checkup, accent: iyakki_tile_checkup::ACCENT, hint: iyakki_app_checkup::HINT }, make_checkup)
+    }
+}
+
+impl Default for CheckupTile {
+    fn default() -> Self {
+        CheckupTile::new()
+    }
+}
+
+fn make_devtools(cx: &AppCx, _user: &str) -> DevToolsApp {
+    DevToolsApp::new(Box::new(super::devtools_sdk::CoreDevToolsPort::new(cx)))
+}
+
+impl DevToolsTile {
+    pub fn new() -> DevToolsTile {
+        SdkAppTile::with(DevToolsApp::empty(), Look { title: "Developer tools", icon: Icon::Edit, accent: super::devtools::ACCENT, hint: iyakki_app_devtools::HINT }, make_devtools)
+    }
+}
+
+impl Default for DevToolsTile {
+    fn default() -> Self {
+        DevToolsTile::new()
+    }
+}
+
+fn make_doctor(cx: &AppCx, _user: &str) -> DoctorApp {
+    DoctorApp::new(Box::new(super::doctor_sdk::CoreDoctorPort::new(cx)))
+}
+
+impl DoctorTile {
+    pub fn new() -> DoctorTile {
+        SdkAppTile::with(DoctorApp::empty(), Look { title: "Doctor", icon: Icon::Doctor, accent: crate::ui::ERR, hint: iyakki_app_doctor::HINT }, make_doctor)
+    }
+}
+
+impl Default for DoctorTile {
+    fn default() -> Self {
+        DoctorTile::new()
+    }
+}
+
+fn make_runlog(cx: &AppCx, _user: &str) -> RunLogApp {
+    RunLogApp::new(Box::new(super::runlog_sdk::CoreRunLogPort::new(cx)))
+}
+
+impl RunLogTile {
+    pub fn new() -> RunLogTile {
+        SdkAppTile::with(RunLogApp::empty(), Look { title: "Runs", icon: Icon::Runs, accent: iyakki_app_runlog::ACCENT, hint: iyakki_app_runlog::HINT }, make_runlog)
+    }
+}
+
+impl Default for RunLogTile {
+    fn default() -> Self {
+        RunLogTile::new()
+    }
+}
+
+impl EditTile {
+    pub fn new() -> EditTile {
+        SdkAppTile::with(EditApp::new(Box::new(MemFiles::new())), Look { title: "EDIT", icon: Icon::Edit, accent: super::edit::ACCENT, hint: "SDK version · pinch or the size buttons change the text size · Esc back" }, make_edit)
+    }
+}
+
+impl Default for EditTile {
+    fn default() -> Self {
+        EditTile::new()
+    }
+}
+
+impl CliTile {
+    pub fn new() -> CliTile {
+        SdkAppTile::with(CliApp::new(Box::new(MemTerminal::new())), Look { title: "CLI", icon: Icon::Cli, accent: super::cli::ACCENT, hint: "SDK version · type a line · a change asks first · pinch changes the text size · Esc back" }, make_cli)
+    }
+}
+
+impl Default for CliTile {
+    fn default() -> Self {
+        CliTile::new()
+    }
+}
+
+/// FIREWALL on the UI SDK: the state of the firewall engine read through the shell's port; the one button asks the shell to open Settings -> Firewall.
+pub type FirewallTile = SdkAppTile<FirewallApp>;
+
+fn make_firewall(cx: &AppCx, user: &str, asked: &Asked) -> FirewallApp {
+    FirewallApp::new(Box::new(super::firewall_sdk::CoreFirewallPort::new(iyakki_fw::service::Handle::Global, iyakki_fw::service::block_log(), cx.audit.clone(), user, asked.clone())))
+}
+
+/// The plain maker is never the one used (the tile makes its app with the request slot); it exists because every tile has one.
+fn make_firewall_plain(cx: &AppCx, user: &str) -> FirewallApp {
+    make_firewall(cx, user, &Asked::default())
+}
+
+impl FirewallTile {
+    pub fn new() -> FirewallTile {
+        let mut t = SdkAppTile::with(FirewallApp::empty(), Look { title: "Firewall", icon: Icon::Lock, accent: super::firewall_tile::ACCENT, hint: iyakki_app_firewall::HINT }, make_firewall_plain);
+        t.make_asked = Some(make_firewall);
+        t
+    }
+}
+
+impl Default for FirewallTile {
+    fn default() -> Self {
+        FirewallTile::new()
+    }
+}
+
+impl UsageTile {
+    pub fn new() -> UsageTile {
+        SdkAppTile::with(UsageApp::empty(), Look { title: "Usage", icon: Icon::Usage, accent: USAGE_ACCENT, hint: iyakki_app_usage::HINT }, make_usage)
+    }
+}
+
+impl Default for UsageTile {
+    fn default() -> Self {
+        UsageTile::new()
+    }
+}
+
+/// Whether the person chose the SDK version of this app (`iyakki_shared::sdkapps`; the old screen is the default).
+pub fn chosen(cx: &AppCx, app: &str) -> bool {
+    iyakki_shared::sdkapps::is_chosen(cx.core.app_data().get(&cx.session.user, iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY).as_deref(), app)
+}
+
+/// Whether every app's SDK version is chosen (the master switch reads on only then).
+pub fn all_chosen(cx: &AppCx) -> bool {
+    iyakki_shared::sdkapps::all_chosen(cx.core.app_data().get(&cx.session.user, iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY).as_deref())
+}
+
+/// The tile to open for `app` when the person chose the SDK version, else `None` (the old screen opens).
+pub fn tile_for(cx: &AppCx, app: iyakki_sec::policy::App) -> Option<Box<dyn App>> {
+    tile_for_in(cx, app, &iyakki_cloudmode::CloudMode::desktop())
+}
+
+/// The same, told whether the machine runs in cloud mode (its hardware pages are then hidden from the Settings host).
+pub fn tile_for_in(cx: &AppCx, app: iyakki_sec::policy::App, cloud: &iyakki_cloudmode::CloudMode) -> Option<Box<dyn App>> {
+    use iyakki_sec::policy::App as P;
+    CLOUD_MODE.with(|c| c.set(cloud.hides_page("display")));
+    // the host's "open in the classic Settings" button: this one opening is the classic screen
+    if matches!(app, P::Settings) && CLASSIC_ONCE.with(|c| c.replace(false)) {
+        return None;
+    }
+    // the full RUNS screen is its own choice (`runlog`); it opens in place of the usual screen and before the small web-tile screen (`runs`)
+    if matches!(app, P::Runs) && chosen(cx, "runlog") {
+        return Some(Box::new(RunLogTile::new()));
+    }
+    // the test bench is its own choice (`widgets`); it opens in place of SAMPLE
+    if matches!(app, P::Sample) && chosen(cx, "widgets") {
+        return Some(Box::new(WidgetsTile::new()));
+    }
+    if !chosen(cx, app.id()) {
+        return None;
+    }
+    match app {
+        P::Edit => Some(Box::new(EditTile::new())),
+        P::Cli => Some(Box::new(CliTile::new())),
+        P::Calendar => Some(Box::new(CalendarTile::new())),
+        P::Radio => Some(Box::new(RadioTile::new())),
+        P::Cameras => Some(Box::new(CamerasTile::new())),
+        P::LinuxWin => Some(Box::new(LinuxWinSdkTile::new())),
+        P::Remote => Some(Box::new(RemoteFilesTile::new())),
+        P::Scan => Some(Box::new(NetScanTile::new())),
+        P::Disks => Some(Box::new(DisksSdkTile::new())),
+        P::Pdf => Some(Box::new(PdfSdkTile::new())),
+        P::Runs => Some(Box::new(RunsTile::new())),
+        P::Flows => Some(Box::new(FlowsSdkTile::new())),
+        P::Doctor => Some(Box::new(DoctorTile::new())),
+        P::DevTools => Some(Box::new(DevToolsTile::new())),
+        P::Checkup => Some(Box::new(CheckupTile::new())),
+        P::System => Some(Box::new(SystemTile::new())),
+        P::Mesh => Some(Box::new(MeshTile::new())),
+        P::Rag => Some(Box::new(RagTile::new())),
+        P::Inbox => Some(Box::new(InboxTile::new())),
+        P::Git => Some(Box::new(GitSdkTile::new())),
+        P::K8s => Some(Box::new(K8sSdkTile::new())),
+        P::Dash => Some(Box::new(DashSdkTile::new())),
+        P::Learn => Some(Box::new(LearnTile::new())),
+        P::Lab => Some(Box::new(LabTile::new())),
+        P::Voice => Some(Box::new(VoiceTile::new())),
+        P::Store => Some(Box::new(StoreSdkTile::new())),
+        P::Tales => Some(Box::new(TalesTile::new())),
+        P::Chat => Some(Box::new(ChatTile::new())),
+        P::Settings if iyakki_app_settings::READY => Some(Box::new(SettingsHostTile::new())),
+        _ => None,
+    }
+}
+
+/// Keep the person's choice for `app` (the Settings page and the chat tool call this; the shell reads it when the app opens).
+pub fn set_chosen(core: &dyn Core, user: &str, app: &str, on: bool) -> Result<String, String> {
+    use iyakki_shared::sdkapps as s;
+    let data = core.app_data();
+    let now = data.get(user, s::APP, s::KEY);
+    let next = s::with(now.as_deref(), app, on)?;
+    data.set(user, s::APP, s::KEY, &next)?;
+    Ok(s::describe(Some(&next)))
+}
+
+/// The master switch: every app's SDK version on (`on`) or every one off, over the same kept text as [`set_chosen`].
+pub fn set_all_chosen(core: &dyn Core, user: &str, on: bool) -> Result<String, String> {
+    use iyakki_shared::sdkapps as s;
+    let data = core.app_data();
+    let now = data.get(user, s::APP, s::KEY);
+    let next = if on { s::set_all(now.as_deref()) } else { s::clear_all(now.as_deref()) };
+    data.set(user, s::APP, s::KEY, &next)?;
+    Ok(s::describe(Some(&next)))
+}
+
+#[cfg(test)]
+#[path = "settings_scrim_tests.rs"]
+mod settings_scrim_tests;
+
+#[cfg(test)]
+#[path = "assistant_sdk_tests.rs"]
+mod assistant_sdk_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::Key;
+    use iyakki_ui_sdk::event::Phase;
+    use iyakki_ui_sdk::list::Op;
+
+    fn bound_cx(tag: &str) -> (AppCx, Arc<iyakki_core_fake::FakeCore>) {
+        let mut cx = crate::apps::tests::cx_with_admin_store(tag);
+        let core = Arc::new(iyakki_core_fake::FakeCore::new());
+        cx.core = core.clone();
+        (cx, core)
+    }
+
+    fn draw<A: UiApp>(t: &mut SdkAppTile<A>, cx: &AppCx) {
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, 1.0, cx, 0);
+    }
+
+    fn tap<A: UiApp>(t: &mut SdkAppTile<A>, name: &str) {
+        let l = t.host.record();
+        let (x, y) = l.ops.iter().find_map(|o| if let Op::Hit(r, hit) = o { (hit.name == name).then_some((r.x + r.w / 2.0, r.y + r.h / 2.0)) } else { None }).unwrap_or_else(|| panic!("no control named {name}"));
+        t.host.mouse(x, y, Phase::Down, 0);
+        t.host.mouse(x, y, Phase::Up, 60);
+    }
+
+    /// F-SDK-7488: a made-up app that says whether something on its screen moves.
+    struct Mover(bool);
+    impl UiApp for Mover {
+        fn id(&self) -> &'static str {
+            "mover"
+        }
+        fn title(&self) -> String {
+            "Mover".into()
+        }
+        fn wants_frames(&self) -> bool {
+            self.0
+        }
+        fn event(&mut self, _ev: &iyakki_ui_sdk::event::UiEvent, _cx: &mut iyakki_ui_sdk::cx::UiCx) -> iyakki_ui_sdk::app::Flow {
+            iyakki_ui_sdk::app::Flow::Stay
+        }
+        fn view(&mut self, _c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {}
+    }
+
+    /// F-SDK-7488: the shell draws an open SDK app at the frame rate only while the app says something moves, and at the slow safety rate otherwise.
+    #[test]
+    fn the_shell_redraws_an_sdk_app_fast_only_while_the_app_says_it_moves() {
+        fn mover(on: bool) -> SdkAppTile<Mover> {
+            SdkAppTile::with(Mover(on), Look { title: "Mover", icon: Icon::Chat, accent: [0, 0, 0, 255], hint: "" }, |_cx, _user| Mover(false))
+        }
+        let moving = mover(true);
+        let still = mover(false);
+        assert!(moving.idle_redraw_ms() <= 33, "moving: a frame every 33 ms, got {}", moving.idle_redraw_ms());
+        assert!(still.idle_redraw_ms() >= 250, "still: the slow safety net, got {}", still.idle_redraw_ms());
+    }
+
+    /// F-SDK-8906: a made-up app that says whether its last tick changed anything.
+    struct Tells(std::rc::Rc<std::cell::Cell<bool>>, std::rc::Rc<std::cell::Cell<bool>>);
+    impl UiApp for Tells {
+        fn id(&self) -> &'static str {
+            "tells"
+        }
+        fn title(&self) -> String {
+            "Tells".into()
+        }
+        fn wants_frames(&self) -> bool {
+            self.1.get()
+        }
+        fn changed_by_tick(&self) -> bool {
+            self.0.get()
+        }
+        fn event(&mut self, _ev: &iyakki_ui_sdk::event::UiEvent, _cx: &mut iyakki_ui_sdk::cx::UiCx) -> iyakki_ui_sdk::app::Flow {
+            iyakki_ui_sdk::app::Flow::Stay
+        }
+        fn view(&mut self, _c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {}
+    }
+
+    /// F-SDK-8906 (written before the flag): an SDK app that says its tick changed nothing is drawn at a net of one second; before any heartbeat, after any
+    /// event and after a tick that changed something it is the quarter second; an app that moves is drawn at the frame rate whatever its tick says.
+    #[test]
+    fn an_sdk_app_that_says_a_tick_changed_nothing_is_drawn_at_a_net_of_one_second() {
+        let (changed, moves) = (std::rc::Rc::new(std::cell::Cell::new(false)), std::rc::Rc::new(std::cell::Cell::new(false)));
+        let mut t = SdkAppTile::with(Tells(changed.clone(), moves.clone()), Look { title: "Tells", icon: Icon::Chat, accent: [0, 0, 0, 255], hint: "" }, |_cx, _user| Tells(Default::default(), Default::default()));
+        assert_eq!(t.idle_redraw_ms(), 250, "before any heartbeat nothing is known");
+        t.host.tick(33);
+        assert_eq!(t.idle_redraw_ms(), 1000, "the tick changed nothing");
+        t.host.event(&iyakki_ui_sdk::event::UiEvent::Key(iyakki_ui_sdk::event::UiKey::Char('x')));
+        assert_eq!(t.idle_redraw_ms(), 250, "a key is drawn soon");
+        changed.set(true);
+        t.host.tick(66);
+        assert_eq!(t.idle_redraw_ms(), 250, "a tick that changed something");
+        changed.set(false);
+        moves.set(true);
+        t.host.tick(99);
+        assert_eq!(t.idle_redraw_ms(), 33, "something that moves is drawn at the frame rate");
+    }
+
+    fn type_line(t: &mut CliTile, cx: &AppCx, line: &str) {
+        t.handle(&Event::Paste(line.into()), cx);
+        t.handle(&Event::Key(Key::Enter), cx);
+    }
+
+    #[test]
+    fn the_two_tiles_are_the_old_apps_in_name_icon_and_colour_and_say_what_they_are() {
+        let (e, c) = (EditTile::new(), CliTile::new());
+        assert_eq!((e.title(), c.title()), ("EDIT", "CLI"));
+        assert_eq!((e.accent(), c.accent()), (super::super::edit::ACCENT, super::super::cli::ACCENT));
+        assert!(e.hint().starts_with("SDK version") && c.hint().starts_with("SDK version"));
+        assert!(!e.wants_keyboard(), "the file list has no field in front: no keyboard");
+        assert!(c.wants_keyboard(), "the command line has the focus at the start: the shell shows the keyboard button");
+    }
+
+    #[test]
+    fn an_edit_tile_lists_the_persons_files_through_the_core_keeps_the_text_size_and_takes_the_pinch() {
+        let (cx, core) = bound_cx("sdkapps-edit");
+        let user = cx.session.user.clone();
+        core.file_tree_fake().put_file(&user, "todo.txt", "buy bread");
+        let mut t = EditTile::new();
+        draw(&mut t, &cx);
+        assert!(t.bound, "bound to the core on the first draw");
+        t.handle(&Event::Tick, &cx);
+        assert!(t.app().files().names().contains(&"todo.txt".to_string()), "{:?}", t.app().files().names());
+        let before = t.app().zoom();
+        assert_eq!(before, iyakki_app_edit::ZOOM_START);
+        // two fingers apart: the text grows from the size it began at, and the end keeps it for the person
+        t.handle(&Event::Pinch { scale_milli: 1500, x: 600, y: 300 }, &cx);
+        t.handle(&Event::PinchEnd { scale_milli: 1500 }, &cx);
+        let after = t.app().zoom();
+        assert!(after > before && after <= iyakki_app_edit::ZOOM_MAX, "{before} -> {after}");
+        assert_eq!(core.app_data().get(&user, "edit", iyakki_app_edit::ZOOM_KEY), Some(after.to_string()), "kept in the core under the app's own id");
+        // the pinch is told in the app's own units: the screen scale and the area's corner are taken off
+        let mut other = EditTile::new();
+        draw(&mut other, &cx);
+        assert_eq!(other.app().zoom(), after, "the next tile gets the size back");
+        // a pinch that goes the other way never goes past the smallest size
+        other.handle(&Event::Pinch { scale_milli: 10, x: 0, y: 0 }, &cx);
+        other.handle(&Event::PinchEnd { scale_milli: 10 }, &cx);
+        assert!(other.app().zoom() >= iyakki_app_edit::ZOOM_MIN);
+    }
+
+    #[test]
+    fn a_cli_tile_runs_a_reading_line_asks_before_a_change_and_a_no_runs_nothing() {
+        let (cx, core) = bound_cx("sdkapps-cli");
+        let user = cx.session.user.clone();
+        let mut t = CliTile::new();
+        draw(&mut t, &cx);
+        t.handle(&Event::Tick, &cx);
+        type_line(&mut t, &cx, "echo hello");
+        assert!(t.app().terminal().transcript().contains(&"ran: echo hello".to_string()), "{:?}", t.app().terminal().transcript());
+        type_line(&mut t, &cx, "mkdir notes");
+        assert!(t.app().terminal().pending_question().is_some(), "the core asked");
+        assert!(!core.terminal_fake().log().iter().any(|l| l.contains("mkdir")), "nothing ran before the answer");
+        tap(&mut t, "Deny");
+        assert!(!core.terminal_fake().log().iter().any(|l| l.contains("mkdir")), "a no runs nothing");
+        type_line(&mut t, &cx, "mkdir notes");
+        tap(&mut t, "Allow");
+        assert_eq!(core.terminal_fake().log().last().map(String::as_str), Some(format!("{user}: mkdir notes").as_str()));
+        // the core knows the session by the app's own id, not SAMPLE's
+        assert_eq!(t.look.title, "CLI");
+    }
+
+    #[test]
+    fn a_cli_tile_opens_the_whole_session_only_after_the_yes_and_leaves_it() {
+        let (cx, _core) = bound_cx("sdkapps-cli-full");
+        let mut t = CliTile::new();
+        draw(&mut t, &cx);
+        t.handle(&Event::Tick, &cx);
+        tap(&mut t, "Full");
+        assert!(t.app().terminal().in_screen() && t.app().terminal().screen_text().is_none(), "asked, not running");
+        t.handle(&Event::Key(Key::Char('y')), &cx);
+        t.handle(&Event::Tick, &cx);
+        assert!(t.app().terminal().screen_text().unwrap_or_default().contains("fake$"), "the session shows its screen");
+        t.handle(&Event::Key(Key::Char('l')), &cx);
+        t.handle(&Event::Key(Key::Char('s')), &cx);
+        t.handle(&Event::Key(Key::Enter), &cx);
+        t.handle(&Event::Tick, &cx);
+        assert!(t.app().terminal().screen_text().unwrap_or_default().contains("ran: ls"), "{:?}", t.app().terminal().screen_text());
+        tap(&mut t, "Leave");
+        assert!(!t.app().terminal().in_screen());
+    }
+
+    #[test]
+    fn a_chat_tile_opens_as_the_persons_choice_and_uses_the_shells_copy_slot_and_the_core_for_the_rest() {
+        use iyakki_sec::policy::App as P;
+        let _clip = iyakki_testkit::process_lock(iyakki_testkit::names::CLIPBOARD); // the clipboard is one per process
+        let (cx, core) = bound_cx("sdkapps-chat");
+        let user = cx.session.user.clone();
+        assert!(tile_for(&cx, P::Chat).is_none(), "the usual screen is the default");
+        set_chosen(&*core, &user, "chat", true).unwrap();
+        let tile = tile_for(&cx, P::Chat).expect("chosen");
+        assert_eq!((tile.title(), tile.accent()), ("Chat", iyakki_app_chat::ACCENT));
+        // the real tile, bound to the person: the shell's copy slot is the port's
+        let mut t = ChatTile::new();
+        draw(&mut t, &cx);
+        crate::ui::clipboard::copy("hello from the slot");
+        tap(&mut t, "Paste");
+        assert_eq!(t.app().input(), "hello from the slot");
+        // the earlier conversations are the person's own runs (none yet): the list says so
+        tap(&mut t, "Earlier");
+        assert!(t.app().earlier_open());
+        draw(&mut t, &cx);
+        assert!(t.host.record().texts().iter().any(|s| s.contains("No earlier conversations.")));
+        tap(&mut t, "Close");
+        assert!(!t.app().earlier_open());
+    }
+
+    #[test]
+    fn the_choice_is_the_persons_own_and_only_edit_and_cli_have_a_version() {
+        use iyakki_sec::policy::App as P;
+        let (cx, core) = bound_cx("sdkapps-choice");
+        let user = cx.session.user.clone();
+        assert!(!chosen(&cx, "cli") && tile_for(&cx, P::Cli).is_none() && tile_for(&cx, P::Edit).is_none(), "the old screen is the default");
+        let said = set_chosen(&*core, &user, "cli", true).unwrap();
+        assert_eq!(said, "EDIT: the usual screen. CLI: the SDK version. CALENDAR: the usual screen. RADIO: the usual screen. RUNS: the usual screen. RUNLOG: the usual screen. CHAT: the usual screen. SETTINGS: the usual screen. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. LEARN: the usual screen. VOICE: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the usual screen. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen.");
+        assert!(chosen(&cx, "cli") && !chosen(&cx, "edit"));
+        assert_eq!(tile_for(&cx, P::Cli).map(|t| t.title()), Some("CLI"));
+        assert!(tile_for(&cx, P::Edit).is_none(), "EDIT was not chosen");
+        set_chosen(&*core, &user, "edit", true).unwrap();
+        assert_eq!(tile_for(&cx, P::Edit).map(|t| t.title()), Some("EDIT"));
+        assert!(tile_for(&cx, P::Markdown).is_none(), "an app with no SDK version never gets one");
+        assert!(set_chosen(&*core, &user, "markdown", true).unwrap_err().contains("edit, cli, calendar, radio, runs, runlog, chat, settings, widgets, doctor, cameras, linuxwin, remote, scan, devtools, checkup, system, learn, voice, disks, pdf, mesh, rag, inbox, tales, k8s, lab, store, flows, git and dash"));
+        // another person has nothing chosen
+        assert_eq!(core.app_data().get("bob", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY), None);
+        set_chosen(&*core, &user, "cli", false).unwrap();
+        assert!(tile_for(&cx, P::Cli).is_none() && tile_for(&cx, P::Edit).is_some());
+    }
+
+    #[test]
+    fn the_settings_host_opens_with_real_panels_when_chosen_and_the_classic_screen_once_on_request() {
+        use iyakki_sec::policy::App as P;
+        let (cx, core) = bound_cx("sdkapps-settings-host");
+        let user = cx.session.user.clone();
+        assert!(!chosen(&cx, "settings") && tile_for(&cx, P::Settings).is_none(), "the usual screen is the default");
+        let said = set_chosen(&*core, &user, "settings", true).unwrap();
+        assert!(said.contains("SETTINGS: the SDK version"), "{said}");
+        assert!(chosen(&cx, "settings") && iyakki_app_settings::READY);
+        assert_eq!(tile_for(&cx, P::Settings).expect("the SDK version opens when it is chosen").title(), "Settings");
+        // the host's classic request: this one opening is the classic screen, the next is the SDK version again
+        open_classic_settings_once();
+        assert!(tile_for(&cx, P::Settings).is_none());
+        assert!(tile_for(&cx, P::Settings).is_some());
+        // the host over the real ports: areas with panels and areas the classic screen has
+        let mut t = SettingsHostTile::new();
+        draw(&mut t, &cx);
+        let listed = t.app().listed();
+        for area in ["Screen", "Look", "Sound keys", "Developer", "Firewall shares", "Account", "Network"] {
+            assert!(listed.iter().any(|l| l == area), "{area} is a branch: {listed:?}");
+        }
+        t.open_item("tab:appearance", &cx);
+        assert!(t.app().shown().is_some(), "Appearance has its panel over the real port");
+        draw(&mut t, &cx);
+        t.open_item("tab:wifi", &cx);
+        assert!(t.app().shown().is_none());
+        draw(&mut t, &cx);
+        tap(&mut t, "Open in the classic Settings");
+        assert_eq!(t.take_request(), Some((iyakki_app_settings::CLASSIC_APP.to_string(), "tab:wifi".to_string())), "the shell is asked for the classic screen on that page");
+        assert_eq!(CLASSIC_SETTINGS, "settings-classic");
+        set_chosen(&*core, &user, "settings", false).unwrap();
+        assert!(!chosen(&cx, "settings"));
+    }
+
+    #[test]
+    fn the_tiles_hand_a_dock_open_to_the_shell_once() {
+        let (cx, _core) = bound_cx("sdkapps-dock");
+        let mut t = CliTile::new();
+        draw(&mut t, &cx);
+        assert_eq!(t.take_jump(), None);
+        t.host.dock.open("markdown").unwrap();
+        assert_eq!(t.take_jump(), Some(("markdown".to_string(), String::new())));
+        assert_eq!(t.take_jump(), None);
+    }
+
+    /// A context with a real usage log (the older tile's own five calls and one of alice's), the person root, administrator or not.
+    fn usage_cx(tag: &str, admin: bool) -> AppCx {
+        let mut cx = crate::apps::tests::cx_with_admin_store(tag);
+        let d = crate::apps::tests::temp_dir(&format!("{tag}-svc"));
+        cx.services = crate::apps::tests::services_in(&d, Arc::new(crate::apps::tests::Offline));
+        cx.services.on_login("root", "rootpass12", true);
+        cx.session.policy.manage_settings = admin;
+        let now = iyakki_clock::now_unix();
+        let log = cx.usage();
+        for (ago_h, user, model, i, o) in [(1, "root", "qwen3:8b", 1200u64, 800u64), (3, "root", "qwen3:8b", 5000, 2500), (30, "root", "llama3.2", 900, 400), (24 * 5, "root", "big-model", 40_000, 20_000), (24 * 40, "root", "big-model", 90_000, 30_000), (2, "alice", "qwen3:8b", 100_000, 50_000)] {
+            log.record_at(now - ago_h * 3600, user, "p", model, i, o);
+        }
+        drop(log);
+        cx
+    }
+
+    #[test]
+    fn the_firewall_tile_is_the_older_tile_in_name_icon_colour_and_words_and_asks_the_shell_for_the_rules_page_once() {
+        let cx = crate::apps::tests::cx_with_admin_store("sdkapps-firewall");
+        let mut t = FirewallTile::new();
+        assert_eq!((App::title(&t), App::accent(&t), App::hint(&t)), ("Firewall", iyakki_tile_firewall::ACCENT, iyakki_tile_firewall::FirewallTile::new(&NoFacts, "x").hint()));
+        assert_eq!(std::mem::discriminant(&App::icon(&t)), std::mem::discriminant(&Icon::Lock));
+        // bound by hand to an engine of its own (the process-wide one would be the machine's)
+        t.bound = true;
+        t.host.app = FirewallApp::new(Box::new(super::super::firewall_sdk::CoreFirewallPort::new(super::super::firewall_sdk::tests::handle(), iyakki_fw::blocked::BlockLog::new(), cx.audit.clone(), &cx.session.user, t.asked.clone())));
+        assert_eq!(t.take_jump(), None);
+        assert!(matches!(t.handle(&Event::Key(Key::Char('r')), &cx), Flow::Stay));
+        assert_eq!(t.take_jump(), None, "reading asks for no other page");
+        assert!(matches!(t.handle(&Event::Key(Key::Char('s')), &cx), Flow::Stay));
+        assert_eq!(t.take_jump(), Some(("settings".to_string(), "tab:firewall".to_string())), "the shell is asked once, with the page");
+        assert_eq!(t.take_jump(), None);
+        tap(&mut t, "Open the rules");
+        assert_eq!(t.take_jump(), Some(("settings".to_string(), "tab:firewall".to_string())));
+        assert!(matches!(t.handle(&Event::Key(Key::Esc), &cx), Flow::Back));
+    }
+
+    struct NoFacts;
+    impl iyakki_tile_firewall::FirewallPort for NoFacts {
+        fn facts(&self) -> iyakki_tile_firewall::FwFacts {
+            iyakki_tile_firewall::FwFacts::plain_on()
+        }
+        fn audit(&self, _: &str, _: &str) {}
+    }
+
+    #[test]
+    fn the_usage_tile_is_the_older_tile_in_name_icon_colour_and_words() {
+        use iyakki_tile_api::App as Old;
+        let (t, old) = (UsageTile::new(), iyakki_tile_usage::UsageApp::new());
+        assert_eq!((App::title(&t), App::accent(&t)), (Old::title(&old), Old::accent(&old)));
+        assert_eq!(std::mem::discriminant(&App::icon(&t)), std::mem::discriminant(&Old::icon(&old)));
+        assert_eq!(App::hint(&t), Old::hint(&old));
+        let (new_help, old_help) = (App::help(&t), Old::help(&old));
+        assert_eq!(new_help.len(), old_help.len());
+        assert!(new_help.iter().zip(&old_help).enumerate().all(|(i, (a, b))| i == 2 || a == b), "all help lines but the pointer line are the older tile's: {new_help:?}");
+        assert!(!App::wants_keyboard(&t));
+    }
+
+    #[test]
+    fn a_usage_tile_shows_the_real_usage_logs_numbers_for_the_person_and_for_everyone_for_an_administrator() {
+        let cx = usage_cx("sdkapps-usage-admin", true);
+        let mut t = UsageTile::new();
+        draw(&mut t, &cx);
+        assert!(t.bound, "bound to the core on the first draw");
+        assert_eq!((t.app().range(), t.app().series().calls), (Range::Week, 4), "root's own week");
+        assert!(matches!(t.handle(&Event::Key(Key::Char('1')), &cx), Flow::Stay));
+        assert_eq!((t.app().range(), t.app().series().calls), (Range::Day, 2));
+        t.handle(&Event::Key(Key::Char('e')), &cx);
+        assert!(t.app().everyone());
+        assert_eq!(t.app().series().calls, 3, "alice's call joins for an administrator");
+        draw(&mut t, &cx);
+        tap(&mut t, "Everyone");
+        assert!(!t.app().everyone(), "the button is a control too");
+        assert!(matches!(t.handle(&Event::Key(Key::Esc), &cx), Flow::Back));
+    }
+
+    #[test]
+    fn a_usage_tile_for_anyone_else_only_ever_shows_their_own_numbers_and_has_no_everyone_button() {
+        let cx = usage_cx("sdkapps-usage-user", false);
+        let mut t = UsageTile::new();
+        draw(&mut t, &cx);
+        t.handle(&Event::Key(Key::Char('e')), &cx);
+        assert!(!t.app().everyone());
+        assert_eq!(t.app().series().calls, 4);
+        assert!(!t.host.record().a11y().iter().any(|n| n.name == "Everyone" || n.name == "Only me"));
+    }
+
+    #[test]
+    fn the_usage_port_refuses_in_words_what_the_person_may_not_see_and_what_the_program_is_not_given() {
+        let mut denied = CoreUsagePort { src: Some(Arc::new(iyakki_tile_api::usage::NoUsage)), user: "bob".into(), may_see_all: false };
+        assert!(!denied.can_see_everyone());
+        assert_eq!(denied.series(Range::Day, Scope::Everyone).unwrap_err(), UsageError::Denied);
+        assert!(denied.series(Range::Day, Scope::Mine).is_ok());
+        let mut none = CoreUsagePort { src: None, user: "bob".into(), may_see_all: true };
+        assert_eq!(none.series(Range::Day, Scope::Mine).unwrap_err(), UsageError::Unavailable);
+    }
+
+    /// One button at (10, 10) 100 by 50, and what the app was told of the pointer (F-SDK-341).
+    struct Hov {
+        want: bool,
+        moves: Vec<(f32, f32)>,
+        under: Vec<Option<u32>>,
+    }
+
+    impl UiApp for Hov {
+        fn id(&self) -> &'static str {
+            "hov"
+        }
+        fn title(&self) -> String {
+            "HOV".into()
+        }
+        fn wants_hover(&self) -> bool {
+            self.want
+        }
+        fn event(&mut self, ev: &UiEvent, _: &mut iyakki_ui_sdk::cx::UiCx) -> UiFlow {
+            if let UiEvent::Pointer(p) = ev {
+                self.moves.push((p.x, p.y));
+            }
+            UiFlow::Stay
+        }
+        fn view(&mut self, c: &mut dyn iyakki_ui_sdk::canvas::Canvas, cx: &iyakki_ui_sdk::cx::UiCx) {
+            c.hit(iyakki_ui_sdk::geom::Rect::new(10.0, 10.0, 100.0, 50.0), iyakki_ui_sdk::canvas::Hit::new(5, "Button", iyakki_ui_sdk::canvas::Role::Button));
+            self.under.push(cx.hover.action);
+        }
+    }
+
+    fn hov_tile(want: bool) -> SdkAppTile<Hov> {
+        fn make(_: &AppCx, _: &str) -> Hov {
+            Hov { want: false, moves: vec![], under: vec![] }
+        }
+        let mut t = SdkAppTile::with(Hov { want, moves: vec![], under: vec![] }, Look { title: "HOV", icon: Icon::Clipboard, accent: [1, 2, 3, 255], hint: "" }, make);
+        t.bound = true;
+        t
+    }
+
+    #[test]
+    fn a_hover_app_is_sent_the_pointer_in_its_own_units_and_a_still_or_outside_pointer_is_not_a_move() {
+        let (cx, _) = bound_cx("sdkapps-hover");
+        let mut t = hov_tile(true);
+        let area = R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 };
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, area, 2.0, &cx, 0);
+        assert!(!g.probes().is_empty(), "every control is a hover probe, so the shell draws when the pointer crosses its edge");
+        // pixel (150, 80) is logical (25, 15) at scale 2 from the area's corner: over the button
+        t.handle(&Event::MouseMove(150, 80), &cx);
+        assert_eq!(t.app().moves, vec![(25.0, 15.0)]);
+        assert_eq!(t.host.hover().action, Some(5));
+        t.handle(&Event::MouseMove(150, 80), &cx);
+        assert_eq!(t.app().moves.len(), 1, "a pointer that did not move is not told again");
+        t.handle(&Event::MouseMove(10, 10), &cx);
+        assert_eq!(t.app().moves.len(), 1, "outside the pane is not a move of this app");
+        assert_eq!(t.host.hover().action, None, "and the hover is gone");
+        t.render(&mut g, area, 2.0, &cx, 1);
+        assert_eq!(t.app().under.last(), Some(&None));
+        t.handle(&Event::MouseMove(150, 80), &cx);
+        t.render(&mut g, area, 2.0, &cx, 2);
+        assert_eq!(t.app().under.last(), Some(&Some(5)), "the frame drawn after the move knows the control under the pointer");
+    }
+
+    #[test]
+    fn an_app_that_does_not_draw_a_hover_is_sent_nothing_and_has_no_probes_as_before() {
+        let (cx, _) = bound_cx("sdkapps-nohover");
+        let mut t = hov_tile(false);
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, 1.0, &cx, 0);
+        assert!(g.probes().is_empty(), "no probe, no extra redraw");
+        t.handle(&Event::MouseMove(20, 20), &cx);
+        assert!(t.app().moves.is_empty());
+        assert_eq!(g.hits.len(), 1, "the control is still a hit region for a click");
+    }
+
+    /// Records every key event it is given (F-SDK-342).
+    struct Typist {
+        all: bool,
+        keys: Vec<UiEvent>,
+    }
+
+    impl UiApp for Typist {
+        fn id(&self) -> &'static str {
+            "typist"
+        }
+        fn title(&self) -> String {
+            "TYPIST".into()
+        }
+        fn wants_all_keys(&self) -> bool {
+            self.all
+        }
+        fn event(&mut self, ev: &UiEvent, _: &mut iyakki_ui_sdk::cx::UiCx) -> UiFlow {
+            if matches!(ev, UiEvent::Key(_) | UiEvent::KeyMod(..)) {
+                self.keys.push(ev.clone());
+            }
+            UiFlow::Stay
+        }
+        fn view(&mut self, _: &mut dyn iyakki_ui_sdk::canvas::Canvas, _: &iyakki_ui_sdk::cx::UiCx) {}
+    }
+
+    fn typist(all: bool) -> SdkAppTile<Typist> {
+        fn make(_: &AppCx, _: &str) -> Typist {
+            Typist { all: false, keys: vec![] }
+        }
+        let mut t = SdkAppTile::with(Typist { all, keys: vec![] }, Look { title: "TYPIST", icon: Icon::Clipboard, accent: [1, 2, 3, 255], hint: "" }, make);
+        t.bound = true;
+        t
+    }
+
+    fn shell_keys() -> Vec<Key> {
+        vec![
+            Key::Char('a'),
+            Key::Ctrl('c'),
+            Key::Ctrl('V'),
+            Key::Alt('x'),
+            Key::BackTab,
+            Key::Home,
+            Key::End,
+            Key::PageUp,
+            Key::PageDown,
+            Key::F(5),
+            Key::F(13),
+            Key::Nav { nav: Nav::Left, shift: true, ctrl: true },
+            Key::Nav { nav: Nav::PageDown, shift: false, ctrl: false },
+            Key::Up,
+            Key::Enter,
+        ]
+    }
+
+    #[test]
+    fn an_app_that_asked_for_every_key_is_given_the_shells_modifier_and_extra_keys() {
+        let (cx, _) = bound_cx("sdkapps-keys-all");
+        let mut t = typist(true);
+        for k in shell_keys() {
+            t.handle(&Event::Key(k), &cx);
+        }
+        let ctrl_shift = Mods { shift: true, ctrl: true, alt: false };
+        assert_eq!(
+            t.app().keys,
+            vec![
+                UiEvent::Key(UiKey::Char('a')),
+                UiEvent::KeyMod(UiKey::Char('c'), Mods::CTRL),
+                UiEvent::KeyMod(UiKey::Char('v'), ctrl_shift),
+                UiEvent::KeyMod(UiKey::Char('x'), Mods::ALT),
+                UiEvent::KeyMod(UiKey::Tab, Mods::SHIFT),
+                UiEvent::Key(UiKey::Home),
+                UiEvent::Key(UiKey::End),
+                UiEvent::Key(UiKey::PageUp),
+                UiEvent::Key(UiKey::PageDown),
+                UiEvent::Key(UiKey::F(5)),
+                UiEvent::KeyMod(UiKey::Left, Mods { shift: true, ctrl: true, alt: false }),
+                UiEvent::Key(UiKey::PageDown),
+                UiEvent::Key(UiKey::Up),
+                UiEvent::Key(UiKey::Enter),
+            ],
+            "F13 is no key of the SDK"
+        );
+    }
+
+    #[test]
+    fn an_app_that_did_not_ask_is_given_exactly_the_keys_the_shell_always_mapped() {
+        let (cx, _) = bound_cx("sdkapps-keys-old");
+        let mut t = typist(false);
+        for k in shell_keys() {
+            t.handle(&Event::Key(k), &cx);
+        }
+        assert_eq!(t.app().keys, vec![UiEvent::Key(UiKey::Char('a')), UiEvent::Key(UiKey::Up), UiEvent::Key(UiKey::Enter)]);
+        // and the shared map of the older tiles is as it was
+        assert_eq!(SampleTile::map(&Event::Key(Key::Home)), None);
+        assert_eq!(SampleTile::map(&Event::Key(Key::Ctrl('c'))), None);
+        assert_eq!(SampleTile::map(&Event::Key(Key::BackTab)), None);
+    }
+
+    #[test]
+    fn the_key_map_names_every_shell_key_it_can_and_nothing_else() {
+        assert_eq!(key_parts(&Key::Ctrl('C')), Some((UiKey::Char('c'), Mods { shift: true, ctrl: true, alt: false })));
+        assert_eq!(key_parts(&Key::Alt('1')), Some((UiKey::Char('1'), Mods::ALT)));
+        assert_eq!(key_parts(&Key::F(0)), None);
+        assert_eq!(key_parts(&Key::F(12)), Some((UiKey::F(12), Mods::NONE)));
+        assert_eq!(key_parts(&Key::Nav { nav: Nav::End, shift: false, ctrl: true }), Some((UiKey::End, Mods::CTRL)));
+        assert_eq!(key_parts(&Key::Backspace), Some((UiKey::Backspace, Mods::NONE)));
+    }
+    #[test]
+    fn a_cameras_tile_lists_the_persons_cameras_asks_before_any_picture_and_saves_a_snapshot_only_after_yes() {
+        use iyakki_core_fake::FakeCam;
+        use iyakki_sec::policy::App as P;
+        let (cx, core) = bound_cx("sdkapps-cameras");
+        let user = cx.session.user.clone();
+        core.cameras_fake().add(FakeCam::new("front", "Front door", &user));
+        core.cameras_fake().add(FakeCam::new("yard", "Yard", "somebody-else"));
+        core.cameras_fake().push_solid("front", 4, 2, [10, 20, 30]);
+        assert!(tile_for(&cx, P::Cameras).is_none(), "the usual screen is the default");
+        set_chosen(&*core, &user, "cameras", true).unwrap();
+        assert_eq!(tile_for(&cx, P::Cameras).map(|t| t.title()), Some("Cameras"));
+        let mut t = CamerasTile::new();
+        assert_eq!(t.accent(), crate::apps::cameras::ACCENT, "the same colour as the usual screen");
+        draw(&mut t, &cx);
+        assert!(t.bound);
+        t.host.tick(0);
+        let l = t.host.record();
+        assert!(l.texts().iter().any(|x| x.contains("[ ] Front door")), "{:?}", l.texts());
+        assert!(!l.texts().iter().any(|x| x.contains("Yard")), "a camera of someone else is not listed");
+        tap(&mut t, "[ ] Front door (Live)");
+        tap(&mut t, "Show 1 camera");
+        for ms in (100..1500).step_by(100) {
+            t.host.tick(ms);
+        }
+        assert_eq!(core.cameras_fake().pulled("front"), 0, "nothing is pulled before the question is allowed");
+        tap(&mut t, "Allow");
+        for ms in (1500..3000).step_by(100) {
+            t.host.tick(ms);
+        }
+        assert!(core.cameras_fake().pulled("front") > 0);
+        t.host.event(&UiEvent::Key(UiKey::Char('s')));
+        assert!(core.cameras_fake().snapshots().is_empty(), "a snapshot asks first");
+        t.host.event(&UiEvent::Key(UiKey::Char('y')));
+        assert_eq!(core.cameras_fake().snapshots(), vec![(user.clone(), "front".to_string())]);
+    }
+}

@@ -1,0 +1,549 @@
+//! SETTINGS on the UI SDK: the thin host (`docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md`, section 2.3). It lists the panels of the area crates in a
+//! `TreeView` (an area is a branch, a page a leaf), searches them in a `ListView` over every panel's title, area and keywords, shows the chosen panel
+//! beside the list (or instead of it on a narrow screen) and answers the deep links (`open("tab:<id>")`, and the items a panel lists).
+//!
+//! A page whose area has no panel yet (or a name the host does not know) is listed too: it shows one line, "opens in the classic Settings", and a
+//! button that asks the shell to open the classic screen on that page (the request `("settings-classic", "tab:<name>")`). The classic screen stays
+//! the default for everybody who has not chosen the SDK version.
+//!
+//! The host holds a [`Registry`]: [`SettingsHostApp::new`] gives the frozen one over in-memory fakes (the browser preview, the tests); the shell hands
+//! over a registry whose areas have real ports ([`SettingsHostApp::with_registry`]).
+
+use iyakki_settings_panel::Open;
+use iyakki_ui_sdk::app::{Flow, UiApp};
+use iyakki_ui_sdk::assistant::ToolSpec;
+use iyakki_ui_sdk::canvas::{fit, Canvas, TextStyle};
+use iyakki_ui_sdk::cx::UiCx;
+use iyakki_ui_sdk::event::{UiEvent, UiKey};
+use iyakki_ui_sdk::geom::Rect;
+use iyakki_ui_sdk::listview::Select;
+use iyakki_ui_sdk::scrollarea::OffsetCanvas;
+use iyakki_ui_sdk::size::{SizeClass, TypeRole};
+use iyakki_ui_sdk::toolargs::Args;
+use iyakki_ui_sdk::tokens::Space;
+use iyakki_ui_sdk::treeview::{Node, TreeView};
+use iyakki_ui_sdk::widgets;
+
+pub mod registry;
+pub use registry::{Opened, Registry};
+
+/// The app id the launcher, the dock and the policy know it by.
+pub const ID: &str = "settings";
+/// One line of key help for the header.
+pub const HINT: &str = "Esc back · type to search · Enter opens a page";
+/// Whether the host can show real pages: it can, over the registry the shell hands it.
+pub const READY: bool = true;
+/// The request id that asks the shell to open the classic Settings screen (not the SDK one) on a page.
+pub const CLASSIC_APP: &str = "settings-classic";
+
+/// Action numbers: the area tree, the search results, the "open in the classic Settings" button. Far above what a panel's page kit uses.
+const A_TREE: u32 = 20_000;
+const A_CLASSIC: u32 = 22_000;
+
+/// What the right side shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Shown {
+    Nothing,
+    /// A panel of the registry (its index).
+    Panel(usize),
+    /// A page the classic Settings shows: the item the classic screen is asked to open (`tab:wifi`, `matrix:add`).
+    Classic(String),
+    /// A page the person's account may not use.
+    Hidden(String),
+}
+
+/// The host app: the registry, the page the person asked for and the list.
+pub struct SettingsHostApp {
+    registry: Registry,
+    asked: Option<(String, String)>,
+    shown: Shown,
+    admin: bool,
+    cloud: bool,
+    tree: TreeView,
+    query: String,
+    /// The keys go to the page on show (else to the list).
+    page_focus: bool,
+    /// On a narrow screen: the page is on show, not the list.
+    narrow_page: bool,
+    /// Where the pointer was last (wide screen): the wheel goes to that side.
+    pointer_x: f32,
+    /// Side by side with a page open: whether the drag in progress began over the list (it stays with the side it began on).
+    drag_left: bool,
+    built_for: (bool, bool, usize),
+}
+
+impl SettingsHostApp {
+    /// Side by side with a page open: a long press, a drag or a swipe belongs to the list when it began over the list. A drag stays with the
+    /// side it began on, wherever the finger goes. The page gets the rest (and the taps, as before).
+    fn gesture_is_left(&mut self, g: &iyakki_ui_sdk::event::Gesture, left_w: f32) -> bool {
+        use iyakki_ui_sdk::event::Gesture as G;
+        match g {
+            G::DragStart { x, .. } => {
+                self.drag_left = *x < left_w;
+                self.drag_left
+            }
+            G::LongPress { x, .. } => *x < left_w,
+            G::Drag { .. } | G::DragEnd { .. } => self.drag_left,
+            _ => false,
+        }
+    }
+
+    pub fn new() -> SettingsHostApp {
+        SettingsHostApp::with_registry(Registry::new())
+    }
+
+    /// The host over this registry (the shell's: real ports where an area has them, no panels where it has none).
+    pub fn with_registry(registry: Registry) -> SettingsHostApp {
+        let mut app = SettingsHostApp {
+            registry,
+            asked: None,
+            shown: Shown::Nothing,
+            admin: true,
+            cloud: false,
+            tree: TreeView::new(A_TREE, Select::Single),
+            query: String::new(),
+            page_focus: false,
+            narrow_page: false,
+            pointer_x: 0.0,
+            drag_left: false,
+            built_for: (false, false, usize::MAX),
+        };
+        app.rebuild();
+        app
+    }
+
+    /// The same, for the shell's placeholder tile (the maker the shell holds before the person opens it).
+    pub fn empty() -> SettingsHostApp {
+        SettingsHostApp::new()
+    }
+
+    /// Who is looking: an administrator or not, and whether this machine runs in cloud mode (which hides the hardware pages).
+    pub fn for_person(mut self, is_admin: bool, cloud_mode: bool) -> SettingsHostApp {
+        self.admin = is_admin;
+        self.cloud = cloud_mode;
+        self.rebuild();
+        self
+    }
+
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+
+    /// The panel on show (its index), if any.
+    pub fn shown(&self) -> Option<usize> {
+        match self.shown {
+            Shown::Panel(i) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The title of the panel at `i` (what the page shows above it; tests and screen readers).
+    pub fn panel_title(&self, i: usize) -> String {
+        self.registry.panels().get(i).map(|p| p.title()).unwrap_or_default()
+    }
+
+    /// What the right side shows.
+    pub fn shown_page(&self) -> &Shown {
+        &self.shown
+    }
+
+    /// The labels the list or the tree shows now (tests and screen readers).
+    pub fn listed(&self) -> Vec<String> {
+        self.tree.shown()
+    }
+
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
+    fn rebuild(&mut self) {
+        self.built_for = (self.admin, self.cloud, self.registry.panels().len());
+        let visible = self.registry.visible(self.admin, self.cloud);
+        let mut roots = Vec::new();
+        let mut at = 0usize;
+        for a in self.registry.areas() {
+            let mut kids = Vec::new();
+            for i in at..at + a.panels {
+                if visible.contains(&i) {
+                    let p = &self.registry.panels()[i];
+                    kids.push(Node::leaf(p.id(), &p.title()).with_keywords(&format!("{} {} {}", area_label(p.area()), p.group(), p.keywords())));
+                }
+            }
+            at += a.panels;
+            for page in a.pages {
+                if self.registry.find(page).is_none() {
+                    kids.push(Node::leaf(page, &self.registry.page_title(page)).with_detail("classic Settings").with_keywords(&format!("{} {}", area_label(a.area), self.registry.page_keywords(page))));
+                }
+            }
+            if !kids.is_empty() {
+                roots.push(Node::branch(&format!("area:{}", a.area), &area_label(a.area), kids));
+            }
+        }
+        self.tree.set_roots(roots);
+        self.tree.expand_all();
+    }
+
+    /// Open the page `id` (a panel id or alias, or a declared page): its panel, or the classic line.
+    fn open_page(&mut self, id: &str) {
+        self.open_req(&Open::Tab(id.to_string()));
+    }
+
+    fn open_req(&mut self, req: &Open) {
+        let item = match req {
+            Open::Tab(id) => format!("tab:{id}"),
+            Open::Item(i) => i.clone(),
+            // another app: the shell opens it; the page on show stays
+            Open::App(..) => {
+                self.asked = Some(req.request());
+                return;
+            }
+        };
+        self.shown = match self.registry.open(req) {
+            Opened::Panel(i) => {
+                if self.registry.visible(self.admin, self.cloud).contains(&i) {
+                    Shown::Panel(i)
+                } else {
+                    Shown::Hidden(self.registry.panels()[i].title())
+                }
+            }
+            Opened::Declared(_) | Opened::Unknown => Shown::Classic(item),
+        };
+        self.page_focus = true;
+        self.narrow_page = true;
+    }
+
+    /// What the person did in the list or the tree: a page was chosen, or the search text changed.
+    fn after_left(&mut self) {
+        // the search text lives in the tree: a matching page keeps the area it sits under on the screen
+        self.query = self.tree.pick.filter().to_string();
+        if let Some(id) = self.tree.take_activated() {
+            if let Some(area) = id.strip_prefix("area:") {
+                self.tree.expand(&format!("area:{area}"));
+            } else {
+                self.open_page(&id);
+            }
+        }
+    }
+
+    fn left_width(&self, w: f32) -> f32 {
+        (w * 0.32).clamp(220.0, 360.0)
+    }
+
+    fn wide(cx: &UiCx) -> bool {
+        cx.size_class() != SizeClass::Compact
+    }
+}
+
+impl Default for SettingsHostApp {
+    fn default() -> Self {
+        SettingsHostApp::new()
+    }
+}
+
+/// "firewall-shares" as "Firewall shares".
+fn area_label(area: &str) -> String {
+    pretty(area)
+}
+
+pub(crate) fn pretty(name: &str) -> String {
+    let t = name.replace(['-', '_'], " ");
+    let mut c = t.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
+}
+
+impl UiApp for SettingsHostApp {
+    fn id(&self) -> &'static str {
+        ID
+    }
+
+    fn title(&self) -> String {
+        "Settings".to_string()
+    }
+
+    fn hint(&self) -> String {
+        HINT.to_string()
+    }
+
+    fn wants_keyboard(&self) -> bool {
+        true
+    }
+
+    /// Home, End, Page Up and Page Down walk the areas tree and the search results.
+    fn wants_all_keys(&self) -> bool {
+        true
+    }
+
+    /// The host needs to know where the pointer is: the wheel scrolls the list under it, not the page that has the keys (KI-1057).
+    fn wants_hover(&self) -> bool {
+        true
+    }
+
+    /// A finger drags the areas tree and the search results (and a page's lists).
+    fn wants_touch(&self) -> bool {
+        true
+    }
+    /// F-SDK-740 (lane W6-1): a fast lift of a finger's drag over the page or the list goes on for a while.
+    fn wants_fling(&self) -> bool {
+        true
+    }
+
+    fn open_item(&mut self, item: &str) {
+        if let Some(req) = Open::parse(item) {
+            self.open_req(&req);
+        }
+    }
+
+    /// The tools of the host: find a page by a word, open a page, and say what needs attention (the Overview's list). None of them changes a setting.
+    fn tool_specs(&self) -> Vec<ToolSpec> {
+        let mut specs = vec![
+            ToolSpec::new("settings_search","Find Settings pages by a word or two (the title, the area or the words a page is known by). Says each page's id, title and area. Changes nothing.", r#"{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"#, false),
+            ToolSpec::new("settings_page_open", "Show one Settings page on the person's screen by its id (such as firewall, sound, time). Changes nothing but what is shown.", r#"{"type":"object","properties":{"page":{"type":"string"}},"required":["page"]}"#, false),
+            ToolSpec::new("settings_attention_status", "Say what needs attention in Settings now and which page fixes each. Changes nothing.", r#"{"type":"object","properties":{}}"#, false),
+        ];
+        // F-SDK-2900: the tools of the page on show (its own words and its own approvals) come after the host's, and go when another page is shown.
+        if let Shown::Panel(i) = self.shown {
+            if let Some(p) = self.registry.panels().get(i).filter(|p| p.runs_tools()) {
+                specs.extend(p.tool_specs());
+            }
+        }
+        specs
+    }
+
+    fn run_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
+        let args = Args::parse(args_json)?;
+        match tool {
+            "settings_search" => {
+                let q = args.str("query").unwrap_or("").trim().to_string();
+                if q.is_empty() {
+                    return Err("Say a word to look for.".into());
+                }
+                let visible = self.registry.visible(self.admin, self.cloud);
+                let mut found: Vec<String> = self.registry.search(&q).into_iter().filter(|i| visible.contains(i)).map(|i| {
+                    let p = &self.registry.panels()[i];
+                    format!("{} ({}, {})", p.id(), p.title(), area_label(p.area()))
+                }).collect();
+                let words: Vec<String> = q.split_whitespace().map(|w| w.to_lowercase()).collect();
+                for a in self.registry.areas() {
+                    for page in a.pages {
+                        if self.registry.find(page).is_some() {
+                            continue;
+                        }
+                        let hay = format!("{} {} {}", self.registry.page_title(page), area_label(a.area), self.registry.page_keywords(page)).to_lowercase();
+                        if words.iter().all(|w| hay.contains(w.as_str())) {
+                            found.push(format!("{page} ({}, {}, classic Settings)", self.registry.page_title(page), area_label(a.area)));
+                        }
+                    }
+                }
+                Ok(if found.is_empty() { format!("No Settings page matches \u{201C}{q}\u{201D}.") } else { format!("{} page(s): {}.", found.len(), found.join("; ")) })
+            }
+            "settings_page_open" => {
+                let page = args.str("page").unwrap_or("").trim().trim_start_matches("tab:").to_string();
+                if page.is_empty() {
+                    return Err("Say the id of the page to open.".into());
+                }
+                if self.registry.find(&page).is_none() && !self.registry.declared_pages().contains(&page.as_str()) {
+                    return Err(format!("There is no Settings page with the id {page}; settings_search finds ids."));
+                }
+                self.open_page(&page);
+                Ok(match &self.shown {
+                    Shown::Panel(i) => format!("Opened {}.", self.registry.panels()[*i].title()),
+                    Shown::Hidden(t) => format!("{t} is not offered to this account, so it was not opened."),
+                    _ => format!("{} is a classic Settings page; the screen offers to open it there.", self.registry.page_title(&page)),
+                })
+            }
+            "settings_attention_status" => match self.registry.find("overview").and_then(|i| self.registry.panels()[i].summary()) {
+                Some(s) => Ok(s),
+                None => Err("The Overview is not listed here.".into()),
+            },
+            // F-SDK-2900: a name that is not the host's goes to the page on show, if it offers that tool (a tool of a page that is not shown is refused)
+            other => {
+                if let Shown::Panel(i) = self.shown {
+                    if let Some(p) = self.registry.panels_mut().get_mut(i).filter(|p| p.runs_tools()) {
+                        if p.tool_specs().iter().any(|t| t.name == other) {
+                            return p.run_tool(other, args_json);
+                        }
+                    }
+                }
+                Err(format!("this app has no tool {other}"))
+            }
+        }
+    }
+
+    fn take_request(&mut self) -> Option<(String, String)> {
+        // a panel that wants another page asks the host with an `Open`
+        if let Shown::Panel(i) = self.shown {
+            if let Some(open) = self.registry.panels_mut().get_mut(i).and_then(|p| p.take_open()) {
+                self.open_req(&open);
+            }
+        }
+        self.asked.take()
+    }
+
+    fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        let wide = Self::wide(cx);
+        let left_w = self.left_width(cx.pane().w);
+        let on_page = |s: &SettingsHostApp| s.page_focus && matches!(s.shown, Shown::Panel(_));
+        if let UiEvent::Pointer(p) = ev {
+            self.pointer_x = p.x; // where the wheel is aimed, whichever page is shown
+        }
+        match ev {
+            UiEvent::Action(a) if *a == A_CLASSIC => {
+                if let Shown::Classic(item) = &self.shown {
+                    self.asked = Some((CLASSIC_APP.to_string(), item.clone()));
+                }
+                Flow::Stay
+            }
+            UiEvent::Action(a) if self.tree.owns(*a) => {
+                self.page_focus = false;
+                self.tree.action(*a);
+                self.after_left();
+                Flow::Stay
+            }
+            UiEvent::Key(UiKey::Esc) if !on_page(self) => {
+                if self.shown != Shown::Nothing && self.narrow_page && !wide {
+                    self.narrow_page = false;
+                    return Flow::Stay;
+                }
+                if !self.query.is_empty() {
+                    self.tree.set_filter("");
+                    self.after_left();
+                    return Flow::Stay;
+                }
+                Flow::Back
+            }
+            UiEvent::Key(UiKey::Enter) if matches!(self.shown, Shown::Classic(_)) && self.page_focus => {
+                if let Shown::Classic(item) = &self.shown {
+                    self.asked = Some((CLASSIC_APP.to_string(), item.clone()));
+                }
+                Flow::Stay
+            }
+            UiEvent::Text(t) if !on_page(self) => {
+                self.page_focus = false;
+                self.tree.text(t);
+                self.tree.cursor_to_first_leaf();
+                self.after_left();
+                Flow::Stay
+            }
+            UiEvent::Key(k) if !on_page(self) => {
+                let used = self.tree.key(*k);
+                if used {
+                    self.after_left();
+                }
+                Flow::Stay
+            }
+            // side by side the wheel follows the pointer: over the list it scrolls the list even while the page has the keys
+            UiEvent::Wheel(n) if !wide && !self.narrow_page || wide && self.pointer_x < left_w => {
+                self.tree.wheel(*n);
+                Flow::Stay
+            }
+            UiEvent::Gesture(g) if (!wide && !self.narrow_page) || (wide && (self.shown == Shown::Nothing || self.gesture_is_left(g, left_w))) => {
+                let used = self.tree.gesture(g);
+                let _ = used;
+                Flow::Stay
+            }
+            other => {
+                // everything else is the page's: shifted by the width of the list when the two sit side by side
+                let Shown::Panel(i) = self.shown else { return Flow::Stay };
+                if !wide && !self.narrow_page {
+                    return Flow::Stay;
+                }
+                let shifted = match other {
+                    UiEvent::Pointer(p) if wide => {
+                        let mut p = *p;
+                        p.x -= left_w;
+                        UiEvent::Pointer(p)
+                    }
+                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::Tap { x, y }) if wide => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::Tap { x: x - left_w, y: *y }),
+                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::LongPress { x, y }) if wide => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::LongPress { x: x - left_w, y: *y }),
+                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::DragStart { x, y }) if wide => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::DragStart { x: x - left_w, y: *y }),
+                    e => e.clone(),
+                };
+                let Some(panel) = self.registry.panels_mut().get_mut(i) else { return Flow::Stay };
+                match panel.event(&shifted, cx) {
+                    Flow::Back => {
+                        // the page's own Esc: back to the list
+                        self.page_focus = false;
+                        if !wide {
+                            self.narrow_page = false;
+                        }
+                        Flow::Stay
+                    }
+                    f => f,
+                }
+            }
+        }
+    }
+
+    fn view(&mut self, canvas: &mut dyn Canvas, cx: &UiCx) {
+        if self.built_for.2 != self.registry.panels().len() {
+            self.rebuild();
+        }
+        let (w, h) = canvas.size();
+        let th = cx.colors();
+        let m = cx.metrics();
+        canvas.gradient(Rect::new(0.0, 0.0, w, h), th.bg_top, th.bg_bottom);
+        let wide = Self::wide(cx);
+        let gap = m.gap(Space::Md);
+        let (left, right) = if wide {
+            let lw = self.left_width(w);
+            (Some(Rect::new(gap, gap, lw - gap, h - 2.0 * gap)), Some(Rect::new(lw, 0.0, w - lw, h)))
+        } else if self.narrow_page {
+            (None, Some(Rect::new(0.0, 0.0, w, h)))
+        } else {
+            (Some(Rect::new(gap, gap, w - 2.0 * gap, h - 2.0 * gap)), None)
+        };
+        if let Some(r) = left {
+            self.tree.draw(canvas, th, &m, r);
+        }
+        let Some(r) = right else { return };
+        match self.shown.clone() {
+            Shown::Nothing => {
+                let g = m.gutter();
+                let size = m.size(TypeRole::Body);
+                let line = fit(canvas, size, "Choose a page on the left.", TextStyle::Regular, (r.w - 2.0 * g).max(0.0));
+                canvas.text(r.x + g, r.y + g, size, th.muted, &line, TextStyle::Regular);
+            }
+            Shown::Classic(item) => {
+                let g = m.gutter();
+                let size = m.size(TypeRole::Body);
+                let name = item.strip_prefix("tab:").map_or_else(|| item.clone(), |n| self.registry.page_title(n));
+                let text = format!("{name} opens in the classic Settings.");
+                let line = fit(canvas, size, &text, TextStyle::Regular, (r.w - 2.0 * g).max(0.0));
+                canvas.text(r.x + g, r.y + g, size, th.text, &line, TextStyle::Regular);
+                let b = Rect::new(r.x + g, r.y + g + size * 2.5, (r.w - 2.0 * g).min(320.0), m.min_target());
+                widgets::button(canvas, th, &m, b, "Open in the classic Settings", A_CLASSIC, true);
+            }
+            Shown::Hidden(title) => {
+                let g = m.gutter();
+                let size = m.size(TypeRole::Body);
+                let line = fit(canvas, size, &format!("{title} is not available for your account on this computer."), TextStyle::Regular, (r.w - 2.0 * g).max(0.0));
+                canvas.text(r.x + g, r.y + g, size, th.muted, &line, TextStyle::Regular);
+            }
+            Shown::Panel(i) => {
+                let Some(panel) = self.registry.panels_mut().get_mut(i) else { return };
+                // the page's own title above the panel, with room above it (a panel draws from its own top edge, flush with the bar)
+                let g = m.gutter();
+                let size = m.size(TypeRole::Title);
+                let head = g + m.leading(size) + m.gap(Space::Sm);
+                let title = panel.title();
+                let line = fit(canvas, size, &title, TextStyle::Bold, (r.w - 2.0 * g).max(0.0));
+                canvas.text(r.x + g, r.y + g, size, th.text, &line, TextStyle::Bold);
+                let body = Rect::new(r.x, r.y + head, r.w, (r.h - head).max(0.0));
+                canvas.clipped(body, &mut |c| {
+                    let mut sub = OffsetCanvas { inner: c, dx: body.x, dy: body.y, w: body.w, h: body.h };
+                    panel.view(&mut sub, cx);
+                });
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod tests_s7;
+#[cfg(test)]
+mod tests_dialogs;

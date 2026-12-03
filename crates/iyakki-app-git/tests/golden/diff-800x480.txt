@@ -1,0 +1,71 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+rrect 87.8 8 107.299995 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Copy%20diff
+hit 87.8 8 107.299995 24 3 button Copy%20diff
+rrect 199.1 8 133.4 24 8 1c1f28ff
+text 213.6 12.5 15 eaedf4ff bold Side%20by%20side
+hit 199.1 8 133.4 24 11 button Side%20by%20side
+rrect 336.5 8 211.7 24 8 1c1f28ff
+text 351 12.5 15 eaedf4ff bold Keep%20long%20lines%20whole
+hit 336.5 8 211.7 24 12 button Keep%20long%20lines%20whole
+rrect 552.2 8 194.29999 24 8 1c1f28ff
+text 566.7 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 552.2 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 20 36 89.899994 24 8 1c1f28ff
+text 34.5 40.5 15 eaedf4ff bold Refresh
+hit 20 36 89.899994 24 2 button Refresh
+rrect 20 68 243.2 392 10 0c0e13ff
+rrect 28 76 227.2 24 6 11131aff
+outline 28 76 227.2 24 6 1 3a3f4eff
+text 38 80.5 15 9ea5b7ff regular Search
+hit 28 76 227.2 24 100 field Search
+rrect 28 106 227.2 24 6 1f222bff
+text 211.45 111.5 13 9ea5b7ff regular trunk
+text 58.5 110.5 15 eaedf4ff regular notes
+hit 28 106 227.2 24 108 item notes
+rrect 28 134 227.2 24 6 1f222bff
+text 152.85 139.5 13 9ea5b7ff regular feature%2Fsear%E2%80%A6
+text 58.5 138.5 15 eaedf4ff regular tools
+hit 28 134 227.2 24 109 item tools
+rrect 28 162 227.2 24 6 1f222bff
+outline 28 162 227.2 24 6 2 7ca4f6ff
+text 218.59999 167.5 13 9ea5b7ff regular main
+text 58.5 166.5 15 eaedf4ff regular website
+hit 28 162 227.2 24 110 item website
+text 28 438 12 9ea5b7ff regular 3%20of%203
+text 271.2 68 14 eaedf4ff bold src%2Fmain.rs
+text 271.2 87.6 12 acb2c2ff regular 1%20file%20%C2%B7%20%2B2%20-1
+rrect 271.2 110.399994 508.8 349.6 10 0c0e13ff
+clip 279.2 118.399994 492.8 333.6
+rrect 279.2 118.399994 492.8 23.550001 6 2a3243ff
+text 285.2 121.399994 13 eaedf4ff bold src%2Fmain.rs
+text 713.22 121.399994 13 acb2c2ff bold M%20%2B2%20-1
+text 279.2 141.95 13 acb2c2ff mono diff%20--git%20a%2Fsrc%2Fmain.rs%20b%2Fsrc%2Fmain.rs
+text 279.2 159.5 13 acb2c2ff mono index%201111111..2222222%20100644
+text 279.2 177.04999 13 acb2c2ff mono ---%20a%2Fsrc%2Fmain.rs
+text 279.2 194.6 13 acb2c2ff mono %2B%2B%2B%20b%2Fsrc%2Fmain.rs
+text 279.2 212.15 13 7ca4f6ff mono %40%40%20-1%2C5%20%2B1%2C6%20%40%40
+text 279.2 229.70001 13 eaedf4ff mono %20
+text 287 229.70001 13 ff50beff mono fn
+text 302.6 229.70001 13 eaedf4ff mono %20main%28%29%20%7B
+rect 279.2 247.25 492.8 17.550001 4c353cff
+text 279.2 247.25 13 ff8080ff mono -%20%20%20%20println%21%28
+text 388.40002 247.25 13 f0c068ff mono %22hello%22
+text 443 247.25 13 ff8080ff mono %29%3B
+rect 279.2 264.8 492.8 17.550001 304642ff
+rect 435.2 264.8 54.600002 17.550001 457360ff
+text 279.2 264.8 13 74d6a0ff mono %2B%20%20%20%20println%21%28
+text 388.40002 264.8 13 f0c068ff mono %22hello%2C%20world%22
+text 497.60004 264.8 13 74d6a0ff mono %29%3B
+rect 279.2 282.35 492.8 17.550001 304642ff
+text 279.2 282.35 13 74d6a0ff mono %2B%20%20%20%20run%28%29%3B
+text 279.2 299.90002 13 eaedf4ff mono %20%7D
+text 279.2 317.45 13 eaedf4ff mono %20
+text 279.2 335 13 eaedf4ff mono %20
+text 287 335 13 ff50beff mono fn
+text 302.6 335 13 eaedf4ff mono %20run%28%29%20%7B%7D
+endclip

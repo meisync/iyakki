@@ -1,0 +1,67 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold FLOWS
+rect 12 65.8 67.5 1 3a3f4eff
+rect 12 64.8 67.5 2 8a80ffff
+text 24 45.8 15 eaedf4ff bold Flows
+hit 12 39.8 67.5 27 200 tab Flows
+rect 83.5 65.8 60 1 3a3f4eff
+text 96.1 45.8 15 acb2c2ff bold Runs
+hit 83.5 39.8 60 27 201 tab Runs
+rect 147.5 65.8 67.5 1 3a3f4eff
+text 159.5 45.8 15 acb2c2ff bold Board
+hit 147.5 39.8 67.5 27 202 tab Board
+rrect 12 74.8 55.1 24 8 8a80ffff
+text 26.5 79.3 15 000000ff bold Run
+hit 12 74.8 55.1 24 3 button Run
+rrect 71.1 74.8 107.299995 24 8 1c1f28ff
+text 85.6 79.3 15 eaedf4ff bold Run%20draft
+hit 71.1 74.8 107.299995 24 4 button Run%20draft
+rrect 182.4 74.8 63.8 24 8 1c1f28ff
+text 196.9 79.3 15 eaedf4ff bold Edit
+hit 182.4 74.8 63.8 24 13 button Edit
+rrect 250.2 74.8 89.899994 24 8 1c1f28ff
+text 264.69998 79.3 15 eaedf4ff bold Refresh
+hit 250.2 74.8 89.899994 24 2 button Refresh
+rrect 12 102.8 98.6 24 8 1c1f28ff
+text 26.5 107.3 15 eaedf4ff bold New%20flow
+hit 12 102.8 98.6 24 17 button New%20flow
+rrect 114.6 102.8 107.299995 24 8 1c1f28ff
+text 129.1 107.3 15 eaedf4ff bold Templates
+hit 114.6 102.8 107.299995 24 18 button Templates
+rrect 225.9 102.8 81.2 24 8 1c1f28ff
+text 240.4 107.3 15 eaedf4ff bold Import
+hit 225.9 102.8 81.2 24 19 button Import
+rrect 12 130.8 89.899994 24 8 1c1f28ff
+text 26.499998 135.3 15 eaedf4ff bold History
+hit 12 130.8 89.899994 24 21 button History
+rrect 105.899994 130.8 81.2 24 8 1c1f28ff
+text 120.399994 135.3 15 eaedf4ff bold Export
+hit 105.899994 130.8 81.2 24 20 button Export
+rrect 191.09999 130.8 98.6 24 8 1c1f28ff
+text 205.59999 135.3 15 eaedf4ff bold Webhooks
+hit 191.09999 130.8 98.6 24 22 button Webhooks
+rrect 12 158.8 98.6 24 8 1c1f28ff
+text 26.5 163.3 15 eaedf4ff bold Settings
+hit 12 158.8 98.6 24 25 button Settings
+rrect 114.6 158.8 133.4 24 8 1c1f28ff
+text 129.1 163.3 15 eaedf4ff bold Step%20updates
+hit 114.6 158.8 133.4 24 26 button Step%20updates
+rrect 12 186.8 124.7 24 8 ff8080ff
+text 26.5 191.3 15 000000ff bold Delete%20flow
+hit 12 186.8 124.7 24 23 button Delete%20flow
+rrect 12 218.8 336 509.2 10 0c0e13ff
+rrect 20 226.8 320 24 6 11131aff
+outline 20 226.8 320 24 6 1 3a3f4eff
+text 30 231.3 15 9ea5b7ff regular Search
+hit 20 226.8 320 24 1000 field Search
+rrect 20 256.8 320 24 6 1f222bff
+outline 20 256.8 320 24 6 2 8a80ffff
+text 191.25 262.3 13 9ea5b7ff regular v3%20%C2%B7%203%20steps%20%C2%B7%201%20t%E2%80%A6
+text 50.5 261.3 15 eaedf4ff regular Morning%20report
+hit 20 256.8 320 24 1008 item Morning%20report
+rrect 20 284.8 320 24 6 1f222bff
+text 191.25 290.3 13 9ea5b7ff regular not%20published%20%C2%B7%202%20%E2%80%A6
+text 50.5 289.3 15 eaedf4ff regular Backup%20the%20notes
+hit 20 284.8 320 24 1009 item Backup%20the%20notes
+text 20 706 12 9ea5b7ff regular 2%20of%202
