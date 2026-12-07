@@ -1,0 +1,16 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 300 button Behind%20the%20dialog
+rrect 8 283.15 344 173.7 10 0c0e13ff
+text 20 295.15 20 eaedf4ff bold Host%20files%20are%20not
+text 20 322.15 20 eaedf4ff bold available%20here
+clip 20 355.15 320 56.699997
+text 20 355.15 14 acb2c2ff regular Host%20files%20work%20only%20in%20the%20desktop
+text 20 374.05 14 acb2c2ff regular window.%20In%20the%20OS%20image%20there%20is%20no%20host
+text 20 392.94998 14 acb2c2ff regular computer%3A%20use%20the%20Files%20app.
+endclip
+rrect 250 417.84998 90 27 8 7ca4f6ff
+text 286.3 423.84998 15 000000ff bold OK
+hit 250 417.84998 90 27 301 button OK
+outline 250 417.84998 90 27 8 2 7ca4f6ff

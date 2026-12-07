@@ -1,0 +1,22 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Tales
+hit 28 8 1224 22.95 0 text Tales
+rect 28 64.95 67.5 1 3a3f4eff
+text 40 44.95 15 acb2c2ff bold Write
+hit 28 38.95 67.5 27 100 tab Write
+rect 99.5 64.95 84.899994 1 3a3f4eff
+rect 99.5 63.949997 84.899994 2 f0c068ff
+text 111.5 44.95 15 eaedf4ff bold Library
+hit 99.5 38.95 84.899994 27 101 tab Library
+clip 28 73.95 1224 618.05
+rrect 28 73.95 1224 52.450005 8 1f222bff
+rrect 28 73.95 4 52.450005 2 f0c068ff
+text 36 81.95 14 eaedf4ff bold The%20Little%20Lantern
+text 36 100.85 13 acb2c2ff regular bedtime%20%C2%B7%20kids%20%C2%B7%20English%20%C2%B7%2030%20words%20%C2%B7%20favourite
+hit 28 73.95 1224 52.450005 1000 item The%20Little%20Lantern
+rrect 28 132.4 1224 52.450005 8 1f222bff
+text 36 140.4 14 eaedf4ff bold The%20Brave%20Teapot
+text 36 159.3 13 acb2c2ff regular adventure%20%C2%B7%20kids%20%C2%B7%20English%20%C2%B7%2020%20words
+hit 28 132.4 1224 52.450005 1001 item The%20Brave%20Teapot
+endclip

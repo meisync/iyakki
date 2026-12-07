@@ -1,0 +1,43 @@
+# F-CLOUD-16 (in part): the real vault service (`iyakki vault serve`, TLS on 127.0.0.1) with keygen, the operator's enroll, and a tenant admin's signed enroll-member over TLS; wrong fingerprint, unenrolled and unauthorised callers refused; no secret key on the service volume. No secret value is stored here (the command line cannot make a scope).
+timeout: 150
+--- run
+D=$W/vdata; mkdir -p $D/tenants/acme/cloud
+iyakki cloud roles init alice --file $D/tenants/acme/cloud/roles.json
+iyakki cloud roles member add bob --role member --as alice --file $D/tenants/acme/cloud/roles.json
+iyakki cloud roles member add carol --role member --as alice --file $D/tenants/acme/cloud/roles.json
+for n in alice bob carol dave; do iyakki vault keygen --out $n.key > $n.pub; done
+iyakki vault keygen --out bob2.key > bob2.pub
+iyakki vault enroll --data $D --id acme/alice --keys "$(cat alice.pub)"
+P=19443
+setsid iyakki vault serve --listen 127.0.0.1:$P --data $D </dev/null >serve.log 2>&1 &
+echo $! > pid
+for i in 1 2 3 4 5 6 7 8 9 10; do grep -q "^vault service on" serve.log && break; sleep 1; done
+grep '^vault service on' serve.log
+FP=$(grep '^vault service on' serve.log | sed -n 's/.*SHA-256 \([0-9A-F:]*\)).*/\1/p')
+echo "fingerprint chars ${#FP}"
+V="--vault 127.0.0.1:$P --fingerprint $FP"
+iyakki vault enroll-member $V --id acme/alice --key alice.key --name bob --keys "$(cat bob.pub)" 2>&1; echo "alice enrols bob rc=$?"
+iyakki vault enroll-member $V --id acme/alice --key alice.key --name bob --keys "$(cat bob2.pub)" 2>&1; echo "a second key for bob rc=$?"
+iyakki vault enroll-member $V --id acme/alice --key alice.key --name mallory --keys "$(cat dave.pub)" 2>&1; echo "someone outside the tenant rc=$?"
+iyakki vault enroll-member $V --id acme/bob --key bob.key --name carol --keys "$(cat carol.pub)" 2>&1; echo "member bob enrols carol rc=$?"
+iyakki vault enroll-member $V --id acme/dave --key dave.key --name carol --keys "$(cat carol.pub)" 2>&1; echo "unenrolled dave rc=$?"
+iyakki vault enroll-member --vault 127.0.0.1:$P --fingerprint AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99 --id acme/alice --key alice.key --name carol --keys "$(cat carol.pub)" 2>&1; echo "wrong fingerprint rc=$?"
+if grep -rF "$(cat alice.key)" $D >/dev/null 2>&1; then echo "SECRET KEY FOUND ON THE SERVICE VOLUME"; else echo "no secret key on the service volume"; fi
+echo "service files: $(find $D -type f | sed "s|$D/||" | sort | tr '\n' ' ')"
+grep -c '"bob"' $D/tenants/acme/members.json | sed 's/^/bob entries in members.json: /'
+grep -F -c "$(sed 's/.*"sign":"\([0-9a-f]*\)".*/\1/' bob.pub)" $D/tenants/acme/members.json | sed 's/^/bob public sign key stored: /'
+kill $(cat pid) 2>/dev/null
+--- expect
+must ^vault service on https://127.0.0.1:19443 \(certificate SHA-256 [0-9A-F:]{95}\)
+must ^fingerprint chars 95
+must ^bob is enrolled
+must ^alice enrols bob rc=0
+must ^a second key for bob rc=[1-9]
+must ^someone outside the tenant rc=[1-9]
+must ^member bob enrols carol rc=[1-9]
+must ^unenrolled dave rc=[1-9]
+must ^wrong fingerprint rc=[1-9]
+must ^no secret key on the service volume
+must ^bob entries in members.json: [1-9]
+must ^bob public sign key stored: [1-9]
+not SECRET KEY FOUND

@@ -1,0 +1,9 @@
+[package]
+name = "iyakki-vault-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The vault as a tree, as plain data (owner 2026-12-04): the entry name rule (folders separated by /), the listing by prefix, the tree rows a page draws and the folder suggestions. No file, no secret value, no crypto, no OS: iyakki-shared re-exports it under iyakki_shared::vaulttree and the UI SDK under iyakki_ui_sdk::vaulttree, so the desktop Settings page and the browser front end show the same tree."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

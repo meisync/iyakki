@@ -1,0 +1,52 @@
+# Rows excluded from the Impl and Test percentages (owner decision 2026-12-05: 'let us exclude parked items from %').
+# One row id per line. A row is listed only when the WHOLE row is parked: status planned and a PARKED note in its Notes.
+# Partly built rows with a parked sub-part stay in the percentages. Parked rows stay in FEATURES.md, planned, never deprecated;
+# when work on one starts, delete its line here so it counts again. dist/features/progress-stats.py reads this file and prints both numbers.
+F-LIFE-18
+F-BROX-26
+F-SDK-1801
+F-SDK-962
+F-SDK-4802
+F-SDK-1362
+F-SDK-6601
+F-SDK-9984
+F-SDK-9985
+F-GPIO-01
+F-GPIO-02
+F-GPIO-03
+F-GPIO-04
+F-GPIO-05
+F-CAN-01
+F-CAN-02
+F-RT-01
+F-RT-02
+F-RT-03
+F-RT-04
+F-RT-05
+F-RPI-06
+F-RPI-07
+F-ARCH-08
+F-BOOT-11
+F-SHARE-14
+F-SDK-1444
+F-BSHARE-06
+F-BSHARE-07
+F-K8S-39
+F-BOOT-43
+F-BOOT-44
+F-BOOT-45
+F-BOOT-47
+F-BOOT-48
+F-BOOT-49
+F-CAM-22
+F-BOOT-51
+F-SDK-2475
+F-SDK-2804
+F-BOOT-53
+F-QA-22
+F-VPN-17
+F-CLIENT-10
+F-NET-30
+F-FLEET-30
+F-SDK-2428
+F-SDK-9952b

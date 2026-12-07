@@ -1,0 +1,60 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Store
+hit 20 8 760 22.95 0 text Store
+rrect 20 38.95 760 27 8 1f222bff
+rrect 20 38.95 190 27 8 7ca4f6ff
+text 80.2 44.95 15 000000ff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+text 265.85 44.95 15 acb2c2ff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+text 451.5 44.95 15 acb2c2ff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 acb2c2ff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+rrect 20 73.95 124.7 24 8 7ca4f6ff
+text 34.5 78.45 15 000000ff bold Price%3A%20Free
+hit 20 73.95 124.7 24 3 button Price%3A%20Free
+rrect 148.7 73.95 107.299995 24 8 1c1f28ff
+text 163.2 78.45 15 eaedf4ff bold Kind%3A%20All
+hit 148.7 73.95 107.299995 24 4 button Kind%3A%20All
+rrect 260 73.95 116 24 8 1c1f28ff
+text 274.5 78.45 15 eaedf4ff bold Trust%3A%20All
+hit 260 73.95 116 24 5 button Trust%3A%20All
+rrect 380 73.95 142.1 24 8 1c1f28ff
+text 394.5 78.45 15 eaedf4ff bold Category%3A%20All
+hit 380 73.95 142.1 24 43 button Category%3A%20All
+rrect 526.1 73.95 116 24 8 1c1f28ff
+text 540.6 78.45 15 eaedf4ff bold Store%3A%20All
+hit 526.1 73.95 116 24 6 button Store%3A%20All
+rrect 20 101.95 150.79999 24 8 1c1f28ff
+text 34.499996 106.45 15 eaedf4ff bold Check%20for%20news
+hit 20 101.95 150.79999 24 2 button Check%20for%20news
+rrect 20 131.95 760 24 6 11131aff
+outline 20 131.95 760 24 6 2 7ca4f6ff
+text 30 136.45 15 9ea5b7ff regular Search%20the%20store
+rect 30 136.45 2 18 7ca4f6ff
+hit 20 131.95 760 24 1000 field Search%20the%20store
+hit 20 161.95 760 48.449997 1008 item Featured
+outline 20 161.95 760 48.45 8 1 7ca4f6a0
+text 32 179.675 13 9ea5b7ff mono %5B-%5D
+text 760.85 179.675 13 9ea5b7ff regular 1
+text 77 178.675 15 7ca4f6ff bold Featured
+rrect 20 216.4 760 48.45 8 1f222bff
+hit 20 216.4 760 48.450012 1009 item Report%20writer
+text 739.4 234.125 13 9ea5b7ff regular Free
+text 77 222.4 14 eaedf4ff bold Report%20writer
+text 77 241.29999 13 9ea5b7ff regular Official%20%C2%B7%20IYAKKI%20%C2%B7%20Skill%20%C2%B7%20Clear%20reports%20from%20notes
+hit 20 270.85 760 48.450012 1010 item New
+text 32 288.575 13 9ea5b7ff mono %5B-%5D
+text 760.85 288.575 13 9ea5b7ff regular 1
+text 77 287.575 15 7ca4f6ff bold New
+rrect 20 325.30002 760 48.45 8 1f222bff
+hit 20 325.30002 760 48.450012 1011 item Folder%20tidy
+text 739.4 343.02502 13 9ea5b7ff regular Free
+text 77 331.30002 14 eaedf4ff bold Folder%20tidy
+text 77 350.2 13 9ea5b7ff regular Verified%20%C2%B7%20Acme%20Labs%20%C2%B7%20Tool%20%C2%B7%20Sorts%20a%20messy%20folder
+hit 20 379.75003 760 48.450012 1012 item All%20apps
+text 32 397.47504 13 9ea5b7ff mono %5B-%5D
+text 760.85 397.47504 13 9ea5b7ff regular 4
+text 77 396.47504 15 7ca4f6ff bold All%20apps

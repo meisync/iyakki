@@ -1,0 +1,39 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 133.4 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Data%20sources
+hit 28 8 133.4 24 42 button Data%20sources
+rrect 165.4 8 89.899994 24 8 1c1f28ff
+text 179.9 12.5 15 eaedf4ff bold Refresh
+hit 165.4 8 89.899994 24 41 button Refresh
+rrect 259.3 8 142.1 24 8 1c1f28ff
+text 273.8 12.5 15 eaedf4ff bold New%20dashboard
+hit 259.3 8 142.1 24 43 button New%20dashboard
+rrect 405.4 8 63.8 24 8 1c1f28ff
+text 419.9 12.5 15 eaedf4ff bold Edit
+hit 405.4 8 63.8 24 46 button Edit
+rrect 473.2 8 81.2 24 8 1c1f28ff
+text 487.7 12.5 15 eaedf4ff bold Delete
+hit 473.2 8 81.2 24 47 button Delete
+rrect 558.4 8 107.299995 24 8 1c1f28ff
+text 572.9 12.5 15 eaedf4ff bold Templates
+hit 558.4 8 107.299995 24 44 button Templates
+rrect 669.7 8 81.2 24 8 1c1f28ff
+text 684.2 12.5 15 eaedf4ff bold Import
+hit 669.7 8 81.2 24 45 button Import
+rrect 28 40 1224 652 10 0c0e13ff
+rrect 36 48 1208 24 6 11131aff
+outline 36 48 1208 24 6 2 7ca4f6ff
+text 46 52.5 15 9ea5b7ff regular Search
+rect 46 52.5 2 18 7ca4f6ff
+hit 36 48 1208 24 200000 field Search
+rrect 36 78 1208 24 6 1f222bff
+outline 36 78 1208 24 6 2 7ca4f6ff
+text 1178.8 83.5 13 9ea5b7ff regular 6%20panels
+text 66.5 82.5 15 eaedf4ff regular This%20computer
+hit 36 78 1208 24 200008 item This%20computer
+rrect 36 106 1208 24 6 1f222bff
+text 1050.1 111.5 13 9ea5b7ff regular 0%20panels%20%C2%B7%20shared%20with%20you
+text 66.5 110.5 15 eaedf4ff regular Empty%20board
+hit 36 106 1208 24 200009 item Empty%20board
+text 36 670 12 9ea5b7ff regular 2%20of%202

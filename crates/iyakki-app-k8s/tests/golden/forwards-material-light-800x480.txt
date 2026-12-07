@@ -1,0 +1,27 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Back
+hit 20 8 63.3 24 40 button Back
+text 101.55 12.5 15 6750a4ff bold Start%20a%20forward
+hit 87.3 8 159 24 53 button Start%20a%20forward
+text 264.55 12.5 15 6750a4ff bold Stop
+hit 250.3 8 63.3 24 54 button Stop
+text 20 40 13 49454fff regular Forwards%20of%20Dev%20cluster%20%28managed%20k3s%29%3A%202%20running.%20Each%20one%20listens%20on%20127.0.0.1%20of%20this%20computer.
+shadow 20 61.550003 760 398.45 16 6 0000005a
+rrect 20 61.550003 760 398.45 12 ece6f0ff
+rrect 28 69.55 744 24 8 e7e0ecff
+rect 36 91.55 728 2 6750a4ff
+text 38 74.05 15 5e5a66ff regular Search
+rect 38 74.05 1 18 6750a4ff
+hit 28 69.55 744 24 210000 field Search
+rrect 28 99.55 744 24 8 f3edf7ff
+rrect 28 99.55 744 24 8 1d1b201e
+outline 28 99.55 744 24 8 2 6750a4ff
+text 749.7 105.05 13 5e5a66ff regular %231
+text 58.5 104.05 15 1d1b20ff regular 127.0.0.1%3A40001%20%E2%86%92%20default%2Fsvc%2Fweb%3A80
+hit 28 99.55 744 24 210008 item 127.0.0.1%3A40001%20%E2%86%92%20default%2Fsvc%2Fweb%3A80
+rrect 28 127.55 744 24 8 f3edf7ff
+text 749.7 133.05 13 5e5a66ff regular %232
+text 58.5 132.05 15 1d1b20ff regular 127.0.0.1%3A15432%20%E2%86%92%20data%2Fpod%2Fdb-0%3A5432
+hit 28 127.55 744 24 210009 item 127.0.0.1%3A15432%20%E2%86%92%20data%2Fpod%2Fdb-0%3A5432
+text 28 438 12 5e5a66ff regular 2%20of%202

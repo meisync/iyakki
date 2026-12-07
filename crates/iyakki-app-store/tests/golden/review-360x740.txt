@@ -1,0 +1,100 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold Folder%20tidy
+hit 83.8 8 264.2 24 0 text Folder%20tidy
+clip 12 40 336 688
+rrect 12 40 89.899994 24 8 7ca4f6ff
+text 26.499998 44.5 15 000000ff bold Install
+hit 12 40 89.899994 24 7 button Install
+rrect 105.899994 40 81.2 24 8 1c1f28ff
+text 120.399994 44.5 15 eaedf4ff bold Rename
+hit 105.899994 40 81.2 24 51 button Rename
+rrect 191.09999 40 63.8 24 8 1c1f28ff
+text 205.59999 44.5 15 eaedf4ff bold Tags
+hit 191.09999 40 63.8 24 52 button Tags
+rrect 258.9 40 72.5 24 8 1c1f28ff
+text 273.4 44.5 15 eaedf4ff bold Group
+hit 258.9 40 72.5 24 53 button Group
+rrect 12 68 150.79999 24 8 1c1f28ff
+text 26.499996 72.5 15 eaedf4ff bold Check%20for%20news
+hit 12 68 150.79999 24 2 button Check%20for%20news
+text 12 100 13 74d6a0ff bold Verified
+text 72.32 100 13 acb2c2ff bold %20%20Available
+text 155.26 100 13 acb2c2ff bold %20%20Free%20%C2%B7%201.2.0
+text 12 123.55 14 eaedf4ff regular Sorts%20a%20messy%20folder
+text 12 158.45001 12 7ca4f6ff bold WHAT%20IT%20CAN%20DO
+rrect 12 183.1 6 6 3 f0c068ff
+text 26 176.65001 14 f0c068ff regular Read%20files%20you%20choose
+rrect 12 202 6 6 3 f0c068ff
+text 26 195.55 14 f0c068ff regular Run%20a%20program%20on%20this%20computer
+text 12 214.45 13 acb2c2ff regular This%20is%20what%20the%20catalog%20says.%20The%20install
+text 12 232 13 acb2c2ff regular review%20reads%20the%20package%20itself%20and%20shows%20what
+text 12 249.55 13 acb2c2ff regular it%20really%20asks%20for.
+text 12 277.1 12 7ca4f6ff bold WHAT%27S%20NEW
+text 12 295.3 14 acb2c2ff regular Faster%20scans%20of%20large%20folders.
+text 12 324.2 12 7ca4f6ff bold DETAILS
+text 12 342.40002 14 acb2c2ff regular Type%3A%20Tool
+text 12 361.30002 14 acb2c2ff regular Licence%3A%20Apache-2.0
+text 12 380.2 14 acb2c2ff regular Size%3A%2012%20KB
+text 12 399.1 14 acb2c2ff regular Publisher%3A%20Acme%20Labs
+text 12 418 14 acb2c2ff regular Catalog%3A%20Main%20catalog
+text 12 446.9 12 7ca4f6ff bold YOURS
+text 12 465.1 14 acb2c2ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A
+text 12 484 14 acb2c2ff regular Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.
+text 12 502.9 14 acb2c2ff regular Only%20you%20see%20them.
+text 12 531.8 12 7ca4f6ff bold YOUR%20RATING
+rrect 12 550 81.2 24 8 1c1f28ff
+text 26.5 554.5 15 eaedf4ff bold 1%20star
+hit 12 550 81.2 24 71 button 1%20star
+rrect 97.2 550 89.899994 24 8 1c1f28ff
+text 111.7 554.5 15 eaedf4ff bold 2%20stars
+hit 97.2 550 89.899994 24 72 button 2%20stars
+rrect 191.09999 550 89.899994 24 8 1c1f28ff
+text 205.59999 554.5 15 eaedf4ff bold 3%20stars
+hit 191.09999 550 89.899994 24 73 button 3%20stars
+rrect 12 578 89.899994 24 8 1c1f28ff
+text 26.499998 582.5 15 eaedf4ff bold 4%20stars
+hit 12 578 89.899994 24 74 button 4%20stars
+rrect 105.899994 578 89.899994 24 8 1c1f28ff
+text 120.399994 582.5 15 eaedf4ff bold 5%20stars
+hit 105.899994 578 89.899994 24 75 button 5%20stars
+rrect 199.79999 578 89.899994 24 8 1c1f28ff
+text 214.29999 582.5 15 eaedf4ff bold Comment
+hit 199.79999 578 89.899994 24 65 button Comment
+text 12 608 13 acb2c2ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches
+text 12 625.55 13 acb2c2ff regular nobody.
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 3000 button Behind%20the%20dialog
+rrect 8 270.7 344 198.6 10 0c0e13ff
+text 20 282.7 20 eaedf4ff bold Install%20%E2%80%9CFolder%20tidy%E2%80%9D%3F
+clip 20 315.7 320 75.6
+text 20 315.7 13 74d6a0ff bold Verified
+text 80.32 315.7 13 acb2c2ff regular %20%20tool%20folder-tidy%201.2.0%20%C2%B7%20for%20you
+text 20 343.25 12 7ca4f6ff bold WHO%20VOUCHES%20FOR%20IT
+text 20 361.45 14 eaedf4ff regular Acme%20Labs%20signed%20it.
+text 20 390.35 12 7ca4f6ff bold CHECKS
+rrect 20 415 6 6 3 74d6a0ff
+text 34 408.55002 14 eaedf4ff regular The%20package%20matches%20the%20catalog
+rrect 20 433.90002 6 6 3 74d6a0ff
+text 34 427.45 14 eaedf4ff regular The%20signature%20is%20valid
+text 20 456.35004 12 7ca4f6ff bold IT%20ASKS%20FOR
+rrect 20 481 6 6 3 f0c068ff
+text 34 474.55002 14 f0c068ff bold Read%20files%20you%20choose
+rrect 20 499.90002 6 6 3 f0c068ff
+text 34 493.45 14 f0c068ff bold Run%20a%20program%20on%20this%20computer%20%28every
+text 34 512.35 14 f0c068ff bold use%20still%20asks%20you%29
+text 20 541.25 12 7ca4f6ff bold WHAT%20IS%20INSIDE
+text 20 559.45 13 acb2c2ff regular Folder%20tidy%3A%20Sorts%20a%20messy%20folder
+endclip
+text 153.9 436.30002 15 7ca4f6ff bold Cancel
+text 312.2 437.80002 12 acb2c2ff regular Esc
+hit 20 430.30002 320 27 3001 button Cancel
+rrect 20 397.30002 320 27 8 7ca4f6ff
+text 79.950005 403.30002 15 000000ff bold Install%20and%20allow%20these
+text 325.4 404.80002 12 acb2c2ff regular y
+hit 20 397.30002 320 27 3002 button Install%20and%20allow%20these
+outline 20 397.30002 320 27 8 2 7ca4f6ff

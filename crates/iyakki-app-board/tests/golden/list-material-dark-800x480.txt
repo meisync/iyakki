@@ -1,0 +1,76 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 34.25 12.5 15 d0bcffff bold Refresh
+hit 20 8 89.399994 24 2 button Refresh
+text 127.649994 12.5 15 b0abb8ff bold Undo
+hit 113.399994 8 63.3 24 3 button Undo
+rrect 20 40 63.3 24 12 d0bcffff
+text 34.25 44.5 15 000000ff bold List
+hit 20 40 63.3 24 400 button List
+text 101.55 44.5 15 d0bcffff bold Columns
+hit 87.3 40 89.399994 24 401 button Columns
+text 194.95 44.5 15 d0bcffff bold Table
+hit 180.7 40 72 24 402 button Table
+text 270.95 44.5 15 d0bcffff bold Phases
+hit 256.7 40 80.7 24 403 button Phases
+text 355.65002 44.5 15 d0bcffff bold Graph
+hit 341.40002 40 72 24 404 button Graph
+text 431.65002 44.5 15 d0bcffff bold Review%200
+hit 417.40002 40 98.1 24 405 button Review%200
+text 533.75 44.5 15 d0bcffff bold Agents%200
+hit 519.5 40 98.1 24 406 button Agents%200
+text 635.85 44.5 15 d0bcffff bold Tests
+hit 621.6 40 72 24 407 button Tests
+text 34.25 72.5 15 d0bcffff bold Add%20row
+hit 20 68 89.399994 24 610 button Add%20row
+text 20 100 12 cac4d0ff regular FEATURES.md%20%C2%B7%209%20rows%20%C2%B7%2025%25%20done
+outline 20 120.8 304 27 13.5 0.5 cac4d0ff
+outline 20 149.8 304 27 13.5 0.5 cac4d0ff
+outline 20 178.8 304 27 13.5 0.5 cac4d0ff
+rrect 20.5 121.3 100.333336 26 13 3f3a4dff
+text 48.916668 126.8 15 e6e0e9ff bold All%209
+hit 20 120.8 101.333336 27 10 tab All%209
+text 132.85 126.8 15 cac4d0ff bold planned%203
+hit 121.333336 120.8 101.333336 27 11 tab planned%203
+text 234.18335 126.8 15 cac4d0ff bold partial%202
+hit 222.66667 120.8 101.333336 27 12 tab partial%202
+text 69.9 155.8 15 cac4d0ff bold done%202
+hit 20 149.8 152 27 13 tab done%202
+text 208.85 155.8 15 cac4d0ff bold blocked%201
+hit 172 149.8 152 27 14 tab blocked%201
+text 119.8 184.8 15 cac4d0ff bold deprecated%201
+hit 20 178.8 304 27 15 tab deprecated%201
+shadow 20 213.8 304 246.2 16 6 0000005a
+rrect 20 213.8 304 246.2 12 2b2930ff
+rrect 28 221.8 288 24 8 36343bff
+rect 36 245.3 272 0.5 cac4d0ff
+text 38 226.3 15 b0abb8ff regular Search
+hit 28 221.8 288 24 300 field Search
+rrect 28 251.8 288 24 8 211f26ff
+rrect 28 251.8 288 24 8 e6e0e91e
+outline 28 251.8 288 24 8 2 d0bcffff
+text 243.65 257.3 13 b0abb8ff regular done%20100%25
+text 58.5 256.3 15 e6e0e9ff regular F-APP-01%20%20Sign%20in%20wi%E2%80%A6
+hit 28 251.8 288 24 308 item F-APP-01%20%20Sign%20in%20with%20a%20password
+rrect 28 279.8 288 24 8 211f26ff
+text 279.4 285.3 13 b0abb8ff regular done
+text 58.5 284.3 15 e6e0e9ff regular F-APP-02%20%20Lock%20the%20screen%E2%80%A6
+hit 28 279.8 288 24 309 item F-APP-02%20%20Lock%20the%20screen%20after%20a%20time
+rrect 28 307.8 288 24 8 211f26ff
+text 229.35 313.3 13 b0abb8ff regular partial%2060%25
+text 58.5 312.3 15 e6e0e9ff regular F-APP-03%20%20Share%20a%20%E2%80%A6
+hit 28 307.8 288 24 310 item F-APP-03%20%20Share%20a%20folder%20with%20another%20person
+rrect 28 335.8 288 24 8 211f26ff
+text 229.35 341.3 13 b0abb8ff regular partial%2030%25
+text 58.5 340.3 15 e6e0e9ff regular F-APP-04%20%20Search%20i%E2%80%A6
+hit 28 335.8 288 24 311 item F-APP-04%20%20Search%20inside%20a%20document
+rrect 28 363.8 288 24 8 211f26ff
+text 257.95 369.3 13 b0abb8ff regular planned
+text 58.5 368.3 15 e6e0e9ff regular F-APP-05%20%20Print%20a%20page
+hit 28 363.8 288 24 312 item F-APP-05%20%20Print%20a%20page
+rrect 28 391.8 288 24 8 211f26ff
+text 257.95 397.3 13 b0abb8ff regular planned
+text 58.5 396.3 15 e6e0e9ff regular F-APP-06%20%20Export%20the%20c%E2%80%A6
+hit 28 391.8 288 24 313 item F-APP-06%20%20Export%20the%20calendar
+text 28 438 12 b0abb8ff regular 9%20of%209
+text 332 100 14 cac4d0ff regular Choose%20a%20row.

@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:time_not_synchronised",
+  "device": "hp-test",
+  "mode": "dev",
+  "observed": [
+    "[ok] time_not_synchronised"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T13:39:07",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

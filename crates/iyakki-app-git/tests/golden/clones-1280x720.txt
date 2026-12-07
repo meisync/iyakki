@@ -1,0 +1,31 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 72.5 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Hosts
+hit 28 8 72.5 24 9 button Hosts
+rrect 104.5 8 194.29999 24 8 1c1f28ff
+text 119 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 104.5 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 302.8 8 89.899994 24 8 1c1f28ff
+text 317.3 12.5 15 eaedf4ff bold Refresh
+hit 302.8 8 89.899994 24 2 button Refresh
+rrect 28 40 364 652 10 0c0e13ff
+rrect 36 48 348 24 6 11131aff
+outline 36 48 348 24 6 1 3a3f4eff
+text 46 52.5 15 9ea5b7ff regular Search
+hit 36 48 348 24 100 field Search
+rrect 36 78 348 24 6 1f222bff
+outline 36 78 348 24 6 2 7ca4f6ff
+text 340.25 83.5 13 9ea5b7ff regular trunk
+text 66.5 82.5 15 eaedf4ff regular notes
+hit 36 78 348 24 108 item notes
+rrect 36 106 348 24 6 1f222bff
+text 275.9 111.5 13 9ea5b7ff regular feature%2Fsearch
+text 66.5 110.5 15 eaedf4ff regular tools
+hit 36 106 348 24 109 item tools
+rrect 36 134 348 24 6 1f222bff
+text 347.4 139.5 13 9ea5b7ff regular main
+text 66.5 138.5 15 eaedf4ff regular website
+hit 36 134 348 24 110 item website
+text 36 670 12 9ea5b7ff regular 3%20of%203
+text 400 40 14 acb2c2ff regular Choose%20a%20repository.

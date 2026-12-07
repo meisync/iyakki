@@ -1,0 +1,12 @@
+# autotest, first real-machine scenario with expect-sh (2026-11-25): reads three kernel settings through the read-only shell of `dev shell`
+row: F-BOOT-33
+targets: real
+feature-sha: 6558746db1006117
+doc: The running kernel restarts after 20 s on a panic and does not turn an oops into a panic (read from /proc, nothing is provoked)
+clause: 1 Every boot entry restarts the machine 20 s after a kernel panic (panic=20): the boot line and the kernel's own panic timeout both say 20
+clause: 2 no oops=panic: the kernel does not turn an oops into a panic
+not-covered: a real panic was not provoked
+not-covered: no soft-lockup or hung-task panics (reasons in docs/TROUBLESHOOTING.md)
+expect-sh grep -o 'panic=[0-9]*' /proc/cmdline ==> ^panic=20$
+expect-sh cat /proc/sys/kernel/panic ==> ^20$
+expect-sh cat /proc/sys/kernel/panic_on_oops ==> ^0$

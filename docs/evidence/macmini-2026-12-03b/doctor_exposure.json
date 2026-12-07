@@ -1,0 +1,9 @@
+{
+  "check": "doctor:exposure",
+  "device": "macmini-disk",
+  "observed": [],
+  "reason": "the rule fires only when its condition holds, and a quiet report does not show that the condition was checked",
+  "status": "could-not-run",
+  "time": "2026-12-03T21:45:42",
+  "what": "iyakki dev doctor (the DOCTOR report of the device, rules of iyakki_shared::doctor)"
+}

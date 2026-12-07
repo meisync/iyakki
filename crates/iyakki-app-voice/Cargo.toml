@@ -1,0 +1,27 @@
+[package]
+name = "iyakki-app-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VOICE as an SDK app, READ ALOUD slice (migration of the native tile, owner decision 2026-11-26): read a text aloud with a reading voice, with the sentence being said shown, as a UiApp over a VoicePort. The same source runs in the shell and in the browser preview. Dictation, the recorder and My IYAKKI stay in the usual screen until F-SDK-1051."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+# the tile test: the wasm32 guest in the real tile sandbox, against a core scripted with the wire of `iyakki_sdk_tile::voice`
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-kit = { path = "../iyakki-tile-kit" }
+
+[features]
+# The wasm32 export (src/guest.rs): the exports of the tile ABI over this app with the core's voice and dictation doors and the dock behind the tile's `call`.
+tile = ["dep:iyakki-sdk-tile"]

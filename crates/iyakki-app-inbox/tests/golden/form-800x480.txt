@@ -1,0 +1,109 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 20 34 137.1 1 3a3f4eff
+text 32.000004 14 15 acb2c2ff bold Notifications
+hit 20 8 137.1 27 10 tab Notifications
+rect 161.1 34 67.5 1 3a3f4eff
+rect 161.1 33 67.5 2 f0c068ff
+text 173.1 14 15 eaedf4ff bold Tasks
+hit 161.1 8 67.5 27 11 tab Tasks
+rect 232.6 34 102.299995 1 3a3f4eff
+text 244.6 14 15 acb2c2ff bold Approvals
+hit 232.6 8 102.299995 27 12 tab Approvals
+rrect 20 43 98.6 24 8 f0c068ff
+text 34.5 47.5 15 000000ff bold New%20task
+hit 20 43 98.6 24 50 button New%20task
+rrect 122.6 43 63.8 24 8 1c1f28ff
+text 137.1 47.5 15 eaedf4ff bold Edit
+hit 122.6 43 63.8 24 51 button Edit
+rrect 190.4 43 116 24 8 1c1f28ff
+text 204.9 47.5 15 eaedf4ff bold Next%20state
+hit 190.4 43 116 24 52 button Next%20state
+rrect 310.4 43 133.4 24 8 1c1f28ff
+text 324.9 47.5 15 eaedf4ff bold Back%20a%20state
+hit 310.4 43 133.4 24 53 button Back%20a%20state
+rrect 447.8 43 98.6 24 8 1c1f28ff
+text 462.3 47.5 15 eaedf4ff bold Priority
+hit 447.8 43 98.6 24 54 button Priority
+rrect 550.39996 43 63.8 24 8 1c1f28ff
+text 564.89996 47.5 15 eaedf4ff bold Drop
+hit 550.39996 43 63.8 24 55 button Drop
+rrect 618.19995 43 81.2 24 8 ff8080ff
+text 632.69995 47.5 15 000000ff bold Delete
+hit 618.19995 43 81.2 24 43 button Delete
+rrect 20 71 124.7 24 8 1c1f28ff
+text 34.5 75.5 15 eaedf4ff bold Filter%3A%20all
+hit 20 71 124.7 24 56 button Filter%3A%20all
+clip 20 103 760 357
+text 24 103 13 acb2c2ff bold PENDING%20%281%29
+rrect 20 124.55 760 52.450005 6 2e3446ff
+outline 20 124.55 760 52.450005 6 2 f0c068ff
+rect 20 128.55 4.5 44.450005 f0c068ff
+hit 20 124.55 760 52.450005 100 item Pay%20the%20invoice
+text 28 132.55 14 eaedf4ff bold Pay%20the%20invoice
+text 721.95 135.5 13 acb2c2ff regular pending
+text 28 151.45001 13 9ea5b7ff regular pending%20%C2%B7%20high%20%C2%B7%20due%202026-11-29%2012%3A00%20%C2%B7%20from%20the%20supplier
+text 24 181 13 acb2c2ff bold DOING%20%281%29
+rrect 20 202.55002 760 52.450005 6 1f222bff
+rect 20 206.55002 4.5 44.450005 f0c068ff
+hit 20 202.55002 760 52.450005 101 item Review%20the%20deploy%20notes
+text 28 210.55002 14 eaedf4ff bold Review%20the%20deploy%20notes
+text 736.25 213.5 13 acb2c2ff regular doing
+text 28 229.45001 13 9ea5b7ff regular doing%20%C2%B7%20normal
+text 24 259 13 acb2c2ff bold DONE%20%281%29
+rrect 20 280.55002 760 52.450005 6 1f222bff
+rect 20 284.55002 4.5 44.450005 74d6a0ff
+hit 20 280.55002 760 52.450012 102 item Water%20the%20plants
+text 28 288.55002 14 acb2c2ff regular Water%20the%20plants
+text 743.4 291.5 13 acb2c2ff regular done
+text 28 307.45 13 9ea5b7ff regular done%20%C2%B7%20low%20%C2%B7%20due%202026-11-28%2011%3A00
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 600 button Behind%20the%20dialog
+rrect 120 45.5 560 389 10 0c0e13ff
+text 132 57.5 20 eaedf4ff bold New%20task
+clip 132 90.5 536 299
+text 132 90.5 13 eaedf4ff bold Title
+rrect 132 110.05 536 27 6 11131aff
+outline 132 110.05 536 27 6 2 f0c068ff
+clip 140 110.05 520 27
+text 140 116.05 15 eaedf4ff regular ~
+rect 140 116.05 2 18 f0c068ff
+endclip
+hit 132 110.05 536 27 608 field Title
+text 132 143.05 12 9ea5b7ff regular what%20needs%20doing%3F
+text 132 165.25 13 acb2c2ff bold Due
+rrect 132 184.8 536 27 6 11131aff
+outline 132 184.8 536 27 6 1 3a3f4eff
+clip 140 184.8 520 27
+text 140 190.8 15 eaedf4ff regular ~
+endclip
+hit 132 184.8 536 27 612 field Due
+text 132 217.8 12 9ea5b7ff regular YYYY-MM-DD%20or%20YYYY-MM-DD%20HH%3AMM%2C%20empty%20for%20none
+text 132 240 13 acb2c2ff bold Priority
+rrect 132 259.55 27 27 8 1c1f28ff
+outline 132 259.55 27 27 8 1 3a3f4eff
+rect 138.75 272.05 13.5 2 eaedf4ff
+hit 132 259.55 27 27 618 button Previous%20Priority
+rrect 641 259.55 27 27 8 1c1f28ff
+outline 641 259.55 27 27 8 1 3a3f4eff
+rect 647.75 272.05 13.5 2 eaedf4ff
+rect 653.5 266.3 2 13.5 eaedf4ff
+hit 641 259.55 27 27 619 button Next%20Priority
+text 375.25 265.55 15 eaedf4ff regular normal
+hit 165 259.55 470 27 616 button Priority%3A%20normal
+text 132 292.55 12 9ea5b7ff regular Left%20and%20Right%20change%20it
+text 132 314.75 13 acb2c2ff bold Notes
+rrect 132 334.3 536 27 6 11131aff
+outline 132 334.3 536 27 6 1 3a3f4eff
+clip 140 334.3 520 27
+text 140 340.3 15 eaedf4ff regular ~
+endclip
+hit 132 334.3 536 27 620 field Notes
+text 132 367.3 12 9ea5b7ff regular optional
+endclip
+text 500.9 401.5 15 f0c068ff bold Cancel
+hit 482 395.5 90 27 601 button Cancel
+rrect 578 395.5 90 27 8 f0c068ff
+text 605.6 401.5 15 000000ff bold Save
+hit 578 395.5 90 27 602 button Save

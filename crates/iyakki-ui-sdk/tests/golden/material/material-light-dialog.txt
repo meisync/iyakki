@@ -1,0 +1,49 @@
+iyakki-display-list 1 420 520
+grad 0 0 420 520 fef7ffff f7f2faff
+text 46.566666 12.5 15 6750a4ff bold Cancel
+hit 8 8 129.33333 24 1 button Cancel
+rrect 145.33333 8 129.33333 24 12 e8def8ff
+text 188.25 12.5 15 1d1b20ff bold Later
+hit 145.33333 8 129.33333 24 2 button Later
+rrect 282.66666 8 129.33333 24 12 6750a4ff
+text 329.93332 12.5 15 ffffffff bold Save
+hit 282.66666 8 129.33333 24 3 button Save
+rrect 8 40 129.33333 24 12 b3261eff
+text 46.566666 44.5 15 ffffffff bold Delete
+hit 8 40 129.33333 24 4 button Delete
+rrect 145.33333 40 129.33333 24 12 e6e0e9ff
+text 196.95 44.5 15 5e5a66ff bold Off
+hit 145.33333 40 129.33333 24 5 button Off
+rrect 8 72 404 24 8 e7e0ecff
+rect 16 95.5 388 0.5 49454fff
+text 18 76.5 15 5e5a66ff regular Name
+hit 8 72 404 24 6 field Name
+rrect 8 104 404 24 8 e7e0ecff
+rect 16 126 388 2 6750a4ff
+text 18 108.5 15 1d1b20ff regular Anna
+rect 51.5 108.5 1 18 6750a4ff
+hit 8 104 404 24 7 field Name
+shadow 8 136 404 48 12 6 0000005a
+rrect 8 136 404 48 12 f3edf7ff
+text 16 144 14 1d1b20ff regular A%20card
+rrect 8 192 404 24 8 e8def8ff
+text 18 196.5 15 1d1b20ff regular A%20selected%20row
+hit 8 192 404 24 8 item A%20selected%20row
+rrect 8 224 404 24 8 f3edf7ff
+text 18 228.5 15 1d1b20ff regular A%20row
+hit 8 224 404 24 9 item A%20row
+rect 0 0 420 520 1d1b2082
+hit 0 0 420 520 40 button Behind%20the%20dialog
+shadow 15 196.1 390 127.8 16 6 0000005a
+rrect 15 196.1 390 127.8 28 ece6f0ff
+text 27 208.1 20 1d1b20ff bold Delete%20the%20share%3F
+clip 27 241.1 366 37.8
+text 27 241.1 14 49454fff regular Other%20computers%20lose%20it%20at%20once.%20Your%20files
+text 27 260 14 49454fff regular stay.
+endclip
+text 225.9 290.9 15 6750a4ff bold Cancel
+hit 207 284.9 90 27 41 button Cancel
+outline 207 284.9 90 27 12 2 6750a4ff
+rrect 303 284.9 90 27 13.5 b3261eff
+text 321.9 290.9 15 ffffffff bold Delete
+hit 303 284.9 90 27 42 button Delete

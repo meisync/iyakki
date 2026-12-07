@@ -1,0 +1,11 @@
+# F-APPSTORE-23 (the Installed list's controls only): the STORE tile of the real shell shows Check (c) and the Updates chip with its count (0) among the filter chips. Check was not pressed.
+timeout: 240
+--- ui
+tile Devices & System | STORE
+snap
+buttons
+--- expect
+must ^Check \(c\)$
+must ^Updates 0$
+must ^All \d+$
+must ^Apps \d+$

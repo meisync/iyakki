@@ -1,0 +1,24 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold History%20%C2%B7%20Morning%20report
+rrect 28 39.8 63.8 24 8 1c1f28ff
+text 42.5 44.3 15 eaedf4ff bold Back
+hit 28 39.8 63.8 24 61 button Back
+rrect 95.8 39.8 229.09999 24 8 8a80ffff
+text 110.3 44.3 15 000000ff bold Go%20back%20to%20this%20version
+hit 95.8 39.8 229.09999 24 62 button Go%20back%20to%20this%20version
+rrect 28 71.8 1224 620.2 10 0c0e13ff
+rrect 36 79.8 1208 24 6 1f222bff
+outline 36 79.8 1208 24 6 2 8a80ffff
+text 1000.05 85.3 13 9ea5b7ff regular admin%20%C2%B7%201h%20ago%20%C2%B7%20send%20to%20the%20team
+text 66.5 84.3 15 eaedf4ff regular Version%203%20%28running%20now%29
+hit 36 79.8 1208 24 2608 item Version%203%20%28running%20now%29
+rrect 36 107.8 1208 24 6 1f222bff
+text 828.44995 113.3 13 9ea5b7ff regular agent%3Ahelper%20%C2%B7%202d%20ago%20%C2%B7%20the%20agent%20added%20the%20approval%20step
+text 66.5 112.3 15 eaedf4ff regular Version%202
+hit 36 107.8 1208 24 2609 item Version%202
+rrect 36 135.8 1208 24 6 1f222bff
+text 1021.5 141.3 13 9ea5b7ff regular admin%20%C2%B7%203d%20ago%20%C2%B7%20first%20version
+text 66.5 140.3 15 eaedf4ff regular Version%201
+hit 36 135.8 1208 24 2610 item Version%201
+text 36 670 12 9ea5b7ff regular 3%20of%203

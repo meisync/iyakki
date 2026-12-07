@@ -1,0 +1,54 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 66.8 31.499998 8 ffc45eff
+text 44 16.25 15 000000ff bold Runs
+hit 28 8 66.8 31.499998 1 button Runs
+rrect 102.8 8 66.8 31.499998 8 1c1f28ff
+text 118.8 16.25 15 eaedf4ff bold Jobs
+hit 102.8 8 66.8 31.499998 2 button Jobs
+rrect 28 47.5 392 644.5 10 0c0e13ff
+rrect 36 55.5 376 24 6 11131aff
+outline 36 55.5 376 24 6 1 3a3f4eff
+text 46 60 15 9ea5b7ff regular Search
+hit 36 55.5 376 24 100 field Search
+rrect 36 85.5 376 24 6 1f222bff
+text 339.65 91 13 9ea5b7ff regular completed
+text 66.5 90 15 eaedf4ff regular Tidy%20the%20notes%20folder
+hit 36 85.5 376 24 108 item Tidy%20the%20notes%20folder
+rrect 36 113.5 376 24 6 1f222bff
+text 361.1 119 13 9ea5b7ff regular failed
+text 66.5 118 15 eaedf4ff regular Summarise%20the%20quarterly%20report
+hit 36 113.5 376 24 109 item Summarise%20the%20quarterly%20report
+rrect 36 141.5 376 24 6 1f222bff
+outline 36 141.5 376 24 6 2 ffc45eff
+text 339.65 147 13 9ea5b7ff regular completed
+text 66.5 146 15 eaedf4ff regular What%20is%20on%20my%20calendar%20this%20week
+hit 36 141.5 376 24 110 item What%20is%20on%20my%20calendar%20this%20week
+text 36 670 12 9ea5b7ff regular 3%20of%203
+rrect 428 47.5 824 644.5 10 0c0e13ff
+text 436 55.5 14 ff8080ff bold %E2%9A%A0%20NOT%20TRUSTWORTHY%3A%20line%203%20does%20not%20follow%20line%202
+text 436 75.1 12 acb2c2ff regular 2026-10-07%2000%3A46%20UTC%20%C2%B7%201%20tool%20call
+rrect 436 99.899994 162.5 31.499998 8 1c1f28ff
+text 452 108.149994 15 eaedf4ff bold Copy%20transcript
+hit 436 99.899994 162.5 31.499998 7 button Copy%20transcript
+rrect 606.5 99.899994 119 31.499998 8 1c1f28ff
+text 622.5 108.149994 15 eaedf4ff bold Delete%20run
+hit 606.5 99.899994 119 31.499998 8 button Delete%20run
+rrect 733.5 99.899994 92.899994 31.499998 8 1c1f28ff
+text 749.5 108.149994 15 eaedf4ff bold Refresh
+hit 733.5 99.899994 92.899994 31.499998 3 button Refresh
+rrect 834.4 99.899994 127.7 31.499998 8 1c1f28ff
+text 850.4 108.149994 15 eaedf4ff bold Filter%3A%20all
+hit 834.4 99.899994 127.7 31.499998 4 button Filter%3A%20all
+text 436 139.4 14 eaedf4ff regular You%3A%20What%20is%20on%20my%20calendar%20this%20week
+text 436 163 14 eaedf4ff regular Assistant%3A%20Reading.
+text 436 186.6 14 ffc45eff regular %E2%86%92%20asks%20to%20use%20read_file%20%7B%22path%22%3A%22notes.txt%22%7D
+text 451.4 210.20001 14 74d6a0ff regular %E2%9C%93%20allowed%20read_file%20automatically%20%28safe%20tool%29
+text 451.4 233.80002 14 acb2c2ff regular result%20read_file%3A%20line%20one%20line%20two
+text 436 257.40002 14 74d6a0ff regular Answer%3A%20Three%20meetings.
+hit 436 139.4 808 19.600006 0 text You%3A%20What%20is%20on%20my%20calendar%20this%20week
+hit 436 163 808 19.600006 0 text Assistant%3A%20Reading.
+hit 436 186.6 808 19.600006 0 text %E2%86%92%20asks%20to%20use%20read_file%20%20%7B%22path%22%3A%22notes.txt%22%7D
+hit 436 210.20001 808 19.600006 0 text %20%20%E2%9C%93%20allowed%20read_file%20automatically%20%28safe%20tool%29
+hit 436 233.80002 808 19.600006 0 text %20%20result%20read_file%3A%20line%20one%20line%20two
+hit 436 257.40002 808 19.600006 0 text Answer%3A%20Three%20meetings.

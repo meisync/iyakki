@@ -1,0 +1,81 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+rrect 12 38.95 112 27 8 7ca4f6ff
+text 33.2 44.95 15 000000ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+text 140.85 44.95 15 acb2c2ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+text 145.2 73.95 15 acb2c2ff bold Settings
+hit 12 67.95 336 27 163 tab Settings
+rrect 12 102.95 116 24 8 1c1f28ff
+text 26.5 107.45 15 eaedf4ff bold Price%3A%20All
+hit 12 102.95 116 24 3 button Price%3A%20All
+rrect 132 102.95 107.299995 24 8 1c1f28ff
+text 146.5 107.45 15 eaedf4ff bold Kind%3A%20All
+hit 132 102.95 107.299995 24 4 button Kind%3A%20All
+rrect 12 130.95 116 24 8 1c1f28ff
+text 26.5 135.45 15 eaedf4ff bold Trust%3A%20All
+hit 12 130.95 116 24 5 button Trust%3A%20All
+rrect 132 130.95 142.1 24 8 1c1f28ff
+text 146.5 135.45 15 eaedf4ff bold Category%3A%20All
+hit 132 130.95 142.1 24 43 button Category%3A%20All
+rrect 12 158.95 116 24 8 1c1f28ff
+text 26.5 163.45 15 eaedf4ff bold Store%3A%20All
+hit 12 158.95 116 24 6 button Store%3A%20All
+rrect 132 158.95 150.79999 24 8 1c1f28ff
+text 146.5 163.45 15 eaedf4ff bold Check%20for%20news
+hit 132 158.95 150.79999 24 2 button Check%20for%20news
+rrect 12 188.95 336 24 6 11131aff
+outline 12 188.95 336 24 6 2 7ca4f6ff
+text 22 193.45 15 9ea5b7ff regular Search%20the%20store
+rect 22 193.45 2 18 7ca4f6ff
+hit 12 188.95 336 24 1000 field Search%20the%20store
+hit 12 218.95 336 48.449997 1008 item Featured
+outline 12 218.95 336 48.45 8 1 7ca4f6a0
+text 24 236.675 13 9ea5b7ff mono %5B-%5D
+text 328.85 236.675 13 9ea5b7ff regular 1
+text 69 235.675 15 7ca4f6ff bold Featured
+rrect 12 273.4 336 48.45 8 1f222bff
+hit 12 273.4 336 48.450012 1009 item Report%20writer
+text 307.4 291.125 13 9ea5b7ff regular Free
+text 69 279.4 14 eaedf4ff bold Report%20writer
+text 69 298.3 13 9ea5b7ff regular Official%20%C2%B7%20IYAKKI%20%C2%B7%20Skill%20%C2%B7%20Cle%E2%80%A6
+hit 12 327.85 336 48.450012 1010 item New
+text 24 345.575 13 9ea5b7ff mono %5B-%5D
+text 328.85 345.575 13 9ea5b7ff regular 1
+text 69 344.575 15 7ca4f6ff bold New
+rrect 12 382.30002 336 48.45 8 1f222bff
+hit 12 382.30002 336 48.450012 1011 item Folder%20tidy
+text 307.4 400.02502 13 9ea5b7ff regular Free
+text 69 388.30002 14 eaedf4ff bold Folder%20tidy
+text 69 407.2 13 9ea5b7ff regular Verified%20%C2%B7%20Acme%20Labs%20%C2%B7%20Tool%20%C2%B7%20S%E2%80%A6
+hit 12 436.75003 336 48.450012 1012 item All%20apps
+text 24 454.47504 13 9ea5b7ff mono %5B-%5D
+text 328.85 454.47504 13 9ea5b7ff regular 5
+text 69 453.47504 15 7ca4f6ff bold All%20apps
+rrect 12 491.20004 336 48.45 8 1f222bff
+hit 12 491.20004 336 48.44998 1013 item Example%20skill
+text 257.35 508.92505 13 9ea5b7ff regular DEMO%20%C2%B7%20Free
+text 69 497.20004 14 eaedf4ff bold Example%20skill
+text 69 516.10004 13 9ea5b7ff regular Unsigned%20%C2%B7%20Nobody%20%C2%B7%20Skil%E2%80%A6
+rrect 12 545.65 336 48.45 8 1f222bff
+hit 12 545.65 336 48.450012 1014 item Meeting%20notes
+text 221.6 563.375 13 9ea5b7ff regular Installed%20%C2%B7%20Free
+text 69 551.65 14 eaedf4ff bold Meeting%20notes
+text 69 570.55005 13 9ea5b7ff regular Trusted%20%C2%B7%20Notes%20Co%20%E2%80%A6
+rrect 12 600.10004 336 48.45 8 1f222bff
+hit 12 600.10004 336 48.450012 1015 item Night%20sky
+text 221.6 617.825 13 9ea5b7ff regular Locked%20%C2%B7%20%244%20once
+text 69 606.10004 14 eaedf4ff bold Night%20sky
+text 69 625.00006 13 9ea5b7ff regular Verified%20%C2%B7%20Pixel%20Wo%E2%80%A6
+rrect 12 654.55005 336 48.45 8 1f222bff
+hit 12 654.55005 336 48.450012 1016 item PDF%20merge
+text 202.5 672.275 13 9ea5b7ff regular Update%202.0.0%20%C2%B7%20Fr%E2%80%A6
+text 69 660.55005 14 eaedf4ff bold PDF%20merge
+text 69 679.4501 13 9ea5b7ff regular Verified%20%C2%B7%20Acme%20%E2%80%A6

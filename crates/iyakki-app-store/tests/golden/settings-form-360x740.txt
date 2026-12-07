@@ -1,0 +1,161 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+text 33.2 44.95 15 acb2c2ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+text 140.85 44.95 15 acb2c2ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+rrect 12 67.95 336 27 8 7ca4f6ff
+text 145.2 73.95 15 000000ff bold Settings
+hit 12 67.95 336 27 163 tab Settings
+clip 12 102.95 312 625.05
+text 12 103.475 17 eaedf4ff bold Catalogs
+hit 12 102.95 312 24 0 text Catalogs
+rrect 12 130.95 312 202.05002 8 1f222bff
+text 20 136.95 15 acb2c2ff bold Built-in%20catalog
+text 20 157.2 13 acb2c2ff regular Always%20there%2C%20works%20offline.
+hit 12 130.95 312 49.800003 0 text Built-in%20catalog
+rect 20 180.75 296 1 3a3f4eff
+text 20 186.75 15 eaedf4ff bold Main%20catalog
+text 20 207 13 acb2c2ff regular address%20%C2%B7
+text 20 224.55 13 acb2c2ff regular https%3A%2F%2Fstore.example.test%2Fcatalog
+text 20 242.1 13 acb2c2ff regular .json
+rrect 275.2 215.76 40.800003 14.88 7.44 7ca4f6ff
+rrect 303.12 217.76 10.88 10.88 5.44 1f222bff
+hit 12 180.75 312 84.90001 300 switch Main%20catalog
+rect 20 265.65002 296 1 3a3f4eff
+text 20 271.65002 15 eaedf4ff bold Work%20store
+text 20 291.90002 13 acb2c2ff regular folder%20or%20stick%20%C2%B7
+text 20 309.45 13 acb2c2ff regular %2Fmnt%2Fusb%2Fwork-store
+rrect 275.2 291.885 40.800003 14.88 7.44 7ca4f6ff
+rrect 303.12 293.885 10.88 10.88 5.44 1f222bff
+hit 12 265.65002 312 67.350006 301 switch Work%20store
+text 12 357.52502 17 eaedf4ff bold Add%20a%20store
+hit 12 357 312 24 0 text Add%20a%20store
+rrect 12 385 312 202.05 8 1f222bff
+text 20 391 15 eaedf4ff bold Add%20a%20catalog
+text 20 411.25 13 acb2c2ff regular Read%20first%3A%20you%20compare%20its%20key%27s
+text 20 428.8 13 acb2c2ff regular fingerprint%20with%20the%20one%20its%20owner
+text 20 446.34998 13 acb2c2ff regular gave%20you%2C%20then%20it%20is%20added%20with%20the
+text 20 463.89996 13 acb2c2ff regular key%20pinned.
+text 307.3 428.72504 15 acb2c2ff bold %E2%80%BA
+hit 12 385 312 102.45001 36 button Add%20a%20catalog
+rect 20 487.45 296 1 3a3f4eff
+text 20 493.45 15 eaedf4ff bold Add%20a%20folder%20or%20USB%20stick
+text 20 513.7 13 acb2c2ff regular ~
+text 307.3 504.85004 15 acb2c2ff bold %E2%80%BA
+hit 12 487.45 312 49.80002 37 button Add%20a%20folder%20or%20USB%20stick
+rect 20 537.25006 296 1 3a3f4eff
+text 20 543.25006 15 eaedf4ff bold Find%20USB%20sticks
+text 20 563.50006 13 acb2c2ff regular ~
+text 307.3 554.65 15 acb2c2ff bold %E2%80%BA
+hit 12 537.25006 312 49.799988 57 button Find%20USB%20sticks
+text 12 611.575 17 eaedf4ff bold Remove%20a%20catalog
+hit 12 611.05005 312 24 0 text Remove%20a%20catalog
+rrect 12 639.05005 312 134.70001 8 1f222bff
+text 20 645.05005 15 eaedf4ff bold Remove%20Main%20catalog
+text 20 665.30005 13 acb2c2ff regular Asks%20first.%20What%20you%20installed%20from
+text 20 682.85004 13 acb2c2ff regular it%20stays.
+text 307.3 665.22504 15 acb2c2ff bold %E2%80%BA
+hit 12 639.05005 312 67.35004 320 button Remove%20Main%20catalog
+rect 20 706.4001 296 1 3a3f4eff
+text 20 712.4001 15 eaedf4ff bold Remove%20Work%20store
+text 20 732.6501 13 acb2c2ff regular Asks%20first.%20What%20you%20installed%20from
+text 20 750.2001 13 acb2c2ff regular it%20stays.
+text 307.3 732.5751 15 acb2c2ff bold %E2%80%BA
+text 12 798.2751 17 eaedf4ff bold Private%20store
+rrect 12 825.75006 312 187.20001 8 1f222bff
+text 20 831.75006 15 acb2c2ff bold Your%20private%20store
+text 20 852.00006 13 acb2c2ff regular Your%20own%20app%20store%20in%20a%20cluster%3A%20none
+text 20 869.55005 13 acb2c2ff regular yet.
+rect 20 893.10004 296 1 3a3f4eff
+text 20 899.10004 15 eaedf4ff bold Deploy%20a%20private%20store%20to%20k3s
+text 20 919.35004 13 acb2c2ff regular ~
+text 307.3 910.50006 15 acb2c2ff bold %E2%80%BA
+rect 20 942.9 296 1 3a3f4eff
+text 20 948.9 15 eaedf4ff bold Repair%2C%20reset%20or%20remove%20the
+text 20 969.15 15 eaedf4ff bold private%20store
+text 20 989.4 13 acb2c2ff regular Asks%20what%20to%20do%20first.
+text 307.3 970.42505 15 acb2c2ff bold %E2%80%BA
+text 12 1037.4751 17 eaedf4ff bold Discover
+rrect 12 1064.9501 312 67.350006 8 1f222bff
+text 20 1070.9501 15 eaedf4ff bold Show%20the%20catalog
+text 20 1091.2001 13 acb2c2ff regular The%20catalog%20is%20shown%3A%20Discover%20and
+text 20 1108.75 13 acb2c2ff regular the%20built-in%20listings%20are%20there.
+rrect 275.2 1091.185 40.800003 14.88 7.44 7ca4f6ff
+rrect 303.12 1093.185 10.88 10.88 5.44 1f222bff
+text 12 1156.8251 17 eaedf4ff bold Updates
+rrect 12 1184.3 312 67.350006 8 1f222bff
+text 20 1190.3 15 eaedf4ff bold Daily%20check
+text 20 1210.55 13 acb2c2ff regular Off%3A%20nothing%20is%20asked%20unless%20you
+text 20 1228.1001 13 acb2c2ff regular press%20Check%20for%20news.
+rrect 275.2 1210.5352 40.800003 14.88 7.44 3a3f4eff
+rrect 277.2 1212.5352 10.88 10.88 5.44 1f222bff
+text 12 1276.175 17 eaedf4ff bold Licences%20and%20keys
+rrect 12 1303.65 312 316.35004 8 1f222bff
+text 20 1309.65 15 eaedf4ff bold Add%20a%20licence
+text 20 1329.9 13 acb2c2ff regular ~
+text 307.3 1321.05 15 acb2c2ff bold %E2%80%BA
+rect 20 1353.4501 296 1 3a3f4eff
+text 20 1359.4501 15 eaedf4ff bold Install%20from%20a%20file
+text 20 1379.7001 13 acb2c2ff regular ~
+text 307.3 1370.8501 15 acb2c2ff bold %E2%80%BA
+rect 20 1403.2501 296 1 3a3f4eff
+text 20 1409.2501 15 eaedf4ff bold Trust%20a%20publisher%20key
+text 20 1429.5001 13 acb2c2ff regular ~
+text 307.3 1420.6501 15 acb2c2ff bold %E2%80%BA
+rect 20 1453.0502 296 1 3a3f4eff
+text 20 1459.0502 15 acb2c2ff bold Trusted%20key%3A%20Acme%20Labs
+text 20 1479.3002 13 acb2c2ff regular ab12cd34%20ef56ab12%20cd34ef56%20ab12cd34
+text 20 1496.8502 13 acb2c2ff regular ef56ab12%20cd34ef56%20ab12cd34%20ef56ab12
+rect 20 1520.4001 296 1 3a3f4eff
+text 20 1526.4001 15 acb2c2ff bold IYAKKI%20release%20key%20iyakki-2026
+text 20 1546.6501 13 acb2c2ff regular ~
+rect 20 1570.2002 296 1 3a3f4eff
+text 20 1576.2002 15 acb2c2ff bold Revocation%20list
+text 20 1596.4502 13 acb2c2ff regular number%2012%2C%20recent
+text 12 1644.525 17 eaedf4ff bold Not%20available%20yet
+rrect 12 1672 312 67.350006 8 1f222bff
+text 20 1678 15 acb2c2ff bold The%20official%20IYAKKI%20store
+text 20 1698.25 13 acb2c2ff regular Coming%20soon%3A%20its%20address%20has%20not%20been
+text 20 1715.8 13 acb2c2ff regular published%20yet.
+endclip
+rrect 333 102.95 6 625.05 3 15171fff
+rrect 333 102.95 6 234.45001 3 acb2c2ff
+hit 324 102.95 24 625.05 120 button Scroll%20bar
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 1400 button Behind%20the%20dialog
+rrect 8 220.925 344 298.15 10 0c0e13ff
+text 20 232.925 20 eaedf4ff bold Add%20a%20catalog
+clip 20 265.925 320 208.15
+text 20 265.925 13 acb2c2ff regular The%20address%20of%20a%20catalog.%20Its%20items%20are
+text 20 283.47498 13 acb2c2ff regular reviewed%20like%20any%20other%20before%20they%20are
+text 20 301.025 13 acb2c2ff regular installed.
+text 20 324.57498 13 eaedf4ff bold Name
+rrect 20 344.125 320 27 6 11131aff
+outline 20 344.125 320 27 6 2 7ca4f6ff
+clip 28 344.125 304 27
+text 28 350.125 15 eaedf4ff regular ~
+rect 28 350.125 2 18 7ca4f6ff
+endclip
+hit 20 344.125 320 27 1408 field Name
+text 20 377.125 12 9ea5b7ff regular optional%3A%20shown%20in%20the%20store%20switcher
+text 20 399.325 13 acb2c2ff bold Address
+rrect 20 418.875 320 27 6 11131aff
+outline 20 418.875 320 27 6 1 3a3f4eff
+clip 28 418.875 304 27
+text 28 424.875 15 eaedf4ff regular https%3A%2F%2F
+endclip
+hit 20 418.875 320 27 1412 field Address
+text 20 451.875 12 9ea5b7ff regular https%3A%2F%2Fstore.example.org%2Fcatalog.json
+endclip
+text 172.9 486.07498 15 7ca4f6ff bold Cancel
+hit 154 480.07498 90 27 1401 button Cancel
+rrect 250 480.07498 90 27 8 7ca4f6ff
+text 281.95 486.07498 15 000000ff bold Add
+hit 250 480.07498 90 27 1402 button Add

@@ -1,0 +1,33 @@
+# F-LAUNCH-06 (the screen only): the wallpaper choice changes the Home screen's real background. Each wallpaper is clicked in Settings, Appearance, and the colour at a point left of the icons is read from the shell's own screenshot. Theme is put back at the end.
+timeout: 300
+--- ui
+settings Appearance
+click Daylight
+home
+pixel daylight 5 50
+settings Appearance
+click Dusk
+home
+pixel dusk 5 50
+settings Appearance
+click Meadow
+home
+pixel meadow 5 50
+settings Appearance
+click Slate
+home
+pixel slate 5 50
+settings Appearance
+click Theme
+home
+pixel theme 5 50
+settings Appearance
+buttons
+--- expect
+distinct ^PIXEL \w+ (#[0-9a-f]{6})$ 5
+must ^PIXEL daylight #[0-9a-f]{6}$
+must ^PIXEL dusk #[0-9a-f]{6}$
+must ^PIXEL meadow #[0-9a-f]{6}$
+must ^PIXEL slate #[0-9a-f]{6}$
+must ^PIXEL theme #[0-9a-f]{6}$
+must ^BUTTONS: .*; ✓ Theme ; Daylight ; Dusk ; Meadow ; Slate

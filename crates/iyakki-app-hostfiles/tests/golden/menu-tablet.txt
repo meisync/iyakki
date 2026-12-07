@@ -1,0 +1,15 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Host%20files
+rrect 20 43 760 389.5 10 0c0e13ff
+rrect 28 51 744 24 6 1f222bff
+outline 28 51 744 24 6 2 7ca4f6ff
+text 58.5 55.5 15 eaedf4ff regular Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+hit 28 51 744 24 3008 item Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+rrect 28 79 744 24 6 1f222bff
+text 58.5 83.5 15 eaedf4ff regular Share%20a%20folder%20of%20your%20computer%E2%80%A6
+hit 28 79 744 24 3009 item Share%20a%20folder%20of%20your%20computer%E2%80%A6
+text 28 410.5 12 9ea5b7ff regular 2%20of%202
+rrect 20 440.5 75.5 31.499998 8 1c1f28ff
+text 36 448.75 15 eaedf4ff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close

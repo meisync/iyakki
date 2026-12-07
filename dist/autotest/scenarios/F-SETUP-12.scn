@@ -1,0 +1,23 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 6c74243699daf328; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-SETUP-12
+targets: qemu
+profile: ram
+feature-sha: 6c74243699daf328
+doc: Store, Setup lists the Graph database card (read only, nothing is installed)
+clause: 1 Store, Setup lists the item Graph database (for AI) in the Data group
+not-covered: the Details popup with the licence line and the Same as typing row
+not-covered: the pod and the install on a cluster
+click-if-button Not now
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait text="Setup"
+skip-unless-button Setup
+click Setup
+wait text="This machine"
+click Data
+scroll down
+shot page
+expect-not-blank
+expect-text Graph database

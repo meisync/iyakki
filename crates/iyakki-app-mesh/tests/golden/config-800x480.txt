@@ -1,0 +1,61 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rect 20 34 93.6 1 3a3f4eff
+text 32 14 15 acb2c2ff bold Services
+hit 20 8 93.6 27 10 tab Services
+rect 117.6 34 67.5 1 3a3f4eff
+text 129.6 14 15 acb2c2ff bold Nodes
+hit 117.6 8 67.5 27 11 tab Nodes
+rect 189.1 34 102.299995 1 3a3f4eff
+text 201.1 14 15 acb2c2ff bold Key%2FValue
+hit 189.1 8 102.299995 27 12 tab Key%2FValue
+rect 295.4 34 67.5 1 3a3f4eff
+rect 295.4 33 67.5 2 46e1ffff
+text 307.4 14 15 eaedf4ff bold Setup
+hit 295.4 8 67.5 27 13 tab Setup
+text 20 43 13 74d6a0ff regular dc1%20%C2%B7%20Consul%201.19.0%20%C2%B7%20leader%2010.0.0.1%3A8300%20%C2%B7%201%20server%28s%29%20%C2%B7%20loading%E2%80%A6
+hit 20 43 760 17.550001 0 text Cluster
+clip 20 68.55 760 391.45
+rrect 20 68.55 760 52.450005 8 1f222bff
+text 28 76.55 14 eaedf4ff bold Address
+text 28 95.450005 13 acb2c2ff regular http%3A%2F%2Fconsul.local%3A8500
+hit 20 68.55 760 52.450005 0 text Address
+rrect 20 127.00001 760 52.450005 8 1f222bff
+text 28 135 14 eaedf4ff bold ACL%20token
+text 28 153.90001 13 acb2c2ff regular none%20%28fine%20when%20ACLs%20are%20off%29
+hit 20 127.00001 760 52.450005 0 text ACL%20token
+rrect 20 185.45001 81.2 24 8 46e1ffff
+text 34.5 189.95001 15 000000ff bold Change
+hit 20 185.45001 81.2 24 40 button Change
+rrect 105.2 185.45001 63.8 24 8 1c1f28ff
+text 119.7 189.95001 15 eaedf4ff bold Test
+hit 105.2 185.45001 63.8 24 41 button Test
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 600 button Behind%20the%20dialog
+rrect 120 120.25 560 239.5 10 0c0e13ff
+text 132 132.25 20 eaedf4ff bold Consul%20connection
+clip 132 165.25 536 149.5
+text 132 165.25 13 eaedf4ff bold Address
+rrect 132 184.8 536 27 6 11131aff
+outline 132 184.8 536 27 6 2 46e1ffff
+clip 140 184.8 520 27
+text 140 190.8 15 eaedf4ff regular http%3A%2F%2Fconsul.local%3A8500
+rect 338 190.8 2 18 46e1ffff
+endclip
+hit 132 184.8 536 27 608 field Address
+text 132 217.8 12 9ea5b7ff regular http%3A%2F%2Fconsul.local%3A8500
+text 132 240 13 acb2c2ff bold ACL%20token%20%28optional%29
+rrect 132 259.55 536 27 6 11131aff
+outline 132 259.55 536 27 6 1 3a3f4eff
+clip 140 259.55 520 27
+text 140 265.55 15 eaedf4ff regular ~
+endclip
+hit 132 259.55 536 27 612 field ACL%20token%20%28optional%29
+text 132 292.55 12 9ea5b7ff regular stored%20in%20the%20system%20vault%3B%20leave%20empty%20to%20keep%20the%20current%20one
+endclip
+text 500.9 326.75 15 46e1ffff bold Cancel
+hit 482 320.75 90 27 601 button Cancel
+rrect 578 320.75 90 27 8 46e1ffff
+text 605.6 326.75 15 000000ff bold Save
+hit 578 320.75 90 27 602 button Save

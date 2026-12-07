@@ -1,0 +1,47 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Read%20aloud
+hit 12 8 336 22.95 0 text Read%20aloud
+clip 12 38.95 336 689.05
+rrect 12 38.95 281.3 24 8 1c1f28ff
+text 26.5 43.45 15 eaedf4ff bold Voice%3A%20Kokoro%20%28this%20computer%29
+hit 12 38.95 281.3 24 6 button Voice%3A%20Kokoro%20%28this%20computer%29
+text 12 68.95 14 eaedf4ff regular Speed%201.00x
+rrect 12 91.850006 81.2 24 8 1c1f28ff
+text 26.5 96.350006 15 eaedf4ff bold Slower
+hit 12 91.850006 81.2 24 7 button Slower
+rrect 97.2 91.850006 81.2 24 8 1c1f28ff
+text 111.7 96.350006 15 eaedf4ff bold Faster
+hit 97.2 91.850006 81.2 24 8 button Faster
+rrect 12 123.850006 336 133.4 6 11131aff
+outline 12 123.850006 336 133.4 6 2 46e1ffff
+clip 13 124.850006 334 131.4
+text 22 133.85 14 9ea5b7ff regular Paste%20or%20type%20the%20text%20to%20read%20aloud
+rect 22 133.85 2 18.9 46e1ffff
+endclip
+hit 12 123.850006 336 133.4 160 field Text%20to%20read%20aloud
+rrect 12 265.25 63.8 24 8 15171fff
+text 26.5 269.75 15 9ea5b7ff bold Read
+hit 12 265.25 63.8 24 1 button Read
+rrect 79.8 265.25 150.79999 24 8 15171fff
+text 94.3 269.75 15 9ea5b7ff bold Read%20selection
+hit 79.8 265.25 150.79999 24 2 button Read%20selection
+rrect 234.59999 265.25 63.8 24 8 15171fff
+text 249.09999 269.75 15 9ea5b7ff bold Stop
+hit 234.59999 265.25 63.8 24 4 button Stop
+rrect 12 293.25 176.9 24 8 15171fff
+text 26.5 297.75 15 9ea5b7ff bold Previous%20sentence
+hit 12 293.25 176.9 24 11 button Previous%20sentence
+rrect 192.9 293.25 142.1 24 8 15171fff
+text 207.4 297.75 15 9ea5b7ff bold Next%20sentence
+hit 192.9 293.25 142.1 24 12 button Next%20sentence
+rrect 12 321.25 72.5 24 8 15171fff
+text 26.5 325.75 15 9ea5b7ff bold Clear
+hit 12 321.25 72.5 24 5 button Clear
+rrect 88.5 321.25 107.299995 24 8 1c1f28ff
+text 103 325.75 15 eaedf4ff bold Open%20file
+hit 88.5 321.25 107.299995 24 13 button Open%20file
+rrect 199.79999 321.25 72.5 24 8 1c1f28ff
+text 214.29999 325.75 15 eaedf4ff bold Paste
+hit 199.79999 321.25 72.5 24 14 button Paste
+endclip

@@ -1,0 +1,57 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 41 button Refresh
+rrect 12 36 185.59999 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 12 36 185.59999 24 50 button Allow%20changes%3A%20off
+rrect 201.59999 36 124.7 24 8 1c1f28ff
+text 216.09999 40.5 15 eaedf4ff bold Show%20values
+hit 201.59999 36 124.7 24 55 button Show%20values
+text 12 68 14 eaedf4ff bold Secrets%20%C2%B7%20data%2Fdb-password
+rect 12 116.9 84.899994 1 3a3f4eff
+rect 12 115.9 84.899994 2 46e1ffff
+text 23.999998 96.9 15 eaedf4ff bold Summary
+hit 12 90.9 84.899994 27 10 tab Summary
+rect 100.899994 116.9 60 1 3a3f4eff
+text 113.49999 96.9 15 acb2c2ff bold YAML
+hit 100.899994 90.9 60 27 11 tab YAML
+rect 164.9 116.9 76.2 1 3a3f4eff
+text 176.9 96.9 15 acb2c2ff bold Events
+hit 164.9 90.9 76.2 27 12 tab Events
+rect 245.09999 116.9 84.899994 1 3a3f4eff
+text 257.09998 96.9 15 acb2c2ff bold Related
+hit 245.09999 90.9 84.899994 27 13 tab Related
+clip 12 125.9 336 602.1
+text 12 125.9 13 9ea5b7ff bold Name
+text 147 125.9 13 eaedf4ff regular db-password
+text 12 145.45 13 9ea5b7ff bold Namespace
+text 147 145.45 13 eaedf4ff regular data
+text 12 165 13 9ea5b7ff bold Status
+text 147 165 13 eaedf4ff regular Running
+text 12 184.55 13 9ea5b7ff bold Node
+text 147 184.55 13 eaedf4ff regular dev-node
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 300000 button Behind%20the%20dialog
+rrect 8 254.8 344 230.4 10 0c0e13ff
+text 20 266.8 20 eaedf4ff bold Show%20the%20values%20of%20this
+text 20 293.8 20 eaedf4ff bold secret%3F
+clip 20 326.8 320 113.399994
+text 20 326.8 14 acb2c2ff regular The%20values%20of%20secret%20data%2Fdb-password
+text 20 345.69998 14 acb2c2ff regular will%20show%20on%20this%20screen%20in%20clear%20text
+text 20 364.59998 14 acb2c2ff regular until%20you%20hide%20them%20or%20leave%20the%20secret.
+text 20 383.5 14 acb2c2ff regular The%20core%20records%20that%20you%20asked%2C%20with%20the
+text 20 402.4 14 acb2c2ff regular name%20and%20never%20the%20values.%20Anyone%20who%20can
+text 20 421.3 14 acb2c2ff regular see%20the%20screen%20can%20read%20them.
+endclip
+text 139.20001 452.19998 15 46e1ffff bold Cancel
+hit 120.3 446.19998 90 27 300001 button Cancel
+outline 120.3 446.19998 90 27 8 2 46e1ffff
+rrect 216.3 446.19998 123.7 27 8 ff8080ff
+text 230.3 452.19998 15 000000ff bold Show%20values
+hit 216.3 446.19998 123.7 27 300002 button Show%20values

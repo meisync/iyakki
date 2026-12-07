@@ -1,0 +1,16 @@
+[package]
+name = "iyakki-app-launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# LAUNCHER (EXPERIMENTAL, F-MOB-23): the Home of a client that shows SDK apps of an IYAKKI computer (a phone first): the computer's own
+# tiles, in its own groups and order, as pages to sweep through, with what waits for the person as a badge. Written only against the UI
+# SDK (docs/development/UI-SDK.md): it depends on `iyakki-ui-sdk` and nothing else from IYAKKI. The list of tiles is handed to it by
+# whoever shows it (the shell, from the person's own Home); a tap is handed back as the tile's key. The app opens nothing itself.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

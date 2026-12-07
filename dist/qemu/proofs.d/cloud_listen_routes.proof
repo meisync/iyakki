@@ -1,0 +1,56 @@
+# F-CLOUD-12, F-CLOUD-14 (in part): the real local domain listener (`iyakki cloud listen`) on loopback in front of two real backends (the app store server over HTTP, and a small WebSocket-style backend run by the guest's inetd): routing by Host, an Upgrade tunnel both ways, a route with websocket off answered 403, the plain-HTTP to HTTPS 308 redirect, a second listener on a used port refused. Not TLS passthrough by SNI, not the firewall gate (loopback, --no-firewall).
+timeout: 200
+--- run
+cat > ws.sh <<'SH'
+#!/bin/sh
+while read -r line; do l=$(printf '%s' "$line" | tr -d '\r'); [ -z "$l" ] && break; done
+printf 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\nwelcome'
+exec cat
+SH
+chmod +x ws.sh
+echo "127.0.0.1:19082 stream tcp nowait $(id -un) $W/ws.sh ws.sh" > inetd.conf
+setsid inetd -f inetd.conf </dev/null >inetd.log 2>&1 &
+echo $! > pid_inetd
+printf '%s' 'tok-0123456789-0123456789-abcdef' > tok
+iyakki pkg keygen cat >/dev/null
+mkdir -p st
+setsid iyakki store-server --data $W/st --listen 127.0.0.1:19081 --publish-token-file $W/tok --catalog-key-file $W/cat.key </dev/null >st.log 2>&1 &
+echo $! > pid_store
+mkdir -p certs
+iyakki cloud cert self-signed secure.example.test --out certs
+mv certs/secure.example.test.crt certs/secure.crt; mv certs/secure.example.test.key certs/secure.key
+cat > routes.json <<'JSON'
+{"routes":[
+ {"host":"store.example.test","target":{"local":{"port":19081}},"listen":19080,"access":"public"},
+ {"host":"ws.example.test","target":{"local":{"port":19082}},"listen":19080,"access":"public"},
+ {"host":"nows.example.test","target":{"local":{"port":19082}},"listen":19080,"access":"public","websocket":false},
+ {"host":"down.example.test","target":{"local":{"port":19099}},"listen":19080,"access":"public"},
+ {"host":"secure.example.test","target":{"local":{"port":19081}},"scheme":"https","listen":19444,"redirect_http":true,"cert":{"vault":"secure"},"access":"public"}
+]}
+JSON
+sleep 2
+setsid iyakki cloud listen --routes routes.json --bind 127.0.0.1 --no-firewall --cert-dir certs --redirect-port 19079 </dev/null >listen.log 2>&1 &
+echo $! > pid_listen
+for i in 1 2 3 4 5 6 7 8 9 10; do wget -q -T 2 -O /dev/null --header 'Host: store.example.test' http://127.0.0.1:19080/healthz 2>/dev/null && break; sleep 1; done
+echo "STORE VIA ROUTE: $(wget -q -T 5 -O - --header 'Host: store.example.test' http://127.0.0.1:19080/healthz 2>&1 | head -c 40)"
+wget -S -T 5 -O /dev/null --header 'Host: nobody.example.test' http://127.0.0.1:19080/ 2>&1 | grep -m1 'HTTP/' | sed 's/^ *//; s/^/UNKNOWN HOST: /'
+wget -S -T 5 -O /dev/null --header 'Host: down.example.test' http://127.0.0.1:19080/ 2>&1 | grep -m1 'HTTP/' | sed 's/^ *//; s/^/DEAD BACKEND: /'
+wget -S -T 5 -O /dev/null --header 'Host: secure.example.test' 'http://127.0.0.1:19079/a/b?x=1' 2>&1 | grep -i -m1 'location:' | sed 's/^ *//; s/^/REDIRECT: /'
+wget -S -T 5 -O /dev/null --header 'Host: secure.example.test' 'http://127.0.0.1:19079/a/b?x=1' 2>&1 | grep -m1 'HTTP/' | sed 's/^ *//; s/^/REDIRECT STATUS: /'
+( printf 'GET /ws HTTP/1.1\nHost: ws.example.test\nConnection: Upgrade\nUpgrade: websocket\nSec-WebSocket-Key: x\n\n'; sleep 2; printf 'ping-through-the-tunnel'; sleep 2 ) | telnet 127.0.0.1 19080 > ws.out 2>&1
+tr -d '\r' < ws.out | sed 's/^/WSOUT: /'; echo
+( printf 'GET /ws HTTP/1.1\nHost: nows.example.test\nConnection: Upgrade\nUpgrade: websocket\n\n'; sleep 2 ) | telnet 127.0.0.1 19080 2>&1 | tr -d '\r' | grep -m1 'HTTP/' | sed 's/^/NOWS: /'
+iyakki cloud listen --routes routes.json --bind 127.0.0.1 --no-firewall --cert-dir certs --redirect-port 19079 2>&1 | head -3 | sed 's/^/SECOND LISTENER: /'
+for f in pid_listen pid_store pid_inetd; do kill $(cat $f) 2>/dev/null; done
+echo "LISTEN LOG: $(head -c 400 listen.log | tr '\n' ' ')"
+--- expect
+must ^STORE VIA ROUTE: ok
+must ^UNKNOWN HOST: HTTP/1.[01] 404
+must ^DEAD BACKEND: HTTP/1.[01] 502
+must ^REDIRECT STATUS: HTTP/1.[01] 308
+must ^REDIRECT: Location: https://secure.example.test:19444/a/b\?x=1
+must WSOUT: .*101 Switching Protocols
+must WSOUT: welcome
+must ping-through-the-tunnel
+must ^NOWS: HTTP/1.[01] 403
+must ^SECOND LISTENER:

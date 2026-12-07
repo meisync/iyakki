@@ -1,0 +1,8 @@
+{"ledger":"iyakki-work","v":1}
+0 45f93fd4 {"rec":"master_started","term":1,"limits":{"max_events":4096,"keep_progress":8,"max_text":512},"at":0}
+1 c0b2c219 {"rec":"host_seen","host":"m:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","caps":{"slots":2,"cpus":8,"mem_mb":16000},"at":1}
+2 2573204e {"rec":"enqueued","spec":{"id":"w1","idem_key":"w1","title":"Run the quick tests","pin":"m:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"at":2}
+3 ac891ea7 {"rec":"leased","work":"w1","host":"m:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","fence":{"term":1,"n":1},"at":3}
+4 22882928 {"rec":"run_started","work":"w1","fence":{"term":1,"n":1},"at":4}
+5 aa7e47c4 {"rec":"master_started","term":1,"limits":{"max_events":4096,"keep_progress":8,"max_text":512},"at":9}
+6 0badc0de {"rec":"progr

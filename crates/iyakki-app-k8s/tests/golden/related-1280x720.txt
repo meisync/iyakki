@@ -1,0 +1,44 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 40 button Back
+rrect 95.8 8 89.899994 24 8 1c1f28ff
+text 110.3 12.5 15 eaedf4ff bold Refresh
+hit 95.8 8 89.899994 24 41 button Refresh
+rrect 189.7 8 185.59999 24 8 1c1f28ff
+text 204.2 12.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 189.7 8 185.59999 24 50 button Allow%20changes%3A%20off
+text 28 40 14 eaedf4ff bold Pods%20%C2%B7%20default%2Fweb-6d8f9c7b5-abcde
+rect 28 88.9 84.899994 1 3a3f4eff
+text 40 68.9 15 acb2c2ff bold Summary
+hit 28 62.9 84.899994 27 10 tab Summary
+rect 116.899994 88.9 60 1 3a3f4eff
+text 129.5 68.9 15 acb2c2ff bold YAML
+hit 116.899994 62.9 60 27 11 tab YAML
+rect 180.9 88.9 76.2 1 3a3f4eff
+text 192.9 68.9 15 acb2c2ff bold Events
+hit 180.9 62.9 76.2 27 12 tab Events
+rect 261.09998 88.9 60 1 3a3f4eff
+text 273.69998 68.9 15 acb2c2ff bold Logs
+hit 261.09998 62.9 60 27 13 tab Logs
+rect 325.09998 88.9 84.899994 1 3a3f4eff
+rect 325.09998 87.9 84.899994 2 46e1ffff
+text 337.09998 68.9 15 eaedf4ff bold Related
+hit 325.09998 62.9 84.899994 27 14 tab Related
+rrect 28 97.9 1224 594.1 10 0c0e13ff
+rrect 36 105.9 1208 24 6 11131aff
+outline 36 105.9 1208 24 6 2 46e1ffff
+text 46 110.4 15 9ea5b7ff regular Search
+rect 46 110.4 2 18 46e1ffff
+hit 36 105.9 1208 24 220000 field Search
+rrect 36 135.9 1208 24 6 1f222bff
+outline 36 135.9 1208 24 6 2 46e1ffff
+text 1078.7 141.4 13 9ea5b7ff regular Deployments%20in%20default
+text 66.5 140.4 15 eaedf4ff regular Owner%20%C2%B7%20web
+hit 36 135.9 1208 24 220008 item Owner%20%C2%B7%20web
+rrect 36 163.9 1208 24 6 1f222bff
+text 1100.15 169.4 13 9ea5b7ff regular Services%20in%20default
+text 66.5 168.4 15 eaedf4ff regular Service%20%C2%B7%20web
+hit 36 163.9 1208 24 220009 item Service%20%C2%B7%20web
+text 36 670 12 9ea5b7ff regular 2%20of%202

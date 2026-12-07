@@ -1,0 +1,45 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Store
+hit 28 8 1224 22.95 0 text Store
+rrect 28 38.95 1224 27 8 1f222bff
+text 146.2 44.95 15 acb2c2ff bold Discover
+hit 28 38.95 306 27 160 tab Discover
+rrect 334 38.95 306 27 8 7ca4f6ff
+text 447.85 44.95 15 000000ff bold Installed
+hit 334 38.95 306 27 161 tab Installed
+text 749.5 44.95 15 acb2c2ff bold Publishers
+hit 640 38.95 306 27 162 tab Publishers
+text 1064.2 44.95 15 acb2c2ff bold Settings
+hit 946 38.95 306 27 163 tab Settings
+rrect 28 73.95 107.299995 24 8 1c1f28ff
+text 42.5 78.45 15 eaedf4ff bold Type%3A%20All
+hit 28 73.95 107.299995 24 35 button Type%3A%20All
+rrect 139.29999 73.95 116 24 8 1c1f28ff
+text 153.79999 78.45 15 eaedf4ff bold Updates%3A%201
+hit 139.29999 73.95 116 24 46 button Updates%3A%201
+rrect 259.3 73.95 116 24 8 1c1f28ff
+text 273.8 78.45 15 eaedf4ff bold View%3A%20Flat
+hit 259.3 73.95 116 24 48 button View%3A%20Flat
+rrect 379.3 73.95 116 24 8 7ca4f6ff
+text 393.8 78.45 15 000000ff bold Update%20all
+hit 379.3 73.95 116 24 34 button Update%20all
+rrect 499.3 73.95 150.79999 24 8 1c1f28ff
+text 513.8 78.45 15 eaedf4ff bold Check%20for%20news
+hit 499.3 73.95 150.79999 24 2 button Check%20for%20news
+rrect 28 103.95 1224 24 6 11131aff
+outline 28 103.95 1224 24 6 2 7ca4f6ff
+text 38 108.45 15 9ea5b7ff regular Search%20what%20is%20installed
+rect 38 108.45 2 18 7ca4f6ff
+hit 28 103.95 1224 24 1200 field Search%20what%20is%20installed
+rrect 28 133.95 1224 48.45 8 2e3446ff
+hit 28 133.95 1224 48.449997 1208 item Meeting%20notes
+outline 28 133.95 1224 48.45 8 1 7ca4f6a0
+text 1225.7 151.675 13 9ea5b7ff regular On
+text 85 139.95 14 eaedf4ff bold Meeting%20notes
+text 85 158.84999 13 9ea5b7ff regular Skills%20%C2%B7%201.2.0%20%C2%B7%20Notes%20Co%20%C2%B7%20Minutes%20and%20action%20lists
+rrect 28 188.4 1224 48.45 8 1f222bff
+hit 28 188.4 1224 48.449997 1209 item PDF%20merge
+text 1154.2 206.125 13 9ea5b7ff regular Update%202.0.0
+text 85 194.4 14 eaedf4ff bold PDF%20merge
+text 85 213.29999 13 9ea5b7ff regular Apps%20%C2%B7%201.0.0%20%C2%B7%20Acme%20Labs%20%C2%B7%20Joins%20PDF%20files

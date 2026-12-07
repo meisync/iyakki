@@ -1,0 +1,28 @@
+[package]
+name = "iyakki-app-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "SETTINGS as an SDK app, the thin host (docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, 2.3): lists the panels of the 16 area crates, searches them, shows the chosen one and answers the deep links `tab:<id>`. Wave 0: the host is an empty placeholder with the frozen registry; the old Settings screen in `iyakki-apps` stays the default and is the only one that shows pages."
+
+# Rule: the host depends on `iyakki-ui-sdk`, the panel contract and the area crates, and on no other IYAKKI crate.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-settings-panel = { path = "../iyakki-settings-panel" }
+iyakki-app-settings-account = { path = "../iyakki-app-settings-account" }
+iyakki-app-settings-data = { path = "../iyakki-app-settings-data" }
+iyakki-app-settings-people = { path = "../iyakki-app-settings-people" }
+iyakki-app-settings-system = { path = "../iyakki-app-settings-system" }
+iyakki-app-settings-models = { path = "../iyakki-app-settings-models" }
+iyakki-app-settings-voice = { path = "../iyakki-app-settings-voice" }
+iyakki-app-settings-agents = { path = "../iyakki-app-settings-agents" }
+iyakki-app-settings-browser = { path = "../iyakki-app-settings-browser" }
+iyakki-app-settings-network = { path = "../iyakki-app-settings-network" }
+iyakki-app-settings-netservices = { path = "../iyakki-app-settings-netservices" }
+iyakki-app-settings-firewall-shares = { path = "../iyakki-app-settings-firewall-shares" }
+iyakki-app-settings-screen = { path = "../iyakki-app-settings-screen" }
+iyakki-app-settings-look = { path = "../iyakki-app-settings-look" }
+iyakki-app-settings-sound-keys = { path = "../iyakki-app-settings-sound-keys" }
+iyakki-app-settings-developer = { path = "../iyakki-app-settings-developer" }
+iyakki-app-settings-cluster = { path = "../iyakki-app-settings-cluster" }

@@ -1,0 +1,59 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Morning%20report%20%C2%B7%20run1
+rrect 12 35.8 83.86 21 10.5 f0c068ff
+text 20 39.8 13 000000ff bold needs%20you
+hit 12 35.8 83.86 21 0 text needs%20you
+text 103.86 37.9 12 acb2c2ff regular v3%20%C2%B7%20manual%20%C2%B7%20started%20just%20now%20%C2%B7%20wa%E2%80%A6
+rrect 12 64.8 63.8 24 8 1c1f28ff
+text 26.5 69.3 15 eaedf4ff bold Back
+hit 12 64.8 63.8 24 1 button Back
+rrect 79.8 64.8 72.5 24 8 1c1f28ff
+text 94.3 69.3 15 eaedf4ff bold Graph
+hit 79.8 64.8 72.5 24 14 button Graph
+rrect 156.3 64.8 72.5 24 8 1c1f28ff
+text 170.8 69.3 15 eaedf4ff bold Steps
+hit 156.3 64.8 72.5 24 16 button Steps
+rrect 232.8 64.8 98.6 24 8 ff8080ff
+text 247.3 69.3 15 000000ff bold Stop%20run
+hit 232.8 64.8 98.6 24 6 button Stop%20run
+rrect 12 92.8 107.299995 24 8 1c1f28ff
+text 26.5 97.3 15 eaedf4ff bold QA%20report
+hit 12 92.8 107.299995 24 32 button QA%20report
+rrect 123.299995 92.8 89.899994 24 8 1c1f28ff
+text 137.79999 97.3 15 eaedf4ff bold Refresh
+hit 123.299995 92.8 89.899994 24 2 button Refresh
+text 12 124.8 14 acb2c2ff regular Waiting%20for%20you.%20Sending%20the%20mail%20needs
+text 12 144.40001 14 acb2c2ff regular your%20answer.
+rrect 12 168.00002 336 224 8 15171fff
+text 24 179.00002 14 eaedf4ff regular Read%20the%20calen%E2%80%A6
+rrect 147.12 180.00002 124.08 12 6 0c0e13ff
+rrect 147.12 180.00002 82.72 12 6 74d6a0ff
+text 277.2 180.00002 12 acb2c2ff regular 40%20ms
+hit 18 174.00002 324 24 4700 button Step%20Read%20the%20calendar
+text 24 203.00002 14 eaedf4ff regular Ask%20before%20sen%E2%80%A6
+rrect 147.12 204.00002 124.08 12 6 0c0e13ff
+rrect 271.2 204.00002 0 12 6 f0c068ff
+text 277.2 204.00002 12 acb2c2ff regular waiting
+hit 18 198.00002 324 24 4701 button Step%20Ask%20before%20sending
+text 24 227.00002 14 eaedf4ff regular Send%20the%20mail
+rrect 147.12 228.00002 124.08 12 6 0c0e13ff
+rrect 147.12 228.00002 4 12 6 acb2c2ff
+text 277.2 228.00002 12 acb2c2ff regular 0%20ms
+hit 18 222.00002 324 24 4702 button Step%20Send%20the%20mail
+rect 12 426 76.2 1 3a3f4eff
+rect 12 425 76.2 2 8a80ffff
+text 24 406 15 eaedf4ff bold Output
+hit 12 400 76.2 27 240 tab Output
+rect 92.2 426 67.5 1 3a3f4eff
+text 104.2 406 15 acb2c2ff bold Input
+hit 92.2 400 67.5 27 241 tab Input
+rect 163.7 426 60 1 3a3f4eff
+text 180.65 406 15 acb2c2ff bold Log
+hit 163.7 400 60 27 242 tab Log
+rect 227.7 426 93.6 1 3a3f4eff
+text 239.7 406 15 acb2c2ff bold Attempts
+hit 227.7 400 93.6 27 243 tab Attempts
+text 12 433 12 acb2c2ff bold Whole%20run%20%28choose%20a%20step%29
+text 12 453.8 14 eaedf4ff regular %28nothing%29
+hit 12 453.8 336 19.6 0 text %28nothing%29

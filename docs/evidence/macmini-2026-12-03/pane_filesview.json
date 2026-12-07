@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:filesview",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Files view (the sample home)",
+    "frame not blank (998 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:44:22",
+  "what": "clicked 'Files view (the sample home)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

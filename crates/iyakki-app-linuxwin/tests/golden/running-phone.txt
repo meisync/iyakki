@@ -1,0 +1,12 @@
+360x740
+text 6 4 14 XTerm · 64x64 · CPU 0% · memory 0 MB (peak 0…
+text 20 36 15 Stop
+hit Stop 6 31 64 24
+text 88 36 15 New window
+hit New window 74 31 116 24
+text 20 64 15 Paste into window
+hit Paste into window 6 59 177 24
+text 20 92 15 Copy from window
+hit Copy from window 6 87 168 24
+hit linux window 0 115 360 625
+image 0 115 64x64

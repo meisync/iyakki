@@ -1,0 +1,48 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Store
+hit 20 8 760 22.95 0 text Store
+rrect 20 38.95 760 27 8 1f222bff
+text 80.2 44.95 15 acb2c2ff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+rrect 210 38.95 190 27 8 7ca4f6ff
+text 265.85 44.95 15 000000ff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+text 451.5 44.95 15 acb2c2ff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 acb2c2ff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+rrect 20 73.95 107.299995 24 8 1c1f28ff
+text 34.5 78.45 15 eaedf4ff bold Type%3A%20All
+hit 20 73.95 107.299995 24 35 button Type%3A%20All
+rrect 131.29999 73.95 116 24 8 1c1f28ff
+text 145.79999 78.45 15 eaedf4ff bold Updates%3A%201
+hit 131.29999 73.95 116 24 46 button Updates%3A%201
+rrect 251.29999 73.95 98.6 24 8 1c1f28ff
+text 265.8 78.45 15 eaedf4ff bold Tag%3A%20All
+hit 251.29999 73.95 98.6 24 47 button Tag%3A%20All
+rrect 353.9 73.95 116 24 8 1c1f28ff
+text 368.4 78.45 15 eaedf4ff bold View%3A%20Flat
+hit 353.9 73.95 116 24 48 button View%3A%20Flat
+rrect 473.9 73.95 116 24 8 7ca4f6ff
+text 488.4 78.45 15 000000ff bold Update%20all
+hit 473.9 73.95 116 24 34 button Update%20all
+rrect 593.9 73.95 150.79999 24 8 1c1f28ff
+text 608.4 78.45 15 eaedf4ff bold Check%20for%20news
+hit 593.9 73.95 150.79999 24 2 button Check%20for%20news
+rrect 20 103.95 760 24 6 11131aff
+outline 20 103.95 760 24 6 2 7ca4f6ff
+text 30 108.45 15 9ea5b7ff regular Search%20what%20is%20installed
+rect 30 108.45 2 18 7ca4f6ff
+hit 20 103.95 760 24 1200 field Search%20what%20is%20installed
+rrect 20 133.95 760 48.45 8 2e3446ff
+hit 20 133.95 760 48.449997 1208 item Meeting%20notes
+outline 20 133.95 760 48.45 8 1 7ca4f6a0
+text 632.15 151.675 13 9ea5b7ff regular On%20%C2%B7%20%23notes%20%C2%B7%20%23work
+text 77 139.95 14 eaedf4ff bold Meeting%20notes
+text 77 158.84999 13 9ea5b7ff regular Skills%20%C2%B7%201.2.0%20%C2%B7%20Notes%20Co%20%C2%B7%20Minutes%20and%20action%20lists%20%C2%B7%20Work
+rrect 20 188.4 760 48.45 8 1f222bff
+hit 20 188.4 760 48.449997 1209 item Joiner
+text 682.2 206.125 13 9ea5b7ff regular Update%202.0.0
+text 77 194.4 14 eaedf4ff bold Joiner
+text 77 213.29999 13 9ea5b7ff regular Apps%20%C2%B7%201.0.0%20%C2%B7%20Acme%20Labs%20%C2%B7%20Joins%20PDF%20files

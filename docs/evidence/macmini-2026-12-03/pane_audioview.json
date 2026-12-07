@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:audioview",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Audio view (a sample player)",
+    "frame not blank (1086 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:44:32",
+  "what": "clicked 'Audio view (a sample player)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

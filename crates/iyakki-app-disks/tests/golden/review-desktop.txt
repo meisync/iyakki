@@ -1,0 +1,32 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 600 button Behind%20the%20dialog
+rrect 360 186.875 560 346.25 10 0c0e13ff
+text 372 198.875 20 eaedf4ff bold Check%20this%20before%20anything%20is%20changed
+clip 372 231.875 536 256.25
+text 372 231.875 13 acb2c2ff regular sdb%20%28Acme%20Stick%2C%208.0%20GB%2C%20serial%20SER12345%29
+text 372 249.425 13 acb2c2ff regular ~
+text 372 266.975 13 acb2c2ff regular Delete%20partition%201%20on%20sdb%20%28Acme%20Stick%2C%208.0%20GB%2C%20serial%20SER12345%29
+text 372 284.525 13 acb2c2ff regular What%20will%20be%20lost%3A
+text 372 302.075 13 acb2c2ff regular sdb1%20%288.0%20GB%2C%20ext4%29
+text 372 319.625 13 acb2c2ff regular ~
+text 372 337.17502 13 acb2c2ff regular The%20plan%3A
+text 372 354.725 13 acb2c2ff regular 1.%20Flush%20everything%20to%20the%20drive
+text 372 372.27502 13 acb2c2ff regular ~
+text 372 389.825 13 acb2c2ff regular Type%20one%20of%20these%20exactly%20to%20confirm%3A%20sdb%2C%202345%2C%20sdb1%2C%20STICK.
+text 372 413.375 13 eaedf4ff bold Type%20the%20drive%27s%20name
+rrect 372 432.92502 536 27 6 11131aff
+outline 372 432.92502 536 27 6 2 7ca4f6ff
+clip 380 432.92502 520 27
+text 380 438.92502 15 eaedf4ff regular ~
+rect 380 438.92502 2 18 7ca4f6ff
+endclip
+hit 372 432.92502 536 27 608 field Type%20the%20drive%27s%20name
+text 372 465.92502 12 9ea5b7ff regular the%20drive%27s%20name%20or%20the%20last%204%20of%20its%20serial
+endclip
+text 655 500.125 15 7ca4f6ff bold Cancel
+hit 636.1 494.125 90 27 601 button Cancel
+rrect 732.1 494.125 175.9 27 8 7ca4f6ff
+text 746.1 500.125 15 000000ff bold Change%20this%20drive
+hit 732.1 494.125 175.9 27 602 button Change%20this%20drive

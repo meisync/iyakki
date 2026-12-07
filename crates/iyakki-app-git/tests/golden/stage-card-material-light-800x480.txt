@@ -1,0 +1,83 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Stage
+hit 20 8 72 24 5 button Stage
+text 110.25 12.5 15 6750a4ff bold Stage%20all
+hit 96 8 106.799995 24 7 button Stage%20all
+text 221.04999 12.5 15 6750a4ff bold Commit
+hit 206.79999 8 80.7 24 8 button Commit
+text 305.75 12.5 15 6750a4ff bold More
+hit 291.5 8 63.3 24 70 button More
+text 373.05 12.5 15 6750a4ff bold Clone%20from%20address%E2%80%A6
+hit 358.8 8 193.79999 24 82 button Clone%20from%20address%E2%80%A6
+text 570.85 12.5 15 6750a4ff bold Refresh
+hit 556.6 8 89.399994 24 2 button Refresh
+shadow 20 40 243.2 420 16 6 0000005a
+rrect 20 40 243.2 420 12 ece6f0ff
+rrect 28 48 227.2 24 8 e7e0ecff
+rect 36 71.5 211.2 0.5 49454fff
+text 38 52.5 15 5e5a66ff regular Search
+hit 28 48 227.2 24 100 field Search
+rrect 28 78 227.2 24 8 f3edf7ff
+text 211.45 83.5 13 5e5a66ff regular trunk
+text 58.5 82.5 15 1d1b20ff regular notes
+hit 28 78 227.2 24 108 item notes
+rrect 28 106 227.2 24 8 f3edf7ff
+text 152.85 111.5 13 5e5a66ff regular feature%2Fsear%E2%80%A6
+text 58.5 110.5 15 1d1b20ff regular tools
+hit 28 106 227.2 24 109 item tools
+rrect 28 134 227.2 24 8 f3edf7ff
+rrect 28 134 227.2 24 8 1d1b201e
+outline 28 134 227.2 24 8 2 6750a4ff
+text 218.59999 139.5 13 5e5a66ff regular main
+text 58.5 138.5 15 1d1b20ff regular website
+hit 28 134 227.2 24 110 item website
+text 28 438 12 5e5a66ff regular 3%20of%203
+text 271.2 40 17 1d1b20ff bold website
+text 271.2 63.8 14 49454fff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 271.2 83.4 14 8a5a00ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 271.2 103 12 5e5a66ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+outline 271.2 125.8 508.8 27 13.5 0.5 49454fff
+rrect 271.7 126.3 253.4 26 13 e8def8ff
+text 367.95 131.8 15 1d1b20ff bold Changes
+hit 271.2 125.8 254.4 27 10 tab Changes
+text 622.35 131.8 15 49454fff bold History
+hit 525.6 125.8 254.4 27 11 tab History
+shadow 271.2 160.8 508.8 299.2 16 6 0000005a
+rrect 271.2 160.8 508.8 299.2 12 ece6f0ff
+rrect 279.2 168.8 492.8 24 8 f3edf7ff
+rrect 279.2 168.8 492.8 24 8 1d1b201e
+outline 279.2 168.8 492.8 24 8 2 6750a4ff
+text 756.85 174.3 13 5e5a66ff regular M
+text 309.7 173.3 15 1d1b20ff regular src%2Fmain.rs
+hit 279.2 168.8 492.8 24 308 item src%2Fmain.rs
+rrect 279.2 196.8 492.8 24 8 f3edf7ff
+text 706.8 202.3 13 5e5a66ff regular M%20staged
+text 309.7 201.3 15 1d1b20ff regular src%2Flib.rs
+hit 279.2 196.8 492.8 24 309 item src%2Flib.rs
+rrect 279.2 224.8 492.8 24 8 f3edf7ff
+text 756.85 230.3 13 5e5a66ff regular %3F
+text 309.7 229.3 15 1d1b20ff regular docs%2Fnotes.md
+hit 279.2 224.8 492.8 24 310 item docs%2Fnotes.md
+rrect 279.2 252.8 492.8 24 8 f3edf7ff
+text 706.8 258.3 13 5e5a66ff regular D%20staged
+text 309.7 257.3 15 1d1b20ff regular old.txt
+hit 279.2 252.8 492.8 24 311 item old.txt
+text 279.2 438 12 5e5a66ff regular 4%20of%204
+rect 0 0 800 480 1d1b2082
+hit 0 0 800 480 1500 button Behind%20the%20dialog
+shadow 205 157.2 390 165.6 16 6 0000005a
+rrect 205 157.2 390 165.6 28 ece6f0ff
+text 217 169.2 20 1d1b20ff bold Stage%201%20file
+clip 217 202.2 366 75.6
+text 217 202.2 14 49454fff regular Stage%201%20file%3A
+text 217 221.09999 14 49454fff regular M%20src%2Fmain.rs
+text 217 240 14 49454fff regular They%20go%20into%20the%20next%20commit%3B%20nothing%20else
+text 217 258.9 14 49454fff regular changes.
+endclip
+text 415.9 289.8 15 6750a4ff bold Cancel
+hit 397 283.8 90 27 1501 button Cancel
+rrect 493 283.8 90 27 13.5 6750a4ff
+text 516.25 289.8 15 ffffffff bold Stage
+hit 493 283.8 90 27 1502 button Stage
+outline 493 283.8 90 27 12 2 6750a4ff

@@ -1,0 +1,52 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 20 20 eaedf4ff bold Manage%20cameras
+rrect 20 55 116 24 8 7ca4f6ff
+text 34.5 59.5 15 000000ff bold Add%20camera
+hit 20 55 116 24 710 button Add%20camera
+rrect 140 55 63.8 24 8 1c1f28ff
+text 154.5 59.5 15 eaedf4ff bold Edit
+hit 140 55 63.8 24 711 button Edit
+rrect 207.8 55 81.2 24 8 ff8080ff
+text 222.3 59.5 15 000000ff bold Remove
+hit 207.8 55 81.2 24 712 button Remove
+rrect 293 55 81.2 24 8 1c1f28ff
+text 307.5 59.5 15 eaedf4ff bold Listen
+hit 293 55 81.2 24 714 button Listen
+rrect 378.2 55 116 24 8 1c1f28ff
+text 392.7 59.5 15 eaedf4ff bold Recordings
+hit 378.2 55 116 24 715 button Recordings
+rrect 498.2 55 81.2 24 8 1c1f28ff
+text 512.7 59.5 15 eaedf4ff bold Motion
+hit 498.2 55 81.2 24 716 button Motion
+rrect 20 83 203 24 8 1c1f28ff
+text 34.5 87.5 15 eaedf4ff bold Back%20to%20the%20pictures
+hit 20 83 203 24 717 button Back%20to%20the%20pictures
+rrect 20 115 760 345 10 0c0e13ff
+rrect 28 123 744 24 6 1f222bff
+text 58.5 127.5 15 eaedf4ff regular Built-in%20camera
+hit 28 123 744 24 4008 item Built-in%20camera
+rrect 28 151 744 24 6 1f222bff
+outline 28 151 744 24 6 2 7ca4f6ff
+text 58.5 155.5 15 eaedf4ff regular Front%20door
+hit 28 151 744 24 4009 item Front%20door
+rrect 28 179 744 24 6 1f222bff
+text 58.5 183.5 15 eaedf4ff regular Yard
+hit 28 179 744 24 4010 item Yard
+text 28 438 12 9ea5b7ff regular 3%20of%203
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 1100 button Behind%20the%20dialog
+rrect 205 157.2 390 165.6 10 0c0e13ff
+text 217 169.2 20 eaedf4ff bold Remove%20this%20camera%3F
+clip 217 202.2 366 75.6
+text 217 202.2 14 acb2c2ff regular Remove%20%E2%80%9CFront%20door%E2%80%9D%3F%20Its%20saved%20password%20is
+text 217 221.09999 14 acb2c2ff regular forgotten%20and%20the%20people%20it%20was%20shared%20with
+text 217 240 14 acb2c2ff regular lose%20it.%20Recordings%20already%20made%20stay%20until
+text 217 258.9 14 acb2c2ff regular their%20time%20is%20up.
+endclip
+text 415.9 289.8 15 7ca4f6ff bold Cancel
+hit 397 283.8 90 27 1101 button Cancel
+outline 397 283.8 90 27 8 2 7ca4f6ff
+rrect 493 283.8 90 27 8 ff8080ff
+text 511.9 289.8 15 000000ff bold Remove
+hit 493 283.8 90 27 1102 button Remove

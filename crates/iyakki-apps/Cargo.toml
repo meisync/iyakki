@@ -1,0 +1,190 @@
+[package]
+name = "iyakki-apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+# the conformance harness (src/apps/conformance_real.rs): the contracts of the SDK ports, run here against the real ports of the shell
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk", features = ["conformance"] }
+iyakki-app-calendar = { path = "../iyakki-app-calendar", features = ["conformance"] }
+iyakki-app-settings-look = { path = "../iyakki-app-settings-look", features = ["conformance"] }
+iyakki-app-settings-system = { path = "../iyakki-app-settings-system", features = ["conformance"] }
+iyakki-app-settings-people = { path = "../iyakki-app-settings-people", features = ["conformance"] }
+iyakki-app-settings-account = { path = "../iyakki-app-settings-account", features = ["conformance"] }
+iyakki-testkit = { path = "../iyakki-testkit" }
+iyakki-camdetect.workspace = true
+iyakki-chatrun = { workspace = true, features = ["testing"] }
+iyakki-agent = { path = "../iyakki-agent", features = ["testing"] }
+iyakki-core-fake = { workspace = true }
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-chatview = { workspace = true, features = ["testing"] }
+iyakki-tile-dash = { path = "../iyakki-tile-dash", features = ["testing"] }
+iyakki-tile-flows = { path = "../iyakki-tile-flows", features = ["testing"] }
+iyakki-tile-git = { path = "../iyakki-tile-git", features = ["testing"] }
+iyakki-proxy = { path = "../iyakki-proxy", features = ["testcerts"] }
+iyakki-rtsp = { path = "../iyakki-rtsp" }
+
+[features]
+# Test seams the shell's own tests use (the `tests` helper modules, test-only trait methods). Never on in a product build.
+testing = ["dep:iyakki-core-fake", "iyakki-chatrun/testing", "iyakki-camio/testing", "iyakki-core-local/test-support", "iyakki-uikit/testing", "iyakki-tile-dash/testing", "iyakki-tile-k8s/testing", "iyakki-tile-devtools/testing", "iyakki-tile-flows/testing", "iyakki-tile-git/testing", "iyakki-tile-tales/testing"]
+
+[dependencies]
+iyakki-clock.workspace = true
+iyakki-chatrun.workspace = true
+iyakki-camio.workspace = true
+iyakki-cloudmode.workspace = true
+iyakki-shared.workspace = true
+iyakki-store-model = { path = "../iyakki-store-model" }
+iyakki-dash.workspace = true
+iyakki-approot = { path = "../iyakki-approot" }
+iyakki-agent-api.workspace = true
+zeroize = "1"
+iyakki-filescope.workspace = true
+iyakki-proxy = { path = "../iyakki-proxy" }
+iyakki-diskcrypt.workspace = true
+iyakki-sshfs.workspace = true
+iyakki-wordtime.workspace = true
+iyakki-enchome.workspace = true
+iyakki-battery.workspace = true
+iyakki-qr.workspace = true
+iyakki-core-api = { workspace = true }
+iyakki-core-local = { workspace = true }
+iyakki-vt = { path = "../iyakki-vt" }
+iyakki-uikit = { path = "../iyakki-uikit" }
+iyakki-splash = { path = "../iyakki-splash" }
+iyakki-ide-model = { workspace = true }
+iyakki-chatview = { workspace = true }
+iyakki-picdecode = { workspace = true }
+iyakki-tile-api = { path = "../iyakki-tile-api" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-usage = { path = "../iyakki-tile-usage" }
+iyakki-tile-checkup = { path = "../iyakki-tile-checkup" }
+iyakki-tile-doctor = { path = "../iyakki-tile-doctor" }
+iyakki-tile-mesh = { path = "../iyakki-tile-mesh" }
+iyakki-tile-scan = { path = "../iyakki-tile-scan" }
+iyakki-tile-linuxwin = { path = "../iyakki-tile-linuxwin" }
+iyakki-tile-rag = { path = "../iyakki-tile-rag" }
+iyakki-tile-board = { path = "../iyakki-tile-board" }
+iyakki-tile-lab = { path = "../iyakki-tile-lab" }
+iyakki-tile-tales = { path = "../iyakki-tile-tales" }
+iyakki-tile-store = { path = "../iyakki-tile-store" }
+iyakki-tile-inbox = { path = "../iyakki-tile-inbox" }
+iyakki-tile-system = { path = "../iyakki-tile-system" }
+iyakki-sysinfo-model = { workspace = true }
+iyakki-chat-model = { workspace = true }
+iyakki-story-kit = { workspace = true }
+iyakki-story-model = { workspace = true }
+iyakki-provider-kind = { workspace = true }
+iyakki-voice-model = { workspace = true }
+iyakki-scene = { workspace = true }
+iyakki-piclog = { workspace = true }
+iyakki-tile-dash = { path = "../iyakki-tile-dash" }
+iyakki-tile-k8s = { path = "../iyakki-tile-k8s" }
+iyakki-tile-devtools = { path = "../iyakki-tile-devtools" }
+iyakki-k8s-model = { workspace = true }
+iyakki-cluster-model = { workspace = true }
+iyakki-tile-flows = { path = "../iyakki-tile-flows" }
+iyakki-tile-git = { path = "../iyakki-tile-git" }
+iyakki-git-model = { workspace = true }
+iyakki-flows-model = { workspace = true }
+iyakki-flows-sdkport = { workspace = true }
+iyakki-scan-models = { workspace = true }
+iyakki-tile-calendar = { path = "../iyakki-tile-calendar" }
+iyakki-tile-remotefiles = { path = "../iyakki-tile-remotefiles" }
+iyakki-tile-cameras = { path = "../iyakki-tile-cameras" }
+iyakki-tile-pdf = { path = "../iyakki-tile-pdf" }
+iyakki-tile-disks = { path = "../iyakki-tile-disks" }
+iyakki-site-apps = { path = "../iyakki-site-apps" }
+iyakki-tile-hostfiles = { path = "../iyakki-tile-hostfiles" }
+iyakki-devtools-engine = { path = "../iyakki-devtools-engine" }
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-app-sample = { path = "../iyakki-app-sample" }
+iyakki-app-edit = { path = "../iyakki-app-edit" }
+iyakki-app-terminal = { path = "../iyakki-app-terminal" }
+iyakki-app-markdown = { path = "../iyakki-app-markdown" }
+iyakki-app-launcher = { path = "../iyakki-app-launcher" }
+iyakki-mobile-apps = { path = "../iyakki-mobile-apps" }
+iyakki-app-usage = { path = "../iyakki-app-usage" }
+iyakki-app-calendar = { path = "../iyakki-app-calendar" }
+iyakki-calendar-port = { path = "../iyakki-calendar-port" }
+iyakki-app-firewall = { path = "../iyakki-app-firewall" }
+iyakki-app-hostfiles = { path = "../iyakki-app-hostfiles" }
+iyakki-app-files = { path = "../iyakki-app-files" }
+iyakki-app-remotefiles = { path = "../iyakki-app-remotefiles" }
+iyakki-app-scan = { path = "../iyakki-app-scan" }
+iyakki-app-disks = { path = "../iyakki-app-disks" }
+iyakki-app-pdf = { path = "../iyakki-app-pdf" }
+iyakki-app-radio = { path = "../iyakki-app-radio" }
+iyakki-app-cameras = { path = "../iyakki-app-cameras" }
+iyakki-app-linuxwin = { path = "../iyakki-app-linuxwin" }
+iyakki-app-runs = { path = "../iyakki-app-runs" }
+iyakki-app-flows = { path = "../iyakki-app-flows" }
+iyakki-app-runlog = { path = "../iyakki-app-runlog" }
+iyakki-app-doctor = { path = "../iyakki-app-doctor" }
+iyakki-app-devtools = { path = "../iyakki-app-devtools" }
+iyakki-app-checkup = { path = "../iyakki-app-checkup" }
+iyakki-app-system = { path = "../iyakki-app-system" }
+iyakki-app-mesh = { path = "../iyakki-app-mesh" }
+iyakki-app-rag = { path = "../iyakki-app-rag" }
+iyakki-app-inbox = { path = "../iyakki-app-inbox" }
+iyakki-app-git = { path = "../iyakki-app-git" }
+iyakki-app-board = { path = "../iyakki-app-board" }
+iyakki-app-k8s = { path = "../iyakki-app-k8s" }
+iyakki-app-dash = { path = "../iyakki-app-dash" }
+iyakki-app-learn = { path = "../iyakki-app-learn" }
+iyakki-app-lab = { path = "../iyakki-app-lab" }
+iyakki-app-voice = { path = "../iyakki-app-voice" }
+iyakki-app-store = { path = "../iyakki-app-store" }
+iyakki-app-tales = { path = "../iyakki-app-tales" }
+iyakki-app-widgets = { path = "../iyakki-app-widgets" }
+iyakki-app-chat = { path = "../iyakki-app-chat" }
+iyakki-settings-panel = { path = "../iyakki-settings-panel" }
+iyakki-settings-devices = { path = "../iyakki-settings-devices" }
+iyakki-app-settings = { path = "../iyakki-app-settings" }
+iyakki-app-settings-account = { path = "../iyakki-app-settings-account" }
+iyakki-app-settings-data = { path = "../iyakki-app-settings-data" }
+iyakki-app-settings-people = { path = "../iyakki-app-settings-people" }
+iyakki-app-settings-system = { path = "../iyakki-app-settings-system" }
+iyakki-app-settings-models = { path = "../iyakki-app-settings-models" }
+iyakki-app-settings-voice = { path = "../iyakki-app-settings-voice" }
+iyakki-app-settings-agents = { path = "../iyakki-app-settings-agents" }
+iyakki-app-settings-browser = { path = "../iyakki-app-settings-browser" }
+iyakki-app-settings-network = { path = "../iyakki-app-settings-network" }
+iyakki-app-settings-netservices = { path = "../iyakki-app-settings-netservices" }
+iyakki-app-settings-firewall-shares = { path = "../iyakki-app-settings-firewall-shares" }
+iyakki-app-settings-screen = { path = "../iyakki-app-settings-screen" }
+iyakki-app-settings-look = { path = "../iyakki-app-settings-look" }
+iyakki-app-settings-sound-keys = { path = "../iyakki-app-settings-sound-keys" }
+iyakki-app-settings-developer = { path = "../iyakki-app-settings-developer" }
+iyakki-app-settings-cluster = { path = "../iyakki-app-settings-cluster" }
+iyakki-vpn = { path = "../iyakki-vpn" }
+iyakki-sec.workspace = true
+iyakki-accounts = { path = "../iyakki-accounts" }
+iyakki-fw.workspace = true
+iyakki-edit.workspace = true
+iyakki-web.workspace = true
+iyakki-pdf.workspace = true
+iyakki-js.workspace = true
+iyakki-webview.workspace = true
+iyakki-rfb.workspace = true
+iyakki-ledger.workspace = true
+iyakki-data.workspace = true
+iyakki-flow.workspace = true
+iyakki-flowsx.workspace = true
+iyakki-disksx.workspace = true
+iyakki-memx.workspace = true
+iyakki-extagentx.workspace = true
+iyakki-schema.workspace = true
+argon2 = { version = "0.5", features = ["std", "rand"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny-skia = "0.11"
+fontdue = "0.9"
+rustybuzz = "0.20"
+unicode-bidi = "0.3"
+libc = "0.2"
+iyakki-core-fake = { workspace = true, optional = true }
+thiserror.workspace = true
+log.workspace = true

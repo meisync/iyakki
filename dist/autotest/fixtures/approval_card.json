@@ -1,0 +1,20 @@
+{
+  "app": "Widgets",
+  "buttons": [
+    {"h": 44, "label": "Approve", "secret": false, "w": 240, "x": 760, "y": 420},
+    {"h": 44, "label": "Approve 10 min + auto 4 h", "secret": false, "w": 400, "x": 760, "y": 480},
+    {"h": 44, "label": "Deny", "secret": false, "w": 240, "x": 1040, "y": 420},
+    {"h": 36, "label": "Form rows (switch, check, radio, slider, stepper)", "secret": false, "w": 240, "x": 60, "y": 406}
+  ],
+  "cut": false,
+  "focused": "",
+  "focused_secret": false,
+  "lines": [
+    {"text": "Approval needed", "x": 760, "y": 300},
+    {"text": "Allow this run to use the camera for 10 minutes?", "x": 760, "y": 340},
+    {"text": "Form rows (switch, check, radio, slider, stepper)", "x": 330, "y": 92}
+  ],
+  "page": "formrows",
+  "screen": [1920, 1080],
+  "text_hidden": false
+}

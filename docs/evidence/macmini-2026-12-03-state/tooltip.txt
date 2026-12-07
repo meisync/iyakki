@@ -1,0 +1,143 @@
+app: Widgets
+screen: 1920x1080
+clicked: Tooltip and hover
+group: Feedback
+focused: (nothing)
+buttons:
+  Search
+  Lists and trees
+  Scrolling and gestures
+  ScrollArea
+  Gestures (tap, press, drag, swipe, pinch)
+  Refresh heartbeat
+  Forms
+  Form rows (switch, check, radio, slider, stepper)
+  Tab strip and segmented control
+  Dialogs
+  Dialog (notice, confirm, danger)
+  Dialogs of three regions (footers, sizes, skins)
+  Modal form (text, secret, path, number, choice)
+  Context menu
+  Choosers
+  Picker (drop-down with search)
+  Path field (browse the person's folders)
+  Text
+  Multi-line text field
+  Rich text (links, selection)
+  Feedback
+  Toasts
+  Status line
+  Tooltip and hover
+  Cards: badges, chips, progress, stats, legend, empty state
+  Icons
+  Tables
+  Table
+  Files
+  Files view (the sample home)
+  Embedded views
+  Chat view (a scripted assistant)
+  Browser view (sample pages)
+  Terminal view (a scripted shell)
+  Editor view (a sample file)
+  Audio view (a sample player)
+  Camera view (sample cameras)
+  Input diagnostics
+  Results
+  Report issue
+  Options
+  Try it
+  Steps
+  Log
+  Save
+  Open
+  Delete
+  Edge
+  Row 0
+  Row 1
+  Row 2
+  Row 3
+  Row 4
+  Event log strip
+  clock
+  developer mode on
+  clipboard history
+  inbox
+  layout
+  screenshot
+  devices
+  help
+  Back
+  settings
+  volume
+  home
+  view 1 Main
+  view 2 media
+text:
+  51,8  Widgets
+  1602,5  24
+  142,12  Built on the UI SDK
+  1084,14  DEV · TRUSTED COMPUTER <computer>
+  1331,12  21:56
+  1381,13  Thu 3 Dec
+  1735,12  F1  Help
+  1833,12  ← Back
+  39,74  Search
+  348,69  Report iss…
+  467,69  Options
+  333,93  Tooltip and hover
+  57,100  Lists and trees
+  333,113  Normal  ·  text Host, look Host, sample width Full width
+  57,124  Scrolling and gestures
+  574,137  Try it
+  1093,137  Steps
+  1622,137  Log
+  76,149  ScrollArea
+  76,173  Gestures (tap, press, drag, swi…
+  354,173  Sa…
+  419,173  Op…
+  485,173  Delete
+  76,197  Refresh heartbeat
+  1838,203  Edge
+  57,221  Forms
+  340,227  Rest the mouse on a button, or long press it. Move over the rows:
+  76,245  Form rows (switch, check, radi…
+  349,247  Row 0
+  76,269  Tab strip and segmented control
+  349,271  Row 1
+  57,294  Dialogs
+  349,295  Row 2
+  76,318  Dialog (notice, confirm, danger)
+  349,319  Row 3
+  76,342  Dialogs of three regions (footer…
+  349,344  Row 4
+  76,366  Modal form (text, secret, path, …
+  76,390  Context menu
+  57,415  Choosers
+  76,439  Picker (drop-down with search)
+  76,463  Path field (browse the person's…
+  57,487  Text
+  76,511  Multi-line text field
+  76,536  Rich text (links, selection)
+  57,560  Feedback
+  76,584  Toasts
+  76,608  Status line
+  76,632  Tooltip and hover
+  76,657  Cards: badges, chips, progress,…
+  76,681  Icons
+  57,705  Tables
+  76,729  Table
+  57,753  Files
+  76,777  Files view (the sample home)
+  57,802  Embedded views
+  76,826  Chat view (a scripted assistant)
+  76,850  Browser view (sample pages)
+  76,874  Terminal view (a scripted shell)
+  76,898  Editor view (a sample file)
+  76,923  Audio view (a sample player)
+  76,947  Camera view (sample cameras)
+  57,971  Input diagnostics
+  57,995  Results
+  333,1013  Event log: 1699 events given to the bench
+  31,1036  40 of 46 · 1 chosen
+  1779,1044  1 Main
+  1845,1044  2 media

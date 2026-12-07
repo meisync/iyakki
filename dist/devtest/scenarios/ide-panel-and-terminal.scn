@@ -1,0 +1,14 @@
+# the AI IDE has a bottom panel with the workspace terminal, the assistant on the right and the status line with the keys (F-SDK-7406, KI-1106).
+name: ide-panel-and-terminal
+devices: real qemu
+restore: none (read-only)
+doc: opens the AI IDE and checks the terminal and the assistant panel are drawn
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+shot ide
+expect-not-blank
+expect-text TERMINAL
+expect-text ASSISTANT

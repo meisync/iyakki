@@ -1,0 +1,69 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+text 33.2 44.95 15 acb2c2ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+rrect 124 38.95 112 27 8 7ca4f6ff
+text 140.85 44.95 15 000000ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+text 145.2 73.95 15 acb2c2ff bold Settings
+hit 12 67.95 336 27 163 tab Settings
+rrect 12 102.95 107.299995 24 8 1c1f28ff
+text 26.5 107.45 15 eaedf4ff bold Type%3A%20All
+hit 12 102.95 107.299995 24 35 button Type%3A%20All
+rrect 123.299995 102.95 116 24 8 1c1f28ff
+text 137.79999 107.45 15 eaedf4ff bold Updates%3A%201
+hit 123.299995 102.95 116 24 46 button Updates%3A%201
+rrect 243.29999 102.95 98.6 24 8 1c1f28ff
+text 257.8 107.45 15 eaedf4ff bold Tag%3A%20All
+hit 243.29999 102.95 98.6 24 47 button Tag%3A%20All
+rrect 12 130.95 159.5 24 8 7ca4f6ff
+text 26.5 135.45 15 000000ff bold View%3A%20My%20groups
+hit 12 130.95 159.5 24 48 button View%3A%20My%20groups
+rrect 175.5 130.95 107.299995 24 8 1c1f28ff
+text 190 135.45 15 eaedf4ff bold New%20group
+hit 175.5 130.95 107.299995 24 49 button New%20group
+rrect 12 158.95 142.1 24 8 1c1f28ff
+text 26.500004 163.45 15 eaedf4ff bold Manage%20groups
+hit 12 158.95 142.1 24 50 button Manage%20groups
+rrect 158.1 158.95 116 24 8 7ca4f6ff
+text 172.6 163.45 15 000000ff bold Update%20all
+hit 158.1 158.95 116 24 34 button Update%20all
+rrect 12 186.95 150.79999 24 8 1c1f28ff
+text 26.499996 191.45 15 eaedf4ff bold Check%20for%20news
+hit 12 186.95 150.79999 24 2 button Check%20for%20news
+rrect 12 216.95 336 24 6 11131aff
+outline 12 216.95 336 24 6 2 7ca4f6ff
+text 22 221.45 15 9ea5b7ff regular Search%20what%20is%20installed
+rect 22 221.45 2 18 7ca4f6ff
+hit 12 216.95 336 24 1200 field Search%20what%20is%20installed
+hit 12 246.95 336 48.449997 1208 item Work
+outline 12 246.95 336 48.45 8 1 7ca4f6a0
+text 24 264.675 13 9ea5b7ff mono %5B-%5D
+rrect 69 267.175 8 8 4 7ca4f6ff
+text 328.85 264.675 13 9ea5b7ff regular 1
+text 83 263.675 15 7ca4f6ff bold Work
+rrect 12 301.4 336 48.45 8 1f222bff
+hit 12 301.4 336 48.450012 1209 item Meeting%20notes
+text 202.5 319.125 13 9ea5b7ff regular On%20%C2%B7%20%23notes%20%C2%B7%20%23wo%E2%80%A6
+text 69 307.4 14 eaedf4ff bold Meeting%20notes
+text 69 326.3 13 9ea5b7ff regular Skills%20%C2%B7%201.2.0%20%C2%B7%E2%80%A6
+hit 12 355.85 336 48.450012 1210 item Home
+text 24 373.575 13 9ea5b7ff mono %5B-%5D
+rrect 69 376.075 8 8 4 74d6a0ff
+text 328.85 373.575 13 9ea5b7ff regular 0
+text 83 372.575 15 7ca4f6ff bold Home
+hit 12 410.30002 336 48.450012 1211 item Ungrouped
+text 24 428.02502 13 9ea5b7ff mono %5B-%5D
+text 328.85 428.02502 13 9ea5b7ff regular 1
+text 69 427.02502 15 7ca4f6ff bold Ungrouped
+rrect 12 464.75003 336 48.45 8 1f222bff
+hit 12 464.75003 336 48.44998 1212 item Joiner
+text 250.2 482.47504 13 9ea5b7ff regular Update%202.0.0
+text 69 470.75003 14 eaedf4ff bold Joiner
+text 69 489.65002 13 9ea5b7ff regular Apps%20%C2%B7%201.0.0%20%C2%B7%20Acme%20Lab%E2%80%A6

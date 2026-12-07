@@ -1,0 +1,52 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+clip 20 38.95 760 421.05
+rrect 20 38.95 63.8 24 8 f0c068ff
+text 34.5 43.45 15 000000ff bold Read
+hit 20 38.95 63.8 24 4 button Read
+rrect 87.8 38.95 116 24 8 15171fff
+text 102.3 43.45 15 9ea5b7ff bold Save%20story
+hit 87.8 38.95 116 24 8 button Save%20story
+rrect 207.8 38.95 176.9 24 8 1c1f28ff
+text 222.3 43.45 15 eaedf4ff bold Add%20to%20favourites
+hit 207.8 38.95 176.9 24 9 button Add%20to%20favourites
+rrect 388.7 38.95 98.6 24 8 1c1f28ff
+text 403.2 43.45 15 eaedf4ff bold Make%20PDF
+hit 388.7 38.95 98.6 24 10 button Make%20PDF
+rrect 491.30002 38.95 133.4 24 8 ff8080ff
+text 505.80002 43.45 15 000000ff bold Delete%20story
+hit 491.30002 38.95 133.4 24 11 button Delete%20story
+rrect 628.7 38.95 107.299995 24 8 1c1f28ff
+text 643.2 43.45 15 eaedf4ff bold Change%20it
+hit 628.7 38.95 107.299995 24 430 button Change%20it
+rrect 20 66.95 142.1 24 8 1c1f28ff
+text 34.500004 71.45 15 eaedf4ff bold Make%20pictures
+hit 20 66.95 142.1 24 432 button Make%20pictures
+rrect 166.1 66.95 63.8 24 8 1c1f28ff
+text 180.6 71.45 15 eaedf4ff bold Back
+hit 166.1 66.95 63.8 24 12 button Back
+text 20 98.95 17 eaedf4ff bold The%20Brave%20Teapot
+text 20 129.9 14 eaedf4ff regular A%20teapot%20wanted%20to%20see%20the%20sea.%20It%20rolled%20off%20the%20shelf%20and%20out%20of%20the%20door.
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 500 button Behind%20the%20dialog
+rrect 120 157.625 560 164.75 10 0c0e13ff
+text 132 169.625 20 eaedf4ff bold Change%20the%20story
+clip 132 202.625 536 74.75
+text 132 202.625 13 eaedf4ff bold What%20should%20change%3F
+rrect 132 222.175 536 27 6 11131aff
+outline 132 222.175 536 27 6 2 f0c068ff
+clip 140 222.175 520 27
+text 140 228.175 15 eaedf4ff regular ~
+rect 140 228.175 2 18 f0c068ff
+endclip
+hit 132 222.175 536 27 508 field What%20should%20change%3F
+text 132 255.175 12 9ea5b7ff regular for%20example%3A%20make%20it%20shorter%2C%20or%20end%20it%20happily
+endclip
+text 500.9 289.375 15 f0c068ff bold Cancel
+hit 482 283.375 90 27 501 button Cancel
+rrect 578 283.375 90 27 8 f0c068ff
+text 596.9 289.375 15 000000ff bold Change
+hit 578 283.375 90 27 502 button Change

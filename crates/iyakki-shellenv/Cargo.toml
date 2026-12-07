@@ -1,0 +1,24 @@
+[package]
+name = "iyakki-shellenv"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The environment the core and the shell are built over (accounts, audit log, services, chat, browser network) and its construction from the files on disk or from a UI socket: below the shell and the apps, so the core builds it without linking them (F-SDK-1360)."
+
+[dependencies]
+iyakki-accounts = { path = "../iyakki-accounts" }
+iyakki-agent-api.workspace = true
+iyakki-clock.workspace = true
+iyakki-cloudmode.workspace = true
+iyakki-core-api = { workspace = true }
+iyakki-core-local = { workspace = true }
+iyakki-proxy = { path = "../iyakki-proxy" }
+iyakki-memx.workspace = true
+iyakki-schema.workspace = true
+iyakki-shared.workspace = true
+iyakki-uikit = { path = "../iyakki-uikit" }
+iyakki-web.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+iyakki-sec.workspace = true

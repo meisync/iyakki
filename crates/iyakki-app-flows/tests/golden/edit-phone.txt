@@ -1,0 +1,67 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Edit%20%C2%B7%20Morning%20report
+text 12 35.8 12 acb2c2ff regular published%20v3%20%C2%B7%203%20steps%20%C2%B7%20saved
+rrect 12 60.6 63.8 24 8 1c1f28ff
+text 26.5 65.1 15 eaedf4ff bold Back
+hit 12 60.6 63.8 24 21 button Back
+rrect 79.8 60.6 89.899994 24 8 1c1f28ff
+text 94.3 65.1 15 eaedf4ff bold Publish
+hit 79.8 60.6 89.899994 24 30 button Publish
+rrect 173.7 60.6 98.6 24 8 1c1f28ff
+text 188.2 65.1 15 eaedf4ff bold Add%20step
+hit 173.7 60.6 98.6 24 22 button Add%20step
+rrect 12 88.6 124.7 24 8 1c1f28ff
+text 26.5 93.1 15 eaedf4ff bold Add%20setting
+hit 12 88.6 124.7 24 1010 button Add%20setting
+rrect 140.7 88.6 89.899994 24 8 1c1f28ff
+text 155.2 93.1 15 eaedf4ff bold History
+hit 140.7 88.6 89.899994 24 1012 button History
+rrect 234.59999 88.6 72.5 24 8 1c1f28ff
+text 249.09999 93.1 15 eaedf4ff bold Graph
+hit 234.59999 88.6 72.5 24 31 button Graph
+rrect 12 116.6 63.8 24 8 1c1f28ff
+text 26.5 121.1 15 eaedf4ff bold Text
+hit 12 116.6 63.8 24 32 button Text
+rrect 79.8 116.6 81.2 24 8 1c1f28ff
+text 94.3 121.1 15 eaedf4ff bold Change
+hit 79.8 116.6 81.2 24 23 button Change
+rrect 165 116.6 124.7 24 8 ff8080ff
+text 179.5 121.1 15 000000ff bold Delete%20step
+hit 165 116.6 124.7 24 24 button Delete%20step
+rrect 12 144.6 107.299995 24 8 1c1f28ff
+text 26.5 149.1 15 eaedf4ff bold Move%20down
+hit 12 144.6 107.299995 24 26 button Move%20down
+rrect 123.299995 144.6 63.8 24 8 1c1f28ff
+text 137.79999 149.1 15 eaedf4ff bold Copy
+hit 123.299995 144.6 63.8 24 41 button Copy
+rrect 12 176.6 336 220.56001 10 0c0e13ff
+rrect 20 184.6 320 24 6 2e3446ff
+outline 20 184.6 320 24 6 2 8a80ffff
+text 210.45 190.1 13 9ea5b7ff regular http%20%C2%B7%202%20settings
+text 50.5 189.1 15 eaedf4ff regular Read%20the%20calendar
+hit 20 184.6 320 24 1308 item Read%20the%20calendar
+rrect 20 212.6 320 24 6 1f222bff
+text 191.25 218.1 13 9ea5b7ff regular approval%20%C2%B7%201%20setti%E2%80%A6
+text 50.5 217.1 15 eaedf4ff regular Ask%20before%20send%E2%80%A6
+hit 20 212.6 320 24 1309 item Ask%20before%20sending
+rrect 20 240.6 320 24 6 1f222bff
+text 196.15 246.1 13 9ea5b7ff regular notify%20%C2%B7%202%20settings
+text 50.5 245.1 15 eaedf4ff regular Send%20the%20mail
+hit 20 240.6 320 24 1310 item Send%20the%20mail
+text 20 375.16003 12 9ea5b7ff regular 3%20of%203%20%C2%B7%201%20chosen
+rrect 12 405.16003 336 322.84003 10 0c0e13ff
+rrect 20 413.16003 320 24 6 1f222bff
+outline 20 413.16003 320 24 6 2 8a80ffff
+text 210.45 418.66003 13 9ea5b7ff regular Read%20the%20calendar
+text 50.5 417.66003 15 eaedf4ff regular Name
+hit 20 413.16003 320 24 1408 item Name
+rrect 20 441.16003 320 24 6 1f222bff
+text 191.25 446.66003 13 9ea5b7ff regular https%3A%2F%2Fcalendar.l%E2%80%A6
+text 50.5 445.66003 15 eaedf4ff regular url
+hit 20 441.16003 320 24 1409 item url
+rrect 20 469.16003 320 24 6 1f222bff
+text 317.7 474.66003 13 9ea5b7ff regular 30
+text 50.5 473.66003 15 eaedf4ff regular timeout
+hit 20 469.16003 320 24 1410 item timeout
+text 20 706.00006 12 9ea5b7ff regular 3%20of%203

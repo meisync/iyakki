@@ -1,0 +1,33 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 13 acb2c2ff regular 2%20documents%20indexed%20%20%20mode%3A%20Search
+hit 12 8 336 17.550001 0 text Status
+rrect 12 29.550001 107.299995 24 8 1c1f28ff
+text 26.5 34.050003 15 eaedf4ff bold Documents
+hit 12 29.550001 107.299995 24 40 button Documents
+rrect 123.299995 29.550001 98.6 24 8 1c1f28ff
+text 137.79999 34.050003 15 eaedf4ff bold Evidence
+hit 123.299995 29.550001 98.6 24 41 button Evidence
+rrect 12 57.550003 124.7 24 8 74d6a0ff
+text 26.5 62.050003 15 000000ff bold Agentic%3A%20on
+hit 12 57.550003 124.7 24 42 button Agentic%3A%20on
+rrect 12 89.55 336 38.9 6 11131aff
+outline 12 89.55 336 38.9 6 2 74d6a0ff
+clip 13 90.55 334 36.9
+text 22 99.55 14 9ea5b7ff regular Search%20your%20documents%E2%80%A6
+rect 22 99.55 2 18.9 74d6a0ff
+endclip
+hit 12 89.55 336 38.9 20 field Search%20your%20documents
+rrect 12 132.45001 81.2 24 8 74d6a0ff
+text 26.5 136.95001 15 000000ff bold Search
+hit 12 132.45001 81.2 24 44 button Search
+rrect 97.2 132.45001 72.5 24 8 1c1f28ff
+text 111.7 136.95001 15 eaedf4ff bold %E2%87%84%20Ask
+hit 97.2 132.45001 72.5 24 43 button %E2%87%84%20Ask
+clip 12 164.45001 336 563.55
+text 12 164.45001 14 9ea5b7ff regular Type%20a%20question%20or%20keywords.%20Documents%20come
+text 12 183.35 14 9ea5b7ff regular from%20the%20documents%20folders%20%28.txt%2C%20.md%2C%20%E2%80%A6%29
+text 12 202.25002 14 9ea5b7ff regular and%20from%20external%20backends%20enabled%20in
+text 12 221.15001 14 9ea5b7ff regular Settings.
+text 12 244.05002 13 acb2c2ff regular docs%2Fada%20%20and%20%20docs%2Fshared
+endclip

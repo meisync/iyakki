@@ -1,0 +1,46 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold PDF%20%C2%B7%20notes.pdf
+text 28 43 13 acb2c2ff regular Page%201%20of%203%20%C2%B7%20fit%20width%20%C2%B7%20notes%20%C2%B7%20A.%20Writer
+rrect 28 68.55 142.1 24 8 15171fff
+text 42.500004 73.05 15 9ea5b7ff bold Previous%20page
+hit 28 68.55 142.1 24 20 button Previous%20page
+rrect 174.1 68.55 107.299995 24 8 7ca4f6ff
+text 188.6 73.05 15 000000ff bold Next%20page
+hit 174.1 68.55 107.299995 24 21 button Next%20page
+rrect 285.4 68.55 116 24 8 1c1f28ff
+text 299.9 73.05 15 eaedf4ff bold Go%20to%20page
+hit 285.4 68.55 116 24 29 button Go%20to%20page
+rrect 405.4 68.55 107.299995 24 8 1c1f28ff
+text 419.9 73.05 15 eaedf4ff bold Page%20list
+hit 405.4 68.55 107.299995 24 30 button Page%20list
+rrect 516.7 68.55 98.6 24 8 1c1f28ff
+text 531.2 73.05 15 eaedf4ff bold Zoom%20out
+hit 516.7 68.55 98.6 24 22 button Zoom%20out
+rrect 619.3 68.55 89.899994 24 8 1c1f28ff
+text 633.8 73.05 15 eaedf4ff bold Zoom%20in
+hit 619.3 68.55 89.899994 24 23 button Zoom%20in
+rrect 713.19995 68.55 107.299995 24 8 15171fff
+text 727.69995 73.05 15 9ea5b7ff bold Fit%20width
+hit 713.19995 68.55 107.299995 24 24 button Fit%20width
+rrect 824.49994 68.55 63.8 24 8 1c1f28ff
+text 838.99994 73.05 15 eaedf4ff bold Find
+hit 824.49994 68.55 63.8 24 25 button Find
+rrect 892.2999 68.55 116 24 8 15171fff
+text 906.7999 73.05 15 9ea5b7ff bold Next%20match
+hit 892.2999 68.55 116 24 26 button Next%20match
+rrect 1012.2999 68.55 107.299995 24 8 1c1f28ff
+text 1026.7999 73.05 15 eaedf4ff bold Copy%20page
+hit 1012.2999 68.55 107.299995 24 27 button Copy%20page
+rrect 28 96.55 142.1 24 8 1c1f28ff
+text 42.500004 101.05 15 eaedf4ff bold Copy%20all%20text
+hit 28 96.55 142.1 24 28 button Copy%20all%20text
+clip 28 128.55 1200 543.95
+hit 35.5 136.05 1185 536.45 50 image page%201%20part%201%20of%203
+endclip
+rrect 1237 128.55 6 543.95 3 15171fff
+rrect 1237 128.55 6 190.09421 3 acb2c2ff
+hit 1228 128.55 24 543.95 3300 button Scroll%20bar
+rrect 28 680.5 75.5 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Close
+hit 28 680.5 75.5 31.499998 10 button Close

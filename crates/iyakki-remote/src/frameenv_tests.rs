@@ -1,0 +1,79 @@
+//! F-SDK-9997: the core's side of a frame download: the file lands in the Downloads folder of the person's home, never over an older file, never outside
+//! that folder, never with an execute bit. Test first: these failed before `save_download` was written.
+use super::*;
+use std::path::PathBuf;
+
+struct Quiet;
+impl iyakki_agent_api::AuditApi for Quiet {
+    fn path_buf(&self) -> PathBuf {
+        PathBuf::new()
+    }
+    fn record(&self, _user: &str, _event: &str, _detail: &str) {}
+    fn flush_notes(&self) {}
+    fn start_new_log(&self) -> Result<PathBuf, String> {
+        Err("none".into())
+    }
+    fn verify(&self) -> Result<usize, usize> {
+        Ok(0)
+    }
+    fn recent(&self, _n: usize) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+fn temp(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("iyk-fenv-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn env(root: &std::path::Path) -> CoreFrameEnv {
+    let r = root.to_path_buf();
+    CoreFrameEnv::new(root, Arc::new(Quiet)).with_downloads(Arc::new(move |who: &str| r.join("homes").join(who)))
+}
+
+#[test]
+fn a_download_lands_in_the_downloads_folder_of_that_persons_home_without_an_execute_bit() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = temp("lands");
+    let e = env(&d);
+    assert_eq!(e.save_download("ann", "report.pdf", b"%PDF").unwrap(), "Downloads/report.pdf");
+    let f = d.join("homes/ann/Downloads/report.pdf");
+    assert_eq!(std::fs::read(&f).unwrap(), b"%PDF");
+    assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o111, 0, "a downloaded file is never made executable");
+    assert!(!d.join("homes/bob").exists(), "another person's home is not touched");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_file_with_the_same_name_is_never_overwritten_the_new_one_gets_a_number() {
+    let d = temp("same");
+    let e = env(&d);
+    e.save_download("ann", "a.zip", b"one").unwrap();
+    assert_eq!(e.save_download("ann", "a.zip", b"two").unwrap(), "Downloads/a (1).zip");
+    assert_eq!(e.save_download("ann", "a.zip", b"three").unwrap(), "Downloads/a (2).zip");
+    assert_eq!(std::fs::read(d.join("homes/ann/Downloads/a.zip")).unwrap(), b"one");
+    assert_eq!(std::fs::read(d.join("homes/ann/Downloads/a (2).zip")).unwrap(), b"three");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_name_with_a_separator_or_dots_is_refused_even_when_the_frame_should_have_cleaned_it() {
+    let d = temp("names");
+    let e = env(&d);
+    for bad in ["../x", "a/b", "..", ".", "", ".hidden", "a\0b", "a\\b"] {
+        assert!(e.save_download("ann", bad, b"x").is_err(), "{bad:?}");
+    }
+    assert!(e.save_download("../ann", "a.txt", b"x").is_err(), "a person name is not a path");
+    assert!(!d.join("x").exists() && !d.join("homes/x").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn without_a_home_wired_the_machine_says_it_keeps_no_downloads() {
+    let d = temp("none");
+    let e = CoreFrameEnv::new(&d, Arc::new(Quiet));
+    assert!(e.save_download("ann", "a.txt", b"x").unwrap_err().contains("keeps no downloads"));
+    let _ = std::fs::remove_dir_all(&d);
+}

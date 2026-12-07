@@ -1,0 +1,28 @@
+[package]
+name = "iyakki-app-widgets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WIDGETS: a component test bench written on the UI SDK. Every shared widget and embedded view with realistic sample data and every reachable state, a checklist of manual steps per component (Works, Broken, Skip), a live event log, a Report issue form that saves one JSON and one Markdown file through a ReportPort, a Reports page and a Summary page. SDK only, ports with in-memory fakes."
+
+# Rule: the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. The reports and the marks go through `ReportPort` (the shell's is over the core's app data;
+# `MemReports` serves tests and the browser preview); nothing is sent anywhere.
+
+[lib]
+# cdylib: the wasm32 build (`--features tile`, src/guest.rs) is a WASM tile; on the host the crate is an ordinary library.
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+# only for the wasm32 build (the tile's door, the storage and the dock behind it)
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+serde_json = "1"
+
+[features]
+# The wasm32 export (src/guest.rs): the bench keeps its marks and reports in the tile's own store.
+tile = ["dep:iyakki-sdk-tile"]

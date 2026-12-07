@@ -1,0 +1,12 @@
+[package]
+name = "iyakki-settings-devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The shared Devices pane library of Settings (docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, 2.5): the one `DevicesPane` that Network, Display and Sound, Storage, Updates and Overview read their rows through, so the areas share one library and each makes its own instance. It reaches the machine only through six small port traits (network, private MAC address, display, sound, Bluetooth, device broker) with in-memory fakes, and the Bluetooth page (`bt`: `BluetoothPane` over the `BtPort` trait, the view model, an in-memory `FakeBluetooth`); `iyakki-apps` implements the ports over the core."
+
+# Rule (plan 2.5): only `iyakki-shared` (plain sound, microphone and softvol types) below it; the UI SDK and the panel contract are allowed but not needed yet.
+[dependencies]
+iyakki-shared = { path = "../iyakki-shared" }
+# The toolkit (keys, events, the text field, the screen-reader announcement): it depends on no `iyakki-*` crate, so it brings no hardware.
+iyakki-uikit = { path = "../iyakki-uikit" }

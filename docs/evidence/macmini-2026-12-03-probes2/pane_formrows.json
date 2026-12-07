@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:formrows",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Wi-Fi; Volume",
+    "frame not blank (1025 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T22:04:22",
+  "what": "clicked 'Form rows (switch, check, radio, slider, stepper)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

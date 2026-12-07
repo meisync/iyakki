@@ -1,0 +1,38 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Net%20scan
+text 12 43 12 9ea5b7ff bold NETWORK
+text 12 59.2 14 eaedf4ff bold eth0%20%20192.168.7.4%2F30%20%20%281%20addresses%29
+rrect 12 82.1 116 24 8 7ca4f6ff
+text 26.5 86.6 15 000000ff bold Scan%20again
+hit 12 82.1 116 24 20 button Scan%20again
+rrect 132 82.1 89.899994 24 8 1c1f28ff
+text 146.5 86.6 15 eaedf4ff bold Devices
+hit 132 82.1 89.899994 24 22 button Devices
+rrect 12 110.1 142.1 24 8 1c1f28ff
+text 26.500004 114.6 15 eaedf4ff bold Filter%3A%20All%203
+hit 12 110.1 142.1 24 27 button Filter%3A%20All%203
+rrect 158.1 110.1 133.4 24 8 1c1f28ff
+text 172.6 114.6 15 eaedf4ff bold Next%20network
+hit 158.1 110.1 133.4 24 23 button Next%20network
+rrect 12 138.1 142.1 24 8 1c1f28ff
+text 26.500004 142.6 15 eaedf4ff bold Type%20a%20target
+hit 12 138.1 142.1 24 24 button Type%20a%20target
+text 12 170.1 14 74d6a0ff regular Done%3A%203%20machine%28s%29%2C%203%20service%28s%29%20found
+rrect 12 197 336 48.45 8 2e3446ff
+hit 12 197 336 48.45 3008 item 192.168.7.6
+outline 12 197 336 48.45 8 1 7ca4f6a0
+text 69 203 14 eaedf4ff bold 192.168.7.6
+text 69 221.9 13 9ea5b7ff regular Ollama
+rrect 12 251.45 336 48.45 8 1f222bff
+hit 12 251.45 336 48.45 3009 item 192.168.7.7
+text 307.4 269.175 13 9ea5b7ff regular risk
+text 69 257.45 14 eaedf4ff bold 192.168.7.7
+text 69 276.35 13 9ea5b7ff regular Camera
+rrect 12 305.9 336 48.45 8 1f222bff
+hit 12 305.9 336 48.45 3010 item 192.168.7.8
+text 69 311.9 14 eaedf4ff bold 192.168.7.8
+text 69 330.8 13 9ea5b7ff regular Printer
+rrect 12 700.5 75.5 31.499998 8 1c1f28ff
+text 28 708.75 15 eaedf4ff bold Close
+hit 12 700.5 75.5 31.499998 10 button Close

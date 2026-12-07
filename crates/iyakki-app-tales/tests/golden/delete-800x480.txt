@@ -1,0 +1,49 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+text 20 38.95 13 74d6a0ff regular Saved%20%22The%20Moon%20Boat%22%20in%20the%20library.
+hit 20 38.95 760 24 13 button Dismiss%20message
+clip 20 64.5 760 395.5
+rrect 20 64.5 63.8 24 8 f0c068ff
+text 34.5 69 15 000000ff bold Read
+hit 20 64.5 63.8 24 4 button Read
+rrect 87.8 64.5 116 24 8 15171fff
+text 102.3 69 15 9ea5b7ff bold Save%20story
+hit 87.8 64.5 116 24 8 button Save%20story
+rrect 207.8 64.5 176.9 24 8 1c1f28ff
+text 222.3 69 15 eaedf4ff bold Add%20to%20favourites
+hit 207.8 64.5 176.9 24 9 button Add%20to%20favourites
+rrect 388.7 64.5 98.6 24 8 1c1f28ff
+text 403.2 69 15 eaedf4ff bold Make%20PDF
+hit 388.7 64.5 98.6 24 10 button Make%20PDF
+rrect 491.30002 64.5 133.4 24 8 ff8080ff
+text 505.80002 69 15 000000ff bold Delete%20story
+hit 491.30002 64.5 133.4 24 11 button Delete%20story
+rrect 628.7 64.5 107.299995 24 8 1c1f28ff
+text 643.2 69 15 eaedf4ff bold Change%20it
+hit 628.7 64.5 107.299995 24 430 button Change%20it
+rrect 20 92.5 142.1 24 8 1c1f28ff
+text 34.500004 97 15 eaedf4ff bold Make%20pictures
+hit 20 92.5 142.1 24 432 button Make%20pictures
+rrect 166.1 92.5 63.8 24 8 1c1f28ff
+text 180.6 97 15 eaedf4ff bold Back
+hit 166.1 92.5 63.8 24 12 button Back
+text 20 124.5 17 eaedf4ff bold The%20Moon%20Boat
+text 20 155.45 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 20 182.35 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 260 button Behind%20the%20dialog
+rrect 205 176.1 390 127.8 10 0c0e13ff
+text 217 188.1 20 eaedf4ff bold Delete%20this%20story%3F
+clip 217 221.1 366 37.8
+text 217 221.1 14 acb2c2ff regular %22The%20Moon%20Boat%22%20is%20deleted%20with%20its%20text.%20This
+text 217 240 14 acb2c2ff regular cannot%20be%20undone.
+endclip
+text 373.5 270.9 15 f0c068ff bold Cancel
+hit 354.6 264.9 90 27 261 button Cancel
+outline 354.6 264.9 90 27 8 2 f0c068ff
+rrect 450.6 264.9 132.4 27 8 ff8080ff
+text 464.6 270.9 15 000000ff bold Delete%20story
+hit 450.6 264.9 132.4 27 262 button Delete%20story

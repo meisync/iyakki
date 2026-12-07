@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The IYAKKI mobile client for Android (EXPERIMENTAL): a thin shell around the app's own page and the client page an IYAKKI computer
+     serves. No Google Play services, no library beside the platform. Plan: docs/development/MOBILE-CLIENT-PLAN.md.
+     Permissions: INTERNET (the connection to the person's own computers), ACCESS_NETWORK_STATE (is a VPN on), CAMERA (reading QR codes;
+     asked for when the person first opens the scanner), and for the phone's own radio: FOREGROUND_SERVICE with the media playback
+     kind (it plays with the screen off), WAKE_LOCK (the player keeps the processor awake while it plays), POST_NOTIFICATIONS (the
+     notification with Stop; asked for when the radio first plays). Nothing else: no storage, no location, no contacts, no microphone.
+     Files (a VPN profile) are picked and saved through the phone's own file dialogs, which need no permission. A kept OpenVPN profile can be
+     handed to the OpenVPN app the person has installed (a read grant for that one app and that one file; the app itself starts the tunnel). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.iyakki.mobile">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- which OpenVPN apps are installed (to offer "Open the OpenVPN app"): only these two packages are looked at, nothing else on the phone -->
+    <queries>
+        <package android:name="net.openvpn.openvpn" />
+        <package android:name="de.blinkt.openvpn" />
+    </queries>
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:hardwareAccelerated="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- hands the kept VPN profile to the OpenVPN app the person chose: not exported, one folder, read only, a grant for that one intent -->
+        <provider android:name=".ProfileProvider" android:authorities="org.iyakki.mobile.profiles" android:exported="false" android:grantUriPermissions="true" />
+        <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+    </application>
+</manifest>

@@ -1,0 +1,93 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+text 91.8 8.525 17 eaedf4ff bold Meeting%20notes
+hit 91.8 8 688.2 24 0 text Meeting%20notes
+clip 20 40 736 420
+rrect 20 40 98.6 24 8 1c1f28ff
+text 34.5 44.5 15 eaedf4ff bold Turn%20off
+hit 20 40 98.6 24 31 button Turn%20off
+rrect 122.6 40 168.2 24 8 1c1f28ff
+text 137.1 44.5 15 eaedf4ff bold Pin%20this%20version
+hit 122.6 40 168.2 24 32 button Pin%20this%20version
+rrect 294.8 40 168.2 24 8 1c1f28ff
+text 309.3 44.5 15 eaedf4ff bold Go%20back%20to%201.1.0
+hit 294.8 40 168.2 24 33 button Go%20back%20to%201.1.0
+rrect 467 40 133.4 24 8 1c1f28ff
+text 481.5 44.5 15 eaedf4ff bold Restore%20data
+hit 467 40 133.4 24 67 button Restore%20data
+rrect 604.4 40 81.2 24 8 ff8080ff
+text 618.9 44.5 15 000000ff bold Remove
+hit 604.4 40 81.2 24 8 button Remove
+rrect 20 68 81.2 24 8 1c1f28ff
+text 34.5 72.5 15 eaedf4ff bold Rename
+hit 20 68 81.2 24 51 button Rename
+rrect 105.2 68 63.8 24 8 1c1f28ff
+text 119.7 72.5 15 eaedf4ff bold Tags
+hit 105.2 68 63.8 24 52 button Tags
+rrect 173 68 72.5 24 8 1c1f28ff
+text 187.5 72.5 15 eaedf4ff bold Group
+hit 173 68 72.5 24 53 button Group
+rrect 249.5 68 150.79999 24 8 1c1f28ff
+text 264 72.5 15 eaedf4ff bold Check%20for%20news
+hit 249.5 68 150.79999 24 2 button Check%20for%20news
+text 20 100 13 74d6a0ff bold On
+text 35.08 100 13 acb2c2ff bold %20%20Up%20to%20date
+text 125.56 100 13 acb2c2ff bold %20%20Skills%20%C2%B7%201.2.0
+text 20 123.55 14 eaedf4ff regular Minutes%20and%20action%20lists
+text 20 158.45001 12 7ca4f6ff bold DETAILS
+text 20 176.65001 14 acb2c2ff regular Type%3A%20Skills
+text 20 195.55 14 acb2c2ff regular Version%3A%201.2.0
+text 20 214.45 14 acb2c2ff regular Kept%20for%20going%20back%3A%201.1.0
+text 20 233.34999 14 acb2c2ff regular Publisher%3A%20Notes%20Co
+text 20 252.24998 14 acb2c2ff regular Installed%20for%3A%20you
+text 20 271.14996 14 acb2c2ff regular Size%3A%2012%20KB
+text 20 300.05 12 7ca4f6ff bold COPIES%20OF%20ITS%20DATA
+text 20 318.25 14 acb2c2ff regular pre-update-1.1.0-200%3A%205%20files%2C%204%20KB
+text 20 337.15 14 acb2c2ff regular pre-update-1.0.0-100%3A%203%20files%2C%202%20KB
+text 20 366.05 12 7ca4f6ff bold YOURS
+text 20 384.25 14 acb2c2ff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you
+text 20 403.15 14 acb2c2ff regular see%20them.
+text 20 432.05 12 7ca4f6ff bold YOUR%20RATING
+rrect 20 450.25 81.2 24 8 1c1f28ff
+text 34.5 454.75 15 eaedf4ff bold 1%20star
+rrect 105.2 450.25 89.899994 24 8 1c1f28ff
+text 119.7 454.75 15 eaedf4ff bold 2%20stars
+rrect 199.09999 450.25 89.899994 24 8 1c1f28ff
+text 213.59999 454.75 15 eaedf4ff bold 3%20stars
+rrect 293 450.25 89.899994 24 8 1c1f28ff
+text 307.5 454.75 15 eaedf4ff bold 4%20stars
+rrect 386.9 450.25 89.899994 24 8 1c1f28ff
+text 401.4 454.75 15 eaedf4ff bold 5%20stars
+rrect 480.8 450.25 89.899994 24 8 1c1f28ff
+text 495.3 454.75 15 eaedf4ff bold Comment
+text 20 480.25 13 acb2c2ff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip
+rrect 765 40 6 420 3 15171fff
+rrect 765 40 6 380.33636 3 acb2c2ff
+hit 756 40 24 420 120 button Scroll%20bar
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 140 button Behind%20the%20dialog
+rrect 205 79.350006 390 321.3 10 0c0e13ff
+text 217 91.350006 20 eaedf4ff bold Remove%20Meeting%20notes%3F
+clip 217 124.350006 366 132.3
+text 217 124.350006 14 acb2c2ff regular Remove%20Meeting%20notes%3F
+text 217 143.25 14 acb2c2ff regular ~
+text 217 162.15001 14 acb2c2ff regular -%20its%20files%20%28meeting-notes%29
+text 217 181.05 14 acb2c2ff regular -%20its%20entry%20in%20the%20installed%20list
+text 217 199.95001 14 acb2c2ff regular ~
+text 217 218.85 14 acb2c2ff regular Its%20data%20is%20kept%20unless%20you%20choose%20to%20delete
+text 217 237.75 14 acb2c2ff regular it%3A%20meeting-notes-data%20%284%20KB%29.
+endclip
+text 373.9 367.65002 15 7ca4f6ff bold Cancel
+hit 217 361.65002 366 27 141 button Cancel
+text 286.9 334.65002 15 7ca4f6ff bold Remove%20and%20delete%20its%20data
+hit 217 328.65002 366 27 142 button Remove%20and%20delete%20its%20data
+text 308.65 301.65002 15 7ca4f6ff bold Remove%2C%20keep%20its%20data
+hit 217 295.65002 366 27 143 button Remove%2C%20keep%20its%20data
+rrect 217 262.65002 366 27 8 7ca4f6ff
+text 308.65 268.65002 15 000000ff bold Export%20its%20data%20first
+hit 217 262.65002 366 27 144 button Export%20its%20data%20first
+outline 217 262.65002 366 27 8 2 7ca4f6ff

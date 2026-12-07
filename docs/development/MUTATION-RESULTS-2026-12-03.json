@@ -1,0 +1,1421 @@
+{
+  "tool": "dist/autotest/mutate.py",
+  "date": "2026-12-03",
+  "seed": 1,
+  "per_target": 20,
+  "cargo": "mcargo",
+  "worktree_name": "agent-aea1450b813c8a5ec",
+  "targets": [
+    {
+      "file": "crates/iyakki-ui-sdk/src/treeview.rs",
+      "filter": "treeview",
+      "crate": "iyakki-ui-sdk",
+      "candidates": 181,
+      "baseline": "survived",
+      "mutants": [
+        {
+          "id": "L193-delete-stmt-0",
+          "line": 193,
+          "op": "delete-stmt",
+          "before": "        self.open.insert(id.to_string());",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L463-delete-stmt-0",
+          "line": 463,
+          "op": "delete-stmt",
+          "before": "                self.pick.toggle(&r.id);",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L252-str-first-76",
+          "line": 252,
+          "op": "str-first",
+          "before": "                        out.push(Row { id: more_id.clone(), label: format!(\"More ({hidden})\"), detail: String::new(), depth: depth + 1, branch: Some(more_open), parent: n.id.clone(), more: true });",
+          "after": "                        out.push(Row { id: more_id.clone(), label: format!(\"Xore ({hidden})\"), detail: String::new(), depth: depth + 1, branch: Some(more_open), parent: n.id.clone(), more: true });",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L145-num-minus1-4",
+          "line": 145,
+          "op": "num-minus1",
+          "before": "    1 + if depth < MAX_DEPTH { n.children.iter().map(|c| count(c, depth + 1)).sum() } else { 0 }",
+          "after": "    0 + if depth < MAX_DEPTH { n.children.iter().map(|c| count(c, depth + 1)).sum() } else { 0 }",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L325-delete-stmt-0",
+          "line": 325,
+          "op": "delete-stmt",
+          "before": "            ids.insert(n.id.clone());",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L77-delete-stmt-0",
+          "line": 77,
+          "op": "delete-stmt",
+          "before": "        self.pinned = true;",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L145-num-plus1-4",
+          "line": 145,
+          "op": "num-plus1",
+          "before": "    1 + if depth < MAX_DEPTH { n.children.iter().map(|c| count(c, depth + 1)).sum() } else { 0 }",
+          "after": "    2 + if depth < MAX_DEPTH { n.children.iter().map(|c| count(c, depth + 1)).sum() } else { 0 }",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L411-delete-stmt-0",
+          "line": 411,
+          "op": "delete-stmt",
+          "before": "                    self.pick.clamp(n);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.9
+        },
+        {
+          "id": "L168-delete-stmt-0",
+          "line": 168,
+          "op": "delete-stmt",
+          "before": "                n.children.iter().for_each(|c| walk(c, ids, d + 1));",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L216-delete-stmt-0",
+          "line": 216,
+          "op": "delete-stmt",
+          "before": "        self.open = open;",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L402-delete-stmt-0",
+          "line": 402,
+          "op": "delete-stmt",
+          "before": "                            self.flip(&x.id);",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L185-num-plus1-43",
+          "line": 185,
+          "op": "num-plus1",
+          "before": "        self.roots.iter().map(|r| count(r, 0)).sum()",
+          "after": "        self.roots.iter().map(|r| count(r, 1)).sum()",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "treeview_tests::the_count_and_the_filter_stop_at_the_depth_guard"
+          ],
+          "seconds": 10.0
+        },
+        {
+          "id": "L252-num-minus1-133",
+          "line": 252,
+          "op": "num-minus1",
+          "before": "                        out.push(Row { id: more_id.clone(), label: format!(\"More ({hidden})\"), detail: String::new(), depth: depth + 1, branch: Some(more_open), parent: n.id.clone(), more: true });",
+          "after": "                        out.push(Row { id: more_id.clone(), label: format!(\"More ({hidden})\"), detail: String::new(), depth: depth + 0, branch: Some(more_open), parent: n.id.clone(), more: true });",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L181-delete-stmt-0",
+          "line": 181,
+          "op": "delete-stmt",
+          "before": "        self.in_use = id.map(str::to_string);",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L141-num-minus1-88",
+          "line": 141,
+          "op": "num-minus1",
+          "before": "    own || (depth < MAX_DEPTH && n.children.iter().any(|c| any_match(c, filter, depth + 1, name_only)))",
+          "after": "    own || (depth < MAX_DEPTH && n.children.iter().any(|c| any_match(c, filter, depth + 0, name_only)))",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "treeview_tests::the_count_and_the_filter_stop_at_the_depth_guard"
+          ],
+          "seconds": 10.2
+        },
+        {
+          "id": "L438-eq-to-ne-28",
+          "line": 438,
+          "op": "eq-to-ne",
+          "before": "                if r.branch == Some(true) && self.pick.filter().is_empty() {",
+          "after": "                if r.branch != Some(true) && self.pick.filter().is_empty() {",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L71-delete-stmt-0",
+          "line": 71,
+          "op": "delete-stmt",
+          "before": "        self.keywords = words.into();",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "treeview_tests::by_default_the_filter_reads_the_keywords_a_row_does_not_draw"
+          ],
+          "seconds": 10.6
+        },
+        {
+          "id": "L312-num-plus1-67",
+          "line": 312,
+          "op": "num-plus1",
+          "before": "                n.children.iter().for_each(|c| walk(c, p, out, d + 1));",
+          "after": "                n.children.iter().for_each(|c| walk(c, p, out, d + 2));",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "treeview_tests::a_chosen_row_two_dozen_levels_down_is_in_the_selection"
+          ],
+          "seconds": 10.1
+        },
+        {
+          "id": "L478-delete-stmt-0",
+          "line": 478,
+          "op": "delete-stmt",
+          "before": "            widgets::panel(c, th, m, area);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.2
+        },
+        {
+          "id": "L145-lt-to-ge-17",
+          "line": 145,
+          "op": "lt-to-ge",
+          "before": "    1 + if depth < MAX_DEPTH { n.children.iter().map(|c| count(c, depth + 1)).sum() } else { 0 }",
+          "after": "    1 + if depth >= MAX_DEPTH { n.children.iter().map(|c| count(c, depth + 1)).sum() } else { 0 }",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        }
+      ],
+      "summary": {
+        "run": 20,
+        "caught": 18,
+        "survived": 2,
+        "unbuildable": 0,
+        "timeout": 0,
+        "error": 0,
+        "catch_rate": 0.9,
+        "previous_catch_rate": 0.7
+      }
+    },
+    {
+      "file": "crates/iyakki-ui-sdk/src/modelpickercfg.rs",
+      "filter": "modelpickercfg",
+      "crate": "iyakki-ui-sdk",
+      "candidates": 66,
+      "baseline": "survived",
+      "mutants": [
+        {
+          "id": "L186-delete-stmt-0",
+          "line": 186,
+          "op": "delete-stmt",
+          "before": "        self.reason = why.into();",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L194-str-first-20",
+          "line": 194,
+          "op": "str-first",
+          "before": "            title: \"Choose the model for the next message\".into(),",
+          "after": "            title: \"Xhoose the model for the next message\".into(),",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L248-delete-stmt-0",
+          "line": 248,
+          "op": "delete-stmt",
+          "before": "        self.extra.push(row);",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L169-str-first-40",
+          "line": 169,
+          "op": "str-first",
+          "before": "        SmartAgent::new(\"claude-code\", \"Claude Code\")",
+          "after": "        SmartAgent::new(\"claude-code\", \"Xlaude Code\")",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L332-eq-to-ne-42",
+          "line": 332,
+          "op": "eq-to-ne",
+          "before": "    if cfg.hidden_groups.iter().any(|h| h == name) {",
+          "after": "    if cfg.hidden_groups.iter().any(|h| h != name) {",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L169-str-first-25",
+          "line": 169,
+          "op": "str-first",
+          "before": "        SmartAgent::new(\"claude-code\", \"Claude Code\")",
+          "after": "        SmartAgent::new(\"Xlaude-code\", \"Claude Code\")",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L77-delete-stmt-0",
+          "line": 77,
+          "op": "delete-stmt",
+          "before": "        self.reason = why.into();",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::an_extra_row_is_grouped_and_a_disabled_one_keeps_its_reason"
+          ],
+          "seconds": 12.2
+        },
+        {
+          "id": "L322-str-first-63",
+          "line": 322,
+          "op": "str-first",
+          "before": "    format!(\"sec/{}\", k.heading().to_lowercase().replace(' ', \"-\"))",
+          "after": "    format!(\"sec/{}\", k.heading().to_lowercase().replace(' ', \"X\"))",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::every_section_heading_and_section_id_is_exact"
+          ],
+          "seconds": 9.0
+        },
+        {
+          "id": "L336-bool-flip-15",
+          "line": 336,
+          "op": "bool-flip",
+          "before": "        return false;",
+          "after": "        return true;",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::a_hidden_group_is_not_offered_and_the_keyless_group_only_when_keyless_is_off"
+          ],
+          "seconds": 8.9
+        },
+        {
+          "id": "L37-str-first-29",
+          "line": 37,
+          "op": "str-first",
+          "before": "            Kind::Skills => \"Skills\",",
+          "after": "            Kind::Skills => \"Xkills\",",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::every_section_heading_and_section_id_is_exact"
+          ],
+          "seconds": 8.9
+        },
+        {
+          "id": "L305-eq-to-ne-50",
+          "line": 305,
+          "op": "eq-to-ne",
+          "before": "        for o in overrides.iter().filter(|o| o.id == ch.id) {",
+          "after": "        for o in overrides.iter().filter(|o| o.id != ch.id) {",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L36-str-first-28",
+          "line": 36,
+          "op": "str-first",
+          "before": "            Kind::Roles => \"Roles\",",
+          "after": "            Kind::Roles => \"Xoles\",",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::every_section_heading_and_section_id_is_exact"
+          ],
+          "seconds": 8.9
+        },
+        {
+          "id": "L185-delete-stmt-0",
+          "line": 185,
+          "op": "delete-stmt",
+          "before": "        self.enabled = false;",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L76-delete-stmt-0",
+          "line": 76,
+          "op": "delete-stmt",
+          "before": "        self.enabled = false;",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::an_extra_row_is_grouped_and_a_disabled_one_keeps_its_reason"
+          ],
+          "seconds": 9.0
+        },
+        {
+          "id": "L34-str-first-29",
+          "line": 34,
+          "op": "str-first",
+          "before": "            Kind::Agents => \"Smart agents\",",
+          "after": "            Kind::Agents => \"Xmart agents\",",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L35-str-first-29",
+          "line": 35,
+          "op": "str-first",
+          "before": "            Kind::Models => \"Models\",",
+          "after": "            Kind::Models => \"Xodels\",",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L209-bool-flip-23",
+          "line": 209,
+          "op": "bool-flip",
+          "before": "            router_on: false,",
+          "after": "            router_on: true,",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::the_defaults_are_off_and_the_search_hint_builder_sets_the_hint"
+          ],
+          "seconds": 9.1
+        },
+        {
+          "id": "L223-delete-stmt-0",
+          "line": 223,
+          "op": "delete-stmt",
+          "before": "        self.search_hint = hint.into();",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::the_defaults_are_off_and_the_search_hint_builder_sets_the_hint"
+          ],
+          "seconds": 9.8
+        },
+        {
+          "id": "L70-delete-stmt-0",
+          "line": 70,
+          "op": "delete-stmt",
+          "before": "        self.group = name.into();",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::an_extra_row_is_grouped_and_a_disabled_one_keeps_its_reason"
+          ],
+          "seconds": 9.1
+        },
+        {
+          "id": "L336-delete-return-0",
+          "line": 336,
+          "op": "delete-return",
+          "before": "        return false;",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modelpickercfg_tests::a_hidden_group_is_not_offered_and_the_keyless_group_only_when_keyless_is_off"
+          ],
+          "seconds": 9.7
+        }
+      ],
+      "summary": {
+        "run": 20,
+        "caught": 20,
+        "survived": 0,
+        "unbuildable": 0,
+        "timeout": 0,
+        "error": 0,
+        "catch_rate": 1.0,
+        "previous_catch_rate": 0.5
+      }
+    },
+    {
+      "file": "crates/iyakki-ui-sdk/src/modeltree.rs",
+      "filter": "modeltree",
+      "crate": "iyakki-ui-sdk",
+      "candidates": 73,
+      "baseline": "survived",
+      "mutants": [
+        {
+          "id": "L98-eq-to-ne-76",
+          "line": 98,
+          "op": "eq-to-ne",
+          "before": "        roots.push(Node::leaf(DEFAULT_ROW, default_label).with_detail(if at == 0 { \"in use\" } else { \"\" }));",
+          "after": "        roots.push(Node::leaf(DEFAULT_ROW, default_label).with_detail(if at != 0 { \"in use\" } else { \"\" }));",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_default_row_says_in_use_only_when_it_is_the_one_in_use"
+          ],
+          "seconds": 9.0
+        },
+        {
+          "id": "L66-str-first-44",
+          "line": 66,
+          "op": "str-first",
+          "before": "        let parts: Vec<&str> = label.split(\" \\u{b7} \").map(str::trim).collect();",
+          "after": "        let parts: Vec<&str> = label.split(\"X\\u{b7} \").map(str::trim).collect();",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_sign_in_group_is_headed_and_a_label_is_split_into_provider_and_name"
+          ],
+          "seconds": 10.3
+        },
+        {
+          "id": "L76-num-minus1-60",
+          "line": 76,
+          "op": "num-minus1",
+          "before": "        let needs_sign_in = ch.sign_in || parts.iter().skip(2).any(|p| p.eq_ignore_ascii_case(\"sign in first\"));",
+          "after": "        let needs_sign_in = ch.sign_in || parts.iter().skip(1).any(|p| p.eq_ignore_ascii_case(\"sign in first\"));",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.4
+        },
+        {
+          "id": "L40-eq-to-ne-46",
+          "line": 40,
+          "op": "eq-to-ne",
+          "before": "    format!(\"{name} \\u{b7} {n} model{}\", if n == 1 { \"\" } else { \"s\" })",
+          "after": "    format!(\"{name} \\u{b7} {n} model{}\", if n != 1 { \"\" } else { \"s\" })",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L10-str-first-65",
+          "line": 10,
+          "op": "str-first",
+          "before": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "after": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"Xlaude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_vendor_chips_and_their_filter_words_are_exactly_these"
+          ],
+          "seconds": 10.9
+        },
+        {
+          "id": "L24-num-plus1-19",
+          "line": 24,
+          "op": "num-plus1",
+          "before": "    if c.context > 0 {",
+          "after": "    if c.context > 1 {",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 11.1
+        },
+        {
+          "id": "L10-str-first-42",
+          "line": 10,
+          "op": "str-first",
+          "before": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "after": "pub const VENDORS: [(&str, &str); 5] = [(\"Xll\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_vendor_chips_and_their_filter_words_are_exactly_these"
+          ],
+          "seconds": 8.7
+        },
+        {
+          "id": "L105-str-first-37",
+          "line": 105,
+          "op": "str-first",
+          "before": "        let heading = group_heading(\"Sign in first\", signin.len());",
+          "after": "        let heading = group_heading(\"Xign in first\", signin.len());",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_sign_in_group_is_headed_and_a_label_is_split_into_provider_and_name"
+          ],
+          "seconds": 8.9
+        },
+        {
+          "id": "L10-str-first-124",
+          "line": 10,
+          "op": "str-first",
+          "before": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "after": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"Xocal\")];",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_vendor_chips_and_their_filter_words_are_exactly_these"
+          ],
+          "seconds": 9.0
+        },
+        {
+          "id": "L85-delete-stmt-0",
+          "line": 85,
+          "op": "delete-stmt",
+          "before": "                order.push(provider.clone());",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L106-str-first-58",
+          "line": 106,
+          "op": "str-first",
+          "before": "        roots.push(Node { children: signin, ..Node::leaf(\"g/signin\", &heading) });",
+          "after": "        roots.push(Node { children: signin, ..Node::leaf(\"X/signin\", &heading) });",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L102-str-first-65",
+          "line": 102,
+          "op": "str-first",
+          "before": "        roots.push(Node { children: kids, ..Node::leaf(&format!(\"g/{name}\"), &heading) });",
+          "after": "        roots.push(Node { children: kids, ..Node::leaf(&format!(\"X/{name}\"), &heading) });",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L31-delete-stmt-0",
+          "line": 31,
+          "op": "delete-stmt",
+          "before": "        s.push_str(\" \\u{b7} Sign in first\");",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::a_typed_sign_in_choice_says_sign_in_first_in_its_label"
+          ],
+          "seconds": 9.0
+        },
+        {
+          "id": "L25-num-minus1-63",
+          "line": 25,
+          "op": "num-minus1",
+          "before": "        s.push_str(&format!(\" \\u{b7} {}k context\", c.context / 1000));",
+          "after": "        s.push_str(&format!(\" \\u{b7} {}k context\", c.context / 999));",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::a_typed_context_is_shown_in_whole_thousands"
+          ],
+          "seconds": 8.9
+        },
+        {
+          "id": "L106-delete-stmt-0",
+          "line": 106,
+          "op": "delete-stmt",
+          "before": "        roots.push(Node { children: signin, ..Node::leaf(\"g/signin\", &heading) });",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L25-str-first-29",
+          "line": 25,
+          "op": "str-first",
+          "before": "        s.push_str(&format!(\" \\u{b7} {}k context\", c.context / 1000));",
+          "after": "        s.push_str(&format!(\"X\\u{b7} {}k context\", c.context / 1000));",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L28-str-first-29",
+          "line": 28,
+          "op": "str-first",
+          "before": "        s.push_str(&format!(\" \\u{b7} {}\", c.cost));",
+          "after": "        s.push_str(&format!(\"X\\u{b7} {}\", c.cost));",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L10-str-first-77",
+          "line": 10,
+          "op": "str-first",
+          "before": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "after": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"XPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "modeltree_tests::the_vendor_chips_and_their_filter_words_are_exactly_these"
+          ],
+          "seconds": 9.0
+        },
+        {
+          "id": "L10-str-first-55",
+          "line": 10,
+          "op": "str-first",
+          "before": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Claude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "after": "pub const VENDORS: [(&str, &str); 5] = [(\"All\", \"\"), (\"Xlaude\", \"claude\"), (\"GPT\", \"gpt\"), (\"Gemini\", \"gemini\"), (\"Local\", \"local\")];",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L48-bool-flip-53",
+          "line": 48,
+          "op": "bool-flip",
+          "before": "    model_nodes_named(choices, at, \"Settings model\", true)",
+          "after": "    model_nodes_named(choices, at, \"Settings model\", false)",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        }
+      ],
+      "summary": {
+        "run": 20,
+        "caught": 18,
+        "survived": 2,
+        "unbuildable": 0,
+        "timeout": 0,
+        "error": 0,
+        "catch_rate": 0.9,
+        "previous_catch_rate": 0.45
+      }
+    },
+    {
+      "file": "crates/iyakki-ui-sdk/src/widgets.rs",
+      "filter": "check",
+      "crate": "iyakki-ui-sdk",
+      "candidates": 205,
+      "baseline": "survived",
+      "mutants": [
+        {
+          "id": "L40-num-plus1-15",
+          "line": 40,
+          "op": "num-plus1",
+          "before": "        return 0;",
+          "after": "        return 1;",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.9
+        },
+        {
+          "id": "L475-num-minus1-46",
+          "line": 475,
+          "op": "num-minus1",
+          "before": "    c.rect(area, [ink[0] / 2, ink[1] / 2, ink[2] / 2, DROP_SCRIM_ALPHA]);",
+          "after": "    c.rect(area, [ink[0] / 2, ink[1] / 2, ink[1] / 2, DROP_SCRIM_ALPHA]);",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.6
+        },
+        {
+          "id": "L123-num-plus1-85",
+          "line": 123,
+          "op": "num-plus1",
+          "before": "        c.outline(r, rad, m.line(Line::Hair), [th.accent[0], th.accent[1], th.accent[2], EDGE_ALPHA]);",
+          "after": "        c.outline(r, rad, m.line(Line::Hair), [th.accent[0], th.accent[1], th.accent[3], EDGE_ALPHA]);",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.7
+        },
+        {
+          "id": "L455-num-minus1-26",
+          "line": 455,
+          "op": "num-minus1",
+          "before": "    if (i / hues.len()) % 2 == 0 {",
+          "after": "    if (i / hues.len()) % 1 == 0 {",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.0
+        },
+        {
+          "id": "L123-num-minus1-71",
+          "line": 123,
+          "op": "num-minus1",
+          "before": "        c.outline(r, rad, m.line(Line::Hair), [th.accent[0], th.accent[1], th.accent[2], EDGE_ALPHA]);",
+          "after": "        c.outline(r, rad, m.line(Line::Hair), [th.accent[0], th.accent[0], th.accent[2], EDGE_ALPHA]);",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.0
+        },
+        {
+          "id": "L459-num-plus1-70",
+          "line": 459,
+          "op": "num-plus1",
+          "before": "        [mix(base[0], th.text[0]), mix(base[1], th.text[1]), mix(base[2], th.text[2]), base[3]]",
+          "after": "        [mix(base[0], th.text[0]), mix(base[1], th.text[1]), mix(base[3], th.text[2]), base[3]]",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 8.9
+        },
+        {
+          "id": "L168-eq-to-ne-54",
+          "line": 168,
+          "op": "eq-to-ne",
+          "before": "        Some(ButtonVariant::Filled) if m.skin.primary == ButtonStyle::Pill => ButtonStyle::Pill,",
+          "after": "        Some(ButtonVariant::Filled) if m.skin.primary != ButtonStyle::Pill => ButtonStyle::Pill,",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.0
+        },
+        {
+          "id": "L434-lt-to-ge-25",
+          "line": 434,
+          "op": "lt-to-ge",
+          "before": "        if cell.bottom() > r.bottom() {",
+          "after": "        if cell.bottom() <= r.bottom() {",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.0
+        },
+        {
+          "id": "L445-delete-stmt-0",
+          "line": 445,
+          "op": "delete-stmt",
+          "before": "        used = used.max(cell.bottom() - r.y);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.1
+        },
+        {
+          "id": "L273-delete-stmt-0",
+          "line": 273,
+          "op": "delete-stmt",
+          "before": "        button_with(c, th, m, Rect::new(x, y, w, h), b);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.0
+        },
+        {
+          "id": "L444-str-first-66",
+          "line": 444,
+          "op": "str-first",
+          "before": "        c.hit(cell, Hit { action: base + i as u32, name: format!(\"Wallpaper {}\", id.name()), role: Role::Button, ..Default::default() });",
+          "after": "        c.hit(cell, Hit { action: base + i as u32, name: format!(\"Xallpaper {}\", id.name()), role: Role::Button, ..Default::default() });",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.0
+        },
+        {
+          "id": "L69-delete-stmt-0",
+          "line": 69,
+          "op": "delete-stmt",
+          "before": "        c.rrect(r, rad, [ink[0], ink[1], ink[2], veil(base)]);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.1
+        },
+        {
+          "id": "L123-num-plus1-57",
+          "line": 123,
+          "op": "num-plus1",
+          "before": "        c.outline(r, rad, m.line(Line::Hair), [th.accent[0], th.accent[1], th.accent[2], EDGE_ALPHA]);",
+          "after": "        c.outline(r, rad, m.line(Line::Hair), [th.accent[1], th.accent[1], th.accent[2], EDGE_ALPHA]);",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.5
+        },
+        {
+          "id": "L455-num-plus1-31",
+          "line": 455,
+          "op": "num-plus1",
+          "before": "    if (i / hues.len()) % 2 == 0 {",
+          "after": "    if (i / hues.len()) % 2 == 1 {",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.3
+        },
+        {
+          "id": "L475-num-plus1-51",
+          "line": 475,
+          "op": "num-plus1",
+          "before": "    c.rect(area, [ink[0] / 2, ink[1] / 2, ink[2] / 2, DROP_SCRIM_ALPHA]);",
+          "after": "    c.rect(area, [ink[0] / 2, ink[1] / 2, ink[2] / 3, DROP_SCRIM_ALPHA]);",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.3
+        },
+        {
+          "id": "L43-eq-to-ne-79",
+          "line": 43,
+          "op": "eq-to-ne",
+          "before": "    let (hover, pressed) = (m.pointer.hover == Some(action), m.pointer.pressed == Some(action));",
+          "after": "    let (hover, pressed) = (m.pointer.hover == Some(action), m.pointer.pressed != Some(action));",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L69-num-minus1-45",
+          "line": 69,
+          "op": "num-minus1",
+          "before": "        c.rrect(r, rad, [ink[0], ink[1], ink[2], veil(base)]);",
+          "after": "        c.rrect(r, rad, [ink[0], ink[1], ink[1], veil(base)]);",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 10.4
+        },
+        {
+          "id": "L43-eq-to-ne-44",
+          "line": 43,
+          "op": "eq-to-ne",
+          "before": "    let (hover, pressed) = (m.pointer.hover == Some(action), m.pointer.pressed == Some(action));",
+          "after": "    let (hover, pressed) = (m.pointer.hover != Some(action), m.pointer.pressed == Some(action));",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L156-bool-flip-96",
+          "line": 156,
+          "op": "bool-flip",
+          "before": "        ButtonSpec { label, action, primary, danger: false, enabled: true, key_hint: None, hit: true, variant: None }",
+          "after": "        ButtonSpec { label, action, primary, danger: false, enabled: true, key_hint: None, hit: false, variant: None }",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 8.9
+        },
+        {
+          "id": "L411-lt-to-ge-58",
+          "line": 411,
+          "op": "lt-to-ge",
+          "before": "        while c.measure(size, &shown, TextStyle::Regular) > max_w - m.gap(Space::Sm) && shown.chars().count() > 1 {",
+          "after": "        while c.measure(size, &shown, TextStyle::Regular) <= max_w - m.gap(Space::Sm) && shown.chars().count() > 1 {",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 9.1
+        }
+      ],
+      "summary": {
+        "run": 20,
+        "caught": 2,
+        "survived": 18,
+        "unbuildable": 0,
+        "timeout": 0,
+        "error": 0,
+        "catch_rate": 0.1,
+        "previous_catch_rate": 0.1
+      }
+    },
+    {
+      "file": "crates/iyakki-shared/src/quotes.rs",
+      "filter": "quote",
+      "crate": "iyakki-shared",
+      "candidates": 105,
+      "baseline": "survived",
+      "mutants": [
+        {
+          "id": "L106-delete-stmt-0",
+          "line": 106,
+          "op": "delete-stmt",
+          "before": "        p.widgets = on;",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_widget_switch_is_written_on_and_off"
+          ],
+          "seconds": 13.3
+        },
+        {
+          "id": "L38-str-first-5",
+          "line": 38,
+          "op": "str-first",
+          "before": "    \"The stock bar asks Finnhub (finnhub.io, a service outside this computer) for the price of each symbol on your watch list. Only the symbols and your own Finnhub key are sent; nothing else about you or this computer. Finnhub's terms apply to your key: its plans are for personal use. Quotes can be late or wrong; they are not advice. You can take this yes back at any time.\".into()",
+          "after": "    \"Xhe stock bar asks Finnhub (finnhub.io, a service outside this computer) for the price of each symbol on your watch list. Only the symbols and your own Finnhub key are sent; nothing else about you or this computer. Finnhub's terms apply to your key: its plans are for personal use. Quotes can be late or wrong; they are not advice. You can take this yes back at any time.\".into()",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 17.3
+        },
+        {
+          "id": "L28-num-minus1-30",
+          "line": 28,
+          "op": "num-minus1",
+          "before": "pub const BACKOFF_SECS: u64 = 300;",
+          "after": "pub const BACKOFF_SECS: u64 = 299;",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_published_limits_and_default_symbols_are_pinned"
+          ],
+          "seconds": 15.1
+        },
+        {
+          "id": "L316-delete-stmt-0",
+          "line": 316,
+          "op": "delete-stmt",
+          "before": "        self.updated = Some(now);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_messages_and_the_time_of_a_good_round_are_exact"
+          ],
+          "seconds": 15.6
+        },
+        {
+          "id": "L28-num-plus1-30",
+          "line": 28,
+          "op": "num-plus1",
+          "before": "pub const BACKOFF_SECS: u64 = 300;",
+          "after": "pub const BACKOFF_SECS: u64 = 301;",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_published_limits_and_default_symbols_are_pinned"
+          ],
+          "seconds": 15.4
+        },
+        {
+          "id": "L289-bool-flip-19",
+          "line": 289,
+          "op": "bool-flip",
+          "before": "            return false;",
+          "after": "            return true;",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L34-str-first-57",
+          "line": 34,
+          "op": "str-first",
+          "before": "pub const DEFAULT_SYMBOLS: [&str; 5] = [\"AAPL\", \"MSFT\", \"NVDA\", \"GOOGL\", \"AMZN\"];",
+          "after": "pub const DEFAULT_SYMBOLS: [&str; 5] = [\"AAPL\", \"MSFT\", \"XVDA\", \"GOOGL\", \"AMZN\"];",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_published_limits_and_default_symbols_are_pinned"
+          ],
+          "seconds": 12.9
+        },
+        {
+          "id": "L194-str-first-40",
+          "line": 194,
+          "op": "str-first",
+          "before": "            FetchError::RateLimited => \"Finnhub says too many requests; waiting a few minutes before asking again\".into(),",
+          "after": "            FetchError::RateLimited => \"Xinnhub says too many requests; waiting a few minutes before asking again\".into(),",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_messages_and_the_time_of_a_good_round_are_exact"
+          ],
+          "seconds": 13.0
+        },
+        {
+          "id": "L23-num-plus1-31",
+          "line": 23,
+          "op": "num-plus1",
+          "before": "pub const MAX_SYMBOLS: usize = 10;",
+          "after": "pub const MAX_SYMBOLS: usize = 11;",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_published_limits_and_default_symbols_are_pinned",
+            "quotes::tests::the_messages_and_the_time_of_a_good_round_are_exact"
+          ],
+          "seconds": 13.0
+        },
+        {
+          "id": "L99-str-first-105",
+          "line": 99,
+          "op": "str-first",
+          "before": "    std::fs::write(&tmp, serde_json::to_vec_pretty(&c).map_err(|e| e.to_string())?).map_err(|e| format!(\"cannot save the widget settings: {e}\"))?;",
+          "after": "    std::fs::write(&tmp, serde_json::to_vec_pretty(&c).map_err(|e| e.to_string())?).map_err(|e| format!(\"Xannot save the widget settings: {e}\"))?;",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_messages_and_the_time_of_a_good_round_are_exact"
+          ],
+          "seconds": 13.0
+        },
+        {
+          "id": "L96-delete-stmt-0",
+          "line": 96,
+          "op": "delete-stmt",
+          "before": "    p.symbols.truncate(MAX_SYMBOLS);",
+          "after": "",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 13.1
+        },
+        {
+          "id": "L293-bool-flip-24",
+          "line": 293,
+          "op": "bool-flip",
+          "before": "            _ => return false,",
+          "after": "            _ => return true,",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L100-str-first-63",
+          "line": 100,
+          "op": "str-first",
+          "before": "    std::fs::rename(&tmp, dir.join(FILE)).map_err(|e| format!(\"cannot save the widget settings: {e}\"))?;",
+          "after": "    std::fs::rename(&tmp, dir.join(FILE)).map_err(|e| format!(\"Xannot save the widget settings: {e}\"))?;",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 15.1
+        },
+        {
+          "id": "L147-delete-stmt-0",
+          "line": 147,
+          "op": "delete-stmt",
+          "before": "            out.push(s);",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L279-num-plus1-103",
+          "line": 279,
+          "op": "num-plus1",
+          "before": "        let gap = if self.fails == 0 { MIN_REFRESH_SECS } else { (BACKOFF_SECS << (self.fails - 1).min(8)).min(BACKOFF_MAX_SECS) };",
+          "after": "        let gap = if self.fails == 0 { MIN_REFRESH_SECS } else { (BACKOFF_SECS << (self.fails - 1).min(9)).min(BACKOFF_MAX_SECS) };",
+          "previous_status": "survived",
+          "status": "survived",
+          "failed_tests": [],
+          "seconds": 15.0
+        },
+        {
+          "id": "L296-num-plus1-28",
+          "line": 296,
+          "op": "num-plus1",
+          "before": "        if self.wait(now) > 0 {",
+          "after": "        if self.wait(now) > 1 {",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L151-str-first-28",
+          "line": 151,
+          "op": "str-first",
+          "before": "        return Err(format!(\"give between 1 and {MAX_SYMBOLS} symbols\"));",
+          "after": "        return Err(format!(\"Xive between 1 and {MAX_SYMBOLS} symbols\"));",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "quotes::tests::the_messages_and_the_time_of_a_good_round_are_exact"
+          ],
+          "seconds": 15.1
+        },
+        {
+          "id": "L219-str-first-46",
+          "line": 219,
+          "op": "str-first",
+          "before": "    Ok(Some(Quote { price: f(\"c\"), change: f(\"d\"), pct: f(\"dp\") }))",
+          "after": "    Ok(Some(Quote { price: f(\"c\"), change: f(\"X\"), pct: f(\"dp\") }))",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L258-delete-return-0",
+          "line": 258,
+          "op": "delete-return",
+          "before": "            return say(BarState::Off, \"\");",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L34-num-minus1-34",
+          "line": 34,
+          "op": "num-minus1",
+          "before": "pub const DEFAULT_SYMBOLS: [&str; 5] = [\"AAPL\", \"MSFT\", \"NVDA\", \"GOOGL\", \"AMZN\"];",
+          "after": "pub const DEFAULT_SYMBOLS: [&str; 4] = [\"AAPL\", \"MSFT\", \"NVDA\", \"GOOGL\", \"AMZN\"];",
+          "previous_status": "unbuildable",
+          "status": "unbuildable",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L213-delete-return-0",
+          "line": 213,
+          "op": "delete-return",
+          "before": "        return Err(FetchError::Unreadable);",
+          "after": "",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        }
+      ],
+      "summary": {
+        "run": 20,
+        "caught": 16,
+        "survived": 4,
+        "unbuildable": 1,
+        "timeout": 0,
+        "error": 0,
+        "catch_rate": 0.8,
+        "previous_catch_rate": 0.35
+      }
+    },
+    {
+      "file": "crates/iyakki-store-model/src/store_private.rs",
+      "filter": "store",
+      "crate": "iyakki-store-model",
+      "candidates": 6,
+      "baseline": "survived",
+      "mutants": [
+        {
+          "id": "L32-str-first-49",
+          "line": 32,
+          "op": "str-first",
+          "before": "        Some((id, name)) => t.push_str(&format!(\" It is added as the catalog {name} ({id}), key pinned.\")),",
+          "after": "        Some((id, name)) => t.push_str(&format!(\"XIt is added as the catalog {name} ({id}), key pinned.\")),",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "store_private::survivor_kills::the_status_line_reads_in_full_for_each_state"
+          ],
+          "seconds": 3.2
+        },
+        {
+          "id": "L33-str-first-55",
+          "line": 33,
+          "op": "str-first",
+          "before": "        None if info.instance.is_some() => t.push_str(\" It is not added to this device's STORE yet (Settings, Private store, Add this store).\"),",
+          "after": "        None if info.instance.is_some() => t.push_str(\"XIt is not added to this device's STORE yet (Settings, Private store, Add this store).\"),",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "store_private::survivor_kills::the_status_line_reads_in_full_for_each_state"
+          ],
+          "seconds": 2.8
+        },
+        {
+          "id": "L37-str-first-29",
+          "line": 37,
+          "op": "str-first",
+          "before": "        t.push_str(&format!(\" Publishing goes to {d} by default.\"));",
+          "after": "        t.push_str(&format!(\"XPublishing goes to {d} by default.\"));",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "store_private::survivor_kills::the_status_line_reads_in_full_for_each_state"
+          ],
+          "seconds": 3.1
+        },
+        {
+          "id": "L28-str-first-17",
+          "line": 28,
+          "op": "str-first",
+          "before": "        None => \"No private store is set up on this computer. Choose Deploy a private store to k3s below, or ask the assistant.\".to_string(),",
+          "after": "        None => \"Xo private store is set up on this computer. Choose Deploy a private store to k3s below, or ask the assistant.\".to_string(),",
+          "previous_status": "caught",
+          "status": "caught",
+          "failed_tests": [],
+          "seconds": 0,
+          "carried": true
+        },
+        {
+          "id": "L37-delete-stmt-0",
+          "line": 37,
+          "op": "delete-stmt",
+          "before": "        t.push_str(&format!(\" Publishing goes to {d} by default.\"));",
+          "after": "",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "store_private::survivor_kills::the_status_line_reads_in_full_for_each_state"
+          ],
+          "seconds": 3.1
+        },
+        {
+          "id": "L29-str-first-36",
+          "line": 29,
+          "op": "str-first",
+          "before": "        Some((id, url)) => format!(\"Private store {id} is deployed; catalog {url}.\"),",
+          "after": "        Some((id, url)) => format!(\"Xrivate store {id} is deployed; catalog {url}.\"),",
+          "previous_status": "survived",
+          "status": "caught",
+          "failed_tests": [
+            "store_private::survivor_kills::the_status_line_reads_in_full_for_each_state"
+          ],
+          "seconds": 3.1
+        }
+      ],
+      "summary": {
+        "run": 6,
+        "caught": 6,
+        "survived": 0,
+        "unbuildable": 0,
+        "timeout": 0,
+        "error": 0,
+        "catch_rate": 1.0,
+        "previous_catch_rate": 0.16666666666666666
+      }
+    }
+  ],
+  "real_tree_unchanged": true
+}

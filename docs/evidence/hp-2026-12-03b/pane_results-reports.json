@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:results-reports",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Reports",
+    "frame not blank (1259 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:48:38",
+  "what": "clicked 'Reports' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

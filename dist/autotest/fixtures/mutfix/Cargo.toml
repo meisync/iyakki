@@ -1,0 +1,8 @@
+# Tiny crate used by dist/autotest/test_mutate.py to prove the mutation script: one function has a test, one has none.
+[package]
+name = "mutfix"
+version = "0.1.0"
+edition = "2021"
+
+# its own workspace root, so the repository workspace never picks it up
+[workspace]

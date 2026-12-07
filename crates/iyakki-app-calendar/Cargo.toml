@@ -1,0 +1,34 @@
+[package]
+name = "iyakki-app-calendar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CALENDAR as an SDK app (pilot of the migration of the native tiles, owner decision 2026-11-26): the month calendar with a day's agenda, and the clock with alarms, as a UiApp over a CalendarPort. The same source runs in the shell, in the browser preview and as a WASM tile (feature tile)."
+
+# Rule (docs/development/SDK-MIGRATION-CALENDAR-NOTES.md): the app depends on `iyakki-ui-sdk` and on the plain data model of the old tile
+# (`iyakki-tile-api`'s calendar module, without its toolkit part), so the two screens share one definition of a date, a repeat and an alarm.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-tile-api = { path = "../iyakki-tile-api", default-features = false }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+serde_json = { version = "1", optional = true }
+
+[dev-dependencies]
+# the contract helpers of the conformance harness (src/conformance.rs)
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk", features = ["conformance"] }
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-kit = { path = "../iyakki-tile-kit" }
+serde_json = "1"
+
+[features]
+# The calendar contract (src/conformance.rs) for a crate that runs it against the real calendar (it brings the SDK's contract helpers).
+conformance = ["iyakki-ui-sdk/conformance"]
+# The wasm32 export (src/guest.rs) and the core-backed port over the tile's `call` (src/core_port.rs).
+tile = ["dep:iyakki-sdk-tile", "dep:serde_json"]

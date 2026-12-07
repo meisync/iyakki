@@ -1,0 +1,12 @@
+id = "k8s"
+title = "K8S"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["k8s", "dock"]
+# the tile declares tile ABI 1; the capabilities it calls, checked by the host before anything reaches the core
+# (the browser tile host serves the `k8s` domain: crates/iyakki-agent/src/webservice/tilek8s.rs; the tile reads and, since F-SDK-4800, changes only after its own card, the Allow changes switch and an audit line by kind)
+tile_abi = 1
+tile_caps = ["k8s", "dock"]

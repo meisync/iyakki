@@ -1,0 +1,93 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 72.5 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Stage
+hit 28 8 72.5 24 5 button Stage
+rrect 104.5 8 107.299995 24 8 1c1f28ff
+text 119 12.5 15 eaedf4ff bold Stage%20all
+hit 104.5 8 107.299995 24 7 button Stage%20all
+rrect 215.79999 8 81.2 24 8 1c1f28ff
+text 230.29999 12.5 15 eaedf4ff bold Commit
+hit 215.79999 8 81.2 24 8 button Commit
+rrect 301 8 63.8 24 8 1c1f28ff
+text 315.5 12.5 15 eaedf4ff bold More
+hit 301 8 63.8 24 70 button More
+rrect 368.8 8 194.29999 24 8 1c1f28ff
+text 383.3 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 368.8 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 567.1 8 89.899994 24 8 1c1f28ff
+text 581.6 12.5 15 eaedf4ff bold Refresh
+hit 567.1 8 89.899994 24 2 button Refresh
+rrect 28 40 364 652 10 0c0e13ff
+rrect 36 48 348 24 6 11131aff
+outline 36 48 348 24 6 1 3a3f4eff
+text 46 52.5 15 9ea5b7ff regular Search
+hit 36 48 348 24 100 field Search
+rrect 36 78 348 24 6 1f222bff
+text 340.25 83.5 13 9ea5b7ff regular trunk
+text 66.5 82.5 15 eaedf4ff regular notes
+hit 36 78 348 24 108 item notes
+rrect 36 106 348 24 6 1f222bff
+text 275.9 111.5 13 9ea5b7ff regular feature%2Fsearch
+text 66.5 110.5 15 eaedf4ff regular tools
+hit 36 106 348 24 109 item tools
+rrect 36 134 348 24 6 1f222bff
+outline 36 134 348 24 6 2 7ca4f6ff
+text 347.4 139.5 13 9ea5b7ff regular main
+text 66.5 138.5 15 eaedf4ff regular website
+hit 36 134 348 24 110 item website
+text 36 670 12 9ea5b7ff regular 3%20of%203
+text 400 40 17 eaedf4ff bold website
+text 400 63.8 14 acb2c2ff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 400 83.4 14 f0c068ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 400 103 12 9ea5b7ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+rrect 400 125.8 852 27 8 1f222bff
+rrect 400 125.8 426 27 8 7ca4f6ff
+text 582.55 131.8 15 000000ff bold Changes
+hit 400 125.8 426 27 10 tab Changes
+text 1008.55 131.8 15 acb2c2ff bold History
+hit 826 125.8 426 27 11 tab History
+rrect 400 160.8 852 531.2 10 0c0e13ff
+rrect 408 168.8 836 24 6 1f222bff
+outline 408 168.8 836 24 6 2 7ca4f6ff
+text 1228.85 174.3 13 9ea5b7ff regular M
+text 438.5 173.3 15 eaedf4ff regular src%2Fmain.rs
+hit 408 168.8 836 24 308 item src%2Fmain.rs
+rrect 408 196.8 836 24 6 1f222bff
+text 1178.8 202.3 13 9ea5b7ff regular M%20staged
+text 438.5 201.3 15 eaedf4ff regular src%2Flib.rs
+hit 408 196.8 836 24 309 item src%2Flib.rs
+rrect 408 224.8 836 24 6 1f222bff
+text 1228.85 230.3 13 9ea5b7ff regular %3F
+text 438.5 229.3 15 eaedf4ff regular docs%2Fnotes.md
+hit 408 224.8 836 24 310 item docs%2Fnotes.md
+rrect 408 252.8 836 24 6 1f222bff
+text 1178.8 258.3 13 9ea5b7ff regular D%20staged
+text 438.5 257.3 15 eaedf4ff regular old.txt
+hit 408 252.8 836 24 311 item old.txt
+text 408 670 12 9ea5b7ff regular 4%20of%204
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 1500 button Behind%20the%20dialog
+rrect 445 187.5 390 345 10 0c0e13ff
+text 457 199.5 20 eaedf4ff bold Commit%202%20files%20on%20main
+clip 457 232.5 366 189
+text 457 232.5 14 acb2c2ff regular Commit%202%20files%20on%20main%3A
+text 457 251.4 14 acb2c2ff regular M%20src%2Flib.rs
+text 457 270.3 14 acb2c2ff regular D%20old.txt
+text 457 289.2 14 acb2c2ff regular Message%3A%20Fix%20the%20title
+text 457 308.1 14 acb2c2ff regular Nothing%20is%20pushed%3A%20the%20commit%20stays%20on%20this
+text 457 327 14 acb2c2ff regular computer.
+text 457 345.9 14 acb2c2ff regular ~
+text 457 364.8 14 acb2c2ff regular The%20second%20button%20adds%20a%20Signed-off-by%20line
+text 457 383.7 14 acb2c2ff regular with%20your%20name%20and%20e-mail%20from%20your%20Git
+text 457 402.59998 14 acb2c2ff regular settings.
+endclip
+text 613.9 499.5 15 7ca4f6ff bold Cancel
+text 795.2 501 12 acb2c2ff regular Esc
+hit 457 493.5 366 27 1501 button Cancel
+text 557.35 466.5 15 7ca4f6ff bold Commit%20and%20sign%20off
+hit 457 460.5 366 27 1502 button Commit%20and%20sign%20off
+rrect 457 427.5 366 27 8 7ca4f6ff
+text 613.9 433.5 15 000000ff bold Commit
+hit 457 427.5 366 27 1503 button Commit
+outline 457 427.5 366 27 8 2 7ca4f6ff

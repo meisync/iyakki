@@ -1,0 +1,65 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+rrect 95.8 8 194.29999 24 8 1c1f28ff
+text 110.3 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 95.8 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 294.09998 8 89.899994 24 8 1c1f28ff
+text 308.59998 12.5 15 eaedf4ff bold Refresh
+hit 294.09998 8 89.899994 24 2 button Refresh
+rrect 28 40 364 652 10 0c0e13ff
+rrect 36 48 348 24 6 11131aff
+outline 36 48 348 24 6 1 3a3f4eff
+text 46 52.5 15 9ea5b7ff regular Search
+hit 36 48 348 24 100 field Search
+rrect 36 78 348 24 6 1f222bff
+text 340.25 83.5 13 9ea5b7ff regular trunk
+text 66.5 82.5 15 eaedf4ff regular notes
+hit 36 78 348 24 108 item notes
+rrect 36 106 348 24 6 1f222bff
+text 275.9 111.5 13 9ea5b7ff regular feature%2Fsearch
+text 66.5 110.5 15 eaedf4ff regular tools
+hit 36 106 348 24 109 item tools
+rrect 36 134 348 24 6 1f222bff
+outline 36 134 348 24 6 2 7ca4f6ff
+text 347.4 139.5 13 9ea5b7ff regular main
+text 66.5 138.5 15 eaedf4ff regular website
+hit 36 134 348 24 110 item website
+text 36 670 12 9ea5b7ff regular 3%20of%203
+text 400 40 14 eaedf4ff bold More%20for%20website
+rrect 400 65.6 852 24 6 11131aff
+outline 400 65.6 852 24 6 2 7ca4f6ff
+text 410 70.1 15 9ea5b7ff regular Search
+rect 410 70.1 2 18 7ca4f6ff
+hit 400 65.6 852 24 18000 field Search
+rrect 400 95.6 852 48.45 8 2e3446ff
+hit 400 95.6 852 48.45 18008 item Branches
+outline 400 95.6 852 48.45 8 1 7ca4f6a0
+text 457 101.6 14 eaedf4ff bold Branches
+text 457 120.5 13 9ea5b7ff regular The%20local%20branches%3A%20make%20one%2C%20switch%20to%20one
+rrect 400 150.05 852 48.45 8 1f222bff
+hit 400 150.05 852 48.45 18009 item Fetch
+text 457 156.05 14 eaedf4ff bold Fetch
+text 457 174.95 13 9ea5b7ff regular Ask%20the%20host%20what%20is%20new%3B%20the%20working%20copy%20does%20not%20change
+rrect 400 204.5 852 48.45 8 1f222bff
+hit 400 204.5 852 48.45 18010 item Pull
+text 457 210.5 14 eaedf4ff bold Pull
+text 457 229.4 13 9ea5b7ff regular Bring%20in%20the%20host%27s%20new%20commits%2C%20fast-forward%20only
+rrect 400 258.95 852 48.45 8 1f222bff
+hit 400 258.95 852 48.45 18011 item Push
+text 457 264.95 14 eaedf4ff bold Push
+text 457 283.85 13 9ea5b7ff regular Send%20this%20branch%20to%20the%20host%2C%20never%20forced
+rrect 400 313.40002 852 48.45 8 1f222bff
+hit 400 313.40002 852 48.45 18012 item Amend%20the%20last%20commit
+text 457 319.40002 14 eaedf4ff bold Amend%20the%20last%20commit
+text 457 338.30002 13 9ea5b7ff regular Add%20what%20is%20staged%20to%20it%20or%20change%20its%20message%20%28never%20after%20it%20was%20pushed%29
+rrect 400 367.85004 852 48.45 8 1f222bff
+hit 400 367.85004 852 48.45 18013 item Stage%20parts%20of%20the%20chosen%20file
+text 457 373.85004 14 eaedf4ff bold Stage%20parts%20of%20the%20chosen%20file
+text 457 392.75003 13 9ea5b7ff regular Choose%20the%20parts%20%28hunks%29%20of%20a%20changed%20file%20to%20put%20in%20the%20next%20commit
+rrect 400 422.30005 852 48.45 8 1f222bff
+hit 400 422.30005 852 48.45 18014 item Open%20in%20the%20AI%20IDE
+text 457 428.30005 14 eaedf4ff bold Open%20in%20the%20AI%20IDE
+text 457 447.20004 13 9ea5b7ff regular Make%20this%20clone%20a%20workspace%20of%20the%20AI%20IDE

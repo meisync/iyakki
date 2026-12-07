@@ -1,0 +1,20 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Templates
+rrect 12 39.8 63.8 24 8 1c1f28ff
+text 26.5 44.3 15 eaedf4ff bold Back
+hit 12 39.8 63.8 24 61 button Back
+rrect 79.8 39.8 124.7 24 8 8a80ffff
+text 94.3 44.3 15 000000ff bold Make%20a%20flow
+hit 79.8 39.8 124.7 24 62 button Make%20a%20flow
+rrect 12 71.8 336 656.2 10 0c0e13ff
+rrect 20 79.8 320 24 6 1f222bff
+outline 20 79.8 320 24 6 2 8a80ffff
+text 191.25 85.3 13 9ea5b7ff regular Collect%20a%20few%20numb%E2%80%A6
+text 50.5 84.3 15 eaedf4ff regular Daily%20report
+hit 20 79.8 320 24 2608 item Daily%20report
+rrect 20 107.8 320 24 6 1f222bff
+text 191.25 113.3 13 9ea5b7ff regular Copy%20a%20folder%20some%E2%80%A6
+text 50.5 112.3 15 eaedf4ff regular Backup%20a%20folder
+hit 20 107.8 320 24 2609 item Backup%20a%20folder
+text 20 706 12 9ea5b7ff regular 2%20of%202

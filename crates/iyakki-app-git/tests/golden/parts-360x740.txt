@@ -1,0 +1,38 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 185.59999 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Stage%20chosen%20parts
+hit 79.8 8 185.59999 24 78 button Stage%20chosen%20parts
+rrect 12 36 194.29999 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 12 36 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 210.29999 36 89.899994 24 8 1c1f28ff
+text 224.79999 40.5 15 eaedf4ff bold Refresh
+hit 210.29999 36 89.899994 24 2 button Refresh
+text 12 68 14 eaedf4ff bold Parts%20of%20src%2Fmain.rs
+text 12 87.6 12 acb2c2ff regular 0%20of%202%20chosen%20%C2%B7%20Space%20chooses%2C%20s%20stages%20the%20chose%E2%80%A6
+rrect 12 110.399994 336 617.6 10 0c0e13ff
+rrect 276.2 118.399994 63.8 24 8 1c1f28ff
+text 290.7 122.899994 15 eaedf4ff bold None
+hit 276.2 118.399994 63.8 24 17003 button None
+rrect 215.1 118.399994 55.1 24 8 1c1f28ff
+text 229.6 122.899994 15 eaedf4ff bold All
+hit 215.1 118.399994 55.1 24 17002 button All
+rrect 20 118.399994 189.1 24 6 11131aff
+outline 20 118.399994 189.1 24 6 2 7ca4f6ff
+text 30 122.899994 15 9ea5b7ff regular Search
+rect 30 122.899994 2 18 7ca4f6ff
+hit 20 118.399994 189.1 24 17000 field Search
+rrect 20 148.4 320 24 6 1f222bff
+outline 20 148.4 320 24 6 2 7ca4f6ff
+outline 50.5 152.9 15 15 6 1 3a3f4eff
+text 71.5 152.9 15 eaedf4ff regular Part%201%3A%20%40%40%20-1%2C4%20%2B1%2C4%20%40%40
+hit 20 148.4 320 24 17008 item Part%201%3A%20%40%40%20-1%2C4%20%2B1%2C4%20%40%40
+rrect 20 176.4 320 24 6 1f222bff
+outline 50.5 180.9 15 15 6 1 3a3f4eff
+text 71.5 180.9 15 eaedf4ff regular Part%202%3A%20%40%40%20-20%2C3%20%2B20%2C4%20%40%40
+hit 20 176.4 320 24 17009 item Part%202%3A%20%40%40%20-20%2C3%20%2B20%2C4%20%40%40
+text 20 706 12 9ea5b7ff regular 2%20of%202

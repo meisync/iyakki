@@ -1,0 +1,21 @@
+{
+  "app": "Home",
+  "buttons": [
+    {"h": 120, "label": "SAMPLE", "secret": false, "w": 200, "x": 960, "y": 480},
+    {"h": 120, "label": "Files", "secret": false, "w": 200, "x": 260, "y": 480},
+    {"h": 120, "label": "Settings", "secret": false, "w": 200, "x": 660, "y": 480},
+    {"h": 120, "label": "Browser", "secret": false, "w": 200, "x": 260, "y": 700}
+  ],
+  "cut": false,
+  "focused": "",
+  "focused_secret": false,
+  "lines": [
+    {"text": "SAMPLE", "x": 1060, "y": 540},
+    {"text": "Files", "x": 380, "y": 540},
+    {"text": "Settings", "x": 720, "y": 540},
+    {"text": "Browser", "x": 380, "y": 760}
+  ],
+  "page": "",
+  "screen": [1920, 1080],
+  "text_hidden": false
+}

@@ -1,0 +1,159 @@
+//! The external coding agents behind `iyakki_agent_api::ExtAgentFacet` (F-SPLIT-03): the UI hands over a plain [`ExtRunSpec`] and gets a
+//! run handle; [`super::run::RunRequest`] stays here.
+
+use std::sync::Arc;
+
+use iyakki_agent_api::{ExtAgentFacet, ExtRunSpec};
+use iyakki_shared::agent::{RunEvent, RunHandle};
+
+use crate::services::Services;
+
+impl Services {
+    /// The external agents facet over these services (`cx.services.extagent_facet()`).
+    pub fn extagent_facet(self: &Arc<Self>) -> Arc<dyn ExtAgentFacet> {
+        Arc::new(RealExtAgents { svc: self.clone() })
+    }
+}
+
+struct RealExtAgents {
+    svc: Arc<Services>,
+}
+
+impl RealExtAgents {
+    /// The Copilot cloud agent's line in the list of agents a row can be handed to (F-SDK-5950): ready only with a mirror repository and a GitHub sign-in.
+    fn cloud_entry(&self) -> iyakki_extagentx::Entry {
+        let (ready, fix) = match self.cloud_env().and_then(|e| crate::copilot_cloud::readiness(&e)) {
+            Ok(()) => (true, String::new()),
+            Err(why) => (false, why),
+        };
+        iyakki_extagentx::Entry { id: iyakki_extagentx::COPILOT_CLOUD.into(), provider: iyakki_extagentx::provider_of(iyakki_extagentx::COPILOT_CLOUD), model: "Copilot cloud".into(), label: "Copilot cloud agent".into(), chip: if ready { "ready".into() } else { "set up".into() }, ready, fix }
+    }
+
+    /// The route's environment: the person's GitHub connection (token from the vault, never printed), the mirror setting, the task book in the person's folder,
+    /// the vault's values as the secrets that must not leave, and the personal-detail scan of the public export.
+    fn cloud_env(&self) -> Result<crate::copilot_cloud::Env, String> {
+        let user = self.svc.agent_user_now();
+        if user.is_empty() {
+            return Err("Sign in first: the Copilot cloud agent works for a person.".into());
+        }
+        let cfg = self.svc.agents_cfg();
+        let senv = crate::ssh::Env::for_services(&self.svc, &user);
+        let conns = crate::gitconn::Conns::new(&senv.dir, Arc::new(crate::gitkeys::ServicesStore::new(&self.svc, &user)), Arc::new(|_, _| {}));
+        let token = Arc::new(move || -> Result<zeroize::Zeroizing<String>, String> {
+            let c = conns.for_host("github.com").ok_or("There is no GitHub connection.")?;
+            conns.token(&c)
+        });
+        let svc = self.svc.clone();
+        let u2 = user.clone();
+        let secrets = Arc::new(move || -> Vec<String> {
+            let names = svc.user_names(&u2).unwrap_or_default();
+            names.iter().filter_map(|n| svc.user_get(&u2, n).ok()).map(|v| v.to_string()).collect()
+        });
+        let home = crate::extagent::login::login_home(&user, self.svc.dir());
+        let deny = std::env::var_os("IYAKKI_PUBLIC_DENYLIST").map(std::path::PathBuf::from).unwrap_or_else(|| home.join(".config/iyakki/public-denylist.txt"));
+        let safe: String = user.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')).collect();
+        Ok(crate::copilot_cloud::Env {
+            http: Arc::new(crate::gitnet::NetGit::default()),
+            base: std::env::var("IYAKKI_GITHUB_API").ok().filter(|b| b.starts_with("https://") || b.starts_with("http://127.0.0.1")).unwrap_or_else(|| "https://api.github.com".into()),
+            mirror: cfg.mirror_repo.clone(),
+            token,
+            book: self.svc.dir().join("copilot-cloud").join(safe).join("cloud-tasks.json"),
+            now: Arc::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)),
+            private: crate::copilot_cloud::private_scan_from_files(Some(&deny), &home.display().to_string()),
+            secrets,
+        })
+    }
+}
+
+impl ExtAgentFacet for RealExtAgents {
+    fn entries(&self) -> Vec<iyakki_extagentx::Entry> {
+        let cfg = self.svc.agents_cfg();
+        // after an in-place restart nothing was looked at: the first ask starts the lookup (F-SDK-7409, KI-3905)
+        if cfg.claude.enabled || cfg.copilot.enabled {
+            self.svc.ext_status.ensure_looked(cfg.clone());
+        }
+        super::entries(&cfg, &self.svc.ext_status)
+    }
+
+    fn assign_entries(&self) -> Vec<iyakki_extagentx::Entry> {
+        let mut v = self.entries();
+        v.push(self.cloud_entry());
+        v
+    }
+
+    fn cloud_assign(&self, rows: Vec<String>, text: String, files: Vec<(String, String)>) -> Result<iyakki_extagentx::CloudTask, String> {
+        let e = self.cloud_env()?;
+        let t = crate::copilot_cloud::assign(&e, &rows, &text, &files)?;
+        self.svc.k3sdev.audit_line(&self.svc.agent_user_now(), "copilot.cloud", &format!("task {} handed over: issue #{} ({} row(s))", t.id, t.issue_number, rows.len()));
+        Ok(t)
+    }
+
+    fn cloud_status(&self, id: &str) -> Result<iyakki_extagentx::CloudTask, String> {
+        crate::copilot_cloud::status(&self.cloud_env()?, id)
+    }
+
+    fn cloud_tasks(&self) -> Vec<iyakki_extagentx::CloudTask> {
+        self.cloud_env().map(|e| crate::copilot_cloud::tasks(&e)).unwrap_or_default()
+    }
+
+    fn cloud_stop(&self, id: &str) -> Result<String, String> {
+        let said = crate::copilot_cloud::stop(&self.cloud_env()?, id)?;
+        self.svc.k3sdev.audit_line(&self.svc.agent_user_now(), "copilot.cloud", &format!("task {id} stopped"));
+        Ok(said)
+    }
+
+    fn cloud_diff(&self, id: &str) -> Result<String, String> {
+        crate::copilot_cloud::diff(&self.cloud_env()?, id)
+    }
+
+    fn cloud_apply(&self, id: &str, repo: &str) -> Result<String, String> {
+        let said = crate::copilot_cloud::apply(&self.cloud_env()?, id, std::path::Path::new(repo))?;
+        self.svc.k3sdev.audit_line(&self.svc.agent_user_now(), "copilot.cloud", &format!("task {id} applied onto a local branch"));
+        Ok(said)
+    }
+
+    fn start(&self, s: ExtRunSpec) -> RunHandle {
+        let Some(agent) = self.svc.agents_cfg().agent(&s.agent) else {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (dtx, _drx) = std::sync::mpsc::channel();
+            let _ = tx.send(RunEvent::Failed { error: "That agent is no longer configured. Pick a model again (Ctrl+P).".into() });
+            return RunHandle::from_parts(rx, dtx);
+        };
+        let workspace = s.workspace.clone();
+        // KI-3938: Claude Code's login lives in the person's vault: the run gets a private config folder with it, or is not started at all (a locked
+        // vault is said in words; the program is never started with a half login). A run on an API key needs no login of the person's.
+        let claude_folder = if s.agent == super::CLAUDE_CODE && s.key.is_none() && agent.cfg_key_ref().is_empty() {
+            match super::vaultcred::claude_run_folder(&self.svc, &self.svc.agent_user_now()) {
+                Ok(f) => f,
+                Err(e) => {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let (dtx, _drx) = std::sync::mpsc::channel();
+                    let _ = tx.send(RunEvent::Failed { error: e });
+                    return RunHandle::from_parts(rx, dtx);
+                }
+            }
+        } else {
+            None
+        };
+        super::run::start(super::run::RunRequest {
+            agent: Arc::from(agent),
+            workspace: s.workspace,
+            prompt: s.prompt,
+            system: s.system,
+            model: s.model,
+            resume: s.resume,
+            tools: s.tools,
+            limits: s.limits,
+            allow_auto: s.allow_auto,
+            key: s.key,
+            audit: s.audit,
+            exe: s.exe,
+            on_session: s.on_session,
+            on_usage: s.on_usage,
+            no_tools: s.no_tools,
+            // the workspace's Hands-off settings, only on a trusted dev computer (F-IDE-39); anything else leaves Hands-off acting as Auto
+            claude_folder,
+            hands_off: crate::devmode::handsoff::scope_for_run(&crate::devmode::DevMode::open(self.svc.dir()), &workspace),
+        })
+    }
+}

@@ -1,0 +1,19 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+text 91.8 8.525 17 eaedf4ff bold Where%20installs%20go
+hit 91.8 8 688.2 24 0 text Where%20installs%20go
+clip 20 40 760 420
+rrect 20 40 185.59999 24 8 1c1f28ff
+text 34.5 44.5 15 eaedf4ff bold Manage%20clusters...
+hit 20 40 185.59999 24 2699 button Manage%20clusters...
+text 20 72 14 acb2c2ff regular Software%20you%20install%20from%20Setup%20is%20deployed%20to%20the%20cluster%20in%20use.%20Choosing%20another%20one%20asks%20first
+text 20 90.9 14 acb2c2ff regular and%20is%20logged.
+text 20 115.8 14 eaedf4ff bold This%20machine%20%C2%B7%20local%20%C2%B7%20running%20%C2%B7%20in%20use
+text 20 140.70001 14 eaedf4ff regular gpu-box%20%C2%B7%20remote%20%C2%B7%20running
+rrect 20 159.6 124.7 24 8 1c1f28ff
+text 34.5 164.1 15 eaedf4ff bold Use%20gpu-box
+hit 20 159.6 124.7 24 2701 button Use%20gpu-box
+endclip

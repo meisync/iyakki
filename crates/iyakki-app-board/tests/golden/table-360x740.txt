@@ -1,0 +1,83 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+rrect 12 88.8 98.6 24 8 7ca4f6ff
+text 26.5 93.3 15 000000ff bold ID%20%28asc%29
+hit 12 88.8 98.6 24 430 button ID%20%28asc%29
+rrect 114.6 88.8 81.2 24 8 1c1f28ff
+text 129.1 93.3 15 eaedf4ff bold Status
+hit 114.6 88.8 81.2 24 431 button Status
+rrect 199.79999 88.8 72.5 24 8 1c1f28ff
+text 214.29999 93.3 15 eaedf4ff bold Phase
+hit 199.79999 88.8 72.5 24 432 button Phase
+rrect 12 116.8 98.6 24 8 1c1f28ff
+text 26.5 121.3 15 eaedf4ff bold Priority
+hit 12 116.8 98.6 24 433 button Priority
+rrect 114.6 116.8 98.6 24 8 1c1f28ff
+text 129.1 121.3 15 eaedf4ff bold Progress
+hit 114.6 116.8 98.6 24 434 button Progress
+rrect 217.2 116.8 72.5 24 8 1c1f28ff
+text 231.7 121.3 15 eaedf4ff bold Title
+hit 217.2 116.8 72.5 24 435 button Title
+rrect 12 148.8 336 579.2 10 0c0e13ff
+rrect 20 156.8 320 24 6 11131aff
+outline 20 156.8 320 24 6 2 7ca4f6ff
+text 30 161.3 15 9ea5b7ff regular Search
+rect 30 161.3 2 18 7ca4f6ff
+hit 20 156.8 320 24 500 field Search
+rrect 20 186.8 320 24 6 1f222bff
+outline 20 186.8 320 24 6 2 7ca4f6ff
+text 191.25 192.3 13 9ea5b7ff regular done%20%C2%B7%20P1%20%C2%B7%20P0%20%C2%B7%201%E2%80%A6
+text 50.5 191.3 15 eaedf4ff regular F-APP-01%20%20Sign%20%E2%80%A6
+hit 20 186.8 320 24 508 item F-APP-01%20%20Sign%20in%20with%20a%20password
+rrect 20 214.8 320 24 6 1f222bff
+text 231.9 220.3 13 9ea5b7ff regular done%20%C2%B7%20P1%20%C2%B7%20P1
+text 50.5 219.3 15 eaedf4ff regular F-APP-02%20%20Lock%20the%20s%E2%80%A6
+hit 20 214.8 320 24 509 item F-APP-02%20%20Lock%20the%20screen%20after%20a%20time
+rrect 20 242.8 320 24 6 1f222bff
+text 191.25 248.3 13 9ea5b7ff regular partial%20%C2%B7%20P2%20%C2%B7%20P1%20%E2%80%A6
+text 50.5 247.3 15 eaedf4ff regular F-APP-03%20%20Share%E2%80%A6
+hit 20 242.8 320 24 510 item F-APP-03%20%20Share%20a%20folder%20with%20another%20person
+rrect 20 270.8 320 24 6 1f222bff
+text 191.25 276.3 13 9ea5b7ff regular review%20%C2%B7%20P2%20%C2%B7%20P2%20%C2%B7%E2%80%A6
+text 50.5 275.3 15 eaedf4ff regular F-APP-04%20%20Searc%E2%80%A6
+hit 20 270.8 320 24 511 item F-APP-04%20%20Search%20inside%20a%20document
+rrect 20 298.8 320 24 6 1f222bff
+text 210.45 304.3 13 9ea5b7ff regular planned%20%C2%B7%20P3%20%C2%B7%20P2
+text 50.5 303.3 15 eaedf4ff regular F-APP-05%20%20Print%20a%E2%80%A6
+hit 20 298.8 320 24 512 item F-APP-05%20%20Print%20a%20page
+rrect 20 326.8 320 24 6 1f222bff
+text 210.45 332.3 13 9ea5b7ff regular planned%20%C2%B7%20P3%20%C2%B7%20P3
+text 50.5 331.3 15 eaedf4ff regular F-APP-06%20%20Export%20%E2%80%A6
+hit 20 326.8 320 24 513 item F-APP-06%20%20Export%20the%20calendar
+rrect 20 354.8 320 24 6 1f222bff
+text 210.45 360.3 13 9ea5b7ff regular blocked%20%C2%B7%20P2%20%C2%B7%20P1
+text 50.5 359.3 15 eaedf4ff regular F-APP-07%20%20Read%20th%E2%80%A6
+hit 20 354.8 320 24 514 item F-APP-07%20%20Read%20the%20camera%20of%20a%20paired%20computer
+rrect 20 382.8 320 24 6 1f222bff
+text 191.25 388.3 13 9ea5b7ff regular deprecated%20%C2%B7%20P1%20%C2%B7%20%E2%80%A6
+text 50.5 387.3 15 eaedf4ff regular F-APP-08%20%20Old%20s%E2%80%A6
+hit 20 382.8 320 24 515 item F-APP-08%20%20Old%20sync%20format
+rrect 20 410.8 320 24 6 1f222bff
+text 210.45 416.3 13 9ea5b7ff regular planned%20%C2%B7%20P3%20%C2%B7%20P3
+text 50.5 415.3 15 eaedf4ff regular F-APP-09%20%20Dark%20mo%E2%80%A6
+hit 20 410.8 320 24 516 item F-APP-09%20%20Dark%20mode%20for%20the%20lock%20screen
+text 20 706 12 9ea5b7ff regular 9%20of%209

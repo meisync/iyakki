@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:treeview",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: TreeView",
+    "frame not blank (892 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:45:49",
+  "what": "clicked 'TreeView' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

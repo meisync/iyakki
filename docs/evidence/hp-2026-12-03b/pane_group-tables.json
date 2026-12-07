@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-tables",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Table",
+    "frame not blank (1588 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:47:59",
+  "what": "clicked the group 'Tables' in the Widgets app until its list showed 'Table', read `dev state` and a screenshot"
+}

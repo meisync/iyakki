@@ -1,0 +1,10 @@
+{
+  "check": "doctor-rule:no_camera",
+  "device": "macmini-disk",
+  "observed": [],
+  "ran": true,
+  "reason": "hardware is absent on this computer, so the rule cannot be judged (No camera was found (fine if this computer has none).)",
+  "status": "could-not-run",
+  "time": "2026-12-03T22:03:54",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

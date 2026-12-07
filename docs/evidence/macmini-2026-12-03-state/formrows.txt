@@ -1,0 +1,143 @@
+app: Widgets
+screen: 1920x1080
+clicked: Form rows (switch, check, radio, slider, stepper)
+group: Forms
+focused: (nothing)
+buttons:
+  Search
+  Lists and trees
+  Scrolling and gestures
+  ScrollArea
+  Gestures (tap, press, drag, swipe, pinch)
+  Refresh heartbeat
+  Forms
+  Form rows (switch, check, radio, slider, stepper)
+  Tab strip and segmented control
+  Dialogs
+  Choosers
+  Picker (drop-down with search)
+  Path field (browse the person's folders)
+  Text
+  Multi-line text field
+  Rich text (links, selection)
+  Feedback
+  Toasts
+  Status line
+  Tooltip and hover
+  Cards: badges, chips, progress, stats, legend, empty state
+  Icons
+  Tables
+  Table
+  Files
+  Files view (the sample home)
+  Embedded views
+  Chat view (a scripted assistant)
+  Browser view (sample pages)
+  Terminal view (a scripted shell)
+  Editor view (a sample file)
+  Audio view (a sample player)
+  Camera view (sample cameras)
+  Input diagnostics
+  Results
+  Summary
+  Reports
+  Report issue
+  Options
+  Try it
+  Steps
+  Log
+  Wi-Fi
+  Keep my files in sync
+  Text size: Small
+  Text size: Normal
+  Text size: Large
+  Decrease Volume
+  Increase Volume
+  Volume slider
+  Decrease Lock after
+  Increase Lock after
+  Event log strip
+  clock
+  developer mode on
+  clipboard history
+  inbox
+  layout
+  screenshot
+  devices
+  help
+  Back
+  settings
+  volume
+  home
+  view 1 Main
+  view 2 media
+text:
+  51,8  Widgets
+  1602,5  24
+  142,12  Built on the UI SDK
+  1084,14  DEV · TRUSTED COMPUTER <computer>
+  1331,12  21:55
+  1381,13  Thu 3 Dec
+  1735,12  F1  Help
+  1833,12  ← Back
+  39,74  Search
+  348,69  Report iss…
+  467,69  Options
+  333,93  Form rows (switch, check, radio, slider, stepper)
+  57,100  Lists and trees
+  333,113  Normal  ·  text Host, look Host, sample width Full width
+  57,124  Scrolling and gestures
+  574,137  Try it
+  1093,137  Steps
+  1622,137  Log
+  76,149  ScrollArea
+  76,173  Gestures (tap, press, drag, swi…
+  347,173  Wi-Fi
+  1124,180  Keep my files in sync
+  347,190  Join known networks
+  76,197  Refresh heartbeat
+  57,221  Forms
+  347,221  Text size
+  1124,221  Volume
+  1846,221  40 %
+  347,239  Applies to every app
+  76,245  Form rows (switch, check, radi…
+  372,262  Small
+  76,269  Tab strip and segmented control
+  372,287  Normal
+  57,294  Dialogs
+  372,312  Large
+  57,318  Choosers
+  76,342  Picker (drop-down with search)
+  347,348  Lock after
+  1038,350  5 min
+  76,366  Path field (browse the person's…
+  57,390  Text
+  76,415  Multi-line text field
+  76,439  Rich text (links, selection)
+  57,463  Feedback
+  76,487  Toasts
+  76,511  Status line
+  76,536  Tooltip and hover
+  76,560  Cards: badges, chips, progress,…
+  76,584  Icons
+  57,608  Tables
+  76,632  Table
+  57,657  Files
+  76,681  Files view (the sample home)
+  57,705  Embedded views
+  76,729  Chat view (a scripted assistant)
+  76,753  Browser view (sample pages)
+  76,777  Terminal view (a scripted shell)
+  76,802  Editor view (a sample file)
+  76,826  Audio view (a sample player)
+  76,850  Camera view (sample cameras)
+  57,874  Input diagnostics
+  57,898  Results
+  76,923  Summary
+  249,923  0 of 168
+  76,947  Reports
+  333,1013  Event log: 1673 events given to the bench
+  31,1036  36 of 46 · 1 chosen
+  1779,1044  1 Main
+  1845,1044  2 media

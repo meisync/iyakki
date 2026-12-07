@@ -1,0 +1,109 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 137.1 1 3a3f4eff
+text 40.000004 14 15 acb2c2ff bold Notifications
+hit 28 8 137.1 27 10 tab Notifications
+rect 169.1 34 67.5 1 3a3f4eff
+rect 169.1 33 67.5 2 f0c068ff
+text 181.1 14 15 eaedf4ff bold Tasks
+hit 169.1 8 67.5 27 11 tab Tasks
+rect 240.6 34 102.299995 1 3a3f4eff
+text 252.6 14 15 acb2c2ff bold Approvals
+hit 240.6 8 102.299995 27 12 tab Approvals
+rrect 28 43 98.6 24 8 f0c068ff
+text 42.5 47.5 15 000000ff bold New%20task
+hit 28 43 98.6 24 50 button New%20task
+rrect 130.6 43 63.8 24 8 1c1f28ff
+text 145.1 47.5 15 eaedf4ff bold Edit
+hit 130.6 43 63.8 24 51 button Edit
+rrect 198.40001 43 116 24 8 1c1f28ff
+text 212.90001 47.5 15 eaedf4ff bold Next%20state
+hit 198.40001 43 116 24 52 button Next%20state
+rrect 318.40002 43 133.4 24 8 1c1f28ff
+text 332.90002 47.5 15 eaedf4ff bold Back%20a%20state
+hit 318.40002 43 133.4 24 53 button Back%20a%20state
+rrect 455.80002 43 98.6 24 8 1c1f28ff
+text 470.30002 47.5 15 eaedf4ff bold Priority
+hit 455.80002 43 98.6 24 54 button Priority
+rrect 558.4 43 63.8 24 8 1c1f28ff
+text 572.9 47.5 15 eaedf4ff bold Drop
+hit 558.4 43 63.8 24 55 button Drop
+rrect 626.2 43 81.2 24 8 ff8080ff
+text 640.7 47.5 15 000000ff bold Delete
+hit 626.2 43 81.2 24 43 button Delete
+rrect 711.4 43 124.7 24 8 1c1f28ff
+text 725.9 47.5 15 eaedf4ff bold Filter%3A%20all
+hit 711.4 43 124.7 24 56 button Filter%3A%20all
+clip 28 75 1224 617
+text 32 75 13 acb2c2ff bold PENDING%20%281%29
+rrect 28 96.55 1224 52.450005 6 2e3446ff
+outline 28 96.55 1224 52.450005 6 2 f0c068ff
+rect 28 100.55 4.5 44.450005 f0c068ff
+hit 28 96.55 1224 52.450005 100 item Pay%20the%20invoice
+text 36 104.55 14 eaedf4ff bold Pay%20the%20invoice
+text 1193.95 107.5 13 acb2c2ff regular pending
+text 36 123.450005 13 9ea5b7ff regular pending%20%C2%B7%20high%20%C2%B7%20due%202026-11-29%2012%3A00%20%C2%B7%20from%20the%20supplier
+text 32 153 13 acb2c2ff bold DOING%20%281%29
+rrect 28 174.55002 1224 52.450005 6 1f222bff
+rect 28 178.55002 4.5 44.450005 f0c068ff
+hit 28 174.55002 1224 52.450005 101 item Review%20the%20deploy%20notes
+text 36 182.55002 14 eaedf4ff bold Review%20the%20deploy%20notes
+text 1208.25 185.5 13 acb2c2ff regular doing
+text 36 201.45001 13 9ea5b7ff regular doing%20%C2%B7%20normal
+text 32 231.00002 13 acb2c2ff bold DONE%20%281%29
+rrect 28 252.55002 1224 52.450005 6 1f222bff
+rect 28 256.55002 4.5 44.450005 74d6a0ff
+hit 28 252.55002 1224 52.450012 102 item Water%20the%20plants
+text 36 260.55002 14 acb2c2ff regular Water%20the%20plants
+text 1215.4 263.5 13 acb2c2ff regular done
+text 36 279.45 13 9ea5b7ff regular done%20%C2%B7%20low%20%C2%B7%20due%202026-11-28%2011%3A00
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 600 button Behind%20the%20dialog
+rrect 360 165.5 560 389 10 0c0e13ff
+text 372 177.5 20 eaedf4ff bold New%20task
+clip 372 210.5 536 299
+text 372 210.5 13 eaedf4ff bold Title
+rrect 372 230.05 536 27 6 11131aff
+outline 372 230.05 536 27 6 2 f0c068ff
+clip 380 230.05 520 27
+text 380 236.05 15 eaedf4ff regular ~
+rect 380 236.05 2 18 f0c068ff
+endclip
+hit 372 230.05 536 27 608 field Title
+text 372 263.05 12 9ea5b7ff regular what%20needs%20doing%3F
+text 372 285.25 13 acb2c2ff bold Due
+rrect 372 304.8 536 27 6 11131aff
+outline 372 304.8 536 27 6 1 3a3f4eff
+clip 380 304.8 520 27
+text 380 310.8 15 eaedf4ff regular ~
+endclip
+hit 372 304.8 536 27 612 field Due
+text 372 337.8 12 9ea5b7ff regular YYYY-MM-DD%20or%20YYYY-MM-DD%20HH%3AMM%2C%20empty%20for%20none
+text 372 360 13 acb2c2ff bold Priority
+rrect 372 379.55 27 27 8 1c1f28ff
+outline 372 379.55 27 27 8 1 3a3f4eff
+rect 378.75 392.05 13.5 2 eaedf4ff
+hit 372 379.55 27 27 618 button Previous%20Priority
+rrect 881 379.55 27 27 8 1c1f28ff
+outline 881 379.55 27 27 8 1 3a3f4eff
+rect 887.75 392.05 13.5 2 eaedf4ff
+rect 893.5 386.3 2 13.5 eaedf4ff
+hit 881 379.55 27 27 619 button Next%20Priority
+text 615.25 385.55 15 eaedf4ff regular normal
+hit 405 379.55 470 27 616 button Priority%3A%20normal
+text 372 412.55 12 9ea5b7ff regular Left%20and%20Right%20change%20it
+text 372 434.75 13 acb2c2ff bold Notes
+rrect 372 454.3 536 27 6 11131aff
+outline 372 454.3 536 27 6 1 3a3f4eff
+clip 380 454.3 520 27
+text 380 460.3 15 eaedf4ff regular ~
+endclip
+hit 372 454.3 536 27 620 field Notes
+text 372 487.3 12 9ea5b7ff regular optional
+endclip
+text 740.9 521.5 15 f0c068ff bold Cancel
+hit 722 515.5 90 27 601 button Cancel
+rrect 818 515.5 90 27 8 f0c068ff
+text 845.6 521.5 15 000000ff bold Save
+hit 818 515.5 90 27 602 button Save

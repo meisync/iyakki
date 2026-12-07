@@ -1,0 +1,42 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold The%20solar%20system
+hit 83.8 8 264.2 24 0 text The%20solar%20system
+clip 12 40 336 688
+rrect 12 40 63.8 24 8 f0c068ff
+text 26.5 44.5 15 000000ff bold Next
+hit 12 40 63.8 24 8 button Next
+rrect 79.8 40 229.09999 24 8 1c1f28ff
+text 94.3 44.5 15 eaedf4ff bold Report%20a%20wrong%20question
+hit 79.8 40 229.09999 24 9 button Report%20a%20wrong%20question
+rrect 12 68 63.8 24 8 ff8080ff
+text 26.5 72.5 15 000000ff bold Stop
+hit 12 68 63.8 24 11 button Stop
+text 12 100 13 acb2c2ff regular Question%201%20of%203
+text 12 123.55 17 eaedf4ff bold Which%20planet%20is%20closest%20to%20the
+text 12 146.5 17 eaedf4ff bold sun%3F
+rrect 12 175.45 336 34.9 8 1f222bff
+hit 12 175.45 336 34.90001 3000 button A%29%20Venus
+outline 12 175.45 336 34.9 8 2 ff8080ff
+text 20 183.45 14 f0c068ff bold A
+text 44 183.45 14 eaedf4ff regular Venus
+rrect 12 216.35 336 34.9 8 1f222bff
+hit 12 216.35 336 34.899994 3001 button B%29%20Mercury
+outline 12 216.35 336 34.9 8 2 74d6a0ff
+text 20 224.35 14 f0c068ff bold B
+text 44 224.35 14 eaedf4ff regular Mercury
+rrect 12 257.25 336 34.9 8 1f222bff
+hit 12 257.25 336 34.899994 3002 button C%29%20Mars
+text 20 265.25 14 f0c068ff bold C
+text 44 265.25 14 eaedf4ff regular Mars
+rrect 12 298.15 336 34.9 8 1f222bff
+hit 12 298.15 336 34.899994 3003 button D%29%20Earth
+text 20 306.15 14 f0c068ff bold D
+text 44 306.15 14 eaedf4ff regular Earth
+text 12 339.05 14 eaedf4ff bold Not%20quite.%20The%20answer%20is%20B%29%20Mercury
+text 12 357.94998 13 acb2c2ff regular Mercury%20orbits%20closest%2C%20at%20about%2058%20million
+text 12 375.49997 13 acb2c2ff regular kilometres.
+endclip

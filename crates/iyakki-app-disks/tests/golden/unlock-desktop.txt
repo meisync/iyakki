@@ -1,0 +1,25 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 600 button Behind%20the%20dialog
+rrect 360 250.625 560 218.75 10 0c0e13ff
+text 372 262.625 20 eaedf4ff bold Unlock%20LUKS
+clip 372 295.625 536 128.75
+text 372 295.625 13 acb2c2ff regular sdc1%20%28LUKS%20%28encrypted%29%29
+text 372 313.175 13 acb2c2ff regular The%20password%20is%20typed%20here%20only.%20It%20goes%20straight%20to%20the%20unlock%20program
+text 372 330.725 13 acb2c2ff regular and%20is%20wiped%3B%20it%20is%20never%20saved%2C%20logged%20or%20shown%20to%20the%20assistant.%20The
+text 372 348.275 13 acb2c2ff regular drive%20opens%20read-only.
+text 372 371.825 13 eaedf4ff bold Password
+rrect 372 391.375 536 27 6 11131aff
+outline 372 391.375 536 27 6 2 7ca4f6ff
+clip 380 391.375 520 27
+text 380 397.375 15 eaedf4ff regular ~
+rect 380 397.375 2 18 7ca4f6ff
+endclip
+hit 372 391.375 536 27 608 field Password
+endclip
+text 740.9 436.375 15 7ca4f6ff bold Cancel
+hit 722 430.375 90 27 601 button Cancel
+rrect 818 430.375 90 27 8 7ca4f6ff
+text 836.9 436.375 15 000000ff bold Unlock
+hit 818 430.375 90 27 602 button Unlock

@@ -1,0 +1,45 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 93.6 1 3a3f4eff
+text 24 14 15 acb2c2ff bold Services
+hit 12 8 93.6 27 10 tab Services
+rect 109.6 34 67.5 1 3a3f4eff
+text 121.6 14 15 acb2c2ff bold Nodes
+hit 109.6 8 67.5 27 11 tab Nodes
+rect 181.1 34 102.299995 1 3a3f4eff
+rect 181.1 33 102.299995 2 46e1ffff
+text 193.1 14 15 eaedf4ff bold Key%2FValue
+hit 181.1 8 102.299995 27 12 tab Key%2FValue
+rect 12 63 67.5 1 3a3f4eff
+text 24 43 15 acb2c2ff bold Setup
+hit 12 37 67.5 27 13 tab Setup
+text 12 72 13 74d6a0ff regular dc1%20%C2%B7%20Consul%201.19.0%20%C2%B7%20leader%2010.0.0.1%3A8300%20%C2%B7%20%E2%80%A6
+hit 12 72 336 17.550001 0 text Cluster
+rrect 12 97.55 81.2 24 8 46e1ffff
+text 26.5 102.05 15 000000ff bold Change
+hit 12 97.55 81.2 24 43 button Change
+rrect 97.2 97.55 81.2 24 8 ff8080ff
+text 111.7 102.05 15 000000ff bold Delete
+hit 97.2 97.55 81.2 24 44 button Delete
+rrect 182.4 97.55 63.8 24 8 1c1f28ff
+text 196.9 102.05 15 eaedf4ff bold Back
+hit 182.4 97.55 63.8 24 48 button Back
+clip 12 129.55 336 598.45
+text 12 129.55 17 eaedf4ff bold app%2Fcolor
+rrect 12 158.5 336 34.9 8 15171fff
+text 20 166.5 14 eaedf4ff mono blue
+hit 12 158.5 336 34.9 0 text Value%20of%20app%2Fcolor
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 2000 button Behind%20the%20dialog
+rrect 8 315.55 344 108.9 10 0c0e13ff
+text 20 327.55 20 eaedf4ff bold Delete%20this%20key%3F
+clip 20 360.55 320 18.9
+text 20 360.55 14 acb2c2ff regular Delete%20app%2Fcolor%20from%20Consul%3F
+endclip
+text 172.9 391.44998 15 46e1ffff bold Cancel
+hit 154 385.44998 90 27 2001 button Cancel
+outline 154 385.44998 90 27 8 2 46e1ffff
+rrect 250 385.44998 90 27 8 ff8080ff
+text 268.9 391.44998 15 000000ff bold Delete
+hit 250 385.44998 90 27 2002 button Delete

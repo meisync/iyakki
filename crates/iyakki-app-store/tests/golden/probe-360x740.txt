@@ -1,0 +1,35 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8 17 eaedf4ff bold Add%20the%20store%20%E2%80%9CTeam
+text 83.8 30.95 17 eaedf4ff bold store%E2%80%9D%3F
+hit 83.8 8 264.2 45.9 0 text Add%20the%20store%20%E2%80%9CTeam%20store%E2%80%9D%3F
+clip 12 61.9 312 666.1
+rrect 12 61.9 312 24 8 7ca4f6ff
+text 28.800003 66.4 15 000000ff bold The%20fingerprints%20match%3A%20add%20thi%E2%80%A6
+hit 12 61.9 312 24 55 button The%20fingerprints%20match%3A%20add%20this%20store
+rrect 12 89.9 81.2 24 8 1c1f28ff
+text 26.5 94.4 15 eaedf4ff bold Cancel
+hit 12 89.9 81.2 24 9 button Cancel
+text 12 121.9 14 eaedf4ff regular Nothing%20is%20added%20yet.%20Compare%20the%20key%27s
+text 12 140.8 14 eaedf4ff regular fingerprint%20below%20with%20the%20one%20the
+text 12 159.70001 14 eaedf4ff regular store%27s%20owner%20gave%20you%20%28on%20their%20page%2C
+text 12 178.6 14 eaedf4ff regular in%20a%20message%2C%20on%20paper%29.%20Add%20the%20store
+text 12 197.5 14 eaedf4ff regular only%20if%20they%20are%20the%20same.
+text 12 226.4 12 7ca4f6ff bold THE%20STORE
+text 12 244.6 14 eaedf4ff bold Team%20store
+text 12 263.5 13 acb2c2ff regular https%3A%2F%2Fteam.example.test%2Fcatalog.json
+text 12 281.05 14 acb2c2ff regular 12%20items%2C%20list%20number%207
+text 12 309.94998 12 7ca4f6ff bold WHO%20VOUCHES%20FOR%20IT
+text 12 328.15 14 f0c068ff regular Not%20vouched%20for%20by%20IYAKKI%3A%20Team%20CA.%20Add
+text 12 347.05 14 f0c068ff regular it%20only%20if%20you%20know%20who%20runs%20it.
+text 12 375.94998 12 7ca4f6ff bold THE%20KEY%27S%20FINGERPRINT
+text 12 394.15 14 eaedf4ff mono AB12%20CD34%20EF56%20AB12%20CD34%20EF56%20AB12
+text 12 413.05 14 eaedf4ff mono CD34
+text 12 437.94998 13 acb2c2ff regular Once%20added%2C%20the%20store%27s%20key%20is%20pinned%3A%20a
+text 12 455.49997 13 acb2c2ff regular store%20whose%20key%20changes%20later%20is%20refused.
+text 12 473.04996 13 acb2c2ff regular Its%20items%20are%20still%20reviewed%20before%20any
+text 12 490.59995 13 acb2c2ff regular install.
+endclip

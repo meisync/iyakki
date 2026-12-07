@@ -1,0 +1,65 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+clip 12 88.8 336 639.2
+text 12 88.8 14 7ca4f6ff bold planned%203
+rrect 12 114.4 336 45.2 10 0c0e13ff
+text 18 117.4 12 eaedf4ff regular F-APP-05%20%20Print%20a%20page
+text 18 134.20001 12 acb2c2ff regular P3%20%C2%B7%20P2
+hit 12 114.4 336 45.2 1004 button F-APP-05%20Print%20a%20page
+rrect 12 165.6 336 45.2 10 0c0e13ff
+text 18 168.6 12 eaedf4ff regular F-APP-06%20%20Export%20the%20calendar
+text 18 185.40001 12 acb2c2ff regular P3%20%C2%B7%20P3
+hit 12 165.6 336 45.2 1005 button F-APP-06%20Export%20the%20calendar
+rrect 12 216.8 336 45.2 10 0c0e13ff
+text 18 219.8 12 eaedf4ff regular F-APP-09%20%20Dark%20mode%20for%20the%20lock%20screen
+text 18 236.6 12 acb2c2ff regular P3%20%C2%B7%20P3
+hit 12 216.8 336 45.2 1008 button F-APP-09%20Dark%20mode%20for%20the%20lock%20screen
+text 12 268 14 f0c068ff bold partial%201
+rrect 12 293.6 336 45.2 10 0c0e13ff
+text 18 296.6 12 eaedf4ff regular F-APP-03%20%20Share%20a%20folder%20with%20another%20person
+text 18 313.40002 12 acb2c2ff regular P2%20%C2%B7%20P1%20%C2%B7%2060%25
+hit 12 293.6 336 45.2 1002 button F-APP-03%20Share%20a%20folder%20with%20another%20person
+text 12 344.8 14 74d6a0ff bold done%202
+rrect 12 370.40002 336 45.2 10 0c0e13ff
+text 18 373.40002 12 eaedf4ff regular F-APP-01%20%20Sign%20in%20with%20a%20password
+text 18 390.2 12 acb2c2ff regular P1%20%C2%B7%20P0%20%C2%B7%20100%25
+hit 12 370.40002 336 45.2 1000 button F-APP-01%20Sign%20in%20with%20a%20password
+rrect 12 421.60004 336 45.2 10 0c0e13ff
+text 18 424.60004 12 eaedf4ff regular F-APP-02%20%20Lock%20the%20screen%20after%20a%20time
+text 18 441.40002 12 acb2c2ff regular P1%20%C2%B7%20P1
+hit 12 421.60004 336 45.2 1001 button F-APP-02%20Lock%20the%20screen%20after%20a%20time
+text 12 472.80005 14 ff8080ff bold blocked%201
+rrect 12 498.40002 336 45.2 10 0c0e13ff
+text 18 501.40002 12 eaedf4ff regular F-APP-07%20%20Read%20the%20camera%20of%20a%20paired%20computer
+text 18 518.2 12 acb2c2ff regular P2%20%C2%B7%20P1
+hit 12 498.40002 336 45.2 1006 button F-APP-07%20Read%20the%20camera%20of%20a%20paired%20computer
+text 12 549.60004 14 acb2c2ff bold deprecated%201
+rrect 12 575.2001 336 45.2 10 0c0e13ff
+text 18 578.2001 12 eaedf4ff regular F-APP-08%20%20Old%20sync%20format
+text 18 595.00006 12 acb2c2ff regular P1%20%C2%B7%20P3
+hit 12 575.2001 336 45.2 1007 button F-APP-08%20Old%20sync%20format
+text 12 626.4 14 acb2c2ff bold review%201
+rrect 12 652 336 45.2 10 0c0e13ff
+text 18 655 12 eaedf4ff regular F-APP-04%20%20Search%20inside%20a%20document
+text 18 671.8 12 acb2c2ff regular P2%20%C2%B7%20P2%20%C2%B7%2030%25
+hit 12 652 336 45.2 1003 button F-APP-04%20Search%20inside%20a%20document
+endclip

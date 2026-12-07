@@ -1,0 +1,60 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 137.1 1 3a3f4eff
+text 40.000004 14 15 acb2c2ff bold Notifications
+hit 28 8 137.1 27 10 tab Notifications
+rect 169.1 34 67.5 1 3a3f4eff
+text 181.1 14 15 acb2c2ff bold Tasks
+hit 169.1 8 67.5 27 11 tab Tasks
+rect 240.6 34 102.299995 1 3a3f4eff
+rect 240.6 33 102.299995 2 f0c068ff
+text 252.6 14 15 eaedf4ff bold Approvals
+hit 240.6 8 102.299995 27 12 tab Approvals
+rrect 28 43 81.2 24 8 f0c068ff
+text 42.5 47.5 15 000000ff bold Answer
+hit 28 43 81.2 24 60 button Answer
+rrect 113.2 43 81.2 24 8 ff8080ff
+text 127.7 47.5 15 000000ff bold Say%20no
+hit 113.2 43 81.2 24 61 button Say%20no
+rrect 198.4 43 176.9 24 8 1c1f28ff
+text 212.9 47.5 15 eaedf4ff bold Open%20the%20question
+hit 198.4 43 176.9 24 62 button Open%20the%20question
+clip 28 75 1224 617
+rrect 28 75 1224 52.450005 6 1f222bff
+rect 28 79 4.5 44.450005 74d6a0ff
+hit 28 75 1224 52.450005 100 item Secret%20wanted%3A%20SFTP%20password%20for%20the%20NAS
+text 36 83 14 eaedf4ff bold Secret%20wanted%3A%20SFTP%20password%20for%20the%20NAS
+text 1079.55 85.95 13 acb2c2ff regular private%20form%20%C2%B7%20just%20now
+text 36 101.9 13 9ea5b7ff regular Enter%20a%20password%20for%20%E2%80%9CSFTP%20password%20for%20the%20NAS%E2%80%9D.%20It%20goes%20straight%20into%20your%20vault%20as%20svc.nas%20and%20the%20assistant%20never%20sees%20it.
+rrect 28 131.45001 1224 52.450005 6 2e3446ff
+outline 28 131.45001 1224 52.450005 6 2 f0c068ff
+rect 28 135.45001 4.5 44.450005 f0c068ff
+hit 28 131.45001 1224 52.450005 101 item Browser%20question%3A%20May%20the%20assistant%20look%20at%20bank.example%3F
+text 36 139.45001 14 eaedf4ff bold Browser%20question%3A%20May%20the%20assistant%20look%20at%20bank.example%3F
+text 1058.1 142.4 13 acb2c2ff regular only%20you%20answer%20%C2%B7%20just%20now
+text 36 158.35 13 9ea5b7ff regular The%20assistant%20wants%20to%20read%20pages%20on%20bank.example%20in%20your%20browser.%20It%20will%20not%20click%20or%20type.
+rrect 28 187.90001 1224 52.450005 6 1f222bff
+rect 28 191.90001 4.5 44.450005 f0c068ff
+hit 28 187.90001 1224 52.449997 102 item Browser%20question%3A%20Your%20turn%3A%20enter%20the%20code
+text 36 195.90001 14 eaedf4ff bold Browser%20question%3A%20Your%20turn%3A%20enter%20the%20code
+text 1058.1 198.85 13 acb2c2ff regular only%20you%20answer%20%C2%B7%20just%20now
+text 36 214.8 13 9ea5b7ff regular Type%20the%20code%20from%20the%20text%20message%2C%20then%20press%20Continue.
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 2200 button Behind%20the%20dialog
+rrect 445 240.15 390 239.7 10 0c0e13ff
+text 457 252.15 20 eaedf4ff bold May%20the%20assistant%20look%20at
+text 457 279.15 20 eaedf4ff bold bank.example%3F
+clip 457 312.15 366 56.699997
+text 457 312.15 14 acb2c2ff regular The%20assistant%20wants%20to%20read%20and%20take%20pictures
+text 457 331.05 14 acb2c2ff regular of%20the%20pages%20you%20have%20open%20on%20this%20site%2C%20and%20to
+text 457 349.94998 14 acb2c2ff regular scroll%20them.%20It%20will%20not%20click%20or%20type.
+endclip
+text 618.25 446.84998 15 f0c068ff bold Allow
+hit 457 440.84998 366 27 2201 button Allow
+text 553 413.84998 15 f0c068ff bold Allow%20for%20this%20visit
+hit 457 407.84998 366 27 2202 button Allow%20for%20this%20visit
+rrect 457 374.84998 366 27 8 f0c068ff
+text 622.6 380.84998 15 000000ff bold Deny
+hit 457 374.84998 366 27 2203 button Deny
+outline 457 374.84998 366 27 8 2 f0c068ff

@@ -1,0 +1,60 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Back
+hit 20 8 63.3 24 1 button Back
+text 101.55 12.5 15 6750a4ff bold Clone%20from%20address%E2%80%A6
+hit 87.3 8 193.79999 24 82 button Clone%20from%20address%E2%80%A6
+text 299.34998 12.5 15 6750a4ff bold Refresh
+hit 285.09998 8 89.399994 24 2 button Refresh
+shadow 20 40 243.2 420 16 6 0000005a
+rrect 20 40 243.2 420 12 ece6f0ff
+rrect 28 48 227.2 24 8 e7e0ecff
+rect 36 71.5 211.2 0.5 49454fff
+text 38 52.5 15 5e5a66ff regular Search
+hit 28 48 227.2 24 100 field Search
+rrect 28 78 227.2 24 8 f3edf7ff
+text 211.45 83.5 13 5e5a66ff regular trunk
+text 58.5 82.5 15 1d1b20ff regular notes
+hit 28 78 227.2 24 108 item notes
+rrect 28 106 227.2 24 8 f3edf7ff
+text 152.85 111.5 13 5e5a66ff regular feature%2Fsear%E2%80%A6
+text 58.5 110.5 15 1d1b20ff regular tools
+hit 28 106 227.2 24 109 item tools
+rrect 28 134 227.2 24 8 f3edf7ff
+rrect 28 134 227.2 24 8 1d1b201e
+outline 28 134 227.2 24 8 2 6750a4ff
+text 218.59999 139.5 13 5e5a66ff regular main
+text 58.5 138.5 15 1d1b20ff regular website
+hit 28 134 227.2 24 110 item website
+text 28 438 12 5e5a66ff regular 3%20of%203
+text 271.2 40 14 1d1b20ff bold More%20for%20website
+rrect 271.2 65.6 508.8 24 8 e7e0ecff
+rect 279.2 87.6 492.8 2 6750a4ff
+text 281.2 70.1 15 5e5a66ff regular Search
+rect 281.2 70.1 1 18 6750a4ff
+hit 271.2 65.6 508.8 24 18000 field Search
+rrect 271.2 95.6 508.8 48.45 12 e8def8ff
+hit 271.2 95.6 508.8 48.45 18008 item Branches
+outline 271.2 95.6 508.8 48.45 12 0.5 6750a4a0
+text 328.2 101.6 14 1d1b20ff bold Branches
+text 328.2 120.5 13 5e5a66ff regular The%20local%20branches%3A%20make%20one%2C%20switch%20to%20one
+rrect 271.2 150.05 508.8 48.45 12 f3edf7ff
+hit 271.2 150.05 508.8 48.45 18009 item Fetch
+text 328.2 156.05 14 1d1b20ff bold Fetch
+text 328.2 174.95 13 5e5a66ff regular Ask%20the%20host%20what%20is%20new%3B%20the%20working%20copy%20does%20not%20change
+rrect 271.2 204.5 508.8 48.45 12 f3edf7ff
+hit 271.2 204.5 508.8 48.45 18010 item Pull
+text 328.2 210.5 14 1d1b20ff bold Pull
+text 328.2 229.4 13 5e5a66ff regular Bring%20in%20the%20host%27s%20new%20commits%2C%20fast-forward%20only
+rrect 271.2 258.95 508.8 48.45 12 f3edf7ff
+hit 271.2 258.95 508.8 48.45 18011 item Push
+text 328.2 264.95 14 1d1b20ff bold Push
+text 328.2 283.85 13 5e5a66ff regular Send%20this%20branch%20to%20the%20host%2C%20never%20forced
+rrect 271.2 313.40002 508.8 48.45 12 f3edf7ff
+hit 271.2 313.40002 508.8 48.45 18012 item Amend%20the%20last%20commit
+text 328.2 319.40002 14 1d1b20ff bold Amend%20the%20last%20commit
+text 328.2 338.30002 13 5e5a66ff regular Add%20what%20is%20staged%20to%20it%20or%20change%20its%20message%20%28never%20after%20%E2%80%A6
+rrect 271.2 367.85004 508.8 48.45 12 f3edf7ff
+hit 271.2 367.85004 508.8 48.45 18013 item Stage%20parts%20of%20the%20chosen%20file
+text 328.2 373.85004 14 1d1b20ff bold Stage%20parts%20of%20the%20chosen%20file
+text 328.2 392.75003 13 5e5a66ff regular Choose%20the%20parts%20%28hunks%29%20of%20a%20changed%20file%20to%20put%20in%20the%20nex%E2%80%A6

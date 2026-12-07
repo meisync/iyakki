@@ -1,0 +1,126 @@
+app: Widgets
+screen: 1920x1080
+clicked: Key monitor (keys and modifiers)
+group: Input diagnostics
+focused: (nothing)
+buttons:
+  Search
+  Gestures (tap, press, drag, swipe, pinch)
+  Refresh heartbeat
+  Forms
+  Form rows (switch, check, radio, slider, stepper)
+  Tab strip and segmented control
+  Dialogs
+  Dialog (notice, confirm, danger)
+  Dialogs of three regions (footers, sizes, skins)
+  Modal form (text, secret, path, number, choice)
+  Context menu
+  Choosers
+  Picker (drop-down with search)
+  Path field (browse the person's folders)
+  Text
+  Multi-line text field
+  Rich text (links, selection)
+  Feedback
+  Toasts
+  Status line
+  Tooltip and hover
+  Cards: badges, chips, progress, stats, legend, empty state
+  Icons
+  Tables
+  Table
+  Files
+  Files view (the sample home)
+  Embedded views
+  Chat view (a scripted assistant)
+  Browser view (sample pages)
+  Terminal view (a scripted shell)
+  Editor view (a sample file)
+  Audio view (a sample player)
+  Camera view (sample cameras)
+  Input diagnostics
+  Pointer monitor
+  Key monitor (keys and modifiers)
+  Text input monitor
+  Results
+  Report issue
+  Options
+  Try it
+  Steps
+  Log
+  Key pad
+  Event log strip
+  clock
+  developer mode on
+  clipboard history
+  inbox
+  layout
+  screenshot
+  devices
+  help
+  Back
+  settings
+  volume
+  home
+  view 1 Main
+  view 2 media
+text:
+  51,8  Widgets
+  1602,5  24
+  142,12  Built on the UI SDK
+  1084,14  DEV · TRUSTED COMPUTER <computer>
+  1331,12  21:56
+  1381,13  Thu 3 Dec
+  1735,12  F1  Help
+  1833,12  ← Back
+  39,74  Search
+  348,69  Report iss…
+  467,69  Options
+  333,93  Key monitor (keys and modifiers)
+  76,100  Gestures (tap, press, drag, swi…
+  333,113  Normal  ·  text Host, look Host, sample width Full width
+  76,124  Refresh heartbeat
+  574,137  Try it
+  1093,137  Steps
+  1622,137  Log
+  57,149  Forms
+  340,168  Press keys here: letters, Ctrl, Alt, Shift, Home, End, PageUp, PageDown, F1 to F12, Esc.
+  76,173  Form rows (switch, check, radi…
+  76,197  Tab strip and segmented control
+  57,221  Dialogs
+  76,245  Dialog (notice, confirm, danger)
+  76,269  Dialogs of three regions (footer…
+  76,294  Modal form (text, secret, path, …
+  76,318  Context menu
+  57,342  Choosers
+  76,366  Picker (drop-down with search)
+  76,390  Path field (browse the person's…
+  57,415  Text
+  76,439  Multi-line text field
+  76,463  Rich text (links, selection)
+  57,487  Feedback
+  76,511  Toasts
+  76,536  Status line
+  76,560  Tooltip and hover
+  76,584  Cards: badges, chips, progress,…
+  76,608  Icons
+  57,632  Tables
+  76,657  Table
+  57,681  Files
+  76,705  Files view (the sample home)
+  57,729  Embedded views
+  76,753  Chat view (a scripted assistant)
+  76,777  Browser view (sample pages)
+  76,802  Terminal view (a scripted shell)
+  76,826  Editor view (a sample file)
+  76,850  Audio view (a sample player)
+  76,874  Camera view (sample cameras)
+  57,898  Input diagnostics
+  76,923  Pointer monitor
+  76,947  Key monitor (keys and modifiers)
+  76,971  Text input monitor
+  57,995  Results
+  333,1013  Event log: 1738 events given to the bench
+  31,1036  43 of 46 · 1 chosen
+  1779,1044  1 Main
+  1845,1044  2 media

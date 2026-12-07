@@ -1,0 +1,34 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Data%20sources
+hit 20 8 132.9 24 42 button Data%20sources
+text 171.15 12.5 15 6750a4ff bold Refresh
+hit 156.9 8 89.399994 24 41 button Refresh
+text 264.55 12.5 15 6750a4ff bold New%20dashboard
+hit 250.29999 8 141.6 24 43 button New%20dashboard
+text 410.15 12.5 15 6750a4ff bold Edit
+hit 395.9 8 63.3 24 46 button Edit
+text 477.45 12.5 15 6750a4ff bold Delete
+hit 463.2 8 80.7 24 47 button Delete
+text 562.15 12.5 15 6750a4ff bold Templates
+hit 547.9 8 106.799995 24 44 button Templates
+text 672.95 12.5 15 6750a4ff bold Import
+hit 658.7 8 80.7 24 45 button Import
+shadow 20 40 760 420 16 6 0000005a
+rrect 20 40 760 420 12 ece6f0ff
+rrect 28 48 744 24 8 e7e0ecff
+rect 36 70 728 2 6750a4ff
+text 38 52.5 15 5e5a66ff regular Search
+rect 38 52.5 1 18 6750a4ff
+hit 28 48 744 24 200000 field Search
+rrect 28 78 744 24 8 f3edf7ff
+rrect 28 78 744 24 8 1d1b201e
+outline 28 78 744 24 8 2 6750a4ff
+text 706.8 83.5 13 5e5a66ff regular 6%20panels
+text 58.5 82.5 15 1d1b20ff regular This%20computer
+hit 28 78 744 24 200008 item This%20computer
+rrect 28 106 744 24 8 f3edf7ff
+text 578.1 111.5 13 5e5a66ff regular 0%20panels%20%C2%B7%20shared%20with%20you
+text 58.5 110.5 15 1d1b20ff regular Empty%20board
+hit 28 106 744 24 200009 item Empty%20board
+text 28 438 12 5e5a66ff regular 2%20of%202

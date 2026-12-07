@@ -1,0 +1,40 @@
+iyakki-display-list 1 1280 720
+rrect 0 0 1280 720 10 0c0e13ff
+rrect 8 8 81.2 24 8 1c1f28ff
+text 22.5 12.5 15 eaedf4ff bold Reload
+hit 8 8 81.2 24 900 button Reload
+text 8 36 14 eaedf4ff bold Feature%20map%20%284%20open%20rows%29
+rrect 8 58.9 1264 653.1 10 0c0e13ff
+rrect 16 66.9 1248 24 6 11131aff
+outline 16 66.9 1248 24 6 2 7ca4f6ff
+text 26 71.4 15 9ea5b7ff regular Search
+rect 26 71.4 2 18 7ca4f6ff
+hit 16 66.9 1248 24 901 field Search
+rrect 16 96.9 1248 24 6 1f222bff
+outline 16 96.9 1248 24 6 2 7ca4f6ff
+line 24 105.15 27.75 112.65 2 acb2c2ff
+line 27.75 112.65 31.5 105.15 2 acb2c2ff
+text 46.5 101.4 15 eaedf4ff regular Group%201%20%283%20rows%29
+hit 16 96.9 1248 24 909 item Group%201%20%283%20rows%29
+rrect 16 124.9 1248 24 6 1f222bff
+text 991.44995 130.4 13 9ea5b7ff regular Tile%20renderer%3B%20waits%20for%20nothing%20open
+text 69 129.4 15 eaedf4ff regular F-A-03%20%20planned
+hit 16 124.9 1248 24 910 item F-A-03%20%20planned
+rrect 16 152.9 1248 24 6 1f222bff
+text 991.44995 158.4 13 9ea5b7ff regular Tile%20list%3B%20waits%20for%20F-A-03%20%28planned%29
+text 69 157.4 15 eaedf4ff regular F-A-02%20%20partial
+hit 16 152.9 1248 24 911 item F-A-02%20%20partial
+rrect 16 180.9 1248 24 6 1f222bff
+text 991.44995 186.4 13 9ea5b7ff regular Tile%20page%3B%20waits%20for%20F-A-02%20%28partial%29
+text 69 185.4 15 eaedf4ff regular F-A-01%20%20planned
+hit 16 180.9 1248 24 912 item F-A-01%20%20planned
+rrect 16 208.9 1248 24 6 1f222bff
+line 24 217.15 27.75 224.65 2 acb2c2ff
+line 27.75 224.65 31.5 217.15 2 acb2c2ff
+text 46.5 213.4 15 eaedf4ff regular Group%202%20%281%20row%29
+hit 16 208.9 1248 24 913 item Group%202%20%281%20row%29
+rrect 16 236.9 1248 24 6 1f222bff
+text 1048.65 242.4 13 9ea5b7ff regular Clock%3B%20waits%20for%20nothing%20open
+text 69 241.4 15 eaedf4ff regular F-B-01%20%20planned
+hit 16 236.9 1248 24 914 item F-B-01%20%20planned
+text 16 690 12 9ea5b7ff regular 6%20of%206

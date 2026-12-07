@@ -1,0 +1,113 @@
+//! RAG built as a real WASM tile (src/guest.rs, `--features tile`) and run in the real sandbox through the tile host against a SCRIPTED core: the `rag` domain is
+//! answered by this file, not by the real core (the browser tile host has no `rag` arm yet, row F-SDK-2601). The test builds the guest with the installed wasm32 target
+//! (offline) and says why it skipped when that target is not installed.
+use iyakki_tile_abi::{Color, DisplayList, Event, Op};
+use iyakki_tile_host::{Budgets, ServiceBackend, TileManifest, TileRunner};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+
+const THEME: Event = Event::Theme { dark: false, accent: Color(40, 110, 220, 255), background: Color(245, 245, 245, 255), foreground: Color(20, 20, 20, 255) };
+
+fn target_installed() -> bool {
+    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    sysroot.is_some_and(|s| PathBuf::from(s).join("lib/rustlib/wasm32-unknown-unknown/lib").is_dir())
+}
+
+fn build_once() -> Option<Vec<u8>> {
+    if !target_installed() {
+        eprintln!("skipped: the wasm32-unknown-unknown target is not installed");
+        return None;
+    }
+    let (dir, own) = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(d) => (PathBuf::from(d), false),
+        None => (std::env::temp_dir().join(format!("iyakki-app-rag-wasm-{}", std::process::id())), true),
+    };
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let out = Command::new(cargo)
+        .args(["build", "--release", "--lib", "--offline", "--target", "wasm32-unknown-unknown", "-p", "iyakki-app-rag", "--features", "tile"])
+        .env("CARGO_TARGET_DIR", &dir)
+        .env_remove("RUSTFLAGS")
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("cargo starts");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let bytes = std::fs::read(dir.join("wasm32-unknown-unknown/release/iyakki_app_rag.wasm")).expect("the wasm file");
+    if own {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    Some(bytes)
+}
+
+#[derive(Default)]
+struct Core {
+    log: Mutex<Vec<String>>,
+    /// The jobs the scripted core finished and has not handed over yet (F-SDK-2807: a job starts at once and is asked for on a later call).
+    finished: Mutex<Vec<Value>>,
+}
+
+impl ServiceBackend for Core {
+    fn call(&self, d: &str, m: &str, j: &str) -> Result<String, String> {
+        self.log.lock().unwrap().push(format!("{d}.{m} {j}"));
+        let a: Value = serde_json::from_str(j).map_err(|_| "bad json".to_string())?;
+        let _ = &a;
+        let v = match (d, m) {
+            ("dock", _) => json!({}),
+            ("rag", "docs_folders") => json!({ "folders": "docs/shared" }),
+            ("rag", "external_backends") => json!({ "n": 0 }),
+            ("rag", "index_start") => {
+                self.finished.lock().unwrap().push(json!({ "kind": "indexed", "message": "1 documents indexed" }));
+                json!({})
+            }
+            ("rag", "answers") => json!({ "answers": std::mem::take(&mut *self.finished.lock().unwrap()) }),
+            ("rag", "docs") => json!({ "docs": [{ "ns": "shared", "id": "d0", "title": "Operations guide", "source": "sample-ops.md", "chunks": 6 }] }),
+            ("rag", "runs") => json!({ "runs": [] }),
+            ("rag", "search_start") => {
+                self.finished.lock().unwrap().push(json!({ "kind": "search", "answer": null, "hits": [{ "ns": "shared", "doc_id": "d0", "title": "Operations guide", "source": "sample-ops.md", "text": "The deploy key is kept in the vault.", "score": 1.0, "bm25": 2.0, "vector": 0.5 }], "warnings": [] }));
+                json!({})
+            }
+            _ => return Err("no such call".into()),
+        };
+        Ok(v.to_string())
+    }
+}
+
+fn runner(wasm: &[u8], core: &Arc<Core>, w: i32, h: i32) -> TileRunner {
+    let mut r = TileRunner::load(wasm, TileManifest::new("rag", &["rag", "dock"]), Budgets::default(), Some(core.clone() as Arc<dyn ServiceBackend>), 7).expect("the host accepts the tile");
+    r.init(w, h, 100, THEME).unwrap();
+    r
+}
+
+fn texts(l: &DisplayList) -> Vec<String> {
+    l.ops.iter().filter_map(|o| if let Op::Text { text, .. } = o { Some(text.clone()) } else { None }).collect()
+}
+
+fn asked(core: &Core, what: &str) -> bool {
+    core.log.lock().unwrap().iter().any(|l| l.starts_with(what))
+}
+
+#[test]
+fn rag_as_a_real_wasm_tile_reads_the_folders_at_the_first_heartbeat_searches_and_draws_the_passages_it_got() {
+    let Some(wasm) = build_once() else { return };
+    assert!(wasm.len() < 4_000_000, "the tile is {} bytes", wasm.len());
+    let core = Arc::new(Core::default());
+    let mut w = runner(&wasm, &core, 800, 480);
+    assert!(core.log.lock().unwrap().is_empty(), "nothing is asked while the module is made: {:?}", core.log.lock().unwrap());
+    w.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    assert!(asked(&core, "rag.index_start"), "{:?}", core.log.lock().unwrap());
+    w.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    let t = texts(&w.frame().unwrap());
+    assert!(t.iter().any(|x| x.contains("documents indexed")), "the sentence of the finished job: {t:?}");
+    w.event(&[Event::TextInput { text: "deploy key".into() }]).unwrap();
+    w.event(&[Event::Key { code: 13, mods: 0, down: true }]).unwrap();
+    w.event(&[Event::Tick { dt_ms: 100 }]).unwrap();
+    {
+        let log = core.log.lock().unwrap();
+        assert!(log.iter().any(|l| l.starts_with("rag.search_start") && l.contains("deploy key") && l.contains("\"ask\":false")), "{log:?}");
+    }
+    let t = texts(&w.frame().unwrap());
+    // the card shows the source and the passage (no longer the document title)
+    assert!(t.iter().any(|x| x.contains("sample-ops.md")), "the hit is drawn: {t:?}");
+    assert!(t.iter().any(|x| x.contains("deploy key is kept in the vault")), "the passage is drawn: {t:?}");
+}

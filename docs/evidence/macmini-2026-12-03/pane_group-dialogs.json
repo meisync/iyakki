@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-dialogs",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Dialog (notice, confirm, danger)",
+    "frame not blank (988 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:43:47",
+  "what": "clicked the group 'Dialogs' in the Widgets app until its list showed 'Dialog (notice, confirm, danger)', read `dev state` and a screenshot"
+}

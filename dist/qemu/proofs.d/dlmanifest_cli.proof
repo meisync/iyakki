@@ -1,0 +1,20 @@
+# F-QA-11 (the program side only): `iyakki dlmanifest` on the real image: the bundled manifest is checked against its rules, a signing key is made once and never overwritten, a malformed manifest is refused before it is signed, and a manifest with no signature is refused.
+timeout: 60
+--- run
+iyakki dlmanifest check
+iyakki dlmanifest keygen k.key | sed 's/[0-9a-f]\{40,\}/<public key>/'
+iyakki dlmanifest keygen k.key 2>&1; echo "second keygen rc=$?"
+ls -l k.key | cut -c1-10
+echo '{"not":"a manifest"}' > m.json
+iyakki dlmanifest sign m.json --key k.key 2>&1; echo "sign malformed rc=$?"
+iyakki dlmanifest verify m.json 2>&1; echo "verify unsigned rc=$?"
+--- expect
+must ^bundled manifest OK: sequence \d+, \d+ items; public key built in
+must ^public key \(put it in legal/downloads-manifest.pub\): <public key>
+must cannot create k.key: File exists
+must ^second keygen rc=1
+must ^-rw-------
+must the manifest is malformed: unknown field
+must ^sign malformed rc=1
+must cannot read the signature
+must ^verify unsigned rc=1

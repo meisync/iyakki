@@ -1,0 +1,24 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 168.2 24 8 7ca4f6ff
+text 94.3 12.5 15 000000ff bold Make%20a%20dashboard
+hit 79.8 8 168.2 24 54 button Make%20a%20dashboard
+rrect 12 40 336 688 10 0c0e13ff
+rrect 20 48 320 24 6 11131aff
+outline 20 48 320 24 6 2 7ca4f6ff
+text 30 52.5 15 9ea5b7ff regular Search
+rect 30 52.5 2 18 7ca4f6ff
+hit 20 48 320 24 210000 field Search
+rrect 20 78 320 24 6 1f222bff
+outline 20 78 320 24 6 2 7ca4f6ff
+text 191.25 83.5 13 9ea5b7ff regular needs%20prometheus%20%C2%B7%E2%80%A6
+text 50.5 82.5 15 eaedf4ff regular Prometheus%3A%20nod%E2%80%A6
+hit 20 78 320 24 210008 item Prometheus%3A%20node%20CPU%2C%20memory%2C%20disk
+rrect 20 106 320 24 6 1f222bff
+text 191.25 111.5 13 9ea5b7ff regular needs%20kube%20%C2%B7%20Nodes%E2%80%A6
+text 50.5 110.5 15 eaedf4ff regular Local%20cluster%20%28%E2%80%A6
+hit 20 106 320 24 210009 item Local%20cluster%20%28k3s%29
+text 20 706 12 9ea5b7ff regular 2%20of%202

@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-input-diagnostics",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Pointer monitor",
+    "frame not blank (1440 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:48:17",
+  "what": "clicked the group 'Input diagnostics' in the Widgets app until its list showed 'Pointer monitor', read `dev state` and a screenshot"
+}

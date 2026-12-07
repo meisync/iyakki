@@ -1,0 +1,41 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 40 button Back
+rrect 95.8 8 89.899994 24 8 1c1f28ff
+text 110.3 12.5 15 eaedf4ff bold Refresh
+hit 95.8 8 89.899994 24 41 button Refresh
+rrect 189.7 8 63.8 24 8 1c1f28ff
+text 204.2 12.5 15 eaedf4ff bold Test
+hit 189.7 8 63.8 24 52 button Test
+rrect 257.5 8 98.6 24 8 1c1f28ff
+text 272 12.5 15 eaedf4ff bold Test%20all
+hit 257.5 8 98.6 24 53 button Test%20all
+rrect 360.1 8 159.5 24 8 1c1f28ff
+text 374.6 12.5 15 eaedf4ff bold Add%20data%20source
+hit 360.1 8 159.5 24 61 button Add%20data%20source
+rrect 523.6 8 168.2 24 8 1c1f28ff
+text 538.1 12.5 15 eaedf4ff bold Edit%20data%20source
+hit 523.6 8 168.2 24 62 button Edit%20data%20source
+text 28 36 14 eaedf4ff bold Data%20sources
+rrect 28 62.9 1224 629.1 10 0c0e13ff
+rrect 36 70.9 1208 24 6 11131aff
+outline 36 70.9 1208 24 6 2 7ca4f6ff
+text 46 75.4 15 9ea5b7ff regular Search
+rect 46 75.4 2 18 7ca4f6ff
+hit 36 70.9 1208 24 200000 field Search
+rrect 36 100.9 1208 24 6 1f222bff
+outline 36 100.9 1208 24 6 2 7ca4f6ff
+text 1121.6 106.4 13 9ea5b7ff regular system%20%C2%B7%20Working
+text 66.5 105.4 15 eaedf4ff regular This%20computer
+hit 36 100.9 1208 24 200008 item This%20computer
+rrect 36 128.9 1208 24 6 1f222bff
+text 892.8 134.4 13 9ea5b7ff regular prometheus%20%C2%B7%20Failed%3A%20Connection%20refused%20%C2%B7%20shared
+text 66.5 133.4 15 eaedf4ff regular Prometheus%20%28lab%29
+hit 36 128.9 1208 24 200009 item Prometheus%20%28lab%29
+rrect 36 156.9 1208 24 6 1f222bff
+text 1085.85 162.4 13 9ea5b7ff regular files%20%C2%B7%20Not%20tried%20yet
+text 66.5 161.4 15 eaedf4ff regular CSV%20files
+hit 36 156.9 1208 24 200010 item CSV%20files
+text 36 670 12 9ea5b7ff regular 3%20of%203

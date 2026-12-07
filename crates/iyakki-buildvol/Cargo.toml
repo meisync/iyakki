@@ -1,0 +1,9 @@
+[package]
+name = "iyakki-buildvol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The compressed build volume (F-SDK-7413): the Host trait, the checks, the make and status steps, the local-path setting of the dev cluster and the handle the core installs. No system calls: the machine's own Host stays in the core."
+
+[dependencies]
+serde_json = "1"

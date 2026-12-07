@@ -1,0 +1,53 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Disks%20%C2%B7%20sdb
+text 12 43 14 eaedf4ff bold Acme%20Stick
+text 12 61.9 13 acb2c2ff regular sdb%20%C2%B7%208.0%20GB%20%C2%B7%20USB%20%C2%B7%20GPT
+text 12 79.450005 13 9ea5b7ff regular serial%20SER12345
+rrect 12 101.00001 83.86 21 10.5 2e3446ff
+text 20 105.00001 13 eaedf4ff bold REMOVABLE
+hit 12 101.00001 83.86 21 0 text REMOVABLE
+rrect 12 130 107.299995 24 8 ff8080ff
+text 26.5 134.5 15 000000ff bold New%20table
+hit 12 130 107.299995 24 33 button New%20table
+rrect 123.299995 130 142.1 24 8 1c1f28ff
+text 137.8 134.5 15 eaedf4ff bold Add%20partition
+hit 123.299995 130 142.1 24 34 button Add%20partition
+rrect 12 158 81.2 24 8 ff8080ff
+text 26.5 162.5 15 000000ff bold Delete
+hit 12 158 81.2 24 35 button Delete
+rrect 97.2 158 81.2 24 8 ff8080ff
+text 111.7 162.5 15 000000ff bold Format
+hit 97.2 158 81.2 24 36 button Format
+rrect 182.4 158 81.2 24 8 1c1f28ff
+text 196.9 162.5 15 eaedf4ff bold Rename
+hit 182.4 158 81.2 24 37 button Rename
+rrect 12 186 81.2 24 8 1c1f28ff
+text 26.5 190.5 15 eaedf4ff bold Resize
+hit 12 186 81.2 24 38 button Resize
+rrect 97.2 186 168.2 24 8 1c1f28ff
+text 111.7 190.5 15 eaedf4ff bold Read%20table%20again
+hit 97.2 186 168.2 24 39 button Read%20table%20again
+rrect 269.4 186 63.8 24 8 1c1f28ff
+text 283.9 190.5 15 eaedf4ff bold Done
+hit 269.4 186 63.8 24 32 button Done
+text 12 218 13 ff8080ff regular Partition%201%20is%20chosen%3A%20Delete%2C%20Format%2C%20Rename
+text 12 235.55 13 ff8080ff regular and%20Resize%20act%20on%20it.%20Nothing%20is%20changed%20until
+text 12 253.1 13 ff8080ff regular you%20have%20seen%20the%20plan%2C%20typed%20the%20drive%27s%20name
+text 12 274.65 14 74d6a0ff regular Looking%20at%20the%20drives%20again.
+text 12 301.55 17 eaedf4ff bold Partitions
+rect 12 327.5 336 1 3a3f4eff
+hit 12 301.55 336 26.95 0 text Partitions
+rrect 12 332.5 336 21 6 15171fff
+rrect 13 333.5 334 19 6 74d6a082
+outline 13 333.5 334 19 6 2 eaedf4ff
+hit 13 333.5 334 19 100 button partition%20STICK
+rrect 12 361.5 336 48.45 8 2e3446ff
+hit 12 361.5 336 48.45 3208 item 1%20%20STICK%20%28ext4%29
+outline 12 361.5 336 48.45 8 1 7ca4f6a0
+text 278.8 379.225 13 9ea5b7ff regular not%20open
+text 69 367.5 14 eaedf4ff bold 1%20%20STICK%20%28ext4%29
+text 69 386.4 13 9ea5b7ff regular 8.0%20GB
+rrect 12 700.5 66.8 31.499998 8 1c1f28ff
+text 28.000002 708.75 15 eaedf4ff bold Back
+hit 12 700.5 66.8 31.499998 10 button Back

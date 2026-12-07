@@ -1,0 +1,9 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Copying
+text 12 43 14 eaedf4ff regular Copying%201%20file%20%281%20MB%29%E2%80%A6
+text 12 69.9 13 acb2c2ff regular Copied
+text 280.14 69.9 13 eaedf4ff bold 0%20of%201%20MB
+rrect 12 89.450005 336 8 4 3a3f4eff
+hit 12 69.9 336 27.550003 0 text Copied
+text 12 105.450005 12 acb2c2ff regular You%20can%20keep%20working%3B%20this%20closes%20by%20itself%20when%20%E2%80%A6

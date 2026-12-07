@@ -1,0 +1,197 @@
+iyakki-display-list 1 1920 1080
+grad 0 0 1920 1080 16181fff 0b0c11ff
+rrect 28 28 330 1024 10 0c0e13ff
+rrect 36 36 314 24 6 11131aff
+outline 36 36 314 24 6 1 3a3f4eff
+text 46 40.5 15 9ea5b7ff regular Search
+hit 36 36 314 24 1000 field Search
+rrect 36 66 314 24 6 1f222bff
+outline 36 66 314 24 6 2 5ec4a0ff
+line 44 74.25 47.75 81.75 2 acb2c2ff
+line 47.75 81.75 51.5 74.25 2 acb2c2ff
+text 66.5 70.5 15 eaedf4ff regular Lists%20and%20trees
+hit 36 66 314 24 1008 item Lists%20and%20trees
+rrect 36 94 314 24 6 1f222bff
+text 89 98.5 15 eaedf4ff regular ListView%20%28one%20choice%29
+hit 36 94 314 24 1009 item ListView%20%28one%20choice%29
+rrect 36 122 314 24 6 1f222bff
+text 89 126.5 15 eaedf4ff regular ListView%20%28many%20choices%29
+hit 36 122 314 24 1010 item ListView%20%28many%20choices%29
+rrect 36 150 314 24 6 1f222bff
+text 89 154.5 15 eaedf4ff regular TreeView
+hit 36 150 314 24 1011 item TreeView
+rrect 36 178 314 24 6 1f222bff
+line 47.75 182.5 51.5 190 2 acb2c2ff
+line 51.5 190 47.75 197.5 2 acb2c2ff
+text 66.5 182.5 15 eaedf4ff regular Scrolling%20and%20gestures
+hit 36 178 314 24 1012 item Scrolling%20and%20gestures
+rrect 36 206 314 24 6 1f222bff
+line 47.75 210.5 51.5 218 2 acb2c2ff
+line 51.5 218 47.75 225.5 2 acb2c2ff
+text 66.5 210.5 15 eaedf4ff regular Forms
+hit 36 206 314 24 1013 item Forms
+rrect 36 234 314 24 6 1f222bff
+line 47.75 238.5 51.5 246 2 acb2c2ff
+line 51.5 246 47.75 253.5 2 acb2c2ff
+text 66.5 238.5 15 eaedf4ff regular Dialogs
+hit 36 234 314 24 1014 item Dialogs
+rrect 36 262 314 24 6 1f222bff
+line 47.75 266.5 51.5 274 2 acb2c2ff
+line 51.5 274 47.75 281.5 2 acb2c2ff
+text 66.5 266.5 15 eaedf4ff regular Choosers
+hit 36 262 314 24 1015 item Choosers
+rrect 36 290 314 24 6 1f222bff
+line 47.75 294.5 51.5 302 2 acb2c2ff
+line 51.5 302 47.75 309.5 2 acb2c2ff
+text 66.5 294.5 15 eaedf4ff regular Text
+hit 36 290 314 24 1016 item Text
+rrect 36 318 314 24 6 1f222bff
+line 47.75 322.5 51.5 330 2 acb2c2ff
+line 51.5 330 47.75 337.5 2 acb2c2ff
+text 66.5 322.5 15 eaedf4ff regular Feedback
+hit 36 318 314 24 1017 item Feedback
+rrect 36 346 314 24 6 1f222bff
+line 47.75 350.5 51.5 358 2 acb2c2ff
+line 51.5 358 47.75 365.5 2 acb2c2ff
+text 66.5 350.5 15 eaedf4ff regular Tables
+hit 36 346 314 24 1018 item Tables
+rrect 36 374 314 24 6 1f222bff
+line 47.75 378.5 51.5 386 2 acb2c2ff
+line 51.5 386 47.75 393.5 2 acb2c2ff
+text 66.5 378.5 15 eaedf4ff regular Files
+hit 36 374 314 24 1019 item Files
+rrect 36 402 314 24 6 1f222bff
+line 47.75 406.5 51.5 414 2 acb2c2ff
+line 51.5 414 47.75 421.5 2 acb2c2ff
+text 66.5 406.5 15 eaedf4ff regular Embedded%20views
+hit 36 402 314 24 1020 item Embedded%20views
+rrect 36 430 314 24 6 1f222bff
+line 47.75 434.5 51.5 442 2 acb2c2ff
+line 51.5 442 47.75 449.5 2 acb2c2ff
+text 66.5 434.5 15 eaedf4ff regular Input%20diagnostics
+hit 36 430 314 24 1021 item Input%20diagnostics
+rrect 36 458 314 24 6 1f222bff
+line 47.75 462.5 51.5 470 2 acb2c2ff
+line 51.5 470 47.75 477.5 2 acb2c2ff
+text 66.5 462.5 15 eaedf4ff regular Results
+hit 36 458 314 24 1022 item Results
+text 36 1030 12 9ea5b7ff regular 15%20of%2046%20%C2%B7%201%20chosen
+rrect 386 28 132.4 28.5 8 5ec4a0ff
+text 400 34.75 15 000000ff bold Report%20issue
+hit 386 28 132.4 28.5 2 button Report%20issue
+rrect 524.4 28 88.899994 28.5 8 1c1f28ff
+text 542.75 34.75 15 eaedf4ff bold Optio%E2%80%A6
+hit 524.4 28 88.899994 28.5 3 button Options
+text 386 62.5 17 eaedf4ff bold Dialogs%20of%20three%20regions%20%28footers%2C%20sizes%2C%20skins%29
+text 386 85.45 12 9ea5b7ff regular Normal%20%20%C2%B7%20%20text%20Host%2C%20look%20Host%2C%20sample%20width%20Full%20width
+rrect 386 107.649994 1506 27 8 1f222bff
+rrect 386 107.649994 502 27 8 5ec4a0ff
+text 610.9 113.649994 15 000000ff bold Try%20it
+hit 386 107.649994 502 27 2200 tab Try%20it
+text 1117.25 113.649994 15 acb2c2ff bold Steps
+hit 888 107.649994 502 27 2201 tab Steps
+text 1627.95 113.649994 15 acb2c2ff bold Log
+hit 1390 107.649994 502 27 2202 tab Log
+grad 386 140.65 1506 856.75 16181fff 0b0c11ff
+clip 386 140.65 1506 856.75
+rrect 386 140.65 1506 856.75 10 0c0e13ff
+rrect 394 148.65 71.5 28.5 8 1c1f28ff
+text 408 155.4 15 eaedf4ff bold Alert
+hit 394 148.65 71.5 28.5 10030 button Alert
+rrect 471.5 148.65 88.899994 28.5 8 1c1f28ff
+text 489.85 155.4 15 eaedf4ff bold Confi%E2%80%A6
+hit 471.5 148.65 88.899994 28.5 10031 button Confirm
+rrect 566.4 148.65 193.29999 28.5 8 1c1f28ff
+text 580.4 155.4 15 eaedf4ff bold Destructive%20confirm
+hit 566.4 148.65 193.29999 28.5 10032 button Destructive%20confirm
+rrect 765.7 148.65 123.7 28.5 8 1c1f28ff
+text 779.7 155.4 15 eaedf4ff bold List%20choice
+hit 765.7 148.65 123.7 28.5 10033 button List%20choice
+rrect 895.4 148.65 123.7 28.5 8 1c1f28ff
+text 909.4 155.4 15 eaedf4ff bold Form%20dialog
+hit 895.4 148.65 123.7 28.5 10034 button Form%20dialog
+rrect 1025.1 148.65 123.7 28.5 8 1c1f28ff
+text 1039.1 155.4 15 eaedf4ff bold Full%20screen
+hit 1025.1 148.65 123.7 28.5 10035 button Full%20screen
+rrect 1154.7999 148.65 219.4 28.5 8 1c1f28ff
+text 1168.7999 155.4 15 eaedf4ff bold Strict%20%28scrim%20ignored%29
+hit 1154.7999 148.65 219.4 28.5 10036 button Strict%20%28scrim%20ignored%29
+rrect 1380.2 148.65 106.299995 28.5 8 1c1f28ff
+text 1394.2 155.4 15 eaedf4ff bold Long%20text
+hit 1380.2 148.65 106.299995 28.5 10037 button Long%20text
+rrect 394 183.15 45.4 28.5 8 1c1f28ff
+text 408 189.9 15 eaedf4ff bold OK
+hit 394 183.15 45.4 28.5 10000 button OK
+rrect 445.4 183.15 97.6 28.5 8 1c1f28ff
+text 459.4 189.9 15 eaedf4ff bold Yes%20%2F%20No
+hit 445.4 183.15 97.6 28.5 10001 button Yes%20%2F%20No
+rrect 549 183.15 141.1 28.5 8 1c1f28ff
+text 563 189.9 15 eaedf4ff bold Save%20%2F%20Cancel
+hit 549 183.15 141.1 28.5 10002 button Save%20%2F%20Cancel
+rrect 696.1 183.15 167.2 28.5 8 1c1f28ff
+text 710.1 189.9 15 eaedf4ff bold Confirm%20%2F%20Cancel
+hit 696.1 183.15 167.2 28.5 10003 button Confirm%20%2F%20Cancel
+rrect 869.3 183.15 71.5 28.5 8 1c1f28ff
+text 883.3 189.9 15 eaedf4ff bold Close
+hit 869.3 183.15 71.5 28.5 10004 button Close
+rrect 946.8 183.15 219.4 28.5 8 1c1f28ff
+text 960.8 189.9 15 eaedf4ff bold Delete%20%2F%20Keep%20%28danger%29
+hit 946.8 183.15 219.4 28.5 10005 button Delete%20%2F%20Keep%20%28danger%29
+rrect 394 217.65 71.5 28.5 8 1c1f28ff
+text 408 224.4 15 eaedf4ff bold Small
+hit 394 217.65 71.5 28.5 10010 button Small
+rrect 471.5 217.65 80.2 28.5 8 1c1f28ff
+text 485.5 224.4 15 eaedf4ff bold Medium
+hit 471.5 217.65 80.2 28.5 10011 button Medium
+rrect 557.7 217.65 71.5 28.5 8 1c1f28ff
+text 571.7 224.4 15 eaedf4ff bold Large
+hit 557.7 217.65 71.5 28.5 10012 button Large
+rrect 635.2 217.65 71.5 28.5 8 1c1f28ff
+text 649.2 224.4 15 eaedf4ff bold Sheet
+hit 635.2 217.65 71.5 28.5 10013 button Sheet
+rrect 394 252.15 62.8 28.5 8 1c1f28ff
+text 408 258.9 15 eaedf4ff bold Busy
+hit 394 252.15 62.8 28.5 10020 button Busy
+rrect 462.8 252.15 115 28.5 8 1c1f28ff
+text 476.8 258.9 15 eaedf4ff bold Error%20line
+hit 462.8 252.15 115 28.5 10021 button Error%20line
+rrect 583.8 252.15 115 28.5 8 1c1f28ff
+text 597.8 258.9 15 eaedf4ff bold Long%20title
+hit 583.8 252.15 115 28.5 10022 button Long%20title
+rrect 704.8 252.15 106.299995 28.5 8 1c1f28ff
+text 718.8 258.9 15 eaedf4ff bold Tall%20body
+hit 704.8 252.15 106.299995 28.5 10023 button Tall%20body
+rrect 817.1 252.15 106.299995 28.5 8 1c1f28ff
+text 831.1 258.9 15 eaedf4ff bold Form%20body
+hit 817.1 252.15 106.299995 28.5 10024 button Form%20body
+rrect 929.39996 252.15 210.7 28.5 8 1c1f28ff
+text 943.39996 258.9 15 eaedf4ff bold Rich%20body%20with%20a%20link
+hit 929.39996 252.15 210.7 28.5 10026 button Rich%20body%20with%20a%20link
+rrect 1146.1 252.15 245.5 28.5 8 1c1f28ff
+text 1160.1 258.9 15 eaedf4ff bold By%20hand%3A%20do%20not%20ask%20again
+hit 1146.1 252.15 245.5 28.5 10025 button By%20hand%3A%20do%20not%20ask%20again
+text 394 286.65 14 9ea5b7ff regular Nothing%20opened%20yet.
+rect 386 140.65 1506 856.75 0b0c0faa
+hit 386 140.65 1506 856.75 10100 button Behind%20the%20dialog
+rrect 944 476.025 390 186 10 0c0e13ff
+text 956 488.025 20 eaedf4ff bold Sound%20card
+clip 956 521.025 366 96
+rrect 956 521.025 366 24 6 2e3446ff
+outline 956 521.025 366 24 6 2 5ec4a0ff
+text 964 526.025 14 eaedf4ff regular Built-in%20speakers
+hit 956 521.025 366 24 10108 item Built-in%20speakers
+text 964 550.025 14 eaedf4ff regular USB%20headset
+hit 956 545.025 366 24 10109 item USB%20headset
+text 964 574.025 14 eaedf4ff regular HDMI%20display
+hit 956 569.025 366 24 10110 item HDMI%20display
+text 964 598.025 14 eaedf4ff regular Bluetooth%20speaker
+hit 956 593.025 366 24 10111 item Bluetooth%20speaker
+endclip
+text 1250.9 629.025 15 5ec4a0ff bold Cancel
+hit 1232 623.025 90 27 10101 button Cancel
+endclip
+outline 386 140.65 1506 856.75 6 1 3a3f4eff
+text 386 1003.4 12 acb2c2ff bold Event%20log%3A%204%20events%20given%20to%20the%20bench
+text 386 1019.60004 12 9ea5b7ff mono gesture%20tap%20%28828%2C%20163%29
+text 386 1035.8 12 9ea5b7ff mono action%2010033
+hit 386 1003.4 1506 48.600002 0 text Event%20log%20strip

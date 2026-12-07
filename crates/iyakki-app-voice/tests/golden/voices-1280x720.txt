@@ -1,0 +1,61 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Read%20aloud
+hit 28 8 1224 22.95 0 text Read%20aloud
+clip 28 38.95 1224 653.05
+rrect 28 38.95 281.3 24 8 1c1f28ff
+text 42.5 43.45 15 eaedf4ff bold Voice%3A%20Kokoro%20%28this%20computer%29
+hit 28 38.95 281.3 24 6 button Voice%3A%20Kokoro%20%28this%20computer%29
+text 28 68.95 14 eaedf4ff regular Speed%201.00x
+rrect 28 91.850006 81.2 24 8 1c1f28ff
+text 42.5 96.350006 15 eaedf4ff bold Slower
+hit 28 91.850006 81.2 24 7 button Slower
+rrect 113.2 91.850006 81.2 24 8 1c1f28ff
+text 127.7 96.350006 15 eaedf4ff bold Faster
+hit 113.2 91.850006 81.2 24 8 button Faster
+rrect 28 123.850006 1224 133.4 6 11131aff
+outline 28 123.850006 1224 133.4 6 2 46e1ffff
+clip 29 124.850006 1222 131.4
+text 38 133.85 14 9ea5b7ff regular Paste%20or%20type%20the%20text%20to%20read%20aloud
+rect 38 133.85 2 18.9 46e1ffff
+endclip
+hit 28 123.850006 1224 133.4 160 field Text%20to%20read%20aloud
+rrect 28 265.25 63.8 24 8 15171fff
+text 42.5 269.75 15 9ea5b7ff bold Read
+hit 28 265.25 63.8 24 1 button Read
+rrect 95.8 265.25 150.79999 24 8 15171fff
+text 110.3 269.75 15 9ea5b7ff bold Read%20selection
+hit 95.8 265.25 150.79999 24 2 button Read%20selection
+rrect 250.59999 265.25 63.8 24 8 15171fff
+text 265.09998 269.75 15 9ea5b7ff bold Stop
+hit 250.59999 265.25 63.8 24 4 button Stop
+rrect 318.4 265.25 176.9 24 8 15171fff
+text 332.9 269.75 15 9ea5b7ff bold Previous%20sentence
+hit 318.4 265.25 176.9 24 11 button Previous%20sentence
+rrect 499.3 265.25 142.1 24 8 15171fff
+text 513.8 269.75 15 9ea5b7ff bold Next%20sentence
+hit 499.3 265.25 142.1 24 12 button Next%20sentence
+rrect 645.4 265.25 72.5 24 8 15171fff
+text 659.9 269.75 15 9ea5b7ff bold Clear
+hit 645.4 265.25 72.5 24 5 button Clear
+rrect 721.9 265.25 107.299995 24 8 1c1f28ff
+text 736.4 269.75 15 eaedf4ff bold Open%20file
+hit 721.9 265.25 107.299995 24 13 button Open%20file
+rrect 833.2 265.25 72.5 24 8 1c1f28ff
+text 847.7 269.75 15 eaedf4ff bold Paste
+hit 833.2 265.25 72.5 24 14 button Paste
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 140 button Behind%20the%20dialog
+rrect 445 291 390 138 10 0c0e13ff
+text 457 303 20 eaedf4ff bold Choose%20a%20voice
+clip 457 336 366 48
+rrect 457 336 366 24 6 2e3446ff
+outline 457 336 366 24 6 2 46e1ffff
+text 465 341 14 eaedf4ff regular Kokoro%20%28this%20computer%29%20%C2%B7%20this%20computer
+hit 457 336 366 24 148 item Kokoro%20%28this%20computer%29%20%C2%B7%20this%20computer
+text 465 365 14 eaedf4ff regular Studio%20voice%20%28a%20server%29%20%C2%B7%20a%20server
+hit 457 360 366 24 149 item Studio%20voice%20%28a%20server%29%20%C2%B7%20a%20server
+endclip
+text 751.9 396 15 46e1ffff bold Cancel
+hit 733 390 90 27 141 button Cancel

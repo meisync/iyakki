@@ -1,0 +1,10 @@
+[package]
+name = "iyakki-work-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fleet work as plain data and pure logic (design: docs/development/FLEET-WORK-DESIGN.md, API: docs/development/FLEET-WORK-API.md): work items, leases with fencing tokens, the DAG, the master's scheduler, the host's side of the protocol and the append-only ledger format. No file, no socket, no clock (the caller passes a tick), no OS: a leaf crate that the core, the agent and the UI SDK can all use."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

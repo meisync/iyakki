@@ -1,0 +1,20 @@
+{
+  "app": "Settings",
+  "buttons": [
+    {"h": 44, "label": "Back", "secret": false, "w": 120, "x": 40, "y": 40},
+    {"h": 44, "label": "Display", "secret": false, "w": 260, "x": 40, "y": 140},
+    {"h": 44, "label": "Appearance", "secret": false, "w": 260, "x": 40, "y": 200},
+    {"h": 44, "label": "WIDGETS test bench (experimental)", "secret": false, "w": 900, "x": 340, "y": 290}
+  ],
+  "cut": false,
+  "focused": "",
+  "focused_secret": false,
+  "lines": [
+    {"text": "Appearance", "x": 340, "y": 120},
+    {"text": "WIDGETS test bench (experimental)", "x": 340, "y": 300},
+    {"text": "Off", "x": 1600, "y": 300}
+  ],
+  "page": "Appearance",
+  "screen": [1920, 1080],
+  "text_hidden": false
+}

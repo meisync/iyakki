@@ -1,0 +1,49 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Tales
+hit 28 8 1224 22.95 0 text Tales
+clip 28 38.95 1224 653.05
+rrect 28 38.95 72.5 24 8 f0c068ff
+text 42.5 43.45 15 000000ff bold Pause
+hit 28 38.95 72.5 24 5 button Pause
+rrect 104.5 38.95 176.9 24 8 1c1f28ff
+text 119 43.45 15 eaedf4ff bold Previous%20sentence
+hit 104.5 38.95 176.9 24 15 button Previous%20sentence
+rrect 285.4 38.95 142.1 24 8 1c1f28ff
+text 299.9 43.45 15 eaedf4ff bold Next%20sentence
+hit 285.4 38.95 142.1 24 16 button Next%20sentence
+rrect 431.5 38.95 81.2 24 8 1c1f28ff
+text 446 43.45 15 eaedf4ff bold Replay
+hit 431.5 38.95 81.2 24 17 button Replay
+rrect 516.7 38.95 133.4 24 8 1c1f28ff
+text 531.2 43.45 15 eaedf4ff bold Stop%20reading
+hit 516.7 38.95 133.4 24 6 button Stop%20reading
+rrect 654.1 38.95 203 24 8 1c1f28ff
+text 668.6 43.45 15 eaedf4ff bold Voice%3A%20This%20computer
+hit 654.1 38.95 203 24 19 button Voice%3A%20This%20computer
+rrect 861.1 38.95 124.7 24 8 1c1f28ff
+text 875.6 43.45 15 eaedf4ff bold Speed%3A%201.0x
+hit 861.1 38.95 124.7 24 18 button Speed%3A%201.0x
+rrect 989.8 38.95 116 24 8 1c1f28ff
+text 1004.3 43.45 15 eaedf4ff bold Save%20story
+hit 989.8 38.95 116 24 8 button Save%20story
+rrect 1109.8 38.95 63.8 24 8 1c1f28ff
+text 1124.3 43.45 15 eaedf4ff bold Back
+hit 1109.8 38.95 63.8 24 12 button Back
+text 28 70.95 14 f0c068ff bold A%20boy%20found%20a%20boat%20made%20of%20moonlight.
+text 28 93.850006 13 acb2c2ff regular Reading%20%C2%B7%20sentence%202%20of%205
+rrect 28 115.40001 1224 8 4 15171fff
+rrect 28 115.40001 244.8 8 4 f0c068ff
+hit 28 115.40001 1224 13 14 text Reading%20progress
+rrect 607 147.48001 6 7.9200006 3 f0c068ff
+rrect 617 142.44 6 12.96 3 f0c068ff
+rrect 627 145.32 6 10.08 3 f0c068ff
+rrect 637 141 6 14.400001 3 f0c068ff
+rrect 647 146.04001 6 9.36 3 f0c068ff
+rrect 657 143.16 6 12.240002 3 f0c068ff
+rrect 667 148.20001 6 7.2000003 3 f0c068ff
+hit 607 131.40001 66 24 20 text Sound%20level%3A%2060%25
+text 28 163.40001 17 eaedf4ff bold The%20Moon%20Boat
+text 28 194.35 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 28 221.25 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+endclip

@@ -1,0 +1,101 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 93.6 1 3a3f4eff
+text 40 14 15 acb2c2ff bold Overview
+hit 28 8 93.6 27 10 tab Overview
+rect 125.6 34 102.299995 1 3a3f4eff
+rect 125.6 33 102.299995 2 74d6a0ff
+text 137.6 14 15 eaedf4ff bold Processes
+hit 125.6 8 102.299995 27 11 tab Processes
+rect 231.9 34 76.2 1 3a3f4eff
+text 243.9 14 15 acb2c2ff bold Agents
+hit 231.9 8 76.2 27 12 tab Agents
+rect 312.09998 34 93.6 1 3a3f4eff
+text 324.09998 14 15 acb2c2ff bold Hardware
+hit 312.09998 8 93.6 27 13 tab Hardware
+rect 409.69998 34 60 1 3a3f4eff
+text 422.3 14 15 acb2c2ff bold Mine
+hit 409.69998 8 60 27 14 tab Mine
+rrect 28 43 107.299995 24 8 74d6a0ff
+text 42.5 47.5 15 000000ff bold Processor
+hit 28 43 107.299995 24 50 button Processor
+rrect 139.29999 43 81.2 24 8 1c1f28ff
+text 153.79999 47.5 15 eaedf4ff bold Memory
+hit 139.29999 43 81.2 24 51 button Memory
+rrect 224.49998 43 81.2 24 8 1c1f28ff
+text 238.99998 47.5 15 eaedf4ff bold Number
+hit 224.49998 43 81.2 24 52 button Number
+rrect 309.69998 43 63.8 24 8 1c1f28ff
+text 324.19998 47.5 15 eaedf4ff bold Name
+hit 309.69998 43 63.8 24 53 button Name
+rrect 377.5 43 63.8 24 8 1c1f28ff
+text 392 47.5 15 eaedf4ff bold Stop
+hit 377.5 43 63.8 24 60 button Stop
+rrect 445.3 43 63.8 24 8 ff8080ff
+text 459.8 47.5 15 000000ff bold Kill
+hit 445.3 43 63.8 24 61 button Kill
+rrect 513.1 43 116 24 8 1c1f28ff
+text 527.6 47.5 15 eaedf4ff bold By%20service
+hit 513.1 43 116 24 66 button By%20service
+rrect 633.1 43 203 24 8 1c1f28ff
+text 647.6 47.5 15 eaedf4ff bold What%20is%20it%20busy%20with
+hit 633.1 43 203 24 67 button What%20is%20it%20busy%20with
+text 28 75 13 acb2c2ff regular sorted%20by%20processor
+clip 28 100.55 1224 591.45
+rrect 28 100.55 1224 52.450005 6 2e3446ff
+outline 28 100.55 1224 52.450005 6 2 74d6a0ff
+hit 28 100.55 1224 52.450005 100 item init%201
+text 36 108.55 14 eaedf4ff bold init%20%281%29
+text 1143.9 111.5 13 acb2c2ff regular 40%25%20%C2%B7%20900.0%20MB
+text 36 127.450005 13 9ea5b7ff regular root%20%C2%B7%20it%20is%20the%20system%20itself
+rrect 28 157 1224 52.450005 6 1f222bff
+hit 28 157 1224 52.450005 101 item iyakki-core%2038
+text 36 165 14 eaedf4ff bold iyakki-core%20%2838%29
+text 1143.9 167.95001 13 acb2c2ff regular 37%25%20%C2%B7%20450.0%20MB
+text 36 183.90001 13 9ea5b7ff regular ada
+rrect 28 213.45001 1224 52.450005 6 1f222bff
+hit 28 213.45001 1224 52.449997 102 item iyakki-ui%2075
+text 36 221.45001 14 eaedf4ff bold iyakki-ui%20%2875%29
+text 1143.9 224.40001 13 acb2c2ff regular 34%25%20%C2%B7%20300.0%20MB
+text 36 240.35 13 9ea5b7ff regular ada
+rrect 28 269.90002 1224 52.450005 6 1f222bff
+hit 28 269.90002 1224 52.450012 103 item llama-server%20112
+text 36 277.90002 14 eaedf4ff bold llama-server%20%28112%29
+text 1143.9 280.85 13 acb2c2ff regular 31%25%20%C2%B7%20225.0%20MB
+text 36 296.8 13 9ea5b7ff regular root
+rrect 28 326.35004 1224 52.450005 6 1f222bff
+hit 28 326.35004 1224 52.450012 104 item k3s%20149
+text 36 334.35004 14 eaedf4ff bold k3s%20%28149%29
+text 1143.9 337.30002 13 acb2c2ff regular 28%25%20%C2%B7%20180.0%20MB
+text 36 353.25 13 9ea5b7ff regular ada%20%C2%B7%20default%2Fk3s-0
+rrect 28 382.80005 1224 52.450005 6 1f222bff
+hit 28 382.80005 1224 52.450012 105 item pipewire%20186
+text 36 390.80005 14 eaedf4ff bold pipewire%20%28186%29
+text 1143.9 393.75006 13 acb2c2ff regular 25%25%20%C2%B7%20150.0%20MB
+text 36 409.7 13 9ea5b7ff regular ada
+rrect 28 439.25006 1224 52.450005 6 1f222bff
+hit 28 439.25006 1224 52.450012 106 item sshd%20223
+text 36 447.25006 14 eaedf4ff bold sshd%20%28223%29
+text 1143.9 450.20007 13 acb2c2ff regular 22%25%20%C2%B7%20128.6%20MB
+text 36 466.15002 13 9ea5b7ff regular root
+rrect 28 495.70007 1224 52.450005 6 1f222bff
+hit 28 495.70007 1224 52.450012 107 item cron%20260
+text 36 503.70007 14 eaedf4ff bold cron%20%28260%29
+text 1143.9 506.6501 13 acb2c2ff regular 19%25%20%C2%B7%20112.5%20MB
+text 36 522.60004 13 9ea5b7ff regular ada
+rrect 28 552.1501 1224 52.450005 6 1f222bff
+hit 28 552.1501 1224 52.450012 108 item python3%20297
+text 36 560.1501 14 eaedf4ff bold python3%20%28297%29
+text 1143.9 563.1001 13 acb2c2ff regular 16%25%20%C2%B7%20100.0%20MB
+text 36 579.05005 13 9ea5b7ff regular ada
+rrect 28 608.6001 1224 52.450005 6 1f222bff
+hit 28 608.6001 1224 52.44998 109 item node%20334
+text 36 616.6001 14 eaedf4ff bold node%20%28334%29
+text 1151.05 619.5501 13 acb2c2ff regular 13%25%20%C2%B7%2090.0%20MB
+text 36 635.5001 13 9ea5b7ff regular root
+rrect 28 665.05005 1224 52.450005 6 1f222bff
+hit 28 665.05005 1224 26.949951 110 item ffmpeg%20371
+text 36 673.05005 14 eaedf4ff bold ffmpeg%20%28371%29
+text 1151.05 676.00006 13 acb2c2ff regular 10%25%20%C2%B7%2081.8%20MB
+text 36 691.9501 13 9ea5b7ff regular ada
+endclip

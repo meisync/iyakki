@@ -1,0 +1,9 @@
+[package]
+name = "iyakki-app-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FILES: the one Files app for every place files live (F-SDK-5900, first two slices): the person's own files and the list of places, as a UiApp over the SDK's FilesPort and PlaceConnector. It depends on iyakki-ui-sdk and nothing else from IYAKKI."
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }

@@ -1,0 +1,18 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 081f7f0a5415d5c7; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-K8S-25
+targets: qemu
+profile: ram
+feature-sha: 081f7f0a5415d5c7
+doc: The K8S tile opens and states the managed cluster is not set up (read only)
+clause: 1 The K8S tile opens and shows the managed-cluster state Not set up on a guest without a cluster
+not-covered: a managed cluster being created
+not-covered: the state text after a cluster exists
+click-if-button Not now
+skip-unless-button group Build
+click group Build
+skip-unless-button K8S
+click K8S
+wait app=K8S
+shot page
+expect-not-blank
+expect-text Not set up

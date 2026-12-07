@@ -1,0 +1,19 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 300 button Behind%20the%20dialog
+rrect 445 267.75 390 184.5 10 0c0e13ff
+text 457 279.75 20 eaedf4ff bold Is%20this%20the%20right%20server%3F
+clip 457 312.75 366 94.5
+text 457 312.75 14 acb2c2ff regular First%20contact%20with%20nas.lan%3A22%20for%20%E2%80%9Cnas%E2%80%9D.
+text 457 331.65 14 acb2c2ff regular Compare%20this%20fingerprint%20with%20the%20one%20the
+text 457 350.55 14 acb2c2ff regular server%27s%20owner%20gave%20you.
+text 457 369.45 14 acb2c2ff regular ~
+text 457 388.35 14 acb2c2ff regular NOW%20%28ssh-ed25519%29%3A%20SHA256%3Aabc
+endclip
+text 570 419.25 15 7ca4f6ff bold Cancel
+hit 551.1 413.25 90 27 301 button Cancel
+rrect 647.1 413.25 175.9 27 8 7ca4f6ff
+text 661.1 419.25 15 000000ff bold Trust%20and%20connect
+hit 647.1 413.25 175.9 27 302 button Trust%20and%20connect
+outline 647.1 413.25 175.9 27 8 2 7ca4f6ff

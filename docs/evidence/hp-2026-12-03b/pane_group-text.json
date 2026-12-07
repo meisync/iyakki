@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-text",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Multi-line text field",
+    "frame not blank (1386 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:47:44",
+  "what": "clicked the group 'Text' in the Widgets app until its list showed 'Multi-line text field', read `dev state` and a screenshot"
+}

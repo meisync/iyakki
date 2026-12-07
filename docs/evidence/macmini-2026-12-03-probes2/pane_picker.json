@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:picker",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Picker (drop-down with search)",
+    "frame not blank (928 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T22:04:44",
+  "what": "clicked 'Picker (drop-down with search)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

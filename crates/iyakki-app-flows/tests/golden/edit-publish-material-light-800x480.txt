@@ -1,0 +1,84 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold Edit%20%C2%B7%20Morning%20report
+text 20 35.8 12 49454fff regular published%20v3%20%C2%B7%203%20steps%20%C2%B7%20changes%20not%20saved
+text 34.25 65.1 15 6750a4ff bold Back
+hit 20 60.6 63.3 24 21 button Back
+rrect 87.3 60.6 63.3 24 12 6750a4ff
+text 101.55 65.1 15 ffffffff bold Save
+hit 87.3 60.6 63.3 24 29 button Save
+text 168.85 65.1 15 6750a4ff bold Publish
+hit 154.6 60.6 89.399994 24 30 button Publish
+text 262.25 65.1 15 6750a4ff bold Add%20step
+hit 248 60.6 98.1 24 22 button Add%20step
+text 364.35 65.1 15 6750a4ff bold Add%20setting
+hit 350.1 60.6 124.2 24 1010 button Add%20setting
+text 492.55 65.1 15 6750a4ff bold History
+hit 478.3 60.6 89.399994 24 1012 button History
+text 585.94995 65.1 15 6750a4ff bold Graph
+hit 571.69995 60.6 72 24 31 button Graph
+text 661.94995 65.1 15 6750a4ff bold Text
+hit 647.69995 60.6 63.3 24 32 button Text
+text 34.25 93.1 15 6750a4ff bold Change
+hit 20 88.6 80.7 24 23 button Change
+rrect 104.7 88.6 124.2 24 12 b3261eff
+text 118.95 93.1 15 ffffffff bold Delete%20step
+hit 104.7 88.6 124.2 24 24 button Delete%20step
+text 247.15 93.1 15 6750a4ff bold Move%20up
+hit 232.9 88.6 89.399994 24 25 button Move%20up
+text 340.55 93.1 15 6750a4ff bold Move%20down
+hit 326.3 88.6 106.799995 24 26 button Move%20down
+text 451.34998 93.1 15 6750a4ff bold Copy
+hit 437.09998 88.6 63.3 24 41 button Copy
+text 518.64996 93.1 15 6750a4ff bold Undo
+hit 504.39996 88.6 63.3 24 27 button Undo
+shadow 20 120.6 288.8 339.4 16 6 0000005a
+rrect 20 120.6 288.8 339.4 12 ece6f0ff
+rrect 28 128.6 272.8 24 8 f3edf7ff
+text 175.65 134.1 13 5e5a66ff regular approval%20%C2%B7%201%20se%E2%80%A6
+text 58.5 133.1 15 1d1b20ff regular Ask%20before%20s%E2%80%A6
+hit 28 128.6 272.8 24 1308 item Ask%20before%20sending
+rrect 28 156.6 272.8 24 8 e8def8ff
+rrect 28 156.6 272.8 24 8 1d1b201e
+outline 28 156.6 272.8 24 8 2 6750a4ff
+text 175.65 162.1 13 5e5a66ff regular http%20%C2%B7%202%20settin%E2%80%A6
+text 58.5 161.1 15 1d1b20ff regular Read%20the%20cal%E2%80%A6
+hit 28 156.6 272.8 24 1309 item Read%20the%20calendar
+rrect 28 184.6 272.8 24 8 f3edf7ff
+text 175.65 190.1 13 5e5a66ff regular notify%20%C2%B7%202%20sett%E2%80%A6
+text 58.5 189.1 15 1d1b20ff regular Send%20the%20mail
+hit 28 184.6 272.8 24 1310 item Send%20the%20mail
+text 28 438 12 5e5a66ff regular 3%20of%203%20%C2%B7%201%20chosen
+shadow 316.8 120.6 463.2 339.4 16 6 0000005a
+rrect 316.8 120.6 463.2 339.4 12 ece6f0ff
+rrect 324.8 128.6 447.2 24 8 f3edf7ff
+rrect 324.8 128.6 447.2 24 8 1d1b201e
+outline 324.8 128.6 447.2 24 8 2 6750a4ff
+text 642.45 134.1 13 5e5a66ff regular Read%20the%20calendar
+text 355.3 133.1 15 1d1b20ff regular Name
+hit 324.8 128.6 447.2 24 1408 item Name
+rrect 324.8 156.6 447.2 24 8 f3edf7ff
+text 563.8 162.1 13 5e5a66ff regular https%3A%2F%2Fcalendar.local%2Ftoday
+text 355.3 161.1 15 1d1b20ff regular url
+hit 324.8 156.6 447.2 24 1409 item url
+rrect 324.8 184.6 447.2 24 8 f3edf7ff
+text 749.7 190.1 13 5e5a66ff regular 30
+text 355.3 189.1 15 1d1b20ff regular timeout
+hit 324.8 184.6 447.2 24 1410 item timeout
+text 324.8 438 12 5e5a66ff regular 3%20of%203
+rect 0 0 800 480 1d1b2082
+hit 0 0 800 480 320 button Behind%20the%20dialog
+shadow 205 166.65 390 146.7 16 6 0000005a
+rrect 205 166.65 390 146.7 28 ece6f0ff
+text 217 178.65 20 1d1b20ff bold Publish%20this%20flow%3F
+clip 217 211.65 366 56.699997
+text 217 211.65 14 49454fff regular Version%204%20of%20Morning%20report%20becomes%20what%20runs
+text 217 230.54999 14 49454fff regular from%20now%20on.%20Your%20changes%20that%20are%20not%20saved
+text 217 249.45 14 49454fff regular are%20saved%20first.
+endclip
+text 415.9 280.34998 15 6750a4ff bold Cancel
+hit 397 274.34998 90 27 321 button Cancel
+rrect 493 274.34998 90 27 13.5 6750a4ff
+text 507.55 280.34998 15 ffffffff bold Publish
+hit 493 274.34998 90 27 322 button Publish
+outline 493 274.34998 90 27 12 2 6750a4ff

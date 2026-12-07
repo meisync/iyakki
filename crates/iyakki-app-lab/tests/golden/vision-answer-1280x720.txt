@@ -1,0 +1,92 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 84.899994 1 3a3f4eff
+text 40 14 15 acb2c2ff bold Picture
+hit 28 8 84.899994 27 100 tab Picture
+rect 116.899994 34 76.2 1 3a3f4eff
+rect 116.899994 33 76.2 2 ff50beff
+text 128.9 14 15 eaedf4ff bold Vision
+hit 116.899994 8 76.2 27 101 tab Vision
+rect 197.09999 34 67.5 1 3a3f4eff
+text 209.09999 14 15 acb2c2ff bold Video
+hit 197.09999 8 67.5 27 102 tab Video
+clip 28 43 1224 649
+text 28 43 14 eaedf4ff regular Picture%3A%20none%20yet
+rrect 28 65.9 124.7 24 8 1c1f28ff
+text 42.5 70.4 15 eaedf4ff bold From%20a%20file
+hit 28 65.9 124.7 24.000002 9 button From%20a%20file
+rrect 156.7 65.9 81.2 24 8 1c1f28ff
+text 171.2 70.4 15 eaedf4ff bold Camera
+hit 156.7 65.9 81.2 24.000002 10 button Camera
+rrect 241.9 65.9 81.2 24 8 1c1f28ff
+text 256.4 70.4 15 eaedf4ff bold Screen
+hit 241.9 65.9 81.2 24.000002 11 button Screen
+rrect 327.09998 65.9 107.299995 24 8 1c1f28ff
+text 341.59998 70.4 15 eaedf4ff bold Clipboard
+hit 327.09998 65.9 107.299995 24.000002 14 button Clipboard
+rrect 28 97.9 1224 76.7 6 11131aff
+outline 28 97.9 1224 76.7 6 1 3a3f4eff
+clip 29 98.9 1222 74.7
+text 38 107.9 14 9ea5b7ff regular Ask%20about%20the%20picture
+endclip
+hit 28 97.9 1224 76.700005 220 field Question%20about%20the%20picture
+rrect 28 182.6 211.7 24 8 1c1f28ff
+text 42.5 187.1 15 eaedf4ff bold Describe%20this%20picture
+hit 28 182.6 211.7 24 320 button Describe%20this%20picture
+rrect 243.7 182.6 142.1 24 8 1c1f28ff
+text 258.2 187.1 15 eaedf4ff bold Read%20the%20text
+hit 243.7 182.6 142.1 24 321 button Read%20the%20text
+rrect 389.8 182.6 333.5 24 8 1c1f28ff
+text 404.3 187.1 15 eaedf4ff bold What%20is%20wrong%20with%20this%20screenshot%3F
+hit 389.8 182.6 333.5 24 322 button What%20is%20wrong%20with%20this%20screenshot%3F
+rrect 727.3 182.6 168.2 24 8 1c1f28ff
+text 741.8 187.1 15 eaedf4ff bold List%20the%20objects
+hit 727.3 182.6 168.2 24 323 button List%20the%20objects
+rrect 28 214.6 55.1 24 8 ff50beff
+text 42.5 219.1 15 000000ff bold Ask
+hit 28 214.6 55.1 24 1 button Ask
+rrect 87.1 214.6 63.8 24 8 15171fff
+text 101.6 219.1 15 9ea5b7ff bold Stop
+hit 87.1 214.6 63.8 24 2 button Stop
+rrect 154.9 214.6 255.2 24 8 1c1f28ff
+text 169.4 219.1 15 eaedf4ff bold Model%3A%20Qwen-VL%20on%20lemonade
+hit 154.9 214.6 255.2 24 3 button Model%3A%20Qwen-VL%20on%20lemonade
+rrect 414.1 214.6 194.29999 24 8 1c1f28ff
+text 428.6 219.1 15 eaedf4ff bold Any%20chat%20model%3A%20off
+hit 414.1 214.6 194.29999 24 12 button Any%20chat%20model%3A%20off
+rrect 612.4 214.6 168.2 24 8 1c1f28ff
+text 626.9 219.1 15 eaedf4ff bold Read%20model%20lists
+hit 612.4 214.6 168.2 24 6 button Read%20model%20lists
+text 28 246.6 13 acb2c2ff regular Runs%20on%20lemonade%20%28this%20computer%29
+text 28 268.15002 14 acb2c2ff regular The%20answer%20will%20be%20here.%20Choose%20a%20picture%2C%20type%20a%20question%20and%20press%20Ask.
+rrect 28 295.05 185.59999 24 8 1c1f28ff
+text 42.5 299.55 15 eaedf4ff bold Compare%20with%3A%20none
+hit 28 295.05 185.59999 23.999985 1000 button Compare%20with%3A%20none
+rrect 217.59999 295.05 124.7 24 8 15171fff
+text 232.09999 299.55 15 9ea5b7ff bold Copy%20answer
+hit 217.59999 295.05 124.7 23.999985 1004 button Copy%20answer
+text 28 327.05 15 acb2c2ff bold Log
+hit 28 327.05 1224 20.25 0 text Log
+text 28 351.3 13 acb2c2ff regular picture%20lemonade%20%2F%20SD-Turbo%20512x512%20seed%203189073388%20HTTP%20200%201.2%20s
+rrect 28 372.84998 98.6 24 8 1c1f28ff
+text 42.5 377.34998 15 eaedf4ff bold Copy%20log
+hit 28 372.84998 98.6 24 1005 button Copy%20log
+rrect 130.6 372.84998 107.299995 24 8 1c1f28ff
+text 145.1 377.34998 15 eaedf4ff bold Clear%20log
+hit 130.6 372.84998 107.299995 24 1006 button Clear%20log
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 140 button Behind%20the%20dialog
+rrect 445 286.65 390 146.7 10 0c0e13ff
+text 457 298.65 20 eaedf4ff bold Use%20the%20screen%3F
+clip 457 331.65 366 56.699997
+text 457 331.65 14 acb2c2ff regular A%20picture%20of%20the%20screen%2C%20as%20it%20is%20now%2C%20will%20be
+text 457 350.55 14 acb2c2ff regular taken%20and%20sent%20to%20the%20model%20you%20chose%20when%20you
+text 457 369.44998 14 acb2c2ff regular press%20Ask.%20It%20is%20kept%20in%20memory%20only.
+endclip
+text 655.9 400.34998 15 ff50beff bold Cancel
+hit 637 394.34998 90 27 141 button Cancel
+rrect 733 394.34998 90 27 8 ff50beff
+text 756.25 400.34998 15 000000ff bold Allow
+hit 733 394.34998 90 27 142 button Allow
+outline 733 394.34998 90 27 8 2 ff50beff

@@ -1,0 +1,29 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 40 button Back
+text 91.8 13 14 eaedf4ff bold Choose%20a%20namespace
+rrect 20 40 760 420 10 0c0e13ff
+rrect 28 48 744 24 6 11131aff
+outline 28 48 744 24 6 2 46e1ffff
+text 38 52.5 15 9ea5b7ff regular Search
+rect 38 52.5 2 18 46e1ffff
+hit 28 48 744 24 200000 field Search
+rrect 28 78 744 24 6 2e3446ff
+outline 28 78 744 24 6 2 46e1ffff
+text 58.5 82.5 15 eaedf4ff regular All%20namespaces
+hit 28 78 744 24 200008 item All%20namespaces
+rrect 28 106 744 24 6 1f222bff
+text 721.1 111.5 13 9ea5b7ff regular 2%20pods
+text 58.5 110.5 15 eaedf4ff regular data
+hit 28 106 744 24 200009 item data
+rrect 28 134 744 24 6 1f222bff
+text 721.1 139.5 13 9ea5b7ff regular 2%20pods
+text 58.5 138.5 15 eaedf4ff regular default
+hit 28 134 744 24 200010 item default
+rrect 28 162 744 24 6 1f222bff
+text 642.45 167.5 13 9ea5b7ff regular 1%20pods%2C%201%20failing
+text 58.5 166.5 15 eaedf4ff regular kube-system
+hit 28 162 744 24 200011 item kube-system
+text 28 438 12 9ea5b7ff regular 4%20of%204%20%C2%B7%201%20chosen

@@ -1,0 +1,44 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 13 acb2c2ff regular 2%20documents%20indexed%20%20%20mode%3A%20Ask%20the%20model%20%28ag%E2%80%A6
+hit 12 8 336 17.550001 0 text Status
+rrect 12 29.550001 107.299995 24 8 1c1f28ff
+text 26.5 34.050003 15 eaedf4ff bold Documents
+hit 12 29.550001 107.299995 24 40 button Documents
+rrect 123.299995 29.550001 98.6 24 8 1c1f28ff
+text 137.79999 34.050003 15 eaedf4ff bold Evidence
+hit 123.299995 29.550001 98.6 24 41 button Evidence
+rrect 12 57.550003 124.7 24 8 74d6a0ff
+text 26.5 62.050003 15 000000ff bold Agentic%3A%20on
+hit 12 57.550003 124.7 24 42 button Agentic%3A%20on
+rrect 12 89.55 336 38.9 6 11131aff
+outline 12 89.55 336 38.9 6 2 74d6a0ff
+clip 13 90.55 334 36.9
+text 22 99.55 14 eaedf4ff regular where%20is%20the%20key
+rect 145.19998 99.55 2 18.9 74d6a0ff
+endclip
+hit 12 89.55 336 38.9 20 field Search%20your%20documents
+rrect 12 132.45001 55.1 24 8 74d6a0ff
+text 26.5 136.95001 15 000000ff bold Ask
+hit 12 132.45001 55.1 24 44 button Ask
+rrect 71.1 132.45001 98.6 24 8 1c1f28ff
+text 85.6 136.95001 15 eaedf4ff bold %E2%87%84%20Search
+hit 71.1 132.45001 98.6 24 43 button %E2%87%84%20Search
+clip 12 164.45001 336 563.55
+text 12 164.45001 13 74d6a0ff regular Agentic%20%C2%B7%202%20of%2012%20searches
+hit 12 164.45001 336 17.550001 0 text Run%20summary
+text 12 186.00002 13 f0c068ff regular %E2%9A%A0%20backend%20slow
+rrect 12 203.55002 336 34.9 8 1f222bff
+outline 12 203.55002 336 34.9 8 2 74d6a0ff
+text 20 211.55002 14 eaedf4ff regular The%20key%20is%20in%20the%20vault%20%5B1%5D.
+hit 12 203.55002 336 34.899998 0 text Answer
+rrect 12 242.45001 124.7 24 8 1c1f28ff
+text 26.5 246.95001 15 eaedf4ff bold Copy%20answer
+hit 12 242.45001 124.7 24 45 button Copy%20answer
+rrect 12 270.45 336 52.450005 6 1f222bff
+rect 12 274.45 4.5 44.450005 74d6a0ff
+text 20 278.45 14 74d6a0ff bold %5B1%5D%20ops.md
+text 197 281.40002 13 74d6a0ff regular local%20%C2%B7%20shared%3Aops%230
+text 20 297.35 13 eaedf4ff regular the%20key%20is%20in%20the%20vault
+hit 12 270.45 336 52.450012 100 item Passage%201%20from%20ops.md
+endclip

@@ -1,0 +1,60 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 14 eaedf4ff bold Acme%20Stick
+text 20 26.9 13 acb2c2ff regular sdb%20%C2%B7%208.0%20GB%20%C2%B7%20USB%20%C2%B7%20GPT
+text 20 44.45 13 9ea5b7ff regular serial%20SER12345
+rrect 20 66 83.86 21 10.5 2e3446ff
+text 28 70 13 eaedf4ff bold REMOVABLE
+hit 20 66 83.86 21 0 text REMOVABLE
+rrect 20 95 107.299995 24 8 ff8080ff
+text 34.5 99.5 15 000000ff bold New%20table
+hit 20 95 107.299995 24 33 button New%20table
+rrect 131.29999 95 142.1 24 8 1c1f28ff
+text 145.79999 99.5 15 eaedf4ff bold Add%20partition
+hit 131.29999 95 142.1 24 34 button Add%20partition
+rrect 277.4 95 81.2 24 8 ff8080ff
+text 291.9 99.5 15 000000ff bold Delete
+hit 277.4 95 81.2 24 35 button Delete
+rrect 362.59998 95 81.2 24 8 ff8080ff
+text 377.09998 99.5 15 000000ff bold Format
+hit 362.59998 95 81.2 24 36 button Format
+rrect 447.8 95 81.2 24 8 1c1f28ff
+text 462.3 99.5 15 eaedf4ff bold Rename
+hit 447.8 95 81.2 24 37 button Rename
+rrect 533 95 81.2 24 8 1c1f28ff
+text 547.5 99.5 15 eaedf4ff bold Resize
+hit 533 95 81.2 24 38 button Resize
+rrect 20 123 168.2 24 8 1c1f28ff
+text 34.5 127.5 15 eaedf4ff bold Read%20table%20again
+hit 20 123 168.2 24 39 button Read%20table%20again
+rrect 192.2 123 63.8 24 8 1c1f28ff
+text 206.7 127.5 15 eaedf4ff bold Done
+hit 192.2 123 63.8 24 32 button Done
+text 20 155 13 ff8080ff regular Partition%201%20is%20chosen%3A%20Delete%2C%20Format%2C%20Rename%20and%20Resize%20act%20on%20it.%20Nothing%20is%20changed%20until%20you%20have%20seen
+text 20 172.55 13 ff8080ff regular the%20plan%2C%20typed%20the%20drive%27s%20name%20and%20waited%20out%20the%20cancel%20window.
+text 20 194.1 14 74d6a0ff regular Looking%20at%20the%20drives%20again.
+text 20 221 17 eaedf4ff bold Partitions
+rect 20 246.95 760 1 3a3f4eff
+hit 20 221 760 26.95 0 text Partitions
+rrect 20 251.95 760 21 6 15171fff
+rrect 21 252.95 758 19 6 74d6a082
+outline 21 252.95 758 19 6 2 eaedf4ff
+hit 21 252.95 758 19 100 button partition%20STICK
+rrect 20 280.95 760 48.45 8 2e3446ff
+hit 20 280.95 760 48.45 3208 item 1%20%20STICK%20%28ext4%29
+outline 20 280.95 760 48.45 8 1 7ca4f6a0
+text 710.8 298.67502 13 9ea5b7ff regular not%20open
+text 77 286.95 14 eaedf4ff bold 1%20%20STICK%20%28ext4%29
+text 77 305.85 13 9ea5b7ff regular 8.0%20GB
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 300 button Behind%20the%20dialog
+rrect 205 176.1 390 127.8 10 0c0e13ff
+text 217 188.1 20 eaedf4ff bold Starting%20in%205%20s
+clip 217 221.1 366 37.8
+text 217 221.1 14 acb2c2ff regular Nothing%20has%20been%20written%20yet.%20Press%20Cancel%20or
+text 217 240 14 acb2c2ff regular Esc%20to%20stop%20it.
+endclip
+rrect 493 264.9 90 27 8 7ca4f6ff
+text 511.9 270.9 15 000000ff bold Cancel
+hit 493 264.9 90 27 301 button Cancel
+outline 493 264.9 90 27 8 2 7ca4f6ff

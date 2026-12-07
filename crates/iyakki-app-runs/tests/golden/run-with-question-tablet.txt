@@ -1,0 +1,26 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold r1
+text 47.72 8 17 286edcff regular running
+rrect 20 39.8 66.8 31.499998 8 1c1f28ff
+text 36 48.05 15 eaedf4ff bold Back
+hit 20 39.8 66.8 31.499998 1 button Back
+rrect 94.8 39.8 92.899994 31.499998 8 1c1f28ff
+text 110.8 48.05 15 eaedf4ff bold Refresh
+hit 94.8 39.8 92.899994 31.499998 2 button Refresh
+rrect 195.7 39.8 66.8 31.499998 8 1c1f28ff
+text 211.7 48.05 15 eaedf4ff bold Stop
+hit 195.7 39.8 66.8 31.499998 9 button Stop
+rrect 270.5 39.8 92.899994 31.499998 8 286edcff
+text 286.5 48.05 15 ffffffff bold Approve
+hit 270.5 39.8 92.899994 31.499998 7 button Approve
+rrect 371.4 39.8 66.8 31.499998 8 1c1f28ff
+text 387.4 48.05 15 eaedf4ff bold Deny
+hit 371.4 39.8 66.8 31.499998 8 button Deny
+text 20 79.299995 14 f0c068ff regular asks%3A%20delete%20the%20old%20drafts%20%284%20files%29
+text 20 106.899994 14 eaedf4ff regular you%3A%20tidy%20my%20notes
+text 20 132.5 14 eaedf4ff regular assistant%3A%20Reading%20the%20folder.
+text 20 158.1 14 eaedf4ff regular tool%20list_files%20ok%3A%2012%20files
+hit 20 106.899994 760 19.599998 0 text you%3A%20tidy%20my%20notes
+hit 20 132.5 760 19.600006 0 text assistant%3A%20Reading%20the%20folder.
+hit 20 158.1 760 19.600006 0 text tool%20list_files%20ok%3A%2012%20files

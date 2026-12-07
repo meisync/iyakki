@@ -1,0 +1,69 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+rrect 87.8 8 89.899994 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Refresh
+hit 87.8 8 89.899994 24 2 button Refresh
+rrect 181.7 8 63.8 24 8 15171fff
+text 196.2 12.5 15 9ea5b7ff bold Undo
+hit 181.7 8 63.8 24 3 button Undo
+rrect 249.5 8 124.7 24 8 1c1f28ff
+text 264 12.5 15 eaedf4ff bold Full%20screen
+hit 249.5 8 124.7 24 3100 button Full%20screen
+rrect 378.2 8 124.7 24 8 1c1f28ff
+text 392.7 12.5 15 eaedf4ff bold Close%20board
+hit 378.2 8 124.7 24 3101 button Close%20board
+rrect 20 40 63.8 24 8 1c1f28ff
+text 34.5 44.5 15 eaedf4ff bold List
+hit 20 40 63.8 24 400 button List
+rrect 87.8 40 89.899994 24 8 1c1f28ff
+text 102.3 44.5 15 eaedf4ff bold Columns
+hit 87.8 40 89.899994 24 401 button Columns
+rrect 181.7 40 72.5 24 8 1c1f28ff
+text 196.2 44.5 15 eaedf4ff bold Table
+hit 181.7 40 72.5 24 402 button Table
+rrect 258.2 40 81.2 24 8 1c1f28ff
+text 272.7 44.5 15 eaedf4ff bold Phases
+hit 258.2 40 81.2 24 403 button Phases
+rrect 343.40002 40 72.5 24 8 1c1f28ff
+text 357.90002 44.5 15 eaedf4ff bold Graph
+hit 343.40002 40 72.5 24 404 button Graph
+rrect 419.90002 40 98.6 24 8 1c1f28ff
+text 434.40002 44.5 15 eaedf4ff bold Review%201
+hit 419.90002 40 98.6 24 405 button Review%201
+rrect 522.5 40 98.6 24 8 1c1f28ff
+text 537 44.5 15 eaedf4ff bold Agents%201
+hit 522.5 40 98.6 24 406 button Agents%201
+rrect 625.1 40 72.5 24 8 1c1f28ff
+text 639.6 44.5 15 eaedf4ff bold Tests
+hit 625.1 40 72.5 24 407 button Tests
+rrect 20 68 89.899994 24 8 1c1f28ff
+text 34.5 72.5 15 eaedf4ff bold Add%20row
+hit 20 68 89.899994 24 610 button Add%20row
+text 20 100 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+rrect 20 120.8 63.8 24 8 ff8080ff
+text 34.5 125.3 15 000000ff bold Stop
+hit 20 120.8 63.8 24 3460 button Stop
+rrect 87.8 120.8 72.5 24 8 1c1f28ff
+text 102.3 125.3 15 eaedf4ff bold Pause
+hit 87.8 120.8 72.5 24 3461 button Pause
+rrect 164.3 120.8 81.2 24 8 15171fff
+text 178.8 125.3 15 9ea5b7ff bold Resume
+hit 164.3 120.8 81.2 24 3462 button Resume
+rrect 249.5 120.8 89.899994 24 8 7ca4f6ff
+text 264 125.3 15 000000ff bold Message
+hit 249.5 120.8 89.899994 24 3463 button Message
+clip 20 152.8 760 307.2
+text 20 152.8 14 eaedf4ff bold Agent%201%20%C2%B7%20built-in%20%20%C2%B7%20%20working%20%20%C2%B7%20%2040%25
+text 20 172.40001 12 acb2c2ff regular rows%3A%20F-APP-03
+text 20 197.20001 14 7ca4f6ff bold Timeline
+text 20 216.8 12 acb2c2ff regular Nothing%20yet.
+text 20 241.6 14 7ca4f6ff bold Files%20it%20holds
+text 20 261.2 12 acb2c2ff regular None.
+text 20 286 14 7ca4f6ff bold Notes%20it%20added
+text 20 305.6 12 acb2c2ff regular None.
+text 20 330.40002 14 7ca4f6ff bold Files%20another%20agent%20holds%20too
+text 20 350 12 acb2c2ff regular None.
+endclip

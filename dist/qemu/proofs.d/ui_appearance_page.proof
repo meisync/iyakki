@@ -1,0 +1,20 @@
+# F-LAUNCH-13 and F-SKIN-06 (the page only): Settings, Appearance opened in the real shell: the Look picker, the wallpapers, icon style, shape and size, names, launcher layout, dock, pin an app, and the type rows (line height, letter spacing, tabular figures). Nothing is changed.
+timeout: 120
+--- ui
+settings Appearance
+snap
+buttons
+--- expect
+must ^BUTTONS: .*Look ; .*Wallpaper
+must ^Daylight$
+must ^Slate$
+must ^Icon style$
+must ^Icon shape$
+must ^Icon size$
+must ^Names under icons$
+must ^Launcher$
+must ^BUTTONS: .*Dock ; Pin an app
+must ^Line height$
+must ^Letter spacing$
+must ^Tabular figures$
+must \[ and \] go through the Looks: Default, Compact, Classic

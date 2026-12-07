@@ -1,0 +1,12 @@
+id = "devtools"
+title = "Developer tools"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["devtools", "dock"]
+# the tile declares tile ABI 1; the capabilities it calls, checked by the host before anything reaches the core
+# (the browser tile host serves the `devtools` domain: crates/iyakki-agent/src/webservice/tiledevtools.rs; a saved QR picture goes through `home`, Copy and Paste through `clipboard`)
+tile_abi = 1
+tile_caps = ["devtools", "clipboard.copy", "clipboard.paste", "home", "dock"]

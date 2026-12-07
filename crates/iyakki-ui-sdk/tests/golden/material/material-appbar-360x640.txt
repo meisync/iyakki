@@ -1,0 +1,14 @@
+iyakki-display-list 1 360 640
+rect 0 0 360 640 0b0c0f82
+hit 0 0 360 640 800 button Behind%20the%20dialog
+rect 0 0 360 640 0c0e13ff
+line 20.08 17.08 35.92 32.92 2 eaedf4ff
+line 35.92 17.08 20.08 32.92 2 eaedf4ff
+hit 6 3 44 44 805 button Close
+rrect 264 3 90 44 22 7ca4f6ff
+text 291.6 17.5 15 000000ff bold Save
+hit 264 3 90 44 802 button Save
+outline 264 3 90 44 8 2 7ca4f6ff
+text 56 11.5 20 eaedf4ff bold Edit%20name
+text 276.9 598.5 15 7ca4f6ff bold Cancel
+hit 258 584 90 44 801 button Cancel

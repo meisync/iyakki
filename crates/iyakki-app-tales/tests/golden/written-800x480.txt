@@ -1,0 +1,20 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+text 20 38.95 13 74d6a0ff regular The%20story%20is%20written.%20Press%20Save%20story%20to%20keep%20it%20in%20your%20library.
+hit 20 38.95 760 24 13 button Dismiss%20message
+clip 20 64.5 760 395.5
+rrect 20 64.5 63.8 24 8 f0c068ff
+text 34.5 69 15 000000ff bold Read
+hit 20 64.5 63.8 24 4 button Read
+rrect 87.8 64.5 116 24 8 1c1f28ff
+text 102.3 69 15 eaedf4ff bold Save%20story
+hit 87.8 64.5 116 24 8 button Save%20story
+rrect 207.8 64.5 63.8 24 8 1c1f28ff
+text 222.3 69 15 eaedf4ff bold Back
+hit 207.8 64.5 63.8 24 12 button Back
+text 20 96.5 17 eaedf4ff bold The%20Moon%20Boat
+text 20 127.45 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 20 154.35 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+endclip

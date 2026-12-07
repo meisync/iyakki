@@ -1,0 +1,90 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold Edit%20%C2%B7%20Morning%20report
+text 20 35.8 12 49454fff regular published%20v3%20%C2%B7%203%20steps%20%C2%B7%20saved
+text 34.25 65.1 15 6750a4ff bold Back
+hit 20 60.6 63.3 24 21 button Back
+text 101.55 65.1 15 6750a4ff bold Publish
+hit 87.3 60.6 89.399994 24 30 button Publish
+text 194.95 65.1 15 6750a4ff bold Add%20step
+hit 180.7 60.6 98.1 24 22 button Add%20step
+text 297.05 65.1 15 6750a4ff bold Add%20setting
+hit 282.8 60.6 124.2 24 1010 button Add%20setting
+text 425.25 65.1 15 6750a4ff bold History
+hit 411 60.6 89.399994 24 1012 button History
+text 518.65 65.1 15 6750a4ff bold Add%20HTTP%20request
+hit 504.4 60.6 167.7 24 1000 button Add%20HTTP%20request
+text 34.25 93.1 15 6750a4ff bold Add%20Command
+hit 20 88.6 124.2 24 1001 button Add%20Command
+text 162.45 93.1 15 6750a4ff bold Add%20Ask%20a%20person
+hit 148.2 88.6 167.7 24 1002 button Add%20Ask%20a%20person
+text 334.15 93.1 15 6750a4ff bold Add%20Notify
+hit 319.9 88.6 115.5 24 1003 button Add%20Notify
+text 453.65 93.1 15 6750a4ff bold Text
+hit 439.4 88.6 63.3 24 32 button Text
+text 520.95 93.1 15 6750a4ff bold Steps
+hit 506.7 88.6 72 24 33 button Steps
+text 596.95 93.1 15 6750a4ff bold Change
+hit 582.7 88.6 80.7 24 23 button Change
+rrect 20 116.6 124.2 24 12 b3261eff
+text 34.25 121.1 15 ffffffff bold Delete%20step
+hit 20 116.6 124.2 24 24 button Delete%20step
+text 162.45 121.1 15 6750a4ff bold Copy
+hit 148.2 116.6 63.3 24 41 button Copy
+text 229.75 121.1 15 6750a4ff bold Connect
+hit 215.5 116.6 89.399994 24 34 button Connect
+text 323.15 121.1 15 6750a4ff bold Tidy
+hit 308.9 116.6 63.3 24 37 button Tidy
+text 390.45 121.1 15 6750a4ff bold Zoom%20in
+hit 376.2 116.6 89.399994 24 38 button Zoom%20in
+text 483.85 121.1 15 6750a4ff bold Zoom%20out
+hit 469.6 116.6 98.1 24 39 button Zoom%20out
+text 585.95 121.1 15 6750a4ff bold Fit
+hit 571.7 116.6 54.6 24 40 button Fit
+rrect 20 148.6 471.2 311.4 12 e6e0e9ff
+clip 20 148.6 471.2 311.4
+line 255.6 221.29999 255.6 277.3 0.5 49454fff
+line 255.6 277.3 251.6 269.3 0.5 49454fff
+line 255.6 277.3 259.6 269.3 0.5 49454fff
+line 255.6 331.3 255.6 387.3 0.5 49454fff
+line 255.6 387.3 251.6 379.3 0.5 49454fff
+line 255.6 387.3 259.6 379.3 0.5 49454fff
+rrect 170.6 167.29999 170 54 12 e8def8ff
+outline 170.6 167.29999 170 54 12 1 6750a4ff
+text 176.6 173.29999 14 1d1b20ff bold Read%20the%20calendar
+text 176.6 203.29999 12 49454fff regular http
+rrect 170.6 277.3 170 54 12 f3edf7ff
+outline 170.6 277.3 170 54 12 0.5 cac4d0ff
+text 176.6 283.3 14 1d1b20ff bold Ask%20before%20sending
+text 176.6 313.3 12 49454fff regular approval
+rrect 170.6 387.3 170 54 12 f3edf7ff
+outline 170.6 387.3 170 54 12 0.5 cac4d0ff
+text 176.6 393.3 14 1d1b20ff bold Send%20the%20mail
+text 176.6 423.3 12 49454fff regular notify
+endclip
+clip 20 148.6 471.2 311.4
+rrect 249.6 215.29999 12 12 6 6750a4ff
+endclip
+hit 243.6 237.29999 24 24 3200 button Arrow%20Read%20the%20calendar%20to%20Ask%20before%20sending
+hit 243.6 347.3 24 24 3201 button Arrow%20Ask%20before%20sending%20to%20Send%20the%20mail
+hit 170.6 167.29999 170 54 3000 button Step%20Read%20the%20calendar
+hit 170.6 277.3 170 54 3001 button Step%20Ask%20before%20sending
+hit 170.6 387.3 170 54 3002 button Step%20Send%20the%20mail
+hit 243.6 209.29999 24 24 3601 button Join%20from%20Read%20the%20calendar
+shadow 499.2 148.6 280.8 311.4 16 6 0000005a
+rrect 499.2 148.6 280.8 311.4 12 ece6f0ff
+rrect 507.2 156.6 264.8 24 8 f3edf7ff
+rrect 507.2 156.6 264.8 24 8 1d1b201e
+outline 507.2 156.6 264.8 24 8 2 6750a4ff
+text 650.85 162.1 13 5e5a66ff regular Read%20the%20calen%E2%80%A6
+text 537.7 161.1 15 1d1b20ff regular Name
+hit 507.2 156.6 264.8 24 1408 item Name
+rrect 507.2 184.6 264.8 24 8 f3edf7ff
+text 650.85 190.1 13 5e5a66ff regular https%3A%2F%2Fcalend%E2%80%A6
+text 537.7 189.1 15 1d1b20ff regular url
+hit 507.2 184.6 264.8 24 1409 item url
+rrect 507.2 212.6 264.8 24 8 f3edf7ff
+text 749.7 218.1 13 5e5a66ff regular 30
+text 537.7 217.1 15 1d1b20ff regular timeout
+hit 507.2 212.6 264.8 24 1410 item timeout
+text 507.2 438 12 5e5a66ff regular 3%20of%203

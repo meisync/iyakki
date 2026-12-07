@@ -1,0 +1,9 @@
+[package]
+name = "iyakki-mobile-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The wire formats and pure rules of the mobile client (EXPERIMENTAL, docs/development/MOBILE-CLIENT-PLAN.md): the two-way clipboard with limits and loop prevention, the radio sound frames and their reorder buffer, the choice between the VPN and a direct connection, and data cut into several QR frames. std only, no dependency, no sockets, no files, no clock: the caller hands in bytes and the time."
+
+# No dependency on purpose: the phone side builds this for wasm32 and for a native shell, the instance side for Linux.
+[dependencies]

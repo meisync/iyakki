@@ -1,0 +1,18 @@
+[package]
+name = "iyakki-app-checkup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CHECK-UP as an SDK app (migration of the native tiles, owner decision 2026-11-26): the guided hardware self-test (screen, touch, keyboard, pointer, speaker, microphone, camera and the machine's own steps) as a UiApp over a CheckupPort. The same source runs in the shell and in the browser preview."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate. The model (a step, its result, what the
+# person said) is the facade's plain data, re-exported by `iyakki_ui_sdk::checkup`, so the older tile and this app share it.
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

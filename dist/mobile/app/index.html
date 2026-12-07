@@ -1,0 +1,225 @@
+<!doctype html>
+<!-- The IYAKKI mobile client's own page (EXPERIMENTAL). It is shown by the Android shell from the app's files, with no network access of
+     its own: everything it needs is beside it (app.css, app.js, core.wasm). Plan: docs/development/MOBILE-CLIENT-PLAN.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IYAKKI</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><button id="bar-back" type="button" aria-label="Back" hidden>&#8249;</button><img src="logo.png" alt="" width="40" height="40"><h1>IYAKKI</h1><span class="tag">experimental</span></header>
+<p id="notice" class="notice" hidden></p>
+
+<!-- The sheet of a saved computer (a long press on it in the list of computers, F-MOB-90): what the SDK's Home draws for the same long press. -->
+<div id="csheet" hidden>
+  <div id="csheet-back"></div>
+  <div id="csheet-box" role="dialog" aria-modal="true" aria-labelledby="csheet-title" tabindex="-1">
+    <h2 id="csheet-title"></h2>
+    <p id="csheet-ask" hidden></p>
+    <dl id="csheet-facts"></dl>
+    <div id="csheet-buttons" class="buttons"></div>
+  </div>
+</div>
+
+<!-- The first screen: the phone's own Home, drawn by the SDK launcher (core.wasm) and the client engine's renderer (F-MOB-42). -->
+<section id="phome" hidden>
+  <canvas id="phome-canvas"></canvas>
+  <div id="phome-aria"></div>
+</section>
+
+<section id="home">
+  <h2>My computers</h2>
+  <ul id="computers"></ul>
+  <div id="none" class="card">
+    <strong>Connect to a computer</strong>
+    <p class="quiet">On the IYAKKI computer open Settings, Remote access, Connect a client, and make a one-time link. It shows a QR code: scan it here. No code at hand? Add the computer by its address.</p>
+  </div>
+  <label class="row">Connect
+    <select id="mode">
+      <option value="auto">Automatic (direct at home, else the VPN)</option>
+      <option value="vpn">Only through the VPN</option>
+      <option value="direct">Only directly</option>
+    </select>
+  </label>
+  <p id="tunnel" class="quiet"></p>
+  <div class="buttons">
+    <button id="go-scan" class="main">Scan the computer's code</button>
+    <button id="go-add">Add by address</button>
+    <button id="go-find">Find computers</button>
+    <button id="go-vpn">VPN profile</button>
+  </div>
+  <label class="row">or paste the link the computer shows under its code<textarea id="home-paste" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://.../connect?pin=...#..."></textarea></label>
+  <div class="buttons"><button id="home-use">Use this link</button></div>
+  <h2>On this phone</h2>
+  <div class="buttons">
+    <button id="go-qr">QR</button>
+    <button id="go-clip">Clipboard</button>
+    <button id="go-files">Files</button>
+    <button id="go-radio">Radio</button>
+  </div>
+</section>
+
+<section id="qr" hidden>
+  <h2>QR</h2>
+  <p class="quiet">Scan reads any QR code with this phone's camera: a computer's connect code, a text, or a text that comes as several codes. Make shows a text or the phone's clipboard as a QR code for a computer's camera.</p>
+  <div class="buttons">
+    <button id="qr-scan" class="main">Scan a code</button>
+    <button id="qr-make">Make a QR code</button>
+  </div>
+  <div class="buttons"><button id="qr-back">Back</button></div>
+</section>
+
+<section id="clip" hidden>
+  <h2>Clipboard</h2>
+  <p class="quiet">The phone's side. Android lets an app read the clipboard only while it is open, so the list below is what this app has read since it was opened; nothing is kept after it closes and nothing is sent by itself.</p>
+  <div class="buttons"><button id="clip-read" class="main">Read the phone's clipboard</button></div>
+  <ul id="clip-list"></ul>
+  <p id="clip-status" class="quiet"></p>
+  <h3>The computer's side</h3>
+  <p class="quiet">A computer's five most recent copies, and sending a text across either way, are on the computer's own page, which opens at the list. The computer's switch for this phone is off until its person turns it on (Settings, Remote access, Devices, or the assistant), and the computer asks once on its screen at the first use. "Keep in sync" there is off until you switch it on, and it works only while that page is in front.</p>
+  <ul id="clip-computers"></ul>
+  <div class="buttons"><button id="clip-back">Back</button></div>
+</section>
+
+<section id="files" hidden>
+  <h2>Files</h2>
+  <p class="quiet">Browse the folders of this computer that your account may reach, download a file to this phone (you choose where it is saved), and send files from this phone (up to 8 MB each). It works only while the computer's file server is on (Settings, SFTP file server, switched on by someone who may change settings there), and only after that computer's person has allowed Files for this phone (Settings, Connect a client, this phone: read, or read and save). It is off until then. The computer asks on its screen about every file, and nothing is sent by itself.</p>
+  <ul id="files-computers"></ul>
+  <p id="files-status" class="quiet"></p>
+  <div class="buttons"><button id="files-back">Back</button></div>
+</section>
+
+<section id="find" hidden>
+  <h2>Find computers</h2>
+  <p class="quiet">Looks for IYAKKI computers on a private network: the one a VPN to home reaches, or the Wi-Fi you are on. It looks only when you press Look, only at private addresses (10.x, 172.16 to 31.x, 192.168.x), at most 1022 of them, and it only reads each computer's name and certificate fingerprint: it sends no password or key. Finding a computer is not pairing: you still compare its fingerprint, and a computer this phone has not been paired with asks for its one-time code.</p>
+  <p id="find-where" class="quiet"></p>
+  <p id="find-range-words"></p>
+  <div class="buttons"><label class="row">From<input id="find-from" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.68.2"></label><label class="row">To<input id="find-to" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.68.254"></label></div>
+  <label class="row" id="find-pick-row" hidden>Another range<select id="find-pick"></select></label>
+  <div class="buttons"><button id="find-wider">Wider range</button></div>
+  <label class="row" id="find-wide-row" hidden>Networks to look at (private ranges, comma separated; at most 1022 addresses in all)<input id="find-ranges" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.0/24, 10.8.0.0/24"></label>
+  <label class="row">Port (when the computer does not use 8443)<input id="find-port" type="text" inputmode="numeric" autocomplete="off" placeholder="8443"></label>
+  <div class="buttons"><button id="find-go" class="main">Look</button><button id="find-cancel" hidden>Stop</button></div>
+  <p id="find-status" class="quiet" role="status"></p>
+  <ul id="find-list"></ul>
+  <div class="buttons"><button id="find-back">Back</button></div>
+</section>
+
+<section id="add" hidden>
+  <h2>Add a computer by address</h2>
+  <p class="quiet">For when there is no code to scan. The address and the fingerprint are on the computer: Settings, Remote access.</p>
+  <label class="row">Address (IP or name)<input id="add-host" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.20"></label>
+  <label class="row">Port<input id="add-port" type="text" inputmode="numeric" autocomplete="off" placeholder="8443"></label>
+  <label class="row">Name (optional)<input id="add-name" type="text" autocomplete="off" maxlength="24" placeholder="Study"></label>
+  <label class="row">Certificate fingerprint (optional)<textarea id="add-pin" rows="2" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB:CD:... (leave empty to compare it on the next screen)"></textarea></label>
+  <label class="row">One-time code (optional)<input id="add-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="only for a phone that was never connected"></label>
+  <p id="add-status" class="quiet"></p>
+  <div class="buttons">
+    <button id="add-save" class="main">Add</button>
+    <button id="add-back">Back</button>
+  </div>
+</section>
+
+<section id="vpn" hidden>
+  <h2>VPN profile</h2>
+  <p class="quiet">Keep the profile of your home VPN (WireGuard .conf or OpenVPN .ovpn) on this phone. The app does not run the tunnel itself yet: Android lets only the VPN app that owns a tunnel run it. Save the profile as a file, import that file in your VPN app (WireGuard: plus, Import from file), connect there, and come back: the app then uses the VPN.</p>
+  <ul id="vpn-facts"></ul>
+  <p id="vpn-status" class="quiet"></p>
+  <div id="vpn-have" class="buttons" hidden>
+    <button id="vpn-export" class="main">Save as a file for my VPN app</button>
+    <span id="vpn-openvpn" hidden></span>
+    <button id="vpn-remove">Remove from this phone</button>
+  </div>
+  <p id="vpn-openvpn-help" class="quiet" hidden></p>
+  <div id="vpn-none">
+    <label class="row">Pick the profile file<input id="vpn-file" type="file"></label>
+    <label class="row">or paste it<textarea id="vpn-text" rows="5" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="[Interface] ..."></textarea></label>
+    <div class="buttons"><button id="vpn-keep" class="main">Keep on this phone</button></div>
+  </div>
+  <p class="quiet">To use the VPN for this app only: in your VPN app choose Per-app VPN, Allowed apps or Split tunnel and select IYAKKI only (the menu differs between VPN apps). The radio keeps going out directly.</p>
+  <div class="buttons"><button id="vpn-paths">Which path will my traffic take?</button><button id="vpn-back">Back</button></div>
+</section>
+
+<section id="paths" hidden>
+  <h2>Which path will my traffic take?</h2>
+  <dl id="paths-facts"></dl>
+  <p class="quiet">"VPN for this app only" is set in your VPN app, not here: Android lets only the app that owns the tunnel decide which apps use it. In your VPN app look for Per-app VPN, Allowed apps or Split tunnel and select IYAKKI only; the menu is not the same in every VPN app. Then come back and tap Look again: "This app" should say through the VPN, and the radio still goes out directly.</p>
+  <div class="buttons">
+    <button id="paths-again" class="main">Look again</button>
+    <button id="paths-back">Back</button>
+  </div>
+</section>
+
+<section id="radio" hidden>
+  <h2>Radio</h2>
+  <p class="quiet">Played by this phone: it fetches the station directly, not through a computer. It goes on with the screen off.</p>
+  <p id="radio-now" class="notice" hidden></p>
+  <div class="buttons"><button id="radio-stop" hidden>Stop</button></div>
+  <label class="row">Radio's way out
+    <select id="radio-path">
+      <option value="direct">Direct: not through a VPN (default)</option>
+      <option value="vpn">Follow the VPN</option>
+    </select>
+  </label>
+  <p id="radio-path-now" class="quiet"></p>
+  <label class="row">Language<select id="radio-lang"></select></label>
+  <ul id="radio-list"></ul>
+  <h2>Add your own station</h2>
+  <label class="row">Name<input id="radio-name" type="text" autocomplete="off" maxlength="60" placeholder="Jazz FM"></label>
+  <label class="row">Stream address<input id="radio-url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://stream.example.org/live.mp3"></label>
+  <p id="radio-status" class="quiet"></p>
+  <div class="buttons">
+    <button id="radio-add">Add station</button>
+    <button id="radio-back">Back</button>
+  </div>
+  <audio id="radio-audio" hidden></audio>
+</section>
+
+<section id="scan" hidden>
+  <h2>Scan a code</h2>
+  <video id="video" playsinline muted autoplay></video>
+  <div class="buttons"><button id="scan-start" class="main" hidden>Tap to start the camera</button></div>
+  <p id="scan-status" class="quiet">Point the camera at the code on the computer's screen.</p>
+  <p id="scan-hint" class="notice" hidden></p>
+  <p id="scan-diag" class="diag"></p>
+  <label class="row">No luck with the camera? Read the code from a photo<input id="scan-photo" type="file" accept="image/*"></label>
+  <label class="row">or paste the link the computer shows under its code<textarea id="scan-paste" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://.../connect?pin=...#..."></textarea></label>
+  <div class="buttons">
+    <button id="scan-use">Use this link</button>
+    <button id="scan-back">Back</button>
+  </div>
+</section>
+
+<section id="found" hidden>
+  <h2 id="found-title"></h2>
+  <dl id="found-facts"></dl>
+  <p id="found-note" class="quiet"></p>
+  <pre id="found-text" hidden></pre>
+  <div class="buttons">
+    <button id="found-ok" class="main"></button>
+    <button id="found-alt" hidden></button>
+    <button id="found-copy" hidden>Copy to the phone's clipboard</button>
+    <button id="found-back">Back</button>
+  </div>
+</section>
+
+<section id="make" hidden>
+  <h2>Make a QR code</h2>
+  <p class="quiet">Show the code to the IYAKKI computer's camera (its Scan app) to move a text or an address from the phone.</p>
+  <textarea id="make-text" rows="4" placeholder="Text or address"></textarea>
+  <div class="buttons">
+    <button id="make-paste">Take the phone's clipboard</button>
+    <button id="make-go" class="main">Show the code</button>
+  </div>
+  <canvas id="make-canvas" width="10" height="10" hidden></canvas>
+  <p id="make-status" class="quiet"></p>
+  <div class="buttons"><button id="make-back">Back</button></div>
+</section>
+
+<canvas id="frame" hidden></canvas>
+<script src="finder.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Tales
+hit 20 8 760 22.95 0 text Tales
+text 20 38.95 13 74d6a0ff regular The%20story%20was%20changed.%20The%20text%20before%20is%20kept%3A%20Versions%20lists%20it.
+hit 20 38.95 760 24 13 button Dismiss%20message
+clip 20 64.5 760 395.5
+rrect 20 64.5 63.8 24 8 f0c068ff
+text 34.5 69 15 000000ff bold Read
+hit 20 64.5 63.8 24 4 button Read
+rrect 87.8 64.5 116 24 8 15171fff
+text 102.3 69 15 9ea5b7ff bold Save%20story
+hit 87.8 64.5 116 24 8 button Save%20story
+rrect 207.8 64.5 176.9 24 8 1c1f28ff
+text 222.3 69 15 eaedf4ff bold Add%20to%20favourites
+hit 207.8 64.5 176.9 24 9 button Add%20to%20favourites
+rrect 388.7 64.5 98.6 24 8 1c1f28ff
+text 403.2 69 15 eaedf4ff bold Make%20PDF
+hit 388.7 64.5 98.6 24 10 button Make%20PDF
+rrect 491.30002 64.5 133.4 24 8 ff8080ff
+text 505.80002 69 15 000000ff bold Delete%20story
+hit 491.30002 64.5 133.4 24 11 button Delete%20story
+rrect 628.7 64.5 107.299995 24 8 1c1f28ff
+text 643.2 69 15 eaedf4ff bold Change%20it
+hit 628.7 64.5 107.299995 24 430 button Change%20it
+rrect 20 92.5 133.4 24 8 1c1f28ff
+text 34.5 97 15 eaedf4ff bold Versions%20%281%29
+hit 20 92.5 133.4 24 431 button Versions%20%281%29
+rrect 157.4 92.5 142.1 24 8 1c1f28ff
+text 171.9 97 15 eaedf4ff bold Make%20pictures
+hit 157.4 92.5 142.1 24 432 button Make%20pictures
+rrect 303.5 92.5 63.8 24 8 1c1f28ff
+text 318 97 15 eaedf4ff bold Back
+hit 303.5 92.5 63.8 24 12 button Back
+text 20 124.5 17 eaedf4ff bold The%20Brave%20Teapot
+text 20 155.45 14 eaedf4ff regular A%20teapot%20wanted%20to%20see%20the%20sea.%20It%20rolled%20off%20the%20shelf%20and%20out%20of%20the%20door.
+text 20 182.35 14 eaedf4ff regular %28Changed%3A%20shorter.%29
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 260 button Behind%20the%20dialog
+rrect 205 183 390 114 10 0c0e13ff
+text 217 195 20 eaedf4ff bold Go%20back%20to
+clip 217 228 366 24
+rrect 217 228 366 24 6 2e3446ff
+outline 217 228 366 24 6 2 f0c068ff
+text 225 233 14 eaedf4ff regular Version%201%3A%20shorter%20%2820%20words%29
+hit 217 228 366 24 268 item Version%201%3A%20shorter%20%2820%20words%29
+endclip
+text 511.9 264 15 f0c068ff bold Cancel
+hit 493 258 90 27 261 button Cancel

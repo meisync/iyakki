@@ -1,0 +1,82 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 b3261eff bold 5%20things%20to%20look%20at
+hit 20 8 760 22.95 0 text 5%20things%20to%20look%20at
+text 34.25 43.45 15 6750a4ff bold Check%20again
+hit 20 38.95 124.2 24 1 button Check%20again
+rrect 148.2 38.95 176.4 24 12 6750a4ff
+text 162.45 43.45 15 ffffffff bold Share%20diagnostics
+hit 148.2 38.95 176.4 24 2 button Share%20diagnostics
+text 342.84998 43.45 15 6750a4ff bold Manual%20tests
+hit 328.59998 38.95 132.9 24 3 button Manual%20tests
+clip 20 70.95 736 389.05
+rrect 20 70.95 736 88.90001 12 e8def8ff
+outline 20 70.95 736 88.90001 12 2 6750a4ff
+hit 20 70.95 736 88.90001 100 item The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can%20reach%20services%20on%20this%20one.
+rrect 28 83.725 8 8 4 b3261eff
+text 44 78.95 13 b3261eff bold problem
+text 44 96.5 14 1d1b20ff regular The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can
+text 44 115.399994 14 1d1b20ff regular reach%20services%20on%20this%20one.
+text 44 134.29999 13 5e5a66ff mono nft%20table%20inet%20iyakki%20missing%3B%203%20listeners%20on%200.0.0.0
+text 542.35 107.9 15 6750a4ff bold Open%20the%20firewall%20page
+hit 528.1 103.4 219.9 24 1000 button Open%20the%20firewall%20page
+rrect 20 167.85 736 88.90001 12 f3edf7ff
+hit 20 167.85 736 88.90001 101 item The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+rrect 28 180.625 8 8 4 b3261eff
+text 44 175.85 13 b3261eff bold problem
+text 44 193.40001 14 1d1b20ff regular The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not
+text 44 212.3 14 1d1b20ff regular available.
+text 44 231.2 13 5e5a66ff mono vault%3A%20sealed%20since%20boot
+text 568.45 204.8 15 6750a4ff bold Open%20the%20vault%20page
+hit 554.2 200.3 193.79999 24 1001 button Open%20the%20vault%20page
+rrect 20 264.75 736 70.00001 12 f3edf7ff
+hit 20 264.75 736 70 102 item Developer%20mode%20switches%20off%20in%2020%20minutes.
+rrect 28 277.52502 8 8 4 8a5a00ff
+text 44 272.75 13 8a5a00ff bold warning
+text 44 290.30002 14 1d1b20ff regular Developer%20mode%20switches%20off%20in%2020%20minutes.
+text 44 309.2 13 5e5a66ff mono until%201700003600
+text 498.85 292.25 15 6750a4ff bold Keep%20it%20on%20for%204%20more%20hours
+hit 484.6 287.75 263.4 24 1002 button Keep%20it%20on%20for%204%20more%20hours
+rrect 20 342.75 736 70.00001 12 f3edf7ff
+hit 20 342.75 736 70 103 item The%20disk%20has%206%20percent%20free.
+rrect 28 355.52502 8 8 4 8a5a00ff
+text 44 350.75 13 8a5a00ff bold warning
+text 44 368.3 14 1d1b20ff regular The%20disk%20has%206%20percent%20free.
+text 44 387.2 13 5e5a66ff mono %2F%2094%25%20of%2058%20GB
+text 568.45 370.25 15 6750a4ff bold Open%20the%20disks%20page
+hit 554.2 365.75 193.79999 24 1003 button Open%20the%20disks%20page
+rrect 20 420.75 736 70.00001 12 f3edf7ff
+hit 20 420.75 736 39.24997 104 item The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+rrect 28 433.52502 8 8 4 086a84ff
+text 44 428.75 13 086a84ff bold note
+text 44 446.3 14 1d1b20ff regular The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+text 44 465.2 13 5e5a66ff mono ntp%20last%20sync%20-259200%20s
+endclip
+rrect 765 70.95 6 389.05 3 e6e0e9ff
+rrect 765 70.95 6 353.8099 3 49454fff
+hit 756 70.95 24 389.05 10 button Scroll%20bar
+rect 0 0 800 480 1d1b2082
+hit 0 0 800 480 2000 button Behind%20the%20dialog
+shadow 120 48.274994 560 383.45 16 6 0000005a
+rrect 120 48.274994 560 383.45 28 ece6f0ff
+text 132 60.274994 20 1d1b20ff bold Share%20diagnostics
+text 132 89.274994 13 49454fff regular Exactly%20what%20will%20be%20saved.%20Nothing%20is%20sent%20anywhere.
+clip 132 112.825 536 273.9
+text 132 112.825 14 1d1b20ff regular %3D%3D%3D%20IYAKKI%20support%20bundle%20%3D%3D%3D
+text 132 137.72499 14 1d1b20ff regular findings%3A%205
+text 132 162.625 14 1d1b20ff regular %3D%3D%3D%20findings%20%3D%3D%3D
+text 132 187.525 14 1d1b20ff regular firewall.off%20problem
+text 132 212.42499 14 1d1b20ff regular vault.locked%20problem
+text 132 237.325 14 1d1b20ff regular devmode.soon%20warning
+text 132 262.22498 14 1d1b20ff regular disk.low%20warning
+text 132 287.125 14 1d1b20ff regular clock.note%20note
+text 132 312.02496 14 1d1b20ff regular %3D%3D%3D%20machine%20%3D%3D%3D
+text 132 336.925 14 1d1b20ff regular memory%208%20GB
+text 132 361.82495 14 1d1b20ff regular disk%2058%20GB
+endclip
+text 375.85 398.72498 15 6750a4ff bold Close
+hit 352.6 392.72498 90 27 2001 button Close
+rrect 448.6 392.72498 219.4 27 13.5 6750a4ff
+text 462.6 398.72498 15 ffffffff bold Save%20in%20my%20home%20folder
+hit 448.6 392.72498 219.4 27 2002 button Save%20in%20my%20home%20folder
+outline 448.6 392.72498 219.4 27 12 2 6750a4ff

@@ -1,0 +1,82 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 142.1 24 8 1c1f28ff
+text 34.500004 12.5 15 eaedf4ff bold Older%20commits
+hit 20 8 142.1 24 4 button Older%20commits
+rrect 166.1 8 63.8 24 8 1c1f28ff
+text 180.6 12.5 15 eaedf4ff bold More
+hit 166.1 8 63.8 24 70 button More
+rrect 233.90001 8 194.29999 24 8 1c1f28ff
+text 248.40001 12.5 15 eaedf4ff bold Clone%20from%20address%E2%80%A6
+hit 233.90001 8 194.29999 24 82 button Clone%20from%20address%E2%80%A6
+rrect 432.2 8 89.899994 24 8 1c1f28ff
+text 446.7 12.5 15 eaedf4ff bold Refresh
+hit 432.2 8 89.899994 24 2 button Refresh
+rrect 20 40 243.2 420 10 0c0e13ff
+rrect 28 48 227.2 24 6 11131aff
+outline 28 48 227.2 24 6 1 3a3f4eff
+text 38 52.5 15 9ea5b7ff regular Search
+hit 28 48 227.2 24 100 field Search
+rrect 28 78 227.2 24 6 1f222bff
+text 211.45 83.5 13 9ea5b7ff regular trunk
+text 58.5 82.5 15 eaedf4ff regular notes
+hit 28 78 227.2 24 108 item notes
+rrect 28 106 227.2 24 6 1f222bff
+text 152.85 111.5 13 9ea5b7ff regular feature%2Fsear%E2%80%A6
+text 58.5 110.5 15 eaedf4ff regular tools
+hit 28 106 227.2 24 109 item tools
+rrect 28 134 227.2 24 6 1f222bff
+outline 28 134 227.2 24 6 2 7ca4f6ff
+text 218.59999 139.5 13 9ea5b7ff regular main
+text 58.5 138.5 15 eaedf4ff regular website
+hit 28 134 227.2 24 110 item website
+text 28 438 12 9ea5b7ff regular 3%20of%203
+text 271.2 40 17 eaedf4ff bold website
+text 271.2 63.8 14 acb2c2ff regular on%20main%20%C2%B7%20tracks%20origin%2Fmain
+text 271.2 83.4 14 f0c068ff regular 2%20ahead%2C%201%20behind%3A%20pull%20before%20you%20push
+text 271.2 103 12 9ea5b7ff regular https%3A%2F%2Fgit.example.org%2Fteam%2Fwebsite.git
+rrect 271.2 125.8 508.8 27 8 1f222bff
+text 367.95 131.8 15 acb2c2ff bold Changes
+hit 271.2 125.8 254.4 27 10 tab Changes
+rrect 525.6 125.8 254.4 27 8 7ca4f6ff
+text 622.35 131.8 15 000000ff bold History
+hit 525.6 125.8 254.4 27 11 tab History
+rrect 271.2 160.8 508.8 299.2 10 0c0e13ff
+rrect 279.2 168.8 492.8 24 6 11131aff
+outline 279.2 168.8 492.8 24 6 1 3a3f4eff
+text 289.2 173.3 15 9ea5b7ff regular Search
+hit 279.2 168.8 492.8 24 300 field Search
+rrect 279.2 198.8 492.8 24 6 1f222bff
+outline 279.2 198.8 492.8 24 6 2 7ca4f6ff
+text 671.05 204.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 309.7 203.3 15 eaedf4ff regular Change%20number%200
+hit 279.2 198.8 492.8 24 308 item Change%20number%200
+rrect 279.2 226.8 492.8 24 6 1f222bff
+text 671.05 232.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 309.7 231.3 15 eaedf4ff regular Change%20number%201
+hit 279.2 226.8 492.8 24 309 item Change%20number%201
+rrect 279.2 254.8 492.8 24 6 1f222bff
+text 671.05 260.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 309.7 259.3 15 eaedf4ff regular Change%20number%202
+hit 279.2 254.8 492.8 24 310 item Change%20number%202
+rrect 279.2 282.8 492.8 24 6 1f222bff
+text 671.05 288.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 309.7 287.3 15 eaedf4ff regular Change%20number%203
+hit 279.2 282.8 492.8 24 311 item Change%20number%203
+rrect 279.2 310.8 492.8 24 6 1f222bff
+text 671.05 316.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 309.7 315.3 15 eaedf4ff regular Change%20number%204
+hit 279.2 310.8 492.8 24 312 item Change%20number%204
+rrect 279.2 338.8 492.8 24 6 1f222bff
+text 671.05 344.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 309.7 343.3 15 eaedf4ff regular Change%20number%205
+hit 279.2 338.8 492.8 24 313 item Change%20number%205
+rrect 279.2 366.8 492.8 24 6 1f222bff
+text 671.05 372.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Amy
+text 309.7 371.3 15 eaedf4ff regular Change%20number%206
+hit 279.2 366.8 492.8 24 314 item Change%20number%206
+rrect 279.2 394.8 492.8 24 6 1f222bff
+text 671.05 400.3 13 9ea5b7ff regular 0000000%20%C2%B7%20Ben
+text 309.7 399.3 15 eaedf4ff regular Change%20number%207
+hit 279.2 394.8 492.8 24 315 item Change%20number%207
+text 279.2 438 12 9ea5b7ff regular 50%20of%2050

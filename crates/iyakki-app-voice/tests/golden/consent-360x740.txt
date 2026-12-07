@@ -1,0 +1,59 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Read%20aloud
+hit 12 8 336 22.95 0 text Read%20aloud
+clip 12 38.95 336 689.05
+rrect 12 38.95 290 24 8 1c1f28ff
+text 26.5 43.45 15 eaedf4ff bold Voice%3A%20Studio%20voice%20%28a%20server%29
+hit 12 38.95 290 24 6 button Voice%3A%20Studio%20voice%20%28a%20server%29
+text 12 68.95 14 9ea5b7ff regular Speed%3A%20fixed%20for%20this%20voice
+rrect 12 95.850006 336 133.4 6 11131aff
+outline 12 95.850006 336 133.4 6 2 46e1ffff
+clip 13 96.850006 334 131.4
+text 22 105.850006 14 eaedf4ff regular The%20sun%20is%20a%20star.%20It%20is%20very%20hot.%20
+text 22 124.75 14 eaedf4ff regular Planets%20go%20round%20it.
+rect 175.99997 124.75 2 18.9 46e1ffff
+endclip
+hit 12 95.850006 336 133.4 160 field Text%20to%20read%20aloud
+text 12 233.24998 13 acb2c2ff regular Looks%20like%20English
+rrect 12 258.8 63.8 24 8 46e1ffff
+text 26.5 263.3 15 000000ff bold Read
+hit 12 258.8 63.8 24 1 button Read
+rrect 79.8 258.8 150.79999 24 8 15171fff
+text 94.3 263.3 15 9ea5b7ff bold Read%20selection
+hit 79.8 258.8 150.79999 24 2 button Read%20selection
+rrect 234.59999 258.8 63.8 24 8 15171fff
+text 249.09999 263.3 15 9ea5b7ff bold Stop
+hit 234.59999 258.8 63.8 24 4 button Stop
+rrect 12 286.8 176.9 24 8 15171fff
+text 26.5 291.3 15 9ea5b7ff bold Previous%20sentence
+hit 12 286.8 176.9 23.999985 11 button Previous%20sentence
+rrect 192.9 286.8 142.1 24 8 15171fff
+text 207.4 291.3 15 9ea5b7ff bold Next%20sentence
+hit 192.9 286.8 142.1 23.999985 12 button Next%20sentence
+rrect 12 314.8 72.5 24 8 1c1f28ff
+text 26.5 319.3 15 eaedf4ff bold Clear
+hit 12 314.8 72.5 24 5 button Clear
+rrect 88.5 314.8 107.299995 24 8 1c1f28ff
+text 103 319.3 15 eaedf4ff bold Open%20file
+hit 88.5 314.8 107.299995 24 13 button Open%20file
+rrect 199.79999 314.8 72.5 24 8 1c1f28ff
+text 214.29999 319.3 15 eaedf4ff bold Paste
+hit 199.79999 314.8 72.5 24 14 button Paste
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 140 button Behind%20the%20dialog
+rrect 8 283.15 344 173.7 10 0c0e13ff
+text 20 295.15 20 eaedf4ff bold Send%20this%20text%20to%20another
+text 20 322.15 20 eaedf4ff bold machine%3F
+clip 20 355.15 320 56.699997
+text 20 355.15 14 acb2c2ff regular The%20text%20you%20read%20would%20be%20sent%20to
+text 20 374.05 14 acb2c2ff regular speech.example.net%2C%20another%20machine%2C%20to
+text 20 392.94998 14 acb2c2ff regular be%20turned%20into%20sound.
+endclip
+text 130.5 423.84998 15 46e1ffff bold Cancel
+hit 111.600006 417.84998 90 27 141 button Cancel
+rrect 207.6 417.84998 132.4 27 8 46e1ffff
+text 221.6 423.84998 15 000000ff bold Yes%2C%20read%20it
+hit 207.6 417.84998 132.4 27 142 button Yes%2C%20read%20it
+outline 207.6 417.84998 132.4 27 8 2 46e1ffff

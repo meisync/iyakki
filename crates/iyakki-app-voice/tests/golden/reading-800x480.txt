@@ -1,0 +1,51 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Read%20aloud
+hit 20 8 760 22.95 0 text Read%20aloud
+clip 20 38.95 760 421.05
+rrect 20 38.95 281.3 24 8 1c1f28ff
+text 34.5 43.45 15 eaedf4ff bold Voice%3A%20Kokoro%20%28this%20computer%29
+hit 20 38.95 281.3 24 6 button Voice%3A%20Kokoro%20%28this%20computer%29
+text 20 68.95 14 eaedf4ff regular Speed%201.00x
+rrect 20 91.850006 81.2 24 8 1c1f28ff
+text 34.5 96.350006 15 eaedf4ff bold Slower
+hit 20 91.850006 81.2 24 7 button Slower
+rrect 105.2 91.850006 81.2 24 8 1c1f28ff
+text 119.7 96.350006 15 eaedf4ff bold Faster
+hit 105.2 91.850006 81.2 24 8 button Faster
+rrect 20 123.850006 760 133.4 6 11131aff
+outline 20 123.850006 760 133.4 6 1 3a3f4eff
+clip 21 124.850006 758 131.4
+rect 30 133.85 138.59998 18.9 2e3446ff
+text 30 133.85 14 eaedf4ff regular The%20sun%20is%20a%20star.%20It%20is%20very%20hot.%20Planets%20go%20round%20it.
+endclip
+hit 20 123.850006 760 133.4 160 field Text%20to%20read%20aloud
+text 20 265.25 14 46e1ffff bold The%20sun%20is%20a%20star.
+text 20 288.15 13 acb2c2ff regular Reading%20%C2%B7%20sentence%201%20of%203
+rrect 20 309.69998 760 8 4 15171fff
+hit 20 309.69998 760 13 10 text Reading%20progress
+rrect 20 325.69998 72.5 24 8 46e1ffff
+text 34.5 330.19998 15 000000ff bold Pause
+hit 20 325.69998 72.5 24 3 button Pause
+rrect 96.5 325.69998 150.79999 24 8 15171fff
+text 111 330.19998 15 9ea5b7ff bold Read%20selection
+hit 96.5 325.69998 150.79999 24 2 button Read%20selection
+rrect 251.29999 325.69998 63.8 24 8 1c1f28ff
+text 265.8 330.19998 15 eaedf4ff bold Stop
+hit 251.29999 325.69998 63.8 24 4 button Stop
+rrect 319.09998 325.69998 176.9 24 8 15171fff
+text 333.59998 330.19998 15 9ea5b7ff bold Previous%20sentence
+hit 319.09998 325.69998 176.9 24 11 button Previous%20sentence
+rrect 499.99997 325.69998 142.1 24 8 1c1f28ff
+text 514.5 330.19998 15 eaedf4ff bold Next%20sentence
+hit 499.99997 325.69998 142.1 24 12 button Next%20sentence
+rrect 646.1 325.69998 72.5 24 8 1c1f28ff
+text 660.6 330.19998 15 eaedf4ff bold Clear
+hit 646.1 325.69998 72.5 24 5 button Clear
+rrect 20 353.69998 107.299995 24 8 15171fff
+text 34.5 358.19998 15 9ea5b7ff bold Open%20file
+hit 20 353.69998 107.299995 24 13 button Open%20file
+rrect 131.29999 353.69998 72.5 24 8 15171fff
+text 145.79999 358.19998 15 9ea5b7ff bold Paste
+hit 131.29999 353.69998 72.5 24 14 button Paste
+endclip

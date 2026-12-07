@@ -1,0 +1,109 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 93.6 1 3a3f4eff
+text 24 14 15 acb2c2ff bold Overview
+hit 12 8 93.6 27 10 tab Overview
+rect 109.6 34 102.299995 1 3a3f4eff
+rect 109.6 33 102.299995 2 74d6a0ff
+text 121.6 14 15 eaedf4ff bold Processes
+hit 109.6 8 102.299995 27 11 tab Processes
+rect 215.9 34 76.2 1 3a3f4eff
+text 227.9 14 15 acb2c2ff bold Agents
+hit 215.9 8 76.2 27 12 tab Agents
+rect 12 63 93.6 1 3a3f4eff
+text 24 43 15 acb2c2ff bold Hardware
+hit 12 37 93.6 27 13 tab Hardware
+rect 109.6 63 60 1 3a3f4eff
+text 122.2 43 15 acb2c2ff bold Mine
+hit 109.6 37 60 27 14 tab Mine
+rrect 12 72 107.299995 24 8 74d6a0ff
+text 26.5 76.5 15 000000ff bold Processor
+hit 12 72 107.299995 24 50 button Processor
+rrect 123.299995 72 81.2 24 8 1c1f28ff
+text 137.79999 76.5 15 eaedf4ff bold Memory
+hit 123.299995 72 81.2 24 51 button Memory
+rrect 208.5 72 81.2 24 8 1c1f28ff
+text 223 76.5 15 eaedf4ff bold Number
+hit 208.5 72 81.2 24 52 button Number
+rrect 12 100 63.8 24 8 1c1f28ff
+text 26.5 104.5 15 eaedf4ff bold Name
+hit 12 100 63.8 24 53 button Name
+rrect 79.8 100 63.8 24 8 1c1f28ff
+text 94.3 104.5 15 eaedf4ff bold Stop
+hit 79.8 100 63.8 24 60 button Stop
+rrect 147.6 100 63.8 24 8 ff8080ff
+text 162.1 104.5 15 000000ff bold Kill
+hit 147.6 100 63.8 24 61 button Kill
+rrect 215.40001 100 116 24 8 1c1f28ff
+text 229.90001 104.5 15 eaedf4ff bold By%20service
+hit 215.40001 100 116 24 66 button By%20service
+rrect 12 128 203 24 8 1c1f28ff
+text 26.5 132.5 15 eaedf4ff bold What%20is%20it%20busy%20with
+hit 12 128 203 24 67 button What%20is%20it%20busy%20with
+text 12 160 13 acb2c2ff regular sorted%20by%20processor
+clip 12 185.55 336 542.45
+rrect 12 185.55 336 52.450005 6 1f222bff
+hit 12 185.55 336 52.450005 100 item init%201
+text 20 193.55 14 eaedf4ff bold init%20%281%29
+text 239.9 196.5 13 acb2c2ff regular 40%25%20%C2%B7%20900.0%20MB
+text 20 212.45001 13 9ea5b7ff regular root%20%C2%B7%20it%20is%20the%20system%20itself
+rrect 12 242 336 52.450005 6 1f222bff
+hit 12 242 336 52.450005 101 item iyakki-core%2038
+text 20 250 14 eaedf4ff bold iyakki-core%20%2838%29
+text 239.9 252.95001 13 acb2c2ff regular 37%25%20%C2%B7%20450.0%20MB
+text 20 268.90002 13 9ea5b7ff regular ada
+rrect 12 298.45 336 52.450005 6 2e3446ff
+outline 12 298.45 336 52.450005 6 2 74d6a0ff
+hit 12 298.45 336 52.449997 102 item iyakki-ui%2075
+text 20 306.45 14 eaedf4ff bold iyakki-ui%20%2875%29
+text 239.9 309.40002 13 acb2c2ff regular 34%25%20%C2%B7%20300.0%20MB
+text 20 325.35 13 9ea5b7ff regular ada
+rrect 12 354.90002 336 52.450005 6 1f222bff
+hit 12 354.90002 336 52.450012 103 item llama-server%20112
+text 20 362.90002 14 eaedf4ff bold llama-server%20%28112%29
+text 239.9 365.85 13 acb2c2ff regular 31%25%20%C2%B7%20225.0%20MB
+text 20 381.8 13 9ea5b7ff regular root
+rrect 12 411.35004 336 52.450005 6 1f222bff
+hit 12 411.35004 336 52.450012 104 item k3s%20149
+text 20 419.35004 14 eaedf4ff bold k3s%20%28149%29
+text 239.9 422.30002 13 acb2c2ff regular 28%25%20%C2%B7%20180.0%20MB
+text 20 438.25 13 9ea5b7ff regular ada%20%C2%B7%20default%2Fk3s-0
+rrect 12 467.80005 336 52.450005 6 1f222bff
+hit 12 467.80005 336 52.450012 105 item pipewire%20186
+text 20 475.80005 14 eaedf4ff bold pipewire%20%28186%29
+text 239.9 478.75006 13 acb2c2ff regular 25%25%20%C2%B7%20150.0%20MB
+text 20 494.7 13 9ea5b7ff regular ada
+rrect 12 524.25006 336 52.450005 6 1f222bff
+hit 12 524.25006 336 52.450012 106 item sshd%20223
+text 20 532.25006 14 eaedf4ff bold sshd%20%28223%29
+text 239.9 535.2001 13 acb2c2ff regular 22%25%20%C2%B7%20128.6%20MB
+text 20 551.15 13 9ea5b7ff regular root
+rrect 12 580.7001 336 52.450005 6 1f222bff
+hit 12 580.7001 336 52.450012 107 item cron%20260
+text 20 588.7001 14 eaedf4ff bold cron%20%28260%29
+text 239.9 591.6501 13 acb2c2ff regular 19%25%20%C2%B7%20112.5%20MB
+text 20 607.60004 13 9ea5b7ff regular ada
+rrect 12 637.1501 336 52.450005 6 1f222bff
+hit 12 637.1501 336 52.450012 108 item python3%20297
+text 20 645.1501 14 eaedf4ff bold python3%20%28297%29
+text 239.9 648.1001 13 acb2c2ff regular 16%25%20%C2%B7%20100.0%20MB
+text 20 664.05005 13 9ea5b7ff regular ada
+rrect 12 693.6001 336 52.450005 6 1f222bff
+hit 12 693.6001 336 34.399933 109 item node%20334
+text 20 701.6001 14 eaedf4ff bold node%20%28334%29
+text 247.04999 704.5501 13 acb2c2ff regular 13%25%20%C2%B7%2090.0%20MB
+text 20 720.5001 13 9ea5b7ff regular root
+endclip
+rect 0 0 360 740 0b0c0faa
+hit 0 0 360 740 2000 button Behind%20the%20dialog
+rrect 8 315.55 344 108.9 10 0c0e13ff
+text 20 327.55 20 eaedf4ff bold Ask%20this%20process%20to%20stop%3F
+clip 20 360.55 320 18.9
+text 20 360.55 14 acb2c2ff regular Ask%20to%20stop%20iyakki-ui%20%28process%2075%29%3F
+endclip
+text 172.9 391.44998 15 74d6a0ff bold Cancel
+hit 154 385.44998 90 27 2001 button Cancel
+rrect 250 385.44998 90 27 8 74d6a0ff
+text 277.6 391.44998 15 000000ff bold Stop
+hit 250 385.44998 90 27 2002 button Stop
+outline 250 385.44998 90 27 8 2 74d6a0ff

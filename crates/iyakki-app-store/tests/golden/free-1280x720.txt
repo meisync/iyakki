@@ -1,0 +1,80 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Store
+hit 28 8 1224 22.95 0 text Store
+rrect 28 38.95 1224 27 8 1f222bff
+rrect 28 38.95 306 27 8 7ca4f6ff
+text 146.2 44.95 15 000000ff bold Discover
+hit 28 38.95 306 27 160 tab Discover
+text 447.85 44.95 15 acb2c2ff bold Installed
+hit 334 38.95 306 27 161 tab Installed
+text 749.5 44.95 15 acb2c2ff bold Publishers
+hit 640 38.95 306 27 162 tab Publishers
+text 1064.2 44.95 15 acb2c2ff bold Settings
+hit 946 38.95 306 27 163 tab Settings
+rrect 28 73.95 124.7 24 8 7ca4f6ff
+text 42.5 78.45 15 000000ff bold Price%3A%20Free
+hit 28 73.95 124.7 24 3 button Price%3A%20Free
+rrect 156.7 73.95 107.299995 24 8 1c1f28ff
+text 171.2 78.45 15 eaedf4ff bold Kind%3A%20All
+hit 156.7 73.95 107.299995 24 4 button Kind%3A%20All
+rrect 268 73.95 116 24 8 1c1f28ff
+text 282.5 78.45 15 eaedf4ff bold Trust%3A%20All
+hit 268 73.95 116 24 5 button Trust%3A%20All
+rrect 388 73.95 142.1 24 8 1c1f28ff
+text 402.5 78.45 15 eaedf4ff bold Category%3A%20All
+hit 388 73.95 142.1 24 43 button Category%3A%20All
+rrect 534.1 73.95 116 24 8 1c1f28ff
+text 548.6 78.45 15 eaedf4ff bold Store%3A%20All
+hit 534.1 73.95 116 24 6 button Store%3A%20All
+rrect 654.1 73.95 150.79999 24 8 1c1f28ff
+text 668.6 78.45 15 eaedf4ff bold Check%20for%20news
+hit 654.1 73.95 150.79999 24 2 button Check%20for%20news
+rrect 28 103.95 1224 24 6 11131aff
+outline 28 103.95 1224 24 6 2 7ca4f6ff
+text 38 108.45 15 9ea5b7ff regular Search%20the%20store
+rect 38 108.45 2 18 7ca4f6ff
+hit 28 103.95 1224 24 1000 field Search%20the%20store
+hit 28 133.95 1224 48.449997 1008 item Featured
+outline 28 133.95 1224 48.45 8 1 7ca4f6a0
+text 40 151.675 13 9ea5b7ff mono %5B-%5D
+text 1232.85 151.675 13 9ea5b7ff regular 1
+text 85 150.675 15 7ca4f6ff bold Featured
+rrect 28 188.4 1224 48.45 8 1f222bff
+hit 28 188.4 1224 48.449997 1009 item Report%20writer
+text 1211.4 206.125 13 9ea5b7ff regular Free
+text 85 194.4 14 eaedf4ff bold Report%20writer
+text 85 213.29999 13 9ea5b7ff regular Official%20%C2%B7%20IYAKKI%20%C2%B7%20Skill%20%C2%B7%20Clear%20reports%20from%20notes
+hit 28 242.84999 1224 48.449997 1010 item New
+text 40 260.57498 13 9ea5b7ff mono %5B-%5D
+text 1232.85 260.57498 13 9ea5b7ff regular 1
+text 85 259.57498 15 7ca4f6ff bold New
+rrect 28 297.3 1224 48.45 8 1f222bff
+hit 28 297.3 1224 48.450012 1011 item Folder%20tidy
+text 1211.4 315.025 13 9ea5b7ff regular Free
+text 85 303.3 14 eaedf4ff bold Folder%20tidy
+text 85 322.19998 13 9ea5b7ff regular Verified%20%C2%B7%20Acme%20Labs%20%C2%B7%20Tool%20%C2%B7%20Sorts%20a%20messy%20folder
+hit 28 351.75 1224 48.450012 1012 item All%20apps
+text 40 369.475 13 9ea5b7ff mono %5B-%5D
+text 1232.85 369.475 13 9ea5b7ff regular 4
+text 85 368.475 15 7ca4f6ff bold All%20apps
+rrect 28 406.2 1224 48.45 8 1f222bff
+hit 28 406.2 1224 48.450012 1013 item Example%20skill
+text 1161.35 423.92502 13 9ea5b7ff regular DEMO%20%C2%B7%20Free
+text 85 412.2 14 eaedf4ff bold Example%20skill
+text 85 431.1 13 9ea5b7ff regular Unsigned%20%C2%B7%20Nobody%20%C2%B7%20Skill%20%C2%B7%20A%20made-up%20example
+rrect 28 460.65002 1224 48.45 8 1f222bff
+hit 28 460.65002 1224 48.450012 1014 item Meeting%20notes
+text 1125.6 478.37503 13 9ea5b7ff regular Installed%20%C2%B7%20Free
+text 85 466.65002 14 eaedf4ff bold Meeting%20notes
+text 85 485.55002 13 9ea5b7ff regular Trusted%20%C2%B7%20Notes%20Co%20%C2%B7%20Skill%20%C2%B7%20Minutes%20and%20action%20lists
+rrect 28 515.10004 1224 48.45 8 1f222bff
+hit 28 515.10004 1224 48.450012 1015 item PDF%20merge
+text 1104.15 532.825 13 9ea5b7ff regular Update%202.0.0%20%C2%B7%20Free
+text 85 521.10004 14 eaedf4ff bold PDF%20merge
+text 85 540.00006 13 9ea5b7ff regular Verified%20%C2%B7%20Acme%20Labs%20%C2%B7%20Tool%20%C2%B7%20Joins%20PDF%20files
+rrect 28 569.55005 1224 48.45 8 1f222bff
+hit 28 569.55005 1224 48.450012 1016 item Ticket%20server
+text 1211.4 587.275 13 9ea5b7ff regular Free
+text 85 575.55005 14 eaedf4ff bold Ticket%20server
+text 85 594.4501 13 9ea5b7ff regular Community%20%C2%B7%20The%20team%20%C2%B7%20MCP%20server%20%C2%B7%20Reads%20the%20team%27s%20tickets

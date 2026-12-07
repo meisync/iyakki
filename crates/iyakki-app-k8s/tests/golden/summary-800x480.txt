@@ -1,0 +1,44 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 40 button Back
+rrect 87.8 8 89.899994 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Refresh
+hit 87.8 8 89.899994 24 41 button Refresh
+rrect 181.7 8 185.59999 24 8 1c1f28ff
+text 196.2 12.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 181.7 8 185.59999 24 50 button Allow%20changes%3A%20off
+rrect 371.3 8 72.5 24 8 1c1f28ff
+text 385.8 12.5 15 eaedf4ff bold Shell
+hit 371.3 8 72.5 24 56 button Shell
+rrect 447.8 8 89.899994 24 8 1c1f28ff
+text 462.3 12.5 15 eaedf4ff bold Forward
+hit 447.8 8 89.899994 24 57 button Forward
+text 20 40 14 eaedf4ff bold Pods%20%C2%B7%20default%2Fweb-6d8f9c7b5-abcde
+rect 20 88.9 84.899994 1 3a3f4eff
+rect 20 87.9 84.899994 2 46e1ffff
+text 31.999998 68.9 15 eaedf4ff bold Summary
+hit 20 62.9 84.899994 27 10 tab Summary
+rect 108.899994 88.9 60 1 3a3f4eff
+text 121.49999 68.9 15 acb2c2ff bold YAML
+hit 108.899994 62.9 60 27 11 tab YAML
+rect 172.9 88.9 76.2 1 3a3f4eff
+text 184.9 68.9 15 acb2c2ff bold Events
+hit 172.9 62.9 76.2 27 12 tab Events
+rect 253.09999 88.9 60 1 3a3f4eff
+text 265.69998 68.9 15 acb2c2ff bold Logs
+hit 253.09999 62.9 60 27 13 tab Logs
+rect 317.09998 88.9 84.899994 1 3a3f4eff
+text 329.09998 68.9 15 acb2c2ff bold Related
+hit 317.09998 62.9 84.899994 27 14 tab Related
+clip 20 97.9 760 362.1
+text 20 97.9 13 9ea5b7ff bold Name
+text 155 97.9 13 eaedf4ff regular web-6d8f9c7b5-abcde
+text 20 117.450005 13 9ea5b7ff bold Namespace
+text 155 117.450005 13 eaedf4ff regular default
+text 20 137 13 9ea5b7ff bold Status
+text 155 137 13 eaedf4ff regular Running
+text 20 156.55 13 9ea5b7ff bold Node
+text 155 156.55 13 eaedf4ff regular dev-node
+endclip

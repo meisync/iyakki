@@ -1,0 +1,36 @@
+# F-LAUNCH-01 and F-LAUNCH-05 (the screens only): the real Home screen of the guest: keys 1 to 6 go through The machine page and one page per group with the group's tiles, and the machine page shows the machine's name, what needs a person, the app counts per group, load, memory, uptime, runs and network. Nothing is opened.
+timeout: 180
+--- ui
+home
+key 1
+wait (?m)^NETWORK$
+snap
+key 2
+wait (?m)^TALES$
+snap
+key 3
+wait (?m)^K8S$
+snap
+key 4
+wait (?m)^PDF$
+snap
+key 5
+wait (?m)^DASH$
+snap
+key 6
+wait (?m)^DOCTOR$
+snap
+key 2
+--- expect
+must ^The machine$
+must ^NEEDS A PERSON$
+must ^THE MACHINE$
+must ^Load \d+\.\d+ on \d+ processors?$
+must ^Memory \d+\.\d+ of \d+\.\d+ GB in use$
+must ^Up \d+ (min|hour|day)
+must ^NETWORK$
+must ^CHAT$
+must ^FLOWS$
+must ^BROWSER$
+must ^DATA$
+must ^DOCTOR$

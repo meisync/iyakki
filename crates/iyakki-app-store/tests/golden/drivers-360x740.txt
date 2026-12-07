@@ -1,0 +1,53 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Store
+hit 12 8 336 22.95 0 text Store
+rrect 12 38.95 336 27 8 1f222bff
+rrect 12 67.95 336 27 8 1f222bff
+text 33.2 44.95 15 acb2c2ff bold Discover
+hit 12 38.95 112 27 160 tab Discover
+rrect 124 38.95 112 27 8 7ca4f6ff
+text 140.85 44.95 15 000000ff bold Installed
+hit 124 38.95 112 27 161 tab Installed
+text 248.5 44.95 15 acb2c2ff bold Publishers
+hit 236 38.95 112 27 162 tab Publishers
+text 145.2 73.95 15 acb2c2ff bold Settings
+hit 12 67.95 336 27 163 tab Settings
+rrect 12 102.95 142.1 24 8 7ca4f6ff
+text 26.500004 107.45 15 000000ff bold Type%3A%20Drivers
+hit 12 102.95 142.1 24 35 button Type%3A%20Drivers
+rrect 158.1 102.95 150.79999 24 8 1c1f28ff
+text 172.6 107.45 15 eaedf4ff bold Check%20for%20news
+hit 158.1 102.95 150.79999 24 2 button Check%20for%20news
+text 12 132.95 13 acb2c2ff regular Drivers%20for%20Example%20Computer%20Model%201
+rrect 12 156.5 336 24 6 11131aff
+outline 12 156.5 336 24 6 2 7ca4f6ff
+text 22 161 15 9ea5b7ff regular Search%20drivers
+rect 22 161 2 18 7ca4f6ff
+hit 12 156.5 336 24 1800 field Search%20drivers
+rrect 12 186.5 336 48.45 8 2e3446ff
+hit 12 186.5 336 48.449997 1808 item Wi-Fi%20card
+outline 12 186.5 336 48.45 8 1 7ca4f6a0
+text 243.04999 204.225 13 9ea5b7ff regular Not%20installed
+text 69 192.5 14 eaedf4ff bold Wi-Fi%20card
+text 69 211.4 13 9ea5b7ff regular Works%20with%20this%20machin%E2%80%A6
+rrect 12 240.95 336 48.45 8 1f222bff
+hit 12 240.95 336 48.449997 1809 item Sound%20chip
+text 243.04999 258.675 13 9ea5b7ff regular Not%20installed
+text 69 246.95 14 eaedf4ff bold Sound%20chip
+text 69 265.85 13 9ea5b7ff regular Works%20with%20this%20machin%E2%80%A6
+rrect 12 295.4 336 48.45 8 1f222bff
+hit 12 295.4 336 48.450012 1810 item FaceTime%20camera
+text 243.04999 313.125 13 9ea5b7ff regular Not%20installed
+text 69 301.4 14 eaedf4ff bold FaceTime%20camera
+text 69 320.3 13 9ea5b7ff regular Works%20with%20this%20machin%E2%80%A6
+rrect 12 349.85 336 48.45 8 1f222bff
+hit 12 349.85 336 48.450012 1811 item Touch%20pad
+text 271.65 367.575 13 9ea5b7ff regular Installed
+text 69 355.85 14 eaedf4ff bold Touch%20pad
+text 69 374.75 13 9ea5b7ff regular Works%20with%20this%20machine%20%C2%B7%20%E2%80%A6
+rrect 12 404.30002 336 48.45 8 1f222bff
+hit 12 404.30002 336 48.450012 1812 item Firmware%20note
+text 243.04999 422.02502 13 9ea5b7ff regular Not%20installed
+text 69 410.30002 14 eaedf4ff bold Firmware%20note
+text 69 429.2 13 9ea5b7ff regular Works%20with%20this%20machin%E2%80%A6

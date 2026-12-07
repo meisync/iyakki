@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:no_sound",
+  "device": "macmini-disk",
+  "mode": "dev",
+  "observed": [
+    "[ok] no_sound"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T17:54:59",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

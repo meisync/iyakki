@@ -1,0 +1,27 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 8 8 20 eaedf4ff bold New%20chat
+rrect 8 39 72.5 24 8 4f8cffff
+text 22.5 43.5 15 000000ff bold Close
+hit 8 39 72.5 24 11 button Close
+rrect 84.5 39 98.6 24 8 4f8cffff
+text 99 43.5 15 000000ff bold New%20chat
+hit 84.5 39 98.6 24 10 button New%20chat
+rrect 187.1 39 124.7 24 8 15171fff
+text 201.6 43.5 15 9ea5b7ff bold Delete%20chat
+hit 187.1 39 124.7 24 24 button Delete%20chat
+rrect 8 69 344 663 10 0c0e13ff
+rrect 271.5 77 72.5 24 8 1c1f28ff
+text 286 81.5 15 eaedf4ff bold Clear
+hit 271.5 77 72.5 24 3001 button Clear
+rrect 16 77 249.5 24 6 11131aff
+outline 16 77 249.5 24 6 2 4f8cffff
+text 26 81.5 15 eaedf4ff regular weath
+rect 68.25 81.5 2 18 4f8cffff
+hit 16 77 249.5 24 3000 field Search
+rrect 16 107 328 24 6 1f222bff
+outline 16 107 328 24 6 2 4f8cffff
+text 271.65 112.5 13 9ea5b7ff regular completed
+text 46.5 111.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 16 107 328 24 3008 item what%20is%20the%20weather
+text 16 710 12 9ea5b7ff regular 1%20of%202

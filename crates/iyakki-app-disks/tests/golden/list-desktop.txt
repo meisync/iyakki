@@ -1,0 +1,33 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold Disks
+rrect 28 43 63.8 24 8 7ca4f6ff
+text 42.5 47.5 15 000000ff bold Open
+hit 28 43 63.8 24 11 button Open
+rrect 95.8 43 72.5 24 8 15171fff
+text 110.3 47.5 15 9ea5b7ff bold Eject
+hit 95.8 43 72.5 24 22 button Eject
+rrect 172.3 43 89.899994 24 8 1c1f28ff
+text 186.8 47.5 15 eaedf4ff bold Refresh
+hit 172.3 43 89.899994 24 25 button Refresh
+rrect 28 75 1224 24 6 11131aff
+outline 28 75 1224 24 6 1 3a3f4eff
+text 38 79.5 15 9ea5b7ff regular Filter%20drives
+hit 28 75 1224 24 3000 field Filter%20drives
+rrect 28 105 1224 48.45 8 2e3446ff
+hit 28 105 1224 48.45 3008 item Acme%20NVMe%20512
+outline 28 105 1224 48.45 8 1 7ca4f6a0
+text 1132.75 122.725 13 9ea5b7ff regular open%20%C2%B7%2050%25%20used
+text 85 111 14 eaedf4ff bold Acme%20NVMe%20512
+text 85 129.9 13 9ea5b7ff regular nvme0n1%20%C2%B7%20512.0%20GB%20%C2%B7%20NVMe%20%C2%B7%20NVME99887766%20%C2%B7%20SYSTEM
+rrect 28 159.45 1224 48.45 8 1f222bff
+hit 28 159.45 1224 48.45 3009 item Acme%20Stick
+text 85 165.45 14 eaedf4ff bold Acme%20Stick
+text 85 184.34999 13 9ea5b7ff regular sdb%20%C2%B7%208.0%20GB%20%C2%B7%20USB%20%C2%B7%20SER12345
+rrect 28 213.9 1224 48.45 8 1f222bff
+hit 28 213.9 1224 48.45 3010 item Acme%20Vault
+text 85 219.9 14 eaedf4ff bold Acme%20Vault
+text 85 238.79999 13 9ea5b7ff regular sdc%20%C2%B7%2016.0%20GB%20%C2%B7%20USB%20%C2%B7%20CRYPT4321
+rrect 28 680.5 75.5 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Close
+hit 28 680.5 75.5 31.499998 10 button Close

@@ -1,0 +1,11 @@
+# F-BROW-41 (the panel only): Dev tools F12 of the real BROWSER tile opens the panel with Console, Network, Timings, Elements, Level, Copy as text, Report site, Clear, Dock and Filter, and its console says 'Press e (or Enter) to type an expression'. No expression was typed and no page was loaded.
+timeout: 300
+--- ui
+tile Media | BROWSER
+click Dev tools F12
+buttons
+ocr dev 0 50 100 100
+--- expect
+must ^BUTTONS: page ; dev divider ; Console ; Network ; Timings ; Elements ; Close dev tools ; Level ; Copy as text ; Report site ; Clear ; Dock ; Filter ; dev panel ; Expression
+must ^OCR dev: .*evaluate an expression
+must ^OCR dev: .*No script errors or warnings on this page

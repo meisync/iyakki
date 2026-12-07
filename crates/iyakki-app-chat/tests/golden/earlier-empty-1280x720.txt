@@ -1,0 +1,43 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 360 720 15171fff
+text 8 14 12 acb2c2ff bold CHATS
+text 302.7 12.5 15 4f8cffff bold Hide
+hit 288.2 8 63.8 24 23 button Hide
+rrect 8 38 116 24 8 4f8cffff
+text 22.5 42.5 15 000000ff bold %2B%20New%20chat
+hit 8 38 116 24 10 button %2B%20New%20chat
+rrect 8 70 133.4 24 8 1c1f28ff
+text 22.5 74.5 15 eaedf4ff bold Group%3A%20state
+hit 8 70 133.4 24 39 button Group%3A%20state
+rrect 8 100 344 575.6 10 0c0e13ff
+rrect 16 108 328 24 6 11131aff
+outline 16 108 328 24 6 2 4f8cffff
+text 26 112.5 15 9ea5b7ff regular Filter%20chats
+rect 26 112.5 2 18 4f8cffff
+hit 16 108 328 24 6000 field Filter%20chats
+rrect 16 138 328 24 6 2e3446ff
+outline 16 138 328 24 6 2 4f8cffff
+text 243.04999 143.5 13 9ea5b7ff regular not%20saved%20yet
+text 46.5 142.5 15 eaedf4ff regular New%20chat
+hit 16 138 328 24 6008 item New%20chat
+text 16 653.6 12 9ea5b7ff regular 1%20of%201%20%C2%B7%201%20chosen
+text 14 679.6 12 acb2c2ff regular New%20chat
+text 14 695.8 12 acb2c2ff regular not%20saved%20yet
+rrect 370 10.625 18.75 18.75 6 4f8cffff
+line 374.125 20.375 377.875 24.125 1 000000ff
+line 377.875 24.125 384.625 16.25 1 000000ff
+text 392.75 12.5 15 eaedf4ff regular Chats
+hit 368 8 76.25 24 23 button Chats
+text 368 38 20 eaedf4ff bold New%20chat
+rrect 968.2 38 72.5 24 8 4f8cffff
+text 982.7 42.5 15 000000ff bold Close
+hit 968.2 38 72.5 24 11 button Close
+rrect 1044.7 38 98.6 24 8 4f8cffff
+text 1059.2 42.5 15 000000ff bold New%20chat
+hit 1044.7 38 98.6 24 10 button New%20chat
+rrect 1147.2999 38 124.7 24 8 15171fff
+text 1161.7999 42.5 15 9ea5b7ff bold Delete%20chat
+hit 1147.2999 38 124.7 24 24 button Delete%20chat
+rrect 368 71 904 641 10 0c0e13ff
+text 376 79 14 9ea5b7ff regular No%20earlier%20conversations.

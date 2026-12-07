@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:gesture_pad",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Gestures (tap, press, drag, swipe, pinch)",
+    "frame not blank (896 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T17:55:28",
+  "what": "clicked 'Gestures (tap, press, drag, swipe, pinch)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

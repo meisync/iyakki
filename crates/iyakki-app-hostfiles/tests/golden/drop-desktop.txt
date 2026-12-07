@@ -1,0 +1,59 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold Host%20files
+rrect 28 43 1224 629.5 10 0c0e13ff
+rrect 36 51 1208 24 6 1f222bff
+outline 36 51 1208 24 6 2 7ca4f6ff
+text 66.5 55.5 15 eaedf4ff regular Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+hit 36 51 1208 24 3008 item Import%20files%20or%20folders%20from%20your%20computer%E2%80%A6
+rrect 36 79 1208 24 6 1f222bff
+text 66.5 83.5 15 eaedf4ff regular Share%20a%20folder%20of%20your%20computer%E2%80%A6
+hit 36 79 1208 24 3009 item Share%20a%20folder%20of%20your%20computer%E2%80%A6
+text 36 650.5 12 9ea5b7ff regular 2%20of%202
+rrect 28 680.5 75.5 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Close
+hit 28 680.5 75.5 31.499998 10 button Close
+rect 0 0 1280 720 0b0c0faa
+rrect 340 318 600 84 10 1f222bff
+outline 340 318 600 84 10 2 7ca4f6ff
+rect 352 324 15 1 7ca4f6ff
+rect 352 395 15 1 7ca4f6ff
+rect 382 324 15 1 7ca4f6ff
+rect 382 395 15 1 7ca4f6ff
+rect 412 324 15 1 7ca4f6ff
+rect 412 395 15 1 7ca4f6ff
+rect 442 324 15 1 7ca4f6ff
+rect 442 395 15 1 7ca4f6ff
+rect 472 324 15 1 7ca4f6ff
+rect 472 395 15 1 7ca4f6ff
+rect 502 324 15 1 7ca4f6ff
+rect 502 395 15 1 7ca4f6ff
+rect 532 324 15 1 7ca4f6ff
+rect 532 395 15 1 7ca4f6ff
+rect 562 324 15 1 7ca4f6ff
+rect 562 395 15 1 7ca4f6ff
+rect 592 324 15 1 7ca4f6ff
+rect 592 395 15 1 7ca4f6ff
+rect 622 324 15 1 7ca4f6ff
+rect 622 395 15 1 7ca4f6ff
+rect 652 324 15 1 7ca4f6ff
+rect 652 395 15 1 7ca4f6ff
+rect 682 324 15 1 7ca4f6ff
+rect 682 395 15 1 7ca4f6ff
+rect 712 324 15 1 7ca4f6ff
+rect 712 395 15 1 7ca4f6ff
+rect 742 324 15 1 7ca4f6ff
+rect 742 395 15 1 7ca4f6ff
+rect 772 324 15 1 7ca4f6ff
+rect 772 395 15 1 7ca4f6ff
+rect 802 324 15 1 7ca4f6ff
+rect 802 395 15 1 7ca4f6ff
+rect 832 324 15 1 7ca4f6ff
+rect 832 395 15 1 7ca4f6ff
+rect 862 324 15 1 7ca4f6ff
+rect 862 395 15 1 7ca4f6ff
+rect 892 324 15 1 7ca4f6ff
+rect 892 395 15 1 7ca4f6ff
+text 481.66 330 14 eaedf4ff bold Drop%20to%20import%20into%20your%20Uploads%20folder
+text 375.44998 354.9 13 acb2c2ff regular Copied%20into%20your%20account%3B%20nothing%20on%20the%20computer%20changes.%20A%20folder%20can%20be
+text 550.625 372.44998 13 acb2c2ff regular linked%20read-only%20instead.

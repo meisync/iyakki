@@ -1,0 +1,8 @@
+iyakki-display-list 1 480 400
+hit 0 0 480 53.800003 500 text Text
+rect 475 0 2 18.9 7ca4f6ff
+rect 0 26.4 480 1 9ea5b7ff
+text 442.1 0 14 eaedf4ff regular %D7%90%D7%91
+text 419 0 14 eaedf4ff regular %D7%92%D7%93
+text 464.6 34.9 14 eaedf4ff regular %D7%90%D7%91
+text 441.5 34.9 14 eaedf4ff regular %D7%92%D7%93

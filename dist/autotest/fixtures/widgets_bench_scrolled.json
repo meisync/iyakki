@@ -1,0 +1,23 @@
+{
+  "app": "Widgets",
+  "buttons": [
+    {"h": 40, "label": "Input diagnostics", "secret": false, "w": 240, "x": 40, "y": 560},
+    {"h": 36, "label": "Pointer monitor", "secret": false, "w": 240, "x": 60, "y": 606},
+    {"h": 36, "label": "Key monitor (keys and modifiers)", "secret": false, "w": 240, "x": 60, "y": 646},
+    {"h": 36, "label": "Text input monitor", "secret": false, "w": 240, "x": 60, "y": 686},
+    {"h": 40, "label": "Results", "secret": false, "w": 240, "x": 40, "y": 760},
+    {"h": 36, "label": "Summary", "secret": false, "w": 240, "x": 60, "y": 806},
+    {"h": 36, "label": "Reports", "secret": false, "w": 240, "x": 60, "y": 846}
+  ],
+  "cut": false,
+  "focused": "",
+  "focused_secret": false,
+  "lines": [
+    {"text": "Summary", "x": 330, "y": 92},
+    {"text": "Results", "x": 40, "y": 900},
+    {"text": "Reports", "x": 60, "y": 990}
+  ],
+  "page": "summary",
+  "screen": [1920, 1080],
+  "text_hidden": false
+}

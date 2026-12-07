@@ -1,0 +1,16 @@
+# the AI IDE's Git tab offers the actions of a working copy: stage, unstage, stage all and commit (F-SDK-7404). Read only: nothing is staged.
+name: ide-git-tab-actions
+devices: real qemu
+restore: none (read-only)
+doc: opens the AI IDE, the Git tab and checks the Stage and Commit buttons are drawn (Unstage shows only once something is staged)
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+click Git
+wait app="AI IDE"
+shot git-tab
+expect-not-blank
+expect-text Stage
+expect-text Commit

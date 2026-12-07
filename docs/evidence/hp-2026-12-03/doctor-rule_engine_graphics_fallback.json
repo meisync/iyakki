@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:engine_graphics_fallback",
+  "device": "hp-test",
+  "mode": "dev",
+  "observed": [
+    "[ok] engine_graphics_fallback"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T13:39:07",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}
