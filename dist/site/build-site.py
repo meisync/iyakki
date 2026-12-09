@@ -300,13 +300,14 @@ Linux programs in a sandbox are alpha and untried on a device. What is limited, 
 and most of what was tried on real hardware was tried on the Mac mini. Bluetooth pairing, phone sound and tether were tried on the MacBook Pro 14,1. Everything else in the changelog is checked by tests and fakes only;
 the known issues say what is unproven. Secure Boot is verified in QEMU only on most machines.</p>
 
-<h2 id="try">How to try it</h2>
+<h2 id="try">Install it</h2>
 <ol>
-<li>Download the latest alpha from the <a href="%(repo)s/releases">GitHub releases</a> and verify the checksums and signatures that come with it.</li>
-<li>Follow the <a href="%(repo)s/blob/HEAD/docs/INSTALL-GUIDE.md">install guide</a>: which image fits your machine (a PC or an Intel Mac, a Raspberry Pi 5, an AMD KV260, a virtual machine, or the desktop window on Linux), how to write the stick or card, the first start and the first-run screen.</li>
-<li>Then the <a href="%(repo)s/blob/HEAD/docs/QUICKSTART.md">quickstart</a>. Chat needs a model: Settings, then Models.</li>
-<li>If it does not start, or you lose a password or a key, the <a href="%(repo)s/blob/HEAD/docs/RECOVERY-GUIDE.md">recovery guide</a> has the boot menu, safe graphics, going back to the previous version, resetting an account and collecting a diagnostics file.</li>
+<li><strong>Get the files</strong> from the <a href="%(repo)s/releases/latest">latest release</a>: <code>install.sh</code> and the writer <code>iyakki-usbwrite-VERSION-linux-x86_64</code>. The image, <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code> are fetched and checked for you.</li>
+<li><strong>Write a stick</strong> (a spare USB stick or SSD of 4 GB or more; it is erased). On Linux or a Mac run <code>sh install.sh x86_64</code>. It downloads the image, checks the signature and the sums, lists the disks and asks you to type the name of the disk to erase (the writer asks a second time). Never pick your computer's own disk.</li>
+<li><strong>Start from the stick</strong> with the firmware boot menu (hold Option on an Intel Mac). With Secure Boot on, <a href="%(repo)s/blob/HEAD/docs/SECURE-BOOT.md">enrol the project key once</a> or turn Secure Boot off.</li>
+<li><strong>First start:</strong> make the administrator account and sign in. The stick gets its own data volume, so your account and files are there after a restart. Then add a model in Settings, then Models.</li>
 </ol>
+<p>Other ways in: the <a href="%(repo)s/blob/HEAD/docs/INSTALL-GUIDE.md">install guide</a> (which image fits which machine, Raspberry Pi 5, AMD KV260, a virtual machine, the desktop window on Linux), the <a href="%(repo)s/blob/HEAD/docs/QUICKSTART.md">quickstart</a>, and the <a href="%(repo)s/blob/HEAD/docs/RECOVERY-GUIDE.md">recovery guide</a> if it does not start or you lose a password or a key.</p>
 <p><strong>The USB installer erases the drive you choose.</strong> Do not use it on a machine that holds anything you cannot lose.</p>
 
 <h2 id="screens">Screenshots</h2>
