@@ -46,6 +46,7 @@ exempt flows/programs.rs allowed-program list of flow steps; a flow step reports
 exempt linuxapps_init.rs installs curl inside a Debian guest, not on the image
 exempt cli_loop.rs the dev loop on the developer's PC starts the python3 loop script (dist/scripts/fast-loop.py); it never runs on the image
 exempt dockerlint.rs advice text about Dockerfiles
+exempt fleet_wire.rs the tool names a fleet host says in its hello are looked up on the PATH (wsexec::on_path), never started by this code
 exempt clis.rs known-CLI catalogue (names to look for on the person's PATH)
 exempt coverage.rs developer machine only
 exempt boardtools.rs words that classify a task

@@ -144,6 +144,12 @@ pub trait ServicesHandle: Send + Sync {
     fn speech_kit(&self) -> Arc<dyn SpeechKit>;
     fn store_facets(&self) -> Arc<dyn crate::StoreFacets>;
     fn stock_bar_json(&self, user: &str) -> String;
+    /// Ask for a stock brief now (the Brief card's button and Settings): the words of the answer, or of why it cannot be made.
+    fn stock_brief_now(&self, user: &str) -> Result<String, String>;
+    /// Fetch now for a refresh button (`what`: stocks, news or both): the gates and the ten-second rule are said in words; the fetch runs in the background.
+    fn stock_refresh_now(&self, user: &str, what: &str) -> Result<String, String>;
+    /// Put one symbol on the person's watch list (the home screen's `+`): the words of the answer, or of why it cannot be added.
+    fn stock_add_symbol(&self, user: &str, typed: &str) -> Result<String, String>;
     fn streamer(&self) -> Option<Arc<dyn iyakki_proxy::Streamer>>;
     fn system_slots(&self) -> Vec<String>;
     fn system_vault_state(&self) -> (bool, bool);

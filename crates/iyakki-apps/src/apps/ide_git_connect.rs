@@ -22,9 +22,12 @@ use super::git_wizard::{WizEnv, WIZ_BASE};
 use crate::fx::{self, AMBER};
 use crate::gfx::{Face, Gfx};
 use crate::ui::{Event, Key, TextField, DIM, ERR, MUTED, OK, R, TEXT};
+use iyakki_ui_sdk::modal::{Dialog, DialogEvent};
 
 /// Click ids of this flow (next to the wizard's).
 pub const FLOW_BASE: usize = WIZ_BASE + 1000;
+/// The dialog that asks before origin is set: its actions from here on.
+pub const CARD_BASE: usize = WIZ_BASE + 50_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
@@ -95,6 +98,8 @@ pub struct ConnectFlow {
     listing: bool,
     /// An existing repository was picked: the remote that will be set, shown for a second Enter.
     pub confirm: Option<(String, String)>,
+    /// The question as the Material dialog (F-SDK-811b), kept until its exit is over after the answer.
+    cards: crate::gfx_dialog::GfxCards,
     rx: Option<Receiver<Msg>>,
     pub error: Option<String>,
     pub message: Option<String>,
@@ -140,6 +145,7 @@ impl ConnectFlow {
             repos_note: None,
             listing: false,
             confirm: None,
+            cards: Default::default(),
             rx: None,
             error: None,
             message: None,
@@ -254,7 +260,33 @@ impl ConnectFlow {
         self.message = None;
     }
 
+    /// Tests: the question was answered and its card is finishing its exit.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn card_fading(&self) -> bool {
+        self.cards.is_fading()
+    }
+
     pub fn event(&mut self, ev: &Event) -> FlowOut {
+        let out = self.event_inner(ev);
+        // whatever ended the question (a key, a step back, the answer) ends its card too
+        if self.confirm.is_none() {
+            self.cards.close();
+        }
+        out
+    }
+
+    fn event_inner(&mut self, ev: &Event) -> FlowOut {
+        if let Some(answer) = self.cards.event(ev) {
+            return match answer {
+                // the yes: the same as the second Enter
+                DialogEvent::Button(1) => self.existing_enter(),
+                DialogEvent::None => FlowOut::None,
+                _ => {
+                    self.confirm = None;
+                    FlowOut::None
+                }
+            };
+        }
         match ev {
             Event::Tick => {
                 self.poll();
@@ -480,7 +512,10 @@ impl ConnectFlow {
     fn existing_enter(&mut self) -> FlowOut {
         let Ok((remote, repo)) = self.existing_target().map_err(|e| self.error = Some(e)) else { return FlowOut::None };
         if self.confirm.as_ref() != Some(&(remote.clone(), repo.clone())) {
-            // the first Enter shows what will happen, the second does it
+            // the first Enter shows what will happen (a dialog), the second, or its Connect, does it
+            let replaced = if self.state.origin.is_some() { " The current origin is REPLACED." } else { "" };
+            let text = format!("origin becomes {}.{replaced} Nothing is pushed or fetched.", gitsite_redact(&remote));
+            self.cards.show(Dialog::confirm(CARD_BASE as u32, &format!("Connect this project to {repo}?"), &text, "Connect", !replaced.is_empty()));
             self.confirm = Some((remote, repo));
             self.error = None;
             return FlowOut::None;
@@ -704,7 +739,7 @@ impl ConnectFlow {
                     line(g, &mut y, AMBER, n);
                 }
                 let list = self.visible_repos();
-                let room = ((bottom - y - if self.confirm.is_some() { 70.0 * s } else { 0.0 }) / (40.0 * s)).max(1.0) as usize;
+                let room = ((bottom - y) / (40.0 * s)).max(1.0) as usize;
                 let sel = self.repo_sel.min(list.len().saturating_sub(1));
                 let first = sel.saturating_sub(room - 1);
                 for (i, r) in list.iter().enumerate().skip(first).take(room) {
@@ -715,10 +750,6 @@ impl ConnectFlow {
                     g.text(rr.x + 12.0 * s, rr.y + 9.0 * s, 14.0 * s, TEXT, &nm, Face::Bold);
                     g.text(rr.x + w - 90.0 * s, rr.y + 10.0 * s, 12.0 * s, if r.private { MUTED } else { AMBER }, if r.private { "private" } else { "public" }, Face::Sans);
                     y += 40.0 * s;
-                }
-                if let Some((remote, repo)) = self.confirm.clone() {
-                    y = bottom - 64.0 * s;
-                    line(g, &mut y, TEXT, &format!("Connect this project to {repo}? origin becomes {}.{} Nothing is pushed or fetched. Press Enter again to do it.", gitsite_redact(&remote), if self.state.origin.is_some() { " The current origin is REPLACED." } else { "" }));
                 }
                 buttons.push(("Connect".into(), accent, Event::Tab(FLOW_BASE + 2)));
             }
@@ -762,6 +793,7 @@ impl ConnectFlow {
         g.button(bx.max(x), by, 14.0 * s, if self.stage == Stage::Connected { "Close" } else { "Cancel" }, MUTED, Event::Tab(FLOW_BASE));
         let help = g.fit(12.0 * s, "↑ ↓ choose · Enter next · PgUp back · Esc closes (nothing is changed until the review is confirmed)", Face::Sans, (bx - x - 10.0 * s).max(60.0 * s));
         g.text(x, by + 8.0 * s, 12.0 * s, DIM, &help, Face::Sans);
+        self.cards.draw(g, area, s);
     }
 
     #[allow(clippy::too_many_arguments)]

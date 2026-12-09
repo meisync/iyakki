@@ -55,6 +55,22 @@ pub struct RangeOpen {
     pub md5: Option<String>,
 }
 
+/// How far a file that a place fetches into the person's folder ([`PlaceConnector::fetch_start`]) has come: `end` is `None` while it runs, then `Ok(sentence)` or `Err(sentence)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fetch {
+    pub done: u64,
+    pub total: u64,
+    pub end: Option<Result<String, String>>,
+}
+
+/// One file of a copy INTO a place (D-BULKCOPY-1): `local` is a path in the person's files, `name` the path below the target folder (a folder copy brings `sub/x.txt`), `size` its bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendFile {
+    pub local: String,
+    pub name: String,
+    pub size: u64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlaceError {
     /// In a sentence for the person.
@@ -68,6 +84,8 @@ pub enum PlaceError {
     WrongOffset(u64),
     /// This place does not do that.
     Unavailable,
+    /// The place is working on it (a server far away): the words say what; ask again on the next beat. Never an empty answer.
+    Busy(String),
 }
 
 impl PlaceError {
@@ -79,6 +97,7 @@ impl PlaceError {
             PlaceError::Exists => "There is already a file with that name.".into(),
             PlaceError::WrongOffset(n) => format!("The upload continues from byte {n}."),
             PlaceError::Unavailable => "This place cannot do that.".into(),
+            PlaceError::Busy(s) => s.clone(),
         }
     }
 }
@@ -172,6 +191,40 @@ pub trait PlaceConnector {
     /// The next bytes of an opened read, at most `len`, exactly from `offset` (a wrong offset answers [`PlaceError::WrongOffset`]); the last range ends the read and the place checks the whole.
     fn read_range(&mut self, _session: &str, _offset: u64, _len: usize) -> Result<Vec<u8>, PlaceError> {
         Err(PlaceError::Unavailable)
+    }
+    // ---- F-SDK-5903a: a place whose bytes the CORE brings into the person's folder through its own transfer queue (a server of Remote files). Defaults: none. ----
+
+    /// Whether a file of this place is brought to the person's folder by the core's transfer queue (the app then needs no local sink of its own).
+    fn fetches(&self) -> bool {
+        false
+    }
+    /// The card before one fetch: it names the server (host and port), the file, its size and the folder it lands in. Refuses in words (not open yet, a name that is already there).
+    fn fetch_card(&mut self, _path: &str, _size: u64) -> Result<String, PlaceError> {
+        Err(PlaceError::Unavailable)
+    }
+    /// The person said yes to the card: queue the file; the id of the transfer.
+    fn fetch_start(&mut self, _path: &str) -> Result<u64, PlaceError> {
+        Err(PlaceError::Unavailable)
+    }
+    /// How far the transfer is (`None`: the core does not know that id).
+    fn fetch_state(&mut self, _id: u64) -> Option<Fetch> {
+        None
+    }
+    /// Whether a copy of files INTO this place goes through the core's transfer queue (D-BULKCOPY-1).
+    fn sends(&self) -> bool {
+        false
+    }
+    /// The ONE warning card of a copy of `files` into `dir`: server, host:port, folder, count, bytes, that files there WILL BE REPLACED (and how many, when known). Queues and logs nothing.
+    fn send_card(&mut self, _dir: &str, _files: &[SendFile]) -> Result<String, PlaceError> {
+        Err(PlaceError::Unavailable)
+    }
+    /// The person said yes to that card (it covers this copy only): queue every file, log the approval; the ids of the transfers.
+    fn send_start(&mut self, _dir: &str, _files: &[SendFile]) -> Result<Vec<u64>, PlaceError> {
+        Err(PlaceError::Unavailable)
+    }
+    /// How far the whole copy is; its end is said once and logged once (`None`: no ids).
+    fn send_state(&mut self, _ids: &[u64]) -> Option<Fetch> {
+        None
     }
     /// A sentence to show where the top folder lists nothing (a service account that nothing was shared with: what to do), or `None`. Asked after an empty listing.
     fn empty_note(&mut self, _dir: &str) -> Option<String> {
@@ -323,6 +376,16 @@ impl Places {
     }
 
     /// F-SDK-9950a: does this place rename and move inside itself (the Files app then shows Rename and moves in one call).
+    /// F-SDK-5903a: whether the place brings its files to the person's folder through the core's queue (see [`PlaceConnector::fetches`]).
+    pub fn fetches(&self, id: &str) -> bool {
+        self.connectors.iter().find(|c| c.place().id == id).is_some_and(|c| c.fetches())
+    }
+
+    /// F-SDK-5903a (D-BULKCOPY-1): does this place take a copy of files INTO it through the core's queue.
+    pub fn sends(&self, id: &str) -> bool {
+        self.connectors.iter().find(|c| c.place().id == id).is_some_and(|c| c.sends())
+    }
+
     pub fn renames(&self, id: &str) -> bool {
         self.connectors.iter().find(|c| c.place().id == id).is_some_and(|c| c.renames())
     }

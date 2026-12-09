@@ -102,6 +102,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 1400 button Behind%20the%20dialog
 rrect 120 102.024994 560 275.95 10 0c0e13ff
+outline 120 102.024994 560 275.95 10 1 3a3f4eff
 text 132 114.024994 20 eaedf4ff bold Realtek%20network%20firmware%3A%20the%20vendor%27s%20licence
 clip 132 147.025 536 185.95001
 text 132 147.025 13 acb2c2ff regular Realtek%20network%20firmware%20is%20made%20by%20Realtek.%20Licence%3A%20Redistributable%20as

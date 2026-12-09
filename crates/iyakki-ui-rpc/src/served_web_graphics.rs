@@ -108,7 +108,7 @@ impl WebGraphicsFacet for RemoteWebGraphics {
     fn status(&self, _data: &Path) -> Status {
         match self.ask::<Status>("status", json!([])) {
             Ok(s) => s,
-            Err(why) => Status { mode: Mode::Automatic, software: false, gpu: String::new(), line: format!("unavailable: {why}"), detail: why, fallback: false, offer: false, read_only: None },
+            Err(why) => Status { mode: Mode::Automatic, software: false, gpu: String::new(), line: format!("unavailable: {why}"), detail: why, fallback: false, offer: false, read_only: None, accel_parts: Vec::new() },
         }
     }
     fn load_mode(&self, _data: &Path) -> (Mode, Option<String>) {
@@ -130,7 +130,7 @@ pub struct RefusingWebGraphics(pub String);
 
 impl WebGraphicsFacet for RefusingWebGraphics {
     fn status(&self, _data: &Path) -> Status {
-        Status { mode: Mode::Automatic, software: false, gpu: String::new(), line: format!("unavailable: {}", self.0), detail: self.0.clone(), fallback: false, offer: false, read_only: None }
+        Status { mode: Mode::Automatic, software: false, gpu: String::new(), line: format!("unavailable: {}", self.0), detail: self.0.clone(), fallback: false, offer: false, read_only: None, accel_parts: Vec::new() }
     }
     fn set_mode(&self, _data: &Path, _mode: Mode) -> Result<(), String> {
         Err(self.0.clone())

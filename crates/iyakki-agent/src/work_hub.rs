@@ -41,6 +41,11 @@ pub const COMPUTER_CAP_MAX: usize = 16;
 pub trait CoreRuns: Send + Sync {
     /// The runner of this person's tasks in this workspace; `None`: the account is gone or may not run tasks.
     fn runner(&self, user: &str, root: &Path) -> Option<Runner>;
+    /// The runner of a BACKGROUND run (F-IDE-160): the task runner with the plan's card wait and tool wrapper. `None` (the default): this core cannot make one,
+    /// and a background run is refused in words rather than run on the host without the toolbox.
+    fn background_runner(&self, _user: &str, _root: &Path, _plan: iyakki_shared::tasks::BackgroundPlan) -> Option<Runner> {
+        None
+    }
     /// Audit, inbox and run-log hooks of this person's workspace (`session` is its name).
     fn hooks(&self, _user: &str, _session: &str) -> Option<TaskHooksIn> {
         None
@@ -183,9 +188,28 @@ impl Hub {
     /// The runner and hooks the core gives its managers (the composition root calls this once). Managers that exist get the runner now.
     pub fn set_core_runs(&self, runs: Arc<dyn CoreRuns>) {
         *locked(&self.runs) = Some(runs);
+        // D-BGAGENTS-1: the same runner starts the background runs of the workspaces' agents
+        crate::bgruns::BgRuns::open(&self.data).set_starter(Arc::new(crate::bgruns::HubStarter { data: self.data.clone(), toolbox: None }));
         for s in self.all() {
             self.refresh(&s);
         }
+    }
+
+    /// The runner of the core for this person's agent in this folder (background runs, F-IDE-157); `None` before the core hands one over or when the account may not run tasks.
+    pub fn core_runner(&self, user: &str, root: &Path) -> Option<iyakki_shared::tasks::Runner> {
+        let runs = locked(&self.runs).clone()?;
+        runs.runner(user, root)
+    }
+
+    /// The core's runner for a background run of this person in this workspace.
+    pub fn core_background_runner(&self, user: &str, root: &Path, plan: iyakki_shared::tasks::BackgroundPlan) -> Option<iyakki_shared::tasks::Runner> {
+        let runs = locked(&self.runs).clone()?;
+        runs.background_runner(user, root, plan)
+    }
+
+    /// The data folder this hub belongs to.
+    pub fn data_dir(&self) -> &Path {
+        &self.data
     }
 
     /// The services the hub opens managers over after a restart (given when the core's services start).
@@ -395,6 +419,9 @@ impl Hub {
         if crate::work_chat::run_of(work).is_some() {
             return crate::work_chat::cancel(&self.data, user, work);
         }
+        if let Some(id) = crate::bgruns::run_of(work) {
+            return crate::bgruns::BgRuns::open(&self.data).stop(user, id);
+        }
         let (slot, id) = self.owner_of_work(user, work)?;
         slot.mgr.stop(&id)?;
         slot.mgr.audit_pub("work.cancel", &format!("{work} stopped through the ledger"));
@@ -409,6 +436,9 @@ impl Hub {
         if crate::work_chat::run_of(work).is_some() {
             return crate::work_chat::pause(&self.data, user, work);
         }
+        if crate::bgruns::run_of(work).is_some() {
+            return Err("a background run cannot be paused: stop it (bg_run_stop) and start it again".into());
+        }
         let (slot, id) = self.owner_of_work(user, work)?;
         slot.mgr.pause(&id)?;
         slot.mgr.audit_pub("work.pause", &format!("{work} paused through the ledger"));
@@ -422,6 +452,9 @@ impl Hub {
         }
         if crate::work_chat::run_of(work).is_some() {
             return crate::work_chat::forget(&self.data, user, work);
+        }
+        if let Some(id) = crate::bgruns::run_of(work) {
+            return crate::bgruns::BgRuns::open(&self.data).forget(user, id);
         }
         let (slot, id) = self.owner_of_work(user, work)?;
         slot.mgr.discard(&id)?;
@@ -497,6 +530,8 @@ impl Hub {
         crate::work_jobs::sync(&self.data, user);
         // F-IDE-107: the workspace chat's own runs are items too
         crate::work_chat::sync(&self.data, user);
+        // D-BGAGENTS-1: the background runs of the workspaces' agents are items too
+        crate::bgruns::BgRuns::open(&self.data).sync(user);
     }
 
     /// The person signs out (called before the ledger's own sign-out). A workspace not marked Keep, or any workspace when the home is locked, is

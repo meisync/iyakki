@@ -137,13 +137,21 @@ pub struct NetworkPanel {
     /// The cards whose details are open and the one whose menu is open (by name).
     expanded: Vec<String>,
     menu: Option<String>,
+    /// KI-5974: "Look for Wi-Fi" opens the shell's Wi-Fi picker popup instead of the long inline list (the host sets it; a page with no popup keeps the list).
+    popup: bool,
 }
 
 impl NetworkPanel {
     pub fn new(port: Box<dyn NetworkPort>) -> NetworkPanel {
         let (adapters, saved) = (port.adapters(), port.saved());
         let unserved = !port.served();
-        NetworkPanel { port, fr: Frame::new(), adapters, saved, aps: None, asked: None, guard: Guard::new(), before: Vec::new(), ssel: 0, unserved, now: 0, wep_ssid: None, expanded: Vec::new(), menu: None }
+        NetworkPanel { port, fr: Frame::new(), adapters, saved, aps: None, asked: None, guard: Guard::new(), before: Vec::new(), ssel: 0, unserved, now: 0, wep_ssid: None, expanded: Vec::new(), menu: None, popup: false }
+    }
+
+    /// "Look for Wi-Fi" (button and `w`) asks the host for the Wi-Fi picker popup: one list for the whole system, nothing inline (KI-5974).
+    pub fn with_wifi_popup(mut self) -> NetworkPanel {
+        self.popup = true;
+        self
     }
 
     pub fn status(&self) -> Option<&(bool, String)> {
@@ -319,6 +327,12 @@ impl NetworkPanel {
     fn scan(&mut self) {
         if self.wifi().is_none() {
             return self.fr.fail(self.no_wifi());
+        }
+        if self.popup {
+            // the popup scans and joins through the core itself; this page only says "open it"
+            self.port.audit("settings.wifi.scan", "");
+            self.fr.request(Open::App("wifi".into(), "pick".into()));
+            return;
         }
         match self.port.start_scan() {
             Ok(()) => {

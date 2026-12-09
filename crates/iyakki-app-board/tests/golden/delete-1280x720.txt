@@ -162,6 +162,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 70 button Behind%20the%20dialog
 rrect 360 294.45 560 131.1 10 0c0e13ff
+outline 360 294.45 560 131.1 10 1 3a3f4eff
 text 372 306.45 20 eaedf4ff bold Delete%20F-APP-03%3F
 clip 372 339.45 536 41.100002
 text 372 339.45 13 acb2c2ff regular Share%20a%20folder%20with%20another%20person%20will%20be%20removed%20from%20the%20file.%20Undo%20%28u%29

@@ -262,3 +262,20 @@ fn own_step_keys_are_ctrl_alt_plus_an_allowed_key_and_never_one_that_already_mea
         }
     }
 }
+
+/// F-FLEET-21 (KI-5995): Control + Alt + Home is the chord that comes back from the computer the Machines tile shows, by its DOM name and by its evdev code (Home is 102).
+#[test]
+fn control_alt_home_is_the_machines_back_chord_by_name_and_by_evdev_code() {
+    assert_eq!(chord_from_name("Home", false), Some(LayoutKey::MachinesBack));
+    assert_eq!(chord_from_name("Home", true), Some(LayoutKey::MachinesBack));
+    assert_eq!(chord_from_evdev(102, false), Some(LayoutKey::MachinesBack));
+}
+
+/// F-FLEET-33: Control + Alt + S is the Machines chord by its DOM name and by its evdev code (S is 31), with or without Shift, and a person's own step key cannot be S.
+#[test]
+fn control_alt_s_is_the_machines_chord_by_name_and_by_evdev_code() {
+    assert_eq!(chord_from_name("KeyS", false), Some(LayoutKey::Machines));
+    assert_eq!(chord_from_name("KeyS", true), Some(LayoutKey::Machines));
+    assert_eq!(chord_from_evdev(31, false), Some(LayoutKey::Machines));
+    assert!(!iyakki_shared::views::custom_key_ok("KeyS"), "S is not a key a person may give to the desktop views");
+}

@@ -147,6 +147,67 @@ pub struct Status {
     pub tls: bool,
     /// `relay://MAILBOX` when the relay is on: what another member is given to reach this computer without a direct address (F-FLEET-10).
     pub relay: String,
+    /// The quiet-hours schedules of fleet work in words (F-FLEET-35); empty on a computer that has no work role.
+    #[serde(default)]
+    pub quiet: String,
+    /// Fleet work as the page shows it: the master's items, the hosts and what they can take, the cards waiting on this computer (F-FLEET-18, 40).
+    #[serde(default)]
+    pub work: WorkPanel,
+}
+
+/// The work part of the Fleet page (plain words, no secret): empty on a computer with no work role.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkPanel {
+    pub items: Vec<WorkLine>,
+    pub hosts: Vec<HostLine>,
+    pub cards: Vec<WorkCardLine>,
+    /// The commands other members may ask this computer for, each on or off (the host's own list; `shell` is never one of them; F-FLEET-28). Empty on a
+    /// computer that takes no work.
+    #[serde(default)]
+    pub commands: Vec<CommandLine>,
+    /// Whether shell lines from the fleet are switched on here (every line still asks the person).
+    #[serde(default)]
+    pub shell_lines: bool,
+    /// Advice the work master gave about work running here.
+    #[serde(default)]
+    pub advice: Vec<AdviceLine>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandLine {
+    pub name: String,
+    pub on: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdviceLine {
+    pub work: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkLine {
+    pub id: String,
+    pub title: String,
+    /// `agent_task`, `job`, `command`.
+    pub kind: String,
+    pub state: String,
+    pub words: String,
+}
+
+/// A member that said hello to the master: what it can take.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostLine {
+    pub name: String,
+    pub state: String,
+    pub words: String,
+}
+
+/// A card that waits for the person on this computer (a job or a task another member asked to run here).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkCardLine {
+    pub id: String,
+    pub summary: String,
 }
 
 // ---- moved from iyakki-agent (F-SPLIT-03) ----
@@ -320,4 +381,12 @@ pub enum FleetAct {
     Integrate(String, bool),
     /// Put the integration branch into the person's own branch (F-FLEET-14).
     Finalize(String),
+    /// The master's quiet window, its rule (`finish` or `pause`) and this computer's own window; empty leaves one as it is, `off` removes it (F-FLEET-35).
+    Schedule(String, String, String),
+    /// Answer the card of a work item that waits on this computer: the item, and yes or no (F-FLEET-18).
+    WorkCard(String, bool),
+    /// Put a command on or take it off the list other members may ask this computer for (F-FLEET-28).
+    Command(String, bool),
+    /// Switch shell lines from the fleet on or off here; every line still asks (F-FLEET-28).
+    ShellLines(bool),
 }

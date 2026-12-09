@@ -219,6 +219,9 @@ pub struct K8sApp {
     port: Box<dyn K8sPort>,
     allow: Allow,
     dialog: Option<(Dialog, Ask)>,
+    /// F-SDK-811b: the answered card, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     /// A change was sent and its end is not known yet; what it was, to leave a deleted object.
     running: Option<Change>,
     /// F-SDK-2100: the tenant of the cloud launch that runs now.
@@ -280,6 +283,8 @@ impl K8sApp {
         let mut a = K8sApp {
             allow,
             dialog: None,
+            fading: None,
+            now: 0,
             running: None,
             cloud_running: None,
             clusters: port.clusters(),
@@ -1043,44 +1048,80 @@ impl K8sApp {
         };
         match r {
             DialogEvent::None | DialogEvent::Button(_) => {}
-            DialogEvent::Answer(a) if a == "confirm" => self.confirmed(),
-            DialogEvent::Answer(_) | DialogEvent::Cancel => self.dialog = None,
+            DialogEvent::Answer(a) if a == "confirm" => {
+                if let Some(d) = self.confirmed() {
+                    self.fade(d);
+                }
+            }
+            DialogEvent::Answer(_) | DialogEvent::Cancel => {
+                if let Some((d, _)) = self.dialog.take() {
+                    self.fade(d);
+                }
+            }
+        }
+    }
+
+    /// F-SDK-811b: the card is answered for good: start its exit and keep it until `view` finds it closed (a host with no running clock drops it at once).
+    fn fade(&mut self, d: Dialog) {
+        if self.now > 0 {
+            d.dismiss(self.now);
+            self.fading = Some(d);
         }
     }
 
     /// The person said yes to the question that is open.
-    fn confirmed(&mut self) {
-        let Some((mut dlg, ask)) = self.dialog.take() else { return };
+    fn confirmed(&mut self) -> Option<Dialog> {
+        let (mut dlg, ask) = self.dialog.take()?;
         let field = dlg.form_ref().map(|f| (f.value(0), f.number_of(0)));
         match ask {
             Ask::ApplyPath => {
                 let path = field.map(|f| f.0).unwrap_or_default().trim().to_string();
                 let key = ObjKey { kind: String::new(), ns: String::new(), name: String::new() };
                 match self.port.plan_change(&key, &Change::Apply(path.clone())) {
-                    Ok(card) => self.dialog = Some((Self::question_dialog(&card), Ask::Change(key, Change::Apply(path), card))),
+                    Ok(card) => {
+                        self.dialog = Some((Self::question_dialog(&card), Ask::Change(key, Change::Apply(path), card)));
+                        None
+                    }
                     Err(e) => {
                         dlg.set_error(Some(&e));
                         self.dialog = Some((dlg, Ask::ApplyPath));
+                        None
                     }
                 }
             }
             Ask::ForwardText => {
                 let words = field.map(|f| f.0).unwrap_or_default();
                 match self.forward_ask(&words) {
-                    Ok(a) => self.dialog = Some((self.forward_card(&a), Ask::Forward(a))),
+                    Ok(a) => {
+                        self.dialog = Some((self.forward_card(&a), Ask::Forward(a)));
+                        None
+                    }
                     Err(e) => {
                         dlg.set_error(Some(&e));
                         self.dialog = Some((dlg, Ask::ForwardText));
+                        None
                     }
                 }
             }
-            Ask::Forward(a) => self.start_forward(&a),
-            Ask::StopForward(row) => self.stop_now(row.id),
-            Ask::Reveal(key) => self.reveal_now(&key),
-            Ask::UseInIde(key) => match self.port.use_in_ide(&key) {
-                Ok(t) => self.say(t, true),
-                Err(e) => self.say(e, false),
-            },
+            Ask::Forward(a) => {
+                self.start_forward(&a);
+                Some(dlg)
+            }
+            Ask::StopForward(row) => {
+                self.stop_now(row.id);
+                Some(dlg)
+            }
+            Ask::Reveal(key) => {
+                self.reveal_now(&key);
+                Some(dlg)
+            }
+            Ask::UseInIde(key) => {
+                match self.port.use_in_ide(&key) {
+                    Ok(t) => self.say(t, true),
+                    Err(e) => self.say(e, false),
+                }
+                Some(dlg)
+            }
             Ask::CloudForm => {
                 let (tenant, image, vault_url, push, routes) = dlg.form_ref().map(|f| (f.value(0), f.value(1), f.value(3), f.value(4), f.raw(5))).unwrap_or_default();
                 let vault = dlg.form_ref().map(|f| f.choice_of(2) as u8).unwrap_or(0);
@@ -1090,22 +1131,30 @@ impl K8sApp {
                     Err(e) => {
                         dlg.set_error(Some(&e));
                         self.dialog = Some((dlg, Ask::CloudForm));
-                        return;
+                        return None;
                     }
                 }
                 match self.port.cloud_preview(&spec) {
-                    Ok(plan) if plan.blockers.is_empty() => self.dialog = Some((Self::cloud_card(&plan), Ask::CloudGo(spec))),
+                    Ok(plan) if plan.blockers.is_empty() => {
+                        self.dialog = Some((Self::cloud_card(&plan), Ask::CloudGo(spec)));
+                        None
+                    }
                     Ok(plan) => {
                         dlg.set_error(Some(&plan.blockers.join(" ")));
                         self.dialog = Some((dlg, Ask::CloudForm));
+                        None
                     }
                     Err(e) => {
                         dlg.set_error(Some(&e));
                         self.dialog = Some((dlg, Ask::CloudForm));
+                        None
                     }
                 }
             }
-            Ask::CloudGo(spec) => self.cloud_go(&spec),
+            Ask::CloudGo(spec) => {
+                self.cloud_go(&spec);
+                Some(dlg)
+            }
             Ask::Change(key, mut change, card) => {
                 let mut typed = String::new();
                 let mut problem: Option<&str> = None;
@@ -1124,7 +1173,7 @@ impl K8sApp {
                 if let Some(why) = problem {
                     dlg.set_error(Some(why));
                     self.dialog = Some((dlg, Ask::Change(key, change, card)));
-                    return;
+                    return None;
                 }
                 match self.port.run_change(&key, &change, &typed) {
                     Ok(()) => {
@@ -1133,6 +1182,7 @@ impl K8sApp {
                     }
                     Err(e) => self.say(e, false),
                 }
+                Some(dlg)
             }
         }
     }
@@ -1769,6 +1819,7 @@ impl UiApp for K8sApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         if let Some((d, _)) = &self.dialog {
             if matches!(ev, UiEvent::Tick) {
                 d.tick(cx.now_ms);
@@ -1883,6 +1934,15 @@ impl UiApp for K8sApp {
         if let Some((d, _)) = &self.dialog {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now = cx.now_ms;
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

@@ -5,6 +5,11 @@ use super::tests::{agent_cx, ask, run_until, turn};
 use super::*;
 use serde_json::json;
 
+/// The mode chip: the Ctrl+Q chip, or the Strategy button that replaces it in a workspace chat (D-IDE-STRATEGY-1).
+fn chip_ev(e: &Event) -> bool {
+    *e == Event::Key(Key::Ctrl('q')) || *e == Event::Tab(crate::apps::chat_strategy::OPEN_TAB)
+}
+
 fn key(app: &mut ChatApp, cx: &AppCx, k: Key) {
     app.handle(&Event::Key(k), cx);
 }
@@ -28,7 +33,7 @@ const SIZES: [(u32, u32); 4] = [(1280, 720), (1920, 1080), (1024, 600), (800, 48
 fn chip_while_running(app: &mut ChatApp, cx: &AppCx, before: &[(u32, u32, R)]) {
     for (w, h) in SIZES {
         let g = at(app, cx, w, h);
-        let chip = g.hits.iter().find(|x| x.ev == Event::Key(Key::Ctrl('q'))).unwrap_or_else(|| panic!("the chip while running at {w}x{h}: {:?}", g.hits.iter().map(|x| &x.label).collect::<Vec<_>>()));
+        let chip = g.hits.iter().find(|x| chip_ev(&x.ev)).unwrap_or_else(|| panic!("the chip while running at {w}x{h}: {:?}", g.hits.iter().map(|x| &x.label).collect::<Vec<_>>()));
         let r = chip.rect;
         assert!(r.x >= -0.5 && r.x + r.w <= w as f32 + 0.5 && r.y >= -0.5 && r.y + r.h <= h as f32 + 0.5, "the chip leaves {w}x{h}: {r:?}");
         let stop = g.hits.iter().find(|x| x.ev == Event::Key(Key::Ctrl('k')) && x.label.contains("Stop run")).unwrap_or_else(|| panic!("Stop run at {w}x{h}"));
@@ -42,7 +47,7 @@ fn chip_while_running(app: &mut ChatApp, cx: &AppCx, before: &[(u32, u32, R)]) {
 }
 
 fn chip_rects(app: &mut ChatApp, cx: &AppCx) -> Vec<(u32, u32, R)> {
-    SIZES.iter().map(|&(w, h)| (w, h, at(app, cx, w, h).hits.iter().find(|x| x.ev == Event::Key(Key::Ctrl('q'))).expect("chip").rect)).collect()
+    SIZES.iter().map(|&(w, h)| (w, h, at(app, cx, w, h).hits.iter().find(|x| chip_ev(&x.ev)).expect("chip").rect)).collect()
 }
 
 #[test]
@@ -58,7 +63,7 @@ fn in_chat_the_chip_stays_enabled_during_a_run_and_switching_to_auto_approves_th
     assert!(app.mode_hint().contains("Changes apply to this run now"), "{}", app.mode_hint());
     // a click on the chip (the same event as Ctrl+Q) while the card waits
     let g = at(&mut app, &cx, 1280, 720);
-    let ev = g.hits.iter().find(|x| x.ev == Event::Key(Key::Ctrl('q'))).unwrap().ev.clone();
+    let ev = g.hits.iter().find(|x| chip_ev(&x.ev)).unwrap().ev.clone();
     app.handle(&ev, &cx);
     assert_eq!(app.mode_label(), "Auto-approve safe");
     run_until(&mut app, &cx, |a| !a.is_running());

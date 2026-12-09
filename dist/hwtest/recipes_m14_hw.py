@@ -214,7 +214,14 @@ def k8s18(c):
     """Row F-K8S-18. PASS when the Clusters page opens (blurb 'The clusters the AI IDE can deploy to ...') and its buttons include
     'Platform services'. Nothing is pressed (opening it only lists; deploying asks)."""
     st = tab(c, "clusters", "Clusters", "The clusters the AI IDE can deploy to, this machine's own k3s, and where images go.")
-    need_buttons(c, st, ["Platform services"])
+    if "Platform services" in c.buttons(st):
+        c.log("Platform services is a button on the Clusters page")
+    else:
+        # split UI: Platform services is its own page next to Clusters (the page list), not a button on Clusters: open it through the search
+        st = c.settings_page("platform services")
+        if "platform services" not in c.page(st).lower() and not c.has(st, r"^Platform services$"): fail("neither a Platform services button on Clusters nor a Platform services page")
+        c.log("Platform services is a page of its own: %s" % c.page(st))
+        c.shot("platform-services")
     c.notcovered("the list with live state, Deploy / Remove (they ask), the assistant tools")
 
 
@@ -282,7 +289,8 @@ def voice17(c):
         human("no VOICE tile on this machine's home screen (hidden without a sound output or for guests)")
     st = c.open_tile("VOICE")
     c.shot("voice")
-    need_buttons(c, st, ["READ ALOUD", "DICTATE", "RECORD"])
+    # the split UI names the tabs Read aloud / Dictate / Recorder; the older shell READ ALOUD / DICTATE / RECORD
+    need_buttons(c, st, ["Read aloud", "Dictate", "Recorder"] if "Read aloud" in c.buttons(st) else ["READ ALOUD", "DICTATE", "RECORD"])
     c.notcovered("reading aloud, the word highlight, the engines found on the computer, recording (never started by a script)")
 
 

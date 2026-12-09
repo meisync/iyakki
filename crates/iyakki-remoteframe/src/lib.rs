@@ -22,7 +22,7 @@ pub mod hosts;
 pub mod pic;
 pub mod write;
 pub use download::{DownloadCard, Saved};
-pub use forms::{FormField, FormInfo, SubmitCard};
+pub use forms::{FormField, FormFile, FormInfo, SubmitCard};
 pub use hosts::{global, install, AllowedHosts};
 
 use std::collections::{HashMap, VecDeque};
@@ -68,6 +68,12 @@ pub trait FrameEnv: Send + Sync {
     fn save_download(&self, who: &str, name: &str, bytes: &[u8]) -> Result<String, String> {
         let _ = (who, name, bytes);
         Err("this machine keeps no downloads from a frame".into())
+    }
+    /// F-SDK-1751: read one file of the person's own home folder (`path` is relative to it) for a form's file field, through the core: the answer is the plain
+    /// file name and its bytes. The default refuses in words, so a machine that does not wire it sends no file.
+    fn read_upload(&self, who: &str, path: &str) -> Result<(String, Vec<u8>), String> {
+        let _ = (who, path);
+        Err("this machine sends no file from a frame".into())
     }
 }
 
@@ -303,7 +309,7 @@ impl RemoteFrame {
     fn navigate_request(&self, who: &str, id: &str, req: Request, audit: &str) -> Result<Rendered, FrameError> {
         let now = self.env.now_ms();
         let jar = lock(&self.tables).get(who).and_then(|tb| tb.frames.iter().find(|f| f.id == id)).map(|f| f.jar.clone());
-        let mut file: Option<(Url, String, usize)> = None;
+        let mut file: Option<(Url, String, usize, Option<String>, Option<(String, Vec<u8>)>)> = None;
         let result = match jar {
             Some(jar) => self.rate_ok(who, now).and_then(|()| self.fetch_page(who, req, &jar, &mut file)),
             None => Err(FrameError::new("frame_unknown", "That frame was closed.")),
@@ -315,7 +321,7 @@ impl RemoteFrame {
         frame.last = self.env.now_ms();
         // a file answer leaves a card behind (the page stays as it was); any other answer clears an old one
         frame.download = match (&result, file) {
-            (Err(e), Some((url, content_type, bytes))) if e.code == "frame_not_a_page" => token().ok().map(|card| download::PendingDownload { card, file_name: download::safe_name(&url), url, content_type, bytes }),
+            (Err(e), Some((url, content_type, bytes, disposition, resend))) if e.code == "frame_not_a_page" => token().ok().map(|card| download::PendingDownload { card, file_name: disposition.as_deref().and_then(download::disposition_name).unwrap_or_else(|| download::safe_name(&url)), url, content_type, bytes, resend }),
             _ => None,
         };
         match result {
@@ -336,8 +342,9 @@ impl RemoteFrame {
     }
 
     /// `file` is set when the answer is a file within the download limit: its address, type and size (for the card).
-    fn fetch_page(&self, who: &str, req: Request, jar: &Mutex<CookieStore>, file: &mut Option<(Url, String, usize)>) -> Result<Fetched, FrameError> {
+    fn fetch_page(&self, who: &str, req: Request, jar: &Mutex<CookieStore>, file: &mut Option<(Url, String, usize, Option<String>, Option<(String, Vec<u8>)>)>) -> Result<Fetched, FrameError> {
         let mut why: Option<FrameError> = None;
+        let mut sent: Option<(String, String, Vec<u8>)> = None;
         let pins = Pinning::new(&*self.fetch, &*self.env);
         let loaded = {
             let why = std::cell::RefCell::new(&mut why);
@@ -350,6 +357,8 @@ impl RemoteFrame {
                 ok
             };
             let host = req.url.host.clone();
+            // a form answered with a file: sending it again is how the file is had (unless a redirect moved the answer elsewhere)
+            sent = (req.method == "POST").then(|| (req.url.to_string(), req.content_type.clone(), req.body.clone()));
             let now = (self.env.now_ms() / 1000) as i64;
             let render = |_: &Url, html: &str| (iyakki_web::doc::from_html(html), Vec::new());
             iyakki_web::fetch::load_request(&pins, req, &allow, &render, Some(iyakki_web::fetch::Jar { store: jar, now })).map_err(|e| (host, e))
@@ -359,11 +368,12 @@ impl RemoteFrame {
         }
         match loaded {
             Err((host, e)) => Err(FrameError::new("frame_fetch_failed", format!("{host} could not be fetched: {e}"))),
-            Ok(Loaded::Unsupported { url, content_type, bytes, .. }) => {
+            Ok(Loaded::Unsupported { url, content_type, bytes, disposition, .. }) => {
                 if bytes > self.download_budget {
                     return Err(FrameError::new("frame_not_a_page", format!("That address is a file ({content_type}, {bytes} bytes), not a page; a frame shows pages only, and this file is too big for a frame to keep (the limit is {} MB).", self.download_budget >> 20)));
                 }
-                *file = Some((url, content_type.clone(), bytes));
+                let resend = sent.filter(|(at, _, _)| *at == url.to_string()).map(|(_, ct, body)| (ct, body));
+                *file = Some((url, content_type.clone(), bytes, disposition, resend));
                 Err(FrameError::new("frame_not_a_page", format!("That address is a file ({content_type}, {bytes} bytes), not a page; a frame shows pages only. You can keep the file: the frame asks you first.")))
             }
             Ok(Loaded::Page { url: at, status, doc, source, .. }) => {
@@ -404,12 +414,30 @@ impl RemoteFrame {
 
     /// Ask what sending a form would do. Nothing is sent: the typed `values` wait in the core for the answer ([`RemoteFrame::submit`]); the card has names only.
     pub fn submit_card(&self, who: &str, id: &str, form: &str, values: &[(String, String)]) -> Result<SubmitCard, FrameError> {
+        self.submit_card_with_files(who, id, form, values, &[])
+    }
+
+    /// A file named by its path in the person's own home folder: the core reads it through the environment (never the page, never this library's own
+    /// file access), then it is the same as [`RemoteFrame::submit_card_with_files`]. A path the core refuses is said in words and no card is made.
+    pub fn submit_card_with_paths(&self, who: &str, id: &str, form: &str, values: &[(String, String)], paths: &[(String, String)]) -> Result<SubmitCard, FrameError> {
+        let mut files = Vec::new();
+        for (field, path) in paths {
+            let (name, bytes) = self.env.read_upload(who, path).map_err(|e| FrameError::new("frame_bad_form", e))?;
+            let content_type = forms::guess_type(&name).to_string();
+            files.push(FormFile { field: field.clone(), name, content_type, bytes });
+        }
+        self.submit_card_with_files(who, id, form, values, &files)
+    }
+
+    /// Like [`RemoteFrame::submit_card`] for a form with a file field: the core hands over the person's own file for each file field (read through its
+    /// home folder rules); the card names the field, never the file. A form with a file field and no file is refused in words.
+    pub fn submit_card_with_files(&self, who: &str, id: &str, form: &str, values: &[(String, String)], files: &[FormFile]) -> Result<SubmitCard, FrameError> {
         let (action, post, pairs, named, info, page_host) = self.with_frame(who, id, |f| {
             if f.busy {
                 return Err(FrameError::new("frame_busy", "This frame is still loading."));
             }
             let plan = f.forms.iter().find(|p| !form.is_empty() && p.info.id == form).ok_or_else(|| FrameError::new("frame_bad_form", "That form is not on this page any more."))?;
-            let (pairs, named) = forms::build(plan, values).map_err(|e| FrameError::new("frame_bad_form", e))?;
+            let (pairs, named) = forms::build(plan, values, files).map_err(|e| FrameError::new("frame_bad_form", e))?;
             Ok((plan.action.clone(), plan.post, pairs, named, plan.info.clone(), f.base.as_ref().map(|u| u.host.clone()).unwrap_or_default()))
         })?;
         let pins = Pinning::new(&*self.fetch, &*self.env);
@@ -421,7 +449,7 @@ impl RemoteFrame {
         let login = info.has_password && named.iter().any(|n| info.fields.iter().any(|f| &f.name == n && f.kind == "password"));
         let out = SubmitCard { card: card.clone(), host: action.host.clone(), page_host, method: info.method.clone(), fields: named.clone(), has_password: info.has_password, login };
         self.with_frame(who, id, |f| {
-            f.pending = Some(forms::Pending { card, action, post, pairs, fields: named, login });
+            f.pending = Some(forms::Pending { card, action, post, pairs, files: files.to_vec(), fields: named, login });
             Ok(())
         })?;
         Ok(out)
@@ -451,13 +479,18 @@ impl RemoteFrame {
         }
         // names and hosts only: never a value
         self.env.audit(who, AUDIT_SUBMIT, &format!("host={host} method={} fields={} login={}", if pending.post { "POST" } else { "GET" }, pending.fields.join(","), if pending.login { "yes" } else { "no" }));
-        let encoded = iyakki_web::url::form_urlencode(&pending.pairs);
         let mut req = Request::get(&pending.action);
-        if pending.post {
+        if pending.post && !pending.files.is_empty() {
+            let boundary = format!("----iyakki{}", token()?);
+            req.method = "POST".into();
+            req.content_type = format!("multipart/form-data; boundary={boundary}");
+            req.body = forms::multipart(&boundary, &pending.pairs, &pending.files);
+        } else if pending.post {
             req.method = "POST".into();
             req.content_type = "application/x-www-form-urlencoded".into();
-            req.body = encoded.into_bytes();
+            req.body = iyakki_web::url::form_urlencode(&pending.pairs).into_bytes();
         } else {
+            let encoded = iyakki_web::url::form_urlencode(&pending.pairs);
             req.url.query = Some(encoded);
         }
         self.navigate_request(who, id, req, AUDIT_ACT)?;
@@ -503,7 +536,13 @@ impl RemoteFrame {
                 ok
             };
             let now = (self.env.now_ms() / 1000) as i64;
-            iyakki_web::fetch::fetch_following(&pins, Request::get(&pending.url), &allow, Some(iyakki_web::fetch::Jar { store: &jar, now }))
+            let mut request = Request::get(&pending.url);
+            if let Some((ct, body)) = &pending.resend {
+                request.method = "POST".into();
+                request.content_type = ct.clone();
+                request.body = body.clone();
+            }
+            iyakki_web::fetch::fetch_following(&pins, request, &allow, Some(iyakki_web::fetch::Jar { store: &jar, now }))
         };
         if let Some(e) = why {
             return Err(e);

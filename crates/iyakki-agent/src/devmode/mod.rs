@@ -37,6 +37,7 @@ pub mod kubetools;
 pub mod kubew;
 pub use iyakki_shared::devmode_state as state;
 pub mod app;
+pub mod appcards;
 pub mod auth;
 pub mod bootcount;
 pub mod bootmount;
@@ -48,6 +49,7 @@ pub mod cli_devices;
 pub mod cli_discover;
 pub mod pairings;
 pub mod cli_diag;
+pub mod cli_steps;
 pub mod cli_kubew;
 pub mod cli_work;
 pub mod workread;
@@ -68,6 +70,9 @@ pub mod trustedtools;
 pub mod handsoff;
 pub mod handsoff_facet;
 pub mod handsofftools;
+pub mod strategytools;
+pub mod toolboxmap;
+pub mod bgtools;
 pub mod restarttools;
 pub mod input;
 pub mod client;
@@ -96,7 +101,17 @@ mod tests_restart;
 #[cfg(test)]
 mod tests_trusted;
 #[cfg(test)]
+mod tests_devtrust;
+#[cfg(test)]
+mod tests_appcards;
+#[cfg(test)]
 mod handsoff_tests;
+#[cfg(test)]
+mod toolboxmap_tests;
+#[cfg(test)]
+mod bgtools_tests;
+#[cfg(test)]
+mod strategytools_tests;
 #[cfg(test)]
 mod handsoff_port_tests;
 #[cfg(test)]
@@ -120,6 +135,8 @@ mod tests_patch;
 #[cfg(test)]
 mod tests_layerver;
 #[cfg(test)]
+mod tests_layerflags;
+#[cfg(test)]
 mod tests_livecore;
 #[cfg(test)]
 mod tests_diag;
@@ -127,6 +144,8 @@ mod tests_diag;
 mod tests_kubew;
 #[cfg(test)]
 mod tests_work;
+#[cfg(test)]
+mod tests_work_change;
 #[cfg(test)]
 mod tests_kubeload;
 #[cfg(test)]
@@ -194,6 +213,8 @@ pub struct DevMode {
     clock: Arc<dyn Fn() -> i64 + Send + Sync>,
     /// What `iyakki dev work` reads (the core puts the real one in when it starts the listener; None: no fleet work here).
     work: Arc<Mutex<Option<Arc<dyn workread::WorkRead>>>>,
+    /// What `iyakki dev work` changes (F-DEV-21; the core puts the real one in beside the reader; None: no fleet work here).
+    work_act: Arc<Mutex<Option<Arc<dyn workread::WorkAct>>>>,
 }
 
 /// Changes to the paired keys and to an open pairing happen one at a time in this process (the listener's threads and the Settings
@@ -241,12 +262,22 @@ pub fn valid_name(n: &str) -> bool {
 
 impl DevMode {
     pub fn open(data_dir: &Path) -> DevMode {
-        DevMode { dir: data_dir.join("devmode"), data: data_dir.to_path_buf(), clock: Arc::new(crate::clock::now_unix), work: Arc::new(Mutex::new(None)) }
+        DevMode { dir: data_dir.join("devmode"), data: data_dir.to_path_buf(), clock: Arc::new(crate::clock::now_unix), work: Arc::new(Mutex::new(None)), work_act: Arc::new(Mutex::new(None)) }
     }
 
     /// Put the reader of the fleet's work in (the routes of `iyakki dev work` answer from it).
     pub fn set_work_reader(&self, r: Arc<dyn workread::WorkRead>) {
         *self.work.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
+    }
+
+    /// Put the changer of the fleet's work in (the change routes of `iyakki dev work` act through it).
+    pub fn set_work_actor(&self, a: Arc<dyn workread::WorkAct>) {
+        *self.work_act.lock().unwrap_or_else(|e| e.into_inner()) = Some(a);
+    }
+
+    /// The changer of the fleet's work, when the core put one in.
+    pub fn work_actor(&self) -> Option<Arc<dyn workread::WorkAct>> {
+        self.work_act.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The reader of the fleet's work, when the core put one in.
@@ -389,6 +420,13 @@ impl DevMode {
         Ok(())
     }
 
+    /// The top-bar word for the access the paired computers hold: `DEV`, `APP DEV`, `OS DEV` or `DEV · custom`, plus ` · pairing` while a
+    /// code is open (owner 2026-12-08; the rule is `iyakki_shared::devmode::access`).
+    pub fn access_sign(&self) -> String {
+        let keys: Vec<Vec<String>> = self.keys().into_iter().map(|k| k.scopes).collect();
+        iyakki_shared::devmode::access::top_label(&keys, self.pairing().is_some())
+    }
+
     /// "On · 3 h left" / "On until switched off" / "Off".
     pub fn status_text(&self) -> String {
         if !self.is_on() {
@@ -401,6 +439,7 @@ impl DevMode {
             let left = (st.until - self.now()).max(0);
             format!("On (by {}), switches off in {} h {} min", st.by, left / 3600, (left % 3600) / 60)
         };
+        let base = format!("{base} · {}", self.access_sign());
         match self.trusted_status_line() {
             Some(t) => format!("{base} · DEV · {t}"),
             None => base,
@@ -763,5 +802,5 @@ pub fn set_enabled(data_dir: &Path, policy: &Policy, user: &str, on: bool, hours
 /// A short sign for the top bar while developer mode is on ("DEV" or "DEV · pairing"), None when it is off.
 pub fn indicator(data_dir: &Path) -> Option<String> {
     let d = DevMode::open(data_dir);
-    d.is_on().then(|| if d.pairing().is_some() { "DEV · pairing".to_string() } else { "DEV".to_string() })
+    d.is_on().then(|| d.access_sign())
 }

@@ -104,7 +104,7 @@ fn widgets_the_chat_tools_ask_when_they_change_and_none_gives_the_yes_or_the_key
     let _ = h;
     let specs = WidgetsPanel::specs();
     let names: Vec<&str> = specs.iter().map(|t| t.name.as_str()).collect();
-    assert!(names.contains(&"desktop_widgets_status") && names.contains(&"desktop_widgets_set"));
+    assert!(names.contains(&"desktop_widgets_status") && names.contains(&"desktop_widgets_set") && names.contains(&"stock_news"));
     for t in &specs {
         assert_eq!(t.ask, t.name == "desktop_widgets_set");
         assert!(!t.schema.contains("key") && !t.schema.contains("consent"), "{}: {}", t.name, t.schema);
@@ -128,4 +128,171 @@ fn widgets_the_page_draws_at_five_sizes_inside_the_pane() {
         }
         assert_eq!(host.event(&UiEvent::Key(UiKey::Esc)), iyakki_ui_sdk::app::Flow::Back);
     }
+}
+
+// ---- Add symbol, remove per symbol, and the stock news switch (D-STOCK-NEWS-1) ----
+
+fn ready(m: &MemWidgets) {
+    let mut p = m.clone();
+    p.give_consent().unwrap();
+    p.set_stock_bar(true).unwrap();
+}
+
+#[test]
+fn widgets_add_symbol_is_a_visible_button_that_uppercases_validates_and_audits() {
+    let (m, mut h) = page();
+    assert!(says(&mut h, "Add symbol"), "the button is on the page, not behind a menu");
+    act(&mut h, "Add symbol");
+    assert!(says(&mut h, "Symbol"));
+    type_text(&mut h, "pypl");
+    key(&mut h, UiKey::Enter);
+    assert_eq!(m.state().symbols, vec!["AAPL".to_string(), "MSFT".to_string(), "PYPL".to_string()], "added at the end, upper case");
+    assert!(audits(&m.0).iter().any(|a| a.0 == "settings.desktop_widgets" && a.1.contains("symbol added")));
+    // a bad one: refused in words, the list is as it was, the card stays open for another try
+    act(&mut h, "Add symbol");
+    type_text(&mut h, "!!!");
+    key(&mut h, UiKey::Enter);
+    assert!(says(&mut h, "is not a stock symbol"));
+    assert_eq!(m.state().symbols.len(), 3);
+    key(&mut h, UiKey::Esc);
+    // a repeat is said, not added twice
+    act(&mut h, "Add symbol");
+    type_text(&mut h, "AAPL");
+    key(&mut h, UiKey::Enter);
+    assert!(says(&mut h, "already on the list"));
+    assert_eq!(m.state().symbols.len(), 3);
+}
+
+#[test]
+fn widgets_a_full_list_says_so_and_a_symbol_is_removed_from_the_card_menu() {
+    let (m, mut h) = page();
+    let ten: Vec<String> = (0..MAX_WATCH).map(|i| format!("S{i}")).collect();
+    m.0.borrow_mut().st.symbols = ten;
+    act(&mut h, "Add symbol");
+    type_text(&mut h, "PYPL");
+    key(&mut h, UiKey::Enter);
+    assert!(says(&mut h, "at most 10"));
+    assert_eq!(m.state().symbols.len(), 10);
+    key(&mut h, UiKey::Esc);
+    act(&mut h, "More (Stock bar)");
+    act(&mut h, "Remove S3 (Stock bar)");
+    assert!(!m.state().symbols.contains(&"S3".to_string()) && m.state().symbols.len() == 9);
+    assert!(audits(&m.0).iter().any(|a| a.1.contains("symbol removed")));
+}
+
+#[test]
+fn widgets_the_last_symbol_cannot_be_removed() {
+    let (m, mut h) = page();
+    m.0.borrow_mut().st.symbols = vec!["AAPL".into()];
+    act(&mut h, "More (Stock bar)");
+    act(&mut h, "Remove AAPL (Stock bar)");
+    assert_eq!(m.state().symbols, vec!["AAPL".to_string()]);
+    assert!(says(&mut h, "at least one symbol"));
+}
+
+#[test]
+fn widgets_stock_news_is_off_by_default_refused_while_the_bar_is_off_and_audited_when_changed() {
+    let (m, mut h) = page();
+    assert!(!m.state().news, "off by default");
+    act(&mut h, "Show stock news on the home screen");
+    assert!(!m.state().news);
+    assert!(says(&mut h, "Switch the stock bar on first"));
+    ready(&m);
+    act(&mut h, "Show stock news on the home screen");
+    assert!(m.state().news);
+    assert!(audits(&m.0).iter().any(|a| a.0 == "settings.desktop_widgets" && a.1.contains("stock news on")));
+    act(&mut h, "Show stock news on the home screen");
+    assert!(!m.state().news);
+    // the news goes off with the bar
+    act(&mut h, "Show stock news on the home screen");
+    assert!(m.state().news);
+    act(&mut h, "Stock bar on/off");
+    assert!(!m.state().stock_bar && !m.state().news, "no bar, no news");
+}
+
+// ---- the morning brief on the page (D-STOCK-BRIEF-1) ----
+
+#[test]
+fn widgets_the_morning_brief_is_off_by_default_needs_the_bar_and_its_time_is_checked() {
+    let (m, mut h) = page();
+    assert!(!m.state().brief && m.state().brief_at == "07:30");
+    act(&mut h, "Make a morning brief");
+    assert!(!m.state().brief);
+    assert!(says(&mut h, "Switch the stock bar on first"));
+    ready(&m);
+    act(&mut h, "Make a morning brief");
+    assert!(m.state().brief);
+    assert!(audits(&m.0).iter().any(|a| a.0 == "settings.desktop_widgets" && a.1.contains("morning brief on")));
+    act(&mut h, "Brief time");
+    for _ in 0..8 {
+        key(&mut h, UiKey::Backspace);
+    }
+    type_text(&mut h, "99:99");
+    key(&mut h, UiKey::Enter);
+    assert!(says(&mut h, "is not a time"));
+    assert_eq!(m.state().brief_at, "07:30");
+    for _ in 0..8 {
+        key(&mut h, UiKey::Backspace);
+    }
+    type_text(&mut h, "06:15");
+    key(&mut h, UiKey::Enter);
+    assert_eq!(m.state().brief_at, "06:15");
+}
+
+#[test]
+fn widgets_the_mood_line_switch_is_off_by_default_says_where_the_headlines_go_and_is_audited() {
+    let (m, mut h) = page();
+    assert!(!m.state().brief_mood);
+    assert!(says(&mut h, "chat model"), "the row says the headlines go to the chat model");
+    act(&mut h, "One line on the mood of the headlines");
+    assert!(m.state().brief_mood);
+    assert!(audits(&m.0).iter().any(|a| a.0 == "settings.desktop_widgets" && a.1.contains("mood line on")));
+    act(&mut h, "One line on the mood of the headlines");
+    assert!(!m.state().brief_mood);
+}
+
+#[test]
+fn widgets_brief_now_works_with_the_schedule_off_and_says_why_when_it_cannot() {
+    let (m, mut h) = page();
+    assert!(says(&mut h, "Brief now"), "the button is on the page");
+    act(&mut h, "Brief now");
+    assert!(says(&mut h, "Say yes on the consent card first") || says(&mut h, "stock bar"), "refused in words without the yes");
+    assert_eq!(m.0.borrow().briefs_asked, 0);
+    ready(&m);
+    act(&mut h, "Brief now");
+    assert!(says(&mut h, "Add your Finnhub key"), "no key: said in words, nothing asked");
+    assert_eq!(m.0.borrow().briefs_asked, 0);
+    m.0.borrow_mut().st.key = KeyState::Stored;
+    assert!(!m.state().brief, "the schedule is off");
+    act(&mut h, "Brief now");
+    assert_eq!(m.0.borrow().briefs_asked, 1, "one request reached the port");
+    assert!(says(&mut h, "Making your brief"));
+    assert!(audits(&m.0).iter().any(|a| a.1.contains("brief asked for")));
+}
+
+#[test]
+fn widgets_quiet_hours_are_off_by_default_the_times_are_checked_in_words_and_every_change_is_audited() {
+    let (m, mut h) = page();
+    assert!(!m.state().quiet_on && m.state().quiet_from == "22:00" && m.state().quiet_to == "07:00");
+    assert!(says(&mut h, "Quiet hours"), "the row is next to the aloud switch");
+    act(&mut h, "Quiet hours");
+    assert!(m.state().quiet_on);
+    assert!(audits(&m.0).iter().any(|a| a.0 == "settings.brief_quiet_hours" && a.1.contains("22:00 to 07:00")));
+    act(&mut h, "Quiet from");
+    for _ in 0..8 {
+        key(&mut h, UiKey::Backspace);
+    }
+    type_text(&mut h, "25:00");
+    key(&mut h, UiKey::Enter);
+    assert!(says(&mut h, "is not a time"), "a bad time is refused in words");
+    assert_eq!(m.state().quiet_from, "22:00");
+    for _ in 0..8 {
+        key(&mut h, UiKey::Backspace);
+    }
+    type_text(&mut h, "23:15");
+    key(&mut h, UiKey::Enter);
+    assert_eq!(m.state().quiet_from, "23:15");
+    assert!(audits(&m.0).iter().any(|a| a.0 == "settings.brief_quiet_hours" && a.1.contains("23:15")));
+    act(&mut h, "Quiet hours");
+    assert!(!m.state().quiet_on);
 }

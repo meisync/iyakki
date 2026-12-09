@@ -179,6 +179,9 @@ impl ChatRun for FakeRun {
     fn in_session(self: Box<Self>, _session: &str) -> Box<dyn ChatRun> {
         self
     }
+    fn in_origin(self: Box<Self>, _origin: &str) -> Box<dyn ChatRun> {
+        self
+    }
 }
 
 impl RunStarter for FakeRunStarter {

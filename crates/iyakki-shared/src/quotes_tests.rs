@@ -62,7 +62,11 @@ impl QuoteSource for Src {
 }
 
 fn on() -> Person {
-    Person { widgets: true, stock_bar: true, symbols: vec!["AAA".into(), "BBB".into()], consent: Some("2026-12-03".into()) }
+    Person { widgets: true, stock_bar: true, symbols: vec!["AAA".into(), "BBB".into()], consent: Some("2026-12-03".into()), ..Default::default() }
+}
+
+fn on_news() -> Person {
+    Person { news: true, ..on() }
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {
@@ -250,4 +254,270 @@ fn the_widget_switch_is_written_on_and_off() {
     assert!(set_widgets(&d, "ada", true).unwrap().widgets);
     assert!(!set_widgets(&d, "ada", false).unwrap().widgets);
     let _ = std::fs::remove_dir_all(&d);
+}
+
+// ---- stock news (D-STOCK-NEWS-1): headlines per watched symbol, over a fake news source ----
+
+struct News {
+    calls: RefCell<Vec<(String, String)>>,
+    fail: Option<FetchError>,
+}
+impl News {
+    fn ok() -> News {
+        News { calls: RefCell::new(vec![]), fail: None }
+    }
+    fn failing(e: FetchError) -> News {
+        News { calls: RefCell::new(vec![]), fail: Some(e) }
+    }
+}
+impl NewsSource for News {
+    fn news(&self, key: &str, symbol: &str, _now: u64) -> Result<Vec<Headline>, FetchError> {
+        self.calls.borrow_mut().push((key.into(), symbol.into()));
+        if let Some(e) = &self.fail {
+            return Err(e.clone());
+        }
+        Ok((0..5).map(|i| Headline { summary: String::new(), headline: format!("{symbol} story {i}"), source: "Wire".into(), time: 10_000 - i * 60, url: format!("https://example.org/{symbol}/{i}") }).collect())
+    }
+}
+
+#[test]
+fn news_is_off_by_default_and_needs_the_bar_the_yes_and_then_a_switch() {
+    let d = tmp("newsoff");
+    assert!(!person(&d, "ada").news, "off by default");
+    assert_eq!(set_news(&d, "ada", true).unwrap_err(), NEWS_NEEDS_BAR, "not before the stock bar is on");
+    grant(&d, "ada", "2026-12-07").unwrap();
+    assert_eq!(set_news(&d, "ada", true).unwrap_err(), NEWS_NEEDS_BAR, "the yes alone is not the bar");
+    set_stock_bar(&d, "ada", true).unwrap();
+    assert!(set_news(&d, "ada", true).unwrap().news);
+    // taking the yes back switches the bar and the news off
+    revoke(&d, "ada").unwrap();
+    assert!(!person(&d, "ada").news);
+    assert!(!person(&d, "ada").stock_bar);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn nothing_of_news_is_fetched_without_the_news_switch_the_bar_the_yes_or_the_key() {
+    let clk = Clk(Cell::new(1000));
+    let src = News::ok();
+    let mut m = Market::default();
+    assert!(!m.refresh_news(&on(), "ada", &Keys::with("k"), &src, &clk), "news switch off");
+    let mut p = on_news();
+    p.stock_bar = false;
+    assert!(!m.refresh_news(&p, "ada", &Keys::with("k"), &src, &clk));
+    let mut p = on_news();
+    p.consent = None;
+    assert!(!m.refresh_news(&p, "ada", &Keys::with("k"), &src, &clk));
+    assert!(!m.refresh_news(&on_news(), "ada", &Keys::missing(), &src, &clk));
+    assert!(!m.refresh_news(&on_news(), "ada", &Keys::locked(), &src, &clk));
+    assert!(src.calls.borrow().is_empty(), "no request without all of them");
+    assert!(m.news_rows(&on(), &Keys::with("k"), "ada").is_empty());
+}
+
+#[test]
+fn a_news_round_is_one_request_per_symbol_keeps_three_newest_first_and_waits_fifteen_minutes() {
+    let clk = Clk(Cell::new(1000));
+    let src = News::ok();
+    let mut m = Market::default();
+    assert!(m.refresh_news(&on_news(), "ada", &Keys::with("k9"), &src, &clk));
+    assert_eq!(src.calls.borrow().len(), 2, "one request per symbol");
+    assert_eq!(src.calls.borrow()[0], ("k9".to_string(), "AAA".to_string()));
+    let rows = m.news_rows(&on_news(), &Keys::with("k9"), "ada");
+    assert_eq!(rows.len(), 2 * NEWS_PER_SYMBOL, "three kept per symbol");
+    assert_eq!(rows[0].0, "AAA");
+    assert_eq!(rows[0].1.headline, "AAA story 0", "newest first");
+    assert!(rows[0].1.time > rows[1].1.time && rows[1].1.time > rows[2].1.time);
+    assert_eq!(rows[3].0, "BBB");
+    clk.0.set(1000 + NEWS_REFRESH_SECS - 1);
+    assert!(!m.refresh_news(&on_news(), "ada", &Keys::with("k9"), &src, &clk), "too soon");
+    clk.0.set(1000 + NEWS_REFRESH_SECS);
+    assert!(m.refresh_news(&on_news(), "ada", &Keys::with("k9"), &src, &clk));
+    assert_eq!(src.calls.borrow().len(), 4);
+}
+
+#[test]
+fn a_news_failure_is_said_in_words_ends_the_round_and_backs_off_longer_each_time() {
+    let clk = Clk(Cell::new(1000));
+    let src = News::failing(FetchError::RateLimited);
+    let mut m = Market::default();
+    assert!(m.refresh_news(&on_news(), "ada", &Keys::with("k"), &src, &clk));
+    assert_eq!(src.calls.borrow().len(), 1, "the second symbol is not asked after a failure");
+    assert!(m.news_line(&on_news(), &Keys::with("k"), "ada").contains("too many requests"));
+    clk.0.set(1000 + NEWS_REFRESH_SECS - 1);
+    assert!(!m.refresh_news(&on_news(), "ada", &Keys::with("k"), &src, &clk));
+    let first = m.news_wait(1000);
+    clk.0.set(1000 + first);
+    assert!(m.refresh_news(&on_news(), "ada", &Keys::with("k"), &src, &clk));
+    assert!(m.news_wait(1000 + first) > first, "the second failure waits longer");
+    for _ in 0..20 {
+        clk.0.set(clk.0.get() + NEWS_BACKOFF_MAX_SECS);
+        m.refresh_news(&on_news(), "ada", &Keys::with("k"), &src, &clk);
+    }
+    assert!(m.news_wait(clk.0.get()) <= NEWS_BACKOFF_MAX_SECS);
+    // a good round clears the words
+    let mut m2 = Market::default();
+    m2.refresh_news(&on_news(), "ada", &Keys::with("k"), &News::failing(FetchError::Network("dns".into())), &clk);
+    assert!(!m2.news_line(&on_news(), &Keys::with("k"), "ada").contains("dns"));
+}
+
+#[test]
+fn news_for_a_symbol_taken_off_the_list_is_dropped() {
+    let clk = Clk(Cell::new(1000));
+    let mut m = Market::default();
+    m.refresh_news(&on_news(), "ada", &Keys::with("k"), &News::ok(), &clk);
+    let mut p = on_news();
+    p.symbols = vec!["BBB".into()];
+    clk.0.set(1000 + NEWS_REFRESH_SECS);
+    m.refresh_news(&p, "ada", &Keys::with("k"), &News::ok(), &clk);
+    assert!(m.news_rows(&p, &Keys::with("k"), "ada").iter().all(|r| r.0 == "BBB"));
+}
+
+#[test]
+fn a_company_news_answer_is_read_newest_first_three_kept_and_bad_links_are_dropped() {
+    let body = br#"[
+      {"headline":"old","source":"A","datetime":100,"url":"https://a.example/1"},
+      {"headline":"newest","source":"B","datetime":500,"url":"https://b.example/2"},
+      {"headline":"mid","source":"C","datetime":300,"url":"https://c.example/3"},
+      {"headline":"js link","source":"D","datetime":900,"url":"javascript:alert(1)"},
+      {"headline":"","source":"E","datetime":800,"url":"https://e.example/5"},
+      {"headline":"second","source":"F","datetime":400,"url":"http://f.example/6"}]"#;
+    let h = parse_news(body).unwrap();
+    assert_eq!(h.iter().map(|x| x.headline.as_str()).collect::<Vec<_>>(), vec!["newest", "second", "mid"]);
+    assert_eq!(h[0], Headline { summary: String::new(), headline: "newest".into(), source: "B".into(), time: 500, url: "https://b.example/2".into() });
+    assert_eq!(parse_news(b"[]").unwrap(), vec![]);
+    assert_eq!(parse_news(b"nope"), Err(FetchError::Unreadable));
+    assert_eq!(parse_news(br#"{"a":1}"#), Err(FetchError::Unreadable));
+    let long = format!(r#"[{{"headline":"{}","source":"S","datetime":1,"url":"https://x.example/"}}]"#, "x".repeat(500));
+    assert!(parse_news(long.as_bytes()).unwrap()[0].headline.chars().count() <= 200);
+}
+
+#[test]
+fn the_age_of_a_headline_is_short_words() {
+    assert_eq!(age(1000, 990), "now");
+    assert_eq!(age(1000, 1000 - 5 * 60), "5m");
+    assert_eq!(age(10_000, 10_000 - 2 * 3600 - 5), "2h");
+    assert_eq!(age(1_000_000, 1_000_000 - 3 * 86_400), "3d");
+    assert_eq!(age(10, 50), "now", "a time in the future is now");
+    assert_eq!(ymd(0), "1970-01-01");
+    assert_eq!(ymd(1_765_065_600), "2025-12-07");
+}
+
+// ---- the refresh button and the time of the last good fetch (owner 2026-12-08) ----
+
+#[test]
+fn the_time_of_a_good_round_is_kept_and_a_failed_round_never_moves_it() {
+    let clk = Clk(Cell::new(5000));
+    let mut m = Market::default();
+    assert_eq!((m.updated(), m.news_updated()), (None, None), "no fetch yet: no time to show");
+    m.refresh(&on_news(), "ada", &Keys::with("k"), &Src::ok(), &clk);
+    m.refresh_news(&on_news(), "ada", &Keys::with("k"), &News::ok(), &clk);
+    assert_eq!((m.updated(), m.news_updated()), (Some(5000), Some(5000)));
+    clk.0.set(9000);
+    m.refresh(&on_news(), "ada", &Keys::with("k"), &Src::failing(0, FetchError::RateLimited), &clk);
+    m.refresh_news(&on_news(), "ada", &Keys::with("k"), &News::failing(FetchError::RateLimited), &clk);
+    assert_eq!((m.updated(), m.news_updated()), (Some(5000), Some(5000)), "the failed round is not a fetch time");
+    assert!(m.news_failed());
+}
+
+#[test]
+fn a_press_fetches_now_but_not_twice_within_ten_seconds_and_the_words_say_why() {
+    let clk = Clk(Cell::new(1000));
+    let (src, news) = (Src::ok(), News::ok());
+    let mut m = Market::default();
+    let k = Keys::with("k");
+    assert_eq!(m.refresh_manual(&on_news(), "ada", &k, &src, &news, &clk, Refresh::Stocks).unwrap(), "Stocks updated");
+    assert_eq!(src.count(), 2);
+    clk.0.set(1000 + MANUAL_MIN_SECS - 1);
+    assert_eq!(m.refresh_manual(&on_news(), "ada", &k, &src, &news, &clk, Refresh::Stocks).unwrap_err(), TOO_SOON);
+    assert_eq!(src.count(), 2, "ignored: nothing was asked of the network");
+    // ten seconds later it fetches although the periodic gap of a minute has not passed
+    clk.0.set(1000 + MANUAL_MIN_SECS);
+    assert!(MANUAL_MIN_SECS < MIN_REFRESH_SECS);
+    assert!(m.refresh_manual(&on_news(), "ada", &k, &src, &news, &clk, Refresh::Stocks).is_ok());
+    assert_eq!(src.count(), 4);
+    assert_eq!(m.updated(), Some(1000 + MANUAL_MIN_SECS));
+}
+
+#[test]
+fn stocks_refresh_with_news_off_and_news_refresh_only_when_news_is_on() {
+    let clk = Clk(Cell::new(1000));
+    let (src, news) = (Src::ok(), News::ok());
+    let k = Keys::with("k");
+    let mut m = Market::default();
+    assert!(m.refresh_manual(&on(), "ada", &k, &src, &news, &clk, Refresh::Stocks).is_ok(), "news off: stocks still refresh");
+    let e = m.refresh_manual(&on(), "ada", &k, &src, &news, &clk, Refresh::News).unwrap_err();
+    assert!(e.contains("news is off"), "{e}");
+    assert!(news.calls.borrow().is_empty());
+    // both with news off is the stocks only
+    clk.0.set(2000);
+    assert_eq!(m.refresh_manual(&on(), "ada", &k, &src, &news, &clk, Refresh::Both).unwrap(), "Stocks updated");
+    assert!(news.calls.borrow().is_empty());
+    clk.0.set(3000);
+    assert_eq!(m.refresh_manual(&on_news(), "ada", &k, &src, &news, &clk, Refresh::Both).unwrap(), "Stocks updated. News updated");
+    assert_eq!(m.news_updated(), Some(3000));
+}
+
+#[test]
+fn a_press_with_no_yes_no_key_or_a_locked_vault_says_so_and_a_failed_fetch_keeps_the_old_numbers() {
+    let clk = Clk(Cell::new(1000));
+    let (src, news) = (Src::ok(), News::ok());
+    let mut m = Market::default();
+    assert_eq!(m.refresh_manual(&Person::default(), "ada", &Keys::with("k"), &src, &news, &clk, Refresh::Stocks).unwrap_err(), "Switch the stock bar on first in Settings -> Desktop widgets");
+    let no_yes = Person { consent: None, ..on() };
+    assert_eq!(m.refresh_manual(&no_yes, "ada", &Keys::with("k"), &src, &news, &clk, Refresh::Stocks).unwrap_err(), NEEDS_CONSENT);
+    assert_eq!(m.refresh_manual(&on(), "ada", &Keys::missing(), &src, &news, &clk, Refresh::Stocks).unwrap_err(), NEEDS_KEY);
+    assert_eq!(m.refresh_manual(&on(), "ada", &Keys::locked(), &src, &news, &clk, Refresh::Stocks).unwrap_err(), VAULT_LOCKED);
+    assert_eq!(src.count(), 0);
+    m.refresh_manual(&on(), "ada", &Keys::with("k"), &src, &news, &clk, Refresh::Stocks).unwrap();
+    clk.0.set(1100);
+    let bad = Src::failing(0, FetchError::RateLimited);
+    let e = m.refresh_manual(&on(), "ada", &Keys::with("k"), &bad, &news, &clk, Refresh::Stocks).unwrap_err();
+    assert!(e.starts_with("Not updated: "), "{e}");
+    let v = m.view(&on(), &Keys::with("k"), "ada");
+    assert!(matches!(v.state, BarState::Error(_)) && v.rows.iter().all(|(_, q)| q.is_some()), "the old numbers stay");
+    assert_eq!(v.updated, Some(1000), "and the time is still the last good fetch");
+}
+
+#[test]
+fn a_headline_carries_its_summary_capped_at_600_characters_with_the_spaces_tidied() {
+    let long = "word ".repeat(300);
+    let body = format!(r#"[{{"headline":"H","source":"S","datetime":1,"url":"https://x.example/a","summary":"  First   line\n second {long}"}},{{"headline":"No summary","source":"S","datetime":0,"url":"https://x.example/b"}}]"#);
+    let h = parse_news(body.as_bytes()).unwrap();
+    assert!(h[0].summary.starts_with("First line second word"), "{}", h[0].summary);
+    assert!(h[0].summary.chars().count() <= SUMMARY_MAX && SUMMARY_MAX == 600, "{}", h[0].summary.chars().count());
+    assert_eq!(h[1].summary, "", "no summary: empty, never invented");
+}
+
+#[test]
+fn one_symbol_is_added_cleaned_once_and_refused_in_words_when_it_cannot() {
+    let d = tmp("add-one");
+    set_symbols(&d, "ada", &["AAPL".into()]).unwrap();
+    assert_eq!(add_symbol(&d, "ada", " pypl ").unwrap(), "PYPL is on the watch list.");
+    assert_eq!(person(&d, "ada").symbols, vec!["AAPL".to_string(), "PYPL".to_string()]);
+    assert!(add_symbol(&d, "ada", "aapl").unwrap_err().contains("already on the list"));
+    assert!(add_symbol(&d, "ada", "???").unwrap_err().contains("not a stock symbol"));
+    let full: Vec<String> = (0..MAX_SYMBOLS).map(|i| format!("S{i}")).collect();
+    set_symbols(&d, "ada", &full).unwrap();
+    assert!(add_symbol(&d, "ada", "one").unwrap_err().contains("at most"));
+    assert_eq!(person(&d, "ada").symbols, full, "a refusal leaves the list as it was");
+}
+
+#[test]
+fn a_symbol_of_fifteen_characters_is_added_a_sixteenth_is_refused_and_the_tenth_symbol_fits() {
+    let d = tmp("add-edges");
+    set_symbols(&d, "ada", &["AAPL".into()]).unwrap();
+    let fifteen = "ABCDEFGHIJKLMNO";
+    assert_eq!(add_symbol(&d, "ada", fifteen).unwrap(), format!("{fifteen} is on the watch list."));
+    let sixteen = "ABCDEFGHIJKLMNOP";
+    let e = add_symbol(&d, "ada", sixteen).unwrap_err();
+    assert!(e.contains("not a stock symbol") && e.contains(sixteen), "{e}");
+    assert_eq!(person(&d, "ada").symbols, vec!["AAPL".to_string(), fifteen.to_string()], "a refusal leaves the list as it was");
+    // the tenth symbol still fits, the eleventh does not
+    let nine: Vec<String> = (0..MAX_SYMBOLS - 1).map(|i| format!("S{i}")).collect();
+    set_symbols(&d, "ada", &nine).unwrap();
+    assert!(add_symbol(&d, "ada", "last").is_ok());
+    assert_eq!(person(&d, "ada").symbols.len(), MAX_SYMBOLS);
+    assert!(add_symbol(&d, "ada", "more").unwrap_err().contains("at most"));
+    // one person's list is not another's
+    assert!(!person(&d, "bob").symbols.contains(&"LAST".to_string()));
 }

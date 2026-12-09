@@ -372,7 +372,7 @@ fn the_member_whose_models_and_load_fit_is_chosen_and_nobody_is_chosen_when_nobo
     full.tasks_running = 4;
     full.models = vec!["llava:13b".into()];
     let fleet = crate::fleet_hub::FleetView { id: "f".repeat(64), short: "f".into(), name: "lab".into(), version: 1, generation: 0, i_am_admin: true, members: vec![member("idle", "m1", "up", idle), member("busy", "m2", "up", busy), member("seeing", "m3", "up", seeing), member("full", "m4", "up", full), member("gone", "m5", "lost", hb(1))] };
-    let st = crate::fleet_hub::Status { me: "me".into(), my_fingerprint: "x".into(), listening: None, accept: Accept::Ask, fleets: vec![fleet.clone()], offers: vec![], requests: vec![], pending: vec![], inbox: vec![], outbox: vec![], tls: false, relay: String::new() };
+    let st = crate::fleet_hub::Status { me: "me".into(), my_fingerprint: "x".into(), listening: None, accept: Accept::Ask, fleets: vec![fleet.clone()], offers: vec![], requests: vec![], pending: vec![], inbox: vec![], outbox: vec![], tls: false, relay: String::new(), quiet: String::new(), work: Default::default() };
     let pick = |w: Want| pick_member(&st, &fleet.id, &w).map(|m| m.name);
     assert_eq!(pick(Want::default()).as_deref(), Some("idle"), "the least loaded that is up");
     assert_eq!(pick(Want { vision: true, ..Default::default() }).as_deref(), Some("seeing"), "a model that sees pictures; the full one has no free place");

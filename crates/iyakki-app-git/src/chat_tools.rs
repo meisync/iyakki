@@ -21,6 +21,7 @@ pub fn tool_specs() -> Vec<ToolSpec> {
     let on_host = "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"},\"repo\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"}},\"required\":[\"host\",\"repo\"]}";
     vec![
         ToolSpec::new("git_readme_pictures", "Say which pictures of the README on the page are drawn and which are not available (reads what is on the page, fetches nothing)", none, false),
+        ToolSpec::new("git_readme_links", "List the links of the README on the page (the words and the address of each); reads what is on the page, opens nothing", none, false),
         ToolSpec::new("git_readme_web_pictures", "Fetch the pictures of the README on the page that are at a web address (https only, never an address on the person's own network, at most 512 KB each); the person approves first", none, true),
         ToolSpec::new("git_hosts", "List the git hosts the person connected (id, name, kind, address, how it signs in, the last test)", none, false),
         ToolSpec::new("git_host_repos", "List the repositories a connection can see (host id; optional page from 1 and a filter word)", "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"},\"page\":{\"type\":\"integer\"},\"filter\":{\"type\":\"string\"}},\"required\":[\"host\"]}", false),
@@ -283,6 +284,15 @@ impl GitApp {
                 // the approval of the tool is the person's yes; no second card
                 self.web_pictures_yes();
                 self.said()
+            }
+            "git_readme_links" => {
+                let md = self.hosts.text.as_ref().and_then(|t| t.md.as_ref()).ok_or("No README is open.")?;
+                let pics = md.images();
+                let rows: Vec<String> = md.links().iter().enumerate().filter(|(i, _)| !pics.contains(i)).map(|(_, l)| format!("{} ({})", l.text, l.url)).collect();
+                if rows.is_empty() {
+                    return Ok("The README has no links.".into());
+                }
+                Ok(format!("{} link{}: {}.", rows.len(), if rows.len() == 1 { "" } else { "s" }, rows.join("; ")))
             }
             "git_readme_pictures" => {
                 let md = self.hosts.text.as_ref().and_then(|t| t.md.as_ref()).ok_or("No README is open.")?;

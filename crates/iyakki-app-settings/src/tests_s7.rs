@@ -36,7 +36,7 @@ fn every_panel_of_the_system_and_people_areas_starts_below_the_pane_edge_at_four
             shown += 1;
         }
     }
-    assert_eq!(shown, (9 + 5 + 2) * 4, "sixteen panels at four sizes, the Overview and the Host name page (F-SDK-9961) among them");
+    assert_eq!(shown, (9 + 5 + 3) * 4, "seventeen panels at four sizes, the Overview, the Host name page (F-SDK-9961) and the Security page (F-PQ-03) among them");
 }
 
 #[test]

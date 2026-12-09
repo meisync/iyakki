@@ -115,6 +115,83 @@ use iyakki_chatrun::apps::chat_themes::*;
         assert!(audits.lock().unwrap().iter().any(|a| a == "settings.display.wallpaper picture svg"));
     }
 
+    /// F-SDK-5601 (red first: the core told the tool nothing about the screen). The core says the screen's real size: `display_screen_size` (read, no card) reports it
+    /// (or that the core does not know it), and `display_wallpaper_picture_set` draws an SVG at that width when the assistant gave none; a `width` given still wins.
+    #[test]
+    fn the_core_tells_the_screen_size_and_an_svg_wallpaper_is_drawn_at_it_unless_a_width_is_given() {
+        let mut cx = crate::apps::tests::cx_with_admin_store("chatwallsize");
+        let core = Arc::new(iyakki_core_fake::FakeCore::new());
+        cx.core = core.clone();
+        cx.services.on_login("root", "rootpass12", true);
+        let settings = Arc::new(Mutex::new(iyakki_shared::settings::SettingsStore::open(&cx.data_dir().join("settings.json")).unwrap()));
+        let env = Env { dir: cx.data_dir().to_path_buf(), user: "root".into(), admin: true, settings: iyakki_shared::settings_ref::SettingsRef::of_store(&settings), audit: Arc::new(|_, _| {}) };
+        let dir = cx.data_dir().to_path_buf();
+        let t = SettingsTools::new(Arc::new(NoTools), true, entries(&CxChat(&cx), &env));
+        assert_eq!(t.defs().iter().find(|x| x.spec.name == "display_screen_size").unwrap().risk, Risk::Safe, "a read: no card");
+        assert!(TOOLS.contains(&"display_screen_size"));
+        core.file_tree_fake().put_file("root", "Pictures/sky.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\" fill=\"#ff0000\"/></svg>");
+        let width_kept = || iyakki_web::png::decode(&std::fs::read(dir.join("themes/root/wallpaper.png")).unwrap()).unwrap().width;
+        // the core does not know the screen: say so, and keep 1920
+        assert!(t.call("display_screen_size", &json!({})).unwrap().contains("does not know"));
+        t.call("display_wallpaper_picture_set", &json!({"file": "Pictures/sky.svg"})).unwrap();
+        assert_eq!(width_kept(), 1920);
+        // the core knows it
+        core.ui_state_fake().set_screen_size(Some((1600, 900)));
+        assert!(t.call("display_screen_size", &json!({})).unwrap().contains("1600 x 900"));
+        t.call("display_wallpaper_picture_set", &json!({"file": "Pictures/sky.svg"})).unwrap();
+        assert_eq!(width_kept(), 1600, "the core's width, not 1920");
+        t.call("display_wallpaper_picture_set", &json!({"file": "Pictures/sky.svg", "width": 1280})).unwrap();
+        assert_eq!(width_kept(), 1280, "a given width wins");
+    }
+
+    /// F-SDK-5600 / F-SDK-5601 (red first: the tool had no `chat` and no `width`). The picture the assistant drew sits in the chat's own work folder: `chat` names the
+    /// conversation, `file` is then a path inside that folder (nothing above it, no link out of it, no other person's folder), and `width` draws an SVG at the screen's
+    /// real width (the assistant reads it from the screen; 320 to 7680; 1920 when not given).
+    #[test]
+    fn a_picture_in_the_chat_work_folder_becomes_the_wallpaper_at_the_asked_width_and_nothing_outside_the_folder_is_reached() {
+        let mut cx = crate::apps::tests::cx_with_admin_store("chatwallwork");
+        let core = Arc::new(iyakki_core_fake::FakeCore::new());
+        cx.core = core.clone();
+        cx.services.on_login("root", "rootpass12", true);
+        let audits = Arc::new(Mutex::new(Vec::new()));
+        let a2 = audits.clone();
+        let settings = Arc::new(Mutex::new(iyakki_shared::settings::SettingsStore::open(&cx.data_dir().join("settings.json")).unwrap()));
+        let env = Env { dir: cx.data_dir().to_path_buf(), user: "root".into(), admin: true, settings: iyakki_shared::settings_ref::SettingsRef::of_store(&settings), audit: Arc::new(move |a, d| a2.lock().unwrap().push(format!("{a} {d}"))) };
+        let dir = cx.data_dir().to_path_buf();
+        let t = SettingsTools::new(Arc::new(NoTools), true, entries(&CxChat(&cx), &env));
+        let wd = CxChat(&cx).session_workdir("chat1").unwrap();
+        std::fs::write(wd.join("sky.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\" fill=\"#00ff00\"/></svg>").unwrap();
+        std::fs::create_dir_all(wd.join("art")).unwrap();
+        std::fs::copy(wd.join("sky.svg"), wd.join("art/inner.svg")).unwrap();
+        // a file of the person's home is not reachable by the work folder name, and the other way round
+        core.file_tree_fake().put_file("root", "Pictures/home.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"/>");
+        // a file outside the work folder, and a link that leads out of it
+        std::fs::write(dir.join("outside.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"/>").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join("outside.svg"), wd.join("link.svg")).unwrap();
+        for (a, want) in [
+            (json!({"chat": "chat1", "file": "../../../outside.svg"}), "work folder"),
+            (json!({"chat": "chat1", "file": "/etc/passwd"}), "work folder"),
+            (json!({"chat": "chat1", "file": "none.svg"}), "could not be read"),
+            (json!({"chat": "chat1", "file": "link.svg"}), "work folder"),
+            (json!({"chat": "../chat1", "file": "sky.svg"}), "work folder"),
+            (json!({"chat": "other-chat", "file": "sky.svg"}), "could not be read"),
+            (json!({"file": "sky.svg", "width": 100}), "width"),
+            (json!({"file": "Pictures/home.svg", "width": 99999}), "width"),
+        ] {
+            let e = t.call("display_wallpaper_picture_set", &a).unwrap_err();
+            assert!(e.contains(want), "{a}: {e}");
+        }
+        assert_eq!(iyakki_uikit::wallpaper::load(&dir, "root"), iyakki_uikit::wallpaper::Id::Theme, "the refusals saved nothing");
+        assert!(t.call("display_wallpaper_picture_set", &json!({"chat": "chat1", "file": "art/inner.svg", "width": 1280})).unwrap().contains("next time you sign in"));
+        let bmp = iyakki_web::png::decode(&std::fs::read(dir.join("themes/root/wallpaper.png")).unwrap()).expect("a PNG");
+        assert_eq!((bmp.width, bmp.height), (1280, 640), "drawn at the width asked for");
+        assert!(t.call("display_wallpaper_picture_set", &json!({"chat": "chat1", "file": "sky.svg"})).unwrap().contains("next time you sign in"));
+        let bmp = iyakki_web::png::decode(&std::fs::read(dir.join("themes/root/wallpaper.png")).unwrap()).unwrap();
+        assert_eq!((bmp.width, bmp.height), (1920, 960), "1920 when no width is given");
+        assert!(audits.lock().unwrap().iter().any(|a| a == "settings.display.wallpaper picture svg"));
+    }
+
     #[test]
     fn the_wallpaper_list_is_free_the_choice_asks_refuses_an_unknown_one_is_saved_and_logged() {
         let cx = crate::apps::tests::cx_with_admin_store("chatwall");
@@ -330,10 +407,10 @@ use iyakki_chatrun::apps::chat_themes::*;
         let d = t.defs();
         assert_eq!(d.iter().find(|x| x.spec.name == "display_sdk_apps").unwrap().risk, Risk::Safe);
         assert_eq!(d.iter().find(|x| x.spec.name == "display_sdk_apps_set").unwrap().risk, Risk::Ask);
-        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the usual screen. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the usual screen. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the usual dialog.");
+        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app.");
         assert!(t.call("display_sdk_apps_set", &json!({"app": "cli"})).unwrap_err().contains("enabled"));
         assert!(t.call("display_sdk_apps_set", &json!({"app": "markdown", "enabled": true})).unwrap_err().contains("edit, cli, calendar, runs, chat, settings, widgets, doctor, cameras, linuxwin, remote, scan, devtools, checkup, system, disks, pdf, mesh, rag, inbox, tales, k8s, lab, store, flows, git and dash"));
-        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the usual screen. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the usual screen. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the usual dialog.", "refusals kept nothing");
+        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app.", "refusals kept nothing");
         let said = t.call("display_sdk_apps_set", &json!({"app": "cli", "enabled": true})).unwrap();
         assert!(said.contains("CLI: the SDK version") && said.contains("next time the app is opened"), "{said}");
         assert!(t.describe("display_sdk_apps_set", &json!({"app": "cli", "enabled": true})).contains("CLI: the SDK version"));
@@ -343,7 +420,7 @@ use iyakki_chatrun::apps::chat_themes::*;
         assert_eq!(cx.core.app_data().get("alice", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY), None, "another person's apps are untouched");
         t.call("display_sdk_apps_set", &json!({"app": "edit", "enabled": true})).unwrap();
         t.call("display_sdk_apps_set", &json!({"app": "cli", "enabled": false})).unwrap();
-        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the SDK version. CLI: the usual screen. CALENDAR: the usual screen. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the usual screen. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the usual dialog.");
+        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the SDK version. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app.");
         assert!(audits.lock().unwrap().iter().any(|a| a == "settings.display.sdk_apps cli on") && audits.lock().unwrap().iter().any(|a| a == "settings.display.sdk_apps cli off"));
         assert!(TOOLS.contains(&"display_sdk_apps") && TOOLS.contains(&"display_sdk_apps_set"));
     }
@@ -358,13 +435,13 @@ use iyakki_chatrun::apps::chat_themes::*;
         let env = Env { dir: cx.data_dir().to_path_buf(), user: "root".into(), admin: true, settings: iyakki_shared::settings_ref::SettingsRef::of_store(&settings), audit: Arc::new(move |a, d| a2.lock().unwrap().push(format!("{a} {d}"))) };
         let t = SettingsTools::new(Arc::new(NoTools), true, entries(&CxChat(&cx), &env));
         assert!(!crate::apps::board_host::chosen(&*cx.core, "root"), "the usual Board tab is the default");
-        assert!(t.call("display_sdk_apps", &json!({})).unwrap().ends_with("The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the usual dialog."));
+        assert!(t.call("display_sdk_apps", &json!({})).unwrap().ends_with("The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app."));
         let said = t.call("display_sdk_apps_set", &json!({"app": "ide-board", "enabled": true})).unwrap();
         assert!(said.contains("the SDK version") && said.contains("opened in the AI IDE"), "{said}");
         assert!(crate::apps::board_host::chosen(&*cx.core, "root"));
         assert_eq!(cx.core.app_data().get("root", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY), None, "the apps' own choice is untouched");
         assert!(!crate::apps::board_host::chosen(&*cx.core, "alice"), "another person keeps the usual tab");
-        assert!(t.call("display_sdk_apps", &json!({})).unwrap().ends_with("The AI IDE's Board tab (ide-board): the SDK version. The host files entries (save to the computer, the options of a shared folder; hostfiles): the usual dialog."));
+        assert!(t.call("display_sdk_apps", &json!({})).unwrap().ends_with("The AI IDE's Board tab (ide-board): the SDK version. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app."));
         t.call("display_sdk_apps_set", &json!({"app": "ide-board", "enabled": false})).unwrap();
         assert!(!crate::apps::board_host::chosen(&*cx.core, "root"));
         assert!(audits.lock().unwrap().iter().any(|a| a == "settings.display.sdk_apps ide-board on") && audits.lock().unwrap().iter().any(|a| a == "settings.display.sdk_apps ide-board off"));

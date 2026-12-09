@@ -623,3 +623,61 @@ fn a_deferred_app_asks_nothing_while_it_is_made_and_reads_the_folders_at_its_fir
 fn the_second_walk_key_reaches_every_button_and_esc_takes_the_ring_away() {
     iyakki_ui_sdk::walktest::assert_second_key_walk(&mut host_look(&MemRag::empty(), Look::default(), 800, 480));
 }
+
+// F-SDK-811b: the delete card is kept until its exit has been seen
+fn full_motion_host_on_a_document(mem: &MemRag) -> Host<RagApp> {
+    mem.add_doc("user/ada", "Notes", "notes.txt", 1);
+    let mut h = opened(mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    ctrl(&mut h, 'o');
+    press(&mut h, UiKey::Char('d'));
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_delete_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemRag::empty();
+    let mut h = full_motion_host_on_a_document(&mem);
+    assert!(h.app.confirming().is_some());
+    h.tick(1050);
+    press(&mut h, UiKey::Char('n'));
+    h.tick(1060);
+    assert!(has_text(&h.record(), "from your documents?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "from your documents?"), "the card stayed after its exit");
+    assert!(h.app.confirming().is_none() && h.app.docs().len() == 1);
+}
+
+#[test]
+fn a_confirmed_delete_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemRag::empty();
+    let mut h = full_motion_host_on_a_document(&mem);
+    h.tick(1050);
+    press(&mut h, UiKey::Char('y'));
+    h.tick(1060);
+    assert!(mem.calls().contains(&"delete notes.txt".to_string()), "the delete waited for the fade");
+    assert!(has_text(&h.record(), "from your documents?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "from your documents?"));
+}
+
+/// F-SDK-811b: with reduced motion there is no exit to wait for: the answered card is gone at the next frame and the delete still runs at once.
+#[test]
+fn with_reduced_motion_the_answered_delete_card_is_gone_at_once() {
+    let mem = MemRag::empty();
+    mem.add_doc("user/ada", "Notes", "notes.txt", 1);
+    let mut h = opened(&mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Reduced, ..Look::default() });
+    ctrl(&mut h, 'o');
+    press(&mut h, UiKey::Char('d'));
+    h.tick(1000);
+    assert!(has_text(&h.record(), "from your documents?"));
+    h.tick(1050);
+    press(&mut h, UiKey::Char('y'));
+    h.tick(1060);
+    assert!(mem.calls().contains(&"delete notes.txt".to_string()));
+    assert!(!has_text(&h.record(), "from your documents?"), "no exit to see: the card is gone at the next frame");
+    assert!(h.app.confirming().is_none());
+}

@@ -365,3 +365,20 @@ fn a_drain_that_cannot_start_stops_the_update_in_the_hubs_words_and_a_centre_wit
     assert!(plain.install(&f, false, "admin").is_ok());
     plain.release_drain();
 }
+
+#[test]
+fn an_install_that_fails_after_the_drain_releases_it_so_fleet_work_goes_on_and_writes_nothing() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let r = rig("c-drain-install-fails");
+    let d = std::sync::Arc::new(FakeDrain::default());
+    *d.ready.lock().unwrap() = true;
+    let c = centre(&r).with_drain(d.clone());
+    let f = found(&r, &c, "0.1.0-alpha.2", "macweb", false, true);
+    let before = boot_hashes(&r);
+    // the staging folder cannot be made: a file stands where `boot-next` must be
+    std::fs::write(r.dm.data_dir().join("boot-next"), b"in the way").unwrap();
+    let e = c.install(&f, false, "admin").unwrap_err();
+    assert!(!e.is_empty(), "the failure is said in words");
+    assert_eq!((d.begun.load(SeqCst), d.released.load(SeqCst)), (1, 1), "the drain began once and a failed install let fleet work go on at once");
+    assert_eq!(boot_hashes(&r), before, "nothing was written to the boot partition");
+}

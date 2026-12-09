@@ -79,6 +79,7 @@ hit 261.2 615.15 71.5 44 10013 button Sheet
 rect 12 157.15 336 532.44995 0b0c0faa
 hit 12 157.15 336 532.44995 10100 button Behind%20the%20dialog
 rrect 20 350.97498 320 144.8 10 0c0e13ff
+outline 20 350.97498 320 144.8 10 1 3a3f4eff
 text 32 362.97498 20 eaedf4ff bold Delete%20the%20backup%3F
 clip 32 395.97498 296 37.8
 text 32 395.97498 14 acb2c2ff regular The%20backup%20and%20its%20index%20go%20away.%20This

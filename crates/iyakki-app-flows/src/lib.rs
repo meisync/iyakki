@@ -227,6 +227,8 @@ pub struct FlowsApp {
     due: u64,
     filter_focus: bool,
     dialog: Option<(Dialog, Confirm)>,
+    /// F-SDK-811b: the answered card, drawn until its exit is over.
+    fading: Option<Dialog>,
     route: ScrollRoute,
     editor: Option<Editor>,
     manage: Option<Manage>,
@@ -283,6 +285,7 @@ impl FlowsApp {
             due: 0,
             filter_focus: false,
             dialog: None,
+            fading: None,
             route: ScrollRoute::new(),
             editor: None,
             manage: None,
@@ -1032,7 +1035,12 @@ impl FlowsApp {
             DialogEvent::Answer(a) => a == "confirm",
             _ => false,
         };
-        if let Some((_, what)) = self.dialog.take() {
+        if let Some((d, what)) = self.dialog.take() {
+            // a host with no running clock (0) has no exit to show: the card is dropped at once
+            if self.now > 0 {
+                d.dismiss(self.now);
+                self.fading = Some(d);
+            }
             if sure {
                 self.confirmed(what);
             }
@@ -1659,6 +1667,7 @@ impl UiApp for FlowsApp {
         }
         if matches!(self.screen, Screen::Manage) {
             if let Some(mg) = self.manage.as_mut() {
+                mg.now_ms = cx.now_ms;
                 mg.view(c, &th, &cx.metrics(), w, h);
             }
             return;
@@ -1864,7 +1873,16 @@ impl FlowsApp {
     /// The confirmation, over everything.
     fn finish(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, h: f32) {
         if let Some((d, _)) = &self.dialog {
+            d.run(self.now);
             d.draw(c, th, m, Rect::new(0.0, 0.0, w, h));
+        }
+        if let Some(d) = &self.fading {
+            d.run(self.now);
+            if d.is_closed(m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, th, m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

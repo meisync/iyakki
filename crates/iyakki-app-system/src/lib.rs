@@ -200,6 +200,9 @@ pub struct SystemApp {
     tops: Vec<(f32, f32)>,
     confirm: Option<Confirm>,
     dlg: Option<Dialog>,
+    /// F-SDK-811b: the question card after its answer, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     grouped: bool,
     win: Option<LogWin>,
     status: Option<(String, bool)>,
@@ -229,7 +232,7 @@ impl SystemApp {
     pub fn new(mut port: Box<dyn SystemPort>) -> SystemApp {
         let snap = port.snapshot();
         let labels: Vec<&str> = pages_for(snap.admin).iter().map(|p| p.label()).collect();
-        SystemApp { port, snap, page: Page::Overview, sort: Sort::Cpu, sel: [0; 5], tabs: TabStrip::tabs(A_TABS, &labels), scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), confirm: None, dlg: None, grouped: false, win: None, status: None, last_ms: None }
+        SystemApp { port, snap, page: Page::Overview, sort: Sort::Cpu, sel: [0; 5], tabs: TabStrip::tabs(A_TABS, &labels), scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), confirm: None, dlg: None, fading: None, now: 0, grouped: false, win: None, status: None, last_ms: None }
     }
 
     /// The app over a port that is not asked yet: the first heartbeat reads the machine. A WASM tile starts like this, because its door to the core opens
@@ -237,7 +240,7 @@ impl SystemApp {
     pub fn deferred(port: Box<dyn SystemPort>) -> SystemApp {
         let snap = Snapshot::empty();
         let labels: Vec<&str> = pages_for(snap.admin).iter().map(|p| p.label()).collect();
-        SystemApp { port, snap, page: Page::Overview, sort: Sort::Cpu, sel: [0; 5], tabs: TabStrip::tabs(A_TABS, &labels), scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), confirm: None, dlg: None, grouped: false, win: None, status: None, last_ms: None }
+        SystemApp { port, snap, page: Page::Overview, sort: Sort::Cpu, sel: [0; 5], tabs: TabStrip::tabs(A_TABS, &labels), scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), confirm: None, dlg: None, fading: None, now: 0, grouped: false, win: None, status: None, last_ms: None }
     }
 
     /// An app over the demo machine: what a host shows before it has the core.
@@ -526,7 +529,7 @@ impl SystemApp {
 
     /// The person said yes to the question.
     pub fn run_confirmed(&mut self) {
-        self.dlg = None;
+        self.fade();
         match self.confirm.take() {
             Some(Confirm::Signal { pid, name, hard, mine }) => {
                 if !mine && !self.snap.admin {
@@ -551,7 +554,15 @@ impl SystemApp {
 
     pub fn cancel_confirm(&mut self) {
         self.confirm = None;
-        self.dlg = None;
+        self.fade();
+    }
+
+    /// The card is answered: start its exit and keep it until `view` finds it closed.
+    fn fade(&mut self) {
+        if let Some(d) = self.dlg.take() {
+            d.dismiss(self.now);
+            self.fading = Some(d);
+        }
     }
 
     fn stop_selected_run(&mut self) {
@@ -972,6 +983,7 @@ impl UiApp for SystemApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         if matches!(ev, UiEvent::Tick) {
             if let Some((pod, text)) = self.port.take_pod_busy() {
                 self.open_window(&format!("What {pod} is busy with"), &text);
@@ -1063,6 +1075,15 @@ impl UiApp for SystemApp {
         if let Some(d) = &self.dlg {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now = cx.now_ms;
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

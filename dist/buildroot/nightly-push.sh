@@ -96,6 +96,7 @@ else
   boot_test "$IMG" "root boot/root.sfs mounted" "switching root"
 fi
 step "boot test passed; nothing was sent to a device"
+[ ! -s "$OUTDIR/lean/layer-records.json" ] || echo "nightly-push: layer records for the component store: iyakki store component publish ... --layers $OUTDIR/lean/layer-records.json"
 if [ "$LAYERS" = 1 ]; then
   # record this build as the base of the next difference (layers.json + the .sfs files, hard links: lean-image.sh replaces its own folder next time)
   REC="${IYAKKI_PUSHED_DIR:-$HOME/iyakki-work/pushed-layers}/pc"

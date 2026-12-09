@@ -322,8 +322,9 @@ pub fn scan_via(route: &dyn AudioRoute, mixer: &dyn Fn(u32) -> Option<String>) -
             let builtin_speaker = t2 && kind == Kind::Analog && pcm_name.eq_ignore_ascii_case("speaker");
             // the card's Master/PCM/... drive its analog codec, never the HDMI or S/PDIF stream
             let hw_volume = if matches!(kind, Kind::Hdmi | Kind::Digital) { None } else { crate::softvol::hw_control(&ctl.volumes) };
+            let hw_stage = if hw_volume.is_some() { iyakki_core_api::soundtypes::output_stage(&ctl.volumes) } else { Vec::new() };
             let dummy = hw_volume.is_some() && hw_volume_is_dummy_via(route, card);
-            let mut o = Output { card, device, card_id: card_id.clone(), card_name: card_name.clone(), pcm_name, kind, connected: None, monitor: None, speakers: None, hdmi_no: 0, digital_off: false, builtin_speaker, hw_volume, dummy_volume: dummy };
+            let mut o = Output { card, device, card_id: card_id.clone(), card_name: card_name.clone(), pcm_name, kind, connected: None, monitor: None, speakers: None, hdmi_no: 0, digital_off: false, builtin_speaker, hw_volume, dummy_volume: dummy, hw_stage };
             match kind {
                 Kind::Hdmi => {
                     hdmi_no += 1;
@@ -1102,6 +1103,11 @@ impl Selector {
                     (Some(crate::softvol::Plan::Mix { card, .. }), Some(o)) if o.hw_volume.is_some() => Some(*card),
                     _ => None,
                 };
+                // under the software volume the card's own output controls (Master, Speaker, Headphone) stay at full, unmuted
+                sv.set_pinned(match (&plan, st.choice.output.as_ref()) {
+                    (Some(crate::softvol::Plan::Mix { .. }), Some(o)) if o.hw_volume.is_some() => o.hw_stage.clone(),
+                    _ => Vec::new(),
+                });
                 sv.set_boost(st.choice.output.as_ref().map_or(0, |o| st.prefs.boost_for(&o.card_id)));
                 sv.sync(plan.as_ref(), st.prefs.gain())
             }
@@ -2245,6 +2251,55 @@ mod tests {
         p.remember_level(&sel.current_key().unwrap());
         assert_eq!(p.levels.get("Audio:0"), Some(&45));
         assert!(p.validate().is_ok());
+    }
+
+    /// A mixer text with the named `Playback Volume` controls.
+    fn volumes_text(names: &[&str]) -> String {
+        names.iter().enumerate().map(|(i, n)| format!("numid={},iface=MIXER,name='{n} Playback Volume'\n  ; type=INTEGER,access=rw---R--,values=1,min=0,max=87,step=0\n  : values=60\n", i + 1)).collect()
+    }
+
+    fn analog_laptop(tag: &str, controls: &[&str]) -> (Tree, Selector, crate::softvol::fake::Fake) {
+        let t = tree(tag);
+        put(&t.0, "asound/cards", " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n");
+        pcm(&t.0, 0, 0, "ALC269VC Analog");
+        let text = volumes_text(controls);
+        let fake = crate::softvol::fake::Fake::default();
+        let sel = Selector::new(t.0.clone(), move |_| Some(text.clone()), || false).with_softvol(crate::softvol::Softvol::new(t.0.join("asound.conf"), fake.clone()));
+        (t, sel, fake)
+    }
+
+    #[test]
+    fn a_laptop_codec_with_master_speaker_and_headphone_gets_the_software_volume_for_everything_that_plays() {
+        let (t, sel, fake) = analog_laptop("softvol-laptop", &["Master", "PCM", "Speaker", "Headphone"]);
+        sel.set_prefs(SoundSettings { volume_pct: 40, ..Default::default() });
+        let st = sel.refresh();
+        assert_eq!(st.softvol, Some(0), "the software volume carries the IYAKKI volume");
+        let conf = std::fs::read_to_string(t.0.join("asound.conf")).unwrap();
+        assert!(conf.contains("type softvol") && conf.contains("pcm.!default {\n    type plug\n    slave.pcm \"iyakkivol\""), "default is the softvol, so the browser follows: {conf}");
+        assert!(conf.contains("pcm.iyakki {\n    type plug\n    slave.pcm \"iyakkivol\""), "{conf}");
+        let calls = fake.calls.lock().unwrap().clone();
+        assert!(calls.iter().any(|c| c == "amixer -q -c 0 sset IYAKKI 40%"), "the volume set changes the softvol control: {calls:?}");
+        for c in ["Master", "Speaker", "Headphone"] {
+            assert!(calls.iter().any(|x| *x == format!("amixer -q -c 0 sset {c} 100% unmute")), "{c} stays at full: {calls:?}");
+        }
+        // the person proved the hardware control with the tone check: the plain plug is back
+        let mut p = sel.prefs();
+        p.set_volume_mode("PCH", VolumeMode::Hardware);
+        sel.set_prefs(p);
+        let conf = std::fs::read_to_string(t.0.join("asound.conf")).unwrap();
+        assert!(!conf.contains("type softvol") && conf.contains("slave.pcm \"hw:0,0\""), "{conf}");
+        // with the browser mixer off the engine plays on `default`, which is the softvol above
+        assert!(crate::webmix::engine_env_off_for_test().is_empty());
+    }
+
+    #[test]
+    fn a_codec_whose_master_is_the_only_output_control_keeps_the_plain_hardware_plan() {
+        let (t, sel, fake) = analog_laptop("softvol-desktop", &["Master", "PCM"]);
+        sel.set_prefs(SoundSettings { volume_pct: 40, ..Default::default() });
+        let st = sel.refresh();
+        assert_eq!(st.softvol, None);
+        assert_eq!(std::fs::read_to_string(t.0.join("asound.conf")).unwrap(), crate::softvol::config_text(&crate::softvol::Plan::Hw { card: 0, device: 0 }));
+        assert!(fake.calls.lock().unwrap().is_empty());
     }
 
     #[test]

@@ -2,17 +2,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createMobileView, sentence, REFRESH_MS, MODULE_PATH } from "../mobileview.js";
+import { createMobileView, sentence, REFRESH_MS, WATCHED_MS, MODULE_PATH } from "../mobileview.js";
 
 const bytes = readFileSync(new URL("../../assets/iyakki-mobile-apps.wasm", import.meta.url));
 
 async function rig() {
-  const sent = [], frames = [], asked = [], said = [], toasts = [], timers = [];
+  const sent = [], frames = [], asked = [], said = [], toasts = [], timers = [], offs = [], allowed = [];
   const clock = { t: 1000 };
-  const v = createMobileView({ send: (o) => sent.push(o), now: () => clock.t, later: (fn, ms) => timers.push({ fn, at: clock.t + ms }), onFrame: (f) => frames.push(f), onAsked: (k) => asked.push(k), onSaid: (s) => said.push(s), toast: (m) => toasts.push(m) });
+  const v = createMobileView({ send: (o) => sent.push(o), now: () => clock.t, later: (fn, ms) => timers.push({ fn, at: clock.t + ms }), onFrame: (f) => frames.push(f), onAsked: (k) => asked.push(k), onSaid: (s) => said.push(s), toast: (m) => toasts.push(m), onOff: (o) => offs.push(o), onAllowed: () => allowed.push(1) });
   await v.load(bytes);
   const advance = (ms) => { clock.t += ms; for (const t of timers.splice(0)) (t.at <= clock.t ? t.fn() : timers.push(t)); };
-  return { v, sent, frames, asked, said, toasts, clock, advance };
+  return { v, sent, frames, asked, said, toasts, clock, advance, offs, allowed };
 }
 const idOf = (o) => /^call (\d+) /.exec(o.line)[1];
 const nameOf = (o) => /^call \d+ (\S+)/.exec(o.line)[1];
@@ -89,7 +89,7 @@ test("a refusal of the whole view is said once in words and the Remote screen is
   assert.equal(v.onMessage({ t: "port_err", code: "off", message: "x" }), true);
   assert.equal(v.onMessage({ t: "port_err", code: "off", message: "x" }), true);
   assert.equal(toasts.length, 1);
-  assert.ok(toasts[0].includes("not switched on for this device") && toasts[0].includes("mobile_view") && toasts[0].includes("Remote screen"));
+  assert.equal(toasts[0], "Mobile view is off.");
   assert.deepEqual(asked, ["remote:", "remote:"]);
   assert.ok(sentence({ code: "new_code", message: "because" }).includes("because"));
 });
@@ -111,4 +111,99 @@ test("Home on the bar asks for the Remote screen, a bad batch says why, and a dr
   advance(REFRESH_MS * 2);
   assert.equal(sent.length, n);
   assert.equal(v.isOpen, false);
+});
+
+// F-MOB-121: the live feed. The page asks the computer to tell it when something moves; the heartbeat then slows to a safety net and an event
+// refreshes at once, so a conversation line appears when it is written and the phone's radio is not woken every few seconds.
+test("a watched view asks every WATCHED_MS only, and an event asks again at once and draws what came", async () => {
+  const { v, sent, clock, advance, frames } = await rig();
+  v.setCaps(["port.calls"]);
+  v.open({ w: 360, h: 740 });
+  assert.equal(v.watch(true), true);
+  const w = sent.find((o) => nameOf(o) === "mobile.watch");
+  assert.equal(w.line.split("\t").slice(1).join(","), "on", "the call is on/off only");
+  assert.equal(v.watching, false, "not until the computer said yes");
+  v.onMessage({ t: "port_answer", text: `ok ${idOf(w)} mobile.watch\non` });
+  assert.equal(v.watching, true);
+  const first = sent.find((o) => nameOf(o) === "agents.agents");
+  clock.t += 20;
+  v.onMessage({ t: "port_answer", text: runs(idOf(first)) });
+  const count = () => sent.filter((o) => nameOf(o) === "agents.agents").length;
+  const before = count();
+  for (let i = 0; i < 5; i++) { clock.t += 100; v.input("tick " + clock.t); }
+  advance(REFRESH_MS + 100);
+  assert.equal(count(), before, "no heartbeat at the old pace while the computer tells us");
+  // the event: the held ask is sent now, and the conversation of an open agent is asked again
+  const n = frames.length;
+  assert.equal(v.onMessage({ t: "port_event", text: "ok 0 mobile.waiting\nabc\t1000\t1\ntask-1\tshop\tAdd the page\tquestion" }), true);
+  assert.equal(count(), before + 1, "asked again at once");
+  assert.ok(frames.length >= n);
+  assert.equal(v.stats().events, 1);
+  // and the safety net still runs
+  clock.t += 20;
+  v.onMessage({ t: "port_answer", text: runs(idOf(sent.filter((o) => nameOf(o) === "agents.agents").pop())) });
+  advance(WATCHED_MS + 100);
+  for (let i = 0; i < 2; i++) { clock.t += 50; v.input("tick " + clock.t); }
+  advance(WATCHED_MS + 100);
+  assert.ok(count() >= before + 2, "the safety net asks after WATCHED_MS");
+});
+
+test("a computer that does not know the watch call keeps the old heartbeat, and watching off or a dropped session ends it", async () => {
+  const { v, sent } = await rig();
+  v.setCaps(["port.calls"]);
+  v.open({ w: 360, h: 740 });
+  v.watch(true);
+  const w = sent.find((o) => nameOf(o) === "mobile.watch");
+  v.onMessage({ t: "port_answer", text: `no ${idOf(w)} mobile.watch unknown\tThis computer has no such call for a phone.` });
+  assert.equal(v.watching, false);
+  assert.equal(v.onMessage({ t: "port_event", text: "ok 0 mobile.waiting\nx\t1\t0" }), true, "an event nobody asked for is taken and harmless");
+  v.watch(true);
+  const w2 = sent.filter((o) => nameOf(o) === "mobile.watch")[1];
+  v.onMessage({ t: "port_answer", text: `ok ${idOf(w2)} mobile.watch\non` });
+  assert.equal(v.watching, true);
+  v.reset();
+  assert.equal(v.watching, false, "a dropped session watches nothing: the page asks again when it is back");
+  assert.equal(v.watch(true) && sent.filter((o) => nameOf(o) === "mobile.watch").length, 3);
+});
+
+test("the page can ask for a quiet watch (no picture) and the call carries nothing else", async () => {
+  const { v, sent } = await rig();
+  v.setCaps(["port.calls"]);
+  v.open({ w: 360, h: 740 });
+  v.watch(true, { quiet: true });
+  assert.equal(sent.find((o) => nameOf(o) === "mobile.watch").line.split("\t").slice(1).join(","), "on,quiet");
+  v.watch(false);
+  assert.equal(sent.filter((o) => nameOf(o) === "mobile.watch").pop().line.split("\t").slice(1).join(","), "off");
+});
+
+// Owner report 2026-12-07: "clicking on Mobile view, it is not switching". The page must say why in words and offer to ask the computer.
+test("when the Mobile view is off for this phone the page is told in words and can ask the computer, and the phone switches when it is allowed", async () => {
+  const { v, sent, offs, allowed, toasts } = await rig();
+  v.setCaps(["port.calls"]);
+  v.open({ w: 360, h: 740 });
+  v.onMessage({ t: "port_err", code: "off", message: "x" });
+  assert.equal(offs.length, 1);
+  assert.equal(offs[0].text, "Mobile view is off.");
+  assert.ok(offs[0].how.includes("Settings, Remote access, Connect a client, tap this phone's tile and switch on Mobile view"), "the how-to is only the tooltip");
+  assert.ok(offs[0].text.length <= 40, "one short line");
+  assert.equal(typeof offs[0].ask, "function");
+  // another refusal of the same kind does not pile up messages
+  v.onMessage({ t: "port_err", code: "off", message: "x" });
+  assert.equal(offs.length, 1);
+  assert.equal(offs[0].ask(), true);
+  const ask = sent.find((o) => nameOf(o) === "mobile.ask");
+  assert.ok(ask && ask.line.split("\t").length === 1, "the ask carries nothing: the computer knows which device this is");
+  // the computer says no: in its words; nothing switches
+  v.onMessage({ t: "port_answer", text: `no ${idOf(ask)} mobile.ask declined\tThe person at the computer said no.` });
+  assert.equal(toasts.pop(), "The person at the computer said no.");
+  assert.equal(allowed.length, 0);
+  assert.equal(offs.length, 2, "the panel shows the answer and the button works again");
+  assert.equal(offs[1].text, "The person at the computer said no.");
+  // asked again and allowed: the page is told once, and the refusal is forgotten so a new one is said again
+  offs[0].ask();
+  const ask2 = sent.filter((o) => nameOf(o) === "mobile.ask")[1];
+  v.onMessage({ t: "port_answer", text: `ok ${idOf(ask2)} mobile.ask\nallowed` });
+  assert.equal(allowed.length, 1);
+  v.onMessage({ t: "port_err", code: "off", message: "x" });
+  assert.equal(offs.length, 3, "said again after it was switched on and off again");
 });

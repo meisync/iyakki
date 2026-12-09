@@ -103,7 +103,7 @@ pub fn menu_name(card: &str) -> String {
 #[allow(dead_code)]
 pub fn header(ink: Ink, c: &mut dyn Canvas, x: f32, y: f32, w: f32, add: u32, logs: u32, logs_label: &str) -> f32 {
     let size = ink.m.size(TypeRole::Label);
-    let h = ink.m.min_target().max(size * 2.0);
+    let h = ink.m.control_h().max(size * 2.0);
     let pad = 2.0 * ink.m.gap(Space::Xl);
     let aw = (c.measure(size, "+ Add", TextStyle::Bold) + pad).min(w / 2.0);
     let lw = (c.measure(size, logs_label, TextStyle::Bold) + pad).min(w / 2.0);
@@ -139,7 +139,7 @@ fn lay(ink: Ink, c: &mut dyn Canvas, x: f32, y: f32, w: f32, s: &CardSpec, draw:
     let m = ink.m;
     let pad = m.gap(Space::Md);
     let gap = m.gap(Space::Sm);
-    let mt = m.min_target();
+    let mt = m.control_h();
     let (ix, iw) = (x + pad, (w - 2.0 * pad).max(0.0));
     let top = y + pad;
     let lsize = m.size(TypeRole::Label);

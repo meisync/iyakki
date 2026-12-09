@@ -20,7 +20,7 @@ state-*.txt, *.png, command outputs, verdict.txt.
 
 Safety rules built in (docs/DEVELOPER-MODE.md, standing owner rules):
   * `dev state` is read before every key press; Esc and q are refused on Home.
-  * text is typed only when the state says `focused: a text field`.
+  * text is typed only when the state says `focused: a text field` or `focused: a text field (NAME)`.
   * every setting a recipe changes is recorded in settings-touched.log and restored.
   * a recipe stops with NEEDS-HUMAN when the device shows the sign-in screen.
   * nothing here reboots, installs, deletes, or switches on any network exposure.
@@ -33,7 +33,7 @@ BIN = os.environ.get("IYAKKI_BIN", os.path.join(REPO, "target/release/iyakki"))
 DEVARGS = os.environ.get("IYAKKI_DEV_ARGS", "").split()
 DEVICE = ""   # set by --device NAME: every `iyakki dev` call gets --device NAME, evidence goes to <date>/<NAME>/<ID>/
 ROOT = os.path.expanduser(os.environ.get("HWTEST_OUT", "~/iyakki-work/hwtest"))
-DAY = datetime.date.today().isoformat()
+DAY = os.environ.get("HWTEST_DAY") or datetime.date.today().isoformat()
 
 
 class Verdict(Exception):
@@ -41,6 +41,15 @@ class Verdict(Exception):
         super().__init__(reason)
         self.kind, self.reason = kind, reason
 
+
+_TEXT_FOCUS = re.compile(r"^focused: a text field(?: \((.*)\))?\s*$", re.M)
+def has_text_focus(st):
+    """True when the dump says `focused: a text field` or `focused: a text field (NAME)` (a password field and a bare label do not count)."""
+    return _TEXT_FOCUS.search(st) is not None
+def text_focus_name(st):
+    """The field's name from `focused: a text field (NAME)`, '' when the dump gives none."""
+    m = _TEXT_FOCUS.search(st)
+    return (m.group(1) or "") if m else ""
 
 def fail(r): raise Verdict("FAIL", r)
 def human(r): raise Verdict("NEEDS-HUMAN", r)
@@ -132,7 +141,10 @@ class Ctx:
         m = re.search(r"^app: (.*)$", st, re.M); return m.group(1) if m else ""
 
     def page(self, st):
-        m = re.search(r"^page: (.*)$", st, re.M); return m.group(1) if m else ""
+        m = re.search(r"^page: (.*)$", st, re.M)
+        if m: return m.group(1)
+        m = re.search(r"Collapse the list\n\s*\d+,\d+\s+(.*)$", st, re.M)  # Settings pages since the UI split: the title is the text line after the Collapse bar
+        return m.group(1).strip() if m else ""
 
     def buttons(self, st):
         return [re.sub(r"^\s*\d+,\d+\s+\d+x\d+\s+", "", l) for l in st.split("\nbuttons", 1)[-1].splitlines()[1:]]
@@ -158,7 +170,7 @@ class Ctx:
 
     def type(self, text, wait=0.8):
         st = self.state()
-        if "focused: a text field" not in st:
+        if not has_text_focus(st):
             fail("refused to type: the screen has no focused text field")
         dev("input", "text", text); self.log("TYPED %r" % text); time.sleep(wait)
         return self.state()
@@ -195,6 +207,9 @@ class Ctx:
             return opened(self.click(label, wait=2))
         for g in groups or [b[len("group "):] for b in self.buttons(st) if b.startswith("group ")]:
             st = self.click("group " + g, must=False)
+            for _ in range(3):   # the group strip slides to the chosen group; the state read right after the click can still show the old one
+                if not st or label in self.buttons(st): break
+                time.sleep(1.2); st = self.state()
             if st and label in self.buttons(st):
                 return opened(self.click(label, wait=2))
         fail("tile %r not found in any launcher group" % label)
@@ -203,10 +218,38 @@ class Ctx:
         """Open Settings and jump to a page with the search box (typed only after focus is proven)."""
         self.home()
         self.click("IYAKKI menu"); self.click("Settings", wait=2)
-        st = self.click("field")
-        if "focused: a text field" not in st:
-            fail("settings search did not take focus")
-        st = self.type(query, wait=1.2)
+        st = self.click("Search" if "Search" in self.buttons(self.state()) else "field")  # the page-list search box is a button named Search since the UI split
+        # The Settings search box (a button named Search since the UI split) is typed into, yet `dev state` still says
+        # `focused: (nothing)` for it (KI-5600); the Search page-list entry is a plain search field, never a password field.
+        if has_text_focus(st):   # KI-5600 fixed: the build reports the focus of an SDK field
+            st = self.type(query, wait=1.2)
+        else:
+            if self.app(st) != "Settings" or "Search" not in self.buttons(st):
+                fail("settings search did not take focus")
+            dev("input", "text", query); self.log("TYPED %r (Settings search box; focus line not reported)" % query); time.sleep(1.2); st = self.state()
+        if re.search(r"^\s*\d+,\d+\s+\d+ of \d+ pages?$", st, re.M):   # the results list is on screen (an older shell opens the page itself)
+            # the box filters the page list (headings are 20 px high, pages 24): open the best matching page
+            tl = []
+            body = st.split("\nbuttons", 1)[0].splitlines()
+            clear_y = next((int(m.group(2)) for m in (re.match(r"^\s*(\d+),(\d+)\s+Clear$", l) for l in body) if m), None)   # the typed query sits on the Clear button's line
+            for l in body:
+                m = re.match(r"^\s*(\d+),(\d+)\s+(.*)$", l)
+                if m and int(m.group(1)) < 120 and int(m.group(2)) > 100 and m.group(3) not in ("Search", "Clear") and not (clear_y is not None and abs(int(m.group(2)) - clear_y) <= 12) and not re.match(r"^\d+ of \d+ pages?$", m.group(3)):
+                    tl.append((int(m.group(1)), m.group(3)))
+            xmin = min([x for x, _ in tl], default=0)
+            rows = [t for x, t in tl if x > xmin + 10]  # headings sit at the left edge, the page entries are indented
+            pick = next((r for r in rows if query.lower() in r.lower()), rows[0] if rows else None)
+            if pick:
+                def open_pick():
+                    # `click LABEL` refuses a label two buttons answer to (the page 'Keyboard' and the on-screen 'keyboard' button of a touch machine, matched without case):
+                    # then press the result row at its centre, found in the button list of the state just read (a pointer press, not a finger)
+                    rc, out = dev("input", "click", pick)
+                    if rc != 0 and "match" in out:
+                        m = next((m for m in (re.match(r"^\s*(\d+),(\d+)\s+(\d+)x(\d+)\s+(.*)$", l) for l in st.split("\nbuttons", 1)[-1].splitlines()) if m and m[5].strip() == pick and int(m[1]) < 400), None)
+                        if m: dev("input", "tap", int(m[1]) + int(m[3]) // 2, int(m[2]) + int(m[4]) // 2); self.log("PRESSED the result row %r at its centre (the label was ambiguous)" % pick)
+                open_pick(); self.log("OPENED page %r from the search results" % pick); time.sleep(1.5); st = self.state()
+                if "Choose a page on the left." in st:   # the click was not taken yet (slow machine): once more, then give the page time to draw
+                    open_pick(); self.log("OPENED page %r again (the list was still on screen)" % pick); time.sleep(3); st = self.state()
         self.page_seen = self.page(st)
         return st
 

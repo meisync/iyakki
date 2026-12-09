@@ -37,6 +37,11 @@ pub trait ScreenFacts: Send + Sync {
     fn connectors(&self) -> Vec<Connector> {
         Vec::new()
     }
+    /// The size of the screen the person looks at (F-SDK-5601): the preferred mode of the first connected connector that has one. `None` without a
+    /// connected display or a readable mode.
+    fn screen_size(&self) -> Option<(u32, u32)> {
+        self.connectors().iter().filter(|c| c.connected).find_map(|c| c.modes.first().copied())
+    }
     /// [`signature_of`] the connectors.
     fn signature(&self) -> String {
         signature_of(&self.connectors())
@@ -72,5 +77,22 @@ mod tests {
         assert_eq!(signature_of(&[c("eDP-1", true, &[(2560, 1600), (1280, 800)]), c("HDMI-A-1", false, &[(1920, 1080)]), c("DP-1", true, &[])]), "eDP-1:2560x1600,DP-1:?");
         let n = NoScreenFacts;
         assert!(n.connectors().is_empty() && n.signature().is_empty() && n.fb_signature("/dev/fb0").is_none() && n.card_with(1).is_none());
+    }
+
+    /// F-SDK-5601 (red first: `screen_size` did not exist). The size of the screen the person looks at: the preferred mode of the first connected
+    /// connector that has one; none without a connected display.
+    #[test]
+    fn the_screen_size_is_the_preferred_mode_of_the_first_connected_connector_with_a_mode() {
+        struct F(Vec<Connector>);
+        impl ScreenFacts for F {
+            fn connectors(&self) -> Vec<Connector> {
+                self.0.clone()
+            }
+        }
+        let c = |n: &str, up: bool, m: &[(u32, u32)]| Connector { name: n.into(), connected: up, enabled: None, modes: m.to_vec() };
+        assert_eq!(NoScreenFacts.screen_size(), None);
+        assert_eq!(F(vec![c("HDMI-A-1", false, &[(1920, 1080)])]).screen_size(), None, "unplugged");
+        assert_eq!(F(vec![c("DP-1", true, &[])]).screen_size(), None, "no mode");
+        assert_eq!(F(vec![c("HDMI-A-1", false, &[(1920, 1080)]), c("DP-1", true, &[]), c("eDP-1", true, &[(2560, 1600), (1280, 800)])]).screen_size(), Some((2560, 1600)));
     }
 }

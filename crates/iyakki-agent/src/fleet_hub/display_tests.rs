@@ -28,6 +28,10 @@ fn watch(h: &Arc<Hub>, lines: &Arc<Mutex<Vec<String>>>) {
 }
 
 fn rig(tag: &str) -> Rig {
+    rig_sized(tag, 160, 96)
+}
+
+fn rig_sized(tag: &str, sw: u32, sh: u32) -> Rig {
     let (host, master) = (hub(&format!("{tag}h")), hub(&format!("{tag}m")));
     let host_addr = up(&host, 1);
     up(&master, 2);
@@ -44,7 +48,7 @@ fn rig(tag: &str) -> Rig {
     let lines = Arc::new(Mutex::new(vec![]));
     watch(&host, &lines);
     watch(&master, &lines);
-    let screen = Arc::new(FakeScreen::new(160, 96));
+    let screen = Arc::new(FakeScreen::new(sw, sh));
     host.display_attach(screen.clone(), screen.clone());
     Rig { host, master, screen, fid, host_addr, lines, clock }
 }
@@ -545,4 +549,64 @@ fn a_sign_out_on_the_master_ends_the_view_so_the_next_person_never_finds_it() {
     eventually("the host is told and ends its side", || r.host.display_active().is_none());
     assert!(said(&r, "display.view.stop host=alpha reason=back"));
     assert!(!r.master.display_end_for_session(), "nothing to end the second time");
+}
+
+/// KI-5994 (F-FLEET-20): the real flow. The master shows, waits while the person at the host reads the card (longer than the link timeout), the host
+/// approves, and only the poll thread of the lease (what the Machines tile starts) goes on: no second `display_show` by hand. The whole picture of a
+/// full-size screen must reach the master.
+#[test]
+fn the_picture_of_a_full_size_screen_arrives_by_the_lease_thread_after_a_slow_approval() {
+    let r = rig_sized("ki5994", 1280, 800);
+    r.host.display_host_set(true).unwrap();
+    assert_eq!(r.master.display_show(&r.fid, "alpha").unwrap(), LinkState::Waiting);
+    r.master.display_lease(30, std::time::Duration::from_millis(5));
+    // the person reads the card for longer than the link timeout, then allows
+    r.clock.fetch_add(20, Ordering::SeqCst);
+    let id = r.host.display_requests()[0].id.clone();
+    r.host.display_approve(&id).unwrap();
+    eventually("the whole full-size picture is on the master", || r.master.display_picture().is_some_and(|p| p.rgba == r.screen.picture()));
+    assert_eq!(r.master.display_state(), Some(LinkState::Live));
+}
+
+/// KI-5996 (F-FLEET-22): the master showed the first host, then the second, and asks for the first again. The first one approved it once and keeps the
+/// approval, so it opens at once (no second card), the pane shows it, and the second one's view is ended on its own screen.
+#[test]
+fn showing_the_first_host_again_after_the_second_opens_it_at_once_and_ends_the_second_view() {
+    let r = rig("ki5996");
+    let third = hub("ki5996c");
+    up(&third, 3);
+    let c_fid = pair(&r.host, &third, &r.host_addr, "charlie");
+    assert_eq!(c_fid, r.fid, "the same pair group");
+    // the master pairs with the second host through the first one's group: it learns the second one's address by the heartbeat
+    for _ in 0..3 {
+        r.host.heartbeat_tick(&FixedSource(super::super::tests::hb(1)));
+        third.heartbeat_tick(&FixedSource(super::super::tests::hb(3)));
+        r.master.heartbeat_tick(&FixedSource(super::super::tests::hb(2)));
+    }
+    third.set_clock({
+        let c = r.clock.clone();
+        Arc::new(move || c.load(Ordering::SeqCst))
+    });
+    let screen_c = Arc::new(FakeScreen::new(160, 96));
+    third.display_attach(screen_c.clone(), screen_c.clone());
+    third.display_host_set(true).unwrap();
+    r.host.display_host_set(true).unwrap();
+    // alpha: asks, is approved on its own screen, opens
+    assert_eq!(r.master.display_show(&r.fid, "alpha").unwrap(), LinkState::Waiting);
+    let id = r.host.display_requests()[0].id.clone();
+    r.host.display_approve(&id).unwrap();
+    assert_eq!(r.master.display_show(&r.fid, "alpha").unwrap(), LinkState::Live);
+    // charlie next: the first view is left, the second asks
+    assert_eq!(r.master.display_show(&r.fid, "charlie").unwrap(), LinkState::Waiting);
+    let id = third.display_requests()[0].id.clone();
+    third.display_approve(&id).unwrap();
+    assert_eq!(r.master.display_show(&r.fid, "charlie").unwrap(), LinkState::Live);
+    assert_eq!(r.master.display_shown_member().map(|m| m == third.my_id()), Some(true));
+    // alpha again
+    assert_eq!(r.master.display_show(&r.fid, "alpha").unwrap(), LinkState::Live, "alpha keeps its approval: no second card");
+    assert_eq!(r.master.display_shown_member(), Some(r.host.my_id()));
+    assert!(r.host.display_requests().is_empty(), "no second card on alpha");
+    settle_picture(&r);
+    assert_eq!(r.master.display_picture().unwrap().rgba, r.screen.picture(), "alpha's screen, not charlie's");
+    eventually("charlie's view ended on charlie's screen", || third.display_active().is_none());
 }

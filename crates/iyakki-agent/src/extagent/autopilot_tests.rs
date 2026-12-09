@@ -100,6 +100,7 @@ impl World {
                 on_usage: Arc::new(move |_, _, i, o| u2.lock().unwrap().push((i, o))),
                 no_tools: false,
                 hands_off: None,
+                boxes: Default::default(),
                 claude_folder: None,
             })
         })

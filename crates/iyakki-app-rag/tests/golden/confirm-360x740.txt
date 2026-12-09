@@ -24,6 +24,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 2000 button Behind%20the%20dialog
 rrect 8 306.1 344 127.8 10 0c0e13ff
+outline 8 306.1 344 127.8 10 1 3a3f4eff
 text 20 318.1 20 eaedf4ff bold Delete%20this%20document%3F
 clip 20 351.1 320 37.8
 text 20 351.1 14 acb2c2ff regular Delete%20%E2%80%9CNotes%20on%20the%20deploy%E2%80%9D%20from%20your

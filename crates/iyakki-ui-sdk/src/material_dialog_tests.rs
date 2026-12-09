@@ -410,3 +410,30 @@ fn the_content_fades_in_over_the_last_half_of_the_entry_and_out_over_the_first_h
     d.tick(5400);
     assert!(d.is_closed(&m));
 }
+
+#[test]
+fn a_card_that_is_only_finishing_its_exit_draws_the_same_and_takes_no_tap() {
+    let m = m_with(&Look::default());
+    let mut d = Dialog::ask(B, "Save?", "Text", "Save", false);
+    d.tick(1000);
+    d.tick(1400);
+    d.dismiss(2000);
+    d.tick(2050);
+    assert!(d.is_closing() && !d.is_closed(&m));
+    let draw_exit = |closing: bool| {
+        let mut c = ListCanvas::new(800.0, 480.0);
+        let th = th();
+        if closing {
+            d.draw_closing(&mut c, &th, &m, Rect::new(0.0, 0.0, 800.0, 480.0));
+        } else {
+            d.draw(&mut c, &th, &m, Rect::new(0.0, 0.0, 800.0, 480.0));
+        }
+        c.finish()
+    };
+    let (plain, exit) = (draw_exit(false), draw_exit(true));
+    assert!(!hits(&plain).is_empty(), "the ordinary draw still registers the scrim and the buttons");
+    assert!(hits(&exit).is_empty(), "the exit registers no hit: the page under it takes taps again");
+    let shapes = |dl: &DisplayList| dl.ops.iter().filter(|o| !matches!(o, Op::Hit(..))).count();
+    assert_eq!(shapes(&plain), shapes(&exit), "the exit looks the same");
+    assert_eq!(exit.texts(), plain.texts());
+}

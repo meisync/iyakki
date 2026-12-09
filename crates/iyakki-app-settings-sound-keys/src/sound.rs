@@ -80,10 +80,12 @@ impl SoundPanel {
             let modes: Vec<String> = VOLUME_MODES.iter().map(|m| (*m).to_string()).collect();
             adv.push(Spec::choices(&format!("volmode:{}", c.card_id), &format!("Volume control: {}", c.label), &format!("Now using {}. Automatic picks by itself; Hardware and Software are for a card that does not follow the rule.", c.using), modes, c.mode.min(VOLUME_MODES.len() - 1)));
         }
+        // one honest word on the way the volume is applied: the card's own control, or IYAKKI's software volume in front of everything
+        let how = if i.controls.iter().any(|c| c.using.contains("hardware")) { "by the card" } else { "in software" };
         let mut sections = vec![
             Section::new("Output and volume", vec![
                 Spec::choices("output", "Sound output", "Automatic follows what is connected.", outs, out_at),
-                Spec::slider("volume", "IYAKKI volume", "The one master volume: the volume keys and the Devices popover change it too.", 0, 100, 5, "%", i64::from(i.volume_pct)),
+                Spec::slider("volume", "IYAKKI volume", &format!("The one master volume, also for web pages in the Browser: applied {how}. The volume keys and the Devices popover change it too."), 0, 100, 5, "%", i64::from(i.volume_pct)),
                 Spec::switch("muted", "Mute", "Silences IYAKKI's sound.", i.muted),
             ]),
             Section::new("Microphone", vec![Spec::choices("mic", "Microphone", "Also for web pages in the Browser.", mics, mic_at)]),

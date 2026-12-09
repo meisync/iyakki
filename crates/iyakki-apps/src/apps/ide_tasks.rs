@@ -133,7 +133,7 @@ fn task_mode_effect(m: iyakki_shared::livemode::Mode) -> &'static str {
     match m {
         iyakki_shared::livemode::Mode::Autopilot => "it keeps working through its plan",
         iyakki_shared::livemode::Mode::Auto => "it finishes the current step and pauses (Resume works the plan again); a waiting card it would run is approved now",
-        iyakki_shared::livemode::Mode::Ask => "it finishes the current step and pauses (Resume works the plan again); until then risky calls ask",
+        iyakki_shared::livemode::Mode::Ask | iyakki_shared::livemode::Mode::AcceptEdits | iyakki_shared::livemode::Mode::Plan => "it finishes the current step and pauses (Resume works the plan again); until then risky calls ask",
         iyakki_shared::livemode::Mode::HandsOff => "it finishes the current step and pauses (Resume works the plan again); until then it answers the cards the workspace has set aside",
     }
 }
@@ -760,7 +760,7 @@ impl TasksView {
             let color = match mode {
                 iyakki_shared::livemode::Mode::Autopilot => OK,
                 iyakki_shared::livemode::Mode::Auto => AMBER,
-                iyakki_shared::livemode::Mode::Ask => MUTED,
+                iyakki_shared::livemode::Mode::Ask | iyakki_shared::livemode::Mode::AcceptEdits | iyakki_shared::livemode::Mode::Plan => MUTED,
                 iyakki_shared::livemode::Mode::HandsOff => OK,
             };
             let tip = format!("Approvals of this task: {label} (a cycles). {}", iyakki_shared::livemode::DURING_RUN);

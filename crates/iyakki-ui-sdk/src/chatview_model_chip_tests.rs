@@ -178,3 +178,43 @@ fn the_model_name_goes_back_once_the_error_is_gone() {
     let l = draw_at(&mut v, 800.0, 480.0);
     assert!(control(&l, "Model: default").is_some(), "{:?}", names(&l));
 }
+
+// ---- D-CHAT-PICK-1 (lane chatpick, 2026-12-07): one short label on the chip, the long words once in a toast ------------------------------------------
+
+fn long_choice() -> Choice {
+    Choice { id: "long/kilo".into(), label: "Try without a key \u{b7} Kilo AI Gateway \u{b7} free, limited, 200 of 200 requests left this hour".into(), provider: KEYLESS_GROUP.into(), name: "Kilo AI Gateway".into(), ..Default::default() }
+}
+
+#[test]
+fn the_short_label_is_provider_and_model_never_the_limits() {
+    assert_eq!(ChatView::short_model(&long_choice()), "Kilo AI Gateway", "the keyless service is named by its own name");
+    let c = Choice { id: "a".into(), label: "Claude \u{b7} Sonnet \u{b7} 200k \u{b7} $3".into(), provider: "Claude".into(), name: "Sonnet".into(), ..Default::default() };
+    assert_eq!(ChatView::short_model(&c), "Claude \u{b7} Sonnet");
+    let plain = Choice { id: "b".into(), label: "A \u{b7} B \u{b7} C \u{b7} D".into(), ..Default::default() };
+    assert_eq!(ChatView::short_model(&plain), "A \u{b7} B", "an untyped label gives its first two parts");
+    let one = Choice { id: "c".into(), label: "Scripted model".into(), ..Default::default() };
+    assert_eq!(ChatView::short_model(&one), "Scripted model");
+}
+
+#[test]
+fn a_model_that_changes_by_itself_is_one_toast_and_the_first_sight_says_nothing() {
+    let (mut v, handle) = view();
+    handle.borrow_mut().extra_models.push(long_choice());
+    v.open();
+    for _ in 0..3 {
+        v.tick();
+    }
+    assert!(v.toasts().is_empty(), "opening says nothing: {:?}", v.toasts());
+    v.choose(true, "long/kilo");
+    v.tick();
+    let said: Vec<String> = v.toasts().into_iter().filter(|t| t.contains("requests left")).collect();
+    assert_eq!(said.len(), 1, "{:?}", v.toasts());
+    // the toast is drawn on the first screen too (the transcript is empty), over the view, inside it
+    let l = draw_at(&mut v, 360.0, 740.0);
+    assert!(l.texts().iter().any(|t| t.contains("requests left")), "{:?}", l.texts());
+    for _ in 0..20 {
+        draw_at(&mut v, 360.0, 740.0);
+        v.tick();
+    }
+    assert!(v.toasts().iter().filter(|t| t.contains("requests left")).count() <= 1, "not once per frame");
+}

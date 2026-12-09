@@ -93,6 +93,23 @@ impl PendingTools {
                 return Ok(format!("Job {} is already over: {}. Read it with job_tail; nothing to wait for.", j.id, j.state.label()));
             }
             self.ledger.register(Ticket { source: Source::Job, key: j.id.clone(), label: j.label.clone(), workspace: ws, started_ms: j.started_ms, deadline_ms: Self::deadline(args), on_done, check_cwd: j.cwd.clone(), ..Ticket::default() })
+        } else if let Some(id) = args.get("work_id").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+            let read = self.feed.work.as_ref().ok_or("work items cannot be followed here: this place has no work ledger")?;
+            match read(id) {
+                crate::pending::WorkEnd::Gone => return Err(format!("`{id}` is not in your work ledger: give the id the digest or the board shows")),
+                crate::pending::WorkEnd::Running => {}
+                over @ (crate::pending::WorkEnd::Ok(_) | crate::pending::WorkEnd::Failed(_) | crate::pending::WorkEnd::Stopped(_)) => {
+                    let (how, line) = match over {
+                        crate::pending::WorkEnd::Ok(l) => ("finished", l),
+                        crate::pending::WorkEnd::Failed(l) => ("failed", l),
+                        crate::pending::WorkEnd::Stopped(l) => ("stopped", l),
+                        _ => unreachable!(),
+                    };
+                    return Ok(format!("Work item {id} is already over: {how}. {line} Nothing to wait for."));
+                }
+            }
+            let label = if label_arg.is_empty() { format!("work item {id}") } else { label_arg };
+            self.ledger.register(Ticket { source: Source::Work, key: id.to_string(), label, workspace: ws, deadline_ms: Self::deadline(args), on_done, ..Ticket::default() })
         } else if let Some(p) = args.get("file").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
             let path = crate::scope::resolve(&self.cwd, p)?;
             crate::scope::check_read(&self.policy, &self.feed.user, &path)?;
@@ -127,7 +144,7 @@ impl PendingTools {
             let label = if label_arg.is_empty() { format!("wait for {}", probe.describe()) } else { label_arg };
             self.ledger.register(Ticket { source: Source::Probe, label, workspace: ws, deadline_ms: Self::deadline(args), on_done, probe: Some(probe), ..Ticket::default() })
         } else {
-            return Err("give one of `job_id` (a running job), `file` (a path that must appear) `port` (a local port that must accept connections) or `url` (a local http address that must answer)".into());
+            return Err("give one of `job_id` (a running job), `work_id` (a work item), `file` (a path that must appear) `port` (a local port that must accept connections) or `url` (a local http address that must answer)".into());
         };
         self.note("pending.register", &format!("{} {}", t.id, t.source.label()));
         let block = args.get("block_seconds").and_then(Value::as_u64).unwrap_or(0).min(MAX_BLOCK_SECS);
@@ -173,8 +190,8 @@ impl Tools for PendingTools {
         let obj = |props: Value, req: &[&str]| json!({"type": "object", "properties": props, "required": req});
         v.push(spec(
             "wait_for",
-            "Register something to wait for and get woken when it ends: a running job (`job_id`), a file that must appear (`file`), a port on this machine that must accept connections (`port`), or an http address on this machine that must answer (`url`, optional `status`). Returns at once; end your turn saying \"Waiting for: ...\" and IYAKKI starts a new turn for you with the result. Never write \"I'll report back\" without a ticket. `on_done`: one line, what you will do when it lands. `timeout_seconds` (default 3600, at most 21600). `block_seconds` (at most 60) blocks and returns the first pending work that ended: only for agents that cannot be woken.",
-            obj(json!({"job_id": {"type": "string"}, "file": {"type": "string"}, "port": {"type": "integer"}, "url": {"type": "string"}, "status": {"type": "integer"}, "host": {"type": "string"}, "label": {"type": "string"}, "on_done": {"type": "string"}, "timeout_seconds": {"type": "integer"}, "block_seconds": {"type": "integer"}}), &[]),
+            "Register something to wait for and get woken when it ends: a running job (`job_id`), a work item of the person's background or fleet work (`work_id`, from the digest or the board), a file that must appear (`file`), a port on this machine that must accept connections (`port`), or an http address on this machine that must answer (`url`, optional `status`). Returns at once; end your turn saying \"Waiting for: ...\" and IYAKKI starts a new turn for you with the result. Never write \"I'll report back\" without a ticket. `on_done`: one line, what you will do when it lands. `timeout_seconds` (default 3600, at most 21600). `block_seconds` (at most 60) blocks and returns the first pending work that ended: only for agents that cannot be woken.",
+            obj(json!({"job_id": {"type": "string"}, "work_id": {"type": "string"}, "file": {"type": "string"}, "port": {"type": "integer"}, "url": {"type": "string"}, "status": {"type": "integer"}, "host": {"type": "string"}, "label": {"type": "string"}, "on_done": {"type": "string"}, "timeout_seconds": {"type": "integer"}, "block_seconds": {"type": "integer"}}), &[]),
             Risk::Safe,
             false,
         ));
@@ -219,6 +236,8 @@ impl Tools for PendingTools {
                     }
                 } else if t.source == Source::Task {
                     extra = " The task itself keeps running: stop it in the Agents strip.".into();
+                } else if t.source == Source::Work {
+                    extra = " The work item itself keeps going: stop it from the board.".into();
                 }
                 self.note("pending.cancel", &id);
                 Ok(format!("Stopped waiting for {} ({}).{extra}", t.id, t.label))
@@ -261,7 +280,7 @@ impl Tools for PendingTools {
 
     fn describe(&self, name: &str, args: &Value) -> String {
         match name {
-            "wait_for" => format!("wait for {}", ["job_id", "file", "port", "url"].iter().find_map(|k| args.get(*k).map(|v| v.to_string().trim_matches('"').to_string())).unwrap_or_default()),
+            "wait_for" => format!("wait for {}", ["job_id", "work_id", "file", "port", "url"].iter().find_map(|k| args.get(*k).map(|v| v.to_string().trim_matches('"').to_string())).unwrap_or_default()),
             "pending_list" => "list pending work".into(),
             "pending_cancel" => format!("stop waiting for {}", args.get("id").and_then(Value::as_str).unwrap_or("?")),
             "pending_check" => format!("attach a check to {}: `{}`", args.get("id").and_then(Value::as_str).unwrap_or("?"), args.get("command").and_then(Value::as_str).unwrap_or("").chars().take(160).collect::<String>()),

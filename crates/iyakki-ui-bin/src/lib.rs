@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+pub mod kmsglog;
 #[cfg(feature = "socket-shell")]
 pub mod bootscreen;
 #[cfg(feature = "socket-shell")]

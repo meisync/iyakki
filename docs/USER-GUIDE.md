@@ -101,7 +101,7 @@ when there is room (`Sat 17 Oct`). Point at it for the full date, the time zone 
 zone (type to search the list), `u` back to the machine's own zone, `n` network time on or off, `c` another time server, `y`
 ask the server now, `b` set the clock to the network time even if that moves it back by more than 5 seconds, `a` **Detect
 automatically** on or off and `d` detect now. Detect automatically is off until you switch it on, because it asks an internet
-service (ipapi.co, then worldtimeapi.org) which time zone this network's **public IP address** is in; nothing else is sent.
+service (ipapi.co, then worldtimeapi.org and others) which time zone this network's **public IP address** is in; nothing else is sent.
 While it is on the zone is looked up again after sign-in and every 6 hours (10 minutes after a failure) and only a real zone
 this machine knows is applied; the page shows the last answer or why it failed. Choosing a zone with `z` makes it fixed and
 switches detection off. The zone list comes from the image's zone files (tzdata, public domain, is part of the images); a

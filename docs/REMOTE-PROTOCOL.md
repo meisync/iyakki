@@ -25,6 +25,7 @@ in WebSocket **text** frames unless said otherwise. A page message the server do
 | `t` | fields | meaning |
 |---|---|---|
 | `size` | `w`, `h` | window size (clamped to 640x400 .. 3840x2160) |
+| `class` | `class`, `w`, `h` | the client's size class (`compact`, `medium` or `expanded`) with its window (F-MOB-13): the session is sized inside that class (compact 320..599 wide, medium 600..899, expanded as `size`), so a phone gets the UI SDK's compact class; an unknown class or a missing size is ignored |
 | `move` `down` `right` `up` | `x`, `y` | mouse, in canvas pixels |
 | `wheel` | `d` | scroll steps (-20..20) |
 | `key` | `key`, `ctrl`, `shift` | a key press |
@@ -111,6 +112,7 @@ Tile in the body: `x y` (u16, in the scaled picture), `w h` (u8), type (u8), the
 | 2 palette | colours-1 (u8), the colours (RGB), then rows of indexes at 1, 2, 4 or 8 bits each (rows start on a byte) |
 | 3 PNG | u32 length and a PNG (only for pages that cannot inflate) |
 | 4 YC | lossy: luma plane `w x h`, then two chroma planes at half size (green-minus-average, red-minus-blue, centred on 128), each as filtered rows; the luma and chroma are quantised, so they deflate well |
+| 5 copy | `picture.copy` only (client session, KI-5480): source x, y (two u16); the tile's pixels are a copy of that rectangle of the picture the client already holds (rows copied in the order that keeps overlapping rows whole: a source below goes top to bottom, above bottom to top); the instance sends it only to a client that offered the capability `picture.copy` in `hello`, finds scrolls per tile column (`iyakki_link::scrollcopy`) and never copies from a lossy tile. The same capability lets a tile be cut to the rows that changed. See docs/development/CLIENT-RENDER-MEASURE-2026-12-07.md |
 
 A tile is coded by what is in it, cheaply: one colour is solid; up to 64 colours is a palette (text, icons, flat user interface);
 more is raw filtered, and only above 192 colours (a photograph, video, a smooth wallpaper) may it be coded lossily.

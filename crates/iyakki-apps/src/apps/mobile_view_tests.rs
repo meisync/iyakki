@@ -2,7 +2,7 @@
 //! core as the signed-in person; what they do not allow never does. Written before `mobile_view.rs`.
 use super::*;
 use iyakki_agent::work_ledger::forget_user;
-use iyakki_mobile_apps::wire::{agents_read, spaces_read, subtasks_read, templates_read, Answer};
+use iyakki_mobile_apps::wire::{digest_read, agents_read, spaces_read, subtasks_read, templates_read, Answer};
 
 fn ask(work: Arc<dyn iyakki_agent_api::WorkApi>, user: &str, scopes: &str, line: &str, audit: &mut Vec<String>) -> Answer {
     Answer::parse(&port_call_over(work, user, scopes, line, &mut |a, d| audit.push(format!("{a} {d}")))).unwrap()
@@ -65,4 +65,27 @@ fn a_phones_calls_reach_the_real_core_as_the_person_and_only_as_far_as_the_devic
     assert!(text.contains(&format!("mobile.call.refused agents.cancel {run} lacks work.control")) && text.contains(&format!("mobile.call agents.cancel {run} ")), "{text}");
     assert!(!text.contains("PRIVATE GOAL") && !text.contains("write the docs"), "{text}");
     forget_user(cx.data_dir(), &user);
+}
+
+/// F-MOB-14 (red first: the call did not exist). The digest of the background work reaches the phone through the REAL work facet: counts of the signed-in
+/// person only (a queued task is counted, its goal never travels), under the read scope, and another person's phone on the same computer sees none of it.
+#[test]
+fn the_phones_work_digest_counts_the_persons_background_work_from_the_real_facet_and_never_carries_a_goal() {
+    std::env::set_var("IYAKKI_NO_HOST_HOME", "1"); // flaky-ok: the same constant every test sets, never removed
+    let cx = crate::apps::tests::cx_with_admin_store("mobile-view-digest");
+    let user = cx.session.user.clone();
+    let root = iyakki_agent::testdir::outside_project("iyakki-mv-ws", "digest");
+    std::fs::write(root.join("FEATURES.md"), "# Feature board\n").unwrap();
+    let root = std::fs::canonicalize(&root).unwrap();
+    let m = cx.tasks_facet().open_for(&user, &root, &root.join("FEATURES.md")).unwrap();
+    m.spawn(iyakki_shared::tasks::NewTask { title: "write the docs".into(), goal: "PRIVATE GOAL".into(), ..Default::default() }).unwrap();
+    let work = || crate::agent().host_probe().work(cx.data_dir());
+    let mut audit: Vec<String> = Vec::new();
+    assert_eq!(ask(work(), &user, "", "call 1 mobile.work_digest", &mut audit).result.unwrap_err().0, "scope");
+    let text = port_call(&cx, &user, "work.read", "call 2 mobile.work_digest", &mut |a, d| audit.push(format!("{a} {d}")));
+    let line = digest_read(&Answer::parse(&text).unwrap().result.unwrap());
+    assert!(line.running + line.queued + line.waiting >= 1, "the task is counted: {line:?}");
+    assert!(!text.contains("PRIVATE GOAL") && !text.contains("write the docs"), "{text}");
+    let other = digest_read(&ask(work(), "mv-other", "work.read", "call 3 mobile.work_digest", &mut audit).result.unwrap());
+    assert_eq!((other.running, other.queued, other.waiting, other.blocked), (0, 0, 0, 0), "another person's phone sees none of it");
 }

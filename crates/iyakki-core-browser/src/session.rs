@@ -43,7 +43,7 @@ struct Sess {
     matches: Vec<(usize, usize, usize)>,
     scroll: f32,
     generation: u64,
-    prompts: Vec<(Prompt, String)>,
+    prompts: Vec<(Prompt, String, usize)>,
     next_prompt: u64,
 }
 
@@ -116,12 +116,12 @@ impl Sess {
         self.generation += 1;
     }
 
-    fn raise(&mut self, kind: PromptKind, origin: String, text: String, url: String) {
+    fn raise(&mut self, kind: PromptKind, origin: String, text: String, url: String, size: usize) {
         if self.prompts.len() >= MAX_PROMPTS {
             return;
         }
         self.next_prompt += 1;
-        self.prompts.push((Prompt { id: self.next_prompt, kind, origin, text }, url));
+        self.prompts.push((Prompt { id: self.next_prompt, kind, origin, text }, url, size));
     }
 
     fn state(&self) -> PageState {
@@ -231,11 +231,11 @@ impl LocalBrowserSessions {
                     }
                     g.set_page(shown, doc);
                 }
-                Ok(Loaded::Unsupported { url, content_type, bytes, info }) => {
+                Ok(Loaded::Unsupported { url, content_type, bytes, info, .. }) => {
                     let name = url.path.rsplit('/').find(|s| !s.is_empty()).unwrap_or("the file").chars().take(80).collect::<String>();
                     let said = if info.is_empty() { format!("{name} is a file ({content_type}, {}), not a page.", human(bytes)) } else { format!("{name} is a file ({info}), not a page.") };
                     g.banner = Some(said);
-                    g.raise(PromptKind::Download, url.host.clone(), format!("Save {name} ({}) to your downloads?", human(bytes)), url.to_string());
+                    g.raise(PromptKind::Download, url.host.clone(), format!("Save {name} ({}) to your downloads?", human(bytes)), url.to_string(), bytes);
                 }
                 Err(e) => g.error = Some(e),
             }
@@ -551,24 +551,47 @@ impl BrowserSessions for LocalBrowserSessions {
     }
 
     fn prompts(&self, user: &str, app: &str, id: SessionId) -> Vec<Prompt> {
-        self.get(user, app, id).map(|s| lk(&s).prompts.iter().map(|(p, _)| p.clone()).collect()).unwrap_or_default()
+        self.get(user, app, id).map(|s| lk(&s).prompts.iter().map(|(p, _, _)| p.clone()).collect()).unwrap_or_default()
+    }
+
+    fn waiting_prompts(&self, user: &str) -> Vec<iyakki_core_api::browsersession::WaitingPrompt> {
+        let all: Vec<(u64, Arc<Mutex<Sess>>)> = lk(&self.sessions).iter().map(|(k, v)| (*k, v.clone())).collect();
+        let mut out: Vec<iyakki_core_api::browsersession::WaitingPrompt> = Vec::new();
+        for (id, s) in all {
+            let g = lk(&s);
+            if g.user == user {
+                out.extend(g.prompts.iter().map(|(p, _, _)| iyakki_core_api::browsersession::WaitingPrompt { app: g.app.clone(), session: SessionId(id), prompt: p.clone() }));
+            }
+        }
+        out.sort_by_key(|w| (w.session.0, w.prompt.id));
+        out
     }
 
     fn answer_prompt(&self, user: &str, app: &str, id: SessionId, prompt: u64, allow: bool) -> BrowserResult<()> {
         let sess = self.get(user, app, id)?;
-        let (p, url) = {
+        let (p, url, size) = {
             let mut g = lk(&sess);
-            let at = g.prompts.iter().position(|(p, _)| p.id == prompt).ok_or(BrowserError::Invalid("no such question".into()))?;
+            let at = g.prompts.iter().position(|(p, _, _)| p.id == prompt).ok_or(BrowserError::Invalid("no such question".into()))?;
             g.prompts.remove(at)
         };
         let said = match (p.kind, allow) {
             (PromptKind::Download, true) => {
-                let r = self.host.save_download(user, app, &url);
-                self.host.audit(user, app, "browser.embed.download", &format!("{} {}", p.origin, if r.is_ok() { "saved" } else { "failed" }));
-                Some(match r {
-                    Ok(m) => m,
-                    Err(e) => e,
-                })
+                // F-SDK-9997b: the save is the core's own fetch and can be long: the answer returns at once, the view says "Saving <file>" and the
+                // worker puts the result in its place (and the audit line) when it is over
+                let name = Url::parse(&url).map(|u| crate::download::file_name_of(&u)).unwrap_or_else(|_| "the file".into());
+                let (host, sess2, user2, app2) = (self.host.clone(), sess.clone(), user.to_string(), app.to_string());
+                let origin = p.origin.clone();
+                std::thread::spawn(move || {
+                    let r = host.save_download(&user2, &app2, &url);
+                    host.audit(&user2, &app2, "browser.embed.download", &format!("{origin} {} {size} bytes", if r.is_ok() { "saved" } else { "failed" }));
+                    let mut g = lk(&sess2);
+                    g.banner = Some(match r {
+                        Ok(m) => m,
+                        Err(e) => e,
+                    });
+                    g.bump();
+                });
+                Some(format!("Saving {name} ..."))
             }
             (PromptKind::Download, false) => {
                 self.host.audit(user, app, "browser.embed.download", &format!("{} declined", p.origin));

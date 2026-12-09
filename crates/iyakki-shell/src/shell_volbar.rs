@@ -58,6 +58,8 @@ pub enum Extra {
     Settings,
     Speaker,
     Home,
+    /// The host switch (D-HOSTSWITCH-1): a chip with the name of the computer in front of the person and a list of the pair group's computers.
+    Hosts,
 }
 
 /// Where one of them was drawn in the last frame, on which display and how big that display is.
@@ -136,6 +138,8 @@ pub(super) enum BarButton {
     Network,
     /// The Look's `apps` item: back to the tiles, like the Home icon (D-LAUNCH-25).
     Apps,
+    /// The host switch (D-HOSTSWITCH-1): on the home screen only the icon (the name is in the list).
+    Hosts,
     /// The Gemini voice assistant's microphone (EXPERIMENTAL, F-GEMVOICE-08): starts or ends a session; only while the assistant is on.
     GemVoice,
 }
@@ -285,6 +289,9 @@ impl Shell {
         if !self.cloud.hides_app(PApp::Settings) {
             v.push(BarButton::Settings);
         }
+        if self.hosts_visible() {
+            v.push(BarButton::Hosts);
+        }
         reorder_for_look(v, &self.look.topbar.items)
     }
 
@@ -320,7 +327,7 @@ impl Shell {
             Extra::Mic => slots.mic,
             Extra::Speaker => slots.speaker,
             Extra::Settings => slots.settings,
-            Extra::Network | Extra::Home => None,
+            Extra::Network | Extra::Home | Extra::Hosts => None,
         };
         self.bar_icon_rect(slot).map(|r| (r, self.size))
     }
@@ -350,6 +357,9 @@ impl Shell {
             return Vec::new();
         }
         let mut v = Vec::new();
+        if self.hosts_visible() {
+            v.push(Extra::Hosts);
+        }
         if glyph != iyakki_shared::voiceassist::MicGlyph::Off {
             v.push(Extra::Mic);
         }
@@ -380,6 +390,7 @@ impl Shell {
         let mut out = Vec::new();
         let mut x = right;
         for e in wanted.iter().rev() {
+            let d = self.extra_width(*e, d);
             if x - d < if *e == Extra::Home { home_floor } else { limit } {
                 break;
             }
@@ -391,12 +402,22 @@ impl Shell {
         out
     }
 
+    /// The width of an icon `e` in a bar where an icon is `d` wide: the host switch is wider (an icon and the computer's name).
+    pub(super) fn extra_width(&self, e: Extra, d: f32) -> f32 {
+        if e == Extra::Hosts {
+            self.hosts_chip_width(d)
+        } else {
+            d
+        }
+    }
+
     /// Draw one shared icon in `r` and register its click; remembers where it stands for the events and the tooltips.
     pub(super) fn draw_extra(&mut self, g: &mut Gfx, e: Extra, r: R, s: f32, accent: [u8; 4], icon_px: f32) {
         let size = (g.width(), g.height());
         self.vol.rects.push(Placed { disp: self.panes_drawing_display(), extra: e, rect: r, size });
         let hot = g.hovered(r);
         match e {
+            Extra::Hosts => self.draw_hosts_chip(g, r, s, accent, false),
             Extra::Home => {
                 crate::fx::chrome_button(g, r, s, hot, accent);
                 g.icon(Icon::Home, r.x + r.w / 2.0, r.y + r.h / 2.0, icon_px, MUTED);
@@ -531,7 +552,7 @@ impl Shell {
         self.vol.open
     }
 
-    fn vol_close(&mut self) {
+    pub(super) fn vol_close(&mut self) {
         if self.vol.open || self.vol.press.is_some() {
             mark_stale!(self);
         }
@@ -630,7 +651,7 @@ impl Shell {
 
     /// Pointer and key events for the speaker; true when taken.
     pub(super) fn vol_event(&mut self, ev: &Event) -> bool {
-        if self.session.is_none() || self.panes.compact {
+        if self.session.is_none() || self.panes.compact || self.wid_add_open() {
             return false;
         }
         let Some((icon, (w, h))) = self.extra_entry(Extra::Speaker) else { return false };
@@ -814,6 +835,10 @@ impl Shell {
         let (w, h) = (g.width(), g.height());
         let me = self.panes_drawing_display();
         let placed: Vec<Placed> = self.vol.rects.iter().filter(|p| p.disp == me).copied().collect();
+        // the host switch's list hangs from the top right of the display the switch was opened on
+        if me == self.panes_active_display() {
+            self.draw_hosts_pop(g, w, h, s);
+        }
         for p in placed {
             let icon = p.rect;
             match p.extra {
@@ -891,6 +916,7 @@ impl Shell {
                         draw_clock_tip(g, w, h, s, icon, &[("My IYAKKI".to_string(), false), (tip.to_string(), false)]);
                     }
                 }
+                Extra::Hosts => {}
                 Extra::Network => {
                     if g.hovered(icon) && !self.devpop.is_network_panel() {
                         draw_clock_tip(g, w, h, s, icon, &[("Network".to_string(), false), ("Connections and where to change them".to_string(), false)]);

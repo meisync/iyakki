@@ -78,6 +78,11 @@ pub enum LayoutKey {
     NextDisplay,
     /// Ctrl+Alt+0: open the layout picker.
     Picker,
+    /// Ctrl+Alt+S (F-FLEET-33): open the Machines tile from anywhere (with a computer shown, the chord is that tile's own: it opens the list).
+    Machines,
+    /// Ctrl+Alt+Home (F-FLEET-21, KI-5995): back to this computer from the computer the Machines tile shows. The shell cannot hand the app the chord as keys
+    /// (its key type has no Alt with Home), so it takes the chord itself and tells the tile.
+    MachinesBack,
     /// Ctrl+Alt+Super+1 to 9: jump to desktop view N.
     View(u8),
     /// Previous or next desktop view. `mac` is the Mac-style key (Control+Command+Left/Right); otherwise the browser-style

@@ -88,6 +88,14 @@ pub trait TimePort: AreaPort {
     fn set_zone_auto(&self, on: bool) -> Result<(), String>;
     /// Look the zone up now; the words of what happened.
     fn detect_zone(&self) -> Result<String, String>;
+    /// A lookup is running now (the page shows "Looking up..." and the button waits).
+    fn detecting(&self) -> bool;
+    /// How the lookup that ended came out, once: `Ok((zone, source))` or `Err(the one short line)`.
+    fn detect_result(&self) -> Option<Result<(String, String), String>>;
+    /// Every zone the machine knows with its UTC offset now (`("Europe/Berlin", "UTC+01:00")`), for the zone list.
+    fn zone_choices(&self) -> Vec<(String, String)>;
+    /// The zone in use (empty: the machine's own).
+    fn zone_current(&self) -> String;
     fn set_ntp_off(&self, off: bool) -> Result<(), String>;
     fn valid_server(&self, server: &str) -> bool;
     fn set_server(&self, server: &str) -> Result<(), String>;
@@ -109,6 +117,8 @@ struct TimeInner {
     answer: Option<Result<String, String>>,
     syncs: Vec<bool>,
     detects: usize,
+    detecting: bool,
+    detected: Option<Result<(String, String), String>>,
 }
 
 #[derive(Clone)]
@@ -123,7 +133,7 @@ pub struct MemTime {
 
 impl MemTime {
     pub fn new(admin: bool) -> MemTime {
-        MemTime { inner: Arc::new(Mutex::new(TimeInner { zone: "Europe/Berlin".into(), auto: false, no_ntp: false, server: String::new(), face: (false, false), asking: None, answer: None, syncs: Vec::new(), detects: 0 })), audit: Default::default(), refuse: Default::default(), sync_says: Arc::new(Mutex::new(Ok("The clock was set from time.fake.test.".into()))), window: false, admin }
+        MemTime { inner: Arc::new(Mutex::new(TimeInner { zone: "Europe/Berlin".into(), auto: false, no_ntp: false, server: String::new(), face: (false, false), asking: None, answer: None, syncs: Vec::new(), detects: 0, detecting: false, detected: None })), audit: Default::default(), refuse: Default::default(), sync_says: Arc::new(Mutex::new(Ok("The clock was set from time.fake.test.".into()))), window: false, admin }
     }
     pub fn windowed(admin: bool) -> MemTime {
         MemTime { window: true, ..MemTime::new(admin) }
@@ -136,6 +146,17 @@ impl MemTime {
     }
     pub fn detects(&self) -> usize {
         lock(&self.inner).detects
+    }
+    /// The lookup ends with this answer (the fake keeps it running until this is called).
+    pub fn finish_detect(&self, r: Result<(String, String), String>) {
+        let mut i = lock(&self.inner);
+        if i.detecting {
+            i.detecting = false;
+            if let Ok((z, _)) = &r {
+                i.zone = z.clone();
+            }
+            i.detected = Some(r);
+        }
     }
     /// The question ends (the fake keeps it running until this is called).
     pub fn finish_sync(&self) {
@@ -204,9 +225,31 @@ impl TimePort for MemTime {
     fn detect_zone(&self) -> Result<String, String> {
         refused(&self.refuse)?;
         let mut i = lock(&self.inner);
+        if i.detecting {
+            return Ok("A lookup is already running.".into());
+        }
         i.detects += 1;
-        i.zone = "Europe/Paris".into();
-        Ok("Time zone detected: Europe/Paris (from the fake service).".into())
+        i.detecting = true;
+        Ok("Looking up the time zone...".into())
+    }
+    fn detecting(&self) -> bool {
+        lock(&self.inner).detecting
+    }
+    fn detect_result(&self) -> Option<Result<(String, String), String>> {
+        lock(&self.inner).detected.take()
+    }
+    fn zone_choices(&self) -> Vec<(String, String)> {
+        let off = |n: &str| match n {
+            "Africa/Cairo" => "UTC+02:00",
+            "America/New_York" => "UTC-05:00",
+            "Asia/Tokyo" => "UTC+09:00",
+            "Europe/Berlin" | "Europe/Paris" => "UTC+01:00",
+            _ => "UTC+00:00",
+        };
+        self.zone_names().into_iter().map(|n| { let o = off(&n).to_string(); (n, o) }).collect()
+    }
+    fn zone_current(&self) -> String {
+        lock(&self.inner).zone.clone()
     }
     fn set_ntp_off(&self, off: bool) -> Result<(), String> {
         refused(&self.refuse)?;
@@ -1229,3 +1272,4 @@ impl OverviewPort for MemOverview {
 }
 
 pub use super::hostport::{HostNamePort, MemHostName};
+pub use super::secport::{MemSecurity, PqRow, SecurityPort};

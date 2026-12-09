@@ -424,3 +424,120 @@ fn a_ctrl_digit_is_a_vendor_chip_in_the_agents_model_chooser() {
     h.event(&UiEvent::KeyMod(UiKey::Char('1'), Mods::CTRL));
     assert!(has_text(&h.record(), "Big"), "Ctrl+1 is All again");
 }
+
+// F-SDK-9958 (tests first): chat tools for agent accounts. Three new tools ask first; an optional `account` (default `default`) narrows the status and the login tools and names the account of
+// `agents_set`; every change is audited by names, and a secret is never in a sentence.
+
+#[test]
+fn the_account_tools_are_declared_and_the_changing_ones_ask() {
+    let (_m, h) = page(true);
+    let t = h.app.p.tool_specs();
+    for name in ["agents_account_add", "agents_account_remove", "agents_default_set"] {
+        assert!(t.iter().any(|x| x.name == name && x.ask), "{name} asks first");
+    }
+    for name in ["agents_status", "agents_set", "agents_login_status", "agents_login_move"] {
+        let spec = t.iter().find(|x| x.name == name).unwrap();
+        assert!(spec.schema.contains("\"account\""), "{name} takes an optional account: {}", spec.schema);
+        assert!(!spec.schema.contains("\"required\":[\"account\""), "{name}: the account is optional");
+    }
+}
+
+#[test]
+fn an_account_is_added_listed_made_the_default_and_removed_by_chat_and_each_step_is_audited_by_names() {
+    let (m, mut h) = page(true);
+    assert!(h.app.p.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"Bad Name"}"#).is_err(), "the label rule");
+    assert!(h.app.p.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"default"}"#).is_err(), "default is the first account");
+    assert!(h.app.p.run_tool("agents_account_add", r#"{"kind":"nobody","label":"work"}"#).is_err(), "only a known kind");
+    assert!(m.audited().is_empty(), "a refusal is not audited as done");
+    h.app.p.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"work"}"#).unwrap();
+    assert!(h.app.p.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"work"}"#).is_err(), "twice");
+    let all = h.app.p.run_tool("agents_status", "{}").unwrap();
+    assert!(all.contains("Claude Code") && all.matches("Claude Code").count() >= 2, "both accounts are listed: {all}");
+    let only = h.app.p.run_tool("agents_status", r#"{"account":"work"}"#).unwrap();
+    assert!(only.contains("work") && !only.contains("GitHub Copilot"), "{only}");
+    assert!(h.app.p.run_tool("agents_status", r#"{"account":"nobody"}"#).unwrap().contains("No account"), "an account that is not there says so");
+    h.app.p.run_tool("agents_default_set", r#"{"id":"claude-code@work"}"#).unwrap();
+    assert!(m.row("claude-code@work").unwrap().default);
+    assert!(h.app.p.run_tool("agents_default_set", r#"{"id":"claude-code@nobody"}"#).is_err());
+    assert!(h.app.p.run_tool("agents_account_remove", r#"{"id":"claude-code"}"#).is_err(), "the default account stays");
+    h.app.p.run_tool("agents_account_remove", r#"{"id":"claude-code@work"}"#).unwrap();
+    assert!(m.row("claude-code@work").is_none());
+    let a = m.audited();
+    for (action, detail) in [("agents.account.add", "claude-code work"), ("agents.default", "claude-code@work"), ("agents.account.remove", "claude-code@work")] {
+        assert!(a.contains(&(action.to_string(), detail.to_string())), "{action}: {a:?}");
+    }
+}
+
+#[test]
+fn the_login_tools_take_an_account_and_say_where_another_accounts_login_is_kept_without_a_secret() {
+    let (m, mut h) = page(true);
+    h.app.p.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"work"}"#).unwrap();
+    let said = h.app.p.run_tool("agents_login_status", r#"{"account":"work"}"#).unwrap();
+    assert!(said.contains("work") && said.contains("cloud/agents/claude-code/work") && !said.contains("plain file"), "{said}");
+    assert!(h.app.p.run_tool("agents_login_status", r#"{"account":"nobody"}"#).unwrap().contains("No account"));
+    // a plain-file login belongs to the default account only
+    let e = h.app.p.run_tool("agents_login_move", r#"{"agent":"claude-code","account":"work"}"#).unwrap_err();
+    assert!(e.contains("default account"), "{e}");
+    assert!(m.moved().is_empty());
+    h.app.p.run_tool("agents_login_move", r#"{"agent":"claude-code","account":"default"}"#).unwrap();
+    assert_eq!(m.moved(), vec!["claude-code".to_string()]);
+}
+
+#[test]
+fn agents_set_changes_one_setting_of_the_named_account_only_and_is_audited() {
+    let (m, mut h) = page(true);
+    h.app.p.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"work"}"#).unwrap();
+    h.app.p.run_tool("agents_set", r#"{"agent":"claude-code","account":"work","setting":"auto","value":"on"}"#).unwrap();
+    assert!(m.row("claude-code@work").unwrap().auto);
+    assert!(!m.row("claude-code").unwrap().auto, "the default account is untouched");
+    h.app.p.run_tool("agents_set", r#"{"agent":"claude-code","setting":"model","value":"big"}"#).unwrap();
+    assert_eq!(m.row("claude-code").unwrap().model, "big");
+    assert!(h.app.p.run_tool("agents_set", r#"{"agent":"claude-code","account":"nobody","setting":"auto","value":"on"}"#).is_err());
+    assert!(h.app.p.run_tool("agents_set", r#"{"agent":"claude-code","setting":"coffee","value":"on"}"#).is_err());
+    let a = m.audited();
+    assert!(a.contains(&("agents.set".to_string(), "claude-code@work auto on".to_string())), "{a:?}");
+}
+
+// F-SDK-9957 (tests first): the chat tool that does what the Open button does.
+
+#[test]
+fn the_open_tool_hands_the_shell_a_chat_with_a_ready_account_and_refuses_the_rest_in_words() {
+    use iyakki_settings_panel::Open;
+    let (m, mut h) = page(true);
+    let spec = h.app.p.tool_specs().into_iter().find(|x| x.name == "agents_account_open").expect("the tool is declared");
+    assert!(spec.ask, "every tool that is not a status or a list asks first (the page rule)");
+    let said = h.app.p.run_tool("agents_account_open", r#"{"id":"claude-code"}"#).unwrap();
+    assert!(said.contains("Claude Code"), "{said}");
+    assert_eq!(h.app.p.take_open(), Some(Open::App("chat".into(), "account:claude-code".into())));
+    assert!(h.app.p.run_tool("agents_account_open", r#"{"id":"claude-code@nobody"}"#).is_err(), "an account that is not there");
+    assert!(h.app.p.run_tool("agents_account_open", r#"{"id":"github-copilot"}"#).is_err(), "an agent that is not installed");
+    m.signed_out("claude-code");
+    let e = h.app.p.run_tool("agents_account_open", r#"{"id":"claude-code"}"#).unwrap_err();
+    assert!(e.contains("Sign in"), "{e}");
+    assert!(h.app.p.take_open().is_none(), "a refusal opens nothing");
+}
+
+// F-SDK-9944 (tests first): the mirror repository of the Copilot cloud route has a row on the page (it was only the two chat tools).
+
+#[test]
+fn the_page_has_a_row_for_the_mirror_repository_and_a_button_that_sets_it_after_a_form_and_audits_it() {
+    let (m, mut h) = page(true);
+    let l = h.record();
+    assert!(has_text(&l, "Copilot cloud route") && has_text(&l, "No mirror repository is set"), "{:?}", l.texts());
+    tap(&mut h, "Set mirror repository");
+    assert!(has_text(&h.record(), "Mirror repository"), "the form opens");
+    fill(&mut h, &[F::T("not-a-repo")]);
+    assert!(h.app.p.modal_open(), "a bad name keeps the form open and says why");
+    assert_eq!(h.app.p.status().map(|s| s.0), Some(false));
+    for _ in 0..10 {
+        press(&mut h, UiKey::Backspace);
+    }
+    fill(&mut h, &[F::T("meisync/mirror")]);
+    assert!(!h.app.p.modal_open());
+    assert!(has_text(&h.record(), "meisync/mirror"), "the row names the repository now");
+    assert!(m.audited().iter().any(|(a, d)| a == "agents.mirror" && d == "set"), "{:?}", m.audited());
+    assert!(!m.audited().iter().any(|(_, d)| d.contains("meisync")), "the audit line names no repository");
+    tap(&mut h, "Clear mirror repository");
+    assert!(has_text(&h.record(), "No mirror repository is set"));
+    assert!(m.audited().iter().any(|(a, d)| a == "agents.mirror" && d == "cleared"));
+}

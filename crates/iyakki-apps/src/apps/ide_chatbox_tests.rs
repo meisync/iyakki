@@ -57,7 +57,7 @@ fn the_chat_input_send_and_footer_controls_are_inside_the_ide_and_clear_of_each_
     for (w, h) in SIZES {
         let (_wd, app, g, area, s) = ready(&format!("cb-in-{w}"), w, h);
         let (field, send) = (find(&g, "message field").expect("the message field"), find(&g, "Send").expect("Send"));
-        let ctl: Vec<(&str, R)> = ["Model ▾", "Agent: on", "Approvals"].iter().map(|l| (*l, find(&g, l).unwrap_or_else(|| panic!("{l} at {w}x{h}")))).collect();
+        let ctl: Vec<(&str, R)> = ["Model ▾", "Agent: on", "Strategy"].iter().map(|l| (*l, find(&g, l).unwrap_or_else(|| panic!("{l} at {w}x{h}")))).collect();
         let _ = &app;
         let status_h = super::super::ide_chrome::cur().status_h * s;
         let usable = R::new(area.x, area.y, area.w, area.h - status_h);

@@ -3,6 +3,7 @@ grad 0 0 1280 720 16181fff 0b0c11ff
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 600 button Behind%20the%20dialog
 rrect 360 186.875 560 346.25 10 0c0e13ff
+outline 360 186.875 560 346.25 10 1 3a3f4eff
 text 372 198.875 20 eaedf4ff bold Check%20this%20before%20anything%20is%20changed
 clip 372 231.875 536 256.25
 text 372 231.875 13 acb2c2ff regular sdb%20%28Acme%20Stick%2C%208.0%20GB%2C%20serial%20SER12345%29

@@ -58,6 +58,9 @@ impl AgentsPort for Shared {
     fn cancel(&mut self, id: &str) -> Result<String, WorkError> {
         self.0.borrow_mut().cancel(id)
     }
+    fn hand_on_model(&mut self, id: &str, model: &str, ok: bool) -> Result<(bool, String), WorkError> {
+        self.0.borrow_mut().hand_on_model(id, model, ok)
+    }
     fn search_talk(&mut self, q: &str) -> Result<Vec<TalkHit>, WorkError> {
         self.0.borrow_mut().search_talk(q)
     }
@@ -713,4 +716,48 @@ fn a_new_saved_start_is_typed_on_the_screen_and_kept_by_the_core_and_an_unfit_on
             }
         }
     }
+}
+
+// F-IDE-151: a stopped run is handed to another model from the open agent: a name is typed, the question comes, Yes does it, No keeps everything.
+#[test]
+fn a_stopped_run_is_handed_to_another_model_after_a_name_and_a_question_and_a_working_run_has_no_such_button() {
+    let (mut v, mem) = view();
+    press(&mut v, "Working 1");
+    press(&mut v, "site · Build the docs");
+    assert!(find(&draw(&mut v), "Other model").is_none(), "a run that works is paused first");
+    press(&mut v, "Pause");
+    assert!(find(&draw(&mut v), "Other model").is_some(), "a paused run offers it");
+    press(&mut v, "Other model");
+    let l = draw(&mut v);
+    assert!(says(&l, "Which model should take this run?") && find(&l, "Hand on").is_some() && find(&l, "Send").is_none(), "{:?}", texts(&l));
+    // nothing typed: Hand on does nothing
+    press(&mut v, "Hand on");
+    assert!(!says(&draw(&mut v), "Hand site"), "an empty name asks nothing");
+    v.text("model-new");
+    press(&mut v, "Hand on");
+    let l = draw(&mut v);
+    assert!(says(&l, "Hand site · Build the docs to model-new?") && says(&l, "conversation does not"), "{:?}", texts(&l));
+    assert_eq!(mem.borrow().log, ["pause task-1"], "the question changed nothing");
+    // No keeps everything
+    press(&mut v, "No");
+    assert_eq!(mem.borrow().log, ["pause task-1"]);
+    assert!(find(&draw(&mut v), "Other model").is_some());
+    // again, with the yes
+    press(&mut v, "Other model");
+    v.text("model-new");
+    press(&mut v, "Hand on");
+    press(&mut v, "Yes");
+    assert_eq!(mem.borrow().log.last().unwrap(), "hand_on_model task-1 model-new");
+    let l = draw(&mut v);
+    assert!(says(&l, "starts again") || says(&l, "model-new"), "{:?}", texts(&l));
+    assert!(!says(&l, "Which model should take this run?"), "the entry closed");
+    // Esc leaves the entry without asking anything
+    let (mut v, mem) = view();
+    press(&mut v, "Failed 1");
+    press(&mut v, "infra · Rotate keys");
+    press(&mut v, "Other model");
+    v.text("x");
+    assert!(v.key(UiKey::Esc));
+    assert_eq!(v.mode(), Mode::Agent("task-5".into()));
+    assert!(!says(&draw(&mut v), "Which model should take this run?") && mem.borrow().log.is_empty());
 }

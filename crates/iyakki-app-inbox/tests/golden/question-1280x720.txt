@@ -43,6 +43,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 2200 button Behind%20the%20dialog
 rrect 445 240.15 390 239.7 10 0c0e13ff
+outline 445 240.15 390 239.7 10 1 3a3f4eff
 text 457 252.15 20 eaedf4ff bold May%20the%20assistant%20look%20at
 text 457 279.15 20 eaedf4ff bold bank.example%3F
 clip 457 312.15 366 56.699997

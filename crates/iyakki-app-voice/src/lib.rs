@@ -1236,6 +1236,7 @@ impl UiApp for VoiceApp {
             return;
         }
         if let Some(page) = self.rec.as_mut() {
+            page.now_ms = cx.now_ms;
             page.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
             return;
         }

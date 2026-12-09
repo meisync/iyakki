@@ -8,12 +8,15 @@ use serde_json::json;
 use crate::apps::chat_port::ChatPort;
 
 
-pub const TOOLS: [&str; 19] = ["display_skin", "display_skin_set", "display_wallpaper_picture_set", "display_type", "display_type_set", "display_themes", "display_theme_set", "display_wallpaper", "display_wallpaper_set", "display_fonts", "display_font_set", "display_board", "display_board_set", "display_look", "display_look_set", "display_dock", "display_dock_set", "display_sdk_apps", "display_sdk_apps_set"];
+pub const TOOLS: [&str; 20] = ["display_skin", "display_skin_set", "display_screen_size", "display_wallpaper_picture_set", "display_type", "display_type_set", "display_themes", "display_theme_set", "display_wallpaper", "display_wallpaper_set", "display_fonts", "display_font_set", "display_board", "display_board_set", "display_look", "display_look_set", "display_dock", "display_dock_set", "display_sdk_apps", "display_sdk_apps_set"];
 
-pub const PROMPT_RULE: &str = "\nDESKTOP THEMES: display_themes lists the built-in themes (dark, light, high-contrast), the theme files the person or an administrator put in the themes folder (a file that cannot be read is listed with the reason) and which one is chosen; display_theme_set chooses one and asks the person first. The choice applies the next time they sign in. DESKTOP WALLPAPER: display_wallpaper lists the wallpapers (theme, daylight, dusk, meadow, slate) and which one is chosen; display_wallpaper_set chooses one and asks the person first; it applies the next time they sign in (Settings, Display changes it at once with w). To use a picture you made or fetched, put it in the person's own folders as png or jpg and call display_wallpaper_picture_set with its path (a card names the file); never tell the person to copy files by hand and never offer image models that list_models did not return. TYPE: display_type shows the line height (tight, normal, loose), the letter spacing (normal, wide, wider) and tabular figures (on or off) and display_type_set changes any of them and asks the person first; it applies at once in apps made with the UI SDK. DESKTOP FONTS: display_fonts lists the bundled fonts (DejaVu and Liberation, each with its licence) for the text and for code and which are chosen; display_font_set chooses the text font and/or the code font and asks the person first; it applies the next time they sign in (Settings, Appearance changes it at once with f and p). The text size stays as the person chose it. WIDGET BOARD (the home screen's machine page): display_board lists the widgets on it in order with their width and the ones that can be added (attention, approvals, vitals, runs, tokens, network, apps); display_board_set changes it with op add, remove, move (to position), size (half or full) or reset and asks the person first; it shows within a moment. DESKTOP LOOK: display_look lists the Looks (Default, Compact, Classic and the person's files), the one chosen and its parts (icon shape, style and size, launcher layout, dock and its pinned apps, top bar items); display_look_set chooses a Look by its key and/or changes parts of it by their Look-file keys (icon_style, icon_shape, icon_size, launcher, columns, density, dock, dock_items, topbar_items, ...) and asks the person first. The bell, the needs-you sign, Settings, the account and power always stay on the top bar. Accessibility settings overrule a Look. SKIN FILE: display_skin says whether the person keeps a skin file (the CSS-like text of a skin and a theme, one file per person) and whether it reads; display_skin_set keeps a text as that file, refusing it with every problem and its line when it is not understood, or takes the file away when the text is empty, and always asks the person first; it applies within a moment, and High contrast overrules it. DOCK: display_dock lists the apps pinned to the dock in order and the apps that can be pinned (JSON); display_dock_set pins, unpins or moves one app and asks the person first. SDK VERSIONS (experimental): EDIT, CLI, CALENDAR, RUNS (the small Runs screen; the full one has no switch), CHAT, REMOTE (Remote files) and SCAN (Net scan) each have a version written on the UI SDK next to the usual screen; display_sdk_apps says which the person chose (the usual screen is the default) and display_sdk_apps_set switches one (app edit, cli, calendar, runs, chat, remote or scan, enabled true or false) and asks the person first; it applies the next time the app is opened.";
+pub const PROMPT_RULE: &str = "\nDESKTOP THEMES: display_themes lists the built-in themes (dark, light, high-contrast), the theme files the person or an administrator put in the themes folder (a file that cannot be read is listed with the reason) and which one is chosen; display_theme_set chooses one and asks the person first. The choice applies the next time they sign in. DESKTOP WALLPAPER: display_wallpaper lists the wallpapers (theme, daylight, dusk, meadow, slate) and which one is chosen; display_wallpaper_set chooses one and asks the person first; it applies the next time they sign in (Settings, Display changes it at once with w). To use a picture you made or fetched, put it in the person's own folders as png or jpg and call display_wallpaper_picture_set with its path (a card names the file); display_screen_size says the screen's real size, and a drawing is made at that size (the picture tool uses it when you give no width); never tell the person to copy files by hand and never offer image models that list_models did not return. TYPE: display_type shows the line height (tight, normal, loose), the letter spacing (normal, wide, wider) and tabular figures (on or off) and display_type_set changes any of them and asks the person first; it applies at once in apps made with the UI SDK. DESKTOP FONTS: display_fonts lists the bundled fonts (DejaVu and Liberation, each with its licence) for the text and for code and which are chosen; display_font_set chooses the text font and/or the code font and asks the person first; it applies the next time they sign in (Settings, Appearance changes it at once with f and p). The text size stays as the person chose it. WIDGET BOARD (the home screen's machine page): display_board lists the widgets on it in order with their width and the ones that can be added (attention, approvals, vitals, runs, tokens, network, apps); display_board_set changes it with op add, remove, move (to position), size (half or full) or reset and asks the person first; it shows within a moment. DESKTOP LOOK: display_look lists the Looks (Default, Compact, Classic and the person's files), the one chosen and its parts (icon shape, style and size, launcher layout, dock and its pinned apps, top bar items); display_look_set chooses a Look by its key and/or changes parts of it by their Look-file keys (icon_style, icon_shape, icon_size, launcher, columns, density, dock, dock_items, topbar_items, ...) and asks the person first. The bell, the needs-you sign, Settings, the account and power always stay on the top bar. Accessibility settings overrule a Look. SKIN FILE: display_skin says whether the person keeps a skin file (the CSS-like text of a skin and a theme, one file per person) and whether it reads; display_skin_set keeps a text as that file, refusing it with every problem and its line when it is not understood, or takes the file away when the text is empty, and always asks the person first; it applies within a moment, and High contrast overrules it. DOCK: display_dock lists the apps pinned to the dock in order and the apps that can be pinned (JSON); display_dock_set pins, unpins or moves one app and asks the person first. SDK VERSIONS (experimental): EDIT, CLI, CALENDAR, RUNS (the small Runs screen; the full one has no switch), CHAT, REMOTE (Remote files) and SCAN (Net scan) each have a version written on the UI SDK next to the usual screen; display_sdk_apps says which the person chose (the usual screen is the default) and display_sdk_apps_set switches one (app edit, cli, calendar, runs, chat, remote or scan, enabled true or false) and asks the person first; it applies the next time the app is opened.";
 
 /// F-SDK-5600: an SVG wallpaper is drawn this many pixels wide (the screen's usual width), at most this tall.
 const WALLPAPER_SVG_WIDTH: u32 = 1920;
+/// F-SDK-5601: the widths an SVG wallpaper may be drawn at (the screen's real width, as told by the assistant).
+const WALLPAPER_WIDTH_MIN: u32 = 320;
+const WALLPAPER_WIDTH_MAX: u32 = 7680;
 const WALLPAPER_SVG_MAX_HEIGHT: u32 = 2160;
 /// The largest picture file `display_wallpaper_picture_set` reads (the shell reads at most 12 MB of a wallpaper).
 const WALLPAPER_PICTURE_MAX: usize = 12 << 20;
@@ -106,18 +109,39 @@ pub fn entries(cx: &dyn ChatPort, env: &Env) -> Vec<Entry> {
         }));
     }
     {
+        // F-SDK-5601: the screen's real size, from the core (the display), so the assistant need not be told the number
+        let core = cx.core();
+        v.push(Entry::read("Display", "display_screen_size", "Say the real size of the screen in pixels as the core knows it from the display (or that it does not know it). A picture for the wallpaper is drawn at this width.", no_args(), move |_| {
+            Ok(match core.desktop().screen_size() {
+                Some((w, h)) => format!("The screen is {w} x {h} pixels."),
+                None => format!("The core does not know the size of the screen; a picture is drawn {WALLPAPER_SVG_WIDTH} pixels wide unless you give a width."),
+            })
+        }));
+    }
+    {
         // F-SDK-5600: a picture of the person's own folders becomes the wallpaper. The core's files facet reads it (the person's home, its rules and
         // its limit), the in-house decoders prove it is a picture, and it is kept as `wallpaper.png` or `wallpaper.jpg` in the person's themes folder,
         // where the shell already looks for the Picture wallpaper. A card names the file first. An SVG is drawn at the screen width (`iyakki_web::svg`) and kept as a PNG.
         let (data, user, e1, core) = (cx.data_dir().to_path_buf(), env.user.clone(), env.clone(), cx.core());
-        let schema = json!({"type": "object", "properties": {"file": {"type": "string", "description": "A png or jpg picture in the person's own folders, as a path inside the home (for example Pictures/lake.png). Draw or fetch the picture first, then set it; never tell the person to copy files by hand."}}, "required": ["file"]});
+        let schema = json!({"type": "object", "properties": {"file": {"type": "string", "description": "A png, jpg or svg picture: a path inside the person's home (for example Pictures/lake.png), or, with `chat`, a path inside that chat's work folder (for example lake.svg). Draw or fetch the picture first, then set it; never tell the person to copy files by hand."}, "chat": {"type": "string", "description": "Optional: the conversation whose work folder holds the file (then `file` is relative to that folder)."}, "width": {"type": "integer", "description": "Optional: the screen's width in pixels, 320 to 7680, for an svg to be drawn at (the core's screen width when not given, else 1920; display_screen_size says it)."}}, "required": ["file"]});
         v.push(Entry::change("Display", "display_wallpaper_picture_set", "Set a picture file (png or jpg, from the person's own folders) as the desktop wallpaper. It applies the next time the person signs in. The person approves a card naming the file first.", schema, |a| format!("Use {} as the desktop wallpaper", a["file"].as_str().unwrap_or("?")), move |a| {
             use iyakki_uikit::wallpaper as wp;
             let file = a.get("file").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
             if file.is_empty() {
                 return Err("a file is needed (a path inside your home)".into());
             }
-            let bytes = core.files().read_bytes(&e1.user, &file, WALLPAPER_PICTURE_MAX).map_err(|e| format!("the picture could not be read: {e}"))?;
+            // F-SDK-5601: the width the assistant gave (an SVG is drawn this wide); else the screen's real width as the core tells it; else 1920
+            let svg_width = match a.get("width") {
+                None | Some(serde_json::Value::Null) => core.desktop().screen_size().map_or(WALLPAPER_SVG_WIDTH, |(w, _)| w.clamp(WALLPAPER_WIDTH_MIN, WALLPAPER_WIDTH_MAX)),
+                Some(w) => w.as_u64().filter(|w| (WALLPAPER_WIDTH_MIN..=WALLPAPER_WIDTH_MAX).contains(&u32::try_from(*w).unwrap_or(0))).map(|w| w as u32).ok_or_else(|| format!("the width must be a number of pixels from {WALLPAPER_WIDTH_MIN} to {WALLPAPER_WIDTH_MAX}"))?,
+            };
+            // F-SDK-5601: the picture may be in the chat's own work folder (`chat` names the conversation) instead of the person's home
+            let chat = a.get("chat").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let bytes = if chat.is_empty() {
+                core.files().read_bytes(&e1.user, &file, WALLPAPER_PICTURE_MAX).map_err(|e| format!("the picture could not be read: {e}"))?
+            } else {
+                read_from_work_folder(&data, &user, &chat, &file)?
+            };
             let head: &[u8] = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
             let is_svg = head.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'<');
             let mut bytes = bytes;
@@ -127,7 +151,7 @@ pub fn entries(cx: &dyn ChatPort, env: &Env) -> Vec<Entry> {
                 if !(nw.is_finite() && nh.is_finite() && nw > 0.0 && nh > 0.0) {
                     return Err("that file is not a picture the desktop can show: it has no size".into());
                 }
-                let w = WALLPAPER_SVG_WIDTH;
+                let w = svg_width;
                 let h = ((f64::from(w) * nh / nw).round() as u32).clamp(1, WALLPAPER_SVG_MAX_HEIGHT);
                 let bmp = iyakki_web::svg::render(&bytes, Some((w, h))).map_err(|e| format!("that file is not a picture the desktop can show: {e}"))?;
                 bytes = iyakki_frames::png::encode_rgba(bmp.width, bmp.height, &bmp.rgba);
@@ -519,3 +543,28 @@ pub fn entries(cx: &dyn ChatPort, env: &Env) -> Vec<Entry> {
     v
 }
 
+
+
+/// F-SDK-5601: read a picture from one chat's work folder (`data/work/<person>/<chat>`, the folder the core's `session_workdir` makes) for the wallpaper. Only plain names are
+/// taken, `file` must be a relative path without `..`, and the file found must still be inside the folder after links are followed. The folder is never created here.
+fn read_from_work_folder(data: &std::path::Path, user: &str, chat: &str, file: &str) -> Result<Vec<u8>, String> {
+    let bad = || "the picture must be a path inside the chat's work folder".to_string();
+    let plain = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !plain(chat) || !plain(user) {
+        return Err(bad());
+    }
+    let rel = std::path::Path::new(file);
+    if rel.is_absolute() || !rel.components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+        return Err(bad());
+    }
+    let root = std::fs::canonicalize(data.join("work").join(user).join(chat)).map_err(|_| "the picture could not be read: this chat has no work folder".to_string())?;
+    let full = std::fs::canonicalize(root.join(rel)).map_err(|_| "the picture could not be read: there is no such file in the chat's work folder".to_string())?;
+    if !full.starts_with(&root) {
+        return Err(bad());
+    }
+    let len = std::fs::metadata(&full).map_err(|_| bad())?.len();
+    if len > WALLPAPER_PICTURE_MAX as u64 {
+        return Err("the picture could not be read: the file is too large".into());
+    }
+    std::fs::read(&full).map_err(|_| "the picture could not be read".to_string())
+}

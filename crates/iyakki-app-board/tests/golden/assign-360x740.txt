@@ -35,6 +35,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 70 button Behind%20the%20dialog
 rrect 8 275.85 344 188.3 10 0c0e13ff
+outline 8 275.85 344 188.3 10 1 3a3f4eff
 text 20 287.85 20 eaedf4ff bold Start%20an%20agent
 clip 20 320.85 320 98.3
 text 20 320.85 13 acb2c2ff regular On%20F-APP-03%2C%20F-APP-04%2C%20F-APP-09.

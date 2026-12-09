@@ -31,10 +31,14 @@ pub struct Source {
     pub answer: Answer,
 }
 
-/// Asked in this order. Both see the public IP address of this network (that is how they know); nothing else is sent.
+/// Asked in this order, key-less and https only. Each sees the public IP address of this network (that is how it knows); nothing else is sent.
+/// This list is the one place the hosts are named: the lookup goes through the services' own HTTPS client ([`fetch_with`]) and nowhere else.
 pub const SOURCES: &[Source] = &[
     Source { name: "ipapi.co", url: "https://ipapi.co/timezone/", answer: Answer::Plain },
     Source { name: "worldtimeapi.org", url: "https://worldtimeapi.org/api/ip", answer: Answer::Json("timezone") },
+    Source { name: "ipinfo.io", url: "https://ipinfo.io/timezone", answer: Answer::Plain },
+    Source { name: "ipwhois.app", url: "https://ipwhois.app/json/", answer: Answer::Json("timezone") },
+    Source { name: "geojs.io", url: "https://get.geojs.io/v1/ip/geo.json", answer: Answer::Json("timezone") },
 ];
 
 
@@ -56,20 +60,39 @@ pub fn parse_answer(a: Answer, body: &str) -> Option<String> {
     valid_zone_name(&z).then_some(z)
 }
 
-/// Ask the services in order; the first one that names a zone this machine knows (`known`) wins: `(zone, service)`.
+/// Ask the services in order; the first one that names a zone this machine knows (`known`) wins: `(zone, service)`. A rate limit (HTTP 429), a reset or
+/// a bad answer is never final: the next service is asked. The failure is one short line for the person ([`short_failure`]); the sources and their
+/// reasons are in [`detect_traced`]'s trail, for the audit log only.
 pub fn detect(fetch: &dyn Fn(&str) -> Result<String, String>, known: &dyn Fn(&str) -> bool) -> Result<(String, &'static str), String> {
+    detect_traced(fetch, known).0
+}
+
+/// [`detect`] and the trail of what each failed source said (`"ipapi.co: HTTP 429"`), in the order asked.
+pub fn detect_traced(fetch: &dyn Fn(&str) -> Result<String, String>, known: &dyn Fn(&str) -> bool) -> (Result<(String, &'static str), String>, Vec<String>) {
     let mut why = Vec::new();
     for s in SOURCES {
         match fetch(s.url) {
             Ok(body) => match parse_answer(s.answer, &body) {
-                Some(z) if known(&z) => return Ok((z, s.name)),
+                Some(z) if known(&z) => return (Ok((z, s.name)), why),
                 Some(z) => why.push(format!("{}: {z} is not a zone this machine knows", s.name)),
                 None => why.push(format!("{}: no time zone in the answer", s.name)),
             },
             Err(e) => why.push(format!("{}: {e}", s.name)),
         }
     }
-    Err(format!("Could not detect the time zone ({})", why.join("; ")))
+    (Err(short_failure(&why)), why)
+}
+
+/// The one short line a failed lookup ends in: a reason without source names, addresses or error text, and what to do next.
+pub fn short_failure(trail: &[String]) -> String {
+    let reason = if trail.iter().any(|t| t.contains("429")) {
+        "the lookup services are busy"
+    } else if trail.iter().any(|t| t.contains("is not a zone this machine knows")) {
+        "the zone found is not one this machine has"
+    } else {
+        "no lookup service answered"
+    };
+    format!("Could not detect: {reason}. Pick your zone from the list.")
 }
 
 /// The real fetch: a GET through the given HTTPS client, only a 200 with a short body counts.
@@ -151,7 +174,12 @@ pub fn refresh_in_background(svc: &Arc<crate::services::Services>, force: bool, 
     let spawned = std::thread::Builder::new().name("iyakki-tzdetect".into()).spawn(move || {
         let up = svc.quick_upstream();
         // the services may hang: the lookup has its own time limit, and the flag is freed either way
-        let r = within(move || detect(&fetch_with(up), &known_zone), LOOKUP_TIMEOUT).unwrap_or_else(|| Err("Could not detect the time zone (the services did not answer in time)".to_string()));
+        let traced = within(move || detect_traced(&fetch_with(up), &known_zone), LOOKUP_TIMEOUT);
+        let (r, trail) = traced.unwrap_or_else(|| (Err("Could not detect: no lookup service answered in time. Pick your zone from the list.".to_string()), vec!["all: no answer in time".to_string()]));
+        // the sources and their reasons go to the audit log only (never an IP address: none is known here)
+        if !trail.is_empty() {
+            svc.k3sdev.audit_line("", "settings.time.detect.sources", &trail.join("; "));
+        }
         let mut changed = None;
         if let Ok(mut s) = svc.settings.lock() {
             let _ = s.update(|st| changed = apply(&mut st.time, &r, crate::clock::now_unix()));
@@ -201,7 +229,58 @@ mod tests {
         assert_eq!(detect(&first, &known).unwrap().1, "ipapi.co");
         let unknown = |url: &str| -> Result<String, String> { if url.contains("ipapi") { Ok("Mars/Olympus_Mons".into()) } else { Err("HTTP 429".into()) } };
         let e = detect(&unknown, &known).unwrap_err();
-        assert!(e.starts_with("Could not detect") && e.contains("not a zone this machine knows") && e.contains("HTTP 429"), "{e}");
+        assert!(e.starts_with("Could not detect: ") && e.ends_with("Pick your zone from the list."), "{e}");
+    }
+
+    #[test]
+    fn there_are_at_least_four_https_sources_and_every_name_is_unique() {
+        assert!(SOURCES.len() >= 4, "{SOURCES:?}");
+        assert!(SOURCES.iter().all(|s| s.url.starts_with("https://") && s.url.contains(s.name)), "key-less https only");
+        let mut n: Vec<&str> = SOURCES.iter().map(|s| s.name).collect();
+        n.sort();
+        n.dedup();
+        assert_eq!(n.len(), SOURCES.len());
+        assert_eq!(&SOURCES[0].name, &"ipapi.co");
+        assert_eq!(&SOURCES[1].name, &"worldtimeapi.org");
+    }
+
+    #[test]
+    fn a_429_or_a_reset_means_try_the_next_source_and_the_third_one_answers() {
+        let known = |_: &str| true;
+        let asked = std::cell::RefCell::new(Vec::new());
+        let fetch = |url: &str| -> Result<String, String> {
+            asked.borrow_mut().push(url.to_string());
+            if url.contains("ipapi.co") {
+                Err("HTTP 429".into())
+            } else if url.contains("worldtimeapi.org") {
+                Err("io: Connection reset by peer (os error 104)".into())
+            } else if url.contains(SOURCES[2].name) {
+                Ok(if SOURCES[2].answer == Answer::Plain { "Asia/Kolkata".to_string() } else { r#"{"timezone":"Asia/Kolkata"}"#.to_string() })
+            } else {
+                Err("not reached".into())
+            }
+        };
+        let (r, trail) = detect_traced(&fetch, &known);
+        assert_eq!(r.unwrap(), ("Asia/Kolkata".to_string(), SOURCES[2].name));
+        assert_eq!(asked.borrow().len(), 3, "429 and a reset are not final: the next source is asked");
+        assert_eq!(trail.len(), 2);
+        assert!(trail[0].starts_with("ipapi.co: ") && trail[0].contains("429") && trail[1].starts_with("worldtimeapi.org: "), "the audit trail names each source: {trail:?}");
+    }
+
+    #[test]
+    fn when_every_source_fails_the_person_gets_one_short_line_without_source_names_or_error_text() {
+        let known = |_: &str| true;
+        let busy = |_: &str| -> Result<String, String> { Err("HTTP 429".into()) };
+        let e = detect(&busy, &known).unwrap_err();
+        assert_eq!(e, "Could not detect: the lookup services are busy. Pick your zone from the list.");
+        let down = |_: &str| -> Result<String, String> { Err("io: Connection reset by peer (os error 104)".into()) };
+        let e = detect(&down, &known).unwrap_err();
+        assert_eq!(e, "Could not detect: no lookup service answered. Pick your zone from the list.");
+        assert!(!e.contains("ipapi") && !e.contains("reset") && !e.contains("os error"));
+        let junk = |_: &str| -> Result<String, String> { Ok("<html>hello</html>".into()) };
+        assert!(detect(&junk, &known).unwrap_err().starts_with("Could not detect: "));
+        let (_, trail) = detect_traced(&busy, &known);
+        assert_eq!(trail.len(), SOURCES.len(), "one audit entry per source");
     }
 
     #[test]

@@ -65,7 +65,7 @@ impl TaskTools {
 
     /// The same plan as the master's steps (step numbers of the call start at 1; a number that is not a step is the master's to refuse).
     fn master_steps(steps: &[PlanStep]) -> Vec<iyakki_work_model::PlanStep> {
-        steps.iter().map(|s| iyakki_work_model::PlanStep { title: s.title.clone(), goal: s.goal.clone(), files: s.files.clone(), depends_on: s.depends_on.clone(), ..Default::default() }).collect()
+        steps.iter().map(|s| iyakki_work_model::PlanStep { title: s.title.clone(), goal: s.goal.clone(), files: s.files.clone(), depends_on: s.depends_on.clone(), optional_on: s.optional_on.clone(), on_failure_of: s.on_failure_of.clone() }).collect()
     }
 
     /// The same steps give the same plan id, so asking twice is one plan.
@@ -79,6 +79,15 @@ impl TaskTools {
             h.update([0]);
             for d in &s.depends_on {
                 h.update(d.to_le_bytes());
+            }
+            // the other two edge kinds are part of the plan: another kind of edge is another plan (a plan with only `depends_on` hashes as before)
+            for (tag, list) in [(2u8, &s.optional_on), (3u8, &s.on_failure_of)] {
+                if !list.is_empty() {
+                    h.update([tag]);
+                    for d in list {
+                        h.update(d.to_le_bytes());
+                    }
+                }
             }
             h.update([1]);
         }
@@ -130,10 +139,26 @@ impl TaskTools {
             let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
             let files = v.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(|r| r.trim().chars().take(200).collect::<String>()).filter(|r| !r.is_empty() && !r.starts_with('/') && !r.contains("..")).collect()).unwrap_or_default();
             // step numbers in the call start at 1
-            let depends_on = v.get("depends_on").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|n| (n as usize).wrapping_sub(1)).collect()).unwrap_or_default();
-            out.push(PlanStep { title: s("title").chars().take(100).collect(), goal: s("goal").chars().take(4000).collect(), files, depends_on });
+            let edges = |k: &str| -> Vec<usize> { v.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|n| (n as usize).wrapping_sub(1)).collect()).unwrap_or_default() };
+            out.push(PlanStep { title: s("title").chars().take(100).collect(), goal: s("goal").chars().take(4000).collect(), files, depends_on: edges("depends_on"), optional_on: edges("optional_on"), on_failure_of: edges("on_failure_of") });
         }
         Ok(out)
+    }
+
+    /// The edges of one step in words, for the preview a person reads before agreeing.
+    fn edge_words(s: &PlanStep) -> String {
+        let list = |v: &[usize]| v.iter().map(|d| (d + 1).to_string()).collect::<Vec<_>>().join(", ");
+        let mut out = String::new();
+        if !s.depends_on.is_empty() {
+            out.push_str(&format!(" (after {})", list(&s.depends_on)));
+        }
+        if !s.optional_on.is_empty() {
+            out.push_str(&format!(" (after {} ended)", list(&s.optional_on)));
+        }
+        if !s.on_failure_of.is_empty() {
+            out.push_str(&format!(" (if {} fails)", list(&s.on_failure_of)));
+        }
+        out
     }
 
     fn plan_text(steps: &[PlanStep], split: &Split) -> String {
@@ -206,7 +231,9 @@ impl Tools for TaskTools {
             "title":{"type":"string"},
             "goal":{"type":"string","description":"Everything the step needs to know: it cannot see this chat."},
             "files":{"type":"array","items":{"type":"string"},"description":"Files or folders (relative) the step changes. Required: steps whose files meet never run at the same time."},
-            "depends_on":{"type":"array","items":{"type":"integer"},"description":"Numbers (from 1) of the steps whose result this one needs; it starts after they are merged."}},
+            "depends_on":{"type":"array","items":{"type":"integer"},"description":"Numbers (from 1) of the steps whose result this one needs; it starts after they are merged."},
+            "optional_on":{"type":"array","items":{"type":"integer"},"description":"Numbers (from 1) of steps this one waits to have ended, whether they worked or failed. Only on a computer that is a fleet's work master."},
+            "on_failure_of":{"type":"array","items":{"type":"integer"},"description":"Numbers (from 1) of steps; this one runs only if one of them failed (a clean-up, a report). Only on a computer that is a fleet's work master."}},
             "required":["title","goal","files"]});
         v.push(ToolDef {
             spec: ToolSpec {
@@ -344,7 +371,7 @@ impl Tools for TaskTools {
         if name == "task_plan" {
             let steps = self.plan_steps(args).ok()?;
             if self.sink().is_some() {
-                return Some(format!("Offered to the work master as a plan, not started here:\n{}", steps.iter().enumerate().map(|(i, s)| format!("{}. {}{}", i + 1, s.title, if s.depends_on.is_empty() { String::new() } else { format!(" (after {})", s.depends_on.iter().map(|d| (d + 1).to_string()).collect::<Vec<_>>().join(", ")) })).collect::<Vec<_>>().join("\n")));
+                return Some(format!("Offered to the work master as a plan, not started here:\n{}", steps.iter().enumerate().map(|(i, s)| format!("{}. {}{}", i + 1, s.title, Self::edge_words(s))).collect::<Vec<_>>().join("\n")));
             }
             let split = split_plan(&steps).ok()?;
             return Some(Self::plan_text(&steps, &split));
@@ -368,6 +395,13 @@ impl Tools for TaskTools {
             return self.plan_steps(args).err();
         }
         if name == "task_plan" {
+            // a step that waits for a failure or for an end, whatever the outcome, is something only the fleet's work master can run
+            if let Ok(steps) = self.plan_steps(args) {
+                let which = [("on_failure_of", steps.iter().any(|s| !s.on_failure_of.is_empty())), ("optional_on", steps.iter().any(|s| !s.optional_on.is_empty()))].into_iter().find(|(_, used)| *used).map(|(k, _)| k);
+                if let Some(k) = which {
+                    return Some(format!("`{k}` needs this computer to be a fleet's work master (Settings, Fleet): tasks started here only wait for merges. Use `depends_on`, or make this computer the work master."));
+                }
+            }
             return match self.plan_steps(args).and_then(|s| split_plan(&s).map(|_| ())) {
                 Ok(()) if self.mgr.plan().is_some() => Some("a plan is already running: its tasks must be merged or discarded first".into()),
                 Ok(()) if self.mgr.open_count() >= crate::tasks::MAX_OPEN => Some(format!("there are already {} unfinished tasks: ask the person to merge or discard some first", crate::tasks::MAX_OPEN)),

@@ -5,7 +5,10 @@
 //! known-bad list, the person's host policy, the audit line and the place downloads go.
 
 pub mod page;
+mod download;
 mod session;
+
+pub use download::{file_name_of, save_into_folder, MAX_DOWNLOAD};
 
 use std::sync::Arc;
 

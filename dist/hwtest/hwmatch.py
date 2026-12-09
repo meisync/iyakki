@@ -40,4 +40,4 @@ def nvidia_card_present(dmesg):
 def startup_item_absent(texts, name):
     """True when the Startup list says `name` is 'not on this machine' (the item belongs to hardware that is absent)."""
     names = [t.strip() for t in texts]
-    return name in names and "not on this machine" in names[names.index(name) + 1:names.index(name) + 4]
+    return name in names and any("not on this machine" in t for t in names[names.index(name) + 1:names.index(name) + 4])   # the blurb reads '○ off. not on this machine' since the split UI

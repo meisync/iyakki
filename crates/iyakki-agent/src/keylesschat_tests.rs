@@ -294,6 +294,26 @@ fn an_agent_that_is_not_installed_lists_one_not_installed_row_and_no_models() {
     assert!(copilot[0].cost.contains("Settings, Agents"), "and where to fix it: {:?}", copilot[0].cost);
 }
 
+// F-SDK-9957 (tests first): another account of an enabled agent is a choice of its own (`ext/<kind>@<label>/default`), so the Chat can be opened on it
+// from Settings, Agents. Only the person's own accounts are listed, and a locked vault lists none.
+#[test]
+fn another_account_of_an_enabled_agent_is_a_choice_of_its_own_for_that_person_only() {
+    use iyakki_extagentx::agentaccounts::Accounts;
+    let w = world("account-choices");
+    w.svc.on_login("alice", "pw", false);
+    Accounts::new(Arc::new(crate::extagent::vaultcred::SvcVault { svc: w.svc.clone(), user: "alice".into() })).add("claude-code", "work").unwrap();
+    let ids = |u: &str| w.asst.models(u).into_iter().map(|c| c.id).collect::<Vec<_>>();
+    let mine = ids("alice");
+    assert_eq!(mine.iter().filter(|i| i.as_str() == "ext/claude-code@work/default").count(), 1, "{mine:?}");
+    let pick = w.asst.models("alice").into_iter().find(|c| c.id == "ext/claude-code@work/default").unwrap();
+    assert!(pick.provider.contains("Claude") && pick.provider.contains("work"), "the account is named: {pick:?}");
+    assert!(!ids("bob").iter().any(|i| i.contains('@')), "another person sees none of alice's accounts");
+    assert!(!ids("").iter().any(|i| i.contains('@')), "nobody signed in: none");
+    let id = w.asst.open("alice", "chat", &SessionSpec { conversation: "c".into(), title: "t".into(), ..Default::default() }).unwrap().id;
+    w.asst.choose("alice", &id, Some("ext/claude-code@work/default"), None).expect("the account can be chosen");
+    assert!(w.asst.choose("alice", &id, Some("ext/claude-code@nobody/default"), None).is_err(), "an account that is not there is not a choice");
+}
+
 // Seen on the real Mac mini (AI IDE chooser): "Try without a key" listed each service twice. The core list holds one row per service.
 #[test]
 fn the_core_lists_each_keyless_service_exactly_once() {

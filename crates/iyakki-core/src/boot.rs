@@ -1191,6 +1191,10 @@ pub fn mount_data_volume() {
     if iyakki_storage::find_data_for(&roots, choice).is_none() {
         if iyakki_storage::find_pending(&roots).is_some() {
             // once, on the first start after an install: the boot screen says why this start takes a little longer
+            let _ = std::fs::create_dir_all("/run/iyakki");
+            if let Err(e) = std::fs::write(iyakki_core_local::bootdisk::FIRST_START_MARKER, "") {
+                log::warn!("data: could not mark the first start for the sign-in screen: {e}");
+            }
             progress(80, FIRST_START_FORMAT_STAGE);
         }
         match iyakki_storage::grow_pending(&roots) {
@@ -1204,6 +1208,11 @@ pub fn mount_data_volume() {
             Some(Ok(Some(dev))) => log::info!("data: first boot, formatted {dev} as the IYAKKI data volume in {} ms", t_format.elapsed().as_millis()),
             Some(Ok(None)) | None => {}
             Some(Err(e)) => log::error!("data: could not format the new data partition: {e}"),
+        }
+        if let Err(e) = std::fs::remove_file(iyakki_core_local::bootdisk::FIRST_START_MARKER) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                log::warn!("data: could not take the first-start marker away: {e}");
+            }
         }
     }
     let t_mount = std::time::Instant::now();
@@ -1258,7 +1267,7 @@ pub const HOME_STAGE: &str = "Setting up your home folder…";
 pub const DESKTOP_STAGE: &str = "Starting your desktop…";
 
 /// The boot screen's line while the data partition an install left is formatted (first start only).
-pub const FIRST_START_FORMAT_STAGE: &str = "Formatting the data partition (first start only)…";
+pub const FIRST_START_FORMAT_STAGE: &str = "First start: preparing your storage, about a minute on a USB stick…";
 
 /// A USB mass-storage interface (class 08) is plugged in, whether or not its disk has appeared yet.
 pub fn usb_storage_present(sys: &Path) -> bool {
@@ -1958,7 +1967,7 @@ mod tests {
         let src = include_str!("boot.rs");
         let body = src.split("pub fn early_boot_critical").nth(1).unwrap().split("static KERNEL_SECS").next().unwrap();
         assert!(body.find("progress(86, HOME_STAGE)").unwrap() < body.find("bind_home_on_data();").unwrap(), "the home folder text comes before it is set up");
-        assert!(HOME_STAGE.contains("home folder") && DESKTOP_STAGE.contains("desktop") && FIRST_START_FORMAT_STAGE.contains("Formatting"));
+        assert!(HOME_STAGE.contains("home folder") && DESKTOP_STAGE.contains("desktop") && FIRST_START_FORMAT_STAGE.contains("First start"));
         // every progress number in the early part only goes up: 8, 68, 72, 78, 80, 86, 94, then 98 in the shell thread
         let all = src.split("#[cfg(test)]").next().unwrap();
         let nums: Vec<u32> = all.split("progress(").skip(1).filter_map(|r| r.split(',').next()?.trim().parse().ok()).collect();
@@ -2007,7 +2016,11 @@ mod tests {
         let body = src.split("pub fn mount_data_volume").nth(1).unwrap().split("pub fn usb_storage_present").next().unwrap();
         let (stage, format) = (body.find("progress(80, FIRST_START_FORMAT_STAGE)").unwrap(), body.find("format_pending(").unwrap());
         assert!(stage < format, "the stage text is shown before mke2fs runs");
-        assert!(FIRST_START_FORMAT_STAGE.contains("first start"));
+        assert!(FIRST_START_FORMAT_STAGE.to_lowercase().contains("first start") && FIRST_START_FORMAT_STAGE.contains("stick"), "{FIRST_START_FORMAT_STAGE}");
+        assert!(FIRST_START_FORMAT_STAGE.chars().count() < 90, "one short sentence");
+        // the sign-in screen reads a marker (KI-5975): written before the stage, taken away once the format is over
+        let (mark, unmark) = (body.find("FIRST_START_MARKER").unwrap(), body.rfind("FIRST_START_MARKER").unwrap());
+        assert!(mark < stage && stage < format && format < unmark, "marker up before the format, down after it");
         // and the splash is up by then: it starts right after the device nodes, before drivers and storage
         let early = src.split("pub fn early_boot_critical").nth(1).unwrap();
         assert!(early.find("start_boot_screen();").unwrap() < early.find("mount_data_volume();").unwrap());

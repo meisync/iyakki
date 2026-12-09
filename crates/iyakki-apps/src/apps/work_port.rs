@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use iyakki_agent_api::{WorkApi, WorkDigestView, WORK_UNAVAILABLE};
-use iyakki_ui_sdk::work::{WorkError, WorkLine, WorkPort, WorkRun, WorkspaceRun};
+use iyakki_ui_sdk::work::{WorkError, WorkItemRow, WorkLine, WorkPort, WorkRun, WorkspaceRun};
 
 pub struct CoreWorkPort {
     work: Arc<dyn WorkApi>,
@@ -59,6 +59,44 @@ impl WorkPort for CoreWorkPort {
     fn background_of(&mut self, session: &str) -> Result<WorkLine, WorkError> {
         self.work.digest(&self.user, session).map(line_of).map_err(err)
     }
+    /// F-SDK-9995: the Work pane's rows are the core's items of every workspace of the person. The core's item view carries no edges, host or
+    /// card id, so `needs` and `host` are empty here and a card's line is what the item waits for (the digest above gives the same counts).
+    fn items(&mut self) -> Result<Vec<WorkItemRow>, WorkError> {
+        let all = self.work.items(&self.user, "", 200).map_err(err)?;
+        Ok(all
+            .into_iter()
+            .map(|i| WorkItemRow {
+                card: if i.state == "needs_approval" { i.waits_for.clone() } else { String::new() },
+                id: i.id,
+                title: i.title,
+                state: i.state,
+                waits_for: i.waits_for,
+                pct: i.pct,
+                paused: i.paused,
+                ..WorkItemRow::default()
+            })
+            .collect())
+    }
+    /// The person pressed Cancel and said yes (the view asks first; the core's own question is the second lock).
+    fn cancel(&mut self, id: &str) -> Result<String, WorkError> {
+        self.work.cancel(&self.user, id, true).map(|r| r.text).map_err(err)
+    }
+    /// The facet pauses and has no resume, no retry and no plan calls yet: those are said in words and nothing is sent.
+    fn pause(&mut self, id: &str, on: bool) -> Result<String, WorkError> {
+        if !on {
+            return Err(WorkError::Refused("Resuming a paused item is not served by this core yet.".into()));
+        }
+        self.work.pause(&self.user, id, true).map(|r| r.text).map_err(err)
+    }
+    fn retry(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Refused("Retrying an item is not served by this core yet.".into()))
+    }
+    fn plan_accept(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Refused("Accepting a plan is not served by this core yet.".into()))
+    }
+    fn plan_reject(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Refused("Rejecting a plan is not served by this core yet.".into()))
+    }
 }
 
 /// The SDK's `AgentsPort` over the core's work facet (F-IDE-130..132): what the AI IDE's agent inbox is handed, for ONE signed-in person.
@@ -79,6 +117,10 @@ impl CoreAgentsPort {
 }
 
 impl iyakki_ui_sdk::agentinbox::AgentsPort for CoreAgentsPort {
+    /// F-MOB-14: the counts of the person's background work (the core's own digest, names and numbers only).
+    fn background(&mut self) -> Result<WorkLine, WorkError> {
+        self.work.digest(&self.user, "").map(line_of).map_err(err)
+    }
     fn agents(&mut self) -> Result<iyakki_ui_sdk::agentinbox::AgentList, WorkError> {
         let v = self.work.agents(&self.user, 200).map_err(err)?;
         Ok(iyakki_ui_sdk::agentinbox::AgentList { now: v.now, runs: v.agents.into_iter().map(iyakki_chatrun::apps::chat_work::agent_run).collect() })
@@ -100,6 +142,10 @@ impl iyakki_ui_sdk::agentinbox::AgentsPort for CoreAgentsPort {
     /// The person pressed Send on a message about this subtask (the view asks first).
     fn tell_subtask(&mut self, id: &str, subtask: &str, text: &str) -> Result<String, WorkError> {
         self.work.tell_subtask(&self.user, id, subtask, text, true).map(|r| r.text).map_err(err)
+    }
+    /// The person typed a model and (after the view's own question) said Yes: the core hands the stopped run on. Without `confirmed` it checks and answers with its question.
+    fn hand_on_model(&mut self, id: &str, model: &str, confirmed: bool) -> Result<(bool, String), WorkError> {
+        self.work.hand_on_model(&self.user, id, model, confirmed).map(|r| (r.done, r.text)).map_err(err)
     }
     fn templates(&mut self) -> Result<Vec<iyakki_ui_sdk::agentinbox::StartTemplate>, WorkError> {
         Ok(self.work.start_templates(&self.user).map_err(err)?.into_iter().map(|t| iyakki_ui_sdk::agentinbox::StartTemplate { id: t.id, workspace: t.workspace, title: t.title, goal: t.goal }).collect())

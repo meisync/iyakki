@@ -295,3 +295,19 @@ fn a_remote_session_hands_the_open_apps_of_its_own_person_to_the_core_and_writes
     assert_eq!(core2.resume_fake().apps(), vec!["chat".to_string()]);
     assert!(core2.resume_fake().live_of_for_test("alice").0.is_empty());
 }
+
+/// A window opened by a device key has no password (KI-5930): the vault stays locked, and the words say that and the way to open it, not "the password
+/// you typed".
+#[test]
+fn a_sign_in_with_a_device_key_says_the_vault_stays_locked_and_how_to_open_it() {
+    let (mut sh, _) = shell_with_users("key-signin");
+    let sess = sh.env.store.lock().unwrap().resume_session("alice").unwrap();
+    sh.sign_in_checked(sess, "");
+    assert_eq!(sh.session.as_ref().map(|s| s.user.as_str()), Some("alice"));
+    let lines = sh.env.audit.recent(60);
+    assert!(lines.iter().any(|l| l.contains("vault.user.locked")), "{lines:?}");
+    let (text, _, _) = sh.toast.clone().expect("the person is told");
+    assert!(text.contains("device's key") && text.contains("Unlock my vault"), "{text}");
+    assert!(!text.contains("password you typed"), "{text}");
+    assert!(!sh.env.services.user_vault_unlocked("alice"), "no vault is made or opened with an empty password");
+}

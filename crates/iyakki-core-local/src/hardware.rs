@@ -21,6 +21,12 @@ impl LocalHardware {
     }
 }
 
+/// KI-5924: the Bluetooth recovery's step lines go to the audit log (names only, from whichever program ran the recovery, forwarded here by the
+/// core), one event `bluetooth.recover` per line.
+pub fn install_bt_recover_audit(audit: Arc<dyn iyakki_core_api::AuditSink>) {
+    iyakki_devctl::btrecover::set_audit_sink(Box::new(move |line: &str| audit.record("system", "bluetooth.recover", line.strip_prefix("bluetooth.recover ").unwrap_or(line))));
+}
+
 /// What answers a first-use request for a hardware class: the core installs the lazy device broker here at start (the broker lives in
 /// `iyakki-core`, which depends on this crate). Without it every driver was loaded at boot and nothing is asked.
 static BROKER_HOOK: std::sync::OnceLock<fn(&str, &str) -> String> = std::sync::OnceLock::new();
@@ -151,12 +157,29 @@ pub fn hardware_report_at(sys: &std::path::Path, proc_: &std::path::Path) -> Vec
     for (name, size, by) in modules {
         out.push(format!("  {name:<28} {:>9}  {by}", human_bytes(size)));
     }
+    out.extend(recovery_lines(iyakki_devctl::btrecover::report()));
     out
+}
+
+/// The `dev info` lines about the Bluetooth recovery tries of this boot (KI-5861): none when nothing was tried.
+pub fn recovery_lines(report: Option<String>) -> Vec<String> {
+    match report {
+        Some(r) => vec![String::new(), "BLUETOOTH RECOVERY".into(), format!("  {r}")],
+        None => Vec::new(),
+    }
 }
 
 #[cfg(test)]
 mod report_tests {
     use super::*;
+
+    #[test]
+    fn the_bluetooth_recovery_result_is_in_the_report_only_when_something_was_tried() {
+        assert!(recovery_lines(None).is_empty());
+        let l = recovery_lines(Some("Tried: unbind and bind. Waiting to see whether the controller answers.".into()));
+        assert_eq!(l[1], "BLUETOOTH RECOVERY");
+        assert!(l[2].contains("Tried: unbind and bind"));
+    }
 
     #[test]
     fn the_report_lists_pci_devices_with_drivers_and_modules() {

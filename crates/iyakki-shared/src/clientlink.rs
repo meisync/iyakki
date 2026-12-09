@@ -461,6 +461,7 @@ pub fn sign_answer(key: &DeviceKey, device_id: &str, challenge: &str, now: u64) 
     key.sign_request(device_id, "GET", WS_PATH, now, challenge.as_bytes())
 }
 
+pub mod notify;
 pub mod resume;
 
 #[cfg(test)]

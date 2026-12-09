@@ -558,7 +558,7 @@ mod tests {
         reset_params();
         for a in App::ALL {
             let n = Group::CHIPS.iter().filter(|g| g.holds(a)).count();
-            assert_eq!(n, if matches!(a, App::Inbox | App::Settings) { 0 } else { 1 }, "{a:?}");
+            assert_eq!(n, if matches!(a, App::Inbox | App::Settings | App::Machines) { 0 } else { 1 }, "{a:?}");
         }
         for g in Group::CHIPS {
             assert_eq!(Group::from_id(g.id()), Some(g));

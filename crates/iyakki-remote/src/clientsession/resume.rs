@@ -51,6 +51,41 @@ impl Session<'_> {
         }
     }
 
+    /// Open the person's vault with the typed password on a session that holds none. The password is never logged, audited or echoed: the audit
+    /// lines carry the device id and the result only.
+    pub(super) fn unlock_vault(&mut self, gate: &dyn Gate, password: &str) {
+        let (Some(person), Some(dev)) = (self.person.clone(), self.device.clone()) else { return self.complain(ErrorCode::NotSignedIn, "sign in first") };
+        let refused = |out: &mut Vec<u8>, code: &str, message: &str| say_ticket(out, &TicketMsg::VaultRefused { code: code.into(), message: message.into() });
+        if self.by_password && !self.resumed {
+            return say_ticket(&mut self.out, &TicketMsg::VaultUnlocked); // the password sign-in already opened it
+        }
+        if self.ep.fails.blocked(self.peer) {
+            return refused(&mut self.out, "throttled", "Too many tries. Wait a minute.");
+        }
+        if password.is_empty() || password.len() > 1024 {
+            return refused(&mut self.out, "wrong_password", "Wrong password");
+        }
+        match gate.unlock_vault(&person, password) {
+            Ok(()) => {
+                (self.ep.audit)(&person, "client.vault.unlock", &dev.id);
+                say_ticket(&mut self.out, &TicketMsg::VaultUnlocked);
+            }
+            Err(LoginError::Invalid) => {
+                self.ep.fails.fail(self.peer);
+                (self.ep.audit)(&person, "client.vault.unlock.refused", &dev.id);
+                refused(&mut self.out, "wrong_password", "Wrong password");
+            }
+            Err(LoginError::Throttled(_)) => refused(&mut self.out, "throttled", "Too many tries. Wait a minute."),
+            // the core's own reason is a sentence about the vault (never the password); an old computer says `unsupported`
+            Err(LoginError::Other(e)) if e == "unsupported" => refused(&mut self.out, "unsupported", "This computer is too old to unlock from here."),
+            Err(LoginError::Other(e)) => {
+                // a wrong vault password with a right account password: the vault has its own sentence, passed on as is
+                (self.ep.audit)(&person, "client.vault.unlock.refused", &dev.id);
+                refused(&mut self.out, "failed", &e);
+            }
+        }
+    }
+
     pub(super) fn keep_off(&mut self) {
         let (Some(person), Some(dev)) = (self.person.clone(), self.device.clone()) else { return self.complain(ErrorCode::NotSignedIn, "sign in first") };
         if link::resume::forget_device(&self.ep.data, &dev.id) {

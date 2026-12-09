@@ -234,6 +234,24 @@ impl AssistantPort for CoreAssistantPort {
         self.core.assistant().approval_left(&self.user, self.id().ok()?, call)
     }
 
+    /// F-SDK-624d: the picture of an address in an answer is the core's to fetch (its permission, its card, its limits); here the answer is only mapped.
+    fn picture(&mut self, url: &str) -> iyakki_ui_sdk::assistant::PictureAnswer {
+        use iyakki_core_api::assistant::AnswerPicture as A;
+        use iyakki_ui_sdk::assistant::PictureAnswer as P;
+        let Some(id) = self.session.as_deref() else { return P::NotOffered };
+        match self.core.assistant().picture(&self.user, id, url) {
+            A::NotOffered => P::NotOffered,
+            A::Pending => P::Pending,
+            A::Failed(w) => P::Failed(w),
+            A::Ready { width, height, rgba } => {
+                if rgba.len() as u64 != u64::from(width) * u64::from(height) * 4 {
+                    return P::Failed("The picture's bytes do not fit its size (the core sent a broken picture).".into());
+                }
+                P::Ready(iyakki_ui_sdk::canvas::Image { format: iyakki_ui_sdk::canvas::ImageFormat::Rgba, width, height, seq: 1, data: Arc::new(rgba) })
+            }
+        }
+    }
+
     fn close(&mut self) {
         if let Some(id) = self.session.take() {
             self.core.assistant().close(&self.user, &id);

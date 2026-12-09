@@ -9,6 +9,11 @@ use std::sync::atomic::AtomicBool;
 use super::types::*;
 
 pub trait BtPort: Send + Sync {
+    /// Words when the device control did not answer at all (the empty lists below are then not "none"); `None` when it answered.
+    fn unserved(&self) -> Option<String> {
+        None
+    }
+
     // ---- the adapter: state, power, radio, firmware
     /// Read the controller, the radio switches and the firmware state now.
     fn state(&self) -> BtState;

@@ -66,6 +66,7 @@ const A_FULLACCESS: u32 = 56;
 const A_RENAME: u32 = 57;
 const A_RECONNECT: u32 = 58;
 const A_DOWNLOAD: u32 = 59;
+const A_SEND: u32 = 64;
 /// F-SDK-9900: the buttons of the queue of copies with This computer (they act on the chosen copy).
 const A_QPAUSE: u32 = 60;
 const A_QRESUME: u32 = 61;
@@ -114,11 +115,22 @@ pub struct FilesApp {
     door: Option<Rc<dyn HostDoorPort>>,
     door_jobs: Vec<DoorJobView>,
     door_job: Option<u64>,
+    /// F-SDK-9977: the look the host allows for a folder offered later, and how many beats have passed.
+    door_watch: Option<Box<dyn Fn() -> Option<Rc<dyn HostDoorPort>>>>,
+    door_beat: u32,
+    /// F-SDK-5903: the place on screen answered "still working": the next beat asks again.
+    place_busy: bool,
     /// F-SDK-9950a: the new name being typed for an entry of a place: (place id, path, the text so far).
     rename: Option<(String, String, String)>,
     /// F-SDK-9950b: where a big download goes (the host gives it; `None`: no Download button), and the download that runs.
     sink: Option<Box<dyn LocalSink>>,
     download: Option<Download>,
+    /// F-SDK-5903a: the file a server place brings to the person's folder through the core's queue (place, transfer id, name, bytes done, bytes in all).
+    fetch: Option<drive2::FetchRun>,
+    /// F-SDK-5903a (D-BULKCOPY-1): the copy into a server place the core's queue runs.
+    send: Option<send::SendRun>,
+    /// F-SDK-5903a: what the last listing of the open folder of a place showed (place, folder, then name, is a folder, size): a far place is not asked again just to read a size.
+    listed: (String, String, Vec<(String, bool, u64)>),
     /// F-SDK-9978a: what to say instead of "This folder is empty." (a service account with nothing shared: what to do).
     empty_note: Option<String>,
 }
@@ -146,12 +158,14 @@ enum Pending {
     Reconnect { place: String, text: String },
     /// F-SDK-9950b: the card before a download starts.
     Download { place: String, path: String, size: u64, held: u64, text: String },
+    /// F-SDK-5903a (D-BULKCOPY-1): the one warning card before a copy of files into a server place.
+    Send { place: String, dir: String, files: Vec<iyakki_ui_sdk::places::SendFile>, text: String },
 }
 
 impl Pending {
     fn text(&self) -> &str {
         match self {
-            Pending::Eject { text, .. } | Pending::NetShare { text, .. } | Pending::OpenSignIn { text, .. } | Pending::ShareLink { text, .. } | Pending::DoorCopy { text, .. } | Pending::PlaceChange { text, .. } | Pending::Reconnect { text, .. } | Pending::Download { text, .. } => text,
+            Pending::Eject { text, .. } | Pending::NetShare { text, .. } | Pending::OpenSignIn { text, .. } | Pending::ShareLink { text, .. } | Pending::DoorCopy { text, .. } | Pending::PlaceChange { text, .. } | Pending::Reconnect { text, .. } | Pending::Download { text, .. } | Pending::Send { text, .. } => text,
         }
     }
 }
@@ -161,6 +175,9 @@ struct Search {
     text: String,
     found: bool,
 }
+
+/// How many beats pass between two looks for a folder offered later.
+const DOOR_LOOK_EVERY: u32 = 8;
 
 impl FilesApp {
     /// The app over the person's own files and the connectors that are switched on.
@@ -175,7 +192,7 @@ impl FilesApp {
         }
         let mut list = ListView::new(A_LIST, Select::Single);
         list.pick.searchable = false;
-        FilesApp { places, own: FilesView::new(Box::new(shared.clone()), A_OWN), sel: 0, dir: String::new(), list, note, shared, clip: None, question: None, job: None, search: None, drives: None, drives_mode: false, drive_rows: Vec::new(), prev_open: Vec::new(), server: None, shares: Vec::new(), pending: None, opener: None, signing: None, door: None, door_jobs: Vec::new(), door_job: None, rename: None, sink: None, download: None, empty_note: None }
+        FilesApp { places, own: FilesView::new(Box::new(shared.clone()), A_OWN), sel: 0, dir: String::new(), list, note, shared, clip: None, question: None, job: None, search: None, drives: None, drives_mode: false, drive_rows: Vec::new(), prev_open: Vec::new(), server: None, shares: Vec::new(), pending: None, opener: None, signing: None, door: None, door_jobs: Vec::new(), door_job: None, door_watch: None, door_beat: 0, place_busy: false, rename: None, sink: None, download: None, fetch: None, send: None, listed: Default::default(), empty_note: None }
     }
 
     /// The app before the core answers (the launcher's first frame): My files with nothing behind them.
@@ -231,6 +248,33 @@ impl FilesApp {
             self.door = Some(d);
         }
         self
+    }
+
+    /// F-SDK-9977: the host gives the app a look it may take now and then (every few beats, only while no door is attached): when a folder of the window's computer is offered while Files is already
+    /// open, "This computer" joins the strip at once and the app says so, without reopening Files. Nothing is asked once the place is there.
+    pub fn with_host_door_watch(mut self, watch: Box<dyn Fn() -> Option<Rc<dyn HostDoorPort>>>) -> FilesApp {
+        self.door_watch = Some(watch);
+        self
+    }
+
+    /// A tick: look for an offered folder (every `DOOR_LOOK_EVERY` beats) when no door is attached yet.
+    fn look_for_door(&mut self) {
+        if self.door.is_some() {
+            return;
+        }
+        let Some(watch) = self.door_watch.as_ref() else { return };
+        let beat = self.door_beat;
+        self.door_beat = self.door_beat.wrapping_add(1);
+        if beat % DOOR_LOOK_EVERY != 0 {
+            return;
+        }
+        if let Some(d) = watch() {
+            if self.places.add(Box::new(DoorPlace::new(d.clone()))) {
+                self.door_jobs = d.jobs().unwrap_or_default();
+                self.door = Some(d);
+                self.say("This computer offers a folder: it is in the list of places.", true);
+            }
+        }
     }
 
     /// F-SDK-9571: the host gives the app the core's app-data rows: "Apps' files" joins the strip with the four views (Documents, Pictures, Videos, Audio) gathered across the apps, by each app's own path.
@@ -437,6 +481,7 @@ impl FilesApp {
             Pending::PlaceChange { place, change, .. } => self.answer_place_change(&place, &change, yes),
             Pending::Reconnect { place, .. } => self.answer_reconnect(&place, yes),
             Pending::Download { place, path, size, held, .. } => self.answer_download(&place, &path, size, held, yes),
+            Pending::Send { place, dir, files, .. } => self.answer_send(&place, &dir, &files, yes),
             Pending::OpenSignIn { card, place, .. } => self.answer_sign_in(&card, &place, yes),
             Pending::ShareLink { place, call, .. } => match self.places.share_answer(&place, &call, yes) {
                 Ok(Some(link)) => self.say(format!("Link: {link}"), true),
@@ -809,12 +854,14 @@ impl FilesApp {
         }
         self.list.set_items(Vec::new());
         self.empty_note = None;
+        self.place_busy = false;
         if self.sel == 0 {
             return;
         }
         let id = self.chosen().id;
         match self.places.open(&id, &self.dir) {
             Ok(l) => {
+                self.listed = (id.clone(), self.dir.clone(), l.entries.iter().map(|e| (e.name.clone(), e.is_dir, e.size)).collect());
                 if l.entries.is_empty() {
                     self.empty_note = self.places.empty_note(&id, &self.dir);
                 }
@@ -829,6 +876,12 @@ impl FilesApp {
                 self.list.set_items(items);
             }
             Err(iyakki_ui_sdk::places::PlaceError::NotAllowed) => {}
+            // F-SDK-5903: a far place is working on it: the folder says so (never "empty") and the beats ask again
+            Err(iyakki_ui_sdk::places::PlaceError::Busy(w)) => {
+                self.empty_note = Some(w.clone());
+                self.say(w, true);
+                self.place_busy = true;
+            }
             Err(e) => self.say(e.sentence(), false),
         }
     }
@@ -1020,6 +1073,18 @@ impl UiApp for FilesApp {
     /// F-SDK-9963a: take the place and the top folder back. It only moves the view: nothing is allowed, signed in or changed. Another app's request, damaged text or a place
     /// that is not there changes nothing; a folder name that is a path leaves the place chosen at its top.
     fn open_item(&mut self, item: &str) {
+        // F-SDK-9581: another app (Disks, after Mount and open) asks for a folder of the person's own files: only a relative path inside them, never a dotted or a drive-letter one
+        if let Some(rel) = item.strip_prefix("folder:") {
+            let rel = rel.trim_matches('/');
+            let odd = rel.is_empty() || item.strip_prefix("folder:").is_some_and(|r| r.starts_with('/')) || rel.contains(['\\', ':', '\0']) || rel.split('/').any(|c| c.is_empty() || c == "." || c == "..");
+            if odd {
+                return;
+            }
+            self.choose(0);
+            self.own.tick();
+            self.own.go_to(rel);
+            return;
+        }
         let Some(rest) = item.strip_prefix("state:") else { return };
         let (mut place, mut dir) = (None, None);
         for part in rest.split(';') {
@@ -1085,7 +1150,8 @@ impl UiApp for FilesApp {
             ToolSpec::new("hostdoor_run_now", "Start a waiting or paused copy now, also while other copies run. The person approves first.", r#"{"type":"object","properties":{"job":{"type":"integer"}},"required":["job"]}"#, true),
             ToolSpec::new("files_rename", "Give a file or folder of a connected place (a Google Drive) a new name in the same folder (`new_name` is one plain name). A drive connected read only refuses in words. The person approves first.", r#"{"type":"object","properties":{"place":{"type":"string"},"path":{"type":"string"},"new_name":{"type":"string"}},"required":["place","path","new_name"]}"#, true),
             ToolSpec::new("files_place_reconnect", "Reconnect a cloud drive that signs in through a page: the access is taken back and the sign-in starts again; its cards then wait on the screen for the person's own yes. The person approves first.", r#"{"type":"object","properties":{"place":{"type":"string"}},"required":["place"]}"#, true),
-            ToolSpec::new("files_download", "Download a file of any size from a connected place into the place this window saves big files to, in pieces of at most 4 MB (it goes on where it stopped, and the whole is checked at the end). The job runs in the Files window. The person approves first.", r#"{"type":"object","properties":{"place":{"type":"string"},"path":{"type":"string"}},"required":["place","path"]}"#, true),
+            ToolSpec::new("files_download", "Download a file of any size from a connected place into the place this window saves big files to, in pieces of at most 4 MB (it goes on where it stopped, and the whole is checked at the end). A file of a server (SFTP or FTPS) is brought to the person's download folder by the core's transfer queue instead. The job runs in the Files window. The person approves first.", r#"{"type":"object","properties":{"place":{"type":"string"},"path":{"type":"string"}},"required":["place","path"]}"#, true),
+            ToolSpec::new("files_copy_to_place", "Copy a file or folder of the person's own files (`path`) into a server place (SFTP or FTPS, `place` is its id from files_places) folder `dir` (empty is the top). A folder is walked and counted. Files of the same name on the server WILL BE REPLACED. The person approves every time; one approval covers this copy only, and the core records the approval and the result in the activity log.", r#"{"type":"object","properties":{"place":{"type":"string"},"path":{"type":"string"},"dir":{"type":"string"}},"required":["place","path"]}"#, true),
             ToolSpec::new("files_download_status", "Say how far the running download is. Changes nothing.", r#"{"type":"object","properties":{}}"#, false),
             ToolSpec::new("files_place_remove", "Remove a cloud drive: the access is revoked at the provider and the saved sign-in is deleted from the vault. The person approves first.", r#"{"type":"object","properties":{"place":{"type":"string"}},"required":["place"]}"#, true),
         ]
@@ -1197,6 +1263,11 @@ impl UiApp for FilesApp {
                 self.tool_download(&place, &path)
             }
             "files_download_status" => Ok(self.download_status()),
+            "files_copy_to_place" => {
+                let a = Args::parse(args_json)?;
+                let (place, path) = (a.str("place").ok_or("which server place?")?.to_string(), a.str("path").ok_or("which path of My files?")?.to_string());
+                self.tool_copy_to_place(&place, &path, a.str("dir").unwrap_or(""))
+            }
             "files_copy" | "files_move" => {
                 let a = Args::parse(args_json)?;
                 let (from, path, to) = (a.str("from").ok_or("from which place?")?.to_string(), a.str("path").ok_or("which path?")?.to_string(), a.str("to").ok_or("to which place?")?.to_string());
@@ -1360,6 +1431,10 @@ impl UiApp for FilesApp {
             self.run_job();
             self.step_download();
             self.step_door();
+            self.look_for_door();
+            if self.place_busy {
+                self.refill();
+            }
             self.poll_sign_in();
             // F-SDK-9966: a share the server ended on its own (its folder or drive is gone) turns the switch off and says why
             if self.shares.iter().any(|s| s.on) {
@@ -1503,6 +1578,7 @@ impl UiApp for FilesApp {
             UiEvent::Action(A_RENAME) => self.begin_rename(),
             UiEvent::Action(A_RECONNECT) => self.begin_reconnect(),
             UiEvent::Action(A_DOWNLOAD) => self.begin_download(),
+            UiEvent::Action(A_SEND) => self.begin_send(),
             UiEvent::Key(UiKey::Char('/')) => self.begin_search(),
             UiEvent::Action(A_UP) => {
                 self.up();
@@ -1582,8 +1658,11 @@ impl UiApp for FilesApp {
             if self.sel != 0 && self.places.renames(&self.chosen().id) {
                 specs.push(ButtonSpec::new("Rename", A_RENAME, self.rename.is_some()));
             }
-            if self.sel != 0 && self.sink.is_some() {
-                specs.push(ButtonSpec::new("Download", A_DOWNLOAD, self.download.is_some()));
+            if self.sel != 0 && (self.sink.is_some() || self.places.fetches(&self.chosen().id)) {
+                specs.push(ButtonSpec::new("Download", A_DOWNLOAD, self.download.is_some() || self.fetch.is_some()));
+            }
+            if self.sel != 0 && self.clip.as_ref().is_some_and(|c| c.0 == "own") && self.places.sends(&self.chosen().id) {
+                specs.push(ButtonSpec::new("Copy to server", A_SEND, self.send.is_some()));
             }
             if self.clip.is_some() {
                 specs.push(ButtonSpec::new("Paste here", A_PASTE, true));
@@ -1637,6 +1716,10 @@ impl UiApp for FilesApp {
             if let Some(d) = &self.download {
                 let (done, all) = d.progress();
                 let used = progress_bar(c, th, &m, Rect::new(g, top, width, bh), "Downloading", if all == 0 { 0.0 } else { done as f32 / all as f32 }, &format!("{} of {}", drive2::mb(done), drive2::mb(all)), Tone::Accent);
+                top += used.h + gap;
+            }
+            if let Some(f) = &self.fetch {
+                let used = progress_bar(c, th, &m, Rect::new(g, top, width, bh), "Downloading", if f.total == 0 { 0.0 } else { f.done as f32 / f.total as f32 }, &format!("{} of {}", drive2::mb(f.done), drive2::mb(f.total)), Tone::Accent);
                 top += used.h + gap;
             }
             if let Some(job) = &self.job {
@@ -1761,6 +1844,7 @@ fn wrap(c: &mut dyn Canvas, size: f32, text: &str, width: f32) -> Vec<String> {
 
 pub mod download;
 mod drive2;
+mod send;
 pub mod transfer;
 /// F-SDK-2466: the per-folder Share switch (asks first, names the address, FTP off by default, DLNA read only, stops on an unplug).
 /// Pure: the server is behind the `ShareServer` port. HOW to remove: delete `share.rs`, `share_tests.rs` and these lines.
@@ -1781,6 +1865,8 @@ mod vendor_drive_tests;
 mod drive2_tests;
 #[cfg(test)]
 mod hostdoor_tests;
+#[cfg(test)]
+mod send_tests;
 #[cfg(test)]
 mod appdata_tests;
 #[cfg(test)]

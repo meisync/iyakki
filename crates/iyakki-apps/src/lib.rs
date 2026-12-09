@@ -13,6 +13,12 @@ pub mod testkit;
 pub mod accounts {
     pub use iyakki_accounts::*;
 }
+/// What the shell's top-bar host switch is built on (D-HOSTSWITCH-1): the SDK's model and ports, named here so the shell never names the SDK crate.
+pub mod hostswitch_api {
+    pub use iyakki_ui_sdk::event::{Mods, UiKey};
+    pub use iyakki_ui_sdk::hostswitch::*;
+    pub use iyakki_ui_sdk::machines::{MachinesPort, MachinesRequest, MemMachines};
+}
 pub use iyakki_uikit::access;
 pub use iyakki_uikit::gfx;
 pub use iyakki_uikit::fx;
@@ -35,6 +41,9 @@ mod filepicker_tests;
 pub mod pathpick;
 pub mod apps;
 pub mod skin_start;
+pub mod gfx_dialog;
+#[cfg(test)]
+mod gfx_dialog_tests;
 pub mod inputprofile;
 pub use iyakki_chatrun::camera;
 pub use iyakki_chatrun::display;
@@ -47,6 +56,8 @@ pub mod scan_core;
 pub mod batterybar;
 pub mod btmodel;
 pub mod devpop;
+pub mod soundtest;
+pub mod wifipick;
 pub use iyakki_core_local::hostname;
 pub mod input;
 pub mod input_hooks;

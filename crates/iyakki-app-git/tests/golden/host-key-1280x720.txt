@@ -70,6 +70,7 @@ text 408 670 12 9ea5b7ff regular 4%20of%204
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 1500 button Behind%20the%20dialog
 rrect 445 229.95001 390 260.09998 10 0c0e13ff
+outline 445 229.95001 390 260.09998 10 1 3a3f4eff
 text 457 241.95001 20 eaedf4ff bold A%20new%20host%3A%20git.example.org
 clip 457 274.95 366 170.09999
 text 457 274.95 14 acb2c2ff regular You%20have%20not%20connected%20to%20git.example.org

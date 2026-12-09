@@ -450,3 +450,41 @@ fn the_keyboard_walk_reaches_every_button_and_tab() {
         assert!(seen.contains(n), "the walk never reached `{n}`; it visited {seen:?}");
     }
 }
+
+// F-SDK-811b: the delete card of the list is kept until its exit has been seen
+fn full_motion_host_on_the_delete_card(mem: &MemDash) -> Host<DashApp> {
+    let mut h = host(mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    key(&mut h, 'x');
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_delete_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemDash::demo();
+    let mut h = full_motion_host_on_the_delete_card(&mem);
+    h.tick(1050);
+    press(&mut h, UiKey::Esc);
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Delete this dashboard?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete this dashboard?"), "the card stayed after its exit");
+    assert!(mem.asked().iter().all(|a| !a.starts_with("delete")));
+}
+
+#[test]
+fn a_confirmed_delete_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemDash::demo();
+    let mut h = full_motion_host_on_the_delete_card(&mem);
+    h.tick(2000);
+    let _ = h.record();
+    h.tick(2050);
+    edit_tests::tap_last(&mut h, "Delete the dashboard");
+    assert!(mem.asked().iter().any(|a| a.starts_with("delete")), "the delete waited for the fade: {:?}", mem.asked());
+    h.tick(2060);
+    assert!(has_text(&h.record(), "Delete this dashboard?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete this dashboard?"));
+}

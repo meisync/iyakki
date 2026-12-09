@@ -2373,7 +2373,7 @@ fn ide_auto_approvals_end_on_a_workspace_switch_unless_pinned() {
     app.focus_pane(Pane::Chat);
     let g = render_at(&mut app, &w.cx, 1280, 720);
     let labels: Vec<&str> = g.hits.iter().map(|h| h.label.as_str()).collect();
-    assert!(labels.iter().any(|l| l.contains("Auto-approve safe · kept")), "{labels:?}");
+    assert!(labels.iter().any(|l| l.contains("Strategy: Auto")), "{labels:?}");
 }
 
 // ----------------------------------------------------------------------------------------------------- tables
@@ -2989,8 +2989,8 @@ fn ide_chat_approval_chip_and_indicator_fit_at_every_size() {
             }
             let g = render_at(&mut app, &w.cx, wd, ht);
             let tag = format!("{wd}x{ht} grants={grants}");
-            let chip = g.hits.iter().find(|h| h.label.contains("Ask first")).unwrap_or_else(|| panic!("{tag}: the chip is on the control row: {:?}", g.hits.iter().map(|h| &h.label).collect::<Vec<_>>()));
-            assert!(chip.label.contains("Ask first"), "{tag}: {}", chip.label);
+            let chip = g.hits.iter().find(|h| h.label.contains("Manual ▾")).unwrap_or_else(|| panic!("{tag}: the chip is on the control row: {:?}", g.hits.iter().map(|h| &h.label).collect::<Vec<_>>()));
+            assert!(chip.label.contains("Manual ▾"), "{tag}: {}", chip.label);
             let r = chip.rect;
             assert!(r.x >= -0.5 && r.x + r.w <= wd as f32 + 0.5 && r.y + r.h <= ht as f32 + 0.5, "{tag}: {r:?} leaves the screen");
             assert!(r.h >= 19.5, "{tag}: the chip is only {:.1} px high", r.h);

@@ -197,6 +197,8 @@ pub struct Reading {
     pub technology: Option<String>,
     pub manufacturer: Option<String>,
     pub model: Option<String>,
+    /// With [`Presence::NoDriver`]: the kernel has the ACPI battery driver (module or bus driver), so the computer simply reports no battery.
+    pub driver_present: bool,
     /// Smoothed combined power or current, in the combined unit (set by [`Tracker::apply`]).
     pub smooth_rate: Option<f64>,
     /// Seconds until empty or full (set by [`Tracker::apply`], only when sane).
@@ -221,7 +223,7 @@ impl Default for Reading {
 impl Reading {
     /// No battery at all (a desktop).
     pub fn none() -> Reading {
-        Reading { presence: Presence::None, cells: Vec::new(), percent: None, status: Status::Unknown, level: Level::Unknown, ac_online: None, health_pct: None, cycles: None, technology: None, manufacturer: None, model: None, smooth_rate: None, time_secs: None, amounts: None }
+        Reading { presence: Presence::None, cells: Vec::new(), percent: None, status: Status::Unknown, level: Level::Unknown, ac_online: None, health_pct: None, cycles: None, technology: None, manufacturer: None, model: None, driver_present: false, smooth_rate: None, time_secs: None, amounts: None }
     }
 
     /// Whether the top bar and Settings show anything.
@@ -308,7 +310,7 @@ impl Reading {
     pub fn rows(&self) -> Vec<(String, String)> {
         let mut v: Vec<(String, String)> = Vec::new();
         if self.presence == Presence::NoDriver {
-            v.push(("Battery".into(), NO_DRIVER_NOTE.into()));
+            v.push(("Battery".into(), self.no_battery_note().into()));
             return v;
         }
         let charge = match (self.percent_whole(), self.level) {
@@ -351,10 +353,15 @@ impl Reading {
         v
     }
 
+    /// What to say when a battery is expected but none was read: the missing driver only when the driver really is missing.
+    pub fn no_battery_note(&self) -> &'static str {
+        if self.driver_present { NO_BATTERY_NOTE } else { NO_DRIVER_NOTE }
+    }
+
     /// The words for the tooltip and for screen readers: "Battery 85%, charging".
     pub fn summary(&self) -> String {
         if self.presence == Presence::NoDriver {
-            return format!("Battery: {NO_DRIVER_NOTE}");
+            return format!("Battery: {}", self.no_battery_note());
         }
         format!("Battery {}, {}", self.percent_text(), self.status_words().to_lowercase())
     }
@@ -368,6 +375,8 @@ pub enum LowBand {
 }
 
 pub const NO_DRIVER_NOTE: &str = "No battery driver: this image needs a newer kernel";
+/// The kernel has the battery driver but the computer reports no battery (the firmware says it is absent, or it is dead or unreadable).
+pub const NO_BATTERY_NOTE: &str = "No battery found: the computer reports none (battery missing, dead or unreadable)";
 
 fn level_words(l: Level) -> &'static str {
     match l {
@@ -532,6 +541,12 @@ fn acpi_battery_device(env: &BatteryEnv) -> bool {
     })
 }
 
+/// The ACPI battery driver is in the kernel: loaded as a module (`/sys/module/battery`) or registered on the ACPI bus
+/// (`/sys/bus/acpi/drivers/battery`, also when it is built in).
+fn battery_driver_present(env: &BatteryEnv) -> bool {
+    env.root.join("module/battery").exists() || env.root.join("bus/acpi/drivers/battery").exists()
+}
+
 /// Read the machine's power state now.
 pub fn read(env: &BatteryEnv) -> Reading {
     let ps = env.supplies();
@@ -541,6 +556,7 @@ pub fn read(env: &BatteryEnv) -> Reading {
         let mut r = Reading::none();
         if acpi_battery_device(env) {
             r.presence = Presence::NoDriver;
+            r.driver_present = battery_driver_present(env);
             r.ac_online = ac;
         }
         return r;
@@ -613,6 +629,7 @@ fn combine(cells: Vec<Cell>, ac: Option<bool>) -> Reading {
         technology: first(|c| c.technology.clone()),
         manufacturer: first(|c| c.manufacturer.clone()),
         model: first(|c| c.model.clone()),
+        driver_present: false,
         smooth_rate: None,
         time_secs: None,
         amounts,

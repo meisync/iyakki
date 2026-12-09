@@ -203,3 +203,41 @@ fn the_masters_keys_sign_in_on_the_real_sign_in_screen_only_while_somebody_looks
     tap.set_rate(0, t1);
     assert!(!tap.has_input(), "stopping drops what waited");
 }
+
+/// The pixels of a picture `w` wide inside the rectangle `(x, y, w, h)`.
+fn area(g: &Gfx, r: (u32, u32, u32, u32)) -> Vec<u8> {
+    crop(g.rgba(), g.width() as usize, r)
+}
+
+#[test]
+fn while_the_screen_is_watched_a_sign_says_so_at_the_top_at_three_sizes_and_nothing_else_moves() {
+    for (w, h) in [(640u32, 480u32), (1280, 720), (1920, 1080)] {
+        let (mut sh, _) = shell_with_users(&format!("tap-sign-{w}"));
+        let mut plain = Gfx::new(w, h);
+        sh.render(&mut plain);
+        sh.set_watched(true);
+        let mut signed = Gfx::new(w, h);
+        sh.render(&mut signed);
+        // the sign is in the top centre, inside the picture
+        let top = (w / 4, 0, w / 2, h / 10);
+        assert_ne!(area(&plain, top), area(&signed, top), "{w}x{h}: no sign while watched");
+        // the rest of the screen is the screen: below the top strip nothing is drawn over it
+        let rest = (0, h / 4, w, h - h / 4);
+        assert_eq!(area(&plain, rest), area(&signed, rest), "{w}x{h}: the sign covers more than its strip");
+        assert!(sh.watched_words().len() <= 60, "one short sentence");
+        // when nobody looks any more the sign goes
+        sh.set_watched(false);
+        let mut gone = Gfx::new(w, h);
+        sh.render(&mut gone);
+        assert_eq!(area(&plain, top), area(&gone, top), "{w}x{h}: the sign stays after the look ended");
+    }
+}
+
+#[test]
+fn the_display_loops_step_sets_the_sign_from_the_tap_and_clears_it_when_there_is_none() {
+    let (mut sh, _) = shell_with_users("tap-sign-pump");
+    sh.set_watched(true);
+    // no tap is attached in this process: the step before drawing says nobody looks
+    let _ = crate::screentap::pump(&mut sh);
+    assert!(!sh.is_watched(), "no tap, no sign");
+}

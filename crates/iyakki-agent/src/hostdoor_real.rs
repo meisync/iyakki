@@ -29,6 +29,15 @@ impl AgentCore {
         Ok(())
     }
 
+    /// F-SDK-9977: one pump turn of the host door: every running copy moves one step with no Files window asking. Returns how many persons had a copy moved. An administrator's switch
+    /// (`host-door-off`) stops it at once; the core's own timer calls this a few times a second while it is above 0.
+    pub fn hostdoor_pump(&self) -> usize {
+        if self.data_root().join(OFF_MARKER).exists() {
+            return 0;
+        }
+        self.host_door.pump(self)
+    }
+
     pub(crate) fn hostdoor_ready(&self, user: &str) -> Result<(), String> {
         if self.terminals_policy(user).is_none() {
             return Err(format!("the core does not know the account {user}"));

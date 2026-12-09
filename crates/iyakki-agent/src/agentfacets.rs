@@ -66,8 +66,7 @@ impl DevModeFacet for RealDevMode {
         let d = crate::devmode::DevMode::open(data);
         d.is_on().then(|| match d.shell_banner() {
             Some(b) => format!("DEV \u{00b7} {b}"),
-            None if d.pairing().is_some() => "DEV \u{00b7} pairing".to_string(),
-            None => "DEV".to_string(),
+            None => d.access_sign(),
         })
     }
     fn extend(&self, data: &Path, policy: &Policy, user: &str, hours: u32) -> Result<i64, String> {
@@ -106,6 +105,12 @@ impl DevModeFacet for RealDevMode {
     }
     fn take_input(&self, data: &Path) -> Vec<InputEv> {
         crate::devmode::input::take(data)
+    }
+    fn take_input_from(&self, data: &Path) -> Vec<(InputEv, String)> {
+        crate::devmode::input::take_from(data)
+    }
+    fn trusted_end_at_sign_out(&self, data: &Path, user: &str) -> usize {
+        crate::devmode::DevMode::open(data).trusted_end_at_sign_out(user)
     }
     fn update_interrupted(&self, data: &Path) -> bool {
         crate::devmode::update::interrupted(data).is_some()

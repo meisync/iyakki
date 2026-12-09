@@ -39,6 +39,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 300000 button Behind%20the%20dialog
 rrect 205 147.75 390 184.5 10 0c0e13ff
+outline 205 147.75 390 184.5 10 1 3a3f4eff
 text 217 159.75 20 eaedf4ff bold Show%20the%20values%20of%20this%20secret%3F
 clip 217 192.75 366 94.5
 text 217 192.75 14 acb2c2ff regular The%20values%20of%20secret%20data%2Fdb-password%20will%20show

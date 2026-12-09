@@ -34,7 +34,7 @@ impl Default for FakeHardware {
                 screen: Screen { framebuffer: None, outputs: vec![], backlights: vec![] },
                 cards: vec![],
                 mac_infos: vec![],
-                bluetooth: btstate::BtState { adapters: vec![], usb_present: false, switches: vec![], unstarted: vec![], controllers: Ok(vec![]), product: String::new(), fw_file: false, held: false, needs_firmware: false },
+                bluetooth: btstate::BtState { adapters: vec![], usb_present: false, switches: vec![], unstarted: vec![], controllers: Ok(vec![]), product: String::new(), fw_file: false, held: false, needs_firmware: false, recovery: None },
                 cs8409: None,
                 mac_summary: None,
                 hostname: String::new(),

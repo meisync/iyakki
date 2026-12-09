@@ -36,6 +36,7 @@ rect 0 0 420 520 0a090c82
 hit 0 0 420 520 40 button Behind%20the%20dialog
 shadow 15 196.1 390 127.8 16 6 0000005a
 rrect 15 196.1 390 127.8 28 2b2930ff
+outline 15 196.1 390 127.8 16 0.5 49454fff
 text 27 208.1 20 e6e0e9ff bold Delete%20the%20share%3F
 clip 27 241.1 366 37.8
 text 27 241.1 14 cac4d0ff regular Other%20computers%20lose%20it%20at%20once.%20Your%20files

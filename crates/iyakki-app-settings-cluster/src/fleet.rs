@@ -8,7 +8,7 @@
 //!
 //! Keys: Up and Down choose a row, `c` create a fleet, `o` offer a join code, `j` join with a code, `y` or Enter approve a request, accept an offer or take
 //! a task, `n` refuse, drop or decline, `x` remove the chosen member (or leave, on this computer's own row), `l` leave, `t` trust, `A` administrator, `m`
-//! the accept-work setting, `T` the TLS switch of the channel, `a` where the chosen member is reached, `u` the relay switch, `i` apply the work handed back
+//! the accept-work setting, `T` the TLS switch of the channel, `a` where the chosen member is reached, `u` the relay switch, `h` the quiet hours of fleet work, `i` apply the work handed back
 //! to the integration branch, `f` put the integration branch into your own branch, `r` look again, Esc leaves.
 
 use iyakki_settings_panel::{Gate, Open, SettingsPanel};
@@ -49,6 +49,16 @@ enum Act {
     Tls,
     Address,
     Relay,
+    /// The quiet-hours form (F-FLEET-35).
+    Quiet,
+    /// The card of a work item that waits on this computer, answered yes or no (F-FLEET-18): the index in the page's list.
+    WorkCard(usize, bool),
+    /// A command on the list other members may ask this computer for, switched (F-FLEET-28): the index in the page's list.
+    Command(usize),
+    /// Shell lines from the fleet, switched; every line still asks (F-FLEET-28).
+    ShellLines,
+    /// Share this screen with the approved computers of the pair group, or stop (KI-5973): the core asks with its own hard card.
+    Share,
     Integrate,
     Finalize,
     Leave,
@@ -81,12 +91,16 @@ enum FormKind {
     Join,
     /// The address of this member of this fleet.
     Address(String, String),
+    /// The quiet windows of fleet work (F-FLEET-35).
+    Quiet,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Kind {
     Member { me: bool, admin: bool, trusted: bool },
     Request,
+    /// A computer asks to see THIS computer's screen (KI-5997): a line to read; the card is answered in Machines, on this computer's own screen.
+    ScreenAsk,
     Pending { offered: bool },
     Inbox { waiting: bool },
     Sent,
@@ -123,6 +137,36 @@ pub struct FleetPanel {
     menu: Option<String>,
 }
 
+/// The words after a member's name: what its state means and what to check (a lost member keeps its last numbers, labelled as last).
+fn member_words(sub: String, state: &str, heartbeat: Option<&str>, me: bool) -> String {
+    match (state, heartbeat) {
+        ("lost", h) => {
+            let mut t = format!("{sub} \u{b7} not answering: check that it is on and on the same network; work sent to it goes back to the queue");
+            if let Some(h) = h {
+                t.push_str(&format!(" \u{b7} last numbers: {h}"));
+            }
+            t
+        }
+        ("refused", _) => format!("{sub} \u{b7} refused: its key does not match the one you approved; remove it and pair again if you trust it"),
+        (_, Some(h)) => format!("{sub} \u{b7} {h}"),
+        (_, None) if !me => format!("{sub} \u{b7} waiting for its first numbers"),
+        _ => sub,
+    }
+}
+
+/// A refusal of the core in plain words, with what the person can do. Other texts are kept as the core said them.
+fn plain_error(e: String) -> String {
+    if e.starts_with("denied (no_card)") {
+        "This change needs your own answer on this computer's screen. Press the button here, at this computer; a key or tap sent from another computer cannot answer it.".into()
+    } else if e.starts_with("denied (card_declined)") {
+        "You said no. Nothing was changed.".into()
+    } else if e.starts_with("denied (not_granted)") || e.starts_with("denied (revoked)") {
+        "This page may not change the fleet: allow it in Settings, Apps access, then try again.".into()
+    } else {
+        e
+    }
+}
+
 fn snapshot(v: &FleetView) -> Snapshot {
     let mut head = vec![format!("This computer: fingerprint {}; {}.", v.my_fingerprint, v.listening.map(|p| format!("listening on port {p}")).unwrap_or_else(|| "not listening (it starts when a fleet is made or joined)".into()))];
     head.push(format!("Work sent by other members: {}.", v.accept_label));
@@ -144,11 +188,7 @@ fn snapshot(v: &FleetView) -> Snapshot {
                 "tls-left" => sub.push_str(" \u{b7} it left TLS: set its new address (a)"),
                 _ => {}
             }
-            if let Some(h) = &m.heartbeat {
-                sub = format!("{sub} \u{b7} {h}");
-            } else if !m.me {
-                sub = format!("{sub} \u{b7} no numbers yet");
-            }
+            sub = member_words(sub, &m.state, m.heartbeat.as_deref(), m.me);
             let (chip, tone) = match m.state.as_str() {
                 "this computer" | "up" => (if m.me { "this computer" } else { "up" }, Tone::Good),
                 "lost" => ("lost", Tone::Warn),
@@ -160,6 +200,9 @@ fn snapshot(v: &FleetView) -> Snapshot {
     }
     for r in &v.requests {
         rows.push(Row { kind: Kind::Request, id: r.id.clone(), fleet: r.fleet.clone(), title: format!("{} asks to join {}", r.name, r.short), sub: format!("fingerprint {}: approve only if the other computer shows the same", r.fingerprint), chip: "asks", tone: Tone::Warn });
+    }
+    for a in &v.screen_asks {
+        rows.push(Row { kind: Kind::ScreenAsk, id: a.id.clone(), fleet: String::new(), title: format!("{} asks to see this computer's screen", a.name), sub: format!("fingerprint {}: answer on this computer's own screen, in Machines (Control + Alt + S); check the fingerprint is the one that computer shows", a.fingerprint), chip: "asks", tone: Tone::Warn });
     }
     for p in &v.pending {
         let offered = p.offer.is_some();
@@ -222,7 +265,7 @@ impl FleetPanel {
         }
         match self.port.act(a) {
             Ok(m) => self.fr.ok(m),
-            Err(e) => self.fr.fail(e),
+            Err(e) => self.fr.fail(plain_error(e)),
         }
     }
 
@@ -311,6 +354,44 @@ impl FleetPanel {
                 let text = if off { "Switch the relay on? A member that cannot be reached directly can then be reached through a mailbox. Messages stay signed and sealed with the group key; the relay sees only who writes to which mailbox and when.".to_string() } else { "Switch the relay off? Members given a relay address are not reached until a direct address is set.".to_string() };
                 self.ask(FleetAct::Relay(off), "The relay", text, "Change", false);
             }
+            Act::Quiet => self.fr.open_form(
+                ModalForm::new(A_FORM, "Quiet hours of fleet work")
+                    .text("Master's quiet window", "", "like mon-fri 22:00-06:30, off to remove, empty to leave as it is")
+                    .text("Rule inside it", "", "finish (running work ends) or pause (it is held); empty is finish")
+                    .text("This computer's own window", "", "it takes no work and drains inside it; off to remove, empty to leave"),
+                FormKind::Quiet,
+            ),
+            Act::WorkCard(i, yes) => match snap.v.work.cards.get(i) {
+                Some(c) => {
+                    let (id, summary) = (c.id.clone(), c.summary.clone());
+                    if yes {
+                        self.ask(FleetAct::WorkCard(id, true), "Let this run here?", format!("{summary}. Another member asked this computer to run it. Let it run?"), "Let it run", false);
+                    } else {
+                        self.ask(FleetAct::WorkCard(id, false), "Refuse this work?", format!("{summary}. The master is told."), "Refuse", true);
+                    }
+                }
+                None => self.fr.fail("That card is gone."),
+            },
+            Act::Command(i) => match snap.v.work.commands.get(i) {
+                Some(c) => {
+                    let (name, on) = (c.name.clone(), !c.on);
+                    let text = if on { format!("Let other members ask this computer to run {name}? It then runs without asking you each time; a shell line is never part of this list.") } else { format!("Take {name} off the list? Other members can no longer ask this computer to run it.") };
+                    self.ask(FleetAct::Command(name, on), "Commands other members may run here", text, "Change", false);
+                }
+                None => self.fr.fail("That command is gone."),
+            },
+            Act::ShellLines => {
+                let on = !snap.v.work.shell_lines;
+                let text = if on { "Let other members send this computer shell lines? Each line still asks you every time, with the line on the card.".to_string() } else { "Stop accepting shell lines from other members?".to_string() };
+                self.ask(FleetAct::ShellLines(on), "Shell lines from other members", text, "Change", false);
+            }
+            Act::Share => match self.port.sharing() {
+                Some(on) => match self.port.share_screen(!on) {
+                    Ok(m) => self.fr.ok(m),
+                    Err(e) => self.fr.fail(plain_error(e)),
+                },
+                None => self.fr.fail("This computer cannot say whether it shares its screen now."),
+            },
             Act::Address => match cur {
                 Some(Row { kind: Kind::Member { me: false, .. }, fleet, id, title, .. }) => {
                     self.fr.open_form(ModalForm::new(A_FORM, &format!("Where is {title}?")).text("Address", "", "host:port, tls://host:port#fingerprint, or relay://mailbox"), FormKind::Address(fleet, id));
@@ -373,19 +454,36 @@ impl FleetPanel {
                 let shown = v(0).split('#').next().unwrap_or("").to_string();
                 self.ask(FleetAct::Address(fleet, member, v(0)), "Where is this member?", format!("Reach that member at {shown}? The address is kept as given; a pinned tls:// address needs the fingerprint the member shows."), "Set", false);
             }
+            FormKind::Quiet => {
+                let (master, rule, host) = (v(0).trim().to_string(), v(1).trim().to_string(), v(2).trim().to_string());
+                if master.is_empty() && host.is_empty() {
+                    return self.fr.refuse(kind, form, "Give a window for the master, for this computer, or both.");
+                }
+                if !matches!(rule.as_str(), "" | "finish" | "pause") {
+                    return self.fr.refuse(kind, form, "The rule is finish or pause.");
+                }
+                let mut say = Vec::new();
+                if !master.is_empty() {
+                    say.push(if master == "off" { "The master's quiet hours by the clock stop.".to_string() } else { format!("The master's quiet hours follow the clock: {master}, and what runs is {}.", if rule == "pause" { "paused" } else { "finished" }) });
+                }
+                if !host.is_empty() {
+                    say.push(if host == "off" { "This computer's own quiet hours stop.".to_string() } else { format!("This computer takes no work and drains during {host}.") });
+                }
+                self.ask(FleetAct::Schedule(master, rule, host), "Quiet hours of fleet work?", say.join(" "), "Set", false);
+            }
             FormKind::Create => {
                 if v(0).is_empty() || v(1).is_empty() {
                     return self.fr.refuse(kind, form, "Give the fleet and this computer a name.");
                 }
                 let name = v(0);
-                self.ask(FleetAct::Create(name.clone(), v(1)), "Create this fleet?", format!("Create the fleet {name}? This computer becomes its administrator and starts listening for other members."), "Create", false);
+                self.ask(FleetAct::Create(name.clone(), v(1)), "Create this fleet?", format!("Create the fleet {name}? This computer becomes its administrator and starts listening for other members. While this computer is in a fleet the firewall opens the fleet port for the local network (shown in Settings, Firewall); leaving or closing the fleet removes it."), "Create", false);
             }
             FormKind::Join => {
                 if v(0).is_empty() || v(1).is_empty() || v(2).is_empty() {
                     return self.fr.refuse(kind, form, "Give the address, the code and a name for this computer.");
                 }
                 let addr = v(0);
-                self.ask(FleetAct::Join(addr.clone(), v(1), v(2)), "Join this fleet?", format!("Ask {addr} to let this computer join its fleet? An administrator there must approve, then you accept."), "Ask", false);
+                self.ask(FleetAct::Join(addr.clone(), v(1), v(2)), "Join this fleet?", format!("Ask {addr} to let this computer join its fleet? An administrator there must approve, then you accept. While this computer is in a fleet the firewall opens the fleet port for the local network (shown in Settings, Firewall); leaving or closing the fleet removes it."), "Ask", false);
             }
         }
     }
@@ -426,7 +524,7 @@ impl FleetPanel {
                     menu_items.push(("Decline".to_string(), reg(self, DoAct::No), true));
                 }
             }
-            Kind::Sent => {}
+            Kind::Sent | Kind::ScreenAsk => {}
         }
         let has_menu = !menu_items.is_empty();
         CardSpec {
@@ -459,17 +557,48 @@ impl FleetPanel {
         // this computer: one group of rows
         let v = &snap.v;
         let listening = v.listening.map(|p| format!("listening on port {p}")).unwrap_or_else(|| "not listening (it starts when a fleet is made or joined)".into());
-        let (mode, tls, relay) = (self.fr.reg(Act::Mode), self.fr.reg(Act::Tls), self.fr.reg(Act::Relay));
+        let (mode, tls, relay, quiet) = (self.fr.reg(Act::Mode), self.fr.reg(Act::Tls), self.fr.reg(Act::Relay), self.fr.reg(Act::Quiet));
         let mut rows = vec![
             SRow::new("This computer", Some(&format!("fingerprint {}; {listening}.", v.my_fingerprint)), Control::None, 0),
             SRow::new("Work from other members", Some("Who may send this computer work."), Control::Value(v.accept_label.clone()), mode),
             SRow::new("Channel", Some(if v.tls { "TLS, the certificate pinned by the other computers." } else { "Plain, for the local network." }), Control::Value(if v.tls { "TLS" } else { "Plain" }.into()), tls),
             SRow::new("Relay", Some(&if v.relay.is_empty() { "Off. A member that cannot be reached directly needs it.".to_string() } else { format!("On, this computer is reached at {}.", v.relay) }), Control::Switch(!v.relay.is_empty()), relay),
         ];
+        if let Some(on) = self.port.sharing() {
+            rows.push(SRow::new(if on { "Stop sharing this screen" } else { "Share this screen" }, Some(if on { "Approved computers of the pair group may look at this screen." } else { "Lets a computer of the pair group ask to look at this screen. Each one still needs your approval." }), Control::Switch(on), self.fr.reg(Act::Share)));
+        }
+        rows.push(SRow::new("Quiet hours", Some(if v.quiet.is_empty() { "No quiet hours are set for fleet work." } else { &v.quiet }), Control::Chevron, quiet));
         for o in &v.offers {
             rows.push(SRow::new(&format!("Join code {}", o.code), Some(&format!("for {}: tell it to the other computer with this computer's address and port. {} s left. It works once.", o.short, o.expires_in)), Control::None, 0));
         }
         y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("This computer", rows));
+        // fleet work (F-FLEET-18, 40): what waits for this person, the master's items with their state in words, what each member can take
+        if !v.work.cards.is_empty() {
+            let mut rows = Vec::new();
+            for (i, k) in v.work.cards.iter().enumerate() {
+                let (yes, no) = (self.fr.reg(Act::WorkCard(i, true)), self.fr.reg(Act::WorkCard(i, false)));
+                rows.push(SRow::new(&format!("Let it run: {}", clip(&k.summary, 70)), Some("Another member asked this computer to run it. It runs only after your yes."), Control::Chevron, yes));
+                rows.push(SRow::new(&format!("Refuse: {}", clip(&k.summary, 70)), Some("The master is told."), Control::Chevron, no));
+            }
+            y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("Waiting for you", rows));
+        }
+        if !v.work.items.is_empty() {
+            let rows: Vec<SRow> = v.work.items.iter().map(|k| SRow::new(&format!("{} ({})", k.title, k.kind), Some(&k.words), Control::Value(k.state.clone()), 0)).collect();
+            y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("Fleet work", rows));
+        }
+        if !v.work.commands.is_empty() {
+            let mut rows: Vec<SRow> = v.work.commands.iter().enumerate().map(|(i, k)| SRow::new(&k.name, Some("Other members may ask this computer to run it without asking you each time."), Control::Switch(k.on), self.fr.reg(Act::Command(i)))).collect();
+            rows.push(SRow::new("Shell lines from other members", Some("Off unless you switch it on; each line still asks you, with the line on the card."), Control::Switch(v.work.shell_lines), self.fr.reg(Act::ShellLines)));
+            y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("Commands other members may run here", rows));
+        }
+        if !v.work.advice.is_empty() {
+            let rows: Vec<SRow> = v.work.advice.iter().map(|k| SRow::new(&format!("About {}", clip(&k.work, 40)), Some(&k.text), Control::None, 0)).collect();
+            y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("Advice from the master", rows));
+        }
+        if !v.work.hosts.is_empty() {
+            let rows: Vec<SRow> = v.work.hosts.iter().map(|k| SRow::new(&k.name, Some(&k.words), Control::Value(k.state.clone()), 0)).collect();
+            y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("What each member can take", rows));
+        }
         if snap.fleets > 0 {
             let (offer, integ, fin, leave) = (self.fr.reg(Act::Offer), self.fr.reg(Act::Integrate), self.fr.reg(Act::Finalize), self.fr.reg(Act::Leave));
             let rows = vec![
@@ -492,6 +621,11 @@ impl FleetPanel {
         }
         y
     }
+}
+
+/// A line cut to `n` characters, with an ellipsis, for a row's title.
+fn clip(s: &str, n: usize) -> String {
+    if s.chars().count() <= n { s.to_string() } else { format!("{}\u{2026}", s.chars().take(n).collect::<String>()) }
 }
 
 fn primary_of(a: Act) -> bool {
@@ -614,6 +748,7 @@ impl SettingsPanel for FleetPanel {
                             'm' => Act::Mode,
                             'T' => Act::Tls,
                             'u' => Act::Relay,
+                            'h' => Act::Quiet,
                             'a' => Act::Address,
                             'i' => Act::Integrate,
                             'f' => Act::Finalize,

@@ -61,15 +61,24 @@ def _open_app(s, label):
     raise U.UiFail("no tile %r on Home (groups tried: %s)" % (label, groups))
 
 
+def _sdk_label(ident, name):
+    """The label of an app's switch on the Appearance page, from the build's own table (`sdkapps::WORDS`, same order as `IDS`): `<Name> (new screens, experimental)`."""
+    import os
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "crates", "iyakki-shared", "src", "sdkapps.rs")).read()
+    ids = re.findall(r'"([a-z0-9]+)"', re.search(r"pub const IDS: \[&str; \d+\] = \[(.*?)\];", src, re.S).group(1))
+    words = re.findall(r'"([^"]+)"', re.search(r"pub const WORDS: \[&str; \d+\] = \[(.*?)\];", src, re.S).group(1))
+    return "%s (new screens, experimental)" % (words[ids.index(ident)] if ident in ids and len(ids) == len(words) else name)
+
+
 def _sdk_version(s, ident, name):
-    """Make sure the SDK version of an app is the one chosen (Settings, Appearance, `<NAME> version (experimental)`), read back from the core's own file."""
+    """Make sure the new screens of an app are the ones chosen (Settings, Appearance, `<Name> (new screens, experimental)`), read back from the core's own file."""
     def chosen():
         return ident in re.split(r"[^a-z0-9]+", D._appdata_text(s).lower().split("sdk-apps", 1)[-1][:400]) if "sdk-apps" in D._appdata_text(s) else False
     if chosen():
         return "already chosen"
     open_settings(s, "Appearance")
-    label = "%s version (experimental)" % name
-    need(label in buttons(s) or any(label.lower() in b.lower() for b in buttons(s)), "no switch %r on the Appearance page: %s" % (label, [b for b in buttons(s) if "version" in b.lower()][:8]))
+    label = _sdk_label(ident, name)
+    need(label in buttons(s) or any(label.lower() in b.lower() for b in buttons(s)), "no switch %r on the Appearance page: %s" % (label, [b for b in buttons(s) if "new screens" in b.lower()][:8]))
     click(s, [b for b in buttons(s) if label.lower() in b.lower()][0], 1.5)
     for _ in range(8):
         if chosen():

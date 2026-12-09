@@ -144,3 +144,45 @@ fn the_acceptance_names_both_licence_texts_and_both_commits_so_a_new_pin_asks_ag
     assert!(fwpack::accepted_in(table(), &data, d).is_some());
     let _ = std::fs::remove_dir_all(&data);
 }
+
+#[test]
+fn only_the_plain_pi_5_model_names_qualify_not_a_pi_500_a_compute_module_or_a_model_with_a_longer_number() {
+    let sys = tmp("neighbours");
+    for (model, want) in [
+        ("Raspberry Pi 5 Model B Rev 1.1\0", true),
+        ("Raspberry Pi 5\0", true),
+        ("Raspberry Pi 500 Rev 1.0\0", false),
+        ("Raspberry Pi Compute Module 5 Rev 1.0\0", false),
+        ("Raspberry Pi 4 Model B Rev 1.5\0", false),
+        ("Raspberry Pi 3 Model B Plus\0", false),
+        ("", false),
+    ] {
+        put(&sys, "firmware/devicetree/base/model", model);
+        assert_eq!(is_pi5(&sys), want, "model {model:?}");
+        assert_eq!(offered(&sys, WIFI_FAIL, false), want, "the card follows the model {model:?}");
+    }
+    let _ = std::fs::remove_dir_all(&sys);
+}
+
+#[test]
+fn a_log_line_must_name_the_boards_file_and_the_failure_on_the_same_line() {
+    // the file name on one line and the word "failed" on another is not a missing file
+    assert!(!log_wants_wifi("[1.0] brcmfmac: loading brcm/brcmfmac43455-sdio.bin\n[1.1] something else failed\n"));
+    assert!(!log_wants_bluetooth("[1.0] Bluetooth: hci0: BCM: chip id 107\n[1.1] other: Opcode 0x1003 failed\n"));
+    // a log with both problems and noise between them is still read line by line
+    let both = format!("{WIFI_FAIL}[5.0] noise\n{BT_FAIL}");
+    assert!(log_wants_wifi(&both) && log_wants_bluetooth(&both));
+    // the plain-name fallback line alone (the second line the kernel prints) is enough
+    assert!(log_wants_wifi("[4.2] brcmfmac: Direct firmware load for brcm/brcmfmac43455-sdio.bin failed with error -2\n"));
+}
+
+#[test]
+fn the_variants_leave_the_licence_texts_and_files_outside_brcm_alone_and_keep_every_byte() {
+    let all = with_variants(vec![("LICENCE.x".into(), vec![9; 4]), ("other/file.bin".into(), vec![8; 4]), ("brcm/noext".into(), vec![7; 4])]);
+    let names: Vec<&str> = all.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(names, ["LICENCE.x", "other/file.bin", "brcm/noext"], "only a brcm/ file with an extension gets a model-named copy");
+    let two = with_variants(vec![("brcm/a.b.bin".into(), vec![1, 2, 3])]);
+    assert_eq!(two.len(), 2);
+    assert_eq!(two[1].0, "brcm/a.b.raspberrypi,5-model-b.bin", "the last dot splits the name");
+    assert_eq!(two[0].1, two[1].1);
+}

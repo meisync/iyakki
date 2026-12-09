@@ -51,8 +51,15 @@ struct Job {
     outcome: String,
 }
 
+/// F-SDK-9950e: a save in pieces the person said yes to (`total` bytes in all) and a question that still waits.
+struct Save {
+    total: u64,
+}
+
 #[derive(Default)]
 struct UserDoor {
+    saves: HashMap<String, Save>,
+    save_asks: Vec<(String, String, u64)>,
     grant: Option<Grant>,
     pending: Vec<(String, Plan)>,
     jobs: Vec<Job>,
@@ -256,6 +263,8 @@ impl HostDoor {
                 lines.push(format!("door.revoke computer={} folder={} ({why})", g.computer, g.folder));
             }
             u.pending.clear();
+            u.saves.clear();
+            u.save_asks.clear();
             for j in u.jobs.iter_mut().filter(|j| !j.state.finished()) {
                 j.state = JobState::Cancelled;
                 j.outcome = format!("Cancelled: the folder was let go. {} copied before that stay where they are.", plural(j.done_files));
@@ -265,6 +274,19 @@ impl HostDoor {
         for l in lines {
             self.log(st, user, l);
         }
+    }
+
+    /// F-SDK-9977: the background pump. WHAT: one step of every running copy of every person whose folder is open, with no request from a Files window, so a copy goes on while no window
+    /// ticks. The number is how many persons had a running copy that was stepped (0: nothing ran, and the connector was asked nothing). WHY here: the same `step` a window's
+    /// `Queue`/`Step` request makes, so the audit lines, the pause, the cancel and the let-go rules are one code path. The caller (the core's own timer) decides how often.
+    pub fn pump(&self, files: &dyn Files) -> usize {
+        let mut st = self.lock();
+        let mut users: Vec<String> = st.users.iter().filter(|(_, u)| u.grant.as_ref().is_some_and(|g| g.active) && u.jobs.iter().any(|j| j.state == JobState::Running)).map(|(n, _)| n.clone()).collect();
+        users.sort();
+        for u in &users {
+            self.step(&mut st, files, u);
+        }
+        users.len()
     }
 
     pub fn call(&self, files: &dyn Files, user: &str, app: &str, req: &DoorReq) -> Result<DoorReply, String> {
@@ -318,7 +340,109 @@ impl HostDoor {
             DoorReq::Resume { job } => self.change_job(&mut st, user, *job, "resume"),
             DoorReq::Cancel { job } => self.change_job(&mut st, user, *job, "cancel"),
             DoorReq::RunNow { job } => self.change_job(&mut st, user, *job, "run_now"),
+            DoorReq::Append { path, offset, total, b64 } => self.append(&mut st, user, path, *offset, *total, b64),
+            DoorReq::AppendAnswer { call, approve } => self.append_answer(&mut st, user, call, *approve),
+            DoorReq::Finish { path } => self.finish_save(&mut st, user, path),
+            DoorReq::Discard { path } => self.discard_save(&mut st, user, path),
         }
+    }
+
+    /// How many bytes the part file of `path` holds now (0 when it is not there), read from the folder's listing.
+    fn held(conn: &dyn DoorConnector, part: &str) -> Result<u64, String> {
+        let name = last(part);
+        Ok(conn.list(&parent(part))?.into_iter().find(|e| e.name == name && !e.is_dir).map_or(0, |e| e.size))
+    }
+
+    fn append(&self, st: &mut State, user: &str, path: &str, offset: u64, total: u64, b64: &str) -> Result<DoorReply, String> {
+        let conn = Self::open_conn(st, user)?;
+        let u = st.users.get(user).ok_or("No folder of a computer is offered.")?;
+        let Some(save) = u.saves.get(path) else {
+            // the first piece asks first; asked again before the answer it is the same question
+            if let Some((c, _, _)) = u.save_asks.iter().find(|(_, p, _)| p == path) {
+                let g = u.grant.as_ref().ok_or("No folder of a computer is offered.")?;
+                return Ok(DoorReply::Card { call: c.clone(), words: Self::save_card(path, total, &g.computer, &g.folder) });
+            }
+            if u.save_asks.len() >= MAX_PENDING_COPIES {
+                return Err(format!("{MAX_PENDING_COPIES} saves are already waiting for your answer: answer them first."));
+            }
+            let g = u.grant.as_ref().ok_or("No folder of a computer is offered.")?;
+            let words = Self::save_card(path, total, &g.computer, &g.folder);
+            st.next_call += 1;
+            let call = format!("save-{}", st.next_call);
+            st.users.entry(user.to_string()).or_default().save_asks.push((call.clone(), path.to_string(), total));
+            self.log(st, user, format!("door.append.asked {path} {total} bytes"));
+            return Ok(DoorReply::Card { call, words });
+        };
+        if total != save.total {
+            return Err(format!("The file was started as {} bytes, not {total}.", save.total));
+        }
+        let bytes = b64_decode(b64).ok_or("the piece is not plain base64")?;
+        if offset + bytes.len() as u64 > total {
+            return Err(format!("That is more than the {total} bytes the file was started with."));
+        }
+        let part = format!("{path}{PART_END}");
+        let held = Self::held(conn.as_ref(), &part)?;
+        if held != offset {
+            return Err(format!("The part holds {held} bytes, not {offset}: continue from {held}."));
+        }
+        conn.append(&part, offset, &bytes)?;
+        Ok(DoorReply::Done { words: format!("{} of {} saved.", size_words(offset + bytes.len() as u64), size_words(total)) })
+    }
+
+    fn save_card(path: &str, total: u64, computer: &str, folder: &str) -> String {
+        format!("Save \"{path}\" ({}, {total} B) into the folder \"{folder}\" of {computer}? It is written there in pieces and gets its name only when the last piece arrived; a file that is already there is never replaced. Nothing is written before you say yes.", size_words(total))
+    }
+
+    fn append_answer(&self, st: &mut State, user: &str, call: &str, approve: bool) -> Result<DoorReply, String> {
+        let u = st.users.get_mut(user).ok_or("There is no such question waiting.")?;
+        let i = u.save_asks.iter().position(|(c, _, _)| c == call).ok_or("There is no such question waiting.")?;
+        let (_, path, total) = u.save_asks.remove(i);
+        if !approve {
+            self.log(st, user, format!("door.append.no {path}"));
+            return Ok(DoorReply::Done { words: "Not saved: you said no.".into() });
+        }
+        st.users.entry(user.to_string()).or_default().saves.insert(path.clone(), Save { total });
+        self.log(st, user, format!("door.append.yes {path}"));
+        Ok(DoorReply::Done { words: format!("Saving \"{path}\" is allowed: send the pieces in order.") })
+    }
+
+    fn finish_save(&self, st: &mut State, user: &str, path: &str) -> Result<DoorReply, String> {
+        let conn = Self::open_conn(st, user)?;
+        let total = st.users.get(user).and_then(|u| u.saves.get(path)).map(|s| s.total).ok_or("No save of that name was started (or you did not say yes).")?;
+        let part = format!("{path}{PART_END}");
+        let held = Self::held(conn.as_ref(), &part)?;
+        if held != total {
+            return Err(format!("The part holds {held} of {total} bytes: the file is not whole yet, so it was not named."));
+        }
+        let (dir, name) = (parent(path), last(path).to_string());
+        let mut target = path.to_string();
+        let mut n = 2;
+        while conn.exists(&target)? {
+            target = join(&dir, &keep_both_name(&name, n));
+            n += 1;
+            if n > 99 {
+                return Err(format!("{path}: too many files of that name."));
+            }
+        }
+        conn.rename_new(&part, &target)?;
+        if let Some(u) = st.users.get_mut(user) {
+            u.saves.remove(path);
+        }
+        self.log(st, user, format!("door.append.done {target} {total} bytes"));
+        Ok(DoorReply::Done { words: format!("Saved as {target} ({}).", size_words(total)) })
+    }
+
+    fn discard_save(&self, st: &mut State, user: &str, path: &str) -> Result<DoorReply, String> {
+        let conn = Self::open_conn(st, user)?;
+        let part = format!("{path}{PART_END}");
+        if Self::held(conn.as_ref(), &part)? > 0 || conn.exists(&part)? {
+            conn.remove(&part)?;
+        }
+        if let Some(u) = st.users.get_mut(user) {
+            u.saves.remove(path);
+        }
+        self.log(st, user, format!("door.append.discard {path}"));
+        Ok(DoorReply::Done { words: "The part was thrown away.".into() })
     }
 
     fn open_conn(st: &State, user: &str) -> Result<Arc<dyn DoorConnector>, String> {

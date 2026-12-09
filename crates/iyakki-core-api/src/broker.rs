@@ -95,6 +95,12 @@ pub fn synthetic_input<R>(handle: impl FnOnce() -> R) -> R {
     r
 }
 
+/// Is this thread handling a key or tap that a paired computer sent (`dev input`)? Things only a person at the device may answer (turning the
+/// full-trust switch on) check this and refuse.
+pub fn is_paired_computer_input() -> bool {
+    SYNTHETIC.with(|c| c.get())
+}
+
 impl std::fmt::Display for Denial {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if *self == Denial::NoCard && SYNTHETIC.with(|c| c.get()) {
@@ -216,6 +222,12 @@ pub struct Broker {
 impl Broker {
     pub fn new(lookup: Arc<dyn ApprovalLookup>, card: Arc<dyn CardAsk>, sink: Arc<dyn AccessSink>, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> Broker {
         Broker { lookup, card, sink, clock, last: Mutex::new(HashMap::new()) }
+    }
+
+    /// Put the per-use card for `capability` on the person's screen and give their answer (ADDITIVE, F-MOB-125): for a request that is only a QUESTION
+    /// ("this phone asks to turn on the Mobile view"), where nothing is decided here and nothing is granted by asking. Nobody to ask is `Unavailable`.
+    pub fn ask_card(&self, caller: &Caller, capability: &str, label: &str) -> CardAnswer {
+        self.card.ask(caller, capability, label)
     }
 
     /// Whether the caller holds the capability at all (the grant, not the card).

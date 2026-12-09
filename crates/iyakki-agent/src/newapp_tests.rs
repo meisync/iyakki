@@ -25,7 +25,7 @@ fn the_generated_crate_has_every_file_no_placeholder_left_and_depends_on_the_sdk
     let d = scratch("files");
     let (root, written, in_repo) = generate("my-notes", Some(&d), Some(&sdk())).unwrap();
     assert!(!in_repo);
-    assert_eq!(written, ["Cargo.toml", "app.toml", "src/lib.rs", "src/ports.rs", "tests/golden.rs", "tests/starter.rs", "tests/touch.rs", "README.md", "examples/preview.rs"]);
+    assert_eq!(written, ["Cargo.toml", "app.toml", "src/lib.rs", "src/ports.rs", "tests/golden.rs", "tests/starter.rs", "tests/touch.rs", "tests/steps.rs", "tests/steps/starter.json", "README.md", "examples/preview.rs"]);
     for rel in &written {
         let t = std::fs::read_to_string(root.join(rel)).unwrap();
         assert!(!t.contains("{{"), "{rel} still has a placeholder");
@@ -93,7 +93,7 @@ fn the_command_prints_what_to_do_next_and_refuses_what_it_should() {
 fn with_tile_the_crate_also_builds_as_a_wasm_tile_and_says_how() {
     let d = scratch("tile");
     let (root, written, _) = generate_with("tiled", Some(&d), Some(&sdk()), true).unwrap();
-    assert_eq!(written, ["Cargo.toml", "app.toml", "src/lib.rs", "src/ports.rs", "tests/golden.rs", "tests/starter.rs", "tests/touch.rs", "src/tile.rs", "README.md", "examples/preview.rs"]);
+    assert_eq!(written, ["Cargo.toml", "app.toml", "src/lib.rs", "src/ports.rs", "tests/golden.rs", "tests/starter.rs", "tests/touch.rs", "tests/steps.rs", "tests/steps/starter.json", "src/tile.rs", "README.md", "examples/preview.rs"]);
     for rel in &written {
         assert!(!std::fs::read_to_string(root.join(rel)).unwrap().contains("{{"), "{rel} still has a placeholder");
     }

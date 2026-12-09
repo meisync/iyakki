@@ -69,14 +69,19 @@ pub(crate) struct RealTime {
     /// Tell the rest of the process (the assistant, the calendar) about a new zone. Off in tests, which share one process.
     global_zone: bool,
     job: Worker<String>,
+    /// A "Detect now" that runs: (when it started, the time of the last lookup before it). It ended when the settings carry a newer lookup time.
+    lookup: std::sync::Mutex<Option<(i64, i64)>>,
 }
+
+/// How long the page waits for a lookup before it says so (the core's own limit is 30 seconds).
+const LOOKUP_WAIT_SECS: i64 = 45;
 
 area_port!(RealTime);
 
 impl RealTime {
     pub(crate) fn new(env: &Env) -> RealTime {
         let set_clock: ClockSetter = if crate::TESTING { Arc::new(|_| Err("The clock is not set in tests.".to_string())) } else { Arc::new(|unix| crate::agent().ntp().set_clock(unix)) };
-        RealTime { env: env.clone(), set_clock, global_zone: !crate::TESTING, job: Worker::default() }
+        RealTime { env: env.clone(), set_clock, global_zone: !crate::TESTING, job: Worker::default(), lookup: std::sync::Mutex::new(None) }
     }
 
     /// Use another way to set the clock (tests record).
@@ -185,12 +190,56 @@ impl p::TimePort for RealTime {
     }
     fn detect_zone(&self) -> Result<String, String> {
         let global = self.global_zone;
+        let before = self.env.sys.time_settings().zone_checked_at;
         let started = self.env.sys.zone_lookup_in_background(Arc::new(move |z: &str| {
             if global {
                 clock::set_chosen_zone(z);
             }
         }));
-        Ok(if started { "Looking up the time zone (asks ipapi.co, then worldtimeapi.org)...".to_string() } else { "A lookup is already running.".to_string() })
+        if started {
+            *self.lookup.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((clock::now_unix(), before));
+        }
+        Ok(if started { "Looking up the time zone...".to_string() } else { "A lookup is already running.".to_string() })
+    }
+    fn detecting(&self) -> bool {
+        let now = clock::now_unix();
+        match *self.lookup.lock().unwrap_or_else(std::sync::PoisonError::into_inner) {
+            Some((at, before)) => self.env.sys.time_settings().zone_checked_at == before && now - at < LOOKUP_WAIT_SECS,
+            None => false,
+        }
+    }
+    fn detect_result(&self) -> Option<Result<(String, String), String>> {
+        let mut g = self.lookup.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (at, before) = (*g)?;
+        let t = self.env.sys.time_settings();
+        if t.zone_checked_at != before {
+            *g = None;
+            // the note is "source: zone" after a lookup that worked, else the one short line it failed with
+            return Some(match t.zone_note.split_once(": ") {
+                Some((src, zone)) if !t.zone_note.starts_with("Could not") => Ok((zone.to_string(), src.to_string())),
+                _ => Err(t.zone_note),
+            });
+        }
+        if clock::now_unix() - at >= LOOKUP_WAIT_SECS {
+            *g = None;
+            return Some(Err("Could not detect: no lookup service answered in time. Pick your zone from the list.".into()));
+        }
+        None
+    }
+    fn zone_choices(&self) -> Vec<(String, String)> {
+        let now = clock::now_unix();
+        clock::zone_names()
+            .into_iter()
+            .map(|n| {
+                let off = clock::Zone::named(&n).map_or(0, |z| z.local(now).offset);
+                let (sign, a) = if off < 0 { ('-', -off) } else { ('+', off) };
+                let label = format!("UTC{sign}{:02}:{:02}", a / 3600, a % 3600 / 60);
+                (n, label)
+            })
+            .collect()
+    }
+    fn zone_current(&self) -> String {
+        self.env.sys.time_settings().zone
     }
     fn set_ntp_off(&self, off: bool) -> Result<(), String> {
         self.update(|t| t.no_ntp = off)
@@ -938,5 +987,37 @@ impl p::HostNamePort for RealHostName {
             Some(f) => f(name, &self.etc),
             None => self.env.os.hardware().set_hostname(name, &self.etc),
         }
+    }
+}
+
+// ---- Security (F-PQ-03) -------------------------------------------------------------------------------------------------------------------
+
+/// The real Security port: the core's `pq_security` facet for the signed-in person (the core checks the administrator and audits the change by endpoint name;
+/// the page adds its own audit line). Names and counters only.
+pub(crate) struct RealSecurity {
+    env: Env,
+}
+
+area_port!(RealSecurity);
+
+impl RealSecurity {
+    pub(crate) fn new(env: &Env) -> RealSecurity {
+        RealSecurity { env: env.clone() }
+    }
+}
+
+impl p::SecurityPort for RealSecurity {
+    fn rows(&self) -> Result<Vec<p::PqRow>, String> {
+        Ok(self
+            .env
+            .core
+            .pq_security()
+            .status(&self.env.user)?
+            .into_iter()
+            .map(|e| p::PqRow { endpoint: e.endpoint, label: e.label, on: e.hybrid_offer, accepted: e.accepted, hybrid: e.hybrid, classical: e.classical, downgrades: e.downgrades, last_group: e.last_group })
+            .collect())
+    }
+    fn set(&self, endpoint: &str, on: bool) -> Result<(), String> {
+        self.env.core.pq_security().set(&self.env.user, endpoint, on)
     }
 }

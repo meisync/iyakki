@@ -65,6 +65,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 3000 button Behind%20the%20dialog
 rrect 360 277.2 560 165.6 10 0c0e13ff
+outline 360 277.2 560 165.6 10 1 3a3f4eff
 text 372 289.2 20 eaedf4ff bold Install%20%E2%80%9CFolder%20tidy%E2%80%9D%3F
 clip 372 322.2 536 75.6
 text 372 322.2 13 74d6a0ff bold Verified

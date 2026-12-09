@@ -1,0 +1,69 @@
+/* The phone Radio page in the OS Radio's look (F-MOB-150): the OS dark tokens (crates/iyakki-uikit ui.rs: BG_TOP 22,24,31, CARD 31,34,43,
+   BORDER 58,63,78, TEXT 234,237,244, MUTED 172,178,194; fx.rs: CYAN 70,225,255, MAGENTA 255,80,190; Radio accent 190,235,80). Always dark, as the OS. */
+#radio { --r-bg: #16181f; --r-bg2: #0b0c11; --r-card: #1f222b; --r-sel: #2e3446; --r-border: #3a3f4e; --r-text: #eaedf4; --r-muted: #acb2c2; --r-accent: #beeb50; --r-cyan: #46e1ff; --r-magenta: #ff50be; --r-err: #ff8a80; position: relative; color: var(--r-text); }
+body.radio { background: linear-gradient(var(--r-bg, #16181f), var(--r-bg2, #0b0c11)) fixed #16181f; padding-top: calc(8px + env(safe-area-inset-top)); color: #eaedf4; }
+body.radio > header { display: none; }
+body.radio > .notice { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 5; margin: 0; }
+.r-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.r-head h2 { margin: 0; font-size: 20px; letter-spacing: 0.04em; flex: 1 1 auto; min-width: 0; }
+.r-ico { width: 48px; height: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 30px; line-height: 1; color: var(--r-text); background: var(--r-card); border: 1px solid var(--r-border); border-radius: 12px; }
+.r-chip { min-height: 48px; max-width: 46%; padding: 6px 14px; color: var(--r-accent); background: transparent; border: 1px solid var(--r-border); border-radius: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-card { background: var(--r-card); border: 1px solid var(--r-border); border-radius: 16px; padding: 14px 14px 10px; margin-bottom: 14px; box-shadow: 0 0 18px rgba(70, 225, 255, 0.05); transition: box-shadow 0.4s, border-color 0.4s; }
+.r-card.live { border-color: var(--r-cyan); box-shadow: 0 0 26px rgba(70, 225, 255, 0.22), 0 0 40px rgba(255, 80, 190, 0.12); }
+.r-name { margin: 0; font-size: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.r-sub { margin: 2px 0 8px; color: var(--r-muted); font-size: 14px; min-height: 20px; }
+.r-status { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--r-sel); color: var(--r-text); font-size: 14px; }
+.r-status.err { color: var(--r-err); }
+.r-wave { display: block; width: 100%; height: 100px; background: #15171f; border-radius: 10px; }
+.r-wavelabel { margin: 4px 0 0; min-height: 16px; color: var(--r-muted); font-size: 12px; }
+.r-transport { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+.r-circle { width: 52px; height: 52px; min-height: 48px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--r-muted); background: #1c1f28; border: 1.5px solid #6b7183; }
+.r-circle.r-hot { width: 60px; height: 60px; color: var(--r-text); border-color: var(--r-cyan); background: rgba(70, 225, 255, 0.27); }
+.r-circle.r-hot.on { border-color: var(--r-magenta); background: rgba(255, 80, 190, 0.27); }
+.r-vol { flex: 1 1 120px; display: flex; align-items: center; justify-content: flex-end; min-width: 110px; }
+.r-vol input[type=range] { width: 100%; min-height: 48px; accent-color: var(--r-accent); background: none; border: 0; }
+#radio .r-chip#radio-phonevol { max-width: none; color: var(--r-text); }
+#radio-list { margin-top: 4px; }
+.r-item { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 12px; background: var(--r-card); border: 1px solid var(--r-border); border-radius: 12px; margin-bottom: 8px; }
+.r-item.playing { border-color: var(--r-accent); background: var(--r-sel); }
+.r-item button.station { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-height: 52px; width: auto; text-align: left; color: var(--r-text); background: none; border: 0; padding: 0; }
+.r-item .sn { flex: 1 1 auto; font-size: 17px; overflow-wrap: anywhere; }
+.r-item .sl { color: var(--r-muted); font-size: 13px; }
+.r-item .rm { min-height: 48px; color: var(--r-err); background: none; border: 1px solid var(--r-border); }
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
+.eq i { display: block; width: 3px; background: var(--r-accent); border-radius: 1px; height: 6px; animation: r-eq 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: 0.2s; }
+.eq i:nth-child(3) { animation-delay: 0.45s; }
+@keyframes r-eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+.r-more { background: var(--r-card); border: 1px solid var(--r-border); border-radius: 12px; padding: 4px 12px 10px; margin: 8px 0; }
+.r-more summary { min-height: 48px; display: flex; align-items: center; }
+#radio .quiet { color: var(--r-muted); }
+#radio button, #radio select, #radio input { color: var(--r-text); background: var(--r-card); border-color: var(--r-border); }
+#radio .r-ico, #radio .r-circle, #radio .r-chip { border-color: var(--r-border); }
+#radio .r-circle.r-hot { border-color: var(--r-cyan); } #radio .r-circle.r-hot.on { border-color: var(--r-magenta); }
+#radio .r-chip { background: transparent; color: var(--r-accent); }
+#radio .r-item button.station, #radio .r-item .rm { background: none; }
+#radio button:focus-visible, #radio input:focus-visible, #radio summary:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 2px; }
+/* the side drawer: from the left, over a scrim; closed it is off screen and not reachable */
+#radio-scrim { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.55); opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
+#radio-scrim.open { opacity: 1; visibility: visible; }
+#radio-drawer { position: fixed; z-index: 31; top: 0; bottom: 0; left: 0; width: min(84vw, 340px); padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; background: #1b1e27; border-right: 1px solid var(--r-border); transform: translateX(-102%); visibility: hidden; transition: transform 0.22s ease-out, visibility 0.22s; }
+#radio-drawer.open { transform: none; visibility: visible; }
+#radio-drawer h2 { margin: 4px 4px 8px; }
+#radio-find { min-height: 48px; width: 100%; padding: 8px 12px; margin-bottom: 8px; }
+#radio-langs { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+#radio-langs li { padding: 0; margin: 0 0 4px; background: none; border: 0; }
+#radio-langs button.lang { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; }
+#radio-langs button.lang[aria-checked=true] { background: var(--r-sel); border-color: var(--r-accent); color: var(--r-accent); }
+#radio-langs button.lang::before { content: ''; flex: 0 0 18px; height: 18px; border-radius: 50%; border: 2px solid var(--r-muted); }
+#radio-langs button.lang[aria-checked=true]::before { border-color: var(--r-accent); background: radial-gradient(var(--r-accent) 45%, transparent 50%); }
+#radio-langs .ln { flex: 1 1 auto; }
+#radio-langs .lc { color: var(--r-muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) {
+  #radio-drawer, #radio-scrim, .r-card { transition: none; }
+  .eq i { animation: none; height: 10px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .r-wave { height: 70px; }
+  #radio-list { display: block; }
+}

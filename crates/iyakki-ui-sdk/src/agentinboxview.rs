@@ -75,7 +75,9 @@ const A_TPL_ADD: u32 = A_TPL + MAX_TEMPLATE_ROWS as u32;
 const A_TPL_SAVE: u32 = A_TPL_ADD + 1;
 const A_TPL_CANCEL: u32 = A_TPL_SAVE + 1;
 const A_TPL_FIELD: u32 = A_TPL_CANCEL + 1;
-pub const ACTIONS: u32 = A_TPL_FIELD + 3;
+/// F-IDE-151: Other model (hand a stopped run to another model).
+const A_MODEL: u32 = A_TPL_FIELD + 3;
+pub const ACTIONS: u32 = A_MODEL + 1;
 /// The core is read on the first tick and then every this many ticks (a tick comes about 30 times a second), and at once after every change.
 pub const REFRESH_TICKS: u32 = 60;
 /// What Summarise sends the agent.
@@ -145,6 +147,9 @@ pub struct AgentInboxView {
     focus: usize,
     focus_moved: bool,
     stop_ask: bool,
+    /// F-IDE-151: the box asks for a model name (the typed text is the name), and the model the person was asked about (the Yes hands the run on).
+    model_entry: bool,
+    hand_ask: Option<String>,
     talk: Vec<TalkLine>,
     atop: usize,
     /// The switcher: what is typed and the chosen row.
@@ -227,7 +232,7 @@ fn whole(c: &mut dyn Canvas, size: f32, style: TextStyle, s: &str, w: f32) -> Ve
 
 impl AgentInboxView {
     pub fn new(port: Box<dyn AgentsPort>, base: u32) -> AgentInboxView {
-        AgentInboxView { port, base, inbox: Inbox::new(), mode: Mode::List, sel: 0, top: 0, search_focus: false, reply: String::new(), focus: 0, focus_moved: false, stop_ask: false, talk: vec![], atop: 0, space_query: String::new(), space_sel: 0, note: None, error: None, read_failed: false, unavailable: false, open_folder: None, loaded: false, prefs_read: false, core_search: true, templates: vec![], tpl_sel: 0, tpl_ask: None, tpl_note: None, tpl_form: None, searched: String::new(), ticks: 0, page: vec![], space_page: vec![] }
+        AgentInboxView { port, base, inbox: Inbox::new(), mode: Mode::List, sel: 0, top: 0, search_focus: false, reply: String::new(), focus: 0, focus_moved: false, stop_ask: false, model_entry: false, hand_ask: None, talk: vec![], atop: 0, space_query: String::new(), space_sel: 0, note: None, error: None, read_failed: false, unavailable: false, open_folder: None, loaded: false, prefs_read: false, core_search: true, templates: vec![], tpl_sel: 0, tpl_ask: None, tpl_note: None, tpl_form: None, searched: String::new(), ticks: 0, page: vec![], space_page: vec![] }
     }
 
     pub fn owns(&self, a: u32) -> bool {
@@ -349,12 +354,15 @@ impl AgentInboxView {
         self.focus_moved = true;
         self.atop = 0;
         self.stop_ask = false;
+        self.model_entry = false;
+        self.hand_ask = None;
         self.read_talk(id);
     }
 
     /// Ask "Stop this run?" on the open agent (the Stop button does this).
     pub fn ask_stop(&mut self) {
         if matches!(self.mode, Mode::Agent(_)) {
+            self.hand_on_cancel();
             self.stop_ask = true;
         }
     }
@@ -368,7 +376,7 @@ impl AgentInboxView {
 
     /// The controls of the open agent in the order the keyboard walks them: the reply box first, the card's own buttons last.
     fn stops(&self, r: &AgentRun) -> Vec<(&'static str, u32)> {
-        let mut v = vec![("Reply", A_REPLY_BOX), ("Send", A_SEND)];
+        let mut v = vec![("Reply", A_REPLY_BOX), (if self.model_entry { "Hand on" } else { "Send" }, A_SEND)];
         v.extend(self.tools(r));
         v.push(("Back", A_BACK));
         if r.wait() == Wait::Approval {
@@ -380,7 +388,7 @@ impl AgentInboxView {
 
     /// The buttons under the reply box: what can be asked of this run now (or the answer to the stop question).
     fn tools(&self, r: &AgentRun) -> Vec<(&'static str, u32)> {
-        if self.stop_ask {
+        if self.stop_ask || self.hand_ask.is_some() {
             return vec![("No", A_NO), ("Yes", A_YES)];
         }
         let mut v = vec![];
@@ -391,6 +399,9 @@ impl AgentInboxView {
             v.push(("Resume", A_RESUME));
         }
         v.push(("Summarise", A_SUMMARISE));
+        if r.paused || r.over() {
+            v.push(("Other model", A_MODEL));
+        }
         v.push(if self.inbox.pinned(&r.id) { ("Unpin", A_PIN) } else { ("Pin", A_PIN) });
         if r.bucket() == Bucket::Waiting {
             if self.inbox.snoozed_until(&r.id).is_some() {
@@ -436,6 +447,10 @@ impl AgentInboxView {
         if self.reply.trim().is_empty() {
             return;
         }
+        if self.model_entry {
+            self.ask_hand_on(&id);
+            return;
+        }
         let text = std::mem::take(&mut self.reply);
         match self.port.tell(&id, &text) {
             Ok(w) => self.note = Some(w),
@@ -446,6 +461,36 @@ impl AgentInboxView {
             }
         }
         self.reload();
+    }
+
+    /// F-IDE-151: the name is typed: the core checks the run and the model (a refusal is a sentence); then the person is asked.
+    fn ask_hand_on(&mut self, id: &str) {
+        let model = self.reply.trim().to_string();
+        match self.port.hand_on_model(id, &model, false) {
+            Ok(_) => self.hand_ask = Some(model),
+            Err(e) => self.error = Some(e.words()),
+        }
+    }
+
+    /// F-IDE-151: the person said Yes to the question: the run goes to the model.
+    fn hand_on_yes(&mut self, id: &str) {
+        let Some(model) = self.hand_ask.take() else { return };
+        self.model_entry = false;
+        self.reply.clear();
+        match self.port.hand_on_model(id, &model, true) {
+            Ok((_, w)) => self.note = Some(w),
+            Err(e) => self.error = Some(e.words()),
+        }
+        self.reload();
+    }
+
+    /// F-IDE-151: leave the model entry and its question without handing anything on.
+    fn hand_on_cancel(&mut self) {
+        if self.model_entry {
+            self.reply.clear();
+        }
+        self.model_entry = false;
+        self.hand_ask = None;
     }
 
     /// F-IDE-141: read the saved starts and show them.
@@ -625,7 +670,24 @@ impl AgentInboxView {
             A_BACK => {
                 self.mode = Mode::List;
                 self.stop_ask = false;
+                self.hand_on_cancel();
             }
+            A_MODEL => {
+                let Some(r) = cur else { return false };
+                if r.paused || r.over() {
+                    self.stop_ask = false;
+                    self.model_entry = true;
+                    self.hand_ask = None;
+                    self.reply.clear();
+                    self.focus = 0;
+                    self.focus_moved = true;
+                }
+            }
+            A_YES if self.hand_ask.is_some() => {
+                let Some(r) = cur else { return false };
+                self.hand_on_yes(&r.id);
+            }
+            A_NO if self.hand_ask.is_some() => self.hand_on_cancel(),
             A_SPACE_BOX => {}
             A_REPLY_BOX => self.focus = 0,
             A_SEND => self.send(),
@@ -786,6 +848,7 @@ impl AgentInboxView {
                 let stops = self.stops(&r);
                 match k {
                     UiKey::Esc if self.stop_ask => self.stop_ask = false,
+                    UiKey::Esc if self.hand_ask.is_some() || self.model_entry => self.hand_on_cancel(),
                     UiKey::Esc => self.mode = Mode::List,
                     UiKey::Down | UiKey::Tab => {
                         self.focus = (self.focus + 1).min(stops.len().saturating_sub(1));
@@ -1089,11 +1152,17 @@ impl AgentInboxView {
             (words, rects, fh)
         });
         let card_h = card.as_ref().map(|(w, _, fh)| w.len() as f32 * slead + m.gap(Space::Xs) + fh + gap).unwrap_or(0.0);
-        let send_w = widgets::button_width(c, m, "Send").min(area.w);
+        let send_w = widgets::button_width(c, m, if self.model_entry { "Hand on" } else { "Send" }).min(area.w);
         let reply_h = if area.w - send_w - gap >= m.em(EM_BOX) { h } else { 2.0 * h + m.gap(Space::Xs) } + gap;
         let tools = self.tools(r);
         let tool_labels: Vec<&str> = tools.iter().map(|t| t.0).collect();
-        let ask = if self.stop_ask { lines(c, small, TextStyle::Bold, &format!("Stop {}? It keeps what it did and you can resume it.", r.name()), area.w, SUB_LINES) } else { vec![] };
+        let ask = if self.stop_ask {
+            lines(c, small, TextStyle::Bold, &format!("Stop {}? It keeps what it did and you can resume it.", r.name()), area.w, SUB_LINES)
+        } else if let Some(model) = &self.hand_ask {
+            lines(c, small, TextStyle::Bold, &format!("Hand {} to {model}? Its goal and the changes in its working copy move with it; its conversation does not.", r.name()), area.w, SUB_LINES)
+        } else {
+            vec![]
+        };
         let (tool_rects, tool_fh) = flow(c, m, &tool_labels, area.w);
         let tools_h = ask.len() as f32 * slead + tool_fh;
         // the conversation: its lines wrapped; all the room that is left when the controls can be pinned, else its last few lines as a block
@@ -1207,7 +1276,7 @@ impl AgentInboxView {
                     }
                 }
                 Block::Reply => {
-                    self.box_and_button(c, th, m, Rect::new(area.x, y, area.w, *bh), "Reply to this agent", &self.reply.clone(), self.focus == 0, A_REPLY_BOX, Some(("Send", A_SEND, ring(A_SEND))));
+                    self.box_and_button(c, th, m, Rect::new(area.x, y, area.w, *bh), if self.model_entry { "Which model should take this run?" } else { "Reply to this agent" }, &self.reply.clone(), self.focus == 0, A_REPLY_BOX, Some((if self.model_entry { "Hand on" } else { "Send" }, A_SEND, ring(A_SEND))));
                 }
                 Block::Buttons => {
                     let mut ty = y;

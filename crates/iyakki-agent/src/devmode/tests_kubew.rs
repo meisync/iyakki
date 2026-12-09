@@ -420,7 +420,7 @@ fn a_new_namespace_carries_quota_limits_default_deny_restricted_level_and_a_role
     }
     assert!(e.cl.has("dev-laptop", "LimitRange", "dev-limits"));
     let net = e.cl.obj("dev-laptop", "NetworkPolicy", "dev-default-deny");
-    assert_eq!(net["spec"]["podSelector"], json!({}), "every pod");
+    assert_eq!(net["spec"]["podSelector"], json!({ "matchExpressions": [{ "key": "iyakki.dev/toolbox", "operator": "DoesNotExist" }] }), "every pod except a toolbox pod (D-TOOLBOX-MAP-1: it has its own deny-all policy)");
     assert_eq!(net["spec"]["policyTypes"], json!(["Ingress", "Egress"]));
     assert_eq!(net["spec"]["ingress"], json!([{ "from": [{ "podSelector": {} }] }]), "ingress only from the namespace itself");
     let egress = net["spec"]["egress"].as_array().unwrap();

@@ -115,8 +115,8 @@ pub fn check(root: &Path) -> Vec<String> {
         Some(_) => bad.push(format!("CHANGELOG.md has no `## [{ws}]` entry")),
         None => bad.push("CHANGELOG.md is missing".into()),
     }
-    if !root.join(format!("RELEASE-NOTES-{ws}.md")).exists() {
-        bad.push(format!("RELEASE-NOTES-{ws}.md is missing"));
+    if !root.join(format!("release-notes/RELEASE-NOTES-{ws}.md")).exists() {
+        bad.push(format!("release-notes/RELEASE-NOTES-{ws}.md is missing"));
     }
     bad
 }
@@ -158,7 +158,8 @@ mod tests {
         assert!(bad.iter().any(|b| b.contains("Cargo.lock: iyakki-a is at 0.1.0")), "{bad:?}");
         assert!(bad.iter().any(|b| b.contains("CHANGELOG.md is missing")) && bad.iter().any(|b| b.contains("RELEASE-NOTES-0.2.0.md")));
         std::fs::write(d.join("CHANGELOG.md"), "# Changelog\n## [0.2.0] - 2026-01-01\n").unwrap();
-        std::fs::write(d.join("RELEASE-NOTES-0.2.0.md"), "x").unwrap();
+        std::fs::create_dir_all(d.join("release-notes")).unwrap();
+        std::fs::write(d.join("release-notes/RELEASE-NOTES-0.2.0.md"), "x").unwrap();
         std::fs::write(d.join("Cargo.lock"), "[[package]]\nname = \"iyakki-a\"\nversion = \"0.2.0\"\n").unwrap();
         assert_eq!(check(&d), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&d);

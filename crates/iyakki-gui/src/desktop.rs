@@ -95,6 +95,7 @@ fn chord_code(k: egui::Key) -> Option<u16> {
         K::Tab => 15,
         K::M => 50,
         K::ArrowUp => 103,
+        K::Home => 102,
         K::PageUp => 104,
         K::ArrowLeft => 105,
         K::ArrowRight => 106,
@@ -548,6 +549,7 @@ mod tests {
         assert_eq!(super::layout_chord(K::Tab, true, true, false), Some(Event::Layout(LayoutKey::Cycle { back: false })));
         assert_eq!(super::layout_chord(K::Tab, true, true, true), Some(Event::Layout(LayoutKey::Cycle { back: true })));
         assert_eq!(super::layout_chord(K::M, true, true, false), Some(Event::Layout(LayoutKey::NextDisplay)));
+        assert_eq!(super::layout_chord(K::S, true, true, false), Some(Event::Layout(LayoutKey::Machines)), "Control + Alt + S opens the Machines tile (F-FLEET-33)");
         assert!(super::layout_chord(K::ArrowLeft, true, false, false).is_none(), "Ctrl alone is unchanged");
         assert!(super::layout_chord(K::ArrowLeft, false, true, false).is_none(), "Alt alone is unchanged");
         assert!(super::layout_chord(K::A, true, true, false).is_none(), "letters other than M are not chords");
@@ -556,7 +558,7 @@ mod tests {
     #[test]
     fn every_chord_key_the_framebuffer_shell_knows_is_known_to_the_window() {
         use eframe::egui::Key as K;
-        let keys = [K::Num1, K::Num2, K::Num3, K::Num4, K::Num5, K::Num6, K::Num7, K::Num8, K::Num9, K::Num0, K::Tab, K::M, K::ArrowUp, K::PageUp, K::ArrowLeft, K::ArrowRight, K::ArrowDown, K::PageDown];
+        let keys = [K::Num1, K::Num2, K::Num3, K::Num4, K::Num5, K::Num6, K::Num7, K::Num8, K::Num9, K::Num0, K::Tab, K::M, K::S, K::ArrowUp, K::PageUp, K::ArrowLeft, K::ArrowRight, K::ArrowDown, K::PageDown];
         for k in keys {
             let code = super::chord_code(k).unwrap_or_else(|| panic!("{k:?}"));
             assert!(iyakki_shell::panes::chord_from_evdev(code, false).is_some(), "{k:?} -> {code}");

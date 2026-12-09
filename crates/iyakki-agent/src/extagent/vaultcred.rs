@@ -59,3 +59,9 @@ pub fn claude_run_folder(svc: &Arc<Services>, user: &str) -> Result<Option<RunFo
     let home = super::login::login_home(user, svc.dir());
     iyakki_extagentx::vaultlogin::for_run(Arc::new(SvcVault { svc: svc.clone(), user: user.to_string() }), &home, &run_root())
 }
+
+/// F-SDK-9955a: the private folder for one Claude Code run of an ACCOUNT (its own home and its own vault entry `entry`).
+pub fn claude_account_run_folder(svc: &Arc<Services>, user: &str, home: &std::path::Path, entry: &str) -> Result<Option<RunFolder>, String> {
+    let vault = Arc::new(iyakki_extagentx::agentaccounts::EntryAlias::new(Arc::new(SvcVault { svc: svc.clone(), user: user.to_string() }), iyakki_extagentx::vaultlogin::CLAUDE_VAULT, entry));
+    iyakki_extagentx::vaultlogin::for_run(vault, home, &run_root())
+}

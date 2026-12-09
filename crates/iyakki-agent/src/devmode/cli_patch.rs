@@ -10,7 +10,7 @@ use super::cli_adb::{ask_grant, CHUNK};
 use super::client::DevClient;
 use super::patch;
 
-pub const USAGE: &str = "usage: iyakki dev patch <build DIR -o PACK [--delta-from OLD_FILE|PACK|DIR] | show PACK|DIR | apply PACK|DIR [--live|--next-boot] [--shell] [--layer-override WHY] | list | remove ID | rollback LAYER [--version V] [--commit C] | layers [--history] | live-enable | live-status>";
+pub const USAGE: &str = "usage: iyakki dev patch <build DIR -o PACK [--delta-from OLD_FILE|PACK|DIR] [--record LAYERS.JSON --for-layer NAME [--base-record IMAGE_LAYERS.JSON]] | show PACK|DIR | apply PACK|DIR [--live|--next-boot] [--shell] [--layer-override WHY] | list | remove ID | rollback LAYER [--version V] [--commit C] | layers [--history] | live-enable | live-status>";
 
 /// Returns `Some(result)` when `cmd` is `patch`.
 pub(super) fn run(cmd: &str, args: &Args, connect: &dyn Fn() -> Result<DevClient, String>, out: &mut dyn FnMut(&str)) -> Option<Result<(), String>> {
@@ -32,10 +32,22 @@ pub(super) fn run(cmd: &str, args: &Args, connect: &dyn Fn() -> Result<DevClient
     })
 }
 
-fn build(args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub(super) fn build(args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), String> {
     let dir = args.pos.get(2).ok_or_else(|| USAGE.to_string())?;
     let to = PathBuf::from(args.get("-o").ok_or("where should the pack go? -o PACK")?);
-    let bytes = patch::build_with(Path::new(dir), args.get("--delta-from").map(Path::new))?;
+    let mut bytes = patch::build_with(Path::new(dir), args.get("--delta-from").map(Path::new))?;
+    // the layer record the pack belongs to (F-UPD-33): the device checks it before a byte is written
+    match (args.get("--record"), args.get("--for-layer")) {
+        (None, None) => {}
+        (Some(rec), Some(layer)) => {
+            let claim = super::cli_push_apps::claim_for_layer(layer, Path::new(rec), args.get("--base-record").map(Path::new))?;
+            let mut p = patch::decode(&bytes)?;
+            p.manifest.layer = Some(claim);
+            bytes = patch::encode(&p.manifest, &p.content);
+        }
+        (Some(_), None) => return Err("--record needs --for-layer NAME (base, core or ui): which layer of the record this patch belongs to".into()),
+        (None, Some(_)) => return Err("--for-layer needs --record FILE (the layers.json the build wrote)".into()),
+    }
     std::fs::write(&to, &bytes).map_err(|e| format!("{}: {e}", to.display()))?;
     let p = patch::decode(&bytes)?;
     out(&format!("Built {} ({}): {} file(s), {} KB, in {}", p.manifest.id, p.manifest.title, p.manifest.ops.len(), bytes.len().div_ceil(1024), to.display()));

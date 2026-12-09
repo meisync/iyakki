@@ -1,0 +1,14 @@
+{
+  "name": "sample: the notes list, the Add button, a wide frame",
+  "steps": [
+    {"expect-control": "Add"},
+    {"expect-text": "Try the wallpaper picker"},
+    {"expect-text": "Resize the window"},
+    {"expect-no-text": "A note from a step file"},
+    {"resize": [800, 480]},
+    {"expect-control": "Add"},
+    {"text-scale": 2},
+    {"expect-control": "Add"},
+    {"dump-tree": "out/notes.json"}
+  ]
+}

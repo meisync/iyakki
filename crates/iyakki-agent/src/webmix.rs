@@ -331,6 +331,12 @@ pub fn engine_env(data_dir: &Path) -> Vec<(String, String)> {
     engine_env_with(active(), data_dir, &ensure)
 }
 
+/// (test helper) The engine's environment while the browser mixer is off.
+#[cfg(test)]
+pub(crate) fn engine_env_off_for_test() -> Vec<(String, String)> {
+    engine_env_with(false, Path::new("/nonexistent-dir"), &|_| true)
+}
+
 fn engine_env_with(on: bool, data_dir: &Path, start_tap: &dyn Fn(&Path) -> bool) -> Vec<(String, String)> {
     if !on {
         return Vec::new();

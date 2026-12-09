@@ -200,8 +200,9 @@ impl StoryApp {
         let mut v = Vec::new();
         if self.prefs.agent.is_some() {
             if let Ok(Some((req, label, _, _))) = self.agent_request(port, &[]) {
-                let Some(chat) = port.scene_agent_chat(&req) else { return v };
-                v.push(Drawer { chat, strong: true, who: label });
+                if let Some(chat) = port.scene_agent_chat(&req) {
+                    v.push(Drawer { chat, strong: true, who: label });
+                }
             }
         }
         let model = match self.model_plan(port) {

@@ -80,6 +80,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 140 button Behind%20the%20dialog
 rrect 8 287.2 344 165.6 10 0c0e13ff
+outline 8 287.2 344 165.6 10 1 3a3f4eff
 text 20 299.2 20 eaedf4ff bold Use%20the%20screen%3F
 clip 20 332.2 320 75.6
 text 20 332.2 14 acb2c2ff regular A%20picture%20of%20the%20screen%2C%20as%20it%20is%20now%2C

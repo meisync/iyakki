@@ -25,6 +25,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 2000 button Behind%20the%20dialog
 shadow 205 176.1 390 127.8 16 6 0000005a
 rrect 205 176.1 390 127.8 28 ece6f0ff
+outline 205 176.1 390 127.8 16 0.5 cac4d0ff
 text 217 188.1 20 1d1b20ff bold Delete%20this%20document%3F
 clip 217 221.1 366 37.8
 text 217 221.1 14 49454fff regular Delete%20%E2%80%9CNotes%20on%20the%20deploy%E2%80%9D%20from%20your

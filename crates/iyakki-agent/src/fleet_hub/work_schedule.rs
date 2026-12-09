@@ -220,6 +220,25 @@ impl Hub {
     pub fn work_schedule_words(&self) -> Result<String, String> {
         let mut s = lock(&self.wboot.sched);
         self.sched_load(&mut s)?;
+        Ok(self.sched_words(&s))
+    }
+
+    /// The same words for the Fleet page, which only looks: a schedule that was not read yet is read into a copy, so looking never decides that the saved file
+    /// is the one to keep for good (the timer and the tools do that). Empty when the file cannot be read.
+    pub fn work_schedule_peek(&self) -> String {
+        let g = lock(&self.wboot.sched);
+        if g.loaded {
+            return self.sched_words(&g);
+        }
+        drop(g);
+        let mut tmp = SchedState::default();
+        if self.sched_load(&mut tmp).is_err() {
+            return String::new();
+        }
+        self.sched_words(&tmp)
+    }
+
+    fn sched_words(&self, s: &SchedState) -> String {
         let m = match &s.master {
             Some((q, r)) => format!("Quiet hours on the master follow the clock: {} ({}).", q.text(), if *r == QuietRule::PauseRunning { "what runs is paused" } else { "what runs is finished" }),
             None => "No schedule for the master's quiet hours.".to_string(),
@@ -229,7 +248,7 @@ impl Hub {
             None => "This computer has no quiet hours of its own.".to_string(),
         };
         let clock = if lock(&self.wboot.wall).is_some() { "" } else { " No clock is set, so nothing follows these yet." };
-        Ok(format!("{m} {h}{clock}"))
+        format!("{m} {h}{clock}")
     }
 
     /// The timer's pass: look at the clock; a failure is audited once per change, never swallowed.

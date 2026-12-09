@@ -42,7 +42,6 @@ async function showForms() {
   if (!current) return;
   let j; try { j = await api("/frame/forms?id=" + encodeURIComponent(current)); } catch (e) { return; }
   j.forms.forEach((f, n) => {
-    if (f.has_file) return;
     const form = el("form", undefined, "ff"); form.autocomplete = "off";
     form.appendChild(el("strong", "Form " + (n + 1) + " (" + f.method + " to " + f.action_host + ")"));
     const inputs = {};
@@ -54,13 +53,16 @@ async function showForms() {
       else { inp = el("input"); inp.type = fld.kind === "password" ? "password" : "text"; inp.value = fld.value || ""; inp.autocomplete = "off"; }
       lab.appendChild(inp); form.appendChild(lab); inputs[fld.name] = [fld, inp];
     }
+    const paths = {};
+    for (const name of (f.file_fields || [])) { const lab = el("label", name + " (a file in your home folder, like Documents/cv.pdf) "); const inp = el("input"); inp.type = "text"; inp.autocomplete = "off"; lab.appendChild(inp); form.appendChild(lab); paths[name] = inp; }
     const go = el("button", "Send..."); go.type = "submit"; form.appendChild(go);
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const values = {};
       for (const k in inputs) { const [fld, inp] = inputs[k]; if (fld.kind === "checkbox" || fld.kind === "radio") { if (inp.checked) values[k] = fld.value || "on"; } else values[k] = inp.value; }
       try {
-        const c = (await api("/frame/submit", { id: current, form: f.id, values })).card;
+        const files = {}; for (const k in paths) files[k] = paths[k].value;
+        const c = (await api("/frame/submit", { id: current, form: f.id, values, files })).card;
         const q = "Send " + c.fields.join(", ") + " to " + c.host + (c.host !== c.page_host ? " (not " + c.page_host + ")" : "") + " by " + c.method + (c.login ? ", a sign-in" : "") + "?";
         const ok = window.confirm(q);
         for (const k in inputs) if (inputs[k][1].type === "password") inputs[k][1].value = "";
@@ -232,7 +234,15 @@ fn submit(who: &str, v: &serde_json::Value, frames: &RemoteFrame) -> Response {
             values.push((k.clone(), t.to_string()));
         }
     }
-    match frames.submit_card(who, id, form, &values) {
+    // F-SDK-1751: `files` is {field: path in the person's own home}; the core reads each through its home folder rules
+    let mut paths = Vec::new();
+    if let Some(m) = v.get("files").and_then(|x| x.as_object()) {
+        for (k, x) in m {
+            let Some(t) = x.as_str() else { return Response::error(400, "every file is a path in your home folder") };
+            paths.push((k.clone(), t.to_string()));
+        }
+    }
+    match frames.submit_card_with_paths(who, id, form, &values, &paths) {
         Ok(card) => plain(Response::json(200, &json!({ "card": card })), CSP_SHELL),
         Err(e) => fail(&e),
     }

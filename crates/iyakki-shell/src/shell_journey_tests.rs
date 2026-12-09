@@ -199,6 +199,11 @@ fn ocr(g: &Gfx, tag: &str) -> (String, Vec<(String, u32)>) {
 
 /// The same read with the frame enlarged `up` times: a pill outline beside a word can fool one size and not another.
 fn ocr_up(g: &Gfx, tag: &str, up: usize) -> (String, Vec<(String, u32)>) {
+    ocr_psm(g, tag, up, "11")
+}
+
+/// The same read with a chosen page segmentation mode ("11" finds sparse words, "6" and "3" read a row of pills as lines of text).
+fn ocr_psm(g: &Gfx, tag: &str, up: usize, psm: &str) -> (String, Vec<(String, u32)>) {
     let (w, h) = (g.width() as usize, g.height() as usize);
     let d = g.pm_ref().data();
     let mut grey: Vec<u8> = d.chunks_exact(4).map(|p| ((p[0] as u32 * 30 + p[1] as u32 * 59 + p[2] as u32 * 11) / 100) as u8).collect();
@@ -221,8 +226,8 @@ fn ocr_up(g: &Gfx, tag: &str, up: usize) -> (String, Vec<(String, u32)>) {
         let o = std::process::Command::new("tesseract").arg(&pic).arg("stdout").args(args).output().expect("tesseract runs");
         String::from_utf8_lossy(&o.stdout).into_owned()
     };
-    let text = run(&["--psm", "11"]);
-    let tsv = run(&["--psm", "11", "tsv"]);
+    let text = run(&["--psm", psm]);
+    let tsv = run(&["--psm", psm, "tsv"]);
     let words = tsv
         .lines()
         .skip(1)
@@ -272,10 +277,15 @@ fn what_a_person_would_read_is_in_the_pixels_sign_in_power_menu_and_the_time_zon
     // the one-time time zone question
     sh.tzask.open = true;
     sh.render(&mut g);
-    let (tz, _) = ocr(&g, "tz");
-    for w in ["Detect automatically", "Use UTC", "Not now"] {
-        assert!(has(&tz, w), "{w} is readable on the time zone card: {tz:?}");
+    // The card sits over the home screen's tiles and the top bar's chips; the sparse-text mode (11) of the reader then loses the first row of
+    // buttons ("Detect automatically", "Use UTC": checked by eye on the frame, both are drawn and plain). The reading modes that take a row as a
+    // line of text (6, 3) find them, so each word may be found in any of the three reads (a word missing in all of them is a real failure).
+    let reads: Vec<String> = ["11", "6", "3"].iter().map(|m| ocr_psm(&g, &format!("tz{m}"), 2, m).0).collect();
+    for w in ["Use UTC", "Not now", "Choose in Settings"] {
+        assert!(reads.iter().any(|r| has(r, w)), "{w} is readable on the time zone card: {reads:?}");
     }
+    // the first button's words also open the card's sentence, so only its own row (a line of just the two buttons) proves the button is drawn
+    assert!(reads.iter().any(|r| r.lines().any(|l| has(l, "Detect automatically") && has(l, "Use UTC"))), "the two top buttons share a readable row: {reads:?}");
 }
 
 fn login_as_root(sh: &mut Shell) {

@@ -23,6 +23,12 @@ pub fn widgets_contract(p: &mut dyn WidgetsPort) -> bool {
     p.set_widgets(false).expect("switch the board off");
     assert!(!p.state().widgets, "the board is off again");
 
+    assert_sentence("the brief without the stock bar", &p.set_brief(true).expect_err("refused while the bar is off"));
+    // the stock news is off by default and needs the stock bar
+    assert!(!p.state().news, "news is off until the person turns it on");
+    assert_sentence("the news without the stock bar", &p.set_news(true).expect_err("refused while the bar is off"));
+    assert!(!p.state().news, "a refused news switch changes nothing");
+
     // the stock bar needs the person's yes
     assert_sentence("the stock bar without a yes", &p.set_stock_bar(true).expect_err("refused without the yes"));
     assert!(!p.state().stock_bar, "a refused switch changes nothing");
@@ -30,9 +36,23 @@ pub fn widgets_contract(p: &mut dyn WidgetsPort) -> bool {
     assert!(p.state().consent.is_some(), "the yes is kept with its day");
     p.set_stock_bar(true).expect("the bar goes on after the yes");
     assert!(p.state().stock_bar, "the bar is on");
+    p.set_news(true).expect("the news goes on while the bar is on");
+    assert!(p.state().news, "the news is on");
+    // the morning brief: off by default, needs the bar, a checked time; on demand needs the bar's yes and key but not the schedule
+    assert!(!p.state().brief && p.state().brief_at == "07:30", "the brief is off at 07:30 by default");
+    p.set_brief(true).expect("the brief goes on while the bar is on");
+    assert!(p.state().brief);
+    assert_sentence("a time that is not one", &p.set_brief_time("25:99").expect_err("bad time"));
+    p.set_brief_time("06:15").expect("a time");
+    assert_eq!(p.state().brief_at, "06:15");
+    p.set_brief(false).expect("the brief goes off");
+    p.set_brief_time("07:30").expect("back to the default");
+    p.set_news(false).expect("the news goes off");
+    p.set_news(true).expect("and on again");
     p.revoke_consent().expect("the person takes the yes back");
     let s = p.state();
-    assert!(s.consent.is_none() && !s.stock_bar, "taking the yes back switches the bar off");
+    assert!(s.consent.is_none() && !s.stock_bar && !s.news && !s.brief, "taking the yes back switches the bar, the news and the brief off");
+    assert_sentence("a brief now without the yes", &p.brief_now().expect_err("refused without the stock bar's yes"));
     assert_sentence("the stock bar after the yes was taken back", &p.set_stock_bar(true).expect_err("refused again"));
 
     // the watch list: cleaned, and a bad one changes nothing
@@ -44,6 +64,22 @@ pub fn widgets_contract(p: &mut dyn WidgetsPort) -> bool {
     let many: Vec<String> = (0..=MAX_WATCH).map(|i| format!("S{i}")).collect();
     assert_sentence("too many symbols", &p.set_symbols(&many).expect_err("too many"));
     assert_eq!(p.state().symbols, kept, "a refused watch list changes nothing");
+
+    // add one symbol and remove one: cleaned, no repeats, never over the limit, never empty
+    p.add_symbol(" pypl ").expect("add one");
+    assert_eq!(p.state().symbols, ["AAPL", "MSFT", "PYPL"], "added at the end, upper case");
+    assert_sentence("a repeated symbol", &p.add_symbol("aapl").expect_err("already there"));
+    assert_sentence("an add that is not a symbol", &p.add_symbol("!!").expect_err("bad symbol"));
+    assert_sentence("removing a symbol that is not there", &p.remove_symbol("TSLA").expect_err("not on the list"));
+    p.remove_symbol("aapl").expect("remove one");
+    assert_eq!(p.state().symbols, ["MSFT", "PYPL"], "the others stay in their order");
+    p.set_symbols(&["ONLY".into()]).expect("one symbol");
+    assert_sentence("removing the last symbol", &p.remove_symbol("ONLY").expect_err("one must stay"));
+    let full: Vec<String> = (0..MAX_WATCH).map(|i| format!("S{i}")).collect();
+    p.set_symbols(&full).expect("a full list");
+    assert_sentence("an add to a full list", &p.add_symbol("EXTRA").expect_err("full"));
+    assert_eq!(p.state().symbols, full, "a refused add changes nothing");
+    p.set_symbols(&kept).expect("the list as it was");
 
     // the key: checked first, refused in words without repeating it
     let before = p.state().key;

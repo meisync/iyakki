@@ -343,6 +343,8 @@ mod tests_more;
 mod tests_homemove;
 #[cfg(test)]
 mod tests_container;
+#[cfg(test)]
+mod tests_apptest2;
 
 mod container;
 mod homedirs;

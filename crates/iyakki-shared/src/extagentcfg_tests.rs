@@ -69,3 +69,16 @@ fn test_native_pdf_output_builtin() {
     assert!(!cfg.native_pdf_output(COPILOT));
 }
 
+
+/// F-SDK-9955a (test first): the default agent of new chats may be an account id (`claude-code@work`): it builds the agent of its kind (the run itself resolves the account), a bad label or a custom
+/// command with an account is no agent.
+#[test]
+fn an_account_id_builds_the_agent_of_its_kind_and_a_bad_one_builds_nothing() {
+    let cfg = AgentsCfg::default();
+    assert_eq!(cfg.agent("claude-code@work").map(|a| a.id()), Some("claude-code".to_string()));
+    assert_eq!(cfg.agent("copilot@home_2").map(|a| a.id()), Some("copilot".to_string()));
+    assert!(cfg.agent("claude-code@Bad Name").is_none());
+    assert!(cfg.agent("claude-code@default").is_none(), "default is the plain id");
+    assert!(cfg.agent("custom:x@y").is_none());
+    assert!(cfg.agent("rm@work").is_none());
+}

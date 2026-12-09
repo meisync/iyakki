@@ -9,12 +9,17 @@
 //! 99, the plan gives no number), and a core that is not online. Moving a running task to another core is a separate chat tool,
 //! `core_pin_set`, which asks for approval (the spec's `asks` flag is true); `core_pin_status` changes nothing.
 //!
+//! A supervised task ([`RtTasks::start_supervised`]) is run again after a panic, up to a limit, on the same core and priority.
+//!
 //! Not here (needs the board or the whole system): PREEMPT_RT, isolating cores on the kernel command line (that is `iyakki-usb::rpirt`),
 //! and latency measurement. Not yet wired into the chat tool list of the agent: the tool specs are returned by [`tool_specs`] for the
 //! caller to register.
 //!
 //! To remove: delete this file and its `pub mod rtsched;` line in lib.rs.
 
+use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 
@@ -121,12 +126,19 @@ pub enum Ended {
 struct Running {
     info: TaskInfo,
     handle: JoinHandle<()>,
+    /// Runs again after a panic so far (supervised tasks only; 0 otherwise).
+    restarts: Arc<AtomicU32>,
 }
+
+/// The most runs again after a panic a supervised task may be given; more is refused, so a task that always panics stops soon.
+pub const MAX_RESTARTS: u32 = 10;
 
 /// The tasks the core started, with the kernel calls behind `S`.
 pub struct RtTasks<S: SchedSys> {
     sys: Arc<S>,
     tasks: Vec<Running>,
+    /// How many runs again each ended task had (the last task of that name).
+    ended_restarts: HashMap<String, u32>,
 }
 
 /// Why a start or a pin is refused, before any kernel call. `None` means the request may go on.
@@ -148,12 +160,50 @@ pub fn check_plan(name: &str, cpu: usize, prio: i32, is_admin: bool, online: usi
 
 impl<S: SchedSys> RtTasks<S> {
     pub fn new(sys: Arc<S>) -> RtTasks<S> {
-        RtTasks { sys, tasks: Vec::new() }
+        RtTasks { sys, tasks: Vec::new(), ended_restarts: HashMap::new() }
     }
 
     /// Start `body` as a thread on core `cpu` with SCHED_FIFO `prio`. The core sets both before the body runs; if either is refused the
     /// thread is stopped and joined and the start fails with the errno.
     pub fn start<F>(&mut self, name: &str, cpu: usize, prio: i32, is_admin: bool, body: F) -> Result<TaskInfo, String>
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        self.start_with(name, cpu, prio, is_admin, Arc::new(AtomicU32::new(0)), body)
+    }
+
+    /// Like [`RtTasks::start`], but a body that ends by a panic is run again, at most `max_restarts` times (0 to [`MAX_RESTARTS`]), on the
+    /// same thread: the core and the priority the core set stay, and are not set again. A body that ends normally is not run again; when
+    /// the limit is used up the panic goes on and `reap` says `Panicked`. The runs again are told by [`RtTasks::last_restarts`].
+    pub fn start_supervised<F>(&mut self, name: &str, cpu: usize, prio: i32, is_admin: bool, max_restarts: u32, body: F) -> Result<TaskInfo, String>
+    where
+        F: Fn() + Send + Sync + 'static,
+    {
+        if is_admin && max_restarts > MAX_RESTARTS {
+            return Err(format!("A task may be run again after a panic at most {MAX_RESTARTS} times (restarts); {max_restarts} was asked."));
+        }
+        let count = Arc::new(AtomicU32::new(0));
+        let seen = Arc::clone(&count);
+        self.start_with(name, cpu, prio, is_admin, count, move || loop {
+            match catch_unwind(AssertUnwindSafe(&body)) {
+                Ok(()) => break,
+                Err(p) if seen.load(Ordering::SeqCst) >= max_restarts => std::panic::resume_unwind(p),
+                Err(_) => {
+                    seen.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        })
+    }
+
+    /// How many times the task of this name was run again after a panic: while it runs, or, once it has ended, the last one of that name.
+    pub fn last_restarts(&self, name: &str) -> Option<u32> {
+        match self.tasks.iter().find(|t| t.info.name == name) {
+            Some(t) => Some(t.restarts.load(Ordering::SeqCst)),
+            None => self.ended_restarts.get(name).copied(),
+        }
+    }
+
+    fn start_with<F>(&mut self, name: &str, cpu: usize, prio: i32, is_admin: bool, restarts: Arc<AtomicU32>, body: F) -> Result<TaskInfo, String>
     where
         F: FnOnce() + Send + 'static,
     {
@@ -186,7 +236,7 @@ impl<S: SchedSys> RtTasks<S> {
         }
         let _ = go_tx.send(true);
         let info = TaskInfo { name: name.to_string(), tid, cpu, prio };
-        self.tasks.push(Running { info: info.clone(), handle });
+        self.tasks.push(Running { info: info.clone(), handle, restarts });
         Ok(info)
     }
 
@@ -205,6 +255,7 @@ impl<S: SchedSys> RtTasks<S> {
                     Ok(()) => Ended::Finished,
                     Err(_) => Ended::Panicked,
                 };
+                self.ended_restarts.insert(t.info.name.clone(), t.restarts.load(Ordering::SeqCst));
                 out.push((t.info.name, ended));
             } else {
                 keep.push(t);
@@ -403,6 +454,53 @@ mod tests {
         assert_eq!(wait_reap(&mut t), vec![("boom".to_string(), Ended::Panicked)]);
         t.start("calm", 1, 10, true, || {}).unwrap();
         assert_eq!(wait_reap(&mut t), vec![("calm".to_string(), Ended::Finished)]);
+    }
+
+    #[test]
+    fn a_supervised_task_that_panics_is_run_again_on_the_same_core_up_to_its_limit_and_then_said_panicked() {
+        let sys = FakeSys::new(2);
+        let mut t = RtTasks::new(Arc::clone(&sys));
+        let runs = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let r = Arc::clone(&runs);
+        t.start_supervised("motor", 1, 20, true, 2, move || {
+            r.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            panic!("on purpose");
+        })
+        .unwrap();
+        assert_eq!(wait_reap(&mut t), vec![("motor".to_string(), Ended::Panicked)]);
+        // the first run and two restarts, then the core gives up
+        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 3);
+        assert_eq!(t.last_restarts("motor"), Some(2));
+        // the core set the core and the priority once, not again for a restart
+        assert_eq!(sys.fifo.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_supervised_task_that_recovers_ends_finished_and_a_plain_end_is_not_restarted_and_a_non_administrator_is_refused() {
+        let sys = FakeSys::new(2);
+        let mut t = RtTasks::new(sys);
+        let runs = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let r = Arc::clone(&runs);
+        t.start_supervised("flaky", 0, 10, true, 5, move || {
+            if r.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                panic!("first time");
+            }
+        })
+        .unwrap();
+        assert_eq!(wait_reap(&mut t), vec![("flaky".to_string(), Ended::Finished)]);
+        assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 2);
+        assert_eq!(t.last_restarts("flaky"), Some(1));
+        // a body that simply ends is not run again
+        let again = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let a = Arc::clone(&again);
+        t.start_supervised("calm", 0, 10, true, 5, move || {
+            a.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        })
+        .unwrap();
+        assert_eq!(wait_reap(&mut t), vec![("calm".to_string(), Ended::Finished)]);
+        assert_eq!(again.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(t.start_supervised("x", 0, 10, false, 1, || {}).unwrap_err().contains("administrators"));
+        assert!(t.start_supervised("x", 0, 10, true, MAX_RESTARTS + 1, || {}).unwrap_err().contains("restarts"));
     }
 
     #[test]

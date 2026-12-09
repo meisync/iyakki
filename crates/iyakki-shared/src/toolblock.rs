@@ -225,7 +225,7 @@ pub fn intent_groups(text: &str) -> BTreeSet<Group> {
     if has(&t, &["clone", "repository", "submodule", "workspace", "git ", "commit", "staged changes", "github", "gitlab", "board", "feature row", "backlog", "bug", "background job", "notebook", "agent", "waiting for me", "waits for me", "wait for me", "needs me", "progress"]) {
         g.insert(Group::Workspace);
     }
-    if has(&t, &["setting", "sound", "keyboard", "keys", "repeat", "trackpad", "touchpad", "scrolling", "time zone", "timezone", "clock", "12 hour", "12-hour", "24 hour", "power", "battery", "sleep", "lock the screen", "lock my screen", "screen lock", "idle", "screen saver", "screensaver", "accessib", "contrast", "pointer", "mouse", "cursor", "notification", "desktop view", " views", "voice assistant", "alexa", "amazon", "my iyakki", "wake phrase", "dictation", "startup", "compressed memory", "tool routing", "language", "home layout", "backup", "back up", "restore", "forget", "remember", "firewall", "money", "spend", "sdk", "api scope", "scope", "local network", "installed app", "template", "silence limit", "think limit", "rerank", "knowledge graph", "graph search", "entities", "watched folder", "pdf output", "pdf printer", "pdf folder", "waiting rule", "pending setting"]) {
+    if has(&t, &["setting", "sound", "keyboard", "keys", "repeat", "trackpad", "touchpad", "scrolling", "time zone", "timezone", "clock", "12 hour", "12-hour", "24 hour", "power", "battery", "sleep", "lock the screen", "lock my screen", "screen lock", "idle", "screen saver", "screensaver", "accessib", "contrast", "pointer", "mouse", "cursor", "notification", "desktop view", " views", "voice assistant", "alexa", "amazon", "my iyakki", "wake phrase", "dictation", "startup", "compressed memory", "tool routing", "language", "home layout", "backup", "back up", "restore", "forget", "remember", "firewall", "money", "spend", "sdk", "api scope", "scope", "local network", "installed app", "template", "silence limit", "think limit", "rerank", "knowledge graph", "graph search", "entities", "watched folder", "pdf output", "pdf printer", "pdf folder", "waiting rule", "pending setting", "stock", "widget", "watch list", "watchlist", "finnhub", "morning brief", "headline"]) {
         g.insert(Group::Settings);
     }
     if has(&t, &["update", "upgrade", "component", "kernel", "firmware", "cloud", "encrypt", "recovery key", "disk", "drive", "partition", "model option", "model router", "smart router", "fleet", "pair group", "pair my computers", "pair this computer", "join code", "planner model", "executor model", "gemini", "google", "provider", "ollama", "lemonade", "client device", "connect a client", "paired computer", "restart", "switch off", "app access", "permission", "sandbox", "this computer", "boot order", "boot menu", "secure boot", "startup disk", "start up disk", "windows", "last session", "uninstall"]) {
@@ -406,6 +406,24 @@ mod tests {
         let reg: Vec<ToolDef> = (0..200).map(|i| def(&format!("mcp__srv__tool{i:03}"))).collect();
         let r = reminder(&reg, &ctx());
         assert!(r.contains("+190 more") && r.len() / 4 <= 400, "{r}");
+    }
+
+    // Q-CHATSTOCKS-1209 (owner bug 36): the stock widget tools sit in the Settings group, which is loaded by the words; "stock", "widget" and
+    // "my stocks" were not among them, so chat never saw stock_news / quotes_refresh and said it could not see any widget.
+    #[test]
+    fn the_owners_stock_widget_questions_load_the_group_with_the_stock_tools() {
+        for n in ["desktop_widgets_status", "desktop_widgets_set", "stock_news", "stock_brief", "quotes_refresh", "brief_quiet_hours"] {
+            assert_eq!(group_of(n), Group::Settings, "{n}");
+        }
+        for msg in ["list the stock prices from the widget", "news on my stocks please", "refresh my watch list", "what is in the morning brief", "show the finnhub headlines"] {
+            assert!(intent_groups(msg).contains(&Group::Settings), "{msg}: the Settings group (stock tools) is not loaded");
+        }
+        let reg: Vec<ToolDef> = ["stock_quote", "stock_news", "quotes_refresh", "desktop_widgets_status"].iter().map(|n| def(n)).collect();
+        let mut loaded: BTreeSet<Group> = Group::ALL.into_iter().filter(|g| g.always()).collect();
+        loaded.extend(intent_groups("list the stock prices from the widget"));
+        let names: Vec<String> = select_specs(&reg, &loaded).into_iter().map(|s| s.name).collect();
+        assert!(names.contains(&"stock_news".to_string()) && names.contains(&"quotes_refresh".to_string()) && names.contains(&"desktop_widgets_status".to_string()), "{names:?}");
+        // the older test above: a plain share-price question still loads only the always-on groups' stock_quote
     }
 
     #[test]

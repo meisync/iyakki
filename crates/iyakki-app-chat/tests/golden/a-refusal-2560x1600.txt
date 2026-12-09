@@ -10,17 +10,20 @@ hit 8 38 116 24 10 button %2B%20New%20chat
 rrect 8 70 133.4 24 8 1c1f28ff
 text 22.5 74.5 15 eaedf4ff bold Group%3A%20state
 hit 8 70 133.4 24 39 button Group%3A%20state
-rrect 8 100 344 1455.6 10 0c0e13ff
-rrect 16 108 328 24 6 11131aff
-outline 16 108 328 24 6 2 4f8cffff
-text 26 112.5 15 9ea5b7ff regular Filter%20chats
-rect 26 112.5 2 18 4f8cffff
-hit 16 108 328 24 6000 field Filter%20chats
-rrect 16 138 328 24 6 2e3446ff
+outline 10 102.625 18.75 18.75 6 1 3a3f4eff
+text 32.75 104.5 15 eaedf4ff regular AI%20IDE%20chats
+hit 8 100 145.55 24 41 button AI%20IDE%20chats
+rrect 8 130 344 1425.6 10 0c0e13ff
+rrect 16 138 328 24 6 11131aff
 outline 16 138 328 24 6 2 4f8cffff
-text 243.04999 143.5 13 9ea5b7ff regular not%20saved%20yet
-text 46.5 142.5 15 eaedf4ff regular New%20chat
-hit 16 138 328 24 6008 item New%20chat
+text 26 142.5 15 9ea5b7ff regular Filter%20chats
+rect 26 142.5 2 18 4f8cffff
+hit 16 138 328 24 6000 field Filter%20chats
+rrect 16 168 328 24 6 2e3446ff
+outline 16 168 328 24 6 2 4f8cffff
+text 243.04999 173.5 13 9ea5b7ff regular not%20saved%20yet
+text 46.5 172.5 15 eaedf4ff regular New%20chat
+hit 16 168 328 24 6008 item New%20chat
 text 16 1533.6 12 9ea5b7ff regular 1%20of%201%20%C2%B7%201%20chosen
 text 14 1559.6 12 acb2c2ff regular New%20chat
 text 14 1575.7999 12 acb2c2ff regular not%20saved%20yet
@@ -61,13 +64,12 @@ hit 2446.2 1540 24 24 13 button Paste
 rrect 2480.2 1560 63.8 24 8 4f8cffff
 text 2494.7 1564.5 15 000000ff bold Send
 hit 2480.2 1560 63.8 24 201 button Send
-text 376 1513.5 13 acb2c2ff regular model%3A%20default
-rrect 482.1 1508 150.79999 24 8 1c1f28ff
-text 496.6 1512.5 15 eaedf4ff bold Model%3A%20default
-hit 482.1 1508 150.79999 24 205 button Model%3A%20default
-rrect 636.9 1508 142.1 24 8 1c1f28ff
-text 651.4 1512.5 15 eaedf4ff bold Role%3A%20default
-hit 636.9 1508 142.1 24 206 button Role%3A%20default
+rrect 376 1508 150.79999 24 8 1c1f28ff
+text 390.5 1512.5 15 eaedf4ff bold Model%3A%20default
+hit 376 1508 150.79999 24 205 button Model%3A%20default
+rrect 530.8 1508 142.1 24 8 1c1f28ff
+text 545.3 1512.5 15 eaedf4ff bold Role%3A%20default
+hit 530.8 1508 142.1 24 206 button Role%3A%20default
 text 376 1485.8 12 acb2c2ff regular Idle
 clip 980 99.2 960 1382.6001
 text 980 99.2 17 9ea5b7ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a%20task%20in%20this%20app.

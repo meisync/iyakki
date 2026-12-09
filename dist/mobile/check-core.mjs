@@ -14,7 +14,7 @@ if (imports.length) {
   console.error('the module has imports (it must have none):', imports.map((i) => `${i.module}.${i.name}`).join(', '));
   process.exit(1);
 }
-const want = ['memory', 'im_alloc', 'im_free', 'im_result', 'im_result_len', 'im_qr_make', 'im_qr_scan_rgba', 'im_offer_check', 'im_link_check', 'im_route_choose', 'im_parts_split', 'im_parts_push', 'im_parts_reset', 'im_manual_check', 'im_pin_show', 'im_vpn_inspect', 'im_station_check', 'im_qr_diag', 'im_home_open', 'im_home_set', 'im_home_input', 'im_home_take', 'im_home_moving'];
+const want = ['memory', 'im_alloc', 'im_free', 'im_result', 'im_result_len', 'im_qr_make', 'im_qr_scan_rgba', 'im_offer_check', 'im_link_check', 'im_route_choose', 'im_parts_split', 'im_parts_push', 'im_parts_reset', 'im_manual_check', 'im_pin_show', 'im_vpn_inspect', 'im_vpn_use', 'im_station_check', 'im_qr_diag', 'im_home_open', 'im_home_set', 'im_home_input', 'im_home_take', 'im_home_moving'];
 const have = WebAssembly.Module.exports(module).map((e) => e.name);
 const missing = want.filter((n) => !have.includes(n));
 if (missing.length) {

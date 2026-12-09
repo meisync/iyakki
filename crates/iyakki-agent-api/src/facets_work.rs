@@ -192,6 +192,15 @@ pub struct ChatRunView {
     pub card: Option<(String, String)>,
 }
 
+/// What the person sent to a workspace chat run from the agent inbox since the run last looked (F-IDE-142): the answer to the card it waited on and
+/// messages. The run takes them once, between its steps.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ChatRunInbox {
+    /// (card id, allowed): the person's own yes or no to the card the run waits on.
+    pub answer: Option<(String, bool)>,
+    pub messages: Vec<String>,
+}
+
 /// One workspace of the person that has a task manager in the core (F-IDE-94). Names and numbers only.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct WorkspaceRunView {
@@ -320,6 +329,14 @@ pub const MAX_SUBTASK_ID: usize = 64;
 /// The question before a message about one subtask goes to the agent that works the run.
 pub fn tell_subtask_question(work: &str, subtask: &str) -> String {
     format!("Send your message about the subtask {subtask} to the agent that works {work}? A run that works stops at its next step and plans again with it; a run that is paused or over starts again with it.")
+}
+
+/// F-IDE-151: the longest model name a hand-on takes.
+pub const MAX_MODEL_NAME: usize = 80;
+
+/// The question before a run is handed to another model on this computer (F-IDE-151, D-IDE-151). It says what moves and what does not; no typed text.
+pub fn hand_on_model_question(work: &str, model: &str) -> String {
+    format!("Hand {work} to the model {model}? The run keeps its work item and starts again with the new model. Its goal and the changes in its working copy move with it; its conversation does not.")
 }
 
 /// F-IDE-141: a saved start of an agent run: a title and a goal for one workspace. The person's own words, given back to the person's own screen and chat;
@@ -504,6 +521,10 @@ pub trait WorkApi: Send + Sync {
     fn chat_run_control(&self, _user: &str, _run: &str) -> Result<String, String> {
         Err(WORK_UNAVAILABLE.into())
     }
+    /// What the person sent to the run from the agent inbox (F-IDE-142), taken once: the answer to its card and messages. The run reads it between its steps.
+    fn chat_run_inbox(&self, _user: &str, _run: &str) -> Result<ChatRunInbox, String> {
+        Err(WORK_UNAVAILABLE.into())
+    }
     /// The person's agent runs for the agent inbox (F-IDE-130): every run of every workspace with its steps, times, cost and what it waits for; what
     /// waits for the person first; at most `max` (1 to 200). Read only.
     fn agents(&self, _user: &str, _max: u32) -> Result<WorkAgentsView, String> {
@@ -520,6 +541,12 @@ pub trait WorkApi: Send + Sync {
     /// F-IDE-150: send the agent that works this run a message about one of its subtasks (`subtask` must be one `subtasks` lists). Without `confirmed` the
     /// answer is the question and nothing is sent; with it the message goes the way `tell` goes, led by the subtask's id and title. Never in an audit line.
     fn tell_subtask(&self, _user: &str, _work: &str, _subtask: &str, _text: &str, _confirmed: bool) -> Result<WorkReply, String> {
+        Err(WORK_UNAVAILABLE.into())
+    }
+    /// F-IDE-151: hand a stopped run (paused, interrupted, failed or finished) of the person to another model on this computer. The run keeps its work item and
+    /// starts again with `model`; the goal and the working copy's changes as a patch move, the conversation does not (D-IDE-151). Without `confirmed` the
+    /// answer is the question and nothing changes. The words of the goal and the patch are never in an audit line.
+    fn hand_on_model(&self, _user: &str, _work: &str, _model: &str, _confirmed: bool) -> Result<WorkReply, String> {
         Err(WORK_UNAVAILABLE.into())
     }
     /// F-IDE-141: the person's saved starts (the person's own file; nothing else reads it).

@@ -23,6 +23,8 @@ use super::{locked, Hub};
 
 /// What a call says for the workspace chat's own run: its loop is in the AI IDE's window and does not read these requests yet (F-IDE-109).
 pub const CHAT_RUN_OWN_WINDOW: &str = "the chat run of a workspace answers in its own window: open that workspace in the AI IDE";
+/// What a call says for a background run (D-BGAGENTS-1): it takes the person's answer to its card and a stop, nothing else through the inbox.
+pub const BG_RUN_NO_TELL: &str = "a background run takes no message and no resume here: stop it (bg_run_stop) and start it again with the new goal";
 /// What a call says for a detached job.
 pub const JOB_IS_A_COMMAND: &str = "a job is a plain command: it takes no message and no answer, and cannot be resumed; start it again";
 
@@ -48,6 +50,9 @@ pub(crate) fn refuse_other_kinds(work: &str) -> Result<(), String> {
     }
     if crate::work_chat::run_of(work).is_some() {
         return Err(CHAT_RUN_OWN_WINDOW.into());
+    }
+    if crate::bgruns::run_of(work).is_some() {
+        return Err(BG_RUN_NO_TELL.into());
     }
     Ok(())
 }
@@ -113,6 +118,27 @@ impl Hub {
         Ok(())
     }
 
+    /// F-IDE-151 (D-IDE-151): hand a stopped run of this person to another model on this computer. The run keeps its work item and starts again with `model`; its
+    /// goal and the working copy's changes as a patch move, its conversation does not. With `act` false nothing changes: the run is checked (and its changes
+    /// looked at for a credential) so a question is not asked that would be refused. The goal and the changes are never in an audit line, only the work id and
+    /// the two model names.
+    pub fn hand_on_model(&self, user: &str, work: &str, model: &str, act: bool) -> Result<(), String> {
+        refuse_other_kinds(work)?;
+        let (slot, id) = self.owner_of_work(user, work)?;
+        self.refresh(&slot);
+        let t = slot.mgr.check_hand_on_model(&id, model)?;
+        let patch = slot.mgr.diff(&id).map_err(|e| format!("the changes of {work} cannot be read: {e}"))?;
+        // a patch that does not fit a message, or holds a binary file, stays in the working copy (the same folder): the prompt says where to read it
+        let fits = patch.chars().count() <= crate::fleet_handoff::MAX_PATCH_CHARS && !patch.contains("the diff is longer than 2 MB");
+        let tidy = crate::fleet_handoff::tidy_patch(&patch).ok().filter(|_| fits);
+        crate::fleet_handoff::refuse_secret(work, &patch, &t.goal, "to another model")?;
+        if act {
+            slot.mgr.hand_on_model(&id, model, &crate::fleet_handoff::handed_text(&t.base, tidy.as_deref()))?;
+            slot.mgr.audit_pub("work.hand_on_model", &format!("{work} was handed from {} to {} by the person through the ledger", crate::work_ledger::name_of(&t.model, 80), crate::work_ledger::name_of(model.trim(), 80)));
+        }
+        Ok(())
+    }
+
     /// F-IDE-150: the plan rows of a task, the agent that works it and the row it is on. A job and a chat run have none.
     pub fn subtasks(&self, user: &str, work: &str) -> Result<(String, String, Vec<(String, String, String, String)>, Option<String>), String> {
         refuse_other_kinds(work)?;
@@ -170,7 +196,7 @@ impl Hub {
 
     /// The conversation of a task, the last `max` lines: (`you`, `agent`, `tool` or `note`, the words). A job or a chat run has none here.
     pub fn talk(&self, user: &str, work: &str, max: usize) -> Result<Vec<(String, String)>, String> {
-        if crate::work_jobs::job_of(work).is_some() || crate::work_chat::run_of(work).is_some() {
+        if crate::work_jobs::job_of(work).is_some() || crate::work_chat::run_of(work).is_some() || crate::bgruns::run_of(work).is_some() {
             return Ok(vec![]);
         }
         let (slot, id) = self.owner_of_work(user, work)?;

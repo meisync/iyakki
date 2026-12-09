@@ -48,10 +48,19 @@ pub const ROUTES: &[(&str, &str, Option<Scope>)] = &[
     ("GET", "/v1/dev/diag", Some(Scope::Debug)),
     ("GET", "/v1/dev/doctor", Some(Scope::Debug)),
     ("GET", "/v1/dev/flows/assist", Some(Scope::Debug)),
-    // the fleet's work, read only (F-DEV-20): the changes will need the `work` scope and are not built yet
+    // the fleet's work, read only (F-DEV-20); the changes are below (F-DEV-21)
     ("GET", "/v1/dev/work/status", Some(Scope::Debug)),
     ("GET", "/v1/dev/work/digest", Some(Scope::Debug)),
     ("GET", "/v1/dev/work/watch", Some(Scope::Debug)),
+    // the fleet's work, changes (F-DEV-21): the `work` scope, an administrator's grant on the device
+    ("POST", "/v1/dev/work/assign", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/cancel", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/pause", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/resume", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/plan/propose", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/plan/accept", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/plan/reject", Some(Scope::Work)),
+    ("POST", "/v1/dev/work/kill", Some(Scope::Work)),
     ("POST", "/v1/dev/kube", Some(Scope::Kube)),
     // changes inside the namespace of this computer only (scope kube:write, never implied by kube)
     ("POST", "/v1/dev/kubew", Some(Scope::KubeWrite)),
@@ -237,6 +246,7 @@ pub fn handle(cx: &Ctx, method: &str, path: &str, q: &dyn Fn(&str) -> String, bo
             Some(Out::json(200, &v))
         }
         "/v1/dev/work/status" | "/v1/dev/work/digest" | "/v1/dev/work/watch" => Some(work_route(cx, &action, path, q)),
+        "/v1/dev/work/assign" | "/v1/dev/work/cancel" | "/v1/dev/work/pause" | "/v1/dev/work/resume" | "/v1/dev/work/plan/propose" | "/v1/dev/work/plan/accept" | "/v1/dev/work/plan/reject" | "/v1/dev/work/kill" => Some(work_change_route(cx, &action, path, body)),
         "/v1/dev/touch/probe" => {
             let asked = match q("seconds").trim() {
                 "" => None,
@@ -435,7 +445,7 @@ fn input_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
     if input::secret_focus(cx.dm.data_dir()) && !(cx.key.has(Scope::InputPassword) && scopes::check(cx.key, cx.policy, Scope::InputPassword).is_ok()) {
         return cx.refuse(action, "a password field has focus on the device: input is refused unless the computer holds the input:password scope");
     }
-    match input::push(cx.dm.data_dir(), &[ev.clone()]) {
+    match input::push_from(cx.dm.data_dir(), &cx.key.name, &[ev.clone()]) {
         Ok(_) => {
             // text is never written to the log (it may be a secret); the kind and the length are
             let what = match &ev {
@@ -510,8 +520,8 @@ fn config_route(cx: &Ctx, action: &str, path: &str, q: &dyn Fn(&str) -> String, 
             reply(r, &|v| format!("{app} set {} ({} bytes)", q("key"), v["bytes"]), true)
         }
         "/v1/dev/app/data/rm" => reply(super::app::remove_data(svc, cx.policy, acct, &app, &q("key")), &|_| format!("{app} removed {}", q("key")), true),
-        "/v1/dev/app/clear" => reply(super::app::clear_data(svc, cx.policy, acct, &app), &|v| format!("{app} cleared {} keys", v["cleared_keys"]), true),
-        "/v1/dev/app/reset" => reply(super::app::reset(svc, cx.dm, cx.policy, acct, &app), &|v| format!("{app} reset ({} keys cleared)", v["cleared_keys"]), true),
+        "/v1/dev/app/clear" => reply(super::appcards::asked(&super::appcards::DevCards(cx.dm), who, "app.clear_data", &app, || super::app::clear_data(svc, cx.policy, acct, &app)), &|v| format!("{app} cleared {} keys", v["cleared_keys"]), true),
+        "/v1/dev/app/reset" => reply(super::appcards::asked(&super::appcards::DevCards(cx.dm), who, "app.reset", &app, || super::app::reset(svc, cx.dm, cx.policy, acct, &app)), &|v| format!("{app} reset ({} keys cleared)", v["cleared_keys"]), true),
         "/v1/dev/app/grant" | "/v1/dev/app/revoke" => {
             cx.log(action, &format!("{app}: not available"), false);
             Out::err(501, "an app holds exactly the capabilities its manifest declares (see `app permissions`): change the manifest and install it again; there is no separate grant to switch")
@@ -992,4 +1002,97 @@ fn work_route(cx: &Ctx, action: &str, path: &str, q: &dyn Fn(&str) -> String) ->
             Out::err(409, &e)
         }
     }
+}
+
+/// The most a work spec or plan file may be.
+const WORK_BODY_MAX: usize = 64 * 1024;
+
+/// `iyakki dev work assign|cancel|pause|resume|plan ...|kill` (F-DEV-21): the `work` scope was checked before this runs. The body is JSON; a spec that
+/// holds what looks like a credential is refused, and a `shell` command needs the `shell` scope as well. Each change is audited by id (or the switch's
+/// word) and never by what the file said.
+fn work_change_route(cx: &Ctx, action: &str, path: &str, body: &[u8]) -> Out {
+    let Some(a) = cx.dm.work_actor() else {
+        cx.log(action, "no fleet work here", false);
+        return Out::err(503, "this computer has no fleet work to change: it is not set up for it");
+    };
+    if body.len() > WORK_BODY_MAX {
+        cx.log(action, "body too big", false);
+        return Out::err(413, "the file is too big: at most 64 KiB");
+    }
+    let Ok(v) = serde_json::from_slice::<Value>(body) else {
+        return Out::err(422, "the body must be JSON");
+    };
+    let id_of = |v: &Value| v.get("id").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let spec_like = matches!(path, "/v1/dev/work/assign" | "/v1/dev/work/plan/propose");
+    if spec_like {
+        if !v.is_object() {
+            return Out::err(422, "the file must hold one JSON object");
+        }
+        if crate::credguard::detect(&String::from_utf8_lossy(body)).is_some() {
+            return cx_refuse_with(cx, action, 422, "the file holds what looks like a credential: nothing was sent (give a work item the name of a secret, never its value)");
+        }
+    }
+    if path == "/v1/dev/work/assign" && v.get("command").and_then(|c| c.get("name")).and_then(Value::as_str) == Some("shell") {
+        if let Err(e) = scopes::check(cx.key, cx.policy, Scope::Shell) {
+            return cx.refuse(action, &format!("a shell command as fleet work needs the shell scope as well: {e}"));
+        }
+    }
+    let need_id = |what: &str| id_of(&v).ok_or_else(|| Out::err(422, &format!("{what}: give the item's id as {{\"id\": \"...\"}}")));
+    let got: Result<(String, String, Value), Out> = (|| match path {
+        "/v1/dev/work/assign" => {
+            let id = a.assign(&v).map_err(fail)?;
+            Ok((format!("id={id}"), format!("The fleet's work master has {id}. Follow it with `iyakki dev work status {id}`."), json!({"id": id})))
+        }
+        "/v1/dev/work/cancel" => {
+            let id = need_id("cancel")?;
+            Ok((format!("id={id}"), a.cancel(&id).map_err(fail)?, json!({})))
+        }
+        "/v1/dev/work/pause" | "/v1/dev/work/resume" => {
+            let id = need_id("pause or resume")?;
+            let on = path.ends_with("pause");
+            Ok((format!("id={id}"), a.pause(&id, on).map_err(fail)?, json!({})))
+        }
+        "/v1/dev/work/plan/propose" => {
+            let id = a.plan_propose(&v).map_err(fail)?;
+            Ok((format!("id={id}"), format!("Plan {id} is drawn: nothing runs until it is accepted (`iyakki dev work plan accept {id}`)."), json!({"id": id})))
+        }
+        "/v1/dev/work/plan/accept" => {
+            let id = need_id("plan accept")?;
+            Ok((format!("id={id}"), a.plan_accept(&id).map_err(fail)?, json!({})))
+        }
+        "/v1/dev/work/plan/reject" => {
+            let id = need_id("plan reject")?;
+            Ok((format!("id={id}"), a.plan_reject(&id).map_err(fail)?, json!({})))
+        }
+        _ => {
+            let Some(on) = v.get("on").and_then(Value::as_bool) else { return Err(Out::err(422, "kill: say {\"on\": true} or {\"on\": false}")) };
+            Ok((format!("on={on}"), a.kill(on).map_err(fail)?, json!({})))
+        }
+    })()
+    ;
+    match got {
+        Ok((detail, said, extra)) => {
+            cx.did(action, &detail);
+            let mut o = serde_json::Map::new();
+            o.insert("said".into(), json!(said));
+            if let Some(m) = extra.as_object() {
+                o.extend(m.clone());
+            }
+            Out::json(200, &Value::Object(o))
+        }
+        Err(o) => {
+            cx.log(action, "refused", false);
+            o
+        }
+    }
+}
+
+/// The master said no, in words (not the master, no such item, a wrong state): 409, as the reads answer.
+fn fail(e: String) -> Out {
+    Out::err(409, &e)
+}
+
+fn cx_refuse_with(cx: &Ctx, action: &str, status: u16, why: &str) -> Out {
+    cx.log(action, "refused: a credential in the file", false);
+    Out::err(status, why)
 }

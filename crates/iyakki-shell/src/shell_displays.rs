@@ -365,6 +365,32 @@ impl Shell {
         mark_stale!(self);
     }
 
+    /// The host switch (D-HOSTSWITCH-1): put `app` in the working pane of display `d` and hand back (pane, what it held). `None` when there is no
+    /// workspace or no such display (the caller then uses the one screen).
+    pub(in crate::shell) fn host_pane_put(&mut self, d: usize, app: Content) -> Option<(usize, Content)> {
+        if self.panes.ws.is_none() || d >= self.panes.d.list.len() {
+            return None;
+        }
+        let p = if d == self.panes.d.active { self.panes.ws.as_ref()?.focus } else { self.panes.d.others.get(d)?.as_ref()?.focus };
+        let prev = self.content_take(d, p).unwrap_or((None, None));
+        self.content_put(d, p, app);
+        Some((p, prev))
+    }
+
+    /// Undo [`Shell::host_pane_put`]: the pane gets back what it held.
+    pub(in crate::shell) fn host_pane_restore(&mut self, d: usize, p: usize, prev: Content) {
+        let _ = self.content_take(d, p);
+        self.content_put(d, p, prev);
+    }
+
+    pub(in crate::shell) fn host_display_count(&self) -> usize {
+        self.panes.d.list.len().max(1)
+    }
+
+    pub(in crate::shell) fn host_pointer_display(&self) -> usize {
+        self.panes.d.pointer
+    }
+
     /// Swap what two panes hold (on the same display or not); an app keeps running.
     pub(super) fn move_content(&mut self, a: (usize, usize), b: (usize, usize)) {
         if a == b {

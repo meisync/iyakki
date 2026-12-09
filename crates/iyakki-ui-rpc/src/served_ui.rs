@@ -25,6 +25,7 @@ pub(crate) fn serve_ui_roots(root: &ServicesRoot, reg: &Registry<'_>, method: &s
         "core_home_files" => core().and_then(|c| ser(&reg.add(crate::served_ui_files::serve_core_home_files(c)))),
         "core_port_files" => core().and_then(|c| ser(&reg.add(crate::served_ui_files::serve_core_port_files(c, audit())))),
         "core_host_files" => core().and_then(|c| ser(&reg.add(crate::served_ui_files::serve_core_host_files(c, audit())))),
+        "core_pq_security" => core().and_then(|c| ser(&reg.add(crate::served_ui_pq::serve_core_pq_security(c)))),
         "core_open_address" => core().and_then(|c| ser(&reg.add(crate::served_ui_events::serve_core_open_address(c)))),
         "core_app_actions" => core().and_then(|c| ser(&reg.add(crate::served_ui_events::serve_core_app_actions(c, audit())))),
         "core_host" => core().and_then(|c| ser(&reg.add(crate::served_ui_host::serve_core_host(c, audit())))),
@@ -58,6 +59,7 @@ impl RemoteServicesHandle {
             home_files: self.root_id("core_home_files").map(|o| crate::served_ui_files::remote_home_files(&rpc, o) as Arc<dyn iyakki_core_api::HomeFiles>),
             port_files: self.root_id("core_port_files").map(|o| crate::served_ui_files::remote_port_files(&rpc, o) as Arc<dyn iyakki_core_api::PortFiles>),
             host_files: self.root_id("core_host_files").map(|o| crate::served_ui_files::remote_host_files(&rpc, o) as Arc<dyn iyakki_core_api::HostFilesCore>),
+            pq_security: self.root_id("core_pq_security").map(|o| crate::served_ui_pq::remote_pq_security(&rpc, o) as Arc<dyn iyakki_core_api::pqsec::PqSecurity>),
             open_address: self.root_id("core_open_address").map(|o| crate::served_ui_events::remote_open_address(&rpc, o) as Arc<dyn iyakki_core_api::openaddr::OpenAddress>),
             app_actions: self.root_id("core_app_actions").map(|o| crate::served_ui_events::remote_app_actions(&rpc, o) as Arc<dyn iyakki_core_api::appactions::AppActions>),
             app_events: self.root_id("core_app_events").map(|o| crate::served_ui_events::remote_app_events(&rpc, o) as Arc<dyn iyakki_core_api::appevents::AppEvents>),
@@ -81,7 +83,7 @@ fn self_terminal(rpc: &crate::Rpc, obj: u64) -> Arc<dyn iyakki_core_api::Termina
 /// Every method of the `Core` trait that the program's handle (`SocketCore`) answers from the core over the socket.
 pub const SERVED: &[&str] = &[
     "app_actions", "app_data", "app_events", "app_status", "app_tools", "assistant", "audio_route",
-    "open_address", "audio_route_at", "braille", "browser", "cameras", "cloud", "cues", "desktop", "file_scope", "files", "flows_view", "home_files", "host", "host_files", "media", "mixer", "monitors", "port_files", "session_resume", "settings_view", "sound", "startup", "terminal", "ui_socket", "vault_view",
+    "open_address", "pq_security", "audio_route_at", "braille", "browser", "cameras", "cloud", "cues", "desktop", "file_scope", "files", "flows_view", "home_files", "host", "host_files", "media", "mixer", "monitors", "port_files", "session_resume", "settings_view", "sound", "startup", "terminal", "ui_socket", "vault_view",
 ];
 
 /// Every other method of the `Core` trait: it stays the quiet default of the program, with the reason. (`tests/served_facets.rs` compares both

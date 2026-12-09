@@ -54,8 +54,9 @@ case "$1" in
   auth) echo '{"loggedIn":false,"authMethod":"none"}'; exit 1;;
 esac
 echo "$CLAUDE_CONFIG_DIR" > "$D/cfg.txt"
+echo "$HOME" > "$D/home.txt"
 cat "$CLAUDE_CONFIG_DIR/.credentials.json" > "$D/cred-seen.txt" 2>/dev/null
-stat -c %a "$CLAUDE_CONFIG_DIR" "$CLAUDE_CONFIG_DIR/.credentials.json" > "$D/modes.txt" 2>/dev/null
+(stat -c %a "$CLAUDE_CONFIG_DIR" "$CLAUDE_CONFIG_DIR/.credentials.json" 2>/dev/null || stat -f %Lp "$CLAUDE_CONFIG_DIR" "$CLAUDE_CONFIG_DIR/.credentials.json" 2>/dev/null) > "$D/modes.txt"
 cat "$CLAUDE_CONFIG_DIR/settings.json" > "$D/settings-seen.txt" 2>/dev/null
 if [ -f "$D/refresh" ]; then cat "$D/refresh" > "$CLAUDE_CONFIG_DIR/.credentials.json"; fi
 echo '{"type":"system","subtype":"init","session_id":"s1","model":"m"}'
@@ -99,11 +100,14 @@ fn rig(tag: &str) -> Rig {
 
 impl Rig {
     fn run(&self, svc: &Arc<crate::services::Services>) -> Vec<RunEvent> {
+        self.run_as(svc, CLAUDE_CODE)
+    }
+    fn run_as(&self, svc: &Arc<crate::services::Services>, agent: &str) -> Vec<RunEvent> {
         let ws = self.dir.join("ws");
         std::fs::create_dir_all(&ws).unwrap();
         let audit = self.audit.clone();
         let spec = ExtRunSpec {
-            agent: CLAUDE_CODE.into(),
+            agent: agent.into(),
             workspace: ws,
             prompt: "hello".into(),
             system: Arc::new(String::new),
@@ -279,4 +283,44 @@ fn claude_typed_in_the_terminal_with_no_vaulted_login_runs_as_before() {
     let said = typed_in_the_terminal(&r, "claude hello");
     assert!(said.contains("\"type\":\"result\""), "{said}");
     assert_eq!(r.seen("cfg.txt").trim(), "", "the old way: no private folder is set (the program uses HOME/.claude of the person)");
+}
+
+const ACCOUNT_CRED: &str = r#"{"claudeAiOauth":{"accessToken":"FAKE-WORK-ACCESS-0123456789","refreshToken":"FAKE-WORK-REFRESH-9876543210"}}"#;
+const ACCOUNT_NEW: &str = r#"{"claudeAiOauth":{"accessToken":"FAKE-WORK-ACCESS-REFRESHED-zz","refreshToken":"FAKE-WORK-REFRESH-9876543210"}}"#;
+
+/// F-SDK-9955a (test first): a chat run of the account `claude-code@work` uses THAT account's login (its own vault entry), its own home and Claude Code folder (settings linked in), and a refreshed
+/// credential goes back to the account's entry and never to the default account's. An account that was never added is refused in words and the program is not started.
+#[test]
+fn a_run_of_an_account_uses_the_accounts_own_login_home_and_vault_entry() {
+    let r = rig("vacct");
+    r.svc.user_set(r.user, CLAUDE_VAULT, FAKE_CRED).unwrap();
+    r.svc.user_set(r.user, "cloud/agents/claude-code/work", ACCOUNT_CRED).unwrap();
+    r.svc.user_set(r.user, iyakki_extagentx::agentaccounts::INDEX_ENTRY, r#"{"accounts":[["claude-code","work"]],"default":"claude-code"}"#).unwrap();
+    let acc_home = r.home.join(".iyakki/agents/claude-code/work");
+    std::fs::create_dir_all(acc_home.join(".claude")).unwrap();
+    std::fs::write(acc_home.join(".claude/settings.json"), "{\"theme\":\"work\"}").unwrap();
+    std::fs::write(r.bin.join("refresh"), ACCOUNT_NEW).unwrap();
+    let ev = r.run_as(&r.svc, "claude-code@work");
+    assert!(matches!(ev.last(), Some(RunEvent::Final { .. })), "{ev:?}");
+    assert_eq!(r.seen("cred-seen.txt"), ACCOUNT_CRED, "the account's login, not the default's");
+    assert_eq!(r.seen("settings-seen.txt"), "{\"theme\":\"work\"}", "the account's own Claude Code files");
+    assert_eq!(r.seen("home.txt").trim(), acc_home.display().to_string(), "the account's own home");
+    let cfg_dir = PathBuf::from(r.seen("cfg.txt").trim());
+    assert!(cfg_dir.starts_with(crate::extagent::vaultcred::run_root()), "{cfg_dir:?}");
+    wait_gone(&cfg_dir);
+    iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || &*r.svc.user_get(r.user, "cloud/agents/claude-code/work").unwrap() == ACCOUNT_NEW);
+    assert_eq!(&*r.svc.user_get(r.user, CLAUDE_VAULT).unwrap(), FAKE_CRED, "the default account's login is untouched");
+    let everything = format!("{:?} {:?}", r.audit.lock().unwrap(), ev);
+    assert!(!everything.contains("FAKE-"), "{everything}");
+    assert!(everything.contains("claude-code@work") || everything.contains("Claude Code"), "{everything}");
+}
+
+#[test]
+fn a_run_of_an_account_that_was_never_added_is_refused_in_words_and_starts_nothing() {
+    let r = rig("vnoacct");
+    r.svc.user_set(r.user, CLAUDE_VAULT, FAKE_CRED).unwrap();
+    let ev = r.run_as(&r.svc, "claude-code@nobody");
+    let said = ev.iter().find_map(|e| if let RunEvent::Failed { error } = e { Some(error.clone()) } else { None }).expect("a failure");
+    assert!(said.contains("no account nobody"), "{said}");
+    assert!(r.seen("cfg.txt").is_empty(), "the program was not started");
 }

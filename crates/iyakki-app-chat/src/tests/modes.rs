@@ -17,6 +17,16 @@ fn offering() -> (Host<ChatApp>, MemChatDesk, MemDictation) {
     (host_over(d.clone(), 1280, 720), d, m)
 }
 
+/// D-CHAT-PICK-1: the Approvals chip is the Strategy picker now: open it and choose a row by its words.
+fn strategy(h: &mut Host<ChatApp>, row: &str) {
+    tap(h, "Strategy");
+    tap(h, row);
+}
+
+fn strategy_value(h: &mut Host<ChatApp>) -> String {
+    hit_of(&h.record(), "Strategy").map(|(_, hit)| hit.value.clone()).unwrap_or_default()
+}
+
 fn typed(h: &Host<ChatApp>) -> String {
     h.app.chat().input.clone()
 }
@@ -25,12 +35,12 @@ fn typed(h: &Host<ChatApp>) -> String {
 fn the_four_chips_are_drawn_only_where_the_host_offers_them() {
     let (mut h, _) = host();
     let l = h.record();
-    for n in ["Approvals: Ask first", "Agent", "Edit", "Dictate"] {
+    for n in ["Strategy", "Agent", "Edit", "Dictate"] {
         assert!(hit_of(&l, n).is_none(), "no chip for what cannot work: {n}: {:?}", names(&l));
     }
     let (mut o, _, _) = offering();
     let l = o.record();
-    for n in ["Approvals: Ask first", "Agent", "Edit", "Dictate"] {
+    for n in ["Strategy", "Agent", "Edit", "Dictate"] {
         assert!(hit_of(&l, n).is_some(), "{n}: {:?}", names(&l));
     }
 }
@@ -40,48 +50,51 @@ fn the_mode_badge_names_what_is_answered_without_asking_and_is_gone_in_ask_first
     assert_eq!(ApprovalMode::AskFirst.badge(), None);
     assert_eq!(ApprovalMode::AutoSession.badge(), Some("Auto: answers safe tools without asking"));
     assert_eq!(ApprovalMode::AutoKept.badge(), Some("Auto (kept): answers safe tools without asking"));
+    // D-CHAT-PICK-1: no badge line stays on the screen; the words are said once, as a toast, when the person chooses the strategy
     let (mut h, _, _) = offering();
-    assert!(!shows(&mut h, "without asking"), "Ask first answers nothing by itself");
-    tap(&mut h, "Approvals: Ask first");
-    assert!(shows(&mut h, "Auto: answers safe tools without asking"), "{:?}", h.record().texts());
-    tap(&mut h, "Approvals: Auto-approve safe (this session)");
-    assert!(shows(&mut h, "Auto (kept): answers safe tools without asking"));
-    assert!(!shows(&mut h, "Auto: answers"), "one badge at a time");
-    tap(&mut h, "Approvals: Auto-approve safe (kept)");
-    assert!(!shows(&mut h, "without asking"), "back in Ask first the badge is gone");
-    // a window that does not offer the mode has neither chip nor badge
+    assert!(!shows(&mut h, "without asking") && h.app.chat().toasts().is_empty(), "Manual answers nothing by itself");
+    strategy(&mut h, "Auto");
+    assert!(h.app.chat().toasts().iter().any(|t| t == "Auto: answers safe tools without asking"), "{:?}", h.app.chat().toasts());
+    h.record();
+    h.record();
+    assert_eq!(h.app.chat().toasts().iter().filter(|t| t.contains("without asking")).count(), 1, "said once, not once per frame");
+    strategy(&mut h, "Auto (kept)");
+    assert!(h.app.chat().toasts().iter().any(|t| t == "Auto (kept): answers safe tools without asking"));
+    strategy(&mut h, "Manual");
+    // a window that does not offer the mode has neither the picker nor a badge
     let (mut plain, _) = host();
-    assert!(!shows(&mut plain, "without asking"));
+    assert!(!shows(&mut plain, "without asking") && !has(&mut plain, "Strategy"));
 }
 
 #[test]
-fn the_approvals_chip_goes_through_the_three_modes_and_the_desk_keeps_it() {
+fn the_strategy_picker_goes_through_the_three_modes_and_the_desk_keeps_it() {
     let (mut h, d, _) = offering();
-    tap(&mut h, "Approvals: Ask first");
+    strategy(&mut h, "Auto");
     assert_eq!((h.app.approvals(), d.approval()), (ApprovalMode::AutoSession, ApprovalMode::AutoSession));
-    tap(&mut h, "Approvals: Auto-approve safe (this session)");
+    strategy(&mut h, "Auto (kept)");
     assert_eq!(d.approval(), ApprovalMode::AutoKept);
-    assert!(has(&mut h, "Approvals: Auto-approve safe (kept)"));
+    assert_eq!(strategy_value(&mut h), "Auto (kept)");
     // a new run of the app finds the kept mode; a session mode would be gone
     let again = ChatApp::new(Box::new(d.clone()));
     assert_eq!(again.approvals(), ApprovalMode::AutoKept);
-    tap(&mut h, "Approvals: Auto-approve safe (kept)");
+    strategy(&mut h, "Manual");
     assert_eq!(d.approval(), ApprovalMode::AskFirst);
-    tap(&mut h, "Approvals: Ask first");
+    strategy(&mut h, "Auto");
     d.end_session();
     assert_eq!(ChatApp::new(Box::new(d.clone())).approvals(), ApprovalMode::AskFirst, "the session mode ended with the session");
-    // a core that refuses says why and the chip keeps its words
+    // a core that refuses says why and the picker keeps its words
     d.refuse_approval(Some("An administrator keeps Ask first."));
-    tap(&mut h, "Approvals: Auto-approve safe (this session)");
+    strategy(&mut h, "Auto (kept)");
     assert_eq!(h.app.error(), "An administrator keeps Ask first.");
     assert_eq!(h.app.approvals(), ApprovalMode::AutoSession, "the app still shows the mode it had when it asked");
+    assert_eq!(strategy_value(&mut h), "Auto");
 }
 
 #[test]
 fn the_mode_changes_nothing_when_the_core_refuses() {
     let (mut h, d, _) = offering();
     d.refuse_approval(Some("An administrator keeps Ask first."));
-    tap(&mut h, "Approvals: Ask first");
+    strategy(&mut h, "Auto");
     assert_eq!((h.app.approvals(), d.approval()), (ApprovalMode::AskFirst, ApprovalMode::AskFirst));
     assert_eq!(h.app.error(), "An administrator keeps Ask first.");
 }
@@ -307,7 +320,7 @@ fn the_switches_tool_says_how_each_of_the_four_stands() {
 
 // ---- F-SDK-3500 to 3503 at three sizes: the four chips are finger-sized and inside the pane, and the offered screen has a golden frame ----------
 
-const CHIPS: [&str; 4] = ["Approvals: Ask first", "Agent", "Edit", "Dictate"];
+const CHIPS: [&str; 4] = ["Strategy", "Agent", "Edit", "Dictate"];
 const THREE: [(u32, u32); 3] = [(360, 740), (800, 480), (1280, 720)];
 
 #[test]
@@ -341,40 +354,22 @@ fn the_offered_screen_matches_its_golden_file_at_three_sizes() {
     }
 }
 
-// F-IDE-40: Hands-off on the chip of the chat screen, only where the core says the computer is a trusted dev computer.
-fn chip_name(h: &Host<ChatApp>) -> String {
-    format!("Approvals: {}", h.app.approvals().label())
-}
-
+// F-IDE-40: Hands-off in the Strategy picker, only where the core says the computer is a trusted dev computer.
 #[test]
-fn the_chip_steps_to_hands_off_only_on_a_trusted_dev_computer_and_the_badge_names_what_it_answers() {
+fn the_picker_lists_hands_off_only_on_a_trusted_dev_computer_and_says_what_it_answers_once() {
     let (mut h, d, _) = offering();
-    // not a trusted dev computer: the three words of before, and no badge
-    let mut seen = Vec::new();
-    for _ in 0..3 {
-        seen.push(h.app.approvals());
-        let n = chip_name(&h);
-        tap(&mut h, &n);
-    }
-    assert_eq!((seen, h.app.approvals()), (vec![ApprovalMode::AskFirst, ApprovalMode::AutoSession, ApprovalMode::AutoKept], ApprovalMode::AskFirst), "three words, then back to Ask first");
-    assert!(!shows(&mut h, "Answers by itself"), "no badge outside Hands-off");
-    // a trusted dev computer: Hands-off follows Auto-approve safe and the cycle ends at Ask first
+    tap(&mut h, "Strategy");
+    assert!(hit_of(&h.record(), "Hands-off").is_none(), "not a trusted dev computer: the three rows of before");
+    key(&mut h, UiKey::Esc);
     d.offer_hands_off(true);
-    let mut seen = Vec::new();
-    for _ in 0..5 {
-        seen.push(h.app.approvals());
-        let n = chip_name(&h);
-        tap(&mut h, &n);
-    }
-    assert_eq!(seen, [ApprovalMode::AskFirst, ApprovalMode::AutoSession, ApprovalMode::AutoKept, ApprovalMode::HandsOff, ApprovalMode::AskFirst]);
-    // in Hands-off the badge is on the screen, naming what it answers
-    for _ in 0..2 {
-        let n = chip_name(&h);
-        tap(&mut h, &n);
-    }
-    assert_eq!(h.app.approvals(), ApprovalMode::HandsOff);
-    assert!(has(&mut h, "Approvals: Hands-off"));
-    assert!(shows(&mut h, "Answers by itself: its secrets, its namespace, files inside the workspace"), "{:?}", names(&h.record()));
+    h.record();
+    tap(&mut h, "Strategy");
+    assert!(hit_of(&h.record(), "Hands-off").is_some(), "{:?}", names(&h.record()));
+    tap(&mut h, "Hands-off");
+    assert_eq!((h.app.approvals(), d.approval()), (ApprovalMode::HandsOff, ApprovalMode::HandsOff));
+    assert_eq!(strategy_value(&mut h), "Hands-off");
+    assert!(h.app.chat().toasts().iter().any(|t| t.contains("everything else asks")), "{:?}", h.app.chat().toasts());
+    assert!(!shows(&mut h, "Answers by itself: its secrets"), "the words are not a line that stays: {:?}", h.record().texts());
 }
 
 #[test]

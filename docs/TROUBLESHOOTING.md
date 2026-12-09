@@ -318,6 +318,12 @@ It is not a missing file: the BCM4364 starts from its ROM. Known open problem, s
 adapter works as a stop-gap (`btusb` is in every image). Bluetooth on a BCM4377 Mac (MacBookPro15,4, 16,3, Air 9,1) does need
 `brcmbt*.bin` and `.ptb` from macOS Monterey or later (the macOS script copies them).
 
+**After a restart the MacBook Pro 14,1 Bluetooth says "Controller not answering" (KI-5861).** A restart cannot reset this chip (the firmware
+gives the kernel no reset line), so it can keep its state from the last session. When the BCM serial device is there and nothing answers, the core
+tries at most twice per boot, spaced: unbind and bind the serial device, then reload `hci_uart` and `btbcm` when they are modules. Each try is a
+system log line `bluetooth.recover step=... result=...` and the page and `dev info` (BLUETOOTH RECOVERY) say what was tried. If it still does not answer:
+switch the computer fully off for 10 seconds and on again. Not yet proven on a MacBook.
+
 ### MacBook: no keyboard or trackpad in the image (2015-2017, SPI keyboard), or no pointer from the trackpad
 
 The built-in keyboard and trackpad of these MacBooks are on an SPI bus; they need `intel_lpss_pci`, `spi_pxa2xx_platform` and `applespi`

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, webcrypto } from "node:crypto";
-import { IyakkiEngine, hex, unhex, fitSize, defaultFitMode, pictureLayout, pictureToScreen, barRows } from "../engine.js";
+import { IyakkiEngine, hex, unhex, fitSize, defaultFitMode, pictureLayout, pictureToScreen, barRows, iconBarSize, iconBarNeed } from "../engine.js";
 
 const dir = new URL("../../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, dir));
@@ -83,6 +83,9 @@ test("the wasm module decodes the golden frame to the same pixels as the instanc
   e.onBinary(bin);
   const recs = e.drain();
   assert.ok(sends(recs).some((x) => x.t === "ack"), "acknowledged");
+  // KI-5480: the frame record names the rectangle it changed (the first picture is all new), so the page copies only that
+  const fr = recs.find((r) => r.k === "frame");
+  assert.deepEqual([fr.dx, fr.dy, fr.dw, fr.dh], [0, 0, frameMeta.w, frameMeta.h]);
   const f = e.framebuffer();
   assert.equal(f.w, frameMeta.w); assert.equal(f.h, frameMeta.h);
   assert.equal(createHash("sha256").update(f.data).digest("hex"), frameMeta.rgba_sha256);
@@ -103,6 +106,7 @@ test("the wasm module speaks the display-list mode: offered in hello, asked for 
   e.cmd({ c: "connected" });
   const hello = sends(e.drain()).find((m) => m.t === "hello");
   assert.ok(hello.offered.includes("display.list") && !hello.needed.includes("display.list"), "offered, never needed");
+  assert.ok(hello.offered.includes("picture.copy") && !hello.needed.includes("picture.copy"), "scrolled pictures as copies: offered, never needed (KI-5480)");
   e.onText(JSON.stringify({ t: "hello_ok", v: 1, caps: ["picture", "input", "events", "calls", "display.list"], challenge: v.challenge, tile: 64, max_message: 65536 }));
   e.drain();
   assert.equal(e.cmd({ c: "app_open", app: "sample", w: 800, h: 600 }), false, "not signed in yet");
@@ -212,4 +216,25 @@ test("the bar's rows: the buttons wrap into as many rows as the text size needs,
   const big = barRows({ vw: 360, vh: 740, need: 1900, gap: 4, rowH: 132 });
   assert.ok(big.height <= 740 * 0.45 && big.scrolls, "three-times text: capped, and the bar scrolls inside itself");
   assert.equal(barRows({ vw: 360, vh: 740, need: 640, gap: 4, rowH: 44 }).height, 92);
+});
+
+test("the icon bar: eight icon buttons and the badge dot are one row at 360 px, the picture sits right under the compact bar, three-times text wraps to at most two rows", () => {
+  const sw = 1280, sh = 800;
+  assert.equal(iconBarSize(1), 44);
+  assert.equal(iconBarSize(3), 55, "the buttons grow with the text but are capped");
+  assert.equal(iconBarSize(0.5), 44, "never smaller than a finger");
+  const need = iconBarNeed({ buttons: 7, size: 44 });
+  assert.ok(need <= 360, `7 buttons and the dot want ${need} px`);
+  const one = barRows({ vw: 360, vh: 740, need, gap: 2, rowH: 52 });
+  assert.equal(one.rows, 1); assert.equal(one.height, 52);
+  assert.equal(barRows({ vw: 1280, vh: 720, need: iconBarNeed({ buttons: 7, size: 44, labels: true }), gap: 2, rowH: 52 }).rows, 1, "icon plus text on a wide window");
+  const big = barRows({ vw: 360, vh: 740, need: iconBarNeed({ buttons: 7, size: iconBarSize(3) }), gap: 2, rowH: iconBarSize(3) + 8 });
+  assert.ok(big.rows >= 1 && big.rows <= 2, `three-times text: ${big.rows} rows`);
+  for (const [vw, vh] of [[360, 740], [740, 360], [1280, 720]]) {
+    const l = pictureLayout({ vw, vh, barH: 52, sw, sh, mode: "whole" });
+    assert.ok(l.rect.top >= 52, `${vw}x${vh}: under the compact bar`);
+    if (vw <= 820) assert.equal(l.rect.top, 52);
+    assert.equal(pictureToScreen(l, vw / 2, 51, sw, sh, true), null);
+  }
+  assert.equal(pictureLayout({ vw: 360, vh: 740, barH: 52, sw, sh, mode: "whole" }).h, 225, "a 16:10 picture on 360 px: 225 high");
 });

@@ -21,9 +21,9 @@ use serde_json::{json, Value};
 
 use super::RunCx;
 
-pub const PROMPT_RULE: &str = "\nDISPLAY (Settings -> Display): displays_status says how each connected display looks to the computer and whether its list of sizes matches what it can do (free). displays_look_again reads the displays again when one shows a smaller size than it can do, for example a 4K monitor plugged in by USB-C that only offers 1920x1080 (free; it also happens by itself on a plug-in). displays_size_set (administrators; asks first) chooses the resolution of a connected display from the sizes it offers: it is kept in the person's display file and used the next time the shell drives that display; with one screen the shell drives it only when Screen features is Always on, so the tool turns that on and says so. KEYBOARD (Settings -> Keyboard, administrators): keyboard_status shows the input profile, function keys, key repeat, trackpad and scrolling choices (free); keyboard_set changes the ones you name and applies them at once (asks first). TIME (Settings -> Time): time_status shows the zone, network time and server (free); time_set changes them (administrators; asks first); clock_face_set changes the person's own 12-hour clock and seconds (asks first). POINTER SPEED (Settings -> Keyboard, administrators): pointer_speed_status shows how fast the mouse and the touchpad move, in percent (free); pointer_speed_set changes the mouse speed (mouse_pct) and/or the touchpad speed (touchpad_pct), 25 to 300 with 100 the default, applied at once (asks first). BROWSER CUSTOM HEADERS: browser_headers_list shows the rules without their values (free); browser_headers_enable and browser_headers_delete ask first. BROWSER PLUG-INS (the full web engine): browser_plugins_list shows the person's own scripts, style sheets and User-Agent (free; none until one is added); browser_plugin_add (asks) adds one, always off, a script or style must name its sites; browser_plugin_enable (asks) turns one on or off; browser_plugin_remove (asks) removes one. You cannot add a header or read its value: the person types the value on the Settings page, it goes to their vault. BROWSER ADS AND TRACKERS: browser_block_status shows the switch, the downloaded filter lists (rules, age, licence, source) and the allowed sites (free); browser_block_set switches blocking, browser_block_download fetches EasyList, EasyPrivacy, uBlock filters, all three (standard means EasyList and EasyPrivacy) or a list from an address the person gives, browser_block_update fetches the lists again, browser_block_remove removes every list and browser_block_allow lets one site through or stops that (each asks first; a download comes from the list's own server and is never shipped; the work runs in the background, ask browser_block_status for the result). KNOWN-BAD SITES: browser_badsites_status shows the list of dangerous sites the browser refuses to open (free); browser_badsites_add and browser_badsites_remove change it, browser_badsites_set switches it and browser_badsites_download adds a list such as urlhaus from its own server or an https address the person gives (each asks first; nothing is shipped). browser_certificate_view shows the certificate a site presents, its dates, names and whether it is trusted, with warnings (free; it only does the handshake). HOME LAYOUT: home_layout_list shows the groups (free); home_layout_group makes, renames, deletes a group of the person's own or resets the layout (asks first); an administrator can also use it to set or clear the default layout for new accounts.";
+pub const PROMPT_RULE: &str = "\nDISPLAY (Settings -> Display): displays_status says how each connected display looks to the computer and whether its list of sizes matches what it can do (free). displays_look_again reads the displays again when one shows a smaller size than it can do, for example a 4K monitor plugged in by USB-C that only offers 1920x1080 (free; it also happens by itself on a plug-in). displays_size_set (administrators; asks first) chooses the resolution of a connected display from the sizes it offers: it is kept in the person's display file and used the next time the shell drives that display; with one screen the shell drives it only when Screen features is Always on, so the tool turns that on and says so. KEYBOARD (Settings -> Keyboard, administrators): keyboard_status shows the input profile, function keys, key repeat, trackpad and scrolling choices (free); keyboard_set changes the ones you name and applies them at once (asks first). TIME (Settings -> Time): time_status shows the zone, network time and server (free); time_set changes them (administrators; asks first); timezone_detect looks the zone up from the public IP address now (administrators; asks first; read the result with time_status); clock_face_set changes the person's own 12-hour clock and seconds (asks first). POINTER SPEED (Settings -> Keyboard, administrators): pointer_speed_status shows how fast the mouse and the touchpad move, in percent (free); pointer_speed_set changes the mouse speed (mouse_pct) and/or the touchpad speed (touchpad_pct), 25 to 300 with 100 the default, applied at once (asks first). BROWSER CUSTOM HEADERS: browser_headers_list shows the rules without their values (free); browser_headers_enable and browser_headers_delete ask first. BROWSER PLUG-INS (the full web engine): browser_plugins_list shows the person's own scripts, style sheets and User-Agent (free; none until one is added); browser_plugin_add (asks) adds one, always off, a script or style must name its sites; browser_plugin_enable (asks) turns one on or off; browser_plugin_remove (asks) removes one. You cannot add a header or read its value: the person types the value on the Settings page, it goes to their vault. BROWSER ADS AND TRACKERS: browser_block_status shows the switch, the downloaded filter lists (rules, age, licence, source) and the allowed sites (free); browser_block_set switches blocking, browser_block_download fetches EasyList, EasyPrivacy, uBlock filters, all three (standard means EasyList and EasyPrivacy) or a list from an address the person gives, browser_block_update fetches the lists again, browser_block_remove removes every list and browser_block_allow lets one site through or stops that (each asks first; a download comes from the list's own server and is never shipped; the work runs in the background, ask browser_block_status for the result). KNOWN-BAD SITES: browser_badsites_status shows the list of dangerous sites the browser refuses to open (free); browser_badsites_add and browser_badsites_remove change it, browser_badsites_set switches it and browser_badsites_download adds a list such as urlhaus from its own server or an https address the person gives (each asks first; nothing is shipped). browser_certificate_view shows the certificate a site presents, its dates, names and whether it is trusted, with warnings (free; it only does the handshake). HOME LAYOUT: home_layout_list shows the groups (free); home_layout_group makes, renames, deletes a group of the person's own or resets the layout (asks first); an administrator can also use it to set or clear the default layout for new accounts.";
 
-pub const TOOLS: [&str; 31] = ["browser_badsites_status", "browser_badsites_set", "browser_badsites_add", "browser_badsites_remove", "browser_badsites_download", "browser_certificate_view", "displays_status", "displays_look_again", "displays_size_set", "pointer_speed_status", "pointer_speed_set", "browser_block_status", "browser_block_set", "browser_block_download", "browser_block_update", "browser_block_remove", "browser_block_allow", "keyboard_status", "keyboard_set", "time_status", "time_set", "clock_face_set", "browser_headers_list", "browser_headers_enable", "browser_headers_delete", "browser_plugins_list", "browser_plugin_add", "browser_plugin_enable", "browser_plugin_remove", "home_layout_list", "home_layout_group"];
+pub const TOOLS: [&str; 32] = ["browser_badsites_status", "browser_badsites_set", "browser_badsites_add", "browser_badsites_remove", "browser_badsites_download", "browser_certificate_view", "displays_status", "displays_look_again", "displays_size_set", "pointer_speed_status", "pointer_speed_set", "browser_block_status", "browser_block_set", "browser_block_download", "browser_block_update", "browser_block_remove", "browser_block_allow", "keyboard_status", "keyboard_set", "time_status", "time_set", "timezone_detect", "clock_face_set", "browser_headers_list", "browser_headers_enable", "browser_headers_delete", "browser_plugins_list", "browser_plugin_add", "browser_plugin_enable", "browser_plugin_remove", "home_layout_list", "home_layout_group"];
 
 pub fn kb_describe(k: &KeyboardSettings) -> String {
     let on = |o: Option<bool>, d: bool| if o.unwrap_or(d) { "on" } else { "off" };
@@ -327,6 +327,25 @@ pub fn time_entries(env: &Env) -> Vec<Entry> {
         }));
     }
     v
+}
+
+/// `timezone_detect`: look the zone up from the public IP address now (the same lookup as Settings, Time, Detect now). It asks first, switches
+/// Detect automatically on (a zone is only applied while it is on) and returns at once; the result is read with `time_status`.
+pub fn timezone_detect_entry(env: &Env, b0: Arc<dyn iyakki_agent_api::B0Services>) -> Entry {
+    let e = env.clone();
+    Entry::change("Time", "timezone_detect", "Look the time zone up from this network's public IP address (it contacts an internet service) and switch Detect automatically on. The person approves a card first. Read the result with time_status.", json!({"type": "object", "properties": {}}), |_| "Detect the time zone from the public IP address".into(), move |_| {
+        {
+            let mut store = e.settings.lock().map_err(|_| "settings are busy".to_string())?;
+            store.update(|s| s.time.zone_auto = true).map_err(|x| x.to_string())?;
+        }
+        e.audit("settings.time.detect", "chat");
+        if b0.tz_refresh_in_background(true, Arc::new(|z: &str| iyakki_clock::set_chosen_zone(z))) {
+            Ok("Looking up the time zone. Ask time_status in a moment for the result.".to_string())
+        } else {
+            Ok("A lookup is already running. Ask time_status in a moment for the result.".to_string())
+        }
+    })
+    .admin()
 }
 
 pub fn header_entries(env: &Env, agent: Arc<dyn iyakki_agent_api::AgentApi>, values: Arc<dyn Values>) -> Vec<Entry> {
@@ -848,6 +867,7 @@ pub fn wrap(cx: &RunCx, inner: Arc<dyn Tools>) -> Arc<dyn Tools> {
     entries.extend(keyboard_entries(&env, CxChat(cx).core()));
     entries.extend(pointer_entries(&env));
     entries.extend(time_entries(&env));
+    entries.push(timezone_detect_entry(&env, cx.b0()));
     entries.extend(header_entries(&env, CxChat(cx).agent(), super::browser_headers::vault_values(CxChat(cx).vault(), CxChat(cx).user())));
     entries.extend(plugin_entries(&env));
     entries.extend(layout_entries(&env));
@@ -886,6 +906,7 @@ pub fn prompt_rules(admin: bool) -> String {
     s.push_str(iyakki_shared::settingstools_gemini::PROMPT_RULE);
     s.push_str(iyakki_shared::settingstools_geminivoice::PROMPT_RULE);
     s.push_str(iyakki_shared::settingstools_sound::PROMPT_RULE);
+    s.push_str(iyakki_shared::quotes::PROMPT_RULE);
     s.push_str(super::chat_settings_assistant::PROMPT_RULE);
     s.push_str(iyakki_shared::settingstools_memory::PROMPT_RULE);
     s.push_str(iyakki_shared::settingstools_linux::PROMPT_RULE);
@@ -922,3 +943,15 @@ pub fn prompt_rules(admin: bool) -> String {
     s
 }
 
+
+#[cfg(test)]
+mod stock_prompt_tests {
+    // Q-CHATSTOCKS-1209: the stock widget tools are explained in the chat's system prompt (they were not, so the model said it had no way to read the widget)
+    #[test]
+    fn the_stock_widget_tools_are_in_the_chat_prompt() {
+        let prompt = super::prompt_rules(false);
+        for n in ["desktop_widgets_status", "desktop_widgets_set", "stock_news", "stock_brief", "quotes_refresh"] {
+            assert!(prompt.contains(n), "{n} is not explained in the system prompt");
+        }
+    }
+}

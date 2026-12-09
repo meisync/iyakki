@@ -39,6 +39,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 300000 button Behind%20the%20dialog
 rrect 8 254.8 344 230.4 10 0c0e13ff
+outline 8 254.8 344 230.4 10 1 3a3f4eff
 text 20 266.8 20 eaedf4ff bold Show%20the%20values%20of%20this
 text 20 293.8 20 eaedf4ff bold secret%3F
 clip 20 326.8 320 113.399994

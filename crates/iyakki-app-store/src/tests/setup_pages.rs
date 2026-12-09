@@ -826,3 +826,24 @@ fn a_section_button_is_never_cut_with_an_ellipsis_on_a_phone() {
     assert!(!texts.iter().any(|t| t.starts_with("Install") && t.contains('\u{2026}')), "{texts:?}");
     assert!(texts.iter().any(|t| t.starts_with("Install what is missing")), "{texts:?}");
 }
+
+/// Q-RETIRE-1208: the SDK Store is the default Store, so the shell's entries into the old Store (the Quick install menu entry and key, the GPU
+/// and Mac drivers buttons, the update chip, an installed MCP server or skill) must land on the same page here.
+#[test]
+fn the_deep_links_of_the_old_store_land_on_the_same_pages() {
+    let (mem, _s) = setup_mem(true);
+    let mut h = host(&mem, 800, 480);
+    for item in ["setup", "setup:k3s", "k3s"] {
+        h.app.open_item(item);
+        assert_eq!((h.app.section(), h.app.setup_tab()), (Section::Setup, SetupTab::Software), "{item}");
+    }
+    h.app.open_item("drivers");
+    assert_eq!((h.app.section(), h.app.type_filter()), (Section::Installed, Some("Drivers")));
+    h.app.open_item("updates");
+    assert_eq!(h.app.section(), Section::Installed);
+    h.app.open_item("installed:mcp:files");
+    assert_eq!((h.app.section(), h.app.type_filter()), (Section::Installed, None), "an installed item shows the Installed page");
+    // a catalog item still opens its page, as before
+    h.app.open_item("tool:folder-tidy");
+    assert!(matches!(h.app.view_state(), View::Detail(id) if id == "tool:folder-tidy"));
+}

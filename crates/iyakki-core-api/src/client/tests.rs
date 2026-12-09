@@ -274,6 +274,12 @@ fn the_port_call_messages_are_additive_pass_through_for_the_engine_and_never_pri
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(app_from_value(&v).is_ok(), "the engine takes it without a reader of its own: {text}");
     }
+    // F-MOB-121: the pushed event is a third message of the same family: passes the engine, unknown to an old reader, an ordinary message in size
+    let ev = encode_port(&PortMsg::PortEvent { text: "ok 0 mobile.waiting\nab12\t1000\t2".into() });
+    assert!(ev.starts_with(r#"{"t":"port_event""#), "{ev}");
+    assert_eq!(app_text(&ev).unwrap(), true);
+    assert_eq!(decode_server(&ev).unwrap(), ServerMsg::Unknown);
+    assert_eq!(app_text(&encode_port(&PortMsg::PortEvent { text: "a".repeat(MAX_TEXT) })).unwrap_err().code, ErrorCode::TooBig, "an event is an ordinary message in size");
     // an answer may be as long as a display list; a refusal is an ordinary message
     let long = encode_port(&PortMsg::PortAnswer { text: "a".repeat(MAX_PORT_ANSWER) });
     assert_eq!(app_text(&long).unwrap(), true);
@@ -309,4 +315,29 @@ fn the_keep_signed_in_messages_are_additive_and_never_print_the_ticket() {
     assert!(format!("{no:?}").contains("ticket_expired"));
     // an older reader of the instance's messages ignores them; they are not a ServerMsg
     assert_eq!(decode_server(&text).unwrap(), ServerMsg::Unknown);
+}
+
+// KI-5480: scrolled pictures as copies are one capability word, additive for every older client and instance.
+#[test]
+fn picture_copy_is_agreed_only_when_both_sides_have_it_and_changes_no_older_list() {
+    assert_eq!(cap::SERVER_PICTURE, &[cap::PICTURE_COPY]);
+    assert_eq!(cap::PICTURE_COPY, "picture.copy");
+    for list in [cap::SERVER, cap::SERVER_MEDIA, cap::SERVER_UI, cap::SERVER_FILES, cap::SERVER_CLIP, cap::SERVER_PORTS] {
+        assert!(!list.contains(&cap::PICTURE_COPY), "every list that existed before is unchanged");
+    }
+    let mut server: Vec<&str> = cap::SERVER.to_vec();
+    assert_eq!(negotiate(1, 1, &s(&["picture", "picture.copy"]), &[], &server).unwrap(), s(&["picture"]), "an older instance agrees on nothing new");
+    server.extend_from_slice(cap::SERVER_PICTURE);
+    assert_eq!(negotiate(1, 1, &s(&["picture", "picture.copy"]), &[], &server).unwrap(), s(&["picture", "picture.copy"]));
+    assert_eq!(negotiate(1, 1, &s(&["picture"]), &[], &server).unwrap(), s(&["picture"]), "an older client never hears of it");
+}
+
+#[test]
+fn unlock_vault_decodes_and_its_debug_and_answers_never_show_the_password() {
+    let m = decode_client(r#"{"t":"unlock_vault","password":"sekrit-pw"}"#).unwrap();
+    assert_eq!(m, ClientMsg::UnlockVault { password: "sekrit-pw".into() });
+    assert!(!format!("{m:?}").contains("sekrit-pw"));
+    assert_eq!(decode_client(r#"{"t":"unlock_vault"}"#).unwrap_err().code, ErrorCode::BadMessage, "the password is needed");
+    assert_eq!(encode_ticket(&TicketMsg::VaultUnlocked), r#"{"t":"vault_unlocked"}"#);
+    assert_eq!(encode_ticket(&TicketMsg::VaultRefused { code: "wrong_password".into(), message: "Wrong password".into() }), r#"{"t":"vault_refused","code":"wrong_password","message":"Wrong password"}"#);
 }

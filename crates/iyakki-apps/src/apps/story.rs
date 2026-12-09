@@ -63,6 +63,20 @@ impl StoryApp {
 }
 
 impl App for StoryApp {
+    /// F-SHELL-68: a story that is being written, an idea typed and not yet sent, or an audio file in the making is lost by leaving (a finished story
+    /// is saved by the tile itself). No Save: the card offers Discard or Keep working.
+    fn unsaved_work(&self) -> Option<crate::apps::Unsaved> {
+        let what = if self.0.is_writing() {
+            "The story that is being written"
+        } else if self.0.audio_job.is_some() {
+            "The audio file that is being made"
+        } else if !self.0.idea.is_empty() {
+            "The idea you typed for a story"
+        } else {
+            return None;
+        };
+        Some(crate::apps::Unsaved { what: what.into(), can_save: false })
+    }
     fn keeps_screen_on(&self) -> bool {
         self.0.keeps_screen_on()
     }

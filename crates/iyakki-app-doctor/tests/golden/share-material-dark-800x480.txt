@@ -59,6 +59,7 @@ rect 0 0 800 480 0a090c82
 hit 0 0 800 480 2000 button Behind%20the%20dialog
 shadow 120 48.274994 560 383.45 16 6 0000005a
 rrect 120 48.274994 560 383.45 28 2b2930ff
+outline 120 48.274994 560 383.45 16 0.5 49454fff
 text 132 60.274994 20 e6e0e9ff bold Share%20diagnostics
 text 132 89.274994 13 cac4d0ff regular Exactly%20what%20will%20be%20saved.%20Nothing%20is%20sent%20anywhere.
 clip 132 112.825 536 273.9

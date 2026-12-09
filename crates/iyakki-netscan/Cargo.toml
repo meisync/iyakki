@@ -9,3 +9,9 @@ description = "Finds the machines on the local network and what they run (Ollama
 libc = "0.2"
 serde_json = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+iyakki-tlsprov.workspace = true
+# ureq takes its provider from this crate's TlsConfig (the shared one); the rustls version is the workspace's, so the types are the same
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "ring", "std", "tls12"] }
+
+[dev-dependencies]
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

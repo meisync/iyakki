@@ -8,7 +8,7 @@ use iyakki_work_model::*;
 fn job(id: &str) -> WorkSpec {
     let mut s = WorkSpec::simple(id);
     s.kind = WorkKind::Job;
-    s.job = Some(JobParams { kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into(), "test".into()], cpu_m: 2000, mem_mb: 4096, gpu: false, timeout_s: 1800, source: "release/alpha.14".into() });
+    s.job = Some(JobParams { kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into(), "test".into()], cpu_m: 2000, mem_mb: 4096, gpu: false, timeout_s: 1800, source: "release/alpha.14".into() , source_sha256: String::new() });
     s
 }
 

@@ -53,6 +53,17 @@ fn allowed_gate() -> Gate {
     g
 }
 
+/// Takes connections on `listener` until one of them delivers its frames whole, and returns those. A connection that does not get that far (a
+/// stray connect to a port this test's listener took over from a listener another test just closed, a handshake that a starved machine let run
+/// into the 5 s link timeout) is dropped with its partial frames and the next one is taken, until the shared wait budget is spent. The test is
+/// about what the link carries, not about whether one particular connection beat the link's timeout on a busy machine.
+fn take_one_whole_connection(listener: &TcpListener, cfg: Arc<rustls::ServerConfig>) -> Vec<Frame> {
+    iyakki_testkit::wait::wait_for_state(iyakki_testkit::wait::BUDGET, || {
+        let mut got = Vec::new();
+        crate::audiotls::receive_frames(listener, cfg.clone(), &mut |f| got.push(f)).map(|_| got)
+    })
+}
+
 #[test]
 fn the_microphone_goes_through_the_gate_and_the_pinned_link_to_the_assistant_and_the_answer_comes_back() {
     // the cloud machine: its certificate for the device's sound, and a listener
@@ -63,7 +74,12 @@ fn the_microphone_goes_through_the_gate_and_the_pinned_link_to_the_assistant_and
     let mut ear = cloud.audio;
     let sink = cloud.sink;
     let scfg = crate::audiotls::server_config(&cloud_id).unwrap();
-    let rx = std::thread::spawn(move || crate::audiotls::receive_frames(&listener, scfg, &mut |f| sink.send(f).unwrap()));
+    let rx = std::thread::spawn(move || {
+        let frames = take_one_whole_connection(&listener, scfg);
+        let n = frames.len() as u32;
+        frames.into_iter().for_each(|f| sink.send(f).unwrap());
+        Ok::<u32, String>(n)
+    });
     ear.open().unwrap();
     // the device: the certificate arrived in the session
     let offer = CertOffer { machine: "tenant-a".into(), cert_der: cloud_id.cert_der.clone() };
@@ -73,8 +89,16 @@ fn the_microphone_goes_through_the_gate_and_the_pinned_link_to_the_assistant_and
     assert_eq!(dev.step(), Step::Gathering, "the microphone is opened and nothing is there yet");
     assert_eq!(mic.opens(), 1);
     let said = tone(FRAME_SAMPLES * BATCH_FRAMES, 100);
-    mic.feed(&said);
-    assert_eq!(dev.step(), Step::Sent(BATCH_FRAMES));
+    // a batch that did not get through is lost by design (the device says so and goes on): the sound is spoken again until one batch arrives
+    let sent = iyakki_testkit::wait::wait_for_state(iyakki_testkit::wait::BUDGET, || {
+        mic.feed(&said);
+        match dev.step() {
+            Step::Sent(n) => Ok(n),
+            Step::LinkDown(why) => Err(format!("the link is down: {why}")),
+            other => panic!("unexpected step {other:?}"),
+        }
+    });
+    assert_eq!(sent, BATCH_FRAMES);
     assert_eq!(rx.join().unwrap(), Ok(BATCH_FRAMES as u32));
     assert_eq!(ear.take().unwrap(), said, "My IYAKKI on the cloud machine hears what the microphone heard");
     // the answer: the device listens with a certificate of its own
@@ -83,12 +107,15 @@ fn the_microphone_goes_through_the_gate_and_the_pinned_link_to_the_assistant_and
     let dev_addr = dev_listener.local_addr().unwrap();
     let dcfg = crate::audiotls::server_config(&dev_id).unwrap();
     let rx = std::thread::spawn(move || {
-        let mut p = AnswerPlayer::new();
-        let n = p.receive(&dev_listener, dcfg).unwrap();
-        (n, p.take())
+        iyakki_testkit::wait::wait_for_state(iyakki_testkit::wait::BUDGET, || {
+            // a fresh player per connection: what a broken connection delivered is not part of the answer
+            let mut p = AnswerPlayer::new();
+            p.receive(&dev_listener, dcfg.clone()).map(|n| (n, p.take()))
+        })
     });
     let answer = tone(FRAME_SAMPLES * 12, 900);
-    assert_eq!(send_answer(&answer, dev_addr, &dev_id.cert_der).unwrap(), 12);
+    let sent = iyakki_testkit::wait::wait_for_state(iyakki_testkit::wait::BUDGET, || send_answer(&answer, dev_addr, &dev_id.cert_der));
+    assert_eq!(sent, 12);
     let (n, got) = rx.join().unwrap();
     assert_eq!((n, got), (12, answer), "the answer's sound arrives whole and in order");
     assert_eq!(RATE, 16_000);

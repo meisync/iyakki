@@ -148,6 +148,10 @@ impl iyakki_agent::work_hub::CoreRuns for CoreTaskRuns {
     fn runner(&self, user: &str, root: &std::path::Path) -> Option<iyakki_shared::tasks::Runner> {
         iyakki_chatrun::apps::task_runs::runner(&(self.0)(user)?, root)
     }
+    /// F-IDE-160: a background run gets the long card wait and its commands through the toolbox.
+    fn background_runner(&self, user: &str, root: &std::path::Path, plan: iyakki_shared::tasks::BackgroundPlan) -> Option<iyakki_shared::tasks::Runner> {
+        iyakki_chatrun::apps::task_runs::background_runner(&(self.0)(user)?, root, plan)
+    }
     fn hooks(&self, user: &str, session: &str) -> Option<iyakki_agent_api::TaskHooksIn> {
         Some(iyakki_chatrun::apps::task_runs::hooks(&(self.0)(user)?, session))
     }

@@ -111,6 +111,15 @@ pub trait DevModeFacet: Send + Sync {
     fn take_input(&self, _data: &Path) -> Vec<InputEv> {
         Vec::new()
     }
+    /// [`DevModeFacet::take_input`] with the paired computer that sent each event (empty: not known). The shell asks that computer's trust
+    /// level when an event raises a card (D-DEV-TRUST-1).
+    fn take_input_from(&self, data: &Path) -> Vec<(InputEv, String)> {
+        self.take_input(data).into_iter().map(|e| (e, String::new())).collect()
+    }
+    /// The person signed out: full-trust and app-trust switches end (D-DEV-TRUST-1). How many ended.
+    fn trusted_end_at_sign_out(&self, _data: &Path, _user: &str) -> usize {
+        0
+    }
     /// A system update was started and never finished (the boot menu keeps the old version).
     fn update_interrupted(&self, _data: &Path) -> bool {
         false

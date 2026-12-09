@@ -28,7 +28,7 @@ impl Backend for Fake {
 }
 
 fn status(fallback: bool, read_only: Option<&str>) -> Status {
-    Status { mode: Mode::Automatic, software: fallback, gpu: "1002:1681".into(), line: if fallback { "Automatic: software because the last session stopped right after the browser started on this graphics card".into() } else { "Automatic: hardware".into() }, detail: "d".into(), fallback, offer: fallback, read_only: read_only.map(String::from) }
+    Status { mode: Mode::Automatic, software: fallback, gpu: "1002:1681".into(), line: if fallback { "Automatic: software because the last session stopped right after the browser started on this graphics card".into() } else { "Automatic: hardware".into() }, detail: "d".into(), fallback, offer: fallback, read_only: read_only.map(String::from), accel_parts: Vec::new() }
 }
 
 fn rig(fallback: bool, ro: Option<&str>) -> (GraphicsTools, Arc<Fake>) {

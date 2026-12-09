@@ -87,7 +87,9 @@ impl Shell {
         }
         let bw = (420.0 * s).min(w as f32 - 16.0);
         let bh = 178.0 * s;
-        let (x, y) = (w as f32 - bw - 12.0 * s, h as f32 - bh - 12.0 * s);
+        // KI-5250: top right, under the top bar. The bottom right corner is where an app keeps its approval bar and its Full button, and a card there hid them.
+        let _ = h;
+        let (x, y) = (w as f32 - bw - 12.0 * s, crate::loginbar::bar_h(s) + 8.0 * s);
         crate::fx::modal_panel(g, R::new(x, y, bw, bh), s, crate::fx::CYAN, false);
         g.text(x + 18.0 * s, y + 14.0 * s, 17.0 * s, TEXT, "Set the time zone from the network?", Face::Bold);
         let line = g.fit(13.0 * s, "Detect automatically asks ipapi.co which zone your public IP address is in. That service sees the address; nothing else is sent.", Face::Sans, bw - 36.0 * s);

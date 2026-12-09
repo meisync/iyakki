@@ -658,3 +658,28 @@ fn esc_closes_the_menu_of_a_header_rule_before_it_goes_back_from_the_headers() {
     assert_eq!(press(&mut h, UiKey::Esc), Flow::Stay);
     assert!(!h.app.p.headers_open(), "the next Esc goes back to the page");
 }
+
+// F-SET-16: the header rules can be put in order again (the sort of the old table), by a choice row that goes round.
+#[test]
+fn the_header_rules_can_be_sorted_by_name_sites_or_state_with_a_row_that_goes_round() {
+    let (m, mut h) = two_rules();
+    let order = |h: &mut H| {
+        let n = names(&h.record());
+        let at = |t: &str| n.iter().position(|x| x == t).unwrap_or_else(|| panic!("no {t}: {n:?}"));
+        at("Edit (Beta)") < at("Edit (Staging)")
+    };
+    assert!(!order(&mut h), "the order they were added: Staging first");
+    tap(&mut h, "Sort the rules");
+    assert!(order(&mut h), "by name: Beta before Staging");
+    assert!(has_text(&h.record(), "Name"), "the row says the order in words");
+    tap(&mut h, "Sort the rules");
+    assert!(!order(&mut h), "by sites: api.example.org (Staging) comes before beta.example.org");
+    tap(&mut h, "Sort the rules");
+    tap(&mut h, "Sort the rules");
+    assert!(!order(&mut h), "round again to the order added");
+    assert_eq!(m.headers().len(), 2, "sorting changes only the view, not the rules");
+    // a sorted page acts on the right rule: switching Beta off turns Beta off
+    tap(&mut h, "Sort the rules");
+    tap(&mut h, "Beta on/off");
+    assert!(m.headers().iter().any(|r| r.name == "Beta" && !r.enabled) && m.headers().iter().any(|r| r.name == "Staging" && r.enabled));
+}

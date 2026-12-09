@@ -1,0 +1,14 @@
+{
+  "name": "list demo: pick a row, walk with the keys, resize",
+  "steps": [
+    {"expect-control": "Alpha"},
+    {"tap": "Beta"},
+    {"expect-text": "Beta"},
+    {"key": "down"},
+    {"resize": [800, 480]},
+    {"text-scale": 2},
+    {"wait": 100},
+    {"expect-no-text": "Nothing like this"},
+    {"golden": "list-demo-wide"}
+  ]
+}

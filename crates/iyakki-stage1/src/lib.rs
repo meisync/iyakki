@@ -1282,4 +1282,31 @@ mod tests {
         assert!(!skip_wait_for_card(&options("iyakki.root=boot")));
         assert_eq!(options("iyakki.root=ram iyakki.stage1=shell").shell, true, "other words still work beside it");
     }
+    // F-SDK-2426 (test-phase 2026-12-08): every combination of the four facts, and the words that must not be taken for the one word.
+    #[test]
+    fn the_ram_root_decision_is_right_for_all_sixteen_combinations_and_only_the_exact_word_asks_for_it() {
+        for bits in 0..16u8 {
+            let (asked, boot, data, has) = (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
+            let want = if asked && has {
+                RamRoot::UseRamDisk
+            } else if asked {
+                RamRoot::AskedButLean
+            } else if has && !boot && !data {
+                RamRoot::UseRamDisk
+            } else {
+                RamRoot::NoRamRoot
+            };
+            assert_eq!(ram_root(asked, boot, data, has), want, "asked={asked} boot={boot} data={data} ram_has_system={has}");
+        }
+        for not_the_word in ["iyakki.root=ramdisk", "iyakki.root=RAM", "xiyakki.root=ram", "iyakki.root=ra", "root=ram", "iyakki.root=ram,boot"] {
+            assert!(!options(not_the_word).ram, "{not_the_word}");
+            assert!(!skip_wait_for_card(&options(not_the_word)), "{not_the_word}: the card is still waited for");
+        }
+        // the word anywhere in a long line, and asking for RAM does not clear the other words (the decision, not the parsing, lets RAM win)
+        let o = options("console=ttyAMA10,115200 quiet iyakki.root=ram iyakki.root=boot iyakki.data=/dev/sdb2 iyakki.stage1=shell");
+        assert!(o.ram && o.boot_only && o.shell && o.data.as_deref() == Some("/dev/sdb2"));
+        assert_eq!(ram_root(o.ram, true, true, true), RamRoot::UseRamDisk, "RAM wins over a card that is there");
+        assert_eq!(options(""), Options::default());
+    }
+
 }

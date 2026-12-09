@@ -502,11 +502,13 @@ pub(crate) fn split_addr(addr: &str) -> Result<(String, u16), String> {
     }
 }
 
-/// TCP and the TLS handshake to `addr`; nothing but the handshake is sent. With a pin, any other certificate ends in
-/// `ConnErr::Mismatch` before a byte of application data. Also returns the certificate that was shown.
-pub(crate) fn tls_open(addr: &str, pin: Option<Pin>, timeout: Duration) -> Result<(Tls, Option<Vec<u8>>), ConnErr> {
-    let (host, port) = split_addr(addr).map_err(ConnErr::Fatal)?;
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+/// The endpoint name of the tenant client in the post-quantum status (iyakki-tlsprov).
+pub(crate) const ENDPOINT: &str = "link";
+
+/// The client's TLS configuration: the shared provider of `endpoint` (aws-lc-rs, the hybrid X25519MLKEM768 offered first unless the person switched it
+/// off) and the pin check of [`Verifier`]. Also returns the verifier, which remembers the certificate it was shown.
+fn client_config(pin: Option<Pin>, endpoint: &str) -> Result<(Arc<rustls::ClientConfig>, Arc<Verifier>), ConnErr> {
+    let provider = iyakki_tlsprov::provider_for(endpoint);
     let verifier = Arc::new(Verifier { pin, seen: Mutex::new(None), provider: provider.clone() });
     let cfg = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
@@ -514,8 +516,16 @@ pub(crate) fn tls_open(addr: &str, pin: Option<Pin>, timeout: Duration) -> Resul
         .dangerous()
         .with_custom_certificate_verifier(verifier.clone())
         .with_no_client_auth();
+    Ok((Arc::new(cfg), verifier))
+}
+
+/// TCP and the TLS handshake to `addr`; nothing but the handshake is sent. With a pin, any other certificate ends in
+/// `ConnErr::Mismatch` before a byte of application data. Also returns the certificate that was shown.
+pub(crate) fn tls_open(addr: &str, pin: Option<Pin>, timeout: Duration) -> Result<(Tls, Option<Vec<u8>>), ConnErr> {
+    let (host, port) = split_addr(addr).map_err(ConnErr::Fatal)?;
+    let (cfg, verifier) = client_config(pin, ENDPOINT)?;
     let name = ServerName::try_from(host.clone()).or_else(|_| ServerName::try_from("iyakki-tenant".to_string())).map_err(|e| ConnErr::Fatal(e.to_string()))?;
-    let mut conn = rustls::ClientConnection::new(Arc::new(cfg), name).map_err(|e| ConnErr::Fatal(e.to_string()))?;
+    let mut conn = rustls::ClientConnection::new(cfg, name).map_err(|e| ConnErr::Fatal(e.to_string()))?;
     let addrs = (host.as_str(), port).to_socket_addrs().map_err(|e| ConnErr::Transient(format!("{host}: {e}")))?;
     let mut sock = None;
     let mut last = format!("{host}: no address");
@@ -540,6 +550,10 @@ pub(crate) fn tls_open(addr: &str, pin: Option<Pin>, timeout: Duration) -> Resul
         }
     }
     let seen = verifier.seen.lock().ok().and_then(|s| s.clone());
+    if result.is_ok() {
+        // counted by the endpoint name and group name only (F-PQ-04); a client writes no audit line
+        iyakki_tlsprov::note_client(ENDPOINT, &conn);
+    }
     if let Err(e) = result {
         if let (Some(p), Some(der)) = (pin, &seen) {
             let shown = Pin(Sha256::digest(der).into());
@@ -1016,6 +1030,10 @@ fn run_ws(inner: &Inner, mut tls: Tls, leftover: Vec<u8>, reconnect: bool) -> En
         }
     }
 }
+
+#[cfg(test)]
+#[path = "cloudclient_pq_tests.rs"]
+mod pq_tests;
 
 #[cfg(test)]
 mod tests {

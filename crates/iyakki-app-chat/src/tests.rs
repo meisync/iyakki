@@ -308,7 +308,7 @@ fn a_press_on_the_model_button_opens_the_chooser_and_the_choice_goes_with_the_ne
     // the list names every model, marks the one in use, and ends with the way to Settings, Models
     assert!(has(&mut h, "Scripted model") && has(&mut h, "Second model") && has(&mut h, "Add or change models: Settings, Models"), "{:?}", names(&h.record()));
     assert!(shows(&mut h, "in use"), "the model in use is marked");
-    assert!(shows(&mut h, "Choose the model for the next message"));
+    assert!(!shows(&mut h, "Choose the model for the next message"), "no heading line: the chips and the list say what this is");
     assert!(d.assistant_handle().borrow().seen.is_empty(), "nothing was chosen yet");
     tap(&mut h, "Second model");
     assert_eq!(h.app.chooser_open(), None, "a choice closes the list");
@@ -353,7 +353,7 @@ fn the_role_chip_opens_its_own_chooser_with_the_roles() {
     tap(&mut h, "Role: default");
     assert_eq!(h.app.chooser_open(), Some(false));
     assert!(has(&mut h, "Assistant") && has(&mut h, "Concise") && !has(&mut h, "Add or change models: Settings, Models"), "the roles have no Settings row: {:?}", names(&h.record()));
-    assert!(shows(&mut h, "Choose the role for the next message"));
+    assert!(!shows(&mut h, "Choose the role for the next message"));
     // Esc leaves it; the other chip opens its own list, and the same chip again closes it
     key(&mut h, UiKey::Esc);
     assert_eq!(h.app.chooser_open(), None);
@@ -669,7 +669,7 @@ fn every_tool_that_changes_something_asks_and_every_read_does_not() {
     let ask: Vec<(&str, bool)> = specs.iter().map(|t| (t.name.as_str(), t.ask)).collect();
     assert_eq!(
         ask,
-        [("chat_choices", false), ("chat_model_set", true), ("chat_role_set", true), ("chat_options", false), ("chat_earlier_list", false), ("chat_tools_mode_set", true), ("chat_attach", true), ("chat_attach_clear", true), ("chat_new", true), ("chat_earlier_open", true), ("chat_earlier_delete", true), ("chat_list_show", true), ("chat_documents_set", true), ("chat_read_aloud_set", true), ("chat_approvals_set", true), ("chat_agent_set", true), ("chat_agent_status", false), ("chat_edit_open", true), ("chat_dictate", true), ("chat_switches", false), ("chat_status", false), ("chat_compress_set", true), ("chat_pending", false), ("chat_pending_drop", true), ("chat_copy_answer", true), ("chat_paste", true), ("chat_earlier_label", true), ("chat_jobs", false), ("chat_job_stop", true)]
+        [("chat_choices", false), ("chat_model_set", true), ("chat_role_set", true), ("chat_options", false), ("chat_earlier_list", false), ("chat_tools_mode_set", true), ("chat_attach", true), ("chat_attach_clear", true), ("chat_new", true), ("chat_earlier_open", true), ("chat_earlier_delete", true), ("chat_list_show", true), ("chat_ide_chats_set", true), ("chat_documents_set", true), ("chat_read_aloud_set", true), ("chat_approvals_set", true), ("chat_agent_set", true), ("chat_agent_status", false), ("chat_edit_open", true), ("chat_dictate", true), ("chat_switches", false), ("chat_status", false), ("chat_compress_set", true), ("chat_pending", false), ("chat_pending_drop", true), ("chat_copy_answer", true), ("chat_paste", true), ("chat_earlier_label", true), ("chat_jobs", false), ("chat_job_stop", true)]
     );
     for t in &specs {
         assert!(iyakki_ui_sdk::toolargs::Args::parse("{}").is_ok() && !t.description.is_empty() && t.schema.starts_with('{'), "{}", t.name);
@@ -1164,7 +1164,7 @@ fn the_header_has_the_title_and_its_chips_the_footer_has_the_model_and_the_input
         let (chats, _) = hit_of(&l, "Chats").unwrap_or_else(|| panic!("{w}x{hh}: no switch Chats: {:?}", names(&l)));
         assert!(chats.y < hit_of(&l, "New chat").unwrap().0.y, "{w}x{hh}: Chats is a switch above the buttons ({chats:?})");
         // the footer line says what the model is and has the choosers; it is above the input field
-        assert!(l.texts().contains(&"model: default"));
+        assert!(!l.texts().contains(&"model: default"), "the chip says it, no second line");
         let (model, _) = hit_of(&l, "Model: default").unwrap();
         let (field, _) = hit_of(&l, "Ask the assistant").unwrap();
         assert!(model.bottom() <= field.y + 0.5 && model.x < w as f32 / 2.0, "{w}x{hh}: the Model chooser is in the footer line ({model:?} {field:?})");
@@ -1411,12 +1411,15 @@ mod chats_tree;
 mod pending_ui;
 mod picker_tree;
 mod picker;
+mod account_open;
 mod status;
 mod hook;
 mod jobs;
 mod labels;
+mod chatpick;
 // lane CT1: the switches are checkboxes at the top of the header
 mod toolbar;
+mod rich_answer;
 mod try_free;
 
 

@@ -20,6 +20,9 @@ export const WORDS = {
 /// What the person is told when a session was opened without the password.
 export const VAULT_LOCKED = "Signed in without your password. Your vault stays locked and some things (the passwords and keys in it, and anything that asks for the password again) will not open until you sign in on the computer with your password. This session cannot answer approval cards: answer them on the computer.";
 const ENDS = new Set(["ticket_unknown", "ticket_expired", "ticket_changed", "ticket_replayed", "ticket_off"]);
+/// The chip beside the toolbar: two words; the long explanation is only its tooltip. Tapping it opens the one small prompt (D no auto sign-in: only a typed password opens the vault).
+export const VAULT_CHIP = "Vault locked";
+export const VAULT_UNLOCK_WORDS = { wrong_password: "Wrong password", throttled: "Too many tries. Wait a minute.", unsupported: "This computer is too old to unlock from here. Unlock it on the computer.", failed: "The vault did not open. Try on the computer." };
 export const sentence = (m) => WORDS[m && m.code] || ("The computer refused: " + ((m && (m.message || m.code)) || "unknown reason"));
 const LOOKS_LIKE_A_TICKET = /^[0-9a-f]{64}$/;
 
@@ -29,7 +32,7 @@ export function untilText(until, locale) {
 }
 
 /** `keys` is the page's keys module; `send(obj)` sends one JSON message on the open socket and says whether it went; the callbacks tell the page what to show. */
-export function createResume({ keys, send, onKept = () => {}, onRefused = () => {}, toast = () => {} }) {
+export function createResume({ keys, send, onKept = () => {}, onRefused = () => {}, onUnlocked = () => {}, onUnlockRefused = () => {}, toast = () => {} }) {
   const st = { rec: null, tried: false, until: 0, resumed: false };
   const available = () => typeof keys.loadTicket === "function" && typeof keys.saveTicket === "function" && typeof keys.forgetTicket === "function" && (typeof keys.storageAvailable !== "function" || keys.storageAvailable());
 
@@ -63,6 +66,11 @@ export function createResume({ keys, send, onKept = () => {}, onRefused = () => 
       if (keep && available()) { send({ t: "keep" }); return; }
       if (st.rec) { send({ t: "keep_off" }); forgetLocal(); }
     },
+    /** Unlock the vault with the typed password: sent once, in this one message, and kept nowhere. False when nothing was sent. */
+    unlock(password) {
+      if (typeof password !== "string" || !password) return false;
+      return !!send({ t: "unlock_vault", password });
+    },
     /** The person pressed Disconnect: the ticket ends here and on the computer. */
     async signOut() {
       if (st.rec) send({ t: "keep_off" });
@@ -74,9 +82,11 @@ export function createResume({ keys, send, onKept = () => {}, onRefused = () => 
     reset() { st.tried = false; },
     /** Read one text from the computer. True when it was one of ours (the page then passes it nowhere). */
     onText(text) {
-      if (typeof text !== "string" || !text.startsWith('{"t":"ticket_')) return false;
+      if (typeof text !== "string" || !(text.startsWith('{"t":"ticket_') || text.startsWith('{"t":"vault_'))) return false;
       let m;
       try { m = JSON.parse(text); } catch { return true; }
+      if (m.t === "vault_unlocked") { onUnlocked(); return true; }
+      if (m.t === "vault_refused") { onUnlockRefused({ code: m.code, text: VAULT_UNLOCK_WORDS[m.code] || m.message || VAULT_UNLOCK_WORDS.failed }); return true; }
       if (m.t === "ticket_kept") {
         st.resumed = !!m.resumed;
         st.until = Number(m.until) || 0;

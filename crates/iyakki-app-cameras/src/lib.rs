@@ -243,6 +243,7 @@ impl UiApp for CamerasApp {
         let mut top = g;
         if self.managing {
             if let Some(a) = self.admin.as_mut() {
+                a.set_clock(cx.now_ms);
                 a.draw(c, &th, &m, Rect::new(g, g, (w - 2.0 * g).max(0.0), (h - 2.0 * g).max(0.0)));
                 return;
             }

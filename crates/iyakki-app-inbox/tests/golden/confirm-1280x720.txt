@@ -67,6 +67,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 2000 button Behind%20the%20dialog
 rrect 445 305.55 390 108.9 10 0c0e13ff
+outline 445 305.55 390 108.9 10 1 3a3f4eff
 text 457 317.55 20 eaedf4ff bold Delete%20this%20note%3F
 clip 457 350.55 366 18.9
 text 457 350.55 14 acb2c2ff regular Delete%20%E2%80%9CDisk%20almost%20full%E2%80%9D%3F

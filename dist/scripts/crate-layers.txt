@@ -17,6 +17,7 @@ iyakki-ide-model  ui   # the AI IDE pane layout and router panel (uikit only); a
 iyakki-chatview   ui   # the chat transcript view + picture cache (uikit, chat-model, web); alpha.10 Q3
 iyakki-ui-sdk     ui
 iyakki-app-sample apps
+iyakki-app-machines apps
 iyakki-app-edit apps
 iyakki-app-terminal apps
 iyakki-sdk-tile   apps
@@ -128,6 +129,7 @@ iyakki-clock              base
 iyakki-devtools-engine    base   # the DEV TOOLS tile's thirteen tools as plain functions (alpha.7 SDK batch 1)
 iyakki-testkit            base   # test support only (locks, ports, waits, gated children); a dev-dependency, never shipped
 iyakki-clockfloor         base
+iyakki-tlsprov            base   # the one TLS provider (aws-lc-rs, hybrid X25519MLKEM768 first) and the names-only group record; F-PQ-01/03/04
 iyakki-data               base
 iyakki-devctl             base
 iyakki-diskcrypt          base
@@ -185,3 +187,4 @@ iyakki-agent-api          base
 iyakki-remoteframe        base   # mode 1 of the remote client: the page model as script-free HTML with one-use tokens (iyakki-web, iyakki-sec only); used by the agent and the remote server; F-SDK-1422
 iyakki-approot              base   # per-app root folders in the person's home, std only (F-APPFS-01 to 06)
 iyakki-picdecode            base   # the leaf picture decoder (PNG, JPEG, GIF, WebP, SVG to RGBA) the web service and the UI crates share (F-SDK-7705)
+iyakki-wg-engine        base   # WireGuard engine for one peer, injected clock/random/sink; the phone Java twin is checked against it (F-MOB-19)

@@ -125,6 +125,9 @@ pub struct RagApp {
     dsel: usize,
     status: Option<(String, bool)>,
     confirm: Option<(DocRow, Dialog)>,
+    /// F-SDK-811b: the delete card after its answer, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     scroll: ScrollArea,
     dscroll: ScrollArea,
     lscroll: ScrollArea,
@@ -182,6 +185,8 @@ impl RagApp {
             dsel: 0,
             status: None,
             confirm: None,
+            fading: None,
+            now: 0,
             scroll: ScrollArea::new(A_SCROLL),
             dscroll: ScrollArea::new(A_SCROLL + 2),
             lscroll: ScrollArea::new(A_SCROLL + 4),
@@ -389,8 +394,15 @@ impl RagApp {
         self.confirm = Some((d, dlg));
     }
 
+    /// The card is answered: start its exit and keep it until `view` finds it closed.
+    fn fade(&mut self, d: Dialog) {
+        d.dismiss(self.now);
+        self.fading = Some(d);
+    }
+
     pub fn run_delete(&mut self) {
-        let Some((d, _)) = self.confirm.take() else { return };
+        let Some((d, dlg)) = self.confirm.take() else { return };
+        self.fade(dlg);
         if !self.port.can_delete(&d) {
             self.say("You may not delete that document.", false);
             return;
@@ -414,7 +426,9 @@ impl RagApp {
         match ev {
             UiEvent::Key(UiKey::Char('y')) | UiEvent::Key(UiKey::Enter) => return self.run_delete(),
             UiEvent::Key(UiKey::Char('n')) => {
-                self.confirm = None;
+                if let Some((_, d)) = self.confirm.take() {
+                    self.fade(d);
+                }
                 return;
             }
             _ => {}
@@ -431,7 +445,11 @@ impl RagApp {
         };
         match r {
             DialogEvent::Answer(id) if id == "confirm" => self.run_delete(),
-            DialogEvent::Answer(_) | DialogEvent::Cancel => self.confirm = None,
+            DialogEvent::Answer(_) | DialogEvent::Cancel => {
+                if let Some((_, d)) = self.confirm.take() {
+                    self.fade(d);
+                }
+            }
             _ => {}
         }
     }
@@ -767,7 +785,8 @@ impl UiApp for RagApp {
         true
     }
 
-    fn event(&mut self, ev: &UiEvent, _cx: &mut UiCx) -> Flow {
+    fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         if !self.loaded && matches!(ev, UiEvent::Tick) {
             self.load();
         }
@@ -867,6 +886,15 @@ impl UiApp for RagApp {
         if let Some((_, d)) = &self.confirm {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now = cx.now_ms;
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

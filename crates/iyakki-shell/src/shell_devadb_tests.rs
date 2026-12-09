@@ -39,7 +39,8 @@ fn queued_taps_reach_the_shell_and_the_bar_shows_shell_access_while_a_grant_is_i
     let key = iyakki_agent::devmode::DevKey { name: "laptop".into(), key: "ab".repeat(32), account: "root".into(), added: 1, added_by: "root".into(), last_used: 0, scopes: vec!["install".into(), Scope::Shell.id().into()] };
     std::fs::write(dm.dir().join("keys.json"), serde_json::to_vec(&vec![key.clone()]).unwrap()).unwrap();
     ticks(&mut sh, 31);
-    assert_eq!(sh.dev_sign.as_deref(), Some("DEV"));
+    // the label follows the pairing's scopes (F-DEV-22): install + shell is neither the OS set nor within the APP set, so it is `DEV · custom`
+    assert_eq!(sh.dev_sign.as_deref(), Some("DEV \u{00b7} custom"));
     dm.shell_request(&key, false, 5, "").unwrap();
     ticks(&mut sh, 30);
     assert_eq!(sh.dev_sign.as_deref(), Some("DEV \u{00b7} SHELL REQUEST from laptop"));
@@ -53,7 +54,7 @@ fn queued_taps_reach_the_shell_and_the_bar_shows_shell_access_while_a_grant_is_i
     }
     dm.shell_end(&iyakki_sec::policy::Role::Admin.template(), "root", "laptop").unwrap();
     ticks(&mut sh, 30);
-    assert_eq!(sh.dev_sign.as_deref(), Some("DEV"), "the sign goes back to plain DEV when the grant ends");
+    assert_eq!(sh.dev_sign.as_deref(), Some("DEV \u{00b7} custom"), "the sign goes back to the pairing's own label when the grant ends");
     // an interrupted system update is told in the bar, red, whether developer mode is on or not
     std::fs::create_dir_all(dir.join("boot-next")).unwrap();
     std::fs::write(dir.join("boot-next/UPDATING.json"), r#"{"from":"0.1.0-alpha.1","to":"0.1.0-alpha.2","started":1,"prev_id":"x","files":[]}"#).unwrap();
@@ -66,7 +67,7 @@ fn queued_taps_reach_the_shell_and_the_bar_shows_shell_access_while_a_grant_is_i
     }
     std::fs::remove_file(dir.join("boot-next/UPDATING.json")).unwrap();
     ticks(&mut sh, 30);
-    assert_eq!(sh.dev_sign.as_deref(), Some("DEV"));
+    assert_eq!(sh.dev_sign.as_deref(), Some("DEV \u{00b7} custom"));
 }
 
 #[test]

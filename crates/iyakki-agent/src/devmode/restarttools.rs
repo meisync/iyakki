@@ -25,7 +25,7 @@ pub const STATUS_TOOL: &str = "restart_grant_status";
 pub const SET_TOOL: &str = "restart_grant";
 
 fn is_ours(n: &str) -> bool {
-    n == STATUS_TOOL || n == SET_TOOL || n == PAIRINGS_TOOL || n == REMOVE_TOOL || super::trustedtools::is_ours(n) || super::handsofftools::is_ours(n) || super::kubetools::is_ours(n) || super::layertools::is_ours(n)
+    n == STATUS_TOOL || n == SET_TOOL || n == PAIRINGS_TOOL || n == REMOVE_TOOL || super::trustedtools::is_ours(n) || super::handsofftools::is_ours(n) || super::toolboxmap::is_ours(n) || super::bgtools::is_ours(n) || super::strategytools::is_ours(n) || super::kubetools::is_ours(n) || super::layertools::is_ours(n)
 }
 
 pub struct RestartTools {
@@ -139,6 +139,9 @@ impl Tools for RestartTools {
         v.push(ToolDef { spec: ToolSpec { name: REMOVE_TOOL.into(), description: "Remove one paired computer (its pairing is not needed any more). Its scopes and grants are taken away, its open shell windows end at once and it must pair again with a new code to come back. The person approves a card first.".into(), schema: json!({"type": "object", "properties": {"computer": {"type": "string", "description": "the paired computer's name from devmode_pairings"}}, "required": ["computer"]}) }, risk: Risk::Ask, untrusted: false });
         v.extend(super::trustedtools::defs());
         v.extend(super::handsofftools::defs());
+        v.extend(super::toolboxmap::defs());
+        v.extend(super::bgtools::defs());
+        v.extend(super::strategytools::defs());
         v.extend(super::kubetools::defs());
         v.extend(super::layertools::defs());
         v
@@ -171,6 +174,9 @@ impl Tools for RestartTools {
                 }
             }
             n if super::trustedtools::is_ours(n) => super::trustedtools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
+            n if super::strategytools::is_ours(n) => super::strategytools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
+            n if super::bgtools::is_ours(n) => super::bgtools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
+            n if super::toolboxmap::is_ours(n) => super::toolboxmap::call(&self.dm, &self.policy, &self.user, &*self.audit, &crate::toolbox_run::global_runner(self.dm.dir()), n, args),
             n if super::handsofftools::is_ours(n) => super::handsofftools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
             n if super::kubetools::is_ours(n) => super::kubetools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
             n if super::layertools::is_ours(n) => {
@@ -193,6 +199,9 @@ impl Tools for RestartTools {
             (SET_TOOL, Ok((c, false))) => format!("Make {c} ask before restarting this device"),
             (SET_TOOL, Err(_)) => "Change a developer-mode restart grant".into(),
             (n, _) if super::trustedtools::is_ours(n) => super::trustedtools::describe(n, args),
+            (n, _) if super::strategytools::is_ours(n) => super::strategytools::describe(n, args),
+            (n, _) if super::toolboxmap::is_ours(n) => super::toolboxmap::describe(n, args),
+            (n, _) if super::bgtools::is_ours(n) => super::bgtools::describe(n, args),
             (n, _) if super::handsofftools::is_ours(n) => super::handsofftools::describe(n, args),
             (n, _) if super::kubetools::is_ours(n) => super::kubetools::describe(n, args),
             (n, _) if super::layertools::is_ours(n) => super::layertools::describe(n, args),
@@ -213,6 +222,9 @@ impl Tools for RestartTools {
                 Err(e) => format!("Cannot remove it: {e}"),
             }),
             n if super::trustedtools::is_ours(n) => Some(super::trustedtools::preview(&self.dm, n, args)),
+            n if super::strategytools::is_ours(n) => super::strategytools::preview(n, args),
+            n if super::toolboxmap::is_ours(n) => super::toolboxmap::preview(n, args),
+            n if super::bgtools::is_ours(n) => super::bgtools::preview(n, args),
             n if super::handsofftools::is_ours(n) => super::handsofftools::preview(n, args),
             super::kubetools::SCOPE | super::kubetools::DECIDE => Some(super::kubetools::preview(&self.dm, name, args)),
             super::kubetools::STATUS => None,
@@ -229,6 +241,9 @@ impl Tools for RestartTools {
             REMOVE_TOOL if !self.policy.manage_settings => Some("Only an administrator may remove a paired computer.".into()),
             REMOVE_TOOL => Self::computer(args).err().or_else(|| if self.dm.paired_computer(&Self::computer(args).unwrap_or_default()).is_none() { Some("No such paired computer: see devmode_pairings.".into()) } else { None }),
             n if super::trustedtools::is_ours(n) => super::trustedtools::refusal(&self.dm, &self.policy, n, args),
+            n if super::strategytools::is_ours(n) => super::strategytools::refusal(&self.dm, &self.policy, n, args),
+            n if super::toolboxmap::is_ours(n) => super::toolboxmap::refusal(&self.dm, &self.policy, n, args),
+            n if super::bgtools::is_ours(n) => super::bgtools::refusal(n, args),
             n if super::handsofftools::is_ours(n) => super::handsofftools::refusal(&self.dm, &self.policy, n, args),
             n if super::kubetools::is_ours(n) => super::kubetools::refusal(&self.policy, n, args),
             n if super::layertools::is_ours(n) => super::layertools::refusal(&self.policy, n, args),
@@ -246,7 +261,7 @@ impl Tools for RestartTools {
     }
 
     fn grant_blocker(&self, name: &str, args: &Value) -> Option<String> {
-        if name == REMOVE_TOOL { Some("removing a paired computer ends its access and open windows, so it asks every time".into()) } else if matches!(name, super::trustedtools::TRUSTED_SET | super::trustedtools::PATCH_SET) { Some(super::trustedtools::BLOCKER.into()) } else if name == super::handsoff::SET { Some(super::handsofftools::BLOCKER.into()) } else if matches!(name, super::kubetools::SCOPE | super::kubetools::DECIDE) { Some("who may touch the cluster, and what the device makes or reveals for a computer, is the person's security choice, so it asks every time".into()) } else if name == super::layertools::ROLLBACK { Some(super::layertools::BLOCKER.into()) } else if name == SET_TOOL { Some("who may restart the device without asking is the person's security choice, so it asks every time".into()) } else { self.inner.grant_blocker(name, args) }
+        if name == REMOVE_TOOL { Some("removing a paired computer ends its access and open windows, so it asks every time".into()) } else if matches!(name, super::trustedtools::TRUSTED_SET | super::trustedtools::PATCH_SET) { Some(super::trustedtools::BLOCKER.into()) } else if matches!(name, super::toolboxmap::SET | super::toolboxmap::BOXES) { Some(super::toolboxmap::BLOCKER.into()) } else if name == super::handsoff::SET { Some(super::handsofftools::BLOCKER.into()) } else if name == super::strategytools::SET && args.get("strategy").and_then(Value::as_str).and_then(iyakki_shared::strategy::Strategy::from_saved).is_some_and(|s| s.switch_asks()) { Some(super::strategytools::BLOCKER.into()) } else if matches!(name, super::kubetools::SCOPE | super::kubetools::DECIDE) { Some("who may touch the cluster, and what the device makes or reveals for a computer, is the person's security choice, so it asks every time".into()) } else if name == super::layertools::ROLLBACK { Some(super::layertools::BLOCKER.into()) } else if name == SET_TOOL { Some("who may restart the device without asking is the person's security choice, so it asks every time".into()) } else { self.inner.grant_blocker(name, args) }
     }
     fn grant_scope(&self, name: &str, args: &Value) -> String {
         self.inner.grant_scope(name, args)

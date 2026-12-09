@@ -139,6 +139,7 @@ mod served_ui;
 mod served_ui_state;
 mod served_ui_files;
 mod served_ui_events;
+mod served_ui_pq;
 mod served_ui_host;
 mod served_ui_session;
 mod served_ui_socket;
@@ -150,6 +151,7 @@ pub use served_ui_host::{remote_braille, remote_cloud, remote_host_facts, serve_
 pub use served_ui_startup::{remote_startup, serve_core_startup, RemoteStartup};
 pub use served_ui_socket::{remote_ui_socket, serve_core_ui_socket, RemoteUiSocket, SWITCH_REFUSED};
 pub use served_ui_session::{remote_browser, remote_media, serve_core_browser, serve_core_media};
+pub use served_ui_pq::{remote_pq_security, serve_core_pq_security, RemotePqSecurity};
 pub use served_ui_events::{remote_open_address, serve_core_open_address, RemoteOpenAddress, remote_app_actions, remote_app_events, remote_app_tools, serve_core_app_actions, serve_core_app_events, serve_core_app_tools, RemoteAppTools};
 pub use served_resume::{remote_session_resume, serve_core_session, RemoteSessionResume};
 pub use served_compat::peers_missing_line;
@@ -165,6 +167,7 @@ mod served_ssh_host;
 mod served_vpn_ssh;
 mod served_auth;
 mod served_login;
+mod served_press;
 pub use served_login::{ResumeCheck, TicketClock, TICKET_TTL_MS};
 #[cfg(test)]
 mod served_auth_audit;
@@ -397,7 +400,7 @@ impl Rpc {
     /// noticing (D-SPLIT-03-STORE: the store's catalogs are bigger than a line): arguments over [`INLINE_MAX`] are uploaded and named in the call
     /// (`{"$up": id}`), an answer over it is a download the UI reads (`{"$big": id}`).
     pub fn call<T: DeserializeOwned>(&self, iface: &str, obj: u64, method: &str, args: Value) -> Result<T, String> {
-        let args = self.with_ticket(iface, method, args)?;
+        let args = served_press::attach(iface, method, self.with_ticket(iface, method, args)?);
         let spooled = !spool_free(iface, method);
         let (args, _guard) = if spooled { self.spool_args(args)? } else { (args, None) };
         let v = self.conn.lock().unwrap_or_else(PoisonError::into_inner).call("rpc.call", json!({"obj": obj, "iface": iface, "method": method, "args": args})).map_err(|e| why(&e))?;
@@ -519,6 +522,8 @@ pub struct Host {
     /// The connections that came over the machine's own UI socket (the program of the screen at the machine), as the core's transport reads it: never
     /// the program's claim (D-DEVICEKEYS-01).
     screens: Mutex<std::collections::HashSet<u64>>,
+    /// The core's card for the calls that are the work of a press at the screen (served_press.rs, KI-5958).
+    press_card: Mutex<Option<Arc<iyakki_core_api::guarded::GestureCard>>>,
 }
 
 /// The core's own objects that stand in for the services, the web fetch, the audit callback and the person's account a UI would have passed. A
@@ -567,6 +572,12 @@ pub type SignInHook = Arc<dyn Fn(&str) + Send + Sync>;
 impl Host {
     pub fn new() -> Host {
         Host { next: AtomicU64::new(1), ..Default::default() }
+    }
+
+    /// The card the core answers with when a call is the work of a press at the screen (served_press.rs). Without one such a call is refused as before.
+    pub fn with_press_card(self, card: Arc<iyakki_core_api::guarded::GestureCard>) -> Host {
+        *self.press_card.lock().unwrap_or_else(PoisonError::into_inner) = Some(card);
+        self
     }
 
     /// Serve `o` as the root object of its trait (object 0 of `iface`).
@@ -683,10 +694,14 @@ impl RpcServe for Host {
         };
         // every claim of a right in the arguments is replaced by the core's own reading, or the call is refused (served_auth.rs)
         let mut args = args;
+        let press = served_press::take(iface, method, &mut args);
         served_login::gate(&reg, iface, method, &mut args).map_err(failed)?;
         served_auth::vouch(&reg, iface, method, &mut args).map_err(failed)?;
         let sent = args.clone();
-        let v = o.serve(&reg, method, args).map_err(failed)?;
+        // a press at the machine's own screen answers the core's card for the call it started (served_press.rs); read from the transport, not the program
+        let believed = if reg.on_screen() { press } else { None };
+        let card = self.press_card.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let v = served_press::run(card, believed, || o.serve(&reg, method, args)).map_err(failed)?;
         served_login::settle(&reg, iface, method, &sent, &v);
         // an answer bigger than a line is a download the UI reads
         if spooled {

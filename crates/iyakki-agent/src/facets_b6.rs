@@ -577,4 +577,7 @@ impl iyakki_agent_api::RemoteKit for RemoteKitReal {
     fn wrap_tools(&self, inner: Arc<dyn iyakki_shared::agent::Tools>) -> Arc<dyn iyakki_shared::agent::Tools> {
         Arc::new(crate::remotefilestools::RemoteTools::new(inner, self.0.clone()))
     }
+    fn audit(&self, action: &str, subject: &str) {
+        self.0.audit(action, subject)
+    }
 }

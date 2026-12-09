@@ -205,13 +205,16 @@ impl StoryApp {
             ModelPlan::SameAsChat { .. } => port.chat_choice().map_or(label, |c| Self::model_name(&c)),
         };
         self.note = note.map(|n| (n, false));
-        // an external agent writes it when one is chosen and usable; otherwise our own model, with the reason
+        // an external agent writes it when one is chosen and usable; otherwise our own model, with the reason. When our own model
+        // has nothing to answer with either, the agent's reason is what the person reads, never the chat's refusal.
+        let mut agent_why: Option<String> = None;
         let ext = match self.agent_request(port, &msgs) {
             Ok(x) => x,
             Err(why) => {
                 let n = format!("{why} Writing it with {own_name} instead.");
                 self.agent_note = Some(n.clone());
                 self.note = Some((n, false));
+                agent_why = Some(why);
                 None
             }
         };
@@ -227,7 +230,7 @@ impl StoryApp {
         let (chat, stop2) = (self.backend(port), stop.clone());
         let svc_run = port.worker();
         std::thread::spawn(move || {
-            fn own(chat: &Arc<dyn ChatBackend>, msgs: &[Message], tx: &Sender<GenMsg>, stop: &Arc<AtomicBool>) -> Result<String, String> {
+            fn own(chat: &Arc<dyn ChatBackend>, msgs: &[Message], tx: &Sender<GenMsg>, stop: &Arc<AtomicBool>, agent_why: &Option<String>) -> Result<String, String> {
                 // no tools are ever passed: the model can only write
                 chat.complete_tools_stream(msgs, &[], &mut |piece| {
                     if !piece.is_empty() {
@@ -236,9 +239,11 @@ impl StoryApp {
                     !stop.load(Ordering::SeqCst)
                 })
                 .map(|t| t.text)
+                // the chat has no model: say what the person can do about it in one line, or why the agent could not write
+                .map_err(|e| if e.starts_with("No chat model selected") { agent_why.clone().unwrap_or_else(|| NO_MODEL.to_string()) } else { e })
             }
             let r = match ext {
-                None => own(&chat, &msgs, &tx, &stop2),
+                None => own(&chat, &msgs, &tx, &stop2, &agent_why),
                 Some((req, label, _shown, advisor)) => {
                     let h = svc_run.start_agent(req);
                     let (txs, txt) = (tx.clone(), tx.clone());
@@ -261,7 +266,7 @@ impl StoryApp {
                             let _ = tx.send(GenMsg::Snapshot(String::new()));
                             let _ = tx.send(GenMsg::Note(format!("{who} Writing it with {own_name} instead.")));
                             let _ = tx.send(GenMsg::Who(own_name.clone()));
-                            own(&chat, &msgs, &tx, &stop2)
+                            own(&chat, &msgs, &tx, &stop2, &Some(who))
                         }
                     }
                 }

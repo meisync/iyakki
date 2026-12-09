@@ -1080,3 +1080,65 @@ fn with_local_gitea_installed_the_offer_opens_the_new_repository_review_on_that_
     assert!(c.git.lines().iter().all(|l| !l.starts_with("remote add") && !l.starts_with("push") && !l.starts_with("commit")), "{:?}", c.git.lines());
     cleanup(c.w);
 }
+
+// ---- F-SDK-811b: the question before origin is set is the Material dialog, kept until its exit is over after the answer
+
+fn card_hits(g: &Gfx) -> usize {
+    g.hits.iter().filter(|h| matches!(h.ev, Event::Row(n) if n >= crate::apps::ide_git_connect::CARD_BASE)).count()
+}
+
+fn asked_to_connect(tag: &str) -> Cw {
+    crate::gfx_dialog::set_test_clock(Some(1_000));
+    let mut c = cworld(tag, true, None, 2, 0);
+    c.add_conn(Kind::Gitea, "Home Gitea", "https://git.example.org");
+    c.gitea_api();
+    c.app.open_connect_flow(None, &CxIde(&c.w.cx));
+    press(&mut c.app, &c.w.cx, Key::Enter);
+    press(&mut c.app, &c.w.cx, Key::Char('2'));
+    ticks_until(&mut c.app, &c.w.cx, "the list", |a| matches!(&a.modal, Some(Modal::Git(g)) if matches!(&**g, GitModal::Connect(f) if !f.repos.is_empty())));
+    for ch in "web".chars() {
+        press(&mut c.app, &c.w.cx, Key::Char(ch));
+    }
+    press(&mut c.app, &c.w.cx, Key::Enter);
+    assert_eq!(c.flow().confirm.as_ref().map(|x| x.1.as_str()), Some("octo/web"));
+    let _ = render(&mut c.app, &c.w.cx, 1280, 720);
+    crate::gfx_dialog::set_test_clock(Some(2_000));
+    c
+}
+
+#[test]
+fn a_yes_on_the_connect_dialog_sets_origin_at_once_and_the_card_fades_out_after() {
+    let mut c = asked_to_connect("card-yes");
+    let g = render(&mut c.app, &c.w.cx, 1280, 720);
+    assert!(card_hits(&g) >= 2, "the dialog's buttons are hit areas: {}", card_hits(&g));
+    assert!(!c.git.lines().iter().any(|l| l.starts_with("remote add")), "asked, nothing changed");
+    // Cancel is the first button, Connect the second (after the backdrop)
+    c.app.handle(&Event::Row(crate::apps::ide_git_connect::CARD_BASE + 2), &c.w.cx);
+    assert!(c.git.lines().iter().any(|l| l == "remote add origin https://git.example.org/octo/web.git"), "{:?}", c.git.lines());
+    assert_eq!(c.flow().stage, Stage::Connected);
+    assert!(c.flow().card_fading(), "still drawn until its exit is over");
+    crate::gfx_dialog::set_test_clock(Some(2_050));
+    let g = render(&mut c.app, &c.w.cx, 1280, 720);
+    assert!(c.flow().card_fading());
+    assert_eq!(card_hits(&g), 0, "a fading card takes no tap");
+    crate::gfx_dialog::set_test_clock(Some(9_000));
+    let _ = render(&mut c.app, &c.w.cx, 1280, 720);
+    assert!(!c.flow().card_fading(), "gone after its exit");
+    crate::gfx_dialog::set_test_clock(None);
+    cleanup(c.w);
+}
+
+#[test]
+fn cancel_on_the_connect_dialog_changes_nothing_and_the_card_fades_out_too() {
+    let mut c = asked_to_connect("card-no");
+    let _ = render(&mut c.app, &c.w.cx, 1280, 720);
+    c.app.handle(&Event::Row(crate::apps::ide_git_connect::CARD_BASE + 1), &c.w.cx);
+    assert!(c.flow().confirm.is_none() && c.flow().stage == Stage::Existing);
+    assert!(!c.git.lines().iter().any(|l| l.starts_with("remote add")), "Cancel changes nothing");
+    assert!(c.flow().card_fading());
+    crate::gfx_dialog::set_test_clock(Some(9_000));
+    let _ = render(&mut c.app, &c.w.cx, 1280, 720);
+    assert!(!c.flow().card_fading());
+    crate::gfx_dialog::set_test_clock(None);
+    cleanup(c.w);
+}

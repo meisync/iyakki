@@ -63,15 +63,20 @@ export function mountDisplayList({ engine, canvas, ariaHost, io, scale = 1, doc 
   // A finger held still (F-MOB-90): the app tells a long press from the heartbeat's clock, so one heartbeat is sent when the hold time has passed
   // with the finger still down and within HOLD_SLOP of where it landed. The clock is the pointer's own (the press time plus the hold at the least).
   const MOVE_MS = 60, HOLD_SLOP = 10;
-  let holdTimer = null, landed = null, landedAt = 0;
+  let holdTimer = null, landed = null, landedAt = 0, moved = false, fired = false;
   const stopHold = () => { clearTimeout(holdTimer); holdTimer = null; };
+  // The long press: one heartbeat in the pointer's clock, at least the hold time after the press, while the finger is still down and has not
+  // moved away. Three things can ask for it, whichever comes first: the page's own timer, the browser's own long-press event (`contextmenu`:
+  // a real phone fires it while the finger is down, and may cancel the pointer with it), and that cancel. Never twice for one press.
+  const fireHold = () => {
+    if (!down || moved || fired) return;
+    fired = true; stopHold();
+    send([engine.uiLine({ kind: "tick", t: Math.max(settle ? settle.clock() : 0, landedAt + holdMs) })]);
+  };
   const startHold = (ev) => {
     stopHold();
-    landed = [ev.clientX, ev.clientY]; landedAt = now(ev);
-    holdTimer = setTimeout(() => {
-      holdTimer = null;
-      if (down) send([engine.uiLine({ kind: "tick", t: Math.max(settle ? settle.clock() : 0, landedAt + holdMs) })]);
-    }, holdMs);
+    landed = [ev.clientX, ev.clientY]; landedAt = now(ev); moved = false; fired = false;
+    holdTimer = setTimeout(() => { holdTimer = null; fireHold(); }, holdMs);
   };
   let down = false, lastMove = -MOVE_MS, moving = false, settleTimer = null;
   if (canvas.style) canvas.style.touchAction = "none"; // the page must not scroll or zoom under a finger that is the app's
@@ -88,7 +93,7 @@ export function mountDisplayList({ engine, canvas, ariaHost, io, scale = 1, doc 
     send([settle ? engine.uiLine({ kind: "tick", t: settle.clock() }) : null, line("down", ev)]);
   });
   canvas.addEventListener("pointermove", (ev) => {
-    if (down && holdTimer && landed && Math.hypot(ev.clientX - landed[0], ev.clientY - landed[1]) > HOLD_SLOP) stopHold();
+    if (down && landed && Math.hypot(ev.clientX - landed[0], ev.clientY - landed[1]) > HOLD_SLOP) { moved = true; stopHold(); }
     if (!down || moving || now(ev) - lastMove < MOVE_MS) return;
     lastMove = now(ev); moving = true;
     send([line("move", ev)]).finally(() => { moving = false; });
@@ -98,8 +103,8 @@ export function mountDisplayList({ engine, canvas, ariaHost, io, scale = 1, doc 
     send([was ? line("move", ev) : null, line("up", ev)]).finally(settleNow);
   });
   // the browser's own menu for a long press over a picture ("save image") is not wanted: the app has its own sheet
-  canvas.addEventListener("contextmenu", (ev) => { if (ev.preventDefault) ev.preventDefault(); });
-  canvas.addEventListener("pointercancel", (ev) => { stopHold(); if (down) { down = false; send([line("cancel", ev)]); } });
+  canvas.addEventListener("contextmenu", (ev) => { if (ev.preventDefault) ev.preventDefault(); fireHold(); });
+  canvas.addEventListener("pointercancel", (ev) => { if (down && landed && now(ev) - landedAt >= holdMs * 0.6) fireHold(); stopHold(); if (down) { down = false; send([line("cancel", ev)]); } });
   /** The wheel scrolls the app: positive is towards older content, as the SDK's wheel line says. */
   const onWheel = (ev) => {
     const n = -Math.sign(ev.deltaY) * Math.max(1, Math.min(10, Math.round(Math.abs(ev.deltaY) / 40)));

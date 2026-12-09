@@ -276,3 +276,56 @@ test("the context-menu key and Shift+F10 are the app's menu key (F-MOB-90)", () 
   assert.equal(keyLine(engine, { key: "F10", shiftKey: true }), 'line:{"kind":"key","name":"char","char":"\ue000"}');
   assert.equal(keyLine(engine, { key: "F10" }), null, "F10 alone is not ours");
 });
+
+// ---------------------------------------------------------------------------------------------------------------- the platform's own long press (F-MOB-90, real phone)
+// A real phone's browser decides a long press itself: it fires `contextmenu` (and may cancel the pointer) while the finger is still down,
+// before or about when the page's own timer would. The sheet must open at that moment, not when the finger is lifted.
+const heartbeats = (sent) => kinds(sent).filter((o) => o.kind === "tick");
+
+test("the browser's own long-press event opens it at once: one hold heartbeat while the finger is still down, never a second (F-MOB-90)", async () => {
+  const engine = fakeEngine(), canvas = fakeCanvas();
+  const sent = [];
+  mountDisplayList({ engine, canvas, ariaHost: null, io: { send: async (l) => { sent.push(l); return "next"; } }, scale: 1, doc, now: (ev) => ev.t, holdMs: 400, settle: { clock: () => 7000, count: 0, every: 5 } });
+  canvas.listeners.pointerdown({ clientX: 100, clientY: 100, t: 7000 });
+  let stopped = false;
+  canvas.listeners.contextmenu({ preventDefault() { stopped = true; } });
+  await wait(5);
+  assert.ok(stopped);
+  const lines = kinds(sent);
+  assert.deepEqual(lines.map((o) => o.kind + (o.phase ? ":" + o.phase : "")), ["tick", "pointer:down", "tick"], "the heartbeat is sent before any lift");
+  assert.ok(lines[2].t >= 7000 + 400, "in the pointer's clock, at least the hold time after the press: " + lines[2].t);
+  await wait(500); // the page's own timer (400 ms here) finds it done already
+  assert.equal(heartbeats(sent).length, 2, "one before the press and one for the hold");
+});
+
+test("a pointer the browser cancels because it saw a long press still opens the sheet, heartbeat first, then the cancel (F-MOB-90)", async () => {
+  const engine = fakeEngine(), canvas = fakeCanvas();
+  const sent = [];
+  mountDisplayList({ engine, canvas, ariaHost: null, io: { send: async (l) => { sent.push(l); return "next"; } }, scale: 1, doc, now: (ev) => ev.t, holdMs: 500, settle: { clock: () => 9000, count: 0, every: 5 } });
+  canvas.listeners.pointerdown({ clientX: 50, clientY: 60, t: 9000 });
+  canvas.listeners.pointercancel({ clientX: 50, clientY: 60, t: 9420 }); // the platform's long press (400 ms and a little) took the pointer
+  await wait(5);
+  const lines = kinds(sent);
+  assert.deepEqual(lines.map((o) => o.kind + (o.phase ? ":" + o.phase : "")), ["tick", "pointer:down", "tick", "pointer:cancel"]);
+  assert.ok(lines[2].t >= 9500);
+  // a cancel at once (a system gesture) is no long press
+  const sent2 = [];
+  const c2 = fakeCanvas();
+  mountDisplayList({ engine, canvas: c2, ariaHost: null, io: { send: async (l) => { sent2.push(l); return "next"; } }, scale: 1, doc, now: (ev) => ev.t, holdMs: 500, settle: { clock: () => 9000, count: 0, every: 5 } });
+  c2.listeners.pointerdown({ clientX: 50, clientY: 60, t: 9000 });
+  c2.listeners.pointercancel({ clientX: 50, clientY: 60, t: 9040 });
+  await wait(5);
+  assert.deepEqual(kinds(sent2).map((o) => o.kind + (o.phase ? ":" + o.phase : "")), ["tick", "pointer:down", "pointer:cancel"]);
+});
+
+test("a context-menu event after the finger moved away, or with no finger down, makes no long press (F-MOB-90)", async () => {
+  const engine = fakeEngine(), canvas = fakeCanvas();
+  const sent = [];
+  mountDisplayList({ engine, canvas, ariaHost: null, io: { send: async (l) => { sent.push(l); return "next"; } }, scale: 1, doc, now: (ev) => ev.t, holdMs: 500, settle: { clock: () => 3000, count: 0, every: 5 } });
+  canvas.listeners.contextmenu({ preventDefault() {} }); // a mouse's right button, nothing down
+  canvas.listeners.pointerdown({ clientX: 100, clientY: 100, t: 3000 });
+  canvas.listeners.pointermove({ clientX: 160, clientY: 100, t: 3100 });
+  canvas.listeners.contextmenu({ preventDefault() {} });
+  await wait(5);
+  assert.equal(heartbeats(sent).length, 1, "only the heartbeat before the press");
+});

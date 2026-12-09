@@ -91,7 +91,7 @@ fn the_compress_switch_is_drawn_only_when_the_desk_offers_it_and_starts_off() {
     assert!(!shows(&mut h, "Shortening sends"), "the privacy sentence shows once it is on");
     tap(&mut h, "Compress");
     assert!(checked_is(&mut h, "Compress", true));
-    assert!(shows(&mut h, "Shortening sends your pending messages to the model you picked for it."));
+    assert!(h.app.chat().toasts().iter().any(|t| t == "Shortening sends your pending messages to the model you picked for it."), "a toast, not a line: {:?}", h.app.chat().toasts());
 }
 
 #[test]

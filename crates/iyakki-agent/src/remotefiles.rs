@@ -395,7 +395,7 @@ impl Manager {
     fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
-    fn audit(&self, e: &str, d: &str) {
+    pub fn audit(&self, e: &str, d: &str) {
         (self.hooks().audit)(e, d);
     }
 

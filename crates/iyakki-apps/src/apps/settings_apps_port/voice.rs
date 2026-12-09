@@ -23,6 +23,8 @@ pub(crate) trait VoicePort: AgentPort + SecretsPort {
     fn voice_ops(&self) -> std::sync::Arc<dyn VoiceOps>;
     /// The account may use the microphone and the speaker (set per person under Users).
     fn may_use_voice(&self) -> bool;
+    /// The core, for the test sounds: the UI program has no speaker, the core's mixer plays them.
+    fn core_arc(&self) -> std::sync::Arc<dyn iyakki_core_api::Core>;
     /// Switch the "correct my wording" step on or off (the dictation fixer of the agent).
     fn dict_fix_set(&self, on: bool) -> Result<(), String>;
 }
@@ -33,6 +35,9 @@ impl VoicePort for AppCx {
     }
     fn may_use_voice(&self) -> bool {
         self.session.policy.voice
+    }
+    fn core_arc(&self) -> std::sync::Arc<dyn iyakki_core_api::Core> {
+        self.core.clone()
     }
     fn dict_fix_set(&self, on: bool) -> Result<(), String> {
         self.agent.dict_fix().set_enabled(&self.services, on)

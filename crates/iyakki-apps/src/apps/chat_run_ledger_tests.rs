@@ -92,3 +92,22 @@ fn a_run_that_ends_without_saying_how_does_not_stay_running_in_the_ledger() {
     assert_eq!(w.status("rl-dee", &done.work_id()).unwrap().state, "succeeded", "a closed run that had ended keeps its end");
     forget_user(&d, "rl-dee");
 }
+
+// F-IDE-142, written first: what the person sends from the agent inbox (the answer to the card, a message) is handed to the run once
+#[test]
+fn a_card_answer_and_a_message_sent_through_the_ledger_are_handed_to_the_run_once() {
+    let d = data("inbox");
+    let w = real(&d);
+    let mut l = ledger(&w, "rl-di");
+    assert_eq!(l.inbox(), Default::default(), "nothing sent");
+    l.event(&RunEvent::Approval { id: "c2".into(), name: "run_command".into(), summary: "Run cargo test".into(), detail: String::new() });
+    assert!(w.answer_card("rl-di", &l.work_id(), "c2", false, true).unwrap().done);
+    assert!(w.tell("rl-di", &l.work_id(), "use the other file", true).unwrap().done);
+    let got = l.inbox();
+    assert_eq!(got.answer, Some(("c2".to_string(), false)));
+    assert_eq!(got.messages, vec!["use the other file".to_string()]);
+    assert_eq!(l.inbox(), Default::default(), "handed once");
+    let mut none = RunLedger::begin(Arc::new(NoWork), "rl-di", "proj", 9);
+    assert_eq!(none.inbox(), Default::default(), "a core without a ledger sends nothing");
+    forget_user(&d, "rl-di");
+}

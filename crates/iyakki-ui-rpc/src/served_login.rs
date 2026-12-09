@@ -340,6 +340,11 @@ pub(crate) fn gate(reg: &Registry<'_>, iface: &str, method: &str, a: &mut Value)
                     resume_ticket(reg, &name, method)?;
                 }
                 let accounts = reg.side().accounts.ok_or_else(|| Registry::missing("accounts"))?;
+                // a window opened by a device key carries no password (KI-5930): that is no password attempt, so it is refused in words and never
+                // counted as a failed one (the core's lockout counts only a password that was really tried)
+                if method == "on_login" && a.get(1).and_then(Value::as_str).unwrap_or("").is_empty() {
+                    return Err(refuse(&format!("no password was sent for {name}: sign in with the password to open the vault")));
+                }
                 let ok = if method == "on_login" { accounts.authenticate(&name, a.get(1).and_then(Value::as_str).unwrap_or("")).is_ok() } else { accounts.resume_session(&name).is_some() };
                 if !ok {
                     return Err(refuse(&format!("the core could not sign {name} in")));

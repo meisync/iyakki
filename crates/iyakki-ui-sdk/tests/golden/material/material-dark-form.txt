@@ -36,6 +36,7 @@ rect 0 0 420 520 0a090c82
 hit 0 0 420 520 90 button Behind%20the%20dialog
 shadow 8 165.85 404 188.3 16 6 0000005a
 rrect 8 165.85 404 188.3 28 2b2930ff
+outline 8 165.85 404 188.3 16 0.5 49454fff
 text 20 177.85 20 e6e0e9ff bold Rename%20the%20share
 clip 20 210.85 380 98.3
 text 20 210.85 13 cac4d0ff regular Other%20computers%20see%20this%20name.

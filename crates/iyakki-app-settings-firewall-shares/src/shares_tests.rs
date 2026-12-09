@@ -594,3 +594,104 @@ fn the_share_cards_fit_at_360_wide_and_at_three_times_the_text() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------- a developer volume (F-SHARE-15)
+
+fn fill_volume_form(h: &mut H, ns: &str, claim: &str, folder: &str, name: &str) {
+    key(h, 'v');
+    typ(h, ns);
+    press(h, UiKey::Tab);
+    typ(h, claim);
+    press(h, UiKey::Tab);
+    typ(h, folder);
+    press(h, UiKey::Tab);
+    typ(h, name);
+}
+
+#[test]
+fn the_v_key_opens_a_form_and_a_filled_one_starts_a_read_only_share_of_a_volume_with_an_audit_line_that_has_no_address() {
+    let (mem, mut h) = fixture();
+    assert!(has_text(&h.record(), "Share a developer volume"), "the page has the button");
+    fill_volume_form(&mut h, "dev-mach", "build", "out", "Build output");
+    assert!(has_text(&h.record(), "read only"), "the form says the share is read only");
+    tap(&mut h, "Share it");
+    assert!(!h.app.0.has_dialog(), "the form closed");
+    let calls = mem.volume_requests();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    let r = &calls[0];
+    assert_eq!((r.namespace.as_str(), r.claim.as_str(), r.folder.as_str(), r.name.as_str()), ("dev-mach", "build", "out", "Build output"));
+    assert!(!r.this_machine_only && r.hours == 1, "a secret link for one hour unless the person chose otherwise: {r:?}");
+    assert_eq!(audits(&mem, "share.volume"), vec!["dev-mach/build/out"]);
+    assert!(msg(&h).contains("read only"), "{}", msg(&h));
+    assert!(!msg(&h).contains("http://"), "the address is the person's to open, not a line the page repeats");
+}
+
+#[test]
+fn a_volume_form_without_a_namespace_or_claim_is_refused_in_the_form_and_asks_nothing_of_the_core() {
+    let (mem, mut h) = fixture();
+    fill_volume_form(&mut h, "", "build", "", "");
+    tap(&mut h, "Share it");
+    assert!(h.app.0.has_dialog() && has_text(&h.record(), "namespace"), "the form stays open and says what is missing");
+    assert!(mem.volume_requests().is_empty());
+    press(&mut h, UiKey::Esc);
+    fill_volume_form(&mut h, "dev-mach", "", "", "");
+    tap(&mut h, "Share it");
+    assert!(h.app.0.has_dialog() && has_text(&h.record(), "claim"));
+    assert!(mem.volume_requests().is_empty() && audits(&mem, "share.volume").is_empty());
+}
+
+#[test]
+fn a_refusal_of_the_core_is_shown_in_the_form_in_its_words_and_nothing_is_audited_as_shared() {
+    let (mem, mut h) = fixture();
+    mem.refuse_volumes("a pod mounts the claim for writing: it cannot be shared now");
+    fill_volume_form(&mut h, "dev-mach", "build", "out", "");
+    tap(&mut h, "Share it");
+    assert!(h.app.0.has_dialog() && has_text(&h.record(), "a pod mounts the claim for writing"));
+    assert!(audits(&mem, "share.volume").is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the running list and the stop row (F-SHARE-15, test first)
+
+fn volume(id: &str, name: &str) -> VolumeShareView {
+    VolumeShareView { id: id.into(), name: name.into(), namespace: "dev-mach".into(), claim: "build".into(), folder: "out".into(), access: "link".into(), left_secs: 5400 }
+}
+
+#[test]
+fn a_running_volume_share_is_listed_with_its_folder_and_a_stop_row_closes_it_with_an_audit_line_that_has_no_address() {
+    let (mem, mut h) = fixture();
+    assert!(!has_text(&h.record(), "Developer volumes shared now"), "no volume share runs: no group");
+    mem.add_running_volume(volume("v1", "Build output"));
+    key(&mut h, 'z'); // any key makes the page read the list again
+    let rec = h.record();
+    assert!(has_text(&rec, "Developer volumes shared now"), "the group is there");
+    assert!(has_text(&rec, "dev-mach/build/out") && has_text(&rec, "read only"), "the folder and the word read only are shown");
+    assert!(!has_text(&rec, "http://"), "never the address");
+    tap(&mut h, "Stop sharing Build output");
+    assert!(mem.running_volumes().is_empty(), "the core was asked to stop it");
+    assert_eq!(audits(&mem, "share.volume.stop"), vec!["dev-mach/build/out"]);
+    assert!(msg(&h).contains("Stopped sharing Build output"), "{}", msg(&h));
+    assert!(!has_text(&h.record(), "Developer volumes shared now"), "the group goes with the last share");
+}
+
+#[test]
+fn a_share_started_on_the_page_shows_in_the_running_list_at_once_and_an_ordinary_account_sees_none() {
+    let (mem, mut h) = fixture();
+    fill_volume_form(&mut h, "dev-mach", "build", "out", "Build output");
+    tap(&mut h, "Share it");
+    assert!(has_text(&h.record(), "Stop sharing Build output"), "the new share is in the list without a restart of the page");
+    mem.set_admin(false);
+    key(&mut h, 'z');
+    assert!(!has_text(&h.record(), "Developer volumes shared now"), "an ordinary account is not shown the volume shares");
+}
+
+#[test]
+fn a_share_the_core_no_longer_knows_says_so_and_keeps_the_page() {
+    let (mem, mut h) = fixture();
+    mem.add_running_volume(volume("v1", "Build output"));
+    key(&mut h, 'z');
+    // the core stopped it by itself (a pod began to write) between the list and the press
+    mem.fail_volume_stops("no such share is running");
+    tap(&mut h, "Stop sharing Build output");
+    assert!(msg(&h).contains("no such share"), "{}", msg(&h));
+    assert!(audits(&mem, "share.volume.stop").is_empty(), "nothing was stopped, nothing is audited as stopped");
+}

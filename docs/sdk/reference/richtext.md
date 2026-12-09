@@ -7,8 +7,8 @@ A block of a small Markdown subset (headings, lists, code blocks with a Copy but
 ## `richtext`  (`crates/iyakki-ui-sdk/src/richtext.rs`)
 
 `RichText`: a block of formatted text from a small Markdown subset, wrapped at any width, with links, selection, copy and lit words
-(F-SDK-620, shared widget W10). It is what a chat message, a help page or a read-aloud reply is drawn with; [`crate::chatview`] keeps its own plain
-wrapping until it is moved onto this.
+(F-SDK-620, shared widget W10). It is what a chat message, a help page or a read-aloud reply is drawn with; [`crate::chatview`] draws an answer with it when the answer holds a link, a quote, a rule or a table
+(F-SDK-624b); the other answers keep the chat's own lines.
 
 ```text
 let mut t = RichText::new(500);

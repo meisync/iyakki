@@ -24,5 +24,6 @@ libc = "0.2"
 
 [dev-dependencies]
 iyakki-testkit = { path = "../iyakki-testkit" }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+iyakki-tlsprov.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "ring", "std", "tls12"] }
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

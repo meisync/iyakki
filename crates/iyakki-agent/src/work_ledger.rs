@@ -294,6 +294,9 @@ pub struct WorkLedger {
     exec: Mutex<Arc<dyn WorkExecutor>>,
     /// F-IDE-94: the executor of each session (workspace). An item is asked of its own session's executor; `exec` answers for the rest.
     execs: Mutex<BTreeMap<String, Arc<dyn WorkExecutor>>>,
+    /// F-IDE-137: where a run that starts to wait for the person leaves its notice: (the folder of the person's inbox, the person). `None` in a ledger
+    /// opened on its own (a test of the ledger), which then says nothing.
+    notice: Mutex<Option<(PathBuf, String)>>,
 }
 
 fn config() -> Config {
@@ -461,7 +464,7 @@ impl WorkLedger {
         let mut inner = Inner { master, host, file, written: 0, host_path, side_path, side, last: BTreeMap::new(), waits: BTreeMap::new(), effects: vec![], auto_resume };
         // the file holds everything the master had: what the restart added is written now
         inner.written = inner.file_len_hint();
-        let w = Arc::new(WorkLedger { inner: Mutex::new(inner), clock, exec: Mutex::new(exec), execs: Mutex::new(BTreeMap::new()) });
+        let w = Arc::new(WorkLedger { inner: Mutex::new(inner), clock, exec: Mutex::new(exec), execs: Mutex::new(BTreeMap::new()), notice: Mutex::new(None) });
         w.restarted()?;
         Ok(w)
     }
@@ -635,9 +638,11 @@ impl WorkLedger {
     /// never saw that is already over is not entered (history is the feature ledger's).
     pub fn observe(&self, t: &TaskSnap) -> Result<(), String> {
         let now = (self.clock)();
+        let mut prev: Option<(SnapState, Option<String>)> = None;
         {
             let mut g = self.lock();
             let id = WorkId::new(&name_of(&t.id, MAX_ID));
+            prev = g.last.get(t.id.as_str()).map(|l| (l.state, l.card.clone()));
             let sig = Last { state: t.state, text: t.text.clone(), pct: t.pct, cost: t.cost_cents, tokens: t.tokens, card: t.card.as_ref().map(|c| c.0.clone()) };
             if let Some(l) = g.last.get(t.id.as_str()) {
                 if l.state == sig.state && l.text == sig.text && l.pct == sig.pct && l.cost == sig.cost && l.tokens == sig.tokens && l.card == sig.card {
@@ -664,8 +669,40 @@ impl WorkLedger {
             g.last.insert(t.id.clone(), sig);
             g.flush()?;
         }
+        self.wait_notice(t, prev);
         self.dispatch();
         Ok(())
+    }
+
+    /// Where the notices of this ledger go (the person's inbox folder).
+    pub fn set_notice_target(&self, inbox_dir: &Path, user: &str) {
+        *self.notice.lock().unwrap_or_else(|e| e.into_inner()) = Some((inbox_dir.to_path_buf(), user.to_string()));
+    }
+
+    /// F-IDE-137: a run that STARTS to wait for the person (a new card) leaves one notice in their inbox (the bell's number and sound, the source `agent-runs`
+    /// switch of the notification levels, a tap opens the AI IDE); a run that goes on takes it back. Names only: the card's line is not copied. A run seen
+    /// for the first time in this process (after a restart) does not ring again. Never fails the ledger: a refusal (the source is off) is only logged.
+    fn wait_notice(&self, t: &TaskSnap, prev: Option<(SnapState, Option<String>)>) {
+        let Some((dir, user)) = self.notice.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+        let key = format!("wait-{}", name_of(&t.id, 48));
+        let inbox = iyakki_shared::inbox::Inbox::new(&dir);
+        let was_waiting = prev.as_ref().is_some_and(|(s, _)| *s == SnapState::NeedsYou);
+        match (&t.state, &t.card) {
+            (SnapState::NeedsYou, Some((card, _))) => {
+                let same = prev.as_ref().is_some_and(|(s, c)| *s == SnapState::NeedsYou && c.as_deref() == Some(card.as_str()));
+                if !same {
+                    let ws = if t.workspace.is_empty() { "a workspace" } else { t.workspace.as_str() };
+                    let r = inbox.upsert_keyed(&user, &key, iyakki_shared::inbox::Kind::Agent, &format!("{} waits for you", one_line(&t.title, 80)), &format!("An agent run in {ws} needs your answer. Open the AI IDE, Agents tab."), "agent-runs", Some(iyakki_shared::inbox::Link::new("ide", "")), prev.is_some(), iyakki_clock::now_unix());
+                    if let Err(e) = r {
+                        log::info!("work ledger: no notice for {}: {e}", t.id);
+                    }
+                }
+            }
+            _ if was_waiting || prev.is_none() => {
+                let _ = inbox.remove_keyed(&user, &key);
+            }
+            _ => {}
+        }
     }
 
     fn apply(&self, g: &mut Inner, id: &WorkId, t: &TaskSnap, now: Tick) -> Result<(), String> {
@@ -1002,6 +1039,7 @@ pub fn for_user(data_dir: &Path, user: &str) -> Result<Arc<WorkLedger>, String> 
         return Ok(w.clone());
     }
     let w = WorkLedger::open(&dir, system_clock())?;
+    w.set_notice_target(&data_dir.join("inbox"), user);
     r.insert(dir, w.clone());
     Ok(w)
 }

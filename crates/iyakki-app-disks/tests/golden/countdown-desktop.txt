@@ -49,6 +49,7 @@ text 85 277.85 13 9ea5b7ff regular 8.0%20GB
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 300 button Behind%20the%20dialog
 rrect 445 296.1 390 127.8 10 0c0e13ff
+outline 445 296.1 390 127.8 10 1 3a3f4eff
 text 457 308.1 20 eaedf4ff bold Starting%20in%205%20s
 clip 457 341.1 366 37.8
 text 457 341.1 14 acb2c2ff regular Nothing%20has%20been%20written%20yet.%20Press%20Cancel%20or

@@ -38,6 +38,8 @@ pub const A_TAB_HANDSOFF: u32 = 2;
 const A_TAB_MAP: u32 = 3;
 /// The action that shows the Agents pane, the agent inbox (the tab's own; the IDE's Background chip sends it, F-IDE-130).
 pub const A_TAB_AGENTS: u32 = 4;
+/// The Work pane's tab (F-SDK-9995).
+const A_TAB_WORK: u32 = 5;
 const A_FEATURES: u32 = 1_000;
 const A_HANDSOFF: u32 = A_FEATURES + iyakki_ui_sdk::featuresview::ACTIONS + 16;
 /// The Background line (F-IDE-93) takes the numbers after the Hands-off view's.
@@ -45,6 +47,8 @@ const A_BACKGROUND: u32 = A_HANDSOFF + iyakki_ui_sdk::handsoffview::ACTIONS + 16
 const A_MAP: u32 = A_HANDSOFF + 2_000;
 /// The agent inbox takes the numbers after the map's.
 const A_AGENTS: u32 = A_MAP + 2_000;
+/// The Work pane takes the numbers after the inbox's.
+const A_WORK: u32 = A_AGENTS + 2_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pane {
@@ -54,6 +58,8 @@ pub enum Pane {
     Map,
     /// The agent inbox (F-IDE-130): every run of every workspace, what waits for the person first.
     Agents,
+    /// The Work pane (F-SDK-9995): the person's work items by state, the cards that wait, cancel, pause and retry.
+    Work,
 }
 
 /// A port for a host that has no ledger: every call says so in a sentence.
@@ -75,12 +81,14 @@ pub struct IdeFeaturesApp {
     map: Option<FeatureMapView>,
     /// F-IDE-130: the agent inbox (None: the host gave no ledger).
     agents: Option<AgentInboxView>,
+    /// F-SDK-9995: the Work pane (None: the host gave no ledger, no tab).
+    work: Option<iyakki_ui_sdk::workpane::WorkView>,
     pane: Pane,
 }
 
 impl IdeFeaturesApp {
     pub fn new(features: Box<dyn FeaturesPort>, handsoff: Option<Box<dyn HandsOffPort>>) -> IdeFeaturesApp {
-        IdeFeaturesApp { features: FeaturesView::new(features, A_FEATURES), handsoff: handsoff.map(|p| HandsOffView::new(p, A_HANDSOFF)), background: None, map: None, agents: None, pane: Pane::Features }
+        IdeFeaturesApp { features: FeaturesView::new(features, A_FEATURES), handsoff: handsoff.map(|p| HandsOffView::new(p, A_HANDSOFF)), background: None, map: None, agents: None, work: None, pane: Pane::Features }
     }
 
     /// The app of a tile that has not seen a session yet: it shows the refusal sentence only.
@@ -108,6 +116,16 @@ impl IdeFeaturesApp {
     pub fn with_agents(mut self, port: Box<dyn AgentsPort>) -> IdeFeaturesApp {
         self.agents = Some(AgentInboxView::new(port, A_AGENTS));
         self
+    }
+
+    /// Add the Work pane over a port (the core's work facet for the signed-in person): the Work tab appears.
+    pub fn with_work(mut self, port: Box<dyn WorkPort>) -> IdeFeaturesApp {
+        self.work = Some(iyakki_ui_sdk::workpane::WorkView::new(port, A_WORK));
+        self
+    }
+
+    pub fn work(&mut self) -> Option<&mut iyakki_ui_sdk::workpane::WorkView> {
+        self.work.as_mut()
     }
 
     pub fn agents(&mut self) -> Option<&mut AgentInboxView> {
@@ -142,6 +160,9 @@ impl IdeFeaturesApp {
             // the badge: how many runs wait for the person (`Agents 2`)
             let b = a.badge();
             v.push((if b.is_empty() { "Agents".to_string() } else { format!("Agents {b}") }, A_TAB_AGENTS, Pane::Agents));
+        }
+        if self.work.is_some() {
+            v.push(("Work".to_string(), A_TAB_WORK, Pane::Work));
         }
         v
     }
@@ -181,6 +202,7 @@ impl UiApp for IdeFeaturesApp {
             Pane::HandsOff => self.handsoff.as_ref().is_some_and(|h| h.wants_keyboard()),
             Pane::Map => false,
             Pane::Agents => self.agents.as_ref().is_some_and(|a| a.wants_keyboard()),
+            Pane::Work => false,
         }
     }
 
@@ -210,6 +232,7 @@ impl UiApp for IdeFeaturesApp {
         }
         match ev {
             UiEvent::Action(A_TAB_AGENTS) if self.agents.is_some() => self.pane = Pane::Agents,
+            UiEvent::Action(A_TAB_WORK) if self.work.is_some() => self.pane = Pane::Work,
             UiEvent::Action(A_TAB_FEATURES) => self.pane = Pane::Features,
             UiEvent::Action(A_TAB_HANDSOFF) if self.handsoff.is_some() => self.pane = Pane::HandsOff,
             UiEvent::Action(A_TAB_MAP) if self.map.is_some() => self.pane = Pane::Map,
@@ -239,6 +262,18 @@ impl UiApp for IdeFeaturesApp {
                         UiEvent::Key(UiKey::Esc) => self.pane = Pane::Features,
                         UiEvent::Action(n) if a.owns(*n) => {
                             a.action(*n);
+                        }
+                        _ => {}
+                    }
+                }
+                Pane::Work => {
+                    let Some(w) = self.work.as_mut() else { return Flow::Stay };
+                    match ev {
+                        UiEvent::Tick => w.tick(),
+                        UiEvent::Key(k) if w.key(*k) => {}
+                        UiEvent::Key(UiKey::Esc) => self.pane = Pane::Features,
+                        UiEvent::Action(a) if w.owns(*a) => {
+                            w.action(*a);
                         }
                         _ => {}
                     }
@@ -318,6 +353,12 @@ impl UiApp for IdeFeaturesApp {
             Pane::Agents => {
                 if let Some(a) = self.agents.as_mut() {
                     a.draw(c, th, &m, rest);
+                }
+            }
+            Pane::Work => {
+                if let Some(w) = self.work.as_mut() {
+                    w.tick();
+                    w.draw(c, th, &m, rest);
                 }
             }
         }

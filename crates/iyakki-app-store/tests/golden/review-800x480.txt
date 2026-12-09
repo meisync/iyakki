@@ -64,6 +64,7 @@ hit 756 40 24 420 120 button Scroll%20bar
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 3000 button Behind%20the%20dialog
 rrect 120 157.2 560 165.6 10 0c0e13ff
+outline 120 157.2 560 165.6 10 1 3a3f4eff
 text 132 169.2 20 eaedf4ff bold Install%20%E2%80%9CFolder%20tidy%E2%80%9D%3F
 clip 132 202.2 536 75.6
 text 132 202.2 13 74d6a0ff bold Verified

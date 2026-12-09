@@ -45,6 +45,8 @@ pub enum Jump {
     Drivers,
     /// IYAKKI menu -> Mac drivers (a T2 Mac whose Wi-Fi or Bluetooth needs Apple's firmware).
     MacDrivers,
+    /// The Wi-Fi picker popup (KI-5974): a Wi-Fi adapter that is on and not joined.
+    Wifi,
     /// STORE -> Setup on one card, by its installer id (`mac-firmware`: the Bluetooth patch file a Mac needs).
     Setup(&'static str),
 }
@@ -277,9 +279,13 @@ pub fn gather(p: &Probe) -> Snapshot {
         let wifis: Vec<_> = links.iter().filter(|l| l.kind == iyakki_core_api::device_types::devctl::LinkKind::Wifi).collect();
         for l in &wifis {
             let off = rf.iter().any(|k| k.kind == "wlan" && (k.soft || k.hard));
+            let mut jump = Jump::Settings("network");
             let (level, state) = if off {
                 (Level::Warn, "radio switched off".to_string())
             } else if !l.up || !l.carrier {
+                if l.up {
+                    jump = Jump::Wifi;
+                }
                 (Level::Warn, "on, not joined to a network".to_string())
             } else {
                 let link = (p.wifi)(&l.name);
@@ -288,7 +294,7 @@ pub fn gather(p: &Probe) -> Snapshot {
                 let ip = ip_of(&l.name).map(|a| format!(" · {a}")).unwrap_or_else(|| " · waiting for an address".into());
                 (Level::Ok, format!("{net}{sig}{ip}"))
             };
-            items.push(Item::new("Wi-Fi", tag(format!("{} · {state}", l.name)), level, Jump::Settings("network")));
+            items.push(Item::new("Wi-Fi", tag(format!("{} · {state}", l.name)), level, jump));
         }
         if wifis.is_empty() {
             let why = driver_reason(&driver_help, &["wi-fi", "wifi", "wireless"]);
@@ -551,24 +557,23 @@ pub fn run_act(p: &Probe, act: &Act) -> Result<String, String> {
         Act::ToggleMute(card) => p.hardware().change_volume(*card, None).map(|v| if v.muted { "Muted.".to_string() } else { format!("Sound on, volume {}%.", v.percent) }),
         Act::TestSound => {
             if !iyakki_core_api::device_types::devctl::cards(&p.dev.roots).iter().any(|_| true) {
-                return Err("No sound card found.".into());
+                return Err(crate::soundtest::NO_OUTPUT.into());
             }
             let (outs, choice) = sound_choice(p);
-            let cmd = match &choice.output {
-                Some(o) => p.core.sound().command_with_device(iyakki_shared::voice::DEFAULT_PLAY_CMD, &o.alsa())?,
-                None if outs.is_empty() => iyakki_shared::voice::DEFAULT_PLAY_CMD.to_string(),
-                None => return Err(choice.reason),
-            };
-            let wav = tone_wav(440.0, 0.6);
-            // through IYAKKI's player: the output of Settings -> Sound and IYAKKI's volume apply
-            let mut player = crate::players().play(&cmd, &wav)?;
-            crate::tab::spawn(move || {
-                player.wait(std::time::Duration::from_secs(5));
-            });
-            Ok(match &choice.output {
-                Some(o) => format!("Playing a short tone on {}.", o.label()),
-                None => "Playing a short tone.".into(),
-            })
+            // a port with nothing on it (an HDMI output with no monitor, a T2 Mac without its speaker): the reason, instead of a tone into nothing
+            if choice.output.is_none() && !outs.is_empty() {
+                return Err(choice.reason);
+            }
+            let label = choice.output.as_ref().map(|o| o.label());
+            // the core plays it (its mixer, the output of Settings -> Sound, IYAKKI's volume): the UI program has no speaker of its own
+            let hold = std::time::Duration::from_secs_f32(crate::soundtest::MAX_TONE_SECS);
+            match crate::soundtest::press(p.core.mixer(), "Test tone", &crate::soundtest::tone(440.0, 0.6), hold)? {
+                crate::soundtest::Pressed::Stopped => Ok("Stopped the test tone.".into()),
+                crate::soundtest::Pressed::Started => Ok(match label {
+                    Some(l) => format!("Playing a short tone on {l}."),
+                    None => "Playing a short tone.".into(),
+                }),
+            }
         }
         Act::BluetoothLoad => p.dev.ctl.bt_load_anyway(),
         Act::BluetoothScan => {

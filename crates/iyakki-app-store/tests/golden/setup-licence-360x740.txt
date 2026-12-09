@@ -112,6 +112,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 1400 button Behind%20the%20dialog
 rrect 8 192.2 344 355.6 10 0c0e13ff
+outline 8 192.2 344 355.6 10 1 3a3f4eff
 text 20 204.2 20 eaedf4ff bold Realtek%20network%20firmware%3A
 text 20 231.2 20 eaedf4ff bold the%20vendor%27s%20licence
 clip 20 264.2 320 238.6

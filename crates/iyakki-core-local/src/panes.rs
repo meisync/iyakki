@@ -23,6 +23,10 @@ pub fn chord_from_name(code: &str, shift: bool) -> Option<LayoutKey> {
     match code {
         "Tab" => Some(LayoutKey::Cycle { back: shift }),
         "KeyM" => Some(LayoutKey::NextDisplay),
+        // F-FLEET-33: the Machines tile (the switcher of the pair group); S is not a key a person may give to the desktop views
+        "KeyS" => Some(LayoutKey::Machines),
+        // F-FLEET-21 (KI-5995): back to this computer from the one the Machines tile shows. The shell's key type has no Alt with Home, so it is a chord of its own
+        "Home" => Some(LayoutKey::MachinesBack),
         "Digit0" => Some(LayoutKey::Picker),
         // desktop views, browser-style: Ctrl+Alt+PageUp / PageDown step, Ctrl+Alt+Shift+1..9 jump (the local jump chord needs Super)
         "PageUp" => Some(LayoutKey::ViewStep { back: true, mac: false }),
@@ -83,6 +87,8 @@ pub fn chord_from_evdev(code: u16, shift: bool) -> Option<LayoutKey> {
         11 => "Digit0",
         15 => "Tab",
         50 => "KeyM",
+        31 => "KeyS",
+        102 => "Home",
         104 => "PageUp",
         109 => "PageDown",
         105 => "ArrowLeft",

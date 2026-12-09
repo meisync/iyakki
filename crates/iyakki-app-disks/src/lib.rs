@@ -1299,6 +1299,10 @@ impl DisksApp {
 }
 
 impl UiApp for DisksApp {
+    /// F-SDK-9581: the shell is asked to open Files at the folder of the drive just mounted (the port decides what it may name), once.
+    fn take_request(&mut self) -> Option<(String, String)> {
+        self.port.take_open_request()
+    }
     /// F-SDK-740 (lane LD): a finger drags the lists of this app (the shell gives it the finger's drags instead of wheel steps).
     fn wants_touch(&self) -> bool {
         true
@@ -1615,8 +1619,14 @@ impl DisksApp {
             widgets::button(c, th, m, Rect::new(g, back_y, bw, bh), back, A_BACK, false);
         }
         match &self.modal {
-            Modal::Count(k) => k.dlg.draw(c, th, m, area),
-            Modal::Props(d) | Modal::More(d, _) | Modal::Attach(d) => d.draw(c, th, m, area),
+            Modal::Count(k) => {
+                k.dlg.run(self.now_ms);
+                k.dlg.draw(c, th, m, area)
+            }
+            Modal::Props(d) | Modal::More(d, _) | Modal::Attach(d) => {
+                d.run(self.now_ms);
+                d.draw(c, th, m, area)
+            }
             _ => {}
         }
     }

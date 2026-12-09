@@ -441,23 +441,30 @@ impl Hub {
     }
 
     pub(super) fn work_call(&self, svc: &WorkHostSvc, m: &FromHost) -> Result<Vec<MasterMsg>, String> {
+        let v = self.master_call(svc, "work", "work_reply", &serde_json::to_value(m).map_err(|e| e.to_string())?)?;
+        serde_json::from_value(v["msgs"].clone()).map_err(|e| format!("an answer this version does not read: {e}"))
+    }
+
+    /// One sealed call to the master of this host's work: `kind` is the message, `reply_label` the label its answer is sealed under (the answer must
+    /// open with the group key and belong to this request's nonce). Returns the opened answer.
+    pub(super) fn master_call(&self, svc: &WorkHostSvc, kind: &str, reply_label: &str, plain: &Value) -> Result<Value, String> {
         let (fleet, master) = &svc.master;
         let (addr, env, key, generation) = {
             let i = lock(&self.inner);
             let f = i.fleets.get(fleet).ok_or("that fleet is gone")?;
             let addr = f.peers.get(master).and_then(|p| p.addr.clone()).ok_or("this computer does not know where the master is yet (wait for its first heartbeat)")?;
-            (addr, self.sealed(&i, fleet, "work", &serde_json::to_value(m).map_err(|e| e.to_string())?)?, f.key.clone(), f.rec.generation)
+            (addr, self.sealed(&i, fleet, kind, plain)?, f.key.clone(), f.rec.generation)
         };
         let r = self.send_to(&addr, &env)?;
         if !r.ok {
             return Err(r.error);
         }
         let sealed = r.body["sealed"].as_str().ok_or("the answer was not sealed")?;
-        let v: Value = key.open(fleet, "work_reply", generation, sealed).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("the answer does not open with the group key")?;
+        let v: Value = key.open(fleet, reply_label, generation, sealed).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("the answer does not open with the group key")?;
         if v["re"].as_str() != Some(env.nonce.as_str()) {
             return Err("the answer does not belong to this request".into());
         }
-        serde_json::from_value(v["msgs"].clone()).map_err(|e| format!("an answer this version does not read: {e}"))
+        Ok(v)
     }
 
     /// The host's timer: call about every third of a lease time (10 seconds).
@@ -689,7 +696,7 @@ impl Hub {
         s.title = spec.title.clone();
         s.requires.tools = vec![work_boot::JOB_RUNNER_TOOL.to_string()];
         s.requires.gpu = spec.gpu;
-        s.job = Some(JobParams { kind: spec.kind.clone(), image: spec.image.clone(), command: spec.command.clone(), cpu_m: spec.cpu_m, mem_mb: spec.mem_mb, gpu: spec.gpu, timeout_s: spec.timeout_s, source: spec.source.clone() });
+        s.job = Some(JobParams { kind: spec.kind.clone(), image: spec.image.clone(), command: spec.command.clone(), cpu_m: spec.cpu_m, mem_mb: spec.mem_mb, gpu: spec.gpu, timeout_s: spec.timeout_s, source: spec.source.clone(), source_sha256: spec.source_sha256.clone() });
         s.retry.max_attempts = 1;
         s.check().map_err(|e| e.words)?;
         self.work_assign_to(fleet, s, member.map(str::to_string))

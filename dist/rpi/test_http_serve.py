@@ -64,6 +64,31 @@ class Served(unittest.TestCase):
         st, _, _ = self.get("/iyakki/boot.img", headers={"Range": "bytes=99999999-"})
         self.assertEqual(st, 416)
 
+    def test_open_ended_clamped_and_whole_file_ranges_give_exactly_the_bytes_asked(self):
+        n = len(self.blob)
+        st, h, body = self.get("/iyakki/boot.img", headers={"Range": f"bytes={n - 3}-"})
+        self.assertEqual((st, body), (206, self.blob[-3:]))
+        self.assertEqual(h["Content-Range"], f"bytes {n - 3}-{n - 1}/{n}")
+        st, h, body = self.get("/iyakki/boot.img", headers={"Range": f"bytes=5-{n * 10}"})
+        self.assertEqual((st, body), (206, self.blob[5:]), "an end past the file is cut at the file")
+        self.assertEqual(h["Content-Range"], f"bytes 5-{n - 1}/{n}")
+        st, h, body = self.get("/iyakki/boot.img", headers={"Range": "bytes=0-0"})
+        self.assertEqual((st, body, h["Content-Length"]), (206, self.blob[:1], "1"))
+        st, _, body = self.get("/iyakki/boot.img", headers={"Range": f"bytes=-{n * 5}"})
+        self.assertEqual((st, body), (206, self.blob), "a suffix longer than the file is the whole file")
+
+    def test_a_range_the_server_cannot_answer_is_416_and_a_head_with_a_range_has_no_body(self):
+        n = len(self.blob)
+        for bad in ("bytes=-", "bytes=abc-def", "bytes=5-2", "bytes=0-1,3-4", "items=0-1", f"bytes={n}-"):
+            st, _, body = self.get("/iyakki/boot.img", headers={"Range": bad})
+            self.assertEqual(st, 416, bad)
+            self.assertNotIn(self.blob[:64], body, bad)
+        st, h, body = self.get("/iyakki/boot.img", headers={"Range": f"bytes={n}-"})
+        self.assertEqual(h.get("Content-Range"), f"bytes */{n}", "the 416 says how long the file is")
+        st, h, body = self.get("/iyakki/boot.img", "HEAD", {"Range": "bytes=10-19"})
+        self.assertEqual((st, body, h["Content-Length"]), (206, b"", "10"))
+        self.assertTrue(any("HEAD" in line and "206" in line for line in self.srv.access_log))
+
     def test_everything_but_get_and_head_is_refused(self):
         for m in ("POST", "PUT", "DELETE", "PATCH"):
             self.assertEqual(self.get("/iyakki/boot.sig", m)[0], 405, m)

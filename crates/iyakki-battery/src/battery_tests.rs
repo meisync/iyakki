@@ -354,6 +354,37 @@ fn duration_words_are_plain() {
 }
 
 #[test]
+fn a_laptop_whose_kernel_has_the_driver_but_sees_no_battery_says_none_found() {
+    // MacBookPro14,1 evidence: battery, sbs and button drivers present, ACPI BAT0 status 0, only the adapter in power_supply
+    let s = Sys::new();
+    s.ac(true);
+    s.put("class/dmi/id/chassis_type", "10");
+    s.put("bus/acpi/devices/PNP0C0A:00/status", "0");
+    s.put("module/battery/initstate", "live");
+    s.put("module/sbs/initstate", "live");
+    s.put("module/button/initstate", "live");
+    let r = s.read();
+    assert_eq!(r.presence, Presence::NoDriver);
+    assert!(r.shown() && !r.readable());
+    assert_eq!(r.icon_state(), IconState::Unknown);
+    let want = "No battery found: the computer reports none (battery missing, dead or unreadable)";
+    assert_eq!(r.rows(), vec![("Battery".to_string(), want.to_string())]);
+    assert_eq!(r.summary(), format!("Battery: {want}"));
+    assert!(!is_critical(&r));
+    // the driver is built in (no /sys/module entry) but registered on the ACPI bus: still present
+    let s = Sys::new();
+    s.put("class/dmi/id/chassis_type", "10");
+    s.put("bus/acpi/devices/PNP0C0A:00/status", "0");
+    s.put("bus/acpi/drivers/battery/uevent", "x");
+    assert!(s.read().summary().contains("No battery found"));
+    // no driver at all: the old wording stays
+    let s = Sys::new();
+    s.put("class/dmi/id/chassis_type", "10");
+    s.put("bus/acpi/devices/PNP0C0A:00/status", "0");
+    assert_eq!(s.read().summary(), "Battery: No battery driver: this image needs a newer kernel");
+}
+
+#[test]
 fn a_laptop_whose_kernel_has_no_battery_driver_says_so() {
     let s = Sys::new();
     s.ac(false);

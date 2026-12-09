@@ -1321,8 +1321,11 @@ static SHARED_ENV: std::sync::Mutex<Option<iyakki_shellenv::ShellEnv>> = std::sy
 fn rpc_factory(env: &iyakki_shellenv::ShellEnv) -> Option<iyakki_agent::contract_local::uiserve::RpcFactory> {
     // a phone that pairs and connects for sound before any screen asks must find the speaker: register it at core start
     iyakki_compose::rpc::install_bluetooth_speaker(&iyakki_compose::real_services(&env.services));
-    let os = iyakki_compose::rpc::ui_os(std::sync::Arc::new(iyakki_core_local::LocalOs::system()), env.data_dir());
-    let roots = iyakki_compose::rpc::RpcRoots::new().with_audit(env.audit.clone()).with_users(env.store.clone()).with_env(os, env.store.clone()).with_file_scope(std::sync::Arc::new(iyakki_agent::corehandle::LocalFileScope)).with_host(env.host.clone()).with_core(iyakki_compose::rpc::served_core(iyakki_compose::real_services(&env.services), env.store.clone())).with_runs(iyakki_compose::core_run_starter(env));
+    // the hard cards of the fleet pages are asked here, at the core: a press at the machine's own screen answers them (KI-5958), and a key or tap a
+    // paired computer sent only at the trust level the core reads for its name (D-DEV-TRUST-1)
+    let press = iyakki_compose::rpc::press_card(env.audit.clone(), env.data_dir());
+    let os = iyakki_compose::rpc::ui_os_with_card(std::sync::Arc::new(iyakki_core_local::LocalOs::system()), env.data_dir(), Some(press.clone()));
+    let roots = iyakki_compose::rpc::RpcRoots::new().with_press_card(press).with_audit(env.audit.clone()).with_users(env.store.clone()).with_env(os, env.store.clone()).with_file_scope(std::sync::Arc::new(iyakki_agent::corehandle::LocalFileScope)).with_host(env.host.clone()).with_core(iyakki_compose::rpc::served_core_audited(iyakki_compose::real_services(&env.services), env.store.clone(), std::sync::Arc::new(iyakki_core::svc::ShellAudit({ let a = env.audit.clone(); std::sync::Arc::new(move |u: &str, e: &str, d: &str| a.record(u, e, d)) })))).with_runs(iyakki_compose::core_run_starter(env));
     // the program draws the browser tabs of the pixel-stream mode: it takes its commands from the core's broker over this socket (F-SDK-1421)
     #[cfg(feature = "web")]
     let roots = roots.with_web_sessions(iyakki_websession::global());

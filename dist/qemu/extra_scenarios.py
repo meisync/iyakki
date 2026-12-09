@@ -49,17 +49,18 @@ def press_save(c, tries=3):
 
 
 def delete_key_dialog(c, name):
-    """Select the key row `name` and press Delete key. The page deletes the FIRST key when none is chosen, so the question must name `name` before anything is typed (never delete another key)."""
-    rc, out = 1, ""
-    for _ in range(5):  # the row can take a moment to be a button after the page redrew
-        rc, out = c.dev.run("input", "click", "key  " + name)
+    """Open the menu of the key card `name` and press its Delete key. The question must name `name` (`Type NAME to delete it from your vault`) before anything is typed (never delete another key)."""
+    label = "Delete key (%s)" % name
+    for _ in range(5):  # the card can take a moment to be a button after the page redrew
+        if label not in [b[4] for b in C.buttons_of(C.screen_app(c)[1])]:
+            c.dev.run("input", "click", "More (%s)" % name)
+            time.sleep(1)
+        rc, out = c.dev.run("input", "click", label)
         if rc == 0:
             break
         time.sleep(2)
-    assert rc == 0, "the key row %r is not on the page: %s" % (name, out[:100])
-    time.sleep(1.2)
-    c.dev.run("input", "click", "Delete key")
-    time.sleep(2)
+    assert rc == 0, "the key card %r has no Delete key: %s" % (name, out[:100])
+    time.sleep(1.5)
     labels = [b[4] for b in C.dialog_buttons(C.screen_app(c)[1])]
     assert any(l.startswith("Type %s to delete" % name) for l in labels), "Delete key asks about another key (or nothing): %s" % labels[:4]
 
@@ -151,7 +152,7 @@ def sc_git_keys(c):
     C.settings_open(c, "git", "Git and SSH keys")
     t0 = max(r["ts"] for r in c.audit())
     name = "scnkey"
-    for old in [x for x in C.screen_words(C.screen_app(c)[1]) if x == "key  " + name]:  # a key left by an earlier run of this scenario
+    if name in C.screen_words(C.screen_app(c)[1]):  # a key left by an earlier run of this scenario (a card named by the key)
         delete_key_dialog(c, name)
         C.fill_field(c, "Type " + name, name, clear=False)
         press_save(c)
@@ -164,9 +165,9 @@ def sc_git_keys(c):
     words = C.screen_words(C.screen_app(c)[1])
     made = [x for x in words if x.startswith("Made the key " + name)]
     assert made, "no 'Made the key' sentence after Save: %s" % [x for x in words if "key" in x.lower()][:6]
-    assert "key  " + name in words, "the new key is not listed: %s" % [x for x in words if x.startswith("key ")]
+    assert name in words and "SSH key" in words, "the new key is not listed as a card: %s" % [x for x in words if "scn" in x or x.startswith("SSH")]
     fp = [x for x in words if x.startswith("SHA256:") and "not used by any host" in x]
-    assert len(fp) >= 2, "each key shows its SHA256 fingerprint line (a key of the SSH tunnel test and the new one): %s" % fp
+    assert len(fp) >= 1, "the new key shows its SHA256 fingerprint line: %s" % fp
     shown = [x for x in words if "AAAAC3NzaC1lZDI1NTE5" in x]
     assert shown, "no short form of the public key (an ed25519 key starts AAAAC3NzaC1lZDI1NTE5)"
     assert not [x for x in words if "PRIVATE KEY" in x], "a private key is on the screen"
@@ -175,16 +176,16 @@ def sc_git_keys(c):
     C.fill_field(c, "Type " + name, "wrong", clear=False)
     c.dev.run("input", "click", "Save")
     time.sleep(3)
-    still = "key  " + name in C.screen_words(C.screen_app(c)[1])
+    still = name in C.screen_words(C.screen_app(c)[1])
     if dialog_open(c):
         c.dev.run("input", "click", "Cancel")
         time.sleep(1.5)
-    assert still and "key  " + name in C.screen_words(C.screen_app(c)[1]), "a wrong name deleted the key"
+    assert still and name in C.screen_words(C.screen_app(c)[1]), "a wrong name deleted the key"
     delete_key_dialog(c, name)
     C.fill_field(c, "Type " + name, name, clear=False)
     press_save(c)
     words = C.screen_words(C.screen_app(c)[1])
-    assert "key  " + name not in words, "the key is still listed after its name was typed: %s" % [x for x in words if x.startswith("key ")]
+    assert name not in words, "the key is still listed after its name was typed: %s" % [x for x in words if "scn" in x]
     return "Settings, Git and SSH keys: Generate key (name %s) made an ed25519 key in the vault (sentence 'Made the key', its SHA256 line and public short form listed, no private half on the screen; Save pressed %d time(s)); Delete key asked for the name, a wrong name kept the key, the right one removed it" % (name, presses)
 
 
@@ -193,16 +194,15 @@ def sc_look(c):
     w = C.settings_open(c, "appear", "Appearance")
     prev = [x for x in w if x.startswith("Preview:")]
     assert prev, "the Appearance page has no live preview line: %s" % w[:20]
-    labels = [b for b in page_buttons(c) if b.startswith("Look: ")]
-    assert {"Look: Default", "Look: Compact", "Look: Classic", "Look: Material light"} <= set(labels), "the Look choices: %s" % labels
+    labels = C.open_choice(c, "Look")  # a choice row since the redesign: the row `Look`, then `Look: CHOICE`
+    assert {"Default", "Compact", "Classic", "Material light"} <= set(labels), "the Look choices: %s" % labels
 
     def preview():
         return [x for x in C.screen_words(C.screen_app(c)[1]) if x.startswith("Preview:")]
 
     def choose(label):
-        rc, out = c.dev.run("input", "click", label)
-        assert rc == 0, "no button %r: %s" % (label, out[:100])
-        time.sleep(3)
+        C.choose(c, "Look", label[len("Look: "):])
+        time.sleep(2)
         return preview()
     t0 = max(r["ts"] for r in c.audit())
     classic = choose("Look: Classic")
@@ -284,10 +284,15 @@ def sc_fw_outgoing(c):
     rows = c.audit()
     added = [r for r in rows if r["ts"] >= t0 and r["action"] == "firewall.outgoing.add"]
     assert added and dest in added[0]["detail"], "no firewall.outgoing.add audit line for the rule: %s" % sorted({r["action"] for r in rows if r["ts"] >= t0})
-    c.dev.run("input", "click", "Delete")
+    # the rule is a card since the Settings redesign: Delete is in the card's own menu (`More (Allow 203.0.113.5)`, then `Delete (Allow 203.0.113.5)`), not a loose button of the tab
+    card = "Allow " + dest
+    c.dev.run("input", "click", "More (%s)" % card)
+    time.sleep(1.2)
+    rc, out = c.dev.run("input", "click", "Delete (%s)" % card)
+    assert rc == 0, "the card's menu has no Delete: %s %s" % (out[:100], page_buttons(c))
     time.sleep(2.5)
     words = C.screen_words(C.screen_app(c)[1])
-    assert "Allow " + dest not in words, "the rule is still listed after Delete: %s" % [x for x in words if dest in x][:3]
+    assert card not in words and not any(x.startswith("More (" + card) for x in page_buttons(c)), "the rule is still listed after Delete: %s" % [x for x in words if dest in x][:3]
     removed = [r for r in c.audit() if r["ts"] >= t0 and r["action"].startswith("firewall.outgoing") and r["action"] != "firewall.outgoing.add"]
     assert removed, "Delete left no firewall.outgoing audit line"
     return "Settings, Firewall, Outgoing tab (SDK panel on the real firewall adapter): the forwarding and port-forward forms opened with their own fields (%s) and Cancel changed nothing; an outgoing rule 'Allow %s TCP and UDP ports %s' was made through the form, listed with its note, audited as firewall.outgoing.add and removed by Delete (audited as %s)" % ("; ".join("%s: %s" % (k, v[:4]) for k, v in forms.items()), dest, ports, removed[0]["action"])

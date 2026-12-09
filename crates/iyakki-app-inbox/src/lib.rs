@@ -201,6 +201,9 @@ pub struct InboxApp {
     detail: Option<(PendingApproval, Dialog)>,
     /// A question about the person's browser, with the dialog that asks it.
     question: Option<(ConsentRequest, Dialog)>,
+    /// F-SDK-811b: the cards after their answer, drawn until their exit is over; `now` is the host clock of the last event or frame.
+    fading: Vec<Dialog>,
+    now: u64,
     /// The small pictures of the notes that have one, read once (`None`: it could not be read).
     thumbs: std::collections::HashMap<String, Option<Image>>,
     tabs: TabStrip,
@@ -260,6 +263,8 @@ impl InboxApp {
             confirm: None,
             detail: None,
             question: None,
+            fading: Vec::new(),
+            now: 0,
             thumbs: std::collections::HashMap::new(),
             tabs: TabStrip::tabs(A_TABS, &labels),
             scroll: ScrollArea::new(A_SCROLL),
@@ -808,6 +813,12 @@ impl InboxApp {
         self.reload();
     }
 
+    fn drop_question(&mut self) {
+        if let Some((_, d)) = self.question.take() {
+            self.fade(d);
+        }
+    }
+
     fn question_event(&mut self, ev: &UiEvent) {
         let r = match (ev, self.question.as_mut().map(|c| &mut c.1)) {
             (UiEvent::Action(a), Some(d)) if d.owns(*a) => d.action(*a),
@@ -828,12 +839,12 @@ impl InboxApp {
         match r {
             DialogEvent::Button(i) => {
                 if let Some(c) = req.choices.get(i) {
-                    self.question = None;
+                    self.drop_question();
                     self.answer_question(&req, c.answer);
                 }
             }
             DialogEvent::Cancel | DialogEvent::Answer(_) => {
-                self.question = None;
+                self.drop_question();
                 if let Some(ans) = no_answer(&req) {
                     self.answer_question(&req, ans);
                 }
@@ -862,8 +873,23 @@ impl InboxApp {
         self.confirm = Some((what, Dialog::ask(A_CONFIRM, title, &text, label, true)));
     }
 
+    /// An answered card starts its exit and is kept until `view` finds it closed.
+    fn fade(&mut self, d: Dialog) {
+        // no running clock (0): no transition, the card is dropped at once
+        if self.now > 0 {
+            d.dismiss(self.now);
+            self.fading.push(d);
+        }
+    }
+
+    fn drop_confirm(&mut self) -> Option<Confirmed> {
+        let (what, d) = self.confirm.take()?;
+        self.fade(d);
+        Some(what)
+    }
+
     pub fn run_confirmed(&mut self) {
-        let Some((what, _)) = self.confirm.take() else { return };
+        let Some(what) = self.drop_confirm() else { return };
         let r = match &what {
             Confirmed::Note(id) => {
                 let t = self.notes.iter().find(|n| &n.id == id).map(|n| n.title.clone()).unwrap_or_default();
@@ -956,7 +982,7 @@ impl InboxApp {
         match ev {
             UiEvent::Key(UiKey::Char('y')) | UiEvent::Key(UiKey::Enter) => return self.run_confirmed(),
             UiEvent::Key(UiKey::Char('n')) => {
-                self.confirm = None;
+                self.drop_confirm();
                 return;
             }
             _ => {}
@@ -973,7 +999,9 @@ impl InboxApp {
         };
         match r {
             DialogEvent::Answer(id) if id == "confirm" => self.run_confirmed(),
-            DialogEvent::Answer(_) | DialogEvent::Cancel => self.confirm = None,
+            DialogEvent::Answer(_) | DialogEvent::Cancel => {
+                self.drop_confirm();
+            }
             _ => {}
         }
     }
@@ -993,7 +1021,9 @@ impl InboxApp {
             _ => DialogEvent::None,
         };
         if !matches!(r, DialogEvent::None) {
-            self.detail = None;
+            if let Some((_, d)) = self.detail.take() {
+                self.fade(d);
+            }
         }
     }
 
@@ -1606,6 +1636,7 @@ impl UiApp for InboxApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         if !self.loaded && matches!(ev, UiEvent::Tick) {
             self.load();
             // the first reading is this one: the heartbeat does not read again
@@ -1755,6 +1786,14 @@ impl UiApp for InboxApp {
         if let Some((_, d)) = &self.question {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now = cx.now_ms;
+        self.fading.retain(|d| {
+            d.run(cx.now_ms);
+            !d.is_closed(&m)
+        });
+        for d in &self.fading {
+            d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
         }
     }
 }

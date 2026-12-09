@@ -744,7 +744,7 @@ pub(super) fn job_item(id: &str, to: &Arc<Hub>, cpu_m: u32) -> WorkSpec {
     let mut s = pinned(id, to);
     s.kind = WorkKind::Job;
     s.title = "Quick tests".into();
-    s.job = Some(JobParams { kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into(), "test".into()], cpu_m, mem_mb: 2048, gpu: false, timeout_s: 600, source: "release/alpha.14".into() });
+    s.job = Some(JobParams { kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into(), "test".into()], cpu_m, mem_mb: 2048, gpu: false, timeout_s: 600, source: "release/alpha.14".into() , source_sha256: String::new() });
     s
 }
 
@@ -1277,4 +1277,34 @@ fn what_a_command_prints_is_bounded_and_a_secret_in_it_is_never_sent_or_logged()
     assert_eq!(s.state, ItemState::Succeeded);
     assert!(!s.result.unwrap().summary.contains("abcdefghijklmnop"));
     assert!(!r.lines.lock().unwrap().iter().any(|l| l.contains("abcdefghijklmnop")));
+}
+
+// F-FLEET-28: what the Fleet page says about the commands a host runs for others and about the advice it was given
+#[test]
+fn the_page_lists_the_commands_a_host_may_be_asked_for_with_its_own_list_and_the_shell_switch_apart() {
+    let r = rig("pagecmd");
+    let none = r.h2.work_panel(&|i| i.to_string());
+    assert!(none.commands.is_empty() && !none.shell_lines, "a computer that takes no work has no list to show");
+    let p = r.h1.work_panel(&|i| i.to_string());
+    let names: Vec<&str> = p.commands.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, vec!["build", "collect_logs", "git_fetch", "layer_versions", "run_tests"], "shell is never a name on the list");
+    assert!(p.commands.iter().all(|c| !c.on), "nothing is on until the person says so");
+    r.h1.work_policy_set("run_tests", true).unwrap();
+    r.h1.work_shell_scope(true).unwrap();
+    let p = r.h1.work_panel(&|i| i.to_string());
+    assert!(p.commands.iter().find(|c| c.name == "run_tests").unwrap().on && p.shell_lines);
+    assert!(!p.commands.iter().find(|c| c.name == "build").unwrap().on);
+}
+
+#[test]
+fn the_advice_a_host_was_given_is_on_its_page_with_the_item_it_is_about() {
+    let r = rig("pageadv");
+    running(&r, "w1");
+    assert!(r.h1.work_panel(&|i| i.to_string()).advice.is_empty());
+    r.master.work_suggest("w1", "try the smaller test set first").unwrap();
+    r.c1.store(10, Ordering::SeqCst);
+    r.h1.work_host_tick().unwrap();
+    let a = r.h1.work_panel(&|i| i.to_string()).advice;
+    assert_eq!(a.len(), 1);
+    assert_eq!((a[0].work.as_str(), a[0].text.as_str()), ("w1", "try the smaller test set first"));
 }

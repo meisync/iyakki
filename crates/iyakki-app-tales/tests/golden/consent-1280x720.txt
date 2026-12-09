@@ -21,6 +21,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 260 button Behind%20the%20dialog
 rrect 445 273.15 390 173.7 10 0c0e13ff
+outline 445 273.15 390 173.7 10 1 3a3f4eff
 text 457 285.15 20 eaedf4ff bold Send%20this%20story%20to%20another
 text 457 312.15 20 eaedf4ff bold machine%3F
 clip 457 345.15 366 56.699997

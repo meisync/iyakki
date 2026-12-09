@@ -887,6 +887,6 @@ pub fn lines(r: &Report) -> Vec<String> {
     out
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 #[path = "touchdiag_tests.rs"]
 mod tests;

@@ -30,11 +30,22 @@ fn the_handoff_files_keep_the_provider_private_read_only_and_limited_to_the_two_
     // the hand-over names one app, grants read for that one file, never writes, and never starts a tunnel
     assert!(main.contains("view.setPackage(pkg)") && main.contains("FLAG_GRANT_READ_URI_PERMISSION") && !main.contains("FLAG_GRANT_WRITE_URI_PERMISSION"));
     assert!(main.contains("Arrays.asList(OPENVPN_APPS).contains(pkg)") && main.contains("name.matches(ProfileProvider.NAME)"), "only the two apps and a plain name");
-    assert!(!main.contains("VpnService") && !main.contains("prepare(") , "the app never starts a tunnel");
+    // The app has its own WireGuard tunnel since F-MOB-19 (owner 2026-12-07), so "no VpnService anywhere" no longer holds. What stays true: the
+    // OpenVPN hand-over (the two functions below) never starts or prepares any tunnel, and the app's own tunnel goes only through Android's
+    // one-time VPN dialog (VpnService.prepare) and its own service, never through another app's.
+    for (name, from, to) in [("handToOpenvpn", "public void handToOpenvpn(", "public void exportFile("), ("handOver", "private String handOver(", "private String reasonFor(")] {
+        let body = main.split(from).nth(1).and_then(|r| r.split(to).next()).unwrap_or_else(|| panic!("{name} is in MainActivity"));
+        assert!(!body.contains("VpnService") && !body.contains("prepare(") && !body.contains("WgVpnService"), "the OpenVPN hand-over ({name}) never starts a tunnel");
+    }
+    assert!(main.contains("android.net.VpnService.prepare(MainActivity.this)"), "the system's own VPN question is asked before the app's tunnel starts");
+    assert!(!main.contains("net.openvpn.openvpn.") && !main.contains("de.blinkt.openvpn.api"), "no call into the other apps' tunnel control");
     // the file is in the private cache and goes at every start and when the profile is removed
     assert!(main.contains("new java.io.File(getCacheDir(), ProfileProvider.FOLDER)"));
     assert!(main.contains("ProfileProvider.clear(getCacheDir());\n        root = new FrameLayout(this);"), "removed at every start");
     assert!(main.contains("public void clearHandoff()") && app.contains("shell.clearHandoff()"), "removed with the profile");
     // the page offers it only for an OpenVPN profile and only when an OpenVPN app is installed
-    assert!(app.contains("v.ending !== 'ovpn'") && app.contains("shell.openvpnApps()") && app.contains("shell.handToOpenvpn(pkg, 'iyakki-home.ovpn', kept)"));
+    // (the VPN screen was reworked into profile rows: the buttons exist only for an `openvpn` profile, one per installed OpenVPN app, and the
+    // profile text goes to the shell only after a check that the profile is an `openvpn` one)
+    assert!(app.contains("if (r.type === 'openvpn') {") && app.contains("shell.openvpnApps().split('\\n')") && app.contains("handToOpenvpn(r.id, pkg)"));
+    assert!(app.contains("p.type !== 'openvpn'") && app.contains("shell.handToOpenvpn(pkg, 'iyakki-home.ovpn', p.text)"));
 }

@@ -884,6 +884,14 @@ Linux window: a soft green.
 pub const LINUXWIN: Color = [120, 200, 150, 255]
 ```
 
+### const `MACHINES`
+
+Machines: a warm coral (its header looked like Settings' blue before: `design_tests::each_apps_header_carries_its_own_accent`).
+
+```rust
+pub const MACHINES: Color = [240, 130, 100, 255]
+```
+
 ### const `PAPER_LIGHT`
 
 What text drawn straight on a light wallpaper is judged against (a representative colour of the light wallpapers).

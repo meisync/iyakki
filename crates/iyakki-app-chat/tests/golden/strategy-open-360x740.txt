@@ -1,0 +1,71 @@
+iyakki-display-list 3 360 740
+grad 0 0 360 740 fcfdf6ff f1f5eaff
+rrect 10 10.625 18.75 18.75 8 2e6b1eff
+line 14.125 20.375 17.875 24.125 0.5 ffffffff
+line 17.875 24.125 24.625 16.25 0.5 ffffffff
+text 32.75 12.5 15 1a1c18ff regular Agent
+hit 8 8 76.25 24 28 button Agent
+text 8 38 20 1a1c18ff bold New%20chat
+rrect 8 69 63.3 24 12 d7e8cdff
+text 22.25 73.5 15 1a1c18ff bold File
+hit 8 69 63.3 24 14 button File
+rrect 75.3 69 115.5 24 12 d7e8cdff
+text 89.55 73.5 15 1a1c18ff bold Tools%3A%20all
+hit 75.3 69 115.5 24 16 button Tools%3A%20all
+rrect 194.8 69 89.399994 24 12 d7e8cdff
+text 209.05 73.5 15 1a1c18ff bold Earlier
+hit 194.8 69 89.399994 24 11 button Earlier
+rrect 8 97 98.1 24 12 2e6b1eff
+text 22.25 101.5 15 ffffffff bold New%20chat
+hit 8 97 98.1 24 10 button New%20chat
+rrect 110.1 97 124.2 24 12 e0e4d8ff
+text 124.35 101.5 15 596053ff bold Delete%20chat
+hit 110.1 97 124.2 24 24 button Delete%20chat
+rrect 16 646 258.7 48 8 e3e8dbff
+rect 24 692 242.70001 2 2e6b1eff
+text 26 662.5 15 596053ff regular Ask%20the%20assistant
+rect 26 662.5 1 18 2e6b1eff
+hit 16 646 258.7 48 200 field Ask%20the%20assistant
+rrect 246.70001 650 24 24 12 d7e8cdff
+path - 1a1c18ff 1.5 M254.30002:655;L263.1:655;Q264.7:655:264.7:656.6;L264.7:668.4;Q264.7:670:263.1:670;L254.30002:670;Q252.70001:670:252.70001:668.4;L252.70001:656.6;Q252.70001:655:254.30002:655;Z
+path - 1a1c18ff 1.5 M257.1:653.6;L260.30002:653.6;Q261.1:653.6:261.1:654.4;L261.1:655.2;Q261.1:656:260.30002:656;L257.1:656;Q256.30002:656:256.30002:655.2;L256.30002:654.4;Q256.30002:653.6:257.1:653.6;Z
+path - 1a1c18ff 1.5 M255.1:661;L262.30002:661
+path - 1a1c18ff 1.5 M255.1:664;L262.30002:664
+path - 1a1c18ff 1.5 M255.1:667;L259.7:667
+hit 246.70001 650 24 24 13 button Paste
+rrect 280.7 670 63.299988 24 12 2e6b1eff
+text 294.95 674.5 15 ffffffff bold Send
+hit 280.7 670 63.299988 24 201 button Send
+rrect 16 618 150.29999 24 12 d7e8cdff
+text 30.249996 622.5 15 1a1c18ff bold Model%3A%20default
+hit 16 618 150.29999 24 205 button Model%3A%20default
+rrect 170.29999 618 141.6 24 12 d7e8cdff
+text 184.54999 622.5 15 1a1c18ff bold Role%3A%20default
+hit 170.29999 618 141.6 24 206 button Role%3A%20default
+text 16 595.8 12 44483dff regular Idle
+clip 16 135 328 456.8
+text 16 135 14 596053ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a
+text 16 153.9 14 596053ff regular task%20in%20this%20app.
+endclip
+text 8 714 12 44483dff regular Strategy
+rrect 66.8 708 165 24 8 e3e8dbff
+rect 74.8 730 149 2 2e6b1eff
+text 76.8 712.5 15 1a1c18ff regular Manual
+line 209.8 723 215.8 717 1 44483dff
+line 215.8 717 221.8 723 1 44483dff
+hit 66.8 708 165 24 8000 button Strategy
+hit 0 0 360 740 8001 button Behind%20the%20dialog
+shadow 66.8 588 165 116 16 6 0000005a
+rrect 66.8 588 165 116 12 e7ecdfff
+rrect 74.8 596 149 24 8 d7e8cdff
+rrect 74.8 596 149 24 8 1a1c181e
+outline 74.8 596 149 24 8 2 2e6b1eff
+text 105.3 600.5 15 1a1c18ff regular Manual
+hit 74.8 596 149 24 8016 item Manual
+rrect 74.8 624 149 24 8 eef2e6ff
+text 105.3 628.5 15 1a1c18ff regular Auto
+hit 74.8 624 149 24 8017 item Auto
+rrect 74.8 652 149 24 8 eef2e6ff
+text 105.3 656.5 15 1a1c18ff regular Auto%20%28kept%29
+hit 74.8 652 149 24 8018 item Auto%20%28kept%29
+text 74.8 682 12 596053ff regular 3%20of%203%20%C2%B7%201%20chosen

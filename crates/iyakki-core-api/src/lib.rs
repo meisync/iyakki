@@ -7,6 +7,7 @@
 pub mod appcaps;
 pub mod appactions;
 pub mod openaddr;
+pub mod pqsec;
 pub mod apptools;
 pub mod appevents;
 pub mod assistant;
@@ -25,12 +26,16 @@ pub mod contract;
 pub mod hostdevices;
 pub mod uicore;
 pub mod devices;
+pub mod devtrust;
 #[cfg(feature = "native")]
 pub mod diskmodel;
 pub mod files;
 pub mod clouddrive;
 pub mod hostdoor;
 pub mod hostdoor_engine;
+pub mod hostdoor_line;
+#[cfg(test)]
+mod hostdoor_line_tests;
 #[cfg(test)]
 mod hostdoor_tests;
 #[cfg(test)]
@@ -157,6 +162,7 @@ pub use cameras::{Cameras, NoCameras};
 pub use appevents::{AppEvents, NoAppEvents};
 pub use appactions::{AppActions, NoAppActions};
 pub use openaddr::{AddressCard, NoOpenAddress, OpenAddress};
+pub use pqsec::{FakePq, NoPq, PqEndpoint, PqSecurity};
 pub use apptools::{AppTools, NoAppTools, OfferedTools, ProgramTool, ToolBroker, ToolCall};
 pub use media::{Media, NoMedia};
 pub use uicore::UiSocket;

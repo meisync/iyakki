@@ -196,6 +196,9 @@ pub(crate) struct Editor {
     focus: Focus,
     form: Option<(ModalForm, FormFor)>,
     dialog: Option<(Dialog, Ask)>,
+    /// F-SDK-811b: the answered card, drawn until its exit is over; `now_ms` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now_ms: u64,
     error: String,
     notice: String,
     route: ScrollRoute,
@@ -238,7 +241,7 @@ impl Editor {
         let mut kinds = port.kinds().unwrap_or_default();
         kinds.truncate(MAX_KINDS);
         let (steps, props) = lists();
-        let mut e = Editor { flow: flow.into(), saved: draft.clone(), draft, undo: Vec::new(), redo: Vec::new(), kinds, mode: Mode::Steps, graph: GraphView::new(GRAPH_BASE), text: text_list(), clip: None, notes: Vec::new(), steps, props, props_for: String::new(), focus: Focus::Steps, form: None, dialog: None, error: String::new(), notice: String::new(), route: ScrollRoute::new() };
+        let mut e = Editor { flow: flow.into(), saved: draft.clone(), draft, undo: Vec::new(), redo: Vec::new(), kinds, mode: Mode::Steps, graph: GraphView::new(GRAPH_BASE), text: text_list(), clip: None, notes: Vec::new(), steps, props, props_for: String::new(), focus: Focus::Steps, form: None, dialog: None, fading: None, now_ms: 0, error: String::new(), notice: String::new(), route: ScrollRoute::new() };
         // F-SDK-3020 (2026-12-02): the chosen box shows a handle that can be dragged onto another box to join them. To remove: delete this line.
         e.graph.joinable(true);
         e.sync();
@@ -1003,7 +1006,12 @@ impl Editor {
             DialogEvent::Answer(a) => a == "confirm",
             _ => false,
         };
-        let Some((_, what)) = self.dialog.take() else { return Out::Stay };
+        let Some((d, what)) = self.dialog.take() else { return Out::Stay };
+        // a host with no running clock (0) has no exit to show: the card is dropped at once
+        if self.now_ms > 0 {
+            d.dismiss(self.now_ms);
+            self.fading = Some(d);
+        }
         if !sure {
             return Out::Stay;
         }
@@ -1197,6 +1205,7 @@ impl Editor {
     }
 
     pub(crate) fn event(&mut self, ev: &UiEvent, cx: &UiCx, port: &mut dyn FlowsPort) -> Out {
+        self.now_ms = cx.now_ms;
         self.route.track(ev, cx.hover.at);
         if self.dialog.is_some() {
             return self.dialog_event(ev, port);
@@ -1393,6 +1402,15 @@ impl Editor {
         if let Some((d, _)) = &self.dialog {
             d.run(cx.now_ms);
             d.draw(c, th, m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now_ms = cx.now_ms;
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, th, m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

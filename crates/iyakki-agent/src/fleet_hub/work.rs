@@ -77,7 +77,7 @@ pub type JobHandler = Arc<dyn Fn(&str, &str, &str, &Value) -> Result<Value, Stri
 pub type ContextHandler = Arc<dyn Fn(&str, &str, &str, &Value) -> Result<String, String> + Send + Sync>;
 
 /// The SHA-256 of a file, read in pieces (a bundle may be hundreds of MB).
-fn sha_file(path: &Path) -> Result<String, String> {
+pub(super) fn sha_file(path: &Path) -> Result<String, String> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
     let mut f = std::fs::File::open(path).map_err(|e| format!("the bundle could not be read: {e}"))?;
@@ -93,7 +93,7 @@ fn sha_file(path: &Path) -> Result<String, String> {
     Ok(hex(&h.finalize()))
 }
 
-fn hexish(s: &str, len: &[usize]) -> bool {
+pub(super) fn hexish(s: &str, len: &[usize]) -> bool {
     len.contains(&s.len()) && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 

@@ -208,8 +208,8 @@ mod tests {
         assert_eq!(v.prompts().len(), 1);
         assert!(v.take_events().iter().any(|e| matches!(e, BrowserEvent::Prompt(p) if p.text == "Save f.zip?")));
         let l = draw(&mut v);
-        assert!(l.a11y().iter().any(|n| n.name == "Allow") && l.a11y().iter().any(|n| n.name == "Deny"), "the bar has both answers");
-        let deny = l.ops.iter().find_map(|o| if let iyakki_ui_sdk::list::Op::Hit(_, h) = o { (h.name == "Deny").then_some(h.action) } else { None }).unwrap();
+        assert!(l.a11y().iter().any(|n| n.name == "Save") && l.a11y().iter().any(|n| n.name == "Not now"), "the card of a file has both answers");
+        let deny = l.ops.iter().find_map(|o| if let iyakki_ui_sdk::list::Op::Hit(_, h) = o { (h.name == "Not now").then_some(h.action) } else { None }).unwrap();
         v.event(&UiEvent::Action(deny));
         assert_eq!(core.browser_fake().answers(), vec![("Save f.zip?".to_string(), false)]);
         assert!(v.prompts().is_empty());

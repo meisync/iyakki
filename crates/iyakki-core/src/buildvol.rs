@@ -6,7 +6,6 @@
 //! argument list fixed (no shell, nothing from a caller but a size in GiB inside the bounds of the crate). [`install`] hands the core's handle to the crate
 //! at start. Listed in BOUNDARY.md.
 
-#[cfg(target_os = "linux")]
 use std::path::Path;
 
 pub use iyakki_buildvol::*;

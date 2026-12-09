@@ -234,6 +234,8 @@ pub(crate) const RULES: &[Rule] = &[
     rule("CoreAppActions", "request_tool", Some(0), &[]),
     rule("CoreAppActions", "pending", Some(0), &[]),
     rule("CoreAppActions", "take", Some(0), &[]),
+    rule("CorePqSecurity", "status", Some(0), &[]),
+    rule("CorePqSecurity", "set", Some(0), &[]),
     rule("CoreOpenAddress", "ask", Some(0), &[]),
     rule("CoreOpenAddress", "answer", Some(0), &[]),
     rule("CoreAppTools", "publish", Some(0), &[]),

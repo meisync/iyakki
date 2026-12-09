@@ -727,6 +727,12 @@ impl ModalForm {
         self.as_dialog().draw(c, th, m, area);
     }
 
+    /// F-SDK-811b: [`ModalForm::draw`] for a form that has been answered and is only finishing its exit (`dismiss`, until `is_closed`): it looks the same but
+    /// registers no scrim and no buttons, so a tap meant for the page under it is not swallowed while it fades.
+    pub fn draw_closing(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect) {
+        self.as_dialog().draw_closing(c, th, m, area);
+    }
+
     /// The dialog this form is drawn as. The scroll state is the form's own, so a form drawn again each frame keeps its place.
     fn as_dialog(&self) -> Dialog {
         let footer = Footer::Custom(vec![FooterButton::new("Cancel", "cancel", FooterRole::Secondary).with_key_hint("Esc"), FooterButton::new(&self.submit, "save", FooterRole::Primary)]);

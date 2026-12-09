@@ -83,6 +83,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 400 button Behind%20the%20dialog
 rrect 120 24.949997 560 430.1 10 0c0e13ff
+outline 120 24.949997 560 430.1 10 1 3a3f4eff
 text 132 36.949997 20 eaedf4ff bold Picture%20options
 clip 132 69.95 536 340.1
 text 132 69.95 13 acb2c2ff regular The%20size%20and%20the%20steps%20are%20asked%20for%20only%20when%20the%20model%20takes%20them.%20An

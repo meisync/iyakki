@@ -1264,6 +1264,38 @@ pub fn clipboard_get(user: &str) -> (u64, String) {
     slots.get(user).map_or((0, String::new()), |s| (s.1, s.0.clone()))
 }
 
+/// The most a picture slot holds (the LAB sends at most this much to a vision model).
+pub const CLIPBOARD_IMAGE_MAX: usize = 4 * 1024 * 1024;
+
+/// One picture slot per person (F-SDK-9402a), in the service's memory only: the picture the page read on the person's own paste.
+fn clipboard_images() -> &'static std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>> {
+    static C: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>> = std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// Is this a PNG or a JPEG (by its first bytes)? Nothing else is kept as a picture.
+fn is_picture(b: &[u8]) -> bool {
+    b.starts_with(&[0x89, b'P', b'N', b'G']) || b.starts_with(&[0xff, 0xd8, 0xff])
+}
+
+/// Put a picture in the person's own slot: false when it is not a PNG or JPEG, is over 4 MiB, or the table is full. A refusal leaves the slot as it was.
+pub fn clipboard_image_put(user: &str, bytes: &[u8]) -> bool {
+    if bytes.len() > CLIPBOARD_IMAGE_MAX || !is_picture(bytes) {
+        return false;
+    }
+    let mut slots = clipboard_images().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if slots.len() >= 1000 && !slots.contains_key(user) {
+        return false;
+    }
+    slots.insert(user.to_string(), bytes.to_vec());
+    true
+}
+
+/// The picture in the person's own slot (a copy), if any.
+pub fn clipboard_image_get(user: &str) -> Option<Vec<u8>> {
+    clipboard_images().lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(user).cloned()
+}
+
 impl TileBackend {
     /// The SDK tiles' domains (`tiledomain.rs`): the person's one open copy of the domain answers; a machine that does not serve it refuses in words. The audit line of
     /// the call names the domain and the method, never an argument.
@@ -1580,6 +1612,20 @@ fn events(c: &Ctx) -> Out {
             }
         }
         _ => return Err(Fail::new(400, "invalid_input", "\"clipboard_in\" is text")),
+    }
+    // a picture the page read on the person's own paste (F-SDK-9402a): base64 of a PNG or JPEG, at most 4 MiB, in the person's own picture slot
+    match body.get("clipboard_image_in") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(t)) => {
+            let bytes = crate::models::b64_decode(t).ok_or_else(|| Fail::new(400, "invalid_input", "\"clipboard_image_in\" is a picture in base64"))?;
+            if bytes.len() > CLIPBOARD_IMAGE_MAX {
+                return Err(Fail::new(413, "too_large", "the picture slot holds 4 MiB"));
+            }
+            if !clipboard_image_put(&p.user, &bytes) {
+                return Err(Fail::new(400, "invalid_input", "\"clipboard_image_in\" is a PNG or a JPEG"));
+            }
+        }
+        _ => return Err(Fail::new(400, "invalid_input", "\"clipboard_image_in\" is a picture in base64")),
     }
     let clip_before = clipboard_get(&p.user).0;
     let dir = c.data_dir();

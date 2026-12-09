@@ -39,6 +39,8 @@ pub struct RunRequest {
     pub no_tools: bool,
     /// What the workspace set aside for Hands-off (F-IDE-39), already limited to a trusted dev computer by the core; `None`: Hands-off acts as Auto.
     pub hands_off: Option<iyakki_shared::toolpolicy::HandsOffScope>,
+    /// The workspace is mapped to its toolbox container (D-TOOLBOX-MAP-1).
+    pub boxes: iyakki_shared::toolpolicy::HandsOffBoxes,
     /// KI-3938: the private config folder of this run when Claude Code's login lives in the person's vault. It is the program's `CLAUDE_CONFIG_DIR`;
     /// when the run ends (or this request is dropped on any path) a refreshed credential goes back to the vault and the folder is removed.
     pub claude_folder: Option<iyakki_extagentx::vaultlogin::RunFolder>,
@@ -139,9 +141,11 @@ fn drive(req: RunRequest, etx: Sender<RunEvent>, drx: std::sync::mpsc::Receiver<
     gate.allow_auto = req.allow_auto;
     // Hands-off (F-IDE-39): the scope the workspace set aside; the timeline says what it covers when the mode is on at the start of the run
     gate.hands_off = req.hands_off.clone();
+    gate.boxes = req.boxes.clone();
     if let (Some(live), Some(scope)) = (&req.limits.live, &req.hands_off) {
-        if live.hands_off() && req.allow_auto {
+        if live.hands_off() {
             emit(RunEvent::Note { text: crate::devmode::handsoff::cover_note(scope) });
+            emit(RunEvent::Note { text: crate::devmode::handsoff::boxes_note(&req.boxes) });
         }
     }
     gate.auto_refused_said = AtomicBool::new(req.limits.auto_now() && !req.allow_auto);

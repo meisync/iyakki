@@ -350,3 +350,26 @@ fn an_sdk_app_that_wants_keyboard_gets_the_keyboard_button_and_the_keyboard_afte
     sh.show_app_for_test(Box::new(Typing(false)), PApp::Sample);
     assert!(!has(&mut sh, &mut g, "key q"), "the field lost the focus: the keyboard goes");
 }
+
+#[test]
+fn developer_state_reports_the_focus_of_an_sdk_app_that_wants_the_keyboard() {
+    use iyakki_agent::devmode::state;
+    // KI-5600: the Settings search box takes text but the dump said "focused: (nothing)"
+    let (mut sh, _) = shell_with_users("osk-sdk-devstate");
+    login(&mut sh, "root", "rootpass12");
+    let mut g = Gfx::new(1280, 720);
+    let dir = sh.env.data_dir().to_path_buf();
+    sh.show_app_for_test(Box::new(Typing(false)), PApp::Sample);
+    sh.render(&mut g); // the heartbeat: the shell is alive
+    let _ = state::fetch(&dir, 0); // a computer asks
+    sh.render(&mut g);
+    let snap = state::fetch(&dir, 500).expect("a frame");
+    assert!(snap.focused.is_empty(), "no field wants typing: nothing is focused, got {:?}", snap.focused);
+    sh.show_app_for_test(Box::new(Typing(true)), PApp::Sample);
+    sh.render(&mut g);
+    let _ = state::fetch(&dir, 0);
+    sh.render(&mut g);
+    let snap = state::fetch(&dir, 500).expect("a frame");
+    assert_eq!(snap.focused, "a text field", "the app says a field wants typing");
+    assert!(!snap.focused_secret);
+}

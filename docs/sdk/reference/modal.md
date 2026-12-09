@@ -204,6 +204,7 @@ Methods:
 - `pub fn with_footer(action_base: u32, title: &str, footer: Footer) -> Dialog`: A dialog of three regions with the buttons of a footer preset (see the type's text). Fill the body with `text`, `rich`, `form`, `list`, `choices` or `custom`; the header with `subtitle`, `icon` and `closable`; choose the width with `size`. A tap on the scrim cancels unless the dialog is [`Dialog::modal_strict`].
 - `pub fn alert(action_base: u32, icon: &str, title: &str, text: &str) -> Dialog`: A message with one OK and an icon above the headline (an alert). The icon is a name of [`crate::icons`]; Enter and Esc both answer `ok`.
 - `pub fn ask(action_base: u32, title: &str, text: &str, confirm_label: &str, danger: bool) -> Dialog`: A question with Cancel on the left of the confirm button. Answers `cancel` or `confirm`. With `danger` the confirm button is destructive (the error colour) and the keyboard starts on Cancel.
+- `pub fn ask_labeled(action_base: u32, title: &str, text: &str, cancel_label: &str, confirm_label: &str, danger: bool) -> Dialog`: [`Dialog::ask`] with the words of the left button chosen too ("Keep it off"). Same answers (`cancel`, `confirm`).
 - `pub fn choose(action_base: u32, title: &str, items: &[&str]) -> Dialog`: A simple list-choice dialog: a row for each item, and a Cancel. A tap on a row answers `choice:N` (see [`Dialog::choice_of`]); the keyboard starts in the list (Up and Down move, Enter chooses, Tab goes to Cancel).
 - `pub fn choice_of(answer: &str) -> Option<usize>`: The row an answer `choice:N` names.
 - `pub fn actions(&self) -> u32`: How many action numbers a dialog with this body uses from its base: [`ACTIONS`] and the form's own when it has one.
@@ -255,6 +256,7 @@ Methods:
 - `pub fn text_in(&mut self, t: &str)`: Text typed or pasted: it goes into the field of a form body that has the keyboard (nothing else takes text).
 - `pub fn key_mod(&mut self, k: UiKey, shift: bool) -> DialogEvent`
 - `pub fn draw(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`: Draw the scrim over the whole `area` and the panel in the middle of it.
+- `pub fn draw_closing(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`: F-SDK-811b: [`Dialog::draw`] for a card that has been answered and is only finishing its exit (`dismiss`, until `is_closed`): it looks the same but registers no scrim and no buttons, so a tap meant for the page under it is not swallowed while it fades.
 
 ### fn `scrim`
 
@@ -636,6 +638,7 @@ Methods:
 - `pub fn key_mod(&mut self, k: UiKey, shift: bool) -> FormEvent`
 - `pub fn with_base(mut self, base: u32) -> ModalForm`: Move the action numbers of the form: a form body of a dialog sits behind the dialog's own numbers.
 - `pub fn draw(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`: Draw the form as a Material dialog (the one of [`crate::modal::Dialog`]) over the whole `area`: the scrim of the skin, the raised surface, the title as the headline and the note under it, the fields in a body that scrolls, the error line, and Cancel (a text button) at the left of the main button (filled). The action numbers are the form's own (`base + 1` Cancel, `base + 2` the main button, the fields behind them), so [`ModalForm::action`] answers every tap; the keyboard stays in the fields (no ring on the buttons).
+- `pub fn draw_closing(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`: F-SDK-811b: [`ModalForm::draw`] for a form that has been answered and is only finishing its exit (`dismiss`, until `is_closed`): it looks the same but registers no scrim and no buttons, so a tap meant for the page under it is not swallowed while it fades.
 - `pub fn tick(&self, now_ms: u64)`: F-SDK-811: the host's clock (`UiCx::now_ms`) for the entry transition of this form's dialog: call it in `view` each frame while the form is open. 0 is no clock (the form is drawn whole). See [`crate::modal::DialogMemory::tick`].
 - `pub fn run(&self, now_ms: u64)`: The same as [`ModalForm::tick`], under the name [`crate::modal::Dialog::run`] has: call it in `view` with `UiCx::now_ms` before drawing the form.
 - `pub fn dismiss(&self, now_ms: u64)`: F-SDK-811: begin the exit; keep drawing the form until [`ModalForm::is_closed`].

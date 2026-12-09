@@ -262,3 +262,5 @@ check it against; PCM stays the only coding (about 190 KB/s a client).
 * The session endpoint with `hello`, one picture stream and input, tested against the fake core with a socket pair.
 * The engine in picture mode in a browser, behind the experimental setting, with the one-time link and the device enrolment.
 * Not in alpha.3: display-list mode, the phone app, the screen as a client.
+
+**Capability word `picture.copy` (2026-12-07, additive).** The picture stream may carry tile type 5 (copy a rectangle of the picture the client holds) and tiles cut to changed rows; offered by the wasm engine and every instance, agreed only when both offer it. Measured in docs/development/CLIENT-RENDER-MEASURE-2026-12-07.md; wire in docs/REMOTE-PROTOCOL.md.

@@ -323,3 +323,21 @@ fn a_helper_that_dies_right_after_a_hardware_start_falls_back_at_once_but_not_on
     assert!(fall_back_now(&data, "8086:7d45", "x").is_err());
     let _ = std::fs::remove_dir_all(&data);
 }
+
+#[test]
+fn the_status_carries_a_line_for_each_part_of_the_acceleration_and_an_older_status_without_them_still_reads() {
+    let data = std::env::temp_dir().join(format!("iyakki-webgraphics-parts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    // the pure form leaves the machine alone: no parts; the one Settings reads fills them from the machine under /
+    assert!(status_with(&data, &[], "").accel_parts.is_empty());
+    let st = status(&data);
+    assert_eq!(st.accel_parts.len(), 4, "{:?}", st.accel_parts);
+    assert!(st.accel_parts.iter().all(|l| l.contains(": on") || l.contains(": off, ")), "{:?}", st.accel_parts);
+    // a status written before the parts existed (a core of the older image) is read with none
+    let mut v = serde_json::to_value(&st).unwrap();
+    v.as_object_mut().unwrap().remove("accel_parts");
+    let old: Status = serde_json::from_value(v).unwrap();
+    assert!(old.accel_parts.is_empty());
+    let _ = std::fs::remove_dir_all(&data);
+}

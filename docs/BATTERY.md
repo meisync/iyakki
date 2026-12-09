@@ -60,11 +60,16 @@ when nobody is looking, or when there is no battery at all) and the adapter file
   hours until full) and the battery is discharging (or charging for the time until full).
 * **Health** = the full capacity now against the design capacity, at most 100 %; not shown when either number is missing or odd.
 
-### "No battery driver: this image needs a newer kernel"
+### "No battery driver" and "No battery found"
 
 When the ACPI battery device `PNP0C0A` exists (and says a battery is inserted, or the chassis is a laptop) but the kernel made no
-`BAT*` for it, the bar shows a question mark and the popup and Settings say exactly that. That is what the MacBook Pro 2020 showed:
-only `ADP1` (the adapter) existed, because the images' kernel had no ACPI battery driver.
+`BAT*` for it, the bar shows a question mark and the popup and Settings give a reason. The reason follows what the kernel has:
+
+* the ACPI battery driver is **absent** (no `/sys/module/battery` and no `/sys/bus/acpi/drivers/battery`): "No battery driver: this
+  image needs a newer kernel". That is what the MacBook Pro 2020 showed: only `ADP1` existed, because the images' kernel had no ACPI
+  battery driver.
+* the driver is **present** but the computer reports none: "No battery found: the computer reports none (battery missing, dead or
+  unreadable)". That is the MacBook Pro 14,1 of 2026-12-07 (KI-5860): `battery`, `sbs` and `button` loaded, `_SB.BAT0` with status 0.
 
 ## Kernel options (a kernel rebuild is needed)
 

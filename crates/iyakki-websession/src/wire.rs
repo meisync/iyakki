@@ -52,6 +52,18 @@ pub enum AppReply {
     Refused { code: String, message: String },
 }
 
+/// The narrowest and shortest a session's screen may be (F-MOB-13): a phone's width, so the SDK apps draw their compact class (under 600 wide). A
+/// browser tab's plain `size` message still has the core's own floor of 640 by 400; only a client that says it is a phone gets down to this.
+pub const SESSION_MIN_W: u32 = 320;
+pub const SESSION_MIN_H: u32 = 400;
+const SESSION_MAX_W: u32 = 3840;
+const SESSION_MAX_H: u32 = 2160;
+
+/// What the screen program makes of a size it was asked for.
+pub fn session_size(w: u32, h: u32) -> (u32, u32) {
+    (w.clamp(SESSION_MIN_W, SESSION_MAX_W), h.clamp(SESSION_MIN_H, SESSION_MAX_H))
+}
+
 /// One thing the core asks of a session of the program. `session` is the core's id of the browser tab (random hex).
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Cmd {
@@ -332,6 +344,17 @@ mod tests {
             let d = format!("{c:?}");
             assert!(!d.contains("hunter2") && !d.contains("tok\"") && !d.contains("secret words") && !d.contains("\"q\""), "{d}");
         }
+    }
+
+    /// F-MOB-13 (red first: `session_size` did not exist). A screen program keeps a session's size within what it can draw: down to a phone's width (the
+    /// compact class), and up to 4K; it used to refuse anything under 640 wide.
+    #[test]
+    fn a_session_may_be_as_narrow_as_a_phone_and_no_larger_than_4k() {
+        assert_eq!(session_size(412, 915), (412, 915));
+        assert_eq!(session_size(1, 1), (SESSION_MIN_W, SESSION_MIN_H));
+        assert_eq!(session_size(99999, 99999), (3840, 2160));
+        assert_eq!(session_size(1280, 720), (1280, 720));
+        const _: () = assert!(SESSION_MIN_W < 600, "narrow enough for the compact class (iyakki-ui-sdk COMPACT_BELOW)");
     }
 
     #[test]

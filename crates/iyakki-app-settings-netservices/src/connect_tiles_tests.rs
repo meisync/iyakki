@@ -162,3 +162,56 @@ fn the_dialog_and_the_tiles_fit_at_three_sizes_and_text_1x_and_3x_and_every_cont
         }
     }
 }
+
+fn full_motion_link_dialog() -> (MemRemote, H) {
+    let (m, mut h) = connect_with_phone();
+    h.set_look(iyakki_ui_sdk::look::Look { motion: iyakki_ui_sdk::look::Motion::Full, ..iyakki_ui_sdk::look::Look::default() });
+    h.tick(1000);
+    tap(&mut h, "New one-time link");
+    h.tick(1050);
+    h.record();
+    h.tick(4000);
+    assert!(h.record().texts().join(" ").contains("Share this link only"));
+    (m, h)
+}
+
+fn dialog_drawn(h: &mut H) -> bool {
+    h.record().texts().join(" ").contains("Share this link only")
+}
+
+/// F-SDK-811b: Close and Esc keep the dialog drawn until its exit is over.
+#[test]
+fn a_closed_link_dialog_fades_out_and_is_dropped_when_closed() {
+    let (_m, mut h) = full_motion_link_dialog();
+    tap(&mut h, "Close");
+    h.tick(4010);
+    assert!(!h.app.p.link_dialog_open());
+    assert!(dialog_drawn(&mut h), "the dialog vanished at the answer: no exit was seen");
+    h.tick(12000);
+    assert!(!dialog_drawn(&mut h), "the dialog stayed after its exit");
+}
+
+#[test]
+fn a_link_dialog_closed_by_a_device_that_enrols_fades_out_and_says_so() {
+    let (m, mut h) = full_motion_link_dialog();
+    m.put_device(Device { id: "d2".into(), name: "Tablet".into(), by: "admin".into(), last_seen: "now".into(), active: true, online: false }, &[("sound", false)]);
+    h.tick(4020);
+    assert!(!h.app.p.link_dialog_open());
+    assert!(status(&h).contains("Connected: Tablet"), "{}", status(&h));
+    assert!(dialog_drawn(&mut h), "the dialog vanished when the device enrolled: no exit was seen");
+    h.tick(12000);
+    assert!(!dialog_drawn(&mut h));
+}
+
+#[test]
+fn a_link_dialog_that_ran_out_fades_out_too() {
+    let (_m, mut h) = full_motion_link_dialog();
+    // ten minutes later the link has run out
+    h.tick(4000 + 11 * 60_000);
+    assert!(!h.app.p.link_dialog_open());
+    assert!(status(&h).contains("ran out"), "{}", status(&h));
+    h.tick(4000 + 11 * 60_000 + 20);
+    assert!(dialog_drawn(&mut h), "the dialog vanished when the link ran out: no exit was seen");
+    h.tick(4000 + 12 * 60_000 + 20_000);
+    assert!(!dialog_drawn(&mut h));
+}

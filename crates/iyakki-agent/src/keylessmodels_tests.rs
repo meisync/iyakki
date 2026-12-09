@@ -251,3 +251,46 @@ fn a_network_error_is_said_in_words_and_nothing_else_is_tried() {
     let e = kl.backend("alice", "kilo", "recursive/flint-v1.1:free").unwrap().complete(&[Message::user("hi")]).unwrap_err();
     assert!(e.contains("Kilo") && e.contains("could not be reached") && e.contains("nothing was sent to another service"), "{e}");
 }
+
+#[test]
+fn the_limit_left_is_said_from_the_services_own_window_and_counts_back_up_when_the_hour_passes() {
+    let r = rig();
+    r.kl.enable("alice", "kilo", true).unwrap();
+    assert_eq!(r.kl.left("kilo"), Some(200));
+    assert_eq!(r.kl.left_words("kilo"), "200 of 200 requests left this hour");
+    for _ in 0..3 {
+        r.clock.fetch_add(1_000, Ordering::SeqCst);
+        r.say("kilo", "recursive/flint-v1.1:free").unwrap();
+    }
+    assert_eq!(r.kl.left("kilo"), Some(197));
+    assert_eq!(r.kl.left_words("kilo"), "197 of 200 requests left this hour");
+    // the window is the service's own: it does not move with the person, and an hour later the requests have left it
+    r.clock.fetch_add(3_600_000, Ordering::SeqCst);
+    assert_eq!(r.kl.left_words("kilo"), "200 of 200 requests left this hour");
+}
+
+#[test]
+fn a_limit_counted_for_each_model_says_so_in_words_and_an_unknown_service_says_nothing() {
+    let r = rig();
+    r.kl.enable("alice", "ovh", true).unwrap();
+    r.say("ovh", "gpt-oss-20b").unwrap();
+    assert_eq!(r.kl.left("ovh"), None, "what is left depends on the model");
+    assert_eq!(r.kl.left_words("ovh"), "2 requests a minute for each model");
+    assert_eq!(r.kl.left("nowhere"), None);
+    assert_eq!(r.kl.left_words("nowhere"), "");
+}
+
+#[test]
+fn the_listed_models_are_read_without_the_network_only_while_the_person_agreed() {
+    let r = rig();
+    assert!(r.kl.listed("alice", "kilo").is_empty(), "nothing listed before the first list");
+    r.kl.enable("alice", "kilo", true).unwrap();
+    assert!(r.kl.listed("alice", "kilo").is_empty(), "agreeing alone lists nothing");
+    r.kl.models("alice", "kilo").unwrap();
+    let n = r.calls();
+    assert_eq!(r.kl.listed("alice", "kilo"), vec!["nvidia/nemotron-3.5-lightning:free".to_string(), "recursive/flint-v1.1:free".to_string()]);
+    assert_eq!(r.calls(), n, "reading the held list sends nothing");
+    assert!(r.kl.listed("bob", "kilo").is_empty(), "another person's agreement is not this person's list");
+    r.kl.disable("alice", "kilo").unwrap();
+    assert!(r.kl.listed("alice", "kilo").is_empty(), "withdrawn: nothing is shown");
+}

@@ -69,4 +69,4 @@ pub mod soundowner;
 pub mod cloudsession;
 pub mod backend_kms;
 
-pub use iyakki_apps::{splash, filepicker, pathpick, apps, inputprofile, camera, display, samples, external, agent_login, agent_login_scan, scan_core, batterybar, btmodel, devpop, hostname, input, touchpad, touchmap, padtrace, touchscreen, fnkeys, touchbar, osk, panes, memgate, skin_start};
+pub use iyakki_apps::{wifipick, splash, filepicker, pathpick, apps, inputprofile, camera, display, samples, external, agent_login, agent_login_scan, scan_core, batterybar, btmodel, devpop, hostname, input, touchpad, touchmap, padtrace, touchscreen, fnkeys, touchbar, osk, panes, memgate, skin_start};

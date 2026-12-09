@@ -63,7 +63,7 @@ fn policy_for(work: &Path) -> Policy {
 }
 
 fn feed(t: &Tmp) -> Feed {
-    Feed { jobs: Some(t.jobs()), tasks: None, user: "alice".into(), workspace: String::new() }
+    Feed { jobs: Some(t.jobs()), work: None, tasks: None, user: "alice".into(), workspace: String::new() }
 }
 
 fn stack(t: &Tmp) -> (Arc<dyn Tools>, Ledger, Jobs) {

@@ -86,7 +86,7 @@ pub fn hooks_with(port: &dyn IdePort, workspace: &str) -> TaskHooksIn {
             if r.run_id.is_empty() {
                 return;
             }
-            let log = iyakki_shared::runs::RunLog { id: r.run_id, user: user3.clone(), started: r.started.max(0) as u64, prompt: format!("{}: {}", r.task.title, r.task.goal), status: r.status, events: r.events, session: Some(r.task.session.clone()), task_id: Some(r.task.id.clone()), row: r.task.rows.first().cloned(), agent: Some(r.agent) };
+            let log = iyakki_shared::runs::RunLog { id: r.run_id, user: user3.clone(), started: r.started.max(0) as u64, prompt: format!("{}: {}", r.task.title, r.task.goal), status: r.status, events: r.events, session: Some(r.task.session.clone()), task_id: Some(r.task.id.clone()), row: r.task.rows.first().cloned(), agent: Some(r.agent), origin: Some(format!("ide:{}", r.task.session)) };
             let _ = runs.save(&log);
         })),
     }

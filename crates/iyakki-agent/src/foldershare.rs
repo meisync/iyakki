@@ -568,8 +568,16 @@ struct DlnaLive {
 
 impl LiveShare for DlnaLive {
     fn connected(&self) -> Vec<String> {
-        // the players that follow the server's changes: the server's own count
-        self.run.as_ref().map(|r| r.subscription_list().iter().map(|s| format!("player at {}", s.peer)).collect()).unwrap_or_default()
+        // the players that follow the server's changes and those that fetched in the last minutes, one line for each address
+        let Some(r) = self.run.as_ref() else { return Vec::new() };
+        let mut out: Vec<String> = Vec::new();
+        for ip in r.subscription_list().iter().map(|s| s.peer.to_string()).chain(r.recent_peers().iter().map(|a| a.to_string())) {
+            let line = format!("player at {ip}");
+            if !out.contains(&line) {
+                out.push(line);
+            }
+        }
+        out
     }
     fn alive(&self) -> bool {
         self.run.is_some()

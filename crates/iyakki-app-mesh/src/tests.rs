@@ -605,3 +605,40 @@ fn the_keyboard_walk_reaches_every_button_and_tab() {
         assert!(seen.contains(n), "the walk never reached `{n}`; it visited {seen:?}");
     }
 }
+
+// F-SDK-811a: the delete card is kept until its exit has been seen
+fn full_motion_host_on_a_value(mem: &MemMesh) -> Host<MeshApp> {
+    let mut h = ready(mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    h.app.mode = Mode::Value("app/color".into(), "blue".into());
+    key(&mut h, 'd');
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_delete_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemMesh::new(ADDR);
+    let mut h = full_motion_host_on_a_value(&mem);
+    h.tick(1050);
+    key(&mut h, 'n');
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Delete app/color from Consul?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete app/color from Consul?"), "the card stayed after its exit");
+    assert!(h.app.confirming().is_none());
+}
+
+#[test]
+fn a_confirmed_delete_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemMesh::new(ADDR);
+    let mut h = full_motion_host_on_a_value(&mem);
+    h.tick(1050);
+    key(&mut h, 'y');
+    h.tick(1060);
+    assert!(!mem.kv().contains_key("app/color"), "the delete waited for the fade");
+    assert!(has_text(&h.record(), "Delete app/color from Consul?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete app/color from Consul?"));
+}

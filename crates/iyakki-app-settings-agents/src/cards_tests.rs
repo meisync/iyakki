@@ -52,7 +52,7 @@ fn one_card_per_agent_with_its_own_state_and_two_buttons_and_no_wall_of_text() {
     }
     assert!(!has_text(&l, "Coding agents you installed and signed into"), "the paragraph is gone");
     assert!(!names(&l).iter().any(|n| n == "Look again"), "Look again is not on the page; it is in the menu");
-    assert_eq!(own(&mut h, "Claude Code"), vec!["More (Claude Code)".to_string(), "Test (Claude Code)".to_string()], "a ready card: its main button and the menu");
+    assert_eq!(own(&mut h, "Claude Code"), vec!["More (Claude Code)".to_string(), "Open (Claude Code)".to_string(), "Test (Claude Code)".to_string()], "a ready card: its main button, Open and the menu");
     assert_eq!(own(&mut h, "GitHub Copilot"), vec!["Install (GitHub Copilot)".to_string(), "More (GitHub Copilot)".to_string()]);
     assert_eq!(control_name("Test", "Claude Code"), "Test (Claude Code)");
     assert_eq!(menu_name("Claude Code"), "More (Claude Code)");
@@ -428,4 +428,34 @@ fn the_chat_reads_the_install_and_sign_in_progress_free_and_stopping_one_asks_an
     assert!(said.contains("Claude Code") && said.contains("Waiting for you") && !said.contains("ABCD-1234"), "{said}");
     assert!(h.app.p.run_tool("agents_job_stop", r#"{"agent":"claude-code","what":"sign-in"}"#).unwrap().contains("cancelled"));
     assert!(m.audited().contains(&("agents.login.cancel".to_string(), "claude-code".to_string())));
+}
+
+// F-SDK-9957 (tests first): the Open button of a ready account card starts a chat with that account.
+
+#[test]
+fn a_ready_card_has_an_open_button_that_asks_the_shell_for_a_chat_with_that_account_and_a_card_that_is_not_ready_has_none() {
+    use iyakki_settings_panel::{Open, SettingsPanel};
+    let (m, mut h) = page();
+    assert!(action_of(&h.record(), "Open (Claude Code)").is_some(), "{:?}", names(&h.record()));
+    assert!(action_of(&h.record(), "Open (GitHub Copilot)").is_none(), "an agent that is not installed has nothing to open");
+    tap(&mut h, "Open (Claude Code)");
+    assert_eq!(h.app.p.take_open(), Some(Open::App("chat".into(), "account:claude-code".into())), "the default account keeps today's id");
+    assert!(h.app.p.take_open().is_none(), "handed over once");
+    m.signed_out("claude-code");
+    assert!(action_of(&h.record(), "Open (Claude Code)").is_none(), "a signed-out account is asked to sign in, not to chat");
+}
+
+#[test]
+fn the_open_button_of_another_account_names_that_account() {
+    use iyakki_settings_panel::{Open, SettingsPanel};
+    let (m, mut h) = page();
+    m.add_account("claude-code", "work").unwrap();
+    assert!(action_of(&h.record(), "Open (Claude Code \u{b7} work)").is_none(), "a new account is not signed in yet");
+    tap(&mut h, "Sign in (Claude Code \u{b7} work)");
+    for _ in 0..8 {
+        m.advance();
+        tick(&mut h);
+    }
+    tap(&mut h, "Open (Claude Code \u{b7} work)");
+    assert_eq!(h.app.p.take_open(), Some(Open::App("chat".into(), "account:claude-code@work".into())));
 }

@@ -74,10 +74,12 @@ pub enum App {
     HostFiles,
     /// FILES (Work group): the one Files app for every place files live (F-SDK-5900): the person's own files and, when switched on, other places, with copy and move between them.
     Files,
+    /// MACHINES (F-FLEET-33): the Machines switcher of the pair group as a tile of its own, opened by Control + Alt + S and the top bar's switch. Not on the home grid.
+    Machines,
 }
 
 impl App {
-    pub const ALL: [App; 44] = [App::Chat, App::Rag, App::Mcp, App::Cli, App::Users, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files];
+    pub const ALL: [App; 45] = [App::Chat, App::Rag, App::Mcp, App::Cli, App::Users, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files, App::Machines];
 
     /// The app with this id (or lower-case name), `None` for an app that does not exist (any more).
     pub fn from_id(name: &str) -> Option<App> {
@@ -130,6 +132,7 @@ impl App {
             App::Firewall => "firewall",
             App::HostFiles => "hostfiles",
             App::Files => "files",
+            App::Machines => "machines",
         }
     }
 
@@ -401,7 +404,7 @@ impl Role {
                 browser_max_minutes: 20,
             },
             Role::Operator => Policy {
-                apps: set(&[App::Chat, App::Rag, App::Mcp, App::Cli, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files]),
+                apps: set(&[App::Chat, App::Rag, App::Mcp, App::Cli, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files, App::Machines]),
                 cli: CliLevel::Full,
                 fs_read: strs(&["{home}", "/shared"]),
                 fs_write: strs(&["{home}", "/shared"]),
@@ -638,6 +641,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn machines_is_an_app_an_administrator_and_an_operator_may_open_and_a_user_and_a_guest_may_not() {
+        assert_eq!(App::from_id("machines"), Some(App::Machines));
+        assert_eq!((App::Machines.id(), App::Machines.label().as_str()), ("machines", "MACHINES"));
+        for r in [Role::Admin, Role::Operator] {
+            assert!(r.template().apps.contains(&App::Machines), "{r:?}");
+        }
+        // joining computers is an administrator's matter: a plain user and a guest have no Machines tile
+        for r in [Role::User, Role::Guest] {
+            assert!(!r.template().apps.contains(&App::Machines), "{r:?}");
+        }
+    }
 
     #[test]
     fn browser_control_defaults_are_read_only_and_off_for_guests_and_overrides_apply() {

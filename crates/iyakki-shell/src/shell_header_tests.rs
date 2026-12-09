@@ -200,7 +200,7 @@ fn hovering_the_clock_shows_its_tooltip_and_clicking_or_f7_opens_the_time_page()
     sh.handle(&Event::MouseDown(mid.0, mid.1));
     assert_eq!(sh.screen_name(), "app:settings");
     sh.render(&mut g);
-    assert!(hit_rect(&sh, "12/24 hour").is_some(), "the Time page: {:?}", sh.hits().iter().map(|h| h.label.clone()).collect::<Vec<_>>());
+    assert!(hit_rect(&sh, "Time zone").is_some(), "the Time page: {:?}", sh.hits().iter().map(|h| h.label.clone()).collect::<Vec<_>>());
     // F7 does the same from the launcher
     sh.screen = Screen::Launcher;
     key(&mut sh, Key::F(7));
@@ -307,7 +307,8 @@ fn the_devices_button_works_inside_an_app_and_driver_help_opens_the_store() {
     key(&mut sh, Key::Char('d'));
     assert_eq!(sh.screen_name(), "app:store");
     sh.render(&mut g);
-    assert!(sh.hits().iter().any(|h| matches!(h.ev, Event::Tab(226)) && h.label.starts_with("Drivers")), "the Drivers chip is there");
+    // Q-RETIRE-1208: the SDK Store is the default; it shows its Installed page with the Type chip on Drivers
+    assert!(sh.hits().iter().any(|h| h.label.starts_with("Type: Drivers")), "the Drivers type chip is on: {:?}", sh.hits().iter().map(|h| h.label.clone()).collect::<Vec<_>>());
     assert!(!sh.devpop.open);
     // not signed in: the keys do nothing
     let (mut out, _) = shell_with_users("hdr-dev-out");

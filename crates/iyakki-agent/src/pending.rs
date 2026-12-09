@@ -49,6 +49,8 @@ pub enum Source {
     Git,
     /// A file, port or other condition the assistant asked to be told about (`wait_for`).
     Probe,
+    /// An item of the work ledger (a background agent run, a board task, fleet work) that is followed by its id (F-AI-18).
+    Work,
     External,
 }
 
@@ -64,6 +66,7 @@ impl Source {
             Source::Browser => "browser",
             Source::Git => "git",
             Source::Probe => "wait",
+            Source::Work => "work",
             Source::External => "external",
         }
     }
@@ -233,10 +236,29 @@ pub struct Ledger {
 }
 
 
+/// How one item of the work ledger stands now (F-AI-18): what a `work` ticket follows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorkEnd {
+    /// Queued, leased, running, waiting for a card or paused: not over.
+    Running,
+    /// Done or merged, with the last line the item gave.
+    Ok(String),
+    Failed(String),
+    /// Cancelled by the person.
+    Stopped(String),
+    /// The ledger has no such item (any more).
+    Gone,
+}
+
+/// Reads one item of the person's own work ledger by its id.
+pub type WorkReader = Arc<dyn Fn(&str) -> WorkEnd + Send + Sync>;
+
 /// Where the mirrored producers are read from (a chat's or workspace's view of the person's work).
 #[derive(Clone)]
 pub struct Feed {
     pub jobs: Option<Jobs>,
+    /// How an item of the person's work ledger stands, by its id (F-AI-18). `None`: this place cannot follow work items.
+    pub work: Option<WorkReader>,
     pub tasks: Option<Arc<dyn Fn() -> Vec<Task> + Send + Sync>>,
     pub user: String,
     pub workspace: String,
@@ -244,7 +266,7 @@ pub struct Feed {
 
 impl Feed {
     pub fn new(user: &str, workspace: &str) -> Feed {
-        Feed { jobs: None, tasks: None, user: user.into(), workspace: workspace.into() }
+        Feed { jobs: None, work: None, tasks: None, user: user.into(), workspace: workspace.into() }
     }
 }
 
@@ -298,8 +320,8 @@ impl Ledger {
         let me = boot_token();
         let mut changed = false;
         for t in f.tickets.iter_mut().filter(|t| t.running() && t.boot != me) {
-            // jobs and tasks are re-read from their own stores, probes are simply tested again
-            if matches!(t.source, Source::Job | Source::Task | Source::Probe) {
+            // jobs, tasks and work items are re-read from their own stores, probes are simply tested again
+            if matches!(t.source, Source::Job | Source::Task | Source::Probe | Source::Work) {
                 t.boot = me;
                 changed = true;
                 continue;
@@ -516,6 +538,24 @@ impl Ledger {
                                 t.ended_ms = now;
                                 let line = if !k.error.is_empty() { &k.error } else if !k.summary.is_empty() { &k.summary } else { &k.last };
                                 t.detail = crate::bugs::redact(line).chars().take(200).collect();
+                            }
+                        }
+                    }
+                    Source::Work => {
+                        if t.running() {
+                            if let Some(read) = &feed.work {
+                                let (st, line) = match read(&t.key) {
+                                    WorkEnd::Running => (None, String::new()),
+                                    WorkEnd::Ok(l) => (Some(State::FinishedOk), l),
+                                    WorkEnd::Failed(l) => (Some(State::FinishedFailed), l),
+                                    WorkEnd::Stopped(l) => (Some(State::Stopped), l),
+                                    WorkEnd::Gone => (Some(State::Lost), "the item is no longer in the work ledger".into()),
+                                };
+                                if let Some(st) = st {
+                                    t.state = st;
+                                    t.ended_ms = now;
+                                    t.detail = crate::bugs::redact(&line).chars().take(200).collect();
+                                }
                             }
                         }
                     }

@@ -437,6 +437,9 @@ impl ChatRun for RemoteChatRun {
     fn in_session(self: Box<Self>, _session: &str) -> Box<dyn ChatRun> {
         self
     }
+    fn in_origin(self: Box<Self>, _origin: &str) -> Box<dyn ChatRun> {
+        self
+    }
 }
 
 impl Drop for RemoteChatRun {
@@ -605,6 +608,11 @@ impl RunStarter for CoreRunStarter {
             }
             _ => cx.b4().chat_run_start(&cx.session.user, &text, cx.b4().chat_backend_for_run(&cx.session.user, req.free_model.as_deref(), cx.chat.clone()), tools, vec![Message::user(&text)], limits, Box::new(assist)).ok_or("the agent core does not serve chat runs")?,
         };
+        // D-CHAT-PICK-1: the run says where the chat was started, so the Chat app lists its own chats and the AI IDE its own
+        let run = run.in_origin(&match &project {
+            Some(p) => format!("ide:{}", p.name),
+            None => "chat".to_string(),
+        });
         Ok(match req.session.as_str() {
             "" => run,
             s => run.in_session(s),

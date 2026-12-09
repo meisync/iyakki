@@ -154,6 +154,9 @@ pub struct LearnApp {
     sel_session: usize,
     msg: Option<(String, bool)>,
     dlg: Option<Dialog>,
+    /// F-SDK-811b: the delete card after its answer, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     confirm: Option<Confirm>,
     /// Put the answer key on its own page in a quiz PDF (off until switched on).
     pdf_key: bool,
@@ -195,6 +198,8 @@ impl LearnApp {
             sel_session: 0,
             msg: None,
             dlg: None,
+            fading: None,
+            now: 0,
             confirm: None,
             pdf_key: false,
             scroll: ScrollArea::new(A_SCROLL),
@@ -512,14 +517,25 @@ impl LearnApp {
         self.confirm = Some(c);
     }
 
+    /// The card is answered: start its exit and keep it until `view` finds it closed.
+    fn fade_dialog(&mut self) {
+        if let Some(d) = self.dlg.take() {
+            // no running clock (0): no transition, the card is dropped at once
+            if self.now > 0 {
+                d.dismiss(self.now);
+                self.fading = Some(d);
+            }
+        }
+    }
+
     fn cancel_confirm(&mut self) {
         self.confirm = None;
-        self.dlg = None;
+        self.fade_dialog();
     }
 
     /// The person said yes to the question.
     pub fn run_confirmed(&mut self) {
-        self.dlg = None;
+        self.fade_dialog();
         let r = match self.confirm.take() {
             Some(Confirm::Plan(id)) => self.port.delete_plan(&id).map(|_| "Plan deleted."),
             Some(Confirm::Quiz(id)) => self.port.delete_quiz(&id).map(|_| "Quiz deleted."),
@@ -1137,10 +1153,12 @@ impl UiApp for LearnApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         if !self.loaded && matches!(ev, UiEvent::Tick) {
             self.load();
         }
         if let (Some(page), Some(port)) = (self.lesson.as_mut(), self.lessons.as_mut()) {
+            page.now_ms = cx.now_ms;
             let out = page.event(port.as_mut(), ev);
             if matches!(ev, UiEvent::Tick) {
                 self.last_ms = Some(cx.now_ms);
@@ -1179,6 +1197,7 @@ impl UiApp for LearnApp {
         let m = cx.metrics();
         c.gradient(Rect::new(0.0, 0.0, w, h), th.bg_top, th.bg_bottom);
         if let Some(page) = self.lesson.as_mut() {
+            page.now_ms = cx.now_ms;
             page.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
             return;
         }
@@ -1240,6 +1259,14 @@ impl UiApp for LearnApp {
         if let Some(d) = &self.dlg {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

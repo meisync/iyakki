@@ -469,3 +469,30 @@ fn the_new_buttons_fit_a_phone_window_and_the_desktop_with_every_target_big_enou
 // an unused import guard: RangeOpen is part of the contract these tests rely on
 #[allow(dead_code)]
 fn _contract(_: RangeOpen) {}
+
+// ---- F-SDK-9950e: the sink is told the person's yes before the first piece
+
+#[test]
+fn the_sink_hears_the_yes_before_any_piece_and_a_sink_that_refuses_stops_the_download_in_words() {
+    let data = big(5 * (1 << 20));
+    let (mut h, sink) = host_with_big(&data);
+    tap(&mut h, "Download");
+    assert!(sink.allowed().is_empty(), "nothing is told before the yes");
+    tap(&mut h, "Yes");
+    assert_eq!(sink.allowed(), vec![("big.bin".to_string(), data.len() as u64)]);
+    tick_until_done(&mut h);
+    assert_eq!(sink.bytes("big.bin"), data);
+    // a no tells the sink nothing
+    let (mut h, sink) = host_with_big(&data);
+    tap(&mut h, "Download");
+    tap(&mut h, "No");
+    assert!(sink.allowed().is_empty());
+    // a sink that refuses: no download, the sentence is shown
+    let (mut h, sink) = host_with_big(&data);
+    sink.refuse_allow("The folder was let go.");
+    tap(&mut h, "Download");
+    tap(&mut h, "Yes");
+    assert!(h.app.download_progress().is_none());
+    assert!(h.record().texts().iter().any(|x| x.contains("The folder was let go.")), "{:?}", h.record().texts());
+    assert!(sink.appends().is_empty());
+}

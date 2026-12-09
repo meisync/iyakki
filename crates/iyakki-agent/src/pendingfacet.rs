@@ -20,6 +20,11 @@ impl Services {
 }
 
 impl RealPending {
+    /// The person's own work ledger as a reader for `work` tickets (F-AI-18); none when the account name has no ledger folder.
+    fn work_reader(&self, user: &str) -> Option<crate::pending::WorkReader> {
+        crate::work_ledger::for_user(self.svc.dir(), user).ok().map(crate::pendingwork::reader)
+    }
+
     fn ledger(&self, user: &str) -> Ledger {
         Ledger::open(&self.svc.dir().join("pending"), user)
     }
@@ -40,6 +45,7 @@ impl AgentPending for RealPending {
     fn pending_waker(&self, user: &str, workspace: &str, tasks: Option<TaskList>) -> Option<Box<dyn PendingWaker>> {
         let mut feed = Feed::new(user, workspace);
         feed.jobs = Some(self.svc.jobs.clone());
+        feed.work = self.work_reader(user);
         if let Some(m) = tasks {
             feed.tasks = Some(Arc::new(move || m.list()));
         }
@@ -49,6 +55,7 @@ impl AgentPending for RealPending {
     fn wrap_pending_tools(&self, inner: Arc<dyn iyakki_shared::agent::Tools>, user: &str, workspace: &str, tasks: Option<TaskList>, policy: iyakki_sec::policy::Policy, cwd: &std::path::Path, audit: Arc<dyn Fn(&str, &str) + Send + Sync>) -> Arc<dyn iyakki_shared::agent::Tools> {
         let mut feed = Feed::new(user, workspace);
         feed.jobs = Some(self.svc.jobs.clone());
+        feed.work = self.work_reader(user);
         if let Some(m) = tasks {
             feed.tasks = Some(Arc::new(move || m.list()));
         }

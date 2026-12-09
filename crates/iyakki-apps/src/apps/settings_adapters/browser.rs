@@ -80,6 +80,19 @@ fn cert_target(text: &str) -> Result<(String, u16), String> {
     Ok((host, port))
 }
 
+/// F-BROX-24: the words under the acceleration switch: the person's own verdict, and (when it is on) a line for each part of the card's work as
+/// the core read it from the machine, so a part that is off says why (no video driver, no libraries).
+pub(super) fn accel_help(allowed: bool, why: &str, parts: &[String]) -> String {
+    if !allowed {
+        return format!("Now: off, {why}");
+    }
+    let mut t = "Now: on where the computer has a working graphics card.".to_string();
+    if !parts.is_empty() {
+        t.push_str(&format!(" On this computer: {}.", parts.join("; ")));
+    }
+    t
+}
+
 fn on_off(on: bool) -> &'static str {
     if on {
         "on"
@@ -163,7 +176,7 @@ impl p::BrowserPort for RealBrowser {
         let me = iyakki_shared::webengine::safe_name(pb.acting_user());
         let v = pol.verdict(&me, "");
         s.switch("accel_me", !pol.people.get(&me).is_some_and(|x| x.off));
-        s.text("accel_me.help", &if v.allowed { "Now: on where the computer has a working graphics card.".to_string() } else { format!("Now: off, {}", v.why) });
+        s.text("accel_me.help", &accel_help(v.allowed, &v.why, &st.accel_parts));
         s.switch("accel_all", !pol.admin_off);
         // hidden cameras and microphones
         let (_, rows) = self.hidden_devices();

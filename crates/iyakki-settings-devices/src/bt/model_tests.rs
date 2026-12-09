@@ -402,3 +402,33 @@ fn after_a_poll_the_model_knows_its_paired_devices_by_name_and_address() {
     assert_eq!(m.paired_by_name("K380").map(|d| d.address.as_str()), Some("AA:00:00:00:00:01"));
     assert!(m.paired_by_name("Nobody").is_none());
 }
+
+#[test]
+fn the_model_keeps_the_ports_unserved_words_and_clears_them_when_the_port_answers() {
+    let f = FakeBluetooth::working();
+    let mut m = BtModel::new(Arc::new(f.clone()));
+    m.poll(1);
+    assert_eq!(m.unserved(), None);
+    f.set_unserved(Some("the device control"));
+    m.poll(2);
+    assert_eq!(m.unserved(), Some("the device control"));
+    assert!(m.paired_rows().is_empty(), "a list that was not read is not shown as current");
+    f.set_unserved(None);
+    m.poll(3);
+    assert_eq!(m.unserved(), None);
+    assert_eq!(m.paired_rows().len(), 1);
+}
+
+#[test]
+fn the_not_answering_text_carries_the_cold_boot_advice_and_what_the_core_tried() {
+    assert!(Switch::NoAnswer.why().contains("switch the computer fully off for 10 seconds and on again, a restart cannot reset this controller"));
+    let tried = "Tried: unbind and bind, reload the driver. Still no answer: switch the computer fully off for 10 seconds and on again, a restart cannot reset this controller.";
+    let v = BtModel::view_of(BtState { recovery: Some(tried.into()), ..state(1, None) });
+    assert_eq!(v.switch, Switch::NoAnswer);
+    assert!(v.why_text().starts_with(Switch::NoAnswer.why()) && v.why_text().ends_with(tried), "{}", v.why_text());
+    let plain = BtModel::view_of(state(1, None));
+    assert_eq!(plain.why_text(), Switch::NoAnswer.why());
+    // another state never shows a recovery line, even if one is left over
+    let on = BtModel::view_of(BtState { recovery: Some(tried.into()), controller: Some(Controller { index: 0, configured: true, address: "11:22:33:44:55:66".into(), powered: true, hci: "hci0".into() }), ..state(1, None) });
+    assert_eq!(on.why_text(), "");
+}

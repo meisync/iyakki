@@ -67,6 +67,10 @@ pub mod cap {
     /// THIS DEVICE (off for every device until it is switched on) before the core is touched. The picture and the display list are unchanged.
     pub const PORT_CALLS: &str = "port.calls";
     pub const SERVER_PORTS: &[&str] = &[PORT_CALLS];
+    /// Scrolled pictures as copies (ADDITIVE, KI-5480): the picture stream may carry tile type 5, "copy this rectangle of the picture you already have", and
+    /// tiles cut to the rows that changed. Offered by every instance; a client that does not offer it gets the stream it always got.
+    pub const PICTURE_COPY: &str = "picture.copy";
+    pub const SERVER_PICTURE: &[&str] = &[PICTURE_COPY];
     /// What an instance with media wired serves, besides [`SERVER`].
     pub const SERVER_MEDIA: &[&str] = &[AUDIO_OUT, CLIPBOARD_TEXT, CAMERA_FRAMES, CLIENT_CAMERA, CLIENT_MICROPHONE];
 }
@@ -316,6 +320,10 @@ pub enum ClientMsg {
     /// was proven (the ticket is looked up by that device, so another device's ticket finds nothing). Answered with `signed_in` and `ticket_kept`
     /// (the NEXT ticket: every use rotates it), or `ticket_refused`. The session it opens never holds the person's password.
     TicketSignIn { ticket: String },
+    /// Open the person's own vault on a session that holds no password (a resumed one): the typed password goes through the same check as the sign-in
+    /// (same throttling, same audit by name, never the value) and the computer's own unlock call. Answered with `vault_unlocked` or `vault_refused`
+    /// ([`TicketMsg`]). Never taken before a sign-in.
+    UnlockVault { password: String },
     /// A message of a type this release does not know (a newer client). The instance answers `unsupported` and goes on; it is never sent.
     #[serde(other)]
     Unknown,
@@ -368,6 +376,7 @@ impl fmt::Debug for ClientMsg {
             ClientMsg::KeepOff => write!(f, "KeepOff"),
             // a ticket is a secret: never printed
             ClientMsg::TicketSignIn { .. } => write!(f, "TicketSignIn(<ticket>)"),
+            ClientMsg::UnlockVault { .. } => write!(f, "UnlockVault(<password>)"),
             ClientMsg::Unknown => write!(f, "Unknown"),
         }
     }
@@ -531,6 +540,10 @@ pub enum PortMsg {
     /// The call was not taken at all. `code` is stable: `unsupported` (this screen answers no calls), `capability_missing`, `off` (the Mobile
     /// view is not switched on for this device), `bad_request`, `too_big`, `failed`.
     PortErr { code: String, message: String },
+    /// Something the phone watches changed (F-MOB-121, ADDITIVE): sent only to a session that asked `mobile.watch on` and holds `work.read`,
+    /// never more often than every two seconds, and only when the digest moved. `text` is a `mobile.waiting` answer (titles and counts, never a
+    /// conversation line); the phone reads it, and asks for what it shows (an open agent's conversation) once, instead of every few seconds.
+    PortEvent { text: String },
 }
 
 /// Instance to client, staying signed in (D-CONN-1, ADDITIVE; like [`PortMsg`] it is not a [`ServerMsg`]: the page reads the JSON itself).
@@ -551,6 +564,10 @@ pub enum TicketMsg {
     TicketRefused { code: String, message: String },
     /// The device is not kept signed in any more.
     TicketOff,
+    /// The vault is open (or was already).
+    VaultUnlocked,
+    /// The vault stayed locked. `code` is stable: `wrong_password`, `throttled`, `unsupported`, `failed`. The message never carries the password.
+    VaultRefused { code: String, message: String },
 }
 
 impl fmt::Debug for TicketMsg {
@@ -560,6 +577,8 @@ impl fmt::Debug for TicketMsg {
             TicketMsg::TicketKept { ticket, until, resumed } => write!(f, "TicketKept({}, until {until}, resumed {resumed})", if ticket.is_some() { "<ticket>" } else { "no ticket" }),
             TicketMsg::TicketRefused { code, .. } => write!(f, "TicketRefused({code})"),
             TicketMsg::TicketOff => write!(f, "TicketOff"),
+            TicketMsg::VaultUnlocked => write!(f, "VaultUnlocked"),
+            TicketMsg::VaultRefused { code, .. } => write!(f, "VaultRefused({code})"),
         }
     }
 }

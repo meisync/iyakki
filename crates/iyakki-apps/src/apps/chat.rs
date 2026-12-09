@@ -176,6 +176,8 @@ pub struct ChatApp {
     use_docs: bool,
     ctx: ContextInfo,
     last_q: String,
+    /// F-IDE-142: messages the person sent from the agent inbox, started as the next turn when this run is over.
+    told: Vec<String>,
     /// (tokens, cost in cents, files, seconds) of the current or last agent run.
     usage: Option<(u64, f64, u32, u64)>,
     /// Where the tokens of the latest request went and how many tools it was offered (footer, tooltip).
@@ -194,6 +196,10 @@ pub struct ChatApp {
     prep: Option<PrepSlot>,
     note_n: u32,
     picker: Option<Picker>,
+    /// D-IDE-STRATEGY-1: the Strategy picker of the workspace chat while it is open.
+    pub(super) strat_pick: Option<super::chat_strategy::StrategyPick>,
+    /// D-IDE-STRATEGY-1: a test stands its own core in for the strategy calls (`with_strategy_facet_for_test`); `None` is the core's.
+    strat_facet: Option<Arc<dyn iyakki_agent_api::HandsOffFacet>>,
     /// The model chooser: every model of every enabled provider, and the one highlighted.
     pub(super) models: Option<ModelList>,
     /// Lane K2: the consent card of a keyless pick in the chooser (the core's session and the call of the card).
@@ -380,6 +386,7 @@ impl ChatApp {
             use_docs: false,
             ctx: ContextInfo::default(),
             last_q: String::new(),
+            told: Vec::new(),
             usage: None,
             live: String::new(),
             timing: None,
@@ -390,6 +397,8 @@ impl ChatApp {
             prep: None,
             note_n: 0,
             picker: None,
+            strat_pick: None,
+            strat_facet: None,
             models: None,
             keyless_ask: None,
             free_model: None,
@@ -534,6 +543,7 @@ impl ChatApp {
         if is_pinned(cx, &self.skey(cx)) {
             self.approvals = Approvals::Pinned;
         }
+        self.sync_strategy(cx);
         if let Some(m) = CxChat(cx).sessions().list(&self.skey(cx)).into_iter().next() {
             if now.saturating_sub(m.updated) <= iyakki_shared::sessions::WINDOW_DAYS * 86_400_000 {
                 if let Some(s) = CxChat(cx).sessions().load(&self.skey(cx), &m.id) {
@@ -624,7 +634,7 @@ impl ChatApp {
                     self.approvals = Approvals::Auto;
                     self.toggle_autopilot(cx);
                 }
-                Approvals::Pinned | Approvals::HandsOff => self.approvals = Approvals::Ask,
+                Approvals::Pinned | Approvals::HandsOff | Approvals::AcceptEdits | Approvals::Plan => self.approvals = Approvals::Ask,
             }
         }
         set_pin(cx, &key, self.approvals == Approvals::Pinned);
@@ -642,6 +652,35 @@ impl ChatApp {
         crate::agent().host_probe().devmode(p.data_dir()).trusted_list().iter().any(|t| t.level == iyakki_shared::devmode_types::trusted::TrustLevel::Everything)
     }
 
+
+    // ---- D-IDE-STRATEGY-1: the Strategy picker (docs/development/ALPHA-8-DECISIONS.md) ----
+
+    #[cfg(any(test, feature = "testing"))]
+    pub fn with_strategy_facet_for_test(mut self, f: Arc<dyn iyakki_agent_api::HandsOffFacet>) -> Self {
+        self.strat_facet = Some(f);
+        self
+    }
+
+    /// The workspace folder the strategy belongs to (`None`: not a workspace chat, so no strategy picker).
+    fn strategy_ws(&self) -> Option<String> {
+        self.project.as_ref().map(|p| p.root.display().to_string())
+    }
+
+    /// The strategy the chat runs with (Autopilot is not one: it works through a plan under whatever the strategy is).
+    pub fn strategy(&self) -> iyakki_shared::strategy::Strategy {
+        self.approvals.strategy()
+    }
+
+    /// The Strategy picker is open.
+    pub fn strategy_open(&self) -> bool {
+        self.strat_pick.is_some()
+    }
+
+    /// The strategy picker (the question it holds, its checklist) for a test.
+    pub fn strategy_pick(&self) -> Option<&super::chat_strategy::StrategyPick> {
+        self.strat_pick.as_ref()
+    }
+
     /// Drop Hands-off at once when the computer is no longer a trusted dev computer (the switch went off, developer mode ended): back to Ask first, audited,
     /// with a line in the timeline. Called before every run and at every change of the chip.
     /// Returns true when it dropped Hands-off, so the caller at the App entry point (which holds the shell context) can sync the live mode. Takes the chat
@@ -657,6 +696,11 @@ impl ChatApp {
     }
 
     #[cfg(any(test, feature = "testing"))]
+    pub fn with_trust_for_test_mut(&mut self, on: bool) {
+        self.trusted_override = Some(on);
+    }
+
+    #[cfg(any(test, feature = "testing"))]
     pub fn with_trusted_for_test(mut self, on: bool) -> Self {
         self.trusted_override = Some(on);
         self
@@ -669,6 +713,10 @@ impl ChatApp {
             Mode::Autopilot
         } else if self.approvals == Approvals::HandsOff {
             Mode::HandsOff
+        } else if self.approvals == Approvals::AcceptEdits {
+            Mode::AcceptEdits
+        } else if self.approvals == Approvals::Plan {
+            Mode::Plan
         } else if self.approvals.is_auto() {
             Mode::Auto
         } else {
@@ -694,6 +742,8 @@ impl ChatApp {
             Mode::Auto => "a waiting card it would run is approved now; always-ask items keep waiting".to_string(),
             Mode::Ask => "the next risky call asks (a running tool keeps running)".to_string(),
             Mode::HandsOff => "a waiting card it would run is approved now, and so are the cards the workspace has set aside (its secrets, its own namespace, files inside it); every other always-ask item keeps waiting".to_string(),
+            Mode::AcceptEdits => "edits inside the workspace run without a card from the next call; commands ask".to_string(),
+            Mode::Plan => "the next call that would change something is refused until you accept the plan".to_string(),
         };
         self.push_note(format!("Approvals changed to {} during this run: {what}.", m.label()));
     }
@@ -770,7 +820,9 @@ impl ChatApp {
             Approvals::Ask => format!("Ask first: asks before anything you have not approved; remembers your session approvals. {next}"),
             Approvals::Auto => format!("Auto-approve safe: asks only for risky actions; deleting, secrets and the screen always ask. {next}"),
             Approvals::Pinned => format!("Auto-approve safe, kept for this workspace: asks only for risky actions. {next}"),
-            Approvals::HandsOff => format!("Hands-off (this session, trusted dev computer only): answers by itself the secrets the workspace set aside, teardown and delete in its own namespace, and files inside the workspace; everything else asks. {next}"),
+            Approvals::AcceptEdits => format!("Accept edits: edits and file work inside the workspace run without asking; commands ask. {next}"),
+            Approvals::Plan => format!("Plan: the agent explores and presents a plan; it is read-only until you accept it. {next}"),
+            Approvals::HandsOff => format!("Hands-off (trusted dev computer only): answers by itself the secrets the workspace set aside, teardown and delete in its own namespace, and files inside the workspace; everything else asks. {next}"),
         }
     }
 
@@ -906,6 +958,7 @@ impl ChatApp {
                 return;
             }
         }
+        self.sync_strategy(cx);
         self.error = None;
         self.ap_step.clear();
         self.ask = None;
@@ -1285,6 +1338,18 @@ impl ChatApp {
                 _ => r.pause(),
             }
         }
+        // F-IDE-142: the answer to the card and the messages the person sent from the agent inbox, taken once
+        if self.run.is_some() {
+            if let Some(i) = self.ledger.as_mut().map(|l| l.inbox()) {
+                if let Some((card, allow)) = i.answer {
+                    if self.approval.as_ref().is_some_and(|a| a.0 == card) {
+                        CxChat(cx).audit("agent.inbox.answer", if allow { "yes" } else { "no" });
+                        self.decide(cx, if allow { Verdict::Approve } else { Verdict::Deny });
+                    }
+                }
+                self.told.extend(i.messages);
+            }
+        }
         if self.run.as_ref().is_some_and(|r| r.is_done()) {
             self.run = None;
             if let Some(mut l) = self.ledger.take() {
@@ -1309,6 +1374,12 @@ impl ChatApp {
                 } else {
                     self.info = Some("Autopilot is on, but the turn did not finish: send a message to start the plan.".into());
                 }
+            }
+            // F-IDE-142: what the person told the run from the agent inbox starts the next turn (their words, one turn)
+            if self.run.is_none() && !self.told.is_empty() {
+                let text = self.told.drain(..).collect::<Vec<_>>().join("\n");
+                CxChat(cx).audit("agent.inbox.message", &format!("{} characters start the next turn", text.chars().count()));
+                self.start_run(cx, text);
             }
         }
     }
@@ -2311,7 +2382,7 @@ impl App for ChatApp {
 
     /// Smooth wheel steps move the conversation by pixels; the chat list, the message box and every dialog keep whole notches.
     fn scroll_px(&mut self, px: i32, _cx: &AppCx) -> bool {
-        let busy = self.links.card.is_some() || self.secret.is_some() || self.askform.is_some() || self.save.is_some() || self.models.is_some() || self.picker.is_some() || self.grants_open || self.jobs_ui.log_open();
+        let busy = self.links.card.is_some() || self.secret.is_some() || self.askform.is_some() || self.save.is_some() || self.models.is_some() || self.strat_pick.is_some() || self.picker.is_some() || self.grants_open || self.jobs_ui.log_open();
         if busy || self.input.wheel_taken() || self.nav_hover {
             return false;
         }
@@ -2359,6 +2430,10 @@ impl App for ChatApp {
         }
         if self.models.is_some() && !matches!(ev, Event::Tick) {
             self.models_key(ev, cx);
+            return Flow::Stay;
+        }
+        if self.strat_pick.is_some() && !matches!(ev, Event::Tick | Event::MouseMove(..)) {
+            self.strategy_key(ev, cx);
             return Flow::Stay;
         }
         if self.picker.is_some() && !matches!(ev, Event::Tick) {
@@ -2422,8 +2497,12 @@ pub enum Approvals {
     Ask,
     Auto,
     Pinned,
-    /// F-IDE-40: Hands-off, for this session only (never saved), chosen only on a trusted dev computer.
+    /// F-IDE-40: Hands-off, chosen only on a trusted dev computer; kept per workspace since the Strategy picker (D-IDE-STRATEGY-1).
     HandsOff,
+    /// D-IDE-STRATEGY-1: edits inside the workspace run without a card, commands ask.
+    AcceptEdits,
+    /// D-IDE-STRATEGY-1: read-only until the person accepts the plan.
+    Plan,
 }
 
 /// What the chip says Hands-off answers by itself (F-SDK-7501); the hint has the whole sentence.
@@ -2431,7 +2510,29 @@ const HANDS_OFF_BADGE: &str = "its secrets, own namespace, files here";
 
 impl Approvals {
     pub fn is_auto(self) -> bool {
-        self != Approvals::Ask
+        !matches!(self, Approvals::Ask | Approvals::AcceptEdits | Approvals::Plan)
+    }
+    /// D-IDE-STRATEGY-1: the strategy this mode stands for (the old kept Auto-approve is Auto).
+    pub fn strategy(self) -> iyakki_shared::strategy::Strategy {
+        use iyakki_shared::strategy::Strategy;
+        match self {
+            Approvals::Ask => Strategy::Manual,
+            Approvals::AcceptEdits => Strategy::AcceptEdits,
+            Approvals::Plan => Strategy::Plan,
+            Approvals::Auto | Approvals::Pinned => Strategy::Auto,
+            Approvals::HandsOff => Strategy::HandsOff,
+        }
+    }
+    /// D-IDE-STRATEGY-1: the mode of a strategy.
+    pub fn from_strategy(s: iyakki_shared::strategy::Strategy) -> Approvals {
+        use iyakki_shared::strategy::Strategy;
+        match s {
+            Strategy::Manual => Approvals::Ask,
+            Strategy::AcceptEdits => Approvals::AcceptEdits,
+            Strategy::Plan => Approvals::Plan,
+            Strategy::Auto => Approvals::Auto,
+            Strategy::HandsOff => Approvals::HandsOff,
+        }
     }
     /// The stable id kept in the audit log (it never changed with the labels).
     pub fn name(self) -> &'static str {
@@ -2440,6 +2541,8 @@ impl Approvals {
             Approvals::Auto => "auto",
             Approvals::Pinned => "auto-pinned",
             Approvals::HandsOff => "hands-off",
+            Approvals::AcceptEdits => "accept-edits",
+            Approvals::Plan => "plan",
         }
     }
     /// What the person reads on the chip.
@@ -2449,6 +2552,8 @@ impl Approvals {
             Approvals::Auto => "Auto-approve safe",
             Approvals::Pinned => "Auto-approve safe · kept",
             Approvals::HandsOff => "Hands-off",
+            Approvals::AcceptEdits => "Accept edits",
+            Approvals::Plan => "Plan",
         }
     }
     /// A saved or audited name, old or new, back to the mode (`None`: not a mode; Autopilot is not an approval mode here).
@@ -2457,6 +2562,10 @@ impl Approvals {
             "ask" | "ask-first" | "approvals:-ask" => Some(Approvals::Ask),
             "auto" | "auto-approve-safe" | "approvals:-auto" => Some(Approvals::Auto),
             "auto-pinned" | "pinned" | "auto-approve-safe-kept" | "approvals:-auto-·-pinned" => Some(Approvals::Pinned),
+            // D-IDE-STRATEGY-1: the new words (Manual is the old Ask first)
+            "manual" => Some(Approvals::Ask),
+            "accept-edits" => Some(Approvals::AcceptEdits),
+            "plan" => Some(Approvals::Plan),
             _ => None,
         }
     }
@@ -2938,6 +3047,9 @@ impl ChatApp {
                     self.open_models(cx);
                 }
             }
+            // D-IDE-STRATEGY-1: the Strategy button, and Stop hands-off
+            Event::Tab(super::chat_strategy::OPEN_TAB) => self.open_strategy(cx),
+            Event::Tab(super::chat_strategy::STOP_TAB) => self.stop_hands_off(cx),
             Event::Tab(USE_BUILTIN) => {
                 if self.builtin_chip_shown(cx) {
                     self.choose_builtin(cx);
@@ -3528,7 +3640,25 @@ impl ChatApp {
                 put_ev(g, if self.agent { "Agent: on" } else { "Agent: off" }, if self.agent { iyakki_uikit::ui::AMBER } else { MUTED }, cev(Key::Ctrl('g')), "Let the assistant use tools (Ctrl+G)", slot);
             }
             // the chip stays enabled while a run goes: the mode is live (see iyakki_shared::livemode)
-            if self.agent && CxChat(cx).policy().agent && self.rec.is_none() {
+            // D-IDE-STRATEGY-1: a workspace chat has the Strategy picker where the Approvals chip was (the chip's Ctrl+Q cycle stays); Autopilot keeps its own chip
+            if self.agent && CxChat(cx).policy().agent && self.rec.is_none() && self.project.is_some() && !self.autopilot {
+                let st = self.approvals.strategy();
+                let labels = [format!("Strategy: {} ▾", st.label()), format!("{} ▾", st.label())];
+                let label = pick(g, &labels, 0.0);
+                let tint = if st == iyakki_shared::strategy::Strategy::Manual { MUTED } else { iyakki_uikit::legacy_ink::INK_FFA028 };
+                put_ev(g, &label, tint, Event::Tab(super::chat_strategy::OPEN_TAB), "Strategy of the agent in this workspace", 0.0);
+                if st == iyakki_shared::strategy::Strategy::HandsOff {
+                    // plainly, and one tap to stop it (clears every box)
+                    put_ev(g, "Hands-off is on", OK, Event::Tab(super::chat_strategy::OPEN_TAB), "Hands-off is on", 0.0);
+                    put_ev(g, "Stop hands-off", ERR, Event::Tab(super::chat_strategy::STOP_TAB), "Hands-off off, every box cleared", 0.0);
+                }
+                if !self.grants.is_empty() {
+                    let n = self.grants.len();
+                    let labels = [format!("Approved this session: {n}"), format!("Approved: {n}"), format!("✓ {n}")];
+                    let label = pick(g, &labels, 0.0);
+                    put(g, &label, ACCENT, Key::Ctrl('Q'), "What you allowed for this session: click to see it, take one back, or reset all (Ctrl+Shift+Q)");
+                }
+            } else if self.agent && CxChat(cx).policy().agent && self.rec.is_none() {
                 // ONE control with three plain modes: Ask first, Auto-approve safe, Autopilot (Ctrl+Q cycles them)
                 let mode = self.mode_label_in(cx);
                 let labels = [format!("Approvals: {mode}"), mode.clone()];
@@ -3591,7 +3721,7 @@ impl ChatApp {
             }
         }
         // one keyboard owner: the composer, or the embedded editor, and neither while a dialog of the chat is open
-        let overlay = self.secret.is_some() || self.askform.is_some() || self.save.is_some() || self.models.is_some() || self.picker.is_some();
+        let overlay = self.secret.is_some() || self.askform.is_some() || self.save.is_some() || self.models.is_some() || self.strat_pick.is_some() || self.picker.is_some();
         let composer_focus = !overlay && !(self.editor.is_some() && self.edit_focus);
         let field_x = if show_mic { mic_x + mic_d + 8.0 * s } else { area.x + side };
         let ph = "Ask anything… (Ctrl+M for a new line)";
@@ -3642,6 +3772,8 @@ impl ChatApp {
         }
         if let Some(m) = self.models.as_mut() {
             model_picker::draw(g, area, s, cx, m);
+        } else if let Some(sp) = &self.strat_pick {
+            sp.draw(g, area, s, ACCENT);
         } else if let Some(p) = &self.picker {
             g.clear_hits();
             let (px, pw) = (area.x + 24.0 * s, area.w - 48.0 * s);
@@ -5285,6 +5417,30 @@ mod tests {
         assert!(s.paused, "the item says paused: {s:?}");
     }
 
+    // F-IDE-142: the person answers the card of a workspace chat run from the agent inbox (through the core): the run goes on with their yes, and a message
+    // they sent starts the next turn when this one is over
+    #[test]
+    fn the_card_of_a_workspace_chat_run_is_answered_from_the_agent_inbox_and_a_message_starts_the_next_turn() {
+        let (cx, home) = agent_cx("ag-led-inbox", |h| vec![turn("", vec![("w1", "write_file", json!({"path": h.join("q.txt").display().to_string(), "content": "q"}))]), turn("first answer", vec![]), turn("second answer", vec![])]);
+        std::env::set_var("IYAKKI_NO_HOST_HOME", "1"); // flaky-ok: the same constant every test sets, never removed
+        let mut app = ChatApp::new().with_project(ap_scope(&home));
+        app.handle(&Event::Key(Key::Ctrl('g')), &cx);
+        ask(&mut app, &cx, "write q");
+        run_until(&mut app, &cx, |a| a.pending_approval().is_some());
+        let work = cx.agent.host_probe().work(cx.data_dir());
+        let user = cx.session.user.clone();
+        let row = work.items(&user, "", 20).unwrap().into_iter().find(|r| r.id.starts_with("chat-")).expect("the run is an item");
+        let card = work.status(&user, &row.id).unwrap().card.expect("its card").0;
+        assert!(work.tell(&user, &row.id, "now say hello", true).unwrap().done);
+        assert!(!work.answer_card(&user, &row.id, &card, true, false).unwrap().done, "the question first: the run still waits");
+        assert!(app.pending_approval().is_some());
+        assert!(work.answer_card(&user, &row.id, &card, true, true).unwrap().done);
+        run_until(&mut app, &cx, |a| a.last_q == "now say hello");
+        assert_eq!(std::fs::read_to_string(home.join("q.txt")).unwrap(), "q", "the person's yes let the write happen");
+        run_until(&mut app, &cx, |a| !a.is_running());
+        assert_eq!(app.messages().last().unwrap().content, "second answer");
+    }
+
     #[test]
     fn model_errors_are_shown_and_the_ui_recovers() {
         let (cx, _h) = agent_cx("ag6", |_| vec![]); // script is empty: the first model call fails
@@ -5945,6 +6101,13 @@ mod fleet_tests;
 #[cfg(test)]
 #[path = "chat_chain_tests.rs"]
 mod chain_tests;
+
+#[path = "chat_strategy_impl.rs"]
+mod strategy_impl;
+
+#[cfg(test)]
+#[path = "chat_strategy_app_tests.rs"]
+mod strategy_app_tests;
 
 #[cfg(test)]
 #[path = "chat_live_mode_tests.rs"]

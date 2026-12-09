@@ -118,3 +118,69 @@ fn a_whole_filesystem_grant_and_a_missing_folder_are_refused() {
     assert!(door.grant(std::path::Path::new("/definitely/not/here"), "Mac").is_err());
     assert!(door.offer().is_none());
 }
+
+// ---- F-SDK-9977 (tests first): the connector's end of the line wire ------------------------------------------------------------------------------
+
+fn lines(door: &Door, input: &str) -> (Result<usize, String>, Vec<Value>) {
+    let mut out = Vec::new();
+    let r = crate::door::serve_lines(door, std::io::Cursor::new(input.as_bytes().to_vec()), &mut out);
+    (r, String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect())
+}
+
+#[test]
+fn each_line_is_answered_by_the_door_with_its_own_handle_and_the_stream_ending_ends_the_loop() {
+    let d = dir("lines");
+    std::fs::write(d.join("a.txt"), "hello").unwrap();
+    let door = Door::new();
+    let o = door.grant(&d, "Ann's laptop").unwrap();
+    let req = |v: Value| format!("{}\n", v);
+    let input = [
+        req(json!({"handle": o.handle, "op": "list", "dir": ""})),
+        req(json!({"handle": o.handle, "op": "read", "path": "a.txt"})),
+        req(json!({"handle": "someone-elses-handle", "op": "list", "dir": ""})),
+        req(json!({"handle": o.handle, "op": "read", "path": "id_rsa"})),
+    ]
+    .concat();
+    let (n, replies) = lines(&door, &input);
+    assert_eq!(n.unwrap(), 4);
+    assert!(ok(&replies[0]) && replies[0]["entries"][0]["name"] == "a.txt", "{:?}", replies[0]);
+    assert!(ok(&replies[1]) && replies[1]["b64"].as_str().unwrap().starts_with("aGVsbG8"), "{:?}", replies[1]);
+    assert!(!ok(&replies[2]) && replies[2]["error"].as_str().unwrap().contains("let go"), "a wrong handle touches nothing: {:?}", replies[2]);
+    assert!(!ok(&replies[3]), "the secret kinds are refused on this wire too");
+    assert_eq!(door.opens(), 2, "only the two good requests opened anything");
+}
+
+#[test]
+fn a_line_that_is_not_a_request_is_answered_with_a_sentence_and_a_released_folder_answers_nothing_more() {
+    let d = dir("lines-bad");
+    let door = Door::new();
+    let o = door.grant(&d, "Mac").unwrap();
+    let (n, replies) = lines(&door, "this is not json\n[1,2]\n\n{\"op\":\"list\"}\n");
+    assert_eq!(n.unwrap(), 3, "an empty line is skipped, the others are answered");
+    assert!(replies.iter().all(|r| !ok(r) && r["error"].as_str().is_some()), "{replies:?}");
+    door.revoke();
+    let (_, replies) = lines(&door, &format!("{}\n", json!({"handle": o.handle, "op": "list", "dir": ""})));
+    assert!(!ok(&replies[0]) && replies[0]["error"].as_str().unwrap().contains("No folder"));
+    assert_eq!(door.opens(), 0);
+}
+
+#[test]
+fn a_broken_writer_ends_the_loop_with_a_sentence_and_a_line_past_the_limit_is_refused_unread() {
+    struct Broken;
+    impl std::io::Write for Broken {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("pipe closed"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let door = Door::new();
+    door.grant(&dir("lines-broken"), "Mac").unwrap();
+    let e = crate::door::serve_lines(&door, std::io::Cursor::new(b"{\"op\":\"list\"}\n".to_vec()), Broken).unwrap_err();
+    assert!(e.contains("pipe closed"), "{e}");
+    let big = "x".repeat(crate::door::MAX_REQUEST_LINE + 10) + "\n";
+    let mut out = Vec::new();
+    let e = crate::door::serve_lines(&door, std::io::Cursor::new(big.into_bytes()), &mut out).unwrap_err();
+    assert!(e.contains("too long") && door.opens() == 0, "{e}");
+}

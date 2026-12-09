@@ -29,7 +29,7 @@ fn the_model_chooser_has_vendor_chips_a_search_hint_and_a_cancel_button() {
     for chip in ["All", "Claude", "GPT", "Gemini", "Local", "Cancel"] {
         assert!(has(&mut h, chip), "no control {chip}: {:?}", names(&h.record()));
     }
-    assert!(shows(&mut h, "Type to search"));
+    assert!(!shows(&mut h, "Type to search"), "no hint line (D-CHAT-PICK-1)");
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn without_models() -> (Host<ChatApp>, MemChatDesk) {
 fn with_no_model_set_up_the_model_chip_is_there_and_opens_a_chooser_with_the_way_to_settings() {
     let (mut h, _d) = without_models();
     assert!(has(&mut h, "Model: none"), "the chip is there even with no model: {:?}", names(&h.record()));
-    assert!(shows(&mut h, "model: none"), "the footer says so too");
+    assert!(!shows(&mut h, "model: none"), "no second line: the chip says it");
     tap(&mut h, "Model: none");
     assert_eq!(h.app.chooser_open(), Some(true), "the chip opens the chooser");
     assert!(has(&mut h, "Add or change models: Settings, Models"), "the one row there is: {:?}", names(&h.record()));

@@ -2,7 +2,7 @@
 
     python3 -I -m unittest discover -s dist/hwtest -p 'test_m14.py'
 """
-import os, re, sys, unittest
+import os, re, sys, unittest, unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hwcheck
 from hwcheck import Ctx, Verdict, RECIPES
@@ -248,10 +248,17 @@ class Screens(unittest.TestCase):
     def test_snd20(self):
         sw = "Use the Mac's built-in microphone (experimental)"
         withsw = Fake(state(page="Sound", texts=[self.SND, sw])); without = Fake(state(page="Sound", texts=[self.SND]))
-        self.assertEqual(verdict(R1.snd20, withsw, info=lambda c: INFO_MINI)[0], "PASS")
-        self.assertEqual(verdict(R1.snd20, without, info=lambda c: INFO_MINI)[0], "FAIL")
-        self.assertEqual(verdict(R1.snd20, withsw, info=lambda c: INFO_MBP)[0], "FAIL")
-        self.assertEqual(verdict(R1.snd20, without, info=lambda c: INFO_MBP)[0], "PASS")
+        nodev = lambda *a, **k: (0, "")   # the recipe scrolls the page with key presses; no device here
+        allow = Fake(state(page="Sound", texts=[self.SND, "Allow the built-in microphone"]))   # the split UI's action row
+        hide = Fake(state(page="Sound", texts=[self.SND, "Hide the built-in microphone"]))
+        with unittest.mock.patch("time.sleep", lambda s: None):
+            self.assertEqual(verdict(R1.snd20, withsw, info=lambda c: INFO_MINI, dev=nodev)[0], "PASS")
+            self.assertEqual(verdict(R1.snd20, allow, info=lambda c: INFO_MINI, dev=nodev)[0], "PASS")
+            self.assertEqual(verdict(R1.snd20, hide, info=lambda c: INFO_MINI, dev=nodev)[0], "PASS")
+            self.assertEqual(verdict(R1.snd20, without, info=lambda c: INFO_MINI, dev=nodev)[0], "FAIL")
+            self.assertEqual(verdict(R1.snd20, withsw, info=lambda c: INFO_MBP, dev=nodev)[0], "FAIL")
+            self.assertEqual(verdict(R1.snd20, allow, info=lambda c: INFO_MBP, dev=nodev)[0], "FAIL")
+            self.assertEqual(verdict(R1.snd20, without, info=lambda c: INFO_MBP, dev=nodev)[0], "PASS")
 
     PWR = "How fast the processor runs (performance, balanced, power saver) and whether the computer sleeps by itself when it is not used."
 
@@ -273,6 +280,8 @@ class Screens(unittest.TestCase):
         disp = Fake(state(page="Displays", texts=["Several displays: resolution, which is the main one, where the others sit, mirror or extend, and whether layouts are used."]))
         mapped = lambda c, w, n=400: "iyakki INFO ] touch: 27c0:0859 TouchScreen -> DP-4 (auto: only external display)"
         unmapped = lambda c, w, n=400: ""
+        nodev = lambda *a, **k: (1, "")   # boot_log_lines asks the device for the boot's log file; none here
+        R1.dev = nodev; self.addCleanup(lambda: setattr(R1, "dev", hwcheck.dev))
         self.assertEqual(verdict(R1.disp07, disp, shell_out=sh({"input": mt}), dmesg=mapped)[0], "PASS")
         self.assertEqual(verdict(R1.disp07, disp, shell_out=sh({"input": mt}), dmesg=unmapped)[0], "FAIL")
         self.assertEqual(verdict(R1.disp07, disp, shell_out=sh({"input": 'N: Name="Mouse"\nB: PROP=0\n'}), dmesg=mapped)[0], "NEEDS-HUMAN")

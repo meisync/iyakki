@@ -329,7 +329,7 @@ pub fn resolve_local(name: &str) -> Vec<String> {
 
 /// Do `attempt` against the device's address. A device paired by name is tried at its saved address first; when that fails (no answer,
 /// refused, or another device's certificate) the name is looked up again, every address found is tried, and the one that passes the
-/// pinned-certificate check becomes the saved address (`note` says `device moved: old -> new`). The fingerprint stays the security
+/// pinned-certificate check becomes the saved address (`note` says `NAME moved from OLD to NEW`). The fingerprint stays the security
 /// anchor: an answer that points to the wrong machine is refused by `attempt` (the TLS check) and changes nothing.
 pub fn reach<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) -> Vec<String>, attempt: &mut dyn FnMut(&str) -> Result<T, String>, note: &mut dyn FnMut(&str)) -> Result<T, String> {
     reach_by_key(d, home, resolver, &|_| vec![], attempt, note)
@@ -354,19 +354,33 @@ pub fn reach_by_key<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) 
         Ok(v)
     };
     let mut last = String::new();
+    // an address that answered with another certificate: (address, whether the machine's own name led us there)
+    let mut other: Option<(String, bool)> = None;
     if let Some(a) = &first {
         match attempt(a) {
             Ok(v) => return ok(v),
-            Err(e) => last = e,
+            Err(e) => {
+                if e.contains(CERT_CHANGED) {
+                    other = Some((a.clone(), false));
+                }
+                last = e;
+            }
         }
     }
-    let mut found: Vec<String> = if named { resolver(&d.host) } else { vec![] };
+    let by_name: Vec<String> = if named { resolver(&d.host) } else { vec![] };
+    if let Some((a, from_name)) = other.as_mut() {
+        *from_name = by_name.contains(a);
+    }
+    let mut found: Vec<String> = by_name.clone();
     for ip in by_key(&d.key_id()) {
         if !found.contains(&ip) {
             found.push(ip);
         }
     }
     if found.is_empty() {
+        if let Some((a, _)) = &other {
+            return Err(different_machine(d, a));
+        }
         return Err(if named {
             if last.is_empty() { format!("cannot find {} on the local network (is the device on, on the same network, and announcing its name?)", d.host) } else { format!("{last}; and {} did not answer on the local network", d.host) }
         } else {
@@ -377,7 +391,7 @@ pub fn reach_by_key<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) 
         match attempt(ip) {
             Ok(v) => {
                 match &first {
-                    Some(old) => note(&format!("device moved: {old} -> {ip}")),
+                    Some(old) => note(&format!("{} moved from {old} to {ip}", d.name)),
                     None => note(&format!("{} is at {ip}", d.host)),
                 }
                 if let Some(h) = home {
@@ -385,10 +399,32 @@ pub fn reach_by_key<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) 
                 }
                 return Ok(v);
             }
-            Err(e) => last = e,
+            Err(e) => {
+                if e.contains(CERT_CHANGED) {
+                    other = Some((ip.clone(), by_name.contains(ip)));
+                }
+                last = e;
+            }
         }
     }
-    Err(last)
+    match other {
+        Some((ip, true)) => Err(set_up_again(d, &ip)),
+        Some((ip, false)) => Err(different_machine(d, &ip)),
+        None => Err(last),
+    }
+}
+
+/// The words the pinned-certificate check uses when the certificate is not the paired one.
+const CERT_CHANGED: &str = "certificate changed";
+
+/// The address answers, but with another identity, and nothing announcing the saved key was found: another machine took the address.
+fn different_machine(d: &Device, ip: &str) -> String {
+    format!("a different machine is at {ip} (saved: {}); its certificate is not the one paired, so it was not trusted, and no machine announcing {}'s key was found on the local network (is it on, with developer mode on? `iyakki dev scan` lists what answers)", d.name, d.name)
+}
+
+/// The machine's own name answers, with a new certificate: it was reinstalled or reset, so the old pairing no longer holds.
+fn set_up_again(d: &Device, ip: &str) -> String {
+    format!("the machine {} was set up again (new certificate); pair again with `iyakki dev pair {}` (it answers at {ip} with a certificate that is not the one paired, so it was not trusted)", d.name, d.host)
 }
 
 /// The addresses of the devices that announce the short key id `key_id` (`fp=` in the `_iyakki-dev._tcp` TXT data), asked on the local
@@ -478,8 +514,11 @@ const MAX_REPLY: usize = 16 << 20;
 /// The TLS client settings of the developer-mode channel: the device's certificate is self-signed, so instead of a certificate authority the
 /// connection is allowed only to the certificate whose SHA-256 is `expect` (anything when None); the fingerprint seen is left in `seen`.
 /// The fleet's explicit-address transport (F-FLEET-08) uses the same settings.
+/// The endpoint name of the developer-mode client in the post-quantum status (iyakki-tlsprov): the shared provider, the hybrid first.
+pub(crate) const PQ_ENDPOINT: &str = "devmode";
+
 pub(crate) fn pinned_client_config(expect: Option<&str>, seen: Arc<Mutex<Option<String>>>) -> Result<Arc<rustls::ClientConfig>, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = iyakki_tlsprov::provider_for(PQ_ENDPOINT);
     let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?
@@ -978,7 +1017,7 @@ mod tests {
         let mut notes = Vec::new();
         let r = reach(&named("192.168.50.67"), Some(&home), &resolver, &mut tls("192.168.50.66", "none"), &mut |n| notes.push(n.to_string())).unwrap();
         assert_eq!(r, "answered by 192.168.50.66");
-        assert_eq!(notes, vec!["device moved: 192.168.50.67 -> 192.168.50.66".to_string()]);
+        assert_eq!(notes, vec!["mac moved from 192.168.50.67 to 192.168.50.66".to_string()]);
         assert_eq!(home.device(Some("mac")).unwrap().addr, "192.168.50.66", "saved");
         assert_eq!(home.device(Some("mac")).unwrap().host, "iyakki-0a1b2c.local", "the name stays");
         // the saved address works: no lookup at all, nothing said
@@ -994,7 +1033,7 @@ mod tests {
         let mut notes = Vec::new();
         let ok = reach(&named("192.168.50.67"), None, &|_| vec!["192.168.50.67".into(), "192.168.50.66".into()], &mut tls("192.168.50.66", "192.168.50.67"), &mut |n| notes.push(n.to_string())).unwrap();
         assert_eq!(ok, "answered by 192.168.50.66");
-        assert_eq!(notes, vec!["device moved: 192.168.50.67 -> 192.168.50.66".to_string()]);
+        assert_eq!(notes, vec!["mac moved from 192.168.50.67 to 192.168.50.66".to_string()]);
         // a spoofed answer that points only to a machine with another certificate: refused, nothing saved, the error says why
         let dir = std::env::temp_dir().join(format!("iyakki-devspoof-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1002,7 +1041,7 @@ mod tests {
         home.add(named("192.168.50.67")).unwrap();
         let mut notes = Vec::new();
         let e = reach(&named("192.168.50.67"), Some(&home), &|_| vec!["192.168.50.99".to_string()], &mut tls("192.168.50.66", "192.168.50.99"), &mut |n| notes.push(n.to_string())).unwrap_err();
-        assert!(e.contains("certificate changed"), "{e}");
+        assert!(e.contains("was set up again"), "{e}");
         assert!(notes.is_empty() && home.device(Some("mac")).unwrap().addr == "192.168.50.67", "the address is not replaced by a forged one");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1047,3 +1086,7 @@ mod tests {
         assert_eq!(target("/v1/dev/logs", &[("id".into(), "my app".into()), ("since".into(), "3".into())]), "/v1/dev/logs?id=my%20app&since=3");
     }
 }
+
+#[cfg(test)]
+#[path = "client_pq_tests.rs"]
+mod pq_tests;

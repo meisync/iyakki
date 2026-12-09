@@ -51,6 +51,11 @@ pub fn preview_panels() -> Vec<Box<dyn SettingsPanel>> {
     panels_with(Box::new(ports::MemNetwork::new()), Box::new(ports::MemLink::new()), Box::new(shareports::MemShare::new()), Arc::new(iyakki_settings_devices::FakeBluetooth::working()))
 }
 
+/// Like [`panels_with`], and the Network page's "Look for Wi-Fi" opens the shell's Wi-Fi picker popup instead of the inline list (KI-5974).
+pub fn panels_with_popup(network: Box<dyn ports::NetworkPort>, link: Box<dyn ports::LinkPort>, share: Box<dyn shareports::SharePort>, bluetooth: Arc<dyn iyakki_settings_devices::BtPort>) -> Vec<Box<dyn SettingsPanel>> {
+    vec![Box::new(network::NetworkPanel::new(network).with_wifi_popup()), Box::new(link::LinkPanel::new(link)), Box::new(share::SharePanel::new(share)), Box::new(bluetooth::BluetoothPanel::new(bluetooth))]
+}
+
 /// The panels of this area over these ports (the shell adapter passes the real ones), in the order of [`PAGES`].
 pub fn panels_with(network: Box<dyn ports::NetworkPort>, link: Box<dyn ports::LinkPort>, share: Box<dyn shareports::SharePort>, bluetooth: Arc<dyn iyakki_settings_devices::BtPort>) -> Vec<Box<dyn SettingsPanel>> {
     vec![Box::new(network::NetworkPanel::new(network)), Box::new(link::LinkPanel::new(link)), Box::new(share::SharePanel::new(share)), Box::new(bluetooth::BluetoothPanel::new(bluetooth))]

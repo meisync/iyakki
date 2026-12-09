@@ -233,3 +233,110 @@ pub fn templates_body(v: &[StartTemplate]) -> Vec<String> {
 pub fn templates_read(body: &[String]) -> Vec<StartTemplate> {
     body.iter().take(MAX_ROWS).map(|l| cells(l)).filter(|c| !word(c, 0).is_empty()).map(|c| StartTemplate { id: word(&c, 0), workspace: word(&c, 1), title: word(&c, 2), goal: word(&c, 3) }).collect()
 }
+
+/// The most titles one `mobile.waiting` answer carries (the count is always the true one).
+pub const MAX_WAITING: usize = 20;
+
+/// One run that waits for the person, as the phone's notice needs it: the names only, never a conversation line or a card's words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaitingItem {
+    pub id: String,
+    pub workspace: String,
+    pub title: String,
+    /// `approval` (a card waits), `question` (the agent asks) or `blocked`.
+    pub kind: String,
+}
+
+/// What `mobile.waiting` says (F-MOB-120): a digest of every run's visible state (it moves when anything of an agent moves, so the phone asks
+/// again and redraws only then; the core's clock is not in it), the core's clock, how many runs wait for the person (snoozed ones not
+/// counted) and the first [`MAX_WAITING`] of them.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Waiting {
+    pub digest: String,
+    pub now: i64,
+    pub count: u32,
+    pub items: Vec<WaitingItem>,
+}
+
+/// A short stable digest (FNV-1a, 64 bit, 16 hex digits) of what the phone can see of the runs.
+pub fn runs_digest(l: &AgentList, snoozed: &[(String, i64)], waiting: usize) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut eat = |s: &str| {
+        for b in s.bytes().chain(std::iter::once(0x1f)) {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
+    for r in &l.runs {
+        for f in [&r.id, &r.state, &r.waits_for, &r.last_text, &r.title] {
+            eat(f);
+        }
+        eat(&format!("{} {} {} {} {} {}", r.last_activity, r.pct, r.steps_done, r.steps_total, r.paused, r.card.as_ref().map(|c| c.0.as_str()).unwrap_or("")));
+    }
+    for (id, until) in snoozed {
+        eat(&format!("{id}={until}"));
+    }
+    // a snooze that ran out brings a run back into the waiting list without any run changing
+    eat(&format!("w{waiting}"));
+    format!("{h:016x}")
+}
+
+pub fn waiting_body(l: &AgentList, snoozed: &[(String, i64)]) -> Vec<String> {
+    use iyakki_ui_sdk::agentinbox::{Bucket, Wait};
+    let mine: Vec<&AgentRun> = l.runs.iter().filter(|r| r.bucket() == Bucket::Waiting && !snoozed.iter().any(|(id, until)| *id == r.id && *until > l.now)).collect();
+    let mut out = vec![row(&[runs_digest(l, snoozed, mine.len()), l.now.to_string(), mine.len().to_string()])];
+    for r in mine.iter().take(MAX_WAITING) {
+        let kind = match r.wait() {
+            Wait::Approval => "approval",
+            Wait::Blocked => "blocked",
+            _ => "question",
+        };
+        out.push(row(&[r.id.clone(), r.workspace.clone(), r.title.clone(), kind.to_string()]));
+    }
+    out
+}
+
+pub fn waiting_read(body: &[String]) -> Waiting {
+    let head = body.first().map(|l| cells(l)).unwrap_or_default();
+    let items = body.iter().skip(1).take(MAX_WAITING).map(|l| cells(l)).filter(|c| !word(c, 0).is_empty()).map(|c| WaitingItem { id: word(&c, 0), workspace: word(&c, 1), title: word(&c, 2), kind: word(&c, 3) }).collect();
+    Waiting { digest: word(&head, 0), now: num(&head, 1), count: num(&head, 2), items }
+}
+
+/// What `mobile.work_digest` says (F-MOB-14): one row of numbers (running, queued, waiting, blocked, failed, cost in cents, kill switch 1 or 0) and
+/// then one line a workspace that keeps working after sign-out. Counts and names only: no goal, no progress text, no card words.
+pub fn digest_body(l: &iyakki_ui_sdk::work::WorkLine) -> Vec<String> {
+    let mut out = vec![row(&[l.running.to_string(), l.queued.to_string(), l.waiting.to_string(), l.blocked.to_string(), l.failed.to_string(), l.cost_cents.to_string(), if l.killed { "1" } else { "0" }.to_string()])];
+    out.extend(l.kept.iter().take(MAX_WAITING).map(|k| row(std::slice::from_ref(k))));
+    out
+}
+
+pub fn digest_read(body: &[String]) -> iyakki_ui_sdk::work::WorkLine {
+    let head = body.first().map(|l| cells(l)).unwrap_or_default();
+    iyakki_ui_sdk::work::WorkLine {
+        running: num(&head, 0),
+        queued: num(&head, 1),
+        waiting: num(&head, 2),
+        blocked: num(&head, 3),
+        failed: num(&head, 4),
+        cost_cents: num(&head, 5),
+        killed: word(&head, 6) == "1",
+        kept: body.iter().skip(1).take(MAX_WAITING).map(|l| word(&cells(l), 0)).filter(|k| !k.is_empty()).collect(),
+    }
+}
+
+/// The longest computer name the home screen line carries.
+const HOME_NAME_MAX: usize = 40;
+
+/// One line a paired computer for the phone's home screen: what waits for the person first, then what is blocked, running and queued.
+pub fn home_digest_line(name: &str, l: &iyakki_ui_sdk::work::WorkLine) -> String {
+    let name: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).take(HOME_NAME_MAX).collect();
+    if l.killed {
+        return format!("{name}: the kill switch is on, nothing runs");
+    }
+    let parts: Vec<String> = [(l.waiting, "waiting for you"), (l.blocked, "blocked"), (l.running, "running"), (l.queued, "queued"), (l.failed, "failed")].iter().filter(|(n, _)| *n > 0).map(|(n, w)| format!("{n} {w}")).collect();
+    if parts.is_empty() {
+        format!("{name}: nothing in the background")
+    } else {
+        format!("{name}: {}", parts.join(", "))
+    }
+}

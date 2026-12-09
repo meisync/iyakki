@@ -16,11 +16,12 @@ fn root() -> PathBuf {
 const ROUTES: [&str; 4] = ["fx::modal(", "fx::modal_panel(", "fx::own_panel(", "chrome::dialog("];
 
 /// (the screen the rows name, its source file, what that file must call at least once)
-const SCREENS: [(&str, &str); 12] = [
+/// The chat link card, the IDE notes delete question and the IDE git connect question moved onto the SDK Material `Dialog` through
+/// `iyakki-apps::gfx_dialog::GfxCards` (F-SDK-811b, lane implC 2026-12-09), so they no longer call the older painter and are not listed.
+const SCREENS: [(&str, &str); 11] = [
     ("host files dialog (tile)", "crates/iyakki-tile-hostfiles/src/lib.rs"),
     ("bluetooth consent and scan dialogs", "crates/iyakki-apps/src/apps/bluetooth_page.rs"),
     ("chat consent popovers", "crates/iyakki-apps/src/apps/chat.rs"),
-    ("chat link card", "crates/iyakki-apps/src/apps/chat_links.rs"),
     ("IDE git clone and repositories dialogs", "crates/iyakki-apps/src/apps/ide_git_ui.rs"),
     ("inbox consent (tile)", "crates/iyakki-tile-inbox/src/consent.rs"),
     ("inbox app dialogs (tile)", "crates/iyakki-tile-inbox/src/app.rs"),

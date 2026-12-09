@@ -112,6 +112,10 @@ pub(crate) struct Manage {
     searching: bool,
     list: ListView,
     dialog: Option<(Dialog, Ask)>,
+    /// F-SDK-811b: the answered card, drawn until its exit is over.
+    fading: Option<Dialog>,
+    /// The host clock of the last frame (set by the app before it draws), for the dialog's transition.
+    pub(crate) now_ms: u64,
     error: String,
     notice: String,
     route: ScrollRoute,
@@ -122,7 +126,7 @@ impl Manage {
     pub(crate) fn open(port: &mut dyn FlowsPort, kind: Kind) -> Result<Manage, String> {
         let mut list = ListView::new(LIST_BASE, Select::Single);
         list.pick.searchable = false;
-        let mut m = Manage { kind, versions: Vec::new(), templates: Vec::new(), hooks: Vec::new(), lines: Vec::new(), settings: Vec::new(), updates: Vec::new(), pictures: Vec::new(), hook_flow: None, once: None, next: Vec::new(), all_runs: Vec::new(), table: Table::new(TABLE_BASE, Select::Multi, vec![Column::fixed("id", "Run", EM_RUN).priority(0), Column::weight("flow", "Flow", WEIGHT_FLOW).priority(1), Column::fixed("status", "Status", EM_STATUS).priority(2), Column::fixed("when", "When", EM_STATUS).priority(3)]), search: String::new(), searching: false, list, dialog: None, error: String::new(), notice: String::new(), route: ScrollRoute::new() };
+        let mut m = Manage { kind, versions: Vec::new(), templates: Vec::new(), hooks: Vec::new(), lines: Vec::new(), settings: Vec::new(), updates: Vec::new(), pictures: Vec::new(), hook_flow: None, once: None, next: Vec::new(), all_runs: Vec::new(), table: Table::new(TABLE_BASE, Select::Multi, vec![Column::fixed("id", "Run", EM_RUN).priority(0), Column::weight("flow", "Flow", WEIGHT_FLOW).priority(1), Column::fixed("status", "Status", EM_STATUS).priority(2), Column::fixed("when", "When", EM_STATUS).priority(3)]), search: String::new(), searching: false, list, dialog: None, fading: None, now_ms: 0, error: String::new(), notice: String::new(), route: ScrollRoute::new() };
         m.read(port).map_err(|e| e.sentence().to_string())?;
         Ok(m)
     }
@@ -588,7 +592,12 @@ impl Manage {
             DialogEvent::Answer(a) => a == "confirm",
             _ => false,
         };
-        let Some((_, what)) = self.dialog.take() else { return Out::Stay };
+        let Some((d, what)) = self.dialog.take() else { return Out::Stay };
+        // a host with no running clock (0) has no exit to show: the card is dropped at once
+        if self.now_ms > 0 {
+            d.dismiss(self.now_ms);
+            self.fading = Some(d);
+        }
         if sure {
             self.confirmed(what, port)
         } else {
@@ -597,6 +606,7 @@ impl Manage {
     }
 
     pub(crate) fn event(&mut self, ev: &UiEvent, cx: &iyakki_ui_sdk::cx::UiCx, port: &mut dyn FlowsPort) -> Out {
+        self.now_ms = cx.now_ms;
         self.route.track(ev, cx.hover.at);
         if self.dialog.is_some() {
             return self.dialog_event(ev, port);
@@ -726,6 +736,18 @@ impl Manage {
     }
 
     pub(crate) fn view(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, h: f32) {
+        self.view_page(c, th, m, w, h);
+        if let Some(d) = &self.fading {
+            d.run(self.now_ms);
+            if d.is_closed(m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, th, m, Rect::new(0.0, 0.0, w, h));
+            }
+        }
+    }
+
+    fn view_page(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, h: f32) {
         self.route.begin_frame();
         let g = m.gutter();
         let (x, width) = (g, (w - 2.0 * g).max(0.0));
@@ -775,6 +797,7 @@ impl Manage {
                 }
             }
             if let Some((d, _)) = &self.dialog {
+                d.run(self.now_ms);
                 d.draw(c, th, m, Rect::new(0.0, 0.0, w, h));
             }
             return;
@@ -791,6 +814,7 @@ impl Manage {
             self.route.region(0, area);
             self.table.draw(c, th, m, area);
             if let Some((d, _)) = &self.dialog {
+                d.run(self.now_ms);
                 d.draw(c, th, m, Rect::new(0.0, 0.0, w, h));
             }
             return;
@@ -817,6 +841,7 @@ impl Manage {
                 }
             }
             if let Some((d, _)) = &self.dialog {
+                d.run(self.now_ms);
                 d.draw(c, th, m, Rect::new(0.0, 0.0, w, h));
             }
             return;
@@ -830,6 +855,7 @@ impl Manage {
             self.list.draw(c, th, m, a);
         }
         if let Some((d, _)) = &self.dialog {
+            d.run(self.now_ms);
             d.draw(c, th, m, Rect::new(0.0, 0.0, w, h));
         }
     }

@@ -23,6 +23,8 @@ use iyakki_ui_sdk::event::{Mods, UiEvent, UiKey};
 use iyakki_ui_sdk::geom::{Color, Rect};
 use iyakki_ui_sdk::jobsview::JobsView;
 use iyakki_ui_sdk::listview::{Item, ListView, Select};
+use iyakki_ui_sdk::picker::{Picker as StrategyPicker, PickerEvent};
+use iyakki_ui_sdk::toast::Kind as ToastKind;
 use iyakki_ui_sdk::assistant::KEYLESS_GROUP;
 use iyakki_ui_sdk::modeltree::{model_nodes, typed_label, DEFAULT_ROW, SETTINGS_ROW, VENDORS};
 use iyakki_ui_sdk::runlog::RunLogPort;
@@ -57,7 +59,7 @@ pub const ID: &str = "chat";
 pub const ACCENT: Color = iyakki_ui_sdk::themecolours::CHAT;
 
 /// One line of key help for the header.
-pub const HINT: &str = "Enter send · Esc back · tap Earlier, File, Tools or Model to change what the next message does";
+pub const HINT: &str = "Enter send · Esc back";
 
 /// Every key and tap, one per line (the help popup).
 pub const HELP: [&str; 12] = [
@@ -102,8 +104,6 @@ const A_EDIT: u32 = 29;
 const A_DICT: u32 = 30;
 /// F-SDK-7490: the vendor chips of the model chooser (All, Claude, GPT, Gemini, Local) and its Cancel button.
 const A_VENDOR_BASE: u32 = 31;
-/// F-SDK-8904: from this text size factor the model chooser leaves out its heading and hint.
-const COMPACT_TEXT_SCALE: f32 = 2.0;
 const A_PICK_CANCEL: u32 = 36;
 /// F-SDK-7490: the chips' words, and the text each one puts in the list's filter (empty: everything). A chip is a filter word, nothing more; to take
 /// the chips away delete this table, the two constants and the chip row in `view`.
@@ -130,6 +130,11 @@ const MAX_PEND_ROWS: usize = 8;
 const MODELS_TREE_BASE: u32 = 5000;
 const CHATS_TREE_BASE: u32 = 6000;
 /// F-SDK-5700: the ids of the tree's own rows (the others are the index of a model, `g/NAME` for a group and `signin/N` for a model that needs a sign in).
+/// D-CHAT-PICK-1: the AI IDE chats check in the list of chats, and the base of the Strategy picker's actions (a run of `picker::ACTIONS`).
+const A_IDE_CHATS: u32 = 41;
+/// The width of the Strategy field, in text sizes.
+const STRATEGY_EM: f32 = 11.0;
+const STRATEGY_BASE: u32 = 8000;
 /// The rows of the list of chats at the left: this number and the index of the earlier conversation.
 const A_ROW_BASE: u32 = 100;
 const CHAT_BASE: u32 = 200;
@@ -179,6 +184,8 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         ToolSpec::new("chat_earlier_open", "Read an earlier conversation again once this answer is finished (id from chat_earlier_list)", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
         ToolSpec::new("chat_earlier_delete", "Delete one of the person's earlier conversations (id from chat_earlier_list); the person is asked first", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
         ToolSpec::new("chat_list_show", "Show or hide the list of chats at the left of the conversation (wide panes only)", "{\"type\":\"object\",\"properties\":{\"shown\":{\"type\":\"boolean\"}},\"required\":[\"shown\"]}", true),
+        // D-CHAT-PICK-1: the list of chats shows the AI IDE's chats too, or only this app's (nothing is deleted either way)
+        ToolSpec::new("chat_ide_chats_set", "Show the chats the AI IDE started in the list of chats too (on), or only the chats started here (off, the usual); nothing is deleted", "{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\"}},\"required\":[\"on\"]}", true),
         ToolSpec::new("chat_documents_set", "Turn My documents on or off: passages of the person's own documents that match a message go with it (only where this window offers it)", "{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\"}},\"required\":[\"on\"]}", true),
         ToolSpec::new("chat_read_aloud_set", "Turn Read aloud on or off: each finished answer is read with the person's voice (only where this window has a voice)", "{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\"}},\"required\":[\"on\"]}", true),
         ToolSpec::new("chat_approvals_set", "Choose how the person's yes is given to a tool's card: ask (Ask first), session (Auto-approve safe until the session ends), kept (Auto-approve safe, kept for this person) or handsoff (trusted dev computer only: the workspace's chosen secrets, own namespace and files answer themselves, the rest asks). This tool always asks, in every mode", "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"description\":\"ask, session, kept or handsoff\"}},\"required\":[\"mode\"]}", true),
@@ -232,6 +239,8 @@ fn view_of(desk: &mut dyn ChatDeskPort, n: u32, gate: &Rc<RefCell<Gate>>) -> (Ch
     chat.focused = true;
     // F-SDK-8305: the one quiet line that says what the assistant is doing (the editor's assistant has it since F-SDK-7500)
     chat.status_line_shown = true;
+    // F-SDK-624a: the Copy button of a code block and a pressed link of an answer go to the person's copy slot (this app opens no address)
+    chat.copies_to_app = true;
     (chat, hooked)
 }
 
@@ -363,6 +372,10 @@ pub struct ChatApp {
     /// F-SDK-331, F-SDK-9303: the strip of the person's detached jobs (a host that gave a port), and whether it is shown. Not read while hidden.
     jobs: Option<JobsView>,
     jobs_on: bool,
+    /// D-CHAT-PICK-1: the chats the AI IDE started are listed here too (off by default: the list is the chats started in this app).
+    show_ide: bool,
+    /// D-CHAT-PICK-1: the Strategy picker at the bottom (the same chooser the SDK's other apps use); its rows are the approval modes.
+    strategy: StrategyPicker,
 }
 
 /// The chooser of the model (`models`) or the role: the ids of its rows (the row after them, in the models chooser, opens Settings, Models).
@@ -491,6 +504,74 @@ impl ChatApp {
             chat_rows: Vec::new(),
             jobs: None,
             jobs_on: false,
+            show_ide: false,
+            strategy: ChatApp::strategy_picker(),
+        }
+    }
+
+    /// D-CHAT-PICK-1: the Strategy picker: Manual (asks before actions), Auto (safe tools answer without asking, this session), Auto (kept) and, only where the
+    /// computer is a trusted dev computer, Hands-off. The closed field shows the one in use. To remove: delete this method, the field and the bottom row of `view`.
+    fn strategy_picker() -> StrategyPicker {
+        let mut p = StrategyPicker::new(STRATEGY_BASE, "Strategy");
+        p.dropdown = true;
+        p.set_options(vec![Item::new(ApprovalMode::AskFirst.word(), "Manual"), Item::new(ApprovalMode::AutoSession.word(), "Auto"), Item::new(ApprovalMode::AutoKept.word(), "Auto (kept)")]);
+        p.set_value(ApprovalMode::AskFirst.word());
+        p
+    }
+
+    /// The words of an approval mode on the Strategy picker.
+    pub fn strategy_word(mode: ApprovalMode) -> &'static str {
+        match mode {
+            ApprovalMode::AskFirst => "Manual",
+            ApprovalMode::AutoSession => "Auto",
+            ApprovalMode::AutoKept => "Auto (kept)",
+            ApprovalMode::HandsOff => "Hands-off",
+        }
+    }
+
+    /// D-CHAT-PICK-1: the chats of this app, and the AI IDE's only while the person asked for them: the one place the port's list is read for the screen.
+    fn runs_listed(&mut self) -> iyakki_ui_sdk::chatdesk::DeskResult<Vec<RunRow>> {
+        let show = self.show_ide;
+        self.desk.runs().map(|v| v.into_iter().filter(|r| show || !r.is_ide()).collect())
+    }
+
+    /// D-CHAT-PICK-1: whether the AI IDE's chats are listed too.
+    pub fn ide_chats_shown(&self) -> bool {
+        self.show_ide
+    }
+
+    /// D-CHAT-PICK-1: list the AI IDE's chats too, or only this app's. Nothing is deleted either way.
+    pub fn set_ide_chats(&mut self, on: bool) {
+        self.show_ide = on;
+        self.recent_stale = true;
+        self.earlier = None;
+    }
+
+    /// D-CHAT-PICK-1: the Strategy picker's rows and value follow the desk (Hands-off appears only where the desk offers it).
+    fn sync_strategy(&mut self) {
+        let hands = self.offered.contains(&SWITCH_APPROVALS) && self.desk.hands_off_offered();
+        let mut rows = vec![Item::new(ApprovalMode::AskFirst.word(), "Manual"), Item::new(ApprovalMode::AutoSession.word(), "Auto"), Item::new(ApprovalMode::AutoKept.word(), "Auto (kept)")];
+        if hands || self.approvals == ApprovalMode::HandsOff {
+            rows.push(Item::new(ApprovalMode::HandsOff.word(), "Hands-off"));
+        }
+        if !self.strategy.is_open() {
+            if self.strategy.options().len() != rows.len() {
+                self.strategy.set_options(rows);
+            }
+            self.strategy.set_value(self.approvals.word());
+        }
+    }
+
+    /// D-CHAT-PICK-1: a row of the Strategy picker was chosen.
+    fn strategy_chosen(&mut self, id: &str) {
+        let mode = [ApprovalMode::AskFirst, ApprovalMode::AutoSession, ApprovalMode::AutoKept, ApprovalMode::HandsOff].into_iter().find(|m| m.word() == id);
+        if let Some(m) = mode {
+            // D-CHAT-PICK-1: what the mode answers by itself is said once, as a toast, when it is chosen (it was a badge line that stayed)
+            if self.set_approvals(m).is_ok() {
+                if let Some(b) = m.badge() {
+                    self.chat.toast(b, ToastKind::Info);
+                }
+            }
         }
     }
 
@@ -684,7 +765,7 @@ impl ChatApp {
             return;
         }
         self.picker = None;
-        match self.desk.runs() {
+        match self.runs_listed() {
             Ok(rows) => {
                 self.error.clear();
                 let rows: Vec<RunRow> = rows.into_iter().take(MAX_RUNS).collect();
@@ -814,6 +895,28 @@ impl ChatApp {
         }
     }
 
+    /// F-SDK-9957: choose the agent account `account` (`claude-code` or `claude-code@work`) for the next message: the core lists it as the choice
+    /// `ext/<account>/default` when it is installed, signed in and switched on. Nothing is sent. A name that is not an account, or an account the core does not
+    /// list, is said in words and changes nothing.
+    pub fn open_account(&mut self, account: &str) {
+        let well_formed = !account.is_empty() && account.len() <= 64 && account.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | '@'));
+        if !well_formed || account.matches('@').count() > 1 {
+            self.error = say("That is not the name of an agent account.");
+            return;
+        }
+        if std::mem::take(&mut self.open_pending) {
+            (self.offered, self.docs_on, self.read_on, self.approvals, self.agent_on) = ChatApp::desk_state(&mut *self.desk);
+            self.agent_line = if self.offered.contains(&SWITCH_AGENT) { self.desk.agent_line() } else { None };
+            self.chat.open();
+        }
+        let id = format!("ext/{account}/default");
+        if self.chat.choices(true).0.iter().any(|c| c.id == id) {
+            let _ = self.choose_id(true, &id);
+        } else {
+            self.error = say("That agent account is not one of the choices. Install it, sign in and switch it on in Settings, Agents.");
+        }
+    }
+
     /// Choose the model (`true`) or the role by its id for the next message, and keep the choice for the next conversations.
     pub fn choose_id(&mut self, models: bool, id: &str) -> Result<String, String> {
         let (list, _) = self.chat.choices(models);
@@ -847,7 +950,7 @@ impl ChatApp {
 
     /// Read the earlier conversation named by its id again (the same as a tap on its row).
     pub fn open_earlier_id(&mut self, id: &str) -> Result<(), String> {
-        let rows = self.desk.runs().map_err(|e| say(&e.sentence()))?;
+        let rows = self.runs_listed().map_err(|e| say(&e.sentence()))?;
         let Some(i) = rows.iter().take(MAX_RUNS).position(|r| r.id == id) else {
             return Err("There is no earlier conversation with that id.".into());
         };
@@ -910,6 +1013,16 @@ impl ChatApp {
 
     pub fn clear_files(&mut self) {
         self.attach.clear();
+    }
+
+    /// F-SDK-624a: what the answer's rich text reported: the code to copy, or the address of a link (copied, never opened). A refusal is one red line.
+    fn settle_rich(&mut self) {
+        let t = self.chat.take_copy().or_else(|| self.chat.take_link().map(|l| l.url));
+        if let Some(t) = t {
+            if let Err(e) = self.desk.copy(&t) {
+                self.error = say(&e.sentence());
+            }
+        }
     }
 
     /// Put the answer in the person's copy slot. `Ok(false)` when there is nothing to copy; a refusal is one red line (and the `Err`) and loses nothing.
@@ -1255,7 +1368,7 @@ impl ChatApp {
                 self.mark_read();
             }
         }
-        if let Ok(rows) = self.desk.runs() {
+        if let Ok(rows) = self.runs_listed() {
             match rows.iter().find(|r| r.id == id) {
                 Some(r) if r.status == "running" => {}
                 Some(r) => {
@@ -1345,7 +1458,7 @@ impl ChatApp {
                 if self.names.is_empty() { "(none)".to_string() } else { self.names.join(", ") },
                 if self.attach.is_empty() { "(none)".to_string() } else { self.attach.join(", ") }
             )),
-            "chat_earlier_list" => match self.desk.runs() {
+            "chat_earlier_list" => match self.runs_listed() {
                 Ok(rows) if rows.is_empty() => Ok("No earlier conversations.".into()),
                 Ok(rows) => {
                     let now = self.desk.now();
@@ -1404,7 +1517,7 @@ impl ChatApp {
             }
             "chat_earlier_open" => {
                 let id = args.str("id").ok_or("an id is needed (see chat_earlier_list)")?.to_string();
-                let rows = self.desk.runs().map_err(|e| e.sentence())?;
+                let rows = self.runs_listed().map_err(|e| e.sentence())?;
                 if !rows.iter().take(MAX_RUNS).any(|r| r.id == id) {
                     return Err("There is no earlier conversation with that id.".into());
                 }
@@ -1413,7 +1526,7 @@ impl ChatApp {
             }
             "chat_earlier_delete" => {
                 let id = args.str("id").ok_or("an id is needed (see chat_earlier_list)")?.to_string();
-                let rows = self.desk.runs().map_err(|e| e.sentence())?;
+                let rows = self.runs_listed().map_err(|e| e.sentence())?;
                 if !rows.iter().take(MAX_RUNS).any(|r| r.id == id) {
                     return Err("There is no earlier conversation with that id.".into());
                 }
@@ -1423,6 +1536,11 @@ impl ChatApp {
                     self.later = Some(Later::New);
                 }
                 Ok("That conversation is deleted.".into())
+            }
+            "chat_ide_chats_set" => {
+                let on = args.bool("on").ok_or("on is true or false")?;
+                self.set_ide_chats(on);
+                Ok(if on { "The AI IDE's chats are listed too." } else { "Only the chats started here are listed." }.into())
             }
             "chat_list_show" => {
                 self.chats_shown = args.bool("shown").ok_or("shown is true or false")?;
@@ -1630,7 +1748,12 @@ impl ChatApp {
             }
             A_AGENT => {
                 let on = !self.agent_on;
-                let _ = self.set_switch(SWITCH_AGENT, on);
+                // D-CHAT-PICK-1: the host's one sentence about the agent is said once, when the person turns it on or off (not a line that stays)
+                if self.set_switch(SWITCH_AGENT, on).is_ok() {
+                    if let Some(line) = self.agent_line.clone() {
+                        self.chat.toast(&line, ToastKind::Info);
+                    }
+                }
             }
             A_DICT => {
                 let on = !self.dictating;
@@ -1659,8 +1782,12 @@ impl ChatApp {
             A_JOBS => self.jobs_on = self.jobs.is_some() && !self.jobs_on,
             A_COMPRESS => {
                 let on = !self.compress_on;
-                let _ = self.set_switch(SWITCH_COMPRESS, on);
+                // D-CHAT-PICK-1: where the text goes while the shortening is on is said once, as a toast, not as a line that stays
+                if self.set_switch(SWITCH_COMPRESS, on).is_ok() && on {
+                    self.chat.toast(COMPRESS_PRIVACY, ToastKind::Info);
+                }
             }
+            A_IDE_CHATS => self.set_ide_chats(!self.show_ide),
             // F-SDK-8902: state, then day, then folder, then state again
             A_GROUP => (self.by_day, self.by_folder) = match (self.by_day, self.by_folder) {
                 (false, false) => (true, false),
@@ -1759,6 +1886,11 @@ impl UiApp for ChatApp {
     /// F-SDK-9963: the thread a restart gives back; it reads the conversation again and sends nothing. Another app's request, damaged text or a thread that
     /// is not there any more changes nothing and shows no error.
     fn open_item(&mut self, item: &str) {
+        // F-SDK-9957: Settings, Agents `Open`: the agent account (`kind` or `kind@label`) answers the next message
+        if let Some(account) = item.strip_prefix("account:") {
+            self.open_account(account);
+            return;
+        }
         let Some(id) = item.strip_prefix("state:thread=") else { return };
         if id.is_empty() || id.contains(';') {
             return;
@@ -1836,6 +1968,15 @@ impl UiApp for ChatApp {
                 self.read_new_answer();
                 self.follow_run();
             }
+            // F-SDK-624a: words selected in an answer are what Ctrl+C copies (with none selected the chord copies the whole answer, as before)
+            UiEvent::KeyMod(k, m) if !self.names_focus && !self.attach_focus && self.chat.key_mod(*k, *m) => {
+                self.settle_rich();
+                self.settle();
+            }
+            // F-SDK-624a: a mouse drag over an answer selects words, a long press selects one and opens the menu (Copy, Select all)
+            UiEvent::Gesture(g) if self.chat.gesture(g) => {
+                self.settle_rich();
+            }
             UiEvent::KeyMod(k, m) => {
                 if self.names_focus || self.attach_focus {
                     // a chord inside a line being typed is not a command
@@ -1846,7 +1987,12 @@ impl UiApp for ChatApp {
                 self.settle();
             }
             UiEvent::Key(k) => {
-                if self.names_focus {
+                if self.strategy.is_open() {
+                    // D-CHAT-PICK-1: the Strategy list has every key while it is open: Up and Down move, Enter chooses, typing searches, Esc closes it
+                    if let PickerEvent::Chosen(id) = self.strategy.key(*k) {
+                        self.strategy_chosen(&id);
+                    }
+                } else if self.names_focus {
                     self.names_key(*k);
                 } else if self.attach_focus {
                     self.attach_key(*k);
@@ -1920,7 +2066,9 @@ impl UiApp for ChatApp {
                 self.settle();
             }
             UiEvent::Text(t) => {
-                if self.names_focus {
+                if self.strategy.is_open() {
+                    self.strategy.text(t);
+                } else if self.names_focus {
                     Self::type_into(&mut self.names_input, t);
                 } else if self.attach_focus {
                     Self::type_into(&mut self.attach_input, t);
@@ -1951,7 +2099,11 @@ impl UiApp for ChatApp {
             }
             UiEvent::Action(a) => {
                 let a = *a;
-                if self.jobs.is_some() && (JOBS_BASE..JOBS_BASE + 1000).contains(&a) {
+                if self.strategy.owns(a) {
+                    if let PickerEvent::Chosen(id) = self.strategy.action(a) {
+                        self.strategy_chosen(&id);
+                    }
+                } else if self.jobs.is_some() && (JOBS_BASE..JOBS_BASE + 1000).contains(&a) {
                     if let Some(v) = self.jobs.as_mut() {
                         v.action(a);
                     }
@@ -1986,6 +2138,7 @@ impl UiApp for ChatApp {
                         }
                     } else {
                         self.chat.action(a);
+                        self.settle_rich();
                         // KI-3948: the first screen's `Try a free model` only sets a flag in the view; this app opens its chooser at that group
                         if self.chat.take_try_free() {
                             self.open_free_group();
@@ -2002,13 +2155,39 @@ impl UiApp for ChatApp {
     }
 
     fn view(&mut self, c: &mut dyn Canvas, cx: &UiCx) {
+        self.sync_strategy();
+        let th = cx.colors_with_accent(ACCENT);
+        let m = cx.metrics();
         let (w, h) = c.size();
+        let side = if w >= MEDIUM_BELOW && self.chats_shown { m.em(SIDE_EM).min(w * 0.3) } else { 0.0 };
+        // D-CHAT-PICK-1: the bottom row of the pane is the Strategy picker (where the desk offers approvals): the conversation takes what is above it
+        let row = if self.offered.contains(&SWITCH_APPROVALS) && self.earlier.is_none() { m.min_target() + m.gap(Space::Sm) } else { 0.0 };
+        self.view_pane(c, cx, row);
+        if row > 0.0 {
+            let (sm, md, t) = (m.gap(Space::Sm), m.gap(Space::Md), m.min_target());
+            let y = h - md - t;
+            let label = "Strategy";
+            let cap = m.size(TypeRole::Caption);
+            let lw = c.measure(cap, label, TextStyle::Regular);
+            let fx = side + md + lw + sm;
+            let fw = m.em(STRATEGY_EM).min((w - fx - md).max(0.0));
+            c.text(side + md, y + ((t - cap) / 2.0).max(0.0), cap, th.muted, label, TextStyle::Regular);
+            let pane = Rect::new(side, 0.0, w - side, h);
+            self.strategy.draw(c, &th, &m, Rect::new(fx, y, fw, t), pane);
+        }
+    }
+}
+
+impl ChatApp {
+    fn view_pane(&mut self, c: &mut dyn Canvas, cx: &UiCx, below: f32) {
+        let (w, h) = c.size();
+        let h = (h - below).max(0.0);
         let th = cx.colors_with_accent(ACCENT);
         let m = cx.metrics();
         self.chat.reserve_right = cx.corner_reserve;
         self.chat.page = true;
         self.chat.paste_action = Some(A_PASTE);
-        c.gradient(Rect::new(0.0, 0.0, w, h), th.bg_top, th.bg_bottom);
+        c.gradient(Rect::new(0.0, 0.0, w, h + below), th.bg_top, th.bg_bottom);
         let (xs, sm, md) = (m.gap(Space::Xs), m.gap(Space::Sm), m.gap(Space::Md));
         let t = m.min_target();
         let small = m.size(TypeRole::Caption);
@@ -2048,15 +2227,7 @@ impl UiApp for ChatApp {
             if self.offered.contains(&SWITCH_READ_ALOUD) {
                 checks.push(("Read aloud", A_READ, self.read_on));
             }
-            if self.offered.contains(&SWITCH_APPROVALS) {
-                specs.push((format!("Approvals: {}", self.approvals.label()), A_APPROVALS, self.approvals.auto(), false, true));
-                // F-SDK-7501: beside the chip, what is answered by itself: Hands-off shows its short form, the Auto words their badge
-                if let Some(b) = self.approvals.badge_short() {
-                    specs.push((format!("Answers by itself: {b}"), A_APPROVALS, true, false, true));
-                } else if let Some(b) = self.approvals.badge() {
-                    specs.push((b.into(), A_BADGE, false, false, false));
-                }
-            }
+            // D-CHAT-PICK-1: the approvals chip and its badge are the Strategy picker at the bottom now (same modes, same tool `chat_approvals_set`)
             if self.offered.contains(&SWITCH_AGENT) {
                 checks.push(("Agent", A_AGENT, self.agent_on));
             }
@@ -2124,12 +2295,7 @@ impl UiApp for ChatApp {
             y += m.leading(small) + xs;
         }
 
-        // F-SDK-3501: the agent, one line, said and never changed here (the account's agent policy is Settings')
-        if let Some(line) = self.agent_line.as_deref().filter(|_| self.earlier.is_none()) {
-            let s = fit(c, small, line, TextStyle::Regular, area.w);
-            c.text(area.x, y, small, th.muted, &s, TextStyle::Regular);
-            y += m.leading(small) + xs;
-        }
+        // D-CHAT-PICK-1: the agent's sentence is a toast when the switch is used (and `chat_agent_status` reads it); no line stays on the screen
 
         // a refusal of the desk, one red line
         if !self.error.is_empty() {
@@ -2147,12 +2313,6 @@ impl UiApp for ChatApp {
         let rest = |y: f32| Rect::new(area.x, y, area.w, (area.bottom() - y).max(0.0));
         let enough = |y: f32, need: f32| rest(y).h - need >= MIN_ROWS * t;
 
-        // F-SDK-8302: where the text goes while the shortening is on, in one sentence
-        if self.compress_on && self.earlier.is_none() && self.picker.is_none() {
-            let s = fit(c, small, COMPRESS_PRIVACY, TextStyle::Regular, area.w);
-            c.text(area.x, y, small, th.muted, &s, TextStyle::Regular);
-            y += m.leading(small) + xs;
-        }
         // F-SDK-8303: the pending messages, each with Edit and Drop, under a count chip
         if self.earlier.is_none() && self.picker.is_none() && !self.chat.pending.is_empty() {
             let room = rest(y).h;
@@ -2199,19 +2359,8 @@ impl UiApp for ChatApp {
         let pane = rest(y);
         if let Some(p) = &self.picker {
             let models = p.models;
-            let heading = if models { "Choose the model for the next message" } else { "Choose the role for the next message" };
-            // F-SDK-8904: at text 2x or more on a phone the heading and the hint are not drawn (the chips and the tree need the room; the chips say what
-            // the chooser is). To remove: always draw both.
-            let compact = m.text_scale >= COMPACT_TEXT_SCALE;
-            let mut below = 0.0;
-            if !compact {
-                let s = fit(c, small, heading, TextStyle::Regular, area.w);
-                c.text(pane.x, pane.y, small, th.muted, &s, TextStyle::Regular);
-                below = m.leading(small) + xs;
-                let s = fit(c, small, "Type to search · Enter or a tap chooses · Esc closes", TextStyle::Regular, area.w);
-                c.text(pane.x, pane.y + below, small, th.muted, &s, TextStyle::Regular);
-                below += m.leading(small) + xs;
-            }
+            // D-CHAT-PICK-1: no heading and no hint line (the chips and the list say what this is); to bring them back see git history
+            let below = 0.0;
             // F-SDK-7490: the vendor chips of the model chooser, and Cancel (a finger can close the chooser as well as Esc)
             let now = if models { self.mtree.pick.filter().to_lowercase() } else { self.list.pick.filter().to_lowercase() };
             let mut chips: Vec<(String, u32, bool)> = Vec::new();
@@ -2221,7 +2370,7 @@ impl UiApp for ChatApp {
                 }
             }
             chips.push(("Cancel".to_string(), A_PICK_CANCEL, false));
-            below += flow(c, &th, &m, pane, pane.y + below, &chips) + sm;
+            let below = below + flow(c, &th, &m, pane, pane.y + below, &chips) + sm;
             if models {
                 // F-SDK-5700, F-SDK-7490: the full name of the model under the cursor (its provider, name and the details the label gives, such as the
                 // context size and the cost) is wrapped under the tree, never cut to "Claude ..."
@@ -2282,7 +2431,7 @@ impl ChatApp {
     fn sidebar(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, r: Rect, cx: &UiCx) {
         if self.recent_stale {
             self.recent_stale = false;
-            self.recent = self.desk.runs().map(|v| v.into_iter().take(MAX_RUNS).collect()).unwrap_or_default();
+            self.recent = self.runs_listed().map(|v| v.into_iter().take(MAX_RUNS).collect()).unwrap_or_default();
             self.now = self.desk.now();
         }
         let (xs, sm, md) = (m.gap(Space::Xs), m.gap(Space::Sm), m.gap(Space::Md));
@@ -2301,6 +2450,10 @@ impl ChatApp {
         let group = self.group_word();
         let gw = widgets::button_width(c, m, group).min(inner.w);
         widgets::button(c, th, m, Rect::new(inner.x, y, gw, t), group, A_GROUP, false);
+        y += t + sm;
+        // D-CHAT-PICK-1: the chats the AI IDE started are listed only when the person asks (off by default)
+        let cw = widgets::check_width(c, m, "AI IDE chats").min(inner.w);
+        widgets::check(c, th, m, Rect::new(inner.x, y, cw, t), "AI IDE chats", A_IDE_CHATS, self.show_ide);
         y += t + sm;
         self.rebuild_chat_tree();
         // the row under the pointer is lit (the tree does not know the pointer: the app says which of its rows it is)

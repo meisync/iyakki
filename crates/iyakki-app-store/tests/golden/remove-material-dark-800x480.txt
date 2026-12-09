@@ -62,6 +62,7 @@ rect 0 0 800 480 0a090c82
 hit 0 0 800 480 140 button Behind%20the%20dialog
 shadow 205 176.1 390 127.8 16 6 0000005a
 rrect 205 176.1 390 127.8 28 2b2930ff
+outline 205 176.1 390 127.8 16 0.5 49454fff
 text 217 188.1 20 e6e0e9ff bold Remove%20Meeting%20notes%3F
 clip 217 221.1 366 37.8
 text 217 221.1 14 cac4d0ff regular Remove%20the%20skill%20%22Meeting%20notes%22%3F%20You%20can

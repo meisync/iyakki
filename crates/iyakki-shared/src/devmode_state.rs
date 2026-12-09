@@ -101,7 +101,7 @@ pub struct Snapshot {
     pub app: String,
     pub page: String,
     pub size: (u32, u32),
-    /// The focused element: the label next to the focused field, "a password field", or empty.
+    /// The focused element: `a text field`, with the label next to the field after it (`a text field (Title)`), `a password field`, or empty.
     pub focused: String,
     pub focused_secret: bool,
     pub lines: Vec<Line>,
@@ -115,6 +115,12 @@ pub struct Snapshot {
 fn masked(t: &str) -> bool {
     let n = t.chars().count();
     n >= 3 && t.chars().all(|c| "•●*·∗▪■".contains(c))
+}
+
+/// A text can name a field only if it has a letter in it: a day number ("19"), a time or a count beside a field is not its name (KI-5800: a
+/// Calendar dialog printed `focused: 19`).
+fn is_label(t: &str) -> bool {
+    t.chars().any(char::is_alphabetic)
 }
 
 /// Make a raw frame safe to hand to a computer.
@@ -174,10 +180,12 @@ pub fn build(raw: &Raw) -> Snapshot {
             let best = raw
                 .texts
                 .iter()
-                .filter(|t| !t.2.trim().is_empty() && (t.1 - fy).abs() < f.rect.h && t.0 < fx)
+                .filter(|t| is_label(&t.2) && (t.1 - fy).abs() < f.rect.h && t.0 < fx)
                 .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
-                .or_else(|| raw.texts.iter().filter(|t| !t.2.trim().is_empty() && t.1 < fy && fy - t.1 < 48.0 && t.0 <= fx + 8.0).min_by(|a, b| (fy - a.1).partial_cmp(&(fy - b.1)).unwrap_or(std::cmp::Ordering::Equal)));
-            (best.filter(|_| !private).map(|t| t.2.trim().chars().take(80).collect()).unwrap_or_else(|| "a text field".to_string()), false)
+                .or_else(|| raw.texts.iter().filter(|t| is_label(&t.2) && t.1 < fy && fy - t.1 < 48.0 && t.0 <= fx + 8.0).min_by(|a, b| (fy - a.1).partial_cmp(&(fy - b.1)).unwrap_or(std::cmp::Ordering::Equal)));
+            // the dump says `a text field` for ANY text input, the name after it in brackets when there is one (KI-5800)
+            let name: String = best.filter(|_| !private).map(|t| t.2.trim().chars().take(80).collect()).unwrap_or_default();
+            (if name.is_empty() { "a text field".to_string() } else { format!("a text field ({name})") }, false)
         }
     };
     Snapshot { app: raw.app.clone(), page: raw.page.clone(), size: raw.size, focused, focused_secret, lines, text_hidden: private, buttons, cut }

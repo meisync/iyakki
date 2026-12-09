@@ -24,7 +24,7 @@ pub struct Panel {
 /// What the startup rules read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TouchFact {
-    /// USB touch panels the kernel lists.
+    /// Touch panels the kernel lists: USB ones (re-attached once) and others such as I2C (nothing to re-attach).
     pub panels: usize,
     /// All of them have been re-attached.
     pub attached: bool,
@@ -68,9 +68,57 @@ pub fn state_of(found: &[Panel], ledger_done: &[PathBuf], busy: usize) -> TouchF
     TouchFact { panels: found.len(), attached: busy == 0 && found.iter().all(|p| ledger_done.contains(&p.usb)) }
 }
 
+/// Bit `bit` of a sysfs capability mask (`capabilities/abs`: hex words, most significant first, 64 bits each on this kernel).
+fn mask_bit(text: &str, bit: u32) -> bool {
+    let words: Vec<u64> = text.split_whitespace().filter_map(|w| u64::from_str_radix(w, 16).ok()).collect();
+    let (idx, off) = ((bit / 64) as usize, bit % 64);
+    words.len() > idx && words[words.len() - 1 - idx] >> off & 1 == 1
+}
+
+/// The names of touch screens that do NOT sit on USB (an I2C or built-in panel such as an ELAN2513): input devices that say they are a
+/// direct-touch surface (`INPUT_PROP_DIRECT`), or that have multi-touch position axes without being a pointer (a touch pad is). These have
+/// nothing to re-attach, but they are touch screens and the startup list must say so. Pens are left out.
+pub fn touch_names_not_on_usb(sys: &Path) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let Ok(dir) = std::fs::read_dir(sys.join("class/input")) else { return out };
+    let mut names: Vec<_> = dir.flatten().map(|e| e.path()).collect();
+    names.sort();
+    for p in names {
+        if !p.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.starts_with("input")) {
+            continue;
+        }
+        let name = std::fs::read_to_string(p.join("name")).unwrap_or_default().trim().to_string();
+        let lower = name.to_ascii_lowercase();
+        if name.is_empty() || lower.contains("pen") || lower.contains("stylus") || lower.contains("touchpad") {
+            continue;
+        }
+        let Ok(real) = std::fs::canonicalize(&p) else { continue };
+        if real.ancestors().any(|a| a.join("idVendor").exists()) {
+            continue; // a USB panel: counted by `panels`
+        }
+        let props = u64::from_str_radix(std::fs::read_to_string(p.join("properties")).unwrap_or_default().trim(), 16).unwrap_or(0);
+        let abs = std::fs::read_to_string(p.join("capabilities/abs")).unwrap_or_default();
+        let mt = mask_bit(&abs, 0x35) && mask_bit(&abs, 0x36);
+        let direct = props & 2 != 0;
+        let pointer = props & 1 != 0;
+        if (direct && mt || direct && lower.contains("touch") || mt && !pointer && lower.contains("touch")) && !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// The fact the startup rules read, for the sysfs `sys`: USB panels (re-attach state from the ledger) plus panels that are not on USB (counted,
+/// nothing to wait for).
+pub fn fact_in(sys: &Path, ledger_done: &[PathBuf], busy: usize) -> TouchFact {
+    let mut f = state_of(&panels(sys), ledger_done, busy);
+    f.panels += touch_names_not_on_usb(sys).len();
+    f
+}
+
 pub fn state() -> TouchFact {
     let l = LEDGER.lock().unwrap_or_else(|e| e.into_inner());
-    state_of(&panels(Path::new("/sys")), &l.done, l.busy)
+    fact_in(Path::new("/sys"), &l.done, l.busy)
 }
 
 /// Detach and attach one USB device (`authorized` 0 then 1). The pause lets the kernel finish removing the old input nodes.
@@ -284,6 +332,47 @@ mod tests {
         let p = panels(&t);
         assert_eq!(p.len(), 1, "{p:?}");
         assert!(p[0].usb.ends_with("1-5.3"));
+    }
+
+    /// An I2C input device with its capability files, as sysfs shows them (`properties` and `capabilities/abs` in hex).
+    fn i2c_dev(t: &Path, n: u32, name: &str, props: &str, abs: &str) {
+        let d = t.join(format!("devices/pci0000:00/i2c_designware.1/i2c-ELAN2513:00/i2c-3/3-0010/input/input{n}"));
+        put(&d.join("name"), &format!("{name}\n"));
+        put(&d.join("properties"), &format!("{props}\n"));
+        put(&d.join("capabilities/abs"), &format!("{abs}\n"));
+        std::fs::create_dir_all(t.join("class/input")).unwrap();
+        std::os::unix::fs::symlink(&d, t.join(format!("class/input/input{n}"))).unwrap();
+    }
+
+    #[test]
+    fn an_i2c_touch_screen_without_touch_in_its_name_is_counted_by_its_direct_property() {
+        let t = tempfile_dir("tp-i2c");
+        // ELAN2513: INPUT_PROP_DIRECT (2), multi-touch position axes (bits 0x35 and 0x36 of the abs mask)
+        i2c_dev(&t, 9, "ELAN2513:00 04F3:42B4", "2", "60000000000000");
+        assert!(panels(&t).is_empty(), "no USB parent: not a re-attach panel");
+        assert_eq!(touch_names_not_on_usb(&t), vec!["ELAN2513:00 04F3:42B4".to_string()]);
+        let f = fact_in(&t, &[], 0);
+        assert_eq!(f, TouchFact { panels: 1, attached: true }, "nothing to re-attach, so nothing is waited for");
+    }
+
+    #[test]
+    fn a_touch_pad_and_a_keyboard_on_i2c_are_not_touch_screens() {
+        let t = tempfile_dir("tp-pad");
+        // touch pad: POINTER (1) + BUTTONPAD (4), multi-touch axes
+        i2c_dev(&t, 3, "SYNA2393:00 06CB:7A13 Touchpad", "5", "60000000000000");
+        i2c_dev(&t, 4, "AT Translated Set 2 keyboard", "0", "0");
+        assert!(touch_names_not_on_usb(&t).is_empty());
+        assert_eq!(fact_in(&t, &[], 0), TouchFact { panels: 0, attached: true });
+    }
+
+    #[test]
+    fn a_usb_panel_still_waits_for_its_re_attach_and_an_i2c_panel_beside_it_adds_to_the_count() {
+        let t = tempfile_dir("tp-both");
+        sys(&t);
+        i2c_dev(&t, 9, "ELAN2513:00 04F3:42B4", "2", "60000000000000");
+        assert_eq!(fact_in(&t, &[], 0), TouchFact { panels: 2, attached: false });
+        let usb = panels(&t)[0].usb.clone();
+        assert_eq!(fact_in(&t, &[usb], 0), TouchFact { panels: 2, attached: true });
     }
 
     #[test]

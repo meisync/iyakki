@@ -2134,3 +2134,29 @@ fn the_vpn_gate_allows_a_private_address_inside_what_a_peer_may_carry_never_a_de
     nets.lock().unwrap().clear();
     assert!(!g.allowed("10.8.0.5".parse().unwrap()));
 }
+
+/// F-PQ-01 / F-PQ-04: the HTTPS listener offers the hybrid; a client that offers it ends on X25519MLKEM768 and the accepted connection is recorded by the
+/// endpoint name ("cloudlisten") and the group name only.
+#[test]
+fn https_listener_ends_on_the_hybrid_with_a_client_that_offers_it() {
+    let a = upstream("a");
+    let dir = tmp("pq");
+    let (chain, key) = self_signed(A).unwrap();
+    write_cert(&dir, "appcert", &chain, &key);
+    let p = free_port();
+    let (o, _) = opts();
+    let _l = Listener::start(table(vec![https_route(A, a.port, p, "appcert")]), Arc::new(FileCerts::new(&dir)), Arc::new(NoGate), o).unwrap();
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(CertificateDer::from_pem_slice(chain.as_bytes()).unwrap()).unwrap();
+    let mut cfg = rustls::ClientConfig::builder_with_provider(iyakki_tlsprov::provider()).with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12]).unwrap().with_root_certificates(roots).with_no_client_auth();
+    cfg.resumption = rustls::client::Resumption::disabled();
+    let (s, _, _) = tls_connect(p, A, &Arc::new(cfg)).unwrap();
+    assert_eq!(format!("{:?}", s.get_ref().conn.negotiated_key_exchange_group().unwrap().name()), "X25519MLKEM768");
+    drop(s);
+    // the server side records the connection after its handshake (it may still be on its way: wait for it)
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < deadline && !iyakki_tlsprov::stat("cloudlisten").is_some_and(|st| st.hybrid >= 1) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(iyakki_tlsprov::stat("cloudlisten").is_some_and(|st| st.hybrid >= 1), "the accept was recorded: {:?}", iyakki_tlsprov::stat("cloudlisten"));
+}

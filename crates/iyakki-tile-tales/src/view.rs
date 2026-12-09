@@ -14,6 +14,12 @@ impl StoryApp {
             let r = R::new(area.x, y, area.w, area.y + area.h - y);
             if let Some(e) = &self.error {
                 fx::empty_state(g, r, s, Icon::Tales, "The story could not be written", e, ACCENT);
+                if e == NO_MODEL {
+                    // the one way out, on the page itself: it opens the same chooser as the Model button
+                    let label = "Pick a model";
+                    let cw = g.text_width(13.0 * s, label, Face::Bold) + 13.0 * s * 1.9;
+                    chip(g, r.x + (r.w - cw) / 2.0, r.y + r.h / 2.0 + 70.0 * s, s, label, true, Event::Tab(T_MODEL));
+                }
             } else {
                 let hint = if self.pane_open || self.wide { "Describe it in the box below and press Send." } else { "Open Idea & options, describe it and press Send." };
                 fx::empty_state(g, r, s, Icon::Tales, "Your story will appear here", hint, ACCENT);

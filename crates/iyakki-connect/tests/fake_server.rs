@@ -27,9 +27,7 @@ fn cert(not_after_year: Option<i32>) -> (Vec<u8>, rustls::ServerConfig) {
     let key = rcgen::KeyPair::generate().unwrap();
     let c = params.self_signed(&key).unwrap();
     let der = c.der().to_vec();
-    let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_safe_default_protocol_versions()
-        .unwrap()
+    let cfg = iyakki_tlsprov::server_config_builder("connect-fake-tenant")
         .with_no_client_auth()
         .with_single_cert(vec![c.der().clone()], rustls::pki_types::PrivateKeyDer::try_from(key.serialize_der()).unwrap())
         .unwrap();

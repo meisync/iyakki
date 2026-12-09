@@ -607,7 +607,8 @@ impl p::DomainsPort for RealDomains {
     }
     fn remove_route(&self, host: &str, path: &str) -> Result<String, String> {
         self.env.need_admin()?;
-        self.mgr.remove_route(host, path).map(|r| format!("Removed {}{}.", r.host, r.path_prefix))
+        // the route only (`scn.local/`): the panel says `Removed ...` itself (KI-3970: the page said `Removed Removed scn.local/..`)
+        self.mgr.remove_route(host, path).map(|r| format!("{}{}", r.host, r.path_prefix))
     }
     fn set_listener(&self, c: &ListenerChange) -> Result<String, String> {
         self.env.need_admin()?;
@@ -624,17 +625,14 @@ impl p::DomainsPort for RealDomains {
         self.env.need_admin()?;
         let r = self.route_of(host, path).ok_or("Choose a route first.")?;
         let name = self.mgr.make_trial_cert(&r.host)?;
-        let mut msg = format!("A self-signed trial certificate \"{name}\" for {} is in your vault. Browsers do not trust it and show a warning.", r.host);
+        // the NAME only: the panel says `A self-signed trial certificate "<name>" for <host> is in your vault ...` and ` The route uses it now.` itself (KI-3970)
         if r.scheme == RScheme::Https {
             let mut r2 = r.clone();
-            r2.cert = Some(CertRef::Vault(name));
+            r2.cert = Some(CertRef::Vault(name.clone()));
             let ns = self.mgr.namespace_of(&r);
-            match self.mgr.save_route(Some((&r.host, &r.path_prefix)), r2, ns.as_deref()) {
-                Ok(()) => msg.push_str(" The route uses it now."),
-                Err(e) => msg.push_str(&format!(" The route could not take it: {e}")),
-            }
+            self.mgr.save_route(Some((&r.host, &r.path_prefix)), r2, ns.as_deref()).map_err(|e| format!("The certificate \"{name}\" was made, but the route could not take it: {e}"))?;
         }
-        Ok(msg)
+        Ok(name)
     }
     fn import_cert(&self, name: &str, host: &str, chain_path: &str, key_path: &str) -> Result<String, String> {
         self.env.need_admin()?;
@@ -726,6 +724,20 @@ pub(crate) fn mobile_switches(held: &[String]) -> Vec<Permission> {
         Permission { name: "mobile.control".into(), on: has("work.control"), what: "pause, resume and stop your agents' work from the device (the Mobile view must be on; touch twice to switch on)".into() },
         Permission { name: "mobile.approve".into(), on: has("work.approve"), what: "answer an agent's approval card from the device: whoever holds it can allow what an agent asks to do on this computer (the Mobile view must be on; touch twice to switch on)".into() },
     ]
+}
+
+/// The fourth Mobile view switch (F-MOB-124, "Watching"): may this phone be told, in the background, when an agent waits for the person? On when the
+/// Mobile view is on for the device and nobody muted its watching on this computer. The phone switches its own watching on; this is the computer's veto.
+pub(crate) fn notify_switch(held: &[String], muted: bool) -> Permission {
+    Permission { name: "mobile.watch".into(), on: held.iter().any(|h| h == "work.read") && !muted, what: "let the device be told, in the background, when an agent waits for you (a notice names the workspace and the title only; the device switches watching on itself, and this is your veto)".into() }
+}
+
+/// What touching the Watching switch comes to: whether the device is muted afterwards and the sentence, or the sentence that says why not.
+pub(crate) fn notify_change(held: &[String], on: bool, name: &str) -> Result<(bool, String), String> {
+    if on && !held.iter().any(|h| h == "work.read") {
+        return Err(format!("The Mobile view is off for {name}, so it cannot be told anything. Switch the Mobile view on first."));
+    }
+    Ok((!on, if on { format!("{name} may be told when an agent waits again, if it has watching switched on itself.") } else { format!("Watching is off for {name}: it is told nothing from its next look. The Mobile view works as before.") }))
 }
 
 /// What touching Mobile view switch `k` (0: the view, 1: control, 2: approve) comes to for a device that holds `held`: the scope words it
@@ -879,7 +891,9 @@ impl p::RemotePort for RealRemote {
         let held = self.env.net.agent().client_media().device_holds(&self.root(), id);
         let mut all: Vec<Permission> = DEVICE_PERMISSIONS.iter().map(|(perm, cap, what)| Permission { name: perm.to_string(), on: held.iter().any(|c| c == cap), what: what.to_string() }).collect();
         // the Mobile view's switches of this device come after its permissions (F-MOB-53); no role sets them
-        all.extend(mobile_switches(&self.env.net.agent().client_media().mobile_scopes(&self.root(), id)));
+        let held = self.env.net.agent().client_media().mobile_scopes(&self.root(), id);
+        all.extend(mobile_switches(&held));
+        all.push(notify_switch(&held, cl::notify::muted(&self.root(), id)));
         all
     }
     fn discovery(&self) -> Option<DiscoveryView> {
@@ -905,6 +919,13 @@ impl p::RemotePort for RealRemote {
             let media = self.env.net.agent();
             let held = media.client_media().mobile_scopes(&self.root(), id);
             let k = index - DEVICE_PERMISSIONS.len();
+            if k == 3 {
+                // Watching (F-MOB-124): the computer's veto, asked of no card (off is always allowed, on gives nothing the Mobile view did not)
+                let (muted, said) = notify_change(&held, on, &d.name)?;
+                cl::notify::set_muted(&self.root(), id, muted)?;
+                self.env.audit_log.record(&self.env.user, "settings.client_mobile_notify", &format!("{} {} {}", if on { "on" } else { "off" }, d.name, d.id));
+                return Ok(said);
+            }
             let mut armed = MOBILE_ARMED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let was = armed.take().is_some_and(|(dev, which)| dev == id && which == k);
             let (scopes, said) = match mobile_change(&held, k, on, was, &d.name) {

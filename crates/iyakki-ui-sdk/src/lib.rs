@@ -31,10 +31,14 @@ pub mod agentinbox;
 pub mod agentinboxview;
 #[cfg(feature = "uikit")]
 pub mod workview;
+/// F-SDK-9995: the Work pane (items by state, the DAG, the cards that wait, cancel, pause, retry, plan accept) over `WorkPort`. HOW to remove: delete `workpane.rs` and `workpane_tests.rs` and the port calls marked F-SDK-9995 in `work.rs`.
+#[cfg(feature = "uikit")]
+pub mod workpane;
 pub mod handsoff;
 pub mod machines;
 #[cfg(feature = "uikit")]
 pub mod machinesview;
+pub mod hostswitch;
 #[cfg(feature = "uikit")]
 pub mod handsoffview;
 #[cfg(feature = "uikit")]
@@ -122,6 +126,10 @@ pub mod scrolltest;
 #[cfg(feature = "uikit")]
 pub mod walktest;
 #[cfg(feature = "uikit")]
+pub mod testkit;
+#[cfg(feature = "uikit")]
+pub mod testkit_device;
+#[cfg(feature = "uikit")]
 pub mod treeview;
 #[cfg(feature = "uikit")]
 pub mod audioview;
@@ -175,6 +183,8 @@ pub mod doctor;
 pub mod linuxwin;
 #[cfg(feature = "uikit")]
 pub mod remotefiles;
+#[cfg(feature = "uikit")]
+pub mod remoteplace;
 #[cfg(feature = "uikit")]
 pub mod scan;
 #[cfg(feature = "uikit")]
@@ -264,6 +274,8 @@ pub mod toast;
 /// The SDK's own version: the traits and types above. Additive changes only; a breaking change is a new number and a fixture folder.
 pub const UI_SDK_VERSION: u32 = 1;
 
+#[cfg(all(test, feature = "uikit"))]
+mod remoteplace_tests;
 #[cfg(test)]
 mod objectplace_tests;
 // the compat scanner (iyakki-core-api tests/compat_surfaces.rs) stops reading a file at the first plain `#[cfg(test)] mod`, so test modules sit below the versioned constants
@@ -295,6 +307,8 @@ mod featuresview_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod workview_tests;
 #[cfg(all(test, feature = "uikit"))]
+mod workpane_tests;
+#[cfg(all(test, feature = "uikit"))]
 mod agentinboxview_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod featuremapview_tests;
@@ -302,6 +316,8 @@ mod featuremapview_tests;
 mod handsoffview_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod machinesview_tests;
+#[cfg(test)]
+mod hostswitch_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod scrolltest_tests;
 #[cfg(all(test, feature = "uikit"))]
@@ -339,6 +355,8 @@ mod chatview_tests;
 mod chatview_model_chip_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod chatformat_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod chatview_rich_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod chatdesk_tests;
 #[cfg(test)]
@@ -394,6 +412,8 @@ mod modalform_material_tests;
 mod dialog_scrim_width_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod dialog_surface_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod dialog_border_tests;
 // dialog anatomy, skins and themes (F-SDK-800 to 802)
 #[cfg(all(test, feature = "uikit"))]
 mod dialog_tests;
@@ -576,3 +596,12 @@ mod modelpicker_zones_tests;
 // AG1 (2026-12-03): the smart-agent rows: a tap folds, the Use this agent button picks, the keys fold and choose
 #[cfg(test)]
 mod modelpicker_agent_tests;
+
+#[cfg(test)]
+mod browser_download_tests;
+
+#[cfg(all(test, feature = "uikit"))]
+mod chatview_select_tests;
+
+#[cfg(all(test, feature = "uikit"))]
+mod chatview_picture_tests;

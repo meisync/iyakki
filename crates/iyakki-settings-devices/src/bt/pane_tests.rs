@@ -47,6 +47,17 @@ impl Rig {
         }
     }
 
+    /// Ticks until `done` holds, against a wall-clock budget (not a count of ticks: a tick takes microseconds, a scan or other helper thread may need
+    /// milliseconds, or seconds on a busy machine). Panics with `what` when the budget is spent.
+    fn tick_until(&mut self, what: &str, mut done: impl FnMut(&Rig) -> bool) {
+        let t0 = std::time::Instant::now();
+        while !done(self) {
+            assert!(t0.elapsed() < std::time::Duration::from_secs(30), "timed out waiting for {what}");
+            self.tick(1);
+            std::thread::yield_now();
+        }
+    }
+
     fn key(&mut self, k: Key) {
         self.p.handle(&Event::Key(k));
     }
@@ -997,8 +1008,9 @@ fn up_and_down_choose_switch_paired_devices_scan_and_advanced_and_scan_leaves_wh
     assert!(r.p.scan_popup_open(), "Enter on the Scan row opens the popup");
     r.key(Key::Esc);
     r.f.set(off());
-    r.tick(100);
-    assert!(!r.p.focus_list().contains(&Focus::Scan));
+    // the popup's scan ends on its own thread (Esc asked it to stop): the row leaves when that thread has finished, which takes as long as the
+    // machine lets it, so wait for the row to go (a fixed number of ticks raced the thread)
+    r.tick_until("the Scan row to leave once Bluetooth is off and the scan has ended", |r| !r.p.focus_list().contains(&Focus::Scan));
     let mut rows = r.p.model.paired_rows();
     assert_eq!(rows.remove(0).buttons[0].0, RowAct::Connect);
 }

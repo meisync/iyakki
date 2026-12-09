@@ -43,6 +43,9 @@ pub(super) struct DevPanel {
     /// The key (`r`, `e`, `Q`, `B`) whose switching OFF waits for a second press: a double tap on a switch must not undo a standing
     /// grant by accident (it used to: the second tap of a quick pair switched it off again, or ended every grant with developer mode).
     off_armed: Option<char>,
+    /// The full-trust warning card (F-DEVMODE-34) is open: the key that asked (`Q`, `J` or `Z`) and the computer it is for. Nothing is switched on
+    /// until the person presses `y` ("Turn on full trust"); any other key keeps it off.
+    full_trust_ask: Option<(char, String)>,
     /// The box for the relay's certificate fingerprint (key `F`): typing, Enter keeps it, Esc leaves it.
     pin: iyakki_uikit::ui::TextField,
     pin_focus: bool,
@@ -109,6 +112,24 @@ impl SettingsApp {
         }
     }
 
+    /// Switch a computer's trust on (`B` patches only, `Q` kept, `J` 4 h, `Z` 12 h). Full trust only gets here after the warning card was answered yes.
+    fn trust_on(&mut self, c: char, name: &str, d: &dyn DevModeApi, pol: &iyakki_sec::policy::Policy, user: &str, p: &dyn DeveloperPort) {
+        use dm::trusted::{TrustFor, TrustLevel};
+        let level = if c == 'B' { TrustLevel::Patches } else { TrustLevel::Everything };
+        let how = match c {
+            'J' => TrustFor::Hours(4),
+            'Z' => TrustFor::Hours(12),
+            _ => TrustFor::Kept,
+        };
+        match d.trusted_on(pol, user, name, level, how) {
+            Ok(v) => {
+                p.audit("devmode.trusted.on", name);
+                self.ok(format!("{} {} {}. Every use is logged; the top bar shows it. {}", name, if level == TrustLevel::Patches { "may patch this device without asking" } else { "is a trusted dev computer: its approvals are answered yes by themselves" }, if v.kept() { "until you switch it off (developer mode stays on until then)".to_string() } else { format!("until {}", dm::stamp(v.until)) }, if level == TrustLevel::Patches { "Nothing else." } else { "Passwords, the vault and root are never covered." }));
+            }
+            Err(e) => self.fail(e),
+        }
+    }
+
     pub(super) fn handle_developer(&mut self, k: &Key, p: &dyn DeveloperPort) {
         if !self.admin(p) {
             return;
@@ -120,6 +141,15 @@ impl SettingsApp {
         let d = Self::devmode(p);
         let pol = p.policy();
         let user = p.user();
+        // the full-trust warning card takes the next key whatever it is: only `y` switches full trust on
+        if let Some((c, name)) = self.devel.full_trust_ask.take() {
+            if matches!(k, Key::Char('y')) {
+                self.trust_on(c, &name, d.as_ref(), &pol, &user, p);
+            } else {
+                self.ok("Full trust stays off: nothing was switched on.");
+            }
+            return;
+        }
         if !matches!(k, Key::Char('x') | Key::Delete) {
             self.devel.remove_armed = None;
         }
@@ -424,18 +454,14 @@ impl SettingsApp {
                     }
                     return;
                 }
-                let how = match c {
-                    'J' => TrustFor::Hours(4),
-                    'Z' => TrustFor::Hours(12),
-                    _ => TrustFor::Kept,
-                };
-                match d.trusted_on(&pol, &user, &row.name, level, how) {
-                    Ok(v) => {
-                        p.audit("devmode.trusted.on", &row.name);
-                        self.ok(format!("{} {} {}. Every use is logged; the top bar shows it. {}", row.name, if level == TrustLevel::Patches { "may patch this device without asking" } else { "is a trusted dev computer: its approvals are answered yes by themselves" }, if v.kept() { "until you switch it off (developer mode stays on until then)".to_string() } else { format!("until {}", dm::stamp(v.until)) }, if level == TrustLevel::Patches { "Nothing else." } else { "Passwords, the vault and root are never covered." }));
-                    }
-                    Err(e) => self.fail(e),
+                if level == TrustLevel::Everything {
+                    // the warning card comes first (F-DEVMODE-34): nothing is switched on until a person presses "Turn on full trust"
+                    self.devel.full_trust_ask = Some((*c, row.name.clone()));
+                    self.ok(format!("{} Press y to turn on full trust for {}; any other key keeps it off.", dm::trusted::FULL_TRUST_TITLE, row.name));
+                    return;
                 }
+                let name = row.name.clone();
+                self.trust_on(*c, &name, d.as_ref(), &pol, &user, p);
             }
             Key::Char('w') => {
                 let trusted = d.shell_auto_list();
@@ -918,7 +944,19 @@ impl SettingsApp {
                     Some(t) if all_on => format!("[x] TRUSTED DEV COMPUTER ({}): for dev and test machines only. Every approval this computer would raise (commands, patching, restart) is answered yes by itself and logged; passwords, the vault and root are never covered. Tap to switch off (Q)", ends(t.until)),
                     _ => "[ ] Trusted dev computer: for dev and test machines only. Every approval this computer would raise (commands, patching, restart) is answered yes by itself and logged; passwords, the vault and root are never covered. Kept until you switch it off (developer mode stays on); J: 4 h, Z: 12 h. Tap to allow (Q)".to_string(),
                 };
-                tap_line(g, a, &mut y, s, 13.0, if all_on { ERR } else { MUTED }, Face::Sans, &l2, Some(Event::Key(Key::Char('Q'))));
+                if let Some((_, who)) = self.devel.full_trust_ask.clone() {
+                    // the full-trust warning card: the title, the whole warning, the two buttons (keeping it off is the left one)
+                    y += 4.0 * s;
+                    g.text(a.x, y, 15.0 * s, ERR, &format!("{} ({who})", dm::trusted::FULL_TRUST_TITLE), Face::Bold);
+                    y += 22.0 * s;
+                    for w in g.wrap(13.0 * s, dm::trusted::FULL_TRUST_WARNING, Face::Sans, a.w) {
+                        g.text(a.x, y, 13.0 * s, TEXT, &w, Face::Sans);
+                        y += 18.0 * s;
+                    }
+                    y = request_buttons(g, a, y + 4.0 * s, s, &[(dm::trusted::FULL_TRUST_OFF, TEXT, 'n'), (dm::trusted::FULL_TRUST_ON, ERR, 'y')]) + 8.0 * s;
+                } else {
+                    tap_line(g, a, &mut y, s, 13.0, if all_on { ERR } else { MUTED }, Face::Sans, &l2, Some(Event::Key(Key::Char('Q'))));
+                }
             }
         }
         y

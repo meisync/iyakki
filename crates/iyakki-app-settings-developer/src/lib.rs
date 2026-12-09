@@ -13,6 +13,7 @@ mod draw;
 pub mod git;
 pub mod handsoff;
 pub mod ports;
+pub mod presets;
 pub mod usbc;
 
 use ports::{DeveloperPort, GitKeysPort, HandsOffPagePort, UsbcPort};
@@ -54,3 +55,6 @@ mod usbc_tests;
 mod handsoff_tests;
 #[cfg(test)]
 mod touch_tests;
+// D-DEVMODE-UX-1: the owner's sketch of the Developer mode page (2026-12-08)
+#[cfg(test)]
+mod devmode_ux_tests;

@@ -51,6 +51,7 @@ import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -67,6 +68,8 @@ public final class MainActivity extends Activity {
     private static final int NOTIFY_REQUEST = 2;
     private static final int PICK_FILE = 10;
     private static final int SAVE_FILE = 11;
+    private static final int VPN_CONSENT = 12;
+    private static final int VPN_ALLOW = 13;
     private static final int PROBE_TIMEOUT_MS = 4000;
     /** The longest text the shell stores or puts on the clipboard for the page. */
     private static final int MAX_TEXT = 256 * 1024;
@@ -100,6 +103,10 @@ public final class MainActivity extends Activity {
     /** The relay that carries the open computer's view to the computer over the trusted certificate, and the local address the view loads from. */
     private PinnedRelay relay;
     private String openOrigin = "";
+    /** A tap on a watching notice asked for this computer (address TAB fingerprint); the app's page takes it. */
+    private volatile String pendingOpen = "";
+    /** The computer being opened now: its watcher stays paused while the view of another one closes. */
+    private volatile String openingKey = "";
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -112,6 +119,9 @@ public final class MainActivity extends Activity {
         setUpAppView(app);
         root.addView(app, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        takeWatchIntent(getIntent());
+        // the computers the person asked to be watched are watched again whenever the app starts (after the phone restarted, or the system ended the service)
+        WatchService.sync(this);
         app.loadUrl(APP_ORIGIN + "/index.html");
         RadioService.listener = new RadioService.Listener() {
             @Override
@@ -119,6 +129,22 @@ public final class MainActivity extends Activity {
                 callPage("radio", state, name);
             }
         };
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeWatchIntent(intent);
+        callPage("watchOpen");
+    }
+
+    /** A tap on a watching notice: remember which computer it was for (the page opens it in the Mobile view). Only this app's own notices carry the extras. */
+    private void takeWatchIntent(Intent intent) {
+        String addr = intent == null ? null : intent.getStringExtra("watch_addr");
+        String pin = intent == null ? null : intent.getStringExtra("watch_pin");
+        if (addr != null && Watch.okAddr(addr) && pin != null && (pin.isEmpty() || pin.matches("[0-9a-f]{64}"))) {
+            pendingOpen = addr + "\t" + pin;
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------------ the app view
@@ -133,8 +159,17 @@ public final class MainActivity extends Activity {
         s.setSaveFormData(false);
         s.setSupportMultipleWindows(false);
         s.setMediaPlaybackRequiresUserGesture(false);
+        // the app's own page is never zoomed by the person or by the system's text size, and is laid out at the screen's width
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
+        s.setUseWideViewPort(false);
+        s.setLoadWithOverviewMode(false);
+        v.setInitialScale(0);
         v.setBackgroundColor(Color.TRANSPARENT);
         v.addJavascriptInterface(new Shell(), "IyakkiShell");
+        v.addJavascriptInterface(new WalletBridge(), "IyakkiWallet");
         v.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -221,6 +256,20 @@ public final class MainActivity extends Activity {
             waitingFile = null;
             cb.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[] {data.getData()} : null);
         }
+        if (request == VPN_CONSENT) {
+            // the person's answer to Android's own question: never answered by the app
+            if (result == RESULT_OK) {
+                WgVpnService.start(this);
+                callPage("vpnAsked", "1");
+            } else {
+                callPage("vpnAsked", "");
+            }
+            return;
+        }
+        if (request == VPN_ALLOW) {
+            callPage("vpnAllowed", result == RESULT_OK ? "1" : "");
+            return;
+        }
         if (request == SAVE_FILE) {
             String text = waitingExport;
             waitingExport = null;
@@ -298,6 +347,72 @@ public final class MainActivity extends Activity {
     // ------------------------------------------------------------------------------------------------------------ the shell's functions
 
     /** What the app's page may ask of the phone. Every method is called on a web view thread, not the main thread. */
+    private QrWallet wallet;
+    private int walletSeq;
+
+    private QrWallet wallet() {
+        if (wallet == null) {
+            wallet = new QrWallet(this);
+        }
+        return wallet;
+    }
+
+    /** The QR wallet's bridge (F-MOB-156): the page asks, the phone's own lock answers; the saved list never leaves the phone. */
+    private final class WalletBridge {
+        @JavascriptInterface
+        public boolean hasLock() {
+            return wallet().hasLock();
+        }
+
+        @JavascriptInterface
+        public boolean exists() {
+            return wallet().exists();
+        }
+
+        /** Asks for the phone's lock; returns a number, and the answer comes as window.IyakkiWalletDone(code, number) so an old prompt's late answer is told apart. */
+        @JavascriptInterface
+        public int unlock() {
+            final int seq = ++walletSeq;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    wallet().unlock(new QrWallet.Result() {
+                        @Override
+                        public void done(String code) {
+                            app.evaluateJavascript("window.IyakkiWalletDone && window.IyakkiWalletDone('" + code + "'," + seq + ");", null);
+                        }
+                    });
+                }
+            });
+            return seq;
+        }
+
+        @JavascriptInterface
+        public String load() {
+            return wallet().load();
+        }
+
+        @JavascriptInterface
+        public String save(String json) {
+            return wallet().save(json);
+        }
+
+        @JavascriptInterface
+        public void reset() {
+            wallet().reset();
+        }
+
+        @JavascriptInterface
+        public void secure(boolean on) {
+            wallet().secure(on);
+        }
+
+        @JavascriptInterface
+        public void bright(boolean on) {
+            wallet().bright(on);
+        }
+    }
+
     private final class Shell {
         @JavascriptInterface
         public String storeGet(String key) {
@@ -382,7 +497,75 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public String tunnel() {
-            return vpnIsOn() ? "up" : "none";
+            return vpnIsOn() || WgVpnService.isUp() ? "up" : "none";
+        }
+
+        /** Null-like "" when this phone can run the app's own tunnel, else a sentence that says what is missing. */
+        @JavascriptInterface
+        public String vpnProblem() {
+            String p = WgVpnService.problem();
+            return p == null ? "" : p;
+        }
+
+        /** The app's own tunnel: lines `state`, `message`, `server`, `handshake`, `tx`, `rx` (nothing secret). */
+        @JavascriptInterface
+        public String vpnStatus() {
+            return WgVpnService.status();
+        }
+
+        /**
+         * Start the app's own tunnel from the kept WireGuard profile. The first time Android asks the person its own question (the VPN connection
+         * request); the answer comes back to the page as `vpnAsked`. Nothing starts without that tap.
+         */
+        @JavascriptInterface
+        public void vpnStart() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    String problem = WgVpnService.problem();
+                    if (problem != null) {
+                        callPage("vpnAsked", "");
+                        return;
+                    }
+                    Intent ask = android.net.VpnService.prepare(MainActivity.this);
+                    if (ask == null) {
+                        WgVpnService.start(MainActivity.this);
+                        callPage("vpnAsked", "1");
+                    } else {
+                        startActivityForResult(ask, VPN_CONSENT);
+                    }
+                }
+            });
+        }
+
+        /** "1" when Android's one-time VPN permission for this app is already given (nothing is asked), else "". */
+        @JavascriptInterface
+        public String vpnPermission() {
+            return android.net.VpnService.prepare(MainActivity.this) == null ? "1" : "";
+        }
+
+        /**
+         * Ask Android's one-time VPN question without starting anything, so a later start needs no box. The answer goes to the page as `vpnAllowed`
+         * ("1" given, "" refused). The tap is the person's; the app never answers it.
+         */
+        @JavascriptInterface
+        public void vpnAllow() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent ask = android.net.VpnService.prepare(MainActivity.this);
+                    if (ask == null) {
+                        callPage("vpnAllowed", "1");
+                    } else {
+                        startActivityForResult(ask, VPN_ALLOW);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void vpnStop() {
+            WgVpnService.stop(MainActivity.this);
         }
 
         /** Look at an address: connect, read the certificate that is shown, send nothing, hang up. The answer goes to IyakkiApp.probed. */
@@ -503,6 +686,9 @@ public final class MainActivity extends Activity {
             }
             final String key = portKey(addr, want);
             final int port = prefs().getInt(key, 0);
+            // a forgotten computer is not watched any more
+            prefs().edit().putString(WatchService.LIST_KEY, Watch.encode(Watch.without(WatchService.list(MainActivity.this), addr, want))).commit();
+            WatchService.sync(MainActivity.this);
             synchronized (RELAYS) {
                 PinnedRelay old = RELAYS.remove(key);
                 if (old != null) {
@@ -518,6 +704,57 @@ public final class MainActivity extends Activity {
                     }
                 });
             }
+        }
+
+        /**
+         * Watching (F-MOB-122): the computers the person asked to be told about, each with what its watcher is doing now (`connecting`, `watching`,
+         * `reconnecting`, `signin`, `stopped`, `paused`), one `address TAB fingerprint TAB state [TAB count]` line each (the count is what the watcher last heard waiting, F-MOB-28); the first line says whether Android lets this
+         * app show notices (`granted`, `denied` or `na` for an older Android). Off for every computer until the person switches it on.
+         */
+        @JavascriptInterface
+        public String watchState() {
+            StringBuilder o = new StringBuilder();
+            boolean ask = android.os.Build.VERSION.SDK_INT >= 33;
+            o.append(!ask ? "na" : checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED ? "granted" : "denied").append('\n');
+            for (Watch.Entry e : WatchService.list(MainActivity.this)) {
+                o.append(Watch.stateLine(e.addr, e.pin, WatchService.stateOf(e.key()), WatchService.countOf(e.key()))).append('\n');
+            }
+            return o.toString();
+        }
+
+        /** Switch Watching on or off for one computer. On asks Android for the notice permission once (Android 13 and newer). */
+        @JavascriptInterface
+        public void watchSet(final String name, final String addr, final String pin, final boolean on) {
+            final String want = pin == null ? "" : pin.toLowerCase(Locale.ROOT);
+            if (!Watch.okAddr(addr) || !(want.isEmpty() || want.matches("[0-9a-f]{64}"))) {
+                return;
+            }
+            List<Watch.Entry> list = WatchService.list(MainActivity.this);
+            list = on ? Watch.with(list, new Watch.Entry(addr, want, Watch.clean(name == null ? addr : name, 40), "https://" + addr + "/connect")) : Watch.without(list, addr, want);
+            prefs().edit().putString(WatchService.LIST_KEY, Watch.encode(list)).commit();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (on && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, NOTIFY_REQUEST);
+                    }
+                    WatchService.sync(MainActivity.this);
+                }
+            });
+        }
+
+        /** What the person reads before switching Watching on (one wording, kept in Watch). */
+        @JavascriptInterface
+        public String watchConsent() {
+            return Watch.CONSENT;
+        }
+
+        /** A tap on a notice asked for a computer: its address and fingerprint (tab between), once; the page opens it. */
+        @JavascriptInterface
+        public String takeOpen() {
+            String o = pendingOpen;
+            pendingOpen = "";
+            return o;
         }
 
         /** Play a station on the phone itself (https only; the page checked the form, the shell checks it again). */
@@ -584,10 +821,15 @@ public final class MainActivity extends Activity {
                         callPage("closed", getString(R.string.stop_left_computer), "The app asked for an address that is not the computer's client page.");
                         return;
                     }
+                    // the background watcher of this computer lets go of the relay and the session first (one of each per computer)
+                    openingKey = portKey(addr, want);
+                    WatchService.pause(openingKey);
                     final PinnedRelay r;
                     try {
                         r = startRelay(addr, want);
                     } catch (java.io.IOException e) {
+                        WatchService.resume(MainActivity.this, openingKey);
+                        openingKey = "";
                         callPage("closed", getString(R.string.stop_relay), "The phone could not open a local port for the view (" + e.getClass().getSimpleName() + ").");
                         return;
                     }
@@ -595,6 +837,8 @@ public final class MainActivity extends Activity {
                         r.upstream().close();
                     } catch (PinnedRelay.Problem p) {
                         r.stop();
+                        WatchService.resume(MainActivity.this, openingKey);
+                        openingKey = "";
                         android.util.Log.i(TAG, "computer not opened: " + p.kind);
                         callPage("closed", reasonFor(p), detailFor(p));
                         return;
@@ -748,10 +992,10 @@ public final class MainActivity extends Activity {
     }
 
     /** The relays that run, by the computer's key, so a computer never has two (and never a second port because the first was busy). */
-    private static final Map<String, PinnedRelay> RELAYS = new HashMap<>();
+    static final Map<String, PinnedRelay> RELAYS = new HashMap<>();
 
     /** The settings key of a computer's port: the start of its fingerprint, or of a digest of its address when it has none. */
-    private static String portKey(String addr, String pin) {
+    static String portKey(String addr, String pin) {
         String who;
         try {
             who = pin == null || pin.isEmpty() ? sha256Hex(String.valueOf(addr).getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 16) : pin.substring(0, 16);
@@ -1106,6 +1350,7 @@ public final class MainActivity extends Activity {
         computerPanel.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         computerPanel.addView(computer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(computerPanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        openingKey = "";
         computer.loadUrl(url);
     }
 
@@ -1157,13 +1402,38 @@ public final class MainActivity extends Activity {
                 }
                 relay = null;
             }
+            // the watcher of the computer that was open starts again (unless the person is opening that same one just now)
+            String was = openAddr.isEmpty() ? "" : portKey(openAddr, openPin);
             openOrigin = "";
             openAddr = "";
             openPin = "";
+            if (!was.isEmpty() && !was.equals(openingKey)) {
+                WatchService.resume(this, was);
+            }
+            resetAppScale();
         }
         if (reason != null) {
             callPage("closed", reason, detail == null ? "" : detail);
         }
+    }
+
+    /** The app's own page goes back to its own scale and width (KI-5954): zoom reset, text size 100, laid out again, and the page pins its viewport. */
+    private void resetAppScale() {
+        WebSettings s = app.getSettings();
+        s.setTextZoom(100);
+        s.setSupportZoom(false);
+        s.setUseWideViewPort(false);
+        s.setLoadWithOverviewMode(false);
+        app.setInitialScale(0);
+        app.requestLayout();
+        app.evaluateJavascript("window.IyakkiViewport && window.IyakkiViewport.enforce(window);", null);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        // a turn of the phone: the app's page is told its new width and pinned again
+        resetAppScale();
     }
 
     @Override
@@ -1183,6 +1453,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        // the wallet locks when the app leaves the front (F-MOB-156)
+        app.evaluateJavascript("window.IyakkiWalletLock && window.IyakkiWalletLock();", null);
         // the camera does not stay on behind another app
         app.evaluateJavascript("window.IyakkiTest && document.getElementById('scan').hidden === false && window.IyakkiTest.show('home');", null);
     }

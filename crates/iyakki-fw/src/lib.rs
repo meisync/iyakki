@@ -11,6 +11,7 @@ pub mod backend;
 pub mod blocked;
 pub mod devrules;
 pub mod engine;
+pub mod fleetrule;
 pub mod gaterule;
 pub mod model;
 pub mod namerule;

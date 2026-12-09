@@ -151,3 +151,23 @@ fn the_sdk_app_takes_a_users_rights_from_the_engine_and_a_user_cannot_open_the_m
     assert!(!f.h.app.in_manager());
     assert!(f.h.app.status_text().contains("Only an administrator"), "{}", f.h.app.status_text());
 }
+
+// ---- F-SDK-9581: the port hands the shell a request to open Files at a folder inside the person's home (written test first).
+
+#[test]
+fn the_port_asks_the_shell_for_files_at_a_folder_inside_the_persons_home_and_refuses_any_other() {
+    use iyakki_ui_sdk::disks::DisksPort;
+    let f = fixture("disks-sdk-openfiles", Role::User);
+    let eng: Arc<dyn DiskEngine> = Arc::new(LocalDiskEngine::over(Arc::new(machine().disks())));
+    let mut p = CoreDisksPort::with_engine(&f.cx, eng, true);
+    let home = format!("/home/{}", f.cx.session.user);
+    assert_eq!(p.take_open_request(), None, "nothing asked yet");
+    assert_eq!(p.open_in_files(&format!("{home}/Drives/Backup")), Ok(()));
+    assert_eq!(p.take_open_request(), Some(("files".to_string(), "folder:Drives/Backup".to_string())));
+    assert_eq!(p.take_open_request(), None, "handed over once");
+    for bad in ["/etc", "/mnt/usb", &format!("{home}/../root"), &format!("{home}/Drives/../../x"), "relative/path", &home] {
+        let e = p.open_in_files(bad).expect_err(bad);
+        assert!(e.contains("Files") || e.contains("folder"), "a sentence for {bad}: {e}");
+        assert_eq!(p.take_open_request(), None, "{bad} asks the shell for nothing");
+    }
+}

@@ -2,12 +2,12 @@
 //! Enter on a link the keyboard is on), never because a message contains it, and `javascript:`, `data:` and the like are never
 //! opened at all. The pure decisions (what an address is, what is wrong with it) are in `crate::links`.
 
-use crate::safeclamp::SafeClamp;
 use crate::apps::chat_port::CxChat;
 use super::*;
 use crate::ctxmenu::Item;
 use crate::links::{self, Kind};
 use crate::mdtext::LinkRef;
+use iyakki_ui_sdk::modal::DialogEvent;
 
 /// How the person asked for the link to open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +52,8 @@ pub struct LinkCard {
 pub struct LinkState {
     out: Option<LinkOut>,
     pub card: Option<LinkCard>,
+    /// The card as the Material dialog, kept until its exit is over after the answer.
+    cards: crate::gfx_dialog::GfxCards,
     menu: Option<LinkRef>,
     req: Option<(String, String)>,
     /// Whose chat this is (known at the first event): the person tools ask the shell to open apps for.
@@ -108,6 +110,29 @@ impl ChatApp {
         self.links.req.take().or_else(|| iyakki_shared::appopen::take(&self.links.user))
     }
 
+    /// Tests: the card was answered and is finishing its exit (still drawn, takes no tap).
+    #[cfg(any(test, feature = "testing"))]
+    pub(super) fn link_card_fading(&self) -> bool {
+        self.links.cards.is_fading()
+    }
+
+    /// Put a card on the chat: the Material dialog of the SDK (F-SDK-811b), Close and Copy, and Open in the system browser when it may.
+    fn show_card(&mut self, card: LinkCard) {
+        let mut buttons = vec!["Close", "Copy address"];
+        if card.act == CardAct::SystemOpen {
+            buttons.push("Open in the system browser");
+        }
+        let text = format!("{}\n\n{}", card.body, links::shown(&card.url, 90));
+        self.links.cards.show(iyakki_ui_sdk::modal::Dialog::new(CARD_BASE as u32, &card.title, &text, &buttons));
+        self.links.card = Some(card);
+    }
+
+    /// The card is answered: it leaves, with its exit.
+    fn drop_card(&mut self) {
+        self.links.card = None;
+        self.links.cards.close();
+    }
+
     fn in_ide(&self) -> bool {
         self.project.is_some()
     }
@@ -134,7 +159,7 @@ impl ChatApp {
     pub fn activate_link(&mut self, l: &LinkRef, how: OpenHow, cx: &AppCx) {
         let url = l.url.trim().to_string();
         CxChat(cx).audit("chat.link", &links::shown(&url, 120));
-        self.links.card = None;
+        self.drop_card();
         match links::classify(&url) {
             Kind::Http { .. } => self.open_http(&url, l, how),
             Kind::Blank => self.note("about:blank is an empty page: nothing to open."),
@@ -153,11 +178,11 @@ impl ChatApp {
             Kind::File { path, line } => self.open_file_link(&path, line, cx),
             Kind::Never(s) => self.error = Some(format!("{s}: links are never opened (they can run code or hide what they are).")),
             Kind::Confirm(s) => {
-                self.links.card = Some(LinkCard { title: format!("IYAKKI cannot open {s}:// links"), body: format!("This link uses {s}, a program IYAKKI does not have here. You can copy the address and use it elsewhere."), url, act: CardAct::CopyOnly });
+                self.show_card(LinkCard { title: format!("IYAKKI cannot open {s}:// links"), body: format!("This link uses {s}, a program IYAKKI does not have here. You can copy the address and use it elsewhere."), url, act: CardAct::CopyOnly });
             }
             Kind::Unknown(s) => {
                 let what = if s.is_empty() { "This is not an address IYAKKI knows how to open".to_string() } else { format!("IYAKKI does not know the {s}: protocol") };
-                self.links.card = Some(LinkCard { title: what, body: "Nothing was opened. You can copy the address.".into(), url, act: CardAct::CopyOnly });
+                self.show_card(LinkCard { title: what, body: "Nothing was opened. You can copy the address.".into(), url, act: CardAct::CopyOnly });
             }
         }
     }
@@ -272,7 +297,7 @@ impl ChatApp {
             run_system(url);
             self.note("Opened in the system browser.");
         } else {
-            self.links.card = Some(LinkCard { title: "Open in the system browser?".into(), body: "This leaves IYAKKI: the page opens in the browser of the computer this window runs on, with its cookies and no protection from IYAKKI's policy. Asked once per session.".into(), url: url.to_string(), act: CardAct::SystemOpen });
+            self.show_card(LinkCard { title: "Open in the system browser?".into(), body: "This leaves IYAKKI: the page opens in the browser of the computer this window runs on, with its cookies and no protection from IYAKKI's policy. Asked once per session.".into(), url: url.to_string(), act: CardAct::SystemOpen });
         }
     }
 
@@ -339,60 +364,38 @@ impl ChatApp {
         let primary = card.act == CardAct::SystemOpen;
         match ev {
             Event::Tick | Event::MouseMove(..) | Event::MouseUp(..) => return false,
-            Event::Tab(n) if *n == CARD_BASE && primary => self.card_open(&card),
             Event::Key(Key::Enter) if primary => self.card_open(&card),
-            Event::Tab(n) if *n == CARD_BASE + 1 => {
-                crate::ui::clipboard::copy(&card.url);
-                self.links.card = None;
-            }
             Event::Key(Key::Enter) | Event::Key(Key::Char('c')) => {
                 crate::ui::clipboard::copy(&card.url);
-                self.links.card = None;
+                self.drop_card();
             }
-            _ => self.links.card = None,
+            _ => {
+                // a press on one of the dialog's buttons (Close, Copy address, Open in the system browser)
+                match self.links.cards.event(ev) {
+                    Some(DialogEvent::Button(1)) => crate::ui::clipboard::copy(&card.url),
+                    Some(DialogEvent::Button(2)) if primary => return self.card_open_and_true(&card),
+                    Some(DialogEvent::None) => return true,
+                    _ => {}
+                }
+                self.drop_card();
+            }
         }
+        true
+    }
+
+    fn card_open_and_true(&mut self, card: &LinkCard) -> bool {
+        self.card_open(card);
         true
     }
 
     fn card_open(&mut self, card: &LinkCard) {
         SYSTEM_OK.store(true, std::sync::atomic::Ordering::Relaxed);
-        self.links.card = None;
+        self.drop_card();
         run_system(&card.url);
         self.note("Opened in the system browser.");
     }
 
     pub(super) fn draw_link_card(&mut self, g: &mut Gfx, full: R, s: f32) {
-        let Some(card) = &self.links.card else { return };
-        let w = (full.w - 40.0 * s).clamp_safe(260.0 * s, 560.0 * s);
-        let size = 14.0 * s;
-        let body = g.wrap(size, &card.body, Face::Sans, w - 32.0 * s);
-        let shown = links::shown(&card.url, 90);
-        let h = (24.0 + 26.0 + 22.0 + 46.0) * s + body.len() as f32 * size * 1.35;
-        let r = R::new(full.x + (full.w - w) / 2.0, full.y + (full.h - h) / 2.0, w, h);
-        g.hit(full, Event::Tick, "backdrop");
-        if iyakki_uikit::chrome::on() {
-            iyakki_uikit::chrome::scrim(g, full);
-            iyakki_uikit::chrome::dialog(g, r, s);
-        } else {
-            g.rect(full.x, full.y, full.w, full.h, iyakki_uikit::legacy_ink::INK_000000_A120);
-            g.rrect(r.x, r.y, r.w, r.h, 12.0 * s, iyakki_uikit::legacy_ink::LINK_GROUND);
-            g.rrect_outline(r.x, r.y, r.w, r.h, 12.0 * s, 1.2, iyakki_uikit::legacy_ink::LINK_FRAME);
-        }
-        let mut y = r.y + 14.0 * s;
-        g.text(r.x + 16.0 * s, y, 15.5 * s, TEXT, &card.title, Face::Bold);
-        y += 28.0 * s;
-        for l in &body {
-            g.text(r.x + 16.0 * s, y, size, iyakki_uikit::legacy_ink::LINK_TEXT, l, Face::Sans);
-            y += size * 1.35;
-        }
-        y += 6.0 * s;
-        g.text(r.x + 16.0 * s, y, 12.5 * s, MUTED, &shown, Face::Mono);
-        y += 26.0 * s;
-        let mut x = r.x + 16.0 * s;
-        if card.act == CardAct::SystemOpen {
-            x += g.button(x, y, 14.0 * s, "Open in the system browser", ACCENT, Event::Tab(CARD_BASE)) + 12.0 * s;
-        }
-        x += g.button(x, y, 14.0 * s, "Copy address", ACCENT, Event::Tab(CARD_BASE + 1)) + 12.0 * s;
-        g.button(x, y, 14.0 * s, "Close", MUTED, Event::Tab(CARD_BASE + 2));
+        self.links.cards.draw(g, full, s);
     }
 }

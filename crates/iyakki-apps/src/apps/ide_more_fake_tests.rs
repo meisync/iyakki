@@ -485,17 +485,16 @@ fn the_features_tab_has_its_own_click_id_after_the_seven_and_shows_in_the_strip_
 
 // F-IDE-96: Hands-off from the AI IDE's workspace menu (the top bar's ⋯), written first.
 #[test]
-fn the_workspace_menu_offers_hands_off_where_the_features_tab_is_and_it_opens_that_tab_on_the_hands_off_pane() {
+fn the_workspace_menu_offers_the_strategy_where_the_features_tab_is_and_it_goes_to_the_chat_not_the_features_tab() {
     let (_cx, _d, p, mut app) = opened_with_features("handsoff-menu");
     let mut g = crate::gfx::Gfx::new(1280, 720);
     app.render_ide(&mut g, crate::ui::R::new(0.0, 0.0, 1280.0, 674.0), 1.0, &p, 0);
-    let entry = app.top_overflow.iter().find(|o| o.0.starts_with("Hands-off")).cloned().expect("the menu has a Hands-off entry");
+    let entry = app.top_overflow.iter().find(|o| o.0.starts_with("Strategy")).cloned().expect("the menu has a Strategy entry");
     assert_eq!(entry.1, 23);
-    // choosing it shows the Features tab and tells the Features app to show its Hands-off pane
+    // D-IDE-STRATEGY-1: Hands-off left the Features tab; the entry goes to the chat's Strategy picker
     assert!(app.own_event(&Event::Tab(super::ide::T_TOP + entry.1), &p));
-    assert_eq!(app.active_ws().unwrap().main_tab, MainTab::Features);
-    assert!(app.active_ws().unwrap().features.is_some(), "the app is made when it is asked for");
-    assert!(p.seen().preview_events.iter().any(|e| e == "send Row(2)"), "{:?}", p.seen().preview_events);
+    assert_ne!(app.active_ws().unwrap().main_tab, MainTab::Features);
+    assert!(!p.seen().preview_events.iter().any(|e| e == "send Row(2)"), "{:?}", p.seen().preview_events);
 }
 
 #[test]
@@ -503,7 +502,7 @@ fn a_port_without_the_features_tab_has_no_hands_off_entry_in_the_menu() {
     let (_cx, _d, p, mut app) = opened("handsoff-menu-off");
     let mut g = crate::gfx::Gfx::new(1280, 720);
     app.render_ide(&mut g, crate::ui::R::new(0.0, 0.0, 1280.0, 674.0), 1.0, &p, 0);
-    assert!(!app.top_overflow.iter().any(|o| o.0.starts_with("Hands-off")), "{:?}", app.top_overflow);
+    assert!(!app.top_overflow.iter().any(|o| o.0.starts_with("Strategy")), "{:?}", app.top_overflow);
     assert!(app.own_event(&Event::Tab(super::ide::T_TOP + 23), &p), "the number is the IDE's own and changes nothing here");
     assert_ne!(app.active_ws().unwrap().main_tab, MainTab::Features);
 }
@@ -575,6 +574,29 @@ fn the_board_tab_lists_the_runs_of_other_workspaces_waiting_first_and_leaves_out
     assert!(lines.iter().all(|l| !l.contains("task-3")), "the open workspace's own run is the Board's: {lines:?}");
     // the Board stays what it was: the list changed nothing and asked nothing
     assert_eq!(app.active_ws().unwrap().meta.name, "Alpha");
+}
+
+// F-IDE-108: the SDK board choice of the Board tab makes room for the same strip (red before: it got the whole area)
+#[test]
+fn the_sdk_board_gives_up_room_for_the_other_workspaces_runs_and_has_the_whole_area_when_there_are_none() {
+    let (cx, base, p) = world("board-runs-sdk");
+    let p = p.with_board_sdk().with_runs(vec![run_of("task-2", "docs", "needs approval", "Run the build?")]);
+    let mut app = IdeApp::new(&cx);
+    app.add_and_open("Alpha", &project(&base, "alpha"), &p).unwrap();
+    app.show_main(MainTab::Board);
+    let mut g = crate::gfx::Gfx::new(1280, 720);
+    app.render_ide(&mut g, crate::ui::R::new(0.0, 0.0, 1280.0, 674.0), 1.0, &p, 1);
+    // the ledger is read at the first frame, the next frame has the strip
+    app.render_ide(&mut g, crate::ui::R::new(0.0, 0.0, 1280.0, 674.0), 1.0, &p, 2);
+    let with_runs = *p.seen().preview_heights.last().expect("drawn");
+    let (cx2, base2, q) = world("board-runs-sdk-none");
+    let q = q.with_board_sdk();
+    let mut app2 = IdeApp::new(&cx2);
+    app2.add_and_open("Alpha", &project(&base2, "alpha"), &q).unwrap();
+    app2.show_main(MainTab::Board);
+    app2.render_ide(&mut g, crate::ui::R::new(0.0, 0.0, 1280.0, 674.0), 1.0, &q, 1);
+    let without = *q.seen().preview_heights.last().expect("drawn");
+    assert!(with_runs < without - 10.0, "the strip takes room: {with_runs} vs {without}");
 }
 
 #[test]

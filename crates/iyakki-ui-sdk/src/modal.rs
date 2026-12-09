@@ -420,8 +420,13 @@ impl Dialog {
     /// A question with Cancel on the left of the confirm button. Answers `cancel` or `confirm`. With `danger` the confirm button is destructive
     /// (the error colour) and the keyboard starts on Cancel.
     pub fn ask(action_base: u32, title: &str, text: &str, confirm_label: &str, danger: bool) -> Dialog {
+        Dialog::ask_labeled(action_base, title, text, "Cancel", confirm_label, danger)
+    }
+
+    /// [`Dialog::ask`] with the words of the left button chosen too ("Keep it off"). Same answers (`cancel`, `confirm`).
+    pub fn ask_labeled(action_base: u32, title: &str, text: &str, cancel_label: &str, confirm_label: &str, danger: bool) -> Dialog {
         let role = if danger { FooterRole::Danger } else { FooterRole::Primary };
-        let fb = vec![FooterButton::new("Cancel", "cancel", FooterRole::Secondary).with_key_hint("Esc"), FooterButton::new(confirm_label, "confirm", role)];
+        let fb = vec![FooterButton::new(cancel_label, "cancel", FooterRole::Secondary).with_key_hint("Esc"), FooterButton::new(confirm_label, "confirm", role)];
         let mut d = Dialog::build(action_base, title, fb, ScrimTap::Dismiss);
         d.message = text.into();
         d.with_body(Body::Text(text.into()))
@@ -1070,6 +1075,86 @@ impl Dialog {
         } else {
             self.draw_anatomy(self.an_ref(), c, th, m, area);
         }
+    }
+}
+
+impl Dialog {
+    /// F-SDK-811b: [`Dialog::draw`] for a card that has been answered and is only finishing its exit (`dismiss`, until `is_closed`): it looks the same but
+    /// registers no scrim and no buttons, so a tap meant for the page under it is not swallowed while it fades.
+    pub fn draw_closing(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect) {
+        self.draw(&mut NoHits { inner: c }, th, m, area);
+    }
+}
+
+/// A canvas that draws on another and registers no hit area (also for what is deferred to the root canvas).
+struct NoHits<'a> {
+    inner: &'a mut dyn Canvas,
+}
+
+impl Canvas for NoHits<'_> {
+    fn size(&self) -> (f32, f32) {
+        self.inner.size()
+    }
+    fn rect(&mut self, r: Rect, c: crate::geom::Color) {
+        self.inner.rect(r, c);
+    }
+    fn rrect(&mut self, r: Rect, radius: f32, c: crate::geom::Color) {
+        self.inner.rrect(r, radius, c);
+    }
+    fn outline(&mut self, r: Rect, radius: f32, width: f32, c: crate::geom::Color) {
+        self.inner.outline(r, radius, width, c);
+    }
+    fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, c: crate::geom::Color) {
+        self.inner.line(x0, y0, x1, y1, width, c);
+    }
+    fn gradient(&mut self, r: Rect, top: crate::geom::Color, bottom: crate::geom::Color) {
+        self.inner.gradient(r, top, bottom);
+    }
+    fn shadow(&mut self, r: Rect, radius: f32, spread: f32, c: crate::geom::Color) {
+        self.inner.shadow(r, radius, spread, c);
+    }
+    fn text(&mut self, x: f32, y: f32, size: f32, c: crate::geom::Color, s: &str, style: TextStyle) -> f32 {
+        self.inner.text(x, y, size, c, s, style)
+    }
+    fn measure(&mut self, size: f32, s: &str, style: TextStyle) -> f32 {
+        self.inner.measure(size, s, style)
+    }
+    fn clipped(&mut self, r: Rect, f: &mut dyn FnMut(&mut dyn Canvas)) {
+        self.inner.clipped(r, &mut |cc| f(&mut NoHits { inner: cc }));
+    }
+    fn image(&mut self, r: Rect, img: &crate::canvas::Image) {
+        self.inner.image(r, img);
+    }
+    fn set_type(&mut self, o: crate::typeface::TextOpts) {
+        self.inner.set_type(o);
+    }
+    fn type_opts(&self) -> crate::typeface::TextOpts {
+        self.inner.type_opts()
+    }
+    fn set_icon_weight(&mut self, weight: f32) {
+        self.inner.set_icon_weight(weight);
+    }
+    fn icon_weight(&self) -> f32 {
+        self.inner.icon_weight()
+    }
+    fn blur(&mut self, r: Rect, radius: f32) {
+        self.inner.blur(r, radius);
+    }
+    fn path(&mut self, fill: Option<crate::geom::Color>, stroke: Option<(crate::geom::Color, f32)>, segs: &[crate::path::Seg]) {
+        self.inner.path(fill, stroke, segs);
+    }
+    fn layer(&mut self, alpha: f32, f: &mut dyn FnMut(&mut dyn Canvas)) {
+        self.inner.layer(alpha, &mut |cc| f(&mut NoHits { inner: cc }));
+    }
+    fn text_clusters(&mut self, x: f32, y: f32, size: f32, c: crate::geom::Color, s: &str, style: TextStyle, advances: &[f32]) -> f32 {
+        self.inner.text_clusters(x, y, size, c, s, style, advances)
+    }
+    fn hit(&mut self, _r: Rect, _hit: Hit) {}
+    fn defer(&mut self, f: Box<dyn FnOnce(&mut dyn Canvas)>) {
+        self.inner.defer(Box::new(move |root| f(&mut NoHits { inner: root })));
+    }
+    fn finish_frame(&mut self) {
+        self.inner.finish_frame();
     }
 }
 

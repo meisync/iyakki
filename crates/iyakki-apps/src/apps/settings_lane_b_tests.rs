@@ -349,8 +349,10 @@ fn admin_configures_engines_and_the_key_goes_to_the_vault() {
 #[test]
 fn hardware_tests_report_what_they_find() {
     let _route = iyakki_agent::mixer::pin_command_route();
-    let (cx, d) = admin("sv2");
-    // the test tone goes through the configured play command; the mixer (on by default) would take it instead
+    let (mut cx, d) = admin("sv2");
+    // the speaker test plays on the CORE's mixer (KI-5976, the UI program has no speaker): a fake core records it, so the test needs no sound card
+    let fake_core = std::sync::Arc::new(iyakki_core_fake::FakeCore::new());
+    cx.core = fake_core.clone();
     cx.services.update_sound(|s| s.mixer = false).unwrap();
     iyakki_agent::mixer::set_enabled(false); // the process-wide switch the players read
     let dir = d.join("audio");
@@ -365,15 +367,24 @@ fn hardware_tests_report_what_they_find() {
     key(&mut a, &cx, Key::Char('p'));
     settle(&mut a, &cx);
     assert!(status(&a).contains("test tone"), "{}", status(&a));
-    assert!(std::fs::read(dir.join("played.wav")).unwrap().starts_with(b"RIFF"), "a real WAV reached the speaker command");
+    let played = fake_core.mixer_fake().played();
+    assert_eq!(played.len(), 1, "the tone reached the core's mixer once: {played:?}");
+    assert_eq!(played[0].1, "Speaker test");
+    assert!(played[0].2 > 44, "a real WAV (header plus samples) was handed to the mixer");
     key(&mut a, &cx, Key::Char('t'));
     settle(&mut a, &cx);
     assert_eq!(status(&a), "Heard: “hello from the test”");
-    let _ = std::fs::remove_file(dir.join("played.wav"));
+    // the spoken sample is played on the core's mixer too, and one test button shares one slot per core: a second press while the tone still
+    // plays STOPS it (soundtest::press_in, by design). So this step runs on a second fake core, as a press after the first sound has ended would
+    let fake_core2 = std::sync::Arc::new(iyakki_core_fake::FakeCore::new());
+    cx.core = fake_core2.clone();
     key(&mut a, &cx, Key::Char('y'));
     settle(&mut a, &cx);
     assert!(status(&a).contains("Synthesised"), "{}", status(&a));
-    assert!(dir.join("played.wav").exists());
+    let spoken = fake_core2.mixer_fake().played();
+    assert_eq!(spoken.len(), 1, "the sample reached the core's mixer once: {spoken:?}");
+    assert_eq!(spoken[0].1, "Voice test");
+    assert!(spoken[0].2 > 44, "a real WAV (the canned synthesiser output) was handed to the mixer");
     // a silent microphone is reported as silent
     cx.settings().lock().unwrap().update(|s| s.voice = fake_audio(&dir, true)).unwrap();
     key(&mut a, &cx, Key::Char('m'));

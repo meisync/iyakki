@@ -37,6 +37,11 @@ impl Worker {
         (running + needs_you) as u32
     }
 
+    /// The task manager of the open workspace (F-IDE-140: the run a person hands on is a task of it).
+    pub fn manager(&self) -> &Arc<Manager> {
+        &self.mgr
+    }
+
     pub fn new(hub: Arc<Hub>, mgr: Arc<Manager>) -> Arc<Worker> {
         Arc::new(Worker { hub, mgr, test: Mutex::new(None), busy: Mutex::new(()), models: Mutex::new(None), said: Mutex::new(BTreeMap::new()) })
     }

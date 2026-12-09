@@ -21,12 +21,23 @@ use super::RunCx;
 
 /// The runner of this account's tasks in the workspace `root`; `None` when this core serves no task runner.
 pub fn runner(cx: &RunCx, root: &Path) -> Option<Runner> {
+    runner_with(cx, root, None)
+}
+
+/// The runner of a BACKGROUND run (F-IDE-160): the same, with the plan's card wait in the limits and the plan's wrapper over the run's tools (the
+/// agent's commands go to the toolbox).
+pub fn background_runner(cx: &RunCx, root: &Path, plan: iyakki_shared::tasks::BackgroundPlan) -> Option<Runner> {
+    runner_with(cx, root, Some(plan))
+}
+
+fn runner_with(cx: &RunCx, root: &Path, plan: Option<iyakki_shared::tasks::BackgroundPlan>) -> Option<Runner> {
     let (user, base, make_tools) = (cx.session.user.clone(), cx.session.policy.clone(), cx.task_tools_maker());
     let root_s = root.display().to_string();
     let price = cx.settings().lock().unwrap_or_else(std::sync::PoisonError::into_inner).get().token_price_cents_per_mtok;
     let reminder = iyakki_shared::toolblock::ReminderCtx { agent_on: true, browser_policy: "off".into(), engine_installed: false, screen_available: false, loaded: None };
     let (audit, audit_user) = (cx.audit.clone(), user.clone());
     let ext_cx = cx.clone();
+    let plan_t = plan.clone();
     let parts = TaskRunnerIn {
         backend: cx.chat_backend(),
         tools: Arc::new(move |spec| {
@@ -35,9 +46,16 @@ pub fn runner(cx: &RunCx, root: &Path) -> Option<Runner> {
             let mut p = base.clone();
             p.fs_read = if base.allows_read(&user, &root_s) { vec![tree.clone()] } else { vec![] };
             p.fs_write = if base.allows_write(&user, &root_s) { vec![tree] } else { vec![] };
-            make_tools(p, Some(spec.prompt.clone()), Some(spec.tree.clone()))
+            let tools = make_tools(p, Some(spec.prompt.clone()), Some(spec.tree.clone()));
+            match &plan_t {
+                Some(pl) => (pl.wrap)(tools),
+                None => tools,
+            }
         }),
-        limits: RunLimits::for_budget(&cx.session.policy.budget, price),
+        limits: match &plan {
+            Some(pl) => pl.limits(RunLimits::for_budget(&cx.session.policy.budget, price)),
+            None => RunLimits::for_budget(&cx.session.policy.budget, price),
+        },
         assist: iyakki_shared::assistrun::Assist::standard(reminder),
         executor: Some(Arc::new(move |spec, tools| {
             let agent = spec.task.agent.as_str();
@@ -87,7 +105,7 @@ pub fn hooks(cx: &RunCx, workspace: &str) -> TaskHooksIn {
             if r.run_id.is_empty() {
                 return;
             }
-            let log = iyakki_shared::runs::RunLog { id: r.run_id, user: user3.clone(), started: r.started.max(0) as u64, prompt: format!("{}: {}", r.task.title, r.task.goal), status: r.status, events: r.events, session: Some(r.task.session.clone()), task_id: Some(r.task.id.clone()), row: r.task.rows.first().cloned(), agent: Some(r.agent) };
+            let log = iyakki_shared::runs::RunLog { id: r.run_id, user: user3.clone(), started: r.started.max(0) as u64, prompt: format!("{}: {}", r.task.title, r.task.goal), status: r.status, events: r.events, session: Some(r.task.session.clone()), task_id: Some(r.task.id.clone()), row: r.task.rows.first().cloned(), agent: Some(r.agent), origin: Some(format!("ide:{}", r.task.session)) };
             let _ = runs.save(&log);
         })),
     }

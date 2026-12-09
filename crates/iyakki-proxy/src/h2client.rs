@@ -622,7 +622,7 @@ pub struct Proxy {
 /// [`tls_dialer`], through an HTTP proxy when one is given (a `CONNECT` tunnel to the host; TLS and the certificate check are end to end).
 #[cfg(feature = "https")]
 pub fn tls_dialer_via(roots: rustls::RootCertStore, connect_timeout: Duration, proxy: Option<Proxy>) -> Dialer {
-    let mut cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    let mut cfg = rustls::ClientConfig::builder_with_provider(iyakki_tlsprov::provider_for(crate::pintls::ENDPOINT))
         .with_safe_default_protocol_versions()
         .expect("the default protocol versions are valid")
         .with_root_certificates(roots)

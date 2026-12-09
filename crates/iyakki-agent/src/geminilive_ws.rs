@@ -107,7 +107,7 @@ impl LiveConnector for WsConnector {
         let _ = sock.set_nodelay(true);
         let _ = sock.set_write_timeout(Some(self.timeout));
         let io: Box<dyn Duplex> = if p.tls {
-            let provider = Arc::new(rustls::crypto::ring::default_provider());
+            let provider = iyakki_tlsprov::provider_for("geminilive");
             let cfg = rustls::ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
                 .map_err(|e| other(e.to_string()))?

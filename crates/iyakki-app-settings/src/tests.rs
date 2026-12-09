@@ -484,7 +484,8 @@ fn while_filtering_a_matching_page_keeps_its_area_above_it_and_hides_the_rest() 
 fn the_list_of_areas_and_the_page_beside_it_scroll_each_under_the_pointer() {
     use iyakki_ui_sdk::scrolltest::{check, check_isolated, Probe, Touch};
     let mut app = SettingsHostApp::with_registry(shell_shaped());
-    app.open_item("tab:developer");
+    // a page that really is longer than a pane of 300 (the Developer mode page is four short tiles now): the keyboard page, with its many switches
+    app.open_item("tab:keyboard");
     let mut h = host_of(app, 1280, 300);
     h.record();
     let l = h.record();
@@ -667,7 +668,7 @@ fn every_group_shows_at_most_seven_pages_and_the_rest_sit_behind_one_more_row_wi
     host.record();
     let got = groups_shown(&host);
     let want: [(&str, usize, Option<&str>); 9] = [
-        ("Start", 3, None),
+        ("Start", 4, None),
         ("Account and people", 7, Some("More (5)")),
         ("This computer and storage", 7, Some("More (7)")),
         ("Look and screen", 7, Some("More (1)")),
@@ -704,7 +705,7 @@ fn a_page_behind_more_is_found_by_its_group_name_and_the_page_in_use_is_shown_ev
 fn the_footer_counts_the_real_number_of_pages() {
     let mut host = host_of(SettingsHostApp::new(), 1280, 720);
     let text = host.record().to_text().replace("%20", " ");
-    assert!(text.contains("81 pages"), "the footer says the real count: {text}");
+    assert!(text.contains("82 pages"), "the footer says the real count: {text}");
     assert!(!text.contains("92 of 92"), "not the classic list's count");
 }
 
@@ -733,8 +734,8 @@ fn the_group_names_are_fixed_text_and_every_declared_page_is_in_exactly_one_grou
     assert_eq!(groups.iter().map(|(g, _)| *g).collect::<Vec<_>>(), NINE);
     let placed: Vec<&str> = groups.iter().flat_map(|(_, pages)| pages.iter().copied()).collect();
     let declared = r.declared_pages();
-    assert_eq!(declared.len(), 81);
-    assert_eq!(placed.len(), 81, "all 81 declared pages are placed");
+    assert_eq!(declared.len(), 82);
+    assert_eq!(placed.len(), 82, "all 82 declared pages are placed");
     for p in &declared {
         assert_eq!(placed.iter().filter(|x| *x == p).count(), 1, "{p} is in exactly one group");
     }

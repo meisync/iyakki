@@ -58,3 +58,27 @@ fn an_administrator_made_from_outside_while_the_setup_card_shows_turns_it_into_t
     }
     assert_eq!(sh.screen_name(), "login", "the account exists now: the sign-in card");
 }
+
+/// KI-5975 (real use 2026-12-08, a team mate's HP on a lean USB 2.0 stick): the first start's data-volume format took 75 s and the sign-in
+/// screen said only "storage error: The machine did not answer". While the first-start stage is on the line says so.
+#[test]
+fn the_storage_error_at_sign_in_says_the_first_start_is_in_progress_while_it_is() {
+    let e = AccountError::Storage("The machine did not answer: timed out.".into());
+    let hint = login_error_text(&e, true);
+    assert!(hint.to_lowercase().contains("first start in progress") && hint.chars().count() < 120, "{hint}");
+    assert!(!hint.contains("did not answer"), "the hint replaces the bare transport error: {hint}");
+    assert_eq!(login_error_text(&e, false), e.to_string(), "no first start: the error as it was");
+    let wrong = AccountError::InvalidCredentials;
+    assert_eq!(login_error_text(&wrong, true), wrong.to_string(), "only the storage error is reworded");
+}
+
+#[test]
+fn the_first_start_marker_is_one_path_the_core_writes_and_the_shell_reads() {
+    assert!(iyakki_core_local::bootdisk::FIRST_START_MARKER.starts_with("/run/iyakki"));
+    let d = std::env::temp_dir().join(format!("iyakki-fsm-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let m = d.join("first-start");
+    assert!(!first_start_active_at(&m));
+    std::fs::write(&m, "").unwrap();
+    assert!(first_start_active_at(&m));
+}

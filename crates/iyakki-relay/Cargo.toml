@@ -12,8 +12,12 @@ path = "src/lib.rs"
 name = "iyakki-relay"
 path = "src/main.rs"
 
-# Deliberately small: the wire is JSON, the HTTP is in-house, TLS is rustls (already in the workspace, ring provider).
+# Deliberately small: the wire is JSON, the HTTP is in-house, TLS is rustls on the aws-lc-rs provider (post-quantum hybrid X25519MLKEM768 first, docs/development/POST-QUANTUM-PLAN.md).
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+iyakki-tlsprov = { workspace = true }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum", "std", "tls12"] }
+
+[dev-dependencies]
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

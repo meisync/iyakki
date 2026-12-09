@@ -114,4 +114,73 @@ mod tests {
         assert_eq!(b.hand_over(true), early::Handover::Finish);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("iyakki-uibootscreen-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn off(status: &Path) -> BootScreen {
+        BootScreen::start_with("/dev/fb-none", "iyakki.bootscreen=off", status)
+    }
+
+    #[test]
+    fn a_core_that_stays_booting_is_waited_for_only_up_to_the_limit_then_the_screen_is_let_go_of_anyway() {
+        let dir = scratch("giveup");
+        let status = dir.join("boot-status");
+        early::write_status(&status, &early::BootStatus { phase: early::Phase::Booting, percent: 60, stage: "x".into() }).unwrap();
+        let mut b = off(&status);
+        // the program started a little more than the limit ago (no waiting in the test)
+        b.started = Instant::now().checked_sub(early::HANDOVER_LIMIT + Duration::from_secs(1)).expect("an instant that far back");
+        assert_eq!(b.hand_over(true), early::Handover::GiveUp, "the core never said ready");
+        // and a program whose own environment never came is not held either
+        assert_eq!(b.hand_over(false), early::Handover::GiveUp);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_hand_over_waits_for_the_core_to_write_ready_and_ends_when_it_does() {
+        let dir = scratch("late-ready");
+        let status = dir.join("boot-status");
+        early::write_status(&status, &early::BootStatus { phase: early::Phase::Booting, percent: 90, stage: "almost".into() }).unwrap();
+        let b = off(&status);
+        let writer = status.clone();
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(350));
+            early::write_status(&writer, &early::BootStatus { phase: early::Phase::Ready, percent: 100, stage: "done".into() }).unwrap();
+        });
+        let began = Instant::now();
+        assert_eq!(b.hand_over(true), early::Handover::Finish);
+        assert!(began.elapsed() >= Duration::from_millis(300), "it waited while the core said booting: {:?}", began.elapsed());
+        assert!(began.elapsed() < Duration::from_secs(20), "and not for the limit");
+        t.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_damaged_status_file_is_no_status_so_a_program_with_its_environment_is_not_held() {
+        let dir = scratch("damaged");
+        let status = dir.join("boot-status");
+        std::fs::write(&status, "phase=booting\npercent=lots\n").unwrap();
+        let b = off(&status);
+        // a damaged file reads as no status, and no status finishes at once, with no time waited
+        assert!(early::read_status(&status).is_none(), "a damaged file is no status");
+        assert_eq!(early::handover(None, true, Duration::ZERO), early::Handover::Finish, "an older core's missing file and a damaged one are treated alike");
+        assert_eq!(b.hand_over(true), early::Handover::Finish);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stop_never_waits_when_nothing_was_started() {
+        let dir = scratch("words");
+        let status = dir.join("boot-status");
+        let b = off(&status);
+        assert!(!b.drawing);
+        b.stop();
+        b.stop();
+        assert!(!b.drawing, "stop twice, nothing drawn, nothing waited for");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -302,3 +302,61 @@ fn the_clusters_are_listed_only_when_there_is_a_choice_and_the_switch_is_an_admi
     assert!(guest.use_cluster("gpu").unwrap_err().contains("administrator"));
     assert!(guest.audit().is_empty() && guest.clusters()[0].active);
 }
+
+// F-SDK-7443 (test-phase 2026-12-08): the rules of a removal that do not need a cluster.
+#[test]
+fn the_removal_rules_block_in_the_right_order_and_say_what_to_do() {
+    let mut r = SetupRemoval { id: "k3s".into(), title: "k3s".into(), needed_by: vec!["Ollama".into(), "Voice".into()], ..Default::default() };
+    assert_eq!(r.blocked(false, false).unwrap(), "Ollama, Voice need it: choose to remove them first, or remove them yourself.");
+    assert!(r.blocked(true, false).is_some(), "deleting the data does not lift what needs it");
+    assert!(r.blocked(false, true).is_none() && r.blocked(true, true).is_none());
+    r.needed_by.clear();
+    assert!(r.blocked(false, false).is_none(), "nothing needs it and it is not its own data");
+    r.data_required = true;
+    assert!(r.blocked(false, false).unwrap().contains("its own data"));
+    assert!(r.blocked(false, true).unwrap().contains("its own data"), "removing what needs it does not confirm the data");
+    assert!(r.blocked(true, false).is_none());
+    r.needed_by = vec!["Ollama".into()];
+    assert!(r.blocked(true, false).unwrap().contains("Ollama need it"), "the dependants are said first when both block");
+}
+
+#[test]
+fn a_review_is_for_one_item_and_is_spent_by_its_removal_and_nothing_that_is_not_installed_can_be_reviewed() {
+    let mut p = MemSetup::demo(true);
+    p.press("ollama").unwrap();
+    p.confirm_plan().unwrap();
+    // installing now: not removable, no review
+    assert!(p.plan_remove("ollama").unwrap_err().contains("not something IYAKKI can remove right now"));
+    p.finish_jobs();
+    // a review of Python does not allow the removal of Ollama
+    p.plan_remove("python").unwrap();
+    assert!(p.remove("ollama", false, false).unwrap_err().contains("Read what removing it does first"));
+    assert!(p.removed().is_empty() && p.is_installed("ollama"));
+    // the last review is the one that counts: Ollama is reviewed, so Python cannot go now
+    p.plan_remove("ollama").unwrap();
+    assert!(p.remove("python", false, false).is_err() && p.is_installed("python"));
+    p.remove("ollama", false, false).unwrap();
+    // spent: the same removal again needs a new review (and there is nothing to review any more)
+    assert!(p.remove("ollama", false, false).is_err());
+    assert!(p.plan_remove("ollama").unwrap_err().contains("not something IYAKKI can remove right now"));
+    assert_eq!(p.removed(), vec![("ollama".to_string(), false)]);
+    assert_eq!(p.audit().iter().filter(|l| l.starts_with("quickinstall.uninstall")).count(), 1, "one removal, one audit line");
+}
+
+#[test]
+fn a_failed_install_is_not_removable_and_after_a_removal_the_card_offers_install_again() {
+    let mut p = MemSetup::demo(true);
+    p.press("k3s").unwrap();
+    p.confirm_plan().unwrap();
+    p.fail_jobs();
+    assert!(!p.page().card("k3s").unwrap().can_remove, "a failed install has nothing to remove");
+    assert!(p.plan_remove("k3s").is_err());
+    p.press("k3s").unwrap();
+    p.confirm_plan().unwrap();
+    p.finish_jobs();
+    p.plan_remove("k3s").unwrap();
+    p.remove("k3s", false, false).unwrap();
+    let c = p.page().card("k3s").unwrap().clone();
+    assert_eq!((c.button.as_str(), c.chip.as_str(), c.can_remove), ("Install", "Not installed", false));
+    assert!(matches!(p.press("k3s").unwrap(), SetupStep::Plan(_)), "it can be installed again");
+}

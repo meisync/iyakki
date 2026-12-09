@@ -15,7 +15,7 @@
 use std::sync::atomic::{AtomicU64, Ordering as AO};
 use std::time::Instant;
 
-use iyakki_work_model::{Config, HostCaps};
+use iyakki_work_model::{Config, Fence, HostCaps, WorkId};
 
 use super::*;
 
@@ -45,13 +45,16 @@ pub(super) struct WorkBoot {
     facts: Mutex<Option<Arc<dyn Fn() -> crate::fleet_machine::MachineFacts + Send + Sync>>>,
     /// Logs of job items on their way to this master (F-FLEET-39).
     pub(super) logs: Mutex<BTreeMap<String, super::work_logs::Part>>,
+    /// The lease each running job with a source runs under, by job id (F-FLEET-47), and this hub as an `Arc` could find it (set by `Hub::open`).
+    pub(super) source_leases: Mutex<BTreeMap<String, (WorkId, Fence)>>,
+    pub(super) me: Mutex<std::sync::Weak<Hub>>,
 }
 
 impl Default for WorkBoot {
     fn default() -> WorkBoot {
         let t0 = Instant::now();
         let clock: Arc<dyn Fn() -> u64 + Send + Sync> = Arc::new(move || t0.elapsed().as_millis() as u64);
-        WorkBoot { clock: Arc::new(Mutex::new(clock)), dev_trusted: Mutex::new(None), timers_on: AtomicBool::new(true), ticks: [AtomicU64::new(0), AtomicU64::new(0)], passes: AtomicU64::new(0), last_err: Mutex::new([String::new(), String::new()]), progress: Mutex::new(BTreeMap::new()), jobs: Mutex::new(None), wall: Mutex::new(None), sched: Mutex::new(Default::default()), facts: Mutex::new(None), logs: Mutex::new(BTreeMap::new()) }
+        WorkBoot { clock: Arc::new(Mutex::new(clock)), dev_trusted: Mutex::new(None), timers_on: AtomicBool::new(true), ticks: [AtomicU64::new(0), AtomicU64::new(0)], passes: AtomicU64::new(0), last_err: Mutex::new([String::new(), String::new()]), progress: Mutex::new(BTreeMap::new()), jobs: Mutex::new(None), wall: Mutex::new(None), sched: Mutex::new(Default::default()), facts: Mutex::new(None), logs: Mutex::new(BTreeMap::new()), source_leases: Mutex::new(BTreeMap::new()), me: Mutex::new(std::sync::Weak::new()) }
     }
 }
 
@@ -85,6 +88,11 @@ impl Hub {
     /// Install the runner that takes job items on this computer (before the host role starts; the role lists the tool `job-runner`).
     pub fn set_work_job_runner(&self, r: Arc<dyn crate::fleet_job::JobRunner>, q: crate::fleet_job::Quota) {
         *lock(&self.wboot.jobs) = Some((r, q));
+    }
+
+    /// The job runner that is installed (the tests start jobs on it directly).
+    pub fn work_job_runner(&self) -> Option<Arc<dyn crate::fleet_job::JobRunner>> {
+        lock(&self.wboot.jobs).as_ref().map(|(r, _)| r.clone())
     }
 
     /// Is a job runner installed (F-FLEET-42: a cluster that appears after boot gets one then)?
@@ -187,7 +195,7 @@ impl Hub {
     fn start_host_role(self: &Arc<Self>, fleet: &str, master: &str, slots: u32) -> Result<HostRole, String> {
         let fid = self.fleet_id(fleet)?;
         let mid = self.work_member(&fid, master)?;
-        let mut exec = crate::fleet_work_exec::InboxExecutor::new(self, &fid, &mid).with_runner(Arc::new(crate::fleet_work_exec::ProcessRunner { cwd: std::env::current_dir().unwrap_or_else(|_| ".".into()) }));
+        let mut exec = crate::fleet_work_exec::InboxExecutor::new(self, &fid, &mid).with_runner(Arc::new({ let data = self.dir.clone(); crate::fleet_work_exec::ProcessRunner { cwd: std::env::current_dir().unwrap_or_else(|_| ".".into()), tests: Some({ let w = self.weak(); Arc::new(move || w.upgrade()?.attached().and_then(|a| a.test.clone().map(|(p, args)| (a.root.clone(), p, args)))) }), layers: Some(Arc::new(move || crate::fleet_machine::layer_words(std::path::Path::new("/"), &data))) } }));
         // F-FLEET-43: the copies of finished job logs are kept on disk, one folder per fleet (the person's own pairing), until the master has them
         exec = exec.with_log_dir(&self.fd().join("work").join("hostlogs").join(&crate::ocipush::sha256_hex(fid.as_bytes())[..32]));
         let mut caps = HostCaps { slots, ..Default::default() };

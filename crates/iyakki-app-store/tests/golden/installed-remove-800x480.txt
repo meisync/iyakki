@@ -71,6 +71,7 @@ hit 756 40 24 420 120 button Scroll%20bar
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 140 button Behind%20the%20dialog
 rrect 205 79.350006 390 321.3 10 0c0e13ff
+outline 205 79.350006 390 321.3 10 1 3a3f4eff
 text 217 91.350006 20 eaedf4ff bold Remove%20Meeting%20notes%3F
 clip 217 124.350006 366 132.3
 text 217 124.350006 14 acb2c2ff regular Remove%20Meeting%20notes%3F

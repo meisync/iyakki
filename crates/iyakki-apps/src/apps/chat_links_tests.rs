@@ -484,3 +484,55 @@ fn markdown_tables_in_an_answer_become_aligned_columns_with_a_rule_under_the_hea
     let long = table_grid(&format!("| a |\n|---|\n| {} |", "x".repeat(60)));
     assert!(long.lines().last().unwrap().chars().count() <= 28 && long.contains('…'));
 }
+
+// ---- F-SDK-811b: the card is the Material dialog and is kept until its exit is over
+
+fn card_hits(g: &iyakki_uikit::gfx::Gfx) -> usize {
+    g.hits.iter().filter(|h| matches!(h.ev, Event::Row(n) if n >= super::chat_links::CARD_BASE)).count()
+}
+
+fn open_ssh_card(tag: &str) -> (ChatApp, AppCx) {
+    crate::gfx_dialog::set_test_clock(Some(1_000));
+    let (mut app, cx) = shown(tag);
+    click_url(&mut app, &cx, "ssh://");
+    assert!(app.links.card.is_some(), "a card for ssh://");
+    // the first frame starts the entry transition, the next is whole
+    let _ = render_with(&mut app, &cx, 1280, 720);
+    crate::gfx_dialog::set_test_clock(Some(2_000));
+    (app, cx)
+}
+
+#[test]
+fn the_link_card_is_a_material_dialog_with_buttons_and_a_press_on_copy_copies_and_fades_out() {
+    let (mut app, cx) = open_ssh_card("lnk-mat1");
+    let g = render_with(&mut app, &cx, 1280, 720);
+    assert!(card_hits(&g) >= 2, "the card's buttons and scrim are hit areas: {}", card_hits(&g));
+    // the second button (Copy address) is the first action after the backdrop and Close
+    app.handle(&Event::Row(super::chat_links::CARD_BASE + 2), &cx);
+    assert_eq!(crate::ui::clipboard::latest().as_deref(), Some("ssh://host/x"));
+    assert!(app.links.card.is_none(), "answered");
+    assert!(app.link_card_fading(), "but still drawn until its exit is over");
+    crate::gfx_dialog::set_test_clock(Some(2_050));
+    let g = render_with(&mut app, &cx, 1280, 720);
+    assert!(app.link_card_fading());
+    assert_eq!(card_hits(&g), 0, "a fading card takes no tap");
+    crate::gfx_dialog::set_test_clock(Some(9_000));
+    let _ = render_with(&mut app, &cx, 1280, 720);
+    assert!(!app.link_card_fading(), "gone after its exit");
+    crate::gfx_dialog::set_test_clock(None);
+}
+
+#[test]
+fn esc_and_the_close_button_close_the_card_with_the_same_exit() {
+    let (mut app, cx) = open_ssh_card("lnk-mat2");
+    app.handle(&Event::Key(Key::Esc), &cx);
+    assert!(app.links.card.is_none() && app.link_card_fading(), "Esc: answered, still fading");
+    crate::gfx_dialog::set_test_clock(Some(9_000));
+    let _ = render_with(&mut app, &cx, 1280, 720);
+    assert!(!app.link_card_fading());
+    let (mut app, cx) = open_ssh_card("lnk-mat3");
+    app.handle(&Event::Row(super::chat_links::CARD_BASE + 1), &cx);
+    assert!(app.links.card.is_none() && app.link_card_fading(), "Close button: answered, still fading");
+    assert_eq!(crate::ui::clipboard::latest(), None, "Close copies nothing");
+    crate::gfx_dialog::set_test_clock(None);
+}

@@ -37,6 +37,7 @@ text 20 706 12 9ea5b7ff regular 3%20of%203
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 1200 button Behind%20the%20dialog
 rrect 8 56.92502 344 626.14996 10 0c0e13ff
+outline 8 56.92502 344 626.14996 10 1 3a3f4eff
 text 20 68.92502 20 eaedf4ff bold Edit%20camera
 clip 20 101.92502 320 536.14996
 text 20 101.92502 13 acb2c2ff regular The%20password%20goes%20to%20your%20vault%20and%20is%20never

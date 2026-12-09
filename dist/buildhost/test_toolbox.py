@@ -267,6 +267,99 @@ class JobManifest(unittest.TestCase):
         self.assertEqual(c["securityContext"]["capabilities"]["drop"], ["ALL"])
 
 
+class WorkspaceManifest(unittest.TestCase):
+    """D-TOOLBOX-MAP-1: one short-lived pod per workspace in the workspace's namespace; copy-in, patch-out; caches in their own claim; hardened;
+    deny-all network unless the person allowed package mirrors; no secrets, no token, no host mounts."""
+
+    def objs(self, **kw):
+        return toolbox.workspace_manifest("lenovo-ssd", "tb-1", "script", "hp-check-dev", "caches-hp-check", **kw)
+
+    def pod(self, **kw):
+        job = [o for o in self.objs(**kw) if o["kind"] == "Job"][0]
+        return job["spec"]["template"]["spec"]
+
+    def test_the_job_is_in_the_workspace_namespace_and_ends_by_itself_with_limits(self):
+        job = [o for o in self.objs() if o["kind"] == "Job"][0]
+        self.assertEqual(job["metadata"]["namespace"], "hp-check-dev")
+        self.assertLessEqual(job["spec"]["ttlSecondsAfterFinished"], 300)
+        self.assertGreater(job["spec"]["activeDeadlineSeconds"], 0)
+        c = self.pod()["containers"][0]
+        self.assertIn("cpu", c["resources"]["limits"])
+        self.assertIn("memory", c["resources"]["limits"])
+
+    def test_no_host_mount_no_host_namespaces_no_device_and_no_service_account_token(self):
+        p = self.pod()
+        for v in p["volumes"]:
+            self.assertNotIn("hostPath", v)
+        for k in ("hostNetwork", "hostPID", "hostIPC"):
+            self.assertFalse(p.get(k, False), k)
+        self.assertIs(p["automountServiceAccountToken"], False)
+        c = p["containers"][0]
+        self.assertFalse(c["securityContext"].get("privileged", False))
+        self.assertNotIn("devices", c)
+        self.assertNotIn("volumeDevices", c)
+
+    def test_hardened_non_root_read_only_root_caps_dropped_seccomp(self):
+        p = self.pod()
+        c = p["containers"][0]
+        self.assertTrue(p["securityContext"]["runAsNonRoot"])
+        self.assertGreater(p["securityContext"]["runAsUser"], 0)
+        sc = c["securityContext"]
+        self.assertTrue(sc["readOnlyRootFilesystem"])
+        self.assertFalse(sc["allowPrivilegeEscalation"])
+        self.assertEqual(sc["capabilities"]["drop"], ["ALL"])
+        self.assertEqual(sc["seccompProfile"]["type"], "RuntimeDefault")
+        mounts = {m["mountPath"] for m in c["volumeMounts"]}
+        self.assertTrue({"/work", "/tmp"} <= mounts)
+        vols = {v["name"]: v for v in p["volumes"]}
+        self.assertIn("emptyDir", vols["work"])
+        self.assertIn("emptyDir", vols["tmp"])
+
+    def test_source_is_a_copy_in_an_empty_dir_and_the_claim_holds_caches_only(self):
+        p = self.pod()
+        c = p["containers"][0]
+        by = {m["name"]: m["mountPath"] for m in c["volumeMounts"]}
+        self.assertEqual(by["caches"], "/caches")
+        claims = [v["persistentVolumeClaim"]["claimName"] for v in p["volumes"] if "persistentVolumeClaim" in v]
+        self.assertEqual(claims, ["caches-hp-check"])
+        env = {e["name"]: e["value"] for e in c["env"]}
+        for k in ("npm_config_cache", "PIP_CACHE_DIR", "CARGO_HOME"):
+            self.assertTrue(env[k].startswith("/caches"), k)
+        self.assertEqual(c["workingDir"], "/work")
+
+    def test_no_secret_or_host_environment_reaches_the_container(self):
+        c = self.pod()["containers"][0]
+        names = {e["name"] for e in c["env"]}
+        self.assertNotIn("envFrom", c)
+        for e in c["env"]:
+            self.assertNotIn("valueFrom", e)
+        for bad in ("TOKEN", "SECRET", "PASSWORD", "SSH_AUTH_SOCK", "KUBECONFIG"):
+            self.assertFalse([n for n in names if bad in n.upper()], bad)
+        for v in self.pod()["volumes"]:
+            self.assertNotIn("secret", v)
+
+    def test_a_deny_all_network_policy_is_there_by_default_and_mirrors_only_when_allowed(self):
+        pols = [o for o in self.objs() if o["kind"] == "NetworkPolicy"]
+        self.assertEqual(len(pols), 1)
+        self.assertEqual(pols[0]["metadata"]["namespace"], "hp-check-dev")
+        sp = pols[0]["spec"]
+        self.assertEqual(sp["podSelector"], {})
+        self.assertEqual(sorted(sp["policyTypes"]), ["Egress", "Ingress"])
+        self.assertFalse(sp.get("ingress"))
+        self.assertFalse(sp.get("egress"))
+        allowed = [o for o in self.objs(mirrors=["10.43.0.20/32"]) if o["kind"] == "NetworkPolicy"]
+        self.assertEqual(len(allowed), 2, "the deny-all stays and a second policy lets only the named mirrors through")
+        eg = [p for p in allowed if p["spec"].get("egress")][0]["spec"]["egress"]
+        self.assertEqual(eg[0]["to"], [{"ipBlock": {"cidr": "10.43.0.20/32"}}])
+        with self.assertRaises(ValueError):
+            self.objs(mirrors=["0.0.0.0/0"])
+
+    def test_a_bad_namespace_or_claim_name_is_refused(self):
+        for ns in ("", "kube-system", "default", "Bad_NS", "iyakki-core"):
+            with self.assertRaises(ValueError, msg=ns):
+                toolbox.workspace_manifest("lenovo-ssd", "tb-1", "s", ns, "c")
+
+
 class Commits(unittest.TestCase):
     def test_a_mailbox_is_split_into_one_file_per_commit(self):
         sha = "a" * 40

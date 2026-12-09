@@ -1019,17 +1019,12 @@ impl IdeApp {
         self.redraw = true;
     }
 
-    /// The workspace menu's Hands-off entry: show the Features tab and ask its app to show the Hands-off pane (the pane exists only where the core gave a
-    /// Hands-off port for this workspace; the app ignores the request otherwise). Nothing happens where the port has no Features tab.
+    /// The workspace menu's Hands-off entry: the chat's Strategy picker (D-IDE-STRATEGY-1; the Features tab no longer has a Hands-off pane).
     pub(super) fn show_handsoff(&mut self, port: &dyn IdePortMore) {
-        if !port.features_tab() {
-            return;
-        }
-        self.show_main(MainTab::Features);
+        self.focus_pane(Pane::Chat);
         if let Some(w) = self.active_mut() {
-            IdeApp::ensure_features(w, port);
-            if let Some(f) = w.features.as_mut() {
-                let _ = port.preview_send(f, &Event::Row(super::ide_features_app::A_TAB_HANDSOFF as usize));
+            if !w.chat.strategy_open() {
+                let _ = port.chat_handle(&mut w.chat, &Event::Tab(super::chat_strategy::OPEN_TAB));
             }
         }
     }

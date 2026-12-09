@@ -35,6 +35,8 @@ pub struct CoreMachinesPort {
     data: Option<(Instant, MachinesData)>,
     previews: Vec<(String, Instant, Option<Image>)>,
     router: InputRouter,
+    /// The masters this port left a notice for (KI-5997).
+    noticed: std::collections::BTreeSet<String>,
 }
 
 fn refused(e: String) -> MachinesError {
@@ -63,7 +65,7 @@ fn state_of(m: &MachineData) -> (MachineState, String) {
 
 impl CoreMachinesPort {
     pub fn new(cx: &AppCx) -> CoreMachinesPort {
-        CoreMachinesPort { cx: cx.clone(), data: None, previews: vec![], router: InputRouter::new() }
+        CoreMachinesPort { cx: cx.clone(), data: None, previews: vec![], router: InputRouter::new(), noticed: Default::default() }
     }
 
     fn audit(&self) -> Arc<dyn Fn(&str, &str) + Send + Sync> {
@@ -99,7 +101,7 @@ impl MachinesPort for CoreMachinesPort {
             .iter()
             .map(|m| {
                 let (state, detail) = state_of(m);
-                MachineInfo { id: m.id.clone(), name: m.name.clone(), fingerprint: m.fingerprint.clone(), state, detail, shown: m.shown }
+                MachineInfo { id: m.id.clone(), name: m.name.clone(), fingerprint: m.fingerprint.clone(), state, detail, shown: m.shown, working: m.working }
             })
             .collect();
         // this computer first
@@ -211,6 +213,27 @@ impl MachinesPort for CoreMachinesPort {
         self.data().map(|d| d.requests.into_iter().map(|r| MachinesRequest { id: r.id, name: r.name, fingerprint: r.fingerprint }).collect()).unwrap_or_default()
     }
 
+    /// KI-5997: one notice in the signed-in person's bell for each master that asks to see this screen (through the core, `cx.notify`), so a person who never
+    /// opens the Machines tile still hears of it. It answers nothing: the card stays a hard ask on this computer's own screen. A master already told about (here,
+    /// or an unread notice of the same title in the bell) is not told again.
+    fn host_notice(&mut self, waiting: &[MachinesRequest]) {
+        let user = self.cx.session.user.clone();
+        for r in waiting {
+            if !self.noticed.insert(r.id.clone()) {
+                continue;
+            }
+            let title = format!("{} [{}] asks to see this screen", r.name, r.fingerprint);
+            if self.cx.inbox().list(&user).iter().any(|n| !n.read && n.title == title) {
+                continue;
+            }
+            let body = format!("{} asks to see this computer's screen and type on it. Open Machines (Control + Alt + S) and answer on this screen; check that the fingerprint {} is the one that computer shows.", r.name, r.fingerprint);
+            if let Err(e) = self.cx.notify(&user, iyakki_shared::inbox::Kind::Warning, &title, &body, Some(iyakki_shared::inbox::Link::new("machines", ""))) {
+                log::info!("machines: no notice for the request of {}: {e}", r.name);
+                self.noticed.remove(&r.id);
+            }
+        }
+    }
+
     fn host_answer(&mut self, id: &str, allow: bool) -> Result<String, MachinesError> {
         self.act(if allow { MachineAct::Approve(id.to_string()) } else { MachineAct::Refuse(id.to_string()) })
     }
@@ -223,6 +246,10 @@ impl MachinesPort for CoreMachinesPort {
     /// The person's own switch for the role: the core is asked (the same hard ask as the chat tool `machine_host`); its sentence comes back.
     fn host_share(&mut self, on: bool) -> Result<String, MachinesError> {
         self.act(MachineAct::HostOn(on))
+    }
+
+    fn shown_display(&mut self) -> Option<usize> {
+        self.data().ok().and_then(|d| d.shown_display).map(|n| (n as usize).saturating_sub(1))
     }
 
     fn host_viewed_by(&mut self) -> Option<String> {

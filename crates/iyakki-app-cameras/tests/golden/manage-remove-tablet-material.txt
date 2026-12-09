@@ -35,6 +35,7 @@ rect 0 0 800 480 0b0c0f82
 hit 0 0 800 480 1100 button Behind%20the%20dialog
 shadow 205 157.2 390 165.6 16 6 0000005a
 rrect 205 157.2 390 165.6 28 0c0e13ff
+outline 205 157.2 390 165.6 16 0.5 3a3f4eff
 text 217 169.2 20 eaedf4ff bold Remove%20this%20camera%3F
 clip 217 202.2 366 75.6
 text 217 202.2 14 acb2c2ff regular Remove%20%E2%80%9CFront%20door%E2%80%9D%3F%20Its%20saved%20password%20is

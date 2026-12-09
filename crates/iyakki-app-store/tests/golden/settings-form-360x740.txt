@@ -131,6 +131,7 @@ hit 324 102.95 24 625.05 120 button Scroll%20bar
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 1400 button Behind%20the%20dialog
 rrect 8 220.925 344 298.15 10 0c0e13ff
+outline 8 220.925 344 298.15 10 1 3a3f4eff
 text 20 232.925 20 eaedf4ff bold Add%20a%20catalog
 clip 20 265.925 320 208.15
 text 20 265.925 13 acb2c2ff regular The%20address%20of%20a%20catalog.%20Its%20items%20are

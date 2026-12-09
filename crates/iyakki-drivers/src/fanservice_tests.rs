@@ -24,8 +24,16 @@ fn rig() -> (std::path::PathBuf, std::path::PathBuf) {
     (sys, dir)
 }
 
+/// A value file the service rewrites (truncate, then write): a read between the two sees it empty, so an empty read is tried again.
 fn file(sys: &Path, f: &str) -> String {
-    fs::read_to_string(sys.join("class/hwmon/hwmon2").join(f)).unwrap().trim().to_string()
+    for _ in 0..5_000_000 {
+        let t = fs::read_to_string(sys.join("class/hwmon/hwmon2").join(f)).unwrap_or_default().trim().to_string();
+        if !t.is_empty() {
+            return t;
+        }
+        std::thread::yield_now();
+    }
+    panic!("{f} stayed empty")
 }
 
 fn wait(mut f: impl FnMut() -> bool) -> bool {
@@ -63,10 +71,10 @@ fn nothing_is_written_while_the_setting_is_off_then_it_takes_over_follows_the_cu
     assert!(wait(|| status(&dir).contains("off")));
     assert_eq!((file(&sys, "fan1_manual"), file(&sys, "fan1_output")), ("0".into(), "1200".into()), "off writes nothing");
     save(&dir, &Setting { enabled: true, ..Setting::default() }).unwrap();
-    assert!(wait(|| file(&sys, "fan1_manual") == "1"));
+    // the service writes `manual` first, then the speed, then the status line: wait for the speed and the line themselves
+    assert!(wait(|| file(&sys, "fan1_manual") == "1" && file(&sys, "fan1_output") != "1200" && status(&dir).contains("controlled by IYAKKI")));
     let hot: u32 = file(&sys, "fan1_output").parse().unwrap();
     assert!(hot > 1200 && hot <= 6200, "{hot}");
-    assert!(status(&dir).contains("controlled by IYAKKI"));
     // a cooler machine lowers the speed once it is far enough below the last step
     fs::write(sys.join("class/hwmon/hwmon3/temp1_input"), "50000").unwrap();
     assert!(wait(|| file(&sys, "fan1_output") == "1200"));

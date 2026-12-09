@@ -27,6 +27,9 @@ fn the_glue_and_the_committed_wasm_module_pass_the_node_tests() {
     let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{text}");
     // node 20 and 22 print TAP when output is not a terminal (`# pass 7`); node 23 and newer print the spec reporter (`ℹ pass 7`)
-    assert_eq!(node_count(&text, "pass"), Some(10), "{text}");
+    // one node test per `test(` in the file: the count follows the file instead of a number that went stale when a test was added
+    let tests = std::fs::read_to_string(dir.join("js/test/glue.test.mjs")).expect("the node tests").lines().filter(|l| l.starts_with("test(")).count() as u32;
+    assert!(tests >= 10, "the node tests were found ({tests})");
+    assert_eq!(node_count(&text, "pass"), Some(tests), "{text}");
     assert_eq!(node_count(&text, "fail"), Some(0), "{text}");
 }

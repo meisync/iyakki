@@ -31,8 +31,12 @@ pub fn is_unknown_issuer(e: &str) -> bool {
     e.contains("unknownissuer") || e.contains("unknown issuer") || e.contains("unable to get local issuer") || e.contains("unknown ca")
 }
 
+/// The endpoint name of the proxy's own TLS client in the post-quantum status (iyakki-tlsprov).
+pub const ENDPOINT: &str = "proxy";
+
+/// The shared provider (aws-lc-rs, the hybrid X25519MLKEM768 first unless the person switched the offer off for "proxy").
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    iyakki_tlsprov::provider_for(ENDPOINT)
 }
 
 fn roots() -> rustls::RootCertStore {
@@ -633,3 +637,7 @@ mod tests {
         println!("read {n} bytes");
     }
 }
+
+#[cfg(test)]
+#[path = "pintls_pq_tests.rs"]
+mod pq_tests;

@@ -35,6 +35,7 @@ rect 0 0 800 480 0b0c0f82
 hit 0 0 800 480 1200 button Behind%20the%20dialog
 shadow 120 8 560 464 16 6 0000005a
 rrect 120 8 560 464 28 0c0e13ff
+outline 120 8 560 464 16 0.5 3a3f4eff
 text 132 20 20 eaedf4ff bold Edit%20camera
 rect 120 49.75 560 0.5 3a3f4eff
 rect 120 429.75 560 0.5 3a3f4eff

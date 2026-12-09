@@ -102,7 +102,16 @@ pub const AGENTS_CANCEL: (&str, Scope) = ("agents.cancel", Scope::WorkControl);
 /// is answered only for a device that holds at least one (the session refuses every call of a device the Mobile view is off for).
 pub const SCOPES_CALL: &str = "mobile.scopes";
 
+/// The summary of what waits for the person (F-MOB-120): titles and a digest, read scope. The phone's notices and its live feed ask it.
+pub const WAITING_CALL: &str = "mobile.waiting";
+
+/// The counts of the person's background work for the phone's home screen (F-MOB-14), read scope: running, queued, waiting, blocked, failed, the cost.
+pub const WORK_DIGEST_CALL: &str = "mobile.work_digest";
+
 /// The scope the call `name` needs, or `None` for a call that does not exist.
 pub fn needed(name: &str) -> Option<Scope> {
+    if name == WAITING_CALL || name == WORK_DIGEST_CALL {
+        return Some(Scope::WorkRead);
+    }
     AGENTS_CALLS.iter().chain(std::iter::once(&AGENTS_CANCEL)).find(|(n, _)| *n == name).map(|(_, s)| *s)
 }

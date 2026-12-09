@@ -264,6 +264,8 @@ pub struct BtState {
     /// `Controller hci0: BCM4364 ...` and its second line, made by the adapter (they name chips of the machine model).
     pub headline: Option<String>,
     pub detail: Option<String>,
+    /// What the core tried when the controller did not answer (KI-5861), in words; `None` while nothing was tried.
+    pub recovery: Option<String>,
 }
 
 impl BtState {

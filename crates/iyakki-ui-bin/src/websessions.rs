@@ -241,8 +241,7 @@ fn draw_tab(env: iyakki_shell::shell::ShellEnv, dir: &Path, session: &str, accou
         shell.sign_in_checked(acct, &password.unwrap_or_default());
     }
     let voice = HostVoice::current();
-    let clamp = |v: u32, lo: u32, hi: u32| v.clamp(lo, hi);
-    let mut gfx = Gfx::new(clamp(size.0, 640, 3840), clamp(size.1, 400, 2160));
+    let mut gfx = { let (w, h) = iyakki_websession::session_size(size.0, size.1); Gfx::new(w, h) };
     let mut last: Vec<u8> = Vec::new();
     let (mut need_full, mut dirty, mut viewing) = (true, true, false);
     let mut limited = false;
@@ -277,7 +276,7 @@ fn draw_tab(env: iyakki_shell::shell::ShellEnv, dir: &Path, session: &str, accou
                     }
                 }
                 Op::Size(w, h) => {
-                    let (w, h) = (clamp(w, 640, 3840), clamp(h, 400, 2160));
+                    let (w, h) = iyakki_websession::session_size(w, h);
                     if (w, h) != (gfx.width(), gfx.height()) {
                         gfx.resize(w, h);
                         last.clear();

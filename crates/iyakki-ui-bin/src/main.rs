@@ -32,6 +32,8 @@ fn socket(path: &std::path::Path, fb: &str) -> ! {
         libc::signal(libc::SIGTERM, on_signal as *const () as usize);
         libc::signal(libc::SIGINT, on_signal as *const () as usize);
     }
+    // the log first: the shell and the apps say what they do (`touch: ... -> display`) in the kernel log, where `dev dmesg` reads it (KI-5603)
+    iyakki_ui_bin::kmsglog::install();
     // the boot screen first: the core of the image does not draw it (F-SDK-1480); it stays up until the core says ready and the environment is built
     let boot = iyakki_ui_bin::bootscreen::BootScreen::start(fb, &iyakki_shared::cloudmode::kernel_cmdline());
     // the core opens its socket while it starts: wait for it, a few seconds at most

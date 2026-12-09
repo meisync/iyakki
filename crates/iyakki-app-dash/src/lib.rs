@@ -234,6 +234,9 @@ pub struct DashApp {
     editor: Option<edit::Editor>,
     form: Option<(ModalForm, HomeForm)>,
     dialog: Option<(Dialog, Ask)>,
+    /// F-SDK-811b: the card after its answer, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     templates: Vec<TemplateRow>,
     tpl_list: ListView,
     text: Option<(String, ListView)>,
@@ -342,6 +345,8 @@ impl DashApp {
             editor: None,
             form: None,
             dialog: None,
+            fading: None,
+            now: 0,
             templates: Vec::new(),
             tpl_list: ListView::new(A_TPL, Select::Single),
             text: None,
@@ -913,7 +918,12 @@ impl DashApp {
             DialogEvent::Answer(a) => a == "confirm",
             _ => false,
         };
-        let Some((_, what)) = self.dialog.take() else { return };
+        let Some((dlg, what)) = self.dialog.take() else { return };
+        // the card is answered: its exit is seen until `view` finds it closed (no running clock, 0: dropped at once)
+        if self.now > 0 {
+            dlg.dismiss(self.now);
+            self.fading = Some(dlg);
+        }
         if !sure {
             return;
         }
@@ -1710,6 +1720,10 @@ impl UiApp for DashApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
+        if let Some(e) = self.editor.as_mut() {
+            e.now_ms = cx.now_ms;
+        }
         if self.dialog.is_some() {
             self.dialog_event(ev);
             return Flow::Stay;
@@ -1866,7 +1880,12 @@ impl UiApp for DashApp {
             Page::Board => self.view_board(c, &th, &m, x, y, width, h, cx.hover.at),
             Page::Panel => self.view_panel(c, &th, &m, x, y, width, h, cx.hover.at),
             Page::Sources => self.view_sources(c, &th, &m, x, y, width, h),
-            Page::Edit => self.view_edit(c, &th, &m, x, y, width, h, w),
+            Page::Edit => {
+                if let Some(e) = self.editor.as_mut() {
+                    e.now_ms = cx.now_ms;
+                }
+                self.view_edit(c, &th, &m, x, y, width, h, w)
+            }
             Page::Templates => self.view_templates(c, &th, &m, x, y, width, h),
             Page::Text => self.view_text(c, &th, &m, x, y, width, h),
             Page::Assist => self.view_assist(c, &th, &m, x, y, width, h),
@@ -1878,6 +1897,14 @@ impl UiApp for DashApp {
         if let Some((d, _)) = &self.dialog {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

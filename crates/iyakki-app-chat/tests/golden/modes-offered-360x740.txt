@@ -15,44 +15,48 @@ hit 8 69 63.8 24 14 button File
 rrect 75.8 69 116 24 8 1c1f28ff
 text 90.3 73.5 15 eaedf4ff bold Tools%3A%20all
 hit 75.8 69 116 24 16 button Tools%3A%20all
-rrect 8 97 203 24 8 1c1f28ff
-text 22.5 101.5 15 eaedf4ff bold Approvals%3A%20Ask%20first
-hit 8 97 203 24 27 button Approvals%3A%20Ask%20first
-rrect 215 97 63.8 24 8 1c1f28ff
-text 229.5 101.5 15 eaedf4ff bold Edit
-hit 215 97 63.8 24 29 button Edit
-rrect 8 125 89.899994 24 8 1c1f28ff
-text 22.499998 129.5 15 eaedf4ff bold Earlier
-hit 8 125 89.899994 24 11 button Earlier
-rrect 101.899994 125 98.6 24 8 4f8cffff
-text 116.399994 129.5 15 000000ff bold New%20chat
-hit 101.899994 125 98.6 24 10 button New%20chat
-rrect 204.5 125 124.7 24 8 15171fff
-text 219 129.5 15 9ea5b7ff bold Delete%20chat
-hit 204.5 125 124.7 24 24 button Delete%20chat
-rrect 16 676 258.2 48 6 11131aff
-outline 16 676 258.2 48 6 2 4f8cffff
-text 26 692.5 15 9ea5b7ff regular Ask%20the%20assistant
-rect 26 692.5 2 18 4f8cffff
-hit 16 676 258.2 48 200 field Ask%20the%20assistant
-rrect 246.20001 680 24 24 8 1c1f28ff
-path - eaedf4ff 1.5 M253.80002:685;L262.6:685;Q264.2:685:264.2:686.6;L264.2:698.4;Q264.2:700:262.6:700;L253.80002:700;Q252.20001:700:252.20001:698.4;L252.20001:686.6;Q252.20001:685:253.80002:685;Z
-path - eaedf4ff 1.5 M256.6:683.6;L259.80002:683.6;Q260.6:683.6:260.6:684.4;L260.6:685.2;Q260.6:686:259.80002:686;L256.6:686;Q255.80002:686:255.80002:685.2;L255.80002:684.4;Q255.80002:683.6:256.6:683.6;Z
-path - eaedf4ff 1.5 M254.6:691;L261.80002:691
-path - eaedf4ff 1.5 M254.6:694;L261.80002:694
-path - eaedf4ff 1.5 M254.6:697;L259.2:697
-hit 246.20001 680 24 24 13 button Paste
-rrect 280.2 700 63.799988 24 8 4f8cffff
-text 294.7 704.5 15 000000ff bold Send
-hit 280.2 700 63.799988 24 201 button Send
-rrect 16 648 150.79999 24 8 1c1f28ff
-text 30.499996 652.5 15 eaedf4ff bold Model%3A%20default
-hit 16 648 150.79999 24 205 button Model%3A%20default
-rrect 170.79999 648 142.1 24 8 1c1f28ff
-text 185.29999 652.5 15 eaedf4ff bold Role%3A%20default
-hit 170.79999 648 142.1 24 206 button Role%3A%20default
-text 16 625.8 12 acb2c2ff regular Idle
-clip 16 163 328 458.8
-text 16 163 14 9ea5b7ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a
-text 16 181.9 14 9ea5b7ff regular task%20in%20this%20app.
+rrect 195.8 69 63.8 24 8 1c1f28ff
+text 210.3 73.5 15 eaedf4ff bold Edit
+hit 195.8 69 63.8 24 29 button Edit
+rrect 8 97 89.899994 24 8 1c1f28ff
+text 22.499998 101.5 15 eaedf4ff bold Earlier
+hit 8 97 89.899994 24 11 button Earlier
+rrect 101.899994 97 98.6 24 8 4f8cffff
+text 116.399994 101.5 15 000000ff bold New%20chat
+hit 101.899994 97 98.6 24 10 button New%20chat
+rrect 204.5 97 124.7 24 8 15171fff
+text 219 101.5 15 9ea5b7ff bold Delete%20chat
+hit 204.5 97 124.7 24 24 button Delete%20chat
+rrect 16 646 258.2 48 6 11131aff
+outline 16 646 258.2 48 6 2 4f8cffff
+text 26 662.5 15 9ea5b7ff regular Ask%20the%20assistant
+rect 26 662.5 2 18 4f8cffff
+hit 16 646 258.2 48 200 field Ask%20the%20assistant
+rrect 246.20001 650 24 24 8 1c1f28ff
+path - eaedf4ff 1.5 M253.80002:655;L262.6:655;Q264.2:655:264.2:656.6;L264.2:668.4;Q264.2:670:262.6:670;L253.80002:670;Q252.20001:670:252.20001:668.4;L252.20001:656.6;Q252.20001:655:253.80002:655;Z
+path - eaedf4ff 1.5 M256.6:653.6;L259.80002:653.6;Q260.6:653.6:260.6:654.4;L260.6:655.2;Q260.6:656:259.80002:656;L256.6:656;Q255.80002:656:255.80002:655.2;L255.80002:654.4;Q255.80002:653.6:256.6:653.6;Z
+path - eaedf4ff 1.5 M254.6:661;L261.80002:661
+path - eaedf4ff 1.5 M254.6:664;L261.80002:664
+path - eaedf4ff 1.5 M254.6:667;L259.2:667
+hit 246.20001 650 24 24 13 button Paste
+rrect 280.2 670 63.799988 24 8 4f8cffff
+text 294.7 674.5 15 000000ff bold Send
+hit 280.2 670 63.799988 24 201 button Send
+rrect 16 618 150.79999 24 8 1c1f28ff
+text 30.499996 622.5 15 eaedf4ff bold Model%3A%20default
+hit 16 618 150.79999 24 205 button Model%3A%20default
+rrect 170.79999 618 142.1 24 8 1c1f28ff
+text 185.29999 622.5 15 eaedf4ff bold Role%3A%20default
+hit 170.79999 618 142.1 24 206 button Role%3A%20default
+text 16 595.8 12 acb2c2ff regular Idle
+clip 16 135 328 456.8
+text 16 135 14 9ea5b7ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a
+text 16 153.9 14 9ea5b7ff regular task%20in%20this%20app.
 endclip
+text 8 714 12 acb2c2ff regular Strategy
+rrect 66.8 708 165 24 6 11131aff
+outline 66.8 708 165 24 6 1 3a3f4eff
+text 76.8 712.5 15 eaedf4ff regular Manual
+line 209.8 717 215.8 723 2 acb2c2ff
+line 215.8 723 221.8 717 2 acb2c2ff
+hit 66.8 708 165 24 8000 button Strategy

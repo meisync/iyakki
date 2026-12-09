@@ -133,6 +133,8 @@ pub struct Gate {
     pub allow_auto: bool,
     /// What the workspace has set aside for Hands-off (its preselected secrets); `None`: Hands-off acts as Auto and every hard card still asks.
     pub hands_off: Option<iyakki_shared::toolpolicy::HandsOffScope>,
+    /// The workspace is mapped to its toolbox container (D-TOOLBOX-MAP-1): `toolbox_run` lines of NodeJS, Python and shell need no card.
+    pub boxes: iyakki_shared::toolpolicy::HandsOffBoxes,
     /// "Auto is off for this agent" was said once already this run.
     pub(crate) auto_refused_said: AtomicBool,
 }
@@ -148,7 +150,7 @@ const OFFERED_PREFIXES: [&str; 15] = ["tile_", "app_", "board_", "bug_report", "
 /// `git_fetch`, ...) share it, and an agent never answers a host-key question. `git_clone_repo` stays off ([`NEVER_OFFERED`]): approving its card
 /// also lets the assistant use a vault key for the session.
 /// The compressed build volume (`build_volume_make`, `build_volume_grow`): each always asks, with the size on the card, and only an administrator can answer it.
-const OFFERED_NAMES: [&str; 11] = ["git_stage", "git_unstage", "git_commit", "git_push_work", "publisher_keys", "store_validate", "store_publish", "store_server_status", "store_search", "build_volume_make", "build_volume_grow"];
+const OFFERED_NAMES: [&str; 15] = ["toolbox_map_status", "toolbox_map_set", "handsoff_boxes_set", "toolbox_run", "git_stage", "git_unstage", "git_commit", "git_push_work", "publisher_keys", "store_validate", "store_publish", "store_server_status", "store_search", "build_volume_make", "build_volume_grow"];
 
 /// The tools of the run that an external agent may use.
 pub fn offered(d: &ToolDef) -> bool {
@@ -163,7 +165,7 @@ impl Gate {
     #[allow(clippy::too_many_arguments)]
     pub fn new(tools: Arc<dyn Tools>, auto: bool, emit: Sender<RunEvent>, decisions: Arc<Decisions>, corr: Arc<Correlator>, cancel: Arc<AtomicBool>, approval_timeout: Duration, agent: &str, audit: Audit, workspace: &Path, max_result_chars: usize) -> Gate {
         let defs = tools.defs().into_iter().filter(offered).collect();
-        Gate { tools, defs, auto, emit: Mutex::new(emit), decisions, corr, cancel, approval_timeout, agent: agent.into(), audit, workspace: workspace.into(), max_result_chars, waiting: AtomicUsize::new(0), card_turn: Mutex::new(()), always: Mutex::new(HashSet::new()), grants: None, seq: AtomicUsize::new(0), end: Mutex::new(None), deny_all: false, live: None, allow_auto: auto, hands_off: None, auto_refused_said: AtomicBool::new(false) }
+        Gate { tools, defs, auto, emit: Mutex::new(emit), decisions, corr, cancel, approval_timeout, agent: agent.into(), audit, workspace: workspace.into(), max_result_chars, waiting: AtomicUsize::new(0), card_turn: Mutex::new(()), always: Mutex::new(HashSet::new()), grants: None, seq: AtomicUsize::new(0), end: Mutex::new(None), deny_all: false, live: None, allow_auto: auto, hands_off: None, boxes: Default::default(), auto_refused_said: AtomicBool::new(false) }
     }
 
     /// Offer IYAKKI's `write_file` too: for an agent whose own file tools are switched off (GitHub Copilot) it is the only way to
@@ -189,6 +191,23 @@ impl Gate {
     #[allow(clippy::too_many_arguments)]
     fn decide(&self, id: &str, name: &str, args: &Value, summary: String, detail: String, hard: bool, blocker: Option<String>) -> (bool, &'static str) {
         // Hands-off (fully automatic): a card Auto would still ask is answered when the workspace has set it aside; each answer is audited by name
+        // D-IDE-STRATEGY-1: Plan refuses what changes anything; Accept edits answers an edit inside the workspace (never a call that always asks)
+        if let Some(live) = &self.live {
+            match iyakki_shared::strategy::verdict(live.get(), if name == "Bash" { "job_start" } else { name }, args, &self.workspace, false) {
+                iyakki_shared::strategy::Verdict::Refuse(why) => {
+                    self.log("extagent.plan", &format!("{name} refused: Plan is on"));
+                    self.send(RunEvent::Note { text: why });
+                    self.send(RunEvent::Decision { id: id.into(), name: name.into(), approved: false, by: "plan".into() });
+                    return (false, "plan");
+                }
+                iyakki_shared::strategy::Verdict::Allow(w) if !hard && blocker.is_none() => {
+                    self.log("extagent.accept_edits", &format!("{name} answered by Accept edits"));
+                    self.send(RunEvent::Decision { id: id.into(), name: name.into(), approved: true, by: w.into() });
+                    return (true, w);
+                }
+                _ => {}
+            }
+        }
         if hard && self.hands_off_answers(name, args) {
             self.log("extagent.hands_off", &format!("{name} answered by Hands-off"));
             self.send(RunEvent::Decision { id: id.into(), name: name.into(), approved: true, by: "hands-off".into() });
@@ -265,22 +284,34 @@ impl Gate {
         (ok, by)
     }
 
+    /// D-TOOLBOX-MAP-1: this line runs inside the workspace's toolbox container and needs no card: the workspace is mapped and the line is NodeJS, Python or
+    /// the usual shell tools without anything on the never-ask list. Audited here with the line; the tool audits the exit code.
+    pub fn approve_toolbox_line(&self, line: &str) -> bool {
+        if !self.boxes.toolbox || !iyakki_shared::toolpolicy::toolbox_answers(line) {
+            return false;
+        }
+        self.log("extagent.toolbox_map", &format!("{} answered by the toolbox mapping", line));
+        true
+    }
+
     /// Hands-off is on (the live mode, and this agent may use Auto), the workspace has a scope, and the policy answers this call.
     fn hands_off_answers(&self, name: &str, args: &Value) -> bool {
         let (Some(live), Some(scope)) = (&self.live, &self.hands_off) else { return false };
-        if !live.hands_off() || !self.allow_auto {
+        // the person's own choice for this workspace (behind its Allow card) covers every agent, Claude Code too, whatever its "Allow Auto" says
+        if !live.hands_off() {
             return false;
         }
         // the agent's own shell tool carries its line in `command`, like `job_start`
         let policy_name = if name == "Bash" { "job_start" } else { name };
-        iyakki_shared::toolpolicy::hands_off_answers(policy_name, args, scope)
+        // the never list (users, passwords, licences, disks, vault unlock ...) is never answered, whatever the scope or the boxes say
+        iyakki_shared::strategy::answers(policy_name, args, scope, &self.workspace, &self.boxes)
     }
 
     /// Auto applies to the next prompt: the live mode when the run has one (and this agent may use Auto), else the mode it
     /// started with.
     pub fn auto_now(&self) -> bool {
         match &self.live {
-            Some(l) if l.auto() && !self.allow_auto => {
+            Some(l) if l.auto() && !self.allow_auto && !(l.hands_off() && self.hands_off.is_some()) => {
                 if !self.auto_refused_said.swap(true, Ordering::SeqCst) {
                     let mode = l.get().label();
                     self.send(RunEvent::Note { text: format!("{mode} is on, but Auto is off for {} (not allowed in Settings → Agents), so every action still asks first. Allow it in Settings → Agents → {} → Allow Auto (key a).", self.agent, self.agent) });
@@ -309,7 +340,11 @@ impl Gate {
             return Err(why);
         }
         let pre = def.risk == Risk::Safe || self.tools.pre_approved(name);
-        let ok = if pre {
+        let mapped = name == iyakki_shared::toolpolicy::TOOLBOX_RUN && !pre && args.get("command").and_then(Value::as_str).is_some_and(|l| self.approve_toolbox_line(l));
+        let ok = if mapped {
+            self.send(RunEvent::Decision { id: id.clone(), name: name.into(), approved: true, by: "toolbox".into() });
+            true
+        } else if pre {
             self.send(RunEvent::Decision { id: id.clone(), name: name.into(), approved: true, by: if def.risk == Risk::Safe { "auto" } else { "grant" }.into() });
             true
         } else {

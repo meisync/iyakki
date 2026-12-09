@@ -52,6 +52,8 @@ pub struct MachineInfo {
     pub detail: String,
     /// This computer shows it now.
     pub shown: bool,
+    /// It has work running (its heartbeat says tasks are running): the host switch shows `working` or `idle` (D-HOSTSWITCH-1).
+    pub working: bool,
 }
 
 /// The question the person must answer before another computer is shown.
@@ -141,6 +143,10 @@ pub trait MachinesPort {
     fn host_requests(&mut self) -> Vec<MachinesRequest> {
         Vec::new()
     }
+    /// KI-5997: the top-bar switch read the masters that wait for this computer's person: the port tells the person where they will see it (a notice in the
+    /// bell, through the core), once for each master. Nothing is answered or approved by this: the card stays a hard ask on this computer's own screen. Default:
+    /// nothing.
+    fn host_notice(&mut self, _waiting: &[MachinesRequest]) {}
     /// Answer one of them: allow (it may view this screen and type on it until withdrawn) or deny. Allowing asks the core.
     fn host_answer(&mut self, _id: &str, _allow: bool) -> Result<String, MachinesError> {
         Err(MachinesError::Unavailable)
@@ -153,6 +159,10 @@ pub trait MachinesPort {
     /// Take or give up that role. Asks the core (the same hard ask as the chat tool `machine_host`); giving it up ends a running view.
     fn host_share(&mut self, _on: bool) -> Result<String, MachinesError> {
         Err(MachinesError::Unavailable)
+    }
+    /// The display (counted from 0) the person named for the shown computer, by chat (`machine_show` with `display`); `None`: none was named.
+    fn shown_display(&mut self) -> Option<usize> {
+        None
     }
     /// The computer that is shown THIS computer's screen right now, if any (the person here is told that somebody looks).
     fn host_viewed_by(&mut self) -> Option<String> {
@@ -183,6 +193,14 @@ pub struct MemMachines {
     pub sharing: Option<bool>,
     /// The computer shown this computer's screen now.
     pub viewed_by: Option<String>,
+    /// The core answers an approval with "the host has to approve this view once" and shows nothing yet (a test of the host switch).
+    pub wait_for_host: bool,
+    /// Ids of hosts that have not taken the role "display host": the core answers an approval for them with the host's own refusal (KI-5973).
+    pub host_not_sharing: Vec<String>,
+    /// The display the chat named for the shown computer (counted from 0); what [`MachinesPort::shown_display`] says.
+    pub named_display: Option<usize>,
+    /// Every call of [`MachinesPort::host_notice`], as the ids of the masters named (KI-5997).
+    pub notices: Vec<Vec<String>>,
     asked: Option<String>,
     ctrl: bool,
     alt: bool,
@@ -190,12 +208,12 @@ pub struct MemMachines {
 
 impl MemMachines {
     pub fn new(list: Vec<MachineInfo>) -> MemMachines {
-        MemMachines { list, previews: vec![], log: vec![], typed: vec![], requests: vec![], sharing: None, viewed_by: None, asked: None, ctrl: false, alt: false }
+        MemMachines { list, previews: vec![], log: vec![], typed: vec![], requests: vec![], sharing: None, viewed_by: None, wait_for_host: false, host_not_sharing: vec![], named_display: None, notices: vec![], asked: None, ctrl: false, alt: false }
     }
 
     /// Three computers: this one, one that is up and one that is not reachable.
     pub fn sample() -> MemMachines {
-        let m = |id: &str, name: &str, state: MachineState, detail: &str| MachineInfo { id: id.into(), name: name.into(), fingerprint: format!("fp-{id}"), state, detail: detail.into(), shown: false };
+        let m = |id: &str, name: &str, state: MachineState, detail: &str| MachineInfo { id: id.into(), name: name.into(), fingerprint: format!("fp-{id}"), state, detail: detail.into(), shown: false, working: false };
         MemMachines::new(vec![m("me", "bravo", MachineState::ThisComputer, ""), m("a", "alpha", MachineState::Up, ""), m("c", "charlie", MachineState::NotReachable, "it has not answered for 40 seconds")])
     }
 
@@ -231,15 +249,28 @@ impl MachinesPort for MemMachines {
             self.log.push("denied".into());
             return Ok("Nothing was shown.".into());
         }
+        let name = self.list.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_default();
+        if self.host_not_sharing.contains(&id) {
+            self.log.push(format!("not sharing {id}"));
+            return Err(MachinesError::Refused(format!("{name} did not open its screen: this computer does not share its screen (it has not taken the role display-host)")));
+        }
+        if self.wait_for_host {
+            self.log.push(format!("waiting {id}"));
+            return Ok(format!("{name} has to approve this view once: a card is shown on that computer."));
+        }
         for m in &mut self.list {
             m.shown = m.id == id;
         }
         self.log.push(format!("show {id}"));
-        let name = self.list.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_default();
         Ok(format!("Showing {name}."))
     }
 
+    fn shown_display(&mut self) -> Option<usize> {
+        self.named_display.filter(|_| self.list.iter().any(|m| m.shown))
+    }
+
     fn back(&mut self) -> Result<String, MachinesError> {
+        self.named_display = None;
         for m in &mut self.list {
             m.shown = false;
         }
@@ -281,6 +312,10 @@ impl MachinesPort for MemMachines {
 
     fn host_requests(&mut self) -> Vec<MachinesRequest> {
         self.requests.clone()
+    }
+
+    fn host_notice(&mut self, waiting: &[MachinesRequest]) {
+        self.notices.push(waiting.iter().map(|r| r.id.clone()).collect());
     }
 
     fn host_answer(&mut self, id: &str, allow: bool) -> Result<String, MachinesError> {

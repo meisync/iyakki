@@ -29,6 +29,7 @@ text 20 706 12 9ea5b7ff regular 2%20of%202
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 300000 button Behind%20the%20dialog
 rrect 8 246.525 344 246.95001 10 0c0e13ff
+outline 8 246.525 344 246.95001 10 1 3a3f4eff
 text 20 258.525 20 eaedf4ff bold Start%20a%20port-forward
 clip 20 291.525 320 115.850006
 text 20 291.525 13 acb2c2ff regular For%20example%20svc%2Fweb%2080%20or%20pod%2Fweb-1

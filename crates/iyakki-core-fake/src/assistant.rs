@@ -75,6 +75,8 @@ struct State {
     extra_models: Vec<Choice>,
     /// F-SDK-7501: the seconds the waiting card has left (a test sets it; `None`: the core says nothing about time).
     approval_left: Option<u64>,
+    /// F-SDK-624d: what the made-up core answers to the ask for a picture, by address.
+    pictures: Vec<(String, iyakki_core_api::assistant::AnswerPicture)>,
 }
 
 #[derive(Default)]
@@ -104,6 +106,13 @@ impl FakeAssistant {
     /// F-SDK-7501: say how many seconds the waiting card has left (`None`: say nothing). To remove: this method, the field and `approval_left` below.
     pub fn set_approval_left(&self, secs: Option<u64>) {
         lock(&self.st).approval_left = secs;
+    }
+
+    /// F-SDK-624d: what the core answers when a window asks for the picture of `url` (an address not set is `NotOffered`). To remove: this method, the field and `picture` below.
+    pub fn set_picture(&self, url: &str, answer: iyakki_core_api::assistant::AnswerPicture) {
+        let mut st = lock(&self.st);
+        st.pictures.retain(|(u, _)| u != url);
+        st.pictures.push((url.to_string(), answer));
     }
 
     /// The account of every session that was opened (a test checks WHO the assistant ran as).
@@ -398,6 +407,14 @@ impl Assistant for FakeAssistant {
         if s.phase == Phase::Approval(call.to_string()) { st.approval_left } else { None }
     }
 
+    fn picture(&self, user: &str, session: &str, url: &str) -> iyakki_core_api::assistant::AnswerPicture {
+        let st = lock(&self.st);
+        if !st.sessions.get(session).is_some_and(|s| s.user == user) {
+            return iyakki_core_api::assistant::AnswerPicture::NotOffered;
+        }
+        st.pictures.iter().find(|(u, _)| u == url).map_or(iyakki_core_api::assistant::AnswerPicture::NotOffered, |(_, a)| a.clone())
+    }
+
     fn close(&self, user: &str, session: &str) {
         if let Some(s) = lock(&self.st).sessions.get_mut(session).filter(|s| s.user == user) {
             s.open = false;
@@ -531,5 +548,20 @@ mod tests {
         assert_eq!(a.approval_left("u", &s.id, "other"), None, "only the call that waits");
         a.decide("u", &s.id, &call, true).unwrap();
         assert_eq!(a.approval_left("u", &s.id, &call), None, "an answered card has no time left");
+    }
+
+    // F-SDK-624d (written before the call): the fake answers the picture a test set, for the person who owns the session only; nothing otherwise.
+    #[test]
+    fn the_picture_of_an_address_is_the_one_a_test_set_and_only_for_the_owner_of_the_session() {
+        use iyakki_core_api::assistant::AnswerPicture;
+        let a = FakeAssistant::new();
+        let s = a.open("u", "app", &spec()).unwrap();
+        assert_eq!(a.picture("u", &s.id, "https://e.org/a.png"), AnswerPicture::NotOffered, "a core that was told nothing offers nothing");
+        a.set_picture("https://e.org/a.png", AnswerPicture::Pending);
+        assert_eq!(a.picture("u", &s.id, "https://e.org/a.png"), AnswerPicture::Pending);
+        a.set_picture("https://e.org/a.png", AnswerPicture::Ready { width: 1, height: 1, rgba: vec![1, 2, 3, 4] });
+        assert!(matches!(a.picture("u", &s.id, "https://e.org/a.png"), AnswerPicture::Ready { width: 1, .. }), "a new answer replaces the old");
+        assert_eq!(a.picture("v", &s.id, "https://e.org/a.png"), AnswerPicture::NotOffered, "another person's session is like an unknown one");
+        assert_eq!(a.picture("u", &s.id, "https://e.org/b.png"), AnswerPicture::NotOffered);
     }
 }

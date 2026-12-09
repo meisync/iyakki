@@ -236,6 +236,7 @@ impl Served for BrowserObj {
             "state" => de::<(String, String, SessionId)>(a).and_then(|(u, app, id)| ser(&b.state(&u, &app, id))),
             "frame" => de::<(String, String, SessionId, u64)>(a).and_then(|(u, app, id, since)| ser(&b.frame(&u, &app, id, since))),
             "prompts" => de::<(String, String, SessionId)>(a).and_then(|(u, app, id)| ser(&b.prompts(&u, &app, id))),
+            "waiting_prompts" => de::<(String,)>(a).and_then(|(u,)| ser(&b.waiting_prompts(&u))),
             "answer_prompt" => de::<(String, String, SessionId, u64, bool)>(a).and_then(|(u, app, id, prompt, allow)| {
                 let r = b.answer_prompt(&u, &app, id, prompt, allow);
                 log("browser.prompt", &u, format!("{app} {prompt} {}", if allow { "yes" } else { "no" }), r.is_ok());
@@ -294,6 +295,9 @@ impl BrowserSessions for RemoteBrowser {
     }
     fn prompts(&self, user: &str, app: &str, id: SessionId) -> Vec<Prompt> {
         self.0.ask::<Vec<Prompt>>("CoreBrowser", "prompts", json!([user, app, id])).unwrap_or_default()
+    }
+    fn waiting_prompts(&self, user: &str) -> Vec<iyakki_core_api::browsersession::WaitingPrompt> {
+        self.0.ask::<Vec<iyakki_core_api::browsersession::WaitingPrompt>>("CoreBrowser", "waiting_prompts", json!([user])).unwrap_or_default()
     }
     fn answer_prompt(&self, user: &str, app: &str, id: SessionId, prompt: u64, allow: bool) -> BrowserResult<()> {
         self.res("answer_prompt", json!([user, app, id, prompt, allow]))

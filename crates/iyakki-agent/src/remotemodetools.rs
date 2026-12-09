@@ -47,6 +47,11 @@ pub trait Backend: Send + Sync {
     fn frame_submit(&self, _frame: &str, _form: usize, _values: &[(String, String)]) -> Result<String, String> {
         Err("frames are not available here".into())
     }
+    /// F-SDK-1751: [`Backend::frame_submit`] for a form with file fields: `paths` names, for each file field, a file of the person's own home folder (the core reads
+    /// it, never the page). The caller has the person's yes.
+    fn frame_submit_files(&self, _frame: &str, _form: usize, _values: &[(String, String)], _paths: &[(String, String)]) -> Result<String, String> {
+        Err("frames are not available here".into())
+    }
     /// F-SDK-9997: the file that waits for a yes in a frame (host, file name, size and type; never the content).
     fn frame_download_card(&self, _frame: &str) -> Result<iyakki_remoteframe::DownloadCard, String> {
         Err("frames are not available here".into())
@@ -115,15 +120,30 @@ impl RemoteModeTools {
         Ok((frame, form, values))
     }
 
+    /// F-SDK-1751: `(field, path)` for each file the call names (a file of the person's own home folder), in the order given.
+    fn file_args(args: &Value) -> Result<Vec<(String, String)>, String> {
+        let Some(files) = args.get("files") else { return Ok(Vec::new()) };
+        let files = files.as_object().ok_or("files must name a path for each file field")?;
+        files.iter().map(|(k, v)| v.as_str().map(|p| (k.clone(), p.to_string())).ok_or_else(|| format!("the path of {k} must be text (a file of your home folder)"))).collect()
+    }
+
     /// The form the call would send, or why it is refused (a password, a file, a name the form does not have).
-    fn check_form(&self, frame: &str, form: usize, values: &[(String, String)]) -> Result<iyakki_remoteframe::FormInfo, String> {
+    fn check_form(&self, frame: &str, form: usize, values: &[(String, String)], files: &[(String, String)]) -> Result<iyakki_remoteframe::FormInfo, String> {
         let forms = self.backend.frame_forms(frame)?;
         let info = forms.get(form - 1).cloned().ok_or_else(|| format!("that frame has no form {form} (it has {})", forms.len()))?;
         if info.has_password {
             return Err("this form has a password: a password is not typed into chat. Type it into the form bar of the frame page at /frame/ in the browser.".into());
         }
-        if info.has_file {
-            return Err("this form sends a file; a frame sends no file. Use the screen picture.".into());
+        for (k, _) in files {
+            if !info.file_fields.iter().any(|f| f == k) {
+                return Err(format!("this form has no file field called {k}"));
+            }
+        }
+        if let Some(missing) = info.file_fields.iter().find(|f| !files.iter().any(|(k, _)| &k == f)) {
+            return Err(format!("this form needs a file for the field {missing}: say its path in files (a file of your home folder)"));
+        }
+        if info.has_file && info.file_fields.is_empty() {
+            return Err("this form sends a file the frame cannot name a field for. Use the screen picture.".into());
         }
         for (k, _) in values {
             if !info.fields.iter().any(|f| &f.name == k) {
@@ -146,7 +166,7 @@ impl Tools for RemoteModeTools {
         v.push(ToolDef { spec: ToolSpec { name: STATUS_TOOL.into(), description: format!("Show the remote client modes ({EXPERIMENTAL}): the frame, the screen picture and my own browser, which are ready and why not, the machine's default, the person's own choice and the last fallback. Changes nothing."), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
         v.push(ask(SET_TOOL, "Choose the remote client mode (experimental): which way a browser on another computer shows this machine. mode is frame, pixel or browser (default for your own choice: back to the machine's). scope me (default) changes the person's own sign-ins; scope machine changes the machine's default, which needs an administrator and a card every time. The person approves a card.", json!({"type": "object", "properties": {"mode": {"type": "string", "enum": ["frame", "pixel", "browser", "default"]}, "scope": {"type": "string", "enum": ["me", "machine"]}}, "required": ["mode"]})));
         v.push(ask(FRAME_OPEN_TOOL, "Open a frame (remote client mode 1, experimental) on a web address for this person: the machine fetches the page and shows it as plain text in the browser page /frame/. Scripts and video are not shown; a form is sent only with remote_frame_submit or from the form bar, after a yes. A private or local address is refused. The person approves a card.", json!({"type": "object", "properties": {"address": {"type": "string", "description": "An http or https address, for example example.org."}}, "required": ["address"]})));
-        v.push(ask(FRAME_SUBMIT_TOOL, "Send a form of an open frame (experimental): frame is the frame id from remote_frame_open, form the number of the form on the page (from 1), fields the text values by field name. The person approves a card that names the site and the fields. A form with a password is not sent through chat: the person types it into the form bar of the frame page at /frame/. A file field is never sent.", json!({"type": "object", "properties": {"frame": {"type": "string"}, "form": {"type": "integer", "minimum": 1}, "fields": {"type": "object", "additionalProperties": {"type": "string"}}}, "required": ["frame", "form", "fields"]})));
+        v.push(ask(FRAME_SUBMIT_TOOL, "Send a form of an open frame (experimental): frame is the frame id from remote_frame_open, form the number of the form on the page (from 1), fields the text values by field name. The person approves a card that names the site and the fields. A form with a password is not sent through chat: the person types it into the form bar of the frame page at /frame/. A file field is sent only with files: the path of a file of the person's own home folder for each file field.", json!({"type": "object", "properties": {"frame": {"type": "string"}, "form": {"type": "integer", "minimum": 1}, "fields": {"type": "object", "additionalProperties": {"type": "string"}}, "files": {"type": "object", "description": "For each file field of the form, the path of a file in the person's own home folder (the core reads it; the path is never shown on a card or written to a log).", "additionalProperties": {"type": "string"}}}, "required": ["frame", "form", "fields"]})));
         v.push(ask(FRAME_DOWNLOAD_TOOL, "Save the file a frame found (experimental): when a link in a frame answers with a file instead of a page, the frame keeps its address and waits. frame is the frame id from remote_frame_open. The person approves a card that names the site, the file name and the size; the file is saved into the person's Downloads folder through the core and never opened or run. A private or local host is refused.", json!({"type": "object", "properties": {"frame": {"type": "string"}}, "required": ["frame"]})));
         v.push(ask(ALLOW_TOOL, "Allow (or, with on=false, forget) ONE private or local host that frames may fetch, for example a printer or a server at home (administrators; a card every time, never covered by a session grant).", json!({"type": "object", "properties": {"host": {"type": "string"}, "on": {"type": "boolean"}}, "required": ["host"]})));
         v
@@ -163,7 +183,8 @@ impl Tools for RemoteModeTools {
             FRAME_OPEN_TOOL => self.backend.frame_open(&word(args, "address")),
             FRAME_SUBMIT_TOOL => {
                 let (frame, form, values) = Self::submit_args(args)?;
-                self.backend.frame_submit(&frame, form, &values)
+                let files = Self::file_args(args)?;
+                if files.is_empty() { self.backend.frame_submit(&frame, form, &values) } else { self.backend.frame_submit_files(&frame, form, &values, &files) }
             }
             FRAME_DOWNLOAD_TOOL => self.backend.frame_download(&word(args, "frame")),
             ALLOW_TOOL => self.backend.allow_host(&word(args, "host"), args.get("on").and_then(Value::as_bool).unwrap_or(true)),
@@ -182,7 +203,11 @@ impl Tools for RemoteModeTools {
             },
             FRAME_OPEN_TOOL => format!("Open a frame on {} (fetches the page for you)", word(args, "address")),
             FRAME_SUBMIT_TOOL => match Self::submit_args(args) {
-                Ok((_, form, values)) => format!("Send form {form} of a frame ({})", values.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", ")),
+                Ok((_, form, values)) => {
+                    let files = Self::file_args(args).unwrap_or_default();
+                    let names = values.iter().map(|(k, _)| k.as_str()).chain(files.iter().map(|(k, _)| k.as_str())).collect::<Vec<_>>().join(", ");
+                    format!("Send form {form} of a frame ({names}){}", if files.is_empty() { "" } else { " with a file of yours" })
+                }
                 Err(_) => "Send a form of a frame".into(),
             },
             FRAME_DOWNLOAD_TOOL => "Save the file a frame found into your Downloads folder".into(),
@@ -204,8 +229,15 @@ impl Tools for RemoteModeTools {
                 Err(e) => format!("Cannot change it: {e}"),
             }),
             FRAME_OPEN_TOOL => Some(format!("This computer fetches {} for you and shows it as a plain page (no scripts, no video; a form is sent only after a yes) at /frame/. Private and local addresses are refused. {EXPERIMENTAL}.", word(args, "address"))),
-            FRAME_SUBMIT_TOOL => Some(match Self::submit_args(args).and_then(|(f, n, v)| self.check_form(&f, n, &v).map(|i| (i, v))) {
-                Ok((info, v)) => format!("Send {} field{} ({}) to {} as a {} form. The values go to that site; they are not written to any log. {EXPERIMENTAL}.", v.len(), if v.len() == 1 { "" } else { "s" }, v.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", "), info.action_host, info.method),
+            FRAME_SUBMIT_TOOL => Some(match Self::submit_args(args).and_then(|(f, n, v)| {
+                let files = Self::file_args(args)?;
+                self.check_form(&f, n, &v, &files).map(|i| (i, v, files))
+            }) {
+                Ok((info, v, files)) => {
+                    let sent = format!("Send {} field{} ({}) to {} as a {} form. The values go to that site; they are not written to any log.", v.len(), if v.len() == 1 { "" } else { "s" }, v.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", "), info.action_host, info.method);
+                    let with = if files.is_empty() { String::new() } else { format!(" Your own file{} for the field{} {} {} sent too, read from your home folder; its name and path are not written to any log.", if files.len() == 1 { "" } else { "s" }, if files.len() == 1 { "" } else { "s" }, files.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", "), if files.len() == 1 { "is" } else { "are" }) };
+                    format!("{sent}{with} {EXPERIMENTAL}.")
+                }
                 Err(e) => format!("Cannot send it: {e}"),
             }),
             FRAME_DOWNLOAD_TOOL => Some(match self.backend.frame_download_card(&word(args, "frame")) {
@@ -226,7 +258,7 @@ impl Tools for RemoteModeTools {
                 Ok(_) => None,
             },
             FRAME_OPEN_TOOL if word(args, "address").is_empty() => Some("say the address to open".into()),
-            FRAME_SUBMIT_TOOL => Self::submit_args(args).and_then(|(f, n, v)| self.check_form(&f, n, &v).map(|_| ())).err(),
+            FRAME_SUBMIT_TOOL => Self::submit_args(args).and_then(|(f, n, v)| self.check_form(&f, n, &v, &Self::file_args(args)?).map(|_| ())).err(),
             FRAME_DOWNLOAD_TOOL if word(args, "frame").is_empty() => Some("say the frame id".into()),
             FRAME_DOWNLOAD_TOOL => self.backend.frame_download_card(&word(args, "frame")).err(),
             ALLOW_TOOL if !self.backend.is_admin() => Some("Only administrators allow a private host for frames.".into()),
@@ -364,6 +396,19 @@ impl Backend for RealBackend {
         let card = frames.submit_card(&self.user, &id, &info.id, values).map_err(|e| e.to_string())?;
         let page = frames.submit(&self.user, &id, &card.card, true).map_err(|e| e.to_string())?;
         Ok(format!("Sent the form ({}, {}) and the frame now shows {} (\"{}\"). {EXPERIMENTAL}.", card.host, card.method, page.address, page.title))
+    }
+
+    fn frame_submit_files(&self, frame: &str, form: usize, values: &[(String, String)], paths: &[(String, String)]) -> Result<String, String> {
+        let frames = iyakki_remoteframe::global().ok_or("frames are not running: switch on Settings, Remote access, Serve this desktop to browsers (experimental)")?;
+        let id = self.frame_id(&frames, frame)?;
+        let list = frames.forms(&self.user, &id).map_err(|e| e.to_string())?;
+        let info = list.get(form.wrapping_sub(1)).ok_or_else(|| format!("that frame has no form {form}"))?;
+        if info.has_password {
+            return Err("this form is not sent through chat (a password)".into());
+        }
+        let card = frames.submit_card_with_paths(&self.user, &id, &info.id, values, paths).map_err(|e| e.to_string())?;
+        let page = frames.submit(&self.user, &id, &card.card, true).map_err(|e| e.to_string())?;
+        Ok(format!("Sent the form with your file ({}, {}) and the frame now shows {} (\"{}\"). {EXPERIMENTAL}.", card.host, card.method, page.address, page.title))
     }
 
     fn frame_download_card(&self, frame: &str) -> Result<iyakki_remoteframe::DownloadCard, String> {

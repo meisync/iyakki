@@ -174,3 +174,43 @@ pub const INK_FFDC5A: [u8; 4] = rgb(255, 220, 90);
 pub const INK_FFE678: [u8; 4] = rgb(255, 230, 120);
 pub const INK_FFE678_A230: [u8; 4] = [255, 230, 120, 230];
 pub const INK_FFFFFF_A200: [u8; 4] = [255, 255, 255, 200];
+
+#[cfg(test)]
+mod tests {
+    /// Every `INK_RRGGBB` (or `INK_RRGGBB_Annn`) constant says in its name the bytes it holds ("the SAME bytes the screen drew with before"): the
+    /// name, read back from the source, must match the value the compiler built, and no name may stand for two values.
+    #[test]
+    fn every_named_ink_holds_the_bytes_its_name_says() {
+        let src = include_str!("legacy_ink.rs");
+        let mut seen = std::collections::BTreeSet::new();
+        let mut count = 0;
+        for line in src.lines().filter(|l| l.starts_with("pub const INK_")) {
+            let first = line["pub const INK_".len()..].chars().next().unwrap_or(' ');
+            // INK_ON_CHIP and the like are named by role; only the `INK_RRGGBB` ones carry their bytes in the name
+            if !first.is_ascii_hexdigit() || !line["pub const INK_".len()..].split(':').next().unwrap().chars().take(6).all(|c| c.is_ascii_hexdigit()) {
+                continue;
+            }
+            let name = line["pub const ".len()..].split(':').next().unwrap();
+            let hex = &name["INK_".len()..];
+            let (rgb_hex, alpha) = match hex.split_once("_A") {
+                Some((c, a)) => (c, a.parse::<u8>().unwrap_or_else(|_| panic!("{name}: the alpha is a decimal"))),
+                None => (hex, 255),
+            };
+            assert_eq!(rgb_hex.len(), 6, "{name}");
+            let byte = |i: usize| u8::from_str_radix(&rgb_hex[i..i + 2], 16).unwrap_or_else(|_| panic!("{name}: not hex"));
+            let want = [byte(0), byte(2), byte(4), alpha];
+            let rhs = line.split('=').nth(1).unwrap().trim().trim_end_matches(';');
+            let got: [u8; 4] = if let Some(args) = rhs.strip_prefix("rgb(") {
+                let v: Vec<u8> = args.trim_end_matches(')').split(',').map(|x| x.trim().parse().unwrap()).collect();
+                crate::gfx::rgb(v[0], v[1], v[2])
+            } else {
+                let v: Vec<u8> = rhs.trim_matches(|c| c == '[' || c == ']').split(',').map(|x| x.trim().parse().unwrap()).collect();
+                [v[0], v[1], v[2], v[3]]
+            };
+            assert_eq!(got, want, "{name} does not hold the bytes it is named for");
+            assert!(seen.insert(name.to_string()), "{name} is defined twice");
+            count += 1;
+        }
+        assert!(count >= 90, "the list was read ({count} inks)");
+    }
+}

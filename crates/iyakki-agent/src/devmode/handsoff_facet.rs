@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use iyakki_agent_api::{HandsOffFacet, HandsOffInfo, HandsOffQuestion};
+use iyakki_agent_api::{HandsOffFacet, HandsOffInfo, HandsOffQuestion, StrategyBoxes, StrategyInfo};
+use iyakki_shared::strategy::Strategy;
 use iyakki_sec::policy::Policy;
 use iyakki_ui_sdk::handsoff::{HandsOffError, HandsOffPort};
 
@@ -27,11 +28,14 @@ pub struct RealHandsOffFacet {
     names: VaultNames,
     audit: Audit,
     open: Mutex<BTreeMap<(String, String), RealHandsOff>>,
+    /// D-IDE-STRATEGY-1: the strategy question that waits for the person's yes, per (account, workspace): its id, the strategy and the boxes.
+    asked: Mutex<BTreeMap<(String, String), (String, Strategy, StrategyBoxes)>>,
+    seq: std::sync::atomic::AtomicU32,
 }
 
 impl RealHandsOffFacet {
     pub fn new(data: &Path, names: VaultNames, audit: Audit) -> RealHandsOffFacet {
-        RealHandsOffFacet { data: data.to_path_buf(), names, audit, open: Mutex::new(BTreeMap::new()) }
+        RealHandsOffFacet { data: data.to_path_buf(), names, audit, open: Mutex::new(BTreeMap::new()), asked: Mutex::new(BTreeMap::new()), seq: std::sync::atomic::AtomicU32::new(0) }
     }
 
     fn folder(workspace: &str) -> Result<PathBuf, String> {
@@ -70,8 +74,38 @@ impl HandsOffFacet for RealHandsOffFacet {
         Ok(HandsOffQuestion { call: ask.call, summary: ask.summary })
     }
 
+    fn strategy_state(&self, policy: &Policy, user: &str, workspace: &str) -> Result<StrategyInfo, String> {
+        let w = Self::folder(workspace)?;
+        Ok(super::strategytools::info(&DevMode::open(&self.data), policy, &w, (self.names)(user).unwrap_or_default()))
+    }
+
+    fn strategy_propose(&self, policy: &Policy, user: &str, workspace: &str, strategy: &str, boxes: &StrategyBoxes) -> Result<HandsOffQuestion, String> {
+        let w = Self::folder(workspace)?;
+        let s = Strategy::from_saved(strategy).ok_or_else(|| format!("{strategy:?} is not a strategy"))?;
+        let names = (self.names)(user).unwrap_or_default();
+        let summary = super::strategytools::question(&DevMode::open(&self.data), policy, &w, s, boxes, &names)?;
+        let call = format!("s{}", self.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
+        self.asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert((user.to_string(), workspace.trim().to_string()), (call.clone(), s, boxes.clone()));
+        Ok(HandsOffQuestion { call, summary })
+    }
+
     fn decide(&self, policy: &Policy, user: &str, workspace: &str, call: &str, approve: bool) -> Result<String, String> {
         let key = (user.to_string(), workspace.trim().to_string());
+        // a strategy question (id `sN`) is answered here; a wrong id leaves it waiting
+        {
+            let mut asked = self.asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if asked.get(&key).is_some_and(|(id, _, _)| id == call) {
+                let (_, s, boxes) = asked.remove(&key).unwrap_or((String::new(), Strategy::Manual, StrategyBoxes::default()));
+                drop(asked);
+                if !approve {
+                    return Ok("Not changed: you said no.".into());
+                }
+                let w = Self::folder(workspace)?;
+                let (audit, who) = (self.audit.clone(), user.to_string());
+                let names = (self.names)(user).unwrap_or_default();
+                return super::strategytools::apply(&DevMode::open(&self.data), policy, user, &move |e, d| audit(&who, e, d), &w, s, &boxes, &names);
+            }
+        }
         let mut held = self.open.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(p) = held.get_mut(&key) else { return Err("there is no such question waiting".into()) };
         // the answer is checked against the person's policy as it is NOW (a role changed after the question is not honoured)

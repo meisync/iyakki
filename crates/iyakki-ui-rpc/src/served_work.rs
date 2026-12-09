@@ -18,7 +18,7 @@
 
 use std::sync::Arc;
 
-use iyakki_agent_api::{ChatRunView, InboxPrefsView, WorkSubtasksView, WorkTalkHitView, WorkTemplateView, WorkAgentsView, WorkTalkView, WorkApi, WorkDigestView, WorkItemView, WorkLimitsView, WorkReply, WorkStatusView, WorkWatchView, WorkspaceRunView};
+use iyakki_agent_api::{ChatRunInbox, ChatRunView, InboxPrefsView, WorkSubtasksView, WorkTalkHitView, WorkTemplateView, WorkAgentsView, WorkTalkView, WorkApi, WorkDigestView, WorkItemView, WorkLimitsView, WorkReply, WorkStatusView, WorkWatchView, WorkspaceRunView};
 use serde_json::{json, Value};
 
 use crate::served::{Served, ServedParts};
@@ -140,6 +140,14 @@ impl Served for WorkObj {
                     return ser(&Err::<String, String>("a run name is at most 48 characters".into()));
                 }
                 ser(&self.facet.chat_run_control(&me, &run))
+            }
+            "chat_run_inbox" => {
+                let me = acting(reg)?;
+                let (run,): (String,) = de(a)?;
+                if run.len() > 64 {
+                    return ser(&Err::<ChatRunInbox, String>("a run name is at most 48 characters".into()));
+                }
+                ser(&self.facet.chat_run_inbox(&me, &run))
             }
             "limits" => {
                 let me = acting(reg)?;
@@ -304,6 +312,22 @@ impl Served for WorkObj {
                 }
                 ser(&r.map(|x| (x.done, x.text)))
             }
+            // F-IDE-151: hand a stopped run to another model on this computer (the question without `confirmed`)
+            "hand_on_model" => {
+                let me = acting(reg)?;
+                let (work, model, confirmed): (String, String, bool) = de(a)?;
+                if work.trim().is_empty() || work.len() > MAX_WORK || model.chars().count() > iyakki_agent_api::MAX_MODEL_NAME {
+                    return ser(&Err::<(bool, String), String>(format!("a work id is at most 64 characters and a model name at most {}", iyakki_agent_api::MAX_MODEL_NAME)));
+                }
+                let r = self.facet.hand_on_model(&me, &work, &model, confirmed);
+                if confirmed {
+                    if let Some(f) = reg.side().audit {
+                        // never the goal or the changes
+                        f("work.hand_on_model", &format!("{me} via the UI program: {}", if r.is_ok() { "handed on" } else { "refused or failed" }));
+                    }
+                }
+                ser(&r.map(|x| (x.done, x.text)))
+            }
             "answer_card" => {
                 let me = acting(reg)?;
                 let (work, card, allow, confirmed): (String, String, bool, bool) = de(a)?;
@@ -387,6 +411,9 @@ impl WorkApi for RemoteWork {
     fn chat_run_control(&self, _user: &str, run: &str) -> Result<String, String> {
         self.ask::<Result<String, String>>("chat_run_control", json!([run]))?
     }
+    fn chat_run_inbox(&self, _user: &str, run: &str) -> Result<ChatRunInbox, String> {
+        self.ask::<Result<ChatRunInbox, String>>("chat_run_inbox", json!([run]))?
+    }
     fn assign(&self, _user: &str, workspace: &str, title: &str, goal: &str, confirmed: bool) -> Result<WorkReply, String> {
         let (done, text) = self.ask::<Result<(bool, String), String>>("assign", json!([workspace, title, goal, confirmed]))??;
         Ok(WorkReply { done, text })
@@ -417,6 +444,10 @@ impl WorkApi for RemoteWork {
     }
     fn tell_subtask(&self, _user: &str, work: &str, subtask: &str, text: &str, confirmed: bool) -> Result<WorkReply, String> {
         let (done, text) = self.ask::<Result<(bool, String), String>>("tell_subtask", json!([work, subtask, text, confirmed]))??;
+        Ok(WorkReply { done, text })
+    }
+    fn hand_on_model(&self, _user: &str, work: &str, model: &str, confirmed: bool) -> Result<WorkReply, String> {
+        let (done, text) = self.ask::<Result<(bool, String), String>>("hand_on_model", json!([work, model, confirmed]))??;
         Ok(WorkReply { done, text })
     }
     fn start_templates(&self, _user: &str) -> Result<Vec<WorkTemplateView>, String> {
@@ -496,6 +527,9 @@ impl WorkApi for RefusingWork {
     fn chat_run_control(&self, _user: &str, _run: &str) -> Result<String, String> {
         Err(self.0.clone())
     }
+    fn chat_run_inbox(&self, _user: &str, _run: &str) -> Result<ChatRunInbox, String> {
+        Err(self.0.clone())
+    }
     fn assign(&self, _user: &str, _w: &str, _t: &str, _g: &str, _ok: bool) -> Result<WorkReply, String> {
         Err(self.0.clone())
     }
@@ -521,6 +555,9 @@ impl WorkApi for RefusingWork {
         Err(self.0.clone())
     }
     fn tell_subtask(&self, _user: &str, _work: &str, _subtask: &str, _text: &str, _confirmed: bool) -> Result<WorkReply, String> {
+        Err(self.0.clone())
+    }
+    fn hand_on_model(&self, _user: &str, _work: &str, _model: &str, _confirmed: bool) -> Result<WorkReply, String> {
         Err(self.0.clone())
     }
     fn start_templates(&self, _user: &str) -> Result<Vec<WorkTemplateView>, String> {
@@ -579,6 +616,7 @@ mod tests {
         assert_eq!(r.items("ann", "", 50).unwrap_err(), "no work ledger here");
         assert_eq!(r.chat_run_report("ann", &ChatRunView::default()).unwrap_err(), "no work ledger here");
         assert_eq!(r.chat_run_control("ann", "r1").unwrap_err(), "no work ledger here");
+        assert_eq!(r.chat_run_inbox("ann", "r1").unwrap_err(), "no work ledger here");
         assert_eq!(r.limits("ann").unwrap_err(), "no work ledger here");
         assert_eq!(r.assign("ann", "ws", "t", "g", true).unwrap_err(), "no work ledger here");
         assert_eq!(r.cancel("ann", "task-x", true).unwrap_err(), "no work ledger here");
@@ -593,5 +631,6 @@ mod tests {
         assert_eq!(r.tell("ann", "task-x", "hello", true).unwrap_err(), "no work ledger here");
         assert_eq!(r.answer_card("ann", "task-x", "c1", true, true).unwrap_err(), "no work ledger here");
         assert_eq!(r.ask_open("ann", "ws", true).unwrap_err(), "no work ledger here");
+        assert_eq!(r.hand_on_model("ann", "task-x", "m", true).unwrap_err(), "no work ledger here");
     }
 }

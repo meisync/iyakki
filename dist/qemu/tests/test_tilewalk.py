@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +58,92 @@ class Compare(unittest.TestCase):
         d = tilewalk.blocking(tilewalk.compare(rec("program", BASE, True, False), rec("thread", ok, True, True)))
         self.assertTrue(any(x.startswith("CAMERA: opened is False in the program") for x in d), d)
         self.assertFalse(any(x.startswith("camera not compared") for x in tilewalk.compare(rec("program", ok, True, True), rec("thread", ok, True, True))))
+
+
+class Walk(unittest.TestCase):
+    """`walk` over a fake guest: a Home with two groups of tiles, no guest and no session_ui of the real kind."""
+
+    class Btn:
+        def __init__(self, label):
+            self.label = label
+
+    class Screen:
+        def __init__(self, app, labels, words=""):
+            self.app, self.buttons, self._words = app, [Walk.Btn(l) for l in labels], words
+
+        def text(self):
+            return self._words
+
+    def fake_ui(self, broken=(), stuck=(), blank=()):
+        """Home lists group tools and group media; a tile opens an app of its own name; `broken` raises on a click, `stuck` stays after Home, `blank` draws nothing."""
+        ui = types.ModuleType("session_ui")
+        ui.where = ["Home", None]
+        groups = {"group tools": ["NOTES", "FILES"], "group media": ["CAMERA"]}
+        ui.opened = []
+
+        def home(s):
+            tile = ui.where[1]
+            if tile in stuck and ui.where[0] != "Home":
+                ui.where[0] = tile  # does not leave
+            else:
+                ui.where = ["Home", None]
+            return state(s)
+
+        def state(s):
+            if ui.where[0] == "Home":
+                return Walk.Screen("Home", list(groups) + ["home"])
+            if ui.where[0] in groups:
+                return Walk.Screen("Home", groups[ui.where[0]] + ["home", "back"])
+            return Walk.Screen(ui.where[0], [] if ui.where[0] in blank else ["close"], "" if ui.where[0] in blank else "words")
+
+        def click(s, label, wait=0.8):
+            if label in groups:
+                ui.where = [label, None]
+            else:
+                if label in broken:
+                    raise RuntimeError("click failed")
+                ui.opened.append(label)
+                ui.where = [label, label]
+
+        ui.home, ui.click, ui.state = home, click, state
+        return ui
+
+    def run_walk(self, ui, has_camera=False):
+        sys.modules["session_ui"] = ui
+        self.addCleanup(sys.modules.pop, "session_ui", None)
+        return tilewalk.walk(object(), "program", has_camera)
+
+    def test_every_tile_of_every_group_is_opened_looked_at_and_left_and_the_record_compares_with_itself(self):
+        ui = self.fake_ui()
+        r = self.run_walk(ui)
+        self.assertEqual([(t["group"], t["tile"]) for t in r["tiles"]], [("tools", "NOTES"), ("tools", "FILES"), ("media", "CAMERA")])
+        self.assertEqual(ui.opened, ["NOTES", "FILES", "CAMERA"])
+        for t in r["tiles"]:
+            self.assertEqual((t["opened"], t["drew"], t["left"], t["app"]), (True, True, True, t["tile"]), t)
+        self.assertEqual(tilewalk.blocking(tilewalk.compare(r, dict(r, way="thread"))), [])
+
+    def test_a_tile_that_raises_stays_stuck_or_draws_nothing_is_recorded_as_such_and_the_walk_goes_on(self):
+        r = self.run_walk(self.fake_ui(broken=("NOTES",), stuck=("FILES",), blank=("CAMERA",)))
+        by = {t["tile"]: t for t in r["tiles"]}
+        self.assertEqual(len(by), 3, "one bad tile does not stop the walk")
+        self.assertFalse(by["NOTES"]["opened"])
+        self.assertIn("RuntimeError: click failed", by["NOTES"]["note"])
+        self.assertTrue(by["FILES"]["opened"] and not by["FILES"]["left"])
+        self.assertTrue(by["CAMERA"]["opened"] and not by["CAMERA"]["drew"])
+        good = self.run_walk(self.fake_ui())
+        d = tilewalk.blocking(tilewalk.compare(r, dict(good, way="thread")))
+        self.assertTrue(any(x.startswith("tools / NOTES: opened") for x in d) and any(x.startswith("tools / FILES: left") for x in d), d)
+
+    def test_without_a_camera_the_camera_tile_says_so_and_with_one_the_record_carries_whether_it_opened(self):
+        r = self.run_walk(self.fake_ui(), has_camera=False)
+        cam = [t for t in r["tiles"] if t["tile"] == "CAMERA"][0]
+        self.assertIn(tilewalk.ACCEPT_NOTE, cam["note"])
+        self.assertEqual(r["camera"], {"device": False, "opened": True})
+        r = self.run_walk(self.fake_ui(), has_camera=True)
+        self.assertEqual(r["camera"], {"device": True, "opened": True})
+        self.assertNotIn(tilewalk.ACCEPT_NOTE, [t for t in r["tiles"] if t["tile"] == "CAMERA"][0]["note"])
+        r = self.run_walk(self.fake_ui(broken=("CAMERA",)), has_camera=True)
+        self.assertEqual(r["camera"], {"device": True, "opened": False})
 
 
 class CommandLine(unittest.TestCase):

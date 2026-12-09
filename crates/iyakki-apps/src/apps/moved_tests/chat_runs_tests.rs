@@ -37,7 +37,7 @@ use iyakki_chatrun::apps::chat_runs::*;
             if l.len() == n { Err("no such run".into()) } else { Ok(()) }
         }
         fn list(&self, user: &str) -> Vec<RunMeta> {
-            let mut v: Vec<RunMeta> = self.logs.lock().unwrap().iter().filter(|r| r.user == user).map(|r| RunMeta { id: r.id.clone(), started: r.started, prompt: r.prompt.clone(), status: r.status.clone(), tool_calls: 1, model_ms: 0, tools_ms: 0, overhead_ms: 0, first_token_ms: 0, total_ms: 0, task_id: r.task_id.clone(), row: r.row.clone(), agent: r.agent.clone() }).collect();
+            let mut v: Vec<RunMeta> = self.logs.lock().unwrap().iter().filter(|r| r.user == user).map(|r| RunMeta { id: r.id.clone(), started: r.started, prompt: r.prompt.clone(), status: r.status.clone(), tool_calls: 1, model_ms: 0, tools_ms: 0, overhead_ms: 0, first_token_ms: 0, total_ms: 0, task_id: r.task_id.clone(), row: r.row.clone(), agent: r.agent.clone(), origin: None }).collect();
             v.sort_by(|a, b| b.started.cmp(&a.started));
             v
         }
@@ -82,6 +82,7 @@ use iyakki_chatrun::apps::chat_runs::*;
             task_id: None,
             row: None,
             agent: None,
+            origin: None,
             user: user.into(),
             started,
             prompt: format!("task {id}"),

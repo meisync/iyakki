@@ -1009,6 +1009,13 @@ impl UiApp for SampleApp {
         true
     }
 
+    /// The top bar's host switch (D-HOSTSWITCH-1) opens this app on its Machines pane: `tab:machines`. A person with no pair group has no such pane.
+    fn open_item(&mut self, item: &str) {
+        if item == "tab:machines" && self.machines.is_some() {
+            self.show(Pane::Machines);
+        }
+    }
+
     /// While another computer is shown in the Machines pane the pointer and every key are that computer's (F-FLEET-21).
     fn wants_pointer(&self) -> bool {
         self.pane == Pane::Machines && self.machines.as_ref().is_some_and(|m| m.viewing())

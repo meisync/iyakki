@@ -95,7 +95,7 @@ fn the_page_shows_the_controller_the_switch_and_the_paired_keyboard() {
     let l = t.h.record();
     assert!(has_text(&l, "Status") && has_text(&l, "Controller hci0: Intel") && has_text(&l, "address 11:22:33:44:55:66"), "{:?}", names(&l));
     assert!(has_text(&l, "K380") && has_text(&l, "Not connected") && has_text(&l, "Connect"));
-    assert!(has_text(&l, "Paired devices") && has_text(&l, "Nearby devices") && has_text(&l, "Sound from a phone"));
+    assert!(has_text(&l, "Paired devices") && has_text(&l, "Scan") && has_text(&l, "Sound from a phone"));
 }
 
 #[test]
@@ -153,16 +153,67 @@ fn a_mac_in_its_start_up_state_offers_the_firmware_and_the_driver_fixes() {
 }
 
 #[test]
-fn a_scan_lists_what_can_be_paired_and_says_why_the_rest_cannot() {
+fn a_scan_lists_what_can_be_paired_in_a_popup_and_the_rest_is_left_out() {
     let mut t = T::new(FakeBluetooth::working());
     t.f.set(|m| m.scan = vec![found("MX Anywhere", "AA:00:00:00:00:01", -50, Kind::Mouse), found("Smart fridge", "AA:00:00:00:00:02", -60, Kind::Other)]);
     key(&mut t.h, 's');
-    assert!(has_text(&t.h.record(), "Stop scanning"));
+    assert!(has_text(&t.h.record(), "Looking for devices"));
     t.wait_scan();
     let l = t.h.record();
-    assert!(has_text(&l, "MX Anywhere") && has_text(&l, "Ready to pair"), "{:?}", names(&l));
-    assert!(has_text(&l, "Only keyboards, mice, game pads, phones, headphones and speakers can be paired here."), "a named device that cannot be paired is listed with its reason");
+    assert!(has_text(&l, "MX Anywhere"), "{:?}", names(&l));
+    assert!(!has_text(&l, "Smart fridge"), "a device that cannot be paired here is not offered");
+    assert!(!has_text(&l, "Only keyboards, mice, game pads"), "no long reasons in the popup");
     assert!(t.f.calls().contains(&"scan 0 15".to_string()));
+}
+
+/// The owner's steps (2026-12-08, HP laptop): open the page, press Scan, a popup lists what was found, choose one to pair, the page keeps no list.
+#[test]
+fn the_owner_presses_scan_a_popup_lists_devices_strongest_first_and_choosing_one_pairs_it() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| {
+        m.scan = vec![
+            found("Weak Speaker", "AA:00:00:00:00:03", -85, Kind::Speaker),
+            found("MX Anywhere", "AA:00:00:00:00:01", -45, Kind::Mouse),
+            found("Pura-5A24", "AA:00:00:00:00:09", -70, Kind::Other),
+            found("Strong Pad", "AA:00:00:00:00:04", -60, Kind::Gamepad),
+        ]
+    });
+    // before the press: the page has the Scan row and no nearby list, no popup
+    let l = t.h.record();
+    assert!(has_text(&l, "Scan") && !has_text(&l, "Nearby devices") && !t.h.app.p.picker_open());
+    tap(&mut t.h, "Scan");
+    t.wait_scan();
+    assert!(t.h.app.p.picker_open(), "pressing Scan opens the popup");
+    let l = t.h.record();
+    let rows = t.h.app.p.picker_names();
+    assert_eq!(rows, ["MX Anywhere", "Strong Pad", "Weak Speaker"], "strongest signal first, noise left out");
+    assert!(has_text(&l, "Rescan") && has_text(&l, "Close"));
+    assert!(!has_text(&l, "A low-energy device"), "no explaining sentences");
+    assert!(!has_text(&l, "Pura-5A24"));
+    // choose one: the same core call as before, the popup closes, the pairing question is on the page
+    tap(&mut t.h, "Pair (MX Anywhere)");
+    assert!(t.f.calls().iter().any(|c| c.starts_with("pair AA:00:00:00:00:01")), "{:?}", t.f.calls());
+    assert!(!t.h.app.p.picker_open());
+    assert!(!has_text(&t.h.record(), "Strong Pad"), "the page list is gone");
+}
+
+#[test]
+fn the_popup_rescans_and_close_and_esc_close_it_without_leaving_the_page() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set(|m| m.scan = vec![found("MX Anywhere", "AA:00:00:00:00:01", -50, Kind::Mouse)]);
+    key(&mut t.h, 's');
+    t.wait_scan();
+    tap(&mut t.h, "Rescan");
+    assert!(t.h.app.p.picker_open());
+    t.wait_scan();
+    assert_eq!(t.f.calls().iter().filter(|c| c.starts_with("scan ")).count(), 2);
+    tap(&mut t.h, "Close");
+    assert!(!t.h.app.p.picker_open());
+    key(&mut t.h, 's');
+    t.wait_scan();
+    assert_eq!(press(&mut t.h, UiKey::Esc), Flow::Stay, "Esc closes the popup first");
+    assert!(!t.h.app.p.picker_open());
+    assert_eq!(press(&mut t.h, UiKey::Esc), Flow::Back);
 }
 
 #[test]
@@ -172,6 +223,7 @@ fn a_scan_that_fails_says_why() {
     key(&mut t.h, 's');
     t.wait_scan();
     assert!(has_text(&t.h.record(), "The scan failed: the controller is busy"));
+    assert!(t.h.app.p.picker_open(), "the popup says why, with Rescan and Close");
 }
 
 #[test]
@@ -235,18 +287,6 @@ fn a_pin_that_is_too_long_is_refused_and_giving_up_cancels_the_pairing() {
     tap(&mut t.h, "Cancel pairing");
     assert_eq!(t.f.typed(), Some(None));
     assert!(t.status().contains("Pairing cancelled."));
-}
-
-#[test]
-fn a_device_that_cannot_be_paired_here_says_so_and_nothing_is_asked_of_the_machine() {
-    let mut t = T::new(FakeBluetooth::working());
-    t.f.set(|m| m.scan = vec![found("Some watch", "AA:00:00:00:00:04", -50, Kind::Other)]);
-    key(&mut t.h, 's');
-    t.wait_scan();
-    // searched for by name it is listed with its note: show everything
-    let n = t.h.app.p.model().nearby("watch", false);
-    assert_eq!(n.rows.len(), 1);
-    assert!(!n.rows[0].pairable && !n.rows[0].note.is_empty());
 }
 
 #[test]
@@ -363,7 +403,7 @@ fn a_computer_with_no_bluetooth_says_so_and_esc_leaves() {
 #[test]
 fn the_page_draws_at_five_sizes_and_both_text_sizes_and_every_control_answers_a_finger() {
     let make = || BluetoothPanel::new(Arc::new(FakeBluetooth::working()));
-    at_every_size(&make, &["Bluetooth", "Scan", "Paired devices", "Nearby devices", "Let a phone pair"], None);
+    at_every_size(&make, &["Bluetooth", "Scan", "Paired devices", "Let a phone pair"], None);
     touchable(&make);
 }
 
@@ -450,21 +490,6 @@ fn a_button_of_a_card_acts_on_that_device_even_when_another_card_has_the_focus()
 }
 
 #[test]
-fn a_nearby_device_is_a_card_with_a_pair_button_and_a_device_that_cannot_be_paired_says_why() {
-    let mut t = T::new(FakeBluetooth::working());
-    t.f.set(|m| m.scan = vec![found("MX Anywhere", "AA:00:00:00:00:01", -50, Kind::Mouse), found("Smart fridge", "AA:00:00:00:00:02", -60, Kind::Other)]);
-    key(&mut t.h, 's');
-    t.wait_scan();
-    let l = t.h.record();
-    assert!(names(&l).contains(&control_name("Pair", "MX Anywhere")), "{:?}", names(&l));
-    assert!(!names(&l).iter().any(|x| x.starts_with("Pair (Smart fridge")), "no button for a device that cannot be paired");
-    assert!(has_text(&l, "Only keyboards, mice, game pads, phones, headphones and speakers can be paired here."));
-    assert!(!has_text(&l, "Choose to pair."), "the sentence is the button now");
-    tap(&mut t.h, &control_name("Pair", "MX Anywhere"));
-    assert!(t.f.calls().iter().any(|c| c.starts_with("pair AA:00:00:00:00:01")), "{:?}", t.f.calls());
-}
-
-#[test]
 fn the_bluetooth_cards_fit_at_360_wide_and_at_three_times_the_text() {
     let make = || BluetoothPanel::new(Arc::new(FakeBluetooth::working()));
     for size in [(360, 740), (800, 480), (1280, 720)] {
@@ -483,4 +508,31 @@ fn the_bluetooth_cards_fit_at_360_wide_and_at_three_times_the_text() {
             }
         }
     }
+}
+
+// ---- F-SDK-9976d: a Bluetooth control that did not answer is said in words with a Retry, never "No device is paired yet"
+
+#[test]
+fn a_device_control_that_did_not_answer_says_so_with_a_retry_and_not_that_no_device_is_paired() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set_unserved(Some("the device control"));
+    t.tick();
+    let l = t.h.record();
+    assert!(has_text(&l, "The core did not answer"), "{:?}", names(&l));
+    assert!(has_text(&l, "Retry"));
+    assert!(!has_text(&l, "No device is paired yet"), "an unread list is not an empty one");
+    assert!(!has_text(&l, "K380"), "no stale paired device is drawn as current");
+}
+
+#[test]
+fn retry_reads_the_device_control_again_and_the_page_comes_back() {
+    let mut t = T::new(FakeBluetooth::working());
+    t.f.set_unserved(Some("the device control"));
+    t.tick();
+    t.f.set_unserved(None);
+    tap(&mut t.h, "Retry");
+    t.tick();
+    let l = t.h.record();
+    assert!(!has_text(&l, "The core did not answer"));
+    assert!(has_text(&l, "K380") && has_text(&l, "Paired devices"), "{:?}", names(&l));
 }

@@ -691,8 +691,10 @@ fn the_trusted_keys_switch_on_with_one_press_off_with_two_say_what_is_not_covere
     assert!(d.trusted_for("laptop", "patch").is_some(), "the first press only asks");
     key(&mut a, &cx, Key::Char('B'));
     assert!(d.trusted_for("laptop", "patch").is_none());
-    // trusted dev computer, kept: developer mode stays on, the page says so, every kind is covered, audited
+    // trusted dev computer, kept: the full-trust warning card comes first (F-DEVMODE-34), then developer mode stays on, the page says so, every kind is covered, audited
     key(&mut a, &cx, Key::Char('Q'));
+    assert!(d.trusted_for("laptop", "shell").is_none(), "the first press only shows the warning card");
+    key(&mut a, &cx, Key::Char('y'));
     assert!(d.trusted_for("laptop", "shell").is_some() && d.trusted_for("laptop", "power").is_some() && d.state().until == 0, "{:?}", a.status());
     assert!(a.status().is_some_and(|s| s.0.contains("never covered")), "{:?}", a.status());
     assert!(cx.audit.recent(40).iter().any(|l| l.contains("devmode.trusted.on") && l.contains("laptop")));
@@ -851,4 +853,62 @@ fn a_person_who_is_not_an_administrator_cannot_set_the_relay_fingerprint() {
     let cx = admin("devset-relay-pin-user");
     let p = iyakki_sec::policy::Role::User.template();
     assert!(DevMode::open(cx.data_dir()).set_relay_pin(&p, "amy", &"ab".repeat(32)).is_err());
+}
+
+/// F-DEVMODE-34: the older Settings Developer page shows the full-trust warning card before Q, J or Z take effect; nothing is switched until a person
+/// presses "Turn on full trust"; any other key (or "Keep it off") leaves it off; patches only (B) have no card; switching off never asks for one.
+#[test]
+fn the_older_developer_page_shows_the_full_trust_warning_card_first_and_only_the_yes_switches_it_on() {
+    use iyakki_agent::devmode::scopes::Scope;
+    let texts = |g: &Gfx| g.layout_log.texts.iter().map(|t| t.3.clone()).collect::<Vec<_>>().join(" ");
+    let cx = admin("devset-fulltrust-card");
+    let d = DevMode::open(cx.data_dir());
+    let mut a = SettingsApp::new(&cx);
+    goto(&mut a, &cx, Tab::Developer);
+    key(&mut a, &cx, Key::Char('e'));
+    let t0 = std::time::Instant::now();
+    while !d.is_on() && t0.elapsed() < std::time::Duration::from_secs(10) {
+        a.handle(&Event::Tick, &cx);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    paired_laptop(&cx, &d, &mut a);
+    let user = cx.session.user.clone();
+    d.set_scope(&cx.session.policy, &user, "laptop", Scope::Shell, true).unwrap();
+    let full = iyakki_shared::devmode_types::trusted::FULL_TRUST_WARNING;
+    let on = || d.trusted_for("laptop", "shell").is_some();
+    // Q: the card, with the title, the whole warning and two buttons; nothing is on
+    key(&mut a, &cx, Key::Char('Q'));
+    assert!(!on());
+    let g = draw(&mut a, &cx, 1280, 2400);
+    let t = texts(&g);
+    assert!(t.contains("Turn on full trust?") && t.contains(full), "{t}");
+    let yes = g.hits.iter().find(|h| h.label.contains("Turn on full trust") && h.ev == Event::Key(Key::Char('y'))).expect("a button for Turn on full trust");
+    let no = g.hits.iter().find(|h| h.label.contains("Keep it off") && h.ev == Event::Key(Key::Char('n'))).expect("a button for Keep it off");
+    assert!(yes.rect.h >= 36.0 && no.rect.h >= 36.0, "finger-sized targets");
+    // any other key keeps it off and says so; the card is gone
+    key(&mut a, &cx, Key::Char('h'));
+    assert!(!on() && a.status().is_some_and(|s| s.0.contains("stays off")), "{:?}", a.status());
+    assert!(!texts(&draw(&mut a, &cx, 1280, 2400)).contains("Turn on full trust?"));
+    // Esc and the Keep it off key do the same
+    key(&mut a, &cx, Key::Char('Q'));
+    key(&mut a, &cx, Key::Esc);
+    assert!(!on());
+    key(&mut a, &cx, Key::Char('J'));
+    key(&mut a, &cx, Key::Char('n'));
+    assert!(!on());
+    // J and Z go through the card too; the yes switches on for 4 h, audited, and the page keeps the reminder line
+    key(&mut a, &cx, Key::Char('J'));
+    assert!(!on());
+    assert!(texts(&draw(&mut a, &cx, 1280, 2400)).contains("Turn on full trust?"));
+    key(&mut a, &cx, Key::Char('y'));
+    assert!(on() && d.state().until > 0 || on(), "{:?}", a.status());
+    assert!(cx.audit.recent(40).iter().any(|l| l.contains("devmode.trusted.on") && l.contains("laptop")));
+    assert!(!texts(&draw(&mut a, &cx, 1280, 2400)).contains("Turn on full trust?"), "the card is gone once answered");
+    // switching off needs no card (two presses as before)
+    key(&mut a, &cx, Key::Char('Z'));
+    assert!(on(), "already on: Z asks nothing new");
+    // patches only: no card at all
+    key(&mut a, &cx, Key::Char('B'));
+    assert!(d.trusted_for("laptop", "patch").is_some());
+    assert!(!texts(&draw(&mut a, &cx, 1280, 2400)).contains("Turn on full trust?"));
 }

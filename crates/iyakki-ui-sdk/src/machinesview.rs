@@ -178,6 +178,16 @@ impl MachinesView {
         true
     }
 
+    /// Control + Alt + Home, taken by a host that cannot give the app the chord as keys (KI-5995): with the picture up it is the chord itself (the port lets go
+    /// of the keys held on the other computer and the view ends); with the list open over the picture it is the Back button. Nothing shown: nothing happens.
+    pub fn chord_back(&mut self) {
+        if self.viewing() {
+            self.event(&UiEvent::KeyMod(UiKey::Home, Mods { ctrl: true, alt: true, shift: false }));
+        } else if self.shown().is_some() {
+            self.action(self.base + A_BACK);
+        }
+    }
+
     fn refresh(&mut self) {
         match self.port.machines() {
             Ok(l) => {

@@ -162,6 +162,18 @@ impl AssistError {
 pub type AssistResult<T> = Result<T, AssistError>;
 
 /// The assistant of this host, for one person and one app. A refusal is a sentence the app shows.
+/// F-SDK-624d: what the core answers to the ask for the picture of an address in an answer. The core fetches (the view never does); it may keep the ask waiting.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PictureAnswer {
+    /// This port fetches no pictures (the default): the picture stays the named box it was.
+    NotOffered,
+    /// The core is fetching it: ask again on the next beat.
+    Pending,
+    Ready(crate::canvas::Image),
+    /// The core refused or could not fetch it, in a sentence.
+    Failed(String),
+}
+
 pub trait AssistantPort {
     fn models(&mut self) -> Vec<Choice> {
         Vec::new()
@@ -209,6 +221,11 @@ pub trait AssistantPort {
     /// F-SDK-7501: the seconds left before the card of `call` times out into denied, while it waits. `None`: the port does not say (no countdown).
     fn approval_left(&mut self, _call: &str) -> Option<u64> {
         None
+    }
+    /// F-SDK-624d: the picture of `url`, an address written in an answer (`![words](url)`). Never blocks: a slow fetch answers `Pending` and the view asks again.
+    /// The core decides whether it fetches at all and how it asks the person first; a port that does not say `NotOffered`. Additive: the default offers nothing.
+    fn picture(&mut self, _url: &str) -> PictureAnswer {
+        PictureAnswer::NotOffered
     }
 }
 
@@ -277,6 +294,9 @@ pub struct ScriptedAssistant {
     pub no_model_set_up: bool,
     /// The seconds the waiting card has left before it times out (F-SDK-7501); a test sets and lowers it. `None`: the port says nothing about time.
     pub approval_left: Option<u64>,
+    /// F-SDK-624d: what the made-up core answers to the ask for a picture, by address (an address not listed is `NotOffered`), and every address the view asked, in order.
+    pub pictures: Vec<(String, PictureAnswer)>,
+    pub picture_asks: Vec<String>,
 }
 
 /// The tools of this app that change what the app may do (the approval mode, the agent, the microphone): the policy asks about them every time, in
@@ -422,6 +442,10 @@ impl AssistantPort for ScriptedAssistant {
             None
         }
     }
+    fn picture(&mut self, url: &str) -> PictureAnswer {
+        self.picture_asks.push(url.to_string());
+        self.pictures.iter().find(|(u, _)| u == url).map_or(PictureAnswer::NotOffered, |(_, a)| a.clone())
+    }
     fn decide(&mut self, call: &str, approve: bool) -> AssistResult<()> {
         if self.phase != Some(Phase::Approval(call.to_string())) {
             return Err(AssistError::Refused("no approval is waiting for that call".into()));
@@ -502,5 +526,8 @@ impl AssistantPort for SharedAssistant {
     }
     fn approval_left(&mut self, call: &str) -> Option<u64> {
         self.0.borrow_mut().approval_left(call)
+    }
+    fn picture(&mut self, url: &str) -> PictureAnswer {
+        self.0.borrow_mut().picture(url)
     }
 }

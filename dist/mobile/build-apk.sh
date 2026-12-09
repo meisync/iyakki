@@ -47,7 +47,7 @@ KS="${KS:-$OUT/iyakki-mobile-debug.keystore}"
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/assets/app" "$W/gen" "$W/classes" "$W/dex"
-cp "$HERE/app/index.html" "$HERE/app/app.js" "$HERE/app/finder.js" "$HERE/app/app.css" "$W/assets/app/"
+cp "$HERE/app/index.html" "$HERE/app/app.js" "$HERE/app/finder.js" "$HERE/app/vpnprofiles.js" "$HERE/app/computermenu.js" "$HERE/app/computerlist.js" "$HERE/app/waitcount.js" "$HERE/app/viewport.js" "$HERE/app/tapguard.js" "$HERE/app/radio-logic.js" "$HERE/app/qrwallet.js" "$HERE/app/radio.js" "$HERE/app/radio.css" "$HERE/app/watchui.js" "$HERE/app/app.css" "$W/assets/app/"
 cp "$CORE" "$W/assets/app/core.wasm"
 # the client engine's renderer for the SDK-drawn Home (F-MOB-42): the same three files a computer serves to its client page, taken from
 # their one place in the tree (no second copy is committed)
@@ -66,6 +66,15 @@ python3 "$HERE/make-stations.py" "$W/assets/app/stations.json"
 mkdir -p "$W/plain"
 javac -nowarn -d "$W/plain" "$HERE/android/src/org/iyakki/mobile/NetPick.java" "$HERE/android/test/NetPickTest.java"
 java -cp "$W/plain" org.iyakki.mobile.NetPickTest
+javac -nowarn -d "$W/plain" "$HERE/android/src/org/iyakki/mobile/Watch.java" "$HERE/android/test/WatchTest.java"
+java -cp "$W/plain" org.iyakki.mobile.WatchTest
+# the app's own VPN tunnel (F-MOB-19): the profile reader, and the WireGuard engine against the bytes of the independent reference
+node --test "$HERE/test/vpnprofiles.test.mjs" >/dev/null || { echo 'build-apk: the VPN profile list tests failed' >&2; exit 1; }
+node --test "$HERE/test/computermenu.test.mjs" "$HERE/test/computerlist.test.mjs" "$HERE/test/waitcount.test.mjs" "$HERE/test/viewport.test.mjs" >/dev/null || { echo 'build-apk: the computer menu tests failed' >&2; exit 1; }
+javac -nowarn -d "$W/plain" "$HERE/android/src/org/iyakki/mobile/WgConfig.java" "$HERE/android/test/WgConfigTest.java"
+java -cp "$W/plain" org.iyakki.mobile.WgConfigTest
+javac -nowarn -d "$W/plain" "$HERE/android/src/org/iyakki/mobile/WgCrypto.java" "$HERE/android/src/org/iyakki/mobile/WgEngine.java" "$HERE/android/test/WgEngineTest.java"
+java -cp "$W/plain" org.iyakki.mobile.WgEngineTest "$ROOT/crates/iyakki-wg-engine/tests/data/wg-vectors.txt"
 javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$JAR" -d "$W/classes" $(find "$HERE/android/src" "$W/gen" -name '*.java')
 "$BT/d8" --release --min-api 29 --lib "$JAR" --output "$W/dex" $(find "$W/classes" -name '*.class')
 (cd "$W/dex" && zip -q -X "$W/base.apk" classes.dex)

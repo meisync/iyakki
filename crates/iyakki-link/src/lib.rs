@@ -7,6 +7,7 @@ pub mod cloudclient;
 pub mod cloudtiles;
 pub mod pixelcodec;
 pub mod rawlink;
+pub mod scrollcopy;
 pub mod sigscheme;
 pub mod sshagent;
 pub mod wsproto;

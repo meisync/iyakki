@@ -108,7 +108,7 @@ impl Served for DictFixObj {
                 ser(&wire(&fixed))
             }
             "set_enabled" => {
-                let on: bool = de(a)?;
+                let on = set_enabled_arg(a)?;
                 let me = acting(reg)?;
                 if !reg.policy_of(&me)?.manage_settings {
                     return Err("your account may not change settings".into());
@@ -122,6 +122,13 @@ impl Served for DictFixObj {
             other => Err(format!("{IFACE} has no call {other}")),
         }
     }
+}
+
+/// The one argument of `set_enabled`: the program sends a list of one boolean (`[true]`). It was read as a bare boolean, so the switch `Correct my wording` on the Settings Voice page
+/// answered "the arguments are wrong: invalid type: sequence, expected a boolean" (KI-5580).
+pub fn set_enabled_arg(a: Value) -> Result<bool, String> {
+    let (on,): (bool,) = de(a)?;
+    Ok(on)
 }
 
 /// The wording fix as the program has it: the model, the switch and the correction come from the core.

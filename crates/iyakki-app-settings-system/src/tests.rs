@@ -61,9 +61,9 @@ fn the_area_names_its_pages_once_with_a_title_and_search_words_each() {
 }
 
 #[test]
-fn the_eleven_panels_agree_with_the_declaration_and_every_one_has_a_read_tool_and_its_title() {
+fn the_twelve_panels_agree_with_the_declaration_and_every_one_has_a_read_tool_and_its_title() {
     let ps = panels();
-    assert_eq!(ps.len(), 11);
+    assert_eq!(ps.len(), 12);
     let ids: Vec<&str> = ps.iter().map(|p| p.id()).collect();
     let want: Vec<&str> = PAGES.to_vec();
     assert_eq!(ids, want, "one panel per declared page, in order, the Overview first");
@@ -97,6 +97,7 @@ fn the_chat_tools_keep_the_names_they_have_today_and_a_change_asks() {
     for (name, ask) in [
         ("time_status", false),
         ("time_set", true),
+        ("timezone_detect", true),
         ("clock_face_set", true),
         ("battery_settings_status", false),
         ("battery_settings_set", true),

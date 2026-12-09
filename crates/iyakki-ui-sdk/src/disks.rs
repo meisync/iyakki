@@ -115,6 +115,11 @@ pub trait DisksPort {
     fn open_in_files(&mut self, _folder: &str) -> Result<(), String> {
         Err("This screen cannot open Files by itself.".into())
     }
+    /// F-SDK-9581: what the shell is asked to do after `open_in_files` was accepted: `(app, item)`, taken once (`("files", "folder:<path inside the person's files>")`). The
+    /// default asks for nothing.
+    fn take_open_request(&mut self) -> Option<(String, String)> {
+        None
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -136,6 +141,7 @@ struct Mem {
     copied: Vec<String>,
     announced: Vec<String>,
     opened: Vec<String>,
+    open_request: Option<(String, String)>,
     password: String,
     forgets: usize,
 }
@@ -233,6 +239,7 @@ impl MemDisks {
             copied: Vec::new(),
             announced: Vec::new(),
             opened: Vec::new(),
+            open_request: None,
             password: "correct horse".into(),
             forgets: 0,
         })))
@@ -444,7 +451,12 @@ impl DisksPort for MemDisks {
 
     fn open_in_files(&mut self, folder: &str) -> Result<(), String> {
         self.0.borrow_mut().opened.push(folder.to_string());
+        self.0.borrow_mut().open_request = Some(("files".to_string(), format!("folder:{folder}")));
         Ok(())
+    }
+
+    fn take_open_request(&mut self) -> Option<(String, String)> {
+        self.0.borrow_mut().open_request.take()
     }
 }
 

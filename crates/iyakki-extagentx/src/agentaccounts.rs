@@ -30,7 +30,7 @@ const MAX_LABEL: usize = 28;
 const UNLOCK: &str = "unlock the vault: sign in with your password";
 
 /// One account as the page and the tools show it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     pub kind: String,
     pub label: String,
@@ -223,5 +223,38 @@ impl Accounts {
             Ok(()) | Err(VaultErr::Missing) => Ok(()),
             Err(e) => Err(said(e)),
         }
+    }
+}
+
+/// A vault that answers one entry name from another entry: the run folder of Claude Code reads and writes the credential under `from` (today's entry); for another account the same code runs over
+/// that account's own entry, so the refreshed credential goes back to the account and never to the default's. Every other name passes through.
+pub struct EntryAlias {
+    inner: Arc<dyn CredVault>,
+    from: String,
+    to: String,
+}
+
+impl EntryAlias {
+    pub fn new(inner: Arc<dyn CredVault>, from: &str, to: &str) -> EntryAlias {
+        EntryAlias { inner, from: from.to_string(), to: to.to_string() }
+    }
+    fn name<'a>(&'a self, n: &'a str) -> &'a str {
+        if n == self.from {
+            &self.to
+        } else {
+            n
+        }
+    }
+}
+
+impl CredVault for EntryAlias {
+    fn get(&self, name: &str) -> Result<zeroize::Zeroizing<String>, VaultErr> {
+        self.inner.get(self.name(name))
+    }
+    fn set(&self, name: &str, value: &str) -> Result<(), VaultErr> {
+        self.inner.set(self.name(name), value)
+    }
+    fn delete(&self, name: &str) -> Result<(), VaultErr> {
+        self.inner.delete(self.name(name))
     }
 }

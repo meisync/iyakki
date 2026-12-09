@@ -392,11 +392,11 @@ fn block_focus(pane: &BluetoothPane, b: &Block, list: &[Focus]) -> Option<usize>
 }
 
 fn switch_lines(pane: &BluetoothPane, g: &mut Gfx, w: f32, s: f32) -> Vec<String> {
-    let why = pane.model.view.switch.why();
+    let why = pane.model.view.why_text();
     if why.is_empty() {
         return Vec::new();
     }
-    g.wrap(13.0 * s, why, Face::Sans, w - 36.0 * s).into_iter().take(4).collect()
+    g.wrap(13.0 * s, &why, Face::Sans, w - 36.0 * s).into_iter().take(4).collect()
 }
 
 fn fix_labels(pane: &BluetoothPane) -> Vec<(String, [u8; 4], Event)> {

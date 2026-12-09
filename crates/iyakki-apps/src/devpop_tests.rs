@@ -257,6 +257,21 @@ fn signal_words_and_the_test_tone_are_sensible() {
 }
 
 #[test]
+fn a_wifi_adapter_that_is_on_and_not_joined_opens_the_picker_and_a_joined_one_goes_to_settings() {
+    let r = full_machine("wifijump");
+    put(&r, "sys/class/net/wlan0/carrier", "0\n");
+    let s = gather(&probe_at(&r));
+    let wifi = item(&s, "Wi-Fi");
+    assert_eq!((wifi.level, &wifi.jump), (Level::Warn, &Jump::Wifi), "{wifi:?}");
+    assert!(wifi.detail.contains("not joined"));
+    let r = full_machine("wifijoined");
+    let s = gather(&probe_at(&r));
+    let wifi = item(&s, "Wi-Fi");
+    assert!(wifi.detail.contains("HomeNet"), "the row shows the joined name");
+    assert_eq!(wifi.jump, Jump::Settings("network"));
+}
+
+#[test]
 fn keys_and_clicks_reach_the_right_outcomes() {
     let r = full_machine("keys");
     let p = probe_at(&r);
@@ -303,7 +318,7 @@ fn actions_run_quickly_or_say_why_not() {
     assert!(run_act(&p2, &Act::BluetoothScan).unwrap_err().contains("Bluetooth controller"));
     let empty = tmp("acts-empty");
     std::fs::create_dir_all(empty.join("proc")).unwrap();
-    assert!(run_act(&probe_at(&empty), &Act::TestSound).unwrap_err().contains("No sound card"));
+    assert!(run_act(&probe_at(&empty), &Act::TestSound).unwrap_err().contains("No sound output"));
 }
 
 #[test]
@@ -847,4 +862,32 @@ fn the_popover_takes_the_outputs_and_the_choice_from_the_core() {
     assert_eq!(outs, vec![hdmi]);
     assert!(choice.chosen, "the person's choice wins: {}", choice.reason);
     assert_eq!(choice.output.map(|o| o.key()), Some("PCH:3".to_string()));
+}
+
+#[test]
+fn test_press_plays_a_short_tone_on_the_core_mixer_and_a_second_press_stops_it() {
+    let r = full_machine("testsound");
+    let core = Arc::new(iyakki_core_fake::FakeCore::new());
+    let mut p = probe_at(&r);
+    p.core = core.clone();
+    let said = run_act(&p, &Act::TestSound).unwrap();
+    assert!(said.starts_with("Playing a short tone"), "{said}");
+    let played = core.mixer_fake().played();
+    assert_eq!(played.len(), 1, "{played:?}");
+    assert!(played[0].2 <= 44 + 22_050 * 2, "the tone is at most one second");
+    // a second press while it plays stops it and plays nothing more
+    assert_eq!(run_act(&p, &Act::TestSound).unwrap(), "Stopped the test tone.");
+    assert_eq!(core.mixer_fake().played().len(), 1);
+    let _ = std::fs::remove_dir_all(&r);
+}
+
+#[test]
+fn test_press_on_a_machine_with_no_card_says_no_sound_output() {
+    let empty = tmp("testsound-none");
+    std::fs::create_dir_all(empty.join("proc")).unwrap();
+    let core = Arc::new(iyakki_core_fake::FakeCore::new());
+    let mut p = probe_at(&empty);
+    p.core = core.clone();
+    assert_eq!(run_act(&p, &Act::TestSound).unwrap_err(), "No sound output found.");
+    assert!(core.mixer_fake().played().is_empty());
 }

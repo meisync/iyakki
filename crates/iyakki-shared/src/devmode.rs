@@ -119,6 +119,39 @@ pub mod scopes {
     }
 }
 
+/// What the top bar says about the access the paired computers hold (owner 2026-12-08): one pure function, so the sign, the chat status and the
+/// tests agree. `APP_LEVEL` mirrors the `APP DEV` preset; the `OS DEV` box ticks every scope, so any key holding an OS-level one reads OS DEV.
+pub mod access {
+    /// A scope that reaches the operating system itself: replace boot files, read system files, restart, change the dev cluster.
+    pub const OS_LEVEL: &[&str] = &["update", "files:system", "power", "kube:write"];
+    /// What the `APP DEV` preset holds.
+    pub const APP_LEVEL: &[&str] = &["install", "debug", "files", "input", "kube"];
+
+    /// `OS DEV` when any paired computer holds an OS-level scope, else `APP DEV` when the scopes of all of them together are within
+    /// [`APP_LEVEL`] (and not empty), else `DEV · custom`; plain `DEV` when nobody is paired.
+    pub fn label(keys: &[Vec<String>]) -> &'static str {
+        if keys.is_empty() {
+            return "DEV";
+        }
+        let held = |id: &&str| keys.iter().any(|k| k.iter().any(|s| s == id));
+        if OS_LEVEL.iter().any(|id| held(id)) {
+            return "OS DEV";
+        }
+        let any = keys.iter().any(|k| !k.is_empty());
+        if any && keys.iter().all(|k| k.iter().all(|s| APP_LEVEL.contains(&s.as_str()))) {
+            "APP DEV"
+        } else {
+            "DEV \u{00b7} custom"
+        }
+    }
+
+    /// The top-bar word: [`label`], with ` \u{00b7} pairing` appended while a pairing code is open.
+    pub fn top_label(keys: &[Vec<String>], pairing_open: bool) -> String {
+        let l = label(keys);
+        if pairing_open { format!("{l} \u{00b7} pairing") } else { l.to_string() }
+    }
+}
+
 pub mod grants {
     use serde::{Deserialize, Serialize};
 
@@ -251,4 +284,50 @@ pub mod contract {
         iyakki_core_api::contract::Scope::CONSENT_READ,
         iyakki_core_api::contract::Scope::EVENTS_READ,
     ];
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::access::*;
+
+    fn k(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_label_follows_the_scopes_the_paired_computers_hold() {
+        let table: Vec<(Vec<Vec<String>>, &str)> = vec![
+            (vec![], "DEV"),
+            (vec![k(&["install"])], "APP DEV"),
+            (vec![k(&["install", "debug", "files", "input", "kube"])], "APP DEV"),
+            (vec![k(&["install", "update"])], "OS DEV"),
+            (vec![k(&["install", "files", "files:system"])], "OS DEV"),
+            (vec![k(&["install", "power"])], "OS DEV"),
+            (vec![k(&["install", "kube", "kube:write"])], "OS DEV"),
+            (vec![k(&["install"]), k(&["install", "update"])], "OS DEV"),
+            (vec![k(&["install"]), k(&["debug"])], "APP DEV"),
+            (vec![k(&["install", "config"])], "DEV \u{00b7} custom"),
+            (vec![k(&["install", "shell"])], "DEV \u{00b7} custom"),
+            // owner 2026-12-08: password input alone is not OS-level (it does not reach the boot files), and it is more than APP DEV: custom
+            (vec![k(&["install", "input:password"])], "DEV \u{00b7} custom"),
+            (vec![k(&["install", "input", "input:password"])], "DEV \u{00b7} custom"),
+            // the OS DEV box now ticks every scope: it reads OS DEV
+            (vec![k(&["install", "debug", "files", "files:system", "config", "input", "input:password", "shell", "power", "update", "forward", "kube", "kube:write", "work"])], "OS DEV"),
+            (vec![k(&["install"]), k(&["forward"])], "DEV \u{00b7} custom"),
+            (vec![k(&[])], "DEV \u{00b7} custom"),
+        ];
+        for (keys, want) in table {
+            assert_eq!(label(&keys), want, "{keys:?}");
+            assert_eq!(top_label(&keys, false), want);
+            assert_eq!(top_label(&keys, true), format!("{want} \u{00b7} pairing"), "{keys:?}");
+        }
+    }
+
+    #[test]
+    fn the_lists_are_in_the_scope_names_of_the_engine() {
+        use super::scopes::Scope;
+        for id in OS_LEVEL.iter().chain(APP_LEVEL) {
+            assert!(Scope::parse(id).is_some(), "{id} is not a scope");
+        }
+    }
 }

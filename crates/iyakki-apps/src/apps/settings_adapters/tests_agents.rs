@@ -577,3 +577,17 @@ fn the_real_agents_port_without_a_job_has_none_and_a_cancel_says_so() {
     let (p2, ..) = agents::ports(&ordinary);
     assert!(p2.cancel_install("claude-code").is_err());
 }
+
+#[test]
+fn the_acceleration_help_names_each_part_of_the_graphics_card_work_and_says_why_one_is_off() {
+    let parts = vec!["compositing: on".to_string(), "rasterisation: on".to_string(), "video decoding: off, no VA-API video driver is installed; the processor decodes".to_string(), "WebGL and canvas: on".to_string()];
+    let on = super::browser::accel_help(true, "", &parts);
+    assert!(on.starts_with("Now: on where the computer has a working graphics card."), "{on}");
+    assert!(on.contains("video decoding: off, no VA-API video driver"), "{on}");
+    assert!(on.contains("compositing: on"), "{on}");
+    // a person's own off switch: the reason comes first, the parts are not listed as if they worked
+    let off = super::browser::accel_help(false, "you turned it off", &parts);
+    assert_eq!(off, "Now: off, you turned it off");
+    // an older core that told no parts: the page keeps its old sentence
+    assert_eq!(super::browser::accel_help(true, "", &[]), "Now: on where the computer has a working graphics card.");
+}

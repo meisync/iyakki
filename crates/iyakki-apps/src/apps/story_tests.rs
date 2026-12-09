@@ -4312,3 +4312,27 @@ fn in_the_desktop_window_without_speech_the_chip_offers_the_browser_voice_helper
 // frame cost of the reading view (a separate file; items are part of this module)
 include!("story_perf_tests.rs");
 // live checks against a real Lemonade server (all ignored; see the file)
+
+// F-SHELL-68 (test first): a story that is being written, an idea typed and not sent, and an audio file being made are lost by leaving, so the
+// Close card asks first; a finished, saved story and an empty form ask nothing.
+#[test]
+fn a_story_being_written_a_typed_idea_and_audio_in_the_making_are_unsaved_work_for_the_close_card() {
+    let t = Teller::new(STORY);
+    let (mut a, cx, _home) = make("tales-unsaved", &t);
+    assert!(a.unsaved_work().is_none(), "nothing typed");
+    a.open_form(&cx);
+    assert!(a.unsaved_work().is_none(), "an empty idea box");
+    a.idea.set("a fox");
+    a.sync_fields();
+    let u = a.unsaved_work().expect("a typed idea is unsaved work");
+    assert!(u.what.to_lowercase().contains("idea") && !u.can_save, "{}", u.what);
+    a.start_create(&cx);
+    if a.is_writing() {
+        let u = a.unsaved_work().expect("a story being written is unsaved work");
+        assert!(u.what.to_lowercase().contains("story"), "{}", u.what);
+    }
+    until(&mut a, &cx, "the story", |a| !a.is_writing());
+    a.idea.set("");
+    a.sync_fields();
+    assert!(a.unsaved_work().is_none(), "a finished story is saved by the tile itself");
+}

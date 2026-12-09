@@ -108,7 +108,7 @@ impl<S: Source + 'static> ChatDeskPort for CoreChatDesk<S> {
             .as_array()
             .map(|a| {
                 a.iter()
-                    .filter_map(|r| Some(RunRow { id: r["id"].as_str()?.into(), status: r["status"].as_str().unwrap_or("").into(), prompt: r["prompt"].as_str().unwrap_or("").into(), started: r["started"].as_u64().unwrap_or(0), calls: 0, folder: r["folder"].as_str().unwrap_or("").into(), tags: r["tags"].as_array().map(|a| a.iter().filter_map(|t| t.as_str().map(str::to_string)).collect()).unwrap_or_default() }))
+                    .filter_map(|r| Some(RunRow { id: r["id"].as_str()?.into(), status: r["status"].as_str().unwrap_or("").into(), prompt: r["prompt"].as_str().unwrap_or("").into(), started: r["started"].as_u64().unwrap_or(0), calls: 0, folder: r["folder"].as_str().unwrap_or("").into(), tags: r["tags"].as_array().map(|a| a.iter().filter_map(|t| t.as_str().map(str::to_string)).collect()).unwrap_or_default() , origin: r["origin"].as_str().unwrap_or("").into()}))
                     .collect()
             })
             .unwrap_or_default())

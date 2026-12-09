@@ -907,6 +907,36 @@ pub enum CastAnswer {
     Progress(String, Option<u64>),
 }
 
+/// F-SHARE-15: what the person asks for when they share a folder of a developer volume claim (read only, always).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VolumeShareRequest {
+    pub namespace: String,
+    pub claim: String,
+    /// Empty: the whole claim.
+    pub folder: String,
+    /// Empty: named after the claim and folder.
+    pub name: String,
+    /// This machine only instead of a secret link on the network.
+    pub this_machine_only: bool,
+    /// 1 to 168.
+    pub hours: u32,
+}
+
+/// F-SHARE-15: one read-only share of a developer volume folder that runs now (never its address: the person opens that from the share's own card).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VolumeShareView {
+    pub id: String,
+    pub name: String,
+    pub namespace: String,
+    pub claim: String,
+    /// Empty: the whole claim.
+    pub folder: String,
+    /// `link` (a secret address on the network) or `this machine`.
+    pub access: String,
+    /// Seconds until it switches itself off (0: never).
+    pub left_secs: i64,
+}
+
 /// A package drop that is ready: the command for the other computer (it is copied) and the port it answers on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageDrop {
@@ -967,6 +997,19 @@ pub trait SharesPort {
     fn package_drop(&mut self) -> Result<PackageDrop, String> {
         Err("Receiving a package is not available here.".into())
     }
+    /// Share a folder of a developer volume claim read only (administrators; the core checks the namespace, the claim and that no pod writes
+    /// to it, and answers with the words to show). The address is never part of the answer: the person opens it from the share's own card.
+    fn volume_share(&mut self, _req: &VolumeShareRequest) -> Result<String, String> {
+        Err("Sharing a developer volume is not available here.".into())
+    }
+    /// The developer volume shares that run now (administrators see them; an ordinary account and a port that has none answer an empty list).
+    fn volume_shares(&mut self) -> Vec<VolumeShareView> {
+        Vec::new()
+    }
+    /// Switch one developer volume share off by its id (administrators; it only closes access).
+    fn volume_share_stop(&mut self, _id: &str) -> Result<(), String> {
+        Err("Sharing a developer volume is not available here.".into())
+    }
 }
 
 struct ShMem {
@@ -986,6 +1029,10 @@ struct ShMem {
     cast_running: bool,
     package: Option<String>,
     clipboard: Option<String>,
+    volume_calls: Vec<VolumeShareRequest>,
+    volume_refusal: Option<String>,
+    volumes: Vec<VolumeShareView>,
+    volume_stop_error: Option<String>,
 }
 
 /// The in-memory shared-folder manager.
@@ -994,7 +1041,7 @@ pub struct MemShares(Rc<RefCell<ShMem>>);
 
 impl Default for MemShares {
     fn default() -> MemShares {
-        MemShares(Rc::new(RefCell::new(ShMem { admin: true, shares: Vec::new(), next: 1, media: None, followers: Vec::new(), blocked_ports: Vec::new(), busy: false, fw_open: false, audit: Vec::new(), home: "/home/person".into(), cast_players: Vec::new(), cast_calls: Vec::new(), cast_answer: None, cast_running: false, package: None, clipboard: None })))
+        MemShares(Rc::new(RefCell::new(ShMem { admin: true, shares: Vec::new(), next: 1, media: None, followers: Vec::new(), blocked_ports: Vec::new(), busy: false, fw_open: false, audit: Vec::new(), home: "/home/person".into(), cast_players: Vec::new(), cast_calls: Vec::new(), cast_answer: None, cast_running: false, package: None, clipboard: None, volume_calls: Vec::new(), volume_refusal: None, volumes: Vec::new(), volume_stop_error: None })))
     }
 }
 
@@ -1038,6 +1085,26 @@ impl MemShares {
         let mut m = self.0.borrow_mut();
         m.cast_running = false;
         m.cast_answer = Some(a);
+    }
+    /// The volume shares the page asked for, in order.
+    pub fn volume_requests(&self) -> Vec<VolumeShareRequest> {
+        self.0.borrow().volume_calls.clone()
+    }
+    /// A developer volume share that runs now (the page lists it with a stop row).
+    pub fn add_running_volume(&self, v: VolumeShareView) {
+        self.0.borrow_mut().volumes.push(v);
+    }
+    /// The core answers every stop of a developer volume share with these words (a pod began to write and it ended the share by itself).
+    pub fn fail_volume_stops(&self, why: &str) {
+        self.0.borrow_mut().volume_stop_error = Some(why.to_string());
+    }
+    /// The developer volume shares that still run.
+    pub fn running_volumes(&self) -> Vec<VolumeShareView> {
+        self.0.borrow().volumes.clone()
+    }
+    /// The core refuses every volume share from now on, in these words.
+    pub fn refuse_volumes(&self, why: &str) {
+        self.0.borrow_mut().volume_refusal = Some(why.to_string());
     }
     pub fn copied(&self) -> Option<String> {
         self.0.borrow().clipboard.clone()
@@ -1253,6 +1320,38 @@ impl SharesPort for MemShares {
         m.package = Some(how.clone());
         m.clipboard = Some(how.clone());
         Ok(PackageDrop { how, port: 8095 })
+    }
+    fn volume_share(&mut self, req: &VolumeShareRequest) -> Result<String, String> {
+        let mut m = self.0.borrow_mut();
+        if !m.admin {
+            return Err("Only administrators can share a developer volume.".into());
+        }
+        if let Some(why) = m.volume_refusal.clone() {
+            return Err(why);
+        }
+        m.volume_calls.push(req.clone());
+        let id = format!("vol{}", m.volume_calls.len());
+        m.volumes.push(VolumeShareView { id, name: if req.name.is_empty() { req.claim.clone() } else { req.name.clone() }, namespace: req.namespace.clone(), claim: req.claim.clone(), folder: req.folder.clone(), access: if req.this_machine_only { "this machine".into() } else { "link".into() }, left_secs: i64::from(req.hours) * 3600 });
+        Ok(format!("{} is shared read only for {} hour(s).", if req.name.is_empty() { &req.claim } else { &req.name }, req.hours))
+    }
+    fn volume_shares(&mut self) -> Vec<VolumeShareView> {
+        let m = self.0.borrow();
+        if m.admin { m.volumes.clone() } else { Vec::new() }
+    }
+    fn volume_share_stop(&mut self, id: &str) -> Result<(), String> {
+        let mut m = self.0.borrow_mut();
+        if !m.admin {
+            return Err("Only administrators can stop a volume share.".into());
+        }
+        if let Some(why) = m.volume_stop_error.clone() {
+            return Err(why);
+        }
+        let before = m.volumes.len();
+        m.volumes.retain(|v| v.id != id);
+        if m.volumes.len() == before {
+            return Err("no such share is running".into());
+        }
+        Ok(())
     }
     fn lan_addresses(&self) -> Vec<String> {
         vec!["192.168.1.20".into()]

@@ -50,9 +50,14 @@ struct TestCore {
     actions: Arc<FakeAppActions>,
     events: Arc<FakeAppEvents>,
     open: BookOpen,
+    /// The post-quantum status facet (F-PQ-03): two endpoints; `ann` (the administrator of this machine) may switch.
+    pq: iyakki_core_api::pqsec::FakePq,
 }
 
 impl Core for TestCore {
+    fn pq_security(&self) -> &dyn iyakki_core_api::pqsec::PqSecurity {
+        &self.pq
+    }
     fn open_address(&self) -> &dyn iyakki_core_api::openaddr::OpenAddress {
         &self.open
     }
@@ -159,7 +164,7 @@ fn machine(tag: &str) -> Machine {
     let fake = Arc::new(FakeCore::new());
     let actions = Arc::new(FakeAppActions::default());
     let events = Arc::new(FakeAppEvents::new());
-    let core = Arc::new(TestCore { fake, actions, events, open: BookOpen::default() });
+    let core = Arc::new(TestCore { fake, actions, events, open: BookOpen::default(), pq: iyakki_core_api::pqsec::FakePq::new(&["relay", "link"]).with_admins(&["ann"]) });
     let c: Arc<dyn Core> = core.clone();
     let term = Arc::new(Terminal(core.clone()));
     let host = Host::new()
@@ -173,6 +178,7 @@ fn machine(tag: &str) -> Machine {
         .with_root(serve_core_host_files(c.clone(), audit_fn.clone()))
         .with_root(serve_core_app_actions(c.clone(), audit_fn.clone()))
         .with_root(iyakki_ui_rpc::serve_core_open_address(c.clone()))
+        .with_root(iyakki_ui_rpc::serve_core_pq_security(c.clone()))
         .with_root(serve_core_app_events(c.clone(), audit_fn.clone()))
         .with_root(serve_core_app_tools(c.clone(), audit_fn.clone()))
         .with_root(iyakki_ui_rpc::serve_core_host(c.clone(), audit_fn.clone()))
@@ -667,6 +673,26 @@ fn open_address_asks_on_a_card_answers_once_and_is_the_signed_in_persons_own() {
     assert!(refused(&gus.answer("ann", &card.id, true).unwrap_err()));
     assert_eq!(ann.answer("ann", &card.id, true).unwrap().as_deref(), Some("https://example.org/guide"));
     assert!(ann.answer("ann", &card.id, true).is_err(), "one use");
+}
+
+/// F-PQ-03 over a real socket: the status is names and counters, the switch is the signed-in administrator's own, a guest is refused by the core and a
+/// connection cannot ask for another account.
+#[test]
+fn pq_status_is_read_by_anyone_signed_in_and_the_switch_is_the_administrators_own() {
+    use iyakki_core_api::pqsec::PqSecurity;
+    let m = machine("pq");
+    let ann = iyakki_ui_rpc::remote_pq_security(&signed_in(&m, "ann"), 0);
+    let st = ann.status("ann").unwrap();
+    assert_eq!(st.iter().map(|e| e.endpoint.as_str()).collect::<Vec<_>>(), ["link", "relay"]);
+    assert!(st.iter().all(|e| e.hybrid_offer), "on by default");
+    let gus = iyakki_ui_rpc::remote_pq_security(&signed_in(&m, "gus"), 0);
+    assert!(gus.status("gus").is_ok(), "a guest may read the status");
+    assert!(gus.set("gus", "relay", false).unwrap_err().contains("administrator"), "the core refuses a guest");
+    assert!(refused(&gus.status("ann").unwrap_err()), "another account is unreachable");
+    assert!(refused(&gus.set("ann", "relay", false).unwrap_err()));
+    ann.set("ann", "relay", false).unwrap();
+    assert!(!ann.status("ann").unwrap().iter().find(|e| e.endpoint == "relay").unwrap().hybrid_offer);
+    assert!(ann.set("ann", "nothing", true).unwrap_err().contains("no endpoint"));
 }
 
 #[test]

@@ -189,21 +189,21 @@ impl AppearancePort for MemAppearance {
     }
     fn sdk_apps(&self) -> Vec<(String, String, String)> {
         [
-            ("edit", "EDIT", "The editor written on the UI SDK: pinch changes the text size; the usual one stays."),
-            ("cli", "CLI", "The command line written on the UI SDK, with the whole-session terminal; the usual one stays."),
-            ("calendar", "CALENDAR", "The calendar written on the UI SDK; the usual one stays."),
-            ("radio", "RADIO", "The radio written on the UI SDK, stations in a searchable list; the usual one stays."),
-            ("runs", "RUNS", "The small runs screen written on the UI SDK (not the full timeline); the usual one stays."),
-            ("chat", "CHAT", "The small chat written on the UI SDK (not the full chat screen); the usual one stays."),
-            ("runlog", "RUNS full screen", "The full RUNS screen (timeline, integrity check, jobs) written on the UI SDK; the usual one stays."),
+            ("edit", "Editor", "The editor with the new screens: pinch changes the text size; the usual one stays."),
+            ("cli", "Terminal", "The command line with the new screens and the whole-session terminal; the usual one stays."),
+            ("calendar", "Calendar", "The calendar with the new screens; the usual one stays."),
+            ("radio", "Radio", "The radio with the new screens, stations in a searchable list; the usual one stays."),
+            ("runs", "Runs", "The small runs screen with the new screens (not the full timeline); the usual one stays."),
+            ("chat", "Chat", "The small chat with the new screens (not the full chat screen); the usual one stays."),
+            ("runlog", "Runs full timeline", "The full RUNS screen (timeline, integrity check, jobs) with the new screens; the usual one stays."),
         ]
         .iter()
-        .map(|(id, name, help)| (format!("sdk_{id}"), format!("{name} version (experimental)"), help.to_string()))
-        .chain((0..self.0.borrow().more_sdk).map(|n| (format!("sdk_more{n}"), format!("MORE{n} version (experimental)"), "Another app.".to_string())))
+        .map(|(id, name, help)| (format!("sdk_{id}"), format!("{name} (new screens, experimental)"), help.to_string()))
+        .chain((0..self.0.borrow().more_sdk).map(|n| (format!("sdk_more{n}"), format!("More{n} (new screens, experimental)"), "Another app.".to_string())))
         .collect()
     }
     fn sdk_master(&self) -> (String, String, String) {
-        ("sdk_all".into(), "Use the new screens everywhere (experimental)".into(), "Every app with a version on the UI SDK opens it at once; each app can still be switched back on its own row.".into())
+        ("sdk_all".into(), "Use the new screens everywhere (experimental)".into(), "Every app with new screens opens them at once; each app can still be switched back on its own row.".into())
     }
     fn look_wallpaper(&self) -> Option<String> {
         self.0.borrow().look_wallpaper.clone()
@@ -659,6 +659,18 @@ pub enum KeyState {
 pub struct WidgetsState {
     pub widgets: bool,
     pub stock_bar: bool,
+    /// Recent headlines of the watch list on the home screen (needs the stock bar).
+    pub news: bool,
+    /// The morning brief by itself, its time (`07:30`) and whether it is read aloud.
+    pub brief: bool,
+    pub brief_at: String,
+    pub brief_aloud: bool,
+    /// One line on the mood of the headlines in the brief, written by the person's chat model (the headlines go to it).
+    pub brief_mood: bool,
+    /// Quiet hours of the brief read aloud: start and end (`HH:MM`) and the switch (off by default).
+    pub quiet_from: String,
+    pub quiet_to: String,
+    pub quiet_on: bool,
     pub symbols: Vec<String>,
     /// The day of the person's yes to sending the symbols to Finnhub.
     pub consent: Option<String>,
@@ -675,7 +687,25 @@ pub trait WidgetsPort: Who {
     fn set_widgets(&mut self, on: bool) -> Result<String, String>;
     /// On is refused until the person has said yes.
     fn set_stock_bar(&mut self, on: bool) -> Result<String, String>;
+    /// Headlines of the watch list; on is refused while the stock bar is off.
+    fn set_news(&mut self, on: bool) -> Result<String, String>;
+    /// The scheduled morning brief; on is refused while the stock bar is off.
+    fn set_brief(&mut self, on: bool) -> Result<String, String>;
+    /// `HH:MM`, checked.
+    fn set_brief_time(&mut self, text: &str) -> Result<String, String>;
+    fn set_brief_aloud(&mut self, on: bool) -> Result<String, String>;
+    /// The mood line of the brief (off by default; on sends the headlines to the person's chat model).
+    fn set_brief_mood(&mut self, on: bool) -> Result<String, String>;
+    /// Quiet hours start and end, `HH:MM` each, checked; says the window in words.
+    fn set_quiet_times(&mut self, from: &str, to: &str) -> Result<String, String>;
+    fn set_quiet_on(&mut self, on: bool) -> Result<String, String>;
+    /// Ask for a brief now (works with the schedule off; needs the stock bar's yes and key; one a minute).
+    fn brief_now(&mut self) -> Result<String, String>;
     fn set_symbols(&mut self, typed: &[String]) -> Result<String, String>;
+    /// Puts one symbol at the end of the list (cleaned; refused when it is not a symbol, is there already, or the list is full).
+    fn add_symbol(&mut self, typed: &str) -> Result<String, String>;
+    /// Takes one symbol off the list (at least one stays).
+    fn remove_symbol(&mut self, typed: &str) -> Result<String, String>;
     /// The person's own yes (this page only).
     fn give_consent(&mut self) -> Result<(), String>;
     /// Takes the yes back; the stock bar goes off with it.
@@ -688,6 +718,8 @@ pub trait WidgetsPort: Who {
 #[derive(Clone, Debug)]
 pub struct WidgetsMem {
     pub base: Base,
+    /// How many briefs were asked for (a test reads it).
+    pub briefs_asked: u32,
     pub st: WidgetsState,
     pub stored: Option<Secret>,
 }
@@ -699,7 +731,8 @@ impl MemWidgets {
     pub fn new() -> MemWidgets {
         MemWidgets(Rc::new(RefCell::new(WidgetsMem {
             base: Base::default(),
-            st: WidgetsState { widgets: false, stock_bar: false, symbols: vec!["AAPL".into(), "MSFT".into()], consent: None, key: KeyState::Missing, card: "The stock bar sends the symbols of your watch list, and your own Finnhub key, to finnhub.io.".into() },
+            briefs_asked: 0,
+            st: WidgetsState { widgets: false, stock_bar: false, news: false, brief: false, brief_at: "07:30".into(), brief_aloud: false, brief_mood: false, quiet_from: "22:00".into(), quiet_to: "07:00".into(), quiet_on: false, symbols: vec!["AAPL".into(), "MSFT".into()], consent: None, key: KeyState::Missing, card: "The stock bar sends the symbols of your watch list, and your own Finnhub key, to finnhub.io.".into() },
             stored: None,
         })))
     }
@@ -730,7 +763,113 @@ impl WidgetsPort for MemWidgets {
             return Err("Say yes on the consent card first.".into());
         }
         s.st.stock_bar = on;
+        if !on {
+            s.st.news = false;
+            s.st.brief = false;
+        }
         Ok(if on { "The stock bar is on." } else { "The stock bar is off. Nothing is sent to Finnhub." }.into())
+    }
+    fn set_news(&mut self, on: bool) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        if on && !s.st.stock_bar {
+            return Err("Switch the stock bar on first (it needs your yes and your Finnhub key).".into());
+        }
+        s.st.news = on;
+        Ok(if on { "Stock news is on." } else { "Stock news is off." }.into())
+    }
+    fn set_brief(&mut self, on: bool) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        if on && !s.st.stock_bar {
+            return Err("Switch the stock bar on first (it needs your yes and your Finnhub key).".into());
+        }
+        s.st.brief = on;
+        Ok(if on { "The morning brief is on." } else { "The morning brief is off." }.into())
+    }
+    fn set_brief_time(&mut self, text: &str) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        let ok = text.trim().split_once(':').and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?))).is_some_and(|(h, m)| h < 24 && m < 60);
+        if !ok {
+            return Err(format!("{} is not a time: write it like 07:30", text.trim()));
+        }
+        let (h, m) = text.trim().split_once(':').unwrap_or(("0", "0"));
+        s.st.brief_at = format!("{:02}:{:02}", h.parse::<u32>().unwrap_or(0), m.parse::<u32>().unwrap_or(0));
+        Ok(format!("The morning brief is made from {}.", s.st.brief_at))
+    }
+    fn set_brief_aloud(&mut self, on: bool) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        s.st.brief_aloud = on;
+        Ok(if on { "The brief will be read aloud." } else { "The brief will not be read aloud." }.into())
+    }
+    fn set_brief_mood(&mut self, on: bool) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        s.st.brief_mood = on;
+        Ok(if on { "The brief will carry a mood line." } else { "The brief will not carry a mood line." }.into())
+    }
+    fn set_quiet_times(&mut self, from: &str, to: &str) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        let ok = |t: &str| t.trim().split_once(':').and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?))).is_some_and(|(h, m)| h < 24 && m < 60);
+        for t in [from, to] {
+            if !ok(t) {
+                return Err(format!("{} is not a time: write it like 22:00", t.trim()));
+            }
+        }
+        let f = |t: &str| t.trim().split_once(':').map(|(h, m)| format!("{:02}:{:02}", h.parse::<u32>().unwrap_or(0), m.parse::<u32>().unwrap_or(0))).unwrap_or_default();
+        s.st.quiet_from = f(from);
+        s.st.quiet_to = f(to);
+        Ok(format!("Quiet hours: {} to {}", s.st.quiet_from, s.st.quiet_to))
+    }
+    fn set_quiet_on(&mut self, on: bool) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        s.st.quiet_on = on;
+        Ok(if on { format!("Quiet hours: {} to {}", s.st.quiet_from, s.st.quiet_to) } else { "Quiet hours: off".into() })
+    }
+    fn brief_now(&mut self) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        if !s.st.stock_bar || s.st.consent.is_none() {
+            return Err("Say yes on the consent card first, then switch the stock bar on.".into());
+        }
+        if s.st.key != KeyState::Stored {
+            return Err("Add your Finnhub key in Settings to see quotes".into());
+        }
+        s.briefs_asked += 1;
+        Ok("Making your brief: it appears in the Brief card and in your inbox in a moment".into())
+    }
+    fn add_symbol(&mut self, typed: &str) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        let c: String = typed.trim().to_uppercase().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':')).collect();
+        if c.is_empty() || c.len() > 15 {
+            return Err(format!("{typed} is not a stock symbol (letters and digits, up to 15)."));
+        }
+        if s.st.symbols.contains(&c) {
+            return Err(format!("{c} is already on the list."));
+        }
+        if s.st.symbols.len() >= MAX_WATCH {
+            return Err(format!("The watch list holds at most {MAX_WATCH} symbols: take one off first."));
+        }
+        s.st.symbols.push(c.clone());
+        Ok(format!("{c} is on the watch list."))
+    }
+    fn remove_symbol(&mut self, typed: &str) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        let c = typed.trim().to_uppercase();
+        if !s.st.symbols.contains(&c) {
+            return Err(format!("{c} is not on the list."));
+        }
+        if s.st.symbols.len() <= 1 {
+            return Err("Keep at least one symbol on the list.".into());
+        }
+        s.st.symbols.retain(|x| *x != c);
+        Ok(format!("{c} is off the watch list."))
     }
     fn set_symbols(&mut self, typed: &[String]) -> Result<String, String> {
         let mut s = self.0.borrow_mut();
@@ -762,6 +901,8 @@ impl WidgetsPort for MemWidgets {
         s.base.check()?;
         s.st.consent = None;
         s.st.stock_bar = false;
+        s.st.news = false;
+        s.st.brief = false;
         Ok(())
     }
     fn set_key(&mut self, key: &Secret) -> Result<String, String> {

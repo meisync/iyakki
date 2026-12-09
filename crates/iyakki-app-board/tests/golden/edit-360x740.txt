@@ -46,6 +46,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 70 button Behind%20the%20dialog
 rrect 8 85.57501 344 568.85 10 0c0e13ff
+outline 8 85.57501 344 568.85 10 1 3a3f4eff
 text 20 97.57501 20 eaedf4ff bold Edit%20F-APP-03
 clip 20 130.57501 320 478.85
 text 20 130.57501 13 eaedf4ff bold Title

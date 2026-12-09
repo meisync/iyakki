@@ -102,6 +102,7 @@ pub fn start(data_dir: PathBuf, port: u16, on_adopted: Box<dyn FnOnce() + Send>)
                             }
                         };
                         let Some(req) = req else { continue };
+                        iyakki_tlsprov::note_server(crate::tls::ENDPOINT, &tls.conn);
                         let exists = admin_exists(&users);
                         let uf = users.clone();
                         let (reply, done) = handle(&mut st, &req.method, &req.path, &String::from_utf8_lossy(&req.body), peer.ip(), t0.elapsed().as_secs(), exists, &mut |name, pw| {

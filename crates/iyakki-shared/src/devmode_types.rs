@@ -160,14 +160,71 @@ pub mod trusted {
         Everything,
         /// The patch approval only ("Patches without asking").
         Patches,
+        /// "App development trusted" (D-DEV-TRUST-1): the cards of app development only (install, remove, open, push a tile app, its grants,
+        /// clear-data, reset, logs, the developer's own namespace). Includes the patch approval; nothing else.
+        App,
     }
 
     impl TrustLevel {
         pub fn covers(self, kind: &str) -> bool {
             match self {
-                TrustLevel::Everything => matches!(kind, "shell" | "patch" | "power" | "kube"),
+                TrustLevel::Everything => matches!(kind, "shell" | "patch" | "power" | "kube" | "card" | "app"),
+                TrustLevel::App => matches!(kind, "patch" | "kube" | "app"),
                 TrustLevel::Patches => kind == "patch",
             }
+        }
+
+        /// The level as the core's card decision sees it (`Patches` answers no card).
+        pub fn dev_level(self) -> iyakki_core_api::devtrust::DevLevel {
+            match self {
+                TrustLevel::Everything => iyakki_core_api::devtrust::DevLevel::Os,
+                TrustLevel::App => iyakki_core_api::devtrust::DevLevel::App,
+                TrustLevel::Patches => iyakki_core_api::devtrust::DevLevel::Default,
+            }
+        }
+
+        /// Does switching this level on show the warning card first? Only full trust does (the app level has a one-line note instead).
+        pub fn needs_warning(self) -> bool {
+            self == TrustLevel::Everything
+        }
+    }
+
+    /// Title of the warning card shown before full trust takes effect.
+    pub const FULL_TRUST_TITLE: &str = "Turn on full trust?";
+    /// The warning card (person-only, like the switch): plain words, no way to skip it.
+    pub const FULL_TRUST_WARNING: &str = "This lets a connected computer answer every question this computer would ask you, so it can change settings, install and remove software and act on your files without you being asked. Use full trust only on a dedicated development or test machine. Do not turn it on for a computer that holds valuable, sensitive or personal data (your own accounts, vault secrets, private files, other people's data). Every answer is written to the audit log. You can switch it off at any time, and it ends when you sign out.";
+    pub const FULL_TRUST_ON: &str = "Turn on full trust";
+    pub const FULL_TRUST_OFF: &str = "Keep it off";
+    /// The one-line reminder under the switch while full trust is on.
+    pub const FULL_TRUST_LINE: &str = "full trust: dedicated machine only, no valuable, sensitive or personal data";
+    /// The one-line note of the app level (no warning card).
+    pub const APP_TRUST_LINE: &str = "lets a connected computer manage the apps it installs";
+
+    /// The pending warning card of one computer. Full trust takes effect only when a PERSON presses [`FULL_TRUST_ON`]; "Keep it off", a
+    /// dismissal, or any answer that came from a paired computer leaves it off.
+    #[derive(Default, Debug)]
+    pub struct TrustWarning {
+        pending: Option<String>,
+    }
+
+    impl TrustWarning {
+        /// A request to switch `level` on for `computer`. `None`: the level needs no card, go ahead. `Some(card text)`: show it and wait.
+        pub fn request(&mut self, level: TrustLevel, computer: &str) -> Option<&'static str> {
+            if !level.needs_warning() {
+                return None;
+            }
+            self.pending = Some(computer.to_string());
+            Some(FULL_TRUST_WARNING)
+        }
+
+        /// The answer. Returns the computer to switch on, only for a person's press of "Turn on full trust".
+        pub fn answer(&mut self, turn_on: bool, from_paired_computer: bool) -> Option<String> {
+            let computer = self.pending.take()?;
+            (turn_on && !from_paired_computer).then_some(computer)
+        }
+
+        pub fn is_pending(&self) -> bool {
+            self.pending.is_some()
         }
     }
 
@@ -194,6 +251,15 @@ pub mod trusted {
         pub fn kept(&self) -> bool {
             self.until == 0
         }
+    }
+
+    /// The trust level the core's own list gives the paired computer `computer` (exact name, case and spaces as listed; a name that is not
+    /// listed, or is empty: `Default`, which answers nothing). The list is the core's; a name is never trusted for what it says about itself.
+    pub fn level_of(list: &[TrustedView], computer: &str) -> iyakki_core_api::devtrust::DevLevel {
+        if computer.is_empty() {
+            return iyakki_core_api::devtrust::DevLevel::Default;
+        }
+        list.iter().filter(|t| t.computer == computer).map(|t| t.level.dev_level()).max().unwrap_or_default()
     }
 
 }
@@ -334,3 +400,7 @@ pub mod pairings {
     }
 
 }
+
+#[cfg(test)]
+#[path = "devmode_trust_tests.rs"]
+mod trust_tests;

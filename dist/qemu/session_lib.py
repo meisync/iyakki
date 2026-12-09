@@ -76,6 +76,12 @@ class SessionGuest(qemu_guest.Guest):
     def mon(self):
         return self.vm.mon if self.vm else None
 
+    def clear_search(self):
+        """Empty the Settings search box after `/`: Ctrl+A is not select-all in the alpha.15 shell (the text came out as `/developer mode`, 2026-12-08, lane qemupair),
+        and `/` itself lands in the box when it already has the focus. Forty Backspaces remove both and are harmless on an empty box."""
+        for _ in range(40):
+            self._cmd("sendkey backspace", 0.03)
+
 
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # crates/iyakki-agent/src/devmode/auth.rs: no I, L, O, 0, 1
 _LOOKALIKE = {"I": "JT", "1": "7J", "L": "E", "O": "DQ", "0": "DQ", "5": "S", "8": "B", "J": "T", "U": "V", "V": "U", "M": "N", "N": "M", "S": "5", "B": "8", "Z": "2", "2": "Z", "D": "Q", "Q": "D"}
@@ -132,7 +138,7 @@ def _pair_by_screen_retrying(self):
     """qemu_guest.Guest._pair_by_screen with retries: the code is read off the screen by OCR, a wrong reading is tried again with look-alike characters."""
     g = self
     g._cmd("sendkey s", 2.0)
-    g._cmd("sendkey slash", 0.5); g._cmd("sendkey ctrl-a", 0.2); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
+    g._cmd("sendkey slash", 0.5); g.clear_search(); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
     for _try in range(4):
         g._cmd("sendkey n", 1.0)               # the time-zone card, if it is up, would swallow the next key
         g._cmd("sendkey e", 2.5)
@@ -277,7 +283,7 @@ class Session:
         if not self.restart_guest(qemu_guest.SCRATCH_PASSWORD):
             raise devui.DevError("the guest did not come back with developer mode on after the restart into iyakki.ui=process")
         # restart_guest leaves Settings open on the Developer mode page with its search text (the same clean-up as the end of approve_shell)
-        g._cmd("sendkey n", 1.0); g._cmd("sendkey slash", 1.0); g._cmd("sendkey ctrl-a", 0.5); g._cmd("sendkey delete", 1.0); g._cmd("sendkey esc", 0.5)
+        g._cmd("sendkey n", 1.0); g._cmd("sendkey slash", 1.0); g.clear_search(); g._cmd("sendkey delete", 1.0); g._cmd("sendkey esc", 0.5)
         for _ in range(3):
             g._cmd("sendkey f11", 1.0)
         self.shell_ok = True            # the 8 hour grant is on the data volume
@@ -342,14 +348,14 @@ class Session:
                 self.banner = st
                 break
         g._cmd("sendkey s", 2.0)
-        g._cmd("sendkey slash", 0.5); g._cmd("sendkey ctrl-a", 0.2); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
+        g._cmd("sendkey slash", 0.5); g.clear_search(); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
         deadline = time.time() + 90
         while time.time() < deadline and p.poll() is None:
             g._cmd("sendkey 8", 1.0)
             time.sleep(3)
         # Settings keeps its search text ("developer mode", typed above): empty the box and go Home, or every scenario that opens Settings afterwards sees only the
         # Developer mode page ("no button X in this build", Q1 2026-11-21)
-        g._cmd("sendkey n", 1.0); g._cmd("sendkey slash", 1.0); g._cmd("sendkey ctrl-a", 0.5); g._cmd("sendkey delete", 1.0); g._cmd("sendkey esc", 0.5)
+        g._cmd("sendkey n", 1.0); g._cmd("sendkey slash", 1.0); g.clear_search(); g._cmd("sendkey delete", 1.0); g._cmd("sendkey esc", 0.5)
         for _ in range(3):
             g._cmd("sendkey f11", 1.0)
         out = b""
@@ -393,7 +399,7 @@ class Session:
         for _ in range(3):
             g._cmd("sendkey n", 1.0)
         g._cmd("sendkey s", 2.0)
-        g._cmd("sendkey slash", 0.5); g._cmd("sendkey ctrl-a", 0.2); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
+        g._cmd("sendkey slash", 0.5); g.clear_search(); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
         return self.dev_mode_on_after_restart()
 
     def dev_mode_on_after_restart(self):

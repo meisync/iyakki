@@ -95,6 +95,7 @@ text 126.375 498.40002 13 9ea5b7ff regular UTC%20%28UTC%2B00%3A00%29
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 720 button Behind%20the%20dialog
 rrect 8 186.6 344 366.8 10 0c0e13ff
+outline 8 186.6 344 366.8 10 1 3a3f4eff
 text 20 198.6 20 eaedf4ff bold New%20alarm
 clip 20 231.6 320 276.8
 text 20 231.6 13 eaedf4ff bold Time

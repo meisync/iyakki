@@ -146,6 +146,7 @@ impl SettingsApp {
                     return;
                 }
                 let ms = self.test_record_ms;
+                let core = p.core_arc();
                 let v = svc.voice_settings();
                 // aimed at the chosen (or first) microphone like the VOICE tile does: a bare `arecord` opens ALSA's default device, which a computer with no
                 // default capture card (a Mac mini with only a USB camera's microphone) does not have ("audio open error: No such file or directory")
@@ -171,9 +172,11 @@ impl SettingsApp {
                     }),
                     'p' => self.start("playing a test tone", move || {
                         JobOut::Msg((|| {
-                            let mut pl = crate::players().play(&v.play_cmd, &voice::encode_wav(&voice::tone(660.0, 700), voice::SAMPLE_RATE))?;
-                            pl.wait(Duration::from_secs(8));
-                            Ok("Played a test tone through the speaker command.".to_string())
+                            let wav = voice::encode_wav(&voice::tone(660.0, 700), voice::SAMPLE_RATE);
+                            match crate::soundtest::press(core.mixer(), "Speaker test", &wav, Duration::from_secs_f32(crate::soundtest::MAX_TONE_SECS))? {
+                                crate::soundtest::Pressed::Stopped => Ok("Stopped the test tone.".to_string()),
+                                crate::soundtest::Pressed::Started => Ok("Played a test tone through the speaker.".to_string()),
+                            }
                         })())
                     }),
                     't' => self.start("say something…", move || {
@@ -343,6 +346,7 @@ impl SettingsApp {
         let speed = v.speed_pct as f32 / 100.0;
         let hv = HostVoice::current();
         let agent = p.agent_arc();
+        let core = p.core_arc();
         let Some(engine) = self.vo_engine(p) else {
             self.fail(if p.host_tts().is_enabled() && p.host_tts().report().is_none() {
                 "Still looking for speech engines on this computer; try again in a moment."
@@ -373,9 +377,10 @@ impl SettingsApp {
                     }
                     other => {
                         let wav = svc.synthesize_with_opts(sample, &voice::SpeakOpts { voice: None, speed, lang: Some(tag.to_string()) })?;
-                        let mut pl = crate::players().play(&v.play_cmd, &wav)?;
-                        pl.wait(Duration::from_secs(20));
-                        Ok(format!("Synthesised a sentence with {} and played it.", other.label()))
+                        match crate::soundtest::press(core.mixer(), "Voice test", &wav, Duration::from_secs(20))? {
+                            crate::soundtest::Pressed::Stopped => Ok("Stopped the test sentence.".to_string()),
+                            crate::soundtest::Pressed::Started => Ok(format!("Synthesised a sentence with {} and played it.", other.label())),
+                        }
                     }
                 }
             })())

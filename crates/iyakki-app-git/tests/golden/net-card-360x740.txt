@@ -53,6 +53,7 @@ text 20 706 12 9ea5b7ff regular 4%20of%204
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 1500 button Behind%20the%20dialog
 rrect 8 242.35 344 255.3 10 0c0e13ff
+outline 8 242.35 344 255.3 10 1 3a3f4eff
 text 20 254.35 20 eaedf4ff bold Pull%20over%20local%20changes%3F
 clip 20 287.35 320 132.3
 text 20 287.35 14 acb2c2ff regular Bring%20the%20new%20commits%20of%20origin%2Fmain%20into

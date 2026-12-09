@@ -77,3 +77,27 @@ fn without_a_home_wired_the_machine_says_it_keeps_no_downloads() {
     assert!(e.save_download("ann", "a.txt", b"x").unwrap_err().contains("keeps no downloads"));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// ---- F-SDK-1751: a file for a form's file field is read from the person's own home, through the core ----
+
+#[test]
+fn an_upload_is_read_only_from_the_persons_own_home_and_never_through_a_dotdot_a_link_or_a_big_file() {
+    let d = temp("upload");
+    let e = env(&d);
+    let home = d.join("homes/ann");
+    std::fs::create_dir_all(home.join("Documents")).unwrap();
+    std::fs::write(home.join("Documents/cv.txt"), b"my cv").unwrap();
+    std::fs::create_dir_all(d.join("homes/bob")).unwrap();
+    std::fs::write(d.join("homes/bob/secret.txt"), b"bob's").unwrap();
+    std::fs::write(d.join("outside.txt"), b"outside").unwrap();
+    assert_eq!(e.read_upload("ann", "Documents/cv.txt").unwrap(), ("cv.txt".to_string(), b"my cv".to_vec()));
+    for bad in ["../bob/secret.txt", "/etc/passwd", "Documents/../../bob/secret.txt", "", "Documents"] {
+        assert!(e.read_upload("ann", bad).is_err(), "{bad} is refused");
+    }
+    std::os::unix::fs::symlink(d.join("outside.txt"), home.join("Documents/link.txt")).unwrap();
+    assert!(e.read_upload("ann", "Documents/link.txt").unwrap_err().contains("outside"), "a link out of the home is refused");
+    std::fs::write(home.join("big.bin"), vec![0u8; 5_000_001]).unwrap();
+    assert!(e.read_upload("ann", "big.bin").unwrap_err().contains("larger"), "a big file is refused before it is read");
+    assert!(e.read_upload("../ann", "Documents/cv.txt").is_err(), "not a person's name");
+    let _ = std::fs::remove_dir_all(&d);
+}

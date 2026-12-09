@@ -10,12 +10,14 @@ use super::scopes::Scope;
 pub const USAGE: &str = "  kube get|describe|logs|top|events|api-resources|version|auth can-i ...   look at the dev cluster, read-only (scope kube; Secrets blocked)
   kube apply|create|delete|run|wait|reveal ..., kube mine get|logs ...   work in YOUR namespace dev-<this computer> (scope kube:write; see `kube help`)
   state [--json]                      what the screen shows: app, page, focused field, texts and the buttons (scope debug; secret fields hidden)
+  steps FILE.json [-o DIR]            run a step file of the SDK test interface against this device: tap, type, key, wait, expect-text, expect-control, screenshot, dump-tree; prints a numbered PASS/FAIL list, exit 1 on a failure (scopes debug and input)
   input click \"LABEL\"                 press the button called LABEL (scope input; never over a secret field)
   inbox [--bodies] [--json]           the inbox: counts by kind and source, titles (bodies need the scope files:system)
   flows assist [--flow ID] [--json]   what the flow-fixing agent did: switches, suggestions waiting, the watched version, counters, the Activity log (scope debug)
   touch probe [--seconds N]           the core counts what the touch panel sends for N seconds (default 10, 1 to 30): reports, events, interrupts, two feature reads, and a verdict in plain words; read only (scope debug)
   pad trace [--json]                  the last 64 decisions about a sweep on the touchpad or the touch screen, oldest first: time, fingers, direction, travel, and 'turned the page' or 'ignored: <reason>'; read only (scope debug)
   work status [ID] | digest | watch [--since N] [--json]   the fleet's work as the master sees it: one item, the counts and hosts, or the changes since a cursor (scope debug; read only; this computer must be the work master)
+  work assign FILE.json | cancel ID | pause ID | resume ID | plan propose FILE.json | plan accept ID | plan reject ID | kill on|off   change the fleet's work (scope work, an administrator grants it on the device; the file is read here and never printed; a shell command also needs the shell scope)
   pads -o FILE                        save the kernel's lists of the machine's pins (GPIO lines in use, every pad's configuration registers) into FILE, to compare two states with `diff`; read only (scope debug, administrator)
   acpi dump -o DIR                    save the firmware's ACPI code tables (DSDT and the SSDTs) into DIR as NAME.aml, to disassemble here with `iasl -d`; read only (scope debug, administrator)
   diag [-o FILE]                      one bundle: version, uptime, memory, disks, network, cluster, audit tail, recent errors, sound (scope debug)";
@@ -159,6 +161,7 @@ pub(super) fn run(cmd: &str, raw: &[String], args: &Args, connect: &dyn Fn() -> 
         "pads" => pads(args, connect, out),
         "kube" => kube(&kube_args(raw), connect, out),
         "state" => connect().and_then(|c| state(&c, args, out)),
+        "steps" => connect().and_then(|c| super::cli_steps::steps(args, &c, out)),
         "inbox" => connect().and_then(|c| inbox(&c, args, out)),
         "diag" => connect().and_then(|c| diag(&c, args, out)),
         "work" => super::cli_work::run(args, connect, out),

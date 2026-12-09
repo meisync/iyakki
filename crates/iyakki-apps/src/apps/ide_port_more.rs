@@ -417,6 +417,8 @@ pub struct Forwarded {
     pub picked: Vec<String>,
     /// `preview_render` calls.
     pub preview_renders: usize,
+    /// `preview_render` heights of the area given to the embedded app.
+    pub preview_heights: Vec<f32>,
     /// `preview_handle` events (their debug text).
     pub preview_events: Vec<String>,
     /// `chat_handle` events (their debug text).
@@ -756,8 +758,9 @@ mod fake_impls {
             self.link_answer
         }
         fn chat_render(&self, _chat: &mut ChatApp, _g: &mut Gfx, _area: R, _scale: f32, _tick: u64) {}
-        fn preview_render(&self, _p: &mut Embedded, _g: &mut Gfx, _area: R, _s: f32, _tick: u64) {
+        fn preview_render(&self, _p: &mut Embedded, _g: &mut Gfx, area: R, _s: f32, _tick: u64) {
             self.seen().preview_renders += 1;
+            self.seen().preview_heights.push(area.h);
         }
         fn preview_handle(&self, _p: &mut Embedded, ev: &Event) -> Option<Out> {
             self.seen().preview_events.push(format!("{ev:?}"));

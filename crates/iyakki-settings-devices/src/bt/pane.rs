@@ -365,7 +365,7 @@ impl BluetoothPane {
     fn toggle_switch(&mut self) {
         let sw = self.model.view.switch;
         if !sw.can_toggle() {
-            let why = sw.why();
+            let why = self.model.view.why_text();
             return self.fail(format!("{}. {why}", sw.words().trim_end_matches(": Install")));
         }
         let r = self.model.set_switch(sw != Switch::On);

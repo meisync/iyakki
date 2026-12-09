@@ -264,7 +264,7 @@ impl Shell {
         }
         // developer mode is on (the DEV sign): the machine is a test machine that paired computers drive and look at, so the screen stays
         // on like on any desktop, instead of dimming, showing the saver and powering the display down in front of a developer
-        if self.dev_sign.as_deref().is_some_and(|s| s == "DEV" || s.starts_with("DEV \u{00b7}")) {
+        if self.dev_sign.as_deref().is_some_and(|s| s.contains("DEV") && !s.contains("INTERRUPTED")) {
             return Some("developer mode");
         }
         if self.ring.is_some() {

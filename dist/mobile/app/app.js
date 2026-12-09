@@ -8,6 +8,10 @@
 
 const $ = (id) => document.getElementById(id);
 const shell = window.IyakkiShell || null;
+if (window.IyakkiViewport) window.IyakkiViewport.start(window);
+const VP = window.IyakkiVpnProfiles;
+const CM = window.IyakkiComputerMenu;
+const CL = window.IyakkiComputerList;
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: false });
 
@@ -66,6 +70,7 @@ const core = {
   manualCheck: (name, host, port, pin, code) => JSON.parse(callText('im_manual_check', enc.encode([name, host, port, pin, code].join('\n')))),
   pinShow: (hexText) => callText('im_pin_show', enc.encode(hexText)),
   vpnInspect: (bytes) => JSON.parse(callText('im_vpn_inspect', bytes)),
+  vpnUse: (request) => JSON.parse(callText('im_vpn_use', enc.encode(request))),
   stationCheck: (name, url) => JSON.parse(callText('im_station_check', enc.encode(name + '\n' + url))),
 };
 
@@ -122,6 +127,8 @@ window.IyakkiApp = {
   // called by the shell when the second web view was closed or stopped: reason is '' (the person closed it) or a sentence
   // `detail` is one more line of what the phone saw (never a code or a key), shown under the reason
   closed(reason, detail) {
+    releaseHeld();
+    if (window.IyakkiViewport) window.IyakkiViewport.enforce(window);
     if (reason) notice(reason + (detail ? '\nDetails: ' + detail : ''));
     show('home');
   },
@@ -131,6 +138,7 @@ window.IyakkiApp = {
   },
   // called by the shell for the phone's Back key while no computer is shown
   back() {
+    releaseHeld();
     goBack();
   },
   // called by the shell after "Save as a file": ok is '1' or ''
@@ -149,6 +157,17 @@ window.IyakkiApp = {
   exported(ok) {
     $('vpn-status').textContent = ok ? 'Saved. Now import that file in your VPN app.' : 'The file was not saved.';
   },
+  // called by the shell after Android's one-time VPN question was asked on its own (no start): ok is '1' (given) or ''
+  vpnAllowed(ok) {
+    if (permWaiter) { const w = permWaiter; permWaiter = null; w(!!ok); }
+    if (!ok) $('vpn-status').textContent = 'Android\'s VPN question was not accepted. The VPN cannot start until it is: tap Connect and find computers and choose OK.';
+    else if (!$('vpn').hidden && $('vpn-status').textContent === VP.PERMISSION_WORDS) $('vpn-status').textContent = 'Android allowed this app\'s VPN. It now starts by itself when a computer needs it.';
+  },
+  // called by the shell after the start of the app's own tunnel was asked: ok is '1' (Android's question was accepted or not needed) or '' (refused, or this phone cannot run it)
+  vpnAsked(ok) {
+    vpnAnswer = ok ? 'yes' : 'no';
+    if (!ok) $('wg-state').textContent = shell && shell.vpnProblem && shell.vpnProblem() ? shell.vpnProblem() : 'Android\'s VPN question was not accepted, so the tunnel did not start. Press Start VPN and choose OK.';
+  },
 };
 
 function probe(addr) {
@@ -163,9 +182,45 @@ function probe(addr) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- the screen
-const sections = ['phome', 'home', 'scan', 'found', 'make', 'add', 'vpn', 'radio', 'qr', 'clip', 'files', 'find', 'paths'];
+const sections = ['phome', 'home', 'scan', 'found', 'make', 'add', 'vpn', 'vpnform', 'radio', 'qr', 'wallet', 'walletshow', 'clip', 'files', 'find', 'paths'];
 let current = 'home';
+// the global Connect choice as a radio list, like the VPN profile list (the stored value is still auto, vpn or direct)
+const CONNECT_MODES = [['auto', 'Automatic', ''], ['vpn', 'VPN only', ''], ['direct', 'Direct only', '']];
+function renderModes() {
+  const ul = $('mode-list');
+  ul.textContent = '';
+  for (const [value, title, sub] of CONNECT_MODES) {
+    const li = document.createElement('li');
+    const picked = $('mode').value === value;
+    if (picked) li.className = 'picked';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pick';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', picked ? 'true' : 'false');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    const strong = document.createElement('strong');
+    strong.textContent = title;
+    meta.append(strong);
+    if (sub) {
+      const q = document.createElement('span');
+      q.className = 'quiet';
+      q.textContent = sub;
+      meta.append(q);
+    }
+    b.append(dot, meta);
+    b.addEventListener('click', () => { $('mode').value = value; store.set('mode', value); renderModes(); });
+    li.append(b);
+    ul.append(li);
+  }
+}
+
+const tapGuard = window.IyakkiTapGuard.install(document, () => performance.now());
 function show(name) {
+  tapGuard.shown(current, name === 'home' && phome && !wantList ? 'phome' : name);
   // the first screen is the SDK-drawn Home when it could be loaded, else the list of buttons it replaced
   if (name === 'home' && phome && !wantList) name = 'phome';
   wantList = false;
@@ -173,12 +228,14 @@ function show(name) {
   for (const s of sections) $(s).hidden = s !== name;
   // the SDK-drawn Home has the OS top bar of its own: the page's header and padding give way to it
   document.body.classList.toggle('sdk', name === 'phome');
+  document.body.classList.toggle('radio', name === 'radio');
   $('bar-back').hidden = name === 'phome' || (name === 'home' && !phome);
   if (name === 'phome') phomeShown();
   if (name !== 'scan') stopCamera();
   if (name !== 'make') stopMake();
+  if (name !== 'wallet' && name !== 'walletshow') walletAway();
   if (name === 'home') drawHome();
-  if (name === 'vpn') drawVpn();
+  if (name === 'vpn') { loadMode(); renderModes(); drawVpn(); }
   if (name === 'radio') drawRadio();
   if (name === 'paths') drawPaths();
   if (name === 'clip') drawClip();
@@ -194,17 +251,22 @@ function notice(text) {
 
 function computers() {
   try {
-    const list = JSON.parse(store.get('computers') || '[]');
-    return Array.isArray(list) ? list : [];
+    const raw = JSON.parse(store.get('computers') || '[]');
+    if (!Array.isArray(raw)) return [];
+    // one entry per computer: twins already saved (the same fingerprint at two addresses) merge here, the one with the link leads
+    const list = CL.dedupe(raw);
+    if (list.length !== raw.length) store.set('computers', JSON.stringify(list));
+    return list;
   } catch (e) {
     return [];
   }
 }
 
+// Saves one computer; the same fingerprint at another address is merged into its entry, never a second tile. Gives the entry kept.
 function saveComputer(c) {
-  const list = computers().filter((x) => x.id !== c.id);
-  list.push(c);
+  const list = CL.add(computers(), c);
   store.set('computers', JSON.stringify(list));
+  return list.find((x) => x.id === c.id || CL.keyOf(x) === CL.keyOf(c)) || c;
 }
 
 function el(tag, text, cls) {
@@ -220,45 +282,38 @@ function drawHome() {
   ul.replaceChildren();
   for (const c of list) {
     const li = el('li');
-    li.append(el('strong', c.name || c.direct[0] || 'Computer'));
-    const how = pathFacts().computer;
-    if (how) li.append(el('span', 'Reached ' + how + '. ', 'quiet'));
-    li.append(el('span', [...c.direct, ...c.vpn.map((a) => a + ' (through the VPN)')].join(', '), 'quiet'));
-    // how this computer is opened (D-MOBILE-60): the Mobile view (apps drawn on the phone, calling the computer) or the Remote screen
-    // (the computer's own screen and apps as pictures). Remembered per computer; the Mobile view is used when the computer offers it.
-    const pick = el('label', 'Open as', 'row');
-    const sel = el('select');
-    for (const [v, t] of [['mobile', 'Mobile view (when the computer offers it)'], ['screen', 'Remote screen']]) {
-      const o = el('option', t);
-      o.value = v;
-      sel.append(o);
-    }
-    sel.value = c.view === 'screen' ? 'screen' : 'mobile';
-    sel.addEventListener('change', () => saveComputer({ ...c, view: sel.value }));
-    pick.append(sel);
-    li.append(pick);
+    // a compact face (D-MOB-MENU-1): the name, one small line of how it connects, Connect and the ⋮ menu that holds every other option
+    li.append(el('strong', CM.nameOf(c)));
+    li.append(el('span', ' ' + CM.face({ way: VP.connectWay({ mode: loadMode(), computer: c, state: vlist() }) }), 'quiet'));
     const row = el('div', undefined, 'buttons');
     const go = el('button', 'Connect', 'main');
     go.addEventListener('click', () => connect(c, ''));
-    const forget = el('button', 'Forget');
-    forget.addEventListener('click', () => forgetComputer(c));
-    row.append(go, forget);
+    const more = el('button', '\u22EE', 'menu');
+    more.type = 'button';
+    more.setAttribute('aria-label', 'More about ' + CM.nameOf(c));
+    more.setAttribute('aria-haspopup', 'dialog');
+    more.addEventListener('click', () => computerSheet(c));
+    row.append(go, more);
     li.append(row);
     holdToMenu(li, () => computerSheet(c));
     ul.append(li);
   }
   $('none').hidden = list.length > 0;
+}
+
+function loadMode() {
   $('mode').value = store.get('mode') || 'auto';
-  const t = shell ? shell.tunnel() : 'none';
-  $('tunnel').textContent = t === 'up' ? 'A VPN is on on this phone.' : 'No VPN is on on this phone.';
+  return $('mode').value;
 }
 
 // Forget a computer: it leaves the phone's list, and what its page kept on this phone (its device key, the stored relay port) goes too.
 function forgetComputer(c) {
-  store.set('computers', JSON.stringify(computers().filter((x) => x.id !== c.id)));
-  // what the computer's page kept on this phone (its device key) goes too: forgotten means forgotten
-  if (shell && shell.forget && c.direct[0]) shell.forget(c.direct[0], c.pin || '');
-  notice('Forgotten on this phone, with the device key its page kept. To cut the phone off, also remove it on the computer: Settings, Remote access, Devices.');
+  applyStep(ruleCall('forget ' + vpnId(c)));
+  const plan = CL.forgetPlan(computers(), c);
+  store.set('computers', JSON.stringify(plan.list));
+  // what the computer's page kept on this phone (its device key) goes too, except what another entry still uses
+  if (shell && shell.forget) for (const [a, pin] of plan.shell) shell.forget(a, pin);
+  notice('Forgotten. To cut this phone off, also remove it on the computer (Remote access, Devices).');
   drawHome();
   if (phome) homeRefresh();
 }
@@ -283,8 +338,25 @@ function holdToMenu(node, open) {
     timer = setTimeout(() => { timer = 0; held = true; tickPhone(); open(); }, HOLD_MS);
   });
   node.addEventListener('pointermove', (ev) => { if (timer && at && Math.hypot(ev.clientX - at[0], ev.clientY - at[1]) > HOLD_SLOP) stop(); });
-  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(n, stop);
-  node.addEventListener('contextmenu', (ev) => { ev.preventDefault(); if (!held) open(); });
+  // a real phone's browser may decide the long press itself, before the page's timer, and take the pointer with it: that is the long press too,
+  // at that moment (while the finger is still down), unless the finger had moved away. A context-menu event with no finger down (a mouse's right
+  // button, the menu key) opens it as well.
+  let pressed = false;
+  let downAt = 0;
+  const fire = () => { stop(); held = true; tickPhone(); open(); };
+  node.addEventListener('pointerdown', () => { pressed = true; downAt = performance.now(); });
+  node.addEventListener('pointerup', () => { pressed = false; stop(); });
+  node.addEventListener('pointerleave', () => { pressed = false; stop(); });
+  node.addEventListener('pointercancel', () => {
+    const early = timer && performance.now() - downAt >= HOLD_MS * 0.6;
+    pressed = false;
+    if (early) fire();
+    else stop();
+  });
+  node.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    if (!held && (timer || !pressed)) fire();
+  });
   // a click after the hold (the lift) is not a tap on anything under the sheet
   node.addEventListener('click', (ev) => { if (held) { held = false; ev.preventDefault(); ev.stopPropagation(); } }, true);
   node.addEventListener('keydown', (ev) => { if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) { ev.preventDefault(); open(); } });
@@ -293,64 +365,177 @@ function holdToMenu(node, open) {
 // The sheet of a saved computer: its facts, how it opens, Forget (which asks first). The same words and steps as the SDK-drawn Home's sheet.
 let sheetOpener = null;
 function computerFacts(c) {
-  const how = c.view === 'screen' ? 'Remote screen' : 'Mobile view';
-  const direct = c.direct[0] || '';
-  const via = c.direct.length ? 'directly' : 'via the VPN';
-  return [['Opens as', how], ['Address', direct || c.vpn[0] || ''], ['Fingerprint', String(c.pin || '').slice(0, 10)], ['Reached', via]].filter((r) => r[1]);
+  const via = VP.connectWay({ mode: loadMode(), computer: c, state: vlist() });
+  return [...CM.sections({ c, vpn: vlist(), watching: { available: false } }).find((s) => s.id === 'details').facts, ['Reached', via]].filter((r) => r[1]);
+}
+// a radio list like the VPN screen's: a dot and a title in each row (the same CSS), one tap picks
+function rlist(label, choices, pick) {
+  const ul = el('ul', undefined, 'rlist');
+  ul.setAttribute('role', 'radiogroup');
+  ul.setAttribute('aria-label', label);
+  for (const ch of choices) {
+    const li = el('li', undefined, ch.picked ? 'picked' : '');
+    const b = el('button', undefined, 'pick');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', ch.picked ? 'true' : 'false');
+    const meta = el('span', undefined, 'meta');
+    meta.append(el('strong', ch.label));
+    b.append(el('span', undefined, 'dot'), meta);
+    b.addEventListener('click', () => pick(ch));
+    li.append(b);
+    ul.append(li);
+  }
+  return ul;
 }
 function computerSheet(c) {
-  const box = $('csheet-box');
   sheetOpener = document.activeElement;
+  // F-MOB-154: a sheet with a fixed header (the name and Close), a body that scrolls and a fixed footer (Save, Cancel). The options are a draft:
+  // nothing is applied until Save, Cancel discards.
+  const W = window.IyakkiWatchUi;
+  const watching = () => (W && W.info ? { available: true, ...W.info(c) } : { available: false });
+  let draft = CM.draftOf(c, watching());
+  const mk = (label, fn, cls) => {
+    const b = el('button', label, cls);
+    b.type = 'button';
+    b.addEventListener('click', () => fn());
+    return b;
+  };
   const close = () => {
     $('csheet').hidden = true;
+    $('csheet-head-actions').replaceChildren();
+    $('csheet-foot').replaceChildren();
     document.removeEventListener('keydown', onKey, true);
     if (sheetOpener && sheetOpener.focus) sheetOpener.focus();
   };
-  const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
-  const name = c.name || c.direct[0] || 'Computer';
-  const buttons = (items) => {
-    $('csheet-buttons').replaceChildren(...items.map(([label, fn, cls]) => {
-      const b = el('button', label, cls);
-      b.type = 'button';
-      b.addEventListener('click', () => fn());
-      return b;
-    }));
+  const dirtyAsk = () => CM.leaveAsk(c, draft, vlist());
+  // leaving (Close, Escape, a tap outside): short question only when something changed
+  const leave = () => {
+    if (!dirtyAsk()) { close(); return; }
+    $('csheet-ask').textContent = dirtyAsk();
+    $('csheet-ask').hidden = false;
+    $('csheet-buttons').replaceChildren();
+    $('csheet-foot').replaceChildren(mk('Discard', close, 'danger'), mk('Keep editing', root));
+    $('csheet-foot').querySelectorAll('button')[1].focus();
   };
+  const onKey = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); leave(); } };
+  const footer = () => $('csheet-foot').replaceChildren(mk('Save', save, 'main'), mk('Cancel', close));
+  const body = () => $('csheet-body');
   const root = () => {
-    $('csheet-title').textContent = name;
+    const keep = body().scrollTop;
+    $('csheet-title').textContent = CM.header({ ...c, custom: draft.c.custom });
     $('csheet-ask').hidden = true;
-    $('csheet-facts').replaceChildren(...computerFacts(c).flatMap(([k, v]) => [el('dt', k), el('dd', v)]));
-    buttons([
-      ['Open as Mobile view', () => { saveComputer({ ...c, view: 'mobile' }); close(); drawHome(); }],
-      ['Open as Remote screen', () => { saveComputer({ ...c, view: 'screen' }); close(); drawHome(); }],
-      ['Forget this computer', ask, 'danger'],
-      ['Cancel', close],
-    ]);
-    box.querySelector('button').focus();
+    $('csheet-facts').replaceChildren();
+    $('csheet-head-actions').replaceChildren(mk('Close', leave));
+    footer();
+    const parts = [];
+    for (const sec of CM.sections({ c: draft.c, vpn: vlist(), watching: watching().available ? { ...watching(), on: draft.watching } : { available: false } })) {
+      if (sec.id === 'name') {
+        const inp = el('input');
+        inp.id = 'csheet-name';
+        inp.type = 'text';
+        inp.maxLength = sec.max;
+        inp.value = draft.c.custom || '';
+        inp.placeholder = sec.placeholder;
+        inp.setAttribute('aria-label', sec.title);
+        inp.autocomplete = 'off';
+        inp.addEventListener('input', () => { draft = CM.edit(draft, { name: inp.value }); $('csheet-title').textContent = CM.header({ ...c, custom: draft.c.custom }); });
+        parts.push(el('h3', sec.title), inp);
+      } else if (sec.id === 'details') {
+        const d = el('details');
+        d.id = 'csheet-details';
+        d.append(el('summary', sec.title));
+        const dl = el('dl');
+        dl.append(...computerFacts(c).flatMap(([k, v]) => [el('dt', k), el('dd', v)]));
+        d.append(dl);
+        parts.push(d);
+      } else if (sec.id === 'openas') {
+        parts.push(el('h3', sec.title), rlist(sec.title, sec.choices, (ch) => { draft = CM.edit(draft, { view: ch.value }); root(); }));
+      } else if (sec.id === 'connection') {
+        parts.push(el('h3', sec.title), rlist(sec.title, sec.choices, (ch) => choose(ch.value, !ch.value ? 'off' : ch.picked ? VP.computerChoice(draft.c, vlist()).mode : 'when')));
+        if (sec.use.length) parts.push(rlist('Use it', sec.use, (ch) => choose(VP.computerChoice(draft.c, vlist()).profile, ch.value)));
+      } else if (sec.id === 'watching') {
+        parts.push(el('h3', sec.title), ...(sec.on ? [el('p', sec.line, 'quiet')] : []), rlist(sec.title, sec.choices, (ch) => { draft = CM.edit(draft, { watching: ch.value === 'on' }); root(); }));
+      } else if (sec.id === 'forget') {
+        const wrap = el('div', undefined, 'buttons');
+        wrap.append(mk('Forget this computer', ask, 'danger'));
+        parts.push(wrap);
+      }
+    }
+    $('csheet-buttons').replaceChildren(...parts);
+    body().scrollTop = keep;
+  };
+  // a Connection pick: a profile gets a second small choice, When connecting / Always on (F-MOB-126); kept in the draft until Save
+  const choose = (profile, mode) => {
+    draft = CM.edit(draft, { connection: { profile, mode } });
+    root();
+  };
+  const save = () => {
+    const r = CM.save(c, draft, vlist());
+    if (!r.changed) { close(); return; }
+    const before = VP.computerChoice(c, vlist());
+    const after = VP.computerChoice(r.computer, vlist());
+    const connChanged = before.profile !== after.profile || before.mode !== after.mode;
+    if (connChanged && after.profile) {
+      const clash = VP.tunnelConflict(vlist(), after.profile, wgStatus());
+      if (clash) { notice(clash); return; }
+    }
+    c = r.computer;
+    saveComputer(c);
+    if (connChanged) {
+      if (after.profile && vlist().active !== after.profile && wgStatus().state === 'off') vkeep(VP.setActive(vlist(), after.profile));
+      applyStep(ruleCall('set ' + vpnId(c) + ' ' + VP.computerChoice(c, vlist()).mode));
+    }
+    const shown = { ...c, name: CM.nameOf(c) };
+    close();
+    if (r.watching === 'off') W.off(shown);
+    else if (r.watching === 'on') W.consent(shown, () => drawHome());
+    drawHome();
+    if (phome) homeRefresh();
   };
   const ask = () => {
-    $('csheet-ask').textContent = `Forget ${name}? The phone stops trusting it and deletes what its page stored. To cut the phone off on the computer too: Settings, Remote access, Devices.`;
+    $('csheet-ask').textContent = `Forget ${CM.nameOf(c)}?`;
     $('csheet-ask').hidden = false;
     $('csheet-facts').replaceChildren();
-    buttons([['Forget', () => { close(); forgetComputer(c); }, 'danger'], ['Cancel', close]]);
-    box.querySelectorAll('button')[1].focus();
+    $('csheet-buttons').replaceChildren();
+    $('csheet-foot').replaceChildren(mk('Forget', () => { close(); forgetComputer(c); }, 'danger'), mk('Cancel', root));
+    $('csheet-foot').querySelectorAll('button')[1].focus();
   };
   // the click the lift of the long press makes lands on the dim part that has just appeared under the finger: it is not a wish to close
   const openedAt = performance.now();
-  $('csheet-back').onclick = () => { if (performance.now() - openedAt > 600) close(); };
+  $('csheet-back').onclick = () => { if (performance.now() - openedAt > 600) leave(); };
   document.addEventListener('keydown', onKey, true);
   $('csheet').hidden = false;
+  body().scrollTop = 0;
   root();
 }
 
 // Find the way to a computer and open it. `token` is the one-time token of a fresh pairing, or '' for a computer paired before.
 async function connect(c, token, anyway, panel) {
+  // the app's own VPN tunnel for this computer (F-MOB-19): started first when its setting asks for it, released when the connection closes
+  // F-MOB-152: with no setting of its own the global choice decides: Automatic tries direct first and starts the picked profile only if nothing answers
+  const plan = VP.connectPlan({ mode: $('mode').value, computer: c, state: vlist(), tunnel: wgStatus() });
+  let auto = '';
+  if (plan.action === 'tunnel-first' && !profileOf(c)) auto = plan.profile;
+  else if (plan.action === 'direct-then-tunnel' && shell && shell.vpnStart && c.pin) {
+    const seen = await Promise.all(c.direct.slice(0, 4).map((a) => probe(a)));
+    if (!seen.some((s) => /^[0-9a-f]{64}$/.test(s))) auto = plan.profile;
+  }
+  const held = await holdTunnel(c, auto);
+  if (held === false) return;
+  const opened = await connectInner(c, token, anyway, panel);
+  const id = auto ? AUTO_ID : vpnId(c);
+  if (held && !opened) releaseTunnel(c, auto);
+  else if (held) activeHold = id;
+}
+
+async function connectInner(c, token, anyway, panel) {
   // a phone the computer does not know yet needs the one-time code once: say so here instead of opening a page that can only say "No link"
   if (!token && !c.linked && !anyway) {
     return found(
       'This phone needs the one-time code first',
-      [['Computer', c.name || c.direct[0] || ''], ['Address', [...c.direct, ...c.vpn].join(', ')]],
-      'A computer lets a phone in the first time only with a one-time code. On the computer open Settings, Remote access, Connect a client, and make a new one-time link. Then scan its code here, or paste the link on the first screen. If this phone was connected to this computer before, open it anyway.',
+      [['Computer', CM.nameOf(c)], ['Address', [...c.direct, ...c.vpn].join(', ')]],
+      'A computer lets a phone in the first time only with a one-time code. On the computer open Settings, Remote access, Connect a client, and make a new one-time link. Then scan its code here, or paste the link on the scan screen (Paste a link). If this phone was connected to this computer before, open it anyway.',
       'Scan the code',
       startCamera,
       undefined,
@@ -358,15 +543,18 @@ async function connect(c, token, anyway, panel) {
       () => connect(c, '', true),
     );
   }
-  notice('Looking for ' + (c.name || 'the computer') + '...');
-  const mode = $('mode').value;
+  notice('Looking for ' + CM.bannerName(c) + '...');
+  const useMode = useModeOf(c);
+  let mode = $('mode').value;
+  // a computer set to use the VPN is not reached directly under a global "only directly" (the same rule as core.routeChoose's `use` line)
+  if (useMode !== 'off' && mode === 'direct') mode = 'vpn';
   const tunnel = shell ? shell.tunnel() : 'none';
   let addr = '';
   if (!c.pin) {
     // a link without a fingerprint: there is nothing to compare, the phone's own certificate check is the only one
     addr = c.direct[0] || '';
   } else {
-    let request = `mode ${mode}\ntunnel ${tunnel}\npin ${c.pin}\n`;
+    let request = `mode ${mode}\nuse ${useMode}\ntunnel ${tunnel}\npin ${c.pin}\n`;
     for (const a of c.direct) request += `direct ${a}\n`;
     for (const a of c.vpn) request += `vpn ${a}\n`;
     // look only where the mode allows: VPN only never touches a direct address
@@ -386,7 +574,7 @@ async function connect(c, token, anyway, panel) {
       notice('');
       return found(
         "The computer's certificate changed",
-        [['Computer', c.name || ''], ['Address', i >= 0 ? looks[i][1] : ''], ['It was', core.pinShow(c.pin)], ['It is now', core.pinShow(now)]],
+        [['Computer', CM.nameOf(c)], ['Address', i >= 0 ? looks[i][1] : ''], ['It was', core.pinShow(c.pin)], ['It is now', core.pinShow(now)]],
         'Nothing was sent. This happens when the computer was set up again, and also when another device answers at its address. Trust the new certificate only if the computer shows this same fingerprint (Settings, Remote access); you will need a new one-time code afterwards.',
         '',
         null,
@@ -396,12 +584,12 @@ async function connect(c, token, anyway, panel) {
           if (!/^[0-9a-f]{64}$/.test(now)) return;
           const again = { ...c, pin: now, signer: '', linked: false };
           saveComputer(again);
-          notice('The new certificate is trusted for ' + (c.name || 'this computer') + '. Connect again with a new one-time code.');
+          notice('The new certificate is trusted for ' + CM.bannerName(c) + '. Connect again with a new one-time code.');
           show('home');
         },
       );
     }
-    if (!r.ok) return notice(r.error);
+    if (!r.ok) return notice(CM.failureWords(r.error, { wifi: pathFacts().radiokind === 'wifi' }));
     addr = r.addr;
     if (r.wrong.length) notice('Not used (another certificate answered there): ' + r.wrong.join(', '));
     else notice('');
@@ -414,10 +602,11 @@ async function connect(c, token, anyway, panel) {
   // Mobile view shows its Remote screen and says so itself; a computer set to Remote screen, and a panel, are opened as before.
   const panelOf = panel === 'clip' || panel === 'files' ? panel : '';
   const mobile = c.view !== 'screen' && !panelOf;
-  const query = [c.pin ? `pin=${c.pin}` : '', panelOf ? `panel=${panelOf}` : '', mobile ? 'view=mobile' : '', mobile && c.name ? `name=${encodeURIComponent(String(c.name).slice(0, 40))}` : ''].filter(Boolean).join('&');
+  const query = [c.pin ? `pin=${c.pin}` : '', panelOf ? `panel=${panelOf}` : '', mobile ? 'view=mobile' : '', mobile && (c.custom || c.name) ? `name=${encodeURIComponent(CM.barName(c))}` : ''].filter(Boolean).join('&');
   const url = `https://${addr}/connect` + (query ? `?${query}` : '') + (token ? `#${token}` : '');
-  if (shell) shell.open(c.name || addr, addr, c.pin || '', url);
+  if (shell) shell.open(CM.nameOf(c) || addr, addr, c.pin || '', url);
   else window.open(url, '_blank', 'noopener');
+  return true;
 }
 
 
@@ -435,9 +624,11 @@ function homeSpec() {
   const two = (n) => String(n).padStart(2, '0');
   let s = `clock ${two(d.getHours())}:${two(d.getMinutes())}\nvpn ${shell && shell.tunnel() === 'up' ? 'up' : 'none'}\n`;
   const clean = (v) => String(v || '').replace(/[\t\n\r]/g, ' ');
+  const WC = window.IyakkiWaitCount;
+  const waits = WC && shell && shell.watchState ? WC.parse(shell.watchState()) : null;
   for (const c of computers()) {
     // id, name, waiting, how it opens, address, the start of the fingerprint, how it is reached: what the sheet of a long press shows
-    s += `computer ${clean(c.id)}\t${clean(c.name || c.direct[0] || 'Computer')}\t0\t${c.view === 'screen' ? 'screen' : 'mobile'}\t${clean(c.direct[0] || c.vpn[0])}\t${clean(String(c.pin || '').slice(0, 10))}\t${c.direct.length ? 'directly' : 'via the VPN'}\n`;
+    s += `computer ${clean(c.id)}\t${clean(CM.nameOf(c))}\t${waits ? WC.waitingFor(waits, c) : 0}\t${c.view === 'screen' ? 'screen' : 'mobile'}\t${clean(c.direct[0] || c.vpn[0])}\t${clean(String(c.pin || '').slice(0, 10))}\t${clean(VP.connectWay({ mode: $('mode').value, computer: c, state: vlist() }))}\n`;
   }
   return s;
 }
@@ -533,14 +724,16 @@ function homeDo(key) {
   else if (key === 'local:address') show('add');
   else if (key === 'local:find') show('find');
   else if (key === 'local:vpn') show('vpn');
-  else if (key === 'local:paste') {
-    showList();
-    $('home-paste').focus();
+  else if (key.startsWith('more:')) {
+    const c = computers().find((x) => String(x.id) === key.slice(5));
+    if (c) computerSheet(c);
+  } else if (key === 'local:paste') {
+    show('scan');
+    $('scan-paste').focus();
   } else if (key === 'local:qr') show('qr');
   else if (key === 'local:clipboard') show('clip');
   else if (key === 'local:files') show('files');
   else if (key === 'local:radio') show('radio');
-  else if (key === 'bar:settings') showList();
   else if (key === 'bar:sound') {
     // the phone's own volume, shown by the phone
     if (shell && shell.volume) shell.volume();
@@ -550,13 +743,18 @@ function homeDo(key) {
 
 // Back (the phone's Back key, or the page's Back in its bar): one screen up; from the first screen the app goes to the background.
 function goBack() {
+  // the Radio language drawer closes first
+  if (current === 'radio' && window.IyakkiRadioUi && window.IyakkiRadioUi.back()) return;
   if (current === 'phome') {
     const out = callText('im_home_input', enc.encode('key esc'));
     if (!out.startsWith('error ')) phome.view.show(out);
     homeAsked();
   } else if (current === 'make') show('qr');
+  else if (current === 'walletshow') show('wallet');
+  else if (current === 'wallet') show(walletFrom);
   // Find computers stops its search when it is left: its own Back does that
   else if (current === 'find') $('find-back').click();
+  else if (current === 'vpnform') show('vpn');
   else if (current === 'home' && !phome) shell && shell.leave && shell.leave();
   else show('home');
 }
@@ -827,8 +1025,7 @@ function foundOffer(o) {
     'Pair only with a code you scanned from the screen of your own computer. The two short numbers are also shown there.',
     'Pair and connect',
     () => {
-      const c = { id: o.id, name: o.name, signer: o.signer, pin: o.pin, direct: o.direct, vpn: o.vpn };
-      saveComputer(c);
+      const c = saveComputer({ id: o.id, name: o.name, signer: o.signer, pin: o.pin, direct: o.direct, vpn: o.vpn });
       connect(c, o.token);
     },
   );
@@ -843,8 +1040,7 @@ function foundLink(l) {
       : "This code is not signed and names no certificate: the phone's own certificate check is the only one. Connect only if you scanned it from the screen of your own computer.",
     'Connect',
     () => {
-      const c = { id: 'link:' + l.addr, name: l.addr, signer: '', pin: l.pin, direct: [l.addr, ...(l.alt || [])], vpn: [] };
-      saveComputer(c);
+      const c = saveComputer({ id: 'link:' + l.addr, name: l.addr, signer: '', pin: l.pin, direct: [l.addr, ...(l.alt || [])], vpn: [] });
       const token = l.url.split('#')[1] || '';
       connect(c, token);
     },
@@ -868,9 +1064,11 @@ function stopMake() {
 }
 
 function drawSymbol(symbol) {
-  const canvas = $('make-canvas');
+  drawSymbolOn($('make-canvas'), symbol, 6);
+}
+
+function drawSymbolOn(canvas, symbol, px) {
   const size = symbol[0];
-  const px = 6;
   const n = (size + 8) * px;
   canvas.width = n;
   canvas.height = n;
@@ -882,16 +1080,19 @@ function drawSymbol(symbol) {
   canvas.hidden = false;
 }
 
+// one symbol when the computer's own reader can take it (271 bytes); else several, shown one after the other
+function framesFor(text) {
+  const bytes = enc.encode(text);
+  const isUrl = /^https?:\/\/\S+$/.test(text);
+  return bytes.length <= 271 ? [bytes] : core.partsSplit((Math.random() * 0xffffffff) >>> 0, isUrl ? 2 : 1, bytes);
+}
+
 function makeCode() {
   stopMake();
   const text = $('make-text').value;
   const bytes = enc.encode(text);
   if (!bytes.length) return void ($('make-status').textContent = 'There is nothing to show: type or paste a text first.');
-  // one symbol when the computer's own reader can take it (271 bytes); else several, shown one after the other
-  const isUrl = /^https?:\/\/\S+$/.test(text);
-  let frames = [];
-  if (bytes.length <= 271) frames = [bytes];
-  else frames = core.partsSplit((Math.random() * 0xffffffff) >>> 0, isUrl ? 2 : 1, bytes);
+  const frames = framesFor(text);
   if (!frames.length) return void ($('make-status').textContent = 'This is too long to show as QR codes (the most is 32000 bytes).');
   const symbols = frames.map((f) => core.qrMake(f));
   let i = 0;
@@ -902,6 +1103,222 @@ function makeCode() {
   };
   step();
   if (symbols.length > 1) makeTimer = setInterval(step, 900);
+  madeText = text;
+  $('make-name').value = '';
+  $('make-name').placeholder = QW.suggestName(text);
+  $('make-save').hidden = false;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- QR wallet (F-MOB-156)
+// Saved codes live encrypted on the phone (QrWallet.java: Keystore key that needs the phone's own unlock, 30 s). The list is in this page's
+// memory only between the unlock and the lock (60 s without a touch, or when the app leaves the front). Rules: qrwallet.js.
+const QW = window.IyakkiQrWallet;
+const wal = window.IyakkiWallet || null;
+let madeText = '';
+let walItems = null; // null = locked
+let walUnlockedAt = null;
+let walActive = 0;
+let walTimer = 0;
+let walShown = null; // the item on the big view
+let walShowTimer = 0;
+let walPending = null;
+
+let walSeq = 0;
+window.IyakkiWalletDone = (code, seq) => { if (seq !== walSeq) return; const p = walPending; walPending = null; if (p) p(code); };
+const walAsk = () => new Promise((resolve) => { walPending = resolve; walSeq = wal.unlock(); });
+const walTouch = () => { walActive = Date.now(); };
+
+function walletLock() {
+  walItems = null;
+  walUnlockedAt = null;
+  walShown = null;
+  clearInterval(walTimer); walTimer = 0;
+  clearInterval(walShowTimer); walShowTimer = 0;
+  $('wallet-list').textContent = '';
+  const c = $('ws-canvas'); c.width = 10; c.height = 10;
+  if (wal) { wal.secure(false); wal.bright(false); }
+  if (current === 'wallet' || current === 'walletshow') show(walletFrom);
+}
+window.IyakkiWalletLock = walletLock;
+// leaving the wallet screens by any way locks it
+function walletAway() { if (walItems !== null) walletLock(); }
+
+function walTick() {
+  if (QW.shouldLock({ unlockedAt: walUnlockedAt, now: Date.now(), hidden: document.hidden, lastActive: walActive })) walletLock();
+}
+
+// The phone's unlock, then the list. Returns the status word: ok, nolock, cancelled, error.
+async function walletOpenData() {
+  if (!wal) return 'error';
+  if (!QW.saveGate(wal.hasLock()).ok) return 'nolock';
+  const code = await walAsk();
+  if (code !== 'ok') return code;
+  const raw = wal.load();
+  if (raw === 'nolock' || raw === 'auth' || raw === 'error') return raw === 'auth' ? 'cancelled' : raw;
+  walItems = raw ? QW.parse(raw) : [];
+  walUnlockedAt = Date.now();
+  walTouch();
+  clearInterval(walTimer);
+  walTimer = setInterval(walTick, 1000);
+  return 'ok';
+}
+
+const WAL_WORDS = { nolock: 'Set a screen lock on this phone first.', cancelled: 'Not opened.', error: 'The wallet could not be read.' };
+
+async function saveToWallet() {
+  const g = QW.saveGate(!!wal && wal.hasLock());
+  if (!g.ok) return void ($('make-status').textContent = g.message);
+  if (walItems === null) {
+    const r = await walletOpenData();
+    if (r !== 'ok') return void ($('make-status').textContent = WAL_WORDS[r] || '');
+  }
+  const can = QW.canAdd(walItems, madeText);
+  if (!can.ok) return void ($('make-status').textContent = can.error);
+  const now = Date.now();
+  let expires;
+  if ($('make-exp-n').value.trim() !== '') {
+    const ex = QW.expiryFrom(now, $('make-exp-n').value, $('make-exp-unit').value);
+    if (!ex.ok) return void ($('make-status').textContent = ex.error);
+    expires = ex.at;
+  }
+  const next = QW.add(walItems, $('make-name').value, madeText, now, expires);
+  let res = wal.save(QW.serialize(next));
+  if (res === 'auth') {
+    if ((await walAsk()) !== 'ok') return void ($('make-status').textContent = WAL_WORDS.cancelled);
+    res = wal.save(QW.serialize(next));
+  }
+  if (res !== 'ok') return void ($('make-status').textContent = res === 'nolock' ? WAL_WORDS.nolock : 'Not saved.');
+  walItems = next;
+  walTouch();
+  $('make-status').textContent = 'Saved as ' + next[0].name + '.';
+  $('make-save').hidden = true;
+  $('make-exp-n').value = '';
+}
+
+// Expired cards go when the wallet is opened and at each draw; only expired ones, committed at once. False when the commit failed (the list stays as it was).
+async function walletPurge() {
+  const r = QW.purgeExpired(walItems, Date.now());
+  if (!r.removed) return 0;
+  return (await walletCommit(r.items)) ? r.removed : 0;
+}
+
+let walletFrom = 'qr';
+async function openWallet() {
+  walletLock();
+  const r = await walletOpenData();
+  if (r !== 'ok') return void ($('qr-status').textContent = WAL_WORDS[r] || '');
+  $('qr-status').textContent = '';
+  await walletPurge();
+  show('wallet');
+  walletDraw();
+  wal.secure(true);
+}
+
+function walletDraw() {
+  // a card that ran out while the wallet was open goes at this draw (written in the background; the list shown is already without it)
+  const gone = QW.purgeExpired(walItems, Date.now());
+  if (gone.removed) { walItems = gone.items; walletCommit(gone.items); }
+  const ul = $('wallet-list');
+  ul.textContent = '';
+  $('wallet-status').textContent = walItems.length ? '' : 'No saved codes.';
+  for (const it of walItems) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pick';
+    if (QW.showThumb(walItems !== null)) {
+      const t = document.createElement('canvas');
+      t.className = 'wthumb';
+      try { drawSymbolOn(t, core.qrMake(framesFor(it.text)[0]), 2); } catch (e) { /* too long for one thumbnail */ }
+      b.append(t);
+    }
+    b.append(document.createTextNode(' ' + it.name));
+    const lab = QW.expiryLabel(it, Date.now());
+    if (lab) { const q = document.createElement('span'); q.className = 'quiet'; q.textContent = lab; b.append(document.createElement('br'), q); }
+    b.addEventListener('click', () => { walTouch(); walletShowItem(it); });
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'wremove';
+    rm.textContent = 'Remove';
+    rm.addEventListener('click', async () => {
+      walTouch();
+      if (rm.textContent === 'Remove') { rm.textContent = 'Remove this code?'; return; }
+      if (await walletCommit(QW.remove(walItems, it.id))) walletDraw(); else $('wallet-status').textContent = 'Not removed.';
+    });
+    li.append(b, rm);
+    ul.append(li);
+  }
+}
+
+function walletShowItem(it) {
+  walShown = it;
+  show('walletshow');
+  wal.secure(true);
+  wal.bright(true);
+  $('ws-title').textContent = it.name;
+  $('ws-name').hidden = true;
+  $('ws-exp-row').hidden = true;
+  $('ws-expiry').textContent = 'Expiry';
+  $('ws-delete').textContent = 'Delete';
+  $('ws-status').textContent = QW.expiryLabel(it, Date.now());
+  const symbols = framesFor(it.text).map((f) => core.qrMake(f));
+  let i = 0;
+  const step = () => { drawSymbolOn($('ws-canvas'), symbols[i], 6); i = (i + 1) % symbols.length; };
+  step();
+  clearInterval(walShowTimer);
+  walShowTimer = symbols.length > 1 ? setInterval(step, 900) : 0;
+}
+
+async function walletCommit(next) {
+  let res = wal.save(QW.serialize(next));
+  if (res === 'auth') {
+    if ((await walAsk()) !== 'ok') return false;
+    res = wal.save(QW.serialize(next));
+  }
+  if (res !== 'ok') return false;
+  walItems = next;
+  return true;
+}
+
+function walletButtons() {
+  $('make-save-go').addEventListener('click', saveToWallet);
+  $('ws-copy').addEventListener('click', async () => { walTouch(); if (walShown) { await clipboardSet(walShown.text); $('ws-status').textContent = 'Copied.'; } });
+  $('ws-rename').addEventListener('click', async () => {
+    walTouch();
+    const box = $('ws-name');
+    if (box.hidden) { box.hidden = false; box.value = walShown.name; box.focus(); $('ws-rename').textContent = 'Save name'; return; }
+    if (await walletCommit(QW.rename(walItems, walShown.id, box.value))) {
+      walShown = walItems.find((x) => x.id === walShown.id);
+      $('ws-title').textContent = walShown.name;
+    } else $('ws-status').textContent = 'Not saved.';
+    box.hidden = true;
+    $('ws-rename').textContent = 'Rename';
+  });
+  $('ws-expiry').addEventListener('click', async () => {
+    walTouch();
+    const row = $('ws-exp-row'), btn = $('ws-expiry');
+    if (row.hidden) { row.hidden = false; $('ws-exp-n').value = ''; btn.textContent = 'Save expiry'; return; }
+    let at = null;
+    if ($('ws-exp-n').value.trim() !== '') {
+      const ex = QW.expiryFrom(Date.now(), $('ws-exp-n').value, $('ws-exp-unit').value);
+      if (!ex.ok) return void ($('ws-status').textContent = ex.error);
+      at = ex.at;
+    }
+    if (await walletCommit(QW.setExpiry(walItems, walShown.id, at))) {
+      walShown = walItems.find((x) => x.id === walShown.id);
+      $('ws-status').textContent = QW.expiryLabel(walShown, Date.now()) || 'Never expires.';
+    } else $('ws-status').textContent = 'Not saved.';
+    row.hidden = true;
+    btn.textContent = 'Expiry';
+  });
+  $('ws-delete').addEventListener('click', async () => {
+    walTouch();
+    const b = $('ws-delete');
+    if (b.textContent === 'Delete') { b.textContent = 'Delete this code?'; return; }
+    if (await walletCommit(QW.remove(walItems, walShown.id))) { walShown = null; show('wallet'); walletDraw(); wal.secure(true); } else { b.textContent = 'Delete'; $('ws-status').textContent = 'Not deleted.'; }
+  });
+  document.addEventListener('touchstart', walTouch, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && walItems !== null) walletLock(); });
 }
 
 // ---------------------------------------------------------------------------------------------------------------- add by address
@@ -911,8 +1328,7 @@ async function addByAddress() {
   const m = core.manualCheck($('add-name').value, $('add-host').value, $('add-port').value, $('add-pin').value, $('add-code').value);
   if (!m.ok) return void ($('add-status').textContent = m.error);
   const save = (pin) => {
-    const c = { id: 'addr:' + m.addr, name: m.name, signer: '', pin, direct: [m.addr], vpn: [] };
-    saveComputer(c);
+    const c = saveComputer({ id: 'addr:' + m.addr, name: m.name, signer: '', pin, direct: [m.addr], vpn: [] });
     for (const id of ['add-name', 'add-host', 'add-port', 'add-pin', 'add-code']) $(id).value = '';
     $('add-status').textContent = '';
     connect(c, m.token);
@@ -1081,92 +1497,447 @@ function foundComputer(f) {
       'A computer this phone has not been paired with asks for a one-time code next.',
     'It is the same: add it',
     () => {
-      const c = { id: 'addr:' + f.addr, name: f.name, signer: '', pin: f.fingerprint, direct: [f.addr], vpn: [] };
-      saveComputer(c);
+      const c = saveComputer({ id: 'addr:' + f.addr, name: f.name, signer: '', pin: f.fingerprint, direct: [f.addr], vpn: [] });
       connect(c, '');
     },
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------------- VPN profile
-// The profile is kept by the shell in the app's private storage and never shown again: the screen shows only what core.vpnInspect
-// says about it, which holds nothing secret.
-function drawVpn() {
-  const kept = store.get('vpn');
-  const facts = $('vpn-facts');
-  facts.replaceChildren();
-  $('vpn-have').hidden = !kept;
-  $('vpn-none').hidden = !!kept;
-  if (!kept) return;
-  const v = core.vpnInspect(enc.encode(kept));
-  for (const line of v.ok ? v.lines : [v.error]) facts.append(el('li', line));
-  drawOpenvpn(v);
+// ---------------------------------------------------------------------------------------------------------------- the app's own VPN tunnel
+// F-MOB-19 (EXPERIMENTAL): a WireGuard tunnel run by the app itself (Android's VpnService), for THIS app's traffic only, from the profile kept above. The rule for
+// when it runs (start for the first computer that needs it, stop after the last, "always on", a start that failed is not retried in a loop) is core.vpnUse (Rust,
+// tested); this page keeps its state between calls and does what it says. Android asks the person its own question the first time: that tap is theirs.
+let vpnRule = { state: 'off', open: [] };
+let vpnAnswer = '';
+let activeHold = '';
+const AUTO_ID = '__auto'; // the need of a tunnel the app started by itself (Automatic): counted like a computer set to When connecting
+let autoNeed = false;
+let permWaiter = null;
+let tunnelSince = 0;
+const UseLabel = { off: 'Off', when: 'When connecting', always: 'Always on' };
+const UseHelp = {
+  off: 'Off: this computer does not use the app\'s VPN tunnel. It is reached the way the route setting says.',
+  when: 'When connecting: the tunnel starts when you open this computer and stops after, unless another computer still needs it.',
+  always: 'Always on: the tunnel starts when the app starts and stays on until you stop it or switch this off.',
+};
+// The list of VPN profiles (vpnprofiles.js), read once and kept here; every change is saved at once (the list and the run copy the tunnel service reads).
+let vpState = null;
+function vlist() {
+  if (!vpState) vpState = VP.load(store);
+  return vpState;
+}
+function vkeep(next) {
+  vpState = next;
+  VP.save(store, next);
+}
+// a computer's way: Direct (Off) or a profile with When connecting / Always on. Old settings (no profile id) read as the migrated profile.
+function useModeOf(c) {
+  return VP.computerChoice(c, vlist()).mode;
+}
+function profileOf(c) {
+  return VP.computerChoice(c, vlist()).profile;
+}
+function vpnId(c) {
+  return String((c && c.id) || '').replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 80) || 'x';
+}
+function wgKept() {
+  return !!VP.mirrorText(vlist());
+}
+// The switch on the VPN screen is a need of its own, counted like an Always on computer ('__manual'): without it the rule, told that the tunnel is up
+// while no computer uses it, would stop what the person started by hand.
+let manualOn = false;
+let manualSeenUp = false; // it was up once: only then does a tunnel that is off again mean the person's switch is over (Android's question may take a while)
+function stopTunnelNow() {
+  manualOn = false;
+  manualSeenUp = false;
+  if (shell && shell.vpnStop) shell.vpnStop();
+  vpnRule = { state: 'off', open: [] };
+}
+function ruleCall(event) {
+  const modes = (manualOn ? 'mode __manual always\n' : '') + (autoNeed ? `mode ${AUTO_ID} when\n` : '') + computers().filter((c) => useModeOf(c) !== 'off').map((c) => `mode ${vpnId(c)} ${useModeOf(c)}\n`).join('');
+  const open = vpnRule.open.map(([id, n]) => `open ${id} ${n}\n`).join('');
+  const r = core.vpnUse(`state ${vpnRule.state}\n${modes}${open}event ${event}\n`);
+  if (!r.ok) return 'keep';
+  vpnRule = { state: r.state, open: r.open };
+  return r.step;
+}
+// a computer set to Always on names its own profile: that one is the one the tunnel runs when the app starts
+function prepareAlways() {
+  const c = computers().find((x) => VP.computerChoice(x, vlist()).mode === 'always');
+  if (!c) return;
+  const want = profileOf(c);
+  if (want && vlist().active !== want && wgStatus().state === 'off') vkeep(VP.setActive(vlist(), want));
+}
+function applyStep(step) {
+  if (!shell || !shell.vpnStart) return;
+  if (step === 'start') {
+    vpnAnswer = '';
+    shell.vpnStart();
+  } else if (step === 'stop') {
+    shell.vpnStop();
+  }
+}
+function wgStatus() {
+  const o = { state: 'off', message: '', server: '', handshake: 0, tx: 0, rx: 0 };
+  if (!shell || !shell.vpnStatus) return o;
+  for (const line of shell.vpnStatus().split('\n')) {
+    const i = line.indexOf(' ');
+    if (i > 0) o[line.slice(0, i)] = ['handshake', 'tx', 'rx'].includes(line.slice(0, i)) ? Number(line.slice(i + 1)) || 0 : line.slice(i + 1);
+  }
+  return o;
+}
+// Called before a connection to a computer: true when the tunnel was started (and is up) for it, false when it was needed and could not be, null when this
+// computer does not use it.
+async function holdTunnel(c, autoProfile) {
+  const auto = !!autoProfile;
+  if (!auto && useModeOf(c) === 'off') return null;
+  if (!shell || !shell.vpnStart) { notice('The VPN for this computer needs the phone app.'); return false; }
+  const want = auto ? autoProfile : profileOf(c);
+  if (!want) { notice('The VPN profile of this computer is gone. Choose its connection again (press and hold the computer).'); return false; }
+  const problem = shell.vpnProblem();
+  if (problem) { notice(problem); return false; }
+  syncTunnel(); // what the tunnel really is (the person may have stopped it from the notice) before the rule is asked
+  const clash = VP.tunnelConflict(vlist(), want, wgStatus());
+  if (clash) { notice(clash); return false; }
+  if (vlist().active !== want) vkeep(VP.setActive(vlist(), want)); // the tunnel runs the active profile: this computer's
+  const pname = (VP.find(vlist(), want) || {}).name || 'VPN';
+  // Android's one-time question comes at the connect step if it was not answered earlier, so the start itself needs no box
+  if (!vpnGranted()) {
+    notice(VP.PERMISSION_WORDS);
+    if (!(await askPermission())) { notice('The VPN did not start: Android\'s question was not accepted. Open this computer again and choose OK.'); return false; }
+  }
+  autoNeed = auto;
+  applyStep(ruleCall('acquire ' + (auto ? AUTO_ID : vpnId(c))));
+  notice(auto ? VP.startingLine(pname) : 'Starting the VPN for ' + CM.bannerName(c) + '...');
+  for (let waited = 0; waited < 60000; waited += 500) {
+    const st = wgStatus();
+    if (st.state === 'up') { syncTunnel(); notice(''); return true; }
+    if (st.state === 'error') { notice('The VPN did not start: ' + st.message); releaseTunnel(c, auto); return false; }
+    if (vpnAnswer === 'no') { notice('The VPN did not start: Android\'s question was not accepted. Open this computer again and choose OK.'); releaseTunnel(c, auto); return false; }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  notice(auto ? VP.timeoutLine(pname) : 'The VPN did not come up in a minute (the server did not answer). Check the profile and the server.');
+  releaseTunnel(c, auto);
+  return false;
+}
+function releaseTunnel(c, auto) {
+  releaseId(auto ? AUTO_ID : vpnId(c));
+}
+// a session ended: the rule stops the tunnel when nothing else needs it (an Always on computer, the manual switch)
+function releaseId(id) {
+  applyStep(ruleCall('release ' + id));
+  if (id === AUTO_ID) autoNeed = false;
+}
+function vpnGranted() {
+  return !shell || !shell.vpnPermission || shell.vpnPermission() === '1';
+}
+function askPermission() {
+  return new Promise((resolve) => {
+    if (!shell || !shell.vpnAllow) return resolve(true);
+    permWaiter = resolve;
+    shell.vpnAllow();
+  });
+}
+// right after a WireGuard profile is picked or created: ask Android's one-time question now, so the later connect needs no box
+function offerPermission() {
+  const p = VP.find(vlist(), vlist().active);
+  const s = VP.permissionStep('profile-picked', vpnGranted(), p ? p.type : '');
+  if (!s.ask || !shell || !shell.vpnAllow) return;
+  $('vpn-status').textContent = s.words;
+  setTimeout(() => askPermission(), 50);
+}
+function releaseHeld() {
+  if (!activeHold) return;
+  const id = activeHold;
+  activeHold = '';
+  releaseId(id);
+}
+// What the tunnel really is, told to the rule (a tunnel the person stopped, one that failed, one that came up), and shown on the VPN screen.
+function syncTunnel() {
+  if (!shell || !shell.vpnStatus) return;
+  const st = wgStatus();
+  const up = st.state === 'up';
+  if (up && !tunnelSince) tunnelSince = Date.now();
+  if (!up) tunnelSince = 0;
+  if (up && manualOn) manualSeenUp = true;
+  if (!up && manualOn && (st.state === 'error' || (st.state === 'off' && (manualSeenUp || vpnAnswer === 'no')))) { manualOn = false; manualSeenUp = false; }
+  if (up && vpnRule.state !== 'up') applyStep(ruleCall('up'));
+  else if (!up && (st.state === 'off' || st.state === 'error') && (vpnRule.state === 'up' || vpnRule.state === 'starting' || vpnRule.state === 'stopping')) applyStep(ruleCall('down'));
+  if (!$('vpn').hidden) drawVpn(st);
+}
+function ago(ms) {
+  if (!ms) return 'no handshake yet';
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 90 ? s + ' s ago' : Math.round(s / 60) + ' min ago';
+}
+function bytesText(n) {
+  return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+}
+const WG_STATE = {
+  off: 'The tunnel is off.',
+  connecting: 'Connecting: waiting for the server to answer.',
+  up: 'The tunnel is on. Only this app\'s traffic goes through it.',
+  waiting: 'The server has not answered. This app\'s traffic is held back until it does (the kill switch).',
+  error: 'The tunnel is off because of a problem.',
+};
+function wgWire() {
+  $('vpn-switch').addEventListener('change', () => ($('vpn-switch').checked ? vpnTurnOn() : vpnTurnOff()));
+  setInterval(syncTunnel, 2000);
 }
 
-// The two OpenVPN apps the shell knows, as the person reads them.
+// the VPN switch and the Connect / Disconnect entry of a profile's menu do the same thing
+function vpnTurnOn() {
+  if (!shell || !shell.vpnStart) return;
+  vpnAnswer = '';
+  $('wg-state').textContent = 'Starting... Android may ask you once to allow the VPN: choose OK.';
+  manualOn = true;
+  manualSeenUp = false;
+  applyStep(ruleCall('set __manual always'));
+  setTimeout(syncTunnel, 300);
+}
+function vpnTurnOff() {
+  if (!shell || !shell.vpnStart) return;
+  stopTunnelNow();
+  setTimeout(syncTunnel, 300);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- VPN screen (F-MOB-126)
+// A list like Radio's: None, then one row per profile with a radio dot (the ACTIVE one), its name, its type and one line of state; a + in the title bar adds
+// one (the form below); the menu of a row has Rename, Edit, Save as a file, Delete. One switch starts and stops the tunnel of the active profile. The profiles are kept
+// by vpnprofiles.js in the app's private storage and never shown again: this screen draws names, types and states, never a key.
+let vpnMenu = ''; // the row whose menu is open
+let vpnConfirm = ''; // the row asked "Delete?"
 const OPENVPN_NAMES = { 'net.openvpn.openvpn': 'OpenVPN Connect', 'de.blinkt.openvpn': 'OpenVPN for Android' };
 
-// An OpenVPN profile can be handed to the OpenVPN app that is installed: it opens at its import screen with this file. The tunnel itself is
-// the OpenVPN app's (it has no way for another app to start it), and the app already notices when a VPN is on.
-function drawOpenvpn(v) {
-  const box = $('vpn-openvpn');
-  const help = $('vpn-openvpn-help');
-  box.replaceChildren();
-  box.hidden = true;
-  help.hidden = true;
-  if (!v || !v.ok || v.ending !== 'ovpn') return;
-  const apps = shell && shell.openvpnApps ? shell.openvpnApps().split('\n').filter(Boolean) : [];
-  help.hidden = false;
-  if (!apps.length) {
-    help.textContent = 'This is an OpenVPN profile. No OpenVPN app is installed on this phone: install OpenVPN Connect from your app store, then come back here, or save the file and import it by hand.';
-    return;
+function drawVpn(st) {
+  const state = vlist();
+  st = st || wgStatus();
+  const ul = $('vpn-list');
+  ul.replaceChildren();
+  const rows = VP.rows(state, st, tunnelSince, Date.now());
+  $('vpn-empty').hidden = state.profiles.length > 0;
+  for (const r of rows) {
+    if (!r.id && !state.profiles.length) continue;
+    const li = el('li', undefined, r.selected ? 'picked' : '');
+    const pick = el('button', undefined, 'pick');
+    pick.type = 'button';
+    pick.setAttribute('role', 'radio');
+    pick.setAttribute('aria-checked', r.selected ? 'true' : 'false');
+    pick.dataset.profile = r.id;
+    const meta = el('span', undefined, 'meta');
+    meta.append(el('strong', r.name));
+    const sub = [r.typeLabel, r.line].filter(Boolean).join(' · ');
+    if (sub) meta.append(el('span', sub, 'quiet'));
+    pick.append(el('span', undefined, 'dot'), meta);
+    pick.addEventListener('click', () => vpnPick(r.id));
+    li.append(pick);
+    if (r.id) {
+      const menu = el('button', '⋮', 'menu');
+      menu.type = 'button';
+      menu.setAttribute('aria-label', 'Menu of ' + r.name);
+      menu.dataset.menu = r.id;
+      menu.addEventListener('click', () => { vpnMenu = vpnMenu === r.id ? '' : r.id; vpnConfirm = ''; drawVpn(); });
+      li.append(menu);
+      if (vpnMenu === r.id) li.append(vpnMenuBox(r));
+    }
+    ul.append(li);
   }
-  box.hidden = false;
-  help.textContent = 'This is an OpenVPN profile. The button above opens your OpenVPN app at its import screen with this file; add it there and connect. The profile is removed from the share folder when this app starts again.';
-  for (const pkg of apps) {
-    const b = el('button', apps.length > 1 || pkg !== 'net.openvpn.openvpn' ? 'Open ' + (OPENVPN_NAMES[pkg] || pkg) : 'Open the OpenVPN app', 'main');
-    b.addEventListener('click', () => handToOpenvpn(pkg));
-    box.append(b);
-  }
+  const autoWords = VP.autoLine(state, $('mode').value);
+  $('vpn-auto').hidden = !autoWords;
+  $('vpn-auto').textContent = autoWords;
+  const sw = VP.switchState(state, st);
+  const problem = shell && shell.vpnProblem ? shell.vpnProblem() : '';
+  $('vpn-switch-row').hidden = !state.profiles.length;
+  $('vpn-switch').checked = sw.on;
+  $('vpn-switch').disabled = !sw.enabled || !!problem || !(shell && shell.vpnStart);
+  $('vpn-switch-state').textContent = !state.active ? 'Pick a profile first' : !sw.enabled ? 'This profile runs in the OpenVPN app' : sw.label;
+  $('wg-problem').hidden = !problem;
+  $('wg-problem').textContent = problem;
+  $('wg-state').textContent = sw.enabled ? (WG_STATE[st.state] || WG_STATE.off) + (st.message ? ' ' + st.message : '') : '';
+  const facts = $('wg-facts');
+  facts.replaceChildren();
+  if (sw.on) facts.append(el('li', 'Server: ' + (st.server || '')), el('li', 'Last handshake: ' + ago(st.handshake)), el('li', 'Sent ' + bytesText(st.tx) + ', received ' + bytesText(st.rx)));
 }
 
-function handToOpenvpn(pkg) {
-  const kept = store.get('vpn');
-  const v = kept ? core.vpnInspect(enc.encode(kept)) : { ok: false };
-  if (!shell || !v.ok || v.ending !== 'ovpn') return void ($('vpn-status').textContent = 'There is no OpenVPN profile to hand over.');
+function vpnMenuBox(r) {
+  const box = el('div', undefined, 'sub');
+  const btn = (label, fn, cls) => { const b = el('button', label, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  if (vpnConfirm === r.id) {
+    const n = VP.usedBy(computers(), r.id).length;
+    box.append(el('p', 'Delete ' + r.name + '?' + (n ? ' ' + n + (n === 1 ? ' computer uses' : ' computers use') + ' it and will connect directly.' : '') + ' The profile is removed from this phone.'));
+    box.append(btn('Delete', () => vpnDelete(r.id), 'danger'), btn('Cancel', () => { vpnConfirm = ''; drawVpn(); }));
+    return box;
+  }
+  if (r.type !== 'openvpn' && shell && shell.vpnStart) {
+    const on = vlist().active === r.id && wgStatus().state !== 'off' && wgStatus().state !== 'error';
+    box.append(on ? btn('Disconnect', () => { vpnMenu = ''; vpnTurnOff(); drawVpn(); }, 'main') : btn('Connect', () => { vpnPick(r.id); vpnMenu = ''; vpnTurnOn(); drawVpn(); }, 'main'));
+  }
+  box.append(btn('Rename', () => openVpnForm('rename', r.id)), btn('Edit', () => openVpnForm('edit', r.id)), btn('Save as a file', () => exportVpn(r.id)));
+  if (r.type === 'openvpn') {
+    const apps = shell && shell.openvpnApps ? shell.openvpnApps().split('\n').filter(Boolean) : [];
+    if (!apps.length) box.append(el('p', 'No OpenVPN app is installed on this phone: install OpenVPN Connect from your app store, or save the file and import it by hand.', 'quiet'));
+    for (const pkg of apps) box.append(btn('Open ' + (OPENVPN_NAMES[pkg] || pkg), () => handToOpenvpn(r.id, pkg), 'main'));
+  }
+  box.append(btn('Delete', () => { vpnConfirm = r.id; drawVpn(); }, 'danger'));
+  return box;
+}
+
+function vpnPick(id) {
+  const state = vlist();
+  if (state.active === id) return;
+  const was = wgStatus().state;
+  vkeep(VP.setActive(state, id));
+  if (was !== 'off' && was !== 'error' && shell && shell.vpnStop) {
+    stopTunnelNow();
+    $('vpn-status').textContent = 'The VPN was stopped because you picked another profile. Turn it on to connect.';
+  } else $('vpn-status').textContent = '';
+  vpnMenu = '';
+  drawVpn();
+  if (id) offerPermission();
+}
+
+function vpnDelete(id) {
+  const state = vlist();
+  const p = VP.find(state, id);
+  if (!p) return;
+  if (state.active === id && shell && shell.vpnStop && wgStatus().state !== 'off') stopTunnelNow();
+  const fb = VP.fallBack(computers(), id);
+  store.set('computers', JSON.stringify(fb.computers));
+  for (const c of fb.computers) applyStep(ruleCall('set ' + vpnId(c) + ' ' + useModeOf(c)));
+  if (p.type === 'openvpn' && shell && shell.clearHandoff) shell.clearHandoff();
+  vkeep(VP.removeProfile(state, id));
+  vpnMenu = vpnConfirm = '';
+  const words = VP.deleteNotice(p.name, fb.names);
+  $('vpn-status').textContent = words;
+  if (fb.names.length) notice(words);
+  drawVpn();
+}
+
+// ---- the add / edit / rename form: Type, Name, the profile (paste or Upload file), Create
+let vform = { kind: 'add', id: '', replacing: true };
+function openVpnForm(kind, id) {
+  const p = id ? VP.find(vlist(), id) : null;
+  vform = { kind, id: id || '', replacing: kind === 'add' };
+  $('vf-title').textContent = kind === 'add' ? 'Add a VPN profile' : kind === 'rename' ? 'Rename ' + p.name : 'Edit ' + p.name;
+  $('vf-type').value = p ? p.type : 'wireguard';
+  $('vf-type').disabled = kind !== 'add';
+  $('vf-name').value = p ? p.name : '';
+  $('vf-text').value = '';
+  $('vf-file').value = '';
+  $('vf-keybox').hidden = kind !== 'edit';
+  $('vf-keyline').textContent = p ? VP.keyLine(vlist(), id) || (p.type === 'openvpn' ? 'The profile is stored, hidden.' : 'The profile is stored, hidden.') : '';
+  $('vf-config').hidden = kind === 'rename' || kind === 'edit';
+  $('vf-create').textContent = kind === 'add' ? 'Create' : 'Save';
+  vpnMenu = vpnConfirm = '';
+  show('vpnform');
+  checkVpnForm();
+  $('vf-name').focus();
+}
+function vpnFormResult() {
+  const state = vlist();
+  const type = $('vf-type').value, name = $('vf-name').value, text = $('vf-text').value;
+  if (vform.kind === 'add') return VP.validateForm({ type, name, text }, state);
+  const nameError = VP.checkName(name, state.profiles, vform.id);
+  if (vform.kind === 'rename' || !vform.replacing) return { ok: !nameError, nameError, errors: [], notes: [] };
+  const cfg = VP.parseProfile(type, text);
+  return { ok: !nameError && cfg.ok, nameError, errors: cfg.errors, notes: cfg.notes };
+}
+function checkVpnForm() {
+  const r = vpnFormResult();
+  const showName = $('vf-name').value.trim().length > 0 || vform.kind !== 'add';
+  $('vf-name-error').hidden = !(showName && r.nameError);
+  $('vf-name-error').textContent = r.nameError || '';
+  const typed = $('vf-text').value.trim().length > 0;
+  const errs = $('vf-errors'), notes = $('vf-notes');
+  errs.replaceChildren(...(typed ? r.errors : []).map((e) => el('li', e)));
+  errs.hidden = !errs.children.length;
+  notes.replaceChildren(...(typed ? r.notes : []).map((e) => el('li', e)));
+  notes.hidden = !notes.children.length;
+  $('vf-create').disabled = !r.ok;
+}
+function createVpnForm() {
+  const r = vpnFormResult();
+  if (!r.ok) return;
+  const state = vlist();
+  const name = $('vf-name').value.trim();
+  if (vform.kind === 'add') {
+    vkeep(VP.addProfile(state, { type: $('vf-type').value, name, text: $('vf-text').value.replace(/^﻿/, '') }).state);
+    $('vpn-status').textContent = 'Created ' + name + '.';
+    offerPermission();
+  } else {
+    let next = VP.renameProfile(state, vform.id, name);
+    if (vform.kind === 'edit' && vform.replacing) next = VP.replaceConfig(next, vform.id, $('vf-text').value.replace(/^﻿/, ''));
+    const active = next.active === vform.id;
+    vkeep(next);
+    if (active && vform.replacing && wgStatus().state !== 'off' && shell && shell.vpnStop) stopTunnelNow();
+    $('vpn-status').textContent = 'Saved ' + name + '.';
+  }
+  $('vf-text').value = '';
+  show('vpn');
+}
+async function uploadVpnFile() {
+  const f = $('vf-file').files[0];
+  if (!f) return;
+  const big = VP.uploadProblem(f);
+  if (big) { $('vf-errors').replaceChildren(el('li', big)); $('vf-errors').hidden = false; return; }
+  const text = await f.text();
+  $('vf-text').value = text;
+  if (vform.kind === 'add') $('vf-type').value = VP.guessType(f.name, text);
+  if (!$('vf-name').value.trim() && f.name) {
+    const base = f.name.replace(/\.[^.]*$/, '').slice(0, VP.MAX_NAME);
+    if (!VP.checkName(base, vlist().profiles)) $('vf-name').value = base;
+  }
+  checkVpnForm();
+}
+function wireVpnForm() {
+  $('vpn-add').addEventListener('click', () => openVpnForm('add'));
+  for (const id of ['vf-type', 'vf-name', 'vf-text']) $(id).addEventListener('input', checkVpnForm);
+  $('vf-upload').addEventListener('click', () => $('vf-file').click());
+  $('vf-file').addEventListener('change', uploadVpnFile);
+  $('vf-replace').addEventListener('click', () => { vform.replacing = true; $('vf-config').hidden = false; $('vf-keybox').hidden = true; checkVpnForm(); $('vf-text').focus(); });
+  $('vf-create').addEventListener('click', createVpnForm);
+  $('vf-cancel').addEventListener('click', () => show('vpn'));
+}
+
+// Hand an OpenVPN profile to the OpenVPN app that is installed: it opens at its import screen with this file. The tunnel itself is the OpenVPN app's
+// (another app cannot start it), and this app notices when a VPN is on.
+function handToOpenvpn(id, pkg) {
+  const p = VP.find(vlist(), id);
+  if (!shell || !p || p.type !== 'openvpn') return void ($('vpn-status').textContent = 'There is no OpenVPN profile to hand over.');
   $('vpn-status').textContent = 'Opening ' + (OPENVPN_NAMES[pkg] || pkg) + '...';
-  shell.handToOpenvpn(pkg, 'iyakki-home.ovpn', kept);
+  shell.handToOpenvpn(pkg, 'iyakki-home.ovpn', p.text);
 }
 
 // Coming back from the other app: say whether a VPN is on now (any VPN; the phone does not say whose).
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !shell) return;
   const up = shell.tunnel() === 'up';
-  $('tunnel').textContent = up ? 'A VPN is on on this phone.' : 'No VPN is on on this phone.';
   if (!$('vpn').hidden && $('vpn-status').textContent.startsWith('The OpenVPN app was opened')) {
     $('vpn-status').textContent = up ? 'A VPN is on on this phone now. Your computers at home can be reached through it.' : 'No VPN is on yet. In the OpenVPN app, add the profile and connect.';
   }
 });
 
+// A profile as text, with no form (a test, or the old call): it gets the name of its type.
 function keepVpn(text) {
-  const v = core.vpnInspect(enc.encode(text));
-  if (!v.ok) return void ($('vpn-status').textContent = v.error);
-  store.set('vpn', text);
-  $('vpn-text').value = '';
-  $('vpn-file').value = '';
-  $('vpn-status').textContent = 'Kept on this phone only.';
+  const type = VP.guessType('', text);
+  const r = VP.parseProfile(type, text);
+  if (!r.ok) return void ($('vpn-status').textContent = r.errors[0]);
+  let name = VP.TYPES[type], n = 2;
+  while (VP.checkName(name, vlist().profiles)) name = VP.TYPES[type] + ' ' + n++;
+  vkeep(VP.addProfile(vlist(), { type, name, text }).state);
+  $('vpn-status').textContent = 'Created ' + name + '.';
   drawVpn();
+  offerPermission();
 }
 
-function exportVpn() {
-  const kept = store.get('vpn');
-  const v = kept ? core.vpnInspect(enc.encode(kept)) : { ok: false };
-  if (!v.ok) return;
-  const name = 'iyakki-home.' + v.ending;
-  if (shell) return shell.exportFile(name, kept);
+function exportVpn(id) {
+  const p = VP.find(vlist(), id);
+  if (!p) return;
+  const name = 'iyakki-' + (p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vpn') + (p.type === 'openvpn' ? '.ovpn' : '.conf');
+  if (shell) return shell.exportFile(name, p.text);
   // in a plain browser: an ordinary download
   const a = el('a');
-  a.href = URL.createObjectURL(new Blob([kept], { type: 'text/plain' }));
+  a.href = URL.createObjectURL(new Blob([p.text], { type: 'text/plain' }));
   a.download = name;
   a.click();
 }
@@ -1211,7 +1982,7 @@ function drawClipComputers() {
   if (!list.length) ul.append(el('li', 'No computer is saved yet. Add one from the first screen, then its clipboard list opens from here.', 'quiet'));
   for (const c of list) {
     const li = el('li');
-    li.append(el('strong', c.name || c.direct[0] || 'Computer'));
+    li.append(el('strong', CM.nameOf(c)));
     const row = el('div', undefined, 'buttons');
     const open = el('button', "Open this computer's clipboard list", 'main');
     open.addEventListener('click', () => {
@@ -1274,7 +2045,7 @@ function drawFilesComputers() {
   if (!list.length) ul.append(el('li', 'No computer is saved yet. Add one from the first screen, then its files open from here.', 'quiet'));
   for (const c of list) {
     const li = el('li');
-    li.append(el('strong', c.name || c.direct[0] || 'Computer'));
+    li.append(el('strong', CM.nameOf(c)));
     const row = el('div', undefined, 'buttons');
     const open = el('button', "Open this computer's files", 'main');
     open.addEventListener('click', () => {
@@ -1287,103 +2058,7 @@ function drawFilesComputers() {
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------- radio
-// The phone plays a station itself: the shell's player (or, in a plain browser, an audio element) fetches the stream from the station.
-// The list is the IYAKKI computer's own list of stations to start from (stations.json, made from it when the app is built).
-let stations = [];
-let playing = { state: 'stopped', name: '' };
-
-async function loadStations() {
-  try {
-    stations = await (await fetch('stations.json')).json();
-  } catch (e) {
-    stations = [];
-  }
-}
-
-function myStations() {
-  try {
-    const l = JSON.parse(store.get('stations') || '[]');
-    return Array.isArray(l) ? l.filter((x) => Array.isArray(x) && x.length === 2) : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function drawRadio() {
-  const sel = $('radio-lang');
-  if (!sel.options.length) {
-    sel.append(new Option('My stations', 'mine'));
-    for (const l of stations) sel.append(new Option(l.lang, l.lang));
-    sel.value = store.get('radiolang') || (stations[0] ? stations[0].lang : 'mine');
-    if (!sel.value) sel.value = 'mine';
-  }
-  $('radio-path').value = store.get('radiopath') === 'vpn' ? 'vpn' : 'direct';
-  { const f = pathFacts(); $('radio-path-now').textContent = (f.radio || '') + (f.bypass === 'refused' ? ' ' + NO_BYPASS : ''); }
-  const mine = sel.value === 'mine';
-  const list = mine ? myStations() : (stations.find((l) => l.lang === sel.value) || { stations: [] }).stations;
-  const ul = $('radio-list');
-  ul.replaceChildren();
-  if (!list.length) ul.append(el('li', mine ? 'You have added no station yet.' : 'No station in this language.', 'quiet'));
-  list.forEach(([name, url], i) => {
-    const li = el('li');
-    if (playing.state !== 'stopped' && playing.name === name) li.className = 'playing';
-    const b = el('button', name, 'station');
-    b.addEventListener('click', () => radioPlay(name, url));
-    li.append(b);
-    if (mine) {
-      const rm = el('button', 'Remove');
-      rm.addEventListener('click', () => {
-        const l = myStations();
-        l.splice(i, 1);
-        store.set('stations', JSON.stringify(l));
-        drawRadio();
-      });
-      li.append(rm);
-    }
-    ul.append(li);
-  });
-  const words = { connecting: 'Connecting to ', playing: 'Playing ', error: 'Could not play ' };
-  $('radio-now').hidden = playing.state === 'stopped';
-  $('radio-now').textContent = (words[playing.state] || '') + playing.name + (playing.state === 'error' ? '. The station did not answer or sends something this phone cannot play.' : '');
-  $('radio-stop').hidden = playing.state === 'stopped' || playing.state === 'error';
-}
-
-function radioState(state, name) {
-  playing = { state, name: name || playing.name };
-  if (!$('radio').hidden) drawRadio();
-}
-
-function radioPlay(name, url) {
-  const c = core.stationCheck(name, url);
-  if (!c.ok) return void ($('radio-status').textContent = c.error);
-  $('radio-status').textContent = '';
-  if (shell) return shell.radioPlay(c.name, c.url);
-  const a = $('radio-audio');
-  a.src = c.url;
-  radioState('connecting', c.name);
-  a.play().then(() => radioState('playing', c.name), () => radioState('error', c.name));
-}
-
-function radioStop() {
-  if (shell) return shell.radioStop();
-  $('radio-audio').pause();
-  $('radio-audio').removeAttribute('src');
-  radioState('stopped', '');
-}
-
-function radioAdd() {
-  const c = core.stationCheck($('radio-name').value, $('radio-url').value);
-  if (!c.ok) return void ($('radio-status').textContent = c.error);
-  const l = myStations().filter(([, u]) => u !== c.url).slice(0, 49);
-  l.push([c.name, c.url]);
-  store.set('stations', JSON.stringify(l));
-  $('radio-name').value = '';
-  $('radio-url').value = '';
-  $('radio-status').textContent = 'Added to My stations.';
-  $('radio-lang').value = 'mine';
-  drawRadio();
-}
+// The radio screen (stations, drawer, level display, playing) is radio.js; its rules are radio-logic.js.
 
 // ---------------------------------------------------------------------------------------------------------------- start
 function wire() {
@@ -1391,7 +2066,7 @@ function wire() {
   $('go-qr').addEventListener('click', () => show('qr'));
   $('qr-scan').addEventListener('click', startCamera);
   $('qr-make').addEventListener('click', () => show('make'));
-  $('qr-back').addEventListener('click', () => show('home'));
+  $('qr-wallet').addEventListener('click', () => { walletFrom = 'qr'; openWallet(); });
   $('go-clip').addEventListener('click', () => show('clip'));
   $('go-files').addEventListener('click', () => show('files'));
   $('files-back').addEventListener('click', () => show('home'));
@@ -1403,14 +2078,13 @@ function wire() {
   $('scan-use').addEventListener('click', () => useLink($('scan-paste').value, 'scan-hint'));
   $('home-use').addEventListener('click', () => useLink($('home-paste').value, 'notice'));
   $('found-back').addEventListener('click', () => show('home'));
-  $('make-back').addEventListener('click', () => show('qr'));
+  walletButtons();
   $('make-go').addEventListener('click', makeCode);
   $('make-paste').addEventListener('click', async () => {
     const t = await clipboardGet();
     if (t) $('make-text').value = t;
     else $('make-status').textContent = "The phone's clipboard is empty or holds no text.";
   });
-  $('mode').addEventListener('change', () => store.set('mode', $('mode').value));
   $('go-add').addEventListener('click', () => show('add'));
   $('add-back').addEventListener('click', () => show('home'));
   $('add-save').addEventListener('click', addByAddress);
@@ -1437,44 +2111,16 @@ function wire() {
   });
   $('go-vpn').addEventListener('click', () => show('vpn'));
   $('vpn-back').addEventListener('click', () => show('home'));
-  $('vpn-keep').addEventListener('click', () => keepVpn($('vpn-text').value));
-  $('vpn-file').addEventListener('change', async () => {
-    const f = $('vpn-file').files[0];
-    if (!f) return;
-    if (f.size > 65536) return void ($('vpn-status').textContent = 'This file is too big to be a VPN profile.');
-    keepVpn(await f.text());
-  });
-  $('vpn-export').addEventListener('click', exportVpn);
-  $('vpn-remove').addEventListener('click', () => {
-    store.set('vpn', '');
-    if (shell && shell.clearHandoff) shell.clearHandoff();
-    $('vpn-status').textContent = 'Removed from this phone. A copy you imported in your VPN app stays there.';
-    drawVpn();
-  });
+  wireVpnForm();
   $('go-radio').addEventListener('click', () => show('radio'));
-  $('radio-back').addEventListener('click', () => show('home'));
-  $('radio-path').addEventListener('change', () => {
-    store.set('radiopath', $('radio-path').value);
-    $('radio-path-now').textContent = (pathFacts().radio || '') + (playing.state === 'playing' ? ' It counts from the next station you start.' : '');
-  });
-  $('vpn-paths').addEventListener('click', () => show('paths'));
+  radioWire();
+  wgWire();
   $('paths-back').addEventListener('click', () => show('vpn'));
   $('paths-again').addEventListener('click', drawPaths);
-  $('radio-stop').addEventListener('click', radioStop);
-  $('radio-add').addEventListener('click', radioAdd);
-  $('radio-lang').addEventListener('change', () => {
-    store.set('radiolang', $('radio-lang').value);
-    drawRadio();
-  });
-  if (shell && shell.radioNow) {
-    const now = shell.radioNow();
-    const cut = now.indexOf('\n');
-    if (cut > 0) playing = { state: now.slice(0, cut), name: now.slice(cut + 1) };
-  }
 }
 
 // For tests in a browser without a camera (dist/mobile/emutest.mjs): the same path a scanned frame takes.
-window.IyakkiTest = { computerSheet, forgetComputer, computers, core, scannedCode, makeCode, show, list: showList, keepVpn, readCode, scanPhoto, home: () => phome, homeDo, goBack, current: () => current };
+window.IyakkiTest = { wallet: { items: () => walItems, lock: walletLock }, vpn: { connect, vpnGranted, autoState: () => ({ autoNeed, activeHold }), holdTunnel, releaseTunnel, saveComputer, wgStatus, useModeOf, vpnState: () => vpnRule }, computerSheet, forgetComputer, computers, core, scannedCode, makeCode, show, list: showList, keepVpn, vpnProfiles: { state: () => vlist(), VP, reset: () => { vpState = null; } }, readCode, scanPhoto, home: () => phome, homeDo, goBack, current: () => current };
 
 Promise.all([loadCore(), loadStations()]).then(
   async () => {
@@ -1485,6 +2131,9 @@ Promise.all([loadCore(), loadStations()]).then(
     await loadHome().catch(() => { phome = null; });
     show('home');
     document.body.dataset.ready = '1';
+    // a computer set to "Always on" starts the app's own tunnel with the app
+    if (shell && shell.vpnStart) prepareAlways();
+    if (shell && shell.vpnStart && wgKept() && !shell.vpnProblem()) applyStep(ruleCall('started'));
   },
-  () => notice('The app could not start (its core did not load). Install it again.'),
+  () => { document.body.dataset.ready = 'failed'; notice('The app could not start (its core did not load). Install it again.'); },
 );

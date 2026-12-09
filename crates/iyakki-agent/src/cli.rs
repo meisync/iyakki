@@ -28,7 +28,7 @@ pub struct Cli {
     sandbox: Option<String>,
 }
 
-const RESTRICTED: &[&str] = &["help", "whoami", "policy", "echo", "clear", "pwd", "cd", "ls", "cat", "run", "skill", "tool", "store", "toollog", "curl", "grep", "sed", "tr", "cut", "sort", "uniq", "wc", "head", "tail", "tac", "rev", "nl", "seq", "date", "basename", "dirname", "calendar", "alarm", "clis"];
+const RESTRICTED: &[&str] = &["help", "whoami", "policy", "echo", "clear", "pwd", "cd", "ls", "cat", "rm", "rmdir", "cp", "mv", "run", "skill", "tool", "store", "toollog", "curl", "grep", "sed", "tr", "cut", "sort", "uniq", "wc", "head", "tail", "tac", "rev", "nl", "seq", "date", "basename", "dirname", "calendar", "alarm", "clis"];
 
 /// One SSH command of the terminal, owning what it needs so it can run on a thread of its own.
 pub struct SshCall {
@@ -118,6 +118,11 @@ fn split_pipes(line: &str) -> Vec<String> {
     }
     out.push(cur);
     out
+}
+/// The one path of a command line like `rm <file>`, else its usage.
+fn one_path<'a>(rest: &'a str, usage: &str) -> Result<&'a str, String> {
+    let r = rest.trim();
+    if r.is_empty() || r.split_whitespace().count() != 1 { Err(format!("usage: {usage}")) } else { Ok(r) }
 }
 const FULL_ONLY: &[&str] = &["detect", "net", "scan", "mkdir", "write", "poweroff", "reboot", "linux"];
 
@@ -508,9 +513,9 @@ impl Cli {
     fn dispatch(&mut self, cmd: &str, rest: &str) -> Result<CliOut, String> {
         Ok(match cmd {
             "help" => out(if self.policy.cli == CliLevel::Full {
-                "commands: help whoami policy echo clear pwd cd ls cat mkdir write run skill tool store toollog curl grep sed tr cut sort uniq wc head tail date calendar alarm clis linux ssh scp sftp sshtrust sshhosts sshforget detect net scan poweroff reboot"
+                "commands: help whoami policy echo clear pwd cd ls cat rm rmdir cp mv mkdir write run skill tool store toollog curl grep sed tr cut sort uniq wc head tail date calendar alarm clis linux ssh scp sftp sshtrust sshhosts sshforget detect net scan poweroff reboot"
             } else {
-                "commands: help whoami policy echo clear pwd cd ls cat run skill tool store toollog curl grep sed tr cut sort uniq wc head tail date calendar alarm clis"
+                "commands: help whoami policy echo clear pwd cd ls cat rm rmdir cp mv run skill tool store toollog curl grep sed tr cut sort uniq wc head tail date calendar alarm clis"
             }),
             "whoami" => out(&self.user),
             "echo" => out(rest),
@@ -562,6 +567,51 @@ impl Cli {
                     return Err("not a regular file under 1 MiB".into());
                 }
                 out(String::from_utf8_lossy(&std::fs::read(&p).map_err(|e| e.to_string())?).into_owned())
+            }
+            // KI-5801: the person's own files, inside the folders the account may write (the same scope check as `write` and Edit): files only for
+            // rm, empty folders only for rmdir, a copy or move never replaces a file. Nothing here reaches past the scope, so no extra card is asked.
+            "rm" => {
+                let p = self.resolve(one_path(rest, "rm <file>")?)?;
+                self.writable(&p)?;
+                let meta = std::fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
+                if meta.is_dir() {
+                    return Err("that is a folder: use rmdir for an empty folder".into());
+                }
+                std::fs::remove_file(&p).map_err(|e| e.to_string())?;
+                out("")
+            }
+            "rmdir" => {
+                let p = self.resolve(one_path(rest, "rmdir <empty folder>")?)?;
+                self.writable(&p)?;
+                if std::fs::read_dir(&p).map_err(|e| e.to_string())?.next().is_some() {
+                    return Err("the folder is not empty: remove what is in it first".into());
+                }
+                std::fs::remove_dir(&p).map_err(|e| e.to_string())?;
+                out("")
+            }
+            "cp" | "mv" => {
+                let w: Vec<&str> = rest.split_whitespace().collect();
+                let [from, to] = w.as_slice() else { return Err(format!("usage: {cmd} <from> <to>")) };
+                let src = self.resolve(from)?;
+                if cmd == "cp" { self.readable(&src)? } else { self.writable(&src)? }
+                let meta = std::fs::symlink_metadata(&src).map_err(|e| e.to_string())?;
+                if !meta.is_file() {
+                    return Err("only files are copied or moved here".into());
+                }
+                let mut dst = crate::scope::resolve_for_write(&self.cwd, to)?;
+                if dst.is_dir() {
+                    dst = dst.join(src.file_name().ok_or("no file name")?);
+                }
+                self.writable(&dst)?;
+                if dst.exists() {
+                    return Err(format!("{} exists already: remove it first", dst.display()));
+                }
+                if cmd == "cp" {
+                    std::fs::copy(&src, &dst).map_err(|e| e.to_string())?;
+                } else {
+                    std::fs::rename(&src, &dst).map_err(|e| e.to_string())?;
+                }
+                out("")
             }
             "mkdir" => {
                 let p = self.resolve(rest)?;
@@ -809,6 +859,42 @@ pub(crate) mod tests {
         assert!(c.exec("cat ../bob/secret.txt").text.contains("permission denied"));
         assert!(c.exec("cd /etc").text.contains("permission denied"));
         assert_eq!(c.exec("pwd").text, mine.display().to_string());
+    }
+
+    /// KI-5801: a person can remove, copy and move their own files from the command line, inside the folders their account may write, and nowhere else.
+    #[test]
+    fn rm_cp_mv_and_rmdir_work_on_own_files_only() {
+        let (mine, other) = sandbox_dirs();
+        let (mut c, _) = cli_with(Role::User, &mine);
+        assert!(c.exec("help").text.contains("rm") && c.exec("help").text.contains("cp") && c.exec("help").text.contains("mv") && c.exec("help").text.contains("rmdir"));
+        assert_eq!(c.exec("cp a.txt b.txt").text, "");
+        assert_eq!(c.exec("cat b.txt").text, "mine");
+        assert!(c.exec("cp a.txt b.txt").text.contains("exists"), "a copy never overwrites silently");
+        assert_eq!(c.exec("mv b.txt c.txt").text, "");
+        assert_eq!(c.exec("ls").text, "a.txt\nc.txt\nsneaky");
+        assert_eq!(c.exec("rm c.txt").text, "");
+        assert_eq!(c.exec("ls").text, "a.txt\nsneaky");
+        assert!(c.exec("rm nothing.txt").text.contains("No such file"), "{}", c.exec("rm nothing.txt").text);
+        // other people's files, and the way out through a link, are refused; the file stays
+        assert!(c.exec("rm ../bob/secret.txt").text.contains("permission denied"));
+        assert!(c.exec("rm sneaky/secret.txt").text.contains("permission denied"));
+        assert!(c.exec("cp a.txt ../bob/x.txt").text.contains("permission denied"));
+        assert!(c.exec("cp ../bob/secret.txt s.txt").text.contains("permission denied"));
+        assert!(c.exec("mv a.txt ../bob/x.txt").text.contains("permission denied"));
+        assert!(c.exec("mv ../bob/secret.txt s.txt").text.contains("permission denied"));
+        assert!(other.join("secret.txt").exists() && mine.join("a.txt").exists());
+        // folders: rm takes files only, rmdir takes an empty folder only
+        std::fs::create_dir_all(mine.join("d/e")).unwrap();
+        assert!(c.exec("rm d").text.contains("rmdir"), "rm does not take folders");
+        assert!(c.exec("rmdir d").text.contains("not empty"), "{}", c.exec("rmdir d").text);
+        assert_eq!(c.exec("rmdir d/e").text, "");
+        assert_eq!(c.exec("rmdir d").text, "");
+        assert!(!mine.join("d").exists());
+        assert!(c.exec("rm").text.contains("usage"));
+        // a read-only account may not remove anything
+        let (mut guest, _) = cli_with(Role::Guest, &mine);
+        assert!(guest.exec("rm a.txt").text.contains("disabled") || guest.exec("rm a.txt").text.contains("denied"));
+        assert!(mine.join("a.txt").exists());
     }
 
     #[test]

@@ -50,6 +50,7 @@ impl ChatBackend for AgentChat {
             on_usage: self.on_usage.clone(),
             no_tools: true,
             hands_off: None,
+            boxes: Default::default(),
             claude_folder,
         };
         let h = start(req);

@@ -177,7 +177,10 @@ fn every_endpoint_needs_a_paired_key_and_a_valid_signature_and_a_revoked_key_is_
     }
     // the certificate is pinned: a client expecting another one cannot even connect
     let other = Device { fingerprint: "00:11:22".into(), ..c.device.clone() };
-    assert!(DevClient::with_key(other, home(&f, "laptop").key().unwrap()).whoami().unwrap_err().contains("certificate changed"));
+    // (since F-NAME-04 the client names the case: a different machine at the address, or the machine set up again; both say the certificate
+    // shown was not the one paired and that it was not trusted. The refusal itself is what is protected, not one sentence.)
+    let refusal = DevClient::with_key(other, home(&f, "laptop").key().unwrap()).whoami().unwrap_err();
+    assert!(refusal.contains("not trusted") && (refusal.contains("not the one paired") || refusal.contains("certificate changed")), "{refusal}");
     // revoked
     assert!(c.list(false).is_ok());
     f.dm.revoke(&admin(), "root", "laptop").unwrap();

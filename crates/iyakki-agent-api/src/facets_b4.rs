@@ -464,4 +464,6 @@ pub trait ChatRun: Send {
     fn pause(&self);
     /// Marks the run as part of a chat.
     fn in_session(self: Box<Self>, session: &str) -> Box<dyn ChatRun>;
+    /// D-CHAT-PICK-1: marks where the chat was started (`chat`, or `ide:<workspace>`).
+    fn in_origin(self: Box<Self>, origin: &str) -> Box<dyn ChatRun>;
 }

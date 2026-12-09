@@ -366,6 +366,18 @@ impl ServicesHandle for RecordingServices {
         self.note("stock_bar_json");
         self.inner.stock_bar_json(user)
     }
+    fn stock_brief_now(&self, user: &str) -> Result<String, String> {
+        self.note("stock_brief_now");
+        self.inner.stock_brief_now(user)
+    }
+    fn stock_refresh_now(&self, user: &str, what: &str) -> Result<String, String> {
+        self.note("stock_refresh_now");
+        self.inner.stock_refresh_now(user, what)
+    }
+    fn stock_add_symbol(&self, user: &str, typed: &str) -> Result<String, String> {
+        self.note("stock_add_symbol");
+        self.inner.stock_add_symbol(user, typed)
+    }
     fn streamer(&self) -> Option<Arc<dyn iyakki_proxy::Streamer>> {
         self.note("streamer");
         self.inner.streamer()

@@ -341,7 +341,13 @@ fn connection(stream: TcpStream, peer: SocketAddr, shared: &Shared) {
     let Some(tls) = shared.tls.clone() else { return };
     let Ok(c) = rustls::ServerConnection::new(tls) else { return };
     let mut conn = Conn::Tls(Box::new(rustls::StreamOwned::new(c, stream)));
-    match read_head(&mut conn) {
+    let head_read = read_head(&mut conn);
+    // the handshake is done once the head is read: one names-only line of the negotiated group (F-PQ-04)
+    if head_read.is_ok() {
+        let Conn::Tls(t) = &conn;
+        iyakki_tlsprov::note_server(super::tls::ENDPOINT, &t.conn);
+    }
+    match head_read {
         Err(None) => return,
         Err(Some(r)) => {
             let _ = conn.write_all(&r.header("Strict-Transport-Security", "max-age=31536000").to_bytes());

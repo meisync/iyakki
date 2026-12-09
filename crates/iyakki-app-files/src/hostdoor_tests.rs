@@ -239,3 +239,144 @@ fn the_queue_draws_at_phone_window_and_desktop_size_with_every_target_big_enough
         assert!(action_of(&l, "Pause").is_some(), "{size:?}");
     }
 }
+
+// ---- F-SDK-9900 / F-SDK-9977 (tests first): the place appears at once when a folder is offered while Files is open ---------------------------------
+
+#[test]
+fn a_folder_offered_while_files_is_open_puts_this_computer_in_the_strip_at_once_and_a_quiet_session_asks_cheaply() {
+    use std::cell::{Cell, RefCell};
+    let offered: Rc<RefCell<Option<Rc<FakeHostDoor>>>> = Rc::new(RefCell::new(None));
+    let asked = Rc::new(Cell::new(0usize));
+    let (o, a) = (offered.clone(), asked.clone());
+    let watch = move || {
+        a.set(a.get() + 1);
+        o.borrow().clone().map(|d| d as Rc<dyn HostDoorPort>)
+    };
+    let mut own = MemFiles::new();
+    own.put("Documents/a.txt", "hello");
+    let app = FilesApp::new(Box::new(own), Vec::new()).with_host_door_watch(Box::new(watch));
+    let mut h = Host::new(app, Look::default(), Arrangement::single(800, 480), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    assert!(!has_control(&mut h, "This computer"), "nothing is offered yet");
+    for _ in 0..40 {
+        h.event(&UiEvent::Tick);
+    }
+    assert!(asked.get() >= 1 && asked.get() <= 8, "a quiet session looks now and then, not on every beat: {}", asked.get());
+    assert!(!has_control(&mut h, "This computer"));
+    // the connector offers a folder now
+    *offered.borrow_mut() = Some(FakeHostDoor::new(&[("a.jpg", false, 4)]));
+    for _ in 0..20 {
+        h.event(&UiEvent::Tick);
+    }
+    assert!(has_control(&mut h, "This computer"), "the place is in the strip without reopening Files");
+    let say = h.record().texts().join(" ");
+    assert!(say.contains("This computer"), "{say}");
+    let seen = asked.get();
+    for _ in 0..40 {
+        h.event(&UiEvent::Tick);
+    }
+    assert_eq!(asked.get(), seen, "once the place is there nothing asks again");
+    tap(&mut h, "This computer");
+    assert_eq!(h.app.chosen().id, DOOR_PLACE_ID);
+}
+
+// ---- F-SDK-5903 (tests first): a server of Remote files as a place, filled in on the beats ------------------------------------------------------
+
+#[test]
+fn a_server_place_says_it_is_reading_then_shows_the_folders_on_the_beats_without_blocking() {
+    use iyakki_ui_sdk::remotefiles::MemRemote;
+    use iyakki_ui_sdk::remoteplace::RemotePlace;
+    let m = MemRemote::new().with_saved();
+    m.pin(Some("SHA256:abc"));
+    let place = RemotePlace::new(Box::new(m.clone()), "nas");
+    let mut own = MemFiles::new();
+    own.put("Documents/a.txt", "hello");
+    let app = FilesApp::new(Box::new(own), vec![Box::new(place)]);
+    let mut h = Host::new(app, Look::default(), Arrangement::single(800, 480), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    assert_eq!(h.app.place_names(), ["My files", "nas"]);
+    tap(&mut h, "nas");
+    tap(&mut h, "Allow");
+    let said = h.record().texts().join(" ");
+    assert!(said.contains("Connecting to nas") && !said.contains("This folder is empty"), "the first look answers at once and says what it does: {said}");
+    h.event(&UiEvent::Tick);
+    h.event(&UiEvent::Tick);
+    h.event(&UiEvent::Tick);
+    let said = h.record().texts().join(" ");
+    assert!(said.contains("zeta.txt") && said.contains("docs"), "the folders arrive on the beats: {said}");
+    // a server that does not answer keeps saying so and shows no empty folder
+    m.hold(true);
+    h.event(&UiEvent::Key(UiKey::Char('r')));
+    for _ in 0..4 {
+        h.event(&UiEvent::Tick);
+    }
+    assert!(!h.record().texts().join(" ").contains("This folder is empty"), "a slow server is never an empty folder");
+}
+
+// ---- F-SDK-5903a (tests first): the READ side of a copy from a server place: Download asks one card, the core's queue brings the file ---------------
+
+fn server_files() -> (iyakki_ui_sdk::remotefiles::MemRemote, Host<FilesApp>) {
+    use iyakki_ui_sdk::remotefiles::MemRemote;
+    use iyakki_ui_sdk::remoteplace::RemotePlace;
+    let m = MemRemote::new().with_saved();
+    m.pin(Some("SHA256:abc"));
+    let app = FilesApp::new(Box::new(MemFiles::new()), vec![Box::new(RemotePlace::new(Box::new(m.clone()), "nas"))]);
+    let mut h = Host::new(app, Look::default(), Arrangement::single(800, 480), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    tap(&mut h, "nas");
+    tap(&mut h, "Allow");
+    for _ in 0..4 {
+        h.event(&UiEvent::Tick);
+    }
+    assert!(h.record().texts().join(" ").contains("alpha.bin"), "the folders are there");
+    (m, h)
+}
+
+fn transfer(id: u64, state: iyakki_ui_sdk::remotefiles::State, done: u64) -> iyakki_ui_sdk::remotefiles::TransferInfo {
+    iyakki_ui_sdk::remotefiles::TransferInfo { id, download: true, remote: "/alpha.bin".into(), local: "Downloads/alpha.bin".into(), done, total: 5000, state, note: String::new(), rate: 0, resumed: false }
+}
+
+#[test]
+fn download_on_a_server_place_asks_a_card_naming_host_file_and_size_queues_nothing_before_yes_and_shows_the_end() {
+    use iyakki_ui_sdk::remotefiles::State;
+    let (m, mut h) = server_files();
+    h.event(&UiEvent::Key(UiKey::Down));
+    assert!(has_control(&mut h, "Download"), "a server place downloads without a local sink of the window");
+    tap(&mut h, "Download");
+    let card = h.app.pending_text().expect("a card");
+    assert!(card.contains("alpha.bin") && card.contains("nas.lan") && card.contains("4 KB"), "{card}");
+    tap(&mut h, "No");
+    assert!(m.started().is_empty(), "a no queues nothing");
+    assert!(h.app.note().is_some_and(|(t, ok)| *ok && t.contains("you said no")), "{:?}", h.app.note());
+    tap(&mut h, "Download");
+    tap(&mut h, "Yes");
+    assert_eq!(m.started().len(), 1);
+    assert_eq!(m.started()[0].remote, "/alpha.bin");
+    m.set_transfers(vec![transfer(1, State::Running, 1000)]);
+    h.event(&UiEvent::Tick);
+    assert!(h.record().texts().iter().any(|t| t.contains("Downloading")), "a progress bar is drawn");
+    assert!(h.app.run_tool("files_download_status", "{}").unwrap().contains("alpha.bin"), "{}", h.app.run_tool("files_download_status", "{}").unwrap());
+    m.set_transfers(vec![transfer(1, State::Done, 5000)]);
+    h.event(&UiEvent::Tick);
+    assert!(h.app.note().is_some_and(|(t, ok)| *ok && t.contains("Downloaded alpha.bin") && t.contains("Downloads/alpha.bin")), "{:?}", h.app.note());
+    assert!(h.app.run_tool("files_download_status", "{}").unwrap().contains("No download"), "the end clears the job");
+}
+
+#[test]
+fn a_failed_fetch_is_said_in_the_cores_words_a_folder_is_refused_and_the_chat_tool_asks_and_queues_the_same_way() {
+    use iyakki_ui_sdk::remotefiles::State;
+    let (m, mut h) = server_files();
+    // the cursor is on the folder `docs`: it is not a file
+    tap(&mut h, "Download");
+    assert!(h.app.note().is_some_and(|(t, ok)| !*ok && t.contains("folder")), "{:?}", h.app.note());
+    assert!(m.started().is_empty());
+    let spec = h.app.tool_specs().into_iter().find(|t| t.name == "files_download").expect("the tool");
+    assert!(spec.ask && spec.description.contains("server"), "{}", spec.description);
+    let said = h.app.run_tool("files_download", r#"{"place":"remote:nas","path":"alpha.bin"}"#).unwrap();
+    assert!(said.contains("alpha.bin") && said.contains("transfer queue"), "{said}");
+    assert_eq!(m.started().len(), 1);
+    let mut bad = transfer(1, State::Failed, 100);
+    bad.note = "The disk is full.".into();
+    m.set_transfers(vec![bad]);
+    h.event(&UiEvent::Tick);
+    assert!(h.app.note().is_some_and(|(t, ok)| !*ok && t.contains("The disk is full.")), "{:?}", h.app.note());
+    assert!(h.app.run_tool("files_download", r#"{"place":"remote:nas","path":"nope.bin"}"#).is_err());
+    assert_eq!(m.started().len(), 1, "a refusal queues nothing");
+}

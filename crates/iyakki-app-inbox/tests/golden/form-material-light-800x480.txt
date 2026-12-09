@@ -56,6 +56,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 600 button Behind%20the%20dialog
 shadow 120 45.5 560 389 16 6 0000005a
 rrect 120 45.5 560 389 28 ece6f0ff
+outline 120 45.5 560 389 16 0.5 cac4d0ff
 text 132 57.5 20 1d1b20ff bold New%20task
 clip 132 90.5 536 299
 text 132 90.5 13 1d1b20ff bold Title

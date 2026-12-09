@@ -236,3 +236,153 @@ keyless id prefix.
 ```rust
 pub fn keyless_models_contract<P: crate::assistant::AssistantPort>(p: &mut P)
 ```
+
+## `testkit`  (`crates/iyakki-ui-sdk/src/testkit.rs`)
+
+The STEP-FILE runner (F-SDK-9999k): test an SDK app with no Rust per app. A step file is JSON, `{"name": "...", "steps": [ ... ]}` or the bare array;
+each step is an object with one key, the step, and its argument as the value:
+
+| step | argument | does |
+|---|---|---|
+| `tap` | control name | a real tap (down and up through the gesture recogniser) on the centre of the named control |
+| `type` | text | `UiEvent::Text` to the focused field |
+| `key` | `enter`, `esc`, `down`, `f5`, `a`, `ctrl+c` ... | one key through `Host::key` |
+| `wait` | milliseconds | move the clock on, with heartbeats every 50 ms |
+| `resize` | `[w, h]` | the pane size |
+| `text-scale` | number | the person's text size factor (1 to 3) |
+| `expect-text` / `expect-no-text` | text | some drawn text contains it / none does |
+| `expect-control` | control name | a named control is on the screen |
+| `expect-region` | `[name, x, y, w, h]` | the named control lies inside that rectangle |
+| `screenshot` | `file.png` | the frame drawn by the reference renderer, written through the output |
+| `dump-tree` | `file.json` | size, focus, drawn texts and every named control with role and rectangle |
+| `golden` | name | compare the same dump with `golden/NAME.json`; a missing one is written; `IYAKKI_GOLDEN_WRITE=1` updates |
+
+[`run_steps`] drives a [`Host`] through the steps and returns a [`Report`]: every step PASS or FAIL in a short numbered list
+(`Report::render`), `passed()` false after one failure. Files (screenshots, dumps, goldens) go through a [`StepOut`]: [`MemOut`] keeps
+them in memory, a test keeps its own small folder writer (the SDK has no disk access: see the Step files section of docs/sdk/testing.md). A test calls [`assert_steps`], which panics with the list.
+The device and the emulator run of the same file are not here (F-SDK-9999n).
+
+### trait `StepOut`
+
+Where the files of a run go (screenshots, tree dumps, goldens) and where the goldens are read from.
+
+```rust
+pub trait StepOut
+```
+
+Methods:
+
+- `fn put(&mut self, name: &str, bytes: &[u8]) -> Result<(), String>`
+- `fn get(&self, name: &str) -> Option<Vec<u8>>`
+- `fn wants_update(&self) -> bool`: Whether a golden that differs is replaced instead of failing (`IYAKKI_GOLDEN_WRITE=1` for a folder).
+
+### struct `MemOut`
+
+Files in memory, for a test of the runner or of a step file that needs no disk.
+
+```rust
+pub struct MemOut
+```
+
+Public fields:
+
+- `pub files: BTreeMap<String, Vec<u8>>`
+- `pub update_golden: bool`
+
+### struct `StepResult`
+
+One step and what came of it.
+
+```rust
+pub struct StepResult
+```
+
+Public fields:
+
+- `pub step: String`
+- `pub ok: bool`
+- `pub note: String`: Why it failed, or a note (`written`, `updated`) on a pass; empty otherwise.
+
+### struct `Report`
+
+```rust
+pub struct Report
+```
+
+Public fields:
+
+- `pub name: String`
+- `pub results: Vec<StepResult>`
+
+Methods:
+
+- `pub fn passed(&self) -> bool`
+- `pub fn render(&self) -> String`: The short numbered list: `N. PASS step`, `N. FAIL step` with a `why:` line, and a last line with the count.
+
+### fn `assert_steps`
+
+Run a step file against a host and panic with the numbered list when a step fails (for a test).
+
+```rust
+pub fn assert_steps<A: UiApp>(h: &mut Host<A>, steps: &str, out: &mut dyn StepOut)
+```
+
+### fn `run_steps`
+
+Run every step, in order, even after a failure (a later step may still say something useful), and report them all.
+
+```rust
+pub fn run_steps<A: UiApp>(h: &mut Host<A>, steps: &str, out: &mut dyn StepOut) -> Report
+```
+
+## `testkit_device`  (`crates/iyakki-ui-sdk/src/testkit_device.rs`)
+
+The step file run against a DEVICE (F-SDK-9999n): the JSON file of [`crate::testkit`], with a [`StepDevice`] in place of a `Host`.
+The SDK has no network or disk of its own, so the device is a trait: the `iyakki dev steps FILE` command (in the agent) implements it over
+the paired-device calls (`dev state`, `dev input`, `dev screenshot`), a test implements it with a fake.
+
+What a device can do of the steps: `tap` (the button by its name, as `dev input click`), `type`, `key`, `wait`, `expect-text`,
+`expect-no-text`, `expect-control`, `screenshot`, `dump-tree` (the device's own state JSON). `resize`, `text-scale`, `touch` and `golden` belong
+to the headless host and FAIL here by name, so a file never passes by skipping them. The device hides the text of secret fields, chat,
+inbox, terminal, browser and editors: an `expect-text` there fails and says so.
+
+### struct `DeviceScreen`
+
+What the device shows now.
+
+```rust
+pub struct DeviceScreen
+```
+
+Public fields:
+
+- `pub app: String`
+- `pub texts: Vec<String>`
+- `pub buttons: Vec<String>`
+- `pub text_hidden: bool`: The device gave no text for this screen (secret field, chat, terminal...).
+- `pub json: String`: The device's state as JSON, written by `dump-tree`.
+
+### trait `StepDevice`
+
+A device that can be driven. Every call goes through the device's own scopes and approvals; a refusal is an `Err` with its words.
+
+```rust
+pub trait StepDevice
+```
+
+Methods:
+
+- `fn screen(&mut self) -> Result<DeviceScreen, String>`
+- `fn click(&mut self, label: &str) -> Result<(), String>`
+- `fn text(&mut self, text: &str) -> Result<(), String>`
+- `fn key(&mut self, name: &str) -> Result<(), String>`
+- `fn wait(&mut self, ms: u64)`
+- `fn screenshot(&mut self) -> Result<Vec<u8>, String>`
+
+### fn `run_device_steps`
+
+Run every step against the device, in order, even after a failure, and report them all.
+
+```rust
+pub fn run_device_steps(d: &mut dyn StepDevice, steps: &str, out: &mut dyn StepOut) -> Report
+```

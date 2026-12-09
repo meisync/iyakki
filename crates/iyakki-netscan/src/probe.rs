@@ -225,14 +225,32 @@ impl Http {
     }
 }
 
+/// The endpoint name of the network scanner in the post-quantum status (iyakki-tlsprov).
+pub const PQ_ENDPOINT: &str = "netscan";
+
+/// The scanner's TLS settings: no certificate check (see [`http_get`]) and the shared provider, so the hybrid X25519MLKEM768 is offered first unless the
+/// person switched the offer off. Some old devices (printers, cameras) cannot read the larger hello: [`http_get`] then asks once more without the hybrid.
+fn scan_tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder().disable_verification(true).unversioned_rustls_crypto_provider(iyakki_tlsprov::provider_for(PQ_ENDPOINT)).build()
+}
+
 /// One GET, no redirects, certificates not checked (home equipment is full of self-signed ones; nothing secret is sent).
 pub fn http_get(url: &str, timeout: Duration) -> Option<Http> {
+    let first = get_with(url, timeout, scan_tls_config());
+    // a device that cannot read the larger hello answers nothing: ask once more without the hybrid (offered, never required)
+    if first.is_none() && url.starts_with("https:") && iyakki_tlsprov::hybrid_on(PQ_ENDPOINT) {
+        return get_with(url, timeout, ureq::tls::TlsConfig::builder().disable_verification(true).unversioned_rustls_crypto_provider(iyakki_tlsprov::classical_provider()).build());
+    }
+    first
+}
+
+fn get_with(url: &str, timeout: Duration, tls: ureq::tls::TlsConfig) -> Option<Http> {
     let agent = ureq::Agent::config_builder()
         .max_redirects(0)
         .http_status_as_error(false)
         .timeout_global(Some(timeout))
         .timeout_connect(Some(timeout))
-        .tls_config(ureq::tls::TlsConfig::builder().disable_verification(true).build())
+        .tls_config(tls)
         .user_agent("iyakki-scan/0.1")
         .build()
         .new_agent();

@@ -28,6 +28,10 @@ pub use crate::extagentcfg::AgentsCfg;
 impl AgentsCfg {
     /// Build the agent for an id (`claude-code`, `copilot`, `custom:<id>`).
     pub fn agent(&self, id: &str) -> Option<Box<dyn ExternalAgent>> {
+        // F-SDK-9955a: an account id (`claude-code@work`) builds the agent of its kind; the run resolves the account's home and login
+        if let Some((kind, _)) = agentaccounts::parse_id(id).filter(|(_, l)| l != agentaccounts::DEFAULT) {
+            return self.agent(&kind);
+        }
         match id {
             CLAUDE_CODE => Some(Box::new(claude_code::ClaudeCode::new(self.with_bin(&self.claude, "claude")))),
             COPILOT => Some(Box::new(copilot::Copilot::new(self.with_bin(&self.copilot, "copilot")))),

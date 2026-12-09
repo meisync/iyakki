@@ -51,6 +51,8 @@ pub enum RecOut {
 }
 
 pub struct RecPage {
+    /// The host clock of the last frame (set by the app before `draw`), for the dialogs' transition.
+    pub now_ms: u64,
     list: Vec<Recording>,
     sel: usize,
     recording: bool,
@@ -80,7 +82,7 @@ pub fn tool_specs() -> Vec<ToolSpec> {
 
 impl RecPage {
     pub fn open(port: &mut dyn RecorderPort) -> RecPage {
-        RecPage { list: port.recordings(), sel: 0, recording: port.recording(), secs: 0, level: 0.0, peak: 0.0, playing: port.playing(), msg: None, modal: Modal::None, scroll: ScrollArea::new(A_R_SCROLL) }
+        RecPage { now_ms: 0, list: port.recordings(), sel: 0, recording: port.recording(), secs: 0, level: 0.0, peak: 0.0, playing: port.playing(), msg: None, modal: Modal::None, scroll: ScrollArea::new(A_R_SCROLL) }
     }
 
     pub fn is_recording(&self) -> bool {
@@ -419,8 +421,14 @@ impl RecPage {
         });
         self.scroll = scroll;
         match &self.modal {
-            Modal::Delete(d, _) => d.draw(c, th, m, area),
-            Modal::Rename(f, _) => f.draw(c, th, m, area),
+            Modal::Delete(d, _) => {
+                d.run(self.now_ms);
+                d.draw(c, th, m, area)
+            }
+            Modal::Rename(f, _) => {
+                f.run(self.now_ms);
+                f.draw(c, th, m, area)
+            }
             Modal::None => {}
         }
     }

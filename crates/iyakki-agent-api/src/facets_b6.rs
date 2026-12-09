@@ -204,6 +204,8 @@ pub trait RemoteKit: iyakki_tile_api::remote::RemoteSource + Send + Sync {
     fn wrap_tools(&self, inner: Arc<dyn Tools>) -> Arc<dyn Tools> {
         inner
     }
+    /// One line for the core's activity log (the approval of a bulk copy and its result; D-BULKCOPY-1). The fake keeps no log.
+    fn audit(&self, _action: &str, _subject: &str) {}
 }
 
 /// The fake: nothing is connected.

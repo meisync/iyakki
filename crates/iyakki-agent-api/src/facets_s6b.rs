@@ -570,6 +570,38 @@ pub trait ExtLoginFacet: Send + Sync {
     fn revoke_run_root(&self) -> PathBuf {
         PathBuf::from("/run/iyakki/agent-logins")
     }
+    /// F-SDK-9955a (additive): the accounts of one agent kind (`claude-code` or `copilot`) of the signed-in person, the default account first. The core keeps the list in the person's vault; a facet that does not
+    /// serve accounts answers [`UNAVAILABLE_S6B`].
+    fn accounts(&self, _kind: &str) -> Result<Vec<iyakki_extagentx::agentaccounts::Account>, String> {
+        Err(UNAVAILABLE_S6B.into())
+    }
+    /// F-SDK-9955a: add an empty account (the login comes next through the sign-in). The label is checked by the core.
+    fn add_account(&self, _kind: &str, _label: &str) -> Result<iyakki_extagentx::agentaccounts::Account, String> {
+        Err(UNAVAILABLE_S6B.into())
+    }
+    /// F-SDK-9955a: remove an account and delete its login from the person's vault (never `default`); the answer is the words the person is told.
+    fn remove_account(&self, _kind: &str, _label: &str) -> Result<String, String> {
+        Err(UNAVAILABLE_S6B.into())
+    }
+    /// F-SDK-9955a: the id of the account new chats use when none is named (`claude-code`, `claude-code@work`).
+    fn default_account(&self) -> Result<String, String> {
+        Err(UNAVAILABLE_S6B.into())
+    }
+    fn set_default_account(&self, _id: &str) -> Result<(), String> {
+        Err(UNAVAILABLE_S6B.into())
+    }
+    /// F-SDK-9955a: the run and sign-in folder of one account: the person's own folder for `default`, `.iyakki/agents/<kind>/<label>` under it for another.
+    fn account_home(&self, user: &str, data: &Path, kind: &str, label: &str) -> PathBuf {
+        iyakki_extagentx::agentaccounts::account_home(&self.login_home(user, data), kind, label)
+    }
+    /// F-SDK-9955a: start the sign-in of one account (the home is the account's). The default account is the plain [`ExtLoginFacet::start_named`]; the in-process default answers [`UNAVAILABLE_S6B`] for another.
+    fn start_account_named(&self, agent: &str, label: &str, method: iyakki_extagentx::login::Method, spec: &iyakki_extagentx::login::Spec) -> Result<Arc<dyn LoginHandle>, String> {
+        if label == iyakki_extagentx::agentaccounts::DEFAULT {
+            self.start_named(agent, method, spec)
+        } else {
+            Err(UNAVAILABLE_S6B.into())
+        }
+    }
     /// Open the phone relay's page for one sign-in; the token to put in its address.
     fn relay_open(&self, _label: &str) -> String {
         String::new()

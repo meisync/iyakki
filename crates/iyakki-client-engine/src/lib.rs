@@ -44,6 +44,9 @@ pub const RESUME_JS: &str = include_str!("../js/resume.js");
 /// The Mobile view of the page (F-MOB-49): SDK apps that run on the client as a module the machine serves, asking the machine through port calls.
 pub const MOBILEVIEW_JS: &str = include_str!("../js/mobileview.js");
 #[cfg(not(target_arch = "wasm32"))]
+/// The phone's background watcher (F-MOB-122): the page the app's notification service keeps open, hidden, for a computer the person asked to watch.
+pub const WATCH_JS: &str = include_str!("../js/watch.js");
+#[cfg(not(target_arch = "wasm32"))]
 /// The Mobile view's apps as a module (`dist/mobile/build-apps.sh`, built from `crates/iyakki-mobile-apps`), committed like the engine's own.
 pub const MOBILE_APPS_WASM: &[u8] = include_bytes!("../assets/iyakki-mobile-apps.wasm");
 #[cfg(not(target_arch = "wasm32"))]

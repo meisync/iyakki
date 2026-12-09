@@ -23,9 +23,11 @@ pub struct AgentCore {
     app_actions: crate::appactions_real::AgentActions,
     /// Opening an address an app shows (F-SDK-3904): a card per use, the checked address back once.
     open_address: crate::openaddr_real::AgentOpenAddress,
+    /// The post-quantum key exchange status and switch (F-PQ-03); the switch is refused until `with_pq` gives it the accounts' policies.
+    pq: crate::pq_real::AgentPq,
     cloud_drive: crate::gdrive_door::AgentCloudDrive,
     /// F-SDK-9900: the door to the computer of a connected window (one offered folder, the copy queue).
-    host_door: Arc<iyakki_core_api::hostdoor_engine::HostDoor>,
+    pub(crate) host_door: Arc<iyakki_core_api::hostdoor_engine::HostDoor>,
     /// The media player an app embeds (the shell gives it the audit log through `with_media`).
     media: Option<Arc<crate::embedmedia::AgentMedia>>,
     embedded: Arc<crate::embedbrowser::Embedded>,
@@ -75,7 +77,7 @@ impl AgentCore {
         // the sources look on a clock of the core's own, so what happens while an app is closed waits for it
         let events = Arc::new(crate::appevent_sources::SourcedEvents::new(services.app_events.clone(), crate::appevent_sources::real_inputs(&services)));
         crate::appevent_sources::SourcedEvents::spawn_ticker(&events);
-        AgentCore { app_actions: crate::appactions_real::AgentActions::new(services.clone()), open_address: crate::openaddr_real::AgentOpenAddress::new(services.clone()), cloud_drive: crate::gdrive_door::AgentCloudDrive::new(services.clone()), host_door: crate::hostdoor_real::new_door(&services), app_events: events, cameras: None, media: None, embedded: crate::embedbrowser::for_dir(services.dir()), assistant: None, ui_state: iyakki_core_local::uistate::LocalUiState::new(services.dir()), settings, vault: crate::contract_local::CoreVault::new(services.clone()), terminals: crate::terminalfacet::Terminals::shared(services.clone()), file_book: Default::default(), pick_book: Default::default(), shares: crate::foldershare::folder_shares_for(&services), app_files: crate::appfiles_real::AppFilesBook::new(services.clone()), host_jobs: Default::default(), services }
+        AgentCore { app_actions: crate::appactions_real::AgentActions::new(services.clone()), open_address: crate::openaddr_real::AgentOpenAddress::new(services.clone()), pq: crate::pq_real::AgentPq::new(None, Arc::new(NoAudit)), cloud_drive: crate::gdrive_door::AgentCloudDrive::new(services.clone()), host_door: crate::hostdoor_real::new_door(&services), app_events: events, cameras: None, media: None, embedded: crate::embedbrowser::for_dir(services.dir()), assistant: None, ui_state: iyakki_core_local::uistate::LocalUiState::new(services.dir()), settings, vault: crate::contract_local::CoreVault::new(services.clone()), terminals: crate::terminalfacet::Terminals::shared(services.clone()), file_book: Default::default(), pick_book: Default::default(), shares: crate::foldershare::folder_shares_for(&services), app_files: crate::appfiles_real::AppFilesBook::new(services.clone()), host_jobs: Default::default(), services }
     }
 
     /// The core's app events as one shared handle (the web service gives them to WASM tiles, F-SDK-202).
@@ -141,10 +143,26 @@ impl AgentCore {
         self.host_door.offer(user, computer, folder, handle, conn)
     }
 
+    /// The post-quantum switch with the accounts' policies (who is an administrator) and the audit log; accepted connections then write their
+    /// `tls.group` lines (F-PQ-03, F-PQ-04).
+    pub fn with_pq(mut self, policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync>, audit: Arc<dyn iyakki_core_api::AuditSink>) -> AgentCore {
+        let audit_for_bt = audit.clone();
+        self.pq = crate::pq_real::AgentPq::new(Some(policy_of), audit);
+        self.pq.install_audit_sink();
+        iyakki_core_local::install_bt_recover_audit(audit_for_bt);
+        self
+    }
+
     pub fn with_policies(self, p: Arc<dyn iyakki_core_api::PolicySource>) -> AgentCore {
         self.terminals.set_policies(p);
         self
     }
+}
+
+/// The audit of a core nobody gave one: lines go nowhere (the switch is refused anyway without policies).
+struct NoAudit;
+impl iyakki_core_api::AuditSink for NoAudit {
+    fn record(&self, _: &str, _: &str, _: &str) {}
 }
 
 fn kind(k: SoundKind) -> SourceKind {
@@ -321,6 +339,12 @@ impl AppStatuses for AgentCore {
                 v.push((tile, AppStatus { kind: StatusKind::Running, line, count: badge.unwrap_or(0) as usize, needs: None }));
             }
         }
+        // F-IDE-136: the agent runs that wait for the person, on the AI IDE's tile
+        if let Some(st) = crate::work_inbox_status::ide_status(sv.dir(), user) {
+            if !v.iter().any(|(id, _)| id == PApp::Ide.id()) {
+                v.push((PApp::Ide.id().into(), st));
+            }
+        }
         let running = sv.jobs.running_count(user);
         if running > 0 {
             v.push((PApp::Runs.id().into(), AppStatus { kind: StatusKind::Running, line: plural(running, "job running", "jobs running"), count: 0, needs: None }));
@@ -408,6 +432,9 @@ impl AppData for AgentCore {
 }
 
 impl Desktop for AgentCore {
+    fn screen_size(&self) -> Option<(u32, u32)> {
+        self.ui_state.screen_size()
+    }
     fn dock(&self, user: &str) -> Option<Vec<String>> {
         self.ui_state.dock(user)
     }
@@ -987,6 +1014,9 @@ impl Core for AgentCore {
     }
     fn open_address(&self) -> &dyn iyakki_core_api::OpenAddress {
         &self.open_address
+    }
+    fn pq_security(&self) -> &dyn iyakki_core_api::PqSecurity {
+        &self.pq
     }
     fn app_events(&self) -> &dyn iyakki_core_api::AppEvents {
         &*self.app_events

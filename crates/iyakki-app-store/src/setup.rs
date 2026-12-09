@@ -89,6 +89,15 @@ impl StoreApp {
         self.setup.is_some()
     }
 
+    /// Whether `id` is the word of a Setup card (the engine's own name for a Quick install item), read from the page as it stands now.
+    pub(crate) fn is_setup_card(&mut self, id: &str) -> bool {
+        if id.is_empty() || id.contains(':') {
+            return false;
+        }
+        let Some(port) = self.setup.as_mut() else { return false };
+        port.page().sections.iter().any(|s| s.cards.iter().any(|c| c.id.eq_ignore_ascii_case(id)))
+    }
+
     pub fn setup_tab(&self) -> SetupTab {
         self.setup_tab
     }

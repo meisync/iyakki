@@ -181,3 +181,35 @@ impl Door {
         }
     }
 }
+
+/// The longest request line the door reads (a 128 MiB file written as base64 text, with room for the rest of the line).
+pub const MAX_REQUEST_LINE: usize = 180 * 1024 * 1024;
+
+/// Answer the core's requests on one stream: one JSON line in (`{"handle":..,"op":..,..}`), one JSON line out, until the stream ends (the person closed the page, the link dropped) or a line
+/// cannot be written back. Every request is answered by [`Door::handle`] with the handle it carries, so a let-go folder or a stranger's handle touches nothing. A line that is not a request is
+/// answered with a sentence, an empty line is skipped. Nothing is read on the disk without a request line. Returns how many requests were answered.
+pub fn serve_lines<R: std::io::BufRead, W: std::io::Write>(door: &Door, mut reader: R, mut writer: W) -> Result<usize, String> {
+    use std::io::{BufRead, Read};
+    let mut answered = 0;
+    loop {
+        let mut buf = Vec::new();
+        let n = (&mut reader).take(MAX_REQUEST_LINE as u64 + 1).read_until(b'\n', &mut buf).map_err(|e| format!("the request could not be read: {e}"))?;
+        if n == 0 {
+            return Ok(answered);
+        }
+        if buf.len() > MAX_REQUEST_LINE {
+            return Err("a request line is too long: the link is closed.".into());
+        }
+        let line = String::from_utf8_lossy(&buf);
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let reply = match serde_json::from_str::<Value>(line) {
+            Ok(req) if req.is_object() => door.handle(req.get("handle").and_then(Value::as_str).unwrap_or(""), &req),
+            _ => fail("That was not a request."),
+        };
+        writer.write_all(reply.to_string().as_bytes()).and_then(|()| writer.write_all(b"\n")).and_then(|()| writer.flush()).map_err(|e| format!("the answer could not be sent: {e}"))?;
+        answered += 1;
+    }
+}

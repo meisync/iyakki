@@ -20,7 +20,7 @@ SIZES = {  # name: (requests cpu, limits cpu, jobs, claim size)
 # fill the disk that also holds the person's data): refuse to start when the machine has less than FREE_MIN_GB free, and remove the `target` folder
 # before a run when it is above TARGET_CAP_GB. Artifacts are kept small: no debug information and no incremental folders in these Jobs.
 FREE_MIN_GB = {"lenovo-ssd": 100, "lenovo2": 60, "macmini-disk": 40, "hp-test": 150}
-TARGET_CAP_GB = {"lenovo-ssd": 60, "lenovo2": 40, "macmini-disk": 12, "hp-test": 80}
+TARGET_CAP_GB = {"lenovo-ssd": 60, "lenovo2": 40, "macmini-disk": 6, "hp-test": 80}
 IMAGE = "rust:1.99"
 # The claim. On a machine with the compressed build volume (the core's `build_volume_make`, F-SDK-7413) the dev cluster's local-path storage points at it, and a
 # claim made AFTER that lands on it; the old claim `build` stays where it was made. So: the claim is `build-z` when the machine reports the volume mounted

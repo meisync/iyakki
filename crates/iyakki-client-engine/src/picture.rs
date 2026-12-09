@@ -19,6 +19,8 @@ pub const T_RAW: u8 = 1;
 pub const T_PALETTE: u8 = 2;
 pub const T_PNG: u8 = 3;
 pub const T_YC: u8 = 4;
+/// `picture.copy`: copy a rectangle of the picture already held (source x, y follow as two u16).
+pub const T_COPY: u8 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameHeader {
@@ -57,13 +59,46 @@ pub struct Canvas {
     pub w: usize,
     pub h: usize,
     pub rgba: Vec<u8>,
+    /// What changed since the host last took it: `(x, y, w, h)` in this picture's pixels, the union of the tiles drawn (the whole picture
+    /// after a size change). The host draws only this rectangle (`take_damage`).
+    pub damage: Option<(usize, usize, usize, usize)>,
 }
 
 impl Canvas {
+    /// The picture takes the size `w` by `h`. A picture that changes size (the machine halved it for a slow line, or sized its screen to a
+    /// new window) is NOT cleared: what the person sees is stretched to the new size (nearest pixel) and stays until the tiles of the new
+    /// size replace it. Clearing it showed the phone a black screen filling in tile by tile on a slow line (KI-5480).
     fn ensure(&mut self, w: usize, h: usize) {
-        if (self.w, self.h) != (w, h) {
-            *self = Canvas { w, h, rgba: vec![0; w * h * 4] };
+        if (self.w, self.h) == (w, h) {
+            return;
         }
+        let mut rgba = vec![0u8; w * h * 4];
+        if self.w > 0 && self.h > 0 && self.rgba.len() == self.w * self.h * 4 {
+            for y in 0..h {
+                let sy = (y * self.h / h).min(self.h - 1);
+                for x in 0..w {
+                    let sx = (x * self.w / w).min(self.w - 1);
+                    let (s, d) = ((sy * self.w + sx) * 4, (y * w + x) * 4);
+                    rgba[d..d + 4].copy_from_slice(&self.rgba[s..s + 4]);
+                }
+            }
+        }
+        *self = Canvas { w, h, rgba, damage: Some((0, 0, w, h)) };
+    }
+
+    /// The rectangle that changed since the last call (and forget it).
+    pub fn take_damage(&mut self) -> Option<(usize, usize, usize, usize)> {
+        self.damage.take()
+    }
+
+    fn add_damage(&mut self, x: usize, y: usize, w: usize, h: usize) {
+        self.damage = Some(match self.damage {
+            None => (x, y, w, h),
+            Some((a, b, c, d)) => {
+                let (x0, y0, x1, y1) = (a.min(x), b.min(y), (a + c).max(x + w), (b + d).max(y + h));
+                (x0, y0, x1 - x0, y1 - y0)
+            }
+        });
     }
 }
 
@@ -193,6 +228,20 @@ pub fn decode_frame(msg: &[u8], canvas: &mut Canvas) -> Result<FrameHeader, Deco
         if w == 0 || h == 0 || x + w > sw || y + h > sh {
             return Err(DecodeError::Tile("outside the picture"));
         }
+        if ty == T_COPY {
+            let src = r.take(4)?;
+            let (sx, sy) = (u16::from_le_bytes([src[0], src[1]]) as usize, u16::from_le_bytes([src[2], src[3]]) as usize);
+            if sx + w > sw || sy + h > sh {
+                return Err(DecodeError::Tile("copy from outside the picture"));
+            }
+            let rows: Vec<usize> = if sy > y { (0..h).collect() } else { (0..h).rev().collect() };
+            for row in rows {
+                let (s, d) = (((sy + row) * sw + sx) * 4, ((y + row) * sw + x) * 4);
+                canvas.rgba.copy_within(s..s + w * 4, d);
+            }
+            canvas.add_damage(x, y, w, h);
+            continue;
+        }
         let rgb = decode_tile(&mut r, ty, w, h)?;
         for row in 0..h {
             for col in 0..w {
@@ -201,6 +250,7 @@ pub fn decode_frame(msg: &[u8], canvas: &mut Canvas) -> Result<FrameHeader, Deco
                 canvas.rgba[d..d + 4].copy_from_slice(&[rgb[s], rgb[s + 1], rgb[s + 2], 255]);
             }
         }
+        canvas.add_damage(x, y, w, h);
     }
     if r.1 != body.len() {
         return Err(DecodeError::Body);

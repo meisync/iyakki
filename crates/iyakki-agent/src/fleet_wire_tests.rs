@@ -121,3 +121,20 @@ fn a_cluster_that_appears_after_boot_gets_the_job_runner_once_and_none_changes_n
     assert!(!install_runner_late(&h, Some((Arc::new(NoCluster) as Arc<dyn KubeAccess>, "dev-box".to_string())), o, g, i), "a runner that is there is not replaced");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// F-FLEET-47: the runner that is installed delivers a job's source over the channel, and says so in words when the person set nothing
+#[test]
+fn the_installed_runner_refuses_a_job_with_a_source_digest_while_the_image_and_address_are_not_set() {
+    use crate::fleet_job::{JobRunner, JobSpec};
+    let dir = crate::testdir::outside_project("fleetwire", "srcrunner");
+    let h = Hub::open(&dir).unwrap();
+    wire(&h, parts(true, Arc::new(AtomicI64::new(0)), "UTC0"));
+    assert!(h.job_runner_installed());
+    let runner = h.work_job_runner().expect("installed");
+    let spec = JobSpec { id: "b".repeat(32), title: "t".into(), kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into()], cpu_m: 1000, mem_mb: 512, gpu: false, timeout_s: 60, source: "c".repeat(40), source_sha256: "d".repeat(64) };
+    let e = runner.start(&spec, "x").unwrap_err();
+    assert!(e.contains("not set"), "{e}");
+    h.work_source_set("alpine/git:2.45", "10.0.0.5").unwrap();
+    let e = runner.start(&spec, "x").unwrap_err();
+    assert!(e.contains("no lease"), "set: the runner goes on to ask for the source with the job's lease, and there is none here: {e}");
+}

@@ -41,6 +41,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 260 button Behind%20the%20dialog
 rrect 8 313 344 114 10 0c0e13ff
+outline 8 313 344 114 10 1 3a3f4eff
 text 20 325 20 eaedf4ff bold Go%20back%20to
 clip 20 358 320 24
 rrect 20 358 320 24 6 2e3446ff

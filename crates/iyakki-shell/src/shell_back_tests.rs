@@ -76,9 +76,41 @@ fn back_and_home_ask_before_dropping_unsaved_text_in_edit() {
     assert_eq!(sh.screen_name(), "launcher", "a second press while the card is open leaves");
 }
 
-/// The tiles that keep Esc for something inside them on their first screen (Esc closes a panel, a field or a mode first); the header's
-/// Back is the way out of these. Every other tile leaves on Esc. The list is in docs/development/BACK-CLOSE-AUDIT.md.
-const ESC_STAYS: [&str; 5] = ["AI IDE", "TALES", "VOICE", "LAB", "DEV TOOLS"];
+
+// F-SHELL-67 (test first): the tooltip of the Back button names the shortcut, and says so when the tile keeps Esc for itself.
+#[test]
+fn the_back_tooltip_names_esc_or_says_the_tile_keeps_it_and_hovering_draws_it_under_the_button() {
+    for (_, label) in tiles_for_test() {
+        let tip = back_tip_lines(label);
+        assert!(tip[0].0.contains("Back"), "{label}: {tip:?}");
+        let text: String = tip.iter().map(|l| l.0.as_str()).collect::<Vec<_>>().join(" ");
+        assert!(text.contains("Esc"), "{label}: the shortcut is named: {text}");
+        assert_eq!(text.contains("keeps Esc"), ESC_STAYS.contains(&label), "{label}: only the five that keep Esc say so: {text}");
+    }
+    let (mut sh, _) = shell_with_users("back-tip");
+    login(&mut sh, "root", "rootpass12");
+    sh.open(PApp::Edit);
+    let mut g = Gfx::new(1280, 720);
+    sh.render(&mut g);
+    let br = back_rect(1280, scale_for(1280, 720));
+    let under = |g: &Gfx| -> Vec<u8> {
+        let (x0, y0) = (br.x as u32, (br.y + br.h + 8.0) as u32);
+        let mut v = Vec::new();
+        for y in y0..y0 + 40 {
+            for x in x0..x0 + 80 {
+                let i = ((y * g.width() + x) * 4) as usize;
+                v.extend_from_slice(&g.rgba()[i..i + 4]);
+            }
+        }
+        v
+    };
+    let before = under(&g);
+    let (cx, cy) = centre(br);
+    sh.handle(&Event::MouseMove(cx, cy));
+    let mut g2 = Gfx::new(1280, 720);
+    sh.render(&mut g2);
+    assert_ne!(before, under(&g2), "the tooltip is drawn under the Back button while the pointer is on it");
+}
 
 #[test]
 fn esc_leaves_every_tile_except_the_five_that_keep_it_and_back_always_leaves() {

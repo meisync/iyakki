@@ -123,6 +123,7 @@ fn the_whole_files_app_path_works_through_the_real_vault_and_nothing_secret_land
     // the whole data folder (state files, audit, vault files) holds none of the secret strings
     let mut stack = vec![dir];
     let mut files = 0;
+    let mut seen: Vec<String> = Vec::new();
     while let Some(p) = stack.pop() {
         for e in std::fs::read_dir(&p).unwrap().flatten() {
             let q = e.path();
@@ -130,6 +131,7 @@ fn the_whole_files_app_path_works_through_the_real_vault_and_nothing_secret_land
                 stack.push(q);
             } else if let Ok(bytes) = std::fs::read(&q) {
                 files += 1;
+                seen.push(q.to_string_lossy().replace('\\', "/"));
                 let text = String::from_utf8_lossy(&bytes).into_owned();
                 for needle in ["at-1", "at-2", "rt-1", CLIENT_SECRET] {
                     assert!(!text.contains(needle), "{needle} found in {}", q.display());
@@ -137,7 +139,11 @@ fn the_whole_files_app_path_works_through_the_real_vault_and_nothing_secret_land
             }
         }
     }
-    assert!(files >= 3, "the scan looked at the data folder ({files} files)");
+    // The scan must really have looked at the two files that hold this person's drive: the sign-in state and the vault file. (A bare count of
+    // files was host-dependent: the tests here find exactly these two on the Mac mini at every commit tried, so the count of 3 never held there.)
+    for needed in ["svc/gdrive/pat/state.json", "svc/vault/users/pat.afv"] {
+        assert!(seen.iter().any(|f| f.ends_with(needed)), "the scan did not look at {needed} ({files} files: {seen:?})");
+    }
 }
 
 #[test]

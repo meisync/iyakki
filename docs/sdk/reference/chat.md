@@ -128,6 +128,7 @@ Public fields:
 - `pub page: bool`: Drawn as a page of its own (the CHAT screen): no panel round it, the column centred and at most 64 text sizes wide, an input field two rows high.
 - `pub footer_chips: Vec<FooterChip>`: The app's chips at the right end of the footer line.
 - `pub paste_action: Option<u32>`: The action of the paste icon in the input field (the app answers it); `None`: no icon.
+- `pub copies_to_app: bool`: F-SDK-624a: the app puts what [`ChatView::take_copy`] gives in the person's copy slot (off: the Copy button of a code block says it cannot).
 
 Methods:
 
@@ -138,6 +139,8 @@ Methods:
 - `pub fn set_after_send(&mut self, hook: AfterSend)`: F-SDK-3505: call `hook` once after each message the person sent went (not after a hold, a refusal or the app's own `send`).
 - `pub fn set_refresh(&mut self, busy: u32, idle: u32)`: The host owns how often the view reads its port: every `busy` ticks while an answer is coming and every `idle` ticks otherwise (never less than one). A port that has an opinion of its own ([`AssistantPort::refresh_ticks`]) overrides it.
 - `pub fn refresh(&self) -> (u32, u32)`: The ticks between two reads now: (while an answer comes, otherwise).
+- `pub fn take_link(&mut self) -> Option<ChatLink>`: F-SDK-624a: the link of an answer the person pressed since the last call.
+- `pub fn take_copy(&mut self) -> Option<String>`: F-SDK-624a: the code the person asked to copy from an answer since the last call (only when [`ChatView::copies_to_app`]).
 - `pub fn owns(&self, action: u32) -> bool`: Whether an action number belongs to this view.
 - `pub fn busy(&self) -> bool`
 - `pub fn pending_approval(&self) -> Option<&Approval>`
@@ -162,6 +165,7 @@ Methods:
 - `pub fn chooser_actions(&self) -> (u32, u32)`: The action numbers of the Model and the Role chips (an app with a chooser of its own answers them itself instead of calling [`ChatView::action`]).
 - `pub fn action(&mut self, a: u32) -> bool`: A hit region of this view was used. Returns whether the action was ours.
 - `pub fn key(&mut self, k: UiKey) -> bool`: A key. Returns whether the view used it (the app then does not). With the field focused every key is the field's; without it only `y` and `n` while an approval card is showing.
+- `pub fn key_mod(&mut self, k: UiKey, m: Mods) -> bool`: A key with a modifier (F-SDK-624a: Ctrl+C copies the words selected in an answer). Returns whether the view used it.
 - `pub fn text(&mut self, t: &str) -> bool`: Typed, pasted or composed text for the focused field.
 - `pub fn scroll_page(&mut self, up: bool)`: A page up (towards older lines) or down: ten lines.
 - `pub fn wheel(&mut self, d: i32)`: The wheel over the transcript (positive: towards older lines).
@@ -169,12 +173,30 @@ Methods:
 - `pub fn scroll_back_lines(&self) -> usize`: How many lines the transcript is scrolled back from the newest (0: the newest line is shown).
 - `pub fn transcript(&self) -> Vec<String>`: The transcript as plain lines (for tests and a screen reader summary).
 - `pub fn model_word(&self) -> String`: The model the next message goes to, as the footer line says it (`default` until the person chooses one).
+- `pub fn model_full(&self) -> Option<String>`: D-CHAT-PICK-1: the full words of the model in use (provider, name, limits), the text of the one-time toast; `None` while no model is set up.
+- `pub fn short_model(c: &Choice) -> String`: D-CHAT-PICK-1: the short words of a model for the Model chip: `provider · name` when the choice says both, else the first two parts of its label (never the limits and prices, which are said once in a toast). To remove: return `c.label.clone()`.
+- `pub fn toast(&mut self, text: &str, kind: Kind)`: D-CHAT-PICK-1: a toast from the app that holds this view (a state sentence that is said once instead of staying on the screen).
 - `pub fn role_word(&self) -> String`: The role the next message goes with, as the Role chip says it.
 - `pub fn hover(&mut self, over: Option<u32>, at: Option<(f32, f32)>)`: Lane M7: the pointer is over the control with this action (`None`: over nothing) at `at`. Its tooltip shows after a short rest.
 - `pub fn focus_tip(&mut self, action: Option<u32>)`: Lane M7: the keyboard focus is on the control with this action (`None`: on nothing). The Model chip's tooltip shows under the chip.
 - `pub fn tip_shown(&self) -> Option<String>`: Lane M7: the words of the tooltip that shows now (the whole text, even when the drawn tooltip is cut to a few lines).
 - `pub fn toasts(&self) -> Vec<String>`: Lane M7: the toasts this view has raised and not yet put away, as their words.
 - `pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`: Draw the view inside `area` (never outside it). Radii, gaps, text sizes and shadows are the skin's (`m.tokens`).
+
+### struct `ChatLink`
+
+F-SDK-624a: a link of an answer that the person pressed (the view opens nothing; the app decides).
+
+```rust
+pub struct ChatLink
+```
+
+Public fields:
+
+- `pub url: String`
+- `pub text: String`
+- `pub web: bool`
+- `pub deceptive: bool`
 
 ### type `BeforeSend`
 
@@ -573,9 +595,23 @@ Methods:
 pub type AssistResult<T> = Result<T, AssistError>
 ```
 
-### trait `AssistantPort`
+### enum `PictureAnswer`
 
 The assistant of this host, for one person and one app. A refusal is a sentence the app shows.
+F-SDK-624d: what the core answers to the ask for the picture of an address in an answer. The core fetches (the view never does); it may keep the ask waiting.
+
+```rust
+pub enum PictureAnswer
+```
+
+Variants:
+
+- `NotOffered`: This port fetches no pictures (the default): the picture stays the named box it was.
+- `Pending`: The core is fetching it: ask again on the next beat.
+- `Ready(crate::canvas::Image)`
+- `Failed(String)`: The core refused or could not fetch it, in a sentence.
+
+### trait `AssistantPort`
 
 ```rust
 pub trait AssistantPort
@@ -598,6 +634,7 @@ Methods:
 - `fn refresh_ticks(&self) -> Option<(u32, u32)>  // has a default`: The ticks the host wants between two reads of this port: (while an answer is coming, otherwise). `None`: the view's own pace (F-SDK-311).
 - `fn running(&mut self) -> bool  // has a default`: After `open` said the conversation existed: whether it is still running (an answer is still coming), so the view follows it.
 - `fn approval_left(&mut self, _call: &str) -> Option<u64>  // has a default`: F-SDK-7501: the seconds left before the card of `call` times out into denied, while it waits. `None`: the port does not say (no countdown).
+- `fn picture(&mut self, _url: &str) -> PictureAnswer  // has a default`: F-SDK-624d: the picture of `url`, an address written in an answer (`![words](url)`). Never blocks: a slow fetch answers `Pending` and the view asks again. The core decides whether it fetches at all and how it asks the person first; a port that does not say `NotOffered`. Additive: the default offers nothing.
 
 ### struct `NoAssistant`
 
@@ -649,6 +686,8 @@ Public fields:
 - `pub no_models: bool`: Lane CT1: no model at all is offered (a machine with no model set up): the chooser has only its Settings, Models row.
 - `pub no_model_set_up: bool`: A machine with no model set up but a list of choices: the default row says `no model set up` (what the real core does), so the first screen of the chat offers a free model when the list has `Try without a key` rows.
 - `pub approval_left: Option<u64>`: The seconds the waiting card has left before it times out (F-SDK-7501); a test sets and lowers it. `None`: the port says nothing about time.
+- `pub pictures: Vec<(String, PictureAnswer)>`: F-SDK-624d: what the made-up core answers to the ask for a picture, by address (an address not listed is `NotOffered`), and every address the view asked, in order.
+- `pub picture_asks: Vec<String>`
 
 Methods:
 
@@ -916,9 +955,11 @@ Public fields:
 - `pub calls: usize`: How many tool calls it made (the chat screen's "messages" figure is the nearest the record has).
 - `pub folder: String`: F-SDK-8902: the person's own folder for this conversation (empty: none) and their tags. Kept by the core's run store (`RunApi::set_labels`).
 - `pub tags: Vec<String>`
+- `pub origin: String`: D-CHAT-PICK-1: where the chat was started: empty or `chat` for the Chat app, `ide:<workspace>` for the AI IDE. The Chat app lists its own only (and the AI IDE's on the person's word); nothing is deleted or hidden from the AI IDE.
 
 Methods:
 
+- `pub fn is_ide(&self) -> bool`: D-CHAT-PICK-1: the chat was started by the AI IDE (a workspace chat or an agent run).
 - `pub fn plain(id: &str, status: &str, prompt: &str) -> RunRow`: A row with only what the older ports knew (no age, no count).
 - `pub fn label_words(&self) -> String`: F-SDK-8902: the words of the person's labels for a line (`[Work] #build #urgent`), empty when the conversation has none.
 - `pub fn age(&self, now: u64) -> String`: How long ago it began, in a few words (`just now`, `5 min ago`, `3 h ago`, `2 days ago`), or empty when the start is not known.
@@ -1011,6 +1052,7 @@ Methods:
 - `pub fn assistant_handle(&self) -> Rc<RefCell<ScriptedAssistant>>`: The scripted assistant the conversations share, for a test to read `seen` and `audit` or to change `refuse`.
 - `pub fn add_run(&self, id: &str, status: &str, prompt: &str, lines: &[&str])`: Add an earlier conversation (newest first is the order they are added in).
 - `pub fn add_run_at(&self, id: &str, status: &str, prompt: &str, started: u64, calls: usize, lines: &[&str])`: Add an earlier conversation with its start (seconds since 1970) and its number of tool calls.
+- `pub fn add_run_from(&self, id: &str, status: &str, prompt: &str, origin: &str)`: D-CHAT-PICK-1: add an earlier conversation that was started somewhere else (`origin` is `chat` or `ide:<workspace>`).
 - `pub fn label_run(&self, id: &str, folder: &str, tags: &[&str])`: F-SDK-8902: give an earlier conversation a folder and tags (as the core's run store would have kept them).
 - `pub fn labels_of(&self, id: &str) -> (String, Vec<String>)`: The folder and tags of an earlier conversation now.
 - `pub fn refuse_labels(&self, why: Option<&str>)`: F-SDK-8902: `set_labels` refuses with this sentence from now on.

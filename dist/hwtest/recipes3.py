@@ -38,7 +38,7 @@ def apps46_live(c):
         st = c.click("Remove and delete its data…")
         c.expect(st, r"Type hwtest-demo and press Enter")
         c.click("field"); st = c.state()
-        if "focused: This cannot be undone" not in st: fail("the confirmation field did not take focus")
+        if "focused: This cannot be undone" not in st and "focused: a text field (This cannot be undone)" not in st: fail("the confirmation field did not take focus")
         dev("input", "text", name); time.sleep(.6); dev("input", "key", "Enter"); time.sleep(2); removed = True
     finally:
         if not removed:

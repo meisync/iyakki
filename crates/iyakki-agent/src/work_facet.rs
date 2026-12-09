@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use iyakki_agent_api::{answer_question, resume_question, tell_question, WorkAgentView, WorkAgentsView, WorkTalkView, assign_question, cancel_question, forget_question, pause_question, cards_question, keep_question, limits_question, WorkApi, InboxPrefsView, WorkDigestView, WorkEventView, WorkItemView, WorkSubtaskView, WorkSubtasksView, WorkTalkHitView, WorkTemplateView, WorkLimitsView, WorkReply, WorkStatusView, WorkWatchView, WorkspaceRunView};
+use iyakki_agent_api::{answer_question, hand_on_model_question, resume_question, tell_question, WorkAgentView, WorkAgentsView, WorkTalkView, assign_question, cancel_question, forget_question, pause_question, cards_question, keep_question, limits_question, WorkApi, InboxPrefsView, WorkDigestView, WorkEventView, WorkItemView, WorkSubtaskView, WorkSubtasksView, WorkTalkHitView, WorkTemplateView, WorkLimitsView, WorkReply, WorkStatusView, WorkWatchView, WorkspaceRunView};
 use iyakki_work_model::{EventKind, ItemState};
 
 use crate::work_ledger::{for_user, WorkLedger};
@@ -187,6 +187,22 @@ impl WorkApi for RealWork {
         hub.tell_subtask(user, work, subtask, t)?;
         Ok(WorkReply { done: true, text: format!("Sent to the agent that works {work}, about {subtask}.") })
     }
+    fn hand_on_model(&self, user: &str, work: &str, model: &str, confirmed: bool) -> Result<WorkReply, String> {
+        if !iyakki_sec::policy::valid_username(user) {
+            return Err(format!("“{user}” is not a valid account name"));
+        }
+        if work.trim().is_empty() || work.len() > 64 {
+            return Err("name the work item (at most 64 characters)".into());
+        }
+        let model = model.trim();
+        let hub = crate::work_hub::for_data(&self.data);
+        self.fresh(user);
+        hub.hand_on_model(user, work, model, confirmed)?;
+        if !confirmed {
+            return Ok(WorkReply { done: false, text: hand_on_model_question(work, model) });
+        }
+        Ok(WorkReply { done: true, text: format!("{work} starts again with {model}: its goal and its changes went with it, its conversation did not. It keeps its work item.") })
+    }
     fn start_templates(&self, user: &str) -> Result<Vec<WorkTemplateView>, String> {
         let path = crate::work_ledger::person_dir(&self.data, user)?.join("start_templates.json");
         match std::fs::read_to_string(&path) {
@@ -255,6 +271,8 @@ impl WorkApi for RealWork {
                 "job"
             } else if crate::work_chat::run_of(&r.id).is_some() {
                 "chat"
+            } else if crate::bgruns::run_of(&r.id).is_some() {
+                "background"
             } else {
                 "task"
             };
@@ -367,7 +385,14 @@ impl WorkApi for RealWork {
         if !confirmed {
             return Ok(WorkReply { done: false, text: tell_question(work) });
         }
-        hub.tell(user, work, t)?;
+        if crate::bgruns::run_of(work).is_some() {
+            return Err(crate::work_hub::inbox::BG_RUN_NO_TELL.into());
+        }
+        if crate::work_chat::run_of(work).is_some() {
+            crate::work_chat::tell(&self.data, user, work, t)?;
+        } else {
+            hub.tell(user, work, t)?;
+        }
         Ok(WorkReply { done: true, text: format!("Sent to {work}.") })
     }
     /// The person's answer to the card a run waits on. `confirmed` is the person's own press; without it only the question comes back.
@@ -377,6 +402,27 @@ impl WorkApi for RealWork {
         }
         if work.trim().is_empty() || work.len() > 64 || card.trim().is_empty() || card.len() > 128 {
             return Err("name the work item (at most 64 characters) and its card (at most 128)".into());
+        }
+        if let Some(id) = crate::bgruns::run_of(work) {
+            // D-BGAGENTS-1: a background run's card (or its review) is the person's own press; nothing else answers it
+            self.fresh(user);
+            let bg = crate::bgruns::BgRuns::open(&self.data);
+            let Some(c) = bg.get(user, id).ok().and_then(|v| v.card).filter(|c| c.id == card) else { return Err("that approval is not waiting in this run".into()) };
+            if !confirmed {
+                return Ok(WorkReply { done: false, text: answer_question(work, &c.summary, allow) });
+            }
+            bg.answer(user, id, card, allow)?;
+            return Ok(WorkReply { done: true, text: if allow { format!("Allowed: {work} goes on.") } else { format!("Denied: {work} was told no and goes on without it.") } });
+        }
+        if crate::work_chat::run_of(work).is_some() {
+            // F-IDE-142: a workspace chat run lives in the AI IDE's window: the answer is kept for the run, which takes it between its steps
+            self.fresh(user);
+            let Some((cid, line)) = crate::work_chat::waiting_card(&self.data, user, work).filter(|c| c.0 == card) else { return Err("that approval is not waiting in this run".into()) };
+            if !confirmed {
+                return Ok(WorkReply { done: false, text: answer_question(work, &line, allow) });
+            }
+            crate::work_chat::answer(&self.data, user, work, &cid, allow)?;
+            return Ok(WorkReply { done: true, text: if allow { format!("Allowed: {work} goes on.") } else { format!("Denied: {work} was told no and goes on without it.") } });
         }
         crate::work_hub::inbox::refuse_other_kinds(work)?;
         let w = for_user(&self.data, user)?;
@@ -399,6 +445,9 @@ impl WorkApi for RealWork {
     }
     fn chat_run_control(&self, user: &str, run: &str) -> Result<String, String> {
         crate::work_chat::control(&self.data, user, run)
+    }
+    fn chat_run_inbox(&self, user: &str, run: &str) -> Result<iyakki_agent_api::ChatRunInbox, String> {
+        crate::work_chat::take_inbox(&self.data, user, run)
     }
     fn assign(&self, user: &str, workspace: &str, title: &str, goal: &str, confirmed: bool) -> Result<WorkReply, String> {
         if !iyakki_sec::policy::valid_username(user) {

@@ -1,0 +1,11 @@
+[package]
+name = "iyakki-wg-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A WireGuard engine for one peer (Noise_IKpsk2, BLAKE2s, ChaCha20-Poly1305): pure, no sockets and no clock of its own; packets go in and out through a sink, time and randomness come from traits. EXPERIMENTAL (F-MOB-19)."
+
+[dependencies]
+blake2 = "0.10"
+chacha20poly1305 = "0.10"
+x25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }

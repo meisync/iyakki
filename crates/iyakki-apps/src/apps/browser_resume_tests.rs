@@ -22,14 +22,10 @@ fn cx(tag: &str) -> AppCx {
 }
 
 fn settle(a: &mut BrowserApp, cx: &AppCx) {
-    for _ in 0..24_000 {
+    iyakki_testkit::wait_for_state(std::time::Duration::from_secs(120), || {
         a.handle(&Event::Tick, cx);
-        if !a.is_loading() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    panic!("the page never finished loading");
+        if a.is_loading() { Err("the page is still loading".to_string()) } else { Ok(()) }
+    });
 }
 
 #[test]

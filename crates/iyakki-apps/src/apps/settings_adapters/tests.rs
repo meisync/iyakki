@@ -233,12 +233,23 @@ fn appearance_edits_the_persons_own_look_and_the_dock_through_the_old_files() {
     assert_eq!(a.pinned(), before);
     assert!(a.reset_dock().is_ok());
     // an app's SDK version is the person's choice, kept in the core's data through the old port
-    assert!(!a.flag("sdk_calendar"));
-    a.set_flag("sdk_calendar", true).unwrap();
-    assert!(a.flag("sdk_calendar"));
+    assert!(!a.flag("sdk_runs"));
+    a.set_flag("sdk_runs", true).unwrap();
+    assert!(a.flag("sdk_runs"));
     assert!(f.sdk_data.lock().unwrap().is_some());
     assert!(a.keep_wallpaper("nonsense").is_err());
     assert_eq!(a.look_wallpaper(), None, "choosing a Look puts its wallpaper on the screen itself, and the page must not save it as the person's");
+}
+
+#[test]
+fn the_widgets_port_keeps_the_mood_line_switch_in_the_cores_file_off_by_default() {
+    use iyakki_app_settings_look::ports::WidgetsPort as _;
+    let (env, _f) = world("sa-widgets-mood", true);
+    let mut w = look::RealWidgets::new(&env);
+    assert!(!w.state().brief_mood);
+    assert!(w.set_brief_mood(true).unwrap().contains("mood"));
+    assert!(w.state().brief_mood && iyakki_shared::quotes_mood::Setting::load(&env.dir, &env.user).on, "kept in the core's own file");
+    assert!(w.set_brief_mood(false).is_ok() && !w.state().brief_mood);
 }
 
 #[test]
@@ -700,6 +711,30 @@ fn shared_folders_are_made_started_edited_and_stopped_through_the_manager_with_t
 }
 
 #[test]
+fn a_volume_share_is_asked_of_the_core_only_by_an_administrator_and_a_core_that_cannot_says_so_instead_of_a_false_yes() {
+    use iyakki_app_settings_firewall_shares::ports::VolumeShareRequest;
+    let req = VolumeShareRequest { namespace: "dev-mach".into(), claim: "build".into(), folder: "out".into(), name: "Out".into(), this_machine_only: false, hours: 1 };
+    let (mut plain, _f, _e) = shares_world("sa-shares-vol-plain", false);
+    let no = plain.volume_share(&req).unwrap_err();
+    assert!(no.contains("administrator"), "{no}");
+    let (mut s, _folders, _env) = shares_world("sa-shares-vol", true);
+    let e = s.volume_share(&req).unwrap_err();
+    assert!(!e.is_empty() && !e.to_lowercase().contains("started"), "the quiet core has no cluster to share from: an error in words: {e}");
+}
+
+#[test]
+fn the_running_volume_shares_are_listed_and_stopped_through_the_core_only_for_an_administrator() {
+    let (mut plain, _f, _e) = shares_world("sa-shares-volstop-plain", false);
+    assert!(plain.volume_shares().is_empty(), "an ordinary account is shown none");
+    let no = plain.volume_share_stop("v1").unwrap_err();
+    assert!(no.contains("administrator"), "{no}");
+    let (mut s, _folders, _env) = shares_world("sa-shares-volstop", true);
+    assert!(s.volume_shares().is_empty(), "the quiet core runs no volume share");
+    let e = s.volume_share_stop("v1").unwrap_err();
+    assert!(!e.is_empty(), "a stop the core cannot do says so in words");
+}
+
+#[test]
 fn a_share_without_the_firewall_open_says_so_and_only_an_administrator_opens_it() {
     let (mut s, _folders, _env) = shares_world("sa-shares-fw", true);
     assert!(s.firewall_blocks(8081), "the fake engine blocks every port by default");
@@ -752,6 +787,21 @@ fn the_developer_snapshot_reads_the_service_and_the_changes_go_through_it_for_an
     let (dev, git, usbc) = developer::ports(&env);
     assert_eq!(dev.apply(&DevAction::Disable).unwrap_err(), "Only administrators change this.");
     assert!(!dev.is_admin() && !git.is_admin() && !usbc.is_admin());
+}
+
+/// D-DEVMODE-UX-1: the pairing offer with scopes chosen before pairing is refused for a person who is not an administrator before the engine is asked, and an
+/// engine that cannot open a pairing says so (the page shows the sentence); neither leaves a half-set pairing.
+#[test]
+fn the_pairing_offer_with_scopes_is_refused_for_a_plain_person_and_the_engines_refusal_is_said() {
+    let (env, f) = world("sa-dev-pairwith", false);
+    let (dev, _g, _u) = developer::ports(&env);
+    let want = DevAction::StartPairingWith { scopes: vec!["install".into(), "debug".into()] };
+    assert_eq!(dev.apply(&want).unwrap_err(), "Only administrators change this.");
+    assert_eq!(dev.apply(&DevAction::SetPairingScopes { scopes: vec![] }).unwrap_err(), "Only administrators change this.");
+    assert!(f.dev.called().iter().all(|c| !c.contains("pairing")), "{:?}", f.dev.called());
+    let (env, _f) = world("sa-dev-pairwith-admin", true);
+    let (dev, _g, _u) = developer::ports(&env);
+    assert!(dev.apply(&want).is_err(), "the fake service opens no pairing: its refusal is said, the scopes are not set");
 }
 
 #[test]
@@ -849,7 +899,7 @@ fn appearance_has_a_switch_for_every_id_of_the_sdk_app_list_and_the_page_shows_e
     for id in iyakki_shared::sdkapps::IDS {
         let key = format!("sdk_{id}");
         let r = rows.iter().find(|r| r.0 == key).unwrap_or_else(|| panic!("the app `{id}` has no switch on the Appearance page"));
-        assert!(r.1.ends_with(" version (experimental)") && !r.2.is_empty(), "{id}: {r:?}");
+        assert!(r.1.ends_with("(new screens, experimental)") && !r.2.is_empty(), "{id}: {r:?}");
         // F-SDK-7503: only the apps of DEFAULT_ON are on before the person says anything
         assert_eq!(real.flag(&key), iyakki_shared::sdkapps::DEFAULT_ON.contains(&id), "nothing is chosen until the person says so, except the default apps: {id}");
     }
@@ -859,7 +909,7 @@ fn appearance_has_a_switch_for_every_id_of_the_sdk_app_list_and_the_page_shows_e
     let reports = iyakki_settings_panel::scrollcheck::audit(vec![Box::new(AppearancePanel::new(look::ports(&env).appearance))], 360, 200);
     assert!(iyakki_settings_panel::scrollcheck::problems(&reports).is_empty(), "{}", iyakki_settings_panel::scrollcheck::problems(&reports));
     assert!(iyakki_settings_panel::scrollcheck::scrolled(&reports) >= 1, "{reports:?}");
-    let sec = panel.kit().sections().iter().find(|s| s.title == "Experimental versions on the UI SDK").expect("the section");
+    let sec = panel.kit().sections().iter().find(|s| s.title == "New screens (experimental)").expect("the section");
     // one master row above the per-app rows
     assert_eq!(sec.specs.len(), iyakki_shared::sdkapps::IDS.len() + 1);
     assert!(sec.specs.iter().any(|s| s.key == iyakki_shared::sdkapps::MASTER.0), "the master switch is missing from the section");
@@ -979,4 +1029,20 @@ fn the_devices_adapter_asks_the_core_whether_it_serves_the_hardware_and_the_soun
     }
     ad.set_hardware(Arc::new(Gone));
     assert!(!NetworkPort::served(&ad) && !MacPort::served(&ad) && !SoundPort::served(&ad), "a hardware facet that does not serve says so on all three ports");
+}
+
+#[test]
+fn the_widgets_port_keeps_quiet_hours_in_the_cores_file_off_by_default_and_refuses_a_bad_time() {
+    use iyakki_app_settings_look::ports::WidgetsPort as _;
+    let (env, _f) = world("sa-widgets-quiet", true);
+    let mut w = look::RealWidgets::new(&env);
+    assert!(!w.state().quiet_on);
+    assert!(w.set_quiet_times("25:00", "07:00").is_err(), "refused in words");
+    assert!(!iyakki_shared::quotes_quiet::Setting::load(&env.dir, &env.user).on);
+    assert!(w.set_quiet_times("22:30", "06:45").unwrap().contains("22:30"));
+    assert!(w.set_quiet_on(true).unwrap().contains("22:30 to 06:45"));
+    let s = iyakki_shared::quotes_quiet::Setting::load(&env.dir, &env.user);
+    assert!(s.on && s.quiet_at(23 * 60) && !s.quiet_at(12 * 60), "kept in the core's own file");
+    assert!(w.state().quiet_on && w.state().quiet_from == "22:30" && w.state().quiet_to == "06:45");
+    assert!(w.set_quiet_on(false).is_ok() && !w.state().quiet_on);
 }

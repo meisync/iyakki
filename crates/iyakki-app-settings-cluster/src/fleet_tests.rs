@@ -89,6 +89,7 @@ fn creating_a_fleet_asks_for_two_names_then_shows_a_card_and_only_the_answer_run
     fill(&mut h, &[F::T("garage"), F::T("desk")]);
     assert!(h.app.p.asking() && !h.app.p.form_open());
     assert!(h.app.p.question().unwrap().contains("Create the fleet garage? This computer becomes its administrator"));
+    assert!(h.app.p.question().unwrap().contains("firewall opens the fleet port for the local network"), "the card says what the firewall will do (KI-5991)");
     assert!(m.acts().is_empty(), "nothing before the answer");
     press(&mut h, UiKey::Esc);
     assert!(m.acts().is_empty() && !h.app.p.asking());
@@ -111,6 +112,7 @@ fn joining_takes_an_address_a_code_and_a_name_and_the_card_says_who_must_approve
     assert!(h.app.p.form_open() && status(&h).contains("Give the address, the code and a name for this computer."));
     fill(&mut h, &[F::T("desk")]);
     assert!(h.app.p.question().unwrap().contains("Ask 192.168.1.20:7671 to let this computer join its fleet? An administrator there must approve, then you accept."));
+    assert!(h.app.p.question().unwrap().contains("firewall opens the fleet port for the local network"), "the card says what the firewall will do (KI-5991)");
     confirm(&mut h, false);
     assert_eq!(m.acts(), vec![FleetAct::Join("192.168.1.20:7671".into(), "123456789".into(), "desk".into())]);
     assert_eq!(m.audit_log(), vec![("fleet.act".to_string(), "Join".to_string())], "the audit names the action, never the code or the address");
@@ -326,4 +328,243 @@ fn a_fleet_with_more_rows_than_the_page_draws_says_how_many_are_not_shown_in_the
     let l = h.record();
     assert!(has_text(&l, "box079"), "all 80 are drawn");
     assert!(!has_text(&l, "not shown"), "no cut-off line when nothing is cut off");
+}
+
+#[test]
+fn the_quiet_hours_are_a_row_with_their_words_and_a_form_that_asks_before_it_changes_anything() {
+    let (m, mut h) = fleet();
+    let mut v = MemFleet::workshop();
+    v.quiet = "No schedule for the master's quiet hours. This computer has no quiet hours of its own.".into();
+    m.set_view(v);
+    let l = h.record();
+    assert!(has_text(&l, "Quiet hours") && has_text(&l, "No schedule for the master"), "{:?}", l.texts());
+    key(&mut h, 'h');
+    assert!(h.app.p.form_open());
+    // nothing at all, and a rule that is neither word, are refused before any card
+    fill(&mut h, &[F::S, F::S, F::S]);
+    assert!(h.app.p.form_open() && status(&h).contains("Give a window"), "{}", status(&h));
+    press(&mut h, UiKey::Esc);
+    key(&mut h, 'h');
+    fill(&mut h, &[F::T("mon-fri 22:00-06:30"), F::T("sometimes"), F::S]);
+    assert!(h.app.p.form_open() && status(&h).contains("finish or pause"), "{}", status(&h));
+    press(&mut h, UiKey::Esc);
+    key(&mut h, 'h');
+    fill(&mut h, &[F::T("mon-fri 22:00-06:30"), F::T("pause"), F::T("off")]);
+    assert!(h.app.p.asking() && !h.app.p.form_open());
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("mon-fri 22:00-06:30") && q.contains("paused") && q.contains("stop"), "{q}");
+    assert!(m.acts().is_empty(), "nothing before the answer");
+    confirm(&mut h, false);
+    assert_eq!(m.acts(), vec![FleetAct::Schedule("mon-fri 22:00-06:30".into(), "pause".into(), "off".into())]);
+}
+
+#[test]
+fn the_quiet_hours_row_is_drawn_at_every_size_and_text_size() {
+    at_every_size(&|| FleetPanel::new(Box::new({ let m = MemFleet::new(); m.set_view(MemFleet::workshop()); m })), &["Quiet hours"], Some('h'));
+}
+
+#[test]
+fn the_work_of_the_fleet_is_on_the_page_with_the_layers_that_built_it_what_each_member_can_take_and_the_card_waiting_here() {
+    let (m, mut h) = fleet();
+    let mut v = MemFleet::workshop();
+    v.work = WorkPanel {
+        items: vec![WorkLine { id: "w-1".into(), title: "Quick tests".into(), kind: "job".into(), state: "succeeded".into(), words: "succeeded on laptop, 100%, built under core=0.1.0-alpha.15.".into() }],
+        hosts: vec![HostLine { name: "laptop".into(), state: "up".into(), words: "2 slots, 8 processors, a GPU".into() }],
+        cards: vec![WorkCardLine { id: "w-2".into(), summary: "job rust:1.99 cargo test".into() }],
+        ..Default::default()
+    };
+    m.set_view(v);
+    let l = h.record();
+    for w in ["Fleet work", "Quick tests (job)", "built under core=0.1.0-alpha.15", "What each member can take", "8 processors", "Waiting for you"] {
+        assert!(has_text(&l, w), "{w}: {:?}", l.texts());
+    }
+    tap_starting(&mut h, "Let it run");
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("job rust:1.99 cargo test") && q.contains("Let it run?"), "{q}");
+    assert!(m.acts().is_empty(), "nothing before the answer");
+    confirm(&mut h, false);
+    tap_starting(&mut h, "Refuse");
+    confirm(&mut h, true);
+    assert_eq!(m.acts(), vec![FleetAct::WorkCard("w-2".into(), true), FleetAct::WorkCard("w-2".into(), false)]);
+}
+
+#[test]
+fn a_page_without_work_shows_no_work_groups() {
+    let (_m, mut h) = fleet();
+    let l = h.record();
+    assert!(!has_text(&l, "What each member can take") && !has_text(&l, "Waiting for you"));
+}
+
+fn with_commands() -> (MemFleet, H) {
+    let (m, h) = fleet();
+    let mut v = MemFleet::workshop();
+    v.work = WorkPanel {
+        commands: vec![CommandLine { name: "run_tests".into(), on: true }, CommandLine { name: "build".into(), on: false }],
+        shell_lines: false,
+        advice: vec![AdviceLine { work: "w-1".into(), text: "try the smaller test set first".into() }],
+        ..Default::default()
+    };
+    m.set_view(v);
+    (m, h)
+}
+
+#[test]
+fn the_commands_other_members_may_run_here_are_switches_each_asks_the_person_and_shell_lines_say_every_line_still_asks() {
+    let (m, mut h) = with_commands();
+    let l = h.record();
+    for w in ["Commands other members may run here", "run_tests", "build", "Shell lines from other members"] {
+        assert!(has_text(&l, w), "{w}: {:?}", l.texts());
+    }
+    // a switch that is off asks to turn it on, one that is on asks to take it off; nothing happens before the answer
+    tap_starting(&mut h, "build");
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("build") && q.contains("ask this computer"), "{q}");
+    assert!(m.acts().is_empty());
+    confirm(&mut h, false);
+    tap_starting(&mut h, "run_tests");
+    confirm(&mut h, false);
+    tap_starting(&mut h, "Shell lines from other members");
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("asks you every time") || q.contains("each line still asks"), "{q}");
+    confirm(&mut h, false);
+    assert_eq!(m.acts(), vec![FleetAct::Command("build".into(), true), FleetAct::Command("run_tests".into(), false), FleetAct::ShellLines(true)]);
+}
+
+#[test]
+fn advice_from_the_master_is_on_the_page_in_words_and_a_page_without_commands_or_advice_shows_neither_group() {
+    let (_m, mut h) = with_commands();
+    let l = h.record();
+    assert!(has_text(&l, "Advice from the master") && has_text(&l, "try the smaller test set first"), "{:?}", l.texts());
+    let (_m2, mut h2) = fleet();
+    let l = h2.record();
+    assert!(!has_text(&l, "Commands other members may run here") && !has_text(&l, "Advice from the master"));
+}
+
+#[test]
+fn the_command_switches_and_the_advice_are_drawn_at_every_size_and_text_size() {
+    at_every_size(&|| FleetPanel::new(Box::new({ let m = MemFleet::new(); let mut v = MemFleet::workshop(); v.work = WorkPanel { commands: vec![CommandLine { name: "run_tests".into(), on: true }], advice: vec![AdviceLine { work: "w-1".into(), text: "try the smaller test set first".into() }], ..Default::default() }; m.set_view(v); m })), &["Commands other members may run here"], None);
+}
+
+#[test]
+fn a_refusal_of_the_core_is_shown_in_plain_words_with_what_to_do() {
+    for (raw, want) in [
+        ("denied (no_card): this needs your answer on the screen, and there is no screen to ask on", "needs your own answer on this computer's screen"),
+        ("denied (no_card): this needs your own press on the device; a key or tap sent from a paired computer cannot answer it", "needs your own answer on this computer's screen"),
+        ("denied (card_declined): you said no", "You said no. Nothing was changed."),
+        ("denied (not_granted): this app was not given that access", "Settings, Apps access"),
+        ("denied (revoked): that access was taken away (Settings, Apps access)", "Settings, Apps access"),
+    ] {
+        let (m, mut h) = fleet();
+        m.set_act_error(Some(raw));
+        key(&mut h, 'c');
+        fill(&mut h, &[F::T("garage"), F::T("desk")]);
+        confirm(&mut h, false);
+        let s = status(&h);
+        assert!(s.contains(want), "{raw} -> {s}");
+        assert!(!s.contains("denied ("), "the code is not shown: {s}");
+        assert!(!h.app.p.status().unwrap().0);
+    }
+    // any other refusal is kept as the core said it
+    let (m, mut h) = fleet();
+    m.set_act_error(Some("The fleet service is busy: try again in a moment."));
+    key(&mut h, 'c');
+    fill(&mut h, &[F::T("garage"), F::T("desk")]);
+    confirm(&mut h, false);
+    assert!(status(&h).contains("The fleet service is busy"));
+}
+
+#[test]
+fn a_member_that_went_away_says_what_it_means_and_what_to_check() {
+    let m = MemFleet::new();
+    let mut v = MemFleet::workshop();
+    v.fleets[0].members[1].state = "lost".into();
+    v.fleets[0].members[1].heartbeat = Some("disk 40%, load 0.3".into());
+    m.set_view(v);
+    let mut h = host(FleetPanel::new(Box::new(m)), TALL);
+    let l = h.record();
+    assert!(has_text(&l, "lost"));
+    assert!(has_text(&l, "not answering: check that it is on and on the same network; work sent to it goes back to the queue"));
+    assert!(has_text(&l, "last numbers: disk 40%, load 0.3"));
+}
+
+#[test]
+fn a_member_never_heard_and_a_refused_one_are_explained() {
+    let m = MemFleet::new();
+    let mut v = MemFleet::workshop();
+    v.fleets[0].members[1].state = "refused".into();
+    v.fleets[0].members[1].heartbeat = None;
+    v.fleets[0].members.push(Member { id: "m3".into(), name: "tablet2".into(), fingerprint: "9999 0000".into(), me: false, admin: false, trusted: false, transport: String::new(), state: "starting".into(), heartbeat: None });
+    m.set_view(v);
+    let mut h = host(FleetPanel::new(Box::new(m)), TALL);
+    let l = h.record();
+    assert!(has_text(&l, "refused: its key does not match the one you approved; remove it and pair again if you trust it"));
+    assert!(has_text(&l, "waiting for its first numbers"));
+}
+
+/// KI-5973 (real HP + Lenovo test 2026-12-08): the person at the host had no button for sharing its screen. The owner's steps: open the Fleet page,
+/// press "Share this screen", the core asks (the same hard card as the chat tool machine_host), sharing is on, the row now offers to stop.
+#[test]
+fn the_fleet_page_has_a_share_this_screen_switch_that_goes_through_the_core_and_turns_into_stop_sharing() {
+    let (m, mut h) = fleet();
+    m.set_sharing(Some(false));
+    let l = h.record();
+    assert!(has_text(&l, "Share this screen") && !has_text(&l, "Stop sharing this screen"), "{:?}", l.texts());
+    tap(&mut h, "Share this screen");
+    assert_eq!(m.shares(), vec![true], "one press asks the core once: the card is the core's");
+    assert!(!h.app.p.asking(), "no second card of the page in front of the core's");
+    assert!(status(&h).contains("shares its screen"), "{}", status(&h));
+    assert!(h.app.p.status().unwrap().0);
+    let l = h.record();
+    assert!(has_text(&l, "Stop sharing this screen") && !has_text(&l, "Share this screen"), "{:?}", l.texts());
+    tap(&mut h, "Stop sharing this screen");
+    assert_eq!(m.shares(), vec![true, false]);
+    assert!(status(&h).contains("no longer shares"));
+    assert!(has_text(&h.record(), "Share this screen"));
+}
+
+#[test]
+fn the_share_switch_shows_a_refusal_in_plain_words_changes_nothing_and_is_absent_when_the_core_cannot_say() {
+    let (m, mut h) = fleet();
+    m.set_sharing(Some(false));
+    m.set_act_error(Some("denied (card_declined): you said no"));
+    tap(&mut h, "Share this screen");
+    assert!(status(&h).contains("You said no. Nothing was changed."), "{}", status(&h));
+    assert!(m.shares().is_empty());
+    assert!(has_text(&h.record(), "Share this screen"), "still off");
+    // a core that cannot say whether the screen is shared: no switch, never a guessed one
+    let (m2, mut h2) = fleet();
+    m2.set_sharing(None);
+    let l = h2.record();
+    assert!(!has_text(&l, "Share this screen") && !has_text(&l, "Stop sharing this screen"));
+}
+
+#[test]
+fn the_share_switch_is_drawn_at_every_size_and_text_size_and_answers_a_finger() {
+    let make = || {
+        let m = MemFleet::new();
+        m.set_view(MemFleet::workshop());
+        m.set_sharing(Some(false));
+        FleetPanel::new(Box::new(m))
+    };
+    at_every_size(&make, &["Share this screen"], None);
+    touchable(&make);
+}
+
+/// KI-5997 (F-FLEET-19): a computer that asks to see THIS computer's screen is on the Fleet page too (a row, in words), so a person who looks here finds it
+/// as well as in the bell and on the top bar. The page answers nothing: the card is a hard ask on this computer's own screen, in Machines.
+#[test]
+fn a_computer_that_asks_to_see_this_screen_is_a_row_on_the_page_and_the_page_answers_nothing() {
+    let (m, mut h) = fleet();
+    let mut v = MemFleet::workshop();
+    v.screen_asks = vec![ScreenAsk { id: "v1".into(), name: "alpha".into(), fingerprint: "ab12cd".into() }];
+    m.set_view(v);
+    let l = h.record();
+    assert!(has_text(&l, "alpha asks to see this computer's screen"), "{:?}", l.texts());
+    assert!(l.texts().iter().any(|t| t.contains("ab12cd") && t.contains("Machines")), "the row says where it is answered: {:?}", l.texts());
+    // Enter on the row (and the keys that approve a join request) change nothing: no card opens, nothing is sent
+    let rows = 1 + 2; // the members come first, then the join requests (none), then this row: walk to the end
+    choose(&mut h, rows);
+    press(&mut h, UiKey::Enter);
+    assert!(!h.app.p.asking(), "the page opens no card for a screen request");
+    assert!(m.acts().is_empty(), "nothing was answered from here: {:?}", m.acts());
 }

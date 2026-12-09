@@ -53,7 +53,7 @@ fn a_device_paired_by_address_is_found_again_by_its_key_id_and_the_new_address_i
     let mut notes = Vec::new();
     let r = client::reach_by_key(&d, Some(&h), &|_| panic!("no name to look up"), &by_key, &mut tls("192.0.2.100", "none"), &mut |n| notes.push(n.to_string())).unwrap();
     assert_eq!(r, "answered by 192.0.2.100");
-    assert_eq!(notes, vec!["device moved: 192.0.2.82 -> 192.0.2.100".to_string()]);
+    assert_eq!(notes, vec!["macbook moved from 192.0.2.82 to 192.0.2.100".to_string()]);
     assert_eq!(asked.borrow().as_slice(), [d.key_id()], "only the short key id is asked for");
     assert_eq!(h.device(Some("macbook")).unwrap().host, "192.0.2.100", "saved");
     // it moved again: found again the same way, still one entry
@@ -75,11 +75,11 @@ fn a_different_key_at_the_old_address_or_in_a_forged_announcement_is_never_trust
     // another device took the old address and nothing announces our key: the error says the certificate changed, nothing is saved
     let mut notes = Vec::new();
     let e = client::reach_by_key(&d, Some(&h), &|_| vec![], &|_| vec![], &mut tls("none", "192.0.2.82"), &mut |n| notes.push(n.to_string())).unwrap_err();
-    assert!(e.contains("certificate changed") || e.contains("no device announcing"), "{e}");
+    assert!(e.contains("a different machine is at 192.0.2.82 (saved: macbook)"), "{e}");
     assert!(notes.is_empty() && h.device(None).unwrap().host == "192.0.2.82");
     // somebody announces our key id from an address whose certificate is another one: refused, nothing saved
     let e = client::reach_by_key(&d, Some(&h), &|_| vec![], &|_| vec!["192.0.2.99".into()], &mut tls("none", "192.0.2.99"), &mut |n| notes.push(n.to_string())).unwrap_err();
-    assert!(e.contains("certificate changed"), "{e}");
+    assert!(e.contains("a different machine is at 192.0.2.99 (saved: macbook)"), "{e}");
     assert!(notes.is_empty() && h.device(None).unwrap().host == "192.0.2.82", "a forged announcement changes nothing");
     // nobody found at all: the error names the old address problem and the missing announcement
     let e = client::reach_by_key(&d, None, &|_| vec![], &|_| vec![], &mut tls("none", "none"), &mut |_| {}).unwrap_err();
@@ -99,9 +99,29 @@ fn a_device_paired_by_name_also_falls_back_to_its_key_when_the_name_is_not_answe
     h.add(d.clone()).unwrap();
     let mut notes = Vec::new();
     client::reach_by_key(&d, Some(&h), &|_| vec![], &|_| vec!["192.0.2.6".into()], &mut tls("192.0.2.6", "none"), &mut |n| notes.push(n.to_string())).unwrap();
-    assert_eq!(notes, vec!["device moved: 192.0.2.5 -> 192.0.2.6".to_string()]);
+    assert_eq!(notes, vec!["mac moved from 192.0.2.5 to 192.0.2.6".to_string()]);
     let saved = h.device(None).unwrap();
     assert_eq!((saved.host.as_str(), saved.addr.as_str()), ("iyakki-0a1b2c.local", "192.0.2.6"), "the name stays, the address is updated");
+}
+
+#[test]
+fn a_named_machine_that_was_set_up_again_says_so_and_a_machine_at_an_address_that_is_another_says_that() {
+    let h = home("setupagain");
+    let mut d = dev("mac", "iyakki-0a1b2c.local", 2, "admin", 1);
+    d.addr = "192.0.2.5".into();
+    h.add(d.clone()).unwrap();
+    // the name now answers at an address whose certificate is new: the machine was set up again
+    let mut notes = Vec::new();
+    let e = client::reach_by_key(&d, Some(&h), &|_| vec!["192.0.2.5".into()], &|_| vec![], &mut tls("none", "192.0.2.5"), &mut |n| notes.push(n.to_string())).unwrap_err();
+    assert!(e.contains("the machine mac was set up again (new certificate); pair again"), "{e}");
+    assert!(!e.contains("a different machine"), "{e}");
+    assert!(notes.is_empty() && h.device(None).unwrap().addr == "192.0.2.5", "nothing saved, nothing trusted");
+    // only the saved address answers with another certificate and the name finds nothing: another machine took the address
+    let e = client::reach_by_key(&d, Some(&h), &|_| vec![], &|_| vec![], &mut tls("none", "192.0.2.5"), &mut |_| {}).unwrap_err();
+    assert!(e.contains("a different machine is at 192.0.2.5 (saved: mac)"), "{e}");
+    // a plain timeout still says it timed out and names the device
+    let e = client::reach_by_key(&d, None, &|_| vec![], &|_| vec![], &mut tls("none", "none"), &mut |_| {}).unwrap_err();
+    assert!(e.contains("timed out") && !e.contains("different machine") && !e.contains("set up again"), "{e}");
 }
 
 fn found(host: &str, addrs: &[&str], kind: &str, txt: &[&str]) -> Found {

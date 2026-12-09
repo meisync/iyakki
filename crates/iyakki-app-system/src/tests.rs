@@ -793,3 +793,60 @@ fn the_keyboard_walk_reaches_every_button_and_tab() {
         assert!(seen.contains(n), "the walk never reached `{n}`; it visited {seen:?}");
     }
 }
+
+// F-SDK-811b: the question card is kept until its exit has been seen
+fn full_motion_host_asking(mem: &MemSystem) -> Host<SystemApp> {
+    let mut h = host(mem, 1280, 900);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    h.app.goto(Page::Processes);
+    h.app.choose(1);
+    key(&mut h, 'k');
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_stop_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemSystem::demo();
+    let mut h = full_motion_host_asking(&mem);
+    assert!(h.app.confirming().is_some());
+    h.tick(1050);
+    key(&mut h, 'n');
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Ask to stop"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Ask to stop"), "the card stayed after its exit");
+    assert!(h.app.confirming().is_none() && !mem.calls().iter().any(|c| c.starts_with("signal")));
+}
+
+#[test]
+fn a_confirmed_stop_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemSystem::demo();
+    let mut h = full_motion_host_asking(&mem);
+    h.tick(1050);
+    key(&mut h, 'y');
+    h.tick(1060);
+    assert!(mem.calls().iter().any(|c| c.starts_with("signal")), "the stop waited for the fade");
+    assert!(has_text(&h.record(), "Ask to stop"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Ask to stop"));
+}
+
+/// F-SDK-811b: with reduced motion the answered stop card is gone at the next frame (no exit to wait for) and the stop still runs at once.
+#[test]
+fn with_reduced_motion_the_answered_stop_card_is_gone_at_once() {
+    let mem = MemSystem::demo();
+    let mut h = host(&mem, 1280, 900);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Reduced, ..Look::default() });
+    h.app.goto(Page::Processes);
+    h.app.choose(1);
+    key(&mut h, 'k');
+    h.tick(1000);
+    assert!(has_text(&h.record(), "Ask to stop"));
+    h.tick(1050);
+    key(&mut h, 'y');
+    h.tick(1060);
+    assert!(mem.calls().iter().any(|c| c.starts_with("signal")));
+    assert!(!has_text(&h.record(), "Ask to stop"), "no exit to see: the card is gone at the next frame");
+}

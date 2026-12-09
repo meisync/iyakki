@@ -1,0 +1,13 @@
+[package]
+name = "iyakki-tlsprov"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The one TLS crypto provider of every IYAKKI Rust endpoint: rustls on aws-lc-rs with the post-quantum hybrid X25519MLKEM768 offered first, a per-endpoint switch, and a names-only record of the negotiated group (docs/development/POST-QUANTUM-PLAN.md, F-PQ-01, F-PQ-03, F-PQ-04)."
+
+# Deliberately tiny: rustls and the standard library only, so every crate that speaks TLS can depend on it and the programs link aws-lc once.
+[dependencies]
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum", "std", "tls12"] }
+
+[dev-dependencies]
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

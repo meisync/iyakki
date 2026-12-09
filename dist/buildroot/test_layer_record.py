@@ -136,6 +136,47 @@ class LayerRecordBuild(unittest.TestCase):
         self.assertEqual([x["layer"] for x in doc["layers"]], ["base", "core", "ui"])
         self.assertEqual(doc["layers"][2]["requires"], {"core_iface": "1..1", "base_abi": "1..1"})
 
+    def wire(self, *env_pairs, out=None):
+        """The script lean-image.sh calls (F-UPD-32 wiring): layer-record-wire.sh ROOT OUTJSON, settings from the environment."""
+        env = dict(os.environ)
+        env.update({"IYAKKI_VERSION": "0.1.0-alpha.15", "IYAKKI_LAYER_RECORD_REPO": self.repo, "IYAKKI_LAYER_RECORD_BUILT": BUILT})
+        env.pop("IYAKKI_IMAGE_PROFILE", None)
+        env.update(dict(env_pairs))
+        out = out or os.path.join(self.tmp, "layer-records.json")
+        r = subprocess.run(["sh", os.path.join(HERE, "layer-record-wire.sh"), self.root, out, "--rules", self.rules],
+                           capture_output=True, text=True, env=env)
+        return r, out
+
+    def test_the_image_build_writes_the_record_into_the_root_and_beside_the_image(self):
+        r, out = self.wire()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        inside = self.record_file()
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), inside, "the copy for the store is the record inside the root")
+        doc = json.loads(inside)
+        self.assertEqual(doc["layers"][1]["version"], "0.1.0-alpha.15")
+        self.assertEqual(doc["layers"][1]["profile"], "device")
+        self.assertEqual(doc["layers"][1]["target"], TARGET)
+
+    def test_the_release_profile_is_recorded_as_release(self):
+        r, out = self.wire(("IYAKKI_IMAGE_PROFILE", "release"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(self.record_file())["layers"][0]["profile"], "release")
+
+    def test_a_missing_version_stops_the_build_instead_of_writing_a_guess(self):
+        r, out = self.wire(("IYAKKI_VERSION", ""))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("version", r.stderr)
+        self.assertFalse(os.path.exists(out))
+
+    def test_lean_image_calls_the_wire_before_the_layers_are_split(self):
+        with open(os.path.join(HERE, "lean-image.sh"), encoding="utf-8") as f:
+            text = f.read()
+        call = text.find("layer-record-wire.sh")
+        split = text.find('layers.py" split')
+        self.assertGreater(call, 0, "lean-image.sh must call layer-record-wire.sh")
+        self.assertLess(call, split, "the record is part of the root before the layers are cut")
+
 
 if __name__ == "__main__":
     unittest.main()

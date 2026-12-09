@@ -456,13 +456,16 @@ fn bind(ip: IpAddr, port: u16) -> Result<TcpListener, String> {
     })
 }
 
+/// The endpoint name of the domain and cloud-route listener in the post-quantum status (iyakki-tlsprov).
+pub const PQ_ENDPOINT: &str = "cloudlisten";
+
 impl Listener {
     /// Bind every port the table needs, open them in the gate, load the certificates, and start serving.
     pub fn start(table: RouteTable, source: Arc<dyn CertSource>, gate: Arc<dyn PortGate>, opts: Options) -> Result<Listener, String> {
         table.check(&[])?;
         check_tenants(&table, &opts)?;
         let wanted = wanted_ports(&table, &opts)?;
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = iyakki_tlsprov::provider_for(PQ_ENDPOINT);
         let auth = Arc::new(mtls::AuthState::default());
         let auth2 = auth.clone();
         let http2 = opts.http2;
@@ -470,9 +473,9 @@ impl Listener {
             let resolver = LazyResolver(weak.clone());
             let mut cfg = rustls::ServerConfig::builder_with_provider(provider)
                 .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
-                .expect("ring supports TLS 1.2 and 1.3")
+                .expect("the shared provider supports TLS 1.2 and 1.3")
                 .with_client_cert_verifier(Arc::new(mtls::DynVerifier::new(auth.clone())))
-                .with_cert_resolver(Arc::new(resolver));
+                .with_cert_resolver(iyakki_tlsprov::probed_resolver(Arc::new(resolver)));
             cfg.alpn_protocols = if http2 { vec![b"h2".to_vec(), b"http/1.1".to_vec()] } else { vec![b"http/1.1".to_vec()] };
             Inner {
                 table: RwLock::new(Arc::new(table)),
@@ -1036,14 +1039,16 @@ fn serve_connection(inner: &Arc<Inner>, tcp: TcpStream, peer: SocketAddr, port: 
         }
     };
     let mut stream = rustls::StreamOwned::new(conn, Replay { prefix: hello, pos: 0, tcp });
-    if inner.opts.http2 {
-        // finish the handshake to learn which protocol the client chose
-        let _ = stream.sock.tcp.set_read_timeout(Some(inner.opts.head_timeout));
-        while stream.conn.is_handshaking() {
-            if stream.conn.complete_io(&mut stream.sock).is_err() {
-                return;
-            }
+    // finish the handshake first: it tells which protocol the client chose, and which key exchange group the connection ended on (one names-only
+    // line, F-PQ-04); a handshake that fails ends the connection here as it did before in the first read
+    let _ = stream.sock.tcp.set_read_timeout(Some(inner.opts.head_timeout));
+    while stream.conn.is_handshaking() {
+        if stream.conn.complete_io(&mut stream.sock).is_err() {
+            return;
         }
+    }
+    iyakki_tlsprov::note_server(PQ_ENDPOINT, &stream.conn);
+    if inner.opts.http2 {
         if stream.conn.alpn_protocol() == Some(b"h2".as_slice()) {
             h2serve::serve(inner, Box::new(stream), Vec::new(), peer, port, true);
             return;

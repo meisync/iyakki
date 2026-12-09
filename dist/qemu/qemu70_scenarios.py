@@ -92,10 +92,14 @@ def sc_ui_socket(c):
     w = settings_open(c, "developer", "Developer mode")
     assert any(x.startswith("UI socket (a UI program on this machine)") for x in w), "the Developer mode page has no UI socket line"
     assert any("A unix socket, no network port" in x for x in w), "the UI socket line lacks its words"
-    c.dev.run("input", "click", "UI socket (a UI program on this machine)")
-    time.sleep(2)
-    words = screen_words(screen_app(c)[1])
-    said = [x for x in words if "not switched from the program that uses it" in x]
+    C.click_switch(c, "UI socket (a UI program on this machine)")  # a switch row under `Switches (all off by default)`, below the fold
+    said = []
+    for _ in range(8):  # the refusal comes back through the core: wait up to 12 s for its sentence
+        time.sleep(1.5)
+        words = screen_words(screen_app(c)[1])
+        said = [x for x in words if "not switched from the program that uses it" in x]
+        if said:
+            break
     assert said, "the press of the UI socket line did not say why it cannot switch: %s" % words[6:14]
     assert "ui_socket_set" in " ".join(words), "the refusal does not name the chat tool that can switch it: %s" % said[0][:160]
     rows = [r for r in c.audit() if r["ts"] >= t0 and r["action"].startswith("uisocket.")]
@@ -117,15 +121,14 @@ def sc_saver_style(c):
     first = json.loads(pull_text(c, path, "saver0") or "{}")
     start_style = first.get("style", "logo")
     w = settings_open(c, "screen saver", "Screen saver")
-    labels = [b[4] for b in buttons_of(screen_app(c)[1])]
-    styles = [l.split(": ", 1)[1] for l in labels if l.startswith("Screen saver style: ")]
+    styles = C.open_choice(c, "Screen saver style")  # a choice row since the redesign: its first press lists the styles
     assert styles == ["Logo", "Logo + clock", "Small logo", "Breathing", "Stars", "Photos"], "the style row offers %s" % styles
     kept = {}
     ref = dict(first)
     try:
         for word, key in (("Stars", "starfield"), ("Photos", "slideshow")):
-            c.dev.run("input", "click", "Screen saver style: " + word)
-            time.sleep(2.5)
+            C.choose(c, "Screen saver style", word)
+            time.sleep(1)
             now = json.loads(pull_text(c, path, "saver-" + key) or "{}")
             kept[key] = now.get("style")
             assert now.get("style") == key, "choosing %s did not keep style=%s in screensaver-scnadmin.json: %s" % (word, key, now)
@@ -135,8 +138,8 @@ def sc_saver_style(c):
     finally:
         back = {"logo": "Logo", "logo_clock": "Logo + clock", "small": "Small logo", "breathing": "Breathing"}.get(start_style, "Logo")
         settings_open(c, "screen saver", "Screen saver")
-        c.dev.run("input", "click", "Screen saver style: " + back)
-        time.sleep(2.5)
+        C.choose(c, "Screen saver style", back)
+        time.sleep(1)
     final = json.loads(pull_text(c, path, "saver-final") or "{}")
     assert final.get("style") == start_style, "the style was not put back: %s" % final
     return "the real Screen saver page offers the six styles (Logo, Logo + clock, Small logo, Breathing, Stars, Photos); Stars and Photos were chosen with the screen program and the core kept style=%s in screensaver-scnadmin.json each time with the other choices unchanged; put back to %s" % (kept, start_style)
@@ -147,20 +150,19 @@ def sc_saver_style(c):
 def sc_lock_idle(c):
     t0 = int(time.time()) - 1
     settings_open(c, "screen saver", "Screen saver")
-    assert scroll_to(c, "Lock the screen when idle: Never"), "the Screen saver page has no lock-after-idle row"
-    for choice in ("5 min", "10 min", "15 min", "30 min", "60 min"):
-        assert scroll_to(c, "Lock the screen when idle: " + choice), "the lock row lacks the choice %s" % choice
+    offered = C.open_choice(c, "Lock the screen when idle")
+    assert offered == ["Never", "5 min", "10 min", "15 min", "30 min", "60 min"], "the lock-after-idle row offers %s" % offered
     rc, ls = c.dev.run("files", "ls", DATA)
     before = "lockscreen-scnadmin.json" in ls
-    c.dev.run("input", "click", "Lock the screen when idle: 5 min")
-    time.sleep(2.5)
+    C.choose(c, "Lock the screen when idle", "5 min")
+    time.sleep(1)
     text = pull_text(c, DATA + "/lockscreen-scnadmin.json", "lock5")
     assert text is not None, "no lockscreen-scnadmin.json after choosing 5 min (it existed before: %s)" % before
     assert json.loads(text).get("auto_min") == 5, "the kept choice is %s, not 5 minutes" % text
     other = pull_text(c, DATA + "/lockscreen-nobody.json", "locknobody")
     assert other is None, "another person's lock file appeared"
-    c.dev.run("input", "click", "Lock the screen when idle: Never")
-    time.sleep(2.5)
+    C.choose(c, "Lock the screen when idle", "Never")
+    time.sleep(1)
     text = pull_text(c, DATA + "/lockscreen-scnadmin.json", "lock0")
     assert text is not None and json.loads(text).get("auto_min", 0) == 0, "Never was not kept: %s" % text
     return "the real Screen saver page has the lock-after-idle row (Never, 5, 10, 15, 30, 60 min); 5 min was kept for the signed-in person in lockscreen-scnadmin.json (auto_min 5), Never put it back (auto_min 0, the default); no file for anyone else"
@@ -248,16 +250,16 @@ def sc_doctor_manual(c):
 @tidy
 def sc_appearance_switches(c):
     w = settings_open(c, "appearance", "Appearance")
-    assert "Experimental versions on the UI SDK" in w and "Use the new screens everywhere (experimental)" in w, "no heading or master switch"
+    assert "New screens (experimental)" in w and "Use the new screens everywhere (experimental)" in w, "no heading or master switch"
     st = screen_app(c)[1]
-    allnames = sorted(set(re.findall(r"^\s+\d+,-?\d+\s+(\S.*? version \(experimental\))$", st, re.M)))
+    allnames = sorted(set(re.findall(r"^\s+\d+,-?\d+\s+(\S.*? \(new screens, experimental\))$", st, re.M)))
     ids = open(os.path.join(HERE, "..", "..", "crates", "iyakki-shared", "src", "sdkapps.rs")).read()
     want = len(re.search(r"pub const IDS: \[&str; \d+\] = \[(.*?)\];", ids).group(1).split(","))
     assert len(allnames) == want, "%d per-app switches on the page, the build's own list of SDK apps (sdkapps::IDS) has %d: %s" % (len(allnames), want, allnames[:5])
-    for need in ("CHAT version (experimental)", "SETTINGS version (experimental)", "DOCTOR version (experimental)", "STORE version (experimental)", "FLOWS version (experimental)"):
+    for need in ("Chat (new screens, experimental)", "Settings (new screens, experimental)", "Doctor (new screens, experimental)", "Store (new screens, experimental)", "Flows (new screens, experimental)"):
         assert need in allnames, "no switch %r" % need
     assert len(allnames) == len(set(allnames)), "a switch label appears twice"
-    return "the real Appearance page lists the heading 'Experimental versions on the UI SDK', the master switch and %d distinct per-app switches labelled '<NAME> version (experimental)', as many as the build's own list of SDK apps (sdkapps::IDS); CHAT, SETTINGS, DOCTOR, STORE, FLOWS among them; no label twice" % len(allnames)
+    return "the real Appearance page lists the heading 'New screens (experimental)', the master switch and %d distinct per-app switches labelled '<Name> (new screens, experimental)', as many as the build's own list of SDK apps (sdkapps::IDS); CHAT, SETTINGS, DOCTOR, STORE, FLOWS among them; no label twice" % len(allnames)
 
 
 @scenario("settings_battery_page_and_kernel_agree_there_is_no_battery", ["F-BATT-01"])
@@ -320,23 +322,23 @@ def sc_appearance_parts(c):
     m = re.match(r"Preview: (\w+) icons, (\w+) style, launcher (\w+), dock (\w+)", start)
     assert m, "no live preview line on the Appearance page: %r" % start
     shape0, style0, launcher0, dock0 = m.groups()
-    steps = [("Icon style: flat", "flat style"), ("Icon shape: circle", "circle icons"), ("Dock: left", "dock left")]
-    undo = ["Icon style: " + style0, "Icon shape: " + shape0, "Dock: " + dock0]
+    steps = [(("Icon style", "flat"), "flat style"), (("Icon shape", "circle"), "circle icons"), (("Dock", "left"), "dock left")]
+    undo = [("Icon style", style0), ("Icon shape", shape0), ("Dock", dock0)]
     seen = []
     try:
-        for label, want in steps:
-            assert scroll_to(c, label), "no button %r" % label
-            rc, out = c.dev.run("input", "click", label)
-            assert rc == 0, out
-            time.sleep(2.5)
+        for (row, choice), want in steps:
+            C.choose(c, row, choice)  # a choice row since the redesign: press the row, then its `ROW: CHOICE` button
+            time.sleep(1.5)
             now = preview_line(c)
-            assert want in now, "after %r the live preview says %r" % (label, now)
+            assert want in now, "after %r: %r the live preview says %r" % (row, choice, now)
             seen.append(now)
     finally:
-        for label in undo:
-            if scroll_to(c, label):
-                c.dev.run("input", "click", label)
-                time.sleep(2)
+        for row, choice in undo:
+            try:
+                C.choose(c, row, choice)
+            except AssertionError:
+                pass
+            time.sleep(1.5)
     end = preview_line(c)
     assert end == start, "the Look was not put back: %r -> %r" % (start, end)
     looks = [r["detail"] for r in c.audit() if r["ts"] >= t0 and r["action"] == "settings.display.look"]

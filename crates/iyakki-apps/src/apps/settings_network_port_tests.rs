@@ -45,7 +45,7 @@ fn open_form(a: &mut SettingsApp) -> (FormKind, Form) {
 }
 
 fn fleet_status() -> FleetStatus {
-    FleetStatus { me: "ada".into(), my_fingerprint: "aa:bb".into(), listening: None, accept: Default::default(), fleets: vec![], offers: vec![], requests: vec![], pending: vec![], inbox: vec![], outbox: vec![], tls: false, relay: String::new() }
+    FleetStatus { me: "ada".into(), my_fingerprint: "aa:bb".into(), listening: None, accept: Default::default(), fleets: vec![], offers: vec![], requests: vec![], pending: vec![], inbox: vec![], outbox: vec![], tls: false, relay: String::new(), quiet: String::new(), work: Default::default() }
 }
 
 // ---- Remote access ----------------------------------------------------------------------------------------------------------------

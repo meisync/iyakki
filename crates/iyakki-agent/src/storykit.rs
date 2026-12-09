@@ -54,7 +54,8 @@ impl Synth for ServicesSynth {
 
 /// The story store of `user` (home folder and writable folders as the account has them).
 pub fn open(policy: &iyakki_sec::policy::Policy, user: &str, data_dir: &std::path::Path) -> iyakki_shared::story::StoryStore {
-    open_at(policy, user, data_dir, crate::scope::home_root(user, data_dir))
+    // the story preferences and stories are written here: a test run (IYAKKI_NO_HOST_HOME=1) keeps them in the account's own folder under its data folder, never in a $HOME the tests share
+    open_at(policy, user, data_dir, crate::scope::home_root_for_writes(user, data_dir))
 }
 
 /// The store of `user` whose home folder is `home` (tests, and accounts whose home is not the usual one).

@@ -509,6 +509,10 @@ pub type WidgetsTile = SdkAppTile<WidgetsApp>;
 /// (and still has the Manual tests tab).
 pub type DoctorTile = SdkAppTile<DoctorApp>;
 
+/// MACHINES on the UI SDK (F-FLEET-33): the Machines switcher of the pair group as a tile of its own over the core's Machines port (`machines_port.rs`). It has no older
+/// screen and no switch (the person's choice does not apply); it is opened by Control + Alt + S and the top bar's switch, and has no tile on the home grid.
+pub type MachinesTile = SdkAppTile<iyakki_app_machines::MachinesApp>;
+
 /// DEV TOOLS on the UI SDK (migration of the native tile `iyakki-tile-devtools`): the thirteen developer tools through the devtools port (`devtools_sdk.rs`);
 /// the person's choice under the id `devtools` (`display_sdk_apps_set` with app `devtools`). The usual screen stays the default.
 pub type DevToolsTile = SdkAppTile<DevToolsApp>;
@@ -562,7 +566,7 @@ pub type LabTile = SdkAppTile<LabSdkApp>;
 pub type VoiceTile = SdkAppTile<VoiceSdkApp>;
 
 /// STORE on the UI SDK, the DISCOVER slice (migration of the native tile `iyakki-tile-store`): browse the catalogs, the details, the install review and the install, and remove,
-/// through the store port (`store_sdk.rs`); the person's choice under the id `store` (`display_sdk_apps_set` with app `store`). The usual screen stays the default (it has
+/// through the store port (`store_sdk.rs`); the SDK Store is the default since 2026-12-08 (F-SDK-9999l; `classic-store` goes back to the usual screen, which has
 /// Installed, Publishers, Settings and Setup).
 pub type StoreSdkTile = SdkAppTile<StoreSdkApp>;
 /// TALES on the UI SDK, the WRITE AND LISTEN slice (the native tile is `iyakki-tile-tales`): describe a story, have it written, keep it in the library, read it aloud and
@@ -775,16 +779,29 @@ pub type FilesTile = SdkAppTile<FilesApp>;
 
 /// The header accent of FILES: its own, so no other app's header looks like it (`design_tests::each_apps_header_carries_its_own_accent`).
 pub const FILES_ACCENT: [u8; 4] = iyakki_ui_sdk::themecolours::FILES;
+pub const MACHINES_ACCENT: [u8; 4] = iyakki_ui_sdk::themecolours::MACHINES;
 
 pub(super) fn make_files(cx: &AppCx, user: &str) -> FilesApp {
     // F-SDK-9910: Google Drive is one more place when the owner's registration is in the vault (the core answers; nothing is added otherwise)
     let mut drives: Vec<Box<dyn iyakki_ui_sdk::places::PlaceConnector>> = super::files_gdrive_port::CoreGoogleDrive::probe(cx.core.clone(), user).into_iter().map(|d| Box::new(d) as Box<dyn iyakki_ui_sdk::places::PlaceConnector>).collect();
     // F-SDK-9910b: and one place for each Google service account (a switched-off one asks for Allow) of the vault
     drives.extend(super::files_gdrive_port::CoreGoogleDrive::probe_accounts(cx.core.clone(), user).into_iter().map(|d| Box::new(d) as Box<dyn iyakki_ui_sdk::places::PlaceConnector>));
+    // F-SDK-5903: the host computer's folders, read only, when host files work here and the person accepted what they allow
+    drives.extend(super::files_hostplace_port::host_place(Box::new(super::hostfiles_sdk::CoreHostFilesPort::new(cx))));
+    // F-SDK-5903: the servers saved in Remote files, browse only, one place each (the core's manager keeps the pins and the vault)
+    drives.extend(super::files_remoteplace_port::remote_places(cx));
     let mut app = FilesApp::new(super::app_files_port::scoped_files(cx, user, iyakki_app_files::ID), drives);
     // F-SDK-9900: a window whose computer offers a folder (the connector) gets "This computer" as a place; its copies ask first and wait in the core's queue
     if let Some(door) = super::files_hostdoor_port::CoreHostDoor::probe(cx.core.clone(), user) {
         app = app.with_host_door(std::rc::Rc::new(door));
+    } else {
+        // F-SDK-9977: a folder offered after Files was opened joins the strip on the beats (a cheap look every few beats, none once the place is there)
+        let (core, who) = (cx.core.clone(), user.to_string());
+        app = app.with_host_door_watch(Box::new(move || super::files_hostdoor_port::CoreHostDoor::probe(core.clone(), &who).map(|d| std::rc::Rc::new(d) as std::rc::Rc<dyn iyakki_ui_sdk::hostdoor::HostDoorPort>)));
+    }
+    // F-SDK-9950e: while a folder of the window's computer is open, a big download can land in it (the core asks first and keeps the audit)
+    if let Some(sink) = super::files_hostdoor_port::CoreLocalSink::probe(cx.core.clone(), user) {
+        app = app.with_local_sink(Box::new(sink));
     }
     // F-SDK-9571: "Apps' files", the four views gathered across the apps' own folders, when the core serves the rows and some app keeps something
     if let Some(rows) = super::files_appdata_port::CoreAppData::probe(cx.core.clone(), user) {
@@ -1114,7 +1131,8 @@ fn make_ide_features(cx: &AppCx, user: &str, asked: &Asked) -> super::ide_featur
     let probe = crate::agent();
     let data = cx.data_dir();
     let features = super::features_port::CoreFeaturesPort::new(probe.host_probe().feature_ledger(data), user);
-    let handsoff = (!workspace.is_empty()).then(|| Box::new(super::handsoff_port::CoreHandsOffPort::new(probe.host_probe().handsoff(data), cx.session.policy.clone(), user, &workspace)) as Box<dyn iyakki_ui_sdk::handsoff::HandsOffPort>);
+    // D-IDE-STRATEGY-1: Hands-off left the Features tab; it is chosen from the chat's Strategy picker (the pane's code stays reachable through `IdeFeaturesApp::new`)
+    let handsoff: Option<Box<dyn iyakki_ui_sdk::handsoff::HandsOffPort>> = None;
     // the map pane asks the same ledger for the open rows of the FEATURES.md of the workspace the IDE opened (the core reads it; F-SDK-7411)
     let map = super::features_port::CoreFeaturesPort::new(probe.host_probe().feature_ledger(data), user);
     let app = super::ide_features_app::IdeFeaturesApp::new(Box::new(features), handsoff).with_map(Box::new(map));
@@ -1124,7 +1142,7 @@ fn make_ide_features(cx: &AppCx, user: &str, asked: &Asked) -> super::ide_featur
     }
     let session = std::path::Path::new(&workspace).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // F-IDE-130: the agent inbox over the same facet, for the same person
-    app.with_background(Box::new(super::work_port::CoreWorkPort::new(probe.host_probe().work(data), user)), &session).with_agents(Box::new(super::work_port::CoreAgentsPort::new(probe.host_probe().work(data), user)))
+    app.with_background(Box::new(super::work_port::CoreWorkPort::new(probe.host_probe().work(data), user)), &session).with_agents(Box::new(super::work_port::CoreAgentsPort::new(probe.host_probe().work(data), user))).with_work(Box::new(super::work_port::CoreWorkPort::new(probe.host_probe().work(data), user)))
 }
 
 fn make_ide_features_plain(cx: &AppCx, user: &str) -> super::ide_features_app::IdeFeaturesApp {
@@ -1329,6 +1347,22 @@ impl Default for DevToolsTile {
     }
 }
 
+fn make_machines(cx: &AppCx, _user: &str) -> iyakki_app_machines::MachinesApp {
+    iyakki_app_machines::MachinesApp::new(Box::new(super::machines_port::CoreMachinesPort::new(cx)))
+}
+
+impl MachinesTile {
+    pub fn new() -> MachinesTile {
+        SdkAppTile::with(iyakki_app_machines::MachinesApp::empty(), Look { title: "MACHINES", icon: Icon::Mesh, accent: MACHINES_ACCENT, hint: iyakki_app_machines::HINT }, make_machines)
+    }
+}
+
+impl Default for MachinesTile {
+    fn default() -> Self {
+        MachinesTile::new()
+    }
+}
+
 fn make_doctor(cx: &AppCx, _user: &str) -> DoctorApp {
     DoctorApp::new(Box::new(super::doctor_sdk::CoreDoctorPort::new(cx)))
 }
@@ -1453,6 +1487,10 @@ pub fn tile_for_in(cx: &AppCx, app: iyakki_sec::policy::App, cloud: &iyakki_clou
     // the test bench is its own choice (`widgets`); it opens in place of SAMPLE
     if matches!(app, P::Sample) && chosen(cx, "widgets") {
         return Some(Box::new(WidgetsTile::new()));
+    }
+    // F-FLEET-33: MACHINES has no older screen and no switch
+    if matches!(app, P::Machines) {
+        return Some(Box::new(MachinesTile::new()));
     }
     // F-SDK-8702: the SDK Radio is the only RADIO; there is no switch and no older screen
     if matches!(app, P::Radio) {
@@ -1792,7 +1830,7 @@ mod tests {
         let user = cx.session.user.clone();
         assert!(!chosen(&cx, "cli") && tile_for(&cx, P::Cli).is_none() && tile_for(&cx, P::Edit).is_none(), "the old screen is the default");
         let said = set_chosen(&*core, &user, "cli", true).unwrap();
-        assert_eq!(said, "EDIT: the usual screen. CLI: the SDK version. CALENDAR: the usual screen. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the usual screen. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen.");
+        assert_eq!(said, "EDIT: the usual screen. CLI: the SDK version. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen.");
         assert!(chosen(&cx, "cli") && !chosen(&cx, "edit"));
         assert_eq!(tile_for(&cx, P::Cli).map(|t| t.title()), Some("CLI"));
         assert!(tile_for(&cx, P::Edit).is_none(), "EDIT was not chosen");

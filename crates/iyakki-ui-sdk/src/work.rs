@@ -8,6 +8,8 @@
 
 use std::collections::BTreeSet;
 
+use iyakki_work_model as wm;
+
 /// What a port call can answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WorkError {
@@ -120,6 +122,53 @@ pub struct WorkRun {
     pub paused: bool,
 }
 
+/// One work item as the Work pane lists it (F-SDK-9995). Names, words and numbers: never the goal text or what a card protects.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkItemRow {
+    pub id: String,
+    pub title: String,
+    /// The model's word: `queued`, `leased`, `running`, `needs_approval`, `blocked`, `succeeded`, `failed`, `cancelled`, `expired`, `poisoned`.
+    pub state: String,
+    /// Why it is not going, or how it ended, in words (empty when nothing holds it).
+    pub waits_for: String,
+    /// The computer that holds its lease (empty when none).
+    pub host: String,
+    pub pct: u8,
+    pub cost_cents: u64,
+    pub paused: bool,
+    /// The one line of the card that waits for the person on `host` (empty when none).
+    pub card: String,
+    /// The ids it needs.
+    pub needs: Vec<String>,
+}
+
+/// A plan in the pane: proposed plans wait for a person; accepted and rejected ones are history.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkPlanRow {
+    pub id: String,
+    pub title: String,
+    pub items: u32,
+    /// Waits for a person to accept it (nothing of it runs yet).
+    pub proposed: bool,
+    pub state: String,
+}
+
+/// A computer of the fleet as the pane shows it: its state and how many of its slots hold a lease.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkHostRow {
+    pub name: String,
+    pub state: String,
+    pub held: u32,
+    pub slots: u32,
+}
+
+impl WorkHostRow {
+    /// `pc-b · up · 2 of 2 slots held`.
+    pub fn line(&self) -> String {
+        format!("{} · {} · {} of {} slots held", self.name, self.state, self.held, self.slots)
+    }
+}
+
 /// The person's work ledger as the Background line needs it.
 pub trait WorkPort {
     /// How is the background work going?
@@ -141,6 +190,37 @@ pub trait WorkPort {
     fn runs(&mut self, _session: &str) -> Result<Vec<WorkRun>, WorkError> {
         Ok(vec![])
     }
+    /// F-SDK-9995: every item of the ledger (the Work pane). A port that cannot say has none.
+    fn items(&mut self) -> Result<Vec<WorkItemRow>, WorkError> {
+        Ok(vec![])
+    }
+    /// F-SDK-9995: the plans (proposed ones wait for the person).
+    fn plans(&mut self) -> Result<Vec<WorkPlanRow>, WorkError> {
+        Ok(vec![])
+    }
+    /// F-SDK-9995: the computers and the slots they hold (the Machines line).
+    fn hosts(&mut self) -> Result<Vec<WorkHostRow>, WorkError> {
+        Ok(vec![])
+    }
+    /// F-SDK-9995: end an item (and what needs it). The VIEW has asked the person already; the core's own card is the second lock.
+    fn cancel(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Unavailable)
+    }
+    /// F-SDK-9995: hold an item back (`on`) or let it go again.
+    fn pause(&mut self, _id: &str, _on: bool) -> Result<String, WorkError> {
+        Err(WorkError::Unavailable)
+    }
+    /// F-SDK-9995: send a failed, expired or poisoned item round again.
+    fn retry(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Unavailable)
+    }
+    /// F-SDK-9995: accept a proposed plan (its items arrive together). The VIEW has asked first.
+    fn plan_accept(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Unavailable)
+    }
+    fn plan_reject(&mut self, _id: &str) -> Result<String, WorkError> {
+        Err(WorkError::Unavailable)
+    }
     /// How the work of ONE workspace is going (the picker's choice). A port that cannot tell them apart answers for all.
     fn background_of(&mut self, _session: &str) -> Result<WorkLine, WorkError> {
         self.background()
@@ -159,6 +239,10 @@ pub struct MemWork {
     pub log: Vec<String>,
     /// How many times `background` was read.
     pub reads: u32,
+    /// F-SDK-9995: the real work model behind the pane, when a test or a sample gives one: items, plans and hosts then come from it and the
+    /// changes go through its rules (`WrongState`, `UnknownWork` ...), so an app test is faithful.
+    master: Option<wm::Master>,
+    now: u64,
 }
 
 impl MemWork {
@@ -169,6 +253,29 @@ impl MemWork {
     /// A core that serves no work ledger.
     pub fn unavailable() -> MemWork {
         MemWork { off: true, ..MemWork::default() }
+    }
+
+    /// A ledger that is the model's own master (F-SDK-9995).
+    pub fn with_master(m: wm::Master) -> MemWork {
+        MemWork { master: Some(m), ..MemWork::default() }
+    }
+
+    /// The master behind it, to drive hosts in a test. Panics when there is none.
+    pub fn master_mut(&mut self) -> &mut wm::Master {
+        self.master.as_mut().expect("this MemWork has no master")
+    }
+
+    /// The model's tick (the pane's changes carry it).
+    pub fn advance(&mut self, ticks: u64) {
+        self.now += ticks;
+    }
+
+    fn model(&mut self) -> Result<(&mut wm::Master, u64), WorkError> {
+        if self.off {
+            return Err(WorkError::Unavailable);
+        }
+        let now = self.now;
+        self.master.as_mut().map(|m| (m, now)).ok_or(WorkError::Unavailable)
     }
 
     pub fn set_line(&mut self, l: WorkLine) {
@@ -223,6 +330,48 @@ impl WorkPort for MemWork {
         l.kept = self.kept.iter().cloned().collect();
         Ok(l)
     }
+    fn items(&mut self) -> Result<Vec<WorkItemRow>, WorkError> {
+        let (m, _) = self.model()?;
+        Ok(m.state().items.values().map(item_row).collect())
+    }
+    fn plans(&mut self) -> Result<Vec<WorkPlanRow>, WorkError> {
+        let (m, _) = self.model()?;
+        Ok(m.state().plans.iter().map(|(id, (p, st))| WorkPlanRow { id: id.to_string(), title: p.title.clone(), items: p.items.len() as u32, proposed: *st == wm::PlanState::Proposed, state: format!("{st:?}").to_lowercase() }).collect())
+    }
+    fn hosts(&mut self) -> Result<Vec<WorkHostRow>, WorkError> {
+        let (m, _) = self.model()?;
+        Ok(m.digest(None).hosts.into_iter().map(|(id, st, held, slots)| WorkHostRow { name: id.to_string(), state: format!("{st:?}").to_lowercase(), held, slots }).collect())
+    }
+    fn cancel(&mut self, id: &str) -> Result<String, WorkError> {
+        let (m, now) = self.model()?;
+        m.cancel(&wm::WorkId::new(id), now).map_err(refused)?;
+        self.log.push(format!("cancel {id}"));
+        Ok(format!("{id} is cancelled."))
+    }
+    fn pause(&mut self, id: &str, on: bool) -> Result<String, WorkError> {
+        let (m, now) = self.model()?;
+        m.pause(&wm::WorkId::new(id), on, now).map_err(refused)?;
+        self.log.push(format!("pause {id} {}", if on { "on" } else { "off" }));
+        Ok(if on { format!("{id} is held back.") } else { format!("{id} goes on.") })
+    }
+    fn retry(&mut self, id: &str) -> Result<String, WorkError> {
+        let (m, now) = self.model()?;
+        m.retry(&wm::WorkId::new(id), now).map_err(refused)?;
+        self.log.push(format!("retry {id}"));
+        Ok(format!("{id} is queued again."))
+    }
+    fn plan_accept(&mut self, id: &str) -> Result<String, WorkError> {
+        let (m, now) = self.model()?;
+        let ids = m.plan_accept(&wm::PlanId::new(id), now).map_err(refused)?;
+        self.log.push(format!("plan accept {id}"));
+        Ok(format!("Plan {id} accepted: {} item(s) queued.", ids.len()))
+    }
+    fn plan_reject(&mut self, id: &str) -> Result<String, WorkError> {
+        let (m, now) = self.model()?;
+        m.plan_reject(&wm::PlanId::new(id), now).map_err(refused)?;
+        self.log.push(format!("plan reject {id}"));
+        Ok(format!("Plan {id} rejected: nothing of it runs."))
+    }
     fn set_keep(&mut self, session: &str, on: bool) -> Result<String, WorkError> {
         if self.off {
             return Err(WorkError::Unavailable);
@@ -238,5 +387,30 @@ impl WorkPort for MemWork {
             self.kept.remove(session);
             Ok(format!("{session} stops when you sign out."))
         }
+    }
+}
+
+/// The model's refusal as the sentence the pane shows.
+fn refused(e: wm::WorkError) -> WorkError {
+    WorkError::Refused(e.words)
+}
+
+/// One model item as a pane row.
+pub fn item_row(i: &wm::Item) -> WorkItemRow {
+    let waits_for = match (i.state, &i.reason) {
+        (_, wm::Reason::None) => String::new(),
+        (_, r) => r.words(),
+    };
+    WorkItemRow {
+        id: i.spec.id.to_string(),
+        title: i.spec.title.clone(),
+        state: i.state.word().to_string(),
+        waits_for,
+        host: i.lease.as_ref().map(|l| l.host.to_string()).unwrap_or_default(),
+        pct: i.pct,
+        cost_cents: i.cost_cents,
+        paused: i.paused,
+        card: i.card.as_ref().map(|c| c.summary.clone()).unwrap_or_default(),
+        needs: i.spec.deps.iter().map(|d| d.on.to_string()).collect(),
     }
 }

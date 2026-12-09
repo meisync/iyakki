@@ -495,7 +495,7 @@ pub fn read_pending_conf(path: &Path) -> Option<String> {
 /// First boot after an install: format the marked partition as the IYAKKI-DATA volume. Returns its name.
 pub fn format_pending(roots: &Roots, mke2fs: &Path) -> Result<Option<String>, String> {
     let Some(dev) = find_pending(roots) else { return Ok(None) };
-    make_filesystem(mke2fs, &dev.path)?;
+    make_filesystem(mke2fs, &dev.path, is_stick(roots, &dev))?;
     if probe(&dev.path)? != Content::Iyakki {
         return Err("the new data filesystem did not verify".into());
     }
@@ -615,6 +615,10 @@ pub fn space(path: &Path) -> Option<(u64, u64)> {
 /// Mount/unmount seam, so the destructive flow can be tested without root.
 pub trait Mounter: Send + Sync {
     fn mount(&self, dev: &Path, target: &Path) -> Result<(), String>;
+    /// Mount with extra mount options (the `data` string of mount(2)); a mounter that has no use for them ignores them.
+    fn mount_with(&self, dev: &Path, target: &Path, _opts: &str) -> Result<(), String> {
+        self.mount(dev, target)
+    }
     fn unmount(&self, target: &Path) -> Result<(), String>;
 }
 
@@ -623,10 +627,14 @@ pub struct SysMounter;
 #[cfg(target_os = "linux")]
 impl Mounter for SysMounter {
     fn mount(&self, dev: &Path, target: &Path) -> Result<(), String> {
+        self.mount_with(dev, target, "")
+    }
+
+    fn mount_with(&self, dev: &Path, target: &Path, opts: &str) -> Result<(), String> {
         use std::os::unix::ffi::OsStrExt;
         let _ = std::fs::create_dir_all(target);
         let (s, t) = (std::ffi::CString::new(dev.as_os_str().as_bytes()).map_err(|e| e.to_string())?, std::ffi::CString::new(target.as_os_str().as_bytes()).map_err(|e| e.to_string())?);
-        let (f, d) = (std::ffi::CString::new("ext4").unwrap(), std::ffi::CString::new("").unwrap());
+        let (f, d) = (std::ffi::CString::new("ext4").unwrap(), std::ffi::CString::new(opts).map_err(|e| e.to_string())?);
         // SAFETY: all pointers are valid NUL-terminated strings for the duration of the call.
         let rc = unsafe { libc::mount(s.as_ptr(), t.as_ptr(), f.as_ptr(), libc::MS_NOSUID | libc::MS_NODEV, d.as_ptr().cast()) };
         if rc == 0 { Ok(()) } else { Err(format!("mount {}: {}", dev.display(), std::io::Error::last_os_error())) }
@@ -691,7 +699,9 @@ pub fn mount_data_waiting(roots: &Roots, mounter: &dyn Mounter, data_dir: &Path,
     let dev = find_data_with_cmdline(roots, choice, cmdline).or_else(|| find_data_with_cmdline(roots, choice, ""));
     let Some(dev) = dev else { return Ok(None) };
     let _ = std::fs::create_dir_all(data_dir);
-    mounter.mount(&dev.path, data_dir)?;
+    // a stick: no background inode-table zeroing after the mount (it wrote 32 MB in 30 s on a real USB 2.0 stick, against the read of the root
+    // image from the same stick). Safe for a volume an older image made too: the option only skips the lazy zeroing the kernel would do.
+    mounter.mount_with(&dev.path, data_dir, if is_stick(roots, &dev) { "noinit_itable" } else { "" })?;
     set_private(data_dir);
     Ok(Some(dev.name))
 }
@@ -805,7 +815,25 @@ const SMALL_VOLUME: u64 = 512 << 20;
 /// SSD took ~7 s of boot (nothing needs the old contents trimmed; the volume is new). Lazy table and journal
 /// initialisation keep the filesystem fully valid (checksummed groups are flagged uninitialised) and the journal stays.
 pub fn mke2fs_args(dev: &Path, size_bytes: u64) -> Vec<std::ffi::OsString> {
-    mke2fs_args_with(dev, size_bytes, &fresh_uuid())
+    mke2fs_args_for(dev, size_bytes, false)
+}
+
+/// [`mke2fs_args`] for a data partition that is on a stick (removable or on the USB bus, see [`is_stick`]): fewer metadata structures to write.
+/// Measured on a real Transcend JetFlash USB 2.0 stick, 57.6 GB partition (2026-12-08): the arguments of an internal disk 77.6 s,
+/// plus `packed_meta_blocks=1` 27.9 s, plus `-O ^resize_inode,sparse_super2` and `num_backup_sb=1` 5.5 s (`num_backup_sb=0` 2.1 s, but
+/// one backup superblock stays so `e2fsck` has something to fall back on); the result passes `e2fsck -fn`.
+pub fn mke2fs_args_for(dev: &Path, size_bytes: u64, stick: bool) -> Vec<std::ffi::OsString> {
+    mke2fs_args_with(dev, size_bytes, &fresh_uuid(), stick)
+}
+
+/// Is this disk or partition a stick: the kernel says it is removable, or its device path in sysfs runs through the USB bus (many sticks
+/// report `removable` 0)? Only the first-start format and the mount options of such a disk differ; an internal disk is left as it was.
+pub fn is_stick(roots: &Roots, dev: &BlockDev) -> bool {
+    if dev.removable {
+        return true;
+    }
+    let disk = dev.parent.as_deref().unwrap_or(&dev.name);
+    std::fs::canonicalize(roots.sys_block.join(disk).join("device")).is_ok_and(|p| p.components().any(|c| c.as_os_str().to_string_lossy().starts_with("usb")))
 }
 
 /// A random (version 4) UUID from `/dev/urandom`, which never waits. Handing `mke2fs` its UUID and directory hash seed
@@ -826,7 +854,7 @@ fn fresh_uuid() -> String {
     format!("{}-{}-{}-{}-{}", h[0..4].concat(), h[4..6].concat(), h[6..8].concat(), h[8..10].concat(), h[10..16].concat())
 }
 
-fn mke2fs_args_with(dev: &Path, size_bytes: u64, uuid: &str) -> Vec<std::ffi::OsString> {
+fn mke2fs_args_with(dev: &Path, size_bytes: u64, uuid: &str, stick: bool) -> Vec<std::ffi::OsString> {
     let mut a: Vec<std::ffi::OsString> = ["-t", "ext4", "-L", LABEL, "-U", uuid, "-F", "-q", "-m", "1"].iter().map(Into::into).collect();
     if size_bytes >= BIG_DEVICE {
         a.extend(["-i", "65536"].iter().map(std::ffi::OsString::from));
@@ -835,8 +863,12 @@ fn mke2fs_args_with(dev: &Path, size_bytes: u64, uuid: &str) -> Vec<std::ffi::Os
     if size_bytes >= SMALL_VOLUME {
         a.extend(["-J".into(), format!("size={JOURNAL_MIB}").into()]);
     }
+    if stick {
+        a.extend(["-O", "^resize_inode,sparse_super2"].iter().map(std::ffi::OsString::from));
+    }
     a.push("-E".into());
-    a.push(format!("nodiscard,lazy_itable_init=1,lazy_journal_init=1,hash_seed={uuid}").into());
+    let packed = if stick { ",packed_meta_blocks=1,num_backup_sb=1" } else { "" };
+    a.push(format!("nodiscard,lazy_itable_init=1,lazy_journal_init=1,hash_seed={uuid}{packed}").into());
     a.push(dev.into());
     a
 }
@@ -847,9 +879,9 @@ fn device_size(dev: &Path) -> u64 {
 }
 
 /// Run `mke2fs` without a shell.
-fn make_filesystem(mke2fs: &Path, dev: &Path) -> Result<(), String> {
+fn make_filesystem(mke2fs: &Path, dev: &Path, stick: bool) -> Result<(), String> {
     let out = std::process::Command::new(mke2fs)
-        .args(mke2fs_args(dev, device_size(dev)))
+        .args(mke2fs_args_for(dev, device_size(dev), stick))
         .stdin(std::process::Stdio::null())
         .output()
         .map_err(|e| format!("could not run {}: {e}", mke2fs.display()))?;
@@ -876,7 +908,7 @@ pub fn persist(roots: &Roots, mounter: &dyn Mounter, mke2fs: &Path, scratch: &Pa
         Some(what) if !force => return Err(format!("{name} contains {what}; refusing to erase it without confirmation")),
         _ => {}
     }
-    make_filesystem(mke2fs, &dev.path)?;
+    make_filesystem(mke2fs, &dev.path, false)?;
     if probe(&dev.path)? != Content::Iyakki {
         return Err("the new filesystem did not verify".into());
     }
@@ -1366,10 +1398,74 @@ mod tests {
             }
             std::fs::create_dir_all(target).map_err(|e| e.to_string())
         }
+        fn mount_with(&self, dev: &Path, target: &Path, opts: &str) -> Result<(), String> {
+            self.calls.lock().unwrap().push(format!("opts [{opts}]"));
+            self.mount(dev, target)
+        }
         fn unmount(&self, target: &Path) -> Result<(), String> {
             self.calls.lock().unwrap().push(format!("umount {}", target.display()));
             Ok(())
         }
+    }
+
+    fn joined(a: Vec<std::ffi::OsString>) -> String {
+        a.iter().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>().join(" ")
+    }
+
+    /// KI-5975 / KI-3940, measured on a real Transcend JetFlash USB 2.0 stick (57.6 GB partition, 2026-12-08): mke2fs with the old arguments
+    /// 77.6 s, with `packed_meta_blocks=1` 27.9 s, with `-O ^resize_inode,sparse_super2` and `num_backup_sb=1` as well 5.5 s; `e2fsck -fn` passes.
+    #[test]
+    fn a_stick_gets_the_fast_format_and_an_internal_disk_keeps_the_old_one() {
+        let stick = joined(mke2fs_args_with(Path::new("/dev/x"), 57 << 30, "u", true));
+        assert!(stick.contains("-O ^resize_inode,sparse_super2"), "{stick}");
+        assert!(stick.contains("packed_meta_blocks=1,num_backup_sb=1"), "{stick}");
+        // the older rules stay
+        assert!(joined(mke2fs_args_with(Path::new("/dev/x"), 300 << 30, "u", true)).contains("-i 65536"), "the big-device rule stays");
+        assert!(stick.contains("-J size=32") && stick.contains("nodiscard,lazy_itable_init=1,lazy_journal_init=1,hash_seed=u"), "{stick}");
+        assert!(stick.ends_with("/dev/x"), "{stick}");
+        let internal = joined(mke2fs_args_with(Path::new("/dev/x"), 57 << 30, "u", false));
+        assert!(!internal.contains("sparse_super2") && !internal.contains("packed_meta_blocks") && !internal.contains("num_backup_sb") && !internal.contains("resize_inode"), "{internal}");
+        // the public entry points: the plain one is the internal-disk one
+        assert!(!joined(mke2fs_args(Path::new("/dev/x"), 57 << 30)).contains("sparse_super2"));
+        assert!(joined(mke2fs_args_for(Path::new("/dev/x"), 57 << 30, true)).contains("sparse_super2"));
+        assert!(!joined(mke2fs_args_for(Path::new("/dev/x"), 57 << 30, false)).contains("sparse_super2"));
+    }
+
+    #[test]
+    fn a_removable_or_usb_disk_is_a_stick_and_an_internal_one_is_not() {
+        let m = machine("isstick");
+        m.disk("sda", None, 8, &[]);
+        m.disk("sda1", Some("sda"), 4, &[]);
+        let part = |m: &Machine, n: &str| list(&m.roots).into_iter().find(|d| d.name == n).unwrap();
+        assert!(!is_stick(&m.roots, &part(&m, "sda1")), "internal disk, not removable, no usb in its device path");
+        std::fs::write(m.root.join("sys/block/sda/removable"), "1\n").unwrap();
+        assert!(is_stick(&m.roots, &part(&m, "sda1")), "removable flag");
+        // sysfs: /sys/block/sdb/device is a link into the bus path; a USB stick that does not set the removable flag has "usb" in it
+        m.disk("sdb", None, 8, &[]);
+        m.disk("sdb1", Some("sdb"), 4, &[]);
+        let real = m.root.join("sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0");
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::remove_dir_all(m.root.join("sys/block/sdb/device")).unwrap();
+        std::os::unix::fs::symlink(&real, m.root.join("sys/block/sdb/device")).unwrap();
+        assert!(is_stick(&m.roots, &part(&m, "sdb1")), "usb bus");
+    }
+
+    /// The kernel zeroes the inode tables in the background after the mount: on the real stick 32 MB in the first 30 s, competing with the
+    /// root image read from the same stick; `noinit_itable` writes 0 MB. A volume made by an older image (without sparse_super2) is mounted
+    /// the same way: the option only stops the lazy zeroing, the file system stays valid and e2fsck still finds its tables.
+    #[test]
+    fn a_stick_data_volume_is_mounted_without_the_background_inode_zeroing() {
+        let m = machine("mountstick");
+        m.disk("sdb", None, 8, &with(&ext4("IYAKKI-DATA")));
+        std::fs::write(m.root.join("sys/block/sdb/removable"), "1\n").unwrap();
+        let f = Fake { calls: Mutex::new(vec![]), fail_mount: false };
+        assert_eq!(mount_data(&m.roots, &f, &m.root.join("d1")), Ok(Some("sdb".into())));
+        assert!(f.calls.lock().unwrap().iter().any(|c| c == "opts [noinit_itable]"), "{:?}", f.calls.lock().unwrap());
+        let m2 = machine("mountinternal");
+        m2.disk("vdb", None, 8, &with(&ext4("IYAKKI-DATA")));
+        let g = Fake { calls: Mutex::new(vec![]), fail_mount: false };
+        assert_eq!(mount_data(&m2.roots, &g, &m2.root.join("d1")), Ok(Some("vdb".into())));
+        assert!(g.calls.lock().unwrap().iter().any(|c| c == "opts []"), "{:?}", g.calls.lock().unwrap());
     }
 
     #[test]
@@ -1482,7 +1578,7 @@ mod tests {
         assert!(f.calls.lock().unwrap().is_empty(), "no volume, nothing mounted");
         m.disk("vdb", None, 8, &with(&ext4("IYAKKI-DATA")));
         assert_eq!(mount_data(&m.roots, &f, &dir), Ok(Some("vdb".into())));
-        assert!(f.calls.lock().unwrap()[0].ends_with("var-lib-iyakki"));
+        assert!(f.calls.lock().unwrap().iter().any(|c| c.ends_with("var-lib-iyakki")));
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
         let bad = Fake { calls: Mutex::new(vec![]), fail_mount: true };

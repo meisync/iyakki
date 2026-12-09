@@ -27,13 +27,13 @@ fn nets(m: &MemGit) -> Vec<String> {
 fn the_reads_are_free_and_what_changes_a_clone_or_leaves_this_computer_asks() {
     let specs = tool_specs();
     let ask = |n: &str| specs.iter().find(|s| s.name == n).unwrap_or_else(|| panic!("no tool {n}")).ask;
-    for free in ["git_hosts", "git_host_repos", "git_repo_files", "git_repo_file", "git_repo_refs", "git_repo_issues", "git_branches", "git_parts", "git_job", "git_diff_view", "git_copilot_results", "git_readme_pictures"] {
+    for free in ["git_hosts", "git_host_repos", "git_repo_files", "git_repo_file", "git_repo_refs", "git_repo_issues", "git_branches", "git_parts", "git_job", "git_diff_view", "git_copilot_results", "git_readme_pictures", "git_readme_links"] {
         assert!(!ask(free), "{free} only reads");
     }
     for asks in ["git_repo_copy_address", "git_repo_open_web", "git_branch_create", "git_branch_switch", "git_amend", "git_stage_parts", "git_fetch", "git_pull", "git_push", "git_clone", "git_host_trust", "git_stop_waiting", "git_copilot_apply", "git_readme_web_pictures"] {
         assert!(ask(asks), "{asks} changes something or sends something");
     }
-    assert_eq!(specs.len(), 26);
+    assert_eq!(specs.len(), 27);
     assert!(specs.iter().all(|s| s.name.starts_with("git_") && s.schema.starts_with('{')));
 }
 

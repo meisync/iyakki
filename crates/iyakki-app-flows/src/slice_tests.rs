@@ -970,3 +970,135 @@ fn dragging_from_the_chosen_boxs_handle_to_another_box_joins_them_like_connect_a
     h.event(&UiEvent::Gesture(Gesture::DragEnd { dx: bx - sx, dy: by - sy }));
     assert!(h.app.edit_error().contains("joined already"), "{}", h.app.edit_error());
 }
+
+/// F-SDK-811a: the dialog of a manage page (its draw helper has no `cx`) is ticked with the host clock: the first frame is partway in, a later one whole.
+#[test]
+fn the_dialog_of_a_manage_page_fades_in_with_the_host_clock() {
+    let mem = MemFlows::demo();
+    let mut h = host(&mem, 1280, 720);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    tap(&mut h, "Templates");
+    tap(&mut h, "Make a flow");
+    h.tick(1000);
+    let first = h.record();
+    h.tick(11_000);
+    let later = h.record();
+    assert!(first != later, "the first frame of the dialog was drawn whole: it was never ticked");
+}
+
+fn full_motion_host_with_a_delete_card(mem: &MemFlows) -> Host<FlowsApp> {
+    let mut h = host(mem, 1280, 720);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    h.tick(1000);
+    press(&mut h, UiKey::Down);
+    tap(&mut h, "Delete flow");
+    h.tick(1050);
+    h.record();
+    h.tick(4000);
+    assert!(has_text(&h.record(), "Delete this flow?"));
+    h
+}
+
+/// F-SDK-811b: the confirmation of the flows list keeps being drawn after a No until its exit is over.
+#[test]
+fn a_cancelled_delete_card_of_the_list_fades_out_and_is_dropped_when_closed() {
+    let mem = MemFlows::demo();
+    let mut h = full_motion_host_with_a_delete_card(&mem);
+    press(&mut h, UiKey::Esc);
+    h.tick(4010);
+    assert!(has_text(&h.record(), "Delete this flow?"), "the card vanished at the answer: no exit was seen");
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Delete this flow?"), "the card stayed after its exit");
+    assert!(!h.app.asking());
+    assert!(calls_of(&mem, "delete_flow").is_empty());
+}
+
+#[test]
+fn a_confirmed_delete_of_the_list_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemFlows::demo();
+    let mut h = full_motion_host_with_a_delete_card(&mem);
+    tap_last(&mut h, "Delete the flow");
+    h.tick(4010);
+    assert_eq!(calls_of(&mem, "delete_flow"), vec!["f2".to_string()], "the delete waited for the fade");
+    assert!(has_text(&h.record(), "Delete this flow?"));
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Delete this flow?"));
+}
+
+fn full_motion_host(mem: &MemFlows) -> Host<FlowsApp> {
+    let mut h = host(mem, 1280, 720);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    h.tick(1000);
+    h
+}
+
+fn settle(h: &mut Host<FlowsApp>) {
+    h.tick(1050);
+    h.record();
+    h.tick(4000);
+}
+
+/// F-SDK-811b: the publish question of the editor.
+#[test]
+fn a_cancelled_publish_card_of_the_editor_fades_out_and_is_dropped_when_closed() {
+    let mem = MemFlows::demo();
+    let mut h = full_motion_host(&mem);
+    key(&mut h, 'e');
+    key(&mut h, 'p');
+    settle(&mut h);
+    assert!(has_text(&h.record(), "Publish this flow?"));
+    press(&mut h, UiKey::Esc);
+    h.tick(4010);
+    assert!(has_text(&h.record(), "Publish this flow?"), "the card vanished at the answer: no exit was seen");
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Publish this flow?"), "the card stayed after its exit");
+    assert_eq!(calls_of(&mem, "publish").len(), 0);
+}
+
+#[test]
+fn a_confirmed_publish_of_the_editor_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemFlows::demo();
+    let mut h = full_motion_host(&mem);
+    key(&mut h, 'e');
+    key(&mut h, 'p');
+    settle(&mut h);
+    tap_last(&mut h, "Publish");
+    h.tick(4010);
+    assert_eq!(calls_of(&mem, "publish").len(), 1, "the publish waited for the fade");
+    assert!(has_text(&h.record(), "Publish this flow?"));
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Publish this flow?"));
+}
+
+/// F-SDK-811b: the template question of a manage page.
+#[test]
+fn a_cancelled_template_card_of_a_manage_page_fades_out_and_is_dropped_when_closed() {
+    let mem = MemFlows::demo();
+    let mut h = full_motion_host(&mem);
+    tap(&mut h, "Templates");
+    tap(&mut h, "Make a flow");
+    settle(&mut h);
+    assert!(has_text(&h.record(), "Make a flow from this template?"));
+    press(&mut h, UiKey::Esc);
+    h.tick(4010);
+    assert!(has_text(&h.record(), "Make a flow from this template?"), "the card vanished at the answer: no exit was seen");
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Make a flow from this template?"), "the card stayed after its exit");
+}
+
+#[test]
+fn a_confirmed_webhook_card_of_a_manage_page_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemFlows::demo();
+    let mut h = full_motion_host(&mem);
+    tap(&mut h, "Webhooks");
+    tap(&mut h, "Turn off");
+    tap(&mut h, "Turn on");
+    settle(&mut h);
+    assert!(has_text(&h.record(), "Turn this webhook on?"));
+    tap_last(&mut h, "Turn on");
+    h.tick(4010);
+    assert_eq!(calls_of(&mem, "set_hook").last().unwrap(), "h1 on", "the change waited for the fade");
+    assert!(has_text(&h.record(), "Turn this webhook on?"));
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Turn this webhook on?"));
+}

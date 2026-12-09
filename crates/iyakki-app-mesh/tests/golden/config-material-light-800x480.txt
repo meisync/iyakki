@@ -34,6 +34,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 600 button Behind%20the%20dialog
 shadow 120 120.25 560 239.5 16 6 0000005a
 rrect 120 120.25 560 239.5 28 ece6f0ff
+outline 120 120.25 560 239.5 16 0.5 cac4d0ff
 text 132 132.25 20 1d1b20ff bold Consul%20connection
 clip 132 165.25 536 149.5
 text 132 165.25 13 1d1b20ff bold Address

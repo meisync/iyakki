@@ -4,6 +4,7 @@
   :root { --bg: #0f1216; --card: #1a1f26; --ink: #e9edf2; --quiet: #9aa4b2; --line: #2c333d; --main: #4c8dff; --main-ink: #0b0e12; --warn-bg: #3a2f10; --warn-ink: #ffe29a; }
 }
 * { box-sizing: border-box; }
+html { overflow-x: hidden; max-width: 100vw; touch-action: pan-x pan-y; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
 body { padding: 16px; padding-top: calc(16px + env(safe-area-inset-top)); max-width: 640px; margin: 0 auto; }
 header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -64,7 +65,14 @@ body.sdk > .notice { position: fixed; left: 12px; right: 12px; bottom: 76px; z-i
 /* The sheet of a saved computer (F-MOB-90): at the bottom where a thumb reaches; scrolls when the phone is held sideways. */
 #csheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 #csheet-back { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); }
-#csheet-box { position: relative; width: 100%; max-width: 480px; max-height: 92vh; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 12px 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+#csheet-box { position: relative; width: 100%; max-width: 480px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+#csheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+#csheet-head h2 { margin: 0; font-size: 18px; flex: 1 1 auto; }
+#csheet-body { flex: 1 1 auto; overflow: auto; padding: 4px 16px 12px; }
+#csheet-foot { flex: none; display: flex; gap: 8px; padding: 8px 16px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+#csheet-foot:empty, #csheet-head-actions:empty { display: none; }
+#csheet-foot button { flex: 1 1 0; min-height: 44px; }
+#csheet-name { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
 #csheet-box h2 { margin: 0 0 6px; overflow-wrap: anywhere; }
 #csheet-box .buttons { flex-direction: column; margin: 8px 0 0; }
 #csheet-box .buttons button { width: 100%; text-align: left; }
@@ -73,3 +81,53 @@ button.danger { color: #c62828; border-color: #c62828; }
 @media (orientation: landscape) and (max-height: 500px) { #csheet-box .buttons { flex-direction: row; } #csheet-box .buttons button { width: auto; flex: 1 1 40%; } }
 /* no text selection or system menu when a finger is held on a saved computer */
 #computers li { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+/* the VPN screen (F-MOB-126): a list like Radio's, a + in the title bar, one switch */
+.titlebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+button.icon { min-width: 48px; font-size: 26px; line-height: 1; padding: 6px 12px; }
+#vpn-list li, .rlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#vpn-list li.picked, .rlist li.picked { border-color: var(--main); }
+#vpn-list .pick, .rlist .pick { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 0; min-height: 48px; }
+#vpn-list .dot, .rlist .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--quiet); display: inline-block; }
+#vpn-list .picked .dot, .rlist .picked .dot { border-color: var(--main); background: radial-gradient(circle, var(--main) 0 45%, transparent 50%); }
+#vpn-list .meta, .rlist .meta { display: block; overflow-wrap: anywhere; }
+#vpn-list .menu, #computers .menu { flex: none; min-width: 48px; font-size: 22px; padding: 0 10px; }
+#vpn-list .sub { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.switchrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.switch { appearance: none; width: 52px; height: 30px; border-radius: 15px; border: 1px solid var(--line); background: var(--line); position: relative; flex: none; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); transition: left 0.15s; }
+.switch:checked { background: var(--main); border-color: var(--main); }
+.switch:checked::after { left: 25px; }
+.switch:disabled { opacity: 0.5; }
+.row.inline { flex-direction: row; align-items: center; }
+.error, .errors li { color: #b3261e; background: none; border: 0; padding: 0 0 4px; margin: 0; }
+.notes li { background: none; border: 0; padding: 0 0 4px; margin: 0; color: var(--quiet); font-size: 14px; }
+.choice li { display: flex; align-items: center; gap: 10px; }
+#csheet-buttons button.radio { flex-basis: 100%; text-align: left; }
+/* the computer's menu (D-MOB-MENU-1): radio rows like the VPN screen's, inside the sheet */
+#csheet-box h3 { margin: 14px 0 4px; font-size: 16px; }
+#csheet-box .rlist { list-style: none; margin: 0; padding: 0; }
+#csheet-box .buttons { flex-direction: column; }
+#csheet-box details { margin: 6px 0; }
+#csheet-box summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+#csheet-box dd { margin: 0 0 6px; overflow-wrap: anywhere; }
+#computers .buttons { flex-wrap: nowrap; }
+#computers .buttons .main { flex: 1 1 auto; }
+#csheet-box .rlist li { padding: 2px 12px; margin-bottom: 6px; }
+#csheet-box .rlist .pick { min-height: 44px; }
+#csheet-box p { margin: 4px 0; }
+#csheet-box details dl { margin: 0; }
+
+.wthumb { width: 44px; height: 44px; image-rendering: pixelated; vertical-align: middle; background: #fff; border-radius: 3px; }
+#ws-canvas { width: 100%; max-width: 420px; height: auto; image-rendering: pixelated; background: #fff; border-radius: 6px; display: block; margin: 8px auto; }
+#make-name, #ws-name { width: 100%; box-sizing: border-box; margin: 6px 0; }
+
+/* The first moment: only the logo, until the app is ready (core loaded, Home drawn). On a failed start the notice shows. */
+#splash { display: none; }
+body:not([data-ready]) > :not(#splash):not(script) { display: none !important; }
+body:not([data-ready]) > #splash { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center; background: var(--bg); }
+body[data-ready] > #splash { display: none; }
+
+#wallet-list li { display: flex; gap: 8px; align-items: stretch; }
+#wallet-list li .pick { flex: 1; }
+#wallet-list .wremove { flex: none; }

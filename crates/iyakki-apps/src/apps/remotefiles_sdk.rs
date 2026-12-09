@@ -82,6 +82,9 @@ impl RemoteFilesPort for CoreRemoteFilesPort {
     fn files(&mut self) -> &mut dyn FilesPort {
         &mut self.files
     }
+    fn audit(&mut self, line: &str) {
+        self.kit.audit("remotefiles.copy", line)
+    }
 }
 
 #[cfg(test)]
@@ -92,6 +95,44 @@ mod tests {
 
     fn nothing() -> CoreRemoteFilesPort {
         CoreRemoteFilesPort::over(Arc::new(NoRemoteKit), CoreFilesPort { core: Arc::new(iyakki_core_fake::FakeCore::new()), user: "amy".into() })
+    }
+
+    /// A manager that only remembers the audit lines it was given.
+    struct Logging(NoRemoteKit, std::sync::Mutex<Vec<(String, String)>>);
+    impl iyakki_tile_api::remote::RemoteSource for Logging {
+        fn connections(&self) -> Vec<Conn> { self.0.connections() }
+        fn save(&self, c: &Conn, p: Option<&str>, r: Option<&str>) -> Result<(), String> { self.0.save(c, p, r) }
+        fn remove(&self, n: &str) -> Result<(), String> { self.0.remove(n) }
+        fn key_names(&self) -> Vec<String> { self.0.key_names() }
+        fn submit(&self, j: Job) -> u64 { self.0.submit(j) }
+        fn take(&self, t: u64) -> Option<JobResult> { self.0.take(t) }
+        fn trust(&self, n: &str, f: &str) -> Result<(), String> { self.0.trust(n, f) }
+        fn forget_host(&self, n: &str) -> Result<(), String> { self.0.forget_host(n) }
+        fn close(&self, s: u64) { self.0.close(s) }
+        fn start_transfer(&self, r: &TransferReq) -> Result<u64, String> { self.0.start_transfer(r) }
+        fn transfers(&self) -> Vec<TransferInfo> { self.0.transfers() }
+        fn cancel_transfer(&self, id: u64) { self.0.cancel_transfer(id) }
+        fn retry_transfer(&self, id: u64) -> Result<u64, String> { self.0.retry_transfer(id) }
+        fn clear_finished(&self) {}
+        fn download_dir(&self) -> String { String::new() }
+    }
+    impl RemoteKit for Logging {
+        fn audit(&self, action: &str, subject: &str) {
+            self.1.lock().unwrap().push((action.into(), subject.into()));
+        }
+    }
+
+    #[test]
+    fn the_approval_and_the_result_of_a_bulk_copy_reach_the_cores_audit() {
+        let kit = Arc::new(Logging(NoRemoteKit, Default::default()));
+        let mut p = CoreRemoteFilesPort::over(kit.clone(), CoreFilesPort { core: Arc::new(iyakki_core_fake::FakeCore::new()), user: "amy".into() });
+        p.audit("remote copy to nas /in: approved 2 files, 10 bytes; files of the same name are replaced");
+        p.audit("remote copy to nas /in: sent a.txt");
+        let got = kit.1.lock().unwrap().clone();
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert_eq!(got[0].0, "remotefiles.copy");
+        assert!(got[0].1.contains("approved 2 files") && got[1].1.contains("sent a.txt"), "{got:?}");
+        nothing().audit("x"); // a program with no manager drops the line without failing
     }
 
     #[test]

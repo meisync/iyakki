@@ -15,7 +15,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::work::{WorkError, WorkspaceRun};
+use crate::work::{WorkError, WorkLine, WorkspaceRun};
 
 /// What a run waits for from the person.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -332,6 +332,11 @@ pub trait AgentsPort {
     fn workspaces(&mut self) -> Result<Vec<WorkspaceRun>, WorkError> {
         Ok(vec![])
     }
+    /// F-MOB-14: how the person's background work is going on this computer, as counts only (what waits for the person, what is blocked, running,
+    /// queued, failed, the cost). A port that keeps none says `Unavailable`.
+    fn background(&mut self) -> Result<WorkLine, WorkError> {
+        Err(WorkError::Unavailable)
+    }
     /// The conversation of one run.
     fn talk(&mut self, _id: &str) -> Result<Vec<TalkLine>, WorkError> {
         Err(WorkError::Unavailable)
@@ -360,6 +365,11 @@ pub trait AgentsPort {
     }
     /// F-IDE-150: a message about one subtask to the agent that works the run. The VIEW asks the person first; the answer says what happened.
     fn tell_subtask(&mut self, _id: &str, _subtask: &str, _text: &str) -> Result<String, WorkError> {
+        Err(WorkError::Unavailable)
+    }
+    /// F-IDE-151: hand a stopped run to another model on this computer. Without `confirmed` the core checks the run and answers with its question (nothing
+    /// changes); with it the run starts again with `model`, its goal and changes going with it and its conversation staying behind. The VIEW asks the person first.
+    fn hand_on_model(&mut self, _id: &str, _model: &str, _confirmed: bool) -> Result<(bool, String), WorkError> {
         Err(WorkError::Unavailable)
     }
     /// F-IDE-141: the person's saved starts. A port that keeps none says `Unavailable`.
@@ -406,9 +416,15 @@ pub struct MemAgents {
     off: bool,
     pub log: Vec<String>,
     pub reads: u32,
+    background: Option<WorkLine>,
 }
 
 impl MemAgents {
+    /// What the made-up computer says about its background work (F-MOB-14); before this call it keeps none.
+    pub fn set_background(&mut self, line: WorkLine) {
+        self.background = Some(line);
+    }
+
     pub fn new() -> MemAgents {
         MemAgents::default()
     }
@@ -466,6 +482,10 @@ impl MemAgents {
 }
 
 impl AgentsPort for MemAgents {
+    fn background(&mut self) -> Result<WorkLine, WorkError> {
+        self.on()?;
+        self.background.clone().ok_or(WorkError::Unavailable)
+    }
     fn subtasks(&mut self, id: &str) -> Result<Vec<Subtask>, WorkError> {
         self.on()?;
         self.run_mut(id)?;
@@ -482,6 +502,30 @@ impl AgentsPort for MemAgents {
         }
         self.log.push(format!("tell_subtask {id} {subtask}"));
         Ok(format!("Sent to the agent that works {id}, about {subtask}."))
+    }
+    fn hand_on_model(&mut self, id: &str, model: &str, confirmed: bool) -> Result<(bool, String), WorkError> {
+        self.on()?;
+        let model = model.trim().to_string();
+        let r = self.run_mut(id)?;
+        if model.is_empty() {
+            return Err(WorkError::Refused("name the model".into()));
+        }
+        if !(r.paused || r.over()) {
+            return Err(WorkError::Refused(format!("the task is {}: pause it first, then hand it to another model", r.word())));
+        }
+        if r.model == model {
+            return Err(WorkError::Refused(format!("the run already works with {model}")));
+        }
+        if !confirmed {
+            return Ok((false, format!("Hand {id} to the model {model}? Its goal and changes move with it; its conversation does not.")));
+        }
+        r.model = model.clone();
+        r.paused = false;
+        r.state = "queued".into();
+        r.ended = 0;
+        r.waits_for.clear();
+        self.log.push(format!("hand_on_model {id} {model}"));
+        Ok((true, format!("{id} starts again with {model}: its goal and its changes went with it, its conversation did not.")))
     }
     fn set_templates(&mut self, t: &[StartTemplate]) -> Result<(), WorkError> {
         self.on()?;

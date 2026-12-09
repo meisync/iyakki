@@ -203,7 +203,26 @@ impl ServicesFacetB4 for ServicesB4 {
             let (svc, user) = (self.svc.clone(), env.user.clone());
             out.extend(crate::settingstools_quotes::entries(&env, Arc::new(move || svc.user_get(&user, iyakki_shared::quotes::KEY_NAME).is_ok())));
         }
+        {
+            let (svc, svc2, user, user2) = (self.svc.clone(), self.svc.clone(), env.user.clone(), env.user.clone());
+            let _ = svc2;
+            out.extend(crate::settingstools_quotes::brief_entries(&env, Arc::new(move || crate::quotes::request_brief(&svc, &user)), Arc::new(move || crate::quotes::latest_brief_text(&user2))));
+        }
+        {
+            let (svc, user) = (self.svc.clone(), env.user.clone());
+            out.extend(crate::settingstools_quotes::refresh_entries(&env, Arc::new(move |what: &str| crate::quotes::refresh_now(&svc, &user, what))));
+        }
         out.extend(crate::settingstools_sound::entries(&env));
+        {
+            // the test tone: the core's own mixer (the same path as Radio and the check-up tone); held for the tone's length, then let go
+            let svc = self.svc.clone();
+            out.extend(crate::settingstools_sound::test_entries(&env, Arc::new(move |wav: &[u8]| {
+                let held = svc.play_wav_output(crate::mixer::SourceKind::Notification, "Test tone", wav)?;
+                std::thread::sleep(std::time::Duration::from_millis(crate::settingstools_sound::TEST_TONE_MS + 150));
+                drop(held);
+                Ok(())
+            })));
+        }
         out
     }
 
@@ -212,6 +231,7 @@ impl ServicesFacetB4 for ServicesB4 {
         let mut out = Vec::new();
         out.extend(crate::settingstools_memory::entries(&env));
         out.extend(crate::settingstools_ytdlp::entries_for(&env, Arc::new(crate::settingstools_ytdlp::RealLibrary { svc: self.svc.clone(), admin: env.admin })));
+        out.extend(crate::settingstools_downloads::entries(&env, Arc::new(crate::embedbrowser::SharedSessions(crate::embedbrowser::for_dir(self.svc.dir())))));
         out.extend(crate::settingstools_cast::entries(&env));
         out.extend(crate::settingstools_datasci::entries(&env));
         out.extend(crate::settingstools_camtrust::entries(&env));
@@ -685,6 +705,9 @@ impl iyakki_agent_api::ChatRun for crate::runs::RunSession {
     }
     fn in_session(self: Box<Self>, session: &str) -> Box<dyn iyakki_agent_api::ChatRun> {
         Box::new((*self).in_session(session))
+    }
+    fn in_origin(self: Box<Self>, origin: &str) -> Box<dyn iyakki_agent_api::ChatRun> {
+        Box::new((*self).in_origin(origin))
     }
 }
 

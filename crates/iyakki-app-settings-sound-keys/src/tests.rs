@@ -281,6 +281,21 @@ fn sound_the_volume_control_of_a_card_is_chosen_from_automatic_hardware_and_soft
 }
 
 #[test]
+fn sound_the_volume_row_says_in_one_short_line_whether_it_is_applied_by_the_card_or_in_software() {
+    // the help line may wrap, so the drawn lines are read as one text
+    let all = |h: &mut Host<PanelApp>| h.record().texts().iter().map(|t| t.to_string()).collect::<Vec<_>>().join(" ");
+    let m = MemSound::new();
+    let mut h = host(Box::new(SoundPanel::new(Box::new(m.clone()))), 1280, 3000);
+    let t = all(&mut h);
+    assert!(t.contains("also for web pages in the Browser: applied by the card"), "the plain card: {t}");
+    assert!(!t.contains("in software"));
+    m.0.borrow_mut().info.controls[0].using = "IYAKKI's software volume".into();
+    let mut h = host(Box::new(SoundPanel::new(Box::new(m.clone()))), 1280, 3000);
+    let t = all(&mut h);
+    assert!(t.contains("also for web pages in the Browser: applied in software"), "the software volume: {t}");
+}
+
+#[test]
 fn sound_the_hardware_check_plays_two_tones_then_asks_which_was_quieter_and_the_answer_sets_the_control() {
     let m = MemSound::new();
     let mut h = host(Box::new(SoundPanel::new(Box::new(m.clone()))), 1280, 3000);

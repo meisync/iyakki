@@ -174,7 +174,8 @@ x25519-dalek = { version = "3", default-features = false, features = ["zeroize"]
 aes = "0.8"
 ctr = "0.9"
 # developer mode's client (`devmode::client`): the same TLS library and features as the web front end (iyakki-remote)
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "ring", "std", "tls12"] }
+iyakki-tlsprov.workspace = true
 libc = "0.2"
 # the web service makes its own self-signed certificate (same crate and features as iyakki-remote)
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

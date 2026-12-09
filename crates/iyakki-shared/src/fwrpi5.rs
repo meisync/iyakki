@@ -104,7 +104,7 @@ pub fn log_wants_bluetooth(kernel_log: &str) -> bool {
 
 /// The device-tree model of this computer says Raspberry Pi 5 (the file under `<sys>/firmware/devicetree/base/model` ends with a NUL byte).
 pub fn is_pi5(sys: &Path) -> bool {
-    std::fs::read(sys.join("firmware/devicetree/base/model")).map(|b| String::from_utf8_lossy(&b).trim_matches(|c: char| c == '\0' || c.is_whitespace()).starts_with("Raspberry Pi 5")).unwrap_or(false)
+    std::fs::read(sys.join("firmware/devicetree/base/model")).map(|b| String::from_utf8_lossy(&b).trim_matches(|c: char| c == '\0' || c.is_whitespace()).strip_prefix("Raspberry Pi 5").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))).unwrap_or(false)
 }
 
 /// Does the Setup page show the card? A Pi 5, and the log asks for a file or the pack is installed (so Remove stays reachable).

@@ -53,7 +53,7 @@ fi
 # 2. required files
 missing=""; for f in LICENSE NOTICE LICENSING.md THIRD_PARTY_LICENSES.txt README.md CHANGELOG.md KNOWN-ISSUES.md SECURITY.md SUPPORT.md ALPHA-GATE.md COMMIT-PLAN.md docs/RELEASING.md docs/LICENSES.md dist/release/release.sh dist/release/commit-alpha.sh; do [ -f "$f" ] || missing="$missing $f"; done
 VER="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -n1)"
-[ -f "RELEASE-NOTES-$VER.md" ] || missing="$missing RELEASE-NOTES-$VER.md"
+[ -f "release-notes/RELEASE-NOTES-$VER.md" ] || missing="$missing release-notes/RELEASE-NOTES-$VER.md"
 if [ -z "$missing" ]; then rec "release files present" PASS; else rec "release files present" FAIL "missing:$missing"; fi
 if grep -q "OWNER: fill in" SECURITY.md 2>/dev/null; then rec "security contact filled in" WARN "SECURITY.md still has the OWNER: fill in placeholder"; else rec "security contact filled in" PASS; fi
 

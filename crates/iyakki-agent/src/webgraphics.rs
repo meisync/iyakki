@@ -505,9 +505,12 @@ pub fn status_with(data: &Path, gpus: &[(String, String)], marker: &str) -> Stat
         ),
         Mode::Automatic => (false, "Automatic: hardware".to_string(), "The browser uses the graphics card. If the computer stops right after the browser starts, the next start draws in software by itself and tells you.".to_string()),
     };
-    Status { mode, software, gpu, line, detail, fallback: fb && mode == Mode::Automatic, offer: st.offer && fb, read_only }
+    Status { mode, software, gpu, line, detail, fallback: fb && mode == Mode::Automatic, offer: st.offer && fb, read_only, accel_parts: Vec::new() }
 }
 
 pub fn status(data: &Path) -> Status {
-    status_with(data, &crate::webengine::drm_gpus(), &std::fs::read_to_string(crate::webengine::GL_MARKER).unwrap_or_default())
+    let mut st = status_with(data, &crate::webengine::drm_gpus(), &std::fs::read_to_string(crate::webengine::GL_MARKER).unwrap_or_default());
+    // F-BROX-24: the parts of the card's work on this machine, one line each (the machine under /, the safe mode from the choice above)
+    st.accel_parts = crate::webaccel::part_lines(Path::new("/"), st.software);
+    st
 }

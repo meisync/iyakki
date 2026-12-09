@@ -8,7 +8,7 @@
 // opens nothing, the computer's page gets none of the shell's functions, and the app's own page cannot reach the network.
 // What it does not prove: a real camera reading a real screen, a real IYAKKI computer's client page, sound, a VPN. Those need a phone.
 // Needs: node 22+, adb, openssl. Nothing is installed by this script except the APK on the device.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import https from 'node:https';
@@ -147,10 +147,37 @@ function cdp(method, params) {
     setTimeout(() => reject(new Error('no answer to ' + method)), 20000);
   });
 }
-async function finger(x, y, ms) {
+async function finger(x, y, ms, whileDown) {
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
   await sleep(ms);
+  // what is on the screen while the finger is still down (F-MOB-90: the sheet opens at the hold, not at the lift)
+  const during = whileDown ? await whileDown() : undefined;
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  return during;
+}
+// A finger through ANDROID's own input path (adb shell input): the browser's gesture detector sees it, as it sees a real thumb (its own long-press
+// event and pointer handling), which the web view's debugging touch above does not go through. Page coordinates are mapped to screen pixels once,
+// by one tap at a known place (swallowed before it reaches the page).
+let screenMap = null;
+async function calibrate() {
+  await evaluate("window.__cal = null; window.__swallow = (e) => { e.stopImmediatePropagation(); if (e.type === 'pointerdown') window.__cal = [e.clientX, e.clientY]; }; for (const t of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend']) window.addEventListener(t, window.__swallow, true); true");
+  adb('shell', 'input', 'tap', '300', '700');
+  await sleep(400);
+  const got = await evaluate("window.__cal");
+  await evaluate("for (const t of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend']) window.removeEventListener(t, window.__swallow, true); true");
+  const dpr = await evaluate('window.devicePixelRatio');
+  if (!got) throw new Error('the calibration tap did not reach the page');
+  screenMap = { dpr, dx: 300 / dpr - got[0], dy: 700 / dpr - got[1] };
+}
+async function realFinger(x, y, ms, whileDown) {
+  if (!screenMap) await calibrate();
+  const px = Math.round((x + screenMap.dx) * screenMap.dpr), py = Math.round((y + screenMap.dy) * screenMap.dpr);
+  const child = spawn(ADB, [...(SERIAL ? ['-s', SERIAL] : []), 'shell', 'input', 'swipe', String(px), String(py), String(px), String(py), String(ms)], { stdio: 'ignore' });
+  const done = new Promise((r) => child.on('exit', r));
+  await sleep(Math.max(300, ms - 250)); // about when the finger has been down long enough, still down
+  const during = whileDown ? await whileDown() : undefined;
+  await done;
+  return during;
 }
 const centreOf = (js) => evaluate(`(() => { const e = ${js}; if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 const ariaOf = (name) => `[...document.querySelectorAll('#phome-aria [aria-label]')].find((e) => e.getAttribute('aria-label') === ${JSON.stringify(name)})`;
@@ -184,14 +211,16 @@ try {
 
   // 1. the page and the Rust module start from the package
   check('the page and its Rust module start inside the package', await until("document.body.dataset.ready === '1'"));
+  // owner 2026-12-08: while the page loads only the logo shows (no half-drawn My computers page), and the logo is gone once the app is ready
+  check('while loading only the logo shows, then it goes', (await evaluate("(async () => { const css = await (await fetch('app.css')).text(); return css.includes('body:not([data-ready]) > :not(#splash)') && getComputedStyle(document.getElementById('splash')).display === 'none'; })()")) === true);
   check('with no computer the home screen leads with Connect to a computer', (await evaluate("document.getElementById('none').hidden")) === false && (await text('none')).includes('Connect to a computer') && (await text('go-scan')).includes('Scan'));
   // 1b. the first screen is Home drawn by the SDK launcher in the phone's module (F-MOB-42); the list of buttons stays one step away
   const sdkHome = await evaluate("(() => { const h = window.IyakkiTest.home(); return h ? window.IyakkiTest.current() + ' ' + h.size.join('x') + ' ' + h.firstPaintMs + ' ms' : 'not loaded'; })()");
   check('the first screen is Home drawn by the SDK, with the page header given way to its top bar', sdkHome.startsWith('phome ') && (await evaluate("document.body.classList.contains('sdk') && document.getElementById('phome-canvas').width > 0")), sdkHome);
   await evaluate("window.IyakkiTest.homeDo('local:qr'); true");
   check('a tile of Home opens its screen, and Back returns to Home', (await evaluate("window.IyakkiTest.current()")) === 'qr' && (await evaluate("window.IyakkiTest.goBack(); window.IyakkiTest.current()")) === 'phome');
-  await evaluate("window.IyakkiTest.homeDo('bar:settings'); true");
-  check('the gear of the top bar opens the list of buttons', (await evaluate("window.IyakkiTest.current()")) === 'home' && (await evaluate("document.getElementById('home').hidden")) === false);
+  check('the top bar has no gear (D-MOB-MENU-1: Settings is gone, its controls are tiles and the computer\'s menu)', !(await evaluate("[...document.querySelectorAll('#phome-aria [aria-label]')].some((e) => e.getAttribute('aria-label') === 'Settings')")));
+  await evaluate("window.IyakkiTest.list(); true");
   check('the page is a secure context (the camera needs one)', await evaluate('window.isSecureContext'));
 
   // 2. a QR code made on the phone reads back, from the pixels the web view drew
@@ -203,7 +232,7 @@ try {
 
   // 2b. the QR screen leads to both actions, and the Clipboard screen lists what was read and hands an item to Make
   await evaluate("window.IyakkiTest.show('qr'); true");
-  check('the QR screen offers Scan and Make', (await text('qr-scan')) === 'Scan a code' && (await text('qr-make')) === 'Make a QR code');
+  check('the QR screen offers Scan, Make and Wallet', (await text('qr-scan')) === 'Scan a code' && (await text('qr-make')) === 'Make a QR code' && (await text('qr-wallet')) === 'Wallet');
   await evaluate("IyakkiShell.clipboardSet('clip item one'); window.IyakkiTest.show('clip'); document.getElementById('clip-read').click(); true");
   check("the Clipboard screen lists the phone's item", await until("document.getElementById('clip-list').textContent.includes('clip item one')"));
   await evaluate("document.querySelector('#clip-list button.main').click(); true");
@@ -306,7 +335,9 @@ try {
   await evaluate("window.IyakkiTest.list(); true");
   }
   // Forget takes the page's storage with it: the same computer added again is new to its page
-  await evaluate("[...document.querySelectorAll('#computers button')].find((b) => b.textContent === 'Forget').click(); true");
+  await evaluate("document.querySelector('#computers li button.menu').click(); true");
+  await evaluate("[...document.querySelectorAll('#csheet-buttons button')].find((b) => b.textContent === 'Forget this computer').click(); true");
+  await evaluate("[...document.querySelectorAll('#csheet-buttons button')].find((b) => b.textContent === 'Forget').click(); true");
   await sleep(800);
   seen.length = 0;
   server.closeAllConnections();
@@ -323,25 +354,34 @@ try {
   seen.length = 0;
   await evaluate("window.IyakkiTest.list(); true");
   const heldAt = await centreOf("document.querySelector('#computers li strong')");
-  await finger(heldAt[0], heldAt[1], 800);
-  check('a long press on a saved computer in the list opens its sheet', await until("document.getElementById('csheet').hidden === false"), await text('csheet-title'));
-  check('the sheet offers Forget (red), how it opens and the details', await evaluate("[...document.querySelectorAll('#csheet-buttons button')].map((b) => b.textContent).join('|')") === 'Open as Mobile view|Open as Remote screen|Forget this computer|Cancel' && (await text('csheet-facts')).includes('Fingerprint'));
+  const listOpenDuring = await finger(heldAt[0], heldAt[1], 800, () => evaluate("document.getElementById('csheet').hidden === false"));
+  check('a long press on a saved computer in the list opens its sheet while the finger is still down', listOpenDuring === true, await text('csheet-title'));
+  check('the sheet offers Forget (red), how it opens and the details', await evaluate("[...document.querySelectorAll('#csheet-buttons .buttons button')].map((b) => b.textContent).join('|')") === 'Forget this computer|Close' && (await text('csheet-buttons')).includes('Open as') && (await text('csheet-buttons')).includes('Fingerprint'));
   await sleep(1200);
   check('lifting the finger after the hold opens nothing', !seen.some((u) => u.startsWith('/connect')), seen.join(' '));
   await evaluate("[...document.querySelectorAll('#csheet-buttons button')].find((b) => b.textContent === 'Forget this computer').click(); true");
-  check('Forget asks first, in words, and names how to cut the phone off on the computer', (await text('csheet-ask')).startsWith('Forget ') && (await text('csheet-ask')).includes('Settings, Remote access, Devices'));
-  await evaluate("[...document.querySelectorAll('#csheet-buttons button')].find((b) => b.textContent === 'Cancel').click(); true");
-  check('Cancel closes the sheet and the computer is still saved', (await evaluate("document.getElementById('csheet').hidden")) === true && (await evaluate("window.IyakkiTest.computers().length")) === 1);
+  check('Forget asks first, in words', (await text('csheet-ask')).startsWith('Forget '));
+  await evaluate("[...document.querySelectorAll('#csheet-buttons button')].find((b) => b.textContent === 'Cancel').click(); [...document.querySelectorAll('#csheet-buttons button')].find((b) => b.textContent === 'Close').click(); true");
+  check('Cancel goes back to the menu, Close closes the sheet and the computer is still saved', (await evaluate("document.getElementById('csheet').hidden")) === true && (await evaluate("window.IyakkiTest.computers().length")) === 1);
   // the same on the SDK-drawn Home: the launcher draws the sheet in the module; Forget asks, the yes forgets and the page's storage goes with it
   await evaluate("window.IyakkiTest.show('home'); true");
   const nameOnHome = await evaluate("window.IyakkiTest.computers()[0].name || window.IyakkiTest.computers()[0].direct[0]");
   check('the saved computer is a tile of My computers on the SDK Home', await until(`!!(${ariaOf(nameOnHome)})`));
   const tile = await centreOf(ariaOf(nameOnHome));
-  await finger(tile[0], tile[1], 800);
-  check('a long press on its tile opens the sheet drawn by the SDK, with Forget', await until(`!!(${ariaOf('Forget this computer')})`) && !!(await evaluate(ariaOf('Open as Remote screen') + ' ? true : false')));
+  const sdkOpenDuring = await finger(tile[0], tile[1], 800, () => evaluate(`!!(${ariaOf('Forget this computer')})`));
+  check('a long press on its tile opens the sheet drawn by the SDK while the finger is still down', sdkOpenDuring === true);
+  check('and the sheet is still there after the lift, with Forget', await until(`!!(${ariaOf('Forget this computer')})`) && !!(await evaluate(ariaOf('Open as Remote screen') + ' ? true : false')));
   seen.length = 0;
   await sleep(1000);
   check('and nothing is opened by the lift', !seen.some((u) => u.startsWith('/connect')));
+  // the same with a finger that goes through Android's own input path (the browser's own long-press handling is in play)
+  const closeSheet = async () => { const c = await centreOf(ariaOf('Cancel')); await finger(c[0], c[1], 60); await until(`!(${ariaOf('Forget this computer')})`); };
+  await closeSheet();
+  const tile2 = await centreOf(ariaOf(nameOnHome));
+  const realDuring = await realFinger(tile2[0], tile2[1], 1100, () => evaluate(`!!(${ariaOf('Forget this computer')})`));
+  check("with Android's own touch, a long press on its tile opens the sheet while the finger is still down", realDuring === true);
+  await sleep(500);
+  check('and the lift after it makes no tap and no second sheet', await evaluate(`!!(${ariaOf('Forget this computer')})`) && !seen.some((u) => u.startsWith('/connect')));
   const ask = await centreOf(ariaOf('Forget this computer'));
   await finger(ask[0], ask[1], 60);
   check('Forget on the SDK sheet asks first (the computer is still saved)', (await until(`!!(${ariaOf('Forget')})`)) && (await evaluate("window.IyakkiTest.computers().length")) === 1);
@@ -449,7 +489,7 @@ try {
 
   // 13. the phone's own radio: the list comes with the app, a plain-http station is refused, the player service starts and stops
   await evaluate("window.IyakkiTest.show('radio'); true");
-  const nStations = await evaluate("document.getElementById('radio-lang').options.length");
+  const nStations = await evaluate("document.querySelectorAll('#radio-drawer button.lang').length");
   check("the instance's station list is in the app", nStations > 20, nStations + ' languages');
   await evaluate("document.getElementById('radio-name').value = 'Plain'; document.getElementById('radio-url').value = 'http://plain.example.test/live.mp3'; document.getElementById('radio-add').click(); true");
   check('a station without a secure address is refused', (await text('radio-status')).includes('secure address'));

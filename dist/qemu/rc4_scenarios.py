@@ -55,11 +55,11 @@ def sc_stop_with_screen(c):
         raise C.Skip("the boot front end no longer answers on 8443 in this guest (an earlier scenario stopped it); run this scenario first on a fresh guest to see it")
     assert up, "the boot front end does not answer before Stop"
     w = C.settings_open(c, "remote", "Remote access")
-    before = [x for x in w if "Remote access:" in x][:1]
+    before = [C.row_value(w, "Status") or ""]
     t0 = max(r["ts"] for r in c.audit())
-    btn = ["Stop serving this desktop"]
-    rc, out = c.dev.run("input", "click", btn[0])
-    assert rc == 0, "no Stop button on the page (%s): %s" % (out, w[:30])
+    btn = ["Use this desktop from a browser (the switch)"]
+    rc, out = C.click_switch(c, "Use this desktop from a browser")  # the switch of the redesigned page replaces the old Stop button
+    assert rc == 0, "the switch could not be pressed (%s): %s" % (out, w[:30])
     import time
     time.sleep(6)
     app, st = C.screen_app(c)
@@ -71,8 +71,8 @@ def sc_stop_with_screen(c):
     except OSError:
         code = 0
     assert code == 0, "https 8443 still answers (%s) after Stop" % code
-    after = [x for x in words if "Remote access:" in x]
-    assert any("off" in x for x in after), "the page after Stop: %s" % after
+    after = [C.row_value(words, "Status") or ""]
+    assert after[0].startswith("off"), "the page after Stop: %s" % after
     rows = c.audit()
     assert C.audit_find(rows, "webaccess.stopped", after_ts=t0), "webaccess.stopped is not in the audit"
     return "before: %s; Stop clicked (%s); 8443 refuses connections; page: %s; audit webaccess.stopped" % (before, btn[0], after[:1])

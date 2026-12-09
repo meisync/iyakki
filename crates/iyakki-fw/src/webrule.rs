@@ -17,28 +17,33 @@ pub fn is_web(r: &Rule) -> bool {
 /// The rule list with the web rules as wanted (`port`: the listening port, `None`: off) and what changed, as `(audit action, detail)`.
 /// Rules of the person stay untouched.
 pub fn plan(cfg: &Config, port: Option<u16>, ipv6: bool) -> (Config, Vec<(String, String)>) {
+    plan_with(cfg, port, ipv6, REASON_WEB, "webaccess.firewall")
+}
+
+/// The same for any service that owns rules by their comment `reason` (the fleet rule uses it too); audit actions are `<prefix>.allow` and `<prefix>.removed`.
+pub fn plan_with(cfg: &Config, port: Option<u16>, ipv6: bool, reason: &str, prefix: &str) -> (Config, Vec<(String, String)>) {
     let mut out = cfg.clone();
     let mut changes = Vec::new();
     let ports = port.map(|p| p.to_string()).unwrap_or_default();
     let wanted: Vec<String> = if port.is_some() { local_networks(ipv6).into_iter().filter_map(|a| if let Addr::Cidr(ip, l) = a { Some(format!("{ip}/{l}")) } else { None }).collect() } else { vec![] };
     let mut kept: Vec<u32> = Vec::new();
     for v in &wanted {
-        if let Some(r) = out.rules.iter_mut().find(|r| is_web(r) && r.value == *v && r.proto == Proto::Tcp && r.ports == ports) {
+        if let Some(r) = out.rules.iter_mut().find(|r| r.comment == reason && r.value == *v && r.proto == Proto::Tcp && r.ports == ports) {
             r.enabled = true;
             kept.push(r.id);
         } else {
             let mut r = Rule::new(Kind::Cidr, v);
             r.proto = Proto::Tcp;
             r.ports = ports.clone();
-            r.comment = REASON_WEB.into();
+            r.comment = reason.into();
             kept.push(out.add(r));
-            changes.push(("webaccess.firewall.allow".into(), format!("TCP {ports} from {v} ({REASON_WEB})")));
+            changes.push((format!("{prefix}.allow"), format!("TCP {ports} from {v} ({reason})")));
         }
     }
-    for r in out.rules.iter().filter(|r| is_web(r) && !kept.contains(&r.id)) {
-        changes.push(("webaccess.firewall.removed".into(), format!("TCP {} from {} ({REASON_WEB})", r.ports, r.value)));
+    for r in out.rules.iter().filter(|r| r.comment == reason && !kept.contains(&r.id)) {
+        changes.push((format!("{prefix}.removed"), format!("TCP {} from {} ({reason})", r.ports, r.value)));
     }
-    out.rules.retain(|r| !is_web(r) || kept.contains(&r.id));
+    out.rules.retain(|r| r.comment != reason || kept.contains(&r.id));
     (out, changes)
 }
 

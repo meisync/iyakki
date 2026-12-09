@@ -7,7 +7,7 @@ use iyakki_settings_panel::{Open, SettingsPanel};
 /// audit's page table). The group names are fixed text, not area ids. The first seven pages of a group show; the rest sit behind a "More (n)"
 /// row. A page is in exactly one group (the test `the_group_names_are_fixed_text_and_every_declared_page_is_in_exactly_one_group` checks it).
 pub const GROUPS: &[(&str, &[&str])] = &[
-    ("Start", &["overview", "checkups", "sessionlog"]),
+    ("Start", &["overview", "checkups", "security", "sessionlog"]),
     ("Account and people", &["account", "vault", "vaultstate", "enchome", "secretproviders", "googledrive", "googledrivekeys", "cloudroles", "cloud", "notifications", "matrix", "announce"]),
     ("This computer and storage", &["computer", "hostname", "time", "power", "battery", "startup", "storage", "updates", "memory", "radio", "backup", "install", "wizard", "kept"]),
     ("Look and screen", &["appearance", "widgets", "homelayout", "display", "displays", "screensaver", "views", "accessibility"]),
@@ -26,7 +26,7 @@ pub fn group_of(page: &str) -> Option<&'static str> {
 /// The icon of every page of [`GROUPS`] in the left list: a name `Canvas::icon` draws (`iyakki_ui_sdk::icons`, with the navigation glyphs of `navicons`).
 /// Drawn in the theme's text colour, so Dark, Light and High contrast all read. A glyph may serve two near pages (the two display pages); no group uses one for all.
 pub const ICONS: &[(&str, &str)] = &[
-    ("overview", "info"), ("checkups", "checkup"), ("sessionlog", "list"),
+    ("overview", "info"), ("checkups", "checkup"), ("security", "shield"), ("sessionlog", "list"),
     ("account", "users"), ("vault", "lock"), ("vaultstate", "key"), ("enchome", "folder"), ("secretproviders", "key"), ("googledrive", "cloud"), ("googledrivekeys", "key"), ("cloudroles", "shield"), ("cloud", "cloud"),
     ("notifications", "bell"), ("matrix", "chat"), ("announce", "speaker"),
     ("computer", "system"), ("hostname", "info"), ("time", "clock"), ("power", "power"), ("battery", "battery"), ("startup", "refresh"), ("storage", "disks"),

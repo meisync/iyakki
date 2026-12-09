@@ -591,3 +591,44 @@ fn the_switcher_with_no_cluster_says_what_to_do_in_one_sentence() {
     let l = h.record();
     assert!(has_text(&l, "No cluster is set up yet: press Start on the main screen to run the dev cluster here."), "{:?}", l.texts());
 }
+
+fn full_motion_reveal_card(mem: &MemK8s) -> Host<K8sApp> {
+    let mut h = host(mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    h.tick(1000);
+    h.app.open(object("secrets", "data", "db-password"));
+    key(&mut h, '2');
+    tap(&mut h, "Show values");
+    h.tick(1050);
+    h.record();
+    h.tick(4000);
+    assert!(has_text(&h.record(), "Show the values of this secret?"));
+    h
+}
+
+/// F-SDK-811b: the questions of the cluster app keep being drawn after the answer until their exit is over.
+#[test]
+fn a_cancelled_reveal_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemK8s::demo();
+    let mut h = full_motion_reveal_card(&mem);
+    press(&mut h, UiKey::Esc);
+    h.tick(4010);
+    assert!(!h.app.asking_reveal());
+    assert!(has_text(&h.record(), "Show the values of this secret?"), "the card vanished at the answer: no exit was seen");
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Show the values of this secret?"), "the card stayed after its exit");
+    assert!(doings(&mem).is_empty());
+}
+
+#[test]
+fn a_confirmed_reveal_card_runs_at_once_and_fades_out_after() {
+    let mem = MemK8s::demo();
+    let mut h = full_motion_reveal_card(&mem);
+    press(&mut h, UiKey::Right);
+    press(&mut h, UiKey::Enter);
+    h.tick(4010);
+    assert_eq!(doings(&mem), ["reveal secrets data/db-password"], "the reveal waited for the fade");
+    assert!(has_text(&h.record(), "Show the values of this secret?"));
+    h.tick(12000);
+    assert!(!has_text(&h.record(), "Show the values of this secret?"));
+}

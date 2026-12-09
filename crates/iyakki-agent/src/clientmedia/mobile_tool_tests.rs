@@ -22,6 +22,7 @@ struct Fake {
     admin: bool,
     scopes: Mutex<BTreeMap<String, Vec<String>>>,
     log: Mutex<Vec<String>>,
+    muted: Mutex<Vec<String>>,
 }
 impl Backend for Fake {
     fn is_admin(&self) -> bool {
@@ -49,10 +50,21 @@ impl Backend for Fake {
         self.scopes.lock().unwrap().insert(id.to_string(), scopes.iter().map(|s| s.to_string()).collect());
         Ok(())
     }
+    fn notify_muted(&self, id: &str) -> bool {
+        self.muted.lock().unwrap().iter().any(|d| d == id)
+    }
+    fn set_notify_muted(&self, id: &str, muted: bool) -> Result<(), String> {
+        let mut m = self.muted.lock().unwrap();
+        m.retain(|d| d != id);
+        if muted {
+            m.push(id.to_string());
+        }
+        Ok(())
+    }
 }
 
 fn tools(admin: bool) -> (DeviceTools, Arc<Fake>) {
-    let f = Arc::new(Fake { admin, scopes: Mutex::new(BTreeMap::new()), log: Mutex::new(vec![]) });
+    let f = Arc::new(Fake { admin, scopes: Mutex::new(BTreeMap::new()), log: Mutex::new(vec![]), muted: Mutex::new(vec![]) });
     (DeviceTools::new(Arc::new(Nothing), f.clone()), f)
 }
 
@@ -146,4 +158,41 @@ fn control_and_approve_are_given_one_by_one_only_while_the_mobile_view_is_on_and
     let (t2, _) = tools(false);
     assert!(t2.call("mobile_scopes", &json!({"device": "1", "approve": true})).is_err());
     assert!(t2.refusal("mobile_scopes", &json!({"device": "1", "approve": true})).unwrap().contains("Only an administrator"));
+}
+
+// F-MOB-124: the phone's background watching, seen from the computer. The status is free and says only names and on/off; the change asks every time
+// and is the person's own mute: it never gives or takes a Mobile view scope.
+#[test]
+fn the_notification_status_is_free_names_no_work_and_the_mute_asks_every_time_without_touching_the_scopes() {
+    let (t, f) = tools(true);
+    let defs = t.defs();
+    let risk = |n: &str| defs.iter().find(|d| d.spec.name == n).map(|d| d.risk).unwrap_or_else(|| panic!("{n} is not a tool"));
+    assert_eq!((risk("mobile_notifications"), risk("mobile_notifications_set")), (Risk::Safe, Risk::Ask));
+    assert!(is_device_tool("mobile_notifications") && is_device_tool("mobile_notifications_set"));
+    assert!(t.grant_blocker("mobile_notifications_set", &json!({})).is_some() && !t.pre_approved("mobile_notifications_set") && !t.approved_always("mobile_notifications_set"));
+    f.set_mobile_scopes("d1", &["work.read", "work.answer"]).unwrap();
+    let said = t.call("mobile_notifications", &json!({})).unwrap();
+    assert!(said.contains("Maya's phone") && said.contains("may be told when an agent waits") && said.contains("Old tablet") && said.contains("Mobile view is off"), "{said}");
+    assert!(!said.contains("work.read"), "scope words are not the status: {said}");
+    // mute: previewed in words, refused for a device nobody knows, done with an audit line by names only
+    assert!(t.preview("mobile_notifications_set", &json!({"device": "Maya's phone", "on": false})).unwrap().contains("Maya's phone"));
+    assert!(t.refusal("mobile_notifications_set", &json!({"device": "nobody", "on": false})).is_some());
+    assert!(t.refusal("mobile_notifications_set", &json!({"device": "1"})).unwrap().contains("on: true"));
+    let done = t.call("mobile_notifications_set", &json!({"device": "1", "on": false})).unwrap();
+    assert!(done.contains("switched off") && f.notify_muted("d1") && f.mobile_scopes("d1") == ["work.read", "work.answer"], "{done}");
+    assert!(t.call("mobile_notifications", &json!({})).unwrap().contains("switched off on this computer"));
+    assert!(f.log.lock().unwrap().iter().any(|l| l.starts_with("settings.client_mobile_notify off Maya's phone d1")), "{:?}", f.log.lock().unwrap());
+    t.call("mobile_notifications_set", &json!({"device": "1", "on": true})).unwrap();
+    assert!(!f.notify_muted("d1"));
+}
+
+#[test]
+fn only_an_administrator_changes_the_mute_and_turning_it_on_for_a_device_without_the_mobile_view_says_so() {
+    let (t, f) = tools(false);
+    assert!(t.refusal("mobile_notifications_set", &json!({"device": "1", "on": false})).unwrap().contains("administrator"));
+    assert!(t.call("mobile_notifications", &json!({})).unwrap().contains("administrator"));
+    let (t, f2) = tools(true);
+    let said = t.call("mobile_notifications_set", &json!({"device": "2", "on": true})).unwrap();
+    assert!(said.contains("Mobile view is off for Old tablet") && !f2.notify_muted("d2"), "{said}");
+    drop(f);
 }

@@ -42,13 +42,14 @@ mod work_limits;
 mod work_logs;
 mod work_master;
 mod work_schedule;
+mod work_source;
 pub use relay::{mailbox_of as relay_mailbox_of, valid_mailbox as relay_valid_mailbox, Post as RelayPost};
 pub use tls::{colon as colon_fp, Target};
 pub use display::{ViewRequest, ViewerView};
 pub use work_host::{ExecEvent, JobView, WorkExecutor, WorkGate, WorkHostSvc};
 pub use work_boot::{HostRole, WorkRoles, WorkWiring, JOB_RUNNER_TOOL};
 pub use work_schedule::QuietSchedule;
-pub use work_master::{host_id_of, WorkMaster, FIXED_TERM};
+pub use work_master::{caps_words, host_id_of, item_words, WorkMaster, FIXED_TERM};
 pub use work::{ContextHandler, JobHandler, ModelsHandler, Returned, RowOwner, CHUNK, MAX_BUNDLE};
 
 use crate::fleet::{clean, code_hash, fingerprint, new_code, normalise_code, same_hash, short_id, Heartbeat, HeartbeatSource, Member, Record, CODE_LIFE, DOMAIN_JOIN, DOMAIN_MSG};
@@ -284,6 +285,14 @@ struct Inner {
     assembly: BTreeMap<String, work::Assembly>,
 }
 
+/// A leave notice for one member that has not been delivered yet.
+struct Leaving {
+    name: String,
+    addr: String,
+    env: Env,
+    since: u64,
+}
+
 struct Node {
     stop: Arc<AtomicBool>,
     addr: SocketAddr,
@@ -300,6 +309,8 @@ pub struct Hub {
     interval: Mutex<Duration>,
     source: Mutex<Option<Arc<dyn HeartbeatSource>>>,
     pushers: Mutex<Vec<std::thread::JoinHandle<()>>>,
+    /// Leave notices not delivered yet (KI-5993); sent again at every heartbeat until they arrive or are too old to be accepted.
+    leaving: Mutex<Vec<Leaving>>,
     conns: AtomicUsize,
     bind: Mutex<String>,
     work_hook: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
@@ -346,6 +357,7 @@ impl Hub {
             return Ok(h.clone());
         }
         let h = Arc::new(Hub::load(dir)?);
+        *lock(&h.wboot.me) = Arc::downgrade(&h);
         g.insert(dir.to_path_buf(), h.clone());
         Ok(h)
     }
@@ -400,6 +412,7 @@ impl Hub {
             interval: Mutex::new(Duration::from_secs(if (10..=30).contains(&interval_secs) { interval_secs } else { 20 })),
             source: Mutex::new(None),
             pushers: Mutex::new(vec![]),
+            leaving: Mutex::new(vec![]),
             conns: AtomicUsize::new(0),
             bind: Mutex::new("0.0.0.0:7671".into()),
             work_hook: Mutex::new(None),
@@ -647,7 +660,7 @@ impl Hub {
                 PendingView { ticket: t.clone(), addr: p.addr.clone(), state, offer }
             })
             .collect();
-        Status { me: me.clone(), my_fingerprint: fingerprint(&me), listening: (i.port != 0).then_some(i.port), accept: i.config.accept, fleets, offers, requests, pending, inbox: i.inbox.clone(), outbox: i.outbox.clone(), tls: i.config.tls, relay: self.relay_address().unwrap_or_default() }
+        Status { me: me.clone(), my_fingerprint: fingerprint(&me), listening: (i.port != 0).then_some(i.port), accept: i.config.accept, fleets, offers, requests, pending, inbox: i.inbox.clone(), outbox: i.outbox.clone(), tls: i.config.tls, relay: self.relay_address().unwrap_or_default(), quiet: self.work_schedule_peek(), work: Default::default() }
     }
 
     /// Pick a fleet by id, a prefix of at least 4 digits, the short form or its name (when only one has that name).
@@ -971,10 +984,12 @@ impl Hub {
         }
         let name = f.rec.name.clone();
         let mut jobs = vec![];
+        let mut unreachable = vec![];
         for m in &f.rec.members {
             if m.id != me {
-                if let (Some(a), Ok(e)) = (f.peers.get(&m.id).and_then(|p| p.addr.clone()), self.sealed(&i, &fid, "leave_notice", &json!({}))) {
-                    jobs.push((a, e));
+                match (f.peers.get(&m.id).and_then(|p| p.addr.clone()), self.sealed(&i, &fid, "leave_notice", &json!({}))) {
+                    (Some(a), Ok(e)) => jobs.push((m.name.clone(), a, e)),
+                    _ => unreachable.push(m.name.clone()),
                 }
             }
         }
@@ -983,10 +998,55 @@ impl Hub {
         let _ = std::fs::remove_file(self.fd().join("records").join(format!("{}.json", state_dir_name(&fid))));
         self.save_misc(&i);
         drop(i);
-        self.spawn_send(jobs);
+        for n in unreachable {
+            self.audit("fleet.leave.unreachable", &format!("fleet={} who={n}: no address to tell", short_id(&fid)));
+        }
+        self.send_leave_notices(jobs);
         self.display_prune();
         self.audit("fleet.leave", &format!("fleet={}", short_id(&fid)));
         Ok(name)
+    }
+
+    /// Tell each member (in the background). A notice that is not delivered stays pending and is sent again at every heartbeat.
+    fn send_leave_notices(self: &Arc<Self>, jobs: Vec<(String, String, Env)>) {
+        if jobs.is_empty() {
+            return;
+        }
+        let me = self.clone();
+        let h = std::thread::spawn(move || {
+            for (name, addr, env) in jobs {
+                // a reply (even a refusal: the key already changed) means the other computer was reached; only a failed send is kept
+                if me.send_to(&addr, &env).is_err() {
+                    me.audit("fleet.leave.pending", &format!("who={name}: not delivered yet, tried again at every heartbeat"));
+                    lock(&me.leaving).push(Leaving { name, addr, env, since: me.now() });
+                }
+            }
+        });
+        let mut p = lock(&self.pushers);
+        p.retain(|h| !h.is_finished());
+        p.push(h);
+    }
+
+    /// Send the pending leave notices again; one that arrives is dropped, one too old for the receiver to accept is given up (audited).
+    fn retry_leave_notices(&self) {
+        let todo: Vec<Leaving> = std::mem::take(&mut *lock(&self.leaving));
+        let now = self.now();
+        let mut keep = vec![];
+        for l in todo {
+            if now.saturating_sub(l.since) > SKEW / 2 {
+                self.audit("fleet.leave.undelivered", &format!("who={}: the notice could not be delivered in time; that computer drops this one when it misses the heartbeats", l.name));
+            } else if self.send_to(&l.addr, &l.env).is_ok() {
+                self.audit("fleet.leave.delivered", &format!("who={}", l.name));
+            } else {
+                keep.push(l);
+            }
+        }
+        lock(&self.leaving).extend(keep);
+    }
+
+    /// Leave notices not delivered yet (KI-5993): the names of the members that were not told, shown as pending.
+    pub fn leaving_pending(&self) -> Vec<String> {
+        lock(&self.leaving).iter().map(|l| l.name.clone()).collect()
     }
 
     // ------------------------------------------------------------------------------------------ work
@@ -1129,6 +1189,7 @@ impl Hub {
                 Err(_) => {}
             }
         }
+        self.retry_leave_notices();
         self.poll_pending();
     }
 
@@ -1272,7 +1333,7 @@ impl Hub {
     fn handle(&self, env: Env, peer: SocketAddr) -> Reply {
         match env.kind.as_str() {
             "join_request" | "join_poll" => self.handle_join(env, peer),
-            "record_push" | "heartbeat" | "assign" | "assign_reply" | "leave_notice" | "task_status" | "task_answer" | "base_chunk" | "base_have" | "handback" | "handback_have" | "context" | "models_query" | "job" | "display_open" | "display_pull" | "display_input" | "display_close" | "display_peek" | "work" | "work_down" => self.handle_member(env, peer),
+            "record_push" | "heartbeat" | "assign" | "assign_reply" | "leave_notice" | "task_status" | "task_answer" | "base_chunk" | "base_have" | "handback" | "handback_have" | "context" | "models_query" | "job" | "display_open" | "display_pull" | "display_input" | "display_close" | "display_peek" | "work" | "work_down" | "source_get" => self.handle_member(env, peer),
             _ => Reply::err("a message kind this system does not know"),
         }
     }
@@ -1543,6 +1604,7 @@ impl Hub {
             "display_open" | "display_pull" | "display_input" | "display_close" | "display_peek" => self.handle_display(i, &env, &fid, &sender, plain),
             "work" => self.handle_work_msg(i, &env, &fid, &sender, plain),
             "work_down" => self.handle_work_down(i, &env, &fid, plain),
+            "source_get" => self.handle_source_get(i, &env, &fid, &sender, plain),
             "leave_notice" => {
                 // the member left: the administrator with the lowest id among those that remain makes the removal (so two do not both)
                 let me = i.keys.public().sign;
@@ -1551,9 +1613,18 @@ impl Hub {
                 let designated = f.rec.members.iter().filter(|m| m.admin && m.id != env.from).map(|m| m.id.clone()).min();
                 if designated.as_deref() != Some(me.as_str()) {
                     // not ours to do: keep the member listed until the designated administrator's record arrives
+                    drop(i);
+                    self.audit("fleet.member.left", &format!("fleet={} who={} (the removal is made by another administrator)", short_id(&fid), fingerprint(&env.from)));
                     return Reply::ok("ok", Value::Null);
                 }
-                let Ok((rec, key)) = f.rec.without_member(&keys, &env.from) else { return Reply::ok("ok", Value::Null) };
+                let (rec, key) = match f.rec.without_member(&keys, &env.from) {
+                    Ok(x) => x,
+                    Err(e) => {
+                        drop(i);
+                        self.audit("fleet.member.left.failed", &format!("fleet={} who={} {e}", short_id(&fid), fingerprint(&env.from)));
+                        return Reply::err(&format!("the member could not be removed: {e}"));
+                    }
+                };
                 if self.save_record(&rec).is_err() {
                     return Reply::err("could not keep the record");
                 }

@@ -126,6 +126,10 @@ done
 [ -d lib/firmware/i915 ] && echo "lean-image: early Intel GPU firmware in the RAM disk: $(ls lib/firmware/i915 | wc -l) files, $(du -sk lib/firmware/i915 | cut -f1) KB"
 find . | LC_ALL=C sort | cpio --quiet -o -H newc | zstd -19 -T0 -q -f -o "$OUT/initrd-lean"
 cd "$W/root"
+# the layer records (F-UPD-32): etc/iyakki/layers.json in the root, and a copy beside the image for `iyakki store component publish --layers`
+IYAKKI_VERSION="${IYAKKI_VERSION:-$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$HERE/../../Cargo.toml" | head -n1)}"
+export IYAKKI_VERSION
+sh "$HERE/layer-record-wire.sh" "$W/root" "$OUT/layer-records.json" ${LRULES:+--rules "$LRULES"}
 if [ "$LAYERS" = 1 ]; then
   rm -rf "$OUT/layers"
   python3 -I "$HERE/layers.py" split "$W/root" "$OUT/layers" --level "$LEVEL" --release "$ID" --volume boot ${LRULES:+--rules "$LRULES"}

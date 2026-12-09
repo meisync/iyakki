@@ -63,10 +63,11 @@ fn with_no_computer_home_offers_the_ways_to_connect_then_the_phones_own_tiles() 
     let shown = l.texts().join(" ");
     assert!(shown.contains("IYAKKI") && shown.contains("14:05") && shown.contains("Connect to a computer") && shown.contains("1 of 2"), "{shown}");
     assert!(shown.contains("Remote access") && !shown.contains("A VPN is on"), "the note says where the code is: {shown}");
-    for want in ["Scan a code", "By address", "Find computers", "VPN profile", "Paste a link", "Settings", "Sound", "Home", "Next"] {
+    for want in ["Scan a code", "By address", "Find computers", "VPN profile", "Paste a link", "Sound", "Home", "Next"] {
         assert!(names(&l).iter().any(|n| n == want), "{want} is missing: {:?}", names(&l));
     }
     assert!(!names(&l).iter().any(|n| n == "Back"), "the first page has nothing to go back to");
+    assert!(!names(&l).iter().any(|n| n == "Settings"), "no gear: every control has a place without it (D-MOB-MENU-1): {:?}", names(&l));
     // each way is handed back as its key, once
     for (name, key) in [("Scan a code", "local:scan"), ("By address", "local:address"), ("Find computers", "local:find"), ("VPN profile", "local:vpn"), ("Paste a link", "local:paste")] {
         tap(&mut home, name);
@@ -87,10 +88,9 @@ fn with_no_computer_home_offers_the_ways_to_connect_then_the_phones_own_tiles() 
     let l = tap(&mut home, "Back");
     assert_eq!(home.page().0, 0, "{:?}", names(&l));
     assert_eq!(home.take(), "", "Back inside Home is not a request to the page");
-    // the gear and the speaker are the page's to answer; Home goes to the first page; Esc on the first page leaves the app
-    tap(&mut home, "Settings");
+    // the speaker is the page's to answer (there is no gear); Home goes to the first page; Esc on the first page leaves the app
     tap(&mut home, "Sound");
-    assert_eq!(home.take(), "bar:settings\nbar:sound");
+    assert_eq!(home.take(), "bar:sound");
     sweep(&mut home, 360.0, 740.0, true, 3000);
     tap(&mut home, "Home");
     assert_eq!(home.page().0, 0);
@@ -241,7 +241,7 @@ fn forget_asks_first_and_the_page_hears_of_it_once_after_the_yes() {
     tap(&mut home, "Forget this computer");
     assert_eq!(home.take(), "", "the first press only asks");
     let words = texts(&mut home);
-    assert!(words.contains("Forget Study?") && words.contains("Settings, Remote access, Devices"), "{words}");
+    assert!(words.contains("Forget Study?"), "{words}");
     tap(&mut home, "Forget");
     assert_eq!(home.take(), "forget:a1");
     assert_eq!(home.take(), "", "once");
@@ -253,6 +253,17 @@ fn forget_asks_first_and_the_page_hears_of_it_once_after_the_yes() {
     tap(&mut home, "Cancel");
     assert_eq!(home.take(), "");
     assert!(!texts(&mut home).contains("Forget Study?"), "the sheet is closed");
+}
+
+#[test]
+fn the_long_press_sheet_has_more_options_that_hand_the_computer_to_the_page_menu() {
+    // D-MOB-MENU-1: the page's menu holds Connection, Watching and the addresses; the sheet reaches it with one item
+    let mut home = PhoneHome::new(FULL, 740.0, 360.0, 1.0);
+    let (x, y) = hold_on(&mut home, "Study", 1000, 520);
+    home.input(&format!("ptr 0 up {x} {y} 1600")).unwrap();
+    home.take();
+    tap(&mut home, "More options");
+    assert_eq!(home.take(), "more:a1");
 }
 
 #[test]

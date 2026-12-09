@@ -45,6 +45,12 @@ impl CoreVoicePort {
         v
     }
 
+    /// Tests: let the cached level go stale at once (instead of sleeping past the 50 ms cache).
+    #[cfg(test)]
+    pub fn expire_level_for_test(&mut self) {
+        self.level = None;
+    }
+
     /// Tests: put another reader in place of the real one.
     #[cfg(test)]
     pub fn set_reader_for_test(&mut self, r: Arc<dyn StoryReader>) {

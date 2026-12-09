@@ -171,7 +171,7 @@ fn the_chat_tools_keep_their_names_and_the_ones_that_change_something_ask() {
     for p in panels() {
         for t in p.tool_specs() {
             assert!(names.insert(t.name.clone()), "{} listed twice", t.name);
-            let reads = t.name.ends_with("_list") || t.name.ends_with("_status") || ["display_look", "display_wallpaper", "display_fonts", "display_type", "display_board", "display_themes", "display_dock", "display_sdk_apps", "display_skin"].contains(&t.name.as_str());
+            let reads = t.name.ends_with("_list") || t.name.ends_with("_status") || ["display_look", "display_wallpaper", "display_fonts", "display_type", "display_board", "display_themes", "display_dock", "display_sdk_apps", "display_skin", "stock_news", "stock_brief", "quotes_refresh"].contains(&t.name.as_str());
             assert_eq!(t.ask, !reads, "{}: a tool that changes something asks, a read tool does not", t.name);
         }
     }
@@ -278,15 +278,15 @@ fn the_master_switch_is_a_finger_target_at_every_size_and_text_size() {
 fn appearance_has_one_switch_per_app_of_the_port_under_one_section() {
     let m = MemAppearance::new();
     let rows = m.sdk_apps();
-    assert!(rows.len() >= 7 && rows.iter().all(|r| r.0.starts_with("sdk_") && r.1.ends_with(" version (experimental)") && !r.2.is_empty()));
+    assert!(rows.len() >= 7 && rows.iter().all(|r| r.0.starts_with("sdk_") && r.1.ends_with("(new screens, experimental)") && !r.2.is_empty()));
     // a tall pane shows the section and every switch
     let mut tall = host(Box::new(AppearancePanel::new(Box::new(m.clone()))), 1280, 6000);
-    assert!(says(&mut tall, "Experimental versions on the UI SDK"));
+    assert!(says(&mut tall, "New screens (experimental)"));
     for r in &rows {
         assert!(has_control(&tall.record(), &r.1), "no switch named {}", r.1);
     }
     // a switch works and is audited under the old name
-    act(&mut tall, "RUNS full screen version (experimental)");
+    act(&mut tall, "Runs full timeline (new screens, experimental)");
     assert!(m.0.borrow().flags["sdk_runlog"]);
     assert_eq!(audits(&m.0).last().unwrap(), &("settings.display.sdk_apps".to_string(), "sdk_runlog on".to_string()));
 }
@@ -303,13 +303,13 @@ fn appearance_is_found_by_the_name_of_any_app_with_a_version() {
 fn appearance_a_choice_and_a_switch_are_saved_and_audited_under_the_names_the_old_page_used() {
     let m = MemAppearance::new();
     let mut h = host(Box::new(AppearancePanel::new(Box::new(m.clone()))), 1280, 4000);
-    act(&mut h, "Icon shape: circle");
+    act(&mut h, "Icon shape: Circle");
     assert_eq!(m.0.borrow().choices["iconshape"].1, 1);
     act(&mut h, "Text font: Liberation Sans (SIL OFL)");
-    act(&mut h, "Line height: loose");
+    act(&mut h, "Line height: Loose");
     act(&mut h, "Tabular figures");
-    act(&mut h, "CALENDAR version (experimental)");
-    act(&mut h, "Dock: left");
+    act(&mut h, "Calendar (new screens, experimental)");
+    act(&mut h, "Dock: Left");
     let a = audits(&m.0);
     assert_eq!(a[0], ("settings.display.look".to_string(), "iconshape circle".to_string()));
     assert_eq!(a[1].0, "settings.display.font");
@@ -350,11 +350,11 @@ fn appearance_a_refused_change_is_said_the_row_goes_back_and_nothing_is_audited(
     let m = MemAppearance::new();
     let mut h = host(Box::new(AppearancePanel::new(Box::new(m.clone()))), 1280, 4000);
     m.0.borrow_mut().base.fail = Some("The Look file could not be written: disk full.".into());
-    act(&mut h, "Icon style: flat");
+    act(&mut h, "Icon style: Flat");
     assert!(says(&mut h, "disk full"));
     assert_eq!(m.0.borrow().choices["iconstyle"].1, 0);
     assert!(audits(&m.0).is_empty());
-    assert!(h.record().ops.iter().any(|o| matches!(o, Op::Hit(_, x) if x.name == "Icon style" && x.value == m.0.borrow().choices["iconstyle"].0[0])), "the row shows what the port holds");
+    assert!(h.record().ops.iter().any(|o| matches!(o, Op::Hit(_, x) if x.name == "Icon style" && x.value.eq_ignore_ascii_case(&m.0.borrow().choices["iconstyle"].0[0]))), "the row shows what the port holds");
 }
 
 #[test]
@@ -376,9 +376,9 @@ fn appearance_the_live_preview_follows_the_choices() {
     let m = MemAppearance::new();
     let mut h = host(Box::new(AppearancePanel::new(Box::new(m.clone()))), 1280, 4000);
     assert!(has_control(&h.record(), "Preview: squircle icons, gradient style, launcher paged, dock bottom"));
-    act(&mut h, "Icon shape: circle");
-    act(&mut h, "Dock: off");
-    act(&mut h, "Launcher: list");
+    act(&mut h, "Icon shape: Circle");
+    act(&mut h, "Dock: Off");
+    act(&mut h, "Launcher: List");
     assert!(has_control(&h.record(), "Preview: circle icons, gradient style, launcher list, dock off"));
 }
 
@@ -407,7 +407,7 @@ fn appearance_says_the_skin_file_and_takes_it_away_with_an_audit_line() {
     assert!(says(&mut h, "no skin file"), "the line is there even when there is none");
     assert!(!has_control(&h.record(), "Remove the skin file"), "nothing to take away");
     m.0.borrow_mut().skin = Some("the skin file is in use".into());
-    act(&mut h, "Icon shape: circle"); // any event makes the page read the port again
+    act(&mut h, "Icon shape: Circle"); // any event makes the page read the port again
     assert!(says(&mut h, "Skin file: the skin file is in use"));
     act(&mut h, "Remove the skin file");
     assert!(m.0.borrow().skin.is_none());
@@ -1002,20 +1002,20 @@ fn a_choice_is_a_row_with_its_value_and_a_chevron_its_options_open_under_it_one_
     let l = h.record();
     let row = l.ops.iter().find_map(|o| if let Op::Hit(_, x) = o { (x.name == "Icon style" && x.action != 0).then(|| x.value.clone()) } else { None }).expect("the choice is a row");
     assert!(!row.is_empty(), "the value now chosen is shown");
-    assert!(!has_control(&l, "Icon style: gradient"), "the options are closed");
+    assert!(!has_control(&l, "Icon style: Gradient"), "the options are closed");
     act(&mut h, "Icon style");
-    assert!(has_control(&h.record(), "Icon style: gradient"), "the options are open under the row");
-    act(&mut h, "Icon style: gradient");
-    assert!(!has_control(&h.record(), "Icon style: gradient"), "the choice closed after the pick");
+    assert!(has_control(&h.record(), "Icon style: Gradient"), "the options are open under the row");
+    act(&mut h, "Icon style: Gradient");
+    assert!(!has_control(&h.record(), "Icon style: Gradient"), "the choice closed after the pick");
 }
 
 #[test]
 fn escape_closes_an_open_choice_first_and_then_leaves() {
     let mut h = host(Box::new(AppearancePanel::new(Box::new(MemAppearance::new()))), 1280, 3000);
     act(&mut h, "Icon style");
-    assert!(has_control(&h.record(), "Icon style: gradient"));
+    assert!(has_control(&h.record(), "Icon style: Gradient"));
     assert_eq!(h.event(&UiEvent::Key(UiKey::Esc)), Flow::Stay);
-    assert!(!has_control(&h.record(), "Icon style: gradient"));
+    assert!(!has_control(&h.record(), "Icon style: Gradient"));
     assert_eq!(h.event(&UiEvent::Key(UiKey::Esc)), Flow::Back);
 }
 
@@ -1119,4 +1119,65 @@ fn appearance_the_dock_buttons_and_the_skin_file_are_rows_of_their_groups_and_no
     assert!(has_control(&h.record(), "Wallpaper Dusk"), "they open under the row");
     act(&mut h, "Take the last app out");
     assert!(audits(&m.0).iter().any(|a| a.1 == "unpin"));
+}
+
+/// F-SET-91: audit fix 12, the sentence about what always stays in the top bar is said once, not under five rows.
+#[test]
+fn appearance_the_top_bar_sentence_is_said_once_not_under_five_rows() {
+    let p = AppearancePanel::new(Box::new(MemAppearance::new()));
+    let said = p.kit().sections().iter().flat_map(|s| s.specs.iter()).filter(|s| s.help.contains("always stay")).count();
+    assert_eq!(said, 1, "the sentence is under one row only");
+    let bar = p.kit().sections().iter().find(|s| s.title == "Top bar").expect("the Top bar group");
+    assert!(bar.specs.iter().all(|s| !s.help.is_empty()), "every row still has its one quiet line");
+}
+
+/// F-SET-91: the card copy of the Look area is one control height high (it grows with the text), as the shared rows are (F-SET-110).
+#[test]
+fn the_card_buttons_of_the_look_area_grow_with_the_text_like_the_control_height() {
+    let more_h = |scale: f32| {
+        let mut h = host(Box::new(ViewsPanel::new(Box::new(MemViews::new()))), 1280, 3000);
+        h.text_scale = scale;
+        h.resize(1280.0, 3000.0);
+        let l = h.record();
+        l.ops.iter().find_map(|o| if let Op::Hit(r, x) = o { x.name.starts_with("More (").then_some(r.h) } else { None }).expect("a card menu button")
+    };
+    let (one, three) = (more_h(1.0), more_h(3.0));
+    assert!(three > one + 1.0, "at text 3x the menu button is taller ({three}) than at 1x ({one})");
+}
+
+/// F-SET-91: audit fix 13, the new screens are named in words: no "UI SDK", no "version", the group is "New screens (experimental)".
+#[test]
+fn appearance_names_the_new_screens_in_words_without_ui_sdk_or_version() {
+    let m = MemAppearance::new();
+    let rows = m.sdk_apps();
+    assert!(rows.iter().any(|r| r.1 == "Editor (new screens, experimental)"), "{rows:?}");
+    for w in ["Terminal", "Calendar", "Radio", "Runs", "Chat", "Runs full timeline"] {
+        assert!(rows.iter().any(|r| r.1.starts_with(&format!("{w} (new screens"))), "no row named {w}: {rows:?}");
+    }
+    let master = m.sdk_master();
+    let p = AppearancePanel::new(Box::new(m.clone()));
+    let mut said: Vec<String> = rows.iter().chain(std::iter::once(&master)).map(|r| format!("{} {}", r.1, r.2)).collect();
+    said.extend(p.kit().sections().iter().map(|s| s.title.clone()));
+    said.extend(p.kit().sections().iter().flat_map(|s| s.specs.iter()).map(|s| format!("{} {}", s.label, s.help)));
+    for s in &said {
+        assert!(!s.contains("UI SDK") && !s.contains(" version"), "still says UI SDK or version: {s}");
+    }
+    assert!(p.kit().sections().iter().any(|s| s.title == "New screens (experimental)"));
+}
+
+/// F-SET-91: audit fix 14, one case for the option values of every choice row (each starts with a capital letter, like Default, Compact, Classic).
+#[test]
+fn appearance_option_values_are_in_one_case() {
+    let p = AppearancePanel::new(Box::new(MemAppearance::new()));
+    let mut n = 0;
+    for s in p.kit().sections().iter().flat_map(|s| s.specs.iter()) {
+        if let crate::kit::Kind::Choice(opts) = &s.kind {
+            for o in opts {
+                n += 1;
+                let c = o.chars().next().unwrap();
+                assert!(!c.is_lowercase(), "{}: option `{o}` starts in lower case", s.label);
+            }
+        }
+    }
+    assert!(n > 10, "the choice rows were not found ({n})");
 }

@@ -4,7 +4,7 @@
 //! never a message's text, never a card's words.
 
 use crate::scope::{needed, ScopeSet};
-use crate::wire::{agents_body, hits_body, prefs_body, prefs_read, spaces_body, subtasks_body, talk_body, templates_body, Answer, Call, CODE_BAD, CODE_REFUSED, CODE_SCOPE, CODE_UNAVAILABLE, CODE_UNKNOWN};
+use crate::wire::{digest_body, waiting_body, agents_body, hits_body, prefs_body, prefs_read, spaces_body, subtasks_body, talk_body, templates_body, Answer, Call, CODE_BAD, CODE_REFUSED, CODE_SCOPE, CODE_UNAVAILABLE, CODE_UNKNOWN};
 use iyakki_ui_sdk::agentinbox::AgentsPort;
 use iyakki_ui_sdk::work::WorkError;
 
@@ -47,6 +47,12 @@ pub fn serve_agents(port: &mut dyn AgentsPort, scopes: ScopeSet, line: &str, aud
     };
     let answer = match call.name.as_str() {
         "agents.agents" => named(0).map(|_| port.agents().map(|l| Answer::ok(&call, agents_body(&l))).unwrap_or_else(|e| refusal(&call, e))),
+        "mobile.waiting" => named(0).map(|_| match port.agents() {
+            // the snoozes are the inbox's own keeping; a port that keeps none says so and nothing is snoozed
+            Ok(l) => Answer::ok(&call, waiting_body(&l, &port.prefs().map(|p| p.snoozed).unwrap_or_default())),
+            Err(e) => refusal(&call, e),
+        }),
+        "mobile.work_digest" => named(0).map(|_| port.background().map(|l| Answer::ok(&call, digest_body(&l))).unwrap_or_else(|e| refusal(&call, e))),
         "agents.workspaces" => named(0).map(|_| port.workspaces().map(|v| Answer::ok(&call, spaces_body(&v))).unwrap_or_else(|e| refusal(&call, e))),
         "agents.prefs" => named(0).map(|_| port.prefs().map(|p| Answer::ok(&call, prefs_body(&p))).unwrap_or_else(|e| refusal(&call, e))),
         "agents.set_prefs" => named(3).map(|_| port.set_prefs(&prefs_read(&call.args)).map(|_| Answer::ok(&call, vec![])).unwrap_or_else(|e| refusal(&call, e))),

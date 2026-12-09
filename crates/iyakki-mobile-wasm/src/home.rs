@@ -43,7 +43,7 @@ const PANE_MAX: f32 = 4096.0;
 pub struct Computer {
     pub id: String,
     pub name: String,
-    /// How many things wait for the person there, when the phone knows (0: unknown or none; F-MOB-28 is not built).
+    /// How many things wait for the person there, when the phone knows (0: unknown or none; the page fills it from the watcher, F-MOB-28).
     pub waiting: u32,
     /// How the computer is opened: `mobile` (the Mobile view, the default) or `screen` (the Remote screen).
     pub view: String,
@@ -121,18 +121,19 @@ pub fn computer_menu(c: &Computer) -> TileMenu {
     if !c.via.is_empty() {
         lines.push(format!("Reached: {}", c.via));
     }
-    let question = format!("Forget {}? The phone stops trusting it and deletes what its page stored. To cut the phone off on the computer too: Settings, Remote access, Devices.", c.name);
+    let question = format!("Forget {}?", c.name);
     TileMenu {
         title: c.name.clone(),
         lines,
-        items: vec![SheetItem::new("view:mobile", "Open as Mobile view"), SheetItem::new("view:screen", "Open as Remote screen"), SheetItem::new("forget", "Forget this computer").danger().confirm(&question, "Forget")],
+        // the other way to open it (one row, so the sheet fits a phone held sideways), then the page's menu for the rest
+        items: vec![if c.view == "screen" { SheetItem::new("view:mobile", "Open as Mobile view") } else { SheetItem::new("view:screen", "Open as Remote screen") }, SheetItem::new("more", "More options"), SheetItem::new("forget", "Forget this computer").danger().confirm(&question, "Forget")],
     }
 }
 
 /// The sentence under "Connect to a computer".
 pub fn connect_note(spec: &Spec) -> String {
     let vpn = if spec.vpn_up { "A VPN is on on this phone. " } else { "" };
-    format!("{vpn}On the computer: Settings, Remote access, Connect a client. Scan its code or add it by address.")
+    format!("{vpn}Code: Settings, Remote access, Connect a client.")
 }
 
 /// The phone's own Home: the launcher under the top bar, for one pane.
@@ -140,7 +141,7 @@ pub struct PhoneHome {
     chrome: Chrome,
     host: Host<LauncherApp>,
     spec: Spec,
-    /// What the person asked for, oldest first: a tile's key, or a bar control's (`bar:settings`, `bar:sound`), or `app:leave`.
+    /// What the person asked for, oldest first: a tile's key, or a bar control's (`bar:sound`), or `app:leave`.
     asked: Vec<String>,
     /// The clock of the last heartbeat the page sent (`tick N`), for a page turn made by the bar.
     now_ms: u64,
@@ -152,7 +153,7 @@ impl PhoneHome {
         let spec = Spec::parse(spec);
         let (w, h) = (if w.is_finite() { w.clamp(PANE_MIN, PANE_MAX) } else { PANE_MIN }, if h.is_finite() { h.clamp(PANE_MIN, PANE_MAX) } else { PANE_MIN });
         let text = if text_scale.is_finite() { text_scale.clamp(TEXT_MIN, TEXT_MAX) } else { TEXT_MIN };
-        let chrome = Chrome::new(BarData { clock: spec.clock.clone(), ..BarData::os(TITLE) }, Look::default(), text, w, h);
+        let chrome = Chrome::new(BarData { clock: spec.clock.clone(), gear: false, ..BarData::os(TITLE) }, Look::default(), text, w, h);
         let (iw, ih) = chrome.inner_size();
         let mut host = Host::new(LauncherApp::new(local_home(&spec)).under_bar(), Look::default(), Arrangement::single(iw as u32, ih as u32), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
         host.touch = true;
@@ -185,7 +186,7 @@ impl PhoneHome {
 
     /// The bar follows the page: Back is there from the second page on (it goes one page back).
     fn fresh_bar(&mut self) {
-        self.chrome.set(BarData { clock: self.spec.clock.clone(), back: self.host.app.page() > 0, ..BarData::os(TITLE) });
+        self.chrome.set(BarData { clock: self.spec.clock.clone(), back: self.host.app.page() > 0, gear: false, ..BarData::os(TITLE) });
     }
 
     /// The frame as display-list text.
@@ -241,7 +242,7 @@ impl PhoneHome {
         }
     }
 
-    /// What the person asked for since the last call, oldest first, one key a line (`local:scan`, `computer:ID`, `bar:settings`, `bar:sound`,
+    /// What the person asked for since the last call, oldest first, one key a line (`local:scan`, `computer:ID`, `bar:sound`,
     /// `app:leave`); empty when nothing.
     pub fn take(&mut self) -> String {
         std::mem::take(&mut self.asked).join("\n")

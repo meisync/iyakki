@@ -192,13 +192,13 @@ impl SettingsApp {
                 if v(0).is_empty() || v(1).is_empty() {
                     return Err("Give the fleet and this computer a name.".into());
                 }
-                self.fleet_ask(FleetAct::Create(v(0), v(1)), format!("Create the fleet {}? This computer becomes its administrator and starts listening for other members.", v(0)));
+                self.fleet_ask(FleetAct::Create(v(0), v(1)), format!("Create the fleet {}? This computer becomes its administrator and starts listening for other members. While this computer is in a fleet the firewall opens the fleet port for the local network (shown in Settings, Firewall); leaving or closing the fleet removes it.", v(0)));
             }
             _ => {
                 if v(0).is_empty() || v(1).is_empty() || v(2).is_empty() {
                     return Err("Give the address, the code and a name for this computer.".into());
                 }
-                self.fleet_ask(FleetAct::Join(v(0), v(1), v(2)), format!("Ask {} to let this computer join its fleet? An administrator there must approve, then you accept.", v(0)));
+                self.fleet_ask(FleetAct::Join(v(0), v(1), v(2)), format!("Ask {} to let this computer join its fleet? An administrator there must approve, then you accept. While this computer is in a fleet the firewall opens the fleet port for the local network (shown in Settings, Firewall); leaving or closing the fleet removes it.", v(0)));
             }
         }
         Ok(())

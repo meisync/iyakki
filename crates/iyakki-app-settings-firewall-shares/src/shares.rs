@@ -36,6 +36,8 @@ const CARD: u32 = 5000;
 const A_DIALOG: u32 = 400;
 const A_FORM: u32 = 500;
 const BTN: u32 = 1000;
+/// The stop row of a running developer volume share (F-SHARE-15): `VOL_STOP + index`.
+const VOL_STOP: u32 = 8000;
 
 /// The line at the top of the form: the folder rule (the manager enforces it).
 pub const FOLDER_RULE_HINT: &str = "Administrators can map any folder; everyone else only folders in their own home.";
@@ -59,6 +61,8 @@ enum FormKind {
     Delete(String),
     /// The player and the item to play: the ids of the items offered, in the order of the form's choice.
     Play(Vec<String>),
+    /// F-SHARE-15: a folder of a developer volume claim, read only.
+    Volume,
 }
 
 enum Modal {
@@ -102,6 +106,8 @@ pub struct SharesPanel {
     expanded: Vec<String>,
     menu: Option<String>,
     rows: Vec<ShareInfo>,
+    /// The developer volume shares that run now (administrators only; read again with the rows).
+    volumes: Vec<VolumeShareView>,
     error: Option<String>,
     msg: Option<(String, bool)>,
     modal: Option<Modal>,
@@ -153,7 +159,7 @@ impl SharesPanel {
     }
 
     pub fn new(port: Box<dyn SharesPort>) -> SharesPanel {
-        let mut p = SharesPanel { port, sel: 0, expanded: Vec::new(), menu: None, rows: Vec::new(), error: None, msg: None, modal: None, pick: Default::default(), open: None, pending_folder: None, stash: None, qr: false, cast: Cast::default(), scroll: Some(iyakki_ui_sdk::scrollarea::ScrollArea::new(A_SCROLL)) };
+        let mut p = SharesPanel { port, sel: 0, expanded: Vec::new(), menu: None, rows: Vec::new(), volumes: Vec::new(), error: None, msg: None, modal: None, pick: Default::default(), open: None, pending_folder: None, stash: None, qr: false, cast: Cast::default(), scroll: Some(iyakki_ui_sdk::scrollarea::ScrollArea::new(A_SCROLL)) };
         p.refresh();
         p
     }
@@ -200,6 +206,25 @@ impl SharesPanel {
             }
         }
         self.sel = self.sel.min(self.rows.len().saturating_sub(1));
+        self.volumes = self.port.volume_shares();
+    }
+
+    /// F-SHARE-15: the stop row of volume share `i` was pressed: the core closes it (it answers when it no longer knows it), the audit line has the
+    /// namespace, the claim and the folder and never the address.
+    fn volume_stop(&mut self, i: usize) {
+        let Some(v) = self.volumes.get(i).cloned() else { return };
+        if !self.port.is_admin() {
+            self.port.audit("settings.denied", "Shared folders");
+            return self.fail("Only administrators can change this.");
+        }
+        match self.port.volume_share_stop(&v.id) {
+            Ok(()) => {
+                self.port.audit("share.volume.stop", &if v.folder.is_empty() { format!("{}/{}", v.namespace, v.claim) } else { format!("{}/{}/{}", v.namespace, v.claim, v.folder) });
+                self.ok(format!("Stopped sharing {}.", v.name));
+            }
+            Err(e) => self.fail(e),
+        }
+        self.refresh();
     }
 
     /// The share the cursor is on, or in (a row below a share belongs to it).
@@ -209,7 +234,7 @@ impl SharesPanel {
 
     fn buttons(&self) -> Vec<Btn> {
         let b = |l: &str, k: char, p: bool| btn(l, BTN + k as u32, p);
-        let mut v = vec![b("New share\u{2026}", 'n', true), b("Start/Stop", 's', false), b("Copy link", 'c', false), b("QR", 'q', false), b("Edit", 'e', false), b("New secret", 't', false), b("Delete", 'd', false), b("Stop all", 'x', false), b("Media server", 'm', false), b("Firewall", 'f', false), b("Receive a package", 'r', false)];
+        let mut v = vec![b("New share\u{2026}", 'n', true), b("Start/Stop", 's', false), b("Copy link", 'c', false), b("QR", 'q', false), b("Edit", 'e', false), b("New secret", 't', false), b("Delete", 'd', false), b("Stop all", 'x', false), b("Media server", 'm', false), b("Firewall", 'f', false), b("Receive a package", 'r', false), b("Share a developer volume\u{2026}", 'v', false)];
         // casting needs the media server: its buttons come with it
         if self.port.media_status().is_some() {
             v.push(b("Find players", 'p', false));
@@ -324,6 +349,24 @@ impl SharesPanel {
         }
     }
 
+    /// F-SHARE-15: open the form that shares a folder of a developer volume claim, read only (administrators; the core makes every other check).
+    fn volume_key(&mut self) {
+        if !self.port.is_admin() {
+            self.port.audit("settings.denied", "Shared folders");
+            return self.fail("Only administrators can change this.");
+        }
+        let f = ModalForm::new(A_FORM, "Share a developer volume")
+            .with_note("The folder is shared read only, with no way to upload, and it stops by itself. It is switched off at once if a pod starts writing to the claim, or the claim or its namespace is deleted.")
+            .with_submit("Share it")
+            .text("Namespace", "", "the developer namespace, for example dev-<computer>")
+            .text("Claim", "", "the volume claim in that namespace")
+            .text("Folder", "", "a folder inside the claim; empty shares the whole claim")
+            .text("Name", "", "shown to visitors; empty names it after the claim")
+            .choice("Who can open it", &["Anyone with the secret link, on my network", "Only this computer"], 0, "")
+            .number("Stops after (hours)", "1", Some(1.0), Some(168.0), "1 to 168");
+        self.modal = Some(Modal::Form(f, FormKind::Volume));
+    }
+
     fn may_share(&mut self) -> bool {
         // anyone who may open the page may share; the manager enforces the folder rule. Nothing to refuse here.
         true
@@ -430,6 +473,7 @@ impl SharesPanel {
                 }
             }
             'r' => self.package_key(),
+            'v' => self.volume_key(),
             'p' | 'l' | 'g' | 'u' | ',' | '.' | 'i' | 'o' => self.cast_key(k),
             _ => {}
         }
@@ -545,6 +589,23 @@ impl SharesPanel {
                 self.cast.player = f.choice_of(0);
                 self.port.audit("media.cast", &format!("play {item} on {player}"));
                 self.cast_go(CastJob::Play { player, item });
+                Ok(None)
+            }
+            FormKind::Volume => {
+                let namespace = f.value(0);
+                let claim = f.value(1);
+                if namespace.is_empty() {
+                    return Err("Give the namespace of the volume.".into());
+                }
+                if claim.is_empty() {
+                    return Err("Give the claim to share.".into());
+                }
+                let hours = f.number_of(5).map(|n| n as u32).filter(|n| (1..=168).contains(n)).ok_or("Hours are a whole number from 1 to 168.")?;
+                let req = VolumeShareRequest { namespace, claim, folder: f.value(2), name: f.value(3), this_machine_only: f.choice_of(4) == 1, hours };
+                let said = self.port.volume_share(&req)?;
+                // never the secret address: the namespace, the claim and the folder
+                self.port.audit("share.volume", &if req.folder.is_empty() { format!("{}/{}", req.namespace, req.claim) } else { format!("{}/{}/{}", req.namespace, req.claim, req.folder) });
+                self.ok(format!("{said} It is read only."));
                 Ok(None)
             }
             FormKind::Delete(id) => {
@@ -834,11 +895,20 @@ impl SharesPanel {
         let mut y = text_block(c, th, &m, Rect::new(0.0, 0.0, w, 1.0e6), &lines, TypeRole::Small) + gap;
         let a = |k: char| BTN + k as u32;
         let media = self.port.media_status();
-        let mut top = vec![SRow::new("New share\u{2026}", "Share a folder of yours.", Control::Chevron, a('n')), SRow::new("Receive a package", "Take a file sent to this computer.", Control::Chevron, a('r')), SRow::new("Media server", &media.map(|(port, n)| format!("On: port {port}, {n} audio and video files.")).unwrap_or_else(|| "Off. Offers the audio and video of the shared folders to players.".to_string()), Control::Switch(media.is_some()), a('m')), SRow::new("Firewall", "Open the shared-folder ports to the local network.", Control::Chevron, a('f'))];
+        let mut top = vec![SRow::new("New share\u{2026}", "Share a folder of yours.", Control::Chevron, a('n')), SRow::new("Receive a package", "Take a file sent to this computer.", Control::Chevron, a('r')), SRow::new("Share a developer volume\u{2026}", "Open a folder of a build volume to other computers, read only.", Control::Chevron, a('v')), SRow::new("Media server", &media.map(|(port, n)| format!("On: port {port}, {n} audio and video files.")).unwrap_or_else(|| "Off. Offers the audio and video of the shared folders to players.".to_string()), Control::Switch(media.is_some()), a('m')), SRow::new("Firewall", "Open the shared-folder ports to the local network.", Control::Chevron, a('f'))];
         if running > 0 {
             top.push(SRow::new("Stop all", "Closes every running share at once.", Control::Chevron, a('x')).tone(STone::Warn));
         }
         y = rows::draw(sink, c, 0.0, y, w, &Group::new("Shared folders", top));
+        if !self.volumes.is_empty() {
+            let vrows: Vec<SRow> = self.volumes.iter().take(64).enumerate().map(|(i, v)| {
+                let what = if v.folder.is_empty() { format!("{}/{}", v.namespace, v.claim) } else { format!("{}/{}/{}", v.namespace, v.claim, v.folder) };
+                let who = if v.access == "this machine" { "this computer only" } else { "secret link" };
+                let left = if v.left_secs <= 0 { "stops when you stop it".to_string() } else { format!("stops in {} min", (v.left_secs + 59) / 60) };
+                SRow::new(&format!("Stop sharing {}", v.name), &format!("{what}, read only, {who}, {left}."), Control::Chevron, VOL_STOP + i as u32).tone(STone::Warn)
+            }).collect();
+            y = rows::draw(sink, c, 0.0, y, w, &Group::new("Developer volumes shared now", vrows));
+        }
         if self.qr {
             if let Some(q) = self.current().and_then(|r| self.port.qr_of(&r.id)) {
                 y += draw_qr(c, th, &m, Rect::new(0.0, y, w, m.min_target() * 8.0), &q) + gap;
@@ -977,6 +1047,7 @@ impl SettingsPanel for SharesPanel {
                     self.command(k);
                 }
             }
+            UiEvent::Action(a) if (VOL_STOP..VOL_STOP + 64).contains(a) => self.volume_stop((*a - VOL_STOP) as usize),
             UiEvent::Action(a) if (CARD..CARD + 8 * 256).contains(a) => self.card_action(((*a - CARD) / 8) as usize, (*a - CARD) % 8),
             UiEvent::Action(a) if self.scroll.as_ref().is_some_and(|s| s.owns(*a)) => {
                 if let Some(sc) = self.scroll.as_mut() {

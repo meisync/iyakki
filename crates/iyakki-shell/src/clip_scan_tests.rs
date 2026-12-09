@@ -139,13 +139,13 @@ fn pictures_with_no_code_read_nothing_and_leave_the_camera_on() {
     cb::clear();
     let st = Stage::new("");
     let (_m, src) = rig("garbage", true, &st);
-    let mut c = ClipScan::open(src);
+    // the 60 s limit is wall time: on a busy machine each picture without a code takes the decoder seconds (every method is tried), so a
+    // run of ticks could use it up and the camera would turn itself off. This test is about "nothing read, camera stays on", not about the limit
+    // (the limit has its own test), so the limit is out of reach here and the wait is for pictures looked at, not for a count of ticks.
+    let mut c = ClipScan::open(src).with_limit(Duration::from_secs(3600));
     c.handle(&Event::Tab(T_ALLOW));
-    for _ in 0..40 {
-        c.tick();
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(!c.reviewing() && c.session().on());
+    pump(&mut c, "three pictures looked at", |c| c.session().pictures_looked_at() >= 3);
+    assert!(!c.reviewing() && c.session().on(), "{:?}", c.session().said());
     assert!(cb::history().is_empty() && cb::take_host_copy().is_none());
 }
 

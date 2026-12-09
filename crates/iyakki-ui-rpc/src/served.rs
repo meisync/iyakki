@@ -417,7 +417,11 @@ impl RemoteSource for RemoteRemoteKit {
     }
 }
 /// The assistant's `remote_*` tools are built by the core's chat runs; the UI's tool chain is not wrapped.
-impl RemoteKit for RemoteRemoteKit {}
+impl RemoteKit for RemoteRemoteKit {
+    fn audit(&self, action: &str, subject: &str) {
+        self.c::<bool>("audit", json!([action, subject]));
+    }
+}
 
 /// The core's end of [`RemoteKit`].
 struct RemoteKitObj(Arc<dyn RemoteKit>);
@@ -482,6 +486,11 @@ impl Served for RemoteKitObj {
                 ser(&true)
             }
             "download_dir" => ser(&t.download_dir()),
+            "audit" => {
+                let (a, s): (String, String) = de(a)?;
+                t.audit(&a, &s);
+                ser(&true)
+            }
             other => Err(format!("RemoteKit has no call {other}")),
         }
     }

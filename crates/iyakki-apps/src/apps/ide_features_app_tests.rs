@@ -226,3 +226,46 @@ mod agents_pane {
         assert_eq!(m.borrow().log, ["tell task-2"]);
     }
 }
+
+// ---- F-SDK-9995: the Work pane (the SDK's `WorkView`) as a tab of the AI IDE's Features app, written before the pane was added
+mod work_pane {
+    use super::*;
+    use iyakki_ui_sdk::work::{WorkError, WorkItemRow, WorkLine, WorkPort};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    #[derive(Default)]
+    struct Fake {
+        log: Vec<String>,
+    }
+    struct Shared(Rc<RefCell<Fake>>);
+    impl WorkPort for Shared {
+        fn background(&mut self) -> Result<WorkLine, WorkError> {
+            Ok(WorkLine::default())
+        }
+        fn items(&mut self) -> Result<Vec<WorkItemRow>, WorkError> {
+            Ok(vec![WorkItemRow { id: "task-1".into(), title: "Build the docs".into(), state: "running".into(), pct: 40, ..Default::default() }])
+        }
+        fn cancel(&mut self, id: &str) -> Result<String, WorkError> {
+            self.0.borrow_mut().log.push(format!("cancel {id}"));
+            Ok(format!("{id} is cancelled."))
+        }
+    }
+
+    #[test]
+    fn the_work_tab_exists_only_with_a_ledger_lists_the_items_and_a_cancel_asks_first() {
+        let mut plain = host(IdeFeaturesApp::new(Box::new(ledger()), None));
+        assert!(!plain.record().a11y().iter().any(|n| n.name == "Work"), "no port, no tab");
+        let f = Rc::new(RefCell::new(Fake::default()));
+        let mut h = host(IdeFeaturesApp::new(Box::new(ledger()), None).with_work(Box::new(Shared(f.clone()))));
+        h.record();
+        h.tick(10);
+        tap(&mut h, "Work");
+        assert_eq!(h.app.pane(), Pane::Work);
+        assert!(h.record().texts().join(" | ").contains("Build the docs"));
+        tap(&mut h, "Cancel");
+        assert!(f.borrow().log.is_empty(), "the question comes first");
+        tap(&mut h, "Yes");
+        assert_eq!(f.borrow().log, ["cancel task-1"]);
+    }
+}

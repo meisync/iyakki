@@ -33,6 +33,8 @@ pub const MACHINE_HOST: &str = "machine_host";
 pub const WORK_STATUS: &str = "work_status";
 pub const WORK_ASSIGN: &str = "work_assign";
 pub const WORK_CANCEL: &str = "work_cancel";
+pub const WORK_PAUSE: &str = "work_pause";
+pub const WORK_RESUME: &str = "work_resume";
 pub const WORK_CARD: &str = "work_card";
 pub const WORK_ROLE: &str = "work_role";
 /// Advice about a work item, and the commands a host lets other members ask for (F-FLEET-28).
@@ -48,6 +50,9 @@ pub const WORK_KILL: &str = "work_kill";
 pub const WORK_LIMITS: &str = "work_limits";
 pub const WORK_DRAIN: &str = "work_drain";
 pub const WORK_NAMESPACE: &str = "work_namespace";
+/// Hand an AI IDE run on to another computer of the fleet (F-IDE-140).
+pub const HAND_ON: &str = "work_hand_on";
+pub const WORK_SOURCE: &str = "work_source";
 
 /// The port the channel listens on unless the person's settings say another.
 pub const DEFAULT_PORT: u16 = 7671;
@@ -75,9 +80,31 @@ fn parse_command(c: &Value) -> Result<iyakki_work_model::Command, String> {
     Ok(cmd)
 }
 
+/// A work item's spec from the JSON of a tool call or of a file (`iyakki dev work assign FILE.json`): title, goal, priority, branch, base_commit, rows
+/// and an optional typed `command`. A shell command always asks for each run. Checked; nothing is made.
+pub(crate) fn spec_from_json(a: &Value) -> Result<iyakki_work_model::WorkSpec, String> {
+    let mut spec = iyakki_work_model::WorkSpec::simple(&format!("w-{}", hex(&random::<8>()?)));
+    spec.title = text(a, "title").into();
+    spec.goal = text(a, "goal").into();
+    spec.priority = a.get("priority").and_then(Value::as_u64).unwrap_or(0).min(255) as u8;
+    spec.inputs.branch = text(a, "branch").into();
+    spec.inputs.base_commit = text(a, "base_commit").into();
+    spec.inputs.rows = a.get("rows").and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+    if let Some(c) = a.get("command").filter(|c| !c.is_null()) {
+        let cmd = parse_command(c)?;
+        spec.kind = iyakki_work_model::WorkKind::Command;
+        if matches!(cmd, iyakki_work_model::Command::Shell { .. }) {
+            spec.approval = iyakki_work_model::ApprovalPolicy::AlwaysAsk;
+        }
+        spec.command = Some(cmd);
+    }
+    spec.check().map_err(|e| e.words)?;
+    Ok(spec)
+}
+
 /// The steps of a `work_plan_propose` call: the shape of `task_plan` (title, goal, files, `depends_on` as step numbers from 1) with two more
 /// kinds of edge, `optional_on` and `on_failure_of`.
-fn parse_plan_steps(a: &Value) -> Result<Vec<iyakki_work_model::PlanStep>, String> {
+pub(crate) fn parse_plan_steps(a: &Value) -> Result<Vec<iyakki_work_model::PlanStep>, String> {
     let list = a.get("steps").and_then(Value::as_array).ok_or("give `steps`: a list of steps")?;
     let nums = |v: &Value, k: &str| -> Vec<usize> { v.get(k).and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_u64).map(|n| (n as usize).wrapping_sub(1)).collect()).unwrap_or_default() };
     Ok(list
@@ -97,7 +124,7 @@ fn parse_plan_steps(a: &Value) -> Result<Vec<iyakki_work_model::PlanStep>, Strin
 }
 
 pub fn is_work_tool(n: &str) -> bool {
-    matches!(n, WORK_STATUS | WORK_ASSIGN | WORK_CANCEL | WORK_CARD | WORK_ROLE | WORK_SUGGEST | WORK_POLICY | WORK_PLAN_PROPOSE | WORK_PLAN_SHOW | WORK_PLAN_ACCEPT | WORK_PLAN_REJECT | WORK_KILL | WORK_LIMITS | WORK_DRAIN | WORK_NAMESPACE)
+    matches!(n, WORK_STATUS | WORK_ASSIGN | WORK_CANCEL | WORK_PAUSE | WORK_RESUME | WORK_CARD | WORK_ROLE | WORK_SUGGEST | WORK_POLICY | WORK_PLAN_PROPOSE | WORK_PLAN_SHOW | WORK_PLAN_ACCEPT | WORK_PLAN_REJECT | WORK_KILL | WORK_LIMITS | WORK_DRAIN | WORK_NAMESPACE | HAND_ON | WORK_SOURCE)
 }
 
 pub fn is_machine_tool(n: &str) -> bool {
@@ -117,6 +144,8 @@ pub struct MachineRow {
     pub state: String,
     /// The computer is shown on this one right now.
     pub shown: bool,
+    /// Its heartbeat says tasks are running on it.
+    pub working: bool,
 }
 
 /// What the screen and the tools share: the hub, the core's door and the audit callback.
@@ -179,6 +208,14 @@ pub fn relay_from_settings(dir: &std::path::Path, plain: Arc<dyn iyakki_proxy::U
 
 fn text<'a>(a: &'a Value, k: &str) -> &'a str {
     a.get(k).and_then(Value::as_str).unwrap_or("").trim()
+}
+
+/// The `display` argument of `machine_show`: absent is fine, otherwise a whole number (its range is checked by the call).
+fn display_arg(a: &Value) -> Result<Option<u32>, String> {
+    match a.get("display") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v.as_u64().and_then(|n| u32::try_from(n).ok()).map(Some).ok_or_else(|| format!("display is a whole number from 1 to {}", FleetApi::MAX_DISPLAYS)),
+    }
 }
 
 /// Ask the core with the press that approved the call (the tool runs on another thread than the card's).
@@ -244,6 +281,31 @@ impl FleetApi {
             self.hub.audit_line("work.runner", "the job runner was installed because a cluster appeared");
         }
         installed
+    }
+
+    /// `work_source`: the setting of source delivery for fleet jobs (`status` is a free read; `set` and `clear` ask the person).
+    pub fn work_source(&self, a: &Value) -> Result<String, String> {
+        match text(a, "action") {
+            "" | "status" => Ok(match self.hub.work_source_net() {
+                Ok(n) => format!("Jobs that name a source are fetched from the work master and unpacked by the image {} ; a pod reaches this computer at {}.", n.fetch_image, n.advertise),
+                Err(w) => format!("Not set: {w}."),
+            }),
+            "set" => {
+                let (image, address) = (text(a, "image"), text(a, "address"));
+                if image.is_empty() || address.is_empty() {
+                    return Err("set needs an image and an address".into());
+                }
+                self.manage(&format!("set the image {image} and the address {address} that fetch the source of fleet jobs on this computer"))?;
+                self.hub.work_source_set(image, address)?;
+                Ok("Jobs that name a source can now be fetched here.".into())
+            }
+            "clear" => {
+                self.manage("clear the image and address that fetch the source of fleet jobs on this computer")?;
+                self.hub.work_source_set("", "")?;
+                Ok("Cleared: jobs that name a source are refused here until it is set again.".into())
+            }
+            _ => Err("action is one of status, set, clear".into()),
+        }
     }
 
     /// `work_namespace`: where this computer's `dev-<computer>` namespace stands (`status`, a free read) or make it (`make`: asks the person first).
@@ -374,6 +436,9 @@ impl FleetApi {
                 out.push(format!("  {} [{}]{}{}{}{} {}: {}{seen}", m.name, m.fingerprint, if m.admin { " administrator" } else { "" }, if m.me { " (this computer)" } else { "" }, if m.trusted { " trusted" } else { "" }, match m.transport.as_str() { "tls" => " over TLS", "tls-left" => " (it left TLS: set its new address)", _ => "" }, m.state, hb));
             }
         }
+        for n in self.hub.leaving_pending() {
+            out.push(format!("Leave notice for {n}: not delivered yet, sent again at every heartbeat."));
+        }
         for o in &s.offers {
             out.push(format!("A join code for {} is open for {} more seconds (the person sees it on the Fleet page; it is never shown here).", o.short, o.expires_in));
         }
@@ -411,7 +476,7 @@ impl FleetApi {
     }
 
     pub fn create(&self, fleet_name: &str, my_name: &str) -> Result<String, String> {
-        self.manage(&format!("create the fleet {}", crate::fleet::clean(fleet_name, 60)))?;
+        self.manage(&format!("create the fleet {} (the firewall then opens the fleet port for the local network while this computer is in a fleet)", crate::fleet::clean(fleet_name, 60)))?;
         let id = self.hub.create_fleet(fleet_name, my_name)?;
         self.ensure_node()?;
         Ok(format!("Created the fleet {} ({}). This computer is its administrator. Offer a join code with fleet_pair offer when another computer should join.", crate::fleet::clean(fleet_name, 60), crate::fleet::short_id(&id)))
@@ -430,7 +495,7 @@ impl FleetApi {
         if addr.trim().is_empty() || code.trim().is_empty() {
             return Err("give the other computer's address (host:port) and the join code".into());
         }
-        ask(|| self.gate.join(&format!("ask {} to let this computer join", addr.trim())))?;
+        ask(|| self.gate.join(&format!("ask {} to let this computer join (the firewall then opens the fleet port for the local network while this computer is in a fleet)", addr.trim())))?;
         self.ensure_node()?;
         let t = self.hub.join_start(addr.trim(), code, my_name)?;
         Ok(format!("Asked {} to let this computer join (request {}). An administrator there must approve it; look at fleet_status until the offer arrives, then accept it.", addr.trim(), &t[..8.min(t.len())]))
@@ -523,6 +588,7 @@ impl FleetApi {
             gpu: j.get("gpu").and_then(Value::as_bool).unwrap_or(false),
             timeout_s: num("timeout_s", 1800).min(u64::from(u32::MAX)) as u32,
             source: text(j, "source").into(),
+            source_sha256: text(j, "source_sha256").into(),
         };
         spec.check()?;
         Ok(spec)
@@ -531,7 +597,13 @@ impl FleetApi {
     /// Send one job (a builder pod, a test run) to a member of a fleet: the member is named or chosen from the heartbeats and what it says it
     /// can take. Asks the core first; the other computer's person has a card of their own (a trusted member does not skip it).
     fn assign_job(&self, a: &Value) -> Result<String, String> {
-        let spec = Self::job_spec(a, hex(&random::<16>()?))?;
+        let mut spec = Self::job_spec(a, hex(&random::<16>()?))?;
+        // the master makes the bundle of the commit of its open project, once, and writes its digest into the item (F-FLEET-47, D-FLEET-5)
+        let send_source = a["job"]["send_source"].as_bool() == Some(true);
+        if send_source && spec.source_sha256.is_empty() {
+            let root = self.hub.attached().map(|x| x.root.clone()).ok_or("send_source needs the project of this computer open in the IDE: the source is a commit of that project")?;
+            spec.source_sha256 = self.hub.work_make_source(&root, &spec.source)?;
+        }
         // this computer is the fleet's work master and the member speaks the work protocol (or none is named and some host does): the job is a
         // lease over the master's ledger, with the card on the worker as ever; anyone else gets the old job message
         let fid = self.hub.fleet_id(text(a, "fleet"))?;
@@ -543,6 +615,9 @@ impl FleetApi {
             ask(|| self.gate.assign(&format!("send one {} job to {who} through the fleet's work master", spec.kind)))?;
             let id = self.hub.work_route_job(&fid, member.as_deref(), &spec)?;
             return Ok(format!("The fleet's work master has the job {id} (for {who}); the person on the worker answers its card, and it runs in that computer's own developer namespace under its quota. Follow it with work_status."));
+        }
+        if send_source {
+            return Err("send_source works for jobs given to the fleet's work master (this computer must be it, and the member must take work); the older job message does not carry a source".into());
         }
         let book = self.hub.jobs().ok_or("this computer cannot send jobs yet (no job book is installed)")?;
         let chosen;
@@ -627,22 +702,7 @@ impl FleetApi {
     }
 
     pub fn work_assign(&self, a: &Value) -> Result<String, String> {
-        let mut spec = iyakki_work_model::WorkSpec::simple(&format!("w-{}", hex(&random::<8>()?)));
-        spec.title = text(a, "title").into();
-        spec.goal = text(a, "goal").into();
-        spec.priority = a.get("priority").and_then(Value::as_u64).unwrap_or(0).min(255) as u8;
-        spec.inputs.branch = text(a, "branch").into();
-        spec.inputs.base_commit = text(a, "base_commit").into();
-        spec.inputs.rows = a.get("rows").and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
-        if let Some(c) = a.get("command").filter(|c| !c.is_null()) {
-            let cmd = parse_command(c)?;
-            spec.kind = iyakki_work_model::WorkKind::Command;
-            if matches!(cmd, iyakki_work_model::Command::Shell { .. }) {
-                spec.approval = iyakki_work_model::ApprovalPolicy::AlwaysAsk;
-            }
-            spec.command = Some(cmd);
-        }
-        spec.check().map_err(|e| e.words)?;
+        let spec = spec_from_json(a)?;
         let to = text(a, "to");
         let who = if to.is_empty() { "any computer that asks for work".to_string() } else { to.to_string() };
         let fid = self.hub.fleet_id(text(a, "fleet"))?;
@@ -656,6 +716,13 @@ impl FleetApi {
         ask(|| self.gate.assign(&format!("cancel the fleet work {id}")))?;
         self.hub.work_cancel(id)?;
         Ok(format!("Cancelled {id}; the computer running it is told to stop."))
+    }
+
+    /// Hold a fleet work item back (`on`) or let it go again. Asks the person, like cancelling.
+    pub fn work_pause(&self, id: &str, on: bool) -> Result<String, String> {
+        ask(|| self.gate.assign(&format!("{} the fleet work {id}", if on { "hold back" } else { "let go again" })))?;
+        self.hub.work_pause(id, on)?;
+        Ok(if on { format!("{id} is held back: nothing starts it until work_resume.") } else { format!("{id} may go again.") })
     }
 
     pub fn work_card(&self, a: &Value) -> Result<String, String> {
@@ -792,6 +859,27 @@ impl FleetApi {
         self.hub.work_kill(on)
     }
 
+    /// The Settings page's quiet-hours card (F-FLEET-35): the master's window with its rule and this computer's own window. A blank leaves that one as it
+    /// is, `off` removes it. It is the same change as `work_limits` set, so the same check comes before the same question.
+    pub fn set_quiet_hours(&self, master: &str, rule: &str, host: &str) -> Result<String, String> {
+        let (master, rule, host) = (master.trim(), rule.trim(), host.trim());
+        if master.is_empty() && host.is_empty() {
+            return Err("Give a window for the master, for this computer, or both (like mon-fri 22:00-06:30, or off).".into());
+        }
+        let mut a = serde_json::Map::new();
+        a.insert("action".into(), json!("set"));
+        if !master.is_empty() {
+            a.insert("schedule".into(), json!(master));
+        }
+        if !rule.is_empty() {
+            a.insert("schedule_rule".into(), json!(rule));
+        }
+        if !host.is_empty() {
+            a.insert("host_schedule".into(), json!(host));
+        }
+        self.work_limits(&Value::Object(a))
+    }
+
     /// The limits in words (a free read), or change them (asks): `quiet` is `finish`, `pause` or `off`; `fleet_cap_cents` 0 clears the cap.
     pub fn work_limits(&self, a: &Value) -> Result<String, String> {
         match text(a, "action") {
@@ -891,7 +979,7 @@ impl FleetApi {
                     "refused" => "refused (it says this computer is not a member)".to_string(),
                     _ => "not heard yet".to_string(),
                 };
-                out.push(MachineRow { fleet: f.id.clone(), id: m.id.clone(), name: m.name.clone(), fingerprint: m.fingerprint.clone(), me: m.me, state, shown: shown.as_deref() == Some(m.id.as_str()) });
+                out.push(MachineRow { fleet: f.id.clone(), id: m.id.clone(), name: m.name.clone(), fingerprint: m.fingerprint.clone(), me: m.me, state, shown: shown.as_deref() == Some(m.id.as_str()), working: m.heartbeat.as_ref().is_some_and(|h| h.tasks_running > 0) });
             }
         }
         Ok(out)
@@ -902,8 +990,11 @@ impl FleetApi {
         if rows.is_empty() {
             return Ok("This computer is in no pair group, so there is no other computer to show.".into());
         }
-        let mut out: Vec<String> = rows.iter().map(|r| format!("{} [{}]: {}{}", r.name, r.fingerprint, r.state, if r.shown { " (shown on this computer now)" } else { "" })).collect();
+        let mut out: Vec<String> = rows.iter().map(|r| format!("{} [{}]: {}, {}{}", r.name, r.fingerprint, r.state, if r.working { "working" } else { "idle" }, if r.shown { " (shown on this computer now)" } else { "" })).collect();
         out.push(self.hub.display_link_words());
+        if let (Some(d), Some(_)) = (self.hub.display_wanted(), self.hub.display_shown_member()) {
+            out.push(format!("It is shown on display {d}."));
+        }
         Ok(out.join("\n"))
     }
 
@@ -921,11 +1012,28 @@ impl FleetApi {
     /// Show another computer of the pair group on this one: asks first (a card with the name and fingerprint); this computer's keyboard and
     /// mouse then drive that computer until the person goes back. The sentence says whether the picture is open or waits for the other person.
     pub fn machine_show(&self, who: &str) -> Result<String, String> {
+        self.machine_show_on(who, None)
+    }
+
+    /// The most displays one computer can name in a `display` argument (the switch lists at most this many computers too).
+    pub const MAX_DISPLAYS: u32 = 8;
+
+    /// `display`: the display (counted from 1) that should show the computer; the core keeps it for the shell, which puts the Machines pane
+    /// there (F-FLEET-49). Checked before anything is asked.
+    pub fn machine_show_on(&self, who: &str, display: Option<u32>) -> Result<String, String> {
+        if let Some(d) = display {
+            if d == 0 || d > Self::MAX_DISPLAYS {
+                return Err(format!("display is a whole number from 1 to {}: {d} is not", Self::MAX_DISPLAYS));
+            }
+        }
         let (fleet, id, label) = self.machine_target(who)?;
-        self.manage(&format!("show {label} on this computer, with this keyboard and mouse driving it"))?;
+        let at = display.map(|d| format!(" on display {d}")).unwrap_or_default();
+        self.manage(&format!("show {label} on this computer{at}, with this keyboard and mouse driving it"))?;
         use crate::fleet_display::LinkState;
-        match self.hub.display_show(&fleet, &id)? {
-            LinkState::Live => Ok(format!("Showing {label}. This computer's keyboard and mouse drive it; press Control + Alt + Home to come back.")),
+        let r = self.hub.display_show(&fleet, &id)?;
+        self.hub.display_want(display);
+        match r {
+            LinkState::Live => Ok(format!("Showing {label}{at}. This computer's keyboard and mouse drive it; press Control + Alt + Home to come back.")),
             LinkState::Waiting => Ok(format!("{label} has to approve this view once: a card is shown on that computer with this computer's name and fingerprint. Ask again after the person there has approved it.")),
             other => Err(format!("{label} could not be shown: {other:?}")),
         }
@@ -992,13 +1100,14 @@ impl FleetApi {
         use iyakki_shared::fleetdisplay::{MachineData, MachinesData, ViewAsk};
         let rows = self.machines()?;
         Ok(MachinesData {
-            machines: rows.into_iter().map(|r| MachineData { fleet: r.fleet, id: r.id, name: r.name, fingerprint: r.fingerprint, me: r.me, state: r.state, shown: r.shown }).collect(),
+            machines: rows.into_iter().map(|r| MachineData { fleet: r.fleet, id: r.id, name: r.name, fingerprint: r.fingerprint, me: r.me, state: r.state, shown: r.shown, working: r.working }).collect(),
             link_words: self.hub.display_link_words(),
             host_on: self.hub.display_host_on(),
             requests: self.hub.display_requests().into_iter().map(|r| ViewAsk { id: r.id, name: r.name, fingerprint: r.fingerprint }).collect(),
             viewed_by: self.hub.display_active(),
             secret_focus: self.hub.display_secret_focus(),
             picture_seq: self.hub.display_tiles_received() as u64,
+            shown_display: self.hub.display_wanted(),
         })
     }
 
@@ -1043,6 +1152,9 @@ impl FleetApi {
         }
         let (src_w, src_h) = (fb.w, fb.h);
         let scale = (f64::from(max_w.max(1)) / f64::from(fb.w)).min(f64::from(max_h.max(1)) / f64::from(fb.h)).min(1.0);
+        // the canvas refuses an image over MAX_PICTURE_BYTES and draws nothing then (KI-5994): the area asked for may be bigger than one image
+        let room = (iyakki_shared::fleetdisplay::MAX_PICTURE_BYTES as f64 / (f64::from(fb.w) * f64::from(fb.h) * 4.0)).sqrt() * 0.99;
+        let scale = scale.min(room);
         let fb = if scale < 1.0 { fb.downscale(((f64::from(fb.w) * scale) as u32).max(1), ((f64::from(fb.h) * scale) as u32).max(1)) } else { fb };
         Ok(Some(iyakki_shared::fleetdisplay::MachinePicture { seq, w: fb.w, h: fb.h, src_w, src_h, rgba_b64: crate::fleet_display::encode(&fb.rgba) }))
     }
@@ -1170,7 +1282,7 @@ impl Tools for FleetTools {
         v.push(t(
             ASSIGN,
             "Send one task to another member of a fleet (to: a name or fingerprint; leave it out and the member whose models and load fit is chosen): title, goal, after (ids of tasks that must be applied first), optional base_branch, base_commit, rows, budget_tokens, model_class. No secrets in it. The other computer's person decides whether to accept. Or send a JOB instead of a task (job: kind build or test, image, command as a list, cpu in processors, memory_mb, gpu, timeout_s; no goal needed): the member is chosen from the heartbeats and what it can take, and the job runs as a pod in that computer's own developer namespace under its quota; its person always gets a card. Always asks the person.",
-            json!({"type": "object", "properties": {"fleet": {"type": "string"}, "to": {"type": "string"}, "title": {"type": "string"}, "goal": {"type": "string"}, "base_branch": {"type": "string"}, "base_commit": {"type": "string"}, "rows": {"type": "array", "items": {"type": "string"}}, "budget_tokens": {"type": "integer"}, "model_class": {"type": "string"}, "job": {"type": "object", "properties": {"kind": {"type": "string"}, "image": {"type": "string"}, "command": {"type": "array", "items": {"type": "string"}}, "cpu": {"type": "number"}, "memory_mb": {"type": "integer"}, "gpu": {"type": "boolean"}, "timeout_s": {"type": "integer"}, "source": {"type": "string"}}}}, "required": ["title"]}),
+            json!({"type": "object", "properties": {"fleet": {"type": "string"}, "to": {"type": "string"}, "title": {"type": "string"}, "goal": {"type": "string"}, "base_branch": {"type": "string"}, "base_commit": {"type": "string"}, "rows": {"type": "array", "items": {"type": "string"}}, "budget_tokens": {"type": "integer"}, "model_class": {"type": "string"}, "job": {"type": "object", "properties": {"kind": {"type": "string"}, "image": {"type": "string"}, "command": {"type": "array", "items": {"type": "string"}}, "cpu": {"type": "number"}, "memory_mb": {"type": "integer"}, "gpu": {"type": "boolean"}, "timeout_s": {"type": "integer"}, "source": {"type": "string"}, "send_source": {"type": "boolean"}}}}, "required": ["title"]}),
             Risk::Ask,
         ));
         v.push(t(
@@ -1192,6 +1304,8 @@ impl Tools for FleetTools {
             json!({"type": "object", "properties": {"title": {"type": "string"}, "goal": {"type": "string"}, "to": {"type": "string"}, "fleet": {"type": "string"}, "priority": {"type": "integer"}, "branch": {"type": "string"}, "base_commit": {"type": "string"}, "rows": {"type": "array", "items": {"type": "string"}}, "command": {"type": "object", "description": "make it a command item: name (run_tests with profile, build with target, git_fetch with remote and branch, collect_logs with lines, layer_versions, shell with line). The member runs it only if its own list names it; a shell line always asks its person."}}, "required": ["title", "goal"]}),
             Risk::Ask,
         ));
+        v.push(t(WORK_PAUSE, "Hold a fleet work item back (id): a queued one is not handed out while held, a running one is told to pause with its next renewal and keeps its lease. Always asks the person.", json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}), Risk::Ask));
+        v.push(t(WORK_RESUME, "Let a held fleet work item go again (id). Always asks the person.", json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}), Risk::Ask));
         v.push(t(WORK_CANCEL, "Cancel a fleet work item: its lease ends and the computer running it is told to stop. Always asks the person.", json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}), Risk::Ask));
         v.push(t(
             WORK_CARD,
@@ -1221,6 +1335,12 @@ impl Tools for FleetTools {
             WORK_NAMESPACE,
             "This computer's own namespace for fleet jobs (`dev-<computer>` in its dev cluster). action status (a free read): where it stands. action make: makes it with the same limits as a developer namespace, after asking the person; Auto mode never approves it. A namespace IYAKKI did not make is never touched.",
             json!({"type": "object", "properties": {"action": {"type": "string"}}}),
+            Risk::Safe,
+        ));
+        v.push(t(
+            WORK_SOURCE,
+            "How a fleet job's source reaches this computer. A job sent with send_source carries the commit of the master's open project as a Git bundle; this computer fetches it from the work master over the fleet channel and an init container unpacks it into the job's /src. action status (a free read): whether the image and address are set. action set (image: the image of the init container, which needs git, wget and sha256sum, for example one the person trusts; address: the host name or IP address a pod reaches this computer by): asks the person; Auto mode never approves it. action clear: removes the setting, after asking. Nothing is chosen for the person.",
+            json!({"type": "object", "properties": {"action": {"type": "string"}, "image": {"type": "string"}, "address": {"type": "string"}}}),
             Risk::Safe,
         ));
         v.push(t(
@@ -1254,7 +1374,13 @@ impl Tools for FleetTools {
         v.push(t(
             MACHINE_SHOW,
             "Show another computer of the pair group on this computer (who: name or fingerprint). This computer's keyboard and mouse then drive that computer; its own sign-in applies and this computer never keeps its password. The first view of each master is approved on that computer. Always asks the person.",
-            json!({"type": "object", "properties": {"who": {"type": "string"}}, "required": ["who"]}),
+            json!({"type": "object", "properties": {"who": {"type": "string"}, "display": {"type": "integer", "description": "optional: the display (counted from 1) that shows it; the others keep this computer's own screen"}}, "required": ["who"]}),
+            Risk::Ask,
+        ));
+        v.push(t(
+            HAND_ON,
+            "Hand a run of the AI IDE on to another computer of the fleet: work is the task's work id (task-...), to the member's name. What moves is the run's goal and its working copy's changes as a patch against the same commit; its conversation does NOT move. The person at the other computer answers a card each time. The run here keeps its work item and goes on until the person stops it. A patch that is too big or holds a credential is refused in words. Always asks the person.",
+            json!({"type": "object", "properties": {"work": {"type": "string"}, "to": {"type": "string"}, "fleet": {"type": "string"}}, "required": ["work", "to"]}),
             Risk::Ask,
         ));
         v.push(t(MACHINE_BACK, "Go back to this computer's own screen from a shown computer. Never asks (it only returns).", json!({"type": "object", "properties": {}}), Risk::Safe));
@@ -1272,10 +1398,14 @@ impl Tools for FleetTools {
             WORK => self.work(args),
             WORK_STATUS => self.api.work_status_text(text(args, "id")),
             WORK_ASSIGN => self.api.work_assign(args),
+            HAND_ON => self.api.hand_on(args),
             WORK_CANCEL => self.api.work_cancel(text(args, "id")),
+            WORK_PAUSE => self.api.work_pause(text(args, "id"), true),
+            WORK_RESUME => self.api.work_pause(text(args, "id"), false),
             WORK_CARD => self.api.work_card(args),
             WORK_ROLE => self.api.work_role(args),
             WORK_NAMESPACE => self.api.work_namespace(args),
+            WORK_SOURCE => self.api.work_source(args),
             WORK_SUGGEST => self.api.work_suggest(args),
             WORK_POLICY => self.api.work_policy(args),
             WORK_PLAN_PROPOSE => self.api.work_plan_propose(args),
@@ -1286,7 +1416,7 @@ impl Tools for FleetTools {
             WORK_LIMITS => self.api.work_limits(args),
             WORK_DRAIN => self.api.work_drain(args),
             MACHINES_LIST => self.api.machines_text(),
-            MACHINE_SHOW => self.api.machine_show(text(args, "who")),
+            MACHINE_SHOW => self.api.machine_show_on(text(args, "who"), display_arg(args)?),
             MACHINE_BACK => self.api.machine_back(),
             MACHINE_HOST => self.api.machine_host(args),
             STATUS => self.api.status_text(),
@@ -1319,10 +1449,14 @@ impl Tools for FleetTools {
             RECEIVE => format!("Fleet work: {}", text(args, "action")),
             WORK_STATUS => "Show fleet work".into(),
             WORK_ASSIGN => format!("Give the fleet work \"{}\"", text(args, "title")),
+            HAND_ON => format!("Hand the run {} on to {} (its goal and changes, not its conversation)", text(args, "work"), text(args, "to")),
             WORK_CANCEL => format!("Cancel the fleet work {}", text(args, "id")),
+            WORK_PAUSE => format!("Hold back the fleet work {}", text(args, "id")),
+            WORK_RESUME => format!("Let the fleet work {} go again", text(args, "id")),
             WORK_CARD => format!("Answer the card of fleet work {}", text(args, "id")),
             WORK_ROLE => format!("Fleet work role: {}", text(args, "action")),
             WORK_NAMESPACE => format!("Fleet work namespace: {}", text(args, "action")),
+            WORK_SOURCE => format!("Fleet job source delivery: {}", text(args, "action")),
             WORK_SUGGEST => format!("Advice about the fleet work {}", text(args, "id")),
             WORK_POLICY => format!("Commands other members may run here: {} {}", text(args, "action"), text(args, "name")),
             WORK_PLAN_PROPOSE => format!("Draw the fleet work plan \"{}\"", text(args, "title")),
@@ -1333,7 +1467,7 @@ impl Tools for FleetTools {
             WORK_LIMITS => format!("Fleet work limits: {}", text(args, "action")),
             WORK_DRAIN => "Drain this computer's fleet work".into(),
             MACHINES_LIST => "List the computers that can be shown on this one".into(),
-            MACHINE_SHOW => format!("Show {} on this computer", text(args, "who")),
+            MACHINE_SHOW => format!("Show {} on this computer{}", text(args, "who"), display_arg(args).ok().flatten().map(|d| format!(", on display {d}")).unwrap_or_default()),
             MACHINE_BACK => "Go back to this computer's own screen".into(),
             MACHINE_HOST => format!("Screen sharing: {}", text(args, "action")),
             WORK => match text(args, "action") {
@@ -1351,7 +1485,7 @@ impl Tools for FleetTools {
             WORK_PLAN_ACCEPT => self.api.hub.work_plan_show(text(args, "id")).ok(),
             PAIR if text(args, "action") == "accept" => self.api.pending_ticket(text(args, "request")).ok().and_then(|t| self.api.hub.offer_card(&t).ok()),
             PAIR if text(args, "action") == "approve" => self.api.request_id(text(args, "request")).ok().map(|(_, w)| format!("{w} asked to join. Approve only if the fingerprint is the one the other computer shows.")),
-            MACHINE_SHOW => Some(format!("Show: {}\nThis computer's keyboard and mouse will drive that computer until you press Control + Alt + Home. The first view of this computer is approved by the person at that computer. Its own sign-in applies: type the password there; this computer does not keep it. The picture is not recorded.", text(args, "who"))),
+            MACHINE_SHOW => Some(format!("Show: {}{}\nThis computer's keyboard and mouse will drive that computer until you press Control + Alt + Home. The first view of this computer is approved by the person at that computer. Its own sign-in applies: type the password there; this computer does not keep it. The picture is not recorded.", text(args, "who"), display_arg(args).ok().flatten().map(|d| format!(" (on display {d})")).unwrap_or_default())),
             MACHINE_HOST if text(args, "action") == "approve" => self.api.hub.display_requests().into_iter().find(|r| r.name.eq_ignore_ascii_case(text(args, "request")) || r.id == text(args, "request") || r.fingerprint == text(args, "request")).map(|r| format!("{} asked to see this computer's screen and to type on it. Fingerprint {}. Approve only if it is the fingerprint that computer shows. Keyboard and mouse of that computer's person drive this one while it is shown; protected fields are never previewed or logged.", r.name, r.fingerprint)),
             _ if is_fleet_tool(name) || is_machine_tool(name) || is_work_tool(name) => None,
             _ => self.inner.preview(name, args),
@@ -1584,7 +1718,11 @@ impl FleetApi {
     /// What a screen shows: the same as [`FleetApi::status`] but without asking the network (the channel's own thread keeps requests current).
     pub fn view(&self) -> Result<Status, String> {
         self.gate.read("fleet members and numbers")?;
-        Ok(self.hub.status())
+        let mut st = self.hub.status();
+        // the work part of the page (F-FLEET-18, 40): the names are the fleets' members
+        let names: std::collections::BTreeMap<String, String> = st.fleets.iter().flat_map(|f| f.members.iter()).map(|m| (m.id.get(..40).unwrap_or(&m.id).to_string(), m.name.clone())).collect();
+        st.work = self.hub.work_panel(&|id| names.get(id).cloned().unwrap_or_else(|| id.chars().take(8).collect()));
+        Ok(st)
     }
 }
 
@@ -1596,7 +1734,7 @@ impl FleetApi {
         crate::fleet_work::attach(&self.hub, mgr, root, test, &data_dir.join("fleet").join("context"));
     }
 
-    fn attached(&self) -> Result<Arc<crate::fleet_work::Attached>, String> {
+    pub(crate) fn attached(&self) -> Result<Arc<crate::fleet_work::Attached>, String> {
         self.hub.attached().ok_or_else(|| "no IDE workspace is open on this computer: open the project in the IDE first".to_string())
     }
 

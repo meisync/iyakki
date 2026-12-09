@@ -3,6 +3,7 @@ grad 0 0 360 740 16181fff 0b0c11ff
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 600 button Behind%20the%20dialog
 rrect 8 251.84999 344 236.30002 10 0c0e13ff
+outline 8 251.84999 344 236.30002 10 1 3a3f4eff
 text 20 263.84998 20 eaedf4ff bold Unlock%20LUKS
 clip 20 296.84998 320 146.30002
 text 20 296.84998 13 acb2c2ff regular sdc1%20%28LUKS%20%28encrypted%29%29

@@ -422,6 +422,11 @@ impl App for SampleTile {
     fn title(&self) -> &'static str {
         "SAMPLE"
     }
+    /// `tab:machines`: the host switch of the top bar shows another computer's screen in this tile's Machines pane (D-HOSTSWITCH-1).
+    fn open_item(&mut self, item: &str, cx: &AppCx) {
+        self.bind(cx);
+        UiApp::open_item(&mut self.host.app, item);
+    }
     fn icon(&self) -> Icon {
         Icon::Clipboard
     }

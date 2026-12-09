@@ -49,6 +49,10 @@ layer() { # core|apps
   if grep -q '^test-with-rerun: REAL failure' "$OUT/$1.log"; then
     while read -r n; do FAILS+=("$1: $n"); done < <(awk '/^test-with-rerun: REAL failure/ {f=1; next} f && /^  / {sub(/^  /, ""); print; next} {f=0}' "$OUT/$1.log")
   fi
+  if [ -s "target/alpha-check/layer-$1/test-flaky-first-run.txt" ]; then
+    cp "target/alpha-check/layer-$1/test-flaky-first-run.txt" "$OUT/$1-flaky-first-run.txt"
+    NOTES+=("$1: the first (parallel) run's panic/assert output of each flaky test: $OUT/$1-flaky-first-run.txt")
+  fi
   [ -s "target/alpha-check/layer-$1/test-flaky.txt" ] && while read -r n; do FLAKES+=("$1: $n"); done < "target/alpha-check/layer-$1/test-flaky.txt"
   if [ "$rc" != 0 ] && [ "$rc" != 3 ] && ! grep -q 'REAL failure' "$OUT/$1.log"; then
     if grep -q 'flaky and NOT in' "$OUT/$1.log"; then NOTES+=("$1: the layer failed only because of the flakes listed above (a flake not in known-flaky.txt fails the gate)")

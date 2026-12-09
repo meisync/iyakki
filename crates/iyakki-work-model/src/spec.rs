@@ -202,6 +202,10 @@ pub struct JobParams {
     /// A commit or branch name the work is about (a reference, not the source).
     #[serde(default)]
     pub source: String,
+    /// The SHA-256 (64 lowercase hex digits) of the Git bundle of that commit, written by the master; the host fetches the bundle and refuses it when
+    /// its digest differs (D-FLEET-5). Empty: the job brings its own source (F-FLEET-18).
+    #[serde(default)]
+    pub source_sha256: String,
 }
 
 impl JobParams {
@@ -225,6 +229,9 @@ impl JobParams {
         }
         if self.source.len() > 64 || !self.source.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '-' | ':')) {
             return bad("source: a commit or branch name, plain characters only");
+        }
+        if !self.source_sha256.is_empty() && (self.source_sha256.len() != 64 || !self.source_sha256.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))) {
+            return bad("source_sha256: 64 lowercase hex digits (the digest of the source bundle)");
         }
         Ok(())
     }

@@ -115,7 +115,7 @@ fn a_note_is_written_edited_pinned_archived_restored_and_deleted_with_the_keyboa
     // delete asks: n keeps, y deletes
     key(&mut app, &w.cx, Key::Char('x'));
     let g = render_at(&mut app, &w.cx, 1280, 720);
-    assert!(labels(&g).contains(&"Delete".to_string()) && labels(&g).contains(&"Keep".to_string()), "{:?}", labels(&g));
+    assert!(labels(&g).contains(&"Delete".to_string()), "{:?}", labels(&g));
     key(&mut app, &w.cx, Key::Esc);
     assert_eq!(notes::load(&d).0.notes.len(), 1, "asked, then kept");
     key(&mut app, &w.cx, Key::Char('x'));
@@ -489,4 +489,60 @@ fn a_copy_of_another_members_note_shows_the_settle_buttons_and_each_button_settl
     }
     click(&mut app, &w.cx, "Merge", 1280, 800);
     assert_eq!(*asked.lock().unwrap(), vec![(copy, "merge".to_string())]);
+}
+
+// ---- F-SDK-811b: the delete question is the Material dialog, kept until its exit is over after the answer
+
+fn card_hits(g: &Gfx) -> usize {
+    g.hits.iter().filter(|h| matches!(h.ev, Event::Row(n) if n >= ide_notes::CARD_BASE)).count()
+}
+
+#[test]
+fn the_delete_question_is_a_material_dialog_and_a_yes_deletes_at_once_and_the_card_fades_out_after() {
+    crate::gfx_dialog::set_test_clock(Some(1_000));
+    let (w, mut app, d) = setup("notes-card-yes");
+    add(&d, "Use sqlite", "One file.", Kind::Decision, false);
+    reload(&mut app, &w.cx);
+    key(&mut app, &w.cx, Key::Char('x'));
+    let _ = render_at(&mut app, &w.cx, 1280, 720);
+    crate::gfx_dialog::set_test_clock(Some(2_000));
+    let g = render_at(&mut app, &w.cx, 1280, 720);
+    assert!(card_hits(&g) >= 2, "the dialog's buttons are hit areas: {}", card_hits(&g));
+    assert_eq!(notes::load(&d).0.notes.len(), 1, "asked, nothing deleted yet");
+    // Cancel is the first button, Delete the second (after the backdrop)
+    app.handle(&Event::Row(ide_notes::CARD_BASE + 2), &w.cx);
+    assert!(notes::load(&d).0.notes.is_empty(), "the yes acts at once");
+    assert!(cur(&app).notes.card_fading(), "the card is still drawn until its exit is over");
+    crate::gfx_dialog::set_test_clock(Some(2_050));
+    let g = render_at(&mut app, &w.cx, 1280, 720);
+    assert!(cur(&app).notes.card_fading());
+    assert_eq!(card_hits(&g), 0, "a fading card takes no tap");
+    crate::gfx_dialog::set_test_clock(Some(9_000));
+    let _ = render_at(&mut app, &w.cx, 1280, 720);
+    assert!(!cur(&app).notes.card_fading(), "gone after its exit");
+    crate::gfx_dialog::set_test_clock(None);
+}
+
+#[test]
+fn cancel_and_esc_keep_the_note_and_the_card_fades_out_too() {
+    crate::gfx_dialog::set_test_clock(Some(1_000));
+    let (w, mut app, d) = setup("notes-card-no");
+    add(&d, "Use sqlite", "One file.", Kind::Decision, false);
+    reload(&mut app, &w.cx);
+    key(&mut app, &w.cx, Key::Char('x'));
+    let _ = render_at(&mut app, &w.cx, 1280, 720);
+    crate::gfx_dialog::set_test_clock(Some(2_000));
+    let _ = render_at(&mut app, &w.cx, 1280, 720);
+    app.handle(&Event::Row(ide_notes::CARD_BASE + 1), &w.cx);
+    assert_eq!(notes::load(&d).0.notes.len(), 1, "Cancel keeps the note");
+    assert!(cur(&app).notes.card_fading());
+    crate::gfx_dialog::set_test_clock(Some(9_000));
+    let _ = render_at(&mut app, &w.cx, 1280, 720);
+    assert!(!cur(&app).notes.card_fading());
+    key(&mut app, &w.cx, Key::Char('x'));
+    let _ = render_at(&mut app, &w.cx, 1280, 720);
+    key(&mut app, &w.cx, Key::Esc);
+    assert_eq!(notes::load(&d).0.notes.len(), 1, "Esc keeps the note");
+    assert!(cur(&app).notes.card_fading(), "and the card fades");
+    crate::gfx_dialog::set_test_clock(None);
 }

@@ -652,6 +652,22 @@ impl GitApp {
         self.say("Fetching the pictures from the web: they appear as they arrive.", true);
     }
 
+    /// What the README's Markdown reported: a link or a code block goes to the copy slot (the app opens no address from a README).
+    fn readme_event(&mut self, ev: iyakki_ui_sdk::richtext::RichEvent) {
+        use iyakki_ui_sdk::richtext::RichEvent;
+        match ev {
+            RichEvent::Link { url, .. } => {
+                self.port.copy(&url);
+                self.say(&format!("Copied the link {url}"), true);
+            }
+            RichEvent::CopyCode(t) | RichEvent::Copy(t) => {
+                self.port.copy(&t);
+                self.say("Copied the code.", true);
+            }
+            _ => {}
+        }
+    }
+
     /// The README of the directory open in Files, when it has one.
     pub fn readme_path(&self) -> Option<String> {
         let Load::Ready(rows) = &self.hosts.dir else { return None };
@@ -905,6 +921,12 @@ impl GitApp {
                 }
                 return true;
             }
+        }
+        // F-SDK-7484: a tap on a link or on the Copy button of a code block of the README: the words go to the copy slot, nothing is opened
+        if let Some(md) = self.hosts.text.as_mut().and_then(|t| t.md.as_mut()).filter(|m| m.owns(a)) {
+            let ev = md.action(a);
+            self.readme_event(ev);
+            return true;
         }
         if self.hosts.scroll.owns(a) {
             self.hosts.scroll.action(a);

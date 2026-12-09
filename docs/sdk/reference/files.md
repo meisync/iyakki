@@ -318,6 +318,34 @@ Public fields:
 - `pub size: u64`
 - `pub md5: Option<String>`
 
+### struct `Fetch`
+
+How far a file that a place fetches into the person's folder ([`PlaceConnector::fetch_start`]) has come: `end` is `None` while it runs, then `Ok(sentence)` or `Err(sentence)`.
+
+```rust
+pub struct Fetch
+```
+
+Public fields:
+
+- `pub done: u64`
+- `pub total: u64`
+- `pub end: Option<Result<String, String>>`
+
+### struct `SendFile`
+
+One file of a copy INTO a place (D-BULKCOPY-1): `local` is a path in the person's files, `name` the path below the target folder (a folder copy brings `sub/x.txt`), `size` its bytes.
+
+```rust
+pub struct SendFile
+```
+
+Public fields:
+
+- `pub local: String`
+- `pub name: String`
+- `pub size: u64`
+
 ### enum `PlaceError`
 
 ```rust
@@ -332,6 +360,7 @@ Variants:
 - `Exists`: There is a file there and the call did not say replace.
 - `WrongOffset(u64)`: A chunk came at the wrong offset (the number says where the next one belongs: resume from there).
 - `Unavailable`: This place does not do that.
+- `Busy(String)`: The place is working on it (a server far away): the words say what; ask again on the next beat. Never an empty answer.
 
 Methods:
 
@@ -376,6 +405,14 @@ Methods:
 - `fn move_within(&mut self, _path: &str, _to: &str) -> Result<String, PlaceError>  // has a default`: Move `path` to `to` (a path in the same place; its folder may differ, its last name may too); the sentence says what changed.
 - `fn read_open(&mut self, _path: &str, _resume_at: u64) -> Result<RangeOpen, PlaceError>  // has a default`: Open `path` for a read in ranges (any size). `resume_at` bytes are already held by the reader. A place that cannot do it says [`PlaceError::Unavailable`].
 - `fn read_range(&mut self, _session: &str, _offset: u64, _len: usize) -> Result<Vec<u8>, PlaceError>  // has a default`: The next bytes of an opened read, at most `len`, exactly from `offset` (a wrong offset answers [`PlaceError::WrongOffset`]); the last range ends the read and the place checks the whole.
+- `fn fetches(&self) -> bool  // has a default`: Whether a file of this place is brought to the person's folder by the core's transfer queue (the app then needs no local sink of its own).
+- `fn fetch_card(&mut self, _path: &str, _size: u64) -> Result<String, PlaceError>  // has a default`: The card before one fetch: it names the server (host and port), the file, its size and the folder it lands in. Refuses in words (not open yet, a name that is already there).
+- `fn fetch_start(&mut self, _path: &str) -> Result<u64, PlaceError>  // has a default`: The person said yes to the card: queue the file; the id of the transfer.
+- `fn fetch_state(&mut self, _id: u64) -> Option<Fetch>  // has a default`: How far the transfer is (`None`: the core does not know that id).
+- `fn sends(&self) -> bool  // has a default`: Whether a copy of files INTO this place goes through the core's transfer queue (D-BULKCOPY-1).
+- `fn send_card(&mut self, _dir: &str, _files: &[SendFile]) -> Result<String, PlaceError>  // has a default`: The ONE warning card of a copy of `files` into `dir`: server, host:port, folder, count, bytes, that files there WILL BE REPLACED (and how many, when known). Queues and logs nothing.
+- `fn send_start(&mut self, _dir: &str, _files: &[SendFile]) -> Result<Vec<u64>, PlaceError>  // has a default`: The person said yes to that card (it covers this copy only): queue every file, log the approval; the ids of the transfers.
+- `fn send_state(&mut self, _ids: &[u64]) -> Option<Fetch>  // has a default`: How far the whole copy is; its end is said once and logged once (`None`: no ids).
 - `fn empty_note(&mut self, _dir: &str) -> Option<String>  // has a default`: A sentence to show where the top folder lists nothing (a service account that nothing was shared with: what to do), or `None`. Asked after an empty listing.
 - `fn connects(&self) -> bool  // has a default`: The place is signed in through a page of the provider: the app shows Connect while it is not connected, Disconnect and Reconnect while it is.
 
@@ -423,7 +460,9 @@ Methods:
 - `pub fn share_answer(&mut self, id: &str, call: &str, yes: bool) -> Result<Option<String>, PlaceError>`
 - `pub fn details(&mut self, id: &str) -> Vec<String>`: The short lines a ready place tells about itself.
 - `pub fn switch(&mut self, id: &str, which: &str, on: bool) -> Result<String, PlaceError>`
-- `pub fn renames(&self, id: &str) -> bool`: F-SDK-9950a: does this place rename and move inside itself (the Files app then shows Rename and moves in one call).
+- `pub fn fetches(&self, id: &str) -> bool`: F-SDK-9950a: does this place rename and move inside itself (the Files app then shows Rename and moves in one call). F-SDK-5903a: whether the place brings its files to the person's folder through the core's queue (see [`PlaceConnector::fetches`]).
+- `pub fn sends(&self, id: &str) -> bool`: F-SDK-5903a (D-BULKCOPY-1): does this place take a copy of files INTO it through the core's queue.
+- `pub fn renames(&self, id: &str) -> bool`
 - `pub fn connects(&self, id: &str) -> bool`: F-SDK-9950d: does this place sign in through a page of its provider (Connect, Disconnect and Reconnect instead of Allow).
 - `pub fn empty_note(&mut self, id: &str, dir: &str) -> Option<String>`: F-SDK-9978a: what the ready place says where `dir` lists nothing (what to do), or `None`.
 - `pub fn rename(&mut self, id: &str, path: &str, new_name: &str) -> Result<String, PlaceError>`: F-SDK-9950a: rename `path` of a ready place.

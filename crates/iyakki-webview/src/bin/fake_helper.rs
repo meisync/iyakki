@@ -325,6 +325,12 @@ impl Fake {
                     } else {
                         self.send(FromHelper::ScriptResult { id, ok: true, json: json_quote(&format!("ran: {expr}")) });
                     }
+                } else if let Some(rest) = js.strip_prefix("(function(){/*iy-find*/var q=") {
+                    // the shell's find in page (F-BROW-20): the query is the first literal; the fake page says "Hello hello HELLO world"
+                    let lit = rest.split(";var n=").next().unwrap_or("\"\"");
+                    let q = json_unquote(lit).to_lowercase();
+                    let n = if q.is_empty() { 0 } else { "hello hello hello world".matches(q.as_str()).count() };
+                    self.send(FromHelper::ScriptResult { id, ok: true, json: n.to_string() });
                 } else if js.starts_with("(function(){/*iy-tree*/") {
                     // the shell's page-tree script (Elements tab): a small fixed page, answered as the one string the script returns
                     let tree = r#"{"r":{"n":"html","c":[{"n":"head","c":[{"n":"title","c":[{"t":"Fake page"}]}]},{"n":"body","a":[["id","main"],["class","wide dark"]],"c":[{"n":"h1","c":[{"t":"Hello tree"}]},{"n":"script"}]}]},"x":false}"#;

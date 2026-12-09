@@ -3,6 +3,7 @@ grad 0 0 360 740 16181fff 0b0c11ff
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 300 button Behind%20the%20dialog
 rrect 8 277.75 344 184.5 10 0c0e13ff
+outline 8 277.75 344 184.5 10 1 3a3f4eff
 text 20 289.75 20 eaedf4ff bold Is%20this%20the%20right%20server%3F
 clip 20 322.75 320 94.5
 text 20 322.75 14 acb2c2ff regular First%20contact%20with%20nas.lan%3A22%20for%20%E2%80%9Cnas%E2%80%9D.

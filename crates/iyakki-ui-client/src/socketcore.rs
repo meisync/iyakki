@@ -112,6 +112,8 @@ pub struct UiFacets {
     pub app_actions: Option<std::sync::Arc<dyn iyakki_core_api::appactions::AppActions>>,
     /// Opening an address an app shows (F-SDK-3904): asked through the core, a card per use.
     pub open_address: Option<std::sync::Arc<dyn iyakki_core_api::openaddr::OpenAddress>>,
+    /// The post-quantum key exchange status and switch (F-PQ-03): asked through the core.
+    pub pq_security: Option<std::sync::Arc<dyn iyakki_core_api::pqsec::PqSecurity>>,
     pub app_events: Option<std::sync::Arc<dyn iyakki_core_api::appevents::AppEvents>>,
     pub app_tools: Option<std::sync::Arc<dyn iyakki_core_api::apptools::AppTools>>,
     pub terminal: Option<std::sync::Arc<dyn iyakki_core_api::Terminal>>,
@@ -267,6 +269,12 @@ impl Core for SocketCore {
         match &self.ui.port_files {
             Some(f) => f.as_ref(),
             None => &iyakki_core_api::NoPortFiles,
+        }
+    }
+    fn pq_security(&self) -> &dyn iyakki_core_api::pqsec::PqSecurity {
+        match &self.ui.pq_security {
+            Some(f) => f.as_ref(),
+            None => &iyakki_core_api::pqsec::NoPq,
         }
     }
     fn open_address(&self) -> &dyn iyakki_core_api::openaddr::OpenAddress {

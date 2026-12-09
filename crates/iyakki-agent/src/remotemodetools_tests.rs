@@ -291,3 +291,91 @@ fn the_download_tool_refuses_without_a_frame_or_a_waiting_file() {
     assert!(t.preview(FRAME_DOWNLOAD_TOOL, &json!({"frame": "abc123"})).unwrap().contains("Cannot save it"));
     assert!(dl.saved.lock().unwrap().is_empty());
 }
+
+// ---- F-SDK-1751: a form with a file field is sent through chat with the person's own file, named by its path in their home
+
+/// A backend with one page that has a form with a text field and a file field `upload`, a login form and a form with no file; it records what is sent.
+struct Forms {
+    sent: Mutex<Vec<String>>,
+}
+
+impl Backend for Forms {
+    fn status(&self) -> iyakki_shared::remotemodes::ModeStatus {
+        unreachable!("not used here")
+    }
+    fn set(&self, _: bool, _: Option<Mode>) -> Result<iyakki_shared::remotemodes::ModeStatus, String> {
+        unreachable!("not used here")
+    }
+    fn is_admin(&self) -> bool {
+        false
+    }
+    fn frame_open(&self, _: &str) -> Result<String, String> {
+        unreachable!("not used here")
+    }
+    fn allow_host(&self, _: &str, _: bool) -> Result<String, String> {
+        unreachable!("not used here")
+    }
+    fn frame_forms(&self, _: &str) -> Result<Vec<iyakki_remoteframe::FormInfo>, String> {
+        let field = |n: &str, k: &str| iyakki_remoteframe::FormField { name: n.into(), kind: k.into(), value: None, options: vec![] };
+        let form = |id: &str, fields: Vec<iyakki_remoteframe::FormField>, pw: bool, file: bool, ff: &[&str]| iyakki_remoteframe::FormInfo { id: id.into(), action_host: "files.example".into(), method: "POST".into(), fields, has_password: pw, has_file: file, file_fields: ff.iter().map(|s| s.to_string()).collect() };
+        Ok(vec![
+            form("f1", vec![field("title", "text"), field("upload", "file")], false, true, &["upload"]),
+            form("f2", vec![field("user", "text"), field("pass", "password")], true, false, &[]),
+            form("f3", vec![field("q", "text")], false, false, &[]),
+        ])
+    }
+    fn frame_submit(&self, _: &str, form: usize, values: &[(String, String)]) -> Result<String, String> {
+        self.sent.lock().unwrap().push(format!("plain form {form} {values:?}"));
+        Ok("Sent.".into())
+    }
+    fn frame_submit_files(&self, _: &str, form: usize, values: &[(String, String)], paths: &[(String, String)]) -> Result<String, String> {
+        self.sent.lock().unwrap().push(format!("files form {form} {values:?} {paths:?}"));
+        Ok("Sent the form with the file.".into())
+    }
+}
+
+fn form_tools() -> (RemoteModeTools, Arc<Forms>) {
+    let f = Arc::new(Forms { sent: Mutex::default() });
+    (RemoteModeTools::new(Arc::new(NoTools), f.clone()), f)
+}
+
+#[test]
+fn a_form_with_a_file_field_is_sent_with_the_named_file_and_the_card_never_shows_the_path() {
+    let (t, f) = form_tools();
+    let args = json!({"frame": "abc123", "form": 1, "fields": {"title": "Q3"}, "files": {"upload": "Documents/report.pdf"}});
+    assert_eq!(t.refusal(FRAME_SUBMIT_TOOL, &args), None);
+    let p = t.preview(FRAME_SUBMIT_TOOL, &args).unwrap();
+    assert!(p.contains("files.example") && p.contains("upload") && p.contains("title"), "{p}");
+    assert!(!p.contains("report.pdf") && !p.contains("Documents"), "the card names the field, never the path: {p}");
+    let d = t.describe(FRAME_SUBMIT_TOOL, &args);
+    assert!(!d.contains("report.pdf") && !d.contains("Documents"), "{d}");
+    assert!(f.sent.lock().unwrap().is_empty(), "asking sends nothing");
+    assert_eq!(t.call(FRAME_SUBMIT_TOOL, &args).unwrap(), "Sent the form with the file.");
+    assert_eq!(f.sent.lock().unwrap().clone(), vec![r#"files form 1 [("title", "Q3")] [("upload", "Documents/report.pdf")]"#.to_string()]);
+}
+
+#[test]
+fn a_file_form_without_its_file_a_file_for_another_field_or_a_form_with_no_file_field_is_refused_in_words() {
+    let (t, f) = form_tools();
+    let no_file = json!({"frame": "abc123", "form": 1, "fields": {"title": "Q3"}});
+    assert!(t.refusal(FRAME_SUBMIT_TOOL, &no_file).unwrap().contains("upload"), "names the field that needs a file");
+    let wrong = json!({"frame": "abc123", "form": 1, "fields": {"title": "Q3"}, "files": {"title": "a.txt"}});
+    assert!(t.refusal(FRAME_SUBMIT_TOOL, &wrong).unwrap().contains("no file field called title"));
+    let none = json!({"frame": "abc123", "form": 3, "fields": {"q": "x"}, "files": {"q": "a.txt"}});
+    assert!(t.refusal(FRAME_SUBMIT_TOOL, &none).unwrap().contains("no file field called q"));
+    let not_text = json!({"frame": "abc123", "form": 1, "fields": {"title": "Q3"}, "files": {"upload": 7}});
+    assert!(t.refusal(FRAME_SUBMIT_TOOL, &not_text).unwrap().contains("path"), "a path is text");
+    assert!(f.sent.lock().unwrap().is_empty(), "nothing was sent");
+}
+
+#[test]
+fn a_form_with_a_password_is_still_refused_even_with_a_file_and_a_plain_form_goes_the_plain_way() {
+    let (t, f) = form_tools();
+    let pw = json!({"frame": "abc123", "form": 2, "fields": {"user": "a"}, "files": {"x": "a.txt"}});
+    assert!(t.refusal(FRAME_SUBMIT_TOOL, &pw).unwrap().contains("password"));
+    let plain = json!({"frame": "abc123", "form": 3, "fields": {"q": "x"}});
+    assert_eq!(t.refusal(FRAME_SUBMIT_TOOL, &plain), None);
+    assert_eq!(t.call(FRAME_SUBMIT_TOOL, &plain).unwrap(), "Sent.");
+    assert_eq!(f.sent.lock().unwrap().len(), 1);
+    assert!(f.sent.lock().unwrap()[0].starts_with("plain form 3"));
+}

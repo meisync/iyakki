@@ -131,7 +131,9 @@ pub enum Out {
     Device { id: String },
     Phase { phase: Phase, text: String },
     /// The picture changed. `w`, `h` are the framebuffer; `screen_w`, `screen_h` the machine's screen (input coordinates).
-    Frame { w: usize, h: usize, screen_w: usize, screen_h: usize, seq: u32 },
+    /// `dx`, `dy`, `dw`, `dh` (ADDITIVE, KI-5480 optimisation) are the part of the framebuffer that this message changed; a host that draws only
+    /// that rectangle (`putImageData` with a dirty rectangle) copies a few tiles instead of the whole picture. A host that ignores them draws all.
+    Frame { w: usize, h: usize, screen_w: usize, screen_h: usize, seq: u32, dx: usize, dy: usize, dw: usize, dh: usize },
     Event { seq: u64, topic: String, body: String },
     CallOk { id: u64, detail: String },
     CallErr { id: u64, code: String, message: String },
@@ -266,7 +268,7 @@ impl Engine {
         let hello = ClientMsg::Hello {
             v: proto::PROTOCOL_VERSION,
             min_v: proto::MIN_PROTOCOL_VERSION,
-            offered: [proto::cap::SERVER, proto::cap::SERVER_MEDIA, proto::cap::SERVER_UI, proto::cap::SERVER_FILES, proto::cap::SERVER_CLIP, proto::cap::SERVER_PORTS].concat().into_iter().map(String::from).collect(),
+            offered: [proto::cap::SERVER, proto::cap::SERVER_MEDIA, proto::cap::SERVER_UI, proto::cap::SERVER_FILES, proto::cap::SERVER_CLIP, proto::cap::SERVER_PORTS, proto::cap::SERVER_PICTURE].concat().into_iter().map(String::from).collect(),
             needed: vec![proto::cap::PICTURE.into(), proto::cap::INPUT.into()],
             client: self.cfg.client.clone(),
             mode: self.mode.clone(),
@@ -611,7 +613,8 @@ impl Engine {
                 self.screen = (h.screen_w as usize, h.screen_h as usize);
                 self.version += 1;
                 self.say(&ClientMsg::Ack { seq: h.seq });
-                self.out.push_back(Out::Frame { w: self.canvas.w, h: self.canvas.h, screen_w: self.screen.0, screen_h: self.screen.1, seq: h.seq });
+                let (dx, dy, dw, dh) = self.canvas.take_damage().unwrap_or((0, 0, self.canvas.w, self.canvas.h));
+                self.out.push_back(Out::Frame { w: self.canvas.w, h: self.canvas.h, screen_w: self.screen.0, screen_h: self.screen.1, seq: h.seq, dx, dy, dw, dh });
             }
             Err(e) => {
                 self.frame_errors += 1;

@@ -151,16 +151,17 @@ export function defaultFitMode(vw, vh, sw, sh) {
 }
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const MAX_ZOOM = 8;
 
 /**
  * Where the machine's picture goes on the client page under the menu bar (pure arithmetic, tested in node). The page is vw by vh CSS pixels,
  * the bar takes barH at the top (0 when the bar is hidden), the picture fits the area below it (`mode` as for fitSize), is scaled by `zoom`
- * (1 to 5) and panned by tx, ty (0 or negative, relative to the top-left of the area, clamped so the picture always covers the area when it
+ * (1 to 8: a phone reads a 1920 pixel screen at its own pixels from about 5) and panned by tx, ty (0 or negative, relative to the top-left of the area, clamped so the picture always covers the area when it
  * is bigger). A narrow page (up to 820) anchors the picture right under the bar; a wide one centres it. Returns the unzoomed size `w`, `h`,
  * the shown rectangle `rect` ({ left, top, width, height } in page pixels) and the clamped pan `tx`, `ty`.
  */
 export function pictureLayout({ vw, vh, barH = 0, sw, sh, mode = "whole", zoom = 1, tx = 0, ty = 0 }) {
-  const ah = Math.max(0, vh - barH), [w, h] = fitSize(vw, ah, sw, sh, mode), z = clampN(zoom || 1, 1, 5);
+  const ah = Math.max(0, vh - barH), [w, h] = fitSize(vw, ah, sw, sh, mode), z = clampN(zoom || 1, 1, MAX_ZOOM);
   const zw = w * z, zh = h * z;
   const left = zw <= vw ? (vw - zw) / 2 : clampN(tx, vw - zw, 0);
   const rel = zh <= ah ? (vw <= 820 ? 0 : (ah - zh) / 2) : clampN(ty, ah - zh, 0);
@@ -182,4 +183,40 @@ export function pictureToScreen(layout, px, py, sw, sh, strict = false) {
 export function barRows({ vw, vh, need, gap = 4, rowH = 44 }) {
   const rows = Math.max(1, Math.ceil(need / Math.max(1, vw))), full = rows * rowH + (rows - 1) * gap, cap = Math.floor(vh * 0.45);
   return { rows, height: Math.min(full, cap), scrolls: full > cap };
+}
+
+/** The side of an icon button: 44 px (a finger), growing with the person's text size but never past 55 px, so the one-row bar stays one row. */
+export function iconBarSize(textScale = 1) {
+  return Math.round(44 * clampN(textScale || 1, 1, 1.25));
+}
+/** The width the icon bar wants in one row: `buttons` of `size`, the badge dot, the gaps and the side padding. With `labels` (a wide window) each button
+ *  also carries its text, about 76 px wide. Tested with `barRows`. */
+export function iconBarNeed({ buttons, size = 44, gap = 2, pad = 12, dot = 12, labels = false }) {
+  const each = size + (labels ? 76 : 0);
+  return pad + dot + buttons * each + buttons * gap;
+}
+
+/** Join the rectangle one message changed (`b`: { x, y, w, h } in picture pixels, or null when the message names none) to the one waiting to be
+ *  drawn (`a`, or null for none waiting). No rectangle means "all": the answer is the whole picture of `w` by `h`. */
+export function unionRect(a, b, w, h) {
+  if (!b || !(b.w > 0 && b.h > 0)) return { x: 0, y: 0, w, h };
+  if (!a) return { x: b.x, y: b.y, w: b.w, h: b.h };
+  const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** The rectangle cut to a picture of `w` by `h`. `null` (nothing waiting, or nothing of it inside) means "draw the whole picture", which is
+ *  always safe. */
+export function clipRect(r, w, h) {
+  if (!r) return null;
+  const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(w, r.x + r.w), y1 = Math.min(h, r.y + r.h);
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
+/** The pan that keeps the point of the page (px, py) where it is while the zoom goes to `zoom` (a pinch, a double tap). `layout` is the
+ *  current pictureLayout, `barH` the height of the bar over the picture. Returns { zoom, tx, ty } for the next pictureLayout. */
+export function zoomAt(layout, px, py, zoom, barH = 0) {
+  const z1 = clampN(zoom || 1, 1, MAX_ZOOM), z0 = layout.zoom || 1, r = layout.rect;
+  const u = (px - r.left) / z0, v = (py - r.top) / z0;
+  return { zoom: z1, tx: px - u * z1, ty: py - barH - v * z1 };
 }

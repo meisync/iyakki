@@ -1,10 +1,10 @@
 // Find computers on this network (EXPERIMENTAL, F-MOB-60): the phone's side. The same rules as crates/iyakki-mobile-proto/src/discover.rs, written
 // here in plain JavaScript because they run in the app's page (the page has no sockets: the shell makes each look, and re-checks the address).
-// Private ranges only (10/8, 172.16/12, 192.168/16), at most 1022 hosts, 32 looks at once, 600 ms each, a cancel that stops soon, one plain
+// Private ranges only (10/8, 172.16/12, 192.168/16), at most 1022 hosts, 32 looks at once, 1500 ms each, a cancel that stops soon, one plain
 // request that carries no credential. The look is passed in as `probe(host, port)` so a node test drives this with a pretend network.
 'use strict';
 (function (root) {
-  const MAX_HOSTS = 1024, PARALLEL = 32, TIMEOUT_MS = 600, DEFAULT_PORT = 8443, MAX_NAME = 40;
+  const MAX_HOSTS = 1024, PARALLEL = 32, TIMEOUT_MS = 1500, DEFAULT_PORT = 8443, MAX_NAME = 40;
 
   const ipNum = (s) => {
     const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);

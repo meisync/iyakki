@@ -600,7 +600,8 @@ impl p::WidgetsPort for RealWidgets {
         } else {
             p::KeyState::Missing
         };
-        p::WidgetsState { widgets: s.widgets, stock_bar: s.stock_bar, symbols: s.symbols, consent: s.consent, key, card: q::consent_card() }
+        let qz = iyakki_shared::quotes_quiet::Setting::load(&self.env.dir, &self.env.user);
+        p::WidgetsState { widgets: s.widgets, stock_bar: s.stock_bar, news: s.news, brief: s.brief, brief_at: iyakki_shared::quotes_brief::time_text(s.brief_at), brief_aloud: s.brief_aloud, brief_mood: iyakki_shared::quotes_mood::Setting::load(&self.env.dir, &self.env.user).on, quiet_from: iyakki_shared::quotes_brief::time_text(qz.from), quiet_to: iyakki_shared::quotes_brief::time_text(qz.to), quiet_on: qz.on, symbols: s.symbols, consent: s.consent, key, card: q::consent_card() }
     }
     fn set_widgets(&mut self, on: bool) -> Result<String, String> {
         iyakki_shared::quotes::set_widgets(&self.env.dir, &self.env.user, on)?;
@@ -609,6 +610,55 @@ impl p::WidgetsPort for RealWidgets {
     fn set_stock_bar(&mut self, on: bool) -> Result<String, String> {
         iyakki_shared::quotes::set_stock_bar(&self.env.dir, &self.env.user, on).map_err(|e| if e == iyakki_shared::quotes::NEEDS_CONSENT { "Say yes on the consent card first.".to_string() } else { e })?;
         Ok(if on { "The stock bar is on." } else { "The stock bar is off. Nothing is sent to Finnhub." }.into())
+    }
+    fn set_news(&mut self, on: bool) -> Result<String, String> {
+        iyakki_shared::quotes::set_news(&self.env.dir, &self.env.user, on).map_err(|e| if e == iyakki_shared::quotes::NEWS_NEEDS_BAR { "Switch the stock bar on first (it needs your yes and your Finnhub key).".to_string() } else { e })?;
+        Ok(if on { "Stock news is on." } else { "Stock news is off." }.into())
+    }
+    fn set_brief(&mut self, on: bool) -> Result<String, String> {
+        use iyakki_shared::quotes_brief as qb;
+        qb::set_brief(&self.env.dir, &self.env.user, on).map_err(|e| if e == qb::BRIEF_NEEDS_BAR { "Switch the stock bar on first (it needs your yes and your Finnhub key).".to_string() } else { e })?;
+        Ok(if on { "The morning brief is on." } else { "The morning brief is off." }.into())
+    }
+    fn set_brief_time(&mut self, text: &str) -> Result<String, String> {
+        let p = iyakki_shared::quotes_brief::set_brief_time(&self.env.dir, &self.env.user, text)?;
+        Ok(format!("The morning brief is made from {}.", iyakki_shared::quotes_brief::time_text(p.brief_at)))
+    }
+    fn set_brief_aloud(&mut self, on: bool) -> Result<String, String> {
+        iyakki_shared::quotes_brief::set_brief_aloud(&self.env.dir, &self.env.user, on)?;
+        Ok(if on { "The brief will be read aloud." } else { "The brief will not be read aloud." }.into())
+    }
+    fn set_brief_mood(&mut self, on: bool) -> Result<String, String> {
+        iyakki_shared::quotes_mood::Setting { on }.save(&self.env.dir, &self.env.user)?;
+        Ok(if on { "The brief will carry a mood line." } else { "The brief will not carry a mood line." }.into())
+    }
+    fn set_quiet_times(&mut self, from: &str, to: &str) -> Result<String, String> {
+        let s = iyakki_shared::quotes_quiet::set(&self.env.dir, &self.env.user, Some(from), Some(to), None)?;
+        Ok(format!("Quiet hours: {} to {}", iyakki_shared::quotes_brief::time_text(s.from), iyakki_shared::quotes_brief::time_text(s.to)))
+    }
+    fn set_quiet_on(&mut self, on: bool) -> Result<String, String> {
+        let s = iyakki_shared::quotes_quiet::set(&self.env.dir, &self.env.user, None, None, Some(on))?;
+        Ok(if on { format!("Quiet hours: {} to {}", iyakki_shared::quotes_brief::time_text(s.from), iyakki_shared::quotes_brief::time_text(s.to)) } else { s.words() })
+    }
+    fn brief_now(&mut self) -> Result<String, String> {
+        self.env.svc.stock_brief_now(&self.env.user)
+    }
+    fn add_symbol(&mut self, typed: &str) -> Result<String, String> {
+        iyakki_shared::quotes::add_symbol(&self.env.dir, &self.env.user, typed)
+    }
+    fn remove_symbol(&mut self, typed: &str) -> Result<String, String> {
+        use iyakki_shared::quotes as q;
+        let c = typed.trim().to_uppercase();
+        let mut list = q::person(&self.env.dir, &self.env.user).symbols;
+        if !list.contains(&c) {
+            return Err(format!("{c} is not on the list."));
+        }
+        if list.len() <= 1 {
+            return Err("Keep at least one symbol on the list.".into());
+        }
+        list.retain(|x| *x != c);
+        q::set_symbols(&self.env.dir, &self.env.user, &list)?;
+        Ok(format!("{c} is off the watch list."))
     }
     fn set_symbols(&mut self, typed: &[String]) -> Result<String, String> {
         iyakki_shared::quotes::set_symbols(&self.env.dir, &self.env.user, typed)?;

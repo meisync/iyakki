@@ -616,3 +616,40 @@ fn a_finger_drag_scrolls_the_sessions_of_a_long_plan() {
     let s = check(&mut h, &Probe::new("the sessions", Rect::new(0.0, l.height * 0.4, l.width, l.height * 0.6)).at(x, y)).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(s.touch, Touch::Dragged, "the sessions take the finger's drags");
 }
+
+// F-SDK-811b: the delete card is kept until its exit has been seen
+fn full_motion_host_on_the_delete_card(mem: &MemLearn) -> Host<LearnApp> {
+    let mut h = host_look(mem, Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() }, 800, 700);
+    press(&mut h, UiKey::Enter);
+    key(&mut h, 'x');
+    assert!(h.app.asking_to_delete());
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_delete_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemLearn::demo();
+    let mut h = full_motion_host_on_the_delete_card(&mem);
+    h.tick(1050);
+    key(&mut h, 'n');
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Delete this plan?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete this plan?"), "the card stayed after its exit");
+    assert!(calls_with(&mem, "delete").is_empty());
+}
+
+#[test]
+fn a_confirmed_delete_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemLearn::demo();
+    let mut h = full_motion_host_on_the_delete_card(&mem);
+    h.tick(1050);
+    key(&mut h, 'y');
+    assert_eq!(calls_with(&mem, "delete"), ["delete_plan p1"], "the delete waited for the fade");
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Delete this plan?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete this plan?"));
+}

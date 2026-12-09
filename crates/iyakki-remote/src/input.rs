@@ -9,6 +9,9 @@ pub const MIN_W: u32 = 640;
 pub const MIN_H: u32 = 400;
 pub const MAX_W: u32 = 3840;
 pub const MAX_H: u32 = 2160;
+/// The widest screen of the compact and of the medium class (the UI SDK's `COMPACT_BELOW` and `MEDIUM_BELOW`, less one unit).
+const COMPACT_MAX_W: u32 = 599;
+const MEDIUM_MAX_W: u32 = 899;
 
 #[derive(Debug, PartialEq)]
 pub enum Input {
@@ -56,6 +59,19 @@ pub fn parse(text: &str) -> Option<Input> {
         "size" => {
             let (w, h) = (int(&v, "w")?, int(&v, "h")?);
             Input::Size((w.max(0) as u32).clamp(MIN_W, MAX_W), (h.max(0) as u32).clamp(MIN_H, MAX_H))
+        }
+        // F-MOB-13: the client says its size class with its window; the session is sized inside that class, so a phone gets the compact class
+        "class" => {
+            let (w, h) = (int(&v, "w")?.max(0) as u32, int(&v, "h")?.max(0) as u32);
+            match v.get("class")?.as_str()? {
+                "compact" => {
+                    let (w, h) = iyakki_websession::session_size(w, h);
+                    Input::Size(w.min(COMPACT_MAX_W), h)
+                }
+                "medium" => Input::Size(w.clamp(COMPACT_MAX_W + 1, MEDIUM_MAX_W), h.clamp(MIN_H, MAX_H)),
+                "expanded" => Input::Size(w.clamp(MIN_W, MAX_W), h.clamp(MIN_H, MAX_H)),
+                _ => return None,
+            }
         }
         "move" => Input::Raw(RawInput::MouseMove(x?, y?)),
         "down" => Input::Raw(RawInput::MouseDown(x?, y?)),
@@ -134,6 +150,23 @@ mod tests {
         assert_eq!(raw(r#"{"t":"key","key":"AVeryLongNameThatIsNoKeyAtAll"}"#), None, "a name that long is no key");
         // a code longer than any physical key name is dropped, the key itself still goes
         assert_eq!(raw(r#"{"t":"key","key":"x","code":"AVeryLongCodeThatNoKeyboardSends"}"#), Some(key("x", None, false, false, false)));
+    }
+
+    /// F-MOB-13 (red first: no `class` message). The client says its size class with its window: a phone sends `compact` and its width, the instance
+    /// sizes that session to the phone so the SDK draws the compact class; the class is checked against the width (a lie is clamped into its class), an
+    /// unknown class or a missing size is ignored, and the plain `size` message keeps its old floor.
+    #[test]
+    fn a_client_tells_its_size_class_and_the_session_is_sized_inside_that_class() {
+        assert_eq!(parse(r#"{"t":"class","class":"compact","w":412,"h":915}"#), Some(Input::Size(412, 915)));
+        assert_eq!(parse(r#"{"t":"class","class":"compact","w":1000,"h":915}"#), Some(Input::Size(599, 915)), "not wider than the compact class");
+        assert_eq!(parse(r#"{"t":"class","class":"compact","w":10,"h":10}"#), Some(Input::Size(iyakki_websession::SESSION_MIN_W, iyakki_websession::SESSION_MIN_H)));
+        assert_eq!(parse(r#"{"t":"class","class":"medium","w":300,"h":1000}"#), Some(Input::Size(600, 1000)), "not narrower than the medium class");
+        assert_eq!(parse(r#"{"t":"class","class":"medium","w":2000,"h":1000}"#), Some(Input::Size(899, 1000)));
+        assert_eq!(parse(r#"{"t":"class","class":"expanded","w":300,"h":100}"#), Some(Input::Size(MIN_W, MIN_H)), "the desktop class keeps the desktop floor");
+        assert_eq!(parse(r#"{"t":"class","class":"huge","w":412,"h":915}"#), None);
+        assert_eq!(parse(r#"{"t":"class","class":"compact","w":412}"#), None);
+        assert_eq!(parse(r#"{"t":"class","w":412,"h":915}"#), None);
+        assert_eq!(parse(r#"{"t":"size","w":412,"h":915}"#), Some(Input::Size(MIN_W, 915)), "a plain size still has the desktop floor");
     }
 
     #[test]

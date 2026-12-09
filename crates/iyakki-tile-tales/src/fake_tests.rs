@@ -107,6 +107,28 @@ pub(crate) struct FakePort {
     images: Vec<(String, String)>,
     link: Option<(usize, String)>,
     wants_pdf: bool,
+    /// No chat model is set (as on a machine whose Settings have none): the chat answers with the real refusal, nothing is chosen.
+    no_chat: bool,
+    /// An external agent the fake knows as `claude`: what its run does.
+    agent: Option<FakeAgent>,
+}
+
+/// What the fake's external agent does when it is run.
+#[derive(Clone)]
+pub(crate) enum FakeAgent {
+    Writes(String),
+    Fails(String),
+}
+
+/// The chat of a machine with no chat model: every request is refused as the real one is.
+struct NoChat;
+impl ChatBackend for NoChat {
+    fn complete(&self, _h: &[Message]) -> Result<String, String> {
+        Err("No chat model selected. Open Settings → Models, add a provider and pick a model.".into())
+    }
+    fn complete_tools_stream(&self, _h: &[Message], _tools: &[iyakki_chat_model::ToolSpec], _on_text: &mut dyn FnMut(&str) -> bool) -> Result<iyakki_chat_model::ModelTurn, String> {
+        Err("No chat model selected. Open Settings → Models, add a provider and pick a model.".into())
+    }
 }
 
 impl FakePort {
@@ -135,6 +157,8 @@ impl FakePort {
             images: vec![],
             link: None,
             wants_pdf: false,
+            no_chat: false,
+            agent: None,
         }
     }
     fn audited(&self) -> Vec<String> {
@@ -144,6 +168,7 @@ impl FakePort {
 
 struct FakeWorker {
     clock: ManualClock,
+    agent: Option<FakeAgent>,
 }
 
 impl TalesWorker for FakeWorker {
@@ -160,15 +185,23 @@ impl TalesWorker for FakeWorker {
         (Err("the fake draws nothing".into()), Default::default())
     }
     fn start_agent(&self, _req: AgentRunReq) -> Box<dyn iyakki_story_kit::RunFeed> {
-        struct Failing;
+        struct Failing(iyakki_story_kit::RunMsg);
         impl iyakki_story_kit::RunFeed for Failing {
             fn recv(&self, _wait: Duration) -> Result<iyakki_story_kit::RunMsg, std::sync::mpsc::RecvTimeoutError> {
-                Ok(iyakki_story_kit::RunMsg::Failed("the fake runs no agent".into()))
+                Ok(match &self.0 {
+                    iyakki_story_kit::RunMsg::Final(t) => iyakki_story_kit::RunMsg::Final(t.clone()),
+                    iyakki_story_kit::RunMsg::Failed(t) => iyakki_story_kit::RunMsg::Failed(t.clone()),
+                    _ => iyakki_story_kit::RunMsg::Other,
+                })
             }
             fn cancel(&self) {}
             fn deny(&self, _id: &str) {}
         }
-        Box::new(Failing)
+        Box::new(Failing(match &self.agent {
+            Some(FakeAgent::Writes(t)) => iyakki_story_kit::RunMsg::Final(t.clone()),
+            Some(FakeAgent::Fails(t)) => iyakki_story_kit::RunMsg::Failed(t.clone()),
+            None => iyakki_story_kit::RunMsg::Failed("the fake runs no agent".into()),
+        }))
     }
     fn fetch_link(&self, _url: &str, _allow_video: bool) -> Result<crate::port::LinkedPic, String> {
         let _ = self.clock.now_secs();
@@ -236,6 +269,9 @@ impl TalesPort for FakePort {
         self.link.clone()
     }
     fn chat(&self) -> Arc<dyn ChatBackend> {
+        if self.no_chat {
+            return Arc::new(NoChat);
+        }
         self.teller.clone()
     }
     fn chat_backend_for(&self, _choice: ModelChoice) -> Arc<dyn ChatBackend> {
@@ -245,6 +281,9 @@ impl TalesPort for FakePort {
         None
     }
     fn text_models(&self) -> Vec<(String, String)> {
+        if self.no_chat {
+            return vec![];
+        }
         vec![("local".into(), "tiny".into())]
     }
     fn quick_engines(&self, _path: &str, _voice_dirs: &[PathBuf]) -> Vec<st::QuickEngine> {
@@ -265,16 +304,19 @@ impl TalesPort for FakePort {
     fn agent_entry(&self, _id: &str) -> Option<AgentEntry> {
         None
     }
-    fn agent_known(&self, _id: &str) -> bool {
-        false
+    fn agent_known(&self, id: &str) -> bool {
+        self.agent.is_some() && id == "claude"
     }
-    fn agent_label(&self, _id: &str) -> Option<String> {
-        None
+    fn agent_label(&self, id: &str) -> Option<String> {
+        (self.agent.is_some() && id == "claude").then(|| "Claude Code".to_string())
     }
     fn agent_advisor(&self, _id: &str) -> bool {
         false
     }
     fn agent_check(&self, _id: &str) -> Result<(), String> {
+        if self.agent.is_some() {
+            return Ok(());
+        }
         Err("the fake has no agents".into())
     }
     fn agent_model_label(&self, _id: &str, model: &str) -> String {
@@ -336,7 +378,7 @@ impl TalesPort for FakePort {
         Arc::new(iyakki_story_kit::PrebuiltSynth::new(&[]))
     }
     fn worker(&self) -> Arc<dyn TalesWorker> {
-        Arc::new(FakeWorker { clock: self.clock.clone() })
+        Arc::new(FakeWorker { clock: self.clock.clone(), agent: self.agent.clone() })
     }
 }
 
@@ -496,4 +538,49 @@ fn a_picture_model_that_is_not_on_the_server_is_installed_through_the_port() {
     assert!(port.audited().contains(&"story.picture_install".to_string()));
     // the log line of it carries the manual clock's stamp
     assert!(app.pic_log_events().iter().any(|e| e.ts == 1_700_000_000), "{:?}", app.pic_log_events().iter().map(|e| e.ts).collect::<Vec<_>>());
+}
+
+/// A machine with no chat model and Claude Code chosen in the panel: the picked agent writes, the chat model is never asked.
+fn agent_panel(tag: &str, agent: FakeAgent) -> (FakePort, StoryApp) {
+    let mut port = FakePort::new(tag, STORY);
+    port.no_chat = true;
+    port.commands = true;
+    port.agent = Some(agent);
+    let mut app = StoryApp::with_port(&port);
+    app.prefs.auto_save = true;
+    app.prefs.agent = Some("claude".into());
+    app.prefs.agent_model = "sonnet".into();
+    (port, app)
+}
+
+#[test]
+fn with_no_chat_model_the_picked_agent_writes_the_story() {
+    let (port, mut app) = agent_panel("tales-agent-no-chat", FakeAgent::Writes(STORY.into()));
+    app.idea.set("create a story of lie");
+    app.submit(&port);
+    until(&mut app, &port, "the agent to write", |a| !a.is_writing());
+    assert!(app.story_text().contains("Brave Little Fox"), "{:?} {:?}", app.story_text(), app.error_text());
+    assert!(app.error_text().is_none(), "{:?}", app.error_text());
+}
+
+#[test]
+fn when_the_picked_agent_fails_and_there_is_no_chat_model_the_agents_reason_is_said_not_the_chat_refusal() {
+    let (port, mut app) = agent_panel("tales-agent-fails", FakeAgent::Fails("Claude Code is not signed in".into()));
+    app.idea.set("create a story of lie");
+    app.submit(&port);
+    until(&mut app, &port, "the run to end", |a| !a.is_writing());
+    let e = app.error_text().unwrap_or_default();
+    assert!(e.contains("not signed in"), "the agent's own reason: {e}");
+    assert!(!e.contains("No chat model selected") && !e.contains("Settings"), "no refusal of the chat model: {e}");
+}
+
+#[test]
+fn with_neither_a_chat_model_nor_an_agent_the_line_is_one_short_sentence() {
+    let mut port = FakePort::new("tales-no-model-at-all", STORY);
+    port.no_chat = true;
+    let mut app = StoryApp::with_port(&port);
+    app.idea.set("create a story of lie");
+    app.submit(&port);
+    until(&mut app, &port, "the run to end", |a| !a.is_writing());
+    assert_eq!(app.error_text(), Some("No model yet: pick one in the Model button."));
 }

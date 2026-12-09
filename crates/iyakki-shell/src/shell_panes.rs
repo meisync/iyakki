@@ -554,6 +554,16 @@ impl Shell {
             self.views_key(k);
             return;
         }
+        // F-FLEET-33: Control + Alt + S opens the Machines tile, whatever the screen features switch says
+        if matches!(k, LayoutKey::Machines) {
+            self.hosts_chord();
+            return;
+        }
+        // F-FLEET-21 (KI-5995): Control + Alt + Home comes back from the computer the Machines tile shows
+        if matches!(k, LayoutKey::MachinesBack) {
+            self.hosts_back_chord();
+            return;
+        }
         let sw = self.panes.switch;
         if matches!(k, LayoutKey::Picker) {
             self.open_picker();
@@ -617,7 +627,7 @@ impl Shell {
                     self.say_info("Only one display is connected");
                 }
             }
-            LayoutKey::Picker | LayoutKey::View(_) | LayoutKey::ViewStep { .. } | LayoutKey::ViewStepCustom { .. } => {}
+            LayoutKey::Picker | LayoutKey::Machines | LayoutKey::MachinesBack | LayoutKey::View(_) | LayoutKey::ViewStep { .. } | LayoutKey::ViewStepCustom { .. } => {}
         }
     }
 
@@ -1225,7 +1235,8 @@ impl Shell {
             let home = self.panes.d.inactive || self.home_applies();
             let placed = self.place_extras(x + d, floor + reserve, floor + reserve, d, 6.0 * s, home);
             for (e, ex) in &placed {
-                self.draw_extra(g, *e, R::new(*ex, y, d, d), s * 0.8, crate::fx::CYAN, 18.0 * s);
+                let ew = self.extra_width(*e, d);
+                self.draw_extra(g, *e, R::new(*ex, y, ew, d), s * 0.8, crate::fx::CYAN, 18.0 * s);
             }
             if let Some((_, lx)) = placed.first() {
                 x = lx - 6.0 * s - d;

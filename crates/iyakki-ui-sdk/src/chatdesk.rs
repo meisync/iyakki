@@ -254,12 +254,20 @@ pub struct RunRow {
     /// F-SDK-8902: the person's own folder for this conversation (empty: none) and their tags. Kept by the core's run store (`RunApi::set_labels`).
     pub folder: String,
     pub tags: Vec<String>,
+    /// D-CHAT-PICK-1: where the chat was started: empty or `chat` for the Chat app, `ide:<workspace>` for the AI IDE. The Chat app lists its own only
+    /// (and the AI IDE's on the person's word); nothing is deleted or hidden from the AI IDE.
+    pub origin: String,
 }
 
 impl RunRow {
+    /// D-CHAT-PICK-1: the chat was started by the AI IDE (a workspace chat or an agent run).
+    pub fn is_ide(&self) -> bool {
+        self.origin.starts_with("ide:")
+    }
+
     /// A row with only what the older ports knew (no age, no count).
     pub fn plain(id: &str, status: &str, prompt: &str) -> RunRow {
-        RunRow { id: id.into(), status: status.into(), prompt: prompt.into(), started: 0, calls: 0, folder: String::new(), tags: Vec::new() }
+        RunRow { id: id.into(), status: status.into(), prompt: prompt.into(), started: 0, calls: 0, folder: String::new(), tags: Vec::new(), origin: String::new() }
     }
 
     /// F-SDK-8902: the words of the person's labels for a line (`[Work] #build #urgent`), empty when the conversation has none.
@@ -504,7 +512,14 @@ impl MemChatDesk {
 
     /// Add an earlier conversation with its start (seconds since 1970) and its number of tool calls.
     pub fn add_run_at(&self, id: &str, status: &str, prompt: &str, started: u64, calls: usize, lines: &[&str]) {
-        self.0.borrow_mut().runs.push((RunRow { id: id.into(), status: status.into(), prompt: prompt.into(), started, calls, folder: String::new(), tags: Vec::new() }, lines.iter().map(|l| l.to_string()).collect()));
+        self.0.borrow_mut().runs.push((RunRow { id: id.into(), status: status.into(), prompt: prompt.into(), started, calls, folder: String::new(), tags: Vec::new(), origin: String::new() }, lines.iter().map(|l| l.to_string()).collect()));
+    }
+
+    /// D-CHAT-PICK-1: add an earlier conversation that was started somewhere else (`origin` is `chat` or `ide:<workspace>`).
+    pub fn add_run_from(&self, id: &str, status: &str, prompt: &str, origin: &str) {
+        let mut r = RunRow::plain(id, status, prompt);
+        r.origin = origin.into();
+        self.0.borrow_mut().runs.push((r, vec![format!("you: {prompt}")]));
     }
 
     /// F-SDK-8902: give an earlier conversation a folder and tags (as the core's run store would have kept them).

@@ -15,6 +15,10 @@ use std::collections::VecDeque;
 pub const WINDOW: usize = 2;
 const MIN_SAMPLE: usize = 3000;
 const UP_AFTER_MS: u64 = 4000;
+/// Coming back from the halved picture (`Level::VeryLow`, scale 2) to a full-size level makes the machine send the whole picture again (every tile
+/// of the new size), which a link that has just been judged very slow takes seconds to carry: a bounce between the two sizes is the picture
+/// "reloading" over and over. So the climb out of the halved picture waits three times as long as the others (KI-5480).
+const UP_FROM_HALVED_MS: u64 = 3 * UP_AFTER_MS;
 /// A message not acknowledged for this long means the link is stalling: go down a level.
 const STALL_MS: u64 = 2000;
 
@@ -229,7 +233,7 @@ impl Controller {
             // better link: one step up after it has been better for a while
             match self.better_since {
                 None => self.better_since = Some(now),
-                Some(s) if now.saturating_sub(s) >= UP_AFTER_MS => {
+                Some(s) if now.saturating_sub(s) >= if self.auto_level.scale() > 1 { UP_FROM_HALVED_MS } else { UP_AFTER_MS } => {
                     self.auto_level = self.auto_level.higher();
                     self.better_since = None;
                 }
@@ -369,6 +373,45 @@ mod tests {
         }
         assert!(seen.len() >= 3, "climbs one step at a time: {seen:?}");
         assert!(seen.windows(2).all(|w| w[1] < w[0]), "{seen:?}");
+    }
+
+    #[test]
+    fn the_climb_out_of_the_halved_picture_waits_longer_than_the_other_steps() {
+        let size = |l: Level| [60_000, 30_000, 12_000, 4_000][l as usize];
+        let mut c = Controller::new(0);
+        let mut slow = Link { rate: 40_000.0, delay: 100, free_at: 0 };
+        run(&mut slow, &mut c, 10, size);
+        assert_eq!(c.level(), Level::VeryLow);
+        let mut fast = Link { rate: 20_000_000.0, delay: 5, free_at: 0 };
+        let mut acks: Vec<(u64, u32)> = Vec::new();
+        let mut left_at = None;
+        for now in 10_000u64..40_000 {
+            acks.retain(|&(t, s)| {
+                if t <= now {
+                    c.on_ack(s, now);
+                    false
+                } else {
+                    true
+                }
+            });
+            if now % 50 == 0 {
+                c.tick(now);
+            }
+            if now % 1000 == 0 {
+                c.on_rtt(10.0);
+            }
+            if c.can_send(now) {
+                let b = size(c.level());
+                acks.push((fast.ack_time(now, b), (now + 1) as u32));
+                c.on_send((now + 1) as u32, b, now);
+            }
+            if left_at.is_none() && c.level() != Level::VeryLow {
+                left_at = Some(now - 10_000);
+            }
+        }
+        let t = left_at.expect("it climbs out within 30 s");
+        assert!(t >= UP_FROM_HALVED_MS - 500, "left the halved picture after only {t} ms of a good link");
+        assert!(t < 30_000, "and still within 30 s: {t} ms");
     }
 
     #[test]

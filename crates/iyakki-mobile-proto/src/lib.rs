@@ -18,3 +18,4 @@ pub mod qrparts;
 pub mod radio;
 pub mod route;
 pub mod vpnconf;
+pub mod vpnuse;

@@ -53,9 +53,13 @@ pub struct JobSpec {
     /// The planner's commit the work is about (a reference, not the source).
     #[serde(default)]
     pub source: String,
+    /// The SHA-256 (64 lowercase hex digits) of the Git bundle of that commit, written by the master. The worker fetches the bundle, refuses it when its digest
+    /// differs and unpacks it into the job's `/src` (D-FLEET-5). Empty: the job brings its own source.
+    #[serde(default)]
+    pub source_sha256: String,
 }
 
-fn image_ok(s: &str) -> bool {
+pub(crate) fn image_ok(s: &str) -> bool {
     let first = s.chars().next().is_some_and(|c| c.is_ascii_alphanumeric());
     !s.is_empty() && s.len() <= 200 && first && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '-' | ':' | '@'))
 }
@@ -93,6 +97,9 @@ impl JobSpec {
         }
         if self.source.len() > 64 || !self.source.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '-' | ':')) {
             return Err("source: a commit or branch name, plain characters only".into());
+        }
+        if !self.source_sha256.is_empty() && (self.source_sha256.len() != 64 || !self.source_sha256.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))) {
+            return Err("source_sha256: 64 lowercase hex digits (the digest of the source bundle)".into());
         }
         Ok(())
     }
@@ -197,13 +204,29 @@ pub fn judge(spec: &JobSpec, q: &Quota, active: usize, accept: Accept, _trusted:
     Verdict::Card
 }
 
+/// Where an init container fetches the job's source bundle from, and the image it runs (D-FLEET-5).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceFetch {
+    /// An image with `sh`, `wget`, `sha256sum` and `git`; set by the person who runs the worker, never invented here.
+    pub image: String,
+    /// The one-shot address of the bundle (carries the job's own token).
+    pub url: String,
+}
+
 /// The Job a worker creates in its own developer namespace.
 pub fn manifest(spec: &JobSpec, namespace: &str, from: &str) -> Value {
+    manifest_with_source(spec, namespace, from, None)
+}
+
+/// The same Job; with `fetch` (and a digest in the spec) an init container fetches the bundle, checks its digest and clones it into an `emptyDir` at `/src`
+/// that the job container mounts and starts in. No host path is mounted and nothing outlives the pod.
+pub fn manifest_with_source(spec: &JobSpec, namespace: &str, from: &str, fetch: Option<&SourceFetch>) -> Value {
     let mut limits = json!({"cpu": format!("{}m", spec.cpu_m), "memory": format!("{}Mi", spec.mem_mb)});
     if spec.gpu {
         limits["nvidia.com/gpu"] = json!(1);
     }
-    json!({
+    let hard = json!({"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}});
+    let mut m = json!({
         "apiVersion": "batch/v1",
         "kind": "Job",
         "metadata": {"name": format!("fleet-{}", &spec.id[..12]), "namespace": namespace, "labels": {"iyakki.fleet/job": spec.id[..12].to_string()}, "annotations": {"iyakki.fleet/from": from, "iyakki.fleet/kind": spec.kind}},
@@ -219,11 +242,25 @@ pub fn manifest(spec: &JobSpec, namespace: &str, from: &str) -> Value {
                     "image": spec.image,
                     "command": spec.command,
                     "resources": {"requests": limits.clone(), "limits": limits},
-                    "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}},
+                    "securityContext": hard.clone(),
                 }],
             }},
         },
-    })
+    });
+    if let (Some(f), false) = (fetch, spec.source_sha256.is_empty()) {
+        let pod = &mut m["spec"]["template"]["spec"];
+        pod["volumes"] = json!([{"name": "src", "emptyDir": {}}]);
+        pod["initContainers"] = json!([{
+            "name": "fetch-source",
+            "image": f.image,
+            "command": crate::fleet_job_source::fetch_args(&f.url, &spec.source_sha256),
+            "volumeMounts": [{"name": "src", "mountPath": "/src"}],
+            "securityContext": hard,
+        }]);
+        pod["containers"][0]["volumeMounts"] = json!([{"name": "src", "mountPath": "/src"}]);
+        pod["containers"][0]["workingDir"] = json!("/src");
+    }
+    m
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

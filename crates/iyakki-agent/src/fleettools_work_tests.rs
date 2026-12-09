@@ -85,7 +85,7 @@ fn every_state_change_is_a_tool_that_asks_and_the_status_is_a_free_read() {
     let defs = s.tools.defs();
     let risk = |n: &str| defs.iter().find(|d| d.spec.name == n).map(|d| d.risk).unwrap_or_else(|| panic!("{n} is not a tool"));
     assert_eq!(risk(WORK_STATUS), Risk::Safe);
-    for n in [WORK_ASSIGN, WORK_CANCEL, WORK_CARD, WORK_ROLE, WORK_SUGGEST, WORK_POLICY] {
+    for n in [WORK_ASSIGN, WORK_CANCEL, WORK_PAUSE, WORK_RESUME, WORK_CARD, WORK_ROLE, WORK_SUGGEST, WORK_POLICY] {
         assert_eq!(risk(n), Risk::Ask, "{n}");
     }
 }
@@ -506,6 +506,25 @@ fn the_quiet_hours_schedule_is_set_through_the_core_checked_before_asking_shown_
 }
 
 #[test]
+fn the_settings_page_sets_both_quiet_windows_through_one_call_that_asks_and_blanks_change_nothing() {
+    let (_a, b) = paired("schedpage");
+    b.fake.fleet_fake().refuse(true);
+    assert!(b.api.set_quiet_hours("mon-fri 22:00-06:30", "pause", "").unwrap_err().contains("refused"), "a change asks");
+    b.fake.fleet_fake().refuse(false);
+    assert!(b.api.hub.work_schedule_words().unwrap().contains("No schedule for the master"));
+    assert!(b.api.set_quiet_hours("mon-nope 22:00-06:30", "pause", "").unwrap_err().contains("range of days"), "a window that cannot be read is said before anybody is asked");
+    assert!(b.api.set_quiet_hours("22:00-06:30", "sometimes", "").unwrap_err().contains("finish or pause"));
+    let set = b.api.set_quiet_hours("mon-fri 22:00-06:30", "pause", "01:00-05:00").unwrap();
+    assert!(set.contains("mon-fri 22:00-06:30") && set.contains("paused") && set.contains("01:00-05:00"), "{set}");
+    // a blank leaves that window as it is, `off` removes it
+    let keep = b.api.set_quiet_hours("", "", "off").unwrap();
+    assert!(keep.contains("mon-fri 22:00-06:30") && keep.contains("no quiet hours of its own"), "{keep}");
+    assert!(b.api.set_quiet_hours("", "", "").unwrap_err().contains("Give a window"));
+    // the page reads the words from the status
+    assert!(b.api.view().unwrap().quiet.contains("mon-fri 22:00-06:30"));
+}
+
+#[test]
 fn drain_on_is_free_state_is_read_and_drain_off_asks() {
     let (a, _b) = paired("draintool");
     a.fake.fleet_fake().refuse(true);
@@ -598,4 +617,121 @@ mod namespace {
         assert!(!s.api.cluster_appeared(), "once");
         assert!(s.api.hub.job_runner_installed());
     }
+}
+
+
+// ---------------------------------------------------------------------------------------------- F-FLEET-18 and 40: the work on the Settings page
+
+#[test]
+fn an_item_in_words_names_its_state_its_host_its_progress_and_the_layers_that_built_it() {
+    use iyakki_work_model::{ItemState, WorkId, WorkStatus};
+    let mut s = WorkStatus { id: WorkId::new("w-1"), state: ItemState::Succeeded, reason: Default::default(), host: None, fence: None, attempts: 1, lost: 0, pct: 100, last_text: "done".into(), cost_cents: 0, tokens: 0, seq: 1, result: None, built_under: vec![], card: None, paused: false };
+    assert_eq!(crate::fleet_hub::item_words(&s, "alpha"), "succeeded on alpha, 100%. done");
+    s.built_under = vec!["core=0.1.0-alpha.15".into(), "apps=0.1.0-alpha.14".into()];
+    let w = crate::fleet_hub::item_words(&s, "alpha");
+    assert!(w.contains("built under core=0.1.0-alpha.15, apps=0.1.0-alpha.14"), "{w}");
+    s.state = ItemState::NeedsApproval;
+    assert!(crate::fleet_hub::item_words(&s, "alpha").starts_with("waits for the person on alpha"));
+}
+
+#[test]
+fn the_page_view_lists_the_work_the_members_and_what_they_can_take_and_the_job_card_that_waits_here() {
+    use crate::fleet_job::{Caps as JobCaps, JobRunner, JobSpec, Quota, RunState};
+    struct R;
+    impl JobRunner for R {
+        fn caps(&self) -> JobCaps {
+            JobCaps { cpu_free_m: 4000, mem_free_mb: 8000, gpu: false, images: vec![] }
+        }
+        fn start(&self, _: &JobSpec, _: &str) -> Result<String, String> {
+            Ok("pod".into())
+        }
+        fn poll(&self, _: &str) -> RunState {
+            RunState::Running
+        }
+        fn log(&self, _: &str) -> String {
+            String::new()
+        }
+        fn stop(&self, _: &str) {}
+    }
+    let (a, b) = paired_old("pageview");
+    a.api.hub.set_work_job_runner(Arc::new(R), Quota::default());
+    call(&a, WORK_ROLE, json!({"action": "host_on", "master": "bravo", "slots": 2})).unwrap();
+    a.api.hub.work_host_tick().unwrap();
+    assert!(b.api.view().unwrap().work.items.is_empty() && a.api.view().unwrap().work.cards.is_empty(), "nothing yet");
+    let said = call(&b, ASSIGN, json!({"to": "alpha", "title": "Quick tests", "job": {"kind": "test", "image": "rust:1.99", "command": ["cargo", "test"], "cpu": 2, "memory_mb": 2048, "timeout_s": 600}})).unwrap();
+    let id = id_in(&said);
+    b.api.hub.settle();
+    a.api.hub.settle();
+    // the master's page: the item with its state in words, and the hosts with what they said they can take
+    let m = b.api.view().unwrap().work;
+    let item = m.items.iter().find(|i| i.id == id).expect("the item is listed");
+    assert!(item.title == "Quick tests" && item.kind == "job" && item.words.contains("alpha"), "{item:?}");
+    let host = m.hosts.iter().find(|h| h.name == "alpha").expect("the host is listed");
+    assert!(host.words.contains("slots") || host.words.contains("job-runner"), "{host:?}");
+    // the worker's page: the card that waits for its person, with what will run
+    let w = a.api.view().unwrap().work;
+    let card = w.cards.iter().find(|c| c.id == id).expect("the card waits here");
+    assert!(card.summary.contains("rust:1.99"), "{card:?}");
+    // the page answers it through the same call as the chat tool
+    let out = a.api.work_card(&json!({"id": id, "approve": false})).unwrap();
+    assert!(out.contains("refused"), "{out}");
+    assert!(a.api.view().unwrap().work.cards.is_empty(), "answered, so it no longer waits");
+}
+
+// F-FLEET-47: the setting of source delivery by chat, and the job that carries its source
+#[test]
+fn the_source_setting_is_read_free_and_set_or_cleared_only_after_the_person_says_yes_and_a_bad_value_is_refused_in_words() {
+    use iyakki_shared::toolpolicy::hard_ask;
+    let s = side("srcset");
+    assert!(is_work_tool(WORK_SOURCE));
+    assert!(s.tools.defs().iter().any(|x| x.spec.name == WORK_SOURCE && x.risk == Risk::Safe), "the tool is listed; the change asks inside");
+    assert!(hard_ask(WORK_SOURCE, &json!({"action": "set"})).is_some() && hard_ask(WORK_SOURCE, &json!({"action": "clear"})).is_some());
+    assert!(hard_ask(WORK_SOURCE, &json!({"action": "status"})).is_none());
+    assert!(call(&s, WORK_SOURCE, json!({"action": "status"})).unwrap().contains("Not set"), "nothing is chosen for the person");
+    assert!(call(&s, WORK_SOURCE, json!({"action": "set", "image": "alpine/git:2.45"})).unwrap_err().contains("needs an image and an address"));
+    s.fake.fleet_fake().refuse(true);
+    assert!(call(&s, WORK_SOURCE, json!({"action": "set", "image": "alpine/git:2.45", "address": "10.0.0.5"})).unwrap_err().contains("refused"));
+    assert!(s.api.hub.work_source_net().is_err(), "no yes, no setting");
+    s.fake.fleet_fake().refuse(false);
+    assert!(call(&s, WORK_SOURCE, json!({"action": "set", "image": "-x", "address": "10.0.0.5"})).unwrap_err().contains("image"));
+    call(&s, WORK_SOURCE, json!({"action": "set", "image": "alpine/git:2.45", "address": "10.0.0.5"})).unwrap();
+    let said = call(&s, WORK_SOURCE, json!({"action": "status"})).unwrap();
+    assert!(said.contains("alpine/git:2.45") && said.contains("10.0.0.5"), "{said}");
+    call(&s, WORK_SOURCE, json!({"action": "clear"})).unwrap();
+    assert!(call(&s, WORK_SOURCE, json!({"action": "status"})).unwrap().contains("Not set"));
+    assert!(call(&s, WORK_SOURCE, json!({"action": "nonsense"})).is_err());
+}
+
+#[test]
+fn a_job_that_asks_to_send_its_source_needs_an_open_project_and_a_commit_the_project_has_and_is_refused_in_words_otherwise() {
+    let (_a, b) = paired("srcsend");
+    let job = |commit: &str| json!({"title": "t", "job": {"kind": "test", "image": "rust:1.99", "command": ["cargo", "test"], "source": commit, "send_source": true}});
+    // no project is open on the master
+    let e = call(&b, ASSIGN, job(&"a".repeat(40))).unwrap_err();
+    assert!(e.contains("open in the IDE"), "{e}");
+}
+
+
+/// F-DEV-21 (the chat half of pause and resume): both ask the core first, a refusal changes nothing, a yes holds the item back and lets it go again.
+#[test]
+fn pause_and_resume_ask_then_hold_an_item_back_and_let_it_go_and_an_unknown_item_is_said() {
+    let (a, b) = paired("psr");
+    let id = id_in(&call(&b, WORK_ASSIGN, json!({"title": "t", "goal": "g"})).unwrap());
+    b.fake.fleet_fake().refuse(true);
+    assert!(call(&b, WORK_PAUSE, json!({"id": id})).unwrap_err().contains("refused"));
+    b.fake.fleet_fake().refuse(false);
+    assert!(!b.api.hub.work_status(&id).unwrap().paused, "a refusal held nothing");
+    call(&b, WORK_PAUSE, json!({"id": id})).unwrap();
+    assert!(b.api.hub.work_status(&id).unwrap().paused);
+    assert!(b.fake.fleet_fake().calls().join(" ").contains("hold back the fleet work"), "the card names what it does");
+    b.fake.fleet_fake().refuse(true);
+    assert!(call(&b, WORK_RESUME, json!({"id": id})).unwrap_err().contains("refused"));
+    assert!(b.api.hub.work_status(&id).unwrap().paused, "still held");
+    b.fake.fleet_fake().refuse(false);
+    call(&b, WORK_RESUME, json!({"id": id})).unwrap();
+    assert!(!b.api.hub.work_status(&id).unwrap().paused);
+    let e = call(&b, WORK_PAUSE, json!({"id": "w-nope"})).unwrap_err();
+    assert!(!e.is_empty() && !e.contains("refused"), "{e}");
+    assert!(b.lines.lock().unwrap().iter().any(|l| l.contains("work.pause")), "{:?}", b.lines.lock().unwrap());
+    let _ = a;
 }

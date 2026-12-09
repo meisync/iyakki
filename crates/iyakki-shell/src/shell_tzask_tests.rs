@@ -57,3 +57,27 @@ fn detect_automatically_switches_the_opt_in_on_only_when_pressed() {
     let t = time_of(&sh);
     assert!(t.zone_asked && t.zone_auto);
 }
+
+// ---- KI-5250: the card must not cover the controls at the bottom of an app (its approval bar, the Full button); test first 2026-12-07 ----
+
+#[test]
+fn the_card_sits_under_the_top_bar_and_never_in_the_bottom_band_where_an_apps_controls_are() {
+    for (w, h) in [(1280u32, 720u32), (800, 480), (360, 740)] {
+        let (mut sh, _g) = signed_admin(&format!("tzask-place-{w}"));
+        let mut g = Gfx::new(w, h);
+        sh.tzask.open = true;
+        sh.render(&mut g);
+        let bar = crate::loginbar::bar_h(1.0);
+        let band = 96.0; // an approval bar, a Full button and the like live in the bottom 96 px of an app
+        let mut seen = 0;
+        for name in ["Detect automatically", "Use UTC", "Choose in Settings", "Not now"] {
+            let hit = sh.hits().iter().find(|x| x.label == name).unwrap_or_else(|| panic!("{w}x{h}: {name} is a button"));
+            let r = hit.rect;
+            assert!(r.y >= bar, "{w}x{h}: {name} starts under the top bar ({} vs {bar})", r.y);
+            assert!(r.y + r.h <= h as f32 - band, "{w}x{h}: {name} ends above the bottom band ({} vs {})", r.y + r.h, h as f32 - band);
+            assert!(r.x >= 0.0 && r.x + r.w <= w as f32, "{w}x{h}: {name} is on the screen");
+            seen += 1;
+        }
+        assert_eq!(seen, 4);
+    }
+}

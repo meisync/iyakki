@@ -116,6 +116,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 140 button Behind%20the%20dialog
 rrect 8 296.65 344 146.7 10 0c0e13ff
+outline 8 296.65 344 146.7 10 1 3a3f4eff
 text 20 308.65 20 eaedf4ff bold Restart%20this%20machine%20now%3F
 clip 20 341.65 320 56.699997
 text 20 341.65 14 acb2c2ff regular A%20firmware%20install%20finishes%20after%20a

@@ -257,7 +257,7 @@ impl IdeApp {
         hidden.push(("Clone repositories…".to_string(), 19, CYAN));
         hidden.push(("Connect Git / Gitea…".to_string(), 21, CYAN));
         if self.handsoff_menu {
-            hidden.push(("Hands-off…".to_string(), 23, CYAN));
+            hidden.push(("Strategy…".to_string(), 23, CYAN));
         }
         if !w.cfg.repos.is_empty() {
             hidden.push(("Repositories…".to_string(), 20, CYAN));
@@ -453,7 +453,9 @@ impl IdeApp {
             g.hit(rect, Event::Tab(T_RAIL + i), &wsmeta.name);
             if hot {
                 let act = self.ws.iter().find(|w| w.meta.id == wsmeta.id).map(|w| activity_text(w.activity())).unwrap_or("not open");
-                let tip = format!("{} · {}{}", wsmeta.name, act, if wsmeta.pinned { " · pinned" } else { "" });
+                // D-IDE-STRATEGY-1: the workspace list shows each open workspace's strategy
+                let strat = self.ws.iter().find(|w| w.meta.id == wsmeta.id).map(|w| format!(" · {}", w.chat.strategy().label())).unwrap_or_default();
+                let tip = format!("{} · {}{}{}", wsmeta.name, act, strat, if wsmeta.pinned { " · pinned" } else { "" });
                 chrome::tooltip(g, R::new(r.x + r.w + 2.0 * s, rect.y, 0.0, rect.h), s, &tip, R::new(r.x, r.y, g.width() as f32 - r.x, r.h));
             }
             y += d + gap;
@@ -498,7 +500,7 @@ impl IdeApp {
         let w = &mut self.ws[ai];
         let focused = w.focus == Pane::Main;
         // F-IDE-108: what the Board tab adds under the board (read only, from the core's ledger)
-        let other_runs = if w.main_tab == MainTab::Board && w.board_sdk.is_none() { w.board_runs(port, tick) } else { (String::new(), vec![]) };
+        let other_runs = if w.main_tab == MainTab::Board { w.board_runs(port, tick) } else { (String::new(), vec![]) };
         pane_frame(g, r, s, focused, accent);
         // the tab strip: Editor | Board | Browser | K8s, flat text with an underline under the open one
         let mut x = r.x + 4.0 * s;
@@ -546,25 +548,24 @@ impl IdeApp {
             }
             MainTab::Board => {
                 let area = R::new(content.x + 4.0 * s, content.y + 2.0 * s, content.w - 8.0 * s, content.h - 4.0 * s);
+                // F-IDE-108: the runs of the person's other workspaces under the board (the usual one and the SDK one), read only (nothing when there are none)
+                let (head, rows) = other_runs;
+                let line_h = 16.0 * s;
+                let strip = if rows.is_empty() { 0.0 } else { (rows.len() as f32 + 1.0) * line_h + 6.0 * s };
+                let board_area = R::new(area.x, area.y, area.w, (area.h - strip).max(0.0));
                 match w.board_sdk.as_mut() {
                     // the person chose the board written on the UI SDK for this tab: it is drawn in the tab's area (F-SDK-3100)
                     Some(b) => {
                         b.focused = focused && no_dialog;
-                        port.preview_render(b, g, area, s, tick)
+                        port.preview_render(b, g, board_area, s, tick)
                     }
-                    None => {
-                        // F-IDE-108: the runs of the person's other workspaces under the board, read only (nothing when there are none)
-                        let (head, rows) = other_runs;
-                        let line_h = 16.0 * s;
-                        let strip = if rows.is_empty() { 0.0 } else { (rows.len() as f32 + 1.0) * line_h + 6.0 * s };
-                        w.board.draw(g, R::new(area.x, area.y, area.w, (area.h - strip).max(0.0)), s, focused && no_dialog, accent, tick);
-                        if strip > 0.0 && area.h > strip {
-                            let top = area.y + area.h - strip;
-                            g.text(area.x + 4.0 * s, top + 3.0 * s, 12.0 * s, MUTED, &head, Face::Sans);
-                            for (i, l) in rows.iter().enumerate() {
-                                g.text(area.x + 12.0 * s, top + 3.0 * s + (i as f32 + 1.0) * line_h, 12.0 * s, MUTED, l, Face::Sans);
-                            }
-                        }
+                    None => w.board.draw(g, board_area, s, focused && no_dialog, accent, tick),
+                }
+                if strip > 0.0 && area.h > strip {
+                    let top = area.y + area.h - strip;
+                    g.text(area.x + 4.0 * s, top + 3.0 * s, 12.0 * s, MUTED, &head, Face::Sans);
+                    for (i, l) in rows.iter().enumerate() {
+                        g.text(area.x + 12.0 * s, top + 3.0 * s + (i as f32 + 1.0) * line_h, 12.0 * s, MUTED, l, Face::Sans);
                     }
                 }
             }

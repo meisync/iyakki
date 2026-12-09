@@ -21,6 +21,7 @@ in-process = ["dep:iyakki-shell", "dep:iyakki-compose", "dep:iyakki-core", "dep:
 iyakki-ui-client = { path = "../iyakki-ui-client" }
 iyakki-ui-rpc = { path = "../iyakki-ui-rpc" }
 serde_json = "1"
+log.workspace = true
 iyakki-shell = { path = "../iyakki-shell", optional = true }
 iyakki-apps = { path = "../iyakki-apps", optional = true }
 iyakki-core-api = { workspace = true, optional = true }

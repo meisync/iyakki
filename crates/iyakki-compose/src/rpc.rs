@@ -18,14 +18,51 @@ pub fn served_core(services: Arc<iyakki_agent::services::Services>, users: iyakk
     Arc::new(iyakki_agent::corehandle::AgentCore::new(services).with_policies(Arc::new(iyakki_chatrun::apps::StorePolicies(users))))
 }
 
+/// [`served_core`] with the audit log: the post-quantum switch (F-PQ-03) asks the accounts who is an administrator, writes its lines to the log, and every
+/// accepted connection of the program becomes one `tls.group` line (F-PQ-04). The program uses this one; `served_core` stays for tests without a log.
+pub fn served_core_audited(services: Arc<iyakki_agent::services::Services>, users: iyakki_agent_api::UsersRef, audit: Arc<dyn iyakki_core_api::AuditSink>) -> Arc<dyn iyakki_core_api::Core> {
+    use iyakki_core_api::PolicySource;
+    let policies = Arc::new(iyakki_chatrun::apps::StorePolicies(users));
+    let for_pq = policies.clone();
+    let policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync> = Arc::new(move |u: &str| for_pq.policy_of(u));
+    Arc::new(iyakki_agent::corehandle::AgentCore::new(services).with_policies(policies).with_pq(policy_of, audit))
+}
+
 /// The machine handle the UI program's Settings calls run over: the raw handle behind the broker, as the caller `settings` (a built-in app) for
 /// the person `iyakki-ui`, so the broker's table and its access log decide every change exactly as they do for the Settings app in the core's own
 /// screen (D-SPLIT-03-ENV). `data` holds the broker's approvals and log.
 pub fn ui_os(raw: Arc<dyn iyakki_core_api::Os>, data: &std::path::Path) -> Arc<dyn iyakki_core_api::Os> {
+    ui_os_with_card(raw, data, None)
+}
+
+/// [`ui_os`] with the card a press at the screen answers (KI-5958): the hard asks of the fleet pages are made here, at the core. Without a card
+/// every hard ask is refused with `no_card`.
+pub fn ui_os_with_card(raw: Arc<dyn iyakki_core_api::Os>, data: &std::path::Path, card: Option<Arc<iyakki_core_api::guarded::GestureCard>>) -> Arc<dyn iyakki_core_api::Os> {
     use iyakki_core_api::broker::{Caller, CallerKind};
-    let (broker, _log) = iyakki_shared::accessbroker::local(data, None);
+    let card: Option<Arc<dyn iyakki_core_api::broker::CardAsk>> = card.map(|c| c as Arc<dyn iyakki_core_api::broker::CardAsk>);
+    let (broker, _log) = iyakki_shared::accessbroker::local(data, card);
     let caller = Caller { app: "settings".into(), kind: CallerKind::Builtin, person: "iyakki-ui".into(), device: "this".into() };
     Arc::new(iyakki_core_api::guarded::GuardedOs::new(raw, broker, caller))
+}
+
+/// The card a press at the machine's own screen answers at the core (KI-5958): a person's own press answers it; a key or tap a paired computer
+/// sent only at the trust level the core reads for its name in the developer-mode list (D-DEV-TRUST-1), one audit line per answer (names only).
+pub fn press_card(audit: Arc<dyn iyakki_agent_api::AuditApi>, data: &std::path::Path) -> Arc<iyakki_core_api::guarded::GestureCard> {
+    struct Lookup {
+        audit: Arc<dyn iyakki_agent_api::AuditApi>,
+        data: std::path::PathBuf,
+    }
+    impl iyakki_core_api::devtrust::TrustedDevLookup for Lookup {
+        fn level(&self, computer: &str) -> iyakki_core_api::devtrust::DevLevel {
+            iyakki_shared::devmode_types::trusted::level_of(&iyakki_agent::devmode::DevMode::open(&self.data).trusted_list(), computer)
+        }
+        fn note(&self, computer: &str, level: iyakki_core_api::devtrust::DevLevel, card: &str, app: &str) {
+            self.audit.record("iyakki-ui", "devmode.card", &format!("{card} answered yes for {app} by {} trust of {computer}", level.word()));
+        }
+    }
+    let card = Arc::new(iyakki_core_api::guarded::GestureCard::new(std::time::Duration::from_secs(1)));
+    card.set_trust(Arc::new(Lookup { audit, data: data.to_path_buf() }));
+    card
 }
 
 /// What the core serves as roots.
@@ -58,6 +95,8 @@ pub struct RpcRoots {
     audio: Option<iyakki_ui_rpc::AudioOf>,
     /// The one speaker and one microphone of the machine: shared by every connection this core serves (a new `RpcRoots` clone keeps the same gate).
     audio_gate: Arc<iyakki_ui_rpc::AudioGate>,
+    /// The card a press at the screen answers at the core (KI-5958).
+    press_card: Option<Arc<iyakki_core_api::guarded::GestureCard>>,
 }
 
 impl RpcRoots {
@@ -88,6 +127,12 @@ impl RpcRoots {
     /// still decides what the UI program may change. Without it those calls answer "not served over the UI socket".
     pub fn with_env(mut self, os: Arc<dyn iyakki_core_api::Os>, users: iyakki_agent_api::UsersRef) -> RpcRoots {
         self.env = Some(iyakki_ui_rpc::CoreEnv::new(os, users));
+        self
+    }
+
+    /// The card a press at the machine's own screen answers for the fleet pages' calls (KI-5958); the same card the core's `ui_os_with_card` handle asks.
+    pub fn with_press_card(mut self, c: Arc<iyakki_core_api::guarded::GestureCard>) -> RpcRoots {
+        self.press_card = Some(c);
         self
     }
 
@@ -480,6 +525,9 @@ impl RpcRoots {
                     core.as_ref().is_some_and(|c| c.session_resume().who().as_deref() == Some(who))
                 }));
             }
+        }
+        if let Some(c) = &self.press_card {
+            h = h.with_press_card(c.clone());
         }
         if let Some(a) = &self.audit {
             h = h.with_root(Obj::AuditApi(a.clone()));

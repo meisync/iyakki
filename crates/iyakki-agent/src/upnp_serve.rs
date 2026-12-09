@@ -24,6 +24,9 @@ const MAX_CONNECTIONS: usize = 16;
 const MAX_BODY: usize = 16 * 1024;
 const MAX_ITEMS: usize = 5000;
 const MAX_DEPTH: usize = 8;
+/// How long a player that only fetches counts as connected after its last request.
+const SEEN_FOR_SECS: i64 = 300;
+const MAX_SEEN: usize = 64;
 const REFRESH: Duration = Duration::from_secs(30);
 const SERVER: &str = "Linux/1.0 UPnP/1.0 IYAKKI/1";
 
@@ -255,6 +258,8 @@ struct Shared {
     told: Mutex<u32>,
     /// Messages being sent at the moment (few, so a slow player cannot pile up threads).
     sending: AtomicUsize,
+    /// Players that fetched something (address, when last): a player that never subscribes is still connected for a while (F-SDK-9966).
+    seen: Mutex<Vec<(IpAddr, i64)>>,
 }
 
 impl Shared {
@@ -268,6 +273,15 @@ impl Shared {
             *g = (Instant::now(), Arc::new(fresh), g.2);
         }
         (g.1.clone(), g.2)
+    }
+
+    fn note_seen(&self, ip: IpAddr) {
+        let (now, mut g) = (now_secs(), self.seen.lock().unwrap_or_else(|e| e.into_inner()));
+        g.retain(|(a, t)| *a != ip && now.saturating_sub(*t) <= SEEN_FOR_SECS);
+        if g.len() >= MAX_SEEN {
+            g.remove(0);
+        }
+        g.push((ip, now));
     }
 
     /// Send messages to subscribers on a thread of their own, a few at a time at most.
@@ -353,6 +367,11 @@ impl Running {
     pub fn subscribers(&self) -> usize {
         self.shared.subs.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
+    /// The addresses that asked for a page or a file in the last five minutes, each once (a player need not subscribe to changes to be connected).
+    pub fn recent_peers(&self) -> Vec<IpAddr> {
+        let now = now_secs();
+        self.shared.seen.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|(_, t)| now.saturating_sub(*t) <= SEEN_FOR_SECS).map(|(ip, _)| *ip).collect()
+    }
     /// The players subscribed to changes now (address, what they follow, seconds left).
     pub fn subscription_list(&self) -> Vec<crate::upnp_events::SubInfo> {
         self.shared.subs.lock().unwrap_or_else(|e| e.into_inner()).listing(now_secs())
@@ -389,7 +408,7 @@ pub fn start(cfg: ServeCfg) -> Result<Running, String> {
     udp.set_read_timeout(Some(Duration::from_millis(100))).map_err(|e| e.to_string())?;
     let ssdp = udp.local_addr().map_err(|e| e.to_string())?;
     let lib = scan(&cfg.folders, &cfg.deny);
-    let shared = Arc::new(Shared { id: Identity { friendly_name: cfg.name.clone(), uuid: cfg.uuid.clone() }, cfg, stop: AtomicBool::new(false), lib: Mutex::new((Instant::now(), Arc::new(lib), 1)), open: AtomicUsize::new(0), http_port: http.port(), subs: Mutex::new(Subscriptions::new()), told: Mutex::new(1), sending: AtomicUsize::new(0) });
+    let shared = Arc::new(Shared { id: Identity { friendly_name: cfg.name.clone(), uuid: cfg.uuid.clone() }, cfg, stop: AtomicBool::new(false), lib: Mutex::new((Instant::now(), Arc::new(lib), 1)), open: AtomicUsize::new(0), http_port: http.port(), subs: Mutex::new(Subscriptions::new()), told: Mutex::new(1), sending: AtomicUsize::new(0), seen: Mutex::new(Vec::new()) });
     (shared.cfg.audit)("media_server.start", &format!("http={http} items={}", shared.library().0.items.len()));
     let (s1, s2) = (shared.clone(), shared.clone());
     let t1 = std::thread::Builder::new().name("iyakki-upnp-http".into()).spawn(move || http_loop(listener, s1)).map_err(|e| e.to_string())?;
@@ -458,6 +477,7 @@ fn http_loop(listener: TcpListener, sh: Arc<Shared>) {
                 if !sh.allowed(peer.ip()) || sh.open.load(Ordering::Relaxed) >= MAX_CONNECTIONS {
                     continue; // dropped without a word
                 }
+                sh.note_seen(peer.ip());
                 sh.open.fetch_add(1, Ordering::SeqCst);
                 let s = sh.clone();
                 match std::thread::Builder::new().name("iyakki-upnp-conn".into()).spawn(move || {

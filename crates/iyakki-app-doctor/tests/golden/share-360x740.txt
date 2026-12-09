@@ -64,6 +64,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 2000 button Behind%20the%20dialog
 rrect 8 136.5 344 467 10 0c0e13ff
+outline 8 136.5 344 467 10 1 3a3f4eff
 text 20 148.5 20 eaedf4ff bold Share%20diagnostics
 text 20 177.5 13 acb2c2ff regular Exactly%20what%20will%20be%20saved.%20Nothing%20is%20sent
 text 20 195.05 13 acb2c2ff regular anywhere.

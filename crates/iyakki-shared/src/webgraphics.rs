@@ -55,6 +55,10 @@ pub struct Status {
     pub fallback: bool,
     pub offer: bool,
     pub read_only: Option<String>,
+    /// F-BROX-24: one line a part of the card's work (compositing, rasterisation, video decoding, WebGL and canvas): `name: on` or `name: off, why`.
+    /// Empty from a core that does not tell them (older image) and from the pure [`status_with`]-style readers.
+    #[serde(default)]
+    pub accel_parts: Vec<String>,
 }
 
 /// A sentence for the shell to show and record, queued by [`apply`].

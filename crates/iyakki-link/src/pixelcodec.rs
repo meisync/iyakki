@@ -23,6 +23,9 @@ pub const T_RAW: u8 = 1;
 pub const T_PALETTE: u8 = 2;
 pub const T_PNG: u8 = 3;
 pub const T_YC: u8 = 4;
+/// `picture.copy` (ADDITIVE): the tile's pixels are a copy of the picture the page already holds, at the source named by two more u16 (x, y). Sent only to a
+/// client that offered the capability; the others never see one.
+pub const T_COPY: u8 = 5;
 
 /// How much picture quality is traded for bytes. Chosen automatically from the measured link, or by the person.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -490,10 +493,23 @@ pub struct Canvas {
 }
 
 impl Canvas {
+    /// A picture that changes size is stretched to the new size (nearest pixel), not cleared: the same rule as the client engine's decoder.
     fn ensure(&mut self, w: usize, h: usize) {
-        if (self.w, self.h) != (w, h) {
-            *self = Canvas { w, h, rgba: vec![0; w * h * 4] };
+        if (self.w, self.h) == (w, h) {
+            return;
         }
+        let mut rgba = vec![0u8; w * h * 4];
+        if self.w > 0 && self.h > 0 && self.rgba.len() == self.w * self.h * 4 {
+            for y in 0..h {
+                let sy = (y * self.h / h).min(self.h - 1);
+                for x in 0..w {
+                    let sx = (x * self.w / w).min(self.w - 1);
+                    let (s, d) = ((sy * self.w + sx) * 4, (y * w + x) * 4);
+                    rgba[d..d + 4].copy_from_slice(&self.rgba[s..s + 4]);
+                }
+            }
+        }
+        *self = Canvas { w, h, rgba };
     }
 }
 
@@ -557,6 +573,20 @@ pub fn decode_frame(msg: &[u8], canvas: &mut Canvas) -> Result<FrameHeader, Deco
         let (w, h, ty) = (hdr[4] as usize, hdr[5] as usize, hdr[6]);
         if w == 0 || h == 0 || x + w > sw || y + h > sh {
             return Err(DecodeError::Tile("outside the picture"));
+        }
+        if ty == T_COPY {
+            let src = r.take(4)?;
+            let (sx, sy) = (u16::from_le_bytes([src[0], src[1]]) as usize, u16::from_le_bytes([src[2], src[3]]) as usize);
+            if sx + w > sw || sy + h > sh {
+                return Err(DecodeError::Tile("copy from outside the picture"));
+            }
+            // rows in the order that keeps overlapping rows whole (memmove): a source below goes top to bottom, above bottom to top
+            let rows: Vec<usize> = if sy > y { (0..h).collect() } else { (0..h).rev().collect() };
+            for row in rows {
+                let (s, d) = (((sy + row) * sw + sx) * 4, ((y + row) * sw + x) * 4);
+                canvas.rgba.copy_within(s..s + w * 4, d);
+            }
+            continue;
         }
         let rgb = decode_tile(&mut r, ty, w, h)?;
         for row in 0..h {
@@ -696,6 +726,8 @@ pub struct Streamer {
     more: bool,
     refine_due: Option<u64>,
     seq: u32,
+    /// The client offered `picture.copy`: scrolled content is sent as copies, and a changed tile is trimmed to the rows that changed.
+    copy: bool,
 }
 
 impl Default for Streamer {
@@ -706,7 +738,12 @@ impl Default for Streamer {
 
 impl Streamer {
     pub fn new() -> Streamer {
-        Streamer { src: Vec::new(), src_w: 0, src_h: 0, fresh: false, scaled: None, prev: Vec::new(), prev_dims: (0, 0, 0), lossy: Vec::new(), changed_ms: Vec::new(), more: false, refine_due: None, seq: 0 }
+        Streamer { src: Vec::new(), src_w: 0, src_h: 0, fresh: false, scaled: None, prev: Vec::new(), prev_dims: (0, 0, 0), lossy: Vec::new(), changed_ms: Vec::new(), more: false, refine_due: None, seq: 0, copy: false }
+    }
+
+    /// Turn the copy tiles and row-trimmed tiles on or off (the client agreed to `picture.copy`). Off by default: an older client never gets one.
+    pub fn set_copy(&mut self, on: bool) {
+        self.copy = on;
     }
 
     /// The page lost its picture (or just connected): the next message holds everything.
@@ -764,6 +801,39 @@ impl Streamer {
         let mut body = Vec::new();
         let (mut n, mut n_lossy, mut n_refined) = (0usize, 0usize, 0usize);
         let mut leftover = false;
+        // scrolled content: say "copy" for what the page already holds, then the tiles below only have to cover what is really new
+        if self.copy && !full {
+            let lossy = &self.lossy;
+            let src_ok = |x: usize, y: usize, w: usize, h: usize| {
+                (y / TILE..=(y + h - 1) / TILE).all(|ty_| (x / TILE..=(x + w - 1) / TILE).all(|tx_| !lossy[ty_ * tx + tx_]))
+            };
+            let copies = crate::scrollcopy::find(&self.prev, img, sw, sh, &src_ok);
+            for c in &copies {
+                body.extend_from_slice(&(c.x as u16).to_le_bytes());
+                body.extend_from_slice(&(c.y as u16).to_le_bytes());
+                body.push(c.w as u8);
+                body.push(c.h as u8);
+                body.push(T_COPY);
+                body.extend_from_slice(&(c.x as u16).to_le_bytes());
+                body.extend_from_slice(&((c.y as i64 + c.dy as i64) as u16).to_le_bytes());
+                n += 1;
+            }
+            // what the page holds now: the new rows (a copy of exact pixels is exact), so the tile comparison below sees only the strip
+            for c in &copies {
+                for row in 0..c.h {
+                    let a = ((c.y + row) * sw + c.x) * 4;
+                    self.prev[a..a + c.w * 4].copy_from_slice(&img[a..a + c.w * 4]);
+                }
+                for ty_ in c.y / TILE..=(c.y + c.h - 1) / TILE {
+                    let k = ty_ * tx + c.x / TILE;
+                    self.changed_ms[k] = o.now_ms;
+                    // a tile the copy covers from its first row to its last is exact now
+                    if c.y <= ty_ * TILE && c.y + c.h >= ((ty_ + 1) * TILE).min(sh) {
+                        self.lossy[k] = false;
+                    }
+                }
+            }
+        }
         let diff: Vec<bool> = (0..tx * ty)
             .map(|k| {
                 let (x, y) = ((k % tx) * TILE, (k / tx) * TILE);
@@ -788,10 +858,22 @@ impl Streamer {
                     leftover = true;
                     continue;
                 }
-                let was_lossy = encode_tile(&mut body, img, sw, x, y, w, h, lossy_mode, o.caps, pass == 1);
+                // a client that takes copies also takes tiles cut to the rows that changed (a strip of new text, a caret): fewer bytes than the whole tile
+                let (mut ty0, mut th) = (y, h);
+                if self.copy && pass == 0 && !full {
+                    let same = |row: usize| {
+                        let a = ((y + row) * sw + x) * 4;
+                        img[a..a + w * 4] == self.prev[a..a + w * 4]
+                    };
+                    let first = (0..h).find(|r| !same(*r)).unwrap_or(0);
+                    let last = (0..h).rev().find(|r| !same(*r)).unwrap_or(h - 1);
+                    ty0 = y + first;
+                    th = last - first + 1;
+                }
+                let was_lossy = encode_tile(&mut body, img, sw, x, ty0, w, th, lossy_mode, o.caps, pass == 1);
                 n += 1;
-                for row in 0..h {
-                    let a = ((y + row) * sw + x) * 4;
+                for row in 0..th {
+                    let a = ((ty0 + row) * sw + x) * 4;
                     self.prev[a..a + w * 4].copy_from_slice(&img[a..a + w * 4]);
                 }
                 if differs {

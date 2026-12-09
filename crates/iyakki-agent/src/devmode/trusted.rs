@@ -126,7 +126,7 @@ impl DevMode {
         }
         let _one_at_a_time = super::keys_lock();
         let key = self.keys().into_iter().find(|k| k.name == computer).ok_or("that computer is not paired")?;
-        if level == TrustLevel::Everything && !key.has(Scope::Shell) && !key.has(Scope::Power) && !key.has(Scope::Update) {
+        if level != TrustLevel::Patches && !key.has(Scope::Shell) && !key.has(Scope::Power) && !key.has(Scope::Update) {
             return Err(format!("{computer} holds no scope that an approval could open (shell, power or update)"));
         }
         let now = self.now();
@@ -151,7 +151,11 @@ impl DevMode {
             TrustFor::Kept => "until you switch it off (developer mode stays on until you switch it off)".to_string(),
             TrustFor::Hours(h) => format!("for {h} h"),
         };
-        let word = if level == TrustLevel::Patches { "patches" } else { "every approval" };
+        let word = match level {
+            TrustLevel::Patches => "patches",
+            TrustLevel::App => "the cards of app development",
+            TrustLevel::Everything => "every approval",
+        };
         self.log(user, user, "devmode.trusted.on", &format!("{computer}: {word} answered yes by itself {what}"), true);
         Ok(TrustedView { computer: computer.into(), by: user.into(), level, until: expires })
     }
@@ -162,6 +166,25 @@ impl DevMode {
             self.log(user, user, "devmode.trusted.off", &format!("{computer}: approvals are asked again"), true);
         }
         Ok(())
+    }
+
+    /// The person signed out: the full-trust and app-trust switches end with the session (D-DEV-TRUST-1). "Patches without asking" is not one of them.
+    /// Returns how many ended; each one is logged by name.
+    pub fn trusted_end_at_sign_out(&self, user: &str) -> usize {
+        let _one_at_a_time = super::keys_lock();
+        let mut f = self.trusted_load();
+        let (end, keep): (Vec<_>, Vec<_>) = f.grants.drain(..).partition(|g| g.level != TrustLevel::Patches);
+        if end.is_empty() {
+            f.grants = keep;
+            return 0;
+        }
+        f.grants = keep;
+        let _ = self.trusted_save(&f);
+        for g in &end {
+            self.log(user, user, "devmode.trusted.off", &format!("{}: the trusted-computer switch ended at sign-out", g.computer), true);
+        }
+        self.trusted_timer_back();
+        end.len()
     }
 
     /// Removes the switch of `computer` (pairing removed, switched off). True when there was one.
@@ -220,9 +243,11 @@ impl DevMode {
         self.trusted_sweep();
         let l = self.trusted_list();
         let names = |lv: TrustLevel| l.iter().filter(|t| t.level == lv).map(|t| t.computer.clone()).collect::<Vec<_>>();
-        let (all, patch) = (names(TrustLevel::Everything), names(TrustLevel::Patches));
+        let (all, patch, app) = (names(TrustLevel::Everything), names(TrustLevel::Patches), names(TrustLevel::App));
         if !all.is_empty() {
             Some(format!("TRUSTED COMPUTER {}", all.join(", ")))
+        } else if !app.is_empty() {
+            Some(format!("APP TRUSTED {}", app.join(", ")))
         } else if !patch.is_empty() {
             Some(format!("PATCHES WITHOUT ASKING {}", patch.join(", ")))
         } else {
@@ -252,6 +277,6 @@ impl DevMode {
         if l.is_empty() {
             return None;
         }
-        Some(l.iter().map(|t| format!("{} {}", if t.level == TrustLevel::Patches { "patches without asking:" } else { "TRUSTED COMPUTER:" }, if t.kept() { format!("{} (until switched off)", t.computer) } else { format!("{} (until {})", t.computer, super::stamp(t.until)) })).collect::<Vec<_>>().join("; "))
+        Some(l.iter().map(|t| format!("{} {}", match t.level { TrustLevel::Patches => "patches without asking:", TrustLevel::App => "APP TRUSTED:", TrustLevel::Everything => "TRUSTED COMPUTER:" }, if t.kept() { format!("{} (until switched off)", t.computer) } else { format!("{} (until {})", t.computer, super::stamp(t.until)) })).collect::<Vec<_>>().join("; "))
     }
 }

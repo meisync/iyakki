@@ -149,3 +149,5 @@ pub fn scan_blocking(targets: Vec<Ipv4Addr>, opts: Options) -> Vec<HostInfo> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod pq_tests;

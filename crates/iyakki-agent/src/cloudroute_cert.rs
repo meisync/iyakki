@@ -9,7 +9,7 @@ pub fn check_certificate(chain_pem: &str, key_pem: &str, host: &str, now: i64) -
     let chain: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(chain_pem.as_bytes()).collect::<Result<_, _>>().map_err(|e| format!("the certificate is not PEM: {e}"))?;
     let Some(first) = chain.first() else { return Err("no certificate found in the file (expected -----BEGIN CERTIFICATE-----)".into()) };
     let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).map_err(|_| "the private key is not PEM (expected -----BEGIN PRIVATE KEY-----)".to_string())?;
-    let signer = rustls::crypto::ring::sign::any_supported_type(&key).map_err(|_| "the private key type is not supported (use RSA, ECDSA P-256/P-384 or Ed25519)".to_string())?;
+    let signer = rustls::crypto::aws_lc_rs::sign::any_supported_type(&key).map_err(|_| "the private key type is not supported (use RSA, ECDSA P-256/P-384 or Ed25519)".to_string())?;
     let certified = rustls::sign::CertifiedKey::new(chain.clone(), signer);
     certified.keys_match().map_err(|_| "the private key does not belong to this certificate".to_string())?;
     let info = read_cert(first.as_ref()).ok_or("the certificate could not be read")?;
@@ -36,7 +36,7 @@ pub fn load_certified(chain_pem: &str, key_pem: &str) -> Result<rustls::sign::Ce
     use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
     let chain: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(chain_pem.as_bytes()).collect::<Result<_, _>>().map_err(|e| format!("the certificate is not PEM: {e}"))?;
     let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).map_err(|_| "the private key is not PEM".to_string())?;
-    let signer = rustls::crypto::ring::sign::any_supported_type(&key).map_err(|_| "the private key type is not supported".to_string())?;
+    let signer = rustls::crypto::aws_lc_rs::sign::any_supported_type(&key).map_err(|_| "the private key type is not supported".to_string())?;
     Ok(rustls::sign::CertifiedKey::new(chain, signer))
 }
 

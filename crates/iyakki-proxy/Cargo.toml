@@ -9,7 +9,7 @@ license.workspace = true
 testcerts = ["dep:rcgen"]
 default = ["https"]
 # Real HTTPS upstream (ureq + rustls). Disable for a plain-HTTP-only, dependency-light build.
-https = ["dep:ureq", "dep:rustls", "dep:webpki-roots"]
+https = ["dep:ureq", "dep:rustls", "dep:webpki-roots", "dep:iyakki-tlsprov"]
 
 [dependencies]
 iyakki-sec.workspace = true
@@ -17,11 +17,13 @@ iyakki-wasm.workspace = true
 iyakki-web.workspace = true
 miniz_oxide = "0.8"
 ureq = { version = "3", optional = true, default-features = false, features = ["rustls"] }
-rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["aws-lc-rs", "ring", "std", "tls12"] }
+iyakki-tlsprov = { workspace = true, optional = true }
 webpki-roots = { version = "1", optional = true }
 sha2 = "0.10"
 
 rcgen = { version = "0.13", optional = true, default-features = false, features = ["crypto", "pem", "ring"] }
 
 [dev-dependencies]
+iyakki-tlsprov.workspace = true
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

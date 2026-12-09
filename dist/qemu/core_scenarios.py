@@ -846,7 +846,7 @@ def screen_words(state_out):
     """The text rows of `dev state` without their coordinates: ['Settings', 'Firewall', ...]."""
     rows = []
     for ln in state_out.split("\n"):
-        m = re.match(r"^\s+\d+,\d+\s+(?:\d+x\d+\s+)?(.*)$", ln)
+        m = re.match(r"^\s+-?\d+,-?\d+\s+(?:\d+x\d+\s+)?(.*)$", ln)  # a row scrolled above the top of the page has a negative y (`349,-537 text`): it is still on the page
         if m:
             rows.append(m.group(1))
     return rows
@@ -866,7 +866,7 @@ def search_has_focus(state_out):
     if f == "a password field":
         return False
     if f:
-        return "search" in f.lower() or f == "a text field"
+        return "search" in f.lower() or f == "a text field"  # `a text field (Search)` carries "search"; `a text field (Port)` does not
     return any(b[4] == "Search" for b in buttons_of(state_out))
 
 
@@ -930,7 +930,9 @@ def has_words(words, *needles):
 @scenario("settings_developer_panel", ["F-SDK-390", "F-SDK-460"])
 def sc_settings_developer(c):
     w = settings_open(c, "developer", "Developer mode")
-    miss = has_words(w, "Developer mode: On (by %s)" % ADMIN, "Paired computers: 1 (scnclient)", "Port 7979 (secure)", "Switch off", "Pair a computer", "Extend 4 h")
+    # the redesigned page is rows of a label and its value: `Status` / `On (by scnadmin), switches off in 3 h 58 min`, `Paired computers` / `1 (scnclient)`, buttons `Pair a computer` and `Extend by 4 hours`
+    miss = has_words(w, "On (by %s)" % ADMIN, "1 (scnclient)", "Port 7979 (secure)", "Pair a computer", "Extend by 4 hours")
+    assert (row_value(w, "Paired computers") or "").startswith("1 ("), "the Paired computers row says %r" % row_value(w, "Paired computers")
     assert not miss, "the Developer mode page lacks %s: %s" % (miss, w[:30])
     rc, who = c.dev.run("whoami")
     held = set(re.findall(r"^\s+\[x\] (\S+)", who, re.M))
@@ -944,7 +946,7 @@ def sc_settings_developer(c):
     assert "devmode.shell" in log or "shell" in log.lower(), "the activity log tab shows no shell line: %s" % log[:300]
     c.dev.run("input", "click", "Computers")
     setup = c.state.get("setup", {})
-    return "page shows On by %s, 1 paired computer, port 7979, buttons Switch off/Pair a computer/Extend 4 h, the shell grant line; the scopes ticked on it are exactly the scopes `dev whoami` holds (setup: switch on, pairing code read from the screen, scope lines tapped, shell card refused then approved: %s); Activity log tab lists shell lines" % (ADMIN, "grant answered" if setup.get("shell_grant") else "setup evidence in the attach run only")
+    return "page shows On by %s, 1 paired computer, port 7979, buttons Pair a computer and Extend by 4 hours, the shell grant line; the scopes ticked on it are exactly the scopes `dev whoami` holds (setup: switch on, pairing code read from the screen, scope lines tapped, shell card refused then approved: %s); Activity log tab lists shell lines" % (ADMIN, "grant answered" if setup.get("shell_grant") else "setup evidence in the attach run only")
 
 
 @scenario("settings_firewall_panel", ["F-SDK-400", "F-SDK-460"])
@@ -1020,17 +1022,21 @@ def sc_settings_display(c):
     w = settings_open(c, "display", "Display")
     miss = has_words(w, "1 connected: Virtual-1 1280x800.", "Text and button size", "Theme", "Wallpaper")
     assert not miss, "Display panel lacks %s" % miss
+    c.dev.run("input", "click", "Text and button size")  # a choice row: the first press opens the list of sizes, the second takes one
+    time.sleep(1)
     c.dev.run("input", "click", "Text and button size: Large 125%")
     time.sleep(2)
     try:
         w = screen_words(screen_app(c)[1])
-        assert any("Text and buttons: Large (125%)" in x for x in w), "the page did not take Large"
+        assert row_value(w, "Text and button size") == "Large 125%", "the page did not take Large: %s" % row_value(w, "Text and button size")
         rows = c.audit()
         assert audit_find(rows, "settings.display.text_size", "Large"), "no audit line settings.display.text_size Large"
     finally:
+        c.dev.run("input", "click", "Text and button size")
+        time.sleep(1)
         c.dev.run("input", "click", "Text and button size: Normal 100%")
         time.sleep(2)
-    assert any("Text and buttons: Normal (100%)" in x for x in screen_words(screen_app(c)[1])), "not back to Normal"
+    assert row_value(screen_words(screen_app(c)[1]), "Text and button size") == "Normal 100%", "not back to Normal"
     return "panel lists the one connected display (Virtual-1 1280x800); a click on Large 125%% was applied and audited (settings.display.text_size Large), put back to Normal 100%%; `dev config get display.size` kept saying Normal while the page said Large (KI-3961)"
 
 
@@ -1068,23 +1074,25 @@ def sc_settings_clusters_plan(c):
 @scenario("remote_access_switch_rules_and_boot_flag", ["F-WEB-14", "F-SDK-483", "F-SDK-522"])
 def sc_remote_access(c):
     w = settings_open(c, "remote", "Remote access")
-    assert not has_words(w, "Port 8443 (HTTPS only)", "SFTP file server", "Connect a client"), "Remote access page lacks its sections: %s" % w[:12]
-    before = [x for x in w if "Remote access:" in x][:1]
+    # the page is a list of rows since the Settings redesign: `Use this desktop from a browser` (a switch), `Status` then its value, `Port` then 8443, `HTTPS only, never plain HTTP`
+    assert not has_words(w, "Use this desktop from a browser", "HTTPS only, never plain HTTP", "SFTP file server", "Connect a client"), "Remote access page lacks its sections: %s" % w[:20]
+    assert row_value(w, "Port") == "8443", "the Port row is %r, not 8443" % row_value(w, "Port")
+    before = [row_value(w, "Status") or ""]
     # The page's first line must tell the truth about the port (KI-3964 wording): "off" means nothing answers on 8443, "on (set at boot)" means the boot or adopt front end does.
     try:
         listening_before = Web(WEB_PORT, "").request("GET", "/healthz")[0] == 200
     except OSError:
         listening_before = False
-    assert before, "no 'Remote access:' line on the page: %s" % w[:12]
+    assert before[0], "no Status row on the page: %s" % w[:20]
     if listening_before:
         assert "on (set at boot)" in before[0] or "on, port 8443" in before[0], "8443 answers but the page says: %s" % before
     else:
-        assert "Remote access: off" in before[0], "nothing answers on 8443 but the page says: %s" % before
+        assert before[0].startswith("off"), "nothing answers on 8443 but the page says: %s" % before
     c.note("remote_access_page_before", before)
     if listening_before:
         # The front end of the first-run adopt is still listening, so the page offers Stop, not Serve (KI-3964): Stop it first, as the person would. It must close at once (the guest has a screen).
-        rc, out = c.dev.run("input", "click", "Stop serving this desktop")
-        assert rc == 0, "no Stop button while 8443 answers: %s" % out
+        rc, out = click_switch(c, "Use this desktop from a browser")  # the switch is on: pressing it stops the service
+        assert rc == 0, "the switch could not be pressed while 8443 answers: %s" % out
         time.sleep(6)
         try:
             still = Web(WEB_PORT, "").request("GET", "/healthz")[0]
@@ -1092,14 +1100,14 @@ def sc_remote_access(c):
             still = 0
         assert still == 0, "Stop on the boot front end: https 8443 still answers (%s)" % still
         w = screen_words(screen_app(c)[1])
-        assert any("Remote access: off" in x for x in w), "the page after the first Stop: %s" % [x for x in w if "Remote access:" in x]
+        assert (row_value(w, "Status") or "").startswith("off"), "the page after the first Stop: %s" % row_value(w, "Status")
         c.note("boot_front_end_stopped_first", True)
     t0 = max(r["ts"] for r in c.audit())
-    rc, out = c.dev.run("input", "click", "Serve this desktop to browsers")
+    rc, out = click_switch(c, "Use this desktop from a browser")  # off now: pressing it serves the desktop
     assert rc == 0, out
     time.sleep(5)
     w = screen_words(screen_app(c)[1])
-    assert any(re.search(r"Remote access: on( \(set at boot\))?, port 8443", x) for x in w), "the page after Serve: %s" % [x for x in w if "Remote access:" in x or "Serving" in x]
+    assert re.search(r"^on( \(set at boot\))?, port 8443", row_value(w, "Status") or ""), "the page after Serve: %s" % row_value(w, "Status")
     rows = c.audit()
     on_rules = audit_find(rows, "webaccess.firewall.allow", "TCP 8443", after_ts=t0)
     nets = sorted({re.search(r"from (\S+)", r["detail"]).group(1) for r in on_rules})
@@ -1107,11 +1115,11 @@ def sc_remote_access(c):
     fw = c.dev.run("config", "firewall", "list")[1]
     assert fw.count("ports 8443") == 6 and "remote access web (switches off with it)" in fw, "the firewall list lacks the six private-network rules: %s" % fw
     assert "0.0.0.0/0" not in fw and "anywhere" not in fw.lower(), "a rule for every address was made"
-    rc, out = c.dev.run("input", "click", "Stop serving this desktop")
+    rc, out = click_switch(c, "Use this desktop from a browser")
     assert rc == 0, out
     time.sleep(6)
     w = screen_words(screen_app(c)[1])
-    assert any("Remote access: off" in x for x in w), "the page after Stop: %s" % [x for x in w if "Remote access:" in x]
+    assert (row_value(w, "Status") or "").startswith("off"), "the page after Stop: %s" % row_value(w, "Status")
     rows = c.audit()
     assert len(audit_find(rows, "webaccess.firewall.removed", "TCP 8443", after_ts=t0)) == 6, "the six rules were not removed and audited"
     fw = c.dev.run("config", "firewall", "list")[1]
@@ -1145,6 +1153,83 @@ def buttons_of(state_text):
     """The `x,y WxH label` lines of the `buttons` part of `dev state`: [(x, y, w, h, label)]."""
     part = state_text.split("buttons (use", 1)[-1]
     return [(int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), m.group(5)) for m in re.finditer(r"^\s+(\d+),(\d+)\s+(\d+)x(\d+)\s+(.*)$", part, re.M)]
+
+
+def scroll_to(c, label, tries=14):
+    """Page the open page down (Home, then PageDown: keys only, a swipe over a button would press it) until a button called `label` is on the screen (the redesigned Settings pages are long
+    lists and `dev state` lists the buttons in view only). Returns True when it is."""
+    if any(b[4] == label for b in buttons_of(screen_app(c)[1])):
+        return True
+    c.dev.run("input", "key", "Home")
+    time.sleep(0.5)
+    for _ in range(tries):
+        if any(b[4] == label for b in buttons_of(screen_app(c)[1])):
+            return True
+        c.dev.run("input", "key", "PageDown")
+        time.sleep(0.6)
+    return any(b[4] == label for b in buttons_of(screen_app(c)[1]))
+
+
+def choice_of(label, row):
+    """The choice a button label offers for the choice row `row`: `ROW: CHOICE` (most rows) or `ROW CHOICE` (the Wallpaper row); None when the label is not a choice of the row.
+    A label ending in a full stop is a status sentence (`Look: Classic.`), never a choice."""
+    if label.endswith("."):
+        return None
+    for sep in (": ", " "):
+        if label.startswith(row + sep) and len(label) > len(row + sep):
+            return label[len(row + sep):]
+    return None
+
+
+def open_choice(c, row):
+    """A choice row of the redesigned Settings (`Screen saver style`, `Text and button size`, `Wallpaper`): scroll to it and press it once; the list of its choices then shows as buttons
+    (`ROW: CHOICE`). Returns the choices. A list that is open already is not pressed again (a second press would close it)."""
+    def offered():
+        return [x for x in (choice_of(b[4], row) for b in buttons_of(screen_app(c)[1])) if x]
+    if offered():
+        return offered()
+    assert scroll_to(c, row), "no choice row %r on the page" % row
+    same = [b for b in buttons_of(screen_app(c)[1]) if b[4] == row]
+    if len(same) > 1:  # a section heading and the row carry the same label (`Look`): the row is the taller one
+        x, y, w, h, _ = max(same, key=lambda b: b[3])
+        c.dev.run("input", "tap", str(x + w // 2), str(y + h // 2))
+    else:
+        c.dev.run("input", "click", row)
+    time.sleep(1.2)
+    return offered()
+
+
+def choose(c, row, choice):
+    """Open the choice row and take `choice`. Returns the choices that were offered."""
+    offered = open_choice(c, row)
+    for _ in range(5):  # a list that opened below the bottom edge: scroll the page from its right margin (a swipe over a button would press it)
+        if any(choice_of(b[4], row) == choice for b in buttons_of(screen_app(c)[1])):
+            break
+        c.dev.run("input", "swipe", "1272", "600", "1272", "300", "200")
+        time.sleep(0.8)
+    hit = [b[4] for b in buttons_of(screen_app(c)[1]) if choice_of(b[4], row) == choice]
+    assert hit, "no choice %r in %r (offered %s)" % (choice, row, offered)
+    rc, out = c.dev.run("input", "click", hit[0])
+    assert rc == 0, "the choice %r of %r could not be pressed: %s" % (choice, row, out[:100])
+    time.sleep(1.5)
+    return offered
+
+
+def click_switch(c, label):
+    """Press the on/off switch of a Settings row. A row's heading and its switch carry the same label (`Use this desktop from a browser` twice): the switch is the narrow one on the right."""
+    scroll_to(c, label)
+    same = [b for b in buttons_of(screen_app(c)[1]) if b[4] == label]
+    assert same, "no button called %r on the screen" % label
+    x, y, w, h, _ = max(same, key=lambda b: b[0])
+    return c.dev.run("input", "tap", str(x + w // 2), str(y + h // 2))
+
+
+def row_value(words, label):
+    """The text row right after the row `label` (the Settings rows are drawn as a label then its value: `Status`, `on (set at boot), port 8443`). None when the label is not there."""
+    for i, x in enumerate(words):
+        if x == label and i + 1 < len(words):
+            return words[i + 1]
+    return None
 
 
 def dialog_buttons(state_text):
@@ -1181,6 +1266,17 @@ def parse_attention(words):
         if on and w.startswith("Fix it: "):
             items.append(w[len("Fix it: "):].strip())
     return n, items
+
+
+def fix_titles(labels):
+    """The Overview's needs-attention items from the button labels: the redesigned page names each Fix it button `Fix it (TITLE)`; the old one named it `Fix it: TITLE`."""
+    out = []
+    for x in labels:
+        if x.startswith("Fix it (") and x.endswith(")"):
+            out.append(x[len("Fix it ("):-1].strip())
+        elif x.startswith("Fix it: "):
+            out.append(x[len("Fix it: "):].strip())
+    return out
 
 
 def fill_field(c, label, text, clear=True):
@@ -1237,11 +1333,11 @@ def domains_remove_routes(c, prefix):
     """Leftovers of an earlier run: remove every listed route whose row starts with `prefix` (the page is opened first)."""
     for _ in range(4):
         w = settings_open(c, "domains", "Domains")
-        old = [x for x in w if x.startswith(prefix + "/ [")]
-        if not old:
+        if prefix not in w:  # a route is a card named by its host name
             return w
-        c.dev.run("input", "click", old[0])
-        c.dev.run("input", "click", "Delete")
+        c.dev.run("input", "click", "More (%s)" % prefix)
+        time.sleep(1)
+        c.dev.run("input", "click", "Remove (%s)" % prefix)
         time.sleep(1.5)
         c.dev.run("input", "click", "Remove")
         time.sleep(2.5)
@@ -1252,10 +1348,11 @@ def domains_remove_routes(c, prefix):
 def sc_domains(c):
     domains_remove_routes(c, "scn2.local")
     w = domains_remove_routes(c, "scn.local")
-    miss = has_words(w, "Listener: Off: nothing listens for domain names", "No names yet.", "Trial certificate", "Import certificate", "Listener, firewall and certificates")
+    # the redesigned page: sections `Domain listener`, `Certificates` (`Import a certificate`), the `+ Add` button; a route is a card (name, `http`, `→ port 9500 on this device`) with Edit, a menu (Trial certificate, Remove)
+    miss = has_words(w, "Listener: Off: nothing listens for domain names", "No names yet.", "Domain listener", "Certificates", "Import a certificate", "+ Add")
     assert not miss, "the Domains page lacks %s" % miss
     t0 = int(time.time()) - 1
-    c.dev.run("input", "click", "Add")
+    c.dev.run("input", "click", "+ Add")
     time.sleep(1.5)
     fill_field(c, "Name (host)", "Bad Name!")
     fill_field(c, "Port on this device", "9500")
@@ -1276,7 +1373,7 @@ def sc_domains(c):
             break
         c.dev.run("input", "click", "Cancel")
         time.sleep(1)
-    c.dev.run("input", "click", "Add")
+    c.dev.run("input", "click", "+ Add")
     time.sleep(1.5)
     fill_field(c, "Name (host)", "scn.local")
     fill_field(c, "Port on this device", "9500")
@@ -1285,31 +1382,31 @@ def sc_domains(c):
     c.dev.run("input", "click", "Save")
     time.sleep(2.5)
     words = screen_words(screen_app(c)[1])
-    row = [x for x in words if x.startswith("scn.local/ [http]: port 9500 on this device")]
-    assert row, "the route is not in the list after Save: %s" % [x for x in words if "scn" in x][:3]
+    row = ["scn.local"] if ("scn.local" in words and "→ port 9500 on this device" in words) else []
+    assert row, "the route card is not in the list after Save: %s" % [x for x in words if "scn" in x][:3]
     assert any(x.startswith("Saved scn.local/.") for x in words), "no saved sentence: %s" % [x for x in words if "Saved" in x][:2]
     saves = audit_after(c, t0, "domains.route.save", "scn.local/ -> port 9500")
     assert saves, "no audit line domains.route.save for the route"
-    c.dev.run("input", "click", "Trial certificate")
+    c.dev.run("input", "click", "More (scn.local)")
+    time.sleep(1.2)
+    c.dev.run("input", "click", "Trial certificate (scn.local)")
     time.sleep(3)
     words = screen_words(screen_app(c)[1])
-    cert = [x for x in words if x.startswith("Certificate scn-local covers scn.local: valid for")]
+    cert = [x for x in words if x.startswith("scn-local covers scn.local: valid for")]
     assert cert, "no certificate line after Trial certificate: %s" % [x for x in words if "ertificate" in x][:3]
     days = int(re.search(r"valid for (\d+) more days", cert[0]).group(1))
     c.note("domains_trial_cert_days", days)
-    assert "kept in your vault" in cert[0], cert[0]
-    for _ in range(3):  # the row press and Delete are sometimes taken before the page has redrawn after the certificate: press again
-        c.dev.run("input", "click", row[0])
-        time.sleep(1)
-        c.dev.run("input", "click", "Delete")
-        time.sleep(2)
-        if "Remove" in dialog_labels(c):
-            break
+    assert any("is in your vault" in x for x in words), "no sentence saying the trial certificate is kept in the vault: %s" % [x for x in words if "vault" in x][:2]
+    if "Remove (scn.local)" not in [b[4] for b in buttons_of(screen_app(c)[1])]:  # the card's menu closes after the certificate: open it again
+        c.dev.run("input", "click", "More (scn.local)")
+        time.sleep(1.2)
+    c.dev.run("input", "click", "Remove (scn.local)")
+    time.sleep(2)
     assert "Remove" in dialog_labels(c), "no Remove question: %s" % dialog_labels(c)[:4]
     c.dev.run("input", "click", "Remove")
     time.sleep(2.5)
     words = screen_words(screen_app(c)[1])
-    assert not any(x.startswith("scn.local/ [http]") for x in words), "the route is still listed after Remove"
+    assert "scn.local" not in words and "→ port 9500 on this device" not in words, "the route is still listed after Remove"
     assert any(x.startswith("Removed") for x in words), "no removed sentence: %s" % [x for x in words if "emoved" in x][:2]
     rm = audit_after(c, t0, "domains.route", "scn.local")
     kinds = sorted({r["action"] for r in rm})
@@ -1321,17 +1418,16 @@ def sc_domains(c):
 def sc_domains_text(c):
     w = domains_remove_routes(c, "scn2.local")
     t0 = int(time.time()) - 1
-    c.dev.run("input", "click", "Add")
+    c.dev.run("input", "click", "+ Add")
     time.sleep(1.5)
     fill_field(c, "Name (host)", "scn2.local")
     fill_field(c, "Port on this device", "9501")
     next_page(c)
     c.dev.run("input", "click", "Save")
     time.sleep(2.5)
-    pick = [x for x in screen_words(screen_app(c)[1]) if x.startswith("scn2.local/ [")]
-    if pick:
-        c.dev.run("input", "click", pick[0])
-    rc_click, click_out = c.dev.run("input", "click", "Trial certificate")
+    c.dev.run("input", "click", "More (scn2.local)")  # a route is a card: its menu holds Trial certificate and Remove
+    time.sleep(1.2)
+    rc_click, click_out = c.dev.run("input", "click", "Trial certificate (scn2.local)")
     texts = []
     for _ in range(6):  # the sentence comes after the vault write: look for up to 12 s
         time.sleep(2)
@@ -1339,11 +1435,13 @@ def sc_domains_text(c):
         texts = [x for x in words if "self-signed trial certificate" in x]
         if texts:
             break
-    row = [x for x in words if x.startswith("scn2.local/ [")]
+    row = "scn2.local" in words
     if row:
-        c.dev.run("input", "click", row[0])
-        c.dev.run("input", "click", "Delete")
-        time.sleep(1)
+        if "Remove (scn2.local)" not in [b[4] for b in buttons_of(screen_app(c)[1])]:
+            c.dev.run("input", "click", "More (scn2.local)")
+            time.sleep(1.2)
+        c.dev.run("input", "click", "Remove (scn2.local)")
+        time.sleep(1.5)
         c.dev.run("input", "click", "Remove")
         time.sleep(2.5)
     removed = [x for x in screen_words(screen_app(c)[1]) if x.startswith("Removed")]
@@ -1368,23 +1466,26 @@ def sc_usbc(c):
     c.dev.run("input", "click", "Check again")
     time.sleep(5)
     words = screen_words(screen_app(c)[1])
-    miss = has_words(words, "Last result: 0 of 7 steps passed. Stuck at: Cable and port can carry a network", "Fixed private addresses (tap or f): off", "Copy diagnostics")
+    miss = has_words(words, "Last result: 0 of 7 steps passed. Stuck at: Cable and port can carry a network", "Fixed private addresses", "Copy diagnostics")
     assert not miss, "the USB-C page lacks %s" % miss
-    step1 = [x for x in words if x.startswith("[!] 1")]
+    # the steps are numbered rows now: `1 Cable and port can carry a network`, then `Needs attention. No Thunderbolt/USB4 port ...`; the later ones say `Waiting. Waiting for step N.`
+    step1 = [x for x in words if x.startswith("Needs attention.")]
     assert step1 and "No Thunderbolt/USB4 port, no host-to-host bridge cable and no USB device controller found" in " ".join(words), "step 1 does not say why: %s" % step1
-    assert sum(1 for x in words if x.startswith("[..]")) >= 6, "steps 2 to 7 are not waiting for step 1: %s" % [x for x in words if x.startswith("[")][:8]
+    assert sum(1 for x in words if x.startswith("Waiting. Waiting for step")) >= 6, "steps 2 to 7 are not waiting for step 1: %s" % [x for x in words if x.startswith("Waiting")][:8]
     out = c.shell_ok("ls /sys/bus/thunderbolt/devices 2>&1 | wc -l; echo ---; ls /sys/class/net; echo ---; ls /sys/class/udc 2>&1 | head -2")
     assert out.split("---")[0].strip() == "0" and "eth0" in out and "usb0" not in out and "thunderbolt0" not in out, "the machine has a cable path the page did not see: %s" % out[:200]
     t0 = int(time.time()) - 1
-    c.dev.run("input", "click", "Fixed addresses")
+    click_switch(c, "Fixed private addresses")
     time.sleep(2)
-    on = [x for x in screen_words(screen_app(c)[1]) if x.startswith("Fixed private addresses")]
     rows = audit_after(c, t0, "directlink")
-    c.dev.run("input", "click", "Fixed addresses")
+    on = [r["detail"] for r in rows][-1:]
+    click_switch(c, "Fixed private addresses")
     time.sleep(2)
-    off = [x for x in screen_words(screen_app(c)[1]) if x.startswith("Fixed private addresses")]
-    assert on and off and on[0] != off[0], "the switch did not change the line: %s then %s" % (on, off)
-    return "USB-C page over the real port (a worker thread reads /sys): 'Last result: 0 of 7 steps passed. Stuck at: Cable and port can carry a network', step 1 names the missing Thunderbolt/USB4 port, bridge cable and device controller, steps 2 to 7 wait; the guest agrees (an empty /sys/bus/thunderbolt, only eth0 and dummy interfaces, no udc); the Fixed addresses switch moved the line %r -> %r (%d directlink audit lines)" % (on[0][-12:], off[0][-12:], len(rows))
+    rows2 = audit_after(c, t0, "directlink")
+    off = [r["detail"] for r in rows2][-1:]
+    assert rows and len(rows2) > len(rows), "the switch left no directlink audit line, or its second press left none: %d then %d" % (len(rows), len(rows2))
+    assert on and off and on[0] != off[0], "the two presses were audited with the same detail: %s then %s" % (on, off)
+    return "USB-C page over the real port (a worker thread reads /sys): 'Last result: 0 of 7 steps passed. Stuck at: Cable and port can carry a network', step 1 names the missing Thunderbolt/USB4 port, bridge cable and device controller, steps 2 to 7 wait; the guest agrees (an empty /sys/bus/thunderbolt, only eth0 and dummy interfaces, no udc); the Fixed private addresses switch pressed twice: audited as %r then %r (%d directlink audit lines)" % (on[0][-30:], off[0][-30:], len(rows2))
 
 
 def ensure_unclean_previous_session(c):
@@ -1411,14 +1512,15 @@ def ensure_unclean_previous_session(c):
 def sc_overview(c):
     cut = ensure_unclean_previous_session(c)
     w = settings_open(c, "overview", "Overview")
-    n, items = parse_attention(w)
+    n = parse_attention(w)[0]
+    items = fix_titles([b[4] for b in buttons_of(screen_app(c)[1])])
     assert n is not None and n == len(items) and n >= 2, "the Overview count and list disagree: %s %s" % (n, items)
     rc, doc = c.dev.run("doctor")
     assert "The last session ended unexpectedly" in doc, "doctor does not know the unclean session (power cut %s): %s" % ("made just now" if cut else "made earlier", doc[:200])
     assert any(i.startswith("The last session ended unexpectedly") for i in items), "the Overview lacks the unclean session the doctor reports: %s" % items
     assert any("AI model" in i for i in items), "no model line: %s" % items
     assert not has_words(w, "Common things", "Join WiFi", "Change my password", "Name of this computer", "Where my data is kept", "Share diagnostics")
-    c.dev.run("input", "click", "Fix it: No AI model is chosen")
+    c.dev.run("input", "click", "Fix it (No AI model is chosen)")
     time.sleep(2.5)
     app, st = screen_app(c)
     words = " ".join(screen_words(st))
@@ -1429,65 +1531,69 @@ def sc_overview(c):
 @scenario("settings_network_page_matches_the_machine", ["F-SDK-2468"])
 def sc_network(c):
     w = settings_open(c, "network", "Network")
-    miss = has_words(w, "The connection in use: Ethernet eth0.", "Ethernet eth0 [on, cable connected] 10.0.2.15 (the connection in use). Address 52:54:00:12:34:56", "Look for Wi-Fi", "Address mode", "Private address for eth0: Off")
+    # one card per connection since the redesign: its name, `in use`, and `● Cable connected · 10.0.2.15` (the hardware address is no longer on the page)
+    miss = has_words(w, "The connection in use: Ethernet eth0.", "Ethernet eth0", "in use", "● Cable connected · 10.0.2.15")
     assert not miss, "the Network page lacks %s" % miss
     rc, dg = c.dev.run("diag")
     assert "eth0 10.0.2.15" in dg, "diag does not show the address the page shows"
     out = c.shell_ok("cat /sys/class/net/eth0/address; ip -4 addr show eth0 2>/dev/null | grep -c 10.0.2.15; ls /sys/class/net | tr '\\n' ' '")
-    assert out.splitlines()[0].strip() == "52:54:00:12:34:56", "the hardware address of eth0 is not the one the page shows: %s" % out[:80]
+    assert out.splitlines()[0].strip() == "52:54:00:12:34:56", "the hardware address of eth0 is not the one QEMU gave the guest: %s" % out[:80]
     for page, label in (("link", "Link"), ("share internet", "Share internet"), ("bluetooth", "Bluetooth")):
         w2 = settings_open(c, page, label)
         assert w2 and screen_app(c)[0] == "Settings", "page %s did not open" % label
     rc, out = c.dev.run("input", "click", "Share internet")
-    return "Network page over the real adapters: 'Ethernet eth0 [on, cable connected] 10.0.2.15 (the connection in use). Address 52:54:00:12:34:56' agrees with `dev diag` and the guest's own /sys/class/net/eth0/address; the Link, Share internet and Bluetooth pages of the same area open"
+    return "Network page over the real adapters: the card 'Ethernet eth0', 'in use', '● Cable connected · 10.0.2.15' agrees with `dev diag` (eth0 10.0.2.15) and the guest's own interface (hardware address 52:54:00:12:34:56 from /sys/class/net/eth0/address); the Link, Share internet and Bluetooth pages of the same area open"
 
 
 @scenario("settings_background_and_widgets_reach_the_core", ["F-SDK-1721", "F-SDK-9960"])
 def sc_background(c):
     t0 = int(time.time()) - 1
     settings_open(c, "look", "Appearance")
-    c.dev.run("input", "click", "Plain")
-    time.sleep(2.5)
+    offered = open_choice(c, "Wallpaper")  # a choice row since the redesign: `Wallpaper`, then `Wallpaper: CHOICE`
+    assert "Plain" in offered and "Theme default" in offered, "the Wallpaper choices: %s" % offered
+    choose(c, "Wallpaper", "Plain")
+    time.sleep(2)
     try:
         wl = audit_after(c, t0, "desktop.wallpaper", "plain")
         assert wl, "no desktop.wallpaper line with plain: %s" % [r["action"] for r in c.audit()[-6:]]
     finally:
-        c.dev.run("input", "click", "Theme default")
+        choose(c, "Wallpaper", "Theme default")
         time.sleep(2)
     assert audit_after(c, t0, "desktop.wallpaper", "theme") or audit_after(c, t0, "desktop.wallpaper"), "the put-back is not audited"
     t1 = int(time.time()) - 1
     w = settings_open(c, "widgets", "Desktop widgets")
-    miss = has_words(w, "Widget board", "Stock bar", "Consent card", "Finnhub key", "Off by default. The stock bar sends the symbols of your watch list to finnhub.io")
+    miss = has_words(w, "Widget board", "Stock bar", "Finnhub", "Off. Needs your yes before anything is sent.", "Show the widget board on the home screen", "Clock, calendar and today. Nothing leaves this computer.")
     assert not miss, "the Desktop widgets page lacks %s" % miss
-    state0 = [x for x in w if x.startswith("The widget board is")]
-    c.dev.run("input", "click", "Show the widget board on the home screen")
+    assert any(b[4] == "Consent card (Stock bar)" for b in buttons_of(screen_app(c)[1])), "no consent card button for the stock bar"
+    # the board is a switch row now (no sentence says on or off): two presses, two audit lines with different details
+    click_switch(c, "Show the widget board on the home screen")
     time.sleep(2.5)
     sw = audit_after(c, t1, "settings.desktop_widgets")
     assert sw, "no settings.desktop_widgets audit line"
-    state1 = [x for x in screen_words(screen_app(c)[1]) if x.startswith("The widget board is")]
-    c.dev.run("input", "click", "Show the widget board on the home screen")
+    click_switch(c, "Show the widget board on the home screen")
     time.sleep(2.5)
-    state2 = [x for x in screen_words(screen_app(c)[1]) if x.startswith("The widget board is")]
-    assert state1 and state2 and state1[0] != state2[0], "the switch did not flip: %s %s" % (state1, state2)
+    sw2 = audit_after(c, t1, "settings.desktop_widgets")
+    state1, state2 = [sw[-1]["detail"]], [sw2[-1]["detail"]]
+    assert len(sw2) == len(sw) + 1 and state1[0] != state2[0], "the second press did not flip the board: %s then %s" % (state1, state2)
     return "Appearance: the Plain background choice reached the core (desktop.wallpaper plain audited) and Theme default put it back; Desktop widgets (in the default SDK Settings): the board switch flipped (%s then %s) with an audit line (%s); the stock bar says it is off and sends nothing without a yes" % (state1[0], state2[0], sw[0]["detail"])
 
 
 SETTINGS_PAGES = [  # (area crate, search word, page label, a sentence the page shows when the real adapter answered)
     ("account", "account", "Account", "Change password"),
-    ("data", "backup", "Backup and restore", "Back up..."),
+    ("data", "backup", "Backup and restore", "Makes one file with your own data, to keep on a stick or another disk."),
     ("system", "update", "System update", "Installed: IYAKKI 0.1.0-alpha.13"),
-    ("people", "vault", "Vault", "Status: unlocked"),
+    ("people", "vault", "Vault", "Unlocked"),
     ("models", "model host", "Model host", "Run a model server on a Mac or a PC on your own network"),
     ("voice", "voice", "Voice", "Speech engines on this computer"),
-    ("agents", "agent", "Agents", "Look again"),
-    ("browser", "browser", "Browser", "Show pictures: on"),
+    ("agents", "agent", "Agents", "Coding agents that answer the chat next to the built-in models."),
+    ("browser", "browser", "Browser", "Show pictures"),
     ("network", "network", "Network", "The connection in use: Ethernet eth0."),
     ("netservices", "domains", "Domains", "Listener: Off: nothing listens for domain names"),
     ("firewall-shares", "firewall", "Firewall", "FIREWALL ON"),
     ("screen", "display", "Display", "1 connected: Virtual-1 1280x800."),
     ("look", "look", "Appearance", "Theme default"),
     ("sound-keys", "keys", "Keyboard", "Input profile"),
-    ("developer", "developer", "Developer mode", "Developer mode: On (by %s)" % ADMIN),
+    ("developer", "developer", "Developer mode", "On (by %s)" % ADMIN),
     ("cluster", "clusters", "Clusters", "No cluster on this machine"),
 ]
 
@@ -1539,15 +1645,15 @@ def sc_shares(c):
     t0 = int(time.time()) - 1
     w = settings_open(c, "shared", "Shared folders")
     name = "scnshare%04d" % (int(time.time()) % 10000)  # a leftover share of an earlier run keeps its own name
-    miss = has_words(w, "Media server: off.", "New share…", "Start/Stop", "Stop all")
+    # the redesigned page: rows `New share…`, `Media server` (`Off. Offers the audio and video ...`), `Stop all`; a share is a card with a switch (`NAME on/off`), `Copy link (NAME)` and a menu (QR, Edit, New secret, Delete)
+    miss = has_words(w, "New share…", "Media server", "Off. Offers the audio and video of the shared folders to players.")  # `Stop all` shows only while a share runs
     assert not miss, "the Shared folders page lacks %s" % miss
     c.dev.run("input", "click", "New share…")
     time.sleep(1.5)
     fill_field(c, "Name", "bad/name?")
     fill_field(c, "Folder", "/home/%s/Documents/scn-share" % ADMIN)
     next_page(c)
-    c.dev.run("input", "click", "Save")
-    time.sleep(2.5)
+    save_form(c, 2.5)
     refused = audit_after(c, t0, "shares.ui.create", "refused")
     assert refused, "a share name with / and ? was not refused by the manager: %s" % [r["detail"][:80] for r in c.audit()[-4:]]
     for _ in range(3):
@@ -1560,39 +1666,46 @@ def sc_shares(c):
     fill_field(c, "Name", name)
     fill_field(c, "Folder", "/home/%s/Documents/scn-share" % ADMIN)
     next_page(c)
-    c.dev.run("input", "click", "Save")
-    time.sleep(3)
+    save_form(c, 3.0)
     words = screen_words(screen_app(c)[1])
-    row = [x for x in words if x.startswith(name + "  :")]
-    assert row, "the share is not listed: %s" % [x for x in words if "share" in x.lower()][:4]
-    port = re.search(r":(\d+)$", row[0]).group(1)
+    # a share is named like the account's prefix plus the typed name (the field starts with the person's name): find its card by the typed name
+    card = [x for x in words if x.endswith(name)]
+    assert card, "the share is not listed: %s" % [x for x in words if "share" in x.lower()][:4]
+    card = card[0]
+
+    def state_of(ws):
+        """The `○ stopped · :8081` or `● running · 0 visitor(s) · :8081` line that follows this share's name (other shares have lines of their own)."""
+        at = ws.index(card) if card in ws else -1
+        for x in ws[at + 1:at + 6] if at >= 0 else []:
+            if re.match(r"^\S+ (running|stopped) · .*:\d+$", x):
+                return x
+        return ""
+    stopped = state_of(words)
+    assert "stopped" in stopped, "the new share's card does not say it is stopped with its port: %s" % [x for x in words if "stopped" in x or "running" in x][:3]
+    port = re.search(r":(\d+)$", stopped).group(1)
     assert audit_after(c, t0, "share.create", name), "no share.create audit line"
+    switch = card + " on/off"
     link = []
     answered = False
-    for choose in (False, True):  # the new share is already the chosen row; a click on the chosen row takes the choice away
-        if choose:
-            c.dev.run("input", "click", row[0])
-        c.dev.run("input", "click", "Start/Stop")
-        for _ in range(14):  # the start is audited first; the link and the firewall question come after it; a second click would stop the share
-            time.sleep(2)
-            if "Open it" in dialog_labels(c):  # the firewall question blocks the page until it is answered
-                click_dialog(c, "Open it")
-                answered = True
-                time.sleep(2.5)
-            words = screen_words(screen_app(c)[1])
-            link = [x for x in words if re.match(r"^http://\S+:%s/s/[0-9a-f]{32}/$" % port, x)]
-            if link:
-                break
-        if link or audit_after(c, t0, "share.start", "port=%s" % port):
+    c.dev.run("input", "click", switch)  # the card's switch starts the share
+    for _ in range(14):  # the start is audited first; the firewall question comes after it
+        time.sleep(2)
+        if "Open it" in dialog_labels(c):  # the firewall question blocks the page until it is answered
+            click_dialog(c, "Open it")
+            answered = True
+            time.sleep(2.5)
+        words = screen_words(screen_app(c)[1])
+        if "running" in state_of(words):
             break
-    for _ in range(2):  # the addresses of a share show when its row is the chosen one: choose it
+    assert "running" in state_of(words), "the card does not say running on port %s after the switch: %s" % (port, [x for x in words if "running" in x or "stopped" in x][:3])
+    c.dev.run("input", "click", "Copy link (%s)" % card)  # the page says the link in words as it copies it: `The link of NAME: http://HOST:PORT/s/SECRET/`
+    for _ in range(6):
+        time.sleep(1.5)
+        words = screen_words(screen_app(c)[1])
+        link = [m.group(1) for m in (re.search(r"The link of .*?: (http://\S+:%s/s/[0-9a-f]{32}/)" % port, x) for x in words) if m]
         if link:
             break
-        c.dev.run("input", "click", row[0])
-        time.sleep(2.5)
-        words = screen_words(screen_app(c)[1])
-        link = [x for x in words if re.match(r"^http://\S+:%s/s/[0-9a-f]{32}/$" % port, x)]
-    assert link, "no secret link after Start: %s" % [x for x in words if "http" in x or "shared" in x][:4]
+    assert link, "no secret link after Start: %s" % [x for x in words if "http" in x or "link" in x][:4]
     assert audit_after(c, t0, "share.start", "port=%s" % port) or audit_after(c, t0, "share.start", "on port %s" % port), "no share.start audit line"
     base = link[0].rsplit("/s/", 1)[0]
     tok = link[0].rsplit("/s/", 1)[1].strip("/")
@@ -1617,7 +1730,7 @@ def sc_shares(c):
     assert "404" in secs[2], "the bare address (no secret) answered: %s" % secs[2]
     assert "200" not in secs[3], "a dot-dot path left the shared folder: %s" % secs[3]
     assert "404" in secs[4], "a wrong secret answered: %s" % secs[4]
-    c.dev.run("input", "click", "Start/Stop")  # the share is still the chosen row
+    c.dev.run("input", "click", switch)  # the same switch stops it
     time.sleep(3)
     stopped = audit_after(c, t0, "share.stop")
     rc, closed = c.dev.sh("wget -q -T 3 -O - %s/s/%s/ 2>&1 | head -c 100; echo rc=$?" % (base, tok))
@@ -1902,7 +2015,7 @@ def ssh_delete_card(c, name):
 def sc_hostname(c):
     def rename(name):
         settings_open(c, "host name", "Host name")
-        c.dev.run("input", "click", "Change name")
+        c.dev.run("input", "click", "Host name now")  # the row of the redesigned page opens the name form (it was a `Change name` button)
         time.sleep(1.5)
         fill_field(c, "Lower-case", name)
         c.dev.run("input", "click", "Save")
@@ -1978,16 +2091,20 @@ def sc_backup(c):
     c.dev.run("files", "mkdir", "Documents/scn-backup")
     t0 = int(time.time()) - 1
     w = settings_open(c, "backup", "Backup and restore")
-    miss = has_words(w, "Back up...", "Open backup...", "Schedule...", "To a network share...", "Restore from a chain...", "Machine data...")
+    # the redesigned page: a card `Backup` whose buttons carry its name (`Back up... (Backup)`) and whose menu holds the other actions; each area is a row with `N file(s), N bytes. Included.`
+    c.dev.run("input", "click", "More (Backup)")
+    time.sleep(1)
+    labels = [b[4] for b in buttons_of(screen_app(c)[1])]
+    miss = [x for x in ("Back up... (Backup)", "Open backup... (Backup)", "Schedule... (Backup)", "To a network share... (Backup)", "Restore from a chain... (Backup)", "Machine data... (Backup)") if x not in labels]
     assert not miss, "the Backup page lacks %s" % miss
-    areas = [x for x in w if re.search(r" \d+ file\(s\), \d+ bytes, included$", x)]
+    areas = [x for x in w if re.match(r"^\d+ file\(s\), \d+ bytes\. Included\.$", x)]
     assert len(areas) >= 8, "the page lists %d areas" % len(areas)
-    c.dev.run("input", "click", "Back up...")
+    c.dev.run("input", "click", "Back up... (Backup)")
     time.sleep(2)
     fill_field(c, "Folder or stick", "/home/%s/Documents/scn-backup" % ADMIN, clear=70)
     fill_field(c, "Passphrase", "scn-pass-1204xyz")
     fill_field(c, "Repeat", "scn-pass-1204xyz")
-    c.dev.run("input", "click", "Save")
+    save_form(c, 2.0)  # the first press only takes the focus out of the last field
     made = None
     for _ in range(40):
         time.sleep(2)
@@ -2035,9 +2152,18 @@ echo "--- restore without yes"; iyakki backup restore --file scn.iybak --pass-fi
 def sc_vault_panel(c):
     t0 = int(time.time()) - 1
     w = settings_open(c, "vault", "Vault")
-    miss = has_words(w, "Status: unlocked", "New secret", "Delete", "Lock now", "Key file")
+    # the redesigned page: the card `System vault` (`Unlocked`), its `New secret (System vault)` button and a menu with `Lock now` and `Key file`; a secret is a card with Move and Delete in its menu
+    miss = has_words(w, "System vault", "Unlocked")
     assert not miss, "the Vault page lacks %s" % miss
-    c.dev.run("input", "click", "New secret")
+    labels = [b[4] for b in buttons_of(screen_app(c)[1])]
+    assert "New secret (System vault)" in labels, "no New secret button: %s" % labels[:20]
+    c.dev.run("input", "click", "More (System vault)")
+    time.sleep(1)
+    menu = [b[4] for b in buttons_of(screen_app(c)[1])]
+    assert "Lock now (System vault)" in menu and "Key file (System vault)" in menu, "the vault menu lacks Lock now or Key file: %s" % menu[:24]
+    c.dev.run("input", "click", "More (System vault)")  # close the menu again
+    time.sleep(0.8)
+    c.dev.run("input", "click", "New secret (System vault)")
     time.sleep(1.5)
     fill_field(c, "Name", "scn-secret")
     fill_field(c, "Value", "S3cretValue-1204-xyz")
@@ -2048,23 +2174,25 @@ def sc_vault_panel(c):
         if any(x.startswith("Stored `scn-secret`") for x in words):
             break
     assert any(x.startswith("Stored `scn-secret`") for x in words), "no stored sentence: %s" % [x for x in words if re.search(r"ecret|ault|ock|denied|unavail|refus|cannot|Cannot", x)][:8]
-    row = [x for x in words if x.startswith("scn-secret ") and "vault:scn-secret" in x]
-    assert row, "the secret is not listed with its reference"
+    row = ["scn-secret"] if "scn-secret" in words else []
+    assert row, "the secret is not listed as a card: %s" % [x for x in words if "scn" in x][:3]
     assert not any("S3cretValue" in x for x in words), "the secret value is on the screen"
     sets = audit_after(c, t0, "vault.system.set", "scn-secret")
     assert sets, "no vault.system.set audit line"
     logs = c.dev.run("logs", "--system")[1]
     assert "S3cretValue" not in logs, "the secret value is in the audit"
-    c.dev.run("input", "click", row[0])
-    c.dev.run("input", "click", "Delete")
+    if "Delete (scn-secret)" not in [b[4] for b in buttons_of(screen_app(c)[1])]:
+        c.dev.run("input", "click", "More (scn-secret)")
+        time.sleep(1)
+    c.dev.run("input", "click", "Delete (scn-secret)")
     time.sleep(1.5)
     click_dialog(c, "Delete")
     time.sleep(2.5)
     words = screen_words(screen_app(c)[1])
-    assert any(x.startswith("Deleted secret `scn-secret`") for x in words), "no deleted sentence"
-    assert not any(x.startswith("scn-secret ") for x in words), "the secret is still listed"
+    assert any(x.startswith("Deleted secret `scn-secret`") for x in words), "no deleted sentence: %s" % [x for x in words if "ecret" in x][:3]
+    assert "scn-secret" not in words, "the secret is still listed"
     c.note("vault_delete_audit", [r["action"] for r in c.audit() if r["ts"] >= t0 and r["action"].startswith("vault")])
-    return "Vault page over the real system vault (unlocked by the administrator's sign-in): a secret scn-secret was stored (audit vault.system.set), listed by its reference vault:scn-secret with no value on the screen or in any audit line, then deleted after the question and gone from the list"
+    return "Vault page over the real system vault (unlocked by the administrator's sign-in): a secret scn-secret was stored (audit vault.system.set), listed as a card with no value on the screen or in any audit line, then deleted after the question and gone from the list"
 
 
 @scenario("settings_vault_delete_is_audited", ["F-SDK-521"])
@@ -2086,7 +2214,7 @@ def sc_system_pages(c):
     memkb = int(re.search(r"MemTotal:\s+(\d+) kB", out).group(1))
     checks.append("Time: zone 'the machine's own (UTC)' = the guest's date")
     w = settings_open(c, "memory", "Memory")
-    zr = [x for x in w if x.startswith("auto   (")]
+    zr = [x for x in w if x.startswith("auto (") and "GiB at this RAM size" in x]
     assert zr, "no zram line: %s" % [x for x in w if "Compressed" in x][:3]
     gib = float(re.search(r"\(([\d.]+) GiB at this RAM size\)", zr[0]).group(1))
     assert abs(gib * 1024 * 1024 - memkb / 2) < memkb * 0.15, "zram size %.1f GiB is not about half of the guest's %d kB" % (gib, memkb)
@@ -2098,7 +2226,9 @@ def sc_system_pages(c):
     assert "QEMU DVD-ROM" in dm, "dmesg does not have the line the page shows"
     checks.append("Last session log: kernel lines of the previous boot, the same lines `dev dmesg` finds")
     w = settings_open(c, "startup", "Startup")
-    assert not has_words(w, "Firewall: ready", "Sound: off. not on this machine", "Dev cluster (k3s): off. not on this machine"), "Startup page"
+    # one row per service since the redesign: its name, `ready` or `off`, then the dot line (`○ off. not on this machine`)
+    assert row_value(w, "Firewall") == "ready" and row_value(w, "Sound") == "off" and row_value(w, "Dev cluster (k3s)") == "off", "Startup page: %s %s %s" % (row_value(w, "Firewall"), row_value(w, "Sound"), row_value(w, "Dev cluster (k3s)"))
+    assert "○ off. not on this machine" in w, "Startup page: no `not on this machine` line"
     rc, fw = c.dev.run("config", "firewall", "list")
     assert "Firewall on" in fw
     checks.append("Startup: Firewall ready = `config firewall list` says on; Sound and k3s off = status")
@@ -2117,7 +2247,7 @@ def sc_system_pages(c):
     assert tiles and not ({"RADIO", "MEDIA", "TALES", "VOICE"} & set(tiles)), "the Media group still offers a tile Cloud mode hides: %s" % tiles
     checks.append("Cloud mode: on by itself because the guest has no sound card (as `dev doctor`), RADIO is hidden")
     w = settings_open(c, "notif", "Notifications")
-    assert not has_words(w, "Warnings about the system: Show (settings)", "Matrix account..."), "Notifications page"
+    assert row_value(w, "Warnings about the system") == "Show" and "Matrix account" in w, "Notifications page: %s" % row_value(w, "Warnings about the system")
     checks.append("Notifications: the nine kinds with their levels")
     return "Settings, This computer, over the real system and people ports: %s" % "; ".join(checks)
 
@@ -2126,7 +2256,8 @@ def sc_system_pages(c):
 def sc_models_agents(c):
     checks = []
     w = settings_open(c, "agent", "Agents")
-    assert any("Claude Code is not installed (no `claude` program was found)" in x for x in w), "Agents page does not say Claude Code is missing"
+    labels = [b[4] for b in buttons_of(screen_app(c)[1])]
+    assert w.count("○ Not installed") >= 2 and "Install (Claude Code)" in labels and "Install (GitHub Copilot)" in labels, "Agents page does not say Claude Code and Copilot are missing: %s" % [x for x in w if "nstall" in x][:4]
     out = c.shell_ok("which claude copilot 2>&1 | wc -l")
     assert out.strip() == "0", "the guest has an agent program the page did not see: %s" % out
     checks.append("Agents: Claude Code and Copilot not installed = no program in the guest's path")
@@ -2136,20 +2267,18 @@ def sc_models_agents(c):
     assert app == "RAG" and any("3 documents indexed" in x for x in screen_words(st)), "the RAG tile does not say 3 documents indexed: %s" % [x for x in screen_words(st) if "document" in x][:3]
     w = settings_open(c, "rag", "Documents (RAG)")
     rag = [x for x in w if "docs," in x and "chunks" in x]
-    assert rag and any(x.startswith("shared 3 docs") for x in rag), "Documents page: %s" % rag[:3]
-    checks.append("Documents (RAG): 'shared 3 docs, 5 chunks' = the RAG tile's '3 documents indexed'")
+    assert rag and any(x.startswith("shared: 3 docs") for x in rag), "Documents page: %s" % rag[:3]
+    checks.append("Documents (RAG): 'shared: 3 docs, 5 chunks' = the RAG tile's '3 documents indexed'")
     t0 = int(time.time()) - 1
     w = settings_open(c, "browser", "Browser")
-    c.dev.run("input", "click", "Show pictures: on")
+    click_switch(c, "Show pictures")  # a switch row since the redesign (it was a button that said `Show pictures: on`)
     time.sleep(2)
     try:
-        now = [x for x in screen_words(screen_app(c)[1]) if x.startswith("Show pictures")]
-        assert now and now[0] == "Show pictures: off", "the switch did not turn off: %s" % now
         assert audit_after(c, t0, "settings.browser", "Pictures: off"), "no audit line settings.browser Pictures: off"
     finally:
-        c.dev.run("input", "click", "Show pictures: off")
+        click_switch(c, "Show pictures")
         time.sleep(2)
-    assert [x for x in screen_words(screen_app(c)[1]) if x.startswith("Show pictures")][0] == "Show pictures: on", "not put back"
+    assert audit_after(c, t0, "settings.browser", "Pictures: on"), "not put back: no audit line settings.browser Pictures: on"
     checks.append("Browser: the Show pictures switch flipped and was audited (settings.browser)")
     return "Models, agents and browser pages over the real adapters: %s" % "; ".join(checks)
 
@@ -2166,28 +2295,55 @@ def close_dialogs(c):
 @scenario("settings_voice_page_matches_the_voice_settings", ["F-SDK-563", "F-SDK-561"])
 def sc_voice(c):
     w = settings_open(c, "voice", "Voice")
+    # the redesigned page: numbers are rows (`Speaking speed` / `100%`, `Pause length` / `1.5 s`); the on/off choices are switch rows whose state is not text, so each is pressed twice and the core's own setting must flip and come back
     shown = {}
-    for x in w:
-        for key, pat in (("voice.speed_pct", r"^Speed and highlight: (\d+)%"), ("voice.pause_ms", r"^End a dictation after a pause: on, ([\d.]+) s"), ("voice.speak_replies", r"^Read replies aloud: (on|off)$"),
-                         ("voice.keep_listening", r"^Keep listening: (on|off)$"), ("voice.auto_send", r"^Send at once: (on|off)$"), ("voice.fix_wording", r"^Correct my wording: (on|off)$")):
-            m = re.match(pat, x)
-            if m and key not in shown:
-                shown[key] = m.group(1)
-    assert len(shown) == 6, "the Voice page lacks lines: %s" % shown
+    m = re.match(r"^(\d+)%$", row_value(w, "Speaking speed") or "")
+    if m:
+        shown["voice.speed_pct"] = m.group(1)
+    m = re.match(r"^([\d.]+) s$", row_value(w, "Pause length") or "")
+    if m:
+        shown["voice.pause_ms"] = str(int(float(m.group(1)) * 1000))
+    assert len(shown) == 2, "the Voice page lacks its Speaking speed or Pause length row: %s %s" % (row_value(w, "Speaking speed"), row_value(w, "Pause length"))
     for key, val in shown.items():
         got = parse_kv(c.dev.run("config", "get", key)[1], key)
-        want = {"on": "true", "off": "false"}.get(val, val)
-        if key == "voice.pause_ms":
-            want = str(int(float(val) * 1000))
-        assert got == want, "%s: the page says %s, the core says %s" % (key, val, got)
-    miss = has_words(w, "No speech engine was found.", "Speech engines on this computer", "Test sentence: This is the IYAKKI voice test.", "Speech-to-text engine", "Text-to-speech engine")
+        assert got == val, "%s: the page says %s, the core says %s" % (key, val, got)
+    flipped = []
+    for key, label in (("voice.speak_replies", "Read replies aloud"), ("voice.keep_listening", "Keep listening"), ("voice.auto_send", "Send at once")):
+        before = parse_kv(c.dev.run("config", "get", key)[1], key)
+        click_switch(c, label)
+        time.sleep(1.5)
+        try:
+            after = parse_kv(c.dev.run("config", "get", key)[1], key)
+            assert after in ("true", "false") and after != before, "%s: pressing %r left the core's setting at %s (was %s)" % (key, label, after, before)
+        finally:
+            click_switch(c, label)
+            time.sleep(1.5)
+        assert parse_kv(c.dev.run("config", "get", key)[1], key) == before, "%s was not put back to %s" % (key, before)
+        flipped.append(key)
+    miss = has_words(w, "No speech engine was found.", "Speech engines on this computer", "Speech-to-text engine", "Text-to-speech engine", "Wake phrase (experimental)", "Gemini voice (experimental)", "Alexa (Amazon)")
     assert not miss, "the Voice page lacks %s" % miss
     out = c.shell_ok("which piper espeak espeak-ng 2>&1 | wc -l; which arecord aplay | wc -l")
     assert out.split()[0] == "0" and out.split()[1] == "2", "the guest's speech programs are not what the page says: %s" % out
-    for query, label in (("wake", "Wake phrase (experimental)"), ("gemini voice", "Gemini voice (experimental)"), ("alexa", "Alexa (Amazon)")):
-        w2 = settings_open(c, query, label)
-        assert not any("this core does not serve this call" in x for x in w2), "%s: 'this core does not serve this call'" % label
-    return "Voice page over the real voice port: its six switches and numbers (%s) are the core's own voice.* settings read with `dev config get`; 'No speech engine was found' agrees with a guest that has no piper or espeak, and the record and play commands it names (arecord, aplay) exist; the Wake phrase, Gemini voice and Alexa pages of the area open" % ", ".join("%s=%s" % kv for kv in sorted(shown.items()))
+    return "Voice page over the real voice port: its two numbers (%s) are the core's own voice.* settings read with `dev config get`; its three switches (%s) each moved the core's setting when pressed and put it back; 'No speech engine was found' agrees with a guest that has no piper or espeak, and the record and play commands it names (arecord, aplay) exist; the Wake phrase, Gemini voice and Alexa rows are on the page" % (", ".join("%s=%s" % kv for kv in sorted(shown.items())), ", ".join(flipped))
+
+
+@scenario("settings_voice_correct_my_wording_switch_reaches_the_core", ["F-SDK-563"], known="KI-5580")
+def sc_voice_wording(c):
+    """The `Correct my wording` switch of the Voice page goes through the dictation fixer of the core (a call of the UI program to the core): KI-5580, the core read its argument wrongly."""
+    settings_open(c, "voice", "Voice")
+    before = parse_kv(c.dev.run("config", "get", "voice.fix_wording")[1], "voice.fix_wording")
+    click_switch(c, "Correct my wording")
+    time.sleep(1.5)
+    try:
+        after = parse_kv(c.dev.run("config", "get", "voice.fix_wording")[1], "voice.fix_wording")
+        shown = [x for x in screen_words(screen_app(c)[1]) if "arguments are wrong" in x]
+        assert not shown, "the page answered %r" % shown[0]
+        assert after in ("true", "false") and after != before, "pressing Correct my wording left the core's setting at %s (was %s)" % (after, before)
+    finally:
+        click_switch(c, "Correct my wording")
+        time.sleep(1.5)
+    assert parse_kv(c.dev.run("config", "get", "voice.fix_wording")[1], "voice.fix_wording") == before, "voice.fix_wording was not put back"
+    return "the Correct my wording switch of the Voice page moved the core's voice.fix_wording (%s then back) with no error sentence on the page" % after
 
 
 @scenario("settings_apps_and_events_pages_read_the_core", ["F-SDK-580"])
@@ -2200,7 +2356,7 @@ def sc_apps_pages(c):
     w = settings_open(c, "app events", "App events")
     assert any("No app is listening for events yet" in x for x in w), "App events page: %s" % [x for x in w if "event" in x.lower()][:3]
     w = settings_open(c, "agent", "Agents")
-    assert any("Claude Code is not installed" in x for x in w) and not has_words(w, "Look again", "Install", "Login"), "Agents page"
+    assert w.count("○ Not installed") >= 2 and "Coding agents that answer the chat next to the built-in models." in w, "Agents page: %s" % [x for x in w if "nstall" in x][:4]
     return "Apps access shows %d lines of the core's own access log (who, which app, what it asked, allowed or refused); App events says no app listens yet (none is installed); Agents lists the missing vendor programs" % len(lines)
 
 
@@ -2211,8 +2367,11 @@ def sc_choosers(c):
     homedirs = sorted(n.rstrip("/") + "/" for k, n in rows if k == "dir" and not n.startswith("."))  # the chooser does not list hidden folders
     assert "Documents/" in homedirs, "the person's home has no Documents: %s" % ls[:200]
     seen = []
-    for query, label, button, browse in (("backup", "Backup and restore", "Back up...", "Browse for Folder"), ("vault", "Vault", "Key file", "Browse for Path")):
+    for query, label, more, button, browse in (("backup", "Backup and restore", None, "Back up... (Backup)", "Browse for Folder"), ("vault", "Vault", "More (System vault)", "Key file (System vault)", "Browse for Path")):
         settings_open(c, query, label)
+        if more:  # the redesigned cards keep the less used actions in their menu
+            c.dev.run("input", "click", more)
+            time.sleep(1)
         c.dev.run("input", "click", button)
         time.sleep(1.5)
         names = [l for l in dialog_labels(c) if l.startswith(browse)]

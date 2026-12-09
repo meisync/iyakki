@@ -68,6 +68,27 @@ class InTree(unittest.TestCase):
         self.assertTrue(plan[1].startswith("ls /dev/video* >/dev/null 2>&1 ||"), "the loopback is tried only when no video device exists yet")
 
 
+    def test_the_stripe_wraps_round_the_picture_so_a_long_run_never_runs_out_of_rows(self):
+        h = 4
+        a, b = virtualcam.frame_yuyv(1, 8, h), virtualcam.frame_yuyv(1 + h, 8, h)
+        self.assertEqual(a, b, "frame n and frame n + height have the stripe on the same row")
+        self.assertNotEqual(a, virtualcam.frame_yuyv(2, 8, h))
+        row = 8 * 2
+        self.assertEqual(a[row:2 * row][0::2][:4], bytes([255] * 4), "the stripe is bright white on its row")
+        self.assertNotEqual(a[:row][0::2][:4], bytes([255] * 4), "and not on the others")
+
+    def test_the_plan_feeds_the_given_frame_file_for_the_given_time_into_the_given_device_and_a_bad_device_name_is_refused(self):
+        plan = virtualcam.camera_plan("/tmp/g.yuyv", "/dev/video7", 45)
+        feeder = plan[2]
+        self.assertIn("cat /tmp/g.yuyv > /dev/video7", feeder)
+        self.assertIn("+ 45 ))", feeder)
+        self.assertIn("video_nr=7", plan[1])
+        with self.assertRaises(ValueError):
+            virtualcam.camera_plan("/tmp/g.yuyv", "/dev/videoX", 45)
+        with self.assertRaises(ValueError):
+            virtualcam.camera_plan("/tmp/g.yuyv", "/dev/video7", -1)
+
+
 class Guest(unittest.TestCase):
     class Fake:
         def __init__(self, out):

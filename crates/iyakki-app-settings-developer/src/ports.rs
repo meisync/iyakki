@@ -63,6 +63,8 @@ pub struct RestartGrant {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trust {
     pub patches: bool,
+    /// "App development trusted" (neither patches nor full trust).
+    pub app: bool,
     pub text: String,
 }
 
@@ -123,8 +125,19 @@ pub struct DevSnapshot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrustLevel {
     Patches,
+    /// "App development trusted": the cards of app development only.
+    App,
+    /// "Trusted dev computer" (full trust): every card a person could answer, but never the never-list.
     Everything,
 }
+
+/// The words of the full-trust warning card (the same words as the shared trusted-computer module; the apps crate has a test that they match).
+pub const FULL_TRUST_TITLE: &str = "Turn on full trust?";
+pub const FULL_TRUST_WARNING: &str = "This lets a connected computer answer every question this computer would ask you, so it can change settings, install and remove software and act on your files without you being asked. Use full trust only on a dedicated development or test machine. Do not turn it on for a computer that holds valuable, sensitive or personal data (your own accounts, vault secrets, private files, other people's data). Every answer is written to the audit log. You can switch it off at any time, and it ends when you sign out.";
+pub const FULL_TRUST_ON: &str = "Turn on full trust";
+pub const FULL_TRUST_OFF: &str = "Keep it off";
+pub const FULL_TRUST_LINE: &str = "full trust: dedicated machine only, no valuable, sensitive or personal data";
+pub const APP_TRUST_LINE: &str = "lets a connected computer manage the apps it installs";
 
 /// A change the Developer page asks the port to make. Each one is what a key or a button of the old page did, through `DevModeApi` or the core handle.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,6 +151,10 @@ pub enum DevAction {
     AllowPeer(String),
     NetworkWide(bool),
     SetPairingScope { scope: String, on: bool },
+    /// Show a pairing code whose computer will get exactly these scopes (D-DEVMODE-UX-1: chosen before pairing; the port makes the same checked calls as StartPairing and SetPairingScope).
+    StartPairingWith { scopes: Vec<String> },
+    /// Set the scopes of the open pairing to exactly these.
+    SetPairingScopes { scopes: Vec<String> },
     SetScope { computer: String, scope: String, on: bool },
     GrantDiagnostic(String),
     SetApiScope { computer: String, scope: String, on: bool },
@@ -516,6 +533,17 @@ impl DeveloperPort for MemDeveloper {
                 s.pairing = Some(PairingInfo { code: "123456".into(), fingerprint: "AB:CD:EF:01:23:45".into(), instructions: "On the computer: iyakki dev pair 192.168.1.5:7700".into(), scopes: vec!["debug".into()] });
                 say("Type the code on the computer.")
             }
+            DevAction::StartPairingWith { scopes } => {
+                s.pairing = Some(PairingInfo { code: "123456".into(), fingerprint: "AB:CD:EF:01:23:45".into(), instructions: "On the computer: iyakki dev pair 192.168.1.5:7700".into(), scopes: scopes.clone() });
+                say("Type the code on the computer.")
+            }
+            DevAction::SetPairingScopes { scopes } => match s.pairing.as_mut() {
+                Some(p) => {
+                    p.scopes = scopes.clone();
+                    say("The computer that pairs will get the scopes shown.")
+                }
+                None => Err("No pairing code is showing.".into()),
+            },
             DevAction::CancelPairing => {
                 s.pairing = None;
                 say("The pairing code is cancelled.")
@@ -598,7 +626,7 @@ impl DeveloperPort for MemDeveloper {
             },
             DevAction::Trust { computer, level, hours } => match s.computers.iter_mut().find(|c| &c.name == computer) {
                 Some(c) => {
-                    c.trust = Some(Trust { patches: *level == TrustLevel::Patches, text: hours.map_or("until you switch it off".to_string(), |h| format!("for {h} h")) });
+                    c.trust = Some(Trust { patches: *level == TrustLevel::Patches, app: *level == TrustLevel::App, text: hours.map_or("until you switch it off".to_string(), |h| format!("for {h} h")) });
                     say(&format!("{computer} is trusted."))
                 }
                 None => Err("No such computer.".into()),

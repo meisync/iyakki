@@ -26,6 +26,10 @@ pub trait LocalSink {
     fn finish(&mut self, name: &str) -> Result<String, String>;
     /// Throw away what is held (a file that did not arrive intact).
     fn discard(&mut self, name: &str);
+    /// F-SDK-9950e: the person said yes to saving `name` (`size` bytes) here, before the first piece. A sink whose host asks again (the core's card) relays the yes; an `Err` sentence stops the download.
+    fn allow(&mut self, _name: &str, _size: u64) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// One download in progress.
@@ -110,6 +114,8 @@ struct SinkInner {
     /// Fail every append after this many good ones, with this sentence.
     fail: Option<(usize, String)>,
     good: usize,
+    allowed: Vec<(String, u64)>,
+    refuse: Option<String>,
 }
 
 /// A made-up sink in memory: keeps what is appended, can hold bytes from an earlier try and can fail on purpose. A clone is another handle on the same files.
@@ -140,6 +146,14 @@ impl MemSink {
     pub fn appends(&self) -> Vec<(String, usize)> {
         self.inner.borrow().appends.clone()
     }
+    /// `(name, size)` of every yes the sink was told.
+    pub fn allowed(&self) -> Vec<(String, u64)> {
+        self.inner.borrow().allowed.clone()
+    }
+    /// Make `allow` fail with `why`.
+    pub fn refuse_allow(&self, why: &str) {
+        self.inner.borrow_mut().refuse = Some(why.into());
+    }
     pub fn finished(&self) -> Vec<String> {
         self.inner.borrow().finished.clone()
     }
@@ -166,6 +180,14 @@ impl LocalSink for MemSink {
         i.files.entry(name.into()).or_default().extend_from_slice(bytes);
         i.appends.push((name.into(), bytes.len()));
         i.good += 1;
+        Ok(())
+    }
+    fn allow(&mut self, name: &str, size: u64) -> Result<(), String> {
+        let mut i = self.inner.borrow_mut();
+        if let Some(why) = i.refuse.clone() {
+            return Err(why);
+        }
+        i.allowed.push((name.into(), size));
         Ok(())
     }
     fn finish(&mut self, name: &str) -> Result<String, String> {

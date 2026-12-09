@@ -53,6 +53,7 @@ text 20 706 12 9ea5b7ff regular 4%20of%204
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 800 button Behind%20the%20dialog
 rrect 8 237.79999 344 264.40002 10 0c0e13ff
+outline 8 237.79999 344 264.40002 10 1 3a3f4eff
 text 20 249.79999 20 eaedf4ff bold Commit%20message
 clip 20 282.8 320 174.40001
 text 20 282.8 13 acb2c2ff regular A%20summary%2C%20then%20details%20on%20free%20lines.

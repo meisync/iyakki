@@ -955,13 +955,14 @@ impl LabApp {
         }
     }
 
-    pub fn from_clipboard(&mut self) {
+    pub fn from_clipboard(&mut self, port: &dyn LabPort) {
         if self.job.is_some() {
             return;
         }
         match iyakki_uikit::ui::clipboard::latest_image() {
             Some((w, h, rgba)) => {
                 let now = self.now();
+                port.audit("lab.clipboard", "one picture");
                 self.start("Preparing the clipboard picture", move |tx, _| {
                     let t = Instant::now();
                     let r = lab_pic::prepare_rgba(w, h, rgba, "the clipboard");
@@ -1137,7 +1138,7 @@ impl LabApp {
                 }
             }
             T_SRC_SCREEN => self.modal = Some(Modal::Source(Src::Screen)),
-            T_SRC_CLIP => self.from_clipboard(),
+            T_SRC_CLIP => self.from_clipboard(port),
             T_BROWSE => self.open_file_picker(false),
             T_VIDEO_BROWSE => self.open_file_picker(true),
             T_ASK => {

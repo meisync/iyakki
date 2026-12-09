@@ -33,6 +33,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 500 button Behind%20the%20dialog
 rrect 120 157.625 560 164.75 10 0c0e13ff
+outline 120 157.625 560 164.75 10 1 3a3f4eff
 text 132 169.625 20 eaedf4ff bold Change%20the%20story
 clip 132 202.625 536 74.75
 text 132 202.625 13 eaedf4ff bold What%20should%20change%3F

@@ -29,6 +29,8 @@ pub const PREFIX: &str = "chat-";
 const MAX_RUN: usize = 48;
 /// Finished runs kept per person (the oldest go first).
 const KEEP_FINISHED: usize = 30;
+/// Messages kept for a run that has not taken them yet.
+pub const MAX_MESSAGES: usize = 8;
 
 /// The work id of a run.
 pub fn work_id(run: &str) -> String {
@@ -58,6 +60,12 @@ struct Rec {
     card: Option<(String, String)>,
     /// What the person asked of the run: `go`, `pause` or `stop`.
     control: String,
+    /// F-IDE-142: the person's answer to the card the run waits on (card id, allowed), kept until the run takes it.
+    #[serde(default)]
+    answer: Option<(String, bool)>,
+    /// F-IDE-142: the person's messages for the run, kept until the run takes them.
+    #[serde(default)]
+    messages: Vec<String>,
     boot: String,
     updated_ms: u64,
 }
@@ -151,6 +159,9 @@ pub fn report(data: &Path, user: &str, v: &ChatRunView) -> Result<(), String> {
         pct: v.pct.min(100),
         card: v.card.as_ref().map(|(i, t)| (name_of(i, 64), line(t, 200))),
         control,
+        // an answer or a message the run has not taken yet stays; an answer to a card that is gone with the run's next state is dropped
+        answer: old.as_ref().and_then(|o| o.answer.clone()).filter(|_| matches!(v.state.as_str(), "needs_you")),
+        messages: old.as_ref().map(|o| o.messages.clone()).unwrap_or_default(),
         boot: boot(),
         updated_ms: iyakki_shared::jobs::now_ms(),
     };
@@ -163,6 +174,50 @@ pub fn report(data: &Path, user: &str, v: &ChatRunView) -> Result<(), String> {
 pub fn control(data: &Path, user: &str, run: &str) -> Result<String, String> {
     file_of(data, user, run)?;
     Ok(read(data, user, run).map_or_else(|| "go".to_string(), |r| r.control))
+}
+
+/// F-IDE-142: what the person sent to the run since it last looked: the answer to its card and messages, once.
+pub fn take_inbox(data: &Path, user: &str, run: &str) -> Result<iyakki_agent_api::ChatRunInbox, String> {
+    file_of(data, user, run)?;
+    let Some(mut r) = read(data, user, run) else { return Ok(Default::default()) };
+    if r.answer.is_none() && r.messages.is_empty() {
+        return Ok(Default::default());
+    }
+    let got = iyakki_agent_api::ChatRunInbox { answer: r.answer.take(), messages: std::mem::take(&mut r.messages) };
+    write(data, user, &r)?;
+    Ok(got)
+}
+
+/// The person's yes or no to the card the run waits on, kept for the run (once). The card must be the one that waits now.
+pub fn answer(data: &Path, user: &str, work: &str, card: &str, allow: bool) -> Result<(), String> {
+    let mut r = mine(data, user, work)?;
+    if r.state != "needs_you" || r.card.as_ref().map(|c| c.0.as_str()) != Some(card) || r.answer.is_some() {
+        return Err("that approval is not waiting in this run".into());
+    }
+    r.answer = Some((card.to_string(), allow));
+    write(data, user, &r)?;
+    log::info!("work.answer: {work} card answered {} through the agent inbox", if allow { "yes" } else { "no" });
+    Ok(())
+}
+
+/// The summary line of the card a chat run waits on (for the question).
+pub fn waiting_card(data: &Path, user: &str, work: &str) -> Option<(String, String)> {
+    mine(data, user, work).ok().filter(|r| r.state == "needs_you").and_then(|r| r.card)
+}
+
+/// A message for the run, kept (cleaned, cut) until the run takes it. A finished run takes none; at most [`MAX_MESSAGES`] wait.
+pub fn tell(data: &Path, user: &str, work: &str, text: &str) -> Result<(), String> {
+    let mut r = mine(data, user, work)?;
+    if is_final(&r.state) {
+        return Err(format!("{work} is over already: start a new chat run in its workspace"));
+    }
+    if r.messages.len() >= MAX_MESSAGES {
+        return Err(format!("{MAX_MESSAGES} messages are waiting for {work} already: it takes them between its steps"));
+    }
+    r.messages.push(line(text, 2000));
+    write(data, user, &r)?;
+    log::info!("work.tell: {work} was sent a message of {} characters through the agent inbox", text.chars().count());
+    Ok(())
 }
 
 /// Bring the person's ledger up to date with their chat runs (cheap: an unchanged run writes nothing). A ledger failure is logged, never raised.

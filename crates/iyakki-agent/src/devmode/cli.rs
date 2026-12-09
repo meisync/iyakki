@@ -57,7 +57,7 @@ pub(super) struct Args {
     pub(super) after: Vec<String>,
 }
 
-const WITH_VALUE: [&str; 50] = ["--from", "--to", "--subnet", "--port", "--code", "--name", "--as", "--fingerprint", "--device", "--home", "-o", "--default", "--forget", "--rename", "--layer", "--grep", "-n", "--source", "--display", "--record", "--fps", "--minutes", "--reason", "--lines", "--image", "--set", "--kind", "--url", "--key-file", "--key-env", "--ports", "--proto", "--comment", "--file", "--value", "--version", "--variant", "--sign", "--delta-from", "--against", "--bin", "--target", "--seconds", "--max", "--repo", "--base", "--reopen", "--fetch", "--retries", "--since"];
+const WITH_VALUE: [&str; 54] = ["--from", "--to", "--subnet", "--port", "--code", "--name", "--as", "--fingerprint", "--device", "--home", "-o", "--default", "--forget", "--rename", "--layer", "--grep", "-n", "--source", "--display", "--record", "--fps", "--minutes", "--reason", "--lines", "--image", "--set", "--kind", "--url", "--key-file", "--key-env", "--ports", "--proto", "--comment", "--file", "--value", "--version", "--variant", "--sign", "--delta-from", "--against", "--bin", "--target", "--seconds", "--max", "--repo", "--base", "--reopen", "--fetch", "--retries", "--since", "--base-record", "--layer-override", "--commit", "--for-layer"];
 
 impl Args {
     pub(super) fn parse(a: &[String]) -> Result<Args, String> {

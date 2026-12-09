@@ -246,6 +246,45 @@ fn calls_that_took_ui_objects_run_over_the_cores_own() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// KI-5958: the fleet card is asked at the core (the UI's gate never runs), so the core must hear that the call is the work of a press at the
+/// screen. A person's own press answers it; a paired computer's press answers it only at full trust; a call that is no press is refused.
+#[test]
+fn a_press_at_the_screen_reaches_the_cores_card_and_a_call_without_one_is_refused() {
+    use iyakki_core_api::devtrust::{DevLevel, TrustedDevLookup};
+    use iyakki_core_api::guarded::GestureCard;
+    struct Lookup;
+    impl TrustedDevLookup for Lookup {
+        fn level(&self, c: &str) -> DevLevel {
+            match c {
+                "boss" => DevLevel::Os,
+                "appdev" => DevLevel::App,
+                _ => DevLevel::Default,
+            }
+        }
+        fn note(&self, _: &str, _: DevLevel, _: &str, _: &str) {}
+    }
+    let card = Arc::new(GestureCard::new(Duration::from_secs(1)));
+    card.set_trust(Arc::new(Lookup));
+    let dir = std::env::temp_dir().join(format!("iyakki-press-users-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let users = iyakki_accounts::UsersRef::new(Arc::new(Arc::new(Mutex::new(iyakki_accounts::UserStore::open(&dir.join("users.json")).unwrap()))));
+    let os = iyakki_compose::rpc::ui_os_with_card(Arc::new(iyakki_core_fake::FakeOs::new()), &dir, Some(card.clone()));
+    let (c2, os2) = (card.clone(), os.clone());
+    let m = machine_with("press", move |r| r.with_env(os2, users).with_press_card(c2));
+    let h = &m.remote;
+    let act = || h.fleet_act(Arc::new(iyakki_core_fake::FakeOs::new()), Arc::new(Never), Arc::new(|_, _| {}), iyakki_shared::fleetview::FleetAct::Tls(true));
+    let refused = |r: Result<String, String>| r.err().is_some_and(|e| e.contains("no_card"));
+    assert!(refused(act()), "no press: the hard ask stays refused");
+    assert!(!refused(card.dispatch(act)), "the person's own press answers the card at the core");
+    assert!(!refused(card.dispatch_trusted("boss", act)), "a paired computer at full trust answers it");
+    assert!(refused(card.dispatch_trusted("appdev", act)), "app-level trust does not");
+    assert!(refused(card.dispatch_trusted("stranger", act)), "an unknown computer does not");
+    // the claim is read only from the machine's own screen socket; a call without a press does not borrow the one before it
+    assert!(refused(act()), "the press ended with the dispatch");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A gate that a test would notice if it were used.
 struct Never;
 impl Fleet for Never {

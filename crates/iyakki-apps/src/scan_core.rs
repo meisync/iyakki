@@ -18,6 +18,42 @@ use crate::fx;
 use crate::gfx::{rgb, Face, Gfx};
 use crate::ui::{Event, DIM, ERR, MUTED, OK, R, TEXT};
 
+/// One look at a decoded QR code while parts may be collecting (F-MOB-09).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Got {
+    /// A single code, or the whole text of a row of parts: hand it over.
+    Whole(Vec<u8>),
+    /// Not yet: what to tell the person (plain words, never the text read).
+    Waiting(String),
+}
+
+/// Puts the codes of one long text together (`iyakki_mobile_proto::qrparts`): a plain code is handed over as it is, the parts of a transfer come in any
+/// order and any number of times, another code held up in between is ignored, a part of another transfer is refused in words.
+#[derive(Default)]
+pub struct Collector {
+    asm: iyakki_mobile_proto::qrparts::Assembler,
+}
+
+impl Collector {
+    /// Parts are being collected.
+    pub fn collecting(&self) -> bool {
+        !self.asm.missing().is_empty()
+    }
+
+    pub fn feed(&mut self, bytes: Vec<u8>) -> Got {
+        use iyakki_mobile_proto::qrparts::{PartsError, Progress};
+        match self.asm.push(&bytes) {
+            Ok(Progress::Done { data, .. }) => Got::Whole(data),
+            Ok(Progress::Need { have, total }) => Got::Waiting(format!("Part {have} of {total} read. Show the next code; any order is fine.")),
+            Err(PartsError::NotAPart) if !self.collecting() => Got::Whole(bytes),
+            Err(PartsError::NotAPart) => Got::Waiting("That is not a part of the text being read. Keep showing its parts.".into()),
+            Err(PartsError::OtherTransfer) => Got::Waiting("That part belongs to another text. Keep showing the first text's parts, or stop and start again.".into()),
+            Err(PartsError::Corrupt) => Got::Waiting("All parts came but the checksum does not fit: a part was misread. Start again from the first code.".into()),
+            Err(_) => Got::Waiting("That part is damaged. Show it again.".into()),
+        }
+    }
+}
+
 /// The camera stops by itself after this long.
 pub const SCAN_SECS: u64 = 60;
 /// A new frame is looked at no more often than this.
@@ -83,6 +119,8 @@ pub struct Session {
     started: Option<Instant>,
     limit: Duration,
     seen: u64,
+    /// Pictures given to the decoder so far.
+    looked: u64,
     last: Option<Instant>,
     /// What to tell the person (plain words), and whether it is good news.
     said: Option<(String, bool)>,
@@ -90,11 +128,13 @@ pub struct Session {
     no_camera: &'static str,
     /// A time budget per frame for the decoder; `None` is the decoder's own (30 ms, in proportion above 640x480). Only tests set one.
     budget: Option<Duration>,
+    /// F-MOB-09: the parts of a long text collected so far.
+    parts: Collector,
 }
 
 impl Session {
     pub fn new(src: Arc<CamSource>, no_camera: &'static str) -> Session {
-        Session { src, step: Step::Off, cam_name: String::new(), live: None, started: None, limit: Duration::from_secs(SCAN_SECS), seen: 0, last: None, said: None, no_camera, budget: None }
+        Session { src, step: Step::Off, cam_name: String::new(), live: None, started: None, limit: Duration::from_secs(SCAN_SECS), seen: 0, looked: 0, last: None, said: None, no_camera, budget: None, parts: Collector::default() }
     }
 
     /// A shorter time limit (tests).
@@ -116,6 +156,11 @@ impl Session {
     /// The camera is on right now (drives the "camera is on" indicator).
     pub fn on(&self) -> bool {
         self.live.is_some()
+    }
+
+    /// How many camera pictures the decoder has been given so far (a picture with no code in it counts too).
+    pub fn pictures_looked_at(&self) -> u64 {
+        self.looked
     }
 
     pub fn said(&self) -> Option<&(String, bool)> {
@@ -222,7 +267,15 @@ impl Session {
         self.seen = n;
         self.last = Some(Instant::now());
         let frame = live.latest()?;
+        self.looked += 1;
         let bytes = decode_frame_with(&frame, self.budget)?;
+        let bytes = match self.parts.feed(bytes) {
+            Got::Whole(b) => b,
+            Got::Waiting(w) => {
+                self.said = Some((w, true));
+                return None;
+            }
+        };
         match accept(&bytes) {
             Ok((v, msg)) => {
                 self.stop(Some(&msg));
@@ -364,3 +417,7 @@ mod desktop_tests {
         assert_eq!(dev.expect("the browser's camera is offered").name, "Browser camera");
     }
 }
+
+#[cfg(test)]
+#[path = "scan_parts_tests.rs"]
+mod parts_tests;

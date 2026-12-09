@@ -571,6 +571,7 @@ Public fields:
 - `pub state: MachineState`
 - `pub detail: String`: Why it is not up, in a sentence (empty when up).
 - `pub shown: bool`: This computer shows it now.
+- `pub working: bool`: It has work running (its heartbeat says tasks are running): the host switch shows `working` or `idle` (D-HOSTSWITCH-1).
 
 ### struct `MachinesAsk`
 
@@ -660,9 +661,11 @@ Methods:
 - `fn picture(&mut self, _after: u64, _max_w: u32, _max_h: u32) -> Option<ShownPicture>  // has a default`: The shown computer's picture when it is newer than `after`, cut down to fit `max_w` by `max_h`; `None` when nothing changed or nothing is shown. Asking is looking: the core pulls frames only while somebody asks (a closed pane costs the network nothing).
 - `fn input(&mut self, _events: Vec<MachineInput>) -> Result<InputOutcome, MachinesError>  // has a default`: The person's keyboard and pointer for the shown computer. The core routes them: its own chords come back as an outcome and are never sent.
 - `fn host_requests(&mut self) -> Vec<MachinesRequest>  // has a default`: Masters that ask to see THIS computer, waiting for the person here (the card on the host's own screen).
+- `fn host_notice(&mut self, _waiting: &[MachinesRequest])  // has a default`: KI-5997: the top-bar switch read the masters that wait for this computer's person: the port tells the person where they will see it (a notice in the bell, through the core), once for each master. Nothing is answered or approved by this: the card stays a hard ask on this computer's own screen. Default: nothing.
 - `fn host_answer(&mut self, _id: &str, _allow: bool) -> Result<String, MachinesError>  // has a default`: Answer one of them: allow (it may view this screen and type on it until withdrawn) or deny. Allowing asks the core.
 - `fn host_sharing(&mut self) -> Option<bool>  // has a default`: Whether THIS computer lets the computers of the pair group ask to see its screen (the role "display host"); `None` when the port cannot say (the view then shows no switch). Each master still needs the person's approval once, whatever this says.
 - `fn host_share(&mut self, _on: bool) -> Result<String, MachinesError>  // has a default`: Take or give up that role. Asks the core (the same hard ask as the chat tool `machine_host`); giving it up ends a running view.
+- `fn shown_display(&mut self) -> Option<usize>  // has a default`: The display (counted from 0) the person named for the shown computer, by chat (`machine_show` with `display`); `None`: none was named.
 - `fn host_viewed_by(&mut self) -> Option<String>  // has a default`: The computer that is shown THIS computer's screen right now, if any (the person here is told that somebody looks).
 
 ### struct `ShownPicture`
@@ -698,6 +701,10 @@ Public fields:
 - `pub requests: Vec<MachinesRequest>`: Masters waiting for this computer's person.
 - `pub sharing: Option<bool>`: This computer shares its screen with approved computers (`None`: the port has no such switch).
 - `pub viewed_by: Option<String>`: The computer shown this computer's screen now.
+- `pub wait_for_host: bool`: The core answers an approval with "the host has to approve this view once" and shows nothing yet (a test of the host switch).
+- `pub host_not_sharing: Vec<String>`: Ids of hosts that have not taken the role "display host": the core answers an approval for them with the host's own refusal (KI-5973).
+- `pub named_display: Option<usize>`: The display the chat named for the shown computer (counted from 0); what [`MachinesPort::shown_display`] says.
+- `pub notices: Vec<Vec<String>>`: Every call of [`MachinesPort::host_notice`], as the ids of the masters named (KI-5997).
 
 Methods:
 
@@ -749,6 +756,7 @@ Methods:
 - `pub fn host_requests(&self) -> &[MachinesRequest]`: The masters waiting for this computer's person.
 - `pub fn viewed_by(&self) -> Option<&str>`: The computer that is shown this computer's screen right now.
 - `pub fn event(&mut self, ev: &UiEvent) -> bool`: A key, text, pointer or wheel event of the person while another computer is shown: it goes to that computer, in order, with the modifiers around the key; the master's own chords are decided by the core and never leave. `true` when the view took it (always, while viewing).
+- `pub fn chord_back(&mut self)`: Control + Alt + Home, taken by a host that cannot give the app the chord as keys (KI-5995): with the picture up it is the chord itself (the port lets go of the keys held on the other computer and the view ends); with the list open over the picture it is the Back button. Nothing shown: nothing happens.
 - `pub fn error(&self) -> Option<&str>`
 - `pub fn note(&self) -> Option<&str>`
 - `pub fn question(&self) -> Option<&MachinesAsk>`
@@ -756,6 +764,193 @@ Methods:
 - `pub fn action(&mut self, a: u32) -> bool`
 - `pub fn key(&mut self, k: UiKey) -> bool`
 - `pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`
+
+## `hostswitch`  (`crates/iyakki-ui-sdk/src/hostswitch.rs`)
+
+The host switch of the top bar (D-HOSTSWITCH-1, F-FLEET-48; docs/development/MULTI-MACHINE-SWITCH-PLAN.md section 8): a chip with the name of
+the computer in front of the person, and a list of the computers of the pair group, the master first, each as `name . up . working`. One tap on
+a computer that is up shows its screen on one display of the master; the master's own row (and Control + Alt + Home) comes back.
+
+WHAT: [`HostSwitch`] holds the state (rows, which one has the keyboard focus, the question of the hard ask, the display that will show the
+host) over two ports: the [`MachinesPort`] the Machines pane already uses (so the list, the ask, the approval on the host and the way back are the
+SAME core calls as the chat tools `machines_list`, `machine_show`, `machine_back`) and the [`HostDisplays`] port (which displays the master has,
+put the host's screen on one, give the master's screen back). [`popup_layout`] places the chip's list for a screen size and a finger or a mouse.
+It draws nothing: the shell draws the chip and the list with its own canvas from [`HostSwitch::rows`] and the layout.
+
+WHY a port and no drawing: the shell owns the displays and the top bar; this page never opens a network socket or a device
+(docs/development/UI-BOUNDARY.md); every fleet call goes through the core, which asks the person and writes the audit by names.
+
+HOW TO REMOVE: delete this file and `hostswitch_tests.rs`, the `pub mod` and `mod` lines in lib.rs, and the shell's `shell_hostswitch.rs`.
+
+### struct `DisplayChoice`
+
+One display of the master.
+
+```rust
+pub struct DisplayChoice
+```
+
+Public fields:
+
+- `pub index: usize`
+- `pub name: String`
+
+### trait `HostDisplays`
+
+What the switch needs of the master's displays. The shell implements it over its panes; [`MemDisplays`] is the in-memory one.
+
+```rust
+pub trait HostDisplays
+```
+
+Methods:
+
+- `fn displays(&self) -> Vec<DisplayChoice>`
+- `fn show_host_on(&mut self, d: usize) -> Result<(), String>`: Put the shown host's screen (the Machines pane) on display `d`; the other displays keep the master.
+- `fn restore_master(&mut self, d: usize) -> Result<(), String>`: Put the master's own screen back on display `d`.
+
+### struct `MemDisplays`
+
+In-memory displays for tests and previews.
+
+```rust
+pub struct MemDisplays
+```
+
+Public fields:
+
+- `pub count: usize`
+- `pub host_on: Option<usize>`: The display that shows the host now.
+- `pub master_on: Vec<usize>`: The displays that show the master.
+- `pub log: Vec<String>`
+
+Methods:
+
+- `pub fn new(count: usize) -> MemDisplays`
+
+### struct `HostRow`
+
+One row of the list.
+
+```rust
+pub struct HostRow
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub name: String`
+- `pub state: &'static str`: `up`, `lost` (not reachable), `refused` or `unknown`: one word.
+- `pub working: bool`
+- `pub is_master: bool`
+- `pub current: bool`: The computer in front of the person now.
+- `pub pickable: bool`: Can be picked: it is up (a computer that is not up is drawn greyed).
+- `pub why: String`: Why it cannot be picked (for the tooltip and the answer).
+
+Methods:
+
+- `pub fn text(&self) -> String`: `name . up . working` (the middle dot is U+00B7).
+
+### enum `Pick`
+
+What picking a row did.
+
+```rust
+pub enum Pick
+```
+
+Variants:
+
+- `Back`: The master's own screen is back.
+- `Asks(MachinesAsk)`: The hard ask: answer it with [`HostSwitch::answer`].
+
+### enum `Outcome`
+
+What answering the ask did.
+
+```rust
+pub enum Outcome
+```
+
+Variants:
+
+- `Showing { name: String, display: usize }`
+- `Waiting(String)`: The host's own person has to approve once; nothing is shown, no display is taken.
+- `Denied`
+- `Error(String)`
+
+### const `MAX_ROWS`
+
+The most rows the list draws (the Machines port lists at most this many computers).
+
+```rust
+pub const MAX_ROWS: usize = crate::machines::MAX_MACHINES
+```
+
+### struct `HostSwitch`
+
+```rust
+pub struct HostSwitch
+```
+
+Methods:
+
+- `pub fn new(port: Box<dyn MachinesPort>, displays: Box<dyn HostDisplays>) -> HostSwitch`
+- `pub fn refresh(&mut self)`: Read the fleet again (the shell calls it every few seconds while the chip is drawn and when the list opens).
+- `pub fn visible(&self) -> bool`: With no pair group there is nothing to switch to: the shell draws no chip.
+- `pub fn chip(&self) -> String`: The name of the computer in front of the person: the shown host, else this computer.
+- `pub fn asks(&self) -> &[MachinesRequest]`: The masters that wait for this computer's person (read with the list; KI-5997).
+- `pub fn chip_label(&self) -> String`: What the chip says: the name, and how many masters ask to see this screen.
+- `pub fn rows(&self) -> Vec<HostRow>`
+- `pub fn open(&mut self, on_display: usize)`: Open the list. `on_display` is the display the switch was used on: the default display for the host.
+- `pub fn close(&mut self)`
+- `pub fn is_open(&self) -> bool`
+- `pub fn focus(&self) -> usize`
+- `pub fn pending(&self) -> Option<&MachinesAsk>`
+- `pub fn note(&self) -> Option<&str>`
+- `pub fn audit_lines(&self) -> Vec<String>`: Words for the audit, names only (never a fingerprint, a picture or a key).
+- `pub fn take_audit(&mut self) -> Vec<String>`: The audit lines not yet handed over (the shell writes them with the person's name).
+- `pub fn display_choices(&self) -> Vec<DisplayChoice>`
+- `pub fn target_display(&self) -> usize`
+- `pub fn set_target_display(&mut self, d: usize)`: Choose the display that shows the next host; a display that does not exist is ignored.
+- `pub fn pick(&mut self, id: &str) -> Result<Pick, String>`: Pick a row. The master's row comes back (never asks). A computer that is up asks first (the card of the core, with its name and fingerprint); a computer that is not up asks nothing and the answer says why.
+- `pub fn answer(&mut self, approve: bool) -> Outcome`: Answer the question of the last pick.
+- `pub fn place_shown(&mut self) -> Option<usize>`: A computer was shown by chat or by the Machines pane, not by this list: put it on the display that was named (`machine_show` with `display`), else on the display the switch was last used on. Returns the display it was put on; `None` when nothing was to do (nothing is shown, or it already is on the right display). The shell calls it after every read of the fleet (F-FLEET-49).
+- `pub fn back(&mut self) -> Result<(), String>`: Back to the master's own screen on every display (never asks).
+- `pub fn key(&mut self, k: UiKey, m: Mods) -> bool`: A key for the switch. Control + Alt + Home comes back from anywhere (list open or not). While the list is open: Up and Down walk the rows (no wrap), Enter picks, `y` and `n` answer the question, Esc closes. Returns whether the key was used.
+
+### fn `chip_text`
+
+At most this many characters of a name fit in the chip; a longer name is cut with an ellipsis.
+
+```rust
+pub fn chip_text(name: &str, max: usize) -> String
+```
+
+### struct `PopupLayout`
+
+Where the list goes: a panel under the chip on the right of the top bar, one row per computer, then (with several displays) one row per
+row of buttons, one per display, to choose where the host goes.
+
+```rust
+pub struct PopupLayout
+```
+
+Public fields:
+
+- `pub panel: Rect`
+- `pub rows: Vec<Rect>`
+- `pub displays: Vec<Rect>`
+
+### fn `popup_layout`
+
+`screen` in pixels, `scale` the shell's scale, `touch` when the pointer is a finger (rows are at least 44 pixels high at scale 1), `rows`
+computers and `displays` displays (0 or 1: no display row). The panel hangs from the top right corner under the bar and is always inside the
+screen: a long list is cut to the rows that fit.
+
+```rust
+pub fn popup_layout(screen: (f32, f32), scale: f32, touch: bool, rows: usize, displays: usize) -> PopupLayout
+```
 
 ## `work`  (`crates/iyakki-ui-sdk/src/work.rs`)
 
@@ -849,6 +1044,62 @@ Public fields:
 - `pub pct: u8`
 - `pub paused: bool`
 
+### struct `WorkItemRow`
+
+One work item as the Work pane lists it (F-SDK-9995). Names, words and numbers: never the goal text or what a card protects.
+
+```rust
+pub struct WorkItemRow
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub title: String`
+- `pub state: String`: The model's word: `queued`, `leased`, `running`, `needs_approval`, `blocked`, `succeeded`, `failed`, `cancelled`, `expired`, `poisoned`.
+- `pub waits_for: String`: Why it is not going, or how it ended, in words (empty when nothing holds it).
+- `pub host: String`: The computer that holds its lease (empty when none).
+- `pub pct: u8`
+- `pub cost_cents: u64`
+- `pub paused: bool`
+- `pub card: String`: The one line of the card that waits for the person on `host` (empty when none).
+- `pub needs: Vec<String>`: The ids it needs.
+
+### struct `WorkPlanRow`
+
+A plan in the pane: proposed plans wait for a person; accepted and rejected ones are history.
+
+```rust
+pub struct WorkPlanRow
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub title: String`
+- `pub items: u32`
+- `pub proposed: bool`: Waits for a person to accept it (nothing of it runs yet).
+- `pub state: String`
+
+### struct `WorkHostRow`
+
+A computer of the fleet as the pane shows it: its state and how many of its slots hold a lease.
+
+```rust
+pub struct WorkHostRow
+```
+
+Public fields:
+
+- `pub name: String`
+- `pub state: String`
+- `pub held: u32`
+- `pub slots: u32`
+
+Methods:
+
+- `pub fn line(&self) -> String`: `pc-b · up · 2 of 2 slots held`.
+
 ### trait `WorkPort`
 
 The person's work ledger as the Background line needs it.
@@ -864,6 +1115,14 @@ Methods:
 - `fn set_keep(&mut self, _session: &str, _on: bool) -> Result<String, WorkError>  // has a default`: Mark or unmark a session. The VIEW has asked the person already (it draws the question); the core's own card is the second lock. The answer says what happened.
 - `fn workspaces(&mut self) -> Result<Vec<WorkspaceRun>, WorkError>  // has a default`: The person's workspaces that have work in the core (F-IDE-94). A port that cannot say has none.
 - `fn runs(&mut self, _session: &str) -> Result<Vec<WorkRun>, WorkError>  // has a default`: The runs of the person's workspaces as a list, read only (F-IDE-104); `session` empty: all of them. A port that cannot say has none.
+- `fn items(&mut self) -> Result<Vec<WorkItemRow>, WorkError>  // has a default`: F-SDK-9995: every item of the ledger (the Work pane). A port that cannot say has none.
+- `fn plans(&mut self) -> Result<Vec<WorkPlanRow>, WorkError>  // has a default`: F-SDK-9995: the plans (proposed ones wait for the person).
+- `fn hosts(&mut self) -> Result<Vec<WorkHostRow>, WorkError>  // has a default`: F-SDK-9995: the computers and the slots they hold (the Machines line).
+- `fn cancel(&mut self, _id: &str) -> Result<String, WorkError>  // has a default`: F-SDK-9995: end an item (and what needs it). The VIEW has asked the person already; the core's own card is the second lock.
+- `fn pause(&mut self, _id: &str, _on: bool) -> Result<String, WorkError>  // has a default`: F-SDK-9995: hold an item back (`on`) or let it go again.
+- `fn retry(&mut self, _id: &str) -> Result<String, WorkError>  // has a default`: F-SDK-9995: send a failed, expired or poisoned item round again.
+- `fn plan_accept(&mut self, _id: &str) -> Result<String, WorkError>  // has a default`: F-SDK-9995: accept a proposed plan (its items arrive together). The VIEW has asked first.
+- `fn plan_reject(&mut self, _id: &str) -> Result<String, WorkError>  // has a default`
 - `fn background_of(&mut self, _session: &str) -> Result<WorkLine, WorkError>  // has a default`: How the work of ONE workspace is going (the picker's choice). A port that cannot tell them apart answers for all.
 
 ### struct `MemWork`
@@ -883,9 +1142,20 @@ Methods:
 
 - `pub fn new() -> MemWork`
 - `pub fn unavailable() -> MemWork`: A core that serves no work ledger.
+- `pub fn with_master(m: wm::Master) -> MemWork`: A ledger that is the model's own master (F-SDK-9995).
+- `pub fn master_mut(&mut self) -> &mut wm::Master`: The master behind it, to drive hosts in a test. Panics when there is none.
+- `pub fn advance(&mut self, ticks: u64)`: The model's tick (the pane's changes carry it).
 - `pub fn set_line(&mut self, l: WorkLine)`
 - `pub fn set_runs(&mut self, r: Vec<WorkRun>)`: The runs the core would list.
 - `pub fn set_workspaces(&mut self, w: Vec<(WorkspaceRun, WorkLine)>)`: The workspaces the core would list, each with its own line.
+
+### fn `item_row`
+
+One model item as a pane row.
+
+```rust
+pub fn item_row(i: &wm::Item) -> WorkItemRow
+```
 
 ## `workview`  (`crates/iyakki-ui-sdk/src/workview.rs`)
 
@@ -953,6 +1223,78 @@ Methods:
 - `pub fn asking(&self) -> Option<bool>`: Is the question open?
 - `pub fn height(&self, m: &Metrics) -> f32`: How tall the strip is: 0 while there is nothing to say; one more row when the workspace picker shows.
 - `pub fn action(&mut self, a: u32) -> bool`
+- `pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`
+
+## `workpane`  (`crates/iyakki-ui-sdk/src/workpane.rs`)
+
+`WorkView`: the Work pane of the AI IDE (F-SDK-9995, slice 7 of the Fleet work design, docs/development/FLEET-WORK-DESIGN.md section 7.3): the
+person's work items by state (the cards that wait for them first), the plans that wait for a yes, what each item needs (the DAG as layers), the
+cost, and the computers with the slots their leases hold. A selected item can be cancelled (asks first), paused or resumed and, when it failed,
+retried; a proposed plan can be accepted (asks first) or rejected. It reaches the core only through [`WorkPort`]; `MemWork` wraps the real work
+model, so an app test runs the master's own rules.
+
+A card is answered on the computer that raised it (the model has no "the master approves"), so the pane shows the card's one line and where it
+waits, and draws no Approve button.
+
+What the app does, in four lines:
+```text
+event(Tick):   work.tick()                          (reads the core every few ticks)
+event(Action): if work.owns(a) { work.action(a) }   event(Key): work.key(k)
+view:          work.draw(c, th, &metrics, area)
+```
+HOW TO REMOVE: see `work.rs`.
+
+### const `MAX_PLANS`
+
+```rust
+pub const MAX_PLANS: usize = 4
+```
+
+### const `MAX_ITEMS`
+
+```rust
+pub const MAX_ITEMS: usize = 64
+```
+
+### const `WORK_ACTIONS`
+
+How many action numbers the pane uses, from the base the app gave it.
+
+```rust
+pub const WORK_ACTIONS: u32 = A_ITEM + MAX_ITEMS as u32
+```
+
+### const `REFRESH_TICKS`
+
+The core is read on the first tick and then every this many ticks.
+
+```rust
+pub const REFRESH_TICKS: u32 = 5
+```
+
+### struct `WorkView`
+
+```rust
+pub struct WorkView
+```
+
+Methods:
+
+- `pub fn new(port: Box<dyn WorkPort>, base: u32) -> WorkView`
+- `pub fn owns(&self, a: u32) -> bool`
+- `pub fn tick(&mut self)`: Read the core now and then.
+- `pub fn refresh(&mut self)`: Read the core now. A core with no ledger is remembered (the pane says so once); any other refusal is a sentence.
+- `pub fn items(&self) -> &[WorkItemRow]`: The items in the order they are drawn: waiting for you, running, queued, blocked, finished.
+- `pub fn hosts(&self) -> &[WorkHostRow]`
+- `pub fn selected(&self) -> Option<&str>`
+- `pub fn select(&mut self, id: &str)`
+- `pub fn asking(&self) -> Option<String>`: The question open now (empty when none).
+- `pub fn error(&self) -> Option<&str>`
+- `pub fn note(&self) -> Option<&str>`
+- `pub fn summary(&self) -> String`: `1 running, 1 queued, 1 waiting for you, 1 blocked, 0.12 spent` (finished work is not counted; empty when there is none).
+- `pub fn dag(&self) -> Vec<(String, usize)>`: The DAG as layers: each item with its depth (0: needs nothing that is in the list; one more than the deepest thing it needs).
+- `pub fn action(&mut self, a: u32) -> bool`
+- `pub fn key(&mut self, k: UiKey) -> bool`
 - `pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`
 
 ## `otherruns`  (`crates/iyakki-ui-sdk/src/otherruns.rs`)
@@ -1277,6 +1619,7 @@ Methods:
 
 - `fn agents(&mut self) -> Result<AgentList, WorkError>`: The person's runs over all workspaces, with the core's clock.
 - `fn workspaces(&mut self) -> Result<Vec<WorkspaceRun>, WorkError>  // has a default`: The person's workspaces that have work in the core (for the switcher: open or not, held or not). A port that cannot say has none.
+- `fn background(&mut self) -> Result<WorkLine, WorkError>  // has a default`: F-MOB-14: how the person's background work is going on this computer, as counts only (what waits for the person, what is blocked, running, queued, failed, the cost). A port that keeps none says `Unavailable`.
 - `fn talk(&mut self, _id: &str) -> Result<Vec<TalkLine>, WorkError>  // has a default`: The conversation of one run.
 - `fn tell(&mut self, _id: &str, _text: &str) -> Result<String, WorkError>  // has a default`: Send the run a message (a reply, a correction). The answer says what happened.
 - `fn answer(&mut self, _id: &str, _card: &str, _allow: bool) -> Result<String, WorkError>  // has a default`: The PERSON pressed Allow or Deny on this card. Called for that press only.
@@ -1285,6 +1628,7 @@ Methods:
 - `fn cancel(&mut self, _id: &str) -> Result<String, WorkError>  // has a default`: Stop the run (it keeps what it did). The VIEW has asked the person already.
 - `fn subtasks(&mut self, _id: &str) -> Result<Vec<Subtask>, WorkError>  // has a default`: F-IDE-150: the subtasks of one run (the plan rows it works through), with the agent that works it. A port that cannot say gives `Unavailable`.
 - `fn tell_subtask(&mut self, _id: &str, _subtask: &str, _text: &str) -> Result<String, WorkError>  // has a default`: F-IDE-150: a message about one subtask to the agent that works the run. The VIEW asks the person first; the answer says what happened.
+- `fn hand_on_model(&mut self, _id: &str, _model: &str, _confirmed: bool) -> Result<(bool, String), WorkError>  // has a default`: F-IDE-151: hand a stopped run to another model on this computer. Without `confirmed` the core checks the run and answers with its question (nothing changes); with it the run starts again with `model`, its goal and changes going with it and its conversation staying behind. The VIEW asks the person first.
 - `fn templates(&mut self) -> Result<Vec<StartTemplate>, WorkError>  // has a default`: F-IDE-141: the person's saved starts. A port that keeps none says `Unavailable`.
 - `fn set_templates(&mut self, _t: &[StartTemplate]) -> Result<(), WorkError>  // has a default`: F-IDE-141a: keep these as the person's saved starts (the whole list; the core drops what is not fit).
 - `fn start_template(&mut self, _workspace: &str, _title: &str, _goal: &str, _confirmed: bool) -> Result<(bool, String), WorkError>  // has a default`: F-IDE-141: start a new run in a workspace from a saved start. Without `confirmed` the answer is the question the person is asked (nothing starts); with it the run starts and the answer says so. The VIEW has asked the person first.
@@ -1307,6 +1651,7 @@ Public fields:
 
 Methods:
 
+- `pub fn set_background(&mut self, line: WorkLine)`: What the made-up computer says about its background work (F-MOB-14); before this call it keeps none.
 - `pub fn new() -> MemAgents`
 - `pub fn unavailable() -> MemAgents`: A core that serves no work ledger.
 - `pub fn set(&mut self, runs: Vec<AgentRun>, now: i64)`: The runs the core would list, and its clock.
@@ -1408,7 +1753,7 @@ pub const MAX_TEMPLATE_ROWS: usize = 12
 ### const `ACTIONS`
 
 ```rust
-pub const ACTIONS: u32 = A_TPL_FIELD + 3
+pub const ACTIONS: u32 = A_MODEL + 1
 ```
 
 ### const `REFRESH_TICKS`

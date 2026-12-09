@@ -14,6 +14,7 @@ use iyakki_shared::notes::{AgentsMayAdd, Status, Who};
 use iyakki_shared::notes::{self, Filter, Kind, NewNote, Note, Notes};
 
 use super::ide_chrome as chrome;
+use iyakki_ui_sdk::modal::{Dialog, DialogEvent};
 use super::multiline::MultiLine;
 use crate::fx::{self, with_alpha, AMBER, CYAN, MAGENTA};
 use crate::gfx::{Face, Gfx};
@@ -21,6 +22,8 @@ use crate::ui::{Event, Key, TextField, DIM, ERR, MUTED, OK, R, TEXT};
 
 pub const SUB: u8 = 37;
 pub const ROW_BASE: usize = 710_000;
+/// The delete question's dialog: the actions from here on (inside the row range, above any entry row).
+pub const CARD_BASE: usize = 800_000;
 pub const FOCUS_SEARCH: usize = 9_800_001;
 pub const FOCUS_TITLE: usize = 9_800_002;
 pub const FOCUS_SOURCE: usize = 9_800_003;
@@ -57,6 +60,8 @@ pub enum NotesAct {
 }
 
 pub struct NotesView {
+    /// The delete question as the Material dialog (F-SDK-811b), kept until its exit is over after the answer.
+    cards: crate::gfx_dialog::GfxCards,
     root: PathBuf,
     person: String,
     notes: Notes,
@@ -112,6 +117,12 @@ fn kind_color(k: Kind) -> [u8; 4] {
 }
 
 impl NotesView {
+    /// Tests: the delete card was answered and is finishing its exit.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn card_fading(&self) -> bool {
+        self.cards.is_fading()
+    }
+
     pub fn new(root: &Path, person: &str) -> NotesView {
         let mut v = NotesView {
             root: root.into(),
@@ -129,6 +140,7 @@ impl NotesView {
             detail_scroll: 0,
             edit: None,
             confirm_delete: None,
+            cards: Default::default(),
             status: None,
             conflicts_src: None,
             settle_with: None,
@@ -355,6 +367,7 @@ impl NotesView {
             }
             'x' => {
                 if let Some(n) = sel {
+                    self.cards.show(Dialog::confirm(CARD_BASE as u32, &format!("Delete {} for good?", n.id), "The entry is taken out of the notes and out of what agents are given. This cannot be undone.", "Delete", true));
                     self.confirm_delete = Some(n.id);
                 }
             }
@@ -456,6 +469,23 @@ impl NotesView {
     // ------------------------------------------------------------------------------------------------ events
 
     pub fn handle(&mut self, ev: &Event) -> NotesAct {
+        let a = self.handle_event(ev);
+        // whatever ended the question (a key, a click elsewhere, a deleted entry) ends its card too
+        if self.confirm_delete.is_none() {
+            self.cards.close();
+        }
+        a
+    }
+
+    fn handle_event(&mut self, ev: &Event) -> NotesAct {
+        if let Some(answer) = self.cards.event(ev) {
+            match answer {
+                DialogEvent::Button(1) => return self.act('y'),
+                DialogEvent::None => {}
+                _ => self.confirm_delete = None,
+            }
+            return NotesAct::Used;
+        }
         if self.edit.is_some() {
             return self.edit_event(ev);
         }
@@ -669,6 +699,7 @@ impl NotesView {
             let dr = if narrow { body } else { R::new(body.x + list_w, body.y, body.w - list_w, body.h) };
             self.draw_detail(g, dr, s, focused, accent, narrow);
         }
+        self.cards.draw(g, r, s);
     }
 
     /// The counts, the filters, the settings and the status line. Returns their height.
@@ -898,14 +929,7 @@ impl NotesView {
             y += rowh + 4.0 * s;
         }
         // buttons: what can be done with this note
-        if let Some(id) = self.confirm_delete.clone().filter(|i| i == &n.id) {
-            let msg = format!("Delete {id} for good?");
-            g.text(r.x + pad, y + (rowh - g.line_height(m.font_small * s, Face::Bold)) / 2.0, m.font_small * s, ERR, &msg, Face::Bold);
-            let mw = g.text_width(m.font_small * s, &msg, Face::Bold) + 8.0 * s;
-            let w = chrome::text_btn(g, r.x + pad + mw, y, s, "Delete", ERR, true, Event::Sub(SUB, Key::Char('y')), "Delete", Some("Delete it for good (y or Enter)"), bounds);
-            chrome::text_btn(g, r.x + pad + mw + w + 4.0 * s, y, s, "Keep", MUTED, true, Event::Sub(SUB, Key::Char('N')), "Keep", Some("Keep it (Esc)"), bounds);
-            y += rowh + 4.0 * s;
-        } else {
+        {
             let mut bx = r.x + pad - 8.0 * s;
             let ro = self.read_only;
             let mut buttons: Vec<(&str, char, [u8; 4], &str)> = vec![("Edit", 'e', CYAN, "Change the entry (e)"), (if n.pinned { "Unpin" } else { "Pin" }, 'p', MAGENTA, "Pinned entries come first in every agent's context (p)"), (if n.status == Status::Active { "Archive" } else { "Restore" }, 'a', AMBER, "Archived notes are kept but no longer given to agents (a)")];

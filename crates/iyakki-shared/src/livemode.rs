@@ -24,6 +24,10 @@ pub enum Mode {
     /// (`toolpolicy::hands_off_answers`): teardown and delete in the workspace's own namespace, the secrets it preselected, file verbs inside
     /// the workspace. Every other always-ask call still asks. Only where the computer is a trusted dev computer; each answer is audited by name.
     HandsOff,
+    /// D-IDE-STRATEGY-1, Accept edits: edits and file work inside the workspace run without a card, everything else asks as in Ask first.
+    AcceptEdits,
+    /// D-IDE-STRATEGY-1, Plan: read-only until the person accepts the plan; anything that changes something is refused with a sentence.
+    Plan,
 }
 
 impl Mode {
@@ -32,6 +36,8 @@ impl Mode {
             1 => Mode::Auto,
             2 => Mode::Autopilot,
             3 => Mode::HandsOff,
+            4 => Mode::AcceptEdits,
+            5 => Mode::Plan,
             _ => Mode::Ask,
         }
     }
@@ -41,6 +47,8 @@ impl Mode {
             Mode::Auto => 1,
             Mode::Autopilot => 2,
             Mode::HandsOff => 3,
+            Mode::AcceptEdits => 4,
+            Mode::Plan => 5,
         }
     }
     /// What the person reads.
@@ -50,6 +58,8 @@ impl Mode {
             Mode::Auto => "Auto-approve safe",
             Mode::Autopilot => "Autopilot",
             Mode::HandsOff => "Hands-off",
+            Mode::AcceptEdits => "Accept edits",
+            Mode::Plan => "Plan",
         }
     }
     /// The stable id kept in the audit log.
@@ -59,11 +69,13 @@ impl Mode {
             Mode::Auto => "auto",
             Mode::Autopilot => "autopilot",
             Mode::HandsOff => "handsoff",
+            Mode::AcceptEdits => "accept-edits",
+            Mode::Plan => "plan",
         }
     }
     /// Calls that are not on the always-ask list run without a card.
     pub fn auto(self) -> bool {
-        self != Mode::Ask
+        !matches!(self, Mode::Ask | Mode::AcceptEdits | Mode::Plan)
     }
 }
 
@@ -118,6 +130,8 @@ pub fn switched_note(tool: &str, m: Mode) -> String {
     format!("{tool}: approved by switching to {}", match m {
         Mode::Autopilot => "Autopilot",
         Mode::HandsOff => "Hands-off",
+        Mode::AcceptEdits => "Accept edits",
+        Mode::Plan => "Plan",
         _ => "Auto-approve safe",
     })
 }

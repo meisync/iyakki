@@ -92,6 +92,18 @@ pub fn install(svc: &Services, store: &Store, dm: &DevMode, actor: &Actor, who: 
     })
 }
 
+/// [`install`] after its `app.install` card was settled (F-DEVMODE-35): a refused card installs nothing. The card names the app, never the bytes.
+#[allow(clippy::too_many_arguments)]
+pub fn install_asked(cards: &dyn super::appcards::AppCards, svc: &Services, store: &Store, dm: &DevMode, actor: &Actor, who: &Who, bytes: Vec<u8>, shared: bool) -> Result<Installed, String> {
+    let name = std::str::from_utf8(&bytes).ok().and_then(|t| pkg::parse(t).ok()).map(|p| p.manifest.name).unwrap_or_default();
+    super::appcards::asked(cards, &who.computer, "app.install", &name, || install(svc, store, dm, actor, who, bytes, shared))
+}
+
+/// [`uninstall`] after its `app.uninstall` card was settled.
+pub fn uninstall_asked(cards: &dyn super::appcards::AppCards, svc: &Services, store: &Store, dm: &DevMode, actor: &Actor, who: &Who, id: &str) -> Result<Record, String> {
+    super::appcards::asked(cards, &who.computer, "app.uninstall", split_id(id.trim()).1, || uninstall(svc, store, dm, actor, who, id))
+}
+
 /// `kind:name` or a bare name.
 fn split_id(id: &str) -> (Option<&str>, &str) {
     match id.split_once(':') {

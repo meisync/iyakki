@@ -3,7 +3,7 @@
 
     python3 dist/site/build-site.py            # writes site/*.html, sitemap.xml, robots.txt, img/*.png
 
-Facts come from the repository: FEATURES.md (counts are parsed, never typed), KNOWN-ISSUES.md, the newest RELEASE-NOTES-*.md,
+Facts come from the repository: FEATURES.md (counts are parsed, never typed), KNOWN-ISSUES.md, the newest release-notes/RELEASE-NOTES-*.md,
 docs/ALPHA-SCOPE.md and docs/BETA-SCOPE.md (two earlier snapshots), SECURITY.md. Nothing is fetched; the pages carry one small inline
 stylesheet, no script, no font, no tracker. The social card is drawn with the repository's own logo code (dist/brand/draw-logo.py).
 dist/site/check-site.py proves the page counts equal FEATURES.md.
@@ -88,9 +88,9 @@ def snapshot(path, label):
 def latest_release():
     def key(f):
         return [int(x) for x in re.findall(r"\d+", f)]
-    notes = sorted((f for f in os.listdir(ROOT) if re.match(r"RELEASE-NOTES-.*\.md$", f)), key=key)
-    f = notes[-1]
-    ver = re.match(r"RELEASE-NOTES-(.*)\.md", f).group(1)
+    notes = sorted((f for f in os.listdir(os.path.join(ROOT, "release-notes")) if re.match(r"RELEASE-NOTES-.*\.md$", f)), key=key)
+    f = "release-notes/" + notes[-1]
+    ver = re.match(r"release-notes/RELEASE-NOTES-(.*)\.md", f).group(1)
     m = re.search(r"\*An OS for agents\.\* [^,\n]*, (\d{4}-\d\d-\d\d)", read(f))
     return ver, f, (m.group(1) if m else "")
 

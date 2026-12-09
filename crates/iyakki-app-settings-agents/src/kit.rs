@@ -82,6 +82,11 @@ impl<A: Copy, T> Frame<A, T> {
         self.status.clone()
     }
 
+    /// Ask the host to show a page or open an app (`SettingsPanel::take_open` hands it over once).
+    pub fn request(&mut self, o: Open) {
+        self.open = Some(o);
+    }
+
     pub fn take_open(&mut self) -> Option<Open> {
         self.open.take()
     }

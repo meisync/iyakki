@@ -111,6 +111,8 @@ pub trait RemoteFilesPort {
     fn download_dir(&mut self) -> String;
     /// The person's own files, for choosing what to upload and where a download lands.
     fn files(&mut self) -> &mut dyn FilesPort;
+    /// F-SDK-5903a (D-BULKCOPY-1): one line for the core's activity log (the approval of a bulk copy and its result). Default: the port has no log.
+    fn audit(&mut self, _line: &str) {}
 }
 
 struct Mem {
@@ -132,6 +134,7 @@ struct Mem {
     forgotten: Vec<String>,
     closed: Vec<u64>,
     removed: Vec<String>,
+    audit: Vec<String>,
 }
 
 /// A file or folder entry for a made-up server.
@@ -193,6 +196,7 @@ impl MemRemote {
             forgotten: Vec::new(),
             closed: Vec::new(),
             removed: Vec::new(),
+            audit: Vec::new(),
         };
         let mut files = MemFiles::new();
         files.put("Documents/report.txt", "quarterly numbers");
@@ -262,6 +266,9 @@ impl MemRemote {
         self.state.borrow().jobs.clone()
     }
 
+    pub fn audit(&self) -> Vec<String> {
+        self.state.borrow().audit.clone()
+    }
     pub fn started(&self) -> Vec<TransferReq> {
         self.state.borrow().started.clone()
     }
@@ -446,5 +453,9 @@ impl RemoteFilesPort for MemRemote {
 
     fn files(&mut self) -> &mut dyn FilesPort {
         &mut self.local
+    }
+
+    fn audit(&mut self, line: &str) {
+        self.state.borrow_mut().audit.push(line.to_string());
     }
 }

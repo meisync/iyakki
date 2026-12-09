@@ -215,6 +215,7 @@ const WIRE: &[(&str, &str)] = &[
     ("served_ui_state.rs", include_str!("served_ui_state.rs")),
     ("served_ui_files.rs", include_str!("served_ui_files.rs")),
     ("served_ui_events.rs", include_str!("served_ui_events.rs")),
+    ("served_ui_pq.rs", include_str!("served_ui_pq.rs")),
     ("served_ui_host.rs", include_str!("served_ui_host.rs")),
     ("served_ui_session.rs", include_str!("served_ui_session.rs")),
     ("served_policy.rs", include_str!("served_policy.rs")),

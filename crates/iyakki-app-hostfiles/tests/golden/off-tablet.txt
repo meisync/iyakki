@@ -3,6 +3,7 @@ grad 0 0 800 480 16181fff 0b0c11ff
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 300 button Behind%20the%20dialog
 rrect 205 153.15 390 173.7 10 0c0e13ff
+outline 205 153.15 390 173.7 10 1 3a3f4eff
 text 217 165.15 20 eaedf4ff bold Host%20files%20are%20not%20available
 text 217 192.15 20 eaedf4ff bold here
 clip 217 225.15 366 56.699997

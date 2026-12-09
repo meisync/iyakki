@@ -37,6 +37,7 @@ text 20 706 12 9ea5b7ff regular 3%20of%203
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 1100 button Behind%20the%20dialog
 rrect 8 287.2 344 165.6 10 0c0e13ff
+outline 8 287.2 344 165.6 10 1 3a3f4eff
 text 20 299.2 20 eaedf4ff bold Remove%20this%20camera%3F
 clip 20 332.2 320 75.6
 text 20 332.2 14 acb2c2ff regular Remove%20%E2%80%9CFront%20door%E2%80%9D%3F%20Its%20saved%20password

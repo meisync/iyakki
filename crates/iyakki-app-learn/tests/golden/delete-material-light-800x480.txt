@@ -30,6 +30,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 140 button Behind%20the%20dialog
 shadow 205 176.1 390 127.8 16 6 0000005a
 rrect 205 176.1 390 127.8 28 ece6f0ff
+outline 205 176.1 390 127.8 16 0.5 cac4d0ff
 text 217 188.1 20 1d1b20ff bold Delete%20this%20plan%3F
 clip 217 221.1 366 37.8
 text 217 221.1 14 49454fff regular Delete%20the%20plan%20%22Programming%20basics%22%3F%20Its

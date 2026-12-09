@@ -1274,3 +1274,57 @@ fn the_trusted_key_is_shown_in_full_and_nothing_on_the_settings_tab_is_cut_with_
         assert!(!l.texts().iter().any(|t| t.contains('\u{2026}')), "{size:?}: {:?}", l.texts().iter().filter(|t| t.contains('\u{2026}')).collect::<Vec<_>>());
     }
 }
+
+// F-SDK-811b: the removal card is kept until its exit has been seen
+fn full_motion_host_asking_to_remove(mem: &MemStore) -> Host<StoreApp> {
+    let mut h = host(mem, 800, 480);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    open_item(&mut h, "Meeting notes");
+    key(&mut h, 'r');
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_removal_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemStore::demo();
+    let mut h = full_motion_host_asking_to_remove(&mem);
+    assert!(h.app.asking_to_remove());
+    h.tick(1050);
+    press(&mut h, UiKey::Esc);
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Remove Meeting notes?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Remove Meeting notes?"), "the card stayed after its exit");
+    assert!(!h.app.asking_to_remove() && calls_with(&mem, "remove").is_empty());
+}
+
+#[test]
+fn a_confirmed_removal_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemStore::demo();
+    let mut h = full_motion_host_asking_to_remove(&mem);
+    h.tick(1050);
+    key(&mut h, 'y');
+    h.tick(1060);
+    assert_eq!(calls_with(&mem, "remove"), ["remove skill:meeting-notes"], "the removal waited for the fade");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Remove Meeting notes?"));
+}
+
+/// F-SDK-811b: with reduced motion the answered removal card is gone at the next frame and a no removes nothing.
+#[test]
+fn with_reduced_motion_the_answered_removal_card_is_gone_at_once() {
+    let mem = MemStore::demo();
+    let mut h = host(&mem, 800, 480);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Reduced, ..Look::default() });
+    open_item(&mut h, "Meeting notes");
+    key(&mut h, 'r');
+    h.tick(1000);
+    assert!(has_text(&h.record(), "Remove Meeting notes?"));
+    h.tick(1050);
+    press(&mut h, UiKey::Esc);
+    h.tick(1060);
+    assert!(!has_text(&h.record(), "Remove Meeting notes?"), "no exit to see: the card is gone at the next frame");
+    assert!(!h.app.asking_to_remove() && calls_with(&mem, "remove").is_empty());
+}

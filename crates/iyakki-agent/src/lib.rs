@@ -267,6 +267,7 @@ pub mod settingstools_startup;
 pub mod settingstools_buildvol;
 pub mod settingstools_wasmtiles;
 pub mod settingstools_sound;
+pub mod settingstools_downloads;
 pub mod settingstools_ytdlp;
 pub mod settingstools_cast;
 pub mod settingstools_datasci;
@@ -308,6 +309,7 @@ pub mod micdefaults;
 pub use iyakki_shared::micpcm;
 pub mod appactions_real;
 pub mod openaddr_real;
+pub mod pq_real;
 pub mod appevent_extra;
 pub mod appevent_feed;
 pub mod unlockplaces;
@@ -378,8 +380,11 @@ pub use iyakki_link::wsproto;
 pub mod httpmini;
 pub mod gdrive;
 pub mod objectstore;
+pub mod objectstore_vault;
 #[cfg(test)]
 mod objectstore_tests;
+#[cfg(test)]
+mod objectstore_vault_tests;
 pub mod gdrive_oauth;
 pub mod gdrive_sa;
 pub mod gdrive_door;
@@ -689,6 +694,7 @@ pub mod fleet_display;
 pub mod fleet_hub;
 pub mod fleet_job;
 pub mod fleet_job_kube;
+pub mod fleet_job_source;
 pub mod fleet_machine;
 pub mod fleet_wire;
 pub mod fleet_integrate;
@@ -705,6 +711,8 @@ mod fleettools_tests;
 mod fleettools_machines_tests;
 #[cfg(test)]
 mod fleettools_work_tests;
+#[cfg(test)]
+mod fleet_handoff_tests;
 #[cfg(test)]
 mod router_tests;
 pub use iyakki_shared::models;
@@ -767,9 +775,15 @@ pub mod featuretools;
 pub mod featuregroups;
 pub mod featuresledger_facet;
 // F-IDE-92, F-IDE-93: the core's work ledger (a fleet of one): background sessions, digest, status, watch
+pub mod toolbox_run;
+pub mod bgruns;
+pub mod bgroute;
+pub mod bgtoolbox;
 pub mod work_hub;
 pub mod work_jobs;
 pub mod work_chat;
+pub mod work_inbox_status;
+pub mod fleet_handoff;
 #[cfg(test)]
 mod work_bg_tests;
 pub mod work_ledger;
@@ -914,6 +928,9 @@ pub mod pendingplus;
 mod pendingplus_tests;
 #[cfg(test)]
 mod pending_tests;
+#[cfg(test)]
+mod pendingwork_tests;
+pub mod pendingwork;
 #[cfg(test)]
 mod jobtools_tests;
 #[cfg(test)]

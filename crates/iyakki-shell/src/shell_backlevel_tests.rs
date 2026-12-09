@@ -148,3 +148,24 @@ fn no_tile_shows_two_buttons_with_one_name_and_different_effects_on_its_first_sc
     }
     assert!(found.is_empty(), "same name, different effect: {found:?}");
 }
+
+#[test]
+fn the_tiles_own_esc_steps_up_like_the_header_back_and_extra_backs_stay_on_the_launcher() {
+    let (mut sh, depth) = rig("bl-esc", 1, true);
+    sh.handle(&Event::Key(Key::Esc));
+    assert_eq!((sh.screen_name().as_str(), depth.get()), ("app:sample", 0), "Esc is the same one level up");
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    assert_eq!(sh.screen_name().as_str(), "launcher");
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    assert_eq!(sh.screen_name().as_str(), "launcher", "a second Back does not break the launcher");
+}
+
+#[test]
+fn the_detector_compares_only_the_names_the_header_owns_and_is_quiet_on_an_empty_screen() {
+    let r = R::new(0.0, 0.0, 10.0, 10.0);
+    let hit = |label: &str, ev: Event| crate::ui::Hit { rect: r, ev, label: label.into() };
+    assert!(same_name_different_effect(&[]).is_empty());
+    assert!(same_name_different_effect(&[hit("Open", Event::Tab(1)), hit("Open", Event::Tab(2))]).is_empty(), "a list repeats Open by design");
+    let two = same_name_different_effect(&[hit("Home", Event::Tab(1)), hit("Home", Event::Tab(2)), hit("Close", Event::Tab(3)), hit("Close", Event::Tab(4)), hit("Close", Event::Tab(5))]);
+    assert_eq!(two, vec!["Close".to_string(), "Home".to_string()], "sorted, each name once");
+}

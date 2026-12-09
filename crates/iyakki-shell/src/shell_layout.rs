@@ -484,7 +484,7 @@ impl Shell {
         if self.session.is_none() || !matches!(self.screen, Screen::Launcher) || self.clip.is_some() || self.help || self.ring.is_some() {
             return false;
         }
-        if self.brand.open || self.devpop.open || self.installs.open || self.startup.open || self.vol.open || self.login.as_ref().is_some_and(|m| !m.hidden()) {
+        if self.wid_add_open() || self.brand.open || self.devpop.open || self.installs.open || self.startup.open || self.vol.open || self.login.as_ref().is_some_and(|m| !m.hidden()) {
             return false;
         }
         if matches!(ev, Event::Tick | Event::MouseUp(..) | Event::MouseMove(..)) {

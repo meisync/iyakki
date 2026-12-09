@@ -409,3 +409,25 @@ fn the_real_dlna_share_serves_the_media_of_one_folder_only_and_stop_closes_the_p
     assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err(), "Stop closed the port");
     assert!(fw.0.lock().unwrap().iter().any(|l| l == &format!("close {port}")), "the firewall closed again");
 }
+
+/// F-SDK-9966: a player that only asks for pages and files (never subscribes to changes) is a connected player too, for a while, and the list names it once.
+#[test]
+fn a_player_that_only_fetches_is_listed_as_connected_once_and_not_after_it_has_gone_quiet() {
+    let root = tmp("dlna-seen");
+    let (data, home) = (root.join("data"), root.join("home"));
+    std::fs::create_dir_all(home.join("Music")).unwrap();
+    std::fs::write(home.join("Music/song.mp3"), "la la").unwrap();
+    let fw = Arc::new(NoFirewall(Mutex::new(Vec::new())));
+    let dlna = Arc::new(DlnaFolderLauncher::new(&data, fw.clone(), Arc::new(|_u: &str, _e: &str, _d: &str| {})).with_host("127.0.0.1").on_loopback_for_tests());
+    let (h2, d2) = (home.clone(), data.clone());
+    let m = FolderShares::new(Arc::new(FakeLauncher::default()), Arc::new(move |_u: &str| h2.clone()), Arc::new(move |u: &str| !crate::sftp::user_keys(&d2, u).is_empty()), Arc::new(|_u: &str, _e: &str, _d: &str| {})).with_dlna(dlna);
+    let a = m.ask("amy", "files", &dreq("Music")).unwrap();
+    let info = m.answer("amy", &a.call, true).unwrap().unwrap();
+    let port: u16 = info.address.rsplit(':').next().unwrap().parse().unwrap();
+    assert!(m.list("amy").unwrap().iter().all(|i| i.connected.is_empty()), "nobody has asked yet");
+    assert_eq!(http_get(port, "/upnp/media/a0").0, 200);
+    assert_eq!(http_get(port, "/upnp/device.xml").0, 200);
+    let seen = m.list("amy").unwrap().into_iter().find(|i| i.id == info.id).unwrap().connected;
+    assert_eq!(seen, vec!["player at 127.0.0.1".to_string()], "one line for one player however many requests");
+    m.stop("amy", &info.id).unwrap();
+}

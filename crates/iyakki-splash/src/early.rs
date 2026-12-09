@@ -537,4 +537,54 @@ mod tests {
         assert!(!wanted("iyakki.bootscreen=off"));
         assert!(wanted("iyakki.earlyfb=on"));
     }
+    // F-SDK-1481 (test-phase 2026-12-08)
+    #[test]
+    fn a_status_file_that_cannot_be_written_never_stops_the_boot_and_each_change_is_one_write() {
+        let _turn = PROGRESS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("iyakki-early-blocked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("dev")).unwrap();
+        // a plain file where the status file's folder should be: every write fails
+        std::fs::write(dir.join("run"), "in the way").unwrap();
+        let polls = std::cell::Cell::new(0u32);
+        let stop = || {
+            polls.set(polls.get() + 1);
+            polls.get() >= 3
+        };
+        let r = run_indicator(&dir.join("run/boot-status"), &dir.join("dev"), &dir.join("sys"), false, &stop);
+        assert_eq!(r.status_writes, 0, "nothing could be written and it is not counted: {r:?}");
+        assert!(!r.painted);
+        assert!(polls.get() >= 3, "the loop still ran until it was told to stop");
+        // two changes while it runs are two writes, and the file ends with the last one
+        std::fs::remove_file(dir.join("run")).unwrap();
+        let path = dir.join("run/boot-status");
+        let polls = std::cell::Cell::new(0u32);
+        crate::progress(61, "First stage of the change test");
+        let stop = || {
+            polls.set(polls.get() + 1);
+            if polls.get() == 2 {
+                crate::progress(88, "Second stage of the change test");
+            }
+            polls.get() >= 4
+        };
+        let r = run_indicator(&path, &dir.join("dev"), &dir.join("sys"), false, &stop);
+        assert_eq!(r.status_writes, 2, "{r:?}");
+        let s = read_status(&path).unwrap();
+        assert!(s.percent >= 88 && s.stage == "Second stage of the change test", "{s:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_last_cmdline_word_wins_and_the_status_is_clamped_and_one_line_per_key() {
+        assert!(wanted("iyakki.earlyfb=off iyakki.earlyfb=on"), "the last word is the one that counts");
+        assert!(!wanted("iyakki.earlyfb=on iyakki.earlyfb=off"));
+        assert!(!wanted("iyakki.earlyfb=on iyakki.bootscreen=off"), "the older word still switches it off");
+        assert!(wanted("xiyakki.earlyfb=off"), "a word that merely ends the same is not the word");
+        let text = BootStatus { phase: Phase::Booting, percent: 4000, stage: "a\r\nb".into() }.render();
+        assert_eq!(text, "phase=booting\npercent=100\nstage=a  b\n");
+        assert_eq!(text.lines().count(), 3, "a line break in the stage cannot add a key");
+        assert_eq!(BootStatus::parse("phase=ready\nphase=booting\n").unwrap().phase, Phase::Booting, "the last phase line wins");
+        assert_eq!(BootStatus::parse("phase=sleeping\npercent=3\n"), None, "an unknown phase is not a status");
+    }
+
 }

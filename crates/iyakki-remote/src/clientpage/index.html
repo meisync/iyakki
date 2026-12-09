@@ -54,17 +54,27 @@
   <canvas id="app" tabindex="0" hidden aria-label="An app of the IYAKKI machine"></canvas>
   <div id="app-aria" hidden></div>
   <div id="app-title" hidden><span id="app-name"></span><button id="app-close" type="button" aria-label="Close the app">Close</button></div>
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <!-- drawn in-house, strokes only, 24 unit box; the shapes of apps and keyboard are those of the OS navigation glyphs (iyakki-ui-sdk navicons.rs) -->
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.4" y="3.4" width="7.2" height="7.2" rx="1.2"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="1.2"/><rect x="3.4" y="13.4" width="7.2" height="7.2" rx="1.2"/><rect x="13.4" y="13.4" width="7.2" height="7.2" rx="1.2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.4c2.2.7 3.5 2.6 3.5 5.6"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="1.4" y="6" width="21.1" height="12" rx="1.4"/><path d="M4.8 9.6h1.9M9.1 9.6h1.9M13.4 9.6h1.9M17.8 9.6h1.4M7.2 14.4h9.6"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.6 6.6a8 8 0 1 0 10.8 0"/></symbol>
+  </svg>
   <div id="bar" role="toolbar" aria-label="Menu of the IYAKKI client">
-    <span class="badge">EXPERIMENTAL</span>
+    <span class="badge" title="This way of connecting is new and may change or break">EXPERIMENTAL</span>
     <span id="live" aria-live="polite">Connected</span>
-    <span id="resumed" role="status" hidden>Vault locked</span>
-    <button id="apps" type="button" aria-label="Apps of the IYAKKI machine" hidden>Apps</button>
-    <button id="mobile-view" type="button" aria-label="Switch between the Mobile view (apps drawn on this device) and the Remote screen (the machine's own screen)" hidden>Mobile view</button>
-    <button id="devices" type="button" aria-label="Sound, clipboard and devices" hidden>Devices</button>
-    <button id="kbd" type="button" aria-label="Show the keyboard">Keyboard</button>
-    <button id="fit" type="button" aria-label="Fill the height of the window or show the whole picture">Fill height</button>
-    <button id="full" type="button" aria-label="Full screen">Full screen</button>
-    <button id="bye" type="button" aria-label="Disconnect">Disconnect</button>
+    <button id="resumed" type="button" hidden>Vault locked</button>
+    <button id="apps" type="button" aria-label="Apps" title="Apps" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-apps"/></svg><span class="lbl">Apps</span></button>
+    <button id="mobile-view" type="button" aria-label="Mobile view" title="Mobile view" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg><span class="lbl">Mobile view</span></button>
+    <button id="devices" type="button" aria-label="Devices" title="Devices" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-people"/></svg><span class="lbl">Devices</span></button>
+    <button id="kbd" type="button" aria-label="Keyboard" title="Keyboard"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg><span class="lbl">Keyboard</span></button><span id="typed" class="lbl" aria-live="polite"></span>
+    <button id="fit" type="button" aria-label="Fill height" title="Fill height"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-fit"/></svg><span class="lbl">Fill height</span></button>
+    <button id="full" type="button" aria-label="Full screen" title="Full screen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-full"/></svg><span class="lbl">Full screen</span></button>
+    <button id="bye" type="button" aria-label="Disconnect" title="Disconnect"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-power"/></svg><span class="lbl">Disconnect</span></button>
   </div>
   <button id="bar-tab" type="button" aria-label="Show the menu" hidden>Menu</button>
   <div id="shared" role="status" hidden></div>
@@ -121,6 +131,8 @@
     </div>
   </section>
   <div id="toast" role="status" hidden></div>
+  <div id="vault-prompt" role="dialog" aria-label="Unlock vault" hidden><form id="vault-form"><label for="vault-pass">Unlock vault</label><input id="vault-pass" type="password" autocomplete="current-password" required><span id="vault-err" role="alert"></span><div><button id="vault-go" type="submit">Unlock</button> <button id="vault-cancel" type="button">Cancel</button></div></form></div>
+  <div id="mobile-off" role="alert" hidden><p id="mobile-off-text"></p><div><button id="mobile-off-ask" type="button">Ask the computer</button> <button id="mobile-off-close" type="button">Close</button></div></div>
   <textarea id="ime" aria-label="Typing" autocapitalize="none" autocomplete="off" spellcheck="false" tabindex="-1"></textarea>
 </div>
 <noscript><p style="padding:1rem">This page needs JavaScript and WebAssembly.</p></noscript>

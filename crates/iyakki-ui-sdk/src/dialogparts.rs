@@ -323,7 +323,13 @@ impl Panel {
     }
 
     pub fn paint(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics) {
-        widgets::surface_class(c, th, m, self.outer, th.panel, Radius::Lg, true, crate::skin::Class::Dialog);
+        let rad = widgets::surface_class(c, th, m, self.outer, th.panel, Radius::Lg, true, crate::skin::Class::Dialog);
+        // the thin border line (owner 2026-12-08): inside the box, following its corners, in the theme's border colour; the skin's own line (or the
+        // glass hairline) is already drawn by the surface, so this only fills the gap; High contrast draws it thicker
+        if m.skin.class(crate::skin::Class::Dialog).line.is_none() && !m.tokens.glass {
+            let weight = if m.tokens.high_contrast() { Line::Thick } else { Line::Hair };
+            c.outline(self.outer, rad, m.line(weight), th.border);
+        }
     }
 }
 

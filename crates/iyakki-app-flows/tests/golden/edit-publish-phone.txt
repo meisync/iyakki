@@ -77,6 +77,7 @@ text 20 706 12 9ea5b7ff regular 3%20of%203
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 320 button Behind%20the%20dialog
 rrect 8 296.65 344 146.7 10 0c0e13ff
+outline 8 296.65 344 146.7 10 1 3a3f4eff
 text 20 308.65 20 eaedf4ff bold Publish%20this%20flow%3F
 clip 20 341.65 320 56.699997
 text 20 341.65 14 acb2c2ff regular Version%204%20of%20Morning%20report%20becomes%20what

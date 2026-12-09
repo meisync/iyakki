@@ -79,6 +79,9 @@ impl Gate for FakeGate {
         *self.key_logins.lock().unwrap() += 1;
         Ok(Box::new(Fake { calls: self.calls.clone(), with_password: false, limits: self.limits.clone() }))
     }
+    fn unlock_vault(&self, user: &str, password: &str) -> Result<(), LoginError> {
+        if user == "ann" && password == "right" { Ok(()) } else { Err(LoginError::Invalid) }
+    }
     fn credential_stamp(&self, user: &str) -> iyakki_remote::session::Stamp {
         if user == "ann" { iyakki_remote::session::Stamp::Is(self.stamp.lock().unwrap().clone()) } else { iyakki_remote::session::Stamp::Gone }
     }
@@ -224,7 +227,7 @@ impl Client {
                 continue;
             }
             let t = std::str::from_utf8(&p).unwrap();
-            if t.starts_with(r#"{"t":"ticket_"#) {
+            if t.starts_with(r#"{"t":"ticket_"#) || t.starts_with(r#"{"t":"vault_"#) {
                 return Got::Ticket(serde_json::from_str(t).unwrap());
             }
             return Got::Msg(proto::decode_server(t).expect("a message of the protocol"));
@@ -576,4 +579,49 @@ fn an_administrator_who_turned_it_off_gets_plain_words_and_no_ticket() {
     }
     let mut c2 = reconnect(&r, &dev);
     assert_eq!(resume(&mut c2, &"ef".repeat(32)), Err("ticket_off".into()));
+}
+
+/// Send an unlock of the vault; the answer's `t` and `code`.
+fn unlock(c: &mut Client, pw: &str) -> (String, String) {
+    c.send(&ClientMsg::UnlockVault { password: pw.into() });
+    match c.next() {
+        Got::Ticket(v) => (v["t"].as_str().unwrap_or("").to_string(), v["code"].as_str().unwrap_or("").to_string()),
+        Got::Msg(ServerMsg::Error { code, .. }) => ("error".into(), format!("{code:?}")),
+        other => panic!("{other:?}"),
+    }
+}
+
+// Owner report 2026-12-07 (OWNER-BUGS 17, KI-5953): the vault of a passwordless session opens with a typed password through the same check as the sign-in.
+#[test]
+fn a_resumed_session_unlocks_its_vault_with_the_password_and_a_wrong_one_says_only_wrong_password_and_nothing_is_logged() {
+    let r = rig("vaultunlock", 50);
+    let (mut c, dev) = enrol(&r, 3, "Phone");
+    // before any sign-in: no person, no unlock
+    assert_eq!(unlock(&mut c, "right").0, "error");
+    password(&mut c);
+    let t = keep(&mut c);
+    let mut c2 = reconnect(&r, &dev);
+    resume(&mut c2, &t).unwrap();
+    assert_eq!(unlock(&mut c2, "wrong"), ("vault_refused".into(), "wrong_password".into()));
+    assert_eq!(unlock(&mut c2, "right"), ("vault_unlocked".into(), "".into()));
+    let log = audit(&r);
+    assert!(log.contains("ann|client.vault.unlock|"), "{log}");
+    assert!(log.contains("client.vault.unlock.refused"), "{log}");
+    assert!(!log.contains("right") && !log.contains("wrong"), "never the value: {log}");
+}
+
+#[test]
+fn wrong_vault_passwords_are_counted_against_the_address_like_wrong_sign_in_passwords() {
+    let r = rig("vaultfails", 3);
+    let (mut c, dev) = enrol(&r, 4, "Phone");
+    password(&mut c);
+    let t = keep(&mut c);
+    let mut c2 = reconnect(&r, &dev);
+    resume(&mut c2, &t).unwrap();
+    for _ in 0..3 {
+        assert_eq!(unlock(&mut c2, "wrong").0, "vault_refused");
+    }
+    let (t, code) = unlock(&mut c2, "right");
+    assert!(t == "vault_refused" || t == "error", "{t} {code}");
+    assert_ne!(t, "vault_unlocked", "blocked after too many wrong tries");
 }

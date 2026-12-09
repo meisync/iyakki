@@ -304,3 +304,25 @@ pub fn cover_note(scope: &HandsOffScope) -> String {
     let ns = if scope.namespace.is_empty() { "no namespace".to_string() } else { format!("teardown and delete in the namespace {}", scope.namespace) };
     format!("Hands-off is on for this workspace: it answers without a card {secrets}, {ns}, and rm, rmdir, mv and chmod on paths inside this workspace; everything else still asks.")
 }
+
+/// The second line of the timeline: what the person ticked on the Hands-off page, in plain words (names only).
+pub fn boxes_note(b: &iyakki_shared::toolpolicy::HandsOffBoxes) -> String {
+    let mut g: Vec<String> = Vec::new();
+    if b.toolbox {
+        g.push("NodeJS, Python and shell commands inside the workspace's toolbox container".into());
+    }
+    if !b.ssh_hosts.is_empty() {
+        g.push(format!("ssh, scp and sftp to {}", b.ssh_hosts.join(", ")));
+    }
+    if !b.git_remotes.is_empty() {
+        g.push(format!("git push to {}", b.git_remotes.join(", ")));
+    }
+    if b.destructive {
+        g.push("rm, mv and chmod on paths inside the workspace folder".into());
+    }
+    if g.is_empty() {
+        "Hands-off is on: nothing else is ticked, so every other card still asks. Licences, trust switches, passwords, users, vault unlock and disks always ask.".into()
+    } else {
+        format!("Hands-off is on, and ticked for this workspace: {}. Every command is audited. Licences, trust switches, passwords, users, vault unlock and disks always ask.", g.join("; "))
+    }
+}

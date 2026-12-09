@@ -75,16 +75,16 @@ text 337.3 576.7 15 e6e0e9ff regular ~
 hit 0 540.4 360 87.600006 202 button Code%20font
 rect 8 628 344 0.5 49454fff
 text 8 634 15 e6e0e9ff bold Line%20height
-text 8 654.25 13 cac4d0ff regular Tight%2C%20normal%20or%20loose%3B%20apps%20made
-text 8 671.8 13 cac4d0ff regular with%20the%20UI%20SDK%20follow%20it.
+text 8 654.25 13 cac4d0ff regular Tight%2C%20normal%20or%20loose%3B%20apps%20with%20the
+text 8 671.8 13 cac4d0ff regular new%20screens%20follow%20it.
 text 343.3 654.175 15 cac4d0ff bold %E2%8C%84
-text 287.8 654.175 15 e6e0e9ff regular normal
+text 287.8 654.175 15 e6e0e9ff regular Normal
 hit 0 628 360 67.350006 203 button Line%20height
 rect 8 695.35 344 0.5 49454fff
 text 8 701.35 15 e6e0e9ff bold Letter%20spacing
 text 8 721.6 13 cac4d0ff regular Normal%2C%20wide%20or%20wider.
 text 343.3 712.75 15 cac4d0ff bold %E2%8C%84
-text 287.8 712.75 15 e6e0e9ff regular normal
+text 287.8 712.75 15 e6e0e9ff regular Normal
 hit 0 695.35 360 49.800003 204 button Letter%20spacing
 rect 8 745.14996 344 0.5 49454fff
 text 8 751.14996 15 e6e0e9ff bold Tabular%20figures
@@ -100,14 +100,14 @@ text 8 870.50006 15 e6e0e9ff bold Icon%20style
 text 8 890.75006 13 cac4d0ff regular Gradient%2C%20flat%2C%20outline%2C%20glass%20or
 text 8 908.30005 13 cac4d0ff regular 3d.
 text 343.3 890.67505 15 cac4d0ff bold %E2%8C%84
-text 271.3 890.67505 15 e6e0e9ff regular gradient
+text 271.3 890.67505 15 e6e0e9ff regular Gradient
 hit 0 864.50006 360 67.350006 206 button Icon%20style
 rect 8 931.8501 344 0.5 49454fff
 text 8 937.8501 15 e6e0e9ff bold Icon%20shape
 text 8 958.1001 13 cac4d0ff regular Squircle%2C%20circle%2C%20rounded%20or
 text 8 975.6501 13 cac4d0ff regular square.
 text 343.3 958.0251 15 cac4d0ff bold %E2%8C%84
-text 271.3 958.0251 15 e6e0e9ff regular squircle
+text 271.3 958.0251 15 e6e0e9ff regular Squircle
 hit 0 931.8501 360 67.350006 207 button Icon%20shape
 rect 8 999.2001 344 0.5 49454fff
 text 8 1005.2001 15 e6e0e9ff bold Icon%20size
@@ -127,19 +127,19 @@ rrect 0 1150.8 360 149.40001 12 211f26ff
 text 8 1156.8 15 e6e0e9ff bold Launcher
 text 8 1177.05 13 cac4d0ff regular Paged%2C%20grid%20or%20list.
 text 343.3 1168.2001 15 cac4d0ff bold %E2%8C%84
-text 296.05 1168.2001 15 e6e0e9ff regular paged
+text 296.05 1168.2001 15 e6e0e9ff regular Paged
 hit 0 1150.8 360 49.800003 210 button Launcher
 rect 8 1200.6001 344 0.5 49454fff
 text 8 1206.6001 15 e6e0e9ff bold Columns
 text 8 1226.8501 13 cac4d0ff regular Automatic%2C%20or%203%20to%208%20across.
 text 343.3 1218.0001 15 cac4d0ff bold %E2%8C%84
-text 263.05 1218.0001 15 e6e0e9ff regular automatic
+text 263.05 1218.0001 15 e6e0e9ff regular Automatic
 hit 0 1200.6001 360 49.800003 211 button Columns
 rect 8 1250.4001 344 0.5 49454fff
 text 8 1256.4001 15 e6e0e9ff bold Spacing
 text 8 1276.6501 13 cac4d0ff regular Compact%2C%20comfortable%20or%20roomy.
 text 343.3 1267.8002 15 cac4d0ff bold %E2%8C%84
-text 246.54999 1267.8002 15 e6e0e9ff regular comfortable
+text 246.54999 1267.8002 15 e6e0e9ff regular Comfortable
 hit 0 1250.4001 360 49.800003 212 button Spacing
 text 0 1324.7251 17 e6e0e9ff bold Dock
 hit 0 1324.2001 360 24 0 text Dock
@@ -147,7 +147,7 @@ rrect 0 1352.2001 360 249.00002 12 211f26ff
 text 8 1358.2001 15 e6e0e9ff bold Dock
 text 8 1378.4501 13 cac4d0ff regular Bottom%2C%20left%2C%20right%20or%20off.
 text 343.3 1369.6001 15 cac4d0ff bold %E2%8C%84
-text 287.8 1369.6001 15 e6e0e9ff regular bottom
+text 287.8 1369.6001 15 e6e0e9ff regular Bottom
 hit 0 1352.2001 360 49.800003 213 button Dock
 rect 8 1402.0001 344 0.5 49454fff
 text 8 1408.0001 15 e6e0e9ff bold Dot%20under%20running%20apps
@@ -172,7 +172,7 @@ text 343.3 1568.8003 15 cac4d0ff bold %E2%80%BA
 hit 0 1551.4003 360 49.800003 217 button Usual%20dock%20apps
 text 0 1625.7251 17 e6e0e9ff bold Top%20bar
 hit 0 1625.2001 360 24 0 text Top%20bar
-rrect 0 1653.2001 360 336.75003 12 211f26ff
+rrect 0 1653.2001 360 266.55002 12 211f26ff
 text 8 1659.2001 15 e6e0e9ff bold Clock%20in%20the%20top%20bar
 text 8 1679.4501 13 cac4d0ff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your
 text 8 1697.0001 13 cac4d0ff regular account%20and%20power%20always%20stay.
@@ -181,109 +181,107 @@ rrect 339.12 1681.4352 10.88 10.88 5.44 211f26ff
 hit 0 1653.2001 360 67.350006 218 switch Clock%20in%20the%20top%20bar
 rect 8 1720.55 344 0.5 49454fff
 text 8 1726.55 15 e6e0e9ff bold Battery%20in%20the%20top%20bar
-text 8 1746.8 13 cac4d0ff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your
-text 8 1764.3501 13 cac4d0ff regular account%20and%20power%20always%20stay.
-rrect 311.2 1746.7852 40.800003 14.88 7.44 d0bcffff
-rrect 339.12 1748.7852 10.88 10.88 5.44 211f26ff
-hit 0 1720.55 360 67.350006 219 switch Battery%20in%20the%20top%20bar
-rect 8 1787.9 344 0.5 49454fff
-text 8 1793.9 15 e6e0e9ff bold Network%20in%20the%20top%20bar
-text 8 1814.15 13 cac4d0ff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your
-text 8 1831.7001 13 cac4d0ff regular account%20and%20power%20always%20stay.
-rrect 311.2 1814.1351 40.800003 14.88 7.44 d0bcffff
-rrect 339.12 1816.1351 10.88 10.88 5.44 211f26ff
-hit 0 1787.9 360 67.350006 220 switch Network%20in%20the%20top%20bar
-rect 8 1855.25 344 0.5 49454fff
-text 8 1861.25 15 e6e0e9ff bold Volume%20in%20the%20top%20bar
-text 8 1881.5 13 cac4d0ff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your
-text 8 1899.05 13 cac4d0ff regular account%20and%20power%20always%20stay.
-rrect 311.2 1881.4851 40.800003 14.88 7.44 d0bcffff
-rrect 339.12 1883.4851 10.88 10.88 5.44 211f26ff
-hit 0 1855.25 360 67.350006 221 switch Volume%20in%20the%20top%20bar
-rect 8 1922.6 344 0.5 49454fff
-text 8 1928.6 15 e6e0e9ff bold Apps%20button%20in%20the%20top%20bar
-text 8 1948.85 13 cac4d0ff regular The%20bell%2C%20what%20needs%20you%2C%20Settings%2C%20your
-text 8 1966.4 13 cac4d0ff regular account%20and%20power%20always%20stay.
-rrect 311.2 1948.8351 40.800003 14.88 7.44 d0bcffff
-rrect 339.12 1950.8351 10.88 10.88 5.44 211f26ff
-hit 0 1922.6 360 67.350006 222 switch Apps%20button%20in%20the%20top%20bar
-text 0 2014.4751 17 e6e0e9ff bold Experimental%20versions%20on%20the%20UI%20SDK
-hit 0 2013.9501 360 24 0 text Experimental%20versions%20on%20the%20UI%20SDK
-rrect 0 2041.9501 360 702.1501 12 211f26ff
-text 8 2047.9501 15 e6e0e9ff bold Use%20the%20new%20screens%20everywhere
-text 8 2068.2002 15 e6e0e9ff bold %28experimental%29
-text 8 2088.4502 13 cac4d0ff regular Every%20app%20with%20a%20version%20on%20the%20UI%20SDK
-text 8 2106.0002 13 cac4d0ff regular opens%20it%20at%20once%3B%20each%20app%20can%20still%20be
-text 8 2123.5503 13 cac4d0ff regular switched%20back%20on%20its%20own%20row.
-rrect 311.2 2087.0852 40.800003 14.88 7.44 49454fff
-rrect 313.2 2089.0852 10.88 10.88 5.44 211f26ff
-hit 0 2041.9501 360 105.15 223 switch Use%20the%20new%20screens%20everywhere%20%28experimental%29
-rect 8 2147.1 344 0.5 49454fff
-text 8 2153.1 15 e6e0e9ff bold EDIT%20version%20%28experimental%29
-text 8 2173.35 13 cac4d0ff regular The%20editor%20written%20on%20the%20UI%20SDK%3A%20pinch
-text 8 2190.9001 13 cac4d0ff regular changes%20the%20text%20size%3B%20the%20usual%20one
-text 8 2208.4502 13 cac4d0ff regular stays.
-rrect 311.2 2182.11 40.800003 14.88 7.44 49454fff
-rrect 313.2 2184.11 10.88 10.88 5.44 211f26ff
-hit 0 2147.1 360 84.9 224 switch EDIT%20version%20%28experimental%29
-rect 8 2232 344 0.5 49454fff
-text 8 2238 15 e6e0e9ff bold CLI%20version%20%28experimental%29
-text 8 2258.25 13 cac4d0ff regular The%20command%20line%20written%20on%20the%20UI%20SDK%2C
-text 8 2275.8 13 cac4d0ff regular with%20the%20whole-session%20terminal%3B%20the
-text 8 2293.35 13 cac4d0ff regular usual%20one%20stays.
-rrect 311.2 2267.01 40.800003 14.88 7.44 49454fff
-rrect 313.2 2269.01 10.88 10.88 5.44 211f26ff
-hit 0 2232 360 84.9 225 switch CLI%20version%20%28experimental%29
-rect 8 2316.9 344 0.5 49454fff
-text 8 2322.9 15 e6e0e9ff bold CALENDAR%20version%20%28experimental%29
-text 8 2343.15 13 cac4d0ff regular The%20calendar%20written%20on%20the%20UI%20SDK%3B%20the
-text 8 2360.7 13 cac4d0ff regular usual%20one%20stays.
-rrect 311.2 2343.135 40.800003 14.88 7.44 49454fff
-rrect 313.2 2345.135 10.88 10.88 5.44 211f26ff
-hit 0 2316.9 360 67.350006 226 switch CALENDAR%20version%20%28experimental%29
-rect 8 2384.25 344 0.5 49454fff
-text 8 2390.25 15 e6e0e9ff bold RADIO%20version%20%28experimental%29
-text 8 2410.5 13 cac4d0ff regular The%20radio%20written%20on%20the%20UI%20SDK%2C%20stations
-text 8 2428.05 13 cac4d0ff regular in%20a%20searchable%20list%3B%20the%20usual%20one
-text 8 2445.6 13 cac4d0ff regular stays.
-rrect 311.2 2419.26 40.800003 14.88 7.44 49454fff
-rrect 313.2 2421.26 10.88 10.88 5.44 211f26ff
-hit 0 2384.25 360 84.9 227 switch RADIO%20version%20%28experimental%29
-rect 8 2469.15 344 0.5 49454fff
-text 8 2475.15 15 e6e0e9ff bold RUNS%20version%20%28experimental%29
-text 8 2495.4 13 cac4d0ff regular The%20small%20runs%20screen%20written%20on%20the%20UI
-text 8 2512.95 13 cac4d0ff regular SDK%20%28not%20the%20full%20timeline%29%3B%20the%20usual
-text 8 2530.5 13 cac4d0ff regular one%20stays.
-rrect 311.2 2504.16 40.800003 14.88 7.44 49454fff
-rrect 313.2 2506.16 10.88 10.88 5.44 211f26ff
-hit 0 2469.15 360 84.9 228 switch RUNS%20version%20%28experimental%29
-rect 8 2554.0498 344 0.5 49454fff
-text 8 2560.0498 15 e6e0e9ff bold CHAT%20version%20%28experimental%29
-text 8 2580.2998 13 cac4d0ff regular The%20small%20chat%20written%20on%20the%20UI%20SDK%20%28not
-text 8 2597.8499 13 cac4d0ff regular the%20full%20chat%20screen%29%3B%20the%20usual%20one
-text 8 2615.4 13 cac4d0ff regular stays.
-rrect 311.2 2589.0598 40.800003 14.88 7.44 49454fff
-rrect 313.2 2591.0598 10.88 10.88 5.44 211f26ff
-hit 0 2554.0498 360 84.9 229 switch CHAT%20version%20%28experimental%29
-rect 8 2638.9497 344 0.5 49454fff
-text 8 2644.9497 15 e6e0e9ff bold RUNS%20full%20screen%20version
-text 8 2665.1997 15 e6e0e9ff bold %28experimental%29
-text 8 2685.4497 13 cac4d0ff regular The%20full%20RUNS%20screen%20%28timeline%2C%20integrity
-text 8 2702.9998 13 cac4d0ff regular check%2C%20jobs%29%20written%20on%20the%20UI%20SDK%3B%20the
-text 8 2720.5498 13 cac4d0ff regular usual%20one%20stays.
-rrect 311.2 2684.0847 40.800003 14.88 7.44 49454fff
-rrect 313.2 2686.0847 10.88 10.88 5.44 211f26ff
-hit 0 2638.9497 360 105.15 230 switch RUNS%20full%20screen%20version%20%28experimental%29
-text 0 2768.625 17 e6e0e9ff bold Skin
-hit 0 2768.1 360 24 0 text Skin
-rrect 0 2796.1 360 67.350006 12 211f26ff
-text 8 2802.1 15 cac4d0ff bold Skin%20file
-text 8 2822.35 13 cac4d0ff regular no%20skin%20file%20%28the%20Look%20you%20chose%20draws
-text 8 2839.9001 13 cac4d0ff regular alone%29
-text 343.3 2822.2751 15 cac4d0ff bold %E2%80%BA
-hit 0 2796.1 360 67.350006 0 button Skin%20file
-text 0 2895.4502 14 cac4d0ff regular Larger%20text%2C%20reduced%20motion%20and%20High%20contrast
-text 0 2914.35 14 cac4d0ff regular overrule%20a%20Look%2C%20and%20the%20sign-in%20screen%20is
-text 0 2933.2502 14 cac4d0ff regular always%20the%20default%20Dark%20look.
-hit 0 2895.4502 360 56.699997 0 text Larger%20text%2C%20reduced%20motion%20and%20High%20contrast%20overrule%20a%20Look%2C%20and%20the%20sign-in%20screen%20is%20always%20the%20default%20Dark%20look.
+text 8 1746.8 13 cac4d0ff regular Show%20or%20hide%20it.
+rrect 311.2 1738.0101 40.800003 14.88 7.44 d0bcffff
+rrect 339.12 1740.0101 10.88 10.88 5.44 211f26ff
+hit 0 1720.55 360 49.800003 219 switch Battery%20in%20the%20top%20bar
+rect 8 1770.3501 344 0.5 49454fff
+text 8 1776.3501 15 e6e0e9ff bold Network%20in%20the%20top%20bar
+text 8 1796.6001 13 cac4d0ff regular Show%20or%20hide%20it.
+rrect 311.2 1787.8102 40.800003 14.88 7.44 d0bcffff
+rrect 339.12 1789.8102 10.88 10.88 5.44 211f26ff
+hit 0 1770.3501 360 49.800003 220 switch Network%20in%20the%20top%20bar
+rect 8 1820.1501 344 0.5 49454fff
+text 8 1826.1501 15 e6e0e9ff bold Volume%20in%20the%20top%20bar
+text 8 1846.4001 13 cac4d0ff regular Show%20or%20hide%20it.
+rrect 311.2 1837.6102 40.800003 14.88 7.44 d0bcffff
+rrect 339.12 1839.6102 10.88 10.88 5.44 211f26ff
+hit 0 1820.1501 360 49.800003 221 switch Volume%20in%20the%20top%20bar
+rect 8 1869.9502 344 0.5 49454fff
+text 8 1875.9502 15 e6e0e9ff bold Apps%20button%20in%20the%20top%20bar
+text 8 1896.2002 13 cac4d0ff regular Show%20or%20hide%20it.
+rrect 311.2 1887.4103 40.800003 14.88 7.44 d0bcffff
+rrect 339.12 1889.4103 10.88 10.88 5.44 211f26ff
+hit 0 1869.9502 360 49.800003 222 switch Apps%20button%20in%20the%20top%20bar
+text 0 1944.2751 17 e6e0e9ff bold New%20screens%20%28experimental%29
+hit 0 1943.7501 360 24 0 text New%20screens%20%28experimental%29
+rrect 0 1971.7501 360 742.6501 12 211f26ff
+text 8 1977.7501 15 e6e0e9ff bold Use%20the%20new%20screens%20everywhere
+text 8 1998.0001 15 e6e0e9ff bold %28experimental%29
+text 8 2018.2501 13 cac4d0ff regular Every%20app%20with%20new%20screens%20opens%20them%20at
+text 8 2035.8002 13 cac4d0ff regular once%3B%20each%20app%20can%20still%20be%20switched%20back
+text 8 2053.35 13 cac4d0ff regular on%20its%20own%20row.
+rrect 311.2 2016.8851 40.800003 14.88 7.44 49454fff
+rrect 313.2 2018.8851 10.88 10.88 5.44 211f26ff
+hit 0 1971.7501 360 105.15 223 switch Use%20the%20new%20screens%20everywhere%20%28experimental%29
+rect 8 2076.9001 344 0.5 49454fff
+text 8 2082.9001 15 e6e0e9ff bold Editor%20%28new%20screens%2C%20experimental%29
+text 8 2103.1501 13 cac4d0ff regular The%20editor%20with%20the%20new%20screens%3A%20pinch
+text 8 2120.7002 13 cac4d0ff regular changes%20the%20text%20size%3B%20the%20usual%20one
+text 8 2138.2502 13 cac4d0ff regular stays.
+rrect 311.2 2111.9102 40.800003 14.88 7.44 49454fff
+rrect 313.2 2113.9102 10.88 10.88 5.44 211f26ff
+hit 0 2076.9001 360 84.9 224 switch Editor%20%28new%20screens%2C%20experimental%29
+rect 8 2161.8 344 0.5 49454fff
+text 8 2167.8 15 e6e0e9ff bold Terminal%20%28new%20screens%2C
+text 8 2188.05 15 e6e0e9ff bold experimental%29
+text 8 2208.3 13 cac4d0ff regular The%20command%20line%20with%20the%20new%20screens%20and
+text 8 2225.85 13 cac4d0ff regular the%20whole-session%20terminal%3B%20the%20usual%20one
+text 8 2243.4001 13 cac4d0ff regular stays.
+rrect 311.2 2206.935 40.800003 14.88 7.44 49454fff
+rrect 313.2 2208.935 10.88 10.88 5.44 211f26ff
+hit 0 2161.8 360 105.15 225 switch Terminal%20%28new%20screens%2C%20experimental%29
+rect 8 2266.95 344 0.5 49454fff
+text 8 2272.95 15 e6e0e9ff bold Calendar%20%28new%20screens%2C
+text 8 2293.2 15 e6e0e9ff bold experimental%29
+text 8 2313.45 13 cac4d0ff regular The%20calendar%20with%20the%20new%20screens%3B%20the
+text 8 2331 13 cac4d0ff regular usual%20one%20stays.
+rrect 311.2 2303.31 40.800003 14.88 7.44 49454fff
+rrect 313.2 2305.31 10.88 10.88 5.44 211f26ff
+hit 0 2266.95 360 87.600006 226 switch Calendar%20%28new%20screens%2C%20experimental%29
+rect 8 2354.55 344 0.5 49454fff
+text 8 2360.55 15 e6e0e9ff bold Radio%20%28new%20screens%2C%20experimental%29
+text 8 2380.8 13 cac4d0ff regular The%20radio%20with%20the%20new%20screens%2C%20stations
+text 8 2398.35 13 cac4d0ff regular in%20a%20searchable%20list%3B%20the%20usual%20one
+text 8 2415.9001 13 cac4d0ff regular stays.
+rrect 311.2 2389.56 40.800003 14.88 7.44 49454fff
+rrect 313.2 2391.56 10.88 10.88 5.44 211f26ff
+hit 0 2354.55 360 84.9 227 switch Radio%20%28new%20screens%2C%20experimental%29
+rect 8 2439.45 344 0.5 49454fff
+text 8 2445.45 15 e6e0e9ff bold Runs%20%28new%20screens%2C%20experimental%29
+text 8 2465.7 13 cac4d0ff regular The%20small%20runs%20screen%20with%20the%20new
+text 8 2483.25 13 cac4d0ff regular screens%20%28not%20the%20full%20timeline%29%3B%20the
+text 8 2500.8 13 cac4d0ff regular usual%20one%20stays.
+rrect 311.2 2474.46 40.800003 14.88 7.44 49454fff
+rrect 313.2 2476.46 10.88 10.88 5.44 211f26ff
+hit 0 2439.45 360 84.9 228 switch Runs%20%28new%20screens%2C%20experimental%29
+rect 8 2524.3499 344 0.5 49454fff
+text 8 2530.3499 15 e6e0e9ff bold Chat%20%28new%20screens%2C%20experimental%29
+text 8 2550.5999 13 cac4d0ff regular The%20small%20chat%20with%20the%20new%20screens%20%28not
+text 8 2568.15 13 cac4d0ff regular the%20full%20chat%20screen%29%3B%20the%20usual%20one
+text 8 2585.7 13 cac4d0ff regular stays.
+rrect 311.2 2559.3599 40.800003 14.88 7.44 49454fff
+rrect 313.2 2561.3599 10.88 10.88 5.44 211f26ff
+hit 0 2524.3499 360 84.9 229 switch Chat%20%28new%20screens%2C%20experimental%29
+rect 8 2609.2498 344 0.5 49454fff
+text 8 2615.2498 15 e6e0e9ff bold Runs%20full%20timeline%20%28new%20screens%2C
+text 8 2635.4998 15 e6e0e9ff bold experimental%29
+text 8 2655.7498 13 cac4d0ff regular The%20full%20RUNS%20screen%20%28timeline%2C%20integrity
+text 8 2673.2998 13 cac4d0ff regular check%2C%20jobs%29%20with%20the%20new%20screens%3B%20the
+text 8 2690.8499 13 cac4d0ff regular usual%20one%20stays.
+rrect 311.2 2654.3848 40.800003 14.88 7.44 49454fff
+rrect 313.2 2656.3848 10.88 10.88 5.44 211f26ff
+hit 0 2609.2498 360 105.15 230 switch Runs%20full%20timeline%20%28new%20screens%2C%20experimental%29
+text 0 2738.925 17 e6e0e9ff bold Skin
+hit 0 2738.4001 360 24 0 text Skin
+rrect 0 2766.4001 360 67.350006 12 211f26ff
+text 8 2772.4001 15 cac4d0ff bold Skin%20file
+text 8 2792.6501 13 cac4d0ff regular no%20skin%20file%20%28the%20Look%20you%20chose%20draws
+text 8 2810.2002 13 cac4d0ff regular alone%29
+text 343.3 2792.5752 15 cac4d0ff bold %E2%80%BA
+hit 0 2766.4001 360 67.350006 0 button Skin%20file
+text 0 2865.7502 14 cac4d0ff regular Larger%20text%2C%20reduced%20motion%20and%20High%20contrast
+text 0 2884.6501 14 cac4d0ff regular overrule%20a%20Look%2C%20and%20the%20sign-in%20screen%20is
+text 0 2903.5503 14 cac4d0ff regular always%20the%20default%20Dark%20look.
+hit 0 2865.7502 360 56.699997 0 text Larger%20text%2C%20reduced%20motion%20and%20High%20contrast%20overrule%20a%20Look%2C%20and%20the%20sign-in%20screen%20is%20always%20the%20default%20Dark%20look.
 endclip

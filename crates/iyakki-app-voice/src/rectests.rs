@@ -108,8 +108,44 @@ fn a_name_with_a_slash_keeps_the_rename_box_open_and_says_why() {
     }
     t.h.event(&UiEvent::Text("a/b".into()));
     t.press(UiKey::Enter);
-    t.beats(1);
+    t.beats(100); // the card fades in on the host clock now: let it finish before reading its words
     assert!(t.rp().in_dialog(), "the box stays open for a bad name");
     assert!(t.says("cannot hold a slash"));
     assert!(r.names().contains(&"Idea".to_string()), "nothing was renamed");
+}
+
+/// F-SDK-811a: the recorder page's dialog (its draw helper has no `cx`) is ticked with the host clock: the first frame is partway in, a later one whole.
+#[test]
+fn the_delete_card_of_the_recorder_page_fades_in_with_the_host_clock() {
+    let r = MemRecorder::new();
+    let mut t = T::open(&r);
+    t.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    t.tap("Recording Idea");
+    t.tap("Delete");
+    assert!(t.rp().in_dialog());
+    t.ms += 1000;
+    t.h.tick(t.ms);
+    let first = t.h.record();
+    t.ms += 10_000;
+    t.h.tick(t.ms);
+    let later = t.h.record();
+    assert!(first != later, "the first frame of the card was drawn whole: it was never ticked");
+}
+
+/// F-SDK-811a: with reduced motion the recorder page's delete card is whole in the first frame and the same later.
+#[test]
+fn with_reduced_motion_the_delete_card_of_the_recorder_page_is_whole_in_the_first_frame() {
+    let r = MemRecorder::new();
+    let mut t = T::open(&r);
+    t.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Reduced, ..Look::default() });
+    t.tap("Recording Idea");
+    t.tap("Delete");
+    assert!(t.rp().in_dialog());
+    t.ms += 1000;
+    t.h.tick(t.ms);
+    let first = t.h.record();
+    t.ms += 10_000;
+    t.h.tick(t.ms);
+    let later = t.h.record();
+    assert!(first == later, "the card was still moving under reduced motion");
 }

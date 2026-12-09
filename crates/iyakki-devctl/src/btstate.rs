@@ -28,6 +28,8 @@ pub struct BtState {
     pub held: bool,
     /// A Mac whose Broadcom controller is listed without a valid address and without its patch file.
     pub needs_firmware: bool,
+    /// What the core tried when a UART controller did not answer ([`crate::btrecover`]), in words.
+    pub recovery: Option<String>,
 }
 
 impl BtState {
@@ -52,7 +54,11 @@ pub fn read(ctl: &dyn Control, r: &Roots) -> BtState {
     let product = std::fs::read_to_string(r.sys.join("class/dmi/id/product_name")).unwrap_or_default().trim().to_string();
     let fw_file = ctl.bt_firmware_file();
     let needs_firmware = needs_firmware(&product, &controllers, fw_file);
-    BtState { adapters: bt.adapters, usb_present: bt.usb_present, switches: bt.switches, unstarted: bt.unstarted, controllers, product, fw_file, held: ctl.bt_held(), needs_firmware }
+    let mut st = BtState { adapters: bt.adapters, usb_present: bt.usb_present, switches: bt.switches, unstarted: bt.unstarted, controllers, product, fw_file, held: ctl.bt_held(), needs_firmware, recovery: None };
+    // KI-5861: a BCM UART controller that does not answer gets its bounded recovery tries; a machine without that serial device is untouched.
+    crate::btrecover::drive(r, &st);
+    st.recovery = crate::btrecover::report();
+    st
 }
 
 /// A Mac whose Broadcom Bluetooth controller is listed without a valid address and without its patch file. Only the kernel's management

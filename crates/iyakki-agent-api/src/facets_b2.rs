@@ -194,7 +194,7 @@ pub trait DictFixFacet: Send + Sync {
 /// How the browser engine draws (hardware or software).
 pub trait WebGraphicsFacet: Send + Sync {
     fn status(&self, _data: &Path) -> GraphicsStatus {
-        GraphicsStatus { mode: GraphicsMode::Automatic, software: false, gpu: String::new(), line: String::new(), detail: String::new(), fallback: false, offer: false, read_only: None }
+        GraphicsStatus { mode: GraphicsMode::Automatic, software: false, gpu: String::new(), line: String::new(), detail: String::new(), fallback: false, offer: false, read_only: None, accel_parts: Vec::new() }
     }
     fn load_mode(&self, _data: &Path) -> (GraphicsMode, Option<String>) {
         (GraphicsMode::Automatic, None)

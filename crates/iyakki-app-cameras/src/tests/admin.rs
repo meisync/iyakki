@@ -850,3 +850,18 @@ fn the_live_still_fills_the_drawing_area_inside_the_page_at_every_size() {
         assert!((rw / rh - 16.0 / 9.0).abs() < 0.05, "{w}x{hh}: the area has the shape of a 16 to 9 still: {rw} by {rh}");
     }
 }
+
+/// F-SDK-811a: the admin's form (its draw helper has no `cx`) is ticked with the host clock: the first frame is partway in, a later one whole.
+#[test]
+fn the_admin_form_fades_in_with_the_host_clock() {
+    let adm = MemCamAdmin::demo();
+    let mut h = managed(&adm);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    key(&mut h, 'a');
+    assert!(ad(&mut h).in_form());
+    h.tick(1000);
+    let first = h.record();
+    h.tick(11_000);
+    let later = h.record();
+    assert!(first != later, "the first frame of the form was drawn whole: it was never ticked");
+}

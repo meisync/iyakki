@@ -83,6 +83,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 140 button Behind%20the%20dialog
 rrect 205 171 390 138 10 0c0e13ff
+outline 205 171 390 138 10 1 3a3f4eff
 text 217 183 20 eaedf4ff bold Choose%20a%20picture%20model
 clip 217 216 366 48
 rrect 217 216 366 24 6 2e3446ff

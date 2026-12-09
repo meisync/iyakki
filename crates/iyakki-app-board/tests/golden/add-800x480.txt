@@ -90,6 +90,7 @@ text 332 120.8 14 acb2c2ff regular Choose%20a%20row.
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 70 button Behind%20the%20dialog
 rrect 120 67.7 560 344.6 10 0c0e13ff
+outline 120 67.7 560 344.6 10 1 3a3f4eff
 text 132 79.7 20 eaedf4ff bold Add%20a%20row
 clip 132 112.7 536 254.6
 text 132 112.7 13 eaedf4ff bold Title

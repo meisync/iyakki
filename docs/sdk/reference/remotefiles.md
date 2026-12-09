@@ -107,6 +107,7 @@ Methods:
 - `fn clear_finished(&mut self)`
 - `fn download_dir(&mut self) -> String`: The folder on this computer that downloads go to unless the person picks another.
 - `fn files(&mut self) -> &mut dyn FilesPort`: The person's own files, for choosing what to upload and where a download lands.
+- `fn audit(&mut self, _line: &str)  // has a default`: F-SDK-5903a (D-BULKCOPY-1): one line for the core's activity log (the approval of a bulk copy and its result). Default: the port has no log.
 
 ### fn `entry`
 
@@ -140,6 +141,7 @@ Methods:
 - `pub fn set_transfers(&self, t: Vec<TransferInfo>)`
 - `pub fn put_local(&self, path: &str, text: &str)`: A file on the made-up computer (a path of the person's home; the folders above it appear).
 - `pub fn jobs(&self) -> Vec<Job>`
+- `pub fn audit(&self) -> Vec<String>`
 - `pub fn started(&self) -> Vec<TransferReq>`
 - `pub fn cancelled(&self) -> Vec<u64>`
 - `pub fn retried(&self) -> Vec<u64>`
@@ -149,3 +151,24 @@ Methods:
 - `pub fn removed(&self) -> Vec<String>`
 - `pub fn passwords(&self) -> Vec<(String, Option<String>)>`: Every password handed to `save`, with the connection name (`None`: kept as it was).
 - `pub fn conns(&self) -> Vec<Conn>`
+
+## `remoteplace`  (`crates/iyakki-ui-sdk/src/remoteplace.rs`)
+
+A server of the Remote files port (SFTP, FTPS) as one place of the one Files app (F-SDK-5903): the saved connection `name` of the core's [`RemoteFilesPort`], BROWSED only for now.
+A call that reaches the network never blocks: the first ask starts the work (the open of a session, then the listing) and answers [`PlaceError::Busy`]; the app asks again on its
+beat and gets the folders once the core has them. A server whose identity the person has not pinned (or whose identity changed) is refused in words with its fingerprint: pinning
+is a deliberate step of the Remote files app, never a side effect of looking at a folder. A failure is a sentence and the next ask tries again.
+F-SDK-5903a: a file of the server is brought into the person's download folder by the CORE's transfer queue (the app never holds the bytes): [`PlaceConnector::fetch_card`] names the
+server, the file, its size and the folder; after the person's yes [`PlaceConnector::fetch_start`] queues it and [`PlaceConnector::fetch_state`] reads its progress. Every change of the
+server (the write side of a copy) is refused in words and waits for the owner's decision on its approval. HOW to remove: delete this file, its tests and the
+`pub mod` lines of `lib.rs` (`PlaceError::Busy` stays: a place may be slow).
+
+### struct `RemotePlace`
+
+```rust
+pub struct RemotePlace
+```
+
+Methods:
+
+- `pub fn new(mut port: Box<dyn RemoteFilesPort>, name: &str) -> RemotePlace`

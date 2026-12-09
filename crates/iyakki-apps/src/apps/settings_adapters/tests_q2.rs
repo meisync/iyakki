@@ -300,6 +300,24 @@ fn the_test_sentence_waits_for_an_engine_and_for_the_account_and_runs_as_a_job()
 }
 
 #[test]
+fn the_speaker_test_plays_its_tone_on_the_core_mixer_not_in_the_ui_program() {
+    let (mut env, _f) = speech("q2-speech-speaker", true);
+    let core = Arc::new(iyakki_core_fake::FakeCore::new());
+    env.core = core.clone();
+    let v = voice::RealVoice::new(&env);
+    v.start_test(vp::VoiceTest::Speaker).unwrap();
+    let mut result = None;
+    wait_until(WAIT, || {
+        result = result.take().or_else(|| v.take_done());
+        result.is_some()
+    });
+    assert!(result.unwrap().is_ok());
+    let played = core.mixer_fake().played();
+    assert_eq!(played.len(), 1, "{played:?}");
+    assert!(played[0].2 <= 44 + 22_050 * 2, "the tone is at most one second");
+}
+
+#[test]
 fn the_voice_helper_opens_in_the_browser_and_closes_again_and_says_when_there_is_none() {
     let (env, f) = speech("q2-speech-helper", true);
     let v = voice::RealVoice::new(&env);

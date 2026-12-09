@@ -547,3 +547,102 @@ fn a_finger_drag_scrolls_a_long_lesson_page_and_the_last_sentence_can_be_reached
     let n = finger_to_end(&mut t.h, &Probe::new("the lesson", area), "The very end.").unwrap_or_else(|e| panic!("{e}"));
     assert!(n >= 1, "{n}");
 }
+
+/// F-SDK-811a: the lesson page's dialog (its draw helper has no `cx`) is ticked with the host clock: the first frame is partway in, a later one whole.
+#[test]
+fn the_write_again_card_fades_in_with_the_host_clock() {
+    let les = MemLessons::new();
+    let mut t = lesson_open(&les);
+    t.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    t.key('w');
+    t.beats(5);
+    assert!(t.lesson().is_saved());
+    t.key('w');
+    t.ms += 1000;
+    t.h.tick(t.ms);
+    let first = t.h.record();
+    t.ms += 10_000;
+    t.h.tick(t.ms);
+    let later = t.h.record();
+    assert!(first != later, "the first frame of the card was drawn whole: it was never ticked");
+}
+
+// F-SDK-811b: the lesson page's cards and form are kept until their exit has been seen
+/// A lesson page in full motion with a saved lesson; `open` makes the card or form, one frame is drawn at `ms` 1000.
+fn full_motion_card(les: &MemLessons, open: char) -> T {
+    let mut t = lesson_open(les);
+    t.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    t.key('w');
+    t.beats(5);
+    assert!(t.lesson().is_saved());
+    t.key(open);
+    t.ms = 1000;
+    t.h.tick(t.ms);
+    t.page();
+    t
+}
+
+/// The answer `key` is given at 1050; the card is still drawn at 1060 and gone at 9000.
+fn answered_card_fades(t: &mut T, key: char, title: &str) {
+    t.ms = 1050;
+    t.h.tick(t.ms);
+    t.key(key);
+    t.ms = 1060;
+    t.h.tick(t.ms);
+    assert!(t.says(title), "the card vanished at the answer: no exit was seen");
+    t.ms = 9000;
+    t.h.tick(t.ms);
+    assert!(!t.says(title), "the card stayed after its exit");
+}
+
+#[test]
+fn a_cancelled_write_again_card_fades_out_and_is_dropped_when_closed() {
+    let les = MemLessons::new();
+    let mut t = full_motion_card(&les, 'w');
+    answered_card_fades(&mut t, 'n', "Write this lesson again?");
+    assert_eq!(writes(&les).len(), 1, "a no writes nothing more");
+}
+
+#[test]
+fn a_confirmed_write_again_runs_at_once_and_the_card_fades_out_after() {
+    let les = MemLessons::new();
+    let mut t = full_motion_card(&les, 'w');
+    t.ms = 1050;
+    t.h.tick(t.ms);
+    t.key('y');
+    assert_eq!(writes(&les).len(), 2, "the write waited for the fade");
+    t.ms = 1060;
+    t.h.tick(t.ms);
+    assert!(t.says("Write this lesson again?"));
+    t.ms = 9000;
+    t.h.tick(t.ms);
+    assert!(!t.says("Write this lesson again?"));
+}
+
+#[test]
+fn a_cancelled_consent_card_fades_out_and_is_dropped_when_closed() {
+    let les = MemLessons::needs_consent("llm.example");
+    let mut t = lesson_open(&les);
+    t.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    t.key('w');
+    t.ms = 1000;
+    t.h.tick(t.ms);
+    t.page();
+    answered_card_fades(&mut t, 'n', "Send this to another machine?");
+    assert!(writes(&les).is_empty());
+}
+
+#[test]
+fn a_cancelled_question_form_fades_out_and_is_dropped_when_closed() {
+    let les = MemLessons::new();
+    let mut t = full_motion_card(&les, 'a');
+    t.ms = 1050;
+    t.h.tick(t.ms);
+    t.press(UiKey::Esc);
+    t.ms = 1060;
+    t.h.tick(t.ms);
+    assert!(t.says("Ask about this lesson"), "the form vanished at the answer: no exit was seen");
+    t.ms = 9000;
+    t.h.tick(t.ms);
+    assert!(!t.says("Ask about this lesson"), "the form stayed after its exit");
+}

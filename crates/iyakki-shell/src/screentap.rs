@@ -194,12 +194,18 @@ pub fn live() -> bool {
 /// The display loop's step before it draws: the master's input reaches the shell, as input from another computer. `true` when the shell has
 /// something new to draw (or the core asked for a fresh picture).
 pub fn pump(shell: &mut Shell) -> bool {
-    let (events, force) = {
+    let (events, force, watched) = {
         let mut g = tap();
-        let Some(t) = g.as_mut() else { return false };
+        let Some(t) = g.as_mut() else {
+            drop(g);
+            shell.set_watched(false);
+            return false;
+        };
         let now = Instant::now();
-        (t.take_events(now), t.take_force(now))
+        (t.take_events(now), t.take_force(now), t.wanted(now))
     };
+    // the sign on this screen while another computer looks at it (F-FLEET-32)
+    shell.set_watched(watched);
     let mut dirty = force;
     for ev in &events {
         shell.handle_remote(ev);

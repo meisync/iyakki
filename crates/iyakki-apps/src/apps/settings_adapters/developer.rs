@@ -118,7 +118,7 @@ impl p::DeveloperPort for RealDeveloper {
                     removal_text: paired.map(|x| x.removal_text()).unwrap_or_default(),
                     may_restart: k.scopes.iter().any(|s| s == "power"),
                     restart: restarts.iter().find(|r| r.computer == k.name).map(|r| RestartGrant { persist: r.persist, text: if r.persist { "may restart without asking until switched off".into() } else { format!("may restart without asking until {}", iyakki_shared::devmode::stamp(r.until)) } }),
-                    trust: trusted.iter().find(|t| t.computer == k.name).map(|t| Trust { patches: t.level == EngineLevel::Patches, text: if t.kept() { "until switched off".into() } else { format!("until {}", iyakki_shared::devmode::stamp(t.until)) } }),
+                    trust: trusted.iter().find(|t| t.computer == k.name).map(|t| Trust { patches: t.level == EngineLevel::Patches, app: t.level == EngineLevel::App, text: if t.kept() { "until switched off".into() } else { format!("until {}", iyakki_shared::devmode::stamp(t.until)) } }),
                     scopes: k.scopes.clone(),
                     name: k.name,
                 }
@@ -177,6 +177,12 @@ impl p::DeveloperPort for RealDeveloper {
             DevAction::AllowPairingThroughFirewall => d.allow_pairing_through_firewall(&pol, &user).map(|_| "The firewall lets the local network reach the developer port for ten minutes, or until a computer has paired.".to_string()),
             DevAction::AllowPeer(addr) => d.allow_peer(&pol, &user, addr).map(|_| format!("The firewall lets {addr} reach the developer port while developer mode is on.")),
             DevAction::NetworkWide(on) => d.set_network_wide(&pol, &user, *on).map(|_| if *on { "The firewall now lets the whole network of each paired computer reach the developer port (only paired keys can act).".to_string() } else { "The firewall lets only the address of each paired computer in.".to_string() }),
+            DevAction::StartPairingWith { scopes } => {
+                // D-DEVMODE-UX-1: the same checked calls as StartPairing and SetPairingScope, one after the other (administrator check, audit line `devmode.pair.scope` each)
+                d.start_pairing(&pol, &user)?;
+                set_pairing_exact(&*d, &pol, &user, scopes).map(|l| format!("Type the code on the computer. It will get: {}.", l.join(", ")))
+            }
+            DevAction::SetPairingScopes { scopes } => set_pairing_exact(&*d, &pol, &user, scopes).map(|l| format!("The computer that pairs will get: {}.", l.join(", "))),
             DevAction::SetPairingScope { scope: s, on } => d.set_pairing_scope(&pol, &user, scope(s)?, *on).map(|l| format!("The computer that pairs will get: {}.", l.join(", "))),
             DevAction::SetScope { computer, scope: s, on } => d.set_scope(&pol, &user, computer, scope(s)?, *on).map(|k| format!("{} now holds: {}.", k.name, k.scope_text())),
             DevAction::GrantDiagnostic(c) => d.grant_diagnostic(&pol, &user, c).map(|k| format!("{} may now help diagnose: {}. A shell still needs your approval each time; updates and power stay off.", k.name, k.scope_text())),
@@ -218,9 +224,17 @@ impl p::DeveloperPort for RealDeveloper {
                 }
             }
             DevAction::Trust { computer, level, hours } => {
-                let level = if *level == TrustLevel::Patches { EngineLevel::Patches } else { EngineLevel::Everything };
+                let level = match level {
+                    TrustLevel::Patches => EngineLevel::Patches,
+                    TrustLevel::App => EngineLevel::App,
+                    TrustLevel::Everything => EngineLevel::Everything,
+                };
+                // turning full trust on is the person's own press on the warning card, never a key or tap a paired computer sent
+                if let Some(e) = full_trust_refusal(level) {
+                    return Err(e);
+                }
                 let how = hours.map_or(TrustFor::Kept, TrustFor::Hours);
-                d.trusted_on(&pol, &user, computer, level, how).map(|v| format!("{computer} {} {}.", if level == EngineLevel::Patches { "may patch this device without asking" } else { "is a trusted dev computer" }, if v.kept() { "until you switch it off".to_string() } else { format!("until {}", iyakki_shared::devmode::stamp(v.until)) }))
+                d.trusted_on(&pol, &user, computer, level, how).map(|v| format!("{computer} {} {}.", match level { EngineLevel::Patches => "may patch this device without asking", EngineLevel::App => "is app-development trusted", EngineLevel::Everything => "has full trust" }, if v.kept() { "until you switch it off".to_string() } else { format!("until {}", iyakki_shared::devmode::stamp(v.until)) }))
             }
             DevAction::TrustOff(c) => d.trusted_off(&pol, &user, c).map(|_| format!("{c} must ask for approval again.")),
             DevAction::RemovePairing(c) => d.remove_pairing(&pol, &user, c),
@@ -691,4 +705,47 @@ impl p::HandsOffPagePort for RealHandsOffPage {
         let facet = crate::agent().host_probe().handsoff(&self.env.dir);
         Ok(Box::new(crate::apps::handsoff_port::CoreHandsOffPort::new(facet, self.env.policy.clone(), &self.env.user, folder)))
     }
+}
+
+/// Turning full trust on is the person's own press on the warning card, never a key or tap a paired computer sent (D-DEV-TRUST-1).
+fn full_trust_refusal(level: EngineLevel) -> Option<String> {
+    (level.needs_warning() && iyakki_core_api::broker::is_paired_computer_input()).then(|| "Full trust can only be turned on by a person at this computer: a key or tap sent from a paired computer cannot answer the warning.".to_string())
+}
+
+#[cfg(test)]
+mod devtrust_tests {
+    use super::*;
+    use iyakki_shared::devmode_types::trusted as t;
+
+    #[test]
+    fn a_paired_computer_cannot_answer_the_full_trust_warning_but_a_person_and_the_app_level_pass() {
+        assert!(full_trust_refusal(EngineLevel::Everything).is_none(), "a person at the screen");
+        let e = iyakki_core_api::broker::synthetic_input(|| (full_trust_refusal(EngineLevel::Everything), full_trust_refusal(EngineLevel::App), full_trust_refusal(EngineLevel::Patches)));
+        assert!(e.0.is_some_and(|m| m.contains("person at this computer")));
+        assert!(e.1.is_none() && e.2.is_none(), "the app level has no card and stays as before");
+    }
+
+    #[test]
+    fn the_words_of_the_panel_are_the_words_of_the_shared_crate() {
+        use iyakki_app_settings_developer::ports as p;
+        assert_eq!((p::FULL_TRUST_TITLE, p::FULL_TRUST_WARNING, p::FULL_TRUST_ON, p::FULL_TRUST_OFF, p::FULL_TRUST_LINE, p::APP_TRUST_LINE), (t::FULL_TRUST_TITLE, t::FULL_TRUST_WARNING, t::FULL_TRUST_ON, t::FULL_TRUST_OFF, t::FULL_TRUST_LINE, t::APP_TRUST_LINE));
+    }
+}
+
+/// Make the scopes of the open pairing exactly `want`: switch off what is not wanted (the end of the list first, so what depends on a scope goes first), then switch on
+/// what is, in the engine's order. Each step is `set_pairing_scope`: administrator only, one audit line.
+fn set_pairing_exact(d: &dyn iyakki_agent_api::DevModeApi, pol: &iyakki_sec::policy::Policy, user: &str, want: &[String]) -> Result<Vec<String>, String> {
+    let mut now = Vec::new();
+    for s in Scope::ALL.iter().rev().filter(|s| !want.iter().any(|w| w == s.id())) {
+        now = d.set_pairing_scope(pol, user, *s, false)?;
+    }
+    for s in Scope::ALL.iter().filter(|s| want.iter().any(|w| w == s.id())) {
+        now = d.set_pairing_scope(pol, user, *s, true)?;
+    }
+    for w in want {
+        if Scope::parse(w).is_none() {
+            return Err(format!("`{w}` is not a scope."));
+        }
+    }
+    Ok(now)
 }

@@ -34,6 +34,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 600 button Behind%20the%20dialog
 rrect 120 120.25 560 239.5 10 0c0e13ff
+outline 120 120.25 560 239.5 10 1 3a3f4eff
 text 132 132.25 20 eaedf4ff bold Consul%20connection
 clip 132 165.25 536 149.5
 text 132 165.25 13 eaedf4ff bold Address

@@ -48,6 +48,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 300000 button Behind%20the%20dialog
 rrect 8 240.75 344 258.5 10 0c0e13ff
+outline 8 240.75 344 258.5 10 1 3a3f4eff
 text 20 252.75 20 eaedf4ff bold Delete%20deployment%20web
 clip 20 285.75 320 168.5
 text 20 285.75 13 acb2c2ff regular On%20cluster%20%22dev%22%20%28local%29

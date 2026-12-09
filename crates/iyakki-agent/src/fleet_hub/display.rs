@@ -102,6 +102,8 @@ pub(super) struct DisplayState {
     poller: bool,
     /// Counts every [`Hub::display_back`]: a retry the poll thread started before the person went back must not open the view again.
     back_epoch: u64,
+    /// The display (from 1) the person named for the shown computer (F-FLEET-49); cleared by [`Hub::display_back`].
+    wanted_display: Option<u32>,
     /// The small previews of the switcher, by `fleet/member`: fetched in the background so a computer that does not answer never holds the screen.
     peeks: std::collections::BTreeMap<String, PeekSlot>,
 }
@@ -613,6 +615,7 @@ impl Hub {
         let v = {
             let mut d = lock(&self.display);
             d.back_epoch += 1;
+            d.wanted_display = None;
             d.viewing.take()
         };
         if let Some(v) = v {
@@ -686,6 +689,17 @@ impl Hub {
     /// The picture held of the shown computer (the last one received when the link is lost).
     pub fn display_picture(&self) -> Option<Framebuffer> {
         lock(&self.display).viewing.as_ref().map(|v| v.fb.clone())
+    }
+
+    /// Keep the display the person named for the computer being shown (`None` forgets it).
+    pub fn display_want(&self, display: Option<u32>) {
+        lock(&self.display).wanted_display = display;
+    }
+
+    /// The display named for the shown computer; `None` when nothing is shown or none was named.
+    pub fn display_wanted(&self) -> Option<u32> {
+        let d = lock(&self.display);
+        d.viewing.as_ref().and(d.wanted_display)
     }
 
     /// The id of the member shown now, if any.

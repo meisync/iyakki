@@ -298,6 +298,15 @@ impl ServicesHandle for RemoteServicesHandle {
     fn stock_bar_json(&self, user: &str) -> String {
         self.rpc.call::<String>("ServicesHandle", 0, "stock_bar_json", json!([user])).unwrap_or_else(|e| <String as Lost>::lost(&e))
     }
+    fn stock_brief_now(&self, user: &str) -> Result<String, String> {
+        self.rpc.call::<Result<String, String>>("ServicesHandle", 0, "stock_brief_now", json!([user])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+    }
+    fn stock_refresh_now(&self, user: &str, what: &str) -> Result<String, String> {
+        self.rpc.call::<Result<String, String>>("ServicesHandle", 0, "stock_refresh_now", json!([user, what])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+    }
+    fn stock_add_symbol(&self, user: &str, typed: &str) -> Result<String, String> {
+        self.rpc.call::<Result<String, String>>("ServicesHandle", 0, "stock_add_symbol", json!([user, typed])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+    }
     fn streamer(&self) -> Option<Arc<dyn iyakki_proxy::Streamer>> {
         self.m_streamer()
     }
@@ -966,6 +975,18 @@ pub(crate) fn serve_services(root: &ServicesRoot, reg: &Registry<'_>, method: &s
             "stock_bar_json" => {
                 let (x0, ): (String, ) = de(a)?;
                 ser(&t.stock_bar_json(&x0))
+            }
+            "stock_brief_now" => {
+                let (x0, ): (String, ) = de(a)?;
+                ser(&t.stock_brief_now(&x0))
+            }
+            "stock_refresh_now" => {
+                let (x0, x1, ): (String, String, ) = de(a)?;
+                ser(&t.stock_refresh_now(&x0, &x1))
+            }
+            "stock_add_symbol" => {
+                let (x0, x1, ): (String, String, ) = de(a)?;
+                ser(&t.stock_add_symbol(&x0, &x1))
             }
             "system_slots" => {
                 ser(&t.system_slots())

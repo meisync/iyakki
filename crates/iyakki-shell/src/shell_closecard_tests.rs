@@ -128,3 +128,57 @@ fn home_and_the_tiles_own_esc_ask_the_same_question_and_a_clean_tile_leaves_at_o
     assert!(!sh.close_card_open());
     assert_eq!(sh.screen_name().as_str(), "launcher");
 }
+
+/// Press the button called `label` on the screen the way a finger or mouse does (the middle of its rectangle).
+fn press(sh: &mut Shell, label: &str) {
+    let r = sh.hits().iter().find(|h| h.label == label).unwrap_or_else(|| panic!("no button {label}")).rect;
+    sh.handle(&Event::MouseDown((r.x + r.w / 2.0) as i32, (r.y + r.h / 2.0) as i32));
+}
+
+#[test]
+fn the_buttons_of_the_card_work_by_mouse_keep_working_stays_and_discard_leaves() {
+    let (mut sh, mut g, dirty, saved) = rig("cc-mouse", true, false, false);
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    sh.render(&mut g);
+    press(&mut sh, "Keep working");
+    assert_eq!((sh.close_card_open(), sh.screen_name().as_str(), dirty.get(), saved.get()), (false, "app:sample", true, 0));
+    // the draft is still there, so Back asks again
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    assert!(sh.close_card_open(), "asked again");
+    sh.render(&mut g);
+    press(&mut sh, "Discard");
+    assert_eq!((sh.close_card_open(), sh.screen_name().as_str(), saved.get()), (false, "launcher", 0));
+}
+
+#[test]
+fn the_save_button_by_mouse_saves_once_and_leaves() {
+    let (mut sh, mut g, dirty, saved) = rig("cc-mouse-save", true, false, false);
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    sh.render(&mut g);
+    press(&mut sh, "Save");
+    assert_eq!((sh.screen_name().as_str(), saved.get(), dirty.get()), ("launcher", 1, false));
+}
+
+#[test]
+fn while_the_card_is_open_other_keys_do_not_answer_it_and_k_keeps_working() {
+    let (mut sh, _g, dirty, saved) = rig("cc-otherkeys", true, false, false);
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    for c in ['x', 'q', 'y', ' '] {
+        sh.handle(&Event::Key(Key::Char(c)));
+        assert!(sh.close_card_open(), "{c:?} must not answer the question");
+    }
+    assert_eq!((sh.screen_name().as_str(), dirty.get(), saved.get()), ("app:sample", true, 0));
+    sh.handle(&Event::Key(Key::Char('k')));
+    assert!(!sh.close_card_open() && sh.screen_name() == "app:sample" && dirty.get());
+}
+
+#[test]
+fn a_draft_that_is_gone_before_the_answer_means_the_next_back_leaves_with_no_question() {
+    let (mut sh, _g, dirty, _s) = rig("cc-gone", true, false, false);
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    sh.handle(&Event::Key(Key::Esc));
+    dirty.set(false);
+    sh.handle(&Event::Tab(volbar_impl::BACK_TAB));
+    assert!(!sh.close_card_open());
+    assert_eq!(sh.screen_name().as_str(), "launcher");
+}

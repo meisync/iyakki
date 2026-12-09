@@ -27,7 +27,7 @@ fn the_zone_the_clock_and_the_network_time_are_groups_of_rows_with_switches_wher
     for gone in ["Detect automatically on/off", "Network time on/off"] {
         assert!(!names(&l).iter().any(|n| n == gone), "{gone} is not a loose button any more");
     }
-    for row in ["Time zone", "Time server", "Ask server now", "Detect now"] {
+    for row in ["Choose zone", "Time server", "Ask server now", "Detect now"] {
         assert!(names(&l).iter().any(|n| n == row || n.starts_with(&format!("{row}:"))), "{row}: {:?}", names(&l));
     }
     tap(&mut h, "Network time");

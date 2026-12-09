@@ -84,3 +84,24 @@ fn the_persons_file_changes_the_plan_for_that_person_and_site_only() {
     assert_eq!(user_of_profile(&data.join("web-profile/ann")), "ann");
     let _ = std::fs::remove_dir_all(&r);
 }
+
+#[test]
+fn the_machines_parts_are_told_one_line_each_for_settings_and_a_machine_without_a_card_says_why_in_every_line() {
+    let r = root("lines-on");
+    pci(&r, "0000:01:00.0", "0x1002", Some("amdgpu"), Some("renderD128"));
+    touch(&r, "usr/lib/libEGL.so.1");
+    touch(&r, "usr/lib/libGLESv2.so.2");
+    let on = part_lines(&r, false);
+    assert_eq!(on.len(), 4, "{on:?}");
+    assert!(on.iter().any(|l| l == "compositing: on"), "{on:?}");
+    assert!(on.iter().any(|l| l.starts_with("video decoding: off")), "video needs its own driver: {on:?}");
+    let none = root("lines-off");
+    let off = part_lines(&none, false);
+    assert_eq!(off.len(), 4, "{off:?}");
+    assert!(off.iter().all(|l| l.contains(": off, ") && l.contains("no graphics card")), "{off:?}");
+    // the person's own switches are not in these lines: they are the machine's facts
+    assert!(part_lines(&r, true).iter().all(|l| l.contains(": off, ")), "the safe graphics mode turns every part off");
+    for d in [r, none] {
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

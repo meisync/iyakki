@@ -736,3 +736,55 @@ fn the_person_sets_the_heartbeat_interval_between_10_and_30_seconds_and_it_survi
     drop(h);
     assert_eq!(Hub::load(&d).unwrap().interval_secs(), 12);
 }
+
+// KI-5993: a member that leaves is gone from the master's list at once (three computers), and a notice that cannot be delivered is
+// kept as pending and sent again until it arrives.
+fn wait_until(what: &str, mut ok: impl FnMut() -> bool) {
+    let t0 = std::time::Instant::now();
+    while !ok() {
+        assert!(t0.elapsed() < Duration::from_secs(10), "{what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn ki5993_a_member_that_leaves_a_three_computer_fleet_is_gone_from_the_master_and_the_other_member_at_once() {
+    let (a, b, c) = (hub("ka"), hub("kb"), hub("kc"));
+    let a_addr = up(&a, 1);
+    up(&b, 2);
+    up(&c, 3);
+    let fid = pair(&a, &b, &a_addr, "bravo");
+    pair(&a, &c, &a_addr, "charlie");
+    for h in [&a, &b, &c] {
+        h.heartbeat_tick(&FixedSource(hb(1)));
+    }
+    assert!(a.status().fleets[0].members.iter().filter(|m| m.name == "bravo").all(|m| m.state == "up"));
+    b.leave(&fid).unwrap();
+    b.settle();
+    wait_until("the master still lists the member that left", || a.status().fleets[0].members.iter().all(|m| m.name != "bravo"));
+    wait_until("the other member still lists the member that left", || c.status().fleets[0].members.iter().all(|m| m.name != "bravo"));
+    assert!(b.leaving_pending().is_empty(), "the notice arrived: nothing is pending");
+}
+
+#[test]
+fn ki5993_a_leave_notice_that_cannot_be_delivered_is_pending_and_sent_again_until_the_master_hears_it() {
+    let (a, b) = (hub("pa5"), hub("pb5"));
+    let a_addr = up(&a, 1);
+    up(&b, 2);
+    let fid = pair(&a, &b, &a_addr, "bravo");
+    a.heartbeat_tick(&FixedSource(hb(1)));
+    b.heartbeat_tick(&FixedSource(hb(2)));
+    // the master is off the network when the member leaves
+    a.stop_node();
+    b.leave(&fid).unwrap();
+    b.settle();
+    assert!(b.status().fleets.is_empty(), "this computer has forgotten the fleet at once");
+    assert_eq!(b.leaving_pending().len(), 1, "the notice to the master could not be sent: it is shown as pending");
+    // the master is back (another port is fine: the member knows the old address, so the same one is used again)
+    let addr = a.start_node(&format!("127.0.0.1:{}", a_addr.rsplit(':').next().unwrap()), src(1)).unwrap().to_string();
+    assert_eq!(addr, a_addr);
+    b.heartbeat_tick(&FixedSource(hb(2)));
+    b.settle();
+    wait_until("the pending notice was not sent again", || b.leaving_pending().is_empty());
+    wait_until("the master did not drop the member after the late notice", || a.status().fleets[0].members.iter().all(|m| m.name != "bravo"));
+}

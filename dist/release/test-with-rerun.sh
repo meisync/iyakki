@@ -3,6 +3,8 @@
 #   [IYAKKI_TEST_PACKAGES="-p a -p b"] dist/release/test-with-rerun.sh OUT_DIR       writes OUT_DIR/test.log, test-rerun.log, test-flaky.txt (names that failed in parallel and passed alone)
 # Exit 0: everything passed the first time. Exit 3: some tests failed in parallel and passed alone (races or shared state: each is listed and counts as a
 # flaky test; only the names listed in dist/release/known-flaky.txt are tolerated). Exit 1: a test also failed alone (a real failure), or the build broke.
+# For each flaky test the first run's output (the `---- X stdout ----` section: panic message, assert left/right) is kept in OUT/test-flaky-first-run.txt, so the cause
+# is visible after the run (release-green.sh copies it next to core.log/apps.log and names it in RESULT.txt).
 # A retry never turns a failure into a pass silently: the names are printed and kept.
 set -uo pipefail
 OUT="${1:?usage: test-with-rerun.sh OUT_DIR}"; mkdir -p "$OUT"
@@ -17,7 +19,16 @@ failed_names() {
 }
 # IYAKKI_TEST_PACKAGES="-p a -p b" limits the run to those crates (one test layer, dist/release/test-layer.sh); the default is the whole workspace
 if [ -n "${IYAKKI_TEST_PACKAGES:-}" ]; then read -r -a PKGS <<<"$IYAKKI_TEST_PACKAGES"; else PKGS=(--workspace); fi
-: > "$OUT/test-flaky.txt"
+# first_run_output LOG NAME...: the `---- NAME stdout ----` section of each named test (up to the next heading or the `failures:` list); a name with no section says so
+first_run_output() {
+  local log="$1" n; shift
+  for n in "$@"; do
+    echo "=== $n ==="
+    awk -v h="---- $n stdout ----" '$0 == h {f=1; found=1; next} f && (/^---- .* stdout ----$/ || /^failures:$/) {f=0} f {print} END {if (!found) print "(no output section for this test in the first run: libtest prints one only for a test that panicked)"}' "$log"
+    echo
+  done
+}
+: > "$OUT/test-flaky.txt"; : > "$OUT/test-flaky-first-run.txt"
 cargo test "${PKGS[@]}" --locked --no-fail-fast >"$OUT/test.log" 2>&1; rc=$?
 if [ "$rc" = 0 ]; then echo "test-with-rerun: all passed in the first run"; exit 0; fi
 if grep -q '^error\(\[E[0-9]*\]\)\?: could not compile\|^error: failed to' "$OUT/test.log"; then echo "test-with-rerun: the build failed (see $OUT/test.log)" >&2; exit 1; fi
@@ -35,6 +46,8 @@ ran=$(grep -E '^test result: ok\. [0-9]+ passed' "$OUT/test-rerun.log" | sed -E 
 ran=${ran:-0}
 if [ "$ran" -lt "${#FAILED[@]}" ]; then echo "test-with-rerun: only $ran of ${#FAILED[@]} failed tests ran again (see $OUT/test-rerun.log)" >&2; exit 1; fi
 printf '%s\n' "${FAILED[@]}" > "$OUT/test-flaky.txt"
+first_run_output "$OUT/test.log" "${FAILED[@]}" > "$OUT/test-flaky-first-run.txt"
+echo "test-with-rerun: the first run's panic/assert output of each flaky test is in $OUT/test-flaky-first-run.txt"
 echo "test-with-rerun: FLAKY (failed in parallel, passed alone; fix the cause):" >&2; printf '  %s\n' "${FAILED[@]}" >&2
 # only tests named in the known list are tolerated; a flaky test that is not listed fails the gate
 unknown=()

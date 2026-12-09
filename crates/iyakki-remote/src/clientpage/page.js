@@ -3,7 +3,7 @@
 // the console. The engine (WebAssembly) speaks the protocol, decodes the picture and builds the input messages; this file is the host:
 // socket, keys, forms, canvas, touch.
 
-import { IyakkiEngine, randomHex, fitSize, defaultFitMode, pictureLayout } from "/connect/engine.js";
+import { IyakkiEngine, randomHex, fitSize, defaultFitMode, pictureLayout, unionRect, clipRect, zoomAt } from "/connect/engine.js";
 import * as keys from "/connect/keys.js";
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +23,10 @@ let media = null, agreed = null, files = null, clipsync = null;
 let resume = null, pendingKeep = null;
 // the Mobile view (F-MOB-49): SDK apps that run ON this device as a module the machine serves, asking the machine through port calls. The phone
 // app opens this page with ?view=mobile when the person chose the Mobile view for this computer; the Mobile view button switches at any time.
+// the phone app's notification service (F-MOB-122) opens this page hidden with ?watch=1 and hands it `IyakkiWatch`: the page then only signs in by the kept
+// ticket, asks the computer to tell it when an agent waits for the person, and passes that on; it shows nothing and keeps no picture
+let watch = null;
+const watchMode = /[?&]watch=1(&|$)/.test(location.search) && typeof window.IyakkiWatch === "object" && window.IyakkiWatch !== null;
 let mobile = null, mobileOn = false, mobileAsked = /[?&]view=mobile(&|$)/.test(location.search);
 // the phone app's Clipboard tile opens this page with ?panel=clip: show the devices panel with the clipboard list once the machine agreed to it
 function openClipPanel() {
@@ -79,6 +83,7 @@ function toast(text, ms = 4000) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 function problem(title, message, { retry = false, forget = false } = {}) {
+  if (watch) watch.problem(title);
   $("ptitle").textContent = title; $("pmsg").textContent = message;
   $("retry").hidden = !retry; $("forget").hidden = !forget;
   $("card").hidden = false; $("stage").hidden = true;
@@ -106,10 +111,10 @@ function onOut(o) {
       }
       break;
     case "phase": onPhase(o.phase, o.text); break;
-    case "caps": agreed = o.caps; if (media) media.setCaps(agreed); if (files) { files.setCaps(agreed); files.status(); } if (clipsync) clipsync.setCaps(agreed); if (mobile) mobile.setCaps(agreed); openClipPanel(); openFilesPanel(); refreshApps(); startMobile(); startOnHome(); break;
-    case "app": if (files && files.onMessage(o.body)) break; if (clipsync && clipsync.onMessage(o.body)) break; if (mobile && mobile.onMessage(o.body)) break; if (appLink) appLink.onRecord(o); break;
+    case "caps": agreed = o.caps; if (media) media.setCaps(agreed); if (files) { files.setCaps(agreed); files.status(); } if (clipsync) clipsync.setCaps(agreed); if (mobile) mobile.setCaps(agreed); if (watch) watch.setCaps(agreed); openClipPanel(); openFilesPanel(); refreshApps(); startMobile(); startOnHome(); break;
+    case "app": if (files && files.onMessage(o.body)) break; if (clipsync && clipsync.onMessage(o.body)) break; if (watch && watch.onMessage(o.body)) break; if (mobile && mobile.onMessage(o.body)) break; if (appLink) appLink.onRecord(o); break;
     case "media": if (media) media.onMedia(o); break;
-    case "frame": queueDraw(); break;
+    case "frame": dirty = unionRect(dirty, o.dw > 0 && o.dh > 0 ? { x: o.dx, y: o.dy, w: o.dw, h: o.dh } : null, o.w, o.h); queueDraw(); break;
     case "event": toast(o.topic + ": " + o.body); break;
     case "notice": toast(o.text); break;
     case "pong": break;
@@ -125,13 +130,16 @@ function onPhase(phase, text) {
   if (phase === "sign_in") {
     // a ticket kept on this device (D-CONN-1) is shown instead of asking; if the computer refuses it, the form comes back with the reason in words
     if (resume && resume.trySignIn()) { status("Signing in with the key kept on this device"); return; }
+    if (watch) { watch.signInNeeded(); stopped = true; return; } // no kept ticket (or it was refused): the app says "Sign in again"; a hidden page never asks for a password
     if (creds) { engine.cmd({ c: "sign_in", user: creds.user, password: creds.password }); pump(); return; } // a dropped connection: no new question
     showCard(); show("signin"); keyLine($("keyinfo2")); $("pass").value = "";
     ($("user").value ? $("pass") : $("user")).focus();
   } else if (phase === "live") {
     backoff = 1000; delayOverride = 0; everHello = true;
     $("live").textContent = "Connected";
+    if (watch) { watch.onLive(); return; }
     showStage(); sendSize();
+    if (mobile && mobileOn && mobile.isOpen) mobile.watch(true); // a reconnect: ask the computer again to tell us when something moves
     startMobile();
     startOnHome();
   } else if (phase === "opening" && resume && pendingKeep !== null) {
@@ -164,6 +172,7 @@ function onFail(o) {
 
 function onBye(o) {
   creds = null;
+  if (watch && (o.reason === "revoked" || o.reason === "signed_out" || o.reason === "disabled")) watch.ended(o.reason);
   if (o.action === "forget_device") { keys.forgetDevice(); rec = null; }
   // removed or signed out on the computer: the kept sign-in is over (a disabled endpoint ends nothing of the person's)
   if (resume && (o.reason === "revoked" || o.reason === "signed_out")) resume.ended();
@@ -246,6 +255,15 @@ const cv = $("screen"), ctx = cv.getContext("2d", { alpha: false });
 let zoom = 1, tx = 0, ty = 0, fitMode = null;
 
 let barHidden = false, shown = null;
+// the bar's buttons are icons: the text is the accessible name and tooltip, and (on a wide window) the label beside the icon
+function setBarLabel(id, text) { const b = $(id); b.setAttribute("aria-label", text); b.title = text; const l = b.querySelector(".lbl"); if (l) l.textContent = text; }
+// a long press on a touch screen shows the name of the button (the tooltip does not appear there)
+for (const b of document.querySelectorAll("#bar button")) {
+  let t = null, held = false;
+  b.addEventListener("pointerdown", (e) => { held = false; if (e.pointerType === "mouse") return; t = setTimeout(() => { held = true; toast(b.title, 1500); }, 500); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => clearTimeout(t));
+  b.addEventListener("click", (e) => { if (held) { e.preventDefault(); e.stopImmediatePropagation(); held = false; } }, true);
+}
 const barHeight = () => (barHidden || $("stage").hidden ? 0 : Math.ceil($("bar").getBoundingClientRect().height));
 function fit() {
   const st = engine && engine.cmd({ c: "state" }), [sw, sh] = st ? st.screen : [0, 0];
@@ -253,7 +271,7 @@ function fit() {
   $("stage").style.setProperty("--bar-h", bh + "px");
   if (!sw || !sh) return;
   if (!fitMode) fitMode = defaultFitMode(window.innerWidth, window.innerHeight, sw, sh);
-  $("fit").textContent = fitMode === "fill" ? "Whole picture" : "Fill height";
+  setBarLabel("fit", fitMode === "fill" ? "100%" : fitMode === "actual" ? "Whole picture" : "Fill height"); $("fit").setAttribute("aria-pressed", String(fitMode !== "whole"));
   applyZoom(bh, sw, sh);
 }
 // The picture goes in the area under the bar (pictureLayout in engine.js is the tested arithmetic); the pointer is mapped from the canvas's own
@@ -261,7 +279,7 @@ function fit() {
 function applyZoom(bh = barHeight(), sw, sh) {
   if (!sw || !sh) { const st = engine && engine.cmd({ c: "state" }); [sw, sh] = st ? st.screen : [0, 0]; }
   if (!sw || !sh) return;
-  if (zoom === 1 && fitMode !== "fill") { tx = 0; ty = 0; }
+  if (zoom === 1 && fitMode !== "fill" && fitMode !== "actual") { tx = 0; ty = 0; }
   const l = pictureLayout({ vw: window.innerWidth, vh: window.innerHeight, barH: bh, sw, sh, mode: fitMode, zoom, tx, ty });
   zoom = l.zoom; tx = l.tx; ty = l.ty; shown = l;
   cv.style.width = l.w + "px"; cv.style.height = l.h + "px";
@@ -270,8 +288,11 @@ function applyZoom(bh = barHeight(), sw, sh) {
 function setBarHidden(h) { barHidden = h; $("bar").hidden = h; $("bar-tab").hidden = !h; fit(); }
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (!$("stage").hidden) { fit(); } }).observe($("bar"));
 
+// The picture is drawn when the browser is ready for a frame (many messages arrive between two frames: one draw), and only the rectangle that the
+// messages changed is copied to the canvas (KI-5480); a forced draw, a size change or a message from an engine that names no rectangle draws it all.
+let dirty = null;
 function queueDraw(force) {
-  if (force) lastVersion = -1;
+  if (force) { lastVersion = -1; dirty = null; }
   if (drawQueued) return;
   drawQueued = true;
   requestAnimationFrame(() => {
@@ -279,10 +300,13 @@ function queueDraw(force) {
     const fb = engine && engine.framebuffer();
     if (!fb || fb.version === lastVersion) return;
     lastVersion = fb.version;
-    if (cv.width !== fb.w || cv.height !== fb.h) { cv.width = fb.w; cv.height = fb.h; fit(); }
+    let r = clipRect(dirty, fb.w, fb.h);
+    dirty = null;
+    if (cv.width !== fb.w || cv.height !== fb.h) { cv.width = fb.w; cv.height = fb.h; fit(); r = null; }
     const img = new ImageData(fb.data, fb.w, fb.h), hold = media && media.lipDelay ? media.lipDelay() : 0;
+    const draw = () => (r ? ctx.putImageData(img, 0, 0, r.x, r.y, r.w, r.h) : ctx.putImageData(img, 0, 0));
     // lip-sync: while the machine's sound plays here, the picture waits as long as the sound does (never more than 150 ms)
-    if (hold > 0) setTimeout(() => ctx.putImageData(img, 0, 0), hold); else ctx.putImageData(img, 0, 0);
+    if (hold > 0) setTimeout(draw, hold); else draw();
   });
 }
 
@@ -368,7 +392,7 @@ cv.addEventListener("pointermove", (e) => {
       if (Math.abs(m.d - g.d0) > 24 && Math.abs(m.d - g.d0) > Math.abs(m.y - g.y0)) g.sub = "pinch";
       else if (Math.abs(m.y - g.y0) > 12 || zoom > 1 || fitMode === "fill") g.sub = "scroll";
     }
-    if (g.sub === "pinch") { zoom = g.z0 * m.d / g.d0; applyZoom(); }
+    if (g.sub === "pinch") { const z = zoomAt(shown, m.x, m.y, g.z0 * m.d / g.d0, barHeight()); zoom = z.zoom; tx = z.tx; ty = z.ty; applyZoom(); }
     else if (g.sub === "scroll") {
       if (zoom > 1 || fitMode === "fill") { tx += m.x - g.lx; ty += m.y - g.ly; applyZoom(); }
       else { g.acc += m.y - g.ly; while (Math.abs(g.acc) >= 40) { engine.cmd({ c: "wheel", d: g.acc > 0 ? 1 : -1 }); pump(); g.acc -= Math.sign(g.acc) * 40; } }
@@ -392,22 +416,27 @@ cv.addEventListener("pointercancel", touchEnd);
 
 // the on-screen keyboard of a phone: text typed into a hidden box becomes key presses
 const ime = $("ime");
-ime.addEventListener("beforeinput", (e) => {
-  e.preventDefault();
-  if (!engine) return;
-  if (e.inputType === "insertText" || e.inputType === "insertCompositionText") engine.cmd({ c: "text", s: e.data || "" });
-  else if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") engine.cmd({ c: "key", key: "Enter" });
-  else if (e.inputType === "deleteContentBackward") engine.cmd({ c: "key", key: "Backspace" });
-  else if (e.inputType === "deleteContentForward") engine.cmd({ c: "key", key: "Delete" });
-  pump();
-});
-ime.addEventListener("keydown", (e) => {
-  if (engine && e.key.length > 1 && e.key !== "Unidentified" && e.key !== "Process" && e.key !== "Dead") {
-    e.preventDefault(); engine.cmd({ c: "key", key: e.key, code: e.code, ctrl: e.ctrlKey, shift: e.shiftKey }); pump();
-  }
-});
+const ik = ImeKeys.create();
+const showTyped = () => { const n = ik.typed(), el = $("typed"); if (el) el.textContent = n ? "Typed " + n : ""; };
+const imePress = (r) => { showTyped(); for (const a of r.actions) engine.cmd(a.k === "text" ? { c: "text", s: a.s } : { c: "key", key: a.key, ctrl: !!a.ctrl, alt: !!a.alt, shift: !!a.shift }); pump(); };
+ime.addEventListener("compositionstart", () => ik.compositionstart());
+ime.addEventListener("compositionend", () => ik.compositionend());
+ime.addEventListener("beforeinput", (e) => { const r = ik.beforeinput({ inputType: e.inputType, data: e.data, t: e.timeStamp }); if (r.cancel) e.preventDefault(); if (engine) imePress(r); });
+ime.addEventListener("keydown", (e) => { const r = ik.keydown({ key: e.key, keyCode: e.keyCode, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, t: e.timeStamp }); if (r.cancel) e.preventDefault(); if (engine) imePress(r); });
 $("kbd").addEventListener("click", () => { ime.tabIndex = 0; ime.focus(); });
-$("fit").addEventListener("click", () => { fitMode = fitMode === "fill" ? "whole" : "fill"; tx = 0; ty = 0; fit(); });
+ime.addEventListener("focus", () => $("kbd").setAttribute("aria-pressed", "true"));
+ime.addEventListener("blur", () => $("kbd").setAttribute("aria-pressed", "false"));
+// Whole picture, then fill the height, then 100 percent (one pixel of the machine's screen for one pixel of this page: a phone reads small text, and
+// pans with two fingers), then the whole picture again.
+$("fit").addEventListener("click", () => {
+  fitMode = fitMode === "whole" ? "fill" : fitMode === "fill" ? "actual" : "whole";
+  tx = 0; ty = 0; zoom = 1;
+  if (fitMode === "actual") {
+    const st = engine && engine.cmd({ c: "state" }), [sw, sh] = st ? st.screen : [0, 0];
+    if (sw && sh) { const l = pictureLayout({ vw: window.innerWidth, vh: window.innerHeight, barH: barHeight(), sw, sh, mode: "whole" }); zoom = Math.max(1, sw / Math.max(1, l.w)); }
+  }
+  fit();
+});
 // Full screen: the bar goes behind a small tab ("Menu") that brings it back; where the browser has real full screen it is used as well, and leaving
 // it (Esc, the back gesture) shows the bar again.
 $("full").addEventListener("click", () => {
@@ -417,7 +446,7 @@ $("full").addEventListener("click", () => {
   if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
 });
 $("bar-tab").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setBarHidden(false); });
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && barHidden) setBarHidden(false); });
+document.addEventListener("fullscreenchange", () => { $("full").setAttribute("aria-pressed", String(!!document.fullscreenElement)); if (!document.fullscreenElement && barHidden) setBarHidden(false); });
 $("bye").addEventListener("click", () => {
   if (resume) resume.signOut(); // Disconnect also ends the kept sign-in, here and on the computer
   creds = null; pendingKeep = null; stopped = true; clearTimeout(retryTimer);
@@ -553,6 +582,7 @@ async function openMobile() {
     name = name || location.hostname || "Computer";
     await showApp({ frame: async () => mobile.open({ title: name, clock: clockNow(), w: plan.w, h: plan.h }), send: async (l) => mobile.input(l) });
     mobileOn = true;
+    mobile.watch(true); // the computer tells this page when something moves, so the feed is live and the heartbeat is only a safety net
     $("app-title").hidden = plan.title === 0;
     refreshApps();
   } catch (e) { hideApp(); toast(String((e && e.message) || e), 7000); }
@@ -567,6 +597,35 @@ function startMobile() {
   homeStarted = true; // the Mobile view is the first screen, not the machine's Home as a display list
   openMobile();
 }
+
+/** The Mobile view is off for this device: say so in words and offer to ask the computer (a card appears there; only the person at the computer can allow it). */
+let mobileAsk = null;
+function mobileOff(o) {
+  mobileAsk = o.ask;
+  $("mobile-off-text").textContent = o.text; $("mobile-off-text").title = o.how || "";
+  $("mobile-off-ask").disabled = false; $("mobile-off-ask").textContent = "Ask the computer";
+  $("mobile-off").hidden = false;
+}
+function mobileAllowed() {
+  $("mobile-off").hidden = true;
+  toast("The computer switched the Mobile view on for this phone.", 5000);
+  openMobile();
+}
+$("mobile-off-ask").addEventListener("click", () => {
+  if (mobileAsk && mobileAsk()) { $("mobile-off-ask").disabled = true; $("mobile-off-ask").textContent = "Asked: answer on the computer"; }
+});
+$("mobile-off-close").addEventListener("click", () => { $("mobile-off").hidden = true; });
+
+/** The vault chip opens one small prompt; the typed password goes to the computer in the one unlock message (over the sealed session), is cleared at once and is never shown, stored or logged. */
+$("resumed").addEventListener("click", () => { $("vault-err").textContent = ""; $("vault-pass").value = ""; $("vault-prompt").hidden = false; $("vault-pass").focus(); });
+$("vault-cancel").addEventListener("click", () => { $("vault-pass").value = ""; $("vault-err").textContent = ""; $("vault-prompt").hidden = true; });
+$("vault-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!resume) return;
+  const sent = resume.unlock($("vault-pass").value);
+  $("vault-pass").value = "";
+  if (sent) { $("vault-err").textContent = ""; $("vault-go").disabled = true; } else $("vault-err").textContent = "Not connected";
+});
 
 /** What the person asked for in the Mobile view that the page does. */
 function mobileAsks(key) {
@@ -596,7 +655,7 @@ function refreshApps() {
   $("apps").hidden = !on;
   // the Mobile view button is there only when this machine agreed to port calls
   $("mobile-view").hidden = !mobileOffered();
-  $("mobile-view").textContent = mobileOn ? "Remote screen" : "Mobile view";
+  setBarLabel("mobile-view", mobileOn ? "Remote screen" : "Mobile view"); $("mobile-view").setAttribute("aria-pressed", String(!!mobileOn));
   const list = $("apps-list");
   if (on && !list.childElementCount) {
     for (const a of uiDisplay.LIST_APPS) {
@@ -634,10 +693,17 @@ async function boot() {
     $("files-open").addEventListener("click", () => files.list(""));
     if (agreed) { files.setCaps(agreed); files.status(); openFilesPanel(); }
   }).catch(() => { /* no file transfer in this host: the page works without it */ });
+  if (watchMode) {
+    import("/connect/watch.js").then((m) => {
+      watch = m.createWatch({ bridge: window.IyakkiWatch, send: (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } });
+      window.IyakkiWatchPage = { reply: (id, text) => watch.reply(id, text), snooze: (id, now) => watch.snooze(id, now) };
+      if (agreed) watch.setCaps(agreed);
+    }).catch(() => { try { window.IyakkiWatch.state("problem", "The watcher did not load"); } catch { /* the app is gone */ } });
+  }
   import("/connect/mobileview.js").then((m) => {
     mobile = m.createMobileView({
       send: (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }, toast,
-      onFrame: (f) => { if (mobileOn && appView) appView.show(f); }, onAsked: mobileAsks, onSaid: (t) => toast(t, 6000),
+      onFrame: (f) => { if (mobileOn && appView) appView.show(f); }, onAsked: mobileAsks, onSaid: (t) => toast(t, 6000), onOff: mobileOff, onAllowed: mobileAllowed,
     });
     if (agreed) mobile.setCaps(agreed);
     $("mobile-view").addEventListener("click", () => { if (mobileOn) hideApp(); else openMobile(); });
@@ -668,10 +734,12 @@ async function boot() {
       keys, send: (o) => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }, toast,
       onKept: ({ until, resumed }) => {
         const note = $("resumed");
-        if (resumed) { note.hidden = false; note.textContent = "Vault locked"; note.title = m.VAULT_LOCKED; toast(m.VAULT_LOCKED, 14000); }
+        if (resumed) { note.hidden = false; note.textContent = m.VAULT_CHIP; note.title = m.VAULT_LOCKED; }
         else { note.hidden = true; if (until) toast("This device stays signed in until " + m.untilText(until) + ".", 6000); }
       },
-      onRefused: ({ code, text }) => { if (code === "not_by_password") { toast(text, 7000); return; } showCard(); show("signin"); status(text); $("pass").value = ""; $("pass").focus(); },
+      onUnlocked: () => { $("vault-prompt").hidden = true; $("resumed").hidden = true; toast("Vault unlocked", 3000); },
+      onUnlockRefused: ({ text }) => { $("vault-err").textContent = text; $("vault-go").disabled = false; $("vault-pass").focus(); },
+      onRefused: ({ code, text }) => { if (watch) { watch.signInNeeded(text); stopped = true; return; } if (code === "not_by_password") { toast(text, 7000); return; } showCard(); show("signin"); status(text); $("pass").value = ""; $("pass").focus(); },
     });
     await resume.load();
     $("keep-device-row").hidden = !resume.available();

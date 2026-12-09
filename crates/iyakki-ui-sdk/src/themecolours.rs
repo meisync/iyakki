@@ -24,6 +24,8 @@ pub const RUNS: Color = [40, 110, 220, 255];
 pub const FLOWS: Color = [138, 128, 255, 255];
 /// Linux window: a soft green.
 pub const LINUXWIN: Color = [120, 200, 150, 255];
+/// Machines: a warm coral (its header looked like Settings' blue before: `design_tests::each_apps_header_carries_its_own_accent`).
+pub const MACHINES: Color = [240, 130, 100, 255];
 
 /// What text drawn straight on a light wallpaper is judged against (a representative colour of the light wallpapers).
 pub const PAPER_LIGHT: Color = [235, 240, 248, 255];

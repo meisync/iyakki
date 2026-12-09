@@ -350,3 +350,69 @@ fn both_screens_use_the_camera_only_after_a_yes() {
     sdk.finish();
     assert_eq!((wu.camera_calls.load(Ordering::SeqCst), ws.camera_calls.load(Ordering::SeqCst)), (1, 1), "one shot each after the yes");
 }
+
+/// F-SDK-7424 (a parity test of what both screens already do), the screen: the screen is looked at only after a yes, and the same picture (shrunk the same way) goes to
+/// the vision model with the same model and question and the same audit lines on both. The usual screen takes the shot at the yes and asks at Ask; the SDK app takes it at the
+/// second ask after Allow (the same kept difference as the camera).
+#[test]
+fn both_screens_look_at_the_screen_only_after_a_yes_and_send_the_same_picture_to_the_model() {
+    let (wu, ws) = (world("lab-par-screen-usual", true), world("lab-par-screen-sdk", true));
+    let mut a = app(&wu);
+    a.switch(Tab::Vision);
+    a.question.set("What is on the screen?");
+    click(&mut a, &wu.cx, "Screenshot");
+    assert!(matches!(a.modal, Some(Modal::Source(Src::Screen))) && vis_calls(&wu).is_empty(), "the usual screen asks first");
+    a.handle(&Event::Key(Key::Char('y')), &wu.cx);
+    pump(&mut a, &wu.cx);
+    a.handle(&Event::Key(Key::Ctrl('\n')), &wu.cx);
+    pump(&mut a, &wu.cx);
+    let mut sdk = Sdk::new(&ws, 1280, 720);
+    let said = sdk.host.app.run_tool("lab_picture_ask", &serde_json::json!({ "question": "What is on the screen?", "source": "screen" }).to_string()).unwrap();
+    assert!(said.contains("asked") && vis_calls(&ws).is_empty(), "the SDK app asks first and sends nothing: {said}");
+    sdk.tap("Allow");
+    sdk.host.app.run_tool("lab_picture_ask", &serde_json::json!({ "question": "What is on the screen?", "source": "screen" }).to_string()).unwrap();
+    sdk.finish();
+    let (cu, cs) = (vis_calls(&wu), vis_calls(&ws));
+    assert_eq!((cu.len(), cs.len()), (1, 1), "one request each");
+    assert_eq!((&cu[0].provider, &cu[0].model, &cu[0].question), (&cs[0].provider, &cs[0].model, &cs[0].question));
+    assert_eq!(cu[0].images, cs[0].images, "the same shrunk screen reaches the model");
+    assert_eq!(lab_audit(&wu.cx), lab_audit(&ws.cx), "the same audit lines");
+    assert!(lab_audit(&wu.cx).iter().any(|l| l.starts_with("lab.screen")), "{:?}", lab_audit(&wu.cx));
+}
+
+/// F-SDK-7424, the clipboard picture: with no picture on the clipboard both say so in words and send nothing; with one, the same picture goes to the model with the same
+/// audit lines.
+#[test]
+fn both_screens_take_a_clipboard_picture_say_when_there_is_none_and_send_the_same_picture() {
+    let _clip = iyakki_testkit::process_lock(iyakki_testkit::names::CLIPBOARD); // the clipboard is one per process
+    let (wu, ws) = (world("lab-par-clip-usual", true), world("lab-par-clip-sdk", true));
+    let ask = serde_json::json!({ "question": "What is this?", "source": "clipboard" }).to_string();
+    let mut a = app(&wu);
+    a.switch(Tab::Vision);
+    a.question.set("What is this?");
+    let mut sdk = Sdk::new(&ws, 1280, 720);
+    // nothing on the clipboard
+    crate::ui::clipboard::clear();
+    click(&mut a, &wu.cx, "Clipboard picture");
+    let usual = a.status_text().map(|(t, _)| t.to_string()).unwrap_or_default();
+    sdk.host.app.run_tool("lab_picture_ask", &ask).unwrap();
+    sdk.tap("Allow");
+    let said = sdk.host.app.run_tool("lab_picture_ask", &ask).err().unwrap_or_else(|| {
+        sdk.finish();
+        sdk.host.app.message().map(|m| m.0.clone()).unwrap_or_default()
+    });
+    assert!(usual.contains("no picture") && said.contains("no picture"), "{usual} / {said}");
+    assert!(vis_calls(&wu).is_empty() && vis_calls(&ws).is_empty(), "nothing was sent");
+    // a picture on the clipboard
+    crate::ui::clipboard::copy_image(30, 20, vec![180; 30 * 20 * 4]);
+    click(&mut a, &wu.cx, "Clipboard picture");
+    pump(&mut a, &wu.cx);
+    a.handle(&Event::Key(Key::Ctrl('\n')), &wu.cx);
+    pump(&mut a, &wu.cx);
+    sdk.host.app.run_tool("lab_picture_ask", &ask).unwrap();
+    sdk.finish();
+    let (cu, cs) = (vis_calls(&wu), vis_calls(&ws));
+    assert_eq!((cu.len(), cs.len()), (1, 1), "one request each");
+    assert_eq!(cu[0].images, cs[0].images, "the same shrunk clipboard picture reaches the model");
+    assert_eq!(lab_audit(&wu.cx), lab_audit(&ws.cx), "the same audit lines");
+}

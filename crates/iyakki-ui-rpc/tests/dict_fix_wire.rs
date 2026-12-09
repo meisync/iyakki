@@ -58,3 +58,14 @@ fn an_unknown_reason_word_becomes_error_not_a_change() {
     w.reason = "bogus".into();
     assert_eq!(unwire(w).reason.label(), Reason::Error.label());
 }
+
+// ---- KI-5580 (test first 2026-12-07): the switch `Correct my wording` on the Settings Voice page answered "the arguments are wrong: invalid type: sequence, expected a boolean" ----
+
+#[test]
+fn the_set_enabled_call_reads_the_one_argument_the_program_sends_as_a_list_of_one() {
+    // the program sends `json!([on])` (RemoteDictFix::set_enabled); the core must read a list of one boolean
+    assert_eq!(iyakki_ui_rpc::served_dict_fix::set_enabled_arg(serde_json::json!([true])), Ok(true));
+    assert_eq!(iyakki_ui_rpc::served_dict_fix::set_enabled_arg(serde_json::json!([false])), Ok(false));
+    assert!(iyakki_ui_rpc::served_dict_fix::set_enabled_arg(serde_json::json!([])).is_err(), "no argument is refused in words");
+    assert!(iyakki_ui_rpc::served_dict_fix::set_enabled_arg(serde_json::json!(["yes"])).unwrap_err().contains("arguments are wrong"));
+}

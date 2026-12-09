@@ -6,15 +6,22 @@
      kind (it plays with the screen off), WAKE_LOCK (the player keeps the processor awake while it plays), POST_NOTIFICATIONS (the
      notification with Stop; asked for when the radio first plays). Nothing else: no storage, no location, no contacts, no microphone.
      Files (a VPN profile) are picked and saved through the phone's own file dialogs, which need no permission. A kept OpenVPN profile can be
-     handed to the OpenVPN app the person has installed (a read grant for that one app and that one file; the app itself starts the tunnel). -->
+     handed to the OpenVPN app the person has installed (a read grant for that one app and that one file; the app itself starts the tunnel).
+     The app's own VPN tunnel (WireGuard, F-MOB-19) needs no permission line: the service is declared with BIND_VPN_SERVICE below and Android asks the person
+     its own question before the first start (VpnService.prepare). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.iyakki.mobile">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Watching (F-MOB-122, opt-in per computer, off by default): one background connection to each computer the person chose, to tell them when an agent
+         needs them. It runs as a foreground service of the special use kind (it is not a download or a sync, and the data-sync kind is cut off after six hours
+         on Android 15) with a small ongoing notice; there is no Google service behind it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -45,5 +52,18 @@
         <!-- hands the kept VPN profile to the OpenVPN app the person chose: not exported, one folder, read only, a grant for that one intent -->
         <provider android:name=".ProfileProvider" android:authorities="org.iyakki.mobile.profiles" android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".RadioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="A person-chosen, always-on connection to their own computer that tells them when an agent waits for them; there is no push service behind it." />
+        </service>
+        <!-- the app's OWN VPN tunnel (F-MOB-19, EXPERIMENTAL): a WireGuard client over Android's VpnService; only this app's traffic goes through it; Android asks the
+             person its own one-time question before the first start; the service is the system's to bind (BIND_VPN_SERVICE) -->
+        <service android:name=".WgVpnService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="A VPN tunnel the person started for this app only, from the WireGuard profile they kept; it ends when they press Stop." />
+        </service>
+        <!-- the buttons of a notice (Reply, Snooze): only this app's own notices carry them -->
+        <receiver android:name=".WatchActionReceiver" android:exported="false" />
     </application>
 </manifest>

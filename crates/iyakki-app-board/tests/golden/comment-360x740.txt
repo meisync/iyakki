@@ -22,6 +22,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 70 button Behind%20the%20dialog
 rrect 8 287.625 344 164.75 10 0c0e13ff
+outline 8 287.625 344 164.75 10 1 3a3f4eff
 text 20 299.625 20 eaedf4ff bold Why%20is%20F-APP-05%20partial%3F
 clip 20 332.625 320 74.75
 text 20 332.625 13 eaedf4ff bold Comment

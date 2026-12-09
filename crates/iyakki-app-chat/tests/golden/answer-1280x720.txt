@@ -10,37 +10,40 @@ hit 8 38 116 24 10 button %2B%20New%20chat
 rrect 8 70 133.4 24 8 1c1f28ff
 text 22.5 74.5 15 eaedf4ff bold Group%3A%20state
 hit 8 70 133.4 24 39 button Group%3A%20state
-rrect 8 100 344 575.6 10 0c0e13ff
-rrect 16 108 328 24 6 11131aff
-outline 16 108 328 24 6 2 4f8cffff
-text 26 112.5 15 9ea5b7ff regular Filter%20chats
-rect 26 112.5 2 18 4f8cffff
-hit 16 108 328 24 6000 field Filter%20chats
-rrect 16 138 328 24 6 2e3446ff
+outline 10 102.625 18.75 18.75 6 1 3a3f4eff
+text 32.75 104.5 15 eaedf4ff regular AI%20IDE%20chats
+hit 8 100 145.55 24 41 button AI%20IDE%20chats
+rrect 8 130 344 545.6 10 0c0e13ff
+rrect 16 138 328 24 6 11131aff
 outline 16 138 328 24 6 2 4f8cffff
-text 271.65 143.5 13 9ea5b7ff regular completed
-text 46.5 142.5 15 eaedf4ff regular what%20time%20is%20it
-hit 16 138 328 24 6008 item what%20time%20is%20it
-rrect 16 166 328 24 6 1f222bff
-line 24 174.25 27.75 181.75 2 acb2c2ff
-line 27.75 181.75 31.5 174.25 2 acb2c2ff
-text 328.85 171.5 13 9ea5b7ff regular 1
-text 46.5 170.5 15 eaedf4ff regular Completed
-hit 16 166 328 24 6009 item Completed
-rrect 16 194 328 24 6 1f222bff
-text 271.65 199.5 13 9ea5b7ff regular completed
-text 69 198.5 15 eaedf4ff regular what%20is%20the%20weather
-hit 16 194 328 24 6010 item what%20is%20the%20weather
-rrect 16 222 328 24 6 1f222bff
-line 24 230.25 27.75 237.75 2 acb2c2ff
-line 27.75 237.75 31.5 230.25 2 acb2c2ff
-text 328.85 227.5 13 9ea5b7ff regular 1
-text 46.5 226.5 15 eaedf4ff regular Failed
-hit 16 222 328 24 6011 item Failed
-rrect 16 250 328 24 6 1f222bff
-text 293.1 255.5 13 9ea5b7ff regular failed
-text 69 254.5 15 eaedf4ff regular an%20old%20question%20with%20a%20ra%E2%80%A6
-hit 16 250 328 24 6012 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
+text 26 142.5 15 9ea5b7ff regular Filter%20chats
+rect 26 142.5 2 18 4f8cffff
+hit 16 138 328 24 6000 field Filter%20chats
+rrect 16 168 328 24 6 2e3446ff
+outline 16 168 328 24 6 2 4f8cffff
+text 271.65 173.5 13 9ea5b7ff regular completed
+text 46.5 172.5 15 eaedf4ff regular what%20time%20is%20it
+hit 16 168 328 24 6008 item what%20time%20is%20it
+rrect 16 196 328 24 6 1f222bff
+line 24 204.25 27.75 211.75 2 acb2c2ff
+line 27.75 211.75 31.5 204.25 2 acb2c2ff
+text 328.85 201.5 13 9ea5b7ff regular 1
+text 46.5 200.5 15 eaedf4ff regular Completed
+hit 16 196 328 24 6009 item Completed
+rrect 16 224 328 24 6 1f222bff
+text 271.65 229.5 13 9ea5b7ff regular completed
+text 69 228.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 16 224 328 24 6010 item what%20is%20the%20weather
+rrect 16 252 328 24 6 1f222bff
+line 24 260.25 27.75 267.75 2 acb2c2ff
+line 27.75 267.75 31.5 260.25 2 acb2c2ff
+text 328.85 257.5 13 9ea5b7ff regular 1
+text 46.5 256.5 15 eaedf4ff regular Failed
+hit 16 252 328 24 6011 item Failed
+rrect 16 280 328 24 6 1f222bff
+text 293.1 285.5 13 9ea5b7ff regular failed
+text 69 284.5 15 eaedf4ff regular an%20old%20question%20with%20a%20ra%E2%80%A6
+hit 16 280 328 24 6012 item an%20old%20question%20with%20a%20rather%20long%20first%20line%20that%20cannot%20fit
 text 16 653.6 12 9ea5b7ff regular 5%20of%205%20%C2%B7%201%20chosen
 text 14 679.6 12 acb2c2ff regular what%20time%20is%20it
 text 14 695.8 12 acb2c2ff regular completed
@@ -84,13 +87,12 @@ hit 1166.2 660 24 24 13 button Paste
 rrect 1200.2 680 63.799988 24 8 4f8cffff
 text 1214.7 684.5 15 000000ff bold Send
 hit 1200.2 680 63.799988 24 201 button Send
-text 376 633.5 13 acb2c2ff regular model%3A%20default
-rrect 482.1 628 150.79999 24 8 1c1f28ff
-text 496.6 632.5 15 eaedf4ff bold Model%3A%20default
-hit 482.1 628 150.79999 24 205 button Model%3A%20default
-rrect 636.9 628 142.1 24 8 1c1f28ff
-text 651.4 632.5 15 eaedf4ff bold Role%3A%20default
-hit 636.9 628 142.1 24 206 button Role%3A%20default
+rrect 376 628 150.79999 24 8 1c1f28ff
+text 390.5 632.5 15 eaedf4ff bold Model%3A%20default
+hit 376 628 150.79999 24 205 button Model%3A%20default
+rrect 530.8 628 142.1 24 8 1c1f28ff
+text 545.3 632.5 15 eaedf4ff bold Role%3A%20default
+hit 530.8 628 142.1 24 206 button Role%3A%20default
 text 376 605.8 12 acb2c2ff regular Idle
 clip 376 99.2 888 502.59998
 rrect 376 99.2 888 34.95 8 2e3446ff

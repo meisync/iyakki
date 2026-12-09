@@ -195,6 +195,39 @@ struct Find {
     cur: usize,
     /// The matches belong to an older query or layout.
     dirty: bool,
+    /// Find on the full engine's page (F-BROW-20): the engine counts the matches and goes to the one asked for; this is the state of that
+    /// conversation. The reader's `matches` stay empty then.
+    eng: EngFind,
+}
+
+#[derive(Default)]
+struct EngFind {
+    /// The script sent and not yet answered.
+    pending: Option<u32>,
+    /// How many matches the engine counted (None: no answer yet for this query).
+    count: Option<usize>,
+    /// The page and size the last search ran on: a change means the words moved and the search runs again.
+    at: (String, (u32, u32)),
+}
+
+/// The script that searches the engine's page for `query` (letters match in either case), marks every match (with the engine's custom
+/// highlight support where it has it), makes match number `index` (counted from 0) the current one, scrolls it into view and answers how
+/// many there are. An empty query clears the marks. Text inside one text node only: a phrase over two elements is not found.
+fn find_script(query: &str, index: usize) -> String {
+    let q = serde_json::to_string(query).unwrap_or_else(|_| "\"\"".into());
+    format!(
+        "(function(){{/*iy-find*/var q={q};var n={index};try{{var H=window.CSS&&CSS.highlights;if(H){{try{{H.clear();}}catch(e){{}}H.delete('iyf');H.delete('iyfc');if(window.Highlight){{H.set('iyf',new Highlight());H.set('iyfc',new Highlight());}}}}var os=document.getElementById('iyf-style');if(os)os.remove();if(!q)return 0;\
+var ql=q.toLowerCase(),ms=[],w=document.createTreeWalker(document.body||document.documentElement,NodeFilter.SHOW_TEXT,null),nd;\
+while((nd=w.nextNode())&&ms.length<5000){{var p=nd.parentNode;if(p&&/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.nodeName))continue;\
+var t=nd.nodeValue.toLowerCase(),i=0;while((i=t.indexOf(ql,i))>=0){{var r=document.createRange();r.setStart(nd,i);r.setEnd(nd,i+ql.length);\
+if(r.getClientRects().length)ms.push(r);i+=ql.length;}}}}\
+if(!ms.length)return 0;if(n>=ms.length)n=0;\
+if(H&&window.Highlight){{if(!document.getElementById('iyf-style')){{var st=document.createElement('style');st.id='iyf-style';\
+st.textContent='::highlight(iyf){{background:#ffe066;color:#000}}::highlight(iyfc){{background:#ff9632;color:#000}}';(document.head||document.documentElement).appendChild(st);}}\
+H.set('iyf',new Highlight(...ms));H.set('iyfc',new Highlight(ms[n]));}}\
+var b=ms[n].getBoundingClientRect();if(b.top<0||b.bottom>window.innerHeight)window.scrollBy(0,b.top-window.innerHeight*0.3);\
+return ms.length;}}catch(e){{return -1;}}}})()"
+    )
 }
 
 /// The text of a laid-out page in reading order with, for every character, which drawn word it is in. Words on one line are
@@ -1507,7 +1540,7 @@ impl BrowserApp {
                     ));
                 }
             }
-            Ok(Loaded::Unsupported { url, content_type, bytes, info }) => {
+            Ok(Loaded::Unsupported { url, content_type, bytes, info, .. }) => {
                 let media = iyakki_web::media::is_media(&content_type);
                 let size = if bytes >= 1 << 20 { format!("{:.1} MB", bytes as f64 / (1 << 20) as f64) } else { format!("{} KB", bytes / 1024 + 1) };
                 let html = if media {
@@ -2358,7 +2391,7 @@ impl BrowserApp {
     }
 
     fn open_find(&mut self) {
-        if self.page().is_none() {
+        if self.page().is_none() && self.full.is_none() {
             self.status = Some(("Open a page first.".into(), false));
             return;
         }
@@ -2367,19 +2400,74 @@ impl BrowserApp {
             None => {
                 let mut field = TextField::new("Find in page", false);
                 field.max = 200;
-                self.find = Some(Find { field, matches: Vec::new(), cur: 0, dirty: true });
+                self.find = Some(Find { field, matches: Vec::new(), cur: 0, dirty: true, eng: EngFind::default() });
             }
         }
         self.addr_focus = false;
         self.focus_ctl = None;
+        // the engine's page: the find field has the keyboard, not the page
+        if let Some(fu) = self.full.as_mut() {
+            fu.set_focus(false);
+        }
     }
 
     fn close_find(&mut self) {
-        self.find = None;
+        if self.find.take().is_some() {
+            if let Some(fu) = self.full.as_mut() {
+                // the page's marks go and the keyboard is the page's again
+                fu.eval(&find_script("", 0), 2000);
+                fu.set_focus(true);
+            }
+        }
+    }
+
+    /// Ask the engine to search for the find field's words and go to match `cur` (it answers how many there are).
+    fn engine_find_send(&mut self) {
+        let (Some(f), Some(fu)) = (&mut self.find, &mut self.full) else { return };
+        f.eng.pending = Some(fu.eval(&find_script(&f.field.value, f.cur), 3000));
+        f.eng.at = (fu.url.clone(), fu.frame_size());
+        f.dirty = false;
+    }
+
+    /// Take the engine's answer to the search, and search again when the page or its size changed (the words moved).
+    fn engine_find_poll(&mut self) {
+        let (Some(f), Some(fu)) = (&mut self.find, &mut self.full) else { return };
+        if let Some(id) = f.eng.pending {
+            if let Some((ok, json)) = fu.take_script_result(id) {
+                f.eng.pending = None;
+                let n = if ok { json.trim().trim_matches('"').parse::<i64>().unwrap_or(0).max(0) as usize } else { 0 };
+                f.eng.count = Some(n);
+                f.cur = f.cur.min(n.saturating_sub(1));
+            }
+            return;
+        }
+        if f.eng.count.is_some() && !f.field.value.is_empty() && f.eng.at != (fu.url.clone(), fu.frame_size()) {
+            f.dirty = true;
+        }
+        if f.dirty && !f.field.value.is_empty() {
+            self.engine_find_send();
+        }
+    }
+
+    /// The words shown beside the find field: "3 of 12", "No matches", or nothing before a word is typed.
+    fn find_count_text(&self) -> String {
+        let Some(f) = &self.find else { return String::new() };
+        if f.field.value.is_empty() {
+            return String::new();
+        }
+        let n = if self.full.is_some() { f.eng.count } else { Some(f.matches.len()) };
+        match n {
+            None => "Searching…".to_string(),
+            Some(0) => "No matches".to_string(),
+            Some(n) => format!("{} of {}", f.cur + 1, n),
+        }
     }
 
     /// Search again if the words or the layout changed.
     fn update_find(&mut self) {
+        if self.full.is_some() {
+            return;
+        }
         let (Some(f), Some(l)) = (&mut self.find, &self.layout) else { return };
         if f.dirty {
             f.matches = find_matches(&l.prims, &f.field.value);
@@ -2390,6 +2478,16 @@ impl BrowserApp {
 
     /// Go to the next (or previous) match and scroll it into view.
     fn step_find(&mut self, forward: bool) {
+        if self.full.is_some() {
+            let Some(f) = &mut self.find else { return };
+            let n = f.eng.count.unwrap_or(0);
+            if n == 0 {
+                return;
+            }
+            f.cur = if forward { (f.cur + 1) % n } else { (f.cur + n - 1) % n };
+            self.engine_find_send();
+            return;
+        }
         self.update_find();
         let Some(f) = &mut self.find else { return };
         if f.matches.is_empty() {
@@ -2422,8 +2520,20 @@ impl BrowserApp {
                 if f.field.handle(other) {
                     f.dirty = true;
                     f.cur = 0;
-                    self.update_find();
-                    self.scroll_to_match();
+                    if self.full.is_some() {
+                        f.eng.count = None;
+                        if f.field.value.is_empty() {
+                            self.engine_find_send(); // clears the page's marks
+                            if let Some(f) = &mut self.find {
+                                f.eng.count = Some(0);
+                            }
+                        } else if f.eng.pending.is_none() {
+                            self.engine_find_send();
+                        }
+                    } else {
+                        self.update_find();
+                        self.scroll_to_match();
+                    }
                 }
             }
         }
@@ -3754,6 +3864,7 @@ impl BrowserApp {
     /// F again, or Esc with the browser's own keys in charge: the page is shown by the built-in reader again.
     fn leave_full(&mut self, cx: &AppCx) {
         let Some(f) = self.full.take() else { return };
+        self.find = None; // the engine's matches are not the reader's
         self.full_declined = true;
         let url = if f.url.is_empty() { f.good_url.clone() } else { f.url.clone() };
         drop(f);
@@ -3811,6 +3922,10 @@ impl BrowserApp {
         if self.full.is_none() || self.addr_focus || self.popup.is_some() || self.assist.is_some() {
             return false;
         }
+        // the find bar over the engine's page has the keys until Esc
+        if self.find.is_some() && !matches!(k, Key::Ctrl(_)) && self.find_key(k) {
+            return true;
+        }
         let page_focus = self.full.as_ref().is_some_and(|f| f.page_focus);
         if page_focus {
             match k {
@@ -3832,7 +3947,7 @@ impl BrowserApp {
                 Key::Ctrl('t' | 'w' | 'T' | 'd' | 'h' | 'b' | 'j') | Key::Nav { nav: super::super::ui::Nav::PageDown | super::super::ui::Nav::PageUp, ctrl: true, .. } => return false,
                 // the zoom keys are the browser's, wherever the keyboard is (a pinch sends them; the page had them before and nothing zoomed)
                 Key::Ctrl('+' | '=' | '-' | '0') => return false,
-                Key::Ctrl('f') => self.status = Some(("Find in page is not available in the full engine yet.".into(), false)),
+                Key::Ctrl('f') => self.open_find(),
                 other => {
                     if let Some(f) = self.full.as_mut() {
                         f.key(other);
@@ -3899,6 +4014,7 @@ impl BrowserApp {
         }
         let now_url = self.full.as_ref().map(|f| f.url.clone()).unwrap_or(here);
         self.watch_licence(&now_url, cx);
+        self.engine_find_poll();
         self.av_poll(cx);
         self.sound_ask_poll(cx);
     }
@@ -4608,6 +4724,33 @@ impl BrowserApp {
         }
     }
 
+    /// The find bar over the top of the page (the reader's or the engine's), when it is open.
+    fn draw_find_bar(&self, g: &mut Gfx, view: R, s: f32, tick: u64) {
+        if let Some(f) = &self.find {
+            let bh = 44.0 * s;
+            let bw = (view.w - 40.0 * s).min(560.0 * s);
+            let bx0 = view.x + view.w - bw - 20.0 * s;
+            let r = R::new(bx0, view.y + 8.0 * s, bw, bh);
+            g.rrect_glow(r.x, r.y, r.w, r.h, 10.0 * s, 5.0 * s, [ACCENT[0], ACCENT[1], ACCENT[2], 50]);
+            g.rrect(r.x, r.y, r.w, r.h, 10.0 * s, tk().panel);
+            g.rrect_outline(r.x, r.y, r.w, r.h, 10.0 * s, 1.3 * s, [ACCENT[0], ACCENT[1], ACCENT[2], 140]);
+            let count = self.find_count_text();
+            let cw = g.text_width(14.0 * s, &count, Face::Sans);
+            let (btn, gap) = (30.0 * s, 4.0 * s);
+            let right = r.x + r.w - 10.0 * s;
+            f.field.render(g, R::new(r.x + 8.0 * s, r.y + 5.0 * s, r.w - 24.0 * s - cw - 3.0 * (btn + gap) - 16.0 * s, r.h - 10.0 * s), !(self.addr_focus || self.focus_ctl.is_some()), s, blink(tick), Face::Sans, FIND_ID);
+            g.text(right - 3.0 * (btn + gap) - cw - 8.0 * s, r.y + 13.0 * s, 14.0 * s, if count == "No matches" { ERR } else { MUTED }, &count, Face::Sans);
+            for (i, (label, ev, name)) in [("↑", Event::Tab(500), "Previous match"), ("↓", Event::Tab(501), "Next match"), ("×", Event::Tab(502), "Close find")].into_iter().enumerate() {
+                let br = R::new(right - (3 - i) as f32 * (btn + gap) + gap, r.y + 7.0 * s, btn, 30.0 * s);
+                let hot = g.hovered(br);
+                crate::fx::row_at(g, br.x, br.y, br.w, br.h, 8.0 * s, false, hot, ACCENT);
+                g.hit(br, ev, name);
+                let tw = g.text_width(17.0 * s, label, Face::Bold);
+                g.text(br.x + (br.w - tw) / 2.0, br.y + 4.0 * s, 17.0 * s, TEXT, label, Face::Bold);
+            }
+        }
+    }
+
     /// The page area while the full engine shows the page.
     fn render_full(&mut self, g: &mut Gfx, view: R, s: f32, tick: u64) {
         g.hit(view, Event::Area(AREA_FULL), "page");
@@ -4632,6 +4775,7 @@ impl BrowserApp {
                 g.text(view.x + (view.w - tw) / 2.0, view.y + view.h * 0.42 + 56.0 * s, 15.0 * s, DIM, msg, Face::Sans);
             }
         }
+        self.draw_find_bar(g, view, s, tick);
     }
 
     /// After the full browser closed: say how it went.
@@ -5313,29 +5457,7 @@ impl BrowserApp {
         self.a11y_draw(g, view, col_x, top, s);
         // find in page: the bar over the top of the page
         self.update_find();
-        if let Some(f) = &self.find {
-            let bh = 44.0 * s;
-            let bw = (view.w - 40.0 * s).min(560.0 * s);
-            let bx0 = view.x + view.w - bw - 20.0 * s;
-            let r = R::new(bx0, view.y + 8.0 * s, bw, bh);
-            g.rrect_glow(r.x, r.y, r.w, r.h, 10.0 * s, 5.0 * s, [ACCENT[0], ACCENT[1], ACCENT[2], 50]);
-            g.rrect(r.x, r.y, r.w, r.h, 10.0 * s, tk().panel);
-            g.rrect_outline(r.x, r.y, r.w, r.h, 10.0 * s, 1.3 * s, [ACCENT[0], ACCENT[1], ACCENT[2], 140]);
-            let count = if f.field.value.is_empty() { String::new() } else if f.matches.is_empty() { "No matches".to_string() } else { format!("{} of {}", f.cur + 1, f.matches.len()) };
-            let cw = g.text_width(14.0 * s, &count, Face::Sans);
-            let (btn, gap) = (30.0 * s, 4.0 * s);
-            let right = r.x + r.w - 10.0 * s;
-            f.field.render(g, R::new(r.x + 8.0 * s, r.y + 5.0 * s, r.w - 24.0 * s - cw - 3.0 * (btn + gap) - 16.0 * s, r.h - 10.0 * s), self.addr_focus || self.focus_ctl.is_some(), s, blink(tick), Face::Sans, FIND_ID);
-            g.text(right - 3.0 * (btn + gap) - cw - 8.0 * s, r.y + 13.0 * s, 14.0 * s, if f.matches.is_empty() && !f.field.value.is_empty() { ERR } else { MUTED }, &count, Face::Sans);
-            for (i, (label, ev, name)) in [("↑", Event::Tab(500), "Previous match"), ("↓", Event::Tab(501), "Next match"), ("×", Event::Tab(502), "Close find")].into_iter().enumerate() {
-                let br = R::new(right - (3 - i) as f32 * (btn + gap) + gap, r.y + 7.0 * s, btn, 30.0 * s);
-                let hot = g.hovered(br);
-                crate::fx::row_at(g, br.x, br.y, br.w, br.h, 8.0 * s, false, hot, ACCENT);
-                g.hit(br, ev, name);
-                let tw = g.text_width(17.0 * s, label, Face::Bold);
-                g.text(br.x + (br.w - tw) / 2.0, br.y + 4.0 * s, 17.0 * s, TEXT, label, Face::Bold);
-            }
-        }
+        self.draw_find_bar(g, view, s, tick);
         // a scroll bar
         if let Some(l) = &self.layout {
             if l.height > view.h {
@@ -6111,7 +6233,7 @@ impl App for BrowserApp {
         for (i, (icon, on)) in [("←", can_back), ("→", can_fwd), ("⟳", has_page), ("⌂", true)].into_iter().enumerate() {
             chrome::draw_nav_button(g, geo.nav[i], icon, on, ACCENT, s);
             if on {
-                g.hit(geo.nav[i], Event::Tab(i), ["Back", "Forward", "Reload", "Start page"][i]);
+                g.hit(geo.nav[i], Event::Tab(i), ["History back", "History forward", "Reload", "Start page"][i]);
             }
         }
         if let (Some(r), Some(t)) = (geo.cap, &cap_text) {
@@ -9631,6 +9753,134 @@ mod tests {
         key(&mut a, &cx, Key::Esc);
         assert!(a.find.is_none());
         key(&mut a, &cx, Key::Char('r')); // page keys work again
+    }
+
+    /// Pump and draw until the find bar shows `want` (the engine answers in its own time).
+    fn find_shows(a: &mut BrowserApp, cx: &AppCx, want: &str) {
+        let t0 = std::time::Instant::now();
+        let mut seen = Vec::new();
+        while t0.elapsed() < std::time::Duration::from_secs(20) {
+            a.handle(&Event::Tick, cx);
+            let g = frame(a, cx, 1280, 720);
+            seen = g.layout_log.texts.iter().map(|t| t.3.clone()).filter(|t| t.contains(" of ") || t.contains("No matches")).collect();
+            if seen.iter().any(|t| t == want) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the find bar never showed {want:?}; it showed {seen:?}; engine log {:?}", a.full.as_ref().map(|f| f.log.iter().rev().take(8).map(|l| l.chars().take(140).collect::<String>()).collect::<Vec<_>>()));
+    }
+
+    fn find_scripts(a: &BrowserApp) -> Vec<String> {
+        a.full.as_ref().unwrap().log.iter().filter(|l| l.contains("iy-find")).cloned().collect()
+    }
+
+    #[test]
+    fn find_in_page_works_on_the_full_engine_count_step_either_case_close() {
+        let (_fake, cx, mut a, _g) = in_full("fullfind1", "--static");
+        key(&mut a, &cx, Key::Ctrl('f'));
+        assert!(a.find.is_some(), "Ctrl+F opens the find bar over the engine's page");
+        assert!(!a.status_text().unwrap_or_default().contains("not available"), "{:?}", a.status_text());
+        typ(&mut a, &cx, "HeLLo");
+        find_shows(&mut a, &cx, "1 of 3");
+        assert!(a.full.as_ref().unwrap().log.iter().all(|l| !l.contains("Key {")), "the letters went to the find field, not the page");
+        key(&mut a, &cx, Key::Enter);
+        find_shows(&mut a, &cx, "2 of 3");
+        key(&mut a, &cx, Key::Down);
+        find_shows(&mut a, &cx, "3 of 3");
+        key(&mut a, &cx, Key::Enter);
+        find_shows(&mut a, &cx, "1 of 3");
+        key(&mut a, &cx, Key::Up);
+        find_shows(&mut a, &cx, "3 of 3");
+        key(&mut a, &cx, Key::F(3));
+        find_shows(&mut a, &cx, "1 of 3");
+        assert!(find_scripts(&a).iter().any(|l| l.contains("var n=2;")), "the engine was told which match to go to: {:?}", find_scripts(&a));
+        // a word that is not there
+        for _ in 0..5 {
+            key(&mut a, &cx, Key::Backspace);
+        }
+        typ(&mut a, &cx, "zebra");
+        find_shows(&mut a, &cx, "No matches");
+        // the bar's own buttons are named
+        let g = frame(&mut a, &cx, 1280, 720);
+        for label in ["Previous match", "Next match", "Close find"] {
+            assert!(g.hits.iter().any(|h| h.label == label), "{label}");
+        }
+        // Esc closes it, clears the page's marks and gives the keyboard back to the page
+        let before = find_scripts(&a).len();
+        key(&mut a, &cx, Key::Esc);
+        assert!(a.find.is_none());
+        assert!(a.full.as_ref().unwrap().page_focus, "the page has the keyboard again");
+        pump(&mut a, &cx, "the marks cleared", |a| find_scripts(a).len() > before && find_scripts(a).last().is_some_and(|l| l.contains("var q=\\\"\\\";")));
+    }
+
+    /// KI-5880: every find script first wipes ALL marks the engine holds (the registry cleared, both names deleted, both replaced by an empty
+    /// highlight and the style sheet removed so the engine repaints), before it counts or marks anything, so a shorter earlier query, a query with no
+    /// hit and the closed bar leave nothing on the page.
+    #[test]
+    fn the_find_script_wipes_every_mark_before_it_marks_and_on_close() {
+        for (q, n) in [("", 0usize), ("d", 0), ("domain", 1), ("zzz", 0)] {
+            let js = find_script(q, n);
+            let wipe = js.find("H.clear()").unwrap_or_else(|| panic!("{q:?}: no registry clear in {js}"));
+            for part in ["H.delete('iyf')", "H.delete('iyfc')", "H.set('iyf',new Highlight())", "H.set('iyfc',new Highlight())", "iyf-style"] {
+                assert!(js.contains(part), "{q:?}: {part} missing in {js}");
+            }
+            let first_set = js.find("new Highlight(...ms)").unwrap_or(usize::MAX);
+            let empty_return = js.find("if(!q)return 0;").expect("an empty query returns");
+            let no_hit = js.find("if(!ms.length)return 0;").expect("no hit returns");
+            assert!(wipe < empty_return && empty_return < no_hit && wipe < first_set, "{q:?}: the wipe comes before everything else: {js}");
+        }
+    }
+
+    /// KI-5881: while the find bar is open and has the keyboard it tells the shell it holds the focus (so `dev state` says `focused: a text field`);
+    /// with the address bar focused instead it does not.
+    #[test]
+    fn the_find_bar_tells_the_shell_it_has_the_keyboard() {
+        let web = site(vec![("https://a.org/", html("<title>T</title><p>hello</p>"))]);
+        let cx = cx_with("brfindfocus", web);
+        let mut a = BrowserApp::new(&cx);
+        a.open_url("a.org", &cx);
+        settle(&mut a, &cx);
+        let find_fields = |a: &mut BrowserApp| -> Vec<bool> {
+            crate::ctxmenu::start_frame();
+            frame(a, &cx, 1280, 720);
+            crate::ctxmenu::fields().iter().filter(|f| f.id == FIND_ID).map(|f| f.focused).collect()
+        };
+        assert!(find_fields(&mut a).is_empty(), "no find bar, no find field");
+        key(&mut a, &cx, Key::Ctrl('f'));
+        assert_eq!(find_fields(&mut a), vec![true], "the find field holds the keyboard");
+        a.addr_focus = true;
+        assert_eq!(find_fields(&mut a), vec![false], "the address bar took the keyboard");
+    }
+
+    #[test]
+    fn find_in_page_on_the_full_engine_searches_again_when_the_page_changes() {
+        let (_fake, cx, mut a, _g) = in_full("fullfind2", "--static");
+        key(&mut a, &cx, Key::Ctrl('f'));
+        typ(&mut a, &cx, "hello");
+        find_shows(&mut a, &cx, "1 of 3");
+        let n = find_scripts(&a).len();
+        a.full.as_mut().unwrap().navigate("https://b.org/x");
+        pump(&mut a, &cx, "the new page", |a| a.full.as_ref().is_some_and(|f| f.url == "https://b.org/x"));
+        pump(&mut a, &cx, "a new search", |a| find_scripts(a).len() > n);
+    }
+
+    #[test]
+    fn the_history_buttons_have_names_of_their_own_so_back_is_the_shells_alone() {
+        let web = site(vec![("https://a.org/", html("<title>A</title><p>one</p>")), ("https://b.org/", html("<title>B</title><p>two</p>"))]);
+        let cx = cx_with("brhistnames", web);
+        let mut a = BrowserApp::new(&cx);
+        a.open_url("a.org", &cx);
+        settle(&mut a, &cx);
+        a.open_url("b.org", &cx);
+        settle(&mut a, &cx);
+        a.handle(&Event::Tab(0), &cx); // history back
+        settle(&mut a, &cx);
+        let g = frame(&mut a, &cx, 1280, 720);
+        let names: Vec<&str> = g.hits.iter().map(|h| h.label.as_str()).collect();
+        assert!(names.contains(&"History back"), "{names:?}");
+        assert!(names.contains(&"History forward"), "{names:?}");
+        assert!(!names.contains(&"Back") && !names.contains(&"Forward"), "{names:?}");
     }
 
     #[test]

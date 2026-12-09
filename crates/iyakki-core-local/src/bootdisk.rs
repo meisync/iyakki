@@ -6,6 +6,9 @@ use std::path::Path;
 
 /// Where the kernel shows the firmware's variables (efivarfs).
 pub const EFIVARS: &str = "/sys/firmware/efi/efivars";
+/// The marker the core keeps up (RAM only) while the first start formats the data partition (KI-5975): the sign-in screen reads it to say
+/// "first start in progress" instead of a bare "The machine did not answer".
+pub const FIRST_START_MARKER: &str = "/run/iyakki/first-start";
 /// Where the kernel lists the block devices.
 pub const SYS_BLOCK: &str = "/sys/block";
 

@@ -1,0 +1,103 @@
+iyakki-display-list 3 1280 720
+grad 0 0 1280 720 fcfdf6ff f1f5eaff
+rect 0 0 360 690 e0e4d8ff
+text 8 14 12 44483dff bold CHATS
+text 302.95 12.5 15 2e6b1eff bold Hide
+hit 288.7 8 63.3 24 23 button Hide
+rrect 8 38 115.5 24 12 2e6b1eff
+text 22.25 42.5 15 ffffffff bold %2B%20New%20chat
+hit 8 38 115.5 24 10 button %2B%20New%20chat
+text 22.25 74.5 15 2e6b1eff bold Group%3A%20state
+hit 8 70 132.9 24 39 button Group%3A%20state
+outline 10 102.625 18.75 18.75 8 0.5 c4c8bbff
+text 32.75 104.5 15 1a1c18ff regular AI%20IDE%20chats
+hit 8 100 145.55 24 41 button AI%20IDE%20chats
+shadow 8 130 344 515.6 16 6 0000005a
+rrect 8 130 344 515.6 12 e7ecdfff
+rrect 16 138 328 24 8 e3e8dbff
+rect 24 160 312 2 2e6b1eff
+text 26 142.5 15 596053ff regular Filter%20chats
+rect 26 142.5 1 18 2e6b1eff
+hit 16 138 328 24 6000 field Filter%20chats
+rrect 16 168 328 24 8 d7e8cdff
+rrect 16 168 328 24 8 1a1c181e
+outline 16 168 328 24 8 2 2e6b1eff
+text 243.04999 173.5 13 596053ff regular not%20saved%20yet
+text 46.5 172.5 15 1a1c18ff regular New%20chat
+hit 16 168 328 24 6008 item New%20chat
+text 16 623.6 12 596053ff regular 1%20of%201%20%C2%B7%201%20chosen
+text 14 649.6 12 44483dff regular New%20chat
+text 14 665.8 12 44483dff regular not%20saved%20yet
+rrect 370 10.625 18.75 18.75 8 2e6b1eff
+line 374.125 20.375 377.875 24.125 0.5 ffffffff
+line 377.875 24.125 384.625 16.25 0.5 ffffffff
+text 392.75 12.5 15 1a1c18ff regular Agent
+hit 368 8 76.25 24 28 button Agent
+rrect 450.25 10.625 18.75 18.75 8 2e6b1eff
+line 454.375 20.375 458.125 24.125 0.5 ffffffff
+line 458.125 24.125 464.875 16.25 0.5 ffffffff
+text 473 12.5 15 1a1c18ff regular Chats
+hit 448.25 8 76.25 24 23 button Chats
+text 368 38 20 1a1c18ff bold New%20chat
+rrect 765.5 38 63.3 24 12 d7e8cdff
+text 779.75 42.5 15 1a1c18ff bold File
+hit 765.5 38 63.3 24 14 button File
+rrect 832.8 38 115.5 24 12 d7e8cdff
+text 847.05 42.5 15 1a1c18ff bold Tools%3A%20all
+hit 832.8 38 115.5 24 16 button Tools%3A%20all
+rrect 952.3 38 89.399994 24 12 d7e8cdff
+text 966.55 42.5 15 1a1c18ff bold Earlier
+hit 952.3 38 89.399994 24 11 button Earlier
+rrect 1045.7 38 98.1 24 12 2e6b1eff
+text 1059.95 42.5 15 ffffffff bold New%20chat
+hit 1045.7 38 98.1 24 10 button New%20chat
+rrect 1147.7999 38 124.2 24 12 e0e4d8ff
+text 1162.0499 42.5 15 596053ff bold Delete%20chat
+hit 1147.7999 38 124.2 24 24 button Delete%20chat
+rrect 376 626 818.7 48 8 e3e8dbff
+rect 384 672 802.7 2 2e6b1eff
+text 386 642.5 15 596053ff regular Ask%20the%20assistant
+rect 386 642.5 1 18 2e6b1eff
+hit 376 626 818.7 48 200 field Ask%20the%20assistant
+rrect 1166.7 630 24 24 12 d7e8cdff
+path - 1a1c18ff 1.5 M1174.2999:635;L1183.1:635;Q1184.7:635:1184.7:636.6;L1184.7:648.4;Q1184.7:650:1183.1:650;L1174.2999:650;Q1172.7:650:1172.7:648.4;L1172.7:636.6;Q1172.7:635:1174.2999:635;Z
+path - 1a1c18ff 1.5 M1177.1:633.6;L1180.2999:633.6;Q1181.1:633.6:1181.1:634.4;L1181.1:635.2;Q1181.1:636:1180.2999:636;L1177.1:636;Q1176.2999:636:1176.2999:635.2;L1176.2999:634.4;Q1176.2999:633.6:1177.1:633.6;Z
+path - 1a1c18ff 1.5 M1175.1:641;L1182.2999:641
+path - 1a1c18ff 1.5 M1175.1:644;L1182.2999:644
+path - 1a1c18ff 1.5 M1175.1:647;L1179.7:647
+hit 1166.7 630 24 24 13 button Paste
+rrect 1200.7 650 63.299988 24 12 2e6b1eff
+text 1214.95 654.5 15 ffffffff bold Send
+hit 1200.7 650 63.299988 24 201 button Send
+rrect 376 598 150.29999 24 12 d7e8cdff
+text 390.25 602.5 15 1a1c18ff bold Model%3A%20default
+hit 376 598 150.29999 24 205 button Model%3A%20default
+rrect 530.3 598 141.6 24 12 d7e8cdff
+text 544.55 602.5 15 1a1c18ff bold Role%3A%20default
+hit 530.3 598 141.6 24 206 button Role%3A%20default
+text 376 575.8 12 44483dff regular Idle
+clip 376 79 888 492.8
+text 376 79 17 596053ff regular Ask%20something%2C%20or%20give%20the%20assistant%20a%20task%20in%20this%20app.
+endclip
+text 368 694 12 44483dff regular Strategy
+rrect 426.8 688 165 24 8 e3e8dbff
+rect 434.8 710 149 2 2e6b1eff
+text 436.8 692.5 15 1a1c18ff regular Manual
+line 569.8 703 575.8 697 1 44483dff
+line 575.8 697 581.8 703 1 44483dff
+hit 426.8 688 165 24 8000 button Strategy
+hit 360 0 920 720 8001 button Behind%20the%20dialog
+shadow 426.8 568 165 116 16 6 0000005a
+rrect 426.8 568 165 116 12 e7ecdfff
+rrect 434.8 576 149 24 8 d7e8cdff
+rrect 434.8 576 149 24 8 1a1c181e
+outline 434.8 576 149 24 8 2 2e6b1eff
+text 465.3 580.5 15 1a1c18ff regular Manual
+hit 434.8 576 149 24 8016 item Manual
+rrect 434.8 604 149 24 8 eef2e6ff
+text 465.3 608.5 15 1a1c18ff regular Auto
+hit 434.8 604 149 24 8017 item Auto
+rrect 434.8 632 149 24 8 eef2e6ff
+text 465.3 636.5 15 1a1c18ff regular Auto%20%28kept%29
+hit 434.8 632 149 24 8018 item Auto%20%28kept%29
+text 434.8 662 12 596053ff regular 3%20of%203%20%C2%B7%201%20chosen

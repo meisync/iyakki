@@ -30,7 +30,7 @@ struct Cas {
 pub(super) struct AuthState(RwLock<Cas>);
 
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    iyakki_tlsprov::provider()
 }
 
 fn build(roots: &[CertificateDer<'static>]) -> Result<Arc<dyn ClientCertVerifier>, String> {

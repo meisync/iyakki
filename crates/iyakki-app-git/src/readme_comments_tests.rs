@@ -186,3 +186,106 @@ fn the_chat_tool_for_web_pictures_asks_first_and_says_when_none_wait() {
     assert_eq!(pictures(&h.record()), 2);
     assert_eq!(h.app.run_tool("git_readme_web_pictures", "{}").unwrap(), "No picture of this README is waiting at a web address.");
 }
+
+// ---- F-SDK-7484 (lane git3, test first): a rich README at three sizes, a link copied, a code block copied, the links told by a tool
+
+fn rich_readme(mem: &MemGit) {
+    let lines = [
+        "# Website",
+        "",
+        "The **public** site of the *team*, built with `make site`.",
+        "",
+        "![The site logo](docs/logo.png)",
+        "",
+        "## Steps",
+        "- first step",
+        "- second step with [the guide](https://example.org/guide)",
+        "1. one",
+        "2. two",
+        "",
+        "> A quote from the maintainers.",
+        "",
+        "```",
+        "make site",
+        "```",
+        "",
+        "| Name | Role |",
+        "|---|---|",
+        "| ada | lead |",
+        "| bob | docs |",
+    ];
+    mem.set_file("gh", "team/website", "README.md", FileView::Text(lines.iter().map(|s| s.to_string()).collect()));
+    mem.set_readme_picture("gh", "team/website", "docs/logo.png", logo(120, 60));
+}
+
+#[test]
+fn a_rich_readme_is_drawn_at_three_sizes_with_its_picture_and_no_marker_left() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    for (name, w, hh) in SIZES {
+        let mem = demo_hosts();
+        rich_readme(&mem);
+        let mut h = host_look(&mem, Look::default(), w, hh);
+        open_repo(&mut h);
+        h.app.open_readme();
+        let l = h.record();
+        let first = l.clone();
+        assert_eq!(h.app.screen(), Screen::Text, "{name}");
+        let mut said = l.texts().join(" ");
+        assert_eq!(pictures(&l), 1, "{name}: the logo is drawn inline: {:?}", l.texts());
+        // the page is longer than the small panes: page down and gather what each view shows
+        let mut markers: Vec<String> = l.texts().into_iter().map(String::from).collect();
+        for _ in 0..8 {
+            press(&mut h, UiKey::PageDown);
+            let more = h.record();
+            said.push(' ');
+            said.push_str(&more.texts().join(" "));
+            markers.extend(more.texts().into_iter().map(String::from));
+        }
+        for want in ["Website", "public", "Steps", "first step", "the guide", "A quote", "make site", "Name", "ada"] {
+            assert!(said.contains(want), "{name}: {want} missing: {said}");
+        }
+        for marker in ["**", "```", ">", "|", "|---|", "![", "#", "##", "-"] {
+            assert!(!markers.iter().any(|t| t == marker), "{name}: marker {marker} on the screen: {said}");
+        }
+        crate::tests::golden(&dir, "readme-rich", name, &first.to_text());
+    }
+}
+
+#[test]
+fn a_tap_on_a_readme_link_copies_its_address_and_says_so_and_opens_nothing() {
+    let mem = demo_hosts();
+    rich_readme(&mem);
+    let mut h = host(&mem);
+    open_repo(&mut h);
+    h.app.open_readme();
+    tap(&mut h, "the guide");
+    assert_eq!(mem.copied(), ["https://example.org/guide"]);
+    assert!(h.app.status().unwrap().0.contains("https://example.org/guide"), "{:?}", h.app.status());
+    assert!(h.app.take_request().is_none(), "a link is never opened by the README");
+}
+
+#[test]
+fn the_copy_button_of_a_readme_code_block_copies_the_code() {
+    let mem = demo_hosts();
+    rich_readme(&mem);
+    let mut h = host(&mem);
+    open_repo(&mut h);
+    h.app.open_readme();
+    tap(&mut h, "Copy");
+    assert_eq!(mem.copied(), ["make site"]);
+}
+
+#[test]
+fn the_chat_tool_lists_the_links_of_the_open_readme_and_only_reads() {
+    let mem = demo_hosts();
+    rich_readme(&mem);
+    let spec = crate::chat_tools::tool_specs().into_iter().find(|s| s.name == "git_readme_links").expect("the tool");
+    assert!(!spec.ask);
+    let mut h = host(&mem);
+    assert_eq!(h.app.run_tool("git_readme_links", "{}").unwrap_err(), "No README is open.");
+    open_repo(&mut h);
+    h.app.open_readme();
+    h.record();
+    let r = h.app.run_tool("git_readme_links", "{}").unwrap();
+    assert!(r.contains("the guide") && r.contains("https://example.org/guide") && !r.contains("logo.png"), "{r}");
+}

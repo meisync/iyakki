@@ -189,7 +189,7 @@ pub(crate) fn real_registry(env: &Env) -> iyakki_app_settings::Registry {
         .with_panels(iyakki_app_settings_firewall_shares::AREA, iyakki_app_settings_firewall_shares::panels_with(fw, shares))
         .with_panels(iyakki_app_settings_data::AREA, iyakki_app_settings_data::panels_with(backup, storage, install, updates, wizard, kept))
         .with_panels(iyakki_app_settings_account::AREA, iyakki_app_settings_account::panels_with(acct, vault, vault_state, gdrive, gdrive_keys, providers, enc))
-        .with_panels(iyakki_app_settings_network::AREA, iyakki_app_settings_network::panels_with(net, link, share, bt))
+        .with_panels(iyakki_app_settings_network::AREA, iyakki_app_settings_network::panels_with_popup(net, link, share, bt))
         .with_panels(iyakki_app_settings_netservices::AREA, iyakki_app_settings_netservices::panels_with(tunnels, vpn, domains, remote))
         .with_panels(iyakki_app_settings_cluster::AREA, {
             // F-SDK-9200: the registry page (P and C links) is listed after the dev cluster and the fleet, over the real registry port
@@ -201,7 +201,12 @@ pub(crate) fn real_registry(env: &Env) -> iyakki_app_settings::Registry {
         })
         .with_panels(iyakki_app_settings_agents::AREA, iyakki_app_settings_agents::panels_with(agents, assistant, hostaccess, appaccess, appevents))
         .with_panels(iyakki_app_settings_browser::AREA, iyakki_app_settings_browser::panels_with(browser))
-        .with_panels(iyakki_app_settings_system::AREA, iyakki_app_settings_system::panels_with(time, battery, power, computer, startup, crash, memory, radio, overview::port(env), Box::new(system::RealCheckups::new(env)), Box::new(system::RealHostName::new(env))))
+        .with_panels(iyakki_app_settings_system::AREA, {
+            let mut v = iyakki_app_settings_system::panels_with(time, battery, power, computer, startup, crash, memory, radio, overview::port(env), Box::new(system::RealCheckups::new(env)), Box::new(system::RealHostName::new(env)));
+            // F-PQ-03: the Security page, after the area's own pages, over the core's post-quantum facet
+            v.push(iyakki_app_settings_system::security_panel(Box::new(system::RealSecurity::new(env))));
+            v
+        })
         .with_panels(iyakki_app_settings_people::AREA, iyakki_app_settings_people::panels_with(cloud, roles, notifs, matrix, announce))
         .with_panels(iyakki_app_settings_models::AREA, iyakki_app_settings_models::panels_with(models))
         .with_panels(iyakki_app_settings_voice::AREA, iyakki_app_settings_voice::panels_with(voice))

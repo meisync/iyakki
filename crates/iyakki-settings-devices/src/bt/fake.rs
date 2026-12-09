@@ -51,6 +51,7 @@ impl BtMachine {
                 needs_firmware: false,
                 headline: Some("Controller hci0: Intel".into()),
                 detail: Some("address 11:22:33:44:55:66 · powered on".into()),
+                recovery: None,
             },
             power_error: None,
             scan: vec![],
@@ -98,11 +99,12 @@ pub struct FakeBluetooth {
     sys: Arc<Mutex<Vec<String>>>,
     typed: Arc<Mutex<Option<Option<String>>>>,
     attached: Arc<Mutex<usize>>,
+    unserved: Arc<Mutex<Option<String>>>,
 }
 
 impl FakeBluetooth {
     pub fn new(m: BtMachine) -> FakeBluetooth {
-        FakeBluetooth { m: Arc::new(Mutex::new(m)), calls: Arc::default(), sys: Arc::default(), typed: Arc::default(), attached: Arc::default() }
+        FakeBluetooth { m: Arc::new(Mutex::new(m)), calls: Arc::default(), sys: Arc::default(), typed: Arc::default(), attached: Arc::default(), unserved: Arc::default() }
     }
 
     pub fn working() -> FakeBluetooth {
@@ -120,6 +122,11 @@ impl FakeBluetooth {
     /// Change the made-up machine (a device walks away, the phone answers, the radio is blocked ...).
     pub fn set(&self, f: impl FnOnce(&mut BtMachine)) {
         f(&mut self.m.lock().unwrap());
+    }
+
+    /// Make the device control not answer (`Some(what)`) or answer again (`None`).
+    pub fn set_unserved(&self, what: Option<&str>) {
+        *self.unserved.lock().unwrap() = what.map(str::to_string);
     }
 
     pub fn read<T>(&self, f: impl FnOnce(&BtMachine) -> T) -> T {
@@ -165,6 +172,9 @@ impl FakeBluetooth {
 impl BtPort for FakeBluetooth {
     fn system_log(&self, line: &str) {
         self.sys.lock().unwrap().push(line.to_string());
+    }
+    fn unserved(&self) -> Option<String> {
+        self.unserved.lock().unwrap().clone()
     }
     fn state(&self) -> BtState {
         self.m.lock().unwrap().state.clone()

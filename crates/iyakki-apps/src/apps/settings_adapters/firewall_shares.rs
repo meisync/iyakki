@@ -343,6 +343,8 @@ pub(crate) struct RealShares {
     fw: Handle,
     /// The one call to a player that runs now (each casting button makes one, on a thread of its own).
     cast: super::jobs::Worker<Result<CastAnswer, String>>,
+    /// The running developer volume shares as the core last said them, and when (the page asks at every frame; the core is asked every two seconds).
+    volumes: Option<(std::time::Instant, Vec<p::VolumeShareView>)>,
 }
 
 fn access_from(a: sf::Access) -> ShareAccess {
@@ -424,7 +426,7 @@ fn draft_to(d: &ShareDraft) -> sf::Draft {
 
 impl RealShares {
     pub(crate) fn new(env: &Env, fw: Handle) -> RealShares {
-        RealShares { env: env.clone(), fw, cast: super::jobs::Worker::default() }
+        RealShares { env: env.clone(), fw, cast: super::jobs::Worker::default(), volumes: None }
     }
 }
 
@@ -564,6 +566,40 @@ impl p::SharesPort for RealShares {
     }
     fn cast_poll(&mut self) -> Option<Result<CastAnswer, String>> {
         self.cast.take().map(|r| r.and_then(|x| x))
+    }
+    fn volume_share(&mut self, req: &p::VolumeShareRequest) -> Result<String, String> {
+        self.env.need_admin().map_err(|_| "Only administrators can share a developer volume.".to_string())?;
+        // the core checks the namespace is a developer namespace of this computer, the claim, that no pod writes to it, and logs the start
+        let info = self.env.svc.b3().kube_share_start(&self.env.policy, self.env.net.acting_user(), &req.namespace, &req.claim, &req.folder, &req.name, req.this_machine_only, req.hours)?;
+        self.volumes = None;
+        Ok(format!("{} is shared read only ({}).", info.name, info.access))
+    }
+    fn volume_shares(&mut self) -> Vec<p::VolumeShareView> {
+        if !self.env.admin {
+            return Vec::new();
+        }
+        if let Some((at, v)) = &self.volumes {
+            if at.elapsed() < std::time::Duration::from_secs(2) {
+                return v.clone();
+            }
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        let list: Vec<p::VolumeShareView> = self
+            .env
+            .svc
+            .b3()
+            .kube_share_list()
+            .into_iter()
+            .map(|i| p::VolumeShareView { id: i.id, name: i.name, namespace: i.namespace, claim: i.claim, folder: i.folder, access: i.access, left_secs: if i.until == 0 { 0 } else { (i.until - now).max(1) } })
+            .collect();
+        self.volumes = Some((std::time::Instant::now(), list.clone()));
+        list
+    }
+    fn volume_share_stop(&mut self, id: &str) -> Result<(), String> {
+        self.env.need_admin().map_err(|_| "Only administrators can stop a developer volume share.".to_string())?;
+        let r = self.env.svc.b3().kube_share_stop(&self.env.policy, self.env.net.acting_user(), id);
+        self.volumes = None;
+        r
     }
     fn package_drop(&mut self) -> Result<p::PackageDrop, String> {
         self.env.need_admin().map_err(|_| "Only administrators can change this.".to_string())?;

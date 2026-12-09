@@ -141,8 +141,9 @@ pub fn bootstrap(ns: &str, computer: &str, key_id: &str) -> Vec<Value> {
     // one egress rule: the public internet (never the private ranges of this network or the cluster), the cluster DNS and the
     // namespace itself; ingress only from the namespace itself
     let mut net = meta("NetworkPolicy", "networking.k8s.io/v1", "dev-default-deny");
+    // a toolbox pod (label `iyakki.dev/toolbox`, D-TOOLBOX-MAP-1) is left out: it has its own deny-all policy that the core applies with it
     net["spec"] = json!({
-        "podSelector": {},
+        "podSelector": { "matchExpressions": [{ "key": "iyakki.dev/toolbox", "operator": "DoesNotExist" }] },
         "policyTypes": ["Ingress", "Egress"],
         "ingress": [{ "from": [{ "podSelector": {} }] }],
         "egress": [{ "to": [

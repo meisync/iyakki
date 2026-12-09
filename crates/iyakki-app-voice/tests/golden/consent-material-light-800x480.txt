@@ -36,6 +36,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 140 button Behind%20the%20dialog
 shadow 205 153.15 390 173.7 16 6 0000005a
 rrect 205 153.15 390 173.7 28 ece6f0ff
+outline 205 153.15 390 173.7 16 0.5 cac4d0ff
 text 217 165.15 20 1d1b20ff bold Send%20this%20text%20to%20another
 text 217 192.15 20 1d1b20ff bold machine%3F
 clip 217 225.15 366 56.699997

@@ -423,6 +423,8 @@ struct St {
     primed: bool,
     /// The level last set on the control.
     level: Option<u32>,
+    /// The card's own output controls were set to full since the file was written.
+    pinned: bool,
     /// Devices where `dmix` could not be opened: they use the exclusive softvol from then on.
     exclusive: Vec<(u32, u32)>,
     /// An open was refused: no new try before this time (on the softvol's own clock), and how many refusals in a row.
@@ -452,6 +454,8 @@ pub struct Softvol {
     path: PathBuf,
     runner: Box<dyn Runner>,
     st: Mutex<St>,
+    /// See [`Softvol::set_pinned`].
+    pinned: Mutex<Vec<String>>,
     /// The software boost in dB (see [`config_text_boost`]); applies to the next [`sync`](Self::sync).
     boost: std::sync::atomic::AtomicU32,
     /// May the speaker be opened now (none: always, as in tests that have no machine).
@@ -466,7 +470,7 @@ pub struct Softvol {
 impl Softvol {
     pub fn new(path: impl Into<PathBuf>, runner: impl Runner + 'static) -> Softvol {
         let start = Instant::now();
-        Softvol { path: path.into(), runner: Box::new(runner), st: Mutex::new(St::default()), boost: Default::default(), gate: None, clock: Box::new(move || start.elapsed()), mics: default_mics() }
+        Softvol { path: path.into(), runner: Box::new(runner), st: Mutex::new(St::default()), pinned: Mutex::new(Vec::new()), boost: Default::default(), gate: None, clock: Box::new(move || start.elapsed()), mics: default_mics() }
     }
 
     /// Take the capture sections from `mics` (the real list unless a test says otherwise).
@@ -510,6 +514,12 @@ impl Softvol {
                 false
             }
         }
+    }
+
+    /// The card's own output controls (`Master`, `Speaker`, ...) that are held at 100 % and unmuted while the software volume
+    /// carries the volume, so that nothing but the one IYAKKI control decides the loudness (applies to the next sync).
+    pub fn set_pinned(&self, names: Vec<String>) {
+        *self.pinned.lock().unwrap_or_else(|e| e.into_inner()) = names;
     }
 
     /// The boost of the card in use, 0 to [`MAX_BOOST_DB`] dB.
@@ -630,8 +640,27 @@ impl Softvol {
                     }
                 }
             }
+            self.pin_hardware(&mut st, card);
             return Synced { managed: true, soft_card: (st.level == Some(level)).then_some(card), note: None, busy: prime_failed && st.level != Some(level) };
         }
+    }
+
+    /// Hold the card's own output controls at 100 % and unmuted (see [`Softvol::set_pinned`]), once after the file was written; a
+    /// control that refuses is said in the log and tried again on the next call.
+    fn pin_hardware(&self, st: &mut St, card: u32) {
+        let names = self.pinned.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if names.is_empty() || st.pinned {
+            return;
+        }
+        let mut all = true;
+        for n in &names {
+            let args = ["-q", "-c", &card.to_string(), "sset", n, "100%", "unmute"].map(String::from).to_vec();
+            if let Err(e) = self.runner.amixer(&args) {
+                log::info!("sound: could not hold the card's {n} control at full: {e}");
+                all = false;
+            }
+        }
+        st.pinned = all;
     }
 
     /// Make the file say `plan` (a fresh start for the control when it changes).
@@ -648,11 +677,13 @@ impl Softvol {
             st.written = Some(plan.clone());
             st.primed = false;
             st.level = None;
+            st.pinned = false;
         } else if st.written.as_ref() != Some(plan) {
             // the file is already right (written before this process started): the control may not exist yet
             st.written = Some(plan.clone());
             st.primed = false;
             st.level = None;
+            st.pinned = false;
         }
         Ok(())
     }
@@ -744,6 +775,30 @@ mod tests {
         assert!(hw.starts_with(MARKER) && !hw.contains("type softvol") && hw.contains("slave.pcm \"hw:0,0\"") && hw.contains("pcm.!default") && hw.contains("pcm.iyakki {"), "{hw}");
         assert_eq!(braces(&t), 0);
         assert_eq!(braces(&hw), 0);
+    }
+
+    #[test]
+    fn under_the_software_volume_the_cards_output_controls_are_pinned_at_full_and_unmuted_once() {
+        let d = dir("pin");
+        let fake = Fake::default();
+        let sv = Softvol::new(d.0.join("asound.conf"), fake.clone());
+        sv.set_pinned(vec!["Master".into(), "Speaker".into(), "Headphone".into()]);
+        let plan = Plan::Mix { card: 0, device: 0, mix: Mix::STEREO };
+        assert!(sv.sync(Some(&plan), 40).managed);
+        let calls = fake.calls.lock().unwrap().clone();
+        for c in ["Master", "Speaker", "Headphone"] {
+            assert_eq!(calls.iter().filter(|x| **x == format!("amixer -q -c 0 sset {c} 100% unmute")).count(), 1, "{c} pinned once: {calls:?}");
+        }
+        assert!(calls.iter().any(|c| c == "amixer -q -c 0 sset IYAKKI 40%"), "{calls:?}");
+        fake.calls.lock().unwrap().clear();
+        sv.sync(Some(&plan), 55);
+        assert!(!fake.calls.lock().unwrap().iter().any(|c| c.contains("100% unmute")), "not again while nothing changed");
+        // the plain hardware plan never pins anything
+        let fake2 = Fake::default();
+        let sv2 = Softvol::new(d.0.join("asound2.conf"), fake2.clone());
+        sv2.set_pinned(vec!["Master".into()]);
+        sv2.sync(Some(&Plan::Hw { card: 0, device: 0 }), 40);
+        assert!(fake2.calls.lock().unwrap().is_empty());
     }
 
     fn braces(t: &str) -> i32 {

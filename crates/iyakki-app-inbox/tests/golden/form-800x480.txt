@@ -61,6 +61,7 @@ endclip
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 600 button Behind%20the%20dialog
 rrect 120 45.5 560 389 10 0c0e13ff
+outline 120 45.5 560 389 10 1 3a3f4eff
 text 132 57.5 20 eaedf4ff bold New%20task
 clip 132 90.5 536 299
 text 132 90.5 13 eaedf4ff bold Title

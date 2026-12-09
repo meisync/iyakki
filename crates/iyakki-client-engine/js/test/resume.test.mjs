@@ -1,17 +1,17 @@
 // Node tests of "Keep this phone signed in" (D-CONN-1): a fake keys module, a fake socket, no browser.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createResume, sentence, untilText, VAULT_LOCKED, WORDS } from "../resume.js";
+import { createResume, sentence, untilText, VAULT_LOCKED, VAULT_CHIP, VAULT_UNLOCK_WORDS, WORDS } from "../resume.js";
 
 const T1 = "a1".repeat(32), T2 = "b2".repeat(32);
 
 function rig({ withStorage = true, saved = null } = {}) {
-  const sent = [], toasts = [], kept = [], refused = [], disk = { v: saved };
+  const sent = [], toasts = [], kept = [], refused = [], unlocked = [], vaultRefused = [], disk = { v: saved };
   const keys = withStorage
     ? { storageAvailable: () => true, loadTicket: async () => disk.v, saveTicket: async (r) => { disk.v = { ...r }; }, forgetTicket: async () => { disk.v = null; } }
     : { storageAvailable: () => true };
-  const r = createResume({ keys, send: (o) => { sent.push(o); return true; }, onKept: (k) => kept.push(k), onRefused: (x) => refused.push(x), toast: (m) => toasts.push(m) });
-  return { r, sent, toasts, kept, refused, disk };
+  const r = createResume({ keys, send: (o) => { sent.push(o); return true; }, onKept: (k) => kept.push(k), onRefused: (x) => refused.push(x), onUnlocked: () => unlocked.push(1), onUnlockRefused: (x) => vaultRefused.push(x), toast: (m) => toasts.push(m) });
+  return { r, sent, toasts, kept, refused, disk, unlocked, vaultRefused };
 }
 const tick = () => new Promise((res) => setTimeout(res, 0));
 const kept = (o) => JSON.stringify({ t: "ticket_kept", ...o });
@@ -131,4 +131,30 @@ test("the words about the locked vault say what does not work and what to do", (
   assert.equal(sentence({ code: "nonsense", message: "why" }), "The computer refused: why");
   assert.match(untilText(1800000000, "en-GB"), /2027/);
   assert.equal(untilText(0), "");
+});
+
+// Owner report 2026-12-07 (OWNER-BUGS 17, KI-5953): the "Vault locked" chip opens a prompt; the password goes only in the unlock message.
+test("unlock sends the password once in one message, an empty one sends nothing, and the answers are told in two words", async () => {
+  const { r, sent, unlocked, vaultRefused } = rig();
+  assert.equal(r.unlock(""), false);
+  assert.deepEqual(sent, []);
+  assert.equal(r.unlock("pw-1"), true);
+  assert.deepEqual(sent, [{ t: "unlock_vault", password: "pw-1" }]);
+  assert.equal(r.onText('{"t":"vault_refused","code":"wrong_password","message":"Wrong password"}'), true);
+  assert.deepEqual(vaultRefused, [{ code: "wrong_password", text: "Wrong password" }]);
+  assert.equal(r.onText('{"t":"vault_unlocked"}'), true);
+  assert.equal(unlocked.length, 1);
+});
+
+test("the vault words never carry the password and an unknown refusal says the computer's words", async () => {
+  const { r, vaultRefused } = rig();
+  assert.equal(VAULT_UNLOCK_WORDS.wrong_password, "Wrong password");
+  r.onText('{"t":"vault_refused","code":"new_code","message":"because"}');
+  assert.equal(vaultRefused[0].text, "because");
+  assert.equal(r.onText("not ours"), false);
+});
+
+test("the chip says only Vault locked, with the long explanation as its tooltip", () => {
+  assert.equal(VAULT_CHIP, "Vault locked");
+  assert.ok(VAULT_LOCKED.length > VAULT_CHIP.length);
 });

@@ -781,3 +781,83 @@ fn the_keyboard_walk_reaches_every_button_and_tab() {
         assert!(seen.contains(n), "the walk never reached `{n}`; it visited {seen:?}");
     }
 }
+
+// F-SDK-811b: the confirm card, the details card and the question card are kept until their exit has been seen
+fn full_motion_host(mem: &MemInbox) -> Host<InboxApp> {
+    let mut h = host(mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    h
+}
+
+fn full_motion_host_on_a_delete_card(mem: &MemInbox) -> Host<InboxApp> {
+    let mut h = full_motion_host(mem);
+    key(&mut h, 'd');
+    assert!(h.app.confirming().is_some());
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_delete_card_fades_out_and_is_dropped_when_closed() {
+    let mem = MemInbox::demo();
+    let mut h = full_motion_host_on_a_delete_card(&mem);
+    let n = h.app.notifications().len();
+    h.tick(1050);
+    key(&mut h, 'n');
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Delete \u{201c}Disk almost full\u{201d}?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete \u{201c}Disk almost full\u{201d}?"), "the card stayed after its exit");
+    assert!(h.app.confirming().is_none() && h.app.notifications().len() == n);
+}
+
+#[test]
+fn a_confirmed_delete_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemInbox::demo();
+    let mut h = full_motion_host_on_a_delete_card(&mem);
+    let n = h.app.notifications().len();
+    h.tick(1050);
+    key(&mut h, 'y');
+    h.tick(1060);
+    assert_eq!(h.app.notifications().len(), n - 1, "the delete waited for the fade");
+    assert!(has_text(&h.record(), "Delete \u{201c}Disk almost full\u{201d}?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Delete \u{201c}Disk almost full\u{201d}?"));
+}
+
+#[test]
+fn the_details_card_fades_out_after_it_is_closed() {
+    let mem = MemInbox::demo();
+    let mut h = full_motion_host(&mem);
+    h.app.goto(Page::Approvals);
+    h.app.open_details();
+    assert!(h.app.details_open());
+    h.tick(1000);
+    let _ = h.record();
+    h.tick(1050);
+    press(&mut h, UiKey::Esc);
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Approval details"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Approval details"), "the card stayed after its exit");
+}
+
+#[test]
+fn a_cancelled_browser_question_card_fades_out_and_is_dropped_when_closed() {
+    use iyakki_ui_sdk::inbox::{Answer, ConsentKind};
+    let mem = MemInbox::empty();
+    mem.add_browser_question(ConsentKind::Handover, "shop.example", "Your turn: enter the code", "Type the code.", &[(Answer::Continue, "Continue"), (Answer::NotNow, "Cancel")]);
+    let mut h = full_motion_host(&mem);
+    h.app.goto(Page::Approvals);
+    let r = h.app.port.browser_questions().remove(0);
+    h.app.open_question(r);
+    h.tick(1000);
+    let _ = h.record();
+    h.tick(1050);
+    key(&mut h, '2');
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Your turn: enter the code"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Your turn: enter the code"), "the card stayed after its exit");
+}

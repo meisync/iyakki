@@ -1,0 +1,11 @@
+# lane qemupair (2026-12-08): two or three QEMU guests of one pack, paired as master and hosts (dist/qemu/pair-test.py). Run: ./run.sh autotest --profile pair --image PACK_DIR
+row: F-FLEET-22
+targets: qemu
+feature-sha: d2eb215161fdcb4b
+doc: the Machines switcher lists the hosts, shows one, goes back; unpair removes the host
+clause: 1 the Machines switcher lists every host and its state
+clause: 2 show and back work for each host in turn; one unpaired host leaves the others
+not-covered: real hardware: a LAN cable, a real display, touch, two real machines (checklist F-FLEET-23)
+not-covered: QEMU has one virtual display and no network latency beyond the host's own
+not-covered: the first sign-in screen of a host with nobody signed in
+host-script: dist/qemu/pair-test.py

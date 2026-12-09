@@ -116,6 +116,7 @@ hit 1188 197 58 34 301 switch Take%20medicine%20alarm%20switch
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 720 button Behind%20the%20dialog
 rrect 445 176.6 390 366.8 10 0c0e13ff
+outline 445 176.6 390 366.8 10 1 3a3f4eff
 text 457 188.6 20 eaedf4ff bold New%20alarm
 clip 457 221.6 366 276.8
 text 457 221.6 13 eaedf4ff bold Time

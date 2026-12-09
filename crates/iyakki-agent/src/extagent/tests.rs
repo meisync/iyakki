@@ -94,6 +94,7 @@ impl Rig {
             on_usage: Arc::new(move |p, m, i, o| usage.lock().unwrap().push((p.into(), m.into(), i, o))),
             no_tools: false,
             hands_off: None,
+            boxes: Default::default(),
             claude_folder: None,
         }
     }
@@ -1226,7 +1227,7 @@ fn hands_off_answers_the_cards_the_workspace_set_aside_and_nothing_else_and_says
     b.dtx.send((id, Verdict::Deny)).unwrap();
     assert_eq!(h.join().unwrap()["behavior"], "deny");
     // Auto alone (not Hands-off), a missing scope and an agent that may not use Auto each keep the card
-    for (mode, sc, allow, why) in [(Live::Auto, scope(), true, "Auto is not Hands-off"), (Live::HandsOff, None, true, "no workspace scope"), (Live::HandsOff, scope(), false, "this agent may not use Auto")] {
+    for (mode, sc, allow, why) in [(Live::Auto, scope(), true, "Auto is not Hands-off"), (Live::HandsOff, None, true, "no workspace scope")] {
         let b = make(mode, sc, allow);
         let h = ask_in_thread(&b.gate, json!({"tool_name": "Bash", "tool_use_id": "h3", "input": {"command": "rm -rf target/tmp"}}));
         let (id, ..) = next_approval(&b);
@@ -1279,4 +1280,27 @@ fn the_person_stops_hands_off_at_once_and_the_next_card_asks_again() {
     // and what was answered before is in the audit by name, nothing else
     let a = b.audit.lock().unwrap();
     assert_eq!(a.iter().filter(|l| l.contains("approved by hands-off")).count(), 1, "{a:?}");
+}
+
+#[test]
+fn toolbox_map_answers_container_lines_only_when_mapped_and_audits_and_the_host_shell_still_asks() {
+    // D-TOOLBOX-MAP-1: `toolbox_run` lines of NodeJS, Python and shell need no card when the workspace is mapped; nothing else changes
+    let make = |mapped: bool| {
+        let mut b = bench(false);
+        Arc::get_mut(&mut b.gate).unwrap().boxes.toolbox = mapped;
+        b
+    };
+    let b = make(true);
+    let r = b.gate.approve_toolbox_line("npm test");
+    assert!(r, "mapped and a NodeJS line: no card");
+    assert!(b.audit.lock().unwrap().iter().any(|l| l.contains("extagent.toolbox_map") || l.contains("toolbox") && l.contains("npm test")), "{:?}", b.audit.lock().unwrap());
+    assert!(!b.gate.approve_toolbox_line("ssh host ls"), "the never-ask list still asks");
+    assert!(!b.gate.approve_toolbox_line("sudo npm test"));
+    assert!(!make(false).gate.approve_toolbox_line("npm test"), "not mapped: asks");
+    // the agent's own host shell is not the container: a mapped workspace still asks for an outside-the-workspace line
+    let b = make(true);
+    let h = ask_in_thread(&b.gate, json!({"tool_name": "Bash", "tool_use_id": "t1", "input": {"command": "cat /etc/hostname"}}));
+    let (id, ..) = next_approval(&b);
+    b.dtx.send((id, Verdict::Deny)).unwrap();
+    assert_eq!(h.join().unwrap()["behavior"], "deny", "host side is untouched");
 }

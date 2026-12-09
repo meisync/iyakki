@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use crate::audio::{Audio, PlaybackVolume, SoundCard};
 use crate::broker::{Broker, Call, Caller, CardAnswer, CardAsk, Denial};
+use crate::devtrust::TrustedDevLookup;
 use crate::devices::{BlockDev, Disks, Mount, Net, NetCounters};
 use crate::error::{ApiError, ApiResult};
 use crate::hardware::{btstate, mac, Card, Hardware, Link, Rfkill, Screen, Volume};
@@ -66,6 +67,8 @@ impl Gate {
 thread_local! {
     /// The card whose dispatch this thread is inside (its address), 0 when none; and how deep.
     static IN_DISPATCH: std::cell::Cell<(usize, u32)> = const { std::cell::Cell::new((0, 0)) };
+    /// The paired computer whose key or tap started the dispatch this thread is inside (None: a person's own press).
+    static SENT_BY: std::cell::RefCell<Option<Arc<str>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The per-use card of the shell, bound to the event being handled. The person's own press (a key, a click) is the answer to the card, but
@@ -76,6 +79,7 @@ thread_local! {
 /// a ticket is single-use and good for `ttl` (the shell uses one second) after it was issued.
 pub struct GestureCard {
     ttl: Duration,
+    trust: std::sync::RwLock<Option<Arc<dyn TrustedDevLookup>>>,
 }
 
 /// One press, handed to the thread that does the work it started. Single-use.
@@ -83,6 +87,7 @@ pub struct GestureTicket {
     card: usize,
     issued: Instant,
     ttl: Duration,
+    by: Option<Arc<str>>,
 }
 
 impl GestureTicket {
@@ -92,24 +97,26 @@ impl GestureTicket {
         if self.issued.elapsed() > self.ttl {
             return work();
         }
-        let _scope = Scope::enter(self.card);
+        let _scope = Scope::enter(self.card, self.by);
         work()
     }
 }
 
-struct Scope(usize, u32);
+struct Scope(usize, u32, Option<Arc<str>>);
 
 impl Scope {
-    fn enter(card: usize) -> Scope {
+    fn enter(card: usize, by: Option<Arc<str>>) -> Scope {
         let before = IN_DISPATCH.with(|c| c.get());
         IN_DISPATCH.with(|c| c.set((card, before.1 + 1)));
-        Scope(before.0, before.1)
+        let old_by = SENT_BY.with(|b| b.replace(by));
+        Scope(before.0, before.1, old_by)
     }
 }
 
 impl Drop for Scope {
     fn drop(&mut self) {
         IN_DISPATCH.with(|c| c.set((self.0, self.1)));
+        SENT_BY.with(|b| *b.borrow_mut() = self.2.take());
     }
 }
 
@@ -117,7 +124,15 @@ impl Drop for Scope {
 /// before handing the work to a thread.
 pub fn gesture_ticket() -> Option<GestureTicket> {
     let (card, depth) = IN_DISPATCH.with(|c| c.get());
-    (depth > 0 && card != 0).then(|| GestureTicket { card, issued: Instant::now(), ttl: TICKET_TTL.with(|t| t.get()) })
+    (depth > 0 && card != 0).then(|| GestureTicket { card, issued: Instant::now(), ttl: TICKET_TTL.with(|t| t.get()), by: SENT_BY.with(|b| b.borrow().clone()) })
+}
+
+/// Whether this thread is inside a press (a key or click the shell is handling), and whose: `Some(None)` is the person's own press,
+/// `Some(Some(name))` a press that the paired computer `name` sent, `None` no press at all. The UI program reads it to tell the core that a call
+/// is the work of a press (KI-5958); the core decides what that press may answer.
+pub fn press_in_dispatch() -> Option<Option<String>> {
+    let (card, depth) = IN_DISPATCH.with(|c| c.get());
+    (depth > 0 && card != 0).then(|| SENT_BY.with(|b| b.borrow().as_ref().map(|s| s.to_string())))
 }
 
 thread_local! {
@@ -127,7 +142,12 @@ thread_local! {
 impl GestureCard {
     /// `ttl`: how long a ticket issued in a dispatch stays good for a job thread.
     pub fn new(ttl: Duration) -> GestureCard {
-        GestureCard { ttl }
+        GestureCard { ttl, trust: std::sync::RwLock::new(None) }
+    }
+
+    /// Where the trust level of a paired computer is read (D-DEV-TRUST-1). Without it a press from a paired computer answers nothing.
+    pub fn set_trust(&self, lookup: Arc<dyn TrustedDevLookup>) {
+        *self.trust.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(lookup);
     }
 
     fn id(&self) -> usize {
@@ -137,7 +157,17 @@ impl GestureCard {
     /// Handle one key or click: calls made inside `handle` (on this thread) may answer a hard-ask card with the person's press.
     pub fn dispatch<R>(&self, handle: impl FnOnce() -> R) -> R {
         let old = TICKET_TTL.with(|t| t.replace(self.ttl));
-        let _scope = Scope::enter(self.id());
+        let _scope = Scope::enter(self.id(), None);
+        let r = handle();
+        TICKET_TTL.with(|t| t.set(old));
+        r
+    }
+
+    /// Like [`GestureCard::dispatch`], for a key or tap that the paired computer `computer` sent (`dev input`). It is not the person's press:
+    /// a card is answered only when the computer's trust level allows that card ([`crate::devtrust::may_answer`]), with an audit line.
+    pub fn dispatch_trusted<R>(&self, computer: &str, handle: impl FnOnce() -> R) -> R {
+        let old = TICKET_TTL.with(|t| t.replace(self.ttl));
+        let _scope = Scope::enter(self.id(), Some(Arc::from(computer)));
         let r = handle();
         TICKET_TTL.with(|t| t.set(old));
         r
@@ -145,13 +175,19 @@ impl GestureCard {
 }
 
 impl CardAsk for GestureCard {
-    fn ask(&self, _: &Caller, _: &str, _: &str) -> CardAnswer {
+    fn ask(&self, caller: &Caller, capability: &str, _: &str) -> CardAnswer {
         let (card, depth) = IN_DISPATCH.with(|c| c.get());
-        if depth > 0 && card == self.id() {
-            CardAnswer::Allow
-        } else {
-            CardAnswer::Unavailable
+        if !(depth > 0 && card == self.id()) {
+            return CardAnswer::Unavailable;
         }
+        // a key or tap a paired computer sent is answered only by its trust level (D-DEV-TRUST-1), and every answer is written down
+        let Some(by) = SENT_BY.with(|b| b.borrow().clone()) else { return CardAnswer::Allow };
+        let lookup = self.trust.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let Some(lookup) = lookup else { return CardAnswer::Unavailable };
+        if !crate::devtrust::answer_card(&*lookup, &by, capability, &caller.app) {
+            return CardAnswer::Unavailable;
+        }
+        CardAnswer::Allow
     }
 }
 
@@ -991,7 +1027,7 @@ impl Hardware for GuardedHardware {
     fn bluetooth(&self) -> btstate::BtState {
         match self.gate.check(READ, "Bluetooth hardware") {
             Ok(()) => self.inner.bluetooth(),
-            Err(d) => btstate::BtState { adapters: Vec::new(), usb_present: false, switches: Vec::new(), unstarted: Vec::new(), controllers: Err(d.to_string()), product: String::new(), fw_file: false, held: false, needs_firmware: false },
+            Err(d) => btstate::BtState { adapters: Vec::new(), usb_present: false, switches: Vec::new(), unstarted: Vec::new(), controllers: Err(d.to_string()), product: String::new(), fw_file: false, held: false, needs_firmware: false, recovery: None },
         }
     }
     fn set_hostname(&self, name: &str, etc_hostname: &std::path::Path) -> Result<(), String> {

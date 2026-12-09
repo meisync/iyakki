@@ -265,3 +265,33 @@ fn the_slash_key_searches_my_files_too_and_a_hit_says_where_the_file_is() {
     assert!(h.app.note().is_some_and(|(t, ok)| *ok && t.contains("Documents")), "{:?}", h.app.note());
     assert!(h.app.names().is_empty(), "the hits are gone and My files show the files view again");
 }
+
+// ---- F-SDK-9581: the shell opens Files at a folder of the person's own files (the Disks attach card asks). Written test first.
+
+fn files_with_drive_folder() -> Host<FilesApp> {
+    let mut f = MemFiles::new();
+    f.put("Documents/a.txt", "hello");
+    f.put("Drives/Backup/pics/a.jpg", "jpg");
+    Host::new(FilesApp::new(Box::new(f), Vec::new()), Look::default(), Arrangement::single(800, 480), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()))
+}
+
+#[test]
+fn a_folder_request_shows_that_folder_of_my_files_and_says_so() {
+    let mut h = files_with_drive_folder();
+    h.event(&UiEvent::Tick);
+    UiApp::open_item(&mut h.app, "folder:Drives/Backup");
+    h.event(&UiEvent::Tick);
+    assert!(says(&mut h, "pics"), "the folder's content is shown: {:?}", h.record().texts());
+    assert!(!says(&mut h, "Documents"), "the top folder is no longer shown");
+}
+
+#[test]
+fn a_folder_request_that_climbs_out_or_is_absolute_or_missing_changes_nothing() {
+    for bad in ["folder:../etc", "folder:/etc", "folder:Drives/../../x", "folder:C:\\x", "folder:", "folder:Nope/there"] {
+        let mut h = files_with_drive_folder();
+        h.event(&UiEvent::Tick);
+        UiApp::open_item(&mut h.app, bad);
+        h.event(&UiEvent::Tick);
+        assert!(says(&mut h, "Documents"), "{bad:?} must leave the top folder shown: {:?}", h.record().texts());
+    }
+}

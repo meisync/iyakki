@@ -52,6 +52,12 @@ const MAX_SHOWN_PICTURES: usize = 8;
 /// The widest a picture is asked for, as a multiple of the body size.
 const PICTURE_EM: f32 = 30.0;
 
+/// An answered card or form that is only finishing its exit.
+enum Fading {
+    Card(Box<Dialog>),
+    Form(Box<ModalForm>),
+}
+
 enum Modal {
     None,
     /// Write again over a saved lesson: the level to write at.
@@ -78,6 +84,10 @@ pub enum Out {
 }
 
 pub struct LessonPage {
+    /// The host clock of the last frame (set by the app before `draw`), for the dialogs' transition.
+    pub now_ms: u64,
+    /// F-SDK-811b: the card or form after its answer, drawn until its exit is over.
+    fading: Option<Fading>,
     pub plan: String,
     /// 1-based day.
     pub n: usize,
@@ -140,6 +150,8 @@ impl LessonPage {
         let saved = port.saved(plan, n);
         let fail = if saved.is_none() { port.model_ready().err() } else { None };
         LessonPage {
+            now_ms: 0,
+            fading: None,
             plan: plan.into(),
             n,
             sessions,
@@ -386,7 +398,7 @@ impl LessonPage {
             FormEvent::Submit => {
                 let q = form.value(0);
                 match self.ask(port, &q) {
-                    Ok(()) => self.modal = Modal::None,
+                    Ok(()) => self.close_modal(),
                     Err(e) => {
                         if let Modal::Ask(f) = &mut self.modal {
                             f.set_error(Some(&e));
@@ -394,8 +406,28 @@ impl LessonPage {
                     }
                 }
             }
-            FormEvent::Cancel => self.modal = Modal::None,
+            FormEvent::Cancel => self.close_modal(),
             _ => {}
+        }
+    }
+
+    /// The card or form is answered: it leaves `modal` now, its exit is started and `draw` keeps it until it is closed.
+    fn close_modal(&mut self) {
+        if self.now_ms == 0 {
+            // no running clock: no transition, the card is dropped at once
+            self.modal = Modal::None;
+            return;
+        }
+        match std::mem::replace(&mut self.modal, Modal::None) {
+            Modal::Regen(d, _) | Modal::Consent(d, ..) => {
+                d.dismiss(self.now_ms);
+                self.fading = Some(Fading::Card(d));
+            }
+            Modal::Ask(f) => {
+                f.dismiss(self.now_ms);
+                self.fading = Some(Fading::Form(f));
+            }
+            Modal::None => {}
         }
     }
 
@@ -416,7 +448,7 @@ impl LessonPage {
         };
         match r {
             DialogEvent::Answer(id) if id == "confirm" => {
-                self.modal = Modal::None;
+                self.close_modal();
                 // the yes is kept by the port, so the next ask goes straight on; the write or the question the person began is sent now
                 let go = port.allow_server(&server).and_then(|_| match then {
                     Then::Write(level) => self.write(port, level, true),
@@ -427,7 +459,7 @@ impl LessonPage {
                 }
             }
             DialogEvent::Answer(_) | DialogEvent::Cancel => {
-                self.modal = Modal::None;
+                self.close_modal();
                 self.say("Nothing was sent. The writing model is on another machine; say yes when asked, or choose a model on this computer.", true);
             }
             _ => {}
@@ -451,12 +483,12 @@ impl LessonPage {
         };
         match r {
             DialogEvent::Answer(id) if id == "confirm" => {
-                self.modal = Modal::None;
+                self.close_modal();
                 if let Err(e) = self.write(port, level, true) {
                     self.say(e, false);
                 }
             }
-            DialogEvent::Answer(_) | DialogEvent::Cancel => self.modal = Modal::None,
+            DialogEvent::Answer(_) | DialogEvent::Cancel => self.close_modal(),
             _ => {}
         }
     }
@@ -692,9 +724,35 @@ impl LessonPage {
         self.scroll = scroll;
         self.sel = sel;
         match &self.modal {
-            Modal::Ask(f) => f.draw(c, th, m, area),
-            Modal::Regen(d, _) | Modal::Consent(d, ..) => d.draw(c, th, m, area),
+            Modal::Ask(f) => {
+                f.run(self.now_ms);
+                f.draw(c, th, m, area)
+            }
+            Modal::Regen(d, _) | Modal::Consent(d, ..) => {
+                d.run(self.now_ms);
+                d.draw(c, th, m, area)
+            }
             Modal::None => {}
+        }
+        if let Some(f) = &self.fading {
+            let closed = match f {
+                Fading::Card(d) => {
+                    d.run(self.now_ms);
+                    d.is_closed(m)
+                }
+                Fading::Form(f) => {
+                    f.run(self.now_ms);
+                    f.is_closed(m)
+                }
+            };
+            if closed {
+                self.fading = None;
+            } else {
+                match f {
+                    Fading::Card(d) => d.draw_closing(c, th, m, area),
+                    Fading::Form(f) => f.draw_closing(c, th, m, area),
+                }
+            }
         }
     }
 

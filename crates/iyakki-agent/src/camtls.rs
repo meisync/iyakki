@@ -83,7 +83,9 @@ pub fn connect(host: &str, port: u16, trust: &Trust, now: i64) -> Result<Secure,
     let _ = tcp.set_read_timeout(Some(Duration::from_millis(200)));
     let _ = tcp.set_write_timeout(Some(Duration::from_secs(30)));
     let chain = Arc::new(Mutex::new(Vec::new()));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // the shared provider WITHOUT the hybrid, on purpose (F-PQ-01 note): cameras are small devices on the local network whose TLS stacks often cannot read a
+    // large hello, and the person pins the certificate; the classical groups of the same library are offered
+    let provider = iyakki_tlsprov::classical_provider();
     let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|e| Refusal::Failed(format!("TLS is not available: {e}")))?

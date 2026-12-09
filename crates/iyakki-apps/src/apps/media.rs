@@ -2474,8 +2474,10 @@ mod tests {
         let store = MediaStore::new(cx.data_dir(), &cx.session.user);
         store.add_folder(d.join("mine").to_str().unwrap()).unwrap();
         store.add_folder(d.join("other").to_str().unwrap()).unwrap();
-        store.remove_folder(&format!("/home/{}/Music", cx.session.user)).unwrap();
-        store.remove_folder(&format!("/home/{}/Videos", cx.session.user)).unwrap();
+        // the account's standard folders (named by the core, not by hand here) give way to the test's own
+        for default in iyakki_shared::media::default_folders(&cx.session.user) {
+            store.remove_folder(&default).unwrap();
+        }
         let fake = Arc::new(Fake::default());
         let app = MediaApp::with_player(&CxPort(&cx), Arc::new(MediaPlayer::new(fake.clone())));
         let mut app = app;
@@ -2979,8 +2981,10 @@ mod tests {
         for sub in ["Music", "Videos", "Pictures"] {
             store.add_folder(d.join(sub).to_str().unwrap()).unwrap();
         }
-        store.remove_folder(&format!("/home/{}/Music", cx.session.user)).unwrap();
-        store.remove_folder(&format!("/home/{}/Videos", cx.session.user)).unwrap();
+        // the account's standard folders (named by the core, not by hand here) give way to the test's own
+        for default in iyakki_shared::media::default_folders(&cx.session.user) {
+            store.remove_folder(&default).unwrap();
+        }
         let fake = Arc::new(Fake::default());
         let mut app = MediaApp::with_player(&CxPort(&cx), Arc::new(MediaPlayer::new(fake.clone())));
         app.set_samples_dir(None, &CxPort(&cx));

@@ -69,15 +69,17 @@ struct WOutput {
     builtin_speaker: bool,
     hw_volume: Option<String>,
     dummy_volume: bool,
+    #[serde(default)]
+    hw_stage: Vec<String>,
 }
 impl From<&Output> for WOutput {
     fn from(o: &Output) -> WOutput {
-        WOutput { card: o.card, device: o.device, card_id: o.card_id.clone(), card_name: o.card_name.clone(), pcm_name: o.pcm_name.clone(), kind: o.kind.into(), connected: o.connected, monitor: o.monitor.clone(), speakers: o.speakers, hdmi_no: o.hdmi_no, digital_off: o.digital_off, builtin_speaker: o.builtin_speaker, hw_volume: o.hw_volume.clone(), dummy_volume: o.dummy_volume }
+        WOutput { card: o.card, device: o.device, card_id: o.card_id.clone(), card_name: o.card_name.clone(), pcm_name: o.pcm_name.clone(), kind: o.kind.into(), connected: o.connected, monitor: o.monitor.clone(), speakers: o.speakers, hdmi_no: o.hdmi_no, digital_off: o.digital_off, builtin_speaker: o.builtin_speaker, hw_volume: o.hw_volume.clone(), dummy_volume: o.dummy_volume, hw_stage: o.hw_stage.clone() }
     }
 }
 impl From<WOutput> for Output {
     fn from(o: WOutput) -> Output {
-        Output { card: o.card, device: o.device, card_id: o.card_id, card_name: o.card_name, pcm_name: o.pcm_name, kind: o.kind.into(), connected: o.connected, monitor: o.monitor, speakers: o.speakers, hdmi_no: o.hdmi_no, digital_off: o.digital_off, builtin_speaker: o.builtin_speaker, hw_volume: o.hw_volume, dummy_volume: o.dummy_volume }
+        Output { card: o.card, device: o.device, card_id: o.card_id, card_name: o.card_name, pcm_name: o.pcm_name, kind: o.kind.into(), connected: o.connected, monitor: o.monitor, speakers: o.speakers, hdmi_no: o.hdmi_no, digital_off: o.digital_off, builtin_speaker: o.builtin_speaker, hw_volume: o.hw_volume, dummy_volume: o.dummy_volume, hw_stage: o.hw_stage }
     }
 }
 

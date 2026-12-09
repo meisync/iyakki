@@ -12,7 +12,7 @@ use crate::fleet::{FixedSource, Heartbeat};
 use crate::fleet_hub::{Hub, MemberView, Status};
 
 fn spec(n: u8) -> JobSpec {
-    JobSpec { id: format!("{n:02x}").repeat(16), title: "unit tests of the core".into(), kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into(), "test".into(), "-p".into(), "iyakki-core".into()], cpu_m: 2000, mem_mb: 4096, gpu: false, timeout_s: 1800, source: "ab12cd34".into() }
+    JobSpec { id: format!("{n:02x}").repeat(16), title: "unit tests of the core".into(), kind: "test".into(), image: "rust:1.99".into(), command: vec!["cargo".into(), "test".into(), "-p".into(), "iyakki-core".into()], cpu_m: 2000, mem_mb: 4096, gpu: false, timeout_s: 1800, source: "ab12cd34".into(), source_sha256: String::new() }
 }
 
 fn hb(cpus: u32, load: u32, mem_total: u64, mem_used: u32, running: u32) -> Heartbeat {
@@ -406,4 +406,45 @@ fn fleet_assign_with_a_job_asks_the_core_picks_the_member_and_the_card_on_the_wo
     assert!(a.fake.fleet_fake().calls().iter().any(|c| c.starts_with("receive(")));
     a.api.hub.stop_node();
     b.api.hub.stop_node();
+}
+
+
+#[test]
+fn a_job_with_a_source_bundle_gets_an_init_container_that_fetches_and_checks_it_into_an_emptydir_the_job_mounts() {
+    let mut sp = spec(9);
+    let plain = manifest(&sp, "dev-lenovo", "ab12");
+    assert!(plain["spec"]["template"]["spec"]["initContainers"].is_null() && plain["spec"]["template"]["spec"]["volumes"].is_null(), "no bundle, no change");
+    sp.source_sha256 = "ab".repeat(32);
+    sp.check().unwrap();
+    let fetch = SourceFetch { image: "alpine/git:2.45".into(), url: "http://10.0.0.5:7700/b/0123456789abcdef0123456789abcdef".into() };
+    let m = manifest_with_source(&sp, "dev-lenovo", "ab12", Some(&fetch));
+    let pod = &m["spec"]["template"]["spec"];
+    assert_eq!(pod["volumes"], json!([{"name": "src", "emptyDir": {}}]), "an emptyDir and nothing from the host");
+    let init = &pod["initContainers"][0];
+    assert_eq!((init["name"].as_str(), init["image"].as_str()), (Some("fetch-source"), Some("alpine/git:2.45")));
+    assert_eq!(init["command"][0], "sh");
+    assert_eq!(init["command"][5], "ab".repeat(32), "the digest is a word of the command");
+    assert!(init["command"][4].as_str().unwrap().ends_with("0123456789abcdef0123456789abcdef"));
+    assert_eq!(init["volumeMounts"], json!([{"name": "src", "mountPath": "/src"}]));
+    let job = &pod["containers"][0];
+    assert_eq!(job["volumeMounts"], json!([{"name": "src", "mountPath": "/src"}]));
+    assert_eq!(job["workingDir"], "/src");
+    // the init container is as hard as the job: unprivileged, no capability, no escalation
+    assert_eq!(init["securityContext"]["allowPrivilegeEscalation"], false);
+    assert_eq!(init["securityContext"]["capabilities"]["drop"], json!(["ALL"]));
+    // and the cluster's own check, the same a person's kubectl apply gets, lets it through
+    crate::devmode::kubecheck::check("dev-lenovo", &m.to_string()).expect("the manifest passes the check");
+}
+
+#[test]
+fn a_source_digest_must_be_64_lowercase_hex_digits_or_empty() {
+    let mut sp = spec(10);
+    for ok in ["", &"0f".repeat(32)] {
+        sp.source_sha256 = ok.to_string();
+        sp.check().unwrap();
+    }
+    for bad in ["abc", &"AB".repeat(32), &"zz".repeat(32), &"ab".repeat(33)] {
+        sp.source_sha256 = bad.to_string();
+        assert!(sp.check().unwrap_err().contains("source_sha256"), "{bad}");
+    }
 }

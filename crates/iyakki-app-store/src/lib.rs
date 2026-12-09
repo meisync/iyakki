@@ -381,6 +381,9 @@ pub struct StoreApp {
     view: View,
     msg: Option<(String, bool)>,
     dlg: Option<Dialog>,
+    /// F-SDK-811b: the question card after its answer, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     /// F-SDK-9911: the install review's dialog (made when the review opens, dropped when it closes); `view` stays `View::Review` so the chat tools and the port work as before.
     review_dlg: Option<Dialog>,
     confirm: Option<Ask>,
@@ -476,6 +479,8 @@ impl StoreApp {
             view: View::Browse,
             msg: None,
             dlg: None,
+            fading: None,
+            now: 0,
             review_dlg: None,
             confirm: None,
             scroll: ScrollArea::new(A_SCROLL),
@@ -874,12 +879,20 @@ impl StoreApp {
 
     fn cancel_confirm(&mut self) {
         self.confirm = None;
-        self.dlg = None;
+        self.fade();
+    }
+
+    /// The card is answered: start its exit and keep it until `view` finds it closed.
+    fn fade(&mut self) {
+        if let Some(d) = self.dlg.take() {
+            d.dismiss(self.now);
+            self.fading = Some(d);
+        }
     }
 
     /// The person said yes to the question.
     pub fn run_confirmed(&mut self) {
-        self.dlg = None;
+        self.fade();
         let Some(c) = self.confirm.take() else { return };
         match c {
             Ask::Remove { kind, name } => match self.port.remove(&kind, &name) {
@@ -905,7 +918,7 @@ impl StoreApp {
     /// A button of a dialog with more than the usual two (the removal that has data).
     fn dialog_button(&mut self, i: usize) {
         let Some(Ask::RemoveInstalled { key, has_data: true }) = self.confirm.clone() else { return self.cancel_confirm() };
-        self.dlg = None;
+        self.fade();
         self.confirm = None;
         match i {
             1 => self.ask_delete_data(&key),
@@ -1512,6 +1525,25 @@ impl UiApp for StoreApp {
     }
 
     fn open_item(&mut self, item: &str) {
+        // Q-RETIRE-1208: the entries the shell and the other apps used on the old Store (`setup`, `setup:<card>`, a bare card id, `drivers`, `updates`,
+        // `installed:<kind>:<name>`) land on the same pages here
+        if self.has_setup() && (item == "setup" || item.starts_with("setup:") || self.is_setup_card(item)) {
+            self.show_setup_tab(SetupTab::Software);
+            return;
+        }
+        if item == "drivers" || item == "updates" || item.starts_with("installed:") {
+            self.show_section(Section::Installed);
+            let want = if item == "drivers" { TYPE_LABELS.iter().position(|t| *t == "Drivers") } else { None };
+            if self.inst_type != want {
+                self.inst_type = want;
+                self.rebuild_installed();
+                if self.drivers_shown() {
+                    self.drivers = self.port.drivers();
+                    self.rebuild_drivers();
+                }
+            }
+            return;
+        }
         self.open(item);
     }
 
@@ -1520,6 +1552,7 @@ impl UiApp for StoreApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         self.sync_review_dialog();
         if matches!(ev, UiEvent::Tick) {
             self.poll_job();
@@ -1693,6 +1726,15 @@ impl UiApp for StoreApp {
         if let Some(d) = &self.dlg {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now = cx.now_ms;
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

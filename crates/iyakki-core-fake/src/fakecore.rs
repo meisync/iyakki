@@ -18,6 +18,7 @@ pub struct FakeCore {
     resume: FakeResume,
     file_tree: crate::files::FakeFileTree,
     open_address: crate::clouddrive::FakeOpenAddress,
+    pq: iyakki_core_api::pqsec::FakePq,
     terminal: crate::terminal::FakeTerminal,
     cloud: FakeCloud,
     browser: crate::fakebrowser::FakeBrowser,
@@ -611,6 +612,14 @@ pub struct FakeUiState {
     dock: Mutex<std::collections::BTreeMap<String, Vec<String>>>,
     wallpaper: Mutex<std::collections::BTreeMap<String, String>>,
     screens: Mutex<std::collections::BTreeMap<(String, u32, String), String>>,
+    screen_size: Mutex<Option<(u32, u32)>>,
+}
+
+impl FakeUiState {
+    /// What the made-up display measures (`None`: the core does not know).
+    pub fn set_screen_size(&self, size: Option<(u32, u32)>) {
+        *lk(&self.screen_size) = size;
+    }
 }
 
 fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -635,6 +644,9 @@ impl AppData for FakeUiState {
 }
 
 impl Desktop for FakeUiState {
+    fn screen_size(&self) -> Option<(u32, u32)> {
+        *lk(&self.screen_size)
+    }
     fn dock(&self, user: &str) -> Option<Vec<String>> {
         lk(&self.dock).get(user).cloned()
     }
@@ -781,6 +793,10 @@ impl FakeCore {
     }
     pub fn terminal_fake(&self) -> &crate::terminal::FakeTerminal {
         &self.terminal
+    }
+    /// The made-up desktop choices and display size.
+    pub fn ui_state_fake(&self) -> &FakeUiState {
+        &self.ui_state
     }
     /// The made-up files of the embedded file browser.
     pub fn file_tree_fake(&self) -> &crate::files::FakeFileTree {
@@ -945,6 +961,9 @@ impl Core for FakeCore {
     }
     fn open_address(&self) -> &dyn iyakki_core_api::openaddr::OpenAddress {
         &self.open_address
+    }
+    fn pq_security(&self) -> &dyn iyakki_core_api::pqsec::PqSecurity {
+        &self.pq
     }
     fn terminal(&self) -> &dyn iyakki_core_api::Terminal {
         &self.terminal

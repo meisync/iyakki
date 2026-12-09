@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 struct FormWeb {
     pages: Mutex<HashMap<String, Response>>,
     seen: Mutex<Vec<(String, String, String, String, String)>>,
+    ctypes: Mutex<Vec<String>>,
     reads_only: bool,
 }
 
@@ -33,6 +34,7 @@ impl Fetch for FormWeb {
             return Err("this connection can only read pages (GET)".into());
         }
         let key = format!("{}{}", r.url.host, r.url.path);
+        self.ctypes.lock().unwrap().push(r.content_type.clone());
         self.seen.lock().unwrap().push((r.method.clone(), key.clone(), r.url.query.clone().unwrap_or_default(), String::from_utf8_lossy(&r.body).into(), r.cookie.clone()));
         self.pages.lock().unwrap().get(&key).cloned().ok_or_else(|| format!("no such page {key}"))
     }
@@ -42,6 +44,8 @@ struct Env {
     allowed: Mutex<HashSet<String>>,
     audit: Mutex<Vec<String>>,
     clock: AtomicU64,
+    saved: Mutex<Vec<(String, Vec<u8>)>>,
+    uploads: Mutex<Vec<String>>,
 }
 
 impl FrameEnv for Env {
@@ -57,11 +61,22 @@ impl FrameEnv for Env {
     fn now_ms(&self) -> u64 {
         self.clock.fetch_add(1, Ordering::SeqCst)
     }
+    fn read_upload(&self, who: &str, path: &str) -> Result<(String, Vec<u8>), String> {
+        self.uploads.lock().unwrap().push(format!("{who}:{path}"));
+        match path {
+            "Documents/cv.txt" => Ok(("cv.txt".into(), b"my cv".to_vec())),
+            _ => Err("that file is not in your home folder".into()),
+        }
+    }
+    fn save_download(&self, _who: &str, name: &str, bytes: &[u8]) -> Result<String, String> {
+        self.saved.lock().unwrap().push((name.to_string(), bytes.to_vec()));
+        Ok(format!("Downloads/{name}"))
+    }
 }
 
 fn rig_with(web: FormWeb) -> (RemoteFrame, Arc<FormWeb>, Arc<Env>) {
     let web = Arc::new(web);
-    let env = Arc::new(Env { allowed: Mutex::default(), audit: Mutex::default(), clock: AtomicU64::new(1_000) });
+    let env = Arc::new(Env { allowed: Mutex::default(), audit: Mutex::default(), clock: AtomicU64::new(1_000), saved: Mutex::default(), uploads: Mutex::default() });
     (RemoteFrame::new(web.clone(), env.clone()), web, env)
 }
 
@@ -264,4 +279,107 @@ fn a_form_post_and_a_cookie_carrying_request_go_to_the_address_that_was_checked(
     assert_eq!(post.3, "sid=abc", "the frame's own cookie travelled on the pinned connection");
     assert!(seen.iter().all(|s| s.2 == public));
     assert_eq!(*web.unpinned.lock().unwrap(), 0, "nothing went through an unpinned send");
+}
+
+#[test]
+fn a_form_whose_answer_is_a_file_is_kept_by_sending_the_form_again_not_by_a_plain_get() {
+    let (f, web, env) = rig();
+    let (o, form) = open_login(&f, &web);
+    web.pages.lock().unwrap().insert("example.org/session".into(), Response { status: 200, content_type: "application/pdf".into(), body: b"%PDF-1.4 statement".to_vec(), ..Response::default() });
+    let card = f.submit_card("ann", &o.id, &form.id, &vals(&[("email", "me@example.org"), ("pw", "hunter2-secret")])).unwrap();
+    assert_eq!(f.submit("ann", &o.id, &card.card, true).unwrap_err().code, "frame_not_a_page");
+    let dl = f.download_card("ann", &o.id).expect("the file the form answered with waits for a yes");
+    let before = web.seen().len();
+    let saved = f.download("ann", &o.id, &dl.card, true).unwrap();
+    assert_eq!(saved.bytes, 18);
+    let again = &web.seen()[before..];
+    assert!(again.iter().all(|s| s.0 == "POST" && s.1 == "example.org/session" && s.3.contains("pw=hunter2-secret")), "the file was asked for with a GET, which the server answers with the form page: {again:?}");
+    assert_eq!(env.saved.lock().unwrap().len(), 1);
+    let audit = env.audit.lock().unwrap().join("\n");
+    assert!(!audit.contains("hunter2") && !audit.contains("me@example.org"), "no value in any audit line: {audit}");
+}
+
+// ---- a file field (F-SDK-1751): the file is handed over by the core, sent as multipart, never shown in a card or an audit line ----
+
+const UPLOAD: &str = r#"<form action="/u" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="tok-9"><input type="file" name="doc"><input type="text" name="t"></form>"#;
+
+fn file(field: &str, name: &str, bytes: &[u8]) -> FormFile {
+    FormFile { field: field.into(), name: name.into(), content_type: "text/plain".into(), bytes: bytes.to_vec() }
+}
+
+#[test]
+fn a_file_the_core_hands_over_is_sent_as_multipart_and_only_its_field_name_is_on_the_card_and_in_the_audit() {
+    let (f, web, env) = rig();
+    web.html("example.org/up", UPLOAD);
+    web.html("example.org/u", "<html><head><title>Got it</title></head><body><p>ok</p></body></html>");
+    let o = f.open("ann", "https://example.org/up").unwrap();
+    let info = f.forms("ann", &o.id).unwrap().remove(0);
+    assert!(info.has_file);
+    assert_eq!(info.file_fields, vec!["doc".to_string()], "the page can ask for a file of the person's own home for each file field");
+    let card = f.submit_card_with_files("ann", &o.id, &info.id, &vals(&[("t", "note")]), &[file("doc", "report.txt", b"FILE-SECRET-BYTES")]).unwrap();
+    let shown = serde_json::to_string(&card).unwrap();
+    assert!(card.fields.contains(&"doc".to_string()) && card.fields.contains(&"t".to_string()), "{shown}");
+    assert!(!shown.contains("FILE-SECRET-BYTES") && !shown.contains("report.txt"), "a card has names of fields only: {shown}");
+    assert!(web.seen().is_empty() || web.seen().iter().all(|s| s.0 == "GET"), "nothing is sent before the yes");
+    f.submit("ann", &o.id, &card.card, true).unwrap();
+    let sent = web.seen().into_iter().find(|s| s.0 == "POST").expect("one POST");
+    let ct = web.ctypes.lock().unwrap().iter().find(|c| c.starts_with("multipart/")).cloned().expect("a multipart content type");
+    let boundary = ct.split("boundary=").nth(1).unwrap().to_string();
+    assert!(sent.3.contains(&format!("--{boundary}")) && sent.3.trim_end().ends_with(&format!("--{boundary}--")), "{}", sent.3);
+    assert!(sent.3.contains("name=\"doc\"; filename=\"report.txt\"") && sent.3.contains("FILE-SECRET-BYTES"), "{}", sent.3);
+    assert!(sent.3.contains("name=\"t\"") && sent.3.contains("note") && sent.3.contains("tok-9"), "the typed and the hidden values go too: {}", sent.3);
+    let log = env.audit.lock().unwrap().join("\n");
+    assert!(log.contains("fields=doc,t") || log.contains("fields=t,doc"), "{log}");
+    assert!(!log.contains("FILE-SECRET-BYTES") && !log.contains("report.txt") && !log.contains("note"), "no value and no file name in an audit line: {log}");
+}
+
+#[test]
+fn a_file_for_a_field_that_is_not_a_file_field_a_big_file_and_a_second_file_for_one_field_are_refused_in_words() {
+    let (f, web, _) = rig();
+    web.html("example.org/up", UPLOAD);
+    let o = f.open("ann", "https://example.org/up").unwrap();
+    let id = f.forms("ann", &o.id).unwrap()[0].id.clone();
+    let bad = |files: &[FormFile]| f.submit_card_with_files("ann", &o.id, &id, &vals(&[]), files).unwrap_err();
+    assert_eq!(bad(&[file("t", "a.txt", b"x")]).code, "frame_bad_form", "t is a text field");
+    assert_eq!(bad(&[file("nope", "a.txt", b"x")]).code, "frame_bad_form");
+    let big = vec![b'x'; forms::MAX_FILE_BYTES + 1];
+    assert!(bad(&[file("doc", "big.bin", &big)]).message.contains("larger"), "a big file is said in words");
+    assert_eq!(bad(&[file("doc", "a.txt", b"1"), file("doc", "b.txt", b"2")]).code, "frame_bad_form", "one file per field");
+    assert_eq!(f.submit_card_with_files("ann", &o.id, &id, &vals(&[]), &[]).unwrap_err().code, "frame_bad_form", "a file form without its file is still refused");
+}
+
+#[test]
+fn a_file_name_cannot_break_out_of_the_multipart_header() {
+    let (f, web, _) = rig();
+    web.html("example.org/up", UPLOAD);
+    web.html("example.org/u", "<html><body>ok</body></html>");
+    let o = f.open("ann", "https://example.org/up").unwrap();
+    let id = f.forms("ann", &o.id).unwrap()[0].id.clone();
+    let card = f.submit_card_with_files("ann", &o.id, &id, &vals(&[]), &[file("doc", "a\"; x=\"y\r\nX-Evil: 1/../b.txt", b"z")]).unwrap();
+    f.submit("ann", &o.id, &card.card, true).unwrap();
+    let body = web.seen().into_iter().find(|s| s.0 == "POST").unwrap().3;
+    assert!(!body.contains("\r\nX-Evil") && body.contains("filename=\"") && !body.contains("filename=\"a\""), "{body:?}");
+    assert!(!body.contains(".."), "a path is cut to its last part: {body:?}");
+}
+
+#[test]
+fn a_file_is_named_by_its_path_in_the_persons_home_and_read_by_the_core_never_by_the_page() {
+    let (f, web, env) = rig();
+    web.html("example.org/up", UPLOAD);
+    web.html("example.org/u", "<html><body>ok</body></html>");
+    let o = f.open("ann", "https://example.org/up").unwrap();
+    let id = f.forms("ann", &o.id).unwrap()[0].id.clone();
+    let card = f.submit_card_with_paths("ann", &o.id, &id, &vals(&[("t", "x")]), &vals(&[("doc", "Documents/cv.txt")])).unwrap();
+    assert!(card.fields.contains(&"doc".to_string()));
+    assert!(!serde_json::to_string(&card).unwrap().contains("cv.txt"), "the card names the field, not the file");
+    f.submit("ann", &o.id, &card.card, true).unwrap();
+    let body = web.seen().into_iter().find(|s| s.0 == "POST").unwrap().3;
+    assert!(body.contains("filename=\"cv.txt\"") && body.contains("my cv"), "{body}");
+    assert!(env.uploads.lock().unwrap().iter().all(|u| u.starts_with("ann:")), "{:?}", env.uploads.lock().unwrap());
+    let log = env.audit.lock().unwrap().join("\n");
+    assert!(!log.contains("cv.txt") && !log.contains("Documents"), "no path in an audit line: {log}");
+    // a path the core refuses is said in words and no card is made
+    let e = f.submit_card_with_paths("ann", &o.id, &id, &vals(&[]), &vals(&[("doc", "../bob/x")])).unwrap_err();
+    assert_eq!(e.code, "frame_bad_form");
+    assert!(e.message.contains("not in your home"), "{}", e.message);
 }

@@ -49,3 +49,7 @@ The patch is text that came out of a container. Before it is applied every path 
 ## To remove it
 
 Delete `dist/buildhost/toolbox.py`, `dist/buildhost/test_toolbox.py`, this file and the row F-SDK-8000. Nothing else refers to them.
+
+## Mapped to a workspace (D-TOOLBOX-MAP-1, rows F-IDE-152 and F-IDE-153)
+
+One short-lived pod per workspace in the workspace's own namespace (`workspace_manifest`): source copied in to an emptyDir at `/work`, only caches in the per-workspace claim at `/caches`, non-root, read-only root, all capabilities dropped, seccomp RuntimeDefault, no token, no host mount, no secret, a deny-all NetworkPolicy (package mirrors only when the person allows them). With the workspace mapped (`toolbox_map_set`, or Hands-off on) a NodeJS, Python or shell line sent through `toolbox_run` needs no card; every command is audited with its exit code. The decisions are in docs/development/ALPHA-8-DECISIONS.md.

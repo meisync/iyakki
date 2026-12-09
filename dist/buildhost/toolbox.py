@@ -431,6 +431,49 @@ def job_manifest(host, job, script, claim):
         "volumes": [{"name": "v", "persistentVolumeClaim": {"claimName": claim}}]}}}}]
 
 
+def _ns_ok(ns):
+    import re
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", ns or "") or ns == "default" or ns.startswith(("kube-", "iyakki")):
+        raise ValueError(f"{ns!r} is not a workspace namespace")
+    if not (ns.endswith("-dev") or ns.startswith("dev-")):
+        raise ValueError(f"{ns!r} is not a developer namespace")
+
+
+def workspace_manifest(host, job, script, namespace, caches_claim, mirrors=()):
+    """D-TOOLBOX-MAP-1: the objects for one short-lived pod of a mapped workspace, in the workspace's own namespace.
+    The source is a COPY in an emptyDir at /work (copy in, patch out; never a hostPath or a bind mount of the real folder); only caches (node_modules
+    cache, pip, cargo) live in the per-workspace claim, never source or secrets. Hardened: non-root, read-only root file system with /work and /tmp
+    writable, all capabilities dropped, no privilege escalation, seccomp RuntimeDefault, no host network/PID/IPC, no devices, no service-account token,
+    no secret volume or environment. A deny-all NetworkPolicy always; `mirrors` (CIDRs of package mirrors the person allowed, never a wide range)
+    add one egress policy for those only. A later hardening step is a gVisor/Kata RuntimeClass where the machine has one."""
+    _ns_ok(namespace)
+    for m in mirrors:
+        import ipaddress
+        net = ipaddress.ip_network(m, strict=True)
+        if net.prefixlen < 16 if net.version == 4 else net.prefixlen < 48:
+            raise ValueError(f"{m} is too wide to be a package mirror")
+    req, lim, jobs, _ = devbuild.SIZES[host]
+    env = [{"name": "HOME", "value": "/caches/home"}, {"name": "npm_config_cache", "value": "/caches/npm"}, {"name": "PIP_CACHE_DIR", "value": "/caches/pip"},
+           {"name": "CARGO_HOME", "value": "/caches/cargo"}, {"name": "CARGO_TARGET_DIR", "value": "/caches/target"}, {"name": "CARGO_BUILD_JOBS", "value": jobs},
+           {"name": "CARGO_TERM_COLOR", "value": "never"}, {"name": "CARGO_INCREMENTAL", "value": "0"}, {"name": "TMPDIR", "value": "/tmp"}]
+    objs = [{"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": job, "namespace": namespace}, "spec": {
+        "backoffLimit": 0, "ttlSecondsAfterFinished": 120, "activeDeadlineSeconds": 1800, "template": {"spec": {
+            "restartPolicy": "Never", "automountServiceAccountToken": False, "hostNetwork": False, "hostPID": False, "hostIPC": False,
+            "securityContext": {"runAsNonRoot": True, "runAsUser": 10001, "runAsGroup": 10001, "fsGroup": 10001},
+            "containers": [{"name": "tool", "image": devbuild.IMAGE, "workingDir": "/work", "command": ["/bin/bash", "-c"], "args": [script], "env": env,
+                            "resources": {"requests": {"cpu": req, "memory": "1Gi"}, "limits": {"cpu": lim, "memory": "10Gi", "ephemeral-storage": "10Gi"}},
+                            "securityContext": {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "privileged": False,
+                                                "capabilities": {"drop": ["ALL"]}, "seccompProfile": {"type": "RuntimeDefault"}},
+                            "volumeMounts": [{"name": "work", "mountPath": "/work"}, {"name": "tmp", "mountPath": "/tmp"}, {"name": "caches", "mountPath": "/caches"}]}],
+            "volumes": [{"name": "work", "emptyDir": {}}, {"name": "tmp", "emptyDir": {}}, {"name": "caches", "persistentVolumeClaim": {"claimName": caches_claim}}]}}}},
+        {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "toolbox-deny-all", "namespace": namespace},
+         "spec": {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]}}]
+    if mirrors:
+        objs.append({"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "toolbox-mirrors", "namespace": namespace},
+                     "spec": {"podSelector": {}, "policyTypes": ["Egress"], "egress": [{"to": [{"ipBlock": {"cidr": m}}]} for m in mirrors]}})
+    return objs
+
+
 def diagnose_pods(text, job, pending_s, waited=0):
     """A sentence when the Job's pod cannot start (None when all is well so far). `text` is `kube mine get pods`."""
     for line in text.splitlines():

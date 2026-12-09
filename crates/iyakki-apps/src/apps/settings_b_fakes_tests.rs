@@ -829,6 +829,9 @@ impl VoiceOps for FakeVoice {
 }
 
 impl VoicePort for FakeB {
+    fn core_arc(&self) -> Arc<dyn iyakki_core_api::Core> {
+        Arc::new(iyakki_core_fake::FakeCore::new())
+    }
     fn voice_ops(&self) -> Arc<dyn VoiceOps> {
         self.voice.clone()
     }

@@ -41,6 +41,10 @@ pub struct PlanStep {
     pub files: Vec<String>,
     /// Steps (0-based) whose result this step needs: it starts after they are merged.
     pub depends_on: Vec<usize>,
+    /// Steps (0-based) this step waits to have ENDED, whether they succeeded or failed. Only a fleet's work master can run it (F-FLEET-34).
+    pub optional_on: Vec<usize>,
+    /// Steps (0-based) this step runs after only if one of them failed. Only a fleet's work master can run it (F-FLEET-34).
+    pub on_failure_of: Vec<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -80,6 +80,35 @@ impl FrameEnv for CoreFrameEnv {
         }
         Err(format!("too many files with that name in {folder}"))
     }
+
+    /// F-SDK-1751: a file of the person's own home folder for a form's file field: a relative path of plain parts (no `..`, no root), resolved with links
+    /// followed and still inside the home, a regular file, at most 5 MB (checked before it is read).
+    fn read_upload(&self, who: &str, path: &str) -> Result<(String, Vec<u8>), String> {
+        use std::path::Component;
+        let home_of = self.home_of.as_ref().ok_or("this machine sends no file from a frame")?;
+        if !iyakki_sec::policy::valid_username(who) {
+            return Err("that is not a person's name".into());
+        }
+        let rel = Path::new(path);
+        if path.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err("name the file by its path in your home folder (no .. and no leading /)".into());
+        }
+        let home = home_of(who).canonicalize().map_err(|_| "your home folder is not there".to_string())?;
+        let full = home.join(rel).canonicalize().map_err(|_| "that file is not in your home folder".to_string())?;
+        if !full.starts_with(&home) {
+            return Err("That file is outside your home folder.".into());
+        }
+        let meta = std::fs::metadata(&full).map_err(|_| "that file could not be read".to_string())?;
+        if !meta.is_file() {
+            return Err("that is not a file".into());
+        }
+        if meta.len() as usize > iyakki_remoteframe::forms::MAX_FILE_BYTES {
+            return Err("That file is larger than a frame sends (5 MB).".into());
+        }
+        let bytes = std::fs::read(&full).map_err(|e| format!("that file could not be read: {e}"))?;
+        let name = full.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string();
+        Ok((name, bytes))
+    }
 }
 
 #[cfg(test)]

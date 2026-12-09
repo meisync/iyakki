@@ -30,6 +30,7 @@ pub mod avrcp;
 pub mod bthid;
 pub mod bthid_sys;
 pub mod btmgmt;
+pub mod btrecover;
 pub mod btstate;
 pub mod btview;
 pub mod direct;
@@ -554,10 +555,16 @@ fn has_switch(out: &str) -> bool {
     out.contains("[on]") || out.contains("[off]")
 }
 
-/// The playback volume of a card (the first of [`CONTROLS`] it has), asking `run`.
+/// The controls that feed the speakers or headphones: on a laptop codec the person's volume and mute must reach all of them, because
+/// `Master` alone may change nothing audible (separate `Speaker` and `Headphone` amplifiers). `PCM` is only a fallback.
+pub const OUTPUT_STAGE: [&str; 4] = ["Master", "Front", "Speaker", "Headphone"];
+
+/// The playback volume of a card (IYAKKI's own software volume when the card has one, else the first of [`CONTROLS`] it has), asking `run`.
 pub fn volume_via(run: Amixer, mutes: &Mutes, card: u32) -> Option<Volume> {
     let c = card.to_string();
-    CONTROLS.iter().find_map(|ctl| {
+    // IYAKKI's softvol carries the volume of everything that plays (the hardware controls are held at full then)
+    let order = std::iter::once(&CONTROLS[4]).chain(CONTROLS[..4].iter());
+    order.into_iter().find_map(|ctl| {
         let out = run(&["-c", &c, "sget", ctl])?;
         let mut v = parse_amixer(ctl, &out)?;
         if !has_switch(&out) {
@@ -572,11 +579,68 @@ pub fn volume_via(run: Amixer, mutes: &Mutes, card: u32) -> Option<Volume> {
     })
 }
 
+/// The controls a change reaches: the output-stage controls the card has (the primary first) when the primary is one of them, else just
+/// the primary (IYAKKI's softvol, or `PCM`).
+fn family(run: Amixer, card: u32, primary: &str) -> Vec<String> {
+    if !OUTPUT_STAGE.contains(&primary) {
+        return vec![primary.to_string()];
+    }
+    let c = card.to_string();
+    let mut v = vec![primary.to_string()];
+    v.extend(OUTPUT_STAGE.iter().filter(|n| **n != primary && run(&["-c", &c, "sget", n]).is_some_and(|o| parse_amixer(n, &o).is_some())).map(|n| n.to_string()));
+    v
+}
+
+/// Mute (or unmute) one control: its switch when it has one, else 0 % with the level remembered.
+fn mute_one(run: Amixer, mutes: &Mutes, card: u32, ctl: &str, mute: bool) -> Result<(), String> {
+    let c = card.to_string();
+    let out = run(&["-c", &c, "sget", ctl]).ok_or_else(|| format!("the {ctl} control did not answer"))?;
+    let arg = if has_switch(&out) {
+        if mute { "mute".to_string() } else { "unmute".to_string() }
+    } else {
+        let cur = parse_amixer(ctl, &out).ok_or_else(|| format!("the {ctl} control has no level"))?;
+        if mute {
+            mutes.set(card, ctl, Some(cur.percent));
+            "0%".to_string()
+        } else {
+            let back = mutes.get(card, ctl).filter(|l| *l > 0).unwrap_or(50);
+            mutes.set(card, ctl, None);
+            format!("{back}%")
+        }
+    };
+    run(&["-c", &c, "sset", ctl, &arg]).map(|_| ()).ok_or_else(|| format!("the {ctl} control did not accept the change"))
+}
+
 /// Change the volume by `delta` percent points, or mute/unmute when `delta` is `None`. A control without a switch is muted
-/// by setting 0 % and unmuted by setting the level it had; louder while muted starts from that level.
+/// by setting 0 % and unmuted by setting the level it had; louder while muted starts from that level. On a card whose output is fed
+/// by several controls (`Master`, `Speaker`, `Headphone`) all of them are moved and muted together.
 pub fn change_volume_via(run: Amixer, mutes: &Mutes, card: u32, delta: Option<i32>) -> Result<Volume, String> {
     let c = card.to_string();
     let cur = volume_via(run, mutes, card).ok_or("this card has no volume control")?;
+    let fam = family(run, card, &cur.control);
+    if fam.len() > 1 {
+        match delta {
+            None => {
+                // the primary decides which way: muted -> every control on, else every control off; each one is tried
+                let mut failed = Vec::new();
+                for ctl in &fam {
+                    if let Err(e) = mute_one(run, mutes, card, ctl, !cur.muted) {
+                        failed.push(e);
+                    }
+                }
+                if failed.len() == fam.len() {
+                    return Err(failed.join("; "));
+                }
+            }
+            Some(d) => {
+                let target = (cur.percent as i32 + d).clamp(0, 100) as u32;
+                for ctl in &fam {
+                    run(&["-c", &c, "sset", ctl, &format!("{target}%")]).ok_or_else(|| format!("the {ctl} control did not accept the change"))?;
+                }
+            }
+        }
+        return volume_via(run, mutes, card).ok_or_else(|| "could not read the volume back".into());
+    }
     let switch = run(&["-c", &c, "sget", &cur.control]).is_some_and(|o| has_switch(&o));
     let arg = match (delta, switch) {
         (Some(d), false) if cur.muted => {
@@ -600,12 +664,15 @@ pub fn change_volume_via(run: Amixer, mutes: &Mutes, card: u32, delta: Option<i3
     volume_via(run, mutes, card).ok_or_else(|| "could not read the volume back".into())
 }
 
-/// Set the playback volume of a card to `percent` (0..=100); this also ends a mute of a control without a switch.
+/// Set the playback volume of a card to `percent` (0..=100); this also ends a mute of a control without a switch. Every output control of a
+/// laptop codec gets the level.
 pub fn set_volume_via(run: Amixer, mutes: &Mutes, card: u32, percent: u32) -> Result<Volume, String> {
     let cur = volume_via(run, mutes, card).ok_or("this card has no volume control")?;
     let c = card.to_string();
-    mutes.set(card, &cur.control, None);
-    run(&["-c", &c, "sset", &cur.control, &format!("{}%", percent.min(100))]).ok_or("the mixer did not accept the change")?;
+    for ctl in family(run, card, &cur.control) {
+        mutes.set(card, &ctl, None);
+        run(&["-c", &c, "sset", &ctl, &format!("{}%", percent.min(100))]).ok_or_else(|| format!("the {ctl} control did not accept the change"))?;
+    }
     volume_via(run, mutes, card).ok_or_else(|| "could not read the volume back".into())
 }
 
@@ -776,6 +843,11 @@ pub trait Control: Send + Sync {
     /// The Bluetooth drivers are set aside until firmware exists (a T2 Mac), so "Load the Bluetooth driver anyway" has something to do.
     fn bt_held(&self) -> bool {
         false
+    }
+    /// Words when this control could not reach what it controls (a served control whose core did not answer), so a page says that and offers a Retry
+    /// instead of showing the empty answers of the other calls as "none" (F-SDK-9976d). A control that answers has nothing to say.
+    fn bt_unserved(&self) -> Option<String> {
+        None
     }
     /// The paired keyboards, mice and game pads with their connection state ([`bthid`]).
     fn bt_devices(&self) -> Vec<bthid::DeviceView> {
@@ -1155,7 +1227,7 @@ mod tests {
         let mutes = Mutes::default();
         let v = volume_via(&run, &mutes, 1).unwrap();
         assert_eq!(v, Volume { control: "IYAKKI".into(), percent: 30, muted: false }, "the T2 card's only volume is IYAKKI's softvol");
-        assert!(m.calls.borrow().iter().any(|c| c == "-c 1 sget Master"), "hardware controls are asked first");
+        assert!(m.calls.borrow().iter().any(|c| c == "-c 1 sget IYAKKI"), "IYAKKI's own volume is asked first");
         let v = change_volume_via(&run, &mutes, 1, None).unwrap();
         assert_eq!((v.percent, v.muted), (0, true), "mute is 0 %");
         assert!(m.calls.borrow().iter().any(|c| c == "-c 1 sset IYAKKI 0%"));
@@ -1185,6 +1257,91 @@ mod tests {
         assert!(m.calls.borrow().iter().any(|c| c == "-c 0 sset Master 10%-"));
         let none = |_: &[&str]| None;
         assert!(volume_via(&none, &mutes, 0).is_none() && change_volume_via(&none, &mutes, 0, None).is_err());
+    }
+
+    /// A fake `amixer` for a laptop codec with several playback controls (Master, Speaker, Headphone) that each have a volume and a switch,
+    /// and optionally IYAKKI's softvol (no switch).
+    struct Codec {
+        ctls: std::cell::RefCell<Vec<(String, u32, Option<bool>)>>,
+        calls: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl Codec {
+        fn new(names: &[&str], softvol: bool) -> Codec {
+            let mut c: Vec<(String, u32, Option<bool>)> = names.iter().map(|n| (n.to_string(), 62, Some(true))).collect();
+            if softvol {
+                c.push(("IYAKKI".into(), 80, None));
+            }
+            Codec { ctls: c.into(), calls: Default::default() }
+        }
+        fn get(&self, name: &str) -> (u32, Option<bool>) {
+            let c = self.ctls.borrow();
+            let e = c.iter().find(|e| e.0 == name).unwrap();
+            (e.1, e.2)
+        }
+        fn run(&self, args: &[&str]) -> Option<String> {
+            self.calls.borrow_mut().push(args.join(" "));
+            let name = args.get(3)?;
+            let mut c = self.ctls.borrow_mut();
+            let e = c.iter_mut().find(|e| e.0 == *name)?;
+            if args[2] == "sset" {
+                match args[4] {
+                    "toggle" => e.2 = e.2.map(|o| !o),
+                    "mute" => e.2 = e.2.map(|_| false),
+                    "unmute" => e.2 = e.2.map(|_| true),
+                    a => e.1 = a.trim_end_matches('%').parse().unwrap(),
+                }
+            }
+            Some(match e.2 {
+                Some(on) => format!("Simple mixer control '{name}',0\n  Capabilities: pvolume pswitch\n  Front Left: Playback 40 [{}%] [-20.00dB] [{}]\n", e.1, if on { "on" } else { "off" }),
+                None => format!("Simple mixer control '{name}',0\n  Capabilities: volume volume-joined\n  Mono: 40 [{}%] [-20.00dB]\n", e.1),
+            })
+        }
+    }
+
+    #[test]
+    fn mute_sets_every_output_switch_of_a_laptop_codec_and_unmute_gives_them_back() {
+        let m = Codec::new(&["Master", "Speaker", "Headphone", "PCM"], false);
+        let run = |a: &[&str]| m.run(a);
+        let mutes = Mutes::default();
+        let v = change_volume_via(&run, &mutes, 0, None).unwrap();
+        assert!(v.muted, "{v:?}");
+        for c in ["Master", "Speaker", "Headphone"] {
+            assert_eq!(m.get(c).1, Some(false), "{c} is off");
+        }
+        assert_eq!(m.get("PCM").1, Some(true), "PCM is only the fallback and is left alone");
+        let v = change_volume_via(&run, &mutes, 0, None).unwrap();
+        assert!(!v.muted);
+        for c in ["Master", "Speaker", "Headphone"] {
+            assert_eq!(m.get(c).1, Some(true), "{c} is on again");
+        }
+    }
+
+    #[test]
+    fn the_volume_moves_every_output_control_together() {
+        let m = Codec::new(&["Master", "Speaker", "Headphone"], false);
+        let run = |a: &[&str]| m.run(a);
+        let mutes = Mutes::default();
+        assert_eq!(change_volume_via(&run, &mutes, 0, Some(-10)).unwrap().percent, 52);
+        for c in ["Master", "Speaker", "Headphone"] {
+            assert_eq!(m.get(c).0, 52, "{c} followed");
+        }
+        assert_eq!(set_volume_via(&run, &mutes, 0, 30).unwrap().percent, 30);
+        for c in ["Master", "Speaker", "Headphone"] {
+            assert_eq!(m.get(c).0, 30, "{c} followed the exact level");
+        }
+    }
+
+    #[test]
+    fn iyakkis_software_volume_is_the_one_that_moves_when_it_exists_and_the_card_keeps_its_level() {
+        let m = Codec::new(&["Master", "Speaker"], true);
+        let run = |a: &[&str]| m.run(a);
+        let mutes = Mutes::default();
+        assert_eq!(volume_via(&run, &mutes, 0).unwrap().control, "IYAKKI");
+        assert_eq!(set_volume_via(&run, &mutes, 0, 25).unwrap().percent, 25);
+        let v = change_volume_via(&run, &mutes, 0, None).unwrap();
+        assert!(v.muted, "muted by 0 %");
+        assert_eq!((m.get("Master"), m.get("Speaker")), ((62, Some(true)), (62, Some(true))), "the hardware controls were not touched");
     }
 
     #[test]

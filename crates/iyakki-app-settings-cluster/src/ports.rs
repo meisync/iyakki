@@ -703,6 +703,14 @@ pub enum FleetAct {
     Relay(bool),
     Integrate(String, bool),
     Finalize(String),
+    /// The master's quiet window, its rule and this computer's own window; blank keeps one, `off` removes it (F-FLEET-35).
+    Schedule(String, String, String),
+    /// Answer the card of a work item that waits on this computer: the item and yes or no (F-FLEET-18).
+    WorkCard(String, bool),
+    /// Put a command on or take it off the list other members may ask this computer for (F-FLEET-28).
+    Command(String, bool),
+    /// Shell lines from the fleet on or off; every line still asks (F-FLEET-28).
+    ShellLines(bool),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -776,6 +784,54 @@ pub struct Outbox {
     pub state: String,
 }
 
+/// The work part of the Fleet page (plain words).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkPanel {
+    pub items: Vec<WorkLine>,
+    pub hosts: Vec<HostLine>,
+    pub cards: Vec<WorkCardLine>,
+    /// The commands other members may ask this computer for, each on or off (F-FLEET-28).
+    pub commands: Vec<CommandLine>,
+    pub shell_lines: bool,
+    /// Advice the work master gave about work running here.
+    pub advice: Vec<AdviceLine>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CommandLine {
+    pub name: String,
+    pub on: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AdviceLine {
+    pub work: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkLine {
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    pub state: String,
+    pub words: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HostLine {
+    pub name: String,
+    pub state: String,
+    pub words: String,
+}
+
+/// A card that waits for the person on this computer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkCardLine {
+    pub id: String,
+    pub summary: String,
+}
+
 /// Everything the Fleet page draws.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FleetView {
@@ -787,12 +843,26 @@ pub struct FleetView {
     pub tls: bool,
     /// Where this computer is reached through the relay; empty: the relay is off.
     pub relay: String,
+    /// The quiet-hours schedules of fleet work in words (empty: nothing to say).
+    pub quiet: String,
+    /// The work part: the master's items, the hosts and what they can take, the cards waiting on this computer (F-FLEET-18, 40).
+    pub work: WorkPanel,
     pub offers: Vec<JoinOffer>,
     pub fleets: Vec<FleetGroup>,
     pub requests: Vec<JoinRequest>,
     pub pending: Vec<Pending>,
     pub inbox: Vec<Inbox>,
     pub outbox: Vec<Outbox>,
+    /// The computers that ask to see THIS computer's screen and wait for its person (KI-5997; the card itself is answered in Machines).
+    pub screen_asks: Vec<ScreenAsk>,
+}
+
+/// A computer that asks to see this computer's screen.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ScreenAsk {
+    pub id: String,
+    pub name: String,
+    pub fingerprint: String,
 }
 
 pub trait FleetPort: AreaPort {
@@ -802,13 +872,25 @@ pub trait FleetPort: AreaPort {
     fn accept_label(&self, mode: &str) -> String;
     /// Run a confirmed card (the core asks as well: `fleet.join`, `fleet.manage`, `fleet.assign`, `fleet.receive`).
     fn act(&self, a: FleetAct) -> Result<String, String>;
+    /// Whether THIS computer lets the computers of its pair group ask to see its screen (the role "display host"); `None` when the core cannot say
+    /// (the page then shows no switch, never a guessed one). KI-5973.
+    fn sharing(&self) -> Option<bool> {
+        None
+    }
+    /// Take or give up that role: the very call of the chat tool `machine_host` and the Machines screen, so the core asks with the same hard card.
+    fn share_screen(&self, _on: bool) -> Result<String, String> {
+        Err("This computer's fleet does not offer screen sharing here.".into())
+    }
 }
 
 #[derive(Default)]
 struct FleetState {
     view: FleetView,
+    sharing: Option<bool>,
+    shares: Vec<bool>,
     acts: Vec<FleetAct>,
     error: Option<String>,
+    act_error: Option<String>,
 }
 
 /// The in-memory fleet.
@@ -836,8 +918,20 @@ impl MemFleet {
     pub fn set_error(&self, e: Option<&str>) {
         self.st().error = e.map(str::to_string);
     }
+    /// The next changes are refused by the core with this text (the page must put it in plain words).
+    pub fn set_act_error(&self, e: Option<&str>) {
+        self.st().act_error = e.map(str::to_string);
+    }
     pub fn acts(&self) -> Vec<FleetAct> {
         self.st().acts.clone()
+    }
+    /// Whether this computer shares its screen now (`None`: the core cannot say).
+    pub fn set_sharing(&self, on: Option<bool>) {
+        self.st().sharing = on;
+    }
+    /// What the switch asked of the core, in order.
+    pub fn shares(&self) -> Vec<bool> {
+        self.st().shares.clone()
     }
     /// A fleet of this computer and one other member.
     pub fn workshop() -> FleetView {
@@ -848,6 +942,8 @@ impl MemFleet {
             accept_label: "ask me each time".into(),
             tls: false,
             relay: String::new(),
+            quiet: String::new(),
+            work: WorkPanel::default(),
             offers: vec![JoinOffer { code: "123456789".into(), short: "workshop".into(), expires_in: 540 }],
             fleets: vec![FleetGroup {
                 id: "f1".into(),
@@ -861,6 +957,7 @@ impl MemFleet {
             pending: vec![Pending { ticket: "p1".into(), addr: "192.168.1.30:7671".into(), offer: Some("The fleet garage offers to take you in.".into()), state: "offer".into() }],
             inbox: vec![Inbox { id: "i1".into(), fleet: "f1".into(), from_name: "laptop".into(), title: "Run the tests".into(), state: "waiting".into() }],
             outbox: vec![Outbox { id: "o1".into(), fleet: "f1".into(), to_name: "laptop".into(), title: "Build the docs".into(), state: "waiting".into() }],
+            screen_asks: vec![],
         }
     }
 }
@@ -880,8 +977,26 @@ impl FleetPort for MemFleet {
             _ => "ask me each time".into(),
         }
     }
+    fn sharing(&self) -> Option<bool> {
+        self.st().sharing
+    }
+    fn share_screen(&self, on: bool) -> Result<String, String> {
+        self.base.gate()?;
+        if let Some(e) = self.st().act_error.clone() {
+            return Err(e);
+        }
+        let mut st = self.st();
+        st.shares.push(on);
+        st.sharing = Some(on);
+        drop(st);
+        self.base.log("fleet.share_screen", if on { "on" } else { "off" });
+        Ok(if on { "This computer now shares its screen with approved computers of the pair group. Each master that asks waits for your approval first.".into() } else { "This computer no longer shares its screen.".into() })
+    }
     fn act(&self, a: FleetAct) -> Result<String, String> {
         self.base.gate()?;
+        if let Some(e) = self.st().act_error.clone() {
+            return Err(e);
+        }
         self.st().acts.push(a.clone());
         // the audit names what was done, never its values (a join code or an address is not in it)
         self.base.log("fleet.act", format!("{a:?}").split('(').next().unwrap_or(""));
@@ -1162,6 +1277,45 @@ pub struct PlatformService {
     pub instances: Vec<PlatformInstance>,
 }
 
+/// One cluster a service can be deployed on; `refusal` says why it cannot be used now (None: usable).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlatformCluster {
+    pub id: String,
+    pub name: String,
+    pub refusal: Option<String>,
+}
+
+/// What a deploy or a connect that ran on a worker ended with: the audit line to write (`action`, `detail`, never a secret) and the words to say.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlatformFinished {
+    pub action: String,
+    pub detail: String,
+    pub words: String,
+}
+
+/// What kind of value an option of a service takes (the core's schema made small for the form: F-SDK-9971a).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PlatformOptionKind {
+    Text,
+    /// One of these words.
+    Choice(Vec<String>),
+    Bool,
+    /// A size such as `10Gi`.
+    Size,
+    /// A node port.
+    Port,
+}
+
+/// One option of a service the deploy wizard asks about; `default` is what is used when it is left as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlatformOption {
+    pub key: String,
+    pub label: String,
+    pub help: String,
+    pub kind: PlatformOptionKind,
+    pub default: String,
+}
+
 /// The platform services of the person (the old `platform_services.rs`, read side). The real port is the shell adapter's over the core's `PlatformApi` and the
 /// installed-services file; every change is the port's to refuse in words (the core's approval, a cluster that does not answer).
 pub trait PlatformPort: AreaPort {
@@ -1179,6 +1333,80 @@ pub trait PlatformPort: AreaPort {
     fn backup(&self, _name: &str) -> Result<String, String> {
         Err(NOT_OFFERED.into())
     }
+    /// What an upgrade of an installed instance will do, in words (the card shows it: from which version to which, what is backed up first), or why there is
+    /// nothing to upgrade (already the newest, a blocker of the plan).
+    fn upgrade_preview(&self, _name: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Upgrade an installed instance as the preview said; the words say what it is now.
+    fn upgrade(&self, _name: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// What removing an installed instance will do, in words (the card shows it; it says whether the data is kept or deleted).
+    fn remove_preview(&self, _name: &str, _delete_data: bool) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Remove an installed instance, keeping its data or deleting it too; the words say what was done.
+    fn remove(&self, _name: &str, _delete_data: bool) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// The clusters a service can be put on, each with the reason it cannot be used now (F-SDK-9971, the deploy wizard's first step).
+    fn clusters(&self) -> Result<Vec<PlatformCluster>, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// The exact plan of a deploy of `service` on cluster `cluster` (an id of [`PlatformPort::clusters`]) with the usual options, in words (the card shows it), or why it cannot be planned.
+    fn deploy_preview(&self, _service: &str, _cluster: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Start the deploy the preview showed; it runs on a worker (images, charts and a wait for the pods take minutes). The words say it started;
+    /// the end is read with [`PlatformPort::take_finished`].
+    fn deploy(&self, _service: &str, _cluster: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Start connecting an existing service by its address and an access token (`cluster` `None`: it runs outside any cluster). The token is the person's own
+    /// typing and goes to the vault only. Runs on a worker; the end is read with [`PlatformPort::take_finished`].
+    fn connect_existing(&self, _address: &str, _token: &str, _cluster: Option<&str>, _namespace: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// The options a service can be deployed with, made from the service's schema in the core (key, label, help, kind, default), or why there are none.
+    fn deploy_options(&self, _service: &str) -> Result<Vec<PlatformOption>, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// [`PlatformPort::deploy_preview`] with the options the person changed (key and value; the rest is the default). A value the core refuses is the error, in words.
+    fn deploy_preview_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
+        if options.is_empty() {
+            return self.deploy_preview(service, cluster);
+        }
+        Err(NOT_OFFERED.into())
+    }
+    /// [`PlatformPort::deploy`] with the options the person changed.
+    fn deploy_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
+        if options.is_empty() {
+            return self.deploy(service, cluster);
+        }
+        Err(NOT_OFFERED.into())
+    }
+    /// The names of the person's workspaces, in order (F-SDK-9971a: Connect a workspace).
+    fn workspace_names(&self) -> Result<Vec<String>, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// What connecting workspace `workspace` to the installed git service `instance` will do, as the core plans it, in words (the card shows it: the
+    /// repository that is made, who can see it, the `origin`); `repo` empty is named after the workspace. A blocker of the plan is the refusal.
+    fn connect_workspace_preview(&self, _instance: &str, _workspace: &str, _repo: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Connect the workspace as the preview said; the words say what was done.
+    fn connect_workspace(&self, _instance: &str, _workspace: &str, _repo: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// The progress lines of the deploy that runs now, since the last call (each once): what the core says it is doing.
+    fn take_progress(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// The end of the deploy or connect that ran on a worker, once: `Ok` what to audit and say, `Err` why it failed (never silent).
+    fn take_finished(&self) -> Option<Result<PlatformFinished, String>> {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -1186,6 +1414,14 @@ struct PlatformState {
     services: Vec<PlatformService>,
     calls: Vec<String>,
     error: Option<String>,
+    upgraded: Vec<String>,
+    clusters: Vec<PlatformCluster>,
+    finished: Option<Result<PlatformFinished, String>>,
+    deploy_fails: Option<String>,
+    progress: Vec<String>,
+    hold: bool,
+    held: Option<Result<PlatformFinished, String>>,
+    workspaces: Vec<String>,
 }
 
 /// The in-memory platform: Gitea with one running instance, the private store with a stopped one and one service that is not installed.
@@ -1206,14 +1442,38 @@ impl MemPlatform {
             svc("registry", "Container registry", "image registry", "Keeps the container images of your builds.", vec![inst("registry-1", "This machine", "stopped", None)]),
             svc("store", "Private store", "app store", "Your own catalog of apps for your computers.", vec![]),
         ];
+        let cl = |id: &str, n: &str, r: Option<&str>| PlatformCluster { id: id.into(), name: n.into(), refusal: r.map(str::to_string) };
+        m.st().workspaces = vec!["notes".into(), "site".into()];
+        m.st().clusters = vec![cl("lab", "Lab k3s", None), cl("edge", "Edge k3s", Some("Edge k3s does not answer.")), cl("main", "This machine", None)];
         m
     }
     fn st(&self) -> std::sync::MutexGuard<'_, PlatformState> {
         self.st.lock().unwrap_or_else(|e| e.into_inner())
     }
+    /// The names of the person's workspaces.
+    pub fn set_workspaces(&self, names: Vec<String>) {
+        self.st().workspaces = names;
+    }
     /// The list cannot be read: the page says why.
     pub fn set_error(&self, e: Option<&str>) {
         self.st().error = e.map(str::to_string);
+    }
+    /// Replace the clusters a service can be deployed on.
+    pub fn set_clusters(&self, c: Vec<PlatformCluster>) {
+        self.st().clusters = c;
+    }
+    /// The next deploy or connect ends in this failure (None: it works).
+    pub fn fail_deploy(&self, why: Option<&str>) {
+        self.st().deploy_fails = why.map(str::to_string);
+    }
+    /// A deploy keeps running (its end is held) until [`MemPlatform::release_deploy`]: a test sees the progress view in between.
+    pub fn hold_deploy(&self, on: bool) {
+        self.st().hold = on;
+    }
+    /// The held end of the deploy arrives with the next read of the end.
+    pub fn release_deploy(&self) {
+        let mut s = self.st();
+        s.finished = s.held.take();
     }
     /// The changes the page asked for, in words ("stop gitea-main", "start registry-1").
     pub fn calls(&self) -> Vec<String> {
@@ -1249,5 +1509,160 @@ impl PlatformPort for MemPlatform {
         self.backup_preview(name)?;
         self.st().calls.push(format!("backup {name}"));
         Ok(format!("Backed up {name}: /backups/{name}.tar in the cluster, and a copy here."))
+    }
+    fn upgrade_preview(&self, name: &str) -> Result<String, String> {
+        let s = self.st();
+        if !s.services.iter().flat_map(|x| x.instances.iter()).any(|i| i.name == name) {
+            return Err(format!("No installed service is named {name}."));
+        }
+        // the first instance of the list is on an old version, the others are the newest
+        if s.upgraded.iter().any(|n| n == name) || name != "gitea-main" {
+            return Err(format!("{name} is already the newest version: there is nothing to upgrade."));
+        }
+        Ok(format!("{name} goes from 1.21 to 1.22. It is backed up first and is unreachable for a minute while it restarts."))
+    }
+    fn upgrade(&self, name: &str) -> Result<String, String> {
+        self.base.gate()?;
+        self.upgrade_preview(name)?;
+        let mut s = self.st();
+        s.upgraded.push(name.to_string());
+        s.calls.push(format!("upgrade {name}"));
+        Ok(format!("Upgraded {name} to 1.22."))
+    }
+    fn remove_preview(&self, name: &str, delete_data: bool) -> Result<String, String> {
+        let s = self.st();
+        if !s.services.iter().flat_map(|x| x.instances.iter()).any(|i| i.name == name) {
+            return Err(format!("No installed service is named {name}."));
+        }
+        Ok(if delete_data {
+            format!("{name} is removed and its data is deleted with it. This cannot be undone.")
+        } else {
+            format!("{name} is removed; its data is kept on the cluster, so a new install can pick it up again.")
+        })
+    }
+    fn clusters(&self) -> Result<Vec<PlatformCluster>, String> {
+        Ok(self.st().clusters.clone())
+    }
+    fn deploy_preview(&self, service: &str, cluster: &str) -> Result<String, String> {
+        let s = self.st();
+        let Some(svc) = s.services.iter().find(|x| x.id == service) else { return Err(format!("This platform has no service {service}.")) };
+        let Some(c) = s.clusters.iter().find(|c| c.id == cluster) else { return Err(format!("There is no cluster {cluster}.")) };
+        if let Some(r) = &c.refusal {
+            return Err(r.clone());
+        }
+        Ok(format!("{} is installed on {} in its own namespace with the usual options. Its images are copied to the cluster first, and an admin password is made and kept in your vault.", svc.title, c.name))
+    }
+    fn deploy(&self, service: &str, cluster: &str) -> Result<String, String> {
+        self.deploy_with(service, cluster, &[])
+    }
+    fn connect_existing(&self, address: &str, token: &str, cluster: Option<&str>, namespace: &str) -> Result<String, String> {
+        self.base.gate()?;
+        if token.trim().len() < 20 {
+            return Err("The token does not look like an access token: create one in the service under Settings, Applications.".into());
+        }
+        let mut s = self.st();
+        s.calls.push(format!("connect {address} cluster={} namespace={namespace}", cluster.unwrap_or("none")));
+        s.finished = Some(match s.deploy_fails.clone() {
+            Some(e) => Err(e),
+            None => Ok(PlatformFinished { action: "platform.connect".into(), detail: address.to_string(), words: format!("Connected {address}. IYAKKI installed nothing and removes nothing of it.") }),
+        });
+        Ok(format!("Connecting {address}: checking the address and the token."))
+    }
+    fn deploy_options(&self, service: &str) -> Result<Vec<PlatformOption>, String> {
+        if !self.st().services.iter().any(|x| x.id == service) {
+            return Err(format!("This platform has no service {service}."));
+        }
+        let o = |k: &str, l: &str, h: &str, kind: PlatformOptionKind, d: &str| PlatformOption { key: k.into(), label: l.into(), help: h.into(), kind, default: d.into() };
+        Ok(vec![
+            o("namespace", "Namespace", "where the service lives", PlatformOptionKind::Text, service),
+            o("version", "Version", "a version IYAKKI knows", PlatformOptionKind::Choice(vec!["1.21".into(), "1.22".into()]), "1.22"),
+            o("storage_size", "Storage size", "size of its volume", PlatformOptionKind::Size, "10Gi"),
+            o("mirror", "Mirror images", "copy the images through the in-cluster registry", PlatformOptionKind::Bool, "false"),
+        ])
+    }
+    fn deploy_preview_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
+        let base = self.deploy_preview(service, cluster)?;
+        let schema = self.deploy_options(service)?;
+        for (k, v) in options {
+            let Some(d) = schema.iter().find(|d| &d.key == k) else { return Err(format!("`{k}` is not an option of {service}.")) };
+            let ok = match &d.kind {
+                PlatformOptionKind::Size => v.len() > 2 && v[..v.len() - 2].chars().all(|c| c.is_ascii_digit()) && matches!(&v[v.len() - 2..], "Mi" | "Gi" | "Ti"),
+                PlatformOptionKind::Choice(c) => c.iter().any(|x| x == v),
+                PlatformOptionKind::Bool => matches!(v.as_str(), "true" | "false"),
+                _ => !v.is_empty(),
+            };
+            if !ok {
+                return Err(format!("{}: `{v}` is not a value this option takes.", d.label));
+            }
+        }
+        if options.is_empty() {
+            return Ok(base);
+        }
+        let named: Vec<String> = options.iter().map(|(k, v)| format!("{}: {v}", schema.iter().find(|d| &d.key == k).map(|d| d.label.as_str()).unwrap_or(k))).collect();
+        Ok(format!("{base} Changed from the usual: {}.", named.join(", ")))
+    }
+    fn workspace_names(&self) -> Result<Vec<String>, String> {
+        Ok(self.st().workspaces.clone())
+    }
+    fn connect_workspace_preview(&self, instance: &str, workspace: &str, repo: &str) -> Result<String, String> {
+        let s = self.st();
+        if !s.services.iter().flat_map(|x| x.instances.iter()).any(|i| i.name == instance) {
+            return Err(format!("No installed service is named {instance}."));
+        }
+        if !s.workspaces.iter().any(|w| w == workspace) {
+            return Err(format!("There is no workspace named {workspace}."));
+        }
+        if instance != "gitea-main" {
+            return Err(format!("{instance} is not a git service: a workspace cannot be connected to it."));
+        }
+        let repo = if repo.is_empty() { workspace } else { repo };
+        Ok(format!("A private repository named {repo} is made on {instance} and the workspace {workspace} gets it as its origin. Nothing is pushed yet."))
+    }
+    fn connect_workspace(&self, instance: &str, workspace: &str, repo: &str) -> Result<String, String> {
+        self.base.gate()?;
+        self.connect_workspace_preview(instance, workspace, repo)?;
+        self.st().calls.push(format!("connect_workspace {instance} {workspace} {repo}"));
+        Ok(format!("The workspace {workspace} is connected to {instance}."))
+    }
+    fn deploy_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
+        self.base.gate()?;
+        self.deploy_preview_with(service, cluster, options)?;
+        let mut sorted: Vec<&(String, String)> = options.iter().collect();
+        sorted.sort();
+        let mut s = self.st();
+        let name = s.clusters.iter().find(|c| c.id == cluster).map(|c| c.name.clone()).unwrap_or_default();
+        let mut call = format!("deploy {service} {cluster}");
+        if !sorted.is_empty() {
+            call.push(' ');
+            call.push_str(&sorted.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(","));
+        }
+        s.calls.push(call);
+        s.progress = vec!["Copying the images".into(), "Waiting for the pods".into()];
+        let end = match s.deploy_fails.clone() {
+            Some(e) => Err(e),
+            None => Ok(PlatformFinished { action: "platform.deploy".into(), detail: format!("{service} on {name}"), words: format!("Deployed {service} on {name}; it is ready.") }),
+        };
+        if s.hold {
+            s.held = Some(end);
+        } else {
+            s.finished = Some(end);
+        }
+        Ok(format!("Deploying {service} on {name}: it takes a few minutes and the page says when it is done."))
+    }
+    fn take_progress(&self) -> Vec<String> {
+        std::mem::take(&mut self.st().progress)
+    }
+    fn take_finished(&self) -> Option<Result<PlatformFinished, String>> {
+        self.st().finished.take()
+    }
+    fn remove(&self, name: &str, delete_data: bool) -> Result<String, String> {
+        self.base.gate()?;
+        self.remove_preview(name, delete_data)?;
+        let mut s = self.st();
+        for x in s.services.iter_mut() {
+            x.instances.retain(|i| i.name != name);
+        }
+        s.calls.push(format!("remove {name} {}", if delete_data { "delete-data" } else { "keep-data" }));
+        Ok(if delete_data { format!("Removed {name}; its data was deleted.") } else { format!("Removed {name}; its data is kept.") })
     }
 }

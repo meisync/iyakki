@@ -1540,3 +1540,42 @@ fn the_cloud_agent_card_says_the_text_goes_to_the_private_mirror_as_an_issue_and
     press(&mut h, UiKey::Enter);
     assert!(mem.asked().contains(&format!("assign F-APP-09 {}", iyakki_ui_sdk::board::CLOUD_AGENT_ID)), "{:?}", mem.asked());
 }
+
+// F-SDK-811b: the comment form is kept until its exit has been seen
+fn full_motion_host_on_the_comment_form(mem: &MemBoard) -> Host<BoardApp> {
+    let mut h = host_look(mem, Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() }, 1280, 900);
+    open(&mut h, "F-APP-05");
+    tap(&mut h, "Move to partial");
+    assert!(h.app.asking_comment());
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_comment_form_fades_out_and_is_dropped_when_closed() {
+    let mem = MemBoard::demo();
+    let mut h = full_motion_host_on_the_comment_form(&mem);
+    h.tick(1050);
+    press(&mut h, UiKey::Esc);
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Why is F-APP-05 partial?"), "the form vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Why is F-APP-05 partial?"), "the form stayed after its exit");
+    assert!(!h.app.asking_comment());
+    assert_eq!(mem.status_of("F-APP-05").as_deref(), Some("planned"));
+}
+
+#[test]
+fn a_submitted_comment_form_moves_the_row_at_once_and_fades_out_after() {
+    let mem = MemBoard::demo();
+    let mut h = full_motion_host_on_the_comment_form(&mem);
+    h.tick(1050);
+    typed(&mut h, "the page is drawn");
+    press(&mut h, UiKey::Enter);
+    h.tick(1060);
+    assert_eq!(mem.status_of("F-APP-05").as_deref(), Some("partial"), "the move waited for the fade");
+    assert!(has_text(&h.record(), "Why is F-APP-05 partial?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Why is F-APP-05 partial?"));
+}

@@ -37,6 +37,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 2100 button Behind%20the%20dialog
 rrect 445 239.4 390 241.2 10 0c0e13ff
+outline 445 239.4 390 241.2 10 1 3a3f4eff
 text 457 251.4 20 eaedf4ff bold Approval%20details%20%C2%B7%20files_delete
 clip 457 284.4 366 151.2
 text 457 284.4 14 acb2c2ff regular Delete%2012%20files%20in%20Downloads

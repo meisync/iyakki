@@ -23,6 +23,8 @@ pub mod crashlog;
 mod draw;
 pub mod hostname;
 mod hostport;
+mod secport;
+pub mod security;
 pub mod memory;
 pub mod overview;
 mod page;
@@ -42,9 +44,9 @@ pub const AREA: &str = "system";
 /// The heading of the left list the pages sit under (one of the eight of the old screen).
 pub const GROUP: &str = "System";
 /// The pages of this area, by their deep-link name (`tab:<name>`). `overview` is the start page.
-pub const PAGES: &[&str] = &["overview", "time", "battery", "power", "computer", "startup", "sessionlog", "memory", "radio", "checkups", "hostname"];
+pub const PAGES: &[&str] = &["overview", "time", "battery", "power", "computer", "startup", "sessionlog", "memory", "radio", "checkups", "hostname", "security"];
 /// The title of each page as the old screen named it (the host's list shows it for a page without a panel too).
-pub const TITLES: &[(&str, &str)] = &[("overview", "Overview"), ("time", "Time"), ("battery", "Battery"), ("power", "Power"), ("computer", "This computer"), ("startup", "Startup"), ("sessionlog", "Last session log"), ("memory", "Memory"), ("radio", "Radio"), ("checkups", "Check-ups"), ("hostname", "Host name")];
+pub const TITLES: &[(&str, &str)] = &[("overview", "Overview"), ("time", "Time"), ("battery", "Battery"), ("power", "Power"), ("computer", "This computer"), ("startup", "Startup"), ("sessionlog", "Last session log"), ("memory", "Memory"), ("radio", "Radio"), ("checkups", "Check-ups"), ("hostname", "Host name"), ("security", "Security")];
 /// The words each page is found by in the search: `(page, words)` (the old `Tab::keywords`).
 pub const KEYWORDS: &[(&str, &str)] = &[
     ("overview", overview::KEYWORDS),
@@ -58,11 +60,19 @@ pub const KEYWORDS: &[(&str, &str)] = &[
     ("radio", radio::KEYWORDS),
     ("checkups", checkups::KEYWORDS),
     ("hostname", hostname::KEYWORDS),
+    ("security", security::KEYWORDS),
 ];
+
+/// The Security page (F-PQ-03) over a port: the shell adapter adds it after [`panels_with`]; [`panels`] has it over the fake.
+pub fn security_panel(port: Box<dyn ports::SecurityPort>) -> Box<dyn SettingsPanel> {
+    Box::new(security::SecurityPanel::new(port))
+}
 
 /// The panels of this area over the in-memory fakes.
 pub fn panels() -> Vec<Box<dyn SettingsPanel>> {
-    panels_with(Box::new(ports::MemTime::new(true)), Box::new(ports::MemBattery::new(true)), Box::new(ports::MemPower::new(true)), Box::new(ports::MemComputer::new(true)), Box::new(ports::MemStartup::new(true)), Box::new(ports::MemCrash::new(true)), Box::new(ports::MemMemory::new(true)), Box::new(ports::MemRadio::new(true)), Box::new(ports::MemOverview::new(true)), Box::new(ports::MemCheckups::new()), Box::new(ports::MemHostName::new(true)))
+    let mut v = panels_with(Box::new(ports::MemTime::new(true)), Box::new(ports::MemBattery::new(true)), Box::new(ports::MemPower::new(true)), Box::new(ports::MemComputer::new(true)), Box::new(ports::MemStartup::new(true)), Box::new(ports::MemCrash::new(true)), Box::new(ports::MemMemory::new(true)), Box::new(ports::MemRadio::new(true)), Box::new(ports::MemOverview::new(true)), Box::new(ports::MemCheckups::new()), Box::new(ports::MemHostName::new(true)));
+    v.push(security_panel(Box::new(ports::MemSecurity::new(true))));
+    v
 }
 
 /// The panels of this area over these ports (the shell adapter passes the real ones).
@@ -111,3 +121,5 @@ mod tests;
 mod walk_tests;
 #[cfg(test)]
 mod hostname_tests;
+#[cfg(test)]
+mod security_tests;

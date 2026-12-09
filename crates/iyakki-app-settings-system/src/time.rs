@@ -9,6 +9,7 @@ use iyakki_ui_sdk::assistant::ToolSpec;
 use iyakki_ui_sdk::canvas::{Canvas, TextStyle};
 use iyakki_ui_sdk::cx::UiCx;
 use iyakki_ui_sdk::event::{UiEvent, UiKey};
+use iyakki_ui_sdk::listview::Item;
 use iyakki_ui_sdk::modalform::ModalForm;
 use iyakki_ui_sdk::size::TypeRole;
 use iyakki_ui_sdk::toolargs::Args;
@@ -49,11 +50,13 @@ pub struct TimePanel {
 struct State {
     port: Box<dyn TimePort>,
     status: Option<(bool, String)>,
+    /// How the last "Detect now" ended (one short line), shown under the row until the next one starts.
+    last_detect: Option<String>,
 }
 
 impl TimePanel {
     pub fn new(port: Box<dyn TimePort>) -> TimePanel {
-        TimePanel { shell: Shell::default(), modals: Modals::default(), st: State { port, status: None } }
+        TimePanel { shell: Shell::default(), modals: Modals::default(), st: State { port, status: None, last_detect: None } }
     }
     pub fn status(&self) -> Option<&(bool, String)> {
         self.st.status.as_ref()
@@ -87,6 +90,14 @@ impl State {
     }
 
     fn poll(&mut self) {
+        if let Some(r) = self.port.detect_result() {
+            let (ok, line) = match r {
+                Ok((zone, source)) => (true, format!("Time zone set to {zone} (from {source}).")),
+                Err(e) => (false, e),
+            };
+            self.last_detect = Some(line.clone());
+            self.say(ok, line);
+        }
         if let Some(r) = self.port.sync_result() {
             match r {
                 Ok(m) => self.say(true, m),
@@ -108,12 +119,44 @@ impl State {
         }
     }
 
-    fn detect(&mut self) {
+    fn detect(&mut self) -> Result<String, String> {
+        if self.port.detecting() {
+            return Ok("A lookup is already running.".into());
+        }
         self.port.audit("settings.time.detect", "");
-        match self.port.detect_zone() {
+        self.last_detect = None;
+        self.port.detect_zone().map(|_| "Looking up the time zone...".to_string())
+    }
+
+    fn detect_say(&mut self) {
+        match self.detect() {
             Ok(m) => self.say(true, m),
             Err(e) => self.say(false, e),
         }
+    }
+
+    /// The zones as the list shows them: a heading for each region, then its zones with their offset now; the current one has a check mark.
+    fn zone_items(&self) -> Vec<Item> {
+        let current = self.port.zone_current();
+        let mut items = Vec::new();
+        let mut region = String::new();
+        let mut choices = self.port.zone_choices();
+        choices.sort();
+        for (name, offset) in choices {
+            let r = name.split('/').next().unwrap_or("").to_string();
+            if r != region {
+                items.push(Item::new(&format!("#{r}"), &r).with_heading());
+                region = r;
+            }
+            let detail = if name == current { format!("{offset}  \u{2713}") } else { offset };
+            items.push(Item::new(&name, &name).with_detail(&detail));
+        }
+        items
+    }
+
+    fn open_zones(&self, m: &mut Modals<u8>) {
+        let cur = self.port.zone_current();
+        m.pick_items(0, "Choose zone", self.zone_items(), (!cur.is_empty()).then_some(cur.as_str()));
     }
 
     fn act(&mut self, a: Act, m: &mut Modals<u8>) {
@@ -129,7 +172,7 @@ impl State {
                 self.say(true, if secs { "The clock shows hours and minutes." } else { "The clock shows seconds too." });
             }
             _ if !self.machine() => {}
-            Act::Zone => m.open_form(0, ModalForm::new(A_FORM, "Time zone").text("Zone name (type part of it, for example Berlin)", "", "for example Europe/Berlin")),
+            Act::Zone => self.open_zones(m),
             Act::Machine => {
                 let r = self.port.use_machine_zone();
                 if self.changed(r, "zone=default") {
@@ -141,7 +184,7 @@ impl State {
                 let r = self.port.set_zone_auto(on);
                 if self.changed(r, if on { "zone=auto" } else { "zone=fixed" }) {
                     if on {
-                        self.detect();
+                        self.detect_say();
                     } else {
                         self.say(true, "The time zone stays as it is now; choose another one with Time zone.");
                     }
@@ -151,7 +194,7 @@ impl State {
                 if !self.port.zone_auto() {
                     self.say(false, "Switch on Detect automatically first: it asks an internet service which zone this network's public IP address is in.");
                 } else {
-                    self.detect();
+                    self.detect_say();
                 }
             }
             Act::Ntp => {
@@ -179,20 +222,6 @@ impl State {
         }
         let text = f.value(0).trim().to_string();
         if kind == 0 { self.set_zone_named(&text) } else { self.set_server_named(&text) }
-    }
-
-    /// F-SDK-524: the zones whose name contains the typed part, as `(id, label)` rows for the search list; empty when the text is empty, is a whole zone
-    /// name, or fits no zone (then the form's own answer is used).
-    fn zone_matches(&self, text: &str) -> Vec<(String, String)> {
-        let low = text.to_lowercase();
-        if low.is_empty() {
-            return Vec::new();
-        }
-        let names = self.port.zone_names();
-        if names.iter().any(|n| n.to_lowercase() == low) {
-            return Vec::new();
-        }
-        names.iter().filter(|n| n.to_lowercase().contains(&low)).take(200).map(|n| (n.clone(), n.clone())).collect()
     }
 
     /// The zone by its name or part of it (the form and the tool `time_set` both come here, so a key and a tool cannot drift apart).
@@ -239,10 +268,16 @@ impl State {
             .collect();
         y = rows::draw(sink, c, 0.0, y, w, &Group::new("Date and time", facts));
         let (hour12, seconds) = self.port.clock_face();
+        // while a lookup runs the row says so and does nothing; afterwards it keeps the one line the lookup ended in
+        let detect_row = if self.port.detecting() {
+            SRow::new("Detect now", "Looking up...", Control::Value("Looking up...".into()), 0)
+        } else {
+            SRow::new("Detect now", self.last_detect.as_deref().unwrap_or(""), Control::Chevron, acts.reg(Act::Detect))
+        };
         let zone = vec![
-            SRow::new("Time zone", "Type a name or part of one.", Control::Chevron, acts.reg(Act::Zone)),
+            SRow::new("Choose zone", "Search the list.", Control::Chevron, acts.reg(Act::Zone)),
             SRow::new("Detect automatically", "From the public IP address.", Control::Switch(self.port.zone_auto()), acts.reg(Act::Auto)),
-            SRow::new("Detect now", "", Control::Chevron, acts.reg(Act::Detect)),
+            detect_row,
             SRow::new("Machine's own zone", "Use the zone this computer already has.", Control::Chevron, acts.reg(Act::Machine)),
         ];
         y = rows::draw(sink, c, 0.0, y, w, &Group::new("Time zone", zone));
@@ -292,6 +327,7 @@ impl SettingsPanel for TimePanel {
         vec![
             ToolSpec::new("time_status", "Say the time zone, network time and server. Changes nothing.", r#"{"type":"object","properties":{}}"#, false),
             ToolSpec::new("time_set", "Change the time zone, network time or the time server (administrators).", r#"{"type":"object","properties":{"zone":{"type":"string"},"no_ntp":{"type":"boolean"},"ntp_server":{"type":"string"}}}"#, true),
+            ToolSpec::new("timezone_detect", "Look the time zone up from this network's public IP address (administrators); also switches Detect automatically on. Asks first; it contacts an internet service.", r#"{"type":"object","properties":{}}"#, true),
             ToolSpec::new("clock_face_set", "Change the person's own 12-hour clock and seconds.", r#"{"type":"object","properties":{"hour12":{"type":"boolean"},"seconds":{"type":"boolean"}}}"#, true),
         ]
     }
@@ -333,6 +369,18 @@ impl SettingsPanel for TimePanel {
                 }
                 Ok(said.join(" "))
             }
+            "timezone_detect" => {
+                if !self.st.machine() {
+                    return Err(self.st.status.take().map(|(_, t)| t).unwrap_or_default());
+                }
+                // a zone is only applied while Detect automatically is on, so the tool switches it on (audited like the switch)
+                if !self.st.port.zone_auto() {
+                    let r = self.st.port.set_zone_auto(true);
+                    self.st.changed(r.clone(), "zone=auto");
+                    r?;
+                }
+                self.st.detect()
+            }
             "clock_face_set" => {
                 // each person's own clock face: not a machine change, so no administrator check and no machine audit (as the keys)
                 let a = Args::parse(args_json)?;
@@ -355,19 +403,13 @@ impl SettingsPanel for TimePanel {
         if self.modals.is_open() {
             match self.modals.feed(ev) {
                 Out::Submit(k, f) => {
-                    // F-SDK-524: part of a zone name that fits several zones opens a search list instead of a sentence
-                    if k == 0 && self.st.port.is_admin() {
-                        let rows = self.st.zone_matches(f.value(0).trim());
-                        if !rows.is_empty() {
-                            self.modals.pick(k, "Time zone", &rows);
-                            return Flow::Stay;
-                        }
-                    }
                     match self.st.submit(k, &f) {
                         Ok(m) => self.st.say(true, m),
                         Err(e) => self.modals.reopen(k, f, &e),
                     }
                 }
+                // a region heading is not a zone: the list stays open
+                Out::Picked(_, id) if id.starts_with('#') => self.st.open_zones(&mut self.modals),
                 Out::Picked(_, zone) => match self.st.set_zone_named(&zone) {
                     Ok(m) => self.st.say(true, m),
                     Err(e) => self.st.say(false, e),

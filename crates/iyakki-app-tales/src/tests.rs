@@ -167,10 +167,10 @@ fn a_failed_writing_says_why_and_no_model_or_no_idea_is_said_before_anything_is_
     assert!(calls_with(&mem, "write_start").is_empty() && h.app.message().is_some_and(|m| !m.1), "{:?}", h.app.message());
     // no writing model
     let mem = MemTales::demo();
-    mem.set_ready(Err("No writing model is set up: add one in Settings -> Models."));
+    mem.set_ready(Err("No model yet: pick one in the Model button."));
     let mut h = host(&mem, 800, 900);
     let l = h.record();
-    assert!(has_text(&l, "No writing model is set up"), "{:?}", l.texts());
+    assert!(has_text(&l, "No model yet"), "{:?}", l.texts());
     type_text(&mut h, IDEA);
     ctrl(&mut h, UiKey::Enter);
     assert!(calls_with(&mem, "write_start").is_empty() && !h.app.is_writing());
@@ -498,7 +498,7 @@ fn every_control_is_named_inside_the_pane_and_big_enough_at_every_size_and_text_
                 for name in ["write", "library", "writing", "written", "reading", "paused", "saved", "consent", "delete", "languages", "long-idea", "no-model", "empty-library"] {
                     let mem = if name == "consent" { MemTales::needs_consent() } else if name == "empty-library" { MemTales::empty_library() } else { MemTales::demo() };
                     if name == "no-model" {
-                        mem.set_ready(Err("No writing model is set up: add one in Settings -> Models."));
+                        mem.set_ready(Err("No model yet: pick one in the Model button."));
                     }
                     let mut h = host(&mem, w, hh);
                     h.touch = touch;
@@ -1371,5 +1371,92 @@ fn the_reading_frames_with_the_chips_and_the_level_bars_match_their_golden_files
     for (size, w, hh) in SIZES {
         let (_mem, mut h) = reading_with_chips(w, hh, 1.0, false);
         golden(&dir, "reading-chips", size, &h.record().to_text());
+    }
+}
+
+// ---- F-SDK-3111: the sentence lit inside the text while it is read
+
+/// The rectangles that light the sentence being read: a rounded rectangle in the accent with the app's own light alpha (`LIT_ALPHA`).
+fn lit_rects(l: &DisplayList) -> Vec<iyakki_ui_sdk::geom::Rect> {
+    l.ops.iter().filter_map(|o| if let Op::RoundRect(r, _, c) = o { (c[3] == LIT_ALPHA).then_some(*r) } else { None }).collect()
+}
+
+/// The last text line holding `part`: the story page, under the line that says the sentence being read.
+fn text_line_y(l: &DisplayList, part: &str) -> Option<(f32, f32, f32)> {
+    l.ops.iter().filter_map(|o| if let Op::Text { x, y, size, text, .. } = o { text.contains(part).then_some((*x, *y, *size)) } else { None }).last()
+}
+
+#[test]
+fn the_sentence_being_read_is_lit_inside_the_text_behind_its_own_words_and_nowhere_else() {
+    let mem = MemTales::demo();
+    let mut h = written(&mem, 1280, 900);
+    assert!(lit_rects(&h.record()).is_empty(), "nothing is lit before a story is read");
+    tap(&mut h, "Read");
+    h.event(&UiEvent::Tick);
+    // the first piece is the title: it is lit behind the title
+    let l = h.record();
+    let lit = lit_rects(&l);
+    let (_, ty, ts) = text_line_y(&l, "The Moon Boat").unwrap();
+    assert!(lit.iter().any(|r| r.y <= ty + ts && r.bottom() >= ty), "the title is lit: {lit:?} at {ty}");
+    // the next piece is the first sentence of the first paragraph: lit on its line, from the start of the line
+    mem.step();
+    h.event(&UiEvent::Tick);
+    let l = h.record();
+    let (px, py, ps) = text_line_y(&l, "A boy found a boat made of moonlight.").unwrap();
+    let first = lit_rects(&l);
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert!(first[0].y <= py + ps && first[0].bottom() >= py, "{:?} on the line at {py}", first[0]);
+    assert!((first[0].x - px).abs() < 12.0, "lit from the start of the line: {:?} / {px}", first[0]);
+    // the following sentence is on the same line: lit further along, not the whole line
+    mem.step();
+    h.event(&UiEvent::Tick);
+    let second = lit_rects(&h.record());
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert!(second[0].x > first[0].right() - 12.0, "the second sentence starts where the first ends: {:?} then {:?}", first[0], second[0]);
+    // a paused reading keeps its place lit; a stopped one lights nothing
+    tap(&mut h, "Pause");
+    assert_eq!(lit_rects(&h.record()).len(), 1);
+    tap(&mut h, "Resume");
+    tap(&mut h, "Stop reading");
+    assert!(lit_rects(&h.record()).is_empty());
+}
+
+#[test]
+fn the_lit_sentence_stays_inside_the_pane_and_the_page_follows_it_at_three_sizes_and_text_1x_and_3x() {
+    for (_, w, hh) in SIZES {
+        for scale in [1.0f32, 3.0] {
+            let mem = MemTales::demo();
+            let mut h = written(&mem, w, hh);
+            h.text_scale = scale;
+            tap(&mut h, "Read");
+            for n in 0..5 {
+                h.event(&UiEvent::Tick);
+                let _ = h.record();
+                h.event(&UiEvent::Tick);
+                let l = h.record();
+                let lit = lit_rects(&l);
+                assert!(!lit.is_empty(), "sentence {n} is lit at {w}x{hh}, text x{scale}");
+                for r in &lit {
+                    assert!(r.x >= -0.5 && r.right() <= w as f32 + 0.5, "{r:?} leaves the pane sideways at {w}x{hh}, text x{scale}");
+                    assert!(r.y >= -0.5 && r.bottom() <= hh as f32 + 0.5, "sentence {n}: {r:?} is not on the screen at {w}x{hh}, text x{scale} (the page must follow it)");
+                }
+                mem.step();
+            }
+        }
+    }
+}
+
+#[test]
+fn the_reading_frames_with_the_lit_sentence_match_their_golden_files() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    for (size, w, hh) in SIZES {
+        let mem = MemTales::demo();
+        let mut h = written(&mem, w, hh);
+        tap(&mut h, "Read");
+        mem.step();
+        h.event(&UiEvent::Tick);
+        let _ = h.record();
+        h.event(&UiEvent::Tick);
+        golden(&dir, "reading-lit", size, &h.record().to_text());
     }
 }

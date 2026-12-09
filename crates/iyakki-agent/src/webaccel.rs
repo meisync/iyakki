@@ -44,6 +44,12 @@ pub fn plan_for(data: &Path, root: &Path, user: &str, host: &str, software_mode:
     acc::plan(&machine_from(root, software_mode), &pol.verdict(user, host))
 }
 
+/// F-BROX-24: one line a part for Settings, from the machine's facts alone (the person's and the site's switches are their own lines):
+/// `name: on` or `name: off, why`.
+pub fn part_lines(root: &Path, software_mode: bool) -> Vec<String> {
+    acc::plan(&machine_from(root, software_mode), &acc::Verdict { allowed: true, why: String::new() }).lines()
+}
+
 /// The user a profile folder (`<data>/web-profile/<user>`) belongs to.
 pub fn user_of_profile(profile: &Path) -> String {
     profile.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()

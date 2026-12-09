@@ -71,6 +71,37 @@ impl BrowserHost for Shared {
         let p = self.switch_path(user).ok_or("that person name is not allowed")?;
         iyakki_schema::write_atomic(&p, serde_json::json!({ "enabled": on }).to_string().as_bytes(), 0o600)
     }
+    /// F-SDK-9997a: the person said yes to the card of a file: the core fetches it again through the same judged transport (known-bad list and the
+    /// account policy at every redirect), refuses a part file or one over the limit in words, and saves it into the person's own `Downloads`
+    /// folder under one plain name, never over an older file, with no execute bit. The view never holds the bytes.
+    fn save_download(&self, user: &str, _app: &str, url: &str) -> Result<String, String> {
+        use iyakki_web::fetch::{fetch_following, Request};
+        if !name_ok(user) {
+            return Err("that is not a person's name".into());
+        }
+        let u = iyakki_web::url::Url::parse(url).map_err(|e| format!("that address cannot be used: {e}"))?;
+        let allow = |h: &str| self.known_bad(h).is_none() && self.allows_host(user, h);
+        if !allow(&u.host) {
+            return Err(format!("your account may not open files from {}", u.host));
+        }
+        let fetch = self.fetch(user);
+        let (_, r) = fetch_following(&*fetch, Request::get(&u), &allow, None)?;
+        if r.status != 200 {
+            return Err(format!("the site answered {} instead of the file", r.status));
+        }
+        let size = r.content_length.map_or(r.body.len() as u64, |l| l.max(r.body.len() as u64));
+        let mb = |n: u64| format!("{:.1} MB", n as f64 / (1u64 << 20) as f64);
+        if size > iyakki_core_browser::MAX_DOWNLOAD as u64 {
+            return Err(format!("the file is {}, too big to save here (the limit is {})", mb(size), mb(iyakki_core_browser::MAX_DOWNLOAD as u64)));
+        }
+        if r.body.len() as u64 != size {
+            return Err("only part of the file arrived, so nothing was saved".into());
+        }
+        let folder = iyakki_approot::default_folder_of(iyakki_approot::StandardUse::BrowserDownload);
+        let dir = crate::scope::home_root_for_writes(user, &self.dir).join(folder);
+        let name = iyakki_core_browser::save_into_folder(&dir, &iyakki_core_browser::file_name_of(&u), &r.body)?;
+        Ok(format!("Saved to {folder}/{name}"))
+    }
     fn audit(&self, user: &str, app: &str, event: &str, detail: &str) {
         let line = format!("{app}: {detail}");
         match lk(&self.audit).clone() {
@@ -106,6 +137,14 @@ pub fn for_dir(dir: &Path) -> Arc<Embedded> {
             Arc::new(Embedded { sessions: LocalBrowserSessions::new(shared.clone()), shared })
         })
         .clone()
+}
+
+/// The embedded browser of a data folder with a chosen transport (tests: a fake web).
+#[cfg(test)]
+pub(crate) fn with_fetch(dir: &Path, fetch: Arc<dyn Fetch>) -> Arc<Embedded> {
+    let shared = Arc::new(Shared { dir: dir.to_path_buf(), fetch: OnceLock::new(), audit: Mutex::new(None), policy: Mutex::new(None) });
+    let _ = shared.fetch.set(fetch);
+    Arc::new(Embedded { sessions: LocalBrowserSessions::new(shared.clone()), shared })
 }
 
 /// The device's embedded browser as a shared handle (`Arc<dyn BrowserSessions>`), for the web service's tile host: every call goes to the same
@@ -148,5 +187,87 @@ impl iyakki_core_api::BrowserSessions for SharedSessions {
     }
     fn answer_prompt(&self, user: &str, app: &str, id: iyakki_core_api::browsersession::SessionId, prompt: u64, allow: bool) -> iyakki_core_api::browsersession::BrowserResult<()> {
         self.0.sessions().answer_prompt(user, app, id, prompt, allow)
+    }
+    fn waiting_prompts(&self, user: &str) -> Vec<iyakki_core_api::browsersession::WaitingPrompt> {
+        self.0.sessions().waiting_prompts(user)
+    }
+}
+
+#[cfg(test)]
+mod download_tests {
+    use super::*;
+    use iyakki_web::fetch::Response;
+    use iyakki_web::url::Url;
+
+    struct Web {
+        status: u16,
+        body: Vec<u8>,
+        announced: Option<u64>,
+        asked: Mutex<Vec<String>>,
+    }
+    impl Fetch for Web {
+        fn get(&self, url: &Url) -> Result<Response, String> {
+            lk(&self.asked).push(url.host.clone());
+            if url.host == "down.example" {
+                return Err("the connection failed".into());
+            }
+            Ok(Response { status: self.status, body: self.body.clone(), content_length: self.announced, content_type: "application/zip".into(), ..Response::default() })
+        }
+    }
+
+    fn setup(tag: &str, web: Web) -> (Arc<Embedded>, Arc<Web>, PathBuf) {
+        let dir = crate::testdir::outside_project("embdl", tag);
+        let web = Arc::new(web);
+        (with_fetch(&dir, web.clone()), web, dir)
+    }
+    fn ok_web(body: &[u8]) -> Web {
+        Web { status: 200, body: body.to_vec(), announced: None, asked: Mutex::new(Vec::new()) }
+    }
+    fn downloads(dir: &Path, user: &str) -> PathBuf {
+        crate::scope::home_root_for_writes(user, dir).join("Downloads")
+    }
+
+    #[test]
+    fn a_download_the_person_allowed_is_fetched_by_the_core_and_saved_into_their_own_downloads() {
+        let (e, web, dir) = setup("ok", ok_web(b"PK\x03\x04data"));
+        let said = e.shared.save_download("alice", "demo", "https://files.example/a/f.zip?x=1").unwrap();
+        assert!(said.contains("Downloads") && said.contains("f.zip"), "{said}");
+        assert_eq!(std::fs::read(downloads(&dir, "alice").join("f.zip")).unwrap(), b"PK\x03\x04data");
+        assert_eq!(lk(&web.asked).as_slice(), ["files.example"]);
+        // the same name again never covers the first file
+        e.shared.save_download("alice", "demo", "https://files.example/a/f.zip").unwrap();
+        assert!(downloads(&dir, "alice").join("f (1).zip").exists());
+        assert!(!downloads(&dir, "bob").exists(), "another person's folder is not touched");
+    }
+
+    #[test]
+    fn a_host_the_account_may_not_reach_and_a_wrong_person_name_save_nothing_and_say_why() {
+        let (e, web, dir) = setup("deny", ok_web(b"x"));
+        e.set_policy(Arc::new(|_, h| h != "blocked.example"));
+        let err = e.shared.save_download("alice", "demo", "https://blocked.example/f.zip").unwrap_err();
+        assert!(err.contains("blocked.example"), "{err}");
+        assert!(e.shared.save_download("../x", "demo", "https://files.example/f.zip").is_err());
+        assert!(e.shared.save_download("alice", "demo", "not an address").is_err());
+        assert!(lk(&web.asked).is_empty(), "nothing was fetched");
+        assert!(!downloads(&dir, "alice").exists());
+    }
+
+    #[test]
+    fn a_failed_fetch_a_bad_status_a_part_file_and_a_too_big_file_each_say_so_and_leave_no_file() {
+        let (e, _, dir) = setup("fail", ok_web(b"x"));
+        let err = e.shared.save_download("alice", "demo", "https://down.example/f.zip").unwrap_err();
+        assert!(err.contains("connection failed"), "{err}");
+        let (e2, _, dir2) = setup("404", Web { status: 404, ..ok_web(b"gone") });
+        let err = e2.shared.save_download("alice", "demo", "https://files.example/f.zip").unwrap_err();
+        assert!(err.contains("404"), "{err}");
+        let (e3, _, dir3) = setup("part", Web { announced: Some(5_000_000), ..ok_web(b"start") });
+        let err = e3.shared.save_download("alice", "demo", "https://files.example/f.zip").unwrap_err();
+        assert!(err.contains("only part"), "{err}");
+        let (e4, _, dir4) = setup("big", Web { announced: Some(iyakki_core_browser::MAX_DOWNLOAD as u64 + 1), ..ok_web(b"start") });
+        let err = e4.shared.save_download("alice", "demo", "https://files.example/f.zip").unwrap_err();
+        assert!(err.contains("MB") && err.contains("too big"), "{err}");
+        for d in [dir, dir2, dir3, dir4] {
+            assert!(!downloads(&d, "alice").join("f.zip").exists());
+        }
     }
 }

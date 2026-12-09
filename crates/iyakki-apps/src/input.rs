@@ -1772,6 +1772,8 @@ mod tests {
         assert_eq!(down(&mut st, 11), vec![Event::Layout(LayoutKey::Picker)], "Ctrl+Alt+0");
         assert_eq!(down(&mut st, 15), vec![Event::Layout(LayoutKey::Cycle { back: false })]);
         assert_eq!(down(&mut st, 50), vec![Event::Layout(LayoutKey::NextDisplay)]);
+        assert_eq!(down(&mut st, 31), vec![Event::Layout(LayoutKey::Machines)], "Ctrl+Alt+S (F-FLEET-33)");
+        assert_eq!(down(&mut st, 102), vec![Event::Layout(LayoutKey::MachinesBack)], "Ctrl+Alt+Home (F-FLEET-21, KI-5995): the shell has no Alt with Home, so it is a chord of its own");
         down(&mut st, 42);
         assert_eq!(down(&mut st, 105), vec![Event::Layout(LayoutKey::Nudge(Side::Left))]);
         assert_eq!(down(&mut st, 15), vec![Event::Layout(LayoutKey::Cycle { back: true })]);

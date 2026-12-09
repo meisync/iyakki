@@ -206,7 +206,9 @@ impl ChatDeskPort for CoreChatDeskPort {
             .into_iter()
             .map(|r| {
                 let (folder, tags) = labels.remove(&r.id).unwrap_or_default();
-                RunRow { id: r.id, status: r.status, prompt: r.prompt.chars().take(PROMPT_CHARS).collect(), started: r.started, calls: r.tool_calls, folder, tags }
+                // D-CHAT-PICK-1: where the chat was started (the run store resolves the older records: a task's run or a workspace chat is the AI IDE's)
+                let origin = r.origin.clone().unwrap_or_else(|| "chat".into());
+                RunRow { id: r.id, status: r.status, prompt: r.prompt.chars().take(PROMPT_CHARS).collect(), started: r.started, calls: r.tool_calls, folder, tags, origin }
             })
             .collect())
     }
@@ -666,6 +668,7 @@ mod tests {
             task_id: None,
             row: None,
             agent: None,
+            origin: None,
         };
         cx.runs().save(&log).unwrap();
         let rows = CoreChatDeskPort::new(&cx).runs().unwrap();
@@ -680,6 +683,37 @@ mod tests {
         assert!(cx.audit.recent(50).iter().any(|l| l.contains("chat.labels") && l.contains("folder=Work")));
         assert!(p.set_labels("0123456789ab", "../etc", &[]).is_err(), "the store checks the words");
         assert!(p.set_labels("ffffffffffff", "Work", &[]).unwrap_err().sentence().contains("no conversation"));
+    }
+
+    /// D-CHAT-PICK-1: where a chat was started comes with the list. A record that says `chat` or `ide:<workspace>` is listed as it says; an older record
+    /// (no origin) is the AI IDE's when it is a task's run or belongs to a workspace chat session, else a chat started here. Nothing is rewritten.
+    #[test]
+    fn an_earlier_conversation_carries_where_it_was_started_and_older_records_are_sorted_by_what_they_hold() {
+        let (cx, _) = fake_cx("chat-sdk-origin");
+        let mk = |id: &str, origin: Option<&str>, session: Option<&str>, task: Option<&str>| iyakki_shared::runs::RunLog {
+            id: id.into(),
+            user: "root".into(),
+            started: 1_000,
+            prompt: format!("prompt {id}"),
+            status: "completed".into(),
+            events: vec![],
+            session: session.map(str::to_string),
+            task_id: task.map(str::to_string),
+            row: None,
+            agent: None,
+            origin: origin.map(str::to_string),
+        };
+        for l in [mk("aaaaaaaaaaaa", Some("chat"), None, None), mk("bbbbbbbbbbbb", Some("ide:shop"), None, None), mk("cccccccccccc", None, None, None), mk("dddddddddddd", None, Some("shop"), None), mk("eeeeeeeeeeee", None, None, Some("t1"))] {
+            cx.runs().save(&l).unwrap();
+        }
+        let rows = CoreChatDeskPort::new(&cx).runs().unwrap();
+        let of = |id: &str| rows.iter().find(|r| r.id == id).map(|r| (r.origin.clone(), r.is_ide())).unwrap();
+        assert_eq!(of("aaaaaaaaaaaa"), ("chat".to_string(), false));
+        assert_eq!(of("bbbbbbbbbbbb"), ("ide:shop".to_string(), true));
+        assert_eq!(of("cccccccccccc"), ("chat".to_string(), false), "an old record with nothing that marks the AI IDE stays a chat started here");
+        assert_eq!(of("dddddddddddd"), ("ide:shop".to_string(), true), "a workspace chat's session marks it");
+        assert!(of("eeeeeeeeeeee").1, "a task's run is the AI IDE's");
+        assert_eq!(rows.len(), 5, "no chat is lost");
     }
 
     /// F-SDK-3505 (written with the closure): the detached prepare closure does what `prepare` does (the files and the limit reach the conversation) and
@@ -849,6 +883,31 @@ mod tests {
         core.assistant_fake().set_approval_left(Some(300));
         assert_eq!(conv.approval_left(&call), Some(300));
         assert_eq!(conv.approval_left("other"), None);
+    }
+
+    // F-SDK-624d (written before the call): the conversation asks the core for the picture of an address; what the core says is mapped, never fetched here.
+    #[test]
+    fn the_conversation_asks_the_core_for_the_picture_of_an_address_and_maps_the_answer() {
+        use iyakki_core_api::assistant::AnswerPicture as A;
+        use iyakki_ui_sdk::assistant::PictureAnswer as P;
+        let (cx, core) = fake_cx("chat-sdk-picture");
+        let mut p = CoreChatDeskPort::new(&cx);
+        let mut conv = p.assistant("c");
+        let u = "https://example.org/a.png";
+        assert_eq!(conv.picture(u), P::NotOffered, "no session yet, nothing is asked");
+        open_with_tools(&mut conv);
+        assert_eq!(conv.picture(u), P::NotOffered, "a core that fetches no pictures says so");
+        core.assistant_fake().set_picture(u, A::Pending);
+        assert_eq!(conv.picture(u), P::Pending);
+        core.assistant_fake().set_picture(u, A::Failed("Pictures of answers are not fetched until you allow it.".into()));
+        assert!(matches!(conv.picture(u), P::Failed(w) if w.contains("until you allow it")));
+        core.assistant_fake().set_picture(u, A::Ready { width: 2, height: 1, rgba: vec![9; 8] });
+        match conv.picture(u) {
+            P::Ready(img) => assert_eq!((img.width, img.height, img.format, img.data.len()), (2, 1, iyakki_ui_sdk::canvas::ImageFormat::Rgba, 8)),
+            other => panic!("{other:?}"),
+        }
+        core.assistant_fake().set_picture(u, A::Ready { width: 2, height: 1, rgba: vec![9; 3] });
+        assert!(matches!(conv.picture(u), P::Failed(w) if w.contains("do not fit")), "bytes that do not fit the size are refused in words");
     }
 }
 

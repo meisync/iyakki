@@ -48,6 +48,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 140 button Behind%20the%20dialog
 rrect 445 291 390 138 10 0c0e13ff
+outline 445 291 390 138 10 1 3a3f4eff
 text 457 303 20 eaedf4ff bold Choose%20a%20voice
 clip 457 336 366 48
 rrect 457 336 366 24 6 2e3446ff

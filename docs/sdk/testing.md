@@ -12,6 +12,7 @@ An SDK app is tested without a screen, a device or a network. The test loop for 
 | `host.touch = true`, `host.text_scale = 3.0` | the touch size rule and the largest text | `host.rs` |
 | fake ports | `MemStorage`, `MemFiles`, `MemTerminal`, `MemMedia`, `MemBrowser`, `SharedAssistant` + `Turn::say/call` | the SDK modules |
 | golden files | the first frame at three sizes, compared on every run | `tests/golden.rs` of a generated app |
+| step files | a JSON list of steps (tap, key, expect-text, screenshot, golden) run through the `Host`, no Rust per check | `iyakki_ui_sdk::testkit`, `tests/steps/*.json` of a generated app |
 | lints | `lint::style_literals`, the source scan, the manifest guard | in the generated tests |
 | FakeCore | the core's own fakes for every facet (`FakeCore::file_tree_fake()`, `terminal_fake()`, `assistant_fake()`, `media_fake()`) for tests of the shell adapters | `crates/iyakki-core-fake` |
 
@@ -51,6 +52,47 @@ The shell-side adapter that turns an SDK port into the core's call is tested aga
 ## The loop (build and test only what changed)
 
 See `docs/development/FAST-LOOP.md`. For one app: `cargo test -p iyakki-app-NAME` is a few seconds when the cache is warm; `dist/scripts/test-affected.py --quick --run` runs only the crates you changed. The SDK's own tests: `cargo test -p iyakki-ui-sdk`.
+
+## Step files
+
+A check without Rust: a JSON step file drives the app through the same `Host` and prints a short numbered PASS/FAIL list (`iyakki_ui_sdk::testkit`). An app made with `iyakki new-app` has `tests/steps.rs`, which runs every `tests/steps/*.json`; add a file, run `cargo test`. The example below is run by `crates/iyakki-ui-sdk/tests/testkit.rs` against the list recipe (rows Alpha, Beta, Gamma), so it cannot go stale.
+
+```json
+{
+  "name": "list: pick a row, walk with the keys, resize",
+  "steps": [
+    {"expect-control": "Alpha"},
+    {"tap": "Beta"},
+    {"expect-text": "Beta"},
+    {"key": "down"},
+    {"resize": [800, 480]},
+    {"text-scale": 2},
+    {"wait": 100},
+    {"expect-no-text": "Delta"},
+    {"screenshot": "out/wide.png"},
+    {"dump-tree": "out/wide.json"},
+    {"golden": "list-wide"}
+  ]
+}
+```
+
+| Step | Argument | What it does |
+|---|---|---|
+| `tap` | control name | a real tap (down, up) on the centre of the named control |
+| `type` | text | text for the focused field |
+| `key` | `enter`, `esc`, `tab`, `up`, `down`, `f5`, `a`, `ctrl+c` | one key |
+| `wait` | milliseconds | moves the clock on with heartbeats |
+| `resize` | `[w, h]` | the pane size |
+| `text-scale` | 0.5 to 4 | the person's text size |
+| `touch` | true or false | the touch size rule |
+| `expect-text` / `expect-no-text` | text | some drawn text contains it / none does |
+| `expect-control` | control name | a named control is on the screen |
+| `expect-region` | `[name, x, y, w, h]` | the named control lies inside that rectangle (headless run only) |
+| `screenshot` | `file.png` | the frame drawn by the reference renderer |
+| `dump-tree` | `file.json` | size, focus, drawn texts, every named control with role and rectangle |
+| `golden` | name | compare that dump with `golden/NAME.json`; a missing one is written; `IYAKKI_GOLDEN_WRITE=1` updates a changed one |
+
+A run prints `N. PASS step` or `N. FAIL step` with a `why:` line (the controls that are on the screen when one is missing), then `PASS: n steps` or `FAIL: k of n steps failed`; every step runs even after a failure, and a test fails when any did. In a test: `assert_steps(&mut host, json, &mut out)` or `run_steps`, which returns the `Report`; `MemOut` keeps the files in memory, and a folder writer is a few lines that implement `StepOut` in the test itself (the SDK has no disk access; the sample app's `tests/steps.rs` and the template of `iyakki new-app` carry one). The same file against a paired device: `iyakki dev steps FILE.json [-o DIR]` (scopes debug and input) runs `tap`, `type`, `key`, `wait`, `expect-text`, `expect-no-text`, `expect-control`, `screenshot` and `dump-tree` through the device's own state, click, input and screenshot calls (the device hides text in secret fields, chat, terminal, browser and editors, so `expect-text` there fails and says so); `resize`, `text-scale`, `touch`, `golden` and `expect-region` belong to the headless run and fail by name on a device. The run against the QEMU emulator waits for `iyakki sdk emulator` (F-SDK-9999n, not built).
 
 ## Docs are tests too
 

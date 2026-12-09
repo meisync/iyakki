@@ -173,3 +173,36 @@ fn the_state_the_library_gets_names_the_controller_and_its_two_lines() {
     assert!(s.controller.is_none() && s.headline.is_none() && s.detail.is_none());
     assert_eq!(s.adapters, 0);
 }
+
+#[test]
+fn the_adapter_passes_on_what_the_device_control_says_when_it_did_not_answer() {
+    struct Silent;
+    impl iyakki_core_api::device_types::devctl::Control for Silent {
+        fn set_link(&self, _: &str, _: bool) -> Result<(), String> {
+            Ok(())
+        }
+        fn ipv4(&self) -> Vec<(String, String)> {
+            vec![]
+        }
+        fn volume(&self, _: u32) -> Option<iyakki_core_api::device_types::devctl::Volume> {
+            None
+        }
+        fn change_volume(&self, _: u32, _: Option<i32>) -> Result<iyakki_core_api::device_types::devctl::Volume, String> {
+            Err("none".into())
+        }
+        fn set_volume(&self, _: u32, _: u32) -> Result<iyakki_core_api::device_types::devctl::Volume, String> {
+            Err("none".into())
+        }
+        fn dhcp(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn bt_unserved(&self) -> Option<String> {
+            Some("the device control".into())
+        }
+    }
+    let roots = iyakki_core_api::device_types::devctl::Roots { sys: "/nonexistent".into(), proc_: "/nonexistent".into() };
+    let a = BtAdapter::new(Arc::new(Silent), roots);
+    assert_eq!(a.unserved().as_deref(), Some("the device control"));
+    let (b, _hw) = adapter();
+    assert_eq!(b.unserved(), None, "a control that answers has nothing to say");
+}

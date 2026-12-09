@@ -13,6 +13,10 @@ sha2 = "0.10"
 zeroize = "1"
 miniz_oxide = "0.8"
 tiny-skia = "0.11"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "ring", "std", "tls12"] }
+iyakki-tlsprov.workspace = true
 # device sign-in (sigscheme.rs): Ed25519 signing and verification; the bytes come from iyakki-sec, so no random-number feature
 ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
+
+[dev-dependencies]
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }

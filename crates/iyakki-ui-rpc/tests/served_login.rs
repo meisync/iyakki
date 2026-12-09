@@ -412,3 +412,46 @@ fn a_restarted_program_is_put_back_only_as_the_person_the_core_holds_a_resume_ti
     let mut c = raw_signed_in(&m, "ann");
     assert!(raw_call(&mut c, "ServicesHandle", "scope_check_read", json!([{}, "ann", "/x"])).is_ok());
 }
+
+// ------------------------------------------------------------------------------- a sign-in without a password (KI-5930)
+
+/// A browser window opened by a device key carries no password, and the program's shell still asks `on_login` with an empty one. That is no password
+/// attempt: it is refused in words and never counted, or three key sign-ins would throttle the person's real password sign-in.
+#[test]
+fn an_on_login_with_no_password_is_refused_in_words_and_is_never_counted_as_a_failed_attempt() {
+    let m = machine("no-password");
+    let r = rpc(&m);
+    for _ in 0..4 {
+        let e = call(&r, "ServicesHandle", "on_login", json!(["gus", "", false])).unwrap_err();
+        assert!(e.contains("no password"), "{e}");
+    }
+    // the right password works at once: no throttle was started by the empty ones
+    assert!(call(&r, "ServicesHandle", "on_login", json!(["gus", "pw-gus-1234", true])).is_ok(), "an empty password was counted as a failure");
+    assert!(call(&r, "ServicesHandle", "scope_check_read", json!([{}, "gus", "/x"])).is_ok());
+}
+
+/// Lockout stays as it was: wrong passwords are counted and the third one starts the wait, even for the right password after it.
+#[test]
+fn wrong_passwords_are_still_counted_and_throttle_the_sign_in() {
+    let m = machine("still-counted");
+    let r = rpc(&m);
+    for _ in 0..3 {
+        assert!(call(&r, "ServicesHandle", "on_login", json!(["gus", "not-the-password", false])).is_err());
+    }
+    let e = call(&r, "ServicesHandle", "on_login", json!(["gus", "pw-gus-1234", true])).unwrap_err();
+    assert!(e.contains("could not sign"), "{e}");
+}
+
+/// A sign-in that worked and then the vault call on the same connection add no failed attempt: two good sign-ins in a row, a wrong one, then a good one.
+#[test]
+fn a_good_sign_in_followed_by_the_vault_call_adds_no_failed_attempt() {
+    let m = machine("good-then-vault");
+    let r = rpc(&m);
+    let acc = accounts(&r);
+    assert!(acc.authenticate("gus", "pw-gus-1234").is_ok());
+    for _ in 0..5 {
+        assert!(call(&r, "ServicesHandle", "on_login", json!(["gus", "pw-gus-1234", true])).is_ok());
+    }
+    let other = rpc(&m);
+    assert!(call(&other, "ServicesHandle", "on_login", json!(["gus", "pw-gus-1234", true])).is_ok(), "a failure was counted on the way");
+}

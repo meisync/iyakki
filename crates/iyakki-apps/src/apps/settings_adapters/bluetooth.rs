@@ -150,6 +150,7 @@ pub(crate) fn state_in(st: btstate::BtState) -> lib::BtState {
         needs_firmware: st.needs_firmware,
         headline,
         detail,
+        recovery: st.recovery.clone(),
     }
 }
 
@@ -160,6 +161,10 @@ impl BtPort for BtAdapter {
         if let Some(l) = &self.log {
             l(line);
         }
+    }
+
+    fn unserved(&self) -> Option<String> {
+        self.ctl.bt_unserved()
     }
 
     fn state(&self) -> lib::BtState {

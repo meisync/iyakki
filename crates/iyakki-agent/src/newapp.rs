@@ -223,6 +223,7 @@ An IYAKKI app written against the UI SDK (`iyakki-ui-sdk`). It depends on that c
 |---|---|
 | Run the tests (the first run writes the golden files in `tests/golden`: read and commit them) | `cargo test` |
 | Change the look on purpose, then accept the new golden files | delete `tests/golden` and run `cargo test`, or `IYAKKI_GOLDEN_WRITE=1 cargo test` |
+| Check it with a JSON step file, no Rust (tap, key, expect-text, screenshot, golden) | edit `tests/steps/starter.json`, `cargo test` (docs/sdk/testing.md, Step files) |
 | See it in a browser tab | `cargo run --example preview`, then open the address it prints |
 | Build it as a WASM tile (only if made with `--tile`) | `cargo build --release --lib --target wasm32-unknown-unknown` |
 
@@ -373,6 +374,85 @@ fn the_source_keeps_the_sdk_rules() {
 }
 "#;
 
+/// `tests/steps.rs`: runs every step file of `tests/steps/*.json` through the SDK's step runner (F-SDK-9999k), so a check is a JSON file, not Rust.
+const STEPS: &str = r#"//! Runs every step file in tests/steps/*.json against {{TITLE}} through the SDK step runner (`iyakki_ui_sdk::testkit`). A step file is JSON:
+//! `{"steps": [{"tap": "More"}, {"expect-text": "Pressed 1 times"}]}`; the steps are tap, type, key, wait, resize, text-scale, touch, expect-text,
+//! expect-no-text, expect-control, screenshot, dump-tree and golden (docs/sdk/testing.md, section Step files). Add a file, run `cargo test`.
+//! Screenshots and dumps land in tests/steps/out, goldens in tests/steps/golden (commit those; `IYAKKI_GOLDEN_WRITE=1 cargo test` updates them).
+
+use std::path::Path;
+
+use {{MODULE}}::{{{TYPE}}, ID};
+use iyakki_ui_sdk::desktop::{Arrangement, MemDock, MemWallpaper};
+use iyakki_ui_sdk::host::Host;
+use iyakki_ui_sdk::look::Look;
+use iyakki_ui_sdk::testkit::{run_steps, StepOut};
+
+#[test]
+fn every_step_file_passes() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/steps");
+    let mut files: Vec<_> = std::fs::read_dir(&dir).expect("tests/steps").filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    files.sort();
+    assert!(!files.is_empty(), "tests/steps has no step file");
+    let mut bad = String::new();
+    for f in &files {
+        let mut h = Host::new({{TYPE}}::new(), Look::default(), Arrangement::single(360, 740), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+        let r = run_steps(&mut h, &std::fs::read_to_string(f).unwrap(), &mut DirOut::new(&dir));
+        if !r.passed() {
+            bad.push_str(&format!("{}\n{}", f.display(), r.render()));
+        }
+    }
+    assert!(bad.is_empty(), "\n{bad}");
+}
+
+/// Files in a folder: the part of a test that is allowed to touch the disk (the SDK itself has no machine access).
+struct DirOut {
+    root: std::path::PathBuf,
+}
+
+impl DirOut {
+    fn new(root: &std::path::Path) -> DirOut {
+        DirOut { root: root.to_path_buf() }
+    }
+}
+
+impl StepOut for DirOut {
+    fn put(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let p = self.root.join(name);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))
+    }
+    fn get(&self, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.root.join(name)).ok()
+    }
+    fn wants_update(&self) -> bool {
+        std::env::var("IYAKKI_GOLDEN_WRITE").map(|v| v == "1").unwrap_or(false)
+    }
+}
+"#;
+
+/// `tests/steps/starter.json`: the step file of the STARTER counter. Rewrite it for your app.
+const STEPS_STARTER: &str = r#"{
+  "name": "starter counter: tap More, resize, golden",
+  "steps": [
+    {"expect-control": "More"},
+    {"tap": "More"},
+    {"expect-text": "Pressed 1 times"},
+    {"key": "enter"},
+    {"expect-text": "Pressed 2 times"},
+    {"key": "backspace"},
+    {"expect-no-text": "Pressed 2 times"},
+    {"screenshot": "out/start.png"},
+    {"resize": [800, 480]},
+    {"text-scale": 2},
+    {"expect-control": "More"},
+    {"golden": "wide-large-text"}
+  ]
+}
+"#;
+
 /// `tests/touch.rs`: the SDK's touch helper over the app's first frame (F-SDK-440, run from here by F-SDK-446). `app-check` runs it too.
 const TOUCH: &str = r#"//! Touch (F-SDK-440, F-SDK-446): every control of the first frame of {{TITLE}} answers a finger, at five sizes and text 1x and 3x. `app-check`
 //! runs this file too; a failure prints the helper's WHAT and FIX lines. Keep it: it is the same call every SDK app makes.
@@ -406,6 +486,8 @@ pub fn files(n: &Names, sdk_path: &str, in_repo: bool, tile: Option<&str>, previ
         ("tests/golden.rs".into(), fill(TEST, n)),
         ("tests/starter.rs".into(), fill(STARTER, n)),
         ("tests/touch.rs".into(), fill(TOUCH, n)),
+        ("tests/steps.rs".into(), fill(STEPS, n)),
+        ("tests/steps/starter.json".into(), fill(STEPS_STARTER, n)),
     ];
     if tile.is_some() {
         v.push(("src/tile.rs".into(), fill(TILE, n)));

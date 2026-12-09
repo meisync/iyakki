@@ -44,6 +44,7 @@ rrect 197 255.15999 6 12.240002 3 f0c068ff
 rrect 207 260.2 6 7.2000003 3 f0c068ff
 hit 147 243.4 66 24 20 text Sound%20level%3A%2060%25
 text 12 275.4 17 eaedf4ff bold The%20Moon%20Boat
+rrect 12 306.35 288.9 18.9 6 f0c0685a
 text 12 306.35 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He
 text 12 325.25 14 eaedf4ff regular stepped%20in%20and%20it%20floated%20up.
 text 12 352.15 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.

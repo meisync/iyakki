@@ -394,7 +394,7 @@ impl Shell {
 
     /// Keys and clicks for the Home screen's list; true when taken.
     pub(super) fn startup_event(&mut self, ev: &Event) -> bool {
-        if self.session.is_none() || self.panes.compact {
+        if self.session.is_none() || self.panes.compact || self.wid_add_open() {
             return false;
         }
         match ev {

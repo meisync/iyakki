@@ -374,6 +374,7 @@ text 795.60004 325.2 12 acb2c2ff regular alarm%20%C2%B7%20every%20day
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 720 button Behind%20the%20dialog
 rrect 445 64.475006 390 591.05 10 0c0e13ff
+outline 445 64.475006 390 591.05 10 1 3a3f4eff
 text 457 76.475006 20 eaedf4ff bold New%20event
 clip 457 109.475006 366 501.05
 text 457 109.475006 13 eaedf4ff bold Title

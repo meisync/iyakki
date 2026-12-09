@@ -6,7 +6,7 @@
 use super::*;
 use crate::work_facet::RealWork;
 use crate::work_ledger::forget_user;
-use iyakki_agent_api::WorkApi;
+use iyakki_agent_api::{ChatRunInbox, WorkApi};
 use std::path::PathBuf;
 
 fn dir(tag: &str) -> PathBuf {
@@ -142,4 +142,144 @@ fn a_report_carries_names_and_numbers_only_and_a_bad_run_name_or_state_is_refuse
     let t = std::fs::read_to_string(crate::work_chat::file_of(&d, "ann", "r2").unwrap()).unwrap();
     assert!(!t.contains("sk-abcdefgh"), "{t}");
     forget_user(&d, "ann");
+}
+
+// F-IDE-142, written first: the person answers a chat run's card and talks to it from the agent inbox, as requests the run reads between its steps.
+fn waiting(run: &str) -> ChatRunView {
+    ChatRunView { card: Some(("c1".into(), "Run `cargo test`?".into())), ..view(run, "needs_you", "waiting") }
+}
+
+#[test]
+fn the_answer_to_a_chat_runs_card_is_kept_for_the_run_and_taken_once_and_a_question_decides_nothing() {
+    let d = dir("answer");
+    let w = RealWork::new(&d);
+    w.chat_run_report("ann", &waiting("r1")).unwrap();
+    let id = work_id("r1");
+    // without the person's press only the question comes back and nothing is kept
+    let q = w.answer_card("ann", &id, "c1", true, false).unwrap();
+    assert!(!q.done && q.text.contains("cargo test"), "{q:?}");
+    assert_eq!(w.chat_run_inbox("ann", "r1").unwrap(), ChatRunInbox::default());
+    // a card that does not wait, another person and a made-up run: refused, nothing kept
+    assert!(w.answer_card("ann", &id, "c9", true, true).unwrap_err().contains("not waiting"));
+    assert!(w.answer_card("bob", &id, "c1", true, true).is_err());
+    assert!(w.answer_card("ann", "chat-nope", "c1", true, true).is_err());
+    assert_eq!(w.chat_run_inbox("ann", "r1").unwrap(), ChatRunInbox::default());
+    // the person's yes is kept for the run, once
+    let r = w.answer_card("ann", &id, "c1", true, true).unwrap();
+    assert!(r.done && r.text.starts_with("Allowed"), "{r:?}");
+    assert!(w.answer_card("ann", &id, "c1", false, true).is_err(), "the card is answered once");
+    assert_eq!(w.chat_run_inbox("ann", "r1").unwrap(), ChatRunInbox { answer: Some(("c1".into(), true)), messages: vec![] });
+    assert_eq!(w.chat_run_inbox("ann", "r1").unwrap(), ChatRunInbox::default(), "taken once");
+    // the run goes on: the card is gone from the item when it reports running
+    w.chat_run_report("ann", &view("r1", "running", "going on")).unwrap();
+    assert_eq!(w.status("ann", &id).unwrap().card, None);
+    forget_user(&d, "ann");
+}
+
+#[test]
+fn a_message_for_a_chat_run_is_kept_cut_and_cleaned_and_taken_once_and_a_finished_run_takes_none() {
+    let d = dir("tell");
+    let w = RealWork::new(&d);
+    w.chat_run_report("ann", &view("r1", "running", "step 1")).unwrap();
+    let id = work_id("r1");
+    let q = w.tell("ann", &id, "use the other file", false).unwrap();
+    assert!(!q.done && !q.text.contains("other file"), "{q:?}");
+    assert!(w.chat_run_inbox("ann", "r1").unwrap().messages.is_empty());
+    assert!(w.tell("bob", &id, "hi", true).is_err());
+    w.tell("ann", &id, "use the other file", true).unwrap();
+    w.tell("ann", &id, "and key sk-abcdefghijklmnopqrstuvwxyz0123456789 is wrong", true).unwrap();
+    let t = std::fs::read_to_string(crate::work_chat::file_of(&d, "ann", "r1").unwrap()).unwrap();
+    assert!(!t.contains("sk-abcdefgh"), "a credential is never kept: {t}");
+    let got = w.chat_run_inbox("ann", "r1").unwrap();
+    assert_eq!(got.messages.len(), 2, "{got:?}");
+    assert_eq!(got.messages[0], "use the other file");
+    assert!(w.chat_run_inbox("ann", "r1").unwrap().messages.is_empty(), "taken once");
+    // too many waiting messages: refused in words, nothing lost
+    for i in 0..8 {
+        w.tell("ann", &id, &format!("m{i}"), true).unwrap();
+    }
+    assert!(w.tell("ann", &id, "one more", true).unwrap_err().contains("waiting"));
+    assert_eq!(w.chat_run_inbox("ann", "r1").unwrap().messages.len(), 8);
+    // a finished run takes no message
+    w.chat_run_report("ann", &view("r1", "done", "done")).unwrap();
+    assert!(w.tell("ann", &id, "late", true).unwrap_err().contains("over"));
+    // resume is still the window's own
+    assert!(w.resume("ann", &id, true).unwrap_err().contains("own window"));
+    forget_user(&d, "ann");
+}
+
+// F-IDE-137, written first: when a run starts to wait for the person the core leaves ONE notification in the person's inbox (the bell's number, the bell's
+// sound and its source switch do the rest, in any app that is in front), and takes it back when the run goes on.
+fn waits_in_inbox(d: &std::path::Path, user: &str) -> Vec<crate::inbox::Notification> {
+    crate::inbox::Inbox::new(&d.join("inbox")).list(user).into_iter().filter(|n| n.source == "agent-runs").collect()
+}
+
+#[test]
+fn a_run_that_starts_to_wait_leaves_one_notice_that_opens_the_ai_ide_and_goes_when_the_run_goes_on() {
+    let d = dir("notice");
+    let w = RealWork::new(&d);
+    w.chat_run_report("nia", &view("r1", "running", "step 1")).unwrap();
+    assert!(waits_in_inbox(&d, "nia").is_empty(), "a running run says nothing");
+    w.chat_run_report("nia", &waiting("r1")).unwrap();
+    let n = waits_in_inbox(&d, "nia");
+    assert_eq!(n.len(), 1, "{n:?}");
+    assert!(n[0].title.contains("fix the parser") && n[0].body.contains("proj") && !n[0].read, "{:?}", n[0]);
+    assert_eq!(n[0].link.as_ref().map(|l| l.app.as_str()), Some("ide"), "the notice opens the AI IDE");
+    assert!(!n[0].body.contains("cargo test"), "the card's line is not copied into the inbox");
+    // the same wait reported again is not a second notice, and a read one stays read
+    crate::inbox::Inbox::new(&d.join("inbox")).mark_read("nia", &n[0].id, true).unwrap();
+    w.chat_run_report("nia", &ChatRunView { text: "still waiting".into(), ..waiting("r1") }).unwrap();
+    let n = waits_in_inbox(&d, "nia");
+    assert!(n.len() == 1 && n[0].read, "{n:?}");
+    // another person sees nothing
+    assert!(waits_in_inbox(&d, "bob").is_empty());
+    // the run goes on: nothing waits any more, so the notice goes
+    w.chat_run_report("nia", &view("r1", "running", "going on")).unwrap();
+    assert!(waits_in_inbox(&d, "nia").is_empty());
+    forget_user(&d, "nia");
+}
+
+#[test]
+fn a_second_wait_of_the_same_run_is_a_new_unread_notice_and_a_person_who_turned_the_source_off_gets_none() {
+    let d = dir("notice2");
+    let w = RealWork::new(&d);
+    w.chat_run_report("nia", &waiting("r2")).unwrap();
+    let ib = crate::inbox::Inbox::new(&d.join("inbox"));
+    let id = waits_in_inbox(&d, "nia")[0].id.clone();
+    ib.mark_read("nia", &id, true).unwrap();
+    w.chat_run_report("nia", &view("r2", "running", "went on")).unwrap();
+    w.chat_run_report("nia", &ChatRunView { card: Some(("c2".into(), "Write a file?".into())), ..view("r2", "needs_you", "waiting") }).unwrap();
+    let n = waits_in_inbox(&d, "nia");
+    assert!(n.len() == 1 && !n[0].read, "a new card is a new unread notice: {n:?}");
+    // the person's own switch for the source (Settings, notification levels): off means no notice
+    ib.set_level("nia", "agent-runs", crate::inbox::Level::Off).unwrap();
+    w.chat_run_report("nia", &view("r2", "running", "went on")).unwrap();
+    w.chat_run_report("nia", &ChatRunView { card: Some(("c3".into(), "Delete it?".into())), ..view("r2", "needs_you", "waiting") }).unwrap();
+    assert!(waits_in_inbox(&d, "nia").is_empty());
+    // and the run itself still waits for the person as before
+    assert_eq!(w.status("nia", &work_id("r2")).unwrap().state, "needs_approval");
+    forget_user(&d, "nia");
+}
+
+// F-IDE-136, written first: the number of runs that wait for the person is what the core says about the AI IDE's tile (the corner badge, the line under
+// the name, the Attention row) and what the Home chip counts; a person with nothing waiting has no status and no folder is made for asking.
+#[test]
+fn the_ai_ide_tile_says_how_many_runs_wait_for_the_person_and_nothing_when_none_do() {
+    let d = dir("tile");
+    assert_eq!(crate::work_inbox_status::ide_status(&d, "tia"), None, "no ledger: no status, and asking made no folder");
+    assert!(!crate::work_ledger::person_dir(&d, "tia").unwrap().exists());
+    let w = RealWork::new(&d);
+    w.chat_run_report("tia", &view("r1", "running", "going")).unwrap();
+    assert_eq!(crate::work_inbox_status::ide_status(&d, "tia"), None, "a running run is not a wait");
+    w.chat_run_report("tia", &waiting("r2")).unwrap();
+    let s = crate::work_inbox_status::ide_status(&d, "tia").expect("one waits");
+    assert_eq!((s.kind, s.count, s.line.as_str()), (iyakki_core_api::StatusKind::Attention, 1, "1 agent run waiting for you"), "{s:?}");
+    assert!(s.needs.as_ref().is_some_and(|n| n.1.contains("AI IDE")), "{s:?}");
+    w.chat_run_report("tia", &ChatRunView { card: Some(("c5".into(), "x".into())), ..view("r3", "needs_you", "waiting") }).unwrap();
+    assert_eq!(crate::work_inbox_status::ide_status(&d, "tia").unwrap().count, 2);
+    assert_eq!(crate::work_inbox_status::ide_status(&d, "other"), None, "another person's runs are not counted");
+    w.chat_run_report("tia", &view("r2", "running", "went on")).unwrap();
+    w.chat_run_report("tia", &view("r3", "stopped", "stopped")).unwrap();
+    assert_eq!(crate::work_inbox_status::ide_status(&d, "tia"), None);
+    forget_user(&d, "tia");
 }

@@ -25,8 +25,56 @@ use super::*;
 
 /// The term every message must carry (or 0, a host that has not heard a master yet) until the term is a field of the fleet record.
 pub const FIXED_TERM: u32 = 1;
+/// The commands another member may be allowed to ask for, in the order the page shows them (`shell` is never on the list).
+pub const COMMAND_NAMES: [&str; 5] = ["build", "collect_logs", "git_fetch", "layer_versions", "run_tests"];
 /// The ledger is replaced by one snapshot when it holds more records than this.
 const COMPACT_AT: usize = 20_000;
+
+/// One item of the master in words for the Fleet page: its state, where it runs or ran, its progress and the layer versions that built it
+/// (F-FLEET-40). Names and numbers only.
+pub fn item_words(s: &WorkStatus, host: &str) -> String {
+    let state = format!("{:?}", s.state).to_lowercase();
+    let mut out = if s.state == ItemState::NeedsApproval { format!("waits for the person on {}", if host.is_empty() { "the host" } else { host }) } else if host.is_empty() { state } else { format!("{state} on {host}") };
+    if s.paused {
+        out.push_str(", paused");
+    }
+    if matches!(s.state, ItemState::Running | ItemState::Succeeded) {
+        out.push_str(&format!(", {}%", s.pct));
+    }
+    if !s.built_under.is_empty() {
+        out.push_str(&format!(", built under {}", s.built_under.join(", ")));
+    }
+    out.push('.');
+    if !s.last_text.is_empty() {
+        out.push(' ');
+        out.push_str(&s.last_text);
+    }
+    out
+}
+
+/// What a host said it can take, in words.
+pub fn caps_words(c: &HostCaps) -> String {
+    let mut v = vec![format!("{} slots", c.slots)];
+    if c.cpus > 0 {
+        v.push(format!("{} processors", c.cpus));
+    }
+    if c.mem_mb > 0 {
+        v.push(format!("{} MB memory", c.mem_mb));
+    }
+    if c.gpu {
+        v.push("a GPU".into());
+    }
+    if !c.images.is_empty() {
+        v.push(format!("{} images", c.images.len()));
+    }
+    if !c.tools.is_empty() {
+        v.push(format!("tools {}", c.tools.join(", ")));
+    }
+    if !c.layers.is_empty() {
+        v.push(format!("layers {}", c.layers.join(", ")));
+    }
+    v.join(", ")
+}
 
 /// The model's host id of a fleet member (its signing key): a name made of the first 40 hex digits.
 pub fn host_id_of(member_id: &str) -> HostId {
@@ -280,6 +328,15 @@ impl Hub {
         Ok(())
     }
 
+    /// Hold an item back (`on`) or let it go again (F-DEV-21): a queued item is not leased while held, a running one is told to pause with the next
+    /// renewal. Audited by id only.
+    pub fn work_pause(&self, work: &str, on: bool) -> Result<(), String> {
+        let (_, svc) = self.master_svc()?;
+        svc.run(|m, now| m.pause(&WorkId::new(work), on, now))?.map_err(|e| words(&e))?;
+        self.audit(if on { "work.pause" } else { "work.resume" }, &format!("id={work}"));
+        Ok(())
+    }
+
     /// Advice from the master's person (or its planner) about an item. It reaches the item's host with its next renewal; it changes nothing.
     /// The audit says that advice was given and how long it was, never the words.
     pub fn work_suggest(&self, work: &str, text: &str) -> Result<String, String> {
@@ -302,6 +359,47 @@ impl Hub {
     pub fn work_host_caps(&self, member: &str) -> Result<Option<HostCaps>, String> {
         let (_, svc) = self.master_svc()?;
         Ok(svc.caps_of(&host_id_of(member)))
+    }
+
+    /// The work part of the Fleet page (F-FLEET-18, 40): up to 40 of the master's items (newest first) with their state in words, the hosts that said hello
+    /// with what they can take, and the cards that wait for the person on this computer. `name_of` turns a member id into the name the page shows.
+    pub fn work_panel(&self, name_of: &dyn Fn(&str) -> String) -> iyakki_shared::fleetview::WorkPanel {
+        use iyakki_shared::fleetview::{AdviceLine, CommandLine, HostLine, WorkCardLine, WorkLine, WorkPanel};
+        let mut out = WorkPanel::default();
+        if let Ok((_, svc)) = self.master_svc() {
+            let host_name = |h: &HostId| name_of(h.0.strip_prefix("m:").unwrap_or(&h.0));
+            if let Ok((items, hosts)) = svc.run(|m, _| {
+                let mut ids: Vec<(u64, WorkId)> = m.state().items.iter().map(|(id, it)| (it.enq, id.clone())).collect();
+                ids.sort_by(|a, b| b.0.cmp(&a.0));
+                let items: Vec<(WorkSpec, WorkStatus)> = ids.iter().take(40).filter_map(|(_, id)| Some((m.state().items.get(id)?.spec.clone(), m.status(id).ok()?))).collect();
+                let hosts: Vec<(HostId, HostState, HostCaps)> = m.state().hosts.iter().map(|(id, h)| (id.clone(), h.state, h.caps.clone())).collect();
+                (items, hosts)
+            }) {
+                for (spec, st) in items {
+                    let who = st.host.as_ref().map(&host_name).unwrap_or_default();
+                    out.items.push(WorkLine { id: spec.id.0.clone(), title: spec.title.clone(), kind: format!("{:?}", spec.kind).to_lowercase().replace("agenttask", "agent_task"), state: format!("{:?}", st.state).to_lowercase(), words: item_words(&st, &who) });
+                }
+                for (id, state, caps) in hosts {
+                    out.hosts.push(HostLine { name: host_name(&id), state: format!("{state:?}").to_lowercase(), words: caps_words(&caps) });
+                }
+            }
+        }
+        if let Ok(jobs) = self.work_jobs() {
+            for j in jobs {
+                if let Some(c) = j.card {
+                    out.cards.push(WorkCardLine { id: j.work.0.clone(), summary: c.summary });
+                }
+            }
+        }
+        // the host's own list of commands other members may ask for, and the advice it was given (F-FLEET-28); a computer that takes no work shows neither
+        if let Ok(p) = self.work_policy() {
+            out.commands = COMMAND_NAMES.iter().map(|n| CommandLine { name: n.to_string(), on: p.allowed.contains(*n) }).collect();
+            out.shell_lines = p.shell_scope;
+        }
+        if let Ok(a) = self.work_advice() {
+            out.advice = a.into_iter().map(|(work, text)| AdviceLine { work, text }).collect();
+        }
+        out
     }
 
     pub fn is_work_master(&self) -> bool {

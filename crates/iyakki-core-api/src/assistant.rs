@@ -444,6 +444,25 @@ pub trait Assistant: Send + Sync {
     fn approval_left(&self, _user: &str, _session: &str, _call: &str) -> Option<u64> {
         None
     }
+    /// F-SDK-624d: the picture of an address a model wrote in an answer (`![words](address)`). The CORE fetches it (the window never does), decides whether it may, asks the person first
+    /// where it must, logs the decision and keeps the size and the number within limits. Never blocks: a fetch that takes time answers [`AnswerPicture::Pending`] and the window asks again.
+    /// Additive: the default offers nothing, so a core that does not fetch pictures leaves the named box as the picture.
+    fn picture(&self, _user: &str, _session: &str, _url: &str) -> AnswerPicture {
+        AnswerPicture::NotOffered
+    }
+}
+
+/// F-SDK-624d: the core's answer to the ask for the picture of an address in an answer.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AnswerPicture {
+    /// This core fetches no pictures of answers.
+    NotOffered,
+    /// The fetch is running: ask again on the next beat.
+    Pending,
+    /// The picture, as 8-bit red, green, blue, alpha, row after row (`width * height * 4` bytes).
+    Ready { width: u32, height: u32, rgba: Vec<u8> },
+    /// The core refused or could not fetch it, in a sentence (the person said no, the address is not allowed, too big, no network).
+    Failed(String),
 }
 
 /// The assistant of a core that has none: every call is refused with a sentence, the lists are empty.

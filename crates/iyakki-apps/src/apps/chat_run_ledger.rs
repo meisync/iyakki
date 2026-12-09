@@ -65,6 +65,11 @@ impl RunLedger {
         }
     }
 
+    /// F-IDE-142: what the person sent from the agent inbox since the last call (the answer to the card, messages), once.
+    pub fn inbox(&mut self) -> iyakki_agent_api::ChatRunInbox {
+        self.rep.inbox()
+    }
+
     /// What the person asked through the ledger since the last call: `Pause` or `Stop` once; `None` when nothing new.
     pub fn control(&mut self) -> Option<RunControl> {
         let c = self.rep.control();

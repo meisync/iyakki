@@ -3,6 +3,7 @@ grad 0 0 1280 720 16181fff 0b0c11ff
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 600 button Behind%20the%20dialog
 rrect 360 277.625 560 164.75 10 0c0e13ff
+outline 360 277.625 560 164.75 10 1 3a3f4eff
 text 372 289.625 20 eaedf4ff bold Scan%20this
 clip 372 322.625 536 74.75
 text 372 322.625 13 eaedf4ff bold Address%2C%20range%20or%20network

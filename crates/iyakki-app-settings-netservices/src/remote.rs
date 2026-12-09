@@ -132,6 +132,9 @@ pub struct RemotePanel {
     dev: usize,
     /// The dialog with the code of the one-time link, the minutes it was made for, when it opened and who was enrolled then.
     link_dialog: Option<Dialog>,
+    /// F-SDK-811b: the dialog after its answer, drawn until its exit is over; `now_ms` is the host clock of the last event or frame.
+    link_fading: Option<Dialog>,
+    now_ms: u64,
     link_min: Rc<Cell<u32>>,
     link_initial: u32,
     link_opened: Option<u64>,
@@ -159,7 +162,7 @@ fn luma(c: [u8; 4]) -> u32 {
 
 impl RemotePanel {
     pub fn new(port: Rc<dyn RemotePort>, id: &'static str, title: &'static str, keywords: &'static str, sections: &'static [Section]) -> RemotePanel {
-        RemotePanel { port, sections, id, title, keywords, fr: Frame::new(), shown: None, perms_of: None, dev: 0, link_dialog: None, link_min: Rc::new(Cell::new(0)), link_initial: 0, link_opened: None, enrolled_then: Vec::new(), removing: None, signing_out: None }
+        RemotePanel { port, sections, id, title, keywords, fr: Frame::new(), shown: None, perms_of: None, dev: 0, link_dialog: None, link_fading: None, now_ms: 0, link_min: Rc::new(Cell::new(0)), link_initial: 0, link_opened: None, enrolled_then: Vec::new(), removing: None, signing_out: None }
     }
 
     pub fn status(&self) -> Option<&(bool, String)> {
@@ -251,6 +254,16 @@ impl RemotePanel {
         self.link_dialog = Some(d);
     }
 
+    /// The dialog is answered or over: start its exit and keep it until `view` finds it closed (a host with no running clock drops it at once).
+    fn close_link_dialog(&mut self) {
+        if let Some(d) = self.link_dialog.take() {
+            if self.now_ms > 0 {
+                d.dismiss(self.now_ms);
+                self.link_fading = Some(d);
+            }
+        }
+    }
+
     /// The clock of the open dialog: the minutes left count down from when it opened, a device that enrols closes it with a note, and a link that ran out is
     /// taken off.
     fn link_tick(&mut self, now_ms: u64) {
@@ -261,13 +274,13 @@ impl RemotePanel {
         let left = self.link_initial.saturating_sub(elapsed_min);
         self.link_min.set(left);
         if let Some(new) = self.active_devices().into_iter().find(|d| !self.enrolled_then.contains(&d.id)) {
-            self.link_dialog = None;
+            self.close_link_dialog();
             self.shown = None;
             self.fr.ok(format!("Connected: {}", new.name));
             return;
         }
         if left == 0 {
-            self.link_dialog = None;
+            self.close_link_dialog();
             self.shown = None;
             self.fr.fail("The one-time link ran out. Make a new one.");
         }
@@ -283,9 +296,7 @@ impl RemotePanel {
                     self.fr.ok("Copied the link. Share it only with the device you want to add.");
                 }
             }
-            DialogEvent::Answer(_) | DialogEvent::Cancel => {
-                self.link_dialog = None;
-            }
+            DialogEvent::Answer(_) | DialogEvent::Cancel => self.close_link_dialog(),
             _ => {}
         }
     }
@@ -475,7 +486,7 @@ impl RemotePanel {
                         self.port.audit("settings.client_endpoint", if on { "on" } else { "off" });
                         if !on {
                             self.shown = None;
-                            self.link_dialog = None;
+                            self.close_link_dialog();
                             self.perms_of = None;
                         }
                         self.fr.ok(m);
@@ -1128,6 +1139,7 @@ impl SettingsPanel for RemotePanel {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now_ms = cx.now_ms;
         // the dialog with the code is modal: it takes every key and tap, and Esc closes it before anything else
         if self.link_dialog.is_some() {
             match ev {
@@ -1182,6 +1194,15 @@ impl SettingsPanel for RemotePanel {
             d.run(cx.now_ms);
             d.draw(canvas, &th, &m, Rect::new(0.0, 0.0, w, h));
         }
+        self.now_ms = cx.now_ms;
+        if let Some(d) = &self.link_fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.link_fading = None;
+            } else {
+                d.draw_closing(canvas, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
+        }
     }
 }
 
@@ -1200,6 +1221,7 @@ fn perm_label(name: &str) -> String {
         "mobile.view" => "Mobile view",
         "mobile.control" => "Mobile view: pause and stop work",
         "mobile.approve" => "Mobile view: answer approval cards",
+        "mobile.watch" => "Mobile view: tell the device when an agent waits",
         other => other,
     }
     .to_string()

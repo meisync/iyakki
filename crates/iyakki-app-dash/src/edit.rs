@@ -103,6 +103,10 @@ pub(crate) struct Editor {
     redo: Vec<BoardSpec>,
     form: Option<(ModalForm, FormFor)>,
     dialog: Option<(Dialog, Ask)>,
+    /// F-SDK-811b: the card after its answer, drawn until its exit is over (`now_ms` is the host clock).
+    fading: Option<Dialog>,
+    /// The host clock of the last frame (set by the app before it draws), for the form's and the dialog's transition.
+    pub(crate) now_ms: u64,
     error: String,
     notice: String,
 }
@@ -184,7 +188,7 @@ impl Editor {
         }
         let sources = port.sources().unwrap_or_default();
         let (panels, vars) = lists();
-        let mut e = Editor { saved: spec.clone(), spec, sources, panels, vars, tab: Tab::Panels, undo: Vec::new(), redo: Vec::new(), form: None, dialog: None, error: String::new(), notice: String::new() };
+        let mut e = Editor { saved: spec.clone(), spec, sources, panels, vars, tab: Tab::Panels, undo: Vec::new(), redo: Vec::new(), form: None, dialog: None, fading: None, now_ms: 0, error: String::new(), notice: String::new() };
         e.sync();
         Ok(e)
     }
@@ -675,7 +679,12 @@ impl Editor {
             DialogEvent::Answer(a) => a == "confirm",
             _ => false,
         };
-        let Some((_, what)) = self.dialog.take() else { return Out::Stay };
+        let Some((dlg, what)) = self.dialog.take() else { return Out::Stay };
+        // the card is answered: its exit is seen until `draw` finds it closed (no running clock, 0: dropped at once)
+        if self.now_ms > 0 {
+            dlg.dismiss(self.now_ms);
+            self.fading = Some(dlg);
+        }
         if !sure {
             return Out::Stay;
         }
@@ -884,6 +893,7 @@ impl Editor {
 
     pub(crate) fn view(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, x: f32, y: f32, width: f32, h: f32, w_all: f32) {
         if let Some((form, _)) = &self.form {
+            form.run(self.now_ms);
             form.draw(c, th, m, Rect::new(0.0, 0.0, w_all, h));
             return;
         }
@@ -931,7 +941,16 @@ impl Editor {
             _ => {}
         }
         if let Some((d, _)) = &self.dialog {
+            d.run(self.now_ms);
             d.draw(c, th, m, Rect::new(0.0, 0.0, w_all, h));
+        }
+        if let Some(d) = &self.fading {
+            d.run(self.now_ms);
+            if d.is_closed(m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, th, m, Rect::new(0.0, 0.0, w_all, h));
+            }
         }
     }
 }

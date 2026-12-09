@@ -85,6 +85,8 @@ struct Host {
     audit: Mutex<Vec<String>>,
     saved: Mutex<Vec<String>>,
     can_save: bool,
+    /// A save waits while this is locked (a slow fetch).
+    hold: Arc<Mutex<()>>,
 }
 
 impl BrowserHost for Host {
@@ -104,6 +106,7 @@ impl BrowserHost for Host {
         self.audit.lock().unwrap().push(format!("{user} {app} {event} {detail}"));
     }
     fn save_download(&self, _user: &str, _app: &str, url: &str) -> Result<String, String> {
+        let _slow = self.hold.lock().unwrap();
         if self.can_save {
             self.saved.lock().unwrap().push(url.to_string());
             Ok("Saved to your downloads.".into())
@@ -154,6 +157,15 @@ fn list(b: &LocalBrowserSessions, id: SessionId) -> DisplayList {
 
 fn action_of(l: &DisplayList, name: &str) -> u32 {
     l.ops.iter().find_map(|o| if let Op::Hit(_, h) = o { (h.name == name).then_some(h.action) } else { None }).unwrap_or_else(|| panic!("no link {name}: {:?}", l.a11y().iter().map(|n| n.name.clone()).collect::<Vec<_>>()))
+}
+
+/// Wait until a condition holds (the save of an allowed file runs on a worker thread).
+fn until(what: &str, mut ok: impl FnMut() -> bool) {
+    let t = Instant::now();
+    while !ok() {
+        assert!(t.elapsed() < Duration::from_secs(30), "never happened: {what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 fn open(b: &LocalBrowserSessions) -> SessionId {
@@ -304,9 +316,9 @@ fn a_file_is_a_download_question_that_only_the_answer_can_open() {
     assert_eq!(p[0].origin, "127.0.0.1");
     assert!(h.saved.lock().unwrap().is_empty(), "nothing is saved before the person answers");
     b.answer_prompt("alice", "demo", id, p[0].id, true).unwrap();
-    assert_eq!(h.saved.lock().unwrap().len(), 1);
+    until("saved", || h.saved.lock().unwrap().len() == 1);
     assert!(h.saved.lock().unwrap()[0].ends_with("/f.zip"));
-    assert!(list(&b, id).texts().iter().any(|t| t.starts_with("Saved")), "the view says it was saved");
+    until("the view says saved", || list(&b, id).texts().iter().any(|t| t.starts_with("Saved")));
     assert!(b.prompts("alice", "demo", id).is_empty());
     assert!(b.answer_prompt("alice", "demo", id, p[0].id, true).is_err(), "a question is answered once");
     // declined, and the core that cannot save says so
@@ -316,8 +328,68 @@ fn a_file_is_a_download_question_that_only_the_answer_can_open() {
     let q = b.prompts("alice", "demo", id2)[0].id;
     b.answer_prompt("alice", "demo", id2, q, false).unwrap();
     assert_eq!(h.saved.lock().unwrap().len(), 1);
+    until("the save is audited", || h.audit.lock().unwrap().join("\n").contains("127.0.0.1 saved"));
     let a = h.audit.lock().unwrap().join("\n");
     assert!(a.contains("browser.embed.download 127.0.0.1 saved") && a.contains("browser.embed.download 127.0.0.1 declined"), "{a}");
+}
+
+#[test]
+fn the_waiting_questions_of_a_person_are_listed_across_their_views_and_apps_and_not_anyone_elses() {
+    let srv = site();
+    let (b, _) = sessions(Host { can_save: true, ..Host::default() });
+    assert!(b.waiting_prompts("alice").is_empty());
+    let one = open(&b);
+    let two = b.open("alice", "other", &OpenSpec::new(360.0, 300.0)).unwrap();
+    let bobs = b.open("bob", "demo", &OpenSpec::new(360.0, 300.0)).unwrap();
+    for (u, a, id) in [("alice", "demo", one), ("alice", "other", two), ("bob", "demo", bobs)] {
+        b.navigate(u, a, id, &Navigate::Url(url(&srv, "/f.zip"))).unwrap();
+        let t = Instant::now();
+        while b.state(u, a, id).unwrap().loading && t.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let w = b.waiting_prompts("alice");
+    assert_eq!(w.len(), 2, "{w:?}");
+    assert!(w.iter().any(|x| x.app == "demo" && x.session == one) && w.iter().any(|x| x.app == "other" && x.session == two));
+    assert!(w.iter().all(|x| x.prompt.kind == PromptKind::Download && x.prompt.text.contains("f.zip")));
+    assert_eq!(b.waiting_prompts("bob").len(), 1);
+    assert!(b.waiting_prompts("carol").is_empty());
+    // answered through the same call as the view's own card: gone from the list
+    b.answer_prompt("alice", "demo", one, w.iter().find(|x| x.session == one).unwrap().prompt.id, false).unwrap();
+    assert_eq!(b.waiting_prompts("alice").len(), 1);
+}
+
+#[test]
+fn an_allowed_file_shows_a_saving_line_while_the_core_fetches_it_and_the_answer_returns_at_once() {
+    let srv = site();
+    let (b, h) = sessions(Host { can_save: true, ..Host::default() });
+    let id = open(&b);
+    b.navigate("alice", "demo", id, &Navigate::Url(url(&srv, "/f.zip"))).unwrap();
+    settle(&b, id);
+    let q = b.prompts("alice", "demo", id)[0].id;
+    let slow = h.hold.lock().unwrap();
+    b.answer_prompt("alice", "demo", id, q, true).unwrap();
+    assert!(list(&b, id).texts().iter().any(|t| t.starts_with("Saving") && t.contains("f.zip")), "{:?}", list(&b, id).texts());
+    assert!(h.saved.lock().unwrap().is_empty(), "still fetching");
+    drop(slow);
+    until("saved", || list(&b, id).texts().iter().any(|t| t.starts_with("Saved")));
+    assert_eq!(h.saved.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn the_audit_line_of_a_download_has_the_host_and_the_size_and_nothing_else() {
+    let srv = site();
+    let (b, h) = sessions(Host { can_save: true, ..Host::default() });
+    let id = open(&b);
+    b.navigate("alice", "demo", id, &Navigate::Url(url(&srv, "/f.zip"))).unwrap();
+    settle(&b, id);
+    let q = b.prompts("alice", "demo", id)[0].id;
+    b.answer_prompt("alice", "demo", id, q, true).unwrap();
+    until("the save is audited", || h.audit.lock().unwrap().iter().any(|l| l.contains("browser.embed.download")));
+    let a = h.audit.lock().unwrap().clone();
+    let line = a.iter().find(|l| l.contains("browser.embed.download")).expect("a download line");
+    assert!(line.ends_with("browser.embed.download 127.0.0.1 saved 8 bytes"), "{line}");
+    assert!(!line.contains("f.zip"), "no file name in the audit: {line}");
 }
 
 #[test]

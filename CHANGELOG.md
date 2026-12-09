@@ -10,13 +10,20 @@ listed in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); an item below is not a promise tha
 
 ## [Unreleased]
 
+## [0.1.0-alpha.15] - 2026-12-09
+
+Cut on the owner's go-ahead without a green full gate (the last gate was PASS-WITH-FLAKES; the load-flake fixes were not gated). Highlights, with the rows behind them in FEATURES.md:
+
+- Machines and fleet sessions, more apps on the UI SDK (Work pane, Material dialogs, Files family), the stock tools reachable from chat, quiet hours for the brief, the phone app's QR page and wallet.
+- The full list is in [RELEASE-NOTES-0.1.0-alpha.15.md](release-notes/RELEASE-NOTES-0.1.0-alpha.15.md).
+
 ## [0.1.0-alpha.14] - 2026-12-06
 
 Cut on the owner's go-ahead; the full release gate is run on Monday 2026-12-07 and its result is added to the release notes. Highlights, with the rows behind them in FEATURES.md:
 
 - The IYAKKI phone app and Mobile view (EXPERIMENTAL): pairing by one-time link, the computer's Home and apps on the phone, files, clipboard, the computer list with Forget, keep signed in (days setting F-CLIENT-14; a resumed session cannot answer approval cards, KI-5400), the client page top bar as one row of icons (F-MOB-93). Tried on one Android phone only.
 - Machines (KVM) host and master sessions, the Settings cards redesign with a filter that keeps the parent category label, the AI IDE agent inbox, pinch zoom (passed on an HP and a Mac mini touch screen), and QEMU scenario evidence on the lean image.
-- The full list is in [RELEASE-NOTES-0.1.0-alpha.14.md](RELEASE-NOTES-0.1.0-alpha.14.md).
+- The full list is in [RELEASE-NOTES-0.1.0-alpha.14.md](release-notes/RELEASE-NOTES-0.1.0-alpha.14.md).
 
 ### Added
 
@@ -90,11 +97,11 @@ Cut on the owner's go-ahead; the full release gate is run on Monday 2026-12-07 a
 
 Phone sound over Bluetooth plays (three fixes, checked on a Raspberry Pi 5, a Lenovo and an HP); a Raspberry Pi 5 Wi-Fi and Bluetooth firmware Quick install item and a rebuilt card image;
 the KV260 display fixed by the boot menu's device tree; KI-3937 fixed (a clean restart is not a crash); five gate ratchets green again; about forty UI SDK and app feature rows moved
-forward, mostly with tests over fakes. Details: [RELEASE-NOTES-0.1.0-alpha.13.md](RELEASE-NOTES-0.1.0-alpha.13.md).
+forward, mostly with tests over fakes. Details: [RELEASE-NOTES-0.1.0-alpha.13.md](release-notes/RELEASE-NOTES-0.1.0-alpha.13.md).
 
 ## [0.1.0-alpha.12] - 2026-12-01
 
-The compressed build volume (kernel modules for Btrfs and the KVM host, a template, three core actions with chat tools, mount at start), the assistants' check-in tools, more of the screen program's facade served by the core, and the gate fixes. Read [RELEASE-NOTES-0.1.0-alpha.12.md](RELEASE-NOTES-0.1.0-alpha.12.md) for what is proven and what is not.
+The compressed build volume (kernel modules for Btrfs and the KVM host, a template, three core actions with chat tools, mount at start), the assistants' check-in tools, more of the screen program's facade served by the core, and the gate fixes. Read [RELEASE-NOTES-0.1.0-alpha.12.md](release-notes/RELEASE-NOTES-0.1.0-alpha.12.md) for what is proven and what is not.
 
 ### Fixed
 
@@ -114,29 +121,29 @@ The compressed build volume (kernel modules for Btrfs and the KVM host, a templa
 
 ## [0.1.0-alpha.10] - 2026-11-25
 
-Includes alpha.9 (not cut on its own). Settings, Chat, Edit and the first slices of the IDE are on ports (39 of 40 built-in apps moved; the IDE's `&AppCx` signatures and the same step for Chat are open), the sign-out registry ends sound, capture and processes where it should, updates survive a power cut on the loader layout, and the UI boots as its own program in QEMU. The IYAKKI boot loader was tried on real ARM boards: on the AMD Kria KV260 the board's own U-Boot starts it and IYAKKI comes up on DisplayPort with the card's device tree (`fdt` line); the Raspberry Pi 5 (D0) boots directly from its firmware, the menu route never reached the loader (KI-1042). A smart gate (`release-green --smart`) tests only what a change can reach (it never replaces the full gate). More than a thousand new unit tests for modules that had none (the share of untested modules fell from 29.9 to 24.8 percent) found three known issues (KI-1043 to KI-1045); they do not raise the matrix, which counts proof against the real thing. Implementation 98.7 percent, test 65.3 percent over 1,890 active rows. The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.10.md](RELEASE-NOTES-0.1.0-alpha.10.md). Rows and tests: [FEATURES.md](FEATURES.md).
+Includes alpha.9 (not cut on its own). Settings, Chat, Edit and the first slices of the IDE are on ports (39 of 40 built-in apps moved; the IDE's `&AppCx` signatures and the same step for Chat are open), the sign-out registry ends sound, capture and processes where it should, updates survive a power cut on the loader layout, and the UI boots as its own program in QEMU. The IYAKKI boot loader was tried on real ARM boards: on the AMD Kria KV260 the board's own U-Boot starts it and IYAKKI comes up on DisplayPort with the card's device tree (`fdt` line); the Raspberry Pi 5 (D0) boots directly from its firmware, the menu route never reached the loader (KI-1042). A smart gate (`release-green --smart`) tests only what a change can reach (it never replaces the full gate). More than a thousand new unit tests for modules that had none (the share of untested modules fell from 29.9 to 24.8 percent) found three known issues (KI-1043 to KI-1045); they do not raise the matrix, which counts proof against the real thing. Implementation 98.7 percent, test 65.3 percent over 1,890 active rows. The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.10.md](release-notes/RELEASE-NOTES-0.1.0-alpha.10.md). Rows and tests: [FEATURES.md](FEATURES.md).
 
 ## [0.1.0-alpha.11] - 2026-11-30
 
-The screen program is separate from the core in the default image, and most of what it needs is served by the core for the account of the connection (the program runner behind the AI IDE terminal, the clock, firmware, GPU page, graphics and client devices, quick install, Radio, agent sign-in). Git: ssh addresses for the assistant's clone tool with a vault key, and Clone from address in the Git app. See [RELEASE-NOTES-0.1.0-alpha.11.md](RELEASE-NOTES-0.1.0-alpha.11.md); what is not done is in KNOWN-ISSUES.md.
+The screen program is separate from the core in the default image, and most of what it needs is served by the core for the account of the connection (the program runner behind the AI IDE terminal, the clock, firmware, GPU page, graphics and client devices, quick install, Radio, agent sign-in). Git: ssh addresses for the assistant's clone tool with a vault key, and Clone from address in the Git app. See [RELEASE-NOTES-0.1.0-alpha.11.md](release-notes/RELEASE-NOTES-0.1.0-alpha.11.md); what is not done is in KNOWN-ISSUES.md.
 
 Opened from the alpha.10 tag. Work on the wave branch `alpha.11/waves` (more unit tests, plans for the developer namespace on the cluster, fleet jobs and the self-hosted build) is merged here. Schedule: [ALPHA-8-TO-12-SCHEDULE](docs/development/ALPHA-8-TO-12-SCHEDULE.md). Beta gates: [BETA-GOAL](docs/development/BETA-GOAL.md).
 
 ## [0.1.0-alpha.8] - 2026-11-21
 
-Small apps are tile crates (Disks, Dash, Learn, Checkup, Mesh), the Doctor Manual tests tab and the autotest runner share one checklist and evidence format, and gate fixes. Implementation 99.6 percent, test 67.1 percent. The full account is [RELEASE-NOTES-0.1.0-alpha.8.md](RELEASE-NOTES-0.1.0-alpha.8.md).
+Small apps are tile crates (Disks, Dash, Learn, Checkup, Mesh), the Doctor Manual tests tab and the autotest runner share one checklist and evidence format, and gate fixes. Implementation 99.6 percent, test 67.1 percent. The full account is [RELEASE-NOTES-0.1.0-alpha.8.md](release-notes/RELEASE-NOTES-0.1.0-alpha.8.md).
 
 ## [0.1.0-alpha.7] - 2026-11-21
 
-The UI/OS split is complete in code (`iyakki-ui --socket`, the UI socket and its security document), Flows, Store tile apps, sound and power are served by the core, more kernel work moved into `iyakki-core-local`, the UI SDK got `dock.open`, accessibility state, pinch and the Edit and Cli apps, the browser got GPU switches and hardware video decode by default, and testing got an evidence-based runner and a Manual tests tab in the Doctor app. Implementation 99.6 percent, test 67.1 percent. The full account is [RELEASE-NOTES-0.1.0-alpha.7.md](RELEASE-NOTES-0.1.0-alpha.7.md).
+The UI/OS split is complete in code (`iyakki-ui --socket`, the UI socket and its security document), Flows, Store tile apps, sound and power are served by the core, more kernel work moved into `iyakki-core-local`, the UI SDK got `dock.open`, accessibility state, pinch and the Edit and Cli apps, the browser got GPU switches and hardware video decode by default, and testing got an evidence-based runner and a Manual tests tab in the Doctor app. Implementation 99.6 percent, test 67.1 percent. The full account is [RELEASE-NOTES-0.1.0-alpha.7.md](release-notes/RELEASE-NOTES-0.1.0-alpha.7.md).
 
 ## [0.1.0-alpha.6] - 2026-11-18
 
-The core split is finished (the UI crates no longer depend on `iyakki-agent`; `iyakki-compose` is the composition root), app events for the SDK (offline queue, `late` marker, `app.permissions`), QEMU session tests (74 rows to Test 70), `release-green`. Details in [RELEASE-NOTES-0.1.0-alpha.6.md](RELEASE-NOTES-0.1.0-alpha.6.md).
+The core split is finished (the UI crates no longer depend on `iyakki-agent`; `iyakki-compose` is the composition root), app events for the SDK (offline queue, `late` marker, `app.permissions`), QEMU session tests (74 rows to Test 70), `release-green`. Details in [RELEASE-NOTES-0.1.0-alpha.6.md](release-notes/RELEASE-NOTES-0.1.0-alpha.6.md).
 
 ## [0.1.0-alpha.5] - 2026-11-17
 
-The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.5.md](RELEASE-NOTES-0.1.0-alpha.5.md). Rows and tests: [FEATURES.md](FEATURES.md).
+The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.5.md](release-notes/RELEASE-NOTES-0.1.0-alpha.5.md). Rows and tests: [FEATURES.md](FEATURES.md).
 
 - **The iyakki-core split.** The UI reaches the core through facets with fakes; direct agent uses 2,433 to 509; new leaf crates (`iyakki-shared`, `iyakki-dash`, `iyakki-flowsx`, `iyakki-extagentx`, `iyakki-disksx`, `iyakki-memx`).
 - **UI SDK:** embeddable Chat, Browser, Files, Terminal, Editor, Audio/Media and Camera components; tokens, skins, fonts; display list v2; developer guide, recipes, `app-check`, skills and a graded benchmark.
@@ -147,7 +154,7 @@ The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.
 
 ## [0.1.0-alpha.4] - 2026-11-15
 
-The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.4.md](RELEASE-NOTES-0.1.0-alpha.4.md). Rows and tests: [FEATURES.md](FEATURES.md).
+The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.4.md](release-notes/RELEASE-NOTES-0.1.0-alpha.4.md). Rows and tests: [FEATURES.md](FEATURES.md).
 
 - **Faster development.** The apps are their own crate (`iyakki-apps`); `iyakki dev push-apps` (one binary delta, no reboot by itself); a reserved `ui` layer in the pack tooling; `docs/development/UI-BOUNDARY.md`.
 - **UI SDK for new apps** (`iyakki-ui-sdk`) with a sample app and a how-to.
@@ -160,7 +167,7 @@ The full account, with where each item was tried, is [RELEASE-NOTES-0.1.0-alpha.
 ## [0.1.0-alpha.3] - 2026-11-14
 
 Prepared on 2026-11-12 from the commits since the alpha.2 release commit; the version in `Cargo.toml` and the date are set when the release is cut. The full account, with
-where each item was tried (real machines, a real model, a real browser, or only fakes), is [RELEASE-NOTES-0.1.0-alpha.3.md](RELEASE-NOTES-0.1.0-alpha.3.md). Rows and tests: [FEATURES.md](FEATURES.md).
+where each item was tried (real machines, a real model, a real browser, or only fakes), is [RELEASE-NOTES-0.1.0-alpha.3.md](release-notes/RELEASE-NOTES-0.1.0-alpha.3.md). Rows and tests: [FEATURES.md](FEATURES.md).
 
 - **Updates and the image.** Layered root and update pack format 2 (keep, delta or full per layer; old devices refuse it before staging; QEMU only), `--lean-image` release, legacy-BIOS write for a shared disk.
 - **Screen and idle machine.** Mac profile chords (Ctrl+Cmd+Q signs out after a confirm card, Ctrl+Cmd+L locks), own cameras closed on leaving the tile, idle Home redraws every 500 ms, screen saver Stars and Photos and a start-now chord, desktop views, experimental compressed memory and boot-order prefetch.

@@ -603,3 +603,26 @@ fn the_network_cards_fit_at_360_wide_and_at_three_times_the_text() {
     }
     touchable(&make);
 }
+
+#[test]
+fn with_the_popup_on_look_for_wifi_asks_the_host_for_the_picker_and_leaves_no_inline_list() {
+    use iyakki_settings_panel::Open;
+    let m = MemNetwork::new();
+    let mut h = host(NetworkPanel::new(Box::new(m.clone())).with_wifi_popup(), TALL);
+    key(&mut h, 'w');
+    h.tick(10);
+    assert_eq!(h.app.p.take_open(), Some(Open::App("wifi".into(), "pick".into())));
+    let l = h.record();
+    assert!(!has_text(&l, "Wi-Fi networks in range"), "the long inline list is gone");
+    assert!(m.audit_log().iter().any(|(a, _)| a == "settings.wifi.scan"), "the look is still audited");
+    assert!(m.calls().is_empty(), "the page does not scan itself: the popup does, through the core");
+}
+
+#[test]
+fn without_the_popup_the_inline_list_stays_for_a_host_that_has_none() {
+    let (_m, mut h) = net();
+    scan(&mut h);
+    let l = h.record();
+    assert!(has_text(&l, "Wi-Fi networks in range"));
+    assert!(h.app.p.take_open().is_none());
+}

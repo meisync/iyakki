@@ -153,6 +153,28 @@ impl DoorConnector for MemConn {
         self.dirs.lock().unwrap().insert(path.into());
         Ok(())
     }
+    fn append(&self, path: &str, offset: u64, bytes: &[u8]) -> Result<(), String> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        let mut f = self.files.lock().unwrap();
+        let have = f.get(path).map_or(0, |b| b.len() as u64);
+        if have != offset {
+            return Err(format!("the file holds {have} bytes, not {offset}"));
+        }
+        f.entry(path.to_string()).or_default().extend_from_slice(bytes);
+        Ok(())
+    }
+    fn rename_new(&self, from: &str, to: &str) -> Result<(), String> {
+        let mut f = self.files.lock().unwrap();
+        if f.contains_key(to) {
+            return Err("that name already exists".into());
+        }
+        let b = f.remove(from).ok_or("no such file")?;
+        f.insert(to.to_string(), b);
+        Ok(())
+    }
+    fn remove(&self, path: &str) -> Result<(), String> {
+        self.files.lock().unwrap().remove(path).map(|_| ()).ok_or_else(|| "no such file".to_string())
+    }
     fn release(&self) {
         self.released.store(true, Ordering::SeqCst);
     }
@@ -529,4 +551,194 @@ fn every_step_is_audited_by_names_and_sizes_and_never_by_content() {
     }
     assert!(!all.contains("TOP-SECRET-CONTENT"), "contents must never reach the audit:\n{all}");
     assert_eq!(d.audit_lines().len(), seen.lock().unwrap().len());
+}
+
+// ---- F-SDK-9950e: bytes in pieces into a file of the offered folder (Append, AppendAnswer, Finish, Discard) ----
+
+fn append(path: &str, offset: u64, total: u64, bytes: &[u8]) -> DoorReq {
+    DoorReq::Append { path: path.into(), offset, total, b64: b64_encode(bytes) }
+}
+
+/// The first piece's question and the person's yes.
+fn allow_append(d: &HostDoor, f: &MemFiles, path: &str, total: u64) {
+    let c = card_call(call(d, f, append(path, 0, total, b"")));
+    assert!(matches!(call(d, f, DoorReq::AppendAnswer { call: c, approve: true }).unwrap(), DoorReply::Done { .. }));
+}
+
+#[test]
+fn a_save_in_pieces_asks_first_nothing_reaches_the_folder_before_the_yes_and_a_no_ends_it() {
+    let conn = MemConn::with(&[("a.txt", "x")]);
+    let (d, f) = (open(&conn), MemFiles::default());
+    let DoorReply::Card { call: c1, words } = call(&d, &f, append("big.bin", 0, 10, b"abcd")).unwrap() else { panic!() };
+    assert!(words.contains("big.bin") && words.contains("Ann's laptop") && words.contains("Photos") && words.contains("10 B"), "{words}");
+    assert!(conn.files.lock().unwrap().keys().all(|k| !k.starts_with("big.bin")), "nothing written before the yes");
+    // asked again before the answer: the same question, not a second one
+    assert_eq!(card_call(call(&d, &f, append("big.bin", 0, 10, b"abcd"))), c1);
+    assert!(call(&d, &f, DoorReq::AppendAnswer { call: "nope".into(), approve: true }).is_err());
+    let w = words_of(call(&d, &f, DoorReq::AppendAnswer { call: c1, approve: false }));
+    assert!(w.contains("Not saved"), "{w}");
+    assert!(conn.files.lock().unwrap().keys().all(|k| !k.starts_with("big.bin")));
+    // after a no the next piece asks again with a new question
+    assert!(matches!(call(&d, &f, append("big.bin", 0, 10, b"abcd")).unwrap(), DoorReply::Card { .. }));
+}
+
+fn words_of(r: Result<DoorReply, String>) -> String {
+    words(r)
+}
+
+#[test]
+fn pieces_in_order_make_a_part_file_and_finish_gives_it_its_name_without_replacing_anything() {
+    let conn = MemConn::with(&[("a.txt", "x"), ("big.bin", "OLD")]);
+    let (d, f) = (open(&conn), MemFiles::default());
+    allow_append(&d, &f, "big.bin", 6);
+    call(&d, &f, append("big.bin", 0, 6, b"abc")).unwrap();
+    assert_eq!(conn.get("big.bin.part").as_deref(), Some("abc"));
+    call(&d, &f, append("big.bin", 3, 6, b"def")).unwrap();
+    let w = words_of(call(&d, &f, DoorReq::Finish { path: "big.bin".into() }));
+    assert!(w.contains("big (2).bin"), "{w}");
+    assert_eq!(conn.get("big.bin").as_deref(), Some("OLD"), "the file that was there stays");
+    assert_eq!(conn.get("big (2).bin").as_deref(), Some("abcdef"));
+    assert!(conn.get("big.bin.part").is_none());
+    // a finished file needs a new question
+    assert!(matches!(call(&d, &f, append("big.bin", 0, 6, b"abc")).unwrap(), DoorReply::Card { .. }));
+}
+
+#[test]
+fn a_piece_out_of_order_a_short_finish_and_a_too_big_piece_are_refused_in_words() {
+    let conn = MemConn::with(&[("a.txt", "x")]);
+    let (d, f) = (open(&conn), MemFiles::default());
+    allow_append(&d, &f, "n.bin", 8);
+    call(&d, &f, append("n.bin", 0, 8, b"abc")).unwrap();
+    let e = call(&d, &f, append("n.bin", 5, 8, b"zz")).unwrap_err();
+    assert!(e.contains("holds 3 bytes"), "{e}");
+    let e = call(&d, &f, append("n.bin", 0, 8, b"zz")).unwrap_err();
+    assert!(e.contains("holds 3 bytes"), "{e}");
+    let e = call(&d, &f, DoorReq::Finish { path: "n.bin".into() }).unwrap_err();
+    assert!(e.contains("3 of 8"), "{e}");
+    assert!(conn.get("n.bin").is_none(), "a short file is never given its name");
+    let e = call(&d, &f, append("n.bin", 3, 8, b"123456")).unwrap_err();
+    assert!(e.contains("more than"), "{e}");
+    let big = DoorReq::Append { path: "n.bin".into(), offset: 3, total: 8, b64: b64_encode(&vec![0u8; MAX_APPEND_PIECE + 1]) };
+    assert!(check_door_req(&big).unwrap_err().contains("4 MB"));
+    assert!(check_door_req(&append("huge", 0, MAX_APPEND_TOTAL + 1, b"")).unwrap_err().contains("GB"));
+    assert!(check_door_req(&DoorReq::Append { path: "n.bin".into(), offset: 0, total: 1, b64: "!!!".into() }).is_err());
+}
+
+#[test]
+fn only_a_plain_name_of_the_offered_folder_is_saved_never_a_key_a_part_name_or_a_way_out() {
+    let conn = MemConn::with(&[("a.txt", "x")]);
+    let (d, f) = (open(&conn), MemFiles::default());
+    for p in ["../x", "/etc/x", "a/../b", "id_rsa", "d/.ssh/x", "k.pem", "", "x.part", "dir/y.PART"] {
+        assert!(call(&d, &f, append(p, 0, 1, b"a")).is_err(), "{p}");
+        assert!(call(&d, &f, DoorReq::Finish { path: p.into() }).is_err(), "{p}");
+        assert!(call(&d, &f, DoorReq::Discard { path: p.into() }).is_err(), "{p}");
+    }
+    assert!(conn.files.lock().unwrap().len() == 1);
+    // another app, and a door nobody opened
+    assert!(d.call(&f, "ann", "chat", &append("a.bin", 0, 1, b"a")).unwrap_err().contains("Only the Files app"));
+    let shut = HostDoor::new();
+    assert!(call(&shut, &f, append("a.bin", 0, 1, b"a")).unwrap_err().contains("No folder"));
+    // a connector that cannot save in pieces says so
+    struct Old;
+    impl DoorConnector for Old {
+        fn list(&self, _: &str) -> Result<Vec<DoorEntry>, String> {
+            Ok(Vec::new())
+        }
+        fn read(&self, _: &str, _: usize) -> Result<Vec<u8>, String> {
+            Err("x".into())
+        }
+        fn exists(&self, _: &str) -> Result<bool, String> {
+            Ok(false)
+        }
+        fn write(&self, _: &str, _: &[u8], _: bool) -> Result<(), String> {
+            Ok(())
+        }
+        fn mkdir(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let o = HostDoor::new();
+    let c = card_call(o.offer("ann", "L", "F", H2, Arc::new(Old)));
+    call(&o, &f, DoorReq::OfferAnswer { call: c, approve: true }).unwrap();
+    allow_append(&o, &f, "a.bin", 1);
+    assert!(call(&o, &f, append("a.bin", 0, 1, b"a")).unwrap_err().contains("cannot save in pieces"));
+}
+
+#[test]
+fn discard_throws_the_part_away_and_letting_the_folder_go_forgets_the_yes() {
+    let conn = MemConn::with(&[("a.txt", "x")]);
+    let (d, f) = (open(&conn), MemFiles::default());
+    allow_append(&d, &f, "n.bin", 4);
+    call(&d, &f, append("n.bin", 0, 4, b"ab")).unwrap();
+    call(&d, &f, DoorReq::Discard { path: "n.bin".into() }).unwrap();
+    assert!(conn.get("n.bin.part").is_none());
+    assert!(matches!(call(&d, &f, append("n.bin", 0, 4, b"ab")).unwrap(), DoorReply::Card { .. }), "a discarded save asks again");
+    allow_append(&d, &f, "n.bin", 4);
+    call(&d, &f, DoorReq::Revoke).unwrap();
+    let c = card_call(d.offer("ann", "Ann's laptop", "Photos", H2, conn.clone()));
+    call(&d, &f, DoorReq::OfferAnswer { call: c, approve: true }).unwrap();
+    assert!(matches!(call(&d, &f, append("n.bin", 0, 4, b"cd")).unwrap(), DoorReply::Card { .. }), "the yes does not outlive the grant");
+}
+
+#[test]
+fn a_save_in_pieces_is_audited_once_per_file_by_name_and_size_never_by_content() {
+    let conn = MemConn::with(&[("a.txt", "x")]);
+    let (d, f) = (open(&conn), MemFiles::default());
+    allow_append(&d, &f, "secret-plan.txt", 6);
+    call(&d, &f, append("secret-plan.txt", 0, 6, b"TOPSEC")).unwrap();
+    call(&d, &f, DoorReq::Finish { path: "secret-plan.txt".into() }).unwrap();
+    let a = d.audit_lines().join("\n");
+    assert!(a.contains("door.append.asked secret-plan.txt 6 bytes") && a.contains("door.append.yes secret-plan.txt") && a.contains("door.append.done secret-plan.txt 6 bytes"), "{a}");
+    assert_eq!(a.matches("door.append.done").count(), 1);
+    assert!(!a.contains("TOPSEC") && !a.contains("VE9QU0VD"), "{a}");
+}
+
+#[test]
+fn the_new_requests_are_plain_json_and_come_back_the_same() {
+    for r in [append("a.bin", 4, 9, b"xy"), DoorReq::AppendAnswer { call: "c".into(), approve: true }, DoorReq::Finish { path: "a".into() }, DoorReq::Discard { path: "a".into() }] {
+        let t = serde_json::to_string(&r).unwrap();
+        assert_eq!(serde_json::from_str::<DoorReq>(&t).unwrap(), r);
+    }
+    assert!(serde_json::to_string(&append("a", 0, 1, b"")).unwrap().contains("\"op\":\"append\""));
+}
+
+// ---- F-SDK-9977: the pump, a copy advances without any request from a Files window ----
+
+#[test]
+fn the_pump_moves_a_running_copy_on_with_no_request_and_leaves_a_paused_or_let_go_one_alone() {
+    let conn = MemConn::with(&[("a.txt", "A"), ("b.txt", "B"), ("c.txt", "C")]);
+    let d = open(&conn);
+    let f = MemFiles::default();
+    let one = yes(&d, &f, ask_in(&d, &f, &["a.txt", "b.txt"], Exists::Fail));
+    // nobody asks anything now: only the pump runs (the Uploads folder, then a.txt, then b.txt)
+    assert_eq!(d.pump(&f), 1, "one running copy was moved one step");
+    assert_eq!(d.pump(&f), 1);
+    assert_eq!(f.get("Uploads/a.txt").as_deref(), Some("A"));
+    assert_eq!(d.pump(&f), 1);
+    assert_eq!(f.get("Uploads/b.txt").as_deref(), Some("B"));
+    assert_eq!(state(&d, &f, one), JobState::Done);
+    assert_eq!(d.pump(&f), 0, "nothing runs: the pump does nothing and opens nothing");
+    // a paused copy stays where it is
+    let two = yes(&d, &f, ask_in(&d, &f, &["c.txt"], Exists::Fail));
+    call(&d, &f, DoorReq::Pause { job: two }).unwrap();
+    assert_eq!(d.pump(&f), 0);
+    assert!(f.get("Uploads/c.txt").is_none());
+    // resumed, then the folder is let go: the pump moves nothing and the copy is cancelled
+    call(&d, &f, DoorReq::Resume { job: two }).unwrap();
+    call(&d, &f, DoorReq::Revoke).unwrap();
+    assert_eq!(d.pump(&f), 0);
+    assert!(f.get("Uploads/c.txt").is_none());
+}
+
+#[test]
+fn the_pump_writes_the_same_audit_lines_as_a_window_would_and_never_reads_for_a_folder_nobody_copies() {
+    let conn = MemConn::with(&[("a.txt", "A")]);
+    let d = open(&conn);
+    let f = MemFiles::default();
+    let reads = conn.calls.load(Ordering::SeqCst);
+    assert_eq!(d.pump(&f), 0);
+    assert_eq!(conn.calls.load(Ordering::SeqCst), reads, "no copy waits, so the connector is asked nothing");
+    yes(&d, &f, ask_in(&d, &f, &["a.txt"], Exists::Fail));
+    while d.pump(&f) > 0 {}
+    assert!(d.audit_lines().iter().any(|l| l.contains("job.done")), "{:?}", d.audit_lines());
 }

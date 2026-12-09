@@ -1,5 +1,5 @@
-//! `iyakki dev work ...` (F-DEV-20, the read half): the arguments and the plain lines each answer is written in. The changes (assign, cancel, pause, resume,
-//! plans, the kill switch) are a later row and say so.
+//! `iyakki dev work ...`: the arguments and the plain lines each answer is written in. The reads are F-DEV-20 (scope debug); the changes (assign from a
+//! file, cancel, pause, resume, plans, the kill switch) are F-DEV-21 (scope work).
 
 use serde_json::Value;
 
@@ -14,6 +14,24 @@ pub enum Work {
     Digest,
     /// The changes since a cursor.
     Watch(u64),
+    /// Give the master the work item a JSON file describes (F-DEV-21).
+    Assign(String),
+    Cancel(String),
+    /// Hold an item back (`true`) or let it go again (`false`).
+    Pause(String, bool),
+    PlanPropose(String),
+    PlanAccept(String),
+    PlanReject(String),
+    Kill(bool),
+}
+
+const CHANGE_USAGE: &str = "usage: iyakki dev work assign FILE.json | cancel ID | pause ID | resume ID | plan propose FILE.json | plan accept ID | plan reject ID | kill on|off";
+
+fn one(args: &[String]) -> Option<String> {
+    match args {
+        [_, v] if !v.starts_with('-') => Some(v.clone()),
+        _ => None,
+    }
 }
 
 pub fn parse(args: &[String]) -> Result<Work, String> {
@@ -29,8 +47,22 @@ pub fn parse(args: &[String]) -> Result<Work, String> {
             (Some("--since"), Some(n)) => n.parse::<u64>().map(Work::Watch).map_err(|_| "--since takes a whole number (the cursor the last watch printed)".to_string()),
             _ => Err("usage: iyakki dev work watch [--since N]".into()),
         },
-        Some("assign" | "cancel" | "pause" | "resume" | "plan" | "kill") => Err("changing the fleet's work from here is not built yet: only status, digest and watch are (the change commands will need the work scope)".into()),
-        _ => Err("usage: iyakki dev work status [ID] | digest | watch [--since N]".into()),
+        Some("assign") => one(args).map(Work::Assign).ok_or_else(|| CHANGE_USAGE.to_string()),
+        Some("cancel") => one(args).map(Work::Cancel).ok_or_else(|| CHANGE_USAGE.to_string()),
+        Some("pause") => one(args).map(|i| Work::Pause(i, true)).ok_or_else(|| CHANGE_USAGE.to_string()),
+        Some("resume") => one(args).map(|i| Work::Pause(i, false)).ok_or_else(|| CHANGE_USAGE.to_string()),
+        Some("plan") => match (args.get(1).map(String::as_str), args.len()) {
+            (Some("propose"), 3) if !args[2].starts_with('-') => Ok(Work::PlanPropose(args[2].clone())),
+            (Some("accept"), 3) if !args[2].starts_with('-') => Ok(Work::PlanAccept(args[2].clone())),
+            (Some("reject"), 3) if !args[2].starts_with('-') => Ok(Work::PlanReject(args[2].clone())),
+            _ => Err(CHANGE_USAGE.to_string()),
+        },
+        Some("kill") => match (args.get(1).map(String::as_str), args.len()) {
+            (Some("on"), 2) => Ok(Work::Kill(true)),
+            (Some("off"), 2) => Ok(Work::Kill(false)),
+            _ => Err(CHANGE_USAGE.to_string()),
+        },
+        _ => Err("usage: iyakki dev work status [ID] | digest | watch [--since N] | assign FILE.json | cancel ID | pause ID | resume ID | plan propose|accept|reject ... | kill on|off".into()),
     }
 }
 
@@ -41,7 +73,37 @@ pub fn request(w: &Work) -> (String, Vec<(String, String)>) {
         Work::Status(Some(id)) => ("/v1/dev/work/status".into(), vec![("id".into(), id.clone())]),
         Work::Digest => ("/v1/dev/work/digest".into(), vec![]),
         Work::Watch(n) => ("/v1/dev/work/watch".into(), vec![("since".into(), n.to_string())]),
+        // the changes are posts: see [`post_of`]
+        _ => (String::new(), vec![]),
     }
+}
+
+/// The most a spec or plan file may be (the device refuses more).
+const FILE_MAX: usize = 64 * 1024;
+
+/// The signed POST a change makes: its path and JSON body (a file is read here, on this computer, through `read`, and must be one JSON text of at most
+/// 64 KiB). `None` for a read.
+pub fn post_of(w: &Work, read: &dyn Fn(&str) -> Result<Vec<u8>, String>) -> Result<Option<(String, Vec<u8>)>, String> {
+    let file = |p: &str| -> Result<Vec<u8>, String> {
+        let b = read(p)?;
+        if b.len() > FILE_MAX {
+            return Err(format!("{p} is too big: a work file is at most 64 KiB"));
+        }
+        serde_json::from_slice::<Value>(&b).map_err(|e| format!("{p} is not JSON: {e}"))?;
+        Ok(b)
+    };
+    let id = |i: &str| serde_json::json!({ "id": i }).to_string().into_bytes();
+    Ok(Some(match w {
+        Work::Assign(f) => ("/v1/dev/work/assign".into(), file(f)?),
+        Work::PlanPropose(f) => ("/v1/dev/work/plan/propose".into(), file(f)?),
+        Work::Cancel(i) => ("/v1/dev/work/cancel".into(), id(i)),
+        Work::Pause(i, true) => ("/v1/dev/work/pause".into(), id(i)),
+        Work::Pause(i, false) => ("/v1/dev/work/resume".into(), id(i)),
+        Work::PlanAccept(i) => ("/v1/dev/work/plan/accept".into(), id(i)),
+        Work::PlanReject(i) => ("/v1/dev/work/plan/reject".into(), id(i)),
+        Work::Kill(on) => ("/v1/dev/work/kill".into(), serde_json::json!({ "on": on }).to_string().into_bytes()),
+        Work::Status(_) | Work::Digest | Work::Watch(_) => return Ok(None),
+    }))
 }
 
 fn s(v: &Value) -> String {
@@ -102,6 +164,16 @@ pub(super) fn run(args: &Args, connect: &dyn Fn() -> Result<DevClient, String>, 
         a.push(n.to_string());
     }
     let w = parse(&a)?;
+    let read = |p: &str| std::fs::read(p).map_err(|e| format!("cannot read {p}: {e}"));
+    if let Some((path, body)) = post_of(&w, &read)? {
+        let v = connect()?.call("POST", &path, &[], &body)?;
+        if args.has("--json") {
+            out(&serde_json::to_string_pretty(&v).unwrap_or_default());
+        } else {
+            out(v["said"].as_str().unwrap_or("Done."));
+        }
+        return Ok(());
+    }
     let (path, q) = request(&w);
     let q: Vec<(&str, &str)> = q.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let v = connect()?.call("GET", &path, &q, b"")?;
@@ -113,6 +185,7 @@ pub(super) fn run(args: &Args, connect: &dyn Fn() -> Result<DevClient, String>, 
         Work::Status(Some(_)) => render_status(&v),
         Work::Status(None) | Work::Digest => render_digest(&v),
         Work::Watch(_) => render_watch(&v),
+        _ => String::new(),
     });
     Ok(())
 }

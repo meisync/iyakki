@@ -206,6 +206,10 @@ fn relay_loop(sh: Arc<Shared>) {
     if sh.dm.work_reader().is_none() {
         sh.dm.set_work_reader(Arc::new(iyakki_agent::devmode::workread::HubWorkRead::new(svc.dir().to_path_buf())));
     }
+    // and changes it under the `work` scope (F-DEV-21)
+    if sh.dm.work_actor().is_none() {
+        sh.dm.set_work_actor(Arc::new(iyakki_agent::devmode::workread::HubWorkAct::new(svc.dir().to_path_buf())));
+    }
         let core = iyakki_agent::contract_local::core_for(svc);
         let audit = |a: &str, d: &str| sh.env.audit.record("relay", a, d);
         // the first-contact question waits on this machine's screen; no remote client can answer it
@@ -237,6 +241,8 @@ fn connection(stream: TcpStream, peer: SocketAddr, sh: &Shared) {
     let resp = loop {
         match crate::http::parse_limited(&buf, ops::MAX_PACKAGE) {
             Parse::Done(r) => {
+                // the handshake is done once the request is read: one names-only line of the negotiated group (F-PQ-04)
+                iyakki_tlsprov::note_server(crate::tls::ENDPOINT, &conn.conn);
                 if iyakki_agent::devmode::contract::is_events_route(&r.method, &r.path) {
                     // a stream: the connection stays open and the contract writes to it; a refusal before it starts is an ordinary answer
                     match stream_route(&r, peer, sh, &mut conn) {
@@ -425,7 +431,7 @@ fn signed(req: &Request, peer: SocketAddr, sh: &Shared) -> Response {
             sh.dm.log(&k.name, &k.account, "dev.whoami", "", true);
             Response::json(200, &json!({ "device": sh.env.hostname, "computer": k.name, "account": k.account, "role": role, "status": sh.dm.status_text(), "scopes": k.scopes }))
         }
-        ("POST", "/v1/dev/install") => match ops::install(svc, &store, &sh.dm, &actor, &who, req.body.clone(), q("scope") == "shared") {
+        ("POST", "/v1/dev/install") => match ops::install_asked(&iyakki_agent::devmode::appcards::DevCards(&sh.dm), svc, &store, &sh.dm, &actor, &who, req.body.clone(), q("scope") == "shared") {
             Ok(r) => {
                 audit("devmode.install", &format!("{}:{} {} ({})", r.kind, r.name, r.version, r.scope));
                 Response::json(200, &serde_json::to_value(&r).unwrap_or_default())
@@ -435,7 +441,7 @@ fn signed(req: &Request, peer: SocketAddr, sh: &Shared) -> Response {
                 Response::error(422, &e)
             }
         },
-        ("POST", "/v1/dev/uninstall") => match ops::uninstall(svc, &store, &sh.dm, &actor, &who, q("id")) {
+        ("POST", "/v1/dev/uninstall") => match ops::uninstall_asked(&iyakki_agent::devmode::appcards::DevCards(&sh.dm), svc, &store, &sh.dm, &actor, &who, q("id")) {
             Ok(r) => {
                 audit("devmode.uninstall", &format!("{}:{} {}", r.kind, r.name, r.version));
                 Response::json(200, &json!({ "kind": r.kind, "name": r.name, "version": r.version }))
@@ -510,6 +516,7 @@ pub fn watch(env: ShellEnv, tls_dir: PathBuf) -> std::io::Result<std::thread::Jo
         let mut running: Option<(DevServer, u16)> = None;
         let mut last_error = String::new();
         let mut last_fw_error = String::new();
+        let mut last_fleet_fw_error = String::new();
         dm.fw_start_reset();
         let mut sweep = iyakki_agent::devmode::kubeappr::SweepTimer::default();
         loop {
@@ -533,6 +540,9 @@ pub fn watch(env: ShellEnv, tls_dir: PathBuf) -> std::io::Result<std::thread::Jo
                 }
             }
             crate::devfw::tick(&dm, &iyakki_fw::service::Handle::Global, &|a, d| env.audit.record("system", a, d), &mut last_fw_error);
+            // the fleet channel's port (KI-5991): open for the local network while this computer is in a fleet
+            let fleet_hub = iyakki_agent::fleet_hub::Hub::open_if_present(env.services.dir());
+            crate::fleetfw::tick(fleet_hub.as_deref(), &iyakki_fw::service::Handle::Global, &|a, d| env.audit.record("system", a, d), &mut last_fleet_fw_error);
             let port = dm.state().port();
             if running.as_ref().is_some_and(|(_, p)| !on || *p != port) {
                 running = None;

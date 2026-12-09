@@ -78,7 +78,7 @@ fn setup() -> (Machine, Arc<FakeCore>, Arc<RemoteCoreSound>, Arc<Mutex<Vec<Strin
 }
 
 fn speakers() -> Output {
-    Output { card: 1, device: 0, card_id: "PCH".into(), card_name: "HDA Intel PCH".into(), pcm_name: "ALC3246 Analog".into(), kind: Kind::Hdmi, connected: Some(true), monitor: Some("LG TV".into()), speakers: Some(true), hdmi_no: 2, digital_off: false, builtin_speaker: true, hw_volume: Some("Master".into()), dummy_volume: false }
+    Output { card: 1, device: 0, card_id: "PCH".into(), card_name: "HDA Intel PCH".into(), pcm_name: "ALC3246 Analog".into(), kind: Kind::Hdmi, connected: Some(true), monitor: Some("LG TV".into()), speakers: Some(true), hdmi_no: 2, digital_off: false, builtin_speaker: true, hw_volume: Some("Master".into()), dummy_volume: false, hw_stage: vec!["Master".into(), "Speaker".into()] }
 }
 
 #[test]

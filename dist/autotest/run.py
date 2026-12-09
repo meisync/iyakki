@@ -33,6 +33,7 @@ import results as R  # noqa: E402
 import verbs  # noqa: E402
 import infra  # noqa: E402
 import netfakes  # noqa: E402
+import pairlib  # noqa: E402
 
 SCENARIO_DIR = os.path.join(HERE, "scenarios")
 WORK = os.path.join(os.path.expanduser("~"), "iyakki-work")
@@ -47,7 +48,8 @@ PROFILES = {"ram": {}, "data": {"data_disk": True}, "idle": {}, "full": {"data_d
             # the UI-program profiles of dist/qemu/session-checks.py (the same words, the same boot options)
             "ui_default": {"ui_default": True}, "ui_devpage": {}, "ui_live": {"ui_default": True}, "ui_split": {"ui_default": True},
             "ui_web": {"ui_default": True, "append": "iyakki.web=http:8080"}}
-TARGET_OF_PROFILE = {"qemu": "qemu", "browser": "browser", "machine": "real"}
+TARGET_OF_PROFILE = {"qemu": "qemu", "browser": "browser", "machine": "real", "pair": "qemu"}
+PAIR_SCRIPT = "dist/qemu/pair-test.py"   # the scenarios of the `pair` profile (several guests of one pack joined by a host-side link; dist/autotest/pairlib.py)
 
 
 # ---- planning (pure) -----------------------------------------------------------------------------------------------
@@ -95,6 +97,10 @@ def problems(entries, known_rows=None):
     return bad
 
 
+def is_pair(e):
+    return (e["meta"].get("host-script") or "").split()[:1] == [PAIR_SCRIPT]
+
+
 def select(entries, profile, rows=None):
     """Entries for the profile (and the --rows filter). A row asked for by name but not for this target is NOT-APPLICABLE for the report."""
     target = TARGET_OF_PROFILE[profile]
@@ -102,6 +108,8 @@ def select(entries, profile, rows=None):
     run, na = [], []
     for e in entries:
         if want is not None and not (want & set(e["rows"])):
+            continue
+        if is_pair(e) != (profile == "pair"):   # the pair scenarios run only in the pair profile, and the pair profile runs nothing else
             continue
         ok = (target in e["targets"]) or (target == "real" and any(t.startswith("hw:") for t in e["targets"]))
         (run if ok else na).append(e)
@@ -180,6 +188,11 @@ def disk_ok(path, limit=0.85):
         p = os.path.dirname(p) or "/"
     u = shutil.disk_usage(p)
     return u.used / float(u.total) <= limit
+
+
+def disk_ok_for(profile, path):
+    """The `pair` profile has its own guard (60 GB free, F-FLEET-19..22 lane qemupair); every other profile keeps the 85 percent rule above."""
+    return pairlib.disk_ok(path) if profile == "pair" else disk_ok(path)
 
 
 def take_lock(path=LOCK):
@@ -451,7 +464,7 @@ def client_refused(sess):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--profile", default="qemu", choices=["qemu", "browser", "machine"])
+    ap.add_argument("--profile", default="qemu", choices=["qemu", "browser", "machine", "pair"])
     ap.add_argument("machine", nargs="?", help="with --profile machine: the paired device name (iyakki dev devices)")
     ap.add_argument("--rows", help="comma separated row ids")
     ap.add_argument("--checklist", action="store_true", help="write the owner's checklist pages (from --results DIR, or from this run)")
@@ -496,8 +509,8 @@ def main(argv=None):
             print("  n/a  %-14s %s" % (",".join(e["rows"]), os.path.basename(e["file"])))
         return 0
     out = os.path.abspath(a.out or os.path.join(WORK, "autotest", time.strftime("%Y%m%d-%H%M%S")))
-    if not disk_ok(out):
-        print("autotest: the disk is above 85 percent; clean ~/iyakki-work first", file=sys.stderr)
+    if not disk_ok_for(a.profile, out):
+        print("autotest: %s" % ("the pair profile needs 60 GB free on the home disk" if a.profile == "pair" else "the disk is above 85 percent; clean ~/iyakki-work first"), file=sys.stderr)
         return 4
     if gate_running():
         print("autotest: the release gate holds its lock; try again when it is done", file=sys.stderr)
@@ -517,7 +530,7 @@ def main(argv=None):
     try:
         for e in na:
             recs += build_results(e, TARGET_OF_PROFILE[a.profile], "NOT-APPLICABLE", "scenario is not written for the %s target" % a.profile, meta, feat_idx, {})
-        if a.profile == "qemu":
+        if a.profile in ("qemu", "pair"):
             if not a.image:
                 print("--image BUILD_DIR is needed for the qemu profile", file=sys.stderr)
                 return 2

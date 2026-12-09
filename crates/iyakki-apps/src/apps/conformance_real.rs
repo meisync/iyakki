@@ -52,7 +52,7 @@ fn the_runlog_contract_holds_for_the_real_run_store() {
     let store = cx.runs();
     let mut p = super::runlog_sdk::CoreRunLogPort::new(&cx);
     iyakki_ui_sdk::conformance::runlog_contract(&mut p, &mut |_, id, started, prompt| {
-        let log = CoreLog { id: id.into(), session: None, task_id: None, row: None, agent: None, user: user.clone(), started, prompt: prompt.into(), status: "completed".into(), events: vec![RunEvent::Final { text: "done".into() }] };
+        let log = CoreLog { id: id.into(), session: None, task_id: None, row: None, agent: None, origin: None, user: user.clone(), started, prompt: prompt.into(), status: "completed".into(), events: vec![RunEvent::Final { text: "done".into() }] };
         store.save(&log).unwrap();
     });
 }
@@ -79,7 +79,7 @@ fn the_chat_desk_contract_holds_for_the_real_run_store() {
     let store = cx.runs();
     let mut p = super::chat_sdk::CoreChatDeskPort::new(&cx);
     iyakki_ui_sdk::conformance::chat_desk_contract(&mut p, &mut |_, id, started, prompt, answer| {
-        let log = CoreLog { id: id.into(), session: None, task_id: None, row: None, agent: None, user: user.clone(), started, prompt: prompt.into(), status: "completed".into(), events: vec![RunEvent::Final { text: answer.into() }] };
+        let log = CoreLog { id: id.into(), session: None, task_id: None, row: None, agent: None, origin: None, user: user.clone(), started, prompt: prompt.into(), status: "completed".into(), events: vec![RunEvent::Final { text: answer.into() }] };
         store.save(&log).unwrap();
     });
 }

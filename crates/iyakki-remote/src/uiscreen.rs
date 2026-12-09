@@ -137,6 +137,10 @@ impl Gate for UiGate {
         self.screen(session, None)
     }
 
+    fn unlock_vault(&self, user: &str, password: &str) -> Result<(), LoginError> {
+        self.c.unlock_vault(user, password)
+    }
+
     fn enroll_device_key(&self, user: &str, key: &str) -> Result<String, String> {
         self.c.enroll_device_key(user, key)
     }

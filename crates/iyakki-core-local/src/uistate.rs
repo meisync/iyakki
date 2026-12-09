@@ -122,6 +122,10 @@ impl AppData for LocalUiState {
 }
 
 impl Desktop for LocalUiState {
+    fn screen_size(&self) -> Option<(u32, u32)> {
+        crate::screen::facts().screen_size()
+    }
+
     fn dock(&self, user: &str) -> Option<Vec<String>> {
         self.ui_json(user)?["dock_items"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
     }

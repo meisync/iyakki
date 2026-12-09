@@ -67,7 +67,7 @@ impl Switch {
             Switch::Held => "The Bluetooth drivers are set aside until firmware exists. Install the firmware, or load the driver anyway (under Advanced).",
             Switch::NeedsFirmware => "The controller is found but runs in its start-up state: it has no address until its firmware file is installed. The file is fetched for your own Mac at your click, never shipped.",
             Switch::NotSetUp => "The controller has no valid address, so the kernel will not use it.",
-            Switch::NoAnswer => "The kernel made the controller but it never answered: a firmware or serial-link problem. See TROUBLESHOOTING.",
+            Switch::NoAnswer => "The kernel made the controller but it never answered: a firmware or serial-link problem. If it stays like this, switch the computer fully off for 10 seconds and on again, a restart cannot reset this controller. See TROUBLESHOOTING.",
         }
     }
 
@@ -98,6 +98,14 @@ pub struct BtView {
 }
 
 impl BtView {
+    /// Why the switch cannot be pressed; for a controller that does not answer it ends with what the core tried and the cold-boot advice.
+    pub fn why_text(&self) -> String {
+        match (&self.state.recovery, self.switch) {
+            (Some(r), Switch::NoAnswer) => format!("{} {r}", self.switch.why()),
+            _ => self.switch.why().to_string(),
+        }
+    }
+
     pub fn fixes(&self) -> Vec<Fix> {
         let mut v = Vec::new();
         if self.switch == Switch::NeedsFirmware {
@@ -305,6 +313,8 @@ pub struct BtModel {
     pub pair_target: Option<Found>,
     prev: Option<Live>,
     logged_open: bool,
+    /// Words when the device control did not answer at the last heartbeat.
+    unserved: Option<String>,
 }
 
 #[derive(Clone)]
@@ -341,6 +351,7 @@ impl BtModel {
             pair_target: None,
             prev: None,
             logged_open: false,
+            unserved: None,
         }
     }
 
@@ -352,6 +363,11 @@ impl BtModel {
         };
         let radio_on = !state.switches.is_empty() && !state.soft_blocked() && !state.hard_blocked();
         BtView { state, switch, headline, detail, address, powered, radio_on }
+    }
+
+    /// What the device control said when it did not answer (F-SDK-9976d); `None` when it answered.
+    pub fn unserved(&self) -> Option<&str> {
+        self.unserved.as_deref()
     }
 
     /// Look at the hardware again at the next [`poll`](Self::poll).
@@ -395,6 +411,15 @@ impl BtModel {
                 );
                 self.say(line);
             }
+        }
+        self.unserved = self.port.unserved();
+        if self.unserved.is_some() {
+            // the empty answers of an unread control are not "none": nothing stale is kept as current either
+            self.devices.clear();
+            self.tether_ip = None;
+            self.pair = PairState::Idle;
+            self.prev = None;
+            return;
         }
         let live = Live { devices: self.port.devices(), pair: self.port.pair_state(), tether: self.port.tether_view(), audio: self.port.audio_view() };
         self.tether_ip = if live.tether.state == TetherState::Connected { self.port.tether_address() } else { None };

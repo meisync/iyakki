@@ -43,6 +43,7 @@ rect 0 0 800 480 0a090c82
 hit 0 0 800 480 2200 button Behind%20the%20dialog
 shadow 205 120.15 390 239.7 16 6 0000005a
 rrect 205 120.15 390 239.7 28 2b2930ff
+outline 205 120.15 390 239.7 16 0.5 49454fff
 text 217 132.15 20 e6e0e9ff bold May%20the%20assistant%20look%20at
 text 217 159.15 20 e6e0e9ff bold bank.example%3F
 clip 217 192.15 366 56.699997

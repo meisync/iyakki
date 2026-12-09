@@ -65,6 +65,7 @@ hit 756 96.5 24 363.5 10 button Scroll%20bar
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 2000 button Behind%20the%20dialog
 rrect 120 48.274994 560 383.45 10 0c0e13ff
+outline 120 48.274994 560 383.45 10 1 3a3f4eff
 text 132 60.274994 20 eaedf4ff bold Share%20diagnostics
 text 132 89.274994 13 acb2c2ff regular Saved%3A%20home%2Fiyakki-diagnostics.txt
 clip 132 112.825 536 273.9

@@ -71,3 +71,4 @@ __pycache__/
 # split tool scratch (hold local paths): never commit
 dist/split/.facade-backup.json
 dist/split/.lastrun.json
+tests/steps/out/

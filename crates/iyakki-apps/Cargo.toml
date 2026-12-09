@@ -101,11 +101,13 @@ iyakki-tile-hostfiles = { path = "../iyakki-tile-hostfiles" }
 iyakki-devtools-engine = { path = "../iyakki-devtools-engine" }
 iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
 iyakki-app-sample = { path = "../iyakki-app-sample" }
+iyakki-app-machines = { path = "../iyakki-app-machines" }
 iyakki-app-edit = { path = "../iyakki-app-edit" }
 iyakki-app-terminal = { path = "../iyakki-app-terminal" }
 iyakki-app-markdown = { path = "../iyakki-app-markdown" }
 iyakki-app-launcher = { path = "../iyakki-app-launcher" }
 iyakki-mobile-apps = { path = "../iyakki-mobile-apps" }
+iyakki-mobile-proto = { path = "../iyakki-mobile-proto" }
 iyakki-app-usage = { path = "../iyakki-app-usage" }
 iyakki-app-calendar = { path = "../iyakki-app-calendar" }
 iyakki-calendar-port = { path = "../iyakki-calendar-port" }

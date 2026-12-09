@@ -987,7 +987,13 @@ impl Services {
         *self.agent_user.lock().unwrap_or_else(|e| e.into_inner()) = user.to_string();
         let slot = format!("user:{user}");
         let up = self.user_path(user);
-        let user_state = if LocalVault::exists(&up) {
+        // a window opened by a device key types no password (KI-5930): the vault stays as it is, and one is never created with an empty password
+        let keyless = password.is_empty();
+        let user_state = if keyless && self.user_vault_unlocked(user) {
+            VaultState::Unlocked
+        } else if keyless {
+            VaultState::Locked("no password was typed (signed in with a device key)".to_string())
+        } else if LocalVault::exists(&up) {
             match LocalVault::open(&up).and_then(|mut v| v.unlock(&slot, password).map(|_| v)) {
                 Ok(v) => {
                     self.user_vaults.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(user.into(), v);
@@ -1004,9 +1010,11 @@ impl Services {
                 Err(e) => VaultState::Locked(e.to_string()),
             }
         };
-        let sys_state = if is_admin { self.admin_login_system(&slot, password) } else { VaultState::NotApplicable };
+        let sys_state = if keyless || !is_admin { VaultState::NotApplicable } else { self.admin_login_system(&slot, password) };
         // an encrypted home folder (F-STORE-05) opens with the same, just verified, password; a failure leaves a banner, never blocks sign-in
-        let _ = crate::enchome::EncHome::on_login_if_any(&self.dir, user, password);
+        if !keyless {
+            let _ = crate::enchome::EncHome::on_login_if_any(&self.dir, user, password);
+        }
         // F-IDE-92: background work that a sign-out or a locked home paused goes on now (nothing happens for a person with no work ledger)
         // F-IDE-94: the core's task managers first (opened again after a restart, holds of the sign-out ended), then the ledger asks them to go on
         crate::work_hub::begin_session(&self.dir, user);
@@ -1205,6 +1213,8 @@ impl Services {
         crate::devtools_headers::forget_engine_headers(user);
         crate::datatools::forget(user);
         self.browser.on_logout(user);
+        // F-SDK-9999h: a morning brief being read aloud stops with the sign-out
+        crate::quotes::stop_brief_voice(user);
         if is_admin && self.settings.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get().vault.lock_on_admin_logout {
             if let Some(v) = self.secrets.system.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
                 v.lock();
@@ -2041,7 +2051,7 @@ mod tests {
         std::fs::write(w1.join("a.txt"), "a").unwrap();
         std::fs::write(w1.join("sub/b.txt"), "b").unwrap();
         std::fs::write(w2.join("keep.txt"), "k").unwrap();
-        let log = |id: &str, session: Option<&str>| crate::runs::RunLog { id: id.into(), user: "alice".into(), started: 1, prompt: "p".into(), status: "completed".into(), events: vec![], session: session.map(String::from), task_id: None, row: None, agent: None };
+        let log = |id: &str, session: Option<&str>| crate::runs::RunLog { id: id.into(), user: "alice".into(), started: 1, prompt: "p".into(), status: "completed".into(), events: vec![], session: session.map(String::from), task_id: None, row: None, agent: None, origin: None };
         s.runs.save(&log("aaaaaaaaaaaa", Some(&one.id))).unwrap();
         s.runs.save(&log("bbbbbbbbbbbb", Some(&two.id))).unwrap();
         s.runs.save(&log("cccccccccccc", None)).unwrap();

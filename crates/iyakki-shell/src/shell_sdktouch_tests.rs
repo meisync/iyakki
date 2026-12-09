@@ -100,8 +100,10 @@ fn a_tap_still_makes_exactly_one_click_with_the_finger_beside_it() {
         sh.handle(&Event::MouseUp(x, y));
         results.push(drawn_text(&mut sh, &mut g));
     }
-    // the Settings page also shows live figures of the machine (memory in GiB, the stall percentages): they move between two runs and say nothing about the click
-    let steady = |s: &String| s.lines().filter(|l| !l.contains("GiB") && !l.contains("stall")).collect::<Vec<_>>().join("\n");
+    // the Settings page also shows live figures of the machine (memory in GiB, the stall percentages, and on the Displays page the
+    // "Layouts: available (N GB, X.Y GB free)" line, whose free memory moves between two runs on a machine that can read /proc/meminfo):
+    // they say nothing about the click
+    let steady = |s: &String| s.lines().filter(|l| !l.contains("GiB") && !l.contains("stall") && !l.contains("Layouts:")).collect::<Vec<_>>().join("\n");
     assert_eq!(steady(&results[0]), steady(&results[1]), "a tap with the finger events is the same single click");
 }
 

@@ -181,6 +181,37 @@ fn time_zone_and_clock_face_changes_ask_and_bad_zones_are_refused() {
 }
 
 #[test]
+fn timezone_detect_asks_switches_detection_on_looks_up_and_is_for_administrators() {
+    struct Lookups(std::sync::atomic::AtomicUsize, bool);
+    impl iyakki_agent_api::B0Services for Lookups {
+        fn tz_refresh_in_background(&self, force: bool, _on_change: Arc<dyn Fn(&str) + Send + Sync>) -> bool {
+            assert!(force, "Detect now is a forced lookup");
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            !self.1
+        }
+    }
+    let (e, audits) = env("tzdetect", true);
+    let b0 = Arc::new(Lookups(Default::default(), false));
+    let t = tools(&e, vec![timezone_detect_entry(&e, b0.clone())]);
+    policy(&t, &[], &["timezone_detect"]);
+    let out = t.call("timezone_detect", &json!({})).unwrap();
+    assert!(out.contains("Looking up") && out.contains("time_status"), "{out}");
+    assert_eq!(b0.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(e.settings.lock().unwrap().get().time.zone_auto, "a zone is only applied while detection is on");
+    assert!(audits.lock().unwrap().iter().any(|a| a.starts_with("settings.time.detect")));
+    let busy = Arc::new(Lookups(Default::default(), true));
+    let t2 = tools(&e, vec![timezone_detect_entry(&e, busy)]);
+    assert!(t2.call("timezone_detect", &json!({})).unwrap().contains("already running"));
+    let (p, _) = env("tzdetect2", false);
+    let t3 = tools(&p, vec![timezone_detect_entry(&p, b0.clone())]);
+    assert!(t3.call("timezone_detect", &json!({})).is_err());
+    assert!(t3.defs().iter().all(|d| d.spec.name != "timezone_detect"), "not offered to a person who is no administrator");
+    assert_eq!(b0.0.load(std::sync::atomic::Ordering::SeqCst), 1, "no lookup for a refused call");
+    let _ = std::fs::remove_dir_all(&e.dir);
+    let _ = std::fs::remove_dir_all(&p.dir);
+}
+
+#[test]
 fn header_rules_show_no_value_and_cannot_be_added_by_chat() {
     let (e, _) = env("hdr", false);
     let values = Arc::new(Mem(Mutex::new(HashMap::new())));

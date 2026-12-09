@@ -4,6 +4,7 @@
 
 use self::volbar_impl::BarButton;
 use crate::stale_stats::mark_stale;
+use std::path::Path;
 use std::sync::Arc;
 #[cfg(test)]
 use std::sync::Mutex;
@@ -147,6 +148,7 @@ const TILES: &[Tile] = &[
     Tile { app: PApp::Firewall, icon: Icon::Lock, label: "FIREWALL", sub: "Rules in and out", accent: crate::apps::firewall_sdk::ACCENT, group: Some(Group::System) },
     Tile { app: PApp::Files, icon: Icon::Data, label: "FILES", sub: "Files anywhere", accent: crate::apps::sdk_apps::FILES_ACCENT, group: Some(Group::Work) },
     Tile { app: PApp::HostFiles, icon: Icon::Data, label: "HOST FILES", sub: "Computer files", accent: crate::ui::ACCENT_MAIN, group: Some(Group::System) },
+    Tile { app: PApp::Machines, icon: Icon::Mesh, label: "MACHINES", sub: "Switch computers", accent: crate::apps::sdk_apps::MACHINES_ACCENT, group: None },
     Tile { app: PApp::Checkup, icon: Icon::Checkup, label: "CHECK-UP", sub: "Test the hardware", accent: crate::apps::checkup::ACCENT, group: Some(Group::System) },
 ];
 
@@ -251,6 +253,8 @@ pub struct Shell {
     probes: Vec<R>,
     /// Something happened that changes the picture (see [`Shell::take_stale`]).
     stale: bool,
+    /// Another computer of the pair group is looking at this screen now (F-FLEET-32): a sign says so at the top of every frame.
+    watched: bool,
     /// The open app's live picture changed and nothing else did (see [`Shell::live_update`], `shell_live.rs`).
     live: bool,
     /// The front end paints the live picture on its own ([`Shell::live_update`]): else a new picture makes the scene stale as before.
@@ -314,8 +318,13 @@ pub struct Shell {
     clock_ready: bool,
     /// The Devices popover (button next to the screenshot icon, F8).
     devpop: crate::devpop::DevPop,
+    /// The top bar's host switch (`shell_hostswitch.rs`).
+    hosts: hostswitch_impl::HostsUi,
     /// The login screens' top bar and power card, and whether this shell is a remote (browser) session (`loginbar.rs`).
     lbar: crate::loginbar::LoginBar,
+    /// The Wi-Fi picker popup while it is up, and the maker of its source (tests make their own) (`shell_wifipick.rs`).
+    wifi: Option<crate::wifipick::WifiPick>,
+    wifi_maker: Option<shell_wifipick::WifiMaker>,
     /// Replaces the machine the popover looks at (tests).
     devprobe: Option<crate::devpop::Probe>,
     /// The IYAKKI menu (a click on the name in the launcher's top bar, F10): About, Quick install, Media player, Mac drivers.
@@ -497,7 +506,7 @@ impl Shell {
         let agent: Arc<dyn iyakki_agent_api::AgentApi> = iyakki_apps::agent_arc();
         assert!(iyakki_agent_api::AgentFacets::is_real(iyakki_apps::agent()), "the agent handle is not the real implementation");
         assert!(env.services.is_real(), "the services handle is not the real implementation");
-        let mut sh = Shell { env, core, agent, list_home: None, resuming: false, resume_tried: false, osguard, acc: Default::default(), hits: Vec::new(), clip: None, hostdlg: None, permpop: None, login: None, clipscan: None, scan_src: None, drag_over: false, drag_app: false, ctx: None, fields: Vec::new(), last_click: None, press: None, click_run: (0, 0, 0, 0), screen, custom: Vec::new(), custom_at: 0, custom_open: None, session: None, sel: 0, gv: Default::default(), look: Default::default(), pinned: None, dock_focus: None, dock_press: None, dock_moved: false, bar_peek: false, machine: false, anim_at: None, slide: None, group: Group::Home, cgroup: None, layout: Default::default(), lay: Default::default(), mouse: (0, 0), tick: 0, toast: None, size: (1280, 720), probes: Vec::new(), stale: true, live: false, live_paint: false, live_rects: Vec::new(), live_every_ms: 100, live_until: 0, want_host_paste: false, host_sync_until: 0, clip_note: ClipNote::None, help: false, shot: Shot::Off, ring: None, last_alarm_check: 0, snoozed: Vec::new(), fg_seen: None, stash: None, badge: Badge::default(), update_count: 0, app_status: Vec::new(), bd: Default::default(), cues: Default::default(), clock: Default::default(), clock_tip: None, clock_text: String::new(), clock_ready: false, devpop: Default::default(), devprobe: None, brand: Default::default(), installs: Default::default(), battery: Default::default(), loss: Default::default(), list_app: None, crash: None, quick_launch: None, dev_sign: None, devask: Default::default(), tzask: Default::default(), camera: if wants_system_camera(cfg!(test), &cloud) { crate::camera::Presence::system() } else { crate::camera::Presence::none() }, cam_sign: false, cam_views_sign: false, fnk: Default::default(), vol: Default::default(), startup: startup_impl::StartupUi::new(), tbar: Default::default(), osk: Default::default(), tenants: Default::default(), lbar: Default::default(), cloud: cloud.clone(), panes: Default::default(), views: Default::default(), bksched: Default::default(), saver: Default::default(), lockui: Default::default(), signout: Default::default(), closecard: Default::default(), wake: Default::default(), scroll_rem: 0.0, scroll_rem_at: 0, wid: Default::default(), touch_route: Default::default(), app_tools: Default::default(), bg: Default::default() };
+        let mut sh = Shell { env, core, agent, list_home: None, resuming: false, resume_tried: false, osguard, acc: Default::default(), hits: Vec::new(), clip: None, hostdlg: None, permpop: None, login: None, clipscan: None, scan_src: None, drag_over: false, drag_app: false, ctx: None, fields: Vec::new(), last_click: None, press: None, click_run: (0, 0, 0, 0), screen, custom: Vec::new(), custom_at: 0, custom_open: None, session: None, sel: 0, gv: Default::default(), look: Default::default(), pinned: None, dock_focus: None, dock_press: None, dock_moved: false, bar_peek: false, machine: false, anim_at: None, slide: None, group: Group::Home, cgroup: None, layout: Default::default(), lay: Default::default(), mouse: (0, 0), tick: 0, toast: None, size: (1280, 720), probes: Vec::new(), stale: true, watched: false, live: false, live_paint: false, live_rects: Vec::new(), live_every_ms: 100, live_until: 0, want_host_paste: false, host_sync_until: 0, clip_note: ClipNote::None, help: false, shot: Shot::Off, ring: None, last_alarm_check: 0, snoozed: Vec::new(), fg_seen: None, stash: None, badge: Badge::default(), update_count: 0, app_status: Vec::new(), bd: Default::default(), cues: Default::default(), clock: Default::default(), clock_tip: None, clock_text: String::new(), clock_ready: false, devpop: Default::default(), hosts: Default::default(), devprobe: None, brand: Default::default(), installs: Default::default(), battery: Default::default(), loss: Default::default(), list_app: None, crash: None, quick_launch: None, dev_sign: None, devask: Default::default(), tzask: Default::default(), camera: if wants_system_camera(cfg!(test), &cloud) { crate::camera::Presence::system() } else { crate::camera::Presence::none() }, cam_sign: false, cam_views_sign: false, fnk: Default::default(), vol: Default::default(), startup: startup_impl::StartupUi::new(), tbar: Default::default(), osk: Default::default(), tenants: Default::default(), lbar: Default::default(), wifi: None, wifi_maker: None, cloud: cloud.clone(), panes: Default::default(), views: Default::default(), bksched: Default::default(), saver: Default::default(), lockui: Default::default(), signout: Default::default(), closecard: Default::default(), wake: Default::default(), scroll_rem: 0.0, scroll_rem_at: 0, wid: Default::default(), touch_route: Default::default(), app_tools: Default::default(), bg: Default::default() };
         if cloud.on {
             sh.apply_cloud(cloud);
         }
@@ -990,7 +999,11 @@ impl Shell {
         }
         if let VaultState::Locked(why) = &report.user_vault {
             self.env.audit.record(&s.user, "vault.user.locked", why);
-            if self.resuming {
+            if password.is_empty() && !self.resuming {
+                // a window opened by a device key (the phone or the connector): no password was typed, so the vault stays locked by design (KI-5930)
+                let _ = self.env.notify_once(&s.user, iyakki_shared::inbox::Kind::Warning, "Your personal vault is locked", "You signed in with this device's key, so no password was typed. Settings → Vault → Unlock my vault opens it with your login password.", Some(iyakki_shared::inbox::Link::new("settings", "")));
+                self.toast = Some(("You signed in with this device's key: your vault stays locked. Settings → Vault → Unlock my vault, with your login password.".to_string(), self.tick + 600, false));
+            } else if self.resuming {
                 // put back after a restart, no password typed: the way to open the vault is the Settings page, never a silent locked state (F-SDK-1370)
                 let _ = self.env.notify_once(&s.user, iyakki_shared::inbox::Kind::Warning, "Your personal vault is locked", "The desktop restarted and your vault is closed. Settings → Vault → Unlock my vault opens it with your login password.", Some(iyakki_shared::inbox::Link::new("settings", "")));
                 self.toast = Some(("Your vault is locked after the restart: Settings → Vault → Unlock my vault, with your login password.".to_string(), self.tick + 600, false));
@@ -1267,6 +1280,8 @@ impl Shell {
         // everything the person started that makes sound or captures stops, before the screen changes (one registry, D-SESSION-END); the
         // sign-out sound above is the shell's own cue and goes on
         if let Some(user) = self.session.as_ref().map(|s| s.user.clone()) {
+            // the full-trust and app-trust switches end with the session (D-DEV-TRUST-1)
+            iyakki_apps::agent().devmode().trusted_end_at_sign_out(self.env.data_dir(), &user);
             let owner = crate::soundowner::is_owner(&user);
             self.end_session(&user, iyakki_shared::sessionend::Why::SignOut, owner);
         }
@@ -1430,6 +1445,7 @@ impl Shell {
             PApp::Firewall => Box::new(crate::apps::sdk_apps::FirewallTile::new()),
             PApp::HostFiles => Box::new(crate::apps::sdk_apps::HostFilesTile::new()),
             PApp::Files => Box::new(crate::apps::sdk_apps::FilesTile::new()),
+            PApp::Machines => Box::new(crate::apps::sdk_apps::MachinesTile::new()),
             PApp::Inbox => Box::new(crate::apps::inbox::InboxApp::new(cx)),
         }
     }
@@ -1489,6 +1505,7 @@ impl Shell {
                             }
                         }
                     }
+                    crate::devpop::Jump::Wifi => self.open_wifi_pick(),
                     crate::devpop::Jump::None => {}
                 }
             }
@@ -2181,7 +2198,7 @@ impl Shell {
             Err(e) => {
                 if let Screen::Login(f) = &mut self.screen {
                     f.fields[1].clear();
-                    f.error = Some(e.to_string());
+                    f.error = Some(login_error_text(&e, first_start_active_at(Path::new(iyakki_core_local::bootdisk::FIRST_START_MARKER))));
                 }
                 let shown: String = name.chars().filter(|c| c.is_ascii_graphic()).take(32).collect();
                 self.env.audit.record("-", "login.failed", &shown);
@@ -2313,6 +2330,10 @@ impl Shell {
         if self.osk_intercept(ev) {
             return;
         }
+        // the Wi-Fi picker popup (and the sign-in screen's button for it) takes every key and click while it is up
+        if self.wifi_intercept(ev) {
+            return;
+        }
         // locked: the password prompt takes every key and click, no app sees one
         if self.lock_intercept(ev) {
             return;
@@ -2435,6 +2456,7 @@ impl Shell {
             self.access_tick();
             self.crash_card_tick();
             self.fn_tick();
+            self.hosts_tick();
             self.tbar_tick();
             self.check_alarms(iyakki_clock::now_unix());
             self.tick_stash();
@@ -2466,7 +2488,7 @@ impl Shell {
                 iyakki_apps::agent().devmode().set_secret_focus(&dd, self.fields.iter().any(|f| f.focused && f.secret));
                 self.dev_state_tick();
                 iyakki_apps::agent().devmode().set_approval_card(&dd, self.approval_card_open());
-                for e in iyakki_apps::agent().devmode().take_input(&dd) {
+                for (e, sender) in iyakki_apps::agent().devmode().take_input_from(&dd) {
                     self.saver.injecting = true; // it wakes the screen and still reaches the app
                     // a permission is the person's own: developer-mode input cannot answer a flow's permission request
                     self.env.services.browser_consent().set_synthetic(true);
@@ -2480,7 +2502,12 @@ impl Shell {
                         }
                         // not `handle`: that would let this press answer a hard-ask card (the Auto-mode ticket is for a person's own press);
                         // a refusal on the way says that a press from a paired computer cannot answer it (KI-3972)
-                        iyakki_core_api::broker::synthetic_input(|| self.handle_event(&ev));
+                        // D-DEV-TRUST-1: a card this press raises is answered only by the trust level of the computer that sent it
+                        let card = self.osguard.card();
+                        let user = self.session.as_ref().map_or(String::new(), |s| s.user.clone());
+                        card.set_trust(Arc::new(DevTrust { audit: self.env.audit.clone(), user, data: dd.clone() }));
+                        let press = matches!(ev, Event::Key(_) | Event::MouseDown(..) | Event::MouseUp(..)) && !sender.is_empty();
+                        iyakki_core_api::broker::synthetic_input(|| if press { card.dispatch_trusted(&sender, || self.handle_event(&ev)) } else { self.handle_event(&ev) });
                     }
                     self.env.services.browser_consent().set_synthetic(false);
                     self.saver.injecting = false;
@@ -2887,6 +2914,10 @@ impl Shell {
             _ if matches!(self.shot, Shot::Select { .. } | Shot::Review { .. }) => self.handle_shot(ev),
             // F12 (or Print Screen) starts a screenshot anywhere after sign-in
             Event::Key(Key::F(12)) if self.session.is_some() && self.clip.is_none() && !self.app_claims_f12() => self.start_shot(),
+            // the Wi-Fi picker popup's rows and buttons, and the sign-in screen's "Join Wi-Fi" (KI-5974)
+            Event::Tab(n) if crate::wifipick::is_tab(*n) => {
+                self.wifi_intercept(ev);
+            }
             // the drive banner's buttons answer on every screen, signed in or not
             Event::Tab(n) if crate::lossbar::is_click(*n) => self.loss_event(*n),
             // the task bar's send button and chips (F-SDK-7412)
@@ -2934,6 +2965,9 @@ impl Shell {
             // the menu takes its keys, clicks, pasted text and the wheel while it is open
             Event::Key(_) | Event::Tab(_) | Event::Scroll(_) | Event::Paste(_) | Event::FocusAt(..) if self.brand.open && self.session.is_some() && self.clip.is_none() && !self.help => self.handle_brand(ev),
             Event::Key(_) | Event::Tab(_) | Event::Scroll(_) | Event::AreaAt(..) | Event::MouseUp(..) if self.installs.open && self.session.is_some() && self.clip.is_none() && !self.help => self.handle_installs(ev),
+            // the host switch of the top bar: the chip, its list and its question
+            Event::Tab(n) if Shell::is_hosts_tab(*n) && self.session.is_some() && self.clip.is_none() => self.hosts_event(ev),
+            Event::Key(_) if self.hosts_open() && self.clip.is_none() && !self.help => self.hosts_event(ev),
             // the popover takes its keys, clicks and the wheel while it is open
             Event::Key(_) | Event::Tab(_) | Event::Scroll(_) if self.devpop.open && self.session.is_some() && self.clip.is_none() && !self.help => self.handle_devpop(ev),
             // F1 opens the help popup anywhere after sign-in; while it is open it takes every key
@@ -3297,7 +3331,7 @@ impl Shell {
         }
     }
 
-    /// F-SDK-2701: when the person chose the host files SDK app for these entries (`display_sdk_apps_set` with app `hostfiles`, default off: the usual dialog), leave the entry for it and
+    /// F-SDK-2701: when the person chose the host files SDK app for these entries (`display_sdk_apps_set` with app `hostfiles`, default: the SDK app; a kept `off` is the usual dialog), leave the entry for it and
     /// open HOST FILES; returns whether it did, so the caller does not open the dialog too. To remove: this fn and the two calls below.
     fn host_entry_in_sdk_app(&mut self, entry: crate::apps::sdk_apps::HostEntry) -> bool {
         let Some(cx) = self.cx() else { return false };
@@ -3565,6 +3599,13 @@ impl Shell {
             self.help = false;
             return;
         }
+        if self.hosts_open() && self.clip.is_none() && !self.help {
+            match hit {
+                Some(h) => self.dispatch(&h.ev),
+                None => self.hosts_close(),
+            }
+            return;
+        }
         if self.devpop.open && self.clip.is_none() && !self.help {
             match hit {
                 Some(h) => self.dispatch(&h.ev),
@@ -3801,6 +3842,11 @@ impl Shell {
                         self.say(why);
                         return;
                     }
+                    // Settings -> Network's "Look for Wi-Fi": the picker popup over the page, not another app
+                    if app == "wifi" {
+                        self.open_wifi_pick();
+                        return;
+                    }
                     self.open_linked_from_app(&app);
                     if !item.is_empty() {
                         if let (Some(cx), Screen::App(a, _)) = (self.cx(), &mut self.screen) {
@@ -3867,7 +3913,7 @@ impl Shell {
             self.refresh_custom();
         }
         self.sync_look();
-        if self.dock_pointer(ev) || self.board_pointer(ev) {
+        if self.wid_add_event(ev) || self.wid_reader_event(ev) || self.dock_pointer(ev) || self.board_pointer(ev) || self.wid_pointer(ev) {
             return;
         }
         if let Event::Key(k) = ev {
@@ -3983,7 +4029,7 @@ impl Shell {
                 } else if self.bar_visible() && self.settings_rect().is_some_and(|r| r.contains(*x, *y)) {
                     self.open_settings_from_bar();
                 } else if let Some(b) = self.bar_visible().then(|| self.bar_order()).unwrap_or_default().iter().enumerate().find(|(i, b)| {
-                    matches!(b, BarButton::Logout | BarButton::Power | BarButton::Shot | BarButton::Devices | BarButton::Clipboard | BarButton::Bell | BarButton::Network | BarButton::Apps | BarButton::GemVoice) && header_button_at(w, s, *i).contains(*x, *y)
+                    matches!(b, BarButton::Logout | BarButton::Power | BarButton::Shot | BarButton::Devices | BarButton::Clipboard | BarButton::Bell | BarButton::Network | BarButton::Apps | BarButton::GemVoice | BarButton::Hosts) && header_button_at(w, s, *i).contains(*x, *y)
                 }).map(|(_, b)| *b) {
                     match b {
                         BarButton::Logout => {
@@ -3997,6 +4043,7 @@ impl Shell {
                         BarButton::Network => self.toggle_network_panel(),
                         BarButton::Apps => self.go_home(),
                         BarButton::GemVoice => self.gv_toggle(),
+                        BarButton::Hosts => self.hosts_event(&Event::Tab(hostswitch_impl::TAB_CHIP)),
                         _ => {
                             if self.inbox_allowed() {
                                 self.open_inbox();
@@ -4012,7 +4059,33 @@ impl Shell {
 
     // ------------------------------------------------------------------ drawing
 
+    /// Somebody else's computer looks at this screen (`screentap::pump` sets it each time round the display loop).
+    pub fn set_watched(&mut self, on: bool) {
+        if self.watched != on {
+            self.watched = on;
+            self.stale = true;
+        }
+    }
+
+    pub fn is_watched(&self) -> bool {
+        self.watched
+    }
+
+    /// The sentence of the sign.
+    pub fn watched_words(&self) -> &'static str {
+        "This screen is shown on another computer"
+    }
+
+    /// Every frame, then the sign when the screen is watched: a small amber chip at the top centre, over the top bar.
     pub fn render(&mut self, g: &mut Gfx) {
+        self.render_frame(g);
+        if self.watched {
+            let s = scale_for(g.width(), g.height());
+            draw_watched_sign(g, s, self.watched_words());
+        }
+    }
+
+    fn render_frame(&mut self, g: &mut Gfx) {
         self.note_foreground();
         // developer mode: a paired computer asking for the state or a picture ends the saver / black screen (as input would), so the request is
         // answered instead of timing out ("the screen did not answer in time") while nobody is at the machine
@@ -4080,6 +4153,7 @@ impl Shell {
                 let bar_edge = extras.first().map_or(cluster_left, |e| e.1);
                 let mut accent_after = None;
                 if let (Screen::App(app, pa), Some(cx)) = (&mut self.screen, cx) {
+                    let tile_label = TILES.iter().find(|t| t.app == *pa).map_or("", |t| t.label);
                     let hh = HEADER_H * s;
                     let area = R::new(0.0, hh, w as f32, h as f32 - hh);
                     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.render(g, area, s, &cx, tick))).is_err() {
@@ -4178,11 +4252,15 @@ impl Shell {
                     crate::fx::chrome_button(g, br, s, hot, acc);
                     g.text(br.x + 14.0 * s, br.y + 6.0 * s, 15.0 * s, TEXT, "← Back", Face::Bold);
                     g.hit(br, Event::Tab(volbar_impl::BACK_TAB), "Back");
+                    if hot && !self.devpop.open && !self.brand.open && !self.installs.open {
+                        draw_clock_tip(g, w, h, s, br, &back_tip_lines(tile_label));
+                    }
                     accent_after = Some(acc);
                 }
                 if let Some(acc) = accent_after {
                     for (e, x) in &extras {
-                        self.draw_extra(g, *e, R::new(*x, 8.0 * s, 32.0 * s, 30.0 * s), s, acc, 20.0 * s);
+                        let w = self.extra_width(*e, 32.0 * s);
+                        self.draw_extra(g, *e, R::new(*x, 8.0 * s, w, 30.0 * s), s, acc, 20.0 * s);
                     }
                     self.draw_bar_overlay(g, s);
                 }
@@ -4256,6 +4334,8 @@ impl Shell {
             crate::fnkeys::draw_osd(g, w as f32, h as f32, s, o);
         }
         self.draw_login_bar(g, w, h, s);
+        self.draw_wifi_offer(g, s);
+        self.draw_wifi_pick(g, w, h, s);
         if self.fnk.power_card {
             draw_power_menu(g, w, h, s, self.env.host.can_sleep(), self.session.is_some());
         }
@@ -4659,6 +4739,10 @@ impl Shell {
                 BarButton::Clipboard => Icon::Clipboard,
                 BarButton::Network => Icon::Mesh,
                 BarButton::Apps => Icon::Home,
+                BarButton::Hosts => {
+                    self.draw_hosts_chip(g, r, s * 2.5, crate::fx::CYAN, true);
+                    continue;
+                }
                 BarButton::GemVoice => {
                     let hover = g.hovered(r);
                     crate::fx::chrome_button(g, r, s * 2.5, hover || self.gv.open(), crate::fx::CYAN);
@@ -4745,6 +4829,8 @@ impl Shell {
         self.draw_home_page(g, s, &tiles, &rects, page * cap);
         self.draw_widgets(g, s);
         self.draw_dock(g, s);
+        self.draw_wid_reader(g, s);
+        self.draw_wid_add(g, s);
         if pages > 1 {
             let nav = launcher::page_nav(w, h, s, pages);
             for (p, r) in nav.dots.iter().enumerate() {
@@ -4875,6 +4961,17 @@ fn draw_dev_sign(g: &mut Gfx, right: f32, cy: f32, s: f32, sign: &str, left_limi
     g.hit(b, Event::Tab(DEV_SIGN), "developer mode on");
 }
 
+/// The amber chip of a watched screen, centred at the top and never wider than the screen (F-FLEET-32, KI-4836).
+fn draw_watched_sign(g: &mut Gfx, s: f32, words: &str) {
+    let size = 12.0 * s;
+    let tw = g.text_width(size, words, Face::Bold).min(g.width() as f32 - 24.0 * s);
+    let b = R::new((g.width() as f32 - tw) / 2.0 - 8.0 * s, 4.0 * s, tw + 16.0 * s, 22.0 * s);
+    let amber = rgb(255, 196, 94);
+    g.rrect(b.x, b.y, b.w, b.h, 7.0 * s, rgb(40, 28, 8));
+    g.rrect_outline(b.x, b.y, b.w, b.h, 7.0 * s, 1.0, amber);
+    g.text(b.x + 8.0 * s, b.y + (b.h - g.line_height(size, Face::Bold)) / 2.0, size, amber, words, Face::Bold);
+}
+
 /// The click of the DEV sign.
 const DEV_SIGN: usize = 1_300_100;
 
@@ -4896,6 +4993,17 @@ fn draw_header_chip(g: &mut Gfx, right: f32, cy: f32, s: f32, label: &str, color
     g.text(b.x + 7.0 * s, cy - g.line_height(11.5 * s, Face::Bold) / 2.0, 11.5 * s, color, label, Face::Bold);
     g.hit(b, Event::Tab(id), tip);
     Some(b)
+}
+
+/// The tiles that keep Esc for something inside them on their first screen (Esc closes a panel, a field or a mode first); the header's Back is the
+/// way out of these. Every other tile leaves on Esc (docs/development/BACK-CLOSE-AUDIT.md).
+pub(crate) const ESC_STAYS: [&str; 5] = ["AI IDE", "TALES", "VOICE", "LAB", "DEV TOOLS"];
+
+/// The words of the Back button's tooltip (F-SHELL-67): what the button does and the shortcut that does the same, or the plain word that this tile
+/// keeps Esc for itself.
+pub(crate) fn back_tip_lines(label: &str) -> Vec<(String, bool)> {
+    let second = if ESC_STAYS.contains(&label) { "This tile keeps Esc for what is open inside it: use this button to leave." } else { "Shortcut: Esc" };
+    vec![("Back to Home".into(), false), (second.into(), false)]
 }
 
 /// The clock's tooltip, under its box and kept on screen.
@@ -7605,6 +7713,11 @@ mod fnkeys_impl;
 mod topbar_tests;
 #[path = "shell_volbar.rs"]
 mod volbar_impl;
+#[path = "shell_hostswitch.rs"]
+mod hostswitch_impl;
+#[cfg(test)]
+#[path = "shell_hostswitch_tests.rs"]
+mod hostswitch_tests;
 #[path = "shell_startup.rs"]
 mod startup_impl;
 #[cfg(test)]
@@ -7728,6 +7841,11 @@ mod crashcard_impl;
 mod devask_impl;
 #[path = "shell_tzask.rs"]
 mod shell_tzask;
+#[path = "shell_wifipick.rs"]
+mod shell_wifipick;
+#[cfg(test)]
+#[path = "shell_wifipick_tests.rs"]
+mod shell_wifipick_tests;
 #[cfg(test)]
 #[path = "shell_limited_input_tests.rs"]
 mod shell_limited_input_tests;
@@ -7972,3 +8090,33 @@ mod look_live_tests;
 #[cfg(test)]
 #[path = "shell_chrome_tests.rs"]
 mod chrome_tests;
+
+/// Reads the trust level of a paired computer for the core's card decision and writes one audit line per answered card (names only).
+struct DevTrust {
+    audit: Arc<dyn iyakki_agent_api::member_stores::AuditApi>,
+    user: String,
+    data: std::path::PathBuf,
+}
+
+impl iyakki_core_api::devtrust::TrustedDevLookup for DevTrust {
+    fn level(&self, computer: &str) -> iyakki_core_api::devtrust::DevLevel {
+        iyakki_shared::devmode_types::trusted::level_of(&iyakki_apps::agent().host_probe().devmode(&self.data).trusted_list(), computer)
+    }
+    fn note(&self, computer: &str, level: iyakki_core_api::devtrust::DevLevel, card: &str, app: &str) {
+        self.audit.record(&self.user, "devmode.card", &format!("{card} answered yes for {app} by {} trust of {computer}", level.word()));
+    }
+}
+
+/// The words under the sign-in form for a failed sign-in. While the first start formats the data volume (KI-5975: 75 s on a USB 2.0 stick, the
+/// machine does not answer meanwhile) a storage error says that, in one line, instead of the bare transport error.
+pub(crate) fn login_error_text(e: &AccountError, first_start: bool) -> String {
+    match e {
+        AccountError::Storage(_) if first_start => "First start in progress: preparing your storage, try again in a minute.".into(),
+        _ => e.to_string(),
+    }
+}
+
+/// Is the first start's format running (the core keeps the marker up while it does)?
+pub(crate) fn first_start_active_at(marker: &Path) -> bool {
+    marker.exists()
+}

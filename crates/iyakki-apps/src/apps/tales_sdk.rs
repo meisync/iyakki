@@ -343,8 +343,10 @@ impl TalesPort for CoreTalesPort {
     }
 
     fn write_ready(&mut self) -> Result<(), String> {
-        if Old::text_models(&self.cx).is_empty() && Old::chat_choice(&self.cx).is_none() {
-            return Err("No writing model is set up: add one in Settings -> Models.".into());
+        // a coding agent the person picked and that is set up writes without a chat model
+        let agent_picked = Old::story_store(&self.cx).load_prefs().agent.is_some_and(|a| Old::agent_known(&self.cx, &a));
+        if !agent_picked && Old::text_models(&self.cx).is_empty() && Old::chat_choice(&self.cx).is_none() {
+            return Err("No model yet: pick one in the Model button.".into());
         }
         Ok(())
     }
@@ -993,7 +995,7 @@ mod tests {
         assert_eq!(v.read_level(), 0.6);
         assert_eq!(loud.1.load(Ordering::SeqCst), 1, "the reader is asked once in the same moment");
         for (given, want) in [(7.0f32, 1.0f32), (-2.0, 0.0), (f32::NAN, 0.0)] {
-            std::thread::sleep(std::time::Duration::from_millis(60));
+            v.expire_level_for_test();
             loud.0.store(given.to_bits(), Ordering::SeqCst);
             assert_eq!(v.read_level(), want, "{given}");
         }
@@ -1001,7 +1003,7 @@ mod tests {
         let mut p = port_with("tales-sdk-level-port", &[]);
         assert_eq!(p.read_level(), 0.0);
         p.voice.set_reader_for_test(loud.clone());
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        p.voice.expire_level_for_test();
         loud.0.store(0.25f32.to_bits(), Ordering::SeqCst);
         assert_eq!(p.read_level(), 0.25);
     }

@@ -36,6 +36,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 300000 button Behind%20the%20dialog
 shadow 205 147.75 390 184.5 16 6 0000005a
 rrect 205 147.75 390 184.5 28 ece6f0ff
+outline 205 147.75 390 184.5 16 0.5 cac4d0ff
 text 217 159.75 20 1d1b20ff bold Show%20the%20values%20of%20this%20secret%3F
 clip 217 192.75 366 94.5
 text 217 192.75 14 49454fff regular The%20values%20of%20secret%20data%2Fdb-password%20will%20show

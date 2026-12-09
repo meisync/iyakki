@@ -149,6 +149,9 @@ pub struct MeshApp {
     form: Option<(Edit, ModalForm)>,
     /// The key a delete is being asked about, and its dialog.
     confirm: Option<(String, Dialog)>,
+    /// F-SDK-811a: the delete card after its answer, drawn until its exit is over; `now` is the host clock of the last event or frame.
+    fading: Option<Dialog>,
+    now: u64,
     tabs: TabStrip,
     scroll: ScrollArea,
     /// Where each row of the open list was drawn last frame (top, height).
@@ -171,7 +174,7 @@ impl MeshApp {
         let labels: Vec<&str> = TABS.iter().map(|t| t.1).collect();
         let mut tabs = TabStrip::tabs(A_TABS, &labels);
         tabs.set_selected(TABS.iter().position(|t| t.0 == Tab::Services).unwrap_or(0));
-        MeshApp { port, tab: Tab::Services, mode: Mode::Browse, sel: 0, cluster: None, services: vec![], nodes: vec![], instances: vec![], prefix: String::new(), keys: vec![], address: String::new(), busy: 0, status: None, form: None, confirm: None, tabs, scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), loaded: false }
+        MeshApp { port, tab: Tab::Services, mode: Mode::Browse, sel: 0, cluster: None, services: vec![], nodes: vec![], instances: vec![], prefix: String::new(), keys: vec![], address: String::new(), busy: 0, status: None, form: None, confirm: None, fading: None, now: 0, tabs, scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), loaded: false }
     }
 
     /// Ask the port for the saved address: with one the first page is loaded now, without one the app opens on Setup.
@@ -501,8 +504,15 @@ impl MeshApp {
         }
     }
 
+    /// The card is answered: start its exit and keep it until `view` finds it closed.
+    fn fade(&mut self, d: Dialog) {
+        d.dismiss(self.now);
+        self.fading = Some(d);
+    }
+
     pub fn run_delete(&mut self) {
-        let Some((key, _)) = self.confirm.take() else { return };
+        let Some((key, d)) = self.confirm.take() else { return };
+        self.fade(d);
         self.port.audit("mesh.kv.delete", &key);
         self.mode = Mode::Browse;
         self.ask(Ask::Delete(key));
@@ -538,7 +548,9 @@ impl MeshApp {
         match ev {
             UiEvent::Key(UiKey::Char('y')) | UiEvent::Key(UiKey::Enter) => return self.run_delete(),
             UiEvent::Key(UiKey::Char('n')) => {
-                self.confirm = None;
+                if let Some((_, d)) = self.confirm.take() {
+                    self.fade(d);
+                }
                 return;
             }
             _ => {}
@@ -555,7 +567,11 @@ impl MeshApp {
         };
         match r {
             DialogEvent::Answer(id) if id == "confirm" => self.run_delete(),
-            DialogEvent::Answer(_) | DialogEvent::Cancel => self.confirm = None,
+            DialogEvent::Answer(_) | DialogEvent::Cancel => {
+                if let Some((_, d)) = self.confirm.take() {
+                    self.fade(d);
+                }
+            }
             _ => {}
         }
     }
@@ -793,7 +809,8 @@ impl UiApp for MeshApp {
         true
     }
 
-    fn event(&mut self, ev: &UiEvent, _cx: &mut UiCx) -> Flow {
+    fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.now = cx.now_ms;
         if matches!(ev, UiEvent::Tick) {
             if !self.loaded {
                 self.load();
@@ -907,6 +924,15 @@ impl UiApp for MeshApp {
         if let Some((_, d)) = &self.confirm {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        self.now = cx.now_ms;
+        if let Some(d) = &self.fading {
+            d.run(cx.now_ms);
+            if d.is_closed(&m) {
+                self.fading = None;
+            } else {
+                d.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

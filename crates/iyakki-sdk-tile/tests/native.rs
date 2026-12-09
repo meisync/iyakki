@@ -359,3 +359,11 @@ fn an_open_request_leaves_in_the_next_frame_once_two_at_most_and_a_bad_one_is_dr
     q.push("settings", &"i".repeat(limits::MAX_OPEN_TEXT + 1));
     assert!(opens(&t).is_empty());
 }
+
+/// F-SET-31: the tile ABI has a slider role (7), so a slider track crosses as a slider (a screen reader says "slider"), not as a button.
+#[test]
+fn a_slider_track_crosses_to_a_tile_as_the_abi_slider_role() {
+    let hit = Hit { action: 3, name: "Volume".into(), role: Role::Slider, ..Default::default() };
+    let t = to_tile(&list(vec![S::Hit(Rect::new(0.0, 0.0, 80.0, 20.0), hit)])).unwrap();
+    assert!(t.ops.iter().any(|o| matches!(o, Op::Access { id: 4, role: iyakki_tile_abi::Role::Slider, .. })), "{:?}", t.ops);
+}

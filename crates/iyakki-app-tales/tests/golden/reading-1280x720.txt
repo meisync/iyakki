@@ -28,6 +28,7 @@ text 28 70.95 14 f0c068ff bold The%20Moon%20Boat
 text 28 93.850006 13 acb2c2ff regular Reading%20%C2%B7%20sentence%201%20of%205
 rrect 28 115.40001 1224 8 4 15171fff
 hit 28 115.40001 1224 13 14 text Reading%20progress
+rrect 28 131.40001 132.18 22.95 6 f0c0685a
 text 28 131.40001 17 eaedf4ff bold The%20Moon%20Boat
 text 28 162.35 14 eaedf4ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
 text 28 189.25 14 eaedf4ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.

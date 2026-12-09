@@ -9,7 +9,7 @@ use iyakki_ui_sdk::size::Metrics;
 use iyakki_ui_sdk::tales::{pieces, SPEED_MAX, SPEED_MIN};
 use iyakki_ui_sdk::theme::Theme;
 use iyakki_ui_sdk::toolargs::Args;
-use iyakki_ui_sdk::tokens::Space;
+use iyakki_ui_sdk::tokens::{Radius, Space};
 
 use super::*;
 
@@ -128,6 +128,88 @@ impl TalesApp {
         }
         c.hit(Rect::new(x0, y, total, room), Hit::new(A_LEVEL, format!("Sound level: {}%", (level * PERCENT).round()), Role::Text));
         y + room + m.gap(Space::Md)
+    }
+
+    // ---- the sentence lit inside the text (F-SDK-3111)
+
+    /// The part of a block (its characters) that the sentence being read covers: `base` is where the block starts in the text that is read. White space at both ends is left out.
+    fn lit_in(&self, base: usize, text: &str) -> Option<(usize, usize)> {
+        self.job.as_ref()?;
+        let chars: Vec<char> = text.chars().collect();
+        let (a, b) = self.state.range;
+        let (mut a, mut b) = (a.max(base), b.min(base + chars.len()));
+        if a >= b {
+            return None;
+        }
+        a -= base;
+        b -= base;
+        while a < b && chars[a].is_whitespace() {
+            a += 1;
+        }
+        while b > a && chars[b - 1].is_whitespace() {
+            b -= 1;
+        }
+        (a < b).then_some((a, b))
+    }
+
+    /// A paragraph of the story: its lines, with the sentence being read lit behind its words (the accent, light) on every line it touches.
+    pub(crate) fn para_lit(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32, role: TypeRole, style: TextStyle, text: &str, base: usize) -> f32 {
+        let size = m.size(role);
+        let lead = m.leading(size);
+        let chars: Vec<char> = text.chars().collect();
+        let lit = self.lit_in(base, text);
+        let tint = [th.accent[0], th.accent[1], th.accent[2], LIT_ALPHA];
+        let pad = m.gap(Space::Xs);
+        let mut y = y;
+        let mut at = 0;
+        for line in wrap(c, size, style, text, w) {
+            // where this line sits in the block (the lines were cut at white space)
+            while at < chars.len() && chars[at].is_whitespace() {
+                at += 1;
+            }
+            let (s, mut e) = (at, at);
+            for ch in line.chars() {
+                if ch == ' ' {
+                    while e < chars.len() && chars[e].is_whitespace() {
+                        e += 1;
+                    }
+                } else {
+                    e += 1;
+                }
+            }
+            at = e.min(chars.len());
+            if let Some((a, b)) = lit.filter(|(a, b)| *a < at && *b > s) {
+                let line_chars: Vec<char> = line.chars().collect();
+                let from = (a.max(s) - s).min(line_chars.len());
+                let to = (b.min(at) - s).min(line_chars.len());
+                let before: String = line_chars[..from].iter().collect();
+                let upto: String = line_chars[..to].iter().collect();
+                let x0 = if from == 0 { 0.0 } else { c.measure(size, &before, style) };
+                let x1 = c.measure(size, &upto, style);
+                let left = (x0 - pad).max(0.0);
+                let right = (x1 + pad).min(w);
+                c.rrect(Rect::new(left, y, (right - left).max(pad), lead), m.radius(Radius::Sm), tint);
+                let top = self.lit_at.get().map_or(y, |(t, _)| t);
+                self.lit_at.set(Some((top, y + lead - top)));
+            }
+            c.text(0.0, y, size, th.text, &line, style);
+            y += lead;
+        }
+        y
+    }
+
+    /// While a story is read the page follows the sentence: when the sentence changes, scroll the least that shows it (the frame after, as the area is laid out by the frame).
+    pub(crate) fn follow_lit(&mut self) {
+        if self.job.is_none() {
+            self.lit_followed = None;
+            return;
+        }
+        if let Some((top, h)) = self.lit_at.get() {
+            if self.lit_followed != Some(self.state.chunk) {
+                self.scroll.ensure_visible(top, h);
+                self.lit_followed = Some(self.state.chunk);
+            }
+        }
     }
 
     // ---- reading while the story is written

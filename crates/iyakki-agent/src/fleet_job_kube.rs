@@ -5,8 +5,8 @@
 //!   with the object the planner's manifest built, after the same check a person's `kubectl apply` gets ([`kubecheck::check`]).
 //! * `start` creates the Job and never replaces one (`create_only`). The handle is the Job's name, and nothing that is not a name of this
 //!   shape (`fleet-` and a DNS label) ever reaches the cluster.
-//! * `poll` reads the Job's status. A job past its deadline is a failure in words; an exit code is not in a Job's status, so a failed job
-//!   is `Exited(1)`. A cluster that does not answer for a moment is `Running` (the job's own deadline ends it), a cluster that is gone is a failure.
+//! * `poll` reads the Job's status. A job past its deadline is a failure in words; an exit code is not in a Job's status, so it is read from
+//!   the job's pod (`job-name` label, the first non-zero code of a container) and is `Exited(1)` when no pod says one. A cluster that does not answer for a moment is `Running` (the job's own deadline ends it), a cluster that is gone is a failure.
 //! * `log` reads the tail once, keeps it for a repeat, and deletes the finished Job (its pod goes with it). A log that cannot be read is
 //!   said in words, never an empty log.
 //!
@@ -20,7 +20,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::devmode::kubecheck;
 use crate::devmode::kubedev::{dns_label, KubeErr, KubeRunner};
-use crate::fleet_job::{manifest, Caps, JobRunner, JobSpec, RunState};
+use crate::fleet_job::{manifest_with_source, Caps, JobRunner, JobSpec, RunState, SourceFetch};
+use crate::fleet_job_source::{BundleServer, SourceDelivery};
 
 /// How the runner reaches the cluster of this computer. The real one builds a `KubectlRunner` over the device's services for each call;
 /// a test hands out an in-memory cluster.
@@ -52,12 +53,40 @@ pub struct KubeJobRunner {
     ns: String,
     caps: Arc<dyn Fn() -> Caps + Send + Sync>,
     logs: Mutex<BTreeMap<String, String>>,
+    /// How a job's source bundle reaches its pod (D-FLEET-5); without it a job that names a source digest is refused.
+    delivery: Option<SourceDelivery>,
+    /// The one-shot servers of the jobs that have a source, by handle.
+    servers: Mutex<BTreeMap<String, BundleServer>>,
 }
+
+/// How long a pod has to fetch its bundle before the offer ends.
+const OFFER_TTL: std::time::Duration = std::time::Duration::from_secs(600);
 
 impl KubeJobRunner {
     /// `ns` is the computer's own developer namespace (`namespace_for`), `caps` what it can take now.
     pub fn new(access: Arc<dyn KubeAccess>, ns: &str, caps: Arc<dyn Fn() -> Caps + Send + Sync>) -> KubeJobRunner {
-        KubeJobRunner { access, ns: ns.to_string(), caps, logs: Mutex::new(BTreeMap::new()) }
+        KubeJobRunner { access, ns: ns.to_string(), caps, logs: Mutex::new(BTreeMap::new()), delivery: None, servers: Mutex::new(BTreeMap::new()) }
+    }
+
+    /// Give the runner a way to deliver the source of jobs that name a digest.
+    pub fn with_source(mut self, d: SourceDelivery) -> KubeJobRunner {
+        self.delivery = Some(d);
+        self
+    }
+
+    /// The code the job's container ended with, read from its pod (a Job's status has none). A pod that is gone, says nothing, or says 0 for a
+    /// job that failed gives `None`, so the caller keeps its one.
+    fn exit_code_of(&self, handle: &str) -> Option<i32> {
+        let ns = self.ns.clone();
+        let list = call(self.access.as_ref(), |k| k.get(&ns, "Pod", None))?.ok()?;
+        list["items"]
+            .as_array()?
+            .iter()
+            .filter(|p| p["metadata"]["labels"]["job-name"] == handle)
+            .flat_map(|p| p["status"]["containerStatuses"].as_array().cloned().unwrap_or_default())
+            .filter_map(|c| c["state"]["terminated"]["exitCode"].as_i64().or_else(|| c["lastState"]["terminated"]["exitCode"].as_i64()))
+            .find(|c| *c != 0)
+            .and_then(|c| i32::try_from(c).ok())
     }
 
     fn delete(&self, h: &str) {
@@ -73,7 +102,17 @@ impl JobRunner for KubeJobRunner {
 
     fn start(&self, spec: &JobSpec, from: &str) -> Result<String, String> {
         spec.check()?;
-        let m = manifest(spec, &self.ns, from);
+        // the source first: fetched, checked against the item's digest and offered once; nothing reaches the cluster when any step fails
+        let server = if spec.source_sha256.is_empty() {
+            None
+        } else {
+            let d = self.delivery.as_ref().ok_or("this computer has no way to fetch the source of a job (no source delivery is set up)")?;
+            let net = (d.net)()?;
+            let bytes = d.source.fetch(&spec.id, &spec.source, &spec.source_sha256)?;
+            Some((BundleServer::serve(&net.bind, bytes, &spec.source_sha256, OFFER_TTL)?, net))
+        };
+        let fetch = server.as_ref().map(|(s, net)| SourceFetch { image: net.fetch_image.clone(), url: s.url(&net.advertise) });
+        let m = manifest_with_source(spec, &self.ns, from, fetch.as_ref());
         let name = m["metadata"]["name"].as_str().unwrap_or("").to_string();
         if !handle_ok(&name) {
             return Err("the job's name is not one this computer can use".into());
@@ -81,7 +120,12 @@ impl JobRunner for KubeJobRunner {
         let checked = kubecheck::check(&self.ns, &m.to_string())?;
         let ns = self.ns.clone();
         match call(self.access.as_ref(), |k| k.apply(&ns, &checked.objects, true)) {
-            Some(Ok(_)) => Ok(name),
+            Some(Ok(_)) => {
+                if let Some((s, _)) = server {
+                    self.servers.lock().unwrap_or_else(PoisonError::into_inner).insert(name.clone(), s);
+                }
+                Ok(name)
+            }
             Some(Err(e)) => Err(e.text()),
             None => Err(NO_ACCESS.into()),
         }
@@ -108,7 +152,7 @@ impl JobRunner for KubeJobRunner {
         if n("succeeded") > 0 {
             RunState::Exited(0)
         } else if n("failed") > 0 {
-            RunState::Exited(1)
+            RunState::Exited(self.exit_code_of(handle).unwrap_or(1))
         } else {
             RunState::Running
         }
@@ -137,6 +181,9 @@ impl JobRunner for KubeJobRunner {
     fn stop(&self, handle: &str) {
         if handle_ok(handle) {
             self.delete(handle);
+            if let Some(s) = self.servers.lock().unwrap_or_else(PoisonError::into_inner).remove(handle) {
+                s.stop();
+            }
             self.logs.lock().unwrap_or_else(PoisonError::into_inner).remove(handle);
         }
     }

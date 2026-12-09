@@ -218,8 +218,21 @@ impl BoardApp {
         self.dialog = Some(Dialog { kind: Kind::AssignTo(rows, agent.to_string()), form });
     }
 
+    /// F-SDK-811b: the form is answered: start its exit and keep it until `view` finds it closed.
+    fn fade(&mut self, form: &ModalForm) {
+        // no running clock (0): no transition, the form is dropped at once
+        if self.now_ms > 0 {
+            form.dismiss(self.now_ms);
+            self.fading = Some(form.clone());
+        }
+    }
+
     pub(crate) fn cancel_dialog(&mut self) {
-        match self.dialog.take() {
+        let d = self.dialog.take();
+        if let Some(d) = &d {
+            self.fade(&d.form);
+        }
+        match d {
             Some(Dialog { kind: Kind::Conflict(..), .. }) => {
                 self.reload();
                 self.say("Your change was dropped and the new file was read.", false);
@@ -290,6 +303,7 @@ impl BoardApp {
     }
 
     pub(crate) fn submit_dialog(&mut self, d: Dialog) {
+        self.fade(&d.form);
         match d.kind {
             Kind::Comment(id, to) => {
                 let comment = d.form.value(0);

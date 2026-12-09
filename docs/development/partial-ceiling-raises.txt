@@ -1599,3 +1599,97 @@ F-CLIENT-12 2026-12-06 new partial row: keep a device signed in, the client page
 F-CLIENT-13 2026-12-06 new partial row: keep a device signed in, the Settings tile, sign out and the chat tool, Impl 100, Test 50
 F-CLIENT-14 2026-12-06 planned -> partial: the days a kept sign-in lasts as a Settings choice and two chat tools, Impl 100, Test 50
 F-SET-142 2026-12-06 new partial row: a filtered Settings list names the group of each result, Impl 100, Test 50
+F-MOB-93 2026-12-06 new partial row: client page menu as one row of icon buttons, Impl 100, Test 50
+F-MOB-120 2026-12-06 new partial row: the `mobile.waiting` summary, Impl 100, Test 50
+F-MOB-121 2026-12-06 new partial row: a live feed pushed by the computer, Impl 100, Test 50
+F-MOB-122 2026-12-06 new partial row: the background watcher page, Impl 100, Test 50
+F-MOB-123 2026-12-06 new partial row: opt-in notices on Android, Impl 100, Test 50
+F-MOB-124 2026-12-06 new partial row: the computer's own switch for watching, Impl 100, Test 50
+F-MOB-125 2026-12-06 new partial row: ask the computer to turn on Mobile view, Impl 100, Test 50
+F-IDE-142 2026-12-06 planned row built: the chat run's card and messages from the agent inbox, Impl 100, Test 50
+F-FLEET-46 2026-12-06 planned -> partial: the K3sDev ready hook that calls cluster_appeared was built in commit 4022630a0, the row was not updated, Impl 100, Test 30
+F-CLIENT-15 2026-12-07 new partial row: the Remote screen's picture is never blanked and is drawn in parts, Impl 100, Test 50
+F-CLIENT-16 2026-12-07 new partial row: scrolled pages as copies, capability picture.copy, Impl 100, Test 50
+F-CLIENT-17 2026-12-07 new partial row: reading the Remote screen on a phone, pinch about the fingers and a 100 percent mode, Impl 100, Test 30
+F-IDE-136 2026-12-06 planned row built: the AI IDE tile says how many runs wait for the person, Impl 100, Test 50
+F-IDE-137 2026-12-06 planned row built: a run that starts to wait leaves one notice in the person's inbox, Impl 100, Test 50
+F-IDE-140 2026-12-06 planned row built: hand a run to another computer, Impl 100, Test 50
+F-MOB-09 2026-12-06 planned row built: the camera scans put QR parts together, Impl 100, Test 50
+F-FLEET-47 2026-12-06 planned row built: the source bundle of a fleet job over the fleet channel, the master making the bundle, the setting and the start-up wiring, Impl 100, Test 30
+F-SET-91 2026-12-06 planned row started: the Appearance sentence once and the Look card height are built, fixes 13, 14 and the owner confirm are open, Impl 40, Test 30
+F-SDK-9976d 2026-12-06 planned row built in part: Settings Bluetooth says the core did not answer with a Retry (the path no served control reaches yet), Impl 90, Test 50
+F-SDK-9955a 2026-12-07 planned row built in part: the core facet calls, served over the socket with a real-socket test, Impl 60, Test 50
+F-SDK-9958 2026-12-07 planned row built in part: the account chat tools and account argument over the port, Impl 85, Test 50
+F-SDK-9957 2026-12-07 planned row built: Open button on the agent card, Chat takes account:<id>, core lists the account as a choice, Impl 100, Test 50
+F-SDK-9944 2026-12-07 planned row built in part: Settings row for the Copilot cloud mirror repository, Impl 25, Test 30
+F-AI-18 2026-12-07 planned row built: wait_for takes work_id, the ledger follows an item of the person's work ledger, Impl 100, Test 50
+F-IDE-151 2026-12-07 planned -> partial: a stopped run is handed to another model on this computer (WorkApi call, core, inbox button, chat tool ide_hand_on_model), real task managers in temp folders, Impl 100, Test 50
+F-BROW-20 2026-12-07 honest re-rate from done: Find in page does not exist on the full engine (KI-5820), Impl 70, Test 50
+F-PQ-01 2026-12-07 new partial row: relay switched to aws-lc-rs with the hybrid X25519MLKEM768 first, real in-memory negotiation tests and an OpenSSL 3.5 interop run, Impl 15, Test 30
+F-MOB-19 2026-12-07 planned -> partial: the phone app's own WireGuard tunnel over VpnService (owner unparked it), Rust engine and Java twin tested on fakes and on an Android 14 emulator, Impl 90, Test 50
+F-MOB-126 2026-12-07 new partial row: the VPN per computer (Off, When connecting, Always on, one counted shared tunnel), pure rule tested, Impl 100, Test 50
+F-SDK-9950e 2026-12-07 planned -> partial: host door Append/AppendAnswer/Finish/Discard with the core card, audit and the Files sink over the door, Impl 80, Test 50
+F-PQ-03 2026-12-07 planned -> partial: Settings Security page, chat tools security_pq_status and security_pq_set, additive core facet pq_security, fake-run tests, Impl 90, Test 50
+F-PQ-04 2026-12-07 planned -> partial: names-only tls.group audit line and downgrade line from the shared provider, fake-run handshakes, Impl 90, Test 50
+F-DEVMODE-33 2026-12-07 new partial row: three developer trust levels with the card decision, warning card and sign-out end, Impl 90, Test 30
+F-MOB-150 2026-12-07 new partial row: phone Radio page in the OS look with side drawer and level display, Impl 100, Test 50
+F-IDE-152 2026-12-07 new partial row: workspace mapped to its toolbox container, Impl 90, Test 50
+F-IDE-153 2026-12-07 new partial row: Hands-off boxes per workspace, Impl 90, Test 50
+F-MOB-152 2026-12-07 new partial row: the phone's VPN starts by itself under Automatic, Impl 100, Test 50
+F-MOB-153 2026-12-07 new partial row: Connect and find computers on the phone VPN screen, Impl 100, Test 50
+F-MOB-154 2026-12-07 new partial row: the phone's computer menu replaces the Settings page and gear, Impl 100, Test 50
+F-IDE-155 2026-12-07 new partial row: Strategy picker in the AI IDE chat panel, Impl 100, Test 50
+F-IDE-156 2026-12-07 new partial row: strategies at work (Plan, Accept edits, never list), Impl 100, Test 50
+F-SDK-9999b 2026-12-07 new partial row: CHAT app lists only its own chats, short model chip with a toast, Strategy picker, Impl 100, Test 50
+F-MOB-155 2026-12-07 new partial row: unlock the vault from a passwordless phone session (chip, prompt, UnlockVault), Impl 100, Test 50
+F-SDK-9999c 2026-12-07 new partial row: stock news in the core, Impl 100, Test 50
+F-SDK-9999d 2026-12-07 new partial row: add and remove watch-list symbols by hand, Impl 100, Test 50
+F-SDK-9999e 2026-12-07 new partial row: the News card with tap-to-open, Impl 100, Test 50
+F-SDK-9999f 2026-12-07 new partial row: the morning brief in the core (scheduled and on demand), Impl 100, Test 50
+F-SDK-9999g 2026-12-07 new partial row: the Brief card and brief controls in Settings, Impl 100, Test 50
+F-SDK-8801 2026-12-08 new partial row: Developer mode pairing-time permission presets (OS DEV, APP DEV, custom approval) and the devmode_pairing_offer chat tool, Impl 100, Test 50
+F-MOB-156 2026-12-08 new partial row: phone QR page without text and Back, QR wallet locked by the phone lock, Impl 100, Test 50
+F-FLEET-48 2026-12-08 new partial row: host switch in the top bar (chip, list, ask, display placement, back), Impl 80, Test 50
+F-IDE-157 2026-12-08 new partial row: real toolbox_run runner on fakes, Impl 100, Test 50
+F-IDE-158 2026-12-08 new partial row: workspace agents in the background (core-owned runs), Impl 100, Test 50
+F-IDE-159 2026-12-08 new partial row: bg_runs_list, bg_run_start, bg_run_stop chat tools, Impl 100, Test 50
+F-FLEET-50 2026-12-08 new partial row: Share this screen switch on Settings Fleet and the host-not-sharing line on the master (KI-5973), Impl 100, Test 50
+F-TIME-05 2026-12-08 new partial row: Detect now busy state, short result line, five sources, zone list popup, timezone_detect tool (KI-5976), Impl 100, Test 50
+F-SHELL-26 2026-12-08 re-rated to partial (was done 100/100): the Test button now goes through the core mixer, fakes only, real HP laptop press needed (KI-5976), Impl 100, Test 50
+F-NET-31 2026-12-08 new partial row: Wi-Fi picker popup from the sign-in screen, the Devices list and Settings (KI-5974), Impl 100, Test 50
+F-SND-22 2026-12-08 new partial row: IYAKKI volume and mute for the browser too on laptop codecs (KI-5977), Impl 100, Test 50
+F-MOB-28 2026-12-08 new partial row: count per computer on the phone's My computers list from the watcher's last mobile.waiting count, Impl 80, Test 30
+F-DEV-22 2026-12-08 new partial row: top-bar developer sign says OS DEV, APP DEV or DEV custom from the scopes the paired computers hold, Impl 100, Test 50
+F-SDK-9971 2026-12-08 new partial row: Upgrade and Remove of an installed instance on the Platform services page (planned 0/0 before), Impl 15, Test 30
+F-FLEET-49 2026-12-08 new partial row: host switch by chat with a display argument kept by the core and placed by the shell, Impl 90, Test 30
+F-DEV-21 2026-12-08 new partial row: iyakki dev work changes (assign from a file, cancel, pause, resume, plans, kill) under the work scope, Impl 95, Test 30
+F-DEVMODE-34 2026-12-08 new partial row: full-trust warning card on the older Settings Developer page, Impl 100, Test 30 (the app.* cards half is the new planned row F-DEVMODE-35)
+F-IDE-160 2026-12-08 new partial row: background runs real starter (commands through the toolbox, no-timer approval wait), Impl 100, Test 30 (the unwritten half is the new planned row F-IDE-161)
+F-SDK-811a 2026-12-08 new partial row: six draw helpers without cx tick their dialogs with the host clock (planned 0/0 before), Impl 35, Test 30
+F-SDK-5903 2026-12-08 new partial row: the host computer's folders as a read-only place of the one Files app (planned to partial), Impl 30, Test 30
+F-SDK-9977 2026-12-08 new partial row: the host door's background pump in the engine and the real core (planned to partial), Impl 15, Test 30
+F-SDK-624b 2026-12-08 new partial row: Chat view answers with a link, quote, rule or table drawn on the SDK rich text (split off F-SDK-624a), Impl 100, Test 50
+F-SDK-9999h 2026-12-08 planned to partial: the morning brief read aloud through the reading voice, Impl 85, Test 30
+F-SDK-9999i 2026-12-08 planned to partial: the + on the home-screen stock panel with its Add symbol prompt through a core call, Impl 90, Test 30
+F-DEVMODE-35 2026-12-08 new partial row: the app flows of a paired computer ask their app.* card through the core (planned to partial), Impl 60, Test 30
+F-IDE-161 2026-12-08 new partial row: a background run assigned to a paired computer through the work master (planned to partial), Impl 50, Test 30
+F-SDK-5601 2026-12-08 new partial row: the core tells the chat tool the screen's real size (planned to partial), Impl 100, Test 50
+F-MOB-14 2026-12-08 new partial row: the phone's home digest of background work, instance and link side (planned to partial), Impl 40, Test 50
+F-MOB-13 2026-12-08 new partial row: the client tells its size class and the session is sized for a phone (planned to partial), Impl 30, Test 50
+F-SDK-9997a 2026-12-08 new partial row: downloads in the SDK browser view, the core saves an allowed file and the card says Save and Not now (planned to partial), Impl 60, Test 30
+F-SDK-624c 2026-12-08 new partial row: selection, Ctrl+C and the long-press menu in chat answers drawn by the rich text, split off F-SDK-624a, Impl 100, Test 50
+F-SDK-9999j 2026-12-08 new partial row: the one-line mood of the headlines by the chat model, in the morning brief (planned to partial), Impl 60, Test 30
+F-SDK-9999l 2026-12-08 planned to partial: the STORE default flip is written (lane retire, owner approved), Impl 100, Test 50
+F-SDK-9999k 2026-12-08 planned to partial: the headless step-file runner (iyakki_ui_sdk::testkit) and the generated tests/steps.rs are written and tested with fakes, Impl 70, Test 50
+F-SDK-9971a 2026-12-08 planned to partial: deploy options from the service's schema and the live progress view are written, Impl 60, Test 30
+F-SDK-5903a 2026-12-08 planned to partial: the read side of a server place (a file into the person's folder through the core's transfer queue, one card each) is written, Impl 30, Test 30
+F-SDK-624d 2026-12-08 planned to partial: pictures in chat answers through one additive core call and the chat view are written (the real core fetches nothing yet), Impl 25, Test 30
+F-SDK-9999m 2026-12-08 planned to partial: the mood line on the home-screen Brief card and its Settings switch are written (lane sdkD), Impl 70, Test 30
+F-SDK-9997b 2026-12-08 planned to partial: the waiting-card core call, the two chat tools and the Saving line are written (lane sdkD), Impl 70, Test 30
+F-SDK-811b 2026-12-08 planned to partial: RAG, SYSTEM and STORE keep their question card until its exit (lane sdkD), Impl 20, Test 30
+F-SDK-9995 2026-12-09 planned to partial: the Work pane WorkView over WorkPort and MemWork (model Master), core adapter for items, cancel, pause, AI IDE Work tab (lane implB), Impl 70, Test 50
+F-SDK-9996 2026-12-09 planned to partial: the calendar default is flipped to the SDK version (owner D-TRIAGE-4 answer 6), the old tile is not deleted yet (lane implB), Impl 50, Test 30
+F-SDK-9402a 2026-12-09 planned to partial: the clipboard picture as a LAB source (page, picture slot, vision ask) is written, video frames are not (lane implB), Impl 50, Test 30
+F-SDK-9581 2026-12-09 planned to partial: Disks asks the shell for Files at the mounted folder through the app request channel (lane implE), Impl 90, Test 30
+F-SDK-9580 2026-12-09 planned to partial: object storage vault read and upstream transport written (lane implE), Impl 35, Test 30
+F-SDK-9999n 2026-12-09 planned to partial: the step file runs against a paired device (`iyakki dev steps`, `testkit_device`) over fakes, Impl 35, Test 30

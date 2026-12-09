@@ -16,7 +16,7 @@
 //! | `update` | replace the boot partition files (a system update) |
 //! | `forward` | TCP port forwarding to services listening on the device's own loopback |
 //! | `kube` | read-only look at the dev cluster (`iyakki dev kube get|describe|logs|top|events`); Secrets are never shown |
-//! | `work` | change the fleet's work (assign, cancel, pause, resume, plans, the kill switch; the change commands are not built yet); reading it (`iyakki dev work status|digest|watch`) needs only `debug` |
+//! | `work` | change the fleet's work (assign, cancel, pause, resume, plans, the kill switch; `iyakki dev work assign|cancel|pause|resume|plan|kill`, F-DEV-21); reading it (`iyakki dev work status|digest|watch`) needs only `debug` |
 
 use iyakki_sec::policy::Policy;
 

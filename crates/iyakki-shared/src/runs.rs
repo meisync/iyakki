@@ -19,6 +19,24 @@ pub struct RunMeta {
     pub task_id: Option<String>,
     pub row: Option<String>,
     pub agent: Option<String>,
+    /// D-CHAT-PICK-1: where the chat was started, `chat` or `ide:<workspace>`; already resolved by [`origin_of`] for a record written before this.
+    #[serde(default)]
+    pub origin: Option<String>,
+}
+
+/// D-CHAT-PICK-1: the origin of a run for the lists: the recorded one, else (an older record) `ide:` for a task's run or a run that belongs to a
+/// workspace chat session, else `chat`. Nothing is rewritten or hidden: the AI IDE lists every run, the Chat app the ones that are `chat`.
+pub fn origin_of(origin: Option<&str>, session: Option<&str>, task_id: Option<&str>, agent: Option<&str>) -> String {
+    if let Some(o) = origin.filter(|o| !o.is_empty()) {
+        return o.to_string();
+    }
+    if task_id.is_some() || agent.is_some() {
+        return "ide:".to_string();
+    }
+    match session.filter(|s| !s.is_empty()) {
+        Some(s) => format!("ide:{s}"),
+        None => "chat".to_string(),
+    }
 }
 
 impl RunMeta {
@@ -136,4 +154,34 @@ pub struct RunLog {
     pub row: Option<String>,
     #[serde(default)]
     pub agent: Option<String>,
+    /// D-CHAT-PICK-1: `chat` or `ide:<workspace>` (see [`RunMeta::origin`]).
+    #[serde(default)]
+    pub origin: Option<String>,
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::{origin_of, RunLog};
+
+    /// D-CHAT-PICK-1: the recorded origin wins; an older record is the AI IDE's when it is a task's run or belongs to a workspace chat session; else it is a chat.
+    #[test]
+    fn the_origin_of_a_run_is_the_recorded_one_else_what_the_older_record_holds() {
+        assert_eq!(origin_of(Some("chat"), Some("shop"), None, None), "chat");
+        assert_eq!(origin_of(Some("ide:shop"), None, None, None), "ide:shop");
+        assert_eq!(origin_of(None, None, None, None), "chat");
+        assert_eq!(origin_of(Some(""), Some(""), None, None), "chat", "empty words are no words");
+        assert_eq!(origin_of(None, Some("shop"), None, None), "ide:shop");
+        assert_eq!(origin_of(None, None, Some("t1"), None), "ide:");
+        assert_eq!(origin_of(None, None, None, Some("Agent 2")), "ide:");
+    }
+
+    /// A record written before the field existed still reads, with no origin.
+    #[test]
+    fn a_run_record_without_an_origin_still_reads() {
+        let old = r#"{"id":"abc","user":"u","started":1,"prompt":"p","status":"completed","events":[]}"#;
+        let l: RunLog = serde_json::from_str(old).expect("an old record reads");
+        assert_eq!(l.origin, None);
+        let back: RunLog = serde_json::from_str(&serde_json::to_string(&RunLog { origin: Some("chat".into()), ..l }).unwrap()).unwrap();
+        assert_eq!(back.origin.as_deref(), Some("chat"));
+    }
 }

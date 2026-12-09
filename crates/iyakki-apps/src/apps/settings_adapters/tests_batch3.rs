@@ -87,6 +87,13 @@ fn the_real_registry_has_the_panels_of_the_models_and_voice_areas_with_the_right
     }
     let mut r = r;
     assert!(matches!(r.open(&iyakki_settings_panel::Open::Item("modelhost:mac".into())), iyakki_app_settings::Opened::Panel(_)), "the item of the Store opens the model host");
+    // F-SDK-3701: the links of the Store and the AI IDE (`platform:private-store`, `platform:private-store:manage`) open the Platform services page
+    for link in ["platform:private-store", "platform:private-store:manage"] {
+        match r.open(&iyakki_settings_panel::Open::Item(link.into())) {
+            iyakki_app_settings::Opened::Panel(i) => assert_eq!(r.panels()[i].id(), "platform", "{link}"),
+            _ => panic!("{link} opens no page"),
+        }
+    }
 }
 
 // ---- Models ------------------------------------------------------------------------------------------------------------------------------

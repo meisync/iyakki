@@ -29,6 +29,8 @@ pub struct CoreDisksPort {
     job: Option<Slot<Result<String, String>>>,
     /// Run the engine's work on the calling thread (tests).
     inline: bool,
+    /// F-SDK-9581: Files at a folder of the person's home, asked of the shell once.
+    open_request: Option<(String, String)>,
 }
 
 impl CoreDisksPort {
@@ -61,7 +63,7 @@ impl CoreDisksPort {
         #[cfg(not(any(test, feature = "testing")))]
         engine.use_programs(&cx.clis().bin_dir().to_string_lossy());
         let who = Actor { user, role: cx.session.role, uid, gid, home };
-        CoreDisksPort { cx: cx.clone(), engine, who, scan: None, job: None, inline }
+        CoreDisksPort { cx: cx.clone(), engine, who, scan: None, job: None, inline, open_request: None }
     }
 
     fn audit_sink(&self) -> impl Fn(&str, &str) + Send + 'static {
@@ -181,6 +183,23 @@ impl DisksPort for CoreDisksPort {
 
     fn copy_text(&mut self, text: &str) {
         crate::ui::clipboard::copy(text);
+    }
+
+    fn open_in_files(&mut self, folder: &str) -> Result<(), String> {
+        // only a folder inside the person's own home can be shown by the Files app (its first place is the person's files); anything else is said, nothing is asked of the shell
+        let home = self.who.home.trim_end_matches('/');
+        let rel = folder.strip_prefix(home).and_then(|r| r.strip_prefix('/')).map(|r| r.trim_matches('/'));
+        match rel {
+            Some(r) if !r.is_empty() && !r.split('/').any(|c| c.is_empty() || c == "." || c == "..") => {
+                self.open_request = Some(("files".to_string(), format!("folder:{r}")));
+                Ok(())
+            }
+            _ => Err("That folder is outside your own files, so Files does not show it from here.".into()),
+        }
+    }
+
+    fn take_open_request(&mut self) -> Option<(String, String)> {
+        self.open_request.take()
     }
 
     fn announce(&mut self, text: &str) {

@@ -29,6 +29,8 @@ use iyakki_story_kit::{Audience, Genre, Length, PictureMode, PictureStyle, Tone}
 use iyakki_story_kit::{Block, Chunk, ModelPlan, Story, StoryEntry, StoredPic, StoredVariant, TtsStatus, LANGUAGES};
 use iyakki_story_kit::{Status, StoryOptions};
 use iyakki_story_model::ModelChoice;
+/// What the person reads when nothing can write: no model of ours and no agent chosen. The Model button is the way out.
+pub const NO_MODEL: &str = "No model yet: pick one in the Model button.";
 pub type Reader = Arc<dyn iyakki_story_model::StoryReader>;
 use iyakki_uikit::fx::{self, mix, with_alpha, CYAN, MAGENTA, PANEL, WELL};
 use iyakki_uikit::gfx::{rgb, Face, Gfx, Icon};

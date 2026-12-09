@@ -189,3 +189,76 @@ fn roles_still_decide_and_store_installs_drivers_and_commands_are_out_of_reach()
 }
 
 use crate::skills::Scope;
+
+// ---------------------------------------------------------------------------------------------- the app cards (F-DEVMODE-35)
+
+fn card_lines(dm: &DevMode, action: &str) -> Vec<String> {
+    dm.activity(200).into_iter().filter(|a| a.action == action).map(|a| a.detail).collect()
+}
+
+fn paired(f: &Fx, dm: &DevMode, level: Option<super::trusted::TrustLevel>) {
+    let k = super::tests_adb::key("laptop", "root", &[super::scopes::Scope::Install, super::scopes::Scope::Update, super::scopes::Scope::Config]);
+    std::fs::create_dir_all(f.dir.join("devmode")).unwrap();
+    std::fs::write(f.dir.join("devmode/keys.json"), serde_json::to_string(&vec![k]).unwrap()).unwrap();
+    dm.enable(&Role::Admin.template(), "root", 0).unwrap();
+    if let Some(l) = level {
+        dm.trusted_on(&Role::Admin.template(), "root", "laptop", l, super::trusted::TrustFor::Kept).unwrap();
+    }
+}
+
+#[test]
+fn install_and_uninstall_ask_their_card_first_and_a_refusal_changes_nothing() {
+    use super::appcards::{AppCards, CardWay, DevCards};
+    struct No;
+    impl AppCards for No {
+        fn ask(&self, _: &str, card: &str, _: &str) -> Result<CardWay, String> {
+            Err(format!("{card} was not allowed"))
+        }
+    }
+    let f = fx("dm-card-ops");
+    let (dm, _) = clocked(&f);
+    paired(&f, &dm, Some(super::trusted::TrustLevel::App));
+    let key = crate::pkg::new_signing_key().unwrap();
+    let dir = tile_dir(&f, "card-dev", "1.0.0", "one");
+    let bytes = ops::package_bytes(&dir, &key).unwrap();
+    let a = admin();
+    let e = ops::install_asked(&No, &f.svc, &f.store, &dm, &a, &who(), bytes.clone(), false).unwrap_err();
+    assert!(e.contains("app.install was not allowed"));
+    assert!(!f.store.records().into_values().any(|r| r.name == "card-dev"), "nothing installed");
+    let cards = DevCards(&dm);
+    let r = ops::install_asked(&cards, &f.svc, &f.store, &dm, &a, &who(), bytes, false).unwrap();
+    assert_eq!(r.name, "card-dev");
+    assert_eq!(card_lines(&dm, "dev.card.auto").len(), 1, "one answered line for the install");
+    assert!(ops::uninstall_asked(&No, &f.svc, &f.store, &dm, &a, &who(), "card-dev").is_err());
+    assert!(f.store.records().into_values().any(|r| r.name == "card-dev"), "still installed after the refusal");
+    ops::uninstall_asked(&cards, &f.svc, &f.store, &dm, &a, &who(), "card-dev").unwrap();
+    let lines = card_lines(&dm, "dev.card.auto");
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(|l| l.contains("card-dev") && !l.contains("1.0.0") && !l.contains("<h1>")), "{lines:?}");
+}
+
+#[test]
+fn clear_data_and_reset_routes_raise_their_cards_by_trust_level() {
+    let f = fx("dm-card-routes");
+    let (dm, _) = clocked(&f);
+    paired(&f, &dm, Some(super::trusted::TrustLevel::App));
+    let key = crate::pkg::new_signing_key().unwrap();
+    let dir = tile_dir(&f, "card-dev", "1.0.0", "one");
+    install_dir(&f, &dm, &admin(), &dir, &key).unwrap();
+    let k = super::tests_adb::key("laptop", "root", &[super::scopes::Scope::Config]);
+    let policy = Role::Admin.template();
+    let audit = |_: &str, _: &str| {};
+    let tail = |_: usize| Vec::<String>::new();
+    let paths = super::tests_adb::rig("dm-card-routes-paths");
+    let cx = super::api::Ctx { dm: &dm, key: &k, policy: &policy, role: "admin", hostname: "t", paths: &paths.paths, audit_tail: &tail, audit: &audit, firewall_file: f.dir.join("fw.json"), home: None, svc: Some(&f.svc), ext: None, own_port: 1, power: &|_| {}, boot: None, release: "", volatile: false, data_free: None, kube: None, kubew: None };
+    let qs = |n: &str| if n == "app" { "card-dev".to_string() } else { String::new() };
+    for (path, card) in [("/v1/dev/app/clear", "app.clear_data"), ("/v1/dev/app/reset", "app.reset")] {
+        let o = super::api::handle(&cx, "POST", path, &qs, b"").unwrap();
+        assert_eq!(o.status, 200, "{path}");
+        assert!(card_lines(&dm, "dev.card.auto").iter().any(|l| l.starts_with(card)), "{card}");
+    }
+    // a computer with no level: the same flow runs on its pairing scope and the line says so
+    dm.trusted_off(&policy, "root", "laptop").unwrap();
+    assert_eq!(super::api::handle(&cx, "POST", "/v1/dev/app/clear", &qs, b"").unwrap().status, 200);
+    assert!(card_lines(&dm, "dev.card.scope").iter().any(|l| l.starts_with("app.clear_data")));
+}

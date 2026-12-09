@@ -847,7 +847,7 @@ fn leaving_the_ide_with_a_working_task_asks_first_and_a_yes_leaves() {
     until(&mut app, &w.cx, "running", |a| statuses(a) == vec![Status::Running]);
     assert!(!super::super::App::leave_guard(&mut app, &w.cx), "a task is working: ask first");
     let Some(Modal::Confirm(Confirm::CloseIde(q))) = &app.modal else { panic!("the close question") };
-    assert!(q.contains("Long job") && q.contains("Close anyway?"), "{q}");
+    assert!(q.contains("Long job") && q.contains("Close?"), "{q}");
     // no keeps the IDE open
     assert!(matches!(super::super::App::handle(&mut app, &Event::Key(Key::Char('n')), &w.cx), crate::apps::Flow::Stay));
     assert!(app.modal.is_none());

@@ -72,7 +72,15 @@ pub struct Watcher<N: Net> {
     rule_seen: bool,
     last_error: String,
     last_status: Option<Status>,
+    /// Seconds from an injected clock (tests fake it): when the name first had no address.
+    clock: Box<dyn Fn() -> u64 + Send>,
+    no_address_since: Option<u64>,
+    /// The wait for a network went on past `BACKGROUND_AFTER_SECS`: the startup list no longer waits on the name (KI-5974).
+    background: bool,
 }
+
+/// With no address for this long the startup list stops waiting for the device name; the announcer keeps running.
+pub const BACKGROUND_AFTER_SECS: u64 = 10;
 
 /// What the tick asks the caller to do besides what it did itself.
 #[derive(Debug, PartialEq, Eq)]
@@ -83,7 +91,12 @@ pub enum Event {
 
 impl<N: Net> Watcher<N> {
     pub fn new(net: N) -> Watcher<N> {
-        Watcher { net, running: false, rule_seen: false, last_error: String::new(), last_status: None }
+        let t0 = std::time::Instant::now();
+        Watcher::with_clock(net, move || t0.elapsed().as_secs())
+    }
+
+    pub fn with_clock(net: N, clock: impl Fn() -> u64 + Send + 'static) -> Watcher<N> {
+        Watcher { net, running: false, rule_seen: false, last_error: String::new(), last_status: None, clock: Box::new(clock), no_address_since: None, background: false }
     }
 
     pub fn tick(&mut self, want: &Want, dir: &Path, fw: &Handle, reg: &Registry, audit: &dyn Fn(&str, &str)) -> Vec<Event> {
@@ -142,10 +155,30 @@ impl<N: Net> Watcher<N> {
                 services: s.services.clone(),
                 note: s.error.clone(),
             };
-            if s.probing || st.addresses.is_empty() {
-                reg.starting("devname", if st.addresses.is_empty() { "waiting for a private network" } else { "checking that the name is free" });
+            if st.addresses.is_empty() {
+                let now = (self.clock)();
+                let since = *self.no_address_since.get_or_insert(now);
+                if now.saturating_sub(since) >= BACKGROUND_AFTER_SECS {
+                    // The owner's rule (2026-12-08): no network after 10 s, stop waiting at startup; Settings still tells the truth.
+                    if !self.background {
+                        self.background = true;
+                        audit("devname.background", "no private network yet: the device name no longer holds up startup and keeps waiting in the background");
+                    }
+                    reg.ready("devname");
+                } else {
+                    reg.starting("devname", "waiting for a private network");
+                }
             } else {
-                reg.ready("devname");
+                self.no_address_since = None;
+                if s.probing {
+                    reg.starting("devname", "checking that the name is free");
+                } else {
+                    reg.ready("devname");
+                    if self.background {
+                        self.background = false;
+                        audit("devname.announced", "a private network came up: the device name is announced");
+                    }
+                }
             }
             if self.last_status.as_ref() != Some(&st) {
                 devname::write_status(dir, &st);
@@ -169,6 +202,8 @@ impl<N: Net> Watcher<N> {
             self.running = false;
             self.last_status = None;
         }
+        self.no_address_since = None;
+        self.background = false;
         if self.last_status.is_none() {
             devname::write_status(dir, &Status::default());
         }
@@ -239,11 +274,12 @@ mod tests {
     }
 
     #[derive(Clone, Default)]
-    struct Fake(Arc<Mutex<(bool, Vec<Svc>, Vec<String>)>>);
+    struct Fake(Arc<Mutex<(bool, Vec<Svc>, Vec<String>)>>, Arc<Mutex<(bool, bool, u32)>>);
     impl Net for Fake {
         fn start(&mut self, label: &str, svcs: Vec<Svc>) -> Result<(), String> {
             let mut g = self.0.lock().unwrap();
             *g = (true, svcs, vec![label.to_string()]);
+            self.1.lock().unwrap().2 += 1;
             Ok(())
         }
         fn set_services(&mut self, svcs: Vec<Svc>) {
@@ -259,7 +295,9 @@ mod tests {
         }
         fn status(&self) -> Option<mdns::net::Status> {
             let g = self.0.lock().unwrap();
-            g.0.then(|| mdns::net::Status { running: true, host: format!("{}.local", g.2[0]), probing: false, v4: vec!["192.168.50.66".parse().unwrap()], ..Default::default() })
+            let (no_addr, probing, _) = *self.1.lock().unwrap();
+            let v4 = if no_addr { vec![] } else { vec!["192.168.50.66".parse().unwrap()] };
+            g.0.then(|| mdns::net::Status { running: true, host: format!("{}.local", g.2[0]), probing, v4, error: if no_addr { "no private network to announce on".into() } else { String::new() }, ..Default::default() })
         }
     }
 
@@ -280,6 +318,63 @@ mod tests {
 
     fn allows_udp(h: &Handle, src: &str) -> bool {
         h.lock().config().rules.iter().any(|r| namerule::is_mdns(r) && r.enabled) && src.starts_with("192.168")
+    }
+
+    fn timed(tag: &str) -> (Watcher<Fake>, Fake, Arc<std::sync::atomic::AtomicU64>, std::path::PathBuf, Handle, Registry) {
+        let (dir, h, reg) = rig(tag);
+        let fake = Fake::default();
+        fake.1.lock().unwrap().0 = true; // no address
+        let t = Arc::new(std::sync::atomic::AtomicU64::new(100));
+        let t2 = t.clone();
+        let w = Watcher::with_clock(fake.clone(), move || t2.load(std::sync::atomic::Ordering::SeqCst));
+        (w, fake, t, dir, h, reg)
+    }
+    fn on() -> Want {
+        Want { on: true, dev_on: false, dev_port: 7979, web_port: None, dev_key_id: String::new(), extra_names: vec![] }
+    }
+    fn at(t: &Arc<std::sync::atomic::AtomicU64>, v: u64) {
+        t.store(v, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    #[test]
+    fn no_address_for_nine_seconds_still_holds_up_startup() {
+        let (mut w, _f, t, dir, h, reg) = timed("nine");
+        run(&mut w, &on(), &dir, &h, &reg);
+        at(&t, 109);
+        run(&mut w, &on(), &dir, &h, &reg);
+        assert!(matches!(reg.state("devname"), Some(iyakki_agent::startup::StartupState::Starting { .. })), "{:?}", reg.state("devname"));
+    }
+
+    #[test]
+    fn no_address_for_ten_seconds_moves_to_the_background_and_settings_still_says_waiting() {
+        let (mut w, _f, t, dir, h, reg) = timed("ten");
+        run(&mut w, &on(), &dir, &h, &reg);
+        at(&t, 110);
+        let (_, log) = run(&mut w, &on(), &dir, &h, &reg);
+        assert_eq!(reg.state("devname"), Some(iyakki_agent::startup::StartupState::Ready));
+        assert_eq!(log.iter().filter(|l| l.starts_with("devname.background")).count(), 1, "{log:?}");
+        let st = devname::read_status(&dir);
+        assert!(st.addresses.is_empty() && st.on);
+        assert!(st.line().contains("private network"), "{}", st.line());
+        let (_, log) = run(&mut w, &on(), &dir, &h, &reg);
+        assert!(!log.iter().any(|l| l.starts_with("devname.background")), "audited once");
+    }
+
+    #[test]
+    fn an_address_after_the_background_move_probes_then_is_ready_without_a_restart() {
+        let (mut w, f, t, dir, h, reg) = timed("late");
+        run(&mut w, &on(), &dir, &h, &reg);
+        at(&t, 111);
+        run(&mut w, &on(), &dir, &h, &reg);
+        f.1.lock().unwrap().0 = false; // an address appears
+        f.1.lock().unwrap().1 = true; // probing
+        run(&mut w, &on(), &dir, &h, &reg);
+        assert!(matches!(reg.state("devname"), Some(iyakki_agent::startup::StartupState::Starting { .. })));
+        f.1.lock().unwrap().1 = false;
+        let (_, log) = run(&mut w, &on(), &dir, &h, &reg);
+        assert_eq!(reg.state("devname"), Some(iyakki_agent::startup::StartupState::Ready));
+        assert!(log.iter().any(|l| l.starts_with("devname.announced")), "{log:?}");
+        assert_eq!(f.1.lock().unwrap().2, 1, "the announcer was started once only");
     }
 
     #[test]

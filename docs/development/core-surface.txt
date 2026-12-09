@@ -3606,6 +3606,7 @@ crate::hostdoor_engine | pub fn HostDoor::audit_lines(&self) -> Vec<String>
 crate::hostdoor_engine | pub fn HostDoor::call(&self, files: &dyn Files, user: &str, app: &str, req: &DoorReq) -> Result<DoorReply, String>
 crate::hostdoor_engine | pub fn HostDoor::new() -> HostDoor
 crate::hostdoor_engine | pub fn HostDoor::offer(&self, user: &str, computer: &str, folder: &str, handle: &str, conn: Arc<dyn DoorConnector>) -> Result<DoorReply, String>
+crate::hostdoor_engine | pub fn HostDoor::pump(&self, files: &dyn Files) -> usize
 crate::hostdoor_engine | pub fn HostDoor::set_audit(&self, f: Sink)
 crate::hostdoor_engine | pub struct HostDoor
 crate::broker | pub fn synthetic_input<R>(handle: impl FnOnce() -> R) -> R
@@ -3675,6 +3676,87 @@ crate::client | pub const MAX_PORT_CALL: usize = 16 * 1024
 crate::client | pub fn encode_port(m: &PortMsg) -> String
 crate::client::cap | pub const PORT_CALLS: &str = "port.calls"
 crate::client::cap | pub const SERVER_PORTS: &[&str] = &[PORT_CALLS]
+crate::broker | pub fn Broker::ask_card(&self, caller: &Caller, capability: &str, label: &str) -> CardAnswer
+crate::client | ClientMsg::Keep
+crate::client | ClientMsg::KeepOff
+crate::client | ClientMsg::TicketSignIn { ticket: String }
+crate::client | PortMsg::PortEvent { text: String }
+crate::client | TicketMsg::TicketKept { #[serde(skip_serializing_if = "Option::is_none")] ticket: Option<String>, until: i64, resumed: bool }
+crate::client | TicketMsg::TicketOff
+crate::client | TicketMsg::TicketRefused { code: String, message: String }
+crate::client | [serde(tag = "t", rename_all = "snake_case")] pub enum TicketMsg
+crate::client | derive TicketMsg: Clone, Eq, PartialEq, Serialize
+crate::client | impl fmt::Debug for TicketMsg
+crate::client | pub fn encode_ticket(m: &TicketMsg) -> String
+crate::client::cap | pub const PICTURE_COPY: &str = "picture.copy"
+crate::client::cap | pub const SERVER_PICTURE: &[&str] = &[PICTURE_COPY]
+crate | pub mod pqsec
+crate | pub use pqsec::{FakePq, NoPq, PqEndpoint, PqSecurity}
+crate::pqsec | PqEndpoint.accepted: u64
+crate::pqsec | PqEndpoint.classical: u64
+crate::pqsec | PqEndpoint.downgrades: u64
+crate::pqsec | PqEndpoint.endpoint: String
+crate::pqsec | PqEndpoint.hybrid: u64
+crate::pqsec | PqEndpoint.hybrid_offer: bool
+crate::pqsec | PqEndpoint.label: String
+crate::pqsec | PqEndpoint.last_group: Option<String>
+crate::pqsec | derive NoPq: Default
+crate::pqsec | derive PqEndpoint: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::pqsec | impl Default for FakePq
+crate::pqsec | impl PqSecurity for FakePq
+crate::pqsec | impl PqSecurity for NoPq
+crate::pqsec | pub const NO_PQ: &str = "this core does not report the key exchange of its endpoints"
+crate::pqsec | pub const PQ_FACET_VERSION: u32 = 1
+crate::pqsec | pub fn FakePq::audit(&self) -> Vec<String>
+crate::pqsec | pub fn FakePq::new(names: &[&str]) -> FakePq
+crate::pqsec | pub fn FakePq::with_admins(mut self, admins: &[&str]) -> FakePq
+crate::pqsec | pub fn PqEndpoint::line(&self) -> String
+crate::pqsec | pub fn PqSecurity:::set(&self, _user: &str, _endpoint: &str, _on: bool) -> Result<(), String>
+crate::pqsec | pub fn PqSecurity:::status(&self, _user: &str) -> Result<Vec<PqEndpoint>, String>
+crate::pqsec | pub fn label_of(endpoint: &str) -> String
+crate::pqsec | pub struct FakePq
+crate::pqsec | pub struct NoPq
+crate::pqsec | pub struct PqEndpoint
+crate::pqsec | pub trait PqSecurity: Send + Sync
+crate::uicore | pub fn Core:::pq_security(&self) -> &dyn crate::pqsec::PqSecurity
+crate::hostdoor | DoorReq::Append { path: String, offset: u64, total: u64, b64: String }
+crate::hostdoor | DoorReq::AppendAnswer { call: String, approve: bool }
+crate::hostdoor | DoorReq::Discard { path: String }
+crate::hostdoor | DoorReq::Finish { path: String }
+crate::hostdoor | pub const MAX_APPEND_PIECE: usize = 4 <<20
+crate::hostdoor | pub const MAX_APPEND_TOTAL: u64 = 64 <<30
+crate::hostdoor | pub const NO_APPEND: &str = "This computer's connector cannot save in pieces."
+crate::hostdoor | pub const PART_END: &str = ".part"
+crate::hostdoor | pub fn DoorConnector:::append(&self, _path: &str, _offset: u64, _bytes: &[u8]) -> Result<(), String>
+crate::hostdoor | pub fn DoorConnector:::remove(&self, _path: &str) -> Result<(), String>
+crate::hostdoor | pub fn DoorConnector:::rename_new(&self, _from: &str, _to: &str) -> Result<(), String>
+crate::hostdoor | pub fn check_save_path(p: &str) -> Result<(), String>
+crate | pub mod devtrust
+crate::broker | pub fn is_paired_computer_input() -> bool
+crate::devtrust | DevLevel::App
+crate::devtrust | DevLevel::Default
+crate::devtrust | DevLevel::Os
+crate::devtrust | derive DevLevel: Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd
+crate::devtrust | pub const APP_CARDS: &[&str] = &["app.install", "app.uninstall", "app.open", "app.push", "app.grant", "app.clear_data", "app.reset", "app.logs", "kube.devnamespace"]
+crate::devtrust | pub enum DevLevel
+crate::devtrust | pub fn DevLevel::word(self) -> &'static str
+crate::devtrust | pub fn TrustedDevLookup:::level(&self, computer: &str) -> DevLevel
+crate::devtrust | pub fn TrustedDevLookup:::note(&self, computer: &str, level: DevLevel, card: &str, app: &str)
+crate::devtrust | pub fn may_answer(level: DevLevel, card: &str) -> bool
+crate::devtrust | pub fn never_answerable(card: &str) -> bool
+crate::devtrust | pub trait TrustedDevLookup: Send + Sync
+crate::guarded | pub fn GestureCard::dispatch_trusted<R>(&self, computer: &str, handle: impl FnOnce() -> R) -> R
+crate::guarded | pub fn GestureCard::set_trust(&self, lookup: Arc<dyn TrustedDevLookup>)
+crate::client | ClientMsg::UnlockVault { password: String }
+crate::client | TicketMsg::VaultRefused { code: String, message: String }
+crate::client | TicketMsg::VaultUnlocked
+crate::guarded | pub fn press_in_dispatch() -> Option<Option<String>>
+crate::soundtypes | [serde(default)] Output.hw_stage: Vec<String>
+crate::soundtypes | pub const OUTPUT_STAGE: [&str; 4] = ["Master", "Front", "Speaker", "Headphone"]
+crate::soundtypes | pub fn Output::hw_unproven(&self) -> bool
+crate::soundtypes | pub fn output_stage(names: &[String]) -> Vec<String>
+crate::screenfacts | pub fn ScreenFacts:::screen_size(&self) -> Option<(u32, u32)>
+crate::uicore | pub fn Desktop:::screen_size(&self) -> Option<(u32, u32)>
 removed	crate::appcaps | [serde(deny_unknown_fields)] pub struct CapabilityRequest	F-1: deny_unknown_fields dropped from CapabilityRequest (unknown fields kept in extra); added extra, unknown_request_fields, Default
 removed	crate | [cfg(feature = "native")] pub use host::HostApi	the re-export line was widened to also export WasmTask (pub use host::{HostApi, WasmTask}); HostApi is still exported at the same path, so nothing a client used is gone
 removed	crate::client | ServerMsg::HelloOk { v: u32, caps: Vec<String>, challenge: String, tile: u32, max_message: usize }	F-CORE-19: HelloOk gains an optional deprecations list (serde default, skipped when empty, so recorded transcripts still read and older readers ignore it); Hello and Negotiated gain deprecations and update; a variant field added is a shape change of the struct variant only
@@ -4063,3 +4145,28 @@ removed	crate::soundtypes | derive Kind: Clone, Copy, Debug, Eq, PartialEq	the d
 removed	crate::soundtypes | derive Output: Clone, Debug, Eq, PartialEq	the derive list of Kind and Output gained serde Serialize and Deserialize (additive wire form for the core call sound_outputs, D-1202-9 lane CA2); no field or variant changed
 removed	crate::client | ClientMsg::Hello { v: u32, #[serde(default = "one")] min_v: u32, #[serde(default)] offered: Vec<String>, #[serde(default)] needed: Vec<String>, #[serde(default)] client: String }	F-SDK-6501: ClientMsg::Hello gains the optional field mode (serde default, skipped when none) so the wire of an old client and of an old instance is byte for byte the same; only Rust code that builds a Hello by struct literal needs mode: None
 removed	crate::cameras | CamEvent::Approval { call: String, action: CamAction, camera: String, summary: String, detail: String }	F-SDK-9980: CamEvent::Approval gains remember (serde default false, so recorded events and older readers read false), and Cameras gains decide_remember with a default body; nothing a client used is gone
+crate::devtrust | pub fn answer_card(lookup: &dyn TrustedDevLookup, computer: &str, card: &str, app: &str) -> bool
+crate | pub mod hostdoor_line
+crate::hostdoor_line | impl DoorConnector for LineConnector
+crate::hostdoor_line | impl DoorLink for StreamLink
+crate::hostdoor_line | pub const MAX_LINE: usize = 180 * 1024 * 1024
+crate::hostdoor_line | pub fn DoorLink:::call(&self, line: &str) -> Result<String, String>
+crate::hostdoor_line | pub fn LineConnector::new(link: Box<dyn DoorLink>, handle: &str) -> LineConnector
+crate::hostdoor_line | pub fn StreamLink::new<R: BufRead + Send + 'static, W: Write + Send + 'static>(r: R, w: W) -> StreamLink
+crate::hostdoor_line | pub fn StreamLink::with_cap<R: BufRead + Send + 'static, W: Write + Send + 'static>(r: R, w: W, cap: usize) -> StreamLink
+crate::hostdoor_line | pub struct LineConnector
+crate::hostdoor_line | pub struct StreamLink
+crate::hostdoor_line | pub trait DoorLink: Send + Sync
+crate::assistant | AnswerPicture::Failed(String)
+crate::assistant | AnswerPicture::NotOffered
+crate::assistant | AnswerPicture::Pending
+crate::assistant | AnswerPicture::Ready { width: u32, height: u32, rgba: Vec<u8> }
+crate::assistant | derive AnswerPicture: Clone, Debug, PartialEq
+crate::assistant | pub enum AnswerPicture
+crate::assistant | pub fn Assistant:::picture(&self, _user: &str, _session: &str, _url: &str) -> AnswerPicture
+crate::browsersession | WaitingPrompt.app: String
+crate::browsersession | WaitingPrompt.prompt: Prompt
+crate::browsersession | WaitingPrompt.session: SessionId
+crate::browsersession | pub fn BrowserSessions:::waiting_prompts(&self, _user: &str) -> Vec<WaitingPrompt>
+crate::browsersession | pub struct WaitingPrompt
+crate::browsersession | derive WaitingPrompt: Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize

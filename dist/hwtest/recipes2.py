@@ -29,7 +29,11 @@ def drivers07(c):
     st = c.click(b, wait=2); c.shot("drivers")
     bt = _btn_text(c, st)
     c.log("buttons:\n" + bt)
-    for pat in (r"Intel graphics \(Mac\) driver i915 is loaded", r"Broadcom Wi-Fi firmware \(Mac, brcmfmac\) driver brcmfmac is loaded", r"Apple T2 Macs"):
+    pats = [r"Intel graphics \(Mac\) driver i915 is loaded", r"Broadcom Wi-Fi firmware \(Mac, brcmfmac\) driver brcmfmac is loaded"]
+    if "T2" in c.run("info", name="info-t2")[1] or re.search(r"Macmini8,1|MacBookPro1[5-9]|MacBookAir[89]|iMac(Pro1|19|20)", c.run("info", name="info-model")[1]):
+        pats.append(r"Apple T2 Macs")   # the T2 row is listed only on a T2 Mac; a MacBookPro14,1 has none
+    else: c.notcovered("the 'Apple T2 Macs' row: this Mac has no T2 chip, so none is expected")
+    for pat in pats:
         if not re.search(pat, bt): fail("Drivers view lacks /%s/" % pat)
     if bt.count("\nWhy") < 3: fail("fewer than 3 Why buttons")
     if "\nRemove" not in bt: fail("no Remove button on a removable driver")
@@ -41,9 +45,16 @@ def sshtun02(c):
     """PASS when the page for an administrator under Network shows the explanation (127.0.0.1 only, test then enable), the
     empty-state line and every button the row lists: Add, Edit, On/Off, Delete, Test, Retry, Copy URL, Copy key."""
     st = c.settings_page("ssh tunnels"); c.shot("ssh-tunnels")
-    c.expect(st, r"each tunnel listens on this device only \(127\.0\.0\.1\)"); c.expect(st, r"No tunnels yet\. Press a to add one")
-    for b in ("Add", "Edit", "On / Off", "Delete", "Test", "Retry", "Copy URL", "Copy key"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
+    # older shell: 'each tunnel listens on this device only (127.0.0.1)' and 'Press a to add one'; split UI: 'Only this computer can use the tunnel' and '+ Add'
+    c.expect(st, r"each tunnel listens on this device only \(127\.0\.0\.1\)|Only this computer can use the tunnel")
+    c.expect(st, r"No tunnels yet\. Press (a|\+ Add) to (add|make) one")
+    if "On / Off" in c.buttons(st):
+        for b in ("Add", "Edit", "On / Off", "Delete", "Test", "Retry", "Copy URL", "Copy key"):
+            if b not in c.buttons(st): fail("button %r missing" % b)
+    else:   # split UI: the list is empty, so only the page buttons exist; each tunnel row carries Edit / On-off / Delete / Test / Retry / Copy in its own menu
+        for b in ("+ Add", "Logs"):
+            if b not in c.buttons(st): fail("button %r missing" % b)
+        c.notcovered("Edit, On / Off, Delete, Test, Retry, Copy URL and Copy key belong to a tunnel row; the list is empty, so none could be seen")
     nc(c, "a real tunnel (add, test with a fingerprint, enable) needs an SSH host of the owner's; per-row state cannot be seen with an empty list")
 
 
@@ -83,11 +94,17 @@ def flow09(c):
     """PASS when FLOWS opens with the DESIGN / RUN / BOARD tabs, 'scheduler running', the run counters, the empty-list help
     (N new, T template, import) and the key line. A canvas needs a flow; none exists and creating one is not allowed here."""
     st = c.open_tile("FLOWS"); c.shot("flows")
-    for b in ("DESIGN", "RUN", "BOARD", "New flow (n)", "From template (t)", "Import (i)"):
+    new = "Flows" in c.buttons(st) and "DESIGN" not in c.buttons(st)   # split UI: tabs Flows / Runs / Board and plain-named buttons
+    tabs = ("Flows", "Runs", "Board") if new else ("DESIGN", "RUN", "BOARD")
+    for b in tabs + (("New flow", "Templates", "Import") if new else ("New flow (n)", "From template (t)", "Import (i)")):
         if b not in c.buttons(st): fail("button %r missing" % b)
-    c.expect(st, r"^scheduler running$"); c.expect(st, r"^running 0$"); c.expect(st, r"^needs you 0$")
-    c.expect(st, r"No workflows yet")
-    for t in ("RUN", "BOARD", "DESIGN"):
+    if new:
+        c.expect(st, r"^No (workflows|flows) yet")
+        c.notcovered("the scheduler line and the run counters (the split UI does not draw them in `dev state`)")
+    else:
+        c.expect(st, r"^scheduler running$"); c.expect(st, r"^running 0$"); c.expect(st, r"^needs you 0$")
+        c.expect(st, r"No workflows yet")
+    for t in (tabs[1], tabs[2], tabs[0]):
         st = c.click(t, wait=1.2); c.log("tab %s opened: app=%s" % (t, c.app(st)))
         if c.app(st) != "FLOWS": fail("tab %s left FLOWS" % t)
     c.shot("flows-after-tabs")
@@ -98,16 +115,28 @@ def flow09(c):
 def setup08(c):
     """PASS when clicking the k3s card opens a popup with the status line 'Running · v..', what it is, Size and time, Licence,
     Where it goes, a Stop button only (no Install for a running k3s), View log and Details, and Close (Esc) closes it."""
+    _r1.require_dev_cluster(c)
     c.open_tile("STORE"); st = c.click("Setup", wait=2)
     for _ in range(30):
         st = c.state()
         if not any(b.startswith("k3s, Checking") for b in c.buttons(st)): break
         time.sleep(2)
     card = next((b for b in c.buttons(st) if b.startswith("k3s, ")), None)
+    if not card and "Details k3s" in c.buttons(st):
+        # split UI: the k3s card is a list entry (no popup): its status line, no Install, and Details / Remove buttons of its own
+        c.shot("k3s-card")
+        c.expect(st, r"^Running · v[\d.]+\+k3s")
+        bt = c.buttons(st)
+        if "Install k3s" in bt: fail("the card offers Install for a running k3s")
+        for b in ("Details k3s", "Remove k3s"):
+            if b not in bt: fail("card button %r missing" % b)
+        c.notcovered("the card has no popup in this layout: Size and time, Licence, Where it goes, View log and Stop were not looked for")
+        return
     if not card: fail("no k3s card on Store -> Setup")
     st = c.click(card, wait=1.5); c.shot("k3s-popup")
     bt = c.buttons(st); c.log("popup buttons: %s" % bt)
-    c.expect(st, r"^Running · v[\d.]+\+k3s")
+    # 'Running · v1.37.2+k3s1' (no update) or 'Installed v1.37.2+k3s1 · Running · Update available v1.37.3+k3s1' (an update exists)
+    c.expect(st, r"^Running · v[\d.]+\+k3s|^Installed v[\d.]+\+k3s\S* · Running")
     for pat in (r"^Size and time$", r"^Licence$", r"^Where it goes$"): c.expect(st, pat)
     for b in ("Close (Esc)", "Details", "View log"):
         if b not in bt: fail("popup button %r missing" % b)
@@ -121,9 +150,12 @@ def setup08(c):
 def cluster01(c):
     """PASS when the Clusters page lists the machine's k3s as the only row ('k3s · default', reachable) with no switcher
     or extra rows, and shows the namespace rule. The json files themselves are not readable (the files scope was withdrawn)."""
+    _r1.require_dev_cluster(c)
     st = c.settings_page("dev cluster"); c.shot("clusters")
-    c.expect(st, r"^Local cluster managed by IYAKKI$"); c.expect(st, r"^running$"); c.expect(st, r"^k3s$"); c.expect(st, r"^reachable$")
-    rows = [b for b in c.buttons(st) if "·" in b and "default" in b]
+    c.expect(st, r"^Local cluster managed by IYAKKI$")
+    c.expect(st, r"^running$|^running, native k3s ·")   # older shell: its own 'running' line; split UI: one status line 'running, native k3s · autostart on · running · v... · node Ready ...'
+    c.expect(st, r"^k3s$"); c.expect(st, r"^reachable$")
+    rows = [b for b in c.buttons(st) if "·" in b and "default" in b and not b.startswith(("Test (", "More ("))]   # the row's own Test and menu buttons name the row too
     c.log("cluster rows: %s" % rows)
     if len(rows) != 1: fail("expected exactly one cluster row, saw %r" % rows)
     nc(c, "migration of old vault profiles and the remembered choice, damaged-file repair, per-workspace override, roles for users (needs other accounts and file access)")
@@ -134,11 +166,21 @@ def cluster04(c):
     """PASS when the page shows the cluster's status line (running, version, node Ready, pods, data, disk), the local controls
     Stop / Restart / Logs / Upgrade / Autostart / Fixed address / Reset / Uninstall, and Test / My default / Workspace default /
     Hide/Show / Disconnect. Only Test is pressed."""
+    _r1.require_dev_cluster(c)
     st = c.settings_page("dev cluster")
-    c.expect(st, r"^running · v[\d.]+\+k3s\d · node Ready · \d+/\d+ pods")
-    for b in ("Stop", "Restart", "Logs", "Upgrade", "Autostart", "Fixed address", "Reset", "Uninstall", "Test", "My default", "Workspace default", "Hide/Show", "Disconnect"):
+    # split UI: the status line starts 'running, native k3s · autostart on · ' and ends 'node Ready · 4/4 pods · data ... · disk N%'
+    c.expect(st, r"running · v[\d.]+\+k3s\d* · node Ready · \d+/\d+ pods")
+    for b in ("Stop", "Restart", "Logs", "Upgrade", "Autostart", "Fixed address", "Reset", "Uninstall"):
         if b not in c.buttons(st): fail("button %r missing" % b)
-    st = c.click("Test", wait=4); c.expect(st, r"reachable"); c.shot("after-test")
+    if "My default" in c.buttons(st):   # older shell: one button each
+        for b in ("Test", "My default", "Workspace default", "Hide/Show", "Disconnect"):
+            if b not in c.buttons(st): fail("button %r missing" % b)
+    else:   # split UI: 'Test (<cluster>)' and a 'More (<cluster>)' menu replace them, and 'Where writes go' / Workspace is a row
+        if not any(b.startswith("Test (") for b in c.buttons(st)): fail("no Test button on the cluster row")
+        if not any(b.startswith("More (") for b in c.buttons(st)): fail("no row menu (More (...)) on the cluster row")
+        c.expect(st, r"^Where writes go$")
+    test = next((b for b in c.buttons(st) if b == "Test" or b.startswith("Test (")), "Test")
+    st = c.click(test, wait=4); c.expect(st, r"reachable"); c.shot("after-test")
     nc(c, "Enter to set the active cluster, add remote / add local, rename, Start/Stop asking by name, extra local cluster, remove, five sizes; the row says the page is still the old Dev cluster page underneath (seen: title 'Clusters', search word 'dev cluster' needed)")
 
 
@@ -146,9 +188,21 @@ def cluster04(c):
 def k8s24(c):
     """PASS when the K8S tile opens read-only: the 'Allow changes' switch is present, the detail pane says 'Read-only. Turn on
     Allow changes in the header to restart, scale or delete.', and no Restart/Scale/Delete/Cordon button exists."""
-    st = c.open_tile("K8S"); c.shot("k8s")
-    if "Allow changes" not in c.buttons(st): fail("no Allow changes switch")
-    c.expect(st, r"Read-only\. Turn on Allow changes in the header to restart, scale or delete")
+    _r1.require_dev_cluster(c)
+    st = c.open_tile("K8S")
+    for _ in range(6):   # the page reads the cluster first and shows 'Loading…' with no switches until it has
+        if not c.has(st, r"^Loading…?$"): break
+        time.sleep(2); st = c.state("loading")
+    c.shot("k8s")
+    sdk = any(b.startswith("Cluster: ") for b in c.buttons(st))
+    if sdk:
+        # the SDK K8S app shows its 'Allow changes: on' button on the table page only while changes are ON (key `a` turns it on; it is off at first)
+        if any(b.startswith("Allow changes: on") for b in c.buttons(st)): fail("Allow changes is ON when the tile was opened")
+        c.log("SDK K8S app: no 'Allow changes: on' button, so changes are off (the switch is shown only while on; key a turns it on)")
+        c.notcovered("the 'Read-only' hint line and the Allow changes switch itself are not on this layout's table page; the switch was not turned on")
+    else:
+        if "Allow changes" not in c.buttons(st): fail("no Allow changes switch")
+        c.expect(st, r"Read-only\. Turn on Allow changes in the header to restart, scale or delete")
     for bad in ("Restart", "Scale", "Delete", "Cordon", "Uncordon"):
         if any(b == bad or re.match(r"^%s( \(|…|$)" % bad, b) for b in c.buttons(st)): fail("a %s button exists while changes are off" % bad)
     nc(c, "turning Allow changes on and running restart/scale/delete/cordon (they change the cluster)")
@@ -200,6 +254,26 @@ def dev14(c):
     nc(c, "whether the saver/black screen actually started during the wait (the owner may have used the machine); a locked screen case")
 
 
+def _bell_button(st):
+    """(x, y, w, h) of the 'inbox' (bell) button of the top bar, or None."""
+    for l in st.split("\nbuttons", 1)[-1].splitlines():
+        m = re.match(r"^\s*(\d+),(\d+)\s+(\d+)x(\d+)\s+inbox$", l)
+        if m: return tuple(int(v) for v in m.groups())
+    return None
+
+
+def _bell_numbers(st):
+    """The numbers drawn on the bell button (a count like 3 or 99+), found by position: text lines inside the button's box widened by 40 px."""
+    b = _bell_button(st)
+    if not b: return []
+    x, y, w, h = b
+    out = []
+    for l in st.split("\nbuttons", 1)[0].splitlines():
+        m = re.match(r"^\s*(\d+),(\d+)\s+(\d+\+?)\s*$", l)
+        if m and x - 40 <= int(m[1]) <= x + w + 40 and y - 10 <= int(m[2]) <= y + h + 10: out.append(m[3])
+    return out
+
+
 @recipe("F-BELL-02", "bell number equals what needs the person")
 def bell02(c):
     """PASS when the number on the bell equals reminders + errors + warnings (+ approvals, tasks, assistant waiting) from
@@ -207,9 +281,21 @@ def bell02(c):
     rc, out = c.run("inbox", "--json", name="inbox")
     kinds = {k["kind"]: k["count"] for k in json.loads(out)["by_kind"]}
     c.log("by kind: %s" % kinds)
-    needs = sum(kinds.get(k, 0) for k in ("approval", "task", "error", "warning", "reminder", "assistant"))
-    st = c.home(); shown = c.expect(st, r"^\d+\+?$|^99\+$")
+    # the device says itself what the bell counts (KI-5606: an agent note titled 'Task needs you' from the source 'tasks' counts too);
+    # an older build without the field falls back to the kinds
+    rep = json.loads(out)
+    if "needs_person" in rep:
+        needs = rep["needs_person"]
+    else:
+        needs = sum(kinds.get(k, 0) for k in ("approval", "task", "error", "warning", "reminder", "assistant"))
+        needs += sum(1 for i in rep.get("items", []) if i.get("kind") == "agent" and i.get("source") == "assistant" and not i.get("read"))
+    st = c.home()
+    shown = _bell_numbers(st)   # only what sits on the bell button: the Home screen also draws the clock face and a calendar full of numbers
+    c.log("bell button at %r; numbers on it: %s" % (_bell_button(st), shown))
     c.shot("bell")
+    if not shown:
+        if needs: fail("the bell shows no number but %d item(s) need the person" % needs)
+        shown = ["0"]   # nothing needs the person: no number is the right picture
     c.log("top bar numbers: %s ; needs-the-person total from inbox: %d" % (shown, needs))
     if str(needs) not in shown: fail("bell shows %s but errors+warnings+reminders+approvals = %d" % (shown, needs))
     if sum(v for k, v in kinds.items() if k in ("device", "agent", "info", "download", "job")) and str(sum(kinds.values())) in shown:
@@ -225,21 +311,65 @@ def bell01(c):
     rows = out.splitlines()
     if sum("new devices on your network" in l for l in rows) != 1: fail("new devices are not one row")
     if not re.search(r"\d+ new devices on your network", out): fail("no counted devices row")
-    if sum(bool(re.search(r"\d+ (setup jobs|assistant runs) finished", l)) for l in rows) < 2: fail("finished-jobs groups missing")
+    # one row per kind of finished job that this machine has (a machine that only ran setup jobs has no 'assistant runs finished' row)
+    grouped = [l for l in rows if re.search(r"\d+ (setup jobs|assistant runs) finished", l)]
+    if not grouped: human("no 'N setup jobs finished' or 'N assistant runs finished' row: this machine has not finished enough jobs to be grouped (the new-devices row was one row)")
+    if len(grouped) != len({re.search(r"(setup jobs|assistant runs) finished", l)[1] for l in grouped}): fail("a kind of finished job has more than one grouped row")
     c.log("grouped rows: " + " | ".join(l[:90] for l in rows if re.search(r"new devices|finished", l)))
     st = c.click("inbox"); c.shot("inbox")
     if c.app(st) != "Inbox": fail("inbox button did not open the Inbox")
     bt = c.buttons(st)
-    for b in ("Clear group (g)", "Mute source (m)", "Open", "Notifications (18)" if "Notifications (18)" in bt else "Tasks"):
-        if b not in bt: fail("Inbox button %r missing" % b)
+    if "Clear group (g)" in bt:   # older shell
+        for b in ("Clear group (g)", "Mute source (m)", "Open", "Notifications (18)" if "Notifications (18)" in bt else "Tasks"):
+            if b not in bt: fail("Inbox button %r missing" % b)
+    else:   # split UI: a button per group row ('Unread: 126 new devices on your network') and plain-named actions
+        for b in ("Open", "Mute source", "Tasks"):
+            if b not in bt: fail("Inbox button %r missing" % b)
+        if not any(re.match(r"^(Unread: )?\d+ new devices on your network$", b) for b in bt): fail("the Inbox has no grouped row for the new devices")
     nc(c, "opening a group, t/i on devices, g and m, and the repeated-failure counter (the inbox is a private app: `dev state` shows button names only)")
 
 
 @recipe("F-NET-09", "Settings -> Network private MAC rows")
 def net09(c):
     """PASS when each adapter has a Private MAC row: Ethernet MAC OFF (hardware address kept), Wi-Fi PER NETWORK with a 'now'
-    address that differs from the hardware one and is locally administered unicast (first byte bit 1 set, bit 0 clear)."""
+    address that differs from the hardware one and is locally administered unicast (first byte bit 1 set, bit 0 clear).
+    Older shell: 'MAC OFF' / 'PER NETWORK' rows. Split UI: the adapter cards carry it in their details ('Address <now> (private). Private
+    address: <mode>. The hardware address is <hw>.'); the recipe opens each adapter card (a view change) to read them."""
     st = c.settings_page("network"); c.shot("network")
+    if not c.has(st, r"^MAC OFF$") and c.has(st, r"^(Wi-Fi|Ethernet) \S+$"):
+        cards = [t for t in c.texts(st) if re.match(r"^(Wi-Fi|Ethernet) \S+$", t.strip())]
+        seen = {}
+        ADDR = r"^Address ([0-9a-f:]{17})( \(private\))?\. Private address: .*\.( The hardware address is [0-9a-f:]{17}\.)?$"
+        def below(stx, card):
+            # an opened card stays open when the next one is opened: take the Address line BELOW this card's title (and above the next card)
+            body = stx.split("\nbuttons", 1)[0].splitlines()
+            ys = [(int(g[2]), g[3].strip()) for g in (re.match(r"^\s*(\d+),(\d+)\s+(.*)$", l) for l in body) if g]
+            cy = next((y for y, t in ys if t == card), None)
+            nxt = min([y for y, t in ys if cy is not None and y > cy and re.match(r"^(Wi-Fi|Ethernet) \S+$", t)], default=10 ** 6)
+            return [t for y, t in ys if cy is not None and cy < y < nxt and re.match(ADDR, t)]
+        for card in cards:
+            if card not in c.buttons(st): continue
+            m = below(st, card)   # a card the page remembers as open must not be clicked (the click would close it)
+            if not m:
+                st2 = c.click(card, wait=1.5); m = below(st2, card)
+                if not m: st2 = c.click(card, wait=1.5); m = below(st2, card)   # it was open after all: the first click closed it
+                st = st2
+            if not m: continue
+            c.log("%s: %s" % (card, m[0]))
+            seen[card] = re.match(r"^Address ([0-9a-f:]{17})( \(private\))?\. Private address: (.*?)\.( The hardware address is ([0-9a-f:]{17})\.)?$", m[0].strip())
+        if not seen: human("the adapter cards show their private MAC details only when opened and `dev state` did not show them after a click; look at the screenshot")
+        for card, m in seen.items():
+            now, private, mode, hw = m[1], bool(m[2]), m[3], m[5] or ""
+            if card.startswith("Ethernet"):
+                if not mode.startswith("Off") or (hw and hw != now): fail("%s: expected Off with the hardware address kept, saw %r (now %s, hardware %s)" % (card, mode, now, hw))
+            else:
+                if not mode.startswith("A private address that stays the same on each network"): fail("%s: expected a per-network private address, saw %r" % (card, mode))
+                if hw == now: fail("Wi-Fi private address equals the hardware address")
+                b = int(now.split(":")[0], 16)
+                if not (b & 2) or (b & 1): fail("%s is not a locally administered unicast address" % now)
+        if not any(k.startswith("Wi-Fi") for k in seen): human("no Wi-Fi adapter card showed its address details")
+        c.notcovered("stability of the derived address across reconnects, change on Random, 'Change address now' (drops the link), boot-time order, net.conf contents; an Ethernet adapter was %s" % ("checked" if any(k.startswith("Ethernet") for k in seen) else "not present"))
+        return
     c.expect(st, r"^MAC OFF$"); c.expect(st, r"^PER NETWORK$")
     eth = c.expect(st, r"^off · hardware ([0-9a-f:]{17}) · now ([0-9a-f:]{17})$")
     w = c.expect(st, r"^per-network · hardware ([0-9a-f:]{17}) · now ([0-9a-f:]{17}) · locally administered$")
@@ -275,8 +405,12 @@ def store06(c):
     is 'coming soon' (the default list is empty, as the row says) and has folder/USB catalog entries and the daily check line."""
     c.open_tile("STORE"); _tap_tab(c, "Settings"); st = c.state("store-settings"); c.shot("store-settings")
     c.expect(st, r"^Built-in catalog$"); c.expect(st, r"always there, works offline")
-    c.expect(st, r"coming soon: the project has not published its store address yet")
-    c.expect(st, r"^Add a folder or USB stick$"); c.expect(st, r"^Daily check for updates$")
+    if c.has(st, r"^Add the official IYAKKI store$"):   # older shell: the row is always there and reads 'coming soon'
+        c.expect(st, r"coming soon: the project has not published its store address yet")
+    else:
+        # split UI: with no published address the row is not drawn at all, so the proof of 'no hosted official catalog' is its absence next to the add-a-store rows
+        c.expect(st, r"^Add a store$"); c.expect(st, r"^Add a catalog$")
+    c.expect(st, r"^Add a folder or USB stick$"); c.expect(st, r"^Daily check( for updates)?$")
     store = c.has(st, r"address · http")
     c.log("added catalog: %s" % store)
     nc(c, "the real HTTP fetch of a signed catalog (the catalog at the LAN address listed is not exercised; pressing Check would fetch it), expiry/older-serial refusal")
@@ -291,7 +425,9 @@ def checkup02(c):
     c.expect(st, r"^\d+ passed, \d+ failed, \d+ skipped, 14 not done yet$")   # twelve hardware steps + GPU and USB (F-CHECKUP-04)
     for name in ("Screen", "Touch screen", "Keyboard", "Mouse or touch pad", "Speaker", "Microphone", "Camera", "External monitor", "Network", "Wi-Fi", "Bluetooth", "Battery and power", "Graphics card for models", "USB devices"):
         c.expect(st, r"^%s$" % re.escape(name))
-    if sum(b == "step" for b in c.buttons(st)) != 14: fail("not 14 step controls")
+    # older shell: 14 buttons all named 'step'; split UI: one button per step, named after it
+    names = ("Screen", "Touch screen", "Keyboard", "Mouse or touch pad", "Speaker", "Microphone", "Camera", "External monitor", "Network", "Wi-Fi", "Bluetooth", "Battery and power", "Graphics card for models", "USB devices")
+    if sum(b == "step" for b in c.buttons(st)) != 14 and not all(n in c.buttons(st) for n in names): fail("not 14 step controls")
     for b in ("Check again", "Share result", "Open DOCTOR"):
         if b not in c.buttons(st): fail("button %r missing" % b)
     nc(c, "running any step (colour bars need eyes; speaker, microphone and camera steps use the hardware), a failed step's Settings link, keys y/n/k/f/d/r/s")
@@ -302,10 +438,11 @@ def study04(c):
     """PASS when LEARN opens with PLANS and QUIZZES tabs, the empty plans text with the example prompt, and QUIZZES opens its
     own empty state. Plans and quizzes need the assistant (a model), so nothing is created."""
     st = c.open_tile("LEARN"); c.shot("learn-plans")
-    for b in ("PLANS", "QUIZZES"):
+    plans, quizzes = ("Plans", "Quizzes") if "Plans" in c.buttons(st) else ("PLANS", "QUIZZES")   # the tabs lost their capitals in the split UI
+    for b in (plans, quizzes):
         if b not in c.buttons(st): fail("tab %s missing" % b)
     c.expect(st, r"No study plans yet\. Ask the assistant in the chat")
-    st = c.click("QUIZZES", wait=1.2); c.shot("learn-quizzes")
+    st = c.click(quizzes, wait=1.2); c.shot("learn-quizzes")
     if c.app(st) != "Learn": fail("QUIZZES left LEARN")
     c.log("quizzes text: " + " | ".join(c.texts(st)[8:14]))
     nc(c, "a plan or quiz made in the chat, lesson page, ticking, calendar, quiz keys and result (need a model and data)")
@@ -316,6 +453,7 @@ def devmode10(c):
     """PASS when get/describe/top/events/version/api-resources/auth can-i answer; exec, delete, apply-style verbs, `--kubeconfig`,
     `-o` raw/watch flags and Secrets are refused (the refused commands name nothing that exists); structured ConfigMap output is
     refused; output of get pods -A stays under 64 KiB. FAIL if any refused thing is accepted."""
+    _r1.require_dev_cluster(c)
     ok = [("get", "nodes"), ("describe", "node", "iyakki-dev"), ("top", "nodes"), ("events", "-A"), ("version",), ("api-resources",), ("auth", "can-i", "get", "pods")]
     for a in ok:
         rc, out = c.run("kube", *a, name="ok-" + "-".join(a)[:30])
@@ -415,9 +553,12 @@ def kbd19(c):
 def drivers50(c):
     """Observed: `dev info` reports no missing firmware files and the Mac drivers page (IYAKKI menu) says Wi-Fi/T2/Bluetooth state.
     The detection from kernel-log lines needs a computer that really lacks firmware; this one does not."""
-    info = c.run("info", name="info")[1]
-    c.log([l for l in info.splitlines() if "firmware" in l][0])
-    if "no missing firmware files" not in info: fail("dev info lists missing firmware: " + [l for l in info.splitlines() if "firmware" in l][0])
+    info = require_hardware(c, "apple")   # the Mac drivers page and its firmware vendors exist on Macs only
+    fwl = [l for l in info.splitlines() if "firmware" in l]
+    c.log(fwl[0] if fwl else "no firmware line in dev info")
+    if fwl and "no missing firmware files" not in info:
+        # the detection fired (kernel-log lines named a file the kernel could not load): that is what the row is about, a person judges the page's grouping
+        human("dev info lists missing firmware (%s); the detection works, the Mac drivers page's grouping needs a person's look" % fwl[0].strip()[:160])
     c.home(); c.click("IYAKKI menu"); st = c.click("Mac drivers", wait=2); c.shot("mac-drivers")
     c.expect(st, r"^Wi-Fi firmware$"); c.expect(st, r"^T2 audio$"); c.expect(st, r"^Bluetooth$")
     c.click("close", must=False)
@@ -430,7 +571,9 @@ def drivers30(c):
     uploaded and are not part of IYAKKI, and offers Download from Apple / From a folder or stick / From a disk image."""
     require_hardware(c, "apple")
     c.home(); c.click("IYAKKI menu"); st = c.click("Mac drivers", wait=2); c.shot("mac-drivers")
-    c.expect(st, r"Apple's firmware is not shipped\."); c.expect(st, r"These files are Apple's\. They stay on this machine, are never uploaded")
+    # a T2 Mac's page says "Apple's firmware is not shipped."; a Mac without T2 says "This Mac has no T2 chip: Wi-Fi works without Apple's files"
+    if not c.has(st, r"Apple's firmware is not shipped\."): c.expect(st, r"This Mac has no T2 chip: Wi-Fi works without Apple's files")
+    c.expect(st, r"These files are Apple's\. They stay on this machine, are never uploaded")
     for b in ("Download from Apple", "From a folder or stick", "From a disk image"):
         if b not in c.buttons(st): fail("button %r missing" % b)
     c.click("close", must=False)
@@ -445,6 +588,8 @@ def gpu06(c):
     if hwmatch.nvidia_card_present(dm): not_applicable("this machine has an NVIDIA card (the row is about a machine without one): " + dm.strip().splitlines()[0][:100])
     if [l for l in dm.splitlines() if l.strip()]: fail("kernel log mentions nvidia: " + dm.strip().splitlines()[0][:120])
     info = c.run("info", name="info")[1]
-    if not re.search(r"gpu\s+card0 driver i915", info) or "nvidia" in info.lower(): fail("dev info shows a GPU other than i915 or nvidia text")
+    if "nvidia" in info.lower(): fail("dev info shows nvidia text on a machine without an NVIDIA card")
+    if not re.search(r"gpu\s+card0 driver i915", info):
+        not_applicable("this machine's GPU is not the Intel i915 the row names (dev info: %s); no NVIDIA module or text was seen" % ((re.search(r"gpu\s+card0 driver (\S+)", info) or [0, "none"])[1]))
     if not re.search(r"Graphics\s+ready\s+card0 \(i915\)", c.run("status", name="status")[1]): fail("status graphics row is not i915 ready")
     nc(c, "the installer's own rule (not writing the module list on such a machine) - only its effect was observed")

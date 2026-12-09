@@ -123,6 +123,8 @@ const BOTH_SIDES: f32 = 2.0;
 const BOX_ROWS: usize = 5;
 /// The most lines of the sentence being said and of a message.
 const SENTENCE_LINES: usize = 4;
+/// F-SDK-3111: how strong the accent is behind the sentence being read (of 255); the sentence stays readable in every Look.
+pub(crate) const LIT_ALPHA: u8 = 90;
 const MESSAGE_LINES: usize = 3;
 /// How often the library and the writing model are looked at again, in the host's milliseconds.
 const LOOK_MS: u64 = 2000;
@@ -247,6 +249,9 @@ pub struct TalesApp {
     speed: f32,
     level: f32,
     streamed: Option<usize>,
+    /// F-SDK-3111: where the sentence being read sits on the page (top and height in page coordinates), set by the last frame, and the sentence the page last followed.
+    lit_at: std::cell::Cell<Option<(f32, f32)>>,
+    lit_followed: Option<usize>,
     versions: Vec<Version>,
     pics: Vec<PictureInfo>,
     /// The pixels of each picture of `pics` when the port can show them (F-SDK-3111).
@@ -322,6 +327,8 @@ impl TalesApp {
             speed: 1.0,
             level: 0.0,
             streamed: None,
+            lit_at: std::cell::Cell::new(None),
+            lit_followed: None,
             versions: Vec::new(),
             pics: Vec::new(),
             pic_images: Vec::new(),
@@ -1276,6 +1283,7 @@ impl TalesApp {
         }
 
         // the story
+        self.lit_at.set(None);
         let Some(o) = self.open.as_ref() else { return y };
         if writing {
             let words = o.story.words();
@@ -1285,15 +1293,16 @@ impl TalesApp {
         // F-SDK-3111: the first picture is the cover, above the title
         y = self.draw_cover(c, m, y, view_w);
         if !o.story.title.is_empty() {
-            y = para(c, m, 0.0, y, view_w, TypeRole::Large, th.text, TextStyle::Bold, &o.story.title, SENTENCE_LINES * SENTENCE_LINES) + gap;
+            y = self.para_lit(c, th, m, y, view_w, TypeRole::Large, TextStyle::Bold, &o.story.title, 0) + gap;
         }
+        let mut base = if o.story.title.is_empty() { 0 } else { o.story.title.chars().count() + 1 };
         for b in &o.story.blocks {
             let (role, style) = match b {
                 iyakki_ui_sdk::tales::Block::Heading(_) => (TypeRole::Body, TextStyle::Bold),
                 iyakki_ui_sdk::tales::Block::Para(_) => (TypeRole::Body, TextStyle::Regular),
             };
-            let lines = wrap(c, m.size(role), style, b.text(), view_w).len();
-            y = para(c, m, 0.0, y, view_w, role, th.text, style, b.text(), lines.max(1)) + gap;
+            y = self.para_lit(c, th, m, y, view_w, role, style, b.text(), base) + gap;
+            base += b.text().chars().count() + 1;
         }
         if !o.story.partial.is_empty() {
             let lines = wrap(c, body, TextStyle::Regular, &o.story.partial, view_w).len();
@@ -1470,6 +1479,7 @@ impl UiApp for TalesApp {
             }
         });
         self.scroll = scroll;
+        self.follow_lit();
         if let Some(d) = &self.dlg {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));

@@ -948,6 +948,33 @@ fn the_browsers_clipboard_text_reaches_the_persons_own_slot_and_what_the_tile_co
 }
 
 #[test]
+fn the_browsers_clipboard_picture_reaches_the_persons_own_picture_slot_and_bad_input_is_refused_and_never_audited() {
+    // F-SDK-9402a (test first): the page sends a picture it read on the person's own paste as base64 (`clipboard_image_in`); only a PNG or a JPEG of at most 4 MiB is kept,
+    // in the person's own slot, in memory; another person never reads it; the bytes are never in the audit.
+    use crate::webservice::tiles::{clipboard_image_get, clipboard_image_put};
+    let h = harness("agent-api", |_| {});
+    let (ann, bob) = (h.ann(), h.login("bob", "bob-password-1"));
+    for who in [&ann, &bob] {
+        runs_tile_named(&h, who, "edit", json!({"width": 480, "height": 360}));
+    }
+    let mut px = tiny_skia::Pixmap::new(8, 8).unwrap();
+    px.fill(tiny_skia::Color::from_rgba8(1, 2, 3, 255));
+    let png = px.encode_png().unwrap();
+    let b64 = iyakki_shared::b64::base64_encode(&png);
+    runs_tile_named(&h, &ann, "edit", json!({"clipboard_image_in": b64, "events": []}));
+    assert_eq!(clipboard_image_get("ann"), Some(png.clone()), "the picture is in ann's slot as it was");
+    assert_eq!(clipboard_image_get("bob"), None, "bob never reads ann's slot");
+    // not a picture, not base64, not text, and too big: refused, the slot keeps the picture
+    for body in [json!({"clipboard_image_in": iyakki_shared::b64::base64_encode(b"just some words")}), json!({"clipboard_image_in": "%%%"}), json!({"clipboard_image_in": 5})] {
+        let (s, _, _) = h.call("POST", "/api/v1/tiles/edit/events", Some(&ann), Some(body));
+        assert_eq!(s, 400, "{s}");
+    }
+    assert!(!clipboard_image_put("ann", &[vec![0x89, b'P', b'N', b'G'], vec![0u8; 4 * 1024 * 1024 + 1]].concat()), "more than 4 MiB is refused");
+    assert_eq!(clipboard_image_get("ann"), Some(png), "a refusal leaves the slot as it was");
+    assert!(!h.accounts.lines().join("\n").contains(&b64), "the picture is never in the audit");
+}
+
+#[test]
 fn the_access_lint_finds_no_unnamed_part_in_the_shipped_tiles_that_use_the_kit_and_says_so_for_one_that_does_not() {
     use iyakki_tile_host::lint::access_lint;
     for (name, wasm) in [("edit", iyakki_tile_edit::TILE_WASM), ("settings", iyakki_tile_settings::TILE_WASM)] {
@@ -1192,12 +1219,14 @@ fn an_administrator_installs_a_tile_package_that_is_listed_runs_survives_a_resta
 
 const CHROME_DRIVER: &str = r##"const [BASE, DIR, PORT, USER, PASS] = process.argv.slice(2);
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 const chrome = spawn("google-chrome", ["--headless=new", "--no-sandbox", "--disable-gpu", "--ignore-certificate-errors", "--force-device-scale-factor=1", "--window-size=1100,900", "--remote-debugging-port=" + PORT, "--user-data-dir=" + DIR + "/prof", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const result = { logs: [], errors: [] };
 const done = (code) => { try { chrome.kill(); } catch {} console.log("RESULT " + JSON.stringify(result)); setTimeout(() => process.exit(code), 100); };
 process.on("uncaughtException", (e) => { result.errors.push("driver: " + e.message); done(1); });
-let tabs; for (let i = 0; i < 60; i++) { try { tabs = await (await fetch("http://127.0.0.1:" + PORT + "/json")).json(); if (tabs.length) break; } catch (e) {} await sleep(200); }
+// a loaded host takes as long as it takes to start Chrome: wait up to 120 s for its page (12 s was too short under the parallel test load)
+let tabs = []; for (let i = 0; i < 600; i++) { try { tabs = await (await fetch("http://127.0.0.1:" + PORT + "/json")).json(); if (tabs.some((t) => t.type === "page" && t.webSocketDebuggerUrl)) break; } catch (e) {} await sleep(200); }
 const ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0; const pending = new Map();
@@ -1264,12 +1293,14 @@ try {
   result.card = await ev("document.querySelector('.note-approval').innerText");
   result.writtenBeforeTheClick = await ev("1");
   await ev("[...document.querySelectorAll('.note-approval button')].find((b) => b.textContent === 'Approve').click(); true");
-  await sleep(800);
+  await waitFor("!document.querySelector('.note-approval')", "the card to go once the person approved");
   result.cardGone = await ev("!document.querySelector('.note-approval')");
   await ev("location.hash = '#/tiles'; true");
   await waitFor("[...document.querySelectorAll('#page button')].some((b) => b.textContent === 'Runs')", "the tile tabs again");
   await openTile("Edit (scratch)");
-  await sleep(4500);
+  // the tile writes only on its own ticks, so the page stays open until the test has seen the file written (it makes DIR/written then):
+  // no fixed time, because a loaded host takes as long as it takes
+  for (let i = 0; i < 1200 && !existsSync(DIR + "/written"); i++) await sleep(100);
   // THE RUNS TILE: the run the test started is in the list
   await openTile("Runs");
   await waitFor("JSON.stringify([...document.querySelectorAll('ul.tile-access li > *')].map((e) => e.getAttribute('aria-label'))).includes('list me in chrome')", "the run in the list");
@@ -1302,7 +1333,19 @@ fn the_real_web_ui_in_a_real_chrome_signs_in_opens_the_edit_and_runs_tiles_types
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("driver.mjs"), CHROME_DRIVER).unwrap();
     let dbg = crate::testdir::free_port();
+    let watcher = {
+        let dir = dir.clone();
+        std::thread::spawn(move || {
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(120);
+            while std::time::Instant::now() < end && !FAKE_FILES.lock().unwrap().contains_key("/home/ann/chrome-save.txt") {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            let _ = std::fs::write(dir.join("written"), "1");
+        })
+    };
     let out = std::process::Command::new("node").arg(dir.join("driver.mjs")).arg(format!("https://127.0.0.1:{}", h.svc.local_addr().port())).arg(&dir).arg(dbg.to_string()).arg("ann").arg("ann-password-1").output().expect("node runs");
+    let _ = std::fs::write(dir.join("written"), "1");
+    let _ = watcher.join();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let line = text.lines().find(|l| l.starts_with("RESULT ")).unwrap_or_else(|| panic!("the driver gave no result (Chrome did not start or did not answer: a missing sandbox, a loaded host, or a crash; the page waits up to 120 s per step): {text} {}", String::from_utf8_lossy(&out.stderr)));
     let r: Value = serde_json::from_str(&line["RESULT ".len()..]).unwrap();

@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use iyakki_agent_api::{ChatRunView, WorkApi, WORK_UNAVAILABLE};
+use iyakki_agent_api::{ChatRunInbox, ChatRunView, WorkApi, WORK_UNAVAILABLE};
 
 /// What the person asked of the run through the ledger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +83,19 @@ impl ChatRunReporter {
                     self.unavailable = true;
                 }
                 RunControl::Go
+            }
+        }
+    }
+
+    /// F-IDE-142: what the person sent from the agent inbox (the answer to the card, messages), taken once; nothing when the core serves no ledger.
+    pub fn inbox(&mut self) -> ChatRunInbox {
+        match self.work.chat_run_inbox(&self.user, &self.view.run) {
+            Ok(i) => i,
+            Err(e) => {
+                if e == WORK_UNAVAILABLE {
+                    self.unavailable = true;
+                }
+                ChatRunInbox::default()
             }
         }
     }

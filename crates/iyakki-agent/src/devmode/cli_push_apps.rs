@@ -96,7 +96,12 @@ pub fn make_pack(bin: &Path, target: &str, against: Option<&Path>, add: bool, wo
 /// The layer record a push carries (F-UPD-33): the layer's record from the `layers.json` the build wrote (`--record`), and the record it was built
 /// against from the layers.json of the image it was built onto (`--base-record`; without it the patch says nothing about its base and the device asks).
 pub fn claim_from_files(target: &str, record: &Path, base: Option<&Path>) -> Result<iyakki_shared::layerpatch::PatchClaim, String> {
-    let layer = if target == UI_PROGRAM { "ui" } else { "core" };
+    claim_for_layer(if target == UI_PROGRAM { "ui" } else { "core" }, record, base)
+}
+
+/// The same claim for a layer named by the caller (`iyakki dev patch build --record FILE --for-layer NAME`, F-UPD-33): the layer's record from the
+/// `layers.json` the build wrote, and, when `base` is given, the record of that layer in the image it was built onto.
+pub fn claim_for_layer(layer: &str, record: &Path, base: Option<&Path>) -> Result<iyakki_shared::layerpatch::PatchClaim, String> {
     let read = |p: &Path| -> Result<iyakki_shared::layerrecord::LayerFile, String> { iyakki_shared::layerrecord::parse(&std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?) };
     let pick = |f: &iyakki_shared::layerrecord::LayerFile, what: &str| f.layers.iter().find(|l| l.layer == layer).cloned().ok_or_else(|| format!("{what} has no record of the layer {layer}"));
     let new = pick(&read(record)?, &record.display().to_string())?;

@@ -69,6 +69,7 @@ text 408 670 12 9ea5b7ff regular 4%20of%204
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 1500 button Behind%20the%20dialog
 rrect 445 187.5 390 345 10 0c0e13ff
+outline 445 187.5 390 345 10 1 3a3f4eff
 text 457 199.5 20 eaedf4ff bold Commit%202%20files%20on%20main
 clip 457 232.5 366 189
 text 457 232.5 14 acb2c2ff regular Commit%202%20files%20on%20main%3A

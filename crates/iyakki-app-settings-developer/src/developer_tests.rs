@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use super::kit_tests::*;
-use crate::developer::{DeveloperPanel, HOURS};
+use crate::developer::{DeveloperPanel, View, HOURS};
 use crate::ports::*;
 use iyakki_settings_panel::{Open, SettingsPanel};
 use iyakki_ui_sdk::app::Flow;
@@ -71,29 +71,24 @@ fn served_glance() -> DevGlance {
     DevGlance { update: Some("IYAKKI 0.1.0 runs; nothing waits for a restart.".into()), previous: Some(Some("0.0.9".into())), last_restart: Some("today at 07:40, ended cleanly".into()) }
 }
 
-/// F-SDK-7503: a short summary sits on top of the page, above the main buttons and the long list of switches: the paired computers,
-/// the update state, the version kept before this one and the last restart.
 #[test]
-fn a_short_summary_is_on_top_above_the_buttons_and_the_switches() {
+fn a_short_summary_is_on_the_tiles_and_the_update_page() {
     let (m, mut h) = on_with_laptop(&["debug"]);
     m.set_glance(served_glance());
     m.pair("desktop", &["files"]);
     h.app.p.refresh(); // the page reads the port again (it does so by itself every second)
     let l = h.record();
-    for t in ["At a glance", "Paired computers: 2 (laptop, desktop)", "Update: IYAKKI 0.1.0 runs; nothing waits for a restart.", "Previous version kept: IYAKKI 0.0.9", "Last restart: today at 07:40, ended cleanly"] {
+    assert!(has_text(&l, "2 computers"), "the Paired tile says how many: {:?}", names(&l));
+    tap(&mut h, "Update");
+    let l = h.record();
+    for t in ["Update: IYAKKI 0.1.0 runs; nothing waits for a restart.", "Previous version kept: IYAKKI 0.0.9", "Last restart: today at 07:40, ended cleanly"] {
         assert!(has_text(&l, t), "{t:?} in {:?}", names(&l));
-    }
-    let top = top_of(&l, "At a glance").expect("the summary is drawn");
-    // the first paragraph of the page, the main button and the first switch all come after it
-    for below in ["Switch off automatically", "WASM tiles (experimental)"] {
-        let y = top_of(&l, below).unwrap_or_else(|| panic!("{below:?} is drawn"));
-        assert!(top < y, "the summary ({top}) is above {below:?} ({y})");
     }
     assert!(action_of(&l, "Retry").is_none(), "everything was read: no Retry");
     // no computer paired: said in words
     let (m, mut h) = dev();
     m.set_glance(served_glance());
-    assert!(has_text(&h.record(), "Paired computers: none"));
+    assert!(has_text(&h.record(), "0 computers"));
 }
 
 /// F-SDK-7503 with the rule of F-SDK-7498: a fact the core did not serve says "cannot read this from the core" with a Retry, never
@@ -101,6 +96,7 @@ fn a_short_summary_is_on_top_above_the_buttons_and_the_switches() {
 #[test]
 fn a_summary_fact_the_core_did_not_serve_is_said_with_a_retry_and_never_as_none() {
     let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Update);
     m.set_glance(DevGlance::default());
     h.app.p.refresh();
     let l = h.record();
@@ -140,6 +136,7 @@ fn the_summary_is_a_free_chat_tool_that_says_the_same_lines_and_never_changes_an
 #[test]
 fn switching_on_and_off_saves_audits_and_says_what_happened() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     tap(&mut h, "Developer mode");
     assert_eq!(m.calls(), vec![DevAction::Enable { hours: 4 }]);
     assert_eq!(audit(&m), vec![line("devmode.on", "after 4 h")]);
@@ -189,10 +186,13 @@ fn switching_off_while_grants_stand_asks_first_and_cancel_changes_nothing() {
 #[test]
 fn pairing_shows_a_code_copies_it_cancels_it_and_a_scope_line_changes_what_the_new_computer_gets() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     tap(&mut h, "Developer mode");
-    tap(&mut h, "Pair a computer");
-    assert_eq!(m.calls().last(), Some(&DevAction::StartPairing));
-    assert_eq!(audit(&m).last(), Some(&line("devmode.pair.open", "pairing code shown")));
+    h.app.p.open(View::Paired);
+    tap(&mut h, "ADD");
+    // APP DEV is ticked at the start; the dev fake knows debug, files, shell and power (install is always there)
+    assert_eq!(m.calls().last(), Some(&DevAction::StartPairingWith { scopes: vec!["install".into(), "debug".into(), "files".into()] }));
+    assert_eq!(audit(&m).last(), Some(&line("devmode.pair.open", "pairing code shown, scopes: install, debug, files")));
     let l = h.record();
     assert!(has_text(&l, "123456") && has_text(&l, "AB:CD:EF:01:23:45") && has_text(&l, "iyakki dev pair"));
     tap_starting(&mut h, "Copy code");
@@ -200,7 +200,7 @@ fn pairing_shows_a_code_copies_it_cancels_it_and_a_scope_line_changes_what_the_n
     assert!(h.app.p.status().unwrap().1.contains("copied"));
     tap(&mut h, "Look at the screen and logs");
     assert_eq!(m.calls().last(), Some(&DevAction::SetPairingScope { scope: "debug".into(), on: false }));
-    assert!(m.state().pairing.unwrap().scopes.is_empty());
+    assert!(!m.state().pairing.unwrap().scopes.contains(&"debug".to_string()));
     tap_starting(&mut h, "Cancel code");
     assert_eq!(m.calls().last(), Some(&DevAction::CancelPairing));
     assert!(m.state().pairing.is_none());
@@ -254,6 +254,7 @@ fn the_remaining_letter_keys_of_the_old_page_do_what_their_buttons_do_and_only_w
 #[test]
 fn a_person_who_is_not_an_administrator_is_refused_before_the_port_is_asked() {
     let (m, mut h) = on_with_laptop(&["power"]);
+    h.app.p.open(View::Config);
     h.record();
     m.set_admin(false);
     let l = h.record();
@@ -263,8 +264,9 @@ fn a_person_who_is_not_an_administrator_is_refused_before_the_port_is_asked() {
     }
     tap(&mut h, "Developer mode");
     tap(&mut h, "WASM tiles (experimental)");
+    h.app.p.open(View::Computer("laptop".into()));
     tap(&mut h, "Look at the screen and logs");
-    tap(&mut h, "Disconnect (laptop)");
+    tap(&mut h, "Disconnect");
     assert!(m.calls().is_empty(), "the port was never asked: {:?}", m.calls());
     assert!(audit(&m).is_empty());
     assert!(!h.app.p.status().unwrap().0 && h.app.p.status().unwrap().1.contains("administrator"));
@@ -274,6 +276,7 @@ fn a_person_who_is_not_an_administrator_is_refused_before_the_port_is_asked() {
 #[test]
 fn a_refusal_of_the_port_is_shown_as_it_is_and_nothing_is_audited() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     m.refuse_with(Some("The policy of this account does not allow developer mode."));
     tap(&mut h, "Developer mode");
     assert_eq!(h.app.p.status(), Some(&(false, "The policy of this account does not allow developer mode.".to_string())));
@@ -287,14 +290,14 @@ fn a_refusal_of_the_port_is_shown_as_it_is_and_nothing_is_audited() {
 #[test]
 fn a_scope_line_grants_and_takes_back_one_scope_of_the_chosen_computer_and_is_audited() {
     let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
     tap(&mut h, "Read and write files");
     assert_eq!(m.calls().last(), Some(&DevAction::SetScope { computer: "laptop".into(), scope: "files".into(), on: true }));
     assert_eq!(audit(&m).last(), Some(&line("devmode.scope.grant", "laptop files")));
     assert!(m.state().computers[0].scopes.contains(&"files".to_string()));
     tap(&mut h, "Read and write files");
     assert_eq!(audit(&m).last(), Some(&line("devmode.scope.revoke", "laptop files")));
-    tap(&mut h, "More (laptop)");
-    tap(&mut h, "Grant all diagnostic scopes (laptop)");
+    tap(&mut h, "Grant all diagnostic scopes");
     assert_eq!(m.calls().last(), Some(&DevAction::GrantDiagnostic("laptop".into())));
     assert_eq!(audit(&m).last(), Some(&line("devmode.scope.grant", "laptop diagnostic scopes")));
     let held = m.state().computers[0].scopes.clone();
@@ -304,6 +307,7 @@ fn a_scope_line_grants_and_takes_back_one_scope_of_the_chosen_computer_and_is_au
 #[test]
 fn the_web_service_scope_goes_from_nothing_to_reading_to_all_to_nothing_and_each_step_is_audited() {
     let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
     tap(&mut h, "api:flows");
     assert_eq!(m.calls().last(), Some(&DevAction::SetApiScope { computer: "laptop".into(), scope: "api:flows:read".into(), on: true }));
     tap(&mut h, "api:flows");
@@ -320,6 +324,7 @@ fn the_web_service_scope_goes_from_nothing_to_reading_to_all_to_nothing_and_each
 #[test]
 fn a_core_contract_scope_is_granted_and_taken_back_and_audited_as_a_developer_setting() {
     let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
     tap(&mut h, "settings:read");
     assert_eq!(audit(&m).last(), Some(&line("settings.developer", "core scope settings:read granted for laptop")));
     tap(&mut h, "settings:read");
@@ -349,6 +354,7 @@ fn a_request_to_run_commands_is_answered_by_buttons_and_a_root_request_cannot_be
     assert_eq!(m.calls().last(), Some(&DevAction::ShellDeny("laptop".into())));
     m.edit(|s| s.auto_shell = vec!["laptop runs commands without asking until tomorrow (never as root).".into()]);
     h.app.p.refresh();
+    h.app.p.open(View::Config);
     tap_starting(&mut h, "laptop runs commands without asking");
     assert_eq!(m.calls().last(), Some(&DevAction::ShellAutoOff));
     assert_eq!(audit(&m).last().unwrap().0, "devmode.shell.auto_off");
@@ -357,6 +363,7 @@ fn a_request_to_run_commands_is_answered_by_buttons_and_a_root_request_cannot_be
 #[test]
 fn the_restart_box_is_drawn_only_where_it_applies_and_switching_it_off_asks_first() {
     let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
     assert!(!has_text(&h.record(), "Allow restarts from this computer"), "no power scope, no restart box");
     m.edit(|s| {
         s.computers[0].scopes.push("power".into());
@@ -385,7 +392,9 @@ fn the_restart_box_is_drawn_only_where_it_applies_and_switching_it_off_asks_firs
 #[test]
 fn patches_and_the_trusted_dev_computer_switch_on_with_a_tap_and_off_only_after_a_question() {
     let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
     tap(&mut h, "Trusted 4 h");
+    confirm(&mut h); // the warning card first (D-DEV-TRUST-1)
     assert_eq!(m.calls().last(), Some(&DevAction::Trust { computer: "laptop".into(), level: TrustLevel::Everything, hours: Some(4) }));
     assert_eq!(audit(&m).last(), Some(&line("devmode.trusted.on", "laptop")));
     assert!(has_text(&h.record(), "Trusted dev computer") && has_text(&h.record(), "passwords, the vault and root are never covered"));
@@ -401,7 +410,58 @@ fn patches_and_the_trusted_dev_computer_switch_on_with_a_tap_and_off_only_after_
     tap_starting(&mut h, "Patches without asking");
     assert_eq!(m.calls().last(), Some(&DevAction::Trust { computer: "laptop".into(), level: TrustLevel::Patches, hours: None }));
     tap(&mut h, "Trusted until I switch it off");
+    confirm(&mut h);
     assert_eq!(m.calls().last(), Some(&DevAction::Trust { computer: "laptop".into(), level: TrustLevel::Everything, hours: None }));
+}
+
+fn trust_calls(m: &MemDeveloper) -> usize {
+    m.calls().iter().filter(|c| matches!(c, DevAction::Trust { level: TrustLevel::Everything, .. })).count()
+}
+
+#[test]
+fn full_trust_shows_a_warning_card_and_is_not_on_until_the_person_presses_turn_on_full_trust() {
+    let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
+    tap(&mut h, "Trusted until I switch it off");
+    assert!(h.app.p.modal_open(), "the card is up");
+    let rec = h.record();
+    for w in ["Turn on full trust?", "dedicated", "sensitive", "personal", "audit log", "Keep it off", "Turn on full trust"] {
+        assert!(has_text(&rec, w), "{w}");
+    }
+    assert_eq!(trust_calls(&m), 0, "asking switches nothing on");
+    assert!(m.state().computers[0].trust.is_none());
+}
+
+#[test]
+fn keep_it_off_escape_and_the_default_key_leave_full_trust_off() {
+    let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
+    tap(&mut h, "Trusted 4 h");
+    press(&mut h, UiKey::Enter); // the keyboard starts on "Keep it off"
+    assert!(!h.app.p.modal_open() && trust_calls(&m) == 0 && m.state().computers[0].trust.is_none());
+    tap(&mut h, "Trusted 12 h");
+    press(&mut h, UiKey::Esc);
+    assert!(trust_calls(&m) == 0 && m.state().computers[0].trust.is_none());
+}
+
+#[test]
+fn app_development_trusted_has_a_one_line_note_and_no_warning_card() {
+    let (m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
+    assert!(has_text(&h.record(), "lets a connected computer manage the apps it installs"));
+    tap_starting(&mut h, "App development trusted");
+    assert!(!h.app.p.modal_open(), "no card for the app level");
+    assert_eq!(m.calls().last(), Some(&DevAction::Trust { computer: "laptop".into(), level: TrustLevel::App, hours: None }));
+    assert!(m.state().computers[0].trust.as_ref().is_some_and(|t| t.app));
+}
+
+#[test]
+fn while_full_trust_is_on_the_reminder_line_stays_under_the_switch() {
+    let (_m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
+    tap(&mut h, "Trusted 4 h");
+    confirm(&mut h);
+    assert!(has_text(&h.record(), "full trust: dedicated machine only, no valuable, sensitive or personal data"));
 }
 
 #[test]
@@ -411,8 +471,8 @@ fn removing_a_computer_asks_with_what_goes_and_only_the_confirmation_removes_it(
     assert!(h.app.p.modal_open() && has_text(&h.record(), "laptop must be paired again"));
     press(&mut h, UiKey::Esc);
     assert!(m.calls().is_empty() && m.state().computers.len() == 1);
-    tap(&mut h, "More (laptop)");
-    tap(&mut h, "Remove this computer (laptop)");
+    h.app.p.open(View::Computer("laptop".into()));
+    tap(&mut h, "Revoke");
     assert!(h.app.p.modal_open());
     confirm(&mut h);
     assert_eq!(m.calls(), vec![DevAction::RemovePairing("laptop".into())]);
@@ -425,6 +485,7 @@ fn removing_a_computer_asks_with_what_goes_and_only_the_confirmation_removes_it(
 #[test]
 fn the_five_experimental_switches_save_are_audited_and_the_relay_needs_an_address_first() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     for (label, call, detail, action) in [
         ("WASM tiles (experimental)", DevAction::SetWasmTiles(true), "on", "settings.wasm_tiles"),
         ("Core contract channel", DevAction::SetCoreContract(true), "core contract on", "settings.developer"),
@@ -454,6 +515,7 @@ fn the_five_experimental_switches_save_are_audited_and_the_relay_needs_an_addres
 #[test]
 fn the_relay_certificate_fingerprint_is_typed_in_a_form_kept_audited_and_taken_away_with_an_empty_box() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     tap_starting(&mut h, "Relay certificate fingerprint");
     assert!(h.app.p.modal_open());
     press(&mut h, UiKey::Esc);
@@ -483,6 +545,7 @@ fn the_relay_certificate_fingerprint_is_typed_in_a_form_kept_audited_and_taken_a
 #[test]
 fn the_usb_c_button_and_the_u_key_ask_the_host_for_the_usb_c_page_once() {
     let (_m, mut h) = dev();
+    h.app.p.open(View::Config);
     tap(&mut h, "Connect over USB-C");
     assert_eq!(h.app.p.take_open(), Some(Open::Tab("usbc".into())));
     assert_eq!(h.app.p.take_open(), None);
@@ -491,7 +554,7 @@ fn the_usb_c_button_and_the_u_key_ask_the_host_for_the_usb_c_page_once() {
 }
 
 #[test]
-fn the_activity_log_is_its_own_tab_with_failures_marked_and_an_empty_log_says_so() {
+fn the_activity_log_is_its_own_page_with_failures_marked_and_an_empty_log_says_so() {
     let (m, mut h) = on_with_laptop(&["debug"]);
     assert!(!has_text(&h.record(), "Activity log (newest first)"));
     tap(&mut h, "Activity log");
@@ -500,28 +563,30 @@ fn the_activity_log_is_its_own_tab_with_failures_marked_and_an_empty_log_says_so
     h.app.p.refresh();
     let l = h.record();
     assert!(has_text(&l, "Activity log (newest first)") && has_text(&l, "12:01 laptop refused: shell") && has_text(&l, "12:00 laptop paired"));
-    // F-SDK-7503: the summary on top says "Paired computers: n" on every tab, so only the list heading tells the other tab is not drawn
-    assert!(!has_text(&l, "Switches (all off by default)"), "the other tab is not drawn");
+    assert!(!has_text(&l, "Switches (all off by default)"), "the other pages are not drawn");
     key(&mut h, 'l');
-    assert!(has_text(&h.record(), "Switches (all off by default)"), "l goes back");
+    assert!(action_of(&h.record(), "Config").is_some(), "l goes back to the tiles");
 }
 
 #[test]
-fn up_and_down_choose_a_computer_the_detail_follows_and_esc_leaves_the_page() {
+fn up_and_down_choose_a_computer_a_tap_opens_its_page_and_esc_steps_back_one_page_at_a_time() {
     let (m, mut h) = on_with_laptop(&["debug"]);
     m.pair("desk", &["files"]);
     h.app.p.refresh();
+    h.app.p.open(View::Paired);
     assert_eq!(h.app.p.selected().unwrap().name, "laptop");
-    assert!(has_text(&h.record(), "What laptop may do"));
     press(&mut h, UiKey::Down);
     assert_eq!(h.app.p.selected().unwrap().name, "desk");
-    assert!(has_text(&h.record(), "What desk may do") && !has_text(&h.record(), "What laptop may do"));
     press(&mut h, UiKey::Down);
     assert_eq!(h.app.p.selected().unwrap().name, "desk", "stops at the last");
     key(&mut h, 'G');
     assert_eq!(m.calls().last(), Some(&DevAction::GrantDiagnostic("desk".into())), "a key acts on the chosen computer");
     tap(&mut h, "laptop");
     assert_eq!(h.app.p.selected().unwrap().name, "laptop");
+    assert_eq!(h.app.p.view_open(), &View::Computer("laptop".into()));
+    assert_eq!(press(&mut h, UiKey::Esc), Flow::Stay);
+    assert_eq!(h.app.p.view_open(), &View::Paired);
+    assert_eq!(press(&mut h, UiKey::Esc), Flow::Stay);
     assert_eq!(press(&mut h, UiKey::Esc), Flow::Back);
 }
 
@@ -530,13 +595,15 @@ fn the_firewall_hint_is_a_button_that_lets_the_named_address_or_the_pairing_thro
     let (m, mut h) = on_with_laptop(&["debug"]);
     m.edit(|s| s.fw_hint = Some("the firewall blocks the developer port from 192.168.1.9: Allow".into()));
     h.app.p.refresh();
-    tap_starting(&mut h, "Allow through the firewall");
+    tap(&mut h, "Allow");
     assert_eq!(m.calls().last(), Some(&DevAction::AllowPeer("192.168.1.9".into())));
     assert_eq!(audit(&m).last(), Some(&line("devmode.firewall.request", "192.168.1.9 while developer mode is on")));
-    tap(&mut h, "Pair a computer");
-    tap_starting(&mut h, "Allow through the firewall");
+    h.app.p.open(View::Paired);
+    tap(&mut h, "ADD");
+    tap(&mut h, "Allow");
     assert_eq!(m.calls().last(), Some(&DevAction::AllowPairingThroughFirewall));
     assert_eq!(audit(&m).last(), Some(&line("devmode.firewall.request", "pairing (one time)")));
+    h.app.p.open(View::Config);
     tap(&mut h, "Allow the whole network of paired computers");
     assert_eq!(m.calls().last(), Some(&DevAction::NetworkWide(true)));
     assert!(m.state().network_wide);
@@ -545,6 +612,7 @@ fn the_firewall_hint_is_a_button_that_lets_the_named_address_or_the_pairing_thro
 #[test]
 fn a_change_made_behind_the_pages_back_shows_at_the_next_heartbeat_after_a_second() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     assert!(has_text(&h.record(), "off: nothing listens"));
     m.edit(|s| {
         s.on = true;
@@ -559,6 +627,7 @@ fn a_change_made_behind_the_pages_back_shows_at_the_next_heartbeat_after_a_secon
 #[test]
 fn a_real_tap_on_a_button_reaches_the_port() {
     let (m, mut h) = dev();
+    h.app.p.open(View::Config);
     let l = h.record();
     let (x, y) = l.ops.iter().find_map(|o| if let iyakki_ui_sdk::list::Op::Hit(r, hit) = o { (hit.name == "Developer mode" && hit.action != 0).then_some((r.x + r.w / 2.0, r.y + r.h / 2.0)) } else { None }).unwrap();
     h.mouse(x, y, Phase::Down, 0);
@@ -582,7 +651,7 @@ fn busy() -> (MemDeveloper, H, DevSnapshot) {
         s.activity = vec![(true, "12:00 laptop paired".into()), (false, "12:01 desk refused: shell".into())];
         s.relay_summary = "Relay at wss://relay.example".into();
         s.computers[0].restart = Some(RestartGrant { persist: false, text: "until developer mode is switched off".into() });
-        s.computers[0].trust = Some(Trust { patches: false, text: "until you switch it off".into() });
+        s.computers[0].trust = Some(Trust { patches: false, app: false, text: "until you switch it off".into() });
     });
     let h = host(DeveloperPanel::new(Box::new(m.clone())), (800, 480));
     let snap = m.state();
@@ -590,24 +659,28 @@ fn busy() -> (MemDeveloper, H, DevSnapshot) {
 }
 
 #[test]
-fn the_busiest_page_draws_at_five_sizes_scrolls_to_its_end_and_every_pressed_part_is_big_enough() {
+fn the_busiest_pages_draw_at_five_sizes_scroll_to_their_end_and_every_pressed_part_is_big_enough() {
     for size in SIZES {
-        let (_m, mut h, _) = busy();
-        h.resize(size.0 as f32, size.1 as f32);
-        let l = h.record();
-        assert!(l.ops.len() > 20, "{size:?}");
-        assert!(has_text(&l, "Developer mode") && has_text(&l, "Pair a computer"), "{size:?}");
-        assert!(big_enough(&l), "{size:?}: a control smaller than a finger");
-        for _ in 0..60 {
-            h.event(&UiEvent::Wheel(-3));
+        for v in [View::Home, View::Paired, View::Computer("laptop".into()), View::Pair, View::Config, View::Log, View::Update] {
+            let (_m, mut h, _) = busy();
+            h.app.p.open(v.clone());
+            h.resize(size.0 as f32, size.1 as f32);
+            let l = h.record();
+            assert!(l.ops.len() > 5, "{size:?} {v:?}");
+            assert!(big_enough(&l), "{size:?} {v:?}: a control smaller than a finger");
+            for _ in 0..60 {
+                h.event(&UiEvent::Wheel(-3));
+            }
+            let end = h.record();
+            if v == View::Computer("laptop".into()) {
+                assert!(has_text(&end, "Restarts and patches for laptop"), "{size:?}: the last control is reachable by scrolling");
+            }
+            assert!(big_enough(&end), "{size:?} {v:?}");
+            for _ in 0..60 {
+                h.event(&UiEvent::Wheel(3));
+            }
+            assert!(has_text(&h.record(), "Back") || v == View::Home, "{size:?} {v:?}: back at the top");
         }
-        let end = h.record();
-        assert!(has_text(&end, "Restarts and patches for laptop"), "{size:?}: the last control is reachable by scrolling");
-        assert!(big_enough(&end), "{size:?}");
-        for _ in 0..60 {
-            h.event(&UiEvent::Wheel(3));
-        }
-        assert!(has_text(&h.record(), "Lets a paired computer install"), "{size:?}: back at the top");
     }
 }
 
@@ -710,18 +783,20 @@ fn z_with_no_computer_paired_says_so_and_asks_nothing() {
     assert!(m.calls().is_empty() && h.app.p.status().unwrap().1.contains("No computer"), "{:?}", h.app.p.status());
 }
 
-/// The words of the page, checked on the frame: a switch reads "on" or "off" in words (never "[x]" or "[ ]"),
-/// and the helper lines say what they mean without key letters or internal words.
 #[test]
 fn the_developer_page_words_are_plain_and_have_no_key_letters() {
     let (_m, mut h) = dev();
+    h.app.p.open(View::Config);
     let l = h.record();
     assert!(has_text(&l, "off: nothing listens"), "the off state says so in words");
     assert!(!has_text(&l, "Developer mode: Off:"), "no capital O after the colon");
     let (_m, mut h) = on_with_laptop(&["debug"]);
+    h.app.p.open(View::Computer("laptop".into()));
     let l = h.record();
-    assert!(has_text(&l, "Look at the screen and logs"), "a scope is a switch with on or off in words");
+    assert!(has_text(&l, "Look at the screen and logs"), "a scope is a checkbox");
     assert!(!has_text(&l, "[x] debug"), "no checkbox drawn as text");
+    h.app.p.open(View::Config);
+    let l = h.record();
     assert!(has_text(&l, "Port 7700 (secure)."), "the port line has no key letter and no TLS");
     assert!(has_text(&l, "Only each paired computer's own address gets in."), "the firewall line is short and plain");
 }
@@ -749,11 +824,15 @@ fn a_cluster_card_in_settings_is_said_in_its_own_words_and_answered_once_with_no
 // ---- rows and cards (owner request 2026-12-06): one sentence, groups of rows with one control each, a card per paired computer and per request ---------
 
 #[test]
-fn the_page_is_one_sentence_groups_of_rows_and_a_card_per_computer_with_its_own_buttons() {
+fn the_pages_are_tiles_groups_of_rows_and_checkboxes_with_no_key_letters_in_the_words() {
     let (_m, mut h) = on_with_laptop(&["debug"]);
     let l = h.record();
-    assert!(has_text(&l, "Lets a paired computer install, test and watch apps on this device"));
-    for g in ["At a glance", "Developer mode", "Switches (all off by default)", "What laptop may do"] {
+    for t in ["Paired", "Activity log", "Update", "Config"] {
+        assert!(action_of(&l, t).is_some(), "{t}");
+    }
+    h.app.p.open(View::Config);
+    let l = h.record();
+    for g in ["Developer mode", "Switches (all off by default)"] {
         assert!(has_text(&l, g), "{g}");
     }
     // the heading of the group carries the switch, one control per row, no tap instruction and no checkbox drawn as text
@@ -761,9 +840,10 @@ fn the_page_is_one_sentence_groups_of_rows_and_a_card_per_computer_with_its_own_
     for n in names(&l) {
         assert!(!n.contains("Tap to") && !n.contains("(tap") && !n.starts_with("[x]") && !n.starts_with("[ ]"), "{n}");
     }
-    // the card of a computer: its name, a state in words, the main button and the menu
-    assert!(action_of(&l, "Disconnect (laptop)").is_some() && action_of(&l, "More (laptop)").is_some());
-    assert!(action_of(&l, "Remove this computer (laptop)").is_none(), "Remove is in the menu");
+    h.app.p.open(View::Computer("laptop".into()));
+    let l = h.record();
+    assert!(action_of(&l, "Revoke").is_some() && action_of(&l, "Disconnect").is_some());
+    assert!(action_of(&l, "Remove this computer").is_none(), "Revoke is the one removing button");
 }
 
 #[test]
@@ -779,8 +859,11 @@ fn the_page_does_not_overlap_or_leave_the_screen_at_three_sizes_and_text_1x_and_
             let mut h = host(DeveloperPanel::new(Box::new(m)), size);
             h.text_scale = scale;
             h.resize(size.0 as f32, size.1 as f32);
-            let l = h.record();
-            iyakki_settings_panel::cardcheck::assert_laid_out(&l, size, "developer", 100);
+            for v in [View::Home, View::Paired, View::Computer("laptop".into()), View::Config, View::Log, View::Update] {
+                h.app.p.open(v);
+                let l = h.record();
+                iyakki_settings_panel::cardcheck::assert_laid_out(&l, size, "developer", 100);
+            }
         }
     }
 }
@@ -794,17 +877,10 @@ fn tab_and_f6_walk_the_buttons_in_the_order_they_are_drawn() {
     });
     m.pair("laptop", &["debug"]);
     m.pair("desk", &["files"]);
-    let order = iyakki_settings_panel::cardcheck::walk_order(DeveloperPanel::new(Box::new(m)));
+    let mut p = DeveloperPanel::new(Box::new(m));
+    p.open(View::Paired);
+    let order = iyakki_settings_panel::cardcheck::walk_order(p);
     let pos = |n: &str| order.iter().position(|x| x == n).unwrap_or_else(|| panic!("{n} not in the walk {order:?}"));
-    assert!(pos("Pair a computer") < pos("More (laptop)") && pos("More (laptop)") < pos("Disconnect (laptop)") && pos("Disconnect (laptop)") < pos("More (desk)"), "{order:?}");
+    assert!(pos("ADD") < pos("laptop") && pos("laptop") < pos("desk"), "{order:?}");
 }
 
-#[test]
-fn esc_closes_the_menu_of_a_computer_before_it_leaves_the_page() {
-    let (_m, mut h) = on_with_laptop(&["debug"]);
-    tap(&mut h, "More (laptop)");
-    assert!(action_of(&h.record(), "Remove this computer (laptop)").is_some(), "the menu is open");
-    assert_eq!(press(&mut h, UiKey::Esc), Flow::Stay, "the first Esc closes the menu");
-    assert!(action_of(&h.record(), "Remove this computer (laptop)").is_none());
-    assert_eq!(press(&mut h, UiKey::Esc), Flow::Back, "the next one leaves");
-}

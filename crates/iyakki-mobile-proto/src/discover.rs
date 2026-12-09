@@ -22,7 +22,7 @@ pub const MAX_HOSTS: usize = 1024;
 /// Looks at the same time.
 pub const PARALLEL: usize = 32;
 /// The time one look may take, in milliseconds (connect, handshake and answer).
-pub const TIMEOUT_MS: u64 = 600;
+pub const TIMEOUT_MS: u64 = 1500;
 /// The most bytes of an answer that are read.
 pub const MAX_ANSWER: usize = 2048;
 /// The longest name or version that is kept.

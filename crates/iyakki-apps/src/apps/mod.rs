@@ -68,6 +68,7 @@ pub fn layout_tiles(admin: bool, cloud: &iyakki_cloudmode::CloudMode) -> Vec<(St
 
 pub mod chat;
 pub mod chat_view;
+pub(crate) mod chat_strategy;
 pub mod events_port;
 /// The SDK Features port over the core's feature ledger (F-IDE-87).
 pub mod features_port;
@@ -276,6 +277,8 @@ pub(crate) mod files_share_port;
 /// F-SDK-9910: Google Drive as a place of the Files app over the core (`CoreGoogleDrive`).
 pub(crate) mod files_gdrive_port;
 pub(crate) mod files_hostdoor_port;
+pub(crate) mod files_remoteplace_port;
+pub(crate) mod files_hostplace_port;
 pub(crate) mod files_appdata_port;
 pub mod setup_sdk;
 pub mod tales_sdk;

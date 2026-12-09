@@ -70,6 +70,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 70 button Behind%20the%20dialog
 rrect 360 303.225 560 113.55 10 0c0e13ff
+outline 360 303.225 560 113.55 10 1 3a3f4eff
 text 372 315.225 20 eaedf4ff bold Stop%20Agent%201%3F
 clip 372 348.225 536 23.550001
 text 372 348.225 13 acb2c2ff regular The%20agent%20stops%20where%20it%20is.%20What%20it%20already%20wrote%20stays%20in%20the%20files.

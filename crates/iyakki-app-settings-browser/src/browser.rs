@@ -49,6 +49,8 @@ enum Act {
     HdrDelete,
     HdrDeleteYes,
     HdrBack,
+    /// Go round the order of the header rules.
+    HdrSort,
     /// A control of the card of rule `i`: 0 choose it, 1 edit, 2 switch it, 3 delete.
     HdrRule(usize, u8),
     HdrMenu(usize),
@@ -85,6 +87,8 @@ pub struct BrowserPanel {
     hmenu: Option<usize>,
     /// The full help of every row is shown (default: the first sentence only).
     full_help: bool,
+    /// F-SET-16: the order of the header rules: 0 as added, 1 by name, 2 by sites, 3 those on first.
+    sort: u8,
     /// The rules as a table (the chosen row is `fr.sel`).
     table: Table,
 }
@@ -141,7 +145,7 @@ fn audit_of(key: &str, said: &str) -> (&'static str, String) {
 
 impl BrowserPanel {
     pub fn new(port: Box<dyn BrowserPort>) -> BrowserPanel {
-        let mut p = BrowserPanel { port, fr: Frame::new(), snap: Snapshot::default(), view: View::Page, pending: None, rules: Vec::new(), rule: None, hmenu: None, full_help: false, table: Table::new(A_TABLE, Select::Single, vec![Column::weight("name", "Name", 2.0).priority(0), Column::weight("header", "Header", 2.0).priority(1), Column::fixed("value", "Value", 8.0).unsortable().priority(3), Column::weight("sites", "Sites", 3.0).priority(2), Column::fixed("on", "State", 4.0).priority(0)]) };
+        let mut p = BrowserPanel { port, fr: Frame::new(), snap: Snapshot::default(), view: View::Page, pending: None, rules: Vec::new(), rule: None, hmenu: None, full_help: false, sort: 0, table: Table::new(A_TABLE, Select::Single, vec![Column::weight("name", "Name", 2.0).priority(0), Column::weight("header", "Header", 2.0).priority(1), Column::fixed("value", "Value", 8.0).unsortable().priority(3), Column::weight("sites", "Sites", 3.0).priority(2), Column::fixed("on", "State", 4.0).priority(0)]) };
         p.refresh();
         p
     }
@@ -173,7 +177,17 @@ impl BrowserPanel {
     fn refresh(&mut self) {
         self.snap = self.port.read();
         if self.view == View::Headers {
+            let keep = self.rules.get(self.fr.sel).map(|r| r.id.clone());
             self.rules = self.port.headers();
+            match self.sort {
+                1 => self.rules.sort_by_key(|r| r.name.to_lowercase()),
+                2 => self.rules.sort_by_key(|r| Self::sites_of(r).to_lowercase()),
+                3 => self.rules.sort_by_key(|r| !r.enabled),
+                _ => {}
+            }
+            if let Some(i) = keep.and_then(|id| self.rules.iter().position(|r| r.id == id)) {
+                self.fr.sel = i;
+            }
             self.fr.clamp_sel(self.rules.len());
             self.fill_table();
         }
@@ -422,6 +436,10 @@ impl BrowserPanel {
             }
             Act::Yes => self.yes(),
             Act::Details => self.full_help = !self.full_help,
+            Act::HdrSort => {
+                self.sort = (self.sort + 1) % 4;
+                self.refresh();
+            }
             Act::HdrMenu(i) => self.hmenu = if self.hmenu == Some(i) { None } else { Some(i) },
             Act::HdrRule(i, v) => {
                 self.fr.sel = i;
@@ -529,6 +547,11 @@ impl BrowserPanel {
         y = ink.para(c, 0.0, y, w, "Send a header with requests to chosen sites, for example a token for an internal page. It goes only to addresses that match the filter, over https, and never follows a redirect to another site. The value is kept in your vault.", TypeRole::Small, Tone::Muted, TextStyle::Regular);
         if self.rules.is_empty() {
             y = ink.para(c, 0.0, y, w, "No rules yet. Add one.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
+        }
+        if self.rules.len() > 1 {
+            let words = ["As added", "Name", "Sites", "On first"][usize::from(self.sort % 4)];
+            let id = self.fr.reg(Act::HdrSort);
+            y = rows::draw(ci, c, 0.0, y, w, &Group::new("", vec![SRow::new("Sort the rules", "Tap to go round: as added, name, sites, on first.", Control::Choice(words.into()), id)]));
         }
         let rules = self.rules.clone();
         for (i, r) in rules.iter().enumerate() {

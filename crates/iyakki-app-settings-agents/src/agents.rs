@@ -60,6 +60,8 @@ enum Act {
     Shown,
     Test,
     TestYes,
+    /// F-SDK-9957: start a chat with the account of this card (the shell opens the Chat on `account:<id>`).
+    OpenChat,
     AddCustom,
     EditCustom,
     Remove,
@@ -71,11 +73,15 @@ enum Act {
     MoveLoginYes,
     CtxAdd,
     CtxShare,
+    /// F-SDK-9944: the mirror repository of the Copilot cloud route: the form, and clearing it.
+    MirrorSet,
+    MirrorClear,
 }
 
 /// What a control of a card does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sub {
+    Open,
     Body,
     Switch,
     Menu,
@@ -106,6 +112,8 @@ enum FormKind {
     Model(String),
     ModelId(String),
     Custom(Option<String>),
+    /// F-SDK-9944: OWNER/NAME of the private mirror.
+    Mirror,
 }
 
 pub struct AgentsPanel {
@@ -290,6 +298,19 @@ impl AgentsPanel {
                 }
                 return;
             }
+            Act::MirrorSet => {
+                let f = ModalForm::new(A_FORM, "Mirror repository").text("Repository", &self.port.mirror(), "OWNER/NAME of your private GitHub repository");
+                self.fr.open_form(f, FormKind::Mirror);
+                return;
+            }
+            Act::MirrorClear => {
+                let r = self.port.set_mirror("");
+                if r.is_ok() {
+                    self.port.audit("agents.mirror", "cleared");
+                }
+                self.done(r);
+                return;
+            }
             Act::CtxAdd | Act::CtxShare => {
                 let name = self.port.context().map(|c| c.workspace);
                 let r = if a == Act::CtxAdd { self.port.context_cycle_add() } else { self.port.context_toggle_share() };
@@ -450,6 +471,12 @@ impl AgentsPanel {
                 self.target = Some(r.id.clone());
                 self.fr.ask(Act::TestYes, "Test", &format!("Test {label}? This runs its version and sign-in check, then sends ONE tiny request (\u{201c}Reply with OK\u{201d}) to the vendor, which uses a few tokens of your plan or key. Nothing is sent unless you say yes."), "Test", false);
             }
+            Act::OpenChat => {
+                if let Err(e) = self.open_chat_check(&r) {
+                    return self.fr.fail(e);
+                }
+                self.fr.request(Open::App("chat".into(), format!("account:{}", r.id)));
+            }
             Act::EditCustom => match r.custom.then(|| self.port.custom(r.id.trim_start_matches("custom:"))).flatten() {
                 Some(c) => self.fr.open_form(custom_form(&c, true), FormKind::Custom(Some(c.id))),
                 None => self.fr.fail("Only a custom agent has a command to edit; use m for the model, k for the key."),
@@ -520,6 +547,7 @@ impl AgentsPanel {
             Sub::Shown => Act::Shown,
             Sub::Check => Act::Check,
             Sub::Test => Act::Test,
+            Sub::Open => Act::OpenChat,
             Sub::EditCustom => Act::EditCustom,
             Sub::Remove => Act::Remove,
         };
@@ -645,6 +673,17 @@ impl AgentsPanel {
                     Err(e) => self.fr.refuse(FormKind::ModelId(id), f, &e),
                 }
             }
+            FormKind::Mirror => {
+                let repo = f.value(0).trim().to_string();
+                match self.port.set_mirror(&repo) {
+                    Ok(said) => {
+                        self.port.audit("agents.mirror", if repo.is_empty() { "cleared" } else { "set" });
+                        self.fr.ok(said);
+                        self.refresh();
+                    }
+                    Err(e) => self.fr.refuse(FormKind::Mirror, f, &e),
+                }
+            }
             FormKind::Custom(editing) => {
                 let d = CustomDraft { id: f.value(0).trim().to_string(), name: f.value(1).trim().to_string(), command: f.value(2).trim().to_string(), key_env: f.value(3).trim().to_string(), models_command: f.value(4).trim().to_string() };
                 match self.port.save_custom(editing.as_deref(), &d) {
@@ -657,6 +696,21 @@ impl AgentsPanel {
                 }
             }
         }
+    }
+
+    /// F-SDK-9957: whether a chat can start with this account now; the refusal is the sentence.
+    fn open_chat_check(&self, r: &AgentRow) -> Result<(), String> {
+        let name = card_name(&self.rows, r);
+        if r.custom {
+            return Err(format!("{name} is a command of your own; the chat does not start one."));
+        }
+        if !r.installed {
+            return Err(format!("{name} is not installed yet. Install it first."));
+        }
+        if r.signin.as_ref().is_some_and(|s| s.signed_out) {
+            return Err(format!("Sign in to {name} first."));
+        }
+        Ok(())
     }
 
     /// What one card shows, from the row and the jobs now.
@@ -753,7 +807,11 @@ impl AgentsPanel {
         } else {
             ("Test", Sub::Test)
         };
-        let buttons = vec![(primary.0.to_string(), reg(self, primary.1), true)];
+        let mut buttons = vec![(primary.0.to_string(), reg(self, primary.1), true)];
+        // F-SDK-9957: a card that is ready also has Open: a chat with this account
+        if primary.1 == Sub::Test && self.open_chat_check(r).is_ok() {
+            buttons.push(("Open".to_string(), reg(self, Sub::Open), false));
+        }
         let mut items: Vec<(&str, Sub, bool)> = vec![("Log in again", Sub::Login, false), ("Log out", Sub::Logout, false), ("Move login to vault", Sub::MoveLogin, false), ("Use an API key", Sub::Key, false), ("Model", Sub::Model, false), ("Auto", Sub::Auto, false), ("Resume by itself", Sub::Resume, false), ("Writes PDFs", Sub::Pdf, false)];
         if r.copilot {
             items.push(("Copilot advisor", Sub::Advisor, false));
@@ -804,6 +862,16 @@ impl AgentsPanel {
             let spec = self.card_spec(i, r);
             y = cards::draw(ink, c, 0.0, y, w, &spec);
         }
+        y += ink.m.gap(Space::Sm);
+        // F-SDK-9944: the private mirror the Copilot cloud agent works on
+        let mirror = self.port.mirror();
+        y = ink.para(c, 0.0, y, w, "Copilot cloud route", TypeRole::Body, Tone::Text, TextStyle::Bold);
+        y = ink.para(c, 0.0, y, w, &if mirror.is_empty() { "No mirror repository is set, so the Copilot cloud route is off.".to_string() } else { format!("The Copilot cloud agent works on your private mirror {mirror}.") }, TypeRole::Small, Tone::Muted, TextStyle::Regular);
+        let mut mb = vec![("Set mirror repository".to_string(), self.fr.reg(Act::MirrorSet), false)];
+        if !mirror.is_empty() {
+            mb.push(("Clear mirror repository".to_string(), self.fr.reg(Act::MirrorClear), false));
+        }
+        y = ink.buttons(c, 0.0, y, w, &mb);
         y += ink.m.gap(Space::Sm);
         match self.port.context() {
             Some(x) => {
@@ -909,22 +977,37 @@ impl SettingsPanel for AgentsPanel {
     fn run_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
         match tool {
             "agents_status" => {
-                let rows = self.port.agents();
+                let a = Args::parse(args_json)?;
+                let all = self.port.agents();
+                // F-SDK-9958: an optional account narrows the list to that account of every agent
+                let want = a.str("account").map(str::trim).filter(|x| !x.is_empty());
+                let rows: Vec<AgentRow> = all.iter().filter(|r| want.is_none_or(|w| r.account == w)).cloned().collect();
                 if rows.is_empty() {
-                    return Ok("No coding agent is known.".into());
+                    return Ok(match want {
+                        Some(w) => format!("No account {w} of a coding agent is known."),
+                        None => "No coding agent is known.".into(),
+                    });
                 }
                 // never a key or its name: only whether one is set
                 let lines: Vec<String> = rows
                     .iter()
                     .map(|r| {
                         let state = if !r.installed { "not installed" } else if r.ready { "ready" } else { "installed, not ready" };
-                        format!("{}: {state}{}{}{}{}", r.label, if r.version.is_empty() { String::new() } else { format!(" {}", r.version) }, if r.model.is_empty() { String::new() } else { format!(", model {}", r.model) }, if r.auto { ", Auto on" } else { "" }, if r.default { ", the default" } else { "" })
+                        format!("{}: {state}{}{}{}{}", card_name(&all, r), if r.version.is_empty() { String::new() } else { format!(" {}", r.version) }, if r.model.is_empty() { String::new() } else { format!(", model {}", r.model) }, if r.auto { ", Auto on" } else { "" }, if r.default { ", the default" } else { "" })
                     })
                     .collect();
                 Ok(lines.join("; "))
             }
             // KI-3938: where each login is kept (never a token, never the path of a file)
             "agents_login_status" => {
+                let a = Args::parse(args_json)?;
+                // F-SDK-9958: another account keeps its login in its own folder and its own vault entry (the entry's NAME is said, never a value)
+                if let Some(acc) = a.str("account").map(str::trim).filter(|x| !x.is_empty() && *x != "default") {
+                    let rows = self.port.agents();
+                    let Some(r) = rows.iter().find(|r| r.account == acc && !r.custom) else { return Ok(format!("No account {acc} of a coding agent is known.")) };
+                    let kind = if kind_of(&r.id).contains("copilot") { "copilot" } else { kind_of(&r.id) };
+                    return Ok(format!("{} \u{b7} {acc}: the login is kept in the account's own folder and in the vault entry cloud/agents/{kind}/{acc}.", r.label));
+                }
                 let rows = self.port.login_storage();
                 if rows.is_empty() {
                     return Ok("No login of Claude Code or GitHub Copilot is known on this system.".into());
@@ -934,8 +1017,76 @@ impl SettingsPanel for AgentsPanel {
             // the card the person answers is the ask of this tool: a yes moves the login, nothing is read back
             "agents_login_move" => {
                 let a = login_agent_arg(args_json)?;
+                if Args::parse(args_json)?.str("account").map(str::trim).is_some_and(|x| !x.is_empty() && x != "default") {
+                    return Err("Only the default account's plain-file login can be moved into the vault; another account signs in under its own folder.".into());
+                }
                 self.port.audit("agents.login.move", &a);
                 self.port.login_move(&a)
+            }
+            // F-SDK-9958: several accounts of one agent kind. Each change asked first (the tool asks) and audited by names.
+            "agents_account_add" => {
+                let a = Args::parse(args_json)?;
+                let kind = a.str("kind").unwrap_or("").trim().to_string();
+                let label = a.str("label").unwrap_or("").trim().to_string();
+                if !self.port.account_kinds().iter().any(|k| k.0 == kind) {
+                    return Err("Say the agent kind: claude-code or copilot.".into());
+                }
+                valid_account_label(&label)?;
+                let said = self.port.add_account(&kind, &label)?;
+                self.port.audit("agents.account.add", &format!("{kind} {label}"));
+                Ok(said)
+            }
+            "agents_account_remove" => {
+                let id = Args::parse(args_json)?.str("id").unwrap_or("").trim().to_string();
+                if !id.contains('@') {
+                    return Err("Say the account as kind@label, for example claude-code@work. The default account stays.".into());
+                }
+                let said = self.port.remove_account(&id)?;
+                self.port.audit("agents.account.remove", &id);
+                Ok(said)
+            }
+            // F-SDK-9957: the Open button of a card; it changes nothing, the chat asks for whatever the run does
+            "agents_account_open" => {
+                let id = Args::parse(args_json)?.str("id").unwrap_or("").trim().to_string();
+                let Some(r) = self.port.agents().into_iter().find(|r| r.id == id) else {
+                    return Err("That account is not there. Say it as kind or kind@label.".into());
+                };
+                self.open_chat_check(&r)?;
+                self.fr.request(Open::App("chat".into(), format!("account:{}", r.id)));
+                Ok(format!("Opening a chat with {}.", card_name(&self.rows, &r)))
+            }
+            "agents_default_set" => {
+                let id = Args::parse(args_json)?.str("id").unwrap_or("").trim().to_string();
+                if !self.port.agents().iter().any(|r| r.id == id) {
+                    return Err("That account is not there. Say it as kind or kind@label.".into());
+                }
+                let said = self.port.set_default(Some(&id))?;
+                self.port.audit("agents.default", &id);
+                Ok(said)
+            }
+            // F-SDK-9958: one setting of one account (the account is optional, `default` when absent)
+            "agents_set" => {
+                let a = Args::parse(args_json)?;
+                let agent = a.str("agent").unwrap_or("").trim().to_string();
+                let acc = a.str("account").map(str::trim).filter(|x| !x.is_empty()).unwrap_or("default").to_string();
+                let rows = self.port.agents();
+                let row = rows.iter().find(|r| (r.id == agent || kind_of(&r.id) == agent || (agent == "copilot" && r.id.contains("copilot"))) && r.account == acc).ok_or_else(|| format!("No account {acc} of {agent} is known."))?;
+                let value = a.str("value").unwrap_or("").trim().to_string();
+                let on = || match value.as_str() {
+                    "on" | "true" | "yes" => Ok(true),
+                    "off" | "false" | "no" => Ok(false),
+                    _ => Err("Say the value as on or off.".to_string()),
+                };
+                let setting = a.str("setting").unwrap_or("");
+                let said = match setting {
+                    "model" => self.port.set_model(&row.id, &value, false)?,
+                    "auto" => self.port.set_auto(&row.id, on()?)?,
+                    "default" => self.port.set_default(if on()? { Some(&row.id) } else { None })?,
+                    "shown" => self.port.set_shown(&row.id, on()?)?,
+                    _ => return Err("Say the setting: model, auto, default or shown.".into()),
+                };
+                self.port.audit("agents.set", &format!("{} {setting} {value}", row.id));
+                Ok(said)
             }
             // F-SDK-9956: the install and sign-in progress in words (the one-time code is on the person's screen, never in chat)
             "agents_job_status" => {
@@ -990,14 +1141,18 @@ impl SettingsPanel for AgentsPanel {
     }
     fn tool_specs(&self) -> Vec<ToolSpec> {
         vec![
-            ToolSpec::new("agents_status", "List the coding agents: installed, version, signed in, model, mode, Auto and the default. Changes nothing.", r#"{"type":"object","properties":{}}"#, false),
-            ToolSpec::new("agents_set", "Change one agent: model, Auto, default for new chats, shown or hidden. The person is asked first.", r#"{"type":"object","properties":{"agent":{"type":"string"},"setting":{"type":"string"},"value":{"type":"string"}},"required":["agent","setting"]}"#, true),
-            ToolSpec::new("agents_login_status", "Say where the Claude Code and GitHub Copilot logins are kept: in the vault, in a plain file, or none. Changes nothing and shows no token.", r#"{"type":"object","properties":{}}"#, false),
+            ToolSpec::new("agents_status", "List the coding agents: installed, version, signed in, model, mode, Auto and the default. An optional account (default: every account) narrows it. Changes nothing.", r#"{"type":"object","properties":{"account":{"type":"string"}}}"#, false),
+            ToolSpec::new("agents_set", "Change one agent: model, Auto, default for new chats, shown or hidden. The person is asked first.", r#"{"type":"object","properties":{"agent":{"type":"string"},"account":{"type":"string"},"setting":{"type":"string"},"value":{"type":"string"}},"required":["agent","setting"]}"#, true),
+            ToolSpec::new("agents_login_status", "Say where the Claude Code and GitHub Copilot logins are kept: in the vault, in a plain file, or none. An optional account names another account of the agent. Changes nothing and shows no token.", r#"{"type":"object","properties":{"account":{"type":"string"}}}"#, false),
             ToolSpec::new("agents_job_status", "Say how an install or a sign-in of a coding agent is going (phase and percent). Changes nothing and never says the one-time code.", r#"{"type":"object","properties":{}}"#, false),
             ToolSpec::new("agents_job_stop", "Stop a running install or sign-in of a coding agent (agent: claude-code or github-copilot; what: install or sign-in). The person is asked first.", r#"{"type":"object","properties":{"agent":{"type":"string"},"what":{"type":"string"}},"required":["agent","what"]}"#, true),
             ToolSpec::new("agents_mirror_status", "Say which private GitHub repository (the mirror) the Copilot cloud agent works on, or that none is set. Changes nothing.", r#"{"type":"object","properties":{}}"#, false),
             ToolSpec::new("agents_mirror_set", "Set (or clear, with an empty value) the private mirror repository OWNER/NAME of the Copilot cloud agent. The person is asked first.", r#"{"type":"object","properties":{"repo":{"type":"string"}},"required":["repo"]}"#, true),
-            ToolSpec::new("agents_login_move", "Move the plain-file login of one agent (claude-code or copilot) into the person's vault and remove the plain file. The person is asked first; the vault must be unlocked.", r#"{"type":"object","properties":{"agent":{"type":"string"}},"required":["agent"]}"#, true),
+            ToolSpec::new("agents_login_move", "Move the plain-file login of one agent (claude-code or copilot) into the person's vault and remove the plain file. The person is asked first; the vault must be unlocked.", r#"{"type":"object","properties":{"agent":{"type":"string"},"account":{"type":"string"}},"required":["agent"]}"#, true),
+            ToolSpec::new("agents_account_add", "Add another account of an agent kind (kind: claude-code or copilot; label: lowercase letters, digits, - and _, up to 28). The sign-in comes next. The person is asked first.", r#"{"type":"object","properties":{"kind":{"type":"string"},"label":{"type":"string"}},"required":["kind","label"]}"#, true),
+            ToolSpec::new("agents_account_remove", "Remove an account (id as kind@label) and forget its login in the vault; the default account stays. The person is asked first.", r#"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}"#, true),
+            ToolSpec::new("agents_account_open", "Open the Chat with one agent account (id as kind or kind@label) chosen for the next message. The account must be installed and signed in. The person is asked first.", r#"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}"#, true),
+            ToolSpec::new("agents_default_set", "Choose the account new chats start with (id as kind or kind@label). The person is asked first.", r#"{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}"#, true),
         ]
     }
 

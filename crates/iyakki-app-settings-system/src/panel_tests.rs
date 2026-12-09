@@ -49,39 +49,97 @@ fn time_draws_the_rows_of_the_port_and_a_person_who_is_no_administrator_changes_
 }
 
 #[test]
-fn time_zone_is_chosen_by_name_or_part_of_it_and_a_wrong_name_keeps_the_form_with_a_reason() {
+fn choose_zone_opens_a_list_with_a_search_box_regions_offsets_and_a_check_on_the_current_zone() {
     let (m, mut h) = tm(true);
-    key(&mut h, 'z');
-    fill(&mut h, &[Some("nowhere")]);
-    assert!(h.app.p.modal_open() && say(&mut h, "No time zone has that name"));
-    // F-SDK-524: part of a name opens a search list of the zones that contain it (it used to be a sentence naming up to six)
-    fill_again(&mut h, &[Some("europe")]);
+    let l = h.record();
+    assert!(names(&l).iter().any(|n| n == "Choose zone"), "the row is Choose zone: {:?}", names(&l));
+    assert!(!has_text(&l, "Type a name or part of one"), "the text-only way is gone");
+    tap(&mut h, "Choose zone");
     assert!(h.app.p.modal_open());
-    assert_eq!(h.app.p.pick_rows(), vec!["Europe/Berlin", "Europe/London", "Europe/Paris"]);
-    let before = m.zone();
-    press(&mut h, UiKey::Esc);
-    assert!(!h.app.p.modal_open() && m.zone() == before, "turning the list down changes nothing");
-    key(&mut h, 'z');
-    fill(&mut h, &[Some("europe/paris")]);
-    assert!(!h.app.p.modal_open());
-    assert_eq!(m.zone(), "Europe/Paris");
-    assert!(audited(&m.audited(), "settings.time", "zone=Europe/Paris"));
-    assert!(say(&mut h, "Time zone: Europe/Paris (fixed)."));
-}
-
-/// F-SDK-524: choosing a row of the search list sets that zone, audited like a typed name.
-#[test]
-fn time_zone_search_list_sets_the_row_that_is_chosen() {
-    let (m, mut h) = tm(true);
-    key(&mut h, 'z');
-    fill(&mut h, &[Some("europe")]);
-    assert_eq!(h.app.p.pick_rows().len(), 3);
-    press(&mut h, UiKey::Down);
-    press(&mut h, UiKey::Down);
+    let rows = h.app.p.pick_rows();
+    // grouped by region: a heading before each region's zones
+    assert_eq!(rows.iter().filter(|r| r.starts_with('#')).cloned().collect::<Vec<_>>(), vec!["#Africa", "#America", "#Asia", "#Europe", "#UTC"]);
+    let at = |id: &str| rows.iter().position(|r| r == id).unwrap();
+    assert!(at("#Europe") < at("Europe/Berlin") && at("Europe/Berlin") < at("#UTC"));
+    let l = h.record();
+    assert!(has_text(&l, "UTC+01:00") && has_text(&l, "UTC+09:00"), "each zone shows its offset now");
+    assert!(has_text(&l, "\u{2713}"), "the current zone has a check mark");
+    // typing is the search box
+    h.event(&UiEvent::Text("tok".into()));
+    assert_eq!(h.app.p.pick_rows(), vec!["Asia/Tokyo"], "a search hides the headings and what does not fit");
     press(&mut h, UiKey::Enter);
     assert!(!h.app.p.modal_open());
-    assert!(m.zone().starts_with("Europe/"), "a row was chosen: {}", m.zone());
-    assert!(audited(&m.audited(), "settings.time", &format!("zone={}", m.zone())));
+    assert_eq!(m.zone(), "Asia/Tokyo");
+    assert!(audited(&m.audited(), "settings.time", "zone=Asia/Tokyo"), "the same audited call as before");
+    assert!(say(&mut h, "Time zone: Asia/Tokyo (fixed)."));
+}
+
+#[test]
+fn a_heading_of_the_zone_list_changes_nothing_and_cancel_keeps_the_zone() {
+    let (m, mut h) = tm(true);
+    tap(&mut h, "Choose zone");
+    // the list opens on the current zone; the row above it is its region's heading: choosing that keeps the list open
+    press(&mut h, UiKey::Up);
+    press(&mut h, UiKey::Enter);
+    assert!(h.app.p.modal_open() && m.zone() == "Europe/Berlin");
+    press(&mut h, UiKey::Esc);
+    assert!(!h.app.p.modal_open() && m.zone() == "Europe/Berlin");
+}
+
+#[test]
+fn the_zone_key_for_a_person_who_is_no_administrator_says_no_and_opens_no_list() {
+    let (m, mut h) = tm(false);
+    key(&mut h, 'z');
+    assert!(!h.app.p.modal_open() && m.audited().iter().any(|(a, _)| a == "settings.denied"));
+}
+
+#[test]
+fn detect_now_shows_a_busy_row_at_once_then_one_short_result_line_with_the_zone_and_the_source() {
+    let (m, mut h) = tm(true);
+    key(&mut h, 'a');
+    assert_eq!(m.detects(), 1, "switching it on looks the zone up");
+    assert!(audited(&m.audited(), "settings.time", "zone=auto") && audited(&m.audited(), "settings.time.detect", ""));
+    let l = h.record();
+    assert!(has_text(&l, "Looking up"), "busy row text at once: {:?}", names(&l));
+    assert!(action_of(&l, "Detect now").is_none(), "the button waits while the lookup runs");
+    key(&mut h, 'd');
+    assert_eq!(m.detects(), 1, "no second lookup while one runs");
+    m.finish_detect(Ok(("Europe/Paris".into(), "ipinfo.io".into())));
+    h.event(&UiEvent::Tick);
+    let l = h.record();
+    assert!(has_text(&l, "Time zone set to Europe/Paris (from ipinfo.io)"), "{:?}", l.texts());
+    assert!(!has_text(&l, "Looking up") && action_of(&l, "Detect now").is_some(), "the button is back");
+}
+
+#[test]
+fn detect_now_that_fails_ends_in_one_short_line_that_tells_the_person_to_pick_a_zone() {
+    let (m, mut h) = tm(true);
+    key(&mut h, 'a');
+    m.finish_detect(Err("Could not detect: the lookup services are busy. Pick your zone from the list.".into()));
+    h.event(&UiEvent::Tick);
+    let l = h.record();
+    assert!(has_text(&l, "Could not detect: the lookup services are busy. Pick your zone from the list."));
+    assert!(!has_text(&l, "Connection reset") && !has_text(&l, "HTTP 429"), "no long error text");
+    // the next press runs a new lookup and shows the busy state again, the old line is replaced
+    key(&mut h, 'd');
+    assert_eq!(m.detects(), 2);
+    assert!(say(&mut h, "Looking up") && !say(&mut h, "the lookup services are busy"));
+}
+
+#[test]
+fn the_chat_tool_timezone_detect_asks_looks_up_and_is_refused_for_a_person_who_is_no_administrator() {
+    let (m, mut h) = tm(true);
+    let spec = h.app.p.tool_specs().into_iter().find(|t| t.name == "timezone_detect").expect("the tool is offered");
+    assert!(spec.ask, "it asks first");
+    let said = h.app.p.run_tool("timezone_detect", "{}").unwrap();
+    assert!(said.contains("Looking up"), "{said}");
+    assert_eq!(m.detects(), 1);
+    assert!(audited(&m.audited(), "settings.time.detect", ""));
+    assert!(h.app.p.run_tool("timezone_detect", "{}").unwrap().contains("already running"));
+    assert_eq!(m.detects(), 1);
+    let (m2, mut h2) = tm(false);
+    assert!(h2.app.p.run_tool("timezone_detect", "{}").unwrap_err().contains("administrators"));
+    assert_eq!(m2.detects(), 0);
 }
 
 #[test]
@@ -92,10 +150,13 @@ fn time_automatic_zone_detects_now_only_when_it_is_on_and_each_step_is_audited()
     assert_eq!(m.detects(), 0);
     key(&mut h, 'a');
     assert_eq!(m.detects(), 1, "switching it on looks the zone up");
-    assert!(audited(&m.audited(), "settings.time", "zone=auto") && audited(&m.audited(), "settings.time.detect", ""));
-    assert!(say(&mut h, "Time zone detected: Europe/Paris"));
+    m.finish_detect(Ok(("Europe/Paris".into(), "ipapi.co".into())));
+    h.event(&UiEvent::Tick);
+    assert!(say(&mut h, "Time zone set to Europe/Paris (from ipapi.co)"));
     key(&mut h, 'd');
     assert_eq!(m.detects(), 2);
+    m.finish_detect(Ok(("Europe/Paris".into(), "ipapi.co".into())));
+    h.event(&UiEvent::Tick);
     key(&mut h, 'a');
     assert!(audited(&m.audited(), "settings.time", "zone=fixed") && say(&mut h, "The time zone stays as it is now"));
     key(&mut h, 'u');

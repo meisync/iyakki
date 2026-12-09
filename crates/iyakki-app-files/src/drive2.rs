@@ -38,7 +38,7 @@ impl FilesApp {
         self.download.as_ref().map(Download::progress)
     }
 
-    fn place_label(&self, id: &str) -> String {
+    pub(super) fn place_label(&self, id: &str) -> String {
         self.places.list().into_iter().find(|p| p.id == id).map_or_else(|| id.to_string(), |p| p.name)
     }
 
@@ -186,19 +186,32 @@ impl FilesApp {
 
     /// What a download of `path` of `place` would be: its size and how many bytes the sink already holds. Refuses in words.
     fn plan_download(&mut self, place: &str, path: &str) -> Result<(u64, u64), String> {
-        if self.sink.is_none() {
+        let fetch = self.places.fetches(place);
+        if self.sink.is_none() && !fetch {
             return Err("This window has no place to save big files, so nothing can be downloaded.".into());
         }
         if place == transfer::OWN {
             return Err("The files of My files are copied with Copy, not downloaded.".into());
         }
-        if self.download.is_some() {
+        if self.download.is_some() || self.fetch.is_some() {
             return Err("A download is already running: wait for it to end.".into());
         }
         let name = path.rsplit('/').next().unwrap_or(path).to_string();
-        let entry = self.places.open(place, &parent(path)).map_err(|e| e.sentence())?.entries.into_iter().find(|e| e.name == name).ok_or_else(|| "That is not there.".to_string())?;
+        let entries = if fetch {
+            // a far place is not asked again only to read a size: the folder on screen is the listing the person saw
+            if self.listed.0 != place || self.listed.1 != parent(path) {
+                return Err("Open that folder of the server in Files first, then ask again: the size shown on the card is the one the server listed.".into());
+            }
+            self.listed.2.iter().map(|(n, d, z)| iyakki_ui_sdk::files::EntryInfo { name: n.clone(), is_dir: *d, size: *z }).collect()
+        } else {
+            self.places.open(place, &parent(path)).map_err(|e| e.sentence())?.entries
+        };
+        let entry = entries.into_iter().find(|e| e.name == name).ok_or_else(|| "That is not there.".to_string())?;
         if entry.is_dir {
             return Err(format!("{name} is a folder: pick a file to download."));
+        }
+        if fetch {
+            return Ok((entry.size, 0));
         }
         let held = self.sink.as_mut().map(|s| s.held(&name)).transpose()?.unwrap_or(0);
         if held > entry.size {
@@ -214,6 +227,13 @@ impl FilesApp {
             return self.say("Answer the question that is waiting first.", false);
         }
         match self.plan_download(&place, &path) {
+            Ok((size, _)) if self.places.fetches(&place) => match self.places.ready(&place).map_err(|e| e.sentence()).and_then(|c| c.fetch_card(&path, size).map_err(|e| e.sentence())) {
+                Ok(text) => {
+                    self.pending = Some(Pending::Download { place, path, size, held: 0, text });
+                    self.note = None;
+                }
+                Err(e) => self.say(e, false),
+            },
             Ok((size, held)) => {
                 let name = path.rsplit('/').next().unwrap_or(&path).to_string();
                 let label = self.sink.as_ref().map(|s| s.label()).unwrap_or_default();
@@ -230,25 +250,54 @@ impl FilesApp {
         if !yes {
             return self.say("Nothing was downloaded: you said no.", true);
         }
-        self.start_download(place, path, size, held);
+        if let Err(e) = self.start_download(place, path, size, held) {
+            self.say(e, false);
+        }
     }
 
-    fn start_download(&mut self, place: &str, path: &str, size: u64, held: u64) {
+    fn start_download(&mut self, place: &str, path: &str, size: u64, held: u64) -> Result<(), String> {
+        if self.places.fetches(place) {
+            return self.start_fetch(place, path, size);
+        }
+        // F-SDK-9950e: the person's yes goes to the sink before the first piece (the host's own card, audit and refusal live behind it)
+        let name = path.rsplit('/').next().unwrap_or(path).to_string();
+        if let Some(Err(e)) = self.sink.as_mut().map(|s| s.allow(&name, size)) {
+            return Err(e);
+        }
         let d = Download::new(place, path, size, held);
         self.say(format!("Downloading {}: {} of {}.", d.name, mb(held), mb(size)), true);
         self.download = Some(d);
+        Ok(())
+    }
+
+    /// F-SDK-5903a: the person's yes (the card or the tool's approval) queues the file in the core's transfer queue; the end is read on the beats.
+    fn start_fetch(&mut self, place: &str, path: &str, size: u64) -> Result<(), String> {
+        let name = path.rsplit('/').next().unwrap_or(path).to_string();
+        let id = self.places.ready(place).map_err(|e| e.sentence())?.fetch_start(path).map_err(|e| e.sentence())?;
+        self.say(format!("Downloading {name}: {} is in the core's transfer queue.", mb(size)), true);
+        self.fetch = Some(FetchRun { place: place.to_string(), id, name, done: 0, total: size });
+        Ok(())
     }
 
     /// The chat tool: the tool's own approval is the person's yes; the job then runs a piece per tick of the window.
     pub(super) fn tool_download(&mut self, place: &str, path: &str) -> Result<String, String> {
         let (size, held) = self.plan_download(place, path)?;
+        if self.places.fetches(place) {
+            self.places.ready(place).map_err(|e| e.sentence())?.fetch_card(path, size).map_err(|e| e.sentence())?;
+            self.start_fetch(place, path, size)?;
+            let name = path.rsplit('/').next().unwrap_or(path);
+            return Ok(format!("Downloading {name} ({}) from {} through the core's transfer queue: it runs in the Files window. Ask files_download_status for how far it is.", mb(size), self.place_label(place)));
+        }
         let label = self.sink.as_ref().map(|s| s.label()).unwrap_or_default();
-        self.start_download(place, path, size, held);
+        self.start_download(place, path, size, held)?;
         let name = path.rsplit('/').next().unwrap_or(path);
         Ok(format!("Downloading {name} ({}) to {label}: it runs in the Files window, a piece at a time. Ask files_download_status for how far it is.", mb(size)))
     }
 
     pub(super) fn download_status(&self) -> String {
+        if let Some(f) = &self.fetch {
+            return format!("Downloading {}: {} of {} (the core's transfer queue).", f.name, mb(f.done), mb(f.total));
+        }
         match &self.download {
             Some(d) => {
                 let (done, all) = d.progress();
@@ -260,6 +309,12 @@ impl FilesApp {
 
     /// A tick: one range of the running download.
     pub(super) fn step_download(&mut self) {
+        if self.send.is_some() {
+            return self.step_send();
+        }
+        if self.fetch.is_some() {
+            return self.step_fetch();
+        }
         let Some(mut d) = self.download.take() else { return };
         let Some(sink) = self.sink.as_mut() else { return };
         match d.step(&mut self.places, sink.as_mut()) {
@@ -268,6 +323,37 @@ impl FilesApp {
                 self.say(format!("Downloaded {}. {w}", d.name), true);
             }
             Err(e) => self.say(format!("{e} What arrived is kept: press Download again to continue."), false),
+        }
+    }
+}
+
+/// A file the core's transfer queue is bringing from a server place (F-SDK-5903a).
+pub(super) struct FetchRun {
+    place: String,
+    id: u64,
+    name: String,
+    pub(super) done: u64,
+    pub(super) total: u64,
+}
+
+impl FilesApp {
+    /// A tick: ask the queue how far the fetch is; the end is said once, in the core's words when it failed.
+    fn step_fetch(&mut self) {
+        let Some(mut f) = self.fetch.take() else { return };
+        let state = self.places.ready(&f.place).ok().and_then(|c| c.fetch_state(f.id));
+        let Some(st) = state else {
+            return self.say(format!("The core's queue lost {}: press Download to ask again.", f.name), false);
+        };
+        match st.end {
+            None => {
+                f.done = st.done;
+                if st.total > 0 {
+                    f.total = st.total;
+                }
+                self.fetch = Some(f);
+            }
+            Some(Ok(w)) => self.say(format!("Downloaded {}. {w}", f.name), true),
+            Some(Err(e)) => self.say(format!("{} did not arrive: {e}", f.name), false),
         }
     }
 }

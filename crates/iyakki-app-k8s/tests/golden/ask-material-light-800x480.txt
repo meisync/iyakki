@@ -43,6 +43,7 @@ rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 300000 button Behind%20the%20dialog
 shadow 205 110.75 390 258.5 16 6 0000005a
 rrect 205 110.75 390 258.5 28 ece6f0ff
+outline 205 110.75 390 258.5 16 0.5 cac4d0ff
 text 217 122.75 20 1d1b20ff bold Delete%20deployment%20web
 clip 217 155.75 366 168.5
 text 217 155.75 13 49454fff regular On%20cluster%20%22dev%22%20%28local%29

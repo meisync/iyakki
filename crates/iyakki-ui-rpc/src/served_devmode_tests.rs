@@ -38,3 +38,15 @@ fn a_call_the_object_does_not_have_is_refused_by_name() {
     assert_eq!(obj.serve(&reg, "pair_with_anything", json!([])), Err("DevModeFacet has no call pair_with_anything".to_string()));
     assert_eq!(obj.serve(&reg, "is_on", json!([])), Ok(json!(false)), "the defaults of the trait are the quiet answers");
 }
+
+#[test]
+fn the_sender_of_an_input_crosses_as_plain_text_and_a_missing_or_odd_one_reads_empty() {
+    let mut w = input_to_wire(&InputEv::Key("Enter".into()));
+    assert_eq!(sender_of_wire(&w), "", "an old core sends no name: the person's own press behaviour (nothing answered)");
+    w["from"] = json!("laptop");
+    assert_eq!(sender_of_wire(&w), "laptop");
+    for odd in [json!(5), json!(null), json!(["a"]), json!("a\nb"), json!("x".repeat(300))] {
+        w["from"] = odd;
+        assert_eq!(sender_of_wire(&w), "", "{w}");
+    }
+}

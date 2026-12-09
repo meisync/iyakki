@@ -29,13 +29,20 @@ impl Shell {
             Screen::App(a, _) => (a.title().to_string(), a.page()),
         };
         let r = |x: &R| Rect { x: x.x, y: x.y, w: x.w, h: x.h };
+        let mut fields: Vec<RawField> = self.fields.iter().map(|f| RawField { rect: r(&f.rect), focused: f.focused, secret: f.secret }).collect();
+        // An SDK app draws its own fields and only says `wants_keyboard`: report that as the focus (KI-5600), without a position.
+        if let Screen::App(a, _) = &self.screen {
+            if a.wants_keyboard() && !fields.iter().any(|f| f.focused) {
+                fields.push(RawField { rect: Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, focused: true, secret: false });
+            }
+        }
         let raw = Raw {
             app,
             page,
             size: (g.pm_mut().width(), g.pm_mut().height()),
             texts,
             hits: self.hits.iter().map(|h| (h.label.clone(), r(&h.rect))).collect(),
-            fields: self.fields.iter().map(|f| RawField { rect: r(&f.rect), focused: f.focused, secret: f.secret }).collect(),
+            fields,
         };
         state::publish(self.env.data_dir(), &raw);
     }

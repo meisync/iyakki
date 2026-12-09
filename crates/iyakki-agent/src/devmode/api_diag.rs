@@ -92,7 +92,7 @@ fn click_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
         }
     };
     match snap.target(label) {
-        Ok((x, y, name)) => match input::push(cx.dm.data_dir(), &[InputEv::Tap(x, y)]) {
+        Ok((x, y, name)) => match input::push_from(cx.dm.data_dir(), &cx.key.name, &[InputEv::Tap(x, y)]) {
             Ok(_) => {
                 cx.did(action, &format!("click {:?} at {x},{y} in {}", name.chars().take(60).collect::<String>(), snap.app));
                 Out::json(200, &json!({ "clicked": name, "x": x, "y": y, "app": snap.app }))
@@ -128,7 +128,7 @@ pub fn inbox_report(items: &[crate::inbox::Notification], bodies: bool) -> Value
         .iter()
         .take(MAX_INBOX)
         .map(|n| {
-            let mut o = json!({ "id": n.id, "time": n.time, "kind": n.kind.name(), "source": n.source.chars().take(40).collect::<String>(), "read": n.read, "flagged": n.flagged, "title": clip(&n.title, MAX_TITLE) });
+            let mut o = json!({ "id": n.id, "time": n.time, "kind": n.kind.name(), "source": n.source.chars().take(40).collect::<String>(), "read": n.read, "flagged": n.flagged, "needs_person": !n.read && n.needs_attention(), "title": clip(&n.title, MAX_TITLE) });
             if bodies {
                 o["body"] = json!(clip(&n.body, MAX_BODY));
             }
@@ -137,6 +137,8 @@ pub fn inbox_report(items: &[crate::inbox::Notification], bodies: bool) -> Value
         .collect();
     json!({
         "total": items.len(), "unread": items.iter().filter(|n| !n.read).count(),
+        // the same rule as the bell's number (Notification::needs_attention), so a reader never re-derives it from kinds and sources
+        "needs_person": items.iter().filter(|n| !n.read && n.needs_attention()).count(),
         "by_kind": by_kind.iter().map(|(k, n)| json!({ "kind": k, "count": n })).collect::<Vec<_>>(),
         "by_source": by_source.iter().map(|(k, n)| json!({ "source": k, "count": n })).collect::<Vec<_>>(),
         "items": list, "bodies": bodies, "shown": items.len().min(MAX_INBOX),
@@ -152,7 +154,9 @@ fn inbox_route(cx: &Ctx, action: &str, bodies: bool) -> Out {
     }
     let Some(svc) = cx.svc else { return Out::err(503, "the inbox is not available here") };
     let items = svc.inbox.list(&cx.key.account);
-    let v = inbox_report(&items, bodies);
+    let mut v = inbox_report(&items, bodies);
+    // the bell's own count (snoozed notes and muted sources left out), not a re-count from the list
+    v["needs_person"] = json!(svc.inbox.counts(&cx.key.account, crate::clock::now_unix()).attention);
     cx.log(action, &format!("{} notifications{}", items.len(), if bodies { ", with bodies" } else { "" }), true);
     Out::json(200, &v)
 }

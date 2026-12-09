@@ -682,6 +682,10 @@ fn act_to(a: p::FleetAct) -> iyakki_shared::fleetview::FleetAct {
         p::FleetAct::Relay(a) => F::Relay(a),
         p::FleetAct::Integrate(a, b) => F::Integrate(a, b),
         p::FleetAct::Finalize(a) => F::Finalize(a),
+        p::FleetAct::Schedule(a, b, c) => F::Schedule(a, b, c),
+        p::FleetAct::WorkCard(a, b) => F::WorkCard(a, b),
+        p::FleetAct::Command(a, b) => F::Command(a, b),
+        p::FleetAct::ShellLines(a) => F::ShellLines(a),
     }
 }
 
@@ -696,6 +700,15 @@ impl p::FleetPort for RealFleet {
             accept_label: self.env.net.fleet_accept_label(word),
             tls: st.tls,
             relay: st.relay,
+            quiet: st.quiet,
+            work: p::WorkPanel {
+                items: st.work.items.into_iter().map(|i| p::WorkLine { id: i.id, title: i.title, kind: i.kind, state: i.state, words: i.words }).collect(),
+                hosts: st.work.hosts.into_iter().map(|h| p::HostLine { name: h.name, state: h.state, words: h.words }).collect(),
+                cards: st.work.cards.into_iter().map(|c| p::WorkCardLine { id: c.id, summary: c.summary }).collect(),
+                commands: st.work.commands.into_iter().map(|c| p::CommandLine { name: c.name, on: c.on }).collect(),
+                shell_lines: st.work.shell_lines,
+                advice: st.work.advice.into_iter().map(|a| p::AdviceLine { work: a.work, text: a.text }).collect(),
+            },
             offers: st.offers.into_iter().map(|o| JoinOffer { code: o.code, short: o.short, expires_in: o.expires_in }).collect(),
             fleets: st
                 .fleets
@@ -710,6 +723,8 @@ impl p::FleetPort for RealFleet {
             pending: st.pending.into_iter().map(|x| Pending { ticket: x.ticket, addr: x.addr, offer: x.offer, state: x.state }).collect(),
             inbox: st.inbox.into_iter().map(|i| Inbox { id: i.id, fleet: i.fleet, from_name: i.from_name, title: i.body.title, state: i.state }).collect(),
             outbox: st.outbox.into_iter().map(|o| Outbox { id: o.id, fleet: o.fleet, to_name: o.to_name, title: o.title, state: o.state }).collect(),
+            // KI-5997: who asks to see this computer's screen, from the same core read as the Machines screen (a core that cannot say shows none)
+            screen_asks: self.env.svc.machines_data(self.env.os.clone(), self.env.os.fleet(), self.audit_fn()).map(|d| d.requests.into_iter().map(|r| p::ScreenAsk { id: r.id, name: r.name, fingerprint: r.fingerprint }).collect()).unwrap_or_default(),
         })
     }
     fn accept_label(&self, mode: &str) -> String {
@@ -718,6 +733,22 @@ impl p::FleetPort for RealFleet {
     fn act(&self, a: p::FleetAct) -> Result<String, String> {
         self.env.need_admin()?;
         self.env.net.fleet_act(act_to(a))
+    }
+    /// The role "display host" of this computer, read from the core (the same read the Machines screen makes).
+    fn sharing(&self) -> Option<bool> {
+        self.env.svc.machines_data(self.env.os.clone(), self.env.os.fleet(), self.audit_fn()).ok().map(|d| d.host_on)
+    }
+    /// The very call of the chat tool `machine_host` and the Machines screen (`machines_act`): the core asks with its hard card, every time.
+    fn share_screen(&self, on: bool) -> Result<String, String> {
+        self.env.need_admin()?;
+        self.env.svc.machines_act(self.env.os.clone(), self.env.os.fleet(), self.audit_fn(), iyakki_shared::fleetdisplay::MachineAct::HostOn(on))
+    }
+}
+
+impl RealFleet {
+    fn audit_fn(&self) -> Arc<dyn Fn(&str, &str) + Send + Sync> {
+        let (audit, user) = (self.env.audit_log.clone(), self.env.user.clone());
+        Arc::new(move |a, d| audit.record(&user, a, d))
     }
 }
 
@@ -951,7 +982,7 @@ fn found_instances(list: Vec<iyakki_shared::platform_types::FoundService>, have:
 /// The live state of each instance is asked of the core on a worker and kept; the thread that draws never waits for a cluster. Start and stop themselves
 /// run on the calling thread: they are one short call of the core. To remove: this port, `platform_port`, its line in `real_registry` and `tests_platform.rs`.
 pub(crate) fn platform_port(env: &Env) -> Box<dyn p::PlatformPort> {
-    Box::new(RealPlatform { env: env.clone(), api: None, states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default() })
+    Box::new(RealPlatform { env: env.clone(), api: None, states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default(), job: Worker::default(), progress: Arc::default() })
 }
 
 pub(crate) struct RealPlatform {
@@ -964,7 +995,14 @@ pub(crate) struct RealPlatform {
     /// What the clusters run by name (KI-4026): read on a worker, at most every few seconds, because a kubectl call is never made on the thread that draws.
     seen: Arc<Mutex<(Option<std::time::Instant>, Vec<iyakki_shared::platform_types::FoundService>)>>,
     found_probe: Worker<()>,
+    /// The deploy or the connect that runs now (one at a time): its end is read once with `take_finished`.
+    job: Worker<Result<p::PlatformFinished, String>>,
+    /// What the core said while the deploy ran (the worker writes, the page reads once each line).
+    progress: Arc<Mutex<Vec<String>>>,
 }
+
+/// How many progress lines of one deploy are kept for the page to read.
+const PROGRESS_KEPT: usize = 200;
 
 /// How long a reading of what the clusters run is kept before the next one starts.
 const FOUND_KEEP: std::time::Duration = std::time::Duration::from_secs(10);
@@ -974,7 +1012,7 @@ area_port!(RealPlatform);
 impl RealPlatform {
     /// A port over this core (tests).
     pub(crate) fn with(env: &Env, api: Arc<dyn iyakki_agent_api::PlatformApi>) -> RealPlatform {
-        RealPlatform { env: env.clone(), api: Some(api), states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default() }
+        RealPlatform { env: env.clone(), api: Some(api), states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default(), job: Worker::default(), progress: Arc::default() }
     }
 
     /// Start a new reading of what the clusters run when the last one is old and none is running.
@@ -1075,9 +1113,200 @@ impl p::PlatformPort for RealPlatform {
             None => format!("Backed up {name}: {} in the cluster.", done.remote),
         })
     }
+
+    fn upgrade_preview(&self, name: &str) -> Result<String, String> {
+        self.env.need_admin()?;
+        let (api, plan) = self.upgrade_plan(name)?;
+        Ok(api.preview_upgrade(&plan))
+    }
+
+    fn upgrade(&self, name: &str) -> Result<String, String> {
+        self.env.need_admin()?;
+        let (api, plan) = self.upgrade_plan(name)?;
+        api.upgrade(&plan, true, &mut |_| {})?;
+        self.states.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(name);
+        Ok(format!("Upgraded {name} from {} to {}.", plan.from, plan.to))
+    }
+
+    fn remove_preview(&self, name: &str, delete_data: bool) -> Result<String, String> {
+        self.env.need_admin()?;
+        let (api, inst) = self.backup_target(name).map_err(|e| e.replace("does not back it up", "does not remove it"))?;
+        Ok(api.preview_remove(&api.plan_remove(&inst, delete_data)))
+    }
+
+    fn clusters(&self) -> Result<Vec<p::PlatformCluster>, String> {
+        self.env.need_admin()?;
+        let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        Ok(api.list_profiles().into_iter().map(|l| p::PlatformCluster { id: l.id, name: l.profile.name, refusal: l.refusal }).collect())
+    }
+
+    fn workspace_names(&self) -> Result<Vec<String>, String> {
+        self.env.need_admin()?;
+        let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        Ok(WsRegistry::load(&api.dir(), &api.user()).ordered().into_iter().map(|w| w.name).collect())
+    }
+
+    fn connect_workspace_preview(&self, instance: &str, workspace: &str, repo: &str) -> Result<String, String> {
+        let (api, plan) = self.connect_plan(instance, workspace, repo)?;
+        Ok(api.preview_connect(&plan))
+    }
+
+    fn connect_workspace(&self, instance: &str, workspace: &str, repo: &str) -> Result<String, String> {
+        let (api, plan) = self.connect_plan(instance, workspace, repo)?;
+        let done = api.connect(&plan, true)?;
+        Ok(format!("The workspace {workspace} is connected to {instance}: its repository is at {}.", done.repo_url))
+    }
+
+    fn deploy_preview(&self, service: &str, cluster: &str) -> Result<String, String> {
+        self.deploy_preview_with(service, cluster, &[])
+    }
+
+    fn deploy(&self, service: &str, cluster: &str) -> Result<String, String> {
+        self.deploy_with(service, cluster, &[])
+    }
+
+    fn deploy_options(&self, service: &str) -> Result<Vec<p::PlatformOption>, String> {
+        use iyakki_shared::platform_types::OptKind;
+        self.env.need_admin()?;
+        let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        let defs = api.common_options(service);
+        if defs.is_empty() {
+            return Err(format!("{service} has no options to choose: the core did not name any."));
+        }
+        Ok(defs
+            .into_iter()
+            .map(|d| p::PlatformOption {
+                kind: match d.kind {
+                    OptKind::Choice(c) => p::PlatformOptionKind::Choice(c),
+                    OptKind::Bool => p::PlatformOptionKind::Bool,
+                    OptKind::Size => p::PlatformOptionKind::Size,
+                    OptKind::Port => p::PlatformOptionKind::Port,
+                    _ => p::PlatformOptionKind::Text,
+                },
+                key: d.key,
+                label: d.label,
+                help: d.help,
+                default: d.default,
+            })
+            .collect())
+    }
+
+    fn deploy_preview_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
+        let (api, plan) = self.deploy_plan(service, cluster, options)?;
+        Ok(api.preview(&plan))
+    }
+
+    fn deploy_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
+        let (api, plan) = self.deploy_plan(service, cluster, options)?;
+        let (what, on) = (plan.title.clone(), plan.cluster.name.clone());
+        let (svc, detail) = (service.to_string(), format!("{service} on {on}"));
+        let words = format!("Deploying {what} on {on}");
+        let (lines, mut kept) = (self.progress.clone(), self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+        kept.clear();
+        drop(kept);
+        self.job.start(&words, move || {
+            // the card the panel showed is the approval; what the core says it is doing goes to the page's progress view
+            let mut say = |l: &str| {
+                let mut v = lines.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if v.len() < PROGRESS_KEPT {
+                    v.push(l.to_string());
+                }
+            };
+            api.apply(&plan, true, &mut say).map(|a| p::PlatformFinished { action: "platform.deploy".into(), words: if a.ready { format!("Deployed {svc} on {on}; it is ready.") } else { format!("Deployed {svc} on {on}; it is not ready yet: read again in a minute.") }, detail }).map_err(|e| format!("Deploying {svc} on {on} failed: {e}"))
+        }).map_err(|e| e.to_string())?;
+        Ok(format!("{words}: it takes a few minutes and the page says when it is done."))
+    }
+
+    fn take_progress(&self) -> Vec<String> {
+        std::mem::take(&mut *self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    }
+
+    fn connect_existing(&self, address: &str, token: &str, cluster: Option<&str>, namespace: &str) -> Result<String, String> {
+        self.env.need_admin()?;
+        if token.trim().is_empty() {
+            return Err("Type the access token the service made for you.".into());
+        }
+        let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        let cref = match cluster {
+            Some(id) => Some(iyakki_shared::platform_types::ClusterRef::of(&api.profile_by_id(id)?)),
+            None => None,
+        };
+        let (addr, tok, ns) = (address.to_string(), token.to_string(), namespace.trim().to_string());
+        self.job.start(&format!("Connecting {address}"), move || {
+            let r = api.connect_existing(&addr, &tok, cref.as_ref(), &ns, true);
+            drop(tok);
+            r.map(|_| p::PlatformFinished { action: "platform.connect".into(), words: format!("Connected {addr}. IYAKKI installed nothing and removes nothing of it."), detail: addr.clone() })
+        }).map_err(|e| e.to_string())?;
+        Ok(format!("Connecting {address}: checking the address and the token."))
+    }
+
+    fn take_finished(&self) -> Option<Result<p::PlatformFinished, String>> {
+        self.job.take().map(|r| r.and_then(|x| x))
+    }
+
+    fn remove(&self, name: &str, delete_data: bool) -> Result<String, String> {
+        self.env.need_admin()?;
+        let (api, inst) = self.backup_target(name).map_err(|e| e.replace("does not back it up", "does not remove it"))?;
+        // the old page asked the person to type the instance id; the card the panel showed is the approval now and the id is the confirmation the core wants
+        api.remove(&api.plan_remove(&inst, delete_data), name, true)?;
+        self.states.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(name);
+        Ok(if delete_data { format!("Removed {name}; its data was deleted.") } else { format!("Removed {name}; its data is kept.") })
+    }
 }
 
 impl RealPlatform {
+    /// The core's plan to deploy a service on a cluster of its list with the usual options, and the core; a refused cluster, a blocker and a cluster that
+    /// still needs its registry are the refusal in words.
+    fn deploy_plan(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<(Arc<dyn iyakki_agent_api::PlatformApi>, iyakki_shared::platform_types::Plan), String> {
+        self.env.need_admin()?;
+        let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        let listed = api.list_profiles();
+        let Some(l) = listed.iter().find(|l| l.id == cluster) else { return Err(format!("There is no cluster {cluster}.")) };
+        if let Some(r) = &l.refusal {
+            return Err(r.clone());
+        }
+        let mut given = iyakki_shared::platform_types::Options::default();
+        for (k, v) in options {
+            given.set(k, v);
+        }
+        if !options.is_empty() {
+            api.validate_options(service, &given)?;
+        }
+        let plan = api.plan(service, &l.profile, &given)?;
+        if !plan.blockers.is_empty() {
+            return Err(plan.blockers.join(" "));
+        }
+        if plan.needs_registry {
+            return Err(format!("{} needs the in-cluster registry on {} first: set it up under Clusters, or use the usual Platform services screen.", plan.title, l.profile.name));
+        }
+        Ok((api, plan))
+    }
+
+    /// The core's plan to bring an instance IYAKKI installed to the newest version, backup first; a blocker of the plan is the refusal.
+    fn upgrade_plan(&self, name: &str) -> Result<(Arc<dyn iyakki_agent_api::PlatformApi>, iyakki_shared::platform_types::UpgradePlan), String> {
+        let (api, inst) = self.backup_target(name).map_err(|e| e.replace("does not back it up", "does not upgrade it"))?;
+        let plan = api.plan_upgrade(&inst, None, true)?;
+        if !plan.blockers.is_empty() {
+            return Err(plan.blockers.join(" "));
+        }
+        Ok((api, plan))
+    }
+
+    /// The core's plan to connect one of the person's workspaces to a git service IYAKKI installed (the repository named after the workspace unless `repo` says
+    /// otherwise, private, over HTTPS); a service the person connected, an unknown workspace and a blocker of the plan are the refusal in words.
+    fn connect_plan(&self, instance: &str, workspace: &str, repo: &str) -> Result<(Arc<dyn iyakki_agent_api::PlatformApi>, iyakki_shared::platform_types::ConnectPlan), String> {
+        self.env.need_admin()?;
+        let (api, inst) = self.backup_target(instance).map_err(|e| e.replace("does not back it up", "has no repository of ours to connect to"))?;
+        let Some(w) = WsRegistry::load(&api.dir(), &api.user()).ordered().into_iter().find(|w| w.name == workspace) else { return Err(format!("You have no workspace named {workspace}.")) };
+        let ws = iyakki_shared::platform_types::WsInfo { name: w.name.clone(), root: w.root_path() };
+        let opts = iyakki_shared::platform_types::ConnectOpts { repo: repo.to_string(), ..Default::default() };
+        let plan = api.plan_connect(&inst, &ws, &opts)?;
+        if !plan.blockers.is_empty() {
+            return Err(plan.blockers.join(" "));
+        }
+        Ok((api, plan))
+    }
+
     /// The core and the record of an instance IYAKKI installed; a service the cluster runs without a record, or one the person connected, is not ours to back up.
     fn backup_target(&self, name: &str) -> Result<(Arc<dyn iyakki_agent_api::PlatformApi>, iyakki_shared::platform_types::Installed), String> {
         let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;

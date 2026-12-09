@@ -6,4 +6,4 @@ pub mod frame;
 pub mod wire;
 
 pub use broker::{global, Broker, OpenError, SendError, MIRROR_ACCOUNT, PER_MACHINE, PER_PERSON};
-pub use wire::{AppReply, AppReq, Cmd, FrameReady, MediaAsk, Op, RawInput, Report};
+pub use wire::{session_size, SESSION_MIN_H, SESSION_MIN_W, AppReply, AppReq, Cmd, FrameReady, MediaAsk, Op, RawInput, Report};

@@ -863,3 +863,14 @@ fn fake_port_the_running_install_job_is_read_from_the_port_on_every_refresh() {
     a.refresh(&port);
     assert!(a.job_running);
 }
+
+// F-SHELL-68 (test first): a Linux program that runs in a window is dropped by leaving (the tile stops the sandbox), so the Close card asks first.
+#[test]
+fn a_running_window_is_unsaved_work_for_the_close_card_and_an_unstarted_one_is_not() {
+    let mut r = rig("lw-unsaved", false, (320, 200));
+    let area = R::new(0.0, 0.0, 800.0, 480.0);
+    assert!(r.app.unsaved_work().is_none(), "nothing started: nothing to lose");
+    start_running(&mut r, area);
+    let u = r.app.unsaved_work().expect("a running program is work in progress");
+    assert!(u.what.to_lowercase().contains("linux program") && !u.can_save, "{}", u.what);
+}

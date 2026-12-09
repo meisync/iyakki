@@ -350,6 +350,7 @@ impl p::VoicePort for RealVoice {
         let speed = v.speed_pct as f32 / 100.0;
         let hv = HostVoice::current();
         let agent = self.env.voice.agent_arc();
+        let core = self.env.core.clone();
         let tts = self.env.voice.host_tts();
         let Some(engine) = self.reading_engine(tag) else {
             return Err(if tts.is_enabled() && tts.report().is_none() {
@@ -378,9 +379,11 @@ impl p::VoicePort for RealVoice {
                 }
                 other => {
                     let wav = svc.synthesize_with_opts(sample, &voice::SpeakOpts { voice: None, speed, lang: Some(tag.to_string()) })?;
-                    let mut pl = crate::players().play(&v.play_cmd, &wav)?;
-                    pl.wait(Duration::from_secs(20));
-                    Ok(format!("Synthesised a sentence with {} and played it.", other.label()))
+                    // the core's mixer plays it (the UI program has no speaker); a second press stops it
+                    match crate::soundtest::press(core.mixer(), "Voice test", &wav, Duration::from_secs(20))? {
+                        crate::soundtest::Pressed::Stopped => Ok("Stopped the test sentence.".to_string()),
+                        crate::soundtest::Pressed::Started => Ok(format!("Synthesised a sentence with {} and played it.", other.label())),
+                    }
                 }
             }
         })
@@ -405,6 +408,7 @@ impl p::VoicePort for RealVoice {
         let svc = self.env.voice.voice_ops();
         let v = svc.voice_settings();
         let agent = self.env.voice.agent();
+        let core = self.env.core.clone();
         let rec_cmd = {
             let mics = crate::hostdev::mics(crate::host());
             agent.voicedesk_record_cmd_for(&v.record_cmd, iyakki_shared::voicedesk::pick_mic(&mics, &v.mic))
@@ -425,9 +429,11 @@ impl p::VoicePort for RealVoice {
             }),
             p::VoiceTest::Speaker => self.job.start("playing a test tone", move || {
                 (|| {
-                    let mut pl = crate::players().play(&v.play_cmd, &voice::encode_wav(&voice::tone(660.0, 700), voice::SAMPLE_RATE))?;
-                    pl.wait(Duration::from_secs(8));
-                    Ok("Played a test tone through the speaker command.".to_string())
+                    let wav = voice::encode_wav(&voice::tone(660.0, 700), voice::SAMPLE_RATE);
+                    match crate::soundtest::press(core.mixer(), "Speaker test", &wav, Duration::from_secs_f32(crate::soundtest::MAX_TONE_SECS))? {
+                        crate::soundtest::Pressed::Stopped => Ok("Stopped the test tone.".to_string()),
+                        crate::soundtest::Pressed::Started => Ok("Played a test tone through the speaker.".to_string()),
+                    }
                 })()
             }),
             p::VoiceTest::Stt => self.job.start("say something", move || {

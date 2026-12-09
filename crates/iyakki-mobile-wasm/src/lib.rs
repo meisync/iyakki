@@ -124,6 +124,15 @@ pub unsafe extern "C" fn im_route_choose(ptr: *const u8, len: usize) -> usize {
     answer(calls::route_choose(text).into_bytes())
 }
 
+/// [`calls::vpn_use`].
+/// # Safety
+/// See [`bytes_at`].
+#[no_mangle]
+pub unsafe extern "C" fn im_vpn_use(ptr: *const u8, len: usize) -> usize {
+    let text = std::str::from_utf8(unsafe { bytes_at(ptr, len) }).unwrap_or("");
+    answer(calls::vpn_use(text).into_bytes())
+}
+
 /// [`calls::parts_split`].
 /// # Safety
 /// See [`bytes_at`].

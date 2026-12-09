@@ -46,8 +46,13 @@ pub const MOBILE_SCOPES_TOOL: &str = "mobile_scopes";
 pub const FILES_TOOL: &str = "mobile_files";
 pub const FILES_SET_TOOL: &str = "mobile_files_set";
 
+/// The phone's background watching, seen from the computer (F-MOB-124): the status is free (names and on/off); the mute asks every time. It never gives or
+/// takes a Mobile view scope: the phone opts in on its own side, and this is the computer's veto.
+pub const NOTIFY_TOOL: &str = "mobile_notifications";
+pub const NOTIFY_SET_TOOL: &str = "mobile_notifications_set";
+
 pub fn is_device_tool(n: &str) -> bool {
-    n == MOBILE_TOOL || n == MOBILE_SET_TOOL || n == MOBILE_SCOPES_TOOL || n == FILES_TOOL || n == FILES_SET_TOOL || n == SOUND_TOOL || n == CLIP_TOOL || n == CLIP_SEND_TOOL || n == CLIP_SET_TOOL || n == FIND_TOOL || n == LIST_TOOL || n == ROLE_TOOL || n == PERMISSION_TOOL || n == REVOKE_TOOL || n == SIGNOUT_TOOL || n == SOURCES_TOOL || n == LOOK_TOOL
+    n == NOTIFY_TOOL || n == NOTIFY_SET_TOOL || n == MOBILE_TOOL || n == MOBILE_SET_TOOL || n == MOBILE_SCOPES_TOOL || n == FILES_TOOL || n == FILES_SET_TOOL || n == SOUND_TOOL || n == CLIP_TOOL || n == CLIP_SEND_TOOL || n == CLIP_SET_TOOL || n == FIND_TOOL || n == LIST_TOOL || n == ROLE_TOOL || n == PERMISSION_TOOL || n == REVOKE_TOOL || n == SIGNOUT_TOOL || n == SOURCES_TOOL || n == LOOK_TOOL
 }
 
 /// One enrolled device as the tools show it.
@@ -138,6 +143,13 @@ pub trait Backend: Send + Sync {
     /// Make these scope words the Mobile view's scopes of a device (none: off).
     fn set_mobile_scopes(&self, _device_id: &str, _scopes: &[&str]) -> Result<(), String> {
         Err("the Mobile view is not available here".into())
+    }
+    /// Is background watching switched off for this device on this computer (a mute)? Default: no.
+    fn notify_muted(&self, _device_id: &str) -> bool {
+        false
+    }
+    fn set_notify_muted(&self, _device_id: &str, _muted: bool) -> Result<(), String> {
+        Err("the phone's notifications are not available here".into())
     }
     /// Put a text in the person's list so a client can take it; returns its number.
     fn clip_send(&self, _text: &str) -> Result<u32, String> {
@@ -284,6 +296,8 @@ impl Tools for DeviceTools {
         v.push(ToolDef { spec: ToolSpec { name: LOOK_TOOL.into(), description: "Take the newest picture of a client device's shared camera, or the last second of its shared microphone, and keep it as a file. The person approves a card first. Needs the source to be on offer (client_sources).".into(), schema: json!({"type": "object", "properties": {"source": {"type": "string", "description": "the source's name from client_sources"}}, "required": ["source"]}) }, risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: PERMISSION_TOOL.into(), description: "Switch one permission of one client device on or off. The person approves a card first. On only means the device may ask: the clipboard and the device's camera and microphone still ask on the machine at every use.".into(), schema: json!({"type": "object", "properties": {"device": {"type": "string", "description": "the number from client_devices, or the device's name"}, "permission": {"type": "string", "enum": perms}, "on": {"type": "boolean"}}, "required": ["device", "permission", "on"]}) }, risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: CLIP_TOOL.into(), description: "Show whether each client device (a phone) may use the clipboard list of this computer, and the computer's recent copied items by number, size and origin (never their text). Administrators only.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef { spec: ToolSpec { name: NOTIFY_TOOL.into(), description: "Show for each client device (a phone) whether it may be told when an agent waits for you (its background watching): it needs the Mobile view on, the phone switches watching on itself, and you may switch it off here. Only names and on/off are shown, never a title or a conversation. Administrators only.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef { spec: ToolSpec { name: NOTIFY_SET_TOOL.into(), description: "Switch off (on: false) or allow again (on: true) a phone's background watching on this computer. It does not give or take any Mobile view permission, and the phone still has to switch watching on itself. The person approves a card first.".into(), schema: json!({"type": "object", "properties": {"device": {"type": "string", "description": "the number from client_devices, or the device's name"}, "on": {"type": "boolean"}}, "required": ["device", "on"]}) }, risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: FILES_TOOL.into(), description: "Show whether the computer's file server is on and what each client device (a phone) may do with files: off, read (browse and download), or read and write (also save). File names are never shown. Administrators only.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: FILES_SET_TOOL.into(), description: "Set what one client device may do with files on this computer: level off, read (browse and download) or readwrite (also save files from the device). Off by default. It does not turn the file server on. Every file still asks on the computer's screen. The person approves a card first.".into(), schema: json!({"type": "object", "properties": {"device": {"type": "string", "description": "the number from client_devices, or the device's name"}, "level": {"type": "string", "enum": ["off", "read", "readwrite"]}}, "required": ["device", "level"]}) }, risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: CLIP_SEND_TOOL.into(), description: "Put a text in this computer's clipboard list so a connected phone can take it (the phone must have the clipboard switch on). The person approves a card first.".into(), schema: json!({"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}) }, risk: Risk::Ask, untrusted: false });
@@ -340,6 +354,31 @@ impl Tools for DeviceTools {
                 }
                 out.push_str("\nWhen a device turned on uses it for the first time, a card on this computer's screen asks the person; nothing is sent by itself.");
                 Ok(out)
+            }
+            NOTIFY_TOOL => {
+                if !self.backend.is_admin() {
+                    return Ok("Only an administrator sees what client devices may be told.".into());
+                }
+                let mut out = String::from("Phones and tell-me-when-an-agent-waits (experimental; a phone switches its own watching on, off by default):\n");
+                for (i, d) in self.backend.devices().iter().enumerate() {
+                    let state = if self.backend.mobile_scopes(&d.id).iter().all(|w| w != "work.read") { "the Mobile view is off, so it cannot be told".to_string() } else if self.backend.notify_muted(&d.id) { "watching is switched off on this computer".to_string() } else { "may be told when an agent waits (it must switch watching on itself)".to_string() };
+                    out.push_str(&format!("{}. {}: {state}\n", i + 1, d.name));
+                }
+                out.push_str("A notice names the workspace and the title only, never what an agent said.");
+                Ok(out)
+            }
+            NOTIFY_SET_TOOL => {
+                if !self.backend.is_admin() {
+                    return Err("Only an administrator may change what a client device can ask for.".into());
+                }
+                let d = self.find(args)?;
+                let on = args.get("on").and_then(Value::as_bool).ok_or_else(|| "say on: true or on: false".to_string())?;
+                if on && !self.backend.mobile_scopes(&d.id).iter().any(|w| w == "work.read") {
+                    return Ok(format!("The Mobile view is off for {}, so it cannot be told anything. Switch it on first (mobile_view). Nothing changed.", d.name));
+                }
+                self.backend.set_notify_muted(&d.id, !on)?;
+                self.backend.audit("settings.client_mobile_notify", &format!("{} {} {} (chat)", if on { "on" } else { "off" }, d.name, d.id));
+                Ok(if on { format!("{} may be told when an agent waits again (if it has watching switched on itself).", d.name) } else { format!("Watching is switched off for {}: it is told nothing from its next look, and the Mobile view works as before.", d.name) })
             }
             FILES_TOOL => {
                 if !self.backend.is_admin() {
@@ -516,6 +555,11 @@ impl Tools for DeviceTools {
                 Ok(d) => format!("Change what {} may do in the Mobile view", d.name),
                 Err(_) => "Change what a client device may do in the Mobile view".into(),
             },
+            NOTIFY_TOOL => "Show which phones may be told when an agent waits".into(),
+            NOTIFY_SET_TOOL => match self.find(args) {
+                Ok(d) => format!("Switch a phone's background watching {} for {}", if args.get("on").and_then(Value::as_bool).unwrap_or(false) { "on" } else { "off" }, d.name),
+                Err(_) => "Switch a phone's background watching".into(),
+            },
             FILES_TOOL => "Show what client devices may do with files".into(),
             FILES_SET_TOOL => match (self.find(args), Self::files_level_arg(args)) {
                 (Ok(d), Ok(level)) => format!("Set files for {} to {level}", d.name),
@@ -595,6 +639,10 @@ impl Tools for DeviceTools {
                 }
                 Err(e) => format!("Cannot change it: {e}"),
             }),
+            NOTIFY_SET_TOOL => Some(match self.find(args) {
+                Ok(d) => format!("{}: watching is {} on this computer now, and would be {}. This is only your veto: it does not give or take any Mobile view permission.", d.name, if self.backend.notify_muted(&d.id) { "switched off" } else { "allowed" }, if args.get("on").and_then(Value::as_bool).unwrap_or(false) { "allowed" } else { "switched off" }),
+                Err(e) => format!("Cannot change it: {e}"),
+            }),
             FILES_SET_TOOL => Some(match (self.find(args), Self::files_level_arg(args)) {
                 (Ok(d), Ok(level)) => format!("{}: files are {} now, and would be {level}. Off is the default. Read lets it browse the folders its person may reach and download (8 MB at most); readwrite also lets it save files here. The computer's file server must be on, and every file still asks on this computer's screen.", d.name, Self::files_level_of(&d)),
                 (Err(e), _) | (_, Err(e)) => format!("Cannot change it: {e}"),
@@ -621,7 +669,7 @@ impl Tools for DeviceTools {
                 }
                 Err(e) => format!("Cannot change it: {e}"),
             }),
-            LIST_TOOL | SOURCES_TOOL | CLIP_TOOL | FILES_TOOL | MOBILE_TOOL => None,
+            LIST_TOOL | SOURCES_TOOL | CLIP_TOOL | FILES_TOOL | MOBILE_TOOL | NOTIFY_TOOL => None,
             _ => self.inner.preview(name, args),
         }
     }
@@ -647,12 +695,14 @@ impl Tools for DeviceTools {
             CLIP_SEND_TOOL if args.get("text").and_then(Value::as_str).is_none_or(|t| t.trim().is_empty()) => Some("say the text to send".into()),
             CLIP_SET_TOOL if !self.backend.is_admin() => Some("Only an administrator may change what a client device can ask for.".into()),
             CLIP_SET_TOOL => self.find(args).err().or_else(|| args.get("on").and_then(Value::as_bool).is_none().then(|| "say on: true or on: false".to_string())),
+            NOTIFY_SET_TOOL if !self.backend.is_admin() => Some("Only an administrator may change what a client device can ask for.".into()),
+            NOTIFY_SET_TOOL => self.find(args).err().or_else(|| args.get("on").and_then(Value::as_bool).is_none().then(|| "say on: true or on: false".to_string())),
             FILES_SET_TOOL if !self.backend.is_admin() => Some("Only an administrator may change what a client device can ask for.".into()),
             FILES_SET_TOOL => self.find(args).err().or_else(|| Self::files_level_arg(args).err()),
             MOBILE_SET_TOOL | MOBILE_SCOPES_TOOL if !self.backend.is_admin() => Some("Only an administrator may change what a client device can ask for.".into()),
             MOBILE_SET_TOOL => self.find(args).err().or_else(|| args.get("on").and_then(Value::as_bool).is_none().then(|| "say on: true or on: false".to_string())),
             MOBILE_SCOPES_TOOL => self.find(args).and_then(|d| self.scopes_after(&d, args)).err(),
-            LIST_TOOL | SOURCES_TOOL | CLIP_TOOL | FILES_TOOL | MOBILE_TOOL => None,
+            LIST_TOOL | SOURCES_TOOL | CLIP_TOOL | FILES_TOOL | MOBILE_TOOL | NOTIFY_TOOL => None,
             _ => self.inner.refusal(name, args),
         }
     }
@@ -666,7 +716,7 @@ impl Tools for DeviceTools {
     }
 
     fn grant_blocker(&self, name: &str, args: &Value) -> Option<String> {
-        if name == LOOK_TOOL { Some("a look at somebody's camera or microphone asks every time".into()) } else if name == FIND_TOOL { Some("looking around a network asks every time".into()) } else if name == MOBILE_SET_TOOL || name == MOBILE_SCOPES_TOOL { Some("what a phone may do with your work asks every time".into()) } else if name == FILES_SET_TOOL { Some("what a device may do with the person's files is a security choice, so it asks every time".into()) } else if name == CLIP_SEND_TOOL || name == CLIP_SET_TOOL { Some("the clipboard list holds what a person copied, so sending to it and switching it ask every time".into()) } else if name == PERMISSION_TOOL || name == REVOKE_TOOL || name == SIGNOUT_TOOL || name == ROLE_TOOL || name == SOUND_TOOL { Some("what a device may ask for, and whether it is allowed at all, is the person's security choice, so it asks every time".into()) } else { self.inner.grant_blocker(name, args) }
+        if name == LOOK_TOOL { Some("a look at somebody's camera or microphone asks every time".into()) } else if name == FIND_TOOL { Some("looking around a network asks every time".into()) } else if name == MOBILE_SET_TOOL || name == MOBILE_SCOPES_TOOL || name == NOTIFY_SET_TOOL { Some("what a phone may do with your work asks every time".into()) } else if name == FILES_SET_TOOL { Some("what a device may do with the person's files is a security choice, so it asks every time".into()) } else if name == CLIP_SEND_TOOL || name == CLIP_SET_TOOL { Some("the clipboard list holds what a person copied, so sending to it and switching it ask every time".into()) } else if name == PERMISSION_TOOL || name == REVOKE_TOOL || name == SIGNOUT_TOOL || name == ROLE_TOOL || name == SOUND_TOOL { Some("what a device may ask for, and whether it is allowed at all, is the person's security choice, so it asks every time".into()) } else { self.inner.grant_blocker(name, args) }
     }
     fn grant_scope(&self, name: &str, args: &Value) -> String {
         self.inner.grant_scope(name, args)
@@ -767,6 +817,12 @@ impl Backend for RealBackend {
     }
     fn set_mobile_scopes(&self, device_id: &str, scopes: &[&str]) -> Result<(), String> {
         super::set_mobile_scopes(&self.dir, device_id, scopes, &self.user, crate::clock::now_unix())
+    }
+    fn notify_muted(&self, device_id: &str) -> bool {
+        iyakki_shared::clientlink::notify::muted(&self.dir, device_id)
+    }
+    fn set_notify_muted(&self, device_id: &str, muted: bool) -> Result<(), String> {
+        iyakki_shared::clientlink::notify::set_muted(&self.dir, device_id, muted)
     }
     fn clip_items(&self) -> Vec<(u32, usize, &'static str)> {
         super::clips().list(&self.user).into_iter().map(|i| (i.id, i.text.len(), i.from.word())).collect()

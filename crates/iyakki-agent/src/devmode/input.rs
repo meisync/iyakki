@@ -22,6 +22,8 @@ pub const MAX_COORD: i32 = 16384;
 #[derive(Default)]
 struct Hand {
     queue: HashMap<PathBuf, Vec<InputEv>>,
+    /// Who sent each queued event (parallel to `queue`; empty text: not known).
+    senders: HashMap<PathBuf, Vec<String>>,
     secret: HashMap<PathBuf, bool>,
     approval: HashMap<PathBuf, bool>,
 }
@@ -47,6 +49,11 @@ pub fn validate(e: &InputEv) -> Result<(), String> {
 
 /// Queue events for the shell of `data_dir` (all or none).
 pub fn push(data_dir: &Path, evs: &[InputEv]) -> Result<usize, String> {
+    push_from(data_dir, "", evs)
+}
+
+/// [`push`], remembering which paired computer sent the events (the shell asks the computer's trust level when a card comes up).
+pub fn push_from(data_dir: &Path, computer: &str, evs: &[InputEv]) -> Result<usize, String> {
     for e in evs {
         validate(e)?;
     }
@@ -56,12 +63,22 @@ pub fn push(data_dir: &Path, evs: &[InputEv]) -> Result<usize, String> {
         return Err("the shell has not caught up with the events already sent: slow down".into());
     }
     q.extend(evs.iter().cloned());
+    h.senders.entry(data_dir.to_path_buf()).or_default().extend(evs.iter().map(|_| computer.to_string()));
     Ok(evs.len())
 }
 
 /// The shell side: everything queued since last time.
 pub fn take(data_dir: &Path) -> Vec<InputEv> {
-    hand().queue.remove(data_dir).unwrap_or_default()
+    take_from(data_dir).into_iter().map(|(e, _)| e).collect()
+}
+
+/// [`take`] with the paired computer that sent each event (empty: not known).
+pub fn take_from(data_dir: &Path) -> Vec<(InputEv, String)> {
+    let mut h = hand();
+    let evs = h.queue.remove(data_dir).unwrap_or_default();
+    let mut who = h.senders.remove(data_dir).unwrap_or_default();
+    who.resize(evs.len(), String::new());
+    evs.into_iter().zip(who).collect()
 }
 
 /// The shell side: does a password field have focus right now?

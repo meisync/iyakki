@@ -170,6 +170,31 @@ class Dialogs(unittest.TestCase):
         self.assertEqual(S.parse_attention(words), (2, ["No AI model is chosen", "The last session ended unexpectedly (2026-12-04)"]))
         self.assertEqual(S.parse_attention(["Overview", "Nothing needs attention"]), (None, []))
 
+    def test_fix_titles_reads_both_button_namings(self):
+        self.assertEqual(S.fix_titles(["Search", "Fix it (No AI model is chosen)", "Fix it (The last session ended unexpectedly (2026-12-04))", "Fix it: old naming", "Fix it"]),
+                         ["No AI model is chosen", "The last session ended unexpectedly (2026-12-04)", "old naming"])
+
+    def test_screen_words_keeps_the_rows_scrolled_above_the_top(self):
+        state = "app: Settings\ntext:\n   349,-537 the UI socket is not switched from the program that uses it\n   356,75   Ask each time again.\n  -20,10   left of the screen\nbuttons (use `x`):\n     7,48   316x21  Collapse the list\n"
+        words = S.screen_words(state)
+        self.assertIn("the UI socket is not switched from the program that uses it", words)
+        self.assertIn("Ask each time again.", words)
+        self.assertIn("left of the screen", words)
+
+    def test_choice_of_reads_both_label_shapes_and_skips_status_sentences(self):
+        self.assertEqual(S.choice_of("Look: Classic", "Look"), "Classic")
+        self.assertEqual(S.choice_of("Wallpaper Theme default", "Wallpaper"), "Theme default")
+        self.assertIsNone(S.choice_of("Look: Classic.", "Look"))
+        self.assertIsNone(S.choice_of("Look", "Look"))
+        self.assertIsNone(S.choice_of("Lookup: x", "Look"))
+
+    def test_row_value_is_the_row_after_its_label(self):
+        words = ["Remote access", "Status", "on (set at boot), port 8443", "Port", "8443", "Status", "off"]
+        self.assertEqual(S.row_value(words, "Status"), "on (set at boot), port 8443")
+        self.assertEqual(S.row_value(words, "Port"), "8443")
+        self.assertIsNone(S.row_value(words, "Nothing"))
+        self.assertIsNone(S.row_value(["Port"], "Port"))
+
 
 class Registry(unittest.TestCase):
     def test_every_scenario_names_rows_and_a_function(self):
@@ -222,6 +247,8 @@ class SearchFocus(unittest.TestCase):
         self.assertFalse(S.search_has_focus("focused: (nothing)\nbuttons (use `x`):\n   1,1  2x2  Other\n"))
         self.assertFalse(S.search_has_focus("focused: a password field\n" + BTN))
         self.assertFalse(S.search_has_focus("focused: Port\n" + BTN))
+        self.assertTrue(S.search_has_focus("focused: a text field (Search)\n"))
+        self.assertFalse(S.search_has_focus("focused: a text field (Port)\n" + BTN))
 
     def test_allowed_after_second_click(self):
         d = FakeDev(2)

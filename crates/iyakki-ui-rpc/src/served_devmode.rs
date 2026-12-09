@@ -54,6 +54,27 @@ fn input_from_wire(v: &Value) -> Option<InputEv> {
     }
 }
 
+/// The longest name of a paired computer that crosses as a sender.
+const SENDER_MAX: usize = 128;
+
+/// A queued input with the paired computer that sent it (`"from"`; additive: an old program ignores it, an old core sends none).
+fn input_to_wire_from(e: &InputEv, from: &str) -> Value {
+    let mut w = input_to_wire(e);
+    if let Some(o) = w.as_object_mut() {
+        o.insert("from".into(), json!(from));
+    }
+    w
+}
+
+/// The computer that sent a queued input, read from its wire form ("" when absent, not text, too long or holding a control character:
+/// nothing then answers a card for it). It is only a name; the level is read from the core's own list by that name.
+fn sender_of_wire(v: &Value) -> String {
+    match v.get("from").and_then(Value::as_str) {
+        Some(n) if n.len() <= SENDER_MAX && !n.chars().any(char::is_control) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------- the core's end
 
 /// The core's developer-mode facet of one data folder as the object `DevModeFacet`.
@@ -98,6 +119,8 @@ impl Served for DevModeObj {
                 ser(&true)
             }),
             "take_input" => ser(&f.take_input(d).iter().map(input_to_wire).collect::<Vec<_>>()),
+            // the same queue with the paired computer that sent each event (taken once: one of the two calls empties it)
+            "take_input_from" => ser(&f.take_input_from(d).iter().map(|(e, from)| input_to_wire_from(e, from)).collect::<Vec<_>>()),
             "update_interrupted" => ser(&f.update_interrupted(d)),
             "update_interrupted_text" => ser(&f.update_interrupted_text(d)),
             "update_fell_back" => ser(&f.update_fell_back(d)),
@@ -213,6 +236,13 @@ impl DevModeFacet for RemoteDevMode {
     }
     fn take_input(&self, _data: &Path) -> Vec<InputEv> {
         self.ask::<Vec<Value>>("take_input", json!([])).unwrap_or_default().iter().filter_map(input_from_wire).collect()
+    }
+    fn take_input_from(&self, data: &Path) -> Vec<(InputEv, String)> {
+        match self.ask::<Vec<Value>>("take_input_from", json!([])) {
+            Ok(v) => v.iter().filter_map(|w| input_from_wire(w).map(|e| (e, sender_of_wire(w)))).collect(),
+            // an older core has no such call (or the call failed): the plain queue, its events carry no name and answer no card, as before
+            Err(_) => self.take_input(data).into_iter().map(|e| (e, String::new())).collect(),
+        }
     }
     fn update_interrupted(&self, _data: &Path) -> bool {
         self.ask::<bool>("update_interrupted", json!([])).unwrap_or(false)

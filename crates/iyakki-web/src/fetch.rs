@@ -152,8 +152,8 @@ pub enum Loaded {
     Page { url: Url, status: u16, doc: Doc, notes: Vec<String>, source: String },
     /// Something that is not a web page (an image, a download).
     /// A file the reader cannot show (a download, a video). `bytes` is its size when known; `info` describes what could be
-    /// read from its start ("H.264 video, 320×240, 5 s").
-    Unsupported { url: Url, content_type: String, bytes: usize, info: String },
+    /// read from its start ("H.264 video, 320×240, 5 s"). `disposition` is the `Content-Disposition` header as sent (F-SDK-9997: the name the server gives the file).
+    Unsupported { url: Url, content_type: String, bytes: usize, info: String, disposition: Option<String> },
 }
 
 const MAX_REDIRECTS: usize = 8;
@@ -304,7 +304,8 @@ fn interpret(url: Url, r: Response, render: Renderer) -> Loaded {
     if !is_html && !is_text {
         let info = crate::media::describe(&mime, &r.body);
         let bytes = r.content_length.map_or(r.body.len(), |l| l as usize);
-        return Loaded::Unsupported { url, content_type: if mime.is_empty() { "unknown".into() } else { mime }, bytes, info };
+        let disposition = r.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("content-disposition")).map(|(_, v)| v.clone());
+        return Loaded::Unsupported { url, content_type: if mime.is_empty() { "unknown".into() } else { mime }, bytes, info, disposition };
     }
     let text = decode(&r.body, &ct, is_html);
     let (doc, notes) = if is_html { render(&url, &text) } else { (doc::from_text(&text), Vec::new()) };
@@ -391,6 +392,17 @@ mod tests {
 
     fn any(_: &str) -> bool {
         true
+    }
+
+    #[test]
+    fn a_file_answer_carries_the_content_disposition_the_server_sent() {
+        let mut r = Response { status: 200, content_type: "application/pdf".into(), body: vec![1, 2, 3], ..Response::default() };
+        r.headers = vec![("content-disposition".into(), "attachment; filename=\"a b.pdf\"".into()), ("X-Other".into(), "1".into())];
+        let f = Fake::new(vec![("https://f.org/get", r), ("https://f.org/plain", Response { status: 200, content_type: "image/png".into(), body: vec![0; 4], ..Response::default() })]);
+        let Loaded::Unsupported { disposition, .. } = load(&f, &Url::parse("https://f.org/get").unwrap(), &any).unwrap() else { panic!() };
+        assert_eq!(disposition.as_deref(), Some("attachment; filename=\"a b.pdf\""), "any header case");
+        let Loaded::Unsupported { disposition, .. } = load(&f, &Url::parse("https://f.org/plain").unwrap(), &any).unwrap() else { panic!() };
+        assert_eq!(disposition, None);
     }
 
     #[test]

@@ -143,6 +143,8 @@ pub struct Admin {
     /// The buttons the last frame left out for want of room (label, action), and the menu that offers them.
     more: Vec<(String, u32)>,
     menu: Option<Dialog>,
+    /// The host clock of the last frame (see [`Admin::set_clock`]), for the form's and the dialogs' transition.
+    now_ms: u64,
     /// F-SDK-7906: the drawing of a zone or a mask on the picture: (is it a mask, the widget). None when the page is not drawing.
     drawing: Option<(bool, Drawer)>,
     /// Where the picture was drawn last frame (the widget needs it to turn the pointer into shares); empty before the first frame.
@@ -162,9 +164,14 @@ impl Admin {
     pub fn new(port: Box<dyn CamerasAdminPort>) -> Admin {
         let mut list = ListView::new(A_LIST, Select::Single);
         list.pick.searchable = false;
-        let mut a = Admin { port, page: Page::Cameras, list, cams: Vec::new(), people: Vec::new(), status: None, form: None, ask: None, listening: None, last_ms: None, listen_ms: None, frame: None, days: Vec::new(), more: Vec::new(), menu: None, drawing: None, picture: std::cell::Cell::new(Rect::new(0.0, 0.0, 0.0, 0.0)), still: None };
+        let mut a = Admin { port, page: Page::Cameras, list, cams: Vec::new(), people: Vec::new(), status: None, form: None, ask: None, listening: None, last_ms: None, listen_ms: None, frame: None, days: Vec::new(), more: Vec::new(), menu: None, now_ms: 0, drawing: None, picture: std::cell::Cell::new(Rect::new(0.0, 0.0, 0.0, 0.0)), still: None };
         a.reload();
         a
+    }
+
+    /// The host clock (`UiCx::now_ms`), set before `draw`: the dialogs drawn below have no `cx`.
+    pub fn set_clock(&mut self, now_ms: u64) {
+        self.now_ms = now_ms;
     }
 
     // ---- what a test reads
@@ -1022,12 +1029,15 @@ impl Admin {
             }
         }
         if let Some((_, f)) = &self.form {
+            f.run(self.now_ms);
             f.draw(c, th, m, Rect::new(0.0, 0.0, area.right() + area.x, area.bottom() + area.y));
         }
         if let Some((_, d)) = &self.ask {
+            d.run(self.now_ms);
             d.draw(c, th, m, Rect::new(0.0, 0.0, area.right() + area.x, area.bottom() + area.y));
         }
         if let Some(d) = &self.menu {
+            d.run(self.now_ms);
             d.draw(c, th, m, Rect::new(0.0, 0.0, area.right() + area.x, area.bottom() + area.y));
         }
     }

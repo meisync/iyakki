@@ -59,7 +59,7 @@ fn the_work_scope_is_one_more_scope_for_the_changes_and_the_reads_stay_under_deb
     for p in ["/v1/dev/work/status", "/v1/dev/work/digest", "/v1/dev/work/watch"] {
         assert_eq!(api::scope_of("GET", p), Some(Some(Scope::Debug)), "{p}");
     }
-    assert_eq!(api::scope_of("POST", "/v1/dev/work/assign"), None, "the changes are not built in this half");
+    assert_eq!(api::scope_of("POST", "/v1/dev/work/assign"), Some(Some(Scope::Work)), "the changes (F-DEV-21) need the work scope");
 }
 
 #[test]
@@ -147,5 +147,5 @@ fn the_command_line_names_the_work_commands_and_writes_each_answer_in_plain_line
     assert_eq!(cli_work::parse(&["status".into(), "w-5".into()]), Ok(cli_work::Work::Status(Some("w-5".into()))));
     assert_eq!(cli_work::parse(&["watch".into(), "--since".into(), "9".into()]), Ok(cli_work::Work::Watch(9)));
     assert!(cli_work::parse(&["watch".into(), "--since".into(), "x".into()]).is_err());
-    assert!(cli_work::parse(&["assign".into()]).unwrap_err().contains("not built"), "the changes are a later row");
+    assert!(cli_work::parse(&["assign".into()]).unwrap_err().starts_with("usage:"), "the changes are F-DEV-21: assign needs a file");
 }

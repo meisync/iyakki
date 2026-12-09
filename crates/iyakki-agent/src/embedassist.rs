@@ -1017,7 +1017,7 @@ impl ServicesHost {
                 HistoryRole::Tool => {}
             }
         }
-        let log = crate::runs::RunLog { id, user: user.into(), started, prompt: chat.shown[first].text.chars().take(200).collect(), status: "completed".into(), events, session: None, task_id: None, row: None, agent: None };
+        let log = crate::runs::RunLog { id, user: user.into(), started, prompt: chat.shown[first].text.chars().take(200).collect(), status: "completed".into(), events, session: None, task_id: None, row: None, agent: None, origin: Some("chat".into()) };
         self.services.runs.save(&log).map_err(|e| format!("the chat could not be listed with the earlier chats: {e}"))
     }
 
@@ -1035,6 +1035,20 @@ impl ServicesHost {
     }
 
     /// No Settings chat model and no enabled provider model: the person has nothing to ask yet.
+    /// F-SDK-9957: the other accounts of one agent kind that this person added (Settings, Agents), one choice each with the agent's own model:
+    /// `ext/<kind>@<label>/default`. A locked vault or no person lists none.
+    fn account_choices(&self, user: &str, kind: &str, label: &str, ready: bool) -> Vec<Choice> {
+        if user.is_empty() {
+            return Vec::new();
+        }
+        let book = iyakki_extagentx::agentaccounts::Accounts::new(Arc::new(crate::extagent::vaultcred::SvcVault { svc: self.services.clone(), user: user.to_string() }));
+        let Ok(list) = book.list(kind) else { return Vec::new() };
+        list.into_iter()
+            .filter(|a| a.label != iyakki_extagentx::agentaccounts::DEFAULT)
+            .map(|a| Choice::model(&format!("{EXT_PREFIX}{}/default", a.id), &format!("{label} ({})", a.label), "Default model", 0, "another account", !ready))
+            .collect()
+    }
+
     fn nothing_set_up(&self) -> bool {
         self.services.settings.lock().unwrap_or_else(|e| e.into_inner()).get().chat.is_none() && self.provider_models().is_empty()
     }
@@ -1135,7 +1149,8 @@ impl AssistantHost for ServicesHost {
     }
 
     /// The default (the model chosen in Settings), then every model of every enabled provider, as the CHAT tile's chooser lists them (Settings, Models).
-    fn models(&self, _user: &str) -> Vec<Choice> {
+    fn models(&self, user: &str) -> Vec<Choice> {
+        let _user = user;
         let none = self.nothing_set_up() && self.kl().chosen(_user).is_none();
         let mut out = vec![Choice { id: DEFAULT_MODEL.into(), label: "Settings model".into(), cost: if none { COST_NO_MODEL.into() } else { String::new() }, ..Default::default() }];
         // F-SDK-8900: the typed fields (provider, name) beside the label the windows have always read; the provider list says no more than that
@@ -1162,6 +1177,7 @@ impl AssistantHost for ServicesHost {
             }
             let ready = status.is_none_or(|s| s.ready());
             out.extend(external_choices(id, &agent.label(), ready, &self.services.ext_status.models_for(&*agent)));
+            out.extend(self.account_choices(user, id, &agent.label(), ready));
         }
         out
     }

@@ -186,13 +186,16 @@ def snd04(c):
     c.notcovered("keys, popover and radio bars driving the same level; applying it once by softvol; no volume was changed (the level is a person's)")
 
 
+SWITCH_PAT = r"Use the Mac's built-in microphone \(experimental\)|^(Allow|Hide) the built-in microphone$"   # older title; the split UI's action row (its label flips with the state)
+
+
 @recipe("F-SND-20-m14", "Built-in (T2) microphone switch is offered on a T2 Mac and only there (read-only)")
 def snd20(c):
     """Row F-SND-20. PASS when the Sound page shows "Use the Mac's built-in microphone (experimental)" on a T2 Mac (Macmini8,1,
     MacBookPro15/16, ...) and does not show it on any other machine. The switch itself is never pressed."""
     model = P.model_of(info(c))
     st = tab(c, "sound", "Sound", "Where sound plays (HDMI/DP, USB, speakers), a test chime, volume and mute.")
-    seen = c.has(st, r"Use the Mac's built-in microphone \(experimental\)")
+    seen = c.has(st, SWITCH_PAT)
     if not seen and P.is_t2(model):
         # the Microphone section is below the fold; Down moves the list (a swipe does not), 2026-11-20 Mac mini 2018
         st = c.click("Sound", wait=1.0) or st
@@ -200,7 +203,7 @@ def snd20(c):
             dev("input", "key", "Down")
         time.sleep(1.0)
         st = c.state("scrolled")
-        seen = c.has(st, r"Use the Mac's built-in microphone \(experimental\)")
+        seen = c.has(st, SWITCH_PAT)
     c.log("model %s, T2: %s, switch shown: %s" % (model, P.is_t2(model), bool(seen)))
     if P.is_t2(model) and not seen:
         # the row may sit under a Microphone section further down the page
@@ -218,10 +221,17 @@ def pwr01(c):
     'Sleep when idle: never | after N minutes'. No profile is chosen; the CPU governor of cpu0 is only logged."""
     st = tab(c, "power", "Power", "How fast the processor runs (performance, balanced, power saver) and whether the computer sleeps by itself when it is not used.")
     rows = c.has(st, r"^Power profile: ")
+    if len(rows) < 3 and c.has(st, r"^Power profile$"):
+        # split UI: a 'Power profile' heading over three rows named after the profiles
+        rows = [t for t in ("Performance", "Balanced", "Power saver") if c.has(st, r"^%s$" % t)]
+        if len(rows) == 3 and not c.has(st, r"^Chosen$"): fail("no profile is marked Chosen")
     if len(rows) < 3:
         fail("expected three 'Power profile:' rows, saw %d: %s" % (len(rows), rows))
     c.log("profiles: " + " | ".join(rows))
-    c.expect(st, r"^Sleep when idle: (never|after \d+ minutes)")
+    # older shell: 'Sleep when idle: never'; split UI: a 'Sleep when idle' row whose drop-down reads Never or a time
+    if not c.has(st, r"^Sleep when idle: (never|after \d+ minutes)"):
+        c.expect(st, r"^Sleep when idle$")
+        if not c.has(st, r"^(Never|After \d+ minutes?|\d+ minutes?)$"): fail("the 'Sleep when idle' row shows no value (Never or a time)")
     gov = shell_out(c, "cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null", "governor").strip()
     c.log("cpu0 governor now: %s" % (gov or "(no cpufreq)"))
     c.notcovered("choosing a profile and watching the governor change; sleeping; the profile kept across a restart")

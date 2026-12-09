@@ -110,6 +110,9 @@ mod tests {
         assert_eq!(k("ArrowLeft", Some("ArrowLeft"), true, true, false), Some(Event::Layout(LayoutKey::Snap(Side::Left))));
         assert_eq!(k("\u{a1}", Some("Digit1"), true, true, false), Some(Event::Layout(LayoutKey::Apply(1))), "AltGr layouts send another character");
         assert_eq!(k("Tab", Some("Tab"), true, true, true), Some(Event::Layout(LayoutKey::Cycle { back: true })));
+        assert_eq!(k("s", Some("KeyS"), true, true, false), Some(Event::Layout(LayoutKey::Machines)), "Control + Alt + S opens the Machines tile (F-FLEET-33)");
+        assert_eq!(k("Home", Some("Home"), true, true, false), Some(Event::Layout(LayoutKey::MachinesBack)), "Control + Alt + Home comes back from the shown computer (KI-5995)");
+        assert_eq!(k("Home", Some("Home"), true, false, false), Some(Event::Key(Key::Nav { nav: Nav::Home, shift: false, ctrl: true })), "without Alt it is Ctrl+Home as before");
         assert_eq!(k("ArrowRight", Some("ArrowRight"), true, true, true), Some(Event::Layout(LayoutKey::Nudge(Side::Right))));
         // without Alt the same keys are what they were
         assert_eq!(k("ArrowLeft", Some("ArrowLeft"), true, false, false), Some(Event::Key(Key::Nav { nav: Nav::Left, shift: false, ctrl: true })));

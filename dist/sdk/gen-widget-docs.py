@@ -29,7 +29,7 @@ SNIP = os.path.join(GUIDE, "recipes")
 # page file, title, one line of what it is, modules
 PAGES = [
     ("testing", "Testing: one contract run against the fake and the real port", "The conformance harness: one body of test that states a port's contract (what a person sees) and is run against the in-memory fake and the real implementation, so a fake cannot drift from the real thing.",
-     ["conformance.rs"]),
+     ["conformance.rs", "testkit.rs", "testkit_device.rs"]),
     ("app-and-host", "The app, its context and the host", "What an app implements (`UiApp`), what it is handed on every call (`UiCx`), the driver (`Host`), input events and the storage port.",
      ["app.rs", "cx.rs", "host.rs", "event.rs", "gesture.rs", "ports.rs", "refresh.rs", "zoom.rs", "walktest.rs"]),
     ("drawing", "Drawing: Canvas, geometry and the display list", "The one drawing trait, the shapes it uses, the recording canvas and the wire format.",
@@ -49,7 +49,7 @@ PAGES = [
     ("editor", "EditorView: a text editor", "The editor component (the engine is `iyakki-edit`, re-used through the SDK).",
      ["editorview.rs"]),
     ("ide-features", "AI IDE: the Features screen and the Hands-off screen", "The feature ledger's list, story and DAG (F-IDE-30) and the screen where a person chooses what Hands-off may answer for a workspace (F-IDE-41), each over its own port.",
-     ["features.rs", "featuresview.rs", "featuremapview.rs", "handsoff.rs", "handsoffview.rs", "machines.rs", "machinesview.rs", "work.rs", "workview.rs", "otherruns.rs", "agentinbox.rs", "agentinboxview.rs"]),
+     ["features.rs", "featuresview.rs", "featuremapview.rs", "handsoff.rs", "handsoffview.rs", "machines.rs", "machinesview.rs", "hostswitch.rs", "work.rs", "workview.rs", "workpane.rs", "otherruns.rs", "agentinbox.rs", "agentinboxview.rs"]),
     ("media", "AudioView, MediaView and the media port", "The sound player component and the media port (video is `MediaView`, planned).",
      ["audioview.rs", "mediaview.rs", "media.rs"]),
     ("barcode", "Barcodes: Code 128, EAN-13, UPC-A", "In-house encoders (no table to recall) and a view that draws them as dark bars on light paper.",
@@ -71,7 +71,7 @@ PAGES = [
     ("hostfiles", "HostFilesPort: the computer the window runs on", "The Host files app's port (browse, share, copy in, save out), its plain data and the made-up computer for tests.",
      ["hostfiles.rs"]),
     ("remotefiles", "RemoteFilesPort: SFTP and FTPS servers", "The Remote files app's port (saved connections, server identities, folders, the transfer queue), its in-memory server and the sorting and name rules.",
-     ["remotefiles.rs"]),
+     ["remotefiles.rs", "remoteplace.rs"]),
     ("scan", "ScanPort: the local network scan", "The Net scan app's port (networks, the scanner, the new-device watch, adding a found model server), its in-memory network and the machine filters.",
      ["scan.rs"]),
     ("disks", "DisksPort: drives, mounts and partitions", "The Disks app's port (the scan, mounting, ejecting, unlocking, the reviewed partition plan and the typed-name confirmation, as polled jobs), its in-memory machine and the size rules.",

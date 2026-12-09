@@ -207,8 +207,9 @@ fn fade(o: &mut Op, a: f32) {
 fn role(r: SdkRole) -> iyakki_tile_abi::Role {
     use iyakki_tile_abi::Role;
     match r {
-        // the tile ABI has no slider role: a slider crosses as a button (its words carry the value)
-        SdkRole::Button | SdkRole::Slider => Role::Button,
+        SdkRole::Button => Role::Button,
+        // F-SET-31: the tile ABI's slider role (7); a tap on the track still acts as the hit, and the words carry the value
+        SdkRole::Slider => Role::Slider,
         SdkRole::Link => Role::Link,
         SdkRole::ListItem => Role::ListItem,
         SdkRole::Tab => Role::Tab,

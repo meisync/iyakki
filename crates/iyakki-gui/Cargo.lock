@@ -552,6 +552,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "aws-lc-rs"
+version = "1.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "faac5829c2b74c28f830747e7818ccfb684261b5f48a1118b1e2a13d36dfab13"
+dependencies = [
+ "aws-lc-sys",
+ "zeroize",
+]
+
+[[package]]
+name = "aws-lc-sys"
+version = "0.46.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1622d8446a2d4b2ce0c7eefc73dd43a99779028d5ee5c2dd8073a658ba8a2bc"
+dependencies = [
+ "cc",
+ "cmake",
+ "dunce",
+ "fs_extra",
+ "pkg-config",
+]
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -907,6 +930,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bde03770d3df201d4fb868f2c9c59e66a3e4e2bd06692a0fe701e7103c7e84d4"
 dependencies = [
  "error-code",
+]
+
+[[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -1437,6 +1469,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
+name = "dunce"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
+
+[[package]]
 name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1880,6 +1918,12 @@ dependencies = [
  "rustix 1.1.5",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "fs_extra"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "futures"
@@ -2625,7 +2669,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "iyakki-accounts"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "argon2",
  "iyakki-ledger",
@@ -2639,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-agent"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "aes",
  "argon2",
@@ -2708,6 +2752,7 @@ dependencies = [
  "iyakki-macrecovery",
  "iyakki-mem",
  "iyakki-memx",
+ "iyakki-mobile-proto",
  "iyakki-openpgp",
  "iyakki-pdf",
  "iyakki-picdecode",
@@ -2730,6 +2775,7 @@ dependencies = [
  "iyakki-tile-example",
  "iyakki-tile-host",
  "iyakki-tile-settings",
+ "iyakki-tlsprov",
  "iyakki-ui-client",
  "iyakki-ui-sdk",
  "iyakki-vfs",
@@ -2742,6 +2788,7 @@ dependencies = [
  "iyakki-webcrypto",
  "iyakki-webview",
  "iyakki-wordtime",
+ "iyakki-work-model",
  "libc",
  "log",
  "miniz_oxide 0.8.9",
@@ -2760,7 +2807,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-agent-api"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-accounts",
  "iyakki-clock",
@@ -2789,14 +2836,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-board"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-calendar"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-ui-sdk",
@@ -2804,105 +2851,105 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-cameras"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-chat"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-checkup"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-dash"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-devtools"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-disks"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-doctor"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-edit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-files"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-firewall"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-flows"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-git"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-hostfiles"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-inbox"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-k8s"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sdk-tile",
  "iyakki-ui-sdk",
@@ -2911,98 +2958,105 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-lab"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
+dependencies = [
+ "iyakki-ui-sdk",
+]
+
+[[package]]
+name = "iyakki-app-launcher"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-learn"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-linuxwin"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-markdown"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-mesh"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-pdf"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-radio"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-rag"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-remotefiles"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-runlog"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-runs"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-sample"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-scan"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-settings"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-app-settings-account",
  "iyakki-app-settings-agents",
@@ -3026,7 +3080,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-account"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3034,7 +3088,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-agents"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3042,7 +3096,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-browser"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3050,7 +3104,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-cluster"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3058,7 +3112,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-data"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3066,7 +3120,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-developer"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3074,7 +3128,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-firewall-shares"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-app-firewall",
  "iyakki-settings-panel",
@@ -3083,7 +3137,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-look"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3091,7 +3145,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-models"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3099,7 +3153,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-netservices"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3107,7 +3161,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-network"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-devices",
  "iyakki-settings-panel",
@@ -3116,7 +3170,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-people"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3124,7 +3178,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-screen"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3132,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-sound-keys"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3140,7 +3194,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-system"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3148,7 +3202,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-settings-voice"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-settings-panel",
  "iyakki-ui-sdk",
@@ -3156,60 +3210,60 @@ dependencies = [
 
 [[package]]
 name = "iyakki-app-store"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-system"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-tales"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-terminal"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-usage"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-voice"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-app-widgets"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-approot"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-apps"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "argon2",
  "fontdue",
@@ -3233,6 +3287,7 @@ dependencies = [
  "iyakki-app-inbox",
  "iyakki-app-k8s",
  "iyakki-app-lab",
+ "iyakki-app-launcher",
  "iyakki-app-learn",
  "iyakki-app-linuxwin",
  "iyakki-app-markdown",
@@ -3301,6 +3356,8 @@ dependencies = [
  "iyakki-k8s-model",
  "iyakki-ledger",
  "iyakki-memx",
+ "iyakki-mobile-apps",
+ "iyakki-mobile-proto",
  "iyakki-pdf",
  "iyakki-picdecode",
  "iyakki-piclog",
@@ -3370,7 +3427,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-archive"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "miniz_oxide 0.8.9",
  "ruzstd",
@@ -3378,9 +3435,10 @@ dependencies = [
 
 [[package]]
 name = "iyakki-audiolink"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-link",
+ "iyakki-tlsprov",
  "rcgen",
  "rustls",
  "serde_json",
@@ -3388,14 +3446,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-battery"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "iyakki-bindelta"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "ruzstd",
  "sha2 0.10.9",
@@ -3403,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-board-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "serde",
@@ -3412,14 +3470,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-buildvol"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "iyakki-calendar-port"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-app-calendar",
  "iyakki-clock",
@@ -3428,7 +3486,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-camdetect"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-sec",
@@ -3440,7 +3498,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-camio"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-shared",
@@ -3453,7 +3511,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-chat-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -3461,10 +3519,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-chatrun"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-accounts",
  "iyakki-agent-api",
+ "iyakki-approot",
  "iyakki-camio",
  "iyakki-clock",
  "iyakki-core-api",
@@ -3494,7 +3553,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-chatview"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-chat-model",
  "iyakki-extagentx",
@@ -3508,14 +3567,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-clock"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "iyakki-clockfloor"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "log",
@@ -3523,7 +3582,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-cloudmode"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "serde",
@@ -3531,7 +3590,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-cluster-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-sec",
@@ -3541,7 +3600,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-compose"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-accounts",
  "iyakki-agent",
@@ -3566,7 +3625,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-core"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-accounts",
  "iyakki-agent",
@@ -3598,7 +3657,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-core-api"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-cloudmode",
  "iyakki-devctl",
@@ -3621,7 +3680,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-core-browser"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-core-api",
  "iyakki-ui-sdk",
@@ -3630,7 +3689,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-core-local"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-approot",
  "iyakki-core-api",
@@ -3658,11 +3717,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-credguard"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-dash"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-proxy",
@@ -3677,7 +3736,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-data"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "polars",
  "serde",
@@ -3687,7 +3746,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-devctl"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "libc",
@@ -3697,7 +3756,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-devtools-engine"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-qr",
@@ -3705,11 +3764,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-diskcrypt"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-disks-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-diskcrypt",
  "iyakki-sec",
@@ -3718,14 +3777,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-disksx"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-core-local",
 ]
 
 [[package]]
 name = "iyakki-drivers"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-hwinfo",
  "libc",
@@ -3737,11 +3796,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-edit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-enchome"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-diskcrypt",
  "iyakki-sec",
@@ -3754,7 +3813,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-extagentx"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -3763,7 +3822,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-filescope"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "iyakki-vfs",
@@ -3772,14 +3831,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-filter"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "iyakki-flow"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-schema",
  "serde",
@@ -3788,7 +3847,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-flows-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-credguard",
  "iyakki-flow",
@@ -3801,7 +3860,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-flows-sdkport"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-agent-api",
  "iyakki-clock",
@@ -3815,7 +3874,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-flowsx"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-flow",
  "iyakki-flows-model",
@@ -3827,14 +3886,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-frames"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "miniz_oxide 0.8.9",
 ]
 
 [[package]]
 name = "iyakki-fw"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-schema",
  "libc",
@@ -3845,7 +3904,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-git-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-credguard",
@@ -3862,7 +3921,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-gui"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "eframe",
  "iyakki-agent",
@@ -3879,7 +3938,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-hostfiles"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-filescope",
  "iyakki-sec",
@@ -3889,11 +3948,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-hostrules"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-hotspot"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "iyakki-webcrypto",
@@ -3901,14 +3960,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-hwinfo"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-storage",
 ]
 
 [[package]]
 name = "iyakki-ide-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-board-model",
  "iyakki-uikit",
@@ -3917,7 +3976,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-inbox-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-schema",
  "iyakki-sec",
@@ -3927,7 +3986,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-js"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-web",
  "miniz_oxide 0.8.9",
@@ -3937,7 +3996,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-k8s-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "log",
  "serde",
@@ -3946,7 +4005,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-lab-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-frames",
@@ -3959,7 +4018,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-ledger"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.21",
@@ -3967,10 +4026,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-link"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "ed25519-dalek",
  "iyakki-sec",
+ "iyakki-tlsprov",
  "log",
  "miniz_oxide 0.8.9",
  "rustls",
@@ -3982,14 +4042,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-lint"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "iyakki-linuxinit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-fw",
  "libc",
@@ -3999,7 +4059,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-macrecovery"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-drivers",
  "iyakki-proxy",
@@ -4008,7 +4068,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-mem"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-vfs",
  "thiserror 2.0.21",
@@ -4016,7 +4076,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-memx"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-ledger",
@@ -4028,24 +4088,38 @@ dependencies = [
 ]
 
 [[package]]
-name = "iyakki-netscan"
-version = "0.1.0-alpha.14"
+name = "iyakki-mobile-apps"
+version = "0.1.0-alpha.15"
 dependencies = [
+ "iyakki-app-launcher",
+ "iyakki-ui-sdk",
+]
+
+[[package]]
+name = "iyakki-mobile-proto"
+version = "0.1.0-alpha.15"
+
+[[package]]
+name = "iyakki-netscan"
+version = "0.1.0-alpha.15"
+dependencies = [
+ "iyakki-tlsprov",
  "libc",
+ "rustls",
  "serde_json",
  "ureq",
 ]
 
 [[package]]
 name = "iyakki-openpgp"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "sha2 0.10.9",
 ]
 
 [[package]]
 name = "iyakki-pdf"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-web",
  "rustybuzz",
@@ -4054,7 +4128,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-picdecode"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-web",
  "tiny-skia",
@@ -4062,7 +4136,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-piclog"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-provider-kind",
  "serde",
@@ -4071,16 +4145,17 @@ dependencies = [
 
 [[package]]
 name = "iyakki-provider-kind"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "iyakki-proxy"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
+ "iyakki-tlsprov",
  "iyakki-wasm",
  "iyakki-web",
  "miniz_oxide 0.8.9",
@@ -4092,11 +4167,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-qr"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-querybox"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-edit",
  "iyakki-uikit",
@@ -4104,11 +4179,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-regex"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-remoteframe"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "iyakki-web",
@@ -4119,15 +4194,15 @@ dependencies = [
 
 [[package]]
 name = "iyakki-rfb"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-rtsp"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-scan-models"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-shared",
  "iyakki-ui-sdk",
@@ -4135,7 +4210,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-scene"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-chat-model",
  "iyakki-hostrules",
@@ -4147,7 +4222,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-schema"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -4155,7 +4230,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-sdk-emulator"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-core-api",
  "iyakki-tile-abi",
@@ -4165,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-sdk-tile"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-abi",
  "iyakki-tile-kit",
@@ -4175,7 +4250,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-sec"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "libc",
  "serde",
@@ -4185,14 +4260,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-serde-static"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "iyakki-settings-devices"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-shared",
  "iyakki-uikit",
@@ -4200,18 +4275,19 @@ dependencies = [
 
 [[package]]
 name = "iyakki-settings-panel"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-ui-sdk",
 ]
 
 [[package]]
 name = "iyakki-shared"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "argon2",
  "chacha20poly1305",
  "ed25519-dalek",
+ "iyakki-approot",
  "iyakki-archive",
  "iyakki-audiolink",
  "iyakki-battery",
@@ -4257,6 +4333,7 @@ dependencies = [
  "iyakki-story-model",
  "iyakki-study-model",
  "iyakki-sysinfo-model",
+ "iyakki-vault-model",
  "iyakki-vfs",
  "iyakki-voice-model",
  "iyakki-vpn",
@@ -4277,7 +4354,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-shell"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "argon2",
  "fontdue",
@@ -4335,7 +4412,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-shellenv"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-accounts",
  "iyakki-agent-api",
@@ -4354,7 +4431,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-site-apps"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-shared",
  "serde",
@@ -4363,7 +4440,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-speechtime"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "iyakki-wordtime",
@@ -4372,7 +4449,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-splash"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-core-api",
  "iyakki-core-local",
@@ -4384,7 +4461,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-sshfs"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4403,7 +4480,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-stage1"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "libc",
  "serde",
@@ -4412,14 +4489,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-storage"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "iyakki-store-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "ed25519-dalek",
  "iyakki-clock",
@@ -4440,7 +4517,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-story-kit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-chat-model",
  "iyakki-filescope",
@@ -4459,7 +4536,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-story-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-speechtime",
  "serde",
@@ -4468,7 +4545,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-study-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-sec",
@@ -4478,7 +4555,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-sysinfo-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-credguard",
  "serde_json",
@@ -4486,11 +4563,11 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-abi"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-tile-api"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-uikit",
  "serde",
@@ -4498,7 +4575,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-board"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-board-model",
  "iyakki-clock",
@@ -4507,7 +4584,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-calendar"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4515,7 +4592,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-cameras"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4524,7 +4601,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-checkup"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4532,7 +4609,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-dash"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-dash",
  "iyakki-querybox",
@@ -4542,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-devtools"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-devtools-engine",
  "iyakki-qr",
@@ -4551,7 +4628,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-disks"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-disks-model",
  "iyakki-uikit",
@@ -4559,7 +4636,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-doctor"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4567,7 +4644,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-edit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-edit",
  "iyakki-tile-kit",
@@ -4576,14 +4653,14 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-example"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-abi",
 ]
 
 [[package]]
 name = "iyakki-tile-flows"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-flow",
@@ -4596,7 +4673,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-git"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-git-model",
  "iyakki-k8s-model",
@@ -4607,7 +4684,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-host"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-sec",
  "iyakki-tile-abi",
@@ -4618,7 +4695,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-hostfiles"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-hostfiles",
  "iyakki-uikit",
@@ -4626,7 +4703,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-inbox"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-inbox-model",
@@ -4637,7 +4714,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-k8s"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-cluster-model",
  "iyakki-k8s-model",
@@ -4648,7 +4725,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-kit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-abi",
  "serde_json",
@@ -4656,7 +4733,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-lab"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-lab-model",
@@ -4666,7 +4743,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-linuxwin"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4674,7 +4751,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-mesh"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4682,7 +4759,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-pdf"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-pdf",
  "iyakki-tile-api",
@@ -4692,7 +4769,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-rag"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4700,7 +4777,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-remotefiles"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4708,7 +4785,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-scan"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
@@ -4716,7 +4793,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-settings"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-kit",
  "serde_json",
@@ -4724,7 +4801,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-store"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-chatview",
  "iyakki-clock",
@@ -4739,7 +4816,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-system"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-clock",
  "iyakki-sysinfo-model",
@@ -4749,7 +4826,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-tales"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-chat-model",
  "iyakki-chatview",
@@ -4769,15 +4846,22 @@ dependencies = [
 
 [[package]]
 name = "iyakki-tile-usage"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-tile-api",
  "iyakki-uikit",
 ]
 
 [[package]]
+name = "iyakki-tlsprov"
+version = "0.1.0-alpha.15"
+dependencies = [
+ "rustls",
+]
+
+[[package]]
 name = "iyakki-ui-client"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-core-api",
  "libc",
@@ -4787,7 +4871,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-ui-rpc"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-accounts",
  "iyakki-agent-api",
@@ -4824,7 +4908,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-ui-sdk"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-devtools-engine",
  "iyakki-disks-model",
@@ -4835,11 +4919,12 @@ dependencies = [
  "iyakki-study-model",
  "iyakki-tile-api",
  "iyakki-uikit",
+ "iyakki-vault-model",
 ]
 
 [[package]]
 name = "iyakki-uikit"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "fontdue",
  "rustybuzz",
@@ -4850,7 +4935,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-usb"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "ed25519-dalek",
  "iyakki-archive",
@@ -4861,15 +4946,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "iyakki-vault-model"
+version = "0.1.0-alpha.15"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "iyakki-vfs"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "iyakki-voice-model"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-chat-model",
  "iyakki-sec",
@@ -4882,7 +4974,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-volcrypt"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "aes",
  "argon2",
@@ -4895,7 +4987,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-vpn"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-filter",
  "serde",
@@ -4903,18 +4995,18 @@ dependencies = [
 
 [[package]]
 name = "iyakki-vt"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "iyakki-wake"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-wasm"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-approot",
  "iyakki-ledger",
@@ -4927,7 +5019,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-web"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "miniz_oxide 0.8.9",
  "serde",
@@ -4935,7 +5027,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-webcrypto"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "aes",
  "ed25519-dalek",
@@ -4946,7 +5038,7 @@ dependencies = [
 
 [[package]]
 name = "iyakki-websession"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "iyakki-core-api",
  "iyakki-shared",
@@ -4958,15 +5050,23 @@ dependencies = [
 
 [[package]]
 name = "iyakki-webview"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 
 [[package]]
 name = "iyakki-wordtime"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
+
+[[package]]
+name = "iyakki-work-model"
+version = "0.1.0-alpha.15"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "iyakki-zram"
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 dependencies = [
  "libc",
 ]
@@ -7367,6 +7467,7 @@ version = "0.23.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d41d731c7d2f962d1ccc364cec258de3c0e93b38c2fb3ba97ac74513048d634"
 dependencies = [
+ "aws-lc-rs",
  "log",
  "once_cell",
  "ring",
@@ -7404,6 +7505,7 @@ version = "0.103.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f3c3cf1d8b1e7d4927e2d154c3fcb02979afb9939629c62cd9048d4f07b60ac2"
 dependencies = [
+ "aws-lc-rs",
  "ring",
  "rustls-pki-types",
  "untrusted",

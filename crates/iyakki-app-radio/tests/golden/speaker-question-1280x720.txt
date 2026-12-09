@@ -274,6 +274,7 @@ text 331 520.7 13 9ea5b7ff regular https%3A%2F%2Fold.example.org%2Fstream
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 300 button Behind%20the%20dialog
 rrect 445 292.05 390 135.9 10 0c0e13ff
+outline 445 292.05 390 135.9 10 1 3a3f4eff
 text 457 304.05 20 eaedf4ff bold TALES%20is%20reading.%20Stop%20it%20so
 text 457 331.05 20 eaedf4ff bold the%20radio%20can%20play%3F
 clip 457 364.05 366 18.9

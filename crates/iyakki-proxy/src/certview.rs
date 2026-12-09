@@ -36,7 +36,7 @@ pub fn view(host: &str, chain: &[Vec<u8>], now: i64, roots: rustls::RootCertStor
     let leaf = chain.first().ok_or("the site showed no certificate")?;
     let info = certinfo::parse(leaf).map_err(|e| format!("the certificate could not be read ({e})"))?;
     let names_match = crate::pintls::names_match(leaf, host);
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = iyakki_tlsprov::provider();
     let trust = (|| -> Result<(), String> {
         let name = ServerName::try_from(host.to_string()).map_err(|e| e.to_string())?;
         let v = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider).build().map_err(|e| e.to_string())?;

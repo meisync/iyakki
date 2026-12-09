@@ -1,0 +1,11 @@
+[package]
+name = "iyakki-app-machines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MACHINES as an SDK app (F-FLEET-33): the Machines switcher of the pair group (list, show another computer, type on it, come back) as a tile of its own, a UiApp over a MachinesPort. The same MachinesView the SAMPLE pane embeds."
+
+# Rule (docs/development/SDK-MIGRATION-TEMPLATE.md): the app depends on `iyakki-ui-sdk` and on no other IYAKKI crate.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }

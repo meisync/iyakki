@@ -211,7 +211,7 @@ impl RunStore {
             .filter(|l| valid_id(&l.id) && l.user == user)
             .map(|l| {
                 let (model_ms, tools_ms, overhead_ms, first_token_ms, total_ms) = l.events.iter().find_map(|e| if let RunEvent::Timing { model_ms, tools_ms, overhead_ms, first_token_ms, total_ms, .. } = e { Some((*model_ms, *tools_ms, *overhead_ms, *first_token_ms, *total_ms)) } else { None }).unwrap_or_default();
-                RunMeta { tool_calls: l.events.iter().filter(|e| matches!(e, RunEvent::ToolResult { .. })).count(), id: l.id, started: l.started, prompt: l.prompt, status: l.status, model_ms, tools_ms, overhead_ms, first_token_ms, total_ms, task_id: l.task_id, row: l.row, agent: l.agent }
+                RunMeta { tool_calls: l.events.iter().filter(|e| matches!(e, RunEvent::ToolResult { .. })).count(), id: l.id, started: l.started, prompt: l.prompt, status: l.status, model_ms, tools_ms, overhead_ms, first_token_ms, total_ms, origin: Some(iyakki_shared::runs::origin_of(l.origin.as_deref(), l.session.as_deref(), l.task_id.as_deref(), l.agent.as_deref())), task_id: l.task_id, row: l.row, agent: l.agent }
             })
             .collect();
         v.sort_by(|a, b| b.started.cmp(&a.started).then(b.id.cmp(&a.id)));
@@ -337,7 +337,7 @@ impl RunSession {
     /// [`start`](RunSession::start) with the assistant's safety net (capability reminder, denial guard, repair, streaming, ...).
     #[allow(clippy::too_many_arguments)]
     pub fn start_with(store: Option<Arc<RunStore>>, user: &str, prompt: &str, backend: Arc<dyn ChatBackend>, tools: Arc<dyn Tools>, history: Vec<Message>, limits: RunLimits, assist: crate::assistrun::Assist) -> RunSession {
-        let log = RunLog { id: new_run_id(), user: user.into(), started: now(), prompt: prompt.into(), status: "running".into(), events: vec![], session: None, task_id: None, row: None, agent: None };
+        let log = RunLog { id: new_run_id(), user: user.into(), started: now(), prompt: prompt.into(), status: "running".into(), events: vec![], session: None, task_id: None, row: None, agent: None, origin: None };
         let handle = crate::agent::start_with(backend, tools, history, limits, assist);
         if let Some(s) = &store {
             let live = LiveRun { id: log.id.clone(), user: user.into(), prompt: prompt.chars().take(100).collect(), started: log.started as i64, pending: 0, steps: 0, tokens: 0, last: "started".into() };
@@ -348,7 +348,7 @@ impl RunSession {
 
     /// A session around a run started elsewhere (an Autopilot run), logged and listed like any other.
     pub fn from_handle(store: Option<Arc<RunStore>>, user: &str, prompt: &str, handle: RunHandle) -> RunSession {
-        let log = RunLog { id: new_run_id(), user: user.into(), started: now(), prompt: prompt.into(), status: "running".into(), events: vec![], session: None, task_id: None, row: None, agent: None };
+        let log = RunLog { id: new_run_id(), user: user.into(), started: now(), prompt: prompt.into(), status: "running".into(), events: vec![], session: None, task_id: None, row: None, agent: None, origin: None };
         if let Some(s) = &store {
             let live = LiveRun { id: log.id.clone(), user: user.into(), prompt: prompt.chars().take(100).collect(), started: log.started as i64, pending: 0, steps: 0, tokens: 0, last: "autopilot".into() };
             s.live_lock().insert(log.id.clone(), LiveEntry { run: live, cancel: handle.cancel_flag(), decisions: handle.decision_sender(), approvals: vec![] });
@@ -364,6 +364,12 @@ impl RunSession {
     /// Marks the run as part of a chat.
     pub fn in_session(mut self, session: &str) -> RunSession {
         self.log.session = Some(session.to_string());
+        self
+    }
+
+    /// D-CHAT-PICK-1: marks where the chat was started (`chat`, or `ide:<workspace>`), so the Chat app lists its own and the AI IDE its own.
+    pub fn in_origin(mut self, origin: &str) -> RunSession {
+        self.log.origin = Some(origin.to_string());
         self
     }
 
@@ -509,6 +515,7 @@ mod tests {
             task_id: None,
             row: None,
             agent: None,
+            origin: None,
             user: user.into(),
             started,
             prompt: "summarise notes.txt".into(),
@@ -520,6 +527,28 @@ mod tests {
                 RunEvent::Final { text: "There is a meeting at 3pm.".into() },
             ],
         }
+    }
+
+    /// D-CHAT-PICK-1: the list says where each run was started: the recorded origin, else what the older record holds (a workspace chat's session is the
+    /// AI IDE's, a plain run a chat started here). A run marked with `in_origin` keeps it through save and list; nothing is dropped from the list.
+    #[test]
+    fn the_run_list_says_where_each_chat_was_started() {
+        let dir = tmp("origin");
+        let s = RunStore::new(&dir);
+        let mut a = sample("amy", "aaaaaaaaaaaa", 100);
+        a.origin = Some("chat".into());
+        let mut b = sample("amy", "bbbbbbbbbbbb", 200);
+        b.origin = Some("ide:shop".into());
+        let c = sample("amy", "cccccccccccc", 300);
+        let mut d = sample("amy", "dddddddddddd", 400);
+        d.session = Some("shop".into());
+        for l in [&a, &b, &c, &d] {
+            s.save(l).unwrap();
+        }
+        let list = s.list("amy");
+        assert_eq!(list.len(), 4, "nothing is dropped");
+        let of = |id: &str| list.iter().find(|m| m.id == id).and_then(|m| m.origin.clone()).unwrap();
+        assert_eq!((of("aaaaaaaaaaaa"), of("bbbbbbbbbbbb"), of("cccccccccccc"), of("dddddddddddd")), ("chat".into(), "ide:shop".into(), "chat".into(), "ide:shop".into()));
     }
 
     /// F-SDK-8902 (written with the code, no separate red run): folders and tags of a person's runs are kept next to the runs, are the person's own, are
@@ -803,7 +832,7 @@ mod tests {
         s.add_on_save(move || {
             c.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         });
-        let log = RunLog { id: new_run_id(), user: "ann".into(), started: 1, prompt: "p".into(), status: "running".into(), events: vec![], session: None, task_id: None, row: None, agent: None };
+        let log = RunLog { id: new_run_id(), user: "ann".into(), started: 1, prompt: "p".into(), status: "running".into(), events: vec![], session: None, task_id: None, row: None, agent: None, origin: None };
         s.save(&log).unwrap();
         s.save(&log).unwrap();
         assert_eq!(n.load(std::sync::atomic::Ordering::SeqCst), 2);

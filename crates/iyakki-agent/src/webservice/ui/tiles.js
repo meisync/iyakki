@@ -150,11 +150,15 @@
       // text read from the browser's clipboard on the person's own paste goes to the person's slot with this call (kept if the call fails)
       const clipIn = state.clipIn;
       if (clipIn !== null && clipIn !== undefined) { body.clipboard_in = clipIn; state.clipIn = null; }
+      // a picture read on the person's own paste (F-SDK-9402a): base64, sent once, kept if the call fails
+      const clipImg = state.clipImg;
+      if (clipImg !== null && clipImg !== undefined) { body.clipboard_image_in = clipImg; state.clipImg = null; }
       let r;
       try { r = await env.api.post("/api/v1/tiles/" + encodeURIComponent(env.tile) + "/events", body); } catch (e) { r = { ok: false, status: 0, message: "" }; }
       state.inflight = false;
       if (state.stopped) return;
       if (!r.ok && clipIn !== null && clipIn !== undefined && state.clipIn == null) state.clipIn = clipIn;
+      if (!r.ok && clipImg !== null && clipImg !== undefined && state.clipImg == null) state.clipImg = clipImg;
       if (r.ok && r.data && r.data.frame) {
         // what the tile copied: the page puts it on the browser's clipboard (needs the person's recent click or key; a refusal is only a note)
         if (typeof r.data.clipboard_out === "string" && env.onClipboard) env.onClipboard(r.data.clipboard_out);
@@ -189,6 +193,8 @@
       send(e) { if (!state.stopped) { queue.push(e); schedule(0); } },
       // the browser's clipboard text (the person's own paste), sent with the next request; at most 64 KiB
       setClipboard(text) { if (typeof text === "string") state.clipIn = text.slice(0, 65536); },
+      // a picture from the person's own paste (base64 of a PNG or JPEG); more than 4 MiB of picture is never sent
+      setClipboardImage(b64) { if (typeof b64 === "string" && b64.length <= 5592405) state.clipImg = b64; },
       start() { state.stopped = false; tell("starting"); schedule(0); tickLoop(); },
       // a new surface size, in logical pixels
       resize(w, h) {
@@ -335,6 +341,15 @@
         t.send(h);
       };
       input.addEventListener("paste", (e) => {
+        // a picture on the clipboard (F-SDK-9402a): read it on this paste and hand it over as base64
+        const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+        const img = items.find((it) => it && it.kind === "file" && /^image\/(png|jpeg)$/.test(it.type));
+        const file = img && img.getAsFile ? img.getAsFile() : null;
+        if (file && typeof FileReader !== "undefined") {
+          const fr = new FileReader();
+          fr.onload = () => { const m = /^data:[^,]*,(.*)$/.exec(String(fr.result)); if (m) t.setClipboardImage(m[1]); };
+          fr.readAsDataURL(file);
+        }
         const text = e.clipboardData && e.clipboardData.getData ? e.clipboardData.getData("text/plain") : "";
         if (heldPaste) { e.preventDefault(); releasePaste(text); }
       });

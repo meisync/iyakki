@@ -126,7 +126,7 @@ impl<K: Copy> Modals<K> {
     /// The ids of the rows the open search list shows (empty when none is open).
     pub fn pick_rows(&self) -> Vec<String> {
         match &self.cur {
-            Some((_, Modal::Pick(c))) => c.list.items().iter().map(|i| i.id.clone()).collect(),
+            Some((_, Modal::Pick(c))) => c.list.rows().into_iter().map(|i| c.list.items()[i].id.clone()).collect(),
             _ => Vec::new(),
         }
     }
@@ -134,6 +134,17 @@ impl<K: Copy> Modals<K> {
     pub fn pick(&mut self, k: K, title: &str, rows: &[(String, String)]) {
         let mut list = ListView::new(A_LIST, Select::Single);
         list.set_items(rows.iter().map(|(id, l)| Item::new(id, l)).collect());
+        self.cur = Some((k, Modal::Pick(Chooser { title: title.to_string(), list })));
+    }
+    /// Open a search list of ready items (headings, a detail at the right); `current` is the chosen one. A typed word narrows it.
+    pub fn pick_items(&mut self, k: K, title: &str, items: Vec<Item>, current: Option<&str>) {
+        let mut list = ListView::new(A_LIST, Select::Single);
+        list.style = iyakki_ui_sdk::listview::ListStyle::Cards;
+        list.set_items(items);
+        if let Some(c) = current {
+            list.pick.choose(c);
+            list.cursor_to(c);
+        }
         self.cur = Some((k, Modal::Pick(Chooser { title: title.to_string(), list })));
     }
     pub fn open_form(&mut self, k: K, f: ModalForm) {

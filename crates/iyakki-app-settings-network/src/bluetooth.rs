@@ -19,12 +19,13 @@ use iyakki_settings_devices::BtPort;
 use iyakki_settings_panel::{Gate, Open, SettingsPanel};
 use iyakki_ui_sdk::app::Flow;
 use iyakki_ui_sdk::assistant::ToolSpec;
-use iyakki_ui_sdk::canvas::{Canvas, TextStyle};
+use iyakki_ui_sdk::canvas::{Canvas, Hit, Role, TextStyle};
 use iyakki_ui_sdk::cx::UiCx;
 use iyakki_ui_sdk::event::{UiEvent, UiKey};
 use iyakki_ui_sdk::geom::Rect;
 use iyakki_ui_sdk::modalform::ModalForm;
 use iyakki_ui_sdk::size::TypeRole;
+use iyakki_ui_sdk::tokens::Space;
 
 use crate::cards::{self, CardSpec};
 use crate::draw::{Ink, Tone};
@@ -36,6 +37,9 @@ use crate::{AREA, GROUP};
 
 /// The words the search finds the page by (the old `Tab::keywords`).
 pub const KEYWORDS: &str = "bluetooth wireless pairing headphones keyboard mouse adapter tether phone audio speaker scan pair firmware";
+
+/// The dim backdrop behind the scan popup swallows a tap (below the page's own action numbers).
+const A_PICK_BACKDROP: u32 = 2600;
 
 /// The heartbeat the model counts in: about 30 a second.
 const TICKS_PER_SEC: u64 = 30;
@@ -50,12 +54,14 @@ enum Act {
     Scan,
     StopScan,
     Nearby(usize),
-    More,
+    Rescan,
+    Close,
     Fix(Fix),
     Yes,
     No,
     AudioPairing,
     Revert,
+    Retry,
 }
 
 /// What a control of a paired device's card does.
@@ -95,7 +101,8 @@ pub struct BluetoothPanel {
     fr: Frame<Act, FormKind>,
     started: bool,
     sel: usize,
-    all: bool,
+    /// The scan popup is open (owner 2026-12-08, KI-5979: the found devices are a popup, not a list on the page).
+    picker: bool,
     asked: Option<Change>,
     guard: Guard<Undo>,
     tick: u64,
@@ -109,7 +116,7 @@ pub struct BluetoothPanel {
 
 impl BluetoothPanel {
     pub fn new(port: Arc<dyn BtPort>) -> BluetoothPanel {
-        BluetoothPanel { model: BtModel::new(port.clone()), port, fr: Frame::new(), started: false, sel: 0, all: false, asked: None, guard: Guard::new(), tick: 0, now: 0, resume: None, expanded: Vec::new(), menu: None }
+        BluetoothPanel { model: BtModel::new(port.clone()), port, fr: Frame::new(), started: false, sel: 0, picker: false, asked: None, guard: Guard::new(), tick: 0, now: 0, resume: None, expanded: Vec::new(), menu: None }
     }
 
     pub fn status(&self) -> Option<&(bool, String)> {
@@ -131,6 +138,28 @@ impl BluetoothPanel {
 
     pub fn form(&self) -> Option<&ModalForm> {
         self.fr.form_ref()
+    }
+
+    /// Whether the scan popup is open.
+    pub fn picker_open(&self) -> bool {
+        self.picker
+    }
+
+    /// The names the popup offers, strongest signal first.
+    pub fn picker_names(&self) -> Vec<String> {
+        self.picker_rows().into_iter().map(|r| r.name).collect()
+    }
+
+    /// The devices the popup offers: only those that can be paired here, strongest signal first.
+    fn picker_rows(&self) -> Vec<iyakki_settings_devices::bt::NearbyRow> {
+        let mut rows: Vec<_> = self.model.nearby("", true).rows.into_iter().filter(|r| r.pairable).collect();
+        rows.sort_by(|a, b| b.rssi.cmp(&a.rssi).then_with(|| a.name.cmp(&b.name)));
+        rows
+    }
+
+    fn close_picker(&mut self) {
+        self.picker = false;
+        self.model.stop_scan();
     }
 
     pub fn selected(&self) -> usize {
@@ -250,6 +279,11 @@ impl BluetoothPanel {
                 self.sel = i;
                 return;
             }
+            Act::Retry => {
+                self.model.invalidate();
+                self.model.poll(self.tick);
+                return;
+            }
             Act::Revert => return self.revert(),
             Act::Yes => {
                 let r = self.model.pair_answer(true);
@@ -268,24 +302,23 @@ impl BluetoothPanel {
             Act::Switch => self.switch(),
             Act::Scan => {
                 let r = self.model.start_scan();
+                self.picker = r.is_ok();
                 self.say(r);
             }
-            Act::StopScan => {
-                self.model.stop_scan();
-                self.fr.ok("Scan stopped.");
-            }
+            Act::StopScan => self.close_picker(),
             Act::Nearby(i) => {
-                let n = self.model.nearby("", self.all);
-                match n.rows.get(i) {
-                    Some(r) if r.pairable => {
-                        let r = self.model.start_pair(&r.address.clone());
-                        self.say(r);
-                    }
-                    Some(r) => self.fr.fail(if r.note.is_empty() { "That device cannot be paired here.".to_string() } else { r.note.clone() }),
-                    None => {}
+                // the same core call as before; the popup goes away and the pairing question is on the page
+                if let Some(r) = self.picker_rows().get(i) {
+                    self.close_picker();
+                    let r = self.model.start_pair(&r.address.clone());
+                    self.say(r);
                 }
             }
-            Act::More => self.all = !self.all,
+            Act::Rescan => {
+                let r = self.model.start_scan();
+                self.say(r);
+            }
+            Act::Close => self.close_picker(),
             Act::Fix(Fix::Firmware) => self.fr.ok("Get the firmware from the Store: Setup. The file is fetched for your own Mac at your click and never shipped."),
             Act::Fix(Fix::LoadDriver) => {
                 let r = self.model.load_driver();
@@ -296,13 +329,13 @@ impl BluetoothPanel {
                 self.say(r);
             }
             Act::Button(b) => self.button(b),
-            Act::Card(..) | Act::Row(_) | Act::Revert | Act::Yes | Act::No => {}
+            Act::Card(..) | Act::Row(_) | Act::Revert | Act::Retry | Act::Yes | Act::No => {}
         }
     }
 
     fn switch(&mut self) {
         if !self.model.view.switch.can_toggle() {
-            return self.fr.fail(self.model.view.switch.why());
+            return self.fr.fail(&self.model.view.why_text());
         }
         let on = self.model.view.switch == Switch::On;
         if on {
@@ -442,6 +475,12 @@ impl BluetoothPanel {
             let id = self.fr.reg(Act::Revert);
             y = ink.buttons(c, 0.0, y, w, &[("Revert".to_string(), id, true)]);
         }
+        if let Some(what) = self.model.unserved().map(str::to_string) {
+            // F-SDK-9976d: the control did not answer; say so with a Retry, never "No device is paired yet"
+            y = ink.para(c, 0.0, y, w, &format!("The core did not answer: {what}. This does not mean nothing is paired. Choose Retry."), TypeRole::Body, Tone::Warn, TextStyle::Bold);
+            let id = self.fr.reg(Act::Retry);
+            return ink.buttons(c, 0.0, y, w, &[("Retry".to_string(), id, true)]);
+        }
         let v = self.model.view.clone();
         // the controller: one group, the switch on its heading
         let mut rows: Vec<Row> = vec![Row::new("Status", Some(v.switch.words()), Control::None, 0)];
@@ -452,7 +491,7 @@ impl BluetoothPanel {
             rows.push(Row::new(d, None, Control::None, 0));
         }
         if !v.switch.can_toggle() {
-            rows.push(Row::new(v.switch.why(), None, Control::None, 0));
+            rows.push(Row::new(&v.why_text(), None, Control::None, 0));
         }
         for f in v.fixes() {
             let id = self.fr.reg(Act::Fix(f));
@@ -490,49 +529,66 @@ impl BluetoothPanel {
             y = ink.para(c, 0.0, y, w, &format!("The phone's internet is connected: address {ip}."), TypeRole::Small, Tone::Good, TextStyle::Regular);
         }
 
-        // scan and nearby: the scan is one row, each device found a card
-        let scanning = self.model.scanning();
-        let (sid, label, sub) = match scanning {
-            ScanView::Running(s) => (self.fr.reg(Act::StopScan), format!("Stop scanning ({s} s)"), "Looking for devices near this computer.".to_string()),
-            ScanView::Idle => (self.fr.reg(Act::Scan), "Scan".to_string(), "Look for devices to pair.".to_string()),
-        };
-        let mut srows = vec![Row::new(&label, Some(&sub), Control::Chevron, sid)];
-        if let Some(e) = self.model.scan_error() {
-            srows.push(Row::new(&format!("The scan failed: {e}"), None, Control::None, 0));
-        }
-        y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("Nearby devices", srows));
-        let n = self.model.nearby("", self.all);
-        for (i, r) in n.rows.iter().enumerate() {
-            let body = 0;
-            let mut buttons = Vec::new();
-            if r.pairable {
-                buttons.push(("Pair".to_string(), self.fr.reg(Act::Nearby(i)), true));
-            }
-            let spec = CardSpec {
-                name: r.name.clone(),
-                badges: vec![(icon_word(r.icon).to_string(), BadgeTone::Neutral), (r.signal.to_string(), BadgeTone::Neutral)],
-                state: if r.pairable { "Ready to pair".to_string() } else { r.note.clone() },
-                tone: if r.pairable { Tone::Text } else { Tone::Muted },
-                switch: None,
-                body,
-                buttons,
-                menu: 0,
-                menu_items: Vec::new(),
-                menu_open: false,
-                expanded: false,
-                focused: false,
-                details: Vec::new(),
-                progress: None,
-            };
-            y = cards::draw(ink, c, 0.0, y, w, &spec);
-        }
-        if n.more > 0 || self.all {
-            let id = self.fr.reg(Act::More);
-            y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("", vec![Row::new(&(if self.all { "Show fewer devices".to_string() } else { format!("Show {} more devices", n.more) }), None, Control::Chevron, id)]));
-        } else if self.model.has_scanned() && n.rows.is_empty() {
-            y = ink.para(c, 0.0, y, w, "No new device was found.", TypeRole::Small, Tone::Muted, TextStyle::Regular);
-        }
+        // the scan is one row; what it finds opens in a popup (`draw_picker`)
+        let sid = self.fr.reg(Act::Scan);
+        y += settingrows::group(c, ink.th, ink.m, Rect::new(0.0, y, w, 0.0), &Group::new("Scan", vec![Row::new("Scan", Some("Look for devices to pair."), Control::Chevron, sid)]));
         y
+    }
+
+    /// The scan popup: a title, one row per device (name and signal, the whole row pairs it), the way it is going, Rescan and Close.
+    fn draw_picker(&mut self, c: &mut dyn Canvas, th: &iyakki_ui_sdk::theme::Theme, m: &iyakki_ui_sdk::size::Metrics) {
+        if !self.picker {
+            return;
+        }
+        let (w, h) = c.size();
+        let full = Rect::new(0.0, 0.0, w, h);
+        iyakki_ui_sdk::modal::scrim(c, th, full, A_PICK_BACKDROP);
+        let (pad, sm) = (m.gap(Space::Lg), m.gap(Space::Sm));
+        let pw = m.em(26.0).min(w - 2.0 * m.gap(Space::Md)).max(0.0);
+        let (title_s, body_s) = (m.size(TypeRole::Title), m.size(TypeRole::Body));
+        let row_h = m.control_h().max(m.leading(body_s) + sm);
+        let foot_h = row_h + pad;
+        let rows = self.picker_rows();
+        let status = match (self.model.scanning(), self.model.scan_error()) {
+            (_, Some(e)) => Some(format!("The scan failed: {e}")),
+            (ScanView::Running(s), None) => Some(format!("Looking for devices ({s} s)")),
+            (ScanView::Idle, None) if rows.is_empty() => Some("No new device was found.".to_string()),
+            _ => None,
+        };
+        let head_h = m.leading(title_s) + sm + if status.is_some() { m.leading(body_s) + sm } else { 0.0 };
+        let room = (h - 2.0 * m.gap(Space::Md) - 2.0 * pad - head_h - foot_h).max(row_h);
+        let fit = ((room / (row_h + sm)) as usize).max(1);
+        let shown = rows.len().min(fit);
+        let ph = (2.0 * pad + head_h + shown as f32 * (row_h + sm) + foot_h).min(h);
+        let panel = Rect::new((w - pw) / 2.0, ((h - ph) / 2.0).max(0.0), pw, ph);
+        iyakki_ui_sdk::widgets::panel(c, th, m, panel);
+        let (x, iw) = (panel.x + pad, panel.w - 2.0 * pad);
+        let mut y = panel.y + pad;
+        c.text(x, y, title_s, th.text, "Bluetooth devices", TextStyle::Bold);
+        y += m.leading(title_s) + sm;
+        if let Some(st) = status {
+            let bad = self.model.scan_error().is_some();
+            let line = iyakki_ui_sdk::canvas::fit(c, body_s, &st, TextStyle::Regular, iw);
+            c.text(x, y, body_s, if bad { th.err } else { th.muted }, &line, TextStyle::Regular);
+            y += m.leading(body_s) + sm;
+        }
+        for (i, r) in rows.iter().take(shown).enumerate() {
+            let rect = Rect::new(x, y, iw, row_h);
+            c.rrect(rect, sm, th.card);
+            let sw = c.measure(body_s, r.signal, TextStyle::Regular);
+            let name = iyakki_ui_sdk::canvas::fit(c, body_s, &r.name, TextStyle::Bold, (iw - sw - sm - sm - sm).max(0.0));
+            let ty = y + (row_h - m.leading(body_s)) / 2.0;
+            c.text(x + sm, ty, body_s, th.text, &name, TextStyle::Bold);
+            c.text(x + iw - sw - sm, ty, body_s, th.muted, r.signal, TextStyle::Regular);
+            let id = self.fr.reg(Act::Nearby(i));
+            c.hit(rect, Hit::new(id, format!("Pair ({})", r.name), Role::Button));
+            y += row_h + sm;
+        }
+        let (rescan, close) = (self.fr.reg(Act::Rescan), self.fr.reg(Act::Close));
+        let bw = iyakki_ui_sdk::widgets::button_width(c, m, "Rescan").max(iyakki_ui_sdk::widgets::button_width(c, m, "Close"));
+        let by = panel.y + panel.h - pad - row_h;
+        iyakki_ui_sdk::widgets::button(c, th, m, Rect::new(x + iw - bw, by, bw, row_h), "Close", close, true);
+        iyakki_ui_sdk::widgets::button(c, th, m, Rect::new(x + iw - 2.0 * bw - sm, by, bw, row_h), "Rescan", rescan, false);
     }
 
     fn paired_spec(&mut self, i: usize, r: &iyakki_settings_devices::bt::PairedRow) -> CardSpec {
@@ -671,6 +727,10 @@ impl SettingsPanel for BluetoothPanel {
         self.now = cx.now_ms;
         match self.fr.route(ev) {
             Got::Leave => {
+                if self.picker {
+                    self.close_picker();
+                    return Flow::Stay;
+                }
                 if self.menu.take().is_some() {
                     return Flow::Stay;
                 }
@@ -708,10 +768,11 @@ impl SettingsPanel for BluetoothPanel {
                     }
                     UiKey::Char(c) => match c {
                         'b' => self.act(Act::Switch),
-                        's' => self.act(if matches!(self.model.scanning(), ScanView::Idle) { Act::Scan } else { Act::StopScan }),
+                        's' if !self.picker => self.act(Act::Scan),
+                        'r' if self.picker => self.act(Act::Rescan),
                         'f' => self.act(Act::Button(RowAct::Forget)),
                         't' => self.act(Act::Button(RowAct::Tether)),
-                        'r' => self.act(Act::Revert),
+                        'r' if !self.picker => self.act(Act::Revert),
                         _ => {}
                     },
                     other => self.fr.scroll_key(other),
@@ -736,6 +797,7 @@ impl SettingsPanel for BluetoothPanel {
         let mut sc = self.fr.begin();
         sc.draw(canvas, &th, &m, area, &mut |c, v| self.body(c, ink, v.w));
         self.fr.end(sc);
+        self.draw_picker(canvas, &th, &m);
         self.fr.overlays(canvas, &th, &m);
     }
 }

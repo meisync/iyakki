@@ -531,4 +531,44 @@ mod tests {
             assert_eq!(writing_of(&writing_json(&w)), w);
         }
     }
+    // F-SDK-9994 (test-phase 2026-12-08): the pixels on the wire at the edges.
+    #[test]
+    fn pixels_on_the_wire_survive_every_padding_length_and_a_picture_that_is_not_rgba_or_too_big_is_refused() {
+        for len in 0..9usize {
+            let bytes: Vec<u8> = (0..len as u8).map(|b| b.wrapping_mul(37).wrapping_add(5)).collect();
+            assert_eq!(b64_decode(&b64_encode(&bytes)).as_deref(), Some(&bytes[..]), "{len} bytes");
+        }
+        let one = Image { format: ImageFormat::Rgba, width: 1, height: 1, seq: 7, data: std::sync::Arc::new(vec![1, 2, 3, 4]) };
+        let back = picture_of(&picture_json(&one)).unwrap();
+        assert!(back == one && back.seq == 7, "a 1x1 picture comes back as it went");
+        let mut v = picture_json(&one);
+        v["format"] = json!("rgb");
+        assert!(picture_of(&v).is_err(), "only straight RGBA");
+        let mut v = picture_json(&one);
+        v["data"] = json!("!!not base64!!");
+        assert_eq!(picture_of(&v).unwrap_err(), "The picture was not readable.");
+        let mut v = picture_json(&one);
+        v["height"] = json!(0);
+        assert!(picture_of(&v).is_err(), "a picture with no height");
+        // 600 x 600 x 4 = 1.44 MB is the right length for its size but over the SDK's image limit
+        let big = Image { format: ImageFormat::Rgba, width: 600, height: 600, seq: 1, data: std::sync::Arc::new(vec![0; 600 * 600 * 4]) };
+        assert!(picture_of(&picture_json(&big)).is_err(), "over the SDK's image limit");
+    }
+
+    #[test]
+    fn a_host_that_answers_no_picture_gives_none_and_the_answer_carries_the_pictures_own_number() {
+        let (mut p, mut mem, log) = rig("");
+        let id = mem.library()[0].id.clone();
+        mem.show_picture_images();
+        p.pictures_make(&id).unwrap();
+        // the wire answer for a picture that is not there is {"picture": null}, not an error
+        let none = serve(&mut mem, "picture_image", &format!(r#"{{"id":"{id}","n":99}}"#)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&none).unwrap()["picture"], Value::Null);
+        assert!(p.picture_image(&id, 99).is_none());
+        // the picture that is there is asked for by its own number and the host's port saw that call
+        let _ = log;
+        assert!(p.picture_image(&id, 1).is_some());
+        assert!(mem.calls().iter().any(|c| c == &format!("picture_image {id} 1")), "{:?}", mem.calls());
+    }
+
 }

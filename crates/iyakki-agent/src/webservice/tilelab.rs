@@ -62,6 +62,9 @@ pub struct LabExtras {
     pub camera: Option<Arc<dyn Fn() -> Result<Vec<u8>, String> + Send + Sync>>,
     /// The screen as it is now: (width, height, straight RGBA). `None`: the screen stays at the computer.
     pub screen: Option<Arc<dyn Fn() -> Result<(u32, u32, Vec<u8>), String> + Send + Sync>>,
+    /// The picture the person pasted into the page (F-SDK-9402a): PNG or JPEG bytes from their own picture slot; a sentence when the slot is empty. `None`: the clipboard
+    /// picture stays at the computer.
+    pub clipboard_picture: Option<Arc<dyn Fn() -> Result<Vec<u8>, String> + Send + Sync>>,
 }
 
 impl LabRig {
@@ -146,7 +149,7 @@ impl ServicesLab {
         let (s1, s2, s3) = (svc.clone(), svc.clone(), svc.clone());
         let (f1, f2, u1, u2, s4) = (files.clone(), files, user.to_string(), user.to_string(), svc.clone());
         let (u3, may_refresh) = (user.to_string(), policy.manage_settings);
-        let (s5, s6, u4, u5) = (svc.clone(), svc.clone(), user.to_string(), user.to_string());
+        let (s5, s6, u4, u5, u6) = (svc.clone(), svc.clone(), user.to_string(), user.to_string(), user.to_string());
         let extras = LabExtras {
             vision: Arc::new(crate::labkit::ServicesBackend(svc.clone())),
             read_file: Arc::new(move |path| f1.read_bytes(&u1, path, MAX_VISION_BYTES)),
@@ -169,6 +172,7 @@ impl ServicesLab {
                 let f = iyakki_agent_api::ServicesHandle::screen(&*s6).request(&u5, std::time::Duration::from_secs(10))?;
                 Ok((f.w, f.h, f.rgba))
             })),
+            clipboard_picture: Some(Arc::new(move || super::tiles::clipboard_image_get(&u6).ok_or_else(|| "The clipboard holds no picture: paste one into the page first.".to_string()))),
         };
         let rig = LabRig {
             catalogue: Arc::new(move || crate::labkit::catalogue(&s1)),
@@ -190,7 +194,7 @@ impl ServicesLab {
     fn start_vision(&mut self, v: iyakki_ui_sdk::lab::VisionJob) -> Result<(), String> {
         use iyakki_ui_sdk::lab::{Source, VisionOut};
         let Some(x) = &self.rig.extras else { return Err(LAB_AT_THE_COMPUTER.into()) };
-        // the camera and the screen are asked for one picture each, only when the page asks (the person's click); the clipboard picture stays at the computer
+        // the camera and the screen are asked for one picture each, only when the page asks (the person's click); the clipboard picture is the one the person pasted into the page (F-SDK-9402a)
         let remote = self.model_remote(&v.provider, &v.model);
         if remote && !self.approved.contains(&v.provider) {
             return Err(format!("Nothing was sent: you have not agreed to send to {} in this session.", v.provider));
@@ -210,7 +214,12 @@ impl ServicesLab {
                 (self.audit)("lab.screen", "one picture");
                 b
             }
-            Source::Clipboard => return Err(LAB_AT_THE_COMPUTER.into()),
+            Source::Clipboard => {
+                let grab = x.clipboard_picture.as_ref().ok_or_else(|| LAB_AT_THE_COMPUTER.to_string())?;
+                let b = grab()?;
+                (self.audit)("lab.clipboard", "one picture");
+                b
+            }
         };
         if bytes.len() > MAX_VISION_BYTES {
             return Err("That picture is bigger than 4 MB. Choose a smaller one, or make it smaller in the LAB app on the computer.".into());
@@ -522,6 +531,7 @@ mod tests {
             refresh: Arc::new(|| Ok("Read the lists of 2 providers.".into())),
             camera: None,
             screen: None,
+            clipboard_picture: None,
         });
         let mut p = ServicesLab::new(rig, audit);
         let vision = |provider: &str, model: &str, path: &str| Job::Vision(VisionJob { provider: provider.into(), model: model.into(), question: "what is secret here".into(), source: Source::File(path.into()) });
@@ -622,6 +632,7 @@ mod tests {
                 g2.lock().unwrap().1 += 1;
                 Ok((3840, 2160, [30u8, 60, 90, 255].repeat(3840 * 2160)))
             })),
+            clipboard_picture: None,
         });
         let mut p = ServicesLab::new(rig, audit);
         let ask = |s: Source| Job::Vision(VisionJob { provider: "local".into(), model: "eye".into(), question: "what is secret here".into(), source: s });
@@ -651,5 +662,66 @@ mod tests {
         assert!(p.start(ask(Source::Clipboard)).unwrap_err().contains("LAB app on the computer"));
         let all = lines.lock().unwrap().join("|");
         assert!(all.contains("lab.camera one picture") && all.contains("lab.screen one picture") && all.contains("lab.vision eye on local") && !all.contains("secret"), "{all}");
+    }
+
+    /// F-SDK-9402a (test first, 2026-12-09): the picture the person pasted into the page is a source of a question. The page puts it in the person's own picture slot on their
+    /// own paste (never read by the service on its own); asking reads it once as it is, an empty slot is a sentence and nothing is sent, a service that gives no slot says so,
+    /// and the audit line says `lab.clipboard one picture`, never the question. Video frames stay at the computer (no frame reader in the tile host). Fakes only.
+    #[test]
+    fn the_pasted_picture_is_asked_about_and_an_empty_clipboard_sends_nothing() {
+        use iyakki_shared::lab::{CallTrace, VisionAnswer, VisionBackend, VisionRequest};
+        use iyakki_ui_sdk::lab::{Catalogue, Job, Kind, LabModel, Poll, Sees, Source, VisionJob};
+        struct Eyes(Mutex<Vec<Vec<u8>>>);
+        impl VisionBackend for Eyes {
+            fn ask(&self, r: &VisionRequest, _c: &std::sync::atomic::AtomicBool, _t: &mut dyn FnMut(&str)) -> (Result<VisionAnswer, String>, CallTrace) {
+                self.0.lock().unwrap().push(r.images[0].clone());
+                (Ok(VisionAnswer { text: "A note.".into(), tokens: None, streamed: false }), CallTrace::default())
+            }
+        }
+        struct NoDraw;
+        impl iyakki_shared::lab::PictureBackend for NoDraw {
+            fn draw(&self, _r: &iyakki_ui_sdk::lab::PictureRequest) -> (Result<(Vec<u8>, &'static str), String>, iyakki_shared::providers::ImageTrace) {
+                (Err("not used".into()), Default::default())
+            }
+        }
+        let model = LabModel { provider: "local".into(), kind: Kind::OpenAi, model: "eye".into(), remote: false, place: "this computer", size_gb: None, defaults: None, loaded: true, sees: Sees::Yes, why: "listed".into() };
+        let cat = Catalogue { vision: vec![model], ..Default::default() };
+        let eyes = Arc::new(Eyes(Mutex::new(vec![])));
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let l2 = lines.clone();
+        let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(move |a, s| l2.lock().unwrap().push(format!("{a} {s}")));
+        let mut px = tiny_skia::Pixmap::new(20, 20).unwrap();
+        px.fill(tiny_skia::Color::from_rgba8(200, 10, 40, 255));
+        let pasted = px.encode_png().unwrap();
+        let slot = Arc::new(Mutex::new(None::<Vec<u8>>));
+        let s2 = slot.clone();
+        let rig = LabRig::new(Arc::new(move || cat.clone()), Arc::new(NoDraw), Arc::new(|| true), Arc::new(|_, _| Ok(Sees::Yes))).with_extras(LabExtras {
+            vision: eyes.clone(),
+            read_file: Arc::new(|_| Err("no file".into())),
+            save_file: Arc::new(|_, _| Err("no".into())),
+            copy: Arc::new(|_| Ok(())),
+            refresh: Arc::new(|| Ok(String::new())),
+            camera: None,
+            screen: None,
+            clipboard_picture: Some(Arc::new(move || s2.lock().unwrap().clone().ok_or_else(|| "The clipboard holds no picture: paste one into the page first.".to_string()))),
+        });
+        let mut p = ServicesLab::new(rig, audit);
+        let ask = || Job::Vision(VisionJob { provider: "local".into(), model: "eye".into(), question: "what is secret here".into(), source: Source::Clipboard });
+        // nothing pasted: a sentence, nothing sent, no job left over
+        assert!(p.start(ask()).unwrap_err().contains("holds no picture"));
+        assert!(matches!(p.poll(), Poll::Idle));
+        assert!(eyes.0.lock().unwrap().is_empty());
+        // pasted: the model gets the picture as it was
+        *slot.lock().unwrap() = Some(pasted.clone());
+        p.start(ask()).unwrap();
+        let out = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.poll() {
+            Poll::VisionDone(r) => Ok(r),
+            Poll::Running(_) => Err("running".to_string()),
+            other => panic!("{other:?}"),
+        });
+        assert_eq!(out.unwrap().text, "A note.");
+        assert_eq!(eyes.0.lock().unwrap()[0], pasted);
+        let all = lines.lock().unwrap().join("|");
+        assert!(all.contains("lab.clipboard one picture") && !all.contains("secret"), "{all}");
     }
 }

@@ -98,6 +98,7 @@ members = [
     "crates/iyakki-ui-sdk",
     "crates/iyakki-app-edit",
     "crates/iyakki-app-sample",
+    "crates/iyakki-app-machines",
     "crates/iyakki-app-terminal",
     "crates/iyakki-app-markdown",
     "crates/iyakki-app-launcher",
@@ -204,10 +205,12 @@ members = [
     "crates/iyakki-fw",
     "crates/iyakki-linuxinit",
     "crates/iyakki-vpn",
+    "crates/iyakki-wg-engine",
     "crates/iyakki-filter",
     "crates/iyakki-relcheck",
     "crates/iyakki-store-server",
     "crates/iyakki-relay",
+    "crates/iyakki-tlsprov",
     "crates/iyakki-stage1",
     "crates/iyakki-rfb",
     "crates/iyakki-schema",
@@ -232,7 +235,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0-alpha.14"
+version = "0.1.0-alpha.15"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -245,6 +248,7 @@ iyakki-diskcrypt = { path = "crates/iyakki-diskcrypt" }
 iyakki-disks-model = { path = "crates/iyakki-disks-model" }
 iyakki-battery = { path = "crates/iyakki-battery" }
 iyakki-clockfloor = { path = "crates/iyakki-clockfloor" }
+iyakki-tlsprov = { path = "crates/iyakki-tlsprov" }
 iyakki-macrecovery = { path = "crates/iyakki-macrecovery" }
 iyakki-regex = { path = "crates/iyakki-regex" }
 iyakki-openpgp = { path = "crates/iyakki-openpgp" }

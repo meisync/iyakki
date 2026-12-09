@@ -33,6 +33,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 2000 button Behind%20the%20dialog
 rrect 8 315.55 344 108.9 10 0c0e13ff
+outline 8 315.55 344 108.9 10 1 3a3f4eff
 text 20 327.55 20 eaedf4ff bold Delete%20this%20key%3F
 clip 20 360.55 320 18.9
 text 20 360.55 14 acb2c2ff regular Delete%20app%2Fcolor%20from%20Consul%3F

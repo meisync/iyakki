@@ -3,6 +3,7 @@ grad 0 0 800 480 16181fff 0b0c11ff
 rect 0 0 800 480 0b0c0faa
 hit 0 0 800 480 300 button Behind%20the%20dialog
 rrect 205 129.6 390 220.8 10 0c0e13ff
+outline 205 129.6 390 220.8 10 1 3a3f4eff
 text 217 141.6 20 eaedf4ff bold Bring%20in%20%E2%80%9CAlbum%E2%80%9D%3A%20link%20it%20or
 text 217 168.6 20 eaedf4ff bold copy%20it%3F
 clip 217 201.6 366 37.8

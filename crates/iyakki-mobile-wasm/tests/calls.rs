@@ -230,3 +230,36 @@ fn a_typed_computer_a_vpn_profile_and_a_station_are_checked_as_json() {
     assert!(station_check("Jazz FM\nhttp://jazz.example.org/live.mp3").contains("secure address"));
     assert!(station_check("only a name").starts_with("{\"ok\":false"));
 }
+
+#[test]
+fn the_tunnel_rule_answers_start_keep_and_stop_with_the_state_the_page_keeps() {
+    let first = vpn_use("state off\nmode a when\nevent acquire a\n");
+    assert_eq!(first, "{\"ok\":true,\"step\":\"start\",\"state\":\"starting\",\"open\":[[\"a\",1]]}");
+    let second = vpn_use("state up\nmode a when\nmode b when\nopen a 1\nevent acquire b\n");
+    assert_eq!(second, "{\"ok\":true,\"step\":\"keep\",\"state\":\"up\",\"open\":[[\"a\",1],[\"b\",1]]}");
+    let third = vpn_use("state up\nmode a when\nopen a 1\nevent release a\n");
+    assert_eq!(third, "{\"ok\":true,\"step\":\"stop\",\"state\":\"stopping\",\"open\":[]}");
+    let always = vpn_use("state off\nmode h always\nevent started\n");
+    assert!(always.contains("\"step\":\"start\""), "{always}");
+    let down = vpn_use("state stopping\nmode a when\nopen a 1\nevent down\n");
+    assert!(down.contains("\"step\":\"start\""), "{down}");
+}
+
+#[test]
+fn the_tunnel_rule_refuses_what_it_cannot_read_and_never_starts_for_an_off_computer() {
+    for bad in ["", "event\n", "event fly a\n", "state sideways\nevent started\n", "mode a when\n", "open a x\nevent started\n", "event acquire\n"] {
+        let got = vpn_use(bad);
+        assert!(got.starts_with("{\"ok\":false,\"error\":"), "{bad:?} -> {got}");
+    }
+    assert!(vpn_use("state off\nmode a off\nevent acquire a\n").contains("\"step\":\"keep\""));
+}
+
+#[test]
+fn the_route_request_may_carry_the_computers_own_vpn_setting() {
+    let pin = hex(&[0x11; 32]);
+    let base = format!("mode direct\nuse always\ntunnel none\npin {pin}\ndirect 192.168.1.20:8443\nvpn 10.77.0.2:8443\n");
+    let got = route_choose(&base);
+    assert!(got.contains("\"code\":\"vpn-not-set-up\""), "a computer that wants the VPN is not reached directly by a global 'directly only': {got}");
+    let off = route_choose(&base.replace("use always", "use off"));
+    assert!(off.contains("\"code\":\"unreachable\"") || off.contains("nothing"), "{off}");
+}

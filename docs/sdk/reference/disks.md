@@ -94,6 +94,7 @@ Methods:
 - `fn copy_text(&mut self, text: &str)`: Put a text in the person's copy slot (the open folder's path, to paste into a file picker).
 - `fn announce(&mut self, text: &str)`: A short word for the dock when a new removable drive appears (the shell shows a toast); nothing in tests.
 - `fn open_in_files(&mut self, _folder: &str) -> Result<(), String>  // has a default`: F-SDK-2500: open the mounted folder `folder` in the Files app (the main button of the attach card). A host that has no Files says so in a sentence.
+- `fn take_open_request(&mut self) -> Option<(String, String)>  // has a default`: F-SDK-9581: what the shell is asked to do after `open_in_files` was accepted: `(app, item)`, taken once (`("files", "folder:<path inside the person's files>")`). The default asks for nothing.
 
 ### struct `MemDisks`
 

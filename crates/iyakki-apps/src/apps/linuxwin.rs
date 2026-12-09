@@ -79,6 +79,11 @@ impl Drop for LinuxWinApp {
 }
 
 impl App for LinuxWinApp {
+    /// F-SHELL-68: leaving stops the sandbox (`Drop`), so a program that runs in a window is work the person would lose; no Save, the card offers
+    /// Discard or Keep working.
+    fn unsaved_work(&self) -> Option<crate::apps::Unsaved> {
+        self.tile.running().then(|| crate::apps::Unsaved { what: "The Linux program that is running in its window".into(), can_save: false })
+    }
     fn title(&self) -> &'static str {
         self.tile.title()
     }

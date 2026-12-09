@@ -24,6 +24,9 @@ use std::time::Duration;
 struct Fake {
     calls: Arc<Mutex<Vec<(String, String, String)>>>,
     answers: bool,
+    /// What `mobile.waiting` says now (its digest), and every `set_stream` the session made.
+    digest: Arc<Mutex<String>>,
+    streams: Arc<Mutex<Vec<bool>>>,
 }
 
 impl Screen for Fake {
@@ -31,6 +34,9 @@ impl Screen for Fake {
         "ann".into()
     }
     fn input(&mut self, _: Input) {}
+    fn set_stream(&mut self, on: bool) {
+        self.streams.lock().unwrap().push(on);
+    }
     fn viewing(&mut self, _: bool) {}
     fn step(&mut self) -> Option<Frame> {
         None
@@ -54,6 +60,9 @@ impl Screen for Fake {
             return Err(AppRefusal::new("failed", "the shell did not answer in time"));
         }
         let id = line.split(' ').nth(1).unwrap_or("0");
+        if line.contains("mobile.waiting") {
+            return Ok(format!("ok {id} mobile.waiting\n{}\t1000\t1\ntask-1\tshop\tAdd the page\tquestion", self.digest.lock().unwrap()));
+        }
         Ok(format!("ok {id} agents.agents\n1000\ntask-1\tshop\tAdd the page"))
     }
     fn finished(&self) -> bool {
@@ -62,6 +71,8 @@ impl Screen for Fake {
 }
 
 struct FakeGate {
+    digest: Arc<Mutex<String>>,
+    streams: Arc<Mutex<Vec<bool>>>,
     calls: Arc<Mutex<Vec<(String, String, String)>>>,
     answers: bool,
     ep: Arc<ClientEndpoint>,
@@ -70,7 +81,7 @@ struct FakeGate {
 impl Gate for FakeGate {
     fn login(&self, user: &str, password: &str) -> Result<Box<dyn Screen>, LoginError> {
         if user == "ann" && password == "right" {
-            Ok(Box::new(Fake { calls: self.calls.clone(), answers: self.answers }))
+            Ok(Box::new(Fake { calls: self.calls.clone(), answers: self.answers, digest: self.digest.clone(), streams: self.streams.clone() }))
         } else {
             Err(LoginError::Invalid)
         }
@@ -80,10 +91,13 @@ impl Gate for FakeGate {
     }
 }
 
-struct Card;
+/// The person's card: answers what the test says (Deny by default) and remembers what was asked.
+struct Card(Arc<Mutex<(CardAnswer, Vec<(String, String, String)>)>>);
 impl CardAsk for Card {
-    fn ask(&self, _: &Caller, _: &str, _: &str) -> CardAnswer {
-        CardAnswer::Deny
+    fn ask(&self, who: &Caller, capability: &str, label: &str) -> CardAnswer {
+        let mut g = self.0.lock().unwrap();
+        g.1.push((who.device.clone(), capability.to_string(), label.to_string()));
+        g.0
     }
 }
 
@@ -98,6 +112,9 @@ impl CallHandler for Calls {
 }
 
 struct Rig {
+    card: Arc<Mutex<(CardAnswer, Vec<(String, String, String)>)>>,
+    digest: Arc<Mutex<String>>,
+    streams: Arc<Mutex<Vec<bool>>>,
     srv: Server,
     data: PathBuf,
     calls: Arc<Mutex<Vec<(String, String, String)>>>,
@@ -128,14 +145,17 @@ fn rig(tag: &str, answers: bool) -> Rig {
     let data = dir(tag);
     link::set_enabled(&data, true).unwrap();
     let log = Arc::new(MemoryLog::new(200));
+    let card = Arc::new(Mutex::new((CardAnswer::Deny, Vec::new())));
     // the real approval book in the temporary data folder: the Mobile view is switched with the same function Settings and the chat tool use
-    let broker = Arc::new(Broker::new(Arc::new(iyakki_agent::accessbroker::FileLookup::for_data(&data)), Arc::new(Card), log.clone(), Arc::new(|| iyakki_agent::clock::now_unix())));
+    let broker = Arc::new(Broker::new(Arc::new(iyakki_agent::accessbroker::FileLookup::for_data(&data)), Arc::new(Card(card.clone())), log.clone(), Arc::new(|| iyakki_agent::clock::now_unix())));
     let audit = Arc::new(Mutex::new(Vec::<String>::new()));
     let a2 = audit.clone();
     let ep = Arc::new(ClientEndpoint::with_limit(&data, broker, Arc::new(Calls), Arc::new(move |u: &str, a: &str, d: &str| a2.lock().unwrap().push(format!("{u}|{a}|{d}"))), FailLimit::new(50, Duration::from_secs(60))));
     let calls = Arc::new(Mutex::new(Vec::new()));
-    let srv = Server::start(Config { addr: "127.0.0.1:0".into(), tls: None }, Arc::new(FakeGate { calls: calls.clone(), answers, ep })).unwrap();
-    Rig { srv, data, calls, audit, log }
+    let digest = Arc::new(Mutex::new("d1".to_string()));
+    let streams = Arc::new(Mutex::new(Vec::new()));
+    let srv = Server::start(Config { addr: "127.0.0.1:0".into(), tls: None }, Arc::new(FakeGate { digest: digest.clone(), streams: streams.clone(), calls: calls.clone(), answers, ep })).unwrap();
+    Rig { card, digest, streams, srv, data, calls, audit, log }
 }
 
 fn masked(op: u8, p: &[u8]) -> Vec<u8> {
@@ -160,6 +180,7 @@ fn masked(op: u8, p: &[u8]) -> Vec<u8> {
 enum Got {
     Answer(String),
     Err(String, String),
+    Event(String),
     Msg(ServerMsg),
 }
 
@@ -222,11 +243,24 @@ impl Client {
                 let f = |k: &str| v[k].as_str().unwrap_or_default().to_string();
                 return match v["t"].as_str() {
                     Some("port_answer") => Got::Answer(f("text")),
+                    Some("port_event") => Got::Event(f("text")),
                     _ => Got::Err(f("code"), f("message")),
                 };
             }
             return Got::Msg(proto::decode_server(t).expect("a message of the protocol"));
         }
+    }
+
+    /// The next message within `ms`, or none.
+    fn within(&mut self, ms: u64) -> Option<Got> {
+        self.s.set_read_timeout(Some(Duration::from_millis(ms))).unwrap();
+        let mut first = [0u8; 1];
+        let got = match self.s.peek(&mut first) {
+            Ok(n) if n > 0 => Some(self.next()),
+            _ => None,
+        };
+        self.s.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        got
     }
 
     fn hello(&mut self, offer_ports: bool) -> (String, Vec<String>) {
@@ -383,4 +417,134 @@ fn a_screen_that_answers_no_calls_says_unsupported_and_a_newer_message_type_is_s
     }
     c.send(&ClientMsg::Ping { ts: 4 });
     assert_eq!(c.next(), Got::Msg(ServerMsg::Pong { ts: 4 }));
+}
+
+// F-MOB-121: the live feed. A phone that asks `mobile.watch on` gets one pushed event when what the computer's `mobile.waiting` says moves,
+// never faster than every two seconds, nothing while it stays the same, and the screen stops streaming pictures to it.
+#[test]
+fn a_watching_phone_is_told_once_when_the_summary_moves_not_while_it_stays_and_never_faster_than_every_two_seconds() {
+    let r = rig("watch", true);
+    let (mut c, _, device) = connect(&r, 7, "Phone", true);
+    set_mobile_scopes(&r.data, &device, MOBILE_DEFAULT, "ann", now() as i64).unwrap();
+    assert!(c.within(2600).is_none(), "nobody asked to watch: nothing is pushed");
+    assert_eq!(c.call("call 1 mobile.watch\ton\tquiet"), Got::Answer("ok 1 mobile.watch\non".into()));
+    assert_eq!(r.streams.lock().unwrap().last(), Some(&false), "a watching session does not stream the picture");
+    let t0 = std::time::Instant::now();
+    // the first look is news (the phone has seen nothing yet)
+    match c.within(4000) {
+        Some(Got::Event(t)) => assert!(t.starts_with("ok 0 mobile.waiting\nd1\t"), "{t}"),
+        other => panic!("{other:?}"),
+    }
+    // the same digest: silence
+    assert!(c.within(2600).is_none(), "nothing moved, nothing is pushed");
+    // it moves: one event, carrying the new digest; several moves inside one interval make one event
+    *r.digest.lock().unwrap() = "d2".into();
+    let moved = std::time::Instant::now();
+    *r.digest.lock().unwrap() = "d3".into();
+    match c.within(4000) {
+        Some(Got::Event(t)) => assert!(t.contains("\nd3\t"), "{t}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(moved.duration_since(t0) >= Duration::from_millis(2000), "rate limit");
+    assert!(c.within(2600).is_none());
+    // every look is a call by the session itself, as the device (its scopes), never faster than every two seconds
+    let n = r.calls.lock().unwrap().iter().filter(|(d, s, l)| *d == device && s.contains("work.read") && l.contains("mobile.waiting")).count();
+    assert!(n >= 2 && n as u64 <= t0.elapsed().as_secs() / 2 + 3, "{n} looks in {:?}", t0.elapsed());
+    // off: nothing more
+    assert_eq!(c.call("call 2 mobile.watch\toff"), Got::Answer("ok 2 mobile.watch\noff".into()));
+    *r.digest.lock().unwrap() = "d4".into();
+    assert!(c.within(2600).is_none());
+    // audited by the device and on/off only: no title, no digest
+    let audit = r.audit.lock().unwrap().join("\n");
+    assert!(audit.contains(&format!("ann|client.port.watch|{device} on")) && audit.contains(&format!("ann|client.port.watch|{device} off")), "{audit}");
+    assert!(!audit.contains("Add the page") && !audit.contains("d3"), "{audit}");
+}
+
+#[test]
+fn watching_needs_the_read_scope_and_the_agreed_capability_and_a_switch_turned_off_ends_it() {
+    let r = rig("watch-scope", true);
+    let (mut old, _, _) = connect(&r, 8, "Old", false);
+    assert_eq!(code(old.call("call 1 mobile.watch\ton")), "capability_missing");
+    let (mut c, _, device) = connect(&r, 9, "Phone", true);
+    // off for the device: told off, as for every call
+    assert_eq!(code(c.call("call 1 mobile.watch\ton")), "off");
+    // write-only: no
+    set_mobile_scopes(&r.data, &device, &["work.answer"], "ann", now() as i64).unwrap();
+    assert_eq!(c.call("call 2 mobile.watch\ton"), Got::Answer("no 2 mobile.watch scope\tThis phone may not read your work on this computer.".into()));
+    set_mobile_scopes(&r.data, &device, MOBILE_DEFAULT, "ann", now() as i64).unwrap();
+    assert_eq!(c.call("call 3 mobile.watch\tmaybe"), Got::Answer("no 3 mobile.watch bad_request\tSay on or off.".into()));
+    assert_eq!(c.call("call 4 mobile.watch\ton"), Got::Answer("ok 4 mobile.watch\non".into()));
+    assert!(matches!(c.within(4000), Some(Got::Event(_))));
+    // the person switches the Mobile view off for this device: the next look says so once and the watch ends
+    set_mobile_scopes(&r.data, &device, &[], "ann", now() as i64).unwrap();
+    assert_eq!(c.within(4500), Some(Got::Err("off".into(), "The Mobile view was switched off for this device on the computer.".into())));
+    *r.digest.lock().unwrap() = "d9".into();
+    assert!(c.within(2600).is_none());
+    // a call that is not a call the session knows still goes to the screen as before
+    set_mobile_scopes(&r.data, &device, MOBILE_DEFAULT, "ann", now() as i64).unwrap();
+    assert!(matches!(c.call("call 5 agents.agents"), Got::Answer(_)));
+}
+
+#[test]
+fn a_mute_on_the_computer_refuses_the_watch_and_ends_one_that_runs_without_touching_the_mobile_view() {
+    let r = rig("watch-mute", true);
+    let (mut c, _, device) = connect(&r, 10, "Phone", true);
+    set_mobile_scopes(&r.data, &device, MOBILE_DEFAULT, "ann", now() as i64).unwrap();
+    link::notify::set_muted(&r.data, &device, true).unwrap();
+    assert_eq!(c.call("call 1 mobile.watch\ton"), Got::Answer("no 1 mobile.watch muted\tWatching is switched off for this phone on the computer.".into()));
+    // the Mobile view itself is untouched
+    assert!(matches!(c.call("call 2 agents.agents"), Got::Answer(a) if a.starts_with("ok 2 ")));
+    link::notify::set_muted(&r.data, &device, false).unwrap();
+    assert_eq!(c.call("call 3 mobile.watch\ton"), Got::Answer("ok 3 mobile.watch\non".into()));
+    assert!(matches!(c.within(4000), Some(Got::Event(_))));
+    link::notify::set_muted(&r.data, &device, true).unwrap();
+    assert_eq!(c.within(4500), Some(Got::Err("muted".into(), "Watching was switched off for this phone on the computer.".into())));
+    assert!(c.within(2600).is_none());
+}
+
+// Owner report 2026-12-07 ("clicking on Mobile view, it is not switching"): a device the Mobile view is off for can ASK; the person at the computer
+// answers a card; only Allow gives the default scopes (never control or approve); nothing is granted by asking.
+#[test]
+fn a_device_with_the_mobile_view_off_can_ask_the_computer_and_only_the_persons_allow_switches_it_on_with_the_default_scopes() {
+    let r = rig("ask", true);
+    let (mut c, _, device) = connect(&r, 11, "IYAKKI app on SM-E156B", true);
+    assert!(mobile_scopes(&r.data, &device).is_empty());
+    // the person says no: nothing changes, the device is told in words, the card named the device
+    assert_eq!(c.call("call 1 mobile.ask"), Got::Answer("no 1 mobile.ask declined\tThe person at the computer said no.".into()));
+    assert!(mobile_scopes(&r.data, &device).is_empty(), "asking grants nothing");
+    assert_eq!(r.card.lock().unwrap().1[0], ("IYAKKI app on SM-E156B".to_string(), "mobile.work.read".to_string(), "turn on the Mobile view for this phone".to_string()));
+    // asked again at once: not another card
+    assert_eq!(code_of_answer(c.call("call 2 mobile.ask")), "too_soon");
+    assert_eq!(r.card.lock().unwrap().1.len(), 1, "one card, not a stream of them");
+    assert_eq!(code(c.call("call 3 agents.agents")), "off", "still off");
+    // nobody to ask
+    let r2 = rig("ask-nocard", true);
+    r2.card.lock().unwrap().0 = CardAnswer::Unavailable;
+    let (mut c2, _, d2) = connect(&r2, 12, "Phone", true);
+    assert_eq!(code_of_answer(c2.call("call 1 mobile.ask")), "no_card");
+    assert!(mobile_scopes(&r2.data, &d2).is_empty());
+    // the person allows: the default scopes, not control, not approve; the next call goes through
+    let r3 = rig("ask-allow", true);
+    r3.card.lock().unwrap().0 = CardAnswer::Allow;
+    let (mut c3, _, d3) = connect(&r3, 13, "Phone", true);
+    assert_eq!(c3.call("call 1 mobile.ask"), Got::Answer("ok 1 mobile.ask\nallowed".into()));
+    assert_eq!(mobile_scopes(&r3.data, &d3), MOBILE_DEFAULT.to_vec());
+    assert!(matches!(c3.call("call 2 agents.agents"), Got::Answer(a) if a.starts_with("ok 2 ")));
+    // a device that holds the view is told so, with no card
+    let cards = r3.card.lock().unwrap().1.len();
+    assert_eq!(c3.call("call 3 mobile.ask"), Got::Answer("ok 3 mobile.ask\nallowed".into()));
+    assert_eq!(r3.card.lock().unwrap().1.len(), cards);
+    // audited by device and outcome only; an older client that did not agree to port calls cannot ask
+    let a = r3.audit.lock().unwrap().join("\n");
+    assert!(a.contains(&format!("ann|client.port.ask|{d3} allowed")), "{a}");
+    assert!(r.audit.lock().unwrap().join("\n").contains(&format!("client.port.ask|{device} declined")));
+    let (mut old, _, _) = connect(&r3, 14, "Old", false);
+    assert_eq!(code(old.call("call 1 mobile.ask")), "capability_missing");
+}
+
+fn code_of_answer(g: Got) -> String {
+    match g {
+        Got::Answer(t) => t.split(' ').nth(3).unwrap_or("").split('\t').next().unwrap_or("").to_string(),
+        other => panic!("expected an answer, got {other:?}"),
+    }
 }

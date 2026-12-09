@@ -37,6 +37,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 2100 button Behind%20the%20dialog
 rrect 8 235.9 344 268.2 10 0c0e13ff
+outline 8 235.9 344 268.2 10 1 3a3f4eff
 text 20 247.9 20 eaedf4ff bold Approval%20details%20%C2%B7
 text 20 274.9 20 eaedf4ff bold files_delete
 clip 20 307.9 320 151.2

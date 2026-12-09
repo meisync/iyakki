@@ -26,8 +26,18 @@ button.primary { width: 100%; margin-top: 1rem; border-color: transparent; backg
 #stage { position: fixed; inset: 0; background: #000; overflow: hidden; touch-action: none; }
 #screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; background: #000; -webkit-touch-callout: none; }
 #bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 6px) 4px calc(env(safe-area-inset-left) + 6px); max-height: 45vh; overflow-y: auto; background: #0d1020; border-bottom: 1px solid var(--line); font-size: .8rem; }
-#bar .badge { font-size: .62rem; padding: .1rem .4rem; }
-#bar button { min-height: 40px; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem; }
+#bar { gap: 2px; padding-left: calc(env(safe-area-inset-left) + 6px); padding-right: calc(env(safe-area-inset-right) + 6px); }
+#bar .badge { font-size: 0; width: 8px; height: 8px; padding: 0; margin: 0 2px; background: var(--warn); border-color: var(--warn); flex: none; }
+#bar button { min-height: 44px; min-width: clamp(44px, 2.75rem, 55px); display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: 0; border-radius: 12px; font-size: .8rem; }
+#bar .ic { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#bar .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#bar button:focus-visible { outline: 2px solid #8fa5ff; outline-offset: 1px; }
+#bar button[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: #0b0f20; }
+@media (min-width: 900px) {
+  #bar .badge { font-size: .62rem; width: auto; height: auto; padding: .1rem .4rem; margin: 0 4px 0 0; background: none; }
+  #bar button { padding: 0 .8rem 0 .65rem; }
+  #bar .lbl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
 #bar-tab { position: absolute; left: calc(env(safe-area-inset-left) + 6px); top: calc(env(safe-area-inset-top) + 6px); z-index: 3; min-height: 40px; padding: .15rem .8rem; border-radius: 999px; background: #000b; font-size: .8rem; }
 #live { color: var(--dim); white-space: nowrap; }
 #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: .5rem .9rem; border-radius: 12px; background: #1e253eee; box-shadow: 0 4px 18px #000a; font-size: .9rem; overflow-wrap: anywhere; }
@@ -58,3 +68,14 @@ button.primary { width: 100%; margin-top: 1rem; border-color: transparent; backg
 #files-list li { margin: 0; }
 #files-list button { width: 100%; margin-top: .25rem; text-align: left; }
 #files-pick { width: 100%; }
+#stage .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* the Mobile view is off for this device: said in words, with a button that asks the computer (the person there decides) */
+#mobile-off { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 70px); transform: translateX(-50%); width: min(92vw, 28rem); padding: .7rem .9rem; border-radius: 12px; background: #1e253eee; box-shadow: 0 4px 18px #000a; font-size: .95rem; z-index: 30; }
+#vault-prompt { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 70px); transform: translateX(-50%); width: min(92vw, 22rem); padding: .7rem .9rem; border-radius: 12px; background: #1e253eee; box-shadow: 0 4px 18px #000a; z-index: 31; }
+#vault-prompt label { display: block; margin-bottom: .4rem; }
+#vault-prompt input { width: 100%; box-sizing: border-box; min-height: 44px; }
+#vault-prompt button, #resumed { min-height: 44px; padding: 0 1rem; }
+#vault-err { display: block; min-height: 1.2em; color: #ffb4a8; }
+#mobile-off p { margin: 0 0 .6rem; overflow-wrap: anywhere; }
+#mobile-off button { min-height: 44px; padding: 0 1rem; }

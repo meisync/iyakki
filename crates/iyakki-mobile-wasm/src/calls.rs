@@ -8,6 +8,7 @@ use iyakki_mobile_proto::bytes::{hex, unhex};
 use iyakki_mobile_proto::qrparts::{self, Assembler, Kind, PartsError, Progress};
 use iyakki_mobile_proto::radio;
 use iyakki_mobile_proto::vpnconf;
+use iyakki_mobile_proto::vpnuse::{self, Step, UseMode, Users};
 use iyakki_mobile_proto::route::{self, fake::FakeNet, Instance, Mode, Tunnel, Via};
 use iyakki_qr::{qr, qr_decode};
 
@@ -142,6 +143,7 @@ pub fn route_choose(request: &str) -> String {
         _ => None,
     };
     let mut mode = None;
+    let mut per = UseMode::Off;
     let mut net = FakeNet::new(Tunnel::NotSetUp);
     let mut inst = Instance { id: [0; 8], name: String::new(), pin: [0; 32], direct: Vec::new(), vpn: Vec::new() };
     let mut have_pin = false;
@@ -151,6 +153,7 @@ pub fn route_choose(request: &str) -> String {
             ["mode", "auto"] => mode = Some(Mode::Auto),
             ["mode", "vpn"] => mode = Some(Mode::VpnOnly),
             ["mode", "direct"] => mode = Some(Mode::DirectOnly),
+            ["use", w] => per = UseMode::parse(w),
             ["tunnel", "up"] => net.tunnel = Tunnel::Up,
             ["tunnel", "down"] => net.tunnel = Tunnel::Down,
             ["tunnel", "none"] => net.tunnel = Tunnel::NotSetUp,
@@ -171,6 +174,7 @@ pub fn route_choose(request: &str) -> String {
         }
     }
     let (Some(mode), true) = (mode, have_pin) else { return bad("The request names no mode or no fingerprint.") };
+    let mode = vpnuse::effective_mode(mode, per);
     let name = |v: Via| if v == Via::Vpn { "vpn" } else { "direct" };
     let wrong = |w: &[(Via, String)]| json_list(&w.iter().map(|(v, a)| format!("{} {a}", name(*v))).collect::<Vec<_>>());
     match route::choose(mode, &inst, &mut net) {
@@ -273,4 +277,54 @@ pub fn station_check(request: &str) -> String {
         Ok((name, url)) => format!("{{\"ok\":true,\"name\":{},\"url\":{}}}", json_text(&name), json_text(&url)),
         Err(e) => format!("{{\"ok\":false,\"error\":{}}}", json_text(&e.sentence())),
     }
+}
+
+/// The rule for when the phone's own tunnel runs, for the page (F-MOB-19). The page keeps the state between calls and hands it in:
+/// `state off|starting|up|stopping`, `mode ID off|when|always` (the saved setting of each computer), `open ID N` (connections now open), and
+/// one `event`: `acquire ID`, `release ID`, `set ID WORD`, `forget ID`, `started` (the app began), `up` or `down` (what the tunnel reported).
+/// The answer is JSON: `{"ok":true,"step":"start"|"stop"|"keep","state":WORD,"open":[[ID,N],..]}` or `{"ok":false,"error":..}`.
+pub fn vpn_use(request: &str) -> String {
+    let bad = |why: &str| format!("{{\"ok\":false,\"error\":{}}}", json_text(why));
+    let id_ok = |id: &str| !id.is_empty() && id.len() <= 80 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.:".contains(&b));
+    let mut users = Users::new();
+    let mut step = None;
+    let mut state_seen = false;
+    let mut events = Vec::new();
+    for line in request.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words.as_slice() {
+            ["state", w] if ["off", "starting", "up", "stopping"].contains(w) => {
+                users.restore_state(w);
+                state_seen = true;
+            }
+            ["mode", id, w] if id_ok(id) => users.load(id, UseMode::parse(w)),
+            ["open", id, n] if id_ok(id) => match n.parse::<u32>() {
+                Ok(n) => users.restore_open(id, n),
+                Err(_) => return bad("A count of connections could not be read."),
+            },
+            ["event", rest @ ..] => events.push(rest.to_vec()),
+            _ => return bad("The request could not be read."),
+        }
+    }
+    if !state_seen || events.len() != 1 {
+        return bad("The request needs a state and one event.");
+    }
+    match events[0].as_slice() {
+        ["acquire", id] if id_ok(id) => step = Some(users.acquire(id)),
+        ["release", id] if id_ok(id) => step = Some(users.release(id)),
+        ["forget", id] if id_ok(id) => step = Some(users.forget(id)),
+        ["set", id, w] if id_ok(id) => step = Some(users.set_mode(id, UseMode::parse(w))),
+        ["started"] => step = Some(users.app_started()),
+        ["up"] => step = Some(users.tunnel_changed(true)),
+        ["down"] => step = Some(users.tunnel_changed(false)),
+        _ => {}
+    }
+    let Some(step) = step else { return bad("The event could not be read.") };
+    let word = match step {
+        Step::Start => "start",
+        Step::Stop => "stop",
+        Step::Keep => "keep",
+    };
+    let open: Vec<String> = users.open_counts().iter().map(|(id, n)| format!("[{},{n}]", json_text(id))).collect();
+    format!("{{\"ok\":true,\"step\":\"{word}\",\"state\":\"{}\",\"open\":[{}]}}", users.state_word(), open.join(","))
 }

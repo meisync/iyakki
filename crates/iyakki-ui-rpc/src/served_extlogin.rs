@@ -121,17 +121,60 @@ impl ExtLoginObj {
 
     /// The command of the vendor's sign-in, built here from the agent's name and the method's word: the program is the machine's own setting, the home is
     /// the account's.
-    fn spec(&self, me: &str, agent: &str, method: &str) -> Result<iyakki_extagentx::login::Spec, String> {
+    fn spec(&self, me: &str, agent: &str, label: &str, method: &str) -> Result<iyakki_extagentx::login::Spec, String> {
         known_agent(agent)?;
         let method = Method::from_word(method).ok_or_else(|| "that sign-in method is not offered".to_string())?;
         let cfg = self.svc.agents_cfg();
         let program = cfg.agent(agent).ok_or_else(|| "that agent is not set up on this computer".to_string())?.program();
-        iyakki_extagentx::login::spec(agent, &program, method, &self.home_of(me)).ok_or_else(|| "that agent cannot sign in from here".to_string())
+        let home = iyakki_extagentx::agentaccounts::account_home(&self.home_of(me), agent, label);
+        iyakki_extagentx::login::spec(agent, &program, method, &home).ok_or_else(|| "that agent cannot sign in from here".to_string())
+    }
+
+    /// The accounts of this person: the list lives in THEIR vault.
+    fn book(&self, me: &str) -> iyakki_extagentx::agentaccounts::Accounts {
+        iyakki_extagentx::agentaccounts::Accounts::new(Arc::new(HandleVault { vault: self.svc.vault_facet(), user: me.to_string() }))
+    }
+
+    /// The vendor-side logout of one account's vaulted login, in the account's own home and from its own vault entry. `None`: nothing to say (not Claude Code, the default account, no login held).
+    fn vendor_logout(&self, me: &str, kind: &str, label: &str) -> Option<String> {
+        if kind != iyakki_extagentx::CLAUDE_CODE || label == iyakki_extagentx::agentaccounts::DEFAULT || !self.book(me).list(kind).is_ok_and(|l| l.iter().any(|a| a.label == label)) {
+            return None;
+        }
+        let entry = iyakki_extagentx::agentaccounts::vault_entry(kind, label)?;
+        let cfg = self.svc.agents_cfg();
+        let program = cfg.agent(kind)?.program();
+        let vault: Arc<dyn iyakki_extagentx::vaultlogin::CredVault> = Arc::new(iyakki_extagentx::agentaccounts::EntryAlias::new(Arc::new(HandleVault { vault: self.svc.vault_facet(), user: me.to_string() }), iyakki_extagentx::vaultlogin::CLAUDE_VAULT, &entry));
+        let home = iyakki_extagentx::agentaccounts::account_home(&self.home_of(me), kind, label);
+        let facet = self.facet.clone();
+        match iyakki_extagentx::vaultlogin::revoke_vaulted(kind, vault, &home, &self.facet.revoke_run_root(), &|private_home| facet.logout(kind, &program, private_home)) {
+            iyakki_extagentx::vaultlogin::Revoked::Done(_) => Some("The vendor signed the account out.".to_string()),
+            iyakki_extagentx::vaultlogin::Revoked::NotHeld => None,
+            iyakki_extagentx::vaultlogin::Revoked::Failed(_) => Some("The vendor could not be told to sign it out.".to_string()),
+        }
     }
 
     fn start(&self, reg: &Registry<'_>, agent: &str, method: &str) -> Result<u64, String> {
+        self.start_for(reg, agent, iyakki_extagentx::agentaccounts::DEFAULT, method)
+    }
+
+    /// The sign-in of one named account: it must exist (the default always does) before any program runs, and its home is the account's.
+    fn start_account(&self, reg: &Registry<'_>, agent: &str, label: &str, method: &str) -> Result<u64, String> {
         let me = acting(reg)?;
-        let spec = self.spec(&me, agent, method)?;
+        known_agent(agent)?;
+        if label != iyakki_extagentx::agentaccounts::DEFAULT && !self.book(&me).list(agent)?.iter().any(|a| a.label == label) {
+            return Err(format!("there is no account {label} of {agent}"));
+        }
+        self.start_for(reg, agent, label, method)
+    }
+
+    fn start_for(&self, reg: &Registry<'_>, agent: &str, label: &str, method: &str) -> Result<u64, String> {
+        let me = acting(reg)?;
+        let spec = self.spec(&me, agent, label, method)?;
+        if label != iyakki_extagentx::agentaccounts::DEFAULT {
+            // the account's own folder is the core's to make: the vendor's program signs in under it
+            std::fs::create_dir_all(iyakki_extagentx::agentaccounts::account_home(&self.home_of(&me), agent, label)).map_err(|_| "the folder of this account could not be made".to_string())?;
+        }
+        let shown = iyakki_extagentx::agentaccounts::account_id(agent, label);
         {
             let mut c = counts().lock().unwrap_or_else(PoisonError::into_inner);
             let mine = c.entry(count_key(&self.svc, &me)).or_default();
@@ -147,12 +190,12 @@ impl ExtLoginObj {
                 return Err(format!("{}: this core cannot start the vendor's sign-in", iyakki_agent_api::UNAVAILABLE_S6B));
             }
         };
-        let id = reg.add(Obj::Served(Arc::new(SessionObj { owner: me.clone(), agent: agent.to_string(), handle, count: count_key(&self.svc, &me), audit: reg.side().audit, ended: AtomicBool::new(false) })));
+        let id = reg.add(Obj::Served(Arc::new(SessionObj { owner: me.clone(), agent: shown.clone(), handle, count: count_key(&self.svc, &me), audit: reg.side().audit, ended: AtomicBool::new(false) })));
         if id == 0 {
             // too many objects on the connection: the object was never kept, its drop stopped the program and gave the count back
             return Err("this connection holds too many objects".into());
         }
-        audit_line(reg, "start", &me, &format!("the sign-in of {agent} started"));
+        audit_line(reg, "start", &me, &format!("the sign-in of {shown} started"));
         Ok(id)
     }
 
@@ -211,6 +254,40 @@ impl Served for ExtLoginObj {
                 audit_line(reg, "revoke", &me, &format!("{agent}: {fact}"));
                 ser(&r)
             }),
+            // F-SDK-9955a: the accounts of one agent kind, over the person's own vault; names only in the audit.
+            "accounts" => de::<(String,)>(a).and_then(|(kind,)| {
+                let me = acting(reg)?;
+                if !iyakki_extagentx::agentaccounts::known_kind(&kind) {
+                    return ser(&Err::<Vec<iyakki_extagentx::agentaccounts::Account>, String>(format!("`{kind}` has no kept login, so it has no accounts")));
+                }
+                ser(&self.book(&me).list(&kind))
+            }),
+            "add_account" => de::<(String, String)>(a).and_then(|(kind, label)| {
+                let me = acting(reg)?;
+                let r = self.book(&me).add(&kind, &label);
+                audit_line(reg, "account_add", &me, &format!("{kind} {label}: {}", if r.is_ok() { "added" } else { "refused" }));
+                ser(&r)
+            }),
+            "remove_account" => de::<(String, String)>(a).and_then(|(kind, label)| {
+                let me = acting(reg)?;
+                // the vendor's own logout of THAT account's vaulted login comes first (Claude Code only; Copilot signs out inside its program); a failure does not keep the account
+                let vendor = self.vendor_logout(&me, &kind, &label);
+                let mut r = self.book(&me).remove(&kind, &label);
+                if let (Ok(said), Some(extra)) = (r.as_mut(), vendor.as_ref()) {
+                    said.push(' ');
+                    said.push_str(extra);
+                }
+                audit_line(reg, "account_remove", &me, &format!("{kind} {label}: {}", if r.is_ok() { "removed" } else { "refused" }));
+                ser(&r)
+            }),
+            "default_account" => acting(reg).and_then(|me| ser(&self.book(&me).default_id())),
+            "set_default_account" => de::<(String,)>(a).and_then(|(id,)| {
+                let me = acting(reg)?;
+                let r = self.book(&me).set_default(&id);
+                audit_line(reg, "account_default", &me, &format!("{id}: {}", if r.is_ok() { "now the default" } else { "refused" }));
+                ser(&r)
+            }),
+            "start_account" => de::<(String, String, String)>(a).and_then(|(agent, label, method)| self.start_account(reg, &agent, &label, &method).and_then(|id| ser(&id))),
             "relay_open" => de::<(String,)>(a).and_then(|(label,)| {
                 let me = acting(reg)?;
                 if !RELAY_LABELS.contains(&label.as_str()) {
@@ -346,6 +423,25 @@ impl ExtLoginFacet for RemoteExtLogin {
     /// the call (an older core, a lost link) is a facet that did not do it: `None`, and the caller falls back.
     fn revoke_vaulted(&self, agent: &str) -> Option<iyakki_extagentx::vaultlogin::Revoked> {
         self.ask::<iyakki_extagentx::vaultlogin::Revoked>("revoke", json!([agent])).ok()
+    }
+    fn accounts(&self, kind: &str) -> Result<Vec<iyakki_extagentx::agentaccounts::Account>, String> {
+        self.ask::<Result<Vec<iyakki_extagentx::agentaccounts::Account>, String>>("accounts", json!([kind]))?
+    }
+    fn add_account(&self, kind: &str, label: &str) -> Result<iyakki_extagentx::agentaccounts::Account, String> {
+        self.ask::<Result<iyakki_extagentx::agentaccounts::Account, String>>("add_account", json!([kind, label]))?
+    }
+    fn remove_account(&self, kind: &str, label: &str) -> Result<String, String> {
+        self.ask::<Result<String, String>>("remove_account", json!([kind, label]))?
+    }
+    fn default_account(&self) -> Result<String, String> {
+        self.ask::<Result<String, String>>("default_account", json!([]))?
+    }
+    fn set_default_account(&self, id: &str) -> Result<(), String> {
+        self.ask::<Result<(), String>>("set_default_account", json!([id]))?
+    }
+    fn start_account_named(&self, agent: &str, label: &str, method: Method, _spec: &iyakki_extagentx::login::Spec) -> Result<Arc<dyn LoginHandle>, String> {
+        let obj = self.ask::<u64>("start_account", json!([agent, label, method.word()]))?;
+        Ok(Arc::new(RemoteLogin { rpc: self.rpc.clone(), obj }))
     }
     fn relay_open(&self, label: &str) -> String {
         self.ask::<String>("relay_open", json!([label])).unwrap_or_default()

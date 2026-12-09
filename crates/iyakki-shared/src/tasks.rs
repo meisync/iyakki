@@ -178,11 +178,15 @@ pub struct Task {
     /// The fleet member that sent this task (empty for the person's own tasks): the Tasks tab marks it.
     #[serde(default)]
     pub from_member: String,
+    /// F-IDE-151: what a run handed to another model starts from besides the goal: the working copy's changes as a patch (or a line saying they stay in
+    /// the working copy). The conversation of the old run is never in it. Empty for a run that was not handed on.
+    #[serde(default)]
+    pub handed: String,
 }
 
 impl Default for Task {
     fn default() -> Task {
-        Task { id: String::new(), title: String::new(), goal: String::new(), rows: vec![], agent: "builtin".into(), model: String::new(), status: Status::Queued, mode: Mode::Git, branch: String::new(), base: String::new(), tree: PathBuf::new(), session: String::new(), namespace: String::new(), port: 0, created: 0, started: 0, ended: 0, tokens: 0, cost_cents: 0.0, progress_done: 0, progress_total: 0, last: String::new(), summary: String::new(), error: String::new(), note: String::new(), budgets: Budgets::default(), verified: false, kept: false, tests: String::new(), row_prev: BTreeMap::new(), resume: false, interjection: String::new(), override_deps: false, run_id: String::new(), from_member: String::new() }
+        Task { id: String::new(), title: String::new(), goal: String::new(), rows: vec![], agent: "builtin".into(), model: String::new(), status: Status::Queued, mode: Mode::Git, branch: String::new(), base: String::new(), tree: PathBuf::new(), session: String::new(), namespace: String::new(), port: 0, created: 0, started: 0, ended: 0, tokens: 0, cost_cents: 0.0, progress_done: 0, progress_total: 0, last: String::new(), summary: String::new(), error: String::new(), note: String::new(), budgets: Budgets::default(), verified: false, kept: false, tests: String::new(), row_prev: BTreeMap::new(), resume: false, interjection: String::new(), override_deps: false, run_id: String::new(), from_member: String::new(), handed: String::new() }
     }
 }
 
@@ -254,6 +258,22 @@ pub struct RunRecord {
 /// Runs one task: the spec in, the events out.
 pub type Runner = Arc<dyn Fn(RunSpec) -> crate::agent::RunHandle + Send + Sync>;
 
+/// What a BACKGROUND run asks of the core's runner beyond a task's (F-IDE-160, KI-5958, KI-5959): the long wait for a card (no 10-minute timer answering
+/// for the person) and a wrapper over the run's tools (the agent's command lines go to the workspace's toolbox, never to the host).
+#[derive(Clone)]
+pub struct BackgroundPlan {
+    pub approval_wait: std::time::Duration,
+    pub wrap: Arc<dyn Fn(Arc<dyn crate::agent::Tools>) -> Arc<dyn crate::agent::Tools> + Send + Sync>,
+}
+
+impl BackgroundPlan {
+    /// The loop's limits with the card wait of this plan.
+    pub fn limits(&self, mut l: crate::agent::RunLimits) -> crate::agent::RunLimits {
+        l.approval_timeout = self.approval_wait;
+        l
+    }
+}
+
 // ---- moved from iyakki-agent (F-SPLIT-03) ----
 
 /// The question to ask before the IDE closes, or `None` when nothing is going on.
@@ -279,5 +299,19 @@ mod close_question_tests {
         assert!(q.contains("Fix login") && q.contains("1 task(s)"), "names the work: {q}");
         assert!(q.contains("keep running in the background"), "says the work goes on: {q}");
         assert!(!q.contains("Closing stops") && !q.contains("interrupted"), "no false promise that closing stops it: {q}");
+    }
+}
+
+#[cfg(test)]
+mod background_plan_tests {
+    use super::*;
+
+    /// F-IDE-160 (written first): the plan of a background run changes the loop's limits (a card waits with no timer) and wraps the tools.
+    #[test]
+    fn a_background_plan_gives_the_loop_the_long_wait_and_wraps_the_tools() {
+        let plan = BackgroundPlan { approval_wait: std::time::Duration::from_secs(99_000), wrap: Arc::new(|t| t) };
+        let l = plan.limits(crate::agent::RunLimits::default());
+        assert_eq!(l.approval_timeout, std::time::Duration::from_secs(99_000));
+        assert_eq!(l.max_steps, crate::agent::RunLimits::default().max_steps, "nothing else of the limits changes");
     }
 }

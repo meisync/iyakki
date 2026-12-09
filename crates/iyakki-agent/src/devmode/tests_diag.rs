@@ -244,7 +244,7 @@ fn the_snapshot_hides_secret_fields_masks_and_credentials_names_the_focus_and_ca
     assert_eq!(s.lines.iter().filter(|l| l.text.trim().is_empty()).count(), 0, "blank texts are dropped");
     assert_eq!(s.app, "Settings");
     assert_eq!(s.page, "Network");
-    assert_eq!(s.focused, "Server address", "the label beside the focused field");
+    assert_eq!(s.focused, "a text field (Server address)", "the label beside the focused field names it after `a text field`");
     assert!(!s.focused_secret);
     // reading order
     assert!(s.lines.windows(2).all(|w| w[0].y <= w[1].y));
@@ -285,6 +285,23 @@ fn private_apps_give_button_names_but_no_text() {
     let mut f = frame();
     f.app = "Settings".into();
     assert!(!state::build(&f).text_hidden);
+}
+
+/// KI-5800: the focused field of an SDK dialog is `a text field` when the only text beside it is a number (a day of the month, a time), and the
+/// dump line says so; a word beside the field is still its label.
+#[test]
+fn a_number_beside_the_focused_field_is_not_its_name_and_the_dump_says_a_text_field() {
+    let mut f = frame();
+    f.texts.clear();
+    f.fields = vec![RawField { rect: rect(190.0, 135.0, 300.0, 30.0), focused: true, secret: false }];
+    f.texts.push((150.0, 140.0, "19".into()));
+    f.texts.push((190.0, 100.0, "12:30".into()));
+    let s = state::build(&f);
+    assert_eq!(s.focused, "a text field");
+    assert!(s.text().contains("focused: a text field\n"), "{}", s.text());
+    f.texts.push((120.0, 140.0, "Title".into()));
+    assert_eq!(state::build(&f).focused, "a text field (Title)", "a word to the left of the field names it");
+    assert!(state::build(&f).text().contains("focused: a text field (Title)\n"));
 }
 
 #[test]
@@ -381,6 +398,37 @@ fn the_inbox_report_counts_by_kind_and_source_lists_titles_and_gives_bodies_only
     let long = vec![note(1, Kind::Info, "", &"t".repeat(500), "", false)];
     assert_eq!(super::api_diag::inbox_report(&long, false)["items"][0]["title"].as_str().unwrap().len(), super::api_diag::MAX_TITLE);
     assert_eq!(super::api_diag::inbox_report(&long, false)["by_source"][0]["source"], "(none)");
+}
+
+#[test]
+fn the_inbox_report_says_which_unread_items_the_bell_counts_with_the_same_rule_as_the_bell() {
+    // KI-5606: the bell counted an agent note titled "Task needs you" (source tasks) while the report's reader counted only source "assistant"
+    use crate::inbox::Kind;
+    let items = vec![
+        note(1, Kind::Warning, "settings", "The dev cluster stopped and was restarted", "", false),
+        note(2, Kind::Error, "runs", "Failed: a run", "", false),
+        note(3, Kind::Agent, "tasks", "[dogfood-a] Task needs you: count lines", "", false),
+        note(4, Kind::Agent, "tasks", "[dogfood-a] Task finished: count lines", "", false),
+        note(5, Kind::Device, "scan", "5 new devices on your network", "", false),
+        note(6, Kind::Warning, "settings", "Already read", "", true),
+    ];
+    let v = super::api_diag::inbox_report(&items, false);
+    assert_eq!(v["needs_person"].as_u64(), Some(3), "the number the bell shows for these notes: {v}");
+    let flags: Vec<bool> = v["items"].as_array().unwrap().iter().map(|x| x["needs_person"].as_bool().unwrap()).collect();
+    assert_eq!(flags, vec![true, true, true, false, false, false]);
+    // and the bell's own count (Inbox::counts) agrees on the same notes
+    let dir = std::env::temp_dir().join(format!("iyakki-bell-ki5606-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let inbox = crate::inbox::Inbox::new(&dir);
+    for n in &items {
+        let added = inbox.add("amy", n.kind, &n.title, "", &n.source, None, 1_800_000_000).unwrap();
+        if n.read {
+            inbox.mark_read("amy", &added.id, true).unwrap();
+        }
+    }
+    assert_eq!(inbox.counts("amy", 1_800_000_100).attention, 3);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -581,5 +629,57 @@ fn the_service_table_shows_the_ui_last_resort_and_nothing_before_it_started() {
     assert_eq!(debug::ui_program_row(&f, 100).unwrap()["state"], "failed");
     std::fs::write(&f, "garbage").unwrap();
     assert!(debug::ui_program_row(&f, 100).is_none(), "a damaged file is not shown as a state");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- `iyakki dev steps` (F-SDK-9999n): a step file against the paired device, over a fake caller
+
+#[test]
+fn the_steps_command_reads_the_state_clicks_by_name_types_and_writes_files_only_inside_its_folder() {
+    use super::cli_steps::{run_file, screen_from_state, ApiDevice, DirOut};
+    use iyakki_ui_sdk::testkit::StepOut;
+    let state = json!({ "app": "settings", "text_hidden": false, "lines": [{ "x": 1, "y": 2, "text": "Wi-Fi" }], "buttons": [{ "label": "Use cluster address", "x": 1, "y": 1, "w": 5, "h": 5, "secret": false }], "text": "long text" });
+    let s = screen_from_state(&state);
+    assert_eq!((s.app.as_str(), s.texts.clone(), s.buttons.clone()), ("settings", vec!["Wi-Fi".to_string()], vec!["Use cluster address".to_string()]));
+    assert!(!s.json.contains("long text"), "the human text is not repeated in the dump");
+    let dir = std::env::temp_dir().join(format!("iyakki-steps-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("s.json");
+    std::fs::write(&file, r#"[{"expect-text":"Wi-Fi"},{"tap":"Use cluster address"},{"key":"esc"},{"type":"hi"},{"wait":5},{"screenshot":"p.png"},{"dump-tree":"d.json"}]"#).unwrap();
+    let seen: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let call = |m: &str, p: &str, b: &[u8]| -> Result<Value, String> {
+        seen.borrow_mut().push(format!("{m} {p} {}", String::from_utf8_lossy(b)));
+        Ok(state.clone())
+    };
+    let shot = || Ok(vec![1u8, 2, 3]);
+    let slept: RefCell<Vec<u64>> = RefCell::new(Vec::new());
+    let sleep = |ms: u64| slept.borrow_mut().push(ms);
+    let mut dev = ApiDevice { call: &call, shot: &shot, sleep: &sleep };
+    let (text, passed) = run_file(&file, &mut dev, &dir.join("out")).unwrap();
+    assert!(passed, "{text}");
+    let seen = seen.borrow();
+    assert!(seen.iter().any(|l| l == "POST /v1/dev/click {\"label\":\"Use cluster address\"}"), "{seen:?}");
+    assert!(seen.iter().any(|l| l.starts_with("POST /v1/dev/input") && l.contains("\"name\":\"esc\"")), "{seen:?}");
+    assert!(seen.iter().any(|l| l.starts_with("POST /v1/dev/input") && l.contains("\"text\":\"hi\"")), "{seen:?}");
+    assert_eq!(*slept.borrow(), vec![5]);
+    assert_eq!(std::fs::read(dir.join("out/p.png")).unwrap(), vec![1, 2, 3]);
+    assert!(DirOut(dir.clone()).put("../x", b"x").is_err() && DirOut(dir.clone()).put("/x", b"x").is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_refusal_of_the_device_fails_the_step_with_its_words() {
+    use super::cli_steps::{run_file, ApiDevice};
+    let dir = std::env::temp_dir().join(format!("iyakki-steps-refuse-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("s.json");
+    std::fs::write(&file, r#"[{"tap":"Pay"}]"#).unwrap();
+    let call = |_: &str, _: &str, _: &[u8]| -> Result<Value, String> { Err("refused: the button is over a secret field".into()) };
+    let shot = || Err("x".to_string());
+    let sleep = |_: u64| {};
+    let mut dev = ApiDevice { call: &call, shot: &shot, sleep: &sleep };
+    let (text, passed) = run_file(&file, &mut dev, &dir).unwrap();
+    assert!(!passed && text.contains("secret field"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }

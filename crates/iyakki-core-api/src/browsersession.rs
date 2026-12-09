@@ -266,6 +266,15 @@ pub struct Prompt {
     pub text: String,
 }
 
+/// F-SDK-9997b: a question that waits in one of the person's views, with the app and the view it belongs to (for a chat tool that lists the
+/// waiting questions across every view of the person).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct WaitingPrompt {
+    pub app: String,
+    pub session: SessionId,
+    pub prompt: Prompt,
+}
+
 /// One frame: the display list text and the generation it belongs to.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
@@ -318,6 +327,10 @@ pub trait BrowserSessions: Send + Sync {
     }
     fn answer_prompt(&self, _user: &str, _app: &str, _id: SessionId, _prompt: u64, _allow: bool) -> BrowserResult<()> {
         Err(BrowserError::NoSuchSession)
+    }
+    /// F-SDK-9997b: every question waiting in any open view of this person (all apps), oldest view first. A core without browsers has none.
+    fn waiting_prompts(&self, _user: &str) -> Vec<WaitingPrompt> {
+        Vec::new()
     }
 }
 

@@ -932,7 +932,11 @@ impl Manager {
             e.live = Some(live.clone());
             let t = e.task.clone();
             let dir = Task::dir_of(&self.inner.root, id);
-            let prompt = if t.interjection.is_empty() || !t.resume { task_prompt(&t) } else { t.interjection.clone() };
+            let mut prompt = if t.interjection.is_empty() || !t.resume { task_prompt(&t) } else { t.interjection.clone() };
+            // F-IDE-151: a run handed to another model starts from the goal and the changes so far, not from the old conversation
+            if !t.resume && !t.handed.is_empty() {
+                prompt = format!("{prompt}\n\n{}", t.handed);
+            }
             let agent_name = crate::assign::update(&self.inner.root, |d| {
                 let n = d.register(&t.id, "task", &engine_of(&t), &t.rows, &t.id, now());
                 d.set_run(&t.id, &t.run_id);
@@ -1420,7 +1424,7 @@ impl Manager {
             Mode::Ask => Mode::Auto,
             Mode::Auto => Mode::Autopilot,
             // Hands-off is chosen on purpose (the chat chip), not stepped into by the task chip's cycle
-            Mode::HandsOff => Mode::Ask,
+            Mode::HandsOff | Mode::AcceptEdits | Mode::Plan => Mode::Ask,
         };
         self.set_mode(id, next, by)?;
         Ok(next)
@@ -1459,6 +1463,48 @@ impl Manager {
 
     pub fn retry(&self, id: &str) -> Result<(), String> {
         self.resume(id, "")
+    }
+
+    /// F-IDE-151: can this run be handed to `model` now? The task as it is, or the sentence that says why not (nothing changes).
+    pub fn check_hand_on_model(&self, id: &str, model: &str) -> Result<Task, String> {
+        let t = self.get(id).ok_or("no such task")?;
+        let model = model.trim();
+        if model.is_empty() || model.chars().count() > iyakki_agent_api::MAX_MODEL_NAME || model.chars().any(char::is_control) {
+            return Err(format!("name the model (at most {} characters, no control characters)", iyakki_agent_api::MAX_MODEL_NAME));
+        }
+        if !matches!(t.status, Status::Paused | Status::Interrupted | Status::Failed | Status::Done) {
+            return Err(format!("the task is {}: pause it first (workspace_task_pause), then hand it to another model", t.status.label()));
+        }
+        if model == t.model {
+            return Err(format!("the run already works with {model}"));
+        }
+        if !t.tree.exists() {
+            return Err("the task's folder is gone".into());
+        }
+        Ok(t)
+    }
+
+    /// F-IDE-151: put a stopped run (paused, interrupted, failed or finished) back in the queue with another model, as a NEW run of the same work item.
+    /// `handed` is what it starts from besides the goal (the working copy's changes as a patch); the old conversation is dropped: the plan state file goes,
+    /// the run does not resume, and the session name changes so a vendor session of the old model is not picked up again. The working copy stays.
+    pub fn hand_on_model(&self, id: &str, model: &str, handed: &str) -> Result<(), String> {
+        self.check_hand_on_model(id, model)?;
+        let model = model.trim();
+        let _ = std::fs::remove_file(Task::dir_of(&self.inner.root, id).join("autopilot.json"));
+        let (model, handed) = (model.to_string(), handed.to_string());
+        self.with_entry(id, |e| {
+            e.task.status = Status::Queued;
+            e.task.model = model;
+            e.task.handed = handed;
+            e.task.session = format!("task-{id}-m{}", now());
+            e.task.resume = false;
+            e.task.interjection.clear();
+            e.task.last = "waiting for a free place".into();
+            e.task.error.clear();
+        });
+        self.save(id);
+        self.pump();
+        Ok(())
     }
 
     /// Answer a waiting approval of that task. Only that task's run receives it.

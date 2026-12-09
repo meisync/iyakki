@@ -23,8 +23,11 @@ pub const NAME: &str = "audio.iyakki.internal";
 /// How long a handshake or a read may stall.
 pub const IO_TIMEOUT: Duration = Duration::from_secs(5);
 
-fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+/// The endpoint name of the audio link in the post-quantum status (iyakki-tlsprov).
+pub const ENDPOINT: &str = "audiolink";
+
+fn provider(endpoint: &str) -> Arc<CryptoProvider> {
+    iyakki_tlsprov::provider_for(endpoint)
 }
 
 /// What the cloud machine makes for the stream: a certificate and its key. The certificate bytes go to the device over the authenticated session;
@@ -42,12 +45,19 @@ impl Identity {
 }
 
 pub fn server_config(id: &Identity) -> Result<Arc<ServerConfig>, String> {
-    let cfg = ServerConfig::builder_with_provider(provider())
+    server_config_on(id, ENDPOINT)
+}
+
+/// [`server_config`] for a named endpoint (the tests use their own names so the shared switch of "audiolink" is not touched). The provider is the
+/// shared one: the hybrid X25519MLKEM768 first, classical groups kept.
+pub fn server_config_on(id: &Identity, endpoint: &str) -> Result<Arc<ServerConfig>, String> {
+    let mut cfg = ServerConfig::builder_with_provider(provider(endpoint))
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| e.to_string())?
         .with_no_client_auth()
         .with_single_cert(vec![CertificateDer::from(id.cert_der.clone())], PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(id.key_der.clone())))
         .map_err(|e| format!("the audio certificate cannot be used: {e}"))?;
+    cfg.cert_resolver = iyakki_tlsprov::probed_resolver(cfg.cert_resolver.clone());
     Ok(Arc::new(cfg))
 }
 
@@ -79,7 +89,12 @@ impl ServerCertVerifier for Pinned {
 
 /// The device's side: trust only `pinned_cert_der`.
 pub fn client_config(pinned_cert_der: &[u8]) -> Result<Arc<ClientConfig>, String> {
-    let p = provider();
+    client_config_on(pinned_cert_der, ENDPOINT)
+}
+
+/// [`client_config`] for a named endpoint (the client offers the hybrid first unless the endpoint is switched off).
+pub fn client_config_on(pinned_cert_der: &[u8], endpoint: &str) -> Result<Arc<ClientConfig>, String> {
+    let p = provider(endpoint);
     let cfg = ClientConfig::builder_with_provider(p.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| e.to_string())?
@@ -123,6 +138,11 @@ pub fn receive_frames(listener: &TcpListener, cfg: Arc<ServerConfig>, on_frame: 
     arm(&tcp)?;
     let conn = ServerConnection::new(cfg).map_err(|e| e.to_string())?;
     let mut tls = StreamOwned::new(conn, tcp);
+    // the handshake first, so the negotiated group is known before any frame (one names-only line, F-PQ-04); a peer that is not TLS ends here
+    while tls.conn.is_handshaking() {
+        tls.conn.complete_io(&mut tls.sock).map_err(|e| format!("the secure link was refused: {e}"))?;
+    }
+    iyakki_tlsprov::note_server(ENDPOINT, &tls.conn);
     let mut n = 0u32;
     loop {
         match read_frame(&mut tls) {
@@ -139,3 +159,6 @@ pub fn receive_frames(listener: &TcpListener, cfg: Arc<ServerConfig>, on_frame: 
 #[cfg(test)]
 #[path = "audiotls_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "audiotls_pq_tests.rs"]
+mod pq_tests;

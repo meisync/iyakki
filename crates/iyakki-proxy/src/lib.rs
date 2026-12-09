@@ -381,6 +381,7 @@ pub mod https {
                 Some(p) if !p.is_empty() => Some(ureq::Proxy::new(p).map_err(|e| format!("the proxy address is not valid: {e}"))?),
                 _ => None,
             };
+            iyakki_tlsprov::install_default();
             let agent = ureq::Agent::config_builder().max_redirects(0).http_status_as_error(false).timeout_global(Some(o.timeout)).tls_config(tls.build()).proxy(proxy).build().new_agent();
             Ok(Self { agent })
         }
@@ -594,10 +595,12 @@ pub mod https {
 
     /// An agent without an upstream proxy whose TCP sockets come from the dial hook (F-VPN-08).
     fn hooked_agent(config: ureq::config::Config) -> ureq::Agent {
+        iyakki_tlsprov::install_default();
         ureq::Agent::with_parts(config, crate::dial::ureq_hook::connector(), ureq::unversioned::resolver::DefaultResolver::default())
     }
 
     fn browser_agent(user_agent: &str, timeout_secs: u64) -> ureq::Agent {
+        iyakki_tlsprov::install_default();
         let config = ureq::Agent::config_builder()
             .max_redirects(0)
             .http_status_as_error(false)
@@ -648,6 +651,7 @@ pub mod https {
             b = b.username(n).password(p);
         }
         let px = b.build().map_err(|e| format!("the proxy setting is not usable: {e}"))?;
+        iyakki_tlsprov::install_default();
         let config = ureq::Agent::config_builder()
             .proxy(Some(px))
             .max_redirects(0)
@@ -789,6 +793,7 @@ pub mod https {
             if self.proxied {
                 return Err(iyakki_web::PIN_UNSUPPORTED.into());
             }
+            iyakki_tlsprov::install_default();
             let config = ureq::Agent::config_builder()
                 .max_redirects(0)
                 .http_status_as_error(false)

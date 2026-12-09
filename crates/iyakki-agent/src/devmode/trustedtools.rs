@@ -32,6 +32,14 @@ fn level_of(name: &str) -> TrustLevel {
     if name == PATCH_SET || name == PATCH_STATUS { TrustLevel::Patches } else { TrustLevel::Everything }
 }
 
+/// The level a call asks for: `trusted_computer` takes `level`: `full` (the default, OS development) or `app` (App development trusted).
+fn level_of_call(name: &str, args: &Value) -> TrustLevel {
+    match (level_of(name), args.get("level").and_then(Value::as_str)) {
+        (TrustLevel::Everything, Some("app")) => TrustLevel::App,
+        (l, _) => l,
+    }
+}
+
 pub fn defs() -> Vec<ToolDef> {
     let status = |name: &str, what: &str| ToolDef { spec: ToolSpec { name: name.into(), description: what.into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false };
     let set = |name: &str, what: &str| ToolDef {
@@ -41,6 +49,7 @@ pub fn defs() -> Vec<ToolDef> {
             schema: json!({"type": "object", "properties": {
                 "computer": {"type": "string", "description": "the paired computer's name"},
                 "on": {"type": "boolean"},
+                "level": {"type": "string", "enum": ["full", "app"], "description": "trusted_computer only: full (default; OS development, every card a person could answer, with a warning card) or app (App development trusted: only the cards of app development)"},
                 "hours": {"type": "integer", "description": "with on: true, 4 or 12 for a timed switch; leave out to keep it until the person switches it off (developer mode then stays on)"}
             }, "required": ["computer", "on"]}),
         },
@@ -83,7 +92,7 @@ pub fn refusal(dm: &DevMode, policy: &Policy, name: &str, args: &Value) -> Optio
 
 pub fn describe(name: &str, args: &Value) -> String {
     match parse(args) {
-        Ok((c, true, f)) => format!("Trust {c} {}{}", if level_of(name) == TrustLevel::Patches { "to patch this device without asking" } else { "as a dev computer: every approval answered yes by itself" }, if f == TrustFor::Kept { " until I switch it off" } else { "" }),
+        Ok((c, true, f)) => format!("Trust {c} {}{}", match level_of_call(name, args) { TrustLevel::Patches => "to patch this device without asking", TrustLevel::App => "as an app-development computer: the cards of app development answered yes by themselves", TrustLevel::Everything => "with FULL TRUST (dedicated development or test machine only)" }, if f == TrustFor::Kept { " until I switch it off" } else { "" }),
         Ok((c, false, _)) => format!("Make {c} ask for approvals again"),
         Err(_) => "Change what a paired computer is trusted for".into(),
     }
@@ -96,10 +105,12 @@ pub fn preview(dm: &DevMode, name: &str, args: &Value) -> String {
                 TrustFor::Kept => "until YOU switch it off: developer mode's automatic switch-off no longer ends it and developer mode stays on until you switch it off by hand".to_string(),
                 TrustFor::Hours(h) => format!("for {h} hours (and no longer than developer mode, which {})", { let u = dm.state().until; if u > 0 { format!("switches off {}", super::stamp(u)) } else { "stays on until switched off".into() } }),
             };
-            if level_of(name) == TrustLevel::Patches {
+            if level_of_call(name, args) == TrustLevel::App {
+                format!("{c} will answer the cards of app development by itself {when}: install, remove, open and push a tile app that developer mode installed, its permission grants, clear-data and reset, its logs, and work in its own cluster namespace. Nothing else: no fleet, network, firewall, display, sound, users, disks, models, vault, restart or shutdown. It {}. Every answer is written to the audit log; it ends at sign-out.", iyakki_shared::devmode_types::trusted::APP_TRUST_LINE)
+            } else if level_of_call(name, args) == TrustLevel::Patches {
                 format!("{c} will be able to patch this device (the apps program, tile apps and layers; never the kernel, boot menu or firmware) without a card {when}. Every use is written to the activity log. Meant for dev and test machines.")
             } else {
-                format!("FOR DEV AND TEST MACHINES. Every approval card that {c} raises (run commands, patch, restart or switch off) will be answered yes by itself {when}. It never covers passwords, the vault, running as root or a scope {c} does not hold. Every auto-approval is written to the activity log and the top bar shows DEV · TRUSTED COMPUTER {c}.")
+                format!("WARNING: {} FOR DEV AND TEST MACHINES. Every approval card that {c} raises (run commands, patch, restart or switch off) will be answered yes by itself {when}. It never covers passwords, the vault, running as root or a scope {c} does not hold. Every auto-approval is written to the activity log and the top bar shows DEV · TRUSTED COMPUTER {c}.", iyakki_shared::devmode_types::trusted::FULL_TRUST_WARNING)
             }
         }
         Ok((c, false, _)) => format!("{c} will have to be approved at the device's screen again."),
@@ -139,9 +150,9 @@ pub fn call(dm: &DevMode, policy: &Policy, user: &str, audit: &dyn Fn(&str, &str
     }
     let (c, on, f) = parse(args)?;
     if on {
-        let v = dm.trusted_on(policy, user, &c, level_of(name), f)?;
+        let v = dm.trusted_on(policy, user, &c, level_of_call(name, args), f)?;
         audit("devmode.trusted.on", &format!("{c} (chat)"));
-        Ok(format!("{c} is {} {}. {}", if v.level == TrustLevel::Patches { "allowed to patch this device without asking" } else { "a trusted dev computer: its approvals are answered yes by themselves" }, until(v.until), if v.kept() { "Developer mode stays on until you switch it off." } else { "It also ends when developer mode is switched off." }))
+        Ok(format!("{c} is {} {}. {}", match v.level { TrustLevel::Patches => "allowed to patch this device without asking", TrustLevel::App => "app-development trusted: the cards of app development are answered yes by themselves", TrustLevel::Everything => "a trusted dev computer (full trust: dedicated machine only): its approvals are answered yes by themselves" }, until(v.until), if v.kept() { "Developer mode stays on until you switch it off." } else { "It also ends when developer mode is switched off." }))
     } else {
         dm.trusted_off(policy, user, &c)?;
         audit("devmode.trusted.off", &format!("{c} (chat)"));

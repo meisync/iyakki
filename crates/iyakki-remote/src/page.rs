@@ -90,6 +90,7 @@ pub const INDEX: &str = concat!(r##"<!doctype html>
   <label><input type="checkbox" id="saver"> Data saver</label>
   <label><input type="checkbox" id="showstats"> Statistics (Ctrl+Alt+S)</label>
   <div class="row"><button id="fs" type="button">Full screen</button><button id="kbd" type="button">Keyboard</button><button id="rz" type="button">Reset zoom</button></div>
+  <small id="typed" aria-live="polite"></small>
   <small id="lvl"></small>
   <h3>Browser devices</h3>
   <div class="dev"><button id="dsound" type="button">Start sound</button></div>
@@ -453,14 +454,17 @@ cv.addEventListener("pointercancel", touchEnd);
 
 // ---- the on-screen keyboard (phones): text typed into a hidden box becomes key presses
 const ime = $("ime");
-ime.addEventListener("beforeinput", (e) => {
-  e.preventDefault();
-  if (e.inputType === "insertText" || e.inputType === "insertCompositionText") { for (const c of e.data || "") send({ t: "key", key: c }); }
-  else if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph") send({ t: "key", key: "Enter" });
-  else if (e.inputType === "deleteContentBackward") send({ t: "key", key: "Backspace" });
-  else if (e.inputType === "deleteContentForward") send({ t: "key", key: "Delete" });
-});
-ime.addEventListener("keydown", (e) => { if (e.key.length > 1 && e.key !== "Unidentified" && e.key !== "Process" && e.key !== "Dead") { e.preventDefault(); send({ t: "key", key: e.key, ctrl: e.ctrlKey, shift: e.shiftKey }); } });
+"##,
+// the phone keyboard rules (pure, tested under node: tests/imekeys_js.test.mjs)
+include_str!("imekeys.js"),
+r##"
+const ik = ImeKeys.create();
+const showTyped = () => { const n = ik.typed(); $("typed").textContent = n ? "Typed " + n + (n === 1 ? " character" : " characters") + " (Enter sends them)" : ""; };
+const imePress = (r) => { showTyped(); for (const a of r.actions) { if (a.k === "text") { for (const c of a.s) send({ t: "key", key: c }); } else send({ t: "key", key: a.key, ctrl: !!a.ctrl, shift: !!a.shift }); } };
+ime.addEventListener("compositionstart", () => ik.compositionstart());
+ime.addEventListener("compositionend", () => ik.compositionend());
+ime.addEventListener("beforeinput", (e) => { const r = ik.beforeinput({ inputType: e.inputType, data: e.data, t: e.timeStamp }); if (r.cancel) e.preventDefault(); imePress(r); });
+ime.addEventListener("keydown", (e) => { const r = ik.keydown({ key: e.key, keyCode: e.keyCode, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, t: e.timeStamp }); if (r.cancel) e.preventDefault(); imePress(r); });
 
 let rs = null;
 window.addEventListener("resize", () => { if (cv.hidden) return; clearTimeout(rs); rs = setTimeout(() => { const [w, h] = size(); send({ t: "size", w, h }); applyZoom(); }, 200); });

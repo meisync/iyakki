@@ -339,6 +339,24 @@ impl ServicesHandle for Services {
             None => String::from("{\"state\":\"off\",\"line\":\"\",\"rows\":[]}"),
         }
     }
+    fn stock_brief_now(&self, user: &str) -> Result<String, String> {
+        match self.me.upgrade() {
+            Some(me) => crate::quotes::request_brief(&me, user),
+            None => Err("the core is closing".into()),
+        }
+    }
+    fn stock_add_symbol(&self, user: &str, typed: &str) -> Result<String, String> {
+        match self.me.upgrade() {
+            Some(me) => crate::quotes::add_symbol(&me, user, typed),
+            None => Err("the core is closing".into()),
+        }
+    }
+    fn stock_refresh_now(&self, user: &str, what: &str) -> Result<String, String> {
+        match self.me.upgrade() {
+            Some(me) => crate::quotes::request_refresh(&me, user, what),
+            None => Err("the core is closing".into()),
+        }
+    }
     fn transcribe_samples(&self, pcm: &[i16]) -> Result<String, String> {
         Services::transcribe_samples(self, pcm)
     }
@@ -541,6 +559,10 @@ impl ServicesHandle for Services {
                 FleetAct::Relay(on) => api.use_relay(on),
                 FleetAct::Integrate(f, send) => api.integrate(&f, send),
                 FleetAct::Finalize(f) => api.finalize(&f),
+                FleetAct::Schedule(m, r, h) => api.set_quiet_hours(&m, &r, &h),
+                FleetAct::WorkCard(id, yes) => api.work_card(&serde_json::json!({"id": id, "approve": yes})),
+                FleetAct::Command(name, on) => api.work_policy(&serde_json::json!({"action": if on { "allow" } else { "deny" }, "name": name})),
+                FleetAct::ShellLines(on) => api.work_policy(&serde_json::json!({"action": if on { "shell_on" } else { "shell_off" }})),
             })?
     }
     fn machines_data(&self, os: Arc<dyn iyakki_core_api::Os>, gate: Arc<dyn Fleet>, audit: Arc<dyn Fn(&str, &str) + Send + Sync>) -> Result<iyakki_shared::fleetdisplay::MachinesData, String> {

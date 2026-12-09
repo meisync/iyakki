@@ -94,7 +94,7 @@ hardware) · [`../Agent OS Architecture Specification.md`](<../Agent OS Architec
 
 | Document | Read it for |
 |---|---|
-| [`../CHANGELOG.md`](../CHANGELOG.md) · [`../RELEASE-NOTES-0.1.0-alpha.3.md`](../RELEASE-NOTES-0.1.0-alpha.3.md) · [`alpha.2`](../RELEASE-NOTES-0.1.0-alpha.2.md) · [`alpha.1`](../RELEASE-NOTES-0.1.0-alpha.1.md) | What is in each release, and what was tried where |
+| [`../CHANGELOG.md`](../CHANGELOG.md) · [`../RELEASE-NOTES-0.1.0-alpha.3.md`](../release-notes/RELEASE-NOTES-0.1.0-alpha.3.md) · [`alpha.2`](../release-notes/RELEASE-NOTES-0.1.0-alpha.2.md) · [`alpha.1`](../release-notes/RELEASE-NOTES-0.1.0-alpha.1.md) | What is in each release, and what was tried where |
 | [`BUILD-INCREMENTAL.md`](BUILD-INCREMENTAL.md) | Build only what changed: change detection, repack, layered macweb, shared caches |
 | [`LINUX-APPS.md`](LINUX-APPS.md) · [`BUILD-YOUR-OWN-IMAGE-APP.md`](BUILD-YOUR-OWN-IMAGE-APP.md) | Linux apps: a Debian or Ubuntu sandbox (downloaded, checked, namespaced; apt, folders, network switch, terminal, AI IDE), image apps, building your own; phase 2 (graphical) design |
 | [`GPU-K3S.md`](GPU-K3S.md) | GPU for local models in k3s: Vulkan on any GPU, the NVIDIA driver, the PC image, the RTX 4090 checklist |

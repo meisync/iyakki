@@ -390,6 +390,20 @@ const tick = () => new Promise((r) => setImmediate(r));
   tc.setClipboard("x".repeat(70000));
   tc.send({ type: "key", code: 1, mods: 0, down: true }); await fire();
   ok(posts[posts.length - 1][1].clipboard_in.length === 65536, "at most 64 KiB leaves the page");
+  // F-SDK-9402a: a picture read on the person's own paste goes with the next request as base64, once (kept if that request fails), and only an image of at most 4 MiB
+  tc.setClipboardImage("iVBORw0KGgo=");
+  tc.send({ type: "key", code: 2, mods: 0, down: true });
+  reply = () => ({ ok: false, status: 0, data: null, message: "x" });
+  await fire();
+  ok(posts[posts.length - 1][1].clipboard_image_in === "iVBORw0KGgo=", "the pasted picture goes with the request");
+  reply = () => ({ ok: true, status: 200, data: { frame: { width: 320, height: 200, ops: [] } } });
+  await fire();
+  ok(posts[posts.length - 1][1].clipboard_image_in === "iVBORw0KGgo=", "a failed request keeps the picture for the next one");
+  tc.send({ type: "key", code: 3, mods: 0, down: true }); await fire();
+  ok(!("clipboard_image_in" in posts[posts.length - 1][1]), "the picture is sent once");
+  tc.setClipboardImage("A".repeat(6 * 1024 * 1024));
+  tc.send({ type: "key", code: 4, mods: 0, down: true }); await fire();
+  ok(!("clipboard_image_in" in posts[posts.length - 1][1]), "more than 4 MiB never leaves the page");
   tc.stop();
   // F-SDK-8300: the service says another tile should open: the controller hands it to the page (the page opens it once per request)
   const follows = [];

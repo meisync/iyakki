@@ -115,7 +115,7 @@ pub use audioroute::LocalAudioRoute;
 pub use installer::LocalInstaller;
 pub use disktools::LocalDiskTools;
 pub use kmodpack::LocalDepmod;
-pub use hardware::{set_device_broker, LocalHardware};
+pub use hardware::{install_bt_recover_audit, set_device_broker, LocalHardware};
 pub use memory::LocalMemory;
 
 use std::path::{Path, PathBuf};

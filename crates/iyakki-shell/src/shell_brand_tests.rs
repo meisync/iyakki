@@ -108,6 +108,8 @@ fn quick_install_starts_jobs_the_indicator_shows_them_beside_the_clock_and_opens
     let (mut sh, _) = shell_with_users("brand-install");
     let mut g = Gfx::new(1280, 720);
     login(&mut sh, "root", "rootpass12");
+    // Q-RETIRE-1208: the SDK Store is the default; these two drive the usual Setup tab's install jobs, the screen `classic-store` opens
+    sh.cx_for_test().unwrap().core.app_data().set("root", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY, "classic-store").unwrap();
     sh.quick_launch = Some(fake_launch("install", "15"));
     sh.render(&mut g);
     assert!(indicator(&sh).is_none(), "no indicator while nothing installs");
@@ -178,6 +180,8 @@ fn quick_install_starts_jobs_the_indicator_shows_them_beside_the_clock_and_opens
 fn the_indicator_fits_with_every_header_control_at_four_sizes() {
     let (mut sh, _) = shell_with_users("brand-fit");
     login(&mut sh, "root", "rootpass12");
+    // Q-RETIRE-1208: the SDK Store is the default; these two drive the usual Setup tab's install jobs, the screen `classic-store` opens
+    sh.cx_for_test().unwrap().core.app_data().set("root", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY, "classic-store").unwrap();
     sh.quick_launch = Some(fake_launch("fit", "20"));
     let mut g0 = Gfx::new(1280, 720);
     key(&mut sh, Key::F(10));
@@ -264,22 +268,32 @@ fn the_clock_is_visible_in_an_app_header_not_painted_over_by_the_header_band() {
 
 #[test]
 fn the_menu_entry_quick_install_and_its_key_open_the_store_on_the_setup_tab() {
-    let (mut sh, _) = shell_with_users("brand-redirect");
-    let mut g = Gfx::new(1280, 720);
-    login(&mut sh, "root", "rootpass12");
-    for how in ["key", "click"] {
-        sh.open_for_demo("launcher");
-        key(&mut sh, Key::F(10));
-        sh.render(&mut g);
-        if how == "key" {
-            key(&mut sh, Key::Char('q'));
-        } else {
-            let r = hit(&sh, "Quick install").expect("the entry is still in the menu");
-            press(&mut sh, r);
+    // Q-RETIRE-1208: by default the SDK Store opens on its Setup page (its Software, Hardware and Services pages); `classic-store` opens the usual Setup tab
+    for classic in [false, true] {
+        let (mut sh, _) = shell_with_users(if classic { "brand-redirect-classic" } else { "brand-redirect" });
+        let mut g = Gfx::new(1280, 720);
+        login(&mut sh, "root", "rootpass12");
+        if classic {
+            sh.cx_for_test().unwrap().core.app_data().set("root", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY, "classic-store").unwrap();
         }
-        assert!(!sh.brand.open && sh.screen_name() == "app:store", "{how}");
-        sh.render(&mut g);
-        // the Setup tab is showing: its search box and filter chips are on screen, and its tab is there
-        assert!(hit(&sh, "Setup").is_some() && hit(&sh, "Not installed").is_some(), "{how}: the Setup tab is open");
+        for how in ["key", "click"] {
+            sh.open_for_demo("launcher");
+            key(&mut sh, Key::F(10));
+            sh.render(&mut g);
+            if how == "key" {
+                key(&mut sh, Key::Char('q'));
+            } else {
+                let r = hit(&sh, "Quick install").expect("the entry is still in the menu");
+                press(&mut sh, r);
+            }
+            assert!(!sh.brand.open && sh.screen_name() == "app:store", "{how}");
+            sh.render(&mut g);
+            if classic {
+                // the usual Setup tab is showing: its search box and filter chips are on screen, and its tab is there
+                assert!(hit(&sh, "Setup").is_some() && hit(&sh, "Not installed").is_some(), "{how}: the usual Setup tab is open");
+            } else {
+                assert!(hit(&sh, "Software").is_some() && hit(&sh, "Hardware").is_some() && hit(&sh, "Services").is_some(), "{how}: the SDK Setup page is open");
+            }
+        }
     }
 }

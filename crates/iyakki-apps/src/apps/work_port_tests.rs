@@ -227,3 +227,74 @@ fn the_port_keeps_the_saved_starts_typed_on_the_screen_and_gives_them_back() {
     assert_eq!(p.templates().unwrap(), vec![t[0].clone()], "the core drops the one that is not fit");
     assert_eq!(CoreAgentsPort::new(Arc::new(NoWork), "ann").set_templates(&t), Err(WorkError::Unavailable));
 }
+
+/// F-IDE-151: the port hands a stopped run to another model through the core's call, with the confirmation the view collected, and refuses what the core refuses.
+#[test]
+fn the_port_hands_a_run_to_another_model_through_the_core_and_refuses_a_run_the_core_does_not_have() {
+    use iyakki_ui_sdk::agentinbox::AgentsPort;
+    let d = data("handmodel");
+    let mut p = CoreAgentsPort::new(Arc::new(iyakki_agent::work_facet::RealWork::new(&d)), "wp-ann");
+    assert!(matches!(p.hand_on_model("task-nope", "model-new", false), Err(WorkError::Refused(_))));
+    assert!(matches!(p.hand_on_model("task-nope", "model-new", true), Err(WorkError::Refused(_))));
+    let mut none = CoreAgentsPort::new(Arc::new(NoWork), "ann");
+    assert_eq!(none.hand_on_model("task-1", "model-new", true), Err(WorkError::Unavailable));
+}
+
+// F-SDK-9995: the Work pane's calls over a core facet (a fake one that records what it was asked): the rows are the core's items, a change goes
+// to the core with `confirmed` only because the pane asked the person first, and what the facet cannot do is said in words, not faked.
+#[derive(Default)]
+struct FakeWork {
+    asked: std::sync::Mutex<Vec<String>>,
+}
+
+impl iyakki_agent_api::WorkApi for FakeWork {
+    fn items(&self, _user: &str, _workspace: &str, _max: u32) -> Result<Vec<iyakki_agent_api::WorkItemView>, String> {
+        let row = |id: &str, st: &str, w: &str, paused: bool| iyakki_agent_api::WorkItemView { id: id.into(), workspace: "iyakki-src".into(), title: format!("title {id}"), state: st.into(), waits_for: w.into(), pct: 40, last_text: String::new(), paused };
+        Ok(vec![row("task-1", "running", "", false), row("task-2", "needs_approval", "run the tests", false), row("task-3", "failed", "it failed and no attempt is left", true)])
+    }
+    fn cancel(&self, _user: &str, work: &str, confirmed: bool) -> Result<iyakki_agent_api::WorkReply, String> {
+        self.asked.lock().unwrap().push(format!("cancel {work} {confirmed}"));
+        Ok(iyakki_agent_api::WorkReply { done: confirmed, text: format!("{work} stopped") })
+    }
+    fn pause(&self, _user: &str, work: &str, confirmed: bool) -> Result<iyakki_agent_api::WorkReply, String> {
+        self.asked.lock().unwrap().push(format!("pause {work} {confirmed}"));
+        Ok(iyakki_agent_api::WorkReply { done: confirmed, text: format!("{work} paused") })
+    }
+}
+
+#[test]
+fn the_pane_lists_the_cores_items_and_a_change_goes_with_the_yes_the_view_asked_for() {
+    let f = Arc::new(FakeWork::default());
+    let mut p = CoreWorkPort::new(f.clone(), "ann");
+    let rows = p.items().unwrap();
+    assert_eq!(rows.iter().map(|r| (r.id.as_str(), r.state.as_str())).collect::<Vec<_>>(), [("task-1", "running"), ("task-2", "needs_approval"), ("task-3", "failed")]);
+    assert_eq!(rows[1].card, "run the tests", "the card's one line is what the core said it waits for");
+    assert_eq!(rows[2].waits_for, "it failed and no attempt is left");
+    assert!(rows[2].paused);
+    assert_eq!(p.cancel("task-1").unwrap(), "task-1 stopped");
+    assert_eq!(p.pause("task-1", true).unwrap(), "task-1 paused");
+    assert_eq!(*f.asked.lock().unwrap(), ["cancel task-1 true", "pause task-1 true"]);
+}
+
+#[test]
+fn what_the_core_facet_cannot_do_yet_is_said_and_nothing_is_sent() {
+    let f = Arc::new(FakeWork::default());
+    let mut p = CoreWorkPort::new(f.clone(), "ann");
+    // the facet pauses but has no resume, no retry and no plans: the port says so in words and calls nothing
+    for r in [p.pause("task-3", false), p.retry("task-3"), p.plan_accept("p1"), p.plan_reject("p1")] {
+        match r {
+            Err(WorkError::Refused(w)) => assert!(w.contains("not served by this core"), "{w}"),
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!(f.asked.lock().unwrap().is_empty());
+    assert_eq!(p.hosts(), Ok(vec![]));
+    assert_eq!(p.plans(), Ok(vec![]));
+}
+
+#[test]
+fn a_core_that_serves_no_ledger_gives_the_pane_unavailable() {
+    let mut p = CoreWorkPort::new(Arc::new(NoWork), "ann");
+    assert_eq!(p.items(), Err(WorkError::Unavailable));
+    assert_eq!(p.cancel("x"), Err(WorkError::Unavailable));
+}

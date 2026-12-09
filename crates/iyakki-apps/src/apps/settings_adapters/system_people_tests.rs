@@ -66,7 +66,8 @@ fn the_real_registry_puts_the_system_and_people_panels_in_with_their_aliases_and
     }
     assert!(r.find("overview").is_some(), "the Overview has its panel");
     let system = r.areas().iter().find(|a| a.area == "system").unwrap();
-    assert!(system.pages.contains(&"overview") && system.panels == 11);
+    assert!(system.pages.contains(&"overview") && system.panels == 12);
+    assert!(r.find("security").is_some(), "the Security page has its panel");
     assert!(r.find("checkups").is_some(), "the Check-ups page has its panel");
     assert_eq!(r.page_title("sessionlog"), "Last session log", "KI-1055: a page is named as the old screen named it");
     assert_eq!(r.page_title("overview"), "Overview");
@@ -133,9 +134,43 @@ fn time_asking_the_server_runs_on_a_worker_and_the_answer_is_read_once_with_a_fa
     t.sync(false).unwrap();
     let got = polled(|| t.sync_result());
     assert_eq!(got.unwrap_err(), "Could not reach any time server.");
-    assert_eq!(t.detect_zone().unwrap(), "Looking up the time zone (asks ipapi.co, then worldtimeapi.org)...");
+    assert_eq!(t.detect_zone().unwrap(), "Looking up the time zone...");
+    assert!(t.detecting(), "a lookup that has not stored its answer is running");
+    assert!(t.detect_result().is_none());
+    // the core stores the lookup: a newer lookup time and the note
+    {
+        let mut st = w.sys.time.lock().unwrap();
+        st.zone_checked_at += 5;
+        st.zone_note = "ipinfo.io: Asia/Kolkata".into();
+    }
+    assert!(!t.detecting());
+    assert_eq!(t.detect_result(), Some(Ok(("Asia/Kolkata".to_string(), "ipinfo.io".to_string()))));
+    assert!(t.detect_result().is_none(), "read once");
+    // a lookup that fails ends in the short line the core stored
+    assert_eq!(t.detect_zone().unwrap(), "Looking up the time zone...");
+    {
+        let mut st = w.sys.time.lock().unwrap();
+        st.zone_checked_at += 5;
+        st.zone_note = "Could not detect: the lookup services are busy. Pick your zone from the list.".into();
+    }
+    assert_eq!(t.detect_result(), Some(Err("Could not detect: the lookup services are busy. Pick your zone from the list.".to_string())));
     w.sys.lookup_busy.store(true, std::sync::atomic::Ordering::SeqCst);
     assert_eq!(t.detect_zone().unwrap(), "A lookup is already running.");
+    assert!(!t.detecting(), "a lookup this page did not start is not this page's to wait for");
+}
+
+#[test]
+fn the_zone_list_has_every_zone_with_its_offset_and_the_current_zone() {
+    let w = world("s7-time-zones", true);
+    let t = RealTime::new(&w.env);
+    let list = t.zone_choices();
+    assert!(list.len() >= 20, "{}", list.len());
+    let find = |n: &str| list.iter().find(|(z, _)| z == n).map(|(_, o)| o.clone());
+    assert_eq!(find("Asia/Kolkata").as_deref(), Some("UTC+05:30"));
+    assert_eq!(find("UTC").as_deref(), Some("UTC+00:00"));
+    assert!(list.iter().all(|(_, o)| o.starts_with("UTC") && o.len() == 9), "{list:?}");
+    t.set_zone("Asia/Kolkata").unwrap();
+    assert_eq!(t.zone_current(), "Asia/Kolkata");
 }
 
 // ---- battery ------------------------------------------------------------------------------------------------------------------------------
@@ -601,4 +636,31 @@ fn the_roles_port_tells_no_trail_yet_from_a_trail_it_could_not_read() {
     assert!(r.trail().is_empty());
     let why = r.trail_unreadable().expect("a path that cannot be read as a file is said");
     assert!(!why.is_empty(), "{why}");
+}
+
+// ---- Security (F-PQ-03) ------------------------------------------------------------------------------------------------------------------
+
+#[test]
+fn the_real_security_port_reads_the_cores_endpoints_and_the_core_decides_who_may_switch() {
+    use super::system::RealSecurity;
+    use iyakki_app_settings_system::ports::SecurityPort;
+    // not an administrator: the page reads, the core refuses the switch
+    let mut w = world("sec-read", false);
+    w.env.core = Arc::new(iyakki_core_fake::FakeCore::new());
+    let p = RealSecurity::new(&w.env);
+    let rows = p.rows().expect("the status");
+    assert_eq!(rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Connector", "Relay", "Remote access"]);
+    assert!(rows.iter().all(|r| r.on));
+    assert!(p.set("relay", false).is_err(), "the core refuses a person who is not an administrator");
+    assert!(p.rows().unwrap().iter().all(|r| r.on), "nothing changed");
+    // the core's administrator
+    let mut a = world("sec-admin", true);
+    a.env.core = Arc::new(iyakki_core_fake::FakeCore::new());
+    a.env.user = "admin".into();
+    let p = RealSecurity::new(&a.env);
+    p.set("relay", false).expect("an administrator switches it");
+    let rows = p.rows().unwrap();
+    assert!(!rows.iter().find(|r| r.endpoint == "relay").unwrap().on);
+    assert!(rows.iter().filter(|r| r.endpoint != "relay").all(|r| r.on));
+    assert!(p.set("nowhere", true).is_err());
 }

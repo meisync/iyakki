@@ -30,10 +30,18 @@ pub trait CommandRunner: Send + Sync {
     fn run(&self, cmd: &Command) -> Result<String, String>;
 }
 
+/// Where the test command of the open workspace comes from, asked each time.
+pub type TestCommand = Arc<dyn Fn() -> Option<(std::path::PathBuf, String, Vec<String>)> + Send + Sync>;
+
 /// The real runner: no shell is ever involved for a typed command (arguments go as a list); a shell line runs as `sh -c` after its card.
-/// Commands that need a test or build setup of this computer's workspace are not wired yet and say so.
+/// `layer_versions` answers from the layer record in force; commands that need a test or build setup of this computer's workspace are not wired yet and say so.
 pub struct ProcessRunner {
     pub cwd: std::path::PathBuf,
+    /// The open workspace's own test command: its folder, the program and its arguments (`None` in the closure: no project is open; no closure: this
+    /// computer has no test setup, F-FLEET-28).
+    pub tests: Option<TestCommand>,
+    /// The layer words (`layer=version`) of this system as `layer_versions` reads them (F-FLEET-28); `None` where the caller has no record to read.
+    pub layers: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
 }
 
 impl CommandRunner for ProcessRunner {
@@ -42,6 +50,17 @@ impl CommandRunner for ProcessRunner {
         let out = match cmd {
             Command::GitFetch { remote, branch } => Proc::new("git").arg("-C").arg(&self.cwd).args(["fetch", "--", remote, branch]).output(),
             Command::Shell { line } => Proc::new("sh").arg("-c").arg(line).current_dir(&self.cwd).output(),
+            Command::RunTests { profile } if self.tests.is_some() => {
+                if !profile.is_empty() {
+                    return Err(format!("the workspace has one test command and no profiles, so the profile {profile} cannot be run: ask for run_tests without a profile"));
+                }
+                let Some((root, program, args)) = self.tests.as_ref().and_then(|t| t()) else { return Err("no project is open on this computer, so there is no test command to run".into()) };
+                Proc::new(program).args(args).current_dir(root).output()
+            }
+            Command::LayerVersions => {
+                let words = self.layers.as_ref().map(|f| f()).unwrap_or_default();
+                return if words.is_empty() { Err("this computer keeps no record of its layer versions".into()) } else { Ok(words.join("\n")) };
+            }
             other => return Err(format!("this computer has no setup for the command {} yet", other.name())),
         }
         .map_err(|e| format!("could not start it: {e}"))?;
@@ -120,7 +139,7 @@ pub fn assign_body(spec: &WorkSpec) -> AssignBody {
 /// The job spec of the existing fleet jobs, made from the parameters of a work item (the id is the item's, 32 hex digits of its hash).
 fn job_spec(spec: &WorkSpec) -> Result<JobSpec, String> {
     let p = spec.job.as_ref().ok_or("this job item names nothing to run")?;
-    let j = JobSpec { id: inbox_id(&spec.id.0), title: spec.title.clone(), kind: p.kind.clone(), image: p.image.clone(), command: p.command.clone(), cpu_m: p.cpu_m, mem_mb: p.mem_mb, gpu: p.gpu, timeout_s: p.timeout_s, source: p.source.clone() };
+    let j = JobSpec { id: inbox_id(&spec.id.0), title: spec.title.clone(), kind: p.kind.clone(), image: p.image.clone(), command: p.command.clone(), cpu_m: p.cpu_m, mem_mb: p.mem_mb, gpu: p.gpu, timeout_s: p.timeout_s, source: p.source.clone(), source_sha256: p.source_sha256.clone() };
     j.check()?;
     Ok(j)
 }
@@ -136,7 +155,7 @@ fn job_summary(r: &JobResult) -> String {
 }
 
 impl InboxExecutor {
-    fn run_job(&self, work: &WorkId, spec: &WorkSpec) -> Result<(), String> {
+    fn run_job(&self, work: &WorkId, spec: &WorkSpec, fence: Fence) -> Result<(), String> {
         let Some((runner, quota)) = &self.jobs else {
             return Err("this computer has no job runner yet (the real one is the row F-FLEET-31), so it cannot take a job from the fleet".into());
         };
@@ -147,7 +166,11 @@ impl InboxExecutor {
             crate::fleet_job::Verdict::Refuse(why) => return Err(why),
             crate::fleet_job::Verdict::Card => {}
         }
-        let handle = runner.start(&job, &iyakki_shared::fleetview::fingerprint(&self.master))?;
+        // the runner knows the job by its id; the lease it runs under is what the master checks before it sends the source (F-FLEET-47)
+        if !job.source_sha256.is_empty() {
+            hub.note_source_lease(&job.id, work, fence);
+        }
+        let handle = runner.start(&job, &iyakki_shared::fleetview::fingerprint(&self.master)).inspect_err(|_| hub.forget_source_lease(&job.id))?;
         hub.audit_line("fleet.job.start", &format!("job={} namespace=work", &job.id[..8]));
         running.insert(work.clone(), (handle, false));
         Ok(())
@@ -155,6 +178,9 @@ impl InboxExecutor {
 
     fn stop_job(&self, work: &WorkId) {
         let gone = self.running.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(work);
+        if let Some(h) = self.hub.upgrade() {
+            h.forget_source_lease(&inbox_id(&work.0));
+        }
         if let (Some((handle, _)), Some((runner, _))) = (gone, &self.jobs) {
             runner.stop(&handle);
         }
@@ -196,6 +222,9 @@ impl InboxExecutor {
         }
         for w in ended {
             running.remove(&w);
+            if let Some(h) = self.hub.upgrade() {
+                h.forget_source_lease(&inbox_id(&w.0));
+            }
         }
         out
     }
@@ -218,7 +247,7 @@ impl WorkExecutor for InboxExecutor {
         self.logs.offers()
     }
 
-    fn run(&self, work: &WorkId, spec: &WorkSpec, _fence: Fence, _resume: bool) -> Result<(), String> {
+    fn run(&self, work: &WorkId, spec: &WorkSpec, fence: Fence, _resume: bool) -> Result<(), String> {
         if spec.kind == WorkKind::Command {
             let (Some(cmd), Some(runner)) = (spec.command.clone(), self.runner.clone()) else {
                 return Err("this computer has no runner for commands from the fleet".into());
@@ -237,7 +266,7 @@ impl WorkExecutor for InboxExecutor {
             return Ok(());
         }
         if spec.kind == WorkKind::Job {
-            return self.run_job(work, spec);
+            return self.run_job(work, spec, fence);
         }
         if spec.kind != WorkKind::AgentTask {
             return Err(format!("this computer runs only agent tasks and commands from the fleet so far (this item is a {:?})", spec.kind));
@@ -286,3 +315,7 @@ impl WorkExecutor for InboxExecutor {
         out
     }
 }
+
+#[cfg(test)]
+#[path = "fleet_work_exec_tests.rs"]
+mod tests;

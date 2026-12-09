@@ -60,6 +60,7 @@ impl Drop for Machine {
 struct FakeDev {
     calls: Mutex<Vec<String>>,
     input: Mutex<Vec<InputEv>>,
+    input_from: Mutex<Vec<(InputEv, String)>>,
     opened: Mutex<Vec<String>>,
     admin_asked: Mutex<Vec<bool>>,
 }
@@ -84,6 +85,12 @@ impl DevModeFacet for FakeDev {
     fn take_input(&self, data: &Path) -> Vec<InputEv> {
         self.log(format!("take_input {}", data.display()));
         std::mem::take(&mut *self.input.lock().unwrap())
+    }
+    fn take_input_from(&self, data: &Path) -> Vec<(InputEv, String)> {
+        self.log(format!("take_input_from {}", data.display()));
+        let mut v = std::mem::take(&mut *self.input_from.lock().unwrap());
+        v.extend(self.take_input(data).into_iter().map(|e| (e, String::new())));
+        v
     }
     fn take_open(&self, _data: &Path) -> Vec<String> {
         std::mem::take(&mut *self.opened.lock().unwrap())
@@ -293,4 +300,110 @@ fn a_core_that_does_not_answer_is_a_core_with_developer_mode_off() {
     assert_eq!(l.len(), 1, "{l:?}");
     assert!(l[0].contains("peers") && l[0].contains("could not"), "{l:?}");
     assert!(dev.compat_lines(Path::new(""), false).is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------------------------- KI-5920: who pressed
+
+use iyakki_core_api::broker::{Caller, CallerKind, CardAnswer, CardAsk};
+use iyakki_core_api::devtrust::{DevLevel, TrustedDevLookup};
+use iyakki_core_api::guarded::GestureCard;
+use iyakki_shared::devmode_types::trusted::{level_of, TrustLevel, TrustedView};
+
+/// The program's lookup as the shell builds it: the core's own list of trusted computers decides the level; one audit line per answer.
+struct Lookup {
+    list: Vec<TrustedView>,
+    notes: Mutex<Vec<String>>,
+}
+
+impl TrustedDevLookup for Lookup {
+    fn level(&self, computer: &str) -> DevLevel {
+        level_of(&self.list, computer)
+    }
+    fn note(&self, computer: &str, level: DevLevel, card: &str, app: &str) {
+        self.notes.lock().unwrap().push(format!("{card} answered yes for {app} by {} trust of {computer}", level.word()));
+    }
+}
+
+fn view(computer: &str, level: TrustLevel) -> TrustedView {
+    TrustedView { computer: computer.into(), by: "ann".into(), level, until: 0 }
+}
+
+/// A press that `sent_by` queued at the core, taken over the socket, then answered by the program's card with the core's list.
+fn press_over_rpc(sent_by: &str, list: Vec<TrustedView>, card: &str) -> (CardAnswer, Vec<String>) {
+    let fake = Arc::new(FakeDev::default());
+    let (_m, dev) = setup(&fake);
+    *fake.input_from.lock().unwrap() = vec![(InputEv::Key("Enter".into()), sent_by.to_string())];
+    let got = dev.take_input_from(Path::new("/ignored"));
+    assert_eq!(got.len(), 1);
+    let clean = !sent_by.chars().any(char::is_control);
+    assert_eq!(got[0].1, if clean { sent_by } else { "" }, "the core's name of the sender crosses the socket (a name with a control character reads empty)");
+    let lookup = Arc::new(Lookup { list, notes: Mutex::new(Vec::new()) });
+    let gc = GestureCard::new(Duration::from_secs(1));
+    gc.set_trust(lookup.clone());
+    let who = Caller { app: "settings".into(), kind: CallerKind::Builtin, person: "ann".into(), device: "this".into() };
+    let a = gc.dispatch_trusted(&got[0].1, || gc.ask(&who, card, "Create"));
+    let notes = lookup.notes.lock().unwrap().clone();
+    (a, notes)
+}
+
+#[test]
+fn a_trusted_os_computers_press_answers_the_fleet_card_over_the_socket() {
+    let (a, notes) = press_over_rpc("laptop", vec![view("laptop", TrustLevel::Everything)], "fleet.manage");
+    assert_eq!(a, CardAnswer::Allow);
+    assert_eq!(notes.len(), 1, "one audit line per answer: {notes:?}");
+}
+
+#[test]
+fn an_app_level_computers_press_does_not_answer_the_fleet_card_over_the_socket() {
+    let (a, notes) = press_over_rpc("laptop", vec![view("laptop", TrustLevel::App)], "fleet.manage");
+    assert_eq!(a, CardAnswer::Unavailable);
+    assert!(notes.is_empty(), "{notes:?}");
+}
+
+#[test]
+fn an_unknown_or_forged_computer_name_answers_nothing() {
+    for forged in ["intruder", "laptop ", "LAPTOP", "laptop\n", "*"] {
+        let (a, notes) = press_over_rpc(forged, vec![view("laptop", TrustLevel::Everything)], "fleet.manage");
+        assert_eq!(a, CardAnswer::Unavailable, "{forged:?}");
+        assert!(notes.is_empty());
+    }
+}
+
+#[test]
+fn a_press_from_an_old_core_with_no_name_answers_nothing_as_before() {
+    let fake = Arc::new(FakeDev::default());
+    let (_m, dev) = setup(&fake);
+    fake.input.lock().unwrap().push(InputEv::Key("Enter".into()));
+    let got = dev.take_input_from(Path::new(""));
+    assert_eq!(got, vec![(InputEv::Key("Enter".into()), String::new())]);
+    // the shell treats an empty name as "not a paired computer's press" and does not open a trusted dispatch at all; and even if it did, no level
+    let (a, notes) = press_over_rpc("", vec![view("laptop", TrustLevel::Everything)], "fleet.manage");
+    assert_eq!(a, CardAnswer::Unavailable);
+    assert!(notes.is_empty());
+}
+
+#[test]
+fn the_never_list_stays_refused_at_os_trust_over_the_socket() {
+    for card in ["vault.reveal", "secret.enter", "licence.consent", "system.disk.install", "devmode.trust.on", "users.add", "account.password.set"] {
+        let (a, notes) = press_over_rpc("laptop", vec![view("laptop", TrustLevel::Everything)], card);
+        assert_eq!(a, CardAnswer::Unavailable, "{card}");
+        assert!(notes.is_empty(), "{card}");
+    }
+}
+
+#[test]
+fn the_audit_line_names_the_card_level_computer_and_app_and_holds_no_secret() {
+    let (_, notes) = press_over_rpc("laptop", vec![view("laptop", TrustLevel::Everything)], "fleet.manage");
+    assert_eq!(notes, ["fleet.manage answered yes for settings by os development trust of laptop"]);
+}
+
+#[test]
+fn the_programs_own_calls_cannot_carry_a_level_only_a_name() {
+    // the wire has no field for a level: what crosses is the input and the name; the level is read from the core's list by that name
+    let fake = Arc::new(FakeDev::default());
+    let (_m, dev) = setup(&fake);
+    *fake.input_from.lock().unwrap() = vec![(InputEv::Tap(1, 2), "laptop".into())];
+    let got = dev.take_input_from(Path::new(""));
+    assert_eq!(got, vec![(InputEv::Tap(1, 2), "laptop".to_string())]);
+    assert!(dev.take_input_from(Path::new("")).is_empty(), "taken once");
 }

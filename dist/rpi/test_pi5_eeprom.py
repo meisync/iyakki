@@ -63,6 +63,36 @@ class Conf(unittest.TestCase):
         with self.assertRaises(ValueError):
             E.make_conf("10.0.0.2", file_timeout=10**9)
 
+    def test_retries_uart_host_and_path_values_are_checked_one_by_one(self):
+        base = "[all]\nBOOT_ORDER=0xf12\nTFTP_IP=10.0.0.2\n"
+        for good in ("NET_BOOT_MAX_RETRIES=-1", "NET_BOOT_MAX_RETRIES=0", "NET_BOOT_MAX_RETRIES=999", "BOOT_UART=0", "BOOT_UART=1"):
+            self.assertEqual(E.check_conf(base + good + "\n")[1], [], good)
+        for bad, word in (("NET_BOOT_MAX_RETRIES=1000", "NET_BOOT_MAX_RETRIES"), ("NET_BOOT_MAX_RETRIES=-2", "NET_BOOT_MAX_RETRIES"),
+                          ("NET_BOOT_MAX_RETRIES=x", "NET_BOOT_MAX_RETRIES"), ("BOOT_UART=2", "BOOT_UART"),
+                          ("HTTP_HOST=bad host", "HTTP_HOST"), ("HTTP_HOST=-lead.example", "HTTP_HOST"), ("HTTP_PATH=a b", "HTTP_PATH"), ("HTTP_PATH=x?y", "HTTP_PATH")):
+            problems = E.check_conf(base + bad + "\n")[1]
+            self.assertTrue(any(word in p for p in problems), (bad, problems))
+        self.assertEqual(E.check_conf(base + "HTTP_HOST=10.0.0.2\nHTTP_PATH=iyakki/boot\n")[1], [])
+
+    def test_a_section_other_than_all_a_repeated_key_and_a_line_without_equals_are_named_with_their_line(self):
+        _, problems = E.check_conf("[pi4]\nBOOT_ORDER=0xf12\nBOOT_ORDER=0xf21\njunk\nTFTP_IP=10.0.0.2\n")
+        self.assertTrue(any(p.startswith("line 1:") and "[pi4]" in p for p in problems), problems)
+        self.assertTrue(any(p.startswith("line 3:") and "appears twice" in p for p in problems), problems)
+        self.assertTrue(any(p.startswith("line 4:") and "KEY=VALUE" in p for p in problems), problems)
+        cfg, problems = E.check_conf("# a comment\n\n[all]\n  BOOT_ORDER = 0xF12  \nTFTP_IP=10.0.0.2\n")
+        self.assertEqual(problems, [], "comments, blank lines and spaces round a value are fine; upper-case hex is read")
+        self.assertEqual(cfg["BOOT_ORDER"], "0xF12")
+
+    def test_the_uart_can_be_left_off_and_a_network_order_without_a_server_address_is_refused(self):
+        t = E.make_conf("10.0.0.2", uart=False)
+        self.assertNotIn("BOOT_UART", t)
+        cfg, problems = E.check_conf("[all]\nBOOT_ORDER=0xf12\n")
+        self.assertTrue(any("TFTP_IP is missing" in p for p in problems), problems)
+        self.assertEqual(E.check_conf("[all]\nBOOT_ORDER=0xf1\n")[1], [], "an SD-only order needs no server")
+        with self.assertRaises(ValueError) as cm:
+            E.make_conf("10.0.0.2", "0xf2")
+        self.assertIn("later digit", str(cm.exception))
+
     def test_check_conf_finds_every_kind_of_problem(self):
         _, p = E.check_conf("[all]\nBOOT_ORDER=0xf12\nBOOT_ORDER=0xf21\nFOO=1\nnonsense\n[pi4]\n")
         text = " | ".join(p)

@@ -54,6 +54,10 @@ pub(crate) fn call(s: &Side, name: &str, a: Value) -> Result<String, String> {
 
 /// `a` (alpha, the mini PC) and `b` (bravo, the master) are paired by the tools and know each other's address.
 pub(crate) fn paired(tag: &str) -> (Side, Side, Arc<FakeScreen>) {
+    paired_sized(tag, 64, 48)
+}
+
+pub(crate) fn paired_sized(tag: &str, sw: u32, sh: u32) -> (Side, Side, Arc<FakeScreen>) {
     let (a, b) = (side(&format!("{tag}a")), side(&format!("{tag}b")));
     call(&a, PAIR, json!({"action": "create", "name": "lab", "my_name": "alpha"})).unwrap();
     let offer = call(&a, PAIR, json!({"action": "offer"})).unwrap();
@@ -67,7 +71,7 @@ pub(crate) fn paired(tag: &str) -> (Side, Side, Arc<FakeScreen>) {
         a.api.hub.heartbeat_tick(&FixedSource(hb()));
         b.api.hub.heartbeat_tick(&FixedSource(hb()));
     }
-    let screen = Arc::new(FakeScreen::new(64, 48));
+    let screen = Arc::new(FakeScreen::new(sw, sh));
     a.api.hub.display_attach(screen.clone(), screen.clone());
     (a, b, screen)
 }
@@ -178,7 +182,11 @@ use iyakki_shared::fleetdisplay::MachineAct;
 
 /// The host takes the role, the master asks, the host approves: `b` shows `a` (live).
 fn live_pair(tag: &str) -> (Side, Side, Arc<FakeScreen>) {
-    let (a, b, screen) = paired(tag);
+    live_pair_sized(tag, 64, 48)
+}
+
+fn live_pair_sized(tag: &str, sw: u32, sh: u32) -> (Side, Side, Arc<FakeScreen>) {
+    let (a, b, screen) = paired_sized(tag, sw, sh);
     call(&a, MACHINE_HOST, json!({"action": "on"})).unwrap();
     assert!(call(&b, MACHINE_SHOW, json!({"who": "alpha"})).unwrap().contains("has to approve"));
     call(&a, MACHINE_HOST, json!({"action": "approve", "request": "bravo"})).unwrap();
@@ -288,4 +296,103 @@ fn a_small_preview_of_a_computer_comes_through_the_switcher_call_and_is_cut_to_t
     let px = iyakki_shared::b64::b64_decode(&p.rgba_b64).unwrap();
     assert!(px.chunks(4).all(|c| c == [0, 0, 0, 255]), "a protected field is black in the preview");
     assert!(b.api.machines_preview("nobody", 80, 50).is_err());
+}
+
+/// D-HOSTSWITCH-1: the host switch of the top bar says what a computer is doing: `working` while its heartbeat reports running tasks, else `idle`.
+/// The chat tool says the same words as the screen (one fact, two doors).
+#[test]
+fn machines_list_and_the_screens_data_say_idle_or_working_from_the_heartbeat() {
+    let (a, b, _) = paired("wk");
+    let t = call(&b, MACHINES_LIST, json!({})).unwrap();
+    assert!(t.contains("alpha") && t.contains(": up, idle"), "{t}");
+    // alpha reports two running tasks
+    let mut busy = hb();
+    busy.tasks_running = 2;
+    for _ in 0..2 {
+        a.api.hub.heartbeat_tick(&FixedSource(busy.clone()));
+        b.api.hub.heartbeat_tick(&FixedSource(hb()));
+    }
+    a.api.hub.settle();
+    b.api.hub.settle();
+    let t = call(&b, MACHINES_LIST, json!({})).unwrap();
+    if t.contains("alpha") && t.contains(": up, working") {
+        let data = b.api.machines_data().unwrap();
+        assert!(data.machines.iter().any(|m| m.name == "alpha" && m.working), "{data:?}");
+        assert!(data.machines.iter().all(|m| m.me || m.state == "up"), "{data:?}");
+    } else {
+        // the heartbeat of a peer reaches this side by the channel's own thread; the row says idle until it has
+        assert!(t.contains(": up, idle"), "{t}");
+    }
+    // an old core's data has no `working`: it reads as false
+    let old: iyakki_shared::fleetdisplay::MachineData = serde_json::from_str(r#"{"fleet":"f","id":"i","name":"n","fingerprint":"x","me":false,"state":"up","shown":false}"#).unwrap();
+    assert!(!old.working);
+    a.api.hub.stop_node();
+    b.api.hub.stop_node();
+}
+
+// ---------------------------------------------------------------------------------------------- F-FLEET-49: the display chosen by chat
+
+fn approved_pair(tag: &str) -> (Side, Side) {
+    let (a, b, _screen) = live_pair(tag);
+    b.api.hub.display_back();
+    (a, b)
+}
+
+#[test]
+fn machine_show_keeps_the_display_the_person_named_and_the_core_reports_it_until_back() {
+    let (a, b) = approved_pair("dp");
+    let ok = call(&b, MACHINE_SHOW, json!({"who": "alpha", "display": 2})).unwrap();
+    assert!(ok.contains("Showing alpha") && ok.contains("display 2"), "{ok}");
+    assert_eq!(b.api.machines_data().unwrap().shown_display, Some(2));
+    assert!(call(&b, MACHINES_LIST, json!({})).unwrap().contains("display 2"));
+    // the card says where it will appear
+    let card = b.tools.preview(MACHINE_SHOW, &json!({"who": "alpha", "display": 2})).unwrap();
+    assert!(card.contains("display 2"), "{card}");
+    call(&b, MACHINE_BACK, json!({})).unwrap();
+    assert_eq!(b.api.machines_data().unwrap().shown_display, None);
+    // no display named: none is kept (the shell then uses the display the person is on)
+    call(&b, MACHINE_SHOW, json!({"who": "alpha"})).unwrap();
+    assert_eq!(b.api.machines_data().unwrap().shown_display, None);
+    a.api.hub.stop_node();
+    b.api.hub.stop_node();
+}
+
+#[test]
+fn a_display_that_is_not_a_whole_number_from_one_is_refused_before_anything_is_asked() {
+    let (a, b) = approved_pair("dq");
+    let before = b.fake.fleet_fake().calls().len();
+    for bad in [json!(0), json!(-1), json!("two"), json!(1.5), json!(99)] {
+        let e = call(&b, MACHINE_SHOW, json!({"who": "alpha", "display": bad})).unwrap_err();
+        assert!(e.contains("display"), "{e}");
+    }
+    assert_eq!(b.fake.fleet_fake().calls().len(), before, "nothing was asked");
+    assert!(b.api.hub.display_state().is_none());
+    a.api.hub.stop_node();
+    b.api.hub.stop_node();
+}
+
+#[test]
+fn a_refused_show_keeps_no_display() {
+    let (a, b) = approved_pair("dr");
+    b.fake.fleet_fake().refuse(true);
+    assert!(call(&b, MACHINE_SHOW, json!({"who": "alpha", "display": 2})).unwrap_err().contains("refused"));
+    b.fake.fleet_fake().refuse(false);
+    assert_eq!(b.api.machines_data().unwrap().shown_display, None);
+    a.api.hub.stop_node();
+    b.api.hub.stop_node();
+}
+
+/// KI-5994 (F-FLEET-20): the full-size picture of a real screen never reached the pane, because the canvas refuses an image over 1 MiB
+/// (`iyakki_shared::fleetdisplay::MAX_PICTURE_BYTES`) and the pane asked for its whole area (1086 x 679 is 2.9 MB). Whatever size is asked, the picture
+/// handed over fits one image, keeps the screen's shape and still says the real size for the pointer.
+#[test]
+fn a_picture_asked_for_a_big_area_still_fits_one_canvas_image() {
+    let (_a, b, _screen) = live_pair_sized("big", 1280, 800);
+    until("the picture arrives", || b.api.machines_picture(0, 1086, 679).unwrap().is_some());
+    let p = b.api.machines_picture(0, 1086, 679).unwrap().unwrap();
+    let bytes = iyakki_shared::b64::b64_decode(&p.rgba_b64).unwrap();
+    assert_eq!(bytes.len(), (p.w * p.h * 4) as usize);
+    assert!(bytes.len() <= iyakki_shared::fleetdisplay::MAX_PICTURE_BYTES, "{} bytes is more than one canvas image takes", bytes.len());
+    assert!(p.w >= 480 && (i64::from(p.w) * 800 - i64::from(p.h) * 1280).abs() < 1280, "the shape of the screen is kept: {}x{}", p.w, p.h);
+    assert_eq!((p.src_w, p.src_h), (1280, 800));
 }

@@ -120,11 +120,34 @@ impl RealAgents {
     }
 }
 
+impl RealAgents {
+    /// F-SDK-9955a: the other accounts of Claude Code and Copilot, from the core's list (a core that does not serve accounts adds none). The row of an account says its sign-in is not checked here.
+    fn add_accounts(&self, mut rows: Vec<AgentRow>) -> Vec<AgentRow> {
+        let base: Vec<AgentRow> = rows.iter().filter(|r| matches!(r.id.as_str(), iyakki_extagentx::CLAUDE_CODE | iyakki_extagentx::COPILOT)).cloned().collect();
+        for b in base {
+            let Ok(list) = crate::agent().ext_login().accounts(&b.id) else { continue };
+            for a in list.into_iter().filter(|a| a.label != iyakki_extagentx::agentaccounts::DEFAULT) {
+                let mut r = b.clone();
+                r.default = self.env.agents.agents_cfg().default.as_deref() == Some(a.id.as_str());
+                r.id = a.id;
+                r.account = a.label;
+                r.auto = false;
+                r.key = false;
+                r.model = String::new();
+                r.ready = false;
+                r.signin = b.installed.then(|| SignIn { signed_out: true, text: "sign-in not checked".into() });
+                rows.push(r);
+            }
+        }
+        rows
+    }
+}
+
 impl p::AgentsPort for RealAgents {
     fn agents(&self) -> Vec<AgentRow> {
         let cfg = self.env.agents.agents_cfg();
         let cache = self.env.agents.ext_status();
-        cfg.all()
+        let rows: Vec<AgentRow> = cfg.all()
             .iter()
             .map(|ag| {
                 let id = ag.id();
@@ -164,7 +187,8 @@ impl p::AgentsPort for RealAgents {
                     id,
                 }
             })
-            .collect()
+            .collect();
+        self.add_accounts(rows)
     }
 
     /// F-IDE-80: the agents this person lets resume by themselves, from the person's own ledger through the core's facet (never a file of
@@ -336,6 +360,14 @@ impl p::AgentsPort for RealAgents {
     }
 
     fn set_default(&self, id: Option<&str>) -> Result<String, String> {
+        // F-SDK-9955a: another account is the default of its kind in the core's own list; the plain id keeps the old setting
+        if let Some(i) = id.filter(|i| i.contains('@')) {
+            self.env.need_admin()?;
+            crate::agent().ext_login().set_default_account(i)?;
+            // new chats read `agent.default`: it holds the account id, and the run resolves the account's home and login
+            self.change(&mut |a| a.default = Some(i.to_string()))?;
+            return Ok(format!("New chats use the account {i}."));
+        }
         self.change(&mut |a| a.default = id.map(Into::into))?;
         Ok(match id {
             Some(i) => format!("New chats start with {}.", self.label(i)),
@@ -369,6 +401,17 @@ impl p::AgentsPort for RealAgents {
             }
         })?;
         Ok(format!("Saved the custom agent `{}`. Press d to check it.", d.id))
+    }
+
+    fn add_account(&self, kind: &str, label: &str) -> Result<String, String> {
+        self.env.need_admin()?;
+        crate::agent().ext_login().add_account(kind, label).map(|a| format!("Added the account `{}` of {}.", a.label, self.label(kind)))
+    }
+
+    fn remove_account(&self, id: &str) -> Result<String, String> {
+        self.env.need_admin()?;
+        let (kind, label) = iyakki_extagentx::agentaccounts::parse_id(id).ok_or("There is no such account.")?;
+        crate::agent().ext_login().remove_account(&kind, &label)
     }
 
     fn remove_custom(&self, id: &str) -> Result<String, String> {
@@ -419,6 +462,9 @@ impl p::AgentsPort for RealAgents {
     }
 
     fn login(&self, id: &str, logout: bool) -> Result<String, String> {
+        if id.contains('@') {
+            return Err("The sign-in of another account is not opened from here yet: the shell's sign-in window takes the agent only.".into());
+        }
         match crate::agent_login::AGENTS.iter().find(|a| **a == id) {
             Some(a) if self.env.agents.ext_status().get(id).is_some_and(|s| s.installed) => {
                 crate::agent_login::request(a, logout);

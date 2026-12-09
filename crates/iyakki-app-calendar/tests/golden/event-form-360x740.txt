@@ -347,6 +347,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 720 button Behind%20the%20dialog
 rrect 8 74.475006 344 591.05 10 0c0e13ff
+outline 8 74.475006 344 591.05 10 1 3a3f4eff
 text 20 86.475006 20 eaedf4ff bold New%20event
 clip 20 119.475006 320 501.05
 text 20 119.475006 13 eaedf4ff bold Title

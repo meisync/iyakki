@@ -162,6 +162,10 @@ pub trait Desktop: Send + Sync {
     fn set_screen_dock(&self, _user: &str, _screen: u32, _position: &str) -> Result<(), String> {
         Err("this core keeps no per-screen choices".into())
     }
+    /// The real size of the screen in pixels, as the core knows it from the display (F-SDK-5601); `None` when it does not know (a core without a screen).
+    fn screen_size(&self) -> Option<(u32, u32)> {
+        None
+    }
 }
 
 /// The socket a UI program outside the process uses (F-SPLIT-07): off by default, a unix socket on this machine only.
@@ -763,6 +767,10 @@ pub trait Core: Send + Sync {
     /// Opening an address an app shows (F-SDK-3904): the shell asks, the person answers a card, the core gives the checked address back once. Default: nothing opens.
     fn open_address(&self) -> &dyn crate::openaddr::OpenAddress {
         &crate::openaddr::NoOpenAddress
+    }
+    /// The post-quantum key exchange of the endpoints this machine runs (F-PQ-03): the status per endpoint (names and counters) and the administrator's switch. Default: nothing is reported.
+    fn pq_security(&self) -> &dyn crate::pqsec::PqSecurity {
+        &crate::pqsec::NoPq
     }
     /// The chat tools of the SDK apps open on the screen, served to the person's assistant (F-SDK-2480, D-APPTOOLS-01): the program publishes the list and
     /// answers the calls it polls for; the core merges, asks on its own card and audits.

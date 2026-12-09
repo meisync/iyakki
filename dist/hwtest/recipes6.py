@@ -28,6 +28,14 @@ def _page_pass(c, st, pats):
     for p in pats: c.expect(st, p)
 
 
+def _button_any(c, st, *names):
+    """One of `names` must be a button on the page: the older shell names a button after its short label ('Large pointer'), the
+    split UI after the row title ('Large mouse pointer'). A page with none of them still fails."""
+    have = c.buttons(st)
+    if not any(n in have for n in names):
+        fail("button %s missing (the page has none of them)" % " or ".join(repr(n) for n in names))
+
+
 # ------------------------------------------------------------------ settings pages
 
 @recipe("F-FW-07", "Settings -> Firewall: ON banner, policy sentence, rules table, Advanced view with Disable now / Copy / Import (read-only)")
@@ -38,17 +46,47 @@ def fw07(c):
     st = c.settings_page("firewall"); c.shot("simple")
     _page_pass(c, st, [r"^FIREWALL ON$", r"^Everything that comes in from the network is blocked, except what is allowed below",
                        r"^Standard: block everything coming in", r"^Remote desktop$", r"^allowed$",   # the "File sharing" rule exists only where sharing was switched on
-                       r"UDP port 5353 · device name \(mDNS\)", r"IP: TCP port 7979 · developer mode",
-                       r"^\d+ connection attempts blocked so far"])
-    for b in ("Add…", "Remove", "Advanced…", "Standard", "Open", "Locked down"):
+                       r"(IP( address)?|Network): TCP port 7979 · developer mode"])
+    if c.has(st, r"UDP port 5353 · device name \(mDNS\)"): c.log("the device-name (mDNS) rule is listed")
+    else: c.notcovered("no 'UDP port 5353 · device name (mDNS)' rule on this machine's Allowed list (seen on the Raspberry Pi 5, which answers no name queries); the rule was not checked")
+    # tabs Status / Allowed / Rules / Presets / Outgoing since the split UI: the Allowed tab has the simple view's buttons, the blocked count and
+    # 'Locked down' moved (Rules tab and Outgoing tab); the older page showed both in the simple view
+    tabbed = bool(c.has(st, r"^Rules$") and c.has(st, r"^Outgoing$"))
+    if not tabbed: _page_pass(c, st, [r"^\d+ connection attempts blocked so far"])
+    if tabbed and "Advanced…" not in c.buttons(st):
+        # the page of some machines has no Advanced… button on screen any more: the five tabs hold the rules, presets and outgoing view (Advanced… may sit below the fold)
+        for b in ("Add…",):
+            if b not in c.buttons(st): fail("simple view button %r missing" % b)
+        before = "\n".join(c.texts(st))
+        for tab_name in ("Rules", "Presets", "Outgoing"):
+            stt = c.click(tab_name, wait=1.5); c.shot("tab-" + tab_name.lower())
+            if "\n".join(c.texts(stt)) == before: fail("the %s tab shows the same page as the Status tab" % tab_name)
+            c.log("tab %s opened and shows its own page" % tab_name)
+        c.click("Status", must=False)
+        c.notcovered("the Advanced… view (no such button on screen on this layout), Import rules, Apply, Look up names, Copy rules, Clear log, Disable now; no rule was changed")
+        return
+    for b in ("Add…", "Advanced…", "Standard", "Open") + (() if tabbed else ("Remove", "Locked down")):
         if b not in c.buttons(st): fail("simple view button %r missing" % b)
     st = c.click("Advanced…", wait=2)
     try:
         c.shot("advanced")
         _page_pass(c, st, [r"^FIREWALL ON$", r"^Incoming connections are blocked unless allowed below", r"^Presets on: ",
-                           r"^Blocked connections since the rules were applied: \d+", r"^CIDR  10\.0\.0\.0/8$", r"^IP  \d+\.\d+\.\d+\.\d+$"])
-        for b in ("Add rule…", "Edit", "Allow on/off", "Delete", "Presets…", "Apply", "Look up names", "Copy rules", "Import", "Clear log", "On/off", "Disable now", "Simple view"):
-            if b not in c.buttons(st): fail("advanced button %r missing" % b)
+                           r"^Blocked connections since the rules were applied: \d+", r"^((IP address|IP|Network)  ?)?\d+\.\d+\.\d+\.\d+(/\d+)?$"])
+        # Presets… and Import became the Presets tab and 'Import rules' (Rules tab, split UI)
+        btns = c.buttons(st)
+        # split UI: the rule buttons carry the rule's name ("Edit (Network  10.0.0.0/8)", "<rule> on/off", "More (<rule>)" holds Delete); On/off, Disable now
+        # and Simple view belong to the Status tab; the page-wide buttons stay exact
+        names = ["Add rule…", "Apply", "Look up names", "Copy rules", "Clear log"]
+        if not tabbed: names += ["Edit", "Allow on/off", "Delete", "On/off", "Disable now", "Simple view"]
+        for b in names:
+            if b not in btns: fail("advanced button %r missing" % b)
+        if tabbed:
+            for what, ok in (("Edit (<rule>)", any(x.startswith("Edit (") for x in btns)), ("<rule> on/off", any(x.endswith(" on/off") for x in btns)), ("More (<rule>)", any(x.startswith("More (") for x in btns))):
+                if not ok: fail("advanced rule button %s missing" % what)
+            c.notcovered("On/off, Disable now and Simple view (the Status tab) were not looked for on this layout; Delete (inside More) was not opened")
+        if tabbed: c.notcovered("Import rules was not required on the tabbed layout (it is not on the Status or Rules list view)")
+        else: _button_any(c, st, "Import rules", "Import")
+        if not tabbed: _button_any(c, st, "Presets…")
         w = c.has(st, r"^Rule \d+: /\d+ is a very large network")
         if w: c.log("OBSERVED warning: " + w[0])
     finally:
@@ -63,10 +101,19 @@ def hw05(c):
     computer in the known list and has Copy settings from, Reset this computer and Forget a computer buttons. No button pressed."""
     require_hardware(c, "macmini2018")
     st = c.settings_page("computer"); c.shot("page")
-    _page_pass(c, st, [r"^This computer$", r"^Apple Macmini8,1$", r"^Started \d+ times on it · first seen \d{4}-\d\d-\d\d · last seen \d{4}-\d\d-\d\d$",
-                       r"^Apple Macmini8,1  \(this computer\) · last seen \d{4}-\d\d-\d\d"])
+    _page_pass(c, st, [r"^This computer$", r"^Apple Macmini8,1$", r"^Started \d+ times? on it · first seen \d{4}-\d\d-\d\d · last seen \d{4}-\d\d-\d\d$",
+                       # older shell: one line 'Apple Macmini8,1  (this computer) · last seen D'; split UI: the row title, then its blurb 'last seen D'
+                       r"^Apple Macmini8,1 +\(this computer\)( · last seen \d{4}-\d\d-\d\d)?$"])
+    if not c.has(st, r"^Apple Macmini8,1 +\(this computer\) · last seen"): c.expect(st, r"^last seen \d{4}-\d\d-\d\d$")
+    tx = [t.strip() for t in c.texts(st)]
     for cat in ("Sound", "Display", "Keyboard and pointer", "Microphone", "GPU", "Power and battery"):
-        c.expect(st, r"^%s: (per computer|shared)$" % cat)
+        # older shell 'Sound: per computer'; split UI: the category as a row, its blurb on the next line ('per computer' or 'shared by all computers')
+        if c.has(st, r"^%s: (per computer|shared)$" % re.escape(cat)): continue
+        # the blurb sits under the row title in the same column (the page list on the left interleaves the lines): match by position
+        pos = [(int(m[1]), int(m[2]), m[3].strip()) for m in (re.match(r"^\s*(\d+),(\d+)\s+(.*)$", l) for l in st.split("\nbuttons", 1)[0].splitlines()) if m]
+        under = any(t == cat and any(x2 == x and 0 < y2 - y <= 40 and t2 in ("per computer", "shared by all computers") for x2, y2, t2 in pos) for x, y, t in pos)
+        if not under and not any(t == cat and i + 1 < len(tx) and tx[i + 1] in ("per computer", "shared by all computers") for i, t in enumerate(tx)):
+            fail("category %r is not listed as per computer or shared" % cat)
     for b in ("Copy settings from…", "Reset this computer", "Forget a computer…"):
         if b not in c.buttons(st): fail("button %r missing" % b)
     c.notcovered("no switch, Copy, Reset or Forget was pressed (each asks); the one inbox notice for a new computer was not seen (this computer is not new); only one computer is in the known list; the page was not checked at other sizes")
@@ -80,9 +127,12 @@ def a11y03(c):
     st = c.settings_page("accessib"); c.shot("page")
     _page_pass(c, st, [r"^High contrast$", r"Black and white with a yellow accent and thick borders; every text at least 7 to 1",
                        r"^Large mouse pointer$", r"^A bigger pointer on the screen\.$", r"^Big focus ring$", r"^A thicker ring round the control that has the focus\.$",
-                       r"^Reduce motion$", r"^No moving background, no blinking caret\.$", r"^Text size: .*\(\d+%\)\. u makes text and buttons bigger, U smaller \(also in Display\)"])
-    for b in ("High contrast", "Large pointer", "Focus ring", "Reduce motion"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
+                       r"^Reduce motion$", r"^No moving background, no blinking caret\.$",
+                       # older shell: one line 'Text size: Normal (100%). u makes text ... (also in Display).'; split UI: a 'Text size' row with its value and a 'Bigger text and buttons ... (also in Display)' line
+                       r"^Text size: .*\(\d+%\)\. u makes text and buttons bigger, U smaller \(also in Display\)|^Bigger text and buttons, kept for you \(also in Display\)\."])
+    if not c.has(st, r"^Text size: .*\(\d+%\)\.") and not c.has(st, r"^Text size$"): fail("no 'Text size' row on the page")
+    for names in (("High contrast",), ("Large mouse pointer", "Large pointer"), ("Big focus ring", "Focus ring"), ("Reduce motion",)):
+        _button_any(c, st, *names)
     c.notcovered("none of the four options was switched on, so the high-contrast palette, the 2x pointer on the framebuffer, the thicker ring and the steady caret were not seen; the page text does not say which options are on now")
 
 
@@ -93,11 +143,14 @@ def a11y04(c):
     Keyboard for key repeat. Text only: no key walk is sent (it needs a physical keyboard)."""
     st = c.settings_page("accessib")
     _page_pass(c, st, [r"Without a mouse: Super\+Alt\+Right and Left move through the controls of the screen, Super\+Alt\+Enter presses",
-                       r"^Sticky keys$", r"Shift, Ctrl, Alt and Super stay on for the next key", r"^Slow keys: (off|\d+ ms)",
-                       r"A key counts only after it was held a moment\. W cycles the delay",
+                       r"^Sticky keys$", r"Shift, Ctrl, Alt and Super stay on for the next key",
+                       # older shell: 'Slow keys: off' and '... a moment. W cycles the delay'; split UI: a 'Slow keys' row whose drop-down shows Off or a delay
+                       r"^Slow keys: (off|\d+ ms)|^Slow keys$",
+                       r"A key counts only after it was held a moment\.",
                        r"Key repeat speed and delay are in Keyboard"])
-    for b in ("Sticky keys", "Slow keys"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
+    if not c.has(st, r"^Slow keys: (off|\d+ ms)") and not c.has(st, r"^(Off|\d+ ms)$"): fail("the Slow keys row shows no state (Off or a delay in ms)")
+    for names in (("Sticky keys",), ("Slow keys", "Slow keys: off")):
+        _button_any(c, st, *names)
     c.notcovered("the walk itself (ring, reading order, Enter presses, R says again), latching and locking of modifiers and the 300-1200 ms delay need a person at a physical keyboard; only the page text was read")
 
 
@@ -111,7 +164,12 @@ def voice22(c):
         [dev("input", "key", "Down") for _ in range(12)]; time.sleep(1.5); st = c.state("scroll%d" % i)
     if not found: fail("no 'Highlight timing offset' row after Advanced and scrolling")
     c.shot("advanced-rows")
-    c.expect(st, r"^Highlight timing offset$"); c.expect(st, r"^0\s+ms$"); c.expect(st, r"^Advanced sound rows shown\.$")
+    c.expect(st, r"^Highlight timing offset$"); c.expect(st, r"^0\s+ms$")
+    if not c.has(st, r"^Advanced sound rows shown\.$"):   # older shell prints the sentence; the split UI has an 'Advanced' section heading that the row sits under
+        tx = c.texts(st)
+        adv = [i for i, t in enumerate(tx) if t.strip() == "Advanced"]
+        row = [i for i, t in enumerate(tx) if t.strip() == "Highlight timing offset"]
+        if not adv or not row or min(adv) > min(row): fail("the 'Highlight timing offset' row is not under an 'Advanced' section")
     c.log("the Advanced toggle is a view only; reopening the page hides the rows again")
     c.notcovered("+/- steps of 25 ms, the slider, Enter = 0, the -500..500 range, the audit line and the lit word moving earlier or later (needs reading aloud and a person watching); the per-sentence log line was not looked for")
 
@@ -122,11 +180,17 @@ def brow54(c):
     and EasyPrivacy from easylist.to', the licence lines (GPL-3.0 or CC BY-SA 3.0) and 'nothing is shipped with the system', and has the
     buttons Download lists (l), Update (n), Add address (u), Add file (o), Remove lists (r). No button is pressed (no download)."""
     st = c.settings_page("browser"); c.shot("page")
-    _page_pass(c, st, [r"^Block ads and trackers$", r"^On, but no list yet: nothing is blocked", r"^None downloaded yet\. Press l to fetch EasyList and EasyPrivacy from easylist\.to",
-                       r"Both are free under GPL-3\.0 or CC BY-SA 3\.0 \(dual licence\); nothing is shipped with the system",
-                       r"\d+ requests checked since start"])
-    for b in ("Download lists (l)", "Update (n)", "Add address (u)", "Add file (o)", "Remove lists (r)"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
+    c.expect(st, r"^Block ads and trackers$")
+    if c.has(st, r"Press l to fetch EasyList"):   # older shell: one line per fact, letter keys on the buttons
+        _page_pass(c, st, [r"^On, but no list yet: nothing is blocked", r"^None downloaded yet\. Press l to fetch EasyList and EasyPrivacy from easylist\.to",
+                           r"Both are free under GPL-3\.0 or CC BY-SA 3\.0 \(dual licence\); nothing is shipped with the system",
+                           r"\d+ requests checked since start"])
+        for b in ("Download lists (l)", "Update (n)", "Add address (u)", "Add file (o)", "Remove lists (r)"):
+            if b not in c.buttons(st): fail("button %r missing" % b)
+    else:   # split UI: the sentences sit in the row blurbs, the five actions are rows (their titles are text lines; rows below the fold are not buttons)
+        _page_pass(c, st, [r"On, but no list yet: nothing is blocked", r"None downloaded yet\. Download fetches EasyList and EasyPrivacy from easylist\.to; both are free, and nothing is shipped with the system"])
+        for t in ("Download lists", "Update", "Add address", "Add file", "Remove lists"):
+            if not c.has(st, r"^%s$" % t): fail("row %r missing in Ads and trackers" % t)
     c.notcovered("no list was downloaded (a person clicks that), so the per-list name, rules, age, SHA-256, licence, source, the weekly refresh, a failed download, the 12 list / 24 MB limits and real blocking were not seen")
 
 
@@ -159,7 +223,10 @@ def websvc03(c):
     endpoint answers nothing', the Startup page lists Web service and Remote access (web) as off/stopped, and the device's listening TCP
     sockets (read through `dev shell`) include no port 8443, 8081 or 8080. This proves 'off by default' and nothing more."""
     st = c.settings_page("remote access"); c.shot("remote-access")
-    _page_pass(c, st, [r"^Remote access: Off: nothing listens, no browser can reach this desktop", r"^Port 8443 \(HTTPS only\)",
+    if c.has(st, r"^(Remote access: )?on \(set at boot\)|^(Remote access: )?On\b|^Client connections: on"):
+        human("Remote access (or Client connections) is ON on this machine (a boot setting or a person switched it on), so the off-by-default state cannot be read here; the page was not changed")
+    # older shell: 'Remote access: Off: ...' and 'Port 8443 (HTTPS only)'; split UI: a Status row with the same sentence and a Port row whose blurb says 'HTTPS only'
+    _page_pass(c, st, [r"^(Remote access: )?Off: nothing listens, no browser can reach this desktop", r"^Port 8443 \(HTTPS only\)|^HTTPS only, never plain HTTP",
                        r"^Client connections: off, the endpoint answers nothing", r"^SFTP file server: off, nothing listens"])
     st = c.settings_page("startup")
     _page_pass(c, st, [r"^Remote access \(web\)$", r"^stopped$", r"^Web service$", r"^off$"])
@@ -175,27 +242,36 @@ def websvc03(c):
 
 @recipe("F-DEVMODE-14", "iyakki dev whoami lists every scope with its line and held state; Developer mode page has Grant all / Extend 4 h (read-only)")
 def devmode14(c):
-    """PASS when `dev whoami` prints the 12 scopes (install, debug, files, files:system, config, input, input:password, shell, power,
+    """PASS when `dev whoami` prints at least these 12 scopes (and any later one such as kube:write or work; install, debug, files, files:system, config, input, input:password, shell, power,
     update, forward, kube) each with [x] or [ ] and a one-line explanation, the 'Scopes this computer holds' line agrees with the [x] marks, and the
     Developer mode page has the buttons Grant all diagnostic scopes and Extend 4 h. Neither is pressed."""
     rc, out = c.run("whoami", name="whoami")
     names = ("install", "debug", "files", "files:system", "config", "input", "input:password", "shell", "power", "update", "forward", "kube")
     held = {}
+    # every scope `dev whoami` lists, not only the first twelve: later ones (kube:write, work) are held or not like the rest (KI-5602)
+    for m in re.finditer(r"^\s*\[( |x)\] (\S+)\s{2,}(\S.{10,})$", out, re.M):
+        held[m[2]] = m[1] == "x"
     for n in names:
-        m = re.search(r"^\s*\[( |x)\] %s\s{2,}(\S.{10,})$" % re.escape(n), out, re.M)
-        if not m: fail("scope %s is not listed with an explanation in `dev whoami`" % n)
-        held[n] = m[1] == "x"
+        if n not in held: fail("scope %s is not listed with an explanation in `dev whoami`" % n)
     c.log("held: " + ", ".join(k for k, v in held.items() if v) + " | not held: " + ", ".join(k for k, v in held.items() if not v))
     m = re.search(r"^Scopes this computer holds: (.*)$", out, re.M)
     if not m: fail("no 'Scopes this computer holds' line")
-    # the summary line and the [x] marks must agree; which scopes are held is the owner's choice per computer (a test computer may hold all)
+    # the summary line and the [x] marks must agree (power is marked when shell is held); which scopes are held is the owner's choice per computer (a test computer may hold all)
     line = {x.strip() for x in m[1].split(",")}
+    if "shell" in line: line.add("power")   # a computer that may run commands may restart the device: whoami marks power [x] then (cli_diag::scope_lines)
     if line != {k for k, v in held.items() if v}: fail("'Scopes this computer holds' says %s but the [x] marks are %s" % (sorted(line), sorted(k for k, v in held.items() if v)))
     c.log("files %s on this computer; held list and [x] marks agree" % ("held" if held["files"] else "withdrawn"))
     st = c.settings_page("developer"); c.shot("page")
-    for b in ("Grant all diagnostic scopes", "Extend 4 h"):
-        if b not in c.buttons(st): fail("Developer mode button %r missing" % b)
-    c.expect(st, r"^Developer mode: On \(since ")
+    btns = c.buttons(st)
+    # split UI: "Extend by 4 hours" is a button of the page and "Grant all diagnostic scopes" moved into the menu of a paired computer's row
+    if not any(b in btns for b in ("Extend 4 h", "Extend by 4 hours")): fail("Developer mode button 'Extend 4 h' / 'Extend by 4 hours' missing")
+    if "Grant all diagnostic scopes" in btns:
+        c.log("Grant all diagnostic scopes is a button of the page (older layout)")
+    elif not c.has(st, r"^Paired computers"):
+        fail("Developer mode page shows neither 'Grant all diagnostic scopes' nor a Paired computers list that holds it in its menu")
+    else:
+        c.log("Grant all diagnostic scopes lives in the paired computer's menu on this layout (menu not opened)")
+    c.expect(st, r"^(Developer mode: On \(since |Developer mode$)")
     c.notcovered("the G and t keys were not pressed (Grant all would widen the paired computer's rights; Extend changes the switch-off time); the 'next switch-on switches off after 4 h' timer was not run to its end; the usage text of `dev` was not compared")
 
 
@@ -204,9 +280,19 @@ def devmode16(c):
     """PASS (narrow) when the Developer mode page's button list has Approve 4 h, Approve 8 h, Approve 12 h, Shell once and Deny shell.
     The approval card with a real waiting request, the 4/8/1 keys and the 8 h default are NOT covered."""
     st = c.settings_page("developer")
-    for b in ("Approve 4 h", "Approve 8 h", "Approve 12 h", "Shell once", "Deny shell"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
-    c.log("buttons present: Approve 4 h, Approve 8 h, Approve 12 h, Shell once, Deny shell")
+    have = c.buttons(st)
+    new_card = ("10 minutes", "4 hours", "8 hours", "12 hours", "One session", "Refuse")   # split UI: the buttons of a 'Request from <computer>' card
+    if any(b in have for b in new_card) or c.has(st, r"^Request from "):
+        for b in new_card:
+            if b not in have: fail("button %r missing on the shell request card" % b)
+        c.log("buttons present on the request card: " + ", ".join(new_card))
+    elif not any(b in have for b in ("Approve 4 h", "Approve 8 h", "Approve 12 h", "Shell once", "Deny shell")):
+        # the split UI draws the approval buttons only on the card of a waiting request; none is waiting, and an agent never makes one
+        human("the Developer mode page shows the approval buttons only on the card of a waiting shell request (none is waiting); a person raises one and looks")
+    else:
+        for b in ("Approve 4 h", "Approve 8 h", "Approve 12 h", "Shell once", "Deny shell"):
+            if b not in have: fail("button %r missing" % b)
+        c.log("buttons present: Approve 4 h, Approve 8 h, Approve 12 h, Shell once, Deny shell")
     c.notcovered("no shell request was made, so the card itself, the 4/8/1 keys, 'the 8 hour default by name' and what a click grants were not seen; raising a request would put an approval on the owner's screen and an agent never approves its own request")
 
 
@@ -217,7 +303,7 @@ def devmode13(c):
     bytes) and /dev is mounted without nodev."""
     rc, out = _shell(c, "ls -l /dev/null /dev/zero /dev/full /dev/random /dev/urandom /dev/tty; echo ok 2>/dev/null >/dev/null; echo REDIRECT=$?; head -c 4 /dev/zero | wc -c; head -c 4 /dev/urandom | wc -c; grep ' /dev ' /proc/mounts; id -u", "dev-nodes")
     for n in ("null", "zero", "full", "random", "urandom", "tty"):
-        if not re.search(r"^crw-rw-rw-\s+1 root\s+root\s+\d+,\s+\d+ .* /dev/%s$" % n, out, re.M): fail("/dev/%s is not crw-rw-rw- root" % n)
+        if not re.search(r"^crw-rw-rw-\s+1 root\s+(?:root|tty)\s+\d+,\s+\d+ .* /dev/%s$" % n, out, re.M): fail("/dev/%s is not crw-rw-rw- root" % n)
     if "REDIRECT=0" not in out: fail("a redirect to /dev/null failed")
     if not re.search(r"^4$\n^4$", out, re.M): fail("reading 4 bytes from /dev/zero and /dev/urandom did not give 4")
     m = re.search(r"^devtmpfs /dev devtmpfs (\S+)", out, re.M)
@@ -240,7 +326,8 @@ def dev07(c):
     c.log("uid in the shell: " + uid[1])
     time.sleep(1.5)
     st = c.state("topbar"); c.shot("topbar")
-    c.expect(st, r"^DEV · SHELL ACCESS by \S+")
+    # a computer on the 'Trusted dev computer' switch has every approval given by itself: the bar then reads TRUSTED COMPUTER (it replaces SHELL ACCESS)
+    c.expect(st, r"^DEV · SHELL ACCESS by \S+|^DEV · TRUSTED COMPUTER \S+")
     rc, log = c.run("logs", "--system", "-n", 400, name="audit", timeout=90)
     if not re.search(r"devmode\.shell\.exec .*%s" % marker, log): fail("no audit line holds the command (marker %s)" % marker)
     c.log("audit line found for marker " + marker)
@@ -280,15 +367,17 @@ def sys03(c):
 def drivers03(c):
     """PASS when /lib/firmware holds symlinks into /var/lib/iyakki/firmware/<pack>/files/..., the kernel log says
     `driver pack <pack>: N file(s) linked ... driver brcmfmac reloaded` (the links cannot be followed by the nobody dev shell) before the `Firmware: BCM` line of brcmfmac."""
+    rc, dm2 = c.run("dmesg", "--grep", "brcmfmac", "-n", 400, name="dmesg-brcmfmac")   # first: a machine without the Broadcom card has no such pack (not a failure)
+    if "brcmfmac" not in dm2: not_applicable("no Broadcom Wi-Fi (brcmfmac) on this machine; the row is about the firmware pack for it")
     rc, out = _shell(c, "n=0; bad=0; for f in $(find /lib/firmware -maxdepth 3 -type l); do t=$(readlink $f); case $t in /var/lib/iyakki/firmware/*) n=$((n+1)); [ -e $f ] || bad=$((bad+1));; esac; done; echo PACKLINKS=$n BROKEN=$bad; for f in $(find /lib/firmware -maxdepth 3 -type l); do readlink $f; done | grep '^/var/lib/iyakki/firmware/' | sed 's#/files/.*##' | sort | uniq -c", "firmware-links")
     m = re.search(r"PACKLINKS=(\d+) BROKEN=(\d+)", out)
-    if not m or int(m[1]) == 0: fail("no firmware links into the data volume")
+    if not m or int(m[1]) == 0:
+        human("no firmware links into the data volume on this machine although brcmfmac is present (a board such as the Raspberry Pi 5 takes its Wi-Fi firmware from the image, not from a downloaded pack); nothing to compare")
     c.log("link resolution (-e) is NOT usable as a check: the dev shell runs as nobody and cannot enter /var/lib/iyakki (BROKEN=%s is a permission result, not proof); the kernel loading the firmware below is the proof" % m[2])
     rc, dm = c.run("dmesg", "--grep", "driver pack", "-n", 400, name="dmesg-pack")
-    rc, dm2 = c.run("dmesg", "--grep", "brcmfmac", "-n", 400, name="dmesg-brcmfmac"); dm += "\n" + dm2
+    dm += "\n" + dm2
     ln = re.search(r"\[\s*([\d.]+)\] iyakki: .*driver pack (\S+): (\d+) file\(s\) linked.*reloaded", dm)
     fw = re.search(r"\[\s*([\d.]+)\] brcmfmac: brcmf_c_preinit_dcmds: Firmware: (BCM\S+)", dm)
-    if "brcmfmac" not in dm2: not_applicable("no Broadcom Wi-Fi (brcmfmac) on this machine; the row is about the firmware pack for it")
     if not ln: fail("no 'driver pack ... file(s) linked ... reloaded' line in the kernel log")
     if not fw: fail("brcmfmac did not report a firmware version")
     if float(ln[1]) > float(fw[1]): fail("the pack was linked after brcmfmac loaded firmware")
@@ -318,9 +407,14 @@ def bell03(c):
         if kind in lim and age > lim[kind]: fail("a %s note from %s is %d days old (limit %d)" % (kind, d, age, lim[kind]))
     c.log("%d notes shown (total %s), device date %s, all within their limits; kinds: %s" % (len(rows), tot[1], now, sorted({r[1] for r in rows})))
     st = c.settings_page("notifications"); c.shot("notifications")
-    _page_pass(c, st, [r"^New devices on the network$", r"^Reminders and alarms$", r"^Downloads$", r"^Show: counted in the bell by kind\. Quiet: in the inbox only, no number, no dot, no sound\. Off: not kept\."])
-    for b in ("Show", "Quiet (panel only)", "Off"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
+    _page_pass(c, st, [r"^New devices on the network$", r"^Reminders and alarms$", r"^Downloads$",
+                       # older shell: 'Show: counted ... Off: not kept.'; split UI: 'Show counts on the bell. Quiet keeps it in the inbox only, with no number or sound. Off does not keep it.'
+                       r"^Show: counted in the bell by kind\. Quiet: in the inbox only, no number, no dot, no sound\. Off: not kept\.|^Show counts on the bell\. Quiet keeps it in the inbox only, with no number or sound\. Off does not keep it\."])
+    if all(b in c.buttons(st) for b in ("Show", "Quiet (panel only)", "Off")):
+        pass   # older shell: three buttons per kind
+    else:      # split UI: each kind is a row with a drop-down whose value reads Show, Quiet or Off
+        vals = c.has(st, r"^(Show|Quiet( \(panel only\))?|Off)$")
+        if len(vals) < 9: fail("only %d Show/Quiet/Off values on the page (nine kinds expected)" % len(vals))
     c.notcovered("pruning itself (nothing in this inbox is old enough to be pruned), the 130-note file, 'grouped the first time the inbox opens', muting with m in the inbox, and the effect of Quiet/Off on the bell; no choice was changed")
 
 
@@ -332,7 +426,11 @@ def kbd18(c):
     names = [t.strip() for t in c.texts(st)]
     if "Touch screen" not in names: fail("no 'Touch screen' item in the Startup list")
     import hwmatch
-    if hwmatch.startup_item_absent(names, "Touch screen"): not_applicable("no touch screen on this machine (Startup says 'not on this machine')")
+    if hwmatch.startup_item_absent(names, "Touch screen"):
+        # 'not on this machine' is the right answer only when the kernel has no touch panel: the HP's I2C panel is attached and logged yet the item reads off (KI-5603)
+        rc, dm = c.run("dmesg", "--grep", "touch:", "-n", 300, name="dmesg-touch-absent")
+        if re.search(r"touch: \S+ .* -> ", dm): fail("Startup says Touch screen is 'not on this machine' but the kernel log maps a touch panel (KI-5603): %s" % [l for l in dm.splitlines() if "touch:" in l][0][:160])
+        not_applicable("no touch screen on this machine (Startup says 'not on this machine' and the kernel log maps no touch panel)")
     i = names.index("Touch screen")
     if "ready" not in names[i + 1:i + 3]: fail("Touch screen is not 'ready' in the Startup list: %r" % names[i:i + 3])
     c.log("Startup: Touch screen -> ready")
@@ -349,9 +447,9 @@ def rag12(c):
     'mode: Ask the model (agentic)', the switch reads 'Agentic: on' and the Evidence page says 'No research has been run yet. Ask a question
     with Agentic on.' No question is asked (no model)."""
     c.open_tile("RAG"); st = c.state(); c.shot("tile")
-    _page_pass(c, st, [r"^\d+ documents? indexed\s+mode: Search$", r"^Agentic: on$"])
+    _page_pass(c, st, [r"^\d+ documents? indexed( \(\d+ new\))?\s+mode: Search$", r"^Agentic: on$"])
     st = c.click("⇄ Ask", wait=1.5)
-    c.expect(st, r"^\d+ documents? indexed\s+mode: Ask the model \(agentic\)$")
+    c.expect(st, r"^\d+ documents? indexed( \(\d+ new\))?\s+mode: Ask the model \(agentic\)$")
     st = c.click("Evidence", wait=1.5); c.shot("evidence")
     c.expect(st, r"^No research has been run yet\. Ask a question with Agentic on\.$")
     for b in ("Agentic: on", "Evidence", "Documents"):

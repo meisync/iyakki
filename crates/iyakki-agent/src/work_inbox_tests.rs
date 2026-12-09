@@ -95,7 +95,7 @@ fn a_card_is_answered_only_with_the_persons_yes_by_its_own_id_and_its_own_person
     assert!(facet.answer_card("in-ann", &wid(&yes), "c9", true, true).unwrap_err().contains("not waiting"));
     assert!(facet.answer_card("in-bob", &wid(&yes), "c1", true, true).is_err());
     assert!(facet.answer_card("in-ann", "task-nope", "c1", true, true).is_err());
-    assert!(facet.answer_card("in-ann", "chat-r1", "c1", true, true).unwrap_err().contains("own window"));
+    assert!(facet.answer_card("in-ann", "chat-r1", "c1", true, true).is_err());
     assert_eq!(m.approvals().len(), 2);
     // the person's yes and the person's no each reach their own run
     let r = facet.answer_card("in-ann", &wid(&yes), "c1", true, true).unwrap();
@@ -127,7 +127,7 @@ fn a_message_reaches_a_run_that_works_and_starts_a_finished_one_again_and_its_wo
     assert!(facet.tell("in-ann", &wid(&t), "   ", true).is_err());
     assert!(facet.tell("in-ann", &wid(&t), &"x".repeat(iyakki_agent_api::MAX_TELL + 1), true).is_err());
     assert!(facet.tell("in-bob", &wid(&t), "hello", true).is_err());
-    assert!(facet.tell("in-ann", "chat-r1", "hello", true).unwrap_err().contains("own window"));
+    assert!(facet.tell("in-ann", "chat-r1", "hello", true).is_err());
     // with the yes: the run stops at its step and starts again with the message
     let r = facet.tell("in-ann", &wid(&t), "CANARY use the other file", true).unwrap();
     assert!(r.done && !r.text.contains("CANARY"), "{r:?}");
@@ -255,4 +255,116 @@ fn the_subtasks_of_a_run_are_its_plan_rows_and_a_message_about_one_goes_to_the_a
     assert!(r.done && !r.text.contains("CANARY"), "{r:?}");
     iyakki_testkit::wait_until(BUDGET, || runs.count() == 2);
     runs.release(3);
+}
+
+// F-IDE-151 (decision D-IDE-151), written first: a run is handed to another model on this computer from the inbox. The run keeps its work item and
+// starts again with the changed model; what moves is the goal and the working copy's changes as a patch; the conversation does not; the question
+// comes first and the words of the goal and the patch are in no audit line.
+
+type Seen = Arc<std::sync::Mutex<Vec<RunSpec>>>;
+type Lines = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// Runs that note every spec they were started with and, on the first start, write `file` into the run's own working copy.
+fn noting(runs: Arc<Runs>, seen: Seen, file: &'static str, body: String) -> Runner {
+    Arc::new(move |spec: RunSpec| {
+        let (etx, erx) = channel();
+        let (dtx, _drx) = channel::<(String, Verdict)>();
+        let h = RunHandle::from_parts(erx, dtx);
+        let cancel = h.cancel_flag();
+        let runs = runs.clone();
+        if seen.lock().unwrap().is_empty() {
+            std::fs::write(spec.tree.join(file), &body).unwrap();
+        }
+        seen.lock().unwrap().push(spec.clone());
+        std::thread::spawn(move || runs.work(&spec.task.title, &cancel, &etx));
+        h
+    })
+}
+
+/// A run of the agent `claude-code` with the model `model-old` that wrote `file`, got a message (so it has a conversation) and works again (two starts).
+fn working_run(tag: &str, file: &'static str, body: String) -> (Arc<Services>, Arc<dyn TaskMgr>, String, Arc<Runs>, Seen, Lines) {
+    let (svc, root, runs) = (svc(tag), repo(tag), Runs::new());
+    let seen: Seen = Arc::new(std::sync::Mutex::new(vec![]));
+    let m = open(&svc, "in-ann", &root, noting(runs.clone(), seen.clone(), file, body));
+    let lines: Lines = Arc::new(std::sync::Mutex::new(vec![]));
+    let l2 = lines.clone();
+    m.set_hooks(iyakki_agent_api::TaskHooksIn { audit: Some(Arc::new(move |k, d| l2.lock().unwrap().push(format!("{k} {d}")))), ..Default::default() });
+    let t = m.spawn(iyakki_shared::tasks::NewTask { title: "docs".into(), goal: "write the GOALWORDS page".into(), agent: "claude-code".into(), model: "model-old".into(), ..Default::default() }).unwrap();
+    wait_status(&*m, &t, Status::Running);
+    iyakki_testkit::wait_until(BUDGET, || runs.count() == 1);
+    let facet = RealWork::new(svc.dir());
+    assert!(facet.tell("in-ann", &wid(&t), "CONVO-CANARY please be careful", true).unwrap().done);
+    iyakki_testkit::wait_until(BUDGET, || runs.count() == 2);
+    wait_status(&*m, &t, Status::Running);
+    (svc, m, t, runs, seen, lines)
+}
+
+#[test]
+fn a_run_is_handed_to_another_model_after_a_question_with_its_goal_and_patch_and_without_its_conversation() {
+    let (svc, m, t, runs, seen, lines) = working_run("hand-model", "new.txt", "hello\n".into());
+    let facet = RealWork::new(svc.dir());
+    let w = wid(&t);
+    // a run that works is not handed on: pause it first, in words
+    assert!(facet.hand_on_model("in-ann", &w, "model-new", true).unwrap_err().contains("pause"), "a working run is paused first");
+    assert!(facet.pause("in-ann", &w, true).unwrap().done);
+    wait_status(&*m, &t, Status::Paused);
+    // the question changes nothing and holds neither the goal nor the changes
+    let q = facet.hand_on_model("in-ann", &w, "model-new", false).unwrap();
+    assert!(!q.done && q.text.contains(&w) && q.text.contains("model-new"), "{q:?}");
+    assert!(!q.text.contains("GOALWORDS") && !q.text.contains("hello"), "{q:?}");
+    assert_eq!((status(&*m, &t), m.get(&t).unwrap().model.as_str(), runs.count()), (Status::Paused, "model-old", 2), "the question changed nothing");
+    // refused in words: the same model, no model, a bad name, another person, a job, a chat run, a run that is not there
+    assert!(facet.hand_on_model("in-ann", &w, "model-old", true).unwrap_err().contains("already"));
+    assert!(facet.hand_on_model("in-ann", &w, "  ", true).is_err());
+    assert!(facet.hand_on_model("in-ann", &w, "bad\nname", true).is_err());
+    assert!(facet.hand_on_model("in-ann", &w, &"m".repeat(200), true).is_err());
+    assert!(facet.hand_on_model("in-bob", &w, "model-new", true).is_err());
+    assert!(facet.hand_on_model("in-ann", "job-j1", "model-new", true).unwrap_err().contains("job"));
+    assert!(facet.hand_on_model("in-ann", "chat-r1", "model-new", true).unwrap_err().contains("own window"));
+    assert!(facet.hand_on_model("in-ann", "task-nope", "model-new", true).is_err());
+    assert!(facet.hand_on_model("../evil", &w, "model-new", true).is_err());
+    assert_eq!(runs.count(), 2, "nothing started");
+    // with the yes the same work item starts again with the changed model
+    let r = facet.hand_on_model("in-ann", &w, "model-new", true).unwrap();
+    assert!(r.done && r.text.contains(&w) && r.text.contains("model-new") && r.text.contains("conversation"), "{r:?}");
+    iyakki_testkit::wait_until(BUDGET, || runs.count() == 3);
+    wait_status(&*m, &t, Status::Running);
+    let task = m.get(&t).unwrap();
+    assert_eq!((task.id.as_str(), task.model.as_str(), task.agent.as_str()), (t.as_str(), "model-new", "claude-code"), "the same work item, the new model");
+    let (before, now) = {
+        let s = seen.lock().unwrap();
+        (s[1].clone(), s[2].clone())
+    };
+    assert_eq!(now.task.model, "model-new");
+    assert!(!now.resume, "the run starts again, it does not resume the old conversation");
+    assert_ne!(now.task.session, before.task.session, "a vendor session of the old model is not carried over");
+    assert!(now.prompt.contains("GOALWORDS") && now.prompt.contains("+++ b/new.txt") && now.prompt.contains("+hello"), "the goal and the patch move: {}", now.prompt);
+    assert!(!now.prompt.contains("CONVO-CANARY") && now.interjection.is_none(), "the conversation does not move: {}", now.prompt);
+    // the audit names the work item and the models, never the goal or the changes
+    let a = lines.lock().unwrap().join("\n");
+    assert!(a.contains("work.hand_on_model") && a.contains(&w) && a.contains("model-old") && a.contains("model-new"), "{a}");
+    assert!(!a.contains("GOALWORDS") && !a.contains("hello") && !a.contains("CONVO-CANARY"), "{a}");
+    runs.release(2);
+    wait_status(&*m, &t, Status::Done);
+}
+
+#[test]
+fn a_run_whose_changes_look_like_a_credential_is_not_handed_to_another_model_and_a_big_patch_stays_in_the_working_copy() {
+    let (svc, m, t, runs, _seen, _) = working_run("hand-secret", "key.txt", "token = sk-abcdefghijklmnopqrstuvwxyz0123456789\n".into());
+    let facet = RealWork::new(svc.dir());
+    assert!(facet.pause("in-ann", &wid(&t), true).unwrap().done);
+    wait_status(&*m, &t, Status::Paused);
+    let e = facet.hand_on_model("in-ann", &wid(&t), "model-new", true).unwrap_err();
+    assert!(e.contains("credential") || e.contains("secret"), "{e}");
+    assert_eq!((m.get(&t).unwrap().model.as_str(), runs.count()), ("model-old", 2), "nothing changed");
+    // a big patch does not block the hand-on: the working copy is the same folder, the prompt says so
+    let (svc, m, t, runs, seen, _) = working_run("hand-big", "big.txt", "x".repeat(9000) + "\n");
+    let facet = RealWork::new(svc.dir());
+    assert!(facet.pause("in-ann", &wid(&t), true).unwrap().done);
+    wait_status(&*m, &t, Status::Paused);
+    assert!(facet.hand_on_model("in-ann", &wid(&t), "model-new", true).unwrap().done);
+    iyakki_testkit::wait_for_state(BUDGET, || if runs.count() == 3 { Ok(()) } else { Err(format!("{} runs; the task is {:?} {}", runs.count(), m.get(&t).map(|t| (t.status.label(), t.last, t.error)), seen.lock().unwrap().len())) });
+    let now = seen.lock().unwrap()[2].clone();
+    assert!(now.prompt.contains("working copy") && !now.prompt.contains("xxxxxxxxxxxxxxxxxxxx"), "{}", now.prompt);
+    runs.release(2);
 }

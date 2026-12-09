@@ -54,10 +54,10 @@ fn the_reads_are_free_the_sets_ask_and_the_prompt_rule_names_all_five() {
     for n in ["subtask_status", "inbox_templates", "search_agent_talk", "inbox_prefs", "work_items", "work_digest", "work_status", "work_watch", "work_workspaces", "work_limits"] {
         assert_eq!(risk(n), Risk::Safe, "{n}");
     }
-    for n in ["work_keep_set", "work_cards_set", "work_limits_set", "inbox_mark", "inbox_template_set", "subtask_tell"] {
+    for n in ["work_keep_set", "work_cards_set", "work_limits_set", "inbox_mark", "inbox_template_set", "subtask_tell", "ide_hand_on_model"] {
         assert_eq!(risk(n), Risk::Ask, "{n}");
     }
-    assert_eq!(TOOLS.len(), 25);
+    assert_eq!(TOOLS.len(), 26);
     // F-IDE-130..132: the agent inbox's reads are free, its changes ask
     for n in ["list_waiting", "progress"] {
         assert_eq!(risk(n), Risk::Safe, "{n}");
@@ -430,5 +430,18 @@ fn subtask_status_is_free_and_subtask_tell_asks_names_the_subtask_and_refuses_wh
     assert!(card.contains("task-a1") && card.contains("F-A-2") && !card.contains("CANARY"), "{card}");
     assert!(t.call("subtask_tell", &json!({"run": "task-nope", "subtask": "F-A-2", "message": "hello"})).is_err());
     assert!(!log.lock().unwrap().iter().any(|l| l.contains("CANARY")), "the words are in no audit line");
+    forget_user(&dir, &user);
+}
+
+// F-IDE-151: the chat tool that hands a stopped run to another model asks on a card that names the run and the model (never the goal), and refuses what is not there.
+#[test]
+fn ide_hand_on_model_asks_names_the_run_and_the_model_and_refuses_what_is_not_there() {
+    let (t, dir, user, log) = tools("work-chat-handmodel");
+    let card = t.describe("ide_hand_on_model", &json!({"run": "task-a1", "model": "model-new"}));
+    assert!(card.contains("task-a1") && card.contains("model-new") && card.contains("conversation"), "{card}");
+    assert!(t.call("ide_hand_on_model", &json!({"run": "task-nope", "model": "model-new"})).is_err());
+    assert!(t.call("ide_hand_on_model", &json!({"run": "task-nope"})).is_err());
+    assert!(t.call("ide_hand_on_model", &json!({"model": "m"})).is_err());
+    assert!(!log.lock().unwrap().iter().any(|l| l.contains("model-new")), "a refused hand-on is not logged as done");
     forget_user(&dir, &user);
 }

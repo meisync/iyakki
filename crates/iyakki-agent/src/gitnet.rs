@@ -288,7 +288,7 @@ fn exchange(w: &mut dyn Wire, request: &[u8], deadline: Instant, max: usize, tok
 
 impl NetGit {
     fn tls(&self, u: &Url, expect: Option<Vec<u8>>, any: bool, seen: Arc<Mutex<Option<Vec<u8>>>>) -> Result<rustls::ClientConnection, NetErr> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = iyakki_tlsprov::provider_for("gitnet");
         let builder = rustls::ClientConfig::builder_with_provider(provider.clone()).with_safe_default_protocol_versions().map_err(|e| NetErr::Other(e.to_string()))?;
         let cfg = if expect.is_some() || any {
             builder.dangerous().with_custom_certificate_verifier(Arc::new(Seen { expect, seen, provider })).with_no_client_auth()

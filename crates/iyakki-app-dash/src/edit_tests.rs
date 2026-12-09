@@ -956,3 +956,58 @@ fn a_long_editor_list_scrolls_by_wheel_and_keys_and_the_form_scrolls_on_a_small_
     let l = small.record();
     assert!(has_control(&l, "Save") && has_control(&l, "Cancel"), "{:?}", l.a11y().iter().map(|n| n.name.clone()).collect::<Vec<_>>());
 }
+
+/// F-SDK-811a: the editor's form and its dialog (its draw helper has no `cx`) are ticked with the host clock: the first frame is partway in.
+#[test]
+fn the_editors_form_fades_in_with_the_host_clock() {
+    let mem = MemDash::demo();
+    let mut h = editor(&mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    key(&mut h, 'e');
+    h.tick(1000);
+    let first = h.record();
+    h.tick(11_000);
+    let later = h.record();
+    assert!(first != later, "the first frame of the form was drawn whole: it was never ticked");
+}
+
+// F-SDK-811b: the editor's question card is kept until its exit has been seen
+fn full_motion_editor_on_the_remove_card(mem: &MemDash) -> Host<DashApp> {
+    let mut h = editor(mem);
+    h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    key(&mut h, 'x');
+    assert!(h.app.asking());
+    h.tick(1000);
+    let _ = h.record();
+    h
+}
+
+#[test]
+fn a_cancelled_remove_card_of_the_editor_fades_out_and_is_dropped_when_closed() {
+    let mem = MemDash::demo();
+    let mut h = full_motion_editor_on_the_remove_card(&mem);
+    let n = h.app.edit_spec().unwrap().panels.len();
+    h.tick(1050);
+    press(&mut h, UiKey::Esc);
+    h.tick(1060);
+    assert!(has_text(&h.record(), "Remove this panel?"), "the card vanished at the answer: no exit was seen");
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Remove this panel?"), "the card stayed after its exit");
+    assert_eq!(h.app.edit_spec().unwrap().panels.len(), n);
+}
+
+#[test]
+fn a_confirmed_remove_of_the_editor_runs_at_once_and_the_card_fades_out_after() {
+    let mem = MemDash::demo();
+    let mut h = full_motion_editor_on_the_remove_card(&mem);
+    let n = h.app.edit_spec().unwrap().panels.len();
+    h.tick(2000);
+    let _ = h.record();
+    h.tick(2050);
+    tap_last(&mut h, "Remove");
+    assert_eq!(h.app.edit_spec().unwrap().panels.len(), n - 1, "the remove waited for the fade");
+    h.tick(2060);
+    assert!(has_text(&h.record(), "Remove this panel?"));
+    h.tick(9000);
+    assert!(!has_text(&h.record(), "Remove this panel?"));
+}

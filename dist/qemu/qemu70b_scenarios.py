@@ -60,21 +60,23 @@ def sc_touch_none(c):
 def sc_platform_backup(c):
     t0 = int(time.time()) - 1
     w = Q.settings_open(c, "platform", "Platform services")
-    for need in ("Gitea: git · not installed", "Private store: store · not installed"):
-        assert need in w, "the Platform services page lacks %r: %s" % (need, w[8:24])
-    for b in ("Start or stop", "Back up", "Open page", "Details", "Read again"):
+    # one card per service since the redesign: its name, its kind, `not installed`; the menu of a service that is not installed holds only Details and Open page, so there is nothing to back up
+    for name, kind in (("Gitea", "git"), ("Private store", "store")):
+        assert name in w and kind in w, "the Platform services page lacks the card %r (%s): %s" % (name, kind, w[8:24])
+    assert w.count("not installed") >= 2, "the Platform services page does not say both services are not installed: %s" % w[8:24]
+    for b in ("Read again", "More (Gitea)", "More (Private store)"):
         assert any(x[4] == b for x in C.buttons_of(screen_app(c)[1])), "the page has no %s button" % b
-    rc, o = c.dev.run("input", "click", "Back up")
-    assert rc == 0, o
-    time.sleep(2)
-    words = screen_words(screen_app(c)[1])
-    said = [x for x in words if x.startswith("Choose an installed instance under the service first")]
-    assert said, "Back up with nothing chosen did not say what to do: %s" % words[8:24]
+    c.dev.run("input", "click", "More (Gitea)")
+    time.sleep(1)
+    labels = [x[4] for x in C.buttons_of(screen_app(c)[1])]
+    assert "Details (Gitea)" in labels and "Open page (Gitea)" in labels, "the menu of Gitea lacks Details or Open page: %s" % labels[:16]
+    assert "Back up (Gitea)" not in labels and "Start or stop (Gitea)" not in labels, "a service that is not installed offers Back up or Start or stop: %s" % labels[:16]
     rows = audit_since(c, t0)
-    assert not [r for r in rows if r["action"].startswith("platform.")], "a platform audit line appeared although nothing was backed up: %s" % [(r["action"], r["detail"][:60]) for r in rows if r["action"].startswith("platform.")]
+    assert not [r for r in rows if r["action"].startswith("platform.")], "a platform audit line appeared although nothing was done: %s" % [(r["action"], r["detail"][:60]) for r in rows if r["action"].startswith("platform.")]
     rc, cards = c.dev.run("state")
     assert "Back up Gitea" not in cards and "Back up Private store" not in cards, "an approval card for a backup is on the screen"
-    return "the real Platform services page lists Gitea and Private store as 'not installed' with the buttons Start or stop, Back up, Open page, Details and Read again; a press of Back up with no instance chosen says '%s' and no approval card, no platform.* audit line follows (nothing was backed up). The backup of a real instance needs a cluster and is not covered" % said[0][:80]
+    c.dev.run("input", "click", "More (Gitea)")
+    return "the real Platform services page lists Gitea (git) and Private store (store) as cards that say 'not installed'; the menu of a card that is not installed holds Details and Open page and offers no Back up and no Start or stop (there is nothing to back up), no approval card is on the screen and no platform.* audit line follows. The backup of a real instance needs a cluster and is not covered"
 
 
 @scenario("developer_page_at_a_glance_agrees_with_the_core_and_retry_rereads", ["F-SDK-7503"])

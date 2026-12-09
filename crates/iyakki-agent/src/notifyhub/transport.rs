@@ -71,7 +71,7 @@ fn connect(host: &str, port: u16, deadline: Instant) -> Result<TcpStream, String
 }
 
 fn tls_client(host: &str, ca: &[PathBuf]) -> Result<rustls::ClientConnection, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = iyakki_tlsprov::provider_for("notifyhub");
     let cfg = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?

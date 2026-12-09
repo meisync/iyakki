@@ -1105,3 +1105,58 @@ fn the_card_fits_three_sizes_at_text_one_and_three_and_every_button_is_big_enoug
         }
     }
 }
+
+/// F-SDK-811a: a dialog the app keeps is ticked with the host clock at the foot of the page too (the Properties card is drawn by `finish`, which has no
+/// `cx`): the first frame is partway in, and a later one is whole.
+#[test]
+fn the_properties_card_fades_in_with_the_host_clock() {
+    let mem = MemDisks::new();
+    let mut a = on_stick(&mem);
+    a.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Full, ..Look::default() });
+    tap(&mut a, "Properties");
+    a.beat(1000);
+    let first = a.record();
+    a.beat(10_000);
+    let later = a.record();
+    assert!(first != later, "the first frame of the card was drawn whole: it was never ticked");
+}
+
+/// F-SDK-811a: with reduced motion there is no entry to see: the Properties card is whole in the first frame and the same later.
+#[test]
+fn with_reduced_motion_the_properties_card_is_whole_in_the_first_frame() {
+    let mem = MemDisks::new();
+    let mut a = on_stick(&mem);
+    a.h.set_look(Look { motion: iyakki_ui_sdk::look::Motion::Reduced, ..Look::default() });
+    tap(&mut a, "Properties");
+    a.beat(1000);
+    let first = a.record();
+    a.beat(10_000);
+    let later = a.record();
+    assert!(first == later, "the card was still moving under reduced motion");
+}
+
+// ---- F-SDK-9581: the shell is asked to open Files at the mounted folder (the app's `take_request`), once, in a sentence.
+// Written test first (TDD-RULE.md).
+
+#[test]
+fn mount_and_open_asks_the_shell_for_files_at_the_folder_once_and_says_so() {
+    let mem = MemDisks::new();
+    let mut a = plugged(&mem);
+    tap(&mut a, "Mount and open");
+    a.settle();
+    a.settle();
+    let folder = mem.opened_in_files().pop().expect("Files was asked for the folder");
+    assert_eq!(UiApp::take_request(&mut a.h.app), Some(("files".to_string(), format!("folder:{folder}"))), "the shell is asked for Files at the folder");
+    assert_eq!(UiApp::take_request(&mut a.h.app), None, "a request is handed over once");
+    assert!(a.status_text().contains("Opened"), "{}", a.status_text());
+}
+
+#[test]
+fn mount_only_asks_the_shell_for_nothing() {
+    let mem = MemDisks::new();
+    let mut a = plugged(&mem);
+    tap(&mut a, "Mount only");
+    a.settle();
+    a.settle();
+    assert_eq!(UiApp::take_request(&mut a.h.app), None);
+}

@@ -325,7 +325,13 @@ fn advanced_sound_rows(s: &Facts, prefs: &iyakki_shared::audioout::SoundSettings
     if let Some(ctl) = &o.hw_volume {
         let mode = prefs.volume_mode_for(&o.card_id);
         let using = if o.uses_hw_volume(mode) { "the card's hardware control" } else { "IYAKKI's software volume" };
-        let dummy = if o.dummy_volume { " This codec is known to have a hardware control that does nothing." } else { "" };
+        let dummy = if o.dummy_volume {
+            " This codec is known to have a hardware control that does nothing."
+        } else if o.hw_unproven() {
+            " This codec has several output controls (speaker, headphone), so IYAKKI's own volume is used until you confirm the card's."
+        } else {
+            ""
+        };
         rows.push(DevRow::new(format!("Volume control · {}", mode.label()), format!("Now using {using}. Enter switches Automatic, Hardware, Software.{dummy}"), Target::SoundVolMode(o.card_id.clone())).chip(mode.label(), if mode == VolumeMode::Automatic { DIM } else { WARN }));
         rows.push(DevRow::new("Does the hardware volume work?", format!("Plays a quiet tone at 100 % and again at about 12 % of the card's {ctl} control; you say whether the second was quieter. Enter starts."), Target::SoundHwCheck(o.card, o.device, ctl.clone(), o.card_id.clone())));
     }

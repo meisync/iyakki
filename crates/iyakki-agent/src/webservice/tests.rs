@@ -2077,7 +2077,7 @@ fn a_run_made_outside_the_service_is_announced_to_the_persons_event_stream_when_
     let (mine, theirs) = (bus.subscribe("ann").unwrap(), bus.subscribe("bob").unwrap());
     // the first look at a person only notes what is there
     let store = h.svc.shared().deps.store.clone();
-    let log = |id: &str, user: &str, status: &str| crate::runs::RunLog { id: id.into(), user: user.into(), started: 1_700_000_000, prompt: "a secret prompt from the desktop".into(), status: status.into(), events: vec![], session: None, task_id: None, row: None, agent: None };
+    let log = |id: &str, user: &str, status: &str| crate::runs::RunLog { id: id.into(), user: user.into(), started: 1_700_000_000, prompt: "a secret prompt from the desktop".into(), status: status.into(), events: vec![], session: None, task_id: None, row: None, agent: None, origin: None };
     std::thread::sleep(Duration::from_millis(2600));
     let (id, other) = (crate::runs::new_run_id(), crate::runs::new_run_id());
     let t0 = std::time::Instant::now();

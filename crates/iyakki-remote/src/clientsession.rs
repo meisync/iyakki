@@ -247,6 +247,14 @@ struct Session<'a> {
     asked_mode: Option<String>,
     /// The Mobile view (`port.rs`): "off for this device" was audited already (once per session, not for every call).
     port_off_said: bool,
+    /// The live feed of the Mobile view (F-MOB-121): this phone asked `mobile.watch on`; the digest it was told last, when it may be told next
+    /// (ms on the session's clock) and how many it was told (for the audit).
+    watching: bool,
+    /// When this session last put the "turn on the Mobile view" card in front of the person (F-MOB-125).
+    ask_at: Option<std::time::Instant>,
+    watch_digest: Option<String>,
+    watch_next: u64,
+    watch_pushed: u32,
     /// D-CONN-1: this session was opened with the person's PASSWORD (it may ask to be kept signed in).
     by_password: bool,
     /// D-CONN-1: this session was opened by a resume ticket: no password, the vault stays locked, no `work.approve`.
@@ -266,7 +274,7 @@ fn say_app(out: &mut Vec<u8>, m: &proto::AppMsg) {
 
 impl<'a> Session<'a> {
     fn new(ep: &'a ClientEndpoint, peer: &'a str) -> Session<'a> {
-        Session { ep, peer, negotiated: false, challenge: None, device: None, open: None, person: None, screen: None, pump: None, sent_seq: 0, sign_in_fails: 0, out: Vec::new(), close: false, agreed: Vec::new(), media: media::MediaState::default(), counted_screen: false, app: None, files: Default::default(), asked_mode: None, port_off_said: false, by_password: false, resumed: false, signout0: 0 }
+        Session { ep, peer, negotiated: false, challenge: None, device: None, open: None, person: None, screen: None, pump: None, sent_seq: 0, sign_in_fails: 0, out: Vec::new(), close: false, agreed: Vec::new(), media: media::MediaState::default(), counted_screen: false, app: None, files: Default::default(), asked_mode: None, port_off_said: false, watching: false, ask_at: None, watch_digest: None, watch_next: 0, watch_pushed: 0, by_password: false, resumed: false, signout0: 0 }
     }
 
     /// Say why and end the connection.
@@ -350,6 +358,7 @@ impl<'a> Session<'a> {
             if !self.close {
                 self.pump_screen(now);
                 self.pump_events();
+                self.pump_watch(now);
                 self.pump_media();
                 self.pump_files();
             }
@@ -378,6 +387,8 @@ impl<'a> Session<'a> {
                 server.extend_from_slice(proto::cap::SERVER_UI);
                 // the Mobile view's port calls (ADDITIVE, F-MOB-48): offered to every client; a device nobody switched it on for is answered `off`
                 server.extend_from_slice(proto::cap::SERVER_PORTS);
+                // scrolled pictures as copies (ADDITIVE, KI-5480): agreed only with a client that offers it
+                server.extend_from_slice(proto::cap::SERVER_PICTURE);
                 if self.ep.media.is_some() {
                     server.extend_from_slice(proto::cap::SERVER_MEDIA);
                     // file transfer rides on the media half's cards and broker
@@ -409,7 +420,9 @@ impl<'a> Session<'a> {
                 let Some(screen) = self.screen.as_mut() else { return self.complain(ErrorCode::NotSignedIn, "sign in first") };
                 screen.set_stream(true);
                 screen.viewing(true);
-                self.pump = Some(PicturePump::new(now_ms, deflate));
+                let mut pump = PicturePump::new(now_ms, deflate);
+                pump.st.set_copy(deflate && self.agreed.iter().any(|c| c == proto::cap::PICTURE_COPY));
+                self.pump = Some(pump);
                 say(&mut self.out, &ServerMsg::PictureOk);
             }
             ClientMsg::Ack { seq } => {
@@ -455,10 +468,11 @@ impl<'a> Session<'a> {
             ClientMsg::ClipOffer { text, set } => self.clip_offer(&text, set),
             ClientMsg::ClipGet { id } => self.clip_get(id),
             ClientMsg::ClipSet { id } => self.clip_set(id),
-            ClientMsg::PortCall { line } => self.port_call(&line),
+            ClientMsg::PortCall { line } => self.port_call(&line, now_ms),
             ClientMsg::Keep => self.keep(gate),
             ClientMsg::KeepOff => self.keep_off(),
             ClientMsg::TicketSignIn { ticket } => self.ticket_sign_in(gate, &ticket),
+            ClientMsg::UnlockVault { password } => self.unlock_vault(gate, &password),
             // a message of a type a newer client added: ignored and reported (charter rule 2), the connection goes on
             ClientMsg::Unknown => self.complain(ErrorCode::Unsupported, "this instance does not know that message type (the client is newer)"),
         }

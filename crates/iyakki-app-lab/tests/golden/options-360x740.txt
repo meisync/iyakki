@@ -85,6 +85,7 @@ endclip
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 400 button Behind%20the%20dialog
 rrect 8 146.175 344 447.65 10 0c0e13ff
+outline 8 146.175 344 447.65 10 1 3a3f4eff
 text 20 158.175 20 eaedf4ff bold Picture%20options
 clip 20 191.175 320 357.65
 text 20 191.175 13 acb2c2ff regular The%20size%20and%20the%20steps%20are%20asked%20for%20only

@@ -277,7 +277,7 @@ fn parse_own(chain: &str, key: &str, now: i64) -> Result<(Vec<CertificateDer<'st
     let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(chain.as_bytes()).collect::<Result<_, _>>().map_err(|_| "the certificate is not PEM".to_string())?;
     let first = certs.first().ok_or("no certificate found (expected -----BEGIN CERTIFICATE-----)")?;
     let k = PrivateKeyDer::from_pem_slice(key.as_bytes()).map_err(|_| "the private key is not PEM".to_string())?;
-    let signer = rustls::crypto::ring::sign::any_supported_type(&k).map_err(|_| "the private key type is not supported".to_string())?;
+    let signer = rustls::crypto::aws_lc_rs::sign::any_supported_type(&k).map_err(|_| "the private key type is not supported".to_string())?;
     rustls::sign::CertifiedKey::new(certs.clone(), signer).keys_match().map_err(|_| "the private key does not belong to this certificate".to_string())?;
     let info = read_cert(first.as_ref()).ok_or("the certificate could not be read")?;
     if now < info.not_before {
@@ -291,7 +291,7 @@ fn parse_own(chain: &str, key: &str, now: i64) -> Result<(Vec<CertificateDer<'st
 }
 
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    iyakki_tlsprov::provider_for("cloudlisten-pod")
 }
 
 fn other(m: impl Into<String>) -> io::Error {

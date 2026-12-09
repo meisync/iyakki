@@ -61,6 +61,7 @@ endclip
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 2000 button Behind%20the%20dialog
 rrect 360 168.275 560 383.45 10 0c0e13ff
+outline 360 168.275 560 383.45 10 1 3a3f4eff
 text 372 180.275 20 eaedf4ff bold Share%20diagnostics
 text 372 209.275 13 acb2c2ff regular Saved%3A%20home%2Fiyakki-diagnostics.txt
 clip 372 232.825 536 273.9

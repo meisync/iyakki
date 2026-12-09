@@ -36,8 +36,21 @@ def _shell_frame_lines(c, n=100000):
     return res
 
 
+def no_cluster_here(out):
+    """True when `dev kube` says the machine has no dev cluster (a Raspberry Pi 5 or a fresh install: k3s is an opt-in install)."""
+    return "no dev cluster is installed" in out
+
+
+def require_dev_cluster(c):
+    """A recipe about the local k3s ends NOT-APPLICABLE (never FAIL) on a machine where no dev cluster is installed."""
+    rc, out = c.run("kube", "get", "nodes", name="kube-present")
+    if rc and no_cluster_here(out):
+        not_applicable("no dev cluster is installed on this machine (Settings -> Clusters says 'No cluster on this machine'); the row is about the local k3s")
+
+
 def _kube_ready(c):
     rc, out = c.run("kube", "get", "nodes", "-o", "wide", name="kube-nodes")
+    if no_cluster_here(out): not_applicable("no dev cluster is installed on this machine, so k3s was not looked at")
     if not re.search(r"\sReady\s", out): fail("k3s node is not Ready: " + out.strip()[:200])
     return out
 
@@ -75,12 +88,36 @@ def shell13(c):
             if f and f[0] == "1": return int(f[-2])
     c.log("PID 1 CPU seconds: %s -> %s over %.0f s" % (cpu(ps1), cpu(ps2), time.time() - t1))
     fps = max(x[1] for x in last)
+    # the shell redraws for each `dev state` / screenshot request ('shell_devstate.rs' in the line's 'by reason'): windows mostly made of those measure this tool (and any
+    # other computer watching the screen), not an idle shell; the kernel ring keeps the lines of earlier recipes too
+    def _devstate_share(line):
+        reasons = re.findall(r"(\S+\.rs:\d+|timed)=(\d+)", line.split("by reason:", 1)[-1])
+        tot = sum(int(n) for _, n in reasons)
+        return (sum(int(n) for r, n in reasons if "devstate" in r) / tot) if tot else 0.0
+    shares = [_devstate_share(x[0]) for x in last]
+    c.log("share of frames caused by dev state requests in the last windows: %s" % ", ".join("%.0f%%" % (100 * v) for v in shares))
+    if max(shares) >= 0.5 and (max(x[5] for x in last) >= 100 or fps > 20):
+        human("the frame windows in the kernel log are mostly redraws caused by `dev state` requests (shell_devstate), so they measure this tool, not an idle shell; measure with no `dev` command or screenshot running")
     if max(x[4] for x in last) >= 10: fail("screen write %.1f ms is not under 10 ms" % max(x[4] for x in last))
     if max(x[5] for x in last) >= 100: fail("slowest frame >= 100 ms")
     if fps > 20 and same:
         fail("idle Home draws %d frames per 10 s (draw %.0f ms each, PID 1 used %s CPU s in 30 s) while the picture stays byte-identical"
              % (fps, last[-1][3], (cpu(ps2) or 0) - (cpu(ps1) or 0)))
     c.notcovered("multi-threaded software rendering (the row says it is still single-threaded); pointer-latency feel")
+
+
+def _row_words(st, name):
+    """The words of a Platform services row: the lines near its name (older shell: the state sits on the name's line to the right; split UI:
+    tag and state sit under the name). Lines of other rows, the row menu mark and long descriptions are left out. '(row missing)' if no such row."""
+    lines = []
+    for l in st.split("\nbuttons", 1)[0].splitlines():
+        m = re.match(r"^\s*(\d+),(\d+)\s+(.*)$", l)
+        if m: lines.append((int(m[1]), int(m[2]), m[3].strip()))
+    me = next(((x, y) for x, y, t in lines if t == name), None)
+    if not me: return "(row missing)"
+    stop = min([y for x, y, t in lines if t in ("Gitea", "Private store", "Registry") and y > me[1] + 3], default=me[1] + 70)   # the next row starts there
+    near = [t for x, y, t in lines if me[1] - 3 <= y < min(stop - 3, me[1] + 70) and t != name and t not in ("Gitea", "Private store", "Registry", "⋮") and len(t) < 100 and x >= 330]
+    return " ".join(near)
 
 
 @recipe("F-APPS-50", "private store state in Settings -> Dev cluster -> Platform services, checked against the real cluster")
@@ -99,7 +136,7 @@ def apps50(c):
     gitea_up = bool(re.search(r"^iyakki-gitea\s+gitea\s+1/1", gd, re.M))
     reg_up = bool(re.search(r"^iyakki-registry\s+registry\s+1/1", gd, re.M))
     c.log("cluster says: store namespace=%s gitea 1/1=%s registry 1/1=%s" % (has_store_ns, gitea_up, reg_up))
-    st = c.click("Look again", wait=1)
+    st = c.click("Look again" if "Look again" in c.buttons(c.state()) else "Read again", wait=1)   # 'Look again' on the older shell, 'Read again' since the split UI
     time.sleep(60)
     st = c.state("platform-services-after-60s")
     text = "\n".join(c.texts(st))
@@ -107,10 +144,10 @@ def apps50(c):
     rows = {}
     t = c.texts(st)
     for name in ("Gitea", "Private store", "Registry"):
-        i = t.index(name) if name in t else -1
-        rows[name] = " ".join(t[i + 1:i + 3]) if i >= 0 else "(row missing)"
+        rows[name] = _row_words(st, name)
     c.log("rows: %r" % rows)
-    if not has_store_ns and not re.search(r"not installed", rows["Private store"], re.I):
+    # 'no cluster chosen' (a machine with no dev cluster) agrees with 'no store namespace' as well as 'not installed' does
+    if not has_store_ns and not re.search(r"not installed|no cluster chosen", rows["Private store"], re.I):
         fail("Private store row says %r but the cluster has no store namespace" % rows["Private store"])
     if gitea_up and re.search(r"not installed", rows["Gitea"], re.I):
         fail("Gitea row says 'not installed' while the cluster runs iyakki-gitea/gitea 1/1 (Store -> Setup shows it Running)")
@@ -124,9 +161,13 @@ def core06(c):
     """PASS when SYSTEM Overview's Cluster row reports a restart whose reason is 'its exit status is not available:
     another reaper took it' (the supervisor noticed a death PID 1 had reaped) and the cluster is running again with
     node Ready (kubectl), and no zombie in `dev ps`."""
+    require_dev_cluster(c)
     st = c.open_tile("SYSTEM")
     c.shot("system-overview")
     m = c.expect(st, r"^running .*node Ready", "Cluster row")
+    if not c.has(st, r"restarted \d+x, last: k3s exited \(its exit status is not available: another reaper took it\)"):
+        # the row names a past event (PID 1 reaped a k3s exit); a cluster that never restarted, or restarted for another reason, cannot show it
+        human("the Cluster row shows no restart for the 'another reaper took it' reason (%s); this row needs that event to have happened" % ((c.has(st, r"restarted \d+x") or ["no restart shown"])[0][:100]))
     r = c.expect(st, r"restarted \d+x, last: k3s exited \(its exit status is not available: another reaper took it\)")
     _kube_ready(c)
     ps = c.run("ps", name="ps")[1]
@@ -166,7 +207,7 @@ def k3s27(c):
     c.log("\n".join(ls[-12:]))
     waits = [int(l.split()[0]) for l in ls if "waiting-for-clock" in l]
     readys = [int(l.split()[0]) for l in ls if " devcluster.ready" in l]
-    if not waits: fail("no devcluster.waiting-for-clock line in the audit log")
+    if not waits: human("no devcluster.waiting-for-clock line in the audit log tail (a boot whose clock was already plausible never waits, and the tail may not reach back to the boot); this row needs a boot that waited")
     ok = [w for w in waits if any(0 <= r - w <= 60 for r in readys)]
     if not ok: fail("waiting-for-clock was never followed by ready within 60 s")
     c.log("wait at %d answered by ready within 60 s" % ok[-1])
@@ -185,10 +226,10 @@ def k3s28(c):
     if not re.search(r"network\s+iyakki-k8s\s+10\.255\.77\.1", info): fail("dev info has no iyakki-k8s 10.255.77.1")
     ls = _audit_lines(c, r"devcluster\.(node-ip|address-changed)")
     ni = [l for l in ls if "devcluster.node-ip 10.255.77.1 on iyakki-k8s" in l]
-    if not ni: fail("no devcluster.node-ip line")
+    if not ni: human("no devcluster.node-ip line in the audit log tail (it is written when k3s starts; the tail may not reach back to the start); look at an earlier part of the log")
     c.log("node-ip audit: " + ni[-1])
     ac = [l for l in ls if "address-changed" in l and "k3s keeps running" in l]
-    if not ac: fail("no address-changed line (LAN address moved while k3s kept running)")
+    if not ac: human("no address-changed line in the audit log: the LAN address has not moved while k3s ran on this machine (the event this row needs)")
     c.log("%d LAN address changes audited while k3s kept running; last: %s" % (len(ac), ac[-1]))
     c.notcovered("the dummy module is NOT available on this kernel (audit: 'dummy: RTNETLINK answers: Not supported'), the bridge fallback is what runs; rejected-address drop, watchdog and the 'stopped unexpectedly' alert were not provoked")
 
@@ -199,13 +240,24 @@ def dash06(c):
     consecutive opens shows 'This panel could not be loaded'. FAIL if any does (intermittent counts)."""
     c.open_tile("DASH")
     bad = 0
+    list20 = False   # the list row's '20 panels' is read once; later rounds may start from a state that is not the list
     for i in range(6):
         st = c.state("list")
         if "Local cluster (k3s)" not in "\n".join(c.texts(st)):
             c.click("Dashboards", must=False)
+        list20 = list20 or bool(c.has(st, r"20 panel"))
         dev("input", "tap", 500, 138); time.sleep(7)   # first row of the list: Local cluster (k3s)
         st = c.state("open%d" % (i + 1))
-        c.expect(st, r"20 panel", "the footer says 20 panels")
+        for _ in range(8):   # a slower machine (or a first open) needs more than 7 s to draw the panels; poll up to 24 s more
+            if c.has(st, r"20 panel") or sum(b.startswith("Panel ") for b in c.buttons(st)) >= 10: break
+            time.sleep(3); st = c.state("open%d-wait" % (i + 1))
+        # older shell: the opened dashboard's footer says '20 panels'; split UI: that count is on the list row ('Local cluster (k3s)  20 panels') and the
+        # opened page offers a 'Panel <name>' button per panel
+        if not c.has(st, r"20 panel"):
+            if not list20: fail("neither the opened dashboard nor the list row says 20 panels")
+            n = sum(b.startswith("Panel ") for b in c.buttons(st))
+            if n < 10: fail("the opened dashboard has only %d 'Panel ...' buttons (20 panels expected, at least 10 on screen)" % n)
+            c.log("open %d: list row says 20 panels, %d panel buttons on screen" % (i + 1, n))
         c.expect(st, r"Nodes ready|Pods by phase")
         err = c.has(st, r"could not be loaded")
         c.log("open %d: panels with error: %d" % (i + 1, len(err)))
@@ -225,13 +277,21 @@ def store10(c):
     icon letter, publisher, version, licence, trust badge, 'WHAT IT CAN DO' and DETAILS; Back returns."""
     st = c.open_tile("STORE")
     c.shot("installed")
-    c.expect(st, r"^Installed \(")
-    c.expect(st, r"^Discover$"); c.expect(st, r"^Publishers$"); c.expect(st, r"^Setup$")
+    c.expect(st, r"^Installed( \(|$)")   # 'Installed (4 updates)' on the older shell; plain 'Installed' when nothing has an update
+    c.expect(st, r"^Setup$")
+    if c.has(st, r"^The catalogs are switched off\."):
+        human("the Store catalogs are switched off (an administrator turns them on in Settings, Store); the Discover and Publishers pages cannot be read")
     c.expect(st, r"^All \d+$"); c.expect(st, r"^Official$")
+    if not c.has(st, r"^Discover$") or not c.has(st, r"^Publishers$"):
+        # the tile opens with the catalog tabs OFF (Installed, Setup, Settings) until a person adds a store; switching that on is not read-only
+        human("the Store shows no Discover and Publishers tabs (the storefront is off by default); a person turns the catalog on, then the recipe can run")
     st = c.click("Discover"); c.shot("discover")
     c.expect(st, r"^F$|FEATURED|^Free$"); c.expect(st, r"^Price: any$")
     app = next((b for b in c.buttons(st) if b.startswith("Build an IYAKKI app: the dev loop")), None)
-    if not app: fail("no 'Build an IYAKKI app: the dev loop' row in Discover")
+    if not app:
+        if not c.has(st, r"^Store: (Official|Built-in|All)"):
+            human("Discover lists another store (the 'Store:' filter reads %s), not the official catalog with 'Build an IYAKKI app: the dev loop'; a person picks the official store, then the recipe can run" % (c.has(st, r"^Store: ") or ["(absent)"])[0])
+        fail("no 'Build an IYAKKI app: the dev loop' row in Discover")
     st = c.click(app); c.shot("app-page")
     c.expect(st, r"by IYAKKI .* version .* Apache-2\.0"); c.expect(st, r"^WHAT IT CAN DO$")
     c.expect(st, r"^Licence: ", "licence line"); c.expect(st, r"Official: Made by IYAKKI and signed")
@@ -272,8 +332,13 @@ def aihw02(c):
     the visible default list that the rule hides (Ollama, Vulkan, NVIDIA, Mac model host, Elasticsearch-by-RAM)."""
     c.open_tile("STORE"); st = c.click("Setup", wait=2)
     c.shot("setup")
-    c.expect(st, r"^This machine: .*CPU only, [\d.]+ GB RAM")
-    m = c.expect(st, r"^\d+ AI tools are hidden because this machine has no GPU with 6 GB or more")
+    c.expect(st, r"^This machine: ")
+    cpu_only = c.has(st, r"^This machine: .*CPU only, [\d.]+ GB RAM")
+    small_gpu = c.has(st, r"^\d+ AI tools are hidden because the best GPU here \(.*\) has under 6 GB usable for models")
+    if not cpu_only and not small_gpu:
+        human("this machine is neither CPU only nor a GPU under 6 GB (its line: %s); the hidden-tools rule is not what this page shows here" % (c.has(st, r"^This machine: ")[0][:120]))
+    # CPU only: 'N AI tools are hidden because this machine has no GPU with 6 GB or more'; a small GPU: '... because the best GPU here (X) has under 6 GB usable for models'
+    m = c.expect(st, r"^\d+ AI tools are hidden because (this machine has no GPU with 6 GB or more|the best GPU here \(.*\) has under 6 GB usable for models)")
     c.expect(st, r"^Show all AI tools$")
     n = int(re.match(r"(\d+)", m[0])[1])
     c.log("hidden count claimed: %d" % n)
@@ -332,11 +397,20 @@ def kbd06(c):
     (this Mac mini has no keyboard found by the page; changing the repeat is a setting this recipe does not touch)."""
     st = c.settings_page("keyboard")
     c.shot("keyboard-page")
-    for b in ("Function keys", "ISO layout", "Swap Option/Cmd", "Repeat delay", "Repeat rate", "Test screen", "Test keyboard light", "Test sound"):
-        if b not in c.buttons(st): fail("button %r is not on the Keyboard page" % b)
-    c.log("all 8 controls present as buttons")
-    c.expect(st, r"^Key repeat$"); c.expect(st, r"the kernel's own \(\d+ ms, \d+ per second\)")
-    c.expect(st, r"^What you will see: last key$")
+    if c.has(st, r"^Input profile\b"):
+        # split UI: rows with drop-downs (Function keys, ISO layout, Option and Command swapped, Key repeat Delay and Rate), the test actions at the bottom
+        # (rows below the fold are text lines, not buttons), and the 'Last key' line in the live status block
+        for t in ("Function keys", "ISO layout", "Option and Command swapped", "Delay", "Rate", "Test the screen brightness", "Test the keyboard light", "Play a test sound"):
+            if not c.has(st, r"^%s$" % re.escape(t)): fail("row %r is not on the Keyboard page" % t)
+        c.log("all 8 controls present as rows")
+        c.expect(st, r"^Key repeat$"); c.expect(st, r"^The kernel's own$|the kernel's own \(\d+ ms, \d+ per second\)")
+        c.expect(st, r"^Last key: ")
+    else:
+        for b in ("Function keys", "ISO layout", "Swap Option/Cmd", "Repeat delay", "Repeat rate", "Test screen", "Test keyboard light", "Test sound"):
+            if b not in c.buttons(st): fail("button %r is not on the Keyboard page" % b)
+        c.log("all 8 controls present as buttons")
+        c.expect(st, r"^Key repeat$"); c.expect(st, r"the kernel's own \(\d+ ms, \d+ per second\)")
+        c.expect(st, r"^What you will see: last key$")
     human("the page and every listed control are present (evidence saved), but the EVIOCSREP write on a real keyboard needs a keyboard and a person; changing repeat settings was not attempted")
 
 
@@ -344,10 +418,16 @@ def kbd06(c):
 def k8s14(c):
     """PASS when the Cluster row shows state, version, node Ready, pods running/all, data size, disk use and restarts with the
     last reason; View logs opens the service log tail as text; the numbers agree with kubectl (12 pods)."""
+    require_dev_cluster(c)
     st = c.open_tile("SYSTEM")
     m = c.expect(st, r"^running · v[\d.]+\+k3s\d · node Ready · \d+/\d+ pods$")
     # the restart part is shown only when the cluster restarted (system.rs): a cluster that never restarted ends at "disk N% full"
-    c.expect(st, r"^data [\d.]+ GB · disk \d+% full( · restarted \d+x, last: .*)?$")
+    dl = c.has(st, r"^data [\d.]+ GB · disk \d+% full( · restarted \d+x, last: .*)?$")
+    if not dl:   # seen on a Lenovo whose Cluster row ended after the pod count: the line cannot be judged from the text
+        c.shot("cluster-row")
+        human("the Cluster row has no 'data N GB · disk N% full' line on this machine; look at the screenshot")
+    c.log("MATCH data line: " + dl[0])
+    restarted = "restarted" in dl[0]
     ready, total = map(int, re.search(r"(\d+)/(\d+) pods", m[0]).groups())
     rc, out = c.run("kube", "get", "pods", "-A", "--no-headers", name="pods")
     kt = len([l for l in out.splitlines() if l.strip()])
@@ -359,8 +439,12 @@ def k8s14(c):
     c.log("View logs text lines: %d, e.g. %s" % (len(t), " | ".join(t[8:12])))
     ib = c.run("inbox", name="inbox")[1]
     al = [l for l in ib.splitlines() if "The dev cluster stopped and was restarted" in l]
-    if not al: fail("no 'The dev cluster stopped and was restarted' warning in the inbox although the Cluster row reports restarts")
-    c.log("inbox alerts from an unexpected k3s exit: %d, e.g. %s" % (len(al), al[0]))
+    if restarted:   # the restart part of the row is drawn only after a restart; the alert must exist then
+        if not al: fail("no 'The dev cluster stopped and was restarted' warning in the inbox although the Cluster row reports restarts")
+        c.log("inbox alerts from an unexpected k3s exit: %d, e.g. %s" % (len(al), al[0]))
+    else:
+        c.log("the Cluster row reports no restart, so no restart warning is expected in the inbox (alerts found: %d)" % len(al))
+        c.notcovered("the 'cluster stopped and was restarted' warning: this cluster never restarted")
     c.notcovered("the disk-over-85-percent alert and giving-up/never-Ready alerts: not provoked")
 
 
@@ -369,13 +453,22 @@ def k8s12(c):
     """PASS when the page lists this machine's k3s as a row with server, node, version and 'reachable', the strip 'You may:
     get pods yes ...', the namespace rule and the buttons Test/My default/Workspace default/Hide-Show/Disconnect/Registry;
     clicking Test (read-only, audited) keeps it reachable."""
+    require_dev_cluster(c)
     st = c.settings_page("dev cluster"); c.shot("dev-cluster")
     c.expect(st, r"^k3s$"); c.expect(st, r"https://127\.0\.0\.1:6443 · node iyakki-dev · v[\d.]+\+k3s")
     c.expect(st, r"^reachable$"); c.expect(st, r"^You may: get pods yes")
-    c.expect(st, r"^Writes go only to the namespace default")
-    for b in ("Test", "My default", "Workspace default", "Hide/Show", "Disconnect", "Registry", "Add vault profile"):
-        if b not in c.buttons(st): fail("button %r missing" % b)
-    st = c.click("Test", wait=4)
+    # older shell: 'Writes go only to the namespace default'; split UI: a namespace of this workspace ('... namespace hp-check-dev. Every write asks first.')
+    c.expect(st, r"^Writes go only to the namespace \S+")
+    if "My default" in c.buttons(st):
+        for b in ("Test", "My default", "Workspace default", "Hide/Show", "Disconnect", "Registry", "Add vault profile"):
+            if b not in c.buttons(st): fail("button %r missing" % b)
+    else:   # split UI: 'Where writes go' and 'Registry' are rows with a drop-down
+        c.expect(st, r"^Where writes go$"); c.expect(st, r"^Registry$")
+        if "Add vault profile" not in c.buttons(st): fail("button 'Add vault profile' missing")
+        if not any(b.startswith("More (") for b in c.buttons(st)): fail("no row menu (More (...)) on the cluster row")
+    test = next((b for b in c.buttons(st) if b == "Test" or b.startswith("Test (")), None)   # 'Test (k3s · default)' in the split UI
+    if not test: fail("button 'Test' missing")
+    st = c.click(test, wait=4)
     c.expect(st, r"reachable"); c.shot("after-test")
     c.notcovered("a real REMOTE cluster, KUBECONFIG/~/.kube/config/vault kubeconfig rows (only this machine's k3s exists here); Default for you/workspace, Hide/Show, Disconnect and registry A/B/C were not pressed (they change settings)")
     human("the local k3s row, identity strip and Test connection behave (evidence saved) but the row's gap is a real remote cluster, which this bench does not have")
@@ -413,12 +506,26 @@ def ai10(c):
     """PASS when the Models page lists the real Lemonade ('117 installed' style) with type tags for every one of chat, vision,
     embeddings, reranking, image, stt, tts (and other) and each tag is plausible for its name (Qwen3-Embedding is embeddings,
     bge-reranker is reranking, Whisper is stt, SD-Turbo is image); no click on any model."""
-    st = c.settings_page("models"); c.shot("models")
-    c.expect(st, r"^\d+ installed · \d+ available · Lemonade on 127\.0\.0\.1")
+    st = c.settings_page("lemonade")
     tags = {}
-    for t in c.texts(st):
-        m = re.match(r"^(\S.*) · (chat|vision|embeddings|reranking|image|stt|tts|other)$", t)
-        if m: tags[m[1]] = m[2]
+    if c.page(st) == "Lemonade models":
+        # split UI: a 'Lemonade models' page with a Models row ('N installed · M available') that opens the list; each model is a line with its
+        # detail line '<kind> · <status> · <size>' under it
+        c.shot("models")
+        if c.has(st, r"^There is no Lemonade provider yet"): human("no Lemonade provider is set up on this machine (the page says so); the model list cannot be read here")
+        c.expect(st, r"^\d+ installed · \d+ available( · Lemonade on 127\.0\.0\.1.*)?$")
+        st = c.click("Models", wait=2); c.shot("model-list")
+        tx = [t.strip() for t in c.texts(st)]
+        for i, t in enumerate(tx):
+            m = re.match(r"^(chat|vision|embeddings|reranking|image|stt|tts|other) · ", t)
+            if m and i: tags[tx[i - 1]] = m[1]
+        if not tags: human("the Lemonade model list shows no '<kind> · <status> · <size>' lines a script can read; look at the model-list screenshot")
+    else:
+        st = c.settings_page("models"); c.shot("models")
+        c.expect(st, r"^\d+ installed · \d+ available · Lemonade on 127\.0\.0\.1")
+        for t in c.texts(st):
+            m = re.match(r"^(\S.*) · (chat|vision|embeddings|reranking|image|stt|tts|other)$", t)
+            if m: tags[m[1]] = m[2]
     c.log("typed models seen: %d; per type: %s" % (len(tags), {k: list(tags.values()).count(k) for k in set(tags.values())}))
     for typ in ("chat", "vision", "embeddings", "reranking", "image", "stt", "tts"):
         if typ not in tags.values(): fail("no model tagged %s" % typ)

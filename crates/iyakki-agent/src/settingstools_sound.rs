@@ -10,7 +10,10 @@ pub use iyakki_shared::settingstools_sound::{PROMPT_RULE};
 
 const TAB: &str = "Sound";
 
-pub const TOOLS: [&str; 2] = ["sound_output_status", "sound_output_set"];
+pub const TOOLS: [&str; 3] = ["sound_output_status", "sound_output_set", "sound_test"];
+
+/// The longest test tone, milliseconds (the same cap as the Devices panel's Test button).
+pub const TEST_TONE_MS: u64 = 700;
 
 
 fn kind_word(k: Kind) -> &'static str {
@@ -92,6 +95,25 @@ pub fn entries(env: &Env) -> Vec<Entry> {
     v
 }
 
+/// `sound_test` (asks every time, it makes noise): a short tone on the output IYAKKI plays on, played by the core's own speaker handle (`play`
+/// is the core's mixer path; the tone is at most [`TEST_TONE_MS`] long and stops when it ends). A core with no output says so in words.
+pub fn test_entries(env: &Env, play: std::sync::Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>) -> Vec<Entry> {
+    let _ = env;
+    let schema = json!({"type": "object", "properties": {}});
+    vec![Entry::change(TAB, "sound_test", "Play a short test tone (under one second) on the sound output IYAKKI plays on, like the Test button of the Devices panel. The person approves first because it makes noise. Says plainly when no sound output is found.", schema, |_| "Play a short test tone on the speaker".to_string(), move |_| {
+        let status = audioout::global().status();
+        if status.choice.output.is_none() && !status.outputs.is_empty() {
+            return Err(status.choice.reason.clone());
+        }
+        let wav = iyakki_shared::voice::encode_wav(&iyakki_shared::voice::tone(660.0, TEST_TONE_MS as u32), iyakki_shared::voice::SAMPLE_RATE);
+        play(&wav).map_err(|e| if ["cannot play sound", "no sound", "no output"].iter().any(|k| e.to_lowercase().contains(k)) { "No sound output found.".to_string() } else { e })?;
+        Ok(match &status.choice.output {
+            Some(o) => format!("Played a short tone on {}.", o.label()),
+            None => "Played a short tone.".to_string(),
+        })
+    })]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,5 +182,26 @@ mod tests {
         assert!(tools(&user, entries(&user.env)).defs().iter().any(|d| d.spec.name == "sound_output_status"), "everyone reads");
         let _ = std::fs::remove_dir_all(&r.dir);
         let _ = std::fs::remove_dir_all(&user.dir);
+    }
+
+    #[test]
+    fn sound_test_asks_plays_a_short_tone_through_the_core_and_says_plainly_when_there_is_no_output() {
+        use std::sync::{Arc, Mutex};
+        let r = rig("soundtest", true);
+        let heard: Arc<Mutex<Vec<usize>>> = Default::default();
+        let h = heard.clone();
+        let play: Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync> = Arc::new(move |w| {
+            h.lock().unwrap().push(w.len());
+            Ok(())
+        });
+        let t = tools(&r, test_entries(&r.env, play));
+        assert_policy(&t, &[], &["sound_test"]);
+        t.call("sound_test", &json!({})).unwrap();
+        let n = heard.lock().unwrap()[0];
+        assert!(n > 44 && n <= 44 + 2 * 16_000, "a tone of at most a second: {n} bytes");
+        let deaf: Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync> = Arc::new(|_| Err("this core cannot play sound".into()));
+        let t2 = tools(&r, test_entries(&r.env, deaf));
+        assert_eq!(t2.call("sound_test", &json!({})).unwrap_err(), "No sound output found.");
+        let _ = std::fs::remove_dir_all(&r.dir);
     }
 }

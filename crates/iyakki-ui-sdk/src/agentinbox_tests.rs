@@ -294,3 +294,28 @@ fn the_memory_port_lists_the_subtasks_of_a_run_and_a_message_names_one_it_has() 
     assert!(m.tell_subtask("task-1", "F-A-1", "  ").is_err());
     assert_eq!(MemAgents::unavailable().subtasks("task-1"), Err(WorkError::Unavailable));
 }
+
+// F-IDE-151: the in-memory port follows the core's rules for handing a stopped run to another model.
+#[test]
+fn the_memory_port_hands_a_stopped_run_to_another_model_after_the_question_and_refuses_what_the_core_refuses() {
+    let mut m = MemAgents::new();
+    m.set(vec![AgentRun { model: "model-old".into(), paused: true, ..run("task-1", "site", "Build", "running") }, run("task-2", "site", "Live", "running"), run("task-3", "site", "Old", "succeeded")], NOW);
+    // the question changes nothing and holds no goal
+    let (done, q) = m.hand_on_model("task-1", "model-new", false).unwrap();
+    assert!(!done && q.contains("task-1") && q.contains("model-new"), "{q}");
+    assert!(m.log.is_empty());
+    // refused: a run that works, the same model, no model, a run that is not there
+    assert!(m.hand_on_model("task-2", "model-new", true).unwrap_err().words().contains("pause"));
+    assert!(m.hand_on_model("task-1", "model-old", true).unwrap_err().words().contains("already"));
+    assert!(m.hand_on_model("task-1", "  ", true).is_err());
+    assert!(m.hand_on_model("task-9", "model-new", true).is_err());
+    assert!(MemAgents::unavailable().hand_on_model("task-1", "m", true).is_err());
+    // with the yes the same run starts again with the new model
+    let (done, said) = m.hand_on_model("task-1", "model-new", true).unwrap();
+    assert!(done && said.contains("model-new"), "{said}");
+    assert_eq!(m.log, ["hand_on_model task-1 model-new"]);
+    let r = m.agents().unwrap().runs.into_iter().find(|r| r.id == "task-1").unwrap();
+    assert_eq!((r.model.as_str(), r.paused, r.state.as_str()), ("model-new", false, "queued"));
+    // a finished run can be handed on too
+    assert!(m.hand_on_model("task-3", "model-new", true).unwrap().0);
+}

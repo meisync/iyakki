@@ -233,6 +233,12 @@ pub trait Gate: Send + Sync {
         crate::session::Stamp::Unknown
     }
 
+    /// Open `user`'s own vault with the typed password, on a session that holds none (a resumed one): the same password check and throttling as the
+    /// sign-in, then the core's own unlock call. The default cannot, and says so.
+    fn unlock_vault(&self, _user: &str, _password: &str) -> Result<(), LoginError> {
+        Err(LoginError::Other("unsupported".into()))
+    }
+
     /// Device sign-in (`devicekeys.rs`): the Ed25519 public keys enrolled for `user` (none: unknown account, or no key). The default has none.
     fn device_keys(&self, _user: &str) -> Vec<[u8; 32]> {
         Vec::new()
@@ -440,6 +446,21 @@ impl GateCommon {
                 Err(LoginError::Invalid)
             }
             Err(e) => Err(LoginError::Other(e.to_string())),
+        }
+    }
+
+    /// The password is checked as a sign-in is (throttled, audited by name), then the person's own vault is opened by the core's unlock call.
+    pub fn unlock_vault(&self, user: &str, password: &str) -> Result<(), LoginError> {
+        let session = self.password_session(user, password)?;
+        if session.user != user.trim() {
+            return Err(LoginError::Invalid);
+        }
+        match self.env.services.unlock_user_vault(&session.user, password) {
+            Ok(()) => {
+                self.env.audit.record(&session.user, "vault.unlock.web", "");
+                Ok(())
+            }
+            Err(e) => Err(LoginError::Other(e)),
         }
     }
 

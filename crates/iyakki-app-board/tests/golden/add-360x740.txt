@@ -81,6 +81,7 @@ text 20 706 12 9ea5b7ff regular 9%20of%209
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 70 button Behind%20the%20dialog
 rrect 8 197.7 344 344.6 10 0c0e13ff
+outline 8 197.7 344 344.6 10 1 3a3f4eff
 text 20 209.7 20 eaedf4ff bold Add%20a%20row
 clip 20 242.7 320 254.6
 text 20 242.7 13 eaedf4ff bold Title

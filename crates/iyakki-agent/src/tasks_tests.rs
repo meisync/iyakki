@@ -1084,7 +1084,7 @@ fn every_task_run_is_recorded_with_its_task_agent_and_row_and_the_mapping_is_kep
 fn run_logs_carry_the_task_and_old_logs_without_it_still_load() {
     let d = tmp("runmeta");
     let store = crate::runs::RunStore::new(&d);
-    let mut log = crate::runs::RunLog { id: "aabbccddeeff".into(), user: "amy".into(), started: 5, prompt: "p".into(), status: "completed".into(), events: vec![], session: None, task_id: Some("t1".into()), row: Some("F-A-01".into()), agent: Some("Agent 2".into()) };
+    let mut log = crate::runs::RunLog { id: "aabbccddeeff".into(), user: "amy".into(), started: 5, prompt: "p".into(), status: "completed".into(), events: vec![], session: None, task_id: Some("t1".into()), row: Some("F-A-01".into()), agent: Some("Agent 2".into()), origin: None };
     store.save(&log).unwrap();
     let m = store.list("amy");
     assert_eq!(m[0].task_label(), "Task t1 · Agent 2 · F-A-01");
@@ -1153,7 +1153,7 @@ mod fanout {
     const GB: u64 = 1 << 30;
 
     fn step(title: &str, files: &[&str], deps: &[usize]) -> PlanStep {
-        PlanStep { title: title.into(), goal: format!("do {title}"), files: files.iter().map(|s| s.to_string()).collect(), depends_on: deps.to_vec() }
+        PlanStep { title: title.into(), goal: format!("do {title}"), files: files.iter().map(|s| s.to_string()).collect(), depends_on: deps.to_vec(), ..Default::default() }
     }
 
     #[test]
@@ -1430,6 +1430,49 @@ mod fanout {
         for t in m.list() {
             done(&m, &t.id);
         }
+    }
+
+    #[test]
+    fn a_plan_with_optional_and_on_failure_edges_reaches_the_master_whole_and_is_refused_in_words_without_one() {
+        let root = repo("planedges");
+        let m = manager(&root, writer("p.rs", "x\n"));
+        struct Nop;
+        impl Tools for Nop {
+            fn defs(&self) -> Vec<crate::agent::ToolDef> {
+                vec![]
+            }
+            fn call(&self, n: &str, _: &serde_json::Value) -> Result<String, String> {
+                Ok(n.into())
+            }
+            fn describe(&self, n: &str, _: &serde_json::Value) -> String {
+                n.into()
+            }
+        }
+        let sink = Arc::new(FakeSink { active: std::sync::atomic::AtomicBool::new(true), got: Mutex::new(vec![]) });
+        let tt = TaskTools::new(Arc::new(Nop), m.clone(), "builtin", "").with_plan_sink(sink.clone());
+        let steps = |third: serde_json::Value| json!({"steps": [{"title": "build", "goal": "build it", "files": ["a.rs"]}, {"title": "lint", "goal": "lint it", "files": ["b.rs"], "optional_on": [1]}, third]});
+        let ok = steps(json!({"title": "clean up", "goal": "clean up after a failed build", "files": ["c.rs"], "on_failure_of": [1]}));
+        // the tool offers both edge kinds in its schema
+        let defs = tt.defs();
+        let schema = defs.iter().find(|d| d.spec.name == "task_plan").unwrap().spec.schema.to_string();
+        assert!(schema.contains("optional_on") && schema.contains("on_failure_of"), "{schema}");
+        assert!(tt.preview("task_plan", &ok).unwrap().contains("3. clean up (if 1 fails)") && tt.preview("task_plan", &ok).unwrap().contains("2. lint (after 1 ended)"));
+        tt.call("task_plan", &ok).unwrap();
+        let got = sink.got.lock().unwrap().clone();
+        assert_eq!((got[0].2[1].optional_on.clone(), got[0].2[2].on_failure_of.clone(), got[0].2[2].depends_on.clone()), (vec![0], vec![0], vec![]), "numbers from 1 become numbers from 0 and each kind stays its own");
+        // another edge kind means another plan
+        let other = steps(json!({"title": "clean up", "goal": "clean up after a failed build", "files": ["c.rs"], "depends_on": [1]}));
+        tt.call("task_plan", &other).unwrap();
+        assert_ne!(sink.got.lock().unwrap()[1].0, got[0].0);
+        // a cycle through an on-failure edge is the master's to refuse, in a sentence
+        let back = json!({"steps": [{"title": "a", "goal": "a", "files": ["a.rs"], "on_failure_of": [2]}, {"title": "b", "goal": "b", "files": ["b.rs"], "on_failure_of": [1]}]});
+        assert!(tt.refusal("task_plan", &back).is_none(), "the sink's own check says it");
+        // without a master the local split cannot make an edge that waits for a failure
+        sink.active.store(false, Ordering::SeqCst);
+        let r = tt.refusal("task_plan", &ok).unwrap();
+        assert!(r.contains("work master") && r.contains("on_failure_of"), "{r}");
+        let r2 = tt.refusal("task_plan", &steps(json!({"title": "c", "goal": "c", "files": ["c.rs"]}))).unwrap();
+        assert!(r2.contains("optional_on"), "{r2}");
     }
 }
 

@@ -34,6 +34,9 @@ iyakki-vault-model = { path = "../iyakki-vault-model" }
 # the drive model (disks, partitions, plans, the confirmation rule): plain data and logic with no I/O, shared with the older DISKS tile
 iyakki-disks-model = { path = "../iyakki-disks-model", optional = true }
 
+# the fleet work model (plain data and pure logic, no file, socket or clock: its own header says the UI SDK may use it): MemWork wraps its Master so app tests run the real rules
+iyakki-work-model = { path = "../iyakki-work-model" }
+
 [features]
 # The pixel side (Look, dock, wallpaper, the host, the raster canvas, the input session). Off, the crate is the display list alone
 # (canvas, geometry, list, events, size classes, gestures): what the client WASM engine links (F-SDK-22), with no fonts or rasteriser.

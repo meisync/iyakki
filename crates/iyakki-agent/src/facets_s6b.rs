@@ -90,6 +90,11 @@ impl iyakki_agent_api::ExtLoginFacet for RealExtLogin {
     fn start_named(&self, _agent: &str, _method: iyakki_extagentx::login::Method, spec: &iyakki_extagentx::login::Spec) -> Result<Arc<dyn iyakki_agent_api::LoginHandle>, String> {
         Ok(Arc::new(crate::extagent::login::LoginSession::start(spec)))
     }
+    /// The in-process facet runs the `spec` the page built; for another account of the kind the page built it with that account's own home (`account_home`), so the same session starts for
+    /// every label (the default answer refused every label but `default`).
+    fn start_account_named(&self, _agent: &str, _label: &str, _method: iyakki_extagentx::login::Method, spec: &iyakki_extagentx::login::Spec) -> Result<Arc<dyn iyakki_agent_api::LoginHandle>, String> {
+        Ok(Arc::new(crate::extagent::login::LoginSession::start(spec)))
+    }
     fn logout(&self, agent: &str, program: &str, home: &Path) -> Result<String, String> {
         crate::extagent::login::logout(agent, program, home)
     }

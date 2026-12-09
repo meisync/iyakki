@@ -166,6 +166,8 @@ pub struct BoardApp {
     scroll: ScrollArea,
     /// A form on screen: the comment before a move, add, edit, delete, the conflict, assign.
     dialog: Option<Dialog>,
+    /// F-SDK-811b: the form after its answer, drawn until its exit is over.
+    fading: Option<ModalForm>,
     sort: (SortKey, bool),
     table: ListView,
     vscroll: ScrollArea,
@@ -214,6 +216,7 @@ impl BoardApp {
             open: None,
             scroll: ScrollArea::new(A_SCROLL),
             dialog: None,
+            fading: None,
             sort: (SortKey::Id, false),
             table: ListView::new(A_TABLE, Select::Single),
             vscroll: ScrollArea::new(A_SCROLL2),
@@ -1055,6 +1058,14 @@ impl UiApp for BoardApp {
         if let Some(d) = &self.dialog {
             d.form.run(cx.now_ms);
             d.form.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+        }
+        if let Some(f) = &self.fading {
+            f.run(cx.now_ms);
+            if f.is_closed(&m) {
+                self.fading = None;
+            } else {
+                f.draw_closing(c, &th, &m, Rect::new(0.0, 0.0, w, h));
+            }
         }
     }
 }

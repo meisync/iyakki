@@ -233,9 +233,11 @@ fn t_and_capital_t_switch_edit_and_cli_to_their_sdk_versions_and_back_audited_an
 fn keys_6_to_8_switch_calendar_runs_and_chat_to_their_sdk_versions_and_back_audited() {
     let cx = admin("ap-sdk-more");
     let mut a = SettingsApp::new(&cx).on(Tab::Appearance);
-    for id in ["calendar", "runs"] {
-        assert!(!crate::apps::sdk_apps::chosen(&cx, id), "{id}: the usual screen is the default");
-    }
+    assert!(!crate::apps::sdk_apps::chosen(&cx, "runs"), "runs: the usual screen is the default");
+    // F-SDK-9996: the SDK Calendar is the default, so 6 goes back to the usual calendar and 6 again returns
+    assert!(crate::apps::sdk_apps::chosen(&cx, "calendar"), "the SDK Calendar is the default");
+    press(&mut a, &cx, '6');
+    assert!(!crate::apps::sdk_apps::chosen(&cx, "calendar"), "6 goes back to the usual calendar");
     // the radio and the full RUNS screen have no switch any more: the SDK ones are the only ones (F-SDK-8702, F-SDK-330)
     assert!(!iyakki_shared::sdkapps::IDS.contains(&"radio") && !iyakki_shared::sdkapps::IDS.contains(&"runlog"));
     // F-SDK-3506: the SDK Chat is the default, so 8 goes back to the usual chat and 8 again returns
@@ -251,7 +253,7 @@ fn keys_6_to_8_switch_calendar_runs_and_chat_to_their_sdk_versions_and_back_audi
     press(&mut a, &cx, '7');
     assert!(!crate::apps::sdk_apps::chosen(&cx, "runs") && crate::apps::sdk_apps::chosen(&cx, "calendar") && crate::apps::sdk_apps::chosen(&cx, "chat"));
     let log = cx.audit.recent(40).join("\n");
-    for line in ["calendar on", "runs on", "chat off", "chat on", "runs off"] {
+    for line in ["calendar off", "calendar on", "runs on", "chat off", "chat on", "runs off"] {
         assert!(log.contains(&format!("settings.display.sdk_apps {line}")), "{line}: {log}");
     }
     // the page names the four rows and draws at the sizes the other pages are held to

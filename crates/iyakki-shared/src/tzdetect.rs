@@ -3,7 +3,7 @@
 
 
 /// What Settings says about it (the label is explicit about what is sent).
-pub const EXPLAIN: &str = "Detect automatically asks ipapi.co (then worldtimeapi.org) which time zone this network's public IP address is in. Your IP address is visible to that service; nothing else is sent. Off unless you switch it on.";
+pub const EXPLAIN: &str = "Detect automatically asks ipapi.co (then worldtimeapi.org and other services) which time zone this network's public IP address is in. Your IP address is visible to that service; nothing else is sent. Off unless you switch it on.";
 
 /// How often an automatic zone is looked up again.
 pub const RECHECK_SECS: i64 = 6 * 3600;

@@ -16,6 +16,7 @@ fn log(user: &str, id: &str, started: u64) -> RunLog {
         task_id: None,
         row: None,
         agent: None,
+        origin: None,
         user: user.into(),
         started,
         prompt: "tidy my notes".into(),
@@ -48,7 +49,7 @@ impl FakePort {
         FakePort { logs: std::cell::RefCell::new(logs), audit: Default::default(), refuse_delete: false }
     }
     fn meta(l: &RunLog) -> RunMeta {
-        RunMeta { id: l.id.clone(), started: l.started, prompt: l.prompt.clone(), status: l.status.clone(), tool_calls: 1, model_ms: 0, tools_ms: 0, overhead_ms: 0, first_token_ms: 0, total_ms: 0, task_id: l.task_id.clone(), row: l.row.clone(), agent: l.agent.clone() }
+        RunMeta { id: l.id.clone(), started: l.started, prompt: l.prompt.clone(), status: l.status.clone(), tool_calls: 1, model_ms: 0, tools_ms: 0, overhead_ms: 0, first_token_ms: 0, total_ms: 0, task_id: l.task_id.clone(), row: l.row.clone(), agent: l.agent.clone(), origin: None }
     }
 }
 
@@ -115,7 +116,7 @@ fn the_plain_run_events_of_the_tile_api_mirror_the_shared_ones() {
 struct FakePortMeta;
 impl FakePortMeta {
     fn of(l: &RunLog) -> RunMeta {
-        RunMeta { id: l.id.clone(), started: l.started, prompt: l.prompt.clone(), status: l.status.clone(), tool_calls: 1, model_ms: 0, tools_ms: 0, overhead_ms: 0, first_token_ms: 0, total_ms: 0, task_id: l.task_id.clone(), row: l.row.clone(), agent: l.agent.clone() }
+        RunMeta { id: l.id.clone(), started: l.started, prompt: l.prompt.clone(), status: l.status.clone(), tool_calls: 1, model_ms: 0, tools_ms: 0, overhead_ms: 0, first_token_ms: 0, total_ms: 0, task_id: l.task_id.clone(), row: l.row.clone(), agent: l.agent.clone(), origin: None }
     }
 }
 

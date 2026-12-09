@@ -35,13 +35,12 @@ hit 686.7 420 24 24 13 button Paste
 rrect 720.7 440 63.299988 24 12 2e6b1eff
 text 734.95 444.5 15 ffffffff bold Send
 hit 720.7 440 63.299988 24 201 button Send
-text 16 393.5 13 44483dff regular model%3A%20default
-rrect 122.1 388 150.29999 24 12 d7e8cdff
-text 136.34999 392.5 15 1a1c18ff bold Model%3A%20default
-hit 122.1 388 150.29999 24 205 button Model%3A%20default
-rrect 276.4 388 141.6 24 12 d7e8cdff
-text 290.65 392.5 15 1a1c18ff bold Role%3A%20default
-hit 276.4 388 141.6 24 206 button Role%3A%20default
+rrect 16 388 150.29999 24 12 d7e8cdff
+text 30.249996 392.5 15 1a1c18ff bold Model%3A%20default
+hit 16 388 150.29999 24 205 button Model%3A%20default
+rrect 170.29999 388 141.6 24 12 d7e8cdff
+text 184.54999 392.5 15 1a1c18ff bold Role%3A%20default
+hit 170.29999 388 141.6 24 206 button Role%3A%20default
 text 16 365.8 12 44483dff regular Idle
 clip 16 69.2 768 292.59998
 rrect 16 69.2 768 30.9 12 d7e8cdff

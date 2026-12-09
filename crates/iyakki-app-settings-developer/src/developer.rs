@@ -12,7 +12,9 @@ use iyakki_settings_panel::{Gate, Open, SettingsPanel};
 use iyakki_ui_sdk::toolargs::Args;
 use iyakki_ui_sdk::app::Flow;
 use iyakki_ui_sdk::assistant::ToolSpec;
-use iyakki_ui_sdk::canvas::{Canvas, TextStyle};
+use iyakki_ui_sdk::canvas::{fit, Canvas, Hit, Role, TextStyle};
+use iyakki_ui_sdk::tokens::Radius;
+use iyakki_ui_sdk::widgets;
 use iyakki_ui_sdk::cx::UiCx;
 use iyakki_ui_sdk::event::{UiEvent, UiKey};
 use iyakki_ui_sdk::formrows::{FormRow, FormRows, Value};
@@ -21,14 +23,13 @@ use iyakki_ui_sdk::modal::{Dialog, DialogEvent};
 use iyakki_ui_sdk::modalform::{FormEvent, ModalForm};
 use iyakki_ui_sdk::scrollarea::ScrollArea;
 use iyakki_ui_sdk::size::TypeRole;
-use iyakki_ui_sdk::tabs::TabStrip;
 use iyakki_ui_sdk::tokens::Space;
 
 use crate::draw::{hours_text, Ink, Tone};
 use iyakki_settings_panel::cards::{self as cards, CardSpec, Ink as CInk, Tone as CTone};
 use iyakki_settings_panel::rows::{self, Control as CControl, Group, Row as SRow};
 use iyakki_ui_sdk::cards::Tone as BadgeTone;
-use crate::ports::{Computer, DevAction, DevGlance, DevSnapshot, DeveloperPort, TrustLevel};
+use crate::ports::{Computer, DevAction, DevGlance, DevSnapshot, DeveloperPort, TrustLevel, APP_TRUST_LINE, FULL_TRUST_LINE, FULL_TRUST_OFF, FULL_TRUST_ON, FULL_TRUST_TITLE, FULL_TRUST_WARNING};
 use crate::{AREA, GROUP};
 
 /// The automatic switch-off choices, in hours (0: stays on until switched off).
@@ -39,13 +40,14 @@ pub const EXTEND_HOURS: u32 = 4;
 pub const KEYWORDS: &str = "developer mode adb dev install sideload pair pairing remote deploy tile app laptop computer key revoke push watch live reload logs screenshot relay core contract ui socket wasm resume";
 
 const A_SCROLL: u32 = 100;
-const A_TABS: u32 = 110;
 const A_FLAGS: u32 = 1000;
 const A_FORM: u32 = 2000;
 const A_ASK: u32 = 2100;
 const A_DYN: u32 = 3000;
 /// How often the page reads the port again by itself (milliseconds).
 const REFRESH_MS: u64 = 1000;
+/// The page is wide enough for two columns of tiles from this width.
+const TWO_COLUMNS_FROM: f32 = 360.0;
 
 /// What a button or a line of the page does, kept for the frame that drew it.
 #[derive(Clone, Debug)]
@@ -55,6 +57,15 @@ enum Act {
     Ask(DevAction, String, String, String),
     CycleHours,
     Select(usize),
+    /// Open a page (a tile).
+    Go(View),
+    Back,
+    /// A tile of the paired list: the page of that computer.
+    OpenComputer(usize),
+    /// The ADD button.
+    OpenPair,
+    /// One of the three boxes of the Pair panel (0 OS DEV, 1 APP DEV, 2 custom approval).
+    Preset(u8),
     /// The "More" menu of the card of computer `i`.
     MenuOf(usize),
     OpenUsb,
@@ -65,6 +76,25 @@ enum Act {
     /// Read the summary facts again after the core did not serve one (F-SDK-7503, F-SDK-7498). It only reads.
     Retry,
 }
+
+/// The page the person is on (owner sketch 2026-12-08, D-DEVMODE-UX-1): four big tiles, each opening its own small page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum View {
+    /// Four tiles: Paired, Activity log, Update, Config.
+    Home,
+    /// One tile per paired computer and the ADD button.
+    Paired,
+    /// One paired computer: its scope switches, Disconnect and Remove.
+    Computer(String),
+    /// The pairing code, the fingerprint, the command and the three presets.
+    Pair,
+    Log,
+    Update,
+    Config,
+}
+
+/// The pairing-time presets (what the three boxes of the Pair panel grant).
+pub use crate::presets::{group_of, scopes_for, Presets};
 
 /// What the summary says for a fact the core did not serve (F-SDK-7498): never "none".
 const NOT_SERVED: &str = "cannot read this from the core";
@@ -80,7 +110,10 @@ pub struct DeveloperPanel {
     sel: usize,
     /// F-SDK-390: which core contract scope `z` switches for the chosen computer (`j` steps it, as on the old page).
     core_at: usize,
-    tabs: TabStrip,
+    view: View,
+    presets: Presets,
+    /// A tap on a tile or a back button asks the next frame to scroll to the top.
+    to_top: bool,
     scroll: Option<ScrollArea>,
     flags: FormRows,
     acts: Vec<Act>,
@@ -104,7 +137,9 @@ impl DeveloperPanel {
             hours: 0,
             sel: 0,
             core_at: 0,
-            tabs: TabStrip::segmented(A_TABS, &["Computers", "Activity log"]),
+            view: View::Home,
+            presets: Presets::default(),
+            to_top: false,
             scroll: Some(ScrollArea::new(A_SCROLL)),
             flags: FormRows::new(A_FLAGS),
             acts: Vec::new(),
@@ -117,6 +152,16 @@ impl DeveloperPanel {
         };
         p.sync_flags();
         p
+    }
+
+    /// Open this page now (a deep link or a test): the same step a tap on its tile takes.
+    pub fn open(&mut self, v: View) {
+        self.set_view(v);
+    }
+
+    /// The page that is open.
+    pub fn view_open(&self) -> &View {
+        &self.view
     }
 
     /// The answer of the last change, if any: (it worked, the sentence).
@@ -141,7 +186,21 @@ impl DeveloperPanel {
 
     /// Read the port again (the page does it by itself every second and after every change).
     pub fn refresh(&mut self) {
+        let had_code = self.snap.pairing.is_some();
+        let had = self.snap.computers.len();
         self.snap = self.port.snapshot();
+        // the code is gone (the computer paired, or the code was cancelled or ran out): back to the list; a computer that went leaves its page
+        if self.view == View::Pair && had_code && self.snap.pairing.is_none() {
+            if self.snap.computers.len() > had {
+                self.say(true, "Paired.");
+            }
+            self.set_view(View::Paired);
+        }
+        if let View::Computer(n) = &self.view {
+            if !self.snap.computers.iter().any(|c| &c.name == n) {
+                self.set_view(View::Paired);
+            }
+        }
         self.glance = self.port.glance();
         self.sel = self.sel.min(self.snap.computers.len().saturating_sub(1));
         self.sync_flags();
@@ -191,6 +250,11 @@ impl DeveloperPanel {
         self.refresh();
     }
 
+    /// The audit words for the OS DEV preset ("preset OS DEV, dangerous scopes included, "), empty when the box is not ticked. Names no secret.
+    fn os_dev_note(&self) -> &'static str {
+        if self.presets.os_dev { "preset OS DEV, dangerous scopes included, " } else { "" }
+    }
+
     /// The audit line the old page wrote for a change (the same action names), or none where it wrote none.
     fn audit_of(&self, a: &DevAction) -> Option<(String, String)> {
         let on_off = |b: &bool| if *b { "on" } else { "off" };
@@ -222,12 +286,17 @@ impl DeveloperPanel {
             DevAction::SetRelayPin(p) => line("settings.developer", if p.trim().is_empty() { "relay certificate fingerprint removed".into() } else { "relay certificate fingerprint set".into() }),
             DevAction::SetUiSocket(b) => line("settings.developer", format!("ui socket {}", on_off(b))),
             DevAction::SetResume(b) => line("settings.developer", format!("resume after restart {}", on_off(b))),
-            DevAction::CancelPairing | DevAction::NetworkWide(_) | DevAction::SetPairingScope { .. } => None,
+            DevAction::StartPairingWith { scopes } => line("devmode.pair.open", format!("pairing code shown, {}scopes: {}", self.os_dev_note(), scopes.join(", "))),
+            // the boxes changed the open code's scopes: only an OS DEV ticked is worth a line (it adds the dangerous ones)
+            DevAction::SetPairingScopes { scopes } if self.presets.os_dev => line("devmode.pair.scopes", format!("{}scopes: {}", self.os_dev_note(), scopes.join(", "))),
+            DevAction::CancelPairing | DevAction::NetworkWide(_) | DevAction::SetPairingScope { .. } | DevAction::SetPairingScopes { .. } => None,
         }
     }
 
     fn ask(&mut self, a: DevAction, title: &str, msg: &str, confirm: &str) {
-        self.ask = Some((Dialog::ask(A_ASK, title, msg, confirm, true), a));
+        // full trust has its own words on the left button: "Keep it off" (the keyboard starts there)
+        let cancel = if matches!(a, DevAction::Trust { level: TrustLevel::Everything, .. }) { FULL_TRUST_OFF } else { "Cancel" };
+        self.ask = Some((Dialog::ask_labeled(A_ASK, title, msg, cancel, confirm, true), a));
     }
 
     /// Switch developer mode on (with the chosen time) or off (asking first when grants would end with it).
@@ -281,6 +350,18 @@ impl DeveloperPanel {
             Act::CycleHours => self.cycle_hours(),
             Act::MenuOf(i) => self.menu_of = if self.menu_of == Some(i) { None } else { Some(i) },
             Act::Select(i) => self.sel = i.min(self.snap.computers.len().saturating_sub(1)),
+            Act::Go(v) => self.set_view(v),
+            Act::Back => {
+                self.back();
+            }
+            Act::OpenComputer(i) => {
+                self.sel = i.min(self.snap.computers.len().saturating_sub(1));
+                if let Some(n) = self.snap.computers.get(i).map(|c| c.name.clone()) {
+                    self.set_view(View::Computer(n));
+                }
+            }
+            Act::OpenPair => self.open_pair(),
+            Act::Preset(w) => self.toggle_preset(w),
             Act::OpenUsb => self.open = Some(Open::Tab("usbc".into())),
             Act::PinForm => {
                 let init = self.snap.relay_pin.clone();
@@ -336,8 +417,8 @@ impl DeveloperPanel {
     fn key(&mut self, k: UiKey) -> Flow {
         let sel = self.selected().map(|c| c.name.clone());
         match k {
-            UiKey::Esc => return if self.menu_of.take().is_some() { Flow::Stay } else { Flow::Back },
-            UiKey::Up | UiKey::Down if !self.snap.computers.is_empty() && self.tabs.selected() == 0 => {
+            UiKey::Esc => return if self.menu_of.take().is_some() { Flow::Stay } else { self.back() },
+            UiKey::Up | UiKey::Down if !self.snap.computers.is_empty() && matches!(self.view, View::Paired | View::Computer(_)) => {
                 let n = self.snap.computers.len();
                 self.sel = if k == UiKey::Down { (self.sel + 1).min(n - 1) } else { self.sel.saturating_sub(1) };
             }
@@ -348,7 +429,7 @@ impl DeveloperPanel {
             }
             UiKey::Char('e') => self.toggle_on(),
             UiKey::Char('h') => self.cycle_hours(),
-            UiKey::Char('p') => self.run(DevAction::StartPairing),
+            UiKey::Char('p') => self.open_pair(),
             UiKey::Char('c') => self.run(DevAction::CancelPairing),
             UiKey::Char('C') => self.act(Act::CopyCode),
             UiKey::Char('t') => self.run(DevAction::Extend { hours: EXTEND_HOURS }),
@@ -366,8 +447,8 @@ impl DeveloperPanel {
             UiKey::Char('R') => self.run(DevAction::SetResume(!self.snap.resume)),
             UiKey::Char('F') => self.act(Act::PinForm),
             UiKey::Char('l') => {
-                let to = 1 - self.tabs.selected().min(1);
-                self.tabs.set_selected(to);
+                let v = if self.view == View::Log { View::Home } else { View::Log };
+                self.set_view(v);
             }
             UiKey::Char('j') => {
                 let n = self.snap.core_scopes.len().max(1);
@@ -485,116 +566,153 @@ impl DeveloperPanel {
         }
     }
 
-    fn scope_rows(&mut self, held_of: &dyn Fn(&str) -> bool, make: &dyn Fn(String, bool) -> DevAction) -> Vec<SRow> {
+    /// The permission checkboxes under the three headings Look, Change and Danger (D-DEVMODE-UX-1): `held_of` says which are ticked, `make` the change one tap asks for
+    /// (the same core call as the old switch, audited by name). A dangerous one keeps its mark under the Danger heading.
+    fn scope_checks(&mut self, c: &mut dyn Canvas, ink: Ink, y: f32, w: f32, held_of: &dyn Fn(&str) -> bool, make: &dyn Fn(String, bool) -> DevAction) -> f32 {
+        let (th, m) = (ink.th, ink.m);
+        let mut y = y;
         let scopes = self.snap.scopes.clone();
-        scopes
-            .iter()
-            .map(|sc| {
+        for head in ["Look", "Change", "Danger"] {
+            let of: Vec<&crate::ports::ScopeInfo> = scopes.iter().filter(|sc| group_of(sc) == head).collect();
+            if of.is_empty() {
+                continue;
+            }
+            y = ink.section(c, 0.0, y, w, if head == "Danger" { "Danger: use with care" } else { head });
+            for sc in of {
                 let held = held_of(&sc.id);
                 let id = self.reg(Act::Do(make(sc.id.clone(), !held)));
-                let r = SRow::new(&sentence_case(&sc.describe), if sc.dangerous { "Dangerous: use with care." } else { "" }, CControl::Switch(held), id);
-                if sc.dangerous {
-                    r.tone(CTone::Bad)
-                } else {
-                    r
-                }
-            })
-            .collect()
+                let r = Rect::new(0.0, y, w, m.min_target());
+                widgets::check(c, th, m, r, &sentence_case(&sc.describe), id, held);
+                y += r.h + m.gap(Space::Xxs);
+            }
+        }
+        y
+    }
+
+    /// One big tile: a title and a short line under it; the whole tile is one button named by its title.
+    fn tile(&mut self, c: &mut dyn Canvas, ink: Ink, r: Rect, title: &str, sub: &str, act: Act) {
+        let (th, m) = (ink.th, ink.m);
+        let id = self.reg(act);
+        widgets::surface(c, th, m, r, th.panel, Radius::Lg, true);
+        widgets::state_layer(c, th, m, r, m.tokens.radius_for(Radius::Lg, r.h.min(r.w)), id, th.text, false);
+        let pad = m.gap(Space::Md);
+        let (big, small) = (m.size(TypeRole::Large), m.size(TypeRole::Small));
+        let tt = fit(c, big, title, TextStyle::Bold, r.w - 2.0 * pad);
+        c.text(r.x + pad, r.y + pad, big, th.text, &tt, TextStyle::Bold);
+        if !sub.is_empty() {
+            let st = fit(c, small, sub, TextStyle::Regular, r.w - 2.0 * pad);
+            c.text(r.x + pad, r.y + pad + m.leading(big) + m.gap(Space::Xxs), small, th.muted, &st, TextStyle::Regular);
+        }
+        c.hit(r, Hit::new(id, title.to_string(), Role::Button));
+    }
+
+    /// The tile height: two lines of words and the padding, never under a finger.
+    fn tile_h(m: &iyakki_ui_sdk::size::Metrics) -> f32 {
+        (m.leading(m.size(TypeRole::Large)) + m.leading(m.size(TypeRole::Small)) + 2.0 * m.gap(Space::Md) + m.gap(Space::Xxs)).max(m.min_target() * 1.5)
+    }
+
+    /// The red row at the top when the firewall blocks the developer port: one sentence and one button, the same core call as before.
+    fn firewall_row(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let s = self.snap.clone();
+        let (true, Some(h)) = (s.on, s.fw_hint.clone()) else { return y };
+        let act = match (&s.pairing, h.split(" from ").nth(1)) {
+            (Some(_), _) => Some(Act::Do(DevAction::AllowPairingThroughFirewall)),
+            (None, Some(src)) => Some(Act::Do(DevAction::AllowPeer(src.trim_end_matches(": Allow").to_string()))),
+            (None, None) => None,
+        };
+        let y = ink.para(c, 0.0, y, w, &format!("Port {} is blocked", s.port), TypeRole::Body, Tone::Bad, TextStyle::Bold);
+        match act {
+            Some(a) => {
+                let id = self.reg(a);
+                ink.buttons(c, 0.0, y, w, &[("Allow".to_string(), id, true)])
+            }
+            None => y,
+        }
+    }
+
+    fn set_view(&mut self, v: View) {
+        self.view = v;
+        self.menu_of = None;
+        self.to_top = true;
+    }
+
+    /// One step back: a computer to the list, a panel to where it came from, the first page leaves.
+    fn back(&mut self) -> Flow {
+        match self.view.clone() {
+            View::Home => return Flow::Back,
+            View::Computer(_) | View::Pair => self.set_view(View::Paired),
+            _ => self.set_view(View::Home),
+        }
+        Flow::Stay
+    }
+
+    /// The scopes the three boxes give, over the scopes this device knows.
+    fn preset_scopes(&self) -> Vec<String> {
+        scopes_for(&self.presets, &self.snap.scopes)
+    }
+
+    /// ADD: show a pairing code whose computer gets what the boxes say (one port call), then the Pair panel.
+    fn open_pair(&mut self) {
+        if !self.port.is_admin() {
+            self.say(false, "Only an administrator can change developer mode.");
+            return;
+        }
+        if !self.snap.on {
+            self.say(false, "Switch developer mode on first (Config).");
+            return;
+        }
+        if self.snap.pairing.is_none() {
+            let scopes = self.preset_scopes();
+            self.run(DevAction::StartPairingWith { scopes });
+            if self.snap.pairing.is_none() {
+                return;
+            }
+        }
+        self.set_view(View::Pair);
+    }
+
+    /// Tick or untick one of the three boxes; with a code open the new scopes go to the pairing at once.
+    fn toggle_preset(&mut self, which: u8) {
+        match which {
+            0 => self.presets.os_dev = !self.presets.os_dev,
+            1 => self.presets.app_dev = !self.presets.app_dev,
+            _ => self.presets.custom = !self.presets.custom,
+        }
+        if self.snap.pairing.is_some() {
+            let scopes = self.preset_scopes();
+            self.run(DevAction::SetPairingScopes { scopes });
+        }
     }
 
     fn body(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32) -> f32 {
-        let (th, m) = (ink.th, ink.m);
-        let ci = CInk { th, m };
         let admin = self.port.is_admin();
-        let s = self.snap.clone();
-        let gap = m.gap(Space::Md);
         let mut y = 0.0;
+        if self.view != View::Home {
+            let id = self.reg(Act::Back);
+            y = ink.buttons(c, 0.0, y, w, &[("Back".to_string(), id, false)]);
+        }
         y = ink.status(c, 0.0, y, w, &self.status.clone());
         if !admin {
             y = ink.para(c, 0.0, y, w, "Only an administrator can change developer mode. Everything here is shown, nothing can be changed.", TypeRole::Body, Tone::Warn, TextStyle::Bold);
         }
-        y = ink.para(c, 0.0, y, w, "Lets a paired computer install, test and watch apps on this device, like adb. Off by default; every action is logged.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
-        // F-SDK-7503: the short summary; a fact the core did not serve is marked and offers Retry
-        let mut rs: Vec<SRow> = Vec::new();
-        for l in self.glance_lines() {
-            let (k, v) = l.split_once(": ").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((l.clone(), String::new()));
-            let r = SRow::new(&k, "", CControl::Value(v.clone()), 0);
-            rs.push(if v == NOT_SERVED { r.tone(CTone::Bad) } else { r.tone(CTone::Text) });
+        y = self.firewall_row(c, ink, w, y);
+        match self.view.clone() {
+            View::Home => self.draw_home(c, ink, w, y),
+            View::Paired => self.draw_paired(c, ink, w, y),
+            View::Computer(name) => self.draw_computer(c, ink, w, y, &name),
+            View::Pair => self.draw_pair(c, ink, w, y),
+            View::Log => self.draw_log(c, ink, w, y),
+            View::Update => self.draw_update(c, ink, w, y),
+            View::Config => self.draw_config(c, ink, w, y),
         }
-        if !Self::glance_complete(&self.glance) {
-            let id = self.reg(Act::Retry);
-            rs.push(SRow::new("Retry", "Read the summary again.", CControl::Chevron, id));
-        }
-        y = rows::draw(ci, c, 0.0, y, w, &Group::new("At a glance", rs));
-        // the group of developer mode: the switch sits on the heading itself
-        let mut rs: Vec<SRow> = Vec::new();
-        rs.push(SRow::new("Status", &format!("Port {} (secure).", s.port), CControl::Value(if s.on { s.status_text.clone() } else { "off: nothing listens".into() }), 0).tone(if s.on { CTone::Warn } else { CTone::Good }));
-        let id = self.reg(Act::CycleHours);
-        rs.push(SRow::new("Switch off automatically", "Applies at the next switch-on.", CControl::Choice(hours_text(HOURS[self.hours])), id));
+    }
+
+    fn draw_home(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let (th, m) = (ink.th, ink.m);
+        let ci = CInk { th, m };
+        let s = self.snap.clone();
+        let mut y = y;
         if s.on {
-            let id = self.reg(Act::Do(DevAction::StartPairing));
-            rs.push(SRow::new("Pair a computer", "Shows a code to type on the other computer.", CControl::Chevron, id));
-            let id = self.reg(Act::Do(DevAction::Extend { hours: EXTEND_HOURS }));
-            rs.push(SRow::new("Extend by 4 hours", "", CControl::Chevron, id));
-            let id = self.reg(Act::Do(DevAction::NetworkWide(!s.network_wide)));
-            let sub = if s.network_wide { "Any computer on this network can reach the port; only paired keys can act." } else { "Only each paired computer's own address gets in." };
-            rs.push(SRow::new("Allow the whole network of paired computers", sub, CControl::Switch(s.network_wide), id));
-        }
-        let id = self.reg(Act::OpenUsb);
-        rs.push(SRow::new("Connect over USB-C", "Opens the USB-C page.", CControl::Chevron, id));
-        let id = self.reg(Act::TurnOn);
-        y = rows::draw(ci, c, 0.0, y, w, &Group::new("Developer mode", rs).with_switch(s.on, id));
-        // the pairing card
-        if let Some(p) = s.pairing.as_ref().filter(|_| s.on) {
-            let copy = self.reg(Act::CopyCode);
-            let cancel = self.reg(Act::Do(DevAction::CancelPairing));
-            let spec = CardSpec {
-                name: p.code.clone(),
-                badges: vec![("pairing code".into(), BadgeTone::Accent)],
-                state: p.fingerprint.clone(),
-                tone: CTone::Muted,
-                switch: None,
-                body: copy,
-                buttons: vec![("Copy code".into(), copy, true), ("Cancel code".into(), cancel, false)],
-                menu: 0,
-                menu_items: Vec::new(),
-                menu_open: false,
-                expanded: true,
-                focused: false,
-                details: vec![(p.instructions.clone(), CTone::Muted)],
-                progress: None,
-            };
-            y = cards::draw(ci, c, 0.0, y, w, &spec);
-            let held_of = |id: &str| p.scopes.iter().any(|x| x == id);
-            let rs = self.scope_rows(&held_of, &|scope, on| DevAction::SetPairingScope { scope, on });
-            y = rows::draw(ci, c, 0.0, y, w, &Group::new("What the new computer will be allowed", rs));
-        }
-        if s.on {
-            let mut rs: Vec<SRow> = Vec::new();
-            if let Some(h) = &s.fw_hint {
-                let act = match (&s.pairing, h.split(" from ").nth(1)) {
-                    (Some(_), _) => Some(Act::Do(DevAction::AllowPairingThroughFirewall)),
-                    (None, Some(src)) => Some(Act::Do(DevAction::AllowPeer(src.trim_end_matches(": Allow").to_string()))),
-                    (None, None) => None,
-                };
-                match act {
-                    Some(a) => {
-                        let id = self.reg(a);
-                        rs.push(SRow::new("Allow through the firewall", h, CControl::Chevron, id).tone(CTone::Warn));
-                    }
-                    None => rs.push(SRow::new("The firewall blocks the developer port", h, CControl::Value(String::new()), 0).tone(CTone::Warn)),
-                }
-            }
-            if let Some(t) = &s.fw_pair_text {
-                rs.push(SRow::new("The local network may reach the port for now", t, CControl::Value(String::new()), 0));
-            }
-            for l in &s.auto_shell {
-                let id = self.reg(Act::Do(DevAction::ShellAutoOff));
-                rs.push(SRow::new(l, "Ask each time again.", CControl::Chevron, id));
-            }
-            if !rs.is_empty() {
-                y = rows::draw(ci, c, 0.0, y, w, &Group::new("Network and commands", rs));
-            }
             for (n, r) in s.pending.iter().enumerate() {
                 let waits = if n == 0 { "" } else { " (waits its turn)" };
                 let mut buttons: Vec<(String, u32, bool)> = Vec::new();
@@ -624,88 +742,80 @@ impl DeveloperPanel {
                 let spec = CardSpec { name: format!("Request from {}", r.computer), badges: vec![("needs you".into(), BadgeTone::Err)], state, tone: CTone::Bad, switch: None, body, buttons, menu: 0, menu_items: Vec::new(), menu_open: false, expanded: false, focused: false, details: Vec::new(), progress: None };
                 y = cards::draw(ci, c, 0.0, y, w, &spec);
             }
-            if !s.sessions.is_empty() {
-                let rs: Vec<SRow> = s.sessions.iter().take(8).map(|l| SRow::new(l, "", CControl::Value(String::new()), 0)).collect();
-                y = rows::draw(ci, c, 0.0, y, w, &Group::new("Open sessions", rs));
-            }
         }
-        // the two tabs
-        y += self.tabs.draw(c, th, m, Rect::new(0.0, y, w, 0.0)) + gap;
-        if self.tabs.selected() == 1 {
-            y = ink.section(c, 0.0, y, w, "Activity log (newest first)");
-            if s.activity.is_empty() {
-                y = ink.para(c, 0.0, y, w, "Nothing yet.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
-            }
-            for (ok, l) in &s.activity {
-                y = ink.line(c, 0.0, y, w, l, if *ok { Tone::Text } else { Tone::Bad }, TextStyle::Mono);
-            }
-            return y;
+        let gap = m.gap(Space::Md);
+        let cols: usize = if w >= TWO_COLUMNS_FROM { 2 } else { 1 };
+        let colsf = cols as f32;
+        let tw = (w - gap * (colsf - 1.0)) / colsf;
+        let th_ = Self::tile_h(m);
+        let n = s.computers.len();
+        let update = self.glance.update.as_deref().map(|u| Self::first(u)).unwrap_or_else(|| NOT_SERVED.to_string());
+        let tiles: [(&str, String, View); 4] = [
+            ("Paired", if n == 1 { "1 computer".to_string() } else { format!("{n} computers") }, View::Paired),
+            ("Activity log", if s.activity.is_empty() { "Nothing yet".to_string() } else { format!("{} entries", s.activity.len()) }, View::Log),
+            ("Update", update, View::Update),
+            ("Config", if s.on { "Developer mode is on".to_string() } else { "Developer mode is off".to_string() }, View::Config),
+        ];
+        for (i, (title, sub, v)) in tiles.into_iter().enumerate() {
+            let (col, row) = ((i % cols) as f32, (i / cols) as f32);
+            let r = Rect::new(col * (tw + gap), y + row * (th_ + gap), tw, th_);
+            self.tile(c, ink, r, title, &sub, Act::Go(v));
         }
-        // the switches
-        let mut rs: Vec<SRow> = Vec::new();
-        for (label, on, help, mk) in [
-            ("WASM tiles (experimental)", s.wasm_tiles, "Tile apps with a .wasm module run in the sandboxed tile host.", 0),
-            ("Core contract channel", s.core_contract, "A computer holds no contract scope until you grant one.", 1),
-            ("Relay", s.relay, s.relay_summary.as_str(), 2),
-            ("UI socket (a UI program on this machine)", s.ui_socket, "A unix socket, no network port.", 3),
-            ("Resume after a restart (developer machines)", s.resume, "A restarted desktop puts the person back without the password; the vault stays locked.", 4),
-        ] {
-            let a = match mk {
-                0 => DevAction::SetWasmTiles(!on),
-                1 => DevAction::SetCoreContract(!on),
-                2 => DevAction::SetRelay(!on),
-                3 => DevAction::SetUiSocket(!on),
-                _ => DevAction::SetResume(!on),
-            };
-            let id = self.reg(Act::Do(a));
-            rs.push(SRow::new(label, &Self::first(help), CControl::Switch(on), id));
+        y += (4_usize.div_ceil(cols)) as f32 * (th_ + gap);
+        let _ = ci;
+        y
+    }
+
+    fn draw_paired(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let (th, m) = (ink.th, ink.m);
+        let s = self.snap.clone();
+        let gap = m.gap(Space::Md);
+        // the title at the left and ADD at the top right
+        let id = self.reg(Act::OpenPair);
+        let bw = widgets::button_width(c, m, "ADD");
+        let bh = m.min_target();
+        let title_w = (w - bw - gap).max(0.0);
+        ink.para(c, 0.0, y + (bh - m.leading(m.size(TypeRole::Large))).max(0.0) / 2.0, title_w, "Paired computers", TypeRole::Large, Tone::Text, TextStyle::Bold);
+        widgets::button(c, th, m, Rect::new(w - bw, y, bw, bh), "ADD", id, true);
+        let mut y = y + bh + m.gap(Space::Sm);
+        if s.on && s.fw_hint.is_some() {
+            y = ink.para(c, 0.0, y, w, "Blocked by firewall: tap Allow", TypeRole::Small, Tone::Warn, TextStyle::Regular);
         }
-        let pin = if s.relay_pin.is_empty() { "none".to_string() } else { s.relay_pin.clone() };
-        let id = self.reg(Act::PinForm);
-        rs.push(SRow::new("Relay certificate fingerprint", "The relay is used only with this certificate.", CControl::Choice(pin), id));
-        y = rows::draw(ci, c, 0.0, y, w, &Group::new("Switches (all off by default)", rs));
-        // the paired computers: one card each
+        if !s.on {
+            let id = self.reg(Act::TurnOn);
+            y = ink.para(c, 0.0, y, w, "Developer mode is off.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
+            y = ink.buttons(c, 0.0, y, w, &[("Switch on".to_string(), id, true)]);
+        }
         if s.computers.is_empty() {
-            let (t, a) = if s.on { ("None yet. Show a pairing code.", Act::Do(DevAction::StartPairing)) } else { ("None. Switch developer mode on, then pair a computer.", Act::TurnOn) };
-            let id = self.reg(a);
-            return rows::draw(ci, c, 0.0, y, w, &Group::new("Paired computers", vec![SRow::new(t, "", CControl::Chevron, id)]));
+            return ink.para(c, 0.0, y, w, "None yet. Tap ADD.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
         }
-        y = ink.para(c, 0.0, y, w, "Paired computers", TypeRole::Large, Tone::Text, TextStyle::Bold);
         let sel = self.sel.min(s.computers.len() - 1);
+        let th_ = Self::tile_h(m);
         for (i, k) in s.computers.iter().enumerate() {
-            let body = self.reg(Act::Select(i));
-            let disc = self.reg(Act::Do(DevAction::Disconnect(k.name.clone())));
-            let menu = self.reg(Act::MenuOf(i));
-            let grant = self.reg(Act::Do(DevAction::GrantDiagnostic(k.name.clone())));
-            let rem = self.reg(Act::Ask(DevAction::RemovePairing(k.name.clone()), "Remove this computer?".into(), k.removal_text.clone(), "Remove".into()));
-            let mut badges = Vec::new();
-            if k.trust.is_some() {
-                badges.push(("trusted".to_string(), BadgeTone::Warn));
-            }
-            let spec = CardSpec {
-                name: k.name.clone(),
-                badges,
-                state: k.detail.clone(),
-                tone: CTone::Muted,
-                switch: None,
-                body,
-                buttons: vec![("Disconnect".into(), disc, false)],
-                menu,
-                menu_items: vec![("Grant all diagnostic scopes".into(), grant, false), ("Remove this computer".into(), rem, true)],
-                menu_open: self.menu_of == Some(i),
-                expanded: false,
-                focused: i == sel,
-                details: Vec::new(),
-                progress: None,
-            };
-            y = cards::draw(ci, c, 0.0, y, w, &spec);
+            let sub = format!("{} permissions{}", k.scopes.len(), if k.trust.is_some() { ", trusted" } else { "" });
+            self.tile(c, ink, Rect::new(0.0, y, w, th_), &k.name, &sub, Act::OpenComputer(i));
+            let _ = sel;
+            y += th_ + gap;
         }
-        let k = s.computers[sel].clone();
-        // what the chosen computer may do
+        y
+    }
+
+    fn draw_computer(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32, name: &str) -> f32 {
+        let (th, m) = (ink.th, ink.m);
+        let ci = CInk { th, m };
+        let s = self.snap.clone();
+        let Some(k) = s.computers.iter().find(|k| k.name == name).cloned() else {
+            return ink.para(c, 0.0, y, w, "This computer is not paired any more.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
+        };
+        let mut y = ink.para(c, 0.0, y, w, &k.name, TypeRole::Large, Tone::Text, TextStyle::Bold);
+        y = ink.para(c, 0.0, y, w, &k.detail, TypeRole::Small, Tone::Muted, TextStyle::Regular);
+        let rev = self.reg(Act::Ask(DevAction::RemovePairing(k.name.clone()), "Revoke this computer?".into(), k.removal_text.clone(), "Revoke".into()));
+        let disc = self.reg(Act::Do(DevAction::Disconnect(k.name.clone())));
+        let grant = self.reg(Act::Do(DevAction::GrantDiagnostic(k.name.clone())));
+        y = ink.buttons(c, 0.0, y, w, &[("Revoke".to_string(), rev, true), ("Disconnect".to_string(), disc, false), ("Grant all diagnostic scopes".to_string(), grant, false)]);
         let held_of = |id: &str| k.scopes.iter().any(|x| x == id);
-        let name = k.name.clone();
-        let rs = self.scope_rows(&held_of, &|scope, on| DevAction::SetScope { computer: name.clone(), scope, on });
-        y = rows::draw(ci, c, 0.0, y, w, &Group::new(&format!("What {} may do", k.name), rs));
+        let nm = k.name.clone();
+        y = self.scope_checks(c, ink, y, w, &held_of, &|scope, on| DevAction::SetScope { computer: nm.clone(), scope, on });
         let mut rs: Vec<SRow> = Vec::new();
         for (fam, what) in &s.api_families {
             let v = if k.api.iter().any(|x| x == fam) {
@@ -745,16 +855,28 @@ impl DeveloperPanel {
         if s.on {
             let held = k.trust.clone();
             let patch_on = held.as_ref().is_some_and(|t| t.patches);
-            let all_on = held.as_ref().is_some_and(|t| !t.patches);
+            let app_on = held.as_ref().is_some_and(|t| t.app);
+            let all_on = held.as_ref().is_some_and(|t| !t.patches && !t.app);
             let act = if patch_on { Act::Ask(DevAction::TrustOff(k.name.clone()), "Ask for patches again?".into(), format!("{} must ask for approval again.", k.name), "Stop".into()) } else { Act::Do(DevAction::Trust { computer: k.name.clone(), level: TrustLevel::Patches, hours: None }) };
             let id = self.reg(act);
             rs.push(SRow::new("Patches without asking", "May patch the apps program, tile apps and layers; the kernel and firmware keep their own approval.", CControl::Switch(patch_on), id).tone(if patch_on { CTone::Warn } else { CTone::Muted }));
+            // App development trusted: a one-line note, no warning card
+            if app_on {
+                let id = self.reg(Act::Ask(DevAction::TrustOff(k.name.clone()), "Switch app trust off?".into(), format!("{} must ask for approval again.", k.name), "Switch off".into()));
+                rs.push(SRow::new("App development trusted", APP_TRUST_LINE, CControl::Switch(true), id).tone(CTone::Warn));
+            } else if !all_on {
+                let id = self.reg(Act::Do(DevAction::Trust { computer: k.name.clone(), level: TrustLevel::App, hours: None }));
+                rs.push(SRow::new("App development trusted", APP_TRUST_LINE, CControl::Switch(false), id).tone(CTone::Muted));
+            }
             if all_on {
                 let id = self.reg(Act::Ask(DevAction::TrustOff(k.name.clone()), "Switch the trusted dev computer off?".into(), format!("{} must ask for approval again.", k.name), "Switch off".into()));
                 rs.push(SRow::new("Trusted dev computer", "For dev and test machines only. Every approval is answered yes and logged; passwords, the vault and root are never covered.", CControl::Switch(true), id).tone(CTone::Bad));
+                // the one-line reminder stays under the switch while full trust is on
+                rs.push(SRow::new(FULL_TRUST_LINE, "", CControl::Value(String::new()), 0).tone(CTone::Muted));
             } else {
                 for (label, hours) in [("Trusted until I switch it off", None), ("Trusted 4 h", Some(4)), ("Trusted 12 h", Some(12))] {
-                    let id = self.reg(Act::Do(DevAction::Trust { computer: k.name.clone(), level: TrustLevel::Everything, hours }));
+                    // the warning card comes first: nothing is switched on until a person presses "Turn on full trust"
+                    let id = self.reg(Act::Ask(DevAction::Trust { computer: k.name.clone(), level: TrustLevel::Everything, hours }, FULL_TRUST_TITLE.into(), FULL_TRUST_WARNING.into(), FULL_TRUST_ON.into()));
                     rs.push(SRow::new(label, "Trusted dev computer: every approval is answered yes. For dev and test machines only.", CControl::Chevron, id));
                 }
             }
@@ -763,6 +885,122 @@ impl DeveloperPanel {
             y = rows::draw(ci, c, 0.0, y, w, &Group::new(&format!("Restarts and patches for {}", k.name), rs));
         }
         y
+    }
+
+    fn draw_pair(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let (th, m) = (ink.th, ink.m);
+        let s = self.snap.clone();
+        let mut y = ink.para(c, 0.0, y, w, "Pair a computer", TypeRole::Large, Tone::Text, TextStyle::Bold);
+        let Some(p) = s.pairing.clone().filter(|_| s.on) else {
+            let id = self.reg(Act::OpenPair);
+            y = ink.para(c, 0.0, y, w, "No code is showing.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
+            return ink.buttons(c, 0.0, y, w, &[("Show code".to_string(), id, true)]);
+        };
+        y = ink.para(c, 0.0, y, w, &p.code, TypeRole::Title, Tone::Text, TextStyle::Bold);
+        y = ink.para(c, 0.0, y, w, &format!("Fingerprint {}", p.fingerprint), TypeRole::Small, Tone::Muted, TextStyle::Mono);
+        y = ink.para(c, 0.0, y, w, &p.instructions, TypeRole::Small, Tone::Muted, TextStyle::Regular);
+        let copy = self.reg(Act::CopyCode);
+        let cancel = self.reg(Act::Do(DevAction::CancelPairing));
+        y = ink.buttons(c, 0.0, y, w, &[("Copy code".to_string(), copy, true), ("Cancel code".to_string(), cancel, false)]);
+        y = ink.section(c, 0.0, y, w, "What it may do");
+        let boxes = [("OS DEV", self.presets.os_dev, 0u8), ("APP DEV", self.presets.app_dev, 1), ("custom approval", self.presets.custom, 2)];
+        for (label, on, which) in boxes {
+            let id = self.reg(Act::Preset(which));
+            let r = Rect::new(0.0, y, w, m.min_target());
+            widgets::check(c, th, m, r, label, id, on);
+            y += r.h + m.gap(Space::Xxs);
+        }
+        let note = if self.presets.os_dev { "OS DEV is for your own test machines." } else { "Boxes tick the list below. Danger stays off." };
+        y = ink.para(c, 0.0, y, w, note, TypeRole::Small, Tone::Muted, TextStyle::Regular);
+        let held = p.scopes.clone();
+        self.scope_checks(c, ink, y, w, &|id: &str| held.iter().any(|x| x == id), &|scope, on| DevAction::SetPairingScope { scope, on })
+    }
+
+    fn draw_log(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let mut y = ink.section(c, 0.0, y, w, "Activity log (newest first)");
+        if self.snap.activity.is_empty() {
+            y = ink.para(c, 0.0, y, w, "Nothing yet.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
+        }
+        for (ok, l) in self.snap.activity.clone() {
+            y = ink.line(c, 0.0, y, w, &l, if ok { Tone::Text } else { Tone::Bad }, TextStyle::Mono);
+        }
+        y
+    }
+
+    fn draw_update(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let ci = CInk { th: ink.th, m: ink.m };
+        // the update rows of the old summary (F-SDK-7503): a fact the core did not serve is marked and offers Retry
+        let mut rs: Vec<SRow> = Vec::new();
+        for l in self.glance_lines().into_iter().skip(1) {
+            let (k, v) = l.split_once(": ").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((l.clone(), String::new()));
+            let r = SRow::new(&k, "", CControl::Value(v.clone()), 0);
+            rs.push(if v == NOT_SERVED { r.tone(CTone::Bad) } else { r.tone(CTone::Text) });
+        }
+        if !Self::glance_complete(&self.glance) {
+            let id = self.reg(Act::Retry);
+            rs.push(SRow::new("Retry", "Read again.", CControl::Chevron, id));
+        }
+        rows::draw(ci, c, 0.0, y, w, &Group::new("Update", rs))
+    }
+
+    fn draw_config(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
+        let ci = CInk { th: ink.th, m: ink.m };
+        let s = self.snap.clone();
+        let mut y = y;
+        let mut rs: Vec<SRow> = Vec::new();
+        rs.push(SRow::new("Status", &format!("Port {} (secure).", s.port), CControl::Value(if s.on { s.status_text.clone() } else { "off: nothing listens".into() }), 0).tone(if s.on { CTone::Warn } else { CTone::Good }));
+        let id = self.reg(Act::CycleHours);
+        rs.push(SRow::new("Switch off automatically", "Applies at the next switch-on.", CControl::Choice(hours_text(HOURS[self.hours])), id));
+        if s.on {
+            let id = self.reg(Act::Do(DevAction::Extend { hours: EXTEND_HOURS }));
+            rs.push(SRow::new("Extend by 4 hours", "", CControl::Chevron, id));
+            let id = self.reg(Act::Do(DevAction::NetworkWide(!s.network_wide)));
+            let sub = if s.network_wide { "Any computer on this network can reach the port; only paired keys can act." } else { "Only each paired computer's own address gets in." };
+            rs.push(SRow::new("Allow the whole network of paired computers", sub, CControl::Switch(s.network_wide), id));
+        }
+        let id = self.reg(Act::OpenUsb);
+        rs.push(SRow::new("Connect over USB-C", "Opens the USB-C page.", CControl::Chevron, id));
+        let id = self.reg(Act::TurnOn);
+        y = rows::draw(ci, c, 0.0, y, w, &Group::new("Developer mode", rs).with_switch(s.on, id));
+        if s.on {
+            let mut rs: Vec<SRow> = Vec::new();
+            if let Some(t) = &s.fw_pair_text {
+                rs.push(SRow::new("The local network may reach the port for now", t, CControl::Value(String::new()), 0));
+            }
+            for l in &s.auto_shell {
+                let id = self.reg(Act::Do(DevAction::ShellAutoOff));
+                rs.push(SRow::new(l, "Ask each time again.", CControl::Chevron, id));
+            }
+            if !rs.is_empty() {
+                y = rows::draw(ci, c, 0.0, y, w, &Group::new("Network and commands", rs));
+            }
+            if !s.sessions.is_empty() {
+                let rs: Vec<SRow> = s.sessions.iter().take(8).map(|l| SRow::new(l, "", CControl::Value(String::new()), 0)).collect();
+                y = rows::draw(ci, c, 0.0, y, w, &Group::new("Open sessions", rs));
+            }
+        }
+        let mut rs: Vec<SRow> = Vec::new();
+        for (label, on, help, mk) in [
+            ("WASM tiles (experimental)", s.wasm_tiles, "Tile apps with a .wasm module run in the sandboxed tile host.", 0),
+            ("Core contract channel", s.core_contract, "A computer holds no contract scope until you grant one.", 1),
+            ("Relay", s.relay, s.relay_summary.as_str(), 2),
+            ("UI socket (a UI program on this machine)", s.ui_socket, "A unix socket, no network port.", 3),
+            ("Resume after a restart (developer machines)", s.resume, "A restarted desktop puts the person back without the password; the vault stays locked.", 4),
+        ] {
+            let a = match mk {
+                0 => DevAction::SetWasmTiles(!on),
+                1 => DevAction::SetCoreContract(!on),
+                2 => DevAction::SetRelay(!on),
+                3 => DevAction::SetUiSocket(!on),
+                _ => DevAction::SetResume(!on),
+            };
+            let id = self.reg(Act::Do(a));
+            rs.push(SRow::new(label, &Self::first(help), CControl::Switch(on), id));
+        }
+        let pin = if s.relay_pin.is_empty() { "none".to_string() } else { s.relay_pin.clone() };
+        let id = self.reg(Act::PinForm);
+        rs.push(SRow::new("Relay certificate fingerprint", "The relay is used only with this certificate.", CControl::Choice(pin), id));
+        rows::draw(ci, c, 0.0, y, w, &Group::new("Switches (all off by default)", rs))
     }
 }
 
@@ -801,6 +1039,7 @@ impl SettingsPanel for DeveloperPanel {
         let none = r#"{"type":"object","properties":{}}"#;
         vec![
             ToolSpec::new("devmode_summary", "Say the short summary on top of the Developer page: the paired computers, the update state, the version kept before this one and the last restart. A part the core did not answer is said so. Changes nothing.", none, false),
+            ToolSpec::new("devmode_pairing_offer", "Show a pairing code for a new computer with the permissions chosen before it pairs: os_dev, app_dev, custom_approval (all optional true or false). os_dev grants every permission, the dangerous ones too (shell, power, update, system files, forwarding, password input, cluster changes, work), for the person's own test machines; app_dev never grants the dangerous ones; custom approval grants only install, and the person picks the rest on the computer's page. The code is shown on the screen, never said. The person approves a card first.", r#"{"type":"object","properties":{"os_dev":{"type":"boolean"},"app_dev":{"type":"boolean"},"custom_approval":{"type":"boolean"}}}"#, true),
             ToolSpec::new("devmode_api_scopes", "List what each paired computer may call in the web service (api:* scopes), and the families that exist.", none, false),
             ToolSpec::new("devmode_api_scope_set", "Grant or take back one web-service scope for a paired computer. The person approves a card first.", scope, true),
             ToolSpec::new("core_contract_status", "Say whether the typed core contract channel of developer mode is on, which contract scopes can be granted and which each paired computer holds.", none, false),
@@ -866,6 +1105,15 @@ impl SettingsPanel for DeveloperPanel {
                 }
                 Ok(said)
             }
+            "devmode_pairing_offer" => {
+                let a = Args::parse(args_json)?;
+                self.presets = Presets { os_dev: a.bool("os_dev").unwrap_or(false), app_dev: a.bool("app_dev").unwrap_or(false), custom: a.bool("custom_approval").unwrap_or(false) };
+                self.status = None;
+                let scopes = self.preset_scopes();
+                self.run(if self.snap.pairing.is_some() { DevAction::SetPairingScopes { scopes } } else { DevAction::StartPairingWith { scopes } });
+                let said = outcome(self)?;
+                Ok(format!("{said} It will get: {}. The code is on the screen.", self.snap.pairing.as_ref().map(|p| p.scopes.join(", ")).unwrap_or_default()))
+            }
             "wasm_tiles_status" => Ok(format!("Experimental WASM tiles are {}.", onoff(snap.wasm_tiles))),
             "session_resume_status" => Ok(format!("Resume after a restart is {}.", onoff(snap.resume))),
             "relay_status" => Ok(format!("Connections through the relay are {}. {}", onoff(snap.relay), if snap.relay_summary.is_empty() { "No relay address is set." } else { &snap.relay_summary })),
@@ -911,9 +1159,7 @@ impl SettingsPanel for DeveloperPanel {
             UiEvent::Key(k) => return self.key(*k),
             UiEvent::Action(a) => {
                 let a = *a;
-                if self.tabs.owns(a) {
-                    self.tabs.action(a);
-                } else if self.flags.owns(a) {
+                if self.flags.owns(a) {
                     self.flags.action(a);
                     self.flag_changes();
                 } else if self.scroll.as_ref().is_some_and(|s| s.owns(a)) {
@@ -947,6 +1193,9 @@ impl SettingsPanel for DeveloperPanel {
         }
         let area = Rect::new(g, 0.0, (w - 2.0 * g).max(0.0), h);
         let mut sc = self.scroll.take().unwrap_or_else(|| ScrollArea::new(A_SCROLL));
+        if std::mem::take(&mut self.to_top) {
+            sc.to_top();
+        }
         sc.draw(canvas, &th, &m, area, &mut |c, v| self.body(c, ink, v.w));
         self.scroll = Some(sc);
         let full = Rect::new(0.0, 0.0, w, h);

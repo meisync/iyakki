@@ -438,3 +438,106 @@ fn the_vendor_side_revoke_of_a_vaulted_login_works_over_the_socket_with_the_core
     assert!(!log.contains("FAKE-"), "{log}");
 }
 
+
+/// F-SDK-9955a (test first): over the UI socket the core keeps several accounts of one agent kind for the signed-in person: it lists them (the default first), adds one by a checked label, refuses a bad,
+/// used or `default` label, keeps the default account (an account id), removes an account and deletes its login from THAT person's vault, and the audit holds names only. An agent with no kept login has
+/// no accounts. A facet that does not serve the calls says so in words.
+#[test]
+fn the_core_keeps_several_accounts_of_one_agent_for_each_person_and_audits_names_only() {
+    let m = machine("accounts");
+    let ext = m.ann.api.ext_login();
+    m.svc.on_login("ann", "annpass12345", false);
+    m.svc.on_login("bob", "bobpass12345", false);
+    let ids = |v: Vec<iyakki_extagentx::agentaccounts::Account>| v.into_iter().map(|a| a.id).collect::<Vec<_>>();
+    assert_eq!(ids(ext.accounts("claude-code").unwrap()), vec!["claude-code"]);
+    let work = ext.add_account("claude-code", "work").unwrap();
+    assert_eq!((work.id.as_str(), work.entry.as_str()), ("claude-code@work", "cloud/agents/claude-code/work"));
+    ext.add_account("claude-code", "home_2").unwrap();
+    assert_eq!(ids(ext.accounts("claude-code").unwrap()), vec!["claude-code", "claude-code@work", "claude-code@home_2"]);
+    assert_eq!(ids(ext.accounts("copilot").unwrap()), vec!["copilot"], "another kind has its own list");
+    // a person's accounts are their own
+    assert_eq!(ids(m.bob.api.ext_login().accounts("claude-code").unwrap()), vec!["claude-code"]);
+    // refused in words
+    assert!(ext.add_account("claude-code", "work").unwrap_err().contains("already"));
+    assert!(ext.add_account("claude-code", "default").unwrap_err().contains("first account"));
+    assert!(ext.add_account("claude-code", "Bad Name").unwrap_err().contains("1 to 28"));
+    assert!(ext.add_account("custom:x", "a").unwrap_err().contains("no kept login"));
+    assert!(ext.accounts("rm").unwrap_err().contains("no kept login"));
+    // the default account
+    assert_eq!(ext.default_account().unwrap(), "claude-code");
+    ext.set_default_account("claude-code@work").unwrap();
+    assert_eq!(ext.default_account().unwrap(), "claude-code@work");
+    assert!(ext.set_default_account("claude-code@nobody").unwrap_err().contains("no account"));
+    assert_eq!(m.bob.api.ext_login().default_account().unwrap(), "claude-code");
+    // removing deletes the login of that account from the vault, never the default's, and the default falls back
+    m.svc.user_set("ann", "cloud/agents/claude-code/work", "FAKE-WORK-LOGIN-1234567890").unwrap();
+    let said = ext.remove_account("claude-code", "work").unwrap();
+    assert!(said.contains("removed") && !said.contains("FAKE-"), "{said}");
+    assert!(m.svc.user_get("ann", "cloud/agents/claude-code/work").is_err(), "the login of the removed account is gone");
+    assert_eq!(ext.default_account().unwrap(), "claude-code");
+    assert!(ext.remove_account("claude-code", "default").unwrap_err().contains("cannot be removed"));
+    assert!(ext.remove_account("claude-code", "work").unwrap_err().contains("no account"));
+    // names only in the audit
+    let log = m.notes.everything();
+    for line in ["extlogin.account_add", "extlogin.account_remove", "extlogin.account_default"] {
+        assert!(log.contains(line) && log.contains("ann via the UI program"), "{line}: {log}");
+    }
+    assert!(log.contains("work") && !log.contains("FAKE-"), "{log}");
+    // a facet that does not serve accounts says so
+    let none = iyakki_agent_api::NoS6B;
+    assert!(iyakki_agent_api::ExtLoginFacet::accounts(&none, "claude-code").unwrap_err().contains("unavailable"));
+    // nobody signed in: refused
+    let anon = Rpc::new(Connection::unix(&m.sock, Duration::from_secs(10)).unwrap());
+    let obj: u64 = anon.call("ServicesHandle", 0, "core_ext_login", json!([])).unwrap();
+    let e = anon.call::<Value>("CoreExtLogin", obj, "accounts", json!(["claude-code"])).unwrap_err();
+    assert!(e.contains("nobody is signed in"), "{e}");
+}
+
+/// F-SDK-9955a (test first): the sign-in of one account runs in THE ACCOUNT'S own home folder (the core builds it: the program names the account by its label only), the default account keeps the
+/// person's home, and an account that was never added is refused before any program runs.
+#[test]
+fn the_sign_in_of_an_account_runs_in_the_accounts_own_home_and_an_unknown_account_runs_nothing() {
+    let m = machine("account-home");
+    m.svc.on_login("ann", "annpass12345", false);
+    let ext = m.ann.api.ext_login();
+    let spec = page_spec("claude-code", Method::Console);
+    let e = ext.start_account_named("claude-code", "work", Method::Console, &spec).err().expect("an account that was never added");
+    assert!(e.contains("no account"), "{e}");
+    assert!(!m.rec.join("claude.seen").exists(), "no program ran");
+    ext.add_account("claude-code", "work").unwrap();
+    let h = ext.start_account_named("claude-code", "work", Method::Console, &spec).unwrap();
+    snap_until(h.as_ref(), "the address", |s| s.url.is_some());
+    let home = iyakki_agent::scope::home_root_for_writes("ann", &m.data).join(".iyakki/agents/claude-code/work");
+    let seen_args = seen(&m, "claude.seen");
+    assert!(seen_args.contains(&format!("HOME={}", home.display())), "{seen_args}");
+    assert!(m.notes.everything().contains("the sign-in of claude-code@work started"), "{}", m.notes.everything());
+    h.cancel();
+    // the account's folder path can be asked for, and is the same one
+    assert_eq!(ext.account_home("ann", &m.data, "claude-code", "work"), home);
+}
+
+/// F-SDK-9955a (test first): removing an account of Claude Code first runs the vendor's own logout against THAT account's vaulted login in a private home of the core's (the fake program records what it found),
+/// then forgets the vault entry; the default account's login is never touched, an account with no login is removed without running the program, and the words and the audit never carry a token.
+#[test]
+fn removing_an_account_signs_the_vendor_out_of_that_accounts_login_and_forgets_it() {
+    let m = machine("account-remove");
+    m.svc.on_login("ann", "annpass12345", false);
+    m.svc.user_set("ann", iyakki_extagentx::vaultlogin::CLAUDE_VAULT, FAKE_CRED).unwrap();
+    let ext = m.ann.api.ext_login();
+    ext.add_account("claude-code", "work").unwrap();
+    ext.add_account("claude-code", "idle").unwrap();
+    const WORK: &str = r#"{"claudeAiOauth":{"accessToken":"FAKE-WORK-ACCESS-0123456789","refreshToken":"FAKE-WORK-REFRESH-9876543210"}}"#;
+    m.svc.user_set("ann", "cloud/agents/claude-code/work", WORK).unwrap();
+    // an account with no login: removed, the program is not run
+    let said = ext.remove_account("claude-code", "idle").unwrap();
+    assert!(said.contains("removed") && !m.rec.join("logout.cred").exists(), "{said}");
+    let said = ext.remove_account("claude-code", "work").unwrap();
+    assert!(said.contains("removed") && said.contains("signed the account out") && !said.contains("FAKE-"), "{said}");
+    assert_eq!(seen(&m, "logout.cred"), WORK, "the vendor's program was given the account's own login, not the default's");
+    let cfg = PathBuf::from(seen(&m, "logout.cfg").trim());
+    assert!(cfg.starts_with(run_root()), "a private folder of the core's: {cfg:?}");
+    assert!(m.svc.user_get("ann", "cloud/agents/claude-code/work").is_err(), "the account's login is forgotten");
+    assert_eq!(&*m.svc.user_get("ann", iyakki_extagentx::vaultlogin::CLAUDE_VAULT).unwrap(), FAKE_CRED, "the default account's login is untouched");
+    let log = m.notes.everything();
+    assert!(!log.contains("FAKE-"), "{log}");
+}

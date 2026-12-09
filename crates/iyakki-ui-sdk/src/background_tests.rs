@@ -76,3 +76,68 @@ fn the_tools_list_for_free_and_bringing_back_asks_and_a_refusal_keeps_the_app_wh
     assert_eq!(said, ["ide"]);
     assert_eq!(r.take_audit(), vec![("app.background".to_string(), "ann ide".to_string()), ("app.foreground".to_string(), "ann ide".to_string())]);
 }
+
+#[test]
+fn the_list_goes_waiting_then_running_then_done_each_group_in_the_order_sent_and_the_words_read_back() {
+    let mut r = Registry::new();
+    r.send("ann", "a-done", Status::Done, "").unwrap();
+    r.send("ann", "b-run", Status::Running, "").unwrap();
+    r.send("ann", "c-wait", Status::Waiting, "").unwrap();
+    r.send("ann", "d-run", Status::Running, "").unwrap();
+    r.send("ann", "e-wait", Status::Waiting, "").unwrap();
+    let order: Vec<String> = r.list("ann").into_iter().map(|e| e.app).collect();
+    assert_eq!(order, ["c-wait", "e-wait", "b-run", "d-run", "a-done"]);
+    assert_eq!(r.words("ann").lines().last(), Some("a-done: done"), "an empty note adds no brackets");
+    for s in [Status::Running, Status::Waiting, Status::Done] {
+        assert_eq!(Status::from_word(s.word()), Some(s));
+    }
+    assert_eq!(Status::from_word("waiting"), Some(Status::Waiting));
+    assert_eq!(Status::from_word("asleep"), None);
+}
+
+#[test]
+fn a_waiting_app_keeps_one_keyed_line_however_often_it_is_sent_and_raises_it_again_when_it_waits_again() {
+    let mut r = Registry::new();
+    r.send("ann", "ide", Status::Waiting, "").unwrap();
+    r.send("ann", "ide", Status::Waiting, "").unwrap();
+    assert_eq!(r.waiting_lines("ann"), vec![("background/ide".to_string(), "ide waits for you".to_string())], "one line, no note, no colon");
+    assert_eq!(r.list("ann").len(), 1, "sending again only updates");
+    assert!(r.update("ann", "ide", Status::Done, "ready"));
+    assert!(r.waiting_lines("ann").is_empty());
+    assert!(r.update("ann", "ide", Status::Waiting, "Allow push?"));
+    assert_eq!(r.waiting_lines("ann"), vec![("background/ide".to_string(), "ide waits for you: Allow push?".to_string())]);
+    assert!(r.waiting_lines("bob").is_empty(), "another person has no such line");
+}
+
+#[test]
+fn the_same_app_of_two_people_is_two_entries_and_bringing_one_back_leaves_the_other() {
+    let mut r = Registry::new();
+    r.send("ann", "ide", Status::Running, "ann's build").unwrap();
+    r.send("bob", "ide", Status::Waiting, "bob's card").unwrap();
+    assert_eq!(r.bring_front("ann", "ide").map(|e| e.note), Some("ann's build".to_string()));
+    assert!(r.is_background("bob", "ide") && !r.is_background("ann", "ide"));
+    assert!(!r.update("ann", "ide", Status::Done, ""), "ann has nothing to update any more");
+    assert_eq!(r.list("bob")[0].note, "bob's card");
+}
+
+#[test]
+fn the_foreground_tool_needs_an_app_id_and_good_arguments_and_audits_only_what_it_did() {
+    let mut r = Registry::new();
+    r.send("ann", "ide", Status::Running, "").unwrap();
+    r.take_audit();
+    let asked = std::cell::Cell::new(0);
+    let mut ok = |_: &str| -> Result<(), String> {
+        asked.set(asked.get() + 1);
+        Ok(())
+    };
+    assert!(run_tool(&mut r, "ann", "app_foreground", "{}", &mut ok).unwrap_err().contains("app id is needed"));
+    assert!(run_tool(&mut r, "ann", "app_foreground", "not json", &mut ok).is_err());
+    assert!(run_tool(&mut r, "ann", "app_foreground", r#"{"app":"nope"}"#, &mut ok).is_err());
+    assert!(run_tool(&mut r, "ann", "app_sleep", "{}", &mut ok).unwrap_err().contains("not a background tool"));
+    assert!(run_tool(&mut r, "bob", "app_foreground", r#"{"app":"ide"}"#, &mut ok).is_err(), "bob cannot bring back ann's app");
+    assert_eq!(asked.get(), 0, "the host was never asked for a refused call");
+    assert!(r.take_audit().is_empty() && r.is_background("ann", "ide"), "a refusal leaves no audit line and moves nothing");
+    run_tool(&mut r, "ann", "app_foreground", r#"{"app":"ide"}"#, &mut ok).unwrap();
+    assert_eq!(r.take_audit().len(), 1);
+    assert!(r.take_audit().is_empty(), "the audit lines are handed over once");
+}

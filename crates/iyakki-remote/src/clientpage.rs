@@ -7,7 +7,8 @@
 use crate::http::Response;
 
 const INDEX_HTML: &str = include_str!("clientpage/index.html");
-const PAGE_JS: &str = include_str!("clientpage/page.js");
+// the phone keyboard rules come first (pure, tested under node: tests/imekeys_js.test.mjs), then the page script
+const PAGE_JS: &str = concat!(include_str!("imekeys.js"), "\n", include_str!("clientpage/page.js"));
 const PAGE_CSS: &str = include_str!("clientpage/page.css");
 
 /// No inline script or style, nothing from outside, WebAssembly compiled from our own file only, the connection to the same origin only,
@@ -15,7 +16,7 @@ const PAGE_CSS: &str = include_str!("clientpage/page.css");
 pub const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'none'; media-src 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /// The paths of the page, for tests and the router.
-pub const PATHS: [&str; 14] = ["/connect", "/connect/page.js", "/connect/page.css", "/connect/engine.js", "/connect/keys.js", "/connect/engine.wasm", "/connect/media.js", "/connect/audio-worklet.js", "/connect/uidisplay.js", "/connect/files.js", "/connect/clipsync.js", "/connect/resume.js", "/connect/mobileview.js", "/connect/mobile-apps.wasm"];
+pub const PATHS: [&str; 15] = ["/connect", "/connect/page.js", "/connect/page.css", "/connect/engine.js", "/connect/keys.js", "/connect/engine.wasm", "/connect/media.js", "/connect/audio-worklet.js", "/connect/uidisplay.js", "/connect/files.js", "/connect/clipsync.js", "/connect/resume.js", "/connect/mobileview.js", "/connect/watch.js", "/connect/mobile-apps.wasm"];
 
 /// The page may use this device's camera and microphone and the clipboard only for itself, and only when the person presses a button (the
 /// browser asks too); nothing else.
@@ -41,6 +42,7 @@ pub fn serve(path: &str) -> Option<Response> {
         "/connect/media.js" => Response::new(200, js, iyakki_client_engine::MEDIA_JS),
         "/connect/audio-worklet.js" => Response::new(200, js, iyakki_client_engine::WORKLET_JS),
         "/connect/mobileview.js" => Response::new(200, js, iyakki_client_engine::MOBILEVIEW_JS),
+        "/connect/watch.js" => Response::new(200, js, iyakki_client_engine::WATCH_JS),
         // the Mobile view's apps (F-MOB-49): SDK apps that run on the client and ask this machine; no imports, checked by its build script
         "/connect/mobile-apps.wasm" if !iyakki_client_engine::MOBILE_APPS_WASM.is_empty() => Response::new(200, "application/wasm", iyakki_client_engine::MOBILE_APPS_WASM),
         "/connect/engine.wasm" if !iyakki_client_engine::WASM.is_empty() => Response::new(200, "application/wasm", iyakki_client_engine::WASM),

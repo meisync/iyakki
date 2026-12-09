@@ -3,6 +3,7 @@ grad 0 0 360 740 16181fff 0b0c11ff
 rect 0 0 360 740 0b0c0faa
 hit 0 0 360 740 300 button Behind%20the%20dialog
 rrect 8 141.40001 344 457.19998 10 0c0e13ff
+outline 8 141.40001 344 457.19998 10 1 3a3f4eff
 text 20 153.40001 20 eaedf4ff bold Host%20files%3A%20what%20you%20are
 text 20 180.40001 20 eaedf4ff bold allowing
 clip 20 213.40001 320 340.19998

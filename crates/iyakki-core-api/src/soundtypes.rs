@@ -18,10 +18,11 @@ pub const STARTING_LINE: &str = "waiting for the sound card (the built-in speake
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum VolumeMode {
-    /// The hardware control, except on codecs known to have a control that does nothing ([`hw_volume_is_dummy`]).
+    /// The hardware control, except on codecs known to have a control that does nothing ([`hw_volume_is_dummy`]) and on codecs
+    /// whose output controls cannot be shown to be the effective one ([`Output::hw_unproven`]).
     #[default]
     Automatic,
-    /// Always the card's hardware control.
+    /// Always the card's hardware control (what a person who proved it with the tone check chooses).
     Hardware,
     /// Always IYAKKI's software volume (ALSA softvol); the card's own control is left alone.
     Software,
@@ -188,6 +189,14 @@ impl SoundSettings {
     }
 }
 
+/// The playback controls that feed the speakers or headphones, in the order IYAKKI sets them together.
+pub const OUTPUT_STAGE: [&str; 4] = ["Master", "Front", "Speaker", "Headphone"];
+
+/// The output-stage playback controls among a card's control names (`Master Playback Volume`, ...), in [`OUTPUT_STAGE`] order.
+pub fn output_stage(names: &[String]) -> Vec<String> {
+    OUTPUT_STAGE.iter().filter(|c| names.iter().any(|n| *n == format!("{c} Playback Volume"))).map(|c| c.to_string()).collect()
+}
+
 /// One playback device. (Wire form added 2026-12-02 for the core's `sound_outputs` call; the fields are unchanged.)
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Output {
@@ -214,6 +223,9 @@ pub struct Output {
     pub hw_volume: Option<String>,
     /// The card's hardware volume control is known to do nothing (the CS8409 of the Apple path, see [`hw_volume_is_dummy`]).
     pub dummy_volume: bool,
+    /// The output-stage playback controls the card has (`Master`, `Front`, `Speaker`, `Headphone`), see [`Output::hw_unproven`].
+    #[serde(default)]
+    pub hw_stage: Vec<String>,
 }
 
 /// The card id of the one output a computer without ALSA (the macOS window) has: whatever the system plays on.
@@ -222,7 +234,13 @@ pub const SYSTEM_DEFAULT_ID: &str = "system-default";
 impl Output {
     /// "System default output": the sound goes where the operating system sends it (macOS), so there is no list to choose from.
     pub fn system_default() -> Output {
-        Output { card: 0, device: 0, card_id: SYSTEM_DEFAULT_ID.into(), card_name: "the system's own output".into(), pcm_name: String::new(), kind: Kind::Analog, connected: Some(true), monitor: None, speakers: None, hdmi_no: 0, digital_off: false, builtin_speaker: true, hw_volume: None, dummy_volume: false }
+        Output { card: 0, device: 0, card_id: SYSTEM_DEFAULT_ID.into(), card_name: "the system's own output".into(), pcm_name: String::new(), kind: Kind::Analog, connected: Some(true), monitor: None, speakers: None, hdmi_no: 0, digital_off: false, builtin_speaker: true, hw_volume: None, dummy_volume: false, hw_stage: Vec::new() }
+    }
+
+    /// The card's hardware volume cannot be shown to be the one that sets the loudness: it has a `Speaker` or `Headphone`
+    /// control next to another output-stage control, so `Master` alone may change nothing audible (many laptop codecs).
+    pub fn hw_unproven(&self) -> bool {
+        self.hw_stage.len() >= 2 && self.hw_stage.iter().any(|c| c == "Speaker" || c == "Headphone")
     }
 
     /// Does the output's volume come from the card's hardware control? (Else: IYAKKI's software volume.)
@@ -231,7 +249,7 @@ impl Output {
             && match mode {
                 VolumeMode::Hardware => true,
                 VolumeMode::Software => false,
-                VolumeMode::Automatic => !self.dummy_volume,
+                VolumeMode::Automatic => !self.dummy_volume && !self.hw_unproven(),
             }
     }
 
@@ -505,6 +523,7 @@ mod tests {
             builtin_speaker: false,
             hw_volume: None,
             dummy_volume: false,
+            hw_stage: Vec::new(),
         }
     }
 
@@ -757,6 +776,22 @@ mod tests {
         o.dummy_volume = true;
         assert!(!o.uses_hw_volume(VolumeMode::Automatic), "a known dummy control is skipped in automatic mode");
         assert!(o.uses_hw_volume(VolumeMode::Hardware), "the person can still force the hardware control");
+    }
+
+    #[test]
+    fn a_codec_with_a_speaker_or_headphone_control_next_to_another_is_not_proven_and_automatic_uses_software() {
+        let n = |v: &[&str]| v.iter().map(|x| format!("{x} Playback Volume")).collect::<Vec<_>>();
+        assert_eq!(output_stage(&n(&["Master", "PCM", "Speaker", "Headphone"])), ["Master", "Speaker", "Headphone"]);
+        assert!(output_stage(&n(&["PCM"])).is_empty());
+        let mut o = out("PCH", 0, Kind::Analog, Some(true));
+        o.hw_volume = Some("Master".into());
+        o.hw_stage = output_stage(&n(&["Master", "PCM"]));
+        assert!(!o.hw_unproven() && o.uses_hw_volume(VolumeMode::Automatic), "a plain desktop codec keeps the hardware control");
+        o.hw_stage = output_stage(&n(&["Master", "Speaker", "Headphone"]));
+        assert!(o.hw_unproven());
+        assert!(!o.uses_hw_volume(VolumeMode::Automatic), "not provable: IYAKKI's own volume");
+        assert!(o.uses_hw_volume(VolumeMode::Hardware), "the person who proved it with the tone check keeps the hardware control");
+        assert!(!o.uses_hw_volume(VolumeMode::Software));
     }
 
     #[test]

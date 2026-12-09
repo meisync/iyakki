@@ -1,5 +1,5 @@
 //! Settings, Appearance: the person's Look with a live preview, the wallpaper as swatches, the fonts and type, the icon style, shape and size, the
-//! launcher layout, the dock and its pinned apps, the top bar items and the experimental SDK versions of the apps. Everything here is the person's own.
+//! launcher layout, the dock and its pinned apps, the top bar items and the experimental new screens of the apps. Everything here is the person's own.
 //!
 //! Every change goes to [`AppearancePort`] (the Look is checked, kept as the person's own file and the shell told); the wallpaper is set through the
 //! context's wallpaper port, so the page behind is the preview too, and the Look keeps it. Accessibility (larger text, reduced motion, High contrast)
@@ -29,7 +29,7 @@ const CHOICES: [(&str, &str, &str); 12] = [
     ("look", "Look", "Default, Compact, Classic and your own files; choosing one also takes its generated background, unless you chose your own."),
     ("font", "Text font", "DejaVu Sans or Liberation Sans for the interface; the size stays as you chose it."),
     ("codefont", "Code font", "DejaVu Sans Mono or Liberation Mono for code and fixed-width text."),
-    ("line", "Line height", "Tight, normal or loose; apps made with the UI SDK follow it."),
+    ("line", "Line height", "Tight, normal or loose; apps with the new screens follow it."),
     ("tracking", "Letter spacing", "Normal, wide or wider."),
     ("iconstyle", "Icon style", "Gradient, flat, outline, glass or 3d."),
     ("iconshape", "Icon shape", "Squircle, circle, rounded or square."),
@@ -45,16 +45,23 @@ const FLAGS: [(&str, &str, &str); 8] = [
     ("labels", "Names under icons", "The app name and its line."),
     ("running", "Dot under running apps", "In the dock."),
     ("bar_clock", "Clock in the top bar", "The bell, what needs you, Settings, your account and power always stay."),
-    ("bar_battery", "Battery in the top bar", "The bell, what needs you, Settings, your account and power always stay."),
-    ("bar_network", "Network in the top bar", "The bell, what needs you, Settings, your account and power always stay."),
-    ("bar_volume", "Volume in the top bar", "The bell, what needs you, Settings, your account and power always stay."),
-    ("bar_apps", "Apps button in the top bar", "The bell, what needs you, Settings, your account and power always stay."),
+    ("bar_battery", "Battery in the top bar", "Show or hide it."),
+    ("bar_network", "Network in the top bar", "Show or hide it."),
+    ("bar_volume", "Volume in the top bar", "Show or hide it."),
+    ("bar_apps", "Apps button in the top bar", "Show or hide it."),
 ];
 
 /// F-SDK-2900: the choice rows and switches the chat tools of this page change (the Look's own rows; the Look itself, the fonts and the type have
 /// their own tools). Same keys as the rows, so the words and audit lines match the page.
 const LOOK_CHOICES: [&str; 7] = ["iconstyle", "iconshape", "iconsize", "launcher", "columns", "spacing", "dock"];
 const LOOK_FLAGS: [&str; 7] = ["labels", "running", "bar_clock", "bar_battery", "bar_network", "bar_volume", "bar_apps"];
+
+/// One case for the option values of every choice row (audit fix 14): the first letter is a capital, as in Default, Compact, Classic. Only what the
+/// person reads; the port keeps its own words (the chat tools and the saved Look still take `loose`, `circle`).
+fn capital(word: &str) -> String {
+    let mut c = word.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
 
 fn choice_label(key: &str) -> &'static str {
     CHOICES.iter().find(|c| c.0 == key).map(|c| c.1).unwrap_or("")
@@ -125,7 +132,7 @@ impl AppearancePanel {
     fn choice_spec(&self, key: &str) -> Option<Spec> {
         let (_, label, help) = CHOICES.iter().find(|c| c.0 == key)?;
         let (options, at) = self.port.choice(key);
-        (!options.is_empty()).then(|| Spec::choices(key, label, help, options, at))
+        (!options.is_empty()).then(|| Spec::choices(key, label, help, options.iter().map(|o| capital(o)).collect(), at))
     }
 
     fn flag_spec(&self, key: &str) -> Spec {
@@ -156,7 +163,7 @@ impl AppearancePanel {
             sect("Launcher", vec![c("launcher"), c("columns"), c("spacing")]),
             sect("Dock", vec![c("dock"), f("running")]),
             sect("Top bar", ["bar_clock", "bar_battery", "bar_network", "bar_volume", "bar_apps"].iter().map(|k| f(k)).collect()),
-            sect("Experimental versions on the UI SDK", std::iter::once(f(&self.port.sdk_master().0)).chain(self.port.sdk_apps().iter().map(|r| f(&r.0))).collect()),
+            sect("New screens (experimental)", std::iter::once(f(&self.port.sdk_master().0)).chain(self.port.sdk_apps().iter().map(|r| f(&r.0))).collect()),
         ];
         self.prev = Preview { shape: self.word("iconshape"), style: self.word("iconstyle"), dock: self.word("dock"), layout: self.word("launcher"), labels: self.port.flag("labels"), running: self.port.flag("running") };
         let (skin, kept) = self.port.skin_file();
@@ -237,8 +244,8 @@ impl AppearancePanel {
             ToolSpec::new("display_dock_set", "Dock: app pin adds the next app the person may use, unpin takes the last one out, usual puts the usual apps back; the person is asked.", &set("app"), true),
             ToolSpec::new("display_skin", "Say what the person's skin file is (in use, none, refused with its lines).", empty, false),
             ToolSpec::new("display_skin_set", "Keep a skin text (the CSS-like text of a skin and a theme) as the person's skin file, or take it away with an empty text; always asks.", &set("text"), true),
-            ToolSpec::new("display_sdk_apps", "Say which apps use their UI SDK version.", empty, false),
-            ToolSpec::new("display_sdk_apps_set", "Switch an app to its UI SDK version or back (or all of them with app all); the person is asked.", r#"{"type":"object","properties":{"app":{"type":"string"},"on":{"type":"boolean"}},"required":["app","on"]}"#, true),
+            ToolSpec::new("display_sdk_apps", "Say which apps use their new screens.", empty, false),
+            ToolSpec::new("display_sdk_apps_set", "Switch an app to its new screens or back (or all of them with app all); the person is asked.", r#"{"type":"object","properties":{"app":{"type":"string"},"on":{"type":"boolean"}},"required":["app","on"]}"#, true),
         ]
     }
 }
@@ -407,7 +414,7 @@ impl SettingsPanel for AppearancePanel {
                     let k = format!("sdk_{}", app.trim_start_matches("sdk_"));
                     if !self.port.sdk_apps().iter().any(|r| r.0 == k) {
                         let names: Vec<String> = self.port.sdk_apps().iter().map(|r| r.0.trim_start_matches("sdk_").to_string()).collect();
-                        return Err(format!("There is no app {app} with a UI SDK version here. The names are: {}, or all.", names.join(", ")));
+                        return Err(format!("There is no app {app} with new screens here. The names are: {}, or all.", names.join(", ")));
                     }
                     k
                 };

@@ -757,11 +757,22 @@ fn execute_call(env: &Env, st: &mut State, call: &ToolCall) -> Result<String, St
         emit(RunEvent::Decision { id: call.id.clone(), name: call.name.clone(), approved: false, by: "policy".into() });
         return fail(why);
     }
+    // D-IDE-STRATEGY-1: Plan refuses what changes anything, Accept edits runs edits inside the workspace (the file scope still applies); the other strategies have no opinion
+    let by_strategy = match env.limits.live.as_ref().map(|l| iyakki_shared::strategy::verdict(l.get(), &call.name, &call.args, std::path::Path::new(""), def.risk == Risk::Safe)) {
+        Some(iyakki_shared::strategy::Verdict::Refuse(why)) => {
+            emit(RunEvent::Decision { id: call.id.clone(), name: call.name.clone(), approved: false, by: "plan".into() });
+            return fail(why);
+        }
+        Some(iyakki_shared::strategy::Verdict::Allow(w)) => Some(w),
+        _ => None,
+    };
     // a call that always asks (hard_ask, drives, a remote cluster) is never covered by an earlier answer, whatever tool it is
     let blocker = if def.risk == Risk::Safe { None } else { env.tools.grant_blocker(&call.name, &call.args) };
     let scope = env.tools.grant_scope(&call.name, &call.args);
     let by = if def.risk == Risk::Safe {
         Some("auto")
+    } else if by_strategy.is_some() && blocker.is_none() {
+        by_strategy
     } else if blocker.is_none() && env.limits.grants.as_ref().is_some_and(|g| g.covers(&call.name, &scope)) {
         Some("session")
     } else if blocker.is_none() && st.always.contains(&call.name) {

@@ -5,9 +5,9 @@
 //! ([`Link::put`]). The phone checks its scopes first only to spare a round trip; the computer's check is the one that counts.
 
 use crate::scope::{needed, ScopeSet};
-use crate::wire::{agents_read, hits_read, prefs_body, spaces_read, subtasks_read, talk_read, templates_read, unesc, Answer, Call, CODE_UNAVAILABLE};
+use crate::wire::{digest_read, agents_read, hits_read, prefs_body, spaces_read, subtasks_read, talk_read, templates_read, unesc, Answer, Call, CODE_UNAVAILABLE};
 use iyakki_ui_sdk::agentinbox::{AgentList, AgentsPort, InboxPrefs, StartTemplate, Subtask, TalkHit, TalkLine};
-use iyakki_ui_sdk::work::{WorkError, WorkspaceRun};
+use iyakki_ui_sdk::work::{WorkError, WorkLine, WorkspaceRun};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -38,6 +38,8 @@ pub struct Link {
     templates: Option<Vec<StartTemplate>>,
     found: Option<(String, Option<Vec<TalkHit>>)>,
     said: Vec<String>,
+    /// What the computer said last about its background work (F-MOB-14).
+    digest: Option<WorkLine>,
     /// Round trips answered, for the measurements.
     answered: u64,
 }
@@ -103,6 +105,8 @@ impl Link {
             (crate::scope::SCOPES_CALL, Err(_)) => {}
             ("agents.agents", Ok(body)) => self.agents = Some(Ok(agents_read(&body))),
             ("agents.agents", Err((_, why))) => self.agents = Some(Err(why)),
+            (crate::scope::WORK_DIGEST_CALL, Ok(body)) => self.digest = Some(digest_read(&body)),
+            (crate::scope::WORK_DIGEST_CALL, Err(_)) => {}
             ("agents.workspaces", Ok(body)) => self.spaces = Some(spaces_read(&body)),
             ("agents.talk", Ok(body)) => {
                 self.talks.retain(|(id, _)| *id != arg);
@@ -182,6 +186,15 @@ impl RemoteAgents {
 }
 
 impl AgentsPort for RemoteAgents {
+    /// The digest of the computer's background work: asked again at each read (it moves) but one at a time, answered with what was said last.
+    fn background(&mut self) -> Result<WorkLine, WorkError> {
+        let mut l = self.link.borrow_mut();
+        if !l.scopes.has(crate::scope::Scope::WorkRead) {
+            return Err(WorkError::Refused(crate::scope::Scope::WorkRead.lacking().to_string()));
+        }
+        l.read(crate::scope::WORK_DIGEST_CALL, "");
+        l.digest.clone().ok_or_else(|| WorkError::Refused(ASKING.to_string()))
+    }
     fn agents(&mut self) -> Result<AgentList, WorkError> {
         let mut l = self.link.borrow_mut();
         if !l.scopes.has(crate::scope::Scope::WorkRead) {

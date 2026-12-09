@@ -117,6 +117,7 @@ mod tests {
             task_id: None,
             row: None,
             agent: None,
+            origin: None,
             user: user.into(),
             started,
             prompt: "tidy my notes".into(),

@@ -8,6 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub const NO_APPEND: &str = "This computer's connector cannot save in pieces.";
 pub const NO_HOST_DOOR: &str = "this core has no door to the computer of a connected window";
 /// The only app that may use the door (the Files app and its chat tools).
 pub const ONLY_APP: &str = "files";
@@ -16,6 +17,11 @@ pub const MAX_DOOR_FILE: usize = crate::files::MAX_UPLOAD;
 /// The most files one copy may hold, and the most copies one person may have waiting for an answer.
 pub const MAX_COPY_FILES: usize = 1000;
 pub const MAX_PENDING_COPIES: usize = 4;
+/// F-SDK-9950e: the most bytes one `Append` piece carries (decoded), and the most one saved file may hold in all.
+pub const MAX_APPEND_PIECE: usize = 4 << 20;
+pub const MAX_APPEND_TOTAL: u64 = 64 << 30;
+/// The ending of the file a save in pieces grows until `Finish` gives it its name.
+pub const PART_END: &str = ".part";
 /// The most jobs kept in the queue listing (finished ones are dropped oldest first).
 pub const MAX_JOBS: usize = 50;
 
@@ -64,6 +70,15 @@ pub enum DoorReq {
     Cancel { job: u64 },
     /// Start a waiting (or paused) copy now, even when others run or wait.
     RunNow { job: u64 },
+    /// F-SDK-9950e: a piece of a file that is saved INTO the offered folder (append only, to `path` + `.part`). `offset` is how many bytes the part holds, `total` the size of the whole file (the card
+    /// names it). The first piece of a save asks first (a `Card`, nothing written); after the yes the pieces follow in order, at most 4 MB each.
+    Append { path: String, offset: u64, total: u64, b64: String },
+    /// The person's answer to the card of a save in pieces.
+    AppendAnswer { call: String, approve: bool },
+    /// The whole file arrived: the part gets its name (never over a file that is there: `a (2).txt`).
+    Finish { path: String },
+    /// Throw the part away (a file that did not arrive intact, or a save given up).
+    Discard { path: String },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +167,18 @@ pub trait DoorConnector: Send + Sync {
     fn exists(&self, path: &str) -> Result<bool, String>;
     fn write(&self, path: &str, bytes: &[u8], replace: bool) -> Result<(), String>;
     fn mkdir(&self, path: &str) -> Result<(), String>;
+    /// F-SDK-9950e: put `bytes` at the end of `path` (a file this save made; `offset` is its size now, created when 0). A connector that cannot says so.
+    fn append(&self, _path: &str, _offset: u64, _bytes: &[u8]) -> Result<(), String> {
+        Err(NO_APPEND.into())
+    }
+    /// F-SDK-9950e: rename `from` to `to` and NEVER replace a file that is there.
+    fn rename_new(&self, _from: &str, _to: &str) -> Result<(), String> {
+        Err(NO_APPEND.into())
+    }
+    /// F-SDK-9950e: remove one file (a part).
+    fn remove(&self, _path: &str) -> Result<(), String> {
+        Err(NO_APPEND.into())
+    }
     /// The grant was let go (the person revoked it, picked another folder or the page closed).
     fn release(&self) {}
 }
@@ -194,8 +221,31 @@ pub fn check_door_req(req: &DoorReq) -> Result<(), String> {
             }
             Ok(())
         }
+        DoorReq::Append { path, total, b64, .. } => {
+            check_save_path(path)?;
+            if *total > MAX_APPEND_TOTAL {
+                return Err(format!("a saved file is at most {} GB", MAX_APPEND_TOTAL >> 30));
+            }
+            if b64.len() > (MAX_APPEND_PIECE / 3 + 1) * 4 {
+                return Err(format!("a piece is at most {} MB", MAX_APPEND_PIECE >> 20));
+            }
+            match b64_decode(b64) {
+                Some(b) if b.len() <= MAX_APPEND_PIECE => Ok(()),
+                Some(_) => Err(format!("a piece is at most {} MB", MAX_APPEND_PIECE >> 20)),
+                None => Err("the piece is not plain base64".into()),
+            }
+        }
+        DoorReq::Finish { path } | DoorReq::Discard { path } => check_save_path(path),
         _ => Ok(()),
     }
+}
+
+/// The name of a saved file: a plain path inside the offered folder, no secret-kind name, never one that already ends in the part ending.
+pub fn check_save_path(p: &str) -> Result<(), String> {
+    if p.is_empty() || p.to_ascii_lowercase().ends_with(PART_END) {
+        return Err("name the file to save (a name that does not end in .part)".into());
+    }
+    check_door_path(p)
 }
 
 /// Standard base64 with padding (the bytes of a read as plain text).

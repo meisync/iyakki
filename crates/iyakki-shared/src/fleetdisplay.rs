@@ -187,6 +187,9 @@ pub struct MachineData {
     pub state: String,
     /// This computer shows it now.
     pub shown: bool,
+    /// Its heartbeat says tasks are running on it (the top-bar host switch says `working`, else `idle`). Old cores leave it out: false.
+    #[serde(default)]
+    pub working: bool,
 }
 
 /// A master that asks to see this computer's screen and waits for the person here to decide (the card on the host).
@@ -213,6 +216,10 @@ pub struct MachinesData {
     pub secret_focus: bool,
     /// The number of the newest picture; changes whenever a tile arrived.
     pub picture_seq: u64,
+    /// The display (counted from 1) the person named for the shown computer, when one was named (chat `machine_show` with `display`); the shell
+    /// puts the Machines pane there. `None`: nothing shown, or no display named (the shell uses the display the person is on).
+    #[serde(default)]
+    pub shown_display: Option<u32>,
 }
 
 /// What a person can do on the Machines screen. Every one but `Back` and `Lease` asks the core first.
@@ -227,6 +234,10 @@ pub enum MachineAct {
     /// The switcher or a view is open (or closed, `0`) for this many more seconds: the core pulls frames only while it is.
     Lease(u64),
 }
+
+/// The most bytes one picture of the shown computer may have: the canvas takes no image over 1 MiB (`iyakki_ui_sdk::canvas::MAX_IMAGE_BYTES`) and drops a
+/// bigger one without a word, which left the pane blank (KI-5994). The core cuts the picture to fit, whatever area the pane asks for.
+pub const MAX_PICTURE_BYTES: usize = 1024 * 1024;
 
 /// The shown computer's picture, cut down to what the screen asked for, RGBA as base 64 (a JSON list of numbers would be four times the size).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

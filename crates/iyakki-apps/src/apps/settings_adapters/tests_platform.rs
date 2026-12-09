@@ -73,6 +73,102 @@ impl PlatformApi for FakePl {
         self.calls.lock().unwrap().push(format!("backup {} local={copy_local} approved={approved}", inst.id));
         Ok(iyakki_shared::platform_types::BackupResult { remote: format!("/backups/{}.tar", inst.id), local: Some(std::path::PathBuf::from(format!("/home/amy/{}.tar", inst.id))) })
     }
+    fn plan_upgrade(&self, inst: &Installed, to: Option<&str>, backup_first: bool) -> Result<iyakki_shared::platform_types::UpgradePlan, String> {
+        self.calls.lock().unwrap().push(format!("plan_upgrade {} to={to:?} backup_first={backup_first}", inst.id));
+        let blockers = if inst.id == "registry-1" { vec!["registry-1 is already the newest version.".to_string()] } else { Vec::new() };
+        Ok(iyakki_shared::platform_types::UpgradePlan { inst: inst.clone(), from: "1.21".into(), to: "1.22".into(), images: vec![], refs: vec![], mirror: None, backup_first, warnings: vec![], blockers })
+    }
+    fn preview_upgrade(&self, u: &iyakki_shared::platform_types::UpgradePlan) -> String {
+        format!("{} goes from {} to {}.", u.inst.id, u.from, u.to)
+    }
+    fn preview_remove(&self, r: &iyakki_shared::platform_types::RemovePlan) -> String {
+        format!("Remove {} (delete data: {}).", r.inst.id, r.delete_data)
+    }
+    fn remove(&self, r: &iyakki_shared::platform_types::RemovePlan, confirm: &str, approved: bool) -> Result<Vec<String>, String> {
+        self.calls.lock().unwrap().push(format!("remove {} delete_data={} confirm={confirm} approved={approved}", r.inst.id, r.delete_data));
+        Ok(vec!["removed".into()])
+    }
+    fn list_profiles(&self) -> Vec<iyakki_shared::platform_types::ListedProfile> {
+        let p = |id: &str, name: &str, refusal: Option<&str>| iyakki_shared::platform_types::ListedProfile { id: id.into(), profile: profile(name), refusal: refusal.map(str::to_string) };
+        vec![p("lab", "Lab k3s", None), p("edge", "Edge k3s", Some("Edge k3s does not answer."))]
+    }
+    fn profile_by_id(&self, id: &str) -> Result<iyakki_shared::devcluster::ClusterProfile, String> {
+        self.list_profiles().into_iter().find(|l| l.id == id).map(|l| l.profile).ok_or_else(|| format!("There is no cluster {id}."))
+    }
+    fn common_options(&self, service: &str) -> Vec<iyakki_shared::platform_types::OptionDef> {
+        use iyakki_shared::platform_types::{OptKind, OptionDef};
+        if service == "nothing" {
+            return Vec::new();
+        }
+        vec![
+            OptionDef::new("namespace", "Namespace", "where it lives", OptKind::Text, service),
+            OptionDef::new("version", "Version", "a known version", OptKind::Choice(vec!["1.21".into(), "1.22".into()]), "1.22"),
+            OptionDef::new("storage_size", "Storage size", "size of its volume", OptKind::Size, "10Gi"),
+            OptionDef::new("mirror", "Mirror images", "through the registry", OptKind::Bool, "false"),
+            OptionDef::new("node_port", "Node port", "when exposed", OptKind::Port, ""),
+        ]
+    }
+    fn validate_options(&self, _service: &str, given: &iyakki_shared::platform_types::Options) -> Result<iyakki_shared::platform_types::Options, String> {
+        let size = given.get("storage_size");
+        if !size.is_empty() && !size.ends_with("Gi") {
+            return Err(format!("Storage size: `{size}` is not a size like 10Gi or 500Mi"));
+        }
+        Ok(given.clone())
+    }
+    fn plan(&self, service: &str, profile: &iyakki_shared::devcluster::ClusterProfile, given: &iyakki_shared::platform_types::Options) -> Result<iyakki_shared::platform_types::Plan, String> {
+        let opts: Vec<String> = given.0.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        self.calls.lock().unwrap().push(if opts.is_empty() { format!("plan {service} {}", profile.name) } else { format!("plan {service} {} {}", profile.name, opts.join(",")) });
+        Ok(a_plan(service, profile, service == "registry"))
+    }
+    fn preview(&self, p: &iyakki_shared::platform_types::Plan) -> String {
+        format!("Install {} on {}.", p.title, p.cluster.name)
+    }
+    fn apply(&self, plan: &iyakki_shared::platform_types::Plan, approved: bool, progress: &mut dyn FnMut(&str)) -> Result<iyakki_shared::platform_types::Applied, String> {
+        progress("copying images");
+        self.calls.lock().unwrap().push(format!("apply {} approved={approved}", plan.service));
+        if plan.service == "broken" {
+            return Err("The pods did not become ready.".into());
+        }
+        Ok(iyakki_shared::platform_types::Applied { done: vec!["ok".into()], urls: vec![], reveal: vec![], ready: true, how_to_use: String::new(), instance: format!("{}-ns", plan.service) })
+    }
+    fn connect_existing(&self, url: &str, token: &str, cluster: Option<&ClusterRef>, namespace: &str, approved: bool) -> Result<Installed, String> {
+        self.calls.lock().unwrap().push(format!("connect {url} token_len={} cluster={} ns={namespace} approved={approved}", token.len(), cluster.map(|c| c.name.as_str()).unwrap_or("none")));
+        if url.contains("down") {
+            return Err(format!("{url} did not answer."));
+        }
+        Ok(inst("gitea-existing-1", "gitea", true))
+    }
+    fn plan_connect(&self, inst: &Installed, ws: &iyakki_shared::platform_types::WsInfo, o: &iyakki_shared::platform_types::ConnectOpts) -> Result<iyakki_shared::platform_types::ConnectPlan, String> {
+        self.calls.lock().unwrap().push(format!("plan_connect {} {} repo={}", inst.id, ws.name, o.repo));
+        let blockers = if inst.id == "registry-1" { vec!["registry-1 is not a git service.".to_string()] } else { Vec::new() };
+        Ok(iyakki_shared::platform_types::ConnectPlan { inst: inst.clone(), ws: ws.clone(), repo: if o.repo.is_empty() { ws.name.clone() } else { o.repo.clone() }, private: o.private, transport: o.transport, branch: "main".into(), origin: None, replace_origin: false, commits: 0, base: String::new(), blockers, warnings: vec![] })
+    }
+    fn preview_connect(&self, p: &iyakki_shared::platform_types::ConnectPlan) -> String {
+        format!("The repository {} is made on {} for {}.", p.repo, p.inst.id, p.ws.name)
+    }
+    fn connect(&self, p: &iyakki_shared::platform_types::ConnectPlan, approved: bool) -> Result<iyakki_shared::platform_types::Connected, String> {
+        self.calls.lock().unwrap().push(format!("connect_workspace {} {} repo={} approved={approved}", p.inst.id, p.ws.name, p.repo));
+        Ok(iyakki_shared::platform_types::Connected { owner: "amy".into(), repo_url: format!("http://lab.local:3000/amy/{}", p.repo), remote_url: String::new(), created: true, origin_set: true })
+    }
+    fn upgrade(&self, u: &iyakki_shared::platform_types::UpgradePlan, approved: bool, _progress: &mut dyn FnMut(&str)) -> Result<Vec<String>, String> {
+        self.calls.lock().unwrap().push(format!("upgrade {} approved={approved}", u.inst.id));
+        Ok(vec!["done".into()])
+    }
+}
+
+fn profile(name: &str) -> iyakki_shared::devcluster::ClusterProfile {
+    iyakki_shared::devcluster::ClusterProfile { name: name.into(), kubeconfig: "/tmp/k.yaml".into(), context: "default".into(), server: "https://127.0.0.1:6443".into(), source: iyakki_shared::devcluster::Source::K3s, exists: true, readable: true, tested: true, reachable: true, k3s: true, local: true, version: String::new(), can_i: String::new(), problem: String::new(), fix: String::new() }
+}
+
+fn a_plan(service: &str, profile: &iyakki_shared::devcluster::ClusterProfile, needs_registry: bool) -> iyakki_shared::platform_types::Plan {
+    let v = serde_json::json!({
+        "service": service, "title": service, "version": "1", "instance": format!("{service}-ns"),
+        "cluster": ClusterRef::of(profile), "profile": profile, "namespace": "ns", "create_namespace": true, "opts": {},
+        "images": [], "image_refs": [], "mirror": null, "needs_registry": needs_registry, "manifest": "", "manifest_path": "",
+        "secrets": [], "urls": [], "exposes": [], "warnings": [], "blockers": [], "notes": [], "existing": [], "storage_class": null,
+        "network_policy": null, "how_to_use": "", "vault_prefix": "", "notes_lint": [], "target_arch": "amd64"
+    });
+    serde_json::from_value(v).expect("a plan")
 }
 
 fn inst(id: &str, service: &str, connected: bool) -> Installed {
@@ -151,6 +247,47 @@ fn a_backup_goes_to_the_core_approved_by_the_card_says_where_the_copy_is_and_onl
     assert!(api.calls.lock().unwrap().is_empty());
 }
 
+/// F-SDK-9971, Upgrade slice (red first: no `upgrade` on the port): the core's plan, shown by the card, then the core's upgrade approved by the card, backup
+/// first; a plan with a blocker, a connected service and a user are refused before the core upgrades anything.
+#[test]
+fn an_upgrade_is_planned_by_the_core_shown_then_run_approved_with_a_backup_first_and_only_for_an_administrator() {
+    let (_env, api, p) = setup("pl-upgrade", true, true);
+    assert_eq!(p.upgrade_preview("gitea-main").unwrap(), "gitea-main goes from 1.21 to 1.22.");
+    assert!(api.calls.lock().unwrap().iter().all(|c| c.starts_with("plan_upgrade")), "a preview upgrades nothing");
+    let said = p.upgrade("gitea-main").unwrap();
+    assert!(said.contains("1.21") && said.contains("1.22"), "{said}");
+    assert!(api.calls.lock().unwrap().contains(&"upgrade gitea-main approved=true".to_string()));
+    assert!(api.calls.lock().unwrap().iter().any(|c| c == "plan_upgrade gitea-main to=None backup_first=true"), "the newest version, backup first");
+    let before = api.calls.lock().unwrap().len();
+    assert!(p.upgrade("registry-1").unwrap_err().contains("already the newest"), "a blocker of the plan is said and stops it");
+    assert!(p.upgrade_preview("registry-1").unwrap_err().contains("already the newest"));
+    assert!(p.upgrade("nothing").unwrap_err().contains("No installed service is named nothing"));
+    assert!(p.upgrade("old-gitea").unwrap_err().contains("existing service"), "a connected service is not ours to upgrade");
+    assert!(!api.calls.lock().unwrap()[before..].iter().any(|c| c.starts_with("upgrade ")), "no refusal reached the core's upgrade");
+    let (_env, api, user) = setup("pl-upgrade-user", false, true);
+    assert!(user.upgrade("gitea-main").unwrap_err().contains("Only administrators"));
+    assert!(api.calls.lock().unwrap().is_empty());
+}
+
+/// F-SDK-9971, Remove slice (red first: no `remove` on the port): the core's plan is shown, the removal runs approved with the instance id as the typed
+/// confirmation the old page asked for, the data kept unless asked; a connected service, a stranger and a user are refused before the core removes anything.
+#[test]
+fn a_removal_is_shown_by_the_core_then_run_approved_with_the_id_as_confirmation_data_kept_unless_asked_and_only_for_an_administrator() {
+    let (_env, api, p) = setup("pl-remove", true, true);
+    assert_eq!(p.remove_preview("gitea-main", false).unwrap(), "Remove gitea-main (delete data: false).");
+    assert_eq!(p.remove_preview("gitea-main", true).unwrap(), "Remove gitea-main (delete data: true).");
+    assert!(api.calls.lock().unwrap().is_empty(), "a preview removes nothing");
+    assert!(p.remove("gitea-main", false).unwrap().contains("data is kept"));
+    assert!(p.remove("registry-1", true).unwrap().contains("data was deleted"));
+    assert_eq!(api.calls.lock().unwrap().clone(), vec!["remove gitea-main delete_data=false confirm=gitea-main approved=true".to_string(), "remove registry-1 delete_data=true confirm=registry-1 approved=true".to_string()]);
+    assert!(p.remove("nothing", false).unwrap_err().contains("No installed service is named nothing"));
+    assert!(p.remove("old-gitea", false).unwrap_err().contains("existing service"), "a connected service is only forgotten elsewhere, not removed here");
+    assert_eq!(api.calls.lock().unwrap().len(), 2, "neither refusal reached the core");
+    let (_env, api, user) = setup("pl-remove-user", false, true);
+    assert!(user.remove("gitea-main", false).unwrap_err().contains("Only administrators"));
+    assert!(api.calls.lock().unwrap().is_empty());
+}
+
 // ---- KI-4026: what the cluster has, not only what IYAKKI recorded -----------------------------------------------------------------------
 
 #[test]
@@ -192,5 +329,139 @@ fn start_and_stop_of_a_found_service_are_refused_in_words_and_never_reach_the_co
     wait_until(Duration::from_secs(20), || p.services().is_ok_and(|s| s[0].instances.iter().any(|i| i.state.starts_with("found"))));
     let e = p.set_running("gitea in iyakki-gitea", false).unwrap_err();
     assert!(e.contains("not managed by IYAKKI") && e.contains("cannot start or stop"), "{e}");
+    assert!(api.calls.lock().unwrap().is_empty());
+}
+
+// ---- F-SDK-9971, third slice (tests first): deploy and Connect to an existing service through the core ----------------------------------------------
+
+fn finished(p: &RealPlatform) -> Result<iyakki_app_settings_cluster::ports::PlatformFinished, String> {
+    let mut got = None;
+    wait_until(Duration::from_secs(5), || {
+        got = p.take_finished();
+        got.is_some()
+    });
+    got.expect("the worker ended")
+}
+
+#[test]
+fn the_clusters_come_from_the_core_with_the_reason_one_cannot_be_used() {
+    let (_env, _api, p) = setup("pl-clusters", true, true);
+    let c = p.clusters().unwrap();
+    assert_eq!(c.iter().map(|c| (c.id.as_str(), c.name.as_str(), c.refusal.is_some())).collect::<Vec<_>>(), vec![("lab", "Lab k3s", false), ("edge", "Edge k3s", true)]);
+    assert!(c[1].refusal.as_deref().unwrap().contains("does not answer"));
+}
+
+#[test]
+fn a_deploy_is_planned_by_the_core_shown_then_applied_approved_on_a_worker_and_its_end_is_read_once_and_only_for_an_administrator() {
+    let (_env, api, p) = setup("pl-deploy", true, true);
+    assert_eq!(p.deploy_preview("gitea", "lab").unwrap(), "Install gitea on Lab k3s.");
+    assert!(api.calls.lock().unwrap().iter().all(|c| c.starts_with("plan ")), "a preview applies nothing");
+    assert!(p.deploy_preview("gitea", "edge").unwrap_err().contains("does not answer"), "a refused cluster is refused");
+    assert!(p.deploy_preview("gitea", "nowhere").unwrap_err().contains("no cluster"));
+    assert!(p.deploy_preview("registry", "lab").unwrap_err().contains("registry"), "a cluster that needs its registry first says so and applies nothing");
+    let said = p.deploy("gitea", "lab").unwrap();
+    assert!(said.contains("Deploying gitea on Lab k3s"), "{said}");
+    let done = finished(&p).unwrap();
+    assert_eq!((done.action.as_str(), done.detail.as_str()), ("platform.deploy", "gitea on Lab k3s"));
+    assert!(api.calls.lock().unwrap().contains(&"apply gitea approved=true".to_string()));
+    assert!(p.take_finished().is_none(), "an end is read once");
+    p.deploy("broken", "lab").unwrap();
+    assert!(finished(&p).unwrap_err().contains("did not become ready"), "a failure is an Err with the core's words");
+    let (_env, api, user) = setup("pl-deploy-user", false, true);
+    assert!(user.deploy_preview("gitea", "lab").unwrap_err().contains("Only administrators"));
+    assert!(user.deploy("gitea", "lab").unwrap_err().contains("Only administrators"));
+    assert!(user.connect_existing("https://g.example.org", "0123456789abcdef0123456789", None, "").unwrap_err().contains("Only administrators"));
+    assert!(api.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn connecting_an_existing_service_goes_to_the_core_approved_with_the_cluster_and_the_end_never_carries_the_token() {
+    let (_env, api, p) = setup("pl-connect", true, true);
+    let token = "0123456789abcdef0123456789abcdef";
+    p.connect_existing("https://git.example.org", token, Some("lab"), "gitea").unwrap();
+    let done = finished(&p).unwrap();
+    assert_eq!((done.action.as_str(), done.detail.as_str()), ("platform.connect", "https://git.example.org"));
+    assert!(!done.words.contains(token) && !done.detail.contains(token));
+    assert!(api.calls.lock().unwrap().contains(&format!("connect https://git.example.org token_len={} cluster=Lab k3s ns=gitea approved=true", token.len())));
+    p.connect_existing("https://git.example.org", token, None, "").unwrap();
+    assert!(finished(&p).is_ok());
+    assert!(api.calls.lock().unwrap().iter().any(|c| c.contains("cluster=none")), "a service outside any cluster has none");
+    p.connect_existing("https://down.example.org", token, None, "").unwrap();
+    let e = finished(&p).unwrap_err();
+    assert!(e.contains("did not answer") && !e.contains(token), "{e}");
+    assert!(p.connect_existing("https://git.example.org", token, Some("nowhere"), "").unwrap_err().contains("no cluster"));
+    assert!(p.connect_existing("https://git.example.org", " ", None, "").unwrap_err().contains("token"));
+}
+
+// ---- F-SDK-9971a, first slice (tests first): the options of the core's schema, the progress lines -------------------------------------------------
+
+#[test]
+fn the_options_are_made_from_the_cores_schema_and_only_for_an_administrator() {
+    use iyakki_app_settings_cluster::ports::PlatformOptionKind as K;
+    let (_env, _api, p) = setup("pl-opts", true, true);
+    let o = p.deploy_options("gitea").unwrap();
+    assert_eq!(o.iter().map(|x| x.key.as_str()).collect::<Vec<_>>(), ["namespace", "version", "storage_size", "mirror", "node_port"]);
+    assert_eq!(o[1].kind, K::Choice(vec!["1.21".into(), "1.22".into()]));
+    assert_eq!((o[0].kind.clone(), o[2].kind.clone(), o[3].kind.clone(), o[4].kind.clone()), (K::Text, K::Size, K::Bool, K::Port));
+    assert_eq!((o[2].label.as_str(), o[2].default.as_str()), ("Storage size", "10Gi"));
+    assert!(p.deploy_options("nothing").unwrap_err().contains("no options"), "a service with no schema says so");
+    let (_env, _api, user) = setup("pl-opts-user", false, true);
+    assert!(user.deploy_options("gitea").unwrap_err().contains("Only administrators"));
+}
+
+#[test]
+fn options_the_core_refuses_are_the_refusal_in_words_and_the_ones_given_reach_the_plan_and_the_apply() {
+    let (_env, api, p) = setup("pl-opts-run", true, true);
+    let opt = |k: &str, v: &str| vec![(k.to_string(), v.to_string())];
+    let e = p.deploy_preview_with("gitea", "lab", &opt("storage_size", "lots")).unwrap_err();
+    assert!(e.contains("Storage size") && e.contains("lots"), "{e}");
+    assert!(p.deploy_with("gitea", "lab", &opt("storage_size", "lots")).is_err());
+    assert!(api.calls.lock().unwrap().iter().all(|c| !c.starts_with("apply")), "a refused option applies nothing");
+    assert_eq!(p.deploy_preview_with("gitea", "lab", &opt("storage_size", "20Gi")).unwrap(), "Install gitea on Lab k3s.");
+    p.deploy_with("gitea", "lab", &opt("storage_size", "20Gi")).unwrap();
+    assert!(finished(&p).is_ok());
+    let calls = api.calls.lock().unwrap().clone();
+    assert!(calls.contains(&"plan gitea Lab k3s storage_size=20Gi".to_string()), "{calls:?}");
+    assert!(calls.contains(&"apply gitea approved=true".to_string()));
+    let (_env, _api, user) = setup("pl-opts-run-user", false, true);
+    assert!(user.deploy_with("gitea", "lab", &opt("storage_size", "20Gi")).unwrap_err().contains("Only administrators"));
+}
+
+#[test]
+fn the_progress_lines_of_the_core_are_read_once_each() {
+    let (_env, _api, p) = setup("pl-progress", true, true);
+    assert!(p.take_progress().is_empty());
+    p.deploy("gitea", "lab").unwrap();
+    assert!(finished(&p).is_ok());
+    assert_eq!(p.take_progress(), vec!["copying images".to_string()]);
+    assert!(p.take_progress().is_empty(), "each line once");
+}
+
+fn with_workspace(api: &FakePl, name: &str, tag: &str) {
+    let root = temp_dir(&format!("{tag}-ws-{name}"));
+    iyakki_shared::workspace::Registry::load(&api.dir, "amy").add(name, &root).unwrap();
+}
+
+/// F-SDK-9971a, Connect a workspace over the core (red first: the port offered no workspaces): the names come from the person's registry, the core plans and
+/// previews, the connect runs approved by the card, a connected service, a blocker, a stranger and a user are refused before the core connects anything.
+#[test]
+fn a_workspace_is_connected_as_the_core_plans_it_shown_then_run_approved_and_only_for_an_administrator() {
+    let (_env, api, p) = setup("pl-connect-ws", true, true);
+    assert!(p.workspace_names().unwrap().is_empty());
+    with_workspace(&api, "notes", "pl-connect-ws");
+    assert_eq!(p.workspace_names().unwrap(), vec!["notes".to_string()]);
+    assert_eq!(p.connect_workspace_preview("gitea-main", "notes", "").unwrap(), "The repository notes is made on gitea-main for notes.");
+    assert!(api.calls.lock().unwrap().iter().all(|c| c.starts_with("plan_connect")), "a preview connects nothing");
+    let said = p.connect_workspace("gitea-main", "notes", "docs").unwrap();
+    assert!(said.contains("notes") && said.contains("gitea-main") && said.contains("http://lab.local:3000/amy/docs"), "{said}");
+    assert!(api.calls.lock().unwrap().contains(&"connect_workspace gitea-main notes repo=docs approved=true".to_string()));
+    let before = api.calls.lock().unwrap().len();
+    assert!(p.connect_workspace("registry-1", "notes", "").unwrap_err().contains("not a git service"), "a blocker of the plan is said and stops it");
+    assert!(p.connect_workspace("nothing", "notes", "").unwrap_err().contains("No installed service is named nothing"));
+    assert!(p.connect_workspace("gitea-main", "missing", "").unwrap_err().contains("no workspace named missing"));
+    assert!(p.connect_workspace("old-gitea", "notes", "").unwrap_err().contains("existing service"), "a connected service has no repository of ours");
+    assert!(!api.calls.lock().unwrap()[before..].iter().any(|c| c.starts_with("connect_workspace")), "no refusal reached the core's connect");
+    let (_env, api, user) = setup("pl-connect-ws-user", false, true);
+    assert!(user.connect_workspace("gitea-main", "notes", "").unwrap_err().contains("Only administrators"));
     assert!(api.calls.lock().unwrap().is_empty());
 }

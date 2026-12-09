@@ -797,8 +797,8 @@ fn remote_access_keeps_web_access_client_links_machines_and_sftp_in_the_old_file
     assert!(r.revoke("d9").unwrap_err().contains("no device"));
     // the device's permissions, then the three Mobile view switches (F-MOB-53), all off for a device nobody gave anything
     let perms = r.permissions("d9");
-    assert_eq!(perms.len(), iyakki_shared::clientmedia::DEVICE_PERMISSIONS.len() + 3);
-    assert_eq!(perms.iter().rev().take(3).rev().map(|p| (p.name.as_str(), p.on)).collect::<Vec<_>>(), [("mobile.view", false), ("mobile.control", false), ("mobile.approve", false)]);
+    assert_eq!(perms.len(), iyakki_shared::clientmedia::DEVICE_PERMISSIONS.len() + 4);
+    assert_eq!(perms.iter().rev().take(4).rev().map(|p| (p.name.as_str(), p.on)).collect::<Vec<_>>(), [("mobile.view", false), ("mobile.control", false), ("mobile.approve", false), ("mobile.watch", false)]);
     assert!(r.set_permission("d9", iyakki_shared::clientmedia::DEVICE_PERMISSIONS.len(), true).unwrap_err().contains("no device"));
     // sftp: the made-up server serves nothing, the cards still read
     let s = r.sftp();
@@ -1040,6 +1040,8 @@ fn the_fleet_view_is_the_managers_and_each_act_goes_through_it_for_an_administra
         outbox: vec![],
         tls: true,
         relay: String::new(),
+        quiet: String::new(),
+        work: Default::default(),
     });
     let f = cluster::ports(&env).1;
     let v = f.view().unwrap();
@@ -1052,6 +1054,25 @@ fn the_fleet_view_is_the_managers_and_each_act_goes_through_it_for_an_administra
     let p = cluster::ports(&penv).1;
     assert_eq!(p.act(FleetAct::Leave("f1".into())).unwrap_err(), "Only administrators change this.");
     assert!(pnet.fleet_acts.lock().unwrap().is_empty(), "nothing reached the manager");
+}
+
+/// KI-5973: the Fleet page's "Share this screen" switch is the core's own call (the one of the chat tool machine_host), so a refusal of the core
+/// changes nothing, and only an administrator reaches it.
+#[test]
+fn the_share_this_screen_switch_is_the_cores_machine_host_call_and_only_for_an_administrator() {
+    let mut cx = cx_with_admin_store("sb2-share");
+    let os = Arc::new(iyakki_core_fake::FakeOs::new());
+    cx.os = os.clone();
+    let mut env = cx.settings_env();
+    env.admin = true;
+    let f = cluster::ports(&env).1;
+    os.fleet_fake().refuse(true);
+    let e = f.share_screen(true).unwrap_err();
+    assert!(e.contains("refused"), "{e}");
+    os.fleet_fake().refuse(false);
+    env.admin = false;
+    let p = cluster::ports(&env).1;
+    assert_eq!(p.share_screen(true).unwrap_err(), "Only administrators change this.");
 }
 
 // ---- secrets everywhere ------------------------------------------------------------------------------------------------------------------
@@ -1222,6 +1243,22 @@ fn the_mobile_view_switch_gives_read_and_answer_and_control_and_approve_need_a_s
     assert!(mobile_change(&all, 3, true, true, "Phone").is_err());
 }
 
+// F-MOB-124: the Watching switch of a device tile: shown on only while the Mobile view is on and nobody muted it; touching it never gives a scope.
+#[test]
+fn the_watching_switch_is_on_only_with_the_mobile_view_on_and_no_mute_and_off_is_always_allowed() {
+    use super::netservices::{notify_change, notify_switch};
+    let s = |v: &[&str]| v.iter().map(|w| w.to_string()).collect::<Vec<String>>();
+    let read = s(&["work.read", "work.answer"]);
+    assert!(notify_switch(&read, false).on && !notify_switch(&read, true).on && !notify_switch(&[], false).on);
+    assert_eq!(notify_switch(&read, false).name, "mobile.watch");
+    assert!(notify_switch(&read, false).what.contains("title only") && notify_switch(&read, false).what.contains("veto"));
+    assert_eq!(notify_change(&read, false, "Phone").unwrap().0, true, "off mutes");
+    assert!(notify_change(&read, false, "Phone").unwrap().1.contains("Watching is off for Phone"));
+    assert_eq!(notify_change(&read, true, "Phone").unwrap().0, false, "on un-mutes");
+    assert!(notify_change(&[], true, "Phone").unwrap_err().contains("Switch the Mobile view on first"));
+    assert_eq!(notify_change(&[], false, "Phone").unwrap().0, true, "off is allowed even when the view is off");
+}
+
 // D-CONN-1 (lane mkeep, 2026-12-06, test first): the device tile says until when a device is kept signed in; Sign out ends it, on the core's real files.
 #[test]
 fn a_device_kept_signed_in_shows_until_when_and_signing_it_out_ends_the_ticket_and_its_session_and_keeps_the_device() {
@@ -1267,4 +1304,31 @@ fn the_days_a_kept_sign_in_lasts_are_read_and_changed_in_the_core_files_by_an_ad
     let p = netservices::RealRemote::new(&penv);
     assert_eq!(p.set_keep_days(30).unwrap_err(), "Only administrators change this.");
     assert_eq!(p.keep_days(), Some(14));
+}
+
+/// KI-3970 (test first 2026-12-07): the panel builds the sentences "Removed <route>." and "A self-signed trial certificate "<name>" ...", so the port must return the route (host and
+/// path) and the certificate NAME, not the whole sentence. The real adapter returned the sentence and the page said it twice (`Removed Removed scn.local/..`).
+#[test]
+fn the_domains_port_returns_the_route_and_the_certificate_name_for_the_panel_to_wrap() {
+    use iyakki_agent_api::DomainsMgr;
+    use iyakki_shared::cloudroute::{Access, Route, Scheme as RScheme, Target};
+    struct One;
+    fn route() -> Route {
+        Route { host: "scn.local".into(), path_prefix: "/".into(), target: Target::Local { port: 9500 }, scheme: RScheme::Http, listen: None, websocket: true, redirect_http: false, cert: None, access: Access::Members, client_ca: None }
+    }
+    impl DomainsMgr for One {
+        fn routes(&self) -> Vec<Route> {
+            vec![route()]
+        }
+        fn remove_route(&self, _h: &str, _p: &str) -> Result<Route, String> {
+            Ok(route())
+        }
+        fn make_trial_cert(&self, _h: &str) -> Result<String, String> {
+            Ok("scn-local".into())
+        }
+    }
+    let (env, _net) = net_world("sb2-dom-names", true);
+    let d = netservices::RealDomains::with_manager(&env, Arc::new(One));
+    assert_eq!(d.remove_route("scn.local", "/").unwrap(), "scn.local/", "the route only: the panel says `Removed ...`");
+    assert_eq!(d.trial_cert("scn.local", "/").unwrap(), "scn-local", "the certificate name only: the panel says `A self-signed trial certificate ...`");
 }

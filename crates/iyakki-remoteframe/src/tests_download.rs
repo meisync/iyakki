@@ -211,3 +211,32 @@ fn a_page_after_the_file_clears_the_waiting_card() {
     f.go(&o.view, &toks[1]).unwrap();
     assert_eq!(f.download_card("ann", &o.id).unwrap_err().code, "frame_bad_token", "the card belongs to the link that was followed");
 }
+
+#[test]
+fn a_content_disposition_name_is_read_and_made_safe() {
+    let h = |v: &str| v.to_string();
+    assert_eq!(download::disposition_name(&h("attachment; filename=\"invoice 7.pdf\"")).as_deref(), Some("invoice 7.pdf"));
+    assert_eq!(download::disposition_name(&h("attachment; filename=plain.zip; size=3")).as_deref(), Some("plain.zip"));
+    assert_eq!(download::disposition_name(&h("attachment; filename=\"old.txt\"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf")).as_deref(), Some("résumé.pdf"), "the extended name wins");
+    assert_eq!(download::disposition_name(&h("attachment; filename=\"../../etc/x.sh\"")).as_deref(), Some("x.sh"), "a path inside the name does not survive");
+    assert_eq!(download::disposition_name(&h("attachment; filename=\"..\"")), None, "nothing usable means the address name stays");
+    assert_eq!(download::disposition_name(&h("inline")), None);
+    assert_eq!(download::disposition_name(""), None);
+    assert_eq!(download::disposition_name("ATTACHMENT; FILENAME=lower.bin").as_deref(), Some("lower.bin"), "the parameter name is case free");
+}
+
+#[test]
+fn a_yes_saves_under_the_name_the_server_gave_and_the_saved_answer_says_it() {
+    let (f, web, env) = rig();
+    web.pages.lock().unwrap().insert(
+        "files.example/get".into(),
+        Response { status: 200, content_type: "application/pdf".into(), body: PDF.to_vec(), headers: vec![("Content-Disposition".into(), "attachment; filename=\"Q3 report.pdf\"".into())], ..Response::default() },
+    );
+    let (o, t) = page_with_link(&f, &web, "https://files.example/get");
+    f.go(&o.view, &t).unwrap_err();
+    let card = f.download_card("ann", &o.id).unwrap();
+    assert_eq!(card.file_name, "Q3 report.pdf", "the card already shows the name the server gave");
+    let saved = f.download("ann", &o.id, &card.card, true).unwrap();
+    assert_eq!(saved.file_name, "Q3 report.pdf");
+    assert_eq!(env.saved.lock().unwrap()[0].1, "Q3 report.pdf");
+}

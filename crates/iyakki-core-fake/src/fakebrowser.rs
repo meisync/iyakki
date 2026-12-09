@@ -393,6 +393,13 @@ impl BrowserSessions for FakeBrowser {
         Ok(if s.generation == since { None } else { Some(Frame { generation: s.generation, list: draw(s) }) })
     }
 
+    fn waiting_prompts(&self, user: &str) -> Vec<iyakki_core_api::browsersession::WaitingPrompt> {
+        let g = self.lock();
+        let mut out: Vec<_> = g.sessions.iter().filter(|(_, s)| s.user == user).flat_map(|(id, s)| s.prompts.iter().map(move |p| iyakki_core_api::browsersession::WaitingPrompt { app: s.app.clone(), session: SessionId(*id), prompt: p.clone() })).collect();
+        out.sort_by_key(|w| (w.session.0, w.prompt.id));
+        out
+    }
+
     fn prompts(&self, user: &str, app: &str, id: SessionId) -> Vec<Prompt> {
         self.lock().sessions.get(&id.0).filter(|s| s.user == user && s.app == app).map(|s| s.prompts.clone()).unwrap_or_default()
     }

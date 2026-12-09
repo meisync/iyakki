@@ -36,6 +36,8 @@ pub(crate) struct PendingDownload {
     pub file_name: String,
     pub content_type: String,
     pub bytes: usize,
+    /// A form the person sent was answered with this file: the content type and body to send again (a plain GET would not get the file). Never in a card or an audit line.
+    pub resend: Option<(String, Vec<u8>)>,
 }
 
 impl PendingDownload {
@@ -64,7 +66,41 @@ fn percent_decode(s: &str) -> String {
 /// refuses, without leading dots (no hidden file, no `..`), at most 100 characters (the ending kept). Empty becomes `download`.
 pub fn safe_name(url: &Url) -> String {
     let last = url.path.rsplit('/').next().unwrap_or("");
-    let decoded = percent_decode(last);
+    clean_name(&percent_decode(last))
+}
+
+/// The name a server gives in `Content-Disposition` (`filename*=UTF-8''...` wins over `filename=`), made safe the same way: only the last path part,
+/// no control or refused character, no leading dots, at most 100 characters. `None` when nothing usable is left (the address name then stays).
+pub fn disposition_name(value: &str) -> Option<String> {
+    let mut plain = None;
+    let mut extended = None;
+    for part in value.split(';').skip(1) {
+        let Some((k, v)) = part.split_once('=') else { continue };
+        let v = v.trim();
+        match k.trim().to_ascii_lowercase().as_str() {
+            "filename" => plain = Some(v.trim_matches('"').to_string()),
+            "filename*" => {
+                // RFC 5987: charset'language'percent-encoded; only UTF-8 is read
+                let mut it = v.splitn(3, '\'');
+                if let (Some(cs), Some(_), Some(enc)) = (it.next(), it.next(), it.next()) {
+                    if cs.eq_ignore_ascii_case("utf-8") {
+                        extended = Some(percent_decode(enc));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let raw = extended.or(plain)?;
+    let last = raw.rsplit(['/', '\\']).next().unwrap_or("");
+    let n = clean_name(last);
+    if n == "download" && !last.trim().eq_ignore_ascii_case("download") {
+        return None;
+    }
+    Some(n)
+}
+
+fn clean_name(decoded: &str) -> String {
     let cleaned: String = decoded.chars().filter(|c| !c.is_control() && !"/\\:*?\"<>|".contains(*c) && *c != '\u{202e}').collect();
     let cleaned = cleaned.trim().trim_start_matches('.').trim().to_string();
     if cleaned.is_empty() {

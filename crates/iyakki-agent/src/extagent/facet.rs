@@ -113,24 +113,52 @@ impl ExtAgentFacet for RealExtAgents {
     }
 
     fn start(&self, s: ExtRunSpec) -> RunHandle {
-        let Some(agent) = self.svc.agents_cfg().agent(&s.agent) else {
+        let failed = |error: String| {
             let (tx, rx) = std::sync::mpsc::channel();
             let (dtx, _drx) = std::sync::mpsc::channel();
-            let _ = tx.send(RunEvent::Failed { error: "That agent is no longer configured. Pick a model again (Ctrl+P).".into() });
-            return RunHandle::from_parts(rx, dtx);
+            let _ = tx.send(RunEvent::Failed { error });
+            RunHandle::from_parts(rx, dtx)
+        };
+        // F-SDK-9955a: `claude-code@work` is the account `work` of Claude Code: its own home, its own login entry in the person's vault. The default account keeps today's id and path.
+        let (kind, account) = match iyakki_extagentx::agentaccounts::parse_id(&s.agent) {
+            Some((k, l)) if l != iyakki_extagentx::agentaccounts::DEFAULT => (k, Some(l)),
+            _ => (s.agent.clone(), None),
+        };
+        let mut cfg = self.svc.agents_cfg();
+        let mut account_home = None;
+        if let Some(label) = &account {
+            let user = self.svc.agent_user_now();
+            if user.is_empty() {
+                return failed("Sign in first: an account belongs to a person.".into());
+            }
+            let book = iyakki_extagentx::agentaccounts::Accounts::new(Arc::new(super::vaultcred::SvcVault { svc: self.svc.clone(), user: user.clone() }));
+            match book.list(&kind) {
+                Ok(list) if list.iter().any(|a| a.label == *label) => {}
+                Ok(_) => return failed(format!("There is no account {label} of {kind}. Add it in Settings, Agents.")),
+                Err(e) => return failed(e),
+            }
+            let home = iyakki_extagentx::agentaccounts::account_home(&super::login::login_home(&user, self.svc.dir()), &kind, label);
+            if std::fs::create_dir_all(&home).is_err() {
+                return failed("The folder of this account could not be made.".into());
+            }
+            cfg.env = vec![("HOME".into(), home.display().to_string()), ("CLAUDE_CONFIG_DIR".into(), home.join(".claude").display().to_string())];
+            (s.audit)("extagent.account", &format!("{kind} runs as the account {label}"));
+            account_home = Some((home, label.clone()));
+        }
+        let Some(agent) = cfg.agent(&kind) else {
+            return failed("That agent is no longer configured. Pick a model again (Ctrl+P).".into());
         };
         let workspace = s.workspace.clone();
         // KI-3938: Claude Code's login lives in the person's vault: the run gets a private config folder with it, or is not started at all (a locked
         // vault is said in words; the program is never started with a half login). A run on an API key needs no login of the person's.
-        let claude_folder = if s.agent == super::CLAUDE_CODE && s.key.is_none() && agent.cfg_key_ref().is_empty() {
-            match super::vaultcred::claude_run_folder(&self.svc, &self.svc.agent_user_now()) {
+        let claude_folder = if kind == super::CLAUDE_CODE && s.key.is_none() && agent.cfg_key_ref().is_empty() {
+            let folder = match &account_home {
+                Some((home, label)) => super::vaultcred::claude_account_run_folder(&self.svc, &self.svc.agent_user_now(), home, &iyakki_extagentx::agentaccounts::vault_entry(&kind, label).unwrap_or_default()),
+                None => super::vaultcred::claude_run_folder(&self.svc, &self.svc.agent_user_now()),
+            };
+            match folder {
                 Ok(f) => f,
-                Err(e) => {
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    let (dtx, _drx) = std::sync::mpsc::channel();
-                    let _ = tx.send(RunEvent::Failed { error: e });
-                    return RunHandle::from_parts(rx, dtx);
-                }
+                Err(e) => return failed(e),
             }
         } else {
             None
@@ -153,7 +181,14 @@ impl ExtAgentFacet for RealExtAgents {
             no_tools: s.no_tools,
             // the workspace's Hands-off settings, only on a trusted dev computer (F-IDE-39); anything else leaves Hands-off acting as Auto
             claude_folder,
-            hands_off: crate::devmode::handsoff::scope_for_run(&crate::devmode::DevMode::open(self.svc.dir()), &workspace),
+            hands_off: crate::devmode::handsoff::scope_for_run(&crate::devmode::DevMode::open(self.svc.dir()), &workspace).map(|mut sc| {
+                // D-IDE-STRATEGY-1: the teardown box unticked in the Strategy picker answers no namespace card (a workspace set up before it keeps its namespace)
+                if iyakki_shared::strategy_store::StrategyStore::open(crate::devmode::DevMode::open(self.svc.dir()).dir()).teardown(&workspace) == Some(false) {
+                    sc.namespace.clear();
+                }
+                sc
+            }),
+            boxes: crate::devmode::toolboxmap::boxes_for_run(&crate::devmode::DevMode::open(self.svc.dir()), &workspace),
         })
     }
 }

@@ -3,6 +3,7 @@ grad 0 0 1280 720 16181fff 0b0c11ff
 rect 0 0 1280 720 0b0c0faa
 hit 0 0 1280 720 600 button Behind%20the%20dialog
 rrect 360 17.650024 560 684.69995 10 0c0e13ff
+outline 360 17.650024 560 684.69995 10 1 3a3f4eff
 text 372 29.650024 20 eaedf4ff bold New%20connection
 clip 372 62.650024 536 594.69995
 text 372 62.650024 13 acb2c2ff regular The%20password%20or%20key%20stays%20in%20your%20vault%2C%20never%20in%20a%20settings%20file.%20Leave

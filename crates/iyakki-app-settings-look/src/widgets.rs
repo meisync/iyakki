@@ -29,6 +29,10 @@ enum Modal {
     Key(ModalForm),
     Consent(ModalForm),
     Symbols(ModalForm),
+    Add(ModalForm),
+    Time(ModalForm),
+    QuietFrom(ModalForm),
+    QuietTo(ModalForm),
 }
 
 pub struct WidgetsPanel {
@@ -52,8 +56,19 @@ impl WidgetsPanel {
 
     fn sync(&mut self) {
         let s = self.port.state();
-        self.kit.set(vec![Section::new("Widget board", vec![Spec::switch("widgets", "Show the widget board on the home screen", "Clock, calendar and today. Nothing leaves this computer.", s.widgets)])]);
-        self.kit.set_buttons(Vec::new());
+        self.kit.set(vec![
+            Section::new("Widget board", vec![Spec::switch("widgets", "Show the widget board on the home screen", "Clock, calendar and today. Nothing leaves this computer.", s.widgets)]),
+            Section::new("Stock news", vec![Spec::switch("news", "Show stock news on the home screen", "Up to 3 headlines per symbol from Finnhub. Needs the stock bar.", s.news)]),
+            Section::new("Morning brief", vec![
+                Spec::switch("brief", "Make a morning brief", &format!("Once a day from {}, left in your inbox. Needs the stock bar. Not advice.", s.brief_at), s.brief),
+                Spec::switch("aloud", "Read the brief aloud", "Said through your reading voice when the brief is made.", s.brief_aloud),
+                Spec::switch("mood", "One line on the mood of the headlines", "Your chat model writes it from the headlines, which go to it. Labelled as its summary, never advice.", s.brief_mood),
+                Spec::switch("quiet", "Quiet hours", &format!("The brief is still made and shown, but not read aloud from {} to {}.", s.quiet_from, s.quiet_to), s.quiet_on),
+                Spec::action("quiet_from", "Quiet from", &format!("Now {}.", s.quiet_from)),
+                Spec::action("quiet_to", "Quiet to", &format!("Now {}.", s.quiet_to)),
+            ]),
+        ]);
+        self.kit.set_buttons(vec![Btn::new("add", "Add symbol", false), Btn::new("brief_now", "Brief now", false), Btn::new("brief_time", "Brief time", false)]);
         self.kit.lead = Vec::new();
     }
 
@@ -75,24 +90,28 @@ impl WidgetsPanel {
             KeyState::Locked => "your vault is locked: unlock it to add or use the key".to_string(),
         }));
         details.push(format!("Watch list ({} of {MAX_WATCH}): {}.", s.symbols.len(), s.symbols.join(", ")));
+        details.push(format!("Stock news: {}. Morning brief: {} at {}.", if s.news { "on" } else { "off" }, if s.brief { "on" } else { "off" }, s.brief_at));
         let main = if s.consent.is_none() { "Consent card" } else if s.key == KeyState::Missing { "Finnhub key" } else { "Watch list" };
-        ItemCard { name: "Stock bar".into(), badges: vec!["Finnhub".into()], state, tone, menu: self.stock_menu().into_iter().map(|(l, id, d)| (l.to_string(), id, d)).collect(), details, main: Some(main.into()), switch: Some(s.stock_bar) }
+        ItemCard { name: "Stock bar".into(), badges: vec!["Finnhub".into()], state, tone, menu: self.stock_menu(), details, main: Some(main.into()), switch: Some(s.stock_bar) }
     }
 
-    fn stock_menu(&self) -> Vec<(&'static str, &'static str, bool)> {
+    fn stock_menu(&self) -> Vec<(String, &'static str, bool)> {
         let s = self.port.state();
         let main = self.main_id();
-        let mut m = Vec::new();
+        let mut m: Vec<(String, &'static str, bool)> = Vec::new();
         if s.consent.is_some() {
-            m.push(("Take my yes back", "consent", false));
+            m.push(("Take my yes back".into(), "consent", false));
         }
         if s.key == KeyState::Stored {
-            m.push(("Remove my key", "forget", true));
+            m.push(("Remove my key".into(), "forget", true));
         } else if main != "key" {
-            m.push(("Finnhub key", "key", false));
+            m.push(("Finnhub key".into(), "key", false));
         }
         if main != "symbols" {
-            m.push(("Watch list", "symbols", false));
+            m.push(("Watch list".into(), "symbols", false));
+        }
+        for sym in &s.symbols {
+            m.push((format!("Remove {sym}"), "remove", false));
         }
         m
     }
@@ -118,6 +137,17 @@ impl WidgetsPanel {
         }
     }
 
+    /// Quiet hours are audited with the same action and words the chat tool writes.
+    fn changed_quiet(&mut self, r: Result<String, String>) {
+        match r {
+            Ok(m) => {
+                self.port.audit("settings.brief_quiet_hours", &m);
+                self.kit.say(m, true);
+            }
+            Err(e) => self.kit.say(e, false),
+        }
+    }
+
     fn change(&mut self, key: &str, v: i64) {
         match key {
             "widgets" => {
@@ -127,6 +157,26 @@ impl WidgetsPanel {
             "stock" => {
                 let r = self.port.set_stock_bar(v != 0);
                 self.changed(if v != 0 { "stock bar on" } else { "stock bar off" }, r);
+            }
+            "brief" => {
+                let r = self.port.set_brief(v != 0);
+                self.changed(if v != 0 { "morning brief on" } else { "morning brief off" }, r);
+            }
+            "aloud" => {
+                let r = self.port.set_brief_aloud(v != 0);
+                self.changed(if v != 0 { "brief aloud on" } else { "brief aloud off" }, r);
+            }
+            "mood" => {
+                let r = self.port.set_brief_mood(v != 0);
+                self.changed(if v != 0 { "mood line on" } else { "mood line off" }, r);
+            }
+            "quiet" => {
+                let r = self.port.set_quiet_on(v != 0);
+                self.changed_quiet(r);
+            }
+            "news" => {
+                let r = self.port.set_news(v != 0);
+                self.changed(if v != 0 { "stock news on" } else { "stock news off" }, r);
             }
             _ => {}
         }
@@ -155,6 +205,22 @@ impl WidgetsPanel {
                 let r = self.port.forget_key();
                 self.changed("key removed", r);
             }
+            "brief_now" => {
+                let r = self.port.brief_now();
+                self.changed("brief asked for", r);
+            }
+            "brief_time" => {
+                self.modal = Modal::Time(ModalForm::new(A_MODAL, "Brief time").with_note("The time of the morning brief, like 07:30. If the computer is off then, it is made when it next runs.").text("Time", &s.brief_at, "07:30").required());
+            }
+            "quiet_from" => {
+                self.modal = Modal::QuietFrom(ModalForm::new(A_MODAL, "Quiet hours start").with_note("When the brief stops being read aloud, like 22:00.").text("Time", &s.quiet_from, "22:00").required());
+            }
+            "quiet_to" => {
+                self.modal = Modal::QuietTo(ModalForm::new(A_MODAL, "Quiet hours end").with_note("When reading aloud may start again, like 07:00 (may be the next morning).").text("Time", &s.quiet_to, "07:00").required());
+            }
+            "add" => {
+                self.modal = Modal::Add(ModalForm::new(A_MODAL, "Add symbol").with_note(&format!("One stock symbol, for example PYPL. The list holds up to {MAX_WATCH}.")).text("Symbol", "", "for example PYPL").required());
+            }
             "symbols" => {
                 self.modal = Modal::Symbols(ModalForm::new(A_MODAL, "Watch list").with_note(&format!("Up to {MAX_WATCH} symbols, separated by commas.")).text("Symbols", &s.symbols.join(", "), "for example AAPL, MSFT").required());
             }
@@ -169,6 +235,10 @@ impl WidgetsPanel {
             Modal::Key(f) => (f, 0),
             Modal::Consent(f) => (f, 1),
             Modal::Symbols(f) => (f, 2),
+            Modal::Add(f) => (f, 3),
+            Modal::Time(f) => (f, 4),
+            Modal::QuietFrom(f) => (f, 5),
+            Modal::QuietTo(f) => (f, 6),
         };
         let r = match ev {
             UiEvent::Action(a) if f.owns(*a) => f.action(*a),
@@ -201,6 +271,29 @@ impl WidgetsPanel {
                             Ok("Understood: nothing goes to Finnhub.".into())
                         }
                     }
+                    5 | 6 => {
+                        let st = self.port.state();
+                        let v = f.value(0).trim().to_string();
+                        let r = if kind == 5 { self.port.set_quiet_times(&v, &st.quiet_to) } else { self.port.set_quiet_times(&st.quiet_from, &v) };
+                        if let Ok(m) = &r {
+                            self.port.audit("settings.brief_quiet_hours", m);
+                        }
+                        r
+                    }
+                    4 => {
+                        let r = self.port.set_brief_time(f.value(0).trim());
+                        if r.is_ok() {
+                            self.port.audit("settings.desktop_widgets", "brief time changed");
+                        }
+                        r
+                    }
+                    3 => {
+                        let r = self.port.add_symbol(f.value(0).trim());
+                        if r.is_ok() {
+                            self.port.audit("settings.desktop_widgets", "symbol added");
+                        }
+                        r
+                    }
                     _ => {
                         let typed: Vec<String> = f.value(0).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
                         let r = self.port.set_symbols(&typed);
@@ -218,6 +311,10 @@ impl WidgetsPanel {
                         self.modal = match kind {
                             0 => Modal::Key(f),
                             1 => Modal::Consent(f),
+                            3 => Modal::Add(f),
+                            4 => Modal::Time(f),
+                            5 => Modal::QuietFrom(f),
+                            6 => Modal::QuietTo(f),
                             _ => Modal::Symbols(f),
                         };
                     }
@@ -228,6 +325,10 @@ impl WidgetsPanel {
                 self.modal = match kind {
                     0 => Modal::Key(f),
                     1 => Modal::Consent(f),
+                    3 => Modal::Add(f),
+                    4 => Modal::Time(f),
+                    5 => Modal::QuietFrom(f),
+                    6 => Modal::QuietTo(f),
                     _ => Modal::Symbols(f),
                 }
             }
@@ -240,7 +341,10 @@ impl WidgetsPanel {
         let empty = "{\"type\":\"object\",\"properties\":{}}";
         vec![
             ToolSpec::new("desktop_widgets_status", "Say whether the widget board and the stock bar are on, the watch list, whether the person said yes and whether a Finnhub key is stored. Never shows the key.", empty, false),
-            ToolSpec::new("desktop_widgets_set", "Turn the widget board or the stock bar on or off, or change the watch list. The person approves first; the yes to Finnhub and the key are the person's own, given on the page.", "{\"type\":\"object\",\"properties\":{\"widgets\":{\"type\":\"boolean\"},\"stock_bar\":{\"type\":\"boolean\"},\"symbols\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}", true),
+            ToolSpec::new("desktop_widgets_set", "Turn the widget board, the stock bar or the stock news on or off, or change the watch list (symbols, add_symbols, remove_symbols). The person approves first; the yes to Finnhub and the key are the person's own, given on the page.", "{\"type\":\"object\",\"properties\":{\"widgets\":{\"type\":\"boolean\"},\"stock_bar\":{\"type\":\"boolean\"},\"news\":{\"type\":\"boolean\"},\"brief\":{\"type\":\"boolean\"},\"brief_time\":{\"type\":\"string\"},\"brief_aloud\":{\"type\":\"boolean\"},\"brief_mood\":{\"type\":\"boolean\"},\"symbols\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"add_symbols\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"remove_symbols\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}", true),
+            ToolSpec::new("stock_brief", "Read the latest stock brief, or make one now (action make_now, no card: the stock bar's yes and key cover it). The Buy, Hold or Sell word is the analysts' consensus, never our prediction. Not advice.", "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\"}}}", false),
+            ToolSpec::new("quotes_refresh", "Fetch the stock prices and/or the headlines now (what: stocks, news or both), like the refresh buttons on the home screen. Free: it only reads from the service the person already allowed; at most once every 10 seconds per part.", "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\"}}}", false),
+            ToolSpec::new("stock_news", "Say whether the stock news is on and what it needs. The headlines themselves are held by the core.", empty, false),
         ]
     }
 }
@@ -308,6 +412,9 @@ impl SettingsPanel for WidgetsPanel {
                     }
                 ))
             }
+            "stock_brief" => Ok("The brief is made by the core: make one with the Brief now button, or ask the core's stock_brief tool.".to_string()),
+            "quotes_refresh" => Ok("The core fetches: use the Refresh stocks or Refresh news button on the home screen, or ask the core's quotes_refresh tool.".to_string()),
+            "stock_news" => Ok(format!("Stock news is {}. It shows up to 3 recent headlines per watched symbol on the home screen and needs the stock bar (your yes and your Finnhub key).", if self.port.state().news { "on" } else { "off" })),
             "desktop_widgets_set" => Err("Changing the widgets asks the person, so the core's own tool of the same name does it.".into()),
             other => Err(format!("this page has no tool {other}")),
         }
@@ -337,8 +444,14 @@ impl SettingsPanel for WidgetsPanel {
                 }
                 Some(Slot::Item(_, k)) => {
                     self.menu = false;
-                    if let Some((_, id, _)) = self.stock_menu().get(k).copied() {
-                        self.button(id);
+                    if let Some((label, id, _)) = self.stock_menu().get(k).cloned() {
+                        match (id, label.strip_prefix("Remove ")) {
+                            ("remove", Some(sym)) => {
+                                let r = self.port.remove_symbol(sym);
+                                self.changed("symbol removed", r);
+                            }
+                            _ => self.button(id),
+                        }
                     }
                 }
                 None => {}
@@ -365,7 +478,7 @@ impl SettingsPanel for WidgetsPanel {
         let area = Rect::new(0.0, 0.0, w, h);
         match &self.modal {
             Modal::None => {}
-            Modal::Key(f) | Modal::Consent(f) | Modal::Symbols(f) => f.draw(canvas, cx.colors(), &cx.metrics(), area),
+            Modal::Key(f) | Modal::Consent(f) | Modal::Symbols(f) | Modal::Add(f) | Modal::Time(f) | Modal::QuietFrom(f) | Modal::QuietTo(f) => f.draw(canvas, cx.colors(), &cx.metrics(), area),
         }
     }
 }
