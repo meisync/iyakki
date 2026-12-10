@@ -137,6 +137,14 @@ pub fn run_and_keep(store: &Store, svc: &Services, policy: &Policy, user: &str, 
     if settings.mode != Mode::Off {
         super::updatenotice::merge_extra(&mut rep, svc.dir(), running);
     }
+    // the GitHub releases source (off until the person switches it on): its own notice; a failure is one line, never silence
+    if settings.mode != Mode::Off && super::ghrelease::load(svc.dir()).enabled {
+        if let (Some(key), up) = (crate::dlmanifest::builtin_key(), svc.quick_upstream()) {
+            if let Err(e) = super::ghrelease::run_check(svc, user, up.as_ref(), &key, running) {
+                rep.errors.push(("GitHub releases".into(), e));
+            }
+        }
+    }
     let _ = rep.save(svc.dir());
     // one grouped notice for everything pending (replaced in place; never installs anything)
     if settings.mode != Mode::Off {

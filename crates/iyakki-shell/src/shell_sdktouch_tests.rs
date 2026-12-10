@@ -101,10 +101,12 @@ fn a_tap_still_makes_exactly_one_click_with_the_finger_beside_it() {
         results.push(drawn_text(&mut sh, &mut g));
     }
     // the Settings page also shows live figures of the machine (memory in GiB, the stall percentages, and on the Displays page the
-    // "Layouts: available (N GB, X.Y GB free)" line, whose free memory moves between two runs on a machine that can read /proc/meminfo):
+    // "Layouts: available (N GB, X.Y GB free)" line, whose free memory moves between two runs on a machine that can read /proc/meminfo; the drawn text writes the colon as %3A, which the 2026-12-09 gate run 8b8279c4 showed):
     // they say nothing about the click
-    let steady = |s: &String| s.lines().filter(|l| !l.contains("GiB") && !l.contains("stall") && !l.contains("Layouts:")).collect::<Vec<_>>().join("\n");
-    assert_eq!(steady(&results[0]), steady(&results[1]), "a tap with the finger events is the same single click");
+    let steady = |s: &String| s.lines().filter(|l| !l.contains("GiB") && !l.contains("stall") && !l.contains("Layouts:") && !l.contains("Layouts%3A")).collect::<Vec<_>>().join("\n");
+    let (a, b) = (steady(&results[0]), steady(&results[1]));
+    let differing: Vec<String> = a.lines().zip(b.lines()).filter(|(x, y)| x != y).take(6).map(|(x, y)| format!("without: {x}\n   with: {y}")).collect();
+    assert!(a == b, "a tap with the finger events is the same single click; {} vs {} lines; first differing lines:\n{}", a.lines().count(), b.lines().count(), differing.join("\n"));
 }
 
 #[test]

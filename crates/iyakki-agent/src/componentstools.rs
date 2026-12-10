@@ -16,15 +16,19 @@ use crate::chat::ToolSpec;
 use crate::store::compmanifest::{self as cm, Doc};
 use crate::store::compapply::{self, Applied, Approval, Review};
 use crate::store::components::{self as comps, human, Installed, PinnedStore};
+use crate::store::ghrelease;
 pub use iyakki_shared::componentstools::{PROMPT_RULE};
 
 
 pub const TOOL: &str = "components_status";
 pub const APPLY_TOOL: &str = "components_apply";
 pub const CHANNEL_TOOL: &str = "components_channel_set";
+pub const GH_STATUS_TOOL: &str = "github_update_status";
+pub const GH_SET_TOOL: &str = "github_update_set";
+pub const GH_CHECK_TOOL: &str = "github_update_check";
 
 pub fn is_components_tool(n: &str) -> bool {
-    n == TOOL || n == APPLY_TOOL || n == CHANNEL_TOOL
+    n == TOOL || n == APPLY_TOOL || n == CHANNEL_TOOL || n == GH_STATUS_TOOL || n == GH_SET_TOOL || n == GH_CHECK_TOOL
 }
 
 /// What the tool needs from the machine (a fake in tests).
@@ -41,12 +45,17 @@ pub trait Backend: Send + Sync {
     /// The plan and the card text for one store and channel (a read of its signed list; nothing is downloaded).
     fn review_for(&self, store: &PinnedStore, channel: &str) -> Result<(comps::Plan, Review), String> {
         let doc = self.fetch(store)?;
+        let channel = ghrelease::effective_channel(store, channel);
         let plan = comps::plan(&doc, &store.name, channel, &self.installed(), self.last_serial(store))?;
         if plan.steps.is_empty() {
             return Err(format!("{} has nothing newer for channel {channel}.", store.name));
         }
         let release = compapply::release_of(&plan, None)?;
-        let rev = compapply::review(&plan, Some(&release));
+        let mut rev = compapply::review(&plan, Some(&release));
+        if ghrelease::is_github(&store.base) {
+            // what changes in groups, that data is kept and whether a restart is asked (the digest still binds the plan)
+            rev.text = format!("{}\n{}", rev.text, ghrelease::change_text(&plan));
+        }
         Ok((plan, rev))
     }
     /// Download, check and install the plan the person approved. Slow. The default cannot (a backend without a device).
@@ -60,6 +69,18 @@ pub trait Backend: Send + Sync {
     /// Choose the channel of this computer (stable, beta or nightly), kept for the next start.
     fn set_channel(&self, _channel: &str) -> Result<(), String> {
         Err("choosing a component channel is not available here".into())
+    }
+    /// The GitHub releases source: its switches (none: this backend has no such source).
+    fn github_settings(&self) -> Option<ghrelease::Settings> {
+        None
+    }
+    /// Change the switches; the answer is one sentence.
+    fn github_set(&self, _enabled: Option<bool>, _repo: Option<&str>) -> Result<String, String> {
+        Err("GitHub updates are not available here".into())
+    }
+    /// Ask GitHub now; the answer is one sentence.
+    fn github_check(&self) -> Result<String, String> {
+        Err("GitHub updates are not available here".into())
     }
     /// Who approved (for the audit trail).
     fn approver(&self) -> String {
@@ -123,6 +144,20 @@ impl ComponentsTools {
         Ok(format!("{} The next check, review and install use it.", compapply::channel_sentence(ch)))
     }
 
+    fn gh_status(&self) -> Result<String, String> {
+        let s = self.backend.github_settings().ok_or("GitHub updates are not available here")?;
+        Ok(format!("GitHub release updates are {} (from {}). Nothing is downloaded by the check; the person approves the install.", if s.enabled { "on" } else { "off" }, s.repo))
+    }
+
+    fn gh_set(&self, args: &Value) -> Result<String, String> {
+        let (en, repo) = Self::gh_args(args);
+        self.backend.github_set(en, repo)
+    }
+
+    fn gh_args(args: &Value) -> (Option<bool>, Option<&str>) {
+        (args.get("enabled").and_then(Value::as_bool), args.get("repo").and_then(Value::as_str).map(str::trim).filter(|r| !r.is_empty()))
+    }
+
     fn status(&self, args: &Value) -> Result<String, String> {
         let own = self.backend.channel();
         let channel = args.get("channel").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty()).unwrap_or(own.as_str());
@@ -139,6 +174,7 @@ impl ComponentsTools {
             match self.backend.fetch(s) {
                 Err(e) => out.push(format!("{}: {e}", s.name)),
                 Ok(doc) => {
+                    let channel = ghrelease::effective_channel(s, channel);
                     let offered: Vec<String> = cm::COMPONENTS.iter().filter_map(|c| doc.latest(c, channel).map(|e| format!("{c} {} ({})", e.version, human(e.size)))).collect();
                     out.push(format!("{} offers in channel {channel}: {}.", s.name, if offered.is_empty() { "no system components".to_string() } else { offered.join(", ") }));
                     match comps::plan(&doc, &s.name, channel, &inst, self.backend.last_serial(s)) {
@@ -164,6 +200,9 @@ impl Tools for ComponentsTools {
         v.retain(|d| !is_components_tool(&d.spec.name));
         v.push(ToolDef { spec: ToolSpec { name: APPLY_TOOL.into(), description: "Install the system components (kernel, boot, base, core, kernel layer) a pinned private store offers, as components_status planned them. Always asks: the card shows what changes, sizes, whether a restart is needed and what is kept to go back to. Downloads, checks every file against the store's signed list, installs through the update machinery (the previous version stays in the boot menu), and never restarts the computer by itself. Slow for a large part.".into(), schema: json!({"type": "object", "properties": {"store": {"type": "string", "description": "the store's name (needed only when several are added)"}, "channel": {"type": "string", "description": "stable (default), beta or nightly"}}}) }, risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: CHANNEL_TOOL.into(), description: "Choose which channel this computer takes system components from: stable (tested builds, the default), beta or nightly (the newest builds). Always asks. It changes what components_status shows and components_apply installs; nothing is downloaded or installed by choosing.".into(), schema: json!({"type": "object", "properties": {"channel": {"type": "string", "description": "stable, beta or nightly"}}, "required": ["channel"]}) }, risk: Risk::Ask, untrusted: false });
+        v.push(ToolDef { spec: ToolSpec { name: GH_SET_TOOL.into(), description: "Switch the GitHub releases update source on or off, or change its address (owner/name; the default is the IYAKKI project). Always asks. Nothing is downloaded by changing it.".into(), schema: json!({"type": "object", "properties": {"enabled": {"type": "boolean", "description": "true to look for new releases daily"}, "repo": {"type": "string", "description": "owner/name of the GitHub repository"}}}) }, risk: Risk::Ask, untrusted: false });
+        v.push(ToolDef { spec: ToolSpec { name: GH_CHECK_TOOL.into(), description: "Look at GitHub for a newer IYAKKI release now. Always asks (it contacts GitHub). Downloads only the release list and its signature; a newer release becomes one inbox notice. Never installs.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Ask, untrusted: false });
+        v.push(ToolDef { spec: ToolSpec { name: GH_STATUS_TOOL.into(), description: "Say whether the GitHub releases update source is on and which repository it reads. Changes nothing.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
         v.push(ToolDef { spec: ToolSpec { name: TOOL.into(), description: "Show what the person's pinned private stores offer for the system components (kernel, boot, base, core, kernel layer) against what is installed, with the plan in plain words: sizes, difference or whole file, restart needed or not, and anything that must be updated first. Reads the stores' signed lists only; never downloads or installs.".into(), schema: json!({"type": "object", "properties": {"channel": {"type": "string", "description": "stable (default), beta or nightly"}}}) }, risk: Risk::Safe, untrusted: false });
         v
     }
@@ -173,6 +212,9 @@ impl Tools for ComponentsTools {
             TOOL => self.status(args),
             APPLY_TOOL => self.apply(args),
             CHANNEL_TOOL => self.set_channel(args),
+            GH_STATUS_TOOL => self.gh_status(),
+            GH_SET_TOOL => self.gh_set(args),
+            GH_CHECK_TOOL => self.backend.github_check(),
             _ => self.inner.call(name, args),
         }
     }
@@ -180,6 +222,14 @@ impl Tools for ComponentsTools {
     fn describe(&self, name: &str, args: &Value) -> String {
         match name {
             TOOL => "Show the system component status".into(),
+            GH_STATUS_TOOL => "Show the GitHub release update setting".into(),
+            GH_CHECK_TOOL => "Look at GitHub for a newer IYAKKI release now".into(),
+            GH_SET_TOOL => match Self::gh_args(args) {
+                (Some(true), _) => "Switch GitHub release updates on".into(),
+                (Some(false), _) => "Switch GitHub release updates off".into(),
+                (None, Some(r)) => format!("Read IYAKKI releases from GitHub repository {r}"),
+                _ => "Change the GitHub release update setting".into(),
+            },
             CHANNEL_TOOL => format!("Follow the {} channel for system components", args.get("channel").and_then(Value::as_str).unwrap_or("chosen")),
             APPLY_TOOL => match self.pick(args) {
                 Ok((s, c)) => format!("Install the system components from {} (channel {c}); a restart is needed to use them", s.name),
@@ -191,7 +241,7 @@ impl Tools for ComponentsTools {
 
     fn preview(&self, name: &str, args: &Value) -> Option<String> {
         match name {
-            TOOL | CHANNEL_TOOL => None,
+            TOOL | CHANNEL_TOOL | GH_STATUS_TOOL | GH_SET_TOOL | GH_CHECK_TOOL => None,
             APPLY_TOOL => Some(self.card(args).unwrap_or_else(|e| format!("Cannot install: {e}"))),
             _ => self.inner.preview(name, args),
         }
@@ -199,7 +249,12 @@ impl Tools for ComponentsTools {
 
     fn refusal(&self, name: &str, args: &Value) -> Option<String> {
         match name {
-            TOOL => None,
+            TOOL | GH_STATUS_TOOL | GH_CHECK_TOOL => None,
+            GH_SET_TOOL => match Self::gh_args(args) {
+                (None, None) => Some("say what to change: enabled or repo".into()),
+                (_, Some(r)) if !ghrelease::valid_repo(r) => Some("The GitHub address must look like owner/name.".into()),
+                _ => None,
+            },
             CHANNEL_TOOL => compapply::CHANNELS.iter().all(|c| args.get("channel").and_then(Value::as_str).map(str::trim) != Some(c)).then(|| "choose stable, beta or nightly".to_string()),
             APPLY_TOOL => self.pick(args).err(),
             _ => self.inner.refusal(name, args),
@@ -211,11 +266,15 @@ impl Tools for ComponentsTools {
     }
 
     fn approved_always(&self, name: &str) -> bool {
-        name == TOOL || (name != APPLY_TOOL && name != CHANNEL_TOOL && self.inner.approved_always(name))
+        name == TOOL || name == GH_STATUS_TOOL || (!is_components_tool(name) && self.inner.approved_always(name))
     }
 
     fn grant_blocker(&self, name: &str, args: &Value) -> Option<String> {
-        if name == APPLY_TOOL { Some("installing system components changes the boot files and the programs the computer starts with, so it asks every time".into()) } else { self.inner.grant_blocker(name, args) }
+        match name {
+            APPLY_TOOL => Some("installing system components changes the boot files and the programs the computer starts with, so it asks every time".into()),
+            GH_SET_TOOL | GH_CHECK_TOOL => Some("this contacts or reconfigures an outside update source, so it asks every time".into()),
+            _ => self.inner.grant_blocker(name, args),
+        }
     }
     fn grant_scope(&self, name: &str, args: &Value) -> String {
         self.inner.grant_scope(name, args)
@@ -253,7 +312,13 @@ pub struct RealBackend {
 impl Backend for RealBackend {
     fn stores(&self) -> Vec<PinnedStore> {
         let cfg = crate::store::Store::for_services(&self.svc).config();
-        cfg.sources.iter().filter(|s| s.enabled && !s.pin.is_empty() && s.kind == crate::store::catalog::SourceKind::Url).map(|s| PinnedStore { name: s.name.clone(), base: cm::base_of(&s.location), pin: s.pin.clone() }).collect()
+        let mut v: Vec<PinnedStore> = cfg.sources.iter().filter(|s| s.enabled && !s.pin.is_empty() && s.kind == crate::store::catalog::SourceKind::Url).map(|s| PinnedStore { name: s.name.clone(), base: cm::base_of(&s.location), pin: s.pin.clone() }).collect();
+        let gh = ghrelease::load(self.svc.dir());
+        if gh.enabled {
+            // trusted by the key built into the program, not by a pin the person confirmed
+            v.push(PinnedStore { name: "GitHub releases".into(), base: format!("{}{}", ghrelease::PREFIX, gh.repo), pin: String::new() });
+        }
+        v
     }
     fn installed(&self) -> Installed {
         let mut i = crate::store::compinstalled::current(self.svc.dir(), &crate::store::compinstalled::Facts::real());
@@ -269,9 +334,11 @@ impl Backend for RealBackend {
         compapply::clear_result(self.svc.dir());
         let prepared = (|| {
             let doc = self.fetch(store)?;
-            let plan = comps::plan(&doc, &store.name, channel, &svc.installed(), self.last_serial(store))?;
+            let plan = comps::plan(&doc, &store.name, ghrelease::effective_channel(store, channel), &svc.installed(), self.last_serial(store))?;
             let st = iyakki_proxy::https::download_streamer();
-            compapply::prepare(&svc, &plan, &store.base, st.as_ref(), None, &mut |_, _, _| {}, &|| false)
+            // a GitHub release names its tag in the document (the blobs are assets of that tag)
+            let base = if ghrelease::is_github(&store.base) { doc.id.clone() } else { store.base.clone() };
+            compapply::prepare(&svc, &plan, &base, st.as_ref(), None, &mut |_, _, _| {}, &|| false)
         })();
         let (r, before) = match prepared {
             Ok(prep) => (compapply::apply_staged(&svc, &prep, Some(approval)), false),
@@ -290,6 +357,27 @@ impl Backend for RealBackend {
     fn approver(&self) -> String {
         "assistant".into()
     }
+    fn github_settings(&self) -> Option<ghrelease::Settings> {
+        Some(ghrelease::load(self.svc.dir()))
+    }
+    fn github_set(&self, enabled: Option<bool>, repo: Option<&str>) -> Result<String, String> {
+        let s = ghrelease::set(self.svc.dir(), enabled, repo)?;
+        Ok(format!("GitHub release updates are {} (from {}).", if s.enabled { "on" } else { "off" }, s.repo))
+    }
+    fn github_check(&self) -> Result<String, String> {
+        let s = ghrelease::load(self.svc.dir());
+        if !s.enabled {
+            return Err("GitHub release updates are off; switch them on first.".into());
+        }
+        let key = crate::dlmanifest::builtin_key().ok_or("This build has no release key, so GitHub releases are not trusted.")?;
+        let running = crate::relinfo::ReleaseInfo::parse(&std::fs::read_to_string(crate::relinfo::RELEASE_FILE).unwrap_or_default()).version;
+        let running = if running.is_empty() { crate::relinfo::VERSION.to_string() } else { running };
+        let up = self.svc.quick_upstream();
+        match ghrelease::run_check(&self.svc, self.user.as_deref().unwrap_or(""), up.as_ref(), &key, &running)? {
+            Some(f) => Ok(format!("IYAKKI {} is available; open Settings, System update to see what changes.", f.release.version)),
+            None => Ok("This IYAKKI is up to date with GitHub.".into()),
+        }
+    }
 }
 
 impl RealBackend {
@@ -299,7 +387,7 @@ impl RealBackend {
         let lines: Vec<compapply::StoreLine> = self
             .stores()
             .iter()
-            .map(|s| match self.fetch(s).and_then(|d| comps::plan(&d, &s.name, channel, &self.installed(), self.last_serial(s))) {
+            .map(|s| match self.fetch(s).and_then(|d| comps::plan(&d, &s.name, ghrelease::effective_channel(s, channel), &self.installed(), self.last_serial(s))) {
                 Ok(p) => compapply::StoreLine { store: s.name.clone(), newer: p.steps.len(), checked_at: now, error: String::new() },
                 Err(e) => compapply::StoreLine { store: s.name.clone(), newer: 0, checked_at: now, error: e.chars().take(120).collect() },
             })

@@ -20,6 +20,8 @@ mod appactions;
 mod appevents;
 pub use appactions::FakeAppActions;
 mod cameras;
+mod phone;
+pub use phone::{FakeClock, FakePhone, FakePhoneFacet, MemAllowedStore, MemAudit};
 pub use appevents::FakeAppEvents;
 pub use cameras::{FakeCam, FakeCameras};
 mod media;

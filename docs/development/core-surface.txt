@@ -4170,3 +4170,126 @@ crate::browsersession | WaitingPrompt.session: SessionId
 crate::browsersession | pub fn BrowserSessions:::waiting_prompts(&self, _user: &str) -> Vec<WaitingPrompt>
 crate::browsersession | pub struct WaitingPrompt
 crate::browsersession | derive WaitingPrompt: Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize
+crate | pub mod phone
+crate::phone | Action::AllowAdd { name: String, number: String, kind: NumberKind }
+crate::phone | Action::AllowEdit { old_number: String, name: String, number: String, kind: NumberKind }
+crate::phone | Action::AllowRemove { number: String }
+crate::phone | Action::Call { to: String }
+crate::phone | Action::FlowApprove { flow: String, numbers: Vec<String>, send: bool, call: bool, digest: String }
+crate::phone | Action::Send { to: String, text: String }
+crate::phone | AllowedNumber.kind: NumberKind
+crate::phone | AllowedNumber.name: String
+crate::phone | AllowedNumber.number: String
+crate::phone | CallInfo.incoming: bool
+crate::phone | CallInfo.name: String
+crate::phone | CallInfo.number: String
+crate::phone | CallInfo.state: String
+crate::phone | FlowPhoneApproval.call: bool
+crate::phone | FlowPhoneApproval.digest: String
+crate::phone | FlowPhoneApproval.flow: String
+crate::phone | FlowPhoneApproval.numbers: Vec<String>
+crate::phone | FlowPhoneApproval.send: bool
+crate::phone | Message.id: String
+crate::phone | Message.incoming: bool
+crate::phone | Message.mms: bool
+crate::phone | Message.name: String
+crate::phone | Message.number: String
+crate::phone | Message.read: bool
+crate::phone | Message.text: String
+crate::phone | Message.when: String
+crate::phone | NumberKind::Family
+crate::phone | NumberKind::Known
+crate::phone | NumberKind::Own
+crate::phone | PhoneContact.name: String
+crate::phone | PhoneContact.numbers: Vec<String>
+crate::phone | PhoneStatus.call: Option<CallInfo>
+crate::phone | PhoneStatus.connected: bool
+crate::phone | PhoneStatus.messages_supported: bool
+crate::phone | PhoneStatus.phone: Option<String>
+crate::phone | PhoneStatus.unread: usize
+crate::phone | Plan.card: String
+crate::phone | Plan.kind: Option<NumberKind>
+crate::phone | Plan.name: Option<String>
+crate::phone | Plan.number: String
+crate::phone | Plan.on_list: bool
+crate::phone | [serde(rename_all = "snake_case")] pub enum NumberKind
+crate::phone | derive Action: Clone, Debug, Eq, PartialEq
+crate::phone | derive AllowedNumber: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::phone | derive Approval: Clone, Debug, Eq, PartialEq
+crate::phone | derive CallInfo: Clone, Debug, Eq, PartialEq
+crate::phone | derive FlowPhoneApproval: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::phone | derive Message: Clone, Debug, Eq, PartialEq
+crate::phone | derive NumberKind: Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::phone | derive PhoneContact: Clone, Debug, Eq, PartialEq
+crate::phone | derive PhoneStatus: Clone, Debug, Eq, PartialEq
+crate::phone | derive Plan: Clone, Debug, Eq, PartialEq
+crate::phone | impl Phone for NoPhone
+crate::phone | impl<L: PhoneLink> Phone for GuardedPhone<L>
+crate::phone | impl<T: PhoneLink + ?Sized> PhoneLink for Arc<T>
+crate::phone | pub const CALLS_PER_HOUR: usize = 6
+crate::phone | pub const MAX_ALLOWED: usize = 50
+crate::phone | pub const MAX_SMS_CHARS: usize = 1530
+crate::phone | pub const MIN_SMS_DIGITS: usize = 7
+crate::phone | pub const SENDS_PER_HOUR: usize = 10
+crate::phone | pub enum Action
+crate::phone | pub fn AllowedStore:::load(&self, user: &str) -> Vec<AllowedNumber>
+crate::phone | pub fn AllowedStore:::load_flows(&self, user: &str) -> Vec<FlowPhoneApproval>
+crate::phone | pub fn AllowedStore:::save(&self, user: &str, list: &[AllowedNumber]) -> Result<(), String>
+crate::phone | pub fn AllowedStore:::save_flows(&self, user: &str, list: &[FlowPhoneApproval]) -> Result<(), String>
+crate::phone | pub fn Approval::answered_yes(action: Action, once: bool) -> Approval
+crate::phone | pub fn GuardedPhone::new<S: AllowedStore + 'static, C: PhoneClock + 'static, A: PhoneAudit + 'static>(user: &str, link: L, store: Arc<S>, clock: Arc<C>, audit: Arc<A>) -> GuardedPhone<L>
+crate::phone | pub fn NumberKind::parse(s: &str) -> Option<NumberKind>
+crate::phone | pub fn NumberKind::word(self) -> &'static str
+crate::phone | pub fn Phone:::allow_add(&self, name: &str, number: &str, kind: NumberKind, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::allow_edit(&self, old_number: &str, name: &str, number: &str, kind: NumberKind, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::allow_remove(&self, number: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::allowed(&self) -> Vec<AllowedNumber>
+crate::phone | pub fn Phone:::answer(&self) -> Result<(), String>
+crate::phone | pub fn Phone:::approve_flow(&self, flow: &str, numbers: &[String], send: bool, call: bool, digest: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::call(&self, to: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::calls(&self) -> Result<Vec<CallInfo>, String>
+crate::phone | pub fn Phone:::choose_phone(&self, name: &str) -> Result<String, String>
+crate::phone | pub fn Phone:::contacts(&self) -> Result<Vec<PhoneContact>, String>
+crate::phone | pub fn Phone:::flow_approvals(&self) -> Vec<FlowPhoneApproval>
+crate::phone | pub fn Phone:::flow_call(&self, flow: &str, run: &str, to: &str, digest: &str) -> Result<(), String>
+crate::phone | pub fn Phone:::flow_send(&self, flow: &str, run: &str, to: &str, text: &str, digest: &str) -> Result<(), String>
+crate::phone | pub fn Phone:::hangup(&self) -> Result<(), String>
+crate::phone | pub fn Phone:::messages(&self, max: usize) -> Result<Vec<Message>, String>
+crate::phone | pub fn Phone:::phones(&self) -> Vec<String>
+crate::phone | pub fn Phone:::plan_call(&self, to: &str) -> Result<Plan, String>
+crate::phone | pub fn Phone:::plan_send(&self, to: &str, text: &str) -> Result<Plan, String>
+crate::phone | pub fn Phone:::revoke_flow(&self, flow: &str) -> Result<(), String>
+crate::phone | pub fn Phone:::send(&self, to: &str, text: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::status(&self) -> PhoneStatus
+crate::phone | pub fn PhoneAudit:::line(&self, text: &str)
+crate::phone | pub fn PhoneClock:::now_secs(&self) -> u64
+crate::phone | pub fn PhoneLink:::answer(&self) -> Result<(), String>
+crate::phone | pub fn PhoneLink:::calls(&self) -> Result<Vec<CallInfo>, String>
+crate::phone | pub fn PhoneLink:::choose(&self, name: &str) -> Result<String, String>
+crate::phone | pub fn PhoneLink:::chosen(&self) -> Option<String>
+crate::phone | pub fn PhoneLink:::connected(&self) -> bool
+crate::phone | pub fn PhoneLink:::contacts(&self) -> Result<Vec<PhoneContact>, String>
+crate::phone | pub fn PhoneLink:::dial(&self, to: &str) -> Result<(), String>
+crate::phone | pub fn PhoneLink:::hangup(&self) -> Result<(), String>
+crate::phone | pub fn PhoneLink:::messages(&self, max: usize) -> Result<Vec<Message>, String>
+crate::phone | pub fn PhoneLink:::messages_supported(&self) -> bool
+crate::phone | pub fn PhoneLink:::phones(&self) -> Vec<String>
+crate::phone | pub fn PhoneLink:::send_sms(&self, to: &str, text: &str) -> Result<(), String>
+crate::phone | pub fn normalize_number(raw: &str) -> Result<String, String>
+crate::phone | pub fn step_digest(steps: &str) -> String
+crate::phone | pub struct AllowedNumber
+crate::phone | pub struct Approval
+crate::phone | pub struct CallInfo
+crate::phone | pub struct FlowPhoneApproval
+crate::phone | pub struct GuardedPhone<L: PhoneLink>
+crate::phone | pub struct Message
+crate::phone | pub struct NoPhone
+crate::phone | pub struct PhoneContact
+crate::phone | pub struct PhoneStatus
+crate::phone | pub struct Plan
+crate::phone | pub trait AllowedStore: Send + Sync
+crate::phone | pub trait Phone: Send + Sync
+crate::phone | pub trait PhoneAudit: Send + Sync
+crate::phone | pub trait PhoneClock: Send + Sync
+crate::phone | pub trait PhoneLink: Send + Sync
+crate::uicore | pub fn Core:::phone(&self) -> &dyn crate::phone::Phone

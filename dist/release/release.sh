@@ -13,6 +13,8 @@
 #                   a build that cannot run here is skipped with a warning, it never stops the release)
 #   --allow-stale   accept images older than the last change of Cargo.toml (they then carry the old version in /etc/iyakki-release)
 #   --dry-run       show what would be collected; write nothing, sign nothing
+# Security check (standing step, owner 2026-12-09): before a release the gate row "cargo deny advisories" (dist/release/alpha-check.sh, ignore list
+# dist/release/advisory-ignores.txt) must be PASS, and stage-release.sh adds the "## Security check" section (dist/release/security-notes.sh) to the notes.
 # The signing key lives in ~/.config/iyakki/release.key. It is made here the first time; the public half is printed and the
 # secret half is never printed. BACK THE KEY UP: a release cannot be re-signed without it.
 set -euo pipefail

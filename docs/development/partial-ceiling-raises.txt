@@ -1693,3 +1693,14 @@ F-SDK-9402a 2026-12-09 planned to partial: the clipboard picture as a LAB source
 F-SDK-9581 2026-12-09 planned to partial: Disks asks the shell for Files at the mounted folder through the app request channel (lane implE), Impl 90, Test 30
 F-SDK-9580 2026-12-09 planned to partial: object storage vault read and upstream transport written (lane implE), Impl 35, Test 30
 F-SDK-9999n 2026-12-09 planned to partial: the step file runs against a paired device (`iyakki dev steps`, `testkit_device`) over fakes, Impl 35, Test 30
+F-UPD-37 2026-12-09 new partial row: GitHub releases update source, device side on fakes (lane ghupdate), Impl 85, Test 50
+F-UPD-38 2026-12-09 planned to partial: build-components.sh makes the component files from layer outputs, whole files, fake layers, Impl 80, Test 50
+F-UPD-39 2026-12-09 planned to partial: Settings switch, address, Update and Update and restart buttons on fakes, Impl 75, Test 50
+F-CLIENT-10 2026-12-09 planned to partial: owner asked for the macOS window binary; build script and stage option written, window ran on two Macs, Impl 70, Test 30
+F-QA-23 2026-12-09 new partial row: advisory gate with dated ignore list in alpha-check.sh, Impl 100, Test 50
+F-QA-24 2026-12-09 new partial row: security section in the release notes (security-notes.sh, stage-release.sh), Impl 100, Test 50
+F-NET-32 2026-12-09 new partial row: Bluetooth phone wire codecs OBEX, MAP, HFP, PBAP and clients over a scripted channel (lane btphone), Impl 100, Test 50
+F-NET-33 2026-12-09 new partial row: phone core facet with guard, allowed numbers, limits, audit and flow approvals over a fake phone (lane btphone), Impl 100, Test 50
+F-NET-34 2026-12-09 new partial row: real phone link over the profiles with no channel yet, plus the private file store of the allowed list (lane btphone), Impl 60, Test 30
+F-NET-35 2026-12-09 new partial row: chat tools for the phone with hard asks and untrusted wrapping (lane btphone), Impl 100, Test 50
+F-NET-39 2026-12-09 new partial row: flow steps phone_send and phone_call with approval digest (lane btphone), Impl 100, Test 50

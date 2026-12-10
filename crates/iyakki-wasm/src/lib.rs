@@ -838,15 +838,17 @@ impl Session {
         let (wall, cancel) = (self.sandbox.wall, self.sandbox.cancel.clone());
         let started = std::time::Instant::now();
         let c = ctl.clone();
-        self.store.epoch_deadline_callback(move |mut cx| {
+        // wasmtime 51: the epoch callback only reads the store (no mutable access), so the handles are looked up here, before the call starts
+        let handles = capture_handles(&mut self.store, instance);
+        self.store.epoch_deadline_callback(move |cx| {
             let mut g = c.m.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let stop = |g: &PauseState| g.cancel || cancel.as_ref().is_some_and(|f| f.load(std::sync::atomic::Ordering::SeqCst)) || wall.is_some_and(|d| started.elapsed().saturating_sub(g.paused_total) >= d);
             if stop(&g) {
                 return Err(wasmtime::Error::new(Trap::Interrupt));
             }
             if g.want && !g.paused {
-                g.snap = Some(capture(&mut cx, instance));
-                g.fuel_left = cx.get_fuel().unwrap_or(0);
+                g.snap = Some(capture(&cx, &handles));
+                g.fuel_left = wasmtime::AsContext::as_context(&cx).get_fuel().unwrap_or(0);
                 g.paused = true;
                 c.cv.notify_all();
                 let since = std::time::Instant::now();
@@ -912,26 +914,36 @@ struct PauseCtl {
 
 /// The state of a guest at an epoch check inside a call: memory, exported mutable globals, VFS (what [`Session::snapshot`] holds, read from
 /// inside the call).
-fn capture(cx: &mut wasmtime::StoreContextMut<'_, HostState>, instance: wasmtime::Instance) -> Snapshot {
-    let memory = instance.get_memory(&mut *cx, "memory").map(|m| m.data(&*cx).to_vec()).unwrap_or_default();
+fn capture(cx: &wasmtime::StoreHookState<'_, HostState>, handles: &CaptureHandles) -> Snapshot {
+    let memory = handles.memory.map(|m| m.data(cx).to_vec()).unwrap_or_default();
     let mut globals = Vec::new();
-    let names: Vec<String> = instance.exports(&mut *cx).map(|e| e.name().to_string()).collect();
-    for n in names {
-        if let Some(g) = instance.get_global(&mut *cx, &n) {
-            if g.ty(&*cx).mutability() == wasmtime::Mutability::Var {
-                let v = match g.get(&mut *cx) {
-                    wasmtime::Val::I32(x) => GlobalVal::I32(x),
-                    wasmtime::Val::I64(x) => GlobalVal::I64(x),
-                    wasmtime::Val::F32(x) => GlobalVal::F32(x),
-                    wasmtime::Val::F64(x) => GlobalVal::F64(x),
-                    _ => continue,
-                };
-                globals.push((n, v));
-            }
+    for (n, g) in &handles.globals {
+        if g.ty(cx).mutability() == wasmtime::Mutability::Var {
+            let v = match g.get_numeric(cx) {
+                Some(wasmtime::Val::I32(x)) => GlobalVal::I32(x),
+                Some(wasmtime::Val::I64(x)) => GlobalVal::I64(x),
+                Some(wasmtime::Val::F32(x)) => GlobalVal::F32(x),
+                Some(wasmtime::Val::F64(x)) => GlobalVal::F64(x),
+                _ => continue,
+            };
+            globals.push((n.clone(), v));
         }
     }
     let vfs = cx.data().vfs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).fork();
     Snapshot { memory, globals, vfs }
+}
+
+/// The exported memory and globals of an instance, looked up before a pausable call (wasmtime 51 hands the epoch callback a read-only store).
+struct CaptureHandles {
+    memory: Option<wasmtime::Memory>,
+    globals: Vec<(String, wasmtime::Global)>,
+}
+
+fn capture_handles(store: &mut Store<HostState>, instance: wasmtime::Instance) -> CaptureHandles {
+    let memory = instance.get_memory(&mut *store, "memory");
+    let names: Vec<String> = instance.exports(&mut *store).map(|e| e.name().to_string()).collect();
+    let globals = names.into_iter().filter_map(|n| instance.get_global(&mut *store, &n).map(|g| (n, g))).collect();
+    CaptureHandles { memory, globals }
 }
 
 /// A call that runs on its own thread and can be paused in the middle (see [`Session::call_pausable`]).

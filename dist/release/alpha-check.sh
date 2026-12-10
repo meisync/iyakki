@@ -66,7 +66,7 @@ if [ -z "$junk" ]; then rec "no backup or junk files" PASS; else rec "no backup 
 fi
 
 if [ "$DRY" = 1 ]; then
-  for s in "workspace builds (locked)" "zero warnings" "workspace tests (core layer)" "workspace tests (apps layer)" "compatibility gates" "window (iyakki-gui) builds" "macOS cross-check" "cargo deny licenses" "THIRD_PARTY_LICENSES.txt regenerated" "SBOM.json" "QEMU smoke tests" "image content gate"; do rec "$s" SKIP "--dry"; done
+  for s in "workspace builds (locked)" "zero warnings" "workspace tests (core layer)" "workspace tests (apps layer)" "compatibility gates" "window (iyakki-gui) builds" "macOS cross-check" "cargo deny licenses" "cargo deny advisories" "THIRD_PARTY_LICENSES.txt regenerated" "SBOM.json" "QEMU smoke tests" "image content gate"; do rec "$s" SKIP "--dry"; done
 else
   # 4. build, warnings, tests (the tests run as two layers, core and apps; dist/release/test-layer.sh; a green stamp skips a layer whose inputs did not change)
   if [ -z "$LAYER" ]; then
@@ -114,6 +114,11 @@ else
   if command -v cargo-deny >/dev/null; then
     if cargo deny --manifest-path "$ROOT/Cargo.toml" check licenses >"$OUT/deny.log" 2>&1 && cargo deny --manifest-path "$ROOT/crates/iyakki-gui/Cargo.toml" check licenses >>"$OUT/deny.log" 2>&1; then rec "cargo deny licenses" PASS "both workspaces"; else rec "cargo deny licenses" FAIL "see $OUT/deny.log"; fi
   else rec "cargo deny licenses" FAIL "cargo-deny is not installed (cargo install cargo-deny)"; fi
+  # 5b. advisories (owner 2026-12-09: a standing release step): both lock files against the RustSec database; an advisory passes only with a dated, reasoned line in
+  #     dist/release/advisory-ignores.txt, and a line older than 30 days fails. The release notes get the matching section from dist/release/security-notes.sh.
+  if command -v cargo-deny >/dev/null; then
+    if python3 -I dist/release/advisory-check.py gate "$ROOT" >"$OUT/deny-advisories.log" 2>&1; then rec "cargo deny advisories" PASS "$(tail -n1 "$OUT/deny-advisories.log")"; else rec "cargo deny advisories" FAIL "see $OUT/deny-advisories.log (fix with cargo update, or a dated line in dist/release/advisory-ignores.txt)"; fi
+  else rec "cargo deny advisories" FAIL "cargo-deny is not installed (cargo install cargo-deny)"; fi
   if [ "$LIC" = 1 ] && command -v cargo-about >/dev/null; then
     if cargo about generate about.hbs -c about.toml -m crates/iyakki-core/Cargo.toml -o "$OUT/THIRD_PARTY_LICENSES.txt" >"$OUT/about.log" 2>&1; then
       if cmp -s "$OUT/THIRD_PARTY_LICENSES.txt" THIRD_PARTY_LICENSES.txt; then rec "THIRD_PARTY_LICENSES.txt regenerated" PASS "unchanged"; else cp "$OUT/THIRD_PARTY_LICENSES.txt" THIRD_PARTY_LICENSES.txt; rec "THIRD_PARTY_LICENSES.txt regenerated" WARN "it changed and was rewritten: review git diff"; fi

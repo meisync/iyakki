@@ -870,6 +870,8 @@ impl p::UpdatesPort for RealUpdates {
                 let review = lock(&self.review).clone().ok_or("The review is not ready yet.")?;
                 let api = self.env.store_api.clone();
                 self.work.start("Installing system components", move || UpdDone::Said(api.components_apply(&review, &user)))?;
+                // what was reviewed is used once: a new plan needs a new review (and the two buttons go away)
+                *lock(&self.review) = None;
                 Ok("Installing the components…".into())
             }
         }
@@ -972,6 +974,23 @@ impl p::UpdatesPort for RealUpdates {
     }
     fn wizards_waiting(&self) -> Vec<String> {
         waiting_lines(&self.env)
+    }
+    fn github(&self) -> Option<(bool, String)> {
+        self.env.store_api.components_github()
+    }
+    fn github_set(&self, enabled: Option<bool>, repo: &str) -> Result<String, String> {
+        self.env.need_admin()?;
+        self.env.store_api.components_github_set(enabled, repo)
+    }
+    fn review_needs_restart(&self) -> bool {
+        lock(&self.review).as_ref().is_some_and(|r| r.review.restart_machine)
+    }
+    fn allows_power(&self) -> bool {
+        self.env.storage.allows_power()
+    }
+    fn restart(&self) -> Result<(), String> {
+        // the same door as the Storage page: administrators whose policy lets them restart; the host checks again
+        restart(&self.env)
     }
 }
 

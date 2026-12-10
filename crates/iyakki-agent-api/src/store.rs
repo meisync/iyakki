@@ -132,6 +132,16 @@ pub trait StoreComponents: Send + Sync {
         let _ = (review, user);
         Err(UNAVAILABLE.into())
     }
+    /// The GitHub releases source (F-UPD-37): whether it is on and its `owner/name` address. None: this core has no such source.
+    fn components_github(&self) -> Option<(bool, String)> {
+        None
+    }
+    /// Switch the GitHub releases source and/or change its address (empty text keeps the address). The page has asked the person first. The
+    /// answer is one sentence; a refused address changes nothing.
+    fn components_github_set(&self, enabled: Option<bool>, repo: &str) -> Result<String, String> {
+        let _ = (enabled, repo);
+        Err(UNAVAILABLE.into())
+    }
 }
 
 

@@ -215,7 +215,7 @@ fn the_developer_screenshot_and_the_users_screenshot_hold_the_late_layers() {
     sh.views.model.add("Second", None).unwrap();
     sh.views_save();
     sh.render(&mut g);
-    let strip = sh.hits().iter().find(|h| h.label.starts_with("view ")).map(|h| h.rect).expect("the strip is drawn with two views");
+    let strip = sh.hits().iter().find(|h| h.label == "switch view").map(|h| h.rect).expect("the view chip is drawn in the top bar with two views");
     let bare = g.rgba().to_vec();
     key(&mut sh, Key::Char('o'));
     assert!(sh.signout_card_open());
@@ -239,7 +239,7 @@ fn the_developer_screenshot_and_the_users_screenshot_hold_the_late_layers() {
     let card = sh.hits().iter().find(|h| h.label == "Sign out").map(|h| h.rect).expect("card button");
     assert_ne!(px(&f.rgba, card.x + 4.0, card.y + 4.0), px(&bare, card.x + 4.0, card.y + 4.0), "the card's pixels are in the picture");
     let in_strip = |buf: &[u8]| (0..strip.h as usize).flat_map(|dy| (0..strip.w as usize).map(move |dx| (dx, dy))).map(|(dx, dy)| px(buf, strip.x + dx as f32, strip.y + dy as f32)).collect::<Vec<_>>();
-    assert_ne!(in_strip(&f.rgba), in_strip(&one_view), "the views strip is in the picture");
+    assert_ne!(in_strip(&f.rgba), in_strip(&one_view), "the view chip is in the picture");
     // F12: the frame kept for framing is the finished one too
     key(&mut sh, Key::Esc);
     sh.shot = Shot::Snap;

@@ -108,7 +108,14 @@ pub struct ClientEndpoint {
     media: Option<Arc<iyakki_agent::clientmedia::MediaHost>>,
     /// The cloud tenant this endpoint serves (one pod per tenant, docs/development/CLOUD-MULTITENANT-PLAN.md section 3.1); none on a machine.
     tenant: Option<String>,
+    /// How long a signed-in connection may say nothing (not even the pong that every WebSocket peer answers a ping with) before the computer closes
+    /// it and frees its screen. A phone that lost its network or went to sleep never closes its end; without this, each such connection held one of
+    /// the person's few screens for ever and the next sign-in was refused (owner bug 39).
+    idle: Duration,
 }
+
+/// The default of [`ClientEndpoint::with_idle`].
+pub const IDLE_CLOSE: Duration = Duration::from_secs(75);
 
 fn now_secs() -> i64 {
     iyakki_agent::clock::now_unix()
@@ -120,8 +127,19 @@ impl ClientEndpoint {
         ClientEndpoint::with_limit(data, broker, calls, audit, FailLimit::new(MAX_FAILS, FAIL_WINDOW))
     }
 
+    /// How long a connection may be silent before it is closed (the computer pings every third of it).
+    pub fn with_idle(mut self, idle: Duration) -> ClientEndpoint {
+        self.idle = idle;
+        self
+    }
+
+    /// One line of the audit log from the web front end (a refused browser sign-in names the reason in words; never a secret).
+    pub fn note(&self, person: &str, action: &str, detail: &str) {
+        (self.audit)(person, action, detail)
+    }
+
     pub fn with_limit(data: &Path, broker: Arc<Broker>, calls: Arc<dyn CallHandler>, audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, fails: FailLimit) -> ClientEndpoint {
-        ClientEndpoint { data: data.to_path_buf(), broker, calls, audit, fails, ring: Mutex::new(EventRing::new(EVENT_RING)), open: Mutex::new(HashMap::new()), next_open: AtomicU64::new(1), media: None, tenant: None }
+        ClientEndpoint { data: data.to_path_buf(), broker, calls, audit, fails, ring: Mutex::new(EventRing::new(EVENT_RING)), open: Mutex::new(HashMap::new()), next_open: AtomicU64::new(1), media: None, tenant: None, idle: IDLE_CLOSE }
     }
 
     /// Serve the media half too (EXPERIMENTAL): the hello then offers `audio.out`, `clipboard.text`, `camera.frames`, `client.camera` and
@@ -261,6 +279,11 @@ struct Session<'a> {
     resumed: bool,
     /// D-CONN-1: the sign-out mark of the device when it was proven; a different one later ends the session.
     signout0: u64,
+    /// A resumed session: whether the person's vault was open at the last look (none until the first look), to say it once when that changes.
+    vault_was: Option<bool>,
+    /// The last time anything came from the client, and when the computer last pinged it (a silent connection is closed after `ep.idle`).
+    last_rx: Instant,
+    last_ping: Instant,
 }
 
 fn say(out: &mut Vec<u8>, m: &ServerMsg) {
@@ -274,7 +297,7 @@ fn say_app(out: &mut Vec<u8>, m: &proto::AppMsg) {
 
 impl<'a> Session<'a> {
     fn new(ep: &'a ClientEndpoint, peer: &'a str) -> Session<'a> {
-        Session { ep, peer, negotiated: false, challenge: None, device: None, open: None, person: None, screen: None, pump: None, sent_seq: 0, sign_in_fails: 0, out: Vec::new(), close: false, agreed: Vec::new(), media: media::MediaState::default(), counted_screen: false, app: None, files: Default::default(), asked_mode: None, port_off_said: false, watching: false, ask_at: None, watch_digest: None, watch_next: 0, watch_pushed: 0, by_password: false, resumed: false, signout0: 0 }
+        Session { ep, peer, negotiated: false, challenge: None, device: None, open: None, person: None, screen: None, pump: None, sent_seq: 0, sign_in_fails: 0, out: Vec::new(), close: false, agreed: Vec::new(), media: media::MediaState::default(), counted_screen: false, app: None, files: Default::default(), asked_mode: None, port_off_said: false, watching: false, ask_at: None, watch_digest: None, watch_next: 0, watch_pushed: 0, by_password: false, resumed: false, signout0: 0, vault_was: None, last_rx: Instant::now(), last_ping: Instant::now() }
     }
 
     /// Say why and end the connection.
@@ -302,7 +325,10 @@ impl<'a> Session<'a> {
             let now = t0.elapsed().as_millis() as u64;
             match conn.read(&mut buf) {
                 Ok(0) => return,
-                Ok(n) => parser.push(&buf[..n]),
+                Ok(n) => {
+                    self.last_rx = Instant::now();
+                    parser.push(&buf[..n])
+                }
                 Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => {}
                 Err(_) => return,
             }
@@ -334,6 +360,18 @@ impl<'a> Session<'a> {
             if !self.close && self.device.is_none() && t0.elapsed() > hello_deadline {
                 self.refuse(ErrorCode::Closed, "too slow");
             }
+            // a connection that has said nothing (not even the pong to the computer's ping) for the idle time is dead: it is closed and its screen freed
+            if !self.close && self.device.is_some() {
+                if self.last_rx.elapsed() >= self.ep.idle {
+                    let who = self.person.clone().unwrap_or_default();
+                    let dev = self.device.as_ref().map(|d| format!("{} ({})", d.name, d.id)).unwrap_or_default();
+                    (self.ep.audit)(&who, "client.session.idle", &format!("{dev}: nothing was heard for {} s, so the connection was closed and its screen freed", self.ep.idle.as_secs()));
+                    self.close = true;
+                } else if self.last_ping.elapsed() >= self.ep.idle / 3 {
+                    self.last_ping = Instant::now();
+                    self.out.extend(ws::frame(0x9, &[]));
+                }
+            }
             // a revoke (from Settings, another program, or this endpoint) or switching the setting off ends the session within a second
             if !self.close && (self.open.as_ref().is_some_and(|(_, k)| k.load(Ordering::Relaxed)) || last_check.elapsed() >= Duration::from_secs(1)) {
                 last_check = Instant::now();
@@ -349,6 +387,9 @@ impl<'a> Session<'a> {
                     } else {
                         link::touch_device(&self.ep.data, &d.id, now_secs());
                     }
+                }
+                if !self.close && self.resumed {
+                    self.watch_vault(gate);
                 }
                 if !self.close && !self.ep.enabled() {
                     say(&mut self.out, &ServerMsg::Bye { reason: "disabled".into() });
@@ -511,7 +552,10 @@ impl<'a> Session<'a> {
                 }
             }
             // the token is spent; make a new link
-            Err(e) => self.refuse(ErrorCode::BadEnrolment, &e),
+            Err(e) => {
+                (self.ep.audit)(&by, "client.enrol.refused", &format!("{name}: {e}"));
+                self.refuse(ErrorCode::BadEnrolment, &e)
+            }
         }
     }
 
@@ -522,25 +566,28 @@ impl<'a> Session<'a> {
             return self.refuse(ErrorCode::BadSequence, "this connection is already a known device");
         }
         if self.ep.fails.blocked(self.peer) {
-            return self.refuse(ErrorCode::RateLimited, "too many failed tries, wait a minute");
+            (self.ep.audit)("", "client.auth.refused", "too many failed tries from this address: it must wait a minute");
+            return self.refuse(ErrorCode::RateLimited, "Too many failed tries from this address. Wait a minute, then try again.");
         }
         let Some(parsed) = iyakki_link::sigscheme::parse_authorization(authorization) else {
             self.ep.fails.fail(self.peer);
+            (self.ep.audit)("", "client.auth.refused", "the device's answer was not understood");
             return self.refuse(ErrorCode::BadMessage, "that answer is not understood");
         };
         let Some(dev) = link::get_device(&self.ep.data, &parsed.id) else {
             self.ep.fails.fail(self.peer);
-            return self.refuse(ErrorCode::DeviceUnknown, "that device is not known: connect with a new link");
+            (self.ep.audit)("", "client.auth.refused", &format!("the computer does not know the device {} (forgotten or never paired)", parsed.id));
+            return self.refuse(ErrorCode::DeviceUnknown, "This computer does not know this phone any more. Pair it again with a new link from Settings.");
         };
         if !dev.active() {
             self.ep.fails.fail(self.peer);
-            (self.ep.audit)("", "client.auth.refused", &format!("revoked {}", dev.id));
-            return self.refuse(ErrorCode::DeviceRevoked, "that device was revoked");
+            (self.ep.audit)("", "client.auth.refused", &format!("the device {} ({}) was removed on this computer", dev.name, dev.id));
+            return self.refuse(ErrorCode::DeviceRevoked, "This phone was removed on the computer. Pair it again with a new link from Settings.");
         }
         let now = now_secs();
         if let Err(e) = link::verify_answer(&dev, authorization, &challenge, now.max(0) as u64) {
             self.ep.fails.fail(self.peer);
-            (self.ep.audit)("", "client.auth.refused", &format!("signature {}", dev.id));
+            (self.ep.audit)("", "client.auth.refused", &format!("the key of the device {} ({}) did not match", dev.name, dev.id));
             let (code, words) = match e {
                 AuthError::Malformed => (ErrorCode::BadMessage, "that answer is not understood"),
                 AuthError::BadSignature => (ErrorCode::BadSignature, "that signature does not match"),
@@ -551,6 +598,8 @@ impl<'a> Session<'a> {
         link::touch_device(&self.ep.data, &dev.id, now);
         self.signout0 = link::resume::signout_mark(&self.ep.data, &dev.id);
         self.open = Some(reg);
+        // a connection of a known device goes to the activity log (name and id, never a key or ticket), not onto a page as a row
+        (self.ep.audit)("", "client.connect", &format!("{} {}", dev.name, dev.id));
         say(&mut self.out, &ServerMsg::Authed { device: dev.id.clone(), name: dev.name.clone() });
         self.device = Some(dev);
     }
@@ -581,12 +630,13 @@ impl<'a> Session<'a> {
             return self.complain(ErrorCode::BadSequence, "already signed in");
         }
         if self.ep.fails.blocked(self.peer) {
-            return self.refuse(ErrorCode::RateLimited, "too many failed tries, wait a minute");
+            (self.ep.audit)("", "client.signin.refused", &format!("{} ({}): too many failed tries from this address, it must wait a minute", dev.name, dev.id));
+            return self.refuse(ErrorCode::RateLimited, "Too many failed tries from this address. Wait a minute, then try again.");
         }
         // a cloud tenant: a device belongs to the person who made its link (checked before the password is looked at, so nothing is learnt)
         if self.ep.tenant.is_some() && dev.by != user.trim() {
-            (self.ep.audit)("", "client.signin.refused", &format!("other_person {}", dev.id));
-            return self.complain(ErrorCode::RoleDenied, "this device was added by another person of this tenant");
+            (self.ep.audit)("", "client.signin.refused", &format!("{} ({}): the device was added by another person of this tenant", dev.name, dev.id));
+            return self.complain(ErrorCode::RoleDenied, "This phone was paired by another person of this tenant. Pair it again with your own link from Settings.");
         }
         match gate.login(user, password) {
             Ok(screen) => {
@@ -605,15 +655,22 @@ impl<'a> Session<'a> {
             Err(LoginError::Invalid) => {
                 self.ep.fails.fail(self.peer);
                 self.sign_in_fails += 1;
-                (self.ep.audit)("", "client.signin.refused", &dev.id);
+                (self.ep.audit)("", "client.signin.refused", &format!("{} ({}): wrong name or password", dev.name, dev.id));
                 if self.sign_in_fails >= MAX_SIGN_IN_FAILS {
-                    self.refuse(ErrorCode::SignInRefused, "wrong name or password");
+                    self.refuse(ErrorCode::SignInRefused, "The name or the password is wrong. Check both and try again.");
                 } else {
-                    self.complain(ErrorCode::SignInRefused, "wrong name or password");
+                    self.complain(ErrorCode::SignInRefused, "The name or the password is wrong. Check both and try again.");
                 }
             }
-            Err(LoginError::Throttled(s)) => self.complain(ErrorCode::RateLimited, &format!("too many wrong passwords, try again in {s} s")),
-            Err(LoginError::Other(_)) => self.complain(ErrorCode::Internal, "sign-in is not available now"),
+            Err(LoginError::Throttled(s)) => {
+                (self.ep.audit)("", "client.signin.refused", &format!("{} ({}): too many wrong passwords for this account, it must wait {s} s", dev.name, dev.id));
+                self.complain(ErrorCode::RateLimited, &format!("Too many wrong passwords. Wait {s} seconds, then try again."))
+            }
+            Err(LoginError::Other(why)) => {
+                // the reason goes to the log in words (the core's own sentence holds no secret); the phone gets a sentence and one action
+                (self.ep.audit)("", "client.signin.refused", &format!("{} ({}): the computer could not open the screen: {why}", dev.name, dev.id));
+                self.complain(ErrorCode::Internal, &format!("The computer could not open your screen: {}", resume::plain(&why)))
+            }
         }
     }
 

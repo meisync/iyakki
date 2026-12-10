@@ -595,6 +595,7 @@ pub mod vpn_sys;
 pub mod vpntools;
 pub use iyakki_shared::bluetoothpair;
 pub mod bluetoothtools;
+pub mod phonetools;
 pub mod btaac;
 pub mod camdecode;
 pub mod btaudiotools;
@@ -608,6 +609,8 @@ mod vpn_wgwait_tests;
 mod vpntools_tests;
 #[cfg(test)]
 mod bluetoothtools_tests;
+#[cfg(test)]
+mod phonetools_tests;
 
 #[cfg(test)]
 mod gitworktools_tests;

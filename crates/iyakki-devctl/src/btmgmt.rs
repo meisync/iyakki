@@ -1501,4 +1501,118 @@ mod tests {
         assert!(!ops.contains(&OP_SET_SSP) && !ops.contains(&OP_SET_BREDR), "unsupported settings are not asked for");
         assert!(ops.contains(&OP_SET_LE));
     }
+
+    #[test]
+    fn status_text_names_every_code_the_kernel_sends_and_never_an_empty_one() {
+        for code in 0u8..=20 {
+            let t = status_text(code);
+            assert!(!t.is_empty() && t != "unknown error", "code {code} has plain words");
+        }
+        assert_eq!(status_text(200), "unknown error");
+        assert!(status_text(20).contains("root"));
+    }
+
+    #[test]
+    fn a_16_bit_uuid_is_widened_on_the_bluetooth_base_in_the_kernels_byte_order() {
+        let v = uuid128_le(0x110b, 0x20);
+        assert_eq!(v.len(), 17);
+        assert_eq!(&v[12..14], &[0x0b, 0x11], "the 16 bits sit at bytes 12 and 13, low byte first");
+        assert_eq!(&v[0..4], &[0xfb, 0x34, 0x9b, 0x5f], "the base starts with the end of ...00805F9B34FB");
+        assert_eq!(v[16], 0x20, "the service class hint is last");
+    }
+
+    #[test]
+    fn classify_reads_the_class_then_the_appearance_then_the_services() {
+        // class of device: major 5 (peripheral), bits 6-7 pick keyboard / pointing device
+        assert_eq!(classify(Some(0x0005_40), None, &[]), Kind::Keyboard);
+        assert_eq!(classify(Some(0x0005_80), None, &[]), Kind::Mouse);
+        assert_eq!(classify(Some(0x0002_0c), None, &[]), Kind::Phone);
+        assert_eq!(classify(Some(0x0001_0c), None, &[]), Kind::Computer);
+        assert_eq!(classify(Some(0x0004_04), None, &[]), Kind::Headphones);
+        assert_eq!(classify(Some(0x0004_14), None, &[]), Kind::Speaker);
+        // a low-energy device has no class: the appearance decides (category 0x0f = HID)
+        assert_eq!(classify(None, Some((0x0f << 6) | 1), &[]), Kind::Keyboard);
+        assert_eq!(classify(None, Some((0x0f << 6) | 2), &[]), Kind::Mouse);
+        assert_eq!(classify(None, Some((0x0f << 6) | 3), &[]), Kind::Gamepad);
+        assert_eq!(classify(None, Some(0x01 << 6), &[]), Kind::Phone);
+        // neither: the advertised services decide
+        assert_eq!(classify(None, None, &[0x110b]), Kind::Speaker);
+        assert_eq!(classify(None, None, &[0x1812]), Kind::Keyboard);
+        assert_eq!(classify(None, None, &[0x180f]), Kind::Other);
+    }
+
+    #[test]
+    fn a_found_event_that_is_too_short_or_lies_about_its_length_is_dropped() {
+        assert!(parse_found(&[0u8; 13]).is_none());
+        let mut p = vec![0u8; 14];
+        p[12] = 9; // says nine bytes of advertising data, none follow
+        assert!(parse_found(&p).is_none());
+        let mut ok = vec![0x66, 0x55, 0x44, 0x33, 0x22, 0x11, ADDR_LE_PUBLIC, 0xd8, 0, 0, 0, 0, 3, 0, 2, 0x09, b'K'];
+        let f = parse_found(&ok).expect("a well formed event");
+        assert_eq!((f.address.as_str(), f.addr_type, f.rssi, f.name.as_str()), ("11:22:33:44:55:66", ADDR_LE_PUBLIC, -40, "K"));
+        ok[12] = 2;
+        assert!(parse_found(&ok).is_some(), "a shorter declared length still reads");
+    }
+
+    #[test]
+    fn a_stopped_scan_returns_what_it_has_at_once_and_a_bad_eir_run_does_not_loop() {
+        let stop = std::sync::atomic::AtomicBool::new(true);
+        let mut m = fake(vec![(OP_START_DISCOVERY, vec![complete(OP_START_DISCOVERY, 0, 0, &[7])])]);
+        // a watchdog thread flips a flag if the scan is still running after the budget; no clock is read here
+        let hung = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+        let h2 = hung.clone();
+        let dog = std::thread::spawn(move || {
+            if done_rx.recv_timeout(Duration::from_secs(5)).is_err() {
+                h2.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
+        let got = m.scan_types_until(0, Duration::from_secs(30), 7, Some(&stop)).unwrap();
+        let _ = done_tx.send(());
+        dog.join().unwrap();
+        assert!(got.is_empty());
+        assert!(!hung.load(std::sync::atomic::Ordering::SeqCst), "the Stop button ends a 30 second scan");
+        // a zero length field ends the walk instead of spinning
+        assert_eq!(parse_eir(&[0, 9, 9, 9]).0, "");
+        // a field longer than the buffer ends the walk with what came before
+        assert_eq!(parse_eir(&[2, 0x09, b'A', 9, 0x09, b'B']).0, "A");
+    }
+
+    #[test]
+    fn the_small_controller_commands_send_the_bytes_the_kernel_expects_and_refuse_bad_addresses() {
+        let mut m = fake(vec![
+            (OP_SET_IO_CAPABILITY, vec![complete(OP_SET_IO_CAPABILITY, 0, 0, &[])]),
+            (OP_ADD_DEVICE, vec![complete(OP_ADD_DEVICE, 0, 0, &[])]),
+            (OP_SET_DEV_CLASS, vec![complete(OP_SET_DEV_CLASS, 0, 0, &[])]),
+            (OP_ADD_UUID, vec![complete(OP_ADD_UUID, 0, 0, &[])]),
+        ]);
+        m.set_io_capability(0, IO_KEYBOARD_DISPLAY).unwrap();
+        m.add_device(0, "11:22:33:44:55:66", ADDR_LE_PUBLIC, ADD_DEVICE_AUTO_CONNECT).unwrap();
+        m.set_device_class(0, 4, 5).unwrap();
+        m.add_uuid16(0, 0x110b, 0x20).unwrap();
+        let sent = &m.t.sent;
+        assert_eq!(sent[0], encode(OP_SET_IO_CAPABILITY, 0, &[IO_KEYBOARD_DISPLAY]));
+        assert_eq!(sent[1], encode(OP_ADD_DEVICE, 0, &[0x66, 0x55, 0x44, 0x33, 0x22, 0x11, ADDR_LE_PUBLIC, ADD_DEVICE_AUTO_CONNECT]));
+        assert_eq!(sent[2], encode(OP_SET_DEV_CLASS, 0, &[4, 5]));
+        assert_eq!(sent[3], encode(OP_ADD_UUID, 0, &uuid128_le(0x110b, 0x20)));
+        let before = m.t.sent.len();
+        assert!(matches!(m.add_device(0, "nope", 1, 2), Err(Error::Protocol(_))));
+        assert!(matches!(m.unpair(0, "11:22", 1), Err(Error::Protocol(_))));
+        assert_eq!(m.t.sent.len(), before, "a bad address sends nothing to the controller");
+    }
+
+    #[test]
+    fn discovery_types_turns_on_a_supported_radio_that_is_off_and_names_what_can_be_searched() {
+        let off = info_with(SET_POWERED | SET_LE | SET_BREDR, SET_POWERED);
+        let on = info_with(SET_POWERED | SET_LE | SET_BREDR, SET_POWERED | SET_LE | SET_BREDR);
+        let mut m = fake(vec![
+            (OP_READ_INFO, vec![complete(OP_READ_INFO, 0, 0, &off)]),
+            (OP_SET_BREDR, vec![complete(OP_SET_BREDR, 0, 0, &SET_BREDR.to_le_bytes())]),
+            (OP_SET_LE, vec![complete(OP_SET_LE, 0, 0, &SET_LE.to_le_bytes())]),
+        ]);
+        m.t.script.push((OP_READ_INFO, vec![complete(OP_READ_INFO, 0, 0, &on)]));
+        assert_eq!(m.discovery_types(0).unwrap(), 7, "classic (1) plus both low energy kinds (6)");
+        let ops: Vec<u16> = m.t.sent.iter().map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
+        assert!(ops.contains(&OP_SET_BREDR) && ops.contains(&OP_SET_LE));
+    }
 }

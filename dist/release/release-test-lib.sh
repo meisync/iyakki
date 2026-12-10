@@ -18,6 +18,8 @@ SIG_ONEBYTE=92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085a
 VER=0.1.0-alpha.14; TAG=v$VER
 # the tests sign with a made-up key: the stage tool's published-key guard is switched off here and tested on its own in test-stage-release.sh
 export IYAKKI_RELEASE_PUBKEY=none
+# the security section of the notes: a fixed fake (the real one runs cargo deny); security-notes.sh and the gate have their own tests
+printf '## Security check\n\n* Date: 2026-01-01 (fake).\n' > "$TMP/security.md"; export IYAKKI_SECURITY_FILE="$TMP/security.md"
 mkkey()  { printf '%s\n' "$SEED" > "$TMP/rel.key"; chmod 600 "$TMP/rel.key"; KEY="$TMP/rel.key"; }
 mkpub()  { printf '# test public key\n%s\n' "$PUB" > "$TMP/rel.pub"; PUBF="$TMP/rel.pub"; }
 # fixture folder of "built images": small files with distinct content

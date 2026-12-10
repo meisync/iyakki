@@ -314,6 +314,8 @@ pub fn skeleton(kind: &str) -> Value {
         "join" => json!({"mode": "any"}),
         "end" => json!({"outputs": {}}),
         "cam_photo" => json!({"keep": false}),
+        "phone_send" => json!({"to": "", "text": ""}),
+        "phone_call" => json!({"to": ""}),
         "remote_flow" => json!({"machine": "", "flow": "", "wait_s": 300}),
         "br_open" => json!({"url": "http://localhost:8080/", "wait": "idle"}),
         "br_screenshot" => json!({"name": "screenshot"}),

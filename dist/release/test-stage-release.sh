@@ -168,7 +168,58 @@ check "the notes say the macOS writer is not notarised" grep -qi 'not notarised'
 check "the notes no longer say macOS has no writer" sh -c "! grep -q 'Writers for macOS and Windows do not exist yet' '$M/RELEASE-NOTES.md'"
 check "the draft without it does not claim a macOS file" sh -c "! grep -q 'not notarised' '$TMP/out/RELEASE-NOTES.md'"
 
+# F-CLIENT-10: the macOS window program (a tarball of the universal iyakki-desktop) is staged when given, under its fixed name; the notes say it is experimental and not notarised
+printf 'fake window tarball\n' > "$TMP/wmac"
+mkgh; rm -rf "$TMP/outwm"
+check "without the window file the plan has no window line" sh -c "! IYAKKI_RELEASE_KEY='$KEY' sh '$STAGE' --tag '$TAG' --images '$TMP/img' --usbwrite '$UW' --install '$INS' --out '$TMP/outwm' --dry-run | grep -q 'window-macos'"
+check "with it the plan names the macOS window tarball" sh -c "IYAKKI_RELEASE_KEY='$KEY' sh '$STAGE' --tag '$TAG' --images '$TMP/img' --usbwrite '$UW' --install '$INS' --window-macos '$TMP/wmac' --out '$TMP/outwm' --dry-run | grep -q 'iyakki-window-$VER-macos-universal.tar.gz'"
+check_not "an empty or missing window file is refused" env IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --window-macos "$TMP/nothing" --out "$TMP/outwm" --dry-run
+IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --window-macos "$TMP/wmac" --out "$TMP/outwm" > "$TMP/lastwm.txt" 2>&1; rc=$?
+check "staging with the window tarball succeeds" test $rc = 0
+WM="$TMP/outwm"
+check "the window tarball has its fixed name" cmp "$WM/iyakki-window-$VER-macos-universal.tar.gz" "$TMP/wmac"
+check "SHA256SUMS lists the window tarball and verifies" sh -c "grep -q 'window-$VER-macos-universal.tar.gz\$' '$WM/SHA256SUMS' && cd '$WM' && sha256sum -c SHA256SUMS && sh '$VERIFY' --pubkey '$PUBF' '$WM'"
+check "the notes call the window experimental and not notarised" sh -c "grep -q '^## macOS window' '$WM/RELEASE-NOTES.md' && grep -qi 'experimental' '$WM/RELEASE-NOTES.md' && grep -qi 'not notarised' '$WM/RELEASE-NOTES.md'"
+check "the draft without it has no window section" sh -c "! grep -q '^## macOS window' '$TMP/out/RELEASE-NOTES.md'"
+
 # D-TRIAGE-4 (9): the Windows file is cross-built, listed in the signed manifest, and NOT scanned by an antivirus program; the notes say so
 check "the Windows notes say the program was cross-built and not scanned" sh -c "grep -qi 'cross-built' '$W/RELEASE-NOTES.md' && grep -qi 'not scanned by an antivirus' '$W/RELEASE-NOTES.md'"
 check "the Windows notes say it has not run on real Windows by the project" grep -qi 'has not been run on real' "$W/RELEASE-NOTES.md"
+# D-GH-UPDATE-1: component files for updates from GitHub Releases (--components), covered by the signed SHA256SUMS
+mkdir -p "$TMP/comp"; rm -rf "$TMP/outc"
+printf 'blob one\n' > "$TMP/blobsrc"; BSHA="$(sha256sum "$TMP/blobsrc" | cut -d' ' -f1)"
+cp "$TMP/blobsrc" "$TMP/comp/iyakki-blob-$BSHA"; printf '{"v":1}\n' > "$TMP/comp/iyakki-$VER-components-x86_64.json"
+mkgh
+check "--components shows the files in the plan" sh -c "IYAKKI_RELEASE_KEY='$KEY' sh '$STAGE' --tag '$TAG' --images '$TMP/img' --usbwrite '$UW' --install '$INS' --components '$TMP/comp' --out '$TMP/outc' --dry-run | grep -q 'iyakki-blob-$BSHA'"
+IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --components "$TMP/comp" --out "$TMP/outc" > "$TMP/lastc.txt" 2>&1; rc=$?
+check "staging with components succeeds" test $rc = 0
+C="$TMP/outc"
+check "the components file and the blob are staged and listed in the signed SHA256SUMS" sh -c "grep -q 'iyakki-blob-$BSHA\$' '$C/SHA256SUMS' && grep -q 'components-x86_64.json\$' '$C/SHA256SUMS' && cd '$C' && sha256sum -c SHA256SUMS && sh '$VERIFY' --pubkey '$PUBF' '$C'"
+check "the draft without --components has none" sh -c "! grep -q 'components' '$TMP/out/SHA256SUMS'"
+printf 'tampered\n' > "$TMP/comp/iyakki-blob-$BSHA"
+check_not "a blob that does not match its name is refused" env IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --components "$TMP/comp" --out "$TMP/outc2" --dry-run
+rm -f "$TMP/comp/iyakki-$VER-components-x86_64.json"
+check_not "a components folder without the components file is refused" env IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --components "$TMP/comp" --out "$TMP/outc3" --dry-run
+# F-UPD-38: end to end, the folder build-components.sh makes is the folder --components takes, and the signed list covers every file of it
+mkdir -p "$TMP/layers2"; printf 'kernel two\n' > "$TMP/layers2/kernel"; printf 'core two\n' > "$TMP/layers2/core"
+check "build-components.sh makes the folder for the draft" sh "$HERE/build-components.sh" --version "$VER" --arch x86_64 --layers "$TMP/layers2" --out "$TMP/comp2" --built-from abc123
+rm -rf "$TMP/oute"; mkgh
+IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --components "$TMP/comp2" --out "$TMP/oute" > "$TMP/laste.txt" 2>&1; rc=$?
+check "staging the built component files succeeds" test $rc = 0
+E="$TMP/oute"
+staged_all() { for f in "$TMP"/comp2/*; do b="$(basename "$f")"; grep -q "  $b\$" "$E/SHA256SUMS" && cmp -s "$f" "$E/$b" || return 1; done; }
+check "every file build-components.sh made is staged and listed in the signed SHA256SUMS" staged_all
+check "and the staged folder checks and verifies against the published key" sh -c "cd '$E' && sha256sum -c SHA256SUMS && sh '$VERIFY' --pubkey '$PUBF' '$E'"
+mkdir -p "$TMP/nodeny"; printf '#!/bin/sh\nexit 1\n' > "$TMP/nodeny/cargo"; chmod 755 "$TMP/nodeny/cargo"
+
+# owner 2026-12-09: the notes always carry the "## Security check" section; when it cannot be made, nothing is staged
+check "the notes carry the Security check section" grep -q '^## Security check' "$TMP/out/RELEASE-NOTES.md"
+check "the Security check section is the given one" grep -q 'Date: 2026-01-01 (fake)' "$TMP/out/RELEASE-NOTES.md"
+printf 'no heading here\n' > "$TMP/badsec.md"
+check_not "refuses a security file that has no Security check heading" run_stage --security-file "$TMP/badsec.md" --out "$TMP/outsec1"
+SAVEF="$IYAKKI_SECURITY_FILE"; unset IYAKKI_SECURITY_FILE
+check_not "refuses to stage when security-notes.sh cannot run (a fake cargo-deny that fails)" env PATH="$TMP/nodeny:$PATH" IYAKKI_RELEASE_KEY="$KEY" sh "$STAGE" --tag "$TAG" --images "$TMP/img" --usbwrite "$UW" --install "$INS" --out "$TMP/outsec2"
+check "and wrote nothing" test ! -e "$TMP/outsec2/SHA256SUMS"
+export IYAKKI_SECURITY_FILE="$SAVEF"
+
 done_tests

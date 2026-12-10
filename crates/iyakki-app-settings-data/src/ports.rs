@@ -725,6 +725,26 @@ pub trait UpdatesPort: AreaPort {
     fn set_source_url(&self, url: &str) -> Result<String, String>;
     /// Setup steps an app brought that wait for a person.
     fn wizards_waiting(&self) -> Vec<String>;
+    /// The switch and the address of the GitHub releases source (F-UPD-39): None when the core did not serve it.
+    fn github(&self) -> Option<(bool, String)> {
+        None
+    }
+    /// Change the switch and/or the address (empty text keeps the address); the answer is one sentence. The page has already asked the person.
+    fn github_set(&self, _enabled: Option<bool>, _repo: &str) -> Result<String, String> {
+        Err("GitHub updates are not available here.".into())
+    }
+    /// The review that `ComponentsReview` read says a part of the boot partition or the system image changes, so the machine must restart.
+    fn review_needs_restart(&self) -> bool {
+        false
+    }
+    /// This account may restart the machine (the power door's own policy).
+    fn allows_power(&self) -> bool {
+        false
+    }
+    /// Restart the machine through the core's power door (it checks the policy again); the page asked and audits.
+    fn restart(&self) -> Result<(), String> {
+        Err("Restarting is not available here.".into())
+    }
 }
 
 type Previews = Vec<(String, Result<Preview, String>)>;
@@ -741,6 +761,10 @@ struct UpdInner {
     wizards: Vec<String>,
     review: Option<String>,
     admin: bool,
+    github: Option<(bool, String)>,
+    review_restart: bool,
+    power: bool,
+    restarts: usize,
 }
 
 #[derive(Clone)]
@@ -766,9 +790,26 @@ impl MemUpdates {
                 wizards: vec![],
                 review: None,
                 admin,
+                github: Some((false, "meisync/iyakki".into())),
+                review_restart: false,
+                power: true,
+                restarts: 0,
             })),
             audit: Default::default(),
         }
+    }
+    pub fn set_github(&self, g: Option<(bool, &str)>) {
+        lock(&self.inner).github = g.map(|(e, r)| (e, r.to_string()));
+    }
+    pub fn set_review_restart(&self, on: bool) {
+        lock(&self.inner).review_restart = on;
+    }
+    pub fn set_power(&self, on: bool) {
+        lock(&self.inner).power = on;
+    }
+    /// How many times the machine was asked to restart.
+    pub fn restarts(&self) -> usize {
+        lock(&self.inner).restarts
     }
     /// F-SDK-9812: no update pack in sight (the list the page shows is empty and served).
     pub fn without_packs(&self) {
@@ -895,6 +936,35 @@ impl UpdatesPort for MemUpdates {
     }
     fn wizards_waiting(&self) -> Vec<String> {
         lock(&self.inner).wizards.clone()
+    }
+    fn github(&self) -> Option<(bool, String)> {
+        lock(&self.inner).github.clone()
+    }
+    fn github_set(&self, enabled: Option<bool>, repo: &str) -> Result<String, String> {
+        self.call(format!("github {enabled:?} {repo}"))?;
+        let mut i = lock(&self.inner);
+        let g = i.github.as_mut().ok_or("GitHub updates are not available here.")?;
+        if let Some(e) = enabled {
+            g.0 = e;
+        }
+        if !repo.is_empty() {
+            if !repo.contains('/') {
+                return Err("The GitHub address must look like owner/name.".into());
+            }
+            g.1 = repo.to_string();
+        }
+        Ok(format!("GitHub release updates are {} (from {}).", if g.0 { "on" } else { "off" }, g.1))
+    }
+    fn review_needs_restart(&self) -> bool {
+        lock(&self.inner).review_restart
+    }
+    fn allows_power(&self) -> bool {
+        lock(&self.inner).power
+    }
+    fn restart(&self) -> Result<(), String> {
+        self.call("restart".into())?;
+        lock(&self.inner).restarts += 1;
+        Ok(())
     }
 }
 

@@ -36,6 +36,16 @@ fn file(sys: &Path, f: &str) -> String {
     panic!("{f} stayed empty")
 }
 
+/// Changes the made-up temperature the way a sensor does: the file is never seen empty or half written. `fs::write` truncates first, so the
+/// service reading at that moment saw "cannot read" and handed the fans back for a reason the test did not mean (a file shared between the
+/// test thread that writes it and the service thread that reads it).
+fn set_temp(sys: &Path, milli: &str) {
+    let dir = sys.join("class/hwmon/hwmon3");
+    let tmp = dir.join("temp1_input.new");
+    fs::write(&tmp, milli).unwrap();
+    fs::rename(&tmp, dir.join("temp1_input")).unwrap();
+}
+
 fn wait(mut f: impl FnMut() -> bool) -> bool {
     let __wall = std::time::Instant::now();
     while __wall.elapsed() < std::time::Duration::from_secs(30) {
@@ -76,7 +86,7 @@ fn nothing_is_written_while_the_setting_is_off_then_it_takes_over_follows_the_cu
     let hot: u32 = file(&sys, "fan1_output").parse().unwrap();
     assert!(hot > 1200 && hot <= 6200, "{hot}");
     // a cooler machine lowers the speed once it is far enough below the last step
-    fs::write(sys.join("class/hwmon/hwmon3/temp1_input"), "50000").unwrap();
+    set_temp(&sys, "50000");
     assert!(wait(|| file(&sys, "fan1_output") == "1200"));
     // turning it off hands the fans back
     save(&dir, &Setting { enabled: false, ..Setting::default() }).unwrap();
@@ -84,9 +94,9 @@ fn nothing_is_written_while_the_setting_is_off_then_it_takes_over_follows_the_cu
     // an implausible reading hands them back too, and the service keeps running
     save(&dir, &Setting { enabled: true, ..Setting::default() }).unwrap();
     assert!(wait(|| file(&sys, "fan1_manual") == "1"));
-    fs::write(sys.join("class/hwmon/hwmon3/temp1_input"), "0").unwrap();
+    set_temp(&sys, "0");
     assert!(wait(|| file(&sys, "fan1_manual") == "0"));
-    fs::write(sys.join("class/hwmon/hwmon3/temp1_input"), "70000").unwrap();
+    set_temp(&sys, "70000");
     assert!(wait(|| file(&sys, "fan1_manual") == "1"));
     stop.store(true, Ordering::SeqCst);
     h.join().unwrap();

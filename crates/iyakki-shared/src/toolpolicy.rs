@@ -19,6 +19,8 @@ pub fn hard_ask(name: &str, args: &Value) -> Option<&'static str> {
         "google_drive_registration_request" | "google_drive_registration_remove" => return Some("the Google Drive registration values are secrets the person types or removes on their own screen, so these always ask and Auto mode never approves them"),
         // F-SDK-9950g: the same for the Google service account keys: the key form, the switch and the delete question are the person's own
         "google_service_account_add" | "google_service_account_switch" | "google_service_account_remove" => return Some("a Google service account key is a secret the person types, switches or deletes on their own screen, so these always ask and Auto mode never approves them"),
+        // D-BT-PHONE-1 and 2: a message or a call goes to another person in the person's name, the allowed list decides who a flow may reach by itself
+        "phone_send" | "phone_call" | "phone_allowed_add" | "phone_allowed_edit" | "phone_allowed_remove" | "phone_flow_approve" => return Some("sending a text, placing a call and changing who may be reached (the allowed numbers, the flows that may use the phone) always ask, with the name, the number and the exact text on the card; a session grant, Auto, trusted-dev and hands-off mode never answer them"),
         "camera_photo" | "camera_record_start" | "camera_passport" => return Some("the camera is private: it always asks (Allow for 5 minutes at most)"),
         "camera_recording_set" if text("mode") != "off" && text("mode") != "" => return Some("turning a camera's recording on always asks, with what is stored, where and for how long on the card"),
         "camera_export" => return Some("exporting recorded pictures (the copies are not encrypted) always asks"),

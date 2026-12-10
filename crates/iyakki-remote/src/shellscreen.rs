@@ -67,6 +67,9 @@ impl Gate for ShellGate {
         self.c.push_pages()
     }
 
+    fn vault_unlocked(&self, user: &str) -> Option<bool> {
+        Some(self.c.vault_unlocked(user))
+    }
     fn device_keys(&self, user: &str) -> Vec<[u8; 32]> {
         self.c.device_keys(user)
     }
@@ -179,6 +182,9 @@ impl Gate for AutoGate {
     }
     fn push_pages(&self) -> Option<std::sync::Arc<iyakki_agent::webpush_page::PushPages>> {
         self.shell.push_pages()
+    }
+    fn vault_unlocked(&self, user: &str) -> Option<bool> {
+        self.shell.vault_unlocked(user)
     }
     fn device_keys(&self, user: &str) -> Vec<[u8; 32]> {
         self.shell.device_keys(user)

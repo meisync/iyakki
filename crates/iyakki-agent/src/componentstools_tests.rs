@@ -64,7 +64,7 @@ fn it_is_a_safe_read_only_tool_that_asks_nobody_and_installs_nothing() {
     let d = defs.iter().find(|d| d.spec.name == "components_status").unwrap();
     assert_eq!(d.risk, Risk::Safe);
     assert!(d.spec.description.contains("never downloads or installs"));
-    assert_eq!(defs.len(), 3, "the status, the apply and the channel choice");
+    assert_eq!(defs.len(), 6, "the status, the apply, the channel choice and the three GitHub tools");
     assert!(t.preview("components_status", &serde_json::json!({})).is_none() && t.refusal("components_status", &serde_json::json!({})).is_none());
     assert!(t.approved_always("components_status") && !t.pre_approved("components_status"));
     assert!(PROMPT_RULE.contains("never downloads or installs"));
@@ -205,4 +205,39 @@ fn the_real_backend_keeps_the_channel_and_asks_for_it_when_no_channel_is_named()
     assert_eq!((next_channel("stable"), next_channel("beta"), next_channel("nightly"), next_channel("x")), ("beta", "nightly", "stable", "stable"));
     assert!(channel_sentence("beta").contains("beta") && channel_sentence("nightly").contains("newest"));
     let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_github_update_tools_exist_status_is_safe_and_the_switches_and_the_check_ask_every_time() {
+    let (t, _) = rig(true);
+    let defs = t.defs();
+    let risk = |n: &str| defs.iter().find(|d| d.spec.name == n).unwrap_or_else(|| panic!("{n} missing")).risk;
+    assert_eq!(risk("github_update_status"), Risk::Safe);
+    assert_eq!(risk("github_update_set"), Risk::Ask);
+    assert_eq!(risk("github_update_check"), Risk::Ask);
+    for n in ["github_update_set", "github_update_check"] {
+        assert!(!t.approved_always(n) && !t.pre_approved(n), "{n}");
+        assert!(t.grant_blocker(n, &serde_json::json!({})).is_some(), "{n} is never a session grant");
+    }
+    assert!(t.approved_always("github_update_status"));
+    assert!(t.refusal("github_update_set", &serde_json::json!({"repo": "nonsense"})).unwrap().contains("owner/name"));
+    assert!(t.refusal("github_update_set", &serde_json::json!({})).unwrap().contains("enabled or repo"));
+    assert!(t.refusal("github_update_set", &serde_json::json!({"enabled": true})).is_none());
+    // the fake has no machine: said plainly
+    assert!(t.call("github_update_set", &serde_json::json!({"enabled": true})).unwrap_err().contains("not available"));
+    assert!(t.call("github_update_check", &serde_json::json!({})).unwrap_err().contains("not available"));
+}
+
+#[test]
+fn the_real_backend_keeps_the_github_switches_and_says_so_in_one_sentence() {
+    let f = crate::store::install::tests::fx("ghtools");
+    let b = RealBackend { svc: f.svc.clone(), user: Some("alice".into()) };
+    let t = ComponentsTools::new(Arc::new(crate::assign::tests_support::NoTools), Arc::new(b));
+    let st = t.call("github_update_status", &serde_json::json!({})).unwrap();
+    assert!(st.contains("off") && st.contains("meisync/iyakki"), "{st}");
+    let done = t.call("github_update_set", &serde_json::json!({"enabled": true, "repo": "acme/fork"})).unwrap();
+    assert!(done.contains("on") && done.contains("acme/fork") && !done.contains('\n'), "{done}");
+    assert!(t.call("github_update_status", &serde_json::json!({})).unwrap().contains("on"));
+    assert!(t.call("github_update_set", &serde_json::json!({"repo": "bad"})).unwrap_err().contains("owner/name"));
+    assert!(t.describe("github_update_set", &serde_json::json!({"enabled": true})).contains("GitHub"));
 }

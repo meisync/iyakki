@@ -6,7 +6,7 @@
 # stops when `gh` reports the release is not a draft.
 #
 #   IYAKKI_RELEASE_KEY=/path/to/key sh dist/release/stage-release.sh --tag v0.1.0-alpha.14 --images DIR --usbwrite FILE --install FILE
-#        --out STAGEDIR [--usbwrite-macos FILE] [--usbwrite-windows FILE] [--install-ps1 FILE] [--repo OWNER/REPO] [--title TEXT] [--tested-file FILE] [--platforms LIST] [--dry-run]
+#        --out STAGEDIR [--usbwrite-macos FILE] [--window-macos FILE] [--usbwrite-windows FILE] [--install-ps1 FILE] [--repo OWNER/REPO] [--title TEXT] [--tested-file FILE] [--platforms LIST] [--components DIR] [--security-file FILE] [--dry-run]
 #
 #   --tag         vX.Y.Z or vX.Y.Z-label; VERSION below is the tag without the v
 #   --images      folder with the finished files (exact names): iyakki-VERSION-x86_64-lean.img.zst, iyakki-VERSION-pi5.img.zst,
@@ -15,24 +15,29 @@
 #   --usbwrite    the static iyakki-usbwrite binary (published as iyakki-usbwrite-VERSION-linux-x86_64)
 #   --install     install.sh (published as install.sh; a line DEFAULT_VERSION="@VERSION@" is stamped with VERSION)
 #   --usbwrite-macos    optional: the universal macOS writer (published as iyakki-usbwrite-VERSION-macos-universal, ad-hoc signed, not notarised); F-SDK-9981
+#   --window-macos      optional: the tarball of the universal macOS window program (published as iyakki-window-VERSION-macos-universal.tar.gz, ad-hoc signed, not notarised, experimental); F-CLIENT-10
 #   --usbwrite-windows  optional: the Windows writer (published as iyakki-usbwrite-VERSION-windows-x86_64.exe); F-SDK-9952
 #   --install-ps1 optional: install.ps1, the PowerShell installer (published as install.ps1; a line $DefaultVersion = "@VERSION@" is stamped with VERSION)
 #   --out         an empty or new folder: the staged assets, SHA256SUMS, SHA256SUMS.sig, RELEASE-NOTES.md
 #   --tested-file text (markdown) saying what was really tested on which hardware for THIS release; without it the notes say not tested
 #   --platforms   comma list of the platforms in THIS draft: x86_64, pi5, kv260 (default: all three). The others are not needed and the notes say they are
 #                 not in this release yet. (Owner 2026-12-04: the x86_64 image first.)
+#   --components optional: a folder with iyakki-VERSION-components-ARCH.json and the iyakki-blob-SHA256 files it names (docs/development/GITHUB-RELEASE-UPDATES.md);
+#                 they are staged with the images, so SHA256SUMS and its signature cover them (a device updates from them without the full image)
+#   --security-file FILE  the "## Security check" section for the notes (default: run dist/release/security-notes.sh; IYAKKI_SECURITY_FILE does the same).
+#                 The release notes always carry that section; when the check cannot run, staging stops (owner 2026-12-09).
 #   --dry-run     check, print the plan, run nothing against gh and write nothing
 # Environment: IYAKKI_RELEASE_KEY = path of the signing key file (the downloads-manifest signing key: 64 hex characters, kept outside the
 # repository, mode 600). It is never printed. IYAKKI_PART_BYTES = part size (default 2040109465 = 1.9 GiB; tests use a small one).
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/release-lib.sh"
-TAG=""; IMAGES=""; UW=""; UWM=""; UWW=""; PS1=""; INS=""; OUT=""; REPO=""; TITLE=""; TESTED=""; DRY=0; PLATFORMS="x86_64,pi5,kv260"
+TAG=""; IMAGES=""; UW=""; UWM=""; WMAC=""; UWW=""; PS1=""; INS=""; OUT=""; REPO=""; TITLE=""; TESTED=""; COMP=""; DRY=0; PLATFORMS="x86_64,pi5,kv260"; SECF="${IYAKKI_SECURITY_FILE:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) TAG="${2:-}"; shift 2 ;; --images) IMAGES="${2:-}"; shift 2 ;; --usbwrite) UW="${2:-}"; shift 2 ;;
-    --install) INS="${2:-}"; shift 2 ;; --usbwrite-windows) UWW="${2:-}"; shift 2 ;; --usbwrite-macos) UWM="${2:-}"; shift 2 ;; --install-ps1) PS1="${2:-}"; shift 2 ;; --out) OUT="${2:-}"; shift 2 ;; --repo) REPO="${2:-}"; shift 2 ;;
-    --title) TITLE="${2:-}"; shift 2 ;; --tested-file) TESTED="${2:-}"; shift 2 ;; --platforms) PLATFORMS="${2:-}"; shift 2 ;; --dry-run) DRY=1; shift ;;
+    --install) INS="${2:-}"; shift 2 ;; --window-macos) WMAC="${2:-}"; shift 2 ;; --usbwrite-windows) UWW="${2:-}"; shift 2 ;; --usbwrite-macos) UWM="${2:-}"; shift 2 ;; --install-ps1) PS1="${2:-}"; shift 2 ;; --out) OUT="${2:-}"; shift 2 ;; --repo) REPO="${2:-}"; shift 2 ;;
+    --title) TITLE="${2:-}"; shift 2 ;; --tested-file) TESTED="${2:-}"; shift 2 ;; --platforms) PLATFORMS="${2:-}"; shift 2 ;; --components) COMP="${2:-}"; shift 2 ;; --security-file) SECF="${2:-}"; shift 2 ;; --dry-run) DRY=1; shift ;;
     *) echo "stage-release: unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -76,11 +81,25 @@ fi
 need_file "$UW"; [ -x "$UW" ] || die "the iyakki-usbwrite file is not executable: $UW"
 need_file "$INS"
 if [ -n "$UWM" ]; then need_file "$UWM"; fi
+if [ -n "$WMAC" ]; then need_file "$WMAC"; fi
 if [ -n "$UWW" ]; then need_file "$UWW"; fi
 if [ -n "$PS1" ]; then need_file "$PS1"; fi
 [ -z "$TESTED" ] || need_file "$TESTED"
+if [ -n "$COMP" ]; then
+  [ -d "$COMP" ] || die "no components folder $COMP"
+  ls "$COMP"/iyakki-"$VER"-components-*.json >/dev/null 2>&1 || die "$COMP has no iyakki-$VER-components-ARCH.json"
+  for f in "$COMP"/*; do
+    b="$(basename "$f")"
+    case "$b" in
+      iyakki-"$VER"-components-*.json) need_file "$f" ;;
+      iyakki-blob-*) need_file "$f"; [ "$(sha256sum "$f" | cut -d' ' -f1)" = "${b#iyakki-blob-}" ] || die "$b does not match its name (a blob is named by its SHA-256)" ;;
+      *) die "unexpected file in the components folder: $b" ;;
+    esac
+  done
+fi
 UWNAME="iyakki-usbwrite-$VER-linux-x86_64"
 UWMNAME="iyakki-usbwrite-$VER-macos-universal"
+WMNAME="iyakki-window-$VER-macos-universal.tar.gz"
 UWWNAME="iyakki-usbwrite-$VER-windows-x86_64.exe"
 size_of() { wc -c < "$1" | tr -d ' '; }
 
@@ -92,8 +111,11 @@ for f in $LIST; do
 done
 echo "  $UWNAME (from the given binary)"; echo "  install.sh"
 if [ -n "$UWM" ]; then echo "  $UWMNAME (from the given macOS binary)"; fi
+if [ -n "$WMAC" ]; then echo "  $WMNAME (from the given macOS window tarball)"; fi
 if [ -n "$UWW" ]; then echo "  $UWWNAME (from the given Windows binary)"; fi
 if [ -n "$PS1" ]; then echo "  install.ps1"; fi
+if [ -n "$COMP" ]; then for f in "$COMP"/*; do echo "  $(basename "$f") (component update file)"; done; fi
+echo "  the notes carry a \"Security check\" section ($([ -n "$SECF" ] && echo "from $SECF" || echo "made by security-notes.sh"))"
 echo "  SHA256SUMS, SHA256SUMS.sig (signed with the key in IYAKKI_RELEASE_KEY, not printed), RELEASE-NOTES.md"
 GHR=""; [ -z "$REPO" ] || GHR="--repo $REPO"
 TITLE="${TITLE:-IYAKKI $VER (alpha, pre-release)}"
@@ -105,6 +127,16 @@ if [ "$DRY" = 1 ]; then echo "dry run: nothing was written and gh was not called
 # 3. gh must exist and the release must not exist yet
 command -v gh >/dev/null 2>&1 || die "gh (the GitHub command line) is not installed"
 if gh release view "$TAG" $GHR >/dev/null 2>&1; then die "a release $TAG already exists on GitHub: stage a new tag, or delete the draft by hand"; fi
+
+# 3b. the security section of the notes: made before anything is written; when the check cannot run, nothing is staged
+SECTXT="$(mktemp "${TMPDIR:-/tmp}/relsec-XXXXXX")"
+trap 'rm -f "$SECTXT"' EXIT
+if [ -n "$SECF" ]; then
+  need_file "$SECF"; grep -q '^## Security check' "$SECF" || die "$SECF does not start a '## Security check' section"
+  cp "$SECF" "$SECTXT"
+else
+  sh "$HERE/security-notes.sh" --current-tag "$TAG" > "$SECTXT" || die "the security check could not run (security-notes.sh failed, see above): fix it or give --security-file"
+fi
 
 # 4. stage the files
 if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT" 2>/dev/null)" ]; then die "$OUT is not empty"; fi
@@ -123,8 +155,10 @@ done
 cp "$UW" "$OUT/$UWNAME"; chmod 755 "$OUT/$UWNAME"
 sed "s/@VERSION@/$VER/g" "$INS" > "$OUT/install.sh"; chmod 755 "$OUT/install.sh"
 if [ -n "$UWM" ]; then cp "$UWM" "$OUT/$UWMNAME"; chmod 755 "$OUT/$UWMNAME"; fi
+if [ -n "$WMAC" ]; then cp "$WMAC" "$OUT/$WMNAME"; chmod 644 "$OUT/$WMNAME"; fi
 if [ -n "$UWW" ]; then cp "$UWW" "$OUT/$UWWNAME"; chmod 644 "$OUT/$UWWNAME"; fi
 if [ -n "$PS1" ]; then sed "s/@VERSION@/$VER/g" "$PS1" > "$OUT/install.ps1"; chmod 644 "$OUT/install.ps1"; fi
+if [ -n "$COMP" ]; then for f in "$COMP"/*; do cp "$f" "$OUT/$(basename "$f")"; chmod 644 "$OUT/$(basename "$f")"; done; fi
 
 # 5. notes
 JOINTXT=""
@@ -289,16 +323,30 @@ checked: \`install.sh\` fetches it with \`curl\` (no quarantine flag), and a cop
 It was run for real on one Apple Silicon Mac (macOS 27) with one USB stick; Intel Macs and older macOS were not tried.
 MAC
 fi
+# the macOS window program: only when given; experimental, never notarised
+if [ -n "$WMAC" ]; then
+  cat >> "$OUT/RELEASE-NOTES.md" <<WMN
+
+## macOS window (experimental)
+
+\`$WMNAME\` holds \`iyakki-desktop\`, the IYAKKI desktop in a window, as one program for Apple Silicon and Intel Macs, with \`run-window.sh\` and a README. It is
+experimental: it is ad-hoc signed and not notarised, so Gatekeeper may refuse it. Right-click the program and choose Open, or run
+\`xattr -d com.apple.quarantine iyakki-desktop\` once. Download it, check it against \`SHA256SUMS\` (signed with the project's downloads-manifest key), unpack it
+with \`tar xzf\` and run \`./run-window.sh\`. Linux-only parts (apps for Linux, VPN, hotspot, Bluetooth, USB, cameras, disk management) are not available in it.
+WMN
+fi
 # platforms that are not in this draft: their bullet becomes a "not in this release" line (never listed as an asset)
 if ! has_plat pi5; then sed -i "s#^\* \`iyakki-$VER-pi5.img.zst\`: Raspberry Pi 5\.#* Raspberry Pi 5: not in this release yet (the board image is still being rebuilt and checked).#" "$OUT/RELEASE-NOTES.md"; fi
 if ! has_plat kv260; then sed -i "s#^\* \`iyakki-$VER-kv260.img.zst\`: AMD Kria KV260 Starter Kit\.#* AMD Kria KV260 Starter Kit (KV260): not in this release yet (the board image is still being rebuilt and checked).#" "$OUT/RELEASE-NOTES.md"; fi
 
 # 6. sums and signature (over every asset; the notes are the release body, not an asset)
+# the security check section (what was checked, which crates were bumped, which advisories remain)
+{ echo; cat "$SECTXT"; } >> "$OUT/RELEASE-NOTES.md"
 ( cd "$OUT" && LC_ALL=C ls | grep -v -E '^(SHA256SUMS|SHA256SUMS\.sig|RELEASE-NOTES\.md)$' | while read -r f; do sha256sum "$f"; done > SHA256SUMS )
 sign_file "$IYAKKI_RELEASE_KEY" "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.sig" || die "signing failed"
 PUBHEX="$(public_of_key "$IYAKKI_RELEASE_KEY")"
 verify_sig "$PUBHEX" "$OUT/SHA256SUMS" "$OUT/SHA256SUMS.sig" || die "the new signature does not verify (stopping before gh)"
-echo "signed SHA256SUMS; public key (compare with legal/downloads-manifest.pub): $PUBHEX"
+echo "signed SHA256SUMS; the signing key was checked against legal/downloads-manifest.pub by this script: $PUBHEX"
 
 # 7. the draft: create, check it is a draft, upload, check again
 is_draft() { [ "$(gh release view "$TAG" $GHR --json isDraft -q .isDraft 2>/dev/null)" = true ]; }

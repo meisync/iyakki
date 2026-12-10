@@ -13,6 +13,7 @@ export const WORDS = {
   ticket_changed: "Your password changed, so this phone was signed out. Sign in with your password.",
   ticket_replayed: "That sign-in key was used twice, so it was cancelled to be safe. Sign in with your password.",
   ticket_off: "The administrator of this computer turned off staying signed in. Sign in with your password.",
+  vault_locked: "The vault on this computer is locked. Sign in with your password to open it.",
   not_by_password: "To keep this phone signed in, sign in with your password this time.",
   unsupported: "This computer is too old to keep a phone signed in. Update it.",
   failed: "This computer could not keep this phone signed in. Sign in with your password next time.",
@@ -22,7 +23,7 @@ export const VAULT_LOCKED = "Signed in without your password. Your vault stays l
 const ENDS = new Set(["ticket_unknown", "ticket_expired", "ticket_changed", "ticket_replayed", "ticket_off"]);
 /// The chip beside the toolbar: two words; the long explanation is only its tooltip. Tapping it opens the one small prompt (D no auto sign-in: only a typed password opens the vault).
 export const VAULT_CHIP = "Vault locked";
-export const VAULT_UNLOCK_WORDS = { wrong_password: "Wrong password", throttled: "Too many tries. Wait a minute.", unsupported: "This computer is too old to unlock from here. Unlock it on the computer.", failed: "The vault did not open. Try on the computer." };
+export const VAULT_UNLOCK_WORDS = { wrong_password: "Wrong password", throttled: "Too many tries. Wait a minute.", unsupported: "This computer is too old to unlock from here. Unlock it on the computer.", failed: "The vault did not open. Try on the computer.", vault_locked: "The vault on this computer is locked. Sign in with your password to open it." };
 export const sentence = (m) => WORDS[m && m.code] || ("The computer refused: " + ((m && (m.message || m.code)) || "unknown reason"));
 const LOOKS_LIKE_A_TICKET = /^[0-9a-f]{64}$/;
 

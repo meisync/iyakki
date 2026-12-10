@@ -66,6 +66,9 @@ impl Installed {
 
 /// Ask a store for its signed list and check it against the pinned key.
 pub fn fetch_doc(up: &dyn iyakki_proxy::Upstream, store: &PinnedStore) -> Result<Doc, String> {
+    if super::ghrelease::is_github(&store.base) {
+        return super::ghrelease::fetch_doc(up, &store.base);
+    }
     let url = cm::url_for_catalog(&store.base);
     let r = up.request("GET", &url, &[], &[]).map_err(|e| format!("could not reach {}: {e}", store.name))?;
     match r.status {
@@ -332,6 +335,10 @@ const BUF: usize = 64 << 10;
 /// Room kept free beyond a download.
 pub const DISK_MARGIN: u64 = 64 << 20;
 
+pub fn sha_of_bytes(b: &[u8]) -> String {
+    crate::pkg::hex(&Sha256::digest(b))
+}
+
 fn sha_of_file(p: &Path) -> Result<String, String> {
     let mut f = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
     let mut h = Sha256::new();
@@ -356,7 +363,7 @@ pub fn download_blob(st: &dyn iyakki_proxy::Streamer, base: &str, sha: &str, siz
         return Ok(done);
     }
     let _ = std::fs::remove_file(&done);
-    let url = format!("{}/v1/blobs/{sha}", cm::base_of(base));
+    let url = super::ghrelease::blob_url(base, sha).unwrap_or_else(|| format!("{}/v1/blobs/{sha}", cm::base_of(base)));
     let mut have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
     if have > size {
         let _ = std::fs::remove_file(&part);
@@ -378,7 +385,8 @@ pub fn download_blob(st: &dyn iyakki_proxy::Streamer, base: &str, sha: &str, siz
         if have > 0 {
             headers.push(("Range".to_string(), format!("bytes={have}-")));
         }
-        let head = match st.open(&url, &headers) {
+        let opened = if super::ghrelease::is_github(base) { super::ghrelease::open_following(st, &url, &headers) } else { st.open(&url, &headers) };
+        let head = match opened {
             Ok(h) => h,
             Err(e) => {
                 last_err = e;

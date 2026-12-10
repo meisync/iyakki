@@ -10,6 +10,13 @@ listed in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); an item below is not a promise tha
 
 ## [Unreleased]
 
+## [0.1.0-alpha.16] - 2026-12-09
+
+Cut on the owner's go-ahead after a gate that was not green (see the release notes: two load flakes guarded, two real test failures fixed and re-run alone, no image built). Highlights, with the rows behind them in FEATURES.md:
+
+- Updates from GitHub Releases (off by default), Bluetooth phone messages and calls for chat and flows (not tried on a real phone), the macOS window build script, the third-party crate security review with the version bump and a standing security check in every release, phone sign-in fixes, the desktop view switch in the top bar, `install.sh` in the front page and install guide.
+- The full list is in [RELEASE-NOTES-0.1.0-alpha.16.md](release-notes/RELEASE-NOTES-0.1.0-alpha.16.md).
+
 ## [0.1.0-alpha.15] - 2026-12-09
 
 Cut on the owner's go-ahead without a green full gate (the last gate was PASS-WITH-FLAKES; the load-flake fixes were not gated). Highlights, with the rows behind them in FEATURES.md:

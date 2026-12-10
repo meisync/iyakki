@@ -32,6 +32,7 @@ pub mod compapply;
 pub mod checkout;
 pub mod compinstalled;
 pub mod components;
+pub mod ghrelease;
 pub mod drivers;
 pub use iyakki_shared::store_hosting as hosting;
 pub mod install;
@@ -578,6 +579,8 @@ mod components_tests;
 mod compinstalled_tests;
 #[cfg(test)]
 mod compapply_tests;
+#[cfg(test)]
+mod ghrelease_tests;
 
 #[cfg(test)]
 mod private_tests;

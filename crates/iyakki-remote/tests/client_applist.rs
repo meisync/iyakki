@@ -478,7 +478,7 @@ fn in_a_cloud_tenant_a_device_belongs_to_the_person_who_made_its_link_and_every_
     let mut other = enrol_only(&r, 8);
     let refused = sign_in_as(&mut other, "bob");
     assert!(matches!(refused, ServerMsg::Error { code: iyakki_core_api::client::ErrorCode::RoleDenied, .. }), "{refused:?}");
-    assert!(r.audit.lock().unwrap().join("\n").contains("client.signin.refused|other_person"), "the refusal is audited");
+    assert!(r.audit.lock().unwrap().join("\n").contains("client.signin.refused|") && r.audit.lock().unwrap().join("\n").contains("added by another person of this tenant"), "the refusal is audited");
 }
 
 #[test]

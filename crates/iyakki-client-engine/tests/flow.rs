@@ -193,7 +193,11 @@ fn every_error_code_has_words_and_a_decision_and_the_page_never_loops_on_a_fatal
         assert_eq!(fail.0, name);
         assert_eq!(fail.1, d.fatal);
         assert_eq!(e.wants_reconnect(), !d.fatal, "{name}");
-        assert!(!fail.3.contains("free text"), "the page shows its own words");
+        // the page shows its own words; the one exception is `internal`, which adds the computer's own sentence saying why (owner bug 39)
+        assert_eq!(fail.3.contains("free text"), name == "internal", "{name}: {}", fail.3);
+        if name == "internal" {
+            assert!(fail.3.ends_with(describe(code).message), "the page's own words still follow the reason");
+        }
     }
     // a few that matter
     assert_eq!(describe(ErrorCode::TokenExpired).action, Action::NewLink);

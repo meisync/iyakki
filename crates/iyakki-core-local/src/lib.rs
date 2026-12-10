@@ -48,6 +48,7 @@ pub mod procfacts;
 pub mod startupdisk;
 pub mod braille_link;
 pub mod btaudio;
+pub mod phoneprofile;
 pub mod outputstate;
 pub mod portforward;
 pub mod screenfacts;

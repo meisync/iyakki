@@ -239,6 +239,13 @@ pub trait Gate: Send + Sync {
         Err(LoginError::Other("unsupported".into()))
     }
 
+    /// Whether `user`'s own vault is open right now, opened by ANY session of that person (at the computer, on another client, or by a password
+    /// sign-in on a phone). A session that was resumed without the password may use the vault for as long as this stays true (D-KEPT-SIGNIN-VAULT-1).
+    /// `None`: this gate cannot tell (then nothing is refused for it).
+    fn vault_unlocked(&self, _user: &str) -> Option<bool> {
+        None
+    }
+
     /// Device sign-in (`devicekeys.rs`): the Ed25519 public keys enrolled for `user` (none: unknown account, or no key). The default has none.
     fn device_keys(&self, _user: &str) -> Vec<[u8; 32]> {
         Vec::new()
@@ -407,6 +414,10 @@ impl GateCommon {
 
     pub fn push_pages(&self) -> Option<Arc<iyakki_agent::webpush_page::PushPages>> {
         Some(iyakki_agent::webpush_page::PushPages::shared(self.env.services.dir()))
+    }
+
+    pub fn vault_unlocked(&self, user: &str) -> bool {
+        iyakki_agent::services::Services::from_handle(&self.env.services).user_vault_unlocked(user)
     }
 
     pub fn device_keys(&self, user: &str) -> Vec<[u8; 32]> {

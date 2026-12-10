@@ -42,6 +42,14 @@ enum Act {
     Channel,
     Review,
     Setup,
+    /// The switch of the GitHub releases source (asks first).
+    GhSwitch,
+    /// The address of the GitHub releases source (a form).
+    GhAddress,
+    /// The review is read: install it (never restarts).
+    ReviewUpdate,
+    /// The review is read and a boot part changes: install it, then restart through the power door.
+    ReviewRestart,
     /// Read the versions from the core again after it did not serve them (F-SDK-7498). Everyone may: it only reads.
     Retry,
     Pick(usize),
@@ -56,6 +64,8 @@ enum Act {
 /// The page's words when the core did not serve the versions (F-SDK-7498, KI-3922): never "there is none".
 const NOT_SERVED: &str = "Cannot read the installed version from the core: the core did not serve this, so the page cannot say which version is kept before it. This does not mean none is kept. Choose Retry.";
 /// Roll back while the versions are unknown: the page cannot tell whether one is kept.
+/// Said when the GitHub switch cannot be read: the page does not guess a state.
+const GH_NOT_SERVED: &str = "The core did not serve the GitHub update setting, so the page cannot change it. Choose Look again.";
 const ROLLBACK_NOT_SERVED: &str = "The page cannot read the kept version from the core, so it cannot roll back now. Choose Retry.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +77,10 @@ enum Kind {
     Install,
     Rollback,
     Components,
+    /// The same, and then the restart (F-UPD-39).
+    ComponentsRestart,
+    GhSwitch,
+    GhAddress,
 }
 
 pub struct UpdatesPanel {
@@ -87,8 +101,8 @@ struct State {
     progress: Option<(String, u64, u64)>,
     status: Option<(bool, String)>,
     open: Option<Open>,
-    /// The component review was asked for: when the job ends the person is asked for a yes.
-    want_review: bool,
+    /// The install that is running was approved as "Update and restart": when it ends well the machine restarts (F-UPD-39).
+    restart_after: bool,
     menu: bool,
     /// The update found whose menu is open.
     pack_menu: Option<usize>,
@@ -97,7 +111,7 @@ struct State {
 
 impl UpdatesPanel {
     pub fn new(port: Box<dyn UpdatesPort>) -> UpdatesPanel {
-        UpdatesPanel { shell: Shell::default(), modals: Modals::default(), st: State { port, folder: String::new(), found: vec![], sel: 0, preview: None, versions: None, notice: None, loaded: false, progress: None, status: None, open: None, want_review: false, menu: false, pack_menu: None, shown: false } }
+        UpdatesPanel { shell: Shell::default(), modals: Modals::default(), st: State { port, folder: String::new(), found: vec![], sel: 0, preview: None, versions: None, notice: None, loaded: false, progress: None, status: None, open: None, restart_after: false, menu: false, pack_menu: None, shown: false } }
     }
 
     pub fn status(&self) -> Option<&(bool, String)> {
@@ -151,11 +165,27 @@ impl State {
             UpdState::Finished(r) => {
                 self.progress = None;
                 self.load();
+                let restart = std::mem::take(&mut self.restart_after);
                 match r {
+                    Ok(m) if restart => self.restart_now(&m),
                     Ok(m) => self.say(true, m),
+                    // a failed install is never followed by a restart
                     Err(e) => self.say(false, e),
                 }
             }
+        }
+    }
+
+    /// The install the person approved together with the restart ended well: restart through the core's power door (the account's policy is checked
+    /// there again) and leave the audit line first, so a restart that takes the program with it is still on record.
+    fn restart_now(&mut self, done: &str) {
+        if !self.port.allows_power() {
+            return self.say(false, format!("{done} It is installed, but your account may not restart the machine."));
+        }
+        self.port.audit("power.reboot", "system update");
+        match self.port.restart() {
+            Ok(()) => self.say(true, format!("{done} Restarting.")),
+            Err(e) => self.say(false, format!("{done} It is installed, but the computer could not restart: {e}")),
         }
     }
 
@@ -266,11 +296,37 @@ impl State {
                 Err(e) => self.say(false, e),
             },
             Act::Review => match self.port.start(UpdJob::ComponentsReview, None) {
-                Ok(_) => {
-                    self.want_review = true;
-                    self.progress = Some(("Reading the component list".into(), 0, 0));
-                }
+                Ok(_) => self.progress = Some(("Reading the component list".into(), 0, 0)),
                 Err(e) => self.say(false, e),
+            },
+            Act::ReviewUpdate => {
+                if self.port.review_text().is_none() {
+                    return self.say(false, "Read the component list first (Review components).");
+                }
+                m.ask(Kind::Components, "Update", "Install the reviewed system components? Your files and data are kept. The computer does not restart by itself. Nothing is downloaded until you say yes.", "Update", false);
+            }
+            Act::ReviewRestart => {
+                if self.port.review_text().is_none() {
+                    return self.say(false, "Read the component list first (Review components).");
+                }
+                if !self.port.review_needs_restart() {
+                    return self.say(false, "This update needs no restart: choose Update.");
+                }
+                if !self.port.allows_power() {
+                    return self.say(false, "Your account may not restart the machine, so nothing was installed. Choose Update, and restart later.");
+                }
+                m.ask(Kind::ComponentsRestart, "Update and restart", "Install the reviewed system components and then restart this computer? Your files and data are kept. Nothing is downloaded until you say yes. If the install fails, nothing restarts.", "Update and restart", true);
+            }
+            Act::GhSwitch => match self.port.github() {
+                None => self.say(false, GH_NOT_SERVED),
+                Some((on, repo)) => {
+                    let msg = if on { "Stop looking for IYAKKI updates on GitHub? Nothing is installed or removed.".to_string() } else { format!("Look for IYAKKI updates on GitHub? The release list of {repo} is read once a day; nothing is installed until you approve it here.") };
+                    m.ask(Kind::GhSwitch, "GitHub updates", &msg, if on { "Switch off" } else { "Switch on" }, false);
+                }
+            },
+            Act::GhAddress => match self.port.github() {
+                None => self.say(false, GH_NOT_SERVED),
+                Some((_, repo)) => m.open_form(Kind::GhAddress, ModalForm::new(A_FORM, "GitHub address of the releases").with_note("Where IYAKKI releases are published, as owner/name. Releases are only used when their checksums carry IYAKKI's signature.").text("Address (owner/name)", &repo, "meisync/iyakki").required()),
             },
             _ => {}
         }
@@ -309,6 +365,12 @@ impl State {
                 self.port.audit("settings.update_check", "system_url");
                 Ok(m)
             }
+            Kind::GhAddress => {
+                let repo = f.value(0).trim().to_string();
+                let m = self.port.github_set(None, &repo)?;
+                self.port.audit("settings.github_update", &format!("address {repo}"));
+                Ok(m)
+            }
             _ => Ok(String::new()),
         }
     }
@@ -327,9 +389,22 @@ impl State {
                 self.port.audit("system.update.rollback", "to the previous version");
                 self.port.start(UpdJob::Rollback, None)
             }
-            Kind::Components => {
-                self.port.audit("system.components.apply", "the reviewed list");
-                self.port.start(UpdJob::ComponentsApply, None)
+            Kind::Components | Kind::ComponentsRestart => {
+                self.port.audit("system.components.apply", if k == Kind::ComponentsRestart { "the reviewed list, then restart" } else { "the reviewed list" });
+                let r = self.port.start(UpdJob::ComponentsApply, None);
+                self.restart_after = k == Kind::ComponentsRestart && r.is_ok();
+                r
+            }
+            Kind::GhSwitch => {
+                let Some((on, _)) = self.port.github() else { return self.say(false, GH_NOT_SERVED) };
+                match self.port.github_set(Some(!on), "") {
+                    Ok(m) => {
+                        self.port.audit("settings.github_update", if on { "off" } else { "on" });
+                        self.say(true, m);
+                    }
+                    Err(e) => self.say(false, e),
+                }
+                return;
             }
             _ => return,
         };
@@ -353,7 +428,7 @@ impl State {
         };
         let mut items: Vec<(String, u32, bool)> = Vec::new();
         if admin {
-            for (l, a) in [("Roll back", Act::Rollback), ("Choose folder", Act::Folder), ("Open update file", Act::File), ("Download update", Act::Download), ("Check for updates", Act::Check), ("How often", Act::Mode), ("Use a store's list", Act::Store), ("Address of the list", Act::Source), ("Channel", Act::Channel), ("Review components", Act::Review)] {
+            for (l, a) in [("Roll back", Act::Rollback), ("Choose folder", Act::Folder), ("Open update file", Act::File), ("Download update", Act::Download), ("Check for updates", Act::Check), ("How often", Act::Mode), ("Use a store's list", Act::Store), ("Address of the list", Act::Source), ("Channel", Act::Channel), ("Review components", Act::Review), ("GitHub updates", Act::GhSwitch), ("GitHub address", Act::GhAddress)] {
                 items.push((l.into(), acts.reg(a), false));
             }
         }
@@ -365,6 +440,12 @@ impl State {
             spec = spec.button("Retry", acts.reg(Act::Retry), true);
         } else if !waiting.is_empty() {
             spec = spec.button("Answer setup steps", acts.reg(Act::Setup), true);
+        } else if admin && self.port.review_text().is_some() {
+            // F-UPD-39: the read review is approved here, as a plain update or together with the restart a boot part needs
+            spec = spec.button("Update", acts.reg(Act::ReviewUpdate), true);
+            if self.port.review_needs_restart() {
+                spec = spec.button("Update and restart", acts.reg(Act::ReviewRestart), false);
+            }
         } else if admin {
             spec = spec.button("Install", acts.reg(Act::Install), true);
         }
@@ -386,6 +467,10 @@ impl State {
         }
         for (t, tone) in self.port.check_lines() {
             spec.details.push((t, line_tone(tone)));
+        }
+        match self.port.github() {
+            Some((on, repo)) => spec.details.push((format!("Look for IYAKKI updates on GitHub: {} ({repo}).", if on { "on" } else { "off" }), if on { Tone::Good } else { Tone::Muted })),
+            None => spec.details.push((format!("GitHub updates: not read from the core. {GH_NOT_SERVED}"), Tone::Warn)),
         }
         if let Some(r) = self.port.review_text() {
             for l in r.lines() {
@@ -508,6 +593,11 @@ impl SettingsPanel for UpdatesPanel {
                 Ok(out.join("\n"))
             }
             "updates_settings_status" => Ok(self.st.port.check_lines().into_iter().map(|(l, _)| l).collect::<Vec<_>>().join("\n")),
+            "github_update_status" => match self.st.port.github() {
+                Some((on, repo)) => Ok(format!("Looking for IYAKKI updates on GitHub is {} ({repo}).", if on { "on" } else { "off" })),
+                None => Err(GH_NOT_SERVED.into()),
+            },
+            "github_update_set" => Err("This one asks the person first (a card), so the core's own tool of the same name runs it.".into()),
             "updates_settings_set" | "components_channel_set" => Err("This setting only goes round one step at a time on this page, and each step would be audited; the core's own tool of the same name sets the value you name.".into()),
             "updates_check_now" | "updates_bundle_open" | "updates_bundle_fetch" | "components_apply" | "components_status" => Err("This one asks the person first (a card), so the core's own tool of the same name runs it.".into()),
             other => Err(format!("this page has no tool {other}")),
@@ -524,6 +614,8 @@ impl SettingsPanel for UpdatesPanel {
             ToolSpec::new("updates_settings_set", "Change how often updates are checked, the address of the update list or the channel. Asks first.", r#"{"type":"object","properties":{"mode":{"type":"string"},"system_url":{"type":"string"},"channel":{"type":"string"}}}"#, true),
             ToolSpec::new("components_status", "Say which system components the pinned store offers newer than the installed ones. Changes nothing.", none, false),
             ToolSpec::new("components_apply", "Install the reviewed system components. The person reads the review and approves a card first.", none, true),
+            ToolSpec::new("github_update_status", "Say whether IYAKKI looks for updates on GitHub and at which address. Changes nothing.", none, false),
+            ToolSpec::new("github_update_set", "Switch looking for IYAKKI updates on GitHub on or off, or change the owner/name address. Asks first.", r#"{"type":"object","properties":{"enabled":{"type":"boolean"},"repo":{"type":"string"}}}"#, true),
             ToolSpec::new("components_channel_set", "Choose the component channel (stable, beta, nightly). Asks first.", r#"{"type":"object","properties":{"channel":{"type":"string"}},"required":["channel"]}"#, true),
         ]
     }
@@ -531,13 +623,6 @@ impl SettingsPanel for UpdatesPanel {
     fn event(&mut self, ev: &UiEvent, _cx: &mut UiCx) -> Flow {
         if let UiEvent::Tick = ev {
             self.st.poll();
-            // the review is ready: ask for the person's yes
-            if self.st.want_review && self.st.progress.is_none() && !self.modals.is_open() {
-                self.st.want_review = false;
-                if self.st.port.review_text().is_some() {
-                    self.modals.ask(Kind::Components, "Install the components", "Install the reviewed system components? Nothing is downloaded until you say yes.", "Install", false);
-                }
-            }
             return Flow::Stay;
         }
         if self.modals.is_open() {
@@ -584,6 +669,8 @@ impl SettingsPanel for UpdatesPanel {
                     'g' => Act::Channel,
                     'v' => Act::Review,
                     'w' => Act::Setup,
+                    'h' => Act::GhSwitch,
+                    'a' => Act::GhAddress,
                     _ => return Flow::Stay,
                 };
                 self.st.act(a, &mut self.modals);

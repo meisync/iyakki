@@ -42,6 +42,12 @@ on a Linux machine. It proves the code compiles, not that it runs (nothing is li
 (`rustup target add aarch64-apple-darwin`) it prints a skip and the gate row is a WARN. Fix the FAILs; read the WARNs. Then fill in `ALPHA-GATE.md` (what the script cannot do: the Mac
 mini, bare metal, the window in a real session).
 
+**Security check (standing step on every release, owner 2026-12-09).** The gate runs `cargo deny check advisories` on both lock files (row
+"cargo deny advisories"). An advisory passes only with a dated, reasoned line in `dist/release/advisory-ignores.txt`; a line older than 30 days
+fails, so each release re-reads the list. First bump what has a fix (`cargo update -p NAME --precise VERSION`, then the tests of the crates that depend on it).
+`dist/release/stage-release.sh` adds the "## Security check" section to the release notes (made by `dist/release/security-notes.sh`: date, advisory
+database commit, counts, crates updated since the previous release tag, remaining ignores with reasons) and stops when the check cannot run.
+
 ## 3. Build the images
 
     ./run.sh build            # x86_64 libre ISO + install image, 30-40 minutes the first time

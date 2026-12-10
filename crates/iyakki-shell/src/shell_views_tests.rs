@@ -77,7 +77,7 @@ fn a_new_person_has_one_view_called_main_and_no_strip() {
     assert_eq!(sh.view_names(), vec![("Main".to_string(), false)]);
     assert_eq!(sh.view_name(), "Main");
     sh.render(&mut g);
-    assert!(!sh.hits().iter().any(|h| h.label.starts_with("view ")), "no strip with a single view");
+    assert!(!sh.hits().iter().any(|h| h.label == "switch view"), "no chip with a single view");
     chord(&mut sh, LayoutKey::ViewStep { back: false, mac: false });
     assert_eq!(sh.view_name(), "Main", "nothing to step to");
 }
@@ -312,21 +312,24 @@ fn a_template_leaves_out_apps_the_role_may_not_open() {
 }
 
 #[test]
-fn the_strip_shows_with_two_views_and_a_click_switches() {
+fn the_view_chip_shows_with_two_views_and_a_click_steps_to_the_next_one() {
     let (mut sh, mut g) = signed_in("vw-strip", "alice");
     add_view(&mut sh, "Other", None);
     sh.render(&mut g);
-    let labels: Vec<String> = sh.hits().iter().map(|h| h.label.clone()).collect();
-    assert!(labels.iter().any(|l| l == "view 1 Main") && labels.iter().any(|l| l == "view 2 Other"), "{labels:?}");
-    let h = sh.hits().iter().rev().find(|h| h.label == "view 2 Other").unwrap().clone();
+    let h = sh.hits().iter().rev().find(|h| h.label == "switch view").expect("one chip in the top bar").clone();
     let (x, y) = ((h.rect.x + h.rect.w / 2.0) as i32, (h.rect.y + h.rect.h / 2.0) as i32);
     sh.handle(&Event::MouseMove(x, y));
     sh.handle(&Event::MouseDown(x, y));
     sh.handle(&Event::MouseUp(x, y));
     assert_eq!(sh.view_name(), "Other");
+    sh.render(&mut g);
+    let (x, y) = strip_chip(&sh, "switch view").unwrap();
+    click_at(&mut sh, x, y);
+    assert_eq!(sh.view_name(), "Main", "the step wraps round");
     sh.views.model.set_locked(sh.views.cur, true);
     sh.render(&mut g);
-    assert!(sh.hits().iter().any(|h| h.label.contains("(locked)")), "a locked view says so on its chip");
+    assert!(sh.hits().iter().any(|h| h.label == "switch view"), "still one chip");
+    assert!(sh.view_chip_text().contains("locked"), "a locked view says so on its chip: {}", sh.view_chip_text());
 }
 
 #[test]
@@ -396,7 +399,7 @@ fn the_strip_is_there_and_clickable_after_settings_made_a_view_on_both_sizes() {
             }
             sh.render(&mut g);
             assert!(matches!(sh.screen, Screen::Launcher), "{way} {w}: back at Home");
-            let (x, y) = strip_chip(&sh, "view 2 Media").unwrap_or_else(|| panic!("{way} {w}x{h}: no chip; {:?}", sh.hits().iter().map(|h| h.label.clone()).collect::<Vec<_>>()));
+            let (x, y) = strip_chip(&sh, "switch view").unwrap_or_else(|| panic!("{way} {w}x{h}: no chip; {:?}", sh.hits().iter().map(|h| h.label.clone()).collect::<Vec<_>>()));
             click_at(&mut sh, x, y);
             assert_eq!(sh.view_name(), "Media", "{way} {w}x{h}");
         }
@@ -427,11 +430,11 @@ fn in_a_split_layout_the_chips_and_the_pane_strip_buttons_answer_to_the_mouse() 
             sh.handle(&Event::Key(Key::Esc));
             sh.render(&mut g);
             // the view chip by mouse
-            let (x, y) = strip_chip(&sh, "view 2 Media").unwrap_or_else(|| panic!("layout {key} {w}: no chip"));
+            let (x, y) = strip_chip(&sh, "switch view").unwrap_or_else(|| panic!("layout {key} {w}: no chip"));
             click_at(&mut sh, x, y);
             assert_eq!(sh.view_name(), "Media", "layout {key} {w}x{h}");
             sh.render(&mut g);
-            let (x, y) = strip_chip(&sh, "view 1 Main").unwrap();
+            let (x, y) = strip_chip(&sh, "switch view").unwrap();
             click_at(&mut sh, x, y);
             assert_eq!(sh.view_name(), "Main");
             assert!(sh.ws_active(), "the split layout is back with its view");
@@ -441,25 +444,102 @@ fn in_a_split_layout_the_chips_and_the_pane_strip_buttons_answer_to_the_mouse() 
     assert!(ran >= 4, "the split layouts really ran ({ran})");
 }
 
+const HEADER_FRACTION_BOTTOM: f32 = 0.5;
+
+fn is_view_chip(h: &iyakki_uikit::ui::Hit) -> bool {
+    h.label == "switch view" || h.label.starts_with("view ")
+}
+
 #[test]
-fn the_strip_is_a_visible_bar_and_the_home_hint_says_to_click() {
-    let (mut sh, _) = signed_in("vw-vis", "alice");
-    let mut g = Gfx::new(1920, 1080);
+fn the_view_chip_is_in_the_top_bar_on_home_and_in_an_app_and_nothing_is_left_at_the_bottom_right() {
+    for (w, h) in [(1280u32, 720u32), (1920, 1080), (2560, 1600)] {
+        let (mut sh, _) = signed_in(&format!("vw-top-{w}"), "alice");
+        let mut g = Gfx::new(w, h);
+        sh.render(&mut g);
+        assert!(!sh.hits().iter().any(is_view_chip), "{w}: one view, no chip");
+        add_view(&mut sh, "Media", None);
+        let s = scale_for(w, h);
+        for screen in ["home", "app"] {
+            if screen == "app" {
+                sh.open(PApp::Settings);
+            }
+            sh.render(&mut g);
+            sh.render(&mut g);
+            let chips: Vec<_> = sh.hits().iter().filter(|x| is_view_chip(x)).cloned().collect();
+            assert_eq!(chips.len(), 1, "{w} {screen}: exactly one chip, got {:?}", chips.iter().map(|c| c.label.clone()).collect::<Vec<_>>());
+            let r = chips[0].rect;
+            assert!(r.y + r.h <= 80.0 * s && r.x + r.w <= w as f32 && r.x >= 0.0, "{w} {screen}: in the top bar {r:?}");
+            assert!(r.h >= 28.0 * s - 0.5, "{w} {screen}: a touch sized target {r:?}");
+            assert!(!sh.hits().iter().any(|x| is_view_chip(x) && x.rect.y > h as f32 * HEADER_FRACTION_BOTTOM), "{w} {screen}: nothing at the bottom");
+        }
+        sh.screen = Screen::Launcher;
+        sh.render(&mut g);
+        g.text_log.clear();
+        sh.render(&mut g);
+        assert!(g.text_log.iter().any(|(_, _, t)| t.contains("top bar")), "{w}: the Home hint points to the top bar");
+        assert!(!g.text_log.iter().any(|(_, _, t)| t.contains("bottom right")), "{w}: no hint about the bottom right");
+    }
+}
+
+#[test]
+fn the_view_chip_fits_the_bar_at_three_text_sizes_and_a_narrow_bar_drops_it_before_home() {
+    for level in [0usize, 1, iyakki_uikit::uisize::LEVELS.len() - 1] {
+        for (w, h) in [(800u32, 480u32), (1280, 720), (1920, 1080)] {
+            let (mut sh, _) = signed_in(&format!("vw-size-{level}-{w}"), "alice");
+            iyakki_uikit::uisize::apply(Some(level));
+            let mut g = Gfx::new(w, h);
+            sh.render(&mut g);
+            add_view(&mut sh, "A long view name", None);
+            sh.open(PApp::Settings);
+            sh.render(&mut g);
+            sh.render(&mut g);
+            let s = scale_for(w, h);
+            let hits = sh.hits().to_vec();
+            let home = hits.iter().rev().find(|x| x.label == "home").map(|x| x.rect);
+            if let Some(c) = hits.iter().rev().find(|x| x.label == "switch view").map(|x| x.rect) {
+                assert!(c.x >= 0.0 && c.x + c.w <= w as f32 && c.y + c.h <= 80.0 * s, "level {level} {w}: inside the bar {c:?}");
+                for o in hits.iter().filter(|x| matches!(x.label.as_str(), "settings" | "volume" | "home" | "devices" | "screenshot")) {
+                    let r = o.rect;
+                    assert!(c.x + c.w <= r.x + 0.5 || r.x + r.w <= c.x + 0.5 || c.y + c.h <= r.y + 0.5 || r.y + r.h <= c.y + 0.5, "level {level} {w}: the chip overlaps {} {r:?} {c:?}", o.label);
+                }
+            } else {
+                // collapsed: it gave way before Home did
+                assert!(home.is_some() || w <= 800, "level {level} {w}: chip gone and so is Home");
+            }
+            iyakki_uikit::uisize::apply(None);
+        }
+    }
+}
+
+#[test]
+fn the_view_chip_gives_way_before_the_other_icons_when_the_bar_is_narrow() {
+    let (mut sh, _) = signed_in("vw-narrow", "alice");
+    let mut g = Gfx::new(800, 480);
     sh.render(&mut g);
-    assert!(!sh.hits().iter().any(|h| h.label.starts_with("view ")));
+    add_view(&mut sh, "Media", None);
+    sh.open(PApp::Settings);
+    sh.render(&mut g);
+    iyakki_uikit::uisize::apply(Some(iyakki_uikit::uisize::LEVELS.len() - 1));
+    sh.render(&mut g);
+    sh.render(&mut g);
+    let labels: Vec<String> = sh.hits().iter().map(|h| h.label.clone()).collect();
+    iyakki_uikit::uisize::apply(None);
+    assert!(labels.iter().any(|l| l == "home"), "Home stays: {labels:?}");
+    assert!(!labels.iter().any(|l| l == "switch view"), "the chip gave way first: {labels:?}");
+    assert!(sh.view_chip_wanted(), "the shell wants the chip; the bar had no room, which is allowed");
+}
+
+#[test]
+fn the_view_chip_is_reachable_by_keyboard_and_the_chords_still_work() {
+    let (mut sh, mut g) = signed_in("vw-key", "alice");
     add_view(&mut sh, "Media", None);
     sh.render(&mut g);
-    g.text_log.clear();
-    sh.render(&mut g);
-    let h = sh.hits().iter().find(|h| h.label == "view 2 Media").unwrap().clone();
-    // the bar around the chips is lighter at its edge than the wall beside it, and the idle chip is not the old near-black
-    let px = |x: f32, y: f32| g.pm_ref().pixels()[(y as usize) * 1920 + x as usize];
-    let chip = px(h.rect.x + 3.0, h.rect.y + h.rect.h / 2.0);
-    assert!(chip.red() as u32 + chip.green() as u32 + chip.blue() as u32 > 3 * 28 + 40, "idle chip is clearly lighter than the wall");
-    let edge = px(h.rect.x + h.rect.w + 7.0, h.rect.y + h.rect.h / 2.0);
-    let wall = px(h.rect.x - 400.0, h.rect.y + h.rect.h / 2.0);
-    assert!(edge.blue() > wall.blue() + 10, "the bar has an edge that stands out from the wall");
-    assert!(g.text_log.iter().any(|(_, _, t)| t.contains("click a view")), "the Home hint mentions clicking a view");
+    let h = sh.hits().iter().rev().find(|x| x.label == "switch view").unwrap().clone();
+    // the chip is a registered target of the shell's Tab order: activating its event is the same as the click
+    sh.handle(&h.ev);
+    assert_eq!(sh.view_name(), "Media");
+    chord(&mut sh, LayoutKey::View(1));
+    assert_eq!(sh.view_name(), "Main", "the jump chord is unchanged");
 }
 
 #[test]

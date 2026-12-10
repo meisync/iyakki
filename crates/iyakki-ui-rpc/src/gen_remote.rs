@@ -3364,6 +3364,12 @@ mod g_store {
         fn components_apply(&self, review: &ComponentReview, user: &str) -> Result<String, String> {
             self.rpc.call::<Result<String, String>>("StoreComponents", self.obj, "components_apply", serde_json::json!([review, user])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
         }
+        fn components_github(&self) -> Option<(bool, String)> {
+            self.rpc.call::<Option<(bool, String)>>("StoreComponents", self.obj, "components_github", serde_json::json!([])).unwrap_or_else(|e| <Option<(bool, String)> as Lost>::lost(&e))
+        }
+        fn components_github_set(&self, enabled: Option<bool>, repo: &str) -> Result<String, String> {
+            self.rpc.call::<Result<String, String>>("StoreComponents", self.obj, "components_github_set", serde_json::json!([enabled, repo])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+        }
     }
     /// `StoreDrivers` over the connection (object `obj` of the core).
     pub struct RemoteStoreDrivers { pub(crate) rpc: Rpc, pub(crate) obj: u64 }

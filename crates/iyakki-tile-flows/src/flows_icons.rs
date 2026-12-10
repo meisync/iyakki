@@ -9,8 +9,8 @@ use iyakki_uikit::gfx::{rgb, Gfx};
 use iyakki_uikit::ui::{ERR, MUTED, OK};
 
 /// Every node kind that has its own icon (the table test checks that the registry has no kind outside it).
-pub const KINDS: [&str; 41] = [
-    "start", "end", "http", "cli", "browser", "agent", "script", "grpc", "thrift", "remote", "condition", "switch", "parallel", "join", "delay", "approval", "notify", "subflow", "foreach", "cam_photo", "remote_flow", "br_open", "br_screenshot", "br_dom", "br_assert", "br_click", "br_type", "br_fill", "br_submit", "br_key", "br_hover", "br_scroll", "br_select", "br_wait", "br_extract", "br_js", "br_frame", "br_viewport", "br_storage", "br_download", "br_compare",
+pub const KINDS: [&str; 43] = [
+    "start", "end", "http", "cli", "browser", "agent", "script", "grpc", "thrift", "remote", "condition", "switch", "parallel", "join", "delay", "approval", "notify", "subflow", "foreach", "cam_photo", "phone_send", "phone_call", "remote_flow", "br_open", "br_screenshot", "br_dom", "br_assert", "br_click", "br_type", "br_fill", "br_submit", "br_key", "br_hover", "br_scroll", "br_select", "br_wait", "br_extract", "br_js", "br_frame", "br_viewport", "br_storage", "br_download", "br_compare",
 ];
 
 pub fn has_icon(kind: &str) -> bool {
@@ -127,6 +127,11 @@ pub fn draw_kind(g: &mut Gfx, kind: &str, cx: f32, cy: f32, size: f32, c: [u8; 4
         "foreach" => {
             arc(g, cx, cy, r * 0.7, -pi * 0.2, pi * 1.5, w, c);
             g.polygon(&[p(0.9, -0.2), p(0.45, -0.2), p(0.7, -0.65)], c);
+        }
+        // a phone: an upright body with a small round button (D-BT-PHONE-2)
+        "phone_send" | "phone_call" => {
+            g.rrect_outline(cx - r * 0.5, cy - r * 0.9, r * 1.0, r * 1.8, r * 0.18, w, c);
+            g.circle(cx, cy + r * 0.62, r * 0.1, c);
         }
         "cam_photo" | "br_screenshot" => {
             g.rrect_outline(cx - r * 0.9, cy - r * 0.5, r * 1.8, r * 1.3, r * 0.2, w, c);

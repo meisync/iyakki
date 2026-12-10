@@ -258,7 +258,11 @@ fn the_component_review_is_read_then_asks_for_a_yes_before_anything_is_applied()
     h.tick(5);
     h.tick(6);
     let l = h.record();
-    assert!(has_text(&l, "2 components change") && has_text(&l, "Nothing is downloaded until you say yes"));
+    assert!(has_text(&l, "2 components change"));
+    assert_eq!(m.jobs().len(), 1, "no apply before the yes");
+    // F-UPD-39: the review card has its own buttons; nothing pops up by itself
+    tap(&mut h, "Update (System update)");
+    assert!(has_text(&h.record(), "Nothing is downloaded until you say yes"));
     assert_eq!(m.jobs().len(), 1, "no apply before the yes");
     press(&mut h, UiKey::Enter);
     assert_eq!(m.jobs()[1], (UpdJob::ComponentsApply, None));
@@ -328,4 +332,154 @@ fn the_update_tools_say_the_versions_the_packs_and_the_checking_and_refuse_to_cy
     for t in ["updates_check_now", "updates_bundle_open", "updates_bundle_fetch", "components_apply"] {
         assert!(p.run_tool(t, "{}").unwrap_err().contains("core"), "{t}");
     }
+}
+
+// ---- F-UPD-39 (lane ghupdate2, test first): the GitHub switch and address, the review's two buttons, the restart through the power door ----
+
+fn reviewed(m: &MemUpdates, h: &mut H<UpdatesPanel>, restart: bool) {
+    m.set_review_restart(restart);
+    key(h, 'v');
+    m.set_review(Some("2 components change. 12 MB to download."));
+    m.finish(Ok("Review ready.".into()));
+    h.tick(5);
+    h.tick(6);
+}
+
+#[test]
+fn the_github_switch_and_address_are_asked_audited_and_say_where_they_look() {
+    let (m, mut h) = up(true);
+    assert!(has_text(&h.record(), "Look for IYAKKI updates on GitHub: off (meisync/iyakki)"));
+    key(&mut h, 'h');
+    assert!(has_text(&h.record(), "Look for IYAKKI updates on GitHub?"), "the switch asks first");
+    assert!(m.calls().is_empty(), "nothing changed before the yes");
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.calls(), vec!["github Some(true) ".to_string()]);
+    assert!(has_text(&h.record(), "Look for IYAKKI updates on GitHub: on (meisync/iyakki)"));
+    assert_eq!(m.audited().last().unwrap().0, "settings.github_update");
+    // the address: a form, refused when it is not owner/name, kept when it is
+    key(&mut h, 'a');
+    fill(&mut h, &[Some("nonsense")]);
+    assert!(has_text(&h.record(), "must look like owner/name"));
+    fill(&mut h, &[Some("lab/iyakki-fork")]);
+    assert!(has_text(&h.record(), "from lab/iyakki-fork"));
+    assert!(has_text(&h.record(), "Look for IYAKKI updates on GitHub: on (lab/iyakki-fork)"));
+    // off again with a No: nothing changes
+    let before = m.calls().len();
+    key(&mut h, 'h');
+    press(&mut h, UiKey::Esc);
+    assert_eq!(m.calls().len(), before);
+}
+
+#[test]
+fn the_github_controls_are_for_administrators_and_an_unserved_setting_is_said() {
+    let (m, mut h) = up(false);
+    key(&mut h, 'h');
+    key(&mut h, 'a');
+    assert!(m.calls().is_empty() && !h.app.p.modal_open());
+    assert!(h.app.p.status().unwrap().1.contains("administrator"));
+    let (m, mut h) = up(true);
+    m.set_github(None);
+    assert!(has_text(&h.record(), "GitHub updates: not read from the core"));
+    key(&mut h, 'h');
+    assert!(m.calls().is_empty(), "no switch on a setting the page cannot read");
+}
+
+#[test]
+fn the_review_card_offers_update_and_restart_only_when_a_boot_part_changes() {
+    let (m, mut h) = up(true);
+    reviewed(&m, &mut h, false);
+    let l = h.record();
+    assert!(action_of(&l, "Update (System update)").is_some());
+    assert!(action_of(&l, "Update and restart (System update)").is_none(), "no restart is offered for a core-only release");
+    let (m, mut h) = up(true);
+    reviewed(&m, &mut h, true);
+    let l = h.record();
+    assert!(action_of(&l, "Update (System update)").is_some() && action_of(&l, "Update and restart (System update)").is_some());
+    assert!(big_enough(&l));
+    // a person who is not an administrator sees neither
+    let (m, mut h) = up(false);
+    reviewed(&m, &mut h, true);
+    assert!(action_of(&h.record(), "Update (System update)").is_none());
+}
+
+#[test]
+fn update_installs_and_never_restarts() {
+    let (m, mut h) = up(true);
+    reviewed(&m, &mut h, true);
+    tap(&mut h, "Update (System update)");
+    let l = h.record();
+    assert!(has_text(&l, "Your files and data are kept") && !has_text(&l, "restart this computer"), "the plain update says it does not restart");
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.jobs()[1], (UpdJob::ComponentsApply, None));
+    m.finish(Ok("Installed.".into()));
+    h.tick(7);
+    h.tick(8);
+    assert_eq!(m.restarts(), 0, "the computer never restarts by itself");
+}
+
+#[test]
+fn update_and_restart_asks_once_installs_then_restarts_through_the_power_door_with_an_audit_line() {
+    let (m, mut h) = up(true);
+    reviewed(&m, &mut h, true);
+    tap(&mut h, "Update and restart (System update)");
+    assert!(has_text(&h.record(), "restart this computer"), "the question names the restart");
+    // No: nothing is installed and nothing restarts
+    press(&mut h, UiKey::Esc);
+    assert_eq!(m.jobs().len(), 1);
+    assert_eq!(m.restarts(), 0);
+    tap(&mut h, "Update and restart (System update)");
+    yes(&mut h);
+    assert_eq!(m.jobs()[1], (UpdJob::ComponentsApply, None));
+    assert_eq!(m.restarts(), 0, "the restart waits for the install to finish");
+    m.finish(Ok("Installed.".into()));
+    h.tick(7);
+    h.tick(8);
+    assert_eq!(m.restarts(), 1);
+    let a = m.audited();
+    let at = |n: &str| a.iter().position(|x| x.0 == n).unwrap_or_else(|| panic!("no audit line {n}: {a:?}"));
+    assert!(at("system.components.apply") < at("power.reboot"), "{a:?}");
+    assert!(a.iter().any(|x| x.0 == "power.reboot" && x.1.contains("system update")));
+}
+
+#[test]
+fn a_failed_install_does_not_restart_and_an_account_that_may_not_restart_is_told_before_anything_is_installed() {
+    let (m, mut h) = up(true);
+    reviewed(&m, &mut h, true);
+    tap(&mut h, "Update and restart (System update)");
+    yes(&mut h);
+    m.finish(Err("The download did not match; rolled back.".into()));
+    h.tick(7);
+    h.tick(8);
+    assert_eq!(m.restarts(), 0, "a failed install is never followed by a restart");
+    assert!(h.app.p.status().unwrap().1.contains("rolled back"), "the failure is said, not hidden");
+    let (m, mut h) = up(true);
+    m.set_power(false);
+    reviewed(&m, &mut h, true);
+    tap(&mut h, "Update and restart (System update)");
+    assert!(!h.app.p.modal_open(), "no question for something that cannot be done");
+    assert_eq!(m.jobs().len(), 1, "nothing was installed");
+    assert!(h.app.p.status().unwrap().1.contains("may not restart"));
+    // the restart itself refused by the core after a good install: said, not lost
+    let (m, mut h) = up(true);
+    reviewed(&m, &mut h, true);
+    tap(&mut h, "Update and restart (System update)");
+    yes(&mut h);
+    m.refuse(Some("the power door is closed"));
+    m.finish(Ok("Installed.".into()));
+    h.tick(7);
+    h.tick(8);
+    assert_eq!(m.restarts(), 0);
+    assert!(h.app.p.status().unwrap().1.contains("Installed") && h.app.p.status().unwrap().1.contains("could not restart"), "{:?}", h.app.p.status());
+}
+
+#[test]
+fn the_github_tools_are_listed_status_reads_and_the_switch_is_the_cores_asking_tool() {
+    let m = MemUpdates::new(true);
+    let mut p = UpdatesPanel::new(Box::new(m.clone()));
+    let t = p.tool_specs();
+    assert!(!t.iter().find(|x| x.name == "github_update_status").unwrap().ask);
+    assert!(t.iter().find(|x| x.name == "github_update_set").unwrap().ask);
+    assert!(p.run_tool("github_update_status", "{}").unwrap().contains("off") && p.run_tool("github_update_status", "{}").unwrap().contains("meisync/iyakki"));
+    assert!(p.run_tool("github_update_set", r#"{"enabled":true}"#).unwrap_err().contains("core"));
+    assert!(m.calls().is_empty(), "the page's tool never switches by itself");
 }

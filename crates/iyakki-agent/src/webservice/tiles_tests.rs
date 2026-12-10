@@ -1318,6 +1318,10 @@ fn the_real_web_ui_in_a_real_chrome_signs_in_opens_the_edit_and_runs_tiles_types
             return;
         }
     }
+    // Shared things this test touches, and what keeps it alone with them: a real Chrome and its CPU (the named CHROME lock, across test
+    // binaries and parallel runs), the debugging port (reserved by testdir::free_port's claim), the profile folder (this process id, wiped
+    // first), and the fake file store (only keys of its own, `chrome-save.txt`). The lock is taken before the harness starts its threads.
+    let _chrome = iyakki_testkit::lock_timeout(iyakki_testkit::names::CHROME, std::time::Duration::from_secs(1800));
     let h = harness("agent-api", |_| {});
     let ann = h.ann();
     // one run of the person's own, for the Runs tile to list

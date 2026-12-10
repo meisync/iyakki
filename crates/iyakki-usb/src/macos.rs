@@ -367,4 +367,31 @@ mod tests {
         assert_eq!(mounts_of("disk4", &p).len(), 1);
         assert_eq!(mounts_of("disk3", &p).len(), 1);
     }
+
+    /// A real run, read only: this Mac's own `diskutil` and `mount` (nothing is written or unmounted). It needs no external disk: the Mac's
+    /// own system volume is looked at through the real parsers and must be refused as internal or virtual, and the planner's reader must
+    /// never offer a disk that is not external.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_real_diskutil_of_this_mac_is_read_and_its_own_disk_is_never_offered() {
+        let out = std::process::Command::new("diskutil").args(["info", "/"]).output().expect("diskutil runs on a Mac");
+        let info = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(out.status.success() && info.contains("Device Identifier:"), "{info}");
+        assert!(super::is_internal_or_virtual(&info), "the system volume is internal or virtual");
+        if let Some(g) = super::parse_geometry(&info) {
+            assert!(matches!(g.sector, 512 | 4096) && g.bytes > 0);
+        }
+        let mut skipped = Vec::new();
+        let (models, infos) = super::discover_real(None, &mut skipped);
+        assert_eq!(models.len(), infos.len());
+        for d in &infos {
+            assert!(d.drive.path.starts_with("/dev/rdisk") && d.logical_sector > 0, "{}", d.drive.path);
+            assert!(!d.drive.mounts.iter().any(|(_, m)| m == "/"), "the disk holding / is never offered: {}", d.drive.path);
+        }
+        // the other half of the same run: whatever diskutil lists as external is parsed, nothing else
+        let list = std::process::Command::new("diskutil").args(["list", "external", "physical"]).output().expect("diskutil list runs");
+        assert!(list.status.success());
+        let ids: Vec<String> = super::parse_diskutil_list(&String::from_utf8_lossy(&list.stdout)).into_iter().map(|(i, _)| i).collect();
+        assert!(infos.len() <= ids.len(), "no disk beyond the external list: {ids:?} vs {} found, skipped {skipped:?}", infos.len());
+    }
 }

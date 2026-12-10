@@ -1,0 +1,16 @@
+# Advisories the release gate accepts for now. One line per ignore, four fields separated by " | ":
+#   ID | DATE (YYYY-MM-DD, when the ignore was written or last renewed) | REASON (why our use is safe or why there is no fix) | OWNER DECISION NEEDED
+# The gate (dist/release/advisory-check.py gate, run by alpha-check.sh) FAILS on an advisory that is not listed here, on a line older than
+# 30 days (renew it by re-reading the reason and changing the date), and on a malformed line. An ignore is never a fix: it is a dated promise to look again.
+RUSTSEC-2024-0436 | 2026-12-09 | paste 1.0.15 is unmaintained; a procedure macro used at build time only, under the netlink crates of the swarm (no run-time code) | yes: whether to replace the libp2p set by our own mesh wire (Q-SECAUDIT-MESHWIRE-1209), which removes it
+RUSTSEC-2026-0192 | 2026-12-09 | ttf-parser 0.25.1 is unmaintained, no fix exists; it only reads the fonts we bundle, no outside font reaches it | yes: whether web fonts or person-chosen fonts are wanted (then an own parser, audit section 5.6)
+RUSTSEC-2026-0206 | 2026-12-09 | rustybuzz 0.20.1 is unmaintained, no fix exists; it only shapes text with the fonts we bundle | yes: same decision as RUSTSEC-2026-0192
+RUSTSEC-2026-0194 | 2026-12-09 | quick-xml 0.39.4 (crates/iyakki-gui only): the latest object_store 0.13.2 still needs it; it comes in through polars (the optional data feature of the desktop window host program, in no image) | yes: drop the polars feature of the window or wait for object_store
+RUSTSEC-2026-0195 | 2026-12-09 | quick-xml 0.39.4 (crates/iyakki-gui only): same as RUSTSEC-2026-0194 | yes: same decision
+RUSTSEC-2025-0141 | 2026-12-09 | bincode is unmaintained (crates/iyakki-gui only, through the optional polars data feature of the desktop window; in no image) | yes: drop the polars feature of the window
+RUSTSEC-2026-0543 | 2026-12-09 | chrono is declared unmaintained (crates/iyakki-gui only, through polars; in no image) | yes: same decision as RUSTSEC-2025-0141
+RUSTSEC-2026-0555 | 2026-12-09 | chrono-tz is declared unmaintained (crates/iyakki-gui only, through polars; in no image) | yes: same decision as RUSTSEC-2025-0141
+RUSTSEC-2026-0542 | 2026-12-09 | humantime is declared unmaintained (crates/iyakki-gui only, through polars; in no image) | yes: same decision as RUSTSEC-2025-0141
+RUSTSEC-2026-0371 | 2026-12-09 | zbus_names is declared unmaintained (crates/iyakki-gui only, the desktop window's D-Bus use; in no image) | yes: whether the window keeps zbus
+RUSTSEC-2026-0370 | 2026-12-09 | zvariant is declared unmaintained (crates/iyakki-gui only, same as zbus_names) | yes: same decision as RUSTSEC-2026-0371
+RUSTSEC-2026-0372 | 2026-12-09 | zvariant_derive is declared unmaintained (crates/iyakki-gui only, same as zbus_names) | yes: same decision as RUSTSEC-2026-0371

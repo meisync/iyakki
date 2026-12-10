@@ -8,6 +8,8 @@
 //! apps of the other views stay as they are and come back as they were. Apps of a hidden view are not drawn and get a slow heartbeat
 //! (one tick in twenty); work they started (a download, a run) goes on in the background. The other displays' panes switch with the view.
 //!
+//! The top bar has one chip with the number and name of the showing view (`draw_view_chip`); a tap steps to the next view.
+//!
 //! Keys: Ctrl+Alt+Super+1..9 jump, Ctrl+Alt+PageUp / PageDown (browser-style) and Control+Command+Left / Right (Mac-style) step. The
 //! person picks which step set is on in Settings, Desktop views. None of them is the lock and sign-out chords (Control+Command+L and Q) or a pane key.
 //!
@@ -23,6 +25,8 @@ use std::collections::HashMap;
 
 /// Click regions of the strip: `Event::Tab(TAB + index in the person's order)`.
 const TAB: usize = 0x5E00;
+/// The one chip in the top bar.
+pub(super) const TAB_CHIP: usize = 0x5EF0;
 
 /// The content of a view that is not showing.
 struct Slot {
@@ -262,10 +266,16 @@ impl Shell {
     }
 
     pub(super) fn views_owns_tab(&self, n: usize) -> bool {
-        self.session.is_some() && n >= TAB && n < TAB + self.views.model.views.len()
+        self.session.is_some() && (n == TAB_CHIP || (n >= TAB && n < TAB + self.views.model.views.len()))
     }
 
     pub(super) fn views_tab(&mut self, n: usize) {
+        if n == TAB_CHIP {
+            if let Some(id) = self.views.model.step(false) {
+                self.views_goto(id);
+            }
+            return;
+        }
         if let Some(v) = self.views.model.views.get(n - TAB) {
             let id = v.id;
             self.views_goto(id);
@@ -488,36 +498,39 @@ impl Shell {
 
     // ------------------------------------------------------------------ drawing
 
-    /// A small strip at the bottom right with one chip per view (only when there is more than one). A click on a chip switches.
-    pub(super) fn draw_views_strip(&mut self, g: &mut Gfx, w: u32, h: u32, s: f32) {
-        if self.session.is_none() || self.views.model.views.len() < 2 || !matches!(self.screen, Screen::Launcher | Screen::App(..)) {
-            return;
+    /// Whether the chip is wanted in the top bar: signed in and two or more views.
+    pub(super) fn view_chip_wanted(&self) -> bool {
+        self.session.is_some() && self.views.model.views.len() >= 2
+    }
+
+    /// The chip's words: the number and name of the view that shows, and "locked" when it asks for the password.
+    pub(super) fn view_chip_text(&self) -> String {
+        let n = self.views.model.views.iter().position(|v| v.id == self.views.cur).unwrap_or(0);
+        let (name, locked) = self.views.model.views.get(n).map(|v| (v.name.clone(), v.locked)).unwrap_or_default();
+        format!("{} {}{}", n + 1, name, if locked { " (locked)" } else { "" })
+    }
+
+    /// The width the chip takes in a bar where an icon is `d` wide (an icon and the words, like the host switch).
+    pub(super) fn view_chip_width(&self, d: f32) -> f32 {
+        d + self.view_chip_text().chars().count().min(22) as f32 * d * 0.24 + d * 0.3
+    }
+
+    /// The one chip of the top bar that stands for the strip that was at the bottom right: tap or Enter steps to the next view
+    /// (the jump and step chords and the chat tool reach any view directly). `icon_only` is the home bar's slot (the number only).
+    pub(super) fn draw_view_chip(&mut self, g: &mut Gfx, r: R, s: f32, accent: [u8; 4], icon_only: bool) {
+        let hot = g.hovered(r);
+        crate::fx::chrome_button(g, r, s, hot, accent);
+        let text = self.view_chip_text();
+        let size = 13.0 * s;
+        if icon_only {
+            let num = text.split(' ').next().unwrap_or("");
+            let tw = g.text_width(size, num, Face::Bold);
+            g.text(r.x + (r.w - tw) / 2.0, r.y + (r.h - g.line_height(size, Face::Bold)) / 2.0, size, TEXT, num, Face::Bold);
+        } else {
+            let room = (r.w - 16.0 * s).max(0.0);
+            let fit = g.fit(size, &text, Face::Bold, room);
+            g.text(r.x + 10.0 * s, r.y + (r.h - g.line_height(size, Face::Bold)) / 2.0, size, TEXT, &fit, Face::Bold);
         }
-        let size = 14.0 * s;
-        let chip_h = 30.0 * s;
-        let pad = 12.0 * s;
-        let gap = 6.0 * s;
-        let bar_pad = 6.0 * s;
-        let items: Vec<(String, bool, bool)> = self.views.model.views.iter().enumerate().map(|(i, v)| (format!("{} {}{}", i + 1, v.name, if v.locked { " (locked)" } else { "" }), v.id == self.views.cur, v.locked)).collect();
-        let widths: Vec<f32> = items.iter().map(|(t, ..)| g.text_width(size, t, Face::Sans) + 2.0 * pad).collect();
-        let total: f32 = widths.iter().sum::<f32>() + gap * (items.len() as f32 - 1.0);
-        let max_w = w as f32 - 24.0 * s - 2.0 * bar_pad;
-        if total > max_w {
-            return; // no room: the keys and Settings still work
-        }
-        // a visible bar behind the chips (light edge, darker than the wall) so the strip is never lost on a dark picture
-        let bar = R::new(w as f32 - 12.0 * s - total - 2.0 * bar_pad, h as f32 - 12.0 * s - chip_h - 2.0 * bar_pad, total + 2.0 * bar_pad, chip_h + 2.0 * bar_pad);
-        g.rrect(bar.x - s, bar.y - s, bar.w + 2.0 * s, bar.h + 2.0 * s, 13.0 * s, rgb(86, 104, 170));
-        g.rrect(bar.x, bar.y, bar.w, bar.h, 12.0 * s, rgb(12, 15, 28));
-        let mut x = bar.x + bar_pad;
-        let y = bar.y + bar_pad;
-        for (i, ((text, on, _), cw)) in items.iter().zip(widths.iter()).enumerate() {
-            let r = R::new(x, y, *cw, chip_h);
-            let hot = g.hovered(r);
-            g.rrect(r.x, r.y, r.w, r.h, 8.0 * s, if *on { rgb(64, 92, 176) } else if hot { rgb(54, 66, 110) } else { rgb(34, 42, 72) });
-            g.text(r.x + pad, r.y + (chip_h - size) / 2.0 - s, size, if *on || hot { TEXT } else { rgb(196, 204, 226) }, text, if *on { Face::Bold } else { Face::Sans });
-            g.hit(r, Event::Tab(TAB + i), &format!("view {text}"));
-            x += cw + gap;
-        }
+        g.hit(r, Event::Tab(TAB_CHIP), "switch view");
     }
 }

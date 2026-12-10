@@ -202,6 +202,7 @@ pub fn project_parts(cx: &RunCx, p: &super::chat::ProjectScope, session: Option<
         system.push_str(iyakki_shared::sharedvaulttools::PROMPT_RULE);
         system.push_str(iyakki_shared::vpntools::PROMPT_RULE);
         system.push_str(iyakki_shared::bluetoothtools::PROMPT_RULE);
+        system.push_str(iyakki_shared::bluetoothtools::PHONE_RULE);
         system.push_str(iyakki_shared::btaudiotools::PROMPT_RULE);
         system.push_str(iyakki_shared::remotemodes::PROMPT_RULE);
         system.push_str(iyakki_shared::bluetoothpair::PROMPT_RULE);

@@ -3643,6 +3643,13 @@ mod g_store { use super::*;
                 let (x0, x1, ): (ComponentReview, String, ) = de(a)?;
                 ser(&t.components_apply(&x0, &x1))
             }
+            "components_github" => {
+                ser(&t.components_github())
+            }
+            "components_github_set" => {
+                let (x0, x1, ): (Option<bool>, String, ) = de(a)?;
+                ser(&t.components_github_set(x0, &x1))
+            }
             other => Err(format!("StoreComponents has no call {other}")),
         }
     }

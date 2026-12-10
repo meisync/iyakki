@@ -32,6 +32,8 @@ pub mod names {
     pub const CLIPBOARD: &str = "process-clipboard";
     /// The browser's active header rules (`iyakki_agent::browserheaders::activate`): one set per process, read by the transport.
     pub const BROWSER_HEADERS: &str = "browser-header-rules";
+    /// A real Chrome (headless) started by a test: one at a time on a machine, so two of them (or one beside a loaded gate) do not starve each other's page waits.
+    pub const CHROME: &str = "real-chrome";
 }
 
 /// How long a test waits for a lock before it panics with the holder's name (the longest critical section is a few seconds).

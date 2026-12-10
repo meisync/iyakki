@@ -142,4 +142,4 @@ Files are listed in \`SHA256SUMS\`, signed in \`SHA256SUMS.sig\` (ed25519, the I
 NOTES
 echo "assembled $D"
 echo "  binary $BIN  SHA-256 $BSUM  ($SIZE bytes)"
-echo "  signed SHA256SUMS; public key (compare with legal/downloads-manifest.pub): $PUBHEX"
+echo "  signed SHA256SUMS; public key: $PUBHEX"

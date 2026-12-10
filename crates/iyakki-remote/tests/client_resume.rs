@@ -23,6 +23,13 @@ struct Fake {
     with_password: bool,
     /// How many screens were told they may not answer approval cards (D-CONN-2).
     limits: Arc<Mutex<Vec<bool>>>,
+    live: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl Drop for Fake {
+    fn drop(&mut self) {
+        self.live.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 impl Screen for Fake {
@@ -61,13 +68,30 @@ struct FakeGate {
     password_logins: Arc<Mutex<u32>>,
     key_logins: Arc<Mutex<u32>>,
     ep: Arc<ClientEndpoint>,
+    /// Screens that exist now, and the most one person may have (the program's PER_PERSON): a sign-in over it is refused as the real gate does.
+    live: Arc<std::sync::atomic::AtomicUsize>,
+    max_screens: usize,
+    /// Whether the person's vault is open (by any session): a password sign-in or a vault unlock opens it, a test closes it.
+    vault: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl FakeGate {
+    fn screen(&self, with_password: bool) -> Result<Box<dyn Screen>, LoginError> {
+        use std::sync::atomic::Ordering::SeqCst;
+        if self.live.load(SeqCst) >= self.max_screens {
+            return Err(LoginError::Other(format!("You already have {} browser windows open on this machine (the most is {}). Close one first.", self.max_screens, self.max_screens)));
+        }
+        self.live.fetch_add(1, SeqCst);
+        Ok(Box::new(Fake { calls: self.calls.clone(), with_password, limits: self.limits.clone(), live: self.live.clone() }))
+    }
 }
 
 impl Gate for FakeGate {
     fn login(&self, user: &str, password: &str) -> Result<Box<dyn Screen>, LoginError> {
         if user == "ann" && password == "right" {
             *self.password_logins.lock().unwrap() += 1;
-            Ok(Box::new(Fake { calls: self.calls.clone(), with_password: true, limits: self.limits.clone() }))
+            self.vault.store(true, std::sync::atomic::Ordering::SeqCst);
+            self.screen(true)
         } else {
             Err(LoginError::Invalid)
         }
@@ -77,10 +101,18 @@ impl Gate for FakeGate {
             return Err(LoginError::Invalid);
         }
         *self.key_logins.lock().unwrap() += 1;
-        Ok(Box::new(Fake { calls: self.calls.clone(), with_password: false, limits: self.limits.clone() }))
+        self.screen(false)
     }
     fn unlock_vault(&self, user: &str, password: &str) -> Result<(), LoginError> {
-        if user == "ann" && password == "right" { Ok(()) } else { Err(LoginError::Invalid) }
+        if user == "ann" && password == "right" {
+            self.vault.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        } else {
+            Err(LoginError::Invalid)
+        }
+    }
+    fn vault_unlocked(&self, _user: &str) -> Option<bool> {
+        Some(self.vault.load(std::sync::atomic::Ordering::SeqCst))
     }
     fn credential_stamp(&self, user: &str) -> iyakki_remote::session::Stamp {
         if user == "ann" { iyakki_remote::session::Stamp::Is(self.stamp.lock().unwrap().clone()) } else { iyakki_remote::session::Stamp::Gone }
@@ -116,6 +148,8 @@ struct Rig {
     password_logins: Arc<Mutex<u32>>,
     key_logins: Arc<Mutex<u32>>,
     limits: Arc<Mutex<Vec<bool>>>,
+    live: Arc<std::sync::atomic::AtomicUsize>,
+    vault: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn dir(tag: &str) -> PathBuf {
@@ -134,19 +168,25 @@ fn dir(tag: &str) -> PathBuf {
 }
 
 fn rig(tag: &str, max_fails: usize) -> Rig {
+    rig_with(tag, max_fails, iyakki_remote::clientsession::IDLE_CLOSE, 100)
+}
+
+fn rig_with(tag: &str, max_fails: usize, idle: Duration, max_screens: usize) -> Rig {
     let data = dir(tag);
     link::set_enabled(&data, true).unwrap();
     let log = Arc::new(MemoryLog::new(200));
     let broker = Arc::new(Broker::new(Arc::new(iyakki_agent::accessbroker::FileLookup::for_data(&data)), Arc::new(Card), log, Arc::new(|| iyakki_agent::clock::now_unix())));
     let audit = Arc::new(Mutex::new(Vec::<String>::new()));
     let a2 = audit.clone();
-    let ep = Arc::new(ClientEndpoint::with_limit(&data, broker, Arc::new(Calls), Arc::new(move |u: &str, a: &str, d: &str| a2.lock().unwrap().push(format!("{u}|{a}|{d}"))), FailLimit::new(max_fails, Duration::from_secs(60))));
+    let ep = Arc::new(ClientEndpoint::with_limit(&data, broker, Arc::new(Calls), Arc::new(move |u: &str, a: &str, d: &str| a2.lock().unwrap().push(format!("{u}|{a}|{d}"))), FailLimit::new(max_fails, Duration::from_secs(60))).with_idle(idle));
     let calls = Arc::new(Mutex::new(Vec::new()));
     let stamp = Arc::new(Mutex::new("pw-1".to_string()));
     let (pl, kl) = (Arc::new(Mutex::new(0)), Arc::new(Mutex::new(0)));
     let limits = Arc::new(Mutex::new(Vec::new()));
-    let srv = Server::start(Config { addr: "127.0.0.1:0".into(), tls: None }, Arc::new(FakeGate { limits: limits.clone(), calls: calls.clone(), stamp: stamp.clone(), password_logins: pl.clone(), key_logins: kl.clone(), ep })).unwrap();
-    Rig { srv, data, calls, audit, stamp, password_logins: pl, key_logins: kl, limits }
+    let live = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let vault = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let srv = Server::start(Config { addr: "127.0.0.1:0".into(), tls: None }, Arc::new(FakeGate { vault: vault.clone(), live: live.clone(), max_screens, limits: limits.clone(), calls: calls.clone(), stamp: stamp.clone(), password_logins: pl.clone(), key_logins: kl.clone(), ep })).unwrap();
+    Rig { srv, data, calls, audit, stamp, password_logins: pl, key_logins: kl, limits, live, vault }
 }
 
 fn masked(op: u8, p: &[u8]) -> Vec<u8> {
@@ -624,4 +664,107 @@ fn wrong_vault_passwords_are_counted_against_the_address_like_wrong_sign_in_pass
     let (t, code) = unlock(&mut c2, "right");
     assert!(t == "vault_refused" || t == "error", "{t} {code}");
     assert_ne!(t, "vault_unlocked", "blocked after too many wrong tries");
+}
+
+// Owner bug #38: a connect of a known device (its key proven) is written to the activity log by device name and id, not shown as repeated rows.
+#[test]
+fn a_connect_of_a_known_device_is_written_to_the_activity_log_with_its_name_and_id_and_no_secret() {
+    let r = rig("connectlog", 50);
+    let (c, dev) = enrol(&r, 1, "Phone");
+    drop(c);
+    let _c2 = reconnect(&r, &dev);
+    let a = audit(&r);
+    assert!(a.contains(&format!("|client.connect|Phone {}", dev.id)), "{a}");
+}
+
+/// Owner bug 39 (HP + phone, 2026-12-09), the sequence as the log shows it: the phone is paired and kept signed in; its network drops without the
+/// phone closing the connection (the owner unlocks the vault on the computer, the phone sleeps); the phone connects again and again. Each dead
+/// connection used to keep its screen for ever, the person's few screens ran out, and every sign-in was answered "internal" (the phone's "The machine
+/// had a problem"), also after Forget and a new link, because the dead connections belong to the computer, not to the phone.
+#[test]
+fn a_phone_that_went_silent_does_not_keep_its_screen_so_the_next_sign_in_is_not_refused() {
+    use std::sync::atomic::Ordering::SeqCst;
+    // two screens per person, as the program allows; the computer pings every second and closes a silent connection after three
+    let r = rig_with("ghosts", 50, Duration::from_secs(3), 2);
+    let (mut c1, dev) = enrol(&r, 9, "Phone");
+    password(&mut c1);
+    let t1 = keep(&mut c1);
+    // the phone's network is gone: c1 is never read or written again, and never closed (the socket stays open here)
+    let mut c2 = reconnect(&r, &dev);
+    let t2 = resume(&mut c2, &t1).expect("the first resume works");
+    // the vault is unlocked from this session (the owner's step), then the phone goes silent again
+    assert_eq!(unlock(&mut c2, "right").0, "vault_unlocked");
+    // two silent connections now hold both screens; a third connect is refused as the owner saw it
+    let mut c3 = reconnect(&r, &dev);
+    let refused = resume(&mut c3, &t2);
+    // after the computer notices the silence the person gets in again, by a ticket and by the password, and after Forget and a new link
+    iyakki_testkit::wait::wait_for_state(iyakki_testkit::wait::BUDGET, || {
+        let n = r.live.load(SeqCst);
+        if n == 0 { Ok(()) } else { Err(format!("{n} screens still held (first resume said {refused:?})")) }
+    });
+    let mut c4 = reconnect(&r, &dev);
+    password(&mut c4);
+    link::revoke_device(&r.data, &dev.id, now() as i64).unwrap();
+    let (mut c5, _dev2) = enrol(&r, 10, "Phone");
+    password(&mut c5);
+    let log = audit(&r);
+    assert!(log.contains("client.session.idle"), "the log says why a connection was closed: {log}");
+}
+
+#[test]
+fn a_sign_in_the_computer_cannot_open_a_screen_for_says_why_in_the_log_and_in_the_message() {
+    let r = rig_with("whylog", 50, iyakki_remote::clientsession::IDLE_CLOSE, 0);
+    let (mut c, _dev) = enrol(&r, 11, "Phone");
+    c.send(&ClientMsg::SignIn { user: "ann".into(), password: "right".into() });
+    match c.next() {
+        Got::Msg(ServerMsg::Error { code, message }) => {
+            assert_eq!(code, proto::ErrorCode::Internal);
+            assert!(message.contains("browser windows"), "the reason is said: {message}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let log = audit(&r);
+    assert!(log.contains("client.signin.refused") && log.contains("Phone") && log.contains("browser windows"), "{log}");
+}
+
+fn is_vault_locked_msg(g: Got) -> bool {
+    matches!(g, Got::Ticket(v) if v["t"] == "vault_refused" && v["code"] == "vault_locked" && v["message"].as_str().is_some_and(|m| m.contains("vault") && m.contains("password")))
+}
+
+/// D-KEPT-SIGNIN-VAULT-1 (2026-12-09, owner: "As long as vault unlocked by a session, it can use that."): a kept sign-in resumes while ANY session of
+/// the person holds the vault open, says so in words when it is locked (the ticket is kept), and is told once when it locks again.
+#[test]
+fn a_kept_sign_in_uses_the_vault_while_any_session_holds_it_open_and_is_told_in_words_when_it_locks() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let r = rig("vaultrule", 50);
+    let (mut a, dev) = enrol(&r, 12, "Phone");
+    password(&mut a); // session A opens the vault, as a sign-in does
+    let t = keep(&mut a);
+    assert!(r.vault.load(SeqCst));
+    // B resumes while A holds the vault: it may use it (no refusal), whoever opened it
+    let mut b = reconnect(&r, &dev);
+    let t2 = resume(&mut b, &t).expect("a kept sign-in resumes while the vault is open");
+    // A ends and the vault locks again: B is told in words, once, and nothing else is closed
+    r.vault.store(false, SeqCst);
+    assert!(is_vault_locked_msg(b.next()), "the resumed session is told the vault is locked");
+    // a new kept sign-in while it is locked: not refused with a bare error, the phone is told to sign in with the password; the ticket is not spent
+    let mut c = reconnect(&r, &dev);
+    c.send(&ClientMsg::TicketSignIn { ticket: t2.clone() });
+    match c.next() {
+        Got::Ticket(v) => {
+            assert_eq!(v["code"], "vault_locked", "{v}");
+            assert!(v["message"].as_str().unwrap().contains("vault") && v["message"].as_str().unwrap().contains("password"));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(*r.key_logins.lock().unwrap(), 1, "no key session was opened for the refused resume");
+    // the password typed on the phone works in this state and opens the vault as a sign-in at the computer does
+    password(&mut c);
+    assert!(r.vault.load(SeqCst));
+    // and the ticket that was not spent works again now that the vault is open
+    let mut d = reconnect(&r, &dev);
+    resume(&mut d, &t2).expect("the ticket was kept");
+    let log = audit(&r);
+    assert!(log.contains("client.resume.refused") && log.contains("vault is locked"), "{log}");
+    assert!(!log.contains("right"), "the password is never logged: {log}");
 }

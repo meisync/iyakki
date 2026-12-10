@@ -668,7 +668,7 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 
 ### iyakki-drivers (2)
 
-* `sleep` crates/iyakki-drivers/src/fanservice_tests.rs:114: `std::thread::sleep(Duration::from_millis(80));`
+* `sleep` crates/iyakki-drivers/src/fanservice_tests.rs:124: `std::thread::sleep(Duration::from_millis(80));`
 * `tmpname` crates/iyakki-drivers/src/wifirecover.rs:161: `assert_eq!(recover(&Roots { sys: std::env::temp_dir().join("iyakki-wifirecover-none") }, &fake, &|_| {}, 2), None, "nothing to do on another`
 
 ### iyakki-enchome (5)

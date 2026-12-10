@@ -81,6 +81,9 @@ pub struct CloudListener {
     ret: std::sync::Mutex<Option<(SocketAddr, Vec<u8>)>>,
     stop: Arc<std::sync::atomic::AtomicBool>,
     wake: SocketAddr,
+    /// A second handle on the SAME bound socket, kept until the wake-up connect has been made: while it lives the port is bound, so that
+    /// connect can only land on this listener's own socket and never on a port another listener has taken since this one closed.
+    keep: std::sync::Mutex<Option<TcpListener>>,
     served: Arc<std::sync::atomic::AtomicU32>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -92,6 +95,7 @@ impl CloudListener {
         let cfg = crate::audiotls::server_config(&id)?;
         let listener = TcpListener::bind(bind).map_err(|e| format!("could not listen for the audio link: {e}"))?;
         let wake = listener.local_addr().map_err(|e| e.to_string())?;
+        let keep = listener.try_clone().map_err(|e| e.to_string())?;
         let (audio, sink) = DownlinkAudio::new();
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let served = Arc::new(std::sync::atomic::AtomicU32::new(0));
@@ -111,7 +115,7 @@ impl CloudListener {
             }
         });
         let advertise = if advertise.is_empty() { wake.to_string() } else { advertise.to_string() };
-        Ok(CloudListener { id, advertise, machine: machine.chars().filter(|c| !c.is_control()).take(60).collect(), enabled, audio: std::sync::Mutex::new(Some(audio)), ret: std::sync::Mutex::new(None), stop, wake, served, thread: Some(thread) })
+        Ok(CloudListener { id, advertise, machine: machine.chars().filter(|c| !c.is_control()).take(60).collect(), enabled, audio: std::sync::Mutex::new(Some(audio)), ret: std::sync::Mutex::new(None), stop, wake, keep: std::sync::Mutex::new(Some(keep)), served, thread: Some(thread) })
     }
 
     /// Connections the thread has finished with (one per batch a device sends), so a test can wait for one without sleeping.
@@ -156,7 +160,16 @@ impl CloudListener {
     /// new listener with a new certificate (D-SESSION-END).
     pub fn end(&self) {
         self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        let _ = std::net::TcpStream::connect_timeout(&self.wake, std::time::Duration::from_secs(1));
+        self.wake_once();
+    }
+
+    /// The one wake-up connect for the accepting thread, made while this listener's own socket is still bound (see `keep`), and never again:
+    /// a second connect, after the thread has ended and closed the port, could reach another listener that took the same port number.
+    fn wake_once(&self) {
+        let own = self.keep.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        if own.is_some() {
+            let _ = std::net::TcpStream::connect_timeout(&self.wake, std::time::Duration::from_secs(1));
+        }
     }
 
     /// Whether [`CloudListener::end`] was called.
@@ -173,8 +186,8 @@ impl CloudListener {
 impl Drop for CloudListener {
     fn drop(&mut self) {
         self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        // wake the accept (a plain connect: the handshake fails and the thread sees the flag)
-        let _ = std::net::TcpStream::connect_timeout(&self.wake, std::time::Duration::from_secs(1));
+        // wake the accept (a plain connect: the handshake fails and the thread sees the flag), unless end() did it already
+        self.wake_once();
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }

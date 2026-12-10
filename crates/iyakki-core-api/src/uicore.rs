@@ -736,6 +736,10 @@ pub trait Core: Send + Sync {
     fn desktop(&self) -> &dyn Desktop {
         &NoUiState
     }
+    /// The phone the person chose (Bluetooth messages, calls, names): D-BT-PHONE-1, docs/development/BT-PHONE-PLAN.md. Default: this core has no phone link.
+    fn phone(&self) -> &dyn crate::phone::Phone {
+        &crate::phone::NoPhone
+    }
     /// The person's own files as an app embeds a file browser (docs/development/UI-SDK.md): listing and reading text in the home folder.
     fn files(&self) -> &dyn crate::files::Files {
         &crate::files::NoFiles

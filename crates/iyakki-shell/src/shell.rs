@@ -4029,7 +4029,7 @@ impl Shell {
                 } else if self.bar_visible() && self.settings_rect().is_some_and(|r| r.contains(*x, *y)) {
                     self.open_settings_from_bar();
                 } else if let Some(b) = self.bar_visible().then(|| self.bar_order()).unwrap_or_default().iter().enumerate().find(|(i, b)| {
-                    matches!(b, BarButton::Logout | BarButton::Power | BarButton::Shot | BarButton::Devices | BarButton::Clipboard | BarButton::Bell | BarButton::Network | BarButton::Apps | BarButton::GemVoice | BarButton::Hosts) && header_button_at(w, s, *i).contains(*x, *y)
+                    matches!(b, BarButton::Logout | BarButton::Power | BarButton::Shot | BarButton::Devices | BarButton::Clipboard | BarButton::Bell | BarButton::Network | BarButton::Apps | BarButton::GemVoice | BarButton::Hosts | BarButton::Views) && header_button_at(w, s, *i).contains(*x, *y)
                 }).map(|(_, b)| *b) {
                     match b {
                         BarButton::Logout => {
@@ -4044,6 +4044,7 @@ impl Shell {
                         BarButton::Apps => self.go_home(),
                         BarButton::GemVoice => self.gv_toggle(),
                         BarButton::Hosts => self.hosts_event(&Event::Tab(hostswitch_impl::TAB_CHIP)),
+                        BarButton::Views => self.views_tab(views_impl::TAB_CHIP),
                         _ => {
                             if self.inbox_allowed() {
                                 self.open_inbox();
@@ -4431,7 +4432,6 @@ impl Shell {
         self.draw_signout(g, w, h, s);
         self.draw_closecard(g, w, h, s);
         self.draw_panes_overlays(g, w, h, s);
-        self.draw_views_strip(g, w, h, s);
         if let Some(m) = &self.ctx {
             let accent = match &self.screen {
                 Screen::App(app, _) => app.accent(),
@@ -4743,6 +4743,10 @@ impl Shell {
                     self.draw_hosts_chip(g, r, s * 2.5, crate::fx::CYAN, true);
                     continue;
                 }
+                BarButton::Views => {
+                    self.draw_view_chip(g, r, s * 2.5, crate::fx::CYAN, true);
+                    continue;
+                }
                 BarButton::GemVoice => {
                     let hover = g.hovered(r);
                     crate::fx::chrome_button(g, r, s * 2.5, hover || self.gv.open(), crate::fx::CYAN);
@@ -4852,7 +4856,7 @@ impl Shell {
         }
         if top_bar {
         g.set_origin_y(-bar_dy);
-        let hint = format!("←/→ choose · Tab group · m move · PgUp/PgDn page · Enter open{} · s settings · v volume · o sign out", if self.views.model.views.len() > 1 { " · click a view (bottom right) to switch" } else { "" }) + if power { " · p power" } else { "" } + if crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac { " · Ctrl+Cmd+Q sign out · Ctrl+Cmd+L lock" } else { " · Super+L lock · Ctrl+Win+Q sign out" } + if self.look.topbar.on { "" } else { " · b show the bar" };
+        let hint = format!("←/→ choose · Tab group · m move · PgUp/PgDn page · Enter open{} · s settings · v volume · o sign out", if self.views.model.views.len() > 1 { " · the view chip in the top bar switches" } else { "" }) + if power { " · p power" } else { "" } + if crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac { " · Ctrl+Cmd+Q sign out · Ctrl+Cmd+L lock" } else { " · Super+L lock · Ctrl+Win+Q sign out" } + if self.look.topbar.on { "" } else { " · b show the bar" };
         let host = format!("{}  ·  {}", self.env.hostname, self.env.host.detect_env());
         let host_w = g.text_width(14.0 * s, &host, Face::Sans);
         // the key hint sits in the middle when there is room between the host name and the right edge, otherwise it is shortened to the room

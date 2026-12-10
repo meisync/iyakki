@@ -18,7 +18,36 @@ fn say_ticket(out: &mut Vec<u8>, m: &TicketMsg) {
     out.extend(ws::text_frame(&proto::encode_ticket(m)));
 }
 
+/// A reason from the core as one short printable sentence for the phone (the core's own sentences hold no secret; anything long is cut).
+pub(super) fn plain(why: &str) -> String {
+    let t: String = why.chars().filter(|c| !c.is_control()).take(160).collect();
+    t.trim().to_string()
+}
+
+/// What the phone is told when a kept sign-in meets a locked vault.
+pub const VAULT_LOCKED_WORDS: &str = "The vault on this computer is locked. Sign in with your password to open it.";
+
 impl Session<'_> {
+    /// A resumed session uses the person's vault for as long as ANY session of that person holds it open; when it locks again the phone is told once
+    /// in words and asked for the password (D-KEPT-SIGNIN-VAULT-1). Nothing is closed: the session goes on without the vault.
+    pub(super) fn watch_vault(&mut self, gate: &dyn Gate) {
+        let Some(person) = self.person.clone() else { return };
+        let Some(now_open) = gate.vault_unlocked(&person) else { return };
+        if self.vault_was == Some(now_open) {
+            return;
+        }
+        let first = self.vault_was.is_none();
+        self.vault_was = Some(now_open);
+        if now_open {
+            if !first {
+                say_ticket(&mut self.out, &TicketMsg::VaultUnlocked);
+            }
+        } else {
+            (self.ep.audit)(&person, "client.vault.locked", &self.device.as_ref().map(|d| d.id.clone()).unwrap_or_default());
+            say_ticket(&mut self.out, &TicketMsg::VaultRefused { code: "vault_locked".into(), message: VAULT_LOCKED_WORDS.into() });
+        }
+    }
+
     fn ticket_refused(&mut self, code: &str, message: &str) {
         say_ticket(&mut self.out, &TicketMsg::TicketRefused { code: code.into(), message: message.into() });
     }
@@ -107,6 +136,14 @@ impl Session<'_> {
             self.ep.fails.fail(self.peer);
             return self.ticket_refused("ticket_unknown", link::resume::ResumeError::Unknown.words());
         }
+        // the person's vault is closed on this computer (by nobody): a kept sign-in cannot open it, so it says so and the password form comes back.
+        // The ticket is NOT spent: it works again when some session of the person has opened the vault.
+        if let Some(info) = link::resume::info(&self.ep.data, &dev.id, now_secs()) {
+            if gate.vault_unlocked(&info.person) == Some(false) {
+                (self.ep.audit)(&info.person, "client.resume.refused", &format!("{} ({}): the vault is locked, the password is needed", dev.name, dev.id));
+                return self.ticket_refused("vault_locked", VAULT_LOCKED_WORDS);
+            }
+        }
         let stamp = |p: &str| Self::stamp_of(gate, p);
         let got = match link::resume::redeem(&self.ep.data, &dev.id, ticket, &stamp, now_secs()) {
             Ok(r) => r,
@@ -133,6 +170,7 @@ impl Session<'_> {
                 iyakki_agent::appevent_extra::screen_client_opened();
                 self.counted_screen = true;
                 self.resumed = true;
+                self.vault_was = gate.vault_unlocked(&got.person);
                 say(&mut self.out, &ServerMsg::SignedIn { person: got.person.clone() });
                 self.answer_mode(gate, &got.person);
                 say_ticket(&mut self.out, &TicketMsg::TicketKept { ticket: Some(got.ticket), until: got.until, resumed: true });

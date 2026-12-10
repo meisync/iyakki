@@ -305,3 +305,21 @@ fn the_machines_offer_needs_the_switch_and_an_address_then_starts_the_listener_o
     set(false);
     assert!(svc.cloud_voice_offer().unwrap_err().contains("off"), "off again: the offer is withdrawn");
 }
+
+#[test]
+fn ending_and_then_dropping_a_listener_never_connects_to_a_port_another_listener_has_taken_since() {
+    // TDD (D-FLAKY-GUARD-1 reversed): `end()` woke the accept thread, the thread closed the port, and the Drop connected AGAIN to the same
+    // number: a listener of another test that had bound the freed port got a stray connection and failed its handshake.
+    let l = CloudListener::start("127.0.0.1:0", "", "tenant-a", Arc::new(|| true)).unwrap();
+    let addr = l.local_addr();
+    l.end();
+    // the port is free once the thread has ended; take it the way another test's listener would
+    let probe = iyakki_testkit::wait::wait_for_state(iyakki_testkit::wait::BUDGET, || TcpListener::bind(addr).map_err(|e| e.to_string()));
+    probe.set_nonblocking(true).unwrap();
+    drop(l);
+    // give a stray connect time to arrive (it is made inside drop, before it returns, so it is already queued when drop is back)
+    match probe.accept() {
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+        other => panic!("a stray connection reached a listener that is not the ended one: {other:?}"),
+    }
+}

@@ -415,7 +415,7 @@ impl ServicesFacetB4 for ServicesB4 {
 
     fn wrap_bluetooth_tools(&self, inner: Arc<dyn Tools>, env: &ChainEnv) -> Arc<dyn Tools> {
         if env.policy.manage_settings {
-            Arc::new(crate::bluetoothpair::BluetoothPairTools::real(Arc::new(crate::btaudiotools::BtAudioTools::real(Arc::new(crate::bluetoothtools::BluetoothTools::real(inner))).with_memory(self.svc.dir().join("bluetooth-sink.json")))))
+            Arc::new(crate::bluetoothpair::BluetoothPairTools::real(Arc::new(crate::btaudiotools::BtAudioTools::real(Arc::new(crate::phonetools::PhoneTools::real(Arc::new(crate::bluetoothtools::BluetoothTools::real(inner)), &env.user, self.svc.dir()))).with_memory(self.svc.dir().join("bluetooth-sink.json")))))
         } else {
             inner
         }

@@ -324,6 +324,27 @@ pub struct RemoteFlowResult {
     pub steps: Vec<(String, String)>,
 }
 
+/// A `phone.send` or `phone.call` step (D-BT-PHONE-2). The engine holds no rule about numbers or limits: the host asks the person's phone facet, which
+/// checks that the flow was approved with exactly these steps (`digest`), that the number is one the person approved and still has in the list, the
+/// hourly cap and the connection. `to` is fixed in the step (never taken from an earlier step); `text` may come from earlier steps and is only data.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PhoneStepRequest {
+    pub flow_id: String,
+    pub run_id: String,
+    pub node_id: String,
+    /// `send` or `call`.
+    pub action: String,
+    pub to: String,
+    pub text: String,
+    pub digest: String,
+    pub attended: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PhoneStepResult {
+    pub log: Vec<String>,
+}
+
 /// One picture from the camera for a `cam_photo` node. The engine has already checked the flow's camera permission; the host
 /// checks it again and adds its own rules (the account, a camera that is there and free).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -498,6 +519,10 @@ pub trait Host: Send + Sync {
     fn cam_photo(&self, _req: &CamPhotoRequest, _cancel: &Cancel) -> Result<CamPhotoResult, NodeError> {
         na("the camera")
     }
+    /// Send a text or place a call for a flow's phone step. An `Err` is the reason the run stops.
+    fn phone_step(&self, _req: &PhoneStepRequest, _cancel: &Cancel) -> Result<PhoneStepResult, NodeError> {
+        na("the phone")
+    }
     /// Run a flow on one of the person's saved machines and follow it (at most `wait_s`).
     fn remote_flow(&self, _req: &RemoteFlowRequest, _cancel: &Cancel) -> Result<RemoteFlowResult, NodeError> {
         na("running a flow on another machine")
@@ -618,6 +643,8 @@ pub struct FakeHost {
     pub remote_calls: Mutex<Vec<RemoteFlowRequest>>,
     pub remote_results: Mutex<VecDeque<Result<RemoteFlowResult, NodeError>>>,
     pub cam_ended: Mutex<Vec<String>>,
+    pub phone_calls: Mutex<Vec<PhoneStepRequest>>,
+    pub phone_results: Mutex<VecDeque<Result<PhoneStepResult, NodeError>>>,
     pub permission_needs: Mutex<Vec<PermissionNeed>>,
     pub agent_results: Mutex<VecDeque<Result<AgentResult, NodeError>>>,
     pub agent_calls: Mutex<Vec<AgentRequest>>,
@@ -748,6 +775,10 @@ impl Host for FakeHost {
     fn cam_photo(&self, req: &CamPhotoRequest, _c: &Cancel) -> Result<CamPhotoResult, NodeError> {
         self.cam_calls.lock().unwrap().push(req.clone());
         self.cam_results.lock().unwrap().pop_front().unwrap_or_else(|| Ok(CamPhotoResult { path: "/photos/one.jpg".into(), taken_at: 1_700_000_000, device: "video0".into(), log: vec![] }))
+    }
+    fn phone_step(&self, req: &PhoneStepRequest, _c: &Cancel) -> Result<PhoneStepResult, NodeError> {
+        self.phone_calls.lock().unwrap().push(req.clone());
+        self.phone_results.lock().unwrap().pop_front().unwrap_or_else(|| Ok(PhoneStepResult { log: vec![] }))
     }
     fn remote_flow(&self, req: &RemoteFlowRequest, _c: &Cancel) -> Result<RemoteFlowResult, NodeError> {
         self.remote_calls.lock().unwrap().push(req.clone());

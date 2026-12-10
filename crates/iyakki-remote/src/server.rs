@@ -228,12 +228,31 @@ fn connection(stream: TcpStream, peer: SocketAddr, shared: &Shared) {
 fn same_origin(req: &Request) -> bool {
     match (req.header("origin"), req.header("host")) {
         (None, _) => true, // not sent by browsers for plain same-site GETs
-        (Some(o), Some(h)) => o.split_once("://").is_some_and(|(_, rest)| rest == h),
+        (Some(o), Some(h)) => o.split_once("://").is_some_and(|(scheme, rest)| origin_host(scheme, rest) == origin_host(scheme, h)),
         (Some(_), None) => false,
     }
 }
 
+/// A host as written by an origin or a Host header, made comparable: lower case, and the port of the scheme (443 for https, 80 for http) left
+/// out. A phone app's web view or a relay may write the default port into one of the two and not the other; the same address is not a foreign one.
+fn origin_host(scheme: &str, host: &str) -> String {
+    let host = host.trim().to_ascii_lowercase();
+    let default = match scheme.to_ascii_lowercase().as_str() {
+        "https" | "wss" => ":443",
+        "http" | "ws" => ":80",
+        _ => return host,
+    };
+    host.strip_suffix(default).map_or(host.clone(), str::to_string)
+}
+
 impl Shared {
+    /// A line of the audit log for a refused browser or phone sign-in: the reason in words, never a password, key or token.
+    fn note_refused(&self, req: &Request, peer: SocketAddr, reason: &str) {
+        let Some(ep) = self.gate.client_endpoint() else { return };
+        let ua = req.header("user-agent").unwrap_or("").chars().filter(|c| c.is_ascii_graphic() || *c == ' ').take(60).collect::<String>();
+        ep.note("", "web.signin.refused", &format!("from {} ({ua}): {reason}", peer.ip()));
+    }
+
     /// The session of a cookie, ended when the account's password changed or the account was removed since sign-in (KI-3983).
     fn find_session(&self, token: &str) -> Option<session::Found> {
         self.sessions.find_checked(token, &|u| self.gate.credential_stamp(u))
@@ -324,10 +343,16 @@ fn route(req: &Request, peer: SocketAddr, sh: &Shared) -> Response {
             None => Response::error(401, "not signed in"),
         },
         ("POST", "/api/login") => {
-            if !same_origin(req) || req.header("content-type").is_none_or(|c| !c.starts_with("application/json")) {
+            if !same_origin(req) {
+                sh.note_refused(req, peer, &format!("the page was opened from another address than it posts to (origin {}, host {})", req.header("origin").unwrap_or("-"), req.header("host").unwrap_or("-")));
+                return Response::error(403, "not allowed from here");
+            }
+            if req.header("content-type").is_none_or(|c| !c.starts_with("application/json")) {
+                sh.note_refused(req, peer, "the sign-in was not sent as JSON");
                 return Response::error(403, "not allowed from here");
             }
             if !sh.logins.allow(&peer.ip().to_string()) {
+                sh.note_refused(req, peer, "too many tries from this address, it must wait a minute");
                 return Response::error(429, "too many tries, wait a minute");
             }
             let Ok(v) = serde_json::from_slice::<serde_json::Value>(&req.body) else { return Response::error(400, "bad request") };
@@ -357,9 +382,18 @@ fn route(req: &Request, peer: SocketAddr, sh: &Shared) -> Response {
                         Err(e) => Response::error(503, &e),
                     }
                 }
-                Err(LoginError::Invalid) => Response::error(401, "wrong name or password"),
-                Err(LoginError::Throttled(s)) => Response::error(429, &format!("too many wrong passwords, try again in {s} s")),
-                Err(LoginError::Other(e)) => Response::error(503, &e),
+                Err(LoginError::Invalid) => {
+                    sh.note_refused(req, peer, "wrong name or password");
+                    Response::error(401, "wrong name or password")
+                }
+                Err(LoginError::Throttled(s)) => {
+                    sh.note_refused(req, peer, &format!("too many wrong passwords for this account, wait {s} s"));
+                    Response::error(429, &format!("too many wrong passwords, try again in {s} s"))
+                }
+                Err(LoginError::Other(e)) => {
+                    sh.note_refused(req, peer, &format!("the computer could not open the screen: {e}"));
+                    Response::error(503, &e)
+                }
             }
         }
         // device sign-in (devicekeys.rs): an Ed25519 signature instead of a password, the same session token after it
@@ -370,7 +404,11 @@ fn route(req: &Request, peer: SocketAddr, sh: &Shared) -> Response {
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
             let refused = || Response::error(401, crate::devicekeys::REFUSED);
             let Some(h) = req.header("authorization") else { return refused() };
-            let Ok((user, key)) = crate::devicekeys::verify_sign_in(h, &req.body, now, &|u| sh.gate.device_keys(u), &sh.replay) else { return refused() };
+            // the answer to the person is one word for every case (no account or key is revealed); the log says it was refused, from where
+            let Ok((user, key)) = crate::devicekeys::verify_sign_in(h, &req.body, now, &|u| sh.gate.device_keys(u), &sh.replay) else {
+                sh.note_refused(req, peer, "the device key was not accepted (not enrolled, wrong account, old or repeated request, or the replay file cannot be written)");
+                return refused();
+            };
             match sh.gate.login_key(&user) {
                 Ok(screen) => match sh.sessions.create_via(&user, screen, Some(iyakki_link::sigscheme::fingerprint(&key))) {
                     Ok((token, csrf)) => {
@@ -749,4 +787,17 @@ fn flush(conn: &mut Conn, outbox: &mut Vec<u8>) -> bool {
     let r = conn.write_all(outbox).and_then(|_| conn.flush()).is_ok();
     outbox.clear();
     r
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::origin_host;
+
+    #[test]
+    fn the_default_port_and_the_case_of_a_host_do_not_make_a_foreign_origin() {
+        assert_eq!(origin_host("https", "Iyakki-30ed15.local:443"), origin_host("https", "iyakki-30ed15.local"));
+        assert_eq!(origin_host("http", "10.0.0.5:80"), origin_host("http", "10.0.0.5"));
+        assert_ne!(origin_host("https", "10.0.0.5:8443"), origin_host("https", "10.0.0.5"));
+        assert_ne!(origin_host("http", "10.0.0.5:443"), origin_host("http", "10.0.0.5"));
+    }
 }

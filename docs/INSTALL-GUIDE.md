@@ -5,13 +5,13 @@
 
 > **Preview for developers and testers.** IYAKKI is not finished. The writer **erases the drive you choose**. Use a spare USB stick or SSD and, if you can, a spare computer. Every claim below says what was tried and where; the list of machines is in [`TESTED-HARDWARE.md`](TESTED-HARDWARE.md). A machine that is not listed there has **not been tried**. Parts of this guide that nobody has walked through on a real machine are marked **Not tried**.
 
-Contents: [1 Which image for which machine](#1-which-image-for-which-machine) · [2 Check your download](#2-check-your-download) · [3 Write the stick or card](#3-write-the-stick-or-card) · [4 First start](#4-first-start) · [5 First-run screen and signing in](#5-first-run-screen-and-signing-in) · [6 Your first useful things](#6-your-first-useful-things) · [7 If something goes wrong](#7-if-something-goes-wrong)
+Contents: [1 Which image for which machine](#1-which-image-for-which-machine) · [2 The easy way: install.sh](#2-the-easy-way-installsh-linux-and-macos) · [3 Write the stick or card](#3-write-the-stick-or-card) · [4 First start](#4-first-start) · [5 First-run screen and signing in](#5-first-run-screen-and-signing-in) · [6 Your first useful things](#6-your-first-useful-things) · [7 If something goes wrong](#7-if-something-goes-wrong)
 
 ## 1. Which image for which machine
 
 | Your machine | Use | Where it was tried | Read |
 |---|---|---|---|
-| A 64-bit PC (Intel or AMD, UEFI or old BIOS) | `iyakki-install-x86_64.img` on a USB stick or SSD of 8 GB or more | Booted by the project's owner on an HP laptop, a Lenovo laptop and one AMD PC; many more checks in QEMU | [`TESTED-HARDWARE.md`](TESTED-HARDWARE.md) |
+| A 64-bit PC (Intel or AMD, UEFI or old BIOS) | `iyakki-VERSION-x86_64-lean.img.zst` (written for you by `install.sh x86_64`; older text below says `iyakki-install-x86_64.img`) on a USB stick or SSD of 8 GB or more | Booted by the project's owner on an HP laptop, a Lenovo laptop and one AMD PC; many more checks in QEMU | [`TESTED-HARDWARE.md`](TESTED-HARDWARE.md) |
 | An Intel Mac (Mac mini 2014 and 2018, MacBook Pro 2017 and 2020) | the same install image on a USB SSD, then hold the Option key at power-on | Booted on all four of those Macs. Wi-Fi and Bluetooth need Apple's firmware, installed by you ([`MAC-WIFI-BLUETOOTH-SETUP.md`](MAC-WIFI-BLUETOOTH-SETUP.md)); the 2013 to 2015 Macs with a Broadcom BCM4360 card have no Wi-Fi driver, so use a cable | [`MAC-HARDWARE.md`](MAC-HARDWARE.md) |
 | An Apple Silicon Mac (M1 and later) | **No bare-metal image.** Run it in a small virtual machine instead | The recipe brought up a working cluster node once, in 2026-11, on one Apple Silicon Mac; the rest of it is untried | [`APPLE-SILICON.md`](APPLE-SILICON.md) |
 | Raspberry Pi 5 | `iyakki-rpi5.img` on a microSD card of 16 GB or more, plus a 3.3 V serial adapter | **Not tried on a board.** The files booted in QEMU only | [`BOARD-RPI5-FIRST-BOOT.md`](BOARD-RPI5-FIRST-BOOT.md) |
@@ -24,7 +24,25 @@ Two x86_64 images exist: the **install image** (`iyakki-install-x86_64.img`, kee
 
 IYAKKI ships **no AI model**. Chat needs one that you connect in Settings (step 6).
 
-## 2. Check your download
+## 2. The easy way: `install.sh` (Linux and macOS)
+
+Download two files from the [latest release](https://github.com/meisync/iyakki/releases/latest): `install.sh` and the writer for your system (`iyakki-usbwrite-VERSION-linux-x86_64`; the macOS one is a separate asset when the release has it). Put both in one folder, make the writer executable (`chmod +x`), and run:
+
+```
+sh install.sh x86_64            # or pi5, or kv260; add a version as a second word to pick another release
+```
+
+It does everything in this order, and stops at the first problem:
+1. downloads `SHA256SUMS` and `SHA256SUMS.sig` and **checks the signature** with the release key it carries (`--no-verify` skips this, loudly: do not);
+2. downloads the image (large files come in parts) and checks every sum;
+3. lists the disks it found and lets you pick one with the arrow keys (Up/Down, Enter, `r` to look again, `q` to stop);
+4. shows what will be erased and asks you to **type the disk name**; the writer asks a second time. Nothing is written before that. **Never pick your computer's own disk.**
+
+It needs `curl`, `sha256sum`, and `openssl` 3 with `xxd` for the signature check. Run it as yourself; it asks for `sudo` only to write the disk. Do not pipe it into `sh`, it reads your answers from the keyboard. **Not tried:** a newcomer running it against a public release (the project ran it on its own release folders).
+
+Prefer to do it by hand, or check a file you already have? Continue with the next part.
+
+### Check a download by hand
 
 Put the install image, `SHA256SUMS` and the signature files from the release page in one folder. Then:
 
@@ -41,7 +59,7 @@ iyakki release verify DIR --pubkey HEX            # DIR is that folder, HEX is t
 
 ### A PC or an Intel Mac: the stick writer
 
-On Linux or macOS, build the writer once from the source tree (a release may also carry it) and list the drives. Listing needs no administrator rights and changes nothing:
+By hand: on Linux or macOS, take the writer from the release (or build it once from the source tree) and list the drives. Listing needs no administrator rights and changes nothing:
 
 ```
 cargo build --release -p iyakki-usb

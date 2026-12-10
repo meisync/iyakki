@@ -17,6 +17,7 @@ pub struct FakeCore {
     braille: FakeBraille,
     resume: FakeResume,
     file_tree: crate::files::FakeFileTree,
+    phone: crate::phone::FakePhoneFacet,
     open_address: crate::clouddrive::FakeOpenAddress,
     pq: iyakki_core_api::pqsec::FakePq,
     terminal: crate::terminal::FakeTerminal,
@@ -799,6 +800,10 @@ impl FakeCore {
         &self.ui_state
     }
     /// The made-up files of the embedded file browser.
+    /// The phone facet's fakes: the link (inbox, outbox, calls), the clock, the audit lines and the stored list.
+    pub fn phone_fake(&self) -> &crate::phone::FakePhoneFacet {
+        &self.phone
+    }
     pub fn file_tree_fake(&self) -> &crate::files::FakeFileTree {
         &self.file_tree
     }
@@ -955,6 +960,9 @@ impl Core for FakeCore {
     }
     fn session_resume(&self) -> &dyn SessionResume {
         &self.resume
+    }
+    fn phone(&self) -> &dyn iyakki_core_api::phone::Phone {
+        &self.phone.guard
     }
     fn files(&self) -> &dyn iyakki_core_api::Files {
         &self.file_tree

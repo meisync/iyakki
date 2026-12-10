@@ -89,6 +89,7 @@ pub const SERVED: &[&str] = &[
 /// Every other method of the `Core` trait: it stays the quiet default of the program, with the reason. (`tests/served_facets.rs` compares both
 /// lists with the trait's own method list and with the methods `SocketCore` overrides, so a new method is either served or named here.)
 pub const QUIET: &[(&str, &str)] = &[
+    ("phone", "the phone facet (messages and calls over a paired phone, F-NET-40) is answered by the core's own chat tools and flows only; a wire door for a program's Phone pane is the next step (lane phoneui), until then the program's handle keeps the quiet default that says the phone is not available"),
 ];
 
 #[cfg(test)]

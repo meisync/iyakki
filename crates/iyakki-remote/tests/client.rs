@@ -662,7 +662,8 @@ fn a_device_key_alone_never_gives_a_person_and_a_wrong_password_is_refused() {
     assert_eq!(c.err(), ErrorCode::BadSequence);
     // the password never reaches the audit log or the access log
     let audit = r.audit.lock().unwrap().join("\n");
-    assert!(!audit.contains("wrong") && !audit.contains("right"));
+    let audit = audit.replace("wrong name or password", "");
+    assert!(!audit.contains("wrong") && !audit.contains("right"), "{audit}");
 }
 
 #[test]

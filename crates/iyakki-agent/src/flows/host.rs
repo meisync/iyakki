@@ -467,6 +467,10 @@ impl Host for AgentHost {
         self.cam_photo_impl(req, cancel)
     }
 
+    fn phone_step(&self, req: &iyakki_flow::host::PhoneStepRequest, _cancel: &Cancel) -> Result<iyakki_flow::host::PhoneStepResult, NodeError> {
+        crate::phonetools::flow_phone_step(&*crate::phonetools::phone_for(&self.user, self.svc.dir()), req)
+    }
+
     fn permission_needed(&self, n: &PermissionNeed) {
         self.permission_needed_impl(n)
     }

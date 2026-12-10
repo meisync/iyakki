@@ -245,7 +245,9 @@ impl Engine {
 
     fn fail(&mut self, code: ErrorCode, server_words: Option<&str>) {
         let d = describe(code);
-        let _ = server_words; // the stable text of the page is shown, not the machine's free text (it is logged by neither side)
+        // the stable text of the page is shown, not the machine's free text; the one exception is `internal`, where the computer's own sentence says why
+        // (it holds no secret: a screen that could not open, a vault that is locked) and a bare "had a problem" would leave the person guessing
+        let reason: Option<String> = if code == ErrorCode::Internal { server_words.map(|w| w.chars().filter(|c| !c.is_control()).take(160).collect::<String>()).filter(|w| !w.trim().is_empty()) } else { None };
         if d.fatal {
             self.reconnect = false;
             self.phase = Phase::Failed;
@@ -253,7 +255,7 @@ impl Engine {
         if code == ErrorCode::SignInRefused || code == ErrorCode::NotSignedIn {
             self.phase = Phase::SignIn;
         }
-        self.out.push_back(Out::Fail { code: code.as_str().into(), title: d.title.into(), message: d.message.into(), fatal: d.fatal, action: d.action, retry_s: d.retry_s });
+        self.out.push_back(Out::Fail { code: code.as_str().into(), title: d.title.into(), message: reason.map_or_else(|| d.message.to_string(), |w| format!("{w} {}", d.message)), fatal: d.fatal, action: d.action, retry_s: d.retry_s });
     }
 
     // ------------------------------------------------------------------------------------------ connection

@@ -127,6 +127,9 @@ impl Gate for UiGate {
         self.c.push_pages()
     }
 
+    fn vault_unlocked(&self, user: &str) -> Option<bool> {
+        Some(self.c.vault_unlocked(user))
+    }
     fn device_keys(&self, user: &str) -> Vec<[u8; 32]> {
         self.c.device_keys(user)
     }

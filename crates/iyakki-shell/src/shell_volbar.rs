@@ -60,6 +60,8 @@ pub enum Extra {
     Home,
     /// The host switch (D-HOSTSWITCH-1): a chip with the name of the computer in front of the person and a list of the pair group's computers.
     Hosts,
+    /// The desktop views chip (D-LAYOUT-TOPBAR-1): the number and name of the showing view; a tap steps to the next.
+    Views,
 }
 
 /// Where one of them was drawn in the last frame, on which display and how big that display is.
@@ -140,6 +142,8 @@ pub(super) enum BarButton {
     Apps,
     /// The host switch (D-HOSTSWITCH-1): on the home screen only the icon (the name is in the list).
     Hosts,
+    /// The desktop views chip (D-LAYOUT-TOPBAR-1): on the home bar only the number.
+    Views,
     /// The Gemini voice assistant's microphone (EXPERIMENTAL, F-GEMVOICE-08): starts or ends a session; only while the assistant is on.
     GemVoice,
 }
@@ -289,6 +293,9 @@ impl Shell {
         if !self.cloud.hides_app(PApp::Settings) {
             v.push(BarButton::Settings);
         }
+        if self.view_chip_wanted() {
+            v.push(BarButton::Views);
+        }
         if self.hosts_visible() {
             v.push(BarButton::Hosts);
         }
@@ -327,7 +334,7 @@ impl Shell {
             Extra::Mic => slots.mic,
             Extra::Speaker => slots.speaker,
             Extra::Settings => slots.settings,
-            Extra::Network | Extra::Home | Extra::Hosts => None,
+            Extra::Network | Extra::Home | Extra::Hosts | Extra::Views => None,
         };
         self.bar_icon_rect(slot).map(|r| (r, self.size))
     }
@@ -359,6 +366,9 @@ impl Shell {
         let mut v = Vec::new();
         if self.hosts_visible() {
             v.push(Extra::Hosts);
+        }
+        if self.view_chip_wanted() {
+            v.push(Extra::Views);
         }
         if glyph != iyakki_shared::voiceassist::MicGlyph::Off {
             v.push(Extra::Mic);
@@ -404,10 +414,10 @@ impl Shell {
 
     /// The width of an icon `e` in a bar where an icon is `d` wide: the host switch is wider (an icon and the computer's name).
     pub(super) fn extra_width(&self, e: Extra, d: f32) -> f32 {
-        if e == Extra::Hosts {
-            self.hosts_chip_width(d)
-        } else {
-            d
+        match e {
+            Extra::Hosts => self.hosts_chip_width(d),
+            Extra::Views => self.view_chip_width(d),
+            _ => d,
         }
     }
 
@@ -418,6 +428,7 @@ impl Shell {
         let hot = g.hovered(r);
         match e {
             Extra::Hosts => self.draw_hosts_chip(g, r, s, accent, false),
+            Extra::Views => self.draw_view_chip(g, r, s, accent, false),
             Extra::Home => {
                 crate::fx::chrome_button(g, r, s, hot, accent);
                 g.icon(Icon::Home, r.x + r.w / 2.0, r.y + r.h / 2.0, icon_px, MUTED);
@@ -917,6 +928,11 @@ impl Shell {
                     }
                 }
                 Extra::Hosts => {}
+                Extra::Views => {
+                    if g.hovered(icon) {
+                        draw_clock_tip(g, w, h, s, icon, &[("Desktop view".to_string(), false), ("Tap for the next view (Ctrl+Alt+Super+1..9 jump)".to_string(), false)]);
+                    }
+                }
                 Extra::Network => {
                     if g.hovered(icon) && !self.devpop.is_network_panel() {
                         draw_clock_tip(g, w, h, s, icon, &[("Network".to_string(), false), ("Connections and where to change them".to_string(), false)]);

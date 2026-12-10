@@ -140,9 +140,9 @@ pub struct RemotePanel {
     link_opened: Option<u64>,
     enrolled_then: Vec<String>,
     /// The device the open question is about (its id and name).
-    removing: Option<(String, String)>,
+    removing: Option<(Vec<String>, String)>,
     /// The device the open sign-out question is about (its id and name).
-    signing_out: Option<(String, String)>,
+    signing_out: Option<(Vec<String>, String)>,
 }
 
 /// The four panels of the set, over one port.
@@ -225,6 +225,19 @@ impl RemotePanel {
         self.port.devices().into_iter().filter(|d| d.active).collect()
     }
 
+    /// Owner bug #38: the Devices list shows ONE entry per device name (a phone enrolled four times is one row); the newest enrolment is last.
+    /// The one place that groups, for the page, the touch targets and the actions.
+    fn device_groups(&self) -> Vec<Vec<crate::ports::Device>> {
+        let mut g: Vec<Vec<crate::ports::Device>> = Vec::new();
+        for d in self.active_devices() {
+            match g.iter_mut().find(|v| v[0].name == d.name) {
+                Some(v) => v.push(d),
+                None => g.push(vec![d]),
+            }
+        }
+        g
+    }
+
     /// Stop: closes the switch and every listener of the front end; on a computer with no screen the card comes first and a No changes nothing.
     fn web_stop(&mut self, confirmed: bool) {
         let port = self.port.web().port;
@@ -305,7 +318,7 @@ impl RemotePanel {
         if let Act::Device(i) = a {
             // touching a device's tile opens its permissions and role; touching it again closes them
             self.dev = i;
-            if let Some(d) = self.active_devices().get(i) {
+            if let Some(d) = self.device_groups().get(i).and_then(|g| g.last()) {
                 self.perms_of = if self.perms_of.as_deref() == Some(d.id.as_str()) { None } else { Some(d.id.clone()) };
             }
             return;
@@ -315,10 +328,11 @@ impl RemotePanel {
                 return;
             }
             self.dev = i;
-            return match self.active_devices().get(i).cloned() {
-                Some(d) => {
-                    self.removing = Some((d.id.clone(), d.name.clone()));
-                    self.fr.ask(Act::ConnRevokeYes, "Remove this device?", &format!("Remove {}? It will be cut off.", d.name), "Remove", true);
+            return match self.device_groups().get(i).cloned() {
+                Some(g) => {
+                    let name = g[0].name.clone();
+                    self.removing = Some((g.iter().map(|d| d.id.clone()).collect(), name.clone()));
+                    self.fr.ask(Act::ConnRevokeYes, "Remove this device?", &format!("Remove {name}? It will be cut off.{}", if g.len() > 1 { format!(" All {} sign-ins go.", g.len()) } else { String::new() }), "Remove", true);
                 }
                 None => self.fr.fail("There is no device with that number."),
             };
@@ -328,10 +342,11 @@ impl RemotePanel {
                 return;
             }
             self.dev = i;
-            return match self.active_devices().get(i).cloned() {
-                Some(d) => {
-                    self.signing_out = Some((d.id.clone(), d.name.clone()));
-                    self.fr.ask(Act::ConnSignOutYes, "Sign out this device?", &format!("Sign out {}? It will ask for the password next time. It stays added.", d.name), "Sign out", true);
+            return match self.device_groups().get(i).cloned() {
+                Some(g) => {
+                    let name = g[0].name.clone();
+                    self.signing_out = Some((g.iter().map(|d| d.id.clone()).collect(), name.clone()));
+                    self.fr.ask(Act::ConnSignOutYes, "Sign out this device?", &format!("Sign out {name}? It will ask for the password next time. It stays added."), "Sign out", true);
                 }
                 None => self.fr.fail("There is no device with that number."),
             };
@@ -350,33 +365,40 @@ impl RemotePanel {
             };
         }
         if a == Act::ConnSignOutYes {
-            let Some((id, name)) = self.signing_out.take() else { return };
+            let Some((ids, name)) = self.signing_out.take() else { return };
             if !self.admin() {
                 return;
             }
-            return match self.port.sign_out_device(&id) {
-                Ok(m) => {
-                    self.port.audit("settings.client_signout", &format!("{name} {id}"));
-                    self.fr.ok(m);
+            // every enrolment of the name, one by one; the first failure stops with its words
+            let mut said = String::new();
+            for id in &ids {
+                match self.port.sign_out_device(id) {
+                    Ok(m) => said = m,
+                    Err(e) => return self.fr.fail(e),
                 }
-                Err(e) => self.fr.fail(e),
-            };
+            }
+            self.port.audit("settings.client_signout", &format!("{name} {}", ids.join(" ")));
+            return self.fr.ok(if ids.len() > 1 { format!("{name} is signed out on all {} sign-ins: it asks for the password the next time. It stays added.", ids.len()) } else { said });
         }
         if a == Act::ConnRevokeYes {
-            let Some((id, name)) = self.removing.take() else { return };
+            let Some((ids, name)) = self.removing.take() else { return };
             if !self.admin() {
                 return;
             }
-            return match self.port.revoke(&id) {
-                Ok(m) => {
-                    self.port.audit("settings.client_revoke", &format!("{name} {id}"));
-                    if self.perms_of.as_deref() == Some(id.as_str()) {
-                        self.perms_of = None;
+            let mut said = String::new();
+            for id in &ids {
+                match self.port.revoke(id) {
+                    Ok(m) => {
+                        self.port.audit("settings.client_revoke", &format!("{name} {id}"));
+                        if self.perms_of.as_deref() == Some(id.as_str()) {
+                            self.perms_of = None;
+                        }
+                        said = m;
                     }
-                    self.fr.ok(m);
+                    Err(e) => return self.fr.fail(e),
                 }
-                Err(e) => self.fr.fail(e),
-            };
+            }
+            return self.fr.ok(said);
         }
         // the remote client modes: the core keeps the choice and writes the audit line (`remote.mode.set`, old and new) itself
         if let Act::ModePerson(i) = a {
@@ -520,7 +542,7 @@ impl RemotePanel {
                 if self.perms_of.is_some() {
                     self.perms_of = None;
                 } else {
-                    match self.active_devices().get(self.dev) {
+                    match self.device_groups().get(self.dev).and_then(|g| g.last()) {
                         Some(d) => self.perms_of = Some(d.id.clone()),
                         None => self.fr.fail("There is no device with that number."),
                     }
@@ -817,25 +839,26 @@ impl RemotePanel {
             y = rows::draw(sink, c, 0.0, y, w, &Group::new("Keep signed in for", rows));
         }
         let devices = self.port.devices();
+        let groups = self.device_groups();
         y = ink.section(c, 0.0, y, w, "Devices");
-        if !devices.iter().any(|d| d.active) {
+        if groups.is_empty() {
             y = ink.para(c, 0.0, y, w, "No client is enrolled yet.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
         }
         let mut n = 0;
-        for d in &devices {
-            if !d.active {
-                continue;
-            }
+        for g in &groups {
+            // the newest enrolment speaks for the name; online if any is; kept until the newest kept date
+            let d = &g[g.len() - 1];
+            let online = g.iter().any(|x| x.online);
             let (role, _) = self.port.role(&d.id);
             let open = self.perms_of.as_deref() == Some(d.id.as_str());
             let (body, remove) = (self.fr.reg(Act::Device(n)), self.fr.reg(Act::DeviceRemove(n)));
             // D-CONN-1: a device kept signed in says until when and has its own button (never the ticket, only the date)
-            let kept = self.port.signed_in_until(&d.id);
+            let kept = g.iter().rev().find_map(|x| self.port.signed_in_until(&x.id));
             let buttons = if kept.is_some() { vec![(format!("Sign out this device ({})", d.name), self.fr.reg(Act::DeviceSignOut(n)), false)] } else { Vec::new() };
             let spec = iyakki_settings_panel::cards::CardSpec {
                 name: d.name.clone(),
                 badges: vec![(role.clone(), iyakki_ui_sdk::cards::Tone::Accent)],
-                state: format!("{} \u{b7} Enrolled by {}, last seen {}{}", if d.online { "\u{25cf} Online now" } else { "\u{25cb} Offline" }, d.by, d.last_seen, kept.as_ref().map_or(String::new(), |u| format!(" \u{b7} Signed in until {u}"))),
+                state: format!("{} \u{b7} Enrolled by {}, last seen {}{}{}", if online { "\u{25cf} Online now" } else { "\u{25cb} Offline" }, d.by, d.last_seen, kept.as_ref().map_or(String::new(), |u| format!(" \u{b7} Signed in until {u}")), if g.len() > 1 { format!(" \u{b7} {} sign-ins", g.len()) } else { String::new() }),
                 tone: STone::Muted,
                 switch: None,
                 body,
@@ -1059,12 +1082,22 @@ impl SettingsPanel for RemotePanel {
                     return Ok(said);
                 }
                 let id = a.str("id").ok_or("Say the client's id or name (see client_devices), or all: true for every client.")?.trim().to_string();
-                let Some(d) = self.port.devices().into_iter().find(|d| d.active && (d.id == id || d.name.eq_ignore_ascii_case(&id))) else { return Err(format!("There is no enrolled client {id}.")) };
-                if self.port.signed_in_until(&d.id).is_none() {
-                    return Ok(format!("{} was not kept signed in: nothing to end.", d.name));
+                let all = self.active_devices();
+                // an id names one enrolment; a name names every enrolment of that name (one device, several sign-ins)
+                let hit: Vec<_> = match all.iter().find(|d| d.id == id) {
+                    Some(d) => vec![d.clone()],
+                    None => all.iter().filter(|d| d.name.eq_ignore_ascii_case(&id)).cloned().collect(),
+                };
+                let Some(first) = hit.first() else { return Err(format!("There is no enrolled client {id}.")) };
+                let kept: Vec<_> = hit.iter().filter(|d| self.port.signed_in_until(&d.id).is_some()).collect();
+                if kept.is_empty() {
+                    return Ok(format!("{} was not kept signed in: nothing to end.", first.name));
                 }
-                let said = self.port.sign_out_device(&d.id)?;
-                self.port.audit("settings.client_signout", &format!("{} {}", d.name, d.id));
+                let mut said = String::new();
+                for d in &kept {
+                    said = self.port.sign_out_device(&d.id)?;
+                }
+                self.port.audit("settings.client_signout", &format!("{} {}", first.name, kept.iter().map(|d| d.id.as_str()).collect::<Vec<_>>().join(" ")));
                 Ok(said)
             }
             "client_device_role" => Err("The role of a client only goes round on the page (viewer, listener, presenter, full), one audited step a press; the core's own tool of the same name sets the one you name.".into()),

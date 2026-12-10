@@ -13,6 +13,7 @@ pub mod appevents;
 pub mod assistant;
 pub mod broker;
 pub mod cameras;
+pub mod phone;
 pub mod browsersession;
 pub mod calendar;
 pub mod runner;

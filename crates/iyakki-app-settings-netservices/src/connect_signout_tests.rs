@@ -126,3 +126,40 @@ fn the_chat_tools_read_the_choice_free_and_change_it_asking_with_the_choices_nam
     assert!(p.run_tool("client_keep_days_set", r#"{"days":30}"#).is_err());
     assert_eq!(m.keep_days(), Some(0));
 }
+
+// Owner bug #38: the same device name enrolled four times is ONE row; one sign-out (after the card) ends every enrolment of that name.
+
+fn many() -> (MemRemote, H) {
+    let m = MemRemote::new();
+    for (i, until) in [("e1", "22 Dec 2026"), ("e2", "21 Dec 2026"), ("e3", "22 Dec 2026"), ("e4", "22 Dec 2026")] {
+        m.put_device(device(i, "IYAKKI app on SM-E156B"), &[("sound", false)]);
+        m.put_kept(i, until);
+    }
+    m.put_device(device("t1", "Tablet"), &[("sound", false)]);
+    let mut h = host(RemotePanel::new(Rc::new(m.clone()), "connect", "Connect a client", KEYWORDS_CONNECT, &[Section::Connect]), TALL);
+    key(&mut h, 'k');
+    h.record();
+    (m, h)
+}
+
+#[test]
+fn four_enrolments_of_one_name_are_one_row_with_a_count_and_one_sign_out_that_asks_first_and_ends_all_four() {
+    let (m, mut h) = many();
+    let l = h.record();
+    let phone_rows = l.texts().iter().filter(|t| t.contains("SM-E156B") && !t.contains("Sign out")).count();
+    assert_eq!(phone_rows, 1, "one row for the name: {:?}", l.texts());
+    assert!(has_text(&l, "4 sign-ins"), "{:?}", l.texts());
+    assert_eq!(names(&l).iter().filter(|n| n.starts_with("Sign out this device")).count(), 1, "one action: {:?}", names(&l));
+    assert!(names(&l).iter().any(|n| n.starts_with("Sign out this device") && n.contains("SM-E156B")));
+    tap_starting(&mut h, "Sign out this device");
+    assert!(h.app.p.asking());
+    assert!(m.signed_in_until("e1").is_some(), "nothing ends before the answer");
+    press(&mut h, UiKey::Esc);
+    assert!(["e1", "e2", "e3", "e4"].iter().all(|i| m.signed_in_until(i).is_some()));
+    tap_starting(&mut h, "Sign out this device");
+    press(&mut h, UiKey::Right);
+    press(&mut h, UiKey::Enter);
+    assert!(["e1", "e2", "e3", "e4"].iter().all(|i| m.signed_in_until(i).is_none()), "all four ended");
+    assert!(m.devices().iter().all(|d| d.active), "they stay added");
+    assert!(m.audit_log().iter().any(|(a, d)| a == "settings.client_signout" && d.starts_with("IYAKKI app on SM-E156B ") && d.contains("e4")), "{:?}", m.audit_log());
+}

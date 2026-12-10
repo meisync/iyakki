@@ -124,6 +124,15 @@ impl StoreComponents for StoreFacetsImpl {
         let approval = compapply::Approval::given(&review.review, user);
         be.apply_approved(&store, &review.channel, &approval).map(|a| a.text())
     }
+    fn components_github(&self) -> Option<(bool, String)> {
+        let s = crate::store::ghrelease::load(self.svc.dir());
+        Some((s.enabled, s.repo))
+    }
+    fn components_github_set(&self, enabled: Option<bool>, repo: &str) -> Result<String, String> {
+        let repo = repo.trim();
+        let s = crate::store::ghrelease::set(self.svc.dir(), enabled, (!repo.is_empty()).then_some(repo))?;
+        Ok(format!("GitHub release updates are {} (from {}).", if s.enabled { "on" } else { "off" }, s.repo))
+    }
 }
 impl StoreCatalog for StoreFacetsImpl {
     fn private_store_status(&self, user: &str) -> iyakki_shared::store_private::StatusInfo {
