@@ -7,7 +7,8 @@
 <meta name="description" content="IYAKKI is an AI-first desktop operating system written in Rust and WebAssembly: an assistant that can act on your computer under a permission model, with approvals and a tamper-evident ledger. Apache-2.0 alpha.">
 <link rel="canonical" href="https://meisync.github.io/iyakki/">
 <link rel="icon" type="image/png" href="img/favicon.png">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#141218">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="IYAKKI">
 <meta property="og:title" content="IYAKKI: an operating system built for AI agents">
@@ -20,62 +21,95 @@
 <meta name="twitter:description" content="IYAKKI is an AI-first desktop operating system written in Rust and WebAssembly: an assistant that can act on your computer under a permission model, with approvals and a tamper-evident ledger. Apache-2.0 alpha.">
 <meta name="twitter:image" content="https://meisync.github.io/iyakki/img/social-card.png">
 <meta name="twitter:image:alt" content="The IYAKKI emblem, three steel arrow heads with blue circuit light, and the words IYAKKI, An OS for Agents">
-<style>:root{--bg:#fff;--fg:#1a1d23;--mut:#4a5260;--card:#f3f5f8;--line:#c9cfd9;--link:#0b5cad;--acc:#0b5cad;--onacc:#fff;
---done:#1b6e3c;--partial:#8a5a00;--planned:#2b4fa8;--blocked:#a3262a;--deprecated:#5b6270}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1217;--fg:#e6e9ef;--mut:#a9b2c0;--card:#171c24;--line:#303846;--link:#7fbcff;--acc:#7fbcff;--onacc:#0f1217;
---done:#5fd08a;--partial:#f0b94d;--planned:#8fb0ff;--blocked:#ff8a8d;--deprecated:#a9b2c0}}
+<style>@font-face{font-family:"IYAKKI Sans";src:url(fonts/DejaVuSans.ttf) format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"IYAKKI Sans";src:url(fonts/DejaVuSans-Bold.ttf) format("truetype");font-weight:600 900;font-style:normal;font-display:swap}
+:root{color-scheme:dark;--bg:#141218;--bg2:#110f14;--fg:#e6e0e9;--mut:#cac4d0;--dim:#b0abb8;--card:#211f26;--card2:#2b2930;--line:#49454f;--link:#d0bcff;--acc:#d0bcff;--acc2:#efb8c8;--onacc:#381e72;
+--sec:#4a4458;--onsec:#e8def8;--glow:rgba(208,188,255,.16);--shadow:0 1px 2px rgba(0,0,0,.45),0 10px 28px rgba(0,0,0,.35);
+--done:#8fd6a0;--partial:#f0b94d;--planned:#a8c7fa;--blocked:#f2b8b5;--deprecated:#938f99;--grad:linear-gradient(120deg,#d0bcff,#efb8c8 70%,#ffd8e4)}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:var(--link);text-underline-offset:.15em}
-a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:3px}
-.skip{position:absolute;left:-999px;top:0;background:var(--acc);color:var(--onacc);padding:.5rem 1rem;z-index:9}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:5rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.65 Roboto,"IYAKKI Sans","DejaVu Sans",system-ui,sans-serif;
+background-image:radial-gradient(60rem 30rem at 85% -5%,var(--glow),transparent 70%),radial-gradient(40rem 24rem at -10% 8%,rgba(239,184,200,.07),transparent 70%),linear-gradient(var(--bg),var(--bg2));background-repeat:no-repeat}
+a{color:var(--link);text-underline-offset:.18em}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:0;background:var(--acc);color:var(--onacc);padding:.5rem 1rem;z-index:20}
 .skip:focus{left:0}
-header.top,main,footer{max-width:62rem;margin:0 auto;padding-left:16px;padding-right:16px}
-header.top{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;padding-top:.9rem;padding-bottom:.9rem;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:.6rem;font-weight:700;color:var(--fg);text-decoration:none;letter-spacing:.04em}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
+.wrap,main,footer{max-width:66rem;margin:0 auto;padding-left:20px;padding-right:20px}
+header.top .in{max-width:66rem;margin:0 auto;padding:.7rem 20px;display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:.65rem;font-weight:800;color:var(--fg);text-decoration:none;letter-spacing:.08em}
 .brand img{width:44px;height:auto}
-nav ul{display:flex;flex-wrap:wrap;gap:.25rem 1.1rem;list-style:none;margin:0;padding:0}
-nav a{display:inline-block;padding:.35rem .1rem;color:var(--fg)}
-nav a[aria-current=page]{font-weight:700;border-bottom:2px solid var(--acc)}
-h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.15;margin:1.6rem 0 .6rem}
-h2{font-size:1.5rem;margin:2.4rem 0 .6rem;line-height:1.25}
+nav ul{display:flex;flex-wrap:wrap;gap:.2rem .35rem;list-style:none;margin:0;padding:0}
+nav a{display:inline-block;padding:.4rem .8rem;color:var(--fg);text-decoration:none;border-radius:999px;font-weight:500}
+nav a:hover{background:var(--card2)}
+nav a[aria-current=page]{background:var(--sec);color:var(--onsec);font-weight:700}
+h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.08;margin:1.2rem 0 .8rem;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:1.7rem;margin:3rem 0 .8rem;line-height:1.2;letter-spacing:-.01em;display:flex;align-items:center;gap:.6rem}
+h2::before{content:"";width:.35rem;height:1.4rem;border-radius:3px;background:var(--acc);flex:none}
 h3{font-size:1.1rem;margin:1.2rem 0 .3rem}
-.lead{font-size:1.15rem;color:var(--mut);max-width:44rem}
-.note{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--partial);padding:.8rem 1rem;border-radius:6px;margin:1.2rem 0}
-.btns{display:flex;flex-wrap:wrap;gap:.7rem;margin:1.2rem 0}
-.btn{display:inline-block;padding:.65rem 1.1rem;border-radius:6px;border:2px solid var(--acc);text-decoration:none;font-weight:600;color:var(--acc)}
-.btn.primary{background:var(--acc);color:var(--onacc)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:1rem;margin:1rem 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.9rem 1rem}
-.card h3{margin-top:0}
-.card ul{margin:.3rem 0 0;padding-left:1.1rem}
-.tag{font-size:.8rem;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:0 .35rem;color:var(--partial);white-space:nowrap}
-.tw{overflow-x:auto;margin:.8rem 0}
+.lead{font-size:1.2rem;color:var(--mut);max-width:46rem}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:2rem;align-items:center;padding:2.2rem 0 1rem}
+@media (max-width:820px){.hero{grid-template-columns:1fr}}
+.pills{display:flex;flex-wrap:wrap;gap:.45rem;margin:0 0 .4rem}
+.pill{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:.2rem .65rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+.pill.hot{background:var(--acc);color:var(--onacc);border-color:transparent}
+.note{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--partial);padding:.85rem 1.1rem;border-radius:10px;margin:1.2rem 0;box-shadow:var(--shadow)}
+.btns{display:flex;flex-wrap:wrap;gap:.7rem;margin:1.3rem 0}
+.btn{display:inline-block;padding:.7rem 1.4rem;border-radius:999px;border:1.5px solid var(--line);background:var(--card);text-decoration:none;font-weight:650;color:var(--fg);transition:transform .15s,box-shadow .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);border-color:var(--acc);box-shadow:var(--shadow)}
+.btn.primary{background:var(--acc);color:var(--onacc);border-color:transparent}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem;box-shadow:var(--shadow);position:relative}
+.demo::before{content:"";position:absolute;inset:-1px;border-radius:16px;padding:1px;background:var(--grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.55;pointer-events:none}
+.demo .bub{border-radius:12px;padding:.55rem .8rem;margin:.4rem 0;font-size:.94rem;max-width:92%}
+.demo .me{background:var(--card2);margin-left:auto}
+.demo .ai{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.demo .ask{border:1.5px solid var(--partial);border-radius:12px;padding:.6rem .8rem;margin:.6rem 0 .2rem;background:color-mix(in srgb,var(--partial) 9%,var(--card))}
+.demo .ask b{display:block;font-size:.85rem;letter-spacing:.05em;text-transform:uppercase;color:var(--partial)}
+.demo .ask code{display:block;margin:.3rem 0}
+.demo .acts{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}
+.demo .acts span{font-size:.82rem;font-weight:650;padding:.2rem .8rem;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.demo .acts span.deny{border-color:var(--blocked);color:var(--blocked)}
+.demo .cap{font-size:.8rem;color:var(--mut);margin:.5rem 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:1.1rem;margin:1.1rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.2rem;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform .18s,border-color .18s}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--grad);opacity:.7}
+.card:hover{transform:translateY(-3px);border-color:var(--acc)}
+.card h3{margin-top:.2rem}
+.card p{margin:.3rem 0 0;color:var(--mut)}
+.card ul{margin:.3rem 0 0;padding-left:1.1rem;color:var(--mut)}
+.card li{margin:.2rem 0}
+.tag{font-size:.78rem;font-weight:700;border:1px solid currentColor;border-radius:999px;padding:0 .5rem;color:var(--partial);white-space:nowrap}
+.tw{overflow-x:auto;margin:.9rem 0;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%;min-width:30rem}
-caption{text-align:left;color:var(--mut);padding:.3rem 0}
-th,td{border-bottom:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+caption{text-align:left;color:var(--mut);padding:.7rem .9rem}
+th,td{border-bottom:1px solid var(--line);padding:.55rem .8rem;text-align:left;vertical-align:top}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--card2)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-th{background:var(--card)}
-.bar{display:flex;height:1.4rem;border-radius:4px;overflow:hidden;border:1px solid var(--line);margin:.5rem 0 .3rem}
+th{background:var(--card2);font-weight:650}
+.bar{display:flex;height:1.15rem;border-radius:999px;overflow:hidden;border:1px solid var(--line);margin:.6rem 0 .4rem;background:var(--card2)}
 .bar span{display:block;height:100%}
 .s-done{background:var(--done)}.s-partial{background:var(--partial)}.s-planned{background:var(--planned)}.s-blocked{background:var(--blocked)}.s-deprecated{background:var(--deprecated)}
-.meter{margin:1rem 0}.meter .top{display:flex;justify-content:space-between;gap:1rem;font-weight:700}.meter .top span{font-variant-numeric:tabular-nums}
-.track{height:1.5rem;border-radius:4px;border:1px solid var(--line);background:var(--card);overflow:hidden}
-.fill{display:block;height:100%}.fill.fi{background:var(--planned)}.fill.ft{background:var(--done)}
+.meter{margin:1.2rem 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.2rem;box-shadow:var(--shadow)}
+.meter .top{display:flex;justify-content:space-between;gap:1rem;font-weight:700;align-items:baseline}.meter .top span:last-child{font-size:2.2rem;font-weight:800;font-variant-numeric:tabular-nums;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.track{height:1.2rem;border-radius:999px;border:1px solid var(--line);background:var(--card2);overflow:hidden}
+.fill{display:block;height:100%;border-radius:999px}.fill.fi{background:var(--planned)}.fill.ft{background:var(--done)}
 .meter p{margin:.3rem 0 0;color:var(--mut);font-size:.95rem}
-dl.legend{display:grid;grid-template-columns:max-content 1fr;gap:.3rem 1rem;margin:.6rem 0}dl.legend dt{font-weight:700}dl.legend dd{margin:0}
+dl.legend{display:grid;grid-template-columns:max-content 1fr;gap:.45rem 1.1rem;margin:.8rem 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.2rem}dl.legend dt{font-weight:700}dl.legend dd{margin:0;color:var(--mut)}
 @media (max-width:520px){dl.legend{grid-template-columns:1fr}}
 .key{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;list-style:none;padding:0;margin:.3rem 0 1rem}
-.key i{display:inline-block;width:.9rem;height:.9rem;border-radius:2px;margin-right:.35rem;vertical-align:-.1rem}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.8rem;margin:1rem 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.6rem .9rem}
-.stat b{display:block;font-size:1.8rem;line-height:1.2;font-variant-numeric:tabular-nums}
-.shots{border:2px dashed var(--line);border-radius:8px;padding:1rem;color:var(--mut)}
-details{margin:.8rem 0}summary{cursor:pointer;font-weight:600;padding:.3rem 0}
-footer{margin-top:3rem;padding-top:1rem;padding-bottom:2rem;border-top:1px solid var(--line);color:var(--mut);font-size:.92rem}
-code{background:var(--card);padding:.05rem .3rem;border-radius:3px;font-size:.92em;word-break:break-word}
-@media (max-width:520px){h2{font-size:1.3rem}.brand img{width:36px}}</style>
+.key i{display:inline-block;width:.85rem;height:.85rem;border-radius:50%;margin-right:.4rem;vertical-align:-.1rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.9rem;margin:1.1rem 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;box-shadow:var(--shadow);color:var(--mut);font-size:.92rem}
+.stat b{display:block;font-size:2rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--fg)}
+.shots{border:2px dashed var(--line);border-radius:14px;padding:1.2rem;color:var(--mut);background:var(--card)}
+details{margin:.8rem 0}summary{cursor:pointer;font-weight:650;padding:.3rem 0}
+ol{padding-left:1.3rem}ol li,ul li{margin:.3rem 0}
+footer{margin-top:4rem;padding-top:1.2rem;padding-bottom:2.4rem;border-top:1px solid var(--line);color:var(--mut);font-size:.92rem}
+code{background:var(--card2);padding:.08rem .35rem;border-radius:5px;font-size:.92em;word-break:break-word;border:1px solid var(--line)}
+@media (max-width:520px){h2{font-size:1.35rem}.brand img{width:36px}nav a{padding:.35rem .55rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}</style>
 <script type="application/ld+json">{
  "@context": "https://schema.org",
  "@type": "SoftwareApplication",
@@ -84,7 +118,7 @@ code{background:var(--card);padding:.05rem .3rem;border-radius:3px;font-size:.92
  "description": "An operating system for AI agents, written in Rust and WebAssembly. Alpha preview for developers and testers.",
  "applicationCategory": "DeveloperApplication",
  "operatingSystem": "Linux (x86_64); USB boot image; QEMU virtual machine",
- "softwareVersion": "0.1.0-alpha.14",
+ "softwareVersion": "0.1.0-beta.1",
  "license": "https://www.apache.org/licenses/LICENSE-2.0",
  "url": "https://meisync.github.io/iyakki/",
  "codeRepository": "https://github.com/meisync/iyakki",
@@ -100,24 +134,36 @@ code{background:var(--card);padding:.05rem .3rem;border-radius:3px;font-size:.92
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top">
+<header class="top"><div class="in">
 <a class="brand" href="index.html"><img src="img/logo.png" alt="IYAKKI emblem" width="44" height="25"><span>IYAKKI</span></a>
 <nav aria-label="Main"><ul><li><a href="index.html" aria-current="page">Home</a></li><li><a href="progress.html">Progress</a></li><li><a href="privacy.html">Privacy and security</a></li><li><a href="https://github.com/meisync/iyakki">Source on GitHub</a></li></ul></nav>
-</header>
+</div></header>
 <main id="main">
 
-<h1>IYAKKI: an operating system built for AI agents</h1>
-<p class="lead">A small, memory-safe operating system written in Rust and WebAssembly, built around an AI assistant that is allowed to <em>do</em> things:
+<section class="hero">
+<div>
+<div class="pills"><span class="pill hot">Alpha 0.1.0-beta.1</span><span class="pill">Apache-2.0</span><span class="pill">Rust + WebAssembly</span><span class="pill">USB stick or VM</span></div>
+<h1>An operating system built for <span class="g">AI agents</span></h1>
+<p class="lead">A small, memory-safe operating system built around an AI assistant that is allowed to <em>do</em> things:
 safely, visibly and only with your permission.</p>
-<div class="note"><strong>Alpha (0.1.0-alpha.14).</strong> A preview for developers and testers, <strong>not for production</strong>. The installer erases the whole drive you pick.
-Many features are partial (2446 of 3013 rows in the feature matrix; on average 95% is written and 60% is proven, see the progress page) and data formats are not promised to stay stable.
-Read the <a href="https://github.com/meisync/iyakki/blob/HEAD/KNOWN-ISSUES.md">known issues</a> first.</div>
 <div class="btns">
 <a class="btn primary" href="https://github.com/meisync/iyakki/releases">Get the releases</a>
 <a class="btn" href="https://github.com/meisync/iyakki/blob/HEAD/docs/INSTALL-GUIDE.md">Install guide</a>
-<a class="btn" href="https://github.com/meisync/iyakki/blob/HEAD/docs/KNOWN-LIMITS.md">Known limits</a>
 <a class="btn" href="progress.html">See the progress</a>
+<a class="btn" href="https://github.com/meisync/iyakki/blob/HEAD/docs/KNOWN-LIMITS.md">Known limits</a>
 </div>
+</div>
+<div class="demo" role="img" aria-label="An illustration of an approval card: the assistant wants to run a command and waits for Allow once, Allow for this session or Deny">
+<div class="bub me">Tidy my Downloads folder.</div>
+<div class="bub ai">I can move 14 old installers into a new folder. Reading is free; moving files needs your say-so.</div>
+<div class="ask"><b>Approval needed</b>Move 14 files in Downloads<code>move Downloads/*.dmg to Downloads/old</code>
+<div class="acts"><span>Allow once</span><span>Allow for this session</span><span class="deny">Deny</span></div></div>
+<p class="cap">Illustration, not a screenshot. No answer means Deny, and the run is written to the audit ledger.</p>
+</div>
+</section>
+<div class="note"><strong>Alpha (0.1.0-beta.1).</strong> A preview for developers and testers, <strong>not for production</strong>. The installer erases the whole drive you pick.
+Many features are partial (2622 of 3260 rows in the feature matrix; on average 95% is written and 63% is proven, see the progress page) and data formats are not promised to stay stable.
+Read the <a href="https://github.com/meisync/iyakki/blob/HEAD/KNOWN-ISSUES.md">known issues</a> first.</div>
 
 <h2 id="what">What it is</h2>
 <p>Today an AI assistant is usually a chat box inside someone else's operating system. It can talk, but anything it does (read a file, call an API, run a command)
@@ -163,17 +209,18 @@ the client family, that is Connect a client and its window program (<span class=
 Linux programs in a sandbox are alpha and untried on a device. What is limited, unproven or parked is written for newcomers in the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/KNOWN-LIMITS.md">known limits</a>.</p>
 
 <h2 id="hardware">What has been tried on real hardware</h2>
-<p>From the <a href="https://github.com/meisync/iyakki/blob/HEAD/RELEASE-NOTES-0.1.0-alpha.14.md">release notes</a>: the alpha.2 USB image booted on four real computers (a Mac mini 2018, a MacBook Pro 14,1, an HP laptop and a Lenovo laptop),
+<p>From the <a href="https://github.com/meisync/iyakki/blob/HEAD/release-notes/RELEASE-NOTES-0.1.0-beta.1.md">release notes</a>: the alpha.2 USB image booted on four real computers (a Mac mini 2018, a MacBook Pro 14,1, an HP laptop and a Lenovo laptop),
 and most of what was tried on real hardware was tried on the Mac mini. Bluetooth pairing, phone sound and tether were tried on the MacBook Pro 14,1. Everything else in the changelog is checked by tests and fakes only;
 the known issues say what is unproven. Secure Boot is verified in QEMU only on most machines.</p>
 
-<h2 id="try">How to try it</h2>
+<h2 id="try">Install it</h2>
 <ol>
-<li>Download the latest alpha from the <a href="https://github.com/meisync/iyakki/releases">GitHub releases</a> and verify the checksums and signatures that come with it.</li>
-<li>Follow the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/INSTALL-GUIDE.md">install guide</a>: which image fits your machine (a PC or an Intel Mac, a Raspberry Pi 5, an AMD KV260, a virtual machine, or the desktop window on Linux), how to write the stick or card, the first start and the first-run screen.</li>
-<li>Then the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/QUICKSTART.md">quickstart</a>. Chat needs a model: Settings, then Models.</li>
-<li>If it does not start, or you lose a password or a key, the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/RECOVERY-GUIDE.md">recovery guide</a> has the boot menu, safe graphics, going back to the previous version, resetting an account and collecting a diagnostics file.</li>
+<li><strong>Get the files</strong> from the <a href="https://github.com/meisync/iyakki/releases/latest">latest release</a>: <code>install.sh</code> and the writer <code>iyakki-usbwrite-VERSION-linux-x86_64</code>. The image, <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code> are fetched and checked for you.</li>
+<li><strong>Write a stick</strong> (a spare USB stick or SSD of 4 GB or more; it is erased). On Linux or a Mac run <code>sh install.sh x86_64</code>. It downloads the image, checks the signature and the sums, lists the disks and asks you to type the name of the disk to erase (the writer asks a second time). Never pick your computer's own disk.</li>
+<li><strong>Start from the stick</strong> with the firmware boot menu (hold Option on an Intel Mac). With Secure Boot on, <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/SECURE-BOOT.md">enrol the project key once</a> or turn Secure Boot off.</li>
+<li><strong>First start:</strong> make the administrator account and sign in. The stick gets its own data volume, so your account and files are there after a restart. Then add a model in Settings, then Models.</li>
 </ol>
+<p>Other ways in: the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/INSTALL-GUIDE.md">install guide</a> (which image fits which machine, Raspberry Pi 5, AMD KV260, a virtual machine, the desktop window on Linux), the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/QUICKSTART.md">quickstart</a>, and the <a href="https://github.com/meisync/iyakki/blob/HEAD/docs/RECOVERY-GUIDE.md">recovery guide</a> if it does not start or you lose a password or a key.</p>
 <p><strong>The USB installer erases the drive you choose.</strong> Do not use it on a machine that holds anything you cannot lose.</p>
 
 <h2 id="screens">Screenshots</h2>
@@ -189,8 +236,8 @@ the known issues say what is unproven. Secure Boot is verified in QEMU only on m
 
 </main>
 <footer>
-<p>IYAKKI 0.1.0-alpha.14 is an alpha preview for developers and testers, not for production. Licence: <a href="https://github.com/meisync/iyakki/blob/HEAD/LICENSE">Apache-2.0</a>.
-This site is static: no script, no cookies, no tracking, nothing loaded from another site.</p>
+<p>IYAKKI 0.1.0-beta.1 is an alpha preview for developers and testers, not for production. Licence: <a href="https://github.com/meisync/iyakki/blob/HEAD/LICENSE">Apache-2.0</a>.
+This site is static: no script, no cookies, no tracking, nothing loaded from another site. Colours are the Material dark look of the system; the font is the system's own, DejaVu Sans.</p>
 <p><a href="https://github.com/meisync/iyakki">Source</a> · <a href="https://github.com/meisync/iyakki/releases">Releases</a> · <a href="https://github.com/meisync/iyakki/blob/HEAD/SECURITY.md">Security policy</a> · <a href="https://github.com/meisync/iyakki/blob/HEAD/SUPPORT.md">Support</a></p>
 </footer>
 </body>
