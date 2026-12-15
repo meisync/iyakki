@@ -1,0 +1,15 @@
+# SDK Settings (R2 lane 4, mini2012): the 'Time' page is opened from the areas tree and read; nothing is changed. (r7 mini2012: the lower two rows are read from the picture: with Letter spacing Wider the device state is cut after the first 400 glyphs, KI-18301)
+name: settings-time-page
+devices: real qemu
+restore: none (read-only)
+doc: Settings, Time: now, time zone, network time, 12/24 hour rows are drawn
+key s
+wait app=Settings
+skip-unless-button Time
+click Time
+shot page
+expect-not-blank
+expect-state-text Date and time
+expect-state-text Time zone
+expect-text Network time
+expect-text Your clock

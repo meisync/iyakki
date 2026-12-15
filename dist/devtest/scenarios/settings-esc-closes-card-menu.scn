@@ -1,0 +1,17 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Models: Esc closes an open card menu before it leaves the page (F-SET-81); Remove is never pressed
+name: settings-esc-closes-card-menu
+devices: real qemu
+restore: none (the menu is closed by Esc)
+doc: opens the More menu of the first provider card on Models (Remove is listed), presses Esc: the menu is gone and the page is still Models
+key s
+wait app=Settings
+skip-unless-button Models
+click-sidebar Models
+skip-unless-button More (lemonade-local)
+click More (lemonade-local)
+shot menu
+expect-button Remove
+key Esc
+shot closed
+expect-no-button Remove
+expect-text Chat model

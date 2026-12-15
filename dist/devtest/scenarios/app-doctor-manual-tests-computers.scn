@@ -1,0 +1,16 @@
+# r2 mbp-14-1: KI-10602: DOCTOR, Manual tests, the computer list names the ARM boards (Raspberry Pi, KV260, Jetson); nothing is picked
+name: app-doctor-manual-tests-computers
+devices: real qemu
+restore: none (read-only)
+doc: opens DOCTOR, the Manual tests tab and reads the computer list; it must hold Raspberry Pi, KV260 and Jetson beside the x86 machines; no row is chosen
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button DOCTOR
+click DOCTOR
+wait app=Doctor
+click Manual tests (m)
+wait app=Doctor text="Which computer is this"
+shot list
+wait app=Doctor text="Raspberry Pi"
+wait app=Doctor text="KV260"
+wait app=Doctor text="Jetson"

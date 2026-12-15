@@ -1,0 +1,26 @@
+# round 3 (2026-12-14, lane lenovo-105): Model host, a public address is refused before any connection unless PUBLIC is typed (F-MODELHOST-02); nothing is saved
+name: modelhost-public-address-refused
+devices: real qemu
+restore: none (dialog cancelled, nothing saved)
+doc: Settings, Model host, Edit the nickname row: a nickname and the public address 8.8.8.8, Save; the dialog says the address is not on the local network and names PUBLIC; Cancel keeps nothing
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Model host
+skip-unless-button Model host
+click Model host
+shot page
+expect-text Add a host
+click Nickname
+shot dialog
+text r3probe
+key Tab
+text 8.8.8.8
+click Save
+shot refused
+expect-text not on your local network
+expect-text PUBLIC
+click Cancel
+shot after
+expect-text Kept hosts

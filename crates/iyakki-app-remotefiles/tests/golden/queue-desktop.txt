@@ -1,0 +1,39 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 20 eaedf4ff bold Remote%20files
+rrect 28 43 81.2 24 8 1c1f28ff
+text 42.5 47.5 15 eaedf4ff bold Cancel
+hit 28 43 81.2 24 33 button Cancel
+rrect 113.2 43 81.2 24 8 15171fff
+text 127.7 47.5 15 9ea5b7ff bold Resume
+hit 113.2 43 81.2 24 34 button Resume
+rrect 198.4 43 89.899994 24 8 15171fff
+text 212.9 47.5 15 9ea5b7ff bold Replace
+hit 198.4 43 89.899994 24 35 button Replace
+rrect 292.3 43 150.79999 24 8 1c1f28ff
+text 306.8 47.5 15 eaedf4ff bold Clear%20finished
+hit 292.3 43 150.79999 24 36 button Clear%20finished
+rrect 28 75 1224 48.45 8 2e3446ff
+hit 28 75 1224 48.45 3208 item Download%20f1.bin
+outline 28 75 1224 48.45 8 1 7ca4f6a0
+text 1218.55 92.725 13 9ea5b7ff regular 50%25
+text 85 81 14 eaedf4ff bold Download%20f1.bin
+text 85 99.9 13 9ea5b7ff regular 4.8%20MB%20of%209.5%20MB%20%C2%B7%201.4%20MB%2Fs
+rrect 28 129.45 1224 48.45 8 1f222bff
+hit 28 129.45 1224 48.45 3209 item Download%20f2.bin
+text 1218.55 147.175 13 9ea5b7ff regular 10%25
+text 85 135.45 14 eaedf4ff bold Download%20f2.bin
+text 85 154.34999 13 9ea5b7ff regular failed%3A%20connection%20lost
+rrect 28 183.9 1224 48.45 8 1f222bff
+hit 28 183.9 1224 48.45 3210 item Download%20f3.bin
+text 1211.4 201.625 13 9ea5b7ff regular 100%25
+text 85 189.9 14 eaedf4ff bold Download%20f3.bin
+text 85 208.79999 13 9ea5b7ff regular done
+text 28 644.95 13 acb2c2ff regular f1.bin
+text 605.38 644.95 13 eaedf4ff bold 50%25
+rrect 28 664.5 600 8 4 3a3f4eff
+rrect 28 664.5 300 8 4 7ca4f6ff
+hit 28 644.95 600 27.549988 0 text f1.bin
+rrect 28 680.5 66.8 31.499998 8 1c1f28ff
+text 44 688.75 15 eaedf4ff bold Back
+hit 28 680.5 66.8 31.499998 10 button Back

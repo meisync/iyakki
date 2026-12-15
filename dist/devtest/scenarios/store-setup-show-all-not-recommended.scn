@@ -1,0 +1,17 @@
+# Store, Setup, Show all AI tools: a card the hardware does not suit says "Not recommended: <why>" on the card itself (KI-10301; KI-13401 on the HP Pavilion 16 with a 4 GB card). Changes a setting: put it back off in Settings, Cloud mode.
+name: store-setup-show-all-not-recommended
+devices: real
+restore: Settings, Cloud mode, Show all AI tools off (by hand)
+doc: Show all AI tools on, then the grid must carry a Not recommended mark with the reason on a card that was hidden; skipped when nothing is hidden on this machine
+row: F-SDK-3401, F-SDK-8620
+click group Devices & System
+click STORE
+wait app=Store
+click Setup
+wait app=Store text=Get started
+skip-unless-button Show all AI tools
+click Show all AI tools
+wait app=Store text=Show all AI tools: on
+shot after-show-all
+expect-text Not recommended: .*(GPU|memory)
+restore-click Back

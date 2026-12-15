@@ -1,0 +1,21 @@
+# lane realrun-bb 2026-12-13: written from the hand-driven run on the Lenovo (docs/development/MANUAL-RUN-LOG-bb-2026-12-13.md). It needs a picture or vision call on a provider so that the log has lines; the provider and its key are set up by a person first (the runner never types a key).
+row: F-SDK-3122
+targets: real hw:lenovo
+feature-sha: aeec40691af7a207
+doc: LAB Picture: Copy words puts the words on the clipboard (audit line with the length only), Clear log forgets the session log (audit line)
+clause: 1 the shell port puts text on the person's clipboard (copy) with an audit line
+clause: 2 the shell port forgets the session log (clear_log) as the usual screen does, with an audit line
+human: lab-picture-first | On the Lenovo add the lab provider in Settings, Models (a person types the key), open LAB, Picture, choose the remote SD-Turbo, make one picture (Allow the card). Then the steps of this scenario run.
+wait app=Home
+click LAB
+wait app=Lab
+click Picture
+click What the picture should show
+text a small red lighthouse on a green hill at sunrise
+click Copy words
+expect-audit lab\.copy [0-9]+ characters
+click Copy log
+expect-audit lab\.copy [0-9]+ characters
+click Clear log
+expect-audit lab\.log\.clear [0-9]+ lines
+expect-text No call has been made yet

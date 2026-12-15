@@ -1,0 +1,20 @@
+# lane r2 hp-t7 2026-12-14: MARKDOWN on a real machine: the empty reader opens with Top and Links
+row: F-SDK-14
+targets: real
+feature-sha: b1b32b1a65c01c7e
+doc: MARKDOWN: the viewer tile opens empty, says so and offers Top and Links
+clause: 1 the Markdown viewer opens from the Build group and says This document is empty
+not-covered: a document opened from Files, links, headings, the keyboard walk (F-SDK-7487)
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Build
+click group Build
+skip-unless-button MARKDOWN
+click MARKDOWN
+wait app=MARKDOWN
+expect-button Top
+expect-button Links
+wait text="This document is empty"
+shot empty
+expect-not-blank

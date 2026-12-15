@@ -1,0 +1,30 @@
+# DEV TOOLS: the Hash page gives MD5 and CRC-32 of abc (the known values), the Regex page finds numbers in a made-up text (pure, nothing leaves the computer)
+name: devtools-hash-regex
+devices: real qemu
+restore: none (read-only; the app's boxes are cleared at the end and the app closed)
+row: F-SDK-912
+doc: DEV TOOLS: Hash of abc has MD5 900150983cd24fb0d6963f7d28e17f72 and CRC-32 352441c2; Regex Find matches on a1b22c333 with the pattern \d+ lists the matches
+skip-unless-button group Build
+click group Build
+key PageDown
+skip-unless-button DEV TOOLS
+click DEV TOOLS
+wait app="Developer tools"
+click Hash
+click input
+text abc
+click Hash it
+shot hash
+expect-not-blank
+expect-state-text 900150983cd24fb0d6963f7d28e17f72
+expect-state-text 352441c2
+click Clear
+click Regex
+click input
+text a1b22c333
+click second box
+text \d+
+click Find matches
+shot regex
+expect-state-text 333
+click Clear

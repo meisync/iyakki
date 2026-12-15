@@ -1,0 +1,30 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+clip 12 88.8 336 639.2
+rrect 12 88.8 336 89.2 10 0c0e13ff
+text 18 91.8 14 eaedf4ff bold F-APP-04%20%20Search%20inside%20a%20document
+text 18 111.4 12 acb2c2ff regular Plain%20text%20only.
+hit 12 88.8 336 25.6 1003 button Open%20F-APP-04
+rrect 18 151 107.299995 24 8 7ca4f6ff
+text 32.5 155.5 15 000000ff bold Mark%20done
+hit 18 151 107.299995 24 2200 button Mark%20done
+endclip

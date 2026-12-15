@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:statusline",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Status line",
+    "frame not blank (1358 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:39:49",
+  "what": "clicked 'Status line' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

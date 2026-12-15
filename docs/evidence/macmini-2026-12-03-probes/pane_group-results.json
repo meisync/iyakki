@@ -1,0 +1,12 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-results",
+  "device": "macmini-disk",
+  "observed": [],
+  "page": "",
+  "ran": true,
+  "reason": "text not in the content pane: 'Summary'",
+  "status": "fail",
+  "time": "2026-12-03T17:56:56",
+  "what": "clicked the group 'Results' in the Widgets app until its list showed 'Summary', read `dev state` and a screenshot"
+}

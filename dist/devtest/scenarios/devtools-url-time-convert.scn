@@ -1,0 +1,39 @@
+# DEV TOOLS: URL Encode, Convert time (a fixed second), JSON to YAML and Number bases on made-up input (pure, nothing leaves the computer, nothing is saved)
+name: devtools-url-time-convert
+devices: real qemu
+restore: none (read-only; the app's boxes are cleared at the end)
+row: F-SDK-912
+doc: DEV TOOLS: URL Encode turns "a b&c=d" into a%20b%26c%3Dd; Convert time of 0 shows 1970-01-01; JSON to YAML of {"a":1} shows a: 1; Number bases of 255 shows 0xff
+skip-unless-button group Build
+click group Build
+key PageDown
+skip-unless-button DEV TOOLS
+click DEV TOOLS
+wait app="Developer tools"
+click URL
+click input
+text a b&c=d
+click Encode
+shot url
+expect-state-text a%20b%26c%3Dd
+click Clear
+click UUID / time
+click input
+text 0
+click Convert time
+shot time
+expect-state-text 1970-01-01
+click Clear
+click Converters
+click input
+text {"a":1}
+click JSON to YAML
+shot yaml
+expect-state-text a: 1
+click Clear
+click input
+text 255
+click Number bases
+shot bases
+expect-state-text 0xff
+click Clear

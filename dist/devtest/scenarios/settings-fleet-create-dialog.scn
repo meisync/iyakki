@@ -1,0 +1,29 @@
+# Settings, Fleet (experimental): the page, the Create fleet dialog (Material footer: Cancel left, Save right), the error line for empty names, Esc closes it. Nothing is saved (F-SDK-485, F-SDK-805).
+name: settings-fleet-create-dialog
+devices: real qemu
+restore: none (read-only; the dialog is cancelled)
+doc: opens the Fleet page, opens Create fleet, presses Save with both names empty (an error line, nothing created), then Esc; nothing is created
+row: F-SDK-485, F-SDK-805
+key s
+wait app=Settings
+skip-unless-button Fleet (experimental)
+click-sidebar Fleet (experimental)
+wait app=Settings text=Fleet \(experimental\)
+shot fleet
+expect-not-blank
+expect-text This computer
+expect-text Work from other members
+click Create fleet
+wait app=Settings text=Create a fleet
+shot dialog
+expect-text Fleet name
+expect-text Cancel
+expect-text Save
+click Save
+wait app=Settings text=Give the fleet and this computer a name
+shot error
+expect-text Give the fleet and this computer a name
+key Escape
+wait app=Settings text=Work from other members
+shot closed
+expect-text Create fleet

@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:cameraview",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Camera view (sample cameras)",
+    "frame not blank (993 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T17:56:45",
+  "what": "clicked 'Camera view (sample cameras)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

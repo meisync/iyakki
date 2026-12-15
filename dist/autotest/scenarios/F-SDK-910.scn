@@ -1,0 +1,22 @@
+# lane be 2026-12-13, written from the hand run on the Raspberry Pi 5 (MANUAL-RUN-LOG-be-2026-12-13.md, entry be-1); not yet run by the runner (the gate was running)
+row: F-SDK-910
+targets: real
+feature-sha: 8bdf342c53520eec
+doc: SYSTEM on a real machine: the Overview figures and the Processes page are read (nothing is stopped)
+clause: 1 Overview (processor, memory, load and uptime, disks, network, host, agents, cluster) and Processes (sort)
+not-covered: stop and kill of a process are asked in a dialog, proved by hand only (this scenario starts no process)
+not-covered: the Hardware tab (says Nothing to show, KI-8400), Mine, the cluster line (says stopped while the dev cluster runs, KI-9980)
+not-covered: goldens at three sizes, Material light and dark, touch and scroll behaviour
+click-if-button home
+wait app=Home
+click go to The machine
+click dock SYSTEM
+wait app=System
+expect-text PROCESSOR
+expect-text MEMORY
+expect-text LOAD AND UPTIME
+expect-text Data disk
+click Processes
+expect-text sorted by processor
+key p
+expect-text sorted by number

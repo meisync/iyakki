@@ -1,0 +1,31 @@
+# Material dark: the Material family in a dark violet flavour.
+[look]
+name = Material dark
+
+[colours]
+base = dark
+bg_top = #141218
+bg_bottom = #110f14
+card = #211f26
+card_hover = #2b2930
+card_sel = #3f3a4d
+border = #49454f
+accent = #d0bcff
+text = #e6e0e9
+muted = #cac4d0
+dim = #b0abb8
+err = #f2b8b5
+ok = #8fd6a0
+panel = #2b2930
+field = #36343b
+well = #1d1b20
+button = #433d52
+button_hot = #524b63
+
+[shape]
+shape = round
+edge = thin
+
+[effects]
+elevation = low
+chrome = material

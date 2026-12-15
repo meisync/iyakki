@@ -1,0 +1,17 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): SAMPLE, the Media pane draws the player controls (F-SDK-146); no sound is played
+name: sample-media-pane
+devices: real qemu
+restore: none (read-only)
+doc: SAMPLE, tab Media: Your sound files, Play, -10s, +10s, Mute, Vol-, Vol+ and the speed are drawn; Play is not pressed
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Media
+wait text="Your sound files"
+shot media
+expect-text Your sound files
+expect-text Mute
+expect-text Vol+

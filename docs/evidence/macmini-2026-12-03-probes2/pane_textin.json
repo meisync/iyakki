@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:textin",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Text input monitor",
+    "frame not blank (919 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T22:05:39",
+  "what": "clicked 'Text input monitor' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

@@ -1,0 +1,17 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Connect a client draws its experimental label and the state of client connections in words (F-SET-130); nothing is switched on
+name: settings-connect-client-page
+devices: real qemu
+restore: none (read-only)
+doc: opens Connect a client: the heading carries EXPERIMENTAL, the state line says whether client connections are on or off; no switch or code is pressed
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Connect a client
+skip-unless-button Connect a client
+click Connect a client
+wait app=Settings
+shot connect
+expect-not-blank
+expect-text EXPERIMENTAL
+expect-text Client connections

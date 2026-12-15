@@ -1,0 +1,96 @@
+# Every branch that holds work the release does not hold (by content), with a state and a note. `python3 dist/scripts/lanes.py check` fails when a branch is missing here,
+# a state is unknown, a note is empty, or a line names a branch that no longer exists. Format: branch<TAB>state<TAB>note.
+# States: merged (its work is in the release) | superseded (redone and merged elsewhere: the note names where) | parked (kept on purpose: why and who takes it) | site (not product code) | open (running now)
+# This is the interim safety net. The real record is the feature ledger of the AI IDE (docs/development/FEATURE-LEDGER-PLAN.md): branch, merge status, agent, progress, times, summary per feature.
+alpha.13/h-chat-settings-tests	merged	squashed into release/alpha.13 as c2c886acc (nine SDK rows to Test 50; KI-3914 found)
+alpha.13/h-feature-ledger	merged	squashed as cfdce7d83 (feature ledger slices 1 and 2 and the task graph: F-IDE-26, 27, 34)
+alpha.13/h-firewall	merged	squashed as 074539c04 (F-SDK-3802; F-SDK-3800 parked with its reason)
+alpha.13/h-runs-jobs	merged	squashed as bec176217 (F-SDK-327, F-SDK-328, new row F-SDK-7488)
+alpha.13/h-sample-git	merged	squashed as df355bc23 (F-SDK-2901, F-SDK-4801)
+alpha.13/h-sdk-master-switch	merged	squashed as e9b387d4b (master switch F-SDK-7491)
+alpha.13/h-touch-scaffold	merged	squashed as f388be253 (F-SDK-446, F-SDK-3803)
+alpha.5/test-split	superseded	three old wip commits of the alpha.5 split test; the split shipped through later lines
+alpha.7/Y7	parked	F-SPLIT-03 Y7 (the core mixer, app statuses, host); 17 conflicts with the served objects written since; needs a lane to compare and port what is still missing
+alpha.7/flake7	parked	two flake fixes (browser a11y visited link, devtools prompt test); check whether they are still needed, then port or drop
+alpha.7/test1	superseded	one FEATURES.md Test edit of F-SDK-60; the matrix has been re-rated since
+export-alpha3	site	the public export of alpha.3 (no product work)
+lane-b2-chat-fw-runs	parked	stopped by the usage limit 2026-11-29: chat modes and JobsView/motion (parallel versions are in the release), the chat before_send hook, the FIREWALL page request (F-SDK-3800 waits for it); 26 conflicts; a lane ports only what is unique
+lane-c2-board-store	superseded	the graph, pan and zoom and the agent panel were already in the release (280761068, e918d3e96); the Board tab hosting was ported by hand in s-board-merge; the wip commit's TALES edits are the release's F-SDK-3110 (0a64dc8a1). Was parked: stopped by the usage limit 2026-11-29: BOARD on the SDK (Board tab, pan and zoom graph, agent panel); 21 conflicts (18 in code); a lane merges it with tests
+lane-d2b-pdf-voice-settings	superseded	Settings follow-ups merged as f1e803c1d and 5ea62bac6; PDF form fields redone in lane-pdf-runs (merged 9ae2290e3); the voice recorder and Dictate pane redone in the VOICE lane
+lane-e2-cameras-k8s-git	superseded	merged on s-tiles-merge (all but its GIT part, which the release already had in its own form). Was parked: stopped by the usage limit 2026-11-29: DEV TOOLS and CAMERAS as browser tiles (plus DASH, K8S, LINUX WINDOW pieces); trial merge on merge/stale-lanes: compiles, but three rule tests fail (the app manifests name another iyakki crate); its GIT part is superseded by the release's own
+mac/P-B4	merged	its commits' subjects are in the release (rebased or conflict-resolved)
+pages-alpha3	site	the public site pages of alpha.3
+site-sync	site	the public site (no product work)
+site-update	site	the public site (no product work)
+site-update-2	site	the public site (no product work)
+tmp	site	site scratch (no crate files)
+work	site	the progress web page history (no crate files)
+alpha.13/s-b0-tz-served	merged	squashed as the next commit (F-SDK-7492: the time zone lookup served to the UI program, the widened b0 golden; new row F-SDK-7493 found by it); was: Sonnet lane started 2026-12-01 ~20:05: serves the time zone lookup (tz_refresh_in_background) to the UI program and widens the agent_facets_quiet golden to every plain b0 method (F-SDK-7492, KI-3916)
+alpha.13/s-board-merge	merged	squashed as the next commit (BOARD hosted as the IDE's Board tab F-SDK-3100, the shell port and agent panel answers F-SDK-3102 and 3103; new planned rows F-SDK-6200 to 6202); was: Sonnet lane started 2026-12-01 ~20:20: merges the BOARD work of the stopped lane-c2-board-store onto the release by hand (F-SDK-1221 to 1223, 3101, 3103); when merged the parked lane-c2 line becomes merged or superseded
+alpha.13/s-tiles-merge	merged	squashed as the next commit (DEV TOOLS, DASH, K8S, CAMERAS tiles F-SDK-2364, 2107, 4800; the devnet move to iyakki-shared; its GIT part dropped for the release's own); was: Sonnet lane started 2026-12-01 ~20:20: merges DEV TOOLS and CAMERAS browser tiles of the stopped lane-e2-cameras-k8s-git (GIT part dropped, three rule tests fixed)
+alpha.13/s-model-picker	open	Sonnet lane started 2026-12-01 ~20:20: readable names, vendor filter chips, visible Cancel, a note per model (F-SDK-7490, KI-3915)
+alpha.13/h-layer-record	merged	squashed as the next commit (F-UPD-32 slice 1, 16 Rust and 7 Python tests); was: Haiku lane started 2026-12-01 ~20:20: the layer version record, its parser, writer and mismatch sentences, and the build script (F-UPD-32)
+alpha.13/lane-a-flows-dash	merged	cherry-picked (4 commits: DASH 7497 3034 3032, FLOWS 3021 3020 1160 1542; new rows F-SDK-7600 7601); the other FLOWS and DASH rows go to a new lane
+alpha.13/lane-d-git-board-tales-pdf	merged	cherry-picked as 1cabcdf3d and 77e9ef595 (GIT, BOARD, TALES, PDF, RUNS, CALENDAR, CAMERAS, FIREWALL rows; new rows F-SDK-7900 to 7909)
+alpha.13/lane-c-store-settings-material	merged	cherry-picked, ten commits (ui-sdk widgets, Git QR; new rows F-SDK-7800 to 7804)
+alpha.13/lane-e-material-radio	merged	cherry-picked (F-SDK-810 slice 1, 2903; new rows 8200 8201)
+alpha.13/lane-f-chat-ide	merged	cherry-picked (pending messages 7496 slice 1, status line 7500, model chooser 7490 slice, ledger open_for_home; new rows 8300 to 8305)
+alpha.13/lane-h-hands-off	merged	cherry-picked (F-IDE-39 and 40; new rows F-IDE-41 and 42)
+alpha.13/toolbox	merged	cherry-picked (F-SDK-8000 toolbox.py)
+alpha.13/companion-7501	open	Copilot patch for F-SDK-7501 (approval countdown, Auto badge) applied in a scratch worktree, tests green there; to rebase on the merged chat code
+alpha.13/lane-b-voice-learn	merged	cherry-picked 5 commits (VOICE shell ports, LEARN lesson page, parity tests, INBOX headings; new rows F-SDK-7700 to 7705; KI-3935)
+alpha.13/lane-g-tilehost-facets	merged	cherry-picked 2 commits (F-SDK-7493 shares restore served to the UI program)
+alpha.13/lane-d2-radio-settings	merged	cherry-picked 4 commits (SettingsPanel run_tool, calendar facet types, Radio media keys and tree model; new rows F-SDK-8700 to 8702)
+alpha.13/lane-a2-flows-dash	merged	cherry-picked 5 commits (FLOWS settings, node updates, failure card, DASH query box and assistant, board; new rows F-SDK-8400 to 8404)
+alpha.13/lane-f2-ide-ledger	merged	cherry-picked 6 commits (feature ledger automation, six chat tools, DAG model, F-SDK-7409; new rows F-IDE-60 to 66, F-SDK-8600 8601)
+alpha.13/companion-haiku-7498	merged	Haiku on the Lenovo: 7498 first page and 7499, tests run by the lead
+alpha.13/companion-7501b	merged	Copilot on the Mac mini: 7501 countdown and Auto badge, merged with the Hands-off badge
+alpha.13/lane-k-apps	merged	cherry-picked 3 commits (calendar served to the UI program, Git Open in the AI IDE, firewall.changed, runner facet slice 1)
+alpha.13/lane-l-tilehost	merged	cherry-picked 5 commits (live restart busy guards, several people handed over, pinned frame fetch, iyakki-approot crate; new rows F-SDK-9100 to 9104)
+alpha.13/lane-i-ide	merged	cherry-picked 4 commits (ledger wiring, Features view, Hands-off view, chat status line; new rows F-IDE-70 to 75, F-SDK-8800)
+alpha.13/lane-j-chat-widgets	merged	rebased by its agent onto the tip, cherry-picked 2 commits (pending Edit and Drop, compress switch, model and chat trees, Picker dropdown, Table sideways, idle redraw; new rows F-SDK-8900 to 8908)
+alpha.13/lane-k-apps	merged	see above
+alpha.13/lane-n-apps2	merged	cherry-picked 5 commits (calendar radial glow, DragShape and camera zones, JobsView, dash zone; new rows F-SDK-9300 to 9303)
+alpha.13/lane-m-settings-files	merged	cherry-picked 1 commit (on-screen keyboard button follows the hardware, panel tools, registry panel slice; new rows F-SDK-9200 9201)
+alpha.13/lane-o-tilehost2	merged	cherry-picked 2 commits (picture decoder leaf crate, Tales and Lab real ports, pinned fetch, app roots quotas and migration; new rows F-SDK-9400 to 9403)
+alpha.13/companion-h7503	merged	Haiku on the Lenovo: Developer mode summary and tooltip (F-SDK-7503)
+alpha.13/companion-c7502	merged	Copilot on the Mac mini: Startup disk page order before and after (F-SDK-7502)
+alpha.13/lane-p-ide2	merged	cherry-picked 6 commits (ledger records row changes and commits, auto resume, restart cause, Hands-off port, Features screen core facet; new rows F-IDE-80 to 89)
+alpha.13/lane-q-flows-dash-radio	merged	cherry-picked 2 commits (assistant port for FLOWS and DASH in the shell, step pictures facet method, dash parity test, step policies; new rows F-SDK-9600 9601)
+alpha.13/lane-t-tilehost3	merged	cherry-picked 3 commits (FLOWS and DASH over the tile wire, app-root files port, app_remove and app_data_delete tools; new rows F-SDK-9900 to 9906)
+alpha.13/lane-r-settings-shell	merged	cherry-picked 6 commits (cluster and package-drop chat tools, registry adapter, Host access import, Close card and Back steps up; new rows F-SDK-9700 9701)
+alpha.13/companion-h6301	merged	Haiku on the Lenovo: Keyboard scroll-test area and tunnel and VPN log (F-SDK-4300, 6301)
+alpha.13/companion-c7504	merged	Copilot on the Mac mini: DOCTOR check-ups page and real startup disk order (F-SDK-7504, 7502)
+alpha.13/lane-s-ide3	merged	cherry-picked 4 commits (Features facade, fake core, SAMPLE pane, chat tools, auto resume switch, assistant tools switch, Hands-off in the core assistant; new rows F-IDE-90 91)
+alpha.13/fix-flaky-ratchet	merged	flaky ratchet back to its allowances (wait_until instead of sleeps; two flaky-ok markers)
+alpha.13/lane-z-files-roots	merged	cherry-picked 2 commits (kernel zstd fragment, app roots containers and legacy places, files connector contract, Files app crate, window drop hook, QEMU session checks written; new row F-SDK-9910)
+alpha.13/lane-x-core-facets	merged	cherry-picked 4 commits (chart legend, home folders at sign-in, board runner served object)
+alpha.13/lane-u-settings	merged	cherry-picked 6 commits (Auto-detect type, Check my models, Omni collections, zone search list)
+alpha.13/lane-v-material	merged	cherry-picked 3 commits (MultiLine clusters, form follow, skin file, INBOX priority choice, 262 colour literals left)
+alpha.13/lane-aa-shell	merged	cherry-picked 1 commit (Close card in eight more tiles, Back rename, fb and screen moved to iyakki-core-local)
+alpha.13/lane-y-apps	merged	cherry-picked 3 commits (PolyShape, live still, TreeView slots)
+alpha.13/lane-w-chat	merged	cherry-picked 1 commit (prompt compression over the core, chooser keys and phone size, INBOX priority choice (the same change lane V made: V version kept), wallpaper from a picture tool, feature_progress tool, model kept across restart, KI-3936)
+alpha.13/lane-y4	merged	cherry-picked 3 commits (DASH zone per account, RUNS right-click menu, JobsView in SAMPLE, nested FLOWS settings, tile ABI Open op)
+alpha.13/lane-u2	merged	cherry-picked 3 commits (Cloud access and Announce chat tools, real Git connections, Developer page keys and pairing line, four stale rows re-rated)
+alpha.13/lane-audit	merged	cherry-picked 2 commits (audit: 8 rows kept at 100 of 11 raised, 3 held back; list in SDK-IMPL-AUDIT-2026-12-02.md)
+alpha.13/lane-y2	merged	cherry-picked 1 commit (assistant runs per tab, app domain for the chat tile, virtual camera helper; three rows re-rated on their notes)
+alpha.13/lane-x2	merged	cherry-picked 2 commits (calendar facet one-time alarms and repeats, board runner card, README as Markdown and issue comments, second person resume)
+alpha.13/lane-ca2	merged	cherry-picked 2 commits (helpers_b4 fully served, sound_probe 12 of 17, installstartup_report named; core-surface merged by union, to regenerate)
+alpha.13/lane-u3	merged	cherry-picked 1 commit (registry actions, Host access chooser and plan, keyboard walk on 11 screens)
+alpha.13/lane-y3	merged	cherry-picked 2 commits (Radio installer port and language search, Tales sound and picture, Store Setup parity, Lab parity adapter; new row F-SDK-9911)
+alpha.13/lane-ca1	merged	cherry-picked 3 commits (approval_left, typed model choices, tick-quiet host, Copilot ACP model list, wheel by pointer)
+alpha.13/lane-p5	merged	cherry-picked the 2 parent commits (EEPROM, DHCP, HTTP boot, card-less root, BT firmware pack, web engine fragment, real-time words, DPU check, U-Boot button); the iyakki-boot commit 85846f3 is in a bundle, not pushed, pointer not moved
+alpha.13/w4-k4	merged	cherry-picked 5 commits (core-owned audio objects, remaining served facets, calendar port crate, speaker slot, vivid test camera)
+alpha.13/w4-c3	merged	cherry-picked 9 commits (before_send hook, shortening model screen, run labels in the core, Jobs strip in the Chat, background registry)
+alpha.13/w4-r6	merged	cherry-picked 10 commits (container kernel, WASI read door, bind-mount plan, Store export first, kept-roots page, HOST FILES save and share, network fs modules, QEMU check code, KMS and outputs moved to core-local, input hooks)
+alpha.13/w4-m1	merged	cherry-picked 11 commits (skin file store and start-up call, cyan extras, legacy inks and 262 colour literals mapped, hover fade, CSS variables, dialog keys)
+alpha.13/w4-w2	merged	cherry-picked 28 of 29 commits (RichText tables pictures RTL, MultiLine bidi, context menu sub-menus, 38 Settings pages run tools, keyboard walk on 18 screens, Monitors and Domains served flags); the dialog link-follow commit aa9b26428 was left out (collides with M1)
+2026-12-02 S2 merged (61bd06b99 as f1cb6cfc2): tile app root caller, launcher child, app containers, ticket by account, board agent start, idle DOCTOR/CAMERAS; 9904 planned->partial.
+2026-12-02 S3 merged (8334510b6, eeeceb61a, 7f51361bd): Edit opener, Tales/Lab/Dash tile domains, issues pages, drag scroll; 9400/9402/9903 planned->partial; zone calls of S2 (9300) and S3 share the wire names zone_name/set_zone_name.
+2026-12-02 A5 merged (7 commits, base 503b67a7d): Files copy/move/share/search, Radio tree, Git wizard, K8S cloud launch, TALES cover, FLOWS/DASH assistant port, live picture; 7804/9600/9601 planned->partial.
+2026-12-02 Q merged (ae5db94b4): fw-rpi5 Quick install item, rows 7510-7512. B merged (cbddde692): Bluetooth speaker registered at core start (F-NET-25).
+2026-12-02 S1 merged (4 commits): chat kept across restart, model picker widget, check-ups store, connection logs, background apps, example pictures; 5950 planned->partial.
+2026-12-03 W6-5 merged (8 commits: USB attach card 2464, Desktop folder 2465, share switch 2466, Files place port 5900); W6-2 merged (5 commits: 7498 waiting settings, 2900 Bluetooth and Browser run_tool, 7804 commit identity step; 3701 parked). 2464/2465/2466 planned->partial.
+2026-12-03 W6-1 merged (6 commits: radial fills 807, scroll harness 870, MultiLine visual columns and marks 7801, RichText visual word order 7802, touch fling 740); W6-3 merged (3 commits: FIREWALL tile ABI 3 7903 with the tile.firewall row in the built-in table, CHAT My documents 3504); 7903/3504 planned->partial. W6-4 and W6-6 frozen, their branches carry to alpha.14.
+2026-12-03 K merged (4 commits: KEYLESS-MODELS.md verified sources, keylessmodels core, keylesstools chat tools, rows 9912-9914); 9912 new partial; 9913 (Settings page) and 9914 (assistant uses the choice) planned.
+2026-12-03 H merged (6 commits: stock bar rules, Finnhub source and tools, Settings Desktop widgets, home widget column authored by Hari Haran T, doc); its rows renumbered 9912-9915 to 9915-9918 because lane K took 9912-9914; 4 new partial rows. The sign-in scene, weather, news and the tablet restyle were left (HARI-WIDGETS.md questions).

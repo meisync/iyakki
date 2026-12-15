@@ -1,0 +1,28 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-1782
+targets: real hw:macbookpro141
+feature-sha: a1b7379d264a752e
+doc: a keyboard setting changed by the same saved setting the chat tool writes reaches the Apple keyboard driver within seconds
+clause: 1 `dev config set keyboard.fn_mode fkeys` makes the applespi driver read fnmode 2 within a few seconds and it stays 2; `media` makes it 1 again
+not-covered: the chat tool itself (no model is used): KI-1831 stays open for the chat route
+not-covered: tap, natural scroll and pointer-speed settings: no way to read the input layer from outside
+not-covered: only an Apple SPI keyboard (MacBook Pro 14,1): other machines are NOT-APPLICABLE
+# Restores: both `config-set` lines put the value read before back at the end (empty for keyboard.fn_mode, which leaves the driver at 1); `dev shell` is asked for the read-only reads (the trusted computer switch answers it).
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Keyboard
+click-sidebar Keyboard
+wait app=Settings page=Keyboard
+shot before
+expect-sh cat /sys/module/applespi/parameters/fnmode ==> (?m)^[12]$
+config-set keyboard.fn_mode fkeys
+pause 2
+expect-sh cat /sys/module/applespi/parameters/fnmode ==> (?m)^2$
+pause 10
+expect-sh cat /sys/module/applespi/parameters/fnmode ==> (?m)^2$
+config-set keyboard.fn_mode media
+pause 2
+expect-sh cat /sys/module/applespi/parameters/fnmode ==> (?m)^1$
+shot after
+expect-not-blank

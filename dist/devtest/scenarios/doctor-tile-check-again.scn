@@ -1,0 +1,18 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): DOCTOR tile draws its summary and Check again re-checks (F-DOCTOR-02); Share diagnostics is not pressed
+name: doctor-tile-check-again
+devices: real
+restore: none (read-only)
+doc: Devices and System group, DOCTOR: the summary line and its three buttons are drawn; Check again leaves the tile on the summary
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button DOCTOR
+click DOCTOR
+wait app=Doctor
+shot doctor
+expect-text Check again
+expect-text Share diagnostics
+expect-text Manual tests
+click Check again
+pause 4
+shot again
+expect-text Check again

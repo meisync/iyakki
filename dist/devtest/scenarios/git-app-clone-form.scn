@@ -1,0 +1,20 @@
+# the Git app (UI SDK version) offers Clone from address (F-SDK-7401): the form is opened and left with Cancel, nothing is cloned.
+name: git-app-clone-form
+devices: real qemu
+restore: none (read-only)
+doc: opens the Git app, Clone from address, checks the fields and cancels
+skip-unless-button group Build
+click group Build
+skip-unless-button GIT
+click GIT
+wait app="GIT"
+skip-unless-button Clone from address…
+click Clone from address…
+shot clone-form
+expect-not-blank
+expect-text Address
+expect-text Branch
+expect-text Folder
+expect-text History
+expect-text Submodules
+click Cancel

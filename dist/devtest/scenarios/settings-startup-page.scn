@@ -1,0 +1,14 @@
+# SDK Settings (R2 lane 4, mini2012): the 'Startup' page is opened from the areas tree and read; nothing is changed.
+name: settings-startup-page
+devices: real qemu
+restore: none (read-only)
+doc: Settings, Startup: the service list says how many are running and every row has a state
+key s
+wait app=Settings
+skip-unless-button Startup
+click Startup
+shot page
+expect-not-blank
+expect-state-text Startup
+expect-state-text Network and Wi-Fi
+expect-state-text Firewall

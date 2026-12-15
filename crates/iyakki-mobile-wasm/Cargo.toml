@@ -1,0 +1,21 @@
+[package]
+name = "iyakki-mobile-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The mobile client's shared core for a web view (EXPERIMENTAL, docs/development/MOBILE-CLIENT-PLAN.md): QR symbols made and read, the pairing offer checked, the way to an instance chosen, data cut into QR parts. A WebAssembly module with a small C-style interface (no wasm-bindgen, no imports); the same functions are plain Rust for the tests."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+iyakki-mobile-proto = { path = "../iyakki-mobile-proto" }
+iyakki-mobile-pair = { path = "../iyakki-mobile-pair" }
+iyakki-qr.workspace = true
+# the phone's own Home (F-MOB-42, D-MOBILE-12): the SDK app that draws a computer's Home for a client, and the SDK it is written on
+iyakki-app-launcher = { path = "../iyakki-app-launcher" }
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+
+[dev-dependencies]
+# the pixel canvas, for the pictures of Home (written only when a folder is named)
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

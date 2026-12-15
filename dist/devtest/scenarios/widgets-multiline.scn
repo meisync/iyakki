@@ -1,0 +1,23 @@
+# R3 lane mini2012: Widgets bench, Multi-line text field: typing, Enter makes a second line, the counter follows (F-SDK-601)
+name: widgets-multiline
+devices: real qemu
+restore: none (read-only; needs the Widget test bench switch in Settings > Appearance ON, which the runner never touches; skipped when it is off)
+doc: Widgets bench, Multi-line text field: typing, Enter makes a second line, the counter follows (F-SDK-601)
+skip-unless-button group Build
+click group Build
+wait app=Home text=SAMPLE
+click SAMPLE
+skip-unless-app Widgets
+click Text
+click Multi-line text field
+wait text=Write something here
+click Notes
+shot focused
+expect-state-text 0 of 400 characters
+text hello world
+key Enter
+text second line
+shot typed
+expect-state-text 23 of 400 characters, 2 lines
+expect-state-text edited: 23 characters
+key Escape

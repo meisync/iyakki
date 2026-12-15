@@ -1,0 +1,19 @@
+# round 2 (2026-12-14, lane 1): Store, Setup, Services: the managed cluster and the add-ons (nothing is started or stopped)
+name: store-setup-services-page
+devices: real qemu
+restore: none (read-only)
+doc: Store, Setup, Services sub-page: THE MANAGED CLUSTER (K3S) and ADD-ONS AND TOOLKITS are drawn; Stop k3s is shown but never pressed
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+click Setup
+wait app=Store text="Install all recommended"
+skip-unless-button Services
+click Services
+wait app=Store text="THE MANAGED CLUSTER"
+shot services
+expect-not-blank
+expect-text THE MANAGED CLUSTER
+expect-text ADD-ONS AND TOOLKITS

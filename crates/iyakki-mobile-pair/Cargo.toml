@@ -1,0 +1,15 @@
+[package]
+name = "iyakki-mobile-pair"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pairing a phone with an IYAKKI instance by QR code (EXPERIMENTAL, docs/development/MOBILE-CLIENT-PLAN.md): the signed, short-lived pairing offer, its two written forms, the phone's checks, and the instance's book of open offers (one use, expiry, cancel). No sockets, no files, no clock, no random numbers: the caller hands them in."
+
+# Only crates the tree already has: the Ed25519 and SHA-256 the device sign-in uses (iyakki-link), and our own QR symbols for the tests.
+[dependencies]
+iyakki-mobile-proto = { path = "../iyakki-mobile-proto" }
+sha2 = "0.10"
+ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
+
+[dev-dependencies]
+iyakki-qr.workspace = true

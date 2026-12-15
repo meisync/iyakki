@@ -1,0 +1,19 @@
+# Real-machine scenario written 2026-12-13 from the manual run on the HP Pavilion 16 (hp-t7), lane hp-real; written, not yet run by the runner (a release gate was running on the AMD PC). Safety: no key or text is sent; the only taps are on the named Display page brightness buttons, and the original value is put back at the end (read from /sys/class/backlight, never typed).
+row: F-KBD-03
+targets: real hw:hppavilion16
+feature-sha: 2bf6fef158b68ab3
+doc: the Display page of Settings shows the panel backlight as a percentage and the kernel's intel_backlight file has the matching value
+clause: 1 the panel has a backlight file (intel_backlight) and Settings > Display shows its brightness as a percentage line
+not-covered: the brightness keys of the keyboard (a person must press them), the 16 square-law steps, never 0 at the bottom
+not-covered: the keyboard light (this laptop has none in /sys/class/leds)
+not-covered: changing the brightness is NOT done by this scenario (the manual run on 2026-12-13 pressed + and - on the page and read 34560 -> 44160 -> 34560)
+key s
+wait app=Settings
+skip-unless-button Display
+click-sidebar Display
+wait app=Settings page=Display
+shot display
+expect-not-blank
+expect-text Brightness
+expect-sh cat /sys/class/backlight/intel_backlight/brightness ==> (?m)^\d+$
+expect-sh cat /sys/class/backlight/intel_backlight/max_brightness ==> (?m)^192000$

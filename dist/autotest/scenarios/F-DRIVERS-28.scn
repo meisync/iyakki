@@ -1,0 +1,27 @@
+# lane mbp14-real 2026-12-13, written from the hand run on the MacBook Pro 14,1 (MANUAL-RUN-LOG-mbp14-2026-12-13.md, entry mb-1); not yet run by the runner (a release gate was running on the AMD PC)
+# Needs the WIDGETS test bench switched off, a MacBook with the FaceTime HD camera and its firmware set file, and no remembered camera answer for SAMPLE. Safety: clicks on named buttons only, no text is sent.
+row: F-DRIVERS-28
+targets: real hw:mbp14
+feature-sha: 4acf96c3ef09130a
+doc: the FaceTime HD camera module is loaded and SAMPLE > Cameras shows a live picture from it
+clause: 1 the facetimehd and videobuf2_dma_sg modules are loaded on the machine
+clause: 2 the camera appears as a V4L2 device and a live picture is shown from it
+not-covered: the package build, the firmware job and the YUYV size range as the driver offers it
+expect-sh grep -c '^facetimehd ' /proc/modules ==> ^1$
+expect-sh cat /sys/class/video4linux/video0/name ==> Facetime HD
+click-if-button home
+wait app=Home
+click group Build
+pause 2
+click SAMPLE
+wait app=SAMPLE
+click Cameras
+expect-button Allow just this once
+click Allow just this once
+pause 3
+expect-button Snapshot
+shot once
+expect-not-blank
+click Close
+click Back
+wait app=Home

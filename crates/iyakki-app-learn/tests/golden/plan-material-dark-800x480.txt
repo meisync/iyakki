@@ -1,0 +1,47 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 34.25 12.5 15 d0bcffff bold Back
+hit 20 8 63.3 24 1 button Back
+text 91.3 8.525 17 e6e0e9ff bold Programming%20basics
+hit 91.3 8 688.7 24 0 text Programming%20basics
+clip 20 40 760 420
+rrect 20 40 193.79999 24 12 d0bcffff
+text 34.25 44.5 15 000000ff bold Add%20to%20the%20calendar
+hit 20 40 193.79999 24 2 button Add%20to%20the%20calendar
+text 232.04999 44.5 15 d0bcffff bold Save%20as%20PDF
+hit 217.79999 40 124.2 24 5 button Save%20as%20PDF
+rrect 346 40 80.7 24 12 f2b8b5ff
+text 360.25 44.5 15 000000ff bold Delete
+hit 346 40 80.7 24 4 button Delete
+text 20 72 13 cac4d0ff regular 1%20of%205%20sessions%20done%20%C2%B7%205%20days%20%C2%B7%20daily
+rrect 20 95.55 760 52.450005 12 211f26ff
+hit 20 95.55 760 52.450005 2000 item Session%201%3A%20Variables%20and%20types
+rrect 28 115.775 12 12 6 8fd6a0ff
+text 48 103.55 14 cac4d0ff bold Variables%20and%20types
+text 48 122.450005 13 cac4d0ff regular 1.%202026-12-01%2018%3A00%20%C2%B7%2030%20min
+rrect 20 154 760 100.00001 12 3f3a4dff
+outline 20 154 760 100.00001 12 2 d0bcffff
+hit 20 154 760 100.00001 2001 item Session%202%3A%20Loops%20and%20conditions
+outline 28 174.225 12 12 6 2 cac4d0ff
+text 48 162 14 e6e0e9ff bold Loops%20and%20conditions
+text 48 180.90001 13 cac4d0ff regular 2.%202026-12-02%2018%3A00%20%C2%B7%2030%20min
+text 48 198.45001 13 e6e0e9ff regular Read%20and%20try%3A%20Loops%20and%20conditions.
+rrect 48 222.00002 106.799995 24 12 d0bcffff
+text 62.25 226.50002 15 000000ff bold Mark%20done
+hit 48 222.00002 106.799995 24 13 button Mark%20done
+rrect 20 260 760 52.450005 12 211f26ff
+hit 20 260 760 52.449997 2002 item Session%203%3A%20Functions
+outline 28 280.22504 12 12 6 2 cac4d0ff
+text 48 268 14 e6e0e9ff bold Functions
+text 48 286.90002 13 cac4d0ff regular 3.%202026-12-03%2018%3A00%20%C2%B7%2030%20min
+rrect 20 318.45 760 52.450005 12 211f26ff
+hit 20 318.45 760 52.450012 2003 item Session%204%3A%20Lists%20and%20maps
+outline 28 338.67502 12 12 6 2 cac4d0ff
+text 48 326.45 14 e6e0e9ff bold Lists%20and%20maps
+text 48 345.35 13 cac4d0ff regular 4.%202026-12-04%2018%3A00%20%C2%B7%2030%20min
+rrect 20 376.90002 760 52.450005 12 211f26ff
+hit 20 376.90002 760 52.450012 2004 item Session%205%3A%20A%20small%20project
+outline 28 397.12503 12 12 6 2 cac4d0ff
+text 48 384.90002 14 e6e0e9ff bold A%20small%20project
+text 48 403.80002 13 cac4d0ff regular 5.%202026-12-05%2018%3A00%20%C2%B7%2030%20min
+endclip

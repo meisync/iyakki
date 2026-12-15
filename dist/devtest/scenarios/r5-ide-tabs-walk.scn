@@ -1,0 +1,32 @@
+# r5 lenovo-105: the AI IDE main tabs (Editor, Board, Tasks, Context, Browser, K8s, Git, Features) each draw their own page; read-only, nothing is staged, committed or typed
+name: r5-ide-tabs-walk
+devices: real qemu
+restore: none (read-only)
+doc: opens the AI IDE and clicks through every main tab, one shot and one OCR check each (F-IDE-09 Browser tab, F-IDE-10 Tasks, F-IDE-13 Context, F-IDE-30 Features)
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+click Editor
+shot tab-editor
+expect-text WORKSPACE
+click Board
+shot tab-board
+expect-text (?i)board|feature
+click Tasks
+shot tab-tasks
+expect-text (?i)tasks run in parallel|no tasks|New task
+click Context
+shot tab-context
+expect-text (?i)shared project context
+click Browser
+shot tab-browser
+expect-text (?i)assistant's tab is not open|opens when the assistant
+click K8s
+shot tab-k8s
+expect-text (?i)Workloads\s*\d+
+click Features
+shot tab-features
+expect-text (?i)Features \(\d+\)
+click Editor

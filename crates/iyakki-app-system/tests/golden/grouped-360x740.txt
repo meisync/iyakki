@@ -1,0 +1,56 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 93.6 1 3a3f4eff
+text 24 14 15 acb2c2ff bold Overview
+hit 12 8 93.6 27 10 tab Overview
+rect 109.6 34 102.299995 1 3a3f4eff
+rect 109.6 33 102.299995 2 74d6a0ff
+text 121.6 14 15 eaedf4ff bold Processes
+hit 109.6 8 102.299995 27 11 tab Processes
+rect 215.9 34 76.2 1 3a3f4eff
+text 227.9 14 15 acb2c2ff bold Agents
+hit 215.9 8 76.2 27 12 tab Agents
+rect 12 63 93.6 1 3a3f4eff
+text 24 43 15 acb2c2ff bold Hardware
+hit 12 37 93.6 27 13 tab Hardware
+rect 109.6 63 60 1 3a3f4eff
+text 122.2 43 15 acb2c2ff bold Mine
+hit 109.6 37 60 27 14 tab Mine
+rrect 12 72 107.299995 24 8 74d6a0ff
+text 26.5 76.5 15 000000ff bold Processor
+hit 12 72 107.299995 24 50 button Processor
+rrect 123.299995 72 81.2 24 8 1c1f28ff
+text 137.79999 76.5 15 eaedf4ff bold Memory
+hit 123.299995 72 81.2 24 51 button Memory
+rrect 208.5 72 81.2 24 8 1c1f28ff
+text 223 76.5 15 eaedf4ff bold Number
+hit 208.5 72 81.2 24 52 button Number
+rrect 12 100 63.8 24 8 1c1f28ff
+text 26.5 104.5 15 eaedf4ff bold Name
+hit 12 100 63.8 24 53 button Name
+rrect 79.8 100 63.8 24 8 1c1f28ff
+text 94.3 104.5 15 eaedf4ff bold Stop
+hit 79.8 100 63.8 24 60 button Stop
+rrect 147.6 100 63.8 24 8 ff8080ff
+text 162.1 104.5 15 000000ff bold Kill
+hit 147.6 100 63.8 24 61 button Kill
+rrect 12 128 168.2 24 8 74d6a0ff
+text 26.5 132.5 15 000000ff bold Single%20processes
+hit 12 128 168.2 24 66 button Single%20processes
+rrect 12 156 203 24 8 1c1f28ff
+text 26.5 160.5 15 eaedf4ff bold What%20is%20it%20busy%20with
+hit 12 156 203 24 67 button What%20is%20it%20busy%20with
+text 12 188 13 acb2c2ff regular sorted%20by%20processor
+clip 12 213.55 336 514.45
+rrect 12 213.55 336 52.450005 6 2e3446ff
+outline 12 213.55 336 52.450005 6 2 74d6a0ff
+hit 12 213.55 336 52.450005 100 item host%2011%20processes
+text 20 221.55 14 eaedf4ff bold host
+text 247.04999 224.5 13 acb2c2ff regular 254%25%20%C2%B7%202.6%20GB
+text 20 240.45001 13 9ea5b7ff regular 11%20processes
+rrect 12 270 336 52.450005 6 1f222bff
+hit 12 270 336 52.450005 101 item default%2Fk3s-0%201%20processes
+text 20 278 14 eaedf4ff bold default%2Fk3s-0
+text 239.9 280.95 13 acb2c2ff regular 28%25%20%C2%B7%20180.0%20MB
+text 20 296.90002 13 9ea5b7ff regular 1%20process
+endclip

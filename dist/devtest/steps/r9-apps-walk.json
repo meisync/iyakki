@@ -1,0 +1,143 @@
+{
+ "name": "r9: open FLOWS, DASH, K8S, CALENDAR, USAGE and DISKS from Home and check each screen (read only)",
+ "steps": [
+  {
+   "expect-control": "group Build"
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "FLOWS"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "New flow (n)"
+  },
+  {
+   "expect-text": "Workflows, runs"
+  },
+  {
+   "expect-no-text": "Sign in"
+  },
+  {
+   "dump-tree": "flows.json"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "K8S"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "expect-control": "Filter"
+  },
+  {
+   "expect-text": "Kind:"
+  },
+  {
+   "dump-tree": "k8s.json"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "DASH"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "New dashboard"
+  },
+  {
+   "expect-text": "Graphs, tables"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "USAGE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Week"
+  },
+  {
+   "expect-text": "TOKENS"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CALENDAR"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Today"
+  },
+  {
+   "expect-text": "December"
+  },
+  {
+   "expect-no-text": "no such text on this screen"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

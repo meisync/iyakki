@@ -1,0 +1,5 @@
+#!/bin/bash
+# A `cargo` for the gate scripts: every cargo call goes to the build host through dist/buildhost/rcargo (its host and disk come from
+# ~/.config/iyakki/buildhosts.env, so nothing here goes stale). Use it as:  IYAKKI_CARGO_SHIM=$PWD/dist/buildhost/shim ./run.sh release-green
+# release-green.sh puts this folder first on PATH and sets IYAKKI_RCARGO_WT to the worktree it tests.
+exec "$(dirname "$0")/../rcargo" "${IYAKKI_RCARGO_WT:?IYAKKI_RCARGO_WT is set by release-green.sh}" "$@"

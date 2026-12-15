@@ -1,0 +1,18 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold PDF
+rrect 20 43 116 24 8 7ca4f6ff
+text 34.5 47.5 15 000000ff bold Open%20file%E2%80%A6
+hit 20 43 116 24 11 button Open%20file%E2%80%A6
+rrect 20 75 760 48.45 8 2e3446ff
+hit 20 75 760 48.45 3008 item notes.pdf
+outline 20 75 760 48.45 8 1 7ca4f6a0
+text 77 81 14 eaedf4ff bold notes.pdf
+text 77 99.9 13 9ea5b7ff regular %2Fdownloads%2Fnotes.pdf
+rrect 20 129.45 760 48.45 8 1f222bff
+hit 20 129.45 760 48.45 3009 item secret.pdf
+text 77 135.45 14 eaedf4ff bold secret.pdf
+text 77 154.34999 13 9ea5b7ff regular %2Fdownloads%2Fsecret.pdf
+rrect 20 440.5 75.5 31.499998 8 1c1f28ff
+text 36 448.75 15 eaedf4ff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close

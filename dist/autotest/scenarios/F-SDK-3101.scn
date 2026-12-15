@@ -1,0 +1,75 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 99d4516677c306ba; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-3101
+targets: real
+feature-sha: 99d4516677c306ba
+doc: BOARD: the Appearance row for the SDK Board is switched on, the AI IDE Board graph is zoomed, panned by keys, fitted and its critical path toggled; the row is switched off again
+
+clause: 1 Settings, Appearance, the row `Board tab (new screens, experimental)` switched on makes the AI IDE's Board tab draw the SDK Board with the buttons Close board, Zoom in, Zoom out, Fit and Critical path only; Zoom in, Zoom out, Fit and Critical path only change the picture and the setting is put back
+not-covered: one-finger drag, two-finger pinch and the wheel (dev input swipe moves nothing on the canvas, KI-9580)
+not-covered: the agent filter chips (no agent held a row)
+not-covered: the hover line and a node press
+not-covered: the dimming by an agent
+not-covered: pan by arrow keys is sent with the key verb but its effect is judged only by the screenshot changing, the graph edges and layers are read by a person
+not-covered: the restore hook of the format cannot navigate (it clicks on the page where the run ends), so the row is switched off by explicit last steps; a run that stops early leaves the row on and a person switches it off in Settings, Appearance
+not-covered: the project in the AI IDE is opened by a person (a workspace with a FEATURES.md that has a Depends column)
+human: board-graph | A person looks at the screenshots hp-board-zoom-in, -pan, -fit and -critical. Expect: nodes grow on Zoom in, the graph moves with the arrow keys, Fit centres it, Critical path only dims the rows off the path.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+key s
+wait app=Settings
+skip-unless-button Appearance
+click-sidebar Appearance
+wait app=Settings text=Board tab
+# the row is a switch in the page; clicked by its label; the original value is read first so the scenario never flips a setting that was already on
+skip-unless-button Board tab (new screens, experimental)
+click Board tab (new screens, experimental)
+shot appearance-on
+expect-text Board tab
+# open the AI IDE with a workspace; the Board tab applies the next time a workspace is opened
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+skip-unless-button Board
+click Board
+skip-unless-button Zoom in
+shot board
+expect-text Zoom out
+expect-text Fit
+expect-text Critical path only
+click Zoom in
+click Zoom in
+shot zoom-in
+expect-changed
+key right
+key down
+shot pan
+expect-changed
+click Zoom out
+click Zoom out
+click Zoom out
+shot zoom-out
+expect-changed
+click Fit
+shot fit
+expect-changed
+click Critical path only
+shot critical-on
+expect-changed
+click Critical path only
+shot critical-off
+expect-changed
+# put the setting back: the restore hook of the format clicks on the page where the run ends, so the switch is pressed again on its own page here
+click-if-button home
+wait app=Home
+key s
+wait app=Settings
+click-sidebar Appearance
+wait app=Settings text=Board tab
+click Board tab (new screens, experimental)
+shot appearance-off

@@ -1,0 +1,22 @@
+# R3 lane mini2012: Widgets bench, ScrollArea page: the wheel moves the rows (F-SDK-340, F-SDK-870); RED while KI-13301 is open: the wheel reaches the bench but the rows do not move
+name: widgets-scrollarea-wheel
+devices: real qemu
+restore: none (read-only; needs the Widget test bench switch in Settings > Appearance ON, which the runner never touches; skipped when it is off)
+doc: Widgets bench, ScrollArea page: the wheel moves the rows (F-SDK-340, F-SDK-870); RED while KI-13301 is open: the wheel reaches the bench but the rows do not move
+skip-unless-button group Build
+click group Build
+wait app=Home text=SAMPLE
+click SAMPLE
+skip-unless-app Widgets
+click Scrolling and gestures
+click ScrollArea
+wait text=Row 0
+shot top
+expect-state-text Row 0
+scroll down 1100 600 300
+scroll down 1100 600 300
+scroll down 1100 600 300
+scroll down 1100 600 300
+scroll down 1100 600 300
+shot scrolled
+expect-state-text Row 2[6-9]

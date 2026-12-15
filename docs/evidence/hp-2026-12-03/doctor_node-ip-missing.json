@@ -1,0 +1,12 @@
+{
+  "check": "doctor:node-ip-missing",
+  "device": "hp-test",
+  "observed": [
+    "the report ran and did not list this rule"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "absence-of-finding",
+  "time": "2026-12-03T13:39:07",
+  "what": "iyakki dev doctor (the DOCTOR report of the device, rules of iyakki_shared::doctor)"
+}

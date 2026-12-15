@@ -1,0 +1,19 @@
+# round 2 (2026-12-14, lane 1): opens the K8S app: cluster, namespace and kind pickers, the pods table with a count line
+name: k8s-pods-view
+devices: real qemu
+restore: none (read-only)
+doc: opens the K8S app: cluster, namespace and kind pickers, the pods table with a count line
+skip-unless-button group Build
+click group Build
+skip-unless-button K8S
+click K8S
+wait app="K8S"
+wait app=K8S text=kube-system
+shot pods
+expect-not-blank
+expect-text Cluster
+expect-text Namespace
+expect-text Kind
+expect-text Refresh
+expect-text Status
+expect-text kube-system

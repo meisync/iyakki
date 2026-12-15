@@ -1,0 +1,13 @@
+# a text scenario: Settings, the Bluetooth page, read only (works on the old UI: no page name is waited for)
+name: settings-bluetooth-text
+devices: real qemu
+restore: none (read-only)
+doc: opens the Bluetooth page of Settings (read only), checks it is drawn and shows its own text
+key s
+wait app=Settings
+skip-unless-button Bluetooth
+click-sidebar Bluetooth
+wait app=Settings text=Bluetooth|paired|Paired
+shot bluetooth
+expect-not-blank
+expect-text Bluetooth|paired|Paired

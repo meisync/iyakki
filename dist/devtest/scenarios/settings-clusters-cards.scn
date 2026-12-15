@@ -1,0 +1,22 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Clusters: a card per cluster with its state in words and a Test button that reads what the account may do (F-SET-23); nothing is changed
+name: settings-clusters-cards
+devices: real
+restore: none (Test only asks the cluster what the account may do)
+doc: opens Clusters: the managed local cluster line with its Stop, Restart and Logs buttons is drawn, the card of the default cluster names its node; Test shows what the account may do (get pods yes ...)
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Clusters
+skip-unless-button Clusters
+click Clusters
+wait app=Settings
+wait text=reachable
+shot clusters
+expect-text managed by IYAKKI
+expect-text reachable
+expect-button Restart
+click Test (k3s
+pause 15
+shot tested
+expect-text get pods yes

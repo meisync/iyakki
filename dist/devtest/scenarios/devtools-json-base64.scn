@@ -1,0 +1,33 @@
+# DEV TOOLS: the JSON page sorts the keys of a made-up object and the Base64 page encodes and decodes a made-up word (pure, nothing leaves the computer, nothing is saved)
+name: devtools-json-base64
+devices: real qemu
+restore: none (read-only; the app's boxes are cleared at the end and the app closed)
+row: F-SDK-912
+doc: DEV TOOLS (Build, second page): JSON Sort keys puts a before b; Base64 Encode gives aGVsbG8gaXlha2tp and Decode gives the word back
+skip-unless-button group Build
+click group Build
+key PageDown
+skip-unless-button DEV TOOLS
+click DEV TOOLS
+wait app="Developer tools"
+click JSON
+click input
+text {"b":2,"a":[1,2]}
+click Sort keys
+shot json-sorted
+expect-not-blank
+expect-state-text Output: 7 lines
+click Clear
+click Base64
+click input
+text hello iyakki
+click Encode
+shot b64-encoded
+expect-state-text aGVsbG8gaXlha2tp
+click Clear
+click input
+text aGVsbG8gaXlha2tp
+click Decode
+shot b64-decoded
+expect-state-text hello iyakki
+click Clear

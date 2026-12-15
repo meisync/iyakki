@@ -1,0 +1,13 @@
+[package]
+name = "iyakki-usbwrite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The lean writer: makes a USB disk from the lean image. A person-run tool, never reachable by the chat agent (it erases disks)."
+
+# F-SDK-9935. Two dependencies already used elsewhere in the workspace: sha2 (SHA-256 of the image and of the
+# bytes read back) and ruzstd (opens an .img.zst by itself). To remove the tool: delete this crate and its lines
+# in the workspace members and in dist/scripts/crate-layers.txt.
+[dependencies]
+sha2 = "0.10"
+ruzstd = "0.9"

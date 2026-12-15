@@ -1,0 +1,12 @@
+# The hosts of the distributed gate (dist/release/gate-shards.py). One line: NAME CLASS COMMAND.
+#   CLASS  linux (the AMD host and the paired Linux builders) or mac (the Apple Silicon Macs).   A shard with `pool=linux` runs on a linux host only,
+#          `pool=mac` on a Mac only, `pool=amd` on the host named amd only, `pool=any` on any of them.
+#   COMMAND  a shell snippet run in the worktree with the cargo arguments (without the word cargo) as "$@" and the worktree as $GATE_WT. It must exit with
+#          cargo's exit code, and 97 or more when the host did not run cargo at all (ssh down, claim held): the shard is then tried on another host.
+#   A name ending in * with @HOST@ in the command makes one host per user@host word of MAC_BUILD_HOSTS (~/.config/iyakki/buildhosts.env): mac1, mac2.
+# One shard at a time on each host. No address of a person's machine is written here: the Macs come from buildhosts.env, the AMD host is the
+# build-host wrapper (release-green.sh puts IYAKKI_CARGO_SHIM first on PATH, so plain `cargo` is rcargo for the worktree).
+amd           linux  if [ -n "${IYAKKI_CARGO_SHIM:-}" ]; then cargo "$@"; else echo "gate: the amd host runs through the build-host wrapper: set IYAKKI_CARGO_SHIM (release-green.sh does)"; exit 97; fi
+hp-test       linux  dist/release/gate-devbuild.sh hp-test "$@"
+macmini-disk  linux  dist/release/gate-devbuild.sh macmini-disk "$@"
+mac*          mac    dist/release/gate-mac.sh @HOST@ "$@"

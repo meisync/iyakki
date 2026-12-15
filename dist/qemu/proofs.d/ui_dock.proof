@@ -1,0 +1,21 @@
+# F-LAUNCH-11 (the screen only): the dock's pinned apps are on the real Home screen, a click on dock CLI opens the CLI tile, and the Dock row of Settings, Appearance (key d three times) takes the dock away and one more press brings it back.
+timeout: 360
+--- ui
+home
+buttons
+settings Appearance
+key d
+key d
+key d
+home
+buttons
+settings Appearance
+key d
+home
+buttons
+click dock CLI
+buttons
+--- expect
+times ; dock CHAT ; dock BROWSER ; dock AI IDE ; dock EDIT ; dock CLI ; dock SYSTEM$ 2
+times ^BUTTONS: .*; show previous group ; show next group$ 1
+must ^BUTTONS: Terminal ; CLIs ; Connections

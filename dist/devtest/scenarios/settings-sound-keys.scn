@@ -1,0 +1,21 @@
+# a text scenario: Settings, Sound, the keyboard walks to the IYAKKI volume row and Right then Left steps the slider up and back (net change none)
+name: settings-sound-keys
+devices: real qemu
+restore: Left is pressed after Right in the scenario itself; the volume ends where it began (5 percent steps)
+doc: Sound page: Tab and Down reach the IYAKKI volume row, Right raises the slider and Left lowers it again; the page draws after each key
+key s
+wait app=Settings
+skip-unless-button Sound
+click-sidebar Sound
+wait app=Settings text=IYAKKI volume
+key Tab
+key Down
+shot walked
+expect-not-blank
+key Right
+shot raised
+expect-text 20 ?%
+key Left
+shot back
+expect-text 15 ?%
+expect-text Sound|volume

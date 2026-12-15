@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-3022",
+ "feature_sha": "825d046d75ff1aff",
+ "title": "FLOWS, Webhooks: a webhook is made after an ask, its address with the ",
+ "clauses": [
+  {
+   "id": "webhook-clean",
+   "text": "FLOWS, Webhooks: a webhook is made after an ask, its address with the secret is shown once and is without the secret afterwards",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "After the run, open FLOWS, Webhooks and delete the test webhook the scenario made (the runner's guard refuses a Delete press).",
+     "expect": "The result matches what the step describes.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

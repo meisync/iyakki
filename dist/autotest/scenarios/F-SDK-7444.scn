@@ -1,0 +1,28 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 50b2eb19269a7b9a; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-7444
+targets: real
+feature-sha: 50b2eb19269a7b9a
+doc: STORE, Setup: the Voice card is listed and (on a machine with Lemonade and the voice pack installed) offers its remove button; read only
+
+clause: 1 STORE, Setup lists the card `Voice: Whisper tiny + Kokoro`; the card states its state (Installed or Not installed)
+not-covered: Remove the voice pack (undo), its data tick and `Delete it for good?`: the runner's guard refuses any button with remove or delete in its name, so the removal flow cannot be driven (gap)
+not-covered: the Install plan page and Cancel (the page holds several Install buttons, the shell refuses an ambiguous click, so the Voice one cannot be named: gap)
+not-covered: the install job itself and the final `Installed` state (the run took 5 to 15 minutes)
+not-covered: host Ollama move, toolkit self-test and upgrade, hardware firmware, browser add-on, Choose another cluster
+human: voice-pack-flow | On a machine with Lemonade running: STORE, Setup, card Voice: press Remove the voice pack (undo), tick Also delete its data, confirm; then Install and wait for Installed. Expect: both flows ask first, the card goes Not installed and back to Installed.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app=Store
+skip-unless-button Setup
+click Setup
+wait text="Voice"
+shot setup
+expect-not-blank
+expect-text Voice: Whisper tiny + Kokoro
+expect-text Data science toolkit
+expect-page Setup

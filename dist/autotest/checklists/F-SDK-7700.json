@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-7700",
+ "feature_sha": "41e7821c8eeca6e8",
+ "title": "VOICE, Dictate: a real model proposal marks the changed words in colou",
+ "clauses": [
+  {
+   "id": "voice-marks",
+   "text": "VOICE, Dictate: a real model proposal marks the changed words in colour, with a legend, and the transcript above stays unchanged",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "Look at the proposal screenshot.",
+     "expect": "the added or changed words are in a different colour and underlined, the kept words plain.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

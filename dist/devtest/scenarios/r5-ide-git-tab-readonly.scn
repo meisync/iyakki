@@ -1,0 +1,25 @@
+# r5 lenovo-105: the AI IDE Git tab shows the real branch, the change count and recent commits; only reads (no Stage, Commit or Clone is pressed)
+name: r5-ide-git-tab-readonly
+devices: real qemu
+restore: none (read-only)
+doc: opens the AI IDE, the Git tab, and checks the buttons (This project, Connections, Clone, Refresh, Stage, Commit), CHANGES and RECENT COMMITS (F-SDK-7404, F-SDK-7402 visible part)
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+click Git
+shot git
+expect-text CHANGES
+expect-text RECENT COMMITS
+expect-button Clone…
+expect-button Stage all
+click Connections
+wait app="AI IDE"
+shot git-connections
+expect-text (?i)connection|gitea|github
+click This project
+pause 2
+shot git-again
+expect-text CHANGES
+click Editor

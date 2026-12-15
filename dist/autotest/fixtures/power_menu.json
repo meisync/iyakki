@@ -1,0 +1,21 @@
+{
+  "app": "Power menu",
+  "buttons": [
+    {"h": 40, "label": "Restart", "secret": false, "w": 400, "x": 760, "y": 360},
+    {"h": 40, "label": "Power off", "secret": false, "w": 400, "x": 760, "y": 420},
+    {"h": 40, "label": "Sign out", "secret": false, "w": 400, "x": 760, "y": 480},
+    {"h": 40, "label": "Cancel", "secret": false, "w": 400, "x": 760, "y": 540}
+  ],
+  "cut": false,
+  "focused": "",
+  "focused_secret": false,
+  "lines": [
+    {"text": "Power menu", "x": 760, "y": 300},
+    {"text": "Restart", "x": 800, "y": 372},
+    {"text": "Power off", "x": 800, "y": 432},
+    {"text": "Sign out", "x": 800, "y": 492}
+  ],
+  "page": "",
+  "screen": [1920, 1080],
+  "text_hidden": false
+}

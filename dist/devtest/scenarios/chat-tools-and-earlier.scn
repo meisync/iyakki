@@ -1,0 +1,38 @@
+# round 5 (2026-12-14, lane mini2012): CHAT, the tools switch goes round all, read, none, pick and back to all; Earlier opens and closes; nothing is sent
+name: chat-tools-and-earlier
+devices: real qemu
+restore: none (the tools switch ends on all, as it began; no message is sent, no model chosen)
+doc: opens CHAT, presses the tools switch four times (all, read, none, pick, all) and reads each state off the button name, opens Earlier (no earlier conversations on a new machine, or the list) and closes it (F-SDK-1703, F-SDK-311, F-SDK-313)
+skip-unless-button group Ask & Create
+click group Ask & Create
+wait app=Home text=CHAT
+click CHAT
+wait app=Chat
+skip-unless-button Tools: all
+shot start
+expect-not-blank
+expect-button Tools: all
+expect-button Strategy
+expect-button Role: default
+click Tools: all
+pause 1
+expect-button Tools: read
+click Tools: read
+pause 1
+expect-button Tools: none
+click Tools: none
+pause 1
+expect-button Tools: pick
+click Tools: pick
+pause 1
+shot back-to-all
+expect-button Tools: all
+click Earlier
+pause 1.5
+shot earlier
+expect-button Close
+click Close
+pause 1
+shot closed
+expect-button Earlier
+expect-button Send

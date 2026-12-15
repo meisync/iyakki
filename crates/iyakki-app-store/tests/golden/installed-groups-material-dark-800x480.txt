@@ -1,0 +1,70 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 e6e0e9ff bold Store
+hit 20 8 760 22.95 0 text Store
+outline 20 38.95 760 27 13.5 0.5 cac4d0ff
+text 80.2 44.95 15 cac4d0ff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+rrect 210.5 39.45 189 26 13 3f3a4dff
+text 265.85 44.95 15 e6e0e9ff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+text 451.5 44.95 15 cac4d0ff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 cac4d0ff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+rrect 20 73.95 106.799995 24 12 433d52ff
+text 34.25 78.45 15 e6e0e9ff bold Type%3A%20All
+hit 20 73.95 106.799995 24 35 button Type%3A%20All
+rrect 130.79999 73.95 115.5 24 12 433d52ff
+text 145.04999 78.45 15 e6e0e9ff bold Updates%3A%201
+hit 130.79999 73.95 115.5 24 46 button Updates%3A%201
+rrect 250.29999 73.95 98.1 24 12 433d52ff
+text 264.55 78.45 15 e6e0e9ff bold Tag%3A%20All
+hit 250.29999 73.95 98.1 24 47 button Tag%3A%20All
+rrect 352.4 73.95 159 24 12 d0bcffff
+text 366.65 78.45 15 000000ff bold View%3A%20My%20groups
+hit 352.4 73.95 159 24 48 button View%3A%20My%20groups
+rrect 515.4 73.95 106.799995 24 12 433d52ff
+text 529.65 78.45 15 e6e0e9ff bold New%20group
+hit 515.4 73.95 106.799995 24 49 button New%20group
+rrect 626.2 73.95 141.6 24 12 433d52ff
+text 640.45 78.45 15 e6e0e9ff bold Manage%20groups
+hit 626.2 73.95 141.6 24 50 button Manage%20groups
+rrect 20 101.95 115.5 24 12 d0bcffff
+text 34.25 106.45 15 000000ff bold Update%20all
+hit 20 101.95 115.5 24 34 button Update%20all
+rrect 139.5 101.95 150.29999 24 12 433d52ff
+text 153.75 106.45 15 e6e0e9ff bold Check%20for%20news
+hit 139.5 101.95 150.29999 24 2 button Check%20for%20news
+shadow 20 131.95 760 328.05 16 6 0000005a
+rrect 20 131.95 760 328.05 12 2b2930ff
+rrect 28 139.95 744 24 8 36343bff
+rect 36 161.95 728 2 d0bcffff
+text 38 144.45 15 b0abb8ff regular Search%20what%20is%20installed
+rect 38 144.45 1 18 d0bcffff
+hit 28 139.95 744 24 1200 field Search%20what%20is%20installed
+hit 28 169.95 744 24 1208 item Work
+outline 28 169.95 744 24 12 0.5 d0bcffa0
+text 40 175.45 13 b0abb8ff mono %5B-%5D
+rrect 85 177.95 8 8 4 d0bcffff
+text 752.85 175.45 13 b0abb8ff regular 1
+text 99 174.45 15 d0bcffff bold Work
+shadow 28 201.95 180 139.1 12 6 0000005a
+rrect 28 201.95 180 139.1 12 211f26ff
+hit 28 201.95 180 139.09999 1209 item Meeting%20notes
+rrect 36 209.95 36 36 8 3f3a4dff
+path - 8fd6a0ff 1.674 M54:219.69159;L56.36149:225.81569;L62.915585:226.16914;L57.820965:230.3075;L59.51013:236.65004;L54:233.08359;L48.489864:236.65004;L50.179035:230.3075;L45.084415:226.16914;L51.63851:225.81569;Z
+text 78 218.5 14 e6e0e9ff bold Meeting%20notes
+text 36 251.95 13 b0abb8ff regular Skills%20%C2%B7%201.2.0%20%C2%B7%20Note%E2%80%A6
+rrect 36 275.5 159.26 21 10.5 8fd6a0ff
+text 44 279.5 13 000000ff bold On%20%C2%B7%20%23notes%20%C2%B7%20%23work
+hit 36 275.5 159.26 21 0 text On%20%C2%B7%20%23notes%20%C2%B7%20%23work
+hit 28 349.05 744 24 1210 item Home
+text 40 354.55 13 b0abb8ff mono %5B-%5D
+rrect 85 357.05 8 8 4 8fd6a0ff
+text 752.85 354.55 13 b0abb8ff regular 0
+text 99 353.55 15 d0bcffff bold Home
+hit 28 381.05 744 24 1211 item Ungrouped
+text 40 386.55 13 b0abb8ff mono %5B-%5D
+text 752.85 386.55 13 b0abb8ff regular 1
+text 85 385.55 15 d0bcffff bold Ungrouped

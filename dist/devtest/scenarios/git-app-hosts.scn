@@ -1,0 +1,17 @@
+# round 2 (2026-12-14, lane 1): Git app: the repository list with its search box and the Hosts button; Hosts opens and Back returns (nothing is changed)
+name: git-app-hosts
+devices: real qemu
+restore: none (read-only)
+doc: Git app: the repository list with its search box and the Hosts button; Hosts opens and Back returns (nothing is changed)
+skip-unless-button group Build
+click group Build
+skip-unless-button GIT
+click GIT
+wait app="GIT"
+shot list
+expect-not-blank
+expect-text Search
+expect-text Clone from address
+click Hosts
+shot hosts
+expect-not-blank

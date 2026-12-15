@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-7485",
+ "feature_sha": "952cf65617642ee1",
+ "title": "GIT, Details: Open on the web asks first, Cancel hands nothing over",
+ "clauses": [
+  {
+   "id": "git-web",
+   "text": "GIT, Details: Open on the web asks first, Cancel hands nothing over",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "With the same connection as F-SDK-7484 press Open on the web, then Open in the browser.",
+     "expect": "the Browser opens the repository page (or says why not).",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

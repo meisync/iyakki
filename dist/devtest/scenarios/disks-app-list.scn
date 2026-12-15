@@ -1,0 +1,18 @@
+# the DISKS app (R2 lane 4): the drive list is drawn with the system drive marked; Eject and Open are never pressed.
+name: disks-app-list
+devices: real qemu
+restore: none (read-only)
+doc: opens DISKS, checks the Open, Eject, Refresh buttons, the filter and that the system drive is listed; Refresh is pressed
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button DISKS
+click DISKS
+wait app=Disks
+shot disks
+expect-not-blank
+expect-state-text Filter drives
+expect-state-text Refresh
+expect-state-text SYSTEM
+click Refresh
+shot disks-after-refresh
+expect-state-text Filter drives

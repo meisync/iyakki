@@ -1,0 +1,32 @@
+# r5 lenovo-105 (KI-14301): in the Git app's diff view the Side by side and Keep long lines whole buttons act (label swaps, the diff is redrawn), and each is switched back
+name: r5-git-diff-view-buttons
+devices: real
+restore: both view choices are switched back (One column, Wrap long lines) before the scenario ends; nothing is staged or committed
+doc: opens the repository iyakki-lane, one changed file's diff, presses Side by side (becomes One column), Keep long lines whole (becomes Wrap long lines) and puts both back
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button GIT
+click GIT
+wait app="GIT"
+skip-unless-button iyakki-lane
+click iyakki-lane
+wait app=GIT text="Changes"
+pause 2
+skip-unless-button crashlog.rs
+click crashlog.rs
+pause 3
+shot one-column
+expect-text diff --git
+expect-button Side by side
+expect-button Keep long lines whole
+click Side by side
+pause 3
+shot side-by-side
+expect-button One column
+restore-click One column
+click Keep long lines whole
+pause 3
+shot kept-whole
+expect-button Wrap long lines
+restore-click Wrap long lines

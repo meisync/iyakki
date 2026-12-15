@@ -1,0 +1,31 @@
+# Material gold: the Material family in a warm gold flavour.
+[look]
+name = Material gold
+
+[colours]
+base = light
+bg_top = #fffbff
+bg_bottom = #fbf3e4
+card = #f8f0dc
+card_hover = #f1e8d2
+card_sel = #ffdea6
+border = #d3c5ad
+accent = #7a5900
+text = #1e1b16
+muted = #4d4639
+dim = #675f50
+err = #ba1a1a
+ok = #2f6b2a
+panel = #f1e8d2
+field = #ede3cc
+well = #ebe1ca
+button = #ffdea6
+button_hot = #f3d08e
+
+[shape]
+shape = round
+edge = thin
+
+[effects]
+elevation = low
+chrome = material

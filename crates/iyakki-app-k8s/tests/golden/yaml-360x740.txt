@@ -1,0 +1,69 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 41 button Refresh
+rrect 12 36 185.59999 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 12 36 185.59999 24 50 button Allow%20changes%3A%20off
+rrect 201.59999 36 107.299995 24 8 1c1f28ff
+text 216.09999 40.5 15 eaedf4ff bold Fold%3A%20off
+hit 201.59999 36 107.299995 24 72 button Fold%3A%20off
+text 12 68 14 eaedf4ff bold Pods%20%C2%B7%20default%2Fweb-6d8f9c7b5-abcde
+rect 12 116.9 84.899994 1 3a3f4eff
+text 23.999998 96.9 15 acb2c2ff bold Summary
+hit 12 90.9 84.899994 27 10 tab Summary
+rect 100.899994 116.9 60 1 3a3f4eff
+rect 100.899994 115.9 60 2 46e1ffff
+text 113.49999 96.9 15 eaedf4ff bold YAML
+hit 100.899994 90.9 60 27 11 tab YAML
+rect 164.9 116.9 76.2 1 3a3f4eff
+text 176.9 96.9 15 acb2c2ff bold Events
+hit 164.9 90.9 76.2 27 12 tab Events
+rect 245.09999 116.9 60 1 3a3f4eff
+text 257.69998 96.9 15 acb2c2ff bold Logs
+hit 245.09999 90.9 60 27 13 tab Logs
+rect 12 145.9 84.899994 1 3a3f4eff
+text 23.999998 125.9 15 acb2c2ff bold Related
+hit 12 119.9 84.899994 27 14 tab Related
+clip 12 154.9 336 573.1
+text 12 154.9 12 eaedf4ff mono apiVersion%3A%20v1
+text 12 171.09999 12 eaedf4ff mono kind%3A%20Pod
+text 12 187.29999 12 eaedf4ff mono metadata%3A
+text 12 203.5 12 eaedf4ff mono %20%20name%3A%20web-6d8f9c7b5-abcde
+text 12 219.7 12 eaedf4ff mono %20%20namespace%3A%20default
+text 12 235.9 12 eaedf4ff mono %20%20note%3A%20a%20long%20line%20of%20words%20that%20does%20not%20fit
+text 12 252.09999 12 eaedf4ff mono %20a%20narrow%20pane%20and%20so%20goes%20on%20in%20the%20next%20row%20
+text 12 268.3 12 eaedf4ff mono a%20long%20line%20of%20words%20that%20does%20not%20fit%20a%20narro
+text 12 284.5 12 eaedf4ff mono w%20pane%20and%20so%20goes%20on%20in%20the%20next%20row%20a%20long%20l
+text 12 300.7 12 eaedf4ff mono ine%20of%20words%20that%20does%20not%20fit%20a%20narrow%20pane%20a
+text 12 316.9 12 eaedf4ff mono nd%20so%20goes%20on%20in%20the%20next%20row
+text 12 333.1 12 eaedf4ff mono %20%20labels%3A
+text 12 349.3 12 eaedf4ff mono %20%20%20%20app%3A%20web
+text 12 365.5 12 eaedf4ff mono %20%20%20%20tier%3A%20front
+text 12 381.7 12 eaedf4ff mono spec%3A
+text 12 397.9 12 eaedf4ff mono %20%20field0%3A%20value0
+text 12 414.1 12 eaedf4ff mono %20%20field1%3A%20value1
+text 12 430.30002 12 eaedf4ff mono %20%20field2%3A%20value2
+text 12 446.50003 12 eaedf4ff mono %20%20field3%3A%20value3
+text 12 462.70004 12 eaedf4ff mono %20%20field4%3A%20value4
+text 12 478.90005 12 eaedf4ff mono %20%20field5%3A%20value5
+text 12 495.10007 12 eaedf4ff mono %20%20field6%3A%20value6
+text 12 511.30008 12 eaedf4ff mono %20%20field7%3A%20value7
+text 12 527.5001 12 eaedf4ff mono %20%20field8%3A%20value8
+text 12 543.7001 12 eaedf4ff mono %20%20field9%3A%20value9
+text 12 559.90015 12 eaedf4ff mono %20%20field10%3A%20value10
+text 12 576.1001 12 eaedf4ff mono %20%20field11%3A%20value11
+text 12 592.3002 12 eaedf4ff mono %20%20field12%3A%20value12
+text 12 608.5001 12 eaedf4ff mono %20%20field13%3A%20value13
+text 12 624.7002 12 eaedf4ff mono %20%20field14%3A%20value14
+text 12 640.90015 12 eaedf4ff mono %20%20field15%3A%20value15
+text 12 657.1002 12 eaedf4ff mono %20%20field16%3A%20value16
+text 12 673.3002 12 eaedf4ff mono %20%20field17%3A%20value17
+text 12 689.50024 12 eaedf4ff mono %20%20field18%3A%20value18
+text 12 705.7002 12 eaedf4ff mono %20%20field19%3A%20value19
+text 12 721.90027 12 eaedf4ff mono %20%20field20%3A%20value20
+endclip

@@ -1,0 +1,97 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold 0%20passed%2C%200%20failed%2C%200%20skipped%2C%2014%E2%80%A6
+hit 12 8 336 22.95 0 text 0%20passed%2C%200%20failed%2C%200%20skipped%2C%2014%E2%80%A6
+rrect 12 38.95 124.7 24 8 1c1f28ff
+text 26.5 43.45 15 eaedf4ff bold Check%20again
+hit 12 38.95 124.7 24 1 button Check%20again
+rrect 140.7 38.95 133.4 24 8 74d6a0ff
+text 155.2 43.45 15 000000ff bold Share%20result
+hit 140.7 38.95 133.4 24 2 button Share%20result
+rrect 12 66.95 124.7 24 8 1c1f28ff
+text 26.5 71.45 15 eaedf4ff bold Open%20DOCTOR
+hit 12 66.95 124.7 24 3 button Open%20DOCTOR
+clip 12 98.95 336 629.05
+rrect 12 98.95 336 24 8 1f222bff
+hit 12 98.95 336 24 100 item Screen
+rrect 20 106.95 8 8 4 9ea5b7ff
+text 235.6 103.45 15 9ea5b7ff bold Not%20done%20yet
+text 36 103.95 14 eaedf4ff bold Screen
+rrect 12 128.95 336 24 8 1f222bff
+hit 12 128.95 336 24 101 item Touch%20screen
+rrect 20 136.95 8 8 4 9ea5b7ff
+text 235.6 133.45 15 9ea5b7ff bold Not%20done%20yet
+text 36 133.95 14 eaedf4ff bold Touch%20screen
+rrect 12 158.95 336 24 8 1f222bff
+hit 12 158.95 336 24 102 item Keyboard
+rrect 20 166.95 8 8 4 9ea5b7ff
+text 235.6 163.45 15 9ea5b7ff bold Not%20done%20yet
+text 36 163.95 14 eaedf4ff bold Keyboard
+rrect 12 188.95 336 24 8 1f222bff
+hit 12 188.95 336 24 103 item Mouse%20or%20touch%20pad
+rrect 20 196.95 8 8 4 9ea5b7ff
+text 235.6 193.45 15 9ea5b7ff bold Not%20done%20yet
+text 36 193.95 14 eaedf4ff bold Mouse%20or%20touch%20pad
+rrect 12 218.95 336 24 8 1f222bff
+hit 12 218.95 336 24 104 item Speaker
+rrect 20 226.95 8 8 4 9ea5b7ff
+text 235.6 223.45 15 9ea5b7ff bold Not%20done%20yet
+text 36 223.95 14 eaedf4ff bold Speaker
+rrect 12 248.95 336 150.8 8 2e3446ff
+outline 12 248.95 336 150.8 8 2 74d6a0ff
+hit 12 248.95 336 24 105 item Microphone
+rrect 20 256.95 8 8 4 9ea5b7ff
+text 235.6 253.45 15 9ea5b7ff bold Not%20done%20yet
+text 36 253.95 14 eaedf4ff bold Microphone
+text 36 272.95 14 eaedf4ff regular Recording%202%20seconds%20from%20Built-in
+text 36 291.84998 14 eaedf4ff regular microphone.%20Speak%20now.
+rrect 36 317.52496 8 8 4 ff8080ff
+text 50 312.75 13 ff8080ff bold Microphone%20on
+text 156.01999 312.75 13 acb2c2ff regular press%20Stop%20to%20end%20it
+rrect 36 334.3 304 8 4 15171fff
+rect 36 346.3 152 4 74d6a0ff
+hit 36 334.3 304 8 0 text Microphone%20level
+rrect 36 361.75 63.8 24 8 ff8080ff
+text 50.5 366.25 15 000000ff bold Stop
+hit 36 361.75 63.8 24 16 button Stop
+rrect 12 405.75 336 24 8 1f222bff
+hit 12 405.75 336 24 106 item Camera
+rrect 20 413.75 8 8 4 9ea5b7ff
+text 235.6 410.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 410.75 14 eaedf4ff bold Camera
+rrect 12 435.75 336 24 8 1f222bff
+hit 12 435.75 336 24 107 item External%20monitor
+rrect 20 443.75 8 8 4 9ea5b7ff
+text 235.6 440.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 440.75 14 eaedf4ff bold External%20monitor
+rrect 12 465.75 336 24 8 1f222bff
+hit 12 465.75 336 24 108 item Network
+rrect 20 473.75 8 8 4 9ea5b7ff
+text 235.6 470.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 470.75 14 eaedf4ff bold Network
+rrect 12 495.75 336 24 8 1f222bff
+hit 12 495.75 336 24 109 item Wi-Fi
+rrect 20 503.75 8 8 4 9ea5b7ff
+text 235.6 500.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 500.75 14 eaedf4ff bold Wi-Fi
+rrect 12 525.75 336 24 8 1f222bff
+hit 12 525.75 336 24 110 item Bluetooth
+rrect 20 533.75 8 8 4 9ea5b7ff
+text 235.6 530.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 530.75 14 eaedf4ff bold Bluetooth
+rrect 12 555.75 336 24 8 1f222bff
+hit 12 555.75 336 24 111 item Battery%20and%20power
+rrect 20 563.75 8 8 4 9ea5b7ff
+text 235.6 560.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 560.75 14 eaedf4ff bold Battery%20and%20power
+rrect 12 585.75 336 24 8 1f222bff
+hit 12 585.75 336 24 112 item Graphics%20card%20for%20models
+rrect 20 593.75 8 8 4 9ea5b7ff
+text 235.6 590.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 590.75 14 eaedf4ff bold Graphics%20card%20for%20mode%E2%80%A6
+rrect 12 615.75 336 24 8 1f222bff
+hit 12 615.75 336 24 113 item USB%20devices
+rrect 20 623.75 8 8 4 9ea5b7ff
+text 235.6 620.25 15 9ea5b7ff bold Not%20done%20yet
+text 36 620.75 14 eaedf4ff bold USB%20devices
+endclip

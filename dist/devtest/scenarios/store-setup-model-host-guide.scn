@@ -1,0 +1,22 @@
+# round 2 (2026-12-14, lane 1): Store, Setup, the Mac / GPU host guide card opens the Model host page of Settings (F-MODELHOST-01); nothing is added or tested
+name: store-setup-model-host-guide
+devices: real qemu
+restore: none (read-only)
+doc: Store, Setup: Open guide on the 'Use a Mac's GPU' card lands on Settings, Models, Model host (computer, server program, address, Scan my network); nothing is added
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+click Setup
+wait app=Store text="Install all recommended"
+skip-unless-button Open guide
+click Open guide
+wait app=Settings
+shot model-host
+expect-not-blank
+expect-text Model host
+expect-text Server program
+expect-text Address
+expect-text Scan my network
+expect-text Kept hosts

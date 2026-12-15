@@ -1,0 +1,93 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold 0%20passed%2C%200%20failed%2C%200%20skipped%2C%2014%20not%20done%20yet
+hit 28 8 1224 22.95 0 text 0%20passed%2C%200%20failed%2C%200%20skipped%2C%2014%20not%20done%20yet
+rrect 28 38.95 124.7 24 8 1c1f28ff
+text 42.5 43.45 15 eaedf4ff bold Check%20again
+hit 28 38.95 124.7 24 1 button Check%20again
+rrect 156.7 38.95 133.4 24 8 74d6a0ff
+text 171.2 43.45 15 000000ff bold Share%20result
+hit 156.7 38.95 133.4 24 2 button Share%20result
+rrect 294.09998 38.95 124.7 24 8 1c1f28ff
+text 308.59998 43.45 15 eaedf4ff bold Open%20DOCTOR
+hit 294.09998 38.95 124.7 24 3 button Open%20DOCTOR
+clip 28 70.95 1224 621.05
+rrect 28 70.95 1224 80.9 8 2e3446ff
+outline 28 70.95 1224 80.9 8 2 74d6a0ff
+hit 28 70.95 1224 24 100 item Screen
+rrect 36 78.95 8 8 4 9ea5b7ff
+text 1139.6 75.45 15 9ea5b7ff bold Not%20done%20yet
+text 52 75.95 14 eaedf4ff bold Screen
+text 52 94.95 14 acb2c2ff regular Shows%20four%20colour%20bars%20and%20a%20frame.%20You%20say%20whether%20you%20can%20see%20them%20all.
+rrect 52 113.85 211.7 24 8 74d6a0ff
+text 66.5 118.35 15 000000ff bold Show%20the%20test%20picture
+hit 52 113.85 211.7 24 10 button Show%20the%20test%20picture
+rrect 267.7 113.85 63.8 24 8 1c1f28ff
+text 282.2 118.35 15 eaedf4ff bold Skip
+hit 267.7 113.85 63.8 24 13 button Skip
+rrect 28 157.85 1224 24 8 1f222bff
+hit 28 157.85 1224 24 101 item Touch%20screen
+rrect 36 165.85 8 8 4 9ea5b7ff
+text 1139.6 162.35 15 9ea5b7ff bold Not%20done%20yet
+text 52 162.85 14 eaedf4ff bold Touch%20screen
+rrect 28 187.85 1224 24 8 1f222bff
+hit 28 187.85 1224 23.999992 102 item Keyboard
+rrect 36 195.85 8 8 4 9ea5b7ff
+text 1139.6 192.35 15 9ea5b7ff bold Not%20done%20yet
+text 52 192.85 14 eaedf4ff bold Keyboard
+rrect 28 217.84999 1224 24 8 1f222bff
+hit 28 217.84999 1224 24 103 item Mouse%20or%20touch%20pad
+rrect 36 225.84999 8 8 4 9ea5b7ff
+text 1139.6 222.34999 15 9ea5b7ff bold Not%20done%20yet
+text 52 222.84999 14 eaedf4ff bold Mouse%20or%20touch%20pad
+rrect 28 247.84999 1224 24 8 1f222bff
+hit 28 247.84999 1224 24 104 item Speaker
+rrect 36 255.84999 8 8 4 9ea5b7ff
+text 1139.6 252.34999 15 9ea5b7ff bold Not%20done%20yet
+text 52 252.84999 14 eaedf4ff bold Speaker
+rrect 28 277.84998 1224 24 8 1f222bff
+hit 28 277.84998 1224 24 105 item Microphone
+rrect 36 285.84998 8 8 4 9ea5b7ff
+text 1139.6 282.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 282.84998 14 eaedf4ff bold Microphone
+rrect 28 307.84998 1224 24 8 1f222bff
+hit 28 307.84998 1224 24 106 item Camera
+rrect 36 315.84998 8 8 4 9ea5b7ff
+text 1139.6 312.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 312.84998 14 eaedf4ff bold Camera
+rrect 28 337.84998 1224 24 8 1f222bff
+hit 28 337.84998 1224 24 107 item External%20monitor
+rrect 36 345.84998 8 8 4 9ea5b7ff
+text 1139.6 342.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 342.84998 14 eaedf4ff bold External%20monitor
+rrect 28 367.84998 1224 24 8 1f222bff
+hit 28 367.84998 1224 24 108 item Network
+rrect 36 375.84998 8 8 4 9ea5b7ff
+text 1139.6 372.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 372.84998 14 eaedf4ff bold Network
+rrect 28 397.84998 1224 24 8 1f222bff
+hit 28 397.84998 1224 24 109 item Wi-Fi
+rrect 36 405.84998 8 8 4 9ea5b7ff
+text 1139.6 402.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 402.84998 14 eaedf4ff bold Wi-Fi
+rrect 28 427.84998 1224 24 8 1f222bff
+hit 28 427.84998 1224 24 110 item Bluetooth
+rrect 36 435.84998 8 8 4 9ea5b7ff
+text 1139.6 432.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 432.84998 14 eaedf4ff bold Bluetooth
+rrect 28 457.84998 1224 24 8 1f222bff
+hit 28 457.84998 1224 24 111 item Battery%20and%20power
+rrect 36 465.84998 8 8 4 9ea5b7ff
+text 1139.6 462.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 462.84998 14 eaedf4ff bold Battery%20and%20power
+rrect 28 487.84998 1224 24 8 1f222bff
+hit 28 487.84998 1224 24 112 item Graphics%20card%20for%20models
+rrect 36 495.84998 8 8 4 9ea5b7ff
+text 1139.6 492.34998 15 9ea5b7ff bold Not%20done%20yet
+text 52 492.84998 14 eaedf4ff bold Graphics%20card%20for%20models
+rrect 28 517.85 1224 24 8 1f222bff
+hit 28 517.85 1224 24 113 item USB%20devices
+rrect 36 525.85 8 8 4 9ea5b7ff
+text 1139.6 522.35 15 9ea5b7ff bold Not%20done%20yet
+text 52 522.85 14 eaedf4ff bold USB%20devices
+endclip

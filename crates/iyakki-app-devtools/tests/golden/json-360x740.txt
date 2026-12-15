@@ -1,0 +1,49 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 336 24 8 1c1f28ff
+text 136.5 12.5 15 eaedf4ff bold Tool%3A%20JSON
+hit 12 8 336 24 5 button Tool%3A%20JSON
+clip 12 40 336 688
+text 12 40 17 eaedf4ff bold JSON
+hit 12 40 336 22.95 0 text JSON
+text 12 62.95 13 acb2c2ff regular Format%2C%20minify%2C%20validate%20%28an%20error%20names%20its
+text 12 80.5 13 acb2c2ff regular line%20and%20column%29%20or%20sort%20the%20keys.
+text 12 106.05 13 9ea5b7ff regular JSON
+rrect 12 123.600006 336 57.8 6 11131aff
+outline 12 123.600006 336 57.8 6 2 7ca4f6ff
+clip 13 124.600006 334 55.8
+text 22 133.6 14 eaedf4ff regular %7B%22b%22%3A1%2C%22a%22%3A%5B1%2C2%5D%7D
+rect 152.89998 133.6 2 18.9 7ca4f6ff
+endclip
+hit 12 123.600006 336 57.800003 30 field JSON
+rrect 12 189.40001 81.2 24 8 7ca4f6ff
+text 26.5 193.90001 15 000000ff bold Format
+hit 12 189.40001 81.2 24 100 button Format
+rrect 97.2 189.40001 81.2 24 8 1c1f28ff
+text 111.7 193.90001 15 eaedf4ff bold Minify
+hit 97.2 189.40001 81.2 24 101 button Minify
+rrect 182.4 189.40001 98.6 24 8 1c1f28ff
+text 196.9 193.90001 15 eaedf4ff bold Validate
+hit 182.4 189.40001 98.6 24 102 button Validate
+rrect 12 217.40001 107.299995 24 8 1c1f28ff
+text 26.5 221.90001 15 eaedf4ff bold Sort%20keys
+hit 12 217.40001 107.299995 24 103 button Sort%20keys
+rrect 123.299995 217.40001 168.2 24 8 1c1f28ff
+text 137.79999 221.90001 15 eaedf4ff bold Paste%20into%20input
+hit 123.299995 217.40001 168.2 24 10001 button Paste%20into%20input
+rrect 12 245.40001 124.7 24 8 1c1f28ff
+text 26.5 249.90001 15 eaedf4ff bold Copy%20output
+hit 12 245.40001 124.7 24 10002 button Copy%20output
+rrect 140.7 245.40001 72.5 24 8 1c1f28ff
+text 155.2 249.90001 15 eaedf4ff bold Clear
+hit 140.7 245.40001 72.5 24 10003 button Clear
+rrect 12 277.40002 336 138.85 6 15171fff
+hit 12 277.40002 336 24.000015 6 text Output
+text 20 285.40002 13 eaedf4ff mono %7B
+text 20 302.95 13 eaedf4ff mono %22a%22%3A%20%5B
+text 20 320.5 13 eaedf4ff mono 1%2C
+text 20 338.05002 13 eaedf4ff mono 2
+text 20 355.6 13 eaedf4ff mono %5D%2C
+text 20 373.15002 13 eaedf4ff mono %22b%22%3A%201
+text 20 390.7 13 eaedf4ff mono %7D
+endclip

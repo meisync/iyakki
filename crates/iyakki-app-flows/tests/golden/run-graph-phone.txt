@@ -1,0 +1,71 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Morning%20report%20%C2%B7%20run1
+rrect 12 35.8 83.86 21 10.5 f0c068ff
+text 20 39.8 13 000000ff bold needs%20you
+hit 12 35.8 83.86 21 0 text needs%20you
+text 103.86 37.9 12 acb2c2ff regular v3%20%C2%B7%20manual%20%C2%B7%20started%20just%20now%20%C2%B7%20wa%E2%80%A6
+rrect 12 64.8 63.8 24 8 1c1f28ff
+text 26.5 69.3 15 eaedf4ff bold Back
+hit 12 64.8 63.8 24 1 button Back
+rrect 79.8 64.8 81.2 24 8 1c1f28ff
+text 94.3 69.3 15 eaedf4ff bold Timing
+hit 79.8 64.8 81.2 24 15 button Timing
+rrect 165 64.8 72.5 24 8 1c1f28ff
+text 179.5 69.3 15 eaedf4ff bold Steps
+hit 165 64.8 72.5 24 16 button Steps
+rrect 241.5 64.8 98.6 24 8 ff8080ff
+text 256 69.3 15 000000ff bold Stop%20run
+hit 241.5 64.8 98.6 24 6 button Stop%20run
+rrect 12 92.8 107.299995 24 8 1c1f28ff
+text 26.5 97.3 15 eaedf4ff bold QA%20report
+hit 12 92.8 107.299995 24 32 button QA%20report
+rrect 123.299995 92.8 89.899994 24 8 1c1f28ff
+text 137.79999 97.3 15 eaedf4ff bold Refresh
+hit 123.299995 92.8 89.899994 24 2 button Refresh
+text 12 124.8 14 acb2c2ff regular Waiting%20for%20you.%20Sending%20the%20mail%20needs
+text 12 144.40001 14 acb2c2ff regular your%20answer.
+rrect 12 168.00002 336 224 8 15171fff
+clip 12 168.00002 336 224
+line 180 218.9314 180 226.4314 1 8a80ffff
+line 180 233.9314 180 241.4314 1 8a80ffff
+line 180 248.9314 180 256.4314 1 8a80ffff
+line 180 260.1343 177.05693 254.24817 1 8a80ffff
+line 180 260.1343 182.94307 254.24817 1 8a80ffff
+line 180 299.8657 180 341.0686 1 acb2c2ff
+line 180 341.0686 177.05693 335.18246 1 acb2c2ff
+line 180 341.0686 182.94307 335.18246 1 acb2c2ff
+rrect 117.459854 179.20001 125.08029 39.731384 5.8861313 1f222bff
+outline 117.459854 179.20001 125.08029 39.731384 5.8861313 1 74d6a0ff
+text 121.87445 183.61461 12 eaedf4ff bold Read%20the%20calend%E2%80%A6
+text 121.87445 202.5168 12 acb2c2ff regular done
+rrect 117.459854 260.1343 125.08029 39.731384 5.8861313 1f222bff
+outline 117.459854 260.1343 125.08029 39.731384 5.8861313 1 f0c068ff
+text 121.87445 264.54892 12 eaedf4ff bold Ask%20before%20send%E2%80%A6
+text 121.87445 283.45108 12 acb2c2ff regular waiting
+rrect 117.459854 341.0686 125.08029 39.731384 5.8861313 1f222bff
+outline 117.459854 341.0686 125.08029 39.731384 5.8861313 1 3a3f4eff
+text 121.87445 345.48322 12 eaedf4ff bold Send%20the%20mail
+text 121.87445 364.38538 12 acb2c2ff regular pending
+endclip
+hit 168 227.53285 24 24 4200 button Arrow%20Read%20the%20calendar%20to%20Ask%20before%20sending
+hit 168 308.46716 24 24 4201 button Arrow%20Ask%20before%20sending%20to%20Send%20the%20mail
+hit 117.459854 179.20001 125.08029 39.731384 4000 button Step%20Read%20the%20calendar
+hit 117.459854 260.1343 125.08029 39.731384 4001 button Step%20Ask%20before%20sending
+hit 117.459854 341.0686 125.08029 39.731384 4002 button Step%20Send%20the%20mail
+rect 12 426 76.2 1 3a3f4eff
+rect 12 425 76.2 2 8a80ffff
+text 24 406 15 eaedf4ff bold Output
+hit 12 400 76.2 27 240 tab Output
+rect 92.2 426 67.5 1 3a3f4eff
+text 104.2 406 15 acb2c2ff bold Input
+hit 92.2 400 67.5 27 241 tab Input
+rect 163.7 426 60 1 3a3f4eff
+text 180.65 406 15 acb2c2ff bold Log
+hit 163.7 400 60 27 242 tab Log
+rect 227.7 426 93.6 1 3a3f4eff
+text 239.7 406 15 acb2c2ff bold Attempts
+hit 227.7 400 93.6 27 243 tab Attempts
+text 12 433 12 acb2c2ff bold Whole%20run%20%28choose%20a%20step%29
+text 12 453.8 14 eaedf4ff regular %28nothing%29
+hit 12 453.8 336 19.6 0 text %28nothing%29

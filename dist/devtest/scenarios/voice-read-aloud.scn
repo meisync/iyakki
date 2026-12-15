@@ -1,0 +1,16 @@
+# lane r2 macmini-disk (2026-12-14): VOICE opens on Read aloud with its controls (read only: nothing is read aloud, nothing is recorded; the text of this app is hidden from dev state so the checks read the picture)
+name: voice-read-aloud
+devices: real qemu
+restore: none (read-only)
+doc: opens VOICE from Ask & Create and checks Read aloud, the voice line and the Read, Stop, Dictate and Recorder buttons are drawn
+click group Ask & Create
+wait text=VOICE
+skip-unless-button VOICE
+click VOICE
+wait app=Voice
+skip-unless-button Recorder
+shot voice
+expect-not-blank
+expect-text Read aloud
+expect-text Dictate
+expect-text Recorder

@@ -1,0 +1,65 @@
+== list 1280x720
+outside the chooser @ 0,41 1280x679
+panel @ 388,109 504x543
+Close @ 824,116 61x40
+Manual: Asks before edits and most commands. @ 399,179 482x36
+Accept edits: Edits in the workspace run; commands ask. @ 399,219 482x36
+Plan: Read-only until you accept a plan. @ 399,259 482x36
+Auto: Low-risk calls run; the rest asks. @ 399,298 482x36
+Hands-off: What you pre-approved runs; the rest asks. @ 399,338 482x36
+== hands-off 1280x720
+outside the chooser @ 0,41 1280x679
+panel @ 388,109 504x543
+Close @ 824,116 61x40
+unticked deploy-key @ 399,206 482x25
+unticked laptop @ 399,260 482x25
+unticked mini @ 399,287 482x25
+unticked origin @ 399,341 482x25
+unticked Change files in the workspace folder @ 399,368 482x25
+package mirror address blocks @ 399,422 482x25
+unticked Teardown in shop-dev @ 399,449 482x25
+Apply @ 399,476 482x25
+Back @ 399,503 482x25
+== list 800x480
+outside the chooser @ 0,36 800x444
+panel @ 181,80 438x355
+Close @ 560,87 52x34
+Manual: Asks before edits and most commands. @ 191,141 419x31
+Accept edits: Edits in the workspace run; commands ask. @ 191,176 419x31
+Plan: Read-only until you accept a plan. @ 191,210 419x31
+Auto: Low-risk calls run; the rest asks. @ 191,245 419x31
+Hands-off: What you pre-approved runs; the rest asks. @ 191,279 419x31
+== hands-off 800x480
+outside the chooser @ 0,36 800x444
+panel @ 181,80 438x355
+Close @ 560,87 52x34
+unticked deploy-key @ 191,165 419x22
+unticked laptop @ 191,212 419x22
+unticked mini @ 191,235 419x22
+unticked origin @ 191,282 419x22
+unticked Change files in the workspace folder @ 191,305 419x22
+package mirror address blocks @ 191,352 419x22
+unticked Teardown in shop-dev @ 191,376 419x22
+Apply @ 191,399 419x22
+== list 360x740
+outside the chooser @ 0,28 360x712
+panel @ 10,33 340x697
+Close @ 300,38 45x27
+Manual: Asks before edits and most commands. @ 17,81 326x25
+Accept edits: Edits in the workspace run; commands ask. @ 17,108 326x25
+Plan: Read-only until you accept a plan. @ 17,135 326x25
+Auto: Low-risk calls run; the rest asks. @ 17,162 326x25
+Hands-off: What you pre-approved runs; the rest asks. @ 17,189 326x25
+== hands-off 360x740
+outside the chooser @ 0,28 360x712
+panel @ 10,33 340x697
+Close @ 300,38 45x27
+unticked deploy-key @ 17,100 326x17
+unticked laptop @ 17,137 326x17
+unticked mini @ 17,155 326x17
+unticked origin @ 17,192 326x17
+unticked Change files in the workspace folder @ 17,210 326x17
+package mirror address blocks @ 17,247 326x17
+unticked Teardown in shop-dev @ 17,266 326x17
+Apply @ 17,284 326x17
+Back @ 17,303 326x17

@@ -1,0 +1,24 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-380
+targets: real
+feature-sha: 6faec55c8d2b5503
+doc: the Settings host lists its pages, search narrows them and Clear brings the list back (read only)
+clause: 1 the page count line shows 'N of M pages' while a search narrows the list, and Clear brings every page back
+not-covered: find by alias, the role gate for a non-administrator, the `tab:` deep link and the count of 16 panels
+not-covered: the number of pages (83 on the beta.1 image) is not asserted: it changes with the build
+not-covered: the text is typed only into the search box, after a key `/` and a `dev state` check that a text field has the focus; the search is cleared at the end
+key s
+wait app=Settings
+key /
+expect-focus .
+key Ctrl+a
+key Delete
+text camera
+shot narrowed
+expect-text \d+ of \d+ pages
+expect-button Camera privacy
+click Clear
+restore-click Clear
+shot cleared
+expect-text \d+ pages
+expect-button Appearance

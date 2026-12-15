@@ -1,0 +1,37 @@
+# r4 sdk-mbp-14-1: one visit of eight SDK Settings pages (read only): Backup, Shared folders, Platform services, SSH tunnels, VPN, Developer mode, Agents, Link
+name: r4-sdk-settings-sweep
+devices: real qemu
+restore: none (read-only)
+doc: opens Settings and, one page after the other, Backup and restore, Shared folders, Platform services, SSH tunnels, VPN, Developer mode, Agents; shot and text checks; nothing is changed or pressed besides the sidebar
+row: F-SDK-3703 F-SDK-403 F-SDK-9971 F-SDK-6301 F-SDK-8801 F-SDK-9955
+key s
+wait app=Settings
+skip-unless-button Backup and restore
+click-sidebar Backup and restore
+shot backup
+expect-not-blank
+expect-state-text Backup
+skip-unless-button Shared folders
+click-sidebar Shared folders
+shot shares
+expect-state-text Shared
+skip-unless-button Platform services
+click-sidebar Platform services
+shot platform
+expect-state-text Platform
+skip-unless-button SSH tunnels
+click-sidebar SSH tunnels
+shot ssh
+expect-state-text tunnel
+skip-unless-button VPN
+click-sidebar VPN
+shot vpn
+expect-state-text VPN
+skip-unless-button Developer mode
+click-sidebar Developer mode
+shot devmode
+expect-state-text (OS DEV|Pair)
+skip-unless-button Agents
+click-sidebar Agents
+shot agents
+expect-state-text Agent

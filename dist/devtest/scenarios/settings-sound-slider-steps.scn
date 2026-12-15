@@ -1,0 +1,19 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Sound, the slider row Highlight timing offset moves by its minus and plus buttons and shows its number (F-SET-31, F-SET-50); put back to 0 ms
+name: settings-sound-slider-steps
+devices: real qemu
+restore: the offset is stepped back by its minus button
+doc: Settings, Sound: Increase Highlight timing offset shows 25 ms, Decrease shows 0 ms again (a silent setting; the master volume is not touched)
+key s
+wait app=Settings
+skip-unless-button Sound
+click-sidebar Sound
+skip-unless-button Increase Highlight timing offset
+shot before
+expect-text Highlight timing offset
+click Increase Highlight timing offset
+restore-click Decrease Highlight timing offset
+shot up
+expect-text 25 ms
+click Decrease Highlight timing offset
+shot down
+expect-text 0 ms

@@ -1,0 +1,50 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+rrect 87.8 8 81.2 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Filter
+hit 87.8 8 81.2 24 61 button Filter
+text 20 40 14 eaedf4ff bold Work%20GitHub%20%C2%B7%20github.example.org
+text 20 59.6 12 acb2c2ff regular 4%20repositories
+rrect 20 82.399994 760 377.6 10 0c0e13ff
+rrect 28 90.399994 744 27 6 15171fff
+line 252.24 97.149994 252.24 110.649994 1 3a3f4eff
+text 34 96.399994 15 eaedf4ff bold Name
+hit 28 90.399994 225.24 27 11000 button Sort%20by%20Name
+line 512.64 97.149994 512.64 110.649994 1 3a3f4eff
+text 265.24 96.399994 15 eaedf4ff bold Description
+hit 259.24 90.399994 254.40001 27 11001 button Sort%20by%20Description
+line 656.4 97.149994 656.4 110.649994 1 3a3f4eff
+text 525.64 96.399994 15 eaedf4ff bold Updated
+hit 519.64 90.399994 137.76 27 11002 button Sort%20by%20Updated
+line 771 97.149994 771 110.649994 1 3a3f4eff
+text 722.5 96.399994 15 eaedf4ff bold Stars
+hit 663.4 90.399994 108.599976 27 11003 button Sort%20by%20Stars
+rrect 28 121.399994 744 28 6 1f222bff
+outline 28 121.399994 744 28 6 2 7ca4f6ff
+text 34 127.899994 15 eaedf4ff regular team%2Fwebsite
+text 265.24 127.899994 15 eaedf4ff regular The%20public%20site
+text 525.64 127.899994 15 eaedf4ff regular 2026-10-06%2015%3A%E2%80%A6
+text 749.5 127.899994 15 eaedf4ff regular 12
+hit 28 121.399994 744 28 11016 item team%2Fwebsite
+rrect 28 153.4 744 28 6 1f222bff
+text 34 159.9 15 eaedf4ff regular team%2Ftools%20%28private%29
+text 265.24 159.9 15 eaedf4ff regular Small%20tools
+text 525.64 159.9 15 eaedf4ff regular 2026-10-05%2011%3A%E2%80%A6
+text 757.75 159.9 15 eaedf4ff regular 3
+hit 28 153.4 744 28 11017 item team%2Ftools%20%28private%29
+rrect 28 185.4 744 28 6 1f222bff
+text 34 191.9 15 eaedf4ff regular team%2Fnotes
+text 265.24 191.9 15 eaedf4ff regular ~
+text 525.64 191.9 15 eaedf4ff regular 2026-09-21%2014%3A%E2%80%A6
+text 757.75 191.9 15 eaedf4ff regular 0
+hit 28 185.4 744 28 11018 item team%2Fnotes
+rrect 28 217.4 744 28 6 1f222bff
+text 34 223.9 15 eaedf4ff regular team%2Fgadget
+text 265.24 223.9 15 eaedf4ff regular A%20new%20gadget
+text 525.64 223.9 15 eaedf4ff regular 2026-09-10%2000%3A%E2%80%A6
+text 757.75 223.9 15 eaedf4ff regular 1
+hit 28 217.4 744 28 11019 item team%2Fgadget
+text 28 438 12 9ea5b7ff regular 4%20of%204

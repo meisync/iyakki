@@ -1,0 +1,55 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 66.8 31.499998 8 1c1f28ff
+text 36 16.25 15 eaedf4ff bold Runs
+hit 20 8 66.8 31.499998 1 button Runs
+rrect 94.8 8 171.2 31.499998 8 ffc45eff
+text 110.8 16.25 15 000000ff bold Jobs%20%281%20running%29
+hit 94.8 8 171.2 31.499998 2 button Jobs%20%281%20running%29
+rrect 20 47.5 304 48.45 8 2e3446ff
+hit 20 47.5 304 48.45 408 item Build%20the%20docs
+outline 20 47.5 304 48.45 8 1 ffc45ea0
+rrect 59.5 70.725 2 2 1 ffc45eff
+rrect 57.74264 74.967636 2 2 1 ffc45ee3
+rrect 53.5 76.725 2 2 1 ffc45ec7
+rrect 49.25736 74.967636 2 2 1 ffc45eab
+rrect 47.5 70.725 2 2 1 ffc45e8f
+rrect 49.25736 66.48236 2 2 1 ffc45e73
+rrect 53.5 64.725 2 2 1 ffc45e57
+rrect 57.74264 66.48236 2 2 1 ffc45e3b
+rrect 248.2 59.725 63.8 24 8 1c1f28ff
+text 262.7 64.225 15 eaedf4ff bold Stop
+hit 248.2 59.725 63.8 24 473 button Stop
+rrect 187.1 59.725 55.1 24 8 1c1f28ff
+text 201.6 64.225 15 eaedf4ff bold Log
+hit 187.1 59.725 55.1 24 472 button Log
+text 131.05 65.225 13 9ea5b7ff regular running
+text 77 53.5 14 eaedf4ff bold Buil%E2%80%A6
+rrect 20 101.95 304 48.45 8 1f222bff
+hit 20 101.95 304 48.45 409 item Download%20the%20model
+rrect 222.1 114.174995 89.899994 24 8 1c1f28ff
+text 236.6 118.674995 15 eaedf4ff bold Dismiss
+hit 222.1 114.174995 89.899994 24 476 button Dismiss
+rrect 161 114.174995 55.1 24 8 1c1f28ff
+text 175.5 118.674995 15 eaedf4ff bold Log
+hit 161 114.174995 55.1 24 475 button Log
+text 116 119.674995 13 9ea5b7ff regular succ%E2%80%A6
+text 77 107.95 14 eaedf4ff bold Dow%E2%80%A6
+rrect 332 47.5 448 412.5 10 0c0e13ff
+text 340 55.5 14 eaedf4ff bold Build%20the%20docs
+text 340 75.1 12 46e1ffff bold running%20%C2%B7%201m%2000s
+rrect 340 95.899994 432 12 6 15171fff
+rrect 340 95.899994 172.8 12 6 46e1ffff
+text 340 111.899994 12 9ea5b7ff mono page%2012%20of%2030
+outline 340 140.7 432 311.3 6 1 46e1ffff
+text 346 146.7 12 eaedf4ff bold Log%20%C2%B7%20Build%20the%20docs%20%C2%B7%20running
+rrect 346 167.5 101.6 31.499998 8 1c1f28ff
+text 362 175.75 15 eaedf4ff bold Copy%20log
+hit 346 167.5 101.6 31.499998 15 button Copy%20log
+rrect 455.6 167.5 75.5 31.499998 8 1c1f28ff
+text 471.6 175.75 15 eaedf4ff bold Close
+hit 455.6 167.5 75.5 31.499998 14 button Close
+text 706.6 146.7 12 9ea5b7ff regular Following
+text 346 203 12 acb2c2ff mono page%201%20of%2030
+text 346 219.8 12 acb2c2ff mono page%202%20of%2030
+text 346 236.6 12 acb2c2ff mono page%2012%20of%2030

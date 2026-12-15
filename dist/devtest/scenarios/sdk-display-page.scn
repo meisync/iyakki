@@ -1,0 +1,15 @@
+# r2 mbp-14-1: SDK Settings page 'Display' is opened through the list and drawn; nothing is changed
+name: sdk-display-page
+devices: real qemu
+restore: none (read-only)
+doc: opens the page Display of the SDK Settings (read only) and checks its heading and rows are drawn
+key s
+wait app=Settings
+skip-unless-button Display
+click-sidebar Display
+shot page
+expect-not-blank
+expect-text Theme
+expect-text Wallpaper
+expect-text Brightness
+expect-text Look again

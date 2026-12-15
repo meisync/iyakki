@@ -1,0 +1,29 @@
+# lane sample-real 2026-12-13: SAMPLE's Terminal pane, a whole session left by six Esc presses (KI-9985). Written before the fix reaches a device; it FAILS on UI program d2884a1ff (hand run, Lenovo and Mac mini 2018) and should pass once the fix of branch alpha.17/sample-real is on the image. Not yet run by the runner.
+# Needs the WIDGETS test bench switched off, else SAMPLE opens the bench.
+row: F-SDK-7520
+targets: real
+feature-sha: cfb6799fc750e582
+doc: SAMPLE's Terminal pane, Full: six Esc presses in a row close the whole session
+clause: 1 SAMPLE Terminal view: six Esc presses inside the window close the whole session like the CLI app does
+not-covered: LINUXWIN, a physical key held down on a real keyboard (separate presses through the dev client)
+click-if-button home
+wait app=Home
+click group Build
+pause 2
+click SAMPLE
+wait app=SAMPLE
+click Terminal
+expect-button Full
+click Full
+click Allow
+expect-button Leave
+key Escape
+key Escape
+key Escape
+key Escape
+key Escape
+key Escape
+expect-no-button Leave
+expect-button Full
+click Back
+wait app=Home

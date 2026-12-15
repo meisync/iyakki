@@ -1,0 +1,16 @@
+# r2 mbp-14-1: SDK Settings page 'Bluetooth' is opened through the list and drawn; nothing is changed
+name: sdk-bluetooth-page
+devices: real qemu
+restore: none (read-only)
+doc: opens the page Bluetooth of the SDK Settings (read only) and checks its heading and rows are drawn
+key s
+wait app=Settings
+skip-unless-button Bluetooth
+click-sidebar Bluetooth
+shot page
+expect-not-blank
+expect-text Bluetooth
+expect-text Status
+expect-text Paired devices
+expect-text Scan
+expect-text Sound from a phone

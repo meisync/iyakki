@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-3101",
+ "feature_sha": "99d4516677c306ba",
+ "title": "BOARD: the Appearance row for the SDK Board is switched on, the AI IDE",
+ "clauses": [
+  {
+   "id": "board-graph",
+   "text": "BOARD: the Appearance row for the SDK Board is switched on, the AI IDE Board graph is zoomed, panned by keys, fitted and its critical path toggled; the row is switched off again",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "A person looks at the screenshots hp-board-zoom-in, -pan, -fit and -critical.",
+     "expect": "nodes grow on Zoom in, the graph moves with the arrow keys, Fit centres it, Critical path only dims the rows off the path.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

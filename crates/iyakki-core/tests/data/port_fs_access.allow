@@ -1,0 +1,7 @@
+# Direct file-system, process and /proc or /sys access in the non-test code of the ports of SDK apps (tests/ui_port_fs_ratchet.rs, F-SDK-1300, F-SDK-1301).
+# One line per file: <file in crates/iyakki-apps/src/apps> <count>. The list may only shrink; lower a number (or delete the line) when a port is moved to the core.
+#
+# EMPTY (lane H, 2026-11-29): every one of the twelve port files asks the core. Moved by lane S10: devtools_sdk, pdf_sdk, mesh_port, rag_port, skills_port,
+# doctor_port, lab_sdk, linuxwin_port, voice_port, and the release file and the bridge map of store_port. Moved by lane H: hostfiles_sdk (the served
+# host-files facet, `Core::host_files()`, F-SDK-1460) and the sys_root hand-out of store_port (`host().camera_firmware_hardware()` and
+# `host().firmware_pack_present(id)`, F-SDK-1461). chat_port had none in non-test code (its calls are in the fake of the tests).

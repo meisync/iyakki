@@ -1,0 +1,36 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+clip 12 88.8 336 639.2
+text 12 88.8 14 eaedf4ff bold P1%20%20%C2%B7%20%203%20rows%20%20%C2%B7%20%20100%25%20done
+rect 12 108.4 336 8.400001 15171fff
+rect 12 108.4 224 8.400001 74d6a0ff
+text 12 119.8 12 acb2c2ff regular done%202%20%C2%B7%20partial%200%20%C2%B7%20planned%200%20%C2%B7%20blocked%200
+text 12 148.6 14 eaedf4ff bold P2%20%20%C2%B7%20%203%20rows%20%20%C2%B7%20%200%25%20done
+rect 12 168.20001 336 8.400001 15171fff
+rect 12 168.20001 112 8.400001 f0c068ff
+rect 124 168.20001 112 8.400001 ff8080ff
+text 12 179.6 12 acb2c2ff regular done%200%20%C2%B7%20partial%201%20%C2%B7%20planned%200%20%C2%B7%20blocked%201
+text 12 208.40001 14 eaedf4ff bold P3%20%20%C2%B7%20%203%20rows%20%20%C2%B7%20%200%25%20done
+rect 12 228.00002 336 8.400001 15171fff
+rect 12 228.00002 336 8.400001 7ca4f6ff
+text 12 239.40001 12 acb2c2ff regular done%200%20%C2%B7%20partial%200%20%C2%B7%20planned%203%20%C2%B7%20blocked%200
+endclip

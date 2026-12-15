@@ -1,0 +1,42 @@
+# lane r2 hp-t7 2026-12-14: CHAT chips on a real machine: My documents, Agent and Read aloud are switched and put back; the Approvals chip is read, never pressed; the model chooser opens with Ctrl+P and closes with Esc; nothing is sent
+row: F-SDK-1704, F-SDK-9921
+targets: real
+feature-sha: 2cedd45cb8cdb2b2
+doc: CHAT: the toolbar and footer chips are drawn with their words, My documents, Agent and Read aloud switch and come back, Approvals says Ask first and is left alone, Ctrl+P opens the model chooser and Esc closes it
+clause: 1 the SDK Chat on the real core shows My documents, Edit, New chat, Delete chat, Chats, Read aloud, Approvals and Agent chips, the three switches change their word and are put back, and the model chooser opens and closes
+not-covered: pressing Approvals (a security choice, left as found), sending a message (no model on this machine), the microphone, the approval card of a tool call
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button CHAT
+click CHAT
+wait app=Chat
+expect-button Approvals: Ask first
+expect-button Read aloud: off
+expect-button Agent: on
+expect-button My documents: off
+shot chips
+expect-not-blank
+click My documents: off
+expect-button My documents: on
+restore-click My documents: on
+click Agent: on
+expect-button Agent: off
+restore-click Agent: off
+shot switched
+click Read aloud: off
+expect-button Read aloud: on
+restore-click Read aloud: on
+key ctrl+p
+expect-button Close
+shot chooser
+expect-not-blank
+key Escape
+pause 2
+expect-no-button Close
+wait app=Chat
+shot closed
+expect-button Agent: off
+expect-no-button Approvals

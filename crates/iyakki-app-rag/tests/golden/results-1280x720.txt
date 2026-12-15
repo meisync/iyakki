@@ -1,0 +1,47 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 13 acb2c2ff regular 2%20documents%20indexed%20%20%20mode%3A%20Search
+hit 28 8 1224 17.550001 0 text Status
+rrect 28 29.550001 107.299995 24 8 1c1f28ff
+text 42.5 34.050003 15 eaedf4ff bold Documents
+hit 28 29.550001 107.299995 24 40 button Documents
+rrect 139.29999 29.550001 98.6 24 8 1c1f28ff
+text 153.79999 34.050003 15 eaedf4ff bold Evidence
+hit 139.29999 29.550001 98.6 24 41 button Evidence
+rrect 241.9 29.550001 124.7 24 8 74d6a0ff
+text 256.4 34.050003 15 000000ff bold Agentic%3A%20on
+hit 241.9 29.550001 124.7 24 42 button Agentic%3A%20on
+rrect 28 61.550003 1224 38.9 6 11131aff
+outline 28 61.550003 1224 38.9 6 2 74d6a0ff
+clip 29 62.550003 1222 36.9
+text 38 71.55 14 eaedf4ff regular deploy%20key
+rect 115 71.55 2 18.9 74d6a0ff
+endclip
+hit 28 61.550003 1224 38.9 20 field Search%20your%20documents
+rrect 28 104.450005 81.2 24 8 74d6a0ff
+text 42.5 108.950005 15 000000ff bold Search
+hit 28 104.450005 81.2 24 44 button Search
+rrect 113.2 104.450005 72.5 24 8 1c1f28ff
+text 127.7 108.950005 15 eaedf4ff bold %E2%87%84%20Ask
+hit 113.2 104.450005 72.5 24 43 button %E2%87%84%20Ask
+clip 28 136.45001 1224 555.55
+rrect 28 136.45001 1224 34.9 8 1f222bff
+outline 28 136.45001 1224 34.9 8 2 74d6a0ff
+text 36 144.45001 14 eaedf4ff regular The%20deploy%20key%20is%20kept%20in%20the%20vault%20%5B1%5D.
+hit 28 136.45001 1224 34.9 0 text Answer
+rrect 28 175.35 124.7 24 8 1c1f28ff
+text 42.5 179.85 15 eaedf4ff bold Copy%20answer
+hit 28 175.35 124.7 24 45 button Copy%20answer
+rrect 28 203.35 1224 52.450005 6 1f222bff
+rect 28 207.35 4.5 44.450005 74d6a0ff
+text 36 211.35 14 74d6a0ff bold %5B1%5D%20sample-ops.md
+text 1008.05 214.30002 13 74d6a0ff regular local%20%C2%B7%20keyword%202.5%20%C2%B7%20vector%200.50
+text 36 230.25002 13 eaedf4ff regular The%20deploy%20key%20is%20kept%20in%20the%20system%20vault%20and%20never%20in%20a%20file.
+hit 28 203.35 1224 52.450005 100 item Passage%201%20from%20sample-ops.md
+rrect 28 259.80002 1224 52.450005 6 1f222bff
+rect 28 263.80002 4.5 44.450005 74d6a0ff
+text 36 267.80002 14 74d6a0ff bold %5B2%5D%20notes.txt
+text 1008.05 270.75 13 74d6a0ff regular local%20%C2%B7%20keyword%201.9%20%C2%B7%20vector%200.40
+text 36 286.7 13 eaedf4ff regular Rotate%20the%20deploy%20key%20every%20quarter%3B%20ask%20an%20administrator.
+hit 28 259.80002 1224 52.450012 101 item Passage%202%20from%20notes.txt
+endclip

@@ -1,0 +1,15 @@
+[package]
+name = "iyakki-app-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PDF as an SDK app (owner decision 2026-11-26: every app on the UI SDK): open a PDF from Downloads or a typed path, a password for a protected file, read it page by page with zoom and fit width, find text across the pages with a match count, and copy the text of a page or of the whole file, as a UiApp over a PdfPort. The same source is a shell tile and a browser-preview app."
+
+# Moved in part from the native tile `iyakki-tile-pdf` (docs/development/SDK-MIGRATION-DISKS-PDF-NOTES.md says what is not moved yet). It depends on
+# `iyakki-ui-sdk` and nothing else from IYAKKI: the file rules, the reader and the page pictures are reached only through `iyakki_ui_sdk::pdf::PdfPort`.
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }

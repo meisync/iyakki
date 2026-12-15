@@ -1,0 +1,31 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-9918
+targets: real
+feature-sha: 02d1524a74a2c4d2
+doc: the switch 'Show the widget board on the home screen' adds or removes the board on the Home screen (picture before and after; the switch is put back)
+clause: 1 pressing the switch changes the Home screen (the board column appears or goes), seen on a Home picture before and after
+not-covered: high contrast, a screen under 1000 px (skipped), a failed fetch with the grey old prices and an absent key
+not-covered: the stock rows depend on a key and a yes that this scenario does not set
+not-covered: the switch is put back by `restore-click` (pressed once more at the end); the restored Home is not compared by picture
+not-covered: the picture change proves 'the board column came or went', not that it is the clock and date cards (a person looks at those)
+key s
+wait app=Settings
+expect-focus .
+skip-unless-screen-width 1000
+skip-unless-button Desktop widgets
+click-sidebar Desktop widgets
+wait app=Settings page="Desktop widgets"
+skip-unless-button Show the widget board on the home screen
+click Home
+wait app=Home
+shot home-before
+key s
+wait app=Settings page="Desktop widgets"
+click Show the widget board on the home screen
+restore-click Show the widget board on the home screen
+click Home
+wait app=Home
+shot home-after
+expect-changed
+key s
+wait app=Settings

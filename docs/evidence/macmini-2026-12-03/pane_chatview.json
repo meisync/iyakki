@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:chatview",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Chat view (a scripted assistant)",
+    "frame not blank (1019 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:44:25",
+  "what": "clicked 'Chat view (a scripted assistant)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

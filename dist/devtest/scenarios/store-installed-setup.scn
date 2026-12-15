@@ -1,0 +1,27 @@
+# R3 lane mini2012: STORE on the UI SDK, Installed and Setup pages, read only: nothing is installed, switched or removed (F-SDK-7442, F-SDK-1083, F-AIHW-02)
+name: store-installed-setup
+devices: real
+restore: none (read-only)
+doc: opens STORE, Installed lists what is installed with its On switch and Open buttons, Setup names the machine and hides the AI tools a machine without a GPU cannot run (with the reason), no Install is pressed
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app=Store
+shot discover
+expect-not-blank
+expect-state-text Installed
+click Installed
+wait text=search what is installed
+shot installed
+expect-state-text All [0-9]+
+expect-state-text Updates [0-9]+
+expect-state-text Group by: 
+expect-state-text iyakki-app-author
+click Setup
+wait text=This machine
+shot setup
+expect-state-text This machine: .*GB
+expect-state-text Show all AI tools
+expect-state-text Get started
+expect-state-text Not installed

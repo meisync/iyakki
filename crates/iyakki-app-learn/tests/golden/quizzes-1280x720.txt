@@ -1,0 +1,32 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 28 34 67.5 1 3a3f4eff
+text 40 14 15 acb2c2ff bold Plans
+hit 28 8 67.5 27 100 tab Plans
+rect 99.5 34 84.899994 1 3a3f4eff
+rect 99.5 33 84.899994 2 f0c068ff
+text 111.5 14 15 eaedf4ff bold Quizzes
+hit 99.5 8 84.899994 27 101 tab Quizzes
+clip 28 43 1224 649
+rrect 28 43 72.5 24 8 f0c068ff
+text 42.5 47.5 15 000000ff bold Start
+hit 28 43 72.5 24 7 button Start
+rrect 104.5 43 124.7 24 8 1c1f28ff
+text 119 47.5 15 eaedf4ff bold Save%20as%20PDF
+hit 104.5 43 124.7 24 5 button Save%20as%20PDF
+rrect 233.2 43 203 24 8 1c1f28ff
+text 247.7 47.5 15 eaedf4ff bold Answer%20key%20page%3A%20off
+hit 233.2 43 203 24 6 button Answer%20key%20page%3A%20off
+rrect 440.2 43 81.2 24 8 ff8080ff
+text 454.7 47.5 15 000000ff bold Delete
+hit 440.2 43 81.2 24 4 button Delete
+rrect 28 75 1224 52.450005 8 2e3446ff
+outline 28 75 1224 52.450005 8 2 f0c068ff
+hit 28 75 1224 52.450005 1000 item The%20solar%20system
+text 36 83 14 eaedf4ff bold The%20solar%20system
+text 36 101.9 13 acb2c2ff regular 3%20questions%20%C2%B7%20not%20taken%20yet
+rrect 28 133.45001 1224 52.450005 8 1f222bff
+hit 28 133.45001 1224 52.450005 1001 item Capital%20cities
+text 36 141.45001 14 eaedf4ff bold Capital%20cities
+text 36 160.35 13 acb2c2ff regular 3%20questions%20%C2%B7%20last%20score%202%20of%203%20%3D%2067%25%20%281%20attempt%29
+endclip

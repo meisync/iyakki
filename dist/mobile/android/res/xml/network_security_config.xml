@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing unprotected leaves the phone. The one exception is the phone talking to itself: the computer view loads the computer's page
+     from the app's own relay on 127.0.0.1 (PinnedRelay), which carries it to the computer over TLS with the pinned certificate. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

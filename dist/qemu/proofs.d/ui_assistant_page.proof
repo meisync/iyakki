@@ -1,0 +1,14 @@
+# F-ASSIST-46 and F-ASSIST-47 (the page only): Settings, Assistant opened in the real shell: the remember switch with its sentence, the stall limits (all models, think and silent defaults) and the waiting limits. Nothing is changed.
+timeout: 120
+--- ui
+settings Assistant
+snap
+buttons
+--- expect
+must ^Remember the work of each workspace$
+must steps, results and summaries are kept per workspace
+must ^Stall limits: how long a model may think or stay silent$
+must ^think default . silent default$
+must ^BUTTONS: .*Remember on/off
+must ^BUTTONS: .*All models
+must ^Longest wait$

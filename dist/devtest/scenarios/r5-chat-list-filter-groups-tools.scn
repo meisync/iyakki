@@ -1,0 +1,56 @@
+# r5 lenovo-105: CHAT's chat list (Group chip cycles state, day, folder; the Filter box narrows; Clear brings the list back), the Tools chip (all, read, none, pick, all) and the toolbar switches; nothing is sent
+name: r5-chat-list-filter-groups-tools
+devices: real
+restore: the Group chip and the Tools chip are cycled back to state and all within the scenario; the filter is cleared
+doc: F-SDK-5701 (list of chats as a tree with a filter and groups), F-SDK-2443 (the Tools chip), F-SDK-1700 / F-SDK-9921 (toolbar labels whole, switches present). Never presses Send or Delete chat
+skip-unless-button group Ask & Create
+click group Ask & Create
+wait app=Home text=CHAT
+click CHAT
+wait app=Chat
+pause 2
+shot chat
+expect-not-blank
+expect-button My documents
+expect-button Read aloud
+expect-button Dictate
+expect-button Jobs
+expect-button Chats
+expect-button File
+expect-button Tools: all
+expect-button Earlier
+expect-button Send
+expect-button Group: state
+click Group: state
+pause 1
+shot group-day
+expect-button Group: day
+click Group: day
+pause 1
+shot group-folder
+expect-button Group: folder
+click Group: folder
+pause 1
+expect-button Group: state
+click Filter chats
+text lab_status
+pause 1
+shot filtered
+expect-text (?i)call the tool
+click Clear
+pause 1
+shot cleared
+expect-button Filter chats
+click Tools: all
+pause 1
+expect-button Tools: read
+click Tools: read
+pause 1
+expect-button Tools: none
+click Tools: none
+pause 1
+expect-button Tools: pick
+click Tools: pick
+pause 1
+expect-button Tools: all
+shot tools-back-to-all

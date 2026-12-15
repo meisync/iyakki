@@ -1,0 +1,15 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Developer mode page draws its groups (F-SET-13); read only, no switch or code is touched
+name: settings-developer-page-readonly
+devices: real qemu
+restore: none (read-only)
+doc: opens Developer mode: the heading, Paired, Activity log, Update and Config rows are drawn; nothing is pressed
+key s
+wait app=Settings
+skip-unless-button Developer mode
+click-sidebar Developer mode
+shot developer
+expect-not-blank
+expect-text Paired
+expect-text Activity log
+expect-text Update
+expect-text Config

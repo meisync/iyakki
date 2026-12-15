@@ -1,0 +1,19 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 74d6a0ff bold Everything%20checked%20is%20fine.
+hit 20 8 760 22.95 0 text Everything%20checked%20is%20fine.
+rrect 20 38.95 124.7 24 8 1c1f28ff
+text 34.5 43.45 15 eaedf4ff bold Check%20again
+hit 20 38.95 124.7 24 1 button Check%20again
+rrect 148.7 38.95 176.9 24 8 ff8080ff
+text 163.2 43.45 15 000000ff bold Share%20diagnostics
+hit 148.7 38.95 176.9 24 2 button Share%20diagnostics
+rrect 329.59998 38.95 133.4 24 8 1c1f28ff
+text 344.09998 43.45 15 eaedf4ff bold Manual%20tests
+hit 329.59998 38.95 133.4 24 3 button Manual%20tests
+text 266.89 213.2 17 eaedf4ff bold Everything%20checked%20is%20fine.
+text 176.7 242.15 14 acb2c2ff regular Checked%3A%20the%20dev%20cluster%20and%20its%20address%2C%20services%20open%20to
+text 184.4 261.05 14 acb2c2ff regular the%20network%2C%20developer%20mode%20and%20the%20firewall%2C%20the%20vault%2C
+text 203.65 279.94998 14 acb2c2ff regular the%20web%20engine%2C%20sound%2C%20disk%20space%2C%20the%20clock%2C%20model
+text 219.05 298.84998 14 acb2c2ff regular servers%20and%20every%20service%20that%20failed%20to%20start.
+hit 175 213.2 450 104.54997 0 text Everything%20checked%20is%20fine.

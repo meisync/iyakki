@@ -1,0 +1,16 @@
+# Settings, Developer, Git and SSH keys keeps keys in the vault and binds a host to a key (F-SDK-7401, KI-3902). Read only: no key is made or imported.
+name: settings-git-and-ssh-keys
+devices: real qemu
+restore: none (read-only)
+doc: opens the Git and SSH keys page of Settings and checks its actions are there
+key s
+wait app=Settings
+skip-unless-button Git and SSH keys
+click-sidebar Git and SSH keys
+wait app=Settings page="Git and SSH keys"
+shot page
+expect-not-blank
+expect-text Import key
+expect-text Host to key
+expect-text Generate key
+expect-page Git and SSH keys

@@ -1,0 +1,20 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold Wi-Fi%20card
+hit 83.8 8 264.2 24 0 text Wi-Fi%20card
+clip 12 40 336 688
+rrect 12 40 89.899994 24 8 7ca4f6ff
+text 26.499998 44.5 15 000000ff bold Install
+hit 12 40 89.899994 24 63 button Install
+text 12 72 13 7ca4f6ff bold Not%20installed
+text 110.02 72 13 acb2c2ff bold %20%20Works%20with%20this%20machine
+text 12 95.55 14 eaedf4ff regular The%20driver%20of%20the%20Wi-Fi%20card
+text 12 120.450005 14 acb2c2ff regular found%20by%20its%20hardware%20id
+text 12 149.35 12 7ca4f6ff bold WHY
+text 12 167.55 13 acb2c2ff regular WHY%20Wi-Fi%20card
+text 12 185.1 13 acb2c2ff regular It%20was%20found%20from%20the%20machine%27s%20product%20name
+text 12 202.65001 13 acb2c2ff regular and%20its%20devices.
+endclip

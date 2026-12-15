@@ -1,0 +1,17 @@
+# lane r2 macmini-disk (2026-12-14): SAMPLE opens with its pane tabs (read only: no note is added, nothing is typed)
+name: sample-tabs
+devices: real qemu
+restore: none (read-only)
+doc: opens SAMPLE from Build and checks the title, the tab row and the assistant strip
+click group Build
+wait text=SAMPLE
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+shot sample
+expect-not-blank
+expect-text Built on the UI SDK
+expect-text Notes
+expect-text Browser
+expect-text Files
+expect-text Ask the assistant

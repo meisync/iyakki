@@ -1,0 +1,36 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 94002f1d8ad18b1c; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-7484
+targets: real
+feature-sha: 94002f1d8ad18b1c
+doc: GIT: a repository of a Git host connection is listed and its README, picture, issue and Details are drawn through the core
+
+clause: 1 GIT, a connection that answers lists its repository, and the repository screen shows Files, the README drawn as Markdown, the picture file and Issues; every read is audited `git.host.read`
+not-covered: more pages of issues (the test repository has one issue)
+not-covered: a README picture by web address
+not-covered: a host that fails on page two
+not-covered: other host kinds (GitHub, GitLab)
+not-covered: the window at small sizes
+not-covered: the connection and its token are NOT made by the scenario: a person saves a connection in GIT (token in the vault) and the test repository is named ac-test/demo (the Gitea repository of lane ag); the runner cannot read environment variables (gap), so the name is fixed in the file and the connection (with its token in the vault) is a precondition; no token is in this file
+human: git-connection | Precondition: GIT has a saved connection to a test Gitea (the run used http://HOST:PORT with an own token in the vault and the repository owner/demo with a README.md, a 32 by 32 PNG logo.png and an issue with two comments). Repository name ac-test/demo; never put the token in any file. Expect: the steps below pass.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Build
+click group Build
+skip-unless-button GIT
+click GIT
+wait text="Local clones|Add connection"
+shot connections
+expect-not-blank
+# the first repository row opens (button named owner/repo)
+shot repos
+expect-text Name
+expect-text Updated
+skip-unless-button ac-test/demo
+click ac-test/demo
+wait text="Files"
+shot repo
+expect-text Files
+expect-text Issues
+expect-text Details
+expect-audit git.host.read

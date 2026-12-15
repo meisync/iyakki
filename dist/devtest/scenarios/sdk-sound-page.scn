@@ -1,0 +1,12 @@
+# r2 mbp-14-1: SDK Settings page 'Sound' is opened through the list and drawn; nothing is changed
+name: sdk-sound-page
+devices: real qemu
+restore: none (read-only)
+doc: opens the page Sound of the SDK Settings (read only) and checks its heading and rows are drawn
+key s
+wait app=Settings
+skip-unless-button Sound
+click-sidebar Sound
+shot page
+expect-not-blank
+expect-text Sound

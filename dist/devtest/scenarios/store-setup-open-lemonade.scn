@@ -1,0 +1,20 @@
+# round 2 (2026-12-14, lane 1): Store, Setup, a running Lemonade has an Open button that leads to Settings, Models, Model host (read only)
+name: store-setup-open-lemonade
+devices: real qemu
+restore: none (read-only)
+doc: Store, Setup: Open Lemonade (shown only when Lemonade runs) lands on Settings, Models, Model host with the PC preset (open_target of the item: `modelhost:pc`); nothing is changed
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+click Setup
+wait app=Store text="Install all recommended"
+skip-unless-button Open Lemonade
+click Open Lemonade
+wait app=Settings
+shot lemonade
+expect-not-blank
+expect-text Model host
+expect-text Server program
+expect-text Scan my network

@@ -1,0 +1,13 @@
+# a text scenario: Settings, the Screen saver page, read only (works on the old UI: no page name is waited for)
+name: settings-screen-saver-text
+devices: real qemu
+restore: none (read-only)
+doc: opens the Screen saver page of Settings (read only), checks it is drawn and shows its own text
+key s
+wait app=Settings
+skip-unless-button Screen saver
+click-sidebar Screen saver
+wait app=Settings text=Screen saver|saver|minutes
+shot screen-saver
+expect-not-blank
+expect-text Screen saver|saver|minutes

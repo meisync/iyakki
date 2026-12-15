@@ -1,0 +1,41 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 825d046d75ff1aff; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-3022
+targets: real
+feature-sha: 825d046d75ff1aff
+doc: FLOWS, Webhooks: a webhook is made after an ask, its address with the secret is shown once and is without the secret afterwards
+
+clause: 1 FLOWS, Webhooks, New webhook asks first (`Make a webhook?`), `Make the webhook` makes it, the address with the secret is shown once (`shown once`) and after `I have kept it` the list shows the address without its secret part
+not-covered: a call to the webhook
+not-covered: Matrix and quiet hours and the outside-message policy
+not-covered: publishing the flow
+not-covered: New secret (`The old address stops working at once`) and the Details line `secret renewed` are not pressed here
+not-covered: the test webhook is left on the machine (off): the scenario has no Delete step because the guard refuses delete labels; a person removes it
+not-covered: the secret is never read into evidence: the OCR text of the shown address is not asserted
+human: webhook-clean | After the run, open FLOWS, Webhooks and delete the test webhook the scenario made (the runner's guard refuses a Delete press).
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Build
+click group Build
+skip-unless-button FLOWS
+click FLOWS
+wait text="FLOWS|Templates"
+skip-unless-button Webhooks
+click Webhooks
+wait text="Webhooks"
+shot webhooks
+skip-unless-button New webhook
+click New webhook
+wait text="Make a webhook?"
+shot ask
+expect-text Make a webhook?
+skip-unless-button Make the webhook
+click Make the webhook
+wait text="shown once"
+shot made
+expect-text shown once
+skip-unless-button I have kept it
+click I have kept it
+shot kept
+expect-not-blank
+expect-audit webhook

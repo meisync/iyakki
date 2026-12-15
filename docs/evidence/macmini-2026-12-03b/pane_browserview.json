@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:browserview",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Browser view (sample pages)",
+    "frame not blank (1023 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:46:39",
+  "what": "clicked 'Browser view (sample pages)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

@@ -1,0 +1,12 @@
+{
+  "check": "doctor:doctor-report",
+  "device": "macmini-disk",
+  "mode": "dev",
+  "observed": [
+    "the report ran and returned 1 finding(s)"
+  ],
+  "reason": "",
+  "status": "pass",
+  "time": "2026-12-03T17:54:58",
+  "what": "iyakki dev doctor (the DOCTOR report of the device, rules of iyakki_shared::doctor)"
+}

@@ -1,0 +1,59 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Store
+hit 20 8 760 22.95 0 text Store
+rrect 20 38.95 760 27 8 1f222bff
+rrect 20 38.95 190 27 8 7ca4f6ff
+text 80.2 44.95 15 000000ff bold Discover
+hit 20 38.95 190 27 160 tab Discover
+text 265.85 44.95 15 acb2c2ff bold Installed
+hit 210 38.95 190 27 161 tab Installed
+text 451.5 44.95 15 acb2c2ff bold Publishers
+hit 400 38.95 190 27 162 tab Publishers
+text 650.2 44.95 15 acb2c2ff bold Settings
+hit 590 38.95 190 27 163 tab Settings
+rrect 20 73.95 116 24 8 1c1f28ff
+text 34.5 78.45 15 eaedf4ff bold Price%3A%20All
+hit 20 73.95 116 24 3 button Price%3A%20All
+rrect 140 73.95 107.299995 24 8 1c1f28ff
+text 154.5 78.45 15 eaedf4ff bold Kind%3A%20All
+hit 140 73.95 107.299995 24 4 button Kind%3A%20All
+rrect 251.29999 73.95 116 24 8 1c1f28ff
+text 265.8 78.45 15 eaedf4ff bold Trust%3A%20All
+hit 251.29999 73.95 116 24 5 button Trust%3A%20All
+rrect 371.3 73.95 142.1 24 8 1c1f28ff
+text 385.8 78.45 15 eaedf4ff bold Category%3A%20All
+hit 371.3 73.95 142.1 24 43 button Category%3A%20All
+rrect 517.4 73.95 116 24 8 1c1f28ff
+text 531.9 78.45 15 eaedf4ff bold Store%3A%20All
+hit 517.4 73.95 116 24 6 button Store%3A%20All
+rrect 20 101.95 150.79999 24 8 1c1f28ff
+text 34.499996 106.45 15 eaedf4ff bold Check%20for%20news
+hit 20 101.95 150.79999 24 2 button Check%20for%20news
+rrect 20 131.95 760 328.05 10 0c0e13ff
+rrect 28 139.95 744 24 6 11131aff
+outline 28 139.95 744 24 6 2 7ca4f6ff
+text 38 144.45 15 9ea5b7ff regular Search%20the%20store
+rect 38 144.45 2 18 7ca4f6ff
+hit 28 139.95 744 24 1000 field Search%20the%20store
+hit 28 169.95 744 24 1008 item Featured
+outline 28 169.95 744 24 8 1 7ca4f6a0
+text 40 175.45 13 9ea5b7ff mono %5B-%5D
+text 752.85 175.45 13 9ea5b7ff regular 1
+text 85 174.45 15 7ca4f6ff bold Featured
+rrect 28 201.95 180 139.1 8 1f222bff
+hit 28 201.95 180 139.09999 1009 item Report%20writer
+rrect 36 209.95 36 36 6 2e3446ff
+path - acb2c2ff 1.674 M54:219.69159;L56.36149:225.81569;L62.915585:226.16914;L57.820965:230.3075;L59.51013:236.65004;L54:233.08359;L48.489864:236.65004;L50.179035:230.3075;L45.084415:226.16914;L51.63851:225.81569;Z
+text 78 218.5 14 eaedf4ff bold Report%20writer
+text 36 251.95 13 9ea5b7ff regular Official%20%C2%B7%20IYAKKI%20%C2%B7%20S%E2%80%A6
+rrect 36 275.5 46.16 21 10.5 2e3446ff
+text 44 279.5 13 eaedf4ff bold Free
+hit 36 275.5 46.16 21 0 text Free
+rrect 36 309.05 164 24 8 7ca4f6ff
+text 87.55 313.55 15 000000ff bold Install
+hit 36 309.05 164 24 1075 button Install%20Report%20writer
+hit 28 349.05 744 24 1010 item New
+text 40 354.55 13 9ea5b7ff mono %5B-%5D
+text 752.85 354.55 13 9ea5b7ff regular 1
+text 85 353.55 15 7ca4f6ff bold New

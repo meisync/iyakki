@@ -1,0 +1,19 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 324.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+hit 12 8 324.8 24 42 button Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+rrect 12 36 150.79999 24 8 1c1f28ff
+text 26.499996 40.5 15 eaedf4ff bold Namespace%3A%20all
+hit 12 36 150.79999 24 43 button Namespace%3A%20all
+rrect 166.79999 36 116 24 8 1c1f28ff
+text 181.29999 40.5 15 eaedf4ff bold Kind%3A%20Pods
+hit 166.79999 36 116 24 44 button Kind%3A%20Pods
+rrect 12 64 81.2 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Filter
+hit 12 64 81.2 24 45 button Filter
+rrect 97.2 64 89.899994 24 8 1c1f28ff
+text 111.7 68.5 15 eaedf4ff bold Refresh
+hit 97.2 64 89.899994 24 41 button Refresh
+text 12 96 13 ff8080ff regular The%20dev%20cluster%20is%20not%20running.%20Start%20it%20from
+text 12 113.55 13 ff8080ff regular Settings.

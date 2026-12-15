@@ -1,0 +1,11 @@
+{
+ "name": "r9: the screenshot step on a 4K screen (KI-19400: the device screenshot is asked at full size and does not answer)",
+ "steps": [
+  {
+   "expect-control": "group Build"
+  },
+  {
+   "screenshot": "home.png"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+text 99.8 8.525 17 eaedf4ff bold Install%20Ollama%3F
+hit 99.8 8 1152.2 24 0 text Install%20Ollama%3F
+clip 28 40 1224 652
+rrect 28 40 89.899994 24 8 7ca4f6ff
+text 42.5 44.5 15 000000ff bold Install
+hit 28 40 89.899994 24 13 button Install
+rrect 121.899994 40 81.2 24 8 1c1f28ff
+text 136.4 44.5 15 eaedf4ff bold Cancel
+hit 121.899994 40 81.2 24 9 button Cancel
+text 28 76 12 7ca4f6ff bold WHAT%20WILL%20RUN%2C%20IN%20ORDER
+text 28 94.2 14 eaedf4ff regular 1.%20k3s%20%C2%B7%20about%2080%20MB
+text 28 113.1 14 eaedf4ff regular 2.%20Ollama%20%C2%B7%20about%20900%20MB
+text 28 132 14 eaedf4ff regular Total%20download%3A%20about%20980%20MB
+text 28 156.9 13 acb2c2ff regular Nothing%20starts%20until%20you%20press%20Install.%20Progress%20is%20on%20the%20cards.
+endclip

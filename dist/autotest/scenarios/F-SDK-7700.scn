@@ -1,0 +1,33 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 41e7821c8eeca6e8; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-7700
+targets: real
+feature-sha: 41e7821c8eeca6e8
+doc: VOICE, Dictate: a real model proposal marks the changed words in colour, with a legend, and the transcript above stays unchanged
+
+clause: 1 Dictate, Shorter on a long sentence gives a proposal that says `nothing changes until you press Apply` and the line `Changed words are marked in colour and underlined.`
+not-covered: a proposal that only takes words away on a real model
+not-covered: Apply and Undo after the proposal (Apply is an approval-like press the scenario does not make)
+not-covered: a text made by speech
+not-covered: the colour and underline of the words are not read: OCR gives the legend line only, a person looks at the screenshot
+not-covered: the transcript text is typed into the focused Dictate field and left in it (nothing saved)
+not-covered: chat model keys are never typed: the model provider (a lab Lemonade server over plain http after the Allow card in the manual run) is a precondition
+human: voice-marks | Look at the proposal screenshot. Expect: the added or changed words are in a different colour and underlined, the kept words plain.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button VOICE
+click VOICE
+wait app=VOICE
+skip-unless-button Dictate
+click Dictate
+wait text="Dictate"
+skip-unless-button Shorter
+# Shorter only exists when there is text; the text goes into the transcript field only when the runner sees a focused field
+text Could you please be so kind as to send me the report as soon as it is possible for you to do so, thank you very much.
+click Shorter
+wait text="Proposal"
+shot proposal
+expect-text nothing changes until you press Apply
+expect-text Changed words are marked in colour and underlined.

@@ -1,0 +1,13 @@
+# r2 mbp-14-1: open the DOCTOR tile (Devices & System group) and check it is drawn; read only
+name: app-doctor-opens
+devices: real qemu
+restore: none (read-only)
+doc: opens the DOCTOR app from Home and checks it is drawn (nothing is changed)
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button DOCTOR
+click DOCTOR
+wait app="Doctor"
+shot app
+expect-not-blank
+expect-text Doctor

@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-3601",
+ "feature_sha": "39651c5599a457e7",
+ "title": "PDF: a 3-page PDF (placed by a person) opens, Zoom in, Zoom out and Ne",
+ "clauses": [
+  {
+   "id": "pdf-touch",
+   "text": "PDF: a 3-page PDF (placed by a person) opens, Zoom in, Zoom out and Next page, Previous page are used and Fit width goes back; page text is read",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "On a touch screen, open the PDF, swipe horizontally and pinch with two fingers.",
+     "expect": "the swipe turns the page, the pinch changes the zoom step.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

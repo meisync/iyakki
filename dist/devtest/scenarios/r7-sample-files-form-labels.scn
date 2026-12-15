@@ -1,0 +1,28 @@
+# r7 (2026-12-14, lane mini2012): KI-15301 on a device: SAMPLE Files, the Rename form shows OK and Cancel whole (read from the picture, not only the button list)
+name: r7-sample-files-form-labels
+devices: real qemu
+restore: none (the form is cancelled, nothing renamed)
+doc: SAMPLE > Files > Rename opens the name form; its OK and Cancel are drawn with their whole words (OCR of the screenshot); Cancel closes it (KI-15301, F-SDK-100, F-SDK-101)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Files
+pause 1
+click New folder
+pause 1.5
+shot form
+expect-state-text Name of the new folder
+expect-button OK
+expect-button Cancel
+expect-text \bOK\b
+expect-text Cancel
+click Cancel
+pause 1
+shot closed
+expect-no-state-text Name of the new folder

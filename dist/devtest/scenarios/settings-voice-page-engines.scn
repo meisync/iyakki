@@ -1,0 +1,20 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Voice: Speech to text, Dictation and Reading aloud groups and a read-only card per speech engine found on the computer (F-SET-15); nothing is pressed
+name: settings-voice-page-engines
+devices: real qemu
+restore: none (read-only)
+doc: opens Voice: the three groups are drawn and the engine list says Not usable with the install hint for an engine that is missing
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Voice
+click Voice
+wait app=Settings
+shot voice
+expect-not-blank
+expect-text Speech to text
+expect-text Dictation
+expect-text Reading aloud
+scroll down 1280 1000 900
+shot engines
+expect-text Speech engines on this computer

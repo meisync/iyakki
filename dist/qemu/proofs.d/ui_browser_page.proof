@@ -1,0 +1,13 @@
+# F-BROW-79 and F-BROW-92 (the page only): Settings, Browser opened in the real shell: the Custom headers button and the Graphics row with its plain sentence. Nothing is changed.
+timeout: 120
+--- ui
+settings Browser
+snap
+buttons
+--- expect
+must ^BUTTONS: .*Custom headers
+must ^Graphics: Automatic: hardware$
+must ^Change \(g\)$
+must The browser uses the graphics card\. If the computer stops right after the browser starts, the next start draws in software by itself
+must ^Turn off for me \(G\)$
+must ^Turn off for all \(C\)$

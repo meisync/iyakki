@@ -1,0 +1,17 @@
+# r5 lenovo-105 (KI-12103, KI-12404): on a wide screen the Tales Write idea box heading sits in the right pane, not over the left panel's first label
+name: r5-tales-write-idea-heading
+devices: real
+restore: none (read-only)
+doc: opens Tales, Write; the left panel keeps Who is it for, Kind of story, Length, Tone; the right pane has its own Your idea heading (screenshot read by eye in the run log; OCR finds both headings)
+skip-unless-button group Ask & Create
+click group Ask & Create
+pause 1
+skip-unless-button TALES
+click TALES
+wait app="Tales"
+pause 2
+shot write
+expect-not-blank
+expect-text Who is it for
+expect-text Your idea
+expect-text Describe the story

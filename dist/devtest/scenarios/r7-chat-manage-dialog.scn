@@ -1,0 +1,31 @@
+# round 7 (2026-12-14, lane lenovo-105): Chat, model chooser, Manage models: the dialog has Agents and Models tabs; Agents shows each agent's state and only the buttons its state allows (F-SDK-7490o). Install, Sign in, Remove and Add are never pressed
+name: r7-chat-manage-dialog
+devices: real qemu
+restore: none (dialog closed with Close; nothing pressed inside it)
+doc: opens CHAT, the model chooser, Manage models; checks the tabs, that an agent row offers a state button, switches to Models and back, closes
+skip-unless-button group Ask & Create
+click group Ask & Create
+wait app=Home text=CHAT
+click CHAT
+wait app=Chat
+skip-unless-button Model: none
+click Model: none
+pause 2
+expect-button Manage models
+click Manage models
+pause 2
+shot agents
+expect-not-blank
+expect-button Agents
+expect-button Models
+expect-button Back to the models
+click Models
+pause 1
+shot models
+expect-button Back to the models
+click Agents
+pause 1
+click Close
+pause 1
+shot closed
+expect-button Model: none

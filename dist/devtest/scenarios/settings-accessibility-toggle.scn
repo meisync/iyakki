@@ -1,0 +1,18 @@
+# a text scenario: Settings, Accessibility, one switch (Big focus ring) is pressed and put back
+name: settings-accessibility-toggle
+devices: real qemu
+restore: the Big focus ring switch is pressed again at the end (finally)
+doc: Accessibility page: presses Big focus ring and checks the page still draws, then the restore presses it again
+key s
+wait app=Settings
+click More (1)
+skip-unless-button Accessibility
+click-sidebar Accessibility
+wait app=Settings text=Big focus ring
+shot before
+restore-click Big focus ring
+click Big focus ring
+wait app=Settings text=Big focus ring
+shot after
+expect-not-blank
+expect-text Accessibility|focus|Screen reader

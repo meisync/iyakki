@@ -1,0 +1,17 @@
+# round 2 (2026-12-14, lane 1): Tales, Write: idea box, age, kind, length and mood choices, Create story and Clear (nothing is created)
+name: tales-write-form
+devices: real qemu
+restore: none (read-only)
+doc: Tales, Write: idea box, age, kind, length and mood choices, Create story and Clear (nothing is created)
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button TALES
+click TALES
+wait app="Tales"
+shot write
+expect-not-blank
+expect-text Your story idea
+expect-text Kids
+expect-text Bedtime
+expect-text Create story
+expect-text Clear

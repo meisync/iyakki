@@ -1,0 +1,13 @@
+# F-BROW-76 and F-BROW-01 (the empty browser only): the BROWSER tile of the real shell shows its tool bar with the address field and Go, a tab with its close button, new tab and tab overview, the overview's Add to group and New group, and the start page text 'Type in the bar above and press Enter ... searched on Bing' (OCR). No page was loaded.
+timeout: 300
+--- ui
+tile Media | BROWSER
+buttons
+ocr start 0 10 100 60
+click tab overview
+buttons
+--- expect
+must ^BUTTONS: page ; Start page ; field ; clipboard ; Go ; Dev tools F12 ; tab ; close tab ; new tab ; tab overview
+must ^OCR start: .*Type in the bar above
+must ^OCR start: .*searched on Bing
+must ^BUTTONS: .*; tab card ; close tab ; add to group ; new group

@@ -1,0 +1,385 @@
+app: Widgets
+screen: 1920x1080
+clicked: Table
+group: Tables
+focused: (nothing)
+buttons:
+  Search
+  Lists and trees
+  Scrolling and gestures
+  ScrollArea
+  Gestures (tap, press, drag, swipe, pinch)
+  Refresh heartbeat
+  Forms
+  Form rows (switch, check, radio, slider, stepper)
+  Tab strip and segmented control
+  Dialogs
+  Dialog (notice, confirm, danger)
+  Dialogs of three regions (footers, sizes, skins)
+  Modal form (text, secret, path, number, choice)
+  Context menu
+  Choosers
+  Picker (drop-down with search)
+  Path field (browse the person's folders)
+  Text
+  Multi-line text field
+  Rich text (links, selection)
+  Feedback
+  Toasts
+  Status line
+  Tooltip and hover
+  Cards: badges, chips, progress, stats, legend, empty state
+  Icons
+  Tables
+  Table
+  Files
+  Files view (the sample home)
+  Embedded views
+  Chat view (a scripted assistant)
+  Browser view (sample pages)
+  Terminal view (a scripted shell)
+  Editor view (a sample file)
+  Audio view (a sample player)
+  Camera view (sample cameras)
+  Input diagnostics
+  Results
+  Report issue
+  Options
+  Try it
+  Steps
+  Log
+  Sort by Name
+  Sort by Kind
+  Sort by Size
+  Sort by Changed
+  Backup.tar
+  Delete Backup.tar
+  Open Backup.tar
+  Holiday.jpg
+  Delete Holiday.jpg
+  Open Holiday.jpg
+  Budget.csv
+  Delete Budget.csv
+  Open Budget.csv
+  Notes.md
+  Delete Notes.md
+  Open Notes.md
+  Song.mp3
+  Delete Song.mp3
+  Open Song.mp3
+  Report.pdf
+  Delete Report.pdf
+  Open Report.pdf
+  Letter.txt
+  Delete Letter.txt
+  Open Letter.txt
+  Movie.webm
+  Delete Movie.webm
+  Open Movie.webm
+  Archive.zip
+  Delete Archive.zip
+  Open Archive.zip
+  Slides.odp
+  Delete Slides.odp
+  Open Slides.odp
+  Backup.tar (2)
+  Delete Backup.tar (2)
+  Open Backup.tar (2)
+  Holiday.jpg (2)
+  Delete Holiday.jpg (2)
+  Open Holiday.jpg (2)
+  Budget.csv (2)
+  Delete Budget.csv (2)
+  Open Budget.csv (2)
+  Notes.md (2)
+  Delete Notes.md (2)
+  Open Notes.md (2)
+  Song.mp3 (2)
+  Delete Song.mp3 (2)
+  Open Song.mp3 (2)
+  Report.pdf (2)
+  Delete Report.pdf (2)
+  Open Report.pdf (2)
+  Letter.txt (2)
+  Delete Letter.txt (2)
+  Open Letter.txt (2)
+  Movie.webm (2)
+  Delete Movie.webm (2)
+  Open Movie.webm (2)
+  Archive.zip (2)
+  Delete Archive.zip (2)
+  Open Archive.zip (2)
+  Slides.odp (2)
+  Delete Slides.odp (2)
+  Open Slides.odp (2)
+  Backup.tar (3)
+  Delete Backup.tar (3)
+  Open Backup.tar (3)
+  Holiday.jpg (3)
+  Delete Holiday.jpg (3)
+  Open Holiday.jpg (3)
+  Budget.csv (3)
+  Delete Budget.csv (3)
+  Open Budget.csv (3)
+  Notes.md (3)
+  Delete Notes.md (3)
+  Open Notes.md (3)
+  Song.mp3 (3)
+  Delete Song.mp3 (3)
+  Open Song.mp3 (3)
+  Report.pdf (3)
+  Delete Report.pdf (3)
+  Open Report.pdf (3)
+  Letter.txt (3)
+  Delete Letter.txt (3)
+  Open Letter.txt (3)
+  Movie.webm (3)
+  Delete Movie.webm (3)
+  Open Movie.webm (3)
+  Event log strip
+  clock
+  developer mode on
+  clipboard history
+  inbox
+  layout
+  screenshot
+  devices
+  help
+  Back
+  settings
+  volume
+  home
+  view 1 Main
+  view 2 media
+text:
+  51,8  Widgets
+  1602,5  24
+  142,12  Built on the UI SDK
+  1084,14  DEV · TRUSTED COMPUTER <computer>
+  1331,12  21:56
+  1381,13  Thu 3 Dec
+  1735,12  F1  Help
+  1833,12  ← Back
+  39,74  Search
+  348,69  Report iss…
+  467,69  Options
+  333,93  Table
+  57,100  Lists and trees
+  333,113  Many items  ·  text Host, look Host, sample width Full width
+  57,124  Scrolling and gestures
+  574,137  Try it
+  1093,137  Steps
+  1622,137  Log
+  76,149  ScrollArea
+  76,173  Gestures (tap, press, drag, swi…
+  345,173  Name
+  1460,173  Kind
+  1593,173  Size
+  1639,173  Changed
+  76,197  Refresh heartbeat
+  345,200  Backup.tar
+  1460,200  Archive
+  1598,200  100
+  1639,200  2026-11-01
+  1761,200  Open
+  1825,200  Delete
+  57,221  Forms
+  345,228  Holiday.jpg
+  1460,228  Picture
+  1598,228  137
+  1639,228  2026-11-02
+  1761,228  Open
+  1825,228  Delete
+  76,245  Form rows (switch, check, radi…
+  345,255  Budget.csv
+  1460,255  Sheet
+  1598,255  174
+  1639,255  2026-11-03
+  1761,255  Open
+  1825,255  Delete
+  76,269  Tab strip and segmented control
+  345,283  Notes.md
+  1460,283  Text
+  1598,283  211
+  1639,283  2026-11-04
+  1761,283  Open
+  1825,283  Delete
+  57,294  Dialogs
+  345,311  Song.mp3
+  1460,311  Audio
+  1598,311  248
+  1639,311  2026-11-05
+  1761,311  Open
+  1825,311  Delete
+  76,318  Dialog (notice, confirm, danger)
+  345,338  Report.pdf
+  1460,338  Archive
+  1598,338  285
+  1639,338  2026-11-06
+  1761,338  Open
+  1825,338  Delete
+  76,342  Dialogs of three regions (footer…
+  76,366  Modal form (text, secret, path, …
+  345,366  Letter.txt
+  1460,366  Picture
+  1598,366  322
+  1639,366  2026-11-07
+  1761,366  Open
+  1825,366  Delete
+  76,390  Context menu
+  345,394  Movie.webm
+  1460,394  Sheet
+  1598,394  359
+  1639,394  2026-11-08
+  1761,394  Open
+  1825,394  Delete
+  57,415  Choosers
+  345,421  Archive.zip
+  1460,421  Text
+  1598,421  396
+  1639,421  2026-11-09
+  1761,421  Open
+  1825,421  Delete
+  76,439  Picker (drop-down with search)
+  345,449  Slides.odp
+  1460,449  Audio
+  1598,449  433
+  1639,449  2026-11-10
+  1761,449  Open
+  1825,449  Delete
+  76,463  Path field (browse the person's…
+  345,477  Backup.tar (2)
+  1460,477  Archive
+  1598,477  470
+  1639,477  2026-11-11
+  1761,477  Open
+  1825,477  Delete
+  57,487  Text
+  345,504  Holiday.jpg (2)
+  1460,504  Picture
+  1598,504  507
+  1639,504  2026-11-12
+  1761,504  Open
+  1825,504  Delete
+  76,511  Multi-line text field
+  76,536  Rich text (links, selection)
+  345,532  Budget.csv (2)
+  1460,532  Sheet
+  1598,532  544
+  1639,532  2026-11-13
+  1761,532  Open
+  1825,532  Delete
+  57,560  Feedback
+  345,559  Notes.md (2)
+  1460,559  Text
+  1598,559  581
+  1639,559  2026-11-14
+  1761,559  Open
+  1825,559  Delete
+  76,584  Toasts
+  345,587  Song.mp3 (2)
+  1460,587  Audio
+  1598,587  618
+  1639,587  2026-11-15
+  1761,587  Open
+  1825,587  Delete
+  76,608  Status line
+  345,615  Report.pdf (2)
+  1460,615  Archive
+  1598,615  655
+  1639,615  2026-11-16
+  1761,615  Open
+  1825,615  Delete
+  76,632  Tooltip and hover
+  345,642  Letter.txt (2)
+  1460,642  Picture
+  1598,642  692
+  1639,642  2026-11-17
+  1761,642  Open
+  1825,642  Delete
+  76,657  Cards: badges, chips, progress,…
+  345,670  Movie.webm (2)
+  1460,670  Sheet
+  1598,670  729
+  1639,670  2026-11-18
+  1761,670  Open
+  1825,670  Delete
+  76,681  Icons
+  345,698  Archive.zip (2)
+  1460,698  Text
+  1598,698  766
+  1639,698  2026-11-19
+  1761,698  Open
+  1825,698  Delete
+  57,705  Tables
+  345,725  Slides.odp (2)
+  1460,725  Audio
+  1598,725  803
+  1639,725  2026-11-20
+  1761,725  Open
+  1825,725  Delete
+  76,729  Table
+  57,753  Files
+  345,753  Backup.tar (3)
+  1460,753  Archive
+  1598,753  840
+  1639,753  2026-11-21
+  1761,753  Open
+  1825,753  Delete
+  76,777  Files view (the sample home)
+  345,781  Holiday.jpg (3)
+  1460,781  Picture
+  1598,781  877
+  1639,781  2026-11-22
+  1761,781  Open
+  1825,781  Delete
+  57,802  Embedded views
+  345,808  Budget.csv (3)
+  1460,808  Sheet
+  1598,808  914
+  1639,808  2026-11-23
+  1761,808  Open
+  1825,808  Delete
+  76,826  Chat view (a scripted assistant)
+  345,836  Notes.md (3)
+  1460,836  Text
+  1598,836  951
+  1639,836  2026-11-24
+  1761,836  Open
+  1825,836  Delete
+  76,850  Browser view (sample pages)
+  345,864  Song.mp3 (3)
+  1460,864  Audio
+  1598,864  988
+  1639,864  2026-11-25
+  1761,864  Open
+  1825,864  Delete
+  76,874  Terminal view (a scripted shell)
+  345,891  Report.pdf (3)
+  1460,891  Archive
+  1598,891  125
+  1639,891  2026-11-26
+  1761,891  Open
+  1825,891  Delete
+  76,898  Editor view (a sample file)
+  345,919  Letter.txt (3)
+  1460,919  Picture
+  1598,919  162
+  1639,919  2026-11-27
+  1761,919  Open
+  1825,919  Delete
+  76,923  Audio view (a sample player)
+  76,947  Camera view (sample cameras)
+  345,947  Movie.webm (3)
+  1460,947  Sheet
+  1598,947  199
+  1639,947  2026-11-01
+  1761,947  Open
+  1825,947  Delete
+  57,971  Input diagnostics
+  340,989  40 of 40
+  57,995  Results
+  333,1013  Event log: 1705 events given to the bench
+  31,1036  40 of 46 · 1 chosen
+  1779,1044  1 Main
+  1845,1044  2 media

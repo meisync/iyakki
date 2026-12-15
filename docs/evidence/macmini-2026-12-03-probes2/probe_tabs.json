@@ -1,0 +1,10 @@
+{
+  "check": "probe:tabs",
+  "device": "macmini-disk",
+  "observed": [],
+  "reason": "step 0: the button 'Details' was not on the screen",
+  "status": "could-not-run",
+  "steps": [],
+  "time": "2026-12-03T22:04:28",
+  "what": "ran the probe of Tab strip and segmented control in the Widgets app (click 'Details'; expect step 0 appears '^Content of the tab \"Details\"\\\\.$'; step 0 changes '^Content of the tab \"'), `dev state` read before and after each step"
+}

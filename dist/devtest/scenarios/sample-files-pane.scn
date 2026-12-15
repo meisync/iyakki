@@ -1,0 +1,47 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Files pane: the home folder, a folder is entered and Up comes back, New folder asks for a name and Cancel changes nothing
+name: sample-files-pane
+devices: real qemu
+restore: none (nothing is created, renamed or deleted)
+doc: SAMPLE > Files: own folder with audio, download, photo; enter photo/ and Up; New folder asks for a name and Cancel closes it; Up comes back with the row it left chosen, Rename opens a name field that starts from that name and Cancel closes it (the runner guard refuses to press Delete) (F-SDK-100, F-SDK-101)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Files
+pause 1
+shot home
+expect-text Its own folder
+expect-text download
+expect-button Up
+expect-button New folder
+expect-button Rename
+expect-button Delete
+click photo/
+pause 1.5
+shot inside
+expect-button Up
+click Up
+pause 1.5
+shot back
+expect-text download
+expect-text photo
+click Rename
+pause 1
+shot rename-form
+expect-button OK
+expect-button Cancel
+click Cancel
+pause 1
+click New folder
+pause 1
+shot newfolder
+expect-text Name of the new folder
+click Cancel
+pause 1
+shot cancelled
+expect-no-state-text Name of the new folder

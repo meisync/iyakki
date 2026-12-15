@@ -1,0 +1,44 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 13 acb2c2ff regular 2%20documents%20indexed%20%20%20mode%3A%20Ask%20the%20model%20%28agentic%29
+hit 20 8 760 17.550001 0 text Status
+rrect 20 29.550001 107.299995 24 8 1c1f28ff
+text 34.5 34.050003 15 eaedf4ff bold Documents
+hit 20 29.550001 107.299995 24 40 button Documents
+rrect 131.29999 29.550001 98.6 24 8 1c1f28ff
+text 145.79999 34.050003 15 eaedf4ff bold Evidence
+hit 131.29999 29.550001 98.6 24 41 button Evidence
+rrect 233.9 29.550001 124.7 24 8 74d6a0ff
+text 248.4 34.050003 15 000000ff bold Agentic%3A%20on
+hit 233.9 29.550001 124.7 24 42 button Agentic%3A%20on
+rrect 20 61.550003 760 38.9 6 11131aff
+outline 20 61.550003 760 38.9 6 2 74d6a0ff
+clip 21 62.550003 758 36.9
+text 30 71.55 14 eaedf4ff regular where%20is%20the%20key
+rect 153.19998 71.55 2 18.9 74d6a0ff
+endclip
+hit 20 61.550003 760 38.9 20 field Search%20your%20documents
+rrect 20 104.450005 55.1 24 8 74d6a0ff
+text 34.5 108.950005 15 000000ff bold Ask
+hit 20 104.450005 55.1 24 44 button Ask
+rrect 79.1 104.450005 98.6 24 8 1c1f28ff
+text 93.6 108.950005 15 eaedf4ff bold %E2%87%84%20Search
+hit 79.1 104.450005 98.6 24 43 button %E2%87%84%20Search
+clip 20 136.45001 760 323.55
+text 20 136.45001 13 74d6a0ff regular Agentic%20%C2%B7%202%20of%2012%20searches
+hit 20 136.45001 760 17.550001 0 text Run%20summary
+text 20 158.00002 13 f0c068ff regular %E2%9A%A0%20backend%20slow
+rrect 20 175.55002 760 34.9 8 1f222bff
+outline 20 175.55002 760 34.9 8 2 74d6a0ff
+text 28 183.55002 14 eaedf4ff regular The%20key%20is%20in%20the%20vault%20%5B1%5D.
+hit 20 175.55002 760 34.899998 0 text Answer
+rrect 20 214.45001 124.7 24 8 1c1f28ff
+text 34.5 218.95001 15 eaedf4ff bold Copy%20answer
+hit 20 214.45001 124.7 24 45 button Copy%20answer
+rrect 20 242.45001 760 52.450005 6 1f222bff
+rect 20 246.45001 4.5 44.450005 74d6a0ff
+text 28 250.45001 14 74d6a0ff bold %5B1%5D%20ops.md
+text 629 253.40001 13 74d6a0ff regular local%20%C2%B7%20shared%3Aops%230
+text 28 269.35 13 eaedf4ff regular the%20key%20is%20in%20the%20vault
+hit 20 242.45001 760 52.450012 100 item Passage%201%20from%20ops.md
+endclip

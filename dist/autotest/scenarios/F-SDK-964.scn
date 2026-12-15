@@ -1,0 +1,29 @@
+# lane r2 hp-t7 2026-12-14: LEARN on a real machine: Plans and Quizzes pages, the empty-state sentences, the F1 help card; nothing is created
+row: F-SDK-964, F-SDK-2486
+targets: real
+feature-sha: dcf373d20b58c188
+doc: LEARN: the Plans and Quizzes pages open on the real core and say what to ask the assistant when empty, F1 shows the help card and Esc closes it
+clause: 1 the Learn app opens on the real core, lists the study plans and the quizzes (or says there are none), and shows its help
+not-covered: a plan, a quiz run and the lesson page (they need a chat model to make a plan first), Save as PDF
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button LEARN
+click LEARN
+wait app=Learn
+expect-button Plans
+expect-button Quizzes
+shot plans
+expect-not-blank
+click Quizzes
+wait text="quiz"
+shot quizzes
+click Plans
+wait text="plan"
+key F1
+wait text="Help"
+shot help
+key Escape
+wait app=Learn

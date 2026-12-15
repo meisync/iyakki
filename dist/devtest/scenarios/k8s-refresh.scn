@@ -1,0 +1,16 @@
+# round 2 (2026-12-14, lane 1): K8S: Refresh redraws the pods table and the count line stays
+name: k8s-refresh
+devices: real qemu
+restore: none (read-only)
+doc: K8S: Refresh redraws the pods table and the count line stays
+skip-unless-button group Build
+click group Build
+skip-unless-button K8S
+click K8S
+wait app="K8S"
+shot before
+click Refresh
+shot after
+expect-not-blank
+expect-text pods
+expect-text Restarts

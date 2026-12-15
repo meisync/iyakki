@@ -1,0 +1,24 @@
+# round 3 (2026-12-14, lane lenovo-105): Model host, Scan my network finds a server, choosing it fills the address, Test lists its models with tokens per second (F-MODELHOST-02, F-MODELHOST-03); nothing is added
+name: modelhost-scan-and-test
+devices: real
+restore: none (read-only: the host is never added)
+doc: Settings, Model host: Scan my network lists the servers of this /24; the first is chosen (address filled in) and Test reads its models and a tiny chat answer with tokens per second. Skipped when the scan finds no server
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Model host
+skip-unless-button Model host
+click Model host
+click Scan my network
+wait text="Found on your network"
+shot scan
+expect-text Found on your network
+click :11434
+wait text="Address filled in"
+shot filled
+click Test
+wait text="Last answer"
+shot tested
+expect-text Reachable
+expect-text tokens/s

@@ -1,0 +1,14 @@
+# a text scenario: Settings, the Accessibility page, read only (works on the old UI: no page name is waited for)
+name: settings-accessibility-text
+devices: real qemu
+restore: none (read-only)
+doc: opens the Accessibility page of Settings (read only) and checks its switches and the screen reader text are drawn
+key s
+wait app=Settings
+click More (1)
+skip-unless-button Accessibility
+click-sidebar Accessibility
+wait app=Settings text=Screen reader
+shot accessibility
+expect-not-blank
+expect-text Accessibility|focus|Screen reader

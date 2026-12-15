@@ -1,0 +1,21 @@
+# r4 sdk-mbp-14-1: RADIO draws the languages as a tree; keys fold and unfold a branch; nothing is played (F-SDK-8701)
+name: r4-radio-tree-keys
+devices: real qemu
+restore: none (a branch is folded again; nothing is played)
+doc: opens RADIO, shot of the tree, Down moves the cursor, Right opens a language (the list changes), Left folds it again
+row: F-SDK-8701
+click group Media
+click RADIO
+wait app=Radio text=LANGUAGES
+shot tree
+expect-not-blank
+expect-text LANGUAGES
+key Down
+key Right
+pause 1
+shot opened
+expect-changed
+key Left
+pause 1
+shot folded
+expect-changed

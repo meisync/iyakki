@@ -1,0 +1,28 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-3701
+targets: real
+feature-sha: 6a6acee16801c81c
+doc: Settings, Platform services and Cluster registry read the real core and show their buttons (nothing is pressed)
+clause: 1 Platform services lists Gitea and Private store with Read again and Connect an existing service, and Cluster registry lists this machine with Add remote cluster and Add local cluster
+not-covered: Connect an existing service, deploy and Add a cluster are never pressed
+not-covered: the state words (not installed, running) depend on the machine; only their presence as a status line is read
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Platform services
+click-sidebar Platform services
+wait app=Settings page="Platform services"
+shot platform
+expect-not-blank
+expect-text Gitea
+expect-text Private store
+expect-button Read again
+expect-button Connect an existing service
+skip-unless-button Cluster registry
+click-sidebar Cluster registry
+wait app=Settings text=Add remote cluster
+shot clusters
+expect-text this machine
+expect-button Add remote cluster
+expect-button Add local cluster
+expect-button Read again

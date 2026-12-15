@@ -1,0 +1,24 @@
+# the EDIT app (R2 lane 4): file tree, Assistant pane, text size buttons A- and A+ (the size is put back); no file is opened or saved.
+name: edit-app-panes
+devices: real qemu
+restore: the text size is put back with A- (finally)
+doc: opens EDIT, checks the Files tree, the Assistant pane, and the A+ text size (put back by A-)
+skip-unless-button group Build
+click group Build
+skip-unless-button EDIT
+wait app=Home text=EDIT
+click EDIT
+wait app=EDIT
+shot edit
+expect-not-blank
+expect-state-text Assistant
+expect-state-text New folder
+expect-state-text New folder
+click Assistant
+shot assistant
+expect-not-blank
+click Files
+restore-click A-
+click A+
+shot bigger
+expect-state-text New folder

@@ -1,0 +1,16 @@
+# lane r2 macmini-disk (2026-12-14): DASH opens from the Data group and shows its toolbar (read only)
+name: dash-open
+devices: real qemu
+restore: none (read-only)
+doc: opens DASH from Data and checks the toolbar (data sources, refresh, new dashboard, templates, import)
+click group Data
+wait text=DASH
+skip-unless-button DASH
+click DASH
+wait app=DASH
+shot dash
+expect-not-blank
+expect-text Refresh
+expect-text New dashboard
+expect-text Templates
+expect-text Import

@@ -1,0 +1,33 @@
+# lane r2 hp-t7 2026-12-14: Settings, Account area on a real machine: Vault, Vault state, Encrypted home, Secret providers and Account are read; nothing is pressed
+row: F-SDK-3704, F-SDK-2900
+targets: real
+feature-sha: 2ed427e3a01e9a05
+doc: Settings Account area: the Vault page lists the system vault with its state and a New secret button, Vault state says whether each vault is unlocked, Encrypted home explains the choice, Secret providers and Account are drawn
+clause: 1 the Vault and Account pages of the SDK Settings read the real core and show their states and buttons (read only)
+not-covered: the list of passwords waiting for a locked vault (the vault was unlocked, nothing waits), New secret, Make my home encrypted, Change password, assistant tools of the panels
+click-if-button Not now
+click-if-button home
+wait app=Home
+key s
+wait app=Settings
+skip-unless-button Vault state
+click Vault
+wait app=Settings text="System vault"
+expect-button New secret (System vault)
+shot vault
+expect-not-blank
+click Vault state
+wait app=Settings text="Key holders"
+shot vault-state
+click Encrypted home
+wait app=Settings text="Encrypted home"
+expect-no-text recovery key [A-Z0-9]{8}
+shot encrypted-home
+click Secret providers
+wait app=Settings text="Add provider|No provider yet"
+shot providers
+click Account
+wait app=Settings text="Signed in"
+expect-no-text password.*:
+shot account
+expect-not-blank

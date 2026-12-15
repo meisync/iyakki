@@ -1,0 +1,25 @@
+# lane r2 macmini-disk (2026-12-14): FLOWS design screen and the template picker (read only: the picker is closed with Escape, no flow is made)
+name: flows-templates
+devices: real qemu
+restore: none (read-only; the picker is closed with Escape)
+doc: opens FLOWS from Build, checks the toolbar, opens From template, checks the sample flow is offered and closes the picker
+click group Build
+wait text=FLOWS
+skip-unless-button FLOWS
+click FLOWS
+wait app=FLOWS
+shot design
+expect-not-blank
+expect-text DESIGN
+expect-text From template
+click From template
+wait text="Start from a template"
+shot templates
+expect-not-blank
+expect-text Start from a template
+expect-text Health check
+expect-text sleeping
+key Escape
+wait app=FLOWS
+shot closed
+expect-not-blank

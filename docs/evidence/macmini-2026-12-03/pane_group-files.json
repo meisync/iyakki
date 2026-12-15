@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-files",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Files view (the sample home)",
+    "frame not blank (1602 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:44:20",
+  "what": "clicked the group 'Files' in the Widgets app until its list showed 'Files view (the sample home)', read `dev state` and a screenshot"
+}

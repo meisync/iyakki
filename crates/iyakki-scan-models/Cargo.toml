@@ -1,0 +1,10 @@
+[package]
+name = "iyakki-scan-models"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The rules that add a found model server (Ollama, Lemonade, an OpenAI-compatible server) to Settings, Models from a NET SCAN result, behind a ModelsPort, shared by the shell (iyakki-apps) and the browser tile host (iyakki-agent), which may not use each other."
+
+[dependencies]
+iyakki-shared = { workspace = true }
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }

@@ -1,0 +1,43 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 66.8 31.499998 8 1c1f28ff
+text 44 16.25 15 eaedf4ff bold Runs
+hit 28 8 66.8 31.499998 1 button Runs
+rrect 102.8 8 171.2 31.499998 8 ffc45eff
+text 118.8 16.25 15 000000ff bold Jobs%20%281%20running%29
+hit 102.8 8 171.2 31.499998 2 button Jobs%20%281%20running%29
+rrect 28 47.5 489.6 48.45 8 2e3446ff
+hit 28 47.5 489.6 48.45 408 item Build%20the%20docs
+outline 28 47.5 489.6 48.45 8 1 ffc45ea0
+rrect 67.5 70.725 2 2 1 ffc45eff
+rrect 65.74264 74.967636 2 2 1 ffc45ee3
+rrect 61.5 76.725 2 2 1 ffc45ec7
+rrect 57.25736 74.967636 2 2 1 ffc45eab
+rrect 55.5 70.725 2 2 1 ffc45e8f
+rrect 57.25736 66.48236 2 2 1 ffc45e73
+rrect 61.5 64.725 2 2 1 ffc45e57
+rrect 65.742645 66.48236 2 2 1 ffc45e3b
+rrect 441.8 59.725 63.8 24 8 1c1f28ff
+text 456.3 64.225 15 eaedf4ff bold Stop
+hit 441.8 59.725 63.8 24 473 button Stop
+rrect 380.69998 59.725 55.1 24 8 1c1f28ff
+text 395.19998 64.225 15 eaedf4ff bold Log
+hit 380.69998 59.725 55.1 24 472 button Log
+text 324.65 65.225 13 9ea5b7ff regular running
+text 85 53.5 14 eaedf4ff bold Build%20the%20docs
+rrect 28 101.95 489.6 48.45 8 1f222bff
+hit 28 101.95 489.6 48.45 409 item Download%20the%20model
+rrect 415.69998 114.174995 89.899994 24 8 1c1f28ff
+text 430.19998 118.674995 15 eaedf4ff bold Dismiss
+hit 415.69998 114.174995 89.899994 24 476 button Dismiss
+rrect 354.59998 114.174995 55.1 24 8 1c1f28ff
+text 369.09998 118.674995 15 eaedf4ff bold Log
+hit 354.59998 114.174995 55.1 24 475 button Log
+text 284.24997 119.674995 13 9ea5b7ff regular succeeded
+text 85 107.95 14 eaedf4ff bold Download%20the%20model
+rrect 525.6 47.5 726.4 644.5 10 0c0e13ff
+text 533.6 55.5 14 eaedf4ff bold Build%20the%20docs
+text 533.6 75.1 12 46e1ffff bold running%20%C2%B7%201m%2000s
+rrect 533.6 95.899994 710.4 12 6 15171fff
+rrect 533.6 95.899994 284.16 12 6 46e1ffff
+text 533.6 111.899994 12 9ea5b7ff mono page%2012%20of%2030

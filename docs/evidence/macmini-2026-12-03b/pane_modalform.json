@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:modalform",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Modal form (text, secret, path, number, choice)",
+    "frame not blank (953 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:46:07",
+  "what": "clicked 'Modal form (text, secret, path, number, choice)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

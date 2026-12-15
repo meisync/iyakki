@@ -1,0 +1,38 @@
+# Settings (SDK, found by search): Network, Link, Share internet, Firewall, VPN, Domains and SSH tunnels open and say what is there; nothing is changed (no switch, no Add, no row menu)
+name: settings-network-pages-read
+devices: real qemu
+restore: none (read-only; the search box is cleared again)
+row: F-SDK-2468, F-SDK-480, F-SDK-481, F-SDK-482, F-SDK-487
+doc: Settings, search network: the Network page shows the connection in use with its state, Link shows address, gateway and speed, Share internet says whether sharing is on, Firewall has its tabs, VPN, Domains and SSH tunnels show their empty lists and Add buttons
+key s
+wait app=Settings
+text network
+shot search
+expect-state-text Network and sharing
+click Network
+shot network
+expect-not-blank
+expect-state-text The connection in use
+expect-state-text Ethernet eth0|Wi-Fi
+click Link
+shot link
+expect-state-text Address
+expect-state-text Gateway
+expect-state-text Speed
+click Share internet
+shot share
+expect-state-text Share the internet
+click Firewall
+shot firewall
+expect-state-text Rules
+expect-state-text Presets
+click VPN
+shot vpn
+expect-state-text VPN settings
+click Domains
+shot domains
+expect-state-text Domain listener
+click SSH tunnels
+shot tunnels
+expect-state-text Add
+click Clear

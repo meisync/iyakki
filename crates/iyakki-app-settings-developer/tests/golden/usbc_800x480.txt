@@ -1,0 +1,68 @@
+iyakki-display-list 1 800 480
+clip 20 0 760 480
+text 20 22.9 14 acb2c2ff regular Join%20two%20IYAKKI%20computers%20with%20one%20Thunderbolt%203%2C%20Thunderbolt%204%20or%20USB4%20cable%3A%20no%20Wi-Fi%20and%20no
+text 20 41.8 14 acb2c2ff regular Ethernet.%20A%20plain%20USB-C%20cable%20between%20two%20PCs%20cannot%20work.
+hit 20 22.9 760 37.799995 0 text Join%20two%20IYAKKI%20computers%20with%20one%20Thunderbolt%203%2C%20Thunderbolt%204%20or%20USB4%20cable%3A%20no%20Wi-Fi%20and%20no%20Ethernet.%20A%20plain%20USB-C%20cable%20between%20two%20PCs%20cannot%20work.
+text 20 64.7 17 eaedf4ff bold The%20cable
+hit 20 64.7 760 22.95 0 text The%20cable
+rrect 20 91.649994 760 49.800003 8 1f222bff
+text 28 97.649994 15 eaedf4ff bold Check%20again
+text 28 117.899994 13 acb2c2ff regular Last%20result%3A%20Cable%20found%2C%20waiting%20for%20the%20other%20computer
+text 756.25 109.049995 15 acb2c2ff bold %E2%80%BA
+hit 20 91.649994 760 49.800003 3000 button Check%20again
+rrect 20 165.45 760 68 8 1f222bff
+text 28 175.325 15 eaedf4ff bold Cable
+hit 28 173.45 744 24 0 button Cable
+text 28 201.45 13 74d6a0ff regular Ready.%20A%20Thunderbolt%20link%20is%20up
+hit 28 201.45 744 24 0 button Ready.%20A%20Thunderbolt%20link%20is%20up
+rrect 20 239.45 760 104.000015 8 1f222bff
+text 28 249.325 15 eaedf4ff bold Authorize
+hit 28 247.45 744 24 0 button Authorize
+text 28 275.45 13 ff8080ff regular Needs%20attention.%20A%20device%20waits%20for%20your%20approval
+hit 28 275.45 744 24 0 button Needs%20attention.%20A%20device%20waits%20for%20your%20approval
+rrect 28 299.45 110.299995 30 6 2e3446ff
+outline 28 299.45 110.299995 30 6 2 7ca4f6ff
+text 44 306.95 15 eaedf4ff bold Authorize
+hit 28 299.45 110.299995 30 3001 button Authorize%20%28Authorize%29
+rrect 20 349.45 760 104 8 1f222bff
+text 28 359.325 15 eaedf4ff bold Pair
+hit 28 357.45 744 24 0 button Pair
+text 28 385.45 13 acb2c2ff regular Waiting.%20Type%20the%20code%20of%20the%20other%20computer
+hit 28 385.45 744 24 0 button Waiting.%20Type%20the%20code%20of%20the%20other%20computer
+rrect 28 409.45 66.8 30 6 2e3446ff
+outline 28 409.45 66.8 30 6 2 7ca4f6ff
+text 44 416.95 15 eaedf4ff bold Pair
+hit 28 409.45 66.8 30 3002 button Pair%20%28Pair%29
+text 20 459.45 17 eaedf4ff bold Settings
+hit 20 459.45 760 22.95 0 text Settings
+rrect 20 486.40002 760 266.40002 8 1f222bff
+text 28 492.40002 15 eaedf4ff bold Link
+text 28 512.65 15 eaedf4ff regular thunderbolt0%20.%20169.254.1.2%20.%2010%20Gbit%2Fs%20.%20other%20computer%3A%20not%20found%20yet
+text 772 505.15002 15 eaedf4ff regular ~
+hit 20 486.40002 760 52.5 0 text Link%3A%20thunderbolt0%20.%20169.254.1.2%20.%2010%20Gbit%2Fs%20.%20other%20computer%3A%20not%20found%20yet
+rect 28 538.9 744 1 3a3f4eff
+text 28 544.9 15 eaedf4ff bold Fixed%20private%20addresses
+text 28 565.15 13 acb2c2ff regular Give%20each%20computer%20a%20fixed%20address%20on%20the%20cable.
+rrect 731.2 556.36005 40.800003 14.88 7.44 3a3f4eff
+rrect 733.2 558.36005 10.88 10.88 5.44 1f222bff
+hit 20 538.9 760 49.800003 3003 switch Fixed%20private%20addresses
+rect 28 588.7 744 1 3a3f4eff
+text 28 594.7 15 eaedf4ff bold Allow%20more%20than%20developer%20mode%20and%20ping%20on%20the%20cable
+text 28 614.95 13 acb2c2ff regular Off%20is%20safer%3A%20only%20developer%20mode%20and%20ping%20cross%20the%20cable.
+rrect 731.2 606.16003 40.800003 14.88 7.44 3a3f4eff
+rrect 733.2 608.16003 10.88 10.88 5.44 1f222bff
+hit 20 588.7 760 49.800003 3004 switch Allow%20more%20than%20developer%20mode%20and%20ping%20on%20the%20cable
+rect 28 638.5 744 1 3a3f4eff
+text 28 644.5 15 eaedf4ff bold Speed
+text 28 664.75 13 acb2c2ff regular Last%20speed%201.20%20Gbit%2Fs
+text 772 655.9 15 acb2c2ff regular ~
+hit 20 638.5 760 49.800003 0 text Speed
+rect 28 688.3 744 1 3a3f4eff
+text 28 694.3 15 eaedf4ff bold Copy%20diagnostics
+text 756.25 696.925 15 acb2c2ff bold %E2%80%BA
+hit 20 688.3 760 32.25 3005 button Copy%20diagnostics
+rect 28 720.55 744 1 3a3f4eff
+text 28 726.55 15 eaedf4ff bold Back
+text 756.25 729.175 15 acb2c2ff bold %E2%80%BA
+hit 20 720.55 760 32.25 3006 button Back
+endclip

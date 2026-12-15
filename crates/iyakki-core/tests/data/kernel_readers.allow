@@ -1,0 +1,29 @@
+# One reader per kernel fact. Pairs (kernel path <TAB> source file) that exist today; the list may only shrink (see kernel_single_reader.rs).
+# alpha.7 reasons (owner modules, not parsers): iyakki-ui-bin lib.rs only names the default screen device passed to the shell as --fb (it reads nothing);
+# iyakki-linuxinit linuxapps_devices.rs is the one owner that picks sound and render device nodes to bind into a Linux-app sandbox (names only, no parsing).
+# usbwrite exception (F-SDK-9935): the lean writer is a standalone person-run tool that also builds for macOS and Windows with only two dependencies (sha2, ruzstd); it cannot depend on iyakki-storage or the core. It reads these four to refuse a disk that is mounted, in use as swap or the system disk, and it takes them through its own Env so tests use a temp folder.
+/dev/fb0	crates/iyakki-stage1/src/main.rs
+/dev/input	crates/iyakki-apps/src/input.rs
+/dev/tty	crates/iyakki-stage1/src/main.rs
+/proc/cmdline	crates/iyakki-stage1/src/main.rs
+/proc/mounts	crates/iyakki-storage/src/lib.rs
+/proc/net	crates/iyakki-fw/src/service.rs
+/proc/net	crates/iyakki-netscan/src/net.rs
+/proc/swaps	crates/iyakki-storage/src/lib.rs
+/proc/sys	crates/iyakki-devctl/src/lib.rs
+/proc/sys	crates/iyakki-fw/src/service.rs
+/proc/sys	crates/iyakki-linuxinit/src/lib.rs
+/proc/sys	crates/iyakki-stage1/src/main.rs
+/proc/sys	crates/iyakki-storage/src/crashlog.rs
+/proc/uptime	crates/iyakki-stage1/src/main.rs
+/sys/block	crates/iyakki-storage/src/lib.rs
+/sys/class/block	crates/iyakki-stage1/src/main.rs
+/sys/firmware	crates/iyakki-usb/src/gpt_install.rs
+/sys/firmware	crates/iyakki-usb/src/plan_cli.rs
+/dev/fb0	crates/iyakki-ui-bin/src/lib.rs
+/dev/dri	crates/iyakki-linuxinit/src/linuxapps_devices.rs
+/dev/snd	crates/iyakki-linuxinit/src/linuxapps_devices.rs
+/proc/mounts	crates/iyakki-usbwrite/src/lib.rs
+/proc/swaps	crates/iyakki-usbwrite/src/lib.rs
+/proc/sys	crates/iyakki-usbwrite/src/lib.rs
+/sys/block	crates/iyakki-usbwrite/src/lib.rs

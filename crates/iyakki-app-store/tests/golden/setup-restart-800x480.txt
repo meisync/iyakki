@@ -1,0 +1,135 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Store
+hit 20 8 760 22.95 0 text Store
+rrect 20 38.95 760 27 8 1f222bff
+text 61.2 44.95 15 acb2c2ff bold Discover
+hit 20 38.95 152 27 160 tab Discover
+text 208.85 44.95 15 acb2c2ff bold Installed
+hit 172 38.95 152 27 161 tab Installed
+text 356.5 44.95 15 acb2c2ff bold Publishers
+hit 324 38.95 152 27 162 tab Publishers
+text 517.2 44.95 15 acb2c2ff bold Settings
+hit 476 38.95 152 27 163 tab Settings
+rrect 628 38.95 152 27 8 7ca4f6ff
+text 682.25 44.95 15 000000ff bold Setup
+hit 628 38.95 152 27 164 tab Setup
+rrect 20 73.95 760 27 8 1f222bff
+rrect 20 73.95 253.33333 27 8 7ca4f6ff
+text 111.86667 79.95 15 000000ff bold Software
+hit 20 73.95 253.33333 27 200 tab Software
+text 365.19998 79.95 15 acb2c2ff bold Hardware
+hit 273.3333 73.95 253.33333 27 201 tab Hardware
+text 618.5333 79.95 15 acb2c2ff bold Services
+hit 526.6666 73.95 253.33333 27 202 tab Services
+rrect 20 108.95 760 38.9 6 11131aff
+outline 20 108.95 760 38.9 6 1 3a3f4eff
+clip 21 109.95 758 36.9
+text 30 118.95 14 9ea5b7ff regular Search%3A%20a%20name%2C%20a%20use%20or%20a%20section
+endclip
+hit 20 108.95 760 38.9 2140 field Search%20the%20cards
+clip 20 155.85 760 304.15
+text 20 155.85 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+text 20 179.40001 14 f0c068ff bold A%20firmware%20install%20is%20finished%20and%20wants%20a%20restart.
+rrect 20 204.3 176.9 24 8 7ca4f6ff
+text 34.5 208.8 15 000000ff bold Restart%20to%20finish
+hit 20 204.3 176.9 23.999996 2123 button Restart%20to%20finish
+rrect 20 236.3 263.9 24 8 1c1f28ff
+text 34.5 240.8 15 eaedf4ff bold Install%20all%20recommended%20%281%29
+hit 20 236.3 263.9 24 2120 button Install%20all%20recommended%20%281%29
+text 20 268.3 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for%20models
+text 20 291.85 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has%20no%20graphics%20card%20for%20it.%20An%20administrator%20can%20switch%20on%20Show
+text 20 309.40002 13 f0c068ff regular all%20AI%20tools.
+rrect 20 332.95 176.9 24 8 1c1f28ff
+text 34.5 337.45 15 eaedf4ff bold Show%20all%20AI%20tools
+hit 20 332.95 176.9 24 2134 button Show%20all%20AI%20tools
+rrect 20 364.95 107.299995 24 8 1c1f28ff
+text 34.5 369.45 15 eaedf4ff bold Show%3A%20All
+hit 20 364.95 107.299995 24 2131 button Show%3A%20All
+rrect 131.29999 364.95 133.4 24 8 1c1f28ff
+text 145.79999 369.45 15 eaedf4ff bold Section%3A%20All
+hit 131.29999 364.95 133.4 24 2132 button Section%3A%20All
+text 20 406.95 12 7ca4f6ff bold RUNTIMES
+rrect 20 425.15002 333.5 24 8 1c1f28ff
+text 34.5 429.65002 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Runtimes
+hit 20 425.15002 333.5 24 2100 button Install%20what%20is%20missing%20in%20Runtimes
+rrect 20 463.15002 184 139.1 8 1f222bff
+rrect 28 471.15002 36 36 6 2e3446ff
+path - 74d6a0ff 1.674 M38.8576:481.338;L53.1424:481.338;Q55.374397:481.338:55.374397:483.57;L55.374397:494.73;Q55.374397:496.962:53.1424:496.962;L38.8576:496.962;Q36.625603:496.962:36.625603:494.73;L36.625603:483.57;Q36.625603:481.338:38.8576:481.338;Z
+path - 74d6a0ff 1.674 M40.42:486.47162;L43.768:489.15002;L40.42:491.82843
+path - 74d6a0ff 1.674 M46:492.49802;L50.464:492.49802
+text 70 479.7 14 eaedf4ff bold Python
+text 28 513.15 13 9ea5b7ff regular The%20language%20of%20most%20d%E2%80%A6
+rrect 28 536.7 83.86 21 10.5 74d6a0ff
+text 36 540.7 13 000000ff bold Installed
+rrect 28 570.25 168 24 8 1c1f28ff
+text 72.850006 574.75 15 eaedf4ff bold Reinstall
+text 20 618.25 12 7ca4f6ff bold CLUSTER
+rrect 20 636.4501 324.8 24 8 1c1f28ff
+text 34.5 640.9501 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Cluster
+rrect 20 674.4501 184 139.1 8 1f222bff
+rrect 28 682.4501 36 36 6 2e3446ff
+path - acb2c2ff 1.674 M53.3656:700.4501;C53.3656:704.51807:50.06802:707.8157:46:707.8157;C41.93198:707.8157:38.6344:704.51807:38.6344:700.4501;C38.6344:696.3821:41.93198:693.0845:46:693.0845;C50.06802:693.0845:53.3656:696.3821:53.3656:700.4501;Z
+path - acb2c2ff 1.674 M47.7856:700.4501;C47.7856:701.4363:46.986187:702.2357:46:702.2357;C45.013813:702.2357:44.2144:701.4363:44.2144:700.4501;C44.2144:699.46387:45.013813:698.6644:46:698.6644;C46.986187:698.6644:47.7856:699.46387:47.7856:700.4501;Z
+path - acb2c2ff 1.674 M46:698.6644;L46:690.8524
+path - acb2c2ff 1.674 M47.396038:699.3368;L53.503708:694.46606
+path - acb2c2ff 1.674 M47.74083:700.8474;L55.356968:702.5857
+path - acb2c2ff 1.674 M46.774742:702.05884;L50.16424:709.09717
+path - acb2c2ff 1.674 M45.225258:702.05884;L41.835754:709.09717
+path - acb2c2ff 1.674 M44.25917:700.8474;L36.643032:702.5857
+path - acb2c2ff 1.674 M44.603962:699.3368;L38.496292:694.46606
+text 70 691 14 eaedf4ff bold k3s
+text 28 724.4501 13 9ea5b7ff regular The%20managed%20developmen%E2%80%A6
+rrect 28 748 114.02 21 10.5 2e3446ff
+text 36 752 13 eaedf4ff bold Not%20installed
+rrect 28 781.55005 168 24 8 7ca4f6ff
+text 81.55 786.05005 15 000000ff bold Install
+text 20 829.55005 12 7ca4f6ff bold LOCAL%20MODELS
+rrect 20 847.7501 368.3 24 8 1c1f28ff
+text 34.5 852.2501 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Local%20models
+rrect 20 885.7501 184 139.1 8 1f222bff
+rrect 28 893.7501 36 36 6 2e3446ff
+path - acb2c2ff 1.674 M46:902.82214;L48.232002:909.51807;L54.928:911.7501;L48.232002:913.9822;L46:920.6781;L43.768:913.9822;L37.072:911.7501;L43.768:909.51807;Z
+text 70 902.30005 14 eaedf4ff bold Ollama
+text 28 935.7501 13 9ea5b7ff regular Runs%20local%20language%20mo%E2%80%A6
+rrect 28 959.30005 166.8 21 10.5 2e3446ff
+text 36 963.30005 13 eaedf4ff bold Not%20installed%20%C2%B7%20Rec%E2%80%A6
+rrect 28 992.8501 168 24 8 7ca4f6ff
+text 81.55 997.3501 15 000000ff bold Install
+text 20 1040.8501 12 7ca4f6ff bold FIRMWARE
+rrect 20 1059.0502 333.5 24 8 1c1f28ff
+text 34.5 1063.5502 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Firmware
+rrect 20 1097.0502 184 139.1 8 1f222bff
+rrect 28 1105.0502 36 36 6 2e3446ff
+path - 74d6a0ff 1.674 M41.536:1117.4702;L50.464:1117.4702;Q51.58:1117.4702:51.58:1118.5862;L51.58:1127.5142;Q51.58:1128.6301:50.464:1128.6301;L41.536:1128.6301;Q40.42:1128.6301:40.42:1127.5142;L40.42:1118.5862;Q40.42:1117.4702:41.536:1117.4702;Z
+path - 74d6a0ff 1.674 M43.768:1114.1222;L43.768:1117.4702
+path - 74d6a0ff 1.674 M43.768:1128.6301;L43.768:1131.9781
+path - 74d6a0ff 1.674 M37.072:1120.8181;L40.42:1120.8181
+path - 74d6a0ff 1.674 M51.58:1120.8181;L54.928:1120.8181
+path - 74d6a0ff 1.674 M48.232002:1114.1222;L48.232002:1117.4702
+path - 74d6a0ff 1.674 M48.232002:1128.6301;L48.232002:1131.9781
+path - 74d6a0ff 1.674 M37.072:1125.2822;L40.42:1125.2822
+path - 74d6a0ff 1.674 M51.58:1125.2822;L54.928:1125.2822
+text 70 1113.6001 14 eaedf4ff bold Realtek%20networ%E2%80%A6
+text 28 1147.0502 13 9ea5b7ff regular Firmware%20for%20the%20Realt%E2%80%A6
+rrect 28 1170.6001 83.86 21 10.5 74d6a0ff
+text 36 1174.6001 13 000000ff bold Installed
+rrect 28 1204.1501 168 24 8 1c1f28ff
+text 72.850006 1208.6501 15 eaedf4ff bold Reinstall
+endclip
+rect 0 0 800 480 0b0c0faa
+hit 0 0 800 480 140 button Behind%20the%20dialog
+rrect 205 166.65 390 146.7 10 0c0e13ff
+outline 205 166.65 390 146.7 10 1 3a3f4eff
+text 217 178.65 20 eaedf4ff bold Restart%20this%20machine%20now%3F
+clip 217 211.65 366 56.699997
+text 217 211.65 14 acb2c2ff regular A%20firmware%20install%20finishes%20after%20a%20restart.
+text 217 230.54999 14 acb2c2ff regular Save%20what%20you%20are%20doing%20first%3A%20every%20app%20is
+text 217 249.45 14 acb2c2ff regular closed.
+endclip
+text 415.9 280.34998 15 7ca4f6ff bold Cancel
+hit 397 274.34998 90 27 141 button Cancel
+outline 397 274.34998 90 27 8 2 7ca4f6ff
+rrect 493 274.34998 90 27 8 ff8080ff
+text 507.55 280.34998 15 000000ff bold Restart
+hit 493 274.34998 90 27 142 button Restart

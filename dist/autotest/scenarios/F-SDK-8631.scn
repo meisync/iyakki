@@ -1,0 +1,29 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-8631
+targets: real
+feature-sha: de03b6ac8b790cac
+doc: Settings, Agents shows the grid of tiles with one chip each, and a tile opens a details popup that closes again (nothing is installed, signed in or removed)
+clause: 1 the Agents page shows Claude Code, GitHub Copilot and Add account tiles with a state chip, and Details opens the popup with Behaviour and Permissions and safety
+not-covered: an installed or signed-in agent (the HP had none): Ready, Sign in needed, Installing, the login steps and the check-result wording
+not-covered: Add account, Install X, Sign in X, Test, Open and Remove are never pressed
+not-covered: the popup is closed with Esc after it was seen; a tap outside it was the manual way and is not repeated
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Agents
+click-sidebar Agents
+wait app=Settings page=Agents
+shot page
+expect-not-blank
+expect-text Claude Code
+expect-text GitHub Copilot
+expect-text Add account
+expect-text Not installed|Ready|Sign in needed|Installing|Signing in|Problem|Checking
+skip-unless-button Details Claude Code
+click Details Claude Code
+shot details
+expect-text Behaviour
+expect-text Permissions and safety
+key Esc
+shot closed
+expect-no-text ^Behaviour$

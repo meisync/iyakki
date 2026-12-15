@@ -1,0 +1,19 @@
+# round 2 (2026-12-14, lane 1): Store, Installed: the filters, the search box and the installed skills with On and Open buttons are drawn (nothing is switched)
+name: store-installed-controls
+devices: real qemu
+restore: none (read-only)
+doc: Store, Installed: the filters, the search box and the installed skills with On and Open buttons are drawn (nothing is switched)
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+click Installed
+shot installed
+expect-not-blank
+expect-text Type
+expect-text Updates
+expect-text Group by
+expect-state-text Check \(c\)
+expect-text Search what is installed
+expect-text iyakki-app-author

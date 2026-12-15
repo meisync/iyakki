@@ -1,0 +1,23 @@
+# r2 mbp-14-1: CHECK-UP runs three of its steps that need no person: Camera (one picture, dropped), Network and Wi-Fi (read only); nothing is shared or saved
+name: app-checkup-network-wifi-camera
+devices: real
+restore: none (read-only)
+doc: opens CHECK-UP, opens the Camera step and takes one picture (shown and dropped), then Network and Wi-Fi Check now; each must end Pass on a computer with a camera and a joined Wi-Fi; Share result is never pressed
+skip-unless-button group Devices & System
+click group Devices & System
+wait app=Home text=CHECK-UP
+skip-unless-button CHECK-UP
+click CHECK-UP
+wait app=Check-up
+wait app=Check-up text="14 not done yet"
+tap-text Camera
+skip-unless-button Take a picture
+click Take a picture
+wait app=Check-up text="sent a 640 x 480 picture"
+shot camera
+tap-text Network
+click Check now
+wait app=Check-up text="Looks for the Wi-Fi adapter"
+click Check now
+wait app=Check-up text="Wi-Fi.*\n?.*Pass|3 passed"
+shot network-wifi

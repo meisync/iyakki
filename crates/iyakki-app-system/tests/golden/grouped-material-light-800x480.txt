@@ -1,0 +1,51 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+rect 20 34.5 93.6 0.5 cac4d0ff
+text 32 14 15 49454fff bold Overview
+hit 20 8 93.6 27 10 tab Overview
+rect 117.6 34.5 102.299995 0.5 cac4d0ff
+rrect 121.6 33.5 94.299995 1.5 0.75 6750a4ff
+text 129.6 14 15 6750a4ff bold Processes
+hit 117.6 8 102.299995 27 11 tab Processes
+rect 223.9 34.5 76.2 0.5 cac4d0ff
+text 235.9 14 15 49454fff bold Agents
+hit 223.9 8 76.2 27 12 tab Agents
+rect 304.09998 34.5 93.6 0.5 cac4d0ff
+text 316.09998 14 15 49454fff bold Hardware
+hit 304.09998 8 93.6 27 13 tab Hardware
+rect 401.69998 34.5 60 0.5 cac4d0ff
+text 414.3 14 15 49454fff bold Mine
+hit 401.69998 8 60 27 14 tab Mine
+rrect 20 43 106.799995 24 12 6750a4ff
+text 34.25 47.5 15 ffffffff bold Processor
+hit 20 43 106.799995 24 50 button Processor
+text 145.04999 47.5 15 6750a4ff bold Memory
+hit 130.79999 43 80.7 24 51 button Memory
+text 229.74998 47.5 15 6750a4ff bold Number
+hit 215.49998 43 80.7 24 52 button Number
+text 314.44998 47.5 15 6750a4ff bold Name
+hit 300.19998 43 63.3 24 53 button Name
+text 381.75 47.5 15 6750a4ff bold Stop
+hit 367.5 43 63.3 24 60 button Stop
+rrect 434.8 43 63.3 24 12 b3261eff
+text 449.05 47.5 15 ffffffff bold Kill
+hit 434.8 43 63.3 24 61 button Kill
+rrect 502.09998 43 167.7 24 12 6750a4ff
+text 516.35 47.5 15 ffffffff bold Single%20processes
+hit 502.09998 43 167.7 24 66 button Single%20processes
+text 34.25 75.5 15 6750a4ff bold What%20is%20it%20busy%20with
+hit 20 71 202.5 24 67 button What%20is%20it%20busy%20with
+text 20 103 13 49454fff regular sorted%20by%20processor
+clip 20 128.55 760 331.45
+rrect 20 128.55 760 52.450005 12 e8def8ff
+outline 20 128.55 760 52.450005 8 2 6750a4ff
+hit 20 128.55 760 52.450005 100 item host%2011%20processes
+text 28 136.55 14 1d1b20ff bold host
+text 679.05 139.5 13 49454fff regular 254%25%20%C2%B7%202.6%20GB
+text 28 155.45001 13 5e5a66ff regular 11%20processes
+rrect 20 185 760 52.450005 12 f3edf7ff
+hit 20 185 760 52.450005 101 item default%2Fk3s-0%201%20processes
+text 28 193 14 1d1b20ff bold default%2Fk3s-0
+text 671.9 195.95001 13 49454fff regular 28%25%20%C2%B7%20180.0%20MB
+text 28 211.90001 13 5e5a66ff regular 1%20process
+endclip

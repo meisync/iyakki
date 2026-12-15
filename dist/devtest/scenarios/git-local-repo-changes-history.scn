@@ -1,0 +1,21 @@
+# round 2 (2026-12-14, lane 1): Git app, a local repository: Changes and History tabs (read only; nothing is staged, committed or pushed). Skipped where no repository called iyakki-lane is listed (the Lenovo lane machine).
+name: git-local-repo-changes-history
+devices: real
+restore: none (read-only)
+doc: Git app: opens the repository iyakki-lane, shows its Changes list (status letters) and its History tab; nothing is staged or committed
+skip-unless-button group Build
+click group Build
+skip-unless-button GIT
+click GIT
+wait app="GIT"
+skip-unless-button iyakki-lane
+click iyakki-lane
+wait app=GIT text="Changes"
+shot changes
+expect-not-blank
+expect-text Stage all
+expect-text Changes
+click History
+shot history
+expect-not-blank
+expect-text History

@@ -1,0 +1,23 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-4300
+targets: real
+feature-sha: 581b27171c2a8008
+doc: the Keyboard page's Scroll test list takes the swipe while the page stays still (a synthetic swipe on the list, not a finger)
+clause: 1 a swipe that starts inside the Scroll test list moves the list rows and leaves the page (its heading and first lines) where they were
+not-covered: the mouse wheel, two fingers on a pad and the list's own scroll bar are not used (only the shell's synthetic swipe)
+not-covered: the HP Pavilion 16 run of 2026-12-11 saw the whole page move (KI-8041): this scenario FAILS there until that is fixed, and passes on the MacBook Pro 14,1 run of 2026-12-13
+not-covered: scroll speed, natural scroll and the pointer settings are not changed or read
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Keyboard
+click-sidebar Keyboard
+wait app=Settings page=Keyboard
+skip-unless-screen-width 1300
+shot before
+expect-text Scroll test
+expect-text Scroll test row 3
+scroll-on ^Scroll test row 3$ down 100
+shot after
+expect-line-moved before after ^Scroll test row 4$
+expect-line-fixed before after ^Scroll test$

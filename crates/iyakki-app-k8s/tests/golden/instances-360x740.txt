@@ -1,0 +1,35 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 41 button Refresh
+rrect 12 36 185.59999 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 12 36 185.59999 24 50 button Allow%20changes%3A%20off
+text 12 68 14 eaedf4ff bold Custom%20resources%20%C2%B7%20widgets.example.org
+rect 12 116.9 84.899994 1 3a3f4eff
+text 23.999998 96.9 15 acb2c2ff bold Summary
+hit 12 90.9 84.899994 27 10 tab Summary
+rect 100.899994 116.9 60 1 3a3f4eff
+text 113.49999 96.9 15 acb2c2ff bold YAML
+hit 100.899994 90.9 60 27 11 tab YAML
+rect 164.9 116.9 76.2 1 3a3f4eff
+text 176.9 96.9 15 acb2c2ff bold Events
+hit 164.9 90.9 76.2 27 12 tab Events
+rect 245.09999 116.9 84.899994 1 3a3f4eff
+text 257.09998 96.9 15 acb2c2ff bold Related
+hit 245.09999 90.9 84.899994 27 13 tab Related
+rect 12 145.9 102.299995 1 3a3f4eff
+rect 12 144.9 102.299995 2 46e1ffff
+text 24 125.9 15 eaedf4ff bold Instances
+hit 12 119.9 102.299995 27 14 tab Instances
+clip 12 154.9 336 573.1
+text 12 154.9 13 9ea5b7ff bold gear
+text 147 154.9 13 eaedf4ff regular default%20%C2%B7%20Ready%20%C2%B7%202d
+text 12 174.45 13 9ea5b7ff bold spring
+text 147 174.45 13 f0c068ff regular data%20%C2%B7%20Not%20ready%3A%20Pending%20%C2%B7
+text 147 192 13 f0c068ff regular 1d
+endclip

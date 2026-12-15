@@ -1,0 +1,35 @@
+iyakki-display-list 3 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Net%20scan
+text 12 43 12 9ea5b7ff bold NETWORK
+text 12 59.2 14 eaedf4ff bold eth0%20%20192.168.7.4%2F30%20%20%281%20addresses%29
+rrect 12 82.1 63.8 24 8 ff8080ff
+text 26.5 86.6 15 000000ff bold Stop
+hit 12 82.1 63.8 24 21 button Stop
+rrect 79.8 82.1 89.899994 24 8 1c1f28ff
+text 94.3 86.6 15 eaedf4ff bold Devices
+hit 79.8 82.1 89.899994 24 22 button Devices
+rrect 173.7 82.1 142.1 24 8 1c1f28ff
+text 188.2 86.6 15 eaedf4ff bold Filter%3A%20All%200
+hit 173.7 82.1 142.1 24 27 button Filter%3A%20All%200
+rrect 12 110.1 133.4 24 8 15171fff
+text 26.5 114.6 15 9ea5b7ff bold Next%20network
+hit 12 110.1 133.4 24 23 button Next%20network
+rrect 149.4 110.1 142.1 24 8 15171fff
+text 163.9 114.6 15 9ea5b7ff bold Type%20a%20target
+hit 149.4 110.1 142.1 24 24 button Type%20a%20target
+text 12 142.1 13 acb2c2ff regular Scanning
+text 136.88 142.1 13 eaedf4ff bold 0%20of%201%20probes%20%C2%B7%200%20machine%28s%29
+rrect 12 161.65001 336 8 4 3a3f4eff
+hit 12 142.1 336 27.550003 0 text Scanning
+text 140.56 434.15 17 eaedf4ff bold Looking%E2%80%A6
+text 37.550003 463.1 14 acb2c2ff regular Press%20Scan%20to%20scan%20the%20local%20network.
+hit 12 434.15 336 47.850006 0 text Looking%E2%80%A6
+path - 9ea5b7ff 3 M166:402.15;L166:394.15;L174:394.15
+path - 9ea5b7ff 3 M186:394.15;L194:394.15;L194:402.15
+path - 9ea5b7ff 3 M194:414.15;L194:422.15;L186:422.15
+path - 9ea5b7ff 3 M174:422.15;L166:422.15;L166:414.15
+path - 9ea5b7ff 3 M166:408.15;L194:408.15
+rrect 12 700.5 75.5 31.499998 8 1c1f28ff
+text 28 708.75 15 eaedf4ff bold Close
+hit 12 700.5 75.5 31.499998 10 button Close

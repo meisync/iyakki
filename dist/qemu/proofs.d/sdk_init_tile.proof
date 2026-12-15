@@ -1,0 +1,19 @@
+# F-SDK-01 (the init part): `iyakki sdk init` makes a tile folder with its agent files, typings and a .gitignore that covers keys; `iyakki sdk doctor` answers; `sdk docs` lists the guides.
+timeout: 60
+--- run
+iyakki sdk init demo --kind tile --dir "$W/demo"
+ls "$W/demo"
+cat "$W/demo/.gitignore"
+iyakki sdk init demoskill --kind skill --dir "$W/demoskill"
+ls "$W/demoskill"
+iyakki sdk doctor
+iyakki sdk docs
+--- expect
+must Created tile in
+must ^iyakki-app.json
+must ^CLAUDE.md
+must ^iyakki.d.ts
+must \.key
+must Created skill in
+must iyakki .* \(this program\): ok
+must ^sdk\s+dist/sdk/README.md

@@ -1,0 +1,16 @@
+# round 2 (2026-12-14, lane 1): Settings, Models page: providers, chosen chat model, embeddings (read only)
+name: settings-models-page
+devices: real qemu
+restore: none (read-only)
+doc: opens the Models page of Settings and checks the chat model, embeddings, vision model and providers are drawn (nothing is changed)
+key s
+wait app=Settings
+skip-unless-button Models
+click-sidebar Models
+shot models
+expect-not-blank
+expect-text Chat model
+expect-text Embeddings
+expect-text Vision model
+expect-text Providers
+expect-text Add provider

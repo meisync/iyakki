@@ -1,0 +1,64 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 34.25 12.5 15 6750a4ff bold Back
+hit 20 8 63.3 24 1 button Back
+text 91.3 8.525 17 1d1b20ff bold Folder%20tidy
+hit 91.3 8 688.7 24 0 text Folder%20tidy
+text 20 40 13 6750a4ff regular Reading%20the%20package%E2%80%A6%20Reading%20store.example.test%3A%20120%20KB%20so%20far
+hit 20 40 760 24 0 text Working
+rrect 20 63.550003 80.7 24 12 e8def8ff
+text 34.25 68.05 15 1d1b20ff bold Cancel
+hit 20 63.550003 80.7 24 45 button Cancel
+clip 20 95.55 760 364.45
+rrect 20 95.55 89.399994 24 12 6750a4ff
+text 34.25 100.05 15 ffffffff bold Install
+hit 20 95.55 89.399994 24 7 button Install
+rrect 113.399994 95.55 80.7 24 12 e8def8ff
+text 127.649994 100.05 15 1d1b20ff bold Rename
+hit 113.399994 95.55 80.7 24 51 button Rename
+rrect 198.09999 95.55 63.3 24 12 e8def8ff
+text 212.34999 100.05 15 1d1b20ff bold Tags
+hit 198.09999 95.55 63.3 24 52 button Tags
+rrect 265.4 95.55 72 24 12 e8def8ff
+text 279.65 100.05 15 1d1b20ff bold Group
+hit 265.4 95.55 72 24 53 button Group
+rrect 341.4 95.55 150.29999 24 12 e8def8ff
+text 355.65 100.05 15 1d1b20ff bold Check%20for%20news
+hit 341.4 95.55 150.29999 24 2 button Check%20for%20news
+text 20 127.55 13 1b6b34ff bold Verified
+text 80.32 127.55 13 49454fff bold %20%20Available
+text 163.26 127.55 13 49454fff bold %20%20Free%20%C2%B7%201.2.0
+text 20 151.1 14 1d1b20ff regular Sorts%20a%20messy%20folder
+text 20 186 12 6750a4ff bold WHAT%20IT%20CAN%20DO
+rrect 20 210.65001 6 6 3 8a5a00ff
+text 34 204.20001 14 8a5a00ff regular Read%20files%20you%20choose
+rrect 20 229.55002 6 6 3 8a5a00ff
+text 34 223.1 14 8a5a00ff regular Run%20a%20program%20on%20this%20computer
+text 20 242.00002 13 49454fff regular This%20is%20what%20the%20catalog%20says.%20The%20install%20review%20reads%20the%20package%20itself%20and%20shows%20what%20it%20really%20asks
+text 20 259.55002 13 49454fff regular for.
+text 20 287.10004 12 6750a4ff bold WHAT%27S%20NEW
+text 20 305.30002 14 49454fff regular Faster%20scans%20of%20large%20folders.
+text 20 334.2 12 6750a4ff bold DETAILS
+text 20 352.40002 14 49454fff regular Type%3A%20Tool
+text 20 371.3 14 49454fff regular Licence%3A%20Apache-2.0
+text 20 390.2 14 49454fff regular Size%3A%2012%20KB
+text 20 409.09998 14 49454fff regular Publisher%3A%20Acme%20Labs
+text 20 428 14 49454fff regular Catalog%3A%20Main%20catalog
+text 20 456.89996 12 6750a4ff bold YOURS
+text 20 475.09998 14 49454fff regular No%20title%2C%20tags%20or%20group%20of%20your%20own%20yet%3A%20Rename%2C%20Tags%20and%20Group%20at%20the%20top%20set%20them.%20Only%20you%20see
+text 20 494 14 49454fff regular them.
+text 20 522.89996 12 6750a4ff bold YOUR%20RATING
+rrect 20 541.1 80.7 24 12 e8def8ff
+text 34.25 545.6 15 1d1b20ff bold 1%20star
+rrect 104.7 541.1 89.399994 24 12 e8def8ff
+text 118.95 545.6 15 1d1b20ff bold 2%20stars
+rrect 198.09999 541.1 89.399994 24 12 e8def8ff
+text 212.34999 545.6 15 1d1b20ff bold 3%20stars
+rrect 291.5 541.1 89.399994 24 12 e8def8ff
+text 305.75 545.6 15 1d1b20ff bold 4%20stars
+rrect 384.9 541.1 89.399994 24 12 e8def8ff
+text 399.15 545.6 15 1d1b20ff bold 5%20stars
+rrect 478.3 541.1 89.399994 24 12 e8def8ff
+text 492.55 545.6 15 1d1b20ff bold Comment
+text 20 571.1 13 49454fff regular Private%3A%20it%20stays%20on%20this%20computer%20and%20reaches%20nobody.
+endclip

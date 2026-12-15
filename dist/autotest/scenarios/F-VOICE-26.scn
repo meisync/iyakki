@@ -1,0 +1,19 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 07be231b1f519096; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-VOICE-26
+targets: qemu
+profile: ram
+feature-sha: 07be231b1f519096
+doc: Settings, Voice shows the Correct my wording row (read only)
+clause: 1 Settings, Voice shows the row Correct my wording with its state
+not-covered: the tidy-up of dictated text by the chat assistant before it lands in the box
+not-covered: switching it on (it may need a configured model)
+click-if-button Not now
+key s
+wait app=Settings
+skip-unless-button Voice
+click-sidebar Voice
+wait app=Settings page="Voice"
+shot page
+expect-not-blank
+expect-text Correct my wording
+expect-page Voice

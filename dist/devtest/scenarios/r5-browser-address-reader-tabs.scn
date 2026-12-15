@@ -1,0 +1,44 @@
+# r5 lenovo-105: the Browser tile loads a real page by its address, shows the lock chip, the status line, Reader view, Dev tools, a second tab and tab overview; leaves one tab on example.com
+name: r5-browser-address-reader-tabs
+devices: real
+restore: the second tab is closed again, Reader and Dev tools are switched off again (needs the internet to reach example.com)
+doc: F-BROW-76 (tab strip and chrome), F-BROW-37 (address bar), F-BROW-18 and F-BROW-8 (a page with script and several scripts draws), reader and dev tools buttons
+skip-unless-button group Media
+click group Media
+skip-unless-button BROWSER
+click BROWSER
+wait app=Browser
+pause 2
+click-if-button Close dev tools
+key ctrl+l
+text https://example.com
+key Return
+pause 6
+shot page
+expect-text Example Domain
+expect-button Certificate of this site
+expect-text (?i)documentation examples
+pause 3
+expect-button Dev tools
+expect-button new tab
+click-if-button Reader
+pause 2
+shot reader
+click-if-button Reader
+pause 2
+click Dev tools
+pause 2
+shot devtools
+click Close dev tools
+pause 1
+click new tab
+pause 2
+shot two-tabs
+click tab overview
+pause 2
+shot overview
+key Escape
+key ctrl+w
+pause 1
+shot back-to-one
+expect-text Example Domain

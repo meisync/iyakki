@@ -1,0 +1,57 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 20 22 eaedf4ff bold Sample
+text 20 49.7 12 acb2c2ff regular medium%20pane%2C%20800%20x%20480%2C%20view%20main
+rrect 20 73.9 365.3 24 6 11131aff
+outline 20 73.9 365.3 24 6 2 7ca4f6ff
+text 30 78.4 15 9ea5b7ff regular New%20note
+rect 30 78.4 2 18 7ca4f6ff
+hit 20 73.9 365.3 24 1 field New%20note
+rrect 393.3 73.9 67.5 24 8 7ca4f6ff
+text 414 78.4 15 000000ff bold Add
+hit 393.3 73.9 67.5 24 2 button Add
+clip 20 109.9 440.8 318.1
+rrect 20 109.9 440.8 30 6 1f222bff
+text 30 117.4 15 eaedf4ff regular %5B%20%5D%20Try%20the%20wallpaper%20picker
+hit 20 109.9 440.8 30 100 item %5B%20%5D%20Try%20the%20wallpaper%20picker
+rrect 20 143.9 440.8 30 6 1f222bff
+text 30 151.4 15 eaedf4ff regular %5B%20%5D%20Resize%20the%20window
+hit 20 143.9 440.8 30 101 item %5B%20%5D%20Resize%20the%20window
+rrect 20 177.9 440.8 30 6 2e3446ff
+text 30 185.4 15 eaedf4ff regular %5B%20%5D%20buy%20milk
+hit 20 177.9 440.8 30 102 item %5B%20%5D%20buy%20milk
+endclip
+rrect 20 436 150 24 8 1c1f28ff
+text 34.100002 440.5 15 eaedf4ff bold Clear%20done%20%280%29
+hit 20 436 150 24 3 button Clear%20done%20%280%29
+rrect 476.8 73.9 303.2 386.1 10 0c0e13ff
+text 488.8 85.9 14 eaedf4ff bold This%20screen
+text 488.8 104.8 13 acb2c2ff regular Screen%20screen%20%28800x480%20px%2C%201.0x%29
+text 488.8 122.350006 13 acb2c2ff regular Look%3A%20Default
+text 488.8 139.90001 13 acb2c2ff regular Dock%3A%20bottom
+text 488.8 163.45001 14 eaedf4ff bold Wallpaper
+rrect 490.8 182.35 135.6 33.6 8 2e3446ff
+outline 490.8 182.35 135.6 33.6 8 2 7ca4f6ff
+text 498.8 192.15001 14 eaedf4ff regular Theme%20default
+hit 490.8 182.35 135.6 33.6 10000 button Wallpaper%20Theme%20default
+rrect 630.4 182.35 135.6 33.6 8 1f222bff
+text 638.4 192.15001 14 eaedf4ff regular Plain
+hit 630.4 182.35 135.6 33.6 10001 button Wallpaper%20Plain
+rrect 490.8 221.95001 135.6 33.6 8 1f222bff
+text 498.8 231.75002 14 eaedf4ff regular Daylight
+hit 490.8 221.95001 135.6 33.6 10002 button Wallpaper%20Daylight
+rrect 630.4 221.95001 135.6 33.6 8 1f222bff
+text 638.4 231.75002 14 eaedf4ff regular Dusk
+hit 630.4 221.95001 135.6 33.6 10003 button Wallpaper%20Dusk
+rrect 490.8 261.55 135.6 33.6 8 1f222bff
+text 498.8 271.34998 14 eaedf4ff regular Meadow
+hit 490.8 261.55 135.6 33.6 10004 button Wallpaper%20Meadow
+rrect 630.4 261.55 135.6 33.6 8 1f222bff
+text 638.4 271.34998 14 eaedf4ff regular Slate
+hit 630.4 261.55 135.6 33.6 10005 button Wallpaper%20Slate
+rrect 490.8 301.15 135.6 33.6 8 1f222bff
+text 498.8 310.94998 14 eaedf4ff regular Pick%20an%20image
+hit 490.8 301.15 135.6 33.6 10006 button Wallpaper%20Pick%20an%20image
+rrect 488.8 342.75 279.2 24 8 1c1f28ff
+text 580.55 347.25 15 eaedf4ff bold Pin%20to%20dock
+hit 488.8 342.75 279.2 24 4 button Pin%20to%20dock

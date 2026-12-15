@@ -1,0 +1,17 @@
+# r2 mbp-14-1: DOCTOR checks again and still says what it found; no fix is applied, nothing is shared
+name: app-doctor-check-again
+devices: real qemu
+restore: none (read-only)
+doc: opens DOCTOR, presses Check again and waits for the findings line (a fine verdict or a list of findings); Share diagnostics is never pressed
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button DOCTOR
+click DOCTOR
+wait app=Doctor
+wait app=Doctor text="Check again"
+shot before
+click Check again
+wait app=Doctor text="Check again"
+shot after
+expect-not-blank
+wait app=Doctor text="Share diagnostics"

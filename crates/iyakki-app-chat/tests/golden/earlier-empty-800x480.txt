@@ -1,0 +1,14 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 8 8 20 eaedf4ff bold New%20chat
+rrect 488.2 8 72.5 24 8 4f8cffff
+text 502.7 12.5 15 000000ff bold Close
+hit 488.2 8 72.5 24 11 button Close
+rrect 564.7 8 98.6 24 8 4f8cffff
+text 579.2 12.5 15 000000ff bold New%20chat
+hit 564.7 8 98.6 24 10 button New%20chat
+rrect 667.3 8 124.7 24 8 15171fff
+text 681.8 12.5 15 9ea5b7ff bold Delete%20chat
+hit 667.3 8 124.7 24 24 button Delete%20chat
+rrect 8 41 784 431 10 0c0e13ff
+text 16 49 14 9ea5b7ff regular No%20earlier%20conversations.

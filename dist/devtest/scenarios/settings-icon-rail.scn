@@ -1,0 +1,17 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, the left list collapses to an icon rail and the names come back (F-SET-60)
+name: settings-icon-rail
+devices: real qemu
+restore: none (the choice lives only while Settings is open; the scenario expands the list again)
+doc: Settings: Collapse the list leaves only icons (the button now says Show page names, the page text is still drawn), Show page names brings the list back
+key s
+wait app=Settings
+skip-unless-button Collapse the list
+shot wide
+expect-text Collapse the list
+click Collapse the list
+shot rail
+expect-button Show page names
+expect-no-text Collapse the list
+click Show page names
+shot back
+expect-text Collapse the list

@@ -1,0 +1,28 @@
+# the FILES app (R2 lane 4): My files, Apps' files, Drives, Search; nothing is copied, moved, renamed or deleted; the search box is left with Escape.
+name: files-app-navigation
+devices: real qemu
+restore: none (read-only)
+doc: opens FILES, shows My files folders, Apps' files, Drives, the Search bar; leaves search with Escape
+skip-unless-button group Build
+click group Build
+wait app=Home text=FILES
+click FILES
+wait app=Files
+shot my-files
+expect-not-blank
+expect-state-text My files
+expect-state-text New folder
+expect-state-text document/
+click Apps' files
+shot apps-files
+expect-state-text Apps' files
+click Drives
+shot drives
+expect-state-text Drives
+click Search
+shot search
+expect-state-text Search in
+key Escape
+click My files
+shot back
+expect-state-text New folder

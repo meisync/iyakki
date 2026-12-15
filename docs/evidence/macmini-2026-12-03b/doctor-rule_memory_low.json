@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:memory_low",
+  "device": "macmini-disk",
+  "mode": "dev",
+  "observed": [
+    "[ok] memory_low"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T21:45:42",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

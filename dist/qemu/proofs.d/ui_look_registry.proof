@@ -1,0 +1,20 @@
+# F-LOOK-05 (the screen only): the built-in Looks are loaded by name: ] and [ in Settings, Appearance go Default, Compact, Classic and back, and each choice is announced as 'Look: NAME.'. Default is back at the end.
+timeout: 240
+--- ui
+settings Appearance
+key ]
+snap
+key ]
+snap
+key ]
+snap
+key ]
+snap
+key ]
+snap
+key ]
+snap
+--- expect
+must ^Look: Compact\.$
+must ^Look: Classic\.$
+distinct ^Look: (.+)\.$ 3

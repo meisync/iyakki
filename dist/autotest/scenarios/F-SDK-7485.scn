@@ -1,0 +1,35 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 952cf65617642ee1; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-7485
+targets: real
+feature-sha: 952cf65617642ee1
+doc: GIT, Details: Open on the web asks first, Cancel hands nothing over
+
+clause: 1 GIT, repository Details, Open on the web asks (`Open this page?` with the address and Cancel) and Cancel leaves the app on GIT
+not-covered: Open in the browser (the Browser opens) is not pressed: the page itself was never read, its text is hidden
+not-covered: the address on the card was wrong for a host on a port (KI-9570): the scenario does not assert the address
+not-covered: the chat tool git_repo_open_web
+not-covered: open a clone in the AI IDE
+human: git-web | With the same connection as F-SDK-7484 press Open on the web, then Open in the browser. Expect: the Browser opens the repository page (or says why not).
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Build
+click group Build
+skip-unless-button GIT
+click GIT
+wait text="Local clones|Add connection"
+skip-unless-button ac-test/demo
+click ac-test/demo
+wait text="Files"
+skip-unless-button Details
+click Details
+wait text="Open on the web"
+click Open on the web
+wait text="Open this page?"
+shot ask-open
+expect-text Open this page?
+expect-text Cancel
+click Cancel
+shot after-cancel
+wait app=GIT
+wait app=GIT

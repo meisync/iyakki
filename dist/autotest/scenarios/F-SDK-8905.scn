@@ -1,0 +1,32 @@
+# lane r2 hp-t7 2026-12-14: INBOX task form on a real machine, priority is a choice (Previous/Next) not a text field; nothing is saved (Cancel)
+row: F-SDK-8905, F-SDK-2493
+targets: real
+feature-sha: 34e57fd2383ef964
+doc: INBOX Tasks: the New task form shows Title, Due, Priority and Notes; the priority goes normal, high, low and back by the choice buttons; Cancel leaves no task
+clause: 1 the task form's priority is a choice field (Previous Priority, Next Priority, Priority: normal) and the form closes with Cancel
+not-covered: Save and the audit line (see F-SDK-915), the form scrolled in a small window, touch
+click-if-button Not now
+click-if-button home
+wait app=Home
+click inbox
+wait app=Inbox
+click Tasks
+skip-unless-button New task
+click New task
+expect-focus text field
+expect-button Next Priority
+expect-button Priority: normal
+shot form
+expect-not-blank
+click Next Priority
+expect-button Priority: high
+click Next Priority
+expect-button Priority: low
+click Previous Priority
+click Previous Priority
+expect-button Priority: normal
+shot form-normal
+click Cancel
+expect-no-button Priority: normal
+shot after-cancel
+expect-not-blank

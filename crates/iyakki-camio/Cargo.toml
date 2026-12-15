@@ -1,0 +1,19 @@
+[package]
+name = "iyakki-camio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "F-SDK-1442: the machine's cameras below the apps: finding them (sysfs and V4L2), opening and streaming them, JPEG and pixel work, the shared stop set of the end of a session, and this computer's USB cameras as the camera hub's provider (`SystemUsb`). The core builds the camera hub from this crate, so a client of the pixel-stream mode is offered the cameras without the shell or the apps being linked; the apps re-export it as `iyakki_apps::camera`."
+
+[dependencies]
+iyakki-shared.workspace = true
+iyakki-clock.workspace = true
+iyakki-web.workspace = true
+iyakki-uikit = { path = "../iyakki-uikit" }
+libc = "0.2"
+log.workspace = true
+tiny-skia = "0.11"
+
+[features]
+# `detect::tests::FakeMachine` for the tests of the crates above (the apps, the shell). Never on in a product build.
+testing = []

@@ -1,0 +1,33 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 20 eaedf4ff bold Net%20scan%20%C2%B7%20devices
+text 12 43 14 acb2c2ff regular Watching%20is%20off%20%28Watch%20turns%20it%20on%29.
+rrect 12 69.9 72.5 24 8 1c1f28ff
+text 26.5 74.4 15 eaedf4ff bold Trust
+hit 12 69.9 72.5 24 30 button Trust
+rrect 88.5 69.9 107.299995 24 8 1c1f28ff
+text 103 74.4 15 eaedf4ff bold Trust%20all
+hit 88.5 69.9 107.299995 24 31 button Trust%20all
+rrect 199.79999 69.9 63.8 24 8 1c1f28ff
+text 214.29999 74.4 15 eaedf4ff bold Name
+hit 199.79999 69.9 63.8 24 32 button Name
+rrect 12 97.9 81.2 24 8 ff8080ff
+text 26.5 102.4 15 000000ff bold Forget
+hit 12 97.9 81.2 24 33 button Forget
+rrect 97.2 97.9 72.5 24 8 1c1f28ff
+text 111.7 102.4 15 eaedf4ff bold Watch
+hit 97.2 97.9 72.5 24 34 button Watch
+rrect 12 129.9 336 48.45 8 2e3446ff
+hit 12 129.9 336 48.45 3408 item bb%3Abb%3Abb%3Abb%3Abb%3A09
+outline 12 129.9 336 48.45 8 1 7ca4f6a0
+text 314.55 147.625 13 9ea5b7ff regular NEW
+text 69 135.9 14 eaedf4ff bold bb%3Abb%3Abb%3Abb%3Abb%3A09
+text 69 154.79999 13 9ea5b7ff regular 192.168.7.4%20on%20eth0%20%C2%B7%20first%20seen%E2%80%A6
+rrect 12 184.34999 336 48.45 8 1f222bff
+hit 12 184.34999 336 48.45 3409 item aa%3Aaa%3Aaa%3Aaa%3Aaa%3A01
+text 285.95 202.075 13 9ea5b7ff regular trusted
+text 69 190.34999 14 eaedf4ff bold aa%3Aaa%3Aaa%3Aaa%3Aaa%3A01
+text 69 209.24998 13 9ea5b7ff regular 192.168.7.4%20on%20eth0%20%C2%B7%20first%20%E2%80%A6
+rrect 12 700.5 66.8 31.499998 8 1c1f28ff
+text 28.000002 708.75 15 eaedf4ff bold Back
+hit 12 700.5 66.8 31.499998 10 button Back

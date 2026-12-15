@@ -1,0 +1,19 @@
+# round 2 (2026-12-14, lane 1): Store, Setup: this machine line, Get started, AI servers and models, Voices and Coding agents sections with their install buttons (nothing is installed)
+name: store-setup-sections
+devices: real qemu
+restore: none (read-only)
+doc: Store, Setup: this machine line, Get started, AI servers and models, Voices and Coding agents sections with their install buttons (nothing is installed)
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+click Setup
+wait app=Store text="Install all recommended"
+shot setup-top
+expect-not-blank
+expect-text This machine
+expect-text GET STARTED
+expect-text Node.js
+expect-text k3s
+expect-text Lemonade

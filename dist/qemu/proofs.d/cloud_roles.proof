@@ -1,0 +1,24 @@
+# F-CLOUD-07: the roles model of a tenant through the real `iyakki cloud roles`: deny by default, owner, member, namespace roles, removal.
+timeout: 60
+--- run
+R="--file roles.json"
+iyakki cloud roles init alice $R
+iyakki cloud roles member add bob --role member --as alice $R
+iyakki cloud roles member add dan --role admin --as alice $R
+iyakki cloud roles namespace add dev --as alice $R
+iyakki cloud roles namespace add prod --as alice $R
+iyakki cloud roles ns-member add dev bob --role viewer --as alice $R
+for q in "alice enter" "bob enter" "carol enter" "bob read dev" "bob write dev" "bob read prod" "bob manage-members" "dan manage-members" "bob manage-ns-members dev"; do
+  set -- $q; iyakki cloud roles can --as $1 $2 $3 $R
+done
+iyakki cloud roles member remove bob --as alice $R
+iyakki cloud roles can --as bob read dev $R
+--- expect
+must ^alice: EnterTenant -> Allowed
+must ^carol: EnterTenant -> Denied\(NotInTenant\)
+must ^bob: ReadNamespace\("dev"\) -> Allowed
+must ^bob: WriteNamespace\("dev"\) -> Denied\(RoleTooLow\)
+must ^bob: ReadNamespace\("prod"\) -> Denied\(NotInNamespace\)
+must ^bob: ManageTenantMembers -> Denied\(RoleTooLow\)
+must ^dan: ManageTenantMembers -> Allowed
+must removed bob \(and from every namespace

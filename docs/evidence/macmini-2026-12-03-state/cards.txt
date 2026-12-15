@@ -1,0 +1,184 @@
+app: Widgets
+screen: 1920x1080
+clicked: Cards: badges, chips, progress, stats, legend, empty state
+group: Feedback
+focused: (nothing)
+buttons:
+  Search
+  Lists and trees
+  Scrolling and gestures
+  ScrollArea
+  Gestures (tap, press, drag, swipe, pinch)
+  Refresh heartbeat
+  Forms
+  Form rows (switch, check, radio, slider, stepper)
+  Tab strip and segmented control
+  Dialogs
+  Dialog (notice, confirm, danger)
+  Dialogs of three regions (footers, sizes, skins)
+  Modal form (text, secret, path, number, choice)
+  Context menu
+  Choosers
+  Picker (drop-down with search)
+  Path field (browse the person's folders)
+  Text
+  Multi-line text field
+  Rich text (links, selection)
+  Feedback
+  Toasts
+  Status line
+  Tooltip and hover
+  Cards: badges, chips, progress, stats, legend, empty state
+  Icons
+  Tables
+  Table
+  Files
+  Files view (the sample home)
+  Embedded views
+  Chat view (a scripted assistant)
+  Browser view (sample pages)
+  Terminal view (a scripted shell)
+  Editor view (a sample file)
+  Audio view (a sample player)
+  Camera view (sample cameras)
+  Input diagnostics
+  Results
+  Report issue
+  Options
+  Try it
+  Steps
+  Log
+  Badges
+  Neutral
+  Info
+  Good
+  Warning
+  Error
+  Chips
+  All
+  Unread
+  Starred
+  Work
+  Home
+  Progress
+  Task 1
+  Task 2
+  Task 3
+  Stats
+  Files: 1,284
+  Disk used: 64 %
+  Errors: 0
+  Uptime: 12 days
+  Legend
+  Model one
+  Model two
+  A model with a longer name
+  Event log strip
+  clock
+  developer mode on
+  clipboard history
+  inbox
+  layout
+  screenshot
+  devices
+  help
+  Back
+  settings
+  volume
+  home
+  view 1 Main
+  view 2 media
+text:
+  51,8  Widgets
+  1602,5  24
+  142,12  Built on the UI SDK
+  1084,14  DEV · TRUSTED COMPUTER <computer>
+  1331,12  21:56
+  1381,13  Thu 3 Dec
+  1735,12  F1  Help
+  1833,12  ← Back
+  39,74  Search
+  348,69  Report iss…
+  467,69  Options
+  333,93  Cards: badges, chips, progress, stats, legend, empty state
+  57,100  Lists and trees
+  333,113  Normal  ·  text Host, look Host, sample width Full width
+  57,124  Scrolling and gestures
+  574,137  Try it
+  1093,137  Steps
+  1622,137  Log
+  76,149  ScrollArea
+  340,168  Badges
+  76,173  Gestures (tap, press, drag, swi…
+  76,197  Refresh heartbeat
+  347,201  Neutral
+  414,201  Info
+  459,201  Good
+  512,201  Warning
+  585,201  Error
+  57,221  Forms
+  340,223  Chips
+  76,245  Form rows (switch, check, radi…
+  350,258  All
+  394,258  Unread
+  469,258  Starred
+  545,258  Work
+  606,258  Home
+  76,269  Tab strip and segmented control
+  340,283  Progress
+  57,294  Dialogs
+  340,314  Task 1
+  1858,314  30 %
+  76,318  Dialog (notice, confirm, danger)
+  76,342  Dialogs of three regions (footer…
+  340,344  Task 2
+  1858,344  65 %
+  76,366  Modal form (text, secret, path, …
+  340,375  Task 3
+  1858,375  done
+  76,390  Context menu
+  340,406  Stats
+  57,415  Choosers
+  76,439  Picker (drop-down with search)
+  347,443  Files
+  736,443  Disk used
+  1125,443  Errors
+  1513,443  Uptime
+  347,458  1,284
+  736,458  64 %
+  1125,458  0
+  1513,458  12 days
+  76,463  Path field (browse the person's…
+  57,487  Text
+  347,486  12 new today
+  736,486  of 512 GB
+  1125,486  last 24 hours
+  76,511  Multi-line text field
+  340,514  Legend
+  76,536  Rich text (links, selection)
+  355,546  Model one
+  433,546  Model two
+  511,546  A model with a longer name
+  57,560  Feedback
+  76,584  Toasts
+  76,608  Status line
+  76,632  Tooltip and hover
+  76,657  Cards: badges, chips, progress,…
+  76,681  Icons
+  57,705  Tables
+  76,729  Table
+  57,753  Files
+  76,777  Files view (the sample home)
+  57,802  Embedded views
+  76,826  Chat view (a scripted assistant)
+  76,850  Browser view (sample pages)
+  76,874  Terminal view (a scripted shell)
+  76,898  Editor view (a sample file)
+  76,923  Audio view (a sample player)
+  76,947  Camera view (sample cameras)
+  57,971  Input diagnostics
+  57,995  Results
+  333,1013  Event log: 1701 events given to the bench
+  31,1036  40 of 46 · 1 chosen
+  1779,1044  1 Main
+  1845,1044  2 media

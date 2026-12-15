@@ -1,0 +1,29 @@
+# the SYSTEM app (R2 lane 4): Overview, Processes, Agents, Hardware and Mine tabs are walked and read; nothing is stopped or killed.
+name: system-app-tabs
+devices: real qemu
+restore: none (read-only)
+doc: opens SYSTEM, checks Overview cards and the Processes, Agents, Hardware, Mine tabs; never presses Stop or Kill
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button SYSTEM
+click SYSTEM
+wait app=System
+shot overview
+expect-not-blank
+expect-state-text PROCESSOR
+expect-state-text MEMORY
+expect-state-text Data disk
+click Processes
+shot processes
+expect-state-text Processor
+expect-state-text By service
+click Agents
+shot agents
+expect-state-text Stop all runs
+click Hardware
+shot hardware
+expect-state-text Read again
+click Mine
+shot mine
+expect-state-text Mine
+click Overview

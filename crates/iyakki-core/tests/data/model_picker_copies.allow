@@ -1,0 +1,4 @@
+# MP-ONE (D-MODEL-PICKER-ONE-SDK-1211): files OUTSIDE crates/iyakki-ui-sdk that still draw or build their own model list or tree. This list may only shrink.
+# One path (from crates/) per line. A file that moves onto the SDK model picker loses its line.
+# The classic shell's own chooser (the retired tile app); planned row F-SDK-MP-CLASSIC: move it onto the SDK picker through a thin adapter.
+iyakki-chatview/src/model_picker.rs

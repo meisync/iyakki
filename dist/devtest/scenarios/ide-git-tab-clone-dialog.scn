@@ -1,0 +1,20 @@
+# round 2 (2026-12-14, lane 1): AI IDE, Git tab: a visible Clone… button opens the clone dialog (F-SDK-7402); the dialog is cancelled, nothing is cloned
+name: ide-git-tab-clone-dialog
+devices: real qemu
+restore: none (read-only)
+doc: opens the AI IDE, the Git tab, presses Clone…, sees the dialog's Clone and Cancel buttons and cancels
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+click Git
+wait app="AI IDE"
+skip-unless-button Clone…
+shot git-tab
+expect-not-blank
+click Clone…
+shot clone-dialog
+expect-not-blank
+expect-text Cancel
+click Cancel

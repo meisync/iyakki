@@ -1,0 +1,28 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha fcccac1fb9054c52; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-3111
+targets: real
+feature-sha: fcccac1fb9054c52
+doc: TALES on the SDK: the cover, the coverage line and the picture log are drawn after Make pictures
+
+clause: 1 after Make pictures the story page shows the coverage line (`pictures for N paragraphs`) and the picture log sentence
+not-covered: the sentence lit inside the text while it is read
+not-covered: the player bars
+not-covered: reading each paragraph while writing (needs a voice and a consent card)
+not-covered: the cover and the picture pixels are only judged by the screenshot (a person looks), not by a golden
+human: tales-cover | Look at the screenshot of the story page. Expect: a cover above the title and a picture above each caption.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button TALES
+click TALES
+wait app=TALES
+skip-unless-button Make pictures
+click Make pictures
+wait text="Drew"
+shot pictures-page
+expect-not-blank
+expect-text pictures for
+expect-text of the story is covered by pictures
+expect-text Drew

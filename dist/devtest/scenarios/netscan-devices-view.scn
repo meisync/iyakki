@@ -1,0 +1,25 @@
+# NET SCAN: the Devices view lists the devices the person has not seen before with their hardware addresses, ages and NEW marks, and offers Trust, Trust all, Name, Forget and Stop watching; Back returns (nothing is trusted, named or forgotten)
+name: netscan-devices-view
+devices: real qemu
+restore: none (read-only; the view is closed again)
+row: F-SDK-923, F-BELL-04
+doc: NET SCAN, the Devices button: the sentence "N device(s) you have not seen before", the NEW marks, first seen and last seen ages, the five action buttons; Back (d) returns to the scan list
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button NET SCAN
+click NET SCAN
+wait app="Net scan"
+click Devices (
+wait app="Net scan" text=you have not seen before|Nothing new|no devices
+shot devices
+expect-not-blank
+expect-state-text first seen|Nothing|no devices
+expect-state-text Trust \(t\)
+expect-state-text Trust all \(T\)
+expect-state-text Name \(r\)
+expect-state-text Forget \(x\)
+expect-state-text Stop watching \(w\)
+key d
+wait app="Net scan" text=NETWORK
+shot back
+expect-state-text NETWORK

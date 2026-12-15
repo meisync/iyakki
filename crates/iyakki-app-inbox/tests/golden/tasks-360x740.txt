@@ -1,0 +1,60 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rect 12 34 137.1 1 3a3f4eff
+text 24.000004 14 15 acb2c2ff bold Notifications
+hit 12 8 137.1 27 10 tab Notifications
+rect 153.1 34 67.5 1 3a3f4eff
+rect 153.1 33 67.5 2 f0c068ff
+text 165.1 14 15 eaedf4ff bold Tasks
+hit 153.1 8 67.5 27 11 tab Tasks
+rect 224.6 34 102.299995 1 3a3f4eff
+text 236.6 14 15 acb2c2ff bold Approvals
+hit 224.6 8 102.299995 27 12 tab Approvals
+rrect 12 43 98.6 24 8 f0c068ff
+text 26.5 47.5 15 000000ff bold New%20task
+hit 12 43 98.6 24 50 button New%20task
+rrect 114.6 43 63.8 24 8 1c1f28ff
+text 129.1 47.5 15 eaedf4ff bold Edit
+hit 114.6 43 63.8 24 51 button Edit
+rrect 182.4 43 116 24 8 1c1f28ff
+text 196.9 47.5 15 eaedf4ff bold Next%20state
+hit 182.4 43 116 24 52 button Next%20state
+rrect 12 71 133.4 24 8 1c1f28ff
+text 26.5 75.5 15 eaedf4ff bold Back%20a%20state
+hit 12 71 133.4 24 53 button Back%20a%20state
+rrect 149.4 71 98.6 24 8 1c1f28ff
+text 163.9 75.5 15 eaedf4ff bold Priority
+hit 149.4 71 98.6 24 54 button Priority
+rrect 252 71 63.8 24 8 1c1f28ff
+text 266.5 75.5 15 eaedf4ff bold Drop
+hit 252 71 63.8 24 55 button Drop
+rrect 12 99 81.2 24 8 ff8080ff
+text 26.5 103.5 15 000000ff bold Delete
+hit 12 99 81.2 24 43 button Delete
+rrect 97.2 99 124.7 24 8 1c1f28ff
+text 111.7 103.5 15 eaedf4ff bold Filter%3A%20all
+hit 97.2 99 124.7 24 56 button Filter%3A%20all
+clip 12 131 336 597
+text 16 131 13 acb2c2ff bold PENDING%20%281%29
+rrect 12 152.55 336 52.450005 6 2e3446ff
+outline 12 152.55 336 52.450005 6 2 f0c068ff
+rect 12 156.55 4.5 44.450005 f0c068ff
+hit 12 152.55 336 52.450005 100 item Pay%20the%20invoice
+text 20 160.55 14 eaedf4ff bold Pay%20the%20invoice
+text 289.95 163.5 13 acb2c2ff regular pending
+text 20 179.45001 13 9ea5b7ff regular pending%20%C2%B7%20high%20%C2%B7%20due%202026-11-29%2012%3A00%20%C2%B7%20fro%E2%80%A6
+text 16 209 13 acb2c2ff bold DOING%20%281%29
+rrect 12 230.55002 336 52.450005 6 1f222bff
+rect 12 234.55002 4.5 44.450005 f0c068ff
+hit 12 230.55002 336 52.450005 101 item Review%20the%20deploy%20notes
+text 20 238.55002 14 eaedf4ff bold Review%20the%20deploy%20notes
+text 304.25 241.5 13 acb2c2ff regular doing
+text 20 257.45 13 9ea5b7ff regular doing%20%C2%B7%20normal
+text 16 287 13 acb2c2ff bold DONE%20%281%29
+rrect 12 308.55002 336 52.450005 6 1f222bff
+rect 12 312.55002 4.5 44.450005 74d6a0ff
+hit 12 308.55002 336 52.450012 102 item Water%20the%20plants
+text 20 316.55002 14 acb2c2ff regular Water%20the%20plants
+text 311.4 319.5 13 acb2c2ff regular done
+text 20 335.45 13 9ea5b7ff regular done%20%C2%B7%20low%20%C2%B7%20due%202026-11-28%2011%3A00
+endclip

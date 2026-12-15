@@ -1,0 +1,31 @@
+# R3 lane mini2012: DASH on a computer without a cluster: the built-in dashboard says so in every panel, a time range can be chosen, the editor lists the panels; nothing is saved (F-SDK-1240, F-SDK-1241)
+name: dash-local-cluster-and-editor
+devices: real
+restore: none (read-only; the editor is left with Esc without saving)
+doc: opens DASH, the Local cluster dashboard (k3s not installed here), stat tiles and tables carry the plain reason instead of fake numbers, the 1h range is chosen, the editor lists the 20 panels with their kind and place, Esc leaves it
+skip-unless-button group Data
+click group Data
+wait app=Home text=DASH
+click DASH
+wait app=DASH
+shot list
+expect-state-text Local cluster \(k3s\)
+expect-state-text 20 panels
+click Local cluster (k3s)
+wait text=Nodes not ready
+shot view
+expect-state-text The cluster is not running
+expect-state-text No data in this time range
+expect-state-text Pods by phase
+click 1h
+shot range
+expect-state-text Nodes not ready
+click Edit
+wait text=Add panel
+shot editor
+expect-state-text Stat . column 1, row 5
+expect-state-text Donut . column 15, row 9
+expect-state-text Bars . column 1, row 16
+key Escape
+shot left
+expect-state-text Data sources

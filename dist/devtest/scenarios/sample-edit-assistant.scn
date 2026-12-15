@@ -1,0 +1,18 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): SAMPLE, the Edit pane has a text with Undo, Redo and Save and an assistant of its own (F-SDK-105); nothing is changed or sent
+name: sample-edit-assistant
+devices: real qemu
+restore: none (read-only)
+doc: SAMPLE, tab Edit: notes.txt is open with Undo, Redo and Save and the assistant pane (Ask the assistant) stands beside it; nothing is typed
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Edit
+wait text="notes.txt"
+shot edit
+expect-text Undo
+expect-text Save
+expect-text notes.txt
+expect-text Ask the assistant

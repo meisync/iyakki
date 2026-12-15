@@ -1,0 +1,21 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 60e7a1446637aa89; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-VAULT-07
+targets: qemu
+profile: ram
+feature-sha: 60e7a1446637aa89
+doc: Settings, Browser shows what is kept of protected browser data (read only)
+clause: 1 Settings, Browser shows the section What is kept of protected browser data and its Write back line
+not-covered: the write-back running while the profile changes
+not-covered: the sealed profile being restored from the vault
+click-if-button Not now
+key s
+wait app=Settings
+skip-unless-button Browser
+click-sidebar Browser
+wait app=Settings page="Browser"
+scroll down
+shot page
+expect-not-blank
+expect-text What is kept of protected browser data
+expect-text Write back
+expect-page Browser

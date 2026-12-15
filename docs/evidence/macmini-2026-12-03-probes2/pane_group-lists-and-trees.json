@@ -1,0 +1,12 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-lists-and-trees",
+  "device": "macmini-disk",
+  "observed": [],
+  "page": "",
+  "ran": true,
+  "reason": "text not in the content pane: 'ListView (one choice)'",
+  "status": "fail",
+  "time": "2026-12-03T22:06:47",
+  "what": "clicked the group 'Lists and trees' in the Widgets app until its list showed 'ListView (one choice)', read `dev state` and a screenshot"
+}

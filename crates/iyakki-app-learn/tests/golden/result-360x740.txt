@@ -1,0 +1,42 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold The%20solar%20system
+hit 83.8 8 264.2 24 0 text The%20solar%20system
+clip 12 40 336 688
+rrect 12 40 142.1 24 8 f0c068ff
+text 26.500004 44.5 15 000000ff bold Take%20it%20again
+hit 12 40 142.1 24 10 button Take%20it%20again
+rrect 158.1 40 124.7 24 8 1c1f28ff
+text 172.6 44.5 15 eaedf4ff bold Save%20as%20PDF
+hit 158.1 40 124.7 24 5 button Save%20as%20PDF
+rrect 12 68 203 24 8 1c1f28ff
+text 26.5 72.5 15 eaedf4ff bold Answer%20key%20page%3A%20off
+hit 12 68 203 24 6 button Answer%20key%20page%3A%20off
+rrect 12 96 229.09999 24 8 1c1f28ff
+text 26.5 100.5 15 eaedf4ff bold Report%20a%20wrong%20question
+hit 12 96 229.09999 24 9 button Report%20a%20wrong%20question
+rrect 245.09999 96 81.2 24 8 ff8080ff
+text 259.59998 100.5 15 000000ff bold Delete
+hit 245.09999 96 81.2 24 4 button Delete
+text 12 128 20 74d6a0ff bold The%20solar%20system%3A%203%20of%203%20%3D%20%E2%80%A6
+rrect 12 161 336 105.100006 8 2e3446ff
+outline 12 161 336 105.100006 8 2 f0c068ff
+hit 12 161 336 105.100006 4000 item Question%201%3A%20Which%20planet%20is%20closest%20to%20the%20sun%3F
+text 302.3 169 13 74d6a0ff bold Right
+text 20 169 14 eaedf4ff bold 1.%20Which%20planet%20is%20closest%20to%20th%E2%80%A6
+text 20 187.9 13 eaedf4ff regular Your%20answer%3A%20Mercury
+text 20 205.45 13 eaedf4ff regular Right%20answer%3A%20Mercury
+text 20 223 13 acb2c2ff regular Mercury%20orbits%20closest%2C%20at%20about%2058%20million
+text 20 240.55 13 acb2c2ff regular kilometres.
+rrect 12 272.1 336 34.9 8 1f222bff
+hit 12 272.1 336 34.899994 4001 item Question%202%3A%20Which%20planet%20has%20the%20most%20moons%3F
+text 302.3 280.1 13 74d6a0ff bold Right
+text 20 280.1 14 eaedf4ff bold 2.%20Which%20planet%20has%20the%20most%20moo%E2%80%A6
+rrect 12 313 336 34.9 8 1f222bff
+hit 12 313 336 34.899994 4002 item Question%203%3A%20What%20is%20the%20sun%3F
+text 302.3 321 13 74d6a0ff bold Right
+text 20 321 14 eaedf4ff bold 3.%20What%20is%20the%20sun%3F
+endclip

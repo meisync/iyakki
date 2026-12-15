@@ -1,0 +1,21 @@
+# r2 mbp-14-1: the CLI tile's three tabs open and draw (Terminal, CLIs with the tool list and Install, Connections with New); nothing is installed or created
+name: app-cli-tabs
+devices: real qemu
+restore: none (read-only)
+doc: opens the CLI tile, the CLIs tab (kubectl and Check for updates are listed, Install is offered, never pressed) and the Connections tab (New is offered, never pressed), then back to Terminal
+skip-unless-button group Build
+click group Build
+wait app=Home text=CLI
+click CLI
+wait app=CLI
+click CLIs
+skip-unless-button Check for updates
+shot clis
+expect-not-blank
+expect-text kubectl
+click Connections
+skip-unless-button New (n)
+shot connections
+expect-not-blank
+click Terminal
+shot terminal

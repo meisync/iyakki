@@ -1,0 +1,33 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 66.8 31.499998 8 1c1f28ff
+text 28.000002 16.25 15 eaedf4ff bold Runs
+hit 12 8 66.8 31.499998 1 button Runs
+rrect 86.8 8 171.2 31.499998 8 ffc45eff
+text 102.8 16.25 15 000000ff bold Jobs%20%281%20running%29
+hit 86.8 8 171.2 31.499998 2 button Jobs%20%281%20running%29
+rrect 12 47.5 336 48.45 8 2e3446ff
+hit 12 47.5 336 48.45 408 item Build%20the%20docs
+outline 12 47.5 336 48.45 8 1 ffc45ea0
+rrect 51.5 70.725 2 2 1 ffc45eff
+rrect 49.74264 74.967636 2 2 1 ffc45ee3
+rrect 45.5 76.725 2 2 1 ffc45ec7
+rrect 41.25736 74.967636 2 2 1 ffc45eab
+rrect 39.5 70.725 2 2 1 ffc45e8f
+rrect 41.25736 66.48236 2 2 1 ffc45e73
+rrect 45.5 64.725 2 2 1 ffc45e57
+rrect 49.74264 66.48236 2 2 1 ffc45e3b
+rrect 272.2 59.725 63.8 24 8 1c1f28ff
+text 286.7 64.225 15 eaedf4ff bold Stop
+hit 272.2 59.725 63.8 24 473 button Stop
+rrect 211.1 59.725 55.1 24 8 1c1f28ff
+text 225.6 64.225 15 eaedf4ff bold Log
+hit 211.1 59.725 55.1 24 472 button Log
+text 155.05 65.225 13 9ea5b7ff regular running
+text 69 53.5 14 eaedf4ff bold Build%20th%E2%80%A6
+rrect 12 180.4 336 547.6 10 0c0e13ff
+text 20 188.4 14 eaedf4ff bold Build%20the%20docs
+text 20 208 12 46e1ffff bold running%20%C2%B7%201m%2000s
+rrect 20 228.8 320 12 6 15171fff
+rrect 20 228.8 128 12 6 46e1ffff
+text 20 244.8 12 9ea5b7ff mono page%2012%20of%2030

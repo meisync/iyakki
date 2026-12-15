@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:developer_mode_ending",
+  "device": "hp-test",
+  "mode": "dev",
+  "observed": [
+    "[ok] developer_mode_ending"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T21:47:10",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

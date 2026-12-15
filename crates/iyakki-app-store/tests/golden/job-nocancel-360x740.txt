@@ -1,0 +1,27 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+text 83.8 8.525 17 eaedf4ff bold Update%20%E2%80%9CPDF%20merge%E2%80%9D%3F
+hit 83.8 8 264.2 24 0 text Update%20%E2%80%9CPDF%20merge%E2%80%9D%3F
+text 12 40 13 7ca4f6ff regular Updating%E2%80%A6%20Replacing%20the%20files
+hit 12 40 336 24 0 text Working
+text 12 63.550003 13 acb2c2ff regular This%20change%20cannot%20be%20stopped%20half-way%3A%20if%20the
+text 12 81.100006 13 acb2c2ff regular new%20version%20fails%20its%20check%20the%20old%20one%20is%20put
+text 12 98.65001 13 acb2c2ff regular back.
+clip 12 122.20001 336 605.8
+rrect 12 122.20001 81.2 24 8 7ca4f6ff
+text 26.5 126.70001 15 000000ff bold Update
+hit 12 122.20001 81.2 24 13 button Update
+rrect 97.2 122.20001 81.2 24 8 1c1f28ff
+text 111.7 126.70001 15 eaedf4ff bold Cancel
+hit 97.2 122.20001 81.2 24 9 button Cancel
+text 12 154.20001 14 eaedf4ff bold 1.0.0%20-%3E%202.0.0
+text 12 189.1 12 7ca4f6ff bold PERMISSIONS
+text 12 207.30002 14 eaedf4ff regular No%20new%20ones%3A%20it%20asks%20for%20nothing%20it%20did%20not
+text 12 226.20001 14 eaedf4ff regular have%20before.
+text 12 251.10002 13 acb2c2ff regular The%20old%20version%20is%20kept%20for%20one%20rollback.%20If
+text 12 268.65002 13 acb2c2ff regular the%20new%20one%20fails%20its%20check%20after%20installing%2C
+text 12 286.2 13 acb2c2ff regular the%20old%20one%20is%20put%20back.
+endclip

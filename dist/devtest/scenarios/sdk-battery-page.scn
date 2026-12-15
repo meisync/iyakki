@@ -1,0 +1,12 @@
+# r2 mbp-14-1: SDK Settings page 'Battery' is opened through the list and drawn; nothing is changed
+name: sdk-battery-page
+devices: real qemu
+restore: none (read-only)
+doc: opens the page Battery of the SDK Settings (read only) and checks it is drawn
+key s
+wait app=Settings
+skip-unless-button Battery
+click-sidebar Battery
+shot page
+expect-not-blank
+expect-text Battery

@@ -1,0 +1,309 @@
+<!doctype html>
+<!-- The IYAKKI mobile client's own page (EXPERIMENTAL). It is shown by the Android shell from the app's files, with no network access of
+     its own: everything it needs is beside it (app.css, app.js, core.wasm). Plan: docs/development/MOBILE-CLIENT-PLAN.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>IYAKKI</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="radio.css">
+<link rel="stylesheet" href="secreteye.css">
+</head>
+<body>
+<div id="splash" aria-hidden="true"><img src="logo.png" alt="" width="96" height="96"></div>
+<header><button id="bar-back" type="button" aria-label="Back" hidden>&#8249;</button><img src="logo.png" alt="" width="40" height="40"><h1>IYAKKI</h1><span class="tag">experimental</span></header>
+<p id="notice" class="notice" hidden></p>
+
+<!-- The sheet of a saved computer (a long press on it in the list of computers, F-MOB-90): what the SDK's Home draws for the same long press. -->
+<div id="csheet" hidden>
+  <div id="csheet-back"></div>
+  <div id="csheet-box" role="dialog" aria-modal="true" aria-labelledby="csheet-title" tabindex="-1">
+    <div id="csheet-head"><h2 id="csheet-title"></h2><span id="csheet-head-actions"></span></div>
+    <div id="csheet-body">
+      <p id="csheet-ask" hidden></p>
+      <dl id="csheet-facts"></dl>
+      <div id="csheet-buttons" class="buttons"></div>
+    </div>
+    <div id="csheet-foot"></div>
+  </div>
+</div>
+
+<!-- The first screen: the phone's own Home, drawn by the SDK launcher (core.wasm) and the client engine's renderer (F-MOB-42). -->
+<section id="phome" hidden>
+  <canvas id="phome-canvas"></canvas>
+  <div id="phome-aria"></div>
+</section>
+
+<section id="home">
+  <h2>My computers</h2>
+  <ul id="computers"></ul>
+  <div id="none" class="card">
+    <strong>Connect to a computer</strong>
+    <p class="quiet">Scan its code, or add it by address.</p>
+  </div>
+  <div class="buttons">
+    <button id="go-scan" class="main">Scan the computer's code</button>
+    <button id="go-add">Add by address</button>
+    <button id="go-find">Find computers</button>
+    <button id="go-vpn">VPN</button>
+  </div>
+  <label class="row">Paste a link<textarea id="home-paste" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://.../connect?pin=...#..."></textarea></label>
+  <div class="buttons"><button id="home-use">Use this link</button></div>
+  <h2>On this phone</h2>
+  <div class="buttons">
+    <button id="go-qr">QR</button>
+    <button id="go-clip">Clipboard</button>
+    <button id="go-files">Files</button>
+    <button id="go-radio">Radio</button>
+  </div>
+</section>
+
+<section id="qr" hidden>
+  <h2>QR</h2>
+  <div class="buttons">
+    <button id="qr-scan" class="main" title="Reads any QR code with the camera: a computer's connect code, a text, or a text that comes as several codes" aria-label="Scan a code: reads any QR code with the camera, a computer's connect code, a text, or a text that comes as several codes">Scan a code</button>
+    <button id="qr-make" title="Shows a text or the clipboard as a QR code for a computer's camera" aria-label="Make a QR code: shows a text or the clipboard as a QR code for a computer's camera">Make a QR code</button>
+    <button id="qr-wallet" title="Your saved codes, opened with the phone's own lock. Works on this phone alone, no computer needed" aria-label="Wallet: your saved codes, opened with the phone's own lock">Wallet</button>
+  </div>
+  <p id="qr-status" class="quiet"></p>
+</section>
+
+<section id="clip" hidden>
+  <h2>Clipboard</h2>
+  <p class="quiet">The phone's side. Android lets an app read the clipboard only while it is open, so the list below is what this app has read since it was opened; nothing is kept after it closes and nothing is sent by itself.</p>
+  <div class="buttons"><button id="clip-read" class="main">Read the phone's clipboard</button></div>
+  <ul id="clip-list"></ul>
+  <p id="clip-status" class="quiet"></p>
+  <h3>The computer's side</h3>
+  <p class="quiet">A computer's five most recent copies, and sending a text across either way, are on the computer's own page, which opens at the list. The computer's switch for this phone is off until its person turns it on (Settings, Remote access, Devices, or the assistant), and the computer asks once on its screen at the first use. "Keep in sync" there is off until you switch it on, and it works only while that page is in front.</p>
+  <ul id="clip-computers"></ul>
+  <div class="buttons"><button id="clip-back">Back</button></div>
+</section>
+
+<section id="files" hidden>
+  <h2>Files</h2>
+  <p class="quiet">Browse the folders of this computer that your account may reach, download a file to this phone (you choose where it is saved), and send files from this phone (up to 8 MB each). It works only while the computer's file server is on (Settings, SFTP file server, switched on by someone who may change settings there), and only after that computer's person has allowed Files for this phone (Settings, Connect a client, this phone: read, or read and save). It is off until then. The computer asks on its screen about every file, and nothing is sent by itself.</p>
+  <ul id="files-computers"></ul>
+  <p id="files-status" class="quiet"></p>
+  <div class="buttons"><button id="files-back">Back</button></div>
+</section>
+
+<section id="find" hidden>
+  <h2>Find computers</h2>
+  <p class="quiet">Looks for IYAKKI computers on a private network: the one a VPN to home reaches, or the Wi-Fi you are on. It looks only when you press Look, only at private addresses (10.x, 172.16 to 31.x, 192.168.x), at most 1022 of them, and it only reads each computer's name and certificate fingerprint: it sends no password or key. Finding a computer is not pairing: you still compare its fingerprint, and a computer this phone has not been paired with asks for its one-time code.</p>
+  <p id="find-where" class="quiet"></p>
+  <p id="find-range-words"></p>
+  <div class="buttons"><label class="row">From<input id="find-from" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.68.2"></label><label class="row">To<input id="find-to" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.68.254"></label></div>
+  <label class="row" id="find-pick-row" hidden>Another range<select id="find-pick"></select></label>
+  <div class="buttons"><button id="find-wider">Wider range</button></div>
+  <label class="row" id="find-wide-row" hidden>Networks to look at (private ranges, comma separated; at most 1022 addresses in all)<input id="find-ranges" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.0/24, 10.8.0.0/24"></label>
+  <label class="row">Port (when the computer does not use 8443)<input id="find-port" type="text" inputmode="numeric" autocomplete="off" placeholder="8443"></label>
+  <div class="buttons"><button id="find-go" class="main">Look</button><button id="find-cancel" hidden>Stop</button></div>
+  <p id="find-status" class="quiet" role="status"></p>
+  <ul id="find-list"></ul>
+  <div class="buttons"><button id="find-back">Back</button></div>
+</section>
+
+<section id="add" hidden>
+  <h2 id="add-title">Add a computer by address</h2>
+  <p class="quiet">For when there is no code to scan. The address and the fingerprint are on the computer: Settings, Remote access.</p>
+  <label class="row">Address (IP or name)<input id="add-host" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.168.1.20"></label>
+  <label class="row">Port<input id="add-port" type="text" inputmode="numeric" autocomplete="off" placeholder="8443"></label>
+  <label class="row">Name (optional)<input id="add-name" type="text" autocomplete="off" maxlength="24" placeholder="Study"></label>
+  <label class="row">Certificate fingerprint (optional)<textarea id="add-pin" rows="2" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB:CD:... (leave empty to compare it on the next screen)"></textarea></label>
+  <label class="row">One-time code (optional)<input id="add-code" type="text" data-secret autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="only for a phone that was never connected"></label>
+  <p id="add-status" class="quiet"></p>
+  <div class="buttons">
+    <button id="add-save" class="main">Add</button>
+    <button id="add-back">Back</button>
+  </div>
+</section>
+
+<section id="vpn" hidden>
+  <div class="titlebar"><h2>VPN</h2><button id="vpn-add" class="icon main" type="button" aria-label="Add a profile" title="Add a profile">+</button></div>
+  <p class="quiet">Pick the profile this phone uses. The tunnel is this app's own (experimental): only this app's traffic goes through it.</p>
+  <div class="row">Connect
+    <ul id="mode-list" class="rlist" role="radiogroup" aria-label="Connect"></ul>
+    <input id="mode" type="hidden" value="auto">
+  </div>
+  <ul id="vpn-list" role="radiogroup" aria-label="VPN profile"></ul>
+  <p id="vpn-auto" class="quiet" hidden></p>
+  <p id="vpn-empty" class="quiet" hidden>No profile yet. Tap + to add one: paste a WireGuard or OpenVPN profile or upload the file.</p>
+  <div id="vpn-switch-row" class="switchrow" hidden>
+    <label for="vpn-switch"><strong>VPN</strong> <span id="vpn-switch-state" class="quiet">Off</span></label>
+    <input type="checkbox" id="vpn-switch" role="switch" class="switch">
+  </div>
+  <p id="wg-state"></p>
+  <p id="wg-problem" class="quiet" hidden></p>
+  <ul id="wg-facts"></ul>
+  <p id="vpn-status" class="quiet"></p>
+  <div class="buttons"><button id="vpn-back">Back</button></div>
+</section>
+
+<section id="vpnform" hidden>
+  <h2 id="vf-title">Add a VPN profile</h2>
+  <label class="row">Type
+    <select id="vf-type">
+      <option value="wireguard">WireGuard (.conf)</option>
+      <option value="openvpn">OpenVPN (opens the OpenVPN app)</option>
+    </select>
+  </label>
+  <label class="row">Name<input id="vf-name" type="text" maxlength="40" autocomplete="off" placeholder="Home"></label>
+  <p id="vf-name-error" class="error" hidden></p>
+  <div id="vf-keybox" hidden>
+    <p id="vf-keyline" class="quiet"></p>
+    <div class="buttons"><button id="vf-replace" type="button">Replace the profile</button></div>
+  </div>
+  <div id="vf-config">
+    <label class="row">Profile<textarea id="vf-text" rows="6" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="[Interface] ..."></textarea></label>
+    <div class="buttons"><button id="vf-upload" type="button">Upload file</button></div>
+    <input id="vf-file" type="file" hidden>
+  </div>
+  <ul id="vf-errors" class="errors" hidden></ul>
+  <ul id="vf-notes" class="notes" hidden></ul>
+  <div class="buttons"><button id="vf-create" class="main" type="button" disabled>Create</button><button id="vf-cancel" type="button">Cancel</button></div>
+</section>
+
+<section id="paths" hidden>
+  <h2>Which path will my traffic take?</h2>
+  <dl id="paths-facts"></dl>
+  <p class="quiet">"VPN for this app only" is set in your VPN app, not here: Android lets only the app that owns the tunnel decide which apps use it. In your VPN app look for Per-app VPN, Allowed apps or Split tunnel and select IYAKKI only; the menu is not the same in every VPN app. Then come back and tap Look again: "This app" should say through the VPN, and the radio still goes out directly.</p>
+  <div class="buttons">
+    <button id="paths-again" class="main">Look again</button>
+    <button id="paths-back">Back</button>
+  </div>
+</section>
+
+<section id="radio" hidden>
+  <div class="r-head">
+    <button id="radio-back-top" type="button" class="r-ico" aria-label="Back">&#8249;</button>
+    <button id="radio-burger" type="button" class="r-ico" aria-label="Languages" aria-haspopup="dialog" aria-expanded="false" aria-controls="radio-drawer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button>
+    <h2 id="radio-title">Radio</h2>
+    <button id="radio-chip" type="button" class="r-chip" aria-haspopup="dialog" aria-controls="radio-drawer"></button>
+  </div>
+  <div class="r-card" id="radio-card">
+    <p id="radio-station" class="r-name">Choose a station</p>
+    <p id="radio-sub" class="r-sub"></p>
+    <p id="radio-now" class="r-status" role="status" hidden></p>
+    <canvas id="radio-wave" class="r-wave" width="560" height="200" role="img" aria-label="Level display, idle"></canvas>
+    <p id="radio-wave-label" class="r-wavelabel"></p>
+    <div class="r-transport">
+      <button id="radio-prev" type="button" class="r-circle" aria-label="Previous station"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 6v12M18 6v12l-9-6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="radio-play" type="button" class="r-circle r-hot" aria-label="Play"><svg id="radio-play-ico" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+      <button id="radio-next" type="button" class="r-circle" aria-label="Next station"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M17 6v12M6 6v12l9-6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <div class="r-vol"><input id="radio-vol" type="range" min="0" max="100" value="80" aria-label="Volume"><button id="radio-phonevol" type="button" class="r-chip" hidden>Volume</button></div>
+    </div>
+  </div>
+  <ul id="radio-list"></ul>
+  <details id="radio-more" class="r-more">
+    <summary>Add a station, radio's way out</summary>
+    <label class="row">Radio's way out
+      <select id="radio-path">
+        <option value="direct">Direct: not through a VPN (default)</option>
+        <option value="vpn">Follow the VPN</option>
+      </select>
+    </label>
+    <p id="radio-path-now" class="quiet"></p>
+    <label class="row">Name<input id="radio-name" type="text" autocomplete="off" maxlength="60" placeholder="Jazz FM"></label>
+    <label class="row">Stream address<input id="radio-url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://stream.example.org/live.mp3"></label>
+    <p id="radio-status" class="quiet"></p>
+    <div class="buttons"><button id="radio-add" type="button">Add station</button></div>
+  </details>
+  <p class="quiet">Played by this phone: it fetches the station directly, not through a computer. It goes on with the screen off.</p>
+  <div class="buttons"><button id="radio-back" type="button">Back</button></div>
+  <!-- the side drawer: the languages, one choice, with the number of stations each -->
+  <div id="radio-scrim"></div>
+  <aside id="radio-drawer" role="dialog" aria-modal="true" aria-labelledby="radio-drawer-title" tabindex="-1" aria-hidden="true">
+    <h2 id="radio-drawer-title">Languages</h2>
+    <input id="radio-find" type="search" autocomplete="off" placeholder="Find a language" aria-label="Find a language">
+    <ul id="radio-langs" role="radiogroup" aria-labelledby="radio-drawer-title"></ul>
+  </aside>
+</section>
+
+<section id="scan" hidden>
+  <h2>Scan a code</h2>
+  <video id="video" playsinline muted autoplay></video>
+  <div class="buttons"><button id="scan-start" class="main" hidden>Tap to start the camera</button></div>
+  <p id="scan-status" class="quiet">Point the camera at the code on the computer's screen.</p>
+  <p id="scan-hint" class="notice" hidden></p>
+  <p id="scan-diag" class="diag"></p>
+  <label class="row">No luck with the camera? Read the code from a photo<input id="scan-photo" type="file" accept="image/*"></label>
+  <label class="row">or paste the link the computer shows under its code<textarea id="scan-paste" rows="2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://.../connect?pin=...#..."></textarea></label>
+  <div class="buttons">
+    <button id="scan-use">Use this link</button>
+    <button id="scan-back">Back</button>
+  </div>
+</section>
+
+<section id="found" hidden>
+  <h2 id="found-title"></h2>
+  <dl id="found-facts"></dl>
+  <p id="found-note" class="quiet"></p>
+  <pre id="found-text" hidden></pre>
+  <div class="buttons">
+    <button id="found-ok" class="main"></button>
+    <button id="found-alt" hidden></button>
+    <button id="found-copy" hidden>Copy to the phone's clipboard</button>
+    <button id="found-back">Back</button>
+  </div>
+</section>
+
+<section id="make" hidden>
+  <h2>Make a QR code</h2>
+  <textarea id="make-text" aria-label="Text or address to show as a QR code" rows="4" placeholder="Text or address"></textarea>
+  <div class="buttons">
+    <button id="make-paste">Take the phone's clipboard</button>
+    <button id="make-go" class="main">Show the code</button>
+  </div>
+  <canvas id="make-canvas" width="10" height="10" hidden></canvas>
+  <p id="make-status" class="quiet"></p>
+  <div id="make-save" hidden>
+    <input id="make-name" type="text" maxlength="40" autocomplete="off" placeholder="Name" aria-label="Name for the wallet">
+    <div class="buttons">
+      <input id="make-exp-n" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="Never expires" aria-label="Expires in (number, empty means never)">
+      <select id="make-exp-unit" aria-label="Expiry unit"><option value="hours">hours</option><option value="days" selected>days</option><option value="months">months</option><option value="years">years</option></select>
+    </div>
+    <div class="buttons"><button id="make-save-go" title="Keeps this code in the wallet, locked by the phone's own lock">Save</button></div>
+  </div>
+</section>
+
+<section id="wallet" hidden>
+  <h2>Wallet</h2>
+  <p id="wallet-status" class="quiet"></p>
+  <ul id="wallet-list" class="plain"></ul>
+</section>
+
+<section id="walletshow" hidden>
+  <h2 id="ws-title"></h2>
+  <canvas id="ws-canvas" width="10" height="10"></canvas>
+  <p id="ws-status" class="quiet"></p>
+  <div class="buttons">
+    <button id="ws-rename">Rename</button>
+    <button id="ws-expiry">Expiry</button>
+    <button id="ws-copy">Copy text</button>
+    <button id="ws-delete">Delete</button>
+  </div>
+  <input id="ws-name" type="text" maxlength="40" autocomplete="off" aria-label="New name" hidden>
+  <div id="ws-exp-row" class="buttons" hidden>
+    <input id="ws-exp-n" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="Never expires" aria-label="Expires in (number, empty means never)">
+    <select id="ws-exp-unit" aria-label="Expiry unit"><option value="hours">hours</option><option value="days" selected>days</option><option value="months">months</option><option value="years">years</option></select>
+  </div>
+</section>
+
+<canvas id="frame" hidden></canvas>
+<script src="secreteye.js"></script>
+<script src="finder.js"></script>
+<script src="radio-logic.js"></script>
+<script src="qrwallet.js"></script>
+<script src="radio.js"></script>
+<script src="vpnprofiles.js"></script>
+<script src="computerlist.js"></script>
+<script src="waitcount.js"></script>
+<script src="computermenu.js"></script>
+<script src="viewport.js"></script>
+<script src="tapguard.js"></script>
+<script src="app.js"></script>
+<script src="watchui.js"></script>
+</body>
+</html>

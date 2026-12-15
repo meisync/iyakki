@@ -1,0 +1,16 @@
+# round 2 (2026-12-14, lane 1): Tales: the Library tab opens and the Write tab comes back
+name: tales-library-tab
+devices: real qemu
+restore: none (read-only)
+doc: Tales: the Library tab opens and the Write tab comes back
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button TALES
+click TALES
+wait app="Tales"
+click Library
+shot library
+expect-not-blank
+click Write
+shot write-again
+expect-text Create story

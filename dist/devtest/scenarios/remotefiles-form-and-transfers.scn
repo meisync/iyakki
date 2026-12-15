@@ -1,0 +1,41 @@
+# REMOTE FILES: with no saved connection the app says so; the New connection form opens, takes a name and the protocol choice moves by key (SFTP, FTPS, FTP), Cancel saves nothing; the Transfers list is empty (nothing is connected, nothing is saved)
+name: remotefiles-form-and-transfers
+devices: real qemu
+restore: none (the form is cancelled, nothing saved)
+row: F-SDK-922
+doc: REMOTE FILES (Devices and System, second page): No saved connections; n opens New connection with Name, Protocol, Host, Port, User, Sign in with, Password; the protocol arrows give FTPS then FTP; Cancel returns; t shows No transfers
+skip-unless-button group Devices & System
+click group Devices & System
+key PageDown
+skip-unless-button REMOTE FILES
+click REMOTE FILES
+wait app="Remote files"
+shot empty
+expect-not-blank
+expect-state-text No saved connections
+pause 1
+key n
+pause 2
+wait app="Remote files" text=Protocol
+shot form
+expect-state-text Protocol
+expect-state-text Sign in with
+expect-state-text SFTP \(over SSH\)
+text office-nas
+key Tab
+key Right
+shot ftps
+expect-state-text FTPS \(FTP with TLS\)
+key Right
+shot ftp
+expect-state-text FTP \(plain, not encrypted\)
+click Cancel
+pause 2
+shot cancelled
+expect-state-text No saved connections
+key t
+shot transfers
+expect-state-text No transfers
+key Esc
+pause 2
+shot leaving

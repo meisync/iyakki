@@ -1,0 +1,30 @@
+# R3 lane mini2012: Widgets bench, Tab strip and Cards pages: the tab strip shows its four tabs; badges, chips, progress and stats are all drawn with their words (F-SDK-442, F-SDK-8630)
+name: widgets-tabs-and-cards
+devices: real qemu
+restore: none (read-only; needs the Widget test bench switch in Settings > Appearance ON, which the runner never touches; skipped when it is off)
+doc: Widgets bench, Tab strip and Cards pages: the tab strip shows its four tabs; badges, chips, progress and stats are all drawn with their words (F-SDK-442, F-SDK-8630)
+skip-unless-button group Build
+click group Build
+wait app=Home text=SAMPLE
+click SAMPLE
+skip-unless-app Widgets
+click Forms
+click Tab strip and segmented control
+wait text=Content of the tab
+expect-state-text Content of the tab "Overview"
+shot tabs
+expect-state-text Details
+expect-state-text History
+expect-state-text Settings
+click Feedback
+click Cards: badges, chips, progress, stats, legend, empty state
+wait text=Badges
+shot cards
+expect-state-text Disk used
+expect-state-text 12 new today
+expect-state-text A model with a longer name
+expect-state-text Task 3
+# leave the Cards page: its `Home` chip would make the runner's way back to Home ambiguous
+click Tables
+click Table
+wait text=Backup.tar

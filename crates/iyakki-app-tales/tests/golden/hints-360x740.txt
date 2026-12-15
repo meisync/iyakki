@@ -1,0 +1,112 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 eaedf4ff bold Tales
+hit 12 8 336 22.95 0 text Tales
+rect 12 64.95 67.5 1 3a3f4eff
+rect 12 63.949997 67.5 2 f0c068ff
+text 24 44.95 15 eaedf4ff bold Write
+hit 12 38.95 67.5 27 100 tab Write
+rect 83.5 64.95 84.899994 1 3a3f4eff
+text 95.5 44.95 15 acb2c2ff bold Library
+hit 83.5 38.95 84.899994 27 101 tab Library
+clip 12 73.95 336 654.05
+text 12 73.95 13 acb2c2ff bold Your%20idea
+rrect 12 95.5 336 114.5 6 11131aff
+outline 12 95.5 336 114.5 6 2 f0c068ff
+clip 13 96.5 334 112.5
+text 22 105.5 14 eaedf4ff regular A%20long%20story%20in%20Tamil%20about%20a%20fox
+rect 276.0999 105.5 2 18.9 f0c068ff
+endclip
+hit 12 95.5 336 114.5 280 field Your%20story%20idea
+text 12 218 13 acb2c2ff bold Who%20is%20it%20for
+rrect 12 239.55 63.8 24 8 f0c068ff
+text 26.5 244.05 15 000000ff bold Kids
+hit 12 239.55 63.8 24 140 tab Kids
+rrect 79.8 239.55 72.5 24 8 1c1f28ff
+text 94.3 244.05 15 eaedf4ff bold Teens
+outline 79.8 239.55 72.5 24 8 1 3a3f4eff
+hit 79.8 239.55 72.5 24 141 tab Teens
+rrect 156.3 239.55 81.2 24 8 1c1f28ff
+text 170.8 244.05 15 eaedf4ff bold Adults
+outline 156.3 239.55 81.2 24 8 1 3a3f4eff
+hit 156.3 239.55 81.2 24 142 tab Adults
+text 12 271.55 13 acb2c2ff bold Kind%20of%20story
+rrect 12 293.1 89.899994 24 8 f0c068ff
+text 26.499998 297.6 15 000000ff bold Bedtime
+hit 12 293.1 89.899994 24 170 tab Bedtime
+rrect 105.899994 293.1 107.299995 24 8 1c1f28ff
+text 120.399994 297.6 15 eaedf4ff bold Adventure
+outline 105.899994 293.1 107.299995 24 8 1 3a3f4eff
+hit 105.899994 293.1 107.299995 24 171 tab Adventure
+rrect 217.19998 293.1 89.899994 24 8 1c1f28ff
+text 231.69998 297.6 15 eaedf4ff bold Fantasy
+outline 217.19998 293.1 89.899994 24 8 1 3a3f4eff
+hit 217.19998 293.1 89.899994 24 172 tab Fantasy
+rrect 12 321.1 81.2 24 8 1c1f28ff
+text 26.5 325.6 15 eaedf4ff bold Sci-fi
+outline 12 321.1 81.2 24 8 1 3a3f4eff
+hit 12 321.1 81.2 24.000015 173 tab Sci-fi
+rrect 97.2 321.1 72.5 24 8 1c1f28ff
+text 111.7 325.6 15 eaedf4ff bold Moral
+outline 97.2 321.1 72.5 24 8 1 3a3f4eff
+hit 97.2 321.1 72.5 24.000015 174 tab Moral
+rrect 173.7 321.1 72.5 24 8 1c1f28ff
+text 188.2 325.6 15 eaedf4ff bold Funny
+outline 173.7 321.1 72.5 24 8 1 3a3f4eff
+hit 173.7 321.1 72.5 24.000015 175 tab Funny
+text 12 353.10004 13 acb2c2ff bold Length
+rrect 12 374.65002 159.5 24 8 f0c068ff
+text 26.5 379.15002 15 000000ff bold Short%20%C2%B7%201-2%20min
+hit 12 374.65002 159.5 24 200 tab Short%20%C2%B7%201-2%20min
+rrect 175.5 374.65002 150.79999 24 8 1c1f28ff
+text 190 379.15002 15 eaedf4ff bold Medium%20%C2%B7%205%20min
+outline 175.5 374.65002 150.79999 24 8 1 3a3f4eff
+hit 175.5 374.65002 150.79999 24 201 tab Medium%20%C2%B7%205%20min
+rrect 12 402.65002 142.1 24 8 1c1f28ff
+text 26.500004 407.15002 15 eaedf4ff bold Long%20%C2%B7%2010%20min
+outline 12 402.65002 142.1 24 8 1 3a3f4eff
+hit 12 402.65002 142.1 24 202 tab Long%20%C2%B7%2010%20min
+text 12 434.65002 13 acb2c2ff bold Tone
+rrect 12 456.2 63.8 24 8 f0c068ff
+text 26.5 460.7 15 000000ff bold Calm
+hit 12 456.2 63.8 24 230 tab Calm
+rrect 79.8 456.2 98.6 24 8 1c1f28ff
+text 94.3 460.7 15 eaedf4ff bold Cheerful
+outline 79.8 456.2 98.6 24 8 1 3a3f4eff
+hit 79.8 456.2 98.6 24 231 tab Cheerful
+rrect 182.4 456.2 63.8 24 8 1c1f28ff
+text 196.9 460.7 15 eaedf4ff bold Warm
+outline 182.4 456.2 63.8 24 8 1 3a3f4eff
+hit 182.4 456.2 63.8 24 232 tab Warm
+rrect 12 484.2 98.6 24 8 1c1f28ff
+text 26.5 488.7 15 eaedf4ff bold Exciting
+outline 12 484.2 98.6 24 8 1 3a3f4eff
+hit 12 484.2 98.6 24 233 tab Exciting
+rrect 114.6 484.2 116 24 8 1c1f28ff
+text 129.1 488.7 15 eaedf4ff bold Mysterious
+outline 114.6 484.2 116 24 8 1 3a3f4eff
+hit 114.6 484.2 116 24 234 tab Mysterious
+rrect 12 516.2 176.9 24 8 1c1f28ff
+text 26.5 520.7 15 eaedf4ff bold Language%3A%20English
+hit 12 516.2 176.9 24 3 button Language%3A%20English
+rrect 12 544.2 281.3 24 8 1c1f28ff
+text 26.5 548.7 15 eaedf4ff bold Model%3A%20Built-in%20writing%20model
+hit 12 544.2 281.3 24 420 button Model%3A%20Built-in%20writing%20model
+rrect 12 572.2 336 24 8 1c1f28ff
+text 27.75 576.7 15 eaedf4ff bold Keep%20a%20story%20when%20it%20is%20written%3A%20o%E2%80%A6
+hit 12 572.2 336 24 421 button Keep%20a%20story%20when%20it%20is%20written%3A%20off
+rrect 12 600.2 336 24 8 1c1f28ff
+text 27.75 604.7 15 eaedf4ff bold Read%20a%20story%20aloud%20when%20it%20is%20writ%E2%80%A6
+hit 12 600.2 336 24 422 button Read%20a%20story%20aloud%20when%20it%20is%20written%3A%20off
+text 12 632.2 13 acb2c2ff bold Suggested%20from%20your%20idea
+rrect 12 653.75 290 24 8 1c1f28ff
+text 26.5 658.25 15 eaedf4ff bold Length%3A%20Long%20%C2%B7%2010%20min%20%C2%B7%20remove
+hit 12 653.75 290 24 400 button Length%3A%20Long%20%C2%B7%2010%20min%20%C2%B7%20remove
+rrect 12 681.75 237.79999 24 8 1c1f28ff
+text 26.5 686.25 15 eaedf4ff bold Language%3A%20Tamil%20%C2%B7%20remove
+hit 12 681.75 237.79999 24 401 button Language%3A%20Tamil%20%C2%B7%20remove
+rrect 12 713.75 133.4 24 8 f0c068ff
+text 26.5 718.25 15 000000ff bold Create%20story
+rrect 149.4 713.75 72.5 24 8 1c1f28ff
+text 163.9 718.25 15 eaedf4ff bold Clear
+endclip

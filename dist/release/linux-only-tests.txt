@@ -1,0 +1,57 @@
+# Tests that cannot pass on macOS because they need Linux (/proc, TestRoots in iyakki-shell, k3s, Chrome, ssh-keygen, sgdisk...).
+# The distributed gate sends them to Linux hosts only (dist/release/gate-shards.py). Two kinds of line:
+#   crate NAME            the whole crate runs on Linux hosts only (shard token @linux-only:core or @linux-only:apps)
+#   test NAME[,NAME] FILTER  the tests of crate NAME whose name contains FILTER run on Linux only; the Macs run the crate with --skip FILTER
+#                         (shard token @linux-only-tests:core|apps)
+# A failure on macOS that is a real bug does NOT go here: it gets a KNOWN-ISSUES entry. Every line says why.
+
+# KI-6340: the example `fw_demo` of iyakki-fw imports `KernelBackend` and `blocked::start`, which exist only on Linux (netfilter), so `cargo test -p iyakki-fw` (which builds examples) does not compile on macOS.
+crate iyakki-fw
+
+# Found by running every portable crate on both Macs (dry run 2026-12-09, docs/development/SMART-GATE.md). Each is a test that needs Linux: /proc, memfd, a GNU
+# userland in a script (sed -i, install -D, stat -c), the loopback name `Loopback` of the Linux network listing, or the process adoption of a Linux helper.
+# None of them failed for a bug that macOS shows and Linux hides. (Three iyakki-core tests that read git failed only because mcargo copies no .git: gate-mac.sh makes the repository, so they are not listed, KI-6342. `risky_test_patterns_per_crate_may_only_shrink` is NOT listed: it fails on every platform at 9ee7e26e8, see the report.)
+test iyakki-core host::tests::describes_the_machine             # net_status() lists the Linux interface names; machine facts read /proc
+test iyakki-core net_status_lists_loopback                      # same, through the iyakki binary (tests/e2e.rs)
+test iyakki-core a_console_that_rejects_every_write             # tests/e2e.rs: opens /dev/full
+test iyakki-core helpers::adopt_tests::                         # adopting a running helper reads /proc
+test iyakki-core livechildren::                                 # the same for the live children
+test iyakki-core liverestart::                                  # "a memory-only file needs Linux" (memfd) and exec of the running child
+test iyakki-core uiprocess_live::                               # the UI program the old core left behind, found through /proc
+test iyakki-core the_core_start_up_resumes_the_channel          # tests/fleetboot.rs: mem_mb comes from /proc/meminfo (0 on macOS)
+test iyakki-core the_lean_install_script_refuses_wrong_drives   # tests/boot_menu.rs: the script uses GNU sed -i
+test iyakki-core the_loader_default_option_drops_the_test_entry # tests/boot_menu.rs: GNU sed -i
+test iyakki-shared browsersession::tests::clearing_removes_the_snapshot  # engine_running() reads /proc
+test iyakki-relcheck the_account_hardening_script_passes_its_own_test   # the script uses GNU stat -c
+test iyakki-relcheck the_shell_side_of_the_profile_passes_its_own_test  # the script uses GNU install -D
+# KI-6341: this test never finishes on macOS (a TCP relay between a TLS client and server; the same test passes on Linux). The run was stopped by hand after 5 minutes.
+test iyakki-audiolink the_bytes_on_the_wire_are_encrypted_and_the_sound_is_not_in_them
+
+# Second dry run, same day, with gate-mac.sh (open-file limit raised, git repository in the copy): what still fails on a Mac.
+test iyakki-core-local keptlog::tests::a_lost_drive_changes                 # paths under /var/lib/iyakki
+test iyakki-core-local sysinfo::tests::sizes_and_durations_read_well        # reads /proc
+test iyakki-devctl the_loopback_address_is_found                            # the Linux interface name `lo` (macOS: lo0)
+test iyakki-enchome migrate_tests::the_plan_counts_what_will_be_copied      # needs a Linux tool or path (No such file)
+test iyakki-openpgp a_bigger_key_and_a_signing_subkey_verify                # runs the real gpg, which the Macs do not have
+test iyakki-openpgp signatures_made_by_gnupg_verify_for_every_hash          # the same
+test iyakki-webview a_huge_window_size_is_clamped_not_a_panic              # starts the Linux helper program (No such file)
+test iyakki-zram apply::tests:: # zram and swap files of Linux
+test iyakki-usb real_mkfs_tests::                                           # sfdisk, sgdisk, mkfs.fat and mtools
+test iyakki-webcrypto rs256::tests::a_pkcs1_key_and_a_key_with_windows_line_ends   # the real openssl (macOS ships LibreSSL)
+# Golden pictures and display lists: the drawing differs on macOS (text measures differently, so lines break and shorten at other places); the goldens are made on Linux.
+# KI-6343. The filters are substrings, so one line per family covers every crate named.
+test iyakki-app-board,iyakki-app-cameras,iyakki-app-calendar,iyakki-app-chat,iyakki-app-dash,iyakki-app-disks,iyakki-app-flows,iyakki-app-git,iyakki-app-hostfiles,iyakki-app-inbox,iyakki-app-k8s,iyakki-app-lab,iyakki-app-mesh,iyakki-app-pdf,iyakki-app-radio,iyakki-app-remotefiles,iyakki-app-runlog,iyakki-app-runs,iyakki-app-store,iyakki-app-tales golden
+test iyakki-app-board,iyakki-app-dash,iyakki-app-flows,iyakki-app-git,iyakki-app-hostfiles,iyakki-app-inbox,iyakki-app-k8s,iyakki-app-lab,iyakki-app-mesh,iyakki-app-pdf,iyakki-app-remotefiles,iyakki-app-runs,iyakki-app-store material_skins
+test iyakki-app-board,iyakki-app-cameras,iyakki-app-disks,iyakki-app-flows,iyakki-app-git,iyakki-app-hostfiles,iyakki-app-inbox,iyakki-app-k8s,iyakki-app-lab,iyakki-app-mesh,iyakki-app-pdf,iyakki-app-remotefiles,iyakki-app-runlog,iyakki-app-runs,iyakki-app-store frames_match
+test iyakki-app-hostfiles,iyakki-app-remotefiles the_skins_change_the_drawing_not_the_controls
+test iyakki-app-hostfiles the_drop_overlay_says_where_the_drop_goes
+test iyakki-app-hostfiles the_overlay_draws_over_a_dialog_too
+test iyakki-app-chat a_model_toast_is_readable_at_three_sizes
+test iyakki-app-runlog the_full_runs_screen_as_a_real_wasm_tile
+# iyakki-apps and iyakki-shell are not listed test by test: their shard `apps-sdk` has pool=linux. On a Mac iyakki-apps took 1,093 s and 8 of its tests failed
+# for what the machine has (the full web engine, the ssh client, the platform services tools, the copilot test), and iyakki-shell needs TestRoots.
+
+# Third dry run: what still failed on a Mac after the second.
+test iyakki-core every_workspace_crate_has_a_layer          # runs dist/scripts/testlayers.py, which imports tomllib (python 3.11): the Macs' python3 is older
+test iyakki-core stamp_logic_and_layer_runner_pass_on_fake_trees   # the same
+test iyakki-webcrypto a_second_implementation_reads_our_megolm   # tests/matrix_interop.rs starts a second Matrix implementation (a Linux tool): Broken pipe

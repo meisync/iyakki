@@ -1,0 +1,47 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Browser pane loads a real page over the real core, then Reload and the two views
+name: sample-browser-pane
+devices: real qemu
+restore: none (the page is only read; the two views are left as they were)
+doc: SAMPLE > Browser: typing example.com (key by key: the pane's address field is not reported as focused, KI-15303) opens the page inside the pane (title Example Domain), Reload keeps the page, View 2 is separate and View 1 keeps its page (F-SDK-61, F-SDK-62, F-SDK-63)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Browser
+pause 1
+shot empty
+expect-button Address or search
+click Address or search
+pause 1
+key e
+key x
+key a
+key m
+key p
+key l
+key e
+key .
+key c
+key o
+key m
+key Return
+pause 8
+shot page
+expect-text Example Domain
+expect-text permission
+click Reload
+pause 6
+shot reloaded
+expect-text Example Domain
+click View 2
+pause 1.5
+shot view2
+click View 1
+pause 1.5
+shot view1
+expect-text Example Domain

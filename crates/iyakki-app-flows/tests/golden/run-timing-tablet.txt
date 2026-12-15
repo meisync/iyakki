@@ -1,0 +1,58 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 17 eaedf4ff bold Morning%20report%20%C2%B7%20run1
+rrect 20 35.8 83.86 21 10.5 f0c068ff
+text 28 39.8 13 000000ff bold needs%20you
+hit 20 35.8 83.86 21 0 text needs%20you
+text 111.86 37.9 12 acb2c2ff regular v3%20%C2%B7%20manual%20%C2%B7%20started%20just%20now%20%C2%B7%20waiting%20for%20you
+rrect 20 64.8 63.8 24 8 1c1f28ff
+text 34.5 69.3 15 eaedf4ff bold Back
+hit 20 64.8 63.8 24 1 button Back
+rrect 87.8 64.8 72.5 24 8 1c1f28ff
+text 102.3 69.3 15 eaedf4ff bold Graph
+hit 87.8 64.8 72.5 24 14 button Graph
+rrect 164.3 64.8 72.5 24 8 1c1f28ff
+text 178.8 69.3 15 eaedf4ff bold Steps
+hit 164.3 64.8 72.5 24 16 button Steps
+rrect 240.8 64.8 98.6 24 8 ff8080ff
+text 255.3 69.3 15 000000ff bold Stop%20run
+hit 240.8 64.8 98.6 24 6 button Stop%20run
+rrect 343.4 64.8 107.299995 24 8 1c1f28ff
+text 357.9 69.3 15 eaedf4ff bold QA%20report
+hit 343.4 64.8 107.299995 24 32 button QA%20report
+rrect 454.69998 64.8 89.899994 24 8 1c1f28ff
+text 469.19998 69.3 15 eaedf4ff bold Refresh
+hit 454.69998 64.8 89.899994 24 2 button Refresh
+text 20 96.8 14 acb2c2ff regular Waiting%20for%20you.%20Sending%20the%20mail%20needs%20your%20answer.
+rrect 20 120.4 288.8 339.6 8 15171fff
+text 32 131.4 14 eaedf4ff regular Read%20the%20ca%E2%80%A6
+rrect 137.18399 132.4 104.256 12 6 0c0e13ff
+rrect 137.18399 132.4 69.504 12 6 74d6a0ff
+text 247.43999 132.4 12 acb2c2ff regular 40%20ms
+hit 26 126.4 276.8 24 4700 button Step%20Read%20the%20calendar
+text 32 155.4 14 eaedf4ff regular Ask%20before%20%E2%80%A6
+rrect 137.18399 156.4 104.256 12 6 0c0e13ff
+rrect 241.43999 156.4 0 12 6 f0c068ff
+text 247.43999 156.4 12 acb2c2ff regular waiting
+hit 26 150.4 276.8 24 4701 button Step%20Ask%20before%20sending
+text 32 179.4 14 eaedf4ff regular Send%20the%20ma%E2%80%A6
+rrect 137.18399 180.4 104.256 12 6 0c0e13ff
+rrect 137.18399 180.4 4 12 6 acb2c2ff
+text 247.43999 180.4 12 acb2c2ff regular 0%20ms
+hit 26 174.4 276.8 24 4702 button Step%20Send%20the%20mail
+rect 316.8 146.4 76.2 1 3a3f4eff
+rect 316.8 145.4 76.2 2 8a80ffff
+text 328.8 126.4 15 eaedf4ff bold Output
+hit 316.8 120.4 76.2 27 240 tab Output
+rect 397 146.4 67.5 1 3a3f4eff
+text 409 126.4 15 acb2c2ff bold Input
+hit 397 120.4 67.5 27 241 tab Input
+rect 468.5 146.4 60 1 3a3f4eff
+text 485.45 126.4 15 acb2c2ff bold Log
+hit 468.5 120.4 60 27 242 tab Log
+rect 532.5 146.4 93.6 1 3a3f4eff
+text 544.5 126.4 15 acb2c2ff bold Attempts
+hit 532.5 120.4 93.6 27 243 tab Attempts
+text 316.8 153.4 12 acb2c2ff bold Whole%20run%20%28choose%20a%20step%29
+text 316.8 174.2 14 eaedf4ff regular %28nothing%29
+hit 316.8 174.2 463.2 19.6 0 text %28nothing%29

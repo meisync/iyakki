@@ -1,0 +1,12 @@
+id = "system"
+title = "System"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["system"]
+# the tile declares tile ABI 1; the capabilities it calls, checked by the host before anything reaches the core
+# (the browser tile host serves the `system` domain: crates/iyakki-agent/src/webservice/tilesystem.rs)
+tile_abi = 1
+tile_caps = ["system", "dock"]

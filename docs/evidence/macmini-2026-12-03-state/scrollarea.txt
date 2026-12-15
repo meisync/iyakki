@@ -1,0 +1,221 @@
+app: Widgets
+screen: 1920x1080
+clicked: ScrollArea
+group: Scrolling and gestures
+focused: (nothing)
+buttons:
+  Search
+  Lists and trees
+  Scrolling and gestures
+  ScrollArea
+  Gestures (tap, press, drag, swipe, pinch)
+  Refresh heartbeat
+  Forms
+  Form rows (switch, check, radio, slider, stepper)
+  Tab strip and segmented control
+  Dialogs
+  Choosers
+  Picker (drop-down with search)
+  Path field (browse the person's folders)
+  Text
+  Multi-line text field
+  Rich text (links, selection)
+  Feedback
+  Toasts
+  Status line
+  Tooltip and hover
+  Cards: badges, chips, progress, stats, legend, empty state
+  Icons
+  Tables
+  Table
+  Files
+  Files view (the sample home)
+  Embedded views
+  Chat view (a scripted assistant)
+  Browser view (sample pages)
+  Terminal view (a scripted shell)
+  Editor view (a sample file)
+  Audio view (a sample player)
+  Camera view (sample cameras)
+  Input diagnostics
+  Results
+  Summary
+  Reports
+  Report issue
+  Options
+  Try it
+  Steps
+  Log
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Tap
+  Scroll bar
+  Event log strip
+  clock
+  developer mode on
+  clipboard history
+  inbox
+  layout
+  screenshot
+  devices
+  help
+  Back
+  settings
+  volume
+  home
+  view 1 Main
+  view 2 media
+text:
+  51,8  Widgets
+  1602,5  24
+  142,12  Built on the UI SDK
+  1084,14  DEV · TRUSTED COMPUTER <computer>
+  1331,12  21:55
+  1381,13  Thu 3 Dec
+  1735,12  F1  Help
+  1833,12  ← Back
+  39,74  Search
+  348,69  Report iss…
+  467,69  Options
+  333,93  ScrollArea
+  57,100  Lists and trees
+  333,113  Many items  ·  text Host, look Host, sample width Full width
+  57,124  Scrolling and gestures
+  574,137  Try it
+  1093,137  Steps
+  1622,137  Log
+  76,149  ScrollArea
+  76,173  Gestures (tap, press, drag, swi…
+  340,172  Row 0
+  1822,172  Tap
+  76,197  Refresh heartbeat
+  340,197  Row 1
+  1822,197  Tap
+  57,221  Forms
+  340,223  Row 2
+  1822,223  Tap
+  76,245  Form rows (switch, check, radi…
+  340,249  Row 3
+  1822,249  Tap
+  76,269  Tab strip and segmented control
+  340,275  Row 4
+  1822,275  Tap
+  57,294  Dialogs
+  340,301  Row 5
+  1822,301  Tap
+  57,318  Choosers
+  340,327  Row 6
+  1822,327  Tap
+  76,342  Picker (drop-down with search)
+  340,353  Row 7
+  1822,353  Tap
+  76,366  Path field (browse the person's…
+  340,379  Row 8
+  1822,379  Tap
+  57,390  Text
+  340,405  Row 9
+  1822,405  Tap
+  76,415  Multi-line text field
+  340,431  Row 10
+  1822,431  Tap
+  76,439  Rich text (links, selection)
+  340,457  Row 11
+  1822,457  Tap
+  57,463  Feedback
+  76,487  Toasts
+  340,483  Row 12
+  1822,483  Tap
+  76,511  Status line
+  340,508  Row 13
+  1822,508  Tap
+  76,536  Tooltip and hover
+  340,534  Row 14
+  1822,534  Tap
+  76,560  Cards: badges, chips, progress,…
+  340,560  Row 15
+  1822,560  Tap
+  76,584  Icons
+  340,586  Row 16
+  1822,586  Tap
+  57,608  Tables
+  340,612  Row 17
+  1822,612  Tap
+  76,632  Table
+  340,638  Row 18
+  1822,638  Tap
+  57,657  Files
+  340,664  Row 19
+  1822,664  Tap
+  76,681  Files view (the sample home)
+  340,690  Row 20
+  1822,690  Tap
+  57,705  Embedded views
+  340,716  Row 21
+  1822,716  Tap
+  76,729  Chat view (a scripted assistant)
+  340,742  Row 22
+  1822,742  Tap
+  76,753  Browser view (sample pages)
+  340,768  Row 23
+  1822,768  Tap
+  76,777  Terminal view (a scripted shell)
+  340,794  Row 24
+  1822,794  Tap
+  76,802  Editor view (a sample file)
+  340,820  Row 25
+  1822,820  Tap
+  76,826  Audio view (a sample player)
+  340,845  Row 26
+  1822,845  Tap
+  76,850  Camera view (sample cameras)
+  340,871  Row 27
+  1822,871  Tap
+  57,874  Input diagnostics
+  57,898  Results
+  340,897  Row 28
+  1822,897  Tap
+  76,923  Summary
+  249,923  0 of 168
+  340,923  Row 29
+  1822,923  Tap
+  76,947  Reports
+  340,949  Row 30
+  1822,949  Tap
+  340,975  Row 31
+  1822,975  Tap
+  340,1001  Row 32
+  1822,1001  Tap
+  333,1013  Event log: 1665 events given to the bench
+  31,1036  36 of 46 · 1 chosen
+  1779,1044  1 Main
+  1845,1044  2 media

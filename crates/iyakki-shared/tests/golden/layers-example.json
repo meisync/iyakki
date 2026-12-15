@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "layers": [
+    {
+      "layer": "base",
+      "version": "0.1.0-alpha.13",
+      "commit": "5d6e7f8",
+      "commit_full": "5d6e7f8000000000000000000000000000000000",
+      "tree_clean": true,
+      "profile": "release",
+      "target": "x86_64-unknown-linux-musl",
+      "built": 1764547200,
+      "host_class": "build-amd",
+      "sha256": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+      "provides": {
+        "base_abi": "1"
+      },
+      "requires": {},
+      "via": {
+        "kind": "image"
+      }
+    },
+    {
+      "layer": "core",
+      "version": "0.1.0-alpha.13",
+      "commit": "1a2b3c4",
+      "commit_full": "1a2b3c4000000000000000000000000000000000",
+      "tree_clean": true,
+      "profile": "release",
+      "target": "x86_64-unknown-linux-musl",
+      "built": 1764550800,
+      "host_class": "build-amd",
+      "sha256": "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+      "provides": {
+        "core_contract": "0.2"
+      },
+      "requires": {
+        "base_abi": "1..1"
+      },
+      "via": {
+        "kind": "image"
+      },
+      "previous": {
+        "version": "0.1.0-alpha.12",
+        "commit": "c718cab",
+        "sha256": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+      }
+    },
+    {
+      "layer": "ui",
+      "version": "0.1.0-alpha.13",
+      "commit": "1a2b3c4",
+      "commit_full": "1a2b3c4000000000000000000000000000000000",
+      "tree_clean": false,
+      "profile": "release",
+      "target": "x86_64-unknown-linux-musl",
+      "built": 1764554400,
+      "host_class": "build-amd",
+      "sha256": "4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d",
+      "provides": {},
+      "requires": {
+        "core_contract": "0.2..0.2"
+      },
+      "via": {
+        "kind": "patch",
+        "name": "fix-tile"
+      },
+      "note": "kept by the reader"
+    }
+  ],
+  "future_top_field": {
+    "a": 1,
+    "b": [
+      1,
+      2
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+# F-GIT-06 (the first-run screen only): the GIT tile of the real shell with no connection shows the connection selector on Local clones, the calm first-run text with Add connection..., the table heads Name, Description and Branch, and the empty clones line; a click on the Name head flips its sort arrow. No host was asked.
+timeout: 240
+--- ui
+tile Build | GIT
+snap
+buttons
+click Name
+snap
+--- expect
+must ^Local clones · this computer \(0\)$
+must ^Connect a Git host to browse its repositories$
+must ^Add connection\.\.\.$
+must ^BUTTONS: connection ; Refresh ; Show log ; Add connection
+must ^Name ▲$
+must ^Description$
+must ^Branch$
+must ^Name ▼$
+must ^No clones yet\. Clone a repository of a host \(C\)

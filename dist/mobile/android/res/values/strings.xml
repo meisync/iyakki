@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">IYAKKI</string>
+    <string name="close">Close</string>
+    <string name="stop_wrong_certificate">Stopped: this is not the computer you paired (the certificate is different). Nothing more was sent. If the computer was set up again, pair it again.</string>
+    <string name="stop_no_certificate">Stopped: the computer\'s certificate could not be checked.</string>
+    <string name="stop_left_computer">Stopped: the page tried to leave the computer.</string>
+    <string name="stop_no_answer">The computer did not answer. Is it on, and on this network?</string>
+    <color name="ic_launcher_background">#14181F</color>
+    <string name="state_connecting">Connecting…</string>
+    <string name="state_pinned">Connected. The certificate is the one you trusted.</string>
+    <string name="state_public">Connected. The certificate was checked by the phone.</string>
+    <string name="stop_http">The computer answered, but not with its client page. On the computer switch on Settings, Remote access, Web access and Connect a client.</string>
+    <string name="stop_refused">The computer is there but refused the connection on this port. On the computer switch on Settings, Remote access, Web access, and check the port (8443 unless it was changed).</string>
+    <string name="stop_unreachable">The phone cannot reach this address from the network it is on. At home use the home Wi-Fi; away from home turn on the VPN to home.</string>
+    <string name="stop_name">The computer\'s name could not be found on this network. Add the computer by its IP address, or scan a new code (it carries the addresses).</string>
+    <string name="stop_tls">The secure connection to the computer could not be set up.</string>
+    <string name="stop_relay">The phone could not start the connection for this computer. Close and open the app, then try again.</string>
+</resources>

@@ -1,0 +1,33 @@
+# DISKS: the drive list shows the SD card, the system drive says it cannot be unmounted, ejected or changed, Properties and Refresh read only, the filter hides a drive that does not match (nothing is mounted, unmounted, ejected or written)
+name: disks-system-drive-guard
+devices: real
+restore: none (read-only; the filter is emptied again)
+row: F-SDK-924
+doc: DISKS (Devices and System): the boot drive is marked SYSTEM DRIVE, its partitions are listed, Properties says it is an IYAKKI system volume that cannot be unmounted, ejected or changed, Refresh keeps the list, the filter box (/) hides the drive for a text that does not match
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button DISKS
+click DISKS
+wait app="Disks"
+shot list
+expect-not-blank
+expect-state-text SYSTEM DRIVE
+expect-state-text IYAKKI-BOOT
+expect-state-text IYAKKI-DATA
+click Properties
+shot properties
+expect-state-text cannot be unmounted, ejected or changed
+click Refresh
+shot refreshed
+expect-state-text SYSTEM DRIVE
+key /
+text zzzq
+shot filtered
+expect-no-state-text SD / eMMC . SYS
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+shot cleared
+expect-state-text SD / eMMC . SYS
+expect-state-text SYSTEM DRIVE

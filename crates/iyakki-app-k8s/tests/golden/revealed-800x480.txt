@@ -1,0 +1,43 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 40 button Back
+rrect 87.8 8 89.899994 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Refresh
+hit 87.8 8 89.899994 24 41 button Refresh
+rrect 181.7 8 185.59999 24 8 1c1f28ff
+text 196.2 12.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 181.7 8 185.59999 24 50 button Allow%20changes%3A%20off
+rrect 371.3 8 107.299995 24 8 1c1f28ff
+text 385.8 12.5 15 eaedf4ff bold Fold%3A%20off
+hit 371.3 8 107.299995 24 72 button Fold%3A%20off
+rrect 482.59998 8 124.7 24 8 46e1ffff
+text 497.09998 12.5 15 000000ff bold Hide%20values
+hit 482.59998 8 124.7 24 55 button Hide%20values
+text 20 40 14 eaedf4ff bold Secrets%20%C2%B7%20data%2Fdb-password
+text 20 62.9 13 74d6a0ff regular The%20values%20are%20shown.%20v%20hides%20them%20again.
+hit 20 62.9 760 24 71 button Dismiss%20message
+rect 20 112.450005 84.899994 1 3a3f4eff
+text 31.999998 92.450005 15 acb2c2ff bold Summary
+hit 20 86.450005 84.899994 27 10 tab Summary
+rect 108.899994 112.450005 60 1 3a3f4eff
+rect 108.899994 111.450005 60 2 46e1ffff
+text 121.49999 92.450005 15 eaedf4ff bold YAML
+hit 108.899994 86.450005 60 27 11 tab YAML
+rect 172.9 112.450005 76.2 1 3a3f4eff
+text 184.9 92.450005 15 acb2c2ff bold Events
+hit 172.9 86.450005 76.2 27 12 tab Events
+rect 253.09999 112.450005 84.899994 1 3a3f4eff
+text 265.09998 92.450005 15 acb2c2ff bold Related
+hit 253.09999 86.450005 84.899994 27 13 tab Related
+clip 20 121.450005 760 338.55
+text 20 121.450005 13 f0c068ff regular The%20values%20are%20shown%20in%20clear%20text.%20v%20hides%20them.
+text 20 141 12 eaedf4ff mono apiVersion%3A%20v1
+text 20 157.20001 12 eaedf4ff mono kind%3A%20Secret
+text 20 173.40001 12 eaedf4ff mono metadata%3A
+text 20 189.6 12 eaedf4ff mono %20%20name%3A%20db-password
+text 20 205.80002 12 eaedf4ff mono %20%20namespace%3A%20data
+text 20 222 12 eaedf4ff mono data%3A
+text 20 238.20001 12 eaedf4ff mono %20%20password%3A%20hunter2
+endclip

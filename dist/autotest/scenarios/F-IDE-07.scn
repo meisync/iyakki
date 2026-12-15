@@ -1,0 +1,36 @@
+# lane r2 hp-t7 2026-12-14: the AI IDE Board tab (the usual one) on a real machine: the four views are switched, a sort header is pressed; no row is moved, added or deleted Not yet run by the runner (the disk was above 85 percent, run.py refused); the steps were checked by hand.
+row: F-IDE-07
+targets: real
+feature-sha: b783f47f0033e7f3
+doc: BOARD in the AI IDE: the Board tab shows the project's FEATURES.md as Table, Board, Phases and Graph and the views switch; the sort buttons order the table
+clause: 1 the Board tab of the AI IDE opens on the open workspace and its four views (Board, Table, Phases, Graph) and the sort header buttons can be pressed
+not-covered: moving a row between columns, adding or deleting a row, Bugs chip and severity (the workspace has one planned row and no bug), the SDK Board (see F-SDK-3101), Run tests and Coverage
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+skip-unless-button Board 1
+click Board 1
+expect-button Table
+expect-button Phases
+expect-button Graph
+shot table
+expect-not-blank
+click Phases
+shot phases
+expect-changed
+click Graph
+shot graph
+expect-changed
+click Board
+shot board
+expect-changed
+click Table
+click sort Status
+click sort ID
+shot sorted
+expect-not-blank

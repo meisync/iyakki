@@ -1,0 +1,44 @@
+# lane r2 hp-t7 2026-12-14: PDF reader on a real machine from the Downloads list (the person placed iyakki-test.pdf in Downloads)
+row: F-SDK-925, F-SDK-1600, F-SDK-998
+targets: real
+feature-sha: ab9d2e93693ddb0f
+doc: PDF: the Downloads list opens a PDF, Next page, Previous page, Zoom in, Zoom out, Fit width, Page list and Find are used, Close returns to the list
+clause: 1 the PDF app lists Downloads, opens a file, shows Page 1 of N, turns pages and changes the zoom step, and Close returns to the list
+not-covered: a password-protected file, a typed path, Copy page and Copy all text (the clipboard is left alone), the lit search matches by pixel
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Media
+click group Media
+skip-unless-button PDF
+click PDF
+wait app=PDF
+skip-unless-button iyakki-test.pdf
+shot list
+expect-button Open file
+click iyakki-test.pdf
+wait text="Page 1 of"
+shot page1
+expect-not-blank
+expect-button Next page
+expect-button Zoom in
+click Next page
+wait text="Page 2 of"
+shot page2
+click Previous page
+wait text="Page 1 of"
+click Zoom in
+click Zoom in
+shot zoomed
+expect-button Zoom out
+click Zoom out
+click Fit width
+wait text="fit width"
+click Page list
+shot pagelist
+expect-not-blank
+key Escape
+click Close
+wait app=PDF
+expect-button iyakki-test.pdf
+shot closed

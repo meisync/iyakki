@@ -1,0 +1,10 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 66.8 31.499998 8 ffc45eff
+text 44 16.25 15 000000ff bold Runs
+hit 28 8 66.8 31.499998 1 button Runs
+rrect 102.8 8 66.8 31.499998 8 1c1f28ff
+text 118.8 16.25 15 eaedf4ff bold Jobs
+hit 102.8 8 66.8 31.499998 2 button Jobs
+text 28 47.5 14 eaedf4ff bold No%20agent%20runs%20yet
+text 28 67.1 14 acb2c2ff regular Turn%20on%20Agent%20mode%20in%20Chat%20%28Ctrl%2BG%29%20and%20ask%20for%20something.

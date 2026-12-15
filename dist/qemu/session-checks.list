@@ -1,0 +1,150 @@
+# The named checks of dist/qemu/session-checks.py, one boot for all of them. Format: name | rows it proves (comma separated) | what it looks at.
+# Each name is a function check_<name> in session_checks_defs.py and a test of the same name in crates/iyakki-core/tests/qemu_session.rs.
+# A row is raised to Test 70 only when its check printed PASS in a run (see docs/development/QEMU-TESTS.md).
+profile: ram
+dev_doctor | F-DOCTOR-03 | `iyakki dev doctor` over the real developer-mode channel answers with the running system's report; the offline `iyakki doctor` says it cannot see that part
+dev_info_compat | F-CORE-19 | `iyakki dev info` prints the compat report: core, contract and client protocol versions, the paired computer as a peer, the deprecated names list
+coldplug_extra_pass | F-BOOT-27 | the real boot log shows the repeated coldplug pass loading aliases that appeared after the first batch of drivers
+components_record | F-UPD-16 | components-installed.json on the booted image holds facts that agree with the running kernel, program and release file
+private_store_roundtrip | F-APPS-44 | the private store server program starts on loopback, answers /healthz, serves a signed catalog, takes a published package and lists it
+pkg_trust_levels | F-APPSTORE-02 | `iyakki pkg verify` on the real image gives Unsigned, Community, Trusted, Verified and Revoked for the matching key set-ups
+device_name | F-NAME-03 | the stable device name, its mDNS firewall rule for private networks only, the announced developer service and the startup row
+dev_approval_banner | F-DEV-13 | a pending shell request shows as a DEV banner on the Home screen (read with `dev state`) and is answered on the guest's own screen
+a11y_labels | F-A11Y-01 | the running shell's own clickable regions all carry an accessible name (the `dev state` buttons of the screen)
+auth_tile | F-AUTH-01,F-AUTH-04,F-AUTH-05 | the AUTH tile adds a code by typing, shows the RFC 6238 value with a countdown, makes, renames and deletes groups, asks before deleting a code
+devtools_tile | F-DEVT-01,F-DEVT-04 | the DEV TOOLS tile lists thirteen tools, formats JSON, checks ports and pings 127.0.0.1 through the real screen
+home_layout_page | F-SHELL-34 | Settings, Home layout: a group is made, renamed, gets a tile moved into it, the delete card counts the tiles, built-in groups refuse rename, delete and reorder
+move_tile_keys | F-SHELL-31 | `m` on Home lists the groups, a pick moves the tile with a notice and Undo, `u` puts it back
+desktop_views | F-VIEW-01 | Settings, Desktop views: a view is made, one from a template, renamed, moved and deleted
+theme_switch | F-SHELL-41 | Settings, Account: Light, High contrast and Dark are applied at once and measured on the real screen
+power_key_card | F-KBD-05 | QEMU's ACPI power button opens the Lock, Restart, Sleep, Power off, Cancel card on Home
+flows_templates_and_runs | F-FLOW-11,F-FLOW-24,F-FLOW-23 | FLOWS lists the templates, makes the health check flow, runs it, Esc steps back, d deletes after a question
+firewall_presets | F-FW-06 | Settings, Firewall, Advanced, Presets: the form of on/off choices; turning one on and Save changes the rules in force
+router_page | F-ROUTER-07 | Settings, Model router: the page with registry, strategy, budget, latest run; the on/off switch
+shared_folders | F-SHARE-06,F-SHARE-08,F-SHARE-12 | a folder is shared with a secret link, fetched with wget, the firewall question, Stop all, /proc refused
+system_update_page | F-UPD-06,F-UPD-25,F-UPD-04 | Settings, System update: installed line, Channel cycle, How often, Check for updates, Roll back with nothing kept
+model_host_scan | F-MODELHOST-03 | Settings, Models, Scan this network: nothing before the click, the guest's /24 only, nothing added
+screen_saver_idle | F-SCRN-02 | the saver's preview on the real display: pure black with the IYAKKI logo, ending by itself
+checkup_steps | F-CHECKUP-01,F-CHECKUP-03 | the CHECK-UP tile runs its steps on the guest: network Pass, keyboard Pass on three real keys, missing hardware Skipped with a plain note, camera and microphone only on their own button
+store_installed_lifecycle | F-APPSTORE-24,F-APPS-05 | STORE: a developer-installed skill is listed, the details page of an official one, rating, Turn off, Remove after a question
+browser_engine_pages | F-BROW-29,F-BROW-42,F-BROW-08 | the Browser tile on pages served by the guest: ::before content, script run, canvas and SVG pixels, the per-site scripts switch
+browser_devtools_panel | F-BROW-67 | F12 opens the Developer tools panel in the Browser tile, Esc and Close close it
+browser_devtools_honest | F-BROW-74 | on a reader page the panel says plainly that no page probe reported
+browser_short_words | F-BROW-37 | the address bar's own short word is added and used
+panes_and_chords | F-SHELL-37,F-SHELL-38,F-SHELL-39 | the LAYOUT list with the memory gate line, two panes side by side, Ctrl+Alt+Right and Left through the QEMU keyboard, an app in the right pane
+media_samples | F-MEDIA-01,F-MEDIA-03 | the MEDIA tile scans the built-in samples, plays one through the kernel's sound card (ALSA stream RUNNING), stops, narrows the list by a search
+store_setup_recommended | F-SETUP-03 | Store, Setup: the machine line, the no-GPU hiding, k3s recommended, the Recommended filter
+config_daily_check | F-UPD-12 | the store.daily_check setting through `dev config` (scope granted on the screen) and what the System update page says
+
+app_events_connectivity | F-SDK-195 | SAMPLE Events: link down and up through the QEMU monitor, the Network line and the lines without (late)
+app_events_late_after_away | F-SDK-188,F-SDK-190 | the link changes while SAMPLE is closed: the lines arrive (late), no inbox note
+app_events_settings_switch | F-SDK-192 | Settings, App events: the registration is listed, its switch off stops the events
+app_events_flow_and_settings | F-SDK-199 | a setting changed through dev config shows in SAMPLE's settings line
+
+app_events_waits_while_away | F-SDK-190 | an event that happens while SAMPLE is closed waits (Settings, App events counts it) and arrives when SAMPLE opens
+app_events_lock | F-SDK-196 | the screen lock and unlock reach SAMPLE as a session event
+
+app_events_foreground | F-SDK-188,F-SDK-209 | SAMPLE goes to the back for Settings and comes to the front again: the Heard log says app lifecycle foreground or background
+app_events_volume | F-SDK-197,F-SDK-209 | a hot-plugged disk is mounted and unmounted in the guest: SAMPLE's Heard log says volume mounted, then unmounted
+
+app_events_permissions | F-SDK-218 | Settings, App events, Take its permission away: SAMPLE gets app.permissions (needs the cand4 image)
+
+browser_data_protection | F-VAULT-06 | Settings, Browser: protect, reset and stop protecting the browser data through the page
+
+profile: data
+editor_run_wasm | F-EDIT-16 | the EDIT tile runs a .wat file with F5 in the sandbox and shows the result under the text
+doctor_share_preview | F-DIAGSHARE-02 | DOCTOR, Share diagnostics shows what will be saved, saves it with mode 600, redacted
+dev_patch_delta | F-UPD-09 | dev patch: a delta pack against the file on the device, a wrong old version refused, applied live after the approval on the screen, removed
+
+dev_patch_same_id_delta | F-UPD-09 | KI-999 on an image with the fix: a delta with the id of a live patch is refused and the live patch stays (skipped on older images)
+
+app_events_survive_restart | F-SDK-190 | the registration file stays and an event that waited arrives after a hard restart of the guest (data volume)
+
+profile: clock
+clock_floor_lifted | F-CLOCK-01 | a virtual hardware clock at 2024-01-01 is lifted at the start of boot to the image's date
+
+profile: idle
+screen_saver_idle_timer | F-SCRN-01 | one minute of real idle time, developer mode switched off in the guest: the saver starts (pure black, logo), a key wakes it
+
+profile: full
+k8s_real_cluster | F-K8S-19,F-K8S-20,F-K8S-23,F-K8S-12 | k3s installed by the Store's own click (guest internet) and started from Settings; the K8S tile on the real cluster: namespaces with counts, a pod, its logs
+system_tile_pods | F-SYS-06,F-SYS-07,F-SYS-08 | SYSTEM tile on the running cluster: pods named in Processes, grouped by service with request and limit, what is it busy with shows the log tail
+quick_install_registry | F-INST-25,F-INST-21,F-SETUP-19,F-INST-19 | Store, Setup, Data: the in-cluster registry installed by the click (guest internet), limits and volume policy, the answer on the service, Remove with the data question
+quick_install_gitea | F-K8S-30 | Store, Setup, Coding agents: Gitea installed by the click, ClusterIP only, answers on 127.0.0.1:3300
+k3s_popup_stop_start | F-SETUP-09 | the k3s popup: Stop, then Start
+profile: usb
+app_events_usb | F-SDK-203,F-SDK-209 | a USB mouse plugged into the guest through the QEMU monitor and taken out: the Heard log says usb added, then usb removed
+
+profile: ui_process
+ui_process_tree | F-SPLIT-03 | iyakki.ui=process: process 1 is the core and iyakki-ui its child with the core's socket, no shell thread in the core, the boot screen let go of the display, the screen read through `dev state`
+ui_process_screen | F-SPLIT-03,F-SPLIT-07 | the program draws Home and Settings through the socket, driven by keys typed at the guest keyboard (dev input does not reach it), the Account page is found by its search box
+ui_process_socket | F-SPLIT-03,F-SPLIT-07 | the socket is 0600 in a 0700 folder owned by the program's user, an unprivileged peer is refused at the folder and, with the modes opened, by the core's peer check
+ui_process_restart | F-SPLIT-03 | kill -9 of the program: the core restarts it (audit: exit by signal 9, start 2) and the screen is back
+ui_process_stays_up | F-SPLIT-03 | the program is not restarted by itself: after 420 s of guest uptime the audit shows no exit of its own (the 100,000-call cap closed its connection after about four minutes: status 5, signed out)
+profile: ui_default
+ui_default_thread_way_back | F-SPLIT-03 | the way back: iyakki.ui=thread on the kernel command line leaves the program in the image unused and runs the shell as a thread of the core
+ui_default_tree | F-SPLIT-03,F-SPLIT-07 | the DEFAULT (no iyakki.ui on the command line): process 1 is the core, iyakki-ui its child with the core's socket, no shell thread in the core, the screen read through dev state
+ui_default_input | F-SPLIT-03,F-SPLIT-07 | `iyakki dev input` key and tap reach the program through DevModeFacet over the socket (Settings opens, Esc goes home)
+ui_default_scenarios | F-SPLIT-03,F-SPLIT-07 | device scenarios (home-launcher, settings-pages, model-picker, firewall-page-text must pass; the two wheel scenarios fail the same way in the old way and are listed as known) run on the default program through dev input
+ui_default_socket | F-SPLIT-07 | the socket is 0600 in a 0700 folder, an unprivileged peer is refused at the folder and by the peer check
+ui_default_restart | F-SPLIT-03 | kill -9 of the program: the core restarts it and the screen is back
+ui_default_resume | F-SPLIT-03,F-SHELL-65 | developer mode on and the resume switch on: a kill of the program puts the person back at the open app without the password (the ticket is the core's, over the socket)
+ui_default_resume_vault | F-SDK-1370 | KI-1600: after a kill -9 of the program and a developer-mode resume the vault the core holds stays open, read from the core (doctor report), not from an audit line
+ui_default_app_data_restart | F-SDK-723,F-SPLIT-03 | an SDK app's data survives the death of the program: the Appearance key t writes the person's choice through CoreAppData, the core's own file holds it, kill -9 of the program keeps it, the new program reads it back through the socket (the same key then switches it off)
+ui_default_files_view | F-SDK-723,F-SPLIT-03 | the Files view of the SDK EDIT lists the person's own folder through CoreFiles: a file put in the home folder is on the screen
+ui_default_terminal_view | F-SDK-723,F-SPLIT-03 | the Terminal view of the SDK CLI runs a command in the core's terminal (CoreTerminal): the line and its output are on the screen
+ui_default_s1_cloud | F-SPLIT-10 | S1 facet cloud on the default build: Settings, Cloud mode reads the mode through the core and the key c cycles the setting through the core (notice per press, back where it began)
+ui_default_s1_braille | F-SPLIT-10 | S1 facet braille on the default build: Settings, Accessibility, Braille display on and off through the core with the status the core reports (no display in the guest)
+ui_default_resident | F-SPLIT-03 | evidence: resident memory (VmRSS) of the core and iyakki-ui in the booted default image and the sizes of both programs
+ui_last_resort | F-SDK-721 | kill -9 of the program in a row until the supervisor gives up: the core's loud audit line (round 1 of 5), the status file `waiting`, the `UI program` row in `dev status`, the program started again after the 30 s pause (image core without the shell thread)
+
+profile: ui_devpage
+ui_devpage_paired_by_default | F-SDK-720,F-SPLIT-03 | the DEFAULT build, never restarted: the account, developer mode, the pairing code and the shell answer all go through the real Developer mode page of the program; dev state, input and screenshot work
+ui_devpage_uisocket_truth | F-SDK-723,F-SDK-1302 | D-SPLIT-FACET-UISOCKET: the Developer mode page of the program shows the core's own UI socket line with no switch, a press of U is refused in words, the program keeps running and the refusal is an audit line
+ui_devpage_page_opens | F-SDK-720 | the Developer mode page opens in the program and lists the paired computer from the core own keys
+ui_devpage_scope_toggle | F-SDK-720 | one scope of the paired computer is toggled on and off on the page: dev whoami shows it, the core audits both changes
+ui_devpage_trust_switch | F-SDK-720 | the trusted-computer switch is switched on and off on the page; the core audits both
+
+profile: ui_live
+live_hot_stock_first_push | F-SPLIT-02,F-SPLIT-06 | a program without the live route stores the first push for the next start; after one restart the device runs it (the old way, once)
+live_hot_three_pushes | F-SPLIT-02,F-SPLIT-06 | the flag by patch, then three `dev push-apps` in a row: process 1, the guest's uptime and the boot count unbroken, the program and build note changed, the shell back
+live_hot_ui_only | F-SPLIT-02,F-SPLIT-03 | `dev push-apps --target /usr/bin/iyakki-ui`: only the UI program is a new process, the core keeps process 1, its program and its uptime
+live_core_keeps_ui_program | F-SDK-1372,F-SDK-1371 | a pushed UI program is named in /run/iyakki/live/ui-program and still runs after a live core push (not the image's file); no devcluster alert (guest has no k3s: said so in the evidence)
+live_hot_refusals | F-SPLIT-02,F-SPLIT-06 | a program that cannot start and a delta against a program nobody runs leave the old program running and nothing stored
+live_hot_rollback | F-SPLIT-06 | a new core that never reports healthy: the watchdog starts the old program again, a new live push is held back until the device restarts
+live_hot_stays_signed_in | F-SDK-760 | after a live push of the core the person is still signed in: not the sign-in screen, the hand-over window is in the data folder, the UI program is a new process of the new core
+live_hot_children_once | F-SDK-761 | the helpers, k3s and tile helpers that are children of process 1 are the same after a live core push and no helper runs twice (skipped on a guest that runs none)
+live_hot_kept_for_next_start | F-SDK-763 | two live pushes, then a restart of the guest: the last pushed core program runs (skipped on a RAM-disk root that does not lay stored layers)
+live_tile_walk_record | F-SDK-724 | every launcher tile opened, drawn and left in this guest, the record written as tilewalk-WAY.json; run once as booted (program) and once with iyakki.ui=thread, then tilewalk.py compare fails on a tile that differs
+
+profile: ui_split
+split_s1_system_host_facts | F-SDK-1303,F-SDK-723 | S1 host: the SYSTEM tile's Processes list names the programs the guest's own `ps` shows (iyakki-ui among them), never 'core does not serve'
+split_s1_host_beyond_power | F-SDK-1303,F-SDK-723 | S1 host beyond the power card: Settings Computer shows the DMI product the guest's /sys holds, Power agrees with the batteries in /sys
+split_s1_monitors | F-SDK-1303,F-SDK-723 | S1 monitors: Settings Displays shows the width and height of the screen the program's own screenshot has
+split_s1_media_server_switch | F-SDK-1303,F-SDK-723 | S1 media: Shared folders, key m switches the media server on after its question and off; the port the page names listens in the guest, then closes
+split_s1_audio_route | F-SDK-1303,F-SDK-723 | S1 audio route: Settings Sound names a sound card of the guest's /proc/asound/cards
+split_s10_devtools_read | F-SDK-1462,F-SDK-1300 | S10 DEV TOOLS reads `@/path` through the core: formatted content on the page, files.port.read in the audit without the content, /etc/shadow refused in words
+split_s10_pdf_downloads | F-SDK-1462,F-SDK-1300 | S10 PDF lists Downloads through the core and opens a real PDF: files.port.read of its name
+split_s10_skills_file | F-SDK-1462,F-SDK-1300 | S10 SKILLS takes a skill file by path: the core reads it (files.port.read), nothing installed
+split_s10_lab_picture | F-SDK-1462,F-SDK-1300 | S10 LAB takes a picture file as its source: the core reads it (files.port.read of the PNG)
+split_s10_rag_delete | F-SDK-1462,F-SDK-1300 | S10 RAG indexes a document file and deletes it: the file is gone from the disk and the core wrote files.port.remove
+split_s10_doctor_media_folders | F-SDK-1462,F-SDK-1300 | S10 DOCTOR lists the person's media folders through the core: a made folder is named on the page
+split_s10_mesh_config | F-SDK-1462,F-SDK-1300 | S10 MESH saves the connection address as administrator: the guest's mesh.json holds it, files.port.config.set mesh in the audit (guest refusal not covered)
+split_s10_linuxwin_usage | F-SDK-1462,F-SDK-1301 | S10 LINUX WINDOW shows a window's use from the core's family_usage; SKIPs when no program can be started in the image
+split_s10_voice_mic_truth | F-SDK-1462,F-SDK-1301 | S10 VOICE asks the core about a hidden T2 microphone: the guest has none, the page shows no T2 explanation
+split_boot_status_file | F-SDK-1481,F-SDK-1840 | the core's early-boot indicator: /run/iyakki/boot-status is whole (phase, percent, stage), ready at 100 after boot, and the serial log's indicator line comes before the UI-program line
+split_boot_screen_handover | F-SDK-1482,F-SDK-1840 | the program's boot screen hands over: boot status ready, iyakki-ui (child of process 1) holds the display device, `dev state` shows its screen
+split_uisocket_page_matches_core | F-SDK-1302,F-SDK-1390,F-SDK-1841 | the Developer mode page's UI socket line says on exactly when the socket file exists and the program is connected
+split_web_engine_profile_and_limits | F-SDK-1400,F-SDK-1401,F-SDK-1842 | web engine: the helper is a child of process 1 with the person's profile folder web-profile/admin (0700) as its cwd; tabs beyond eight refused; SKIPs without the optional engine
+split_mode1_frame_page | F-SDK-1425,F-SDK-1846 | mode 1 (frame): /frame/ with the shell policy, a loopback address refused with 403 and an audit line, a made-up view token refused (WRITTEN, NOT RUN; SKIPs on 404)
+split_mode3_connect_window | F-SDK-1425,F-SDK-1847 | mode 3 (local browser): the choice browser is answered openly with the banner mode_connect_missing and an audit line, /connect/download answers 200 or 404 (WRITTEN, NOT RUN; the real window run needs a host browser)
+split_mode_picker | F-SDK-1425,F-SDK-1848 | the mode picker: /modes lists three modes with readiness, set frame, read back, nonsense refused, put back, audit remote.mode.set (WRITTEN, NOT RUN)
+split_s1_media_view_file | F-SDK-1303,F-SDK-723 | S1 media: SAMPLE's Media tab lists a WAV put in the home Audio folder and opens it through the core (written, not run)
+split_s1_browser_view_page | F-SDK-1303,F-SDK-723 | S1 browser: SAMPLE's Browser tab loads a one-line page the guest serves with busybox httpd (written, not run; SKIPs without busybox httpd)
+split_s2902_app_tool_listed | F-SDK-2902,F-SDK-2480 | an open SDK app's chat tools are in the core's tool list under its id and gone after it is left (the assistant calling one needs a scripted model: not written)
+
+profile: ui_web
+split_web_pixel_stream | F-SDK-1425,F-SDK-1420,F-SDK-1421,F-SDK-1843 | remote client mode 2 on the default image (iyakki.web=http:8080): sign in, a real picture from iyakki-ui, a key changes it, session file 0600 and audit open/close
+split_web_wrong_token_refused | F-SDK-1425,F-SDK-1421,F-SDK-1844 | remote client refusals: wrong password, no cookie, forged cookie, wrong CSRF and foreign origin are refused and open no session
+split_web_session_limits | F-SDK-1425,F-SDK-1421,F-SDK-1844 | remote client limits: two windows per person, the third refused with web.session.refused, a closed window gives its place back
+split_web_program_killed | F-SDK-1425,F-SDK-1420,F-SDK-1845 | remote client when iyakki-ui is killed: the page's connection ends loudly, the audit has web.session.lost or close, the program returns, a new sign-in gets a picture

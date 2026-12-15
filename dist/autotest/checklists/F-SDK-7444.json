@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-7444",
+ "feature_sha": "50b2eb19269a7b9a",
+ "title": "STORE, Setup: the Voice card is listed and (on a machine with Lemonade",
+ "clauses": [
+  {
+   "id": "voice-pack-flow",
+   "text": "STORE, Setup: the Voice card is listed and (on a machine with Lemonade and the voice pack installed) offers its remove button; read only",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "On a machine with Lemonade running: STORE, Setup, card Voice: press Remove the voice pack (undo), tick Also delete its data, confirm; then Install and wait for Installed.",
+     "expect": "both flows ask first, the card goes Not installed and back to Installed.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

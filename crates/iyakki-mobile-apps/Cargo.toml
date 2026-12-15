@@ -1,0 +1,22 @@
+[package]
+name = "iyakki-mobile-apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# MOBILE VIEW (EXPERIMENTAL, D-MOBILE-60, F-MOB-45..47): SDK apps that run ON the phone and ask the computer for what they show. This crate
+# is what both ends share: the device's scopes, the request and answer lines of a port call, the phone's side of a port (it asks, keeps
+# the last answer and never blocks) and the computer's side (it checks the scope, calls the real port, answers), and the AI IDE's phone
+# app over the agent inbox. It depends on the UI SDK and the launcher's top bar only: no socket, no file, no clock; the lines are carried by whoever links it.
+
+# cdylib: the WebAssembly module the computer serves to its client page (dist/mobile/build-apps.sh); rlib: the computer's side and the tests
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+# the OS top bar over the app (F-MOB-49); the launcher crate depends on the UI SDK only
+iyakki-app-launcher = { path = "../iyakki-app-launcher" }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

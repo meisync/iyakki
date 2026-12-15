@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-3111",
+ "feature_sha": "fcccac1fb9054c52",
+ "title": "TALES on the SDK: the cover, the coverage line and the picture log are",
+ "clauses": [
+  {
+   "id": "tales-cover",
+   "text": "TALES on the SDK: the cover, the coverage line and the picture log are drawn after Make pictures",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "Look at the screenshot of the story page.",
+     "expect": "a cover above the title and a picture above each caption.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

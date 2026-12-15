@@ -1,0 +1,28 @@
+[package]
+name = "iyakki-app-runlog"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The full RUNS screen as an SDK app (owner decision 2026-11-26: every app on the UI SDK): what the person's agents did, step by step, with the integrity check of the record, delete (asks) and the detached jobs with their log, Stop and Dismiss, as a UiApp over a RunLogPort. The same source is a shell tile and a browser-preview app."
+
+# The older tile stays in the tree as a dev-dependency, only so the parity tests can drive both with the same data; it goes with the tile.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+serde_json = { version = "1", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-kit = { path = "../iyakki-tile-kit" }
+serde_json = "1"
+
+[features]
+# The wasm32 export (src/guest.rs) and the core-backed port over the tile's `call` (src/core_port.rs).
+tile = ["dep:iyakki-sdk-tile", "dep:serde_json"]

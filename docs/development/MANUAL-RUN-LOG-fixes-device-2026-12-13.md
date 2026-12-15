@@ -1,0 +1,18 @@
+# Manual real-run log, lane fix-device, 2026-12-13
+
+Goal: see the fixes of `integration/beta.2` at 3e3618c0e (commits c6371e018 and 02b78cacb) on real x86_64 machines. The UI program (`iyakki-ui`, `--features socket-shell`, device profile, `--locked`) was built in the developer namespace of the Mac mini 2018 (`macmini-disk`, claim build-z, 653 s, exit 0; the pod needed `rustup target add x86_64-unknown-linux-musl` and a copy of the image's rustup home), fetched with `dev kube pull`, sha256 d7f207ac37ab..., and pushed with `iyakki dev push-apps --bin ... --target /usr/bin/iyakki-ui --against <the device's own /usr/bin/iyakki-ui> --layer live-ui` to `mbp-14-1`, `mini2012`, `hp-t7` (delta 20 MB each). `dev ps` showed `/run/iyakki/live/ui-d7f207ac37ab/iyakki-ui` on mbp-14-1 and hp-t7. The core program (`iyakki-agent`) was NOT pushed: a live-core swap restarts PID 1 (KI-9461 records a hang of that), so the checks that need the core were not run. A push restarts the UI program and signs the person out: signed in again at the sign-in screen with the owner-given password file (never printed). Evidence (screenshots, binaries) is under `~/iyakki-work/uipush2-out/`, outside the repository.
+
+## Steps
+
+| # | Machine | Check | What was seen | Result |
+|---|---|---|---|---|
+| 1 | mbp-14-1 | KI-9831 Settings > Bluetooth, `click "Bluetooth switch"` | `no button called "Bluetooth switch" on the screen`; `click "Bluetooth"` hits the sidebar entry. The page is drawn by `iyakki-app-settings-network` (Group `Bluetooth` with a toggle), not by the pane the fix edited. `dev input tap 2510 131` turned Bluetooth on (`On`, `powered on`, `Bluetooth is on.`); a second tap turned it off again (`Off`, `powered off`). Left Off. | NOT fixed: KI-9831 stays open, now BUG, cause written |
+| 2 | mini2012 | KI-9961 Files > Drives > My files | before the push (old program): bug as reported. After the push: Drives (`Nothing here yet.`), My files lists audio/ cache/ document/ download/ photo/ settings/ temp/ video/ and Up, Refresh, New folder, Rename, Delete; also Drives, Apps' files, My files. `files-after.png`. Live restart was off on this machine: `dev patch live-enable` was switched on to let the push restart the UI. | PROVEN, KI-9961 closed |
+| 3 | hp-t7 | KI-9970 Battery | Settings > Battery `100% · Full`, Power adapter Connected, no time to empty; top bar button `Battery 100%, full`. `hp-battery.png` | PROVEN, KI-9970 closed |
+| 4 | mini2012 | KI-9998 Chat first open, no model | old program: failed `New chat`, `Broken pipe (os error 32)`, Delete chat greyed (`chat-first.png`). After the push: `No model is set up yet. You can try a free one without a key or an account; you are asked before anything is sent.` with `Try a free model`, chat `not saved yet`, no Broken pipe (`chat-after.png`); Delete chat greyed on an unsaved chat. The failed-chat path the fix changes did not occur. | not exercised: stays UNPROVEN, note added |
+| 5 | hp-t7 | KI-9982 SAMPLE > Browser example.com | text still unevenly spaced (`domain is`, `documentation examples without` joined) (`hp-browser-1x.png`); the page layout is the core's, so it needs the core pushed. 2x and Find not run. | needs the core: stays UNPROVEN, note added |
+| 6 | - | KI-9830 terminal `uname -r` | not run: needs the core (`terminalfacet`). | needs the core |
+| 7 | - | KI-9962 SAMPLE Editor typing | not run (no change was made for it; no time spent). | not run |
+| - | - | KI-9996 (no path for zero-area shapes), KI-9997 (mixer retry, ARM and core) | not checked on a device. | open |
+
+Devices were left on Home, signed in, Bluetooth off, nothing created. Not covered: the core program fixes (KI-9830, KI-9982, KI-9997) and the UI fix of KI-9998's failed-chat path.

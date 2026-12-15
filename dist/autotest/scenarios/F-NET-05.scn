@@ -1,0 +1,16 @@
+# Real-machine scenario written 2026-12-13 from the manual run on the HP Pavilion 16 (hp-t7), lane hp-real; written, not yet run by the runner (a release gate was running on the AMD PC). Safety: read only; no key or text is sent and the Bluetooth switch is not touched.
+row: F-NET-05
+targets: real hw:hppavilion16
+feature-sha: 56aa7ea9b5156561
+doc: the Bluetooth page of Settings names the real controller (hci0, Realtek) and the kernel has that controller
+clause: 1 Settings > Bluetooth shows Status and Controller hci0 for the laptop's own Realtek radio
+not-covered: powering the radio on and off, scanning (done by hand on 2026-12-13: on, "No new device was found", off), pairing, HID, tethering, A2DP
+key s
+wait app=Settings
+skip-unless-button Bluetooth
+click-sidebar Bluetooth
+wait app=Settings page=Bluetooth
+shot bluetooth
+expect-not-blank
+expect-text Controller hci0
+expect-sh ls /sys/class/bluetooth ==> (?m)^hci0$

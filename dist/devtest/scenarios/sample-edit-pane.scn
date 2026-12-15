@@ -1,0 +1,37 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Edit pane: lines with numbers, typing, Undo and Redo; nothing is saved
+name: sample-edit-pane
+devices: real qemu
+restore: none (the typed letters are undone with Undo and the pane is never saved)
+doc: SAMPLE > Edit: notes.txt shows numbered lines, a tap on a line puts the cursor there, typed letters appear, Undo takes them away and Redo brings them back; Save is not pressed (F-SDK-104)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Edit
+pause 1
+shot lines
+expect-text Resize the window
+expect-button Undo
+expect-button Redo
+expect-button Save
+tap-text Resize the window
+pause 1
+text QZQ
+pause 1
+shot typed
+expect-changed
+click Undo
+pause 1
+shot undone
+expect-changed
+click Redo
+pause 1
+shot redone
+expect-changed
+click Undo
+pause 1

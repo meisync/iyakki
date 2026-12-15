@@ -1,0 +1,29 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 63.8 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Back
+hit 28 8 63.8 24 1 button Back
+rrect 28 40 1224 24 6 11131aff
+outline 28 40 1224 24 6 2 7ca4f6ff
+text 38 44.5 15 9ea5b7ff regular Search
+rect 38 44.5 2 18 7ca4f6ff
+hit 28 40 1224 24 10000 field Search
+rrect 28 70 1224 48.45 8 2e3446ff
+hit 28 70 1224 48.45 10008 item Work%20GitHub
+outline 28 70 1224 48.45 8 1 7ca4f6a0
+rrect 85 90.225 8 8 4 74d6a0ff
+text 1132.75 87.725 13 9ea5b7ff regular GitHub%20%C2%B7%20worked
+text 99 76 14 eaedf4ff bold Work%20GitHub
+text 99 94.9 13 9ea5b7ff regular github.example.org%20%C2%B7%20token%20in%20the%20vault
+rrect 28 124.45 1224 48.45 8 1f222bff
+hit 28 124.45 1224 48.45 10009 item Lab%20server
+rrect 85 144.675 8 8 4 ff8080ff
+text 1089.85 142.175 13 9ea5b7ff regular GitLab%20%C2%B7%20did%20not%20work
+text 99 130.45 14 eaedf4ff bold Lab%20server
+text 99 149.34999 13 9ea5b7ff regular git.lab.example.org%20%C2%B7%20token%20in%20the%20vault
+rrect 28 178.9 1224 48.45 8 1f222bff
+hit 28 178.9 1224 48.45 10010 item Backup%20box
+rrect 85 199.125 8 8 4 acb2c2ff
+text 1125.6 196.625 13 9ea5b7ff regular SSH%20%C2%B7%20not%20tested
+text 99 184.9 14 eaedf4ff bold Backup%20box
+text 99 203.79999 13 9ea5b7ff regular backup.example.org%20%C2%B7%20SSH%20key

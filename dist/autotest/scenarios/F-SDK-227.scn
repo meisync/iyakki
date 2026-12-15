@@ -1,0 +1,36 @@
+# lane r2 hp-t7 2026-12-14: CALENDAR on a real machine: month view, next month and Today, the New event form (typed, cancelled), the Alarms switch (put back)
+row: F-SDK-227, F-SDK-224
+targets: real
+feature-sha: c1e63a6da5daf03f
+doc: CALENDAR: the month and the day column are drawn, the arrows and Today move the month, the New event form takes a typed title and closes with Cancel, Alarms is switched and put back
+clause: 1 the Calendar app opens from the launcher on the real core, moves months, opens the New event form with the title focused
+not-covered: Save and delete of an event (by hand: Delete is refused by the runner guard), the Clock and alarms page (the runner guard refuses a label with the word alarm: by hand), alarms ringing, Page Up and Page Down, hover
+click-if-button Not now
+click-if-button home
+wait app=Home
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button CALENDAR
+click CALENDAR
+wait app=Calendar
+expect-button Today
+expect-button Clock & alarms
+expect-button + Event (n)
+shot month
+expect-not-blank
+click ›
+shot next-month
+expect-changed
+click Today
+click + Event (n)
+expect-focus Title
+text r2 hp form test
+shot form
+expect-not-blank
+click Cancel
+expect-no-button Save
+click Alarms: shown (a)
+expect-button Alarms: hidden (a)
+restore-click Alarms: hidden (a)
+shot alarms-hidden
+expect-button Clock & alarms

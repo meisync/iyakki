@@ -1,0 +1,56 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 40 button Back
+rrect 87.8 8 89.899994 24 8 1c1f28ff
+text 102.3 12.5 15 eaedf4ff bold Refresh
+hit 87.8 8 89.899994 24 41 button Refresh
+rrect 181.7 8 185.59999 24 8 1c1f28ff
+text 196.2 12.5 15 eaedf4ff bold Allow%20changes%3A%20off
+hit 181.7 8 185.59999 24 50 button Allow%20changes%3A%20off
+rrect 371.3 8 107.299995 24 8 1c1f28ff
+text 385.8 12.5 15 eaedf4ff bold Fold%3A%20off
+hit 371.3 8 107.299995 24 72 button Fold%3A%20off
+text 20 40 14 eaedf4ff bold Pods%20%C2%B7%20default%2Fweb-6d8f9c7b5-abcde
+rect 20 88.9 84.899994 1 3a3f4eff
+text 31.999998 68.9 15 acb2c2ff bold Summary
+hit 20 62.9 84.899994 27 10 tab Summary
+rect 108.899994 88.9 60 1 3a3f4eff
+rect 108.899994 87.9 60 2 46e1ffff
+text 121.49999 68.9 15 eaedf4ff bold YAML
+hit 108.899994 62.9 60 27 11 tab YAML
+rect 172.9 88.9 76.2 1 3a3f4eff
+text 184.9 68.9 15 acb2c2ff bold Events
+hit 172.9 62.9 76.2 27 12 tab Events
+rect 253.09999 88.9 60 1 3a3f4eff
+text 265.69998 68.9 15 acb2c2ff bold Logs
+hit 253.09999 62.9 60 27 13 tab Logs
+rect 317.09998 88.9 84.899994 1 3a3f4eff
+text 329.09998 68.9 15 acb2c2ff bold Related
+hit 317.09998 62.9 84.899994 27 14 tab Related
+clip 20 97.9 760 362.1
+text 20 97.9 12 eaedf4ff mono apiVersion%3A%20v1
+text 20 114.100006 12 eaedf4ff mono kind%3A%20Pod
+text 20 130.3 12 eaedf4ff mono metadata%3A
+text 20 146.5 12 eaedf4ff mono %20%20name%3A%20web-6d8f9c7b5-abcde
+text 20 162.70001 12 eaedf4ff mono %20%20namespace%3A%20default
+text 20 178.9 12 eaedf4ff mono %20%20note%3A%20a%20long%20line%20of%20words%20that%20does%20not%20fit%20a%20narrow%20pane%20and%20so%20goes%20on%20in%20the%20next%20row%20a%20long%20line%20o
+text 20 195.1 12 eaedf4ff mono f%20words%20that%20does%20not%20fit%20a%20narrow%20pane%20and%20so%20goes%20on%20in%20the%20next%20row%20a%20long%20line%20of%20words%20that%20does%20not
+text 20 211.3 12 eaedf4ff mono %20fit%20a%20narrow%20pane%20and%20so%20goes%20on%20in%20the%20next%20row
+text 20 227.5 12 eaedf4ff mono %20%20labels%3A
+text 20 243.70001 12 eaedf4ff mono %20%20%20%20app%3A%20web
+text 20 259.9 12 eaedf4ff mono %20%20%20%20tier%3A%20front
+text 20 276.1 12 eaedf4ff mono spec%3A
+text 20 292.3 12 eaedf4ff mono %20%20field0%3A%20value0
+text 20 308.5 12 eaedf4ff mono %20%20field1%3A%20value1
+text 20 324.69998 12 eaedf4ff mono %20%20field2%3A%20value2
+text 20 340.9 12 eaedf4ff mono %20%20field3%3A%20value3
+text 20 357.09998 12 eaedf4ff mono %20%20field4%3A%20value4
+text 20 373.3 12 eaedf4ff mono %20%20field5%3A%20value5
+text 20 389.5 12 eaedf4ff mono %20%20field6%3A%20value6
+text 20 405.7 12 eaedf4ff mono %20%20field7%3A%20value7
+text 20 421.90002 12 eaedf4ff mono %20%20field8%3A%20value8
+text 20 438.10004 12 eaedf4ff mono %20%20field9%3A%20value9
+text 20 454.30005 12 eaedf4ff mono %20%20field10%3A%20value10
+endclip

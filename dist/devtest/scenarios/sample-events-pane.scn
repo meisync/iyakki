@@ -1,0 +1,25 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Events pane shows what the core told this app (read only)
+name: sample-events-pane
+devices: real qemu
+restore: none (read-only)
+doc: SAMPLE > Events: the Network, Power and Session lines, the last permission change and the Heard list with its numbered, late-marked events (F-SDK-194, F-SDK-188, F-SDK-190)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Events
+pause 2
+shot events
+expect-not-blank
+expect-text Network
+expect-text Power
+expect-text Session
+expect-text permission change
+expect-text setting changed
+expect-text Heard
+expect-text foreground

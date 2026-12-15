@@ -1,0 +1,31 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Features and Map panes read the person's feature ledger (read only; nothing is imported, parked or merged)
+name: sample-features-map-panes
+devices: real qemu
+restore: none (read-only)
+doc: SAMPLE > Features shows the ledger count and its Import button; SAMPLE > Map shows the feature map with its groups and rows, a tap on a row names it as Selected (F-IDE-88, F-SDK-9945, F-SDK-7411)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Features
+pause 2
+shot features
+expect-not-blank
+expect-text Features
+expect-button Import
+click Map
+pause 2
+shot map
+expect-text Feature map
+expect-button Search
+expect-button Reload
+expect-text Group
+click Reload
+pause 2
+shot reloaded
+expect-text Feature map

@@ -1,0 +1,10 @@
+# F-FLEET-09, F-FLEET-10, F-FLEET-14 and F-FLEET-15 (the page only): Settings, Fleet (experimental) opened in the real shell with no fleet: create, join, trust, administrator, accept-work, TLS, address, relay, integrate, finalize and leave controls. Nothing is created or joined.
+timeout: 120
+--- ui
+settings Fleet
+snap
+buttons
+--- expect
+must ^BUTTONS: Fleet \(experimental\) ; field ; Create fleet ; Join code ; Join
+must ^BUTTONS: .*Trust ; Administrator ; Accept work ; TLS ; Address ; Relay ; Integrate ; Finalize ; Leave
+must ^Fleet$

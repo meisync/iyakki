@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:failed_services",
+  "device": "macmini-disk",
+  "mode": "dev",
+  "observed": [
+    "[ok] failed_services"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T13:43:27",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

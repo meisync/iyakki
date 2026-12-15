@@ -1,0 +1,19 @@
+360x740
+text 12 12 20 Linux windows
+text 12 48 14 Choose a graphical program of the sandbox.
+text 12 68 14 It opens in this window; closing the app
+text 12 87 14 stops it.
+text 22 119 15 XTerm  (xterm)
+hit XTerm  (xterm) 12 115 336 24
+text 22 145 15 XClock  (xclock)
+hit XClock  (xclock) 12 141 336 24
+text 26 179 15 Start
+hit Start 12 175 72 24
+text 103 179 15 Refresh
+hit Refresh 88 175 90 24
+text 197 179 15 Install xterm
+hit Install xterm 182 175 142 24
+text 26 207 15 Install x11-apps
+hit Install x11-apps 12 203 168 24
+text 26 235 15 Install mousepad
+hit Install mousepad 12 231 168 24

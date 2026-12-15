@@ -1,0 +1,53 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 28 22 eaedf4ff bold Sample
+text 28 57.7 12 acb2c2ff regular expanded%20pane%2C%201280%20x%20720%2C%20view%20main
+rrect 28 81.9 634.42 24 6 11131aff
+outline 28 81.9 634.42 24 6 1 3a3f4eff
+text 38 86.4 15 9ea5b7ff regular New%20note
+hit 28 81.9 634.42 24 1 field New%20note
+rrect 670.42 81.9 67.5 24 8 7ca4f6ff
+text 691.12 86.4 15 000000ff bold Add
+hit 670.42 81.9 67.5 24 2 button Add
+clip 28 117.9 709.92 542.1
+rrect 28 117.9 709.92 30 6 2e3446ff
+text 38 125.4 15 eaedf4ff regular %5B%20%5D%20Try%20the%20wallpaper%20picker
+hit 28 117.9 709.92 30 100 item %5B%20%5D%20Try%20the%20wallpaper%20picker
+rrect 28 151.9 709.92 30 6 1f222bff
+text 38 159.4 15 eaedf4ff regular %5B%20%5D%20Resize%20the%20window
+hit 28 151.9 709.92 30 101 item %5B%20%5D%20Resize%20the%20window
+endclip
+rrect 28 668 150 24 8 1c1f28ff
+text 42.100002 672.5 15 eaedf4ff bold Clear%20done%20%280%29
+hit 28 668 150 24 3 button Clear%20done%20%280%29
+rrect 753.92 81.9 498.08002 610.1 10 0c0e13ff
+text 765.92 93.9 14 eaedf4ff bold This%20screen
+text 765.92 112.8 13 acb2c2ff regular Screen%20screen%20%281280x720%20px%2C%201.0x%29
+text 765.92 130.35 13 acb2c2ff regular Look%3A%20Default
+text 765.92 147.90001 13 acb2c2ff regular Dock%3A%20bottom
+text 765.92 171.45001 14 eaedf4ff bold Wallpaper
+rrect 767.92 190.35 154.02667 33.6 8 2e3446ff
+outline 767.92 190.35 154.02667 33.6 8 2 7ca4f6ff
+text 775.92 200.15001 14 eaedf4ff regular Theme%20default
+hit 767.92 190.35 154.02667 33.6 10000 button Wallpaper%20Theme%20default
+rrect 925.94666 190.35 154.02667 33.6 8 1f222bff
+text 933.94666 200.15001 14 eaedf4ff regular Plain
+hit 925.94666 190.35 154.02667 33.6 10001 button Wallpaper%20Plain
+rrect 1083.9734 190.35 154.02667 33.6 8 1f222bff
+text 1091.9734 200.15001 14 eaedf4ff regular Daylight
+hit 1083.9734 190.35 154.02667 33.6 10002 button Wallpaper%20Daylight
+rrect 767.92 229.95001 154.02667 33.6 8 1f222bff
+text 775.92 239.75002 14 eaedf4ff regular Dusk
+hit 767.92 229.95001 154.02667 33.6 10003 button Wallpaper%20Dusk
+rrect 925.94666 229.95001 154.02667 33.6 8 1f222bff
+text 933.94666 239.75002 14 eaedf4ff regular Meadow
+hit 925.94666 229.95001 154.02667 33.6 10004 button Wallpaper%20Meadow
+rrect 1083.9734 229.95001 154.02667 33.6 8 1f222bff
+text 1091.9734 239.75002 14 eaedf4ff regular Slate
+hit 1083.9734 229.95001 154.02667 33.6 10005 button Wallpaper%20Slate
+rrect 767.92 269.55 154.02667 33.6 8 1f222bff
+text 775.92 279.34998 14 eaedf4ff regular Pick%20an%20image
+hit 767.92 269.55 154.02667 33.6 10006 button Wallpaper%20Pick%20an%20image
+rrect 765.92 311.15 474.08002 24 8 1c1f28ff
+text 955.11 315.65 15 eaedf4ff bold Pin%20to%20dock
+hit 765.92 311.15 474.08002 24 4 button Pin%20to%20dock

@@ -1,0 +1,25 @@
+# Manual run log, lane realrun-ba, 2026-12-13 (STORE rows on the Mac mini 2018)
+
+**For:** anyone repeating or automating this run. Machine `macmini-disk` (Apple Macmini8,1, 3840x2160, core beta.1, UI of alpha.17 next 8c70ef363 already on it, developer mode, admin signed in; no sign-in needed). Driven with `iyakki dev --device macmini-disk` (`state`, `input click/tap/text/key`, `logs --system`, `kube get`, `files push/ls/rm`, `shell`). No build, no dev patch added. Evidence outside the repo in `~/iyakki-work/ba-run/` (state dumps `s-*.txt`, kube evidence `kube-*.txt`, screenshots `shot-*.png`, the test publisher key and folder catalog under `pub/` and `cat/`, a throwaway key made for this run only).
+
+## Recipe (what was done, in order)
+1. **Test package and catalog.** `iyakki pkg keygen ba-test`; `pkg build skill.md --kind skill --version 0.1.0|0.2.0 --name ba-store-probe --key ba-test.key`; `pkg catalog-add catalog.json PKG --id ba-folder`; `dev files push` of catalog.json and both .iyp to `/home/admin/Downloads/ba-cat/` (`dev files` may only write under the home).
+2. **Store > Settings > Add a folder or USB stick**: Name and Folder fields (the Folder field starts with `/mnt/`; clear it with `End` and `backspace`). Saw `Added BA test folder.` and audit `store.source_add`.
+3. **Discover**: search `ba-store`; the item page; Install: the review dialog (unknown key, warning); Cancel (`Nothing was installed.`); Install anyway (audit `store.install skill ba-store-probe 0.1.0`).
+4. **Installed**: Turn off/on, Pin (Update gone), Unpin, Rename, Tags, rating, comment; View chip > New group > item page Group > Move; Manage groups (colour, rename form, delete asked). Catalog serial 2 with 0.2.0 pushed, Check for news (`4 updates available`): the Discover tile became `Update ba-store-probe` (review dialog, Cancel), the item page Update showed the update card (versions, permissions, warning) and `Update anyway` applied it (audit `store.update`); `Go back to 0.1.0` asked first (audit `store.rollback`); Remove asked and removed (audit `store.remove`); Type chip stepped to Drivers (7 drivers for Macmini8,1) and back; View chip back to Flat.
+4b. **Settings**: Show the catalog and Daily check switched and put back; the catalog row switched off/on; Install from a file with 0.1.0 (refused: older than 0.2.0 installed before, only Close; key `y` did nothing, `Escape` closed) and with 0.2.0 (installed); Add a catalog with the private store's address: `Add the store "Private store"?` with fingerprint d05b 77b4 0f31 2ce2 5290 be6e 0fe5 d26f, `Nothing is added yet`, Cancel (`The store was not added.`).
+5. **Setup**: search `ollama`, Show chip through five values, Section chip, Clear; Details of SeaweedFS and Choose another cluster (opened the shell's Clusters page, Back goes Home); plan page (`Nothing starts until you press Install`), Cancel (audit has no start), Install (audit `quickinstall.start seaweedfs`, card `Installing ... (57 %)` then Reinstall button); Remove review, Cancel (pod still running), Remove with data kept (pod terminated, PVC `seaweedfs-data` bound; audit `uninstall data=kept`), Install again (same PVC reused), Remove with `Also delete its data: yes` and `Delete it` (audit `data=deleted`; namespace empty, no PV: `kube-after-delete.txt`).
+6. **Screenshots**: `dev screenshot` times out at 4K; the shell's top-bar camera button, `Enter` (whole screen), `Save to disk`, then `dev files pull` from `/home/admin/Pictures` (run from the checkout folder, the file lands there; move it out and delete the device copy).
+7. **Restore**: removed ba-store-probe and the folder catalog, deleted `Downloads/ba-cat`, Daily check on, Show the catalog as found, View/Type/Category chips back to All, SeaweedFS and its volume gone, no dev patch added.
+
+## Results
+| Row | Before | After | What ran | Not covered |
+|---|---|---|---|---|
+| F-SDK-8622 | 70 | 100 | tiles on Setup, Installed, Discover, Drivers (screenshots), Details, old names | none |
+| F-SDK-9911 | 70 | 100 | review dialog: Cancel, Install anyway, refused with Close only, `y`, Esc | none |
+| F-SDK-917, 1081, 1082, 1083, 3400-3405, 1085, 1560-1563, 7443-7446, 9999l | 70 | 70 | see each row's Notes | finger/touch, skins, sizes, second cluster, Update all, keys, licences, Buy, add-by-address to its end (a store on the AMD PC other than the private one cannot be reached: the PC's firewall drops the Mac mini's connections to every port tried), half-way removal failure |
+
+Faults found: KI-9900, KI-9901, KI-9902; KI-8282 seen again. Also: the `dev state` field `focused` is `(nothing)` even while a search field or form field takes typing, so typing was checked from the screen text after each send; one text `ollama` was sent on the Setup page before its search field was clicked and only produced the line `Nothing is recommended for this machine that is not installed.`.
+
+## Automation
+No scenario file was written (the Store forms need the folder catalog files pushed first; `./run.sh autotest` was not run: the gate is running). A scenario for F-SDK-9911 would start from step 3 and 4b above.

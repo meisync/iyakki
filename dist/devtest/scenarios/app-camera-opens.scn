@@ -1,0 +1,13 @@
+# r2 mbp-14-1: open the CAMERA tile (Media group) and check it is drawn; read only
+name: app-camera-opens
+devices: real qemu
+restore: none (read-only)
+doc: opens the CAMERA app from Home and checks it is drawn (nothing is changed)
+skip-unless-button group Media
+click group Media
+skip-unless-button CAMERA
+click CAMERA
+wait app="Camera"
+shot app
+expect-not-blank
+expect-text Photo

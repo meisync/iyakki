@@ -1,0 +1,20 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): Settings, Network: the cable card, the Wi-Fi card and the scan list (F-NET-07b); no network is joined
+name: settings-network-wifi-scan
+devices: real
+restore: none (a scan only; nothing is joined or saved)
+doc: Settings, Network: an Ethernet card with its state in words and a Wi-Fi card; Look for Wi-Fi lists networks with their signal; no Join is pressed. Skipped when this computer has no Wi-Fi
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Network
+skip-unless-button Network
+click-sidebar Network
+wait app=Settings
+shot network
+expect-text Cable connected
+skip-unless-button Look for Wi-Fi
+click Look for Wi-Fi
+pause 8
+shot scan
+expect-text Wi-Fi

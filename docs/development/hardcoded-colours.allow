@@ -1,0 +1,5 @@
+# Hard-coded colour literals per file (tests/hardcoded_colours.rs in iyakki-core). The count may only shrink.
+# Totals per crate:
+#   iyakki-apps: 1
+#   all: 1
+crates/iyakki-apps/src/apps/devtools/tests_qr.rs 1

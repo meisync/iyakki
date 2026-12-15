@@ -1,0 +1,28 @@
+# round 2 (2026-12-14, lane 1): K8S, the kind chooser: 17 kinds, Nodes shows the node table (read only); the kind is put back to Pods at the end (a view choice, no cluster change)
+name: k8s-kind-nodes
+devices: real
+restore: the kind is chosen back to Pods through the chooser (view setting only)
+doc: K8S: opens the kind chooser, checks the kinds list, shows Nodes (name, status, roles, version, CPU, memory) and chooses Pods again
+skip-unless-button group Build
+click group Build
+skip-unless-button K8S
+click K8S
+wait app="K8S" text=kube-system
+click Kind: Pods
+wait app=K8S text="Choose a kind of object"
+shot kinds
+expect-not-blank
+expect-text Deployments
+expect-text Nodes
+expect-text Namespaces
+click Nodes
+wait app=K8S text=Roles
+shot nodes
+expect-not-blank
+expect-text Roles
+expect-text Version
+expect-text Ready
+click Kind: Nodes
+wait app=K8S text="Choose a kind of object"
+click Pods
+wait app=K8S text="Kind: Pods"

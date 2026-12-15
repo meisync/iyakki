@@ -1,0 +1,16 @@
+# r2 mbp-14-1: the TALES Write screen is two panes (the story on the left, Create a story on the right) with compact chips (audience, Kind, Tone, Model, Options, Pictures); nothing is sent
+name: app-tales-two-pane
+devices: real qemu
+restore: none (read-only)
+doc: opens TALES and checks the right pane (Create a story, Who is it for, Kids/Teens/Adults, Kind, Tone, Send) and the empty left pane are drawn; Send is never pressed
+skip-unless-button group Ask & Create
+click group Ask & Create
+wait app=Home text=TALES
+click TALES
+wait app=Tales
+skip-unless-button Kind of story
+shot tales
+expect-not-blank
+expect-text Create a story
+expect-text Who is it for
+expect-text Your story will appear here

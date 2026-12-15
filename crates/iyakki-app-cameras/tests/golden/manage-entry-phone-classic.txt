@@ -1,0 +1,18 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 12 153.79999 24 8 1c1f28ff
+text 27.999996 16.5 15 eaedf4ff bold Manage%20cameras
+hit 12 12 153.79999 24 700 button Manage%20cameras
+rrect 12 44 336 684 8 15171fff
+clip 12 44 336 684
+text 18 50 15 eaedf4ff bold Cameras
+rrect 18 74.5 324 24 6 1f222bff
+text 28 79 15 eaedf4ff regular %5B%20%5D%20Front%20door%20%28Live%29
+hit 18 74.5 324 24 620 item %5B%20%5D%20Front%20door%20%28Live%29
+rrect 18 102.5 324 24 6 1f222bff
+text 28 107 15 eaedf4ff regular %5B%20%5D%20Yard%20%28Live%29
+hit 18 102.5 324 24 621 item %5B%20%5D%20Yard%20%28Live%29
+rrect 18 698 324 24 8 1c1f28ff
+text 93 702.5 15 eaedf4ff bold Show%20%28tick%20a%20camera%29
+hit 18 698 324 24 600 button Show%20%28tick%20a%20camera%29
+endclip

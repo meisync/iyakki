@@ -1,0 +1,17 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 28 20 eaedf4ff bold Playback%20%C2%B7%20Front%20door
+rrect 28 63 89.899994 24 8 1c1f28ff
+text 42.5 67.5 15 eaedf4ff bold Earlier
+hit 28 63 89.899994 24 723 button Earlier
+rrect 121.899994 63 72.5 24 8 1c1f28ff
+text 136.4 67.5 15 eaedf4ff bold Later
+hit 121.899994 63 72.5 24 724 button Later
+rrect 198.4 63 159.5 24 8 7ca4f6ff
+text 212.9 67.5 15 000000ff bold Export%20this%20day
+hit 198.4 63 159.5 24 725 button Export%20this%20day
+rrect 361.9 63 63.8 24 8 1c1f28ff
+text 376.4 67.5 15 eaedf4ff bold Back
+hit 361.9 63 63.8 24 717 button Back
+text 28 95 14 eaedf4ff bold at%201000%20ms
+image 420 119.9 440 330 rgba 4 3 1000 FBQU/xQUFP8UFBT/FBQU/xQUFP8UFBT/FBQU/xQUFP8UFBT/FBQU/xQUFP8UFBT/

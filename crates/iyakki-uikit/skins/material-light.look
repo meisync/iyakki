@@ -1,0 +1,33 @@
+# Material light: the Material family (rounded surfaces, tonal fills, filled text fields, state layers) in a light violet flavour.
+# A flavour is only data: the colours below and `chrome = material`; every widget reads the shape, fill and state tokens of the family.
+# Roles: bg_* surface, card/panel/field/well surface containers, text on-surface, muted/dim on-surface-variant, accent primary, button + card_sel secondary container, border outline, err error.
+[look]
+name = Material light
+
+[colours]
+base = light
+bg_top = #fef7ff
+bg_bottom = #f7f2fa
+card = #f3edf7
+card_hover = #ece6f0
+card_sel = #e8def8
+border = #cac4d0
+accent = #6750a4
+text = #1d1b20
+muted = #49454f
+dim = #5e5a66
+err = #b3261e
+ok = #1b6b34
+panel = #ece6f0
+field = #e7e0ec
+well = #e6e0e9
+button = #e8def8
+button_hot = #dcd2f0
+
+[shape]
+shape = round
+edge = thin
+
+[effects]
+elevation = low
+chrome = material

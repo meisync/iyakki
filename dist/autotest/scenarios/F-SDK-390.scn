@@ -1,0 +1,30 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-390
+targets: real
+feature-sha: a71dee3b33c309f8
+doc: Settings, Developer mode opens on the real core with its four tiles and the Paired list (read only: nothing is switched, nothing is pressed that pairs, revokes or disconnects)
+clause: 1 the Developer mode page shows the tiles Paired, Activity log, Update and Config and the Paired list names the computer with its permission groups
+not-covered: pairing, the shell request card, the switch-off time and the web service and contract switches (a pairing window opened by mistake on the HP, KI-9701)
+not-covered: Revoke, Disconnect and Grant all diagnostic scopes are never pressed
+not-covered: no text is typed on this page: its letter keys are shortcuts (the word platform opened the pairing window)
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Developer mode
+click-sidebar Developer mode
+wait app=Settings page="Developer mode"
+shot page
+expect-not-blank
+expect-text Paired
+expect-text Activity log
+expect-text Update
+expect-text Config
+skip-unless-button Paired
+click Paired
+restore-click Back
+shot paired
+expect-text permissions
+expect-text Look
+expect-text Change
+expect-text Danger
+expect-text Revoke

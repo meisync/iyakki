@@ -1,0 +1,27 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Machines and Phone panes say what they can show on a computer with no pair group and no phone (read only)
+name: sample-machines-phone-panes
+devices: real qemu
+restore: none (read-only)
+doc: SAMPLE > Machines says no other computer is shown and offers Try again and Share this screen (not pressed); SAMPLE > Phone says no phone is chosen (F-FLEET-33, F-FLEET-50, F-NET-35)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Machines
+pause 2
+shot machines
+expect-not-blank
+expect-text Machines
+expect-text other computer
+expect-button Try again
+expect-button Share this screen
+click Phone
+pause 2
+shot phone
+expect-not-blank
+expect-text phone

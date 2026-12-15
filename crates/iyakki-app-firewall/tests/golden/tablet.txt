@@ -1,0 +1,23 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 153.79999 31.499998 8 de4064ff
+text 35.999996 16.25 15 000000ff bold Open%20the%20rules
+hit 20 8 153.79999 31.499998 1 button Open%20the%20rules
+rrect 181.79999 8 119 31.499998 8 1c1f28ff
+text 197.79999 16.25 15 eaedf4ff bold Read%20again
+hit 181.79999 8 119 31.499998 2 button Read%20again
+text 20 51.5 14 ff8080ff regular The%20firewall%20is%20OFF.%20Every%20other%20computer%20on%20the%20network%20can%20reach%20this%20one.
+text 20 77.1 14 acb2c2ff regular Incoming%3A%202%20rules%20allowed.
+text 20 102.7 14 acb2c2ff regular Outgoing%3A%20connections%20are%20blocked%20unless%20a%20rule%20allows%20it%3B%203%20rules%2C%201%20forwarding%20rule%2C%202%20port
+text 20 122.299995 14 acb2c2ff regular forwards.
+text 20 147.9 14 ff8080ff regular Last%20problem%3A%20table%20busy
+text 20 173.5 14 ff8080ff regular Port%2022%20is%20open%20to%20every%20network.
+text 20 199.1 14 ff8080ff regular A%20rule%20names%20a%20host%20that%20does%20not%20resolve.
+text 20 224.70001 14 acb2c2ff regular 7%20connections%20blocked%20lately.
+hit 20 51.5 760 19.599998 0 text The%20firewall%20is%20OFF.%20Every%20other%20computer%20on%20the%20network%20can%20reach%20this%20one.
+hit 20 77.1 760 19.599998 0 text Incoming%3A%202%20rules%20allowed.
+hit 20 102.7 760 39.199997 0 text Outgoing%3A%20connections%20are%20blocked%20unless%20a%20rule%20allows%20it%3B%203%20rules%2C%201%20forwarding%20rule%2C%202%20port%20forwards.
+hit 20 147.9 760 19.600006 0 text Last%20problem%3A%20table%20busy
+hit 20 173.5 760 19.600006 0 text Port%2022%20is%20open%20to%20every%20network.
+hit 20 199.1 760 19.600006 0 text A%20rule%20names%20a%20host%20that%20does%20not%20resolve.
+hit 20 224.70001 760 19.600006 0 text 7%20connections%20blocked%20lately.

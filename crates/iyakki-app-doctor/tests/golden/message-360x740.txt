@@ -1,0 +1,67 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+text 12 8 17 ff8080ff bold 5%20things%20to%20look%20at
+hit 12 8 336 22.95 0 text 5%20things%20to%20look%20at
+rrect 12 38.95 124.7 24 8 1c1f28ff
+text 26.5 43.45 15 eaedf4ff bold Check%20again
+hit 12 38.95 124.7 24 1 button Check%20again
+rrect 140.7 38.95 176.9 24 8 ff8080ff
+text 155.2 43.45 15 000000ff bold Share%20diagnostics
+hit 140.7 38.95 176.9 24 2 button Share%20diagnostics
+rrect 12 66.95 133.4 24 8 1c1f28ff
+text 26.5 71.45 15 eaedf4ff bold Manual%20tests
+hit 12 66.95 133.4 24 3 button Manual%20tests
+text 12 98.95 13 ff8080ff regular The%20manual%20tests%20are%20in%20the%20usual%20DOCTOR
+text 12 116.5 13 ff8080ff regular screen%20for%20now%20%28Settings%2C%20Appearance%2C%20switch
+text 12 134.05 13 ff8080ff regular DOCTOR%20to%20the%20usual%20screen%29.
+hit 12 98.95 336 52.65001 4 button Dismiss%20message
+clip 12 159.6 336 568.4
+rrect 12 159.6 336 139.8 8 2e3446ff
+outline 12 159.6 336 139.8 8 2 ff8080ff
+hit 12 159.6 336 139.8 100 item The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can%20reach%20services%20on%20this%20one.
+rrect 20 172.375 8 8 4 ff8080ff
+text 36 167.6 13 ff8080ff bold problem
+text 36 185.15001 14 eaedf4ff regular The%20firewall%20is%20off%2C%20so%20other%20computers
+text 36 204.05 14 eaedf4ff regular on%20this%20network%20can%20reach%20services%20on
+text 36 222.95001 14 eaedf4ff regular this%20one.
+text 36 241.85 13 9ea5b7ff mono nft%20table%20inet%20iyakki%20missing%3B%203%20list%E2%80%A6
+rrect 36 263.40002 220.4 24 8 1c1f28ff
+text 50.5 267.90002 15 eaedf4ff bold Open%20the%20firewall%20page
+hit 36 263.40002 220.4 24 1000 button Open%20the%20firewall%20page
+rrect 12 307.40002 336 120.90001 8 1f222bff
+hit 12 307.40002 336 120.90001 101 item The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+rrect 20 320.175 8 8 4 ff8080ff
+text 36 315.40002 13 ff8080ff bold problem
+text 36 332.95 14 eaedf4ff regular The%20vault%20is%20locked%2C%20so%20saved%20passwords
+text 36 351.85 14 eaedf4ff regular and%20keys%20are%20not%20available.
+text 36 370.75 13 9ea5b7ff mono vault%3A%20sealed%20since%20boot
+rrect 36 392.3 194.29999 24 8 1c1f28ff
+text 50.5 396.8 15 eaedf4ff bold Open%20the%20vault%20page
+hit 36 392.3 194.29999 24.000015 1001 button Open%20the%20vault%20page
+rrect 12 436.30002 336 120.90001 8 1f222bff
+hit 12 436.30002 336 120.900024 102 item Developer%20mode%20switches%20off%20in%2020%20minutes.
+rrect 20 449.075 8 8 4 f0c068ff
+text 36 444.30002 13 f0c068ff bold warning
+text 36 461.85 14 eaedf4ff regular Developer%20mode%20switches%20off%20in%2020
+text 36 480.75 14 eaedf4ff regular minutes.
+text 36 499.65 13 9ea5b7ff mono until%201700003600
+rrect 36 521.19995 263.9 24 8 1c1f28ff
+text 50.5 525.69995 15 eaedf4ff bold Keep%20it%20on%20for%204%20more%20hours
+hit 36 521.19995 263.9 24 1002 button Keep%20it%20on%20for%204%20more%20hours
+rrect 12 565.2001 336 102.00001 8 1f222bff
+hit 12 565.2001 336 102 103 item The%20disk%20has%206%20percent%20free.
+rrect 20 577.97504 8 8 4 f0c068ff
+text 36 573.2001 13 f0c068ff bold warning
+text 36 590.75 14 eaedf4ff regular The%20disk%20has%206%20percent%20free.
+text 36 609.65 13 9ea5b7ff mono %2F%2094%25%20of%2058%20GB
+rrect 36 631.2 194.29999 24 8 1c1f28ff
+text 50.5 635.7 15 eaedf4ff bold Open%20the%20disks%20page
+hit 36 631.2 194.29999 24 1003 button Open%20the%20disks%20page
+rrect 12 675.2001 336 88.90001 8 1f222bff
+hit 12 675.2001 336 52.799988 104 item The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+rrect 20 687.9751 8 8 4 46e1ffff
+text 36 683.2001 13 46e1ffff bold note
+text 36 700.75 14 eaedf4ff regular The%20clock%20was%20last%20set%20from%20the%20network
+text 36 719.65 14 eaedf4ff regular 3%20days%20ago.
+text 36 738.55005 13 9ea5b7ff mono ntp%20last%20sync%20-259200%20s
+endclip

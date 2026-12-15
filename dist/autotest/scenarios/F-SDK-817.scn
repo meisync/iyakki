@@ -1,0 +1,34 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-817
+targets: real
+feature-sha: 3e6952670a491649
+doc: choosing Material light, green and gold in Settings, Appearance redraws the screen at once and says so; the look chosen before is chosen again at the end
+clause: 1 the Look dropdown offers the Material light, green and gold looks and choosing each redraws the screen and says `Look: Material X.`
+not-covered: Material dark (the manual run's click named a button that was not there; not retried)
+not-covered: the dialogs, the widgets bench, the golden pictures against a real screen, text and tonal button keys
+not-covered: the chrome (pill buttons, outlined field, raised cards) is proved only as 'the picture changed', not as a shape
+not-covered: the look chosen before is put back by `restore-pick` through the same dropdown: a look file of the person (My look) is chosen by name
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Appearance
+click-sidebar Appearance
+wait app=Settings page=Appearance
+shot before
+remember-value look ^Look$
+restore-pick ^Look$ look
+pick-in-dropdown ^Look$ Material light
+wait app=Settings text=Look: Material light
+shot light
+expect-text Look: Material light
+expect-changed
+pick-in-dropdown ^Look$ Material green
+wait app=Settings text=Look: Material green
+shot green
+expect-text Look: Material green
+expect-changed
+pick-in-dropdown ^Look$ Material gold
+wait app=Settings text=Look: Material gold
+shot gold
+expect-text Look: Material gold
+expect-changed

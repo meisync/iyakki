@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:picker",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Picker (drop-down with search)",
+    "frame not blank (1408 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:47:41",
+  "what": "clicked 'Picker (drop-down with search)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

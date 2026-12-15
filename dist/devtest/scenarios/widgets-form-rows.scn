@@ -1,0 +1,27 @@
+# R3 lane mini2012: Widgets bench, Form rows: the radio and the slider change only their own row (the stepper is not pressed: the runner guard refuses a button called Lock) (F-SDK-1280, F-SDK-443)
+name: widgets-form-rows
+devices: real qemu
+restore: none (read-only; needs the Widget test bench switch in Settings > Appearance ON, which the runner never touches; skipped when it is off)
+doc: Widgets bench, Form rows: the radio and the slider change only their own row (the stepper is not pressed: the runner guard refuses a button called Lock) (F-SDK-1280, F-SDK-443)
+skip-unless-button group Build
+click group Build
+wait app=Home text=SAMPLE
+click SAMPLE
+skip-unless-app Widgets
+click Forms
+click Form rows (switch, check, radio, slider, stepper)
+wait text=Lock after
+shot start
+expect-state-text 40 %
+expect-state-text 5 min
+click Text size: Large
+shot radio
+expect-state-text 40 %
+click Increase Volume
+shot volume
+expect-state-text (4[1-9]|[5-9][0-9]|100) %
+click Decrease Volume
+click Decrease Volume
+shot volume-down
+expect-state-text 3[0-9] %
+expect-state-text 5 min

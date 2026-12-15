@@ -1,0 +1,35 @@
+# r5 lenovo-105: the AI IDE bottom panel has the workspace terminal (a prompt that runs typed commands and prints the answer), and K8S, PROBLEMS, SEARCH and ROUTER tabs
+name: r5-ide-panel-terminal-and-tabs
+devices: real qemu
+restore: the Panel is closed again when this scenario opened it
+doc: opens the AI IDE, opens the Panel when it is closed, types echo and pwd in the terminal and reads the answers, then walks the PROBLEMS, SEARCH and ROUTER panel tabs (F-SDK-103 real terminal, F-IDE-01 terminal and problems, F-SDK-7406)
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+click-unless-button TERMINAL | Panel
+pause 2
+click TERMINAL
+pause 1
+text echo r5-ide-terminal-ok
+key Return
+pause 2
+shot terminal-echo
+expect-text r5-ide-terminal-ok
+expect-text exit 0
+text pwd
+key Return
+pause 2
+shot terminal-pwd
+expect-text (?i)workspaces
+click PROBLEMS
+shot panel-problems
+expect-text (?i)problems
+click SEARCH
+shot panel-search
+expect-text (?i)search
+click ROUTER
+shot panel-router
+expect-text (?i)router|model|strategy
+click TERMINAL

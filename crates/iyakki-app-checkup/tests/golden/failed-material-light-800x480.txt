@@ -1,0 +1,77 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 b3261eff bold 0%20passed%2C%201%20failed%2C%200%20skipped%2C%2013%20not%20done%20yet
+hit 20 8 760 22.95 0 text 0%20passed%2C%201%20failed%2C%200%20skipped%2C%2013%20not%20done%20yet
+text 34.25 43.45 15 6750a4ff bold Check%20again
+hit 20 38.95 124.2 24 1 button Check%20again
+rrect 148.2 38.95 132.9 24 12 6750a4ff
+text 162.45 43.45 15 ffffffff bold Share%20result
+hit 148.2 38.95 132.9 24 2 button Share%20result
+text 299.34998 43.45 15 6750a4ff bold Open%20DOCTOR
+hit 285.09998 38.95 124.2 24 3 button Open%20DOCTOR
+clip 20 70.95 760 389.05
+rrect 20 70.95 760 24 12 f3edf7ff
+hit 20 70.95 760 24 100 item Screen
+rrect 28 78.95 8 8 4 5e5a66ff
+text 667.6 75.45 15 5e5a66ff bold Not%20done%20yet
+text 44 75.95 14 1d1b20ff bold Screen
+rrect 20 100.95 760 24 12 f3edf7ff
+hit 20 100.95 760 24 101 item Touch%20screen
+rrect 28 108.95 8 8 4 5e5a66ff
+text 667.6 105.45 15 5e5a66ff bold Not%20done%20yet
+text 44 105.95 14 1d1b20ff bold Touch%20screen
+rrect 20 130.95 760 24 12 f3edf7ff
+hit 20 130.95 760 24 102 item Keyboard
+rrect 28 138.95 8 8 4 5e5a66ff
+text 667.6 135.45 15 5e5a66ff bold Not%20done%20yet
+text 44 135.95 14 1d1b20ff bold Keyboard
+rrect 20 160.95 760 24 12 f3edf7ff
+hit 20 160.95 760 24 103 item Mouse%20or%20touch%20pad
+rrect 28 168.95 8 8 4 5e5a66ff
+text 667.6 165.45 15 5e5a66ff bold Not%20done%20yet
+text 44 165.95 14 1d1b20ff bold Mouse%20or%20touch%20pad
+rrect 20 190.95 760 24 12 f3edf7ff
+hit 20 190.95 760 24 104 item Speaker
+rrect 28 198.95 8 8 4 5e5a66ff
+text 667.6 195.45 15 5e5a66ff bold Not%20done%20yet
+text 44 195.95 14 1d1b20ff bold Speaker
+rrect 20 220.95 760 24 12 f3edf7ff
+hit 20 220.95 760 24 105 item Microphone
+rrect 28 228.95 8 8 4 5e5a66ff
+text 667.6 225.45 15 5e5a66ff bold Not%20done%20yet
+text 44 225.95 14 1d1b20ff bold Microphone
+rrect 20 250.95 760 24 12 f3edf7ff
+hit 20 250.95 760 24 106 item Camera
+rrect 28 258.95 8 8 4 5e5a66ff
+text 667.6 255.45 15 5e5a66ff bold Not%20done%20yet
+text 44 255.95 14 1d1b20ff bold Camera
+rrect 20 280.95 760 24 12 f3edf7ff
+hit 20 280.95 760 24 107 item External%20monitor
+rrect 28 288.95 8 8 4 5e5a66ff
+text 667.6 285.45 15 5e5a66ff bold Not%20done%20yet
+text 44 285.95 14 1d1b20ff bold External%20monitor
+rrect 20 310.95 760 99.8 12 e8def8ff
+outline 20 310.95 760 99.8 12 2 6750a4ff
+hit 20 310.95 760 24 108 item Network
+rrect 28 318.95 8 8 4 b3261eff
+text 737.2 315.45 15 b3261eff bold Fail
+text 44 315.95 14 1d1b20ff bold Network
+text 44 334.95 14 1d1b20ff regular The%20adapter%20has%20no%20link.
+text 44 353.84998 14 49454fff regular Plug%20in%20the%20cable%20or%20join%20a%20Wi-Fi%20network.
+rrect 44 372.75 106.799995 24 12 6750a4ff
+text 58.25 377.25 15 ffffffff bold Run%20again
+hit 44 372.75 106.799995 24 10 button Run%20again
+text 169.04999 377.25 15 6750a4ff bold Open%20the%20network%20page
+hit 154.79999 372.75 211.2 24 14 button Open%20the%20network%20page
+text 384.25 377.25 15 6750a4ff bold Open%20DOCTOR
+hit 370 372.75 124.2 24 15 button Open%20DOCTOR
+rrect 20 416.75 760 24 12 f3edf7ff
+hit 20 416.75 760 24 109 item Wi-Fi
+rrect 28 424.75 8 8 4 5e5a66ff
+text 667.6 421.25 15 5e5a66ff bold Not%20done%20yet
+text 44 421.75 14 1d1b20ff bold Wi-Fi
+rrect 20 446.75 760 24 12 f3edf7ff
+rrect 28 454.75 8 8 4 5e5a66ff
+text 667.6 451.25 15 5e5a66ff bold Not%20done%20yet
+text 44 451.75 14 1d1b20ff bold Bluetooth
+endclip

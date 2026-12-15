@@ -1,0 +1,34 @@
+# lane views-real 2026-12-13, written from the hand run on the Lenovo (MANUAL-RUN-LOG-views-real-2026-12-13.md, entries vr-1 and vr-2); not yet run by the runner (a release gate was running on the AMD PC)
+# Needs the WIDGETS test bench switched off, a machine with one camera, and no remembered camera answer for SAMPLE. Safety: clicks on named buttons only, no text is sent.
+row: F-SDK-160
+targets: real hw:lenovo
+feature-sha: 591395ed2f608879
+doc: the camera view asks before any picture, Deny shows nothing and asks again later, Allow just this once shows a live picture and asks again after Close
+clause: 1 SAMPLE > Cameras: Deny shows "You said no." and a new Show asks the card again
+clause: 2 Allow just this once shows a live picture with the Live sign; after Close the card is asked again
+not-covered: a grid of 2 to 4 cameras, pan/tilt/zoom, zones, REC mark, Always allow, network cameras, touch
+click-if-button home
+wait app=Home
+click group Build
+pause 2
+click SAMPLE
+wait app=SAMPLE
+click Cameras
+expect-button Deny
+click Deny
+expect-text You said no.
+click Back to the list
+click Show 1 camera
+expect-button Allow just this once
+click Allow just this once
+pause 3
+expect-button Snapshot
+shot once
+expect-not-blank
+click Close
+click Show 1 camera
+expect-button Allow just this once
+click Deny
+click Back to the list
+click-if-button home
+wait app=Home

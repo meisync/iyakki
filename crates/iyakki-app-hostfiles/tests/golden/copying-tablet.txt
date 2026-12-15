@@ -1,0 +1,9 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Copying
+text 20 43 14 eaedf4ff regular Copying%201%20file%20%281%20MB%29%E2%80%A6
+text 20 69.9 13 acb2c2ff regular Copied
+text 552.14 69.9 13 eaedf4ff bold 0%20of%201%20MB
+rrect 20 89.450005 600 8 4 3a3f4eff
+hit 20 69.9 600 27.550003 0 text Copied
+text 20 105.450005 12 acb2c2ff regular You%20can%20keep%20working%3B%20this%20closes%20by%20itself%20when%20it%20is%20done.

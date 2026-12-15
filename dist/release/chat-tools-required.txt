@@ -1,0 +1,17 @@
+# The tools every assistant (Chat tile, AI IDE chat, any SDK app's assistant) must be offered by a person who may use them
+# (KI-8024, F-CHAT-17, F-CHAT-98). One name per line; read by the ratchet in crates/iyakki-apps (chat_chain_tests).
+# The Claude Code bridge list (iyakki_agent::extagent::bridge::offered) is checked for EVERY name here that is not in bridge::NEVER_OFFERED (KI-8024, KI-9100).
+browser_open
+browser_page
+browser_snapshot
+browser_click
+browser_status
+web_search
+web_fetch
+stock_quote
+weather
+desktop_widgets_set
+skills_list
+list_clis
+run_command
+tools_list

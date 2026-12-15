@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-scrolling-and-gestures",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: ScrollArea",
+    "frame not blank (1428 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T13:39:15",
+  "what": "clicked the group 'Scrolling and gestures' in the Widgets app until its list showed 'ScrollArea', read `dev state` and a screenshot"
+}

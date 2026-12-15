@@ -1,0 +1,20 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha fac1f0439b1206ea; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-ROUTER-05
+targets: qemu
+profile: ram
+feature-sha: fac1f0439b1206ea
+doc: Settings, the router page shows the strategy and the list of strategies (read only)
+clause: 1 Settings, Model router shows the Strategy row and the Strategies heading
+not-covered: the strategy script plugin being run
+not-covered: the default rule being applied to a real plan
+click-if-button Not now
+key s
+wait app=Settings
+skip-unless-button Model router (experimental)
+click-sidebar Model router (experimental)
+wait app=Settings page="Model router (experimental)"
+shot page
+expect-not-blank
+expect-text Strategy
+expect-text Strategies
+expect-page Model router (experimental)

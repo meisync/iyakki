@@ -1,0 +1,26 @@
+# lane mm18-real 2026-12-13, written from the hand run on the Mac mini 2018 (MANUAL-RUN-LOG-mm18-2026-12-13.md, entry mm18-1); not yet run by the runner (a release gate was running on the AMD PC)
+# Needs the CLI app switched to its SDK version (Settings > Appearance > Terminal (new screens, experimental)); the first step says so when it is not.
+row: F-SDK-7520
+targets: real
+feature-sha: cfb6799fc750e582
+doc: A whole terminal session (CLI, Full) is left by six Esc presses in a row
+clause: 1 TERMINAL, the Full button: six Esc presses inside the window close the whole session
+not-covered: LINUXWIN (the Stop button and its held Esc), a physical key held down on a real keyboard (this sends separate presses through the dev client about half a second apart)
+not-covered: five presses, or presses broken by another key or a pause, leave it open (hand run only: a state read between presses is slower than the 1.2 s gap)
+not-covered: what the program sees of the first five presses
+click-if-button home
+wait app=Home
+click dock CLI
+wait app=CLI
+expect-button Full
+click Full
+click Allow
+expect-button Leave
+key Escape
+key Escape
+key Escape
+key Escape
+key Escape
+key Escape
+expect-no-button Leave
+expect-button Full

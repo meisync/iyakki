@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:editorview",
+  "device": "hp-test",
+  "observed": [
+    "app Widgets, page '', screen 1920x1200",
+    "expected texts on screen: Editor view (a sample file)",
+    "frame not blank (1489 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1200
+  ],
+  "status": "pass",
+  "time": "2026-12-03T21:48:11",
+  "what": "clicked 'Editor view (a sample file)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

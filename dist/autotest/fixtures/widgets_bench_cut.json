@@ -1,0 +1,38 @@
+{
+  "app": "Widgets",
+  "buttons": [
+    {"h": 44, "label": "Back", "secret": false, "w": 120, "x": 40, "y": 20},
+    {"h": 44, "label": "Report issue", "secret": false, "w": 200, "x": 180, "y": 20},
+    {"h": 40, "label": "Lists and trees", "secret": false, "w": 240, "x": 40, "y": 100},
+    {"h": 36, "label": "ListView (one choice)", "secret": false, "w": 240, "x": 60, "y": 146},
+    {"h": 36, "label": "ListView (many choices)", "secret": false, "w": 240, "x": 60, "y": 186},
+    {"h": 36, "label": "TreeView", "secret": false, "w": 240, "x": 60, "y": 226},
+    {"h": 40, "label": "Scrolling and gestures", "secret": false, "w": 240, "x": 40, "y": 270},
+    {"h": 36, "label": "ScrollArea", "secret": false, "w": 240, "x": 60, "y": 316},
+    {"h": 40, "label": "Forms", "secret": false, "w": 240, "x": 40, "y": 360},
+    {"h": 36, "label": "Form rows (switch, check, radio, slider, stepper)", "secret": false, "w": 240, "x": 60, "y": 406},
+    {"h": 36, "label": "Tab strip and segmented control", "secret": false, "w": 240, "x": 60, "y": 446},
+    {"h": 40, "label": "Dialogs", "secret": false, "w": 240, "x": 40, "y": 490},
+    {"h": 36, "label": "Dialog (notice, confirm, danger)", "secret": false, "w": 240, "x": 60, "y": 536},
+    {"h": 40, "label": "Choosers", "secret": false, "w": 240, "x": 40, "y": 580}
+  ],
+  "cut": true,
+  "focused": "",
+  "focused_secret": false,
+  "lines": [
+    {"text": "Form rows (switch, check, radio, slider, stepper)", "x": 330, "y": 92},
+    {"text": "Normal  ·  Wi-Fi, Keep my files in sync", "x": 330, "y": 130},
+    {"text": "Wi-Fi", "x": 330, "y": 230},
+    {"text": "Join known networks", "x": 330, "y": 262},
+    {"text": "Keep my files in sync", "x": 330, "y": 330},
+    {"text": "Text size", "x": 330, "y": 400},
+    {"text": "Small", "x": 330, "y": 440},
+    {"text": "Normal", "x": 450, "y": 440},
+    {"text": "Large", "x": 570, "y": 440},
+    {"text": "Volume", "x": 330, "y": 520},
+    {"text": "Lock after", "x": 330, "y": 620}
+  ],
+  "page": "formrows",
+  "screen": [1920, 1080],
+  "text_hidden": false
+}

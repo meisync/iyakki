@@ -1,0 +1,28 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-7804
+targets: real
+feature-sha: f9472a4046579ad4
+doc: Settings, Git and SSH keys lists its actions and the Connect Git or Gitea wizard opens on step 1 and Cancel closes it (nothing typed, nothing saved)
+clause: 1 the page lists Add connection, Generate key, Import key and Host to key, and Add connection opens `Connect Git or Gitea, step 1 of 5` that Cancel closes
+not-covered: steps 2 to 5, the test step, the Gitea of a real cluster, generating and importing a key: nothing is typed, so no field of the wizard is ever filled
+not-covered: the certificate look stays out of the row
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Git and SSH keys
+click-sidebar Git and SSH keys
+wait app=Settings page="Git and SSH keys"
+shot page
+expect-not-blank
+expect-button Add connection
+expect-button Generate key
+expect-button Import key
+expect-button Host to key
+click Add connection
+restore-click Cancel
+wait app=Settings text=step 1 of 5
+shot wizard
+expect-text Connect Git or Gitea
+click Cancel
+shot closed
+expect-no-text step 1 of 5

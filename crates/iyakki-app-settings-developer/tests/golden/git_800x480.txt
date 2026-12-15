@@ -1,0 +1,87 @@
+iyakki-display-list 1 800 480
+clip 20 0 760 480
+text 20 22.9 14 acb2c2ff regular Git%20hosts%20you%20connect%20to%20and%20the%20SSH%20keys%20for%20git%20over%20SSH%2C%20kept%20encrypted%20in%20your%20vault.%20A
+text 20 41.8 14 acb2c2ff regular private%20key%20is%20never%20shown%20or%20written%20to%20a%20file.
+hit 20 22.9 760 37.799995 0 text Git%20hosts%20you%20connect%20to%20and%20the%20SSH%20keys%20for%20git%20over%20SSH%2C%20kept%20encrypted%20in%20your%20vault.%20A%20private%20key%20is%20never%20shown%20or%20written%20to%20a%20file.
+text 20 64.7 17 eaedf4ff bold Add
+hit 20 64.7 760 22.95 0 text Add
+rrect 20 91.649994 760 199.20001 8 1f222bff
+text 28 97.649994 15 eaedf4ff bold Add%20connection
+text 28 117.899994 13 acb2c2ff regular A%20git%20host%20%28GitHub%2C%20GitLab%2C%20Gitea%2C%20Forgejo%2C%20other%29%20and%20how%20you%20sign%20in.
+text 756.25 109.049995 15 acb2c2ff bold %E2%80%BA
+hit 20 91.649994 760 49.800003 3000 button Add%20connection
+rect 28 141.45 744 1 3a3f4eff
+text 28 147.45 15 eaedf4ff bold Generate%20key
+text 28 167.7 13 acb2c2ff regular A%20new%20SSH%20key%20in%20your%20vault.
+text 756.25 158.85 15 acb2c2ff bold %E2%80%BA
+hit 20 141.45 760 49.800003 3001 button Generate%20key
+rect 28 191.25 744 1 3a3f4eff
+text 28 197.25 15 eaedf4ff bold Import%20key
+text 28 217.5 13 acb2c2ff regular Bring%20in%20a%20key%20you%20already%20use.
+text 756.25 208.65 15 acb2c2ff bold %E2%80%BA
+hit 20 191.25 760 49.800003 3002 button Import%20key
+rect 28 241.05 744 1 3a3f4eff
+text 28 247.05 15 eaedf4ff bold Host%20to%20key
+text 28 267.3 13 acb2c2ff regular Say%20which%20key%20a%20git%20host%20uses.
+text 756.25 258.45 15 acb2c2ff bold %E2%80%BA
+hit 20 241.05 760 49.800003 3003 button Host%20to%20key
+rrect 20 314.85 760 150.54999 8 1f222bff
+outline 20 314.85 760 150.54999 8 2 7ca4f6ff
+text 28 324.725 15 eaedf4ff bold work
+hit 28 322.85 714 24 3004 button work
+rrect 748 322.85 24 24 6 1f222bff
+outline 748 322.85 24 24 6 1 3a3f4eff
+text 755.65 327.35 15 eaedf4ff bold %E2%8B%AE
+hit 748 322.85 24 24 3005 button More%20%28work%29
+rrect 28 350.85 91.4 21 10.5 2e3446ff
+text 36 354.85 13 eaedf4ff bold connection
+hit 28 350.85 91.4 21 0 text connection
+text 28 375.85 13 acb2c2ff regular Not%20tested%20yet.%20https%3A%2F%2Fgit.example.org%20.%20admin
+hit 28 375.85 744 24 3004 button Not%20tested%20yet.%20https%3A%2F%2Fgit.example.org%20.%20admin
+rrect 28 399.85 66.8 30 6 2e3446ff
+outline 28 399.85 66.8 30 6 2 7ca4f6ff
+text 44 407.35 15 eaedf4ff bold Test
+hit 28 399.85 66.8 30 3009 button Test%20%28work%29
+text 28 435.85 13 acb2c2ff regular Your%20code%20and%20sign-in%20go%20to%20git.example.org%20%28this%20machine%27s%20network%29.
+hit 28 435.85 744 17.550001 0 text Your%20code%20and%20sign-in%20go%20to%20git.example.org%20%28this%20machine%27s%20network%29.
+rrect 20 471.4 760 129.00003 8 1f222bff
+text 28 481.275 15 eaedf4ff bold deploy
+hit 28 479.4 714 24 3010 button deploy
+rrect 748 479.4 24 24 6 1f222bff
+outline 748 479.4 24 24 6 1 3a3f4eff
+text 755.65 483.9 15 eaedf4ff bold %E2%8B%AE
+hit 748 479.4 24 24 3011 button More%20%28deploy%29
+rrect 28 507.4 68.78 21 10.5 2e3446ff
+text 36 511.4 13 eaedf4ff bold SSH%20key
+hit 28 507.4 68.78 21 0 text SSH%20key
+text 28 532.4 13 acb2c2ff regular SHA256%3AZm9vYmFy%20.%20used%20for%20github.com%20.%20locked%20%28needs%20its%20passphrase%29
+hit 28 532.4 744 24 3010 button SHA256%3AZm9vYmFy%20.%20used%20for%20github.com%20.%20locked%20%28needs%20its%20passphrase%29
+rrect 28 556.4 162.5 30 6 2e3446ff
+outline 28 556.4 162.5 30 6 2 7ca4f6ff
+text 44 563.9 15 eaedf4ff bold Copy%20public%20key
+hit 28 556.4 162.5 30 3015 button Copy%20public%20key%20%28deploy%29
+rrect 20 606.4 760 93 8 1f222bff
+text 28 616.275 15 eaedf4ff bold github.com
+hit 28 614.4 714 24 3016 button github.com
+rrect 748 614.4 24 24 6 1f222bff
+outline 748 614.4 24 24 6 1 3a3f4eff
+text 755.65 618.9 15 eaedf4ff bold %E2%8B%AE
+hit 748 614.4 24 24 3017 button More%20%28github.com%29
+rrect 28 642.4 83.86 21 10.5 2e3446ff
+text 36 646.4 13 eaedf4ff bold host%20rule
+hit 28 642.4 83.86 21 0 text host%20rule
+text 28 667.4 13 acb2c2ff regular ssh%3A%20key%20deploy
+hit 28 667.4 744 24 3016 button ssh%3A%20key%20deploy
+rrect 20 705.4 760 93 8 1f222bff
+text 28 715.275 15 eaedf4ff bold trusted%20github.com
+hit 28 713.4 714 24 3020 button trusted%20github.com
+rrect 748 713.4 24 24 6 1f222bff
+outline 748 713.4 24 24 6 1 3a3f4eff
+text 755.65 717.9 15 eaedf4ff bold %E2%8B%AE
+hit 748 713.4 24 24 3021 button More%20%28trusted%20github.com%29
+rrect 28 741.4 106.479996 21 10.5 2e3446ff
+text 36 745.4 13 eaedf4ff bold trusted%20host
+hit 28 741.4 106.479996 21 0 text trusted%20host
+text 28 766.4 13 acb2c2ff regular ssh-ed25519%20SHA256%3Aabc
+hit 28 766.4 744 24 3020 button ssh-ed25519%20SHA256%3Aabc
+endclip

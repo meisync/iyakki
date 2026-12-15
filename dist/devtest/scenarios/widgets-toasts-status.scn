@@ -1,0 +1,28 @@
+# R3 lane mini2012: Widgets bench, Toasts and Status line: toasts queue, the status line keeps its room (F-SDK-602)
+name: widgets-toasts-status
+devices: real qemu
+restore: none (read-only; needs the Widget test bench switch in Settings > Appearance ON, which the runner never touches; skipped when it is off)
+doc: Widgets bench, Toasts and Status line: toasts queue, the status line keeps its room (F-SDK-602)
+skip-unless-button group Build
+click group Build
+wait app=Home text=SAMPLE
+click SAMPLE
+skip-unless-app Widgets
+click Feedback
+click Toasts
+wait text=0 showing
+click Info
+shot one
+expect-state-text 1 showing
+expect-state-text Info number 1
+click Error
+shot two
+expect-state-text 2 showing
+click Status line
+wait text=Set error
+click Set error
+shot status-error
+expect-state-text Error: Could not reach the server
+click Clear
+shot status-clear
+expect-state-text The line above keeps its room

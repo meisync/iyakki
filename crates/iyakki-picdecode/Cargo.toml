@@ -1,0 +1,10 @@
+[package]
+name = "iyakki-picdecode"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Picture bytes (PNG, JPEG, GIF, WebP, SVG) to pixels, a leaf crate with no UI toolkit: the one decoder the chat transcript, the browser, the tiles and the web service share (F-SDK-7705)."
+
+[dependencies]
+iyakki-web = { workspace = true }
+tiny-skia = "0.11"

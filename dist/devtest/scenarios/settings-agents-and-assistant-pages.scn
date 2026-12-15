@@ -1,0 +1,15 @@
+# round 2 (2026-12-14, lane 1): Settings, Agents and Assistant pages draw (read only)
+name: settings-agents-and-assistant-pages
+devices: real qemu
+restore: none (read-only)
+doc: opens the Agents and then the Assistant page of Settings and checks each is drawn (nothing is changed)
+key s
+wait app=Settings
+skip-unless-button Agents
+click-sidebar Agents
+shot agents
+expect-not-blank
+skip-unless-button Assistant
+click-sidebar Assistant
+shot assistant
+expect-not-blank

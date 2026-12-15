@@ -1,0 +1,17 @@
+# a text scenario: Settings, Sound, the Mute switch is pressed and put back
+name: settings-sound-mute-toggle
+devices: real qemu
+restore: the Mute switch is pressed again at the end (finally)
+doc: Sound page: presses Mute (a knob moves), checks the page still draws and the picture changed, then the restore presses Mute again
+key s
+wait app=Settings
+skip-unless-button Sound
+click-sidebar Sound
+wait app=Settings text=Mute
+shot before
+restore-click Mute
+click Mute
+wait app=Settings text=Mute
+shot after
+expect-changed
+expect-text Mute

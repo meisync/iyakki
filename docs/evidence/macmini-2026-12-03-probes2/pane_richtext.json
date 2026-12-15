@@ -1,0 +1,19 @@
+{
+  "app": "Widgets",
+  "check": "pane:richtext",
+  "device": "macmini-disk",
+  "observed": [
+    "app Widgets, page '', screen 1920x1080",
+    "expected texts on screen: Rich text (links, selection)",
+    "frame not blank (1070 distinct colours in a reduced copy)"
+  ],
+  "page": "",
+  "reason": "",
+  "screen": [
+    1920,
+    1080
+  ],
+  "status": "pass",
+  "time": "2026-12-03T22:04:55",
+  "what": "clicked 'Rich text (links, selection)' in the Widgets app, waited for the screen, read `dev state` and a screenshot"
+}

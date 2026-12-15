@@ -1,0 +1,24 @@
+# r5 lenovo-105 (KI-10705): with no camera source the Cameras tile offers only Refresh: no Add, Edit or Remove button, and the key a opens no Add form
+name: r5-cameras-no-source-no-add
+devices: real
+restore: none (read-only; nothing is typed or saved)
+doc: opens CAMERAS on a computer with no network-camera source: the empty list says so and has Refresh only; button list has no Add/Edit/Remove; key a does not open Add a network camera
+skip-unless-button group Media
+click group Media
+pause 1
+skip-unless-button CAMERAS
+click CAMERAS
+wait app="Cameras"
+pause 2
+shot empty
+expect-not-blank
+expect-state-text No cameras
+expect-button Refresh
+expect-no-button Add
+expect-no-button Edit
+expect-no-button Remove
+key a
+pause 2
+shot after-a
+expect-no-state-text Add a network camera
+expect-no-button Save

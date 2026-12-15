@@ -1,0 +1,31 @@
+# lane r2 hp-t7 2026-12-14: INBOX on a real machine, read only: the three pages and their action buttons; nothing is pressed that changes a note, a task or an approval
+row: F-SDK-2484, F-SDK-2492
+targets: real
+feature-sha: c1600add66cc1c10
+doc: INBOX: Notifications lists the notes with Open, Read or unread, Flag, Snooze, Mute source and Add to calendar, Tasks lists the tasks under a heading with New task, Edit, Next state and Priority, Approvals shows Approve, Reject and Details; the inbox opens from the top bar
+clause: 1 the Inbox app opens from the top bar on the real core and its three pages show their buttons
+not-covered: a press on any note or task action (see F-SDK-915 and F-SDK-8905), a waiting approval (none can be made without a chat model), the secret request form
+click-if-button Not now
+click-if-button home
+wait app=Home
+click inbox
+wait app=Inbox
+expect-button Notifications
+expect-button Tasks
+expect-button Approvals
+expect-button Add to calendar
+expect-button All read
+shot notifications
+expect-not-blank
+click Tasks
+expect-button New task
+expect-button Next state
+expect-button Priority
+shot tasks
+expect-not-blank
+click Approvals
+expect-button Approve
+expect-button Reject
+shot approvals
+click Notifications
+expect-button Mute source

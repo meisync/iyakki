@@ -1,0 +1,14 @@
+[package]
+name = "iyakki-websession"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "F-SDK-1420, F-SDK-1421: the browser sessions of the pixel-stream mode as plain data, with no shell and no apps: the messages between the core and the program `iyakki-ui` (commands, reports, raw browser input), the per-session shared picture file, and the core's broker (core-minted single-use tokens, caps per person and per machine, person-bound sessions, audit lines). The core's `iyakki-remote` draws a person's screen by asking `iyakki-ui` through this crate instead of linking a shell (docs/development/REMOTE-CLIENT-MODES-PLAN.md section 4)."
+
+[dependencies]
+iyakki-webview = { workspace = true }
+iyakki-core-api = { workspace = true }
+iyakki-shared = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log.workspace = true

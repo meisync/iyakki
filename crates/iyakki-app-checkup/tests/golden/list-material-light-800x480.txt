@@ -1,0 +1,79 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 fef7ffff f7f2faff
+text 20 8 17 1d1b20ff bold 0%20passed%2C%200%20failed%2C%200%20skipped%2C%2014%20not%20done%20yet
+hit 20 8 760 22.95 0 text 0%20passed%2C%200%20failed%2C%200%20skipped%2C%2014%20not%20done%20yet
+text 34.25 43.45 15 6750a4ff bold Check%20again
+hit 20 38.95 124.2 24 1 button Check%20again
+rrect 148.2 38.95 132.9 24 12 6750a4ff
+text 162.45 43.45 15 ffffffff bold Share%20result
+hit 148.2 38.95 132.9 24 2 button Share%20result
+text 299.34998 43.45 15 6750a4ff bold Open%20DOCTOR
+hit 285.09998 38.95 124.2 24 3 button Open%20DOCTOR
+clip 20 70.95 760 389.05
+rrect 20 70.95 760 80.9 12 e8def8ff
+outline 20 70.95 760 80.9 12 2 6750a4ff
+hit 20 70.95 760 24 100 item Screen
+rrect 28 78.95 8 8 4 5e5a66ff
+text 667.6 75.45 15 5e5a66ff bold Not%20done%20yet
+text 44 75.95 14 1d1b20ff bold Screen
+text 44 94.95 14 49454fff regular Shows%20four%20colour%20bars%20and%20a%20frame.%20You%20say%20whether%20you%20can%20see%20them%20all.
+rrect 44 113.85 211.2 24 12 6750a4ff
+text 58.25 118.35 15 ffffffff bold Show%20the%20test%20picture
+hit 44 113.85 211.2 24 10 button Show%20the%20test%20picture
+text 273.45 118.35 15 6750a4ff bold Skip
+hit 259.2 113.85 63.3 24 13 button Skip
+rrect 20 157.85 760 24 12 f3edf7ff
+hit 20 157.85 760 24 101 item Touch%20screen
+rrect 28 165.85 8 8 4 5e5a66ff
+text 667.6 162.35 15 5e5a66ff bold Not%20done%20yet
+text 44 162.85 14 1d1b20ff bold Touch%20screen
+rrect 20 187.85 760 24 12 f3edf7ff
+hit 20 187.85 760 23.999992 102 item Keyboard
+rrect 28 195.85 8 8 4 5e5a66ff
+text 667.6 192.35 15 5e5a66ff bold Not%20done%20yet
+text 44 192.85 14 1d1b20ff bold Keyboard
+rrect 20 217.84999 760 24 12 f3edf7ff
+hit 20 217.84999 760 24 103 item Mouse%20or%20touch%20pad
+rrect 28 225.84999 8 8 4 5e5a66ff
+text 667.6 222.34999 15 5e5a66ff bold Not%20done%20yet
+text 44 222.84999 14 1d1b20ff bold Mouse%20or%20touch%20pad
+rrect 20 247.84999 760 24 12 f3edf7ff
+hit 20 247.84999 760 24 104 item Speaker
+rrect 28 255.84999 8 8 4 5e5a66ff
+text 667.6 252.34999 15 5e5a66ff bold Not%20done%20yet
+text 44 252.84999 14 1d1b20ff bold Speaker
+rrect 20 277.84998 760 24 12 f3edf7ff
+hit 20 277.84998 760 24 105 item Microphone
+rrect 28 285.84998 8 8 4 5e5a66ff
+text 667.6 282.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 282.84998 14 1d1b20ff bold Microphone
+rrect 20 307.84998 760 24 12 f3edf7ff
+hit 20 307.84998 760 24 106 item Camera
+rrect 28 315.84998 8 8 4 5e5a66ff
+text 667.6 312.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 312.84998 14 1d1b20ff bold Camera
+rrect 20 337.84998 760 24 12 f3edf7ff
+hit 20 337.84998 760 24 107 item External%20monitor
+rrect 28 345.84998 8 8 4 5e5a66ff
+text 667.6 342.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 342.84998 14 1d1b20ff bold External%20monitor
+rrect 20 367.84998 760 24 12 f3edf7ff
+hit 20 367.84998 760 24 108 item Network
+rrect 28 375.84998 8 8 4 5e5a66ff
+text 667.6 372.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 372.84998 14 1d1b20ff bold Network
+rrect 20 397.84998 760 24 12 f3edf7ff
+hit 20 397.84998 760 24 109 item Wi-Fi
+rrect 28 405.84998 8 8 4 5e5a66ff
+text 667.6 402.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 402.84998 14 1d1b20ff bold Wi-Fi
+rrect 20 427.84998 760 24 12 f3edf7ff
+hit 20 427.84998 760 24 110 item Bluetooth
+rrect 28 435.84998 8 8 4 5e5a66ff
+text 667.6 432.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 432.84998 14 1d1b20ff bold Bluetooth
+rrect 20 457.84998 760 24 12 f3edf7ff
+rrect 28 465.84998 8 8 4 5e5a66ff
+text 667.6 462.34998 15 5e5a66ff bold Not%20done%20yet
+text 44 462.84998 14 1d1b20ff bold Battery%20and%20power
+endclip

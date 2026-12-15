@@ -1,0 +1,13 @@
+# r2 mbp-14-1: open the SYSTEM tile (Devices & System group) and check it is drawn; read only
+name: app-system-opens
+devices: real qemu
+restore: none (read-only)
+doc: opens the SYSTEM app from Home and checks it is drawn (nothing is changed)
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button SYSTEM
+click SYSTEM
+wait app="System"
+shot app
+expect-not-blank
+expect-text System

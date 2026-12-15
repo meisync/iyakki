@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-7484",
+ "feature_sha": "94002f1d8ad18b1c",
+ "title": "GIT: a repository of a Git host connection is listed and its README, p",
+ "clauses": [
+  {
+   "id": "git-connection",
+   "text": "GIT: a repository of a Git host connection is listed and its README, picture, issue and Details are drawn through the core",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "Precondition: GIT has a saved connection to a test Gitea (the run used http://HOST:PORT with an own token in the vault and the repository owner/demo with a README.md, a 32 by 32 PNG logo.png and an issue with two comments). Repository name ac-test/demo; never put the token in any file.",
+     "expect": "the steps below pass.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

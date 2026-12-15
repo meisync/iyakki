@@ -1,0 +1,15 @@
+{
+  "doctor": {
+    "macmini-disk": {
+      "detail": "",
+      "state": "pass",
+      "unix": 1796363230
+    }
+  },
+  "evidence": {
+    "checked": 46,
+    "detail": "pane:group-forms: text not in the content pane: 'Form rows (switch, check, radio, slider, stepper)' (and 1 more)",
+    "state": "fail",
+    "unix": 1796363230
+  }
+}

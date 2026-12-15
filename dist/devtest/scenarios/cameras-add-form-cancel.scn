@@ -1,0 +1,33 @@
+# CAMERAS: with no camera the app says so; the add form opens, takes a name and an address and Cancel saves nothing; Recordings says there is nothing to show (nothing is saved, the password box is never touched)
+name: cameras-add-form-cancel
+devices: real qemu
+restore: none (the form is cancelled, nothing saved)
+row: F-SDK-940, F-SDK-945
+doc: CAMERAS with no camera shows No cameras yet; a opens Add a network camera with Name, Address, User, Password, People; the typed name and address show; Cancel returns to the empty list
+skip-unless-button group Media
+click group Media
+skip-unless-button CAMERAS
+click CAMERAS
+wait app="CAMERAS"
+shot empty
+expect-not-blank
+expect-state-text No cameras yet
+key p
+shot recordings
+expect-state-text no camera to show recordings
+key a
+wait app="CAMERAS" text=Add a network camera
+shot form
+expect-state-text Add a network camera
+expect-state-text Address
+expect-state-text Password
+text Test door
+key Tab
+text rtsp://192.0.2.10/stream
+shot filled
+expect-state-text Test door
+expect-state-text rtsp://192.0.2.10/stream
+click Cancel
+wait app="CAMERAS" text=No cameras yet
+shot cancelled
+expect-state-text No cameras yet

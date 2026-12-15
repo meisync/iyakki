@@ -1,0 +1,15 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, Displays: each monitor is a group with a Size row, the Screen features choice is a group of its own (F-SET-41); nothing is changed
+name: settings-displays-groups
+devices: real qemu
+restore: none (read-only)
+doc: opens Displays: a heading Display 1 with a Size row, a Screen features group and the Keep this size button; no size is applied
+key s
+wait app=Settings
+skip-unless-button Displays
+click-sidebar Displays
+shot displays
+expect-not-blank
+expect-text Display 1
+expect-text Size
+expect-text Screen features
+expect-text Keep this size for the next start

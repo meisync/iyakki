@@ -1,0 +1,18 @@
+# Store, Setup: the building blocks are tiles with a name, one line, a status chip and ONE button (F-SDK-8620). Read only.
+name: store-setup-tile-cards
+devices: real
+restore: none (read-only)
+doc: opens Store from the launcher, Setup; the cards are drawn with their status words (Running, Not installed), the machine line and the sections; nothing is installed
+row: F-SDK-8620
+click group Devices & System
+click STORE
+wait app=Store
+click Setup
+wait app=Store text=Get started
+shot setup
+expect-not-blank
+expect-text This machine
+expect-text Node\.js
+expect-text k3s
+expect-text (Not installed|Running)
+restore-click Back

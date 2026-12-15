@@ -1,0 +1,155 @@
+iyakki-display-list 3 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Store
+hit 28 8 1224 22.95 0 text Store
+rrect 28 38.95 1224 27 8 1f222bff
+text 115.600006 44.95 15 acb2c2ff bold Discover
+hit 28 38.95 244.8 27 160 tab Discover
+text 356.05 44.95 15 acb2c2ff bold Installed
+hit 272.8 38.95 244.8 27 161 tab Installed
+text 596.5 44.95 15 acb2c2ff bold Publishers
+hit 517.6 38.95 244.8 27 162 tab Publishers
+text 850 44.95 15 acb2c2ff bold Settings
+hit 762.4 38.95 244.8 27 163 tab Settings
+rrect 1007.2 38.95 244.8 27 8 7ca4f6ff
+text 1107.85 44.95 15 000000ff bold Setup
+hit 1007.2 38.95 244.8 27 164 tab Setup
+rrect 28 73.95 1224 27 8 1f222bff
+rrect 28 73.95 408 27 8 7ca4f6ff
+text 197.2 79.95 15 000000ff bold Software
+hit 28 73.95 408 27 200 tab Software
+text 605.2 79.95 15 acb2c2ff bold Hardware
+hit 436 73.95 408 27 201 tab Hardware
+text 1013.2 79.95 15 acb2c2ff bold Services
+hit 844 73.95 408 27 202 tab Services
+rrect 28 108.95 1224 38.9 6 11131aff
+outline 28 108.95 1224 38.9 6 1 3a3f4eff
+clip 29 109.95 1222 36.9
+text 38 118.95 14 9ea5b7ff regular Search%3A%20a%20name%2C%20a%20use%20or%20a%20section
+endclip
+hit 28 108.95 1224 38.9 2140 field Search%20the%20cards
+clip 28 155.85 1224 536.14996
+text 28 155.85 13 acb2c2ff regular This%20machine%3A%20a%20test%20machine%2C%208%20GB
+rrect 28 179.40001 263.9 24 8 1c1f28ff
+text 42.5 183.90001 15 eaedf4ff bold Install%20all%20recommended%20%281%29
+hit 28 179.40001 263.9 24.000002 2120 button Install%20all%20recommended%20%281%29
+text 28 211.40001 13 acb2c2ff regular A%20test%20machine%2C%208%20GB%3A%20about%205%20GB%20usable%20for%20models
+text 28 234.95001 13 f0c068ff regular 1%20AI%20tool%20is%20hidden%20because%20this%20machine%20has%20no%20graphics%20card%20for%20it.%20An%20administrator%20can%20switch%20on%20Show%20all%20AI%20tools.
+rrect 28 258.5 176.9 24 8 1c1f28ff
+text 42.5 263 15 eaedf4ff bold Show%20all%20AI%20tools
+hit 28 258.5 176.9 24 2134 button Show%20all%20AI%20tools
+rrect 28 290.5 107.299995 24 8 1c1f28ff
+text 42.5 295 15 eaedf4ff bold Show%3A%20All
+hit 28 290.5 107.299995 24 2131 button Show%3A%20All
+rrect 139.29999 290.5 133.4 24 8 1c1f28ff
+text 153.79999 295 15 eaedf4ff bold Section%3A%20All
+hit 139.29999 290.5 133.4 24 2132 button Section%3A%20All
+text 28 332.5 12 7ca4f6ff bold RUNTIMES
+rrect 28 350.7 333.5 24 8 1c1f28ff
+text 42.5 355.2 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Runtimes
+hit 28 350.7 333.5 24 2100 button Install%20what%20is%20missing%20in%20Runtimes
+rrect 28 388.7 238.4 139.1 8 1f222bff
+hit 28 388.7 238.4 139.1 2600 button Details%20Python
+rrect 36 396.7 36 36 6 2e3446ff
+path - 74d6a0ff 1.674 M46.8576:406.888;L61.1424:406.888;Q63.374397:406.888:63.374397:409.12;L63.374397:420.28;Q63.374397:422.512:61.1424:422.512;L46.8576:422.512;Q44.625603:422.512:44.625603:420.28;L44.625603:409.12;Q44.625603:406.888:46.8576:406.888;Z
+path - 74d6a0ff 1.674 M48.42:412.0216;L51.768:414.7;L48.42:417.37842
+path - 74d6a0ff 1.674 M54:418.048;L58.464:418.048
+text 78 405.25 14 eaedf4ff bold Python
+text 36 438.7 13 9ea5b7ff regular The%20language%20of%20most%20data%20tool%E2%80%A6
+rrect 36 462.25 83.86 21 10.5 74d6a0ff
+text 44 466.25 13 000000ff bold Installed
+hit 36 462.25 83.86 21 0 text Installed
+rrect 36 495.80002 222.4 24 8 1c1f28ff
+text 108.05 500.30002 15 eaedf4ff bold Reinstall
+hit 36 495.80002 222.4 24 2000 button Reinstall%20Python
+text 28 543.80005 12 7ca4f6ff bold CLUSTER
+rrect 28 562 324.8 24 8 1c1f28ff
+text 42.5 566.5 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Cluster
+hit 28 562 324.8 24 2101 button Install%20what%20is%20missing%20in%20Cluster
+rrect 28 600 238.4 139.1 8 1f222bff
+hit 28 600 238.4 91.99994 2601 button Details%20k3s
+rrect 36 608 36 36 6 2e3446ff
+path - acb2c2ff 1.674 M61.3656:626;C61.3656:630.06805:58.06802:633.3656:54:633.3656;C49.93198:633.3656:46.6344:630.06805:46.6344:626;C46.6344:621.932:49.93198:618.6344:54:618.6344;C58.06802:618.6344:61.3656:621.932:61.3656:626;Z
+path - acb2c2ff 1.674 M55.7856:626;C55.7856:626.9862:54.986187:627.78564:54:627.78564;C53.013813:627.78564:52.2144:626.9862:52.2144:626;C52.2144:625.0138:53.013813:624.2144:54:624.2144;C54.986187:624.2144:55.7856:625.0138:55.7856:626;Z
+path - acb2c2ff 1.674 M54:624.2144;L54:616.40247
+path - acb2c2ff 1.674 M55.396038:624.8867;L61.503708:620.016
+path - acb2c2ff 1.674 M55.74083:626.39734;L63.356968:628.1357
+path - acb2c2ff 1.674 M54.774742:627.60876;L58.16424:634.64716
+path - acb2c2ff 1.674 M53.225258:627.60876;L49.835754:634.64716
+path - acb2c2ff 1.674 M52.25917:626.39734;L44.643032:628.1357
+path - acb2c2ff 1.674 M52.603962:624.8867;L46.496292:620.016
+text 78 616.55005 14 eaedf4ff bold k3s
+text 36 650 13 9ea5b7ff regular The%20managed%20development%20cluste%E2%80%A6
+rrect 36 673.55005 114.02 21 10.5 2e3446ff
+text 44 677.55005 13 eaedf4ff bold Not%20installed
+rrect 36 707.1 222.4 24 8 7ca4f6ff
+text 116.75 711.6 15 000000ff bold Install
+text 28 755.1 12 7ca4f6ff bold LOCAL%20MODELS
+rrect 28 773.30005 368.3 24 8 1c1f28ff
+text 42.5 777.80005 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Local%20models
+rrect 28 811.30005 238.4 139.1 8 1f222bff
+rrect 36 819.30005 36 36 6 2e3446ff
+path - acb2c2ff 1.674 M54:828.3721;L56.232002:835.068;L62.928:837.30005;L56.232002:839.5321;L54:846.228;L51.768:839.5321;L45.072:837.30005;L51.768:835.068;Z
+text 78 827.85 14 eaedf4ff bold Ollama
+text 36 861.30005 13 9ea5b7ff regular Runs%20local%20language%20models%20in%20%E2%80%A6
+rrect 36 884.85 219.57999 21 10.5 2e3446ff
+text 44 888.85 13 eaedf4ff bold Not%20installed%20%C2%B7%20Recommended
+rrect 36 918.4 222.4 24 8 7ca4f6ff
+text 116.75 922.9 15 000000ff bold Install
+text 28 966.4 12 7ca4f6ff bold FIRMWARE
+rrect 28 984.6001 333.5 24 8 1c1f28ff
+text 42.5 989.1001 15 eaedf4ff bold Install%20what%20is%20missing%20in%20Firmware
+rrect 28 1022.6001 238.4 139.1 8 1f222bff
+rrect 36 1030.6001 36 36 6 2e3446ff
+path - acb2c2ff 1.674 M49.536:1043.0201;L58.464:1043.0201;Q59.58:1043.0201:59.58:1044.1361;L59.58:1053.0641;Q59.58:1054.18:58.464:1054.18;L49.536:1054.18;Q48.42:1054.18:48.42:1053.0641;L48.42:1044.1361;Q48.42:1043.0201:49.536:1043.0201;Z
+path - acb2c2ff 1.674 M51.768:1039.6721;L51.768:1043.0201
+path - acb2c2ff 1.674 M51.768:1054.18;L51.768:1057.5281
+path - acb2c2ff 1.674 M45.072:1046.368;L48.42:1046.368
+path - acb2c2ff 1.674 M59.58:1046.368;L62.928:1046.368
+path - acb2c2ff 1.674 M56.232002:1039.6721;L56.232002:1043.0201
+path - acb2c2ff 1.674 M56.232002:1054.18;L56.232002:1057.5281
+path - acb2c2ff 1.674 M45.072:1050.8322;L48.42:1050.8322
+path - acb2c2ff 1.674 M59.58:1050.8322;L62.928:1050.8322
+text 78 1039.15 14 eaedf4ff bold Realtek%20network%20firmw%E2%80%A6
+text 36 1072.6001 13 9ea5b7ff regular Firmware%20for%20the%20Realtek%20netwo%E2%80%A6
+rrect 36 1096.15 114.02 21 10.5 2e3446ff
+text 44 1100.15 13 eaedf4ff bold Not%20installed
+rrect 36 1129.7001 222.4 24 8 7ca4f6ff
+text 95 1134.2001 15 000000ff bold Read%20licence
+endclip
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 1400 button Behind%20the%20dialog
+rrect 360 222.025 560 275.95 10 0c0e13ff
+outline 360 222.025 560 275.95 10 1 3a3f4eff
+text 372 234.025 20 eaedf4ff bold Realtek%20network%20firmware%3A%20the%20vendor%27s%20licence
+clip 372 267.025 536 185.95001
+text 372 267.025 13 acb2c2ff regular Realtek%20network%20firmware%20is%20made%20by%20Realtek.%20Licence%3A%20Redistributable%20as
+text 372 284.57498 13 acb2c2ff regular is%3B%20no%20changes%2C%20no%20warranty.%20Without%20it%3A%20the%20network%20card%20may%20not%20work.
+text 372 302.125 13 acb2c2ff regular Nothing%20is%20downloaded%20or%20installed%20before%20you%20choose%20I%20accept.
+text 372 325.675 13 eaedf4ff bold The%20licence
+rrect 372 345.225 268 27 8 7ca4f6ff
+outline 372 345.225 268 27 8 1 3a3f4eff
+text 440.75 351.225 15 000000ff bold I%20do%20not%20accept
+hit 372 345.225 268 27 1410 button Option%20I%20do%20not%20accept
+rrect 640 345.225 268 27 8 1c1f28ff
+outline 640 345.225 268 27 8 1 3a3f4eff
+text 741 351.225 15 eaedf4ff regular I%20accept
+hit 640 345.225 268 27 1411 button Option%20I%20accept
+outline 372 345.225 536 27 6 2 7ca4f6ff
+text 372 378.225 13 acb2c2ff bold Files%20from%20a%20folder%20or%20stick%20%28empty%3A%20download%20them%29
+rrect 818 397.775 90 27 8 1c1f28ff
+text 836.9 403.775 15 eaedf4ff bold Browse
+hit 818 397.775 90 27 1414 button Browse%20for%20Files%20from%20a%20folder%20or%20stick%20%28empty%3A%20download%20them%29
+rrect 372 397.775 440 27 6 11131aff
+outline 372 397.775 440 27 6 1 3a3f4eff
+clip 380 397.775 424 27
+text 380 403.775 15 eaedf4ff regular ~
+endclip
+hit 372 397.775 440 27 1413 field Files%20from%20a%20folder%20or%20stick%20%28empty%3A%20download%20them%29
+text 372 430.775 12 9ea5b7ff regular %2Fmnt%2Fusb%2Ffirmware
+endclip
+text 740.9 464.975 15 7ca4f6ff bold Cancel
+hit 722 458.975 90 27 1401 button Cancel
+rrect 818 458.975 90 27 8 7ca4f6ff
+text 841.25 464.975 15 000000ff bold Go%20on
+hit 818 458.975 90 27 1402 button Go%20on

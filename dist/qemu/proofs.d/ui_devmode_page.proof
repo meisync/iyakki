@@ -1,0 +1,16 @@
+# F-DEV-11, F-DEVMODE-17, F-DEVMODE-21 and F-DEVMODE-23 (the page only): Settings, Developer mode opened in the real shell of a guest that is paired: the Connect over USB-C section, the restart grant box, the keep-until-I-switch-it-off box and the Remove this computer button. Nothing is switched or removed.
+timeout: 120
+--- ui
+settings Developer mode
+snap
+buttons
+--- expect
+must ^Connect over USB-C$
+must Allow restarts from this computer without asking \(lasts as long as this developer connection
+must Keep until I switch it off \(also keeps developer mode on
+must ^BUTTONS: .*Remove this computer
+must Pair a computer
+must ^Trusted dev computer on/off$
+must ^Trusted 4 h$
+must ^Trusted 12 h$
+must ^Patches without asking on/off$

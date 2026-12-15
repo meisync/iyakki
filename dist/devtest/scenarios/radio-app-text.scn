@@ -1,0 +1,13 @@
+# a text scenario: the RADIO app, read only (nothing is played): the language list, the player card and the station list are drawn
+name: radio-app-text
+devices: real qemu
+restore: none (read-only)
+doc: opens RADIO from the Media group of Home, checks the languages list, the player card and the station list, plays nothing
+click group Media
+click RADIO
+wait app=Radio text=LANGUAGES
+shot radio
+expect-not-blank
+expect-text LANGUAGES
+expect-text VOLUME
+expect-text Search

@@ -1,0 +1,21 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): Settings, Git and SSH keys, Add connection opens the five-step wizard at step 1 and Cancel closes it (F-GIT-05); nothing is saved
+name: git-connection-wizard-step1
+devices: real qemu
+restore: none (the wizard is cancelled, nothing saved)
+doc: Settings, Git and SSH keys: Add connection shows step 1 of 5 (what kind of host: Kind and Name); Cancel closes it and the page is as before
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Git
+skip-unless-button Git and SSH keys
+click Git and SSH keys
+wait app=Settings
+click Add connection
+shot wizard
+expect-text step 1 of 5
+expect-text Kind
+expect-text Name
+click Cancel
+shot closed
+expect-text Add connection

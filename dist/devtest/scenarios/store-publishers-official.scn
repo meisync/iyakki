@@ -1,0 +1,17 @@
+# round 2 (2026-12-14, lane 1): Store, Publishers: the official publisher is listed with its app count
+name: store-publishers-official
+devices: real qemu
+restore: none (read-only)
+doc: Store, Publishers: the official publisher is listed with its app count
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+skip-unless-button Publishers
+click Publishers
+shot publishers
+expect-not-blank
+expect-text IYAKKI
+expect-text Official
+expect-text apps

@@ -1,0 +1,33 @@
+# R3 lane mini2012: Widgets bench, Dialog page: a confirm is modal (a tap behind it does not answer), Esc turns it down, a button answers once (F-SDK-1260, F-SDK-803)
+name: widgets-dialog-modal
+devices: real qemu
+restore: none (read-only; needs the Widget test bench switch in Settings > Appearance ON, which the runner never touches; skipped when it is off)
+doc: Widgets bench, Dialog page: a confirm is modal (a tap behind it does not answer), Esc turns it down, a button answers once (F-SDK-1260, F-SDK-803)
+skip-unless-button group Build
+click group Build
+wait app=Home text=SAMPLE
+click SAMPLE
+skip-unless-app Widgets
+click Dialogs
+click Dialog (notice, confirm, danger)
+wait text=Nothing opened yet
+click Open danger confirm
+shot danger
+expect-state-text Delete
+expect-state-text Cancel
+click Behind the dialog
+shot still-open
+expect-state-text Cancel
+key Escape
+shot escaped
+expect-state-text Esc turned it down
+click Open confirm
+expect-state-text Send
+click Cancel
+shot cancelled
+expect-state-text the button "Cancel" was pressed
+click Dialogs of three regions (footers, sizes, skins)
+wait text=Strict
+shot regions
+expect-state-text Destructive confirm
+expect-state-text Form dialog

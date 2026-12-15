@@ -1,0 +1,25 @@
+iyakki-display-list 3 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Remote%20files
+rrect 20 43 150.79999 24 8 7ca4f6ff
+text 34.499996 47.5 15 000000ff bold New%20connection
+hit 20 43 150.79999 24 20 button New%20connection
+rrect 174.79999 43 63.8 24 8 15171fff
+text 189.29999 47.5 15 9ea5b7ff bold Edit
+hit 174.79999 43 63.8 24 37 button Edit
+rrect 242.59999 43 81.2 24 8 15171fff
+text 257.09998 47.5 15 9ea5b7ff bold Remove
+hit 242.59999 43 81.2 24 38 button Remove
+rrect 327.8 43 107.299995 24 8 1c1f28ff
+text 342.3 47.5 15 eaedf4ff bold Transfers
+hit 327.8 43 107.299995 24 21 button Transfers
+text 301.4 225.6 17 eaedf4ff bold No%20saved%20connections
+text 199.8 254.55 14 acb2c2ff regular Add%20an%20SFTP%2C%20FTPS%20or%20FTP%20server%20with%20New%20connection.
+text 253.7 273.45 14 acb2c2ff regular Passwords%20and%20keys%20stay%20in%20your%20vault.
+hit 175 225.6 450 66.75 0 text No%20saved%20connections
+path - 9ea5b7ff 3 M388:189.6;C388:182.8:412:182.8:412:189.6;C412:196.40001:388:196.40001:388:189.6;Z
+path - 9ea5b7ff 3 M388:189.6;L388:209.6;C388:216.40001:412:216.40001:412:209.6;L412:189.6
+path - 9ea5b7ff 3 M388:199.6;C388:206.40001:412:206.40001:412:199.6
+rrect 20 440.5 75.5 31.499998 8 1c1f28ff
+text 36 448.75 15 eaedf4ff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close

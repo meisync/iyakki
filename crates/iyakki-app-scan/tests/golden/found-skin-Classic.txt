@@ -1,0 +1,49 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 20 8 20 eaedf4ff bold Net%20scan
+text 20 43 12 9ea5b7ff bold NETWORK
+text 20 59.2 14 eaedf4ff bold eth0%20%20192.168.7.4%2F30%20%20%281%20addresses%29
+rrect 20 82.1 116 24 8 7ca4f6ff
+text 34.5 86.6 15 000000ff bold Scan%20again
+hit 20 82.1 116 24 20 button Scan%20again
+rrect 140 82.1 89.899994 24 8 1c1f28ff
+text 154.5 86.6 15 eaedf4ff bold Devices
+hit 140 82.1 89.899994 24 22 button Devices
+rrect 233.9 82.1 133.4 24 8 1c1f28ff
+text 248.4 86.6 15 eaedf4ff bold Next%20network
+hit 233.9 82.1 133.4 24 23 button Next%20network
+rrect 371.3 82.1 142.1 24 8 1c1f28ff
+text 385.8 86.6 15 eaedf4ff bold Type%20a%20target
+hit 371.3 82.1 142.1 24 24 button Type%20a%20target
+text 20 114.1 14 74d6a0ff regular Done%3A%203%20machine%28s%29%2C%203%20service%28s%29%20found
+rrect 20 141 760 27 8 1f222bff
+rrect 20 141 126.666664 27 8 7ca4f6ff
+text 61.583332 147 15 000000ff bold All%203
+hit 20 141 126.666664 27 100 tab All%203
+text 153.44998 147 15 acb2c2ff bold Model%20server%E2%80%A6
+hit 146.66666 141 126.666664 27 101 tab Model%20servers%201
+text 297.51666 147 15 acb2c2ff bold Cameras%201
+hit 273.3333 141 126.666664 27 102 tab Cameras%201
+text 432.88333 147 15 acb2c2ff bold Media%200
+hit 400 141 126.666664 27 103 tab Media%200
+text 550.85 147 15 acb2c2ff bold Devices%201
+hit 526.6666 141 126.666664 27 104 tab Devices%201
+text 686.2167 147 15 acb2c2ff bold Risks%201
+hit 653.3333 141 126.666664 27 105 tab Risks%201
+rrect 20 176 760 48.45 8 2e3446ff
+hit 20 176 760 48.45 3008 item 192.168.7.6
+outline 20 176 760 48.45 8 1 7ca4f6a0
+text 77 182 14 eaedf4ff bold 192.168.7.6
+text 77 200.9 13 9ea5b7ff regular Ollama
+rrect 20 230.45 760 48.45 8 1f222bff
+hit 20 230.45 760 48.45 3009 item 192.168.7.7
+text 739.4 248.175 13 9ea5b7ff regular risk
+text 77 236.45 14 eaedf4ff bold 192.168.7.7
+text 77 255.34999 13 9ea5b7ff regular Camera
+rrect 20 284.9 760 48.45 8 1f222bff
+hit 20 284.9 760 48.45 3010 item 192.168.7.8
+text 77 290.9 14 eaedf4ff bold 192.168.7.8
+text 77 309.8 13 9ea5b7ff regular Printer
+rrect 20 440.5 75.5 31.499998 8 1c1f28ff
+text 36 448.75 15 eaedf4ff bold Close
+hit 20 440.5 75.5 31.499998 10 button Close

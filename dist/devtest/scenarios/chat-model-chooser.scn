@@ -1,0 +1,37 @@
+# R3 lane mini2012: the CHAT app's toolbar and the one model chooser: nothing is sent, nothing is chosen (F-SDK-1700, F-SDK-7490m, F-SDK-9913a, F-SDK-9929)
+name: chat-model-chooser
+devices: real qemu
+restore: none (the chooser is closed with Cancel; no model is chosen, no message sent)
+doc: opens CHAT, checks that every toolbar button is on the screen, opens the model chooser, checks its zone chips and rows, narrows by a search word and clears it, then Cancel
+skip-unless-button group Ask & Create
+click group Ask & Create
+wait app=Home text=CHAT
+click CHAT
+wait app=Chat
+shot chat
+expect-not-blank
+expect-button Agent
+expect-button Compress
+expect-button Dictate
+expect-button Jobs
+expect-button Chats
+expect-button Tools: all
+expect-button Earlier
+expect-button Send
+expect-button Model: default
+click Model: default
+pause 2
+shot chooser
+expect-button Claude
+expect-button GPT
+expect-button Gemini
+expect-button Local
+expect-button Manage models
+expect-button Try without a key
+click Search
+text zzzzqq
+shot narrowed
+click Clear
+click Cancel
+shot closed
+expect-button Model: default

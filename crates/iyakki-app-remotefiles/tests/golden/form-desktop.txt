@@ -1,0 +1,114 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rect 0 0 1280 720 0b0c0faa
+hit 0 0 1280 720 600 button Behind%20the%20dialog
+rrect 360 17.650024 560 684.69995 10 0c0e13ff
+outline 360 17.650024 560 684.69995 10 1 3a3f4eff
+text 372 29.650024 20 eaedf4ff bold New%20connection
+clip 372 62.650024 536 594.69995
+text 372 62.650024 13 acb2c2ff regular The%20password%20or%20key%20stays%20in%20your%20vault%2C%20never%20in%20a%20settings%20file.%20Leave
+text 372 80.20003 13 acb2c2ff regular the%20password%20empty%20when%20editing%20to%20keep%20the%20one%20stored.
+text 372 103.75003 13 eaedf4ff bold Name
+rrect 372 123.300026 536 27 6 11131aff
+outline 372 123.300026 536 27 6 2 7ca4f6ff
+clip 380 123.300026 520 27
+text 380 129.30002 15 eaedf4ff regular ~
+rect 380 129.30002 2 18 7ca4f6ff
+endclip
+hit 372 123.300026 536 27 608 field Name
+text 372 156.30002 12 9ea5b7ff regular a%20short%20name%2C%20such%20as%20office-nas
+text 372 178.50003 13 acb2c2ff bold Protocol
+rrect 372 198.05003 27 27 8 1c1f28ff
+outline 372 198.05003 27 27 8 1 3a3f4eff
+rect 378.75 210.55003 13.5 2 eaedf4ff
+hit 372 198.05003 27 27 615 button Previous%20Protocol
+rrect 881 198.05003 27 27 8 1c1f28ff
+outline 881 198.05003 27 27 8 1 3a3f4eff
+rect 887.75 210.55003 13.5 2 eaedf4ff
+rect 893.5 204.80003 2 13.5 eaedf4ff
+hit 881 198.05003 27 27 616 button Next%20Protocol
+text 578.125 204.05003 15 eaedf4ff regular SFTP%20%28over%20SSH%29
+hit 405 198.05003 470 27 613 button Protocol%3A%20SFTP%20%28over%20SSH%29
+text 372 231.05003 13 acb2c2ff bold Host
+rrect 372 250.60004 536 27 6 11131aff
+outline 372 250.60004 536 27 6 1 3a3f4eff
+clip 380 250.60004 520 27
+text 380 256.60004 15 eaedf4ff regular ~
+endclip
+hit 372 250.60004 536 27 618 field Host
+text 372 283.60004 12 9ea5b7ff regular name%20or%20address
+text 372 305.80005 13 acb2c2ff bold Port
+rrect 372 325.35004 536 27 6 11131aff
+outline 372 325.35004 536 27 6 1 3a3f4eff
+clip 380 325.35004 520 27
+text 380 331.35004 15 eaedf4ff regular ~
+endclip
+hit 372 325.35004 536 27 623 field Port
+text 372 358.35004 12 9ea5b7ff regular empty%3A%20the%20protocol%27s%20usual%20port
+text 372 380.55005 13 acb2c2ff bold User
+rrect 372 400.10004 536 27 6 11131aff
+outline 372 400.10004 536 27 6 1 3a3f4eff
+clip 380 400.10004 520 27
+text 380 406.10004 15 eaedf4ff regular ~
+endclip
+hit 372 400.10004 536 27 628 field User
+text 372 433.10004 12 9ea5b7ff regular login%20name
+text 372 455.30005 13 acb2c2ff bold Password
+rrect 372 474.85004 536 27 6 11131aff
+outline 372 474.85004 536 27 6 1 3a3f4eff
+clip 380 474.85004 476 27
+text 380 480.85004 15 eaedf4ff regular ~
+endclip
+hit 372 474.85004 536 27 633 field Password
+line 878.70996 488.35004 879.925 486.94754 1.5 acb2c2ff
+line 879.925 486.94754 881.14 485.80005 1.5 acb2c2ff
+line 881.14 485.80005 882.355 484.90753 1.5 acb2c2ff
+line 882.355 484.90753 883.57 484.27005 1.5 acb2c2ff
+line 883.57 484.27005 884.785 483.88754 1.5 acb2c2ff
+line 884.785 483.88754 886 483.76004 1.5 acb2c2ff
+line 886 483.76004 887.215 483.88754 1.5 acb2c2ff
+line 887.215 483.88754 888.43 484.27005 1.5 acb2c2ff
+line 888.43 484.27005 889.645 484.90753 1.5 acb2c2ff
+line 889.645 484.90753 890.86 485.80005 1.5 acb2c2ff
+line 890.86 485.80005 892.075 486.94754 1.5 acb2c2ff
+line 892.075 486.94754 893.29 488.35004 1.5 acb2c2ff
+line 893.29 488.35004 892.075 489.75253 1.5 acb2c2ff
+line 892.075 489.75253 890.86 490.90002 1.5 acb2c2ff
+line 890.86 490.90002 889.645 491.79254 1.5 acb2c2ff
+line 889.645 491.79254 888.43 492.43002 1.5 acb2c2ff
+line 888.43 492.43002 887.215 492.81253 1.5 acb2c2ff
+line 887.215 492.81253 886 492.94003 1.5 acb2c2ff
+line 886 492.94003 884.785 492.81253 1.5 acb2c2ff
+line 884.785 492.81253 883.57 492.43002 1.5 acb2c2ff
+line 883.57 492.43002 882.355 491.79254 1.5 acb2c2ff
+line 882.355 491.79254 881.14 490.90002 1.5 acb2c2ff
+line 881.14 490.90002 879.925 489.75253 1.5 acb2c2ff
+line 879.925 489.75253 878.70996 488.35004 1.5 acb2c2ff
+rrect 884.11 486.46002 3.78 3.78 1.89 acb2c2ff
+hit 864 474.85004 44 27 637 button Show%20password
+text 372 507.85004 12 9ea5b7ff regular kept%20in%20the%20vault
+text 372 530.05005 13 acb2c2ff bold Vault%20key
+rrect 372 549.60004 268 27 8 7ca4f6ff
+outline 372 549.60004 268 27 8 1 3a3f4eff
+text 401.6 555.60004 15 000000ff bold %28none%3A%20use%20the%20password%29
+hit 372 549.60004 268 27 640 button Option%20%28none%3A%20use%20the%20password%29
+rrect 640 549.60004 268 27 8 1c1f28ff
+outline 640 549.60004 268 27 8 1 3a3f4eff
+text 732.75 555.60004 15 eaedf4ff regular ssh.laptop
+hit 640 549.60004 268 27 641 button Option%20ssh.laptop
+text 372 582.60004 12 9ea5b7ff regular for%20SFTP%3A%20sign%20in%20with%20a%20key%20from%20your%20vault%20instead%20of%20a%20password
+text 372 604.80005 13 acb2c2ff bold Plain%20FTP
+rrect 372 624.35004 268 27 8 7ca4f6ff
+outline 372 624.35004 268 27 8 1 3a3f4eff
+text 379.85 630.35004 15 000000ff bold I%20do%20not%20accept%20sending%20ever%E2%80%A6
+hit 372 624.35004 268 27 645 button Option%20I%20do%20not%20accept%20sending%20everything%20unencrypted
+rrect 640 624.35004 268 27 8 1c1f28ff
+outline 640 624.35004 268 27 8 1 3a3f4eff
+text 646.125 630.35004 15 eaedf4ff regular I%20accept%3A%20my%20password%20and%20file%E2%80%A6
+hit 640 624.35004 268 27 646 button Option%20I%20accept%3A%20my%20password%20and%20files%20may%20be%20read%20on%20the%20way
+endclip
+text 740.9 669.35 15 7ca4f6ff bold Cancel
+hit 722 663.35 90 27 601 button Cancel
+rrect 818 663.35 90 27 8 7ca4f6ff
+text 845.6 669.35 15 000000ff bold Save
+hit 818 663.35 90 27 602 button Save

@@ -1,0 +1,28 @@
+# NET SCAN: a scan of the local network starts, shows its progress and machines, the filter tabs switch, Stop (x) ends it (only the local network is touched; nothing is saved or changed)
+name: netscan-scan-stop-filters
+devices: real qemu
+restore: none (read-only; the scan is stopped before the scenario ends)
+row: F-SDK-923
+doc: NET SCAN (Devices and System): Scan (s) shows progress and machine counts, the tabs Model servers, Risks and All switch the list, Stop (x) ends the scan and the button reads Scan again
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button NET SCAN
+click NET SCAN
+wait app="Net scan"
+shot before
+expect-not-blank
+expect-state-text Press s to scan
+key s
+wait app="Net scan" text=scanning
+shot scanning
+expect-state-text probes
+click Model servers
+shot servers-tab
+expect-state-text Model servers
+click Risks
+shot risks-tab
+click All
+key x
+wait app="Net scan" text=Scan again
+shot stopped
+expect-state-text Scan again

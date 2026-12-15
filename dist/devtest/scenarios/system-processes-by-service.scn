@@ -1,0 +1,19 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): SYSTEM, Processes: the sort buttons, By service and What is it busy with (F-SYS-06, F-SYS-07); Stop and Kill are never pressed
+name: system-processes-by-service
+devices: real qemu
+restore: none (read-only)
+doc: SYSTEM tile, Processes tab: the shell is marked as the one you are using, init as process 1, and the By service button groups the list
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button SYSTEM
+click SYSTEM
+wait app=System
+click Processes
+wait text="sorted by"
+shot processes
+expect-text this is the shell you are using
+expect-text By service
+click By service
+pause 2
+shot grouped
+expect-text Single processes

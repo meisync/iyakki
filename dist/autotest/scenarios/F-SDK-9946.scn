@@ -1,0 +1,28 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 6616cef4d07c3ac7; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-9946
+targets: real
+feature-sha: 6616cef4d07c3ac7
+doc: TALES, Make pictures draws with the machine's picture model, not the built-in cartoon
+
+clause: 1 TALES, Make pictures on a saved story says `Drew N pictures` and the audit line `story.pictures` is written
+not-covered: the page text `with the built-in cartoon` (the fallback, KI-9542) is not asserted absent: the runner has no negative text check (gap), a person reads the shot
+not-covered: the failure fallback with a real server error
+not-covered: a model other than the one the machine has
+not-covered: the pictures are not decoded, only the page text and the audit line
+not-covered: the story is not written by the scenario (a person has a saved story open in TALES: precondition), no text is typed
+human: tales-story | Precondition: a chat model and a picture model are set up (the run used qwen3-8b and SD-Turbo on a lab Lemonade server over plain http after the Allow card; keep the keys in the vault, never in a file), and a story is open in TALES. Open TALES with the story and run the scenario.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button TALES
+click TALES
+wait app=TALES
+skip-unless-button Make pictures
+click Make pictures
+# a consent card for the picture server may appear; it is not pressed here, the page text after it is read
+wait text="Drew"
+shot pictures-made
+expect-text Drew
+expect-audit story.pictures

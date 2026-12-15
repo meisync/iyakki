@@ -1,0 +1,35 @@
+# lane sample-real 2026-12-13, written from the hand run on the Lenovo (MANUAL-RUN-LOG-sample-real-2026-12-13.md, entries sr-1 to sr-3); not yet run by the runner (a release gate was running on the AMD PC)
+# Needs the WIDGETS test bench switched off (Settings > Appearance > Widget test bench), else SAMPLE opens the bench; needs a machine with one camera. Safety: no key or text is sent, only clicks on named buttons.
+row: F-SDK-163
+targets: real hw:lenovo
+feature-sha: 61caa615f521283a
+doc: SAMPLE has a Cameras tab that asks before any picture and then shows a live picture, a snapshot asks again, full screen leaves by Esc
+clause: 1 SAMPLE > Cameras: the card asks, Allow while this app is open shows a live picture with the Live sign, Snapshot asks again and saves in Pictures, Full screen and Esc leave it, Close ends it
+not-covered: Deny, a grid of 2 to 4 cameras, network cameras, touch
+not-covered: the saved file is removed by hand afterwards (`dev files rm`), not by this scenario
+click-if-button home
+wait app=Home
+click group Build
+pause 2
+click SAMPLE
+wait app=SAMPLE
+expect-button Cameras
+click Cameras
+expect-button Allow while this app is open
+click Allow while this app is open
+pause 3
+expect-button Snapshot
+shot live
+expect-not-blank
+click Snapshot
+expect-button Allow
+click Allow
+pause 2
+expect-text Saved camera
+click Full screen
+expect-button Exit full screen
+key Escape
+expect-button Full screen
+click Close
+click Back
+wait app=Home

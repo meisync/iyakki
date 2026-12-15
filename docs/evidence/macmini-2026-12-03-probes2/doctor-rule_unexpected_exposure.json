@@ -1,0 +1,13 @@
+{
+  "check": "doctor-rule:unexpected_exposure",
+  "device": "macmini-disk",
+  "mode": "dev",
+  "observed": [
+    "[ok] unexpected_exposure"
+  ],
+  "reason": "",
+  "status": "pass",
+  "strength": "named-rule-ran",
+  "time": "2026-12-03T22:03:54",
+  "what": "iyakki dev doctor --all (one line per rule of iyakki_shared::doctor)"
+}

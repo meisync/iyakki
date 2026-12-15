@@ -1,0 +1,19 @@
+# F-TCFG-16: the tenant directory writer `iyakki cloud tenants` (add, list, update by id, remove) on a real file; a relative data folder is refused.
+timeout: 60
+--- run
+iyakki cloud tenants add acme --name Acme --data-dir "$W/tdata" --host acme.example.test --data "$W/t"
+iyakki cloud tenants list --data "$W/t"
+iyakki cloud tenants add acme --name Renamed --data-dir "$W/tdata2" --data "$W/t"
+iyakki cloud tenants list --data "$W/t"
+iyakki cloud tenants add bad --name Bad --data-dir relative --data "$W/t" 2>&1; echo "relative rc=$?"
+iyakki cloud tenants remove acme --data "$W/t"
+iyakki cloud tenants list --data "$W/t"
+cat "$W/t/cloud/tenants.json"
+--- expect
+must ^tenant acme listed in
+must ^tenant acme  Acme .* host acme.example.test
+must ^tenant acme  Renamed
+must the data folder is an absolute path without
+must ^relative rc=1
+must removed from the list \(its data folder is untouched\)
+must "tenants": \[\]

@@ -1,0 +1,22 @@
+# r5 lenovo-105 (KI-15103): the AI IDE K8s tab lists the cluster's nodes even when the workspace's namespace does not exist yet (nodes belong to the cluster)
+name: r5-ide-k8s-tab-nodes
+devices: real
+restore: the Panel is not touched; the K8s tab is left on Nodes
+doc: F-IDE-02: on a machine whose k3s has one Ready control-plane node and no namespace of the workspace, Nodes must show that node (role control-plane, a v1 version), not 0
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+click K8s
+pause 3
+shot k8s
+expect-text (?i)Workloads\s*\d+
+expect-text (?i)namespaces?
+click Nodes
+pause 3
+shot nodes
+expect-text (?i)control-plane
+expect-text v1\.\d+
+click Editor

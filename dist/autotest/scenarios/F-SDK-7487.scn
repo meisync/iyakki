@@ -1,0 +1,42 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-7487
+targets: real
+feature-sha: 2468a85176bdf42b
+doc: Tab on FIREWALL and on CHECK-UP draws a focus ring and a second Tab moves it (before and after pictures must differ); Enter after two Tabs presses Read again, not the first button
+clause: 1 on FIREWALL one Tab changes the picture of the button area (a ring), a second Tab changes it again, and Enter then leaves the Firewall screen where it is
+clause: 2 on CHECK-UP one Tab changes the picture of the button area and a second Tab changes it again
+not-covered: Shift+Tab, Space and Esc (the dev client cannot send BackTab or Ctrl+Tab, KI-9620 is the same kind of limit)
+not-covered: MARKDOWN and HOSTFILES, the other two screens of F-SDK-7487
+not-covered: no Enter is pressed on CHECK-UP: its first button starts a test that makes a picture or a sound
+not-covered: EXPECTED RED today: KI-9700 and KI-9760 say no ring is drawn on the HP, the Pi 5 and the Mac mini 2014; this scenario passes only after the fix and then proves it on a screenshot
+click-if-button Not now
+skip-unless-button group System
+click group System
+skip-unless-button FIREWALL
+click FIREWALL
+wait app=Firewall
+expect-no-focus
+shot fw-base
+key Tab
+shot fw-tab1
+expect-buttons-changed fw-base fw-tab1 20
+key Tab
+shot fw-tab2
+expect-buttons-changed fw-tab1 fw-tab2 20
+key Enter
+wait app=Firewall
+click Back
+wait app=Home
+click-if-button CHECK-UP
+click-if-button group System
+click-if-button CHECK-UP
+wait app=Check-up
+expect-no-focus
+shot cu-base
+key Tab
+shot cu-tab1
+expect-buttons-changed cu-base cu-tab1 20
+key Tab
+shot cu-tab2
+expect-buttons-changed cu-tab1 cu-tab2 20
+click Back

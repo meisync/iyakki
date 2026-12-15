@@ -1,0 +1,20 @@
+# Real-machine scenario written 2026-12-13 from the manual run of the same day (lane autotest-sdk); written, not yet run. Safety: every key is sent only after a `dev state` check; the runner refuses keys and text with no focus (KI-9701); no password, key or token is typed or read.
+row: F-SDK-7533
+targets: real
+feature-sha: 5f7de9a0d5095317
+doc: the Wi-Fi picker's password box has the Show/Hide password eye (the part a runner can reach: the page and the Look for Wi-Fi button; the eye itself is answered by a person)
+clause: 1 Settings, Network shows the Look for Wi-Fi button that opens the picker
+human: wifi-eye | Open Settings, Network, Look for Wi-Fi and press a secured network that is NOT the one in use and not an open one (an open one joins at once). In the password box press the eye ('Show password'), then press Ctrl+E, then Back. Expect: The box has a button named Show password (about 44 px), it becomes Hide password when pressed, Ctrl+E turns it back to Show password, nothing readable is listed in the screen text while hidden, and Back returns to the list. Type no password and press no Join.
+not-covered: the eye itself: choosing a network row can join an open network or a remembered one at once, so a runner never chooses a row; a person does (human clause wifi-eye)
+not-covered: the 30 second auto-hide, Join closing the box and `eye::hide_all` were not run
+not-covered: a picture for somebody else (screen share) was not looked at
+key s
+wait app=Settings
+expect-focus .
+skip-unless-button Network
+click-sidebar Network
+wait app=Settings page=Network
+shot page
+expect-not-blank
+skip-unless-button Look for Wi-Fi
+expect-button Look for Wi-Fi

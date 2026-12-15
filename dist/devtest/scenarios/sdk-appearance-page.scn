@@ -1,0 +1,12 @@
+# r2 mbp-14-1: SDK Settings page 'Appearance' is opened through the list and drawn; nothing is changed
+name: sdk-appearance-page
+devices: real qemu
+restore: none (read-only)
+doc: opens the page Appearance of the SDK Settings (read only) and checks its heading and rows are drawn
+key s
+wait app=Settings
+skip-unless-button Appearance
+click-sidebar Appearance
+shot page
+expect-not-blank
+expect-text Appearance

@@ -1,0 +1,13 @@
+# F-WEB-15 (the page only): Settings, Remote access opened in the real shell: the serve button, Change port, the status line, the addresses to open and the certificate fingerprint. Nothing is switched.
+timeout: 120
+--- ui
+settings Remote access
+snap
+buttons
+--- expect
+must ^BUTTONS: .*Serve this desktop to browsers ; Change port
+must ^Remote access: (on|off)
+must ^Open one of these in the browser of the other computer
+must ^https://\S+:\d+
+must Certificate fingerprint \(SHA-256\)
+must Off by default; encrypted; signs in with this machine's accounts

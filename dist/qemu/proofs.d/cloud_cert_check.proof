@@ -1,0 +1,11 @@
+# F-CLOUD-09 (the certificate part only): `iyakki cloud cert self-signed` and `check` on real files; a host the certificate does not cover is refused.
+timeout: 60
+--- run
+iyakki cloud cert self-signed app.example.test --out certs
+iyakki cloud cert check --cert certs/app.example.test.crt --key certs/app.example.test.key --host app.example.test
+iyakki cloud cert check --cert certs/app.example.test.crt --key certs/app.example.test.key --host other.example.test 2>&1; echo "other host rc=$?"
+--- expect
+must wrote app.example.test.crt and app.example.test.key
+must ^app.example.test: valid for \d+ more days \(names: app.example.test\)
+must the certificate covers app.example.test and not other.example.test
+must ^other host rc=1

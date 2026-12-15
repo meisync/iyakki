@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-7533",
+ "feature_sha": "5f7de9a0d5095317",
+ "title": "the Wi-Fi picker's password box eye (a person chooses the network)",
+ "clauses": [
+  {
+   "id": "wifi-eye",
+   "text": "the Wi-Fi picker's password box has the Show/Hide password eye, hidden by default, Ctrl+E toggles it and Back closes it",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "Open Settings, Network, Look for Wi-Fi and press a secured network that is not the one in use and not an open one (an open one joins at once). In the password box press the eye, then press Ctrl+E, then Back. Type no password and press no Join.",
+     "expect": "The box has a button named Show password (about 44 px), it becomes Hide password when pressed, Ctrl+E turns it back to Show password, nothing readable is listed in the screen text while hidden, and Back returns to the list.",
+     "runner_did": "Opened Settings, Network and checked that the Look for Wi-Fi button is listed."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+id = "voice"
+title = "Voice"
+version = "0.1.0"
+ui_sdk = 1
+display_list = 1
+min_width = 320
+min_height = 480
+ports = ["voice"]
+# the tile declares tile ABI 1; the capabilities the tile calls, checked by the host before anything reaches the core
+# (the `voice` domain is `webservice/tilevoice.rs`, the `dictation` domain is `webservice/tiledictation.rs`: the person's Voice right, a card at every start of the
+# microphone, the red sign and the audit line are the host's; the page gets words only)
+tile_abi = 1
+tile_caps = ["voice", "dictation", "clipboard.copy", "dock"]

@@ -1,0 +1,11 @@
+[package]
+name = "iyakki-settings-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Settings panel contract (docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md, 2.2): the `SettingsPanel` trait every Settings page on the UI SDK implements, who may see it (`Gate`), and the `Open` request a panel returns to ask the host for another page. A library with no screen of its own."
+
+# Frozen after wave 0: a change to the trait is a request to the merge owner. Depends on `iyakki-ui-sdk` only.
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }

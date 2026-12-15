@@ -1,0 +1,19 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 8 133.4 24 8 1c1f28ff
+text 42.5 12.5 15 eaedf4ff bold Data%20sources
+hit 28 8 133.4 24 42 button Data%20sources
+rrect 165.4 8 89.899994 24 8 1c1f28ff
+text 179.9 12.5 15 eaedf4ff bold Refresh
+hit 165.4 8 89.899994 24 41 button Refresh
+rrect 259.3 8 142.1 24 8 1c1f28ff
+text 273.8 12.5 15 eaedf4ff bold New%20dashboard
+hit 259.3 8 142.1 24 43 button New%20dashboard
+rrect 405.4 8 107.299995 24 8 1c1f28ff
+text 419.9 12.5 15 eaedf4ff bold Templates
+hit 405.4 8 107.299995 24 44 button Templates
+rrect 516.7 8 81.2 24 8 1c1f28ff
+text 531.2 12.5 15 eaedf4ff bold Import
+hit 516.7 8 81.2 24 45 button Import
+text 28 40 13 ff8080ff regular The%20Dashboards%20folder%20cannot%20be%20read.
+hit 28 40 1224 24 71 button Dismiss%20message

@@ -1,0 +1,32 @@
+[package]
+name = "iyakki-app-usage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "USAGE as an SDK app (pilot of the tile migration, owner decision 2026-11-26): tokens used by each model as a stacked bar chart, written only against iyakki-ui-sdk over a UsagePort; the same source is a shell tile, a browser-preview app and (feature `tile`) a WASM tile."
+
+# The pilot of moving the native tiles onto the UI SDK (docs/development/SDK-MIGRATION-TEMPLATE.md). It depends on `iyakki-ui-sdk` and nothing else from
+# IYAKKI (`iyakki-sdk-tile` only for the wasm32 build). The older `iyakki-tile-usage` stays in the tree, as a dev-dependency here, only so the parity
+# tests can drive both with the same data; it is removed with the tile.
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
+
+[dev-dependencies]
+iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
+# the older tile and its facade: the parity tests only (removed with the tile)
+iyakki-tile-usage = { path = "../iyakki-tile-usage" }
+iyakki-tile-api = { path = "../iyakki-tile-api" }
+iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
+iyakki-tile-host = { path = "../iyakki-tile-host" }
+iyakki-tile-abi = { path = "../iyakki-tile-abi" }
+iyakki-tile-kit = { path = "../iyakki-tile-kit" }
+serde_json = "1"
+
+[features]
+# The wasm32 export (src/guest.rs): the exports of the tile ABI over this app with the core's usage port and the dock behind the tile's `call`.
+tile = ["dep:iyakki-sdk-tile"]

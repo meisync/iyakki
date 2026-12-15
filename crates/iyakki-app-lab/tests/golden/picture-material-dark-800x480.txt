@@ -1,0 +1,62 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+rect 20 34.5 84.899994 0.5 49454fff
+rrect 24 33.5 76.899994 1.5 0.75 d0bcffff
+text 31.999998 14 15 d0bcffff bold Picture
+hit 20 8 84.899994 27 100 tab Picture
+rect 108.899994 34.5 76.2 0.5 49454fff
+text 120.899994 14 15 cac4d0ff bold Vision
+hit 108.899994 8 76.2 27 101 tab Vision
+rect 189.09999 34.5 67.5 0.5 49454fff
+text 201.09999 14 15 cac4d0ff bold Video
+hit 189.09999 8 67.5 27 102 tab Video
+clip 20 43 760 417
+text 20 43 13 cac4d0ff regular Runs%20on%20lemonade%20%28this%20computer%29
+rrect 20 64.55 760 76.7 8 36343bff
+rect 28 140.75 744 0.5 cac4d0ff
+clip 21 65.55 758 74.7
+text 30 74.55 14 b0abb8ff regular Describe%20the%20picture
+endclip
+hit 20 64.55 760 76.7 200 field What%20the%20picture%20should%20show
+rrect 20 149.25 760 76.7 8 36343bff
+rect 28 225.45 744 0.5 cac4d0ff
+clip 21 150.25 758 74.7
+text 30 159.25 14 b0abb8ff regular Optional%3A%20what%20to%20leave%20out
+endclip
+hit 20 149.25 760 76.7 210 field What%20it%20should%20not%20show
+text 34.25 238.45 15 d0bcffff bold watercolor
+hit 20 233.95 115.5 24 300 button watercolor
+text 153.75 238.45 15 d0bcffff bold photo
+hit 139.5 233.95 72 24 301 button photo
+text 229.75 238.45 15 d0bcffff bold cinematic
+hit 215.5 233.95 106.799995 24 302 button cinematic
+text 340.55 238.45 15 d0bcffff bold anime
+hit 326.3 233.95 72 24 303 button anime
+text 416.55 238.45 15 d0bcffff bold pencil
+hit 402.3 233.95 80.7 24 304 button pencil
+rrect 20 265.95 98.1 24 12 d0bcffff
+text 34.25 270.45 15 000000ff bold Generate
+hit 20 265.95 98.1 24 1 button Generate
+text 136.35 270.45 15 b0abb8ff bold Stop
+hit 122.1 265.95 63.3 24 2 button Stop
+text 203.65 270.45 15 d0bcffff bold Model%3A%20SD-Turbo%20on%20lemonade
+hit 189.4 265.95 263.4 24 3 button Model%3A%20SD-Turbo%20on%20lemonade
+text 471.05 270.45 15 d0bcffff bold Options%3A%20512x512
+hit 456.8 265.95 167.7 24 4 button Options%3A%20512x512
+text 642.75 270.45 15 b0abb8ff bold Save%20picture
+hit 628.5 265.95 132.9 24 5 button Save%20picture
+text 34.25 298.45 15 d0bcffff bold Read%20model%20lists
+hit 20 293.95 167.7 24.000015 6 button Read%20model%20lists
+text 20 325.95 14 cac4d0ff regular The%20picture%20will%20be%20here.%20Describe%20it%20above%20and%20press%20Generate.
+text 34.25 357.35 15 d0bcffff bold Compare%20with%3A%20none
+hit 20 352.85 185.09999 24 1000 button Compare%20with%3A%20none
+text 223.34999 357.35 15 b0abb8ff bold Reuse%20seed
+hit 209.09999 352.85 115.5 24 1001 button Reuse%20seed
+text 342.84998 357.35 15 d0bcffff bold New%20seed
+hit 328.59998 352.85 98.1 24 1002 button New%20seed
+text 444.94998 357.35 15 b0abb8ff bold Copy%20words
+hit 430.69998 352.85 115.5 24 1003 button Copy%20words
+text 20 384.85 15 cac4d0ff bold Log
+hit 20 384.85 760 20.25 0 text Log
+text 20 409.1 13 b0abb8ff regular No%20call%20has%20been%20made%20yet.%20Every%20picture%20and%20question%20is%20written%20here%20with%20its%20time%20and%20what%20came%20of%20it.
+endclip

@@ -1,0 +1,22 @@
+# lane be 2026-12-13, written from the hand run on the Raspberry Pi 5 (MANUAL-RUN-LOG-be-2026-12-13.md, entry be-3); not yet run by the runner (the gate was running)
+row: F-SDK-915
+targets: real
+feature-sha: 1d34d17a7deb3e15
+doc: INBOX Tasks on a real machine: a task is made in the form, moved to the next state, and deleted after the question; each step writes its audit line (the Inbox is a private app, its text is hidden from the dev client)
+clause: 1 Tasks (new and edit in a Material form, next and back, delete asked in a Material dialog)
+not-covered: Notifications page actions (open, flag, snooze, mute, all read, clear read) are not in this scenario
+not-covered: Approvals (approve, reject with a reason, details): no waiting approval can be made without a chat model
+not-covered: secret requests, groups, calendar, trust devices, pictures
+not-covered: goldens at three sizes, Material light and dark, touch and scroll behaviour
+click-if-button home
+wait app=Home
+click inbox
+wait app=Inbox
+click Tasks
+click New task
+text lane be test task
+click Save
+expect-audit inbox\.task\.add lane be test task
+click Next state
+expect-audit inbox\.task lane be test task: .*is now doing
+click Delete

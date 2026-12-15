@@ -1,0 +1,38 @@
+# Neon HUD: a dark skin of near-black blue-green glass, thin teal outlines and tree lines, mint folders, warm cream labels and one
+# violet accent that marks the chosen item. Plain outlines and the SDK's futuristic chrome (soft glow, gradient); every ink reads at
+# 4.5:1 or better on every surface and every outline at 3:1 (a test checks it). To remove it: delete this file and its line in skins.rs.
+[look]
+name = Neon HUD
+
+[colours]
+base = dark
+bg_top = #07131a
+bg_bottom = #040b10
+card = #0c1d23
+card_hover = #12303a
+card_sel = #4a1a6b
+border = #2aa89a
+accent = #d27bff
+text = #f6e9c8
+muted = #d3c49e
+dim = #a9bdb6
+err = #ff8f85
+ok = #6ff0b0
+field = #08171d
+panel = #0b1b21
+well = #050f14
+amber = #ffc266
+cyan = #52e6d2
+magenta = #e58cff
+button = #10282e
+button_hot = #1a3c45
+
+[shape]
+shape = round
+edge = thin
+
+[effects]
+elevation = low
+glass = on
+blur = 14
+chrome = futuristic

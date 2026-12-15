@@ -1,0 +1,13 @@
+# SDK Settings (R2 lane 4, mini2012): the 'Host name' page is opened from the areas tree and read; nothing is changed.
+name: settings-host-name-page
+devices: real qemu
+restore: none (read-only)
+doc: Settings, Host name: the rules sentence and the Read again row
+key s
+wait app=Settings
+skip-unless-button Host name
+click Host name
+shot page
+expect-not-blank
+expect-state-text Lower-case letters
+expect-state-text Read again

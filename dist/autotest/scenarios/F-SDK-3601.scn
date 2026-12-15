@@ -1,0 +1,40 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 39651c5599a457e7; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-3601
+targets: real
+feature-sha: 39651c5599a457e7
+doc: PDF: a 3-page PDF (placed by a person) opens, Zoom in, Zoom out and Next page, Previous page are used and Fit width goes back; page text is read
+
+clause: 1 the PDF app opens a PDF, Page 1 of 3, Zoom in reaches a higher zoom, Next page goes to page 2 and Fit width returns
+not-covered: a finger swipe and a two-finger pinch: dev input swipe is a mouse drag, the shell turns it into mouse events, no finger gesture can be sent by dev tools (KI-9620), so the row's own claim (swipe turns the page, pinch zooms) is NOT covered and stays for a person on a touch screen (owner-physical-tests)
+not-covered: the PDF file is not made by the scenario: the runner has no verb to place a file on the machine (gap), a person puts a 3-page PDF named iyakki-test.pdf in the home folder and opens it in PDF (precondition)
+not-covered: the page picture is judged by OCR text only
+human: pdf-touch | On a touch screen, open the PDF, swipe horizontally and pinch with two fingers. Expect: the swipe turns the page, the pinch changes the zoom step.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Build
+click group Build
+skip-unless-button FILES
+click FILES
+wait app=FILES
+# the person has placed iyakki-test.pdf in the home folder: open it by its name
+skip-unless-button iyakki-test.pdf
+click iyakki-test.pdf
+wait app=PDF
+wait text="Page 1 of 3"
+shot page1
+expect-not-blank
+expect-text Page 1 of 3
+click Next page
+wait text="Page 2 of 3"
+shot page2
+expect-text Page 2 of 3
+click Previous page
+wait text="Page 1 of 3"
+click Zoom in
+click Zoom in
+shot zoomed
+expect-text 400
+click Fit width
+shot fit
+expect-text Page 1 of 3

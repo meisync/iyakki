@@ -1,0 +1,23 @@
+# lane r2 macmini-disk (2026-12-14): RUNS opens from the Build group, shows its Runs and Jobs tabs (read only; nothing is deleted or dismissed)
+name: runs-tabs
+devices: real qemu
+restore: none (read-only)
+doc: opens RUNS from Build, checks the title and the Runs and Jobs tabs and goes back to the Runs tab
+click group Build
+wait text=RUNS
+skip-unless-button RUNS
+click RUNS
+wait app=Runs
+shot runs
+expect-not-blank
+expect-text Runs
+expect-text Jobs
+click Jobs
+wait app=Runs
+shot jobs
+expect-not-blank
+expect-text Jobs
+click Runs
+wait app=Runs
+shot runs-again
+expect-not-blank

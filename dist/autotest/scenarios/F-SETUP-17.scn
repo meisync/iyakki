@@ -1,0 +1,21 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha 106e2ecf4940f36b; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-SETUP-17
+targets: qemu
+profile: ram
+feature-sha: 106e2ecf4940f36b
+doc: Store, Setup lists the video-site downloader (read only, nothing is installed)
+clause: 1 Store, Setup lists the item Video-site downloader (yt-dlp) in the Media group
+not-covered: the download of the tool from its vendor and its licence line
+click-if-button Not now
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait text="Setup"
+skip-unless-button Setup
+click Setup
+wait text="This machine"
+click Media
+shot page
+expect-not-blank
+expect-text Video-site downloader

@@ -1,0 +1,73 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 1 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 2 button Refresh
+rrect 173.7 8 63.8 24 8 15171fff
+text 188.2 12.5 15 9ea5b7ff bold Undo
+hit 173.7 8 63.8 24 3 button Undo
+rrect 241.5 8 72.5 24 8 1c1f28ff
+text 256 12.5 15 eaedf4ff bold Views
+hit 241.5 8 72.5 24 609 button Views
+rrect 12 36 124.7 24 8 1c1f28ff
+text 26.5 40.5 15 eaedf4ff bold Full%20screen
+hit 12 36 124.7 24 3100 button Full%20screen
+rrect 140.7 36 124.7 24 8 1c1f28ff
+text 155.2 40.5 15 eaedf4ff bold Close%20board
+hit 140.7 36 124.7 24 3101 button Close%20board
+text 12 68 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
+text 12 88.8 12 f0c068ff regular Critical%20path%20%283%20rows%29%3A%20F-APP-03%20-%3E%20F-APP-05%20-%3E%20F%E2%80%A6
+text 12 105.600006 12 74d6a0ff regular Ready%20now%3A%20F-APP-03%2C%20F-APP-04%2C%20F-APP-09
+text 12 122.40001 12 eaedf4ff regular ~
+rrect 12 143.20001 89.899994 24 8 1c1f28ff
+text 26.499998 147.70001 15 eaedf4ff bold Zoom%20in
+hit 12 143.20001 89.899994 24 3400 button Zoom%20in
+rrect 105.899994 143.20001 98.6 24 8 1c1f28ff
+text 120.399994 147.70001 15 eaedf4ff bold Zoom%20out
+hit 105.899994 143.20001 98.6 24 3401 button Zoom%20out
+rrect 208.5 143.20001 55.1 24 8 1c1f28ff
+text 223 147.70001 15 eaedf4ff bold Fit
+hit 208.5 143.20001 55.1 24 3402 button Fit
+rrect 12 171.20001 185.59999 24 8 1c1f28ff
+text 26.5 175.70001 15 eaedf4ff bold Critical%20path%20only
+hit 12 171.20001 185.59999 24 3403 button Critical%20path%20only
+rrect 201.59999 171.20001 116 24 8 7ca4f6ff
+text 216.09999 175.70001 15 000000ff bold All%20agents
+hit 201.59999 171.20001 116 24 3404 button All%20agents
+rrect 12 199.20001 89.899994 24 8 1c1f28ff
+text 26.499998 203.70001 15 eaedf4ff bold Agent%201
+hit 12 199.20001 89.899994 24 3410 button Agent%201
+clip 12 227.20001 336 500.8
+line 180 372.6 180 393.6 1 acb2c2ff
+line 180 393.6 180 393.6 1 acb2c2ff
+line 180 393.6 180 414.6 1 acb2c2ff
+line 180 456.6 180 477.6 2 f0c068ff
+line 180 477.6 180 477.6 2 f0c068ff
+line 180 477.6 180 498.6 2 f0c068ff
+line 180 540.6 180 561.6 2 f0c068ff
+line 180 561.6 180 561.6 2 f0c068ff
+line 180 561.6 180 582.6 2 f0c068ff
+rrect 75 330.6 210 42 10 0c0e13ff
+outline 75 330.6 210 42 10 1 acb2c2ff
+text 79 332.6 12 acb2c2ff bold F-APP-01
+text 79 349.4 12 eaedf4ff regular Sign%20in%20with%20a%20password
+hit 75 330.6 210 42 1600 button F-APP-01%20done
+rrect 75 414.6 210 42 10 0c0e13ff
+outline 75 414.6 210 42 10 2 f0c068ff
+text 79 416.6 12 74d6a0ff bold F-APP-03
+text 79 433.4 12 eaedf4ff regular Share%20a%20folder%20with%20another%20p%E2%80%A6
+hit 75 414.6 210 42 1602 button F-APP-03%20ready
+rrect 75 498.6 210 42 10 0c0e13ff
+outline 75 498.6 210 42 10 2 f0c068ff
+text 79 500.6 12 7ca4f6ff bold F-APP-05
+text 79 517.4 12 eaedf4ff regular Print%20a%20page
+hit 75 498.6 210 42 1604 button F-APP-05%20waiting%20on%20F-APP-03
+rrect 75 582.6 210 42 10 0c0e13ff
+outline 75 582.6 210 42 10 2 f0c068ff
+text 79 584.6 12 7ca4f6ff bold F-APP-06
+text 79 601.39996 12 eaedf4ff regular Export%20the%20calendar
+hit 75 582.6 210 42 1605 button F-APP-06%20waiting%20on%20F-APP-05
+endclip

@@ -1,0 +1,47 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 63.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Back
+hit 12 8 63.8 24 40 button Back
+rrect 79.8 8 89.899994 24 8 1c1f28ff
+text 94.3 12.5 15 eaedf4ff bold Refresh
+hit 79.8 8 89.899994 24 41 button Refresh
+rrect 12 36 176.9 24 8 46e1ffff
+text 26.5 40.5 15 000000ff bold Allow%20changes%3A%20on
+hit 12 36 176.9 24 50 button Allow%20changes%3A%20on
+rrect 192.9 36 89.899994 24 8 1c1f28ff
+text 207.4 40.5 15 eaedf4ff bold Forward
+hit 192.9 36 89.899994 24 57 button Forward
+rrect 12 64 89.899994 24 8 1c1f28ff
+text 26.499998 68.5 15 eaedf4ff bold Restart
+hit 12 64 89.899994 24 60 button Restart
+rrect 105.899994 64 72.5 24 8 1c1f28ff
+text 120.399994 68.5 15 eaedf4ff bold Scale
+hit 105.899994 64 72.5 24 61 button Scale
+rrect 182.4 64 81.2 24 8 1c1f28ff
+text 196.9 68.5 15 eaedf4ff bold Delete
+hit 182.4 64 81.2 24 62 button Delete
+text 12 96 14 eaedf4ff bold Deployments%20%C2%B7%20default%2Fweb
+rect 12 144.9 84.899994 1 3a3f4eff
+rect 12 143.9 84.899994 2 46e1ffff
+text 23.999998 124.9 15 eaedf4ff bold Summary
+hit 12 118.9 84.899994 27 10 tab Summary
+rect 100.899994 144.9 60 1 3a3f4eff
+text 113.49999 124.9 15 acb2c2ff bold YAML
+hit 100.899994 118.9 60 27 11 tab YAML
+rect 164.9 144.9 76.2 1 3a3f4eff
+text 176.9 124.9 15 acb2c2ff bold Events
+hit 164.9 118.9 76.2 27 12 tab Events
+rect 245.09999 144.9 84.899994 1 3a3f4eff
+text 257.09998 124.9 15 acb2c2ff bold Related
+hit 245.09999 118.9 84.899994 27 13 tab Related
+clip 12 153.9 336 574.1
+text 12 153.9 13 9ea5b7ff bold Name
+text 147 153.9 13 eaedf4ff regular web
+text 12 173.45 13 9ea5b7ff bold Namespace
+text 147 173.45 13 eaedf4ff regular default
+text 12 193 13 9ea5b7ff bold Status
+text 147 193 13 eaedf4ff regular Running
+text 12 212.54999 13 9ea5b7ff bold Node
+text 147 212.54999 13 eaedf4ff regular dev-node
+endclip

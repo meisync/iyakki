@@ -1,0 +1,109 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+text 28 8 17 eaedf4ff bold Tales
+hit 28 8 1224 22.95 0 text Tales
+rect 28 64.95 67.5 1 3a3f4eff
+rect 28 63.949997 67.5 2 f0c068ff
+text 40 44.95 15 eaedf4ff bold Write
+hit 28 38.95 67.5 27 100 tab Write
+rect 99.5 64.95 84.899994 1 3a3f4eff
+text 111.5 44.95 15 acb2c2ff bold Library
+hit 99.5 38.95 84.899994 27 101 tab Library
+clip 28 73.95 1224 618.05
+rrect 28 73.95 390 618.05 10 0c0e13ff
+rrect 426 73.95 826 618.05 10 0c0e13ff
+text 36 81.95 13 acb2c2ff bold Who%20is%20it%20for
+rrect 36 103.5 63.8 24 8 f0c068ff
+text 50.5 108 15 000000ff bold Kids
+hit 36 103.5 63.8 24.000002 140 tab Kids
+rrect 103.8 103.5 72.5 24 8 1c1f28ff
+text 118.3 108 15 eaedf4ff bold Teens
+outline 103.8 103.5 72.5 24 8 1 3a3f4eff
+hit 103.8 103.5 72.5 24.000002 141 tab Teens
+rrect 180.3 103.5 81.2 24 8 1c1f28ff
+text 194.8 108 15 eaedf4ff bold Adults
+outline 180.3 103.5 81.2 24 8 1 3a3f4eff
+hit 180.3 103.5 81.2 24.000002 142 tab Adults
+text 36 135.5 13 acb2c2ff bold Kind%20of%20story
+rrect 36 157.05 89.899994 24 8 f0c068ff
+text 50.5 161.55 15 000000ff bold Bedtime
+hit 36 157.05 89.899994 24 170 tab Bedtime
+rrect 129.9 157.05 107.299995 24 8 1c1f28ff
+text 144.4 161.55 15 eaedf4ff bold Adventure
+outline 129.9 157.05 107.299995 24 8 1 3a3f4eff
+hit 129.9 157.05 107.299995 24 171 tab Adventure
+rrect 241.19998 157.05 89.899994 24 8 1c1f28ff
+text 255.69998 161.55 15 eaedf4ff bold Fantasy
+outline 241.19998 157.05 89.899994 24 8 1 3a3f4eff
+hit 241.19998 157.05 89.899994 24 172 tab Fantasy
+rrect 36 185.05 81.2 24 8 1c1f28ff
+text 50.5 189.55 15 eaedf4ff bold Sci-fi
+outline 36 185.05 81.2 24 8 1 3a3f4eff
+hit 36 185.05 81.2 24 173 tab Sci-fi
+rrect 121.2 185.05 72.5 24 8 1c1f28ff
+text 135.7 189.55 15 eaedf4ff bold Moral
+outline 121.2 185.05 72.5 24 8 1 3a3f4eff
+hit 121.2 185.05 72.5 24 174 tab Moral
+rrect 197.7 185.05 72.5 24 8 1c1f28ff
+text 212.2 189.55 15 eaedf4ff bold Funny
+outline 197.7 185.05 72.5 24 8 1 3a3f4eff
+hit 197.7 185.05 72.5 24 175 tab Funny
+text 36 217.05 13 acb2c2ff bold Length
+rrect 36 238.6 159.5 24 8 f0c068ff
+text 50.5 243.1 15 000000ff bold Short%20%C2%B7%201-2%20min
+hit 36 238.6 159.5 24 200 tab Short%20%C2%B7%201-2%20min
+rrect 199.5 238.6 150.79999 24 8 1c1f28ff
+text 214 243.1 15 eaedf4ff bold Medium%20%C2%B7%205%20min
+outline 199.5 238.6 150.79999 24 8 1 3a3f4eff
+hit 199.5 238.6 150.79999 24 201 tab Medium%20%C2%B7%205%20min
+rrect 36 266.6 142.1 24 8 1c1f28ff
+text 50.500004 271.1 15 eaedf4ff bold Long%20%C2%B7%2010%20min
+outline 36 266.6 142.1 24 8 1 3a3f4eff
+hit 36 266.6 142.1 24 202 tab Long%20%C2%B7%2010%20min
+text 36 298.6 13 acb2c2ff bold Tone
+rrect 36 320.15002 63.8 24 8 f0c068ff
+text 50.5 324.65002 15 000000ff bold Calm
+hit 36 320.15002 63.8 24 230 tab Calm
+rrect 103.8 320.15002 98.6 24 8 1c1f28ff
+text 118.3 324.65002 15 eaedf4ff bold Cheerful
+outline 103.8 320.15002 98.6 24 8 1 3a3f4eff
+hit 103.8 320.15002 98.6 24 231 tab Cheerful
+rrect 206.4 320.15002 63.8 24 8 1c1f28ff
+text 220.9 324.65002 15 eaedf4ff bold Warm
+outline 206.4 320.15002 63.8 24 8 1 3a3f4eff
+hit 206.4 320.15002 63.8 24 232 tab Warm
+rrect 274.2 320.15002 98.6 24 8 1c1f28ff
+text 288.7 324.65002 15 eaedf4ff bold Exciting
+outline 274.2 320.15002 98.6 24 8 1 3a3f4eff
+hit 274.2 320.15002 98.6 24 233 tab Exciting
+rrect 36 348.15002 116 24 8 1c1f28ff
+text 50.5 352.65002 15 eaedf4ff bold Mysterious
+outline 36 348.15002 116 24 8 1 3a3f4eff
+hit 36 348.15002 116 24 234 tab Mysterious
+rrect 36 380.15002 176.9 24 8 1c1f28ff
+text 50.5 384.65002 15 eaedf4ff bold Language%3A%20English
+hit 36 380.15002 176.9 24 3 button Language%3A%20English
+rrect 36 408.15002 281.3 24 8 1c1f28ff
+text 50.5 412.65002 15 eaedf4ff bold Model%3A%20Built-in%20writing%20model
+hit 36 408.15002 281.3 24 420 button Model%3A%20Built-in%20writing%20model
+rrect 36 436.15002 342.19998 24 8 1c1f28ff
+text 50.5 440.65002 15 eaedf4ff bold Keep%20a%20story%20when%20it%20is%20written%3A%20off
+hit 36 436.15002 342.19998 24 421 button Keep%20a%20story%20when%20it%20is%20written%3A%20off
+rrect 36 464.15002 374 24 8 1c1f28ff
+text 53.350006 468.65002 15 eaedf4ff bold Read%20a%20story%20aloud%20when%20it%20is%20written%3A%E2%80%A6
+hit 36 464.15002 374 24 422 button Read%20a%20story%20aloud%20when%20it%20is%20written%3A%20off
+text 434 81.95 13 acb2c2ff bold Your%20idea
+rrect 434 103.5 810 530.3 6 11131aff
+outline 434 103.5 810 530.3 6 2 f0c068ff
+clip 435 104.5 808 528.3
+text 444 113.5 14 eaedf4ff regular A%20boy%20finds%20a%20boat%20made%20of%20moonlight.
+rect 728.89996 113.5 2 18.9 f0c068ff
+endclip
+hit 434 103.5 810 530.3 280 field Your%20story%20idea
+rrect 434 641.8 133.4 24 8 f0c068ff
+text 448.5 646.3 15 000000ff bold Create%20story
+hit 434 641.8 133.4 24 1 button Create%20story
+rrect 571.4 641.8 72.5 24 8 1c1f28ff
+text 585.9 646.3 15 eaedf4ff bold Clear
+hit 571.4 641.8 72.5 24 2 button Clear
+endclip

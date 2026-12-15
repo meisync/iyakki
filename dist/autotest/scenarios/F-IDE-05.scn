@@ -1,0 +1,20 @@
+# autotest alpha.11 batch H (2026-11-26). Written against the Feature text with sha a1384654e931f491; honest subset only: what a screen or the guest shows is under clause, everything else under not-covered.
+row: F-IDE-05
+targets: qemu
+profile: ram
+feature-sha: a1384654e931f491
+doc: The AI IDE Board tab opens (read only)
+clause: 1 The AI IDE offers a Board tab and it opens
+not-covered: the Started, Finished and Took columns for a moved row
+not-covered: moving a row to partial
+click-if-button Not now
+skip-unless-button group Build
+click group Build
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+skip-unless-button Board
+click Board
+shot page
+expect-not-blank
+expect-text Board

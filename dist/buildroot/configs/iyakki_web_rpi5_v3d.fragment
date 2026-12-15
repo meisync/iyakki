@@ -1,0 +1,13 @@
+# Appended AFTER iyakki_web_rpi5.fragment when WEB_V3D=1: ARCH=aarch64 WEB_V3D=1 dist/buildroot/build.sh rpi5web
+# F-BROW-110: Mesa's v3d driver for the Raspberry Pi 5's own GPU (V3D 7.1; the kernel's v3d and vc4 DRM drivers are already in the
+# rpi5 kernel), beside llvmpipe, which stays. OPTIONAL and off by default: not run on a board yet.
+#
+# What it changes on the device: web-post-build.sh adds the word `v3d` to /usr/share/iyakki/web-gl-drivers, and only then does the
+# shell stop forcing software rendering on a Pi (crates/iyakki-agent/src/webengine.rs, force_software_gl). An engine built without
+# this fragment keeps drawing in software, whatever the kernel offers. Settings, Browser, Graphics can still pin Software, and the
+# safe-graphics fall back (webgraphics.rs) returns to software by itself after a helper that dies on the card.
+#
+# vc4 is the display side of the same board; Mesa's kmsro lets v3d render for a vc4 screen. The helper draws offscreen, so only v3d
+# is strictly needed; vc4 and kmsro are named so EGL finds the device whichever card node it opens.
+BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_V3D=y
+BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_VC4=y

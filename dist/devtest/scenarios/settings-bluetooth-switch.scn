@@ -1,0 +1,18 @@
+# r2 mbp-14-1: KI-9831: the SDK Settings, Bluetooth page, switch named "Bluetooth switch" (not the sidebar's "Bluetooth"): on, the status says On, off again
+name: settings-bluetooth-switch
+devices: real
+restore: the switch is pressed back off through its name (finally); needs Bluetooth Off at the start (the first wait fails when it is On)
+doc: opens Settings, Bluetooth, presses the button Bluetooth switch (a click on the name, no coordinates), reads Bluetooth is on, then presses it back off and reads Bluetooth is off
+key s
+wait app=Settings
+skip-unless-button Bluetooth
+click-sidebar Bluetooth
+wait app=Settings text="powered off"
+shot start
+restore-click Bluetooth switch
+click Bluetooth switch
+wait app=Settings text="Bluetooth is on"
+shot on
+click Bluetooth switch
+wait app=Settings text="Bluetooth is off"
+shot off

@@ -1,0 +1,53 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 141218ff 110f14ff
+text 20 8 17 f2b8b5ff bold 5%20things%20to%20look%20at
+hit 20 8 760 22.95 0 text 5%20things%20to%20look%20at
+text 34.25 43.45 15 d0bcffff bold Check%20again
+hit 20 38.95 124.2 24 1 button Check%20again
+rrect 148.2 38.95 176.4 24 12 d0bcffff
+text 162.45 43.45 15 000000ff bold Share%20diagnostics
+hit 148.2 38.95 176.4 24 2 button Share%20diagnostics
+text 342.84998 43.45 15 d0bcffff bold Manual%20tests
+hit 328.59998 38.95 132.9 24 3 button Manual%20tests
+clip 20 70.95 760 389.05
+rrect 20 70.95 760 88.90001 12 3f3a4dff
+outline 20 70.95 760 88.90001 12 2 d0bcffff
+hit 20 70.95 760 88.90001 100 item The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can%20reach%20services%20on%20this%20one.
+rrect 28 83.725 8 8 4 f2b8b5ff
+text 44 78.95 13 f2b8b5ff bold problem
+text 44 96.5 14 e6e0e9ff regular The%20firewall%20is%20off%2C%20so%20other%20computers%20on%20this%20network%20can
+text 44 115.399994 14 e6e0e9ff regular reach%20services%20on%20this%20one.
+text 44 134.29999 13 b0abb8ff mono nft%20table%20inet%20iyakki%20missing%3B%203%20listeners%20on%200.0.0.0
+text 566.35 107.9 15 d0bcffff bold Open%20the%20firewall%20page
+hit 552.1 103.4 219.9 24 1000 button Open%20the%20firewall%20page
+rrect 20 167.85 760 70.00001 12 211f26ff
+hit 20 167.85 760 70.000015 101 item The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+rrect 28 180.625 8 8 4 f2b8b5ff
+text 44 175.85 13 f2b8b5ff bold problem
+text 44 193.40001 14 e6e0e9ff regular The%20vault%20is%20locked%2C%20so%20saved%20passwords%20and%20keys%20are%20not%20available.
+text 44 212.3 13 b0abb8ff mono vault%3A%20sealed%20since%20boot
+text 592.45 195.35 15 d0bcffff bold Open%20the%20vault%20page
+hit 578.2 190.85 193.79999 24 1001 button Open%20the%20vault%20page
+rrect 20 245.85002 760 70.00001 12 211f26ff
+hit 20 245.85002 760 70 102 item Developer%20mode%20switches%20off%20in%2020%20minutes.
+rrect 28 258.625 8 8 4 f0c068ff
+text 44 253.85002 13 f0c068ff bold warning
+text 44 271.40002 14 e6e0e9ff regular Developer%20mode%20switches%20off%20in%2020%20minutes.
+text 44 290.30002 13 b0abb8ff mono until%201700003600
+text 522.85 273.35004 15 d0bcffff bold Keep%20it%20on%20for%204%20more%20hours
+hit 508.6 268.85004 263.4 24 1002 button Keep%20it%20on%20for%204%20more%20hours
+rrect 20 323.85004 760 70.00001 12 211f26ff
+hit 20 323.85004 760 70 103 item The%20disk%20has%206%20percent%20free.
+rrect 28 336.625 8 8 4 f0c068ff
+text 44 331.85004 13 f0c068ff bold warning
+text 44 349.40002 14 e6e0e9ff regular The%20disk%20has%206%20percent%20free.
+text 44 368.3 13 b0abb8ff mono %2F%2094%25%20of%2058%20GB
+text 592.45 351.35004 15 d0bcffff bold Open%20the%20disks%20page
+hit 578.2 346.85004 193.79999 24 1003 button Open%20the%20disks%20page
+rrect 20 401.85004 760 70.00001 12 211f26ff
+hit 20 401.85004 760 58.149963 104 item The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+rrect 28 414.625 8 8 4 46e1ffff
+text 44 409.85004 13 46e1ffff bold note
+text 44 427.40002 14 e6e0e9ff regular The%20clock%20was%20last%20set%20from%20the%20network%203%20days%20ago.
+text 44 446.3 13 b0abb8ff mono ntp%20last%20sync%20-259200%20s
+endclip

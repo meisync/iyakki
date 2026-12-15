@@ -1,0 +1,25 @@
+# lane r2 macmini-disk (2026-12-14): LAB has its Picture, Vision and Video tabs and says plainly when no model or no ffmpeg is there (read only; nothing is generated or asked)
+name: lab-tabs
+devices: real qemu
+restore: none (read-only)
+doc: opens LAB from Ask & Create, walks Picture, Vision and Video, checks each tab draws its own controls
+click group Ask & Create
+wait text=LAB
+skip-unless-button LAB
+click LAB
+wait app=Lab
+shot picture
+expect-not-blank
+expect-text Picture
+expect-text Generate
+click Vision
+wait app=Lab
+shot vision
+expect-not-blank
+expect-text Vision
+click Video
+wait app=Lab
+shot video
+expect-not-blank
+expect-text Choose a video
+expect-text Frames

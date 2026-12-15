@@ -1,0 +1,38 @@
+# autotest apps real-run lane AT (2026-12-13), written from the manual real runs of lanes aa..ak (FEATURES.md Notes) against the Feature text with sha 4184e748451dcc90; honest subset only: what the manual run proved is under clause, everything else under not-covered. Not yet run.
+
+row: F-SDK-7425
+targets: real
+feature-sha: 4184e748451dcc90
+doc: LAB, Picture: one picture is drawn by a picture model on another computer and shown with its log line (the lab server and model come from the machine, see precondition)
+
+clause: 1 LAB, Picture, Generate with a described picture asks first to send the words to another computer, and after the person's Send the picture is drawn on the page with `Done:`, `Made on another computer.` and a log line `HTTP 200`
+not-covered: the Lenovo's own picture model (KI-9462) and the WASM tile route
+not-covered: Stop while a call waits
+not-covered: a model other than the one named on the Model button
+not-covered: the pixels of the picture are not decoded (the log line and the status text are read)
+not-covered: a slow server: the wait is capped at 120 s, the runs of 2026-12-12 saw calls with no answer after 310 s (KI-9540)
+human: lab-picture | Precondition (set up by a person, never by the scenario): the machine has a remote model server saved with a picture model (the manual run used SD-Turbo on lab-lemonade over plain http after the owner's Allow card) and that model is the one on the Model button (the runner cannot read environment variables, a gap). Open LAB, Picture, press Generate, press Send on the card. Expect: the picture is drawn and its caption says Made on another computer.
+needs-hw: a paired machine signed in with developer mode on (see the human precondition)
+click-if-button Not now
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button LAB
+click LAB
+wait text="Picture"
+skip-unless-button Generate
+# the model must be the remote picture model: a Model button that names a model
+expect-text Model:
+shot picture-page
+# the prompt field: the text verb is refused by the runner unless a text field has focus; the Picture tab opens with its prompt focused
+text a small red lighthouse on a green hill at sunrise
+click Generate
+wait text="Send this to another computer"
+shot consent-card
+expect-text Send this to another computer?
+click Send
+wait text="Done:"
+shot picture-done
+expect-text Done:
+expect-text Made on another computer.
+expect-text HTTP 200
+expect-audit lab|picture

@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-7425",
+ "feature_sha": "4184e748451dcc90",
+ "title": "LAB, Picture: one picture is drawn by a picture model on another compu",
+ "clauses": [
+  {
+   "id": "lab-picture",
+   "text": "LAB, Picture: one picture is drawn by a picture model on another computer and shown with its log line (the lab server and model come from the machine, see precondition)",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "Precondition (set up by a person, never by the scenario): the machine has a remote model server saved with a picture model (the manual run used SD-Turbo on lab-lemonade over plain http after the owner's Allow card) and that model is the one on the Model button (the runner cannot read environment variables, a gap). Open LAB, Picture, press Generate, press Send on the card.",
+     "expect": "the picture is drawn and its caption says Made on another computer.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

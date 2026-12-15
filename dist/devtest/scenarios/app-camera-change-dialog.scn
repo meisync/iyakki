@@ -1,0 +1,24 @@
+# r2 mbp-14-1: the CAMERA tile shows the built-in camera live and its Change dialog lists one row per camera; read only (Refresh only rescans)
+name: app-camera-change-dialog
+devices: real
+restore: none (read-only)
+doc: opens the CAMERA tile, checks the live picture line and the Choose a camera dialog (one row, built-in, in use), Refresh, then closes the dialog with Esc
+skip-unless-button group Media
+click group Media
+skip-unless-button CAMERA
+click CAMERA
+wait app=Camera
+skip-unless-button Change
+shot live
+expect-not-blank
+expect-text YUYV
+click Change
+shot dialog
+wait app=Camera text="Choose a camera"
+wait app=Camera text="built-in, in use"
+click Refresh
+shot refreshed
+wait app=Camera text="Choose a camera"
+key Escape
+wait app=Camera
+shot closed

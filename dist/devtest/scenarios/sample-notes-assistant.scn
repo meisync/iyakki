@@ -1,0 +1,16 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): SAMPLE, Notes pane with its assistant beside the notes (F-SDK-83); nothing is added or sent
+name: sample-notes-assistant
+devices: real qemu
+restore: none (read-only)
+doc: Build group, SAMPLE: the Notes tab shows New note and the notes list, the assistant pane says Ask something and has the Ask the assistant button; no message is sent
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+shot notes
+expect-not-blank
+expect-text New note
+expect-text Ask the assistant
+expect-text Model:

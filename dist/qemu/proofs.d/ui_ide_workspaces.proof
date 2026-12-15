@@ -1,0 +1,10 @@
+# F-IDE-01 (the workspace registry's screen only): the AI IDE of the real shell offers New workspace, Open existing folder and All workspaces, and the registry list offers New, Open folder, Clone, Rename, Pin and Remove. No workspace was made or opened.
+timeout: 240
+--- ui
+tile Build | AI IDE
+buttons
+click All workspaces  w
+buttons
+--- expect
+must ^BUTTONS: New workspace  n ; Open existing folder  o ; All workspaces  w
+must ^BUTTONS: backdrop ; New  n ; Open folder  o ; Clone  c ; Rename  r ; Pin  p ; Remove  x

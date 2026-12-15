@@ -1,0 +1,41 @@
+# round 5 (2026-12-14, lane mini2012): SAMPLE Terminal pane: the real command line answers a read-only line at once, a line that changes something waits for Allow and Deny, Deny stops it
+name: sample-terminal-approval
+devices: real qemu
+restore: none (a denied line changes nothing)
+doc: SAMPLE > Terminal: echo and pwd answer at once, mkdir waits with Allow and Deny, Deny says Not run, ls then lists the home folder (F-SDK-102)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Terminal
+pause 1
+expect-text IYAKKI terminal
+text echo r5-terminal-ok
+key Return
+pause 2
+shot echo
+expect-text r5-terminal-ok
+text pwd
+key Return
+pause 2
+expect-text /home/
+text mkdir r5-denied-folder
+key Return
+pause 2
+shot ask
+expect-button Allow
+expect-button Deny
+click Deny
+pause 2
+shot denied
+expect-text Not run
+text ls
+key Return
+pause 2
+shot ls
+expect-text Documents

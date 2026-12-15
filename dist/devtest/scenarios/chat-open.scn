@@ -1,0 +1,14 @@
+# round 2 (2026-12-14, lane 1): opens Chat from the tile: the chats list with New chat and Filter chats (the conversation is private: only the screen is checked, nothing is typed or sent)
+name: chat-open
+devices: real qemu
+restore: none (read-only)
+doc: opens Chat from the tile: the chats list with New chat and Filter chats (the conversation is private: only the screen is checked, nothing is typed or sent)
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button CHAT
+click CHAT
+wait app="Chat"
+shot chat
+expect-not-blank
+skip-unless-button + New chat
+skip-unless-button Filter chats

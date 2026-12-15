@@ -1,0 +1,12 @@
+{
+  "app": "Widgets",
+  "check": "pane:group-forms",
+  "device": "macmini-disk",
+  "observed": [],
+  "page": "",
+  "ran": true,
+  "reason": "text not in the content pane: 'Form rows (switch, check, radio, slider, stepper)'",
+  "status": "fail",
+  "time": "2026-12-03T13:43:42",
+  "what": "clicked the group 'Forms' in the Widgets app until its list showed 'Form rows (switch, check, radio, slider, stepper)', read `dev state` and a screenshot"
+}

@@ -1,0 +1,103 @@
+# r7 mini2012: Settings > Appearance: the Widget test bench switch is read at the end of a lane; it must be OFF
+name: r7-appearance-bench-off
+devices: real qemu
+restore: none (read-only)
+doc: Appearance, scrolled to the end, shows Widget test bench; the switch is drawn (read by eye on the screenshot)
+key s
+wait app=Settings
+skip-unless-button Appearance
+click-sidebar Appearance
+pause 1
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+scroll down 1100 85 600
+pause 0.5
+pause 1
+shot end
+expect-text Widget test bench

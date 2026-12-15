@@ -1,0 +1,19 @@
+# round 3 (2026-12-14, lane lenovo-105): Settings, the search box shows the group name above the matching pages and the group name itself finds its pages (F-SET-142)
+name: settings-list-filter-group-heading
+devices: real qemu
+restore: none (the search box is cleared)
+doc: types Model host into the search box: the group heading Models and agents shows above the one page; then Look and screen finds the pages of that group
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Model host
+shot filtered
+expect-text Models and agents
+expect-text Model host
+click Clear
+click Search
+text Look and screen
+shot group
+expect-text Appearance
+click Clear

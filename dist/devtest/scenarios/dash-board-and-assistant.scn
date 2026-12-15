@@ -1,0 +1,20 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): DASH, the board of the default dashboard and the assistant beside it (F-DASH-08); nothing is edited
+name: dash-board-and-assistant
+devices: real qemu
+restore: none (read-only)
+doc: Data group, DASH: opens Local cluster (k3s); the board draws its time ranges and panels; Assistant shows the ordinary chat component (Ask the assistant, a model chip)
+skip-unless-button group Data
+click group Data
+skip-unless-button DASH
+click DASH
+wait app=DASH
+click Local cluster (k3s)
+wait text="Nodes not ready"
+shot board
+expect-text Assistant
+expect-text Pods with problems
+click Assistant
+wait text="Ask the assistant"
+shot assistant
+expect-text Ask the assistant
+expect-text Model:

@@ -1,0 +1,26 @@
+# r7 (2026-12-14, lane mini2012): KI-15302 on a device: SAMPLE Browser pane buttons Back, Fwd, Go, Reload, Next show whole labels
+name: r7-sample-browser-button-labels
+devices: real qemu
+restore: none (nothing typed or navigated)
+doc: SAMPLE > Browser: the pane buttons Back, Fwd, Go, Reload and Next are drawn with their whole words (OCR of the screenshot) (KI-15302, F-SDK-61)
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Browser
+pause 1.5
+shot pane
+expect-button Back
+expect-button Fwd
+expect-button Go
+expect-button Reload
+expect-button Next
+expect-text Back
+expect-text Fwd
+expect-text Reload
+expect-text Next

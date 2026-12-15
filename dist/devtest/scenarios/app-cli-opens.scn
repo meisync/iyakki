@@ -1,0 +1,13 @@
+# r2 mbp-14-1: open the CLI tile (Build group) and check it is drawn; read only
+name: app-cli-opens
+devices: real qemu
+restore: none (read-only)
+doc: opens the CLI app from Home and checks it is drawn (nothing is changed)
+skip-unless-button group Build
+click group Build
+skip-unless-button CLI
+click CLI
+wait app="CLI"
+shot app
+expect-not-blank
+expect-text Terminal

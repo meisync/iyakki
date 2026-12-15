@@ -1,0 +1,18 @@
+# r2 mbp-14-1: the CLI tile's Terminal takes typed text and answers: `echo` prints its argument, `help` lists commands (nothing on the machine is changed)
+name: app-cli-terminal-echo
+devices: real qemu
+restore: none (read-only)
+doc: opens the CLI tile, types echo r2-terminal-ok and Return in its terminal, then help, and reads the answers off the screen by OCR
+skip-unless-button group Build
+click group Build
+skip-unless-button CLI
+click CLI
+wait app=CLI
+text echo r2-terminal-ok
+key Return
+shot echo
+expect-text r2-terminal-ok
+text help
+key Return
+shot help
+expect-text help

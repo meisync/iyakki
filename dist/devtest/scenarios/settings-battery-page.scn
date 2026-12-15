@@ -1,0 +1,12 @@
+# SDK Settings (R2 lane 4, mini2012): the 'Battery' page is opened from the areas tree and read; nothing is changed.
+name: settings-battery-page
+devices: real qemu
+restore: none (read-only)
+doc: Settings, Battery: charge and wear on a laptop, or the no-battery sentence on a desktop
+key s
+wait app=Settings
+skip-unless-button Battery
+click Battery
+shot page
+expect-not-blank
+expect-state-text Battery

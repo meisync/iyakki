@@ -1,0 +1,64 @@
+# r8 lenovo-105: the runner's own steps (wheel, finger drag, set-size, expect-widget, expect-text-exact, for-row) against a real device: Settings at 800x480, the Browser page (a scroll area)
+name: r8-lenovo-steps-wheel-finger-size
+devices: real
+restore: the test surface is put back by the runner; nothing in Settings is changed (the wheel and a finger drag scroll, they press nothing)
+doc: the .scn steps set-size, wheel, drag (finger), expect-widget and expect-text-exact run against a real device (F-DEV-32) and write row evidence (F-DEV-33)
+proves: F-DEV-32, F-DEV-33
+set-size 800x480 seconds=300
+pause 1
+key s
+wait app=Settings
+pause 1
+click-sidebar Browser
+pause 2
+expect-text-exact What the web browser may do, in groups.
+expect-widget switch Show the full descriptions = off
+expect-widget switch Run scripts on every site = on
+expect-widget button Scroll bar = 0 percent
+shot top
+wheel down 500 300 50
+wheel down 500 300 50
+wheel down 500 300 50
+wheel down 500 300 50
+wheel down 500 300 50
+wheel down 500 300 50
+pause 1
+shot bottom-by-wheel
+expect-widget button Scroll bar = 100 percent
+wheel up 500 300 50
+wheel up 500 300 50
+wheel up 500 300 50
+wheel up 500 300 50
+wheel up 500 300 50
+wheel up 500 300 50
+pause 1
+expect-widget button Scroll bar = 0 percent
+expect-widget switch Show the full descriptions = off
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+drag 600 440 600 100 finger ms=400
+pause 1
+shot bottom-by-finger
+expect-widget button Scroll bar = 100 percent
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+drag 600 100 600 440 finger ms=400
+pause 1
+expect-widget button Scroll bar = 0 percent
+expect-widget switch Run scripts on every site = on
+expect-widget switch Show pictures = on
+expect-widget switch Show the full descriptions = off

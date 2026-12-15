@@ -1,0 +1,60 @@
+iyakki-display-list 1 800 480
+clip 20 0 760 480
+text 20 22.9 14 ff8080ff bold Port%207700%20is%20blocked
+hit 20 22.9 760 18.9 0 text Port%207700%20is%20blocked
+rrect 20 45.8 75.5 30 8 7ca4f6ff
+text 36 53.3 15 000000ff bold Allow
+hit 20 45.8 75.5 30 3000 button Allow
+rrect 20 81.8 760 165 8 1f222bff
+text 28 91.675 15 eaedf4ff bold Request%20from%20laptop
+hit 28 89.8 744 24 3008 button Request%20from%20laptop
+rrect 28 117.8 83.86 21 10.5 ff8080ff
+text 36 121.8 13 000000ff bold needs%20you
+hit 28 117.8 83.86 21 0 text needs%20you
+text 28 142.8 13 ff8080ff regular laptop%20asks%20to%20RUN%20COMMANDS%20on%20this%20device%20as%20admin%20-%20install%20a%20tile.
+hit 28 142.8 744 24 3008 button laptop%20asks%20to%20RUN%20COMMANDS%20on%20this%20device%20as%20admin%20-%20install%20a%20tile.
+rrect 28 166.8 119 30 6 1f222bff
+outline 28 166.8 119 30 6 1 3a3f4eff
+text 44 174.3 15 eaedf4ff bold 10%20minutes
+hit 28 166.8 119 30 3001 button 10%20minutes%20%28Request%20from%20laptop%29
+rrect 153 166.8 92.899994 30 6 1f222bff
+outline 153 166.8 92.899994 30 6 1 3a3f4eff
+text 169 174.3 15 eaedf4ff bold 4%20hours
+hit 153 166.8 92.899994 30 3002 button 4%20hours%20%28Request%20from%20laptop%29
+rrect 251.9 166.8 92.899994 30 6 1f222bff
+outline 251.9 166.8 92.899994 30 6 1 3a3f4eff
+text 267.9 174.3 15 eaedf4ff bold 8%20hours
+hit 251.9 166.8 92.899994 30 3003 button 8%20hours%20%28Request%20from%20laptop%29
+rrect 350.8 166.8 101.6 30 6 1f222bff
+outline 350.8 166.8 101.6 30 6 1 3a3f4eff
+text 366.8 174.3 15 eaedf4ff bold 12%20hours
+hit 350.8 166.8 101.6 30 3004 button 12%20hours%20%28Request%20from%20laptop%29
+rrect 458.4 166.8 127.7 30 6 1f222bff
+outline 458.4 166.8 127.7 30 6 1 3a3f4eff
+text 474.4 174.3 15 eaedf4ff bold One%20session
+hit 458.4 166.8 127.7 30 3005 button One%20session%20%28Request%20from%20laptop%29
+rrect 28 202.8 275.59998 30 6 1f222bff
+outline 28 202.8 275.59998 30 6 1 3a3f4eff
+text 43.999992 210.3 15 eaedf4ff bold Yes%2C%20and%20stop%20asking%20for%208%20h
+hit 28 202.8 275.59998 30 3006 button Yes%2C%20and%20stop%20asking%20for%208%20h%20%28Request%20from%20laptop%29
+rrect 309.59998 202.8 84.2 30 6 1f222bff
+outline 309.59998 202.8 84.2 30 6 1 3a3f4eff
+text 325.59998 210.3 15 eaedf4ff bold Refuse
+hit 309.59998 202.8 84.2 30 3007 button Refuse%20%28Request%20from%20laptop%29
+rrect 20 252.8 376 58.5 10 0c0e13ff
+text 28 260.8 17 eaedf4ff bold Paired
+text 28 285.75 13 acb2c2ff regular 2%20computers
+hit 20 252.8 376 58.5 3009 button Paired
+rrect 404 252.8 376 58.5 10 0c0e13ff
+text 412 260.8 17 eaedf4ff bold Activity%20log
+text 412 285.75 13 acb2c2ff regular 2%20entries
+hit 404 252.8 376 58.5 3010 button Activity%20log
+rrect 20 319.3 376 58.5 10 0c0e13ff
+text 28 327.3 17 eaedf4ff bold Update
+text 28 352.25 13 acb2c2ff regular IYAKKI%200.1.0%20runs%3B%20nothing%20waits%20for%20a%20restart.
+hit 20 319.3 376 58.5 3011 button Update
+rrect 404 319.3 376 58.5 10 0c0e13ff
+text 412 327.3 17 eaedf4ff bold Config
+text 412 352.25 13 acb2c2ff regular Developer%20mode%20is%20on
+hit 404 319.3 376 58.5 3012 button Config
+endclip

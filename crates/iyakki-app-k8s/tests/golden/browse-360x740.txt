@@ -1,0 +1,64 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 8 324.8 24 8 1c1f28ff
+text 26.5 12.5 15 eaedf4ff bold Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+hit 12 8 324.8 24 42 button Cluster%3A%20Dev%20cluster%20%28managed%20k3s%29
+rrect 12 36 150.79999 24 8 1c1f28ff
+text 26.499996 40.5 15 eaedf4ff bold Namespace%3A%20all
+hit 12 36 150.79999 24 43 button Namespace%3A%20all
+rrect 166.79999 36 116 24 8 1c1f28ff
+text 181.29999 40.5 15 eaedf4ff bold Kind%3A%20Pods
+hit 166.79999 36 116 24 44 button Kind%3A%20Pods
+rrect 12 64 81.2 24 8 1c1f28ff
+text 26.5 68.5 15 eaedf4ff bold Filter
+hit 12 64 81.2 24 45 button Filter
+rrect 97.2 64 89.899994 24 8 1c1f28ff
+text 111.7 68.5 15 eaedf4ff bold Refresh
+hit 97.2 64 89.899994 24 41 button Refresh
+text 12 96 13 acb2c2ff regular 5%20pods
+rrect 12 117.55 336 610.45 10 0c0e13ff
+rrect 20 125.55 320 27 6 15171fff
+line 106.02564 132.3 106.02564 145.8 1 3a3f4eff
+text 26 131.55 15 eaedf4ff bold Name
+hit 20 125.55 87.02564 27 100000 button Sort%20by%20Name
+line 183.15384 132.3 183.15384 145.8 1 3a3f4eff
+text 119.02564 131.55 15 eaedf4ff bold Namesp%E2%80%A6
+hit 113.02564 125.55 71.128204 27 100001 button Sort%20by%20Namespace
+line 257.10254 132.3 257.10254 145.8 1 3a3f4eff
+text 196.15384 131.55 15 eaedf4ff bold Ready
+hit 190.15384 125.55 67.948715 27 100002 button Sort%20by%20Ready
+line 338.99997 132.3 338.99997 145.8 1 3a3f4eff
+text 270.10254 131.55 15 eaedf4ff bold Status
+hit 264.10254 125.55 75.89744 27 100003 button Sort%20by%20Status
+rrect 20 156.55 320 28 6 1f222bff
+outline 20 156.55 320 28 6 2 46e1ffff
+text 26 163.05 15 74d6a0ff regular web-6d8f%E2%80%A6
+text 119.02564 163.05 15 74d6a0ff regular default
+text 196.15384 163.05 15 74d6a0ff regular 1%2F1
+text 270.10254 163.05 15 74d6a0ff regular Running
+hit 20 156.55 320 28 100016 item web-6d8f9c7b5-abcde
+rrect 20 188.55 320 28 6 1f222bff
+text 26 195.05 15 74d6a0ff regular web-6d8f%E2%80%A6
+text 119.02564 195.05 15 74d6a0ff regular default
+text 196.15384 195.05 15 74d6a0ff regular 1%2F1
+text 270.10254 195.05 15 74d6a0ff regular Running
+hit 20 188.55 320 28 100017 item web-6d8f9c7b5-fghij
+rrect 20 220.55 320 28 6 1f222bff
+text 26 227.05 15 74d6a0ff regular db-0
+text 119.02564 227.05 15 74d6a0ff regular data
+text 196.15384 227.05 15 74d6a0ff regular 1%2F1
+text 270.10254 227.05 15 74d6a0ff regular Running
+hit 20 220.55 320 28 100018 item db-0
+rrect 20 252.55 320 28 6 1f222bff
+text 26 259.05 15 ff8080ff regular api-7c9d%E2%80%A6
+text 119.02564 259.05 15 ff8080ff regular kube-s%E2%80%A6
+text 196.15384 259.05 15 ff8080ff regular 0%2F1
+text 270.10254 259.05 15 ff8080ff regular CrashLo%E2%80%A6
+hit 20 252.55 320 28 100019 item api-7c9d4f8b6-klmno
+rrect 20 284.55 320 28 6 1f222bff
+text 26 291.05 15 acb2c2ff regular batch-28%E2%80%A6
+text 119.02564 291.05 15 acb2c2ff regular data
+text 196.15384 291.05 15 acb2c2ff regular 0%2F1
+text 270.10254 291.05 15 acb2c2ff regular Complet%E2%80%A6
+hit 20 284.55 320 28 100020 item batch-28391
+text 20 706 12 9ea5b7ff regular 5%20of%205%20%C2%B7%202%20columns%20hidden

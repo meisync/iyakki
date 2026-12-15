@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-9946",
+ "feature_sha": "6616cef4d07c3ac7",
+ "title": "TALES, Make pictures draws with the machine's picture model, not the b",
+ "clauses": [
+  {
+   "id": "tales-story",
+   "text": "TALES, Make pictures draws with the machine's picture model, not the built-in cartoon",
+   "machines": [
+    "any"
+   ],
+   "steps": [
+    {
+     "do": "Precondition: a chat model and a picture model are set up (the run used qwen3-8b and SD-Turbo on a lab Lemonade server over plain http after the Allow card; keep the keys in the vault, never in a file), and a story is open in TALES. Open TALES with the story and run the scenario.",
+     "expect": "The result matches what the step describes.",
+     "runner_did": "the scenario's steps read the page text first (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

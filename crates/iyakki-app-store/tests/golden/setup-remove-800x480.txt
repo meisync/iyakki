@@ -1,0 +1,26 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 8 63.8 24 8 1c1f28ff
+text 34.5 12.5 15 eaedf4ff bold Back
+hit 20 8 63.8 24 1 button Back
+text 91.8 8.525 17 eaedf4ff bold Remove%20k3s%3F
+hit 91.8 8 688.2 24 0 text Remove%20k3s%3F
+clip 20 40 760 420
+rrect 20 40 81.2 24 8 15171fff
+text 34.5 44.5 15 9ea5b7ff bold Remove
+hit 20 40 81.2 24 13 button Remove
+rrect 105.2 40 81.2 24 8 1c1f28ff
+text 119.7 44.5 15 eaedf4ff bold Cancel
+hit 105.2 40 81.2 24 9 button Cancel
+rrect 190.4 40 290 24 8 1c1f28ff
+text 204.9 44.5 15 eaedf4ff bold Remove%20what%20needs%20it%20first%3A%20no
+hit 190.4 40 290 24 2291 button Remove%20what%20needs%20it%20first%3A%20no
+text 20 72 14 f0c068ff bold Ollama%20need%20it%3A%20choose%20to%20remove%20them%20first%2C%20or%20remove%20them%20yourself.
+text 20 100.9 12 7ca4f6ff bold WHAT%20GOES
+rrect 20 125.55 6 6 3 acb2c2ff
+text 34 119.100006 14 eaedf4ff regular k3s%20and%20its%20files
+text 20 148 12 7ca4f6ff bold WHAT%20STAYS
+rrect 20 172.65001 6 6 3 74d6a0ff
+text 34 166.20001 14 eaedf4ff regular Everything%20else%20on%20this%20computer
+text 20 191.1 14 f0c068ff regular Ollama%20needs%20this%20and%20is%20installed.
+endclip

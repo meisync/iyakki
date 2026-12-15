@@ -1,0 +1,24 @@
+# round 2 (2026-12-14, lane 1): opens the Store and visits Discover, Installed, Publishers and Setup; each tab draws its own content
+name: store-tabs-walk
+devices: real qemu
+restore: none (read-only)
+doc: opens the Store and visits Discover, Installed, Publishers and Setup; each tab draws its own content
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button STORE
+click STORE
+wait app="Store"
+skip-unless-button Publishers
+shot discover
+expect-not-blank
+expect-text Discover
+click Installed
+shot installed
+expect-text Updates
+click Publishers
+shot publishers
+expect-text Search publishers
+click Setup
+shot setup
+expect-text Install all recommended
+click Discover

@@ -1,0 +1,26 @@
+# round 3 batch 2 (2026-12-14, lane lenovo-105): Settings, Keyboard and Bluetooth pages draw their status lines and groups (F-KBD-06, F-NET-12); nothing is changed
+name: settings-keyboard-and-bluetooth-pages
+devices: real qemu
+restore: none (read-only)
+doc: Keyboard: input profile line, Input profile and Trackpad groups; Bluetooth: Status, the controller line and Paired devices; no switch is pressed
+key s
+wait app=Settings
+skip-unless-button Search
+click Search
+text Keyboard
+skip-unless-button Keyboard
+click-sidebar Keyboard
+wait app=Settings
+shot keyboard
+expect-text Input profile
+expect-text Trackpad
+click Clear
+click Search
+text Bluetooth
+skip-unless-button Bluetooth
+click-sidebar Bluetooth
+wait app=Settings
+shot bluetooth
+expect-text Controller
+expect-text Paired devices
+click Clear

@@ -1,0 +1,13 @@
+# a text scenario: Settings, the Desktop widgets page, read only (works on the old UI: no page name is waited for)
+name: settings-desktop-widgets-text
+devices: real qemu
+restore: none (read-only)
+doc: opens the Desktop widgets page of Settings (read only), checks it is drawn and shows its own text
+key s
+wait app=Settings
+skip-unless-button Desktop widgets
+click-sidebar Desktop widgets
+wait app=Settings text=widget|Widget
+shot desktop-widgets
+expect-not-blank
+expect-text widget|Widget
