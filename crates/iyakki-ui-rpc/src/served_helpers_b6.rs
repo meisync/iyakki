@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use iyakki_agent_api::{AvaddonPlan, HelpersB6, ServicesHandle};
+use iyakki_shared::cloudlaunch::{LaunchSpec, Plan};
 use iyakki_shared::dlmanifest_fetch::CheckStatus;
 use iyakki_shared::providers::ProviderCfg;
 use iyakki_shared::router_registry::Zone;
@@ -145,6 +146,25 @@ impl Served for HelpersObj {
                     }
                 }, a)
             }
+            // KI-22003: the three value calls of the Launch cloud mode card. They only read and compute (the plan, its words, the default image);
+            // applying the plan (`cloud_execute`, with closures) and the registry steps stay on the core. The preview is made from the spec alone:
+            // the program's own copy of the plan is not trusted.
+            "cloud_default_image" => {
+                acting(reg)?;
+                ser(&self.facet.deploy_kit().cloud_default_image())
+            }
+            "cloud_plan" => {
+                let (l,): (LaunchSpec,) = de(a)?;
+                acting(reg)?;
+                ser(&self.facet.deploy_kit().cloud_plan(&l))
+            }
+            "cloud_preview" => {
+                let (l,): (LaunchSpec,) = de(a)?;
+                acting(reg)?;
+                let kit = self.facet.deploy_kit();
+                let plan = kit.cloud_plan(&l);
+                ser(&kit.cloud_preview(&l, &plan))
+            }
             "router_zone" => {
                 let (cfg,): (ProviderCfg,) = de(a)?;
                 acting(reg)?;
@@ -248,6 +268,11 @@ impl HelpersB6 for RemoteHelpersB6 {
         AvaddonPlan { has_source: p.0, review: p.1 }
     }
 
+    /// KI-22003: the cloud kit of the K8S card: the plan, its words and the default image come from the core; applying a plan stays unavailable here.
+    fn deploy_kit(&self) -> Arc<dyn iyakki_agent_api::DeployKit> {
+        Arc::new(RemoteCloudKit { rpc: self.rpc.clone(), obj: self.obj })
+    }
+
     /// An answer that does not come is the least private zone.
     fn router_zone(&self, cfg: &ProviderCfg) -> Zone {
         let sent = trimmed(cfg);
@@ -266,6 +291,40 @@ impl HelpersB6 for RemoteHelpersB6 {
             }
             Err(_) => Zone::Internet,
         }
+    }
+}
+
+/// KI-22003: the program's deploy kit. `cloud_default_image`, `cloud_plan` and `cloud_preview` are asked from the core (the object of `RemoteHelpersB6`,
+/// which is released by it: this one only borrows the number, so it is not kept past the helpers); every other step answers the trait default.
+struct RemoteCloudKit {
+    rpc: Rpc,
+    obj: u64,
+}
+
+impl iyakki_agent_api::DeployKit for RemoteCloudKit {
+    fn cloud_default_image(&self) -> String {
+        self.rpc.call::<String>(IFACE, self.obj, "cloud_default_image", json!([])).unwrap_or_default()
+    }
+    fn cloud_plan(&self, l: &LaunchSpec) -> Plan {
+        match self.rpc.call::<Plan>(IFACE, self.obj, "cloud_plan", json!([l])) {
+            Ok(p) => p,
+            Err(e) => Plan { blockers: vec![e], ..Default::default() },
+        }
+    }
+    fn cloud_preview(&self, l: &LaunchSpec, _p: &Plan) -> String {
+        self.rpc.call::<String>(IFACE, self.obj, "cloud_preview", json!([l])).unwrap_or_else(|e| e)
+    }
+}
+
+/// The kit when the core gives no object: the plan and the preview carry the reason in words.
+pub struct RefusingCloudKit(pub String);
+
+impl iyakki_agent_api::DeployKit for RefusingCloudKit {
+    fn cloud_plan(&self, _l: &LaunchSpec) -> Plan {
+        Plan { blockers: vec![self.0.clone()], ..Default::default() }
+    }
+    fn cloud_preview(&self, _l: &LaunchSpec, _p: &Plan) -> String {
+        self.0.clone()
     }
 }
 
@@ -291,6 +350,36 @@ mod tests {
         for s in [CheckStatus::default(), CheckStatus { running: true, at: Some(77), result: "up to date".into(), notice: Some("2 items changed".into()) }] {
             assert_eq!(dec_status(enc_status(&s)), s);
         }
+    }
+
+    /// KI-22003: the launch card's spec and the plan cross the socket as they are.
+    #[test]
+    fn a_cloud_launch_spec_and_plan_survive_the_wire() {
+        use iyakki_shared::cloudlaunch::{ClusterRef, ImageStep, LaunchSpec, Plan, VaultPlan};
+        let l = LaunchSpec {
+            tenant: "acme".into(),
+            image: "reg:5000/iyakki:1".into(),
+            vault: VaultPlan::Remote("https://vault.example".into()),
+            routes: Default::default(),
+            step: ImageStep::Push { dest: "reg:5000/iyakki:1".into() },
+            cluster: ClusterRef { name: "local k3s".into(), looks_like_production: false, read_only: Some("read only".into()), changes_allowed: true },
+        };
+        let back: LaunchSpec = serde_json::from_value(serde_json::to_value(&l).unwrap()).unwrap();
+        assert_eq!(format!("{back:?}"), format!("{l:?}"));
+        let p = Plan { documents: vec![("a.yaml".into(), "x: 1".into())], notes: vec!["n".into()], blockers: vec!["b".into()], image: Some(ImageStep::Tar { path: "/t".into() }) };
+        let back: Plan = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+        assert_eq!(back, p);
+    }
+
+    /// KI-22003: the program's cloud kit asks the core for the three value calls; with no core it answers in words (the sentence, never silence).
+    #[test]
+    fn the_cloud_kit_says_in_words_when_no_core_answers() {
+        use iyakki_agent_api::DeployKit;
+        let kit = RefusingCloudKit("the core is not there".into());
+        let l = iyakki_shared::cloudlaunch::LaunchSpec { tenant: "t".into(), image: String::new(), vault: iyakki_shared::cloudlaunch::VaultPlan::None, routes: Default::default(), step: iyakki_shared::cloudlaunch::ImageStep::Existing, cluster: iyakki_shared::cloudlaunch::ClusterRef { name: "c".into(), looks_like_production: false, read_only: None, changes_allowed: true } };
+        let plan = kit.cloud_plan(&l);
+        assert_eq!(plan.blockers, vec!["the core is not there".to_string()]);
+        assert_eq!(kit.cloud_preview(&l, &plan), "the core is not there");
     }
 
     #[test]

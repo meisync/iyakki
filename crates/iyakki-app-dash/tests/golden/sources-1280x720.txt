@@ -18,6 +18,9 @@ hit 360.1 8 159.5 24 61 button Add%20data%20source
 rrect 523.6 8 168.2 24 8 1c1f28ff
 text 538.1 12.5 15 eaedf4ff bold Edit%20data%20source
 hit 523.6 8 168.2 24 62 button Edit%20data%20source
+rrect 695.8 8 185.59999 24 8 1c1f28ff
+text 710.3 12.5 15 eaedf4ff bold Remove%20this%20source
+hit 695.8 8 185.59999 24 60 button Remove%20this%20source
 text 28 36 14 eaedf4ff bold Data%20sources
 rrect 28 62.9 1224 629.1 10 0c0e13ff
 rrect 36 70.9 1208 24 6 11131aff

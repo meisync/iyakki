@@ -183,7 +183,7 @@ def open_home_group(t, group, tile):
     t.dev.go_home()
     t.dev.click("group " + group)
     time.sleep(1.0)
-    if not t.dev.state().button(tile):
+    if not devui.wait_button(t.dev, tile):
         raise Skip("no %s tile in this build" % tile)
     t.dev.click(tile)
     time.sleep(2.5)

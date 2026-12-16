@@ -147,7 +147,8 @@ mod tests {
         assert_eq!(for_site(&cx, "example.com").unwrap().len(), 2);
         // it lives in the vault, not in a plain file
         let names = cx.vault().user_names("root").unwrap();
-        assert!(names.iter().all(|n| n.starts_with("web.example_com.")), "{names:?}");
+        // (the browser-data key of a new account sits in the vault too, F-VAULT-21: it is not a sign-in)
+        assert!(names.iter().filter(|n| n.as_str() != iyakki_shared::profilestore::VAULT_SECRET).all(|n| n.starts_with("web.example_com.")), "{names:?}");
         assert!(!std::fs::read_dir(cx.data_dir()).unwrap().flatten().any(|e| std::fs::read_to_string(e.path()).is_ok_and(|t| t.contains("newer-pw-1"))), "the password is in no readable file");
     }
 

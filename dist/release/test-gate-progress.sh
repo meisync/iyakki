@@ -14,7 +14,7 @@ esac
 F
 chmod +x "$w/bin/cargo"
 cd "$root"
-PATH="$w/bin:$PATH" IYAKKI_TEST_PACKAGES="-p a -p b" IYAKKI_PROGRESS_DIR="$w/prog" IYAKKI_PROGRESS_LAYER=core dist/release/test-with-rerun.sh "$w/out" >/dev/null 2>&1 || { echo "FAIL: the fake run did not pass"; exit 1; }
+PATH="$w/bin:$PATH" IYAKKI_TEST_COUNTS="$w/counts.json" IYAKKI_GREEN_HOME="$w/green" IYAKKI_TEST_PACKAGES="-p a -p b" IYAKKI_PROGRESS_DIR="$w/prog" IYAKKI_PROGRESS_LAYER=core dist/release/test-with-rerun.sh "$w/out" >/dev/null 2>&1 || { echo "FAIL: the fake run did not pass"; exit 1; }
 grep -q 'test two ... ok' "$w/prog/core.progress.log" || { echo "FAIL: the live log misses a test line"; exit 1; }
 grep -q 'test two ... ok' "$w/out/test.log" || { echo "FAIL: test.log misses a test line"; exit 1; }
 grep -q '^core \[██████████\] 100%  2/2 test programs' "$w/prog/PROGRESS.txt" || { echo "FAIL: PROGRESS.txt: $(cat "$w/prog/PROGRESS.txt")"; exit 1; }

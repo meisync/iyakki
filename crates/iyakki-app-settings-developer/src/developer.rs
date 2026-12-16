@@ -641,19 +641,16 @@ impl DeveloperPanel {
     fn firewall_row(&mut self, c: &mut dyn Canvas, ink: Ink, w: f32, y: f32) -> f32 {
         let s = self.snap.clone();
         let (true, Some(h)) = (s.on, s.fw_hint.clone()) else { return y };
-        let act = match (&s.pairing, h.split(" from ").nth(1)) {
-            (Some(_), _) => Some(Act::Do(DevAction::AllowPairingThroughFirewall)),
-            (None, Some(src)) => Some(Act::Do(DevAction::AllowPeer(src.trim_end_matches(": Allow").to_string()))),
-            (None, None) => None,
+        // KI-19606: never a red sentence without a way out. No address in the hint: the button opens the pairing page, whose Allow asks the core
+        // (administrators only, audited); the person still decides, nothing is opened by drawing the page.
+        let (act, label) = match (&s.pairing, h.split(" from ").nth(1)) {
+            (Some(_), _) => (Act::Do(DevAction::AllowPairingThroughFirewall), "Allow"),
+            (None, Some(src)) => (Act::Do(DevAction::AllowPeer(src.trim_end_matches(": Allow").to_string())), "Allow"),
+            (None, None) => (Act::OpenPair, "Allow a computer to pair"),
         };
         let y = ink.para(c, 0.0, y, w, &format!("Port {} is blocked", s.port), TypeRole::Body, Tone::Bad, TextStyle::Bold);
-        match act {
-            Some(a) => {
-                let id = self.reg(a);
-                ink.buttons(c, 0.0, y, w, &[("Allow".to_string(), id, true)])
-            }
-            None => y,
-        }
+        let id = self.reg(act);
+        ink.buttons(c, 0.0, y, w, &[(label.to_string(), id, true)])
     }
 
     fn set_view(&mut self, v: View) {

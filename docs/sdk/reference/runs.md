@@ -4073,6 +4073,7 @@ Public fields:
 - `pub entries: usize`
 - `pub serial: u64`
 - `pub fingerprint: String`: The key's fingerprint, grouped for reading.
+- `pub tls: String`: The server's certificate when no public authority signs it (a LAN store): who it is for, until when and its fingerprint, as one text. Empty when the public roots check the server. The person's yes pins this together with the key.
 
 ### struct `PublisherRow`
 

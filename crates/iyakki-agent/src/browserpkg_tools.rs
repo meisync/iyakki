@@ -54,7 +54,58 @@ pub fn describe(name: &str) -> Option<String> {
 
 /// The package source of a store the person pinned: the base address and the pinned key of the first enabled, pinned web source.
 pub fn pinned_source(cfg: &Config) -> Option<(String, String)> {
-    cfg.sources.iter().find(|s| s.enabled && s.kind == SourceKind::Url && !s.pin.trim().is_empty() && s.location.starts_with("https://")).map(|s| (crate::store::compmanifest::base_of(&s.location), s.pin.trim().to_string()))
+    pinned_source_tls(cfg).map(|(b, p, _)| (b, p))
+}
+
+/// The store the engine is read from, with the TLS pin of its server when the person pinned one (a LAN store behind a private certificate).
+pub fn pinned_source_tls(cfg: &Config) -> Option<(String, String, Option<String>)> {
+    let s = cfg.sources.iter().find(|s| s.enabled && s.kind == SourceKind::Url && !s.pin.trim().is_empty() && s.location.starts_with("https://"))?;
+    Some((crate::store::compmanifest::base_of(&s.location), s.pin.trim().to_string(), (!s.tls_pin.is_empty()).then(|| s.tls_pin.clone())))
+}
+
+/// A [`iyakki_proxy::Streamer`] that opens the addresses of ONE store server only through the certificate the person pinned
+/// (the engine layer, hundreds of MB, is streamed); any other address goes to the inner transport. A different certificate is refused in words.
+pub struct PinnedStreamer {
+    pub inner: Arc<dyn iyakki_proxy::Streamer>,
+    pub host_port: String,
+    pub fp: String,
+}
+
+impl iyakki_proxy::Streamer for PinnedStreamer {
+    fn open(&self, url: &str, headers: &[(String, String)]) -> Result<iyakki_proxy::StreamHead, String> {
+        if iyakki_shared::store_catalog::host_port(url).as_deref() != Some(self.host_port.as_str()) {
+            return self.inner.open(url, headers);
+        }
+        iyakki_proxy::pintls::open_tls(url, headers, &iyakki_proxy::TlsMode::Pin(self.fp.clone())).map_err(|e| if e.contains(iyakki_proxy::pintls::CHANGED) { iyakki_shared::store_catalog::TLS_CHANGED.to_string() } else { e })
+    }
+}
+
+/// `streamer` with the store's TLS pin applied, when the source has one.
+fn with_tls_pin_streamer(streamer: Arc<dyn iyakki_proxy::Streamer>, base: &str, tls: &Option<String>) -> Arc<dyn iyakki_proxy::Streamer> {
+    match (tls, iyakki_shared::store_catalog::host_port(base)) {
+        (Some(fp), Some(hp)) => Arc::new(PinnedStreamer { inner: streamer, host_port: hp, fp: fp.clone() }),
+        _ => streamer,
+    }
+}
+
+/// `fetch` with the store's TLS pin applied, when the source has one.
+fn with_tls_pin_fetch(fetch: Arc<dyn Fetch>, base: &str, tls: &Option<String>) -> Arc<dyn Fetch> {
+    match (tls, iyakki_shared::store_catalog::host_port(base)) {
+        (Some(fp), Some(hp)) => Arc::new(TlsPinFetch { inner: fetch, pins: vec![(hp, fp.clone())] }),
+        _ => fetch,
+    }
+}
+
+struct TlsPinFetch {
+    inner: Arc<dyn Fetch>,
+    pins: Vec<(String, String)>,
+}
+
+impl Fetch for TlsPinFetch {
+    fn get(&self, url: &str, max: usize) -> Result<Vec<u8>, String> {
+        let pf = iyakki_shared::store_catalog::PinnedFetch::with_pins(self.inner.as_ref(), self.pins.clone());
+        pf.get(url, max)
+    }
 }
 
 /// The package files of a store: `<base>/browser/<arch>/manifest.json` and `.../webview-helper`.
@@ -234,7 +285,8 @@ fn layer_done(o: &enginelayer::Outcome) -> String {
 /// is the version (and, for the layer, what was done).
 pub fn install_job(mc: &Machine, streamer: Arc<dyn iyakki_proxy::Streamer>) -> Result<String, String> {
     let cfg = Config::load(&mc.data.join("store"));
-    let (base, pin) = pinned_source(&cfg).ok_or_else(|| "no store with a pinned key is set up (Settings, Store): the browser package is fetched only from one the person trusts".to_string())?;
+    let (base, pin, tls) = pinned_source_tls(&cfg).ok_or_else(|| "no store with a pinned key is set up (Settings, Store): the browser package is fetched only from one the person trusts".to_string())?;
+    let streamer = with_tls_pin_streamer(streamer, &base, &tls);
     let layer = LayerStream { streamer: streamer.clone(), base: base.clone(), arch: mc.arch.into() };
     if !mc.has_engine() {
         // an image without the engine's libraries takes the whole engine or nothing
@@ -257,7 +309,8 @@ pub fn install_with_streamer(data: &Path, streamer: Arc<dyn iyakki_proxy::Stream
 /// callers run it off the screen's thread.
 pub fn card_lines_on(mc: &Machine, fetch: Arc<dyn Fetch>) -> Result<Vec<String>, String> {
     let cfg = Config::load(&mc.data.join("store"));
-    let (base, pin) = pinned_source(&cfg).ok_or_else(|| "no store with a pinned key is set up (Settings, Store)".to_string())?;
+    let (base, pin, tls) = pinned_source_tls(&cfg).ok_or_else(|| "no store with a pinned key is set up (Settings, Store)".to_string())?;
+    let fetch = with_tls_pin_fetch(fetch, &base, &tls);
     let layer = LayerCard { fetch: fetch.clone(), base: base.clone(), arch: mc.arch.into() };
     if !mc.has_engine() {
         return match layer.manifest() {
@@ -377,11 +430,11 @@ pub fn call(name: &str, args: &Value, svc: &Services, p: &Policy, user: &str) ->
     }
     let cfg = Config::load(&svc.dir().join("store"));
     let arch = std::env::consts::ARCH;
-    let pinned = pinned_source(&cfg);
-    let real = pinned.clone().map(|(base, pin)| (StoreSource { fetch: Arc::new(HttpFetch(svc.quick_upstream())), base, arch: arch.into() }, pin));
+    let pinned = pinned_source_tls(&cfg);
+    let real = pinned.clone().map(|(base, pin, tls)| (StoreSource { fetch: with_tls_pin_fetch(Arc::new(HttpFetch(svc.quick_upstream())), &base, &tls), base, arch: arch.into() }, pin));
     // the engine layer is some hundred megabytes: it is streamed to its file, never held in memory
     let streamer: Arc<dyn iyakki_proxy::Streamer> = svc.streamer().unwrap_or_else(|| iyakki_proxy::https::download_streamer());
-    let layer = pinned.map(|(base, pin)| (LayerStream { streamer, base, arch: arch.into() }, pin));
+    let layer = pinned.map(|(base, pin, tls)| (LayerStream { streamer: with_tls_pin_streamer(streamer.clone(), &base, &tls), base, arch: arch.into() }, pin));
     let data = svc.dir();
     let mc = Machine { data, root: Path::new("/"), arch, libc: enginelayer::this_libc(), free: &|| crate::sharedsite::statvfs_free(data).unwrap_or(0) };
     run_on(name, args, &mc, real.as_ref().map(|(s, pin)| (s as &dyn Source, pin.as_str())), layer.as_ref().map(|(s, pin)| (s as &dyn Source, pin.as_str())), &|e, d| svc.browser.audit(user, e, d))

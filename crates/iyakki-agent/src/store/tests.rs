@@ -265,7 +265,7 @@ fn search_and_filters_find_by_words_price_trust_type_category_and_publisher() {
 fn the_tools_exist_only_with_the_store_and_install_always_asks() {
     let user_p = a_user_policy();
     let names: Vec<String> = tools::defs(&user_p).iter().map(|d| d.spec.name.clone()).collect();
-    assert_eq!(names, vec!["store_search", "store_info", "store_buy", "store_add_licence", "store_install", "store_outdated", "store_update", "store_remove", "store_data_snapshots", "store_data_restore", "store_data_migrate", "store_rollback", "store_bundle_members", "store_settings", "store_pin", "store_enable", "store_source_add", "store_source_set", "store_setting_set", "store_trust_key", "app_data_status", "app_remove", "app_data_delete", "app_data_usage", "app_data_view", "app_data_limit", "app_data_old_places", "app_data_migrate"]);
+    assert_eq!(names, vec!["store_search", "store_info", "store_buy", "store_add_licence", "store_install", "store_outdated", "store_update", "store_remove", "store_data_snapshots", "store_data_restore", "store_data_migrate", "store_rollback", "store_bundle_members", "store_settings", "store_pin", "store_enable", "store_source_add", "store_source_set", "store_setting_set", "store_trust_key", "store_tls_pin_set", "app_data_status", "app_remove", "app_data_delete", "app_data_usage", "app_data_view", "app_data_limit", "app_data_old_places", "app_data_migrate"]);
     let defs = tools::defs(&user_p);
     assert!(defs.iter().take(3).all(|d| d.risk == crate::agent::Risk::Safe && d.untrusted));
     assert_eq!(defs[3].risk, crate::agent::Risk::Ask, "store_add_licence");

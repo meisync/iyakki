@@ -202,12 +202,23 @@ pub trait Players: Send + Sync {
 /// Test doubles for the recording and playing traits: scripted microphones and audio, every call recorded (F-SPLIT-03).
 pub mod fakes {
     use super::{Capture, Duration, Mic, Playback, Players, Recorders};
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
     /// A capture that hands out the samples it was given.
     pub struct FakeCapture {
         pub samples: Vec<i16>,
         pub level: f32,
+        /// Counts the captures that were let go (stopped, cancelled or dropped): a microphone that is still open never counts (KI-21201).
+        pub released: Option<Arc<AtomicUsize>>,
+    }
+
+    impl Drop for FakeCapture {
+        fn drop(&mut self) {
+            if let Some(n) = &self.released {
+                n.fetch_add(1, Ordering::SeqCst);
+            }
+        }
     }
 
     impl Capture for FakeCapture {
@@ -223,8 +234,8 @@ pub mod fakes {
         fn is_alive(&mut self) -> bool {
             true
         }
-        fn stop(self: Box<Self>) -> Result<Vec<i16>, String> {
-            Ok(self.samples)
+        fn stop(mut self: Box<Self>) -> Result<Vec<i16>, String> {
+            Ok(std::mem::take(&mut self.samples))
         }
     }
 
@@ -234,6 +245,17 @@ pub mod fakes {
         pub mics: Vec<Mic>,
         pub audio: Vec<i16>,
         pub calls: Mutex<Vec<String>>,
+        /// How many of the captures it started were let go.
+        pub released: Arc<AtomicUsize>,
+        /// How many captures it started in all.
+        pub started: AtomicUsize,
+    }
+
+    impl FakeRecorders {
+        /// The captures started and not yet let go: the microphones still open.
+        pub fn open(&self) -> usize {
+            self.started.load(Ordering::SeqCst).saturating_sub(self.released.load(Ordering::SeqCst))
+        }
     }
 
     impl Recorders for FakeRecorders {
@@ -246,7 +268,8 @@ pub mod fakes {
         }
         fn start(&self, cmd: &str, max_secs: usize) -> Result<Box<dyn Capture>, String> {
             self.calls.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(format!("start({cmd},{max_secs})"));
-            Ok(Box::new(FakeCapture { samples: self.audio.clone(), level: 0.5 }))
+            self.started.fetch_add(1, Ordering::SeqCst);
+            Ok(Box::new(FakeCapture { samples: self.audio.clone(), level: 0.5, released: Some(self.released.clone()) }))
         }
     }
 
@@ -724,7 +747,7 @@ mod listen_tests {
 
     #[test]
     fn the_usual_capture_keeps_its_sound_and_turns_it_into_words_with_the_given_engine() {
-        let c = fakes::FakeCapture { samples: vec![1, 2, 3], level: 0.1 };
+        let c = fakes::FakeCapture { samples: vec![1, 2, 3], level: 0.1, released: None };
         assert!(c.keeps_sound());
         let words = Box::new(c).stop_words(&|pcm| Ok(format!("{} samples", pcm.len()))).unwrap();
         assert_eq!(words, "3 samples");

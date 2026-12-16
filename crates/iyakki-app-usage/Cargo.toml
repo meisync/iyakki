@@ -17,6 +17,8 @@ iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
 iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
 
 [dev-dependencies]
+# build-once for the wasm guest module, and the test rules (docs/development/TEST-FRAMEWORK.md)
+iyakki-testkit = { path = "../iyakki-testkit" }
 iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
 # the older tile and its facade: the parity tests only (removed with the tile)
 iyakki-tile-usage = { path = "../iyakki-tile-usage" }

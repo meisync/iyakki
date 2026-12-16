@@ -1,6 +1,6 @@
 # Browser profile protection (cookies and web data)
 
-**Status: first slice BUILT (2026-10-28), off by default.** Owner decision 2026-10-28: safeguard browser cookies and web data with the
+**Status: first slice BUILT (2026-10-28), off by default; ON for new accounts since 2026-12-15 (F-VAULT-21, decision D1).** Owner decision 2026-10-28: safeguard browser cookies and web data with the
 person's credentials. Tags: **EXISTS** (read in code in this tree), **BUILT** (this slice), **PROPOSED** (not built), **UNVERIFIED** (no
 real WebKit profile, no real Mac, no performance measurement yet). Backlog row: P17 (`docs/project/BACKLOG.md`).
 
@@ -148,7 +148,7 @@ allow-list when exporting is a filter over the archive before sealing. Nothing i
 
 | # | Decision | Recommendation (built unless noted) |
 |---|---|---|
-| D1 | Default | **Off** for every existing and new profile; one button migrates. Revisit "on for new accounts" after a release of use |
+| D1 | Default | **Changed 2026-12-15 (owner, F-VAULT-21): on for every NEW account**, off for an existing profile. A vault created at the first sign-in makes the profile sealed from that sign-in (nothing to migrate; the choice is recorded in `<data>/web-profile/<user>.choice`). The person can switch it off in Settings -> Browser (data migrates back to plain after a yes, and the default never returns for that account). An existing profile keeps its choice and is offered protection once in the Settings row (one tap, the existing card). Every place that makes the person decide says one line: a forgotten password loses the browser's cookies and sessions (Reset browser data, no escrow, D4). Was: off for every profile, revisit after a release of use |
 | D2 | Where the decrypted copy lives | RAM disk `/run/iyakki/profile-live` on the production image; in the data folder only for development paths (not a protection there). Needs `/run` to be a tmpfs: from the base image (verify on the Mac, UNVERIFIED) |
 | D3 | Key location | A vault secret `browser-profile` in the person's own vault; no new key slot |
 | D4 | Forgotten password | Data is lost; **Reset browser data** offered; never an escrow or admin backdoor |

@@ -997,6 +997,13 @@ mod lemonade_tests;
 pub mod storykit;
 #[cfg(test)]
 mod story_tests;
+/// The real core on a test-kit fixture (tests of this crate).
+#[cfg(test)]
+pub(crate) mod testfix;
+#[cfg(test)]
+mod appevents_realcore_tests;
+#[cfg(test)]
+mod background_state_realcore_tests;
 pub mod sharedvault_builtin;
 pub mod sharedvault_cli;
 pub mod fleetkit;

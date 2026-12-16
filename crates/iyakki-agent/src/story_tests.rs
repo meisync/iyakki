@@ -792,6 +792,7 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
 
     #[test]
     fn an_alignment_that_arrives_while_the_piece_plays_moves_the_word_to_the_measured_times() {
+        let _turn = offset_turn();
         let (r, time) = held_reader();
         let (sk, _log) = sink(3_600_000);
         let gate = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -874,36 +875,44 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
 
     #[test]
     fn the_silence_around_the_speech_is_measured_and_the_words_are_timed_over_the_speech_only() {
-        let (env, secs) = envelope(&PaddedSynth.synth("x").unwrap());
-        let (lead, trail) = speech_edges(&env, secs);
-        assert!((260.0..=300.0).contains(&lead), "{lead}");
-        assert!((380.0..=420.0).contains(&trail), "{trail}");
-        // nothing but silence, or nothing at all: no edges
-        assert_eq!(speech_edges(&[0.0; 50], 1.0), (0.0, 0.0));
-        assert_eq!(speech_edges(&[], 0.0), (0.0, 0.0));
-        // the reader follows the heard position: the last word is lit when the speech has reached it, not when the padding does
-        let (r, time) = held_reader();
-        let text = "The fox woke early and ran";
-        let sk = Arc::new(HeardSink { time: time.clone(), lag: 0, audio_ms: 2200 });
-        r.start(words_chunks(), 0, false, "v", Arc::new(PaddedSynth), sk);
-        wait_for("playing", || r.status() == Status::Playing);
-        let tl = WordTimeline::fitted_in(text, 2200.0, lead, trail);
-        let plain = WordTimeline::fitted(text, 2200.0);
-        let last_start = tl.start_ms(5).unwrap();
-        assert!(last_start < plain.start_ms(5).unwrap() - 50.0, "the last word starts earlier once the padding is out of the fit: {last_start} vs {}", plain.start_ms(5).unwrap());
-        let began = time.load(Ordering::SeqCst);
-        // run to just after the last word starts in the measured timing: it is lit, the plain fit would still say the one before
-        advance_until("the last word", &time, 20, || r.snapshot().word == Some((4 + 23, 4 + 26)));
-        let at = time.load(Ordering::SeqCst) - began;
-        assert!((last_start - 40.0..=last_start + 80.0).contains(&(at as f32)), "lit at {at} ms, the timing says {last_start}");
-        assert!(plain.word_at(at as f32).unwrap() < 5, "the plain fit is still on an earlier word at that time");
-        r.stop();
+        // on the test kit (F-TESTKIT-10): a budget with a report instead of a hang, and IYAKKI_STRESS=N runs it N times
+        iyakki_testkit::run("story-silence", |_cx| {
+            let _turn = offset_turn();
+            let (env, secs) = envelope(&PaddedSynth.synth("x").unwrap());
+            let (lead, trail) = speech_edges(&env, secs);
+            assert!((260.0..=300.0).contains(&lead), "{lead}");
+            assert!((380.0..=420.0).contains(&trail), "{trail}");
+            // nothing but silence, or nothing at all: no edges
+            assert_eq!(speech_edges(&[0.0; 50], 1.0), (0.0, 0.0));
+            assert_eq!(speech_edges(&[], 0.0), (0.0, 0.0));
+            // the reader follows the heard position: the last word is lit when the speech has reached it, not when the padding does
+            let (r, time) = held_reader();
+            let text = "The fox woke early and ran";
+            let sk = Arc::new(HeardSink { time: time.clone(), lag: 0, audio_ms: 2200 });
+            r.start(words_chunks(), 0, false, "v", Arc::new(PaddedSynth), sk);
+            wait_for("playing", || r.status() == Status::Playing);
+            let tl = WordTimeline::fitted_in(text, 2200.0, lead, trail);
+            let plain = WordTimeline::fitted(text, 2200.0);
+            let last_start = tl.start_ms(5).unwrap();
+            assert!(last_start < plain.start_ms(5).unwrap() - 50.0, "the last word starts earlier once the padding is out of the fit: {last_start} vs {}", plain.start_ms(5).unwrap());
+            let began = time.load(Ordering::SeqCst);
+            // run to just after the last word starts in the measured timing: it is lit, the plain fit would still say the one before
+            advance_until("the last word", &time, 20, || r.snapshot().word == Some((4 + 23, 4 + 26)));
+            let at = time.load(Ordering::SeqCst) - began;
+            assert!((last_start - 40.0..=last_start + 80.0).contains(&(at as f32)), "lit at {at} ms, the timing says {last_start}");
+            assert!(plain.word_at(at as f32).unwrap() < 5, "the plain fit is still on an earlier word at that time");
+            r.stop();
+        });
     }
 
     /// 200 ms lead, "Alpha beta" (700 ms), a 300 ms pause, "gamma delta epsilon" (1200 ms), a 400 ms pause, "zeta eta" (500 ms),
     /// 400 ms trail: a voice that is fast before the first comma, which the character model cannot know.
-    /// Tests that depend on (or change) the process-wide highlight offset take turns.
-    static OFFSET_TURN: Mutex<()> = Mutex::new(());
+    /// Tests that depend on (or change) the process-wide highlight offset take turns: every test that plays through a [`HeardSink`] reads it
+    /// (the reader subtracts it from the heard position). Gate 2026-12-15: the silence test did not take its turn, another test had set
+    /// +250 ms, and the last word was lit 260 ms late. The kit's process lock: bounded, names its holder, no other test program waits.
+    fn offset_turn() -> iyakki_testkit::ProcessLock {
+        iyakki_testkit::process_lock("story-highlight-offset")
+    }
 
     struct CommaSynth;
     impl Synth for CommaSynth {
@@ -949,7 +958,7 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
     /// log says which timeline ran.
     #[test]
     fn a_float_wav_from_the_engine_is_measured_and_pinned_and_the_log_says_which_timeline_ran() {
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = offset_turn();
         let text = "Alpha beta, gamma delta epsilon, zeta eta.";
         let audio_ms = 200 + 700 + 300 + 1200 + 400 + 500 + 400;
         let (r, time) = held_reader();
@@ -983,7 +992,7 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
     /// light up when the voice resumes after its pause, not when a character-proportional model says so.
     #[test]
     fn a_pause_of_the_sound_is_pinned_to_the_comma_so_the_words_after_it_light_on_time_in_story_and_chat() {
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = offset_turn();
         let text = "Alpha beta, gamma delta epsilon, zeta eta.";
         let audio_ms = 200 + 700 + 300 + 1200 + 400 + 500 + 400;
         let plain = WordTimeline::fitted_in(text, audio_ms as f32, 200.0, 400.0);
@@ -1009,8 +1018,8 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
     #[test]
     fn the_highlight_offset_moves_the_lit_word_later_or_earlier_by_that_many_ms() {
         use crate::audiosink::{highlight_offset_ms, set_highlight_offset_ms};
+        let _turn = offset_turn();
         assert_eq!(highlight_offset_ms(), 0, "0 by default");
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut when = Vec::new();
         for offset in [0i32, 250, -250] {
             set_highlight_offset_ms(offset);
@@ -1059,7 +1068,7 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
     fn every_read_sentence_logs_its_sound_heard_position_clock_gap_and_offset_for_dev_dmesg() {
         use crate::audiosink::set_highlight_offset_ms;
         assert!(test_log::install(), "no other logger is installed in this test binary");
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = offset_turn();
         for offset in [0i32, 250, -250] {
             set_highlight_offset_ms(offset);
             let (r, time) = held_reader();

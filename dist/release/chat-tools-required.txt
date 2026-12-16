@@ -15,3 +15,7 @@ skills_list
 list_clis
 run_command
 tools_list
+flow_run
+ws_clone_update
+remote_mode_set
+store_pin

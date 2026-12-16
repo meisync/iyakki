@@ -33,7 +33,7 @@ def open_tile(t, group, tile, app):
     t.dev.go_home()
     t.dev.click("group " + group)
     time.sleep(1.0)
-    if not t.dev.state().button(tile):
+    if not devui.wait_button(t.dev, tile):
         raise Skip("no %s tile in this build" % tile)
     t.dev.click(tile)
     st = t.dev.wait_for(app=app, timeout=20)
@@ -851,7 +851,7 @@ def hitclip(t):
         t.dev.go_home()
         t.dev.click("group " + group)
         time.sleep(1.0)
-        if not t.dev.state().button(tile):
+        if not devui.wait_button(t.dev, tile):
             t.skipped_check("%s: tile not in this build" % tile, "no tile")
             continue
         t.dev.click(tile)

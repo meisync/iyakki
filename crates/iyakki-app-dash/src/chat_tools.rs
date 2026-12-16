@@ -53,7 +53,7 @@ fn edit_specs() -> Vec<ToolSpec> {
         ToolSpec::new("dash_source_kinds", "List the kinds of data source that can be added and the fields each one takes (a sign-in field takes a vault reference, never the secret)", none, false),
         ToolSpec::new("dash_source_save", "Add a data source (no id) or change one (id): kind, name, values {field: text} and secrets {field: vault reference such as uvault:name}; never put the secret itself", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"values\":{\"type\":\"object\"},\"secrets\":{\"type\":\"object\"}},\"required\":[\"kind\",\"name\"]}", true),
         // F-SDK-7497 (2026-12-02): takes a data source away, so it asks. To remove: delete this line, the arm below and its test.
-        ToolSpec::new("dash_remove_source", "Remove a data source whose service is not installed on this computer (only when the plan for it says so; panels that use it show an error afterwards)", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
+        ToolSpec::new("dash_remove_source", "Remove a data source, for example one whose service is not installed or one that cannot be tested (panels that use it show an error afterwards)", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
         ToolSpec::new("dash_shares", "Say who a dashboard of the person's own is shared with", board, false),
         ToolSpec::new("dash_share_set", "Share a dashboard with these accounts and no others: names separated by commas, a + after a name lets it run the panels again (an empty list stops sharing)", "{\"type\":\"object\",\"properties\":{\"board\":{\"type\":\"string\"},\"accounts\":{\"type\":\"string\"}},\"required\":[\"board\",\"accounts\"]}", true),
         ToolSpec::new("dash_zoom", "Show a window of time of the open dashboard, in milliseconds since the epoch (the panels load again)", "{\"type\":\"object\",\"properties\":{\"from_ms\":{\"type\":\"integer\"},\"to_ms\":{\"type\":\"integer\"}},\"required\":[\"from_ms\",\"to_ms\"]}", true),
@@ -377,10 +377,7 @@ impl DashApp {
             }
             "dash_remove_source" => {
                 let id = need("id", "the data source's id")?;
-                match self.port.repair_plan(&id).map_err(sentence)? {
-                    SourceRepair::NotInstalled { .. } => {}
-                    _ => return Err(format!("{id} is not a source whose service is missing; nothing was removed.")),
-                }
+                // KI-22002: any source can be removed (the tool asks first, the engine allows administrators only and audits it)
                 self.port.remove_source(&id).map_err(sentence)?;
                 self.reload_sources();
                 Ok(format!("{id} was removed from the data sources."))

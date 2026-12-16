@@ -18,7 +18,17 @@ fn admin(tag: &str) -> AppCx {
     let mut cx = cx_with_admin_store(tag);
     let d = temp_dir(&format!("{tag}-svc"));
     cx.services = services_in(&d, Arc::new(Offline));
+    // these tests are about the switch itself: this account chose plain files before it ever signed in (the default for new accounts is tested below)
+    iyakki_shared::profilestore::set_choice(cx.data_dir(), "root", iyakki_shared::profilestore::Choice::Plain);
     cx.services.on_login("root", "rootpass12", true);
+    cx
+}
+
+/// An account that nobody signed in to yet, so its first sign-in creates the vault: the case of the default (F-VAULT-21).
+fn fresh(tag: &str) -> AppCx {
+    let mut cx = cx_with_admin_store(tag);
+    let d = temp_dir(&format!("{tag}-svc"));
+    cx.services = services_in(&d, Arc::new(Offline));
     cx
 }
 
@@ -267,4 +277,121 @@ fn the_certificate_page_opens_a_form_checks_the_account_rules_and_shows_the_answ
     assert!(!a.has_modal());
     let g = draw(&mut a, &cx, 1280, 720);
     assert!(g.text_log.iter().any(|(_, _, t)| t.contains("certificate")), "the row is on the page");
+}
+
+// ---------------------------------------------------------------- F-VAULT-21: on by default for new accounts (tests written first)
+use iyakki_shared::profilestore::{Choice, BROWSER_DATA_WARNING};
+
+#[test]
+fn the_warning_is_one_plain_line_that_names_the_loss() {
+    let w = BROWSER_DATA_WARNING;
+    assert!(!w.contains('\n') && w.len() < 220, "{w}");
+    assert!(w.contains("forget your password") && w.contains("cookies") && w.contains("sessions"), "{w}");
+}
+
+#[test]
+fn a_new_account_starts_sealed_from_the_first_sign_in_with_the_key_in_its_vault() {
+    let cx = fresh("bdef1");
+    let r = cx.services.on_login("root", "rootpass12", true);
+    assert_eq!(r.browser_data, SignIn::Opened { from_backup: false });
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Open);
+    assert!(cx.vault().user_get("root", profilestore::VAULT_SECRET).is_ok(), "the key is in the vault");
+    assert_eq!(iyakki_shared::profilestore::choice(cx.data_dir(), "root"), Some(Choice::Protected));
+    // nothing plain was ever on the drive; sign-out seals and nothing is left open
+    assert!(!cx.data_dir().join("web-profile/root.pre-protect").exists());
+    assert_eq!(profilestore::on_sign_out(cx.data_dir(), "root"), Ok(true));
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Sealed);
+    // the next sign-in opens the sealed file as for any protected account
+    let r = cx.services.on_login("root", "rootpass12", true);
+    assert!(matches!(r.browser_data, SignIn::Opened { .. }), "{:?}", r.browser_data);
+}
+
+#[test]
+fn an_existing_plain_profile_is_not_changed_by_the_new_default_and_is_offered_protection() {
+    let cx = fresh("bdef2");
+    let plain = plain_profile(&cx);
+    let r = cx.services.on_login("root", "rootpass12", true);
+    assert_eq!(r.browser_data, SignIn::Off);
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Off);
+    assert_eq!(std::fs::read_to_string(plain.join("data/cookies.sqlite")).unwrap(), "FAKE-COOKIE-JAR");
+    assert!(!std::fs::symlink_metadata(&plain).unwrap().file_type().is_symlink());
+    assert!(iyakki_shared::profilestore::offer_pending(cx.data_dir(), "root", Status::Off), "the offer is made");
+    // an account with a vault from before the default, no profile and no recorded choice, is left alone too
+    cx.services.on_login("root", "rootpass12", true);
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Off);
+    // the offer is the existing switch: one card, one yes
+    let mut a = SettingsApp::new(&cx);
+    a.go_to(Tab::Browser);
+    press(&mut a, &cx, 'P');
+    press(&mut a, &cx, 'y');
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Open);
+    assert!(!iyakki_shared::profilestore::offer_pending(cx.data_dir(), "root", Status::Open));
+    assert_eq!(iyakki_shared::profilestore::choice(cx.data_dir(), "root"), Some(Choice::Protected));
+}
+
+#[test]
+fn switching_off_asks_first_then_migrates_the_data_back_plain_and_the_default_does_not_return() {
+    let cx = fresh("bdef3");
+    cx.services.on_login("root", "rootpass12", true);
+    // data written while the profile is open (the engine's path leads to the RAM copy)
+    let p = iyakki_agent::webengine::profile_dir(cx.data_dir(), "root");
+    std::fs::create_dir_all(p.join("data")).unwrap();
+    std::fs::write(p.join("data/cookies.sqlite"), "SESSION-COOKIE").unwrap();
+    let mut a = SettingsApp::new(&cx);
+    a.go_to(Tab::Browser);
+    press(&mut a, &cx, 'P');
+    let Some(Modal::Confirm(k, text)) = &a.modal else { panic!("a confirmation") };
+    assert_eq!(*k, ConfirmKind::BrowserUnprotect);
+    assert!(text.contains("plain files"), "{text}");
+    press(&mut a, &cx, 'n');
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Open, "no answer yes, no change");
+    press(&mut a, &cx, 'P');
+    press(&mut a, &cx, 'y');
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Off);
+    assert_eq!(std::fs::read_to_string(p.join("data/cookies.sqlite")).unwrap(), "SESSION-COOKIE");
+    assert!(!std::fs::symlink_metadata(&p).unwrap().file_type().is_symlink());
+    assert_eq!(iyakki_shared::profilestore::choice(cx.data_dir(), "root"), Some(Choice::Plain));
+    assert!(!iyakki_shared::profilestore::offer_pending(cx.data_dir(), "root", Status::Off), "the person said no: no offer");
+    // signing in again does not protect it again
+    cx.services.on_login("root", "rootpass12", true);
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Off);
+}
+
+#[test]
+fn reset_browser_data_still_works_on_a_default_protected_profile() {
+    let cx = fresh("bdef4");
+    cx.services.on_login("root", "rootpass12", true);
+    let mut a = SettingsApp::new(&cx);
+    a.go_to(Tab::Browser);
+    press(&mut a, &cx, 'X');
+    press(&mut a, &cx, 'y');
+    assert_eq!(profilestore::status_of(cx.services.real(), "root"), Status::Off);
+    assert!(cx.vault().user_get("root", profilestore::VAULT_SECRET).is_err(), "the key is gone");
+}
+
+#[test]
+fn the_settings_row_carries_the_warning_and_the_offer_and_the_first_browser_use_says_it_once() {
+    use iyakki_shared::profilestore::{first_use_notice, row_help};
+    assert!(row_help(Status::Open, false).contains(BROWSER_DATA_WARNING));
+    assert!(!row_help(Status::Open, false).contains("Switch it on"));
+    assert!(row_help(Status::Off, true).contains(BROWSER_DATA_WARNING) && row_help(Status::Off, true).contains("Switch it on"), "{}", row_help(Status::Off, true));
+    assert!(!row_help(Status::Off, false).contains("Switch it on"));
+    let cx = fresh("bdef5");
+    assert_eq!(first_use_notice(cx.data_dir(), "root"), None, "nothing protected yet");
+    cx.services.on_login("root", "rootpass12", true);
+    assert_eq!(first_use_notice(cx.data_dir(), "root"), Some(BROWSER_DATA_WARNING));
+    assert_eq!(first_use_notice(cx.data_dir(), "root"), None, "said once");
+    // the Browser shows it on its status line the first time it opens
+    let cx2 = fresh("bdef6");
+    cx2.services.on_login("root", "rootpass12", true);
+    let b = crate::apps::browser::BrowserApp::new(&cx2);
+    assert_eq!(b.status_text(), Some(BROWSER_DATA_WARNING));
+}
+
+#[test]
+fn the_new_account_form_says_the_line() {
+    let cx = cx_with_admin_store("bdef7");
+    let mut app = crate::apps::users::UsersApp::new();
+    app.handle(&Event::Key(Key::Char('n')), &cx);
+    assert!(app.form_note().contains(BROWSER_DATA_WARNING), "{}", app.form_note());
 }

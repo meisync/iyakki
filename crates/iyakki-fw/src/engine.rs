@@ -18,9 +18,15 @@ use crate::validate::{check_rule, normalize_host};
 /// How long a changed ruleset waits for "Keep" before it is taken back.
 pub const CONFIRM_SECS: i64 = 60;
 pub const MAX_ADDRS_PER_NAME: usize = 16;
+/// A wall clock step forward (beyond the monotonic clock) of at least this many seconds moves the end times of the rules written since boot.
+pub const STEP_MIN_SECS: i64 = 120;
 
 pub trait Clock: Send {
     fn now(&self) -> i64;
+    /// Seconds on a clock that only runs forward and is not set by the time server (None: this clock has none, so no step is ever detected).
+    fn mono(&self) -> Option<i64> {
+        None
+    }
 }
 
 pub trait Resolver: Send {
@@ -153,6 +159,10 @@ pub struct Engine {
     out_failed: bool,
     /// Set in the UI program: the engine then only MIRRORS the core's own (see [`crate::remote`]); every change goes to the core and the answer is the new state.
     remote: Option<Arc<dyn crate::remote::FirewallApi>>,
+    /// The wall and monotonic readings at the last look (`i64::MIN`: none yet), for [`Engine::sync_clock`].
+    seen: (i64, i64),
+    /// Rule id -> end time, for the rules whose end time this process wrote.
+    written: BTreeMap<u32, i64>,
 }
 
 impl Engine {
@@ -183,7 +193,12 @@ impl Engine {
             booted: false,
             out_failed: false,
             remote: None,
+            seen: (0, i64::MIN),
+            written: BTreeMap::new(),
         };
+        if let Some(m) = e.clock.mono() {
+            e.seen = (e.clock.now(), m);
+        }
         match e.store.load() {
             Ok(Some(s)) => {
                 e.cfg = s.config.clone();
@@ -291,6 +306,66 @@ impl Engine {
     /// Facts about the machine (kernel command line, IPv6, cloud mode, web port). Changing them re-applies.
     pub fn set_ctx(&mut self, ctx: Ctx) {
         self.ctx = ctx;
+    }
+
+    /// KI-19605: a machine whose clock is wrong at boot (the clock floor, a dead battery) writes rule end times in the OLD time frame; when the time
+    /// server sets the clock a day or two forward, those rules would be over at once and the developer port closes although the page lists the rule.
+    /// A forward step of the wall clock that the monotonic clock did not make is therefore added to the end time of every rule WRITTEN BY THIS PROCESS
+    /// (rules saved by an earlier boot were written in the right time frame and stay as they are). The rule then lasts as long as it was meant to.
+    /// Backward steps and steps under [`STEP_MIN_SECS`] (ordinary drift and small corrections) change nothing. Nothing here makes a rule last longer than
+    /// the real time it was given, so the firewall default is not weakened.
+    pub fn sync_clock(&mut self) {
+        if self.remote.is_some() {
+            return;
+        }
+        let (wall, Some(mono)) = (self.clock.now(), self.clock.mono()) else { return };
+        let (lw, lm) = self.seen;
+        self.seen = (wall, mono);
+        if lm == i64::MIN {
+            return;
+        }
+        let step = (wall - lw) - (mono - lm);
+        if step < STEP_MIN_SECS {
+            return;
+        }
+        let mut moved = 0;
+        let ids: Vec<(u32, i64)> = self.written.iter().map(|(a, b)| (*a, *b)).collect();
+        for (id, exp) in ids {
+            let mut shift = |c: &mut Config| {
+                for r in c.rules.iter_mut().filter(|r| r.id == id && r.expires == exp) {
+                    r.expires = exp + step;
+                }
+            };
+            shift(&mut self.cfg);
+            shift(&mut self.committed);
+            if let Some(p) = self.pending.as_mut() {
+                shift(&mut p.previous);
+            }
+            self.written.insert(id, exp + step);
+            moved += 1;
+        }
+        self.note("firewall.clock_step", &format!("the clock moved {step} s forward at once; the end time of {moved} rules written before it moved with it"));
+        if moved > 0 && self.cfg.enabled && !self.boot_off {
+            self.apply_and_report("firewall.clock_step");
+            if self.pending.is_none() {
+                self.persist();
+            }
+        }
+    }
+
+    /// Remember the end times this process wrote (see [`Engine::sync_clock`]): a rule that is new or whose end time changed against `before`.
+    fn note_written(&mut self, before: &Config) {
+        let ids: Vec<u32> = self.cfg.rules.iter().map(|r| r.id).collect();
+        self.written.retain(|id, _| ids.contains(id));
+        for r in self.cfg.rules.iter().filter(|r| r.expires != 0) {
+            if self.written.get(&r.id) == Some(&r.expires) {
+                continue;
+            }
+            let unchanged = before.rules.iter().any(|o| o.id == r.id && o.expires == r.expires && o.value == r.value) && !self.written.contains_key(&r.id);
+            if !unchanged {
+                self.written.insert(r.id, r.expires);
+            }
+        }
     }
 
     /// The engine's clock (unix seconds).
@@ -449,6 +524,7 @@ impl Engine {
         if let Some(r) = self.remote.clone() {
             return self.mirrored(r.propose(who, new));
         }
+        self.sync_clock();
         let baseline = self.pending.as_ref().map_or_else(|| self.committed.clone(), |p| p.previous.clone());
         let was = std::mem::replace(&mut self.cfg, new);
         // names in the new rules that have no address yet are looked up now
@@ -468,6 +544,7 @@ impl Engine {
             return Err(e);
         }
         let _ = was_installed;
+        self.note_written(&was);
         self.last_error = None;
         if !self.cfg.enabled || self.cfg == baseline {
             self.pending = None;
@@ -557,6 +634,7 @@ impl Engine {
         if self.remote.is_some() {
             return; // the core's own engine keeps the timers
         }
+        self.sync_clock();
         let now = self.clock.now();
         if let Some(p) = &self.pending {
             if now >= p.deadline {

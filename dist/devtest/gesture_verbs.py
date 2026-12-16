@@ -10,7 +10,10 @@ is refused on a switch). `builtin_scenarios` registers `VERBS` in its extra-verb
   press X Y [force] | move X Y | release X Y   a drag made by hand; a `press` registers a release at the same place for the end of the scenario
   chord NAME                                   a key with modifiers: ctrl+shift+l, alt+2, ctrl+2, ctrl+tab, ctrl+alt+left, fn+volumeup
   set-size WxH [seconds=N]                     draw on a test surface (640x480, 800x480, 360x740...); the real screen comes back at the end
-  set-scale FACTOR                             the text size (`display.size`, 1 to 2); the value read before is put back at the end
+  rightclick X Y                               a right click (the context menu); toggles nothing
+  drag ... steps=N                             the mouse button in N moves (2 to 200); KI-22201, KI-22004
+  media NAME                                   a media key: play-pause, next, previous, stop, volumeup, volumedown, volumemute
+  set-scale FACTOR                             the text size (a word or 0.85, 1, 1.25, 1.5, 2) applied at once; the size read before is put back at the end
   expect-text-exact TEXT                       some text of the screen IS this, whole (a line, a control's name or value); no OCR
   expect-focus-value [role=ROLE] [name="NAME"] VALUE    the focused control holds exactly VALUE
   expect-widget ROLE NAME [= VALUE]            a control of this role and name is on the screen (and holds VALUE)
@@ -68,7 +71,35 @@ def v_pinch(t, arg):
 def v_drag(t, arg):
     words, opts, flags = _split(arg, ("finger", "force"))
     x1, y1, x2, y2 = _ints(words, 4, "drag")
-    t.dev.drag(x1, y1, x2, y2, hold=_ms(opts, "hold", 0), ms=_ms(opts, "ms", 400), finger="finger" in flags, force="force" in flags)
+    t.dev.drag(x1, y1, x2, y2, hold=_ms(opts, "hold", 0), ms=_ms(opts, "ms", 400), finger="finger" in flags, force="force" in flags, steps=_steps(opts))
+
+
+def _steps(opts):
+    if "steps" not in opts:
+        return None
+    try:
+        n = int(opts["steps"])
+    except ValueError:
+        n = 0
+    if not 2 <= n <= 200:
+        raise devui.CheckFailed("steps= takes 2 to 200")
+    return n
+
+
+def v_rightclick(t, arg):
+    x, y = _ints(arg.split(), 2, "rightclick")
+    t.dev.rightclick(x, y)
+
+
+MEDIA_KEYS = {"play-pause": "MediaPlayPause", "playpause": "MediaPlayPause", "next": "MediaNext", "previous": "MediaPrevious", "prev": "MediaPrevious",
+              "stop": "MediaStop", "volumeup": "VolumeUp", "volumedown": "VolumeDown", "volumemute": "VolumeMute"}
+
+
+def v_media(t, arg):
+    name = MEDIA_KEYS.get(arg.strip().lower())
+    if name is None:
+        raise devui.CheckFailed("media takes one of %s, not %r" % (", ".join(sorted(MEDIA_KEYS)), arg))
+    t.dev.key(name)
 
 
 def v_drag_from(t, arg):
@@ -137,17 +168,20 @@ def v_set_size(t, arg):
 
 
 def v_set_scale(t, arg):
+    word = arg.strip()
     try:
-        factor = float(arg)
+        factor = float(word)
     except ValueError:
-        raise devui.CheckFailed("set-scale takes a factor from 1 to 2, not %r" % arg)
-    if not 1.0 <= factor <= 2.0:
-        raise devui.CheckFailed("set-scale takes a factor from 1 to 2, not %r" % arg)
+        factor = None
+    sizes = {"small": 0.85, "normal": 1.0, "large": 1.25, "larger": 1.5, "huge": 2.0}
+    if factor is None and word.lower() not in sizes or factor is not None and not any(abs(factor - f) < 0.001 for f in sizes.values()):
+        raise devui.CheckFailed("set-scale takes Small, Normal, Large, Larger, Huge or 0.85, 1, 1.25, 1.5, 2, not %r" % arg)
     if not t.__dict__.get("_scale_restore"):
-        before = t.dev.config_get("display.size")
-        t.on_restore(lambda: t.dev.config_set("display.size", before), "display.size back to %s" % before)
+        before = t.dev.config_get("display.size").strip().strip('"')
+        # registered BEFORE the change: the size comes back even when a later step fails
+        t.on_restore(lambda: t.dev.set_text_size(before), "the text size back to %s" % before)
         t.__dict__["_scale_restore"] = True
-    t.dev.config_set("display.size", ("%g" % factor))
+    t.dev.set_text_size(word)
 
 
 def v_expect_text_exact(t, arg):
@@ -181,5 +215,5 @@ def v_for_row(t, arg):
 
 
 VERBS = {"wheel": v_wheel, "pinch": v_pinch, "drag": v_drag, "drag-from": v_drag_from, "hold": v_hold, "press": _pointer("press"), "move": _pointer("move"),
-         "release": _pointer("release"), "chord": v_chord, "set-size": v_set_size, "set-scale": v_set_scale, "expect-text-exact": v_expect_text_exact,
+         "release": _pointer("release"), "chord": v_chord, "set-size": v_set_size, "set-scale": v_set_scale, "rightclick": v_rightclick, "media": v_media, "expect-text-exact": v_expect_text_exact,
          "expect-focus-value": v_expect_focus_value, "expect-widget": v_expect_widget, "for-row": v_for_row}

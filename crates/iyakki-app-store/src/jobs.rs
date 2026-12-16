@@ -192,6 +192,11 @@ impl StoreApp {
         y = para(c, th, m, 0.0, y, view_w, TypeRole::Body, TEXT_WARN, TextStyle::Regular, &p.trust);
         y = heading(c, th, m, y + gap, view_w, "The key's fingerprint");
         y = para(c, th, m, 0.0, y, view_w, TypeRole::Body, TEXT_MAIN, TextStyle::Mono, &p.fingerprint);
+        if !p.tls.is_empty() {
+            y = heading(c, th, m, y + gap, view_w, "The server's certificate");
+            y = para(c, th, m, 0.0, y, view_w, TypeRole::Body, TEXT_WARN, TextStyle::Regular, &p.tls);
+            y = para(c, th, m, 0.0, y, view_w, TypeRole::Small, TEXT_MUTED, TextStyle::Regular, "Compare this too. Saying yes pins the key and this certificate: a store showing another certificate later is refused until you pin it again.");
+        }
         y = para(c, th, m, 0.0, y + gap, view_w, TypeRole::Small, TEXT_MUTED, TextStyle::Regular, "Once added, the store's key is pinned: a store whose key changes later is refused. Its items are still reviewed before any install.");
         y + gap
     }

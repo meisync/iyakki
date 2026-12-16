@@ -7,13 +7,13 @@
 //!
 //! | approval | kind | what it opens |
 //! |---|---|---|
-//! | run commands | `shell` | a shell grant (never as root: a request to run as root still gets its card) |
+//! | run commands | `shell` | a shell grant; a request to run as root is answered too and audited as root (KI-21301) |
 //! | patch / push-apps | `patch` | the files `iyakki dev patch`, `patch apply` and `push-apps` may change (apps program, tile apps, layers) |
 //! | restart / switch off | `power` | `/v1/dev/power/*` |
 //!
 //! The update, forward, files, config and log routes have no approval card of their own: the scope list decides them, and the mode never
 //! adds a scope. Not covered, because they are not approvals: the `input:password` scope, the vault and keys, anything the scopes list does
-//! not grant to the computer, and a request to run as root.
+//! not grant to the computer. A request to run as root is answered as well and audited as root (KI-21301, owner rule 2026-12-15).
 //!
 //! Two levels share the one store: [`TrustLevel::Everything`] (the switch above) and [`TrustLevel::Patches`] ("Patches without asking":
 //! only the `patch` approval, nothing else). Off by default.

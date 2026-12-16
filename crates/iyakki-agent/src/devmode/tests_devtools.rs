@@ -210,3 +210,130 @@ fn the_client_builds_the_requests_from_the_words_typed() {
     assert!(shot_query(&args(&["screenshot"])).unwrap().is_empty());
     assert!(shot_query(&args(&["screenshot", "--scale", "9"])).is_err() && shot_query(&args(&["screenshot", "--region", "1,2,3"])).is_err() && shot_query(&args(&["screenshot", "--region", "1,2,0,4"])).is_err());
 }
+
+/// KI-22201, KI-22004, KI-19102, F-SDK-6200 (lane devverbs): a right click, a mouse drag with a set number of steps, the text size and the
+/// media keys by their short names are verbs of the same input route, with the same scope, switch guard, card and password rules.
+#[test]
+fn a_right_click_a_stepped_drag_a_text_size_and_media_key_names_are_verbs_of_the_input_route() {
+    let r = rig("devverbs-queue");
+    let (a, k) = (admin(), key("laptop", "root", &[Scope::Input]));
+    let send = |b: Value| call(&r, &k, &a, "POST", "/v1/dev/input", &[], b.to_string().as_bytes()).unwrap();
+    for b in [
+        json!({"kind":"rightclick","x":300,"y":200}),
+        json!({"kind":"drag","x1":330,"y1":152,"x2":800,"y2":200,"steps":12,"ms":600}),
+        json!({"kind":"textsize","size":"Large"}),
+        json!({"kind":"textsize","size":"1.5"}),
+        json!({"kind":"textsize","size":"huge"}),
+        json!({"kind":"key","name":"MediaPlayPause"}),
+        json!({"kind":"key","name":"VolumeUp"}),
+        json!({"kind":"key","name":"mediaprevious"}),
+    ] {
+        let o = send(b.clone());
+        assert_eq!(o.status, 200, "{b}: {}", body(&o));
+    }
+    assert_eq!(
+        input::take(&r.dir),
+        vec![
+            InputEv::RightClick(300, 200),
+            InputEv::Stepped(330, 152, 800, 200, 12, 600),
+            InputEv::TextSize(2),
+            InputEv::TextSize(3),
+            InputEv::TextSize(4),
+            InputEv::Key("MediaPlayPause".into()),
+            InputEv::Key("VolumeUp".into()),
+            InputEv::Key("mediaprevious".into()),
+        ]
+    );
+    for bad in [
+        json!({"kind":"rightclick","x":300}),
+        json!({"kind":"rightclick","x":300,"y":99999}),
+        json!({"kind":"drag","x1":1,"y1":1,"x2":9,"y2":9,"steps":1}),
+        json!({"kind":"drag","x1":1,"y1":1,"x2":9,"y2":9,"steps":201}),
+        json!({"kind":"textsize","size":"Gigantic"}),
+        json!({"kind":"textsize","size":"3"}),
+        json!({"kind":"textsize"}),
+        json!({"kind":"key","name":"MediaEject"}),
+    ] {
+        let o = send(bad.clone());
+        assert_eq!(o.status, 422, "{bad}: {}", body(&o));
+    }
+    assert!(input::take(&r.dir).is_empty(), "nothing invalid was queued");
+}
+
+#[test]
+fn the_new_dev_verbs_need_the_input_scope_have_their_own_audit_names_and_obey_the_card_and_the_switch_guard() {
+    let r = rig("devverbs-audit");
+    let a = admin();
+    for (b, why) in [(json!({"kind":"rightclick","x":1,"y":1}), "rightclick"), (json!({"kind":"textsize","size":"Large"}), "textsize")] {
+        let o = call(&r, &key("laptop", "root", &[Scope::Debug]), &a, "POST", "/v1/dev/input", &[], b.to_string().as_bytes()).unwrap();
+        assert_eq!(o.status, 403, "{why}");
+        assert!(body(&o).contains("input"), "{}", body(&o));
+    }
+    assert!(input::take(&r.dir).is_empty());
+    let k = key("laptop", "root", &[Scope::Input]);
+    let lines: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
+    let audit = |action: &str, detail: &str| lines.borrow_mut().push((action.to_string(), detail.to_string()));
+    let send = |b: Value| call_audited(&r, &k, &a, &audit, "POST", "/v1/dev/input", &[], b.to_string().as_bytes()).unwrap();
+    assert_eq!(send(json!({"kind":"rightclick","x":3,"y":4})).status, 200);
+    assert_eq!(send(json!({"kind":"drag","x1":1,"y1":2,"x2":30,"y2":40,"steps":8})).status, 200);
+    assert_eq!(send(json!({"kind":"textsize","size":"Larger"})).status, 200);
+    let got: Vec<(String, String)> = lines.borrow().clone();
+    let names: Vec<&str> = got.iter().map(|(a, _)| a.as_str()).collect();
+    assert_eq!(names, vec!["devmode.input.rightclick", "devmode.input.drag", "devmode.input.textsize"]);
+    assert_eq!(got[0].1, "right click 3,4");
+    assert!(got[1].1.contains("8 steps"), "{:?}", got[1]);
+    assert_eq!(got[2].1, "text size Larger");
+    input::take(&r.dir);
+    input::set_approval_card(&r.dir, true);
+    for b in [json!({"kind":"rightclick","x":3,"y":4}), json!({"kind":"textsize","size":"Large"})] {
+        assert_eq!(send(b).status, 403);
+    }
+    input::set_approval_card(&r.dir, false);
+    input::set_secret_focus(&r.dir, true);
+    assert_eq!(send(json!({"kind":"rightclick","x":3,"y":4})).status, 403);
+    input::set_secret_focus(&r.dir, false);
+    assert!(input::take(&r.dir).is_empty());
+    // a stepped drag is a press that travels: it is refused when it starts on a switch, unless forced
+    let raw = Raw {
+        hits: vec![("Suggestions".to_string(), Rect { x: 0.0, y: 100.0, w: 600.0, h: 40.0 })],
+        widgets: vec![RawWidget { rect: Rect { x: 0.0, y: 100.0, w: 600.0, h: 40.0 }, name: "Suggestions".into(), role: "switch".into(), state: 0, value: "off".into() }],
+        ..Default::default()
+    };
+    state::local_heartbeat(&r.dir);
+    state::local_publish(&r.dir, &raw);
+    let o = send(json!({"kind":"drag","x1":300,"y1":120,"x2":300,"y2":20,"steps":6}));
+    assert_eq!(o.status, 403, "{}", body(&o));
+    assert_eq!(send(json!({"kind":"rightclick","x":300,"y":120})).status, 200, "a right click toggles nothing");
+    assert_eq!(send(json!({"kind":"drag","x1":300,"y1":120,"x2":300,"y2":20,"steps":6,"force":true})).status, 200);
+    input::take(&r.dir);
+    state::clear(&r.dir);
+}
+
+#[test]
+fn the_client_builds_the_requests_of_the_new_dev_verbs_from_the_words_typed() {
+    use super::cli_adb::gesture_body;
+    let g = |w: &[&str]| gesture_body(&args(w));
+    assert_eq!(g(&["input", "rightclick", "5", "6"]).unwrap().unwrap(), json!({"kind":"rightclick","x":5,"y":6,"force":false}));
+    assert!(g(&["input", "rightclick", "5"]).is_err());
+    assert_eq!(g(&["input", "drag", "1", "2", "3", "4", "--steps", "12", "--ms", "600"]).unwrap().unwrap()["steps"], 12);
+    assert!(g(&["input", "drag", "1", "2", "3", "4"]).unwrap().unwrap().get("steps").is_none(), "no steps said: the older drag, unchanged");
+    assert!(g(&["input", "drag", "1", "2", "3", "4", "--steps", "1"]).is_err() && g(&["input", "drag", "1", "2", "3", "4", "--steps", "x"]).is_err());
+    assert_eq!(g(&["input", "textsize", "Large"]).unwrap().unwrap(), json!({"kind":"textsize","size":"Large"}));
+    assert_eq!(g(&["input", "textsize", "1.5"]).unwrap().unwrap()["size"], "1.5");
+    assert!(g(&["input", "textsize"]).is_err());
+}
+
+#[test]
+fn media_keys_have_short_names_and_text_sizes_are_words_or_factors() {
+    use iyakki_shared::devmode::input::{canonical_key, text_size_level, valid_key};
+    for (name, want) in [("MediaPlayPause", "Fn+PlayPause"), ("mediaplaypause", "Fn+PlayPause"), ("MediaNext", "Fn+Next"), ("MediaPrevious", "Fn+Prev"), ("MediaPrev", "Fn+Prev"), ("MediaStop", "Fn+Stop"), ("VolumeUp", "Fn+VolumeUp"), ("volumedown", "Fn+VolumeDown"), ("VolumeMute", "Fn+VolumeMute")] {
+        assert_eq!(canonical_key(name).as_deref(), Some(want), "{name}");
+    }
+    assert!(!valid_key("MediaEject") && !valid_key("MediaPower") && !valid_key("Fn+Power"));
+    for (w, l) in [("Small", 0), ("normal", 1), ("Large", 2), ("1.25", 2), ("Larger", 3), ("1.5", 3), ("Huge", 4), ("2", 4), ("2.0", 4), ("0.85", 0), ("1", 1)] {
+        assert_eq!(text_size_level(w), Some(l), "{w}");
+    }
+    for w in ["", "Gigantic", "3", "0.5", "1.3", "-1"] {
+        assert_eq!(text_size_level(w), None, "{w}");
+    }
+}

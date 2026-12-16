@@ -66,7 +66,12 @@ pub fn hand_over_session(dir: &std::path::Path, keys: &[(String, String, [u8; 32
 /// in the hand-over file and can be put back by `Resume::switch_to` without a password. Returns the people handed over, in order (empty when
 /// nobody had a personal vault open or the boot id cannot be read). To remove: call `hand_over_session` only.
 pub fn hand_over_sessions(dir: &std::path::Path, keys: &[(String, String, [u8; 32])], now: u64) -> Vec<String> {
-    iyakki_core_local::resume::Resume::new(dir).hand_over_people(&signed_in(keys), now).unwrap_or_default()
+    hand_over_sessions_in(&iyakki_core_local::resume::Resume::new(dir), keys, now)
+}
+
+/// [`hand_over_sessions`] on resume files the caller opened (a test names the boot id: `Resume::with_boot`).
+pub fn hand_over_sessions_in(resume: &iyakki_core_local::resume::Resume, keys: &[(String, String, [u8; 32])], now: u64) -> Vec<String> {
+    resume.hand_over_people(&signed_in(keys), now).unwrap_or_default()
 }
 
 #[cfg(test)]

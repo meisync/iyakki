@@ -53,7 +53,8 @@ impl CoreDictatePort {
         // the microphone is let go for the recorder
         self.lock = None;
         if !keep {
-            drop(cap);
+            // Cancel recording, Back, a sign-out: the capture is TOLD (the core's one closes the microphone only then), not just dropped (KI-21201)
+            cap.cancel();
             return;
         }
         // a capture whose sound stays in the core is turned into words by the core's own engine: this program needs none (and has no sound to give one)
@@ -110,8 +111,10 @@ fn no_recorder_words(recorder: &[vd::Mic], host: &[vd::Mic], default: String) ->
 
 impl Drop for CoreDictatePort {
     fn drop(&mut self) {
-        // the app is closed: the microphone is let go
-        self.cap = None;
+        // the app is closed: the microphone is let go, and the capture is told so (KI-21201)
+        if let Some(cap) = self.cap.take() {
+            cap.cancel();
+        }
     }
 }
 
@@ -376,6 +379,66 @@ mod tests {
         assert!(!p.recording(), "the microphone is let go at once");
         let ev = wait_events(&mut p);
         assert!(ev.iter().any(|e| matches!(e, DictateEvent::Text { text, .. } if text == "buy milk and eggs")), "{ev:?}");
+    }
+
+    /// A capture like the core's, seen from the screen (KI-21201): its microphone is let go only when the core is TOLD (cancel or words); a plain drop tells it nothing.
+    struct Told(Arc<std::sync::atomic::AtomicUsize>);
+    impl Capture for Told {
+        fn level(&self) -> f32 {
+            0.4
+        }
+        fn elapsed(&self) -> std::time::Duration {
+            std::time::Duration::from_secs(1)
+        }
+        fn is_full(&self) -> bool {
+            false
+        }
+        fn is_alive(&mut self) -> bool {
+            true
+        }
+        fn keeps_sound(&self) -> bool {
+            false
+        }
+        fn stop(self: Box<Self>) -> Result<Vec<i16>, String> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err("the sound stays in the core".into())
+        }
+        fn stop_words(self: Box<Self>, _t: &dyn Fn(&[i16]) -> Result<String, String>) -> Result<String, String> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok("words".into())
+        }
+        fn cancel(self: Box<Self>) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    fn told_count(n: &Arc<std::sync::atomic::AtomicUsize>) -> usize {
+        n.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// KI-21201: Cancel recording (and Back, which cancels) must TELL the capture; a plain drop left `arecord` running for 80 s.
+    #[test]
+    fn a_cancelled_dictation_tells_the_capture_to_let_the_microphone_go() {
+        let cx = cx_with_admin_store("dictate-sdk-ki21201-cancel");
+        let mut p = CoreDictatePort::new(&cx);
+        let told = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        p.cap = Some(Box::new(Told(told.clone())));
+        p.stop(false);
+        assert!(!p.recording());
+        assert_eq!(told_count(&told), 1, "the capture was told to let go");
+    }
+
+    /// KI-21201: the app is closed, the person signs out or the screen goes while a recording runs: the port is dropped and the microphone must be let go.
+    #[test]
+    fn a_port_dropped_while_recording_tells_the_capture_to_let_the_microphone_go() {
+        let cx = cx_with_admin_store("dictate-sdk-ki21201-drop");
+        let told = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        {
+            let mut p = CoreDictatePort::new(&cx);
+            p.cap = Some(Box::new(Told(told.clone())));
+            assert_eq!(told_count(&told), 0, "still recording");
+        }
+        assert_eq!(told_count(&told), 1, "the dropped port let the microphone go");
     }
 
     #[test]

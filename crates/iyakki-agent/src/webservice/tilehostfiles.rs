@@ -336,4 +336,46 @@ mod tests {
         assert_ne!(refused, iyakki_core_api::hostfacet::NO_HOST_FILES, "the port is not the bare sentence either");
         assert!(!refused.is_empty(), "a refusal always says why");
     }
+
+    /// F-SDK-2805 (real part, 2026-12-15, lane t70-0): the same port over the REAL core. With host files off the page is told what "the computer" is in the browser's words; with them on, a real
+    /// host folder is listed without hidden folders for a known account and an account the core does not know gets the facet's own sentence, not the browser's.
+    #[test]
+    fn the_port_over_the_real_core_says_what_the_computer_is_with_host_files_off_and_lists_a_real_folder_with_them_on() {
+        use iyakki_proxy::{Upstream, UpstreamResponse};
+        struct Dead;
+        impl Upstream for Dead {
+            fn request(&self, _: &str, _: &str, _: &[(String, String)], _: &[u8]) -> Result<UpstreamResponse, String> {
+                Err("offline".into())
+            }
+        }
+        struct People;
+        impl iyakki_core_api::PolicySource for People {
+            fn policy_of(&self, user: &str) -> Option<iyakki_sec::policy::Policy> {
+                (user == "amy").then(|| iyakki_sec::policy::Role::Admin.template())
+            }
+        }
+        use iyakki_shared::hostfiles as hf;
+        let _g = hf::test_guard();
+        let root = iyakki_testkit::TestRoot::new("hostfiles-real");
+        let svc = crate::services::Services::open(&root.dir("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
+        let core: Arc<dyn Core> = Arc::new(crate::corehandle::AgentCore::new(svc).with_policies(Arc::new(People)));
+        hf::set_enabled(false);
+        hf::set_host_home(None);
+        let off = ServicesHostFiles::new(core.clone(), "amy").availability().unwrap_err();
+        assert!(!off.is_empty(), "a refusal always says why");
+        let host = root.dir("host");
+        std::fs::create_dir_all(host.join("Documents")).unwrap();
+        std::fs::create_dir_all(host.join(".ssh")).unwrap();
+        let host = std::fs::canonicalize(host).unwrap();
+        hf::set_enabled(true);
+        hf::set_host_home(Some(host));
+        let mut amy = ServicesHostFiles::new(core.clone(), "amy");
+        assert!(amy.availability().is_ok());
+        let l = amy.listing("").unwrap();
+        assert_eq!(l.dirs.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["Documents"], "no hidden folder");
+        let stranger = ServicesHostFiles::new(core, "nobody-here").availability().unwrap_err();
+        assert!(stranger.contains("does not know") && stranger != HOST_FILES_IN_A_BROWSER, "{stranger}");
+        hf::set_host_home(None);
+        hf::set_enabled(false);
+    }
 }

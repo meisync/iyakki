@@ -24,12 +24,9 @@ define IYAKKI_WEBVIEW_HELPER_BUILD_CMDS
 endef
 
 define IYAKKI_WEBVIEW_HELPER_INSTALL_TARGET_CMDS
-ifeq ($(BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER_PACKAGE_ONLY),y)
-	# F-BROW-40: the program goes to the package staging folder, not into the image (dist/webview/make-browser-package.sh signs it)
-	$(INSTALL) -D -m 0755 $(@D)/webview-helper $(BINARIES_DIR)/browser-package/webview-helper
-else
-	$(INSTALL) -D -m 0755 $(@D)/webview-helper $(TARGET_DIR)/usr/libexec/iyakki/webview-helper
-endif
+	# F-BROW-40: with the package option the program goes to the package staging folder, not into the image (dist/webview/make-browser-package.sh signs it)
+	# (a make ifeq inside a recipe reaches the shell as text and stops the build: the choice is a $(if) in one line)
+	$(INSTALL) -D -m 0755 $(@D)/webview-helper $(if $(filter y,$(BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER_PACKAGE_ONLY)),$(BINARIES_DIR)/browser-package/webview-helper,$(TARGET_DIR)/usr/libexec/iyakki/webview-helper)
 	$(INSTALL) -D -m 0755 $(@D)/libgstiyakkicamshare.so $(TARGET_DIR)/usr/lib/gstreamer-1.0/libgstiyakkicamshare.so
 	$(INSTALL) -D -m 0755 $(@D)/libgstiyakkimic.so $(TARGET_DIR)/usr/lib/gstreamer-1.0/libgstiyakkimic.so
 	$(INSTALL) -D -m 0755 $(@D)/libgstiyakkimp3.so $(TARGET_DIR)/usr/lib/gstreamer-1.0/libgstiyakkimp3.so

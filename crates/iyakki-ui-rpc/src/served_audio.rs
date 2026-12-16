@@ -930,6 +930,29 @@ impl RemoteRecording {
     }
 }
 
+/// What a capture of the screen program asks of the core's recording (`RemoteRecording` over the socket; a test gives its own).
+pub(crate) trait CaptureCalls: Send + Sync {
+    fn level(&self, id: u64) -> f32;
+    fn state(&self, id: u64) -> String;
+    fn stop(&self, id: u64) -> Result<String, String>;
+    fn discard(&self, id: u64) -> Result<(), String>;
+}
+
+impl CaptureCalls for RemoteRecording {
+    fn level(&self, id: u64) -> f32 {
+        RemoteRecording::level(self, id)
+    }
+    fn state(&self, id: u64) -> String {
+        RemoteRecording::state(self, id)
+    }
+    fn stop(&self, id: u64) -> Result<String, String> {
+        RemoteRecording::stop(self, id)
+    }
+    fn discard(&self, id: u64) -> Result<(), String> {
+        RemoteRecording::discard(self, id)
+    }
+}
+
 /// The recorders the screen program holds: every question and every recording is the core's (`CoreRecording`), so the program never opens a sound device and
 /// no sound crosses the socket (KI-3990, F-SDK-7418). `person_asked` is the person's answer to the card; a listener that runs on its own never calls it, so
 /// the core refuses it in words.
@@ -965,20 +988,26 @@ impl iyakki_voice_model::voicedesk::Recorders for CoreRecorders {
     /// The command is the core's saved one: what the screen names is dropped.
     fn start(&self, _cmd: &str, _max_secs: usize) -> Result<Box<dyn iyakki_voice_model::voicedesk::Capture>, String> {
         let id = self.rec.start("dictation")?;
-        Ok(Box::new(CoreCapture { rec: self.rec.clone(), id, since: Instant::now(), seen: Mutex::new(None) }))
+        Ok(Box::new(CoreCapture::new(self.rec.clone(), id)))
     }
 }
 
 /// One recording of the core, seen from the program: a meter, a state and, at the end, words.
 struct CoreCapture {
-    rec: Arc<RemoteRecording>,
+    rec: Arc<dyn CaptureCalls>,
     id: u64,
+    /// The core was told this recording is over (a stop, a discard): a capture let go without that discards it, so the microphone is never left open (KI-21201).
+    over: std::sync::atomic::AtomicBool,
     since: Instant,
     /// The last (level, state) asked of the core: the page asks on every drawn frame.
     seen: Kept<(f32, String)>,
 }
 
 impl CoreCapture {
+    fn new(rec: Arc<dyn CaptureCalls>, id: u64) -> CoreCapture {
+        CoreCapture { rec, id, over: std::sync::atomic::AtomicBool::new(false), since: Instant::now(), seen: Mutex::new(None) }
+    }
+
     fn look(&self) -> (f32, String) {
         let mut k = lock(&self.seen);
         if let Some((at, v)) = k.as_ref() {
@@ -1010,14 +1039,26 @@ impl iyakki_voice_model::voicedesk::Capture for CoreCapture {
     }
     fn stop(self: Box<Self>) -> Result<Vec<i16>, String> {
         // the sound stays in the core; end the recording without keeping it so the microphone is let go
+        self.over.store(true, Ordering::SeqCst);
         let _ = self.rec.discard(self.id);
         Err("The sound stays in the core: this screen is given words, not a recording.".into())
     }
     fn stop_words(self: Box<Self>, _transcribe: &dyn Fn(&[i16]) -> Result<String, String>) -> Result<String, String> {
+        self.over.store(true, Ordering::SeqCst);
         self.rec.stop(self.id)
     }
     fn cancel(self: Box<Self>) {
+        self.over.store(true, Ordering::SeqCst);
         let _ = self.rec.discard(self.id);
+    }
+}
+
+impl Drop for CoreCapture {
+    fn drop(&mut self) {
+        // the page was left, the app closed or the port dropped without Stop or Cancel: tell the core, which closes the microphone
+        if !self.over.swap(true, Ordering::SeqCst) {
+            let _ = self.rec.discard(self.id);
+        }
     }
 }
 

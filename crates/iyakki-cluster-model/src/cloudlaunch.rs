@@ -1,9 +1,9 @@
 //! Types moved out of `iyakki_agent::cloudlaunch` (F-SPLIT-03, scripted by dist/split/move_types.py); the agent re-exports them.
 
-
+use serde::{Deserialize, Serialize};
 
 /// Where the image comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ImageStep {
     /// The cluster can already pull it (a registry the person runs, or an image imported before).
     Existing,
@@ -14,7 +14,7 @@ pub enum ImageStep {
 }
 
 /// Which vault the tenant uses.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VaultPlan {
     /// None: the vaults stay on the tenant's own volume.
     None,
@@ -25,7 +25,7 @@ pub enum VaultPlan {
 }
 
 /// The cluster as the K8S tile knows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClusterRef {
     /// Its name as shown (`local k3s`, a context name).
     pub name: String,
@@ -38,7 +38,7 @@ pub struct ClusterRef {
 }
 
 /// What would be done, in order.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
     /// (file name, YAML) applied in this order.
     pub documents: Vec<(String, String)>,
@@ -50,7 +50,7 @@ pub struct Plan {
 }
 
 /// What the Launch cloud mode card asks for, before it is turned into the agent's tenant configuration.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LaunchSpec {
     /// The tenant's name.
     pub tenant: String,

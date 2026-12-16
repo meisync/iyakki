@@ -414,19 +414,7 @@ impl p::VoicePort for RealVoice {
             agent.voicedesk_record_cmd_for(&v.record_cmd, iyakki_shared::voicedesk::pick_mic(&mics, &v.mic))
         };
         match t {
-            p::VoiceTest::Mic => self.job.start("listening to the microphone", move || {
-                (|| {
-                    let rec = crate::recorders().start(&rec_cmd, iyakki_shared::voicedesk::MAX_RECORD_SECS)?;
-                    std::thread::sleep(Duration::from_millis(TEST_MS));
-                    let pcm = rec.stop()?;
-                    let pk = voice::peak(&pcm);
-                    if pk < 150 {
-                        Err(format!("Microphone opened but it is silent (peak {pk}). Check the input volume and mute switch."))
-                    } else {
-                        Ok(format!("Microphone works: {:.1} s captured, peak level {pk} of 32767.", pcm.len() as f32 / voice::SAMPLE_RATE as f32))
-                    }
-                })()
-            }),
+            p::VoiceTest::Mic => self.job.start("listening to the microphone", move || mic_test(&*crate::recorders(), &rec_cmd, Duration::from_millis(TEST_MS))),
             p::VoiceTest::Speaker => self.job.start("playing a test tone", move || {
                 (|| {
                     let wav = voice::encode_wav(&voice::tone(660.0, 700), voice::SAMPLE_RATE);
@@ -436,16 +424,33 @@ impl p::VoicePort for RealVoice {
                     }
                 })()
             }),
-            p::VoiceTest::Stt => self.job.start("say something", move || {
-                (|| {
-                    let rec = crate::recorders().start(&rec_cmd, iyakki_shared::voicedesk::MAX_RECORD_SECS)?;
-                    std::thread::sleep(Duration::from_millis(TEST_MS * 2));
-                    let pcm = rec.stop()?;
-                    let text = svc.transcribe_samples(&pcm)?;
-                    Ok(format!("Heard: \u{201C}{text}\u{201D}"))
-                })()
-            }),
+            p::VoiceTest::Stt => self.job.start("say something", move || stt_test(&*crate::recorders(), &rec_cmd, Duration::from_millis(TEST_MS * 2), &|pcm| svc.transcribe_samples(pcm))),
         }
+    }
+}
+
+/// Test speech to text: listen for `wait`, then give the words the speech engine heard. A recorder whose sound stays in the core turns it into words itself
+/// (`stop_words`), so the screen never asks for the recording.
+pub(crate) fn stt_test(recorders: &dyn iyakki_shared::voicedesk::Recorders, cmd: &str, wait: Duration, transcribe: &dyn Fn(&[i16]) -> Result<String, String>) -> Result<String, String> {
+    recorders.person_asked("dictation")?;
+    let rec = recorders.start(cmd, iyakki_shared::voicedesk::MAX_RECORD_SECS)?;
+    std::thread::sleep(wait);
+    match rec.stop_words(transcribe) {
+        Ok(t) if t.trim().is_empty() => Err(iyakki_shared::voicedesk::NO_SPEECH.to_string()),
+        Ok(text) => Ok(format!("Heard: \u{201C}{text}\u{201D}")),
+        Err(e) => Err(e),
+    }
+}
+
+/// Test the microphone: listen for `wait` and say how loud it got (a recording that stays in the core is watched through its level meter).
+pub(crate) fn mic_test(recorders: &dyn iyakki_shared::voicedesk::Recorders, cmd: &str, wait: Duration) -> Result<String, String> {
+    recorders.person_asked("dictation")?;
+    let rec = recorders.start(cmd, iyakki_shared::voicedesk::MAX_RECORD_SECS)?;
+    let pk = iyakki_shared::voicedesk::listen_peak(rec, wait)?;
+    if pk < 150 {
+        Err(format!("Microphone opened but it is silent (peak {pk}). Check the input volume and mute switch."))
+    } else {
+        Ok(format!("Microphone works: {:.1} s listened, peak level {pk} of 32767.", wait.as_secs_f32()))
     }
 }
 

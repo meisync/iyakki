@@ -238,3 +238,77 @@ fn ssh_gets_port_22_from_the_local_networks_only_while_it_is_open_and_never_from
     sync(&h, &Want { dev_on: false, ..w }, "devmode").unwrap();
     assert!(managed(&h).is_empty());
 }
+
+/// A wall clock that starts behind and is then set by the time server, next to a monotonic clock that did not jump (KI-19605).
+struct SteppedClk {
+    wall: Arc<AtomicI64>,
+    mono: Arc<AtomicI64>,
+}
+impl Clock for SteppedClk {
+    fn now(&self) -> i64 {
+        self.wall.load(Ordering::SeqCst)
+    }
+    fn mono(&self) -> Option<i64> {
+        Some(self.mono.load(Ordering::SeqCst))
+    }
+}
+
+fn stepped_rig(mem: Mem) -> (Handle, Arc<AtomicI64>, Arc<AtomicI64>) {
+    let wall = Arc::new(AtomicI64::new(T0));
+    let mono = Arc::new(AtomicI64::new(5));
+    let mut e = Engine::new(Box::new(FakeBackend::default()), Box::new(SteppedClk { wall: wall.clone(), mono: mono.clone() }), Box::new(NoDns), Box::new(mem));
+    e.boot(false);
+    (Handle::Own(Arc::new(Mutex::new(e))), wall, mono)
+}
+
+const BEHIND: i64 = 165_147; // the MacBook Pro's clock was 45.9 hours behind for the first 28 s of each boot
+
+#[test]
+fn rules_written_while_the_clock_is_45_hours_behind_stay_in_force_when_the_time_server_sets_it() {
+    let (h, wall, mono) = stepped_rig(Mem::default());
+    let w = Want { peers: vec![ip("192.168.50.20")], pair_until: T0 + PAIR_SECS, ..want() };
+    sync(&h, &w, "devmode").unwrap();
+    assert!(allows(&h, "10.1.2.3", 7979) && allows(&h, "192.168.50.20", 7979));
+    // 28 s later the time server answers: the wall clock jumps forward, the monotonic one only moved 28 s
+    mono.fetch_add(28, Ordering::SeqCst);
+    wall.fetch_add(BEHIND + 28, Ordering::SeqCst);
+    h.lock().tick();
+    assert!(allows(&h, "10.1.2.3", 7979), "the one-time pairing rule is not expired by the clock step");
+    assert!(allows(&h, "192.168.50.20", 7979), "the paired computer's rule is not expired by the clock step");
+    let m = managed(&h);
+    let now = wall.load(Ordering::SeqCst);
+    assert!(m.iter().all(|r| r.2 > now), "no rule is already over: {m:?}");
+    let pair = m.iter().find(|r| r.1 == REASON_PAIR).expect("pair rule").2;
+    assert_eq!(pair, T0 + PAIR_SECS + BEHIND, "it lasts as long as it was meant to, in the new time frame");
+    // and it still ends on time: 600 s of real time after it was written
+    mono.fetch_add(PAIR_SECS, Ordering::SeqCst);
+    wall.fetch_add(PAIR_SECS, Ordering::SeqCst);
+    assert!(!allows(&h, "10.1.2.3", 7979), "the pairing rule ends after its ten minutes");
+}
+
+#[test]
+fn a_rule_saved_by_an_earlier_boot_is_not_moved_by_a_clock_step() {
+    let mem = Mem::default();
+    {
+        let (h, _w, _m) = stepped_rig(mem.clone());
+        sync(&h, &Want { peers: vec![ip("192.168.50.20")], ..want() }, "devmode").unwrap();
+    }
+    let (h, wall, mono) = stepped_rig(mem);
+    let before = managed(&h);
+    assert_eq!(before.len(), 1);
+    mono.fetch_add(28, Ordering::SeqCst);
+    wall.fetch_add(BEHIND, Ordering::SeqCst);
+    h.lock().tick();
+    assert_eq!(managed(&h), before, "its time was written in the right time frame already");
+}
+
+#[test]
+fn a_clock_that_runs_with_the_monotonic_one_changes_nothing() {
+    let (h, wall, mono) = stepped_rig(Mem::default());
+    sync(&h, &Want { pair_until: T0 + PAIR_SECS, ..want() }, "devmode").unwrap();
+    let before = managed(&h);
+    mono.fetch_add(100, Ordering::SeqCst);
+    wall.fetch_add(100, Ordering::SeqCst);
+    h.lock().tick();
+    assert_eq!(managed(&h), before);
+}

@@ -1288,7 +1288,7 @@ impl AssistantHost for ServicesHost {
                 self.services.ext_status.refresh(cfg.clone());
             }
             if status.as_ref().is_some_and(|s| !s.installed) {
-                out.push(Choice { id: format!("{EXT_PREFIX}{id}/"), provider: agent.label(), name: "Not installed".into(), cost: "install it in Settings, Agents".into(), sign_in: true, ..Default::default() });
+                out.push(Choice { id: format!("{EXT_PREFIX}{id}/"), provider: agent.label(), label: format!("{} · Not installed", agent.label()), name: "Not installed".into(), cost: "install it in Settings, Agents".into(), sign_in: true, ..Default::default() });
                 continue;
             }
             let ready = status.is_none_or(|s| s.ready());

@@ -1,6 +1,7 @@
 //! The trusted dev computer switch and "patches without asking": off by default, a hard ask on the device, covers only the approval
 //! cards, timed or kept, audited, shown in the status text and the bar, ended with the pairing, and the lost restart grant explained.
 
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use iyakki_sec::policy::Role;
@@ -19,6 +20,7 @@ fn put_keys(r: &Rig) {
         key("other", "root", &[Scope::Install, Scope::Shell, Scope::Update, Scope::Power]),
         key("plain", "root", &[Scope::Install]),
         key("rooty", "root", &[Scope::Install, Scope::Shell, Scope::Update, Scope::Power]),
+        key("amy-pc", "amy", &[Scope::Install, Scope::Shell, Scope::Update, Scope::Power]),
     ];
     std::fs::write(r.dir.join("devmode/keys.json"), serde_json::to_string(&v).unwrap()).unwrap();
 }
@@ -91,12 +93,55 @@ fn with_the_switch_on_every_approval_kind_is_answered_yes_and_a_request_from_ano
 }
 
 #[test]
-fn a_request_to_run_as_root_still_gets_its_card() {
+fn on_a_trusted_dev_computer_a_request_to_run_as_root_is_granted_as_root_without_a_card_and_audited() {
+    // KI-21301: the owner rule is that a trusted dev computer reaches root (mixer, capture switches), so the sandboxed user nobody is no blocker
     let r = rig("tr-root");
     put_keys(&r);
     r.dm.trusted_on(&Role::Admin.template(), "root", "rooty", TrustLevel::Everything, TrustFor::Kept).unwrap();
-    let rooty = k(&r, "rooty");
-    assert_eq!(r.dm.grant_request(&rooty, "shell", true, 5, "").unwrap(), ShellStatus::Pending);
+    r.dm.trusted_on(&Role::Admin.template(), "root", "amy-pc", TrustLevel::Everything, TrustFor::Kept).unwrap();
+    for name in ["rooty", "amy-pc"] {
+        let c = k(&r, name);
+        assert!(matches!(r.dm.grant_request(&c, "shell", true, 5, "read the mixer").unwrap(), ShellStatus::Granted(g) if g.as_root && g.by.contains("trusted")), "{name}: root granted");
+        assert!(r.dm.shell_pending().is_empty(), "{name}: no card");
+        assert!(r.dm.shell_grant_kind(name, "shell").is_some_and(|g| g.as_root));
+    }
+    let a = acts(&r);
+    assert!(a.iter().any(|l| l.contains("dev.trusted.auto") && l.contains("as root")), "the root grant is audited as root: {a:?}");
+    // without the root request the grant stays a plain one
+    let c = k(&r, "rooty");
+    r.dm.shell_end(&Role::Admin.template(), "root", "rooty").unwrap();
+    assert!(matches!(r.dm.grant_request(&c, "shell", false, 5, "").unwrap(), ShellStatus::Granted(g) if !g.as_root));
+}
+
+#[test]
+fn a_computer_that_is_not_trusted_or_trusted_for_patches_only_still_gets_a_card_for_root() {
+    let r = rig("tr-root-off");
+    put_keys(&r);
+    // not trusted: the card, as before (a non-root account never gets root)
+    assert_eq!(r.dm.grant_request(&k(&r, "rooty"), "shell", true, 5, "").unwrap(), ShellStatus::Pending);
+    assert!(r.dm.shell_pending()[0].as_root);
+    assert_eq!(r.dm.grant_request(&k(&r, "amy-pc"), "shell", true, 5, "").unwrap(), ShellStatus::Pending);
+    assert!(r.dm.shell_pending().iter().find(|p| p.computer == "amy-pc").is_some_and(|p| !p.as_root), "a non-root account never gets root");
+    // the patches level does not cover shell, so root asks too
+    r.dm.trusted_on(&Role::Admin.template(), "root", "other", TrustLevel::Patches, TrustFor::Kept).unwrap();
+    assert_eq!(r.dm.grant_request(&k(&r, "other"), "shell", true, 5, "").unwrap(), ShellStatus::Pending);
+}
+
+#[test]
+fn the_shell_runs_as_real_root_for_a_trusted_computers_root_grant_and_otherwise_as_before() {
+    use super::shellexec::{identity, identity_account};
+    let passwd = "root:x:0:0:root:/root:/bin/sh\n";
+    let tmp = Path::new("/tmp/h");
+    // trusted + root grant: root, whatever the account's name (amy has no system user, which was `nobody` before)
+    let acct = identity_account("amy", true, true);
+    assert_eq!(acct, "root");
+    let i = identity(acct, true, passwd, 0, tmp).unwrap();
+    assert!(i.root && i.user == "root", "{i:?}");
+    // not trusted, or no root grant: the account itself, so never root for amy
+    assert_eq!(identity_account("amy", true, false), "amy");
+    assert_eq!(identity_account("amy", false, true), "amy");
+    let i = identity(identity_account("amy", true, false), true, passwd, 0, tmp).unwrap();
+    assert!(!i.root && i.user == "nobody", "{i:?}");
 }
 
 #[test]

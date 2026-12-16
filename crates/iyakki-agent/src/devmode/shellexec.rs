@@ -207,6 +207,13 @@ fn find(dm: &DevMode, sid: u64, computer: &str) -> Result<Arc<Session>, String> 
     Ok(s)
 }
 
+/// The account the commands' identity is worked out for. Root only goes to the root account with an "as root" grant, except on a
+/// computer the administrator switched to trusted dev computer (KI-21301): there an "as root" grant means a real root whatever the
+/// account's name, so the mixer, the capture switches and the home are reachable for an OS test. The grant was audited when it was given.
+pub(super) fn identity_account<'a>(account: &'a str, grant_as_root: bool, trusted: bool) -> &'a str {
+    if grant_as_root && trusted { "root" } else { account }
+}
+
 /// Open a session. Needs the scope (checked by the caller) and a valid grant.
 pub fn open(dm: &DevMode, key: &DevKey, policy: &Policy, passwd: &str, euid: u32, home_fallback: &Path) -> Result<u64, String> {
     let g = dm.shell_grant_kind(&key.name, "shell").ok_or("no shell grant: ask for one first (the administrator approves on the device's screen)")?;
@@ -214,7 +221,8 @@ pub fn open(dm: &DevMode, key: &DevKey, policy: &Policy, passwd: &str, euid: u32
         return Err(format!("the shell works only for an administrator account; {} is not one", key.account));
     }
     let home_owner = real_stat(home_fallback).map(|st| (st.0, st.1));
-    let ident = identity_with_owner(&key.account, g.as_root, passwd, euid, home_fallback, home_owner)?;
+    let trusted = dm.trusted_for(&key.name, "shell").is_some();
+    let ident = identity_with_owner(identity_account(&key.account, g.as_root, trusted), g.as_root, passwd, euid, home_fallback, home_owner)?;
     if euid == 0 {
         prepare_fallback_home(&ident);
     }

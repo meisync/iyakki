@@ -199,7 +199,20 @@ impl Store {
         if !(url.starts_with("https://") || url.starts_with("http://")) || url.chars().any(|c| c.is_control() || c == ' ') {
             return Err("a store address starts with https:// (the portal link, or the address of its catalog.json)".into());
         }
-        let bytes = fetch.get(&url, catalog::MAX_CATALOG_BYTES)?;
+        // a store behind a certificate no public authority signs (a LAN store): read what the server shows, then read the catalog through exactly
+        // that certificate; the person compares both fingerprints and the yes pins both
+        let (bytes, tls) = match fetch.get(&url, catalog::MAX_CATALOG_BYTES) {
+            Ok(b) => (b, None),
+            Err(e) => {
+                let le = e.to_ascii_lowercase();
+                let cert_trouble = le.contains("certificate") || le.contains("unknownissuer") || le.contains("unknown issuer") || le.contains("invalid peer") || le.contains("badcert");
+                if !(url.starts_with("https://") && cert_trouble) {
+                    return Err(e);
+                }
+                let facts = fetch.peer_cert(&url).map_err(|_| e.clone())?;
+                (fetch.get_pinned(&url, catalog::MAX_CATALOG_BYTES, &facts.sha256).map_err(|_| e)?, Some(facts))
+            }
+        };
         let (c, check) = catalog::Catalog::parse(&String::from_utf8_lossy(&bytes), &self.roots, &[], self.now(), true).map_err(|e| e.to_string())?;
         let mut trust = match &check.signer {
             catalog::CatalogSigner::Official(_) => format!("Official: {}", check.signer.label()),
@@ -209,7 +222,10 @@ impl Store {
         if url.starts_with("http://") {
             trust.push_str(" The address is not encrypted (http).");
         }
-        Ok(Probe { fingerprint: server::fingerprint(&c.key), key: c.key.clone(), name: c.name.clone(), id: c.id.clone(), serial: c.serial, entries: c.entries.len(), url, trust })
+        if tls.is_some() {
+            trust.push_str(" Its certificate is not signed by a public authority: compare its fingerprint too.");
+        }
+        Ok(Probe { fingerprint: server::fingerprint(&c.key), key: c.key.clone(), name: c.name.clone(), id: c.id.clone(), serial: c.serial, entries: c.entries.len(), url, trust, tls })
     }
 
     /// Second step: add the catalog with its key pinned. `confirmed` is the fingerprint the person compared and accepted; it
@@ -228,9 +244,17 @@ impl Store {
             return Err("the fingerprint does not match this store's key: nothing was added".into());
         }
         let mut c = self.config();
-        let id = c.add_pinned(if name.trim().is_empty() { &p.name } else { name }, &p.url, &p.key)?;
+        let id = c.add_pinned_tls(if name.trim().is_empty() { &p.name } else { name }, &p.url, &p.key, p.tls.as_ref().map_or("", |t| t.sha256.as_str()))?;
         c.save(&self.dir)?;
         Ok(id)
+    }
+
+    /// Pin (or, with an empty text, clear) the TLS certificate of a source: the person compared the fingerprint the server shows.
+    pub fn set_tls_pin(&self, actor: &Actor, id: &str, fingerprint: &str) -> Result<(), String> {
+        Self::need_admin(actor)?;
+        let mut c = self.config();
+        c.set_tls_pin(id, fingerprint)?;
+        c.save(&self.dir)
     }
 
     /// Where publishing goes by default (a source id; empty clears it).
@@ -372,6 +396,8 @@ impl Store {
     /// Look at the network (and the folders) for news: the catalogs, and a revocation list beside each. Slow: call it off
     /// the UI thread. Failures are reported per source and never lose what was cached.
     pub fn refresh(&self, svc: &Services, fetch: &dyn Fetch) -> Refresh {
+        let pinned_fetch = catalog::PinnedFetch::new(fetch, &self.config());
+        let fetch: &dyn Fetch = &pinned_fetch;
         let own = Self::own_keys(svc);
         let now = self.now();
         let cfg = self.config();
@@ -499,6 +525,8 @@ impl Store {
 
     /// Get the package of an item (this may use the network: call it off the UI thread) and review it.
     pub fn review_item(&self, svc: &Services, actor: &Actor, item: &Item, loaded: &[Loaded], fetch: &dyn Fetch, scope: Scope, known: &[(String, String)]) -> Result<Review, String> {
+        let pinned_fetch = catalog::PinnedFetch::new(fetch, &self.config());
+        let fetch: &dyn Fetch = &pinned_fetch;
         let e = &item.entry;
         if e.demo {
             return Err("This is a made-up example. It cannot be installed, and nothing is sold here.".into());
@@ -573,6 +601,8 @@ mod server_tests;
 mod builds_tests;
 #[cfg(test)]
 mod server_tls_tests;
+#[cfg(test)]
+pub(crate) mod tls_pin_tests;
 #[cfg(test)]
 mod components_tests;
 #[cfg(test)]

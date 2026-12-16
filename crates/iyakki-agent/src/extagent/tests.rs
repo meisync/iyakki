@@ -1058,6 +1058,21 @@ fn the_bridge_offers_the_tools_to_make_and_publish_a_tile_app_and_not_the_ones_t
     }
 }
 
+/// Lenovo 2026-12-15 (r12): through Claude Code the model said `flow_run`, `ws_clone_update`, `remote_mode_set` and `store_pin` were "not available in this session":
+/// they are Ask tools of the account and no name or prefix of the bridge list held them. Each still asks on its own card.
+#[test]
+fn the_bridge_offers_the_flow_run_clone_update_remote_mode_and_store_pin_tools_with_their_cards() {
+    use crate::agent::{Risk, ToolDef};
+    let d = |n: &str, r: Risk| ToolDef { spec: ToolSpec { name: n.into(), description: String::new(), schema: json!({"type": "object"}) }, risk: r, untrusted: false };
+    for n in ["flow_run", "ws_clone_update", "remote_mode_set", "store_pin"] {
+        assert!(super::bridge::offered(&d(n, Risk::Ask)), "{n}: an Ask tool the external agent must be offered");
+    }
+    // the neighbours that stay the person's: installing, removing and the keys of the store, the Git app's fetch, the sign-in of a flow
+    for n in ["store_install", "store_remove", "store_trust_key", "git_fetch", "flow_delete", "remote_machine_remove"] {
+        assert!(!super::bridge::offered(&d(n, Risk::Ask)), "{n}");
+    }
+}
+
 /// KI-8024: Claude Code could not call the browser tools because the bridge left every `browser_` name out.
 #[test]
 fn the_bridge_offers_the_assistants_browser_tools_and_not_the_browser_apps_own_controls() {

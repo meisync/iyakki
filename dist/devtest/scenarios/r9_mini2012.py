@@ -572,7 +572,7 @@ def walk_ring(t):
         if t.dev.state().button("group " + group):
             t.dev.click("group " + group)
             time.sleep(1.2)
-        if not t.dev.state().button(tile):
+        if not devui.wait_button(t.dev, tile):
             raise Skip("no %s tile" % tile)
         t.dev.click(tile)
         t.dev.wait_for(app=app, timeout=20)

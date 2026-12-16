@@ -188,5 +188,167 @@ class InsideAProgram(unittest.TestCase):
             os.unlink(f.name)
 
 
+
+SECTION = """\
+failures:
+
+---- net::binds stdout ----
+
+thread 'net::binds' panicked at src/net.rs:10:5:
+called `Result::unwrap()` on an `Err` value: Os { code: 98, kind: AddrInUse, message: "Address already in use" }
+
+---- store::writes stdout ----
+called `Result::unwrap()` on an `Err` value: Os { code: 28, kind: StorageFull, message: "No space left on device" }
+
+---- sock::opens stdout ----
+thread 'sock::opens' panicked: path must be shorter than SUN_LEN
+
+---- wait::page stdout ----
+thread 'wait::page' panicked: the page did not answer: timed out after 30s
+
+---- math::adds stdout ----
+assertion `left == right` failed
+  left: 3
+ right: 4
+
+failures:
+    net::binds
+    store::writes
+"""
+
+
+class FailureClass(unittest.TestCase):
+    """docs/development/GATE-STABILITY.md: a failure of the machine (disk full, socket path too long, port taken, a timeout under load) is told from a failure of the code."""
+
+    def test_the_text_of_a_failure_names_its_class(self):
+        self.assertEqual(gp.classify('Os { code: 28, kind: StorageFull, message: "No space left on device" }'), "ENOSPC")
+        self.assertEqual(gp.classify("Storage(\"No space left on device (os error 28)\")"), "ENOSPC")
+        self.assertEqual(gp.classify("path must be shorter than SUN_LEN"), "SUN_LEN")
+        self.assertEqual(gp.classify("Address already in use (os error 98)"), "ADDR_IN_USE")
+        self.assertEqual(gp.classify("Too many open files (os error 24)"), "FD_LIMIT")
+        self.assertEqual(gp.classify("the page did not answer: timed out after 30s"), "TIMEOUT")
+        self.assertEqual(gp.classify("deadline has elapsed"), "TIMEOUT")
+        self.assertIsNone(gp.classify("assertion `left == right` failed\n  left: 3\n right: 4"))
+        self.assertIsNone(gp.classify(""))
+
+    def test_disk_full_wins_over_what_it_caused(self):
+        self.assertEqual(gp.classify("timed out waiting for the file\nNo space left on device (os error 28)"), "ENOSPC")
+
+    def test_each_failed_test_of_a_log_gets_its_class_from_its_own_section(self):
+        got = gp.classify_log(SECTION.splitlines(), ["net::binds", "store::writes", "sock::opens", "wait::page", "math::adds", "not::there"])
+        self.assertEqual(got, {"net::binds": "ENVIRONMENT ADDR_IN_USE", "store::writes": "ENVIRONMENT ENOSPC", "sock::opens": "ENVIRONMENT SUN_LEN",
+                               "wait::page": "ENVIRONMENT TIMEOUT", "math::adds": "CODE", "not::there": "CODE"})
+
+    def test_a_test_that_also_failed_alone_is_not_excused_by_a_timeout(self):
+        # alone there is no load: a timeout is then the code's (or the test's) own; the hard machine limits still count
+        got = gp.classify_log(SECTION.splitlines(), ["wait::page", "sock::opens"], alone=True)
+        self.assertEqual(got, {"wait::page": "CODE", "sock::opens": "ENVIRONMENT SUN_LEN"})
+        self.assertIsNone(gp.classify("the_bridge_config_has_a_long_call_timeout: assertion failed"), "the word timeout in a name or a message is not a timeout")
+
+    def test_the_classify_command_takes_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "rerun.log")
+            open(log, "w").write(SECTION)
+            r = subprocess.run([sys.executable, TOOL, "--dir", d, "--alone", "--classify", log, "wait::page"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.stdout, "wait::page\tCODE\n", r.stderr)
+
+    def test_a_stopped_run_does_not_wait_for_a_writer_that_never_ends(self):
+        with tempfile.TemporaryDirectory() as d:
+            fifo = os.path.join(d, "in")
+            os.mkfifo(fifo)
+            # no --kill-group-file: the writer lives on and keeps the pipe open; the tool must still end, after --stop-grace seconds
+            child = subprocess.Popen(["bash", "-c", f"exec >{fifo}; for i in 1 2 3; do echo 'No space left on device (os error 28)'; done; sleep 600"], start_new_session=True)
+            self.addCleanup(lambda: child.poll() is None and os.killpg(child.pid, 9))
+            r = subprocess.run([sys.executable, TOOL, "--layer", "core", "--dir", d, "--every", "0.05", "--input", fifo, "--stop-on-enospc", "--stop-grace", "0.3"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 28, r.stderr)
+            self.assertIn("STOPPED: ENVIRONMENT", open(os.path.join(d, "PROGRESS.txt")).read())
+
+    def test_the_classify_command_prints_one_line_per_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "rerun.log")
+            open(log, "w").write(SECTION)
+            r = subprocess.run([sys.executable, TOOL, "--dir", d, "--classify", log, "sock::opens", "math::adds"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout, "sock::opens\tENVIRONMENT SUN_LEN\nmath::adds\tCODE\n")
+
+
+class FailedNamesAtOnce(unittest.TestCase):
+    """The names of failed tests were only in RESULT.txt, hours later: the progress line and a file name them when libtest prints FAILED."""
+
+    def test_the_bar_names_the_failed_tests(self):
+        p = gp.Progress("core", total=10, start=0)
+        p.feed("     Running unittests src/lib.rs (target/debug/deps/iyakki_agent-0123456789abcdef)", 0)
+        p.feed("test a::one ... FAILED", 1)
+        p.feed("test b::two ... FAILED", 2)
+        self.assertIn("FAILED SO FAR: 2 (a::one, b::two)", p.bar(3))
+
+    def test_a_long_list_shows_the_newest_three_and_says_where_the_rest_is(self):
+        p = gp.Progress("core", total=10, start=0)
+        for i in range(7):
+            p.feed(f"test m::t{i} ... FAILED", i)
+        self.assertIn("FAILED SO FAR: 7 (newest: m::t4, m::t5, m::t6; all in core.failed-so-far.txt)", p.bar(9))
+
+    def test_the_file_of_failed_names_is_written_when_the_line_arrives_with_the_program(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = "     Running tests/x.rs (target/debug/deps/x-0123456789abcdef)\ntest a::one ... FAILED\ntest a::two ... ok\n"
+            r = subprocess.run([sys.executable, TOOL, "--layer", "core", "--dir", d, "--every", "600"], input=text, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(open(os.path.join(d, "core.failed-so-far.txt")).read(), "a::one\t(x)\n")
+
+    def test_a_run_with_no_failure_leaves_an_empty_file_not_an_old_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "core.failed-so-far.txt"), "w").write("old::name\t(x)\n")
+            subprocess.run([sys.executable, TOOL, "--layer", "core", "--dir", d, "--every", "600"], input="test a ... ok\n", capture_output=True, text=True, timeout=60)
+            self.assertEqual(open(os.path.join(d, "core.failed-so-far.txt")).read(), "")
+
+
+class DiskFullStopsEarly(unittest.TestCase):
+    """2026-12-15: the build volume filled mid-gate and the layer ran on for half an hour, failing test after test. Now the run stops with an environment verdict."""
+
+    def test_a_watched_folder_under_the_floor_is_disk_full(self):
+        w = gp.EnvWatch(["/build", "/tmp"], min_free_gb=2, free=lambda p: {"/build": 1.5, "/tmp": 40}[p])
+        self.assertEqual(w.check(), "ENOSPC: /build has 1.5 GB free (under 2 GB)")
+
+    def test_room_everywhere_and_no_message_is_fine(self):
+        w = gp.EnvWatch(["/build"], min_free_gb=2, free=lambda p: 80)
+        self.assertIsNone(w.check())
+
+    def test_a_disk_full_message_counts_when_a_watched_folder_is_nearly_full_or_none_is_watched(self):
+        w = gp.EnvWatch(["/build"], min_free_gb=2, free=lambda p: 6)
+        w.feed("called `Result::unwrap()` on an `Err` value: \"No space left on device (os error 28)\"")
+        self.assertIn("ENOSPC: the tests print `No space left on device`", w.check())
+        roomy = gp.EnvWatch(["/build"], min_free_gb=2, free=lambda p: 300)
+        roomy.feed("No space left on device (os error 28)")
+        self.assertIsNone(roomy.check(), "a test ABOUT a full disk prints the words on a roomy machine: no stop")
+        blind = gp.EnvWatch([], min_free_gb=2, free=lambda p: 300)
+        for _ in range(3):
+            blind.feed("No space left on device (os error 28)")
+        self.assertIn("ENOSPC", blind.check())
+
+    def test_the_command_line_stops_the_process_group_writes_the_verdict_and_exits_28(self):
+        with tempfile.TemporaryDirectory() as d:
+            fifo = os.path.join(d, "in")
+            os.mkfifo(fifo)
+            # the "cargo": its own process group, prints a disk-full failure, then would run for ten minutes
+            child = subprocess.Popen(["bash", "-c", f"exec >{fifo}; echo 'test a::one ... FAILED'; echo 'No space left on device (os error 28)'; echo 'No space left on device (os error 28)'; echo 'No space left on device (os error 28)'; sleep 600"], start_new_session=True)
+            self.addCleanup(lambda: child.poll() is None and os.killpg(child.pid, 9))
+            pidfile = os.path.join(d, "pgid")
+            open(pidfile, "w").write(str(child.pid))
+            r = subprocess.run([sys.executable, TOOL, "--layer", "core", "--dir", d, "--every", "0.05", "--input", fifo, "--stop-on-enospc", "--kill-group-file", pidfile],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 28, r.stderr)
+            self.assertEqual(child.wait(timeout=20), -15, "the group got SIGTERM")
+            env = open(os.path.join(d, "ENVIRONMENT.txt")).read()
+            self.assertIn("ENOSPC", env)
+            self.assertIn("a::one", env, "the tests that had failed by then are named")
+            self.assertIn("STOPPED: ENVIRONMENT (ENOSPC", open(os.path.join(d, "PROGRESS.txt")).read())
+
+    def test_without_the_option_nothing_is_stopped(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, TOOL, "--layer", "core", "--dir", d, "--every", "0.05"], input="No space left on device (os error 28)\n" * 5, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0)
+            self.assertFalse(os.path.exists(os.path.join(d, "ENVIRONMENT.txt")))
+
+
 if __name__ == "__main__":
     unittest.main()

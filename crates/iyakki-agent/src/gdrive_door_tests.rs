@@ -121,12 +121,19 @@ fn the_whole_files_app_path_works_through_the_real_vault_and_nothing_secret_land
     assert!(words.contains("revoked"));
     assert!(s.user_get("pat", VAULT_ACCESS).is_err() && s.user_get("pat", VAULT_REFRESH).is_err());
     // the whole data folder (state files, audit, vault files) holds none of the secret strings
+    let root = dir.clone();
     let mut stack = vec![dir];
     let mut files = 0;
     let mut seen: Vec<String> = Vec::new();
     while let Some(p) = stack.pop() {
         for e in std::fs::read_dir(&p).unwrap().flatten() {
             let q = e.path();
+            // a real tool the test started may unpack its own program under .cache (gate 2026-12-15: a Copilot CLI bundle holds the text `at-1`): not our data
+            // Only BELOW the test's own folder: the gate's temp folder is itself under a `.cache` (~/.cache/iyakki-tmp-gate), and looking at the whole
+            // path then skipped every file ("the scan did not look at svc/gdrive/pat/state.json (0 files)", gates of 2026-12-15).
+            if q.strip_prefix(&root).unwrap_or(&q).components().any(|c| c.as_os_str() == ".cache") {
+                continue;
+            }
             if q.is_dir() {
                 stack.push(q);
             } else if let Ok(bytes) = std::fs::read(&q) {

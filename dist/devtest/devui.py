@@ -645,7 +645,7 @@ class Device:
         self.run(["input", "pinch", str(int(x)), str(int(y)), str(int(start)), str(int(end)), str(int(ms))], retries=0)
         time.sleep(self.pause + ms / 1000.0)
 
-    def drag(self, x1, y1, x2, y2, hold=0, ms=400, finger=False, force=False):
+    def drag(self, x1, y1, x2, y2, hold=0, ms=400, finger=False, force=False, steps=None):
         """A drag that is a drag (`dev input drag`): the button goes down, is held `hold` ms, travels for `ms` and comes up; with
         `finger` it is a finger (touch events and a scroll, never a click). Refused when a press would start on a switch."""
         why = drag_refusal(int(x1), int(y1), self._fresh(), finger=finger, force=force)
@@ -654,10 +654,26 @@ class Device:
         args = ["input", "drag", str(int(x1)), str(int(y1)), str(int(x2)), str(int(y2)), "--hold", str(int(hold)), "--ms", str(int(ms))]
         if finger:
             args.append("--finger")
+        if steps:
+            # the mouse button in this many moves (`--steps`, 2 to 200)
+            args += ["--steps", str(int(steps))]
         if force:
             args.append("--force")
         self.run(args, retries=0)
         time.sleep(self.pause + (hold + ms) / 1000.0)
+
+    def rightclick(self, x, y):
+        """A right click at a place (`dev input rightclick`): the context menu. It toggles nothing, so no switch guard."""
+        why = tap_refusal("", self._fresh())
+        if why:
+            raise Refused(why)
+        self.run(["input", "rightclick", str(int(x)), str(int(y))], retries=0)
+        time.sleep(self.pause)
+
+    def set_text_size(self, size):
+        """The text size at once (`dev input textsize Large` or a factor 1.25), kept for the person at the screen."""
+        self.run(["input", "textsize", str(size)], retries=0)
+        time.sleep(self.pause)
 
     def hold(self, x, y, ms=700, force=False):
         """A long press: the button stays down at one place for `ms` (`dev input hold`)."""
@@ -1238,3 +1254,13 @@ def write_report(result, html_path, root):
     out.append("</html>")
     with open(html_path, "w") as f:
         f.write("\n".join(out))
+
+
+def wait_button(dev, label, timeout=12.0):
+    """The button with this label once it is on the screen (a slow board needs seconds to draw a group's tiles), or None after the time."""
+    end = time.time() + timeout
+    while True:
+        b = dev.state().button(label)
+        if b or time.time() >= end:
+            return b
+        time.sleep(1.0)

@@ -7,7 +7,7 @@ use super::*;
 use iyakki_ui_sdk::store::{DriverFrom, StoreJob, StoreProbe};
 
 pub(super) fn probe(name: &str, address: &str) -> StoreProbe {
-    StoreProbe { name: name.into(), address: address.into(), trust: "Not vouched for by IYAKKI: Team CA. Add it only if you know who runs it.".into(), entries: 12, serial: 7, fingerprint: "AB12 CD34 EF56 AB12 CD34 EF56 AB12 CD34".into() }
+    StoreProbe { name: name.into(), address: address.into(), trust: "Not vouched for by IYAKKI: Team CA. Add it only if you know who runs it.".into(), entries: 12, serial: 7, fingerprint: "AB12 CD34 EF56 AB12 CD34 EF56 AB12 CD34".into(), tls: String::new() }
 }
 
 fn tick(h: &mut Host<StoreApp>) {
@@ -1148,5 +1148,27 @@ fn the_action_buttons_use_the_neutral_text_colour_in_every_skin() {
         for label in ["Add a catalog", "Find USB sticks", "Install from a file"] {
             assert_eq!(colour(label), Some(body), "{key}: the action {label} must use the one neutral colour");
         }
+    }
+}
+
+#[test]
+fn a_store_behind_a_private_certificate_shows_the_certificate_as_a_second_line_and_a_public_one_shows_none() {
+    let mem = MemStore::demo();
+    let mut lan = probe("LAN store", "https://store.lan:8443/catalog.json");
+    lan.tls = "Certificate: no public authority signs it. For CN=store.lan, valid until 2027-03-01. SHA-256 ABCD EF01".into();
+    mem.set_probe("https://store.lan:8443/catalog.json", lan);
+    mem.set_probe("https://team.example.test/catalog.json", probe("Team store", "https://team.example.test/catalog.json"));
+    let mut h = host(&mem, 1280, 1000);
+    for (address, shows) in [("https://store.lan:8443/catalog.json", true), ("https://team.example.test/catalog.json", false)] {
+        tap(&mut h, "Settings");
+        tap_far(&mut h, "Add a catalog");
+        press(&mut h, UiKey::Enter);
+        retype(&mut h, 8, address);
+        press(&mut h, UiKey::Enter);
+        let l = h.record();
+        assert_eq!(has_text(&l, "THE SERVER'S CERTIFICATE") && has_text(&l, "no public authority signs it"), shows, "{address}: {:?}", l.texts());
+        assert!(has_text(&l, "THE KEY'S FINGERPRINT"), "the key line is always there");
+        press(&mut h, UiKey::Esc);
+        tap(&mut h, "Installed");
     }
 }

@@ -1041,7 +1041,12 @@ impl Services {
         if self.agents_cfg().claude.enabled || self.agents_cfg().copilot.enabled {
             self.ext_status.refresh(self.agents_cfg());
         }
-        let browser_data = crate::profilestore::sign_in_for(self, user);
+        // F-VAULT-21: an account whose vault was created just now starts with browser data protection on (nothing to migrate)
+        let browser_data = if matches!(user_state, VaultState::Created) && crate::profilestore::apply_new_account_default(self, user) {
+            iyakki_shared::profilestore::SignIn::Opened { from_backup: false }
+        } else {
+            crate::profilestore::sign_in_for(self, user)
+        };
         LoginReport { user_vault: user_state, system_vault: sys_state, browser_data }
     }
 
@@ -2230,6 +2235,11 @@ mod tests {
         out
     }
 
+    /// The secret names of a person's vault without the browser-data key that a new account gets at its first sign-in (F-VAULT-21).
+    fn names_without_browser_key(s: &Services, user: &str) -> Vec<String> {
+        s.user_names(user).unwrap().into_iter().filter(|n| n != iyakki_shared::profilestore::VAULT_SECRET).collect()
+    }
+
     #[test]
     fn vault_lifecycle_across_logins() {
         let (s, _, _) = svc("life", none);
@@ -2242,8 +2252,8 @@ mod tests {
         let r = s.on_login("amy", "amy-pass-123", false);
         assert_eq!((r.user_vault, r.system_vault), (VaultState::Created, VaultState::NotApplicable));
         s.user_set("amy", "note", "amys").unwrap();
-        assert_eq!(s.user_names("amy").unwrap(), vec!["note"]);
-        assert_eq!(s.user_names("root").unwrap(), vec!["my-token"], "vaults are separate");
+        assert_eq!(names_without_browser_key(&s, "amy"), vec!["note"]);
+        assert_eq!(names_without_browser_key(&s, "root"), vec!["my-token"], "vaults are separate");
         // while an admin has unlocked it, a second admin signing in gets their own slot
         let r = s.on_login("bob", "bob-pass-123", true);
         assert_eq!(r.system_vault, VaultState::Unlocked);
@@ -2253,7 +2263,7 @@ mod tests {
         assert!(!s.user_vault_unlocked("amy") && s.user_names("amy").is_err());
         // back in, the data is still there
         s.on_login("amy", "amy-pass-123", false);
-        assert_eq!(s.user_names("amy").unwrap(), vec!["note"]);
+        assert_eq!(names_without_browser_key(&s, "amy"), vec!["note"]);
     }
 
     #[test]
@@ -2302,12 +2312,12 @@ mod tests {
         s.on_password_change("amy", "old-pass-123", "new-pass-123");
         assert!(matches!(s.on_login("amy", "old-pass-123", false).user_vault, VaultState::Locked(_)));
         assert_eq!(s.on_login("amy", "new-pass-123", false).user_vault, VaultState::Unlocked);
-        assert_eq!(s.user_names("amy").unwrap(), vec!["k"], "secrets survive a normal password change");
+        assert_eq!(names_without_browser_key(&s, "amy"), vec!["k"], "secrets survive a normal password change");
         // an admin reset can't recover them: the vault is replaced with a fresh empty one
         s.on_logout("amy", false);
         s.reset_user_vault("amy").unwrap();
         assert_eq!(s.on_login("amy", "admin-set-pw-1", false).user_vault, VaultState::Created);
-        assert!(s.user_names("amy").unwrap().is_empty());
+        assert!(names_without_browser_key(&s, "amy").is_empty());
     }
 
     #[test]

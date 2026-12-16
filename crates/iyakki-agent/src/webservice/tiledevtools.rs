@@ -211,4 +211,48 @@ mod tests {
         let e = p.read_text_file("/definitely/not/here", 100).unwrap_err();
         assert!(e.contains("/definitely/not/here"), "{e}");
     }
+
+    /// F-SDK-2364 (real part, 2026-12-15): the port over the REAL core (its files rules on a real home folder) and the REAL network check against a real listener on this machine's
+    /// loopback: one port open, one closed. Not covered: ping, a host on the network, the browser tile asking.
+    #[test]
+    fn the_port_over_the_real_core_reads_a_real_home_file_and_checks_a_real_open_and_a_closed_port() {
+        use iyakki_proxy::{Upstream, UpstreamResponse};
+        struct Dead;
+        impl Upstream for Dead {
+            fn request(&self, _: &str, _: &str, _: &[(String, String)], _: &[u8]) -> Result<UpstreamResponse, String> {
+                Err("offline".into())
+            }
+        }
+        let root = iyakki_testkit::TestRoot::new("devtools-real");
+        let svc = crate::services::Services::open(&root.dir("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
+        svc.on_login("amy", "amy-pass-123", false);
+        let home = crate::scope::home_root_for_writes("amy", svc.dir());
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join("notes.txt"), "hello from a real file").unwrap();
+        struct People;
+        impl iyakki_core_api::PolicySource for People {
+            fn policy_of(&self, user: &str) -> Option<iyakki_sec::policy::Policy> {
+                (user == "amy").then(|| iyakki_sec::policy::Role::Admin.template())
+            }
+        }
+        let core: Arc<dyn Core> = Arc::new(crate::corehandle::AgentCore::new(svc).with_policies(Arc::new(People)));
+        let lines: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+        let l2 = lines.clone();
+        let mut p = ServicesDevTools::new(core, "amy", Arc::new(move |a: &str, d: &str| l2.lock().unwrap().push(format!("{a} {d}"))));
+        assert_eq!(p.read_text_file(home.join("notes.txt").to_str().unwrap(), 100).unwrap(), "hello from a real file");
+        assert!(p.read_text_file(home.join("notes.txt").to_str().unwrap(), 3).unwrap_err().contains("at most"));
+        assert!(p.read_text_file(home.join("missing.txt").to_str().unwrap(), 100).is_err());
+        let open = root.listener();
+        let open_port = open.local_addr().unwrap().port();
+        let closed_port = iyakki_testkit::closed_port();
+        p.net_ports("127.0.0.1", &format!("{open_port},{closed_port}")).unwrap();
+        let text = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.net_poll() {
+            Some(s) if s.finished => Ok(s.text),
+            Some(_) => Err("the check is still running".to_string()),
+            None => Err("no check".to_string()),
+        });
+        assert!(text.contains(&format!("{open_port}  open")) && text.contains(&format!("{closed_port}  closed")), "{text}");
+        assert!(p.net_poll().is_none(), "a finished check is let go");
+        drop(open);
+    }
 }

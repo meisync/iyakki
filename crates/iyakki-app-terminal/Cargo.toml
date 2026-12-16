@@ -13,6 +13,8 @@ iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
 iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
 
 [dev-dependencies]
+# build-once for the wasm guest module, and the test rules (docs/development/TEST-FRAMEWORK.md)
+iyakki-testkit = { path = "../iyakki-testkit" }
 iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
 iyakki-sdk-tile = { path = "../iyakki-sdk-tile" }
 iyakki-tile-host = { path = "../iyakki-tile-host" }

@@ -21,7 +21,7 @@ const STATUS_EVERY: u64 = 15;
 #[derive(Default)]
 pub(super) struct BackgroundUi {
     /// The apps kept running without a screen, in the order they were sent.
-    held: Vec<(PApp, Box<dyn App>)>,
+    pub(super) held: Vec<(PApp, Box<dyn App>)>,
     reg: Registry,
     /// The inbox keys of the waiting lines already raised: one line for each time an app starts to wait.
     raised: Vec<String>,

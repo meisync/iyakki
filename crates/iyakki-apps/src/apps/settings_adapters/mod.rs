@@ -218,6 +218,8 @@ pub(crate) fn real_registry(env: &Env) -> iyakki_app_settings::Registry {
 }
 
 #[cfg(test)]
+mod served_sound_tests;
+#[cfg(test)]
 mod network_tests;
 #[cfg(test)]
 mod tests;

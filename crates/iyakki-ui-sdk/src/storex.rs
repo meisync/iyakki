@@ -126,6 +126,9 @@ pub struct StoreProbe {
     pub serial: u64,
     /// The key's fingerprint, grouped for reading.
     pub fingerprint: String,
+    /// The server's certificate when no public authority signs it (a LAN store): who it is for, until when and its fingerprint, as one text.
+    /// Empty when the public roots check the server. The person's yes pins this together with the key.
+    pub tls: String,
 }
 
 /// One publisher of the catalogs.

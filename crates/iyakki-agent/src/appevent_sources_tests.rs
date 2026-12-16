@@ -1110,3 +1110,57 @@ fn a_handler_starts_a_published_flow_in_the_running_engine_and_an_unpublished_on
     assert!(a.start_flow("pat", "other-app", "Event target").unwrap_err().contains("flows.start"));
     assert!(a.audit().iter().any(|l| l == "flow sample: Event target"), "{:?}", a.audit());
 }
+
+/// F-SDK-7902 against the real firewall engine (`iyakki_fw::Engine`, its real rule checks, its Keep/Revert countdown and its own change hook; only the
+/// kernel backend, the clock, the name lookup and the store are made-up): a change the engine makes is announced through the listener on the real
+/// services' app event hub as one word, and nothing of the rule (its address) reaches the app.
+#[test]
+fn a_real_firewall_engine_announces_its_own_changes_through_the_hub_as_one_word_each() {
+    use iyakki_fw::backend::FakeBackend;
+    use iyakki_fw::engine::{Clock, Resolver, Saved, Store};
+    struct Clk;
+    impl Clock for Clk {
+        fn now(&self) -> i64 {
+            2_000_000
+        }
+    }
+    struct NoDns;
+    impl Resolver for NoDns {
+        fn resolve(&self, _: &str) -> Result<Vec<std::net::IpAddr>, String> {
+            Err("none".into())
+        }
+    }
+    #[derive(Default)]
+    struct Mem(std::sync::Mutex<Option<Saved>>);
+    impl Store for Mem {
+        fn load(&self) -> Result<Option<Saved>, String> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+        fn save(&self, s: &Saved) -> Result<(), String> {
+            *self.0.lock().unwrap() = Some(s.clone());
+            Ok(())
+        }
+    }
+    let s = svc("realfw");
+    let hub = &*s.app_events;
+    listen(hub, "pat", &["firewall.changed"]);
+    hub.start("pat", "sample");
+    let mut e = iyakki_fw::Engine::new(Box::new(FakeBackend::default()), Box::new(Clk), Box::new(NoDns), Box::new(Mem::default()));
+    e.boot(false);
+    e.set_on_change(firewall_change_listener(s.app_events.clone()));
+    let words = |hub: &dyn AppEvents| -> Vec<String> { hub.poll("pat", "sample", 50).iter().map(show).collect() };
+    let mut c = e.config().clone();
+    c.add(iyakki_fw::Rule::new(iyakki_fw::Kind::Ip, "198.51.100.7"));
+    e.propose(c, "admin").unwrap();
+    assert_eq!(words(hub), ["firewall.changed what=rules"]);
+    e.keep("admin").unwrap();
+    assert_eq!(words(hub), ["firewall.changed what=kept"]);
+    let mut c = e.config().clone();
+    c.add(iyakki_fw::Rule::new(iyakki_fw::Kind::Ip, "198.51.100.8"));
+    e.propose(c, "admin").unwrap();
+    assert_eq!(words(hub), ["firewall.changed what=rules"]);
+    e.revert("test").unwrap();
+    let got = words(hub);
+    assert!(got.contains(&"firewall.changed what=reverted".to_string()), "{got:?}");
+    assert!(!got.iter().any(|w| w.contains("198.51")), "no address reaches an app: {got:?}");
+}

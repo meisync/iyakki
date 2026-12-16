@@ -68,13 +68,18 @@ impl CoreAssistPort {
         let Some(l) = self.listen.as_mut() else { return };
         let Some((cap, _lock)) = l.cap.take() else { return };
         l.pause = None;
-        let Some(engine) = desk.stt_engine() else {
+        let engine = desk.stt_engine();
+        if engine.is_none() && cap.keeps_sound() {
             l.own.push(AssistEvent::Failed("No speech-to-text is set up.".into()));
             return;
-        };
+        }
         let (tx, rx) = channel();
         crate::tab::spawn(move || {
-            let r = cap.stop().and_then(|pcm| desk.transcribe(&engine, &pcm));
+            // a capture whose sound stays in the core asks the core for words (stop_words) and never calls the closure
+            let r = cap.stop_words(&|pcm| match &engine {
+                Some(e) => desk.transcribe(e, pcm),
+                None => Err("No speech-to-text is set up.".to_string()),
+            });
             let _ = tx.send(r);
         });
         l.heard = Some(rx);
@@ -209,7 +214,8 @@ impl AssistPort for CoreAssistPort {
             return Err(p.no_mic_text(&l.recorders.product(), p.t2_mic_hidden()));
         }
         let desk = l.desk.clone().unwrap_or_else(|| p.voicedesk());
-        if desk.stt_engine().is_none() {
+        // a recorder whose sound stays in the core is turned into words by the core's own engine: this screen needs none
+        if desk.stt_engine().is_none() && l.recorders.keeps_sound() {
             return Err("No speech-to-text is set up. Install Whisper with Settings -> Models (Lemonade) or set one in Settings -> Voice.".into());
         }
         // the one microphone: a dictation or a recording holds it
@@ -395,6 +401,79 @@ mod tests {
         assert_eq!(answer(&mut p), vec![AssistEvent::Heard("make it sound polite".into())]);
         assert!(!p.listening());
         assert!(MicLock::take(false).is_ok(), "the microphone is let go once it was heard");
+    }
+
+    /// A recording of the core (KI-9546, KI-21101): no sound on the screen; `stop()` is the served-sound sentence, `stop_words` the core's words.
+    struct Served(Result<String, String>);
+    impl Capture for Served {
+        fn level(&self) -> f32 {
+            0.5
+        }
+        fn elapsed(&self) -> std::time::Duration {
+            std::time::Duration::from_secs(1)
+        }
+        fn is_full(&self) -> bool {
+            false
+        }
+        fn is_alive(&mut self) -> bool {
+            true
+        }
+        fn keeps_sound(&self) -> bool {
+            false
+        }
+        fn stop(self: Box<Self>) -> Result<Vec<i16>, String> {
+            Err("The sound stays in the core: this screen is given words, not a recording.".into())
+        }
+        fn stop_words(self: Box<Self>, _t: &dyn Fn(&[i16]) -> Result<String, String>) -> Result<String, String> {
+            self.0
+        }
+    }
+
+    struct ServedRecs(Result<String, String>);
+    impl Recorders for ServedRecs {
+        fn mics(&self) -> Vec<vd::Mic> {
+            vec![vd::Mic { id: "core".into(), label: "Core mic".into(), usb: false }]
+        }
+        fn product(&self) -> String {
+            "Test".into()
+        }
+        fn keeps_sound(&self) -> bool {
+            false
+        }
+        fn start(&self, _cmd: &str, _max: usize) -> Result<Box<dyn Capture>, String> {
+            Ok(Box::new(Served(self.0.clone())))
+        }
+    }
+
+    fn served_listener(tag: &str, said: Result<String, String>, engine: Option<iyakki_shared::voice::SpeechEngine>) -> CoreAssistPort {
+        let cx = cx_with_admin_store(tag);
+        CoreAssistPort::with_kit(&cx, kit(ready(), changed("x"))).with_listen(Arc::new(ServedRecs(said)), Some(Arc::new(Desk(engine, "never used".into()))))
+    }
+
+    /// KI-9546 / KI-21101: Say an instruction on a screen whose sound stays in the core fills the instruction line with the core's words, with or without an
+    /// engine on the screen's side.
+    #[test]
+    fn a_spoken_instruction_on_a_served_recorder_arrives_as_the_cores_words() {
+        let _turn = crate::apps::voice_rec_sdk::TEST_MIC_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for (tag, eng) in [("assist-sdk-served-eng", engine()), ("assist-sdk-served-noeng", None)] {
+            let mut p = served_listener(tag, Ok("make it sound polite".into()), eng);
+            p.listen().unwrap();
+            p.stop_listening();
+            assert_eq!(answer(&mut p), vec![AssistEvent::Heard("make it sound polite".into())], "{tag}");
+        }
+    }
+
+    /// KI-9546: Stop listening with nothing said is a plain sentence, never the served-sound one.
+    #[test]
+    fn stop_listening_on_a_served_recorder_with_nothing_said_is_a_plain_line() {
+        let _turn = crate::apps::voice_rec_sdk::TEST_MIC_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for said in [Err(vd::NO_SPEECH.to_string()), Ok(String::new())] {
+            let mut p = served_listener("assist-sdk-served-silent", said, None);
+            p.listen().unwrap();
+            p.stop_listening();
+            let got = answer(&mut p);
+            assert!(matches!(&got[0], AssistEvent::Failed(e) if e.contains("did not hear an instruction") && !e.contains("stays in the core")), "{got:?}");
+        }
     }
 
     #[test]

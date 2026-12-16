@@ -253,6 +253,17 @@ fn adding_a_local_cluster_shows_the_cost_warning_and_asks_before_it_adds() {
 }
 
 #[test]
+fn this_machine_stays_visible_and_the_page_says_so_instead_of_saying_it_is_hidden() {
+    // KI-22001 (found on the Lenovo 2026-12-15): Hide from users on the built-in row answered "This machine is hidden to users." while the registry
+    // keeps it visible (the built-in cluster is always visible to users), and the row showed no badge.
+    let (m, mut h) = page();
+    key(&mut h, 'v');
+    assert!(m.calls().is_empty(), "nothing is asked of the registry for the built-in cluster: {:?}", m.calls());
+    assert!(status(&h).contains("always visible"), "{}", status(&h));
+    assert!(!status(&h).contains("hidden"), "{}", status(&h));
+}
+
+#[test]
 fn visibility_to_users_and_advanced_flip_and_say_what_they_do() {
     let (m, mut h) = page();
     choose(&mut h, 1);

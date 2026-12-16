@@ -30,7 +30,11 @@ fn g(dir: &Path, args: &[&str]) -> String {
 const BOARD: &str = "# Feature board\n\n<!-- summary:start -->done 0 · partial 0 · planned 3 · blocked 0 · deprecated 0 · total 3<!-- summary:end -->\n\n| ID | Feature | Status | Tests | Started | Finished | Notes |\n|---|---|---|---|---|---|---|\n| F-A-01 | Make the first thing | planned |  |  |  |  |\n| F-A-02 | Make the second thing | planned |  |  |  |  |\n| F-A-03 | Make the third thing | planned |  |  |  |  |\n";
 
 fn repo(tag: &str) -> PathBuf {
-    let d = tmp(tag);
+    repo_in(tmp(tag))
+}
+
+/// The test repository in a folder the caller owns (a test on the kit passes a folder of its private root).
+fn repo_in(d: PathBuf) -> PathBuf {
     g(&d, &["init", "-q", "-b", "main"]);
     std::fs::write(d.join("a.txt"), "one\ntwo\nthree\n").unwrap();
     std::fs::write(d.join("FEATURES.md"), BOARD).unwrap();
@@ -1804,6 +1808,66 @@ fn setting_the_ledger_refreshes_every_merge_status_and_a_broken_ledger_never_sto
     let id = m.spawn(nt("Despite a broken ledger")).unwrap();
     done(&m, &id);
     assert_eq!(status(&m, &id), Status::Done);
+}
+
+// Gate 2026-12-15 (work_hub inbox tests, "index.lock: File exists"): when a task is paused or fails, the feature ledger commits the tree as
+// work in progress (`git add`, `git commit` in the task's tree). That ran AFTER the status said Paused and OUTSIDE the manager's git lock, so
+// whoever saw "Paused" and asked for the diff at once (a person, the hand-on to another model) ran `git add` in the same tree at the same
+// time and one of the two failed on git's index lock. The test asks, from inside every ledger write, whether the manager's git lock is held.
+#[test]
+fn the_ledgers_git_work_at_a_pause_holds_the_managers_git_lock_so_a_diff_right_after_the_pause_cannot_meet_it() {
+    struct Watching {
+        inner: MemStore,
+        mgr: Mutex<Option<Manager>>,
+        seen: Mutex<Vec<(bool, String)>>,
+        appended: iyakki_testkit::Counter,
+    }
+    impl FeatureStore for Watching {
+        fn append(&self, feature: &str, event: &Event) -> Result<(), LedgerError> {
+            let held = self.mgr.lock().unwrap().as_ref().is_some_and(|m| m.git_lock_held());
+            self.seen.lock().unwrap().push((held, format!("{event:?}").chars().take(60).collect()));
+            let r = self.inner.append(feature, event);
+            self.appended.bump();
+            r
+        }
+        fn events(&self, feature: &str) -> Result<Vec<Event>, LedgerError> {
+            self.inner.events(feature)
+        }
+        fn features(&self) -> Result<Vec<String>, LedgerError> {
+            self.inner.features()
+        }
+    }
+    iyakki_testkit::run("ledger-git-lock", |cx| {
+        let root = repo_in(cx.root().dir("repo"));
+        let store = Arc::new(Watching { inner: MemStore::new(), mgr: Mutex::new(None), seen: Mutex::new(vec![]), appended: iyakki_testkit::Counter::new() });
+        let m = Manager::open(&root, &root.join("FEATURES.md"));
+        *store.mgr.lock().unwrap() = Some(m.clone());
+        m.set_ledger(LedgerHook::new(store.clone(), Arc::new(iyakki_shared::featureledger_auto::CliGit::new(&root)), "main", "boot-A"));
+        let wrote = Arc::new(iyakki_testkit::Counter::new());
+        let w2 = wrote.clone();
+        m.set_runner(runner(Arc::new(move |spec, etx, cancel, _| {
+            // the run changes a file (so the pause has something to commit) and then works until it is told to stop
+            std::fs::write(spec.tree.join("wip.txt"), "half done\n").unwrap();
+            w2.bump();
+            iyakki_testkit::wait_until(RUN_BACKSTOP, || cancel.load(Ordering::SeqCst));
+            let _ = etx.send(RunEvent::Stopped { reason: "stopped".into() });
+        })));
+        let id = m.spawn(nt("pause under the lock")).unwrap();
+        wrote.wait_at_least(1, "the run to change a file", iyakki_testkit::BUDGET);
+        until("running", || status(&m, &id) == Status::Running);
+        let before = store.appended.get();
+        m.pause(&id).unwrap();
+        until("paused", || status(&m, &id) == Status::Paused);
+        // the ledger's line for the stop is written after its git work: wait for it (woken by the write itself)
+        store.appended.wait_at_least(before + 1, "the ledger line of the pause", iyakki_testkit::BUDGET);
+        let seen = store.seen.lock().unwrap().clone();
+        let at_pause = &seen[before as usize..];
+        assert!(at_pause.iter().all(|(held, _)| *held), "every ledger write of the pause was made with the git lock held: {at_pause:?}");
+        // and the diff asked for right after the pause works (it stages and commits in the same tree)
+        assert!(m.diff(&id).unwrap().contains("wip.txt"));
+        *store.mgr.lock().unwrap() = None; // the store holds the manager and the manager holds the store: let go
+        m.shutdown();
+    });
 }
 
 // F-IDE-64 / F-IDE-65: restart detection when the ledger is set, and resume by the card's mode

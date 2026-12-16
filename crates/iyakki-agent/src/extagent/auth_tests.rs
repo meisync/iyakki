@@ -17,10 +17,7 @@ impl iyakki_proxy::Upstream for Off {
 }
 
 fn tmp(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("iyakki-auth-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    std::fs::canonicalize(&d).unwrap()
+    crate::testdir::short("auth", tag)
 }
 
 /// Prints `loggedIn: true` only when it was started with the expected HOME and CLAUDE_CONFIG_DIR (the file `expect` names the

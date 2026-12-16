@@ -341,6 +341,16 @@ pub fn latest_brief_text(user: &str) -> String {
 /// What the stock bar shows now, and a background round when one is due (never on the caller's thread: the answer is the last one kept).
 /// Nothing is asked of the network unless the switch, the person's yes and the key are all in place (`Market::refresh`).
 pub fn view(svc: &Arc<Services>, user: &str) -> StockBarView {
+    view_with(svc, user, Arc::new(FinnhubSource { web: web() })).0
+}
+
+/// Both reads one source must answer for the periodic round (a trait object cannot name two traits).
+pub trait RoundSource: QuoteSource + NewsSource + Send + Sync + 'static {}
+impl<T: QuoteSource + NewsSource + Send + Sync + 'static> RoundSource for T {}
+
+/// [`view`] over a named source: the same gates and the same background round, and the handle of that round when one was started (none when nothing was due),
+/// so a test can wait for the round itself instead of a clock (F-SDK-9916).
+pub fn view_with(svc: &Arc<Services>, user: &str, src: Arc<dyn RoundSource>) -> (StockBarView, Option<std::thread::JoinHandle<()>>) {
     let p = q::person(svc.dir(), user);
     let keys = VaultKeys(svc.clone());
     let start = {
@@ -367,16 +377,17 @@ pub fn view(svc: &Arc<Services>, user: &str) -> StockBarView {
     if brief_due {
         spawn_brief(svc.clone(), user.to_string());
     }
+    let mut round = None;
     if start {
         let (svc, user, p) = (svc.clone(), user.to_string(), p.clone());
-        std::thread::spawn(move || {
+        round = Some(std::thread::spawn(move || {
             let mut m = {
                 let g = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 g.get(&user).map(|s| s.market.clone()).unwrap_or_default()
             };
-            let (keys, src) = (VaultKeys(svc), FinnhubSource { web: web() });
-            m.refresh(&p, &user, &keys, &src, &SystemClock);
-            m.refresh_news(&p, &user, &keys, &src, &SystemClock);
+            let keys = VaultKeys(svc);
+            m.refresh(&p, &user, &keys, &*src, &SystemClock);
+            m.refresh_news(&p, &user, &keys, &*src, &SystemClock);
             let svc2 = keys.0.clone();
             {
                 let mut g = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -391,10 +402,10 @@ pub fn view(svc: &Arc<Services>, user: &str) -> StockBarView {
             if let Some(s) = g.get_mut(&user) {
                 s.busy = false;
             }
-        });
+        }));
     }
     let g = slots().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    g.get(user).map(|s| s.market.view(&p, &keys, user)).unwrap_or_else(|| Market::default().view(&p, &keys, user))
+    (g.get(user).map(|s| s.market.view(&p, &keys, user)).unwrap_or_else(|| Market::default().view(&p, &keys, user)), round)
 }
 
 /// The clock time `HH:MM` (the person's zone) of a unix time.
@@ -1156,5 +1167,23 @@ mod tests {
         q::set_news(svc.dir(), "partial", false).unwrap();
         assert!(request_refresh(&svc, "partial", "news").unwrap_err().contains("news is off"));
     }
-}
 
+    #[test]
+    fn the_periodic_round_fetches_over_the_named_source_only_with_the_yes_and_the_key_and_frees_itself() {
+        // nothing switched on and no yes: nothing is due, no round starts, nothing is asked of the source
+        let svc = services("round-gates");
+        let (_, h) = view_with(&svc, "roundless", Arc::new(Both));
+        assert!(h.is_none(), "a round started without the person's yes");
+        // yes, bar, news and key: one round runs on its own thread over the source and its words are in the next view
+        let svc = ready("round", "rounder");
+        let (_, h) = view_with(&svc, "rounder", Arc::new(Both));
+        h.expect("a round is due").join().unwrap();
+        let v = serde_json::from_str::<serde_json::Value>(&view_json(&svc, "rounder")).unwrap();
+        assert_eq!(v["news"]["failed"], false, "{v}");
+        assert_eq!(v["news"]["items"][0]["summary"], "The whole story, said in full.", "{v}");
+        // the round freed itself: the press of a button right after is the ten-second rule, not `Already refreshing`
+        assert_eq!(refresh_with(&svc, "rounder", "stocks", &Both, &Both).unwrap_err(), q::TOO_SOON);
+        // and a second view at once starts no second round
+        assert!(view_with(&svc, "rounder", Arc::new(Both)).1.is_none());
+    }
+}

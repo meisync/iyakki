@@ -32,10 +32,9 @@ iyakki-core static 2
 iyakki-core stubsleep 1
 iyakki-core-fake sleep 1
 iyakki-core-local elapsed 1
-iyakki-dash sleep 6
+iyakki-dash sleep 4
 iyakki-dash elapsed 1
 iyakki-dash port 1
-iyakki-dash attempts 1
 iyakki-dash cluster 1
 iyakki-devctl sleep 1
 iyakki-drivers sleep 1

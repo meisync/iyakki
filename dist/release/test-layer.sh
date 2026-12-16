@@ -4,7 +4,8 @@
 # Order: (1) every workspace crate must have a layer; (2) when a green stamp matches the inputs of the layer the tests are skipped ("SKIP stamp <commit>"),
 # unless --no-stamps; (3) the layer's tests run through dist/release/test-with-rerun.sh (failed tests are run again alone); (4) only a COMPLETE PASSING run
 # with no extra cargo arguments writes the stamp (target/alpha-check/stamps/<layer>) for the input hash taken BEFORE the run.
-# Exit: 0 passed, 3 passed with a known flaky test (no stamp), 10 skipped because of a green stamp, 1 failed or broke, 2 usage.
+# Exit: 0 passed, 3 passed with a known flaky test (no stamp), 10 skipped because of a green stamp, 1 failed or broke, 2 usage,
+# 28 stopped because the disk is full (the machine, not the code: docs/development/GATE-STABILITY.md).
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"

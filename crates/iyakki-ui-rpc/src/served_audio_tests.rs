@@ -11,6 +11,7 @@ use iyakki_voice_model::voicedesk::fakes::FakeRecorders;
 use iyakki_voice_model::voicedesk::Recorders;
 
 use crate::Host;
+use iyakki_ui_client::server::RpcServe;
 
 // ---------------------------------------------------------------------------------------------------------------------------- the fakes
 
@@ -644,4 +645,118 @@ fn a_microphone_that_will_not_open_says_why_in_words_the_person_can_act_on() {
     assert!(open_failed("audio open error: No such file or directory").contains("no microphone"));
     let other = open_failed("something odd");
     assert!(other.starts_with("The microphone could not be opened") && other.contains("something odd"), "{other}");
+}
+
+// ------------------------------------------------------------------------------------- KI-21201: no way out of a recording leaves the microphone open
+
+fn open_mics(m: &Machine) -> usize {
+    m.helpers.rec.clone().unwrap().open()
+}
+
+#[test]
+fn a_cancel_a_stop_a_mute_and_a_second_start_each_leave_no_microphone_open() {
+    let m = machine("ki21201-ways", true);
+    m.sign_in(1, "bob");
+    let o = m.recording();
+    o.serve(&m.reg(1), "approve", json!(["dictation"])).unwrap();
+    record(&m, 1, &o, "dictation").unwrap();
+    assert_eq!(open_mics(&m), 1);
+    // Cancel recording: the screen asks the core to throw the sound away
+    o.serve(&m.reg(1), "discard", json!([1])).unwrap();
+    assert_eq!(open_mics(&m), 0, "a cancel closes the microphone");
+    record(&m, 1, &o, "dictation").unwrap();
+    o.serve(&m.reg(1), "stop", json!([2])).unwrap();
+    assert_eq!(open_mics(&m), 0, "a stop closes the microphone");
+    record(&m, 1, &o, "dictation").unwrap();
+    record(&m, 1, &o, "dictation").unwrap();
+    assert_eq!(open_mics(&m), 1, "a second start ends the first");
+    m.env.v.lock().unwrap().my_muted = true;
+    assert_eq!(o.serve(&m.reg(1), "state", json!([4])).unwrap(), json!("muted"));
+    assert_eq!(open_mics(&m), 0, "a mute closes the microphone");
+}
+
+#[test]
+fn a_screen_that_disconnects_while_recording_closes_the_microphone_and_keeps_nothing() {
+    let m = machine("ki21201-disconnect", true);
+    m.sign_in(7, "bob");
+    let o = Arc::new(m.recording());
+    o.serve(&m.reg(7), "approve", json!(["dictation"])).unwrap();
+    record(&m, 7, &o, "dictation").unwrap();
+    let held: Arc<dyn Served> = o.clone();
+    let id = m.reg(7).add(Obj::Served(held));
+    drop(o);
+    assert_eq!(open_mics(&m), 1, "the connection still holds the recording");
+    assert_eq!(m.host.held(7), 1);
+    let _ = id;
+    // the socket closes: the host lets go of everything the connection held
+    m.host.release(7, None);
+    assert_eq!(open_mics(&m), 0, "the screen is gone and so is the capture");
+    assert!(m.env.heard.lock().unwrap().is_empty(), "nothing was turned into text");
+    m.sign_in(7, "bob");
+    let b = m.recording();
+    b.serve(&m.reg(7), "approve", json!(["dictation"])).unwrap();
+    assert!(record(&m, 7, &b, "dictation").is_ok(), "the microphone is free for the next recording");
+}
+
+#[test]
+fn a_sign_out_closes_the_microphone_not_only_the_state() {
+    let m = machine("ki21201-signout", true);
+    m.sign_in(1, "bob");
+    let stops: &'static iyakki_shared::sessionend::StopSet = Box::leak(Box::new(iyakki_shared::sessionend::StopSet::new()));
+    let mut of = m.of.clone();
+    of.recording_stops = stops;
+    let o = RecordingObj::new(of);
+    o.serve(&m.reg(1), "approve", json!(["dictation"])).unwrap();
+    record(&m, 1, &o, "dictation").unwrap();
+    assert_eq!(open_mics(&m), 1);
+    assert_eq!(stops.stop_all(), 1);
+    assert_eq!(open_mics(&m), 0, "the capture is let go at the sign-out");
+}
+
+// ---- the screen's side: a capture of the core that is let go without Stop or Cancel still tells the core (the page, the app or the port is dropped)
+
+#[derive(Default)]
+struct CountingCore {
+    calls: Mutex<Vec<String>>,
+}
+impl CaptureCalls for CountingCore {
+    fn level(&self, _id: u64) -> f32 {
+        0.2
+    }
+    fn state(&self, _id: u64) -> String {
+        "recording".into()
+    }
+    fn stop(&self, id: u64) -> Result<String, String> {
+        lock(&self.calls).push(format!("stop {id}"));
+        Ok("words".into())
+    }
+    fn discard(&self, id: u64) -> Result<(), String> {
+        lock(&self.calls).push(format!("discard {id}"));
+        Ok(())
+    }
+}
+
+fn capture_of(core: &Arc<CountingCore>) -> Box<dyn iyakki_voice_model::voicedesk::Capture> {
+    Box::new(CoreCapture::new(core.clone(), 5))
+}
+
+#[test]
+fn a_core_capture_let_go_without_stop_or_cancel_throws_the_sound_away_in_the_core() {
+    let core = Arc::new(CountingCore::default());
+    let cap = capture_of(&core);
+    drop(cap);
+    assert_eq!(lock(&core.calls).as_slice(), ["discard 5"], "the page that was left, the app that was closed: the microphone is let go");
+}
+
+#[test]
+fn a_core_capture_that_is_cancelled_or_stopped_tells_the_core_exactly_once() {
+    let core = Arc::new(CountingCore::default());
+    capture_of(&core).cancel();
+    assert_eq!(lock(&core.calls).as_slice(), ["discard 5"], "Cancel recording: one discard, not two");
+    let core = Arc::new(CountingCore::default());
+    assert_eq!(capture_of(&core).stop_words(&|_| unreachable!()).unwrap(), "words");
+    assert_eq!(lock(&core.calls).as_slice(), ["stop 5"], "a stop that gave words is not followed by a discard");
+    let core = Arc::new(CountingCore::default());
+    assert!(capture_of(&core).stop().is_err());
+    assert_eq!(lock(&core.calls).as_slice(), ["discard 5"]);
 }

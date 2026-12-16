@@ -196,3 +196,27 @@ fn the_door_audits_a_rename_a_move_and_a_ranged_read_by_names_and_never_a_token(
     assert!(call(DriveReq::ReadRange { provider: GOOGLE.into(), session: "x".into(), offset: 0, len: MAX_RANGE_BYTES + 1 }).is_err());
     assert_eq!(fake.with(|f| f.log.len()), n);
 }
+
+/// F-SDK-9950 through the REAL door (real services, the person's real vault, the real HTTP client over a socket on this computer to the made-up Google): a file
+/// whose checksum Google reports differently is refused in words at the last range, the earlier ranges are handed over, and the audit and the data folder
+/// hold no token.
+#[test]
+fn a_wrong_md5_is_refused_at_the_last_range_through_the_real_door_and_no_token_is_left_in_the_audit() {
+    let (s, _d) = crate::gdrive_door_tests::svc_for_drive2("md5-door");
+    let fake = crate::gdrive_fake_tests::FakeGoogle::start();
+    let door = crate::gdrive_door_tests::door_for_drive2(&s, &fake);
+    crate::gdrive_door_tests::connect_for_drive2(&s, &door, &fake);
+    let call = |q: DriveReq| door.call("pat", "files", &q);
+    fake.with(|f| {
+        f.add_file("root", "f.bin", "application/octet-stream", &big_bytes(5000));
+        f.corrupt_md5 = true;
+    });
+    let DriveReply::ReadInfo { session, size, .. } = call(DriveReq::ReadOpen { provider: GOOGLE.into(), path: "f.bin".into(), resume_at: 0 }).unwrap() else { panic!() };
+    assert!(call(DriveReq::ReadRange { provider: GOOGLE.into(), session: session.clone(), offset: 0, len: 2000 }).is_ok());
+    let e = call(DriveReq::ReadRange { provider: GOOGLE.into(), session, offset: 2000, len: (size - 2000) as usize }).unwrap_err();
+    assert!(e.contains("did not arrive intact") && e.contains("checksum"), "{e}");
+    let log = door.audit_lines().join("\n");
+    for needle in ["at-1", "rt-1", crate::gdrive_fake_tests::CLIENT_SECRET, "Bearer"] {
+        assert!(!log.contains(needle) && !e.contains(needle), "{needle} leaked:\n{log}\n{e}");
+    }
+}

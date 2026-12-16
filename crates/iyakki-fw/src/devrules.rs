@@ -139,6 +139,7 @@ pub fn plan(cfg: &Config, w: &Want, now: i64, ipv6: bool) -> (Config, Vec<(Strin
 /// Apply [`plan`] to the engine. Nothing is done while the person has a change waiting for Keep. Returns the changes for the audit log.
 pub fn sync(h: &Handle, w: &Want, who: &str) -> Result<Vec<(String, String)>, String> {
     let mut e = h.lock();
+    e.sync_clock();
     if matches!(e.status(), Status::Pending { .. }) {
         return Ok(vec![]);
     }

@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-pub use iyakki_shared::devmode::input::{canonical_key, parse_chord, valid_key, InputEv, PointerStep};
+pub use iyakki_shared::devmode::input::{canonical_key, parse_chord, text_size_level, valid_key, InputEv, PointerStep, TEXT_SIZES};
 
 /// Biggest queue between the listener and the shell.
 pub const MAX_QUEUE: usize = 256;
@@ -43,6 +43,11 @@ fn hand() -> std::sync::MutexGuard<'static, Hand> {
     H.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// The words a text size may be said in.
+pub fn text_size_words() -> String {
+    format!("text size: {} (or one of the factors {})", iyakki_shared::devmode::input::TEXT_SIZES.map(|(n, _)| n).join(", "), iyakki_shared::devmode::input::TEXT_SIZES.map(|(_, f)| f.to_string()).join(", "))
+}
+
 /// Check an event before it is queued.
 pub fn validate(e: &InputEv) -> Result<(), String> {
     let ok = |v: i32| (0..=MAX_COORD).contains(&v);
@@ -63,6 +68,13 @@ pub fn validate(e: &InputEv) -> Result<(), String> {
         // F-DEV-28: a drag; the press is held at most 5 s and the travel takes at most 10 s
         InputEv::Drag(a, b, c, d, hold, ms, _) if ok(*a) && ok(*b) && ok(*c) && ok(*d) && *hold <= 5000 && *ms <= 10_000 => Ok(()),
         InputEv::Drag(..) => Err(format!("drag: coordinates are 0 to {MAX_COORD}, the hold at most 5000 ms and the travel at most 10000 ms")),
+        // F-DEV-36
+        InputEv::RightClick(x, y) if ok(*x) && ok(*y) => Ok(()),
+        InputEv::RightClick(..) => Err(format!("rightclick: coordinates are 0 to {MAX_COORD}")),
+        InputEv::Stepped(a, b, c, d, steps, ms) if ok(*a) && ok(*b) && ok(*c) && ok(*d) && (2..=200).contains(steps) && *ms <= 10_000 => Ok(()),
+        InputEv::Stepped(..) => Err(format!("drag: coordinates are 0 to {MAX_COORD}, --steps 2 to 200 and the travel at most 10000 ms")),
+        InputEv::TextSize(l) if (*l as usize) < iyakki_shared::devmode::input::TEXT_SIZES.len() => Ok(()),
+        InputEv::TextSize(_) => Err(text_size_words()),
         InputEv::Pointer(_, x, y) if ok(*x) && ok(*y) => Ok(()),
         InputEv::Pointer(..) => Err(format!("coordinates are 0 to {MAX_COORD}")),
         // F-DEV-31: a test surface (or 0 0: the real screen again), for 10 seconds to an hour

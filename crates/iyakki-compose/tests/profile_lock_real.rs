@@ -112,6 +112,10 @@ fn machine(tag: &str) -> Machine {
             u.set_overrides(&me, who, ov).unwrap();
         }
     }
+    // F-VAULT-21: a new account starts protected; these tests start from a plain browser profile, so the plain choice is recorded before the first sign-in
+    for who in ["bob", "ann"] {
+        iyakki_shared::profilestore::set_choice(&data, who, iyakki_shared::profilestore::Choice::Plain);
+    }
     svc.on_login("bob", "bobpass12345", false);
     svc.on_login("ann", "annpass12345", true);
     let accounts: Arc<dyn AccountsApi> = Arc::new(users.clone());

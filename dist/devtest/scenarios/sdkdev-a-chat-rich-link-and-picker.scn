@@ -1,0 +1,25 @@
+# lane sdkdev-a (2026-12-15, lenovo-105): CHAT, a finished answer with links is drawn as rich text with named links (F-SDK-624b) and the model chooser is a tree with groups and a search (F-SDK-8304); nothing is sent or changed
+name: sdkdev-a-chat-rich-link-and-picker
+devices: real
+restore: none (the chooser is cancelled; a link tap only shows a note)
+doc: opens CHAT, the chat whose answer names Yahoo Finance and Open-Meteo, taps the Open-Meteo link (a note says where it goes, nothing opens), opens the model chip: groups with counts, Manage models; the search opens a matching group; Cancel
+skip-unless-button group Ask & Create
+click group Ask & Create
+skip-unless-button CHAT
+click CHAT
+wait app=Chat
+click Use IYAKKI tools: stock_quote for AAPL, weather for Chennai, web_search for 'IYAKKI operating system
+pause 3
+shot answer
+click Open-Meteo
+shot link-note
+expect-text (?i)does not open addresses
+click Model: lemonade-local · Qwen3-VL-4B-Instruct-GGUF
+pause 2
+shot chooser
+expect-text (?i)Manage models
+expect-text (?i)\d+ models
+text claude
+expect-text Claude Code
+shot chooser-search
+click Cancel

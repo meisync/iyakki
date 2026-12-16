@@ -13,7 +13,21 @@ The crate `iyakki-testkit` (the cure) is not scanned. Owner order 2026-11-18; se
 """
 import os, re, subprocess, sys, collections
 
-ROOT = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip() if os.path.exists(".git") or True else "."
+# the repository root is where this script lives: a build host's copy has no .git (2026-12-15: the ratchet test could not run on a Mac host, so a lane
+# could not check it before the gate)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+def rust_files():
+    """Every tracked *.rs file; in a copy with no git, every *.rs file outside target/, .git/ and node_modules/ (the same set in a clean checkout)."""
+    try:
+        return subprocess.check_output(["git", "ls-files", "*.rs"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).split("\n")
+    except (subprocess.CalledProcessError, OSError):
+        found = []
+        for d, dirs, names in os.walk(ROOT):
+            dirs[:] = [x for x in dirs if x not in ("target", ".git", "node_modules")]
+            found += [os.path.relpath(os.path.join(d, n), ROOT) for n in names if n.endswith(".rs")]
+        return sorted(found)
 CATS = {
     "sleep": "sleep used for synchronisation (thread::sleep / sleep(Duration) outside a condition-polling `while`/`loop` and with no wall-clock deadline around it)",
     "elapsed": "an upper bound on elapsed time is asserted",
@@ -112,7 +126,7 @@ def crate_of(rel):
     return parts[1] if parts[0] == "crates" and len(parts) > 1 else parts[0]
 
 def collect():
-    files = subprocess.check_output(["git", "ls-files", "*.rs"], cwd=ROOT, text=True).split("\n")
+    files = rust_files()
     res = collections.defaultdict(list)
     for rel in files:
         if not rel or not rel.startswith("crates/") or rel.startswith("crates/iyakki-testkit/"):

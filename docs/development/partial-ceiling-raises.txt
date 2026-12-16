@@ -1795,3 +1795,19 @@ F-DEV-33 2026-12-14 new partial row: row evidence files from the device UI runne
 F-REL-15 2026-12-14 new partial row: slow/hanging-test bucket (skip list, slow layer with hard timeout, finder script), Impl 100, Test 50
 F-DEV-34 2026-12-14 new partial row: dev image trusts newly paired computers by default, Impl 100, Test 50
 F-DEV-35 2026-12-14 new partial row: dev-image switch for secret-class cards (off by default), Impl 100, Test 50
+F-VAULT-21 2026-12-15 planned row now partial: browser data protection on by default for new accounts, Impl 100, Test 50 (fakes), real-machine run open
+F-TESTKIT-01 2026-12-15 new partial row: test kit rule 1: watchdog, named bounded waits, ordered locks, Impl 100, Test 70
+F-TESTKIT-02 2026-12-15 new partial row: test kit rule 2: signal waits, TestClock, Pace, Impl 100, Test 70
+F-TESTKIT-03 2026-12-15 new partial row: test kit rule 3: private root, ports, env guard, build_once, Impl 100, Test 70
+F-TESTKIT-04 2026-12-15 new partial row: test kit rule 4: Fixture and Boot framework, audit tape, Impl 100, Test 70
+F-TESTKIT-05 2026-12-15 new partial row: test kit seeds, stress mode, failure report, Impl 100, Test 70
+F-TESTKIT-06 2026-12-15 new partial row: test kit leak accounting, Impl 100, Test 70
+F-TESTKIT-07 2026-12-15 new partial row: test kit scenario layer, Impl 100, Test 50
+F-TESTKIT-08 2026-12-15 new partial row: test kit templates by reflink, Impl 100, Test 70
+F-TESTKIT-09 2026-12-15 new partial row: test ratchets (sleep, set_var, fakes, temp folders), Impl 100, Test 70
+F-TESTKIT-10 2026-12-15 new partial row: gate failures of 2026-12-15 moved onto the kit, Impl 100, Test 70
+F-TESTKIT-11 2026-12-15 new partial row: real core as a test fixture in the agent crate, Impl 100, Test 70
+F-TESTKIT-15 2026-12-15 new partial row: gate rerun by stress script, Impl 100, Test 0
+F-STORE-11 2026-12-15 new partial row: LAN store certificate pin (card, per-source pin, pinned fetch and engine stream, tool), Impl 90, Test 70
+F-DEV-36 2026-12-15 new partial row: dev input drag steps, rightclick, textsize, media key names; Impl 100, Test 50
+F-REL-16 2026-12-15 new partial row: gate stability (preflight, pre-gate, environment against code, tests-touching), Impl 100, Test 50

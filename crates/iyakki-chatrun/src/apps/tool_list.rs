@@ -25,8 +25,8 @@ fn own_def() -> ToolDef {
     ToolDef {
         spec: ToolSpec {
             name: TOOL.into(),
-            description: "List the tools you have in this chat: one line each, `name | group | free or asks`. Without `group` you get one line per group with counts; give `group` (web, browser, files, ...) to list the names of one group. Free: it only reads this list.".into(),
-            schema: json!({"type": "object", "properties": {"group": {"type": "string", "description": "Only the tools of this group (for example web, browser, files, settings, or app <id>)."}}}),
+            description: "List the tools you have in this chat: one line each, `name | group | free or asks`. Without `group` you get one line per group with counts; give `group` (web, browser, files, ...) to list the names of one group. `find` looks for words in a tool's name or description. Free.".into(),
+            schema: json!({"type": "object", "properties": {"group": {"type": "string", "description": "Only the tools of this group (for example web, browser, files, settings, or app <id>)."}, "find": {"type": "string", "description": "Words that must all be in the name or description."}}}),
         },
         risk: Risk::Safe,
         untrusted: false,
@@ -47,12 +47,20 @@ impl Tools for ToolList {
             return self.inner.call(name, args);
         }
         let only = args.get("group").and_then(Value::as_str).map(|g| g.trim().to_lowercase()).filter(|g| !g.is_empty());
-        let mut lines: Vec<(String, String)> = self.defs().iter().map(|d| (group_label(d), format!("{} | {} | {}", d.spec.name, group_label(d), if d.risk == Risk::Ask { "asks" } else { "free" }))).filter(|(g, _)| only.as_ref().is_none_or(|o| g.to_lowercase() == *o)).collect();
+        let find: Vec<String> = args.get("find").and_then(Value::as_str).map(|f| f.to_lowercase().split_whitespace().map(str::to_string).collect()).unwrap_or_default();
+        let hit = |d: &ToolDef| {
+            let hay = format!("{} {}", d.spec.name.to_lowercase(), d.spec.description.to_lowercase());
+            find.iter().all(|w| hay.contains(w.as_str()))
+        };
+        let mut lines: Vec<(String, String)> = self.defs().iter().filter(|d| hit(d)).map(|d| (group_label(d), format!("{} | {} | {}", d.spec.name, group_label(d), if d.risk == Risk::Ask { "asks" } else { "free" }))).filter(|(g, _)| only.as_ref().is_none_or(|o| g.to_lowercase() == *o)).collect();
         lines.sort();
+        if lines.is_empty() && !find.is_empty() {
+            return Ok(format!("No tool matches \"{}\".", find.join(" ")));
+        }
         if lines.is_empty() {
             return Ok(format!("No tools in the group {}.", only.unwrap_or_default()));
         }
-        if only.is_none() {
+        if only.is_none() && find.is_empty() {
             // KI-8122: about 900 tools do not fit the chat's result cut-off, so the whole list is one line per group
             let mut groups: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
             for (g, l) in &lines {
@@ -127,6 +135,19 @@ mod tests {
         assert!(settings.contains("tools_list | settings | free"), "it lists itself in its group: {settings}");
         let only = t.call(TOOL, &json!({"group": "web"})).unwrap();
         assert!(only.contains("web_search") && !only.contains("write_file"), "{only}");
+    }
+
+    #[test]
+    fn find_looks_for_a_tool_by_its_name_or_by_a_word_of_its_description() {
+        let t = with_tool_list(Arc::new(Base));
+        let by_name = t.call(TOOL, &json!({"find": "stock_quote"})).unwrap();
+        assert!(by_name.contains("stock_quote | web | free") && !by_name.contains("write_file"), "{by_name}");
+        let by_part = t.call(TOOL, &json!({"find": "STOCK"})).unwrap();
+        assert!(by_part.contains("stock_quote"), "{by_part}");
+        let by_words = t.call(TOOL, &json!({"find": "write does"})).unwrap();
+        assert!(by_words.contains("write_file | files | asks"), "every word must match: {by_words}");
+        assert!(t.call(TOOL, &json!({"find": "nothing_like_this"})).unwrap().contains("No tool matches"), "an empty find says so");
+        assert!(t.defs().iter().find(|d| d.spec.name == TOOL).unwrap().spec.schema.to_string().contains("find"), "the schema offers find");
     }
 
     #[test]

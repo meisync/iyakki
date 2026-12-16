@@ -154,3 +154,89 @@ fn parse_address_refuses_a_public_name_that_only_starts_like_a_private_address()
     assert!(parse_address("http://10.example.com/photos").is_err());
     assert!(parse_address("http://10.0.0.5/photos").is_ok());
 }
+
+/// F-SDK-9580 over the real network transport: the core's own HTTP client (`UreqUpstream`) talks over a real socket on this computer to a small
+/// S3-like server of the test (it keeps the bytes of a PUT, answers a GET of a key and the list, and refuses a request that is not signed). The vault
+/// is the in-memory one; no real bucket is used.
+#[test]
+fn a_write_a_read_a_list_and_a_delete_travel_over_a_real_local_socket_signed_and_the_secret_never_arrives() {
+    use std::io::{Read, Write};
+    let objects: Arc<Mutex<std::collections::BTreeMap<String, Vec<u8>>>> = Default::default();
+    let heads: Arc<Mutex<Vec<String>>> = Default::default();
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (objs, hs) = (objects.clone(), heads.clone());
+    std::thread::spawn(move || {
+        for mut s in l.incoming().flatten() {
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let head_end = loop {
+                match s.read(&mut chunk) {
+                    Ok(0) | Err(_) => break None,
+                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                }
+                if let Some(p) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break Some(p + 4);
+                }
+            };
+            let Some(he) = head_end else { continue };
+            let head = String::from_utf8_lossy(&buf[..he]).into_owned();
+            let len = head.lines().filter_map(|l| l.split_once(':')).find(|(k, _)| k.trim().eq_ignore_ascii_case("content-length")).and_then(|(_, v)| v.trim().parse::<usize>().ok()).unwrap_or(0);
+            while buf.len() < he + len {
+                match s.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                }
+            }
+            hs.lock().unwrap().push(head.clone());
+            let mut first = head.lines().next().unwrap_or("").split(' ');
+            let (method, target) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
+            let path = target.split('?').next().unwrap_or("").to_string();
+            let signed = head.lines().any(|l| l.to_ascii_lowercase().starts_with("authorization: aws4-hmac-sha256 credential=akidexample0001/"));
+            let (status, body): (u16, Vec<u8>) = if !signed {
+                (403, b"<Error><Code>AccessDenied</Code></Error>".to_vec())
+            } else {
+                let key = path.trim_start_matches("/photos").trim_start_matches('/').to_string();
+                let mut o = objs.lock().unwrap();
+                match method {
+                    "PUT" => {
+                        o.insert(key, buf[he..he + len].to_vec());
+                        (200, vec![])
+                    }
+                    "DELETE" => {
+                        o.remove(&key);
+                        (204, vec![])
+                    }
+                    "GET" if key.is_empty() => {
+                        let items: String = o.iter().map(|(k, v)| format!("<Contents><Key>{k}</Key><Size>{}</Size></Contents>", v.len())).collect();
+                        (200, format!("<?xml version=\"1.0\"?><ListBucketResult>{items}<IsTruncated>false</IsTruncated></ListBucketResult>").into_bytes())
+                    }
+                    "GET" => o.get(&key).map_or((404, b"<Error><Code>NoSuchKey</Code></Error>".to_vec()), |v| (200, v.clone())),
+                    _ => (405, vec![]),
+                }
+            };
+            let reason = match status {
+                200 => "OK",
+                204 => "No Content",
+                403 => "Forbidden",
+                404 => "Not Found",
+                _ => "Error",
+            };
+            let _ = s.write_all(format!("HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).as_bytes());
+            let _ = s.write_all(&body);
+            let _ = s.flush();
+        }
+    });
+    let up: Arc<dyn Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+    let store = open_store(&vault(&format!("http://127.0.0.1:{port}/photos")), "photos", up, now).unwrap();
+    assert!(store.list("").unwrap().is_empty(), "an empty bucket lists nothing");
+    store.write("trips/my photo+1.txt", b"hello over a socket", true).unwrap();
+    assert_eq!(objects.lock().unwrap().get("trips/my%20photo%2B1.txt").map(Vec::as_slice), Some(&b"hello over a socket"[..]), "the bytes arrived under the encoded key");
+    assert_eq!(store.read("trips/my photo+1.txt").unwrap(), b"hello over a socket");
+    let items = store.list("").unwrap();
+    assert_eq!(items.len(), 1, "{items:?}");
+    store.delete("trips/my photo+1.txt").unwrap();
+    assert!(objects.lock().unwrap().is_empty());
+    let heads = heads.lock().unwrap().join("\n");
+    assert!(!heads.contains(SECRET), "the secret key never arrives at the server");
+}

@@ -73,3 +73,121 @@ pub fn thread_cpu_time() -> std::time::Duration {
     assert_eq!(ok, 0, "the thread CPU clock is not available");
     std::time::Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
 }
+
+/// Virtual time for a whole test (docs/development/TEST-FRAMEWORK.md, rule 2). The test owns the clock: code under test reads it
+/// (`now_ms`, `now_unix`, or a closure from `reader_*`) and code that must "wait five seconds" parks in [`TestClock::sleep`] until the test
+/// moves the clock past that point. Nothing sleeps real time. Clones share the clock.
+///
+/// A crate with its own clock trait implements it for `TestClock` in its tests (three lines; the trait is the crate's own, so the rule
+/// about foreign traits allows it); the kit does not depend on product crates.
+#[derive(Clone)]
+pub struct TestClock(Arc<crate::sync::Watch<(u64, usize)>>);
+
+impl Default for TestClock {
+    fn default() -> TestClock {
+        TestClock::new(TestClock::START_MS)
+    }
+}
+
+impl std::fmt::Debug for TestClock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "TestClock({} ms)", self.now_ms())
+    }
+}
+
+impl TestClock {
+    /// Where the clock of a kit test starts: 2026-01-01 00:00:00 UTC, in milliseconds since 1970 (a plausible date, so code that refuses
+    /// "the clock looks wrong" works, and the same in every run).
+    pub const START_MS: u64 = 1_767_225_600_000;
+
+    /// A clock at `start_ms`.
+    pub fn new(start_ms: u64) -> TestClock {
+        TestClock(Arc::new(crate::sync::Watch::new((start_ms, 0))))
+    }
+    /// Now, in milliseconds.
+    pub fn now_ms(&self) -> u64 {
+        self.0.get().0
+    }
+    /// Now, in whole seconds (a Unix time when the clock started at one).
+    pub fn now_unix(&self) -> u64 {
+        self.now_ms() / 1000
+    }
+    /// Moves the clock forward and wakes the sleepers whose time has come.
+    pub fn advance(&self, by: Duration) {
+        self.0.update(|s| s.0 += by.as_millis() as u64);
+    }
+    /// Sets the clock (also backwards: for tests of "the clock went back").
+    pub fn set_ms(&self, ms: u64) {
+        self.0.update(|s| s.0 = ms);
+    }
+    /// How many threads are parked in [`TestClock::sleep`] now.
+    pub fn sleepers(&self) -> usize {
+        self.0.get().1
+    }
+    /// Parks until the clock has moved `by` further (virtual time). `budget` bounds the REAL time: a test that forgets to move the clock
+    /// fails with `what` in the message instead of hanging.
+    pub fn sleep(&self, by: Duration, what: &str, budget: Duration) {
+        let until = self.0.update(|s| {
+            s.1 += 1;
+            s.0 + by.as_millis() as u64
+        });
+        struct Leave<'a>(&'a crate::sync::Watch<(u64, usize)>);
+        impl Drop for Leave<'_> {
+            fn drop(&mut self) {
+                self.0.update(|s| s.1 = s.1.saturating_sub(1));
+            }
+        }
+        let _leave = Leave(&self.0);
+        self.0.wait(what, budget, |s| s.0 >= until);
+    }
+    /// Parks until `n` threads sleep on this clock (the test then knows they are parked and may move the clock: an order, not a delay).
+    pub fn wait_for_sleepers(&self, n: usize, what: &str, budget: Duration) {
+        self.0.wait(what, budget, |s| s.1 >= n);
+    }
+    /// A closure for code that takes `Fn() -> u64` in milliseconds.
+    pub fn reader_ms(&self) -> impl Fn() -> u64 + Send + Sync + 'static {
+        let c = self.clone();
+        move || c.now_ms()
+    }
+    /// A closure for code that takes `Fn() -> u64` in seconds.
+    pub fn reader_secs(&self) -> impl Fn() -> u64 + Send + Sync + 'static {
+        let c = self.clone();
+        move || c.now_unix()
+    }
+}
+
+/// Real time has passed where a test cannot own the clock (a device on the network, a real child process): the one place a pause is real.
+/// The scenario layer and the polling waits take a `Pace`, so their own tests run on a [`TestClock`] and wait for nothing.
+pub trait Pace: Send + Sync {
+    /// Let `by` pass.
+    fn pause(&self, by: Duration);
+    /// Milliseconds on this pace's clock.
+    fn now_ms(&self) -> u64;
+}
+
+/// The real clock: `pause` really waits. Used only at the true edge (see TEST-FRAMEWORK.md, "Where a pause is real").
+pub struct RealPace(std::time::Instant);
+
+impl Default for RealPace {
+    fn default() -> RealPace {
+        RealPace(std::time::Instant::now())
+    }
+}
+
+impl Pace for RealPace {
+    fn pause(&self, by: Duration) {
+        std::thread::sleep(by);
+    }
+    fn now_ms(&self) -> u64 {
+        self.0.elapsed().as_millis() as u64
+    }
+}
+
+impl Pace for TestClock {
+    fn pause(&self, by: Duration) {
+        self.advance(by);
+    }
+    fn now_ms(&self) -> u64 {
+        TestClock::now_ms(self)
+    }
+}

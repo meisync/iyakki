@@ -1,0 +1,2 @@
+# Leaks a test may leave behind, by name (crates/iyakki-testkit/src/run.rs): `<test name> <kind>:<name>` a line; kinds: thread, child, port, file.
+# The list may only shrink (dist/scripts/test-ratchets.py counts it). It starts empty: fix the leak, do not list it.

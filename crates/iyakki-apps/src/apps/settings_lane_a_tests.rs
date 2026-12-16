@@ -39,7 +39,8 @@ fn personal_vault_is_private_to_the_user() {
     typ(&mut a, &cx, "ghp_personal_secret");
     key(&mut a, &cx, Key::Enter);
     assert!(!a.has_modal(), "{:?}", a.status());
-    assert_eq!(cx.vault().user_names("amy").unwrap(), vec!["github-token"]);
+    // F-VAULT-21: a new account also keeps its browser-profile key; the personal secrets are what this test counts
+    assert_eq!(cx.vault().user_names("amy").unwrap().into_iter().filter(|n| n != "browser-profile").collect::<Vec<_>>(), vec!["github-token"]);
     // the system vault is not reachable from a user session at all
     assert!(cx.vault().system_names().is_err() || !cx.session.policy.manage_settings);
     key(&mut a, &cx, Key::Char('l')); // lock is a system-vault action: ignored for users
@@ -143,7 +144,7 @@ fn password_change_rekeys_the_personal_vault() {
     assert!(cx.store.lock().unwrap().authenticate("root", "brand-new-pw1").is_ok());
     cx.services.on_logout("root", true);
     assert_eq!(cx.services.on_login("root", "brand-new-pw1", true).user_vault, iyakki_shared::services::VaultState::Unlocked);
-    assert_eq!(cx.vault().user_names("root").unwrap(), vec!["tok"], "personal secrets survive the change");
+    assert_eq!(cx.vault().user_names("root").unwrap().into_iter().filter(|n| n != "browser-profile").collect::<Vec<_>>(), vec!["tok"], "personal secrets survive the change");
     assert!(cx.audit.recent(20).iter().any(|l| l.contains("account.password")));
 }
 

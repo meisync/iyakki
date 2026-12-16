@@ -73,3 +73,22 @@ device (`dist/devtest/tests/test_devtools_verbs.py`). Not run: any of it on a de
 * Joining letters is a rule of distances (steps of at most 36 pixels, three or more letters): a row of one-letter chips closer than that would join.
 * The test surface is the top left of the real screen, never bigger than it, one size for all displays; it does not change the pixel density.
 * Two fingers are a pinch only (no two-finger scroll or rotate).
+
+## Lane devverbs (2026-12-15): right click, stepped drag, text size, media key names (F-DEV-36)
+
+| Verb | Client | Request | In the shell |
+|---|---|---|---|
+| stepped drag | `dev input drag X1 Y1 X2 Y2 --steps N [--ms MS]` (N 2 to 200, mouse button only) | `{"kind":"drag",...,"steps":N}` | press, N moves each leaving the press place, release at the end; refused on a switch unless `--force` |
+| right click | `dev input rightclick X Y` | `{"kind":"rightclick","x","y"}` | pointer move, `MouseRight`; no left click |
+| text size | `dev input textsize Small\|Normal\|Large\|Larger\|Huge` or a factor 0.85, 1, 1.25, 1.5, 2 | `{"kind":"textsize","size"}` | saved for the signed-in person as Settings does and drawn at once; reaches no app. Read it with `dev config get display.size` |
+| media keys | `dev input key MediaPlayPause\|MediaNext\|MediaPrevious\|MediaStop\|VolumeUp\|VolumeDown\|VolumeMute` | `{"kind":"key"}` | the same as `fn+playpause` ... |
+
+Runner steps: `rightclick X Y`, `drag ... steps=N`, `media NAME`, and `set-scale` (word or factor, applied at once, put back at the end).
+
+Device checks once a core with the verbs is on a device (signed in, developer mode, `input` scope; `dev state` first, never blind):
+
+1. KI-22201 (F-SDK-326, F-SDK-7908): open RUNS, open a record, `dev input drag 330 152 800 200 --steps 20 --ms 800`, then `dev input key ctrl+c`: expect `Copied ...`; the scenario `r13-runs-record-mouse-drag-selects`. If it still selects nothing, the bug is in the page, not the tool.
+2. KI-22004 (F-SDK-3702): Settings, Clusters, the cluster's log: `drag ... --steps 20` (no `--finger`), then Ctrl+C: a part, not all 81522 characters. Same in the DASH and K8S screens.
+3. KI-19102 (F-SDK-8904, F-SDK-8907): `dev input textsize Huge`, `dev config get display.size` prints Huge, a `dev screenshot` is larger, and `textsize Normal` puts it back; the runner step `set-scale 2` then `set-scale 1`.
+4. Media keys: `dev input key MediaPlayPause` with the audio app open (Fn event reaches the player), `VolumeUp` raises the volume bar, `MediaEject` is refused.
+5. F-SDK-6200: the AI IDE, Board tab: `dev input rightclick X Y` over a row, `dev state` lists the menu items (run the row as a task, run all planned rows, send the selection to the chat).

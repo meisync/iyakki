@@ -27,6 +27,9 @@ pub struct SourceCfg {
     pub enabled: bool,
     /// The catalog's public key, pinned after the person confirmed its fingerprint (a private store). Empty: not pinned.
     pub pin: String,
+    /// The SHA-256 fingerprint (64 hex digits) of the store server's TLS leaf certificate, pinned after the person confirmed it, for a store
+    /// behind a certificate no public authority signs (a LAN store). Empty: the public roots check it (F-STORE-TLS-1).
+    pub tls_pin: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
@@ -79,11 +82,34 @@ impl Config {
         while self.sources.iter().any(|s| s.id == id) {
             id.push('x');
         }
-        self.sources.push(SourceCfg { id: id.clone(), name: if name.trim().is_empty() { location.rsplit('/').find(|p| !p.is_empty()).unwrap_or("catalog").to_string() } else { name.trim().to_string() }, kind, location: location.to_string(), enabled: true, pin: String::new() });
+        self.sources.push(SourceCfg { id: id.clone(), name: if name.trim().is_empty() { location.rsplit('/').find(|p| !p.is_empty()).unwrap_or("catalog").to_string() } else { name.trim().to_string() }, kind, location: location.to_string(), enabled: true, pin: String::new(), tls_pin: String::new() });
         Ok(id)
     }
 
     /// Add a web catalog whose key the person has confirmed (`pin` is the 64-character public key).
+    /// [`Config::add_pinned`] and the TLS pin of the server's certificate (empty: the public roots check the server).
+    pub fn add_pinned_tls(&mut self, name: &str, location: &str, pin: &str, tls_pin: &str) -> Result<String, String> {
+        let tls = if tls_pin.trim().is_empty() { String::new() } else { norm_tls_pin(tls_pin)? };
+        let id = self.add_pinned(name, location, pin)?;
+        if let Some(s) = self.sources.iter_mut().find(|s| s.id == id) {
+            s.tls_pin = tls;
+        }
+        Ok(id)
+    }
+
+    /// Set (or, with an empty text, clear) the TLS pin of a source.
+    pub fn set_tls_pin(&mut self, id: &str, tls_pin: &str) -> Result<(), String> {
+        let tls = if tls_pin.trim().is_empty() { String::new() } else { norm_tls_pin(tls_pin)? };
+        let s = self.sources.iter_mut().find(|s| s.id == id).ok_or("There is no such catalog.")?;
+        s.tls_pin = tls;
+        Ok(())
+    }
+
+    /// The enabled sources with a TLS pin, as `(host:port, fingerprint)`.
+    pub fn tls_pins(&self) -> Vec<(String, String)> {
+        self.sources.iter().filter(|s| s.enabled && !s.tls_pin.is_empty()).filter_map(|s| host_port(&s.location).map(|h| (h, s.tls_pin.clone()))).collect()
+    }
+
     pub fn add_pinned(&mut self, name: &str, location: &str, pin: &str) -> Result<String, String> {
         if !is_key_hex(pin) {
             return Err("the pinned key is 64 hexadecimal characters".into());
@@ -94,6 +120,27 @@ impl Config {
         }
         Ok(id)
     }
+}
+
+/// A certificate fingerprint as 64 lower-case hex digits (colons, spaces and case do not matter).
+pub fn norm_tls_pin(s: &str) -> Result<String, String> {
+    let n: String = s.chars().filter(|c| !c.is_whitespace() && *c != ':').collect::<String>().to_ascii_lowercase();
+    if n.len() == 64 && n.chars().all(|c| c.is_ascii_hexdigit()) { Ok(n) } else { Err("a certificate fingerprint is 64 hexadecimal digits (SHA-256)".into()) }
+}
+
+/// `host:port` of an https address (port 443 when none), lower-case; None for another scheme.
+pub fn host_port(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://")?;
+    let auth = rest.split(['/', '?', '#']).next()?;
+    let auth = auth.rsplit('@').next()?;
+    if auth.is_empty() {
+        return None;
+    }
+    let (h, p) = match auth.rsplit_once(':') {
+        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() => (h, p.to_string()),
+        _ => (auth, "443".to_string()),
+    };
+    Some(format!("{}:{p}", h.to_ascii_lowercase()))
 }
 
 /// Is this a 32-byte key written as 64 hexadecimal characters?
@@ -392,6 +439,71 @@ impl Seen {
 /// A way to fetch an address. The real one uses the system's egress; tests use a table.
 pub trait Fetch: Send + Sync {
     fn get(&self, url: &str, max: usize) -> Result<Vec<u8>, String>;
+
+    /// What the server at an https address shows as its certificate, read without trusting it (for the Add card of a store behind a
+    /// certificate no public authority signs). The default cannot.
+    fn peer_cert(&self, _url: &str) -> Result<CertFacts, String> {
+        Err("this transport cannot read a server's certificate".into())
+    }
+
+    /// Like [`Fetch::get`] for a server whose leaf certificate must have exactly this SHA-256 fingerprint (and be valid for its host name).
+    fn get_pinned(&self, _url: &str, _max: usize, _fp: &str) -> Result<Vec<u8>, String> {
+        Err("this transport cannot pin a certificate".into())
+    }
+}
+
+/// What a server's certificate says about itself, as the Add card shows it.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CertFacts {
+    /// SHA-256 of the leaf certificate, 64 lower-case hex digits.
+    pub sha256: String,
+    pub subject: String,
+    /// `YYYY-MM-DD`.
+    pub not_after: String,
+}
+
+impl CertFacts {
+    /// The second line of the Add card: the certificate no public authority signs, who it is for, until when, and its fingerprint to compare.
+    pub fn card_line(&self) -> String {
+        let fp: Vec<String> = self.sha256.to_ascii_uppercase().as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect();
+        format!("Certificate: no public authority signs it. For {}, valid until {}. SHA-256 {}", self.subject, self.not_after, fp.join(" "))
+    }
+}
+
+/// The plain refusal when a pinned store shows another certificate than the person trusted.
+pub const TLS_CHANGED: &str = "this store's certificate is not the one you trusted: it was refused. If the store's owner changed it on purpose, pin the new one again (Store, Settings, Private store).";
+
+/// [`Fetch`] that reads the addresses of the sources with a TLS pin only from a server showing exactly the pinned certificate, and
+/// everything else as the inner transport does (the public roots).
+pub struct PinnedFetch<'a> {
+    inner: &'a dyn Fetch,
+    pins: Vec<(String, String)>,
+}
+
+impl<'a> PinnedFetch<'a> {
+    /// With these `(host:port, fingerprint)` pins (the engine install knows the one store it reads).
+    pub fn with_pins(inner: &'a dyn Fetch, pins: Vec<(String, String)>) -> PinnedFetch<'a> {
+        PinnedFetch { inner, pins }
+    }
+
+    pub fn new(inner: &'a dyn Fetch, cfg: &Config) -> PinnedFetch<'a> {
+        PinnedFetch { inner, pins: cfg.tls_pins() }
+    }
+}
+
+impl Fetch for PinnedFetch<'_> {
+    fn get(&self, url: &str, max: usize) -> Result<Vec<u8>, String> {
+        let pin = host_port(url).and_then(|hp| self.pins.iter().find(|(h, _)| *h == hp).map(|(_, fp)| fp.clone()));
+        let Some(fp) = pin else { return self.inner.get(url, max) };
+        // a store the person pinned is read only from the certificate they trusted, never through the public roots
+        self.inner.get_pinned(url, max, &fp).map_err(|e| if e.contains(iyakki_proxy::pintls::CHANGED) { format!("{}: {TLS_CHANGED}", host_of(url)) } else { e })
+    }
+    fn peer_cert(&self, url: &str) -> Result<CertFacts, String> {
+        self.inner.peer_cert(url)
+    }
+    fn get_pinned(&self, url: &str, max: usize, fp: &str) -> Result<Vec<u8>, String> {
+        self.inner.get_pinned(url, max, fp)
+    }
 }
 
 pub struct HttpFetch(pub Arc<dyn iyakki_proxy::Upstream>);
@@ -406,6 +518,21 @@ impl Fetch for HttpFetch {
             return Err(format!("{} sent more than {} KiB", host_of(url), max / 1024));
         }
         Ok(r.body)
+    }
+
+    fn peer_cert(&self, url: &str) -> Result<CertFacts, String> {
+        let hp = host_port(url).ok_or("a store behind a private certificate must be an https:// address")?;
+        let (host, port) = hp.rsplit_once(':').ok_or("bad address")?;
+        let chain = iyakki_proxy::pintls::peer_chain(host, port.parse().map_err(|_| "bad port".to_string())?).map_err(|e| format!("could not read the certificate of {host}: {e}"))?;
+        let info = iyakki_proxy::certinfo::parse(chain.first().ok_or("the server showed no certificate")?)?;
+        Ok(CertFacts { sha256: norm_tls_pin(&info.sha256)?, subject: info.subject, not_after: iyakki_proxy::certinfo::date_text(info.not_after) })
+    }
+
+    fn get_pinned(&self, url: &str, max: usize, fp: &str) -> Result<Vec<u8>, String> {
+        if host_port(url).is_none() {
+            return Err("a certificate is pinned only for an https:// address".into());
+        }
+        HttpFetch(Arc::new(iyakki_proxy::pintls::PinnedUpstream::new(fp)?)).get(url, max)
     }
 }
 
@@ -855,3 +982,7 @@ pub mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+#[cfg(test)]
+#[path = "store_tls_tests.rs"]
+mod tls_tests;

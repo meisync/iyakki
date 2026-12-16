@@ -1194,13 +1194,29 @@ pub fn protect_for(svc: &crate::services::Services, user: &str) -> Result<String
     let key = svc_key(svc, user, true)?;
     st.protect(&key).map_err(|e| e.to_string())?;
     match on_sign_in(svc.dir(), user, Some(key)) {
-        SignIn::Opened { .. } => Ok("Your browser data is protected. Sites you were signed in to stay signed in.".into()),
+        SignIn::Opened { .. } => {
+            iyakki_shared::profilestore::set_choice(svc.dir(), user, iyakki_shared::profilestore::Choice::Protected);
+            Ok("Your browser data is protected. Sites you were signed in to stay signed in.".into())
+        }
         SignIn::Locked(why) => {
             let _ = st.rollback();
             Err(format!("Could not open the protected copy ({why}); nothing was changed."))
         }
         SignIn::Off => Err("protection did not start".into()),
     }
+}
+
+/// A new account (its vault was just created) starts with protection on and nothing to migrate (F-VAULT-21). Never touches an account
+/// that has a profile folder, a sealed file or a recorded choice. True when the profile is now protected and open.
+pub fn apply_new_account_default(svc: &crate::services::Services, user: &str) -> bool {
+    use iyakki_shared::profilestore::choice;
+    let st = ProfileStore::new(svc.dir(), user);
+    let plain = std::fs::symlink_metadata(st.profile_path()).is_ok();
+    if choice(svc.dir(), user).is_some() || st.is_protected() || plain {
+        return false;
+    }
+    // protect_for records the choice only when the sealed copy was written and opened; on a failure nothing changes and the offer stays
+    protect_for(svc, user).is_ok()
 }
 
 /// "Stop protecting": decrypt into plain files again.
@@ -1211,6 +1227,7 @@ pub fn unprotect_for(svc: &crate::services::Services, user: &str) -> Result<Stri
     on_sign_out(svc.dir(), user).map_err(|e| e.to_string())?;
     st.unprotect(&key).map_err(|e| e.to_string())?;
     let _ = svc.user_delete(user, VAULT_SECRET);
+    iyakki_shared::profilestore::set_choice(svc.dir(), user, iyakki_shared::profilestore::Choice::Plain);
     Ok("Browser data protection is off. The browser keeps its files as plain files again.".into())
 }
 

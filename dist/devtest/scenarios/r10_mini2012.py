@@ -11,7 +11,7 @@ def _open_from_home(t, group, tile, app):
     t.dev.go_home()
     t.dev.click("group " + group)
     time.sleep(1.2)
-    if not t.dev.state().button(tile):
+    if not devui.wait_button(t.dev, tile):
         raise Skip("no %s tile in group %s" % (tile, group))
     t.dev.click(tile)
     t.dev.wait_for(app=app, timeout=25)

@@ -1,0 +1,25 @@
+# lane sdkdev-a (2026-12-15, lenovo-105): DASH, the Add a panel form's Query is a field of several lines (F-SDK-3030); nothing is saved
+name: sdkdev-a-dash-query-multiline
+devices: real
+restore: none (the form is cancelled and the editor left with Escape without saving)
+doc: opens DASH, the first dashboard, Edit, Add panel; types two words with Enter between them into Query: the value holds both lines and no suggestion buttons or error appear when the source cannot answer; Cancel, Escape
+skip-unless-button group Data
+click group Data
+skip-unless-button DASH
+click DASH
+wait app=DASH
+click Local cluster (k3s)
+wait text=Edit
+click Edit
+wait text=Add panel
+click Add panel
+wait text="Add a panel"
+click Query
+text kube_node
+key Return
+text up
+shot query-two-lines
+expect-state-text kube_node
+expect-state-text (?m)^up$
+click Cancel
+key Escape

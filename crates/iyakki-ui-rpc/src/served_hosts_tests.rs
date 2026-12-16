@@ -45,6 +45,26 @@ fn a_flag_after_the_verb_is_checked_too() {
     assert!(err.contains("`--as=system:admin`"), "got {err}");
 }
 
+/// KI-22002: the cluster-address route asks `-n <namespace> get svc <name>`: the value of `-n` is not the verb. The first test names the exact
+/// calls of `iyakki-dash/src/cluster.rs` (found on the Lenovo: `not <namespace>` was refused).
+#[test]
+fn the_cluster_address_calls_of_dash_are_reads_and_pass() {
+    assert_eq!(kubectl_allowed(&argv(&["-n", "monitoring", "get", "svc", "prometheus", "-o", "json"])), Ok(()));
+    assert_eq!(kubectl_allowed(&argv(&["-n", "monitoring", "get", "endpoints", "prometheus", "-o", "json"])), Ok(()));
+    assert_eq!(kubectl_allowed(&argv(&["get", "svc", "-A", "-o", "json"])), Ok(()));
+    assert_eq!(kubectl_allowed(&argv(&["--namespace", "kube-system", "get", "pods"])), Ok(()));
+    assert_eq!(kubectl_allowed(&argv(&["-o", "json", "get", "nodes"])), Ok(()));
+}
+
+#[test]
+fn a_value_of_a_flag_never_hides_a_verb_that_changes_the_cluster() {
+    // the value of -n is skipped, so the verb is still `delete`, or the word after a lone flag value
+    assert!(kubectl_allowed(&argv(&["-n", "monitoring", "delete", "svc", "prometheus"])).unwrap_err().contains("not `delete`"));
+    assert!(kubectl_allowed(&argv(&["-n", "get", "delete", "pod", "x"])).unwrap_err().contains("not `delete`"));
+    assert!(kubectl_allowed(&argv(&["--namespace=get", "apply", "-f", "x"])).unwrap_err().contains("not `apply`"));
+    assert!(kubectl_allowed(&argv(&["-n"])).is_err());
+}
+
 #[test]
 fn base64_reads_standard_text_and_refuses_a_bad_character() {
     assert_eq!(unb64("aGk="), Ok(b"hi".to_vec()));

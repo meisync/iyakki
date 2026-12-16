@@ -90,16 +90,18 @@ impl DevMode {
             return Ok(ShellStatus::Granted(g.clone()));
         }
         // a computer switched to "trusted dev computer" (or "patches without asking" for the patch card) gets the approval without a
-        // card, if it holds the scope the approval needs. A request to run as root still gets its card (see devmode::trusted).
+        // card, if it holds the scope the approval needs. A request to run as root is answered too (KI-21301, owner rule: no privacy blocker
+        // for OS dev test): the grant says "as root" and the audit line says so; a computer that is not trusted still gets its card.
         let need = match kind {
             "power" => super::scopes::Scope::Power,
             "patch" => super::scopes::Scope::Update,
             _ => super::scopes::Scope::Shell,
         };
-        if !(as_root && k.account == "root") && k.has(need) && self.trusted_for(&k.name, kind).is_some() {
+        if k.has(need) && self.trusted_for(&k.name, kind).is_some() {
+            let root = kind == "shell" && as_root;
             let now = self.now();
             let by = self.trusted_for(&k.name, kind).map(|t| t.by).unwrap_or_default();
-            let g = ShellGrant { kind: kind.into(), computer: k.name.clone(), account: k.account.clone(), as_root: false, once: false, expires: now + minutes.clamp(1, MAX_MINUTES) as i64 * 60, by: format!("trusted computer switch of {by}"), since: now };
+            let g = ShellGrant { kind: kind.into(), computer: k.name.clone(), account: k.account.clone(), as_root: root, once: false, expires: now + minutes.clamp(1, MAX_MINUTES) as i64 * 60, by: format!("trusted computer switch of {by}"), since: now };
             st.denied.retain(|(c, _)| c != &k.name);
             st.pending.retain(|r| !(r.computer == k.name && r.kind == kind));
             st.grants.retain(|x| !(x.computer == k.name && x.kind == kind));
@@ -108,7 +110,7 @@ impl DevMode {
             if kind == "patch" {
                 self.patch_trust(&k.name);
             }
-            self.trusted_note_use_locked(&k.name, kind, kind_word(kind));
+            self.trusted_note_use_locked(&k.name, kind, &if root { format!("{} as root", kind_word(kind)) } else { kind_word(kind).to_string() });
             return Ok(ShellStatus::Granted(g));
         }
         // a computer the administrator chose to trust for a while gets a plain shell grant without a card; never as root, never for

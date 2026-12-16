@@ -1,0 +1,21 @@
+# lane sdkdev-a (2026-12-15, lenovo-105): LINUX WINDOW, start XTerm in the sandbox, type into it, a second window, stop both (F-SDK-960); needs xterm installed in the sandbox
+name: sdkdev-a-linuxwin-xterm
+devices: real
+restore: none (both windows are stopped at the end)
+doc: LINUX WINDOW lists XTerm, Start draws the program's picture with its status line (size, CPU, memory, network off), Stop returns to the list (typing, a second window and the strip were driven by hand, see the run log)
+skip-unless-button group Devices & System
+click group Devices & System
+skip-unless-button LINUX WINDOW
+click LINUX WINDOW
+wait app="LINUX WINDOW"
+skip-unless-button XTerm  (xterm)
+click XTerm  (xterm)
+click Start
+wait text=network off
+shot xterm
+expect-state-text (?i)XTerm . \d+x\d+
+expect-state-text Copy from window
+expect-state-text Stop
+click Stop
+wait text=Linux windows
+shot list-again

@@ -18,6 +18,8 @@ iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
 serde_json = { version = "1", optional = true }
 
 [dev-dependencies]
+# build-once for the wasm guest module, and the test rules (docs/development/TEST-FRAMEWORK.md)
+iyakki-testkit = { path = "../iyakki-testkit" }
 # the contract helpers of the conformance harness (src/conformance.rs)
 iyakki-ui-sdk = { path = "../iyakki-ui-sdk", features = ["conformance"] }
 iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

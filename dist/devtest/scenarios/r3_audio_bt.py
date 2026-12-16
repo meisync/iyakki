@@ -14,7 +14,7 @@ def open_settings_page(t, name):
     t.dev.key("s")
     t.dev.wait_for(app="Settings", timeout=15)
     time.sleep(1.5)
-    if not t.dev.state().button(name):
+    if not devui.wait_button(t.dev, name):
         raise Skip("no %s page in this build" % name)
     t.dev.click_sidebar(name)
     time.sleep(1.5)

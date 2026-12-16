@@ -6006,7 +6006,8 @@ mod edit_mode_tests {
         render_with(&mut app, &cx, 1280, 720);
         app.handle(&Event::Key(Key::Ctrl('s')), &cx);
         // the name was edited ("x" typed after the suggestion) and is valid
-        let stored = cx.vault().user_names("tester").unwrap();
+        // F-VAULT-21: the browser-profile key of a new account is not the secret this test stores
+        let stored: Vec<String> = cx.vault().user_names("tester").unwrap().into_iter().filter(|n| n != "browser-profile").collect::<Vec<_>>();
         assert_eq!(stored.len(), 1, "{stored:?}");
         assert_eq!(cx.vault().user_get("tester", &stored[0]).unwrap().as_str(), "hunter2-Pw");
         assert!(matches!(cx.secret_requests().wait(&id, std::time::Duration::from_millis(20)), Some(iyakki_agent::secretreq::Outcome::Stored(_))));

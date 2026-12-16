@@ -671,6 +671,10 @@ impl BrowserApp {
         }
         app.restore_open(cx, asked_page);
         app.restore_groups(cx);
+        // F-VAULT-21: the first time a person with protected browser data uses the Browser, one plain line says what a forgotten password loses
+        if let Some(w) = iyakki_shared::profilestore::first_use_notice(cx.data_dir(), &cx.session.user) {
+            app.status = Some((w.into(), true));
+        }
         app
     }
 

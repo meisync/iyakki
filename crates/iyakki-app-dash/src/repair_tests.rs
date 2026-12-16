@@ -19,8 +19,8 @@ fn a_source_whose_service_is_not_installed_offers_install_and_remove_and_remove_
     mem.set_plan("prom", SourceRepair::NotInstalled { label: "Prometheus".into(), item: Some("prometheus".into()) });
     let mut h = host(&mem);
     h.app.open_sources();
-    // the first source has no plan: neither button
-    assert!(!has_control(&h.record(), "Install Prometheus") && !has_control(&h.record(), "Remove this source"));
+    // the first source has no plan: no Install; KI-22002: any source can be removed, so Remove is there
+    assert!(!has_control(&h.record(), "Install Prometheus") && has_control(&h.record(), "Remove this source"));
     press(&mut h, UiKey::Down);
     let n = names(&mut h);
     assert!(n.iter().any(|x| x == "Install Prometheus") && n.iter().any(|x| x == "Remove this source") && !n.iter().any(|x| x == "Use cluster address"), "{n:?}");
@@ -62,7 +62,8 @@ fn a_source_with_no_setup_item_offers_only_remove_and_an_unreachable_cluster_say
     press(&mut d, UiKey::Down);
     let l = d.record();
     assert!(has_text(&l, "k3s is not running"), "{:?}", l.texts());
-    assert!(!has_control(&l, "Remove this source") && !has_control(&l, "Use cluster address"));
+    // KI-22002: a cluster that cannot be asked still leaves the source removable
+    assert!(has_control(&l, "Remove this source") && !has_control(&l, "Use cluster address"));
 }
 
 #[test]
@@ -75,4 +76,30 @@ fn the_chat_tool_removes_a_source_after_asking_and_a_second_call_finds_it_gone()
     assert!(ok.contains("prom"), "{ok}");
     assert_eq!(asked(&mem, "remove_source"), vec!["remove_source prom".to_string()]);
     assert!(a.run_tool("dash_remove_source", r#"{"id":"prom"}"#).is_err(), "gone already");
+}
+
+/// KI-22002 (2026-12-15): a `cluster://` source (or any source with no plan, working or failed) can be removed from the screen, after the question.
+#[test]
+fn any_source_can_be_removed_from_the_screen_with_no_plan_for_it() {
+    let mem = MemDash::demo();
+    let id = mem.clone().sources().unwrap()[0].id.clone();
+    assert_eq!(mem.clone().repair_plan(&id).unwrap(), SourceRepair::None, "the demo source has no plan");
+    let mut h = host(&mem);
+    h.app.open_sources();
+    assert!(has_control(&h.record(), "Remove this source"));
+    tap(&mut h, "Remove this source");
+    assert!(h.app.asking());
+    assert!(asked(&mem, "remove_source").is_empty(), "nothing happens before the yes");
+    tap_last(&mut h, "Remove the source");
+    assert_eq!(asked(&mem, "remove_source"), vec![format!("remove_source {id}")]);
+    assert!(!mem.clone().sources().unwrap().iter().any(|s| s.id == id));
+}
+
+#[test]
+fn the_chat_tool_removes_a_source_that_has_no_plan() {
+    let (mut a, mem) = app();
+    let id = mem.clone().sources().unwrap()[0].id.clone();
+    let ok = a.run_tool("dash_remove_source", &format!(r#"{{"id":"{id}"}}"#)).unwrap();
+    assert!(ok.contains(&id), "{ok}");
+    assert_eq!(asked(&mem, "remove_source"), vec![format!("remove_source {id}")]);
 }

@@ -236,3 +236,19 @@ iyakki dev --device pi5 shell --system -- ls -la /usr/libexec/iyakki/webview-hel
 iyakki dev --device pi5 logs --system | grep -i "browser engine"
 # Browser: example.org, F; then a video page; then restart and open it again
 ```
+
+## 10. A private store over https that no public authority signs (F-STORE-11)
+
+The engine is read only from a store source the person pinned, over https. A store on the LAN usually has a self-signed or private-CA certificate, which the
+public roots refuse. The Store therefore pins the server's certificate beside the catalog key, per source.
+
+Serve a test store (on the AMD PC or a Mac; the store server makes its own self-signed identity when it is started with `--tls`, see docs/development/STORE-SERVER.md,
+or use any https server with a self-signed certificate that has the host's IP or name as a subject alternative name):
+
+1. Put the engine folder (`browser/aarch64/engine.json`, `engine.tar.zst`, section 9) and a signed `catalog.json` under the server's root.
+2. On the Pi 5, Store, Settings, Add a catalog: type `https://<host>:<port>/`. The card shows two fingerprints: the catalog key's and, as a second line, the
+   certificate's (subject, expiry, SHA-256). Compare both with what the store's owner gave you; the yes pins both.
+3. Install the engine as in section 9. A different certificate at that address later is refused with "this store's certificate is not the one you trusted"; pin
+   the new one with the chat tool `store_tls_pin_set` (give the `id` from `store_settings`, then the fingerprint the owner gave you). Without a fingerprint the tool only shows what the server presents.
+
+Plain http stays refused for the engine, and a store behind a public certificate needs no pin. Not yet proven on a real Pi 5.

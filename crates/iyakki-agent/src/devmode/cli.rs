@@ -30,7 +30,7 @@ pub const USAGE_BASE: &str = "usage: iyakki dev <command>
   files ls|stat|push|pull|rm|mkdir PATH       copy files to and from the device (scope files)
   input tap X Y | key NAME | text 'abc' | swipe X1 Y1 X2 Y2 | click \"LABEL\"    drive the screen (scope input)
   input wheel X Y up|down|left|right [N] | pinch X Y FROM% TO% [MS] | hold X Y [MS] | press|move|release X Y
-  input drag X1 Y1 X2 Y2 [--hold MS] [--ms MS] [--finger] [--force] | chord ctrl+shift+l    gestures and key chords for tests (scope input)
+  input drag X1 Y1 X2 Y2 [--hold MS] [--ms MS] [--steps N] [--finger] [--force] | rightclick X Y | textsize WORD | chord ctrl+shift+l | key MediaPlayPause|MediaNext|MediaPrevious|VolumeUp    gestures and key chords for tests (scope input)
   surface WxH [--seconds N] | surface reset    draw on a smaller test surface for a while (scope input)
   state --text-dump | --widgets    every text on the screen, whole; the controls with role and value
   screenshot --scale N [--region X,Y,W,H]    a smaller picture (for big screens)
@@ -63,7 +63,7 @@ pub(super) struct Args {
     pub(super) after: Vec<String>,
 }
 
-const WITH_VALUE: [&str; 59] = ["--scale", "--region", "--hold", "--ms", "--ssh-port", "--from", "--to", "--subnet", "--port", "--code", "--name", "--as", "--fingerprint", "--device", "--home", "-o", "--default", "--forget", "--rename", "--layer", "--grep", "-n", "--source", "--display", "--record", "--fps", "--minutes", "--reason", "--lines", "--image", "--set", "--kind", "--url", "--key-file", "--key-env", "--ports", "--proto", "--comment", "--file", "--value", "--version", "--variant", "--sign", "--delta-from", "--against", "--bin", "--target", "--seconds", "--max", "--repo", "--base", "--reopen", "--fetch", "--retries", "--since", "--base-record", "--layer-override", "--commit", "--for-layer"];
+const WITH_VALUE: [&str; 60] = ["--steps", "--scale", "--region", "--hold", "--ms", "--ssh-port", "--from", "--to", "--subnet", "--port", "--code", "--name", "--as", "--fingerprint", "--device", "--home", "-o", "--default", "--forget", "--rename", "--layer", "--grep", "-n", "--source", "--display", "--record", "--fps", "--minutes", "--reason", "--lines", "--image", "--set", "--kind", "--url", "--key-file", "--key-env", "--ports", "--proto", "--comment", "--file", "--value", "--version", "--variant", "--sign", "--delta-from", "--against", "--bin", "--target", "--seconds", "--max", "--repo", "--base", "--reopen", "--fetch", "--retries", "--since", "--base-record", "--layer-override", "--commit", "--for-layer"];
 
 impl Args {
     pub(super) fn parse(a: &[String]) -> Result<Args, String> {

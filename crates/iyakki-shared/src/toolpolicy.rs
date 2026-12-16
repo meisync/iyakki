@@ -122,7 +122,7 @@ pub fn hard_ask(name: &str, args: &Value) -> Option<&'static str> {
         "vpn_add" | "vpn_enable" | "vpn_disable" | "vpn_delete" => return Some("changing VPN profiles (which traffic leaves this device, and where) always asks"),
         "store_install" => return Some("installing anything from the store always asks"),
         "store_add_licence" => return Some("adding a licence unlocks a paid app on this device, so it always asks"),
-        "store_source_add" | "store_source_set" | "store_trust_key" => return Some("adding, switching and removing catalogs and trusting a publisher key decide where software comes from and who is believed, so they always ask"),
+        "store_source_add" | "store_source_set" | "store_trust_key" | "store_tls_pin_set" => return Some("adding, switching and removing catalogs and trusting a publisher key decide where software comes from and who is believed, so they always ask"),
         "store_update" | "store_remove" | "store_rollback" | "store_data_restore" | "store_data_migrate" | "app_remove" | "app_data_delete" | "app_data_limit" | "app_data_migrate" => return Some("updating, removing, rolling back, putting back, moving and deleting the data of installed apps always asks"),
         // F-SDK-2469: setting up or upgrading the cluster downloads and installs a system service; never covered by a session grant
         "install_cli_from_file" => return Some("installing a program from a file you name is accepting its licence, so it always asks, with the file, its SHA-256 and the licence on the card"),

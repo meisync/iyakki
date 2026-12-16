@@ -172,6 +172,10 @@ mod chat_appevents_real_tests;
 mod real_apps_b_tests;
 #[cfg(test)]
 mod real_batch3_tests;
+#[cfg(test)]
+mod real_t70_lane0_tests;
+#[cfg(test)]
+mod real_t70_tests;
 pub mod radio_sdk;
 pub mod runs_sdk;
 pub mod flows_sdk;

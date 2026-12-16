@@ -639,7 +639,7 @@ impl SettingsPanel for BrowserPanel {
                 let rows: Vec<String> = rules.iter().map(|r| format!("{} ({}) for {}: {}", r.name, r.header, r.domains, if r.enabled { "on" } else { "off" })).collect();
                 Ok(format!("Custom header rules (values never shown): {}.", rows.join("; ")))
             }
-            "browser_graphics_set" | "browser_block_set" | "browser_proxy_set" | "browser_badsites_add" | "browser_protection_choices_set" | "browser_media_site_forget" | "browser_short_words_add" | "browser_headers_delete" => {
+            "browser_graphics_set" | "browser_block_set" | "browser_proxy_set" | "browser_badsites_add" | "browser_protection_choices_set" | "browser_protection_set" | "browser_media_site_forget" | "browser_short_words_add" | "browser_headers_delete" => {
                 Err("Changes to the browser are made on its page: open Browser and make the change there, where the question is asked.".into())
             }
             "browser_certificate_view" => Err("The certificate of a site is asked for on the Browser page (it contacts the site there).".into()),
@@ -660,6 +660,7 @@ impl SettingsPanel for BrowserPanel {
             ToolSpec::new("browser_badsites_add", "Put a site on the known-bad list. The person is asked.", &one("site"), true),
             ToolSpec::new("browser_protection_choices", "Say what is kept of protected browser data.", none, false),
             ToolSpec::new("browser_protection_choices_set", "Change what is kept of protected browser data. The person is asked.", &one("choice"), true),
+            ToolSpec::new("browser_protection_set", "Switch the protection of the browser data on or off (new accounts start with it on). The person is asked.", &one("on"), true),
             ToolSpec::new("browser_media_sites", "List the sites allowed or blocked for camera, microphone and screen.", none, false),
             ToolSpec::new("browser_media_site_forget", "Make the browser ask again for one site. The person is asked.", &one("site"), true),
             ToolSpec::new("browser_short_words_list", "List the person's short words of the address bar.", none, false),

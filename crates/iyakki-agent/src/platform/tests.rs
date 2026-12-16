@@ -995,6 +995,22 @@ fn with_a_registry_and_no_container_engine_the_image_is_built_and_pushed_by_iyak
     assert_eq!(&layer[512..512 + static_elf().len()], static_elf().as_slice());
 }
 
+/// KI-21461: the registry made by F-APPS-48 is a ClusterIP Service plus a loopback hostPort on the Deployment (no nodePort): the plan must find it.
+#[test]
+fn a_registry_published_as_a_loopback_hostport_is_found_and_no_create_registry_is_offered() {
+    let w = world_no_engine("hostport");
+    w.run.fail("get secret private-store", 1, "Error from server (NotFound): secrets \"private-store\" not found");
+    w.run.answer("create secret generic private-store", "secret/private-store created");
+    w.run.answer("label secret", "secret/private-store labeled");
+    w.run.answer("get service registry", r#"{"spec":{"type":"ClusterIP","ports":[{"port":5000,"targetPort":5000}]}}"#);
+    w.run.answer("get deployment registry", r#"{"spec":{"template":{"spec":{"containers":[{"name":"registry","ports":[{"containerPort":5000,"hostPort":30500,"hostIP":"127.0.0.1"}]}]}}}}"#);
+    healthy(&w.run);
+    let p = plan(&w.pl, &*private_store(), &profile(&w), &Options::default()).unwrap();
+    assert!(!p.needs_registry && p.can_apply(), "{:?}", p.blockers);
+    assert!(!preview(&p).contains("Create registry"), "{}", preview(&p));
+    assert_eq!(p.image_refs, vec!["localhost:30500/iyakki-platform/localhost/iyakki-store-server:1.0.0"]);
+}
+
 #[test]
 fn a_failed_push_stops_before_the_cluster_objects_and_says_why() {
     let w = world_no_engine("pushfail");

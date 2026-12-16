@@ -462,6 +462,64 @@ mod tests {
         let _ = std::fs::remove_dir_all(&t);
     }
 
+    /// F-SDK-2807 over the REAL port (real `Services` over a private data folder, a real documents folder, the real index and the real search; only the model
+    /// is missing): the index and a search start at once with an empty answer, the tile reads them on later calls (each once), and a search with nothing
+    /// found is a `failure` in the answer, never a refused call.
+    #[test]
+    fn the_real_port_starts_an_index_and_a_search_at_once_and_hands_each_over_once_on_a_later_call() {
+        struct NoModel;
+        impl crate::chat::ChatBackend for NoModel {
+            fn complete(&self, _: &[crate::chat::Message]) -> Result<String, String> {
+                Err("no model in this test".into())
+            }
+        }
+        struct Dead;
+        impl iyakki_proxy::Upstream for Dead {
+            fn request(&self, _: &str, _: &str, _: &[(String, String)], _: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
+                Err("offline".into())
+            }
+        }
+        let t = crate::testdir::outside_project("iyakki-rag", "jobs");
+        let svc = Services::open(&t.join("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
+        let papers = t.join("papers");
+        std::fs::create_dir_all(papers.join("alice")).unwrap();
+        std::fs::write(papers.join("alice").join("deploy.md"), "# Deploy\n\nThe deploy key is kept in the vault.\n").unwrap();
+        let conf = t.join("ai.conf");
+        std::fs::write(&conf, format!("rag.docs = {}\n", papers.display())).unwrap();
+        let port = ServicesRag::with_ai_conf(svc, "alice", iyakki_sec::policy::Role::User.template(), Arc::new(NoModel), Arc::new(|_: &str, _: &str| {}), conf.to_str().unwrap());
+        let dom = RagDomain::new(Box::new(port));
+        let audit = |_: &str, _: &str| {};
+        let call = |m: &str, a: &str| dom.call(m, a, &audit).unwrap();
+        assert_eq!(call("index_start", "{}"), "{}", "the start answers at once with nothing");
+        let kinds = |v: &serde_json::Value| v["answers"].as_array().unwrap().iter().map(|a| a["kind"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>();
+        let first = iyakki_testkit::wait_for_state(Duration::from_secs(60), || {
+            let v: serde_json::Value = serde_json::from_str(&call("answers", "{}")).unwrap();
+            if kinds(&v).is_empty() { Err("not indexed yet".to_string()) } else { Ok(v) }
+        });
+        assert_eq!(kinds(&first), ["indexed"], "{first}");
+        assert!(first["answers"][0]["message"].as_str().unwrap_or("").starts_with("1 documents indexed"), "{first}");
+        let again: serde_json::Value = serde_json::from_str(&call("answers", "{}")).unwrap();
+        assert!(again["answers"].as_array().unwrap().is_empty(), "each job is handed over once: {again}");
+        // the real index finds the real document; the search runs on its own thread and the answer comes on a later call
+        assert_eq!(call("search_start", r#"{"query":"deploy key","ask":false}"#), "{}");
+        let found = iyakki_testkit::wait_for_state(Duration::from_secs(60), || {
+            let v: serde_json::Value = serde_json::from_str(&call("answers", "{}")).unwrap();
+            if kinds(&v).is_empty() { Err("not found yet".to_string()) } else { Ok(v) }
+        });
+        assert_eq!(kinds(&found), ["search"], "{found}");
+        let hits = found["answers"][0]["hits"].as_array().expect("hits");
+        assert!(hits.iter().any(|h| h["source"] == "deploy.md"), "{found}");
+        // a question with no match is a failure in the answer, not a refusal of the call
+        assert_eq!(call("search_start", r#"{"query":"zzzzqqqq","ask":false}"#), "{}");
+        let none = iyakki_testkit::wait_for_state(Duration::from_secs(60), || {
+            let v: serde_json::Value = serde_json::from_str(&call("answers", "{}")).unwrap();
+            if kinds(&v).is_empty() { Err("not answered yet".to_string()) } else { Ok(v) }
+        });
+        assert_eq!(none["answers"][0]["kind"], "search");
+        assert!(none["answers"][0]["failure"].is_string(), "{none}");
+        let _ = std::fs::remove_dir_all(&t);
+    }
+
     #[test]
     fn documents_hits_and_the_ask_answer_leave_in_the_wire_the_tile_reads_and_a_delete_by_a_stranger_is_refused() {
         let audit = |_: &str, _: &str| {};

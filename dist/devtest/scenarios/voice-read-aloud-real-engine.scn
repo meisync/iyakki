@@ -1,0 +1,24 @@
+# lane r12 hp-t7 (2026-12-15): VOICE Read aloud with a real reading voice (Lemonade Kokoro from the Store Setup item 'Voice: Whisper tiny + Kokoro'), then the Dictate page records and stops. WRITTEN FROM A HAND RUN with the dev client (the runner itself was not run: no cargo on the AMD PC); the sound is checked from outside (/proc/asound pcm0p state RUNNING while it reads), the picture is looked at by eye.
+name: voice-read-aloud-real-engine
+devices: real
+restore: none (nothing is kept; the text field is left with the typed text, Clear empties it)
+doc: types a sentence, presses Read, the card plays (the sentence 'Finished reading.' shows), then opens Dictate, Record and Stop; with a microphone that hears nothing the page says 'No words were heard.'
+click group Ask & Create
+wait text=VOICE
+click VOICE
+wait app=Voice
+click Text to read aloud
+type Please add milk and eggs to my shopping list.
+click Read
+wait 12
+shot voice-read-finished
+expect-not-blank
+click Dictate
+click Record
+wait 3
+shot voice-dictate-recording
+expect-text Recording
+click Stop
+wait 12
+shot voice-dictate-stopped
+expect-not-blank

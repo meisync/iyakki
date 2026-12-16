@@ -273,6 +273,12 @@ impl RegistryPanel {
                 if !self.admin() {
                     return;
                 }
+                // KI-22001: the built-in cluster (the row of kind "this machine") is always visible to users; the registry keeps it so, so the page says that
+                // instead of claiming it is hidden
+                if r.kind == "this machine" {
+                    self.fr.ok(format!("{} is always visible to users.", r.name));
+                    return;
+                }
                 let on = !r.visible;
                 match self.port.set_visible(&r.id, on) {
                     Ok(()) => {

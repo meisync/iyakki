@@ -445,7 +445,7 @@ fn input(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), St
         "key" => serde_json::json!({ "kind": "key", "name": p(2).ok_or("which key? (Enter, Esc, Tab, Up, Ctrl+c, F5, a)")? }),
         // text that starts with "-" (a PEM key, a flag-like word) is sent after a bare `--`, so it is not read as a flag
         "text" => serde_json::json!({ "kind": "text", "text": if args.after.is_empty() { args.pos[2..].join(" ") } else { args.after.join(" ") } }),
-        other => return Err(format!("unknown input {other:?}: tap, swipe, key, text, click, wheel, pinch, drag, hold, press, move, release, chord")),
+        other => return Err(format!("unknown input {other:?}: tap, swipe, key, text, click, wheel, pinch, drag, hold, press, move, release, rightclick, textsize, chord")),
     };
     c.call("POST", "/v1/dev/input", &[], body.to_string().as_bytes())?;
     out("Sent to the shell on the device's screen.");
@@ -454,7 +454,7 @@ fn input(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), St
 
 /// F-DEV-28..30: the request of a test gesture or chord (`None`: one of the older inputs). Kept apart so it is tested without a device.
 /// `wheel X Y up|down|left|right [N]`, `pinch X Y FROM% TO% [MS]`, `drag X1 Y1 X2 Y2 [--hold MS] [--ms MS] [--finger] [--force]`,
-/// `hold X Y [MS]`, `press|move|release X Y [--force]`, `chord NAME` (the same as `key NAME`).
+/// `hold X Y [MS]`, `press|move|release X Y [--force]`, `chord NAME` (the same as `key NAME`), `rightclick X Y`, `drag ... --steps N`, `textsize WORD`.
 pub(super) fn gesture_body(args: &Args) -> Result<Option<serde_json::Value>, String> {
     let p = |i: usize| args.pos.get(i).map(String::as_str);
     let n = |i: usize, what: &str| -> Result<i64, String> { p(i).ok_or_else(|| format!("{what} is missing"))?.parse::<i64>().map_err(|_| format!("{what} must be a whole number")) };
@@ -476,7 +476,16 @@ pub(super) fn gesture_body(args: &Args) -> Result<Option<serde_json::Value>, Str
             serde_json::json!({ "kind": "wheel", "x": n(2, "X")?, "y": n(3, "Y")?, "dy": dy, "dx": dx })
         }
         Some("pinch") => serde_json::json!({ "kind": "pinch", "x": n(2, "X")?, "y": n(3, "Y")?, "from": n(4, "FROM (percent)")?, "to": n(5, "TO (percent)")?, "ms": p(6).and_then(|m| m.parse::<u64>().ok()).unwrap_or(400) }),
-        Some("drag") => serde_json::json!({ "kind": "drag", "x1": n(2, "X1")?, "y1": n(3, "Y1")?, "x2": n(4, "X2")?, "y2": n(5, "Y2")?, "hold": opt("--hold", "--hold")?.unwrap_or(0), "ms": opt("--ms", "--ms")?.unwrap_or(400), "finger": args.has("--finger"), "force": force }),
+        Some("drag") => {
+            let mut b = serde_json::json!({ "kind": "drag", "x1": n(2, "X1")?, "y1": n(3, "Y1")?, "x2": n(4, "X2")?, "y2": n(5, "Y2")?, "hold": opt("--hold", "--hold")?.unwrap_or(0), "ms": opt("--ms", "--ms")?.unwrap_or(400), "finger": args.has("--finger"), "force": force });
+            // F-DEV-36: the mouse button drags in this many moves
+            if let Some(t) = args.get("--steps") {
+                b["steps"] = t.parse::<u64>().ok().filter(|v| (2..=200).contains(v)).ok_or("--steps takes 2 to 200")?.into();
+            }
+            b
+        }
+        Some("rightclick") => serde_json::json!({ "kind": "rightclick", "x": n(2, "X")?, "y": n(3, "Y")?, "force": force }),
+        Some("textsize") => serde_json::json!({ "kind": "textsize", "size": p(2).ok_or("usage: iyakki dev input textsize Small|Normal|Large|Larger|Huge (or 0.85, 1, 1.25, 1.5, 2); read it with `iyakki dev config get display.size`")? }),
         Some("hold") => serde_json::json!({ "kind": "hold", "x": n(2, "X")?, "y": n(3, "Y")?, "ms": p(4).and_then(|m| m.parse::<u64>().ok()).unwrap_or(700), "force": force }),
         Some(k @ ("press" | "move" | "release")) => serde_json::json!({ "kind": k, "x": n(2, "X")?, "y": n(3, "Y")?, "force": force }),
         Some("chord") => serde_json::json!({ "kind": "key", "name": p(2).ok_or("which chord? (ctrl+shift+l, alt+2, ctrl+tab, ctrl+alt+left, fn+volumeup)")? }),

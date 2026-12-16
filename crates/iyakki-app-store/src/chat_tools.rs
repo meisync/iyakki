@@ -79,7 +79,7 @@ impl StoreApp {
             View::Update(c) => format!("the update card of {} ({} to {})", c.title, c.from, c.to),
             View::Detail(id) => format!("the details of {id}"),
             View::Review(c, _) => format!("the install review of {} (waiting for a yes: storeapp_review_confirm installs, storeapp_review_cancel leaves)", c.title),
-            View::Probe(p, _) => format!("the key check of {} ({}): fingerprint {} (waiting for the person to compare it: storeapp_probe_confirm adds the store)", p.name, p.address, p.fingerprint),
+            View::Probe(p, _) => format!("the key check of {} ({}): fingerprint {}{} (waiting for the person to compare it: storeapp_probe_confirm adds the store)", p.name, p.address, p.fingerprint, if p.tls.is_empty() { String::new() } else { format!("; {}; the yes pins the key and this certificate", p.tls) }),
             View::Groups => "the group manager".to_string(),
             View::Driver(id) => format!("the page of driver {id}"),
             View::SetupDetails(d) => format!("the details of {}", d.title),

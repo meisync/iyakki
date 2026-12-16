@@ -2531,8 +2531,14 @@ impl Shell {
                         self.env.audit.record(self.session.as_ref().map_or("", |s| s.user.as_str()), "devmode.input", match &e {
                             iyakki_shared::devmode::input::InputEv::Surface(0, 0, _) => "test surface ended: the real screen again",
                             iyakki_shared::devmode::input::InputEv::Surface(..) => "test surface on",
+                            iyakki_shared::devmode::input::InputEv::TextSize(_) => "text size asked for",
                             _ => "a smaller picture was asked for",
                         });
+                        // F-DEV-36 (KI-19102): the text size of the person at the screen is kept as Settings keeps it and drawn at once
+                        if let (Some(level), Some(sess)) = (crate::devgesture::text_size_wanted(), self.session.as_ref()) {
+                            crate::uisize::save(&dd, &sess.user, level as usize);
+                            crate::uisize::apply(Some(level as usize));
+                        }
                         mark_stale!(self);
                     } else if !crate::devgesture::queue(&e, &sender, now) {
                         self.env.audit.record(self.session.as_ref().map_or("", |s| s.user.as_str()), "devmode.input", "dropped: too many events are waiting for their time");

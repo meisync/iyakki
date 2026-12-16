@@ -72,7 +72,7 @@ fn the_card_shows_the_version_and_size_read_from_the_pinned_store_off_the_screen
     let svc = crate::apps::tests::temp_dir("bpkg-store-card-svc");
     cx.services = crate::apps::tests::services_in(&svc, std::sync::Arc::new(StoreUp(manifest)));
     let mut cfg = Config::default();
-    cfg.sources = vec![SourceCfg { id: "s".into(), name: "s".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: iyakki_agent::pkg::public_key_hex(&key) }];
+    cfg.sources = vec![SourceCfg { id: "s".into(), name: "s".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: iyakki_agent::pkg::public_key_hex(&key), tls_pin: String::new() }];
     cfg.save(&cx.data_dir().join("store")).unwrap();
     let idx = Item::ALL.iter().position(|x| *x == Item::BrowserPackage).unwrap();
     a.setup.open_popup(Item::BrowserPackage);

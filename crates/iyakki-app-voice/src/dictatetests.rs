@@ -165,6 +165,28 @@ fn leaving_the_page_while_recording_stops_and_keeps_nothing() {
     assert!(d.asked().contains(&"stop keep=false".to_string()));
 }
 
+/// KI-21201: every way out of a recording tells the port to throw the sound away (Cancel recording, Back, Esc, the Voice page left), and the page then says `not recording`
+/// only because the port was told: the page never says "Not recording" while the microphone is open.
+#[test]
+fn every_way_out_of_a_recording_tells_the_port_to_stop_without_keeping() {
+    for way in ["Cancel recording", "Back", "Esc"] {
+        let d = MemDictate::new();
+        let mut t = T::open(&d);
+        t.tap("Record");
+        assert!(t.dp().is_recording(), "{way}: recording");
+        if way == "Esc" {
+            t.press(UiKey::Esc);
+        } else {
+            t.tap(way);
+        }
+        let stops = d.asked().iter().filter(|a| a.starts_with("stop ")).cloned().collect::<Vec<_>>();
+        assert_eq!(stops, ["stop keep=false"], "{way}: the port was told once to stop without keeping");
+        if let Some(p) = t.h.app.dictate_page() {
+            assert!(!p.is_recording(), "{way}: the page says not recording because the port was told");
+        }
+    }
+}
+
 #[test]
 fn five_minutes_end_the_recording_say_so_and_keep_the_words() {
     let d = MemDictate::new();

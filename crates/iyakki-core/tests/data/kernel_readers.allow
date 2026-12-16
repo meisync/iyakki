@@ -27,3 +27,4 @@
 /proc/swaps	crates/iyakki-usbwrite/src/lib.rs
 /proc/sys	crates/iyakki-usbwrite/src/lib.rs
 /sys/block	crates/iyakki-usbwrite/src/lib.rs
+/proc/sys	crates/iyakki-testkit/src/os.rs

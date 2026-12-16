@@ -104,11 +104,13 @@ fn the_image_option_moves_the_helper_out_of_the_image_and_the_script_hands_it_to
     let cfg = std::fs::read_to_string(root.join("dist/buildroot/package/iyakki-webview-helper/Config.in")).unwrap();
     let sh = std::fs::read_to_string(root.join("dist/webview/make-browser-package.sh")).unwrap();
     assert!(cfg.contains("config BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER_PACKAGE_ONLY") && cfg.contains("depends on BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER"));
-    // with the option the program is not installed into the target; without it, it is, as before
-    let at = mk.find("ifeq ($(BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER_PACKAGE_ONLY),y)").expect("the switch");
-    let (on, off) = mk[at..].split_once("\nelse\n").unwrap();
+    // with the option the program goes to the package folder and not into the target; without it, into the target, as before. The choice is one make `$(if $(filter y,...),A,B)`
+    // (a make `ifeq` inside a recipe reached the shell as text and stopped the first aarch64 engine build, 2026-12-15)
+    let at = mk.find("$(if $(filter y,$(BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER_PACKAGE_ONLY)),").expect("the switch");
+    let line = mk[at..].lines().next().unwrap();
+    let (on, off) = line.split_once(",$(TARGET_DIR)").expect("both branches");
     assert!(on.contains("$(BINARIES_DIR)/browser-package/webview-helper") && !on.contains("$(TARGET_DIR)/usr/libexec/iyakki/webview-helper"));
-    assert!(off.contains("$(TARGET_DIR)/usr/libexec/iyakki/webview-helper") && !off.contains("BINARIES_DIR"));
+    assert!(off.contains("/usr/libexec/iyakki/webview-helper") && !off.contains("BINARIES_DIR"));
     // the script passes the key by path, never reads it, and calls the builder of this crate
     assert!(sh.contains("browser-package build --helper") && sh.contains("--key-file \"$KEY\"") && !sh.contains("cat \"$KEY\"") && sh.contains("BR2_PACKAGE_IYAKKI_WEBVIEW_HELPER_PACKAGE_ONLY=y"));
 }

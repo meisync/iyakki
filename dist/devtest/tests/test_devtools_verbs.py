@@ -34,11 +34,14 @@ class FakeDevice(devui.Device):
     def __init__(self, st):
         super().__init__("fake", run_dir=tempfile.mkdtemp(prefix="iyakki-devtools-test-"), client="/nonexistent", pause=0)
         self.st, self.calls, self.fail_on = st, [], None
+        self.size_word = "Normal"
 
     def run(self, args, retries=None, timeout=None):
         self.calls.append(list(args))
         if self.fail_on and args[:len(self.fail_on)] == self.fail_on:
             raise devui.DevError("refused")
+        if args[:2] == ["config", "get"] and args[2] == "display.size":
+            return self.size_word
         if args[0] == "screenshot":
             with open(args[args.index("-o") + 1], "wb") as f:
                 f.write(b"\x89PNG\r\n\x1a\n" + b"0" * 200)
@@ -184,6 +187,45 @@ def run_steps(steps, st, head=""):
     finally:
         t.restore_errors = t.run_restores()
     return d, t, sc
+
+
+class DevVerbsLaneTests(unittest.TestCase):
+    """Lane devverbs: right click, a drag with its own steps, the text size at once, media key names."""
+
+    def test_each_new_verb_becomes_one_client_call(self):
+        d = FakeDevice(state(**SWITCH_PAGE))
+        d.rightclick(300, 220)
+        d.drag(300, 220, 700, 260, ms=600, steps=12)
+        d.set_text_size("Large")
+        d.key("MediaPlayPause")
+        self.assertEqual(d.inputs(), [
+            ["input", "rightclick", "300", "220"],
+            ["input", "drag", "300", "220", "700", "260", "--hold", "0", "--ms", "600", "--steps", "12"],
+            ["input", "textsize", "Large"],
+            ["input", "key", "MediaPlayPause"],
+        ])
+
+    def test_a_right_click_is_free_on_a_switch_but_a_stepped_drag_is_not(self):
+        d = FakeDevice(state(**SWITCH_PAGE))
+        d.rightclick(300, 120)
+        self.assertEqual(d.inputs(), [["input", "rightclick", "300", "120"]])
+        with self.assertRaises(devui.Refused):
+            d.drag(300, 120, 300, 20, steps=6)
+
+    def test_the_steps_rightclick_media_and_set_scale_drive_the_device_and_the_size_is_put_back(self):
+        d, t, _ = run_steps(["rightclick 300 220", "drag 300 220 700 260 ms=600 steps=12", "media next", "set-scale 1.5"], state(**SWITCH_PAGE))
+        self.assertEqual(d.inputs(), [
+            ["input", "rightclick", "300", "220"],
+            ["input", "drag", "300", "220", "700", "260", "--hold", "0", "--ms", "600", "--steps", "12"],
+            ["input", "key", "MediaNext"],
+            ["input", "textsize", "1.5"],
+            ["input", "textsize", "Normal"],
+        ])
+        self.assertEqual(t.restore_errors, [])
+        with self.assertRaises(devui.CheckFailed):
+            run_steps(["set-scale 3"], state())
+        with self.assertRaises(devui.CheckFailed):
+            run_steps(["media eject"], state())
 
 
 class ScnVerbTests(unittest.TestCase):

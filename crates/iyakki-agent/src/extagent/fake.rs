@@ -5,11 +5,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 pub fn tmp(tag: &str) -> PathBuf {
-    let mut r = [0u8; 4];
-    let _ = iyakki_sec::random_fill(&mut r);
-    let d = std::env::temp_dir().join(format!("iyakki-extagent-{tag}-{}-{}", std::process::id(), r.iter().map(|b| format!("{b:02x}")).collect::<String>()));
-    std::fs::create_dir_all(&d).unwrap();
-    d.canonicalize().unwrap()
+    // a short, unique folder: the fake tool sockets live under it and a Unix socket path may not pass 108 bytes (a long TMPDIR failed 30 gate tests, 2026-12-15)
+    crate::testdir::short("extagent", tag)
 }
 
 pub fn script(dir: &Path, name: &str, body: &str) -> PathBuf {

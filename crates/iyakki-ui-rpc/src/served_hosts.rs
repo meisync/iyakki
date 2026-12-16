@@ -324,7 +324,20 @@ const KUBECTL_READS: [&str; 6] = ["get", "top", "describe", "version", "cluster-
 /// May the core run this `kubectl` for a dashboard? The first word must be a read, no flag may name another config or a proxy, and nothing may
 /// pass a value to a shell.
 pub(crate) fn kubectl_allowed(args: &[String]) -> Result<(), String> {
-    let first = args.iter().find(|a| !a.starts_with('-')).map(String::as_str).unwrap_or("");
+    // KI-22002: the verb is the first word that is not a flag AND not the value of a flag that takes one in a separate word (`-n monitoring get ...`
+    // has the verb `get`, not `monitoring`). Only flags that cannot change cluster or login are skipped this way; the others are refused below.
+    let mut first = "";
+    let mut skip = false;
+    for a in args {
+        if skip {
+            skip = false;
+        } else if a.starts_with('-') {
+            skip = ["-n", "--namespace", "-o", "--output", "-l", "--selector", "--field-selector", "--sort-by"].contains(&a.as_str());
+        } else {
+            first = a.as_str();
+            break;
+        }
+    }
     if !KUBECTL_READS.contains(&first) {
         return Err(format!("{NOT_SERVED}: a dashboard may only read from the cluster (get, top, describe, version, cluster-info, api-resources), not `{first}`"));
     }

@@ -18,6 +18,16 @@ impl Clock for SysClock {
     fn now(&self) -> i64 {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
     }
+    /// CLOCK_BOOTTIME: runs forward, also during sleep, and is not set by the time server.
+    fn mono(&self) -> Option<i64> {
+        let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        // SAFETY: `ts` is a valid timespec for the call to fill in.
+        #[cfg(target_os = "linux")]
+        let ok = unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut ts) } == 0;
+        #[cfg(not(target_os = "linux"))]
+        let ok = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) } == 0;
+        ok.then_some(ts.tv_sec as i64)
+    }
 }
 
 pub struct SysResolver;

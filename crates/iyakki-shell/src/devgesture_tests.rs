@@ -206,3 +206,53 @@ fn a_picture_is_cut_to_its_region_and_made_smaller_by_the_mean_of_each_block() {
     // bytes that do not fit the size are handed back untouched
     assert_eq!(shrink(4, 2, &px[..8], 2, [0; 4]), (4, 2, px[..8].to_vec()));
 }
+
+/// Lane devverbs (KI-22201, F-SDK-6200, KI-19102): a right click, a mouse drag with its own steps, the text size wish and the media key names.
+#[test]
+fn a_right_click_is_a_move_then_the_menu_button_and_never_a_left_click() {
+    assert_eq!(evs(&InputEv::RightClick(9, 8)), vec![Event::MouseMove(9, 8), Event::MouseRight(9, 8)]);
+}
+
+#[test]
+fn a_stepped_drag_is_press_n_moves_that_leave_the_spot_and_release_where_it_ends() {
+    let p = plan(&InputEv::Stepped(0, 0, 100, 0, 5, 500));
+    let e: Vec<Event> = p.iter().map(|s| s.ev.clone()).collect();
+    assert_eq!(&e[..2], &[Event::MouseMove(0, 0), Event::MouseDown(0, 0)]);
+    let moves: Vec<(i32, i32)> = e[2..].iter().filter_map(|x| if let Event::MouseMove(x, y) = x { Some((*x, *y)) } else { None }).collect();
+    assert_eq!(moves.len(), 5, "{e:?}");
+    assert!(moves.windows(2).all(|w| w[0].0 < w[1].0) && moves[0].0 > 0 && moves[4] == (100, 0), "{moves:?}");
+    assert_eq!(e.last(), Some(&Event::MouseUp(100, 0)));
+    assert_eq!(e.iter().filter(|x| matches!(x, Event::MouseDown(..))).count(), 1);
+    assert!(p.windows(2).all(|w| w[0].at_ms <= w[1].at_ms) && p.last().unwrap().at_ms >= 500 && p[1].at_ms == 0);
+    // the first step already leaves the press place, even on a short travel
+    let short = evs(&InputEv::Stepped(10, 10, 12, 10, 4, 100));
+    assert!(short.iter().any(|x| matches!(x, Event::MouseMove(x, _) if *x != 10 && *x != 12)) || short.iter().filter(|x| matches!(x, Event::MouseMove(..))).count() >= 5, "{short:?}");
+}
+
+#[test]
+fn the_text_size_wish_is_taken_once_and_reaches_no_app() {
+    let now = Instant::now();
+    clear();
+    assert_eq!(text_size_wanted(), None);
+    assert!(control(&InputEv::TextSize(3), now));
+    assert_eq!(text_size_wanted(), Some(3));
+    assert_eq!(text_size_wanted(), None, "taken once");
+    assert!(plan(&InputEv::TextSize(3)).is_empty());
+}
+
+#[test]
+fn media_keys_by_their_short_names_press_and_release_the_function_key() {
+    use crate::fnkeys::FnKey;
+    for (name, k) in [("MediaPlayPause", FnKey::PlayPause), ("MediaNext", FnKey::Next), ("MediaPrevious", FnKey::Prev), ("VolumeUp", FnKey::VolumeUp), ("VolumeDown", FnKey::VolumeDown), ("VolumeMute", FnKey::VolumeMute)] {
+        assert_eq!(evs(&InputEv::Key(name.into())), vec![Event::Fn(k, true), Event::Fn(k, false)], "{name}");
+    }
+}
+
+#[test]
+fn the_text_size_words_are_the_ones_of_the_display_settings() {
+    for (i, (name, factor)) in iyakki_uikit::uisize::LEVELS.iter().enumerate() {
+        assert_eq!(iyakki_shared::devmode::input::text_size_level(name), Some(i as u8), "{name}");
+        assert_eq!(iyakki_shared::devmode::input::TEXT_SIZES[i], (*name, *factor));
+    }
+    assert_eq!(iyakki_shared::devmode::input::TEXT_SIZES.len(), iyakki_uikit::uisize::LEVELS.len());
+}

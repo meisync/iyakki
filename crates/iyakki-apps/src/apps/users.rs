@@ -56,6 +56,11 @@ impl UsersApp {
         UsersApp { sel: 0, mode: Mode::List, form: None, status: None }
     }
 
+    /// The words under the title of the open form (empty when none is open).
+    pub fn form_note(&self) -> String {
+        self.form.as_ref().map(|f| f.note.clone()).unwrap_or_default()
+    }
+
     pub fn mode(&self) -> &Mode {
         &self.mode
     }
@@ -145,7 +150,7 @@ impl UsersApp {
             Key::Up => self.sel = self.sel.saturating_sub(1),
             Key::Down => self.sel = (self.sel + 1).min(n.saturating_sub(1)),
             Key::Char('n') => {
-                let f = Form::new("New user").text("Username", "", "lowercase letters, digits, - and _").secret("Password (min 8)", "").choice("Role", &["admin", "operator", "user", "guest"], 2);
+                let f = Form::new("New user").text("Username", "", "lowercase letters, digits, - and _").secret("Password (min 8)", "").choice("Role", &["admin", "operator", "user", "guest"], 2).with_note(iyakki_shared::profilestore::BROWSER_DATA_WARNING);
                 self.open_form(FormKind::NewUser, f);
             }
             Key::Char('l') => self.mode = Mode::Audit,

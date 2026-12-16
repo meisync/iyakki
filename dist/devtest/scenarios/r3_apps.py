@@ -29,7 +29,7 @@ def open_tile(t, group, name):
         raise Skip("no group %r on Home" % group)
     t.dev.click("group " + group)
     time.sleep(0.8)
-    if not t.dev.state().button(name):
+    if not devui.wait_button(t.dev, name):
         raise Skip("no tile %r in the group %r" % (name, group))
     t.dev.click(name)
     return t.dev.wait_for(timeout=15)

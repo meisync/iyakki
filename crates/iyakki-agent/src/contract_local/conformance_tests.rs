@@ -85,6 +85,8 @@ fn real() -> (Subject, Arc<Core>, Arc<FlowEnv>) {
     let d = tmp("real");
     let svc = Services::open(&d.join("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
     // a personal vault with one secret, then locked again
+    // (the account chose plain files first: a new account would put the browser-data key in the vault too, F-VAULT-21)
+    iyakki_shared::profilestore::set_choice(svc.dir(), "tester", iyakki_shared::profilestore::Choice::Plain);
     svc.on_login("tester", LOGIN, false);
     svc.user_set("tester", "deploy-token", SECRET).unwrap();
     svc.lock_user_vault("tester");

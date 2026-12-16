@@ -15,6 +15,10 @@ pub struct Probe {
     pub url: String,
     /// Who signed it and how far that is trusted, in words (shown before the store is enabled).
     pub trust: String,
+    /// The server's certificate when no public authority signs it (a LAN store): shown as a second line next to the key fingerprint;
+    /// the person's yes pins both. None: the public roots check the server.
+    #[serde(default)]
+    pub tls: Option<crate::store_catalog::CertFacts>,
 }
 
 /// What a look at the network found.

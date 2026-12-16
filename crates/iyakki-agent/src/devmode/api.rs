@@ -462,6 +462,12 @@ fn input_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
             _ => return Out::err(422, "pinch needs x, y, from and to (percent)"),
         },
         // F-DEV-28: a drag that is a drag; `hold` 0 and a finger is a swipe of the finger
+        // F-DEV-36: with `steps` the mouse button drags in that many moves (KI-22201, KI-22004)
+        "drag" if !v["steps"].is_null() => match (i("x1"), i("y1"), i("x2"), i("y2"), v["steps"].as_u64().and_then(|n| u32::try_from(n).ok())) {
+            (Some(a), Some(b), Some(c), Some(d), Some(n)) if !v["finger"].as_bool().unwrap_or(false) => InputEv::Stepped(a, b, c, d, n, v["ms"].as_u64().unwrap_or(400).min(60_000) as u32),
+            (.., Some(_)) if v["finger"].as_bool().unwrap_or(false) => return Out::err(422, "--steps is for the mouse button; a finger drag has its own steps"),
+            _ => return Out::err(422, "drag with steps needs x1 y1 x2 y2 and steps (2 to 200)"),
+        },
         "drag" => match (i("x1"), i("y1"), i("x2"), i("y2")) {
             (Some(a), Some(b), Some(c), Some(d)) => InputEv::Drag(a, b, c, d, v["hold"].as_u64().unwrap_or(0).min(60_000) as u32, v["ms"].as_u64().unwrap_or(400).min(60_000) as u32, v["finger"].as_bool().unwrap_or(false)),
             _ => return Out::err(422, "drag needs x1 y1 x2 y2"),
@@ -470,6 +476,16 @@ fn input_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
         "hold" => match (i("x"), i("y")) {
             (Some(x), Some(y)) => InputEv::Drag(x, y, x, y, v["ms"].as_u64().unwrap_or(700).min(60_000) as u32, 0, false),
             _ => return Out::err(422, "hold needs x and y"),
+        },
+        // F-DEV-36: a right click (the context menu), F-SDK-6200
+        "rightclick" => match (i("x"), i("y")) {
+            (Some(x), Some(y)) => InputEv::RightClick(x, y),
+            _ => return Out::err(422, "rightclick needs x and y"),
+        },
+        // F-DEV-36: the text size of the signed-in person, applied at once (KI-19102)
+        "textsize" => match v["size"].as_str().and_then(input::text_size_level) {
+            Some(l) => InputEv::TextSize(l),
+            None => return Out::err(422, &input::text_size_words()),
         },
         k @ ("press" | "move" | "release") => match (input::PointerStep::parse(k), i("x"), i("y")) {
             (Some(step), Some(x), Some(y)) => InputEv::Pointer(step, x, y),
@@ -486,7 +502,7 @@ fn input_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
     let action = if matches!(verb, "tap" | "swipe" | "key" | "text") { action } else { own.as_str() };
     // F-DEV-28: a press that travels must not begin on a switch: the press would toggle it (a finger drag makes no press and is let through)
     let press_at = match &ev {
-        InputEv::Swipe(x, y, ..) | InputEv::Drag(x, y, _, _, _, _, false) | InputEv::Pointer(input::PointerStep::Press, x, y) => Some((*x, *y)),
+        InputEv::Swipe(x, y, ..) | InputEv::Drag(x, y, _, _, _, _, false) | InputEv::Stepped(x, y, ..) | InputEv::Pointer(input::PointerStep::Press, x, y) => Some((*x, *y)),
         _ => None,
     };
     if let (Some((x, y)), false) = (press_at, v["force"].as_bool().unwrap_or(false)) {
@@ -512,6 +528,9 @@ fn input_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
                 InputEv::Pinch(x, y, from, to, ms) => format!("pinch at {x},{y} from {}% to {}% in {ms} ms", from / 10, to / 10),
                 InputEv::Drag(a, b, c, d, hold, ms, finger) => format!("{} {a},{b} to {c},{d}, held {hold} ms, travel {ms} ms", if *finger { "finger drag" } else if (a, b) == (c, d) { "hold" } else { "drag" }),
                 InputEv::Pointer(step, x, y) => format!("{} {x},{y}", step.id()),
+                InputEv::Stepped(a, b, c, d, steps, ms) => format!("drag {a},{b} to {c},{d} in {steps} steps, travel {ms} ms"),
+                InputEv::RightClick(x, y) => format!("right click {x},{y}"),
+                InputEv::TextSize(l) => format!("text size {}", input::TEXT_SIZES[*l as usize].0),
                 InputEv::Surface(..) | InputEv::Shot(..) => "not an input".to_string(),
             };
             cx.did(action, &what);

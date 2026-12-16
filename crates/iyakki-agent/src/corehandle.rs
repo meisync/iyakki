@@ -8,7 +8,41 @@ use iyakki_sec::policy::App as PApp;
 use std::any::Any;
 use std::sync::Arc;
 
+/// What the session resume reads besides its files: the time (whole seconds) and the id of this boot. The system's by default. A test
+/// names both (`AgentCore::with_resume_env`), so that "inside the window", "a later second" and "another boot" are choices of the test and
+/// not of the machine's clock (gate 2026-12-15: a test that read the system clock twice failed when a second began in between), and the
+/// resume is tested on an operating system that has no boot id.
+#[derive(Clone)]
+pub(crate) struct ResumeEnv {
+    now: Arc<dyn Fn() -> u64 + Send + Sync>,
+    boot: Option<String>,
+}
+
+impl ResumeEnv {
+    /// The system clock and the kernel's boot id.
+    pub fn system() -> ResumeEnv {
+        ResumeEnv { now: Arc::new(|| crate::clock::now_unix() as u64), boot: None }
+    }
+    /// A clock and a boot id of the caller's (tests).
+    #[cfg(test)]
+    pub fn named(now: Arc<dyn Fn() -> u64 + Send + Sync>, boot: &str) -> ResumeEnv {
+        ResumeEnv { now, boot: Some(boot.to_string()) }
+    }
+    pub fn now(&self) -> u64 {
+        (self.now)()
+    }
+    /// The resume files of `dir`, read with this environment's boot id.
+    pub fn resume(&self, dir: &std::path::Path) -> iyakki_core_local::resume::Resume {
+        match &self.boot {
+            Some(b) => iyakki_core_local::resume::Resume::with_boot(dir, b),
+            None => iyakki_core_local::resume::Resume::new(dir),
+        }
+    }
+}
+
 pub struct AgentCore {
+    /// The clock and the boot id the session resume reads (the system's; a test names both).
+    resume_env: ResumeEnv,
     services: Arc<Services>,
     ui_state: iyakki_core_local::uistate::LocalUiState,
     settings: Arc<crate::contract_local::CoreSettings>,
@@ -78,12 +112,19 @@ impl AgentCore {
         self
     }
 
+    /// The session resume reads this clock and boot id instead of the system's (see [`ResumeEnv`]).
+    #[cfg(test)]
+    pub(crate) fn with_resume_env(mut self, env: ResumeEnv) -> AgentCore {
+        self.resume_env = env;
+        self
+    }
+
     pub fn new(services: Arc<Services>) -> AgentCore {
         let settings = Arc::new(crate::contract_local::CoreSettings::new(services.settings.clone()));
         // the sources look on a clock of the core's own, so what happens while an app is closed waits for it
         let events = Arc::new(crate::appevent_sources::SourcedEvents::new(services.app_events.clone(), crate::appevent_sources::real_inputs(&services)));
         crate::appevent_sources::SourcedEvents::spawn_ticker(&events);
-        AgentCore { app_actions: crate::appactions_real::AgentActions::new(services.clone()), open_address: crate::openaddr_real::AgentOpenAddress::new(services.clone()), pq: crate::pq_real::AgentPq::new(None, Arc::new(NoAudit)), cloud_drive: crate::gdrive_door::AgentCloudDrive::new(services.clone()), object_door: crate::objectstore_door::AgentObjectDoor::new(services.clone()), host_door: crate::hostdoor_real::new_door(&services), app_events: events, cameras: None, workspaces: crate::workspaces::AgentWorkspaces::new(services.dir()), media: None, embedded: crate::embedbrowser::for_dir(services.dir()), assistant: None, ui_state: iyakki_core_local::uistate::LocalUiState::new(services.dir()), settings, vault: crate::contract_local::CoreVault::new(services.clone()), terminals: crate::terminalfacet::Terminals::shared(services.clone()), file_book: Default::default(), pick_book: Default::default(), shares: crate::foldershare::folder_shares_for(&services), app_files: crate::appfiles_real::AppFilesBook::new(services.clone()), host_jobs: Default::default(), phone: crate::phonefacet::PersonPhone::on_screen(services.dir()), services }
+        AgentCore { resume_env: ResumeEnv::system(), app_actions: crate::appactions_real::AgentActions::new(services.clone()), open_address: crate::openaddr_real::AgentOpenAddress::new(services.clone()), pq: crate::pq_real::AgentPq::new(None, Arc::new(NoAudit)), cloud_drive: crate::gdrive_door::AgentCloudDrive::new(services.clone()), object_door: crate::objectstore_door::AgentObjectDoor::new(services.clone()), host_door: crate::hostdoor_real::new_door(&services), app_events: events, cameras: None, workspaces: crate::workspaces::AgentWorkspaces::new(services.dir()), media: None, embedded: crate::embedbrowser::for_dir(services.dir()), assistant: None, ui_state: iyakki_core_local::uistate::LocalUiState::new(services.dir()), settings, vault: crate::contract_local::CoreVault::new(services.clone()), terminals: crate::terminalfacet::Terminals::shared(services.clone()), file_book: Default::default(), pick_book: Default::default(), shares: crate::foldershare::folder_shares_for(&services), app_files: crate::appfiles_real::AppFilesBook::new(services.clone()), host_jobs: Default::default(), phone: crate::phonefacet::PersonPhone::on_screen(services.dir()), services }
     }
 
     /// The core's app events as one shared handle (the web service gives them to WASM tiles, F-SDK-202).
@@ -688,17 +729,17 @@ impl SettingsView for AgentCore {
 impl SessionResume for AgentCore {
     fn allowed(&self) -> bool {
         // a live restart of the core hands the signed-in person over for a short window, whatever the switch says (F-SDK-760)
-        (crate::devmode::is_on(self.services.dir()) && self.switch_on()) || iyakki_core_local::resume::Resume::new(self.services.dir()).hand_over_open(crate::clock::now_unix() as u64)
+        (crate::devmode::is_on(self.services.dir()) && self.switch_on()) || self.resume_env.resume(self.services.dir()).hand_over_open(self.resume_env.now())
     }
     fn switch_on(&self) -> bool {
-        iyakki_core_local::resume::Resume::new(self.services.dir()).switch_on()
+        self.resume_env.resume(self.services.dir()).switch_on()
     }
     fn set_switch(&self, on: bool) -> Result<(), String> {
-        iyakki_core_local::resume::Resume::new(self.services.dir()).set_switch(on)
+        self.resume_env.resume(self.services.dir()).set_switch(on)
     }
     fn remember(&self, user: &str) {
-        let r = iyakki_core_local::resume::Resume::new(self.services.dir());
-        let now = crate::clock::now_unix() as u64;
+        let r = self.resume_env.resume(self.services.dir());
+        let now = self.resume_env.now();
         if self.allowed() {
             let _ = r.remember(user, now);
         } else {
@@ -710,31 +751,31 @@ impl SessionResume for AgentCore {
         let _ = r.note_open(now);
     }
     fn take_unexpected_end(&self) -> bool {
-        iyakki_core_local::resume::Resume::new(self.services.dir()).take_unexpected_end()
+        self.resume_env.resume(self.services.dir()).take_unexpected_end()
     }
     /// F-SDK-9100: the ticket moves to another person of the live restart's hand-over list (names only, this boot, `HANDOVER_SECS`); `Resume::switch_to` refuses everybody
     /// else. No password and no key cross here: the vault keys of the handed-over people travelled in the live restart's own memory file.
     fn switch_to(&self, user: &str) -> Result<(), String> {
-        iyakki_core_local::resume::Resume::new(self.services.dir()).switch_to(user, crate::clock::now_unix() as u64)
+        self.resume_env.resume(self.services.dir()).switch_to(user, self.resume_env.now())
     }
     /// F-SDK-9100: the ticket by account for a second connection: a person of the hand-over list, nothing moved.
     fn ticket_for(&self, user: &str) -> Result<(), String> {
-        iyakki_core_local::resume::Resume::new(self.services.dir()).ticket_for(user, crate::clock::now_unix() as u64)
+        self.resume_env.resume(self.services.dir()).ticket_for(user, self.resume_env.now())
     }
     fn who(&self) -> Option<String> {
         if !self.allowed() {
             return None;
         }
-        iyakki_core_local::resume::Resume::new(self.services.dir()).who(crate::clock::now_unix() as u64)
+        self.resume_env.resume(self.services.dir()).who(self.resume_env.now())
     }
     fn forget(&self) {
-        let r = iyakki_core_local::resume::Resume::new(self.services.dir());
+        let r = self.resume_env.resume(self.services.dir());
         r.forget();
         r.forget_live();
     }
     fn remember_apps(&self, apps: &[String]) {
-        let r = iyakki_core_local::resume::Resume::new(self.services.dir());
-        let now = crate::clock::now_unix() as u64;
+        let r = self.resume_env.resume(self.services.dir());
+        let now = self.resume_env.now();
         // F-SDK-4901: the live record of the person on the screen, allowed or not
         if let Some(u) = r.live_screen() {
             let _ = r.update_live_apps(&u, apps, now);
@@ -750,11 +791,11 @@ impl SessionResume for AgentCore {
         if !self.allowed() {
             return Vec::new();
         }
-        iyakki_core_local::resume::Resume::new(self.services.dir()).apps(crate::clock::now_unix() as u64)
+        self.resume_env.resume(self.services.dir()).apps(self.resume_env.now())
     }
     fn remember_items(&self, items: &[(String, String)]) {
-        let r = iyakki_core_local::resume::Resume::new(self.services.dir());
-        let now = crate::clock::now_unix() as u64;
+        let r = self.resume_env.resume(self.services.dir());
+        let now = self.resume_env.now();
         if let Some(u) = r.live_screen() {
             let _ = r.update_live_items(&u, items, now);
         }
@@ -767,16 +808,16 @@ impl SessionResume for AgentCore {
     }
     /// F-SDK-9943: the live record of THIS person only (a connector or web session); `write_live` refuses an empty name, a long one or one with control characters.
     fn remember_apps_for(&self, user: &str, apps: &[String]) {
-        let _ = iyakki_core_local::resume::Resume::new(self.services.dir()).update_live_apps(user, apps, crate::clock::now_unix() as u64);
+        let _ = self.resume_env.resume(self.services.dir()).update_live_apps(user, apps, self.resume_env.now());
     }
     fn remember_items_for(&self, user: &str, items: &[(String, String)]) {
-        let _ = iyakki_core_local::resume::Resume::new(self.services.dir()).update_live_items(user, items, crate::clock::now_unix() as u64);
+        let _ = self.resume_env.resume(self.services.dir()).update_live_items(user, items, self.resume_env.now());
     }
     fn items(&self) -> Vec<(String, String)> {
         if !self.allowed() {
             return Vec::new();
         }
-        iyakki_core_local::resume::Resume::new(self.services.dir()).items(crate::clock::now_unix() as u64)
+        self.resume_env.resume(self.services.dir()).items(self.resume_env.now())
     }
 }
 
@@ -1142,34 +1183,64 @@ mod tests {
 
     /// F-SDK-4901 (test first; red: the apps were dropped when no ticket may be written, so `apps()` after the hand-over was empty).
     /// A person with NO developer switch and NO ticket still gets the open apps back after a live restart of the core, and the live record is gone at a sign-out.
+    ///
+    /// On the test kit since 2026-12-15 (F-TESTKIT-10): the real core on a private root, the test's own clock and boot id. Before, the test read
+    /// the system clock once at its start and the core read it again at every call; in two of three gate runs a second began in between (the
+    /// core syncs a file to disk there, slow on a loaded machine), the hand-over was then stamped EARLIER than the record it reads, and the
+    /// record was refused as "from the future" (the next test shows exactly that). It also ran on Linux only (it needs a boot id).
     #[test]
     fn a_person_without_the_developer_switch_gets_the_open_apps_back_after_a_live_restart_and_a_sign_out_forgets_them() {
-        if iyakki_core_local::resume::boot_id().is_empty() {
-            return; // a machine without a readable boot id (macOS) holds no ticket: nothing is handed over there, so there is nothing to test (the livekeys test checks that refusal)
-        }
-        let (core, svc, d) = core_in("live-apps");
-        let now = crate::clock::now_unix() as u64;
-        assert!(!core.allowed(), "no switch, no window");
-        core.remember("alice");
-        core.remember_apps(&["ide".to_string(), "chat".to_string()]);
-        core.remember_items(&[("ide".to_string(), "/home/alice/a.rs".to_string())]);
-        assert!(core.who().is_none() && core.apps().is_empty(), "not a ticket: nothing is signed in by it");
-        // the live restart hands alice over
-        let keys = vec![("alice".to_string(), "user".to_string(), [1u8; 32])];
-        assert_eq!(crate::livekeys::hand_over_sessions(svc.dir(), &keys, now), vec!["alice".to_string()]);
-        let again = AgentCore::new(svc.clone());
-        assert!(again.allowed(), "the window is open");
-        assert_eq!(again.who().as_deref(), Some("alice"));
-        let diag = || {
-            let files: Vec<String> = std::fs::read_dir(svc.dir()).map(|rd| rd.flatten().map(|e| format!("{}: {}", e.file_name().to_string_lossy(), std::fs::read_to_string(e.path()).unwrap_or_default().chars().take(300).collect::<String>())).collect()).unwrap_or_default();
-            format!("now {now}, clock {}, boot {}, allowed {}, who {:?}, files {files:?}", crate::clock::now_unix(), iyakki_core_local::resume::boot_id(), again.allowed(), again.who())
-        };
-        assert_eq!(again.apps(), vec!["ide".to_string(), "chat".to_string()], "{}", diag());
-        assert_eq!(again.items(), vec![("ide".to_string(), "/home/alice/a.rs".to_string())], "{}", diag());
-        // a sign-out forgets the record for good
-        core.forget();
-        assert!(iyakki_core_local::resume::Resume::new(svc.dir()).live_of("alice", now).0.is_empty());
-        let _ = std::fs::remove_dir_all(d);
+        iyakki_testkit::run("live-apps", |cx| {
+            let fx = iyakki_testkit::fixture::boot::<crate::testfix::Real>(cx);
+            let core = &fx.core.core;
+            assert!(!core.allowed(), "no switch, no window");
+            core.remember("alice");
+            // the person works for a while: the screen refreshes the record seconds after the sign-in
+            cx.clock().advance(std::time::Duration::from_secs(7));
+            core.remember_apps(&["ide".to_string(), "chat".to_string()]);
+            core.remember_items(&[("ide".to_string(), "/home/alice/a.rs".to_string())]);
+            assert!(core.who().is_none() && core.apps().is_empty(), "not a ticket: nothing is signed in by it");
+            // the live restart hands alice over: the NEW core stamps the hand-over with its own clock, a moment later
+            cx.clock().advance(std::time::Duration::from_secs(2));
+            let keys = vec![("alice".to_string(), "user".to_string(), [1u8; 32])];
+            assert_eq!(crate::livekeys::hand_over_sessions_in(&fx.core.resume, &keys, cx.clock().now_unix()), vec!["alice".to_string()]);
+            let again = fx.core.restarted_handle();
+            assert!(again.allowed(), "the window is open");
+            assert_eq!(again.who().as_deref(), Some("alice"));
+            assert_eq!(again.apps(), vec!["ide".to_string(), "chat".to_string()]);
+            assert_eq!(again.items(), vec![("ide".to_string(), "/home/alice/a.rs".to_string())]);
+            // a sign-out forgets the record for good and ends the window
+            core.forget();
+            assert!(fx.core.resume.live_of("alice", cx.clock().now_unix()).0.is_empty());
+            assert!(!again.allowed() && again.apps().is_empty());
+        });
+    }
+
+    /// The cause of the gate failures of the test above (2026-12-15), made on purpose: a hand-over stamped one second EARLIER than the last
+    /// refresh of the record (a clock read before the refresh, used after it) gives the apps back to nobody. The rule itself is right (a record
+    /// "from the future" is not trusted, as after a clock that went back); the old test broke it whenever a second began between its two reads.
+    #[test]
+    fn a_hand_over_stamped_before_the_last_refresh_of_the_record_gives_no_apps_back() {
+        iyakki_testkit::run("live-apps-stale-stamp", |cx| {
+            let fx = iyakki_testkit::fixture::boot::<crate::testfix::Real>(cx);
+            let core = &fx.core.core;
+            let read_too_early = cx.clock().now_unix();
+            core.remember("alice");
+            cx.clock().advance(std::time::Duration::from_secs(1)); // the second that began in between
+            core.remember_apps(&["ide".to_string(), "chat".to_string()]);
+            let keys = vec![("alice".to_string(), "user".to_string(), [1u8; 32])];
+            assert_eq!(crate::livekeys::hand_over_sessions_in(&fx.core.resume, &keys, read_too_early), vec!["alice".to_string()]);
+            let again = fx.core.restarted_handle();
+            assert_eq!(again.who().as_deref(), Some("alice"), "the person is put back");
+            assert!(again.apps().is_empty(), "but the record is newer than the hand-over's stamp: it is not trusted");
+            // the same steps with the stamp read at the hand-over (what the core does) give them back
+            assert_eq!(crate::livekeys::hand_over_sessions_in(&fx.core.resume, &keys, cx.clock().now_unix()), vec!["alice".to_string()]);
+            let again = fx.core.restarted_handle();
+            assert_eq!(again.apps(), vec!["ide".to_string(), "chat".to_string()]);
+            // the window closes by the clock (nobody waits two minutes for it): after it nothing is given back
+            cx.clock().advance(std::time::Duration::from_secs(iyakki_core_local::resume::HANDOVER_SECS + 1));
+            assert!(!again.allowed() && again.apps().is_empty(), "the hand-over window is over");
+        });
     }
 
     /// F-SDK-9943 (test first; red: `remember_apps_for` did not exist): the open apps of a SECOND person (a connector or web session; only the screen wrote before) are kept in that

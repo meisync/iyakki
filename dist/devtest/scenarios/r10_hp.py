@@ -13,7 +13,7 @@ def group_tile(t, group, tile):
     if t.dev.state().button("group " + group):
         t.dev.click("group " + group)
         time.sleep(1.2)
-    if not t.dev.state().button(tile):
+    if not devui.wait_button(t.dev, tile):
         raise Skip("no %s tile in the group %s" % (tile, group))
     t.dev.click(tile)
     time.sleep(2.5)

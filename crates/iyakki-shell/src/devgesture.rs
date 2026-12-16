@@ -91,9 +91,25 @@ pub fn plan(e: &InputEv) -> Vec<Step> {
             PointerStep::Move => vec![at(0, Event::MouseMove(*x, *y))],
             PointerStep::Release => vec![at(0, Event::MouseMove(*x, *y)), at(0, Event::MouseUp(*x, *y))],
         },
+        InputEv::RightClick(x, y) => vec![at(0, Event::MouseMove(*x, *y)), at(0, Event::MouseRight(*x, *y))],
+        InputEv::Stepped(x1, y1, x2, y2, steps, ms) => stepped((*x1, *y1), (*x2, *y2), *steps, *ms),
         // not inputs: `control` takes them before anything is planned
-        InputEv::Surface(..) | InputEv::Shot(..) => Vec::new(),
+        InputEv::Surface(..) | InputEv::Shot(..) | InputEv::TextSize(_) => Vec::new(),
     }
+}
+
+/// F-DEV-36: the mouse button down at `a`, exactly `steps` moves evenly over `ms` (each leaves the place of the press, also on a short travel:
+/// a move that stays where the press was is no drag to a text that waits for a threshold), the button up at `b`.
+fn stepped(a: (i32, i32), b: (i32, i32), steps: u32, ms: u32) -> Vec<Step> {
+    let n = steps.clamp(2, 200) as i64;
+    let mut v = vec![at(0, Event::MouseMove(a.0, a.1)), at(0, Event::MouseDown(a.0, a.1))];
+    for i in 1..=n {
+        let t = (ms as i64 * i / n) as u32;
+        let (x, y) = (a.0 as i64 + (b.0 as i64 - a.0 as i64) * i / n, a.1 as i64 + (b.1 as i64 - a.1 as i64) * i / n);
+        v.push(at(t, Event::MouseMove(x as i32, y as i32)));
+    }
+    v.push(at(ms, Event::MouseUp(b.0, b.1)));
+    v
 }
 
 fn drag(a: (i32, i32), b: (i32, i32), hold: u32, ms: u32, finger: bool) -> Vec<Step> {
@@ -165,6 +181,8 @@ thread_local! {
     static SURFACE: Cell<Option<(u32, u32, Instant)>> = const { Cell::new(None) };
     /// The wish for a smaller picture: scale, region, until when.
     static SHOT: Cell<Option<(u8, [i32; 4], Instant)>> = const { Cell::new(None) };
+    /// The text size a paired computer asked for and the shell has not applied yet.
+    static TEXT_SIZE: Cell<Option<u8>> = const { Cell::new(None) };
 }
 
 /// Keep the events of one input until they are due. An input whose events would not fit is dropped whole (`false`).
@@ -208,6 +226,7 @@ pub fn clear() {
     PENDING.with(|p| p.borrow_mut().clear());
     SURFACE.with(|s| s.set(None));
     SHOT.with(|s| s.set(None));
+    TEXT_SIZE.with(|s| s.set(None));
 }
 
 /// The two kinds that are not inputs: take them (`true`) so nothing of them reaches an app.
@@ -216,9 +235,15 @@ pub fn control(e: &InputEv, now: Instant) -> bool {
         InputEv::Surface(0, 0, _) => SURFACE.with(|s| s.set(None)),
         InputEv::Surface(w, h, secs) => SURFACE.with(|s| s.set(Some((*w, *h, now + Duration::from_secs(*secs as u64))))),
         InputEv::Shot(scale, region) => SHOT.with(|s| s.set(Some((*scale, *region, now + SHOT_KEEP)))),
+        InputEv::TextSize(l) => TEXT_SIZE.with(|s| s.set(Some(*l))),
         _ => return false,
     }
     true
+}
+
+/// F-DEV-36: the text size asked for (an index into the five sizes), once; the shell keeps it for the signed-in person and draws at it.
+pub fn text_size_wanted() -> Option<u8> {
+    TEXT_SIZE.with(|s| s.take())
 }
 
 /// The test surface in force (`None`: the real screen). It ends by itself when its time is over.

@@ -191,7 +191,7 @@ fn update_card(key: &str, plan: &UpdatePlan) -> UpdateCard {
 fn probe_view(p: &Probe) -> StoreProbe {
     // the fingerprint in groups of four for reading aloud and comparing
     let fp: Vec<String> = p.fingerprint.chars().collect::<Vec<_>>().chunks(4).map(|c| c.iter().collect()).collect();
-    StoreProbe { name: p.name.clone(), address: p.url.clone(), trust: p.trust.clone(), entries: p.entries, serial: p.serial, fingerprint: fp.join(" ") }
+    StoreProbe { name: p.name.clone(), address: p.url.clone(), trust: p.trust.clone(), entries: p.entries, serial: p.serial, fingerprint: fp.join(" "), tls: p.tls.as_ref().map(|t| t.card_line()).unwrap_or_default() }
 }
 
 impl CoreStorePort {
@@ -1021,8 +1021,16 @@ impl StorePort for CoreStorePort {
         let Some(p) = self.probe.clone() else { return Err("Read the store first: nothing is added without its key check.".into()) };
         self.engine.pin_probed(&self.actor(), name, &p, fingerprint)?;
         self.probe = None;
-        self.audit("store.source_add", &format!("{} key pinned {}", p.url, p.fingerprint));
-        Ok(format!("Added {} with its key pinned.", if name.trim().is_empty() { &p.name } else { name.trim() }))
+        match &p.tls {
+            Some(t) => {
+                self.audit("store.source_add", &format!("{} key pinned {}; certificate pinned {}", p.url, p.fingerprint, t.sha256));
+                Ok(format!("Added {} with its key and its server's certificate pinned.", if name.trim().is_empty() { &p.name } else { name.trim() }))
+            }
+            None => {
+                self.audit("store.source_add", &format!("{} key pinned {}", p.url, p.fingerprint));
+                Ok(format!("Added {} with its key pinned.", if name.trim().is_empty() { &p.name } else { name.trim() }))
+            }
+        }
     }
 
     fn find_sticks(&mut self) -> Result<String, String> {
@@ -1423,5 +1431,15 @@ mod tests {
     fn the_tile_opens_the_store_app_and_names_it_like_the_usual_screen() {
         let t = StoreSdkTile::new();
         assert_eq!((t.title(), t.help().is_empty()), ("Store", false));
+    }
+
+    #[test]
+    fn the_probe_card_carries_the_certificate_line_only_for_a_store_behind_a_private_certificate() {
+        let mut p = Probe { name: "LAN".into(), id: "lan".into(), key: "k".into(), fingerprint: "ABCD1234".into(), serial: 1, entries: 2, url: "https://store.lan/catalog.json".into(), trust: "t".into(), tls: None };
+        assert_eq!(probe_view(&p).tls, "");
+        p.tls = Some(iyakki_store_model::store_catalog::CertFacts { sha256: "ab".repeat(32), subject: "CN=store.lan".into(), not_after: "2027-03-01".into() });
+        let v = probe_view(&p);
+        assert!(v.tls.contains("CN=store.lan") && v.tls.contains("2027-03-01") && v.tls.contains("ABAB ABAB"), "{}", v.tls);
+        assert_eq!(v.fingerprint, "ABCD 1234", "the key line is unchanged");
     }
 }

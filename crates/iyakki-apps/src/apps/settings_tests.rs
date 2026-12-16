@@ -56,7 +56,9 @@ pub(super) fn admin(tag: &str) -> (AppCx, std::path::PathBuf) {
 }
 
 pub(super) fn user(tag: &str) -> AppCx {
-    let (mut cx, _) = admin(tag);
+    let (mut cx, d) = admin(tag);
+    // F-VAULT-21: new accounts start with their browser data protected (a browser-profile key in the vault); these settings tests count the vault's own secrets, so amy chose plain files first
+    iyakki_shared::profilestore::set_choice(&d.join("svc"), "amy", iyakki_shared::profilestore::Choice::Plain);
     cx.session.user = "amy".into();
     cx.session.role = Role::User;
     cx.session.policy = Role::User.template();

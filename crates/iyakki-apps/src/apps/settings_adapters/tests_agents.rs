@@ -657,3 +657,67 @@ fn the_camera_privacy_port_lists_the_kept_yes_answers_of_the_person_and_takes_on
     assert!(port.rows().is_empty());
     assert!(port.revoke("stereo").is_err());
 }
+
+// ---- F-SDK-9958 (real part, 2026-12-15, lane t70-0): the account tools of the Agents panel over the REAL agents port (the real settings store, the real agent facade of the test kit)
+
+#[test]
+fn the_account_tools_of_the_agents_panel_run_over_the_real_port_and_refuse_what_the_old_rules_refuse() {
+    use iyakki_settings_panel::SettingsPanel;
+    let env = world("sg-acct-tools-real", true);
+    let (port, ..) = agents::ports(&env);
+    let mut panel = iyakki_app_settings_agents::agents::AgentsPanel::new(port);
+    let status = panel.run_tool("agents_status", "{}").unwrap();
+    assert!(status.contains("Claude Code") || status.contains("No coding agent"), "{status}");
+    assert!(panel.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"Bad Name"}"#).is_err(), "the label rule");
+    assert!(panel.run_tool("agents_account_add", r#"{"kind":"nobody","label":"work"}"#).is_err(), "only a known kind");
+    assert!(panel.run_tool("agents_account_remove", r#"{"id":"claude-code"}"#).is_err(), "the default account stays");
+    assert!(panel.run_tool("agents_default_set", r#"{"id":"claude-code@ghost"}"#).is_err(), "an account that was never added cannot be the default");
+    assert!(panel.run_tool("agents_status", r#"{"account":"ghost"}"#).unwrap().contains("No account ghost"));
+    let said = panel.run_tool("agents_login_status", "{}").unwrap();
+    assert!(!said.is_empty());
+    // an ordinary account is refused by the real port, not by the panel
+    let env = world("sg-acct-tools-plain", false);
+    let (port, ..) = agents::ports(&env);
+    let mut panel = iyakki_app_settings_agents::agents::AgentsPanel::new(port);
+    assert!(panel.run_tool("agents_account_add", r#"{"kind":"claude-code","label":"work"}"#).is_err());
+}
+
+// ---- F-SDK-4302 (real part, 2026-12-15, lane t70-0): the Settings host's own tools over the REAL registry of the shell (every real panel of the areas, not a made-up one)
+
+#[test]
+fn the_settings_host_tools_search_and_open_pages_of_the_real_registry_and_hide_what_an_ordinary_account_may_not_use() {
+    let env = world("sg-host-tools-real", true);
+    let mut app = SettingsHostApp::with_registry(super::real_registry(&env)).for_person(true, false);
+    let said = app.run_tool("settings_search", r#"{"query":"agents"}"#).unwrap().to_lowercase();
+    assert!(said.contains("agents"), "a page of the real registry is found: {said}");
+    assert_eq!(app.run_tool("settings_search", r#"{"query":"zebra"}"#).unwrap(), "No Settings page matches \u{201C}zebra\u{201D}.");
+    assert!(app.run_tool("settings_search", r#"{"query":"  "}"#).is_err());
+    assert!(app.run_tool("settings_page_open", r#"{"page":"agents"}"#).is_ok());
+    assert!(app.run_tool("settings_page_open", r#"{"page":"no-such-page"}"#).is_err());
+    assert!(app.run_tool("settings_attention_status", "{}").is_ok());
+    let plain_env = world("sg-host-tools-real-plain", false);
+    let mut plain = SettingsHostApp::with_registry(super::real_registry(&plain_env)).for_person(false, false);
+    let hidden = plain.run_tool("settings_search", r#"{"query":"developer"}"#).unwrap();
+    assert!(!hidden.contains("(Developer mode"), "an administrator's page is not offered to this person: {hidden}");
+}
+
+// ---- F-SDK-7490o (real part, 2026-12-15, lane t70-0): the Manage models dialog's Models half over the REAL Settings models port (the real settings store of the person)
+
+#[test]
+fn the_manage_models_dialog_adds_and_removes_a_local_model_in_the_real_settings_store_and_keeps_the_ports_rules() {
+    use iyakki_ui_sdk::modelmanage::ManagePort;
+    let env = world("sg-manage-models-real", true);
+    let mut dialog = iyakki_app_settings_models::managedialog::ModelsManage::new(super::models::ports(&env).models);
+    let before = dialog.models().len();
+    assert!(dialog.add_local_model("phi-mini").is_ok());
+    assert!(dialog.models().iter().any(|m| m.id == "phi-mini"), "the new provider is listed from the real store");
+    assert_eq!(dialog.models().len(), before + 1);
+    // a second dialog over the same store (as after a restart of the screen) finds it
+    let again = iyakki_app_settings_models::managedialog::ModelsManage::new(super::models::ports(&env).models);
+    let mut again = again;
+    assert!(again.models().iter().any(|m| m.id == "phi-mini"));
+    assert!(dialog.add_local_model("1bad").is_err(), "the port's own rule for an id is kept");
+    assert!(dialog.remove_model("phi-mini").is_ok());
+    assert!(!again.models().iter().any(|m| m.id == "phi-mini"), "gone from the real store");
+    assert!(dialog.remove_model("phi-mini").is_err(), "once");
+}

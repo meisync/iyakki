@@ -25,3 +25,7 @@ log.workspace = true
 thiserror.workspace = true
 iyakki-core-api = { workspace = true }
 iyakki-proxy = { path = "../iyakki-proxy" }
+
+[dev-dependencies]
+# test roots in short, swept folders (docs/development/TEST-FRAMEWORK.md)
+iyakki-testkit = { path = "../iyakki-testkit" }

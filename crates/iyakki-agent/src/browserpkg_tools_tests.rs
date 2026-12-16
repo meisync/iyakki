@@ -79,7 +79,7 @@ fn a_missing_file_in_the_store_is_a_plain_error_and_only_a_pinned_https_source_i
     let mut s = store("1.0.0", 1);
     s.base = "https://other.example".into();
     assert!(run("browser_package_install", &json!({}), &d, Some((&s, &pin(1))), "x86_64").unwrap_err().contains("404"));
-    let src = |loc: &str, pin: &str, on: bool| SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: loc.into(), enabled: on, pin: pin.into() };
+    let src = |loc: &str, pin: &str, on: bool| SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: loc.into(), enabled: on, pin: pin.into(), tls_pin: String::new() };
     let mut cfg = Config::default();
     assert!(pinned_source(&cfg).is_none());
     cfg.sources = vec![src("https://s.example/catalog.json", "", true), src("http://plain.example/catalog.json", "ab", true), src("https://off.example", "cd", false), src("https://good.example/catalog.json", "ef", true)];
@@ -128,12 +128,12 @@ fn the_stores_install_job_streams_the_package_from_the_pinned_store_and_only_fro
     let e = install_with_streamer(&d, streams("3.0.0", 1)).unwrap_err();
     assert!(e.contains("pinned key"), "{e}");
     let mut cfg = Config::default();
-    cfg.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1) }];
+    cfg.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1), tls_pin: String::new() }];
     std::fs::create_dir_all(d.join("store")).unwrap();
     cfg.save(&d.join("store")).unwrap();
     // a package signed by another key is refused and leaves nothing
     let mut other = Config::default();
-    other.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(2) }];
+    other.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(2), tls_pin: String::new() }];
     other.save(&d.join("store")).unwrap();
     assert!(install_with_streamer(&d, streams("3.0.0", 1)).unwrap_err().contains("not signed by the store key you trust"));
     assert!(browserpkg::installed_version(&d).is_none());
@@ -158,7 +158,7 @@ fn the_cards_lines_come_from_the_pinned_store_with_the_version_and_size_or_the_p
     let none: Arc<dyn Fetch> = Arc::new(Files(BTreeMap::new()));
     assert!(card_lines_with(&d, none.clone()).unwrap_err().contains("pinned key"));
     let mut cfg = Config::default();
-    cfg.sources = vec![SourceCfg { id: "s".into(), name: "s".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1) }];
+    cfg.sources = vec![SourceCfg { id: "s".into(), name: "s".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1), tls_pin: String::new() }];
     std::fs::create_dir_all(d.join("store")).unwrap();
     cfg.save(&d.join("store")).unwrap();
     // the store's files for this machine's architecture (the card asks for it)
@@ -245,7 +245,7 @@ fn the_form_follows_the_image_and_the_store_and_the_stores_install_job_and_card_
     assert_eq!(form_for(&root, &dv, false), Form::Helper, "a store without the layer: the helper package as before");
     // the pinned store of this machine
     let mut cfg = Config::default();
-    cfg.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1) }];
+    cfg.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1), tls_pin: String::new() }];
     std::fs::create_dir_all(dv.join("store")).unwrap();
     cfg.save(&dv.join("store")).unwrap();
     let mc = Machine { data: &dv, root: &root, arch: "x86_64", libc: "musl", free: ROOMY };
@@ -287,7 +287,7 @@ fn the_form_follows_the_image_and_the_store_and_the_stores_install_job_and_card_
 fn an_image_without_the_engine_refuses_the_one_file_package_when_the_store_has_no_whole_engine() {
     let (top, dv, root) = bare_machine("nolayer");
     let mut cfg = Config::default();
-    cfg.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1) }];
+    cfg.sources = vec![SourceCfg { id: "a".into(), name: "a".into(), kind: SourceKind::Url, location: "https://store.example/catalog.json".into(), enabled: true, pin: pin(1), tls_pin: String::new() }];
     std::fs::create_dir_all(dv.join("store")).unwrap();
     cfg.save(&dv.join("store")).unwrap();
     let arch = std::env::consts::ARCH;
@@ -316,4 +316,35 @@ fn an_image_without_the_engine_refuses_the_one_file_package_when_the_store_has_n
     // with no pinned store at all the tool says that, and still installs nothing
     assert!(run_on("browser_package_install", &json!({}), &mc, None, None, &audit).unwrap_err().contains("pinned key"));
     let _ = std::fs::remove_dir_all(&top);
+}
+
+#[test]
+fn a_store_source_carries_its_tls_pin_and_http_is_still_refused_for_the_engine() {
+    let mut cfg = Config::default();
+    let id = cfg.add_pinned_tls("LAN", "https://store.lan:8443/catalog.json", &pin(1), &"ab".repeat(32)).unwrap();
+    let (base, p, tls) = pinned_source_tls(&cfg).unwrap();
+    assert_eq!((base.as_str(), p.as_str(), tls.as_deref()), ("https://store.lan:8443", pin(1).as_str(), Some("ab".repeat(32).as_str())));
+    assert_eq!(pinned_source(&cfg), Some((base, p)), "the old accessor is unchanged");
+    cfg.set_tls_pin(&id, "").unwrap();
+    assert_eq!(pinned_source_tls(&cfg).unwrap().2, None, "a store behind a public certificate has no pin");
+    let mut http = Config::default();
+    http.add_pinned_tls("LAN", "http://store.lan/catalog.json", &pin(1), &"ab".repeat(32)).unwrap();
+    assert!(pinned_source_tls(&http).is_none() && pinned_source(&http).is_none(), "http stays refused for the engine, pin or not");
+}
+
+#[test]
+fn the_engine_is_streamed_through_the_pinned_certificate_only() {
+    use crate::store::tls_pin_tests::start;
+    use iyakki_proxy::Streamer as _;
+    let (a, b) = (start("eng-a"), start("eng-b"));
+    let plain: Arc<dyn iyakki_proxy::Streamer> = iyakki_proxy::https::download_streamer();
+    let hp = |u: &crate::store::tls_pin_tests::Up| format!("127.0.0.1:{}", u.port);
+    // the public check alone refuses a certificate no public authority signs
+    assert!(plain.open(&a.catalog(), &[]).is_err());
+    let ok = PinnedStreamer { inner: plain.clone(), host_port: hp(&a), fp: a.fp.clone() };
+    assert_eq!(ok.open(&a.catalog(), &[]).unwrap().status, 200, "the pinned certificate is accepted");
+    // another server (another certificate) at a pinned address is refused in plain words, and nothing of its body is read
+    let moved = PinnedStreamer { inner: plain, host_port: hp(&b), fp: a.fp.clone() };
+    let e = moved.open(&b.catalog(), &[]).err().expect("refused");
+    assert_eq!(e, iyakki_shared::store_catalog::TLS_CHANGED);
 }

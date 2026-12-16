@@ -471,6 +471,8 @@ impl Store {
 
     /// Download and review the newer version and say what would change. Slow (network): call it off the screen's thread.
     pub fn plan_update(&self, svc: &Services, actor: &Actor, life: &Life, loaded: &[Loaded], fetch: &dyn Fetch) -> Result<UpdatePlan, LifeError> {
+        let pinned_fetch = super::catalog::PinnedFetch::new(fetch, &self.config());
+        let fetch: &dyn Fetch = &pinned_fetch;
         let e = &life.entry;
         Self::scope_ok(actor, e).map_err(LifeError::Refused)?;
         if life.builtin {
@@ -918,6 +920,8 @@ impl Store {
     /// store, a driver pack) are skipped and say so. `progress` is told before each item. Slow: call it off the screen's thread.
     #[allow(clippy::too_many_arguments)]
     pub fn update_all(&self, svc: &Services, policy: &Policy, user: &str, loaded: &[Loaded], fetch: &dyn Fetch, audit: &dyn Fn(&str, &str), progress: &mut dyn FnMut(&str)) -> Report {
+        let pinned_fetch = super::catalog::PinnedFetch::new(fetch, &self.config());
+        let fetch: &dyn Fetch = &pinned_fetch;
         let actor = Actor::from_policy(user, policy);
         let lives = self.lifecycle(svc, policy, user, loaded, &Ctx::default());
         let mut rep = Report::default();
@@ -958,6 +962,8 @@ impl Store {
     /// is up to date, or one whose newest version in the store is not the listed one is skipped and says so (F-UPD-39).
     #[allow(clippy::too_many_arguments)]
     pub fn update_named(&self, svc: &Services, policy: &Policy, user: &str, loaded: &[Loaded], fetch: &dyn Fetch, audit: &dyn Fn(&str, &str), want: &[(String, String)], progress: &mut dyn FnMut(&str)) -> Report {
+        let pinned_fetch = super::catalog::PinnedFetch::new(fetch, &self.config());
+        let fetch: &dyn Fetch = &pinned_fetch;
         let actor = Actor::from_policy(user, policy);
         let lives = self.lifecycle(svc, policy, user, loaded, &Ctx::default());
         let mut rep = Report::default();

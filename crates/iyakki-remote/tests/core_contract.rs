@@ -309,6 +309,8 @@ fn a_remote_client_cannot_unlock_the_vault_or_answer_a_question_and_the_machine_
     let c = paired(&f, "laptop", "root");
     grant(&f, "laptop", &[Scope::VAULT_STATUS, Scope::VAULT_LOCK, Scope::VAULT_USE, Scope::CONSENT_READ, Scope::FLOWS_APPROVE]);
     // the person's vault is open at the machine; a remote computer may ask whether it is
+    // F-VAULT-21: a new account starts with a protected browser profile and its key in the vault; this test counts the vault's own entries, so it starts from the plain choice
+    iyakki_shared::profilestore::set_choice(f.env.services.real().dir(), "root", iyakki_shared::profilestore::Choice::Plain);
     f.env.services.on_login("root", "rootpass12", true);
     f.env.services.real().user_set("root", "deploy-token", "S3CRET-VALUE-xyz-0042").unwrap();
     let st = ok(&c, "vault", "status", json!({}));

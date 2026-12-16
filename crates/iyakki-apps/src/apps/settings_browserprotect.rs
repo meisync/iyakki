@@ -1,6 +1,6 @@
 //! Settings -> Browser -> "Protect browser data": cookies, local storage and IndexedDB of the full browser are kept encrypted with
 //! a key held in the person's vault (`iyakki_agent::profilestore`, design in `docs/development/BROWSER-PROFILE-PROTECTION.md`).
-//! Off by default. Key P switches it on (with a confirmation that says what a forgotten password means) or off; key X deletes the
+//! On by default for a new account (F-VAULT-21), off for a profile that was there before (offered, never forced). Key P switches it on (with a confirmation that says what a forgotten password means) or off; key X deletes the
 //! browser data. Every change is audited without paths or keys.
 
 use super::*;
@@ -15,7 +15,7 @@ impl SettingsApp {
     pub(super) fn render_browser_protect(&mut self, g: &mut Gfx, a: R, y0: f32, s: f32, p: &dyn BrowserSettingsPort) -> f32 {
         let st = p.profile_status();
         let on = st != Status::Off;
-        let help = format!("Encrypts cookies and site data with a key in your vault, opened by your login password; open only while you are signed in. Now: {}. Forgotten password: the data cannot be recovered, only reset.", st.text());
+        let help = iyakki_shared::profilestore::row_help(st, iyakki_shared::profilestore::offer_pending(p.data_root(), p.acting_user(), st));
         let rh = 86.0 * s;
         if y0 + rh > a.y + a.h - 4.0 * s {
             if y0 + 22.0 * s < a.y + a.h {

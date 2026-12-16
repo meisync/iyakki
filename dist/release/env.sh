@@ -8,6 +8,10 @@ ROOT="$(cd "$RELDIR/../.." && pwd)"
 if [ -z "${IYAKKI_TMP_SET:-}" ]; then
   export TMPDIR="${IYAKKI_TMPDIR:-$ROOT/target/tmp}"
   mkdir -p "$TMPDIR" 2>/dev/null || { export TMPDIR="$HOME/.cache/iyakki-tmp"; mkdir -p "$TMPDIR"; }
+  # 2026-12-15: a gate run on a worktree (`release-green --commit`) put TMPDIR at ~/iyakki-work/green-wt-<rev>/target/tmp: 10 characters longer than the
+  # main checkout's, which pushed the Unix socket paths of ~30 tests (the fake Claude and Copilot tool sockets, Chrome's profile socket) over the 108-byte limit
+  # (SUN_LEN): they failed with NotFound and "path must be shorter than SUN_LEN" in the gate and passed alone with a short TMPDIR. A long TMPDIR now falls back to a short one.
+  if [ -z "${IYAKKI_TMPDIR:-}" ] && [ "${#TMPDIR}" -gt 48 ]; then export TMPDIR="$HOME/.cache/iyakki-tmp"; mkdir -p "$TMPDIR"; fi
   export IYAKKI_TMP_SET=1
 fi
 # 2026-12-14: TMPDIR is inside the checkout, so a test's temp workspace was found by git as part of the REAL repository (its branches, its

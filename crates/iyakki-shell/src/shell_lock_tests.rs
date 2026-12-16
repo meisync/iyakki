@@ -428,7 +428,11 @@ fn with_the_lock_choice_on_the_screen_lock_seals_the_browser_data_and_the_right_
     use iyakki_shared::profilepolicy::Policy;
     use iyakki_shared::profilestore::{Status};
     use iyakki_agent::profilestore::{ProfileStore};
-    let mut sh = signed_in("lk-seal", "root", "rootpass12");
+    // F-VAULT-21: a new account starts protected; this test walks the switch from plain to protected, so root chose plain files before the first sign-in
+    let (mut sh, _) = shell_with_users("lk-seal");
+    iyakki_shared::profilestore::set_choice(sh.env.services.real().dir(), "root", iyakki_shared::profilestore::Choice::Plain);
+    login(&mut sh, "root", "rootpass12");
+    assert_eq!(sh.screen_name(), "launcher");
     let d = sh.env.data_dir().to_path_buf();
     // a plain profile, then protection on (the key goes into the person's vault), as Settings -> Browser does
     let plain = iyakki_agent::webengine::profile_dir(&d, "root");

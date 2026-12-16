@@ -1283,6 +1283,8 @@ impl Manager {
                 self.reg(|d| d.set_state(id, crate::assign::AState::Failed, &crate::agent::truncate(e, 120), now()));
                 // F-IDE-60: the stop is recorded with its reason (the tree is committed as WIP first so a stop never loses work)
                 if let Some(t) = self.get(id) {
+                    // the ledger commits the tree as work in progress: under the git lock, like every other git write of the manager (see the pause below)
+                    let _g = self.glock();
                     self.ledger_do("stop", |h| h.stopped(&t, e, now().max(0) as u64));
                 }
                 self.audit("task.stop", &format!("{id} failed: {}", crate::agent::truncate(e, 160)));
@@ -1296,6 +1298,10 @@ impl Manager {
                 });
                 self.reg(|d| d.set_state(id, crate::assign::AState::Paused, "", now()));
                 if let Some(t) = self.get(id) {
+                    // Gate 2026-12-15 ("index.lock: File exists" in the work-hub inbox tests): the ledger's stop commits the tree as work in progress
+                    // (`git add`, `git commit` in the task's tree). The status says Paused already, so a diff or a hand-on asked for right now
+                    // stages the same tree: both hold the manager's git lock, one after the other.
+                    let _g = self.glock();
                     self.ledger_do("pause", |h| h.stopped(&t, "paused by the person", now().max(0) as u64));
                 }
             }
@@ -1579,6 +1585,12 @@ impl Manager {
     pub fn files(&self, id: &str) -> Result<Vec<(char, String)>, String> {
         let _g = self.glock();
         self.files_u(id)
+    }
+
+    /// Is the manager's git lock held right now (by anybody)? A test asks from inside a ledger call.
+    #[cfg(test)]
+    pub(crate) fn git_lock_held(&self) -> bool {
+        self.inner.git_lock.try_lock().is_err()
     }
 
     fn glock(&self) -> std::sync::MutexGuard<'_, ()> {

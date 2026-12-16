@@ -584,7 +584,7 @@ fn the_real_ftps_share_serves_one_folder_with_the_persons_password_and_the_ports
     assert!(who[0].contains("amy") && who[0].contains("127.0.0.1"), "{who:?}");
     drop(c);
     m.stop("amy", &info.id).unwrap();
-    assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err(), "Stop closed the port");
+    assert!(ftps_share_is_gone(port, "amy", &pw, &pin), "Stop closed the port: our share no longer takes its own login");
     let log = fw.0.lock().unwrap().clone();
     let range = ranges[0].trim_start_matches("open ");
     assert!(log.iter().any(|l| l == &format!("close {port}")) && log.iter().any(|l| l == &format!("close {range}")), "the firewall closed the control port and the range again: {log:?}");
@@ -713,6 +713,41 @@ fn wrong_passwords_leave_an_inbox_notice_and_twenty_stop_the_share() {
     assert!(gate.login("amy", "the-share-secret", peer(31)).is_none(), "a tripped share takes no login, even the right password");
 }
 
+/// Is the FTPS share that listened on `port` gone? "Nothing listens on the port" is the wrong question in a parallel test run: the launcher picks a free
+/// port number, and when the share stops the number is free for the next test at once (gate 2026-12-15: "the port is closed" failed in parallel, passed alone).
+/// So: gone means nothing listens there, or what listens there does not take our share's login with our share's certificate pin.
+fn ftps_share_is_gone(port: u16, user: &str, password: &str, pin: &str) -> bool {
+    if std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+        return true;
+    }
+    let pin = pin.to_string();
+    crate::rf_ftp::connect("127.0.0.1", port, user, password, true, &move |f| f == pin, Arc::new(AtomicBool::new(false))).is_err()
+}
+
+#[test]
+fn a_port_number_taken_again_by_someone_else_is_not_our_share_still_running() {
+    // somebody else's listener on the port our share had (what a parallel test does): it accepts and hangs up, it is no FTPS server of ours
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = other.local_addr().unwrap().port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (s2, l2) = (stop.clone(), other.try_clone().unwrap());
+    let t = std::thread::spawn(move || {
+        for c in l2.incoming() {
+            drop(c);
+            if s2.load(std::sync::atomic::Ordering::SeqCst) {
+                break;
+            }
+        }
+    });
+    assert!(ftps_share_is_gone(port, "amy", "the-share-password", "SHA256:our-pin"), "a foreign listener on the old port number is not our share");
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    let _ = std::net::TcpStream::connect(("127.0.0.1", port)); // wakes the accept loop so the thread ends
+    t.join().unwrap();
+    drop(other);
+    // and a port nobody listens on is gone too
+    assert!(ftps_share_is_gone(port, "amy", "the-share-password", "SHA256:our-pin"));
+}
+
 /// H3: through the real launcher: twenty wrong passwords stop the running share (the list says why once), and the person has a notice.
 #[test]
 fn the_real_share_stops_by_itself_after_many_wrong_passwords_and_says_why() {
@@ -749,7 +784,7 @@ fn the_real_share_stops_by_itself_after_many_wrong_passwords_and_says_why() {
     });
     assert!(ended.note.contains("wrong password"), "{}", ended.note);
     assert!(notes.lock().unwrap().iter().any(|n| n.contains("stopped")), "{:?}", notes.lock().unwrap());
-    assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err(), "the port is closed");
+    assert!(ftps_share_is_gone(port, "amy", &info.password, &pin), "the port is closed: the stopped share no longer takes its own login");
 }
 
 /// KI-6150: the certificate is kept in a private file: a second launcher (the core after a restart) shows the same fingerprint; a damaged file is replaced by a new certificate.

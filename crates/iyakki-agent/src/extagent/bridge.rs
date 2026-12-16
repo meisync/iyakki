@@ -151,9 +151,12 @@ const OFFERED_PREFIXES: [&str; 15] = ["tile_", "app_", "board_", "bug_report", "
 /// also lets the assistant use a vault key for the session.
 /// The compressed build volume (`build_volume_make`, `build_volume_grow`): each always asks, with the size on the card, and only an administrator can answer it.
 ///
+/// `flow_run` (starts a flow now), `ws_clone_update` (fetch or update a workspace clone), `remote_mode_set` (the remote client mode) and `store_pin` (hold an app at its version):
+/// each an Ask tool with its own card; Claude Code said they were "not available in this session" (Lenovo 2026-12-15) because no name or prefix here held them.
+///
 /// `desktop_widgets_set`: the watch list (add_symbols, remove_symbols, symbols) and the board, each change behind its approval card; [`bridge_refusal`]
 /// keeps the Finnhub switches (stock bar, news, brief) off this route. Lenovo 2026-12-11: without it Claude Code had no tool to add a symbol (KI-9100).
-const OFFERED_NAMES: [&str; 16] = ["desktop_widgets_set", "toolbox_map_status", "toolbox_map_set", "handsoff_boxes_set", "toolbox_run", "git_stage", "git_unstage", "git_commit", "git_push_work", "publisher_keys", "store_validate", "store_publish", "store_server_status", "store_search", "build_volume_make", "build_volume_grow"];
+const OFFERED_NAMES: [&str; 20] = ["desktop_widgets_set", "toolbox_map_status", "toolbox_map_set", "handsoff_boxes_set", "toolbox_run", "git_stage", "git_unstage", "git_commit", "git_push_work", "publisher_keys", "store_validate", "store_publish", "store_server_status", "store_search", "build_volume_make", "build_volume_grow", "flow_run", "ws_clone_update", "remote_mode_set", "store_pin"];
 
 /// What an external agent may not ask even through a card. `desktop_widgets_set` is offered so the assistant can add or remove a watch-list
 /// symbol, but the switches that send the symbols to Finnhub (the stock bar, the news, the morning brief, its mood line) are the person's own,

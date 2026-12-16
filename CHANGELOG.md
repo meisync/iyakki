@@ -10,6 +10,7 @@ listed in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); an item below is not a promise tha
 
 ## [Unreleased]
 
+- Developer mode: the red "Port 7979 is blocked" sentence always has a button (KI-19606; with no address in the hint, Allow a computer to pair opens the pairing page). Firewall rules written while the clock is wrong at boot are no longer expired when the time server sets the clock (KI-19605, fix tested with fake clocks only, not yet seen on the MacBook Pro).
 - Camera consent is one behaviour in every app: the camera card offers Always, While this app is open, This session and Just this once; the device core keeps them per app and camera, Settings, Camera privacy lists them with a Revoke button, and the assistant has `camera_consent_status`, `camera_consent_set` and `camera_consent_revoke` (rows F-SDK-8911 to F-SDK-8915). Fixes the Stereo app asking at every open (KI-9160 closed; device run still due, KI-9170).
 
 ## [0.1.0-beta.1] - 2026-12-15

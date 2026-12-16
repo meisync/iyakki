@@ -2355,6 +2355,7 @@ name = "iyakki-app-calendar"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-api",
  "iyakki-tile-host",
@@ -2369,6 +2370,7 @@ name = "iyakki-app-cameras"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2381,6 +2383,7 @@ name = "iyakki-app-chat"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-ui-sdk",
@@ -2401,6 +2404,7 @@ name = "iyakki-app-dash"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-ui-sdk",
@@ -2413,6 +2417,7 @@ name = "iyakki-app-devtools"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-devtools",
  "iyakki-tile-host",
@@ -2443,6 +2448,7 @@ name = "iyakki-app-edit"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2462,6 +2468,7 @@ name = "iyakki-app-firewall"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2475,6 +2482,7 @@ name = "iyakki-app-flows"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2495,6 +2503,7 @@ name = "iyakki-app-hostfiles"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2508,6 +2517,7 @@ version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-inbox-model",
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-api",
  "iyakki-tile-host",
@@ -2524,6 +2534,7 @@ name = "iyakki-app-k8s"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-ui-sdk",
@@ -2536,6 +2547,7 @@ name = "iyakki-app-lab"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2556,6 +2568,7 @@ name = "iyakki-app-learn"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2618,6 +2631,7 @@ name = "iyakki-app-radio"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2631,6 +2645,7 @@ name = "iyakki-app-rag"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-api",
  "iyakki-tile-host",
@@ -2646,6 +2661,7 @@ name = "iyakki-app-remotefiles"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2659,6 +2675,7 @@ name = "iyakki-app-runlog"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2672,6 +2689,7 @@ name = "iyakki-app-runs"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2693,6 +2711,7 @@ name = "iyakki-app-scan"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2868,6 +2887,7 @@ version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
  "iyakki-sysinfo-model",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-api",
  "iyakki-tile-host",
@@ -2883,6 +2903,7 @@ name = "iyakki-app-tales"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2895,6 +2916,7 @@ name = "iyakki-app-terminal"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2908,6 +2930,7 @@ name = "iyakki-app-usage"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-api",
  "iyakki-tile-host",
@@ -2923,6 +2946,7 @@ name = "iyakki-app-voice"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-tile-kit",
@@ -2935,6 +2959,7 @@ name = "iyakki-app-widgets"
 version = "0.1.0-beta.1"
 dependencies = [
  "iyakki-sdk-tile",
+ "iyakki-testkit",
  "iyakki-tile-abi",
  "iyakki-tile-host",
  "iyakki-ui-sdk",
@@ -4392,6 +4417,7 @@ dependencies = [
  "iyakki-schema",
  "iyakki-sec",
  "iyakki-serde-static",
+ "iyakki-testkit",
  "iyakki-vfs",
  "log",
  "serde",

@@ -11,6 +11,7 @@ mod moved_names {
 }
 use moved_names::*;
 use iyakki_chatrun::apps::chat_port::CxChat;
+use iyakki_agent::facets_h::RealServices as _;
 use crate::apps::AppCx;
 use iyakki_chatrun::apps::chat_browser_data::*;
 
@@ -33,8 +34,16 @@ use iyakki_chatrun::apps::chat_browser_data::*;
         }
     }
 
+    /// The rig of the older tests: this account chose plain files before its first sign-in (a new account is protected by default, F-VAULT-21).
     fn rig(tag: &str) -> (AppCx, SettingsTools, Arc<Mutex<Vec<String>>>) {
+        rig_with(tag, true)
+    }
+
+    fn rig_with(tag: &str, plain: bool) -> (AppCx, SettingsTools, Arc<Mutex<Vec<String>>>) {
         let cx = cx_with_admin_store(tag);
+        if plain {
+            iyakki_shared::profilestore::set_choice(cx.data_dir(), "root", iyakki_shared::profilestore::Choice::Plain);
+        }
         cx.services.on_login("root", "rootpass12", true);
         let audits = Arc::new(Mutex::new(Vec::new()));
         let a2 = audits.clone();
@@ -166,6 +175,27 @@ use iyakki_chatrun::apps::chat_browser_data::*;
         t.call("browser_media_site_forget", &json!({"site": "Meet.example"})).unwrap();
         assert!(crate::apps::browser_media::load(&cx).list().is_empty());
         assert!(audits.lock().unwrap().join("|").contains("meet.example forgotten"));
+    }
+
+    #[test]
+    fn the_chat_reports_the_default_and_the_offer_and_sets_protection_only_after_approval() {
+        let (cx, t, audits) = rig_with("chatbrowserdef", false);
+        let defs = t.defs();
+        assert_eq!(defs.iter().find(|d| d.spec.name == "browser_protection_set").expect("the tool exists").risk, Risk::Ask);
+        // "root" signed in first in this rig, a new account: protected by default
+        let r = t.call("browser_protection_choices", &json!({})).unwrap();
+        assert!(r.contains("protected") && r.contains("New accounts start protected") && r.contains("forget your password"), "{r}");
+        assert!(t.describe("browser_protection_set", &json!({"on": false})).contains("plain files"));
+        let said = t.call("browser_protection_set", &json!({"on": false})).unwrap();
+        assert!(said.contains("plain"), "{said}");
+        assert!(iyakki_agent::profilestore::status_of(cx.services.real(), "root") == iyakki_shared::profilestore::Status::Off);
+        assert!(audits.lock().unwrap().iter().any(|l| l.contains("settings.browser") && l.contains("off")), "{:?}", audits.lock().unwrap());
+        let r = t.call("browser_protection_choices", &json!({})).unwrap();
+        assert!(r.contains("off") && !r.contains("Offer"), "{r}");
+        let said = t.call("browser_protection_set", &json!({"on": true})).unwrap();
+        assert!(said.contains("protected"), "{said}");
+        assert!(iyakki_agent::profilestore::status_of(cx.services.real(), "root") == iyakki_shared::profilestore::Status::Open);
+        assert!(t.call("browser_protection_set", &json!({})).is_err(), "on is required");
     }
 
     #[test]

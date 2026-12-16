@@ -16,6 +16,8 @@ iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
 iyakki-sdk-tile = { path = "../iyakki-sdk-tile", optional = true }
 
 [dev-dependencies]
+# build-once for the wasm guest module, and the test rules (docs/development/TEST-FRAMEWORK.md)
+iyakki-testkit = { path = "../iyakki-testkit" }
 # the picture writer only (Gfx and its PNG writer)
 iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }
 # the tile test: the wasm32 guest in the real tile sandbox, against a core scripted with `iyakki_sdk_tile::flows::serve`

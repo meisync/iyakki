@@ -4,47 +4,15 @@
 use iyakki_tile_abi::{Color, DisplayList, Event, Op};
 use iyakki_tile_host::{Budgets, ServiceBackend, TileManifest, TileRunner};
 use serde_json::{json, Value};
-use std::path::PathBuf;
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 const THEME: Event = Event::Theme { dark: false, accent: Color(40, 110, 220, 255), background: Color(245, 245, 245, 255), foreground: Color(20, 20, 20, 255) };
 
-fn target_installed() -> bool {
-    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
-    sysroot.is_some_and(|s| PathBuf::from(s).join("lib/rustlib/wasm32-unknown-unknown/lib").is_dir())
-}
-
-/// The wasm module, built once per test program: tests run in parallel threads of one process, and each building into the same folder and then
-/// removing it took the folder from the ones still building (gate 2026-12-15: "the wasm file: No such file").
+/// The wasm module, built once per test program by the test kit (`iyakki_testkit::wasm_guest`): one build whatever the number of tests that
+/// ask, a file lock between test programs, and nobody removes the build folder. Before, every test built into one folder and removed it
+/// under the others (gate 2026-12-15: "the wasm file: No such file"); says why it skipped when the wasm32 target is not installed.
 fn build_once() -> Option<Vec<u8>> {
-    static WASM: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new(); // flaky-ok: the module is built once per test program and only read afterwards
-    WASM.get_or_init(build_once_inner).clone()
-}
-
-fn build_once_inner() -> Option<Vec<u8>> {
-    if !target_installed() {
-        eprintln!("skipped: the wasm32-unknown-unknown target is not installed");
-        return None;
-    }
-    let (dir, own) = match std::env::var_os("CARGO_TARGET_DIR") {
-        Some(d) => (PathBuf::from(d), false),
-        None => (std::env::temp_dir().join(format!("iyakki-app-firewall-wasm-{}", std::process::id())), true),
-    };
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let out = Command::new(cargo)
-        .args(["build", "--release", "--lib", "--offline", "--target", "wasm32-unknown-unknown", "-p", "iyakki-app-firewall", "--features", "tile"])
-        .env("CARGO_TARGET_DIR", &dir)
-        .env_remove("RUSTFLAGS")
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .output()
-        .expect("cargo starts");
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let bytes = std::fs::read(dir.join("wasm32-unknown-unknown/release/iyakki_app_firewall.wasm")).expect("the wasm file");
-    if own {
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-    Some(bytes)
+    iyakki_testkit::wasm_guest("iyakki-app-firewall", &["tile"], env!("CARGO_MANIFEST_DIR"))
 }
 
 /// A scripted core. `pending`: a change waits for Keep or Undo and the countdown loses ten seconds at every read; otherwise the firewall is on with two rules

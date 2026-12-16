@@ -186,3 +186,36 @@ fn a_smaller_picture_is_made_in_the_shell_and_served_under_its_own_name() {
     assert!(crate::devgesture::shot_wanted(Instant::now()).is_none(), "the wish is used up");
     crate::devgesture::clear();
 }
+
+/// Lane devverbs (KI-19102): the text size a paired computer asks for is kept for the signed-in person and drawn at once (no new sign-in).
+#[test]
+fn a_text_size_from_a_paired_computer_is_kept_for_the_person_and_applies_at_once() {
+    let (mut sh, h) = world("devverbs-textsize");
+    let dd = sh.env.data_dir().to_path_buf();
+    let before = iyakki_uikit::ui::ui_size();
+    input::push(&dd, &[InputEv::TextSize(3)]).unwrap();
+    beat(&mut sh);
+    assert_eq!(crate::uisize::load(&dd, "alice"), 3, "kept for the person");
+    assert!((iyakki_uikit::ui::ui_size() - 1.5).abs() < 0.001, "drawn at 150 percent now");
+    assert!(heard(&h).is_empty(), "no app heard it: {:?}", heard(&h));
+    input::push(&dd, &[InputEv::TextSize(crate::uisize::NORMAL as u8)]).unwrap();
+    beat(&mut sh);
+    assert!((iyakki_uikit::ui::ui_size() - 1.0).abs() < 0.001, "and back");
+    crate::uisize::apply(Some(crate::uisize::NORMAL));
+    let _ = before;
+}
+
+/// A mouse drag with its own steps reaches the app as one press, the steps and one release where it ends.
+#[test]
+fn a_stepped_drag_reaches_the_app_as_a_press_the_steps_and_a_release() {
+    let (mut sh, h) = world("devverbs-stepped");
+    let dd = sh.env.data_dir().to_path_buf();
+    input::push(&dd, &[InputEv::Stepped(330, 152, 800, 200, 6, 120)]).unwrap();
+    play(&mut sh, 3000);
+    assert_eq!(presses(&h), (1, 1), "{:?}", heard(&h));
+    assert_eq!(heard(&h).first(), Some(&Event::MouseDown(330, 152)));
+    assert_eq!(heard(&h).last(), Some(&Event::MouseUp(800, 200)));
+    input::push(&dd, &[InputEv::RightClick(300, 200)]).unwrap();
+    play(&mut sh, 3000);
+    assert_eq!(presses(&h), (1, 1), "a right click is no left press: {:?}", heard(&h));
+}

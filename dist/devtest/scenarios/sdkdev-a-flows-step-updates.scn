@@ -1,0 +1,20 @@
+# lane sdkdev-a (2026-12-15, lenovo-105): FLOWS, Step updates page of a flow on the real engine (F-SDK-3023); read-only, nothing is applied
+name: sdkdev-a-flows-step-updates
+devices: real
+restore: none (read-only)
+doc: opens FLOWS, chooses the first flow (the row opens Runs; the Flows tab is tapped again, then the flow stays chosen), opens Step updates: the real engine's report is "Every step is up to date." when no step kind has a newer version; Back leaves the page
+skip-unless-button group Build
+click group Build
+skip-unless-button FLOWS
+click FLOWS
+wait app=FLOWS
+click Health check
+wait text=All runs
+tap-text Flows
+wait text=Step updates
+shot flow-chosen
+click Step updates
+wait text=Step updates
+shot step-updates
+expect-state-text Step updates
+expect-state-text (?i)up to date|Apply

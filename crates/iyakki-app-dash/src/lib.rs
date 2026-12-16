@@ -662,7 +662,8 @@ impl DashApp {
     /// F-SDK-7497: removing a source asks first and names it; only the yes calls the port.
     fn ask_remove_source(&mut self) {
         let Some(id) = self.src_list.cursor_id().map(str::to_string) else { return };
-        if !self.plans.iter().any(|p| p.0 == id && matches!(p.1, SourceRepair::NotInstalled { .. })) {
+        // KI-22002: any source can be removed (a `cluster://` one that cannot be tested included); the question names it and the engine audits it
+        if !self.sources.iter().any(|s| s.id == id) {
             self.say("There is nothing to remove here.", false);
             return;
         }
@@ -1347,10 +1348,13 @@ impl DashApp {
                 if item.is_some() {
                     specs.push(ButtonSpec::new(&install_label, A_INSTALL, false));
                 }
-                specs.push(ButtonSpec::new("Remove this source", A_REMOVE_SRC, false));
             }
             Some(SourceRepair::NoCluster(why)) => cluster_note = Some(format!("The cluster could not be asked ({why}). Start it in Store, then test again.")),
             _ => {}
+        }
+        // KI-22002: Remove is for every source under the cursor, whatever the plan says
+        if self.src_list.cursor_id().is_some() {
+            specs.push(ButtonSpec::new("Remove this source", A_REMOVE_SRC, false));
         }
         let specs = fit_buttons(c, m, width, specs, h * BUTTON_SHARE);
         let end = widgets::button_flow(c, th, m, Rect::new(x, y, width, h), &specs);

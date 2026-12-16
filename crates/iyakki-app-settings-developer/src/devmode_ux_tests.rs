@@ -297,6 +297,26 @@ fn a_blocked_port_is_one_red_row_with_allow_on_top_of_every_page() {
     assert!(m.audit_lines().iter().any(|(a, d)| a == "devmode.firewall.request" && d.contains("192.168.1.9")), "{:?}", m.audit_lines());
 }
 
+/// KI-19606: the red sentence never ends in a dead end. A hint that names no address (nobody was seen being dropped, or the hint is old) still
+/// gives a button: "Allow a computer to pair" opens the pairing, whose page has the Allow that asks the core (audited, administrators only).
+#[test]
+fn a_blocked_port_whose_hint_names_no_address_still_offers_a_button_that_leads_to_allow() {
+    let (m, mut h) = on();
+    m.edit(|s| s.fw_hint = Some("the firewall blocks the developer port 7979: Allow".into()));
+    h.app.p.refresh();
+    for size in SIZES {
+        h.resize(size.0 as f32, size.1 as f32);
+        let l = h.record();
+        assert!(has_text(&l, "Port 7979 is blocked"), "{size:?}: {:?}", names(&l));
+        assert!(action_of(&l, "Allow a computer to pair").is_some(), "{size:?}: a blocked port needs a way to open it: {:?}", names(&l));
+    }
+    assert!(m.calls().is_empty(), "drawing the page changes nothing");
+    tap(&mut h, "Allow a computer to pair");
+    tap(&mut h, "Allow");
+    assert_eq!(m.calls().last(), Some(&DevAction::AllowPairingThroughFirewall));
+    assert!(m.audit_lines().iter().any(|(a, d)| a == "devmode.firewall.request" && d.contains("pairing")), "{:?}", m.audit_lines());
+}
+
 #[test]
 fn an_open_port_shows_no_firewall_row() {
     let (_m, mut h) = on();

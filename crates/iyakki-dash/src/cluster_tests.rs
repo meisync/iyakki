@@ -496,33 +496,39 @@ fn a_slow_cluster_does_not_hold_the_form_and_a_fast_one_answers_as_before() {
 
 #[test]
 fn a_late_lookup_is_polled_until_it_answers_and_answers_once() {
-    struct Slow;
+    // The cluster answers when the test lets it (a gate), not after a fixed 400 ms: on a loaded host the test thread could be away for longer than
+    // that between `start` and the first `poll`, and "not there yet" then failed. The wait for the answer has a wall-clock bound, not a count of tries.
+    use std::sync::mpsc;
+    struct Slow {
+        open: std::sync::Mutex<mpsc::Receiver<()>>,
+        answered: std::sync::Mutex<mpsc::Sender<()>>,
+    }
     impl ClusterApi for Slow {
         fn service(&self, _: &str, _: &str) -> Result<SvcInfo, DashError> {
             Err(no_cluster("fake"))
         }
         fn services(&self) -> Result<Vec<SvcInfo>, DashError> {
-            std::thread::sleep(std::time::Duration::from_millis(400));
+            let _ = self.open.lock().unwrap().recv_timeout(std::time::Duration::from_secs(120));
+            let _ = self.answered.lock().unwrap().send(());
             Ok(vec![svc("iyakki-data", "elasticsearch", 9200, Some(true))])
         }
         fn host_listens(&self, _: u16) -> bool {
             false
         }
     }
-    let api: Arc<dyn ClusterApi> = Arc::new(Slow);
+    let (open_tx, open_rx) = mpsc::channel();
+    let (answered_tx, answered_rx) = mpsc::channel();
+    let api: Arc<dyn ClusterApi> = Arc::new(Slow { open: std::sync::Mutex::new(open_rx), answered: std::sync::Mutex::new(answered_tx) });
     assert!(Lookup::start(&api, "duckdb").is_none(), "a kind without a default port has nothing to look for");
     let mut l = Lookup::start(&api, "elasticsearch").unwrap();
     assert!(l.poll().is_none(), "not there yet, and asking did not block");
     assert!(l.late_note().note.contains("fills in here"));
-    let mut got = None;
-    for _ in 0..200 {
-        if let Some(a) = l.poll() {
-            got = Some(a);
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    assert_eq!(got.unwrap().unwrap().url, "cluster://iyakki-data/elasticsearch:9200");
+    open_tx.send(()).unwrap();
+    drop(open_tx); // the gate stays open: a second question of the lookup is answered at once
+    answered_rx.recv_timeout(std::time::Duration::from_secs(60)).expect("the lookup asked the cluster");
+    // the answer is on its way from the lookup's thread: wait for it with a bound
+    let got = l.wait(std::time::Duration::from_secs(60));
+    assert_eq!(got.expect("the answer arrived within 60 s").unwrap().url, "cluster://iyakki-data/elasticsearch:9200");
     assert!(l.poll().is_none(), "the answer is handed over once");
 }
 

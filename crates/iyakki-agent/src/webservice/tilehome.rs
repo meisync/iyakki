@@ -246,4 +246,28 @@ mod tests {
         assert!(log.contains("change lab Save `a.txt`") && log.ends_with("decide lab c1 true"), "{log}");
         assert!(run_scoped(&NoFiles, "u", "lab", &Req::List(String::new())).unwrap_err().contains("no file browser"));
     }
+
+    /// F-SDK-9990 against the REAL core's `Files` (`AgentCore` over real services and a real home folder in a short folder of the test's own, no double): a
+    /// tile reaches its own app folder, never the home's, a change written through the tile's two calls lands in the file and not before the yes, and
+    /// the home calls of an SDK app tile do not see the person's files.
+    #[test]
+    fn a_tile_over_the_real_core_writes_into_its_app_folder_and_never_sees_the_home() {
+        let d = crate::testdir::short("iyakki-tilehome", "real");
+        let svc = crate::services::Services::open(&d.join("svc"), std::sync::Arc::new(crate::testfix::Offline), std::sync::Arc::new(crate::testfix::Offline)).unwrap();
+        let home = crate::scope::home_root_for_writes("amy", svc.dir());
+        std::fs::create_dir_all(home.join("Documents")).unwrap();
+        std::fs::write(home.join("todo.txt"), "buy bread").unwrap();
+        let core = crate::corehandle::AgentCore::new(svc);
+        let top: Value = serde_json::from_str(&run_scoped(&core, "amy", "lab", &Req::List(String::new())).unwrap()).unwrap();
+        assert!(!top["entries"].to_string().contains("todo.txt"), "the home is not the tile's root: {top}");
+        let e = run_scoped(&core, "amy", "lab", &Req::Read("Home/todo.txt".into())).unwrap_err();
+        assert!(e.contains("lab"), "{e}");
+        let c = FileChange::Save { path: "document/n.txt".into(), text: "own words".into() };
+        assert!(run_scoped(&core, "amy", "lab", &Req::Change(c.clone())).unwrap_err().contains("waits for the person"));
+        assert!(!home.join(".data/lab/document/n.txt").exists(), "nothing is written before the yes");
+        assert!(run_scoped_change(&core, "amy", "lab", &c).unwrap().contains("done"));
+        assert_eq!(std::fs::read_to_string(home.join(".data/lab/document/n.txt")).unwrap(), "own words");
+        assert_eq!(run_scoped(&core, "amy", "lab", &Req::Read("document/n.txt".into())).unwrap(), r#"{"text":"own words"}"#);
+        assert!(run_scoped(&core, "amy", "other", &Req::Read("document/n.txt".into())).is_err(), "another app's tile does not see it");
+    }
 }

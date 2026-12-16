@@ -84,7 +84,9 @@ fn chord_key(name: &str) -> Option<Key> {
 pub fn chord_event(name: &str) -> Vec<Event> {
     use crate::fnkeys::FnKey;
     use crate::panes::{LayoutKey, Side};
-    let Some(c) = iyakki_shared::devmode::input::parse_chord(name) else { return Vec::new() };
+    // the short media names (`MediaPlayPause`) are the Fn keys under their longer spelling
+    let name = iyakki_shared::devmode::input::canonical_key(name).unwrap_or_else(|| name.to_string());
+    let Some(c) = iyakki_shared::devmode::input::parse_chord(&name) else { return Vec::new() };
     if c.fnk {
         let k = match c.base.as_str() {
             "VolumeUp" => FnKey::VolumeUp,

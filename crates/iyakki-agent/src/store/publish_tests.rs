@@ -491,7 +491,7 @@ fn the_deployed_stores_token_is_found_through_localhost_127_and_a_trailing_slash
     let w = world("token-spell");
     deployed_not_added(&w, "admin-token-for-tests-0123456789");
     let port = w.addr.rsplit(':').next().unwrap().to_string();
-    let src = |loc: String| super::catalog::SourceCfg { id: "private-x".into(), name: "x".into(), kind: super::catalog::SourceKind::Url, location: loc, enabled: true, pin: "ab".repeat(32) };
+    let src = |loc: String| super::catalog::SourceCfg { id: "private-x".into(), name: "x".into(), kind: super::catalog::SourceKind::Url, location: loc, enabled: true, pin: "ab".repeat(32), tls_pin: String::new() };
     for loc in [format!("http://localhost:{port}/catalog.json"), format!("http://127.0.0.1:{port}/catalog.json"), format!("http://127.0.0.1:{port}/"), format!("http://LOCALHOST:{port}")] {
         let t = authtools::publish_token(&w.svc, "root", &src(loc.clone()));
         assert_eq!(t.as_deref().map(String::as_str), Some("admin-token-for-tests-0123456789"), "{loc}");
@@ -588,7 +588,7 @@ fn every_publish_failure_says_what_happened_and_what_to_do_not_a_bare_transport_
     }
     assert!(author::refusal_text(403, Some("this store is read-only")).contains("accepts no publishing"));
     // the review card of a store that does not answer: the pod hint, not a bare error
-    let dead = super::catalog::SourceCfg { id: "private-dead".into(), name: "Dead".into(), kind: super::catalog::SourceKind::Url, location: format!("http://localhost:{port}/catalog.json"), enabled: true, pin: "ab".repeat(32) };
+    let dead = super::catalog::SourceCfg { id: "private-dead".into(), name: "Dead".into(), kind: super::catalog::SourceKind::Url, location: format!("http://localhost:{port}/catalog.json"), enabled: true, pin: "ab".repeat(32), tls_pin: String::new() };
     let e = card(&w.svc, "root", &d, &dead, &w.key(), &w.fetch).unwrap_err();
     assert!(e.contains("nothing answers") && e.contains("Nothing was changed") && !e.to_lowercase().contains("io error"), "{e}");
     deployed_not_added(&w, "admin-token-for-tests-0123456789");

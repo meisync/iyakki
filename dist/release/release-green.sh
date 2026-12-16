@@ -18,6 +18,12 @@
 #      hard timeout (--slow-timeout SECONDS, default 900). RESULT.txt shows the bucket on its own lines; a timeout is `hung`, not `failed`. The bucket does not
 #      block PASS unless --slow-blocks is given (then failed, hung and stale entries make it FAIL). --no-slow turns the bucket off: nothing is skipped and
 #      the listed tests run inside the two layers as before. See docs/development/SLOW-TESTS.md.
+# preflight: before the first build dist/release/preflight.sh must let the gate start (free space on the build, temp and home volumes, a short temp path,
+#      no big leftovers of earlier gates, no other gate unit). A refusal writes RESULT: REFUSED with the reasons and exit 4; nothing is built.
+#      IYAKKI_PREFLIGHT_SKIP=1 skips it and says so in RESULT.txt. See docs/development/GATE-STABILITY.md.
+# environment: a failure of the machine is told from a failure of the code. A full disk stops the gate at once (RESULT: FAIL (ENVIRONMENT ...), the later
+#      layers are not run); a test that also failed alone carries [ENVIRONMENT kind] when its output shows SUN_LEN, a taken port, the file limit or no memory;
+#      a load flake carries its kind too. OUT/RESULT-SO-FAR.txt and OUT/<layer>.failed-so-far.txt name the failed tests while the gate still runs.
 # One run at a time (a lock under ~/iyakki-work); cargo goes through the build-host wrapper when IYAKKI_CARGO_SHIM names its folder.
 # While it runs, OUT/PROGRESS.txt shows a bar per layer, e.g. `core [██████░░░░] 62%  412/660 test programs  elapsed 2h10  about 1h20 left  now: ...` and a
 #   `STALL:` line when one test program shows no result for 20 minutes (dist/release/gate-progress.py); OUT/<layer>.progress.log is the live cargo output.
@@ -28,7 +34,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 REV=""; IMAGE=0; OUT=""; SMART=0; BASE=""; DIST=0; SLOW=1; SLOWBLOCKS=0; SLOWTMO=900
 while [ $# -gt 0 ]; do case "$1" in
   --commit) REV="$2"; shift ;; --image) IMAGE=1 ;; --image-dry-run) IMAGE=dry ;; --out) OUT="$2"; shift ;; --smart) SMART=1 ;; --distributed) DIST=1 ;; --base) BASE="$2"; shift ;; --slow-blocks) SLOWBLOCKS=1 ;; --no-slow) SLOW=0 ;; --slow-timeout) SLOWTMO="$2"; shift ;;
-  -h|--help) sed -n 2,19p "$0"; exit 0 ;; *) echo "unknown option $1" >&2; exit 2 ;; esac; shift; done
+  -h|--help) sed -n 2,25p "$0"; exit 0 ;; *) echo "unknown option $1" >&2; exit 2 ;; esac; shift; done
 [ "$DIST" = 1 ] && [ "$SMART" = 1 ] && { echo "release-green: --distributed and --smart cannot be combined (a smart run is a selection of crates, the shard plan covers all of them)" >&2; exit 2; }
 LOCK="${IYAKKI_GREEN_LOCK:-$HOME/iyakki-work/.release-green.lock}"
 exec 9>"$LOCK" || exit 2
@@ -44,7 +50,34 @@ mkdir -p "$OUT"; rm -f "$OUT/DONE"
 [ -n "${IYAKKI_CARGO_SHIM:-}" ] && export PATH="$IYAKKI_CARGO_SHIM:$PATH" IYAKKI_RCARGO_WT="$WT"
 cd "$WT" || exit 2
 DIRTY="$(git status --porcelain | head -3)"
-FAILS=(); FLAKES=(); NOTES=(); T0=$SECONDS; DUR=""
+FAILS=(); FLAKES=(); NOTES=(); T0=$SECONDS; DUR=""; ENVSTOP=""
+# the preflight of this machine (free space, temp path, leftovers, another gate): a gate that cannot end well does not start
+if [ "${IYAKKI_PREFLIGHT_SKIP:-}" = 1 ]; then NOTES+=("preflight: SKIPPED (IYAKKI_PREFLIGHT_SKIP=1): free space, the temp path and leftovers were not checked")
+elif [ -x "$HERE/preflight.sh" ]; then
+  PFARGS=(--wt "$WT"); [ "$MADE" = 1 ] && PFARGS+=(--fresh)
+  # a smart run builds a few crates: the warm number is enough for it
+  if [ "$SMART" = 1 ]; then PFENV=("IYAKKI_GATE_MIN_BUILD_GB=${IYAKKI_GATE_MIN_BUILD_GB:-${IYAKKI_GATE_MIN_BUILD_WARM_GB:-50}}"); else PFENV=(); fi
+  if ! env "${PFENV[@]}" "$HERE/preflight.sh" "${PFARGS[@]}" >"$OUT/preflight-local.txt" 2>&1; then
+    {
+      echo "RESULT: REFUSED (ENVIRONMENT: the machine is not ready, nothing was built or tested; this says nothing about the code)"
+      echo "commit: $COMMIT"
+      echo "preflight (dist/release/preflight.sh; nothing was removed or stopped):"; sed 's/^/  /' "$OUT/preflight-local.txt"
+    } >"$OUT/RESULT.txt"
+    cat "$OUT/RESULT.txt" >&2
+    touch "$OUT/DONE"; exit 4
+  fi
+  NOTES+=("preflight: passed (see $OUT/preflight-local.txt)")
+fi
+# tag NAME FILE: " [class]" of a test from a classes file of test-with-rerun.sh (name<TAB>class), nothing for CODE or an unknown name
+tag() { [ -s "$2" ] && awk -F'\t' -v n="$1" '$1 == n && $2 != "CODE" {printf " [%s: the machine, not the code]", $2; exit}' "$2"; }
+# so_far: the verdict as far as it is known, for a person who looks while the gate runs
+so_far() {
+  { echo "RESULT SO FAR (the gate is still running; $1)"; echo "commit: $COMMIT"
+    echo "failing tests (also failed alone):"; if [ "${#FAILS[@]}" = 0 ]; then echo "  none so far"; else printf '  %s\n' "${FAILS[@]}"; fi
+    echo "load flakes (failed in parallel, passed alone):"; if [ "${#FLAKES[@]}" = 0 ]; then echo "  none so far"; else printf '  %s\n' "${FLAKES[@]}"; fi
+    echo "failed in the first (parallel) run of the layer that runs now, not yet run alone: OUT/<layer>.failed-so-far.txt"
+  } >"$OUT/RESULT-SO-FAR.txt"
+}
 # the gate never sets IYAKKI_ALLOW_SKIP (a missing tool must fail a test); if the caller did, the verdict says so
 [ "${IYAKKI_ALLOW_SKIP:-}" = 1 ] && NOTES+=("IYAKKI_ALLOW_SKIP=1 was set by the caller: tests with a missing tool were allowed to skip, so this is NOT a full pass")
 SMARTN=""
@@ -63,14 +96,20 @@ layer() { # core|apps
   # a test that skipped on purpose (IYAKKI_ALLOW_SKIP=1, iyakki_testkit::require_or_skip) prints an IYAKKI-SKIP line; a gate that skipped must say so
   SK="$(grep -c 'IYAKKI-SKIP' "$OUT/$1.log" 2>/dev/null || true)"
   [ "${SK:-0}" -gt 0 ] && NOTES+=("$1: $SK test(s) SKIPPED on purpose (IYAKKI-SKIP lines in $OUT/$1.log): the gate is not a full pass")
+  if [ "$rc" = 28 ]; then
+    ENVSTOP="$(sed -n 's/^ENVIRONMENT: //p' "$OUT/ENVIRONMENT.txt" 2>/dev/null | head -1)"; ENVSTOP="${ENVSTOP:-the layer $1 was stopped because of the machine (see $OUT/$1.log)}"
+    FAILS+=("$1: STOPPED, ENVIRONMENT: $ENVSTOP (see $OUT/ENVIRONMENT.txt; the tests that failed before the stop are in $OUT/$1.failed-so-far.txt and are not judged)")
+    so_far "stopped in layer $1"; return 0
+  fi
   if grep -q '^test-with-rerun: REAL failure' "$OUT/$1.log"; then
-    while read -r n; do FAILS+=("$1: $n"); done < <(awk '/^test-with-rerun: REAL failure/ {f=1; next} f && /^  / {sub(/^  /, ""); print; next} {f=0}' "$OUT/$1.log")
+    while read -r n; do FAILS+=("$1: $n$(tag "$n" "target/alpha-check/layer-$1/test-failed-classes.tsv")"); done < <(awk '/^test-with-rerun: REAL failure/ {f=1; next} f && /^  / {sub(/^  /, ""); print; next} {f=0}' "$OUT/$1.log")
   fi
   if [ -s "target/alpha-check/layer-$1/test-flaky-first-run.txt" ]; then
     cp "target/alpha-check/layer-$1/test-flaky-first-run.txt" "$OUT/$1-flaky-first-run.txt"
     NOTES+=("$1: the first (parallel) run's panic/assert output of each flaky test: $OUT/$1-flaky-first-run.txt")
   fi
-  [ -s "target/alpha-check/layer-$1/test-flaky.txt" ] && while read -r n; do FLAKES+=("$1: $n"); done < "target/alpha-check/layer-$1/test-flaky.txt"
+  [ -s "target/alpha-check/layer-$1/test-flaky.txt" ] && while read -r n; do FLAKES+=("$1: $n$(tag "$n" "target/alpha-check/layer-$1/test-flaky-classes.tsv")"); done < "target/alpha-check/layer-$1/test-flaky.txt"
+  so_far "layer $1 is done"
   if [ "$rc" != 0 ] && [ "$rc" != 3 ] && ! grep -q 'REAL failure' "$OUT/$1.log"; then
     if grep -q 'flaky and NOT in' "$OUT/$1.log"; then NOTES+=("$1: the layer failed only because of the flakes listed above (old wording)")
     else FAILS+=("$1: the layer did not run to the end (exit $rc, see $OUT/$1.log)"); fi
@@ -97,7 +136,8 @@ if [ "${IYAKKI_GREEN_SKIP_TESTS:-}" = 1 ]; then NOTES+=("the test layers were SK
   if [ "$SMART" = 1 ] && [ ! -f dist/release/affected-crates.py ]; then FAILS+=("smart: dist/release/affected-crates.py is not in this commit"); else
   if [ "$DIST" = 1 ]; then distributed_layers; else
   layer core
-  layer apps
+  # a full disk in the first layer: the second would only fail the same way
+  if [ -n "$ENVSTOP" ]; then NOTES+=("apps: not run, the gate was stopped in the core layer (environment)"); else layer apps; fi
   fi
   if [ "$SMART" = 1 ] && python3 dist/release/affected-crates.py ${BASE:+--base "$BASE"} --head "$COMMIT" 2>/dev/null | grep -q '^# python-tests: yes'; then
     if ! python3 -m unittest discover -s dist/autotest/tests -q >"$OUT/python-tests.log" 2>&1; then FAILS+=("python: dist/autotest tests failed (see $OUT/python-tests.log)"); fi
@@ -108,7 +148,8 @@ fi
 # the slow bucket: after the two layers, on its own (never in the distributed shard run, which has no skipping)
 SLOWCOUNTS=""; SLOWARGS=(); SLOWMODE="does not block the verdict"
 [ "$SLOWBLOCKS" = 1 ] && { SLOWARGS=(--blocks); SLOWMODE="blocks the verdict (--slow-blocks)"; }
-if [ "$DIST" = 0 ] && [ "${IYAKKI_GREEN_SKIP_TESTS:-}" != 1 ] && [ "$SLOW" = 1 ] && [ -x dist/release/slow-layer.sh ]; then
+if [ -n "$ENVSTOP" ]; then NOTES+=("slow bucket: not run, the gate was stopped (environment)")
+elif [ "$DIST" = 0 ] && [ "${IYAKKI_GREEN_SKIP_TESTS:-}" != 1 ] && [ "$SLOW" = 1 ] && [ -x dist/release/slow-layer.sh ]; then
   ts=$SECONDS
   dist/release/slow-layer.sh "$OUT" --timeout "$SLOWTMO" >"$OUT/slow.log" 2>&1 || FAILS+=("slow: the slow layer did not run (see $OUT/slow.log)")
   DUR="${DUR}slow $((SECONDS - ts))s; "
@@ -121,9 +162,18 @@ elif [ "$SLOW" = 0 ]; then NOTES+=("slow bucket: --no-slow was given: the listed
 if [ -x dist/release/branch-tracker.sh ]; then
   dist/release/branch-tracker.sh >"$OUT/branch-tracker.txt" 2>&1 \
     || FAILS+=("branch tracker: an unmerged branch has no line in docs/development/BRANCH-TRACKER.md (see $OUT/branch-tracker.txt)")
-  NOTES+=("branch tracker: $(grep -c '^tracked' "$OUT/branch-tracker.txt" 2>/dev/null || echo 0) unmerged branch(es) tracked, $(grep -c '^MISSING' "$OUT/branch-tracker.txt" 2>/dev/null || echo 0) missing")
+  # grep -c prints 0 AND exits 1 when nothing matches: `|| echo 0` then gave two lines ("0" and "0 missing" in RESULT.txt of 2026-12-13)
+  NOTES+=("branch tracker: $(grep -c '^tracked' "$OUT/branch-tracker.txt" 2>/dev/null || true) unmerged branch(es) tracked, $(grep -c '^MISSING' "$OUT/branch-tracker.txt" 2>/dev/null || true) missing")
 fi
 VERDICT=PASS; [ "${#FAILS[@]}" -gt 0 ] && VERDICT=FAIL
+# FAIL (ENVIRONMENT ...): the gate was stopped by a full disk, or every failure carries an environment tag. The first line still starts with `RESULT: FAIL`.
+if [ -n "$ENVSTOP" ]; then VERDICT="FAIL (ENVIRONMENT: the gate was stopped, the machine and not the code: $ENVSTOP)"
+elif [ "$VERDICT" = FAIL ]; then
+  envn=0; for f in "${FAILS[@]}"; do case "$f" in *"[ENVIRONMENT "*) envn=$((envn + 1)) ;; esac; done
+  if [ "$envn" = "${#FAILS[@]}" ]; then VERDICT="FAIL (ENVIRONMENT: all $envn failure(s) are the machine's, not the code's: fix the machine and run again)"
+  elif [ "$envn" -gt 0 ]; then NOTES+=("$envn of ${#FAILS[@]} failure(s) carry [ENVIRONMENT ...]: the machine's doing; the others are the code's")
+  fi
+fi
 [ "${#FLAKES[@]}" -gt 0 ] && [ "$VERDICT" = PASS ] && NOTES+=("flakes passed alone and count as green (owner decision 2026-12-13); they are still listed and must be fixed")
 if [ "$SMART" = 1 ] && [ "$IMAGE" != 0 ]; then NOTES+=("image: not built: a smart run is not a full green gate")
 elif [ "$IMAGE" != 0 ]; then
@@ -160,6 +210,7 @@ fi
   echo "stamps (./run.sh release-check --status):"; ./run.sh release-check --status 2>&1 | sed 's/^/  /'
 } >"$OUT/RESULT.txt"
 echo "$OUT" > "$HOME/iyakki-work/green/LAST-RUN"
+rm -f "$OUT/RESULT-SO-FAR.txt"
 touch "$OUT/DONE"
 [ "$MADE" = 1 ] && true
 case "$VERDICT" in PASS|PASS-SMART*) true ;; *) false ;; esac

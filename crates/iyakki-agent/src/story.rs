@@ -2854,6 +2854,7 @@ mod tests {
 
     #[test]
     fn an_alignment_that_arrives_while_the_piece_plays_moves_the_word_to_the_measured_times() {
+        let _turn = offset_turn();
         let (r, time) = held_reader();
         let (sk, _log) = sink(3_600_000);
         let gate = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -2936,6 +2937,7 @@ mod tests {
 
     #[test]
     fn the_silence_around_the_speech_is_measured_and_the_words_are_timed_over_the_speech_only() {
+        let _turn = offset_turn();
         let (env, secs) = envelope(&PaddedSynth.synth("x").unwrap());
         let (lead, trail) = speech_edges(&env, secs);
         assert!((260.0..=300.0).contains(&lead), "{lead}");
@@ -2962,10 +2964,12 @@ mod tests {
         r.stop();
     }
 
-    /// 200 ms lead, "Alpha beta" (700 ms), a 300 ms pause, "gamma delta epsilon" (1200 ms), a 400 ms pause, "zeta eta" (500 ms),
-    /// 400 ms trail: a voice that is fast before the first comma, which the character model cannot know.
-    /// Tests that depend on (or change) the process-wide highlight offset take turns.
-    static OFFSET_TURN: Mutex<()> = Mutex::new(());
+    /// Tests that depend on (or change) the process-wide highlight offset take turns, and it is ONE turn for this module and for
+    /// `story_tests.rs`: each had a lock static of its own for the same offset, so a test here set +250 ms while a test there measured
+    /// (gate 2026-12-15, the silence test lit its last word 260 ms late). The kit's process lock by name: bounded, names its holder.
+    fn offset_turn() -> iyakki_testkit::ProcessLock {
+        iyakki_testkit::process_lock("story-highlight-offset")
+    }
 
     struct CommaSynth;
     impl Synth for CommaSynth {
@@ -3011,7 +3015,7 @@ mod tests {
     /// log says which timeline ran.
     #[test]
     fn a_float_wav_from_the_engine_is_measured_and_pinned_and_the_log_says_which_timeline_ran() {
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = offset_turn();
         let text = "Alpha beta, gamma delta epsilon, zeta eta.";
         let audio_ms = 200 + 700 + 300 + 1200 + 400 + 500 + 400;
         let (r, time) = held_reader();
@@ -3045,7 +3049,7 @@ mod tests {
     /// light up when the voice resumes after its pause, not when a character-proportional model says so.
     #[test]
     fn a_pause_of_the_sound_is_pinned_to_the_comma_so_the_words_after_it_light_on_time_in_story_and_chat() {
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = offset_turn();
         let text = "Alpha beta, gamma delta epsilon, zeta eta.";
         let audio_ms = 200 + 700 + 300 + 1200 + 400 + 500 + 400;
         let plain = WordTimeline::fitted_in(text, audio_ms as f32, 200.0, 400.0);
@@ -3071,8 +3075,8 @@ mod tests {
     #[test]
     fn the_highlight_offset_moves_the_lit_word_later_or_earlier_by_that_many_ms() {
         use crate::audiosink::{highlight_offset_ms, set_highlight_offset_ms};
+        let _turn = offset_turn();
         assert_eq!(highlight_offset_ms(), 0, "0 by default");
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut when = Vec::new();
         for offset in [0i32, 250, -250] {
             set_highlight_offset_ms(offset);
@@ -3121,7 +3125,7 @@ mod tests {
     fn every_read_sentence_logs_its_sound_heard_position_clock_gap_and_offset_for_dev_dmesg() {
         use crate::audiosink::set_highlight_offset_ms;
         assert!(test_log::install(), "no other logger is installed in this test binary");
-        let _turn = OFFSET_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let _turn = offset_turn();
         for offset in [0i32, 250, -250] {
             set_highlight_offset_ms(offset);
             let (r, time) = held_reader();

@@ -188,3 +188,33 @@ fn the_zone_is_the_cores_reading_of_the_address() {
     let with_key = cfg(json!({"id": "here", "kind": "ollama", "key_ref": "vault:secret-name"}));
     assert_eq!(h.router_zone(&with_key), Zone::Computer);
 }
+
+/// KI-22003: the cloud kit's plan and preview are the core's own over the socket (Linux only; run on a Linux host).
+#[test]
+fn the_cloud_kit_preview_is_the_cores_own_not_the_quiet_default() {
+    use iyakki_shared::cloudlaunch::{ClusterRef, ImageStep, LaunchSpec, VaultPlan};
+    let m = machine("cloudkit");
+    let l = LaunchSpec {
+        tenant: "acme".into(),
+        image: String::new(),
+        vault: VaultPlan::None,
+        routes: Default::default(),
+        step: ImageStep::Existing,
+        cluster: ClusterRef { name: "local k3s".into(), looks_like_production: false, read_only: None, changes_allowed: true },
+    };
+    let want_plan = iyakki_agent::facets_b6::RealHelpersB6.deploy_kit().cloud_plan(&l);
+    let want_text = iyakki_agent::facets_b6::RealHelpersB6.deploy_kit().cloud_preview(&l, &want_plan);
+    for who in [ann(&m), bob(&m)] {
+        let kit = who.helpers_b6().deploy_kit();
+        let plan = kit.cloud_plan(&l);
+        assert_eq!(plan, want_plan);
+        let text = kit.cloud_preview(&l, &plan);
+        assert_eq!(text, want_text);
+        assert!(!text.contains("this core does not serve this call"), "{text}");
+        assert!(!kit.cloud_default_image().is_empty());
+    }
+    // nobody signed in: refused in words, not the plan
+    let anon = RemoteAgentApi::new(rpc_of(&m, None));
+    let plan = anon.helpers_b6().deploy_kit().cloud_plan(&l);
+    assert!(!plan.blockers.is_empty());
+}

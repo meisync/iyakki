@@ -30,7 +30,17 @@ pub(super) struct AppToolsUi {
     told: Vec<ProgramTool>,
     user: String,
     at: u64,
+    /// KI-22400: screenless copies of the installed apps that are not open, for the tools they offer (never drawn, never given a key); who they belong to.
+    closed: Vec<(PApp, Box<dyn App>)>,
+    closed_user: String,
+    /// The apps already looked at (a copy that offers no tool is dropped, and not made again until the person signs in again).
+    closed_seen: Vec<PApp>,
 }
+
+/// How many closed apps are made ready on one reading of the lists (a reading is about half a second): the copies are made one after another, never all at once.
+const CLOSED_PER_READING: usize = 3;
+/// The apps that are never kept closed: the Chat app's tools reach its assistant through its own session, Settings has its tools in the core, the inbox is the bell.
+const NEVER_CLOSED: [PApp; 3] = [PApp::Chat, PApp::Settings, PApp::Inbox];
 
 impl Shell {
     /// Whether this person lets the assistant use the open apps' tools (default yes).
@@ -38,16 +48,28 @@ impl Shell {
         self.core.app_data().get(user, "shell", OFFER_KEY).map(|v| v.trim() != "off").unwrap_or(true)
     }
 
-    /// The tools the open apps offer now, as the core takes them (the same tool of one app opened twice is listed once).
+    /// The tools the open apps offer now, as the core takes them (the same tool of one app opened twice is listed once). KI-22400: the apps in the background
+    /// and the installed apps that are closed offer theirs too, without coming to the front; the core asks, cards and audits them as it does for an open app.
     pub(super) fn open_app_tools(&mut self) -> Vec<ProgramTool> {
         let mut out: Vec<ProgramTool> = Vec::new();
-        self.each_open_app(&mut |app| {
+        let push = |out: &mut Vec<ProgramTool>, app: &dyn App| {
             for (id, t) in app.app_tools() {
                 if !out.iter().any(|o| o.app == id && o.name == t.name) {
                     out.push(ProgramTool { app: id.to_string(), name: t.name, description: t.description, schema: t.schema, ask: t.ask });
                 }
             }
-        });
+        };
+        self.each_open_app(&mut |app| push(&mut out, app.as_ref()));
+        for (_, app) in &self.bg.held {
+            push(&mut out, app.as_ref());
+        }
+        self.warm_closed_apps(&out);
+        let open: Vec<String> = out.iter().map(|t| t.app.clone()).collect();
+        for (pa, app) in &self.app_tools.closed {
+            if !open.iter().any(|o| o == pa.id()) {
+                push(&mut out, app.as_ref());
+            }
+        }
         // F-SDK-7412: the two tools of the apps in the background are the shell's own, offered while at least one is there
         if !self.bg_is_empty() {
             for t in crate::apps::sdk_background::tool_specs() {
@@ -55,6 +77,43 @@ impl Shell {
             }
         }
         out
+    }
+
+    /// Make ready, a few at a time, the screenless copy of each installed app that is not open (KI-22400). Only an app on the UI SDK that this person's role may open,
+    /// that is not hidden and is served here; a copy that offers no tool is dropped. A copy of an app that was opened since is dropped (the open one answers).
+    fn warm_closed_apps(&mut self, open_tools: &[ProgramTool]) {
+        let Some(user) = self.session.as_ref().map(|s| s.user.clone()) else { return };
+        if self.app_tools.closed_user != user {
+            self.app_tools.closed.clear();
+            self.app_tools.closed_seen.clear();
+            self.app_tools.closed_user = user;
+        }
+        let open_now: Vec<&str> = open_tools.iter().map(|t| t.app.as_str()).collect();
+        // an app that was opened since: its copy goes (the open one answers) and is made again when it is closed
+        let reopened: Vec<PApp> = self.app_tools.closed.iter().map(|(p, _)| *p).filter(|p| open_now.contains(&p.id())).collect();
+        self.app_tools.closed.retain(|(p, _)| !reopened.contains(p));
+        self.app_tools.closed_seen.retain(|p| !reopened.contains(p));
+        let mut made = 0;
+        for pa in PApp::ALL {
+            if made >= CLOSED_PER_READING {
+                break;
+            }
+            if NEVER_CLOSED.contains(&pa) || open_now.contains(&pa.id()) || self.app_tools.closed_seen.contains(&pa) || self.cloud.hides_app(pa) {
+                continue;
+            }
+            self.app_tools.closed_seen.push(pa);
+            let Some(cx) = self.cx_for(pa) else { return };
+            if !cx.session.policy.allows_app(pa) || crate::apps::unserved::missing(pa, &cx).is_some() {
+                continue;
+            }
+            let Some(mut app) = crate::apps::sdk_apps::tile_for_in(&cx, pa, &self.cloud) else { continue };
+            made += 1;
+            // the first event of an SDK tile binds it to the person's ports; it is never given anything else
+            app.handle(&Event::Tick, &cx);
+            if !app.app_tools().is_empty() {
+                self.app_tools.closed.push((pa, app));
+            }
+        }
     }
 
     /// Run a call of the assistant in the open app it names.
@@ -82,12 +141,32 @@ impl Shell {
             if found.is_some() || !app.app_tools().iter().any(|(id, t)| *id == call.app && t.name == call.tool) {
                 return;
             }
-            found = Some(match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.run_app_tool(&call.tool, &call.args))) {
-                Ok(r) => r,
-                Err(_) => Err(format!("{} stopped while it ran {}", call.app, call.tool)),
-            });
+            found = Some(Self::run_guarded(app, call));
         });
+        if found.is_none() {
+            for (_, app) in self.bg.held.iter_mut() {
+                if app.app_tools().iter().any(|(id, t)| *id == call.app && t.name == call.tool) {
+                    found = Some(Self::run_guarded(app, call));
+                    break;
+                }
+            }
+        }
+        if found.is_none() {
+            if let Some((_, app)) = self.app_tools.closed.iter_mut().find(|(_, a)| a.app_tools().iter().any(|(id, t)| *id == call.app && t.name == call.tool)) {
+                found = Some(Self::run_guarded(app, call));
+                if let Some(u) = who_name(&self.session) {
+                    self.env.audit.record(&u, "app.tool.closed", &format!("{}:{}", call.app, call.tool));
+                }
+            }
+        }
         found.unwrap_or_else(|| Err(format!("{} is not open any more", call.app)))
+    }
+
+    fn run_guarded(app: &mut Box<dyn App>, call: &ToolCall) -> Result<String, String> {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.run_app_tool(&call.tool, &call.args))) {
+            Ok(r) => r,
+            Err(_) => Err(format!("{} stopped while it ran {}", call.app, call.tool)),
+        }
     }
 
     /// The heartbeat's work: tell the core the list when it changed (or is due again), take one waiting call, run it, answer it.
@@ -103,6 +182,8 @@ impl Shell {
         let tools = core.app_tools();
         // somebody left or the screen locked: the core is told at once that nothing is offered any more
         if user.is_empty() {
+            self.app_tools.closed.clear();
+            self.app_tools.closed_seen.clear();
             if !self.app_tools.told.is_empty() {
                 let who = std::mem::take(&mut self.app_tools.user);
                 self.app_tools.told.clear();
@@ -133,4 +214,8 @@ impl Shell {
             mark_stale!(self);
         }
     }
+}
+
+fn who_name(s: &Option<Session>) -> Option<String> {
+    s.as_ref().map(|s| s.user.clone())
 }

@@ -246,6 +246,14 @@ pub fn probe(kc: &Kc, p: &ClusterProfile, ns: &str, instance: &str) -> Result<Cl
                 f.registry_push = Some(format!("{}:{port}", f.api_host));
             }
         }
+        // KI-21461: the registry made by F-APPS-48 has no nodePort: it is a loopback hostPort of the Deployment (reachable only on this node)
+        if f.registry_pull.is_none() && f.api_host == "localhost" {
+            let d = kc.read(&["get", "deployment", crate::regsetup::IN_NAME, "-n", iyakki_shared::regsetup::IN_NS, "-o", "json"]);
+            if let Some(port) = d.ok().then(|| serde_json::from_str::<Value>(&d.stdout).ok()).flatten().and_then(|j| iyakki_shared::regsetup::hostport_of(&j)) {
+                f.registry_pull = Some(format!("localhost:{port}"));
+                f.registry_push = Some(format!("localhost:{port}"));
+            }
+        }
     }
     Ok(f)
 }

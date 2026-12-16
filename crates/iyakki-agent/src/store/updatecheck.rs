@@ -58,6 +58,8 @@ struct Index {
 /// copies; the comparison is then done on what is cached, so a source that could not be reached is an error line, not silence.
 #[allow(clippy::too_many_arguments)]
 pub fn run(store: &Store, svc: &Services, policy: &Policy, user: &str, fetch: &dyn Fetch, settings: &CheckSettings, running: &str, variant: &str) -> Report {
+    let pinned_fetch = super::catalog::PinnedFetch::new(fetch, &store.config());
+    let fetch: &dyn Fetch = &pinned_fetch;
     let mut rep = Report { checked_at: store.now(), ..Report::default() };
     if settings.mode == Mode::Off {
         return rep;

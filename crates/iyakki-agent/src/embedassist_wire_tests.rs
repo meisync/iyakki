@@ -760,3 +760,51 @@ fn a_card_that_belongs_to_no_model_call_can_be_answered_and_reaches_the_run() {
     assert!(ev.iter().any(|e| matches!(e, AssistEvent::Approval { call, .. } if call == "bq_bc7")), "{ev:?}");
     assert!(matches!(ev.last(), Some(AssistEvent::Final { text }) if text == "answered Approve"), "{ev:?}");
 }
+
+/// The assistant over the REAL host (`ServicesHost` on real `Services` in a short folder of the test's own), not the scripted `Host` above. Only the model
+/// is a local socket that answers. F-SDK-8601, run against the real thing: the chat is kept as the person's own file by the first turn's end, the
+/// core "restarts in place" (the services and the assistant are dropped and opened again on the same folder), the window's poll is told once that the run
+/// ended, and opening the conversation again finds the file, gives the same session name and shows the model the earlier turns.
+mod real_host {
+    use super::*;
+    use crate::embedassist::ServicesHost;
+    use crate::services::Services;
+
+    fn boot(dir: &std::path::Path, port: u16) -> (Arc<Services>, AgentAssistant) {
+        let svc = Services::open(&dir.join("svc"), Arc::new(crate::testfix::Offline), Arc::new(crate::testfix::Offline)).unwrap();
+        let policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync> = Arc::new(|u: &str| (!u.is_empty()).then(|| iyakki_sec::policy::Role::Admin.template()));
+        let host = Arc::new(ServicesHost { services: svc.clone(), chat: backend(Kind::Ollama, port, "wire-model"), policy_of });
+        (svc, AgentAssistant::new(host, Arc::new(Lines::default())))
+    }
+
+    #[test]
+    fn a_chat_kept_by_the_real_services_comes_back_after_the_services_are_opened_again_on_the_same_folder() {
+        let dir = crate::testdir::short("iyakki-real-assist", "restart");
+        let (port, seen) = serve(|n, _, s| say(s, if n == 0 { "first answer" } else { "second answer" }));
+        let (svc, a) = boot(&dir, port);
+        let info = a.open("alice", "sample", &spec()).unwrap();
+        a.send("alice", &info.id, "hello").unwrap();
+        let ev = drive(&a, &info.id, |_, _| {});
+        assert!(matches!(ev.last(), Some(AssistEvent::Final { text }) if text == "first answer"), "{ev:?}");
+        let file_dir = svc.dir().join("assistant-chats").join("alice");
+        assert_eq!(std::fs::read_dir(&file_dir).unwrap().count(), 1, "the real services wrote the person's own chat file");
+        drop(a);
+        drop(svc);
+        // the core restarts in place: the same folder, new services, a new assistant
+        let (svc2, b) = boot(&dir, port);
+        let ev = b.poll("alice", &info.id);
+        assert!(matches!(ev.as_slice(), [AssistEvent::Failed { error }] if error == crate::embedassist::LOST_SESSION), "{ev:?}");
+        assert!(b.poll("alice", &info.id).is_empty(), "told once");
+        let again = b.open("alice", "sample", &spec()).unwrap();
+        assert!(again.resumed && again.id == info.id, "the file the first core wrote is found by the second");
+        assert_eq!(b.history("alice", &again.id).iter().map(|x| x.text.as_str()).collect::<Vec<_>>(), ["hello", "first answer"]);
+        b.send("alice", &again.id, "and then?").unwrap();
+        let ev = drive(&b, &again.id, |_, _| {});
+        assert!(matches!(ev.last(), Some(AssistEvent::Final { text }) if text == "second answer"), "{ev:?}");
+        let seen = seen.lock().unwrap();
+        assert!(seen[1].body.contains("hello") && seen[1].body.contains("first answer") && seen[1].body.contains("and then?"), "{}", seen[1].body);
+        // the chat is listed with the person's earlier chats in the real run store
+        assert_eq!(svc2.runs.list("alice").len(), 1);
+        assert!(!b.open("bob", "sample", &spec()).unwrap().resumed, "another person finds nothing");
+    }
+}

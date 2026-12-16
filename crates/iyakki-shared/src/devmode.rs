@@ -253,6 +253,14 @@ pub mod input {
         Drag(i32, i32, i32, i32, u32, u32, bool),
         /// F-DEV-28: one step of a drag made by hand: the button goes down, the pointer moves with it, the button comes up.
         Pointer(PointerStep, i32, i32),
+        /// F-DEV-36: a right click (the context menu button) at a place: the pointer goes there, the menu button is pressed. Never a left click.
+        RightClick(i32, i32),
+        /// F-DEV-36: a drag of the mouse button with its own number of steps: from, to, the number of moves between press and release (2 to 200)
+        /// and the milliseconds the travel takes. The button is down at the start and up at the end, and every move leaves the press place.
+        Stepped(i32, i32, i32, i32, u32, u32),
+        /// F-DEV-36: set the text size of the signed-in person (an index into the five sizes of Settings, Display: [`TEXT_SIZES`]) and draw at
+        /// it at once. Not an input: the shell applies it to its own drawing and nothing reaches an app.
+        TextSize(u8),
         /// F-DEV-31: draw the whole screen on a test surface of this size (top left of the real screen) for this many seconds; `0, 0`: the real
         /// screen again. Not an input: the UI program applies it to its own drawing and nothing reaches an app.
         Surface(u32, u32, u32),
@@ -281,6 +289,35 @@ pub mod input {
         pub fn parse(s: &str) -> Option<PointerStep> {
             [PointerStep::Press, PointerStep::Move, PointerStep::Release].into_iter().find(|p| p.id() == s)
         }
+    }
+
+    /// F-DEV-36: the text sizes of Settings, Display (the same words and factors as `iyakki_uikit::uisize::LEVELS`; a test keeps them equal).
+    pub const TEXT_SIZES: [(&str, f32); 5] = [("Small", 0.85), ("Normal", 1.0), ("Large", 1.25), ("Larger", 1.5), ("Huge", 2.0)];
+
+    /// F-DEV-36: a text size said as a word (`Large`, any case) or as its factor (`1.25`, `1.5`, `2`): the index in [`TEXT_SIZES`]. A factor that is
+    /// no size of the list is `None`: the five are the only ones the display settings know.
+    pub fn text_size_level(s: &str) -> Option<u8> {
+        let s = s.trim();
+        if let Some(i) = TEXT_SIZES.iter().position(|(n, _)| n.eq_ignore_ascii_case(s)) {
+            return Some(i as u8);
+        }
+        let f: f32 = s.parse().ok()?;
+        TEXT_SIZES.iter().position(|(_, x)| (x - f).abs() < 0.001).map(|i| i as u8)
+    }
+
+    /// F-DEV-36: the short names of the media keys (`MediaPlayPause`, `MediaNext`, `MediaPrevious`, `MediaStop`, `VolumeUp`, `VolumeDown`,
+    /// `VolumeMute`; any case) are the Fn keys of [`FN_SAFE`] under their longer spelling.
+    fn media_alias(k: &str) -> Option<&'static str> {
+        Some(match k.to_ascii_lowercase().as_str() {
+            "mediaplaypause" => "Fn+PlayPause",
+            "medianext" => "Fn+Next",
+            "mediaprevious" | "mediaprev" => "Fn+Prev",
+            "mediastop" => "Fn+Stop",
+            "volumeup" => "Fn+VolumeUp",
+            "volumedown" => "Fn+VolumeDown",
+            "volumemute" => "Fn+VolumeMute",
+            _ => return None,
+        })
     }
 
     /// The Fn keys a paired computer may press (`Fn+VolumeUp`): sound, light and player keys. Power, sleep, lock, sign-out, the radios and the
@@ -390,6 +427,9 @@ pub mod input {
         if let Some(n) = plain_key(k) {
             return Some(n);
         }
+        if let Some(n) = media_alias(k) {
+            return Some(n.to_string());
+        }
         // F-DEV-30: a chord beyond Ctrl+letter (`ctrl+shift+l`, `alt+2`, `ctrl+2`, `ctrl+alt+left`, `shift+tab`, `fn+volumeup`)
         let c = parse_chord(k)?;
         Some(match (c.ctrl, c.alt, c.shift, c.base.as_str()) {
@@ -436,7 +476,7 @@ pub mod input {
 }
 
 pub mod restarttools {
-    pub const PROMPT_RULE: &str = "\nRESTART GRANT: restart_grant_status shows which paired computers may restart or switch off this device without asking (developer mode). restart_grant ticks or unticks that for one paired computer; it asks the person first and only an administrator may. The grant lasts exactly as long as the developer connection unless persist: true is said (then it is kept until the person switches it off by hand and developer mode stays on; that is a hard ask), covers restart and switch-off only (never commands, root or patching), is audited at every use, and a second restart waits until the device reported a successful start.\nTRUSTED DEV COMPUTER (dev and test machines only): trusted_computer_status shows which paired computers have every approval answered yes by themselves; trusted_computer switches that on or off for one paired computer (a hard ask: the person confirms on the device's screen every time, also in Auto mode; hours 4 or 12 for a timed switch, none to keep it until the person switches it off, developer mode then stays on). patch_grant / patch_grant_status do the same for the patch approval only (Patches without asking). Never covers passwords, the vault, running as root or a scope the computer does not hold; every auto-approval is logged and the top bar shows DEV · TRUSTED COMPUTER <name>.";
+    pub const PROMPT_RULE: &str = "\nRESTART GRANT: restart_grant_status shows which paired computers may restart or switch off this device without asking (developer mode). restart_grant ticks or unticks that for one paired computer; it asks the person first and only an administrator may. The grant lasts exactly as long as the developer connection unless persist: true is said (then it is kept until the person switches it off by hand and developer mode stays on; that is a hard ask), covers restart and switch-off only (never commands, root or patching), is audited at every use, and a second restart waits until the device reported a successful start.\nTRUSTED DEV COMPUTER (dev and test machines only): trusted_computer_status shows which paired computers have every approval answered yes by themselves; trusted_computer switches that on or off for one paired computer (a hard ask: the person confirms on the device's screen every time, also in Auto mode; hours 4 or 12 for a timed switch, none to keep it until the person switches it off, developer mode then stays on). patch_grant / patch_grant_status do the same for the patch approval only (Patches without asking). A request to run commands as root is answered too (audited as root). Never covers passwords, the vault or a scope the computer does not hold; every auto-approval is logged and the top bar shows DEV · TRUSTED COMPUTER <name>.";
 
     pub const PAIRING_RULE: &str = "\nPAIRED COMPUTERS: devmode_pairings lists the computers paired with this device (developer mode): when each was paired and last used, what it may do and which shell windows it has open (free; administrators). devmode_pairing_remove removes one that is not needed any more and says what that took away (its scopes, grants and open shell windows end at once; it asks the person first, every time; the computer must pair again with a new code to come back). On the computer's own side `iyakki dev devices --prune` or `--forget NAME` removes the saved copy.";
 }

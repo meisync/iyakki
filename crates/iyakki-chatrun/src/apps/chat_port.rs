@@ -151,6 +151,10 @@ pub trait ChatPort: AgentHelpers + UserData + Send + Sync {
     fn transcribe_samples(&self, pcm: &[i16]) -> Result<String, String>;
     /// Tidy a transcript (the "correct my wording" step).
     fn fix_wording(&self, raw: &str, ctx: &DictContext) -> DictFixed;
+    /// Switch the person's browser data protection on or off (F-VAULT-21; the same work as Settings -> Browser key P). A fake without the real vault says so.
+    fn profile_set(&self, _on: bool) -> Result<String, String> {
+        Err("browser data protection is not available here".into())
+    }
 }
 
 /// The real port, over the shell's context. It is a cheap view (copy it freely); the reads below live as long as the context, not as long as the view,
@@ -287,6 +291,9 @@ impl ChatPort for OwnedChat {
     }
     fn fix_wording(&self, raw: &str, ctx: &DictContext) -> DictFixed {
         CxChat(&self.0).fix_wording(raw, ctx)
+    }
+    fn profile_set(&self, on: bool) -> Result<String, String> {
+        CxChat(&self.0).profile_set(on)
     }
 }
 
@@ -439,6 +446,11 @@ impl ChatPort for CxChat<'_> {
     fn fix_wording(&self, raw: &str, ctx: &DictContext) -> DictFixed {
         let svc = self.0.services.clone();
         self.0.agent.dict_fix().fix_wording(&svc, raw, ctx)
+    }
+    fn profile_set(&self, on: bool) -> Result<String, String> {
+        let (svc, user) = (self.0.services.clone(), self.0.session.user.clone());
+        let store = self.0.agent.profile_store();
+        if on { store.protect_for(&svc, &user) } else { store.unprotect_for(&svc, &user) }
     }
 }
 

@@ -11,14 +11,14 @@
 use iyakki_sec::policy::{App, Policy};
 use serde_json::{json, Value};
 
-use super::catalog::SourceKind;
+use super::catalog::{Fetch, SourceKind};
 use super::install::Actor;
 use super::{lifecycle, Store};
 use crate::agent::{Risk, ToolDef};
 use crate::chat::ToolSpec;
 use crate::services::Services;
 
-pub const NAMES: [&str; 7] = ["store_settings", "store_pin", "store_enable", "store_source_add", "store_source_set", "store_setting_set", "store_trust_key"];
+pub const NAMES: [&str; 8] = ["store_settings", "store_pin", "store_enable", "store_source_add", "store_source_set", "store_setting_set", "store_trust_key", "store_tls_pin_set"];
 
 pub fn is_manage_tool(name: &str) -> bool {
     NAMES.contains(&name)
@@ -77,6 +77,13 @@ pub fn defs() -> Vec<ToolDef> {
             Risk::Ask,
             false,
         ),
+        tool(
+            "store_tls_pin_set",
+            "Pin the certificate of a LAN store: `id` from store_settings, `fingerprint` (SHA-256) the owner gave. Without it, only shows the certificate. Admins; always asks.",
+            obj(json!({"id": {"type": "string"}, "fingerprint": {"type": "string"}}), &["id"]),
+            Risk::Ask,
+            false,
+        ),
     ]
 }
 
@@ -108,6 +115,9 @@ fn settings_text(svc: &Services) -> String {
     let mut out = String::from("Catalogs:\n- builtin: Built-in catalog, always there, works offline\n");
     for c in &cfg.sources {
         out.push_str(&format!("- {}: {} ({}, {}){}\n", c.id, c.name, if c.kind == SourceKind::Folder { "folder" } else { "address" }, if c.enabled { "on" } else { "off" }, if c.pin.is_empty() { String::new() } else { ", key checked".into() }));
+        if !c.tls_pin.is_empty() {
+            out.push_str(&format!("  certificate pinned ({}…)\n", c.tls_pin.chars().take(16).collect::<String>().to_ascii_uppercase()));
+        }
         out.push_str(&format!("  {}\n", c.location));
     }
     out.push_str(&format!("Discover is {} (the catalog switch is {}{}).\n", if cfg.catalog_visible() { "shown" } else { "hidden" }, if cfg.catalog_enabled { "on" } else { "off" }, if !cfg.catalog_enabled && !cfg.sources.is_empty() { ", but a catalog is added" } else { "" }));
@@ -165,6 +175,12 @@ pub fn describe(svc: &Services, p: &Policy, user: &str, name: &str, args: &Value
             }
         }
         "store_trust_key" => format!("TRUST the publisher key of “{}” ({}…): packages signed by it will show as Trusted", s(args, "label").unwrap_or(""), s(args, "key").unwrap_or("").chars().take(16).collect::<String>()),
+        "store_tls_pin_set" => {
+            let id = s(args, "id").unwrap_or("");
+            let cfg = Store::for_services(svc).config();
+            let label = cfg.sources.iter().find(|c| c.id == id).map_or_else(|| format!("“{id}” (not found)"), |c| format!("“{}” ({})", c.name, c.location));
+            format!("PIN the certificate of the store {label}: SHA-256 {}. Pin it only if the store's owner gave you this fingerprint; the store is then read only from this certificate.", s(args, "fingerprint").unwrap_or("(none given: only shows it)").to_ascii_uppercase().replace(':', ""))
+        }
         _ => return None,
     })
 }
@@ -247,6 +263,23 @@ pub fn call(name: &str, args: &Value, svc: &Services, p: &Policy, user: &str) ->
                     Ok(if on { "Updates are looked for once a day, only at the stores you added.".into() } else { "No automatic checks. Nothing is fetched unless asked.".into() })
                 }
                 _ => Err("`name` is catalog_switch or daily_check".into()),
+            }
+        }
+        "store_tls_pin_set" => {
+            let id = s(args, "id").ok_or("give the catalog id (from store_settings)")?;
+            let cfg = st.config();
+            let src = cfg.sources.iter().find(|c| c.id == id).ok_or("There is no such catalog.")?;
+            let shown = super::catalog::HttpFetch(svc.quick_upstream()).peer_cert(&src.location)?;
+            let up = shown.sha256.to_ascii_uppercase();
+            match s(args, "fingerprint") {
+                None => Ok(format!("{} shows a certificate for {}, valid until {}, SHA-256 {up}. Nothing was changed; to pin it, give this fingerprint as `fingerprint`.", src.name, shown.subject, shown.not_after)),
+                Some(f) => {
+                    if super::catalog::norm_tls_pin(f)? != shown.sha256 {
+                        return Err(format!("that fingerprint is not the certificate {} shows now (SHA-256 {up}). Nothing was changed.", src.name));
+                    }
+                    st.set_tls_pin(&a, id, &shown.sha256)?;
+                    Ok(format!("The certificate of {} is pinned (SHA-256 {up}, valid until {}). The store is read only from it.", src.name, shown.not_after))
+                }
             }
         }
         "store_trust_key" => {

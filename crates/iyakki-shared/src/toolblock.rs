@@ -171,7 +171,7 @@ pub fn group_of(name: &str) -> Group {
         n if n.starts_with("camera_") || n.starts_with("cameras_") => Group::Pictures,
         "vault_request" | "ask_user" | "ask_form" => Group::Vault,
         "play_media" | "pause_media" | "resume_media" | "stop_media" => Group::Media,
-        "run_command" | "run_wasm" | "sandbox_run" | "list_clis" | "cli_download_list" | "cli_download_list_check" | "install_cli" | "install_cli_from_file" | "remove_cli" | "cluster_status" | "cluster_setup" | "cluster_upgrade" | "cluster_start" | "cluster_stop" | "list_models" | "pull_model" | "store_search" | "store_info" | "store_buy" | "store_add_licence" | "store_install" | "store_outdated" | "store_update" | "store_remove" | "store_rollback" | "store_bundle_members" | "store_settings" | "store_pin" | "store_enable" | "store_source_add" | "store_source_set" | "store_setting_set" | "store_trust_key" | "tile_scaffold" | "tile_validate" | "tile_test" | "tile_install_dev" | "tile_pack" | "tile_ship" => Group::System,
+        "run_command" | "run_wasm" | "sandbox_run" | "list_clis" | "cli_download_list" | "cli_download_list_check" | "install_cli" | "install_cli_from_file" | "remove_cli" | "cluster_status" | "cluster_setup" | "cluster_upgrade" | "cluster_start" | "cluster_stop" | "list_models" | "pull_model" | "store_search" | "store_info" | "store_buy" | "store_add_licence" | "store_install" | "store_outdated" | "store_update" | "store_remove" | "store_rollback" | "store_bundle_members" | "store_settings" | "store_pin" | "store_enable" | "store_source_add" | "store_source_set" | "store_setting_set" | "store_trust_key" | "store_tls_pin_set" | "tile_scaffold" | "tile_validate" | "tile_test" | "tile_install_dev" | "tile_pack" | "tile_ship" => Group::System,
         "notify" => Group::Calendar,
         n if n.starts_with("browser_") => Group::Browser,
         n if n.starts_with("media_") => Group::Media,
@@ -207,7 +207,7 @@ pub fn intent_groups(text: &str) -> BTreeSet<Group> {
     if has(&t, &["remind", "calendar", "schedule", "alarm", "appointment", "meeting", "task", "todo", "to-do", "wake me", "event", "tomorrow", "inbox", "plan", "lesson", "learn", "study", "quiz", "course", "yoga", "syllabus", "practice", "revision", "days"]) {
         g.insert(Group::Calendar);
     }
-    if has(&t, &["install", "app store", "the store", "skill for", "plugin", "extension", "cluster", "kubectl", "k3s", "iyakki", "tile", "launcher", "publish", "docker", "container", "run code", "python", "node ", "ssh", "aws", "gcloud", "command", "script", "ollama", "model", "pull ", "graphics", "froze", "freez", "safe mode"]) {
+    if has(&t, &["install", "app store", "the store", "pin the", "pin my", "pin it", "hold back", "hold the", "skill for", "plugin", "extension", "cluster", "kubectl", "k3s", "iyakki", "tile", "launcher", "publish", "docker", "container", "run code", "python", "node ", "ssh", "aws", "gcloud", "command", "script", "ollama", "model", "pull ", "graphics", "froze", "freez", "safe mode"]) {
         g.insert(Group::System);
     }
     if has(&t, &["draw", "picture", "image", "diagram", "svg", "chart", "logo", "icon", "camera", "photo", "screen", "plot", "illustrat", "sketch"]) {
@@ -234,7 +234,7 @@ pub fn intent_groups(text: &str) -> BTreeSet<Group> {
     if has(&t, &["update", "upgrade", "component", "kernel", "firmware", "cloud", "encrypt", "recovery key", "disk", "drive", "partition", "model option", "model router", "smart router", "fleet", "pair group", "pair my computers", "pair this computer", "join code", "planner model", "executor model", "gemini", "google", "provider", "ollama", "lemonade", "client device", "connect a client", "paired computer", "restart", "switch off", "app access", "permission", "sandbox", "this computer", "boot order", "boot menu", "secure boot", "startup disk", "start up disk", "windows", "last session", "uninstall"]) {
         g.insert(Group::Machine);
     }
-    if has(&t, &["vpn", "wireguard", "openvpn", "bluetooth", "headphone", "earbud", "tether", "remote computer", "remote desktop", "sftp", "share my ", "share the ", "share a ", "sharing", "shared folder", "ssh", "tunnel", "domain", "dns", "route ", ".local"]) {
+    if has(&t, &["vpn", "wireguard", "openvpn", "remote client", "remote mode", "client mode", "bluetooth", "headphone", "earbud", "tether", "remote computer", "remote desktop", "sftp", "share my ", "share the ", "share a ", "sharing", "shared folder", "ssh", "tunnel", "domain", "dns", "route ", ".local"]) {
         g.insert(Group::Network);
     }
     if has(&t, &["tile", "scaffold", "publish", "driver", "sdk", "build an app", "make an app", "new app", "iyakki app"]) {
@@ -535,6 +535,15 @@ mod tests {
             ("encrypt my home folder", Group::Machine),
             ("let example.org through the tracker blocker", Group::Browser),
             ("download the easylist filter list", Group::Browser),
+        ] {
+            assert!(intent_groups(msg).contains(&want), "{msg}: {:?}", intent_groups(msg));
+        }
+        // r12 (Lenovo 2026-12-15): words a person uses for the remote client mode and for holding an app at its version loaded no group
+        for (msg, want) in [
+            ("Set my own remote client mode to Frame.", Group::Network),
+            ("which remote mode is set for me?", Group::Network),
+            ("pin the notes app at its current version", Group::System),
+            ("hold back the update of my store app", Group::System),
         ] {
             assert!(intent_groups(msg).contains(&want), "{msg}: {:?}", intent_groups(msg));
         }

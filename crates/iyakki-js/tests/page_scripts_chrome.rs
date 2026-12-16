@@ -72,7 +72,9 @@ fn percent(s: &str) -> String {
 /// What Chrome leaves in `window.__log` (it is copied to the title once the page has loaded).
 fn in_chrome(html: &str, scripts: &HashMap<String, String>) -> String {
     let mut files: HashMap<String, (String, String)> = scripts.iter().map(|(k, v)| (k.clone(), ("text/javascript".to_string(), v.clone()))).collect();
-    let probe = "<script>addEventListener('load',()=>setTimeout(()=>{new Image().src='/__log?'+encodeURIComponent((window.__log||[]).join(','))},500))</script>";
+    // The page sends its log once it has stopped growing (three quiet ticks of 200 ms) or after 12 s: a fixed 500 ms was too short for the first IndexedDB open of a
+    // cold Chrome profile (gate 2026-12-15: the same page answered `[]` in Chrome with a slow disk and the full answer in a quiet minute).
+    let probe = "<script>addEventListener('load',()=>{let last=-1,still=0,ticks=0;const t=setInterval(()=>{const n=(window.__log||[]).length;ticks++;if(n>0&&n===last){still++}else{still=0;last=n}if(still>=3||ticks>=60){clearInterval(t);new Image().src='/__log?'+encodeURIComponent((window.__log||[]).join(','))}},200)})</script>";
     files.insert("/".into(), ("text/html".into(), format!("<!doctype html><html><head>{probe}</head><body>{html}</body></html>")));
     let (tx, rx) = std::sync::mpsc::channel();
     let port = serve(files, tx);

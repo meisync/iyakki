@@ -24,6 +24,9 @@ fn the_test_gestures_go_over_as_plain_data_and_come_back_the_same_and_a_program_
         InputEv::Pointer(PointerStep::Press, 5, 6),
         InputEv::Pointer(PointerStep::Move, 5, 6),
         InputEv::Pointer(PointerStep::Release, 5, 6),
+        InputEv::RightClick(7, 8),
+        InputEv::Stepped(1, 2, 3, 4, 12, 600),
+        InputEv::TextSize(3),
         InputEv::Surface(640, 480, 600),
         InputEv::Surface(0, 0, 0),
         InputEv::Shot(4, [0, 0, 1280, 720]),
@@ -34,7 +37,7 @@ fn the_test_gestures_go_over_as_plain_data_and_come_back_the_same_and_a_program_
         assert_eq!(input_from_wire(&w), Some(e));
     }
     // what an older program does with a kind it does not know (its own reader ends in `_ => None`), and what this one does with a broken form
-    for v in [json!({"k": "wheel", "a": [1, 2]}), json!({"k": "pinch", "a": [1, 2, -3, 4, 5]}), json!({"k": "drag", "a": [1, 2, 3, 4, 5, 6]}), json!({"k": "pointer", "v": "click", "a": [1, 2]}), json!({"k": "surface", "a": [640]}), json!({"k": "shot", "a": [999, 0, 0, 0, 0]}), json!({"k": "twirl", "a": [1, 2, 3]})] {
+    for v in [json!({"k": "wheel", "a": [1, 2]}), json!({"k": "pinch", "a": [1, 2, -3, 4, 5]}), json!({"k": "drag", "a": [1, 2, 3, 4, 5, 6]}), json!({"k": "pointer", "v": "click", "a": [1, 2]}), json!({"k": "surface", "a": [640]}), json!({"k": "shot", "a": [999, 0, 0, 0, 0]}), json!({"k": "twirl", "a": [1, 2, 3]}), json!({"k": "rightclick", "a": [1]}), json!({"k": "stepped", "a": [1, 2, 3, 4, 5]}), json!({"k": "textsize", "a": [9]}), json!({"k": "textsize", "a": []})] {
         assert_eq!(input_from_wire(&v), None, "{v}");
     }
 }
