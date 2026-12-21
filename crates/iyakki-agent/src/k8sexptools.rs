@@ -37,6 +37,11 @@ pub trait Backend: Send + Sync {
     fn may_change(&self, _cluster_id: &str) -> Result<(), String> {
         Ok(())
     }
+    /// KI-48312: the namespace a manifest object without one, and a `k8s_change` without `namespace`, land in on this cluster: the
+    /// developer namespace of this computer (the one `k8s_run` and `k8s_read` look in). `Ok(None)`: none exists; `Err`: several, say which.
+    fn default_namespace(&self, _cluster_id: &str) -> Result<Option<String>, String> {
+        Ok(None)
+    }
 }
 
 pub struct K8sExpTools {
@@ -72,6 +77,20 @@ impl K8sExpTools {
     }
 
     fn apply_input(&self, args: &Value) -> Result<(String, Vec<Obj>, Option<String>), String> {
+        let (y, objs, ns) = self.apply_input_raw(args)?;
+        // KI-48312: no namespace given: the developer namespace of this computer (where k8s_run, k8s_read and k8s_list look), never `default` by accident
+        let ns = match ns {
+            Some(n) => Some(n),
+            None if objs.iter().any(|o| !o.cluster_wide() && o.namespace.is_empty()) => {
+                let c = self.pick(args)?;
+                self.be.default_namespace(&c.id)?
+            }
+            None => None,
+        };
+        Ok((y, objs, ns))
+    }
+
+    fn apply_input_raw(&self, args: &Value) -> Result<(String, Vec<Obj>, Option<String>), String> {
         let y = args["yaml"].as_str().filter(|y| !y.trim().is_empty()).ok_or("give the manifest as `yaml` (text)")?;
         let ns = args["namespace"].as_str().map(str::trim).filter(|d| !d.is_empty());
         if let Some(n) = ns {
@@ -91,6 +110,11 @@ impl K8sExpTools {
         }
         if objs.iter().any(Obj::cluster_wide) {
             s.push_str("Some of these objects are not inside one namespace: they change the whole cluster.\n");
+        }
+        if let Some(n) = &ns {
+            s.push_str(&format!("Namespace for objects that name none: {n}.\n"));
+        } else if objs.iter().any(|o| !o.cluster_wide() && o.namespace.is_empty()) {
+            s.push_str("Namespace for objects that name none: default (no developer namespace exists on this computer; name `namespace` to choose another).\n");
         }
         s.push_str("Existing objects with these names are changed to match the manifest. Nothing is deleted.");
         Ok(s)
@@ -125,7 +149,8 @@ impl K8sExpTools {
         };
         let o = iyakki_shared::wsexec::Out { stdout, ..Default::default() };
         self.be.audit("k8s.apply_yaml", &format!("{} {} object(s)", c.id, objs.len()));
-        Ok(format!("Applied {} object{} to {}:\n{}", objs.len(), if objs.len() == 1 { "" } else { "s" }, c.name, o.stdout.lines().take(60).collect::<Vec<_>>().join("\n")))
+        let where_ = ns.as_deref().map(|n| format!(" (namespace {n} for objects that name none)")).unwrap_or_default();
+        Ok(format!("Applied {} object{} to {}{where_}:\n{}", objs.len(), if objs.len() == 1 { "" } else { "s" }, c.name, o.stdout.lines().take(60).collect::<Vec<_>>().join("\n")))
     }
 
     fn run(&self, args: &Value) -> Result<String, String> {
@@ -317,6 +342,18 @@ impl Backend for RealBackend {
     }
     fn audit(&self, action: &str, detail: &str) {
         (self.audit)(action, detail)
+    }
+    fn default_namespace(&self, cluster_id: &str) -> Result<Option<String>, String> {
+        let reg = crate::clusters::Registry::load_synced(self.svc.dir(), &self.user);
+        if !reg.visible_to(self.role).into_iter().any(|e| e.id == cluster_id && e.is_primary()) {
+            return Ok(None);
+        }
+        let known = crate::devmode::kubeprompt::namespaces(&crate::devmode::DevMode::open(self.svc.dir()));
+        match known.as_slice() {
+            [] => Ok(None),
+            [one] => Ok(Some(one.clone())),
+            many => Err(format!("this computer has several developer namespaces ({}): name `namespace`", many.join(", "))),
+        }
     }
     fn may_change(&self, cluster_id: &str) -> Result<(), String> {
         if self.role != iyakki_sec::policy::Role::Admin {

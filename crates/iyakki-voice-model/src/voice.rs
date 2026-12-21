@@ -154,6 +154,9 @@ pub struct VoiceSettings {
     pub auto_stop: bool,
     /// How long that pause is, in milliseconds (500 to 4000).
     pub pause_ms: u32,
+    /// Seamless dictation: how long a pause of quiet ends a chunk that is turned into words while the microphone stays on, in milliseconds
+    /// (300 to 3000; Fast 400, Normal 600 = the default, Patient 1000 on the Dictate page). The old `pause_ms` (1500) ended a whole recording.
+    pub chunk_pause_ms: u32,
     /// After a dictation ended by a pause and its text is in, listen again by itself (until the person presses Stop).
     pub keep_listening: bool,
     /// Correct the dictated wording with the chat assistant before it lands in the box (`dictfix`). Off by default.
@@ -166,6 +169,11 @@ pub struct VoiceSettings {
     pub my_muted: bool,
     /// The follow-up window after an answer, in milliseconds (0 turns it off, up to 20000).
     pub my_follow_ms: u32,
+    /// How long My IYAKKI keeps listening with nothing heard, nothing said and nothing thought, in seconds, before it switches itself off
+    /// (30, 60 = the default, 300; 0 = never, which the person confirmed once: `my_idle_never_ok`).
+    pub my_idle_s: u32,
+    /// The person confirmed once that "never stop listening by itself" is what they want (the red microphone sign stays on while it listens).
+    pub my_idle_never_ok: bool,
     /// The local wake phrase "My IYAKKI" (`iyakki-wake`) may listen: opt-in, off by default, a second choice after `my_on`. Nothing listens
     /// continuously until the person turns this on; `my_muted` stops it at once.
     pub my_wake: bool,
@@ -181,6 +189,69 @@ pub struct VoiceSettings {
     pub echo_cancel: bool,
     /// A spoken "yes" may approve an ordinary ask in a voice session (`voiceassist`). Off by default: a tap or a key approves. The hard-ask list never accepts a spoken yes, whatever this says.
     pub spoken_approvals: bool,
+    /// Which approvals a spoken yes may give in a voice session you opened with Talk (`ConfirmVoice`): off, low-risk actions only (the default), or all ordinary actions. The hard-ask list always needs a tap.
+    pub confirm_voice: ConfirmVoice,
+}
+
+/// "Confirm by voice" (My IYAKKI, 2026-12-20): which approval cards a spoken yes may answer. The hard-ask list (vault, keys, passwords, payments, updates,
+/// trust, developer mode, permissions, deletion, network, installs ...) always needs a tap, a click or a key, whatever this says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfirmVoice {
+    Off,
+    /// Opening an app, showing something, a harmless view setting.
+    #[default]
+    Low,
+    /// Every ordinary action (never the hard-ask list).
+    All,
+}
+
+impl ConfirmVoice {
+    pub const ALL: [ConfirmVoice; 3] = [ConfirmVoice::Off, ConfirmVoice::Low, ConfirmVoice::All];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ConfirmVoice::Off => "Off",
+            ConfirmVoice::Low => "Low-risk actions only",
+            ConfirmVoice::All => "All ordinary actions",
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            ConfirmVoice::Off => "off",
+            ConfirmVoice::Low => "low",
+            ConfirmVoice::All => "all",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<ConfirmVoice> {
+        match s.trim().to_lowercase().replace(['-', ' '], "_").as_str() {
+            "off" | "none" | "never" => Some(ConfirmVoice::Off),
+            "low" | "low_risk" | "low_risk_only" | "low_risk_actions_only" => Some(ConfirmVoice::Low),
+            "all" | "all_ordinary" | "all_ordinary_actions" | "ordinary" => Some(ConfirmVoice::All),
+            _ => None,
+        }
+    }
+
+    /// Whether a spoken yes may answer a card of a tool that is `low_risk` (and never when it is `hard`).
+    pub fn permits(self, low_risk: bool, hard: bool) -> bool {
+        !hard && match self {
+            ConfirmVoice::Off => false,
+            ConfirmVoice::Low => low_risk,
+            ConfirmVoice::All => true,
+        }
+    }
+
+    /// The setting in plain words (the chat tool and the page).
+    pub fn status_line(self) -> String {
+        let how = match self {
+            ConfirmVoice::Off => "Confirm by voice is OFF: every approval card needs a tap, a click or a key (a spoken no still denies).",
+            ConfirmVoice::Low => "Confirm by voice is on for LOW-RISK actions only (the default): opening an app, showing something, a harmless view setting. Say yes or no after you tapped Talk; everything else needs a tap, a click or a key.",
+            ConfirmVoice::All => "Confirm by voice is on for ALL ORDINARY actions: say yes or no after you tapped Talk.",
+        };
+        format!("{how} Whatever this says, the vault, keys, passwords, payments, updates and migrations, trust pins, developer mode, permission grants, deleting files, network, firewall and VPN changes and installs always need a tap, a click or a key on the screen. A spoken yes only counts from the microphone you opened with Talk in the same turn, after the assistant has finished speaking.")
+    }
 }
 
 /// What is highlighted while text is read aloud (TALES, chat).
@@ -216,9 +287,25 @@ impl Highlight {
     }
 }
 
+/// The idle time after which My IYAKKI stops listening by itself, in seconds (the default, 1 minute).
+pub const DEFAULT_IDLE_S: u32 = 60;
+/// The choices of "Stop listening after being idle for": 30 seconds, 1 minute, 5 minutes, never (0).
+pub const IDLE_CHOICES_S: [u32; 4] = [30, 60, 300, 0];
+
+/// The words of an idle time ("30 seconds", "1 minute", "5 minutes", "never").
+pub fn idle_words(s: u32) -> String {
+    match s {
+        0 => "never".into(),
+        n if n < 60 => format!("{n} seconds"),
+        60 => "1 minute".into(),
+        n if n % 60 == 0 => format!("{} minutes", n / 60),
+        n => format!("{n} seconds"),
+    }
+}
+
 impl Default for VoiceSettings {
     fn default() -> Self {
-        Self { stt: None, tts: None, record_cmd: DEFAULT_RECORD_CMD.into(), play_cmd: DEFAULT_PLAY_CMD.into(), auto_send: false, speak_replies: false, speed_pct: 100, highlight: Highlight::default(), align_words: true, remote_ok: Vec::new(), mic: String::new(), auto_stop: true, pause_ms: 1500, keep_listening: false, fix_wording: false, assistant_open: true, my_on: false, my_muted: false, my_follow_ms: 8000, my_wake: false, my_wake_sens: 1, my_wake_confirm: false, my_cloud_stream: false, echo_cancel: false, spoken_approvals: false }
+        Self { stt: None, tts: None, record_cmd: DEFAULT_RECORD_CMD.into(), play_cmd: DEFAULT_PLAY_CMD.into(), auto_send: false, speak_replies: false, speed_pct: 100, highlight: Highlight::default(), align_words: true, remote_ok: Vec::new(), mic: String::new(), auto_stop: true, pause_ms: 1500, chunk_pause_ms: crate::dictstream::DEFAULT_PAUSE_MS, keep_listening: false, fix_wording: false, assistant_open: true, my_on: false, my_muted: false, my_follow_ms: 8000, my_idle_s: DEFAULT_IDLE_S, my_idle_never_ok: false, my_wake: false, my_wake_sens: 1, my_wake_confirm: false, my_cloud_stream: false, echo_cancel: false, spoken_approvals: false, confirm_voice: ConfirmVoice::Low }
     }
 }
 
@@ -239,8 +326,14 @@ impl VoiceSettings {
         if !(500..=4000).contains(&self.pause_ms) {
             return Err("the pause that ends a dictation must be between 0.5 and 4 seconds".into());
         }
+        if !(crate::dictstream::MIN_PAUSE_MS..=crate::dictstream::MAX_PAUSE_MS).contains(&self.chunk_pause_ms) {
+            return Err("the pause that ends a dictated chunk must be between 0.3 and 3 seconds".into());
+        }
         if self.my_follow_ms > 20_000 {
             return Err("the follow-up window must be between 0 and 20 seconds".into());
+        }
+        if !IDLE_CHOICES_S.contains(&self.my_idle_s) {
+            return Err("stop listening after being idle for 30 seconds, 1 minute, 5 minutes, or never (0)".into());
         }
         if self.my_wake_sens > 2 {
             return Err("the wake phrase sensitivity must be 0 (low), 1 (normal) or 2 (high)".into());

@@ -68,9 +68,7 @@ fn the_job_has_no_token_a_deadline_limits_and_a_fixed_script_and_a_bad_value_is_
     }
     assert!(!m.contains("privileged") && !m.contains("hostPath") && !m.contains("hostNetwork"), "no host access");
     // the context travels in the ConfigMap and decodes to the same tar
-    let cm: serde_json::Value = serde_json::from_str(m.split("\n---\n").nth(1).unwrap()).unwrap();
-    let b64 = cm["binaryData"]["context.tar"].as_str().unwrap();
-    assert_eq!(crate::models::b64_decode(b64).unwrap(), c.tar);
+    assert_eq!(reassemble(&m), c.tar);
     let bad = |f: &dyn Fn(&mut BuildSpec)| {
         let mut s = spec();
         f(&mut s);
@@ -132,7 +130,9 @@ fn a_build_applies_waits_reads_the_digest_and_removes_what_it_made() {
     assert_eq!(b.image, format!("localhost:30500/my-notes:1@{DIGEST}"));
     assert_eq!(*looked.lock().unwrap(), 2, "it looked until the job said done");
     let calls = k.calls.lock().unwrap().join("\n");
-    assert!(calls.contains("delete job build-a1b2") && calls.contains("delete configmap build-a1b2-ctx"), "{calls}");
+    assert!(calls.contains("delete job build-a1b2") && calls.contains("delete configmap -l iyakki.dev/build=a1b2"), "{calls}");
+    // server-side: a client-side apply copies every object into an annotation of at most 256 KiB, and a context part is bigger (HP 2026-12-19)
+    assert!(calls.lines().any(|l| l.starts_with("apply --server-side")), "{calls}");
     assert!(!d.join("apply.json").exists(), "the applied file is removed");
     // what comes out is a valid, pinned image app
     let app = image_app_json("my-notes", "My notes", &b, 8080, "MIT").unwrap();
@@ -168,4 +168,60 @@ fn only_a_well_formed_digest_line_counts() {
     for bad in ["IYAKKI-DIGEST=sha256:abc", "IYAKKI-DIGEST=sha256:ZZZZ456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "IYAKKI-DIGEST=md5:abc", "digest=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", ""] {
         assert_eq!(digest_from_log(bad), None, "{bad}");
     }
+}
+
+/// The tar the ConfigMaps of `m` carry, parts put back in the order of their keys.
+fn reassemble(m: &str) -> Vec<u8> {
+    let mut parts: Vec<(String, Vec<u8>)> = vec![];
+    for doc in m.split("\n---\n") {
+        let v: serde_json::Value = serde_json::from_str(doc).unwrap();
+        if v["kind"] == "ConfigMap" {
+            for (k, b) in v["binaryData"].as_object().unwrap() {
+                parts.push((k.clone(), crate::models::b64_decode(b.as_str().unwrap()).unwrap()));
+            }
+        }
+    }
+    parts.sort();
+    parts.into_iter().flat_map(|p| p.1).collect()
+}
+
+// HP 2026-12-19 (RealTimeChat): the repository is 820 KB of sources and one picture, over the 700 KB one ConfigMap holds, so the build
+// was refused before it started; and the build pod pushed to `localhost:30500`, which inside the pod is the pod itself, not the registry.
+#[test]
+fn a_context_bigger_than_one_config_map_is_split_put_back_in_order_and_pushed_to_the_registry_service() {
+    let d = tmp("split");
+    put(&d, "Containerfile", "FROM scratch\n");
+    // not compressible, as a picture is
+    let mut x: u32 = 7;
+    let noise: String = (0..1_500_000).map(|_| { x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345); char::from(b'a' + ((x >> 16) % 26) as u8) }).collect();
+    put(&d, "uploads/pic.gif", &noise);
+    let c = package_context(&d, "Containerfile").unwrap();
+    assert!(c.bytes > 1_400_000, "packed whole");
+    let m = manifests(&spec(), &c, "a1b2").unwrap();
+    let cms: Vec<serde_json::Value> = m.split("\n---\n").map(|t| serde_json::from_str(t).unwrap()).filter(|v: &serde_json::Value| v["kind"] == "ConfigMap").collect();
+    assert!(cms.len() >= 3, "{} ConfigMaps", cms.len());
+    for cm in &cms {
+        let size: usize = cm["binaryData"].as_object().unwrap().values().map(|b| b.as_str().unwrap().len()).sum();
+        assert!(size < 800_000, "each ConfigMap stays under the 1 MiB object limit: {size}");
+        assert_eq!(cm["metadata"]["labels"]["iyakki.dev/build"], "a1b2");
+    }
+    assert_eq!(reassemble(&m), c.tar);
+    let job: serde_json::Value = serde_json::from_str(m.split("\n---\n").last().unwrap()).unwrap();
+    let srcs = job["spec"]["template"]["spec"]["volumes"][0]["projected"]["sources"].as_array().unwrap();
+    assert_eq!(srcs.len(), cms.len(), "every part is mounted");
+    let script = job["spec"]["template"]["spec"]["containers"][0]["command"][2].as_str().unwrap();
+    assert!(script.contains("cat /ctx/part-*"), "{script}");
+    // the pod pushes to the registry's Service; nodes keep pulling the loopback address
+    assert!(script.contains("docker://registry.iyakki-registry.svc.cluster.local:5000/my-notes:1"), "{script}");
+    assert!(script.contains("-t 'localhost:30500/my-notes:1'"), "{script}");
+    put(&d, "big.bin", &"x".repeat(MAX_CONTEXT));
+    assert!(package_context(&d, "Containerfile").unwrap_err().contains("at most"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_sentence_after_a_build_names_the_image_for_a_cluster_manifest() {
+    let b = Built { image: format!("localhost:30500/rtc:1@{DIGEST}"), digest: DIGEST.into() };
+    let s = built_sentence("RealTimeChat", &b);
+    assert!(s.contains(&b.image) && s.contains("k8s_apply") && s.contains("Image apps"), "{s}");
 }

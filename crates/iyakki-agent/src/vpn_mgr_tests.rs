@@ -586,6 +586,32 @@ fn the_summary_for_the_top_bar_follows_the_connection_and_never_names_a_key_or_a
     assert_eq!(r.mgr.summary().unwrap().light, Light::Open);
 }
 
+/// KI-7701 (D-FABLE-11): the doctor warns only for a profile that is switched on and not connected; a saved profile that is switched off, and no
+/// profile at all, give no warning. Four cases through the manager's own summary, the light the doctor reads.
+#[test]
+fn the_doctor_warns_only_for_a_profile_that_is_switched_on_and_not_connected() {
+    use crate::vpn_mgr::Light;
+    use iyakki_shared::doctor::{vpn_not_connected, Facts};
+    let warn = |r: &Rig| vpn_not_connected(&Facts { vpn: r.mgr.summary().map(|s| s.light), ..Default::default() }).map(|f| f.id);
+    let r = rig("doctor-vpn");
+    assert_eq!(warn(&r), None, "no profile");
+    let id = import_full(&r, "Office");
+    assert_eq!(warn(&r), None, "saved, switched off");
+    r.mgr.set_settings(&id, full_settings(true), NOW).unwrap();
+    r.mgr.set_enabled(&id, true, NOW).unwrap();
+    hs(&r, NOW as i64);
+    r.mgr.tick(NOW + 1);
+    assert_eq!(r.mgr.summary().unwrap().light, Light::Secure);
+    assert_eq!(warn(&r), None, "switched on and connected");
+    // switched off again after it ran: stopped and off is not a warning either
+    r.mgr.set_enabled(&id, false, NOW + 2).unwrap();
+    assert_eq!(warn(&r), None, "stopped and switched off");
+    r.mgr.set_settings(&id, full_settings(false), NOW + 3).unwrap();
+    r.sys.fail("link add");
+    r.mgr.set_enabled(&id, true, NOW + 4).unwrap();
+    assert_eq!(warn(&r).as_deref(), Some("vpn-open"), "switched on and not connected");
+}
+
 #[test]
 fn the_startup_registry_hears_connecting_connected_and_down_without_a_key_or_a_server_in_the_words() {
     use crate::startup::{Registry, StartupState};

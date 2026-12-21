@@ -384,11 +384,14 @@ CONFIG_HWMON=y
 CONFIG_THERMAL=y
 CONFIG_PARAVIRT=y
 CONFIG_KVM_GUEST=y
-# Virtual machines on request (F-SDK-6601): the KVM host modules are shipped but never loaded by themselves; the Setup item that turns VMs on loads them with
-# modprobe (kvm, then kvm_intel or kvm_amd) and QEMU itself is fetched at the person's click. About 1 to 2 MB, signed with the kernel's module key.
-CONFIG_KVM=m
-CONFIG_KVM_INTEL=m
-CONFIG_KVM_AMD=m
+# Virtual machines (F-SDK-6601, F-BOOT-HPKVM): KVM is BUILT IN, so /dev/kvm exists from the start on every x86_64 PC with VT-x or AMD-V (HP, Lenovo, AMD hosts);
+# nothing loads modules for it (as modules they were shipped but never loaded and /dev/kvm was missing on the HP, 2026-12-16). Only the module that matches the
+# CPU stays; the other one finds no support and stays silent. vhost-net lets a QEMU pod use a fast tap network (TUN and BRIDGE are already on). About 1 to 2 MB.
+CONFIG_VIRTUALIZATION=y
+CONFIG_KVM=y
+CONFIG_KVM_INTEL=y
+CONFIG_KVM_AMD=y
+CONFIG_VHOST_NET=y
 # Diagnostics for a start that dies before userspace (a blank screen on a laptop with no serial port): the firmware's pstore keeps the kernel's last messages
 # when it panics, and the lockup and hung-task detectors are built in but do NOT panic by themselves; a diagnostic start asks for it on the command line
 # (`softlockup_panic=1 hardlockup_panic=1 hung_task_panic=1 nmi_watchdog=1`). The core saves what pstore kept to pstore-saved on the data volume at the next start.

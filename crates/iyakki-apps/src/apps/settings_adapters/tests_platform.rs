@@ -33,6 +33,12 @@ struct FakePl {
     calls: Mutex<Vec<String>>,
     /// What the cluster runs that nothing recorded (KI-4026).
     found: Vec<FoundService>,
+    /// The real core has no deploy plan for the in-cluster registry (KI-41002): a core that does not list it.
+    no_registry: bool,
+    /// What state the core finds the private store in: `healthy`, `partial` or `none`.
+    private: Mutex<String>,
+    /// The core lists the private store among its services (the real one does, as `private-store`).
+    store_listed: bool,
 }
 
 impl PlatformApi for FakePl {
@@ -45,18 +51,52 @@ impl PlatformApi for FakePl {
     fn runner(&self) -> Arc<dyn Runner> {
         Arc::new(NoRunner)
     }
-    fn private_store_state(&self, _s: Option<Arc<dyn std::any::Any + Send + Sync>>, _c: &ClusterRef, _n: &str) -> iyakki_shared::privatemanage::Report {
-        unimplemented!("the page never asks")
+    fn private_store_state(&self, _s: Option<Arc<dyn std::any::Any + Send + Sync>>, c: &ClusterRef, n: &str) -> iyakki_shared::privatemanage::Report {
+        use iyakki_shared::privatemanage::{Facts, Report, StoreState};
+        self.calls.lock().unwrap().push(format!("state {n}"));
+        let word = self.private.lock().unwrap().clone();
+        let mut facts = Facts { namespace: word != "none", managed: true, made_for_store: true, deployment: true, desired: 1, ready: 1, service: true, pvc: word == "healthy", secret: true, endpoints: true, token: true, seed: true, ..Facts::default() };
+        let state = match word.as_str() {
+            "healthy" => StoreState::Healthy,
+            "partial" => StoreState::Partial { present: vec!["namespace".into(), "server".into()], missing: vec!["data volume".into()] },
+            _ => {
+                facts = Facts::default();
+                StoreState::NotInstalled
+            }
+        };
+        Report { state, cluster: c.clone(), namespace: n.to_string(), instance: format!("private-store-{n}"), facts, record: None, elsewhere: None, source: None }
+    }
+    fn guard_write(&self, c: &ClusterRef) -> Result<iyakki_shared::devcluster::ClusterProfile, String> {
+        Ok(profile(&c.name))
+    }
+    fn private_repair(&self, rep: &iyakki_shared::privatemanage::Report, _p: &iyakki_shared::devcluster::ClusterProfile, _o: &iyakki_shared::platform_types::Options, progress: &mut dyn FnMut(&str)) -> Result<Vec<String>, String> {
+        self.calls.lock().unwrap().push(format!("repair {}", rep.namespace));
+        progress("putting the data volume back");
+        *self.private.lock().unwrap() = "healthy".into();
+        Ok(vec!["the data volume was put back".into()])
     }
     fn services(&self) -> Vec<ServiceInfo> {
         if !self.serves {
             return Vec::new();
         }
         let svc = |id: &str, t: &str| ServiceInfo { id: id.into(), title: t.into(), kind: "git hosting".into(), card: "card".into(), description: format!("{t} for you."), backup_hint: String::new(), local_binary: None };
+        if self.no_registry {
+            return vec![svc("gitea", "Gitea")];
+        }
+        if self.store_listed {
+            return vec![svc("gitea", "Gitea"), svc("registry", "Container registry"), svc("private-store", "Private store")];
+        }
         vec![svc("gitea", "Gitea"), svc("registry", "Container registry")]
     }
     fn found(&self) -> Vec<FoundService> {
         self.found.clone()
+    }
+    fn service(&self, id: &str) -> Option<ServiceInfo> {
+        if id != "private-store" {
+            return None;
+        }
+        let lb = iyakki_shared::platform_types::LocalBinary { file: "iyakki-store-server", package: "iyakki-store-server", sub: "store-server", legacy: &[], docs: "docs/STORE.md, section 13" };
+        Some(ServiceInfo { id: id.into(), title: "Private store".into(), kind: "app store".into(), card: "card".into(), description: "Your own store.".into(), backup_hint: String::new(), local_binary: Some(lb) })
     }
     fn status(&self, inst: &Installed, _check_url: bool) -> Status {
         let state = if inst.id == "gitea-main" { SvcState::Running } else { SvcState::Stopped };
@@ -118,7 +158,13 @@ impl PlatformApi for FakePl {
     fn plan(&self, service: &str, profile: &iyakki_shared::devcluster::ClusterProfile, given: &iyakki_shared::platform_types::Options) -> Result<iyakki_shared::platform_types::Plan, String> {
         let opts: Vec<String> = given.0.iter().map(|(k, v)| format!("{k}={v}")).collect();
         self.calls.lock().unwrap().push(if opts.is_empty() { format!("plan {service} {}", profile.name) } else { format!("plan {service} {} {}", profile.name, opts.join(",")) });
-        Ok(a_plan(service, profile, service == "registry"))
+        let ready = self.dir.join("registry-ready").exists();
+        let mut plan = a_plan(service, profile, (service == "registry" || service == "private-store") && !ready);
+        if service == "private-store" && !ready {
+            // what the core's planner says when the cluster has no registry (its words are for the older page that has the button)
+            plan.blockers.push("iyakki-store-server:1.0.0 is built on this device, so the cluster cannot get it from Docker Hub: it is pushed to the in-cluster registry, and this cluster has none yet. Press \"Create registry\" to make one.".into());
+        }
+        Ok(plan)
     }
     fn preview(&self, p: &iyakki_shared::platform_types::Plan) -> String {
         format!("Install {} on {}.", p.title, p.cluster.name)
@@ -164,7 +210,7 @@ fn a_plan(service: &str, profile: &iyakki_shared::devcluster::ClusterProfile, ne
     let v = serde_json::json!({
         "service": service, "title": service, "version": "1", "instance": format!("{service}-ns"),
         "cluster": ClusterRef::of(profile), "profile": profile, "namespace": "ns", "create_namespace": true, "opts": {},
-        "images": [], "image_refs": [], "mirror": null, "needs_registry": needs_registry, "manifest": "", "manifest_path": "",
+        "images": [], "image_refs": [], "mirror": if service == "private-store" { serde_json::json!({"engine": "internal", "images": [], "platform": null}) } else { serde_json::Value::Null }, "needs_registry": needs_registry, "manifest": "", "manifest_path": "",
         "secrets": [], "urls": [], "exposes": [], "warnings": [], "blockers": [], "notes": [], "existing": [], "storage_class": null,
         "network_policy": null, "how_to_use": "", "vault_prefix": "", "notes_lint": [], "target_arch": "amd64"
     });
@@ -189,7 +235,7 @@ fn setup_with(tag: &str, admin: bool, serves: bool, found: Vec<FoundService>) ->
     env.admin = admin;
     let dir = temp_dir(&format!("{tag}-platform"));
     installed::save(&dir, "amy", &[inst("gitea-main", "gitea", false), inst("registry-1", "registry", false), inst("old-gitea", "gitea", true)]).unwrap();
-    let api = Arc::new(FakePl { dir, serves, calls: Mutex::new(Vec::new()), found });
+    let api = Arc::new(FakePl { dir, serves, calls: Mutex::new(Vec::new()), found, no_registry: tag.contains("noplan"), private: Mutex::new("partial".into()), store_listed: tag.contains("withstore") });
     let port = RealPlatform::with(&env, api.clone());
     (env, api, port)
 }
@@ -316,7 +362,7 @@ fn a_found_service_the_platform_has_no_entry_for_gets_a_row_of_its_own_and_a_rec
     p.services().unwrap();
     wait_until(Duration::from_secs(20), || p.services().is_ok_and(|s| s.len() == 3));
     let s = p.services().unwrap();
-    assert_eq!(s.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["gitea", "registry", "store"]);
+    assert_eq!(s.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["gitea", "registry", "private-store"], "the one service id of the private store");
     assert_eq!(s[2].title, "Private store");
     assert!(s[2].instances[0].state.starts_with("found, not managed by IYAKKI"));
     assert!(!s[0].instances.iter().any(|i| i.state.starts_with("found")), "already recorded in that namespace: {:?}", s[0].instances);
@@ -351,6 +397,68 @@ fn the_clusters_come_from_the_core_with_the_reason_one_cannot_be_used() {
     assert!(c[1].refusal.as_deref().unwrap().contains("does not answer"));
 }
 
+/// A launcher script standing in for `iyakki quick-install registry`: it prints like the real job and, when it works, makes the fake cluster answer that the
+/// registry exists (the fake core looks for the file).
+fn registry_launch(dir: &std::path::Path, ok: bool) -> iyakki_shared::quickinstall::Launch {
+    use std::os::unix::fs::PermissionsExt;
+    let exe = dir.join("fake-iyakki.sh");
+    let body = if ok {
+        format!("#!/bin/sh\necho '[1/6] checking the cluster'\necho \"args: $*\"\ntouch {}\necho '[6/6] done: registry ready'\n", dir.join("registry-ready").display())
+    } else {
+        "#!/bin/sh\necho '[1/6] checking the cluster'\necho 'error: The cluster does not answer (connection refused)'\nexit 1\n".to_string()
+    };
+    std::fs::write(&exe, body).unwrap();
+    std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+    iyakki_shared::quickinstall::Launch { exe, data: dir.join("qi") }
+}
+
+// KI-41000 / F-APPS-49 (written before the change): a deploy that needs the registry used to stop with words about a button this page lacks. The page now says in the
+// review that approving makes the registry first, and the deploy makes it as the installer job, makes the plan again and applies it by itself.
+#[test]
+fn a_deploy_that_needs_the_registry_makes_it_first_as_a_job_then_deploys_by_itself() {
+    let (env, api, p) = setup("pl-noreg", true, true);
+    let p = p.with_registry_launch(registry_launch(&api.dir, true));
+    let review = p.deploy_preview("private-store", "lab").unwrap();
+    assert!(!review.contains("Press") && !review.contains("Create registry"), "{review}");
+    assert!(review.contains("no in-cluster registry yet") && review.contains("makes the Local image registry first") && review.contains("deploys private-store by itself"), "{review}");
+    assert!(api.calls.lock().unwrap().iter().all(|c| c.starts_with("plan ")), "a preview applies nothing");
+    assert!(env.svc.jobs().list(&env.user).is_empty(), "nothing starts before the approval");
+    p.deploy("private-store", "lab").unwrap();
+    let done = finished(&p).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!((done.action.as_str(), done.detail.as_str()), ("platform.deploy", "private-store on Lab k3s"));
+    let calls = api.calls.lock().unwrap().clone();
+    assert_eq!(calls.iter().filter(|c| c.starts_with("plan private-store")).count(), 3, "the review, the plan of the click, and the plan again after the registry: {calls:?}");
+    assert_eq!(calls.last().unwrap(), "apply private-store approved=true", "{calls:?}");
+    let jobs = env.svc.jobs().list(&env.user);
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert!(jobs[0].label.starts_with("Install Local image registry"), "{:?}", jobs[0]);
+    let said = p.take_progress().join("\n");
+    assert!(said.contains("Making the local image registry first") && said.contains("The registry is ready"), "{said}");
+}
+
+#[test]
+fn a_registry_job_that_fails_says_why_and_deploys_nothing() {
+    let (env, api, p) = setup("pl-noreg-fail", true, true);
+    let p = p.with_registry_launch(registry_launch(&api.dir, false));
+    p.deploy("private-store", "lab").unwrap();
+    let e = finished(&p).unwrap_err();
+    assert!(e.contains("the registry was not made") && e.contains("does not answer"), "{e}");
+    assert!(!api.calls.lock().unwrap().iter().any(|c| c.starts_with("apply")), "nothing was deployed");
+    assert_eq!(env.svc.jobs().list(&env.user).len(), 1);
+}
+
+// KI-41002 (written before the fix): the row `In-cluster registry` is a service the cluster runs and the core has no deploy plan for; Deploy on it ended with
+// `unknown service registry`. It now says in words where that service is made, for the preview, the options and the deploy itself, and the core is never asked.
+#[test]
+fn deploy_on_the_registry_row_says_where_it_is_made_and_never_reaches_the_core() {
+    let (_env, api, p) = setup("pl-noplan", true, true);
+    for e in [p.deploy_preview("registry", "lab").unwrap_err(), p.deploy("registry", "lab").unwrap_err(), p.deploy_options("registry").unwrap_err(), p.deploy_preview_with("registry", "lab", &[]).unwrap_err()] {
+        assert!(!e.contains("unknown service"), "{e}");
+        assert!(e.contains("Store") && e.contains("Local image registry"), "{e}");
+    }
+    assert!(api.calls.lock().unwrap().is_empty(), "{:?}", api.calls.lock().unwrap());
+}
+
 #[test]
 fn a_deploy_is_planned_by_the_core_shown_then_applied_approved_on_a_worker_and_its_end_is_read_once_and_only_for_an_administrator() {
     let (_env, api, p) = setup("pl-deploy", true, true);
@@ -358,7 +466,7 @@ fn a_deploy_is_planned_by_the_core_shown_then_applied_approved_on_a_worker_and_i
     assert!(api.calls.lock().unwrap().iter().all(|c| c.starts_with("plan ")), "a preview applies nothing");
     assert!(p.deploy_preview("gitea", "edge").unwrap_err().contains("does not answer"), "a refused cluster is refused");
     assert!(p.deploy_preview("gitea", "nowhere").unwrap_err().contains("no cluster"));
-    assert!(p.deploy_preview("registry", "lab").unwrap_err().contains("registry"), "a cluster that needs its registry first says so and applies nothing");
+    assert!(p.deploy_preview("gitea", "lab").unwrap().contains("Install gitea"), "a plan that needs no registry has no registry line");
     let said = p.deploy("gitea", "lab").unwrap();
     assert!(said.contains("Deploying gitea on Lab k3s"), "{said}");
     let done = finished(&p).unwrap();
@@ -464,4 +572,147 @@ fn a_workspace_is_connected_as_the_core_plans_it_shown_then_run_approved_and_onl
     let (_env, api, user) = setup("pl-connect-ws-user", false, true);
     assert!(user.connect_workspace("gitea-main", "notes", "").unwrap_err().contains("Only administrators"));
     assert!(api.calls.lock().unwrap().is_empty());
+}
+
+// ---- F-APPS-50 / KI-41001 (tests first): the state of the private store, Repair, Reset and Remove through the core -----------------------------------------
+
+#[test]
+fn the_private_store_state_is_read_by_the_core_in_the_chosen_cluster_and_nothing_is_changed() {
+    use iyakki_app_settings_cluster::ports::PRIVATE_STORE;
+    let (_env, api, p) = setup("pl-private-review", true, true);
+    let r = p.private_review("lab").unwrap();
+    assert_eq!((r.headline.as_str(), r.cluster_name.as_str(), r.namespace.as_str()), ("PARTLY INSTALLED", "Lab k3s", "iyakki-private-store"));
+    assert!(r.text.contains("data volume"), "{}", r.text);
+    assert!((r.offers.repair, r.offers.reset, r.offers.remove, r.offers.deploy) == (true, true, true, false), "{:?}", r.offers);
+    assert_eq!(*api.calls.lock().unwrap(), vec!["state iyakki-private-store".to_string()], "only a read");
+    assert!(p.private_review("edge").unwrap_err().contains("does not answer"));
+    assert!(p.private_review("nowhere").unwrap_err().contains("nowhere") || p.private_review("nowhere").unwrap_err().contains("no cluster"));
+    *api.private.lock().unwrap() = "none".into();
+    let r = p.private_review("lab").unwrap();
+    assert_eq!(r.headline, "NOT INSTALLED");
+    assert!(r.offers.deploy && !r.offers.repair && !r.offers.remove);
+    assert_eq!(PRIVATE_STORE, iyakki_shared::privatestore::ID, "the page and the core name the service alike");
+    let (_env, api, user) = setup("pl-private-review-user", false, true);
+    assert!(user.private_review("lab").unwrap_err().contains("Only administrators"));
+    assert!(api.calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_private_store_preview_is_the_cores_exact_list_and_a_state_that_does_not_allow_it_is_the_refusal() {
+    use iyakki_app_settings_cluster::ports::PrivateAction;
+    let (_env, api, p) = setup("pl-private-preview", true, true);
+    let said = p.private_preview("lab", PrivateAction::Repair, false).unwrap();
+    assert!(said.contains("REPAIR") && said.contains("iyakki-private-store"), "{said}");
+    let said = p.private_preview("lab", PrivateAction::Remove { keep_data: false, remove_registry: false }, false).unwrap();
+    assert!(said.contains("iyakki-private-store"), "{said}");
+    *api.private.lock().unwrap() = "none".into();
+    assert!(p.private_preview("lab", PrivateAction::Repair, false).is_err(), "nothing is installed: nothing to repair");
+    assert!(!api.calls.lock().unwrap().iter().any(|c| c.starts_with("repair")), "a preview changes nothing");
+}
+
+#[test]
+fn a_repair_goes_to_the_core_on_a_worker_and_its_end_is_read_once_and_a_delete_needs_the_namespace_typed_and_an_administrator() {
+    use iyakki_app_settings_cluster::ports::PrivateAction;
+    let (_env, api, p) = setup("pl-private-run", true, true);
+    let said = p.private_run("lab", PrivateAction::Repair, "", false).unwrap();
+    assert!(said.contains("Working on the private store"), "{said}");
+    let done = finished(&p).unwrap();
+    assert_eq!((done.action.as_str(), done.detail.as_str()), ("platform.store.repair", "iyakki-private-store on Lab k3s"));
+    assert!(done.words.contains("data volume"), "{}", done.words);
+    assert!(api.calls.lock().unwrap().contains(&"repair iyakki-private-store".to_string()));
+    assert!(p.take_finished().is_none(), "an end is read once");
+    let before = api.calls.lock().unwrap().len();
+    for a in [PrivateAction::Reset, PrivateAction::Remove { keep_data: true, remove_registry: false }] {
+        let e = p.private_run("lab", a, "wrong", false).unwrap_err();
+        assert!(e.contains("iyakki-private-store") && e.contains("nothing was changed"), "{e}");
+    }
+    assert!(api.calls.lock().unwrap().len() <= before + 2 && !api.calls.lock().unwrap().iter().skip(before).any(|c| c.starts_with("repair")), "a wrong namespace changes nothing");
+    let (_env, api, user) = setup("pl-private-run-user", false, true);
+    assert!(user.private_run("lab", PrivateAction::Repair, "", false).unwrap_err().contains("Only administrators"));
+    assert!(api.calls.lock().unwrap().is_empty());
+}
+
+// ---- F-APPS-44 (tests first): the server program of the private store through the core: what is missing, a chosen file, a build -----------------------------
+
+fn elf(machine: u8) -> Vec<u8> {
+    let mut h = vec![0u8; 64];
+    h[..4].copy_from_slice(b"\x7fELF");
+    h[4] = 2; // 64-bit
+    h[5] = 1; // little-endian
+    h[18] = machine; // 0x3e x86_64, 0xb7 aarch64
+    h
+}
+
+#[test]
+fn a_missing_server_program_is_named_with_what_was_looked_at_and_a_service_without_one_has_none() {
+    let (_env, api, p) = setup("pl-server-missing", true, true);
+    let sp = p.server_program("private-store", "lab").unwrap().expect("nothing is at hand in a fresh data folder");
+    assert_eq!((sp.file.as_str(), sp.cpu.as_str()), ("iyakki-store-server", "x86_64"));
+    assert!(sp.problem.contains("No static iyakki-store-server for x86_64"), "{}", sp.problem);
+    assert!(sp.docs.contains("SERVER PROGRAM"), "{}", sp.docs);
+    assert!(p.server_program("gitea", "lab").unwrap().is_none(), "a service that builds no program has none missing");
+    assert!(api.calls.lock().unwrap().iter().all(|c| c.starts_with("plan ")), "looking changes nothing");
+    let (_env, _api, user) = setup("pl-server-missing-user", false, true);
+    assert!(user.server_program("private-store", "lab").unwrap_err().contains("Only administrators"));
+}
+
+#[test]
+fn a_chosen_file_is_read_by_its_headers_a_wrong_cpu_a_dynamic_one_and_junk_are_refused_and_a_good_one_is_kept() {
+    let (_env, api, p) = setup("pl-server-choose", true, true);
+    let dir = temp_dir("pl-server-choose-files");
+    let (good, arm, junk) = (dir.join("good"), dir.join("arm"), dir.join("junk"));
+    std::fs::write(&good, elf(0x3e)).unwrap();
+    std::fs::write(&arm, elf(0xb7)).unwrap();
+    std::fs::write(&junk, b"#!/bin/sh\necho hi\n").unwrap();
+    let e = p.server_choose("private-store", "lab", &arm.display().to_string()).unwrap_err();
+    assert!(e.contains("aarch64") && e.contains("x86_64"), "the wrong-CPU message names both: {e}");
+    assert!(p.server_choose("private-store", "lab", &junk.display().to_string()).is_err(), "a script is not a program");
+    assert!(p.server_choose("private-store", "lab", &dir.join("nothing").display().to_string()).is_err());
+    assert!(p.server_program("private-store", "lab").unwrap().is_some(), "nothing was kept for a refused file");
+    let said = p.server_choose("private-store", "lab", &good.display().to_string()).unwrap();
+    assert!(said.contains("x86_64") && said.contains("iyakki-store-server"), "{said}");
+    assert!(api.dir().join("store-server").join("iyakki-store-server-x86_64").is_file(), "a copy is kept in the cache");
+    assert!(p.server_program("private-store", "lab").unwrap().is_none(), "now it is at hand");
+    let (_env, _api, user) = setup("pl-server-choose-user", false, true);
+    assert!(user.server_choose("private-store", "lab", &good.display().to_string()).unwrap_err().contains("Only administrators"));
+}
+
+#[test]
+fn build_now_is_for_administrators_and_says_why_it_cannot_start_here() {
+    let (_env, _api, p) = setup("pl-server-build", true, true);
+    let e = p.server_build("private-store", "lab").unwrap_err();
+    assert!(e.contains("not available") || e.contains("not possible"), "{e}");
+    let (_env, _api, user) = setup("pl-server-build-user", false, true);
+    assert!(user.server_build("private-store", "lab").unwrap_err().contains("Only administrators"));
+}
+
+// ---- F-APPS-50 (tests first): the private store the cluster runs is one service whether or not there is a record (the found workload is called `store`) -----
+
+fn settle(p: &RealPlatform) {
+    p.services().unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    p.services().unwrap();
+}
+
+#[test]
+fn a_found_private_store_with_a_record_is_not_a_second_row_and_one_without_a_record_is_a_found_instance_of_the_same_service() {
+    let f = vec![found("store", "Private store", "store", "ns", "private-store")];
+    let (_env, api, p) = setup_with("pl-found-withstore", true, true, f);
+    let mut have = installed::load(&api.dir, "amy");
+    have.push(inst("private-store-ns", "private-store", false));
+    installed::save(&api.dir, "amy", &have).unwrap();
+    settle(&p);
+    let s = p.services().unwrap();
+    assert_eq!(s.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["gitea", "registry", "private-store"], "no second Private store row: {s:?}");
+    let store = &s[2];
+    assert_eq!(store.instances.len(), 1, "the record covers the workload the cluster runs in that namespace: {store:?}");
+    assert!(!store.instances[0].state.starts_with("found"));
+    // without a record the workload is a found instance of the same service, so Repair, reset or remove is on the one Private store line
+    let f = vec![found("store", "Private store", "store", "shop", "private-store")];
+    let (_env, _api, p) = setup_with("pl-found-withstore2", true, true, f);
+    settle(&p);
+    let s = p.services().unwrap();
+    assert_eq!(s.iter().filter(|x| x.title == "Private store").count(), 1, "{s:?}");
+    let store = s.iter().find(|x| x.id == "private-store").expect("the service of the core");
+    assert!(store.instances.iter().any(|i| i.state.starts_with("found, not managed by IYAKKI")), "{store:?}");
 }

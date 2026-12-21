@@ -36,7 +36,31 @@ fn flags_that_pick_another_cluster_or_login_are_refused_in_any_case() {
 fn raw_token_and_short_server_flags_are_refused() {
     assert!(kubectl_allowed(&argv(&["get", "-s", "https://x"])).unwrap_err().contains("`-s`"));
     assert!(kubectl_allowed(&argv(&["get", "--token=abc"])).is_err());
-    assert!(kubectl_allowed(&argv(&["get", "--raw", "/api"])).is_err());
+}
+
+/// KI-41403: the dashboard's metrics panels read the metrics API as `get --raw <path>`. That is a plain GET of one API path on the same cluster
+/// and login, so it is served; every other use of `--raw` stays refused.
+#[test]
+fn the_metrics_reads_of_dash_with_a_raw_api_path_are_served() {
+    for a in [
+        argv(&["get", "--raw", "/apis/metrics.k8s.io/v1beta1/nodes"]),
+        argv(&["get", "--raw", "/apis/metrics.k8s.io/v1beta1/pods"]),
+        argv(&["get", "--raw", "/api/v1/nodes/node-1.lan/proxy/stats/summary"]),
+        argv(&["get", "--raw=/apis/metrics.k8s.io/v1beta1/nodes"]),
+    ] {
+        assert_eq!(kubectl_allowed(&a), Ok(()), "{a:?}");
+    }
+}
+
+#[test]
+fn raw_is_served_only_as_a_get_of_an_api_path() {
+    assert!(kubectl_allowed(&argv(&["get", "--raw", "https://evil.example/apis/x"])).is_err());
+    assert!(kubectl_allowed(&argv(&["get", "--raw", "/apis/../healthz"])).is_err());
+    assert!(kubectl_allowed(&argv(&["get", "--raw", "/healthz"])).is_err());
+    assert!(kubectl_allowed(&argv(&["get", "--raw"])).is_err());
+    assert!(kubectl_allowed(&argv(&["top", "--raw", "/apis/metrics.k8s.io/v1beta1/nodes"])).is_err());
+    assert!(kubectl_allowed(&argv(&["get", "--raw", "/api/v1/nodes", "--raw", "/api/v1/pods"])).is_err());
+    assert!(kubectl_allowed(&argv(&["get", "--raw", "/api/v1/nodes;rm"])).is_err());
 }
 
 #[test]

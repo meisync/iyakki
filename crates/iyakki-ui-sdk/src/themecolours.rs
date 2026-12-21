@@ -12,6 +12,8 @@ pub const RADIO: Color = [190, 235, 80, 255];
 pub const CHAT: Color = [79, 140, 255, 255];
 /// Files: a soft violet (its header carries an accent no other app's does: `design_tests::each_apps_header_carries_its_own_accent`).
 pub const FILES: Color = [190, 150, 240, 255];
+/// STEREO: its own accent, so its header line does not look like CAMERAS or RADIO (`design_tests::each_apps_header_carries_its_own_accent`).
+pub const STEREO: Color = [235, 130, 190, 255];
 /// Calendar: a pale sky blue.
 pub const CALENDAR: Color = [110, 190, 255, 255];
 /// Run log: amber.

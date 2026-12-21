@@ -126,6 +126,7 @@ impl Shell {
             FnKey::Saver => self.start_screen_saver(None),
             FnKey::SignOut => self.signout_ask(),
             FnKey::VoiceAssist => self.gv_press(),
+            FnKey::AppSwitcher => self.apptree_toggle(),
             // the accessibility chords are taken earlier (`shell_access.rs`) and never get here
             FnKey::ScreenReader | FnKey::AccessNext | FnKey::AccessPrev | FnKey::AccessActivate | FnKey::AccessRepeat => {}
             // counted by handle_fn (held, it cycles the Touch Bar strips)
@@ -273,6 +274,7 @@ impl Shell {
 
     /// Every heartbeat: the display's time, a held key's repeat, the radio keys waiting for the kernel, the saved settings.
     pub(super) fn fn_tick(&mut self) {
+        self.apptree_tick();
         if self.fnk.osd.as_ref().is_some_and(|o| o.until <= self.tick) {
             self.fnk.osd = None;
             mark_stale!(self);
@@ -318,6 +320,7 @@ impl Shell {
         crate::input::request_touchpad(tap);
         crate::input::request_three_finger_drag(k.three_finger_drag_on());
         crate::input::request_home_swipe(k.home_swipe_on(), k.home_swipe_fingers_n());
+        crate::input::request_touch_multi_swipe(k.touch_multi_swipe_on());
         let (mouse, pad) = k.pointer_speeds();
         crate::input::request_pointer_speed(mouse, pad);
         crate::scrolleng::request_config(crate::fnkeys::scroll_config(k.scroll()));

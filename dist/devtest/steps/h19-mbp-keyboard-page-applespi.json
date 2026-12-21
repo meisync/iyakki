@@ -1,0 +1,83 @@
+{
+ "name": "h19: MacBook Pro 14,1: Settings, Keyboard names the Apple SPI driver (applespi, fnmode), the profile Automatic: Mac, the Trackpad switches and Touch Bar keys: not found; SYSTEM, Hardware lists Apple SPI Keyboard and Apple SPI Touchpad; no switch is pressed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Keyboard"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Apple keyboard driver: applespi"
+  },
+  {
+   "expect-text": "Input profile: Automatic: Mac"
+  },
+  {
+   "expect-text": "Touch Bar keys: not found"
+  },
+  {
+   "expect-text": "Trackpad: tap to click on"
+  },
+  {
+   "expect-switch": "Tap to click=on"
+  },
+  {
+   "expect-switch": "Natural scrolling (trackpad)=on"
+  },
+  {
+   "expect-switch": "Three-finger drag=off"
+  },
+  {
+   "expect-switch": "Home swipe between groups=on"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "dock SYSTEM"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Hardware"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "MacBookPro14,1"
+  },
+  {
+   "expect-text": "Apple SPI Keyboard"
+  },
+  {
+   "expect-text": "Apple SPI Touchpad (multi-touch)"
+  },
+  {
+   "expect-text": "i7-7660U"
+  },
+  {
+   "expect-text": "eDP-1: Color LCD 2560x1600"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

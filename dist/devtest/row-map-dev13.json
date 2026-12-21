@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/h13-voice-toolbars-icons.json": {
+   "rows": {"F-SDK-1700v": 70},
+   "needs": ["desktop"],
+   "doc": "h13: VOICE, Read aloud, Dictate and Recorder toolbars: the old button names stay beside the icons, the two switches say their state, nothing is pressed that records, reads or deletes"
+  }
+ }
+}

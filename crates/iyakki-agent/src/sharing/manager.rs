@@ -206,8 +206,12 @@ impl Manager {
             } else if !req.on && self.status.state == State::On {
                 self.status = Status { request_id: req.id, updated: now / 1000, ..Status::default() };
             }
-            self.status.request_id = req.id;
-            self.status.updated = now / 1000;
+            // F-PERF-06: the time moves only when the status does (a new request, a new state). Sharing that is off used to change `updated` on every tick, so the service
+            // thread rewrote status.json (a file, a rename, a journal commit) every second on an idle machine.
+            if self.status.request_id != req.id {
+                self.status.request_id = req.id;
+                self.status.updated = now / 1000;
+            }
             return self.status.clone();
         }
         self.serve(os, now);

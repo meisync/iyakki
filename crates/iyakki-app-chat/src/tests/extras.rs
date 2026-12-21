@@ -336,3 +336,24 @@ fn a_deferred_app_opens_its_conversation_at_the_first_heartbeat_not_while_it_is_
     assert_eq!(d.assistant_handle().borrow().audit.len(), 1, "once");
     assert!(has(&mut h, "Model: default"), "the model and role chips show after the first heartbeat");
 }
+
+// ---- KI-40301 (F-SDK-8996): Esc closes the Find bar first and does not leave the chat
+
+#[test]
+fn esc_with_the_find_bar_open_closes_only_the_bar_and_a_second_esc_leaves_the_chat() {
+    let (mut h, d) = host();
+    answered(&mut h, &d, "the quick brown fox");
+    // the bar open and empty
+    chord(&mut h, 'f');
+    assert!(h.app.chat().search_open());
+    assert!(matches!(key(&mut h, UiKey::Esc), Flow::Stay), "Esc with the bar open stays in the chat");
+    assert!(!h.app.chat().search_open(), "and closes the bar");
+    // the bar open with a query and matches lit
+    chord(&mut h, 'f');
+    type_in(&mut h, "fox");
+    assert!(h.app.chat().search_open());
+    assert!(matches!(key(&mut h, UiKey::Esc), Flow::Stay));
+    assert!(!h.app.chat().search_open());
+    // no bar open: Esc does what it did
+    assert!(matches!(key(&mut h, UiKey::Esc), Flow::Back), "an Esc with no bar open leaves the chat");
+}

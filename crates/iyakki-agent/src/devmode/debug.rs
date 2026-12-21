@@ -123,6 +123,19 @@ pub fn syslog(p: &Paths, src: &str, n: usize, audit: &dyn Fn(usize) -> Vec<Strin
     Ok(json!({ "source": src, "lines": lines.len(), "text": text }))
 }
 
+/// The persistent system log (F-SYS-04) for `dev logs --kernel` and the chat tool: one `day` (`YYYY-MM-DD`) or, when empty, today and the
+/// day of the last unclean end; the last `tail` lines of each (0: the default), size bounded, lines that look like a credential hidden.
+/// The error carries the HTTP status: 422 for a day that is not written as a day, 404 for a day or a log that is not kept.
+pub fn kernellog(data_dir: &Path, day: &str, tail: usize) -> Result<Value, (u16, String)> {
+    if !day.is_empty() && !iyakki_core_local::keptlog::valid_day(day) {
+        return Err((422, "the day must be written YYYY-MM-DD".into()));
+    }
+    let kept = iyakki_core_local::keptlog::KeptLog::under(data_dir);
+    let r = kept.read_day(if day.is_empty() { None } else { Some(day) }, tail).map_err(|e| (404, e))?;
+    let text = r.text.lines().map(scrub).collect::<Vec<_>>().join("\n");
+    Ok(json!({ "files": r.files, "text": text, "truncated": r.truncated, "days": kept.days() }))
+}
+
 /// The last `n` kept lines of the web engine, `[time] text`, credentials hidden once more.
 pub fn engine_lines(dir: &Path, n: usize) -> Vec<String> {
     let all = crate::enginelog::read_in(dir);
@@ -197,7 +210,9 @@ fn sound(p: &Paths) -> Vec<String> {
 /// Firmware files the kernel could not load (named in `Direct firmware load for X failed` lines), without duplicates.
 pub fn missing_firmware(recs: &[Kmsg]) -> Vec<String> {
     let mut v: Vec<String> = Vec::new();
-    for k in recs {
+    // only what the kernel asked for after the last install told it where the files are (KI-45703)
+    let from = recs.iter().rposition(|k| iyakki_shared::fwneed::is_marker(&k.msg)).map(|i| i + 1).unwrap_or(0);
+    for k in &recs[from..] {
         if let Some(rest) = k.msg.split("Direct firmware load for ").nth(1) {
             // up to " failed": a Mac's board file carries a space ("brcm/brcmfmac4350c2-pcie.Apple Inc.-MacBookPro14,1.bin")
             let name = rest.split(" failed").next().unwrap_or("").trim().to_string();
@@ -208,6 +223,12 @@ pub fn missing_firmware(recs: &[Kmsg]) -> Vec<String> {
     }
     v.truncate(40);
     v
+}
+
+/// The gaps of [`crate::gpu_steps::firmware_gaps`] for `iyakki dev info`: the name, the Store item that installs it, whether it is on this
+/// computer already, and the sentence for the person.
+pub fn firmware_gaps_json(gaps: &[iyakki_shared::fwneed::Gap]) -> Value {
+    Value::Array(gaps.iter().map(|g| json!({ "name": g.name, "driver": g.driver, "item": g.store_item(), "on_this_computer": g.staged_at.is_some(), "advice": g.sentence() })).collect())
 }
 
 pub fn info(p: &Paths, hostname: &str) -> Value {

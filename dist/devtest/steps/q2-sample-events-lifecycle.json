@@ -1,0 +1,179 @@
+{
+ "name": "q2: Open RADIO and leave it, then open SAMPLE, Events: the app.lifecycle events of the apps left while SAMPLE was closed are heard and marked late (app radio background), the lines for network, power, session, permission change and setting changed are there; the other SAMPLE panes (Terminal with its prompt, Files with its own folder, Cameras, Machines, Phone, Features) say what they have",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RADIO"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Nothing is playing"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "MEDIA"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Nothing is playing"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Events"
+  },
+  {
+   "tap": "Events"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Heard (newest last)"
+  },
+  {
+   "expect-text": "app radio background (late)"
+  },
+  {
+   "expect-text": "app media background (late)"
+  },
+  {
+   "expect-text": "app sample foreground"
+  },
+  {
+   "expect-text": "Network:"
+  },
+  {
+   "expect-text": "Power:"
+  },
+  {
+   "expect-text": "Session:"
+  },
+  {
+   "expect-text": "Last permission change:"
+  },
+  {
+   "expect-text": "Last setting changed:"
+  },
+  {
+   "tap": "Terminal"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "IYAKKI terminal."
+  },
+  {
+   "expect-text": "admin@iyakki:/home/admin$"
+  },
+  {
+   "expect-control": "Full"
+  },
+  {
+   "expect-control": "Run"
+  },
+  {
+   "tap": "Files"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Its own folder"
+  },
+  {
+   "expect-text": "download/"
+  },
+  {
+   "expect-text": "photo/"
+  },
+  {
+   "expect-control": "New folder"
+  },
+  {
+   "expect-control": "Rename"
+  },
+  {
+   "tap": "Cameras"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "No cameras that you may watch."
+  },
+  {
+   "tap": "Features"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "The ledger has nothing recorded yet."
+  },
+  {
+   "tap": "Phone"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "No phone is chosen"
+  },
+  {
+   "tap": "Events"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Heard (newest last)"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

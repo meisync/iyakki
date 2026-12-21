@@ -156,13 +156,22 @@ pub fn start(cx: &AppCx, board: Arc<Board>) -> Running {
 }
 
 /// Whether the key and the button are offered to this person: the assistant is switched on and they may use voice.
+/// Read from the settings file of the data folder, as the Settings page reads it: in the UI program the agent facade's Gemini facet is a quiet
+/// default (nothing serves it), which left the page saying "On" while the shell offered neither the key nor the button (KI-25400, KI-25401).
 pub fn offered(cx: &AppCx) -> bool {
-    (cx.session.policy.voice || cx.session.policy.manage_settings) && cx.agent.b0().gemini().voice_enabled(cx.data_dir())
+    (cx.session.policy.voice || cx.session.policy.manage_settings) && iyakki_shared::gemini::load(cx.data_dir()).voice.enabled
 }
 
-/// The start key's name from the settings (`Super+V`), for the key handler and the hints.
+/// The start key's name from the settings (`Super+V`), for the key handler and the hints (read from the data folder, see `offered`).
 pub fn key_name(cx: &AppCx) -> String {
-    cx.agent.b0().gemini().voice_key(cx.data_dir())
+    let stored = iyakki_shared::gemini::load(cx.data_dir()).voice.key;
+    // on a Mac keyboard the stored default Super+V is Ctrl+Alt+V (Command+V is paste there); a key the person picked always wins
+    iyakki_shared::geminilive::effective_key(&stored, crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac)
+}
+
+/// Whether the wake phrase hands over to the live assistant (read from the data folder, see `offered`).
+pub fn wake_handoff(cx: &AppCx) -> bool {
+    iyakki_shared::gemini::load(cx.data_dir()).voice.wake_handoff
 }
 
 pub use geminilive::EndReason;

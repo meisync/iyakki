@@ -36,29 +36,6 @@ mod u_iyakki_shared_voiceassist {
     use super::*;
     use iyakki_agent_api::*;
     use iyakki_shared::voiceassist::*;
-    impl Speaker for Unserved {
-        fn say(&mut self, text: &str) -> Result<(), String> {
-            <Result<(), String> as Lost>::lost(super::NOT_SERVED)
-        }
-        fn busy(&mut self) -> bool {
-            <bool as Lost>::lost(super::NOT_SERVED)
-        }
-        fn stop(&mut self) {
-            <() as Lost>::lost(super::NOT_SERVED)
-        }
-        fn level(&self) -> f32 {
-            <f32 as Lost>::lost(super::NOT_SERVED)
-        }
-        fn louder(&mut self) {
-            <() as Lost>::lost(super::NOT_SERVED)
-        }
-        fn quieter(&mut self) {
-            <() as Lost>::lost(super::NOT_SERVED)
-        }
-    }
-    impl Lost for Arc<dyn Speaker> { fn lost(_: &str) -> Self { Arc::new(Unserved) } }
-    impl Lost for Box<dyn Speaker> { fn lost(_: &str) -> Self { Box::new(Unserved) } }
-    impl Lost for Arc<dyn Speaker + Send + Sync> { fn lost(_: &str) -> Self { Arc::new(Unserved) } }
     impl TurnLog for Unserved {
         fn record(&mut self, who: Who, text: &str) {
             <() as Lost>::lost(super::NOT_SERVED)

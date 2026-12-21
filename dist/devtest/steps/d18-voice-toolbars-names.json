@@ -1,0 +1,149 @@
+{
+ "name": "d18: VOICE on the HP, the Read aloud, Dictate and Recorder toolbars: every button keeps its old name beside its icon, the two switches say their state (Keep listening: off, Correct my wording: off), no button of the older names is missing; Record, Play and Read are never pressed, nothing is recorded or read aloud (no screenshot step: the 4K screen answers a full picture too slowly; the pictures are taken by hand with --scale)",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "VOICE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Slower"
+  },
+  {
+   "expect-control": "Faster"
+  },
+  {
+   "expect-control": "Read selection"
+  },
+  {
+   "expect-control": "Stop"
+  },
+  {
+   "expect-control": "Previous sentence"
+  },
+  {
+   "expect-control": "Next sentence"
+  },
+  {
+   "expect-control": "Clear"
+  },
+  {
+   "expect-control": "Open file"
+  },
+  {
+   "expect-control": "Paste"
+  },
+  {
+   "expect-control": "Dictate"
+  },
+  {
+   "expect-control": "Recorder"
+  },
+  {
+   "tap": "Dictate"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Record"
+  },
+  {
+   "expect-control": "Cancel recording"
+  },
+  {
+   "expect-control": "Microphone"
+  },
+  {
+   "expect-control": "Keep listening: off"
+  },
+  {
+   "expect-control": "Correct my wording: off"
+  },
+  {
+   "expect-control": "Copy"
+  },
+  {
+   "expect-control": "Copy and clear"
+  },
+  {
+   "expect-control": "Shorter"
+  },
+  {
+   "expect-control": "Formal"
+  },
+  {
+   "expect-control": "Translate to English"
+  },
+  {
+   "expect-control": "Language"
+  },
+  {
+   "expect-control": "Apply"
+  },
+  {
+   "expect-control": "Discard"
+  },
+  {
+   "expect-control": "Undo"
+  },
+  {
+   "expect-control": "Show original"
+  },
+  {
+   "expect-control": "Read back"
+  },
+  {
+   "expect-control": "Say an instruction"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "VOICE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Recorder"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Record"
+  },
+  {
+   "expect-control": "Play"
+  },
+  {
+   "expect-control": "Rename"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

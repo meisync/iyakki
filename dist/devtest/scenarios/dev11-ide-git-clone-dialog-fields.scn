@@ -1,0 +1,30 @@
+# lane dev11 (2026-12-16, Mac mini 2018 macmini-disk): AI IDE, Git tab, Clone... opens the clone dialog with an address box, the Into choice (this workspace or a new one), the table columns and Clone and Cancel (F-SDK-7402); Cancel closes it, nothing is cloned and nothing is typed
+name: dev11-ide-git-clone-dialog-fields
+devices: real
+restore: none (the dialog is cancelled; nothing is cloned)
+doc: Build group, AI IDE, Git tab (sub-view This project), the Clone... button is on the tab; pressing it opens the dialog `Clone repositories` with the address box, `this workspace` and `a new workspace`, Clone and Cancel buttons (the column words are read by eye from the screenshot, OCR cannot read them at 3840x2160); Cancel closes it
+row: F-SDK-7402
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button AI IDE
+click AI IDE
+wait app="AI IDE"
+pause 4
+click Git
+pause 2
+skip-unless-button Clone…
+shot git-tab
+expect-button Refresh
+click Clone…
+pause 2
+shot clone-dialog
+expect-button repositories
+expect-button Clone
+expect-button a new workspace
+expect-button this workspace
+expect-button Cancel
+click Cancel
+pause 1
+shot after-cancel
+expect-button Clone…

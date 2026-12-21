@@ -1,0 +1,89 @@
+{
+ "name": "d16: INBOX on a real device (tolerant variant of q2-inbox-tabs: the buttons are named Add to calendar, Snooze, Mute source, All read without the key letters; the notes of this machine are not named): the three tabs open and come back, nothing is deleted, flagged, snoozed or trusted",
+ "steps": [
+  {
+   "tap": "inbox"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Notifications"
+  },
+  {
+   "expect-control": "Tasks"
+  },
+  {
+   "expect-control": "Approvals"
+  },
+  {
+   "expect-control": "Open"
+  },
+  {
+   "expect-control": "Read or unread"
+  },
+  {
+   "expect-control": "Flag"
+  },
+  {
+   "expect-control": "Snooze"
+  },
+  {
+   "expect-control": "Mute source"
+  },
+  {
+   "expect-control": "Add to calendar"
+  },
+  {
+   "expect-control": "All read"
+  },
+  {
+   "expect-control": "Clear read"
+  },
+  {
+   "tap": "Tasks"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Tasks"
+  },
+  {
+   "screenshot": "d16-inbox-tasks.png"
+  },
+  {
+   "tap": "Approvals"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Approvals"
+  },
+  {
+   "screenshot": "d16-inbox-approvals.png"
+  },
+  {
+   "tap": "Notifications"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Notifications"
+  },
+  {
+   "expect-control": "Delete"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

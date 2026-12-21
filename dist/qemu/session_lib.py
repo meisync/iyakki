@@ -13,6 +13,14 @@ sys.path.insert(0, os.path.join(HERE, "..", "devtest"))
 import devui, qemu_guest  # noqa: E402
 
 
+def pointer_args(extra):
+    """The guest's mouse. The shell does not read the PS/2 mouse of the QEMU default machine, only USB and virtio pointers, so the monitor's `mouse_move`/`mouse_button` reach it
+    through a USB mouse on an xHCI controller of its own. A run that brings its own xHCI controller (the `usb` profile hot-plugs a mouse on it) is left as it is."""
+    if any("qemu-xhci" in a for a in extra):
+        return []
+    return ["-device", "qemu-xhci,id=ptrxhci", "-device", "usb-mouse,bus=ptrxhci.0"]
+
+
 class SessionGuest(qemu_guest.Guest):
     """The devtest guest, with an optional extra QEMU argument list and no data disk when iyakki-usb is not at hand."""
 
@@ -60,7 +68,7 @@ class SessionGuest(qemu_guest.Guest):
                "-kernel", os.path.join(out, "images", "bzImage"), "-initrd", os.path.join(out, "images", "rootfs.cpio.zst"),
                "-append", ("console=ttyS0 panic=-1 " + ("iyakki.disk=vda " if self.disk and not self.data_disk else "") + self.append).strip()] + drive + [
                "-netdev", "user,id=n0,hostfwd=tcp:127.0.0.1:%d-:7979,hostfwd=tcp:127.0.0.1:%d-:8443" % (self.port, self.web_port), "-device", "e1000e,netdev=n0",
-               "-serial", "file:" + os.path.join(self.work, "ser.log"), "-monitor", "unix:%s,server,nowait" % mon] + self.extra
+               "-serial", "file:" + os.path.join(self.work, "ser.log"), "-monitor", "unix:%s,server,nowait" % mon] + pointer_args(self.extra) + self.extra
         # the shared Vm (dist/qemu/dev-pair-test.py) runs this command line, so the keys, screenshots and pairing steps of qemu_guest.Guest work on it
         if self.vm is None:
             self.pair_script = qemu_guest.load_pair_script()
@@ -209,6 +217,43 @@ def _pair_by_screen_retrying(self):
 SessionGuest._pair_by_screen = _pair_by_screen_retrying
 
 
+_REGION = re.compile(r"^\s*(\d+),(\d+)\s+(\d+)x(\d+)\s+(\S.*?)\s*$")
+CARD_BANNER = "developer mode approval: answer"
+CARD_AUTO = "Approve 10 min + auto 4 h"     # crates/iyakki-shell/src/devask.rs: the shell card's button that also lets the next requests through for 4 hours
+CARD_ONCE = "Approve"
+
+
+def state_regions(state):
+    """The clickable regions `dev state` lists, as (x, y, width, height, label)."""
+    out = []
+    for line in state.splitlines():
+        m = _REGION.match(line)
+        if m:
+            out.append((int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), m.group(5)))
+    return out
+
+
+def card_click_point(state, label):
+    """Where a person's pointer goes to answer the approval card: the middle of the button `label` when the card is open, else the middle of its banner (a click on it
+    opens the card); None when neither is on the screen. The card's buttons are click-only (no key answers them) and `dev input` never reaches a card, by design."""
+    regions = state_regions(state)
+    for want in (label, CARD_BANNER):
+        for x, y, w, h, text in regions:
+            if text == want:
+                return x + w // 2, y + h // 2
+    return None
+
+
+def whoami_computer(out):
+    m = re.search(u"this computer is \u201c([^\u201d]+)\u201d", out)
+    return m.group(1) if m else None
+
+
+def shell_scope_held(out):
+    m = re.search(r"Scopes this computer holds: ([^\n]*)", out)
+    return bool(m) and "shell" in [x.strip() for x in m.group(1).split(",")]
+
+
 class Session:
     """What a check gets: serial log, dev API, shell commands in the guest."""
 
@@ -253,12 +298,24 @@ class Session:
         if not g.paired:
             raise devui.DevError("the guest booted but could not be paired (tesseract missing or the pairing code was not read)")
         self.approve_shell()
+        self.stay_signed_in()
         if self.ui_default:
             self.thread_boot = None
             self.open_root_door()
         elif self.ui_process:
             self.switch_to_ui_process()
         return self
+
+    def stay_signed_in(self):
+        """The clean-up keys of approve_shell end with Esc; when Settings is already gone that Esc lands on Home, which opens the 'Sign out?' card (2026-12-19, found on the
+        integration/dec20 image: every screen check after pairing then failed with 'No text field has the focus'). Press Stay when the card is up; nothing else is touched."""
+        for _ in range(3):
+            rc, st = self.dev("state")
+            if rc == 0 and "Sign out?" in st and "Stay" in st:
+                self.dev("input", "click", "Stay")
+                time.sleep(1.0)
+            else:
+                break
 
     def open_root_door(self):
         g = self.guest
@@ -333,10 +390,46 @@ class Session:
             return 124, "timed out after %ss" % timeout
         return r.returncode, (r.stdout + r.stderr)
 
-    def approve_shell(self):
-        """The shell scope asks on the guest's own screen. A request is sent from the host while the guest shows Home (the banner is read with
-        `dev state`), then Settings, Developer mode is opened and the request is answered with the 8 hour key."""
+    def click_xy(self, x, y):
+        """A press with the guest's own mouse (QEMU monitor, relative device): the pointer goes to the corner first, so the place is exact."""
         g = self.guest
+        g._cmd("mouse_move -3000 -3000", 0.3)
+        g._cmd("mouse_move %d %d" % (x, y), 0.3)
+        g._cmd("mouse_button 1", 0.15)
+        g._cmd("mouse_button 0", 0.4)
+
+    def answer_card(self, p, label, timeout=90):
+        """Answer the approval card of the request that process `p` waits on, the way a person at the device does: a click on the banner opens the card, a click on
+        its button `label` answers it (the card has buttons only; `dev input` refuses while it is open and the old 8 hour key of Settings is a text-field key now).
+        Returns when `p` ends or `timeout` seconds passed."""
+        deadline = time.time() + timeout
+        while time.time() < deadline and p.poll() is None:
+            rc, st = self.dev("state", timeout=30)
+            at = card_click_point(st, label) if rc == 0 else None
+            if at:
+                self.click_xy(*at)
+            time.sleep(2.0)
+
+    def ensure_shell_scope(self):
+        """The shell scope is the person's switch on the device (Settings, Developer mode, the paired computer). Where the pairing did not give it, set it the way the
+        person does, through `dev input` clicks (the `input` scope is held and no card is open yet)."""
+        rc, who = self.dev("whoami")
+        if rc != 0 or shell_scope_held(who):
+            return rc == 0
+        name = whoami_computer(who)
+        if not name:
+            return False
+        for step in (("click", "Not now"), ("key", "s"), ("text", "developer mode"), ("key", "Down"), ("key", "Return"), ("click", "Paired"), ("click", name), ("click", "Run any command")):
+            self.dev("input", *step)
+            time.sleep(1.2)
+        rc, who = self.dev("whoami")
+        return rc == 0 and shell_scope_held(who)
+
+    def approve_shell(self):
+        """The shell scope asks on the guest's own screen. The scope is granted first when the pairing left it out, then a request is sent from the host and the card is
+        answered with the mouse: "Approve 10 min + auto 4 h", so the requests that follow (`sh`) are approved by themselves for 4 hours (never as root)."""
+        g = self.guest
+        self.ensure_shell_scope()
         g._cmd("sendkey n", 0.6)
         mfd, sfd = pty.openpty()
         p = subprocess.Popen([self.client, "dev", "shell", "--tty", "--home", self.home, "--", "sh", "-c", "echo shell-approved"], stdin=sfd, stdout=sfd, stderr=sfd)
@@ -347,14 +440,8 @@ class Session:
             if "SHELL REQUEST" in st:
                 self.banner = st
                 break
-        g._cmd("sendkey s", 2.0)
-        g._cmd("sendkey slash", 0.5); g.clear_search(); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
-        deadline = time.time() + 90
-        while time.time() < deadline and p.poll() is None:
-            g._cmd("sendkey 8", 1.0)
-            time.sleep(3)
-        # Settings keeps its search text ("developer mode", typed above): empty the box and go Home, or every scenario that opens Settings afterwards sees only the
-        # Developer mode page ("no button X in this build", Q1 2026-11-21)
+        self.answer_card(p, CARD_AUTO, 90)
+        # Settings keeps its search text ("developer mode"): empty the box and go Home, or every scenario that opens Settings afterwards sees only the Developer mode page
         g._cmd("sendkey n", 1.0); g._cmd("sendkey slash", 1.0); g.clear_search(); g._cmd("sendkey delete", 1.0); g._cmd("sendkey esc", 0.5)
         for _ in range(3):
             g._cmd("sendkey f11", 1.0)

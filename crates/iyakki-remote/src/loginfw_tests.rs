@@ -38,7 +38,7 @@ fn rig() -> (Handle, Arc<AtomicI64>) {
 }
 
 fn allows(h: &Handle, port: u16) -> bool {
-    h.lock().would_allow_tcp("192.168.68.20".parse().unwrap(), port)
+    h.lock().would_allow_tcp("192.168.52.20".parse().unwrap(), port)
 }
 
 /// KI-4010 with the fake firewall: opens when the form wants the port, audits port only, closes when it stops wanting it (cancel, finish,

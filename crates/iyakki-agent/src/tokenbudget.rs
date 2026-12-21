@@ -102,7 +102,8 @@ mod tests {
         // the AI IDE's edit tool (`edit_file`, replace one exact piece of text; about 80 tokens with its schema) joined the file tools: measured 6727, budget 6800
         // plain: 2600 until the vault tokens (2026-12-14: `vault_request` gained its `host` field, about 50 tokens more in the always-offered list): measured 2653, budget 2700
         // flows: 6800 until the same (about 100 tokens more, in the 51 tools of the Flows list): measured 6895, budget 7000
-        for (label, (ask, ctx), budget) in [("plain", PLAIN, 2700u64), ("flows", FLOWS, 7000), ("browser", BROWSER, 7500)] {
+        // browser: 7500 until the camera and stereo tools (2026-12-20, about 30 tokens more in its list): measured 7526, budget 7600
+        for (label, (ask, ctx), budget) in [("plain", PLAIN, 2700u64), ("flows", FLOWS, 7000), ("browser", BROWSER, 7600)] {
             let o = offered(&defs, ask, ctx);
             let t = specs_tokens(&o);
             eprintln!("TOKENS {label}: {} tools offered of {}, {t} tokens ({}% of all)", o.len(), all.len(), t * 100 / all_t);
@@ -177,5 +178,44 @@ mod tests {
         assert_eq!((b.system, b.outputs, b.offered, b.total), (104, 204, 1, 9));
         assert!(b.history >= 30 && b.tools >= 25 && b.sum() == b.system + b.tools + b.history + b.outputs);
         assert!(b.line().starts_with("tokens system=104 tools=") && b.line().ends_with("tools_offered=1 of 9"));
+    }
+
+    // KI-48266: the voice request for a 16384-token window, with the real tool list
+    #[test]
+    fn a_voice_request_for_a_16k_window_fits_the_prompt_room_with_the_real_tools() {
+        use crate::contextfit::{prompt_room, request_tokens};
+        let defs = defs_of(Role::Admin, "voice16k");
+        let ask = "Hello, open the browser and play YouTube Tamil";
+        let sys = format!("You are IYAKKI's built-in assistant on this computer.{}{}", crate::voiceassisttools::PROMPT_RULE, crate::voiceassist::SESSION_PROMPT);
+        let hist = vec![Message::system(sys), Message::user(ask)];
+        let room = prompt_room(crate::voicefit::LEMONADE_WINDOW);
+        let offered = crate::voicefit::first_offer(&defs, &hist, crate::voicefit::LEMONADE_WINDOW);
+        let est = request_tokens(crate::agent::estimate_tokens(&hist), &offered);
+        eprintln!("VOICE all tools {} tokens, offered {} tools {est} tokens, room {room}", specs_tokens(&defs.iter().map(|d| d.spec.clone()).collect::<Vec<_>>()), offered.len());
+        assert!(est <= room, "voice request {est} tokens over the room {room} of a 16384 window");
+        // the same registry as the chat: the browser tool for the example sentence is still offered
+        let n = names(&offered);
+        assert!(n.contains("browser_open"), "{n:?}");
+    }
+
+    // KI-46402: the chat request for a 16384-token window (small profile), with the real tool list: far under the prompt room
+    #[test]
+    fn a_chat_request_for_a_16k_window_stays_small_with_the_real_tools() {
+        use crate::contextfit::{prompt_room, request_tokens, small_specs};
+        let defs = defs_of(Role::Admin, "chat16k");
+        let hist = vec![Message::system(crate::contextfit::SMALL_PROMPT), Message::user("Reply with the single word OK.")];
+        let loaded = initial_groups(&hist, &Default::default());
+        let mut offered = small_specs(&defs, &loaded, &Default::default());
+        offered.push(crate::toolblock::more_tools_spec_for(true));
+        let est = request_tokens(crate::agent::estimate_tokens(&hist), &offered);
+        let room = prompt_room(16384);
+        eprintln!("CHAT small: {} tools {est} tokens, room {room}", offered.len());
+        assert!(est <= 2500, "small chat request {est} tokens (room {room})");
+        let n = names(&offered);
+        for t in ["read_file", "list_dir", "run_command", "more_tools"] {
+            assert!(n.contains(t), "{t} in {n:?}");
+        }
+        // the same tools are all reachable: every group a full offer has is a group more_tools can name
+        assert!(crate::toolblock::more_tools_spec_for(true).schema.to_string().contains("\"web\""));
     }
 }

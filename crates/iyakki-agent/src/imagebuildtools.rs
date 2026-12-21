@@ -149,7 +149,7 @@ impl Tools for ImageBuildTools {
             return self.inner.preview(name, args);
         }
         let (spec, ctx, _, title, port, licence) = self.plan(args).ok()?;
-        let mut l = vec![format!("Build “{title}” in the dev cluster: {} file(s), {} KB, listens on port {port}, licence {licence}.", ctx.files, ctx.bytes.div_ceil(1024)), format!("Builder: {}", spec.builder_image), format!("Result: {}/{}:{} (pinned by the digest the build prints)", spec.registry, spec.repo, spec.tag), "The build downloads base images from the internet and runs the commands of your Containerfile; it stops after 15 minutes.".to_string()];
+        let mut l = vec![format!("Build “{title}” in the dev cluster: {} file(s), {} KB, listens on port {port}, licence {licence}.", ctx.files, ctx.bytes.div_ceil(1024)), format!("Builder: {}", spec.builder_image), format!("Result: {}/{}:{} (pinned by the digest the build prints)", spec.registry, spec.repo, spec.tag), "The build downloads base images from the internet and runs the commands of your Containerfile; it stops after 15 minutes. If the cluster has no registry yet, the local one (port 30500 on this computer only) is set up first.".to_string()];
         if !ctx.skipped.is_empty() {
             l.push(format!("Left out: {}", ctx.skipped.iter().take(8).cloned().collect::<Vec<_>>().join(", ")));
         }
@@ -259,13 +259,37 @@ impl Backend for RealBackend {
         (self.audit)("image.build", &format!("{app_id} {} file(s)", ctx.files));
         let id: String = format!("b{}", crate::clock::now_unix() % 1_000_000_000).chars().filter(char::is_ascii_alphanumeric).collect();
         let apply = self.svc.dir().join(format!("image-build-{id}.json"));
+        // the build pushes to the dev cluster's own registry: set it up when it is missing (the same one-click registry of the Store's
+        // Setup; idempotent, a loopback port only), so a first build on a new computer does not stop at "connection refused"
+        let reg = self.ensure_registry()?;
+        let mut spec = spec.clone();
+        spec.registry = reg;
+        let spec = &spec;
         let built = ib::build(&DevKube(self.svc.clone()), spec, ctx, &id, &apply, 90, &|| std::thread::sleep(std::time::Duration::from_secs(10)))?;
         let dir = self.svc.dir().join("image-apps");
         let text = ib::image_app_json(app_id, title, &built, port, licence)?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         iyakki_schema::write_atomic(&dir.join(format!("{app_id}.json")), text.as_bytes(), 0o600)?;
         (self.audit)("image.build.done", &format!("{app_id} {}", built.digest));
-        Ok(format!("Built {title}: {} It is now in Linux apps -> Image apps; Run starts it.", built.image))
+        Ok(ib::built_sentence(title, &built))
+    }
+}
+
+impl RealBackend {
+    /// The pull address (`localhost:<port>`) of the dev cluster's registry, created first when there is none.
+    fn ensure_registry(&self) -> Result<String, String> {
+        let system: Arc<dyn crate::wsexec::Runner> = Arc::new(crate::wsexec::System);
+        let layout = self.svc.k3sdev.layout();
+        let run: Arc<dyn crate::wsexec::Runner> = Arc::new(crate::localreg::K3sKubectl { inner: system, k3s: layout.bin() });
+        let target = crate::localreg::Target { name: "iyakki-dev".into(), kubeconfig: layout.kubeconfig().display().to_string(), context: String::new(), node_host: "localhost".into() };
+        let http = crate::ocipush::TcpHttp::default();
+        if let crate::localreg::State::Ready(i) = crate::localreg::inspect(&run, &http, &target) {
+            return Ok(i.pull);
+        }
+        (self.audit)("image.build.registry", "created the dev cluster's registry");
+        let o = crate::localreg::Opts::new(self.svc.dir().join("registry"));
+        let info = crate::localreg::create(&run, &http, &target, &o, &mut |_| {}).map_err(|e| format!("the cluster's registry could not be set up: {e}"))?;
+        Ok(info.pull)
     }
 }
 

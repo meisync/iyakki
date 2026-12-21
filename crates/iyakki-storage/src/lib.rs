@@ -15,6 +15,7 @@ pub const LABEL: &str = "IYAKKI-DATA";
 pub mod bootcfg;
 pub mod bootmedia;
 pub mod crashlog;
+pub mod daylog;
 pub mod dm;
 pub mod gpt;
 pub mod loss;

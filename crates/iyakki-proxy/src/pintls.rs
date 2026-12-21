@@ -309,7 +309,13 @@ fn open_method(method: &str, url: &str, headers: &[(String, String)], body: &[u8
     let status: u16 = lines.next().unwrap_or("").split_whitespace().nth(1).and_then(|s| s.parse().ok()).ok_or("the server did not answer with HTTP")?;
     let hs: Vec<(String, String)> = lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect();
     let chunked = hs.iter().any(|(k, v)| k == "transfer-encoding" && v.to_ascii_lowercase().contains("chunked"));
-    let body: Box<dyn Read + Send> = if chunked { Box::new(Chunked { inner: tls, left: 0, done: false }) } else { Box::new(tls) };
+    let length: Option<u64> = hs.iter().find(|(k, _)| k == "content-length").and_then(|(_, v)| v.parse().ok());
+    let body: Box<dyn Read + Send> = match (chunked, length) {
+        (true, _) => Box::new(Chunked { inner: tls, left: 0, done: false }),
+        // a head that says how long the answer is: the bytes are read and the end is known, whether or not the server then sends a TLS close_notify
+        (false, Some(n)) => Box::new(tls.take(n)),
+        (false, None) => Box::new(tls),
+    };
     Ok(StreamHead { status, headers: hs, body })
 }
 
@@ -482,6 +488,11 @@ mod tests {
 
     /// A TLS server on localhost that keeps what each request sent and answers with the given status and body.
     fn serve_echo(l: &Made, status: &'static str, answer: &'static str) -> (u16, std::sync::mpsc::Receiver<Vec<u8>>) {
+        serve_echo_with(l, status, answer, true, 0)
+    }
+
+    /// `notify`: the server ends the TLS session with a close_notify (Python's `http.server` does not); `claim_more`: bytes the head promises beyond the answer.
+    fn serve_echo_with(l: &Made, status: &'static str, answer: &'static str, notify: bool, claim_more: usize) -> (u16, std::sync::mpsc::Receiver<Vec<u8>>) {
         let cfg = Arc::new(
             rustls::ServerConfig::builder_with_provider(provider())
                 .with_safe_default_protocol_versions()
@@ -516,13 +527,32 @@ mod tests {
                     }
                 }
                 let _ = tx.send(seen);
-                let _ = t.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len()).as_bytes());
+                let _ = t.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len() + claim_more).as_bytes());
                 let _ = t.flush();
-                c.send_close_notify();
-                let _ = c.complete_io(&mut s);
+                if notify {
+                    c.send_close_notify();
+                    let _ = c.complete_io(&mut s);
+                }
             }
         });
         (port, rx)
+    }
+
+    /// KI-16421: Python's `http.server` (and others) close the connection after a complete answer without a TLS close_notify; the pinned read took
+    /// that for an error and the Store card said the store could not be read. A complete answer (the length the head promised) is read; an answer
+    /// that is cut short stays an error.
+    #[test]
+    fn a_complete_answer_is_read_when_the_server_closes_without_close_notify_and_a_cut_answer_is_still_refused() {
+        use crate::Upstream;
+        let root = ca("Test Root");
+        let l = leaf(&["localhost"], &root, None, None);
+        let up = PinnedUpstream::new(&fp(&l)).unwrap();
+        let (port, _) = serve_echo_with(&l, "200 OK", "[\"ab\"]", false, 0);
+        let r = up.request("GET", &format!("https://localhost:{port}/catalog.json"), &[], b"").unwrap();
+        assert_eq!((r.status, r.body.as_slice()), (200, &b"[\"ab\"]"[..]));
+        let (port2, _) = serve_echo_with(&l, "200 OK", "[\"ab\"]", false, 10);
+        let e = up.request("GET", &format!("https://localhost:{port2}/catalog.json"), &[], b"").err().expect("an answer cut short is an error");
+        assert!(e.to_ascii_lowercase().contains("close_notify") || e.to_ascii_lowercase().contains("eof") || e.contains("cut"), "{e}");
     }
 
     #[test]

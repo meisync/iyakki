@@ -1,0 +1,56 @@
+{
+ "name": "d16: CHAT, the Filter chats field takes typed text, the list answers (the one new chat stays or goes), clear brings it back; nothing is sent or deleted",
+ "steps": [
+  {
+   "tap": "dock CHAT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Filter chats"
+  },
+  {
+   "tap": "Filter chats"
+  },
+  {
+   "expect-focus": "Filter chats"
+  },
+  {
+   "type": "zzqq no such chat"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "expect-control": "Clear"
+  },
+  {
+   "screenshot": "d16-chat-filter-typed.png"
+  },
+  {
+   "expect-focus": "Filter chats"
+  },
+  {
+   "clear": "field"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "screenshot": "d16-chat-filter-cleared.png"
+  },
+  {
+   "expect-control": "New chat"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -675,7 +675,7 @@ fn every_group_shows_at_most_seven_pages_and_the_rest_sit_behind_one_more_row_wi
         ("Sound and devices", 4, None),
         ("Network and sharing", 7, Some("More (6)")),
         ("Models and agents", 7, Some("More (3)")),
-        ("Apps and voice", 7, Some("More (3)")),
+        ("Apps and voice", 7, Some("More (4)")),
         ("Developer", 7, Some("More (1)")),
     ];
     assert_eq!(got.len(), 9, "{got:?}");
@@ -705,7 +705,7 @@ fn a_page_behind_more_is_found_by_its_group_name_and_the_page_in_use_is_shown_ev
 fn the_footer_counts_the_real_number_of_pages() {
     let mut host = host_of(SettingsHostApp::new(), 1280, 720);
     let text = host.record().to_text().replace("%20", " ");
-    assert!(text.contains("83 pages"), "the footer says the real count: {text}");
+    assert!(text.contains("84 pages"), "the footer says the real count: {text}");
     assert!(!text.contains("92 of 92"), "not the classic list's count");
 }
 
@@ -734,8 +734,8 @@ fn the_group_names_are_fixed_text_and_every_declared_page_is_in_exactly_one_grou
     assert_eq!(groups.iter().map(|(g, _)| *g).collect::<Vec<_>>(), NINE);
     let placed: Vec<&str> = groups.iter().flat_map(|(_, pages)| pages.iter().copied()).collect();
     let declared = r.declared_pages();
-    assert_eq!(declared.len(), 83);
-    assert_eq!(placed.len(), 83, "all 83 declared pages are placed");
+    assert_eq!(declared.len(), 84);
+    assert_eq!(placed.len(), 84, "all 84 declared pages are placed");
     for p in &declared {
         assert_eq!(placed.iter().filter(|x| *x == p).count(), 1, "{p} is in exactly one group");
     }

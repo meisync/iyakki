@@ -266,6 +266,49 @@ fn new_files_the_program_made_in_the_run_folder_are_kept_in_the_real_folder() {
     assert!(!real.join(CRED_FILE).exists());
 }
 
+// KI-32300: the conversations of Claude Code (`projects/`) must not depend on the copy-back at the end of a run.
+#[test]
+fn the_sessions_folder_is_made_in_the_real_folder_and_linked_so_a_session_is_kept_even_if_the_run_folder_is_lost() {
+    // a first run: the person's folder has no projects folder yet
+    let home = tmp();
+    let real = home.join(".claude");
+    std::fs::create_dir_all(&real).unwrap();
+    let v = Fake::new();
+    v.set(CLAUDE_VAULT, &cred(FAKE_ACCESS)).unwrap();
+    let f = RunFolder::prepare(v.clone(), &real, &tmp().join("run")).unwrap();
+    let dir = f.config_dir().to_path_buf();
+    assert!(std::fs::symlink_metadata(dir.join("projects")).unwrap().file_type().is_symlink(), "projects is a link into the real folder from the first run on");
+    std::fs::create_dir_all(dir.join("projects/-ws")).unwrap();
+    std::fs::write(dir.join("projects/-ws/d8545a72.jsonl"), "the conversation").unwrap();
+    // the run folder is lost without the copy-back (memory-backed folder emptied, a kill, a failed copy)
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(std::fs::read_to_string(real.join("projects/-ws/d8545a72.jsonl")).unwrap(), "the conversation");
+    drop(f);
+    assert_eq!(std::fs::read_to_string(real.join("projects/-ws/d8545a72.jsonl")).unwrap(), "the conversation");
+}
+
+#[test]
+fn one_file_that_cannot_be_copied_back_does_not_lose_the_others() {
+    let home = claude_home(FAKE_ACCESS);
+    let v = Fake::new();
+    move_to_vault("claude-code", &*v, &home);
+    let real = home.join(".claude");
+    let mut f = RunFolder::prepare(v.clone(), &real, &tmp().join("run")).unwrap();
+    let nd = f.config_dir().join("newdir");
+    std::fs::create_dir_all(nd.join("locked")).unwrap();
+    std::fs::write(nd.join("locked/x"), "x").unwrap();
+    for i in 0..30 {
+        std::fs::write(nd.join(format!("f{i:02}.txt")), format!("n{i}")).unwrap();
+    }
+    std::fs::set_permissions(nd.join("locked"), std::fs::Permissions::from_mode(0o000)).unwrap();
+    let r = f.finish();
+    std::fs::set_permissions(real.join("newdir/locked"), std::fs::Permissions::from_mode(0o700)).ok();
+    for i in 0..30 {
+        assert_eq!(std::fs::read_to_string(real.join(format!("newdir/f{i:02}.txt"))).unwrap(), format!("n{i}"), "file {i} was lost");
+    }
+    assert!(r.is_err(), "the failure is still reported in words");
+}
+
 #[test]
 fn a_locked_vault_refuses_the_run_in_words_and_makes_no_folder() {
     let home = claude_home(FAKE_ACCESS);

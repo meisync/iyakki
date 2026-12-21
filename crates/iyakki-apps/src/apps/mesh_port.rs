@@ -40,6 +40,15 @@ pub fn save_address(cx: &AppCx, address: &str) -> Result<(), String> {
     cx.core.port_files().config_set(&cx.session.user, "mesh", &serde_json::json!({ "address": address }).to_string())
 }
 
+/// The transport of the Consul client: every request goes to the core, which adds the token it reads from its vault.
+struct CoreConsul(Arc<dyn iyakki_agent_api::ServicesHandle>);
+
+impl iyakki_proxy::Upstream for CoreConsul {
+    fn request(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
+        self.0.consul_request(method, url, headers, body).map(|(status, body)| iyakki_proxy::UpstreamResponse { status, body })
+    }
+}
+
 /// The real port, over the shell's context.
 pub struct CxPort<'a>(pub &'a AppCx);
 
@@ -56,9 +65,9 @@ impl MeshPort for CxPort<'_> {
     fn allows_host(&self, host: &str) -> bool {
         self.0.session.policy.allows_host(host)
     }
-    fn consul(&self, address: &str, token_name: &str) -> Result<Consul, String> {
-        let token = self.0.secrets().resolve(&format!("vault:{token_name}"), None).ok().map(|t| t.to_string());
-        Consul::new(address, token, self.0.quick_upstream())
+    fn consul(&self, address: &str, _token_name: &str) -> Result<Consul, String> {
+        // the core adds the ACL token from its unlocked vault (this program has none, D-SPLIT-03-SECRETS; KI-25200)
+        Consul::new(address, None, Arc::new(CoreConsul(self.0.services.clone())))
     }
     fn store_token(&self, token_name: &str, token: &str) -> Result<(), String> {
         self.0.vault().system_set(token_name, token).map_err(|e| e.to_string())

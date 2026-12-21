@@ -33,6 +33,9 @@ hit 633.1 40 72.5 24 407 button Tests
 rrect 709.6 40 89.899994 24 8 1c1f28ff
 text 724.1 44.5 15 eaedf4ff bold Add%20row
 hit 709.6 40 89.899994 24 610 button Add%20row
+rrect 803.5 40 150.79999 24 8 1c1f28ff
+text 818 44.5 15 eaedf4ff bold Opens%20on%3A%20List
+hit 803.5 40 150.79999 24 614 button Opens%20on%3A%20List
 text 28 72 12 acb2c2ff regular FEATURES.md%20%C2%B7%209%20rows%20%C2%B7%2025%25%20done
 rrect 28 92.8 476 27 8 1f222bff
 rrect 28 121.8 476 27 8 1f222bff

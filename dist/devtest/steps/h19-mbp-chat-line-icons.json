@@ -1,0 +1,62 @@
+{
+ "name": "h19: MacBook Pro 14,1 (2560x1600): CHAT shows its buttons as line icons and every button keeps its old name; nothing is sent, no chat is opened or deleted",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "expect-control": "+ New chat"
+  },
+  {
+   "expect-control": "Hide"
+  },
+  {
+   "expect-control": "File"
+  },
+  {
+   "expect-control": "Tools: all"
+  },
+  {
+   "expect-control": "Edit"
+  },
+  {
+   "expect-control": "Earlier"
+  },
+  {
+   "expect-control": "New chat"
+  },
+  {
+   "expect-control": "Delete chat"
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "expect-control": "Role: default"
+  },
+  {
+   "expect-control": "Paste"
+  },
+  {
+   "screenshot": "chat-line-icons.png"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

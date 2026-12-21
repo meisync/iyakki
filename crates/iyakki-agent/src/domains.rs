@@ -236,7 +236,28 @@ impl SecretReader for Reader {
 // ------------------------------------------------------------------------------------------------------------ certificates
 
 
-fn cert_name_ok(n: &str) -> bool {
+/// Most names or addresses in one generated certificate.
+const MAX_CERT_NAMES: usize = 8;
+
+/// What a generated certificate is, as shown (never the key).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CertMade {
+    pub name: String,
+    pub names: Vec<String>,
+    pub days: u32,
+    /// SHA-256 of the certificate, `AB:CD:...`.
+    pub fingerprint: String,
+}
+
+/// SHA-256 of the first certificate of a PEM chain, `AB:CD:...`.
+pub fn fingerprint_of(chain_pem: &str) -> Result<String, String> {
+    use rustls::pki_types::{pem::PemObject, CertificateDer};
+    use sha2::{Digest, Sha256};
+    let first = CertificateDer::pem_slice_iter(chain_pem.as_bytes()).next().ok_or("no certificate in the vault entry")?.map_err(|e| format!("not PEM: {e}"))?;
+    Ok(Sha256::digest(first.as_ref()).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":"))
+}
+
+pub(crate) fn cert_name_ok(n: &str) -> bool {
     !n.is_empty() && n.len() <= 40 && n.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-') && !n.starts_with('-')
 }
 
@@ -730,6 +751,73 @@ impl Manager {
         self.say("cert.trial", &format!("{name} for {host}"));
         self.reload_certs();
         Ok(name)
+    }
+
+    /// The checks of a generated certificate, before anything is made: the name, the list of names or addresses, the validity. Returns the
+    /// names in the form they are used (trimmed, lower case). Also used by the assistant's card, so a refusal comes before the question.
+    pub fn check_generate(name: &str, hosts: &[String], days: u32) -> Result<Vec<String>, String> {
+        if !cert_name_ok(name) {
+            return Err(format!("\"{name}\" is not a certificate name (lower-case letters, digits and -, at most 40)"));
+        }
+        if hosts.is_empty() {
+            return Err("give at least one name or address the certificate covers (for example the device's name and its address)".into());
+        }
+        if hosts.len() > MAX_CERT_NAMES {
+            return Err(format!("at most {MAX_CERT_NAMES} names or addresses per certificate"));
+        }
+        let hosts: Vec<String> = hosts.iter().map(|h| h.trim().to_ascii_lowercase()).collect();
+        for h in &hosts {
+            if h.parse::<IpAddr>().is_err() && !iyakki_shared::cloudroute::wildcard_or_host(h) && h != "localhost" {
+                return Err(format!("\"{h}\" is not a host name or an address"));
+            }
+        }
+        if !(1..=825).contains(&days) {
+            return Err("the validity is 1 to 825 days".into());
+        }
+        Ok(hosts)
+    }
+
+    /// A self-signed certificate for a LIST of names and addresses, valid `days`, kept in the vault under `name` (F-K8S-40: the choice beside
+    /// importing one's own). Browsers do not trust it. The key stays in the vault; what comes back has the fingerprint to compare on another computer.
+    pub fn generate_cert(&self, name: &str, hosts: &[String], days: u32) -> Result<CertMade, String> {
+        let hosts = Manager::check_generate(name, hosts, days)?;
+        let now = self.now();
+        let date = |secs: i64| {
+            let (y, m, d) = crate::cloudroute_cert::civil_from_unix(secs);
+            rcgen::date_time_ymd(y, m, d)
+        };
+        let mut params = rcgen::CertificateParams::new(hosts.clone()).map_err(|e| e.to_string())?;
+        params.not_before = date(now - 86_400);
+        params.not_after = date(now + i64::from(days) * 86_400);
+        let key = rcgen::KeyPair::generate().map_err(|e| e.to_string())?;
+        let cert = params.self_signed(&key).map_err(|e| e.to_string())?;
+        let chain = cert.pem();
+        self.put_cert(name, &chain, &key.serialize_pem())?;
+        let fingerprint = fingerprint_of(&chain)?;
+        self.say("cert.generate", &format!("{name} SHA-256 {fingerprint} for {} ({days} days)", hosts.join(", ")));
+        self.reload_certs();
+        Ok(CertMade { name: name.into(), names: hosts, days, fingerprint })
+    }
+
+    /// The SHA-256 fingerprint of a certificate in the vault (`AB:CD:...`).
+    pub fn cert_fingerprint(&self, name: &str) -> Result<String, String> {
+        self.cert_pem(name).and_then(|(c, _)| fingerprint_of(&c))
+    }
+
+    /// [`Manager::import_cert`] from two files of the person (full paths, read here; the key text never leaves this call).
+    pub fn import_cert_files(&self, name: &str, host: &str, chain_path: &str, key_path: &str) -> Result<String, String> {
+        let read = |p: &str| -> Result<String, String> {
+            if !Path::new(p).is_absolute() {
+                return Err(format!("\"{p}\" is not a full path (start it with /)"));
+            }
+            let b = std::fs::read(p).map_err(|e| format!("could not read {p}: {e}"))?;
+            if b.len() > 64 * 1024 {
+                return Err(format!("{p} is larger than 64 KiB: it is not a certificate or key file"));
+            }
+            String::from_utf8(b).map_err(|_| format!("{p} is not a PEM text file"))
+        };
+        let (chain, key) = (read(chain_path)?, read(key_path)?);
+        self.import_cert(name, host, &chain, &key)
     }
 
     /// Keep a certificate the person has (PEM chain and key) in the vault, after the engine's own check against `host`.

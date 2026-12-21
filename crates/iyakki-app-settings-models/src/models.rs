@@ -40,6 +40,8 @@ pub enum Act {
     Price,
     RouteMachine,
     RouteMine,
+    /// Pictures in LEARN lessons (the picture model is asked only when this is on).
+    LessonPics,
     /// F-SDK-560: Check my models (NVIDIA NIM).
     Check,
     Open(&'static str),
@@ -160,15 +162,17 @@ impl Models {
             ModelRole::Chat | ModelRole::Embedding => self.current().map(|p| p.id).unwrap_or_default(),
             _ => String::new(),
         };
-        if provider.is_empty() && matches!(role, ModelRole::Chat | ModelRole::Embedding) {
+        // 2026-12-16: the agents the person has (the rows the chat chip lists) are models of the role too, offered the same way in every chooser
+        let agents = self.port.agent_candidates(role);
+        if provider.is_empty() && matches!(role, ModelRole::Chat | ModelRole::Embedding) && agents.is_empty() {
             return self.say(false, "Choose a provider first.");
         }
-        let c = self.port.candidates(role, &provider);
-        if c.iter().all(|c| c.id == AUTO) {
+        let c = if provider.is_empty() && matches!(role, ModelRole::Chat | ModelRole::Embedding) { Vec::new() } else { self.port.candidates(role, &provider) };
+        if agents.is_empty() && c.iter().all(|c| c.id == AUTO) {
             return self.say(false, "No model list yet: Test the provider to fetch it.");
         }
         self.target = provider.clone();
-        let rows: Vec<(String, String, String)> = c.into_iter().map(|c| (c.id, c.label, String::new())).collect();
+        let rows: Vec<(String, String, String)> = c.into_iter().chain(agents).map(|c| (c.id, c.label, String::new())).collect();
         m.pick(Kind::Role(role), &format!("{}{}", role.word(), if provider.is_empty() { String::new() } else { format!(" on {provider}") }), &rows);
     }
 }
@@ -201,13 +205,14 @@ impl Body for Models {
                     })
                     .collect();
                 out.push(format!(
-                    "Chat model: {}. Embedding model: {}. Tidy model: {}. Vision model: {}. Token price: {} cents. Tool routing: {}. {}",
+                    "Chat model: {}. Embedding model: {}. Tidy model: {}. Vision model: {}. Token price: {} cents. Tool routing: {}. Pictures in LEARN lessons: {}. {}",
                     o.chat.as_deref().unwrap_or("automatic"),
                     o.embedding.as_deref().unwrap_or("built-in"),
                     o.tidy.as_deref().unwrap_or("none"),
                     o.vision,
                     o.price_cents,
                     o.routing,
+                    if self.port.lesson_pictures_on() { "on" } else { "off" },
                     o.this_machine
                 ));
                 Ok(out.join("\n"))
@@ -346,6 +351,13 @@ impl Body for Models {
                 let r = self.port.toggle_routing_mine();
                 if r.is_ok() {
                     self.port.audit("settings.tool_routing_own", "toggled");
+                }
+                self.result(r);
+            }
+            Act::LessonPics if self.admin() => {
+                let r = self.port.toggle_lesson_pictures();
+                if r.is_ok() {
+                    self.port.audit("settings.learn.lesson_pictures", "toggled");
                 }
                 self.result(r);
             }
@@ -549,6 +561,9 @@ impl Body for Models {
         rs.push(pick(admin, "Agent token price", "Used for agent cost budgets.", if o.price_cents == 0 { "not set".to_string() } else { format!("{} cents per million", o.price_cents) }, Act::Price, acts));
         if admin {
             rs.push(Row::new("Tool routing for everyone", "Offer only the tools the chat needs.", Control::Switch(machine_on), acts.reg(Act::RouteMachine)));
+        }
+        if admin {
+            rs.push(Row::new("Pictures in LEARN lessons", "Let lessons ask the picture model for pictures. Off: none are asked for.", Control::Switch(self.port.lesson_pictures_on()), acts.reg(Act::LessonPics)));
         }
         rs.push(Row::new("Tool routing for me", "Offer only the tools the chat needs.", Control::Switch(mine_on), acts.reg(Act::RouteMine)));
         rs.push(Row::new("This machine", "Local models that fit.", Control::Value(o.this_machine.clone()), 0));

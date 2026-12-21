@@ -33,6 +33,12 @@ pub const IMAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const BUNDLED_MAP: &str = include_str!("../../../dist/addons/ffmpeg-libs/bridge/versions.map");
 /// The namespace of the build (removed with everything in it when the build ends).
 pub const NAMESPACE: &str = "iyakki-avbuild";
+/// The lines the Job's log carries around the package: `IYAKKI-PKG-BEGIN <file name> <sha256>`, base64 lines, `IYAKKI-PKG-END`.
+pub const PKG_BEGIN: &str = "IYAKKI-PKG-BEGIN";
+pub const PKG_END: &str = "IYAKKI-PKG-END";
+/// A package larger than this is refused (the real one is about 2 MB).
+pub const MAX_PACKAGE_BYTES: usize = 64 * 1024 * 1024;
+
 pub const JOB_NAME: &str = "av-addon-build";
 /// The Job's time limit.
 pub const TIME_LIMIT_SECS: u64 = 3600;
@@ -193,7 +199,7 @@ pub fn consent_text(e: &MapEntry, machine: &str) -> Vec<String> {
         l("  - the compiler and tools inside the builder container, about 200 MB, from the Alpine package mirror that container uses (Alpine's own default mirror list)"),
         l("Total download: about 215 MB (an estimate; it has not been measured on every machine)."),
         l("Time: about 10 to 30 minutes, depending on the processor. Disk: up to 4 GB while it builds (removed afterwards); the finished package is about 2 MB."),
-        l("The build runs in an isolated, unprivileged k3s Job: no access to your files except one output folder, no cluster credentials, limited CPU and memory, a time limit of one hour, network only for web and name lookups."),
+        l("The build runs in an isolated, unprivileged k3s Job: no access to your files (the package comes back through the Job log and is checked by the core), no cluster credentials, limited CPU and memory, a time limit of one hour, network only for web and name lookups."),
         format!("Libraries built: {} for {machine}, as shared libraries; decoders h264, aac, aac_latm, mp3 only; no encoders.", e.sonames.join(", ")),
         l("Licence: LGPL-2.1 or later. FFmpeg is configured WITHOUT --enable-gpl, --enable-nonfree and --enable-version3; no x264, x265 or fdk-aac. The licence texts and the written source offer are inside the package."),
         l("Patents: H.264 and AAC are formats covered by patents in some countries. Decoding them is your own choice and responsibility."),
@@ -213,12 +219,15 @@ pub fn out_dir(data: &Path) -> PathBuf {
 }
 
 /// The Job's manifests as one `List` (JSON, which `kubectl apply` reads): namespace, network policy, recipe ConfigMap and the Job.
-pub fn manifests(e: &MapEntry, recipe: &Recipe, out_host_dir: &Path) -> Value {
+/// The namespace enforces Pod Security `baseline`, so the Job has no hostPath: the package is written to an emptyDir and handed back
+/// through the Job's log (between [`PKG_BEGIN`] and [`PKG_END`], base64), which the core reads with `kubectl logs` and checks.
+pub fn manifests(e: &MapEntry, recipe: &Recipe) -> Value {
     let labels = json!({"app.kubernetes.io/managed-by": "iyakki", "iyakki.dev/job": "av-addon-build"});
     // The container: copy the recipe from the ConfigMap into a writable folder in the layout build.sh expects, check its hash again, run it.
     let script = "set -eu; mkdir -p /recipe/files; cp /recipe-src/build.sh /recipe-src/configure-args.txt /recipe/; cp /recipe-src/iyakki-av-check /recipe/files/; \
                   got=$(cat /recipe/build.sh /recipe/configure-args.txt /recipe/files/iyakki-av-check | sha256sum | cut -d' ' -f1); \
-                  [ \"$got\" = \"$1\" ] || { echo \"recipe hash differs: expected $1, got $got\" >&2; exit 6; }; shift; exec sh /recipe/build.sh \"$@\"";
+                  [ \"$got\" = \"$1\" ] || { echo \"recipe hash differs: expected $1, got $got\" >&2; exit 6; }; shift; sh /recipe/build.sh \"$@\"; \
+                  for f in /out/ffmpeg-libs-*.tar.gz; do [ -f \"$f\" ] || continue; n=$(basename \"$f\"); h=$(sha256sum \"$f\" | cut -d' ' -f1); echo \"IYAKKI-PKG-BEGIN $n $h\"; base64 \"$f\"; echo IYAKKI-PKG-END; done";
     json!({
         "apiVersion": "v1",
         "kind": "List",
@@ -263,7 +272,7 @@ pub fn manifests(e: &MapEntry, recipe: &Recipe, out_host_dir: &Path) -> Value {
                          "volumes": [
                              {"name": "recipe", "configMap": {"name": "build-recipe"}},
                              {"name": "work", "emptyDir": {"sizeLimit": "4Gi"}},
-                             {"name": "out", "hostPath": {"path": out_host_dir.to_string_lossy(), "type": "Directory"}}],
+                             {"name": "out", "emptyDir": {"sizeLimit": "256Mi"}}],
                      }}}}
         ]
     })
@@ -363,10 +372,70 @@ pub fn find_package(out: &Path, arch: &str) -> Result<String, String> {
     Ok(name)
 }
 
+/// Takes the package out of the Job's log: decodes it, checks its length and that its SHA-256 is the one the Job announced, and writes it
+/// and its `.sha256` into `out` (a folder of the core's own). A mismatch, a bad name or a missing end marker is refused and nothing is written.
+pub fn extract_package(log: &str, out: &Path, arch: &str) -> Result<(), String> {
+    let mut lines = log.lines();
+    let mut found = None;
+    while let Some(l) = lines.next() {
+        let Some(rest) = l.trim().strip_prefix(PKG_BEGIN) else { continue };
+        let mut w = rest.split_whitespace();
+        let (Some(name), Some(sha)) = (w.next(), w.next()) else { return Err("the package header in the build log is malformed; nothing was copied".into()) };
+        let mut b64 = String::new();
+        let mut ended = false;
+        for l in lines.by_ref() {
+            if l.trim() == PKG_END {
+                ended = true;
+                break;
+            }
+            b64.push_str(l.trim());
+            if b64.len() > MAX_PACKAGE_BYTES / 3 * 4 + 8 {
+                return Err("the package in the build log is larger than allowed; nothing was copied".into());
+            }
+        }
+        if !ended {
+            return Err("the package in the build log is incomplete (no end marker); nothing was copied".into());
+        }
+        found = Some((name.to_string(), sha.to_string(), b64));
+    }
+    let (name, want, b64) = found.ok_or("the build finished but its log carries no package")?;
+    if !plain_name(&name) || !name.starts_with("ffmpeg-libs-") || !name.ends_with(&format!("-linux-musl-{arch}.tar.gz")) {
+        return Err(format!("`{name}` in the build log is not a package name this step accepts"));
+    }
+    if want.len() != 64 || !want.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err("the package's announced SHA-256 is not a hash; nothing was copied".into());
+    }
+    let bytes = iyakki_link::sigscheme::unbase64(&b64).ok_or("the package in the build log is not valid base64; nothing was copied")?;
+    let got = crate::clis::sha256_hex(&bytes);
+    if got != want.to_ascii_lowercase() {
+        return Err(format!("Checksum failure: {name} as received does not match the hash the build announced (expected {want}, got {got}); it was not copied"));
+    }
+    std::fs::create_dir_all(out).map_err(|e| format!("could not make the output folder: {e}"))?;
+    std::fs::write(out.join(&name), &bytes).map_err(|e| format!("could not write the package: {e}"))?;
+    std::fs::write(out.join(format!("{name}.sha256")), format!("{got}  {name}\n")).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 // ------------------------------------------------------------------------------------------------ the run
 
 /// What `kubectl` answered: success and its text.
 pub type Kubectl<'a> = &'a dyn Fn(&[&str]) -> (bool, String);
+
+/// How much of the Job's log the core reads when it takes the package out of it (KI-47161). The package is about 2 MB, that is about
+/// 2.7 MB of base64 lines; the compile chatter before it is a few MB at the most. 24 MiB leaves room for a package nearly ten times
+/// the size we build, and keeps a runaway log from filling the core's memory (the package limit of [`MAX_PACKAGE_BYTES`] still holds).
+pub const LOG_CAP: usize = 24 * 1024 * 1024;
+
+/// The Job's log as read for the package: whether `kubectl logs` succeeded, its text, and whether it was cut at the limit it was given.
+#[derive(Clone, Debug, Default)]
+pub struct LogAnswer {
+    pub ok: bool,
+    pub text: String,
+    pub truncated: bool,
+}
+
+/// Reads the whole log of the Job (`kubectl -n NS logs job/NAME`) with an output limit of the given number of bytes.
+pub type LogReader<'a> = &'a dyn Fn(usize) -> LogAnswer;
 
 /// The k3s cluster answers and its node is Ready.
 pub fn k3s_ready(kubectl: Kubectl) -> bool {
@@ -404,6 +473,8 @@ pub struct RunCx<'a> {
     pub version: &'a str,
     pub arch: &'a str,
     pub kubectl: Kubectl<'a>,
+    /// The Job's whole log, read with a limit of its own (not the short limit of `kubectl`).
+    pub logs: LogReader<'a>,
     pub sleep: &'a dyn Fn(Duration),
     pub say: &'a dyn Fn(&str),
     /// How often the Job is asked about (a test passes a handful).
@@ -447,15 +518,40 @@ pub fn check_sonames(e: &MapEntry, image: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Applies the Job's manifests. A Job of an earlier run is deleted first (its `spec.template` cannot be changed, so `kubectl apply`
+/// would refuse the new one, KI-47162), in the namespace of its own; a namespace that is still being deleted from the last run is waited for.
+fn apply_job(cx: &RunCx, file: &Path) -> Result<(), String> {
+    let delete_old = || {
+        let _ = (cx.kubectl)(&["-n", NAMESPACE, "delete", "job", JOB_NAME, "--ignore-not-found", "--wait=true", "--timeout=15s"]);
+    };
+    delete_old();
+    let (mut last, mut invalid) = (String::new(), 0);
+    for _ in 0..12 {
+        let (ok, text) = (cx.kubectl)(&["apply", "-f", &file.display().to_string()]);
+        if ok {
+            return Ok(());
+        }
+        let low = text.to_ascii_lowercase();
+        if low.contains("terminating") || low.contains("being terminated") {
+            // the namespace of the last run is still going away
+        } else if invalid < 2 && (low.contains("spec.template") || low.contains("immutable") || low.contains("is invalid")) {
+            invalid += 1;
+            delete_old();
+        } else {
+            return Err(format!("k3s refused the build Job: {}", text.trim()));
+        }
+        last = text;
+        (cx.sleep)(Duration::from_secs(5));
+    }
+    Err(format!("k3s refused the build Job: {}", last.trim()))
+}
+
 fn run_job(cx: &RunCx, e: &MapEntry, recipe: &Recipe, scratch: &Path, out: &Path) -> Result<String, String> {
-    let manifest = manifests(e, recipe, out);
+    let manifest = manifests(e, recipe);
     let file = scratch.join("job.json");
     std::fs::write(&file, serde_json::to_vec(&manifest).map_err(|x| x.to_string())?).map_err(|x| format!("could not write the Job: {x}"))?;
     (cx.say)(&format!("[2/5] starting the isolated build Job (FFmpeg {}, builder {})", e.ffmpeg, e.builder));
-    let (ok, text) = (cx.kubectl)(&["apply", "-f", &file.display().to_string()]);
-    if !ok {
-        return Err(format!("k3s refused the build Job: {}", text.trim()));
-    }
+    apply_job(cx, &file)?;
     (cx.say)("[3/5] building (download, checksum, configure, compile); this takes a while");
     let mut state = JobState::Running;
     for _ in 0..cx.max_polls {
@@ -471,7 +567,18 @@ fn run_job(cx: &RunCx, e: &MapEntry, recipe: &Recipe, scratch: &Path, out: &Path
         JobState::Failed => return Err(explain_failure(&log)),
         JobState::Running => return Err(format!("The build did not finish within the time limit ({} minutes) and was stopped. {}", TIME_LIMIT_SECS / 60, explain_failure(&log))),
     }
-    (cx.say)("[4/5] checking the package");
+    (cx.say)("[4/5] taking the package from the Job and checking it");
+    let full = (cx.logs)(LOG_CAP);
+    if let Err(e) = extract_package(&full.text, out, cx.arch) {
+        // a log cut at the limit is said as that, not as a package that is "incomplete"
+        if full.truncated {
+            return Err(format!("the build log was cut at {} bytes ({} MiB, the most this step reads), so the package could not be taken from it; nothing was copied", full.text.len(), LOG_CAP >> 20));
+        }
+        if !full.ok && full.text.trim().is_empty() {
+            return Err("the build log could not be read from the cluster; nothing was copied".into());
+        }
+        return Err(e);
+    }
     let name = find_package(out, cx.arch)?;
     (cx.say)("[5/5] copying it into /local/packages");
     let dest = copy_into_packages(cx.data, out, &name, cx.arch)?;

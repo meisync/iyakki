@@ -107,6 +107,11 @@ impl HomeData {
         self.groups.iter().flat_map(|g| &g.tiles).fold(0u32, |n, t| n.saturating_add(t.badge))
     }
 
+    /// The sentence the Home's button says (F-MOB-196): the same words the phone's inbox uses, from the SDK's one function.
+    pub fn waiting_line(&self, at_machine: u32) -> String {
+        iyakki_ui_sdk::agentinbox::waiting_phrase(self.needs_me(), at_machine)
+    }
+
     /// A made-up Home for previews and the touch check.
     pub fn demo() -> HomeData {
         let t = |key: &str, label: &str, icon: &str, badge: u32| HomeTile { key: key.into(), label: label.into(), icon: icon.into(), accent: [0; 4], badge, line: String::new() };
@@ -548,7 +553,7 @@ impl UiApp for LauncherApp {
             y += gap;
         }
         if show_needs {
-            widgets::button(c, th, &m, Rect::new(g, y, inner_w, control_h), &format!("{needs} waiting for you"), A_NEEDS, true);
+            widgets::button(c, th, &m, Rect::new(g, y, inner_w, control_h), &iyakki_ui_sdk::agentinbox::waiting_phrase(needs, 0), A_NEEDS, true);
             y += control_h + gap;
         }
         if !self.note.is_empty() {

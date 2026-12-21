@@ -22,6 +22,8 @@ pub struct Served {
     /// The embedded assistant and camera views of the core (`facets`): the person is `ctx`'s, the scopes are `assistant:use` and `cameras:view`.
     pub assistant: Option<Arc<dyn iyakki_core_api::Assistant>>,
     pub cameras: Option<Arc<dyn iyakki_core_api::Cameras>>,
+    /// The stereo depth of the person's allowed camera views (F-CAM-34): the scopes are the cameras' (`cameras:view`, a change `cameras:consent`).
+    pub stereo: Option<Arc<dyn iyakki_core_api::stereo::Stereo>>,
     pub appevents: Option<Arc<dyn AppEventFeed>>,
     /// The object calls of the UI program (`rpc.call`, `rpc.release`, F-SPLIT-03): `None` answers them `unsupported`.
     pub rpc: Option<Arc<dyn RpcServe>>,
@@ -179,6 +181,45 @@ pub fn call_cap(rate: &RateLimit) -> u64 {
 }
 
 /// Serve one connection until it closes, a line is too long, or too many calls were made.
+/// The most started calls of one connection that no one has asked for yet (a screen program that starts a long call asks for its answer at once).
+const MAX_JOBS: usize = 64;
+
+/// One long call of a connection (`rpc.start`): its answer, once the core has it.
+type Jobs = std::sync::Mutex<std::collections::HashMap<u64, Arc<std::sync::Mutex<Option<CallResult<Value>>>>>>;
+
+/// KI-41800: the connection serves one line at a time, so a call that waits for a model (minutes) kept every other call of the screen program
+/// behind it. `rpc.start` runs the same call on a thread of its own and answers a job number at once; `rpc.poll` says `{"pending":true}` or
+/// `{"done":<answer>}` (an error the call had comes as the error of the poll). A job is taken once.
+fn job_call<'a>(s: &'a Served, scope: &'a std::thread::Scope<'a, '_>, jobs: &'a Jobs, next: &mut u64, req: &Request, conn: u64) -> CallResult<Value> {
+    if req.call == "rpc.start" {
+        let mut all = jobs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if all.len() >= MAX_JOBS {
+            return Err(CallError::new(ErrorCode::RateLimited, "transport.too_many_jobs", "Too many long calls are waiting for their answer."));
+        }
+        *next += 1;
+        let id = *next;
+        let slot = Arc::new(std::sync::Mutex::new(None));
+        all.insert(id, slot.clone());
+        let inner = Request { id: req.id, call: "rpc.call".into(), args: req.args.clone() };
+        scope.spawn(move || {
+            let r = rpc_dispatch(s, &inner, conn);
+            *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(r);
+        });
+        return Ok(json!({ "job": id }));
+    }
+    let id = req.args.get("job").and_then(Value::as_u64).ok_or_else(|| invalid("`job` is a number"))?;
+    let mut all = jobs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let slot = all.get(&id).cloned().ok_or_else(|| CallError::new(ErrorCode::NotFound, "transport.no_job", "There is no such waiting call on this connection."))?;
+    let done = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+    match done {
+        None => Ok(json!({ "pending": true })),
+        Some(r) => {
+            all.remove(&id);
+            r.map(|v| json!({ "done": v }))
+        }
+    }
+}
+
 pub fn serve_connection(s: &Served, input: impl Read, out: impl Write + Send) {
     serve_connection_x(s, input, out, None, call_cap(&s.hello.rate_limit));
 }
@@ -213,6 +254,8 @@ fn serve_connection_x<W: Write + Send>(s: &Served, input: impl Read, out: W, bul
     let stop = AtomicBool::new(false);
     let conn = NEXT_CONN.fetch_add(1, Ordering::Relaxed);
     let _gone = Gone(s.rpc.clone(), conn);
+    let jobs: Jobs = Default::default();
+    let mut next_job = 0u64;
     std::thread::scope(|scope| {
         let mut input = BufReader::new(input);
         let start = Instant::now();
@@ -252,6 +295,10 @@ fn serve_connection_x<W: Write + Send>(s: &Served, input: impl Read, out: W, bul
                                 Err(e) => Response::err(req.id, e),
                             }
                         }
+                        Ok(()) if req.call == "rpc.start" || req.call == "rpc.poll" => match job_call(s, scope, &jobs, &mut next_job, &req, conn) {
+                            Ok(v) => Response::ok(req.id, v),
+                            Err(e) => Response::err(req.id, e),
+                        },
                         Ok(()) => {
                             fc.acting = s.rpc.as_ref().and_then(|r| r.acting(conn));
                             let r = crate::facets::dispatch(s, &mut fc, &req).unwrap_or_else(|| dispatch(s, &req, conn));
@@ -434,7 +481,7 @@ mod cap_tests {
     use super::*;
 
     fn served(rate: RateLimit) -> Served {
-        Served { hello: settings_hello("cap", rate), settings: None, vault: None, flows: None, assistant: None, cameras: None, rpc: None, appevents: None, ctx: CallContext::remote("a", Transport::Relay, &[]) }
+        Served { hello: settings_hello("cap", rate), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: None, appevents: None, ctx: CallContext::remote("a", Transport::Relay, &[]) }
     }
 
     fn hellos(n: usize) -> String {

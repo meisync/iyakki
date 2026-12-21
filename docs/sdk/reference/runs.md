@@ -152,6 +152,7 @@ Methods:
 - `fn get(&mut self, id: &str) -> Result<RunView, RunsError>`: One of the person's runs: its status, lines and waiting questions.
 - `fn stop(&mut self, id: &str) -> Result<(), RunsError>`: Ask one of the person's own runs that goes on to stop (the person's own tap on Stop; the app asks nothing else).
 - `fn decide(&mut self, run: &str, call: &str, approve: bool) -> Result<(), RunsError>`: Answer one waiting question of one of the person's own runs, once (the person's own tap on Approve or Deny).
+- `fn copy(&mut self, _text: &str)  // has a default`: Put the selected words of an open run in the person's copy slot (KI-36000). The default does nothing (a host without a copy slot).
 
 ### struct `MemRuns`
 
@@ -168,6 +169,7 @@ Methods:
 - `pub fn demo() -> MemRuns`: A made-up account: three runs (the first goes on and waits for a question) for the preview.
 - `pub fn set_rows(&self, rows: Vec<RunRow>)`
 - `pub fn set_view(&self, v: RunView)`: The view `get` answers for this run (replaces the one with the same id).
+- `pub fn clipboard(&self) -> Option<String>`: What the app put in the copy slot last.
 - `pub fn fail_next(&self, sentence: &str)`: The next call (whatever it is) fails with this sentence; several are used one after the other.
 - `pub fn calls(&self) -> Vec<(String, String)>`: Every call so far: (method, argument) as `list`/``, `get`/id, `stop`/id, `decide`/`run call approve|deny`.
 - `pub fn audit(&self) -> Vec<(String, String)>`: The audit lines so far: (action, subject).
@@ -774,6 +776,22 @@ Public fields:
 - `pub rss: u64`: Resident memory in bytes.
 - `pub service: String`: The service it belongs to (a pod of the dev cluster), or empty.
 - `pub protected: String`: Why it cannot be stopped (process 1, the shell itself), or empty.
+- `pub io_read: f64`: Bytes per second the process read from and wrote to a disk (the kernel's count in `/proc/PID/io`, read by the core), 0 when not known.
+- `pub io_write: f64`
+
+### struct `ThreadLine`
+
+One thread of process 1 (the core): its name and its processor use in percent of one core.
+
+```rust
+pub struct ThreadLine
+```
+
+Public fields:
+
+- `pub tid: u32`
+- `pub name: String`
+- `pub cpu: f32`
 
 ### struct `MineLine`
 
@@ -839,6 +857,7 @@ Public fields:
 - `pub sound: String`
 - `pub cluster: ClusterHealth`
 - `pub procs: Vec<ProcLine>`
+- `pub threads: Vec<ThreadLine>`: The busiest threads of process 1 (the core itself), busiest first (administrators; at most 8).
 - `pub runs: Vec<LiveRun>`
 - `pub wasm: Vec<WasmTask>`
 - `pub mine: Vec<MineLine>`
@@ -1053,6 +1072,25 @@ Methods:
 
 - `pub fn label(&self) -> String`
 
+### struct `ClipPicture`
+
+One picture of the clipboard history, as the list of the Clipboard source shows it (newest first). The history keeps no time of copying, so the row says the
+place in the list, the size in pixels and the weight.
+
+```rust
+pub struct ClipPicture
+```
+
+Public fields:
+
+- `pub width: u32`
+- `pub height: u32`
+- `pub bytes: usize`
+
+Methods:
+
+- `pub fn row(&self, index: usize) -> String`: `Picture 2 · 800 x 600 · 1.4 MB`; the first is also `newest`.
+
 ### struct `VisionJob`
 
 One question about one picture.
@@ -1151,6 +1189,14 @@ pub const NO_VIDEO_FRAMES: &str =
 pub const NO_COPY: &str =
 ```
 
+### const `CLIPBOARD_EMPTY`
+
+What the Clipboard source says when the history holds no picture (Lane labfix, owner 2026-12-17: it shows a list to pick from; an empty one says what to do).
+
+```rust
+pub const CLIPBOARD_EMPTY: &str =
+```
+
 ### const `NO_CLIPBOARD_PICTURE`
 
 ```rust
@@ -1235,6 +1281,20 @@ Variants:
 - `Running(String)`
 - `Done(Result<VideoOut, String>)`
 
+### enum `CameraState`
+
+Why the Lab can or cannot use a camera (three different sentences, never one "no camera" for all of them; KI-37903).
+
+```rust
+pub enum CameraState
+```
+
+Variants:
+
+- `Ready`: A camera is there and the person's account may use it.
+- `NoCamera`: The core found no camera.
+- `NotAllowed`: The person's account has the camera switched off (the Camera app permission).
+
 ### trait `LabPort`
 
 What the LAB app asks of the rest of the system. Every call that sends something to a provider is the person's own act (the app asked first); an `Err`
@@ -1248,6 +1308,9 @@ Methods:
 
 - `fn catalogue(&mut self) -> Catalogue`: The models of every enabled provider as the services know them (no network call).
 - `fn has_camera(&mut self) -> bool`: Is there a camera the person may use?
+- `fn camera_state(&mut self) -> CameraState  // has a default`: Why not, when there is no usable camera. A port that cannot tell says `NoCamera` for a missing camera.
+- `fn cameras(&mut self) -> Vec<String>  // has a default`: The cameras of this computer by their listed names ("video0: HD 4MP WEBCAM"), for the choice when there are several. A port that cannot say gives none and the usual camera takes the still.
+- `fn use_camera(&mut self, _name: &str)  // has a default`: The person chose this camera (one of [`LabPort::cameras`]) for the next still; an empty name is the usual one.
 - `fn check_vision(&mut self, provider: &str, model: &str) -> Result<Sees, String>`: May this chat model take pictures in (asks the provider's list, nothing is sent).
 - `fn consent(&mut self, provider: &str)`: The person agreed that pictures or questions may go to this provider on another computer, for this session (the audit line).
 - `fn start(&mut self, job: Job) -> Result<(), String>`: Start a job; refused with a sentence when one runs already or the port may not.
@@ -1261,6 +1324,8 @@ Methods:
 - `fn copy(&mut self, _text: &str) -> Result<String, String>  // has a default`: Put text on the person's clipboard: the sentence to show.
 - `fn clear_log(&mut self) -> Result<(), String>  // has a default`: Forget the session's log lines.
 - `fn partial_answer(&mut self) -> Option<String>  // has a default`: The words of the running vision job's answer that have arrived so far (F-SDK-3121); `None` when nothing has, or the port does not stream.
+- `fn clipboard_pictures(&mut self) -> Option<Vec<ClipPicture>>  // has a default`: The pictures the clipboard history holds, newest first (F-LAB clipboard list). `None`: this port cannot list them (the Clipboard source then takes the newest one, as before). Only the sizes are given; the pixels stay with the port.
+- `fn use_clipboard(&mut self, _index: usize)  // has a default`: The picture of the list (0 is the newest) the next question with the Clipboard source is about.
 - `fn files(&mut self) -> Option<&mut dyn FilesPort>  // has a default`: The person's own files, for the Browse chooser of a picture or video file (`None`: this host has no file browser; the path is typed). Listing is the core's, under the person's file rules; the app only gets the path the person chose and never reads the file itself.
 
 ### fn `sample_image`
@@ -1286,6 +1351,12 @@ Methods:
 - `pub fn put_file(&self, path: &str, text: &str)`: A file on the made-up computer (a path of the person's home; the folders above it appear), for the Browse chooser.
 - `pub fn set_no_files(&self)`: The made-up computer has no file browser: Browse says so in words.
 - `pub fn set_catalogue(&self, c: Catalogue)`
+- `pub fn set_cameras(&self, names: &[&str])`: The cameras this fake computer has (names as the camera service lists them); `set_camera(true)` alone is one camera without a name.
+- `pub fn refuse_camera(&self, why: &str)`: The core refuses the camera at the moment of the still (the access card was refused, or the camera is busy) with this sentence.
+- `pub fn camera_stills(&self) -> Vec<String>`: The stills taken so far: the camera chosen for each (empty: the usual one). The pictures themselves are never kept here.
+- `pub fn log_lines(&self) -> Vec<String>`
+- `pub fn files_written(&self) -> usize`: How many pictures were saved to a file (a still from a camera is held in memory and never saved).
+- `pub fn set_camera_state(&self, st: CameraState)`: The core says the camera is there but cannot be used for this reason (the permission is off).
 - `pub fn set_camera(&self, on: bool)`
 - `pub fn set_picture_reply(&self, r: Result<(u32, u32), String>)`: The picture the next picture job makes (its size), or why not.
 - `pub fn set_vision_reply(&self, r: Result<String, String>)`
@@ -1297,6 +1368,8 @@ Methods:
 - `pub fn saved(&self) -> Vec<u64>`
 - `pub fn set_video_reply(&self, r: Result<String, String>)`: What the next video job answers about each frame, or why not (default: a sentence).
 - `pub fn set_clipboard_picture(&self, on: bool)`: Everything put on the clipboard, in order. Whether the pretend clipboard holds a picture.
+- `pub fn set_clipboard_pictures(&self, sizes: &[(u32, u32)])`: The pictures the pretend clipboard history holds (width, height), newest first; the port then lists them.
+- `pub fn clipboard_chosen(&self) -> Option<usize>`: The list place the last question with the Clipboard source was told to use.
 - `pub fn copied(&self) -> Vec<String>`
 
 ## `voice`  (`crates/iyakki-ui-sdk/src/voice.rs`)
@@ -1330,6 +1403,26 @@ pub const SPEED_MIN: f32 = 0.7
 
 ```rust
 pub const SPEED_MAX: f32 = 1.5
+```
+
+### const `READ_SPEED_MIN`
+
+READ ALOUD's own range (the same 50 to 200 percent as Settings > Voice and the engines' clamp), and its presets.
+
+```rust
+pub const READ_SPEED_MIN: f32 = 0.5
+```
+
+### const `READ_SPEED_MAX`
+
+```rust
+pub const READ_SPEED_MAX: f32 = 2.0
+```
+
+### const `SPEED_PRESETS`
+
+```rust
+pub const SPEED_PRESETS: [f32; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
 ```
 
 ### const `MAX_TEXT`
@@ -1400,6 +1493,7 @@ Public fields:
 - `pub chunks: usize`
 - `pub fraction: f32`: How much has been read, 0 to 1.
 - `pub range: (usize, usize)`: The characters of the text that the sentence being said covers.
+- `pub word: Option<(usize, usize)>`: The characters of the word being said (inside `range`, same character offsets, never bytes), when the engine gives timing; `None` draws the sentence only.
 
 Methods:
 
@@ -1439,6 +1533,8 @@ Methods:
 - `fn read_pause(&mut self)`
 - `fn read_resume(&mut self)`
 - `fn read_stop(&mut self)`: Stop reading.
+- `fn saved_speed(&mut self) -> Option<f32>  // has a default`: The reading speed saved in Settings > Voice (`None`: this host keeps none).
+- `fn save_speed(&mut self, _speed: f32)  // has a default`: Keep the reading speed in Settings > Voice (a host that keeps none does nothing; a person without the right to change settings keeps it for this run only).
 - `fn language_note(&mut self, _text: &str, _voice: &str) -> Option<LanguageNote>  // has a default`: The language the text looks like, and a warning when `voice` cannot read it (`None`: too little text to tell, or this host does not look).
 - `fn clipboard_paste(&mut self) -> Option<String>  // has a default`: The text on the person's clipboard (`None`: nothing there, or this host has no clipboard). Asked only when the person presses Paste.
 - `fn picker(&mut self) -> Option<Box<dyn crate::pickfile::PickerPort>>  // has a default`: F-SDK-9965: the door of the shell's file chooser, for opening ONE text file the person chooses into the box (`None`: this host has no chooser). The app never holds a files port: the view that wraps this door lists for the chooser only and gives the chosen file once.
@@ -1450,6 +1546,15 @@ no letter or digit in it is left out).
 
 ```rust
 pub fn pieces(text: &str) -> Vec<(usize, usize)>
+```
+
+### fn `words_in`
+
+The words of the piece `range` of `text` (characters): runs of non-blank characters, without the marks around them. Offsets count characters, so Indic
+letters with their vowel signs and emoji stay whole. Pure: the fakes and the tests use it, and a core that only has a sentence can too.
+
+```rust
+pub fn words_in(text: &[char], range: (usize, usize)) -> Vec<(usize, usize)>
 ```
 
 ### struct `MemVoice`
@@ -1468,8 +1573,11 @@ Methods:
 - `pub fn picked_reads(&self) -> Vec<String>`: Every path the app took through the chooser door, in order (F-SDK-9965).
 - `pub fn put_file(&self, path: &str, text: &str)`: A text file on the made-up computer (a path of the person's home; the folders above it appear).
 - `pub fn set_allowed(&self, on: bool)`
+- `pub fn set_saved_speed(&self, v: Option<f32>)`: Tests: the speed Settings > Voice already holds.
 - `pub fn set_output(&self, r: Result<(), &str>)`
 - `pub fn fail(&self, why: &str)`: The reading stops by itself with this sentence.
+- `pub fn set_word_timing(&self, on: bool)`: The fake gives the word being said (`true`) or only the sentence, as an engine without timing does (`false`, the default).
+- `pub fn step_word(&self)`: The word being said ends: the next word of the sentence is said, or the next sentence starts. A paused reading does not move.
 - `pub fn step(&self)`: The sentence being said ends: the next one starts, or the reading is done.
 - `pub fn calls(&self) -> Vec<String>`
 - `pub fn audit(&self) -> Vec<(String, String)>`
@@ -1697,6 +1805,46 @@ Public fields:
 - `pub tool: String`
 - `pub summary: String`
 
+### struct `IdleInfo`
+
+The session and its idle stop (owner 2026-12-17): it keeps listening and ends itself after `limit_s` seconds with nothing heard, said or thought.
+
+```rust
+pub struct IdleInfo
+```
+
+Public fields:
+
+- `pub limit_s: u32`: The person's choice in seconds: 30, 60 (the default), 300, or 0 = never.
+- `pub never_ok: bool`: The person confirmed "never" once.
+- `pub session: bool`: A session runs now.
+- `pub left_ms: Option<u64>`: Milliseconds until the idle stop; `None` with no session or no limit.
+- `pub stopped_s: Option<u64>`: The last session ended by itself after this many seconds.
+
+### fn `idle_words`
+
+The words of an idle time ("30 seconds", "1 minute", "5 minutes", "never").
+
+```rust
+pub fn idle_words(s: u32) -> String
+```
+
+### const `IDLE_WARN_MS`
+
+The last milliseconds before an idle stop in which the page warns.
+
+```rust
+pub const IDLE_WARN_MS: u64 = 10_000
+```
+
+### const `IDLE_CHOICES`
+
+The allowed idle choices in seconds.
+
+```rust
+pub const IDLE_CHOICES: [u32; 4] = [30, 60, 300, 0]
+```
+
 ### struct `MineStatus`
 
 ```rust
@@ -1710,6 +1858,77 @@ Public fields:
 - `pub heard: String`: What was heard last and what was said last.
 - `pub said: String`
 - `pub approvals: Vec<Approval>`
+- `pub model: String`: The model the assistant answers with, once it runs (`provider/model` and where the choice came from); empty while no worker runs (KI-24700).
+- `pub note: String`: The line about what just happened (an error, "I did not hear anything"); empty when there is none. Never empty after a failure.
+- `pub failed: bool`: The last step failed: `note` is the reason (the page shows it in words, never only "Idle").
+- `pub others: Vec<String>`: Other models already configured and enabled in Settings -> Models (names only; never chosen or switched silently).
+- `pub idle: IdleInfo`: The idle stop of the continuous session.
+- `pub listen_left_ms: Option<u64>`: Milliseconds left of the short window in which a spoken yes or no is awaited (None: no such window).
+
+### enum `FailKind`
+
+What a failure is, so the page can say what to do. Told from the provider's own words (status code or phrases).
+
+```rust
+pub enum FailKind
+```
+
+Variants:
+
+- `Billing`: 402, credit depleted, billing, quota: the provider account needs funds or another plan.
+- `Auth`: 401, 403, a key problem.
+- `Rate`: 429, too many requests.
+- `Network`: The provider could not be reached.
+- `Setup`: No model or no microphone or no speech engine: a setup problem.
+- `Slow`: The model did not answer in time (the watchdog, a time or step limit): a slow local model, not a fault.
+- `Window`: The request does not fit the model's context window.
+- `Other`
+
+### fn `failure_code`
+
+The status code in a provider's sentence (`(402)`, `status 402`, `HTTP 429`), when there is one.
+
+```rust
+pub fn failure_code(reason: &str) -> Option<u16>
+```
+
+### fn `failure_kind`
+
+```rust
+pub fn failure_kind(reason: &str) -> FailKind
+```
+
+### fn `trim_reason`
+
+The reason on one line, cut at a word end with `...` after `max` characters (control characters gone).
+
+```rust
+pub fn trim_reason(reason: &str, max: usize) -> String
+```
+
+### fn `failure_headline`
+
+The words for the status line: `Failed: <reason>` (the provider's own sentence, trimmed but readable).
+
+```rust
+pub fn failure_headline(reason: &str) -> String
+```
+
+### fn `failure_hint`
+
+What to do about it, in words. `others` are the other configured models (names), offered in the text only: nothing is switched without the person.
+
+```rust
+pub fn failure_hint(reason: &str, others: &[String]) -> String
+```
+
+### fn `failure_audit`
+
+The audit detail of a failure: the kind and the status code only (never keys, never what was said).
+
+```rust
+pub fn failure_audit(reason: &str) -> String
+```
 
 ### trait `MinePort`
 
@@ -1727,6 +1946,8 @@ Methods:
 - `fn stop(&mut self)`: End what is running (listening, thinking or speaking).
 - `fn mute(&mut self, on: bool) -> Result<(), String>`
 - `fn answer(&mut self, id: u32, allow: bool) -> Result<(), String>`: The person's answer to an approval card, from a tap or key.
+- `fn type_message(&mut self, _text: &str) -> Result<(), String>  // has a default`: KI-48321: a message the person typed instead of spoke. It goes the way a heard request does (the same agent, tools, approval cards and spoken answer) and the microphone is not opened. The words are never written to the audit log.
+- `fn set_idle(&mut self, _secs: u32, _confirmed: bool) -> Result<(), String>  // has a default`: Save "stop listening after being idle for" (30, 60, 300 seconds, or 0 = never). `confirmed` is the person's yes to "never" (asked once).
 
 ### struct `MemMine`
 
@@ -1741,8 +1962,15 @@ Methods:
 - `pub fn forbidden() -> MemMine`
 - `pub fn no_engine() -> MemMine`: Switched off, and no speech engine to switch it on with.
 - `pub fn go(&self, state: MineState)`: The assistant moves on by itself (a test plays the worker).
+- `pub fn awaiting_answer(&self, left_ms: Option<u64>)`: The model the assistant says it answers with. A yes or no is awaited with this many milliseconds left (None: not awaited).
+- `pub fn uses(&self, model: &str)`
+- `pub fn fails(&self, reason: &str)`: The last step failed with this reason (the assistant is back to idle, as the real worker is).
+- `pub fn others(&self, names: &[&str])`: Other models that are configured (names).
 - `pub fn hears(&self, words: &str)`
 - `pub fn says(&self, words: &str)`
+- `pub fn session(&self, left_ms: Option<u64>, limit_s: u32)`: A session runs (or not) with this much time left (ms) and this limit in seconds.
+- `pub fn stopped_after(&self, secs: u64, line: &str)`: The session ended by itself after `secs` idle, with the line the assistant says.
+- `pub fn idle_limit(&self) -> u32`: The saved idle limit in seconds.
 - `pub fn raise(&self, id: u32, tool: &str, summary: &str)`: The assistant raises an approval card.
 - `pub fn asked(&self) -> Vec<String>`
 
@@ -2130,9 +2358,16 @@ Public fields:
 - `pub state: String`: `pending`, `drawn` or `failed`.
 - `pub model: String`: The picture model that drew it, or `built-in` for the cartoon composer.
 
-### const `NO_MODELS`
+### const `NO_MODEL_YET`
 
 The sentences a port refuses the later additions with.
+What the person reads when no writing model is set up anywhere: one sentence that says where to go (the Tales app also offers a button that opens it).
+
+```rust
+pub const NO_MODEL_YET: &str =
+```
+
+### const `NO_MODELS`
 
 ```rust
 pub const NO_MODELS: &str =
@@ -2192,7 +2427,7 @@ Methods:
 - `fn set_favourite(&mut self, id: &str, on: bool) -> Result<(), String>`
 - `fn delete(&mut self, id: &str) -> Result<(), String>`: Remove a story with what belongs to it.
 - `fn save(&mut self, story: &Story, opts: &StoryOptions) -> Result<StoryEntry, String>`: Keep a story in the library: its entry.
-- `fn pdf(&mut self, id: &str) -> Result<String, String>`: The story as a PDF in the person's Downloads: what to tell them.
+- `fn pdf(&mut self, id: &str) -> Result<String, String>`: The story as a PDF kept beside the story (the answer carries its full path): what to tell them.
 - `fn write_ready(&mut self) -> Result<(), String>`: A writing model is set up (`Err` is the sentence that says what to do).
 - `fn write_start(&mut self, opts: &StoryOptions) -> Result<(), String>`: Start writing a story (the options are already checked): the model gets no tools.
 - `fn write_state(&mut self) -> Writing`
@@ -2252,6 +2487,7 @@ Methods:
 - `pub fn set_has_audio(&self, id: &str)`
 - `pub fn set_voices(&self, voices: &[(&str, &str, bool)])`: F-SDK-9970: offer these reading voices (id, label, has a speed control); the first is in use.
 - `pub fn set_level(&self, level: f32)`: F-SDK-9970: the sound level the port reports.
+- `pub fn set_stored_model(&self, id: &str)`: KI-45504: a writing model that was stored earlier and is no longer in the list (the port keeps it as it is).
 - `pub fn set_allowed(&self, on: bool)`
 - `pub fn set_ready(&self, r: Result<(), &str>)`
 - `pub fn set_output(&self, r: Result<(), &str>)`
@@ -2262,8 +2498,35 @@ Methods:
 - `pub fn type_out(&self)`: The pretend model writes the next paragraph.
 - `pub fn finish_write(&self)`: The pretend model is done.
 - `pub fn fail_write(&self, why: &str)`
+- `pub fn set_word_timing(&self, on: bool)`: The fake gives the word being said (`true`) or only the sentence, as an engine without timing does (`false`, the default).
+- `pub fn step_word(&self)`: The word being said ends: the next word of the sentence is said, or the next sentence starts. A paused reading does not move.
 - `pub fn step(&self)`: The sentence being said ends: the next one starts, or the reading is done.
 - `pub fn fail_read(&self, why: &str)`: The reading stops by itself with this sentence.
+
+## `talestools`  (`crates/iyakki-ui-sdk/src/talestools.rs`)
+
+What the Tales app tells the assistant about itself: its tool specs, its declaration (F-ASSIST-58) and its skill, kept in the SDK beside the Tales port so the assistant's run
+engine (`iyakki-chatrun`, below the apps) can declare Tales without depending on the app crate (ratchet `the_run_engine_lives_below_the_apps_and_the_image_tree_holds_no_apps`),
+and the app (which may depend on the SDK only) re-exports them. Nothing here draws or does I/O.
+
+### fn `declaration`
+
+What the app declares about its assistant tools and its skill (F-ASSIST-58, `iyakki_ui_sdk::declare`): every tool of [`tool_specs`] with the one-line purpose and
+the words a person uses for the ones that answer a plain wish, and the skill that teaches the assistant to use them (`skills/tales-stories.md`). The chat tool
+`tales_story_add` is the core's and is declared with the core's chat tools (`iyakki-chatrun`), under the same app.
+
+```rust
+pub fn declaration() -> crate::declare::AppDecl
+```
+
+### fn `tool_specs`
+
+The tools the app offers to the person's assistant: three free reads (the library, the story on the page, a story's text) and an asking tool for every change a
+control makes: write, stop writing, open, save, favourite, delete, PDF, read aloud and its pause, resume and stop.
+
+```rust
+pub fn tool_specs() -> Vec<ToolSpec>
+```
 
 ## `k8s`  (`crates/iyakki-ui-sdk/src/k8s.rs`)
 
@@ -2842,7 +3105,8 @@ Methods:
 - `pub fn add_forward(&self, namespace: &str, target: &str, remote: u16, local: u16) -> u32`: A forward that already runs (what another screen started).
 - `pub fn fail_next(&self, why: &str)`: The next change fails with this sentence.
 - `pub fn set_run_slow(&self, n: u32)`: The next change runs for `n` asks of `run_state` before it is done.
-- `pub fn set_down(&self, why: Option<&str>)`: The cluster cannot be asked: the table says why.
+- `pub fn set_cluster_state(&self, key: &str, state: ClusterState)`: The cluster cannot be asked: the table says why. The state the cluster `key` reads now (a test stops or starts the managed cluster while the screen is open).
+- `pub fn set_down(&self, why: Option<&str>)`
 - `pub fn set_slow(&self, n: u32)`: The next `n` detail asks answer `Loading`.
 - `pub fn asked(&self) -> Vec<String>`: Every call the app made that the cluster would have felt, in order (`list pods default`, `detail pods default/web`, `logs ...`, `select ...`).
 - `pub fn add_pods(&self, n: usize)`: `n` more pods in `default` (`pod-0` ...): a long list to scroll.
@@ -5761,6 +6025,8 @@ Public fields:
 - `pub fork: bool`
 - `pub size_kb: Option<u64>`
 - `pub ssh_url: String`: The address to clone over SSH, as the host gave it (empty: the host gave none). Words only, never a key (F-SDK-7484).
+- `pub clone_url: String`: The address to clone over HTTP(S), as the host gave it, with the connection's own scheme and port (empty: the host gave none; the app then builds one from the host name) (KI-26400).
+- `pub web_url: String`: The address of the repository's page, as the host gave it (empty: the host gave none) (KI-26400).
 
 ### struct `RepoPage`
 
@@ -6133,6 +6399,9 @@ Methods:
 - `fn agent_detail(&mut self, _key: &str) -> Result<AgentDetail, String>  // has a default`: One agent's own panel: its timeline, the files it holds, the notes it added and the files another agent holds too (F-SDK-3103).
 - `fn agent_command(&mut self, _key: &str, _cmd: &AgentCmd) -> Result<String, String>  // has a default`: Stop, pause or resume an agent, or send it a message.
 - `fn agent_choose(&mut self, _key: &str, _path: &str, _first: &str) -> Result<String, String>  // has a default`: Choose whose change goes first in a file two agents both touched.
+- `fn first_view(&mut self) -> Option<bool>  // has a default`: The view a wide pane opens on, as the person chose it (F-SDK-3101): `Some(true)` the columns, `Some(false)` the list, `None` when the port keeps no choice.
+- `fn set_first_view(&mut self, _columns: bool) -> Result<String, String>  // has a default`: Keep the person's choice of the view a wide pane opens on (the columns or the list). A preference of the person's, so a read-only board may keep it.
+- `fn take_said(&mut self) -> Option<(String, bool)>  // has a default`: A sentence the host (the AI IDE) has for the person about something it was asked to do (an agent that could not start, and why): once, with whether it went well. The app shows it and reads the agents again.
 - `fn ready_policy(&mut self) -> String  // has a default`: What happens to rows that become ready (`ask`, `auto` or `leave`).
 - `fn set_ready_policy(&mut self, _policy: &str) -> Result<String, String>  // has a default`
 - `fn members(&mut self) -> Vec<Member>  // has a default`: The other computers of the person's fleet.
@@ -6211,6 +6480,7 @@ pub struct MemBoard(Rc<RefCell<Mem>>)
 Methods:
 
 - `pub fn new() -> MemBoard`
+- `pub fn host_says(&self, text: &str, ok: bool)`: The host has a sentence for the person (a test of what the port's `take_said` hands the app).
 - `pub fn demo() -> MemBoard`: A small project: nine rows over the five statuses, two phases, notes, blockers and tests.
 - `pub fn set_rows(&self, rows: Vec<Row>)`: Another program wrote the file: the rows change and so does the version (what an open edit form notices).
 - `pub fn version_now(&self) -> u64`
@@ -6223,6 +6493,7 @@ Methods:
 - `pub fn set_detail(&self, key: &str, d: AgentDetail)`: What the next `agent_detail` of this agent returns.
 - `pub fn agent(&self, key: &str) -> Option<AgentInfo>`
 - `pub fn set_members(&self, m: Vec<Member>)`
+- `pub fn set_totals(&self, t: &str)`: The header's totals line as the core writes it (the default is the short one of this fake).
 - `pub fn set_host(&self, on: bool)`: Whether a host (the AI IDE) takes hand-offs.
 - `pub fn row(&self, id: &str) -> Option<Row>`: The row `id`, as it is now.
 - `pub fn set_read_only(&self, on: bool)`
@@ -7126,6 +7397,34 @@ Variants:
 - `Failed(String)`: The speech engine failed: the sentence to show.
 - `Fixed { n: usize, text: String }`: The corrected wording of chunk `n`.
 - `FixFailed { n: usize, why: String }`: The corrector could not be used for chunk `n` (the words as heard stay): the sentence to show.
+- `Working { n: usize }`: Seamless dictation: chunk `n` is with the speech engine now (the recording goes on); its words are provisional until `Text` comes.
+- `Behind { queued: usize }`: Seamless dictation: this many chunks wait for the speech engine ("catching up"); 0 says it caught up.
+- `NotUnderstood { n: usize, why: String }`: Seamless dictation: the engine could not read chunk `n` (marked `[not understood]`); the recording goes on.
+- `Settled`: A seamless recording ended and every chunk has been answered (nothing more will come from it).
+
+### const `NOT_UNDERSTOOD`
+
+The mark written in the transcript for a chunk the engine could not read.
+
+```rust
+pub const NOT_UNDERSTOOD: &str =
+```
+
+### const `DEFAULT_CHUNK_PAUSE_MS`
+
+The pause that ends a chunk unless the person chose another, milliseconds (Fast 400, Normal 600, Patient 1000).
+
+```rust
+pub const DEFAULT_CHUNK_PAUSE_MS: u32 = 600
+```
+
+### const `PAUSE_CHOICES`
+
+The choices of the pause, in milliseconds, with their names.
+
+```rust
+pub const PAUSE_CHOICES: [(&str, u32); 3] = [(, 400), (, 600), (, 1000)]
+```
 
 ### trait `DictatePort`
 
@@ -7150,7 +7449,14 @@ Methods:
 - `fn set_keep_listening(&mut self, on: bool) -> Result<(), String>`
 - `fn fix_wording(&mut self) -> bool`: Correct my wording: each chunk is tidied by the person's own model in the background; the words as heard are always kept.
 - `fn set_fix_wording(&mut self, on: bool) -> Result<(), String>`
+- `fn pause_ms(&mut self) -> u32  // has a default`: How long a pause of quiet ends a chunk that is turned into words while the microphone stays on, milliseconds (Fast 400, Normal 600, Patient 1000).
+- `fn set_pause_ms(&mut self, _ms: u32) -> Result<(), String>  // has a default`
 - `fn copy_text(&mut self, text: &str)`: Put a text in the person's copy slot.
+- `fn model_supported(&mut self) -> bool  // has a default`: The model that corrects the wording and answers the Assistant pane, as the core names it (`provider/model`); the default is the chat model of Settings (`None`). When `model_supported` is false this host cannot say or change it, and the page shows no model line and no model button.
+- `fn model_id(&mut self) -> Option<String>  // has a default`: The model set for this page (None: the chat model of Settings).
+- `fn model_choices(&mut self) -> Vec<crate::assistant::Choice>  // has a default`: The models the picker offers (the core's list, with the zone labels of `model_zone`).
+- `fn model_zone(&mut self, _id: &str) -> Option<crate::modelpickercfg::Zone>  // has a default`: Where a model runs, for the picker's locality chips (this computer, the network, the internet).
+- `fn set_model(&mut self, _id: Option<&str>) -> Result<(), String>  // has a default`: Remember the person's choice for this page (`None`: back to the chat model). The consent card for a model on another machine is the Assistant port's, unchanged.
 - `fn assist(&mut self) -> Option<&mut dyn crate::assist::AssistPort>  // has a default`: The Assistant pane's port (F-SDK-3607): the person's own model proposes revisions. `None`: this host has none and the pane is not shown.
 
 ### struct `MemDictate`
@@ -7164,6 +7470,8 @@ pub struct MemDictate(Rc<RefCell<Mem>>, Option<crate::assist::MemAssist>)
 Methods:
 
 - `pub fn new() -> MemDictate`: Two microphones, a speech engine on this machine, the Voice right, keep listening and correct wording off.
+- `pub fn with_models(self, current: Option<&str>, models: &[(&str, &str)]) -> MemDictate`: The same port with a model setting: the one now set (None: the chat model) and the models offered as (id, label).
+- `pub fn model_id(&self) -> Option<String>`: The model set now.
 - `pub fn with_assist(self, a: crate::assist::MemAssist) -> MemDictate`: The same port with the Assistant pane over this in-memory model.
 - `pub fn no_mic() -> MemDictate`
 - `pub fn no_engine() -> MemDictate`
@@ -7175,7 +7483,13 @@ Methods:
 - `pub fn elapse(&self, secs: u32)`: Seconds pass while recording: at five minutes the port ends the recording by itself.
 - `pub fn pause_now(&self)`: The speaker paused: the recording ends (as the person chose).
 - `pub fn noise_now(&self)`: Only noise is heard: the recording ends with the noise sentence.
+- `pub fn phrase(&self, text: &str)`: Seamless dictation: a phrase is turned into words while the recording goes on (the port stays recording).
+- `pub fn working(&self)`: Seamless dictation: chunk is with the engine and has not come back yet (the newest chunk is provisional).
+- `pub fn fixed_later(&self, n: usize, text: &str)`: The corrected wording of chunk `n` comes now (the recording goes on).
+- `pub fn behind(&self, queued: usize)`: Seamless dictation: the engine falls behind.
+- `pub fn unreadable(&self, why: &str)`: Seamless dictation: a chunk could not be read.
 - `pub fn fix_fails(&self, why: &str)`: The next corrections fail with this sentence.
+- `pub fn stt_fails(&self, why: &str)`: The next speech to text fails with this sentence (a provider's answer).
 - `pub fn asked(&self) -> Vec<String>`
 - `pub fn copied(&self) -> Vec<String>`
 - `pub fn chosen(&self) -> Option<String>`

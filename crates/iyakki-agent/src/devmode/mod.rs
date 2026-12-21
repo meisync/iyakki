@@ -78,6 +78,9 @@ pub mod handsofftools;
 pub mod strategytools;
 pub mod toolboxmap;
 pub mod bgtools;
+pub mod setup;
+pub mod cli_setup;
+pub mod setuptools;
 pub mod wstools;
 pub mod restarttools;
 pub mod input;
@@ -109,7 +112,11 @@ mod tests_restart;
 #[cfg(test)]
 mod tests_trusted;
 #[cfg(test)]
+mod tests_provider_http;
+#[cfg(test)]
 mod tests_devtrust;
+#[cfg(test)]
+mod tests_devkeep;
 #[cfg(test)]
 mod devssh_tests;
 #[cfg(test)]
@@ -120,6 +127,10 @@ mod handsoff_tests;
 mod toolboxmap_tests;
 #[cfg(test)]
 mod bgtools_tests;
+#[cfg(test)]
+mod setup_tests;
+#[cfg(test)]
+mod setuptools_tests;
 #[cfg(test)]
 mod wstools_tests;
 #[cfg(test)]
@@ -168,6 +179,9 @@ mod tests_kubepull;
 mod tests_fw;
 #[cfg(test)]
 mod tests_pairing;
+pub mod findbykey;
+#[cfg(test)]
+mod findbykey_tests;
 #[cfg(test)]
 mod tests_relay;
 
@@ -407,7 +421,7 @@ impl DevMode {
             self.shell_forget_all();
             self.fw_clear();
             self.ssh_close("developer mode switched off automatically");
-            self.log("system", "", "devmode.off", "switched off automatically: its time was up", true);
+            self.log("system", "", "devmode.off", &format!("switched off automatically by its timer: the time was up (until {}); the port is closed and every grant ended with it", stamp(st.until)), true);
             return false;
         }
         true
@@ -429,7 +443,7 @@ impl DevMode {
         let hours = if old.enabled && (self.restart_persist_valid() || self.trusted_kept_valid()) { 0 } else { hours };
         let st = State { enabled: true, by: user.into(), since: now, until: if hours == 0 { 0 } else { now + hours as i64 * 3600 }, port: old.port };
         self.write("state.json", &st)?;
-        self.log(user, user, "devmode.on", &if hours == 0 { "until switched off".to_string() } else { format!("for {hours} h") }, true);
+        self.log(user, user, "devmode.on", &if hours == 0 { "until switched off".to_string() } else { format!("for {hours} h, until {}", stamp(st.until)) }, true);
         Ok(st)
     }
 
@@ -646,13 +660,18 @@ impl DevMode {
         let f = self.fw_state();
         let keys = self.keys();
         let mut peers: Vec<String> = f.key_addrs.iter().filter(|(k, _)| keys.iter().any(|x| &x.key == *k)).map(|(_, a)| a.clone()).collect();
+        // a computer the person kept trusted may get a new address from the router: its whole /24 is allowed (KI-28700)
+        let kept: Vec<String> = self.trusted_kept_names();
+        let mut wide: Vec<String> = f.key_addrs.iter().filter(|(k, _)| keys.iter().any(|x| &x.key == *k && kept.contains(&x.name))).map(|(_, a)| a.clone()).filter(|a| is_local_ip(a)).collect();
+        wide.sort();
+        wide.dedup();
         peers.extend(f.extra.iter().cloned());
         peers.retain(|p| is_local_ip(p));
         peers.sort();
         peers.dedup();
         // the pairing request only counts while the pairing it was made for is open (a pairing that completed or ran out consumes it)
         let pair_until = if f.pair_until > self.now() && self.pairing().is_some() { f.pair_until } else { 0 };
-        FwWant { on, until: st.until, port: st.port(), peers, pair_until, network_wide: f.network_wide, ssh: on && self.ssh_status().is_some() }
+        FwWant { on, until: st.until, port: st.port(), peers, pair_until, network_wide: f.network_wide, ssh: on && self.ssh_status().is_some(), wide }
     }
 
     fn fw_state(&self) -> FwState {
@@ -683,8 +702,10 @@ impl DevMode {
         }
         let mut f = self.fw_state();
         if f.key_addrs.get(key_hex).map(String::as_str) != Some(addr) {
-            f.key_addrs.insert(key_hex.to_string(), addr.to_string());
+            let old = f.key_addrs.insert(key_hex.to_string(), addr.to_string());
             let _ = self.write("fwallow.json", &f);
+            let name = self.find_key(key_hex).map_or_else(|| "?".to_string(), |k| k.name);
+            self.log("system", "", "devmode.addr.changed", &format!("{name} now connects from {addr}{}", old.map_or(" (first sight)".to_string(), |o| format!(" (was {o}); the firewall rule follows within seconds"))), true);
         }
     }
 
@@ -763,6 +784,34 @@ impl DevMode {
     pub fn log(&self, who: &str, account: &str, action: &str, detail: &str, ok: bool) {
         let a = Activity { time: self.now(), who: clean(who, 40), account: clean(account, 40), action: clean(action, 40), detail: clean(detail, 300), ok };
         append_capped(&self.dir.join("activity.log"), &format!("{}\n", serde_json::to_string(&a).unwrap_or_default()), ACTIVITY_CAP);
+    }
+
+    /// The newest `n` lines that are changes of developer access (`devmode.*`: on and off and why, the port, grants and their end, keys and
+    /// scopes, pairing windows, firewall changes, addresses, refusals with their reason word), newest first. The same file as [`DevMode::activity`]
+    /// (`activity.log`, on the data volume, at most 2 x 512 KB); an app install or a log read is not among them.
+    pub fn access_log(&self, n: usize) -> Vec<Activity> {
+        self.activity(ACTIVITY_CAP as usize / 40).into_iter().filter(|a| a.action.starts_with("devmode.")).take(n).collect()
+    }
+
+    /// The developer port was opened or closed by the watcher, and why (a reason from a fixed list of words, never a secret).
+    pub fn note_listener(&self, open: bool, why: &str) {
+        self.log("system", "", if open { "devmode.port.open" } else { "devmode.port.closed" }, why, true);
+    }
+
+    /// The process started: what developer mode looked like at that moment (the first line after a restart).
+    pub fn note_boot(&self) {
+        let st = self.state();
+        let until = if st.until == 0 { "no switch-off time".to_string() } else { format!("until {}", stamp(st.until)) };
+        let on = if st.enabled { "on" } else { "off" };
+        self.log("system", "", "devmode.boot", &format!("started: developer mode {on}, {until}, {} paired, {} trusted, {} restart grant(s), clock {}", self.keys().len(), self.trusted_load().grants.len(), self.restart_load().grants.len(), stamp(self.now())), true);
+    }
+
+    /// The wall clock stepped by `secs` against the monotonic one (a suspend, a time server setting a clock that had no battery): a step of
+    /// two minutes or more is logged, because every timer of developer mode and every signature check reads this clock.
+    pub fn note_clock_step(&self, secs: i64) {
+        if secs.abs() >= auth::SKEW_SECS {
+            self.log("system", "", "devmode.clock.step", &format!("the clock moved {secs} s at once (suspend or time server); switch-off times and request signatures follow it"), true);
+        }
     }
 
     /// The newest `n` actions, newest first.

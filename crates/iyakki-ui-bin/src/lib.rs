@@ -32,12 +32,18 @@ pub struct Args {
     pub fb: String,
     /// The core started this program again after a crash: restore the apps (F-SHELL-65, developer mode only; the program decides).
     pub restore: bool,
+    /// The display was already up when the core started this program (a restart of it, a live push, F-SPLIT-60): no boot screen, no pan, no console call,
+    /// no mode set.
+    pub quiet: bool,
+    /// The card handle the core kept from the program before, inherited by this one, and the card it belongs to (`--drm-fd N --drm-card PATH`).
+    pub kept_card: Option<(i32, String)>,
 }
 
-pub const USAGE: &str = "usage: iyakki-ui (--socket PATH | --in-process) [--fb /dev/fb0] [--restore]";
+pub const USAGE: &str = "usage: iyakki-ui (--socket PATH | --in-process) [--fb /dev/fb0] [--restore] [--quiet-start [--drm-fd N --drm-card PATH]]";
 
 pub fn parse(a: &[String]) -> Result<Args, String> {
     let (mut mode, mut fb, mut restore) = (None, "/dev/fb0".to_string(), false);
+    let (mut quiet, mut drm_fd, mut drm_card) = (false, None::<i32>, None::<String>);
     let mut it = a.iter();
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -45,10 +51,19 @@ pub fn parse(a: &[String]) -> Result<Args, String> {
             "--in-process" => mode = Some(Mode::InProcess),
             "--fb" => fb = it.next().ok_or("--fb needs a path")?.clone(),
             "--restore" => restore = true,
+            "--quiet-start" => quiet = true,
+            "--drm-fd" => drm_fd = Some(it.next().ok_or("--drm-fd needs a number")?.parse().ok().filter(|n| *n > 2).ok_or("--drm-fd needs a descriptor number above 2")?),
+            "--drm-card" => drm_card = Some(it.next().ok_or("--drm-card needs a path")?.clone()),
             other => return Err(format!("unknown argument {other}")),
         }
     }
-    Ok(Args { mode: mode.ok_or("one of --socket or --in-process is needed")?, fb, restore })
+    // a kept handle is only ever used by a quiet start, and only with the card it belongs to
+    let kept_card = match (quiet, drm_fd, drm_card) {
+        (true, Some(fd), Some(card)) => Some((fd, card)),
+        (_, None, None) => None,
+        _ => return Err("--drm-fd and --drm-card go together, with --quiet-start".into()),
+    };
+    Ok(Args { mode: mode.ok_or("one of --socket or --in-process is needed")?, fb, restore, quiet, kept_card })
 }
 
 /// The remote objects of the core over its UI socket (the program's services without the agent linked in, UI-RPC-DESIGN.md): every
@@ -147,7 +162,15 @@ mod tests {
 
     #[test]
     fn the_command_line_picks_one_mode_and_defaults_the_screen() {
-        assert_eq!(parse(&v(&["--socket", "/run/iyakki/ui/ui.sock", "--restore"])).unwrap(), Args { mode: Mode::Socket("/run/iyakki/ui/ui.sock".into()), fb: "/dev/fb0".into(), restore: true });
+        assert_eq!(parse(&v(&["--socket", "/run/iyakki/ui/ui.sock", "--restore"])).unwrap(), Args { mode: Mode::Socket("/run/iyakki/ui/ui.sock".into()), fb: "/dev/fb0".into(), restore: true, quiet: false, kept_card: None });
+        // F-SPLIT-60: a start while the display is up, with and without the card handle the core kept
+        let q = parse(&v(&["--socket", "/s", "--restore", "--quiet-start", "--drm-fd", "9", "--drm-card", "/dev/dri/card1"])).unwrap();
+        assert!(q.quiet && q.kept_card == Some((9, "/dev/dri/card1".to_string())));
+        let q = parse(&v(&["--socket", "/s", "--quiet-start"])).unwrap();
+        assert!(q.quiet && q.kept_card.is_none());
+        assert!(parse(&v(&["--socket", "/s", "--drm-fd", "9", "--drm-card", "/dev/dri/card1"])).is_err(), "a kept handle without a quiet start is refused");
+        assert!(parse(&v(&["--socket", "/s", "--quiet-start", "--drm-fd", "9"])).is_err(), "the handle and its card go together");
+        assert!(parse(&v(&["--socket", "/s", "--quiet-start", "--drm-fd", "1", "--drm-card", "/x"])).is_err(), "never the standard descriptors");
         assert_eq!(parse(&v(&["--in-process", "--fb", "/dev/fb1"])).unwrap().fb, "/dev/fb1");
         assert!(parse(&v(&[])).is_err(), "no mode is an error, not a guess");
         assert!(parse(&v(&["--socket"])).is_err());
@@ -174,6 +197,7 @@ mod tests {
             flows: None,
             assistant: None,
             cameras: None,
+            stereo: None,
             appevents: None,
             rpc: with_rpc.then(|| std::sync::Arc::new(host) as std::sync::Arc<dyn iyakki_ui_client::server::RpcServe>),
             ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]),

@@ -80,7 +80,16 @@ impl Sdk {
         let port = CoreLabPort::with_rig(&w.cx, rig(w, true));
         let app = iyakki_app_lab::LabApp::new(Box::new(port));
         let host = Host::new(app, Look::default(), Arrangement::single(w_px, h_px), Box::new(MemDock::knowing(&["lab"])), Box::new(MemWallpaper::default()));
-        Sdk { host }
+        let mut sdk = Sdk { host };
+        sdk.on_home();
+        sdk
+    }
+
+    /// Start the vision model on the local Lemonade (`home`). The list starts with the servers on the network (Lane labfix, owner 2026-12-17), and `gpu` here is another
+    /// computer that asks for a Yes first; the tests that are not about that ask start where a person who chose the local model does (the same as `app` for the usual screen).
+    fn on_home(&mut self) {
+        // a world with no models has nothing to choose, and its test says so in words (the refusal tests), so the refusal here is not an error
+        let _ = self.host.app.run_tool("lab_model_set", &serde_json::json!({ "kind": "vision", "model": "\u{b7} on home" }).to_string());
     }
 
     fn tap(&mut self, name: &str) {
@@ -300,6 +309,7 @@ fn both_screens_refuse_a_video_without_ffmpeg_in_words_and_send_nothing() {
     pump(&mut a, &wu.cx);
     let usual = a.status_text().map(|(t, _)| t.to_string()).unwrap_or_default();
     let mut sdk = Sdk { host: Host::new(iyakki_app_lab::LabApp::new(Box::new(CoreLabPort::with_rig(&ws.cx, rig(&ws, false)))), Look::default(), Arrangement::single(1280, 720), Box::new(MemDock::knowing(&["lab"])), Box::new(MemWallpaper::default())) };
+    sdk.on_home();
     let said = sdk.host.app.run_tool("lab_video_ask", &serde_json::json!({ "question": "What happens?", "path": video_file(&ws) }).to_string()).err().unwrap_or_else(|| sdk.host.app.message().map(|m| m.0.clone()).unwrap_or_default());
     assert!(usual.contains("ffmpeg") && said.contains("ffmpeg"), "{usual} / {said}");
     assert!(vis_calls(&wu).is_empty() && vis_calls(&ws).is_empty(), "nothing was sent");
@@ -351,11 +361,12 @@ fn both_screens_use_the_camera_only_after_a_yes() {
     assert_eq!((wu.camera_calls.load(Ordering::SeqCst), ws.camera_calls.load(Ordering::SeqCst)), (1, 1), "one shot each after the yes");
 }
 
-/// F-SDK-7424 (a parity test of what both screens already do), the screen: the screen is looked at only after a yes, and the same picture (shrunk the same way) goes to
-/// the vision model with the same model and question and the same audit lines on both. The usual screen takes the shot at the yes and asks at Ask; the SDK app takes it at the
-/// second ask after Allow (the same kept difference as the camera).
+/// F-SDK-7424, the screen. KI-39803 (Lane labfix, owner 2026-12-17): the SDK app parked the screen as a picture source, so the two screens differ on purpose and this test
+/// says so instead of comparing. The usual screen still looks at the screen only after a yes and sends that picture to the vision model; the SDK app refuses the source in
+/// words that name the three that work, offers no Screen control, sends nothing and writes no `lab.screen` line. To compare them again, un-park the SDK source and restore
+/// the two-sided assertions from the history of this test.
 #[test]
-fn both_screens_look_at_the_screen_only_after_a_yes_and_send_the_same_picture_to_the_model() {
+fn the_screen_is_a_source_on_the_usual_screen_after_a_yes_and_parked_in_the_sdk_app() {
     let (wu, ws) = (world("lab-par-screen-usual", true), world("lab-par-screen-sdk", true));
     let mut a = app(&wu);
     a.switch(Tab::Vision);
@@ -366,18 +377,13 @@ fn both_screens_look_at_the_screen_only_after_a_yes_and_send_the_same_picture_to
     pump(&mut a, &wu.cx);
     a.handle(&Event::Key(Key::Ctrl('\n')), &wu.cx);
     pump(&mut a, &wu.cx);
-    let mut sdk = Sdk::new(&ws, 1280, 720);
-    let said = sdk.host.app.run_tool("lab_picture_ask", &serde_json::json!({ "question": "What is on the screen?", "source": "screen" }).to_string()).unwrap();
-    assert!(said.contains("asked") && vis_calls(&ws).is_empty(), "the SDK app asks first and sends nothing: {said}");
-    sdk.tap("Allow");
-    sdk.host.app.run_tool("lab_picture_ask", &serde_json::json!({ "question": "What is on the screen?", "source": "screen" }).to_string()).unwrap();
-    sdk.finish();
-    let (cu, cs) = (vis_calls(&wu), vis_calls(&ws));
-    assert_eq!((cu.len(), cs.len()), (1, 1), "one request each");
-    assert_eq!((&cu[0].provider, &cu[0].model, &cu[0].question), (&cs[0].provider, &cs[0].model, &cs[0].question));
-    assert_eq!(cu[0].images, cs[0].images, "the same shrunk screen reaches the model");
-    assert_eq!(lab_audit(&wu.cx), lab_audit(&ws.cx), "the same audit lines");
+    assert_eq!(vis_calls(&wu).len(), 1, "the usual screen sent the screen after the yes");
     assert!(lab_audit(&wu.cx).iter().any(|l| l.starts_with("lab.screen")), "{:?}", lab_audit(&wu.cx));
+    let mut sdk = Sdk::new(&ws, 1280, 720);
+    let said = sdk.host.app.run_tool("lab_picture_ask", &serde_json::json!({ "question": "What is on the screen?", "source": "screen" }).to_string()).unwrap_err();
+    assert_eq!(said, iyakki_app_lab::SCREEN_PARKED_WORDS, "the SDK app says the screen is parked");
+    assert!(!sdk.controls(1280, 720).iter().any(|n| n.contains("Screen")), "no Screen control is offered");
+    assert!(vis_calls(&ws).is_empty() && !lab_audit(&ws.cx).iter().any(|l| l.starts_with("lab.screen")), "nothing was sent and nothing was audited");
 }
 
 /// F-SDK-7424, the clipboard picture: with no picture on the clipboard both say so in words and send nothing; with one, the same picture goes to the model with the same
@@ -391,28 +397,33 @@ fn both_screens_take_a_clipboard_picture_say_when_there_is_none_and_send_the_sam
     a.switch(Tab::Vision);
     a.question.set("What is this?");
     let mut sdk = Sdk::new(&ws, 1280, 720);
-    // nothing on the clipboard
+    // nothing on the clipboard: the SDK app asks first, and after the Allow it says what to do (it lists the pictures now, KI-39804)
     crate::ui::clipboard::clear();
     click(&mut a, &wu.cx, "Clipboard picture");
     let usual = a.status_text().map(|(t, _)| t.to_string()).unwrap_or_default();
     sdk.host.app.run_tool("lab_picture_ask", &ask).unwrap();
     sdk.tap("Allow");
-    let said = sdk.host.app.run_tool("lab_picture_ask", &ask).err().unwrap_or_else(|| {
-        sdk.finish();
-        sdk.host.app.message().map(|m| m.0.clone()).unwrap_or_default()
-    });
+    let said = sdk.host.app.message().map(|m| m.0.clone()).unwrap_or_default();
     assert!(usual.contains("no picture") && said.contains("no picture"), "{usual} / {said}");
     assert!(vis_calls(&wu).is_empty() && vis_calls(&ws).is_empty(), "nothing was sent");
-    // a picture on the clipboard
+    // a picture on the clipboard: the SDK app takes the newest of its list when the tool names it (`clipboard:1`), after the person's Allow
     crate::ui::clipboard::copy_image(30, 20, vec![180; 30 * 20 * 4]);
     click(&mut a, &wu.cx, "Clipboard picture");
     pump(&mut a, &wu.cx);
     a.handle(&Event::Key(Key::Ctrl('\n')), &wu.cx);
     pump(&mut a, &wu.cx);
+    let ask1 = serde_json::json!({ "question": "What is this?", "source": "clipboard:1" }).to_string();
+    sdk.host.app.run_tool("lab_picture_ask", &ask1).unwrap();
+    sdk.tap("Allow");
+    // the Allow chose the newest picture; the next plain ask goes
     sdk.host.app.run_tool("lab_picture_ask", &ask).unwrap();
     sdk.finish();
     let (cu, cs) = (vis_calls(&wu), vis_calls(&ws));
     assert_eq!((cu.len(), cs.len()), (1, 1), "one request each");
     assert_eq!(cu[0].images, cs[0].images, "the same shrunk clipboard picture reaches the model");
-    assert_eq!(lab_audit(&wu.cx), lab_audit(&ws.cx), "the same audit lines");
+    // A difference kept on purpose (KI-39804): the SDK app lists the clipboard's pictures and audits the one the person picked.
+    let mut sdk_lines = lab_audit(&ws.cx);
+    assert!(sdk_lines.contains(&"lab.clipboard.pick picture 1".to_string()), "{sdk_lines:?}");
+    sdk_lines.retain(|l| !l.starts_with("lab.clipboard.pick"));
+    assert_eq!(lab_audit(&wu.cx), sdk_lines, "the same audit lines, but for the pick");
 }

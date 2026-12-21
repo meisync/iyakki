@@ -1,0 +1,164 @@
+{
+ "name": "d16t (tolerant, words) q2: SYSTEM: Overview (processor, memory, load, disks, network, host name, about), Processes (the UI program and the core in the list), Agents, Hardware (the machine, kernel, display, input devices) and Mine (nothing is running for the person); nothing is stopped",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SYSTEM"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Overview"
+  },
+  {
+   "expect-control": "Processes"
+  },
+  {
+   "expect-control": "Agents"
+  },
+  {
+   "expect-control": "Hardware"
+  },
+  {
+   "expect-control": "Mine"
+  },
+  {
+   "expect-text": "PROCESSOR"
+  },
+  {
+   "expect-text": "MEMORY"
+  },
+  {
+   "expect-text": "LOAD"
+  },
+  {
+   "expect-text": "AND"
+  },
+  {
+   "expect-text": "UPTIME"
+  },
+  {
+   "expect-text": "Host"
+  },
+  {
+   "expect-text": "name"
+  },
+  {
+   "expect-text": "IYAKKI"
+  },
+  {
+   "expect-text": "0.1.0"
+  },
+  {
+   "tap": "Processes"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "PID"
+  },
+  {
+   "expect-text": "sorted"
+  },
+  {
+   "expect-text": "processor"
+  },
+  {
+   "expect-text": "/usr/bin/iyakki-ui"
+  },
+  {
+   "expect-text": "--socket"
+  },
+  {
+   "expect-text": "dropbear"
+  },
+  {
+   "tap": "Agents"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "agent"
+  },
+  {
+   "expect-text": "run"
+  },
+  {
+   "expect-text": "going"
+  },
+  {
+   "tap": "Hardware"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "architecture:"
+  },
+  {
+   "expect-text": "x86_64"
+  },
+  {
+   "expect-text": "kernel:"
+  },
+  {
+   "expect-text": "Linux"
+  },
+  {
+   "expect-text": "version"
+  },
+  {
+   "expect-text": "INPUT"
+  },
+  {
+   "expect-text": "DEVICES"
+  },
+  {
+   "tap": "Mine"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Nothing"
+  },
+  {
+   "expect-text": "running"
+  },
+  {
+   "expect-text": "for"
+  },
+  {
+   "expect-text": "you"
+  },
+  {
+   "expect-control": "Stop (k)"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "PROCESSOR"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

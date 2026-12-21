@@ -17,7 +17,7 @@ fn admin() -> Actor {
 }
 
 fn confirm(typed: &str) -> Confirm {
-    Confirm { typed: typed.into(), second: true }
+    Confirm { typed: typed.into(), second: true, ..Default::default() }
 }
 
 type Log = RefCell<Vec<(String, String)>>;
@@ -229,7 +229,7 @@ fn confirmation_takes_the_drive_the_partition_or_the_exact_label_never_a_plain_y
     for bad in ["", "yes", "Yes", "ok", "work disk", "Work", "sdc2", "sdb"] {
         assert!(check_confirmation_for(disk, &op, &confirm(bad)).is_err(), "{bad}");
     }
-    assert!(check_confirmation_for(disk, &op, &Confirm { typed: "sdc1".into(), second: false }).unwrap_err().contains("second confirmation"));
+    assert!(check_confirmation_for(disk, &op, &Confirm { typed: "sdc1".into(), second: false, ..Default::default() }).unwrap_err().contains("second confirmation"));
     // a partition's label does not confirm a whole-table change
     assert!(check_confirmation_for(disk, &PartOp::NewTable(Table::Gpt), &confirm("Work Disk")).is_err());
 }
@@ -383,4 +383,35 @@ fn the_system_disk_busy_drives_and_unlocked_volumes_are_refused_for_format_and_r
     // only an administrator
     let e = d.apply_partition(&Actor { user: "sam".into(), role: Role::User, uid: 1001, gid: 1001, home: "/home/sam".into() }, "sdc", &PartOp::Reread, &confirm("sdc"), &|_, _| {}).unwrap_err();
     assert!(e.contains("administrator") || e.contains("no such drive"), "{e}");
+}
+
+#[test]
+fn erasing_an_unused_volume_with_a_system_label_asks_for_the_extra_confirmation() {
+    let (_f, d, _sys) = lab(&ALL);
+    add(&d, 40, FormatFs::Fat32, "IYAKKI-BOOT");
+    let plan = d.plan_partition(&admin(), "sdc", &PartOp::Format { number: 1, fs: FormatFs::Fat32, label: "X".into() }).unwrap();
+    assert!(plan.render().contains("looks like an IYAKKI system volume"), "{}", plan.render());
+    let l: Log = RefCell::new(vec![]);
+    for op in [PartOp::Format { number: 1, fs: FormatFs::Fat32, label: "X".into() }, PartOp::Delete { number: 1 }] {
+        let e = go(&d, op, "sdc1", &l).unwrap_err();
+        assert!(e.contains("looks like an IYAKKI system volume") && e.contains("Nothing was changed"), "{e}");
+    }
+    let ok = Confirm { typed: "sdc1".into(), second: true, iyakki_volume: true };
+    assert!(d.apply_partition(&admin(), "sdc", &PartOp::Format { number: 1, fs: FormatFs::Fat32, label: "X".into() }, &ok, &sink(&l)).is_ok());
+}
+
+#[test]
+fn the_live_volumes_of_the_running_system_are_never_erased_even_with_every_confirmation() {
+    let f = crate::disks_fake::machine();
+    f.add_disk("nvme2n1", 500_000, false, "/sys/devices/platform/pcie/nvme/nvme2/nvme2n1", "", "Pi NVMe", 512);
+    f.add_part("nvme2n1", "nvme2n1p1", 1, 2048, 100_000, crate::disks_fake::sb_fat32("IYAKKI-BOOT"));
+    f.add_part("nvme2n1", "nvme2n1p2", 2, 102_048, 300_000, crate::disks_fake::sb_ext4("IYAKKI-DATA"));
+    f.add_mount("nvme2n1p1", "/.stage1/boot", "vfat", "ro");
+    f.add_mount("nvme2n1p2", "/var/lib/iyakki", "ext4", "rw");
+    let d = f.disks();
+    let all = Confirm { typed: "nvme2n1p2".into(), second: true, iyakki_volume: true };
+    for op in [PartOp::Format { number: 2, fs: FormatFs::Fat32, label: "X".into() }, PartOp::Delete { number: 1 }, PartOp::NewTable(crate::disks::Table::Gpt)] {
+        assert!(d.apply_partition(&admin(), "nvme2n1", &op, &all, &|_, _| {}).is_err(), "{op:?}");
+    }
+    assert!(!f.wrote());
 }

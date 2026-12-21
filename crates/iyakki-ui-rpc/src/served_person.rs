@@ -112,6 +112,9 @@ pub(crate) fn serve_person(root: &ServicesRoot, reg: &Registry<'_>, method: &str
     if let Some(r) = crate::served_host_engines::serve_host_engines_root(root, reg, method) {
         return Some(r);
     }
+    if let Some(r) = crate::served_cameras::serve_cameras_root(root, reg, method) {
+        return Some(r);
+    }
     if let Some(r) = crate::served_proc_owner::serve_proc_owner_root(root, reg, method) {
         return Some(r);
     }
@@ -121,7 +124,17 @@ pub(crate) fn serve_person(root: &ServicesRoot, reg: &Registry<'_>, method: &str
     if let Some(r) = crate::served_power_read::serve_power_read_root(root, reg, method) {
         return Some(r);
     }
+    if let Some(r) = crate::served_ide_browser::serve_ide_browser_root(root, reg, method) {
+        return Some(r);
+    }
+    if let Some(r) = crate::served_sharing::serve_sharing_root(root, reg, method) {
+        return Some(r);
+    }
     if let Some(r) = crate::served_checkup_read::serve_checkup_read_root(root, reg, method) {
+        return Some(r);
+    }
+    // KI-16420: the Store card of the browser package is read by the core (remove with served_browser_card.rs)
+    if let Some(r) = crate::served_browser_card::serve_browser_card_root(root, reg, method) {
         return Some(r);
     }
     if let Some(r) = crate::served_lemonade_compute::serve_lemonade_compute_root(root, reg, method) {

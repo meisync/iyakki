@@ -29,8 +29,12 @@ impl BoardRunnerLink for Link {
     }
 }
 
+fn tmp_base() -> std::path::PathBuf {
+    std::env::temp_dir()
+}
+
 fn port(tag: &str, read_only: bool) -> (CoreBoardPort, Arc<Link>, String) {
-    let d = std::env::temp_dir().join(format!("iyakki-board-runner-{tag}-{}", std::process::id()));
+    let d = tmp_base().join(format!("iyakki-board-runner-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join("FEATURES.md");
     std::fs::write(&p, "| ID | Feature | Phase | Status | Priority | Progress | Notes |\n|---|---|---|---|---|---|---|\n| F-A-01 | First | P1 | planned | P1 | 0% | |\n").unwrap();
@@ -74,4 +78,33 @@ fn a_read_only_workspace_is_never_planned_and_a_port_without_the_runner_has_no_c
     plain.runner = None;
     assert_eq!(plain.plan_run(false).unwrap(), None, "no runner: the older way");
     assert!(plain.run_tests(false).unwrap_err().contains("AI IDE"));
+}
+
+#[test]
+fn a_run_started_from_the_tests_view_stores_its_results_and_its_coverage_and_the_report_shows_them_at_once() {
+    // KI-42400: the run went through the core and was said to have passed, but nothing was stored, so the view kept "no results".
+    let (mut p, link, ws) = port("stores", false);
+    let root = tmp_base().join(&ws);
+    assert_eq!(p.test_report().unwrap_err(), sdk::NO_TESTS);
+    *link.answer.lock().unwrap() = (0, "running 2 tests\ntest calc::orphan ... ok\ntest calc::adds ... FAILED\n".into());
+    let plan = p.plan_run(false).unwrap().unwrap();
+    p.run_planned(false, &plan).unwrap();
+    let stored = iyakki_shared::testresults::load(&root).expect("the run stored its results in .iyakki/test-results.json");
+    assert_eq!(stored.tests.len(), 2);
+    assert!(stored.ran_at > 0);
+    let rep = p.test_report().expect("the Tests view reads the stored results");
+    assert!(rep.unlinked.iter().any(|t| t.contains("calc::orphan")), "{:?}", rep.unlinked);
+    // coverage: the command prints a report; it is parsed and stored
+    *link.answer.lock().unwrap() = (0, "SF:src/a.rs\nDA:1,1\nDA:2,0\nend_of_record\n".into());
+    let plan = p.plan_run(true).unwrap().unwrap();
+    p.run_planned(true, &plan).unwrap();
+    let cov = iyakki_shared::coverage::load(&root).expect("the coverage run stored its report");
+    assert_eq!(cov.files["src/a.rs"], (1, 2));
+    assert_eq!(p.test_report().unwrap().coverage, Some(50));
+    // a run that prints nothing recognisable keeps what was stored, and says so
+    *link.answer.lock().unwrap() = (0, "all fine".into());
+    let plan = p.plan_run(false).unwrap().unwrap();
+    let said = p.run_planned(false, &plan).unwrap();
+    assert!(said.contains("no test results were stored"), "{said}");
+    assert_eq!(iyakki_shared::testresults::load(&root).unwrap().tests.len(), 2);
 }

@@ -12,7 +12,7 @@ use iyakki_core_api::sysinfo::{self, CpuTimes, SysRoots};
 use iyakki_core_api::devices::Disks;
 use iyakki_core_api::{HostFacts, Os};
 use iyakki_sec::policy::Policy;
-use iyakki_ui_sdk::system::{ClusterHealth, DiskLine, LiveRun, MineLine, ProcLine, Snapshot, SystemPort, WasmTask};
+use iyakki_ui_sdk::system::{ClusterHealth, DiskLine, LiveRun, MineLine, ProcLine, Snapshot, ThreadLine, SystemPort, WasmTask};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -34,7 +34,8 @@ pub fn snapshot_json(s: &Snapshot) -> Value {
             "installed": c.installed, "state": c.state, "line": c.line, "failed_reason": c.failed_reason, "data_bytes": c.data_bytes, "disk_pct": c.disk_pct,
             "restarts": c.restarts, "last_restart_reason": c.last_restart_reason, "checked_at": c.checked_at,
         }),
-        "procs": s.procs.iter().map(|p| json!({ "pid": p.pid, "user": p.user, "name": p.name, "cpu": p.cpu, "rss": p.rss, "service": p.service, "protected": p.protected })).collect::<Vec<_>>(),
+        "procs": s.procs.iter().map(|p| json!({ "pid": p.pid, "user": p.user, "name": p.name, "cpu": p.cpu, "rss": p.rss, "service": p.service, "protected": p.protected, "io_read": p.io_read, "io_write": p.io_write })).collect::<Vec<_>>(),
+        "threads": s.threads.iter().map(|t| json!({ "tid": t.tid, "name": t.name, "cpu": t.cpu })).collect::<Vec<_>>(),
         "runs": s.runs.iter().map(|r| json!({ "id": r.id, "user": r.user, "prompt": r.prompt, "started": r.started, "pending": r.pending, "steps": r.steps, "tokens": r.tokens, "last": r.last })).collect::<Vec<_>>(),
         "wasm": s.wasm.iter().map(|w| json!({ "id": w.id, "user": w.user, "entry": w.entry, "bytes": w.bytes, "started": w.started })).collect::<Vec<_>>(),
         "mine": s.mine.iter().map(|m| json!({ "pid": m.pid, "name": m.name, "owner": m.owner, "what": m.what, "net": m.net, "protected": m.protected })).collect::<Vec<_>>(),
@@ -108,6 +109,11 @@ pub struct ServicesSystem {
     last_net: Option<(std::time::Instant, u64, u64)>,
     last_disk: Option<(std::time::Instant, u64, u64)>,
     last_ticks: HashMap<u32, (std::time::Instant, u64)>,
+    /// The disk counters of every process at the last sample, and the rates between the last two (bytes per second, read and write).
+    last_threads: Option<(std::time::Instant, Vec<sysinfo::ThreadUse>)>,
+    threads: Vec<ThreadLine>,
+    last_io: Option<(std::time::Instant, HashMap<u32, sysinfo::DiskUse>)>,
+    proc_io: HashMap<u32, (f64, f64)>,
     net: (f64, f64),
     disk_io: (f64, f64),
     /// The machine's services (the dev cluster and its log) and the read-only facts of this computer (memory, hardware, disks).
@@ -141,6 +147,10 @@ impl ServicesSystem {
             last_net: None,
             last_disk: None,
             last_ticks: HashMap::new(),
+            last_io: None,
+            last_threads: None,
+            threads: Vec::new(),
+            proc_io: HashMap::new(),
             net: (0.0, 0.0),
             disk_io: (0.0, 0.0),
             svc,
@@ -258,6 +268,31 @@ impl SystemPort for ServicesSystem {
         rate(&mut self.last_disk, rw, &mut dio);
         self.disk_io = dio;
         let t = std::time::Instant::now();
+        if admin {
+            // the kernel's per-process disk counters, read by the core (this program), never by the screen's program
+            let pids: Vec<u32> = procs.iter().map(|p| p.pid).collect();
+            let now_io = crate::sysinfo::disk_use(&self.roots, &pids);
+            match &self.last_io {
+                Some((t0, before)) if t.duration_since(*t0).as_secs_f32() >= 0.5 => {
+                    self.proc_io = crate::sysinfo::io_rates(before, &now_io, t.duration_since(*t0).as_secs_f32());
+                    self.last_io = Some((t, now_io));
+                }
+                Some(_) => {}
+                None => self.last_io = Some((t, now_io)),
+            }
+        }
+        if admin {
+            // which thread of process 1 (the core) is busy: the answer to "the system itself uses a whole core"
+            let now_t = crate::sysinfo::thread_use(&self.roots, 1);
+            match &self.last_threads {
+                Some((t0, before)) if t.duration_since(*t0).as_secs_f32() >= 0.5 => {
+                    self.threads = crate::sysinfo::thread_rates(before, &now_t, t.duration_since(*t0).as_secs_f32()).into_iter().take(8).map(|(tid, name, cpu)| ThreadLine { tid, name, cpu }).collect();
+                    self.last_threads = Some((t, now_t));
+                }
+                Some(_) => {}
+                None => self.last_threads = Some((t, now_t)),
+            }
+        }
         let mut ticks = HashMap::new();
         let lines: Vec<ProcLine> = procs
             .iter()
@@ -267,7 +302,7 @@ impl SystemPort for ServicesSystem {
                     (p.ticks.saturating_sub(*k0) as f64 / sysinfo::TICKS_PER_SEC as f64 / dt * 100.0) as f32
                 });
                 ticks.insert(p.pid, (t, p.ticks));
-                ProcLine { pid: p.pid, user: p.user.clone(), name: p.name.clone(), cpu: cpu.unwrap_or(0.0), rss: p.rss, service: String::new(), protected: sysinfo::protected(p.pid).unwrap_or("").to_string() }
+                ProcLine { pid: p.pid, user: p.user.clone(), name: p.name.clone(), cpu: cpu.unwrap_or(0.0), rss: p.rss, service: String::new(), protected: sysinfo::protected(p.pid).unwrap_or("").to_string(), io_read: self.proc_io.get(&p.pid).map_or(0.0, |x| x.0), io_write: self.proc_io.get(&p.pid).map_or(0.0, |x| x.1) }
             })
             .collect();
         self.last_ticks = ticks;
@@ -298,6 +333,7 @@ impl SystemPort for ServicesSystem {
             sound: crate::audioout::summary_at(&self.roots.proc),
             cluster: cluster_health(&self.svc.k3sdev.health()),
             procs: lines,
+            threads: if admin { self.threads.clone() } else { Vec::new() },
             runs: self.live().into_iter().map(|r| LiveRun { id: r.id, user: r.user, prompt: r.prompt, started: r.started, pending: r.pending, steps: r.steps, tokens: r.tokens, last: r.last }).collect(),
             wasm: Vec::<WasmTask>::new(),
             mine: crate::procowner::mine(&self.roots, &crate::procowner::claims(), &self.user, admin).iter().map(mine_line).collect(),
@@ -394,12 +430,13 @@ mod tests {
         let audit = |_: &str, _: &str| {};
         let mut m = MemSystem::demo();
         let s = j(call_on(&mut m, &audit, "snapshot", "{}"));
-        for k in ["admin", "cpu_now", "cpus", "history", "mem_total", "mem_used", "swap_total", "swap_used", "zram", "load", "uptime_s", "temp", "scheduler", "disks", "net", "disk_io", "mac", "host_name", "about", "gpu", "sound", "cluster", "procs", "runs", "wasm", "mine", "hardware"] {
+        for k in ["admin", "cpu_now", "cpus", "history", "mem_total", "mem_used", "swap_total", "swap_used", "zram", "load", "uptime_s", "temp", "scheduler", "disks", "net", "disk_io", "mac", "host_name", "about", "gpu", "sound", "cluster", "procs", "threads", "runs", "wasm", "mine", "hardware"] {
             assert!(s.get(k).is_some(), "{k} is in the snapshot: {s}");
         }
         assert_eq!(s["load"].as_array().unwrap().len(), 3);
         assert_eq!(s["net"].as_array().unwrap().len(), 2);
         assert!(s["procs"][0]["pid"].is_u64() && s["cluster"]["state"].is_string());
+        assert!(s["procs"][0]["io_read"].is_f64() && s["procs"][0]["io_write"].is_f64(), "the disk rates of each process are in the wire: {}", s["procs"][0]);
         assert!(j(call_on(&mut m, &audit, "read_hardware", "{}"))["lines"].is_array());
         let sig = j(call_on(&mut m, &audit, "signal", r#"{"pid":4242,"hard":true,"mine":false}"#));
         assert!(sig.get("message").is_some() || sig.get("error").is_some(), "{sig}");

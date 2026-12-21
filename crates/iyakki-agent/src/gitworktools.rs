@@ -198,16 +198,35 @@ pub fn push_branch_check(b: &str) -> Result<(), String> {
 pub struct GitWorkTools {
     inner: Arc<dyn Tools>,
     env: Arc<GitWorkEnv>,
+    /// KI-48203: the folder of the workspace this run added last; relative paths of the file tools go into it.
+    added: std::sync::Mutex<Option<PathBuf>>,
 }
 
 impl GitWorkTools {
     pub fn new(inner: Arc<dyn Tools>, env: GitWorkEnv) -> GitWorkTools {
-        GitWorkTools { inner, env: Arc::new(env) }
+        GitWorkTools { inner, env: Arc::new(env), added: Default::default() }
     }
 
     /// The same tools over an environment that is shared (a chat builds one per message; tests wrap different inner tools).
     pub fn with_env(inner: Arc<dyn Tools>, env: Arc<GitWorkEnv>) -> GitWorkTools {
-        GitWorkTools { inner, env }
+        GitWorkTools { inner, env, added: Default::default() }
+    }
+
+    /// The arguments of a file tool aimed at the workspace added in this run: a relative path (no `..`, not `~`) is made a path inside it.
+    /// Everything else is passed as it came, and the scope checks of the inner tools decide as before.
+    fn aim<'a>(&self, name: &str, args: &'a Value) -> std::borrow::Cow<'a, Value> {
+        use std::borrow::Cow;
+        if !matches!(name, "write_file" | "edit_file" | "delete_file") {
+            return Cow::Borrowed(args);
+        }
+        let Some(root) = self.added.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return Cow::Borrowed(args) };
+        let Some(path) = args.get("path").and_then(Value::as_str) else { return Cow::Borrowed(args) };
+        if path.is_empty() || path.starts_with('/') || path.starts_with('~') || path.split('/').any(|c| c == "..") {
+            return Cow::Borrowed(args);
+        }
+        let mut v = args.clone();
+        v["path"] = Value::String(root.join(path.trim_start_matches("./")).display().to_string());
+        Cow::Owned(v)
     }
 
     fn may(&self, app: App, what: &str) -> Result<(), String> {
@@ -319,7 +338,15 @@ impl GitWorkTools {
             let n = text(args, "name");
             if n.is_empty() { real.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() } else { n }
         };
-        crate::workspace::Registry::load(&e.dir, &e.user).check_add(&name, &real).map_err(|m| if m.contains("is already the workspace") { format!("{m} (nothing to do)") } else { m })?;
+        // KI-48313: a folder that is already the workspace is still the folder this run writes relative paths into
+        crate::workspace::Registry::load(&e.dir, &e.user).check_add(&name, &real).map_err(|m| {
+            if m.contains("is already the workspace") {
+                *self.added.lock().unwrap_or_else(|x| x.into_inner()) = Some(real.clone());
+                format!("{m} (nothing to add). From now on write_file, edit_file and delete_file with a relative path work inside this workspace folder; give a full path to write somewhere else")
+            } else {
+                m
+            }
+        })?;
         Ok((real, name))
     }
 
@@ -808,11 +835,12 @@ impl Tools for GitWorkTools {
                 let (real, wname) = self.wanted_workspace(args)?;
                 let ws = crate::workspace::Registry::load(&self.env.dir, &self.env.user).add(&wname, &real)?;
                 (self.env.audit)("ide.workspace.add", &ws.root);
-                Ok(format!("Registered {} as the AI IDE workspace “{}”. Open it from the AI IDE tile.", ws.root, ws.name))
+                *self.added.lock().unwrap_or_else(|e| e.into_inner()) = Some(real);
+                Ok(format!("Registered {} as the AI IDE workspace “{}”. Open it from the AI IDE tile. From now on write_file, edit_file and delete_file with a relative path work inside this workspace folder; give a full path to write somewhere else.", ws.root, ws.name))
             }
             "ide_workspace_list" => self.may(App::Ide, "use the AI IDE").and_then(|_| self.list_workspaces()),
             n if crate::wsclonetools::is_ws_tool(n) => crate::wsclonetools::call(&self.env, n, args),
-            _ => self.inner.call(name, args),
+            _ => self.inner.call(name, &self.aim(name, args)),
         }
     }
 
@@ -830,7 +858,7 @@ impl Tools for GitWorkTools {
             "git_diff" => format!("Read a diff of the clone {}", text(args, "repo")),
             "ide_workspace_list" => "List the AI IDE workspaces".into(),
             n if crate::wsclonetools::is_ws_tool(n) => crate::wsclonetools::describe(n, args),
-            _ => self.inner.describe(name, args),
+            _ => self.inner.describe(name, &self.aim(name, args)),
         }
     }
 
@@ -838,14 +866,18 @@ impl Tools for GitWorkTools {
         if WRITE_TOOLS.contains(&name) {
             return self.card(name, args).ok();
         }
-        if READ_TOOLS.contains(&name) { None } else { self.inner.preview(name, args) }
+        if READ_TOOLS.contains(&name) { None } else { self.inner.preview(name, &self.aim(name, args)) }
+    }
+
+    fn unchanged(&self, name: &str, args: &Value) -> Option<String> {
+        if WRITE_TOOLS.contains(&name) || READ_TOOLS.contains(&name) { None } else { self.inner.unchanged(name, &self.aim(name, args)) }
     }
 
     fn refusal(&self, name: &str, args: &Value) -> Option<String> {
         if WRITE_TOOLS.contains(&name) {
             return self.card(name, args).err();
         }
-        if READ_TOOLS.contains(&name) { None } else { self.inner.refusal(name, args) }
+        if READ_TOOLS.contains(&name) { None } else { self.inner.refusal(name, &self.aim(name, args)) }
     }
 
     fn pre_approved(&self, name: &str) -> bool {

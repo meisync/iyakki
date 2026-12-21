@@ -55,6 +55,14 @@ pub fn fat_label(b: &[u8]) -> Option<String> {
     Some(String::from_utf8_lossy(&b[off..off + 11]).trim().to_string())
 }
 
+/// How often the synced one-byte write of the probe is made while the disk is healthy (milliseconds).
+pub const PROBE_EVERY_MS: u64 = 300_000;
+
+/// Whether the synced write is due: no earlier good write, or the last one is `PROBE_EVERY_MS` old.
+pub fn probe_due(last_ok_ms: Option<u64>, now_ms: u64) -> bool {
+    last_ok_ms.is_none_or(|l| now_ms.saturating_sub(l) >= PROBE_EVERY_MS)
+}
+
 static PROBE_BUSY: AtomicBool = AtomicBool::new(false);
 static PROBE_BYTE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
@@ -112,7 +120,18 @@ impl Env for SysEnv {
     }
 
     fn probe(&self) -> Probe {
-        probe_dir(Path::new(loss::DATA_DIR), PROBE_WAIT)
+        // the watcher looks once a second; the synced write (a data block, an inode and a journal commit each time) is made every PROBE_EVERY_MS
+        // while all is well, a look at the mount in between. Anything not Ok makes the next look a write again, so a failing disk is found as fast as before.
+        static LAST_WRITE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        static CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        let now = CLOCK.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1;
+        let last = LAST_WRITE_MS.load(Ordering::Relaxed);
+        if !probe_due((last != 0).then_some(last), now) {
+            return if std::fs::metadata(loss::DATA_DIR).is_ok() { Probe::Ok } else { Probe::Failed(5) };
+        }
+        let r = probe_dir(Path::new(loss::DATA_DIR), PROBE_WAIT);
+        LAST_WRITE_MS.store(if r == Probe::Ok { now } else { 0 }, Ordering::Relaxed);
+        r
     }
 
     fn candidates(&self) -> Vec<Candidate> {
@@ -558,6 +577,15 @@ mod tests {
         let watcher = watcher.split("on request (processes may start here)").next().unwrap_or(watcher);
         let needle = ["Command", "::new"].concat();
         assert!(!watcher.contains(&needle), "the look and the thread spawn no process");
+    }
+
+    /// Owner report 2026-12-20 (constant disk writes on an idle machine): the probe wrote and synced a byte every second. Written first (red: `probe_due` did not exist).
+    #[test]
+    fn the_synced_probe_write_is_made_every_five_minutes_not_every_second_and_at_once_after_a_failure() {
+        assert!(probe_due(None, 5), "no good write yet: write");
+        assert!(!probe_due(Some(1000), 2000) && !probe_due(Some(1000), 300_999), "the next looks in between only stat the mount");
+        assert!(probe_due(Some(1000), 301_000));
+        assert!(probe_due(Some(5000), 1000) == false, "a clock that stands still never writes more often");
     }
 
     #[test]

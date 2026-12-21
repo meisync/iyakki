@@ -15,6 +15,11 @@ mod chat_apptools_offer_tests;
 mod chat_soundvoice_tests;
 mod chat_embedmedia_tests;
 mod chat_hostname_tests;
+mod chat_tales_add_tests;
+mod chat_annotate_tests;
+mod chat_app_open_tests;
+mod chat_open_site_tests;
+mod toolreg_builtin_tests;
 mod chat_themes_tests;
 #[path = "../chat_monitor_tests.rs"]
 mod chat_monitor_tests;
@@ -56,3 +61,4 @@ fn the_apps_context_forwards_every_method_of_the_engines_context() {
     let apps = &apps[..apps.find("\n}\n").unwrap()];
     assert_eq!(names(engine), names(apps), "a method of RunCx has no forwarder on AppCx (or the other way round): add it in apps/mod.rs");
 }
+mod mine_spawn_tests;

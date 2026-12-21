@@ -113,6 +113,7 @@ pub const DEFS: &[Def] = &[
     Def { key: "model.vision", ty: Ty::Text(120), desc: "vision model: PROVIDER/MODEL (empty: the chat model if it can see pictures, else picked automatically)" },
     Def { key: "model.tidy", ty: Ty::Text(120), desc: "model that tidies dictated text and revises text: PROVIDER/MODEL (empty: the chat model; a small fast model answers sooner than a remote reasoning one)" },
     Def { key: "model.embedding", ty: Ty::Text(120), desc: "embedding model: PROVIDER/MODEL (empty: built-in)" },
+    Def { key: "learn.lesson_pictures", ty: Ty::Bool, desc: "LEARN lessons may ask the picture model for pictures (default off; a failed picture call writes the lesson without pictures)" },
     Def { key: "rag.top_k", ty: Ty::Int(1, 50), desc: "passages retrieved per question" },
     Def { key: "rag.use_external", ty: Ty::Bool, desc: "query external knowledge backends too" },
     Def { key: "store.daily_check", ty: Ty::Bool, desc: "look for app and system updates once a day (only the stores and update list address that were added; false: only when asked)" },
@@ -162,6 +163,7 @@ fn get_value(s: &Settings, key: &str) -> Option<Value> {
         "voice.echo_cancel" => json!(s.voice.echo_cancel),
         "voice.my_iyakki_wake_confirm" => json!(s.voice.my_wake_confirm),
         "voice.my_iyakki_cloud_stream" => json!(s.voice.my_cloud_stream),
+        "learn.lesson_pictures" => json!(s.learn_lesson_pictures),
         "voice.my_iyakki_wake_sensitivity" => json!(s.voice.my_wake_sens),
         "voice.my_iyakki_follow_ms" => json!(s.voice.my_follow_ms),
         "voice.pause_ms" => json!(s.voice.pause_ms),
@@ -258,6 +260,7 @@ fn apply(s: &mut Settings, key: &str, v: &Value) -> Result<(), String> {
         "voice.echo_cancel" => s.voice.echo_cancel = b.unwrap_or(false),
         "voice.my_iyakki_wake_confirm" => s.voice.my_wake_confirm = b.unwrap_or(false),
         "voice.my_iyakki_cloud_stream" => s.voice.my_cloud_stream = b.unwrap_or(false),
+        "learn.lesson_pictures" => s.learn_lesson_pictures = b.unwrap_or(false),
         "voice.my_iyakki_wake_sensitivity" => s.voice.my_wake_sens = n as u8,
         "voice.my_iyakki_follow_ms" => s.voice.my_follow_ms = n as u32,
         "voice.pause_ms" => s.voice.pause_ms = n as u32,
@@ -429,8 +432,17 @@ fn set_checked(svc: &Services, key: &str, v: &Value) -> Result<(), String> {
 // -------------------------------------------------------------------------------------------- providers
 
 /// `add`, `remove` or `key` for a model provider. The key is WRITE-ONLY: it goes into the system vault and is never returned.
-pub fn provider(svc: &Services, policy: &Policy, args: &Value) -> Result<Value, String> {
+///
+/// `args["allow_home_http"]` (the CLI flag `--allow-home-http`, owner decision 2026-12-17) is the one way a developer computer may save a provider whose key goes over plain
+/// http on the HOME network without the person pressing Allow on the device: only when `trusted` (the computer holds the Trusted dev computer switch, which the person
+/// switched on at the device), only for a home-network host (`ProviderCfg::plain_http_consent_needed`, never a public host), and with an audit line naming the computer,
+/// the provider and the host (never the key). Without the flag nothing changes. A changed URL clears the acknowledgement (`ProviderCfg::save_check`).
+pub fn provider(svc: &Services, policy: &Policy, args: &Value, who: &str, trusted: bool, audit: &dyn Fn(&str, &str)) -> Result<Value, String> {
     need_admin(policy)?;
+    let home_http = args["allow_home_http"].as_bool().unwrap_or(false);
+    if home_http && !trusted {
+        return Err("--allow-home-http needs the \"Trusted dev computer\" switch for this computer (Settings -> Developer mode, switched on at the device): without it the person presses Allow in Settings -> Models".into());
+    }
     let id = args["id"].as_str().unwrap_or("");
     if !valid_provider_id(id) {
         return Err("a provider id is lower-case letters, digits, - and _ (start with a letter, at most 32)".into());
@@ -458,23 +470,46 @@ pub fn provider(svc: &Services, policy: &Policy, args: &Value) -> Result<Value, 
             }
             // validate before the key is stored
             let mut copy = svc.settings.lock().unwrap_or_else(|e| e.into_inner()).get().clone();
+            if home_http {
+                // the one rule (`save_check`): home-network host only, a changed URL clears the old acknowledgement
+                let prev = copy.provider(id).cloned();
+                p.save_check(prev.as_ref(), true)?;
+            }
             copy.providers.retain(|x| x.id != id);
             copy.providers.push(p.clone());
             copy.validate().map_err(|e| e.to_string())?;
             if let Some(k) = key {
                 set_key(k)?;
             }
-            svc.settings.lock().unwrap_or_else(|e| e.into_inner()).upsert_provider(p).map_err(|e| e.to_string())?;
-            Ok(json!({ "added": id, "has_key": key.is_some() }))
+            let granted = home_http && p.plain_http_ack;
+            let detail = p.plain_http_audit_detail();
+            let mut st = svc.settings.lock().unwrap_or_else(|e| e.into_inner());
+            if granted { st.upsert_provider_consented(p) } else { st.upsert_provider(p) }.map_err(|e| e.to_string())?;
+            drop(st);
+            if granted {
+                audit(iyakki_shared::providers::PLAIN_HTTP_AUDIT_ACTION, &format!("{detail} from dev computer {who}"));
+            }
+            Ok(json!({ "added": id, "has_key": key.is_some(), "plain_http_ack": granted }))
         }
         "key" => {
             let mut st = svc.settings.lock().unwrap_or_else(|e| e.into_inner());
             let mut p = st.get().provider(id).cloned().ok_or_else(|| format!("there is no provider called {id}"))?;
+            let prev = p.clone();
             drop(st);
-            set_key(args["key"].as_str().unwrap_or(""))?;
+            let key = args["key"].as_str().unwrap_or("");
             p.key_ref = Some(format!("vault:{vault_name}"));
+            if home_http {
+                p.save_check(Some(&prev), true)?; // same URL keeps or grants the acknowledgement; checked before the key is stored
+            }
+            set_key(key)?;
+            let granted = home_http && p.plain_http_ack && !prev.plain_http_ack;
+            let detail = p.plain_http_audit_detail();
             st = svc.settings.lock().unwrap_or_else(|e| e.into_inner());
-            st.upsert_provider(p).map_err(|e| e.to_string())?;
+            if home_http && p.plain_http_ack { st.upsert_provider_consented(p) } else { st.upsert_provider(p) }.map_err(|e| e.to_string())?;
+            drop(st);
+            if granted {
+                audit(iyakki_shared::providers::PLAIN_HTTP_AUDIT_ACTION, &format!("{detail} from dev computer {who}"));
+            }
             Ok(json!({ "key_stored_for": id }))
         }
         "remove" => {

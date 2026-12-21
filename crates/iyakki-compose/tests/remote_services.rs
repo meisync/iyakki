@@ -61,11 +61,15 @@ fn machine(tag: &str) -> Machine {
 }
 
 fn machine_with(tag: &str, more: impl FnOnce(RpcRoots) -> RpcRoots) -> Machine {
+    machine_up(tag, Arc::new(Dead), more)
+}
+
+fn machine_up(tag: &str, up: Arc<dyn iyakki_proxy::Upstream>, more: impl FnOnce(RpcRoots) -> RpcRoots) -> Machine {
     iyakki_compose::wire();
     let d = iyakki_agent::testdir::short("iyakki-remsvc", tag);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    let svc = iyakki_agent::services::Services::open(&d.join("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
+    let svc = iyakki_agent::services::Services::open(&d.join("svc"), up.clone(), up).unwrap();
     let core = iyakki_agent::contract_local::core_for(&svc);
     let notes = Arc::new(Notes::default());
     let roots = more(RpcRoots::new().with_audit(notes.clone()));
@@ -372,4 +376,74 @@ fn the_file_scope_is_asked_of_the_core_and_answers_as_the_cores_own_rules_do() {
     assert_eq!(format!("{:?}", h.scope_roots(&forged, "ann", &data)), format!("{:?}", svc.scope_roots(&policy, "ann", &data)));
     assert!(h.scope_check_read(&forged, "ann", shadow).is_err(), "the claimed administrator policy does not open /etc/shadow");
     let _ = std::fs::remove_dir_all(&adir);
+}
+
+/// Answers like Google and keeps the key header of every request.
+#[derive(Default)]
+struct Google(Mutex<Vec<String>>);
+impl iyakki_proxy::Upstream for Google {
+    fn request(&self, _: &str, _: &str, h: &[(String, String)], _: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
+        self.0.lock().unwrap().push(h.iter().find(|(k, _)| k == "x-goog-api-key").map(|(_, v)| v.clone()).unwrap_or_default());
+        Ok(iyakki_proxy::UpstreamResponse { status: 200, body: br#"{"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}"#.to_vec() })
+    }
+}
+
+/// KI-24900: the Gemini Test button in the split UI said "vault is locked" although the person had signed in and the key was stored. The program has
+/// no vault (the plain value of a secret never crosses the socket), so the request is made by the core, which holds the unlocked vault.
+#[test]
+fn the_gemini_test_is_sent_by_the_core_that_holds_the_unlocked_vault_not_by_the_program() {
+    const KEY: &str = "AIzaSyFAKE-KEY-0123456789abcdef";
+    let google = Arc::new(Google::default());
+    let m = machine_up("gemini", google.clone(), |r| r);
+    let (h, svc) = (&m.remote, &m.svc);
+    let tier = iyakki_shared::gemini::Tier::Free;
+    // vault still locked in the core: the words say so
+    let e = h.gemini_ping("root", "gemini-2.5-flash", iyakki_shared::gemini::KEY_REF, tier).unwrap_err();
+    assert!(e.contains("not allowed yet"), "consent first: {e}");
+    iyakki_shared::gemini::grant(svc.dir(), "root").unwrap();
+    let e = h.gemini_ping("root", "gemini-2.5-flash", iyakki_shared::gemini::KEY_REF, tier).unwrap_err();
+    assert!(e.contains("locked") && !e.contains(KEY), "{e}");
+    // signed in: the core's vault is open and holds the key
+    svc.on_login("root", "rootpass12", true);
+    let e = h.gemini_ping("root", "gemini-2.5-flash", iyakki_shared::gemini::KEY_REF, tier).unwrap_err();
+    assert!(e.contains("No Gemini key is stored"), "not stored is told apart from locked: {e}");
+    svc.system_set("gemini-key", KEY).unwrap();
+    // the program's own secrets cannot see it (this was the whole bug) ...
+    assert!(h.secrets().resolve(iyakki_shared::gemini::KEY_REF, None).is_err());
+    assert!(h.secrets_api().has_ref(iyakki_shared::gemini::KEY_REF), "while the screen is told the key is stored");
+    // ... the core's route can
+    assert_eq!(h.gemini_ping("root", "gemini-2.5-flash", iyakki_shared::gemini::KEY_REF, tier).unwrap(), "OK");
+    assert_eq!(google.0.lock().unwrap().as_slice(), [KEY.to_string()]);
+    // another person's yes is not this person's
+    assert!(h.gemini_ping("amy", "gemini-2.5-flash", iyakki_shared::gemini::KEY_REF, tier).unwrap_err().contains("not allowed yet"));
+}
+
+/// KI-25200: the same mistake as the Gemini Test in other places: the program (MESH, the model-host test, the RAG backend test) read a key with its own
+/// secrets, which hold no system vault, and showed a false "locked" or "needs a token". Over the real socket the core reads the key; the program only
+/// names what to test.
+#[test]
+fn the_mesh_the_model_host_and_the_rag_tests_are_made_by_the_core_that_holds_the_unlocked_vault() {
+    const TOKEN: &str = "ACL-TOKEN-0123456789";
+    let up = Arc::new(Google::default());
+    let m = machine_up("keysincore", up.clone(), |r| r);
+    let (h, svc) = (&m.remote, &m.svc);
+    std::fs::write(svc.dir().join("mesh.json"), r#"{"address":"http://consul.lan:8500"}"#).unwrap();
+    let e = h.consul_request("GET", "http://consul.lan:8500/v1/agent/self", &[], b"").unwrap_err();
+    assert!(e.contains("locked") && !e.contains("ACL token"), "{e}");
+    svc.on_login("root", "rootpass12", true);
+    svc.system_set("consul-token", TOKEN).unwrap();
+    // the program's own secrets cannot see the token (this was the whole bug) ...
+    assert!(h.secrets().resolve("vault:consul-token", None).is_err());
+    assert!(h.secrets_api().has_ref("vault:consul-token"), "while the screen is told it is stored");
+    // ... the core's route can, and the token is only in the request the core sends
+    assert_eq!(h.consul_request("GET", "http://consul.lan:8500/v1/agent/self", &[], b"").unwrap().0, 200);
+    assert!(h.consul_request("GET", "http://other.example:8500/v1/agent/self", &[], b"").is_err());
+    let b = iyakki_shared::rag_ext::ExternalRag::Qdrant { id: "q".into(), url: "http://qdrant.lan:6333".into(), collection: "docs".into(), key_ref: Some("vault:rag-q-key".into()) };
+    assert!(h.rag_backend_test(b.clone()).is_err(), "no credential stored yet: nothing is sent");
+    svc.system_set("rag-q-key", "qdrant-KEY-0123456789").unwrap();
+    // the fake answers like Google, not Qdrant: only the credential step is under test here
+    if let Err(e) = h.rag_backend_test(b) {
+        assert!(!e.contains("locked") && !e.contains("credential"), "the core read the credential: {e}");
+    }
+    assert!(h.modelhost_test("nobody").unwrap_err().contains("No model host"));
 }

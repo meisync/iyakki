@@ -273,6 +273,8 @@ pub(super) mod ext;
 
 /// The least room (nominal pixels) the status text keeps beside the Model chip before the right-hand chips give way.
 const MIN_STATUS: f32 = 60.0;
+/// The icon of the composer row that stands for an error or warning (its tap does nothing: the text is in its tooltip).
+pub(super) const ERROR_ICON_TAB: usize = 1_400_900;
 
 /// The "Chats" list: pick a saved conversation to continue, or delete one.
 struct Picker {
@@ -2823,7 +2825,17 @@ impl ChatApp {
         let (plain, chat) = {
             let st = CxChat(cx).settings().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let s = st.get();
-            (s.providers.iter().filter(|p| p.enabled).flat_map(|p| p.models.iter().map(move |m| (p.id.clone(), m.clone()))).collect::<Vec<_>>(), s.chat.clone())
+            let mut plain: Vec<(String, String)> = Vec::new();
+            for p in s.providers.iter().filter(|p| p.enabled) {
+                // KI-37300: a provider whose list was never saved still lists the model chosen for it (the Settings chat model, the provider default)
+                let extra = p.default_model.iter().chain(s.chat.iter().filter(|c| c.provider == p.id).map(|c| &c.model));
+                for m in p.models.iter().chain(extra) {
+                    if !m.is_empty() && !plain.iter().any(|(pp, mm)| *pp == p.id && mm == m) {
+                        plain.push((p.id.clone(), m.clone()));
+                    }
+                }
+            }
+            (plain, s.chat.clone())
         };
         // Lane K2: with no Settings chat model (a first screen) the chooser opens at "Try without a key", where a free model is listed
         let none = chat.is_none();
@@ -3094,7 +3106,14 @@ impl ChatApp {
                 self.decide(cx, v)
             }
             Event::Key(Key::Ctrl('n')) if self.approval.is_some() => self.decide(cx, Verdict::Deny),
-            Event::Key(Key::Ctrl('n')) => self.new_chat(),
+            Event::Key(Key::Ctrl('n')) => {
+                // New chat started by the person: an agent chosen for the last chat is not carried over, the chat starts on the Settings model again
+                // (KI-37300). The chip's own condition says when that is possible (nothing running, a Settings model to go back to).
+                if self.builtin_chip_shown(cx) {
+                    self.choose_builtin(cx);
+                }
+                self.new_chat()
+            }
             Event::Key(Key::Ctrl('l')) => self.open_picker(cx),
             Event::Key(Key::Ctrl('p')) if self.run.is_none() && self.pending.is_none() => self.open_models(cx),
             // delete this chat: the list opens on it with the question already asked
@@ -3208,7 +3227,14 @@ impl ChatApp {
                 self.maybe_load_older();
             }
             Event::Key(Key::Ctrl('w')) | Event::Tab(900) => self.nav_open = !self.nav_open,
-            Event::Tab(901) => self.new_chat(),
+            Event::Tab(901) => {
+                // New chat started by the person: an agent chosen for the last chat is not carried over, the chat starts on the Settings model again
+                // (KI-37300). The chip's own condition says when that is possible (nothing running, a Settings model to go back to).
+                if self.builtin_chip_shown(cx) {
+                    self.choose_builtin(cx);
+                }
+                self.new_chat()
+            }
             Event::Tab(n) if *n >= 1000 => {
                 let busy = self.run.is_some() || self.pending.is_some();
                 if let (false, Some(m)) = (busy, self.nav_items.get(*n - 1000)) {
@@ -3565,13 +3591,31 @@ impl ChatApp {
             if !in_ide {
                 model_at = Some(area.x + side + g.text_width(15.0 * s, &i, Face::Sans) + 10.0 * s);
             }
-        } else if let Some(e) = &self.error {
-            let e = cx.os.disks().reword_failure(e);
-            // the error keeps to the room left of the Model chip: a failed answer is when the person wants to pick another model
-            let e = g.fit(15.0 * s, &e, Face::Sans, room_max);
-            g.text(area.x + side, sy, 15.0 * s, ERR, &e, Face::Sans);
+        } else if let Some(e) = self.error.clone() {
+            let e = cx.os.disks().reword_failure(&e);
+            // lane chatbar (owner 2026-12-17): the composer row never carries the sentence, only a small icon (warning for "sign in needed",
+            // error for a real failure) with the whole text in its tooltip and name; a tap opens the Login of the agent where there is one
+            let chosen = self.ext_id(cx);
+            let login = Self::sign_in_agent(chosen, &*CxChat(cx).ext_status(), &e);
+            let col = if login.is_some() { iyakki_uikit::ui::AMBER } else { ERR };
+            let d = 20.0 * s;
+            let (ix, iy) = (area.x + side, sy - 1.0 * s);
+            // in a window too narrow for the icon, the Model chip and the chips on the right, the Model chip (and the body) keep the room
+            let room = in_ide || ix + d + 8.0 * s + chips_w <= edge0;
+            let r = R::new(ix, iy, d, d);
+            if room {
+            g.circle(ix + d / 2.0, iy + d / 2.0, d / 2.0, [col[0], col[1], col[2], 60]);
+            g.rrect_outline(ix, iy, d, d, d / 2.0, 1.4, col);
+            let bw = g.text_width(14.0 * s, "!", Face::Bold);
+            g.text(ix + (d - bw) / 2.0, iy + (d - g.line_height(14.0 * s, Face::Bold)) / 2.0, 14.0 * s, col, "!", Face::Bold);
+            let ev = login.map_or(Event::Tab(ERROR_ICON_TAB), |n| Event::Tab(crate::agent_login::LOGIN_TAB + n));
+            g.hit(r, ev, &format!("{}: {e}", if login.is_some() { "Warning" } else { "Error" }));
+            if g.hovered(r) {
+                super::ide_chrome::tooltip(g, R::new(ix, iy, 0.0, d), s, &e, area);
+            }
+            }
             if !in_ide {
-                model_at = Some(area.x + side + g.text_width(15.0 * s, &e, Face::Sans) + 10.0 * s);
+                model_at = Some(if room { ix + d + 10.0 * s } else { ix });
             }
         } else if self.run.is_some() && self.approval.is_none() {
             let lead = match (self.autopilot, self.ext_choice.clone().flatten()) {
@@ -3971,7 +4015,7 @@ mod tests {
             app.error = Some("The model returned an error: the provider answered 503 and said the service is overloaded, please try again in a few minutes or use another provider".into());
             app.info = None;
             let g = render_with(&mut app, &cx, w, h);
-            assert!(g.hits.iter().any(|h| h.label == "Model ▾"), "{w}x{h}: the Model chip with an error showing");
+            assert!(g.hits.iter().any(|h| h.label == "Model ▾" || h.label.starts_with("Choose another model")), "{w}x{h}: the Model chip with an error showing");
             app.error = None;
             app.info = Some("Copied to the clipboard".into());
             let g = render_with(&mut app, &cx, w, h);

@@ -929,3 +929,26 @@ fn the_sdk_store_app_over_the_real_core_drags_between_groups_and_orders_inside_a
     app.drop_installed(&b, &a);
     assert!(app.message().is_some_and(|m| !m.1 && m.0.contains("by your groups first")));
 }
+
+#[test]
+fn the_installed_page_has_a_manage_groups_chip_that_opens_the_organise_menu_at_every_size_including_1920x1200() {
+    // KI-31700: on the HP at 1920x1200 the person found no way to rename or delete a group from the Installed page
+    let (cx, k, d) = world("mg-managechip");
+    publish(&d, 1, &k, &[skill("alpha", "1.0.0", &k)]);
+    let mut a = StoreApp::new(&cx);
+    add_folder(&mut a, &cx, &d);
+    install_cat(&mut a, &cx, "alpha");
+    a.switch(Section::Installed);
+    for (w, h) in SIZES.into_iter().chain([(1920, 1200)]) {
+        let g = draw(&mut a, &cx, w, h);
+        assert!(has_label(&g, "Manage groups (g)"), "{w}x{h}: {:?}", g.hits.iter().map(|h| &h.label).collect::<Vec<_>>());
+        all_inside(&g, w, h, "the installed page with the manage groups chip");
+        no_overlap(&g, w, h, |e| matches!(e, Event::Row(_) | Event::Tab(220..=240) | Event::Focus(_)), "rows, chips and the search box");
+    }
+    make_group(&mut a, &cx, "Work");
+    click_ev(&mut a, &cx, 1920, 1200, Event::Tab(manage::TAB_MANAGE));
+    match &a.mode {
+        Mode::Menu(m) => assert!(m.rows.iter().any(|r| r.0.starts_with("Rename group")) && m.rows.iter().any(|r| r.0.starts_with("Delete group")), "{:?}", m.rows.iter().map(|r| &r.0).collect::<Vec<_>>()),
+        _ => panic!("the chip opens the Organise menu"),
+    }
+}

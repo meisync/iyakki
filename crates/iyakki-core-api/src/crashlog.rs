@@ -7,6 +7,11 @@ use std::path::{Path, PathBuf};
 
 pub use iyakki_storage::crashlog::{wall, Unclean, LOG_SUBDIR};
 
+/// The words under "The last session ended unexpectedly" on Settings -> Overview: where the end is kept (the day file of the persistent system log).
+pub fn unclean_why(file: &str) -> String {
+    if file.is_empty() { "Open the log to see the last kernel messages before it stopped.".into() } else { format!("Open the log to see the last kernel messages before it stopped. They are in the day file {file}.") }
+}
+
 pub trait CrashLog: Send + Sync {
     /// The note of the last session that ended unexpectedly, if there is one.
     fn read_unclean(&self, dir: &Path) -> Option<Unclean>;
@@ -14,6 +19,10 @@ pub trait CrashLog: Send + Sync {
     fn latest_crash(&self, dir: &Path) -> Option<String>;
     /// The log of this boot, by file name.
     fn current_file(&self, dir: &Path) -> Option<String>;
+    /// The log of the day before the running one (the persistent log is kept by day), if there is one.
+    fn previous_file(&self, _dir: &Path) -> Option<String> {
+        None
+    }
     /// Is there a kept file of this name?
     fn has_file(&self, dir: &Path, name: &str) -> bool;
     /// The last `n` lines of a kept file.

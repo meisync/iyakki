@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use iyakki_agent_api::{DomainsMgr, SftpServer, SharedFolderMgr, SshTunnels, VpnManager};
 
-use crate::apps::chat_port::{AgentHelpers, UserData};
+use crate::apps::chat_port::UserData;
 use crate::apps::settings_port::PagePort;
 use crate::apps::AppCx;
 

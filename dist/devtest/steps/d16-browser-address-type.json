@@ -1,0 +1,41 @@
+{
+ "name": "d16: BROWSER, the address bar takes typed text (the control is named `field` and its focus name is empty: KI-29201, so the map lint refuses this file); Go and Enter are never pressed, no page is loaded, no login (no clear step: `clear` empties nothing in a field with no name, the form is left with Cancel)",
+ "steps": [
+  {
+   "expect-control": "Go"
+  },
+  {
+   "expect-control": "Reload"
+  },
+  {
+   "expect-control": "new tab"
+  },
+  {
+   "tap": "field"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "type": "example.invalid/dev16-not-loaded"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "d16-browser-address-typed.png"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "d16-browser-address-cleared.png"
+  },
+  {
+   "expect-control": "Go"
+  }
+ ]
+}

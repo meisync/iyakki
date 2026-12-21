@@ -111,6 +111,8 @@ pub trait RunsPort {
     fn stop(&mut self, id: &str) -> Result<(), RunsError>;
     /// Answer one waiting question of one of the person's own runs, once (the person's own tap on Approve or Deny).
     fn decide(&mut self, run: &str, call: &str, approve: bool) -> Result<(), RunsError>;
+    /// Put the selected words of an open run in the person's copy slot (KI-36000). The default does nothing (a host without a copy slot).
+    fn copy(&mut self, _text: &str) {}
 }
 
 #[derive(Default)]
@@ -120,6 +122,7 @@ struct Mem {
     calls: Vec<(String, String)>,
     errors: VecDeque<String>,
     audit: Vec<(String, String)>,
+    clipboard: Option<String>,
 }
 
 /// An in-memory port: runs and views you set, errors you queue (each is the answer of the next call), and a record of every call and audit line.
@@ -152,6 +155,10 @@ impl MemRuns {
         let mut m = self.0.borrow_mut();
         m.views.retain(|x| x.id != v.id);
         m.views.push(v);
+    }
+    /// What the app put in the copy slot last.
+    pub fn clipboard(&self) -> Option<String> {
+        self.0.borrow().clipboard.clone()
     }
     /// The next call (whatever it is) fails with this sentence; several are used one after the other.
     pub fn fail_next(&self, sentence: &str) {
@@ -208,6 +215,9 @@ impl RunsPort for MemRuns {
         }
         m.audit.push(("runs.tile.decide".into(), format!("run={run} call={call} verdict={}", if approve { "approve" } else { "deny" })));
         Ok(())
+    }
+    fn copy(&mut self, text: &str) {
+        self.0.borrow_mut().clipboard = Some(text.into());
     }
 }
 

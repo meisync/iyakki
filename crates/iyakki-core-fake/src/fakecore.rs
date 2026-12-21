@@ -26,6 +26,7 @@ pub struct FakeCore {
     assistant: crate::assistant::FakeAssistant,
     cameras: crate::cameras::FakeCameras,
     workspaces: crate::workspaces::FakeWorkspaces,
+    stereo: crate::stereo::FakeStereo,
     app_events: crate::appevents::FakeAppEvents,
     app_actions: crate::appactions::FakeAppActions,
     app_tools: iyakki_core_api::apptools::ToolBroker,
@@ -825,6 +826,10 @@ impl FakeCore {
         &self.app_events
     }
     /// The scripted camera views (cameras, frames, motion, the cards' effects and the audit lines).
+    /// The stereo facet over scripted pairs (F-CAM-26).
+    pub fn stereo_fake(&self) -> &crate::stereo::FakeStereo {
+        &self.stereo
+    }
     /// The scripted background workspaces (F-IDE-162).
     pub fn workspaces_fake(&self) -> &crate::workspaces::FakeWorkspaces {
         &self.workspaces
@@ -1001,6 +1006,9 @@ impl Core for FakeCore {
     }
     fn cameras(&self) -> &dyn iyakki_core_api::Cameras {
         &self.cameras
+    }
+    fn stereo(&self) -> &dyn iyakki_core_api::Stereo {
+        &self.stereo
     }
     fn workspaces(&self) -> &dyn iyakki_core_api::Workspaces {
         &self.workspaces

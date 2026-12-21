@@ -148,7 +148,7 @@ mod tests {
         assert!(tile_for(&cx, P::Sample).is_none(), "SAMPLE is the default");
         set_chosen(&*core, &user, "widgets", true).unwrap();
         assert_eq!(tile_for(&cx, P::Sample).map(|t| t.title()), Some("Widgets"));
-        // Radio has no switch since F-SDK-8702 (the SDK Radio is the only one); Markdown stays the usual screen; the SDK Calendar is the default now (it is in DEFAULT_ON, `classic-calendar` brings the old one back)
+        // Radio has no switch since F-SDK-8702 (the SDK Radio is the only one); Markdown stays the usual screen; most SDK apps are the default now (`default_on`, `classic-<id>` brings the old one back)
         assert!(tile_for(&cx, P::Markdown).is_none(), "no other app is touched");
         let mut t = WidgetsTile::new();
         let mut g = crate::gfx::Gfx::new(1280, 720);

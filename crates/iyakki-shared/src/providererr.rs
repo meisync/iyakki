@@ -9,6 +9,11 @@ pub fn plain_error(provider: &str, raw: &str) -> String {
     let who = if provider.trim().is_empty() { "The model provider".to_string() } else { provider.trim().to_string() };
     let l = raw.to_ascii_lowercase();
     let status: Option<u16> = raw.trim_start().strip_prefix("HTTP ").and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok());
+    // KI-48266: the request is bigger than the model's context window (a 4B model loaded with 16K): say what to do, not the server's count
+    let too_big = ["exceeds the available context size", "exceed_context_size", "context_length_exceeded", "maximum context length", "context length exceeded", "prompt is too long"].iter().any(|k| l.contains(k));
+    if too_big && !(l.contains("401") && l.contains("unauthor")) {
+        return format!("{who}: the request is bigger than this model's context window. In Settings, Models, pick a model with a bigger window (or raise the context size of this one on its server), then ask again.");
+    }
     let said = match status {
         Some(401 | 403) => format!("{who} refused the key. Check the key in Settings -> Models."),
         Some(404) if l.contains("not found for account") => format!("{who}: the key works, but its account cannot use this model. Make the key at build.nvidia.com (Get API Key, with the Cloud Functions service), then pick a model from the list in Settings -> Models."),

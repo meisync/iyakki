@@ -1,0 +1,35 @@
+{
+ "name": "q2: BEFORE an in-place restart of the core: SAMPLE is open on its Events pane with its heard lines; nothing is changed",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Events"
+  },
+  {
+   "tap": "Events"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Heard (newest last)"
+  },
+  {
+   "expect-text": "Last permission change:"
+  },
+  {
+   "expect-text": "Sample"
+  }
+ ]
+}

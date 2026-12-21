@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/h15-settings-search-type.json": {
+   "rows": {
+    "F-SDK-228": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "h15: Settings Search box: typed text narrows the page list (5 of 83 pages), clear brings it back, nothing opened or changed"
+  },
+  "dist/devtest/steps/h15-radio-search-type.json": {
+   "rows": {
+    "F-SDK-230": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "h15: RADIO Search languages: typed text narrows the languages to Tamil, clear brings the list back, nothing played"
+  },
+  "dist/devtest/steps/h15-git-search-type.json": {
+   "rows": {
+    "F-SDK-947": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "h15: GIT Search: typed text hides the repository that does not match, clear brings it back, nothing cloned"
+  }
+ }
+}

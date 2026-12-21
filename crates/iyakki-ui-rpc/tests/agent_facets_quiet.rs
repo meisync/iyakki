@@ -386,7 +386,7 @@ fn every_helpers_b6_method_is_served_or_named_quiet_with_its_reason() {
 const HELPERS_B4_SERVED: &[&str] = &[
     "provider_plain_error", "locality_label", "speech_server_of", "data_tab_context", "camera_sign_names",
     "touch_panel_names", "touch_probe", "touch_reset_now", "vault_pending_list", "voicepack_delete_local_model", "camera_stop_all_signs", "uptime_secs", "upnp_start_for", "cast_find", "cast_items",
-    "cast_play", "cast_stop", "cast_move", "cast_progress", "datasci_state", "datasci_verify", "upnp_subscribers",
+    "cast_play", "cast_stop", "cast_move", "cast_progress", "datasci_state", "datasci_verify", "upnp_subscribers", "upnp_serve_share_folders",
     "autopilot_saved", "pf_preflight", "pf_header_hint", "tile_run_tests", "workspace_prompt", "project_pinned_skills",
     // lane CA2 (2026-12-02, D-1202-9): the last four, each as a named call of the core (no closure, no live object, no program name from the screen)
     "calendar_ring", "sound_outputs", "doctor_slow_probe", "radio_languages",

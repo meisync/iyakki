@@ -128,8 +128,8 @@ impl iyakki_shared::agent::Tools for Radio {
     }
 }
 
-struct Rig {
-    sh: Shell,
+pub(crate) struct Rig {
+    pub(crate) sh: Shell,
     mic: FakeMic,
     said: Arc<M<Vec<String>>>,
     wire: Arc<Wire>,
@@ -198,7 +198,7 @@ fn reply(text: &str) -> Vec<Value> {
     vec![json!({"serverContent": {"inputTranscription": {"text": "hello there"}}}), json!({"serverContent": {"outputTranscription": {"text": text}}}), json!({"serverContent": {"turnComplete": true}})]
 }
 
-fn toast(sh: &Shell) -> String {
+pub(crate) fn toast(sh: &Shell) -> String {
     sh.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default()
 }
 
@@ -232,7 +232,7 @@ fn without_the_persons_yes_nothing_is_sent_the_line_is_shown_and_the_microphone_
 }
 
 #[test]
-fn it_is_off_by_default_and_the_key_says_where_to_turn_it_on() {
+fn gemini_is_off_by_default_and_the_key_goes_to_my_iyakki_with_its_consent_card() {
     let mut r = rig("gv-off", true, vec![], vec![]);
     gemini::update(r.sh.env.data_dir(), |c| {
         c.voice.enabled = false;
@@ -241,7 +241,8 @@ fn it_is_off_by_default_and_the_key_says_where_to_turn_it_on() {
     .unwrap();
     r.sh.gv.looked = 0;
     press_key(&mut r.sh);
-    assert!(toast(&r.sh).contains("off") && toast(&r.sh).contains("Settings"), "{}", toast(&r.sh));
+    assert!(toast(&r.sh).contains("My IYAKKI (default)"), "{}", toast(&r.sh));
+    assert!(r.sh.gv.consent && !r.sh.env.voice_settings().my_on, "asked, never turned on silently");
     assert!(!r.sh.gv.open() && r.wire.connects.load(Ordering::SeqCst) == 0);
 }
 
@@ -330,17 +331,21 @@ fn the_microphone_button_is_offered_only_when_the_assistant_is_on_and_starts_a_s
     }
     let mut g = Gfx::new(1280, 720);
     r.sh.render(&mut g);
-    assert!(!r.sh.hits().iter().any(|x| x.ev == Event::Tab(gv_impl::MIC)));
+    // Gemini switched off: the button stays, for the default agent (My IYAKKI, consent first)
+    assert!(r.sh.hits().iter().any(|x| x.ev == Event::Tab(gv_impl::MIC)));
+    assert!(!r.sh.gv.offered && r.sh.voice_agent() == gv_impl::VoiceAgent::MyIyakki);
 }
 
 #[test]
 fn the_microphone_button_sits_in_the_top_bar_on_the_home_screen_and_only_while_the_assistant_is_on() {
     let mut r = rig("gv-bar", true, vec![], vec![]);
-    assert!(!r.sh.bar_order().contains(&BarButton::GemVoice), "off by default: no button");
+    // My IYAKKI is the default agent and voice is allowed: the button has its place from the first frame (KI-35302), not a few beats later
+    assert!(r.sh.bar_order().contains(&BarButton::GemVoice), "voice allowed: the button is there at once");
+    let before = r.sh.bar_order();
     for _ in 0..70 {
         r.sh.handle(&Event::Tick);
     }
-    assert!(r.sh.bar_order().contains(&BarButton::GemVoice));
+    assert_eq!(r.sh.bar_order(), before, "the bar did not change as the beats settled");
     let mut g = Gfx::new(1280, 720);
     r.sh.render(&mut g);
     let hit = r.sh.hits().iter().find(|x| x.ev == Event::Tab(gv_impl::MIC)).expect("the Mic button");
@@ -400,4 +405,225 @@ fn a_tap_on_the_start_key_leaves_the_session_open_and_a_release_with_no_session_
     press_key(&mut r.sh);
     release_key(&mut r.sh);
     assert!(until(&mut r.sh, |s| !s.gv.open()), "the second press ends the session");
+}
+
+// ---- the split UI program (KI-25400, KI-25401) ----------------------------------------------------------------------------------------------
+// In the UI program the agent facade answers its quiet defaults for the Gemini facet (nothing serves it), so the shell must read the assistant's
+// settings from the data folder, like the Settings page does, and never from `agent.b0().gemini()`.
+
+fn as_the_ui_program(sh: &mut Shell) {
+    sh.agent = Arc::new(iyakki_agent_api::FakeAgentApi::default());
+}
+
+fn raw_key(st: &mut iyakki_apps::input::InputState, code: u16, value: i32) -> Vec<Event> {
+    st.feed(iyakki_apps::input::Raw { typ: iyakki_apps::input::EV_KEY, code, value }, None)
+}
+
+#[test]
+fn in_the_ui_program_the_microphone_button_is_in_the_top_bar_when_the_page_says_the_assistant_is_on() {
+    let mut r = rig("gv-ui-bar", true, vec![], vec![]);
+    as_the_ui_program(&mut r.sh);
+    for _ in 0..70 {
+        r.sh.handle(&Event::Tick);
+    }
+    assert!(r.sh.gv.offered, "the page reads 'On' from the data folder; the shell must too");
+    assert!(r.sh.bar_order().contains(&BarButton::GemVoice), "the microphone button is in the top bar");
+}
+
+#[test]
+fn in_the_ui_program_the_start_chord_is_the_shells_and_never_reaches_the_focused_widget() {
+    let mut r = rig("gv-ui-chord", true, vec![], vec![]);
+    as_the_ui_program(&mut r.sh);
+    for _ in 0..70 {
+        r.sh.handle(&Event::Tick);
+    }
+    let mut st = iyakki_apps::input::InputState::new(100, 50);
+    raw_key(&mut st, 125, 1);
+    let evs = raw_key(&mut st, 47, 1);
+    assert!(evs.contains(&Event::Fn(crate::fnkeys::FnKey::VoiceAssist, true)), "Super+V is the start key: {evs:?}");
+    assert!(!evs.iter().any(|e| matches!(e, Event::Key(_))), "no key is delivered to the focused widget: {evs:?}");
+    for e in &evs {
+        r.sh.handle(e);
+    }
+    assert!(until(&mut r.sh, |s| s.gv.open()), "the chord starts a session through the core");
+    raw_key(&mut st, 47, 0);
+    raw_key(&mut st, 125, 0);
+}
+
+#[test]
+fn the_start_chord_is_swallowed_with_one_line_even_while_the_assistant_is_off() {
+    let mut r = rig("gv-ui-off", true, vec![], vec![]);
+    as_the_ui_program(&mut r.sh);
+    gemini::update(r.sh.env.data_dir(), |c| {
+        c.voice.enabled = false;
+        Ok(())
+    })
+    .unwrap();
+    r.sh.gv.looked = 0;
+    r.sh.handle(&Event::Tick);
+    let mut st = iyakki_apps::input::InputState::new(100, 50);
+    raw_key(&mut st, 125, 1);
+    let evs = raw_key(&mut st, 47, 1);
+    assert!(evs.contains(&Event::Fn(crate::fnkeys::FnKey::VoiceAssist, true)), "still the shell's: {evs:?}");
+    assert!(!evs.iter().any(|e| matches!(e, Event::Key(_))), "{evs:?}");
+    for e in &evs {
+        r.sh.handle(e);
+    }
+    assert!(toast(&r.sh).contains("My IYAKKI (default)"), "{}", toast(&r.sh));
+    assert!(!r.sh.gv.open());
+    raw_key(&mut st, 47, 0);
+    raw_key(&mut st, 125, 0);
+    iyakki_apps::input::set_voice_chord(None);
+}
+
+// ---- the split UI program: the core serves no Gemini session (KI-30000) ----------------------------------------------------------------------
+// `RemoteGeminiLive` has no served call (the session's microphone, speaker and tools are objects that cannot cross the socket), so `spawn` answers the
+// trait's default `Fallback("unavailable: this core does not serve this call")` and the Home microphone button showed that sentence in red.
+
+fn unserved_session() -> iyakki_shared::geminilive_host::Running {
+    use iyakki_shared::geminilive_host::RunState;
+    iyakki_shared::geminilive_host::Running::new(
+        Arc::new(M::new(RunState::Fallback(iyakki_agent_api::facets_b6::UNAVAILABLE_B6.into()))),
+        Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        None,
+        Arc::new(|| {}),
+    )
+}
+
+#[test]
+fn an_unserved_gemini_session_says_what_it_means_and_never_the_raw_core_sentence() {
+    let mut r = rig("gv-unserved-words", true, vec![], vec![]);
+    r.sh.gv.running = Some(unserved_session());
+    r.sh.handle(&Event::Tick);
+    let t = toast(&r.sh);
+    assert!(!t.contains("does not serve this call"), "{t}");
+    assert!(t.contains("Gemini live voice (experimental)") && t.contains("My IYAKKI"), "{t}");
+}
+
+#[test]
+fn one_tap_goes_straight_to_my_iyakki_when_gemini_live_is_not_served_and_says_why() {
+    // KI-31800: the first tap used to show a toast and a second tap was needed; now the first tap lands on the My IYAKKI page
+    let mut r = rig("gv-one-tap", true, vec![], vec![]);
+    r.sh.env.settings().lock().unwrap().update(|s| s.voice.my_on = true).unwrap();
+    r.sh.gv.my_on = true;
+    r.sh.gv.looked = r.sh.tick.max(1);
+    r.sh.gv.running = Some(unserved_session());
+    r.sh.handle(&Event::Tick);
+    assert!(matches!(r.sh.screen, Screen::App(_, PApp::Voice)), "the first tap already opened the Voice app");
+    let t = toast(&r.sh);
+    assert!(t.contains("not served by this program") && t.contains("My IYAKKI (default)"), "{t}");
+    assert!(!t.contains("tap the microphone button again") && !t.contains("Tap the microphone button again"), "{t}");
+}
+
+#[test]
+fn with_my_iyakki_off_the_unserved_answer_opens_the_page_with_the_consent_card_and_never_a_dead_end_toast() {
+    let mut r = rig("gv-one-tap-off", true, vec![], vec![]);
+    r.sh.gv.running = Some(unserved_session());
+    r.sh.handle(&Event::Tick);
+    assert!(matches!(r.sh.screen, Screen::App(_, PApp::Voice)), "the page opens");
+    assert!(r.sh.gv.consent, "the consent card is up");
+    assert!(!r.sh.env.voice_settings().my_on, "never turned on silently");
+    let t = toast(&r.sh);
+    assert!(t.contains("My IYAKKI (default)") && !t.contains("not available in this program yet"), "{t}");
+}
+
+/// Gemini live off (never turned on in Settings -> Gemini voice), My IYAKKI as given.
+pub(crate) fn default_rig(tag: &str, my_on: bool) -> Rig {
+    let mut r = rig(tag, true, vec![], vec![]);
+    let dir = r.sh.env.data_dir().to_path_buf();
+    gemini::update(&dir, |c| {
+        c.voice.enabled = false;
+        Ok(())
+    })
+    .unwrap();
+    r.sh.env.settings().lock().unwrap().update(|s| s.voice.my_on = my_on).unwrap();
+    r.sh.gv.looked = 0;
+    r.sh.handle(&Event::Tick);
+    assert!(!r.sh.gv.offered, "Gemini live is off");
+    r
+}
+
+#[test]
+fn the_mic_with_gemini_off_and_my_iyakki_on_opens_the_page_on_the_talk_path_and_names_the_agent() {
+    let mut r = default_rig("gv-default-on", true);
+    assert_eq!(r.sh.voice_agent(), gv_impl::VoiceAgent::MyIyakki);
+    assert!(r.sh.voice_button_offered());
+    r.sh.voice_tap();
+    assert!(matches!(r.sh.screen, Screen::App(_, PApp::Voice)));
+    assert!(!r.sh.gv.consent, "already on: no card");
+    assert!(toast(&r.sh).contains("My IYAKKI (default)"), "{}", toast(&r.sh));
+    assert!(r.sh.gv.running.is_none(), "no Gemini session");
+}
+
+#[test]
+fn the_mic_with_my_iyakki_off_shows_one_consent_not_now_leaves_it_off_and_turn_on_turns_it_on() {
+    let mut r = default_rig("gv-default-off", false);
+    assert!(r.sh.voice_button_offered(), "the button is there for the default agent even when it is off");
+    r.sh.voice_tap();
+    assert!(r.sh.gv.consent && matches!(r.sh.screen, Screen::App(_, PApp::Voice)));
+    assert!(gv_impl::consent_question("", 60).contains("Turn on My IYAKKI voice assistant?") && gv_impl::consent_question("m1", 60).contains("answers with m1") && gv_impl::consent_question("", 60).contains("keeps listening until you stop it or it has been idle for 1 minute"));
+    r.sh.handle(&Event::Tab(gv_impl::CONSENT_NOT_NOW));
+    assert!(!r.sh.gv.consent && !r.sh.env.voice_settings().my_on, "Not now leaves it off");
+    r.sh.voice_tap();
+    assert!(r.sh.gv.consent, "asked again on the next tap");
+    r.sh.handle(&Event::Key(Key::Esc));
+    assert!(!r.sh.gv.consent && !r.sh.env.voice_settings().my_on, "Esc is Not now");
+    r.sh.voice_tap();
+    r.sh.handle(&Event::Tab(gv_impl::CONSENT_ON));
+    assert!(!r.sh.gv.consent && r.sh.env.voice_settings().my_on, "Turn on turns it on");
+    r.sh.gv.looked = 0;
+    r.sh.handle(&Event::Tick);
+    assert!(r.sh.gv.my_on);
+}
+
+#[test]
+fn turn_on_and_start_listening_turns_it_on_and_takes_the_talk_path() {
+    let mut r = default_rig("gv-default-listen", false);
+    r.sh.voice_tap();
+    r.sh.handle(&Event::Tab(gv_impl::CONSENT_LISTEN));
+    assert!(r.sh.env.voice_settings().my_on && !r.sh.gv.consent);
+    assert!(matches!(r.sh.screen, Screen::App(_, PApp::Voice)));
+    assert!(toast(&r.sh).contains("My IYAKKI (default)"), "{}", toast(&r.sh));
+}
+
+#[test]
+fn the_start_key_follows_the_same_rule_as_the_button() {
+    let mut r = default_rig("gv-default-key", false);
+    press_key(&mut r.sh);
+    assert!(r.sh.gv.consent, "key with My IYAKKI off: the consent card");
+    r.sh.handle(&Event::Tab(gv_impl::CONSENT_NOT_NOW));
+    r.sh.env.settings().lock().unwrap().update(|s| s.voice.my_on = true).unwrap();
+    r.sh.gv.looked = 0;
+    r.sh.handle(&Event::Tick);
+    r.sh.go_home();
+    for _ in 0..5 {
+        r.sh.handle(&Event::Tick);
+    }
+    press_key(&mut r.sh);
+    assert!(matches!(r.sh.screen, Screen::App(_, PApp::Voice)) && !r.sh.gv.consent && r.sh.gv.running.is_none());
+}
+
+#[test]
+fn with_gemini_on_and_served_the_mic_stays_on_gemini_live() {
+    let mut r = rig("gv-default-gemini", true, vec![], vec![]);
+    r.sh.gv.looked = 0;
+    r.sh.handle(&Event::Tick);
+    assert!(r.sh.gv.offered);
+    assert_eq!(r.sh.voice_agent(), gv_impl::VoiceAgent::GeminiLive);
+    r.sh.voice_tap();
+    assert!(r.sh.gv.running.is_some() && !r.sh.gv.consent);
+    assert!(toast(&r.sh).contains("Gemini voice (EXPERIMENTAL)"), "{}", toast(&r.sh));
+}
+
+#[test]
+fn after_an_unserved_gemini_session_the_microphone_button_opens_my_iyakki_when_it_is_on() {
+    let mut r = rig("gv-unserved-my", true, vec![], vec![]);
+    r.sh.env.settings().lock().unwrap().update(|s| s.voice.my_on = true).unwrap();
+    r.sh.gv.running = Some(unserved_session());
+    r.sh.handle(&Event::Tick);
+    r.sh.gv.my_on = true;
+    r.sh.gv.looked = r.sh.tick.max(1);
+    r.sh.voice_tap();
+    assert!(matches!(r.sh.screen, Screen::App(_, PApp::Voice)), "the Voice tile opens");
+    assert!(!toast(&r.sh).contains("does not serve this call"), "{}", toast(&r.sh));
 }

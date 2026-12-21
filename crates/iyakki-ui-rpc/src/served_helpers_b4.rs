@@ -351,6 +351,11 @@ impl Served for HelpersObj {
                 audit(reg, "helpers.media_server", &me, &format!("switch on: {}", done(&r)));
                 ser(&r?)
             }
+            "upnp_serve_share_folders" => {
+                // read only, of the account of the connection and the core's own data folder: never of a user or folder the screen names
+                let me = acting(reg)?;
+                ser(&self.facet.upnp_serve_share_folders(self.svc.dir(), &me))
+            }
             "upnp_subscribers" => {
                 let me = acting(reg)?;
                 ser(&self.facet.upnp_subscribers(&me))
@@ -722,6 +727,11 @@ impl HelpersB4 for RemoteHelpersB4 {
         self.rpc.call::<String>(IFACE, self.obj, "upnp_start_for", json!([]))
     }
 
+    /// The folder and the user are dropped: the core uses its own and the account of the connection.
+    fn upnp_serve_share_folders(&self, _data_dir: &Path, _user: &str) -> Vec<PathBuf> {
+        self.rpc.call::<Vec<PathBuf>>(IFACE, self.obj, "upnp_serve_share_folders", json!([])).unwrap_or_default()
+    }
+
     fn upnp_subscribers(&self, _user: &str) -> (String, Vec<(String, String, i64)>) {
         self.rpc.call::<(String, Vec<(String, String, i64)>)>(IFACE, self.obj, "upnp_subscribers", json!([])).unwrap_or_default()
     }
@@ -918,6 +928,7 @@ mod tests {
         let audit: AuditLineB4 = Arc::new(|_, _| {});
         assert!(r.upnp_start_for(p, "u", audit).is_err());
         assert!(r.upnp_subscribers("u").1.is_empty());
+        assert!(r.upnp_serve_share_folders(p, "u").is_empty());
         assert!(r.cast_find().is_err() && r.cast_items("u").is_empty());
         assert!(r.cast_play("u", "n", "i").is_err() && r.cast_stop("n").is_err() && r.cast_move("n", "pause", 0).is_err() && r.cast_progress("n").is_err());
         assert_eq!(r.datasci_state(p).0, "none");

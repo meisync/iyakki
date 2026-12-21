@@ -163,5 +163,16 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
+class IsTile(unittest.TestCase):
+    def test_the_top_bar_and_the_page_dots_are_not_tiles_and_a_sized_tile_is(self):
+        class B:
+            def __init__(self, w, h):
+                self.w, self.h = w, h
+        self.assertTrue(tilewalk._is_tile(B(176, 232)))
+        self.assertFalse(tilewalk._is_tile(B(120, 50)))  # IYAKKI menu
+        self.assertFalse(tilewalk._is_tile(B(23, 23)))   # go to Build
+        self.assertTrue(tilewalk._is_tile(object()))     # a fake with no size
+
+
 if __name__ == "__main__":
     unittest.main()

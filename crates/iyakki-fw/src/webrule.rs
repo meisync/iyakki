@@ -22,10 +22,25 @@ pub fn plan(cfg: &Config, port: Option<u16>, ipv6: bool) -> (Config, Vec<(String
 
 /// The same for any service that owns rules by their comment `reason` (the fleet rule uses it too); audit actions are `<prefix>.allow` and `<prefix>.removed`.
 pub fn plan_with(cfg: &Config, port: Option<u16>, ipv6: bool, reason: &str, prefix: &str) -> (Config, Vec<(String, String)>) {
+    plan_scoped(cfg, port, ipv6, reason, prefix, false)
+}
+
+/// [`plan_with`] for a computer with no screen, where the web desktop is the only way in: the rule allows any address (`any`), and the reason says so.
+pub fn plan_any(cfg: &Config, port: Option<u16>, ipv6: bool, reason: &str, prefix: &str) -> (Config, Vec<(String, String)>) {
+    plan_scoped(cfg, port, ipv6, reason, prefix, true)
+}
+
+fn plan_scoped(cfg: &Config, port: Option<u16>, ipv6: bool, reason: &str, prefix: &str, any: bool) -> (Config, Vec<(String, String)>) {
     let mut out = cfg.clone();
     let mut changes = Vec::new();
     let ports = port.map(|p| p.to_string()).unwrap_or_default();
-    let wanted: Vec<String> = if port.is_some() { local_networks(ipv6).into_iter().filter_map(|a| if let Addr::Cidr(ip, l) = a { Some(format!("{ip}/{l}")) } else { None }).collect() } else { vec![] };
+    let wanted: Vec<String> = if port.is_some() && any {
+        let mut v = vec!["0.0.0.0/0".to_string()];
+        if ipv6 {
+            v.push("::/0".to_string());
+        }
+        v
+    } else if port.is_some() { local_networks(ipv6).into_iter().filter_map(|a| if let Addr::Cidr(ip, l) = a { Some(format!("{ip}/{l}")) } else { None }).collect() } else { vec![] };
     let mut kept: Vec<u32> = Vec::new();
     for v in &wanted {
         if let Some(r) = out.rules.iter_mut().find(|r| r.comment == reason && r.value == *v && r.proto == Proto::Tcp && r.ports == ports) {

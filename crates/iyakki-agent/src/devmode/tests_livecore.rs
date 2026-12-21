@@ -516,3 +516,45 @@ fn a_repeated_live_push_built_against_the_image_again_is_accepted_and_its_previo
     assert_eq!(core.sha256, "e".repeat(64));
     assert_eq!(core.previous.as_ref().unwrap().commit, full("1a2b3c4"), "the push it replaces is not the record to go back to");
 }
+
+/// Pushes with the running system started from both names (a start with a commit still pending), and with a name whose folder cannot be
+/// cleared: the third push of a session failed on the device with "Directory not empty" (the new folder was renamed onto the old one).
+#[test]
+fn patch_live_a_name_in_use_by_the_start_or_stuck_is_skipped_and_never_renamed_onto() {
+    let stock = noise(300_000, 4);
+    let r = rig("patch-live-names", &stock);
+    let a = version(&stock, 10_000, 1);
+    let b = version(&a, 20_000, 2);
+    let c = version(&b, 30_000, 3);
+    let d = version(&c, 40_000, 4);
+    let pd = patches_dir(&r.data);
+    // red before: both names were started from, the old copy of `b` stays (marked, not deleted) and the rename onto it failed with ENOTEMPTY
+    for n in ["push-apps-core-a", "push-apps-core-b"] {
+        write(&pd.join(n).join("layer/usr/bin/iyakki"), &stock);
+        let m = r.staged(n, CORE_PROGRAM_PATH, &stock, &a);
+        std::fs::write(pd.join(n).join(MANIFEST), serde_json::to_vec(&m).unwrap()).unwrap();
+    }
+    write(&pd.join("booted"), b"push-apps-core-a\npush-apps-core-b\n");
+    write(&pd.join("active"), b"push-apps-core-b\npush-apps-core-a\n");
+    let m1 = r.staged("push-apps", CORE_PROGRAM_PATH, &stock, &a);
+    r.push(&m1).unwrap();
+    assert_eq!(r.active()[0], "push-apps-core-c", "a third name, the two the system started from are not touched");
+    assert_eq!(std::fs::read(pd.join("push-apps-core-c/layer/usr/bin/iyakki")).unwrap(), a);
+    // a stuck folder (a file that cannot be removed) is skipped too
+    let r2 = rig("patch-live-stuck", &stock);
+    let pd2 = patches_dir(&r2.data);
+    write(&pd2.join("push-apps-core-a/layer/usr/bin/iyakki"), &stock);
+    let ma = r2.staged("push-apps-core-a", CORE_PROGRAM_PATH, &stock, &a);
+    std::fs::write(pd2.join("push-apps-core-a").join(MANIFEST), serde_json::to_vec(&ma).unwrap()).unwrap();
+    let stuck = pd2.join("push-apps-core-a/layer/usr/bin");
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let cannot = std::fs::remove_file(stuck.join("iyakki")).is_err();
+    let m2 = r2.staged("push-apps", CORE_PROGRAM_PATH, &stock, &b);
+    let res = r2.push(&m2);
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o755)).unwrap();
+    res.unwrap();
+    if cannot {
+        assert_eq!(r2.active()[0], "push-apps-core-b", "the stuck name is skipped, not renamed onto");
+    }
+    let _ = (c, d);
+}

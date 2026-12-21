@@ -140,16 +140,24 @@ impl ProviderCfg {
         r
     }
 
+    /// R-6 (D-SECR-6, D-FABLE-06): the key goes in a header of every request, so plain http to another computer would send it in the clear. `Some(sentence)`
+    /// when this provider has a key, a plain http address and a server that is not this computer (an acknowledged home-network server, the person's Allow,
+    /// is the one exception). Used when a provider is saved ([`Self::validate`]) and again before every request, so a provider saved before the rule sends nothing.
+    pub fn plain_http_key_refusal(&self) -> Option<&'static str> {
+        let base = self.base().ok()?;
+        let host = iyakki_sec::url_host(&base);
+        let home_ok = self.plain_http_ack && host.as_deref().is_some_and(host_is_home_network);
+        (self.key_ref.is_some() && base.starts_with("http://") && !host.as_deref().is_some_and(host_is_this_computer) && !home_ok).then_some("a provider with an API key must use https:// unless the server runs on this computer (localhost): the key would travel in the clear. Use an https address, or remove the key for a plain http server")
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if !valid_provider_id(&self.id) {
             return Err("provider id: lowercase letters, digits, - and _; must start with a letter".into());
         }
-        let base = self.base()?;
+        self.base()?;
         // R-6 (D-SECR-6): the key goes in a header of every request, so plain http to another computer would send it in the clear
-        let host = iyakki_sec::url_host(&base);
-        let home_ok = self.plain_http_ack && host.as_deref().is_some_and(host_is_home_network);
-        if self.key_ref.is_some() && base.starts_with("http://") && !host.as_deref().is_some_and(host_is_this_computer) && !home_ok {
-            return Err("a provider with an API key must use https:// unless the server runs on this computer (localhost): the key would travel in the clear. Use an https address, or remove the key for a plain http server".into());
+        if let Some(why) = self.plain_http_key_refusal() {
+            return Err(why.into());
         }
         if let Some(m) = &self.default_model {
             if !valid_model_name(m) {

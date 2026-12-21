@@ -35,6 +35,7 @@ iyakki-chatrun.workspace = true
 iyakki-camio.workspace = true
 iyakki-cloudmode.workspace = true
 iyakki-shared.workspace = true
+iyakki-toolreg.workspace = true
 iyakki-store-model = { path = "../iyakki-store-model" }
 iyakki-dash.workspace = true
 iyakki-approot = { path = "../iyakki-approot" }
@@ -102,6 +103,7 @@ iyakki-devtools-engine = { path = "../iyakki-devtools-engine" }
 iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
 iyakki-app-sample = { path = "../iyakki-app-sample" }
 iyakki-app-machines = { path = "../iyakki-app-machines" }
+iyakki-app-stereo = { path = "../iyakki-app-stereo" }
 iyakki-app-edit = { path = "../iyakki-app-edit" }
 iyakki-app-terminal = { path = "../iyakki-app-terminal" }
 iyakki-app-markdown = { path = "../iyakki-app-markdown" }

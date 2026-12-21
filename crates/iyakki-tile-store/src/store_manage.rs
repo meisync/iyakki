@@ -21,6 +21,7 @@ pub const DRAG_THRESHOLD: i32 = 8;
 pub const TAB_UPDATES: usize = 227;
 pub const TAB_VIEW: usize = 231;
 pub const TAB_TAGS: usize = 232;
+pub const TAB_MANAGE: usize = 233;
 pub const TAB_UPDATE_ALL: usize = 310;
 pub const TAB_TAG_CHIP: usize = 2600;
 pub const TAB_HEAD: usize = 4000;

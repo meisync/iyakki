@@ -18,6 +18,12 @@ fn signed(tag: &str, who: (&str, &str)) -> (Shell, Gfx) {
     login(&mut sh, who.0, who.1);
     sh.fnk.sound_probe = Some(true);
     let mut g = Gfx::new(1280, 720);
+    // the first beats read the voice policy and the bar gains its microphone sign (My IYAKKI is the default agent): let the bar settle
+    // before any test reads an icon's place, as a person does who taps after the bar has come up
+    sh.render(&mut g);
+    for _ in 0..3 {
+        sh.handle(&Event::Tick);
+    }
     sh.render(&mut g);
     (sh, g)
 }
@@ -476,4 +482,31 @@ fn the_dropdown_lists_the_playing_sounds_and_each_has_its_own_level_that_is_kept
         click_at(&mut sh, &mut g, up);
     }
     assert_eq!(level(&sh, "Browser"), None, "100 is kept as no setting");
+}
+
+#[test]
+fn the_bar_does_not_move_after_sign_in_the_voice_sign_has_its_place_on_the_first_frame() {
+    // KI-35302: the voice sign used to appear a few heartbeats after sign-in and push the speaker aside; a tap in those beats could hit the sign
+    let (mut sh, _) = shell_with_users("volbar-first-frame");
+    login(&mut sh, "root", "rootpass12");
+    sh.fnk.sound_probe = Some(true);
+    let mut g = Gfx::new(1280, 720);
+    // the first frame: the beat that signs the person in; no settling heartbeat for the voice policy has run after it
+    let mut beats = 0;
+    while sh.session.is_none() && beats < 5 {
+        sh.handle(&Event::Tick);
+        beats += 1;
+    }
+    sh.render(&mut g);
+    assert!(sh.session.is_some(), "signed in");
+    let first = sh.bar_order_with(false);
+    let first_slots = sh.bar_slots();
+    assert!(first.contains(&BarButton::GemVoice), "the voice sign is in the bar from the first frame while voice is allowed: {first:?}");
+    for _ in 0..3 {
+        sh.handle(&Event::Tick);
+        sh.render(&mut g);
+        assert_eq!(sh.bar_order_with(false), first, "the bar keeps its order on every beat after sign-in");
+    }
+    let (a, b) = (sh.bar_slots(), first_slots);
+    assert_eq!((a.speaker, a.settings, a.count), (b.speaker, b.settings, b.count), "the speaker and Settings keep their slots");
 }

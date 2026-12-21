@@ -102,3 +102,67 @@ fn switching_the_listener_on_and_opening_the_firewall_are_two_calls_with_two_car
     t.call("domains_listener_set", &json!({"enabled": false})).unwrap();
     assert!(!r.mgr.settings().firewall && !r.mgr.status().running);
 }
+
+#[test]
+fn the_certificate_choice_is_reached_from_the_same_tools_generate_or_load_and_asks_every_time() {
+    let r = rig("t-cert");
+    let t = tools(&r);
+    let defs = t.defs();
+    for n in ["domain_cert_generate", "domain_cert_load"] {
+        assert_eq!(defs.iter().find(|d| d.spec.name == n).map(|d| d.risk), Some(Risk::Ask), "{n}");
+        assert!(hard_ask(n, &json!({})).is_some() && t.grant_blocker(n, &json!({})).is_some(), "{n}");
+        assert_eq!(crate::toolblock::group_of(n), crate::toolblock::Group::Network);
+    }
+    // generate: the card names the covered names, the validity and that browsers warn; nothing is made by a card
+    let g = json!({"name": "lab", "hosts": ["store.local", "192.168.1.20"], "days": 90});
+    let card = t.preview("domain_cert_generate", &g).unwrap();
+    assert!(card.contains("store.local, 192.168.1.20") && card.contains("90 days") && card.contains("self-signed") && card.contains("warn") && card.contains("vault"), "{card}");
+    assert!(r.store.map.lock().unwrap().is_empty());
+    assert!(t.refusal("domain_cert_generate", &json!({"name": "lab", "hosts": []})).unwrap().contains("hosts"));
+    assert!(t.refusal("domain_cert_generate", &json!({"name": "lab", "hosts": ["a.local"], "days": 5000})).unwrap().contains("1 to 825"));
+    let out = t.call("domain_cert_generate", &g).unwrap();
+    assert!(out.contains("lab") && out.contains("SHA-256") && out.contains("domain_route_add"), "{out}");
+    let key = r.store.map.lock().unwrap().get("domain.lab-key").cloned().unwrap();
+    let marker = key.lines().nth(2).unwrap_or("zz").to_string();
+    assert!(!out.contains(&marker) && !out.contains("PRIVATE KEY"));
+    // the list shows the fingerprint, and an https route can use the named certificate
+    let l = t.call("domains_list", &json!({})).unwrap();
+    assert!(l.contains("certificate lab") && l.contains("SHA-256"), "{l}");
+    t.call("domain_route_add", &json!({"host": "store.local", "service": "shop/web", "service_port": 3000, "scheme": "https", "certificate": "lab"})).unwrap();
+    assert!(r.mgr.route("store.local", "/").unwrap().cert.is_some());
+    // load: the person's files by path; certificate text is refused, the card names the files and never the key
+    let e = t.refusal("domain_cert_load", &json!({"name": "mine", "host": "a.local", "chain_file": "-----BEGIN CERTIFICATE-----\nAAA", "key_file": "/k.pem"})).unwrap();
+    assert!(e.contains("Never send keys") && !e.contains("AAA"), "{e}");
+    let d = crate::domains::domains_tests_support::tmp("t-cert-files");
+    let (chain, ckey) = crate::cloudroute::self_signed_at("a.local", crate::domains::domains_tests_support::NOW).unwrap();
+    let (c, k) = (d.join("c.pem"), d.join("k.pem"));
+    std::fs::write(&c, &chain).unwrap();
+    std::fs::write(&k, &ckey).unwrap();
+    let a = json!({"name": "mine", "host": "a.local", "chain_file": c.to_str().unwrap(), "key_file": k.to_str().unwrap()});
+    let card = t.preview("domain_cert_load", &a).unwrap();
+    assert!(card.contains("c.pem") && card.contains("k.pem") && card.contains("a.local") && !card.contains(ckey.lines().nth(2).unwrap_or("zz")), "{card}");
+    let ok = t.call("domain_cert_load", &a).unwrap();
+    assert!(ok.contains("mine") && ok.contains("SHA-256"), "{ok}");
+    assert!(r.store.map.lock().unwrap().contains_key("domain.mine-key"));
+    let bad = json!({"name": "x", "host": "a.local", "chain_file": c.to_str().unwrap(), "key_file": "/nonexistent/k.pem"});
+    assert!(t.call("domain_cert_load", &bad).unwrap_err().contains("could not read"));
+}
+
+/// KI-48314 (HP 2026-12-19): a route for rtc-demo.iyakki.test with a certificate that covers rtc.iyakki.test only was accepted without a word.
+#[test]
+fn an_https_route_with_a_certificate_that_does_not_cover_the_host_is_refused_in_words_and_the_card_names_the_certificate() {
+    let r = rig("t-cert-cover");
+    let t = tools(&r);
+    t.call("domain_cert_generate", &json!({"name": "rtc-gen", "hosts": ["rtc.iyakki.test"], "days": 30})).unwrap();
+    let wrong = json!({"host": "rtc-demo.iyakki.test", "service": "shop/web", "service_port": 80, "scheme": "https", "certificate": "rtc-gen"});
+    let why = t.refusal("domain_route_add", &wrong).expect("refused before any card");
+    assert!(why.contains("rtc-gen") && why.contains("covers rtc.iyakki.test") && why.contains("not rtc-demo.iyakki.test") && why.contains("domain_cert_generate"), "{why}");
+    assert!(t.call("domain_route_add", &wrong).is_err() && r.mgr.route("rtc-demo.iyakki.test", "/").is_none(), "nothing was added");
+    // the covered host passes, and the card names the certificate and what it covers
+    let right = json!({"host": "rtc.iyakki.test", "service": "shop/web", "service_port": 80, "scheme": "https", "certificate": "rtc-gen"});
+    assert!(t.refusal("domain_route_add", &right).is_none());
+    let card = t.preview("domain_route_add", &right).unwrap();
+    assert!(card.contains("certificate \"rtc-gen\"") && card.contains("covers rtc.iyakki.test"), "{card}");
+    // a wildcard covers one more label, not two, and not the bare zone
+    assert!(super::cert_name_covers("*.iyakki.test", "a.iyakki.test") && !super::cert_name_covers("*.iyakki.test", "a.b.iyakki.test") && !super::cert_name_covers("*.iyakki.test", "iyakki.test"));
+}

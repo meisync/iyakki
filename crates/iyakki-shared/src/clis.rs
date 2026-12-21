@@ -749,9 +749,44 @@ pub struct Job {
     pub total: u64,
     pub finished: bool,
     pub error: Option<String>,
+    /// KI-25000: when the install started and when it last made progress (a new step or more bytes), in seconds since 1970. 0: not stamped.
+    #[serde(default)]
+    pub started: u64,
+    #[serde(default)]
+    pub updated: u64,
 }
 
+/// KI-25000: the words of an install that no longer moves (its thread ended or stood still): shown as stopped, with Retry, never as running.
+pub const INSTALL_STALLED: &str = "The install stopped without finishing.";
+/// No progress for this long while downloading (or starting) means the install stands still.
+pub const STALL_SECS: u64 = 120;
+/// The steps after the download (unpacking, npm, pip) are quiet for minutes by themselves.
+pub const STALL_SECS_QUIET_STEP: u64 = 1000;
+
 impl Job {
+    /// Seconds since 1970 now (the stamp of `started` and `updated`).
+    pub fn now_secs() -> u64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    }
+
+    /// KI-25000: a job that runs but has made no progress for longer than its step allows. A finished, failed or unstamped job is never stalled.
+    pub fn stalled(&self, now: u64) -> bool {
+        if self.finished || self.error.is_some() || self.updated == 0 {
+            return false;
+        }
+        let quiet = !(self.phase == "starting" || self.phase.starts_with("downloading") || self.phase.starts_with("finding") || self.phase.starts_with("reading"));
+        now.saturating_sub(self.updated) > if quiet { STALL_SECS_QUIET_STEP } else { STALL_SECS }
+    }
+
+    /// Seconds since the install started (0: not stamped).
+    pub fn elapsed(&self, now: u64) -> u64 {
+        if self.started == 0 {
+            0
+        } else {
+            now.saturating_sub(self.started)
+        }
+    }
+
     pub fn describe(&self) -> String {
         match (&self.error, self.finished) {
             (Some(e), _) => format!("{}: failed: {e}", self.id),

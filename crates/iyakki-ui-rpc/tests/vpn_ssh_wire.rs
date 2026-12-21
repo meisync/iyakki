@@ -62,6 +62,7 @@ fn profile(name: &str) -> iyakki_shared::vpn_mgr::Imported {
 /// What the core's managers were asked, in order.
 type Calls = Arc<Mutex<Vec<String>>>;
 
+/// The core's VPN and SSH tunnel managers of one person: one double for both, as both only note what they were asked.
 struct FakeVpn {
     user: String,
     calls: Calls,
@@ -101,12 +102,7 @@ impl ServicesFacetB3 for Core3 {
     }
 }
 
-struct FakeSsh {
-    user: String,
-    calls: Calls,
-    audit: AuditLineB4,
-}
-impl SshTunnels for FakeSsh {
+impl SshTunnels for FakeVpn {
     fn rows(&self) -> Vec<SshRow> {
         Vec::new()
     }
@@ -139,7 +135,7 @@ struct Core4 {
 }
 impl ServicesFacetB4 for Core4 {
     fn ssh_tunnels(&self, user: &str, audit: AuditLineB4) -> Arc<dyn SshTunnels> {
-        Arc::new(FakeSsh { user: user.to_string(), calls: self.calls.clone(), audit })
+        Arc::new(FakeVpn { user: user.to_string(), calls: self.calls.clone(), audit })
     }
 }
 
@@ -183,7 +179,7 @@ fn machine(tag: &str) -> Machine {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = l.local_addr().unwrap().to_string();
     let stop = Arc::new(AtomicBool::new(false));
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, rpc: Some(host), appevents: None, ctx: CallContext::remote("ui", Transport::LocalSocket, &[WireScope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: Some(host), appevents: None, ctx: CallContext::remote("ui", Transport::LocalSocket, &[WireScope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let thread = Some(std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap()));
     Machine { addr, stop, thread, data, audit, calls }

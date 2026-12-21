@@ -555,3 +555,13 @@ fn a_dismissed_message_goes_and_the_words_of_severity_are_stable() {
     assert_eq!([severity_word(Severity::Problem), severity_word(Severity::Warning), severity_word(Severity::Note)], ["problem", "warning", "note"]);
     assert!(Severity::Problem < Severity::Warning && Severity::Warning < Severity::Note);
 }
+
+#[test]
+fn a_fix_towards_the_store_opens_the_store_at_the_item_and_installs_nothing() {
+    let gpu = finding("firmware-missing", Severity::Problem, "The graphics card cannot start: its firmware is missing.", "GPU firmware nvidia/595.99.02/gsp_ga10x.bin missing", Some(Fix { label: "Open the NVIDIA GPU driver in the Store", action: FixAction::Store("setup:gpu-nvidia") }));
+    let mut f = fixture_with(true, vec![gpu], 1280, 720, 1.0);
+    f.key(Key::Enter);
+    assert_eq!(f.t.take_request(), Some(("store".into(), "setup:gpu-nvidia".into())));
+    assert_eq!(f.t.take_request(), None, "taken once");
+    assert!(f.p.audit_text().contains("doctor.fix firmware-missing"));
+}

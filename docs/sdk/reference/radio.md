@@ -91,6 +91,8 @@ Methods:
 - `fn addon_installed(&mut self) -> bool`
 - `fn url_needs_addon(&mut self, url: &str) -> bool`: Does a station of the preset list need the audio add-on (AAC or HLS)?
 - `fn failure_needs_addon(&mut self, why: &str) -> bool`: Is this failure text the one that says the audio add-on is missing?
+- `fn snapshot(&mut self) -> crate::bgradio::RadioSnapshot  // has a default`: Everything the screen reads at a heartbeat, in one answer. The default asks the single calls (a fake, a port of an older core); a port over the real core makes it ONE round trip.
+- `fn snapshot_reader(&mut self) -> Option<crate::bgradio::SnapshotReader>  // has a default`: A reader of the same snapshot that a worker thread may call (see [`crate::bgradio::BgRadio`]): `None` when the port cannot be asked from another thread (a fake, a WASM tile); the app then reads `snapshot` itself.
 - `fn addon_installer(&mut self) -> (String, String)  // has a default`: Where the audio add-on is installed (F-SDK-233): the route (the shell page that installs) and the item on it. The app asks the shell to open it when the person presses Install; the port names it, so the app holds no route of the machine. The default is the media tools of the Store's Setup page. To remove: delete this method, the Mem field and the app's use of it.
 - `fn holder(&mut self) -> Option<Holder>`: Whatever would be locked out by, or lock out, a new radio player now (another player of IYAKKI, a program outside it, the browser's page).
 - `fn stop_holder(&mut self, holder: &Holder, wait_secs: u64)`: Start stopping the holder (an own player cleanly, a program outside by its owner of the open stream); `wait_secs` is how long an own player gets.
@@ -108,6 +110,8 @@ pub struct MemRadio(Rc<RefCell<Mem>>)
 
 Methods:
 
+- `pub fn set_reader(&self, f: std::sync::Arc<dyn Fn() -> crate::bgradio::RadioSnapshot + Send + Sync>)`: Tests: the port can be read from a worker thread, and `f` is what the core answers there.
+- `pub fn level_reads(&self) -> u32`: How many times the levels were read so far.
 - `pub fn new() -> MemRadio`: Two small languages, no stations of the person's own, nothing playing, volume 50, the audio add-on in place.
 - `pub fn with_languages(langs: Vec<Lang>) -> MemRadio`
 - `pub fn demo() -> MemRadio`: Four languages of six stations and three stations of the person's own: the data of the browser preview and of the pictures.
@@ -130,6 +134,47 @@ Methods:
 - `pub fn mine_names(&self) -> Vec<String>`
 - `pub fn search_running(&self) -> bool`
 - `pub fn volume_now(&self) -> u8`
+
+## `bgradio`  (`crates/iyakki-ui-sdk/src/bgradio.rs`)
+
+The Radio's background reader (never block the UI thread, `docs/development/NEVER-BLOCK-THE-UI.md`).
+
+The Radio screen read its player eight times per heartbeat on the thread that draws, each read a round trip to the core (three with the
+handle taken and given back). [`BgRadio`] asks for ONE snapshot (`RadioSnapshot`) on a worker thread at its own pace and keeps only the newest
+in a mailbox; [`BgRadio::latest`] takes what is there with `try_lock` and returns at once, whatever the core is doing. The worker parks a
+few seconds after the last ask (a hidden or closed app) and ends with the wrapper. What a person presses still goes straight to the port; the
+app then calls [`BgRadio::invalidate`], so an answer that was read before the press is never shown after it.
+
+### type `SnapshotReader`
+
+One read of the whole player state, callable from a worker thread (the core's own handle, kept for the worker's life).
+
+```rust
+pub type SnapshotReader = Box<dyn FnMut() -> RadioSnapshot + Send>
+```
+
+### const `PACE`
+
+The worker's pace between two reads.
+
+```rust
+pub const PACE: Duration = Duration::from_millis(50)
+```
+
+### struct `BgRadio`
+
+```rust
+pub struct BgRadio
+```
+
+Methods:
+
+- `pub fn start(reader: SnapshotReader) -> Option<BgRadio>`: Start the worker. `None` when no thread can be started here (a WASM tile): the app reads its port directly.
+- `pub fn start_paced(mut reader: SnapshotReader, mut pace: Box<dyn FnMut() + Send>) -> Option<BgRadio>`: The same with the wait between two reads given by the caller (a test passes one that does not wait).
+- `pub fn latest(&self) -> Option<RadioSnapshot>`: The newest answer, if there is one that was read after the last `invalidate`. Never waits: while the worker is swapping its mailbox the answer is `None` and the caller keeps what it drew last.
+- `pub fn invalidate(&self)`: The person did something (play, pause, stop, volume): answers read before now are not shown.
+- `pub fn reads(&self) -> u64`: How many reads the worker has made (for tests and the slow-tick log).
+- `pub fn is_parked(&self) -> bool`
 
 ## `linuxwin`  (`crates/iyakki-ui-sdk/src/linuxwin.rs`)
 

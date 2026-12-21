@@ -73,7 +73,7 @@ impl AssistantPort for AppCx {
 
 /// The two slow requests of the Agents page (a test of an agent, a check of a key's models): they run on a worker thread.
 pub(crate) trait AgentTester: Send + Sync {
-    /// The version, the sign-in check, then one tiny request through the same machinery a chat uses. `key_ref` names the key to pass, if any.
+    /// The version, the sign-in check, then one tiny request through the same machinery a chat uses. The agent's key (named in its settings) is read by the core, never here; `key_ref` is kept for callers.
     fn test(&self, agent: std::sync::Arc<dyn iyakki_shared::extagent::ExternalAgent>, key_ref: Option<String>) -> Result<String, String>;
     /// Which models a provider's key can use, in words.
     fn check_models(&self, provider: &str) -> Result<String, String>;
@@ -82,10 +82,10 @@ pub(crate) trait AgentTester: Send + Sync {
 struct RealAgentTester(std::sync::Arc<dyn iyakki_agent_api::ServicesHandle>);
 
 impl AgentTester for RealAgentTester {
-    fn test(&self, agent: std::sync::Arc<dyn iyakki_shared::extagent::ExternalAgent>, key_ref: Option<String>) -> Result<String, String> {
+    fn test(&self, agent: std::sync::Arc<dyn iyakki_shared::extagent::ExternalAgent>, _key_ref: Option<String>) -> Result<String, String> {
         let svc = &self.0;
-        let key = key_ref.and_then(|r| svc.secrets().resolve(&r, None).ok());
-        test_agent(&*svc.ext_status(), svc.extagent_facet(), agent, &std::env::temp_dir(), key)
+        // the key named by the agent's settings is read by the CORE when it starts the run (this program has no unlocked vault, D-SPLIT-03-SECRETS)
+        test_agent(&*svc.ext_status(), svc.extagent_facet(), agent, &std::env::temp_dir())
     }
     fn check_models(&self, provider: &str) -> Result<String, String> {
         self.0.check_models(provider, None).map(|r| r.words())
@@ -162,7 +162,7 @@ impl AgentsPort for AppCx {
 }
 
 /// The test button: the version, the sign-in status, then one tiny request through the same machinery a chat uses.
-fn test_agent(status: &dyn iyakki_agent_api::ExtStatusApi, runner: std::sync::Arc<dyn iyakki_agent_api::ExtAgentFacet>, agent: std::sync::Arc<dyn iyakki_shared::extagent::ExternalAgent>, ws: &std::path::Path, key: Option<zeroize::Zeroizing<String>>) -> Result<String, String> {
+fn test_agent(status: &dyn iyakki_agent_api::ExtStatusApi, runner: std::sync::Arc<dyn iyakki_agent_api::ExtAgentFacet>, agent: std::sync::Arc<dyn iyakki_shared::extagent::ExternalAgent>, ws: &std::path::Path) -> Result<String, String> {
     let st = iyakki_shared::extagent::detect(agent.as_ref(), crate::agent().exec().system().as_ref(), ws);
     status.set(&agent.id(), st.clone());
     if !st.ready() {
@@ -178,14 +178,17 @@ fn test_agent(status: &dyn iyakki_agent_api::ExtStatusApi, runner: std::sync::Ar
         tools: std::sync::Arc::new(iyakki_shared::agent::NoTools),
         limits: iyakki_shared::agent::RunLimits { max_steps: 1, max_seconds: 90, ..Default::default() },
         allow_auto: false,
-        key,
+        key: None,
         audit: std::sync::Arc::new(|_, _| {}),
         exe: crate::apps::linuxwin_port::core_program().unwrap_or_default(),
         on_session: std::sync::Arc::new(|_| {}),
         on_usage: std::sync::Arc::new(|_, _, _, _| {}),
-        no_tools: false,
+        // one tiny question with no tools: the only kind of run the program may start from its side (the core builds the rest, with the key)
+        no_tools: true,
+        fresh_prompt: None,
     };
-    let h = runner.start(req);
+    // as plain data: the core builds the run itself, the key named in the agent's settings is read from the person's vault THERE
+    let h = runner.start_plain(iyakki_agent_api::PlainRunReq::from_spec(&req)?);
     while let Ok(e) = h.events.recv_timeout(std::time::Duration::from_secs(120)) {
         match e {
             iyakki_shared::agent::RunEvent::Final { text } => return Ok(format!("{} {}: answered “{}”.", agent.label(), st.version, text.trim().chars().take(40).collect::<String>())),

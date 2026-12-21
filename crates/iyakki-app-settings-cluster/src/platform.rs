@@ -23,7 +23,7 @@ use crate::draw::{Ink, Tone};
 use iyakki_settings_panel::cards::{self, CardSpec, Ink as SInk, Tone as STone};
 use iyakki_ui_sdk::cards::Tone as BadgeTone;
 use crate::kit::{Frame, Got};
-use crate::ports::{PlatformCluster, PlatformInstance, PlatformOption, PlatformOptionKind, PlatformPort, PlatformService, FOUND_UNMANAGED};
+use crate::ports::{PlatformCluster, PlatformInstance, PlatformOption, PlatformOptionKind, PlatformPort, PlatformService, PrivateAction, PrivateReview, ServerProgram, FOUND_UNMANAGED, PRIVATE_STORE};
 use iyakki_ui_sdk::modalform::ModalForm;
 use crate::{AREA, GROUP};
 
@@ -46,6 +46,21 @@ enum FormKind {
     Connect(Vec<PlatformCluster>),
     /// The workspace (and the repository name) to connect to this installed git service.
     Workspace(String, Vec<String>),
+    /// The cluster whose private store is looked at (Repair, reset or remove).
+    StoreCluster(Vec<PlatformCluster>),
+    /// What to do about the server program that is not at hand: build it, use a file whose path is typed, or read how it is made.
+    Gap(GapAsk),
+    /// What to do to the private store as reviewed: the choices offered (in the order of the first field) and the review they are about.
+    StoreAction(PrivateReview, Vec<PrivateAction>),
+}
+
+/// A deploy that stopped because the program the image is built from is not at hand (F-APPS-44): what to deploy once it is.
+#[derive(Clone, Debug)]
+struct GapAsk {
+    service: String,
+    cluster: String,
+    options: Vec<(String, String)>,
+    sp: ServerProgram,
 }
 
 /// A connect the card asks about: the token is held only until the card is answered, then overwritten.
@@ -78,6 +93,7 @@ enum PDo {
     Deploy,
     DeployWith,
     ConnectWorkspace,
+    Manage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +116,8 @@ enum Act {
     Connect,
     /// Connect one of the person's workspaces to the chosen git service.
     ConnectWorkspace,
+    /// Repair, reset or remove the private store: look at its state first.
+    Manage,
     Look,
 }
 
@@ -132,11 +150,20 @@ pub struct PlatformPanel {
     remove_of: Option<(String, bool)>,
     /// The line whose menu is open.
     menu: Option<usize>,
+    /// The state review of the private store a card shows (the answer leads to the choice of what to do).
+    review_of: Option<PrivateReview>,
+    /// What a card asks about the private store: the cluster, the action, the namespace as typed and whether stuck finalizers are cleared.
+    private_of: Option<(String, PrivateAction, String, bool)>,
+    /// The card that says the server program is missing, and the card with the exact build.
+    gap_card: Option<GapAsk>,
+    gap_build: Option<GapAsk>,
+    /// The deploy that goes on by itself when the build ends well.
+    resume: Option<(String, String, Vec<(String, String)>)>,
 }
 
 impl PlatformPanel {
     pub fn new(port: Box<dyn PlatformPort>) -> PlatformPanel {
-        PlatformPanel { port, fr: Frame::new(), deploy_of: None, running: None, progress: Vec::new(), connect_of: None, workspace_of: None, asked: None, backup_of: None, upgrade_of: None, remove_of: None, menu: None }
+        PlatformPanel { port, fr: Frame::new(), deploy_of: None, running: None, progress: Vec::new(), connect_of: None, workspace_of: None, asked: None, backup_of: None, upgrade_of: None, remove_of: None, menu: None, review_of: None, private_of: None, gap_card: None, gap_build: None, resume: None }
     }
     pub fn status(&self) -> Option<&(bool, String)> {
         self.fr.status()
@@ -220,6 +247,7 @@ impl PlatformPanel {
             PDo::Deploy => self.act(Act::Deploy),
             PDo::DeployWith => self.act(Act::DeployWith),
             PDo::ConnectWorkspace => self.act(Act::ConnectWorkspace),
+            PDo::Manage => self.act(Act::Manage),
         }
     }
 
@@ -251,6 +279,16 @@ impl PlatformPanel {
                     return;
                 }
                 self.connect_form("");
+            }
+            Act::Manage => {
+                let Some((s, _)) = self.chosen() else { return };
+                if s.id != PRIVATE_STORE {
+                    return self.fr.fail("Repair, reset or remove is for the private store: choose it first (Down).");
+                }
+                if !self.admin() {
+                    return;
+                }
+                self.manage_form();
             }
             Act::ConnectWorkspace => {
                 let Some((s, Line::Instance(_, j))) = self.chosen() else { return self.fr.fail("Choose an installed instance under the service first (Down).") };
@@ -392,6 +430,74 @@ impl PlatformPanel {
         self.fr.open_form(f, FormKind::Deploy(service.to_string(), ok, with_options));
     }
 
+    /// A cluster of the list by its id or name; with none named, the first one that can be used. Why not, in words.
+    fn cluster_named(&self, want: &str) -> Result<PlatformCluster, String> {
+        let all = self.port.clusters()?;
+        if want.is_empty() {
+            return all.into_iter().find(|c| c.refusal.is_none()).ok_or_else(|| "There is no cluster to look at: add one under Clusters first.".to_string());
+        }
+        let Some(c) = all.into_iter().find(|c| c.id == want || c.name == want) else { return Err(format!("There is no cluster named {want:?}.")) };
+        match c.refusal {
+            Some(r) => Err(r),
+            None => Ok(c),
+        }
+    }
+
+    /// Step one of Repair, reset or remove: which cluster's private store is looked at (nothing is changed by looking).
+    fn manage_form(&mut self) {
+        let Some(ok) = self.usable() else { return };
+        let names: Vec<&str> = ok.iter().map(|c| c.name.as_str()).collect();
+        let f = ModalForm::new(A_FORM, "Private store on which cluster?").choice("Cluster", &names, 0, "its state is read first; nothing is changed");
+        self.fr.open_form(f, FormKind::StoreCluster(ok));
+    }
+
+    /// Step two: the state of the private store in the cluster, in words, as a card; a yes goes on to what can be done about it.
+    fn review_card(&mut self, c: &PlatformCluster) {
+        match self.port.private_review(&c.id) {
+            Ok(r) => {
+                let o = r.offers;
+                let confirm = if o.repair || o.reset || o.remove {
+                    "Choose what to do"
+                } else if o.deploy {
+                    "Deploy"
+                } else {
+                    "Close"
+                };
+                let title = format!("Private store on {}: {}", r.cluster_name, r.headline);
+                let words = r.text.clone();
+                self.review_of = Some(r);
+                self.fr.ask(Act::Manage, &title, &words, confirm, false);
+            }
+            Err(e) => self.fr.fail(e),
+        }
+    }
+
+    /// Step three: what to do about it, only from what the state offers; the namespace is typed here for anything that deletes.
+    fn action_form(&mut self, r: PrivateReview) {
+        let mut labels: Vec<&str> = Vec::new();
+        let mut acts: Vec<PrivateAction> = Vec::new();
+        if r.offers.repair {
+            labels.push("Repair: put back what is missing, keep the data");
+            acts.push(PrivateAction::Repair);
+        }
+        if r.offers.reset {
+            labels.push("Reset and reinstall: delete the namespace, deploy again");
+            acts.push(PrivateAction::Reset);
+        }
+        if r.offers.remove {
+            labels.push("Remove, keep the data volume");
+            acts.push(PrivateAction::Remove { keep_data: true, remove_registry: false });
+            labels.push("Remove and delete the data");
+            acts.push(PrivateAction::Remove { keep_data: false, remove_registry: false });
+        }
+        let f = ModalForm::new(A_FORM, &format!("Private store on {}: {}", r.cluster_name, r.headline))
+            .choice("What to do", &labels, 0, "the exact list comes next")
+            .text("Type the namespace", "", &format!("{}: needed for Reset and Remove, not for Repair", r.namespace))
+            .choice("In-cluster registry", &["keep it", "remove it too"], 0, "only for Remove; it is not part of the store")
+            .choice("If the namespace sticks", &["stop and say why", "clear its finalizers"], 0, "only for Reset");
+        self.fr.open_form(f, FormKind::StoreAction(r, acts));
+    }
+
     /// The card of a deploy: the exact plan, and a yes starts it.
     fn ask_deploy(&mut self, service: &str, c: &PlatformCluster, options: Vec<(String, String)>, words: &str) {
         let title = self.port.services().ok().and_then(|v| v.into_iter().find(|x| x.id == service)).map(|x| x.title).unwrap_or_else(|| service.to_string());
@@ -447,6 +553,63 @@ impl PlatformPanel {
                     Ok(words) => {
                         self.workspace_of = Some((instance.clone(), ws.clone(), repo));
                         self.fr.ask(Act::ConnectWorkspace, &format!("Connect {ws} to {instance}?"), &words, "Connect", false);
+                    }
+                    Err(e) => self.fr.fail(e),
+                }
+            }
+            FormKind::Gap(g) => {
+                let can = g.sp.build_review.is_some();
+                let at = form.choice_of(0) + usize::from(!can);
+                match at {
+                    0 => {
+                        let review = g.sp.build_review.clone().unwrap_or_default();
+                        let title = format!("Build {} now?", g.sp.file);
+                        self.gap_build = Some(g);
+                        self.fr.ask(Act::Deploy, &title, &review, "Build", false);
+                    }
+                    1 => {
+                        let path = form.value(1).trim().to_string();
+                        if path.is_empty() {
+                            return self.fr.refuse(FormKind::Gap(g), form, "Type the path of the file first.");
+                        }
+                        match self.port.server_choose(&g.service, &g.cluster, &path) {
+                            Ok(words) => {
+                                self.port.audit("platform.choose-binary", &format!("{} {path}", g.sp.file));
+                                self.fr.ok(words);
+                                self.run_deploy(&g.service, &g.cluster, &g.options);
+                            }
+                            Err(e) => self.fr.refuse(FormKind::Gap(g), form, &e),
+                        }
+                    }
+                    _ => {
+                        let (title, docs) = (format!("How {} is made", g.sp.file), g.sp.docs.clone());
+                        self.fr.ask(Act::Deploy, &title, &docs, "Close", false);
+                    }
+                }
+            }
+            FormKind::StoreCluster(ok) => {
+                let Some(c) = ok.get(form.choice_of(0)) else { return self.fr.fail("Choose a cluster.") };
+                self.review_card(c);
+            }
+            FormKind::StoreAction(r, acts) => {
+                let Some(mut action) = acts.get(form.choice_of(0)).copied() else { return self.fr.fail("Choose what to do.") };
+                let (typed, force) = (form.value(1).trim().to_string(), form.choice_of(3) == 1);
+                if let PrivateAction::Remove { keep_data, .. } = action {
+                    action = PrivateAction::Remove { keep_data, remove_registry: form.choice_of(2) == 1 };
+                }
+                if action.destructive() && typed != r.namespace {
+                    return self.fr.refuse(FormKind::StoreAction(r.clone(), acts), form, &format!("Type the namespace {} exactly to confirm; nothing was changed.", r.namespace));
+                }
+                match self.port.private_preview(&r.cluster, action, force) {
+                    Ok(words) => {
+                        self.private_of = Some((r.cluster.clone(), action, typed, force));
+                        let (title, ok) = match action {
+                            PrivateAction::Repair => (format!("Repair the private store on {}?", r.cluster_name), "Repair"),
+                            PrivateAction::Reset => (format!("Reset and reinstall the private store on {}?", r.cluster_name), "Reset"),
+                            PrivateAction::Remove { keep_data: true, .. } => (format!("Remove the private store on {}?", r.cluster_name), "Remove"),
+                            PrivateAction::Remove { .. } => (format!("Remove the private store on {} and delete its data?", r.cluster_name), "Remove and delete data"),
+                        };
+                        self.fr.ask(Act::Manage, &title, &words, ok, action.destructive());
                     }
                     Err(e) => self.fr.fail(e),
                 }
@@ -514,14 +677,52 @@ impl PlatformPanel {
                 Ok(f) => {
                     self.port.audit(&f.action, &f.detail);
                     self.fr.ok(f.words);
+                    if f.action == "platform.build" {
+                        if let Some((service, cluster, options)) = self.resume.take() {
+                            self.run_deploy(&service, &cluster, &options);
+                        }
+                    }
+                    if f.action == "platform.store.reset" {
+                        // the old store is gone: the deploy wizard goes on (which cluster, the exact plan, approve)
+                        self.deploy_form(PRIVATE_STORE, false);
+                    }
                 }
-                Err(e) => self.fr.fail(e),
+                Err(e) => {
+                    self.resume = None;
+                    self.fr.fail(e);
+                }
             }
         }
     }
 
     /// The card was confirmed: run what it asked about.
     fn confirmed(&mut self) {
+        if let Some(g) = self.gap_card.take() {
+            return self.gap_form(g);
+        }
+        if let Some(g) = self.gap_build.take() {
+            return match self.port.server_build(&g.service, &g.cluster) {
+                Ok(words) => {
+                    self.resume = Some((g.service, g.cluster, g.options));
+                    self.running = Some(words.split(':').next().unwrap_or("Building").to_string());
+                    self.progress.clear();
+                    self.fr.ok(words);
+                }
+                Err(e) => self.fr.fail(e),
+            };
+        }
+        if let Some((cluster, action, typed, force)) = self.private_of.take() {
+            return self.run_private(&cluster, action, &typed, force);
+        }
+        if let Some(r) = self.review_of.take() {
+            if r.offers.repair || r.offers.reset || r.offers.remove {
+                return self.action_form(r);
+            }
+            if r.offers.deploy {
+                return self.deploy_form(PRIVATE_STORE, false);
+            }
+            return;
+        }
         if let Some((service, cluster, options)) = self.deploy_of.take() {
             return self.run_deploy(&service, &cluster, &options);
         }
@@ -553,11 +754,47 @@ impl PlatformPanel {
         }
     }
 
+    /// The program the image is built from is not at hand: the card says what was looked at, what is missing and the ways out (nothing was changed).
+    fn gap_card(&mut self, g: GapAsk) {
+        let (title, words) = (format!("{} is not at hand", g.sp.file), g.sp.problem.clone());
+        self.gap_card = Some(g);
+        self.fr.ask(Act::Deploy, &title, &words, "What now?", false);
+    }
+
+    /// What to do about it: Build now (only when it can be built here), Use a file I choose (a typed path), or Read how it is made.
+    fn gap_form(&mut self, g: GapAsk) {
+        let mut labels: Vec<&str> = Vec::new();
+        if g.sp.build_review.is_some() {
+            labels.push("Build it now (a background job)");
+        }
+        labels.push("Use a file I choose");
+        labels.push("Read how it is made");
+        let f = ModalForm::new(A_FORM, &format!("{}: what now?", g.sp.file)).choice("What to do", &labels, 0, "").text("Path of the file", "", &format!("only for a file: a static program for {}; its headers are read and it is never run", g.sp.cpu));
+        self.fr.open_form(f, FormKind::Gap(g));
+    }
+
     /// Start a deploy (the card was confirmed, or the chat tool was approved); its end arrives with the next beat.
     fn run_deploy(&mut self, service: &str, cluster: &str, options: &[(String, String)]) {
+        match self.port.server_program(service, cluster) {
+            Ok(Some(sp)) => return self.gap_card(GapAsk { service: service.to_string(), cluster: cluster.to_string(), options: options.to_vec(), sp }),
+            Ok(None) => {}
+            Err(e) => return self.fr.fail(e),
+        }
         match self.port.deploy_with(service, cluster, options) {
             Ok(words) => {
                 self.running = Some(words.split(':').next().unwrap_or("Deploying").to_string());
+                self.progress.clear();
+                self.fr.ok(words);
+            }
+            Err(e) => self.fr.fail(e),
+        }
+    }
+
+    /// Repair, reset or remove the private store (the card was confirmed, or the chat tool was approved): the core runs it, its end arrives with the next beat.
+    fn run_private(&mut self, cluster: &str, action: PrivateAction, typed: &str, force: bool) {
+        match self.port.private_run(cluster, action, typed, force) {
+            Ok(words) => {
+                self.running = Some(words.split(':').next().unwrap_or("Working on the private store").to_string());
                 self.progress.clear();
                 self.fr.ok(words);
             }
@@ -635,6 +872,7 @@ impl PlatformPanel {
             let deploy = self.fr.reg(Act::Card(n, PDo::Deploy));
             let deploy_with = self.fr.reg(Act::Card(n, PDo::DeployWith));
             let connect_ws = self.fr.reg(Act::Card(n, PDo::ConnectWorkspace));
+            let manage = self.fr.reg(Act::Card(n, PDo::Manage));
             let (details, open, backup, ss, upgrade, remove, remove_all) = (self.fr.reg(Act::Card(n, PDo::Details)), self.fr.reg(Act::Card(n, PDo::Open)), self.fr.reg(Act::Card(n, PDo::Backup)), self.fr.reg(Act::Card(n, PDo::StartStop)), self.fr.reg(Act::Card(n, PDo::Upgrade)), self.fr.reg(Act::Card(n, PDo::Remove(false))), self.fr.reg(Act::Card(n, PDo::Remove(true))));
             let spec = match line {
                 Line::Service(i) => {
@@ -655,7 +893,14 @@ impl PlatformPanel {
                         body,
                         buttons: Vec::new(),
                         menu,
-                        menu_items: vec![("Deploy".to_string(), deploy, false), ("Deploy with options".to_string(), deploy_with, false), ("Details".to_string(), details, false), ("Open page".to_string(), open, false)],
+                        menu_items: {
+                            let mut v = vec![("Deploy".to_string(), deploy, false), ("Deploy with options".to_string(), deploy_with, false)];
+                            if s.id == PRIVATE_STORE {
+                                v.push(("Repair, reset or remove".to_string(), manage, false));
+                            }
+                            v.extend([("Details".to_string(), details, false), ("Open page".to_string(), open, false)]);
+                            v
+                        },
                         menu_open: self.menu == Some(n),
                         expanded: false,
                         focused: n == sel,
@@ -674,7 +919,14 @@ impl PlatformPanel {
                         body,
                         buttons: vec![("Start or stop".to_string(), ss, true)],
                         menu,
-                        menu_items: vec![("Connect a workspace".to_string(), connect_ws, false), ("Upgrade".to_string(), upgrade, false), ("Back up".to_string(), backup, false), ("Remove".to_string(), remove, false), ("Remove and delete data".to_string(), remove_all, false), ("Open page".to_string(), open, false), ("Details".to_string(), details, false)],
+                        menu_items: {
+                            let mut v = vec![("Connect a workspace".to_string(), connect_ws, false), ("Upgrade".to_string(), upgrade, false), ("Back up".to_string(), backup, false), ("Remove".to_string(), remove, false), ("Remove and delete data".to_string(), remove_all, false)];
+                            if services[*i].id == PRIVATE_STORE {
+                                v.push(("Repair, reset or remove".to_string(), manage, false));
+                            }
+                            v.extend([("Open page".to_string(), open, false), ("Details".to_string(), details, false)]);
+                            v
+                        },
                         menu_open: self.menu == Some(n),
                         expanded: false,
                         focused: n == sel,
@@ -731,6 +983,10 @@ impl SettingsPanel for PlatformPanel {
             ToolSpec::new("platform_service_remove", "Remove an installed platform service instance (by its name, for example gitea-main). Its data is KEPT unless delete_data is true, which deletes it too and cannot be undone. The person approves a card that says which. Administrators only.", r#"{"type":"object","properties":{"name":{"type":"string"},"delete_data":{"type":"boolean"}},"required":["name"]}"#, true),
             ToolSpec::new("platform_service_deploy", "Deploy a platform service (by its id, for example gitea or store) on a cluster (by its id or name, from the clusters the page offers). It is installed with the usual options unless `options` (option keys to values, such as storage_size or namespace) says otherwise, and a value the core refuses is said back; it runs for a few minutes and the page says when it is done. The person approves a card first. Administrators only.", r#"{"type":"object","properties":{"service":{"type":"string"},"cluster":{"type":"string"},"options":{"type":"object"}},"required":["service","cluster"]}"#, true),
             ToolSpec::new("platform_service_connect_workspace", "Connect one of the person's workspaces (by its name) to an installed git service instance (by its name, for example gitea-main): a repository is made on it (named after the workspace unless `repo` says otherwise) and becomes the workspace's origin. The person approves a card that shows the core's plan first. Administrators only.", r#"{"type":"object","properties":{"name":{"type":"string"},"workspace":{"type":"string"},"repo":{"type":"string"}},"required":["name","workspace"]}"#, true),
+            ToolSpec::new("private_store_status", "Say what state the private store is in on a cluster (by its id or name; the first usable one when none is given): not installed, healthy, partly installed (what is there and what is missing) or broken (why), and which of Repair, Reset and Remove make sense. Reads only that cluster and changes nothing.", r#"{"type":"object","properties":{"cluster":{"type":"string"}}}"#, false),
+            ToolSpec::new("private_store_manage", "Repair, reset or remove the private store on a cluster (by its id or name). action is repair (puts back only what is missing, no data is deleted), reset (deletes the namespace and its data; the deploy goes on after it) or remove (keeps the data volume unless keep_data is false; remove_registry also removes the in-cluster registry). Anything that deletes needs confirm_namespace to be the namespace the status names. force clears stuck finalizers of a reset. The person approves a card that shows the exact list first. Administrators only.", r#"{"type":"object","properties":{"cluster":{"type":"string"},"action":{"type":"string"},"keep_data":{"type":"boolean"},"remove_registry":{"type":"boolean"},"force":{"type":"boolean"},"confirm_namespace":{"type":"string"}},"required":["cluster","action"]}"#, true),
+            ToolSpec::new("platform_service_build_server", "Build the small static server program a service makes its image from (the private store's iyakki-store-server) as a background job of the core, when the deploy stopped because it is not at hand and it can be built here. The person approves a card first; the deploy is not started by this tool. Administrators only.", r#"{"type":"object","properties":{"service":{"type":"string"},"cluster":{"type":"string"}},"required":["service","cluster"]}"#, true),
+            ToolSpec::new("platform_service_use_server_file", "Use a file the person names as the server program of a service (the private store's iyakki-store-server): its ELF headers are read (static, the cluster's CPU), a copy is kept, and it is never run. A file for the wrong CPU, a dynamic one or one that is not a program is refused in words. The person approves a card first. Administrators only.", r#"{"type":"object","properties":{"service":{"type":"string"},"cluster":{"type":"string"},"path":{"type":"string"}},"required":["service","cluster","path"]}"#, true),
             ToolSpec::new("platform_service_connect", "Open the form to connect a service that already runs (its address, optionally given here). The access token is typed by the person in the form and is never passed through the chat. The person sees a card before anything is connected. Administrators only.", r#"{"type":"object","properties":{"address":{"type":"string"}}}"#, false),
         ]
     }
@@ -758,6 +1014,11 @@ impl SettingsPanel for PlatformPanel {
         self.fr.sel = at;
         if !manage {
             self.deploy_form(id, false);
+        } else if id == PRIVATE_STORE {
+            // KI-41001: the Store's `Repair, reset or remove the private store` link reaches the state review, not only the list
+            if self.admin() {
+                self.manage_form();
+            }
         }
     }
 
@@ -851,6 +1112,71 @@ impl SettingsPanel for PlatformPanel {
                 let options = a.strings("options");
                 self.port.deploy_preview_with(&service, &c.id, &options)?;
                 self.run_deploy(&service, &c.id, &options);
+                if let Some(g) = &self.gap_card {
+                    return Err(format!("{} The page shows what can be done: Build now, use a file, or read the docs.", g.sp.problem));
+                }
+                match self.fr.status_clone() {
+                    Some((true, t)) => Ok(t),
+                    Some((false, t)) => Err(t),
+                    None => Err("Nothing was changed.".into()),
+                }
+            }
+            "platform_service_build_server" | "platform_service_use_server_file" => {
+                let a = Args::parse(args_json)?;
+                if !self.admin() {
+                    return Err("Only administrators start or stop platform services.".into());
+                }
+                let service = a.str("service").unwrap_or_default().trim().to_string();
+                let c = self.cluster_named(a.str("cluster").unwrap_or_default().trim())?;
+                let Some(sp) = self.port.server_program(&service, &c.id)? else { return Err("There is nothing to do: the server program is at hand.".into()) };
+                if tool == "platform_service_build_server" {
+                    if sp.build_review.is_none() {
+                        return Err(format!("Building here is not possible yet.\n{}", sp.problem));
+                    }
+                    return self.port.server_build(&service, &c.id);
+                }
+                let path = a.str("path").unwrap_or_default().trim().to_string();
+                if path.is_empty() {
+                    return Err("Give the path of the file.".into());
+                }
+                let words = self.port.server_choose(&service, &c.id, &path)?;
+                self.port.audit("platform.choose-binary", &format!("{} {path}", sp.file));
+                Ok(words)
+            }
+            "private_store_status" => {
+                let a = Args::parse(args_json)?;
+                let c = self.cluster_named(a.str("cluster").unwrap_or_default().trim())?;
+                let r = self.port.private_review(&c.id)?;
+                let o = r.offers;
+                let mut can: Vec<&str> = Vec::new();
+                for (on, w) in [(o.deploy, "deploy"), (o.repair, "repair"), (o.reset, "reset"), (o.remove, "remove")] {
+                    if on {
+                        can.push(w);
+                    }
+                }
+                Ok(format!("{}: {}\n{}\nOffered now: {}.", r.cluster_name, r.headline, r.text, if can.is_empty() { "nothing".to_string() } else { can.join(", ") }))
+            }
+            "private_store_manage" => {
+                let a = Args::parse(args_json)?;
+                if !self.admin() {
+                    return Err("Only administrators start or stop platform services.".into());
+                }
+                let c = self.cluster_named(a.str("cluster").unwrap_or_default().trim())?;
+                let word = a.str("action").unwrap_or_default().trim().to_string();
+                let action = match word.as_str() {
+                    "repair" => PrivateAction::Repair,
+                    "reset" => PrivateAction::Reset,
+                    "remove" => PrivateAction::Remove { keep_data: a.bool("keep_data").unwrap_or(true), remove_registry: a.bool("remove_registry").unwrap_or(false) },
+                    other => return Err(format!("{other:?} is not an action of the private store: use repair, reset or remove.")),
+                };
+                let r = self.port.private_review(&c.id)?;
+                let typed = a.str("confirm_namespace").unwrap_or_default().trim().to_string();
+                if action.destructive() && typed != r.namespace {
+                    return Err(format!("{word} deletes: give confirm_namespace as {}, exactly, after the person has read the state; nothing was changed.", r.namespace));
+                }
+                let force = a.bool("force").unwrap_or(false);
+                self.port.private_preview(&c.id, action, force)?;
+                self.run_private(&c.id, action, &typed, force);
                 match self.fr.status_clone() {
                     Some((true, t)) => Ok(t),
                     Some((false, t)) => Err(t),
@@ -917,6 +1243,7 @@ impl SettingsPanel for PlatformPanel {
                     UiKey::Char('D') => self.act(Act::DeployWith),
                     UiKey::Char('c') => self.act(Act::Connect),
                     UiKey::Char('w') => self.act(Act::ConnectWorkspace),
+                    UiKey::Char('m') => self.act(Act::Manage),
                     UiKey::Char('r') => self.act(Act::Look),
                     other => self.fr.scroll_key(other),
                 }
@@ -927,6 +1254,10 @@ impl SettingsPanel for PlatformPanel {
             self.deploy_of = None;
             self.connect_of = None;
             self.workspace_of = None;
+            self.private_of = None;
+            self.review_of = None;
+            self.gap_card = None;
+            self.gap_build = None;
         }
         Flow::Stay
     }

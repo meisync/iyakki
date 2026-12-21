@@ -32,7 +32,7 @@ fn machine(scopes: &[&str], rate: RateLimit, edit: impl FnOnce(&mut Hello) + Sen
         let mut hello = settings_hello("test-machine", rate);
         edit(&mut hello);
         let refs: Vec<&str> = scopes.iter().map(String::as_str).collect();
-        let served = Served { hello, settings: Some(st2), vault: None, flows: None, assistant: None, cameras: None, rpc: None, appevents: None, ctx: CallContext::remote("laptop", Transport::DevMode, &refs) };
+        let served = Served { hello, settings: Some(st2), vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: None, appevents: None, ctx: CallContext::remote("laptop", Transport::DevMode, &refs) };
         serve(l, Arc::new(served), s2).unwrap();
     });
     Machine { addr, stop, thread: Some(thread), settings }
@@ -169,7 +169,7 @@ fn a_machine_of_another_major_version_is_refused_by_name_and_a_dead_address_is_a
 #[test]
 fn the_reference_server_refuses_a_public_address() {
     let l = TcpListener::bind("0.0.0.0:0").unwrap();
-    let served = Served { hello: settings_hello("x", FREE), settings: Some(Arc::new(FakeSettings::sample())), vault: None, flows: None, assistant: None, cameras: None, rpc: None, appevents: None, ctx: CallContext::remote("a", Transport::Relay, &[]) };
+    let served = Served { hello: settings_hello("x", FREE), settings: Some(Arc::new(FakeSettings::sample())), vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: None, appevents: None, ctx: CallContext::remote("a", Transport::Relay, &[]) };
     assert_eq!(serve(l, Arc::new(served), Arc::new(AtomicBool::new(true))).unwrap_err().kind(), std::io::ErrorKind::InvalidInput);
 }
 
@@ -236,6 +236,7 @@ fn vault_and_flows_go_over_the_transport_with_the_same_guards_and_no_secret_and_
         flows: Some(flows.clone()),
         assistant: None,
         cameras: None,
+        stereo: None,
         rpc: None, appevents: None, ctx: CallContext::remote("laptop", Transport::DevMode, &[Scope::VAULT_STATUS, Scope::VAULT_USE, Scope::FLOWS_READ, Scope::FLOWS_RUN, Scope::FLOWS_APPROVE]),
     };
     let s2 = stop.clone();

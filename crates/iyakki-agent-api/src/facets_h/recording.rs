@@ -698,6 +698,10 @@ impl ServicesHandle for RecordingServices {
         self.note("fetch_provider_models");
         self.inner.fetch_provider_models(provider)
     }
+    fn gemini_ping(&self, user: &str, model: &str, key_ref: &str, tier: iyakki_shared::gemini::Tier) -> Result<String, String> {
+        self.note("gemini_ping");
+        self.inner.gemini_ping(user, model, key_ref, tier)
+    }
     fn hw_volume_check(&self, card: u32, device: u32, control: &str) -> Result<String, String> {
         self.note("hw_volume_check");
         self.inner.hw_volume_check(card, device, control)
@@ -725,6 +729,18 @@ impl ServicesHandle for RecordingServices {
     fn modelhost_remove(&self, id: &str) -> Result<(), String> {
         self.note("modelhost_remove");
         self.inner.modelhost_remove(id)
+    }
+    fn modelhost_test(&self, host_id: &str) -> Result<TestReport, String> {
+        self.note("modelhost_test");
+        self.inner.modelhost_test(host_id)
+    }
+    fn rag_backend_test(&self, backend: iyakki_shared::rag_ext::ExternalRag) -> Result<String, String> {
+        self.note("rag_backend_test");
+        self.inner.rag_backend_test(backend)
+    }
+    fn consul_request(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+        self.note("consul_request");
+        self.inner.consul_request(method, url, headers, body)
     }
     fn on_password_change(&self, user: &str, old: &str, new: &str) {
         self.note("on_password_change");

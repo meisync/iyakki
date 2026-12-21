@@ -16,6 +16,8 @@ pub struct BootScreen {
     status: PathBuf,
     /// Whether a drawing thread was started (not with `iyakki.bootscreen=off`).
     drawing: bool,
+    /// A start while the display is already up: there is no boot screen and nothing to wait for.
+    quiet: bool,
 }
 
 impl BootScreen {
@@ -25,9 +27,30 @@ impl BootScreen {
         BootScreen::start_with(fb, cmdline, Path::new(early::STATUS_FILE))
     }
 
+    /// The program was started while the display is already up (a restart of the program, a live push: F-SPLIT-60, KI-50700): NO boot screen. Nothing is
+    /// drawn, the framebuffer device is not opened, no pan and no console call is made; the picture of the program before stays until the shell's first frame.
+    pub fn quiet() -> BootScreen {
+        splash::note("no boot screen: the display was already up when this program started (the last picture stays until the first frame)");
+        BootScreen { started: Instant::now(), status: PathBuf::new(), drawing: false, quiet: true }
+    }
+
+    /// The boot screen of a real boot, or none for a quiet start.
+    pub fn for_start(quiet: bool, fb: &str, cmdline: &str) -> BootScreen {
+        if quiet {
+            BootScreen::quiet()
+        } else {
+            BootScreen::start(fb, cmdline)
+        }
+    }
+
+    /// Whether a drawing thread runs (false with `iyakki.bootscreen=off` and for a quiet start).
+    pub fn draws(&self) -> bool {
+        self.drawing
+    }
+
     pub fn start_with(fb: &str, cmdline: &str, status: &Path) -> BootScreen {
         let off = cmdline.split_whitespace().any(|w| w == "iyakki.bootscreen=off");
-        let me = BootScreen { started: Instant::now(), status: status.to_path_buf(), drawing: !off };
+        let me = BootScreen { started: Instant::now(), status: status.to_path_buf(), drawing: !off, quiet: false };
         if off {
             splash::note("the program's boot screen is off (iyakki.bootscreen=off): nothing is drawn before the sign-in screen");
             return me;
@@ -74,6 +97,9 @@ impl BootScreen {
     /// The program has its environment (`env_ready`): wait until the core says ready too (never longer than [`early::HANDOVER_LIMIT`]), then stop
     /// drawing and wait until the display is let go of. Returns what ended it, so the caller can log a give-up.
     pub fn hand_over(&self, env_ready: bool) -> early::Handover {
+        if self.quiet {
+            return early::Handover::Finish;
+        }
         let end = loop {
             let status = early::read_status(&self.status);
             match early::handover(status.as_ref(), env_ready, self.started.elapsed()) {
@@ -170,6 +196,18 @@ mod tests {
         assert_eq!(early::handover(None, true, Duration::ZERO), early::Handover::Finish, "an older core's missing file and a damaged one are treated alike");
         assert_eq!(b.hand_over(true), early::Handover::Finish);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// F-SPLIT-60 / KI-50700: a restart of the program shows no boot screen and waits for nothing.
+    #[test]
+    fn a_quiet_start_draws_no_boot_screen_and_hands_over_at_once_whatever_the_core_says() {
+        let b = BootScreen::for_start(true, "/dev/fb-none", "quiet");
+        assert!(!b.draws(), "no drawing thread: the framebuffer device is never opened, so no pan and no console call");
+        assert!(!splash::was_started(), "the boot screen was not started in this program");
+        let began = Instant::now();
+        assert_eq!(b.hand_over(false), early::Handover::Finish, "not even the core's status is waited for");
+        assert!(began.elapsed() < Duration::from_secs(2)); // flaky-ok: a 2 s ceiling on a call that waits for nothing (Duration::ZERO)
+        b.stop();
     }
 
     #[test]

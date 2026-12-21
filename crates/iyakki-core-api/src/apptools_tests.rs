@@ -177,3 +177,63 @@ fn a_core_with_no_such_facet_says_so_in_words() {
     assert!(n.next_call("ann").is_none());
     assert_eq!(n.answer("ann", "x", Ok(String::new())).unwrap_err(), NO_APP_TOOLS);
 }
+
+/// KI-32100: the shell's own `app_open` and `tales_show` come LAST in the shell's list; when the open and closed apps already fill [`MAX_TOOLS`] they were the ones left out,
+/// and the chat answered `shell__app_open is not offered by an open app`. The program's own tools (app `shell`) are taken first and never lose their place to an app's.
+#[test]
+fn the_shells_own_tools_keep_their_place_when_the_apps_fill_the_list() {
+    let (b, _) = broker();
+    let mut list: Vec<ProgramTool> = (0..MAX_TOOLS + 20).map(|i| tool(&format!("app{}", i / 30), &format!("t{i}"), false)).collect();
+    list.push(tool(SHELL_APP, "tales_show", true));
+    list.push(tool(SHELL_APP, "app_open", true));
+    assert_eq!(b.publish("ann", &list).unwrap(), MAX_TOOLS, "the cap holds");
+    let names: Vec<String> = b.listed("ann").into_iter().map(|t| t.name).collect();
+    assert!(names.contains(&"shell__app_open".to_string()), "app_open is offered while the apps fill the list");
+    assert!(names.contains(&"shell__tales_show".to_string()), "tales_show is offered while the apps fill the list");
+    assert_eq!(names.len(), MAX_TOOLS);
+    // and a call to it reaches the program
+    let p = program_answers(b.clone(), "ann", Ok("Tales is in front.".into()));
+    assert_eq!(b.call("ann", "shell__app_open", r#"{"app":"tales"}"#).unwrap(), "Tales is in front.");
+    assert_eq!(p.join().unwrap().tool, "app_open");
+}
+
+#[test]
+fn a_list_that_leaves_tools_out_says_so_in_the_audit_with_the_count() {
+    let (b, _) = broker();
+    let many: Vec<ProgramTool> = (0..MAX_TOOLS + 3).map(|i| tool("pdf", &format!("t{i}"), false)).collect();
+    b.publish("ann", &many).unwrap();
+    assert!(b.audit().iter().any(|l| l.contains("3 left out")), "{:?}", b.audit());
+}
+
+/// KI-36802: the HP run published 231 tools and 150 were taken; the PDF, Board, Tales and chat-mode tools were not among them. The broker takes more, and
+/// when a list is still too long the priority apps come before the rest.
+#[test]
+fn a_list_of_231_tools_offers_the_pdf_board_tales_and_chat_approval_tools() {
+    let (b, _) = broker();
+    let mut list: Vec<ProgramTool> = (0..200).map(|i| tool(&format!("app{}", i / 20), &format!("t{i}"), false)).collect();
+    for (app, name) in [("pdf", "tales_pdf"), ("pdf", "pdf_view_open"), ("board", "board_add"), ("tales", "tales_list"), ("chat", "chat_approvals_set")] {
+        list.push(tool(app, name, true));
+    }
+    list.extend((0..26).map(|i| tool("late", &format!("x{i}"), false)));
+    assert_eq!(list.len(), 231);
+    b.publish("ann", &list).unwrap();
+    let names: Vec<String> = b.listed("ann").into_iter().map(|t| t.name).collect();
+    for must in ["pdf__tales_pdf", "pdf__pdf_view_open", "board__board_add", "tales__tales_list", "chat__chat_approvals_set"] {
+        assert!(names.contains(&must.to_string()), "{must} is offered: {} of 231 taken", names.len());
+    }
+    assert_eq!(names.len(), 231, "231 tools fit");
+}
+
+#[test]
+fn when_the_list_is_longer_than_the_cap_the_priority_apps_stay_and_the_dropped_ones_are_named() {
+    let (b, _) = broker();
+    let mut list: Vec<ProgramTool> = (0..MAX_TOOLS + 20).map(|i| tool("filler", &format!("t{i}"), false)).collect();
+    list.push(tool("pdf", "tales_pdf", true));
+    list.push(tool("chat", "chat_approvals_set", true));
+    b.publish("ann", &list).unwrap();
+    let names: Vec<String> = b.listed("ann").into_iter().map(|t| t.name).collect();
+    assert!(names.contains(&"pdf__tales_pdf".to_string()) && names.contains(&"chat__chat_approvals_set".to_string()));
+    assert_eq!(names.len(), MAX_TOOLS);
+    let audit = b.audit().join("\n");
+    assert!(audit.contains("22 left out") && audit.contains("filler__t"), "the line names what was dropped: {audit}");
+}

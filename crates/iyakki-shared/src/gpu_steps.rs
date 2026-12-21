@@ -28,7 +28,7 @@ impl Compute {
 use std::path::Path;
 
 /// The slow part of the report: the kernel log and the pods that use the GPU.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Background {
     pub kernel_log: String,
     pub pods: Vec<crate::gpu::GpuPod>,

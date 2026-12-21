@@ -783,3 +783,132 @@ fn the_saved_camera_view_is_read_by_names_set_by_names_or_ids_cleared_and_never_
     assert!(a.contains(&"amy|cameras.saved|Yard, Front door".to_string()) && a.contains(&"amy|cameras.saved|cleared".to_string()), "{a:?}");
     r.tools.hub.stop_all();
 }
+
+// ---------------------------------------------------------------------------------------------- F-STEREO-08 / F-STEREO-09: a series of pictures
+
+/// A rig with one fake network camera "Front door" and a pause that does not wait; `log` gets the line the screen shows at every pause.
+fn series_rig(tag: &str) -> (Rig, FakeCamera, Arc<Mutex<Vec<String>>>) {
+    let cam = FakeCamera::rtsp(cfg(None));
+    let r = rig(tag, 50);
+    r.tools.call("cameras_add", &json!({"name": "Front door", "address": format!("rtsp://127.0.0.1:{}/live", cam.port)})).unwrap();
+    (r, cam, Arc::new(Mutex::new(vec![])))
+}
+
+fn with_line_log(r: Rig, log: &Arc<Mutex<Vec<String>>>) -> Rig {
+    let (hub, l2) = (r.tools.hub.clone(), log.clone());
+    let Rig { tools, svc, audit, dir } = r;
+    let tools = tools.with_series_pause(Arc::new(move |_| l2.lock().unwrap().push(hub.series_line("amy").unwrap_or_else(|| "NO LINE".into()))));
+    Rig { tools, svc, audit, dir }
+}
+
+fn series_dir(out: &str) -> std::path::PathBuf {
+    let from = out.find("/").expect(out);
+    let end = out[from..].find(|c: char| c == ' ' || c == '\n' || c == ',').map(|i| from + i).unwrap_or(out.len());
+    std::path::PathBuf::from(out[from..end].trim_end_matches('.').trim_end_matches('/'))
+}
+
+#[test]
+fn a_series_asks_every_time_with_one_card_that_names_the_count_the_camera_and_the_folder() {
+    let (r, cam, _) = series_rig("series-card");
+    let defs = r.tools.defs();
+    let d = defs.iter().find(|d| d.spec.name == "stereo_capture_series").expect("the tool is registered");
+    assert_eq!(d.risk, Risk::Ask);
+    assert!(r.tools.grant_blocker("stereo_capture_series", &json!({"camera": "Front door"})).is_some(), "no standing grant");
+    assert!(!r.tools.pre_approved("stereo_capture_series") && !r.tools.approved_always("stereo_capture_series"));
+    let card = r.tools.preview("stereo_capture_series", &json!({"camera": "Front door", "count": 20})).expect("a card");
+    assert!(card.starts_with("Save 20 pictures from Front door in Pictures/stereo-calibration-") && card.contains("?"), "{card}");
+    let default_card = r.tools.preview("stereo_capture_series", &json!({"camera": "Front door"})).unwrap();
+    assert!(default_card.starts_with("Save 25 pictures from Front door in "), "{default_card}");
+    assert!(default_card.contains("4 seconds"), "the card says how long the pause is: {default_card}");
+    drop(cam);
+}
+
+#[test]
+fn the_series_limits_are_refused_in_words_before_any_card() {
+    let (r, _cam, _) = series_rig("series-limits");
+    for (args, word) in [
+        (json!({"camera": "Front door", "count": 61}), "60"),
+        (json!({"camera": "Front door", "count": 0}), "at least"),
+        (json!({"camera": "Front door", "count": "many"}), "number"),
+        (json!({"camera": "Front door", "pause_seconds": 1}), "2"),
+        (json!({"camera": "Front door", "pause_seconds": 11}), "10"),
+        (json!({}), "camera"),
+    ] {
+        let e = r.tools.refusal("stereo_capture_series", &args).unwrap_or_else(|| panic!("not refused: {args}"));
+        assert!(e.contains(word), "{args}: {e}");
+        assert!(r.tools.preview("stereo_capture_series", &args).is_none(), "no card for a refused call: {args}");
+    }
+    assert!(r.tools.refusal("stereo_capture_series", &json!({"camera": "Front door", "count": 60, "pause_seconds": 10})).is_none());
+    assert!(r.tools.refusal("stereo_capture_series", &json!({"camera": "Front door", "count": 1, "pause_seconds": 2})).is_none());
+}
+
+#[test]
+fn a_series_saves_each_picture_exactly_as_the_camera_sent_it_in_a_new_folder_numbered_from_001() {
+    let (r, _cam, log) = series_rig("series-save");
+    let r = with_line_log(r, &log);
+    let out = r.tools.call("stereo_capture_series", &json!({"camera": "Front door", "count": 3, "pause_seconds": 2})).unwrap();
+    let dir = series_dir(&out);
+    assert!(dir.starts_with(r.dir.join("home/amy/Pictures")) && dir.file_name().unwrap().to_string_lossy().starts_with("stereo-calibration-"), "{out}");
+    let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, ["stereo-001.jpg", "stereo-002.jpg", "stereo-003.jpg"], "{out}");
+    // the camera's own picture, byte for byte what a single snapshot of the same camera saves (no shrink, no mirror, no re-encoding)
+    let snap = r.tools.call("camera_snapshot", &json!({"camera": "Front door"})).unwrap();
+    let one = std::fs::read(snap.lines().last().unwrap().trim_start_matches("IMAGE: ")).unwrap();
+    for n in &names {
+        let b = std::fs::read(dir.join(n)).unwrap();
+        assert_eq!(b, one, "{n} is the camera's own picture: no shrink, no mirror");
+        assert!(b.starts_with(&[0xFF, 0xD8]) && b.len() > 500, "{n} is a full JPEG");
+    }
+    assert!(out.contains("3 pictures") && out.contains("Front door") && out.contains("stereo-calibration-"), "the folder is returned in words: {out}");
+    // the person was told which picture comes next at every pause, then the line went away
+    assert_eq!(*log.lock().unwrap(), ["Picture 1 of 3 - move the board", "Picture 2 of 3 - move the board", "Picture 3 of 3 - move the board"]);
+    assert_eq!(r.tools.hub.series_line("amy"), None);
+    // audit by names and counts, never contents
+    let a = r.audit.lock().unwrap().join("\n");
+    assert!(a.contains("camera.series") && a.contains("3 of 3"), "{a}");
+    // a second series on the same day never overwrites the first
+    let out2 = r.tools.call("stereo_capture_series", &json!({"camera": "Front door", "count": 1})).unwrap();
+    assert_ne!(series_dir(&out2), dir, "{out2}");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
+    r.tools.hub.stop_all();
+}
+
+#[test]
+fn a_cancel_stops_the_series_and_says_how_many_pictures_were_kept() {
+    let (r, _cam, _) = series_rig("series-cancel");
+    let (hub, n) = (r.tools.hub.clone(), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+    let Rig { tools, svc, audit, dir } = r;
+    let tools = tools.with_series_pause(Arc::new(move |_| {
+        if n.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 2 {
+            assert!(hub.series_cancel("amy"), "a series was running");
+        }
+    }));
+    let out = tools.call("stereo_capture_series", &json!({"camera": "Front door", "count": 5})).unwrap();
+    assert!(out.contains("stopped") && out.contains("2 of 5"), "{out}");
+    assert_eq!(std::fs::read_dir(series_dir(&out)).unwrap().count(), 2);
+    assert!(!tools.hub.series_cancel("amy"), "nothing runs now");
+    tools.hub.stop_all();
+    drop((svc, audit, dir));
+}
+
+#[test]
+fn a_camera_that_sends_nothing_new_ends_the_series_with_the_pictures_kept_so_far_and_says_why() {
+    let (r, cam, _) = series_rig("series-stuck");
+    let first = r.tools.call("stereo_capture_series", &json!({"camera": "Front door", "count": 1})).unwrap();
+    assert!(first.contains("1 picture"), "{first}");
+    drop(cam); // the fake camera goes away: no new picture can come
+    let e = r.tools.call("stereo_capture_series", &json!({"camera": "Front door", "count": 3, "pause_seconds": 2})).unwrap_err();
+    assert!(e.contains("no new picture") || e.contains("no picture"), "{e}");
+    assert_eq!(r.tools.hub.series_line("amy"), None, "the line goes away on failure too");
+}
+
+#[test]
+fn the_series_tool_is_in_the_pictures_group_and_a_small_window_reaches_it_with_more_tools_camera() {
+    use iyakki_shared::toolblock::{group_of, intent_groups, Group};
+    assert_eq!(group_of("stereo_capture_series"), Group::Pictures);
+    assert_eq!(Group::from_label("camera"), Some(Group::Pictures));
+    assert_eq!(Group::from_label("cameras"), Some(Group::Pictures));
+    assert!(intent_groups("take 25 pictures for the stereo calibration").contains(&Group::Pictures));
+    assert!(iyakki_shared::camerastools::PROMPT_RULE.contains("stereo_capture_series"));
+}

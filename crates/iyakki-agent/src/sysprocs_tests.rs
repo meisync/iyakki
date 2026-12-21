@@ -222,7 +222,13 @@ fn the_chat_tools_work_with_and_without_a_cluster() {
     assert!(t.contains("No service names") && !t.contains("clickhouse"));
     assert!(call_with("system_pod_busy", &json!({"pod": "clickhouse-0"}), &roots, &up, true).unwrap().contains("1020m"));
     assert!(call_with("system_pod_busy", &json!({"pod": "clickhouse-0"}), &roots, &down, false).is_err());
+    // KI-50903 (Pi 5, 2026-12-20): no pod named: the busiest pod is chosen and named, not "no pod named in the cluster"
+    let t = call_with("system_pod_busy", &json!({}), &roots, &up, true).unwrap();
+    assert!(t.contains("busiest") && t.contains("clickhouse-0") && t.contains("1020m"), "{t}");
+    assert!(call_with("system_pod_busy", &json!({"pod": ""}), &roots, &up, true).unwrap().contains("clickhouse-0"));
+    assert!(call_with("system_pod_busy", &json!({}), &roots, &down, false).is_err(), "no cluster: still an honest error");
 }
+
 
 #[test]
 fn the_tools_are_read_only_and_for_administrators() {
@@ -231,4 +237,72 @@ fn the_tools_are_read_only_and_for_administrators() {
     assert_eq!(admin.len(), 2);
     assert!(admin.iter().all(|d| d.risk == Risk::Safe));
     assert!(defs(&Role::User.template()).is_empty());
+}
+
+// ------------------------------------------------------------------------------------------------ the real /proc (Linux)
+
+/// F-SYS-09 on the real kernel: the tool reads this machine's own `/proc` (no scripted machine), with real child processes that this
+/// test starts: one that holds 400 MB and carries a secret in its command line. Memory order, the limit, grouping and the
+/// redaction are judged on what the kernel really reports.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_tools_read_the_real_proc_order_by_memory_limit_group_and_hide_a_secret_in_a_command_line() {
+    use std::process::{Command, Stdio};
+    struct Kill(Vec<std::process::Child>);
+    impl Drop for Kill {
+        fn drop(&mut self) {
+            for c in &mut self.0 {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+        }
+    }
+    let python = ["/usr/bin/python3", "/usr/local/bin/python3"].iter().find(|p| std::path::Path::new(p).exists());
+    let Some(python) = python else {
+        eprintln!("skipped: needs python3 to hold memory");
+        return;
+    };
+    // `exec -a` gives the process a command line that starts with the secret, early enough to be inside what the tool prints of a command;
+    // it holds 400 MB (every page touched) and waits for its standard input to close
+    let code = "import sys; b = bytearray(400 * 2**20); b[::4096] = b'x' * (400 * 2**8); print('up', flush=True); sys.stdin.read()";
+    let hog = Command::new("bash").args(["-c", &format!("exec -a 'iyakki-realproc password=hunter2-real user=bob' {python} -c \"{code}\"")]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let hog_pid = hog.id();
+    let mut hog = hog;
+    let _guard = {
+        // wait until the hog says it holds the memory
+        let mut line = String::new();
+        use std::io::BufRead;
+        std::io::BufReader::new(hog.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        assert_eq!(line.trim(), "up");
+        Kill(vec![hog])
+    };
+    let down: Arc<dyn Kubectl> = Fake::down();
+    let roots = SysRoots::real();
+    let t = call_with("system_processes", &json!({"sort": "memory", "limit": 8}), &roots, &down, false).unwrap();
+    assert!(t.lines().any(|l| l.starts_with(&format!("- {hog_pid} "))), "the 400 MB process is among the top eight by memory: {t}");
+    assert_eq!(t.lines().filter(|l| l.starts_with("- ")).count(), 8, "limit 8: {t}");
+    // sorted: each line holds no more memory than the one above (read back from the kernel is not needed: the tool prints MB)
+    let mb: Vec<f64> = t.lines().filter(|l| l.starts_with("- ")).filter_map(|l| {
+            // "<number> <unit>" as the tool prints it (a busy host has a process above 1 GB: read the unit too)
+            let mut w = l.split_whitespace().skip(4);
+            let v: f64 = w.next()?.parse().ok()?;
+            Some(v * match w.next()? { "B" => 1e-6, "KB" => 1e-3, "MB" => 1.0, "GB" => 1e3, "TB" => 1e6, _ => return None })
+        })
+        .collect();
+    assert_eq!(mb.len(), 8, "{t}");
+    assert!(mb.windows(2).all(|w| w[0] >= w[1]), "memory order: {mb:?}");
+    assert!(!t.contains("hunter2-real"), "{t}");
+    // the whole list: the process that carries the secret in its command line is listed and the secret is not
+    let all = call_with("system_processes", &json!({"sort": "memory", "limit": 50}), &roots, &down, false).unwrap();
+    let hog_line = all.lines().find(|l| l.starts_with(&format!("- {hog_pid} "))).unwrap_or_else(|| panic!("the 400 MB process is listed: {all}"));
+    assert!(hog_line.contains("password=[hidden]"), "the command line is shown with the secret hidden: {hog_line}");
+    assert!(!all.contains("hunter2-real"), "a secret in a command line never reaches the answer: {hog_line}");
+    // the kernel really has the secret in that process's command line, so the redaction did something
+    assert!(std::fs::read(format!("/proc/{hog_pid}/cmdline")).unwrap().windows(14).any(|w| w == b"password=hunte"), "the secret is really in the command line");
+    // the kernel itself agrees: this very pid holds the memory the tool ranks it by
+    let rss_kb: u64 = std::fs::read_to_string(format!("/proc/{hog_pid}/status")).unwrap().lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse().ok()).unwrap();
+    assert!(rss_kb > 300 * 1024, "the real process holds the memory: {rss_kb} kB");
+    // grouped, with no cluster: one host group that counts the real processes
+    let g = call_with("system_processes", &json!({"sort": "memory", "limit": 5, "group": true}), &roots, &down, false).unwrap();
+    assert!(g.contains("host:") && g.contains("processes"), "{g}");
 }

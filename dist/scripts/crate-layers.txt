@@ -36,6 +36,7 @@ iyakki-app-disks apps
 iyakki-app-pdf apps
 iyakki-app-radio apps
 iyakki-app-cameras apps
+iyakki-app-stereo apps
 iyakki-app-linuxwin apps
 iyakki-app-runs apps
 iyakki-app-flows apps
@@ -156,7 +157,10 @@ iyakki-openpgp            base
 iyakki-pdf                base
 iyakki-proxy              base
 iyakki-qr                 base
+iyakki-stereo             base   # stereo camera maths: split/rotate, rectify, calibrate, match, depth; std only; F-STEREO-03/04
+iyakki-stereo-calib       base   # stereo calibration (sibling of iyakki-stereo)
 iyakki-regex              base
+iyakki-depth              base  # stereo depth in plain Rust: block matching, marks, road lines, ground map (F-CAM-26)
 iyakki-rfb                base
 iyakki-rtsp               base
 iyakki-schema             base
@@ -184,6 +188,7 @@ iyakki-site-apps          base   # sites installed as app tiles: record, manifes
 iyakki-dash               base
 iyakki-webcrypto          base
 iyakki-agent-api          base
+iyakki-toolreg            base   # plain data: the declared tools and skills of the apps (F-ASSIST-20)
 iyakki-remoteframe        base   # mode 1 of the remote client: the page model as script-free HTML with one-use tokens (iyakki-web, iyakki-sec only); used by the agent and the remote server; F-SDK-1422
 iyakki-approot              base   # per-app root folders in the person's home, std only (F-APPFS-01 to 06)
 iyakki-picdecode            base   # the leaf picture decoder (PNG, JPEG, GIF, WebP, SVG to RGBA) the web service and the UI crates share (F-SDK-7705)

@@ -295,12 +295,12 @@ fn rp(t: &T) -> &RecPage {
 #[test]
 fn an_app_without_a_recorder_has_no_button_and_no_tools_and_one_with_it_opens_and_records_nothing() {
     let mut t = T::new(voice_app(), 800, 700);
-    assert!(!t.has("Recorder"));
+    assert!(!t.has("Record only"));
     assert!(!UiApp::tool_specs(&t.h.app).iter().any(|s| s.name.starts_with("voice_rec_")));
     assert!(t.tool("voice_rec_status", "{}").is_err());
     let r = MemRecorder::new();
     let mut t = T::new(voice_app().with_recorder(Box::new(r.clone())), 800, 700);
-    t.tap("Recorder");
+    t.tap("Dictate");
     assert!(t.h.app.recorder_page().is_some());
     t.beats(3);
     assert!(r.asked().is_empty() && !rp(&t).is_recording());
@@ -314,7 +314,7 @@ fn record_shows_the_level_and_stop_saves_and_selects_the_new_recording() {
     let r = MemRecorder::empty();
     let mut t = rec_app(&r, 800, 700);
     assert!(t.says("No recordings yet"));
-    t.tap("Record");
+    t.tap("Start recording");
     assert!(rp(&t).is_recording());
     r.hear(0.5);
     r.elapse(75);
@@ -346,17 +346,17 @@ fn escape_while_recording_stops_and_keeps_and_the_limit_saves_by_itself() {
 #[test]
 fn refusals_are_sentences_and_a_failed_save_is_shown() {
     let mut t = rec_app(&MemRecorder::no_mic(), 800, 700);
-    t.tap("Record");
+    t.tap("Start recording");
     assert!(t.says("No microphone"));
     let r = MemRecorder::new();
     r.hold_by_dictation(true);
     let mut t = rec_app(&r, 800, 700);
-    t.tap("Record");
+    t.tap("Start recording");
     assert!(t.says("Dictate is using the microphone"));
     let r = MemRecorder::new();
     r.disk_full(true);
     let mut t = rec_app(&r, 800, 700);
-    t.tap("Record");
+    t.tap("Start recording");
     t.tap("Stop");
     t.beats(1);
     assert!(t.says("no room left"));
@@ -462,6 +462,36 @@ fn the_microphone_opens_only_on_talk_and_the_indicator_follows_the_port() {
     t.tap("Stop");
     t.beats(1);
     assert!(t.says("Idle"));
+}
+
+#[test]
+fn the_page_and_the_status_tool_name_the_model_the_assistant_answers_with() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 700);
+    t.beats(1);
+    assert!(!t.says("Answers with"), "no model is named while none runs");
+    m.uses("lemonade-local/Qwen2.5-VL-3B-Instruct-GGUF (the chat model of Settings -> Models)");
+    t.beats(1);
+    assert!(t.says("Answers with") && t.says("Qwen2.5-VL-3B"));
+    let mut t = T::new(voice_app().with_mine(Box::new(m.clone())), 800, 700);
+    assert!(t.tool("voice_mine_status", "{}").unwrap().contains("Qwen2.5-VL-3B"));
+}
+
+#[test]
+fn while_a_yes_or_no_is_awaited_the_page_counts_down_listening_for_yes_or_no() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 700);
+    t.beats(1);
+    assert!(!t.says("Listening for yes or no"));
+    m.awaiting_answer(Some(8_000));
+    t.beats(1);
+    assert!(t.says("Listening for yes or no (8 s)"));
+    m.awaiting_answer(Some(2_300));
+    t.beats(1);
+    assert!(t.says("Listening for yes or no (3 s)"));
+    m.awaiting_answer(None);
+    t.beats(1);
+    assert!(!t.says("Listening for yes or no"));
 }
 
 #[test]
@@ -742,4 +772,249 @@ fn a_silent_instruction_says_nothing_was_heard_and_leaves_the_line_empty() {
     assert!(t.says("did not hear an instruction"), "{:?}", t.page().texts());
     assert!(a.asked().is_empty(), "nothing is sent to the model");
     assert!(t.has("Say an instruction"), "the button is back for another try");
+}
+
+// =====================================================================================================================
+// never fail silently (lane voiceerr, 2026-12-17): a failed step shows its reason in words, not only "Idle"
+// =====================================================================================================================
+
+const PAID_OUT: &str = "Google answered with an unexpected status (402). Google said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also be done from the account page.";
+const BIG_SIZES: [(u32, u32); 4] = [(800, 480), (1280, 720), (1920, 1200), (2560, 1600)];
+
+fn all_text(t: &mut T) -> String {
+    t.page().texts().join(" ")
+}
+
+fn nothing_runs_off_the_right_edge(t: &mut T, w: u32, hh: u32, what: &str) {
+    for o in &t.page().ops {
+        if let Op::Text { x, size, style, text, .. } = o {
+            let right = x + iyakki_ui_sdk::list::approx_measure(*size, text, *style);
+            assert!(right <= w as f32 + 1.0, "{what}: `{text}` runs to {right} on a {w}x{hh} screen");
+        }
+    }
+}
+
+#[test]
+fn a_402_from_the_model_is_shown_in_words_with_what_to_do_and_not_only_idle() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 1280, 720);
+    t.tap("Talk");
+    m.go(MineState::Thinking);
+    t.beats(1);
+    m.fails(PAID_OUT);
+    t.beats(1);
+    let s = all_text(&mut t);
+    assert!(s.contains("Failed:") && s.contains("402") && s.contains("credits are depleted"), "{s}");
+    assert!(s.contains("Settings > Models") && s.contains("top up"), "{s}");
+}
+
+#[test]
+fn each_failing_kind_has_its_own_words() {
+    for (why, part) in [("The model said: too many requests (429)", "too many requests"), ("Could not reach the provider: connection refused", "could not be reached"), ("No microphone was found on this computer.", "Settings > Voice"), ("Google refused the key (401).", "did not accept the key")] {
+        let m = MemMine::new();
+        let mut t = mine_app(&m, 1280, 720);
+        m.fails(why);
+        t.beats(1);
+        let s = all_text(&mut t);
+        assert!(s.contains("Failed:") && s.contains(part), "{why}: {s}");
+    }
+}
+
+#[test]
+fn other_configured_models_are_named_in_the_offer_and_nothing_is_switched() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 1280, 720);
+    m.others(&["openai/gpt-4o", "ollama/llama3"]);
+    m.fails(PAID_OUT);
+    t.beats(1);
+    let s = all_text(&mut t);
+    assert!(s.contains("openai/gpt-4o") && s.contains("nothing is switched"), "{s}");
+    assert!(!m.asked().iter().any(|a| a.contains("model")), "no switch was asked: {:?}", m.asked());
+}
+
+#[test]
+fn talk_again_clears_the_failure_and_the_status_tool_names_it() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 1280, 720);
+    m.fails(PAID_OUT);
+    t.beats(1);
+    let said = t.tool("voice_mine_status", "{}").unwrap();
+    assert!(said.contains("failed") && said.contains("402"), "{said}");
+    t.tap("Talk");
+    t.beats(1);
+    assert!(!all_text(&mut t).contains("Failed:"));
+}
+
+#[test]
+fn a_long_failure_wraps_inside_the_screen_at_three_big_sizes() {
+    for (w, hh) in BIG_SIZES {
+        let m = MemMine::new();
+        let mut t = mine_app(&m, w, hh);
+        m.fails(PAID_OUT);
+        t.beats(1);
+        nothing_runs_off_the_right_edge(&mut t, w, hh, "My IYAKKI");
+        // the provider's whole sentence can be read (not cut after three rows)
+        let s = all_text(&mut t);
+        assert!(s.contains("billing"), "{w}x{hh}: {s}");
+    }
+}
+
+#[test]
+fn a_long_error_banner_wraps_on_dictate_and_read_aloud_too() {
+    for (w, hh) in BIG_SIZES {
+        let d = MemDictate::new();
+        d.stt_fails(PAID_OUT);
+        let mut t = T::new(voice_app().with_dictate(Box::new(d.clone())), w, hh);
+        t.h.app.open_dictate().unwrap();
+        t.tool("voice_dictate_text_set", "{\"text\":\"keep this\"}").unwrap();
+        t.tap("Start recording");
+        t.beats(1);
+        t.tap("Stop");
+        t.beats(3);
+        nothing_runs_off_the_right_edge(&mut t, w, hh, "Dictate");
+        let s = all_text(&mut t);
+        assert!(s.contains("402") && s.contains("billing"), "{w}x{hh}: {s}");
+        assert!(s.contains("keep this"), "the text area keeps what was captured: {s}");
+        assert!(t.has("Start recording"), "the Record button is back: {s}");
+    }
+}
+
+// =====================================================================================================================
+// My IYAKKI keeps listening and stops itself when idle (owner 2026-12-17)
+// =====================================================================================================================
+
+#[test]
+fn the_page_offers_the_idle_choices_with_one_minute_as_the_default_and_saves_a_choice() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 900);
+    t.beats(2);
+    assert_eq!(m.idle_limit(), 60);
+    assert!(t.says("Stop listening after being idle for: 1 minute"));
+    for n in ["Idle 30 seconds", "Idle 1 minute", "Idle 5 minutes", "Idle never"] {
+        assert!(t.has(n), "{n}");
+    }
+    t.tap("Idle 30 seconds");
+    t.beats(1);
+    assert_eq!(m.idle_limit(), 30);
+    assert!(t.says("Stop listening after being idle for: 30 seconds"));
+}
+
+#[test]
+fn never_asks_once_shows_it_stays_always_on_and_is_not_asked_again() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 900);
+    t.tap("Idle never");
+    t.beats(1);
+    assert_eq!(m.idle_limit(), 60, "nothing changed before the confirmation");
+    assert!(t.says("keeps the microphone open until you stop it"));
+    t.tap("Confirm always listening");
+    t.beats(1);
+    assert_eq!(m.idle_limit(), 0);
+    m.session(None, 0);
+    t.beats(1);
+    assert!(t.says("Always listening until you stop it"), "the visible always-on sign");
+    t.tap("Idle 5 minutes");
+    t.tap("Idle never");
+    t.beats(1);
+    assert_eq!(m.idle_limit(), 0, "confirmed once, not asked again");
+}
+
+#[test]
+fn not_confirming_never_leaves_the_timeout_alone() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 900);
+    t.tap("Idle never");
+    t.tap("Keep the timeout");
+    t.beats(1);
+    assert_eq!(m.idle_limit(), 60);
+    assert!(!t.says("keeps the microphone open until you stop it"));
+}
+
+#[test]
+fn the_last_ten_seconds_show_a_countdown_and_the_stop_shows_in_words() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 900);
+    m.go(MineState::Listening);
+    m.session(Some(30_000), 60);
+    t.beats(2);
+    assert!(!t.says("Stopping in"), "no countdown early");
+    m.session(Some(8_000), 60);
+    t.beats(1);
+    assert!(t.says("Stopping in 8 s: say something to keep going"));
+    m.go(MineState::Idle);
+    m.stopped_after(60, "Stopped listening after 1 minute idle.");
+    t.beats(1);
+    assert!(t.says("Stopped listening after 1 minute idle.") && !t.says("Stopping in"));
+}
+
+#[test]
+fn the_idle_tool_asks_checks_the_choice_and_the_status_tool_shows_timeout_and_time_left() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 900);
+    let spec = UiApp::tool_specs(&t.h.app).into_iter().find(|s| s.name == "voice_mine_idle_set").expect("the tool exists");
+    assert!(spec.ask, "changing it asks a card");
+    assert!(t.tool("voice_mine_idle_set", "{\"seconds\":45}").is_err());
+    t.tool("voice_mine_idle_set", "{\"seconds\":300}").unwrap();
+    assert_eq!(m.idle_limit(), 300);
+    m.go(MineState::Listening);
+    m.session(Some(42_000), 300);
+    let s = t.tool("voice_mine_status", "{}").unwrap();
+    assert!(s.contains("idle timeout: 5 minutes") && s.contains("42 s left") && s.contains("My IYAKKI (default)"), "{s}");
+}
+
+
+// =====================================================================================================================
+// KI-48321: typing to My IYAKKI instead of speaking (the HP lane could not test the tab without a microphone)
+// =====================================================================================================================
+
+#[test]
+fn a_typed_message_goes_the_way_a_spoken_one_does_with_no_microphone_and_the_box_is_emptied() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 1100);
+    assert!(t.has("Type a message to My IYAKKI") && t.has("Send message"), "the typed way in is on the page");
+    t.tap("Type a message to My IYAKKI");
+    // while the box has the keyboard, the letters of the shortcuts are letters
+    t.h.event(&UiEvent::Text("Hello, open the browser and play YouTube Tamil".into()));
+    t.key('t');
+    assert!(!m.asked().iter().any(|a| a == "talk"), "t typed a letter, it did not press Talk: {:?}", m.asked());
+    t.press(UiKey::Enter);
+    t.beats(1);
+    let asked = m.asked();
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert!(asked[0].starts_with("type Hello, open the browser and play YouTube Tamil"), "{asked:?}");
+    assert!(!t.h.app.mine_page().unwrap().status().mic_open, "typing never opens the microphone");
+    assert!(t.says("Sent."), "the page says it was sent");
+    assert_eq!(t.h.app.mine_page().unwrap().typed_text(), "", "the box is empty after a send");
+    // the button sends too, an empty box sends nothing, and a muted assistant says so in words
+    t.tap("Type a message to My IYAKKI");
+    t.h.event(&UiEvent::Text("what can you do".into()));
+    t.tap("Send message");
+    assert_eq!(m.asked().len(), 2, "{:?}", m.asked());
+    m.go(MineState::Idle);
+    let e = t.tool("voice_mine_say", "{\"text\":\"   \"}").unwrap_err();
+    assert!(e.contains("Type a message first"), "{e}");
+    let mm = MemMine::new();
+    let mut t2 = mine_app(&mm, 800, 1100);
+    t2.tool("voice_mine_mute", "{\"on\":true}").unwrap();
+    assert!(t2.tool("voice_mine_say", "{\"text\":\"hello\"}").unwrap_err().contains("muted"));
+}
+
+#[test]
+fn the_chat_tool_voice_mine_say_asks_a_card_sends_the_words_and_status_shows_what_it_heard() {
+    let m = MemMine::new();
+    let mut t = mine_app(&m, 800, 900);
+    let spec = UiApp::tool_specs(&t.h.app).into_iter().find(|s| s.name == "voice_mine_say").expect("the tool exists");
+    assert!(spec.ask, "sending words as the person asks a card");
+    assert!(t.tool("voice_mine_say", "{}").is_err());
+    let said = t.tool("voice_mine_say", "{\"text\":\"open the browser and play YouTube Tamil\"}").unwrap();
+    assert!(said.contains("typed words") && said.contains("approval card"), "{said}");
+    assert_eq!(m.asked(), vec!["type open the browser and play YouTube Tamil".to_string()]);
+    let s = t.tool("voice_mine_status", "{}").unwrap();
+    assert!(s.contains("Thinking") && s.contains("last heard: open the browser and play YouTube Tamil"), "{s}");
+    // an app whose port has no typing says so in words, and the microphone shortcuts still work with the box not focused
+    let off = MemMine::off();
+    let mut t3 = mine_app(&off, 800, 900);
+    assert!(t3.tool("voice_mine_say", "{\"text\":\"hi\"}").unwrap_err().contains("off"));
+    t.key('t');
+    assert!(m.asked().iter().any(|a| a == "talk"));
 }

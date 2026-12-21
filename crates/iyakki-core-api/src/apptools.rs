@@ -25,7 +25,10 @@ use std::time::{Duration, Instant};
 /// The version of this facet. Additive changes only.
 pub const APP_TOOLS_FACET_VERSION: u32 = 1;
 /// Most tools one person's open apps may offer together.
-pub const MAX_TOOLS: usize = 150;
+pub const MAX_TOOLS: usize = 400;
+/// Apps whose tools a full list never loses to the others, in this order after the program's own (KI-36802: 231 tools were published, 150 taken, and the
+/// PDF, Board, Tales and chat-mode tools were among the left-out ones, so an outside agent never saw them). Then come all the other apps.
+pub const PRIORITY_APPS: [&str; 6] = ["pdf", "tales", "board", "chat", "settings", "dash"];
 /// The longest a description is (a longer one is refused).
 pub const MAX_DESCRIPTION: usize = 600;
 /// The longest the JSON Schema text of a tool's arguments is.
@@ -42,8 +45,55 @@ pub const CALL_WAIT_MS: u64 = 30_000;
 pub const AWAY_MS: u64 = 6_000;
 /// What a core that takes no tools from the program says.
 pub const NO_APP_TOOLS: &str = "this core takes no tools from the screen program";
+/// The app id of the screen program's own tools (`shell__app_open`, `shell__tales_show`): taken first, so a full list of apps never leaves them out (KI-32100).
+pub const SHELL_APP: &str = "shell";
 /// The text between an app's id and a tool's name in the name the assistant sees.
 pub const SEPARATOR: &str = "__";
+
+/// What [`select`] makes of a published list: the tools taken, in the order of the list the assistant sees, and the names (`app__tool`) of those left out
+/// (a tool that does not fit the limits, a repeat, or one beyond [`MAX_TOOLS`]).
+pub struct Selection {
+    pub taken: Vec<ProgramTool>,
+    pub dropped: Vec<String>,
+}
+
+/// The rank of an app in a full list: the program's own first, then [`PRIORITY_APPS`], then the rest in the order given.
+fn rank(app: &str) -> usize {
+    if app == SHELL_APP {
+        0
+    } else {
+        PRIORITY_APPS.iter().position(|a| *a == app).map_or(PRIORITY_APPS.len() + 1, |i| i + 1)
+    }
+}
+
+/// Which tools of a published list are taken: the ones that fit the limits and are not repeated, the program's own and the priority apps first, up to [`MAX_TOOLS`].
+pub fn select(tools: &[ProgramTool]) -> Selection {
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut keep = vec![false; tools.len()];
+    let mut dropped: Vec<String> = Vec::new();
+    let mut count = 0usize;
+    let mut order: Vec<usize> = (0..tools.len()).collect();
+    order.sort_by_key(|i| rank(&tools[*i].app)); // stable: the order inside an app stays
+    for i in order {
+        let t = &tools[i];
+        if check_tool(t).is_some() || !seen.insert((t.app.clone(), t.name.clone())) || count >= MAX_TOOLS {
+            dropped.push(prefixed(&t.app, &t.name));
+            continue;
+        }
+        keep[i] = true;
+        count += 1;
+    }
+    // the list keeps the order the program gave it
+    let taken: Vec<ProgramTool> = tools.iter().zip(&keep).filter(|(_, k)| **k).map(|(t, _)| t.clone()).collect();
+    Selection { taken, dropped }
+}
+
+/// The names left out, for one audit line: the first thirty, then how many more.
+pub fn words(left: &[String]) -> String {
+    let more = left.len().saturating_sub(30);
+    let shown = left.iter().take(30).map(String::as_str).collect::<Vec<_>>().join(", ");
+    if more > 0 { format!("{shown} and {more} more") } else { shown }
+}
 
 /// One tool of an open app as the program declares it. `schema` is JSON Schema text of the arguments object; `ask` means the person is asked first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,16 +264,8 @@ impl ToolBroker {
 impl AppTools for ToolBroker {
     fn publish(&self, user: &str, tools: &[ProgramTool]) -> Result<usize, String> {
         let now = (self.clock)();
-        let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
-        let mut taken: Vec<ProgramTool> = Vec::new();
-        let mut refused = 0usize;
-        for t in tools {
-            if check_tool(t).is_some() || !seen.insert((t.app.clone(), t.name.clone())) || taken.len() >= MAX_TOOLS {
-                refused += 1;
-                continue;
-            }
-            taken.push(t.clone());
-        }
+        let Selection { taken, dropped } = select(tools);
+        let refused = dropped.len();
         let mut g = self.lock();
         let slot = g.users.entry(user.to_string()).or_insert_with(Slot::new);
         slot.seen_ms = now;
@@ -231,7 +273,7 @@ impl AppTools for ToolBroker {
         slot.tools = taken;
         let n = slot.tools.len();
         if changed || refused > 0 {
-            Self::log(&mut g, format!("publish {user}: {n} tools, {refused} left out"));
+            Self::log(&mut g, format!("publish {user}: {n} tools, {refused} left out{}", if refused > 0 { format!(" ({})", words(&dropped)) } else { String::new() }));
         }
         Ok(n)
     }

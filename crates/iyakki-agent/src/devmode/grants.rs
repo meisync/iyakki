@@ -20,6 +20,7 @@ fn kind_text(kind: &str) -> &'static str {
     match kind {
         "power" => "restart or switch off the device",
         "patch" => "patch the running system (iyakki dev patch)",
+        "setup" => "install or repair Store software (iyakki dev setup)",
         _ => "run commands",
     }
 }
@@ -28,6 +29,7 @@ fn word_of(kind: &str) -> &'static str {
     match kind {
         "power" => "POWER",
         "patch" => "PATCH",
+        "setup" => "SETUP",
         _ => "SHELL",
     }
 }
@@ -37,6 +39,7 @@ fn kind_word(kind: &str) -> &'static str {
     match kind {
         "power" => "restart or switch off",
         "patch" => "patch",
+        "setup" => "install or repair software",
         _ => "run commands",
     }
 }
@@ -80,8 +83,8 @@ impl DevMode {
 
     /// Ask for a grant of `kind` (`shell`, or `power` for a computer that may only restart or switch off the device).
     pub fn grant_request(&self, k: &DevKey, kind: &str, as_root: bool, minutes: u32, why: &str) -> Result<ShellStatus, String> {
-        if !matches!(kind, "shell" | "power" | "patch") {
-            return Err("kind: shell, power or patch".into());
+        if !matches!(kind, "shell" | "power" | "patch" | "setup") {
+            return Err("kind: shell, power, patch or setup".into());
         }
         let _one_at_a_time = super::keys_lock();
         let mut st = self.shell_read();
@@ -95,6 +98,7 @@ impl DevMode {
         let need = match kind {
             "power" => super::scopes::Scope::Power,
             "patch" => super::scopes::Scope::Update,
+            "setup" => super::scopes::Scope::Config,
             _ => super::scopes::Scope::Shell,
         };
         if k.has(need) && self.trusted_for(&k.name, kind).is_some() {
@@ -135,6 +139,28 @@ impl DevMode {
         self.shell_write(&st)?;
         self.log(&k.name, &k.account, "dev.shell.request", &format!("asks to {} for {} min{}{}", kind_text(kind), minutes.clamp(1, MAX_MINUTES), if as_root && k.account == "root" { " as root" } else { "" }, if why.is_empty() { String::new() } else { format!(": {why}") }), true);
         Ok(ShellStatus::Pending)
+    }
+
+    /// The computer gave up waiting (KI-28402): its waiting request of this kind leaves the card, the banner and `shell.json` at once. Only the
+    /// computer's own request of that kind; a grant already given is not touched. Returns whether something was removed.
+    /// A grant given for one use is spent: remove it (a grant for minutes stands until its time).
+    pub fn grant_used_once(&self, computer: &str, kind: &str) {
+        let _one_at_a_time = super::keys_lock();
+        let mut st = self.shell_read();
+        st.grants.retain(|g| !(g.computer == computer && g.kind == kind && g.once));
+        let _ = self.shell_write(&st);
+    }
+
+    pub fn grant_cancel(&self, computer: &str, kind: &str) -> bool {
+        let _one_at_a_time = super::keys_lock();
+        let mut st = self.shell_read();
+        let before = st.pending.len();
+        st.pending.retain(|r| !(r.computer == computer && r.kind == kind));
+        let gone = st.pending.len() != before;
+        if gone && self.shell_write(&st).is_ok() {
+            self.log(computer, "", "dev.shell.cancel", &format!("gave up waiting for the approval to {}", kind_text(kind)), true);
+        }
+        gone
     }
 
     /// The status of `computer` for one kind of approval (`shell`, `power`, `patch`): a grant of another kind does not count.
@@ -220,6 +246,7 @@ impl DevMode {
         let need = match r.kind.as_str() {
             "power" => super::scopes::Scope::Power,
             "patch" => super::scopes::Scope::Update,
+            "setup" => super::scopes::Scope::Config,
             _ => super::scopes::Scope::Shell,
         };
         if !key.has(need) {

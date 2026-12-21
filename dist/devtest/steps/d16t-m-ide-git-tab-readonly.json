@@ -1,0 +1,62 @@
+{
+ "name": "d16t (tolerant, words) m: AI IDE, Git tab: CHANGES and RECENT COMMITS, Clone and Stage all are offered, Connections opens the hosts and This project returns; nothing is staged, committed or cloned",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "AI IDE"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "tap": "Git"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "CHANGES"
+  },
+  {
+   "expect-text": "RECENT"
+  },
+  {
+   "expect-text": "COMMITS"
+  },
+  {
+   "expect-control": "Clone\u2026"
+  },
+  {
+   "expect-control": "Stage all"
+  },
+  {
+   "tap": "Connections"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "This project"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "CHANGES"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

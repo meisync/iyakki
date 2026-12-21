@@ -28,6 +28,8 @@ let resume = null, pendingKeep = null;
 let watch = null;
 const watchMode = /[?&]watch=1(&|$)/.test(location.search) && typeof window.IyakkiWatch === "object" && window.IyakkiWatch !== null;
 let mobile = null, mobileOn = false, mobileAsked = /[?&]view=mobile(&|$)/.test(location.search);
+// `tiles=1` (EXPERIMENTAL, F-MOB-181, F-MOB-188): the phone app, whose setting for this computer is on, asks for the menu of the phone's tiles
+const mobileTiles = /[?&]tiles=1(&|$)/.test(location.search);
 // the phone app's Clipboard tile opens this page with ?panel=clip: show the devices panel with the clipboard list once the machine agreed to it
 function openClipPanel() {
   if (!/[?&]panel=clip(&|$)/.test(location.search) || !agreed || !agreed.includes("clipboard.sync")) return;
@@ -582,7 +584,7 @@ async function openMobile() {
     let name = "";
     try { name = (new URLSearchParams(location.search).get("name") || "").replace(/[^\p{L}\p{N} ._'-]/gu, "").trim().slice(0, 40); } catch { name = ""; }
     name = name || location.hostname || "Computer";
-    await showApp({ frame: async () => mobile.open({ title: name, clock: clockNow(), w: plan.w, h: plan.h }), send: async (l) => mobile.input(l) });
+    await showApp({ frame: async () => mobile.open({ title: name, clock: clockNow(), w: plan.w, h: plan.h, tiles: mobileTiles }), send: async (l) => mobile.input(l) });
     mobileOn = true;
     mobile.watch(true); // the computer tells this page when something moves, so the feed is live and the heartbeat is only a safety net
     $("app-title").hidden = plan.title === 0;

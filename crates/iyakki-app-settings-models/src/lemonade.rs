@@ -3,7 +3,8 @@
 //! chooser (the SDK has no select widget) whose rows show a download's percent, read again on every beat from [`LemonadePort::pulls`]; choosing a model
 //! offers what fits its type: use it as the chat model, for embeddings, as the TALES picture model, as the reading voice or for speech-to-text, and
 //! Download or Load, which ask first on a card naming the model, its size and where the server runs. A server on another machine gets text or sound only
-//! after a yes (once per server). Administrators change things; anyone reads. Keys: `m` models, `r` refresh, `g` GPU or CPU, Up and Down choose a server.
+//! after a yes (once per server). Administrators change things; anyone reads. Keys: `m` models, `r` refresh, `g` GPU or CPU, `k` keep the model loaded,
+//! `u` unload now, Up and Down choose a server. F-AI-23: the page says where each loaded model lives (on the GPU with the card, or in RAM).
 //! An Omni collection (F-SDK-560) shows Use all parts, Install missing parts and Undo as its actions, each behind a question that names the parts and the place.
 
 use iyakki_settings_panel::{Gate, Open};
@@ -15,10 +16,13 @@ use iyakki_settings_panel::cards::{self as cards, CardSpec, Ink as CInk, Tone as
 use iyakki_settings_panel::rows::{self, Control, Group, Row as SRow};
 use iyakki_ui_sdk::cards::Tone as BadgeTone;
 use crate::page::{admin_only, working, Acts, Body, Meta, Modals, Pg, Status};
-use crate::ports::{LemAction, LemModelRow, LemonadePort};
+use crate::ports::{LemAction, LemModelRow, LemState, LemonadePort, MemAct, KEEP_LABELS};
 
 /// The words the search finds the page by.
-pub const KEYWORDS: &str = "lemonade amd local models pull download load unload gpu cpu chat vision embeddings image speech voice whisper kokoro omni";
+pub const KEYWORDS: &str = "lemonade amd local models pull download load unload memory ram vram idle keep loaded gpu cpu chat vision embeddings image speech voice whisper kokoro omni";
+
+/// F-AI-23: what the page says when the server holds no model.
+const NOTHING_LOADED: &str = "No model is loaded: Lemonade uses no memory for models now.";
 
 pub type LemonadePanel = Pg<Lemonade>;
 
@@ -28,6 +32,10 @@ pub enum Act {
     Models,
     Refresh,
     Compute,
+    /// F-AI-23: the next time of Keep the model loaded.
+    Keep,
+    /// F-AI-23: unload every model now.
+    Unload,
     Back,
 }
 
@@ -63,11 +71,14 @@ pub struct Lemonade {
     browsing: bool,
     /// The actions of the chosen model, by the number the chooser's rows carry.
     actions: Vec<LemAction>,
+    /// F-AI-23: where the server runs, what it holds in memory and how long an unused model stays: read once per beat, never while drawing.
+    st: LemState,
 }
 
 pub fn panel(port: Box<dyn LemonadePort>) -> LemonadePanel {
     let meta = Meta { id: "lemonade", aliases: &[], title: "Lemonade models", keywords: KEYWORDS, gate: Gate::EVERYONE, port: "LemonadePort", deep_links: &[], tools: tools };
-    Pg::new(meta, crate::AREA, crate::GROUP, Lemonade { port, sel: 0, status: None, open: None, model: String::new(), voice: String::new(), browsing: false, actions: vec![] })
+    let st = port.state();
+    Pg::new(meta, crate::AREA, crate::GROUP, Lemonade { port, sel: 0, status: None, open: None, model: String::new(), voice: String::new(), browsing: false, actions: vec![], st })
 }
 
 fn tools() -> Vec<ToolSpec> {
@@ -75,6 +86,9 @@ fn tools() -> Vec<ToolSpec> {
     vec![
         ToolSpec::new("lemonade_compute_status", "Say whether the Lemonade server runs its models on the GPU or the CPU. Changes nothing.", none, false),
         ToolSpec::new("lemonade_compute_set", "Move the Lemonade server's models to the GPU or the CPU. The person approves first.", r#"{"type":"object","properties":{"on":{"type":"string","enum":["gpu","cpu"]}},"required":["on"]}"#, true),
+        ToolSpec::new("lemonade_memory_status", "Say which models the Lemonade server holds in memory, where each lives (on the GPU or in RAM) and after how long an unused model is unloaded. Changes nothing.", none, false),
+        ToolSpec::new("lemonade_keep_loaded_set", "Choose how long the Lemonade server keeps an unused model in memory: 2, 5 or 15 minutes, or always. The person approves first.", r#"{"type":"object","properties":{"keep":{"type":"string","enum":["2","5","15","always"]}},"required":["keep"]}"#, true),
+        ToolSpec::new("lemonade_unload_now", "Unload every model from the Lemonade server's memory now. The person approves first.", none, true),
     ]
 }
 
@@ -143,8 +157,13 @@ impl Body for Lemonade {
     /// F-SDK-2900: where the Lemonade server runs its models. Moving them asks the person first, so the core's own tool of the same name does that.
     fn run_tool(&mut self, tool: &str, _args_json: &str) -> Option<Result<String, String>> {
         Some(match tool {
-            "lemonade_compute_status" => Ok(format!("The Lemonade server runs its models on the {}.", self.port.compute())),
+            "lemonade_compute_status" => Ok(format!("The Lemonade server runs its models on the {}.", self.st.compute)),
             "lemonade_compute_set" => Err("Moving the models asks the person first, so the core's own tool of the same name does it.".into()),
+            "lemonade_memory_status" => {
+                let said = if self.st.in_memory.is_empty() { NOTHING_LOADED.to_string() } else { self.st.in_memory.join("\n") };
+                Ok(format!("{said}\nKeep the model loaded: {}.", self.st.keep))
+            }
+            "lemonade_keep_loaded_set" | "lemonade_unload_now" => Err("Changing what Lemonade holds in memory asks the person first, so the core's own tool of the same name does it.".into()),
             _ => return None,
         })
     }
@@ -157,6 +176,7 @@ impl Body for Lemonade {
         if let Some(r) = self.port.take_done() {
             self.result(r);
         }
+        self.st = self.port.state();
         if self.browsing && m.is_pick() {
             m.refresh_pick(&self.rows());
         }
@@ -167,6 +187,8 @@ impl Body for Lemonade {
             'm' => Some(Act::Models),
             'r' => Some(Act::Refresh),
             'g' => Some(Act::Compute),
+            'k' => Some(Act::Keep),
+            'u' => Some(Act::Unload),
             _ => None,
         }
     }
@@ -197,9 +219,27 @@ impl Body for Lemonade {
                 if !admin_only(&*self.port, &mut self.status, "Lemonade") {
                     return;
                 }
-                let next = if self.port.compute() == "GPU" { "cpu" } else { "gpu" };
+                let next = if self.st.compute == "GPU" { "cpu" } else { "gpu" };
                 self.port.audit("settings.lemonade.compute", next);
                 let r = self.port.start_compute_toggle();
+                self.start(r);
+            }
+            Act::Keep | Act::Unload => {
+                if !admin_only(&*self.port, &mut self.status, "Lemonade") {
+                    return;
+                }
+                let what = if a == Act::Unload {
+                    if self.st.in_memory.is_empty() {
+                        return self.say(true, NOTHING_LOADED);
+                    }
+                    MemAct::UnloadAll
+                } else {
+                    // the next of the four times, round
+                    let at = KEEP_LABELS.iter().position(|l| *l == self.st.keep).unwrap_or(1);
+                    MemAct::Keep(KEEP_LABELS[(at + 1) % KEEP_LABELS.len()].to_string())
+                };
+                // a job: the press never waits for the core; the port writes the audit line
+                let r = self.port.start_memory(what);
                 self.start(r);
             }
         }
@@ -375,12 +415,30 @@ impl Body for Lemonade {
         }
         let p = servers[self.sel].clone();
         let models = self.port.models(&p);
-        let compute = self.port.compute();
+        let compute = self.st.compute.clone();
+        let admin = self.port.is_admin();
         let mut rs: Vec<SRow> = Vec::new();
-        if self.port.is_admin() {
+        if admin {
             rs.push(SRow::new("Runs on", &format!("Move to the {}.", if compute == "GPU" { "CPU" } else { "GPU" }), Control::Choice(compute.clone()), acts.reg(Act::Compute)));
         } else {
             rs.push(SRow::new("Runs on", "", Control::Value(compute.clone()), 0));
+        }
+        // F-AI-23: where each loaded model lives, how long an unused one stays, and the way to free the memory at once
+        let held = self.st.in_memory.clone();
+        if held.is_empty() {
+            rs.push(SRow::new("In memory", NOTHING_LOADED, Control::Value(String::new()), 0));
+        }
+        for line in &held {
+            rs.push(SRow::new("In memory", line, Control::Value(String::new()), 0));
+        }
+        let keep = self.st.keep.clone();
+        if admin {
+            rs.push(SRow::new("Keep the model loaded", "How long a model stays in memory without use; it loads again by itself.", Control::Choice(keep), acts.reg(Act::Keep)));
+            if !held.is_empty() {
+                rs.push(SRow::new("Unload now", "Free the memory of every loaded model.", Control::Chevron, acts.reg(Act::Unload)));
+            }
+        } else {
+            rs.push(SRow::new("Keep the model loaded", "", Control::Value(keep), 0));
         }
         if models.is_empty() {
             rs.push(SRow::new("Models", "The models are not read yet: choose Refresh.", Control::Value(String::new()), 0));

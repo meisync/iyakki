@@ -509,6 +509,15 @@ fn files_are_named_to_go_with_the_message_at_most_three_and_are_sent_once() {
     assert!(d.prepared().unwrap().attach.is_empty());
 }
 
+/// KI-39980: the name of an installed tool package carries a hyphen (`pkg_lane-echo`); the typed name was dropped without a word, so the pick mode said
+/// `(none named)` on the Mac mini 2018 (pack 1216q).
+#[test]
+fn a_tool_package_name_with_a_hyphen_is_kept_in_the_pick_mode() {
+    assert_eq!(tool_names_of("pkg_lane-echo, web_search"), vec!["pkg_lane-echo", "web_search"]);
+    assert!(tool_names_of("../etc, a.b, --").iter().all(|n| n.chars().any(|c| c.is_ascii_alphanumeric())));
+    assert!(tool_names_of("../etc").is_empty());
+}
+
 #[test]
 fn single_tools_are_chosen_by_name_in_the_pick_mode_and_go_as_a_list() {
     assert_eq!(tool_names_of("web_search, read_file  now ,web_search; bad name!"), vec!["web_search", "read_file", "now", "bad"]);
@@ -555,12 +564,12 @@ fn the_answer_is_copied_to_the_persons_slot_and_a_paste_goes_into_the_message_an
     d.refuse_clipboard(Some("the clipboard is full"));
     assert_eq!(h.app.copy_answer(), Err("the clipboard is full".to_string()));
     assert_eq!(h.app.error(), "the clipboard is full");
-    // paste goes at the end of the message, controls become spaces; an empty slot is said
+    // paste goes at the end of the message, line breaks stay (KI-32002), other controls become spaces; an empty slot is said
     d.refuse_clipboard(None);
     d.set_clipboard(Some("pasted\ntext"));
     type_in(&mut h, "see: ");
     tap(&mut h, "Paste");
-    assert_eq!(h.app.input(), "see: pasted text");
+    assert_eq!(h.app.input(), "see: pasted\ntext");
     d.set_clipboard(Some(""));
     tap(&mut h, "Paste");
     assert_eq!(h.app.error(), "The clipboard is empty.");
@@ -667,7 +676,7 @@ fn every_tool_that_changes_something_asks_and_every_read_does_not() {
     let ask: Vec<(&str, bool)> = specs.iter().map(|t| (t.name.as_str(), t.ask)).collect();
     assert_eq!(
         ask,
-        [("chat_choices", false), ("chat_model_set", true), ("chat_role_set", true), ("chat_options", false), ("chat_earlier_list", false), ("chat_tools_mode_set", true), ("chat_attach", true), ("chat_attach_clear", true), ("chat_new", true), ("chat_earlier_open", true), ("chat_earlier_delete", true), ("chat_list_show", true), ("chat_ide_chats_set", true), ("chat_documents_set", true), ("chat_read_aloud_set", true), ("chat_approvals_set", true), ("chat_agent_set", true), ("chat_agent_status", false), ("chat_edit_open", true), ("chat_dictate", true), ("chat_switches", false), ("chat_status", false), ("chat_compress_set", true), ("chat_pending", false), ("chat_pending_drop", true), ("chat_copy_answer", true), ("chat_paste", true), ("chat_earlier_label", true), ("chat_jobs", false), ("chat_job_stop", true)]
+        [("chat_choices", false), ("chat_model_set", true), ("chat_role_set", true), ("chat_options", false), ("chat_earlier_list", false), ("chat_tools_mode_set", true), ("chat_attach", true), ("chat_attach_clear", true), ("chat_new", true), ("chat_earlier_open", true), ("chat_earlier_delete", true), ("chat_list_show", true), ("chat_ide_chats_set", true), ("chat_documents_set", true), ("chat_read_aloud_set", true), ("chat_approvals_set", true), ("chat_agent_set", true), ("chat_agent_status", false), ("chat_edit_open", true), ("chat_dictate", true), ("chat_switches", false), ("chat_status", false), ("chat_compress_set", true), ("chat_pending", false), ("chat_pending_drop", true), ("chat_copy_answer", true), ("chat_paste", true), ("chat_earlier_label", true), ("chat_jobs", false), ("chat_job_stop", true), ("chat_search", false), ("chat_question", false), ("chat_question_answer", false)]
     );
     for t in &specs {
         assert!(iyakki_ui_sdk::toolargs::Args::parse("{}").is_ok() && !t.description.is_empty() && t.schema.starts_with('{'), "{}", t.name);
@@ -1065,8 +1074,9 @@ fn no_button_label_is_cut_at_any_size_with_the_classic_or_the_material_skin() {
             tap(&mut h, "File");
             tap(&mut h, "Cancel file");
             let l = size(&mut h, w, hh);
-            for n in l.a11y().into_iter().filter(|n| n.role == Role::Button && n.name != "Paste") {
-                let drawn = l.texts().into_iter().any(|t| t == n.name);
+            for n in l.a11y().into_iter().filter(|n| n.role == Role::Button && !["Paste", "Search", "Close search"].contains(&n.name.as_str())) {
+                // lane chaticons: a button is its words whole, or its icon alone (a square, no words at all); never words cut short
+                let drawn = l.texts().into_iter().any(|t| t == n.name || t == n.name.trim_start_matches("+ ")) || (n.rect.w - n.rect.h).abs() < 1.0;
                 assert!(drawn, "{w}x{hh}: the button {:?} is drawn cut ({:?})", n.name, l.texts().into_iter().filter(|t| t.contains('\u{2026}')).collect::<Vec<_>>());
             }
         }
@@ -1407,11 +1417,14 @@ mod embeds;
 mod pending;
 mod chats_tree;
 mod pending_ui;
+mod shorten_bg;
 mod picker_tree;
 mod manage;
 mod picker;
 mod account_open;
+mod tale_open;
 mod status;
+mod question;
 mod hook;
 mod jobs;
 mod phone;
@@ -1419,9 +1432,13 @@ mod labels;
 mod chatpick;
 // lane CT1: the switches are checkboxes at the top of the header
 mod toolbar;
+// lane chaticons: the buttons are line icons
+mod toolbar_icons;
 mod rich_answer;
 mod try_free;
 mod first_open_failed;
+mod mic_select;
+mod select_blocks;
 
 
 /// F-SDK-7495: the second keyboard-walk key (F6, Ctrl+Tab) reaches every button and tab of the first frame, Shift goes back, Enter uses the one the ring
@@ -1480,3 +1497,15 @@ fn at_three_times_the_text_every_button_is_as_high_as_its_text_needs_in_every_pa
         }
     }
 }
+
+// KI-24401 (lane chatselect, 2026-12-16): the tool that finds words in the conversation, free and read-only, and the bar it opens on the screen.
+#[test]
+fn chat_search_finds_words_in_the_conversation_without_asking_and_opens_the_search_bar() {
+    let (mut h, d) = host();
+    call_tool(&mut h, &d, "chat_search", "{\"query\":\"please\"}", true);
+    assert!(said(&h, "match"), "{:?}", h.app.transcript());
+    assert!(h.app.chat().search_open(), "the person sees the bar with the words in it");
+    let inv = ToolInvocation { call: "c1".into(), tool: "chat_search".into(), args: "{}".into() };
+    assert!(h.app.run_tool(&inv).is_err(), "no words, no search");
+}
+mod lvfix2;

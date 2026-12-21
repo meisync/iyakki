@@ -709,3 +709,65 @@ fn the_manifest_knows_the_new_capabilities_in_plain_words() {
     assert!(!Permission::parse("tile:storage").unwrap().sensitive());
     let _ = Call::default();
 }
+
+/// F-SDK-03 (Test 70, 2026-12-16): `iyakki.llm` of the tile bridge through the person's own model setup over a REAL socket: the real HTTP client of the core calls a loopback model
+/// server, the first use asks the person once, the numbers are the server's, the page learns no provider and no address, the real usage log keeps them under the app's id, a server
+/// error comes back as a coded error without its address, and a daily budget that the prompt would cross stops the call before any request leaves.
+#[test]
+fn the_llm_call_of_a_tile_goes_through_the_real_http_client_to_a_loopback_model_and_the_budget_stops_it_before_a_request_is_sent() {
+    use crate::providers::{Kind, ProviderCfg};
+    use crate::settings::ModelChoice;
+    let (url, seen) = crate::testfix::loopback_model("Hi, from the loopback server");
+    let dir = tmp("real-loopback");
+    let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+    let svc = crate::services::Services::open(&dir, quick.clone(), quick).unwrap();
+    {
+        let mut st = svc.settings.lock().unwrap();
+        let mut p = ProviderCfg::new("home", Kind::Compat);
+        p.base_url = Some(url.clone());
+        p.models = vec!["gemma3".into()];
+        st.upsert_provider(p).unwrap();
+        st.set_chat(Some(ModelChoice { provider: "home".into(), model: "gemma3".into() })).unwrap();
+    }
+    let out = Arc::new(Mutex::new(Outbox::default()));
+    let sdk = Arc::new(TileSdk::for_services(&svc, "root", "notes", out.clone()));
+    let id = sdk.chat(&chat("hello"), false).unwrap()["pending"].as_u64().unwrap() as u32;
+    let card = out.lock().unwrap().requests[0].args.clone();
+    assert_eq!(card["provider"].as_str(), Some("home"), "the person's card names the provider");
+    sdk.answer(id, true);
+    wait_for(&out, |o| !o.done.is_empty());
+    let d = out.lock().unwrap().done[0].clone();
+    assert!(d.ok, "{d:?}");
+    let v: Value = serde_json::from_str(&d.value).unwrap();
+    assert_eq!((v["text"].as_str(), v["usage"]["input"].as_u64(), v["usage"]["output"].as_u64()), (Some("Hi, from the loopback server"), Some(11), Some(4)));
+    assert!(!d.value.contains("home") && !d.value.contains("127.0.0.1"), "the page learns no provider and no address: {}", d.value);
+    {
+        let s = seen.lock().unwrap();
+        assert_eq!(s.len(), 1);
+        assert!(s[0].0.starts_with("POST /v1/chat/completions"), "{}", s[0].0);
+        assert!(s[0].1.contains("gemma3") && s[0].1.contains("hello"), "the server saw the chosen model and the words: {}", s[0].1);
+    }
+    let e = svc.usage.entries(Some("root"));
+    assert_eq!((e.len(), e[0].src.as_str(), e[0].cat.as_str(), e[0].input, e[0].output, e[0].errors), (1, "app:notes", "llm", 11, 4, 0), "the real usage log keeps the server's numbers under the app");
+    // a second call is not asked about again, and a server error is a coded error that names no server
+    let before = out.lock().unwrap().requests.len();
+    sdk.chat(&chat("please fail now"), false).unwrap();
+    wait_for(&out, |o| o.done.len() >= 2);
+    let d2 = out.lock().unwrap().done[1].clone();
+    assert!(!d2.ok && d2.value.contains("\"code\":\"Failed\"") && !d2.value.contains("127.0.0.1") && !d2.value.contains("home"), "a coded error that names no server or provider: {d2:?}");
+    assert_eq!(out.lock().unwrap().requests.len(), before, "the first-use card is asked once per app");
+    // the budget: 15 tokens are used, a limit of 20 is crossed by a long prompt, and no request leaves
+    sdk.set_tokens_per_day(Some(20));
+    let asked = seen.lock().unwrap().len();
+    let r = sdk.chat(&chat(&"y".repeat(800)), false);
+    let stopped = match r {
+        Err(e) => e.encode(),
+        Ok(_) => {
+            wait_for(&out, |o| o.done.len() >= 3);
+            out.lock().unwrap().done[2].value.clone()
+        }
+    };
+    assert!(stopped.contains("BudgetStop"), "{stopped}");
+    assert_eq!(seen.lock().unwrap().len(), asked, "a stopped app costs nothing: no request was sent");
+    let _ = std::fs::remove_dir_all(&dir);
+}

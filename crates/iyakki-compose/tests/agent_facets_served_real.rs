@@ -187,6 +187,27 @@ fn gpu_page_report_and_refresh_need_a_signed_in_person() {
     assert!(ok);
 }
 
+#[test]
+fn gpu_page_hands_the_background_answer_over_the_socket_once() {
+    // KI-45703: the refresh runs in the core, the page reads in the UI program; the answer must cross the socket, not sit in a static of the core.
+    let m = machine("gpubg");
+    let anon = nobody(&m.sock);
+    let anon_obj = anon.call::<u64>("ServicesHandle", 0, "core_gpu_page", json!([])).unwrap();
+    let e = anon.call::<Value>("CoreGpuPage", anon_obj, "take_background", json!([])).unwrap_err();
+    assert!(e.contains("nobody is signed in"), "{e}");
+
+    let bob = signed_in(&m.sock, "bob", "bobpass12345");
+    let page = RemoteGpuPage::connect(&bob).unwrap();
+    iyakki_shared::gpu_steps::set_background(None);
+    assert_eq!(page.take_background(), None, "nothing is there before a refresh answered");
+    let pod = iyakki_shared::gpu::GpuPod { namespace: "iyakki-gpu".into(), name: "lemonade-1".into(), how: "nvidia.com/gpu x1".into() };
+    iyakki_shared::gpu_steps::set_background(Some(iyakki_shared::gpu_steps::Background { kernel_log: "k".into(), pods: vec![pod.clone()], pods_note: String::new() }));
+    let got = page.take_background().expect("the core's answer crossed the socket");
+    assert_eq!(got.pods, vec![pod]);
+    assert_eq!(got.kernel_log, "k");
+    assert_eq!(page.take_background(), None, "the answer is handed over once");
+}
+
 // ---------------------------------------------------------------------------------------------------------------- sound probe
 
 #[test]

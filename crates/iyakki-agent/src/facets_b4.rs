@@ -134,6 +134,8 @@ impl ServicesFacetB4 for ServicesB4 {
             tools = Arc::new(crate::buildtools::BuildTools::new(tools, Arc::new(crate::buildtools::RealBackend { svc: svc.clone() })));
         }
         // the core's real-time tasks (F-SDK-5800): the status is free for everyone; a move asks and is refused unless the person is an administrator
+        // the install and start-up bridge (F-INST-35): status and tree are free for everyone, start and cancel ask; the core connects its bridge at start
+        tools = Arc::new(crate::installbridgetools::InstallTools::new(tools, Arc::new(crate::installbridgetools::SlotBackend), &env.user));
         tools = Arc::new(crate::rtschedtools::RtTools::new(tools, crate::rtschedtools::shared_tasks(), admin, audit_fn(env)));
         // pdf_create is offered unless the model or agent answering writes PDF files itself (`native_pdf_output` in its settings)
         let native = {
@@ -159,6 +161,7 @@ impl ServicesFacetB4 for ServicesB4 {
         if admin {
             tools = Arc::new(crate::quickuninstalltools::QuickUninstallTools::new(tools, Arc::new(crate::quickuninstalltools::RealBackend { svc: svc.clone(), user: env.user.clone() })));
             tools = Arc::new(crate::lemonadecomputetools::LemonadeComputeTools::new(tools, Arc::new(crate::lemonadecomputetools::RealBackend { svc: svc.clone(), user: env.user.clone() })));
+            tools = Arc::new(crate::lemonadememorytools::LemonadeMemoryTools::new(tools, Arc::new(crate::lemonadememorytools::real(svc, &env.user))));
             tools = Arc::new(crate::thiscomputertools::ThisComputerTools::new(tools, Arc::new(crate::thiscomputertools::RealBackend { svc: svc.clone() })));
         }
         // the keyless "try it" services (lane K): every person, off until that person agrees to a service (docs/development/KEYLESS-MODELS.md)
@@ -291,7 +294,7 @@ impl ServicesFacetB4 for ServicesB4 {
             crate::camsource::resume(&self.svc, &hub);
         }
     }
-    fn camera_source(&self, hub: Arc<dyn std::any::Any + Send + Sync>, who: Box<dyn std::any::Any + Send>) -> Option<Arc<dyn iyakki_tile_api::cameras::CameraSource>> {
+    fn camera_source(&self, hub: Arc<dyn std::any::Any + Send + Sync>, who: Box<dyn std::any::Any + Send>) -> Option<iyakki_agent_api::SharedCameraSource> {
         match (hub.downcast::<crate::cameras::Hub>(), who.downcast::<crate::cameras::Who>()) {
             (Ok(hub), Ok(who)) => Some(Arc::new(crate::camsource::HubSource::new(hub, *who))),
             _ => None,
@@ -305,7 +308,7 @@ impl ServicesFacetB4 for ServicesB4 {
         Arc::new(crate::usage::Metered::new(chat, self.svc.clone(), user))
     }
 
-    fn voice_assistant_spawn(&self, user: &str, policy: iyakki_sec::policy::Policy, host: Arc<dyn iyakki_core_api::HostApi>, mcp: Vec<iyakki_shared::mcp::ServerSpec>, chat: Arc<dyn iyakki_shared::chat::ChatBackend>, audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, recorders: Arc<dyn iyakki_shared::voicedesk::Recorders>) -> Option<Box<dyn iyakki_agent_api::MineWorker>> {
+    fn voice_assistant_spawn(&self, user: &str, policy: iyakki_sec::policy::Policy, host: Arc<dyn iyakki_core_api::HostApi>, mcp: Vec<iyakki_shared::mcp::ServerSpec>, chat: Arc<dyn iyakki_shared::chat::ChatBackend>, audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, recorders: Arc<dyn iyakki_shared::voicedesk::Recorders>, wrap: Option<iyakki_agent_api::facets_b4::ToolWrapB4>) -> Option<Box<dyn iyakki_agent_api::MineWorker>> {
         use iyakki_agent_api::ServicesB1;
         const BASE_SYSTEM: &str = "You are IYAKKI's built-in assistant on this computer. Help the person with what they ask, using your tools when that is the right way, and answer briefly.";
         let svc = self.svc.clone();
@@ -313,11 +316,20 @@ impl ServicesFacetB4 for ServicesB4 {
         let (svc2, user2) = (svc.clone(), user.clone());
         let start: crate::voiceassist_ports::StartRun = Box::new(move |history| {
             let tools = ServicesB1::user_tools(&svc2, &user2, policy.clone(), host.clone(), mcp.clone(), None, None);
+            let tools = crate::voiceassist_ports::voice_run_tools(tools, wrap.as_ref());
             let (a2, u2) = (audit.clone(), user2.clone());
             let backend = crate::voiceassisttools::RealBackend { svc: svc2.clone(), audit: Arc::new(move |a, d| a2(&u2, a, d)), can_change };
             let tools: Arc<dyn Tools> = Arc::new(crate::voiceassisttools::VoiceAssistantTools::new(tools, Arc::new(backend)));
             let limits = iyakki_shared::agent::RunLimits { approval_timeout: std::time::Duration::from_secs(1800), ..iyakki_shared::agent::RunLimits::default() };
-            crate::agent::start_with(chat.clone(), tools, history, limits, crate::assistrun::Assist::off())
+            // KI-48266: the chat's own tool groups, the window of the model known from the start, and a history cut to it
+            // "open the browser": an unambiguous open of an app is the core's own call of `app_open` (a small model often calls nothing)
+            let apps: Vec<(String, String)> = iyakki_sec::policy::App::ALL.into_iter().filter(|a| policy.allows_app(*a)).map(|a| (a.id().to_string(), a.label())).collect();
+            let chat: Arc<dyn iyakki_shared::chat::ChatBackend> = Arc::new(crate::voiceopen::OpenShortcut::new(chat.clone(), apps));
+            let key = chat.provider_name();
+            crate::voicefit::seed_window(&key);
+            let window = crate::voicefit::window_for(&key, crate::contextfit::known_limit(&key));
+            let history = if window > 0 { crate::voicefit::fit_history(history, crate::contextfit::prompt_room(window) / 2) } else { history };
+            crate::agent::start_with(chat.clone(), tools, history, limits, crate::voicefit::voice_assist())
         });
         // a cloud session (the switch on and a device connected) hears the device's microphone and answers through the device's speaker
         let (audio, speaker) = crate::voiceassist_ports::cloud_ports(&svc).unwrap_or_else(|| (Box::new(crate::voiceassist_ports::RecorderAudio::new(recorders, svc.clone())), ServicesB1::system_speaker(&svc)));
@@ -331,9 +343,9 @@ impl ServicesFacetB4 for ServicesB4 {
         let s2 = svc.clone();
         let live = Box::new(move || {
             let v = s2.voice_settings();
-            iyakki_shared::voiceassist_ports::Live { muted: v.my_muted, follow_ms: v.my_follow_ms as u64, pause_ms: v.pause_ms as u64, spoken_approvals: v.spoken_approvals }
+            iyakki_shared::voiceassist_ports::Live { muted: v.my_muted, follow_ms: v.my_follow_ms as u64, pause_ms: v.pause_ms as u64, spoken_approvals: v.spoken_approvals, confirm_voice: v.confirm_voice, idle_s: v.my_idle_s as u64 }
         });
-        Some(Box::new(MineHandle(crate::voiceassist_ports::spawn(ports, iyakki_shared::voiceassist::Config::default(), live, 50))))
+        Some(Box::new(MineHandle(crate::voiceassist_ports::spawn(ports, iyakki_shared::voiceassist::Config { continuous: true, ..Default::default() }, live, 50))))
     }
 
     fn voice_ready(&self) -> bool {
@@ -394,8 +406,10 @@ impl ServicesFacetB4 for ServicesB4 {
                 let (s, m) = rest.split_once('/').unwrap_or((rest, ""));
                 (s.to_string(), m.to_string())
             }
+            // KI-45503: the stored free choice answers only while the machine has no chat model; a model the person picked in the chooser (a local
+            // Lemonade one, say) is the base backend and must not be taken over by a service chosen earlier
             None => match (model, kl.chosen(user)) {
-                (None, Some((s, m))) => (s, m),
+                (None, Some((s, m))) if self.svc.settings.lock().unwrap_or_else(|e| e.into_inner()).get().chat.is_none() => (s, m),
                 _ => return base,
             },
         };
@@ -527,6 +541,9 @@ impl iyakki_agent_api::HelpersB4 for RealHelpersB4 {
     }
     fn datasci_verify(&self, data_dir: &std::path::Path, user: &str) -> Result<String, String> {
         crate::datasci_run::verify_for(data_dir, user)
+    }
+    fn upnp_serve_share_folders(&self, data_dir: &std::path::Path, user: &str) -> Vec<std::path::PathBuf> {
+        crate::upnp_serve::share_folders(data_dir, user)
     }
     fn upnp_subscribers(&self, user: &str) -> (String, Vec<(String, String, i64)>) {
         let list = crate::upnp_serve::subscriptions_for(user);

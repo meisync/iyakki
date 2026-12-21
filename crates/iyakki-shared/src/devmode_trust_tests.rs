@@ -3,7 +3,7 @@ use super::trusted::*;
 #[test]
 fn the_warning_card_names_the_rules() {
     let t = FULL_TRUST_WARNING.to_lowercase();
-    for w in ["dedicated", "sensitive", "personal", "audit", "switch it off", "sign out", "valuable"] {
+    for w in ["dedicated", "sensitive", "personal", "audit", "switch it off", "sign-out", "valuable"] {
         assert!(t.contains(w), "{w}");
     }
     assert_eq!((FULL_TRUST_ON, FULL_TRUST_OFF), ("Turn on full trust", "Keep it off"));

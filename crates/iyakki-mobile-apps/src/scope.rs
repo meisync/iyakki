@@ -108,10 +108,16 @@ pub const WAITING_CALL: &str = "mobile.waiting";
 /// The counts of the person's background work for the phone's home screen (F-MOB-14), read scope: running, queued, waiting, blocked, failed, the cost.
 pub const WORK_DIGEST_CALL: &str = "mobile.work_digest";
 
+/// The computer's fleet role for the phone's labels (F-MOB-194), read scope: `master`, `slave` or `none`.
+pub const FLEET_ROLE_CALL: &str = "mobile.fleet_role";
+
 /// The scope the call `name` needs, or `None` for a call that does not exist.
 pub fn needed(name: &str) -> Option<Scope> {
-    if name == WAITING_CALL || name == WORK_DIGEST_CALL {
+    if name == WAITING_CALL || name == WORK_DIGEST_CALL || name == FLEET_ROLE_CALL {
         return Some(Scope::WorkRead);
+    }
+    if let Some((_, s)) = crate::browse::BROWSE_CALLS.iter().chain(crate::features::FEATURE_CALLS.iter()).find(|(n, _)| *n == name) {
+        return Some(*s);
     }
     AGENTS_CALLS.iter().chain(std::iter::once(&AGENTS_CANCEL)).find(|(n, _)| *n == name).map(|(_, s)| *s)
 }

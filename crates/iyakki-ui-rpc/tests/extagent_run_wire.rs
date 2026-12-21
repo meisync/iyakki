@@ -43,6 +43,7 @@ fn story_spec() -> ExtRunSpec {
         on_session: Arc::new(|_| {}),
         on_usage: Arc::new(|_, _, _, _| {}),
         no_tools: true,
+        fresh_prompt: None,
     }
 }
 
@@ -66,7 +67,7 @@ fn machine(agent: Arc<dyn ExtAgentFacet>) -> Machine {
     let addr = l.local_addr().unwrap().to_string();
     let stop = Arc::new(AtomicBool::new(false));
     let host = Arc::new(Host::new().with_root(Obj::ExtAgentFacet(agent)));
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let thread = Some(std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap()));
     Machine { addr, stop, thread }

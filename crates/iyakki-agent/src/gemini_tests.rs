@@ -188,7 +188,7 @@ fn every_error_status_has_a_plain_message_and_never_the_key() {
     let e = transcribe_with("m", None, KEY_REF_T, Tier::Free, b"RIFFdata", &secrets(&up), &Dead, &sleep).unwrap_err();
     assert!(e.contains("Could not reach") && !e.contains(KEY), "{e}");
     let e = transcribe_with("m", None, "env:IYAKKI_NO_SUCH_GEMINI_KEY", Tier::Free, b"RIFFdata", &secrets(&up), up.as_ref(), &sleep).unwrap_err();
-    assert!(e.contains("key is not available") && e.contains("Settings -> Models"), "{e}");
+    assert!(e.contains("No Gemini key is stored") && e.contains("Settings -> Models"), "{e}");
 }
 
 #[test]

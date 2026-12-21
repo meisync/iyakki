@@ -37,14 +37,16 @@
     if ('name' in ch) out.c.custom = ch.name;
     if ('view' in ch) out.c.view = ch.view === 'screen' ? 'screen' : 'mobile';
     if (ch.connection) Object.assign(out.c, VP.setComputerChoice(out.c, ch.connection.profile, ch.connection.mode));
+    if ('tiles' in ch) out.c.tiles = !!ch.tiles;
     if ('watching' in ch) out.watching = !!ch.watching;
     return out;
   }
   const viewOf = (c) => (c.view === 'screen' ? 'screen' : 'mobile');
+  const tilesOf = (c) => c.tiles === true;
   function isDirty(orig, d, vpn) {
     const a = VP.computerChoice(orig, vpn);
     const b = VP.computerChoice(d.c, vpn);
-    return cleanName(orig.custom) !== cleanName(d.c.custom) || viewOf(orig) !== viewOf(d.c) || a.profile !== b.profile || a.mode !== b.mode || d.watching !== d.watching0;
+    return cleanName(orig.custom) !== cleanName(d.c.custom) || viewOf(orig) !== viewOf(d.c) || tilesOf(orig) !== tilesOf(d.c) || a.profile !== b.profile || a.mode !== b.mode || d.watching !== d.watching0;
   }
   /** What leaving the sheet asks: nothing unless something changed. */
   function leaveAsk(orig, d, vpn) {
@@ -54,9 +56,16 @@
   function save(orig, d, vpn) {
     if (!isDirty(orig, d, vpn)) return { computer: orig, watching: null, changed: false };
     const computer = { ...d.c };
+    computer.tiles = tilesOf(computer);
+    if (!computer.tiles && !('tiles' in orig)) delete computer.tiles;
     const n = cleanName(computer.custom);
     if (n) computer.custom = n; else delete computer.custom;
     return { computer, watching: d.watching === d.watching0 ? null : d.watching ? 'on' : 'off', changed: true };
+  }
+
+  /** The query word that asks the computer's page for the menu of the phone's tiles: only for the Mobile view (not a panel, not the Remote screen) and only when the setting is exactly on. */
+  function tilesParam(c, mobile) {
+    return mobile && c.tiles === true ? 'tiles=1' : '';
   }
 
   /** The sections of the menu, in order. `watching` is { available, on, line }: only where the shell has Watching. */
@@ -72,6 +81,8 @@
     });
     const view = c.view === 'screen' ? 'screen' : 'mobile';
     out.push({ id: 'openas', title: 'Open as', choices: [['mobile', 'Mobile view'], ['screen', 'Remote screen']].map(([value, label]) => ({ value, label, picked: view === value })) });
+    // EXPERIMENTAL (F-MOB-181, F-MOB-188): the workspace browser and the feature browser as tiles of the Mobile view; off unless chosen
+    if (view === 'mobile') out.push({ id: 'tiles', title: 'Phone tiles (experimental)', choices: [['off', 'Off'], ['on', 'Workspaces and Features tiles']].map(([value, label]) => ({ value, label, picked: tilesOf(c) === (value === 'on') })) });
     const ch = VP.computerChoice(c, vpn);
     const profiles = VP.computerProfiles(vpn);
     out.push({
@@ -111,7 +122,7 @@
     return wifi && /did not answer \(\d+ address/.test(sentence) ? sentence + ' Try Find computers.' : sentence;
   }
 
-  const api = { MAX_NAME, cleanName, nameOf, header, bannerName, barName, draftOf, edit, isDirty, leaveAsk, save, face, sections, globalEntries, failureWords };
+  const api = { MAX_NAME, cleanName, nameOf, header, bannerName, barName, tilesParam, draftOf, edit, isDirty, leaveAsk, save, face, sections, globalEntries, failureWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.IyakkiComputerMenu = api;
 })(typeof window !== 'undefined' ? window : globalThis);

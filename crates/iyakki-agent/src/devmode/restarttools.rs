@@ -25,7 +25,7 @@ pub const STATUS_TOOL: &str = "restart_grant_status";
 pub const SET_TOOL: &str = "restart_grant";
 
 fn is_ours(n: &str) -> bool {
-    n == STATUS_TOOL || n == SET_TOOL || n == PAIRINGS_TOOL || n == REMOVE_TOOL || super::trustedtools::is_ours(n) || super::handsofftools::is_ours(n) || super::toolboxmap::is_ours(n) || super::bgtools::is_ours(n) || super::wstools::is_ours(n) || super::strategytools::is_ours(n) || super::kubetools::is_ours(n) || super::layertools::is_ours(n)
+    n == STATUS_TOOL || n == SET_TOOL || n == PAIRINGS_TOOL || n == REMOVE_TOOL || super::trustedtools::is_ours(n) || super::handsofftools::is_ours(n) || super::toolboxmap::is_ours(n) || super::bgtools::is_ours(n) || super::setuptools::is_ours(n) || super::wstools::is_ours(n) || super::strategytools::is_ours(n) || super::kubetools::is_ours(n) || super::layertools::is_ours(n)
 }
 
 pub struct RestartTools {
@@ -141,6 +141,7 @@ impl Tools for RestartTools {
         v.extend(super::handsofftools::defs());
         v.extend(super::toolboxmap::defs());
         v.extend(super::bgtools::defs());
+        v.extend(super::setuptools::defs());
         v.extend(super::wstools::defs());
         v.extend(super::strategytools::defs());
         v.extend(super::kubetools::defs());
@@ -176,6 +177,7 @@ impl Tools for RestartTools {
             }
             n if super::trustedtools::is_ours(n) => super::trustedtools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
             n if super::strategytools::is_ours(n) => super::strategytools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
+            n if super::setuptools::is_ours(n) => super::setuptools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
             n if super::bgtools::is_ours(n) => super::bgtools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
             n if super::wstools::is_ours(n) => super::wstools::call(&self.dm, &self.policy, &self.user, &*self.audit, n, args),
             n if super::toolboxmap::is_ours(n) => super::toolboxmap::call(&self.dm, &self.policy, &self.user, &*self.audit, &crate::toolbox_run::global_runner(self.dm.dir()), n, args),
@@ -203,6 +205,7 @@ impl Tools for RestartTools {
             (n, _) if super::trustedtools::is_ours(n) => super::trustedtools::describe(n, args),
             (n, _) if super::strategytools::is_ours(n) => super::strategytools::describe(n, args),
             (n, _) if super::toolboxmap::is_ours(n) => super::toolboxmap::describe(n, args),
+            (n, _) if super::setuptools::is_ours(n) => super::setuptools::describe(n, args),
             (n, _) if super::bgtools::is_ours(n) => super::bgtools::describe(n, args),
             (n, _) if super::wstools::is_ours(n) => super::wstools::describe(n, args),
             (n, _) if super::handsofftools::is_ours(n) => super::handsofftools::describe(n, args),
@@ -227,6 +230,7 @@ impl Tools for RestartTools {
             n if super::trustedtools::is_ours(n) => Some(super::trustedtools::preview(&self.dm, n, args)),
             n if super::strategytools::is_ours(n) => super::strategytools::preview(n, args),
             n if super::toolboxmap::is_ours(n) => super::toolboxmap::preview(n, args),
+            n if super::setuptools::is_ours(n) => super::setuptools::preview(n, args),
             n if super::bgtools::is_ours(n) => super::bgtools::preview(n, args),
             n if super::wstools::is_ours(n) => super::wstools::preview(n, args),
             n if super::handsofftools::is_ours(n) => super::handsofftools::preview(n, args),
@@ -247,6 +251,7 @@ impl Tools for RestartTools {
             n if super::trustedtools::is_ours(n) => super::trustedtools::refusal(&self.dm, &self.policy, n, args),
             n if super::strategytools::is_ours(n) => super::strategytools::refusal(&self.dm, &self.policy, n, args),
             n if super::toolboxmap::is_ours(n) => super::toolboxmap::refusal(&self.dm, &self.policy, n, args),
+            n if super::setuptools::is_ours(n) => super::setuptools::refusal(&self.policy, n, args),
             n if super::bgtools::is_ours(n) => super::bgtools::refusal(n, args),
             n if super::wstools::is_ours(n) => super::wstools::refusal(n, args),
             n if super::handsofftools::is_ours(n) => super::handsofftools::refusal(&self.dm, &self.policy, n, args),

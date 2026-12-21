@@ -79,12 +79,12 @@ fn publishing_goes_to_the_clusters_kubectl_and_removing_to_the_ops_and_both_are_
 }
 
 #[test]
-fn a_test_of_a_saved_host_reads_its_key_through_the_port_and_a_refused_remove_is_shown() {
+fn a_test_of_a_saved_host_is_asked_of_the_core_by_id_and_no_key_is_read_here_and_a_refused_remove_is_shown() {
     let (p, mut a) = opened("b-mh-key", true);
-    p.mhost.keys.lock().unwrap().insert("mac-studio".into(), "sekret".into());
     a.mh_event(&Event::Tab(7100), &p); // test
     assert!(a.is_busy());
     finish_jobs(&mut a);
+    assert_eq!(*p.mhost.tested.lock().unwrap(), vec!["mac-studio".to_string()], "the core is asked by the host's id: the key is read there, never in this program");
     *p.mhost.remove_refusal.lock().unwrap() = Some("The settings are read only.".into());
     a.mh_job_done(&p, MhOut::Msg(Err("The settings are read only.".into())));
     assert_eq!(failed(&a).as_deref(), Some("The settings are read only."));

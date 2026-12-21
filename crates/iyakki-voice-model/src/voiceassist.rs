@@ -3,9 +3,16 @@
 
 
 pub use iyakki_chat_model::cardtext::SPOKEN_MARK;
+pub use crate::voice::ConfirmVoice;
 
 /// The default follow-up window after an answer (milliseconds).
 pub const DEFAULT_FOLLOW_MS: u64 = 8_000;
+
+/// The default idle time of a continuous session (milliseconds): 1 minute.
+pub const DEFAULT_IDLE_MS: u64 = 60_000;
+
+/// The last seconds before an idle stop in which the page warns (milliseconds).
+pub const IDLE_WARN_MS: u64 = 10_000;
 
 /// A transcript with less confidence than this is read back first.
 pub const MIN_CONFIDENCE: f32 = 0.55;
@@ -21,11 +28,17 @@ pub struct Config {
     pub min_confidence: f32,
     /// A spoken "yes" may approve an ordinary ask (Settings -> Voice, off by default). Never for the hard-ask list ([`is_hard`]).
     pub spoken_approvals: bool,
+    /// Which approvals a spoken yes may answer (`spoken_approvals` true is the older switch and means [`ConfirmVoice::All`]).
+    pub confirm_voice: ConfirmVoice,
+    /// A session is continuous: after a tap it listens, answers and listens again until the person stops it or it has been idle for `idle_ms`.
+    pub continuous: bool,
+    /// Idle time (milliseconds) after which a continuous session ends by itself; 0 = never.
+    pub idle_ms: u64,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { pause_ms: 1500, follow_ms: DEFAULT_FOLLOW_MS, barge_in: true, min_confidence: MIN_CONFIDENCE, spoken_approvals: false }
+        Config { pause_ms: 1500, follow_ms: DEFAULT_FOLLOW_MS, barge_in: true, min_confidence: MIN_CONFIDENCE, spoken_approvals: false, confirm_voice: ConfirmVoice::Low, continuous: false, idle_ms: DEFAULT_IDLE_MS }
     }
 }
 
@@ -97,9 +110,29 @@ pub struct Status {
     pub said: String,
     /// A line about what just happened (an error, "I did not hear anything").
     pub note: String,
+    /// The note is a failure (the model, the speech or the microphone), not only information: the page shows it as `Failed: ...`.
+    #[serde(default)]
+    pub failed: bool,
     pub approval: Option<PendingApproval>,
     /// The transcript waiting for a yes ("did you say ...").
     pub confirm: Option<String>,
+    /// A continuous session is running (it listens again after each answer).
+    #[serde(default)]
+    pub session: bool,
+    /// Milliseconds left before the idle stop; `None` when no session runs or it never stops by itself.
+    #[serde(default)]
+    pub idle_left_ms: Option<u64>,
+    /// The last session ended by itself after this many seconds idle (never silent: the note says it too). Cleared when a new session starts.
+    #[serde(default)]
+    pub idle_stopped_s: Option<u64>,
+    /// Milliseconds left of the short window in which a spoken yes or no is awaited (`None` when no such window is open).
+    #[serde(default)]
+    pub listen_left_ms: Option<u64>,
+}
+
+/// The line the page shows while a yes or no is awaited: `Listening for yes or no (8 s)`.
+pub fn listen_line(left_ms: u64) -> String {
+    format!("Listening for yes or no ({} s)", left_ms.div_ceil(1000))
 }
 
 
@@ -169,6 +202,8 @@ pub enum Who {
 /// The voice thread of the chat: what was said, as text (never sound).
 pub trait TurnLog: Send {
     fn record(&mut self, who: Who, text: &str);
+    /// One line for the audit log when a spoken yes or no decided a card: what was asked, the word heard and the decision (never sound).
+    fn audit(&mut self, _asked: &str, _heard: &str, _decision: &str) {}
 }
 
 pub struct Ports {

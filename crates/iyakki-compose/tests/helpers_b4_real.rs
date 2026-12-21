@@ -269,6 +269,25 @@ fn the_reads_are_the_cores_own_and_the_folder_of_the_screen_is_dropped() {
     assert!(up.abs_diff(mine) < 10 && up < u64::MAX / 2, "{up} {mine}");
 }
 
+/// KI-40300 / KI-9742: the Media server page asks which folders the person shares as Files; the UI program used to answer an empty list.
+#[test]
+fn the_media_server_page_sees_the_files_shares_of_the_person_through_the_core() {
+    let m = machine("upnp-shares");
+    let share = m.dir.join("music");
+    std::fs::create_dir_all(&share).unwrap();
+    let sf = iyakki_agent::sharedfolder::share_file(&m.data, "ann");
+    std::fs::create_dir_all(sf.parent().unwrap()).unwrap();
+    let cfgs = vec![iyakki_agent::sharedfolder::ShareCfg { id: "a".into(), name: "Music".into(), folder: share.display().to_string(), ..Default::default() }];
+    std::fs::write(&sf, serde_json::to_string(&cfgs).unwrap()).unwrap();
+    let a = ann(&m);
+    // the folder and the user the screen passes are dropped: the core uses its own folder and the account of the connection
+    assert_eq!(a.helpers_b4().upnp_serve_share_folders(Path::new("/nonexistent/elsewhere"), "bob"), vec![share]);
+    // bob has no share, and naming ann does not show him ann's
+    assert!(bob(&m).helpers_b4().upnp_serve_share_folders(&m.data, "ann").is_empty());
+    // nobody signed in: the quiet default
+    assert!(RemoteAgentApi::new(rpc_of(&m, None)).helpers_b4().upnp_serve_share_folders(&m.data, "ann").is_empty());
+}
+
 // ---------------------------------------------------------------------------------------------------------------- the workspace calls (KI-1097, alpha.13)
 // The screen names a workspace by the id or name the core gave; the core finds the folder in the account's own list and checks the file rules.
 

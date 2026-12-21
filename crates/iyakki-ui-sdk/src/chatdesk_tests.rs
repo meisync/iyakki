@@ -195,3 +195,14 @@ fn the_wrapper_hands_the_time_left_of_a_waiting_card_on_to_the_port() {
     assert_eq!(p.approval_left("call-1"), Some(123));
     assert_eq!(p.approval_left("other"), None);
 }
+
+/// Lane picdiag (2026-12-17, KI-34900, written before the code): the Chat tile's port is `WithExtras` around the core's port; a picture the view asks for must reach the inner
+/// port (on the Lenovo, pack 1216h, `WithExtras` kept the trait default `NotOffered`, so the core was never asked and no audit line was written).
+#[test]
+fn a_picture_asked_of_the_chat_with_extras_reaches_the_inner_port() {
+    let (mut p, handle, _extras) = with_extras();
+    let path = "/var/lib/iyakki/assistant-work/admin/chat/dot.png";
+    handle.borrow_mut().pictures.push((path.to_string(), PictureAnswer::Failed("the core answered".into())));
+    assert_eq!(p.picture(path), PictureAnswer::Failed("the core answered".into()));
+    assert_eq!(handle.borrow().picture_asks, vec![path.to_string()]);
+}

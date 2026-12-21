@@ -146,3 +146,33 @@ fn a_chat_tool_sets_the_switch_and_asks_first() {
     call(&mut h, "chat_compress_set", "{\"on\":false}").unwrap();
     assert!(checked_is(&mut h, "Compress", false));
 }
+
+// ---- KI-37600 (lane chatpending, 2026-12-17): a message nobody can answer is pending with a small warning icon, not a long line ----
+
+#[test]
+fn a_pending_message_comes_with_a_small_warning_icon_whose_tooltip_says_why_and_no_long_line() {
+    let (mut h, d) = host();
+    d.set_offline(Some("No chat model is chosen. Open Settings, Models to choose one."));
+    send_text(&mut h, "who can answer");
+    for name in ["Not sent: 1", "Edit 1", "Drop 1"] {
+        assert!(has(&mut h, name), "no control {name}: {:?}", names(&h.record()));
+    }
+    let l = h.record();
+    let (r, hit) = hit_of(&l, "Warning: No chat model is chosen. Open Settings, Models to choose one.").unwrap_or_else(|| panic!("no warning icon: {:?}", names(&l)));
+    assert!(r.w <= 60.0 && r.h <= 60.0, "a small icon, not a line: {r:?} {hit:?}");
+    assert!(!shows(&mut h, "No chat model is chosen"), "the sentence is not drawn in the bar: {:?}", h.record().texts());
+    // the pointer rests on the icon: the tooltip carries the sentence
+    h.mouse(r.x + r.w / 2.0, r.y + r.h / 2.0, Phase::Move, 1);
+    for _ in 0..40 {
+        tick(&mut h);
+        h.record();
+    }
+    let texts = h.record().texts().join(" ");
+    assert!(texts.contains("No chat model is chosen. Open Settings, Models to choose one."), "{texts}");
+    // a model comes: the group goes and the icon with it
+    d.set_offline(None);
+    for _ in 0..40 {
+        tick(&mut h);
+    }
+    assert!(h.app.pending().is_empty() && !names(&h.record()).iter().any(|n| n.starts_with("Warning")), "{:?}", names(&h.record()));
+}

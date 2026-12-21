@@ -20,7 +20,8 @@
 //!
 //! * **Time.** `Kept` (the default offered: "keep until I switch it off"; clears developer mode's automatic switch-off like the kept restart
 //!   grant, because the computer can only reach the device while developer mode is on) or 4 h / 12 h from now. A timed grant also ends with
-//!   developer mode.
+//!   developer mode and at sign-out. A Kept grant carries `kept` in the store: sign-out, restart and the switch-off timer do not end it (KI-28700,
+//!   owner 2026-12-16: it used to end at sign-out, which brought the 4 h timer back and closed the port a few hours later).
 //! * **Ends.** Switching it off, removing the computer (its pairing; also pairing again under the same name), developer mode switched off
 //!   by hand (forgets it) and expiry (logged). Each approval still checks the scope the computer holds, so losing a scope ends that part.
 //! * **Audit.** Switching on and off, every auto-approval (scope and approval word only, never arguments) and expiry go to the developer-mode
@@ -58,6 +59,9 @@ pub struct Trusted {
     /// only revoking the pairing, switching the trust off, or developer mode switched off by hand does.
     #[serde(default)]
     pub forever: bool,
+    /// Set with "Keep until I switch it off" (KI-28700): sign-out, restart and the switch-off timer do not end it; only the person does.
+    #[serde(default)]
+    pub kept: bool,
     #[serde(flatten)]
     extra: iyakki_schema::Extra,
 }
@@ -109,7 +113,7 @@ impl DevMode {
         if !self.is_on() {
             return None;
         }
-        self.trusted_live(self.trusted_load()).into_iter().find(|g| g.computer == computer).map(|g| if g.forever { "forever" } else if g.expires != 0 { "4h" } else { "session" })
+        self.trusted_live(self.trusted_load()).into_iter().find(|g| g.computer == computer).map(|g| if g.forever { "forever" } else if g.kept { "kept" } else if g.expires != 0 { "4h" } else { "session" })
     }
 
     pub fn trusted_active(&self, computer: &str) -> bool {
@@ -149,7 +153,7 @@ impl DevMode {
         let mut f = self.trusted_load();
         let had = f.grants.iter().find(|g| g.computer == computer).cloned();
         f.grants.retain(|g| g.computer != computer);
-        f.grants.push(Trusted { computer: computer.into(), by: user.into(), since: now, expires, level, uses: had.map_or(0, |g| g.uses), ..Default::default() });
+        f.grants.push(Trusted { computer: computer.into(), by: user.into(), since: now, expires, level, uses: had.map_or(0, |g| g.uses), kept: choice == TrustFor::Kept, ..Default::default() });
         // the connection must stay for a kept switch: the time first, so a failure leaves no kept switch
         let st = self.state();
         if choice == TrustFor::Kept && st.until != 0 {
@@ -222,14 +226,14 @@ impl DevMode {
     /// Returns how many ended; each one is logged by name.
     pub fn trusted_end_at_sign_out(&self, user: &str) -> usize {
         // a forever grant (and the ssh of its computer) is not an end of this sign-out
-        let forever: Vec<String> = self.trusted_load().grants.into_iter().filter(|g| g.forever).map(|g| g.computer).collect();
+        let forever: Vec<String> = self.trusted_load().grants.into_iter().filter(|g| g.forever || g.kept).map(|g| g.computer).collect();
         match self.ssh_status() {
             Some(s) if forever.contains(&s.computer) => {}
             _ => self.ssh_close("sign-out"),
         }
         let _one_at_a_time = super::keys_lock();
         let mut f = self.trusted_load();
-        let (end, keep): (Vec<_>, Vec<_>) = f.grants.drain(..).partition(|g| g.level != TrustLevel::Patches && !g.forever);
+        let (end, keep): (Vec<_>, Vec<_>) = f.grants.drain(..).partition(|g| g.level != TrustLevel::Patches && !g.forever && !g.kept);
         if end.is_empty() {
             f.grants = keep;
             return 0;
@@ -332,6 +336,22 @@ impl DevMode {
         for c in gone {
             self.log("system", "", "devmode.trusted.expired", &format!("{c}: the trusted-computer time is over; approvals are asked again"), true);
         }
+    }
+
+    /// The soonest moment a timed trusted-computer switch ends (0: none ends by itself: kept switches, or none). The doctor warns before it.
+    pub fn soonest_grant_end(&self) -> i64 {
+        if !self.is_on() {
+            return 0;
+        }
+        self.trusted_live(self.trusted_load()).into_iter().map(|g| g.expires).filter(|e| *e > 0).min().unwrap_or(0)
+    }
+
+    /// The computers whose full or app trust is kept until switched off (no time, in force): the ones whose address the firewall follows.
+    pub(super) fn trusted_kept_names(&self) -> Vec<String> {
+        if !self.state().enabled {
+            return Vec::new();
+        }
+        self.trusted_live(self.trusted_load()).into_iter().filter(|g| g.expires == 0 && g.level != TrustLevel::Patches).map(|g| g.computer).collect()
     }
 
     /// One line for the status text of the device.

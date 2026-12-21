@@ -1,0 +1,239 @@
+{
+ "name": "d16t (tolerant, words) q2: Settings, Overview shortcuts open the deep pages: Join WiFi (the connection in use), Choose the AI model (Models in use, the machine's fit line, the Add provider form with the Type drop down and the eye on the API key field, Cancel), Sound and volume (output, IYAKKI volume, sound cards), Bigger text (text size, theme, wallpaper) and Share diagnostics (opens DOCTOR with the preview of what would be saved, closed without saving); nothing is saved or changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Common"
+  },
+  {
+   "expect-text": "things"
+  },
+  {
+   "tap": "Join WiFi"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "The"
+  },
+  {
+   "expect-text": "connection"
+  },
+  {
+   "expect-text": "use"
+  },
+  {
+   "expect-text": "Ethernet"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Choose the AI model"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Models"
+  },
+  {
+   "expect-text": "use"
+  },
+  {
+   "expect-text": "Chat"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-text": "Vision"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-control": "+ Add provider"
+  },
+  {
+   "tap": "+ Add provider"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Add"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-text": "provider"
+  },
+  {
+   "expect-text": "Type"
+  },
+  {
+   "expect-text": "search"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "list"
+  },
+  {
+   "expect-control": "Show password"
+  },
+  {
+   "tap": "Show password"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Hide password"
+  },
+  {
+   "tap": "Hide password"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Show password"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "+ Add provider"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Sound and volume"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Output"
+  },
+  {
+   "expect-text": "and"
+  },
+  {
+   "expect-text": "volume"
+  },
+  {
+   "expect-text": "IYAKKI"
+  },
+  {
+   "expect-text": "volume"
+  },
+  {
+   "expect-text": "Sound"
+  },
+  {
+   "expect-text": "cards"
+  },
+  {
+   "expect-text": "Mute"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Bigger text"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Text"
+  },
+  {
+   "expect-text": "and"
+  },
+  {
+   "expect-text": "button"
+  },
+  {
+   "expect-text": "size"
+  },
+  {
+   "expect-text": "Theme"
+  },
+  {
+   "expect-text": "Wallpaper"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Share diagnostics"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Save in my home folder"
+  },
+  {
+   "expect-control": "Close"
+  },
+  {
+   "tap": "Close"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Findings"
+  },
+  {
+   "expect-control": "Check again"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -268,13 +268,14 @@ fn the_manifest_scanner_reads_dependency_tables_only() {
 #[test]
 fn the_crates_split_out_of_the_agent_depend_on_small_leaf_crates_only() {
     // PILOT 4 adds four (below). PILOT 3: iyakki-camdetect also takes iyakki-clock (events.rs); the others are std plus crates the agent already had
-    let allowed: [(&str, &[&str]); 16] = [
+    let allowed: [(&str, &[&str]); 17] = [
         ("iyakki-sshfs", &["iyakki-sec", "iyakki-testkit"]), // testkit: a dev-dependency (require_or_skip), std and libc only
         ("iyakki-camdetect", &["iyakki-sec", "iyakki-volcrypt", "iyakki-clock"]),
         ("iyakki-diskcrypt", &[]),
         ("iyakki-clock", &[]),
         ("iyakki-wordtime", &[]),
         ("iyakki-qr", &[]),
+        ("iyakki-stereo", &[]),
         ("iyakki-archive", &[]),
         ("iyakki-bindelta", &[]),
         ("iyakki-lint", &[]),

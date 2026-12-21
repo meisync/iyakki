@@ -21,7 +21,7 @@ public final class WgConfigTest {
     }
 
     private static final String GOOD = "# home\n[Interface]\nPrivateKey = " + key(1) + "\nAddress = 10.8.0.2/32, fd00::2/128\nDNS = 10.8.0.1, home.lan\nMTU = 1380\nPostUp = rm -rf /\n\n"
-        + "[Peer]\nPublicKey = " + key(2) + "\nPresharedKey = " + key(3) + "\nEndpoint = vpn.example.org:51820\nAllowedIPs = 10.8.0.0/24, 192.168.68.0/22\nPersistentKeepalive = 25\n";
+        + "[Peer]\nPublicKey = " + key(2) + "\nPresharedKey = " + key(3) + "\nEndpoint = vpn.example.org:51820\nAllowedIPs = 10.8.0.0/24, 192.168.52.0/22\nPersistentKeepalive = 25\n";
 
     public static void main(String[] args) {
         WgConfig c = WgConfig.parse(GOOD);
@@ -30,7 +30,7 @@ public final class WgConfigTest {
         same(c.dns, "[10.8.0.1]", "a DNS name that is not an address is left out (the phone resolves with the tunnel's servers only when given addresses)");
         same(c.mtu, 1380, "mtu");
         same(c.endpointHost + " " + c.endpointPort, "vpn.example.org 51820", "endpoint");
-        same(c.allowedIps, "[10.8.0.0/24, 192.168.68.0/22]", "routes");
+        same(c.allowedIps, "[10.8.0.0/24, 192.168.52.0/22]", "routes");
         same(c.keepalive, 25, "keepalive");
         same(c.privateKey.length + " " + c.peerPublic.length + " " + c.preshared.length, "32 32 32", "keys are 32 bytes");
         same(c.ignoredCommands, 1, "a PostUp line is counted and never run");

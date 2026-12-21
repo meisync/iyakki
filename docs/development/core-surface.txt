@@ -1748,6 +1748,7 @@ crate::soundtypes | VolumeMode::Automatic
 crate::soundtypes | VolumeMode::Hardware
 crate::soundtypes | VolumeMode::Software
 crate::soundtypes | [serde(default)] SoundSettings.highlight_offset_ms: i32
+crate::soundtypes | [serde(default)] SoundSettings.player_builtin: bool
 crate::soundtypes | [serde(default)] SoundSettings.source_levels: std::collections::BTreeMap<String, u32>
 crate::soundtypes | [serde(default)] SoundSettings.web_mix: bool
 crate::soundtypes | [serde(default)] pub struct SoundSettings
@@ -1815,6 +1816,7 @@ crate::assistant | AssistEvent::Final { text: String }
 crate::assistant | AssistEvent::Note { text: String }
 crate::assistant | AssistEvent::Partial { text: String }
 crate::assistant | AssistEvent::Stopped { reason: String }
+crate::assistant | AssistEvent::Budget { offered: u32, total: u32, system: u64, tools: u64, history: u64, outputs: u64 }
 crate::assistant | AssistEvent::ToolCall { call: String, tool: String, args: String }
 crate::assistant | AssistEvent::ToolRequest { call: String, tool: String, args: String }
 crate::assistant | AssistEvent::ToolResult { call: String, tool: String, ok: bool, text: String }
@@ -1855,7 +1857,6 @@ crate::assistant | pub const MAX_CONTEXT_TOTAL: usize = 48 * 1024
 crate::assistant | pub const MAX_CONVERSATION: usize = 64
 crate::assistant | pub const MAX_MESSAGE: usize = 8 * 1024
 crate::assistant | pub const MAX_SCHEMA: usize = 4096
-crate::assistant | pub const MAX_TOOLS: usize = 32
 crate::assistant | pub const MAX_TOOL_DESCRIPTION: usize = 400
 crate::assistant | pub const MAX_TOOL_NAME: usize = 40
 crate::assistant | pub fn AssistEvent::ends_turn(&self) -> bool
@@ -2903,7 +2904,6 @@ crate::terminal | pub fn PtyExec::check(&self) -> Result<(), String>
 crate::terminal | pub fn PtyExec::question(&self) -> String
 crate::terminal | pub fn Terminal:::pty_open_exec(&self, _user: &str, _app: &str, _cols: usize, _rows: usize, _exec: &PtyExec) -> Result<PtyOpen, String>
 crate::terminal | pub struct PtyExec
-crate::sysinfo | pub use iyakki_sysinfo_model::{cpu_percent, human_bytes, human_duration, proc_cpu, protected, CpuTimes, DiskCounters, DiskUse, Memory, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC}
 crate | pub mod portfiles
 crate | pub use portfiles::{FileStat, NoPortFiles, PortFiles}
 crate::portfiles | FileStat.is_dir: bool
@@ -3128,7 +3128,6 @@ crate::apptools | pub const MAX_ANSWER: usize = 32 * 1024
 crate::apptools | pub const MAX_ARGS: usize = 16 * 1024
 crate::apptools | pub const MAX_DESCRIPTION: usize = 600
 crate::apptools | pub const MAX_SCHEMA: usize = 4096
-crate::apptools | pub const MAX_TOOLS: usize = 150
 crate::apptools | pub const MAX_WAITING: usize = 8
 crate::apptools | pub const NO_APP_TOOLS: &str = "this core takes no tools from the screen program"
 crate::apptools | pub const SEPARATOR: &str = "__"
@@ -3774,6 +3773,590 @@ crate::soundtypes | pub fn Output::hw_unproven(&self) -> bool
 crate::soundtypes | pub fn output_stage(names: &[String]) -> Vec<String>
 crate::screenfacts | pub fn ScreenFacts:::screen_size(&self) -> Option<(u32, u32)>
 crate::uicore | pub fn Desktop:::screen_size(&self) -> Option<(u32, u32)>
+crate::devtrust | pub fn answer_card(lookup: &dyn TrustedDevLookup, computer: &str, card: &str, app: &str) -> bool
+crate | pub mod hostdoor_line
+crate::hostdoor_line | impl DoorConnector for LineConnector
+crate::hostdoor_line | impl DoorLink for StreamLink
+crate::hostdoor_line | pub const MAX_LINE: usize = 180 * 1024 * 1024
+crate::hostdoor_line | pub fn DoorLink:::call(&self, line: &str) -> Result<String, String>
+crate::hostdoor_line | pub fn LineConnector::new(link: Box<dyn DoorLink>, handle: &str) -> LineConnector
+crate::hostdoor_line | pub fn StreamLink::new<R: BufRead + Send + 'static, W: Write + Send + 'static>(r: R, w: W) -> StreamLink
+crate::hostdoor_line | pub fn StreamLink::with_cap<R: BufRead + Send + 'static, W: Write + Send + 'static>(r: R, w: W, cap: usize) -> StreamLink
+crate::hostdoor_line | pub struct LineConnector
+crate::hostdoor_line | pub struct StreamLink
+crate::hostdoor_line | pub trait DoorLink: Send + Sync
+crate::assistant | AnswerPicture::Failed(String)
+crate::assistant | AnswerPicture::NotOffered
+crate::assistant | AnswerPicture::Pending
+crate::assistant | AnswerPicture::Ready { width: u32, height: u32, rgba: Vec<u8> }
+crate::assistant | derive AnswerPicture: Clone, Debug, PartialEq
+crate::assistant | pub enum AnswerPicture
+crate::assistant | pub fn Assistant:::picture(&self, _user: &str, _session: &str, _url: &str) -> AnswerPicture
+crate::browsersession | WaitingPrompt.app: String
+crate::browsersession | WaitingPrompt.prompt: Prompt
+crate::browsersession | WaitingPrompt.session: SessionId
+crate::browsersession | pub fn BrowserSessions:::waiting_prompts(&self, _user: &str) -> Vec<WaitingPrompt>
+crate::browsersession | pub struct WaitingPrompt
+crate::browsersession | derive WaitingPrompt: Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize
+crate | pub mod phone
+crate::phone | Action::AllowAdd { name: String, number: String, kind: NumberKind }
+crate::phone | Action::AllowEdit { old_number: String, name: String, number: String, kind: NumberKind }
+crate::phone | Action::AllowRemove { number: String }
+crate::phone | Action::Call { to: String }
+crate::phone | Action::FlowApprove { flow: String, numbers: Vec<String>, send: bool, call: bool, digest: String }
+crate::phone | Action::Send { to: String, text: String }
+crate::phone | AllowedNumber.kind: NumberKind
+crate::phone | AllowedNumber.name: String
+crate::phone | AllowedNumber.number: String
+crate::phone | CallInfo.incoming: bool
+crate::phone | CallInfo.name: String
+crate::phone | CallInfo.number: String
+crate::phone | CallInfo.state: String
+crate::phone | FlowPhoneApproval.call: bool
+crate::phone | FlowPhoneApproval.digest: String
+crate::phone | FlowPhoneApproval.flow: String
+crate::phone | FlowPhoneApproval.numbers: Vec<String>
+crate::phone | FlowPhoneApproval.send: bool
+crate::phone | Message.id: String
+crate::phone | Message.incoming: bool
+crate::phone | Message.mms: bool
+crate::phone | Message.name: String
+crate::phone | Message.number: String
+crate::phone | Message.read: bool
+crate::phone | Message.text: String
+crate::phone | Message.when: String
+crate::phone | NumberKind::Family
+crate::phone | NumberKind::Known
+crate::phone | NumberKind::Own
+crate::phone | PhoneContact.name: String
+crate::phone | PhoneContact.numbers: Vec<String>
+crate::phone | PhoneStatus.call: Option<CallInfo>
+crate::phone | PhoneStatus.connected: bool
+crate::phone | PhoneStatus.messages_supported: bool
+crate::phone | PhoneStatus.phone: Option<String>
+crate::phone | PhoneStatus.unread: usize
+crate::phone | Plan.card: String
+crate::phone | Plan.kind: Option<NumberKind>
+crate::phone | Plan.name: Option<String>
+crate::phone | Plan.number: String
+crate::phone | Plan.on_list: bool
+crate::phone | [serde(rename_all = "snake_case")] pub enum NumberKind
+crate::phone | derive Action: Clone, Debug, Eq, PartialEq
+crate::phone | derive AllowedNumber: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::phone | derive Approval: Clone, Debug, Eq, PartialEq
+crate::phone | derive CallInfo: Clone, Debug, Eq, PartialEq
+crate::phone | derive FlowPhoneApproval: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::phone | derive Message: Clone, Debug, Eq, PartialEq
+crate::phone | derive NumberKind: Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::phone | derive PhoneContact: Clone, Debug, Eq, PartialEq
+crate::phone | derive PhoneStatus: Clone, Debug, Eq, PartialEq
+crate::phone | derive Plan: Clone, Debug, Eq, PartialEq
+crate::phone | impl Phone for NoPhone
+crate::phone | impl<L: PhoneLink> Phone for GuardedPhone<L>
+crate::phone | impl<T: PhoneLink + ?Sized> PhoneLink for Arc<T>
+crate::phone | pub const CALLS_PER_HOUR: usize = 6
+crate::phone | pub const MAX_ALLOWED: usize = 50
+crate::phone | pub const MAX_SMS_CHARS: usize = 1530
+crate::phone | pub const MIN_SMS_DIGITS: usize = 7
+crate::phone | pub const SENDS_PER_HOUR: usize = 10
+crate::phone | pub enum Action
+crate::phone | pub fn AllowedStore:::load(&self, user: &str) -> Vec<AllowedNumber>
+crate::phone | pub fn AllowedStore:::load_flows(&self, user: &str) -> Vec<FlowPhoneApproval>
+crate::phone | pub fn AllowedStore:::save(&self, user: &str, list: &[AllowedNumber]) -> Result<(), String>
+crate::phone | pub fn AllowedStore:::save_flows(&self, user: &str, list: &[FlowPhoneApproval]) -> Result<(), String>
+crate::phone | pub fn Approval::answered_yes(action: Action, once: bool) -> Approval
+crate::phone | pub fn GuardedPhone::new<S: AllowedStore + 'static, C: PhoneClock + 'static, A: PhoneAudit + 'static>(user: &str, link: L, store: Arc<S>, clock: Arc<C>, audit: Arc<A>) -> GuardedPhone<L>
+crate::phone | pub fn NumberKind::parse(s: &str) -> Option<NumberKind>
+crate::phone | pub fn NumberKind::word(self) -> &'static str
+crate::phone | pub fn Phone:::allow_add(&self, name: &str, number: &str, kind: NumberKind, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::allow_edit(&self, old_number: &str, name: &str, number: &str, kind: NumberKind, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::allow_remove(&self, number: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::allowed(&self) -> Vec<AllowedNumber>
+crate::phone | pub fn Phone:::answer(&self) -> Result<(), String>
+crate::phone | pub fn Phone:::approve_flow(&self, flow: &str, numbers: &[String], send: bool, call: bool, digest: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::call(&self, to: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::calls(&self) -> Result<Vec<CallInfo>, String>
+crate::phone | pub fn Phone:::choose_phone(&self, name: &str) -> Result<String, String>
+crate::phone | pub fn Phone:::contacts(&self) -> Result<Vec<PhoneContact>, String>
+crate::phone | pub fn Phone:::flow_approvals(&self) -> Vec<FlowPhoneApproval>
+crate::phone | pub fn Phone:::flow_call(&self, flow: &str, run: &str, to: &str, digest: &str) -> Result<(), String>
+crate::phone | pub fn Phone:::flow_send(&self, flow: &str, run: &str, to: &str, text: &str, digest: &str) -> Result<(), String>
+crate::phone | pub fn Phone:::hangup(&self) -> Result<(), String>
+crate::phone | pub fn Phone:::messages(&self, max: usize) -> Result<Vec<Message>, String>
+crate::phone | pub fn Phone:::phones(&self) -> Vec<String>
+crate::phone | pub fn Phone:::plan_call(&self, to: &str) -> Result<Plan, String>
+crate::phone | pub fn Phone:::plan_send(&self, to: &str, text: &str) -> Result<Plan, String>
+crate::phone | pub fn Phone:::revoke_flow(&self, flow: &str) -> Result<(), String>
+crate::phone | pub fn Phone:::send(&self, to: &str, text: &str, approval: &Approval) -> Result<(), String>
+crate::phone | pub fn Phone:::status(&self) -> PhoneStatus
+crate::phone | pub fn PhoneAudit:::line(&self, text: &str)
+crate::phone | pub fn PhoneClock:::now_secs(&self) -> u64
+crate::phone | pub fn PhoneLink:::answer(&self) -> Result<(), String>
+crate::phone | pub fn PhoneLink:::calls(&self) -> Result<Vec<CallInfo>, String>
+crate::phone | pub fn PhoneLink:::choose(&self, name: &str) -> Result<String, String>
+crate::phone | pub fn PhoneLink:::chosen(&self) -> Option<String>
+crate::phone | pub fn PhoneLink:::connected(&self) -> bool
+crate::phone | pub fn PhoneLink:::contacts(&self) -> Result<Vec<PhoneContact>, String>
+crate::phone | pub fn PhoneLink:::dial(&self, to: &str) -> Result<(), String>
+crate::phone | pub fn PhoneLink:::hangup(&self) -> Result<(), String>
+crate::phone | pub fn PhoneLink:::messages(&self, max: usize) -> Result<Vec<Message>, String>
+crate::phone | pub fn PhoneLink:::messages_supported(&self) -> bool
+crate::phone | pub fn PhoneLink:::phones(&self) -> Vec<String>
+crate::phone | pub fn PhoneLink:::send_sms(&self, to: &str, text: &str) -> Result<(), String>
+crate::phone | pub fn normalize_number(raw: &str) -> Result<String, String>
+crate::phone | pub fn step_digest(steps: &str) -> String
+crate::phone | pub struct AllowedNumber
+crate::phone | pub struct Approval
+crate::phone | pub struct CallInfo
+crate::phone | pub struct FlowPhoneApproval
+crate::phone | pub struct GuardedPhone<L: PhoneLink>
+crate::phone | pub struct Message
+crate::phone | pub struct NoPhone
+crate::phone | pub struct PhoneContact
+crate::phone | pub struct PhoneStatus
+crate::phone | pub struct Plan
+crate::phone | pub trait AllowedStore: Send + Sync
+crate::phone | pub trait Phone: Send + Sync
+crate::phone | pub trait PhoneAudit: Send + Sync
+crate::phone | pub trait PhoneClock: Send + Sync
+crate::phone | pub trait PhoneLink: Send + Sync
+crate::uicore | pub fn Core:::phone(&self) -> &dyn crate::phone::Phone
+crate::files | [serde(default)] NetShareInfo.password: String
+crate::phone | pub fn AllowedStore:::load_checked(&self, user: &str) -> Result<Vec<AllowedNumber>, String>
+crate::phone | pub fn AllowedStore:::load_flows_checked(&self, user: &str) -> Result<Vec<FlowPhoneApproval>, String>
+crate::client | ClientMsg::FileGetFrom { id: u32, path: String, from: u64 }
+crate | pub mod objectdoor
+crate::files | pub fn Files:::object_store(&self, _user: &str, _app: &str, _req: &crate::objectdoor::ObjectReq) -> Result<crate::objectdoor::ObjectReply, String>
+crate::objectdoor | ObjectEntry.is_dir: bool
+crate::objectdoor | ObjectEntry.name: String
+crate::objectdoor | ObjectEntry.size: u64
+crate::objectdoor | ObjectReply::Bytes { bytes_b64: String }
+crate::objectdoor | ObjectReply::Done { words: String }
+crate::objectdoor | ObjectReply::Entries { bucket: String, entries: Vec<ObjectEntry>, truncated: bool }
+crate::objectdoor | ObjectReply::Flag { yes: bool }
+crate::objectdoor | ObjectReply::Places { labels: Vec<String> }
+crate::objectdoor | ObjectReply::Text { text: String }
+crate::objectdoor | ObjectReq::Delete { label: String, key: String }
+crate::objectdoor | ObjectReq::Exists { label: String, key: String }
+crate::objectdoor | ObjectReq::Forget { label: String }
+crate::objectdoor | ObjectReq::Get { label: String, key: String }
+crate::objectdoor | ObjectReq::Link { label: String, key: String, secs: u64 }
+crate::objectdoor | ObjectReq::List { label: String, prefix: String }
+crate::objectdoor | ObjectReq::Places
+crate::objectdoor | ObjectReq::Put { label: String, key: String, bytes_b64: String }
+crate::objectdoor | ObjectReq::Save { label: String, address: String, access_key: SecretText, secret_key: SecretText, region: String }
+crate::objectdoor | [serde(tag = "reply", rename_all = "snake_case")] pub enum ObjectReply
+crate::objectdoor | [serde(tag = "req", rename_all = "snake_case")] pub enum ObjectReq
+crate::objectdoor | [serde(transparent)] pub struct SecretText(pub String)
+crate::objectdoor | derive ObjectEntry: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::objectdoor | derive ObjectReply: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::objectdoor | derive ObjectReq: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::objectdoor | derive SecretText(pub: Clone, Deserialize, Eq, PartialEq, Serialize
+crate::objectdoor | impl std::fmt::Debug for SecretText
+crate::objectdoor | pub const GONE: &str = "That is not there."
+crate::objectdoor | pub const MAX_KEY: usize = 1024
+crate::objectdoor | pub const MAX_LABEL: usize = 40
+crate::objectdoor | pub const MAX_OBJECT_BYTES: usize = 8 <<20
+crate::objectdoor | pub const MAX_OBJECT_LINK_SECS: u64 = 7 * 24 * 3600
+crate::objectdoor | pub const MAX_OBJECT_LIST: usize = 1000
+crate::objectdoor | pub const NO_OBJECT_DOOR: &str = "this core has no object storage"
+crate::objectdoor | pub const OBJECT_FACET_VERSION: u32 = 1
+crate::objectdoor | pub const TAKEN: &str = "There is already a file with that name."
+crate::objectdoor | pub fn ObjectReq::label(&self) -> Option<&str>
+crate::objectdoor | pub fn check_object_req(req: &ObjectReq) -> Result<(), String>
+crate::objectdoor | pub fn plain_label(label: &str) -> bool
+crate::objectdoor | pub struct ObjectEntry
+crate::objectdoor | pub use crate::clouddrive::{b64_decode, b64_encode}
+crate::hostfacet | pub const NO_HOST_INTO: &str = "this core copies host files only into your Uploads folder"
+crate::hostfacet | pub fn HostFilesCore:::copy_start_into(&self, user: &str, paths: &[String], into: &str, on: HfOnExists, then_unlink: Option<String>) -> Result<(), String>
+crate::hostfacet | pub fn HostFilesCore:::plan_into(&self, user: &str, paths: &[String], into: &str) -> HfPlan
+crate | pub mod workspaces
+crate | pub use workspaces::{NoWorkspaces, WorkspaceInfo, WorkspaceState, Workspaces}
+crate::uicore | pub fn Core:::workspaces(&self) -> &dyn crate::workspaces::Workspaces
+crate::workspaces | WorkspaceInfo.changed_files: u32
+crate::workspaces | WorkspaceInfo.cost_cents: u64
+crate::workspaces | WorkspaceInfo.folder: String
+crate::workspaces | WorkspaceInfo.line: String
+crate::workspaces | WorkspaceInfo.name: String
+crate::workspaces | WorkspaceInfo.running_jobs: u32
+crate::workspaces | WorkspaceInfo.running_runs: u32
+crate::workspaces | WorkspaceInfo.state: WorkspaceState
+crate::workspaces | WorkspaceInfo.tokens: u64
+crate::workspaces | WorkspaceInfo.waiting_for: Option<String>
+crate::workspaces | WorkspaceState::Done
+crate::workspaces | WorkspaceState::Failed
+crate::workspaces | WorkspaceState::Paused
+crate::workspaces | WorkspaceState::Running
+crate::workspaces | WorkspaceState::Waiting
+crate::workspaces | [serde(rename_all = "snake_case")] pub enum WorkspaceState
+crate::workspaces | derive WorkspaceInfo: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::workspaces | derive WorkspaceState: Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize
+crate::workspaces | impl Workspaces for NoWorkspaces
+crate::workspaces | pub const MAX_REF: usize = 512
+crate::workspaces | pub fn WorkspaceState::word(self) -> &'static str
+crate::workspaces | pub fn Workspaces:::list(&self, _user: &str) -> Vec<WorkspaceInfo>
+crate::workspaces | pub fn Workspaces:::pause(&self, _user: &str, _workspace: &str) -> Result<String, String>
+crate::workspaces | pub fn Workspaces:::stop(&self, _user: &str, _workspace: &str) -> Result<String, String>
+crate::workspaces | pub fn ambiguous(name: &str, folders: &[String]) -> String
+crate::workspaces | pub fn check_ref(w: &str) -> Result<(), String>
+crate::workspaces | pub struct NoWorkspaces
+crate::workspaces | pub struct WorkspaceInfo
+crate::workspaces | pub trait Workspaces: Send + Sync
+crate::workspaces | [serde(default)] WorkspaceInfo.blocked_reason: Option<String>
+crate::workspaces | [serde(default)] WorkspaceInfo.blocked_runs: u32
+crate::workspaces | [serde(default)] WorkspaceInfo.waiting_runs: u32
+crate::installer | pub use iyakki_usb::install::SourceSystem
+crate::cameras | GrantScope::Once
+crate::cameras | pub fn Cameras:::set_camera_grant(&self, _user: &str, _app: &str, _scope: GrantScope, _cameras: &[String]) -> Result<(), String>
+crate::devtrust | pub fn TrustedDevLookup:::note_secret_class(&self, computer: &str, card: &str, app: &str)
+crate::devtrust | pub fn TrustedDevLookup:::secret_class_open(&self) -> bool
+crate::devtrust | pub fn always_person(card: &str) -> bool
+crate::devtrust | pub fn secret_class(card: &str) -> bool
+crate | pub mod askuser
+crate | pub mod cameras_webrtc
+crate::apptools | pub const SHELL_APP: &str = "shell"
+crate::askuser | Answer.ids: Vec<String>
+crate::askuser | Answer.skipped: bool
+crate::askuser | Answer.text: String
+crate::askuser | AskKind::Choice
+crate::askuser | AskKind::List
+crate::askuser | AskKind::Multi
+crate::askuser | AskKind::Text
+crate::askuser | AskKind::YesNo
+crate::askuser | AskOption.id: String
+crate::askuser | AskOption.label: String
+crate::askuser | Question.kind: AskKind
+crate::askuser | Question.question: String
+crate::askuser | Question.skip: bool
+crate::askuser | [serde(default)] AskOption.detail: String
+crate::askuser | [serde(default)] Question.allow_other: bool
+crate::askuser | [serde(default)] Question.default: String
+crate::askuser | [serde(default)] Question.multiple: bool
+crate::askuser | [serde(default)] Question.options: Vec<AskOption>
+crate::askuser | [serde(rename_all = "snake_case")] pub enum AskKind
+crate::askuser | derive Answer: Clone, Debug, Default, Eq, PartialEq
+crate::askuser | derive AskKind: Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::askuser | derive AskOption: Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize
+crate::askuser | derive Question: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::askuser | pub const MAX_DETAIL: usize = 200
+crate::askuser | pub const MAX_LABEL: usize = 120
+crate::askuser | pub const MAX_LIST: usize = 500
+crate::askuser | pub const MAX_QUESTION: usize = 300
+crate::askuser | pub const MAX_SHORT: usize = 12
+crate::askuser | pub const MAX_TEXT: usize = 2000
+crate::askuser | pub fn Answer::ids(ids: &[&str]) -> Answer
+crate::askuser | pub fn Answer::skip() -> Answer
+crate::askuser | pub fn Answer::text(t: &str) -> Answer
+crate::askuser | pub fn AskKind::from_word(w: &str) -> Option<AskKind>
+crate::askuser | pub fn AskKind::word(self) -> &'static str
+crate::askuser | pub fn Question::takes_many(&self) -> bool
+crate::askuser | pub fn Question::takes_text(&self) -> bool
+crate::askuser | pub fn audit_word(a: &Answer) -> &'static str
+crate::askuser | pub fn decode_wire(s: &str) -> Answer
+crate::askuser | pub fn encode_wire(a: &Answer) -> String
+crate::askuser | pub fn parse(args: &serde_json::Value) -> Result<Question, String>
+crate::askuser | pub fn result_for_model(q: &Question, a: &Answer) -> String
+crate::askuser | pub fn shown_reply(q: &Question, a: &Answer) -> String
+crate::askuser | pub fn validate(q: &Question, a: &Answer) -> Result<Answer, String>
+crate::askuser | pub struct Answer
+crate::askuser | pub struct AskOption
+crate::askuser | pub struct Question
+crate::assistant | AssistEvent::Question { call: String, question: crate::askuser::Question }
+crate::assistant | pub const MAX_TOOLS: usize = 40
+crate::assistant | pub const QUESTIONS_ITEM: &str = "iyakki.questions"
+crate::cameras | WebrtcRow.always: bool
+crate::cameras | WebrtcRow.browser: bool
+crate::cameras | WebrtcRow.id: String
+crate::cameras | WebrtcRow.may_share: bool
+crate::cameras | WebrtcRow.name: String
+crate::cameras | WebrtcRow.share: bool
+crate::cameras | WebrtcRow.state: String
+crate::cameras | WebrtcSetting::AlwaysOff
+crate::cameras | WebrtcSetting::AlwaysOn
+crate::cameras | WebrtcSetting::BrowserCalls
+crate::cameras | WebrtcSetting::BrowserNone
+crate::cameras | WebrtcSetting::ShareOff
+crate::cameras | WebrtcSetting::ShareOn
+crate::cameras | WebrtcStatus.engine_note: Option<String>
+crate::cameras | WebrtcStatus.link: Option<String>
+crate::cameras | WebrtcStatus.rows: Vec<WebrtcRow>
+crate::cameras | WebrtcStatus.sender_note: Option<String>
+crate::cameras | WebrtcStatus.viewers: u32
+crate::cameras | [serde(rename_all = "snake_case")] pub enum WebrtcSetting
+crate::cameras | derive WebrtcRow: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::cameras | derive WebrtcSetting: Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize
+crate::cameras | derive WebrtcStatus: Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize
+crate::cameras | pub const ENGINE_NOT_BUILT: &str = "Engine not built here"
+crate::cameras | pub const SENDER_NOT_BUILT: &str = "Stream sender not built yet"
+crate::cameras | pub fn Cameras:::webrtc_browser_camera(&self, user: &str) -> Option<String>
+crate::cameras | pub fn Cameras:::webrtc_set(&self, _user: &str, _camera: &str, _setting: WebrtcSetting) -> Result<String, String>
+crate::cameras | pub fn Cameras:::webrtc_status(&self, _user: &str) -> WebrtcStatus
+crate::cameras | pub fn WebrtcSetting::from_word(w: &str) -> Option<WebrtcSetting>
+crate::cameras | pub fn WebrtcSetting::word(self) -> &'static str
+crate::cameras | pub struct WebrtcRow
+crate::cameras | pub struct WebrtcStatus
+crate::cameras_webrtc | WebrtcCaps.engine_built: bool
+crate::cameras_webrtc | WebrtcCaps.sender_built: bool
+crate::cameras_webrtc | WebrtcChoice.always: Vec<String>
+crate::cameras_webrtc | WebrtcChoice.browser: Option<String>
+crate::cameras_webrtc | WebrtcChoice.share: Vec<String>
+crate::cameras_webrtc | derive WebrtcCaps: Clone, Copy, Debug, Default, Eq, PartialEq
+crate::cameras_webrtc | derive WebrtcChoice: Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize
+crate::cameras_webrtc | pub fn WebrtcChoice::apply(&mut self, setting: WebrtcSetting, camera: &str, cams: &[CameraInfo], may_share: &dyn Fn(&str) -> bool, caps: WebrtcCaps) -> Result<String, String>
+crate::cameras_webrtc | pub fn WebrtcChoice::is_empty(&self) -> bool
+crate::cameras_webrtc | pub fn WebrtcChoice::status(&self, cams: &[CameraInfo], may_share: &dyn Fn(&str) -> bool, caps: WebrtcCaps) -> WebrtcStatus
+crate::cameras_webrtc | pub struct WebrtcCaps
+crate::cameras_webrtc | pub struct WebrtcChoice
+crate::crashlog | pub fn CrashLog:::previous_file(&self, _dir: &Path) -> Option<String>
+crate::crashlog | pub fn unclean_why(file: &str) -> String
+crate::apptools | pub const MAX_TOOLS: usize = 400
+crate::apptools | Selection.dropped: Vec<String>
+crate::apptools | Selection.taken: Vec<ProgramTool>
+crate::apptools | pub const PRIORITY_APPS: [&str; 6] = ["pdf", "tales", "board", "chat", "settings", "dash"]
+crate::apptools | pub fn select(tools: &[ProgramTool]) -> Selection
+crate::apptools | pub fn words(left: &[String]) -> String
+crate::apptools | pub struct Selection
+crate | pub mod stereo
+crate | pub use stereo::{NoStereo, Stereo}
+crate::cameras | CameraModes.camera: String
+crate::cameras | CameraModes.chosen: Option<ModeChoice>
+crate::cameras | CameraModes.modes: Vec<ModeInfo>
+crate::cameras | CameraModes.name: String
+crate::cameras | ModeChoice.format: String
+crate::cameras | ModeChoice.height: u32
+crate::cameras | ModeChoice.rate: RateAsk
+crate::cameras | ModeChoice.width: u32
+crate::cameras | ModeInfo.format: String
+crate::cameras | ModeInfo.fps: Vec<f32>
+crate::cameras | ModeInfo.height: u32
+crate::cameras | ModeInfo.width: u32
+crate::cameras | ModeReport.asked_fps: Option<f32>
+crate::cameras | ModeReport.format: String
+crate::cameras | ModeReport.frames: u32
+crate::cameras | ModeReport.granted_fps: Option<f32>
+crate::cameras | ModeReport.height: u32
+crate::cameras | ModeReport.measured_fps: Option<f32>
+crate::cameras | ModeReport.note: String
+crate::cameras | ModeReport.right_measured_fps: Option<f32>
+crate::cameras | ModeReport.seconds: f32
+crate::cameras | ModeReport.target: String
+crate::cameras | ModeReport.width: u32
+crate::cameras | RateAsk::Camera
+crate::cameras | RateAsk::Fps(f32)
+crate::cameras | RateAsk::Highest
+crate::cameras | StereoInfo.basis: String
+crate::cameras | StereoInfo.id: String
+crate::cameras | StereoInfo.kind: String
+crate::cameras | StereoInfo.left: String
+crate::cameras | StereoInfo.modes: Vec<ModeInfo>
+crate::cameras | StereoInfo.name: String
+crate::cameras | StereoInfo.right: String
+crate::cameras | [serde(rename_all = "snake_case")] pub enum RateAsk
+crate::cameras | derive CameraModes: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::cameras | derive ModeChoice: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::cameras | derive ModeInfo: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::cameras | derive ModeReport: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::cameras | derive RateAsk: Clone, Copy, Debug, Deserialize, PartialEq, Serialize
+crate::cameras | derive StereoInfo: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::cameras | pub const MAX_MODE_DIM: u32 = 16384
+crate::cameras | pub const MAX_MODE_FPS: f32 = 480.0
+crate::cameras | pub fn Cameras:::modes(&self, _user: &str, _app: &str) -> Vec<CameraModes>
+crate::cameras | pub fn Cameras:::set_mode(&self, _user: &str, _target: &str, _choice: &ModeChoice, _measure: bool) -> Result<ModeReport, String>
+crate::cameras | pub fn Cameras:::stereo_pairs(&self, _user: &str, _app: &str) -> Vec<StereoInfo>
+crate::cameras | pub fn ModeChoice::checked(&self) -> Result<ModeChoice, String>
+crate::cameras | pub fn ModeReport::sentence(&self) -> String
+crate::cameras | pub struct CameraModes
+crate::cameras | pub struct ModeChoice
+crate::cameras | pub struct ModeInfo
+crate::cameras | pub struct ModeReport
+crate::cameras | pub struct StereoInfo
+crate::stereo | DepthReading.calibrated: bool
+crate::stereo | DepthReading.distance_mm: f32
+crate::stereo | DepthReading.note: String
+crate::stereo | DepthReading.plus_minus_mm: f32
+crate::stereo | DepthReading.spread_mm: [f32; 2]
+crate::stereo | DepthReading.valid_pct: u8
+crate::stereo | GroundMapInfo.calibrated: bool
+crate::stereo | GroundMapInfo.camera_height_m: Option<f32>
+crate::stereo | GroundMapInfo.ground: bool
+crate::stereo | GroundMapInfo.lane: Option<LaneInfo>
+crate::stereo | GroundMapInfo.lines: Vec<MapLineInfo>
+crate::stereo | GroundMapInfo.nearest_left_m: Option<f32>
+crate::stereo | GroundMapInfo.nearest_right_m: Option<f32>
+crate::stereo | GroundMapInfo.note: String
+crate::stereo | GroundMapInfo.objects: Vec<MapObject>
+crate::stereo | LaneInfo.at_z_m: f32
+crate::stereo | LaneInfo.camera_offset_m: f32
+crate::stereo | LaneInfo.left_x_m: f32
+crate::stereo | LaneInfo.right_x_m: f32
+crate::stereo | LaneInfo.width_m: f32
+crate::stereo | LineInfo.confidence: f32
+crate::stereo | LineInfo.dashed: bool
+crate::stereo | LineInfo.paint: String
+crate::stereo | LineInfo.points: Vec<(f32, f32)>
+crate::stereo | MapLineInfo.confidence: f32
+crate::stereo | MapLineInfo.dashed: bool
+crate::stereo | MapLineInfo.end_z_m: f32
+crate::stereo | MapLineInfo.paint: String
+crate::stereo | MapLineInfo.points: Vec<(f32, f32)>
+crate::stereo | MapLineInfo.start_z_m: f32
+crate::stereo | MapObject.distance_mm: f32
+crate::stereo | MapObject.label: String
+crate::stereo | MapObject.x_m: f32
+crate::stereo | MapObject.z_m: f32
+crate::stereo | PairPicture.height: usize
+crate::stereo | PairPicture.left: Vec<u8>
+crate::stereo | PairPicture.right: Vec<u8>
+crate::stereo | PairPicture.seq: u64
+crate::stereo | PairPicture.width: usize
+crate::stereo | StereoCalibration.baseline_mm: f32
+crate::stereo | StereoCalibration.calibrated: bool
+crate::stereo | StereoCalibration.focal_px: Option<f32>
+crate::stereo | StereoCalibration.focal_width: u32
+crate::stereo | StereoCalibration.fov_deg: Option<f32>
+crate::stereo | StereoCalibration.note: String
+crate::stereo | StereoFrame.depth: Arc<Vec<u8>>
+crate::stereo | StereoFrame.far_mm: f32
+crate::stereo | StereoFrame.height: u32
+crate::stereo | StereoFrame.left: Arc<Vec<u8>>
+crate::stereo | StereoFrame.near_mm: f32
+crate::stereo | StereoFrame.right: Arc<Vec<u8>>
+crate::stereo | StereoFrame.seq: u64
+crate::stereo | StereoFrame.width: u32
+crate::stereo | StereoMark.auto: bool
+crate::stereo | StereoMark.bbox: [f32; 4]
+crate::stereo | StereoMark.distance_mm: Option<f32>
+crate::stereo | StereoMark.id: u32
+crate::stereo | StereoMark.label: String
+crate::stereo | StereoMark.note: String
+crate::stereo | StereoMark.plus_minus_mm: Option<f32>
+crate::stereo | derive DepthReading: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive GroundMapInfo: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive LaneInfo: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive LineInfo: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive MapLineInfo: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive MapObject: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive PairPicture: Clone, Debug
+crate::stereo | derive StereoCalibration: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive StereoFrame: Clone, Debug, PartialEq
+crate::stereo | derive StereoMark: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | impl Default for StereoCalibration
+crate::stereo | impl Stereo for NoStereo
+crate::stereo | impl Stereo for StereoCore
+crate::stereo | pub const FAR_MM: f32 = 20_000.0
+crate::stereo | pub const MATCH_WIDTH: usize = 640
+crate::stereo | pub const MAX_FRAME_BYTES: usize = 1_000_000
+crate::stereo | pub const MAX_STEREO_LABEL: usize = 40
+crate::stereo | pub const MAX_STEREO_MARKS: usize = 16
+crate::stereo | pub const NEAR_MM: f32 = 500.0
+crate::stereo | pub const NO_STEREO: &str = "this core has no stereo depth"
+crate::stereo | pub const STEREO_FACET_VERSION: u32 = 1
+crate::stereo | pub fn PairSource:::latest(&self, user: &str, pair: &str) -> Result<Option<Arc<PairPicture>>, String>
+crate::stereo | pub fn Stereo:::auto_mark(&self, _user: &str, _pair: &str) -> Result<Vec<StereoMark>, String>
+crate::stereo | pub fn Stereo:::calibrate_with_known(&self, _user: &str, _pair: &str, _bbox: [f32; 4], _known_mm: f32) -> Result<StereoCalibration, String>
+crate::stereo | pub fn Stereo:::calibration(&self, _user: &str, _pair: &str) -> Result<StereoCalibration, String>
+crate::stereo | pub fn Stereo:::distance_in(&self, _user: &str, _pair: &str, _bbox: [f32; 4]) -> Result<DepthReading, String>
+crate::stereo | pub fn Stereo:::frame(&self, _user: &str, _pair: &str, _after: u64) -> Result<Option<StereoFrame>, String>
+crate::stereo | pub fn Stereo:::ground_map(&self, _user: &str, _pair: &str) -> Result<GroundMapInfo, String>
+crate::stereo | pub fn Stereo:::lines(&self, _user: &str, _pair: &str) -> Result<Vec<LineInfo>, String>
+crate::stereo | pub fn Stereo:::mark(&self, _user: &str, _pair: &str, _label: &str, _bbox: [f32; 4]) -> Result<StereoMark, String>
+crate::stereo | pub fn Stereo:::marks(&self, _user: &str, _pair: &str) -> Vec<StereoMark>
+crate::stereo | pub fn Stereo:::reset_calibration(&self, _user: &str, _pair: &str) -> Result<StereoCalibration, String>
+crate::stereo | pub fn Stereo:::set_calibration(&self, _user: &str, _pair: &str, _c: &StereoCalibration) -> Result<StereoCalibration, String>
+crate::stereo | pub fn Stereo:::unmark(&self, _user: &str, _pair: &str, _id: u32) -> Result<(), String>
+crate::stereo | pub fn StereoCalibration::to_depth(&self, eye_w: usize) -> Result<depth::Calibration, String>
+crate::stereo | pub fn StereoCore::new(source: Arc<dyn PairSource>, audit: AuditFn) -> StereoCore
+crate::stereo | pub fn display_factor(w: usize, h: usize) -> usize
+crate::stereo | pub mod detector
+crate::stereo | pub struct DepthReading
+crate::stereo | pub struct GroundMapInfo
+crate::stereo | pub struct LaneInfo
+crate::stereo | pub struct LineInfo
+crate::stereo | pub struct MapLineInfo
+crate::stereo | pub struct MapObject
+crate::stereo | pub struct NoStereo
+crate::stereo | pub struct PairPicture
+crate::stereo | pub struct StereoCalibration
+crate::stereo | pub struct StereoCore
+crate::stereo | pub struct StereoFrame
+crate::stereo | pub struct StereoMark
+crate::stereo | pub trait PairSource: Send + Sync
+crate::stereo | pub trait Stereo: Send + Sync
+crate::stereo | pub type AuditFn = Arc<dyn Fn(&str, &str, &str) + Send + Sync>
+crate::stereo::detector | Detection.bbox: [f32; 4]
+crate::stereo::detector | Detection.class: String
+crate::stereo::detector | Detection.score: f32
+crate::stereo::detector | derive Detection: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo::detector | impl ObjectDetector for FakeDetector
+crate::stereo::detector | impl ObjectDetector for NoDetector
+crate::stereo::detector | pub fn ObjectDetector:::detect(&self, user: &str, left_rgba: &[u8], width: usize, height: usize) -> Result<Vec<Detection>, String>
+crate::stereo::detector | pub fn with_distances(map: &DisparityMap, cal: &depth::Calibration, found: &[Detection], min_score: f32) -> Vec<(Detection, Option<f32>)>
+crate::stereo::detector | pub struct Detection
+crate::stereo::detector | pub struct FakeDetector(pub Vec<Detection>)
+crate::stereo::detector | pub struct NoDetector
+crate::stereo::detector | pub trait ObjectDetector: Send + Sync
+crate::uicore | pub fn Core:::stereo(&self) -> &dyn crate::stereo::Stereo
+crate::stereo | GuidedBoard.inner_cols: u32
+crate::stereo | GuidedBoard.inner_rows: u32
+crate::stereo | GuidedBoard.pairs: u32
+crate::stereo | GuidedBoard.square_mm: f32
+crate::stereo | GuidedPhase::Asking
+crate::stereo | GuidedPhase::Calibrating
+crate::stereo | GuidedPhase::Done
+crate::stereo | GuidedPhase::Failed
+crate::stereo | GuidedPhase::Idle
+crate::stereo | GuidedPhase::Running
+crate::stereo | GuidedPhase::Stopped
+crate::stereo | GuidedStatus.baseline_mm: Option<f32>
+crate::stereo | GuidedStatus.board: Option<GuidedBoard>
+crate::stereo | GuidedStatus.call: Option<String>
+crate::stereo | GuidedStatus.card: String
+crate::stereo | GuidedStatus.error_px: Option<f32>
+crate::stereo | GuidedStatus.eye: Option<(u32, u32)>
+crate::stereo | GuidedStatus.focal_px: Option<f32>
+crate::stereo | GuidedStatus.hints: Vec<String>
+crate::stereo | GuidedStatus.line: String
+crate::stereo | GuidedStatus.pair: String
+crate::stereo | GuidedStatus.phase: GuidedPhase
+crate::stereo | GuidedStatus.refused: Option<String>
+crate::stereo | GuidedStatus.result: Option<String>
+crate::stereo | GuidedStatus.take_more: bool
+crate::stereo | GuidedStatus.taken: u32
+crate::stereo | GuidedStatus.target: u32
+crate::stereo | derive GuidedBoard: Clone, Debug, Deserialize, PartialEq, Serialize
+crate::stereo | derive GuidedPhase: Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize
+crate::stereo | derive GuidedStatus: Clone, Debug, Default, Deserialize, PartialEq, Serialize
+crate::stereo | impl Default for GuidedBoard
+crate::stereo | pub enum GuidedPhase
+crate::stereo | pub fn CalibrationStore:::load(&self, user: &str) -> BTreeMap<String, StereoCalibration>
+crate::stereo | pub fn CalibrationStore:::save(&self, user: &str, all: &BTreeMap<String, StereoCalibration>) -> Result<(), String>
+crate::stereo | pub fn Stereo:::guided_decide(&self, _user: &str, _pair: &str, _call: &str, _yes: bool) -> Result<GuidedStatus, String>
+crate::stereo | pub fn Stereo:::guided_print(&self, _user: &str, _board: &GuidedBoard, _letter: bool) -> Result<String, String>
+crate::stereo | pub fn Stereo:::guided_start(&self, _user: &str, _pair: &str, _board: &GuidedBoard) -> Result<GuidedStatus, String>
+crate::stereo | pub fn Stereo:::guided_status(&self, _user: &str, _pair: &str) -> Result<GuidedStatus, String>
+crate::stereo | pub fn Stereo:::guided_stop(&self, _user: &str, _pair: &str) -> Result<GuidedStatus, String>
+crate::stereo | pub fn StereoCore::with_files(mut self, files: SaveFileFn) -> StereoCore
+crate::stereo | pub fn StereoCore::with_runner(mut self) -> StereoCore
+crate::stereo | pub fn StereoCore::with_store(mut self, store: Arc<dyn CalibrationStore>) -> StereoCore
+crate::stereo | pub fn guided_board_svg(b: &GuidedBoard, letter: bool) -> Result<String, String>
+crate::stereo | pub fn guided_instructions(b: &GuidedBoard, letter: bool) -> String
+crate::stereo | pub struct GuidedBoard
+crate::stereo | pub struct GuidedStatus
+crate::stereo | pub trait CalibrationStore: Send + Sync
+crate::stereo | pub type SaveFileFn = Arc<dyn Fn(&str, &str, &[u8]) -> Result<String, String> + Send + Sync>
+crate::stereo | [serde(default)] GuidedStatus.mode: Option<String>
+crate::stereo | [serde(default)] GuidedStatus.seen: Option<String>
+crate::stereo | pub fn PairSource:::latest_full(&self, user: &str, pair: &str) -> Result<Option<Arc<PairPicture>>, String>
+crate::stereo | [serde(default)] GuidedStatus.seconds_to_next: Option<u32>
+crate::stereo | [serde(default)] GuidedStatus.since_good_s: Option<u32>
+crate::stereo | [serde(default)] GuidedStatus.waiting_hint: Option<String>
+crate::stereo | [serde(default)] GuidedStatus.waiting_reason: Option<String>
+crate::stereo | pub const SQUARE_MM: f32 = 25.0
+crate::stereo | pub fn PairSource:::latest_full_after(&self, user: &str, pair: &str, after: u64) -> Result<Option<Arc<PairPicture>>, String>
+crate::stereo | pub fn StereoCore::with_clock(mut self, clock: ClockFn) -> StereoCore
+crate::stereo | pub fn StereoCore::with_pacing(mut self, look_every: std::time::Duration, hold: std::time::Duration) -> StereoCore
+crate::stereo | pub type ClockFn = Arc<dyn Fn() -> std::time::Duration + Send + Sync>
+crate::sysinfo | pub use iyakki_sysinfo_model::{cpu_percent, human_bytes, human_duration, io_rates, proc_cpu, thread_rates, ThreadUse, protected, CpuTimes, DiskCounters, DiskUse, Memory, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC}
 removed	crate::appcaps | [serde(deny_unknown_fields)] pub struct CapabilityRequest	F-1: deny_unknown_fields dropped from CapabilityRequest (unknown fields kept in extra); added extra, unknown_request_fields, Default
 removed	crate | [cfg(feature = "native")] pub use host::HostApi	the re-export line was widened to also export WasmTask (pub use host::{HostApi, WasmTask}); HostApi is still exported at the same path, so nothing a client used is gone
 removed	crate::client | ServerMsg::HelloOk { v: u32, caps: Vec<String>, challenge: String, tile: u32, max_message: usize }	F-CORE-19: HelloOk gains an optional deprecations list (serde default, skipped when empty, so recorded transcripts still read and older readers ignore it); Hello and Negotiated gain deprecations and update; a variant field added is a shape change of the struct variant only
@@ -4162,242 +4745,6 @@ removed	crate::soundtypes | derive Kind: Clone, Copy, Debug, Eq, PartialEq	the d
 removed	crate::soundtypes | derive Output: Clone, Debug, Eq, PartialEq	the derive list of Kind and Output gained serde Serialize and Deserialize (additive wire form for the core call sound_outputs, D-1202-9 lane CA2); no field or variant changed
 removed	crate::client | ClientMsg::Hello { v: u32, #[serde(default = "one")] min_v: u32, #[serde(default)] offered: Vec<String>, #[serde(default)] needed: Vec<String>, #[serde(default)] client: String }	F-SDK-6501: ClientMsg::Hello gains the optional field mode (serde default, skipped when none) so the wire of an old client and of an old instance is byte for byte the same; only Rust code that builds a Hello by struct literal needs mode: None
 removed	crate::cameras | CamEvent::Approval { call: String, action: CamAction, camera: String, summary: String, detail: String }	F-SDK-9980: CamEvent::Approval gains remember (serde default false, so recorded events and older readers read false), and Cameras gains decide_remember with a default body; nothing a client used is gone
-crate::devtrust | pub fn answer_card(lookup: &dyn TrustedDevLookup, computer: &str, card: &str, app: &str) -> bool
-crate | pub mod hostdoor_line
-crate::hostdoor_line | impl DoorConnector for LineConnector
-crate::hostdoor_line | impl DoorLink for StreamLink
-crate::hostdoor_line | pub const MAX_LINE: usize = 180 * 1024 * 1024
-crate::hostdoor_line | pub fn DoorLink:::call(&self, line: &str) -> Result<String, String>
-crate::hostdoor_line | pub fn LineConnector::new(link: Box<dyn DoorLink>, handle: &str) -> LineConnector
-crate::hostdoor_line | pub fn StreamLink::new<R: BufRead + Send + 'static, W: Write + Send + 'static>(r: R, w: W) -> StreamLink
-crate::hostdoor_line | pub fn StreamLink::with_cap<R: BufRead + Send + 'static, W: Write + Send + 'static>(r: R, w: W, cap: usize) -> StreamLink
-crate::hostdoor_line | pub struct LineConnector
-crate::hostdoor_line | pub struct StreamLink
-crate::hostdoor_line | pub trait DoorLink: Send + Sync
-crate::assistant | AnswerPicture::Failed(String)
-crate::assistant | AnswerPicture::NotOffered
-crate::assistant | AnswerPicture::Pending
-crate::assistant | AnswerPicture::Ready { width: u32, height: u32, rgba: Vec<u8> }
-crate::assistant | derive AnswerPicture: Clone, Debug, PartialEq
-crate::assistant | pub enum AnswerPicture
-crate::assistant | pub fn Assistant:::picture(&self, _user: &str, _session: &str, _url: &str) -> AnswerPicture
-crate::browsersession | WaitingPrompt.app: String
-crate::browsersession | WaitingPrompt.prompt: Prompt
-crate::browsersession | WaitingPrompt.session: SessionId
-crate::browsersession | pub fn BrowserSessions:::waiting_prompts(&self, _user: &str) -> Vec<WaitingPrompt>
-crate::browsersession | pub struct WaitingPrompt
-crate::browsersession | derive WaitingPrompt: Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize
-crate | pub mod phone
-crate::phone | Action::AllowAdd { name: String, number: String, kind: NumberKind }
-crate::phone | Action::AllowEdit { old_number: String, name: String, number: String, kind: NumberKind }
-crate::phone | Action::AllowRemove { number: String }
-crate::phone | Action::Call { to: String }
-crate::phone | Action::FlowApprove { flow: String, numbers: Vec<String>, send: bool, call: bool, digest: String }
-crate::phone | Action::Send { to: String, text: String }
-crate::phone | AllowedNumber.kind: NumberKind
-crate::phone | AllowedNumber.name: String
-crate::phone | AllowedNumber.number: String
-crate::phone | CallInfo.incoming: bool
-crate::phone | CallInfo.name: String
-crate::phone | CallInfo.number: String
-crate::phone | CallInfo.state: String
-crate::phone | FlowPhoneApproval.call: bool
-crate::phone | FlowPhoneApproval.digest: String
-crate::phone | FlowPhoneApproval.flow: String
-crate::phone | FlowPhoneApproval.numbers: Vec<String>
-crate::phone | FlowPhoneApproval.send: bool
-crate::phone | Message.id: String
-crate::phone | Message.incoming: bool
-crate::phone | Message.mms: bool
-crate::phone | Message.name: String
-crate::phone | Message.number: String
-crate::phone | Message.read: bool
-crate::phone | Message.text: String
-crate::phone | Message.when: String
-crate::phone | NumberKind::Family
-crate::phone | NumberKind::Known
-crate::phone | NumberKind::Own
-crate::phone | PhoneContact.name: String
-crate::phone | PhoneContact.numbers: Vec<String>
-crate::phone | PhoneStatus.call: Option<CallInfo>
-crate::phone | PhoneStatus.connected: bool
-crate::phone | PhoneStatus.messages_supported: bool
-crate::phone | PhoneStatus.phone: Option<String>
-crate::phone | PhoneStatus.unread: usize
-crate::phone | Plan.card: String
-crate::phone | Plan.kind: Option<NumberKind>
-crate::phone | Plan.name: Option<String>
-crate::phone | Plan.number: String
-crate::phone | Plan.on_list: bool
-crate::phone | [serde(rename_all = "snake_case")] pub enum NumberKind
-crate::phone | derive Action: Clone, Debug, Eq, PartialEq
-crate::phone | derive AllowedNumber: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::phone | derive Approval: Clone, Debug, Eq, PartialEq
-crate::phone | derive CallInfo: Clone, Debug, Eq, PartialEq
-crate::phone | derive FlowPhoneApproval: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::phone | derive Message: Clone, Debug, Eq, PartialEq
-crate::phone | derive NumberKind: Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::phone | derive PhoneContact: Clone, Debug, Eq, PartialEq
-crate::phone | derive PhoneStatus: Clone, Debug, Eq, PartialEq
-crate::phone | derive Plan: Clone, Debug, Eq, PartialEq
-crate::phone | impl Phone for NoPhone
-crate::phone | impl<L: PhoneLink> Phone for GuardedPhone<L>
-crate::phone | impl<T: PhoneLink + ?Sized> PhoneLink for Arc<T>
-crate::phone | pub const CALLS_PER_HOUR: usize = 6
-crate::phone | pub const MAX_ALLOWED: usize = 50
-crate::phone | pub const MAX_SMS_CHARS: usize = 1530
-crate::phone | pub const MIN_SMS_DIGITS: usize = 7
-crate::phone | pub const SENDS_PER_HOUR: usize = 10
-crate::phone | pub enum Action
-crate::phone | pub fn AllowedStore:::load(&self, user: &str) -> Vec<AllowedNumber>
-crate::phone | pub fn AllowedStore:::load_flows(&self, user: &str) -> Vec<FlowPhoneApproval>
-crate::phone | pub fn AllowedStore:::save(&self, user: &str, list: &[AllowedNumber]) -> Result<(), String>
-crate::phone | pub fn AllowedStore:::save_flows(&self, user: &str, list: &[FlowPhoneApproval]) -> Result<(), String>
-crate::phone | pub fn Approval::answered_yes(action: Action, once: bool) -> Approval
-crate::phone | pub fn GuardedPhone::new<S: AllowedStore + 'static, C: PhoneClock + 'static, A: PhoneAudit + 'static>(user: &str, link: L, store: Arc<S>, clock: Arc<C>, audit: Arc<A>) -> GuardedPhone<L>
-crate::phone | pub fn NumberKind::parse(s: &str) -> Option<NumberKind>
-crate::phone | pub fn NumberKind::word(self) -> &'static str
-crate::phone | pub fn Phone:::allow_add(&self, name: &str, number: &str, kind: NumberKind, approval: &Approval) -> Result<(), String>
-crate::phone | pub fn Phone:::allow_edit(&self, old_number: &str, name: &str, number: &str, kind: NumberKind, approval: &Approval) -> Result<(), String>
-crate::phone | pub fn Phone:::allow_remove(&self, number: &str, approval: &Approval) -> Result<(), String>
-crate::phone | pub fn Phone:::allowed(&self) -> Vec<AllowedNumber>
-crate::phone | pub fn Phone:::answer(&self) -> Result<(), String>
-crate::phone | pub fn Phone:::approve_flow(&self, flow: &str, numbers: &[String], send: bool, call: bool, digest: &str, approval: &Approval) -> Result<(), String>
-crate::phone | pub fn Phone:::call(&self, to: &str, approval: &Approval) -> Result<(), String>
-crate::phone | pub fn Phone:::calls(&self) -> Result<Vec<CallInfo>, String>
-crate::phone | pub fn Phone:::choose_phone(&self, name: &str) -> Result<String, String>
-crate::phone | pub fn Phone:::contacts(&self) -> Result<Vec<PhoneContact>, String>
-crate::phone | pub fn Phone:::flow_approvals(&self) -> Vec<FlowPhoneApproval>
-crate::phone | pub fn Phone:::flow_call(&self, flow: &str, run: &str, to: &str, digest: &str) -> Result<(), String>
-crate::phone | pub fn Phone:::flow_send(&self, flow: &str, run: &str, to: &str, text: &str, digest: &str) -> Result<(), String>
-crate::phone | pub fn Phone:::hangup(&self) -> Result<(), String>
-crate::phone | pub fn Phone:::messages(&self, max: usize) -> Result<Vec<Message>, String>
-crate::phone | pub fn Phone:::phones(&self) -> Vec<String>
-crate::phone | pub fn Phone:::plan_call(&self, to: &str) -> Result<Plan, String>
-crate::phone | pub fn Phone:::plan_send(&self, to: &str, text: &str) -> Result<Plan, String>
-crate::phone | pub fn Phone:::revoke_flow(&self, flow: &str) -> Result<(), String>
-crate::phone | pub fn Phone:::send(&self, to: &str, text: &str, approval: &Approval) -> Result<(), String>
-crate::phone | pub fn Phone:::status(&self) -> PhoneStatus
-crate::phone | pub fn PhoneAudit:::line(&self, text: &str)
-crate::phone | pub fn PhoneClock:::now_secs(&self) -> u64
-crate::phone | pub fn PhoneLink:::answer(&self) -> Result<(), String>
-crate::phone | pub fn PhoneLink:::calls(&self) -> Result<Vec<CallInfo>, String>
-crate::phone | pub fn PhoneLink:::choose(&self, name: &str) -> Result<String, String>
-crate::phone | pub fn PhoneLink:::chosen(&self) -> Option<String>
-crate::phone | pub fn PhoneLink:::connected(&self) -> bool
-crate::phone | pub fn PhoneLink:::contacts(&self) -> Result<Vec<PhoneContact>, String>
-crate::phone | pub fn PhoneLink:::dial(&self, to: &str) -> Result<(), String>
-crate::phone | pub fn PhoneLink:::hangup(&self) -> Result<(), String>
-crate::phone | pub fn PhoneLink:::messages(&self, max: usize) -> Result<Vec<Message>, String>
-crate::phone | pub fn PhoneLink:::messages_supported(&self) -> bool
-crate::phone | pub fn PhoneLink:::phones(&self) -> Vec<String>
-crate::phone | pub fn PhoneLink:::send_sms(&self, to: &str, text: &str) -> Result<(), String>
-crate::phone | pub fn normalize_number(raw: &str) -> Result<String, String>
-crate::phone | pub fn step_digest(steps: &str) -> String
-crate::phone | pub struct AllowedNumber
-crate::phone | pub struct Approval
-crate::phone | pub struct CallInfo
-crate::phone | pub struct FlowPhoneApproval
-crate::phone | pub struct GuardedPhone<L: PhoneLink>
-crate::phone | pub struct Message
-crate::phone | pub struct NoPhone
-crate::phone | pub struct PhoneContact
-crate::phone | pub struct PhoneStatus
-crate::phone | pub struct Plan
-crate::phone | pub trait AllowedStore: Send + Sync
-crate::phone | pub trait Phone: Send + Sync
-crate::phone | pub trait PhoneAudit: Send + Sync
-crate::phone | pub trait PhoneClock: Send + Sync
-crate::phone | pub trait PhoneLink: Send + Sync
-crate::uicore | pub fn Core:::phone(&self) -> &dyn crate::phone::Phone
-crate::files | [serde(default)] NetShareInfo.password: String
-crate::phone | pub fn AllowedStore:::load_checked(&self, user: &str) -> Result<Vec<AllowedNumber>, String>
-crate::phone | pub fn AllowedStore:::load_flows_checked(&self, user: &str) -> Result<Vec<FlowPhoneApproval>, String>
-crate::client | ClientMsg::FileGetFrom { id: u32, path: String, from: u64 }
-crate | pub mod objectdoor
-crate::files | pub fn Files:::object_store(&self, _user: &str, _app: &str, _req: &crate::objectdoor::ObjectReq) -> Result<crate::objectdoor::ObjectReply, String>
-crate::objectdoor | ObjectEntry.is_dir: bool
-crate::objectdoor | ObjectEntry.name: String
-crate::objectdoor | ObjectEntry.size: u64
-crate::objectdoor | ObjectReply::Bytes { bytes_b64: String }
-crate::objectdoor | ObjectReply::Done { words: String }
-crate::objectdoor | ObjectReply::Entries { bucket: String, entries: Vec<ObjectEntry>, truncated: bool }
-crate::objectdoor | ObjectReply::Flag { yes: bool }
-crate::objectdoor | ObjectReply::Places { labels: Vec<String> }
-crate::objectdoor | ObjectReply::Text { text: String }
-crate::objectdoor | ObjectReq::Delete { label: String, key: String }
-crate::objectdoor | ObjectReq::Exists { label: String, key: String }
-crate::objectdoor | ObjectReq::Forget { label: String }
-crate::objectdoor | ObjectReq::Get { label: String, key: String }
-crate::objectdoor | ObjectReq::Link { label: String, key: String, secs: u64 }
-crate::objectdoor | ObjectReq::List { label: String, prefix: String }
-crate::objectdoor | ObjectReq::Places
-crate::objectdoor | ObjectReq::Put { label: String, key: String, bytes_b64: String }
-crate::objectdoor | ObjectReq::Save { label: String, address: String, access_key: SecretText, secret_key: SecretText, region: String }
-crate::objectdoor | [serde(tag = "reply", rename_all = "snake_case")] pub enum ObjectReply
-crate::objectdoor | [serde(tag = "req", rename_all = "snake_case")] pub enum ObjectReq
-crate::objectdoor | [serde(transparent)] pub struct SecretText(pub String)
-crate::objectdoor | derive ObjectEntry: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::objectdoor | derive ObjectReply: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::objectdoor | derive ObjectReq: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::objectdoor | derive SecretText(pub: Clone, Deserialize, Eq, PartialEq, Serialize
-crate::objectdoor | impl std::fmt::Debug for SecretText
-crate::objectdoor | pub const GONE: &str = "That is not there."
-crate::objectdoor | pub const MAX_KEY: usize = 1024
-crate::objectdoor | pub const MAX_LABEL: usize = 40
-crate::objectdoor | pub const MAX_OBJECT_BYTES: usize = 8 <<20
-crate::objectdoor | pub const MAX_OBJECT_LINK_SECS: u64 = 7 * 24 * 3600
-crate::objectdoor | pub const MAX_OBJECT_LIST: usize = 1000
-crate::objectdoor | pub const NO_OBJECT_DOOR: &str = "this core has no object storage"
-crate::objectdoor | pub const OBJECT_FACET_VERSION: u32 = 1
-crate::objectdoor | pub const TAKEN: &str = "There is already a file with that name."
-crate::objectdoor | pub fn ObjectReq::label(&self) -> Option<&str>
-crate::objectdoor | pub fn check_object_req(req: &ObjectReq) -> Result<(), String>
-crate::objectdoor | pub fn plain_label(label: &str) -> bool
-crate::objectdoor | pub struct ObjectEntry
-crate::objectdoor | pub use crate::clouddrive::{b64_decode, b64_encode}
-crate::hostfacet | pub const NO_HOST_INTO: &str = "this core copies host files only into your Uploads folder"
-crate::hostfacet | pub fn HostFilesCore:::copy_start_into(&self, user: &str, paths: &[String], into: &str, on: HfOnExists, then_unlink: Option<String>) -> Result<(), String>
-crate::hostfacet | pub fn HostFilesCore:::plan_into(&self, user: &str, paths: &[String], into: &str) -> HfPlan
-crate | pub mod workspaces
-crate | pub use workspaces::{NoWorkspaces, WorkspaceInfo, WorkspaceState, Workspaces}
-crate::uicore | pub fn Core:::workspaces(&self) -> &dyn crate::workspaces::Workspaces
-crate::workspaces | WorkspaceInfo.changed_files: u32
-crate::workspaces | WorkspaceInfo.cost_cents: u64
-crate::workspaces | WorkspaceInfo.folder: String
-crate::workspaces | WorkspaceInfo.line: String
-crate::workspaces | WorkspaceInfo.name: String
-crate::workspaces | WorkspaceInfo.running_jobs: u32
-crate::workspaces | WorkspaceInfo.running_runs: u32
-crate::workspaces | WorkspaceInfo.state: WorkspaceState
-crate::workspaces | WorkspaceInfo.tokens: u64
-crate::workspaces | WorkspaceInfo.waiting_for: Option<String>
-crate::workspaces | WorkspaceState::Done
-crate::workspaces | WorkspaceState::Failed
-crate::workspaces | WorkspaceState::Paused
-crate::workspaces | WorkspaceState::Running
-crate::workspaces | WorkspaceState::Waiting
-crate::workspaces | [serde(rename_all = "snake_case")] pub enum WorkspaceState
-crate::workspaces | derive WorkspaceInfo: Clone, Debug, Deserialize, Eq, PartialEq, Serialize
-crate::workspaces | derive WorkspaceState: Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize
-crate::workspaces | impl Workspaces for NoWorkspaces
-crate::workspaces | pub const MAX_REF: usize = 512
-crate::workspaces | pub fn WorkspaceState::word(self) -> &'static str
-crate::workspaces | pub fn Workspaces:::list(&self, _user: &str) -> Vec<WorkspaceInfo>
-crate::workspaces | pub fn Workspaces:::pause(&self, _user: &str, _workspace: &str) -> Result<String, String>
-crate::workspaces | pub fn Workspaces:::stop(&self, _user: &str, _workspace: &str) -> Result<String, String>
-crate::workspaces | pub fn ambiguous(name: &str, folders: &[String]) -> String
-crate::workspaces | pub fn check_ref(w: &str) -> Result<(), String>
-crate::workspaces | pub struct NoWorkspaces
-crate::workspaces | pub struct WorkspaceInfo
-crate::workspaces | pub trait Workspaces: Send + Sync
-crate::workspaces | [serde(default)] WorkspaceInfo.blocked_reason: Option<String>
-crate::workspaces | [serde(default)] WorkspaceInfo.blocked_runs: u32
-crate::workspaces | [serde(default)] WorkspaceInfo.waiting_runs: u32
-crate::installer | pub use iyakki_usb::install::SourceSystem
-crate::cameras | GrantScope::Once
-crate::cameras | pub fn Cameras:::set_camera_grant(&self, _user: &str, _app: &str, _scope: GrantScope, _cameras: &[String]) -> Result<(), String>
-crate::devtrust | pub fn TrustedDevLookup:::note_secret_class(&self, computer: &str, card: &str, app: &str)
-crate::devtrust | pub fn TrustedDevLookup:::secret_class_open(&self) -> bool
-crate::devtrust | pub fn always_person(card: &str) -> bool
-crate::devtrust | pub fn secret_class(card: &str) -> bool
+removed	crate::assistant | pub const MAX_TOOLS: usize = 32	MAX_TOOLS raised from 32 to 40 for F-ASK-1 / F-ASSIST-54 (KI-25300): the Chat app's two question tools (chat_question, chat_question_answer) need room in one session; commit 106d2919d
+removed	crate::apptools | pub const MAX_TOOLS: usize = 150	KI-36802: the core takes 400 of the published tools, priority apps first (the limit was 150); Selection gains taken and dropped. The constant is still exported at the same path with a larger value
+removed	crate::sysinfo | pub use iyakki_sysinfo_model::{cpu_percent, human_bytes, human_duration, proc_cpu, protected, CpuTimes, DiskCounters, DiskUse, Memory, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC}	sysinfo re-export grew by io_rates, thread_rates, ThreadUse (idle-io lane); stereo gained pacing, clock and guided-status fields (stereo-auto/lag lanes); additions only, the old names are all still there

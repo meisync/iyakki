@@ -12,6 +12,8 @@
 
 pub mod clock;
 pub mod engine;
+pub mod pcm;
+pub mod pcm_selftest;
 pub mod resample;
 pub mod sink;
 pub mod sink_audioqueue;
@@ -129,6 +131,10 @@ pub struct Stats {
     pub starved: [u64; 5],
     /// Times the mixer thread came too late: the card had run out of mixed audio (a scheduling stall longer than the lead).
     pub sink_late: u64,
+    /// Times the mixer thread went round its loop (its wake-ups), and how many of its waits were pacing sleeps on its own clock model. With
+    /// the built-in player's device the loop goes round once per period and never sleeps to pace: the blocking write is its wait.
+    pub loops: u64,
+    pub pacing_sleeps: u64,
     /// The least queued time among the streams that are sounding, ms (how close the nearest underrun is).
     pub buffered_ms: u32,
     /// Mixed audio written ahead of the card, ms (by the mixer's clock).
@@ -488,6 +494,7 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
     let mut anchor = clock.now();
     let mut written = Duration::ZERO;
     let mut late = 0u64;
+    let (mut loops, mut pacing_sleeps) = (0u64, 0u64);
     let mut cpu_win = (Instant::now(), thread_cpu_ns());
     let mut thread_cpu = 0.0f32;
     let mut idle_ms = 0.0f32;
@@ -510,6 +517,7 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
     };
     while !inner.shutdown.load(Ordering::SeqCst) {
         let events_seen = clock.events();
+        loops += 1;
         for s in inner.pending.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
             engine.add(s);
         }
@@ -566,7 +574,7 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
                         anchor = clock.now();
                         written = Duration::ZERO;
                         lead = if sink.low_latency().is_some() { live_lead } else { normal_lead };
-                        if cfg.realtime {
+                        if cfg.realtime && !sink.paces() {
                             let zeros = vec![0i16; cfg.engine.period_frames * cfg.engine.channels];
                             for _ in 0..(lead.as_micros() / period.as_micros().max(1)) as u32 {
                                 if sink.write(&zeros).is_err() {
@@ -600,7 +608,12 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
         }
         // pace by what the card has in hand: stay `lead` ahead of it, no further (the sources are drained as late as possible,
         // so ducking and new sources are heard soon); a thread that was stalled mixes the periods it missed back to back
-        if cfg.realtime && sink.is_open() {
+        // a device that paces (the built-in player: the write blocks until the card has room) is its own clock: no model, no sleep here
+        let paced_by_device = sink.is_open() && sink.paces();
+        if paced_by_device {
+            late = sink.xruns();
+        }
+        if cfg.realtime && sink.is_open() && !paced_by_device {
             let elapsed = clock.now().saturating_sub(anchor);
             if written > Duration::ZERO && elapsed > written {
                 // the card ran out of mixed audio before this period was ready
@@ -610,6 +623,7 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
                 }
                 anchor = clock.now().checked_sub(written).unwrap_or_else(|| clock.now());
             } else if written > elapsed + lead {
+                pacing_sleeps += 1;
                 clock.sleep(written - elapsed - lead);
                 if inner.shutdown.load(Ordering::SeqCst) {
                     break;
@@ -620,7 +634,10 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
         // when the end of this period is heard: the mixer's own clock says `written + period` after the anchor, and the card starts only
         // once its buffer is full, so what it holds beyond the lead is a delay the clock does not know
         let card_extra_us = (sink.latency_ms() as u64 * 1000).saturating_sub(lead.as_micros() as u64);
-        let end = if sink.is_open() { clock.now_us() + (written + period).saturating_sub(clock.now().saturating_sub(anchor)).as_micros() as u64 + card_extra_us } else { 0 };
+        let end = if paced_by_device {
+            // the card holds at most its buffer: what is mixed now is heard that much later (less while the buffer is not full)
+            clock.now_us() + sink.latency_ms() as u64 * 1000
+        } else if sink.is_open() { clock.now_us() + (written + period).saturating_sub(clock.now().saturating_sub(anchor)).as_micros() as u64 + card_extra_us } else { 0 };
         inner.wake.end_us.store(end, Ordering::SeqCst);
         // what mixing cost is this thread's CPU time (a thread kept off the CPU by a busy machine is waiting, not mixing); where the system
         // has no per-thread CPU clock the wall time stands in
@@ -671,6 +688,8 @@ fn run(inner: Arc<Inner>, mut sink: Box<dyn Sink>) {
             st.underruns = engine.underruns;
             st.starved = engine.starved;
             st.sink_late = late;
+            st.loops = loops;
+            st.pacing_sleeps = pacing_sleeps;
             st.buffered_ms = engine.buffered_ms();
             st.ahead_ms = ahead;
             st.thread_cpu_percent = thread_cpu;
@@ -739,14 +758,17 @@ pub fn global() -> &'static Mixer {
         #[cfg(target_os = "macos")]
         let device: Box<dyn Sink> = Box::new(sink_audioqueue::AudioQueueSink::new());
         #[cfg(not(target_os = "macos"))]
-        let device: Box<dyn Sink> = Box::new(AplaySink::system());
+        // the permanent player: the kernel device with blocking writes when Settings -> Sound says built-in, else (and when the device cannot be
+        // opened) the one `aplay` as before
+        let device: Box<dyn Sink> = Box::new(pcm::DeviceSink::system(Box::new(AplaySink::system())));
         let m = Mixer::start(MixerCfg::from_env(), Box::new(tee::TeeSink::browser(device)));
         // a client that hears only its own person's sound (Settings, chat tool `client_sound_mode`): the per-person buses go to its route
         let (w, p) = (crate::clientmedia::audio_routes(), crate::clientmedia::audio_routes());
         m.set_bus_tap(BusTap { wanted: Box::new(move || w.per_person()), put: Box::new(move |o, r, c, pcm| { p.tap_bus(o, r, c, pcm); }) });
         // the software volume lives in the `iyakki` PCM the mixer plays into; where players must scale themselves
         // (no softvol), the factor is applied here
-        m.set_master_fn(|| crate::audioout::output_state().gain() as f32 / 100.0);
+        // (the built-in player writes to the kernel device itself, past the software volume: the volume and mute of Settings -> Sound are applied here)
+        m.set_master_fn(|| if pcm::direct() { crate::audioout::global().prefs_gain() as f32 / 100.0 } else { crate::audioout::output_state().gain() as f32 / 100.0 });
         m
     })
 }
@@ -766,7 +788,7 @@ pub fn set_enabled(on: bool) {
 pub fn enabled() -> bool {
     // a page that listens to the session needs the mixer, whatever Settings -> Sound says: it is where the browser gets its sound
     // on a Mac the mixer is the only way to the speakers (there is no aplay): it is always on
-    PINNED_OFF.load(Ordering::SeqCst) == 0 && (cfg!(target_os = "macos") || ENABLED.load(Ordering::SeqCst) || crate::browsermedia::audio_listeners())
+    PINNED_OFF.load(Ordering::SeqCst) == 0 && (cfg!(target_os = "macos") || ENABLED.load(Ordering::SeqCst) || pcm::built_in() || crate::browsermedia::audio_listeners())
 }
 
 // Test isolation. The switch is process-wide and any test that changes sound settings flips it, so tests that need a known

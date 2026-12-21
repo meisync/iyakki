@@ -265,7 +265,7 @@ impl SettingsApp {
             self.ok(if was { "The media server is off. Players can no longer see or play your files." } else { "The media server was already off." });
             return;
         }
-        let n = p.agent().upnp_serve_share_folders(p.data_root(), p.acting_user()).len();
+        let n = p.agent().helpers_b4().upnp_serve_share_folders(p.data_root(), p.acting_user()).len();
         if n == 0 {
             self.fail("There is no folder shared as Files to offer: make a share first (n). Websites and package drops are not offered.");
             return;

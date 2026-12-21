@@ -331,6 +331,25 @@ fn the_sensitivity_and_the_other_choices_each_say_what_they_do_and_are_audited()
 }
 
 #[test]
+fn confirm_by_voice_goes_low_risk_default_to_all_ordinary_to_off_says_its_limits_and_is_audited() {
+    let (m, mut h) = wake(true);
+    assert_eq!(m.now().confirm_voice, 1, "the default is low-risk actions only");
+    assert!(has_text(&h.record(), "Confirm by voice"));
+    key(&mut h, 'V');
+    let said = h.app.p.status().unwrap().1;
+    assert!(said.contains("All ordinary actions") && said.contains("always need a tap"), "{said}");
+    assert_eq!(m.now().confirm_voice, 2);
+    key(&mut h, 'V');
+    assert!(h.app.p.status().unwrap().1.contains("Off"));
+    key(&mut h, 'V');
+    assert!(h.app.p.status().unwrap().1.contains("Low-risk actions only"));
+    assert!(m.audited().contains(&("voice.assistant".to_string(), "confirm-by-voice".to_string())));
+    let (m, mut h) = wake(false);
+    key(&mut h, 'V');
+    assert_eq!(m.now().confirm_voice, 1, "only an administrator changes it");
+}
+
+#[test]
 fn a_person_who_is_not_an_administrator_reads_the_wake_page_and_changes_nothing() {
     let (m, mut h) = wake(false);
     assert!(has_text(&h.record(), "An administrator changes these"));
@@ -566,4 +585,161 @@ fn the_assistant_pages_do_not_overlap_or_leave_the_screen_at_three_sizes_and_tex
     laid(&|| crate::voicewake::panel(Box::new(MemWake::new(true))), "wake");
     laid(&|| crate::geminivoice::panel(Box::new(MemGeminiVoice::new(true))), "geminivoice");
     laid(&|| crate::alexa::panel(Box::new(MemAlexa::new(true))), "alexa");
+}
+
+// KI-32200 (F-GEMVOICE-9990): the Start key row names the key in force and, on a Mac keyboard, why it is not Super+V.
+#[test]
+fn the_start_key_row_on_a_mac_keyboard_names_ctrl_alt_v_and_says_why_and_a_pc_keeps_super_v() {
+    let (m, h) = gv(true);
+    let mut h = h;
+    assert!(has_text(&h.record(), "Super+V starts a session") && !has_text(&h.record(), "Command is Super"), "{:?}", h.record().texts());
+    m.set_mac_keyboard(true);
+    let l = h.record();
+    assert!(has_text(&l, "Ctrl+Alt+V starts a session") && has_text(&l, "Command is Super") && has_text(&l, "paste"), "{:?}", l.texts());
+    // a person who is not an administrator reads the same row
+    let (m2, mut h2) = gv(false);
+    m2.set_mac_keyboard(true);
+    let l2 = h2.record();
+    assert!(has_text(&l2, "Ctrl+Alt+V starts a session") && has_text(&l2, "Command is Super"), "{:?}", l2.texts());
+}
+
+#[test]
+fn the_voice_settings_say_which_agent_the_microphone_uses_and_the_idle_timeout_cycles_with_one_confirmation_for_never() {
+    let (m, mut h) = wake(true);
+    let l = h.record();
+    assert!(has_text(&l, "The microphone uses My IYAKKI (default) unless Gemini live voice is turned on in Settings -> Gemini voice and served"), "which agent");
+    assert!(has_text(&l, "Stop listening after being idle for") && has_text(&l, "1 minute"), "the default is shown");
+    assert_eq!(m.now().idle_s, 60);
+    key(&mut h, 'I');
+    assert_eq!(m.now().idle_s, 300, "1 minute -> 5 minutes");
+    key(&mut h, 'I');
+    assert_eq!(m.now().idle_s, 300, "never is not set before the confirmation");
+    assert!(h.app.p.status().unwrap().1.contains("keeps the microphone open until you stop it"));
+    key(&mut h, 'I');
+    assert_eq!(m.now().idle_s, 0, "the second press confirms");
+    assert!(m.audited().contains(&("voice.assistant".to_string(), "idle-timeout 0 s".to_string())));
+    key(&mut h, 'I');
+    assert_eq!(m.now().idle_s, 30, "then round to 30 seconds");
+    key(&mut h, 'I');
+    key(&mut h, 'I');
+    key(&mut h, 'I');
+    assert_eq!(m.now().idle_s, 0, "confirmed once: never is reached again without asking");
+}
+
+#[test]
+fn a_person_who_is_not_an_administrator_cannot_change_the_idle_timeout() {
+    let (m, mut h) = wake(false);
+    key(&mut h, 'I');
+    assert_eq!(m.now().idle_s, 60);
+}
+
+// ---- speech-to-text: detect a local server, pick a transcription model with the SDK model picker (lane sttpick, owner request 2026-12-17) ----
+
+fn lemonade_found() -> SttFound {
+    SttFound { name: "Lemonade".into(), base: "http://127.0.0.1:13305/api/v1".into(), models: vec!["Whisper-Tiny".into(), "Whisper-Base".into()] }
+}
+
+fn typed(h: &mut H<VoicePanel>, t: &str) {
+    h.record();
+    h.event(&iyakki_ui_sdk::event::UiEvent::Text(t.to_string()));
+}
+
+#[test]
+fn a_detected_local_server_lists_its_transcription_models_in_the_sdk_model_picker_and_a_pick_fills_url_and_model() {
+    let (m, mut h) = voice(true);
+    m.set_detected(vec![lemonade_found()]);
+    key(&mut h, 's');
+    assert!(h.app.p.modals().is_model_pick(), "the picker of the SDK opens first");
+    assert!(has_text(&h.record(), "Whisper-Tiny") && has_text(&h.record(), "Whisper-Base"), "{:?}", h.record().texts());
+    typed(&mut h, "tiny");
+    press(&mut h, UiKey::Enter);
+    assert!(h.app.p.modal_open() && !h.app.p.modals().is_model_pick(), "the form opens with the pick in it");
+    let l = h.record();
+    assert!(has_text(&l, "http://127.0.0.1:13305/api/v1/audio/transcriptions") && has_text(&l, "Whisper-Tiny"), "{:?}", l.texts());
+    fill(&mut h, &[None, None, None, None, None]);
+    assert!(!h.app.p.modal_open());
+    assert_eq!(m.drafts(), vec![(true, 0, "http://127.0.0.1:13305/api/v1/audio/transcriptions".to_string(), "Whisper-Tiny".to_string())]);
+    assert!(m.keys().is_empty(), "a local server needs no key and none was stored");
+}
+
+#[test]
+fn other_in_the_picker_opens_the_free_text_form_with_nothing_prefilled() {
+    let (m, mut h) = voice(true);
+    m.set_detected(vec![lemonade_found()]);
+    key(&mut h, 's');
+    typed(&mut h, "other");
+    press(&mut h, UiKey::Enter);
+    assert!(h.app.p.modal_open() && !h.app.p.modals().is_model_pick());
+    fill(&mut h, &[None, None, None, None, None]);
+    assert!(h.app.p.modal_open() && has_text(&h.record(), "Type the engine's address"), "an empty address is refused, not defaulted");
+    assert!(m.drafts().is_empty());
+}
+
+#[test]
+fn nothing_detected_says_so_honestly_and_prefills_no_address() {
+    let (m, mut h) = voice(true);
+    key(&mut h, 's');
+    assert!(h.app.p.modal_open() && !h.app.p.modals().is_model_pick(), "no picker with nothing to pick");
+    let said = h.app.p.status().unwrap();
+    assert!(!said.0 && said.1.contains("No speech-to-text server answered on this computer") && said.1.contains("13305"), "{said:?}");
+    assert!(!everything(&h.record()).contains("8080/v1/audio/transcriptions"), "no guessed address");
+    fill(&mut h, &[None, None, None, None, None]);
+    assert!(m.drafts().is_empty() && has_text(&h.record(), "Type the engine's address"));
+}
+
+#[test]
+fn a_server_with_no_speech_model_is_named_and_the_look_never_blocks_the_page() {
+    let (m, mut h) = voice(true);
+    m.set_detected(vec![SttFound { name: "Ollama".into(), base: "http://127.0.0.1:11434/v1".into(), models: vec![] }]);
+    m.hold_detect();
+    key(&mut h, 's');
+    assert!(!h.app.p.modal_open(), "still looking: no dialog yet and the page answers");
+    assert!(has_text(&h.record(), "Looking for a speech-to-text server"), "{:?}", h.record().texts());
+    beat(&mut h);
+    assert!(!h.app.p.modal_open());
+    m.release_detect();
+    beat(&mut h);
+    assert!(h.app.p.modal_open() && !h.app.p.modals().is_model_pick(), "a server without a speech model gives the form");
+    assert!(h.app.p.status().unwrap().1.contains("Ollama") && h.app.p.status().unwrap().1.contains("no speech-to-text model"), "{:?}", h.app.p.status());
+}
+
+#[test]
+fn the_local_command_type_still_works_without_any_detection_result_and_cancel_leaves_nothing() {
+    let (m, mut h) = voice(true);
+    m.set_detected(vec![lemonade_found()]);
+    key(&mut h, 's');
+    press(&mut h, UiKey::Esc);
+    assert!(!h.app.p.modal_open() && m.drafts().is_empty(), "closing the picker changes nothing");
+    tap(&mut h, "Pick a local speech model");
+    assert!(h.app.p.modals().is_model_pick());
+    press(&mut h, UiKey::Esc);
+    let (m2, mut h2) = voice(true);
+    key(&mut h2, 's');
+    press(&mut h2, UiKey::Right);
+    fill(&mut h2, &[None, Some("whisper-cli -m model.bin -f {wav}"), None, Some(""), Some("")]);
+    assert_eq!(m2.now().stt, "local command");
+    assert_eq!(m2.drafts()[0].1, 1);
+}
+
+#[test]
+fn a_person_who_is_not_an_administrator_does_not_start_a_look() {
+    let (m, mut h) = voice(false);
+    assert!(action_of(&h.record(), "Pick a local speech model").is_none());
+    key(&mut h, 's');
+    assert!(m.detects() == 0 && !h.app.p.modal_open());
+}
+
+#[test]
+fn the_chat_tool_reports_what_is_found_asks_nothing_and_changes_nothing() {
+    use iyakki_settings_panel::SettingsPanel;
+    let m = MemVoice::new(true);
+    m.set_detected(vec![lemonade_found()]);
+    let mut v = crate::voice::panel(Box::new(m.clone()));
+    assert!(v.tool_specs().iter().any(|t| t.name == "voice_stt_detect" && !t.ask));
+    let said = v.run_tool("voice_stt_detect", "{}").unwrap();
+    assert!(said.contains("Lemonade") && said.contains("Whisper-Tiny") && said.contains("http://127.0.0.1:13305/api/v1/audio/transcriptions"), "{said}");
+    let m2 = MemVoice::new(true);
+    let mut v2 = crate::voice::panel(Box::new(m2.clone()));
+    assert!(v2.run_tool("voice_stt_detect", "{}").unwrap().contains("No speech-to-text server answered"));
+    assert!(m.audited().is_empty() && m.drafts().is_empty());
 }

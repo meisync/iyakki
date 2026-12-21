@@ -46,13 +46,15 @@ const TEST_MS: u64 = 2000;
 pub(crate) struct RealVoice {
     env: Env,
     job: Worker<Result<String, String>>,
+    /// The look for speech-to-text servers on this computer: one short-timeout loopback call per fixed port, on a thread of its own.
+    detect: Worker<Vec<p::SttFound>>,
 }
 
 area_port!(RealVoice);
 
 impl RealVoice {
     pub(crate) fn new(env: &Env) -> RealVoice {
-        RealVoice { env: env.clone(), job: Worker::default() }
+        RealVoice { env: env.clone(), job: Worker::default(), detect: Worker::default() }
     }
 }
 
@@ -185,13 +187,26 @@ impl p::VoicePort for RealVoice {
     fn engine_form(&self, stt: bool) -> p::EngineForm {
         let st = self.env.settings_get();
         let cur = if stt { st.voice.stt.clone() } else { st.voice.tts.clone() };
-        let default_url = if stt { "http://127.0.0.1:8080/v1/audio/transcriptions" } else { "http://127.0.0.1:8000/v1/audio/speech" };
+        // speech to text has no guessed address (the look at this computer fills it); reading aloud keeps its usual one
+        let default_url = if stt { "" } else { "http://127.0.0.1:8000/v1/audio/speech" };
         match cur {
             Some(SpeechEngine::Http { url, model, voice, language, key_ref }) => p::EngineForm { kind: 0, target: url, model, extra: if stt { language.unwrap_or_default() } else { voice.unwrap_or_default() }, has_key: key_ref.is_some() },
             Some(SpeechEngine::Command { command }) => p::EngineForm { kind: 1, target: command, model: String::new(), extra: String::new(), has_key: false },
             Some(SpeechEngine::Browser) => p::EngineForm { kind: 2, target: String::new(), model: String::new(), extra: String::new(), has_key: false },
             _ => p::EngineForm { kind: 0, target: default_url.into(), model: String::new(), extra: String::new(), has_key: false },
         }
+    }
+
+    fn start_detect_stt(&self) -> Result<(), String> {
+        self.env.need_admin()?;
+        self.detect.start("looking for speech-to-text servers", || {
+            iyakki_shared::sttdetect::detect(&iyakki_shared::sttdetect::Loopback).into_iter().map(|s| p::SttFound { name: s.name, base: s.base, models: s.models }).collect()
+        })
+    }
+
+    fn take_detected_stt(&self) -> Option<Vec<p::SttFound>> {
+        // a look that failed to run is "found nothing": the page then says so and offers the free-text form
+        self.detect.take().map(|r| r.unwrap_or_default())
     }
 
     fn save_engine(&self, d: &p::EngineDraft) -> Result<String, String> {
@@ -484,7 +499,14 @@ impl p::WakePort for RealWake {
             counts: svc.wake_stats_line(),
             cloud_stream: v.my_cloud_stream,
             spoken_approvals: v.spoken_approvals,
+            confirm_voice: match v.confirm_voice {
+                iyakki_shared::voice::ConfirmVoice::Off => 0,
+                iyakki_shared::voice::ConfirmVoice::Low => 1,
+                iyakki_shared::voice::ConfirmVoice::All => 2,
+            },
             echo_cancel: v.echo_cancel,
+            idle_s: v.my_idle_s,
+            idle_never_ok: v.my_idle_never_ok,
         }
     }
 
@@ -497,6 +519,42 @@ impl p::WakePort for RealWake {
             p::WakeSwitch::SpokenApprovals => self.env.settings_update(&mut |s| s.voice.spoken_approvals = on),
             p::WakeSwitch::EchoCancel => self.env.settings_update(&mut |s| s.voice.echo_cancel = on),
         }
+    }
+
+    fn next_idle(&self, confirmed: bool) -> Result<u32, String> {
+        self.env.need_admin()?;
+        let v = self.env.voice.voice_ops().voice_settings();
+        let next = p::idle_after(v.my_idle_s);
+        if next == 0 && !v.my_idle_never_ok && !confirmed {
+            return Err(p::NEEDS_CONFIRM.into());
+        }
+        self.env.settings_update(&mut |s| {
+            s.voice.my_idle_s = next;
+            if next == 0 {
+                s.voice.my_idle_never_ok = true;
+            }
+        })?;
+        Ok(next)
+    }
+
+    fn next_confirm_voice(&self) -> Result<u8, String> {
+        self.env.need_admin()?;
+        use iyakki_shared::voice::ConfirmVoice as C;
+        let next = match self.env.voice.voice_ops().voice_settings().confirm_voice {
+            C::Low => C::All,
+            C::All => C::Off,
+            C::Off => C::Low,
+        };
+        // the older switch would keep forcing "all ordinary": the new choice replaces it
+        self.env.settings_update(&mut |s| {
+            s.voice.confirm_voice = next;
+            s.voice.spoken_approvals = false;
+        })?;
+        Ok(match next {
+            C::Off => 0,
+            C::Low => 1,
+            C::All => 2,
+        })
     }
 
     fn next_sensitivity(&self) -> Result<u8, String> {
@@ -554,8 +612,17 @@ impl p::GeminiVoicePort for RealGeminiVoice {
         iyakki_shared::geminilive::LANGUAGES.iter().map(|(c, n)| (c.to_string(), n.to_string())).collect()
     }
 
+    fn key_in_force(&self) -> String {
+        iyakki_shared::geminilive::effective_key(&iyakki_shared::gemini::load(&self.env.dir).voice.key, crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac)
+    }
+
+    /// The same words the old page's row carried (`settings_geminivoice::key_row_text`): the key in force and, on an Apple keyboard, why.
+    fn key_help(&self) -> String {
+        crate::apps::settings::geminivoice_page::key_row_text(&iyakki_shared::gemini::load(&self.env.dir).voice.key, crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac)
+    }
+
     fn shortcuts(&self) -> Vec<String> {
-        ["Super+V", "Super+G", "Ctrl+Alt+V", "Ctrl+Alt+G", "Super+Shift+V"].iter().map(|s| s.to_string()).collect()
+        ["Super+V", "Super+G", "Ctrl+Alt+V", "Ctrl+Alt+G", "Super+Shift+V", "Ctrl+Shift+Space"].iter().map(|s| s.to_string()).collect()
     }
 
     fn apply(&self, c: &p::GvChange) -> Result<(), String> {

@@ -108,6 +108,10 @@ pub struct SoundSettings {
     /// dropdown; it multiplies the master volume. Absent is 100.
     #[serde(default)]
     pub source_levels: std::collections::BTreeMap<String, u32>,
+    /// Player: built-in (new) / aplay (old) (`sound_player_engine`, `docs/development/AUDIO-PLAYER-DESIGN.md`): the mixer writes to the kernel's
+    /// playback device itself with blocking writes. Off until a real card has played through it; `aplay` stays the fallback.
+    #[serde(default)]
+    pub player_builtin: bool,
 }
 
 /// At most this many outputs keep their own volume.
@@ -115,7 +119,7 @@ pub const MAX_LEVELS: usize = 32;
 
 impl Default for SoundSettings {
     fn default() -> Self {
-        SoundSettings { output: String::new(), volume_pct: DEFAULT_VOLUME_PCT, muted: false, levels: Default::default(), boosts: Default::default(), volume_modes: Default::default(), mixer: true, web_mix: false, highlight_offset_ms: 0, source_levels: Default::default() }
+        SoundSettings { output: String::new(), volume_pct: DEFAULT_VOLUME_PCT, muted: false, levels: Default::default(), boosts: Default::default(), volume_modes: Default::default(), mixer: true, web_mix: false, highlight_offset_ms: 0, source_levels: Default::default(), player_builtin: false }
     }
 }
 

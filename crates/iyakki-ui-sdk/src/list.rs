@@ -65,7 +65,7 @@ pub struct A11yNode {
 }
 
 impl DisplayList {
-    /// The topmost clickable region at a point (the last one drawn wins).
+    /// The topmost clickable region at a point (the last one drawn wins; a passive region, KI-31100, takes no press and is looked past).
     pub fn hit_test(&self, x: f32, y: f32) -> Option<&Hit> {
         let mut clips: Vec<Rect> = Vec::new();
         let mut found = None;
@@ -75,7 +75,7 @@ impl DisplayList {
                 Op::PopClip => {
                     clips.pop();
                 }
-                Op::Hit(r, h) if r.contains(x, y) && clips.iter().all(|c| c.contains(x, y)) => found = Some(h),
+                Op::Hit(r, h) if h.state & Hit::PASSIVE == 0 && r.contains(x, y) && clips.iter().all(|c| c.contains(x, y)) => found = Some(h),
                 _ => {}
             }
         }

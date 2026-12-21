@@ -1,0 +1,86 @@
+{
+ "name": "h19: MacBook Pro 14,1: Settings, Appearance, New screens: the master row is off and each app row shows the default of the list (the apps with an SDK version on, the seven that wait for the person off, the Widget test bench off); no switch is pressed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Appearance"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "scroll": "down 40 at 1400,800"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-switch": "Use the new screens everywhere (experimental)=off"
+  },
+  {
+   "expect-switch": "Calendar (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Chat (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Cameras (new screens, experimental)=off"
+  },
+  {
+   "scroll": "down 40 at 1400,800"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-switch": "Settings (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Store (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "System (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Runs (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Linux window (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Model lab (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Tales (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Terminal (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Widget test bench (new screens, experimental)=off"
+  },
+  {
+   "scroll": "up 50 at 1400,800"
+  },
+  {
+   "scroll": "up 50 at 1400,800"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "Back"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

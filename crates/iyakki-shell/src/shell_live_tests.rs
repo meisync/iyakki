@@ -97,6 +97,8 @@ fn only_a_front_end_that_paints_live_pictures_gets_them_without_a_whole_redraw()
         sh.set_live_paint(paint);
         sh.mouse = (600, 400);
         sh.render(&mut g);
+        // the first heartbeat after sign-in reads the voice settings once (the My IYAKKI sign may appear: one redraw); the idle one after it asks for nothing
+        sh.handle(&Event::Tick);
         sh.take_stale();
         sh.handle(&Event::Tick);
         assert!(!sh.take_stale() && !sh.live_pending(), "an idle heartbeat asks for nothing");
@@ -233,15 +235,34 @@ fn a_change_between_heartbeats_asks_for_a_tile_frame_at_once_and_an_idle_app_slo
     assert!(!sh.poll_live(), "a tile-only frame, not a whole one");
     assert!(sh.live_pending(), "the change is painted at once, without waiting for the 33 ms heartbeat");
     assert_eq!(sh.live_update(&mut g), Some((10, 200, 50, 20)));
-    // at rest: the app's own interval; with the pointer in the header or an overlay open the usual 100 ms
+    // at rest: the app's own interval; with an overlay open the usual 100 ms
     sh.tick += 40;
     assert_eq!(sh.redraw_interval_ms(), 250);
     sh.mouse = (600, 5);
-    assert_eq!(sh.redraw_interval_ms(), 100, "the pointer is under the header: its tooltip may need the usual redraw");
+    assert_eq!(sh.redraw_interval_ms(), 250, "the pointer under the header: its move asks for its own frame, the slow net holds (KI-34800)");
     sh.mouse = (600, 400);
     sh.devpop.open = true;
     assert_eq!(sh.redraw_interval_ms(), 100, "an overlay is open");
     let mut sh2 = signed("live-nopoll");
     sh2.screen = Screen::Launcher;
     assert!(!sh2.fast_poll());
+}
+
+/// KI-34800: measured on the Mac mini 2018 (4K, Doctor settled): with the pointer in the header (or never moved: it starts at 0,0) the slow
+/// net of the open app was ignored, the desktop was drawn every 100 ms (~5 frames a second, ~35 % of a core); one pointer move into the page
+/// dropped it to ~3 %. A pointer in the header needs no fast net: its move asks for its own frame and the clock's tip is drawn from the hover.
+#[test]
+fn the_slow_net_of_an_idle_app_holds_while_the_pointer_rests_in_the_header() {
+    let mut g = Gfx::new(1280, 720);
+    let mut sh = signed("live-net-header");
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    sh.screen = Screen::App(Box::new(Pollable { changed: flag }), PApp::Chat);
+    sh.mouse = (600, 10);
+    sh.render(&mut g);
+    assert!(!sh.live_clear(), "the tile-only paint still keeps off the header");
+    assert_eq!(sh.redraw_interval_ms(), 250, "an idle app's own net, the pointer in the header or not");
+    sh.mouse = (0, 0);
+    assert_eq!(sh.redraw_interval_ms(), 250, "a pointer that never moved");
+    sh.toast = Some(("saved".into(), 0, true));
+    assert_eq!(sh.redraw_interval_ms(), 100, "a toast moves: the fast net");
 }

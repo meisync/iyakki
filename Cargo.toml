@@ -16,6 +16,7 @@ members = [
     "crates/iyakki-vt",
     "crates/iyakki-camdetect",
     "crates/iyakki-camio",
+    "crates/iyakki-depth",
     "crates/iyakki-diskcrypt",
     "crates/iyakki-disks-model",
     "crates/iyakki-battery",
@@ -28,6 +29,8 @@ members = [
     "crates/iyakki-usbwrite",
     "crates/iyakki-archive",
     "crates/iyakki-qr",
+    "crates/iyakki-stereo",
+    "crates/iyakki-stereo-calib",
     "crates/iyakki-webcrypto",
     "crates/iyakki-audiodec",
     "crates/iyakki-wordtime",
@@ -115,6 +118,7 @@ members = [
     "crates/iyakki-app-pdf",
     "crates/iyakki-app-radio",
     "crates/iyakki-app-cameras",
+    "crates/iyakki-app-stereo",
     "crates/iyakki-app-linuxwin",
     "crates/iyakki-app-runs",
     "crates/iyakki-app-flows",
@@ -214,6 +218,7 @@ members = [
     "crates/iyakki-stage1",
     "crates/iyakki-rfb",
     "crates/iyakki-schema",
+    "crates/iyakki-toolreg",
     "crates/iyakki-link",
     "crates/iyakki-audiolink",
     "crates/iyakki-tile-abi",
@@ -235,7 +240,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -244,6 +249,7 @@ iyakki-sshfs = { path = "crates/iyakki-sshfs" }
 iyakki-vt = { path = "crates/iyakki-vt" }
 iyakki-camdetect = { path = "crates/iyakki-camdetect" }
 iyakki-camio = { path = "crates/iyakki-camio" }
+iyakki-depth = { path = "crates/iyakki-depth" }
 iyakki-diskcrypt = { path = "crates/iyakki-diskcrypt" }
 iyakki-disks-model = { path = "crates/iyakki-disks-model" }
 iyakki-battery = { path = "crates/iyakki-battery" }
@@ -256,6 +262,7 @@ iyakki-lint = { path = "crates/iyakki-lint" }
 iyakki-bindelta = { path = "crates/iyakki-bindelta" }
 iyakki-archive = { path = "crates/iyakki-archive" }
 iyakki-qr = { path = "crates/iyakki-qr" }
+iyakki-stereo = { path = "crates/iyakki-stereo" }
 iyakki-webcrypto = { path = "crates/iyakki-webcrypto" }
 iyakki-audiodec = { path = "crates/iyakki-audiodec" }
 iyakki-wordtime = { path = "crates/iyakki-wordtime" }
@@ -329,6 +336,7 @@ iyakki-fw = { path = "crates/iyakki-fw" }
 iyakki-linuxinit = { path = "crates/iyakki-linuxinit" }
 iyakki-hostfiles = { path = "crates/iyakki-hostfiles" }
 iyakki-schema = { path = "crates/iyakki-schema" }
+iyakki-toolreg = { path = "crates/iyakki-toolreg" }
 iyakki-chatrun = { path = "crates/iyakki-chatrun" }
 iyakki-link = { path = "crates/iyakki-link" }
 iyakki-audiolink = { path = "crates/iyakki-audiolink" }
@@ -346,6 +354,10 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# pixel loops: the stereo tests render and match whole pictures, which an unoptimised build makes minutes long
+[profile.dev.package.iyakki-stereo]
+opt-level = 3
 
 [profile.test]
 debug = "line-tables-only"

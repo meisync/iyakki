@@ -42,6 +42,9 @@ hit 625.1 40 72.5 24 407 button Tests
 rrect 20 68 89.899994 24 8 1c1f28ff
 text 34.5 72.5 15 eaedf4ff bold Add%20row
 hit 20 68 89.899994 24 610 button Add%20row
+rrect 113.899994 68 150.79999 24 8 1c1f28ff
+text 128.4 72.5 15 eaedf4ff bold Opens%20on%3A%20List
+hit 113.899994 68 150.79999 24 614 button Opens%20on%3A%20List
 text 20 100 12 acb2c2ff regular Fleet%3A%20studio%20%28up%29%20%C2%B7%20laptop%20%28down%29
 clip 20 120.8 760 339.2
 text 20 120.8 14 7ca4f6ff bold planned%203

@@ -1,0 +1,104 @@
+{
+ "name": "m: Widgets bench (SAMPLE with the bench on), Dialogs: a confirm is modal (a tap behind it does not answer), Esc turns it down, a button answers once; the three-region dialog page lists Destructive confirm and Form dialog; the destructive confirm is only opened, never answered",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Dialogs"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "Dialog (notice, confirm, danger)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Nothing opened yet"
+  },
+  {
+   "tap": "Open danger confirm"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-text": "Delete"
+  },
+  {
+   "expect-text": "Cancel"
+  },
+  {
+   "tap": "Behind the dialog"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "Cancel"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Esc turned it down"
+  },
+  {
+   "tap": "Open confirm"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-text": "Send"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "the button \"Cancel\" was pressed"
+  },
+  {
+   "tap": "Dialogs of three regions (footers, sizes, skins)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Strict"
+  },
+  {
+   "expect-text": "Destructive confirm"
+  },
+  {
+   "expect-text": "Form dialog"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

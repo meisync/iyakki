@@ -14,6 +14,7 @@ The builds come from $IYAKKI_LIVE_BUILDS: stock-core and stock-ui (what the imag
 import os, re, time, hashlib
 
 import devui
+import live_checks_pure as LP
 import session_ui as U
 from session_ui import need, state
 
@@ -35,20 +36,10 @@ def _sha(path):
 
 def _dev(s, *args, timeout=900):
     """`iyakki dev ...` that answers the approval card on the guest's own screen (the person at the device), the way session_lib.approve_shell does:
-    Settings, Developer mode, then the 8 hour key until the command ends."""
+    a mouse click on the card's "Approve" button until the command ends."""
     import subprocess
-    g = s.guest
     p = subprocess.Popen([s.client, "dev"] + list(args) + ["--home", s.home], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    g._cmd("sendkey n", 0.6)
-    g._cmd("sendkey s", 2.0)
-    g._cmd("sendkey slash", 0.5); g._cmd("sendkey ctrl-a", 0.2); g.vm.typ("developer mode"); g._cmd("sendkey down", 0.4); g._cmd("sendkey ret", 1.8)
-    end = time.time() + timeout
-    while p.poll() is None and time.time() < end:
-        g._cmd("sendkey 8", 1.0)
-        time.sleep(3)
-    g._cmd("sendkey n", 1.0); g._cmd("sendkey slash", 1.0); g._cmd("sendkey ctrl-a", 0.5); g._cmd("sendkey delete", 1.0); g._cmd("sendkey esc", 0.5)
-    for _ in range(3):
-        g._cmd("sendkey f11", 1.0)
+    s.answer_card(p, "Approve", timeout)
     if p.poll() is None:
         p.kill()
         return 124, "timed out"
@@ -261,29 +252,53 @@ def check_live_core_keeps_ui_program(s):
     return "\n".join(ev)
 
 
+def _running_build(b, cur):
+    """The build file whose bytes are the running core program (the checks before this one pushed several; which one runs depends on the order)."""
+    shas = {n: _sha(os.path.join(b, n))[:12] for n in ("stock-core", "core-A", "core-B", "core-C", "core-D") if os.path.exists(os.path.join(b, n))}
+    name = LP.running_build(shas, cur["core"])
+    need(name, "the running core %s is none of the check builds %s: a delta against it cannot be made" % (cur["core"], shas))
+    return os.path.join(b, name), name
+
+
+def _variant(src, note, tag):
+    """A program that was never pushed or run: `src` with another build note, written to the test's temp folder."""
+    out = os.path.join(os.environ.get("TMPDIR", "/tmp"), "live-hot-" + tag)
+    with open(src, "rb") as f:
+        data = f.read()
+    with open(out, "wb") as f:
+        f.write(LP.with_note(data, note))
+    os.chmod(out, 0o755)
+    return out
+
+
 def check_live_hot_refusals(s):
     b = _builds()
     ev = []
     cur, _ = _status(s)
+    run_path, run_name = _running_build(b, cur)
     # a file that is not a program: the pack is fine, the exec cannot happen, the old program keeps running
     bad = os.path.join(os.environ.get("TMPDIR", "/tmp"), "live-hot-notelf")
-    with open(os.path.join(b, "core-D"), "rb") as f:
+    with open(run_path, "rb") as f:
         data = bytearray(f.read(4096))
     data[0:4] = b"\x7fELF"
     data[18:20] = b"\x00\x00"          # the wrong machine: the kernel refuses it before it replaces anything
     with open(bad, "wb") as f:
         f.write(bytes(data) + b"\0" * 8192)
-    rc, out = _dev(s, "push-apps", "--shell", "--bin", bad, "--against", os.path.join(b, "core-D"), timeout=300)
+    rc, out = _dev(s, "push-apps", "--shell", "--bin", bad, "--against", run_path, timeout=300)
     after, _ = _status(s)
-    ev.append("a broken program: exit %s: %s" % (rc, out.strip().splitlines()[-1][:200] if out.strip() else ""))
+    ev.append("a broken program (delta against the running %s): exit %s: %s" % (run_name, rc, out.strip().splitlines()[-1][:200] if out.strip() else ""))
     need(after is not None and after["core"] == cur["core"] and after["pid"] == cur["pid"] and after["blocked"] in ("no", "None"), "the old program is not running after a refused push: %s" % after)
     need(rc != 0 or "answers with the new program" not in out, "the broken program was reported as running")
-    # a delta against a program that neither the system nor the core holds is refused by the device before anything is stored
-    rc, out = _dev(s, "push-apps", "--shell", "--bin", os.path.join(b, "core-C"), "--against", os.path.join(b, "core-B"), timeout=300)
+    # a delta against a program that neither the system nor the core holds is refused by the device before anything is stored. The stranger is made
+    # here from the running program with a note nobody ever pushed, so it cannot be the running one, the image's one or one an earlier check pushed.
+    stranger = _variant(run_path, "stranger-1-0000000", "stranger-1")
+    newer = _variant(run_path, "stranger-2-0000000", "stranger-2")
+    need(_sha(stranger)[:12] != cur["core"] and _sha(newer)[:12] != cur["core"], "a made stranger equals the running program")
+    rc, out = _dev(s, "push-apps", "--shell", "--bin", newer, "--against", stranger, timeout=300)
     need(rc != 0 and ("not the version this delta was made against" in out or "different program" in out), "a delta against a stranger was not refused: %s" % out[-300:])
-    ev.append("a delta against a program nobody runs: refused (%s)" % out.strip().splitlines()[0][:160])
+    ev.append("a delta against a program nobody runs (made for this check, never pushed): refused (%s)" % out.strip().splitlines()[0][:160])
     rc, plist = s.dev("patch", "list")
-    need("push-apps-core-b" not in plist or True, "")
+    need("stranger" not in plist, "something of the refused pushes was stored: %s" % plist[-200:])
     after2, _ = _status(s)
     need(after2["core"] == cur["core"], "the program changed after refused pushes")
     ev.append("the program is still %s (%s), process id %s" % (after2["core"], after2["note"], after2["pid"]))
@@ -291,26 +306,34 @@ def check_live_hot_refusals(s):
 
 
 def check_live_hot_rollback(s):
+    """F-SPLIT-06: a new core that never reports healthy. The guest-side watcher (live_checks_pure.watcher_script) writes down every phase of the live
+    restart state file and, when it reads `starting`, makes the health report impossible. The check needs the phases exec, starting and rolled-back in
+    that order, the old program running again, and a further live push held back. The new core is made from the program that RUNS now (a delta against
+    anything else is refused before an exec, which is why an earlier version of this check never saw a start)."""
     b = _builds()
     cur, _ = _status(s)
-    # make the health report impossible: right after the new program has written its state, a dangling link takes the place of the report file
-    watcher = ("for i in $(seq 1 400); do if grep -q '\"phase\":\"starting\"' /run/iyakki/live-restart/state.json 2>/dev/null; then ln -s /nonexistent/never /run/iyakki/live-restart/healthy; echo linked; break; fi; sleep 0.05; done")
+    run_path, run_name = _running_build(b, cur)
     import subprocess
-    # the build E is core-A again with another note: made on the fly from core-D
-    e = os.path.join(os.environ.get("TMPDIR", "/tmp"), "live-hot-core-E")
-    data = open(os.path.join(b, "core-D"), "rb").read()
-    old = b"iyakki-build-note=pushed-D-000000000"
-    if old not in data:
-        raise AssertionError("core-D carries no editable build note")
-    open(e, "wb").write(data.replace(old, b"iyakki-build-note=pushed-E-000000000"))
-    os.chmod(e, 0o755)
-    w = subprocess.Popen(["ssh", "-p", str(s.ssh_port), "-i", os.environ["IYAKKI_QEMU_ROOT_KEY"], "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "root@127.0.0.1", watcher], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    e = _variant(run_path, "pushed-E-000000000", "core-E")
+    need(_sha(e)[:12] != cur["core"], "the new core equals the running one")
+    w = subprocess.Popen(["ssh", "-p", str(s.ssh_port), "-i", os.environ["IYAKKI_QEMU_ROOT_KEY"], "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "root@127.0.0.1", LP.watcher_script()], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     tp = time.time()
-    rc, out = _dev(s, "push-apps", "--shell", "--bin", e, "--against", os.path.join(b, "core-D"), timeout=600)
-    wout = w.communicate(timeout=60)[0]
-    need("linked" in wout, "the watcher did not see the new program start: %r" % wout[:100])
-    ev = ["push of a core that cannot report healthy: exit %s after %.1f s: %s" % (rc, time.time() - tp, out.strip().splitlines()[-1][:220])]
+    try:
+        rc, out = _dev(s, "push-apps", "--shell", "--bin", e, "--against", run_path, timeout=600)
+        try:
+            wout = w.communicate(timeout=120)[0]
+        except subprocess.TimeoutExpired:
+            w.kill()
+            wout = w.communicate()[0]
+    finally:
+        if w.poll() is None:
+            w.kill()
+    trace = LP.parse_trace(wout)
+    ev = ["new core made from the running %s, pushed as a delta: exit %s after %.1f s: %s" % (run_name, rc, time.time() - tp, out.strip().splitlines()[-1][:220] if out.strip() else "")]
+    ev.append("state file phases seen by the guest watcher: %s; health report blocked: %s" % (" -> ".join(trace["phases"]), trace["linked"]))
+    need(trace["linked"] and "starting" in trace["phases"], "the watcher did not see the new program start (phases %s; push output: %s)" % (trace["phases"], out[-300:]))
     need(rc != 0, "the push was reported as done although the new program never reported healthy")
+    need(LP.rollback_seen(trace), "the phases do not show a roll back after the start: %s" % trace["phases"])
     end = time.time() + 90
     st = None
     while time.time() < end:
@@ -321,14 +344,13 @@ def check_live_hot_rollback(s):
     need(st and st["core"] == cur["core"], "the old program did not come back: %s" % st)
     need(st["pid"] == 1, "not process 1")
     ev.append("the old program runs again (sha %s, note %s), blocked: %s" % (st["core"], st["note"], st["blocked"]))
-    p = _pid1(s)
-    need(p["start_ticks"] and True, "")
-    rc, out = _dev(s, "push-apps", "--shell", "--bin", os.path.join(b, "core-C"), "--layer", "live-core", timeout=300)
+    f = _variant(run_path, "pushed-F-000000000", "core-F")
+    rc, out = _dev(s, "push-apps", "--shell", "--bin", f, "--against", run_path, "--layer", "live-core", timeout=300)
     need("Not applied without a restart" in out or rc != 0, "another live push after a rollback was not held back: %s" % out[-300:])
     ev.append("a new live push after the rollback is held back: %s" % [l for l in out.splitlines() if "restart" in l][:1])
     rc, plist = s.dev("patch", "list")
     ev.append("patch list after the rollback: " + " | ".join(l.strip()[:80] for l in plist.splitlines() if "push-apps" in l))
-    need("pushed-E" not in plist, "")
+    need("pushed-E" not in plist, "the rolled back program is listed as stored: %s" % plist[-200:])
     return "\n".join(ev)
 
 

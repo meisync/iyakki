@@ -523,7 +523,8 @@ impl GraphView {
                 h = h.with_state(Hit::SELECTED);
                 c.rrect(Rect::new(mx - m.gap(Space::Xs), my - m.gap(Space::Xs), 2.0 * m.gap(Space::Xs), 2.0 * m.gap(Space::Xs)), m.radius(Radius::Sm), th.accent);
             }
-            c.hit(r, h);
+            // KI-41400: a press that turns into a drag is not a tap (the shell tells a mouse's drag as a finger's)
+            c.hit(r, h.on_release());
         }
         for (i, n) in self.graph.nodes.iter().enumerate() {
             let Some(r) = at(&n.id) else { continue };
@@ -544,13 +545,13 @@ impl GraphView {
             if !n.sub.is_empty() {
                 h = h.with_value(n.sub.clone());
             }
-            c.hit(vis, h);
+            c.hit(vis, h.on_release());
             new_rects.push((n.id.clone(), r));
         }
         // F-SDK-3020: the handle's control comes after the boxes', so it wins where they overlap
         if let Some((id, hr)) = &new_handle {
             if let Some(n) = self.graph.node(id) {
-                c.hit(*hr, Hit::new(self.base + (MAX_NODES + MAX_EDGES + 1) as u32, format!("Join from {}", n.title), Role::Button));
+                c.hit(*hr, Hit::new(self.base + (MAX_NODES + MAX_EDGES + 1) as u32, format!("Join from {}", n.title), Role::Button).on_release());
             }
         }
         // the minimap

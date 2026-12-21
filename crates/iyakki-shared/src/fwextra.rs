@@ -679,7 +679,7 @@ impl Plan {
             }
         }
         for u in &self.unknown {
-            v.push(format!("not in linux-firmware {TAG}: {u} (nothing to download for it)"));
+            v.push(crate::fwneed::not_in_release_line(u));
         }
         v
     }

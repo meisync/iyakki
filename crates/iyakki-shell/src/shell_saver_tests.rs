@@ -254,7 +254,11 @@ fn on_battery_every_delay_is_halved() {
     std::fs::write(sys.join("class/power_supply/ADP1/type"), "Mains\n").unwrap();
     std::fs::write(sys.join("class/power_supply/ADP1/online"), "0\n").unwrap();
     sh.battery.set_env(iyakki_battery::BatteryEnv::at(&sys));
-    sh.battery_step(0);
+    // The heartbeat reads the battery by the process-wide steady clock (seconds since the first ask), which in a long test run
+    // is far past any small number: a step at a small `now` would then count as "not due" and the adapter file would not be
+    // read. So the steps use times far ahead of any real clock, and the heartbeats in between are never due.
+    const FAR: u64 = 1 << 39;
+    sh.battery_step(FAR);
     run(&mut sh, &clock, 1000);
     run(&mut sh, &clock, 150_000);
     assert_eq!(sh.screen_stage(), Stage::Saver, "2.5 minutes on battery");
@@ -263,7 +267,7 @@ fn on_battery_every_delay_is_halved() {
     // on the adapter the normal times apply
     std::fs::write(sys.join("class/power_supply/ADP1/online"), "1\n").unwrap();
     sh.handle(&Event::Key(Key::Esc));
-    sh.battery_step(1000); // the heartbeat reads the adapter (by its own clock, which a test does not move)
+    sh.battery_step(FAR + 1000); // the heartbeat reads the adapter (by its own clock, which a test does not move)
     run_fine(&mut sh, &clock, 700);
     run(&mut sh, &clock, 150_000);
     assert_eq!(sh.screen_stage(), Stage::Awake, "2.5 minutes on the adapter is not enough");

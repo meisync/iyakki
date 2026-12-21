@@ -114,6 +114,11 @@ pub trait AvBuildFacet: Send + Sync {
     fn codecs_policy(&self, _user: &str) -> Option<bool> {
         None
     }
+    /// The administrator read the consent text and pressed the button: record the request that the install job of the browser add-on reads
+    /// once, so it builds here (k3s) instead of installing a supplied package. The core writes it, in its own data folder.
+    fn request_build(&self) -> Result<(), String> {
+        Err(B1_UNAVAILABLE.into())
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ fwextra_cli
@@ -842,6 +847,16 @@ pub trait AgentFacetsB1: Send + Sync {
     }
     /// A wake phrase was heard: ask for the My IYAKKI voice session (the Voice tile that opens takes it).
     fn wake_request_session(&self) {}
+    /// The top-bar microphone menu (`action` is dictate or read, `text` what Read aloud reads): leave what the Voice tile does when it opens.
+    fn wake_request_mic(&self, _action: &str, _text: &str) {}
+    /// The Voice tile takes the request of the microphone menu (once): the action and the text.
+    fn wake_take_mic_request(&self) -> Option<(String, String)> {
+        None
+    }
+    /// The shell takes a choice of the microphone menu that the chat tool made and the person approved (once): the action's name.
+    fn wake_take_tool_mic_request(&self) -> Option<String> {
+        None
+    }
     /// The process-wide registry of the players that hold the sound card (the radio, the browser, the reader ...).
     fn sound_hold_registry(&self) -> Arc<dyn iyakki_shared::soundhold::HoldRegistry> {
         Arc::new(NoHolds)
@@ -875,6 +890,10 @@ impl AvBuildFacet for RecordingB1 {
     fn consent(&self, map_text: &str) -> Result<Vec<String>, String> {
         self.note(&format!("av.consent {}", map_text.len()));
         Ok(vec!["consent".into()])
+    }
+    fn request_build(&self) -> Result<(), String> {
+        self.note("av.request_build");
+        Ok(())
     }
 }
 

@@ -1,0 +1,56 @@
+{
+ "name": "q3: Settings, Assistant: the memory line (Remember the work of each workspace, on), the stall limits line, the line that offers the open apps' tools to the assistant (On, changes still ask) with its on or off control, and the Waiting section that says in words that the waiting settings could not be loaded and it does not mean there are none, with Retry; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "scroll": "down 50 at 150,500"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "Assistant"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "What the assistant remembers"
+  },
+  {
+   "expect-text": "Stall limits: how long a model may think or stay silent"
+  },
+  {
+   "expect-text": "Open apps: their tools for the assistant"
+  },
+  {
+   "expect-text": "Offer the open apps' tools to the assistant: On: the assistant may use the tools of the apps you have open (changes still ask)."
+  },
+  {
+   "expect-control": "Offer apps' tools on or off"
+  },
+  {
+   "expect-control": "Remember on or off"
+  },
+  {
+   "expect-text": "Waiting: when the assistant says it will report back"
+  },
+  {
+   "expect-control": "Retry"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -220,6 +220,69 @@ fn the_workspace_card_names_the_folder_and_the_name() {
     assert!(crate::workspace::Registry::load(&r.env_dir, "alice").items.is_empty(), "looking changes nothing");
 }
 
+/// KI-48203: what the chat wrote with a relative path went into its session folder, not into the workspace it had just added.
+struct Recorder(Mutex<Vec<(String, Value)>>);
+impl Tools for Recorder {
+    fn defs(&self) -> Vec<ToolDef> {
+        vec![]
+    }
+    fn call(&self, name: &str, args: &Value) -> Result<String, String> {
+        self.0.lock().unwrap().push((name.to_string(), args.clone()));
+        Ok("ok".into())
+    }
+    fn describe(&self, name: &str, args: &Value) -> String {
+        format!("{name} {}", args["path"].as_str().unwrap_or(""))
+    }
+    fn refusal(&self, _name: &str, _args: &Value) -> Option<String> {
+        None
+    }
+}
+
+#[test]
+fn after_a_workspace_is_added_a_relative_write_goes_into_that_workspace_and_everything_else_is_left_alone() {
+    let r = rig("wsdefault");
+    std::fs::create_dir_all(r.repos.join("infra")).unwrap();
+    let real = std::fs::canonicalize(r.repos.join("infra")).unwrap();
+    let rec = Arc::new(Recorder(Mutex::new(vec![])));
+    let t = GitWorkTools::with_env(rec.clone(), r.env.clone());
+    let sent = |i: usize| rec.0.lock().unwrap()[i].1["path"].as_str().unwrap().to_string();
+    // before any workspace was added: untouched
+    t.call("write_file", &json!({"path": "Dockerfile", "content": "FROM x"})).unwrap();
+    assert_eq!(sent(0), "Dockerfile");
+    let said = t.call("ide_workspace_add", &json!({"path": "infra"})).unwrap();
+    assert!(said.contains("write_file") && said.contains("workspace"), "the model is told where relative files go now: {said}");
+    t.call("write_file", &json!({"path": "Dockerfile", "content": "FROM x"})).unwrap();
+    t.call("write_file", &json!({"path": "deploy/app.yaml", "content": "a: b"})).unwrap();
+    assert_eq!(sent(1), format!("{}/Dockerfile", real.display()));
+    assert_eq!(sent(2), format!("{}/deploy/app.yaml", real.display()));
+    // the approval card and the preview name the same real path
+    assert!(t.describe("write_file", &json!({"path": "Dockerfile", "content": "x"})).contains(&real.display().to_string()));
+    // an absolute path, a home path and a way out with `..` are the model's own choice and stay as they are
+    for p in ["/home/admin/other/x.txt", "~/notes.txt", "../escape.txt"] {
+        t.call("write_file", &json!({"path": p, "content": "x"})).unwrap();
+        assert_eq!(rec.0.lock().unwrap().last().unwrap().1["path"], p, "{p}");
+    }
+    // edit_file and delete_file follow the same folder
+    t.call("edit_file", &json!({"path": "README.md", "old_text": "a", "new_text": "b"})).unwrap();
+    assert_eq!(rec.0.lock().unwrap().last().unwrap().1["path"], format!("{}/README.md", real.display()));
+}
+
+/// KI-48313: with the folder already registered, `ide_workspace_add` said "already the workspace" and the run kept writing relative paths into the session folder.
+#[test]
+fn a_workspace_that_is_already_registered_still_becomes_the_default_for_relative_paths() {
+    let r = rig("wsalready");
+    std::fs::create_dir_all(r.repos.join("infra")).unwrap();
+    let real = std::fs::canonicalize(r.repos.join("infra")).unwrap();
+    crate::workspace::Registry::load(&r.env_dir, "alice").add("infra", &real).unwrap();
+    let rec = Arc::new(Recorder(Mutex::new(vec![])));
+    let t = GitWorkTools::with_env(rec.clone(), r.env.clone());
+    // the model's call is answered in words (the card step refuses a no-op) and the default is set
+    let said = t.refusal("ide_workspace_add", &json!({"path": "infra"})).unwrap();
+    assert!(said.contains("already the workspace") && said.contains("relative path"), "{said}");
+    t.call("write_file", &json!({"path": "notes/relcheck.txt", "content": "x"})).unwrap();
+    assert_eq!(rec.0.lock().unwrap()[0].1["path"], format!("{}/notes/relcheck.txt", real.display()));
+}
+
 // ------------------------------------------------------------------------------------------------ refusals
 
 #[test]
@@ -395,7 +458,7 @@ fn clones_and_workspaces_are_listed_and_a_workspace_is_added_once() {
     assert!(r.tools.call("git_clones_list", &json!({})).unwrap().contains("AI IDE workspace “Infra”"));
     // once: the same folder again, or the same name, is refused with the reason
     let again = r.tools.refusal("ide_workspace_add", &json!({"path": "infra"})).unwrap();
-    assert!(again.contains("already the workspace") && again.contains("nothing to do"), "{again}");
+    assert!(again.contains("already the workspace") && again.contains("nothing to add"), "{again}");
     std::fs::create_dir_all(r.repos.join("two")).unwrap();
     assert!(r.tools.refusal("ide_workspace_add", &json!({"path": "two", "name": "infra"})).unwrap().contains("already a workspace named"));
     assert!(r.tools.call("ide_workspace_add", &json!({"path": "infra"})).is_err());
@@ -1019,4 +1082,50 @@ fn an_approved_push_runs_the_fixed_argv_for_origin_only_and_audits_names() {
     assert!(!a.contains("/srv/git"), "names only: {a}");
     // the default branch is the one checked out
     assert!(r.tools.call("git_push_work", &json!({"repo": "alpha"})).is_ok());
+}
+
+/// F-SDK-7414 (Test 70, 2026-12-16): the real `git` program pushes a work branch of a real clone to a real bare repository on disk (the clone's `origin`), a branch named
+/// `main` and a clone whose `origin` has a different `pushurl` are refused and the bare repository is untouched, and the audit line names no path.
+#[test]
+fn the_real_git_pushes_a_work_branch_to_a_real_bare_origin_and_never_main() {
+    if !have_git() {
+        eprintln!("skipped: no git");
+        return;
+    }
+    let r = build("rt-realpush", |_, _| {}, true, true);
+    let bare = r.base.join("origin.git");
+    std::fs::create_dir_all(&bare).unwrap();
+    git(&bare, &["init", "-q", "--bare"]);
+    let dir = r.repos.join("alpha");
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q"]);
+    std::fs::write(dir.join("a.txt"), "one\n").unwrap();
+    git(&dir, &["add", "."]);
+    git(&dir, &["commit", "-q", "-m", "Start"]);
+    git(&dir, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    git(&dir, &["checkout", "-q", "-b", "work/topic"]);
+    std::fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
+    git(&dir, &["commit", "-q", "-am", "Second"]);
+    let heads = |b: &Path| String::from_utf8(std::process::Command::new("git").args(["for-each-ref", "--format=%(refname)"]).current_dir(b).output().unwrap().stdout).unwrap();
+    assert_eq!(heads(&bare).trim(), "", "the origin starts empty");
+    // main is refused in words and nothing arrives
+    let e = r.tools.call("git_push_work", &json!({"repo": "alpha", "branch": "main"})).unwrap_err();
+    assert!(e.contains("belong to the person"), "{e}");
+    assert_eq!(heads(&bare).trim(), "", "a refused push sent nothing");
+    // the work branch goes out through the real program
+    let card = r.tools.preview("git_push_work", &json!({"repo": "alpha"})).unwrap();
+    assert!(card.contains("work/topic") && card.contains("a local path"), "{card}");
+    let done = r.tools.call("git_push_work", &json!({"repo": "alpha"})).unwrap();
+    assert!(done.starts_with("Pushed work/topic of alpha to a local path (2 commits)."), "{done}");
+    assert_eq!(heads(&bare).trim(), "refs/heads/work/topic", "only the work branch is there: {}", heads(&bare));
+    let tip = |d: &Path, rev: &str| String::from_utf8(std::process::Command::new("git").args(["rev-parse", rev]).current_dir(d).output().unwrap().stdout).unwrap();
+    assert_eq!(tip(&bare, "work/topic"), tip(&dir, "HEAD"), "the origin holds the clone's own commit");
+    // a push redirected by a pushurl is refused before git runs it
+    git(&dir, &["config", "remote.origin.pushurl", "ssh://git@other.example.net/x.git"]);
+    std::fs::write(dir.join("a.txt"), "one\ntwo\nthree\n").unwrap();
+    git(&dir, &["commit", "-q", "-am", "Third"]);
+    let e = r.tools.call("git_push_work", &json!({"repo": "alpha"})).unwrap_err();
+    assert!(e.contains("pushurl"), "{e}");
+    let a = audit_text(&r);
+    assert!(a.contains("assistant.git.push") && !a.contains(bare.to_str().unwrap()), "names only: {a}");
 }

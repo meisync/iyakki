@@ -242,7 +242,7 @@ fn the_sort_keys_and_buttons_order_the_processes() {
 fn up_down_choose_and_the_chosen_row_stays_in_view() {
     let mem = MemSystem::demo();
     mem.change(|s| {
-        s.procs = (0..80u32).map(|i| iyakki_ui_sdk::system::ProcLine { pid: 100 + i, user: "ada".into(), name: format!("proc{i}"), cpu: 1.0, rss: 1000, service: String::new(), protected: String::new() }).collect();
+        s.procs = (0..80u32).map(|i| iyakki_ui_sdk::system::ProcLine { pid: 100 + i, user: "ada".into(), name: format!("proc{i}"), cpu: 1.0, rss: 1000, service: String::new(), protected: String::new(), io_read: 0.0, io_write: 0.0 }).collect();
     });
     let mut h = host(&mem, 800, 400);
     h.app.goto(Page::Processes);
@@ -434,7 +434,7 @@ fn the_process_list_scrolls_by_wheel_trackpad_keys_and_a_finger() {
     use iyakki_ui_sdk::scrolltest::{check, Probe};
     let mem = MemSystem::demo();
     mem.change(|s| {
-        s.procs = (0..60u32).map(|i| iyakki_ui_sdk::system::ProcLine { pid: 100 + i, user: "ada".into(), name: format!("proc{i}"), cpu: 1.0, rss: 1000, service: String::new(), protected: String::new() }).collect();
+        s.procs = (0..60u32).map(|i| iyakki_ui_sdk::system::ProcLine { pid: 100 + i, user: "ada".into(), name: format!("proc{i}"), cpu: 1.0, rss: 1000, service: String::new(), protected: String::new(), io_read: 0.0, io_write: 0.0 }).collect();
     });
     let mut h = host(&mem, 800, 400);
     h.app.goto(Page::Processes);
@@ -465,9 +465,9 @@ fn the_overview_scrolls_when_the_pane_is_short() {
 // ---- the chat tools (F-SDK-982)
 #[test]
 fn every_system_tool_that_changes_something_asks_and_every_read_does_not() {
-    let reads = ["system_status", "system_processes", "system_runs", "system_mine", "system_hardware"];
+    let reads = ["system_status", "system_processes", "system_processes_io", "system_top", "system_busy_why", "performance_report", "system_runs", "system_mine", "system_hardware"];
     let specs = tool_specs();
-    assert_eq!(specs.len(), 10);
+    assert_eq!(specs.len(), 14);
     for t in &specs {
         assert_eq!(t.ask, !reads.contains(&t.name.as_str()), "{}", t.name);
     }
@@ -574,7 +574,8 @@ fn what_is_this_pod_busy_with_is_audited_read_by_the_port_and_opens_selectable_t
     // a process of the machine itself is not a pod
     h.app.choose(1);
     key(&mut h, 'b');
-    assert_eq!(h.app.status().unwrap().0, "This line is not a pod of the dev cluster.");
+    assert!(h.app.win.as_ref().is_some_and(|w| w.title.starts_with("What the machine is busy with")), "a line that is not a pod gets the machine's own answer in the window");
+    h.app.win = None;
     assert!(!mem.calls().iter().any(|c| c.starts_with("ask_pod_busy")));
     // the pod's own process
     let at = h.app.sorted().iter().position(|p| p.service == "default/k3s-0").unwrap();
@@ -728,7 +729,7 @@ fn the_grouped_page_and_the_log_window_match_their_golden_files_at_three_sizes_a
 #[test]
 fn the_service_tools_group_read_a_pod_and_the_log_with_the_audit_line_and_ask() {
     let specs = tool_specs();
-    assert_eq!(specs.len(), 10);
+    assert_eq!(specs.len(), 14);
     for n in ["system_pod_busy", "system_cluster_log"] {
         assert!(specs.iter().find(|t| t.name == n).unwrap().ask, "{n}");
     }
@@ -880,4 +881,134 @@ fn the_hardware_page_keeps_its_lines_when_the_next_snapshot_comes() {
     assert!(has_text(&h.record(), "00:00.0 device 0: driver drv0"));
     h.app.refresh();
     assert!(has_text(&h.record(), "00:00.0 device 0: driver drv0"), "{:?}", h.record().texts());
+}
+
+// ---- disk use per process (what keeps writing while the machine is idle)
+#[test]
+fn the_processes_can_be_sorted_by_disk_writes_and_say_the_rates() {
+    let mem = MemSystem::demo();
+    let mut a = app(&mem);
+    // the tool lists the top writers first, with both rates and the memory
+    let t = a.run_tool("system_processes_io", "{}").unwrap();
+    let first = t.lines().next().unwrap();
+    assert!(first.starts_with("149 k3s: ") && first.contains("write 173.6 KB/s") && first.contains("read 0 B/s"), "{t}");
+    assert!(t.lines().count() <= 25 + 1);
+    // a quiet process (no writes) is not listed as a writer
+    assert!(!t.contains("pipewire"), "{t}");
+    // the Processes page sorts by writes with the key w and shows the rate in the row
+    let mut h = host(&mem, 800, 600);
+    h.app.goto(Page::Processes);
+    h.event(&UiEvent::Key(UiKey::Char('w')));
+    assert_eq!(h.app.sort, Sort::Write);
+    let a = &mut h.app;
+    assert_eq!(a.sorted()[0].name, "k3s");
+    assert!(a.rows().iter().any(|r| r.right.contains("write 173.6 KB/s")), "{:?}", a.rows().iter().map(|r| r.right.clone()).collect::<Vec<_>>());
+    // an ordinary person gets no process list, so no writers either
+    assert!(app(&MemSystem::ordinary()).run_tool("system_processes_io", "{}").is_err());
+    // when nothing writes, the tool says so in words
+    let mut quiet = MemSystem::demo();
+    let mut s = quiet.snapshot();
+    s.procs.iter_mut().for_each(|p| {
+        p.io_write = 0.0;
+        p.io_read = 0.0;
+    });
+    quiet = MemSystem::new(s);
+    assert!(app(&quiet).run_tool("system_processes_io", "{}").unwrap().contains("No process is writing to a disk"));
+}
+
+// ---- "what is using memory, the disk, the processor": one function for the chat tools and the button
+#[test]
+fn system_top_lists_the_top_processes_by_what_was_asked_with_owner_and_service() {
+    let mut a = app(&MemSystem::demo());
+    let cpu = a.run_tool("system_top", "{\"by\":\"cpu\",\"n\":3}").unwrap();
+    assert_eq!(cpu.lines().count(), 3, "{cpu}");
+    assert!(cpu.lines().next().unwrap().starts_with("1 init: 40% of one core") && cpu.contains("root"), "{cpu}");
+    let mem = a.run_tool("system_top", "{\"by\":\"memory\",\"n\":2}").unwrap();
+    assert!(mem.lines().next().unwrap().contains("900.0 MB"), "{mem}");
+    let w = a.run_tool("system_top", "{\"by\":\"write\"}").unwrap();
+    assert!(w.lines().next().unwrap().starts_with("149 k3s: writing 173.6 KB/s") && w.contains("default/k3s-0"), "{w}");
+    assert!(a.run_tool("system_top", "{\"by\":\"read\"}").unwrap().contains("No process"), "nothing reads in the demo");
+    assert!(a.run_tool("system_top", "{\"by\":\"colour\"}").is_err());
+    assert!(app(&MemSystem::ordinary()).run_tool("system_top", "{}").is_err());
+}
+
+#[test]
+fn busy_why_names_the_threads_of_process_one_and_says_expected_or_unexpected_for_each_top_process() {
+    let mut a = app(&MemSystem::demo());
+    let t = a.run_tool("system_busy_why", "{}").unwrap();
+    assert!(t.contains("Threads of process 1") && t.contains("audio-out 92%"), "{t}");
+    assert!(t.lines().any(|l| l.starts_with("1 init") && l.contains("unexpected") && l.contains("audio-out")), "the system itself at 40% is unexpected and names its busiest thread: {t}");
+    assert!(t.lines().any(|l| l.contains("k3s") && l.contains("unexpected") && l.contains("writing")), "{t}");
+    assert!(t.lines().any(|l| l.contains("pipewire") && l.contains("expected") && !l.contains("unexpected")) || !t.contains("pipewire"), "{t}");
+    // the button on a line that is not a pod gives the same text in the window (one code path)
+    let mem = MemSystem::demo();
+    let mut h = host(&mem, 800, 600);
+    h.app.goto(Page::Processes);
+    h.event(&UiEvent::Key(UiKey::Char('b')));
+    assert!(h.app.win.as_ref().is_some_and(|w| w.title.starts_with("What the machine is busy with")), "the window opened");
+    assert_eq!(h.app.busy_text(), t, "screen and chat tool say the same");
+    assert!(app(&MemSystem::ordinary()).run_tool("system_busy_why", "{}").is_err());
+}
+
+// ---- F-PERF-03: the performance report (a free read tool; the same numbers and budgets as dist/release/measure-runtime.sh)
+mod perf_tests {
+    use super::*;
+    use crate::perf::{self, Budget, State};
+    use iyakki_ui_sdk::host::EventStat;
+
+    fn stat(app: &str, p95: f32, max: f32) -> EventStat {
+        EventStat { app: app.into(), tick: false, count: 500, p50_ms: 1.0, p95_ms: p95, max_ms: max }
+    }
+    fn demo_snap() -> iyakki_ui_sdk::system::Snapshot {
+        use iyakki_ui_sdk::system::SystemPort;
+        MemSystem::demo().snapshot()
+    }
+    fn budgets() -> Vec<Budget> {
+        let b = |id, max| Budget { id, label: id, unit: "x", max };
+        vec![b("pid1_idle_cpu_pct", Some(5.0)), b("idle_write_kib_s_total", Some(1000.0)), b("ui_event_max_ms", Some(50.0)), b("ui_event_p95_ms", None), b("boot_to_sign_in_s", Some(12.0))]
+    }
+
+    #[test]
+    fn each_budget_gets_a_verdict_over_ok_no_budget_or_unmeasured_and_never_ok_without_a_number() {
+        let snap = demo_snap();
+        let r = perf::readings(&budgets(), &snap, &[stat("files", 3.0, 80.0)]);
+        let get = |id: &str| r.iter().find(|x| x.id == id).unwrap();
+        assert_eq!(get("pid1_idle_cpu_pct").state, State::Over, "the demo core uses 40 percent: {:?}", get("pid1_idle_cpu_pct"));
+        assert_eq!(get("idle_write_kib_s_total").state, State::Ok);
+        assert_eq!(get("ui_event_max_ms").state, State::Over, "80 ms against 50");
+        assert_eq!(get("ui_event_max_ms").value, Some(80.0));
+        assert_eq!(get("ui_event_p95_ms").state, State::NoBudget);
+        let boot = get("boot_to_sign_in_s");
+        assert_eq!(boot.state, State::Unmeasured, "the boot time is only measured by the QEMU run");
+        assert!(boot.value.is_none() && boot.note.contains("measure-runtime"), "{boot:?}");
+    }
+
+    #[test]
+    fn without_any_event_statistics_the_ui_figures_are_unmeasured_not_zero() {
+        let snap = demo_snap();
+        let r = perf::readings(&budgets(), &snap, &[]);
+        assert_eq!(r.iter().find(|x| x.id == "ui_event_max_ms").unwrap().state, State::Unmeasured);
+    }
+
+    #[test]
+    fn the_report_names_the_busiest_thread_and_says_over_per_line_for_administrators_only() {
+        let text = perf::report_text(&budgets(), &demo_snap(), &[]);
+        assert!(text.lines().any(|l| l.contains("pid1_idle_cpu_pct") && l.contains("40") && l.contains("over")), "{text}");
+        assert!(text.contains("busiest thread") && text.contains("audio-out"), "{text}");
+        assert!(text.lines().any(|l| l.contains("ui_event_p95_ms") && l.contains("unmeasured")), "{text}");
+        // the tool gives the report to an administrator and refuses the others
+        let mut a = app(&MemSystem::demo());
+        let t = a.run_tool("performance_report", "{}").unwrap();
+        assert!(t.contains("pid1_idle_cpu_pct") && t.contains("budgets"), "{t}");
+        assert!(app(&MemSystem::ordinary()).run_tool("performance_report", "{}").is_err());
+    }
+
+    #[test]
+    fn the_budget_table_equals_the_shipped_budget_file() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("dist/release/runtime-budgets.json")).unwrap()).unwrap();
+        let file: Vec<(String, Option<f64>)> = v["metrics"].as_array().unwrap().iter().map(|m| (m["id"].as_str().unwrap().to_string(), m["max"].as_f64())).collect();
+        let table: Vec<(String, Option<f64>)> = perf::BUDGETS.iter().map(|b| (b.id.to_string(), b.max)).collect();
+        assert_eq!(table, file, "crates/iyakki-app-system/src/perf.rs and dist/release/runtime-budgets.json must hold the same ids and ceilings");
+    }
 }

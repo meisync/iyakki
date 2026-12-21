@@ -88,7 +88,7 @@ fn machine_with(tag: &str, ticket: Option<Arc<Mutex<Option<String>>>>) -> Machin
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = l.local_addr().unwrap().to_string();
     let stop = Arc::new(AtomicBool::new(false));
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, rpc: Some(host.clone()), appevents: None, ctx: CallContext::remote("ui", Transport::LocalSocket, &[WireScope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: Some(host.clone()), appevents: None, ctx: CallContext::remote("ui", Transport::LocalSocket, &[WireScope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let thread = Some(std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap()));
     Machine { addr, stop, thread, data, clock, audit, host }

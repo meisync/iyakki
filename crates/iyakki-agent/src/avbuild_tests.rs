@@ -137,10 +137,10 @@ fn the_consent_text_names_hosts_size_time_disk_licence_and_the_patent_note() {
 // ---- 4. the isolated Job
 
 #[test]
-fn the_job_is_unprivileged_without_a_token_with_one_host_folder_limits_a_time_limit_and_the_recipe_as_a_config_map() {
+fn the_job_is_unprivileged_without_a_token_with_no_host_folder_limits_a_time_limit_and_the_recipe_as_a_config_map() {
     let b = bridge("job");
     let r = Recipe::load(&b).unwrap();
-    let m = manifests(&entry(), &r, Path::new("/data/addons/.build/out"));
+    let m = manifests(&entry(), &r);
     let items = m["items"].as_array().unwrap();
     let kind = |k: &str| items.iter().find(|i| i["kind"] == k).unwrap_or_else(|| panic!("no {k}"));
     let job = kind("Job");
@@ -158,11 +158,10 @@ fn the_job_is_unprivileged_without_a_token_with_one_host_folder_limits_a_time_li
         assert!(c["resources"]["limits"][k].is_string(), "{k} limited");
     }
     assert_eq!(c["image"], entry().builder.as_str());
-    // exactly one host mount: the output folder
+    // no host mount at all (Pod Security baseline forbids it); the output is an emptyDir handed back through the log
     let vols = pod["volumes"].as_array().unwrap();
-    let host: Vec<_> = vols.iter().filter(|v| v.get("hostPath").is_some()).collect();
-    assert_eq!(host.len(), 1);
-    assert_eq!(host[0]["hostPath"]["path"], "/data/addons/.build/out");
+    assert!(vols.iter().all(|v| v.get("hostPath").is_none()), "no hostPath volume");
+    assert!(vols.iter().any(|v| v["name"] == "out" && v["emptyDir"].is_object()));
     assert!(vols.iter().any(|v| v["emptyDir"]["sizeLimit"].is_string()), "scratch space is bounded");
     // the recipe is the bundled text, passed as a ConfigMap
     let cm = kind("ConfigMap");
@@ -251,6 +250,8 @@ struct Fake {
     calls: RefCell<Vec<String>>,
     /// Writes the package into the output folder when the manifest is applied (the fake build).
     on_apply: Box<dyn Fn(&Path)>,
+    /// An old Job (immutable template) sits in the namespace until this many `delete job` calls were made.
+    stale_job: RefCell<u32>,
 }
 
 fn run(f: &Fake, data: &Path, br: &Path, map: &str, polls: u32) -> Result<String, String> {
@@ -259,7 +260,15 @@ fn run(f: &Fake, data: &Path, br: &Path, map: &str, polls: u32) -> Result<String
         if a.first() == Some(&"get") && a.get(1) == Some(&"nodes") {
             return (true, if f.ready { "True".into() } else { String::new() });
         }
+        if a.contains(&"delete") && a.contains(&"job") {
+            let mut n = f.stale_job.borrow_mut();
+            *n = n.saturating_sub(1);
+            return (true, "deleted".into());
+        }
         if a.first() == Some(&"apply") {
+            if *f.stale_job.borrow() > 0 {
+                return (false, "The Job \"av-addon-build\" is invalid: spec.template: Invalid value: core.PodTemplateSpec{...}: field is immutable".into());
+            }
             // the manifest is a file the agent wrote: read it back like kubectl would
             let text = std::fs::read_to_string(a[2]).unwrap();
             assert!(text.contains("\"kind\":\"Job\""));
@@ -274,20 +283,122 @@ fn run(f: &Fake, data: &Path, br: &Path, map: &str, polls: u32) -> Result<String
         }
         (true, String::new())
     };
+    // like the real reader: the text is cut at the limit it is given
+    let logs = |cap: usize| -> LogAnswer {
+        f.calls.borrow_mut().push(format!("logs-full cap={cap}"));
+        let cut = f.log.len() > cap;
+        LogAnswer { ok: true, text: if cut { f.log[..cap].to_string() } else { f.log.clone() }, truncated: cut }
+    };
     let said = RefCell::new(Vec::<String>::new());
     let say = |s: &str| said.borrow_mut().push(s.to_string());
-    let cx = RunCx { data, bridge: br, map_text: map, version: "0.1.0-alpha.1", arch: "x86_64", kubectl: &kube, sleep: &|_: Duration| {}, say: &say, max_polls: polls };
+    let cx = RunCx { data, bridge: br, map_text: map, version: "0.1.0-alpha.1", arch: "x86_64", kubectl: &kube, logs: &logs, sleep: &|_: Duration| {}, say: &say, max_polls: polls };
     build(&cx)
 }
 
 fn fake(job: &str, log: &str) -> Fake {
-    Fake { ready: true, job: job.into(), log: log.into(), calls: RefCell::new(vec![]), on_apply: Box::new(|_| {}) }
+    Fake { ready: true, job: job.into(), log: log.into(), calls: RefCell::new(vec![]), on_apply: Box::new(|_| {}), stale_job: RefCell::new(0) }
 }
 
-fn writes_package(out: &Path) {
-    let name = "ffmpeg-libs-6.1.5-linux-musl-x86_64.tar.gz";
-    std::fs::write(out.join(name), b"pkg").unwrap();
-    std::fs::write(out.join(format!("{name}.sha256")), format!("{}  {name}\n", crate::clis::sha256_hex(b"pkg"))).unwrap();
+const PKG_NAME: &str = "ffmpeg-libs-6.1.5-linux-musl-x86_64.tar.gz";
+
+/// The log a good Job leaves: build chatter, then the package between the markers (base64 in 76-column lines, as `base64` writes it).
+fn pkg_log(bytes: &[u8], announced: &str) -> String {
+    let b = iyakki_link::sigscheme::base64(bytes);
+    let lines: Vec<&str> = b.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect();
+    format!("compiling\ndone: /out/{PKG_NAME}\n{PKG_BEGIN} {PKG_NAME} {announced}\n{}\n{PKG_END}\n", lines.join("\n"))
+}
+
+fn good_log() -> String {
+    pkg_log(b"pkg", &crate::clis::sha256_hex(b"pkg"))
+}
+
+/// The Pod Security `baseline` rules that can be read from a pod spec: no host namespaces, no privileged, no hostPath, no host ports, only
+/// the baseline capability list, no unconfined seccomp. Returns every violation.
+fn baseline_violations(pod: &serde_json::Value) -> Vec<String> {
+    let mut v = vec![];
+    for k in ["hostNetwork", "hostPID", "hostIPC"] {
+        if pod[k].as_bool() == Some(true) {
+            v.push(format!("{k}"));
+        }
+    }
+    for vol in pod["volumes"].as_array().into_iter().flatten() {
+        if vol.get("hostPath").is_some() {
+            v.push(format!("hostPath volume {}", vol["name"]));
+        }
+    }
+    let allowed = ["AUDIT_WRITE", "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "MKNOD", "NET_BIND_SERVICE", "SETFCAP", "SETGID", "SETPCAP", "SETUID", "SYS_CHROOT"];
+    if pod["securityContext"]["seccompProfile"]["type"] == "Unconfined" {
+        v.push("seccomp Unconfined".into());
+    }
+    for c in pod["containers"].as_array().into_iter().chain(pod["initContainers"].as_array()).flatten() {
+        let sc = &c["securityContext"];
+        if sc["privileged"].as_bool() == Some(true) {
+            v.push("privileged".into());
+        }
+        if sc["seccompProfile"]["type"] == "Unconfined" {
+            v.push("container seccomp Unconfined".into());
+        }
+        for cap in sc["capabilities"]["add"].as_array().into_iter().flatten() {
+            if !allowed.contains(&cap.as_str().unwrap_or("")) {
+                v.push(format!("capability {cap}"));
+            }
+        }
+        for p in c["ports"].as_array().into_iter().flatten() {
+            if p.get("hostPort").is_some_and(|h| h.as_i64().unwrap_or(0) != 0) {
+                v.push("hostPort".into());
+            }
+        }
+    }
+    v
+}
+
+/// KI-47010: the namespace enforces `baseline`, so the Job's pod must pass it (the cluster refused the pod with the hostPath volume).
+#[test]
+fn the_job_pod_passes_the_pod_security_baseline_of_its_own_namespace() {
+    let b = bridge("psa");
+    let m = manifests(&entry(), &Recipe::load(&b).unwrap());
+    let items = m["items"].as_array().unwrap();
+    let ns = items.iter().find(|i| i["kind"] == "Namespace").unwrap();
+    assert_eq!(ns["metadata"]["labels"]["pod-security.kubernetes.io/enforce"], "baseline", "the policy is not weakened");
+    let pod = &items.iter().find(|i| i["kind"] == "Job").unwrap()["spec"]["template"]["spec"];
+    assert_eq!(baseline_violations(pod), Vec::<String>::new());
+    // the checker itself sees the old manifest's fault
+    let old = serde_json::json!({"volumes": [{"name": "out", "hostPath": {"path": "/x"}}], "containers": [{"securityContext": {"capabilities": {"add": ["SYS_ADMIN"]}}}]});
+    assert_eq!(baseline_violations(&old).len(), 2);
+}
+
+#[test]
+fn the_package_is_taken_from_the_job_log_and_checked_against_the_announced_hash() {
+    let d = temp("extract");
+    extract_package(&format!("noise\n{}", good_log()), &d, "x86_64").unwrap();
+    assert_eq!(std::fs::read(d.join(PKG_NAME)).unwrap(), b"pkg");
+    assert_eq!(find_package(&d, "x86_64").unwrap(), PKG_NAME);
+}
+
+#[test]
+fn a_package_whose_hash_differs_from_the_announced_one_is_refused_and_nothing_is_written() {
+    let d = temp("extract-bad");
+    let e = extract_package(&pkg_log(b"tampered", &crate::clis::sha256_hex(b"pkg")), &d, "x86_64").unwrap_err();
+    assert!(e.contains("Checksum failure") && e.contains(&crate::clis::sha256_hex(b"pkg")) && e.contains(&crate::clis::sha256_hex(b"tampered")), "{e}");
+    assert!(!d.join(PKG_NAME).exists());
+    // no package, no end marker, a foreign name, a path in the name
+    assert!(extract_package("only chatter", &d, "x86_64").unwrap_err().contains("no package"));
+    assert!(extract_package(&format!("{PKG_BEGIN} {PKG_NAME} {}\ncGtn", crate::clis::sha256_hex(b"pkg")), &d, "x86_64").unwrap_err().contains("incomplete"));
+    for name in ["evil.tar.gz", "../ffmpeg-libs-1-linux-musl-x86_64.tar.gz"] {
+        let l = format!("{PKG_BEGIN} {name} {}\ncGtn\n{PKG_END}\n", crate::clis::sha256_hex(b"pkg"));
+        assert!(extract_package(&l, &d, "x86_64").unwrap_err().contains("not a package name"), "{name}");
+    }
+}
+
+#[test]
+fn a_build_whose_returned_package_is_tampered_copies_nothing_and_cleans_up() {
+    let d = temp("tamper");
+    let f = fake("1,", &pkg_log(b"tampered", &crate::clis::sha256_hex(b"pkg")));
+    let e = run(&f, &d, &bridge("tamper-b"), &map_line("0.1.0-alpha.*"), 3).unwrap_err();
+    assert!(e.contains("Checksum failure"), "{e}");
+    assert!(!d.join("local/packages").exists() || std::fs::read_dir(d.join("local/packages")).unwrap().next().is_none());
+    assert!(!scratch_dir(&d).exists());
+    assert!(f.calls.borrow().last().unwrap().starts_with("delete namespace"));
 }
 
 // ---- 2. only with k3s running
@@ -315,8 +426,7 @@ fn no_map_entry_stops_before_any_cluster_call_beyond_the_gate() {
 #[test]
 fn a_good_build_copies_the_package_into_local_packages_installs_nothing_and_cleans_up() {
     let d = temp("ok");
-    let mut f = fake("1,", "done");
-    f.on_apply = Box::new(writes_package);
+    let f = fake("1,", &good_log());
     // the sonames of the entry must be the image's: this test image has the default ABI
     let r = run(&f, &d, &bridge("ok-b"), &map_line("0.1.0-alpha.*"), 3);
     let r = r.expect("build");
@@ -350,6 +460,61 @@ fn a_build_that_never_finishes_is_stopped_with_the_time_limit_named() {
     let e = run(&f, &d, &bridge("slow-b"), &map_line("0.1.0-alpha.*"), 2).unwrap_err();
     assert!(e.contains("time limit") && e.contains("60 minutes"), "{e}");
     assert!(f.calls.borrow().last().unwrap().starts_with("delete namespace"));
+}
+
+/// A good package of `n` bytes of noise-like content (not compressible by accident: the base64 text is what the log carries).
+fn big_pkg_log(n: usize) -> String {
+    let bytes: Vec<u8> = (0..n).map(|i| ((i * 2654435761usize) >> 13) as u8).collect();
+    pkg_log(&bytes, &crate::clis::sha256_hex(&bytes))
+}
+
+#[test]
+fn a_package_of_two_megabytes_comes_back_through_a_log_far_above_the_old_kubectl_cap() {
+    // KI-47161: 2 MB of package is about 2.7 MB of base64 lines; the 256 KiB the core kept for `kubectl` cut it after the begin marker
+    let log = big_pkg_log(2 * 1024 * 1024);
+    assert!(log.len() > 2_500_000 && log.len() > 10 * 256 * 1024);
+    let d = temp("big");
+    let f = fake("1,", &log);
+    let r = run(&f, &d, &bridge("big-b"), &map_line("0.1.0-alpha.*"), 3);
+    r.expect("a 3 MB log is read whole");
+    assert_eq!(std::fs::metadata(d.join("local/packages/ffmpeg-libs-6.1.5-linux-musl-x86_64.tar.gz")).unwrap().len(), 2 * 1024 * 1024);
+    assert!(f.calls.borrow().iter().any(|c| c == &format!("logs-full cap={LOG_CAP}")), "the whole log is read with the step's own limit");
+}
+
+#[test]
+fn a_log_cut_at_the_limit_says_so_and_names_the_limit_and_copies_nothing() {
+    // a 70 MB package would need a log far above the limit: refused with words, not as 'incomplete (no end marker)'
+    let log = big_pkg_log(70 * 1024 * 1024);
+    let d = temp("huge");
+    let f = fake("1,", &log);
+    let e = run(&f, &d, &bridge("huge-b"), &map_line("0.1.0-alpha.*"), 3).unwrap_err();
+    assert!(e.contains("cut at") && e.contains(&LOG_CAP.to_string()) && e.contains("24 MiB") && e.contains("nothing was copied"), "{e}");
+    assert!(!e.contains("no end marker"), "{e}");
+    assert!(!d.join("local/packages").exists() || std::fs::read_dir(d.join("local/packages")).unwrap().next().is_none());
+    assert!(f.calls.borrow().last().unwrap().starts_with("delete namespace"), "cleans up");
+}
+
+#[test]
+fn an_old_job_with_an_immutable_template_is_deleted_before_the_new_one_is_applied() {
+    // KI-47162: `kubectl apply` of a changed pod template over a Job of the last build is refused
+    let d = temp("stale");
+    let f = fake("1,", &good_log());
+    *f.stale_job.borrow_mut() = 1;
+    run(&f, &d, &bridge("stale-b"), &map_line("0.1.0-alpha.*"), 3).expect("builds on the first press");
+    let calls = f.calls.borrow().clone();
+    let del = calls.iter().position(|c| c == "-n iyakki-avbuild delete job av-addon-build --ignore-not-found --wait=true --timeout=15s").expect("the old Job is deleted in its own namespace");
+    let apply = calls.iter().position(|c| c.starts_with("apply")).unwrap();
+    assert!(del < apply, "delete first: {calls:?}");
+    assert!(!calls.iter().any(|c| c.contains("kube-system") || c.contains("delete namespace default")), "only the build namespace is touched");
+}
+
+#[test]
+fn a_refused_apply_because_of_an_old_job_deletes_it_again_and_tries_once_more() {
+    let d = temp("stale2");
+    let f = fake("1,", &good_log());
+    *f.stale_job.borrow_mut() = 2;
+    run(&f, &d, &bridge("stale2-b"), &map_line("0.1.0-alpha.*"), 3).expect("second apply works");
+    assert_eq!(f.calls.borrow().iter().filter(|c| c.starts_with("apply")).count(), 2);
 }
 
 #[test]

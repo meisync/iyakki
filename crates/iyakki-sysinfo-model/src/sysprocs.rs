@@ -363,6 +363,23 @@ pub fn rows(procs: &[Proc], cpu: &HashMap<u32, f32>, table: &PodTable) -> Vec<Ro
     }).collect()
 }
 
+/// What to call a process the pod table does not name (KI-8401): a process of a pod whose name the cluster did not give (no answer yet, a cluster the
+/// person only connected to) is `pod` and the first part of the pod's uid, so two pods are never one group; the programs that run the cluster on the
+/// host itself (`k3s`, `containerd` and its shims) are named for what they are. Anything else is the host's own: empty.
+pub fn fallback_service(p: &Proc) -> String {
+    if let Some(r) = parse_cgroup(&p.cgroup) {
+        return format!("pod {}", r.pod_uid.chars().take(8).collect::<String>());
+    }
+    let n = p.name.as_str();
+    if n == "k3s" || n.starts_with("k3s-") {
+        "k3s".into()
+    } else if n == "containerd" || n.starts_with("containerd-") {
+        "containerd".into()
+    } else {
+        String::new()
+    }
+}
+
 /// The processes of one service (or of the host) together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
@@ -520,6 +537,22 @@ pub fn busy_text(kube: &dyn Kubectl, ns: &str, pod: &str) -> String {
     clip(&out, MAX_OUT)
 }
 
+/// KI-50903: the busiest pod by the processes that belong to it: the most processor (percent of one core, summed over its processes), memory breaks a tie.
+/// `None` when no process belongs to a pod (the cluster is off, or the table has not named them).
+pub fn busiest_pod(rows: &[Row]) -> Option<(String, String, f32)> {
+    let mut by: HashMap<(String, String), (f32, u64)> = HashMap::new();
+    for r in rows {
+        if let Some(l) = &r.label {
+            let e = by.entry((l.ns.clone(), l.pod.clone())).or_default();
+            e.0 += r.cpu;
+            e.1 += r.rss;
+        }
+    }
+    by.into_iter()
+        .max_by(|a, b| a.1 .0.partial_cmp(&b.1 .0).unwrap_or(std::cmp::Ordering::Equal).then(a.1 .1.cmp(&b.1 .1)).then(b.0.cmp(&a.0)))
+        .map(|((ns, pod), (cpu, _))| (ns, pod, cpu))
+}
+
 /// The text a person or model gets for `system_pod_busy`.
 pub fn busy_for(kube: &dyn Kubectl, table: &PodTable, ns: &str, pod: &str) -> Result<String, String> {
     if table.is_empty() {
@@ -529,3 +562,20 @@ pub fn busy_for(kube: &dyn Kubectl, table: &PodTable, ns: &str, pod: &str) -> Re
     Ok(busy_text(kube, &e.ns, &e.pod))
 }
 
+
+#[cfg(test)]
+mod busiest_tests {
+    use super::*;
+
+#[test]
+fn the_busiest_pod_is_the_one_with_the_most_processor_then_memory() {
+    let row = |pod: &str, cpu: f32, rss: u64| Row { pid: 1, user: String::new(), name: String::new(), cmd: String::new(), cpu, rss, label: Some(Label { ns: "n".into(), pod: pod.into(), service: pod.into(), container: String::new(), res: Res::default() }), near: false };
+    assert_eq!(busiest_pod(&[]), None);
+    let host = Row { label: None, ..row("x", 99.0, 1) };
+    assert_eq!(busiest_pod(&[host.clone()]), None, "host processes belong to no pod");
+    let v = vec![row("a", 10.0, 5), row("b", 7.0, 1), row("b", 6.0, 1), host, row("c", 12.0, 9)];
+    assert_eq!(busiest_pod(&v).map(|(_, p, _)| p), Some("b".to_string()), "b has 13 from two processes");
+    let tie = vec![row("a", 5.0, 1), row("c", 5.0, 9)];
+    assert_eq!(busiest_pod(&tie).map(|(_, p, _)| p), Some("c".to_string()), "memory breaks a tie");
+}
+}

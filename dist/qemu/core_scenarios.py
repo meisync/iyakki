@@ -1175,7 +1175,7 @@ def choice_of(label, row):
     A label ending in a full stop is a status sentence (`Look: Classic.`), never a choice."""
     if label.endswith("."):
         return None
-    for sep in (": ", " "):
+    for sep in ((": ", " ") if row == "Wallpaper" else (": ",)):  # the ' ' form belongs to the Wallpaper row only ('Look and screen' is a heading, not a choice of Look)
         if label.startswith(row + sep) and len(label) > len(row + sep):
             return label[len(row + sep):]
     return None
@@ -1562,9 +1562,15 @@ def sc_background(c):
     assert audit_after(c, t0, "desktop.wallpaper", "theme") or audit_after(c, t0, "desktop.wallpaper"), "the put-back is not audited"
     t1 = int(time.time()) - 1
     w = settings_open(c, "widgets", "Desktop widgets")
-    miss = has_words(w, "Widget board", "Stock bar", "Finnhub", "Off. Needs your yes before anything is sent.", "Show the widget board on the home screen", "Clock, calendar and today. Nothing leaves this computer.")
+    miss = has_words(w, "Widget board", "Stock bar", "Finnhub", "Show the widget board on the home screen", "Clock, calendar and today. Nothing leaves this computer.")
     assert not miss, "the Desktop widgets page lacks %s" % miss
-    assert any(b[4] == "Consent card (Stock bar)" for b in buttons_of(screen_app(c)[1])), "no consent card button for the stock bar"
+    # the stock bar's own sentence follows its switch: off says it needs a yes (and offers the consent card), on says where the symbols go (a computer whose owner has said yes)
+    stock_on = bool(re.search(r'switch "Stock bar on/off" = "on"', screen_app(c)[1]))
+    if stock_on:
+        assert has_words(w, "On. The symbols of your watch list go to finnhub.io.") == [], "the stock bar is on but its sentence does not say where the symbols go"
+    else:
+        assert not has_words(w, "Off. Needs your yes before anything is sent."), "the stock bar is off but its sentence does not say it needs a yes"
+        assert any(b[4] == "Consent card (Stock bar)" for b in buttons_of(screen_app(c)[1])), "no consent card button for the stock bar"
     # the board is a switch row now (no sentence says on or off): two presses, two audit lines with different details
     click_switch(c, "Show the widget board on the home screen")
     time.sleep(2.5)
@@ -1575,7 +1581,7 @@ def sc_background(c):
     sw2 = audit_after(c, t1, "settings.desktop_widgets")
     state1, state2 = [sw[-1]["detail"]], [sw2[-1]["detail"]]
     assert len(sw2) == len(sw) + 1 and state1[0] != state2[0], "the second press did not flip the board: %s then %s" % (state1, state2)
-    return "Appearance: the Plain background choice reached the core (desktop.wallpaper plain audited) and Theme default put it back; Desktop widgets (in the default SDK Settings): the board switch flipped (%s then %s) with an audit line (%s); the stock bar says it is off and sends nothing without a yes" % (state1[0], state2[0], sw[0]["detail"])
+    return "Appearance: the Plain background choice reached the core (desktop.wallpaper plain audited) and Theme default put it back; Desktop widgets (in the default SDK Settings): the board switch flipped (%s then %s) with an audit line (%s); the stock bar says %s" % (state1[0], state2[0], sw[0]["detail"], "it is on and where its symbols go (the owner said yes)" if stock_on else "it is off and sends nothing without a yes")
 
 
 SETTINGS_PAGES = [  # (area crate, search word, page label, a sentence the page shows when the real adapter answered)

@@ -92,6 +92,9 @@ Built as designed, with two differences: the descriptor number travels in the en
 
 ## Hot push: `iyakki dev push-apps` without a device restart (2026-11-27)
 
+**2026-12-20:** a restart of the UI program (a live push of it, a crash) no longer runs the boot display sequence: see
+[UI-RESTART-DEVICE-CHECK.md](UI-RESTART-DEVICE-CHECK.md) (quiet start, kept card handle, 20 s first-frame rule; KI-50700; device check pending).
+
 Owner demand: "we used to do hot deployments when there is no kernel change involved". What a real Lenovo showed the same day (measured, not a guess): the first push after a stock image is stored for the next start
 (the stock program has no live-restart code); a second `push-apps` was refused ("a patch called push-apps is live already ..."); a whole-file push is refused above 64 MB (the core is 148 MB); a hand-made patch
 under another id is accepted but "PID 1 files are never applied by patch apply"; and `iyakki live-restart PROGRAM` run through `dev shell` fails with "Permission denied" because the dev shell is an unprivileged

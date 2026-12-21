@@ -632,3 +632,49 @@ fn a_confirmed_reveal_card_runs_at_once_and_fades_out_after() {
     h.tick(12000);
     assert!(!has_text(&h.record(), "Show the values of this secret?"));
 }
+
+// ---- the cluster state follows the cluster while the screen stays open (KI-47163, KI-48371)
+
+fn has_control(l: &DisplayList, name: &str) -> bool {
+    names(l).iter().any(|n| n == name)
+}
+
+#[test]
+fn an_open_screen_learns_that_the_dev_cluster_was_stopped_and_offers_start_without_being_reopened() {
+    // KI-47163: after Stop in Settings the open tile said `not running (stopped). Start it to read it.` with no Start button until it was closed and opened again
+    let mem = MemK8s::demo();
+    let mut h = host(&mem);
+    h.tick(2500);
+    assert!(!has_control(&h.record(), "Start"), "running: no Start");
+    mem.set_cluster_state("managed", ClusterState::Stopped);
+    mem.set_down(Some("The dev cluster is not running (stopped). Start it to read it."));
+    h.tick(5000);
+    let l = h.record();
+    assert!(has_control(&l, "Start"), "the Start button appears on the next beat: {:?}", names(&l));
+    // Refresh reads the state too
+    mem.set_cluster_state("managed", ClusterState::Running);
+    mem.set_down(None);
+    tap(&mut h, "Refresh");
+    assert!(!has_control(&h.record(), "Start"), "running again after Refresh: no Start");
+}
+
+#[test]
+fn after_start_the_starting_line_and_the_start_button_go_when_the_cluster_runs() {
+    // KI-48371: `Starting the dev cluster...` and Start stayed on the screen although the nodes were Ready
+    let mem = MemK8s::demo();
+    mem.set_cluster_state("managed", ClusterState::Stopped);
+    let mut h = host(&mem);
+    h.tick(2500);
+    tap(&mut h, "Start");
+    let l = h.record();
+    assert!(has_text(&l, "Starting the dev cluster"), "{:?}", l.texts());
+    assert!(mem.asked().iter().any(|a| a == "start"));
+    mem.set_cluster_state("managed", ClusterState::Starting(String::new()));
+    h.tick(5000);
+    assert!(has_text(&h.record(), "Starting the dev cluster"), "still starting: the line stays");
+    mem.set_cluster_state("managed", ClusterState::Running);
+    h.tick(7500);
+    let l = h.record();
+    assert!(!has_text(&l, "Starting the dev cluster"), "the line goes once it runs: {:?}", l.texts());
+    assert!(!has_control(&l, "Start"), "{:?}", names(&l));
+}

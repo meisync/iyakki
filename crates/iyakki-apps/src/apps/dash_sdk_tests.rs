@@ -612,3 +612,38 @@ fn the_dash_tools_list_open_and_read_the_real_boards_and_refuse_in_the_engines_w
     assert!(!app.run_tool("dash_sources", "{}").unwrap().is_empty());
     assert!(app.run_tool("nothing", "{}").is_err());
 }
+
+// F-SDK-9903 (2026-12-19, real service): the shell's port over the REAL transport and a REAL Prometheus (the distribution's program, started
+// by the test on a port of its own). It needs `prometheus` on the machine, so it is run by name: `cargo test -p iyakki-apps --lib -- --ignored real_prometheus`.
+fn port_real(tag: &str) -> (CoreDashPort, Arc<Env>, Arc<Mutex<Vec<String>>>) {
+    let (_, env, audit) = port(tag);
+    let e = Env { deps: Deps { transport: Arc::new(iyakki_dash::connector::RealTransport), secrets: Arc::new(NoSecrets), runner: Arc::new(FakeRunner::new(&[])), path_ok: Arc::new(|_| true), work_dir: env.data_dir.clone(), cluster: Arc::new(iyakki_dash::cluster::NoCluster) }, user: env.user.clone(), policy: env.policy.clone(), data_dir: env.data_dir.clone(), home: env.home.clone(), now_ms: Arc::new(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64), vault_names: Arc::new(Vec::new), vault_set: Arc::new(|_, _| Ok(())), audit: env.audit.clone(), cache: iyakki_dash::multi::FetchCache::new(), people: Arc::new(iyakki_dash::tools::AnyPeople) };
+    let env = Arc::new(e);
+    (CoreDashPort::over(env.clone()), env, audit)
+}
+
+#[test]
+#[ignore = "starts a real Prometheus (the program `prometheus` must be installed)"]
+fn real_prometheus_is_tried_queried_for_a_panel_and_its_own_error_is_shown() {
+    let root = iyakki_testkit::TestRoot::new("dashpr");
+    let Some(prom) = iyakki_testkit::Prometheus::start(root.path()) else { return };
+    let (mut p, env, audit) = port_real("dash-real-prom");
+    let mut c = iyakki_dash::connector::SourceConfig { id: "prom".into(), kind: "prometheus".into(), name: "Prometheus (real)".into(), ..Default::default() };
+    c.values.insert("url".into(), prom.url());
+    env.sources().save(c).unwrap();
+    // trying the source reaches the real server
+    assert_eq!(p.test_source("prom").unwrap(), SourceState::Ok);
+    assert!(audit.lock().unwrap().iter().any(|l| l == "dash.source_test prom"));
+    // a board with a panel that asks for the real `up` and one that asks something Prometheus cannot parse
+    let mut d = Dashboard::new("real", "Real");
+    d.panels.push(Panel::new("up", "Up", "prom", Visual::Stat, "up", Grid::new(0, 0, 12, 4)));
+    d.panels.push(Panel::new("bad", "Bad", "prom", Visual::Stat, "up{", Grid::new(12, 0, 12, 4)));
+    env.dashboards().save(&d).unwrap();
+    p.open("real").unwrap();
+    let b = until(|| p.board().filter(|b| b.panels.iter().all(|x| !matches!(x.state, PanelState::Loading))));
+    assert_eq!(b.panels[0].state, PanelState::Ready, "the real answer of `up`");
+    assert!(matches!(&b.panels[1].state, PanelState::Failed(s) if s.contains("parse") || s.contains("unexpected")), "Prometheus's own sentence: {:?}", b.panels[1].state);
+    // a source that is not listening says so in words
+    drop(prom);
+    assert!(matches!(p.test_source("prom").unwrap(), SourceState::Failed(w) if !w.is_empty()));
+}

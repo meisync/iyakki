@@ -35,10 +35,10 @@ Public fields:
 
 ### const `NAMES`
 
-Every icon name. The first 45 are the older toolkit's 41 icons (its volume icon has five states, so here it is `volume-0` to `volume-4`); the last seven are small ones for buttons.
+Every icon name. The first 45 are the older toolkit's 41 icons (its volume icon has five states, so here it is `volume-0` to `volume-4`); the next seven are small ones for buttons and the next twelve are for the Voice toolbars (record, stop, copy, trash, undo, translate, send, play, pause, shorten, formal, chevron-left) the next five for the Lab (picture, eye, video, screen, compare) and `newspaper` for the News icon of the Stocks widget (lane stocksnews).
 
 ```rust
-pub const NAMES: [&str; 52] = [ , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , ]
+pub const NAMES: [&str; 70] = [ , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , ]
 ```
 
 ### fn `shapes`
@@ -72,4 +72,33 @@ A button with an icon in it: the face of the skin, the icon centred in the colou
 
 ```rust
 pub fn icon_button(c: &mut dyn Canvas, th: &crate::theme::Theme, m: &crate::size::Metrics, r: Rect, icon: &str, label: &str, action: u32) -> Rect
+```
+
+## `chaticons`  (`crates/iyakki-ui-sdk/src/chaticons.rs`)
+
+Lane chaticons (owner, 2026-12-16; KI-24500): which line icon a button of the Chat screen wears. The words of the button stay its name for the screen
+reader and for `input click "LABEL"`; only the drawn face gets the picture (`ButtonSpec.icon`, and `compact` where the row has no room for the words).
+The icons are the ones of [`crate::icons`] and [`crate::navicons`]; nothing is drawn here.
+
+### fn `icon_for`
+
+The icon for a Chat button by its label, or `None` for a label with no picture (it stays words). A label may carry a value after a colon ("Model: x")
+or a number ("Edit 2"); only the first word decides. "search" is kept for the search bar of the Chat view (lane chatselect).
+
+```rust
+pub fn icon_for(label: &str) -> Option<&'static str>
+```
+
+## `talesicons`  (`crates/iyakki-ui-sdk/src/talesicons.rs`)
+
+Lane talesui (owner, 2026-12-16): which line icon a control of the Tales toolbar wears. The words stay the control's name for the screen reader,
+`input click "LABEL"` and the chat tools; only the drawn face gets the picture. The icons are the ones of [`crate::icons`] and [`crate::navicons`].
+
+### fn `icon_for`
+
+The icon for a Tales control by its label, or `None` for a label with no picture. A label may carry a value after a colon ("Voice: x") or a number
+("Versions (2)"); only the first word decides ("Remove" and "Add" are the favourite toggle, which is a heart both ways).
+
+```rust
+pub fn icon_for(label: &str) -> Option<&'static str>
 ```

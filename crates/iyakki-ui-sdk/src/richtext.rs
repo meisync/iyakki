@@ -352,6 +352,12 @@ fn parse(src: &str) -> Doc {
     let mut doc = Doc { blocks: Vec::new(), links: Vec::new(), plain: Vec::new(), truncated };
     let mut code: Option<Vec<String>> = None;
     let push = |doc: &mut Doc, kind: Kind, spans: Vec<Span>, lines: Vec<String>| {
+        // KI-31100: a list item's marker is part of the plain text (a copy of several lines carries "1. " and the bullet), the words start after it
+        match &kind {
+            Kind::Bullet(_) => doc.plain.extend("\u{2022} ".chars()),
+            Kind::Number(_, n) => doc.plain.extend(format!("{n}. ").chars()),
+            _ => {}
+        }
         let start = doc.plain.len();
         match kind {
             Kind::Gap => {}
@@ -780,6 +786,8 @@ pub struct RichText {
     /// The words selected (first and last, inclusive) and where a drag began.
     sel: Option<(usize, usize)>,
     drag: Option<(usize, f32, f32)>,
+    /// KI-31100: the tap that ends a double or triple click keeps the selection it made.
+    skip_tap: bool,
     lit: Option<(usize, usize)>,
     hover: Option<u32>,
     focus_link: Option<usize>,
@@ -807,6 +815,7 @@ impl RichText {
             key: None,
             sel: None,
             drag: None,
+            skip_tap: false,
             lit: None,
             hover: None,
             focus_link: None,
@@ -989,6 +998,31 @@ impl RichText {
         })
     }
 
+    /// KI-31100: a double click (`n` 2) selects the word at a point, a triple click (`n` 3) the words of its block (a paragraph, a list item, a heading, a
+    /// quote, a cell run). True when something was selected.
+    pub fn select_click(&mut self, x: f32, y: f32, n: u8) -> bool {
+        if !self.inside(x, y) {
+            return false;
+        }
+        let Some(w) = self.word_at(x, y) else { return false };
+        self.skip_tap = true;
+        if n < 3 {
+            self.sel = Some((w, w));
+            return true;
+        }
+        let at = self.layout.words[w].start;
+        let Some(bi) = self.doc.blocks.iter().rposition(|b| b.start <= at) else { return false };
+        let (from, to) = (self.doc.blocks[bi].start, self.doc.blocks.get(bi + 1).map_or(usize::MAX, |b| b.start));
+        let inside: Vec<usize> = (0..self.layout.words.len()).filter(|&i| (from..to).contains(&self.layout.words[i].start)).collect();
+        match (inside.iter().min(), inside.iter().max()) {
+            (Some(&a), Some(&b)) => {
+                self.sel = Some((a, b));
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Light the words `first` to `last` (inclusive), or none.
     pub fn set_lit(&mut self, words: Option<(usize, usize)>) {
         self.lit = words.map(|(a, b)| (a.min(b), a.max(b)));
@@ -1080,6 +1114,12 @@ impl RichText {
                 }
                 None => RichEvent::None,
             },
+            // KI-31100: the body takes no press any more (the mouse selects there), so a click on the text that is no link is what clears the selection
+            Gesture::Tap { .. } if std::mem::take(&mut self.skip_tap) => RichEvent::None,
+            Gesture::Tap { x, y } if self.inside(x, y) => {
+                let had = self.sel.take().is_some() || self.focus_link.take().is_some();
+                if had { RichEvent::Changed } else { RichEvent::None }
+            }
             Gesture::Drag { dx, dy } | Gesture::DragEnd { dx, dy } => match self.drag {
                 Some((anchor, x0, y0)) => {
                     if let Some(h) = self.word_at(x0 + dx, y0 + dy) {
@@ -1374,7 +1414,7 @@ impl RichText {
         let bottom = (org.1 + self.layout.height).min(bounds.bottom());
         if bottom > top && w > 0.0 && !self.layout.words.is_empty() {
             let value: String = self.doc.plain.iter().take(400).collect();
-            c.hit(Rect::new(bounds.x.max(org.0), top, w.min(bounds.w), bottom - top), Hit::new(self.base + A_BODY, "Text", Role::Text).with_value(value.trim_end()));
+            c.hit(Rect::new(bounds.x.max(org.0), top, w.min(bounds.w), bottom - top), Hit::new(self.base + A_BODY, "Text", Role::Text).with_value(value.trim_end()).passive());
         }
         // code block backgrounds and their Copy buttons
         let blocks: Vec<(usize, BlockBox)> = self.doc.blocks.iter().enumerate().filter(|(_, b)| b.kind == Kind::Code).map(|(i, _)| i).zip(self.layout.boxes.iter().filter(|b| b.code).cloned()).collect();

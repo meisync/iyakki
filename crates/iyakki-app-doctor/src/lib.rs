@@ -212,6 +212,8 @@ impl DoctorApp {
         self.port.audit("doctor.fix", f.id);
         match fix.action {
             FixAction::Settings(item) => self.request = Some(("settings".into(), item.into())),
+            // the Store's Setup page at the item: the person reads the licence there and presses Install (nothing is installed from here)
+            FixAction::Store(item) => self.request = Some(("store".into(), item.into())),
             FixAction::ExtendDeveloperMode => {
                 if !self.admin {
                     // not allowed to change it: the page says who can

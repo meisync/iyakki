@@ -29,6 +29,30 @@ fn the_real_build_facet_says_no_for_a_map_without_this_version() {
 }
 
 #[test]
+fn the_build_request_is_recorded_by_the_core_in_its_data_folder_and_the_api_default_says_unavailable() {
+    // the Store (a separate program) asks over the facet; before this the call was the quiet default and the card said "unavailable"
+    let d = tmp("buildreq");
+    crate::facets_b1::request_build_in(Some(&d), &d.join("unused-device-folder")).unwrap();
+    assert!(crate::avbuild::take_request(&d), "the marker is there once");
+    assert!(!crate::avbuild::take_request(&d), "and only once");
+    assert!(!d.join("unused-device-folder").exists(), "a tenant's folder wins and the device folder is left alone");
+    // KI-47003: the device core has no tenant variable; it records in its own data folder, which does not have `addons` yet
+    let root = iyakki_testkit::TestRoot::new("qibuild");
+    let device = root.join("var-lib-iyakki");
+    assert!(!device.exists(), "the folder is not there before the request (the real /var/lib/iyakki/addons did not exist either)");
+    crate::facets_b1::request_build_in(None, &device).expect("a core without a tenant folder uses its own data folder");
+    assert!(device.join("addons").join(".build-request").is_file(), "the marker is written where the install job reads it");
+    assert!(crate::avbuild::take_request(&device), "the install job takes it once");
+    assert!(!crate::avbuild::take_request(&device));
+    // the folder the real facet chooses without the variable is the system's data folder
+    assert_eq!(crate::facets_b1::core_data_dir(None), crate::webengine::package_data_dir());
+    assert_eq!(crate::facets_b1::core_data_dir(Some(std::path::PathBuf::from("/srv/tenant"))), std::path::PathBuf::from("/srv/tenant"));
+    struct Quiet;
+    impl iyakki_agent_api::AvBuildFacet for Quiet {}
+    assert!(iyakki_agent_api::AvBuildFacet::request_build(&Quiet).unwrap_err().starts_with("unavailable"));
+}
+
+#[test]
 fn the_real_ai_machine_shows_an_unknown_item_and_names_hidden_ones_by_id() {
     let m = crate::aiprofile::this_machine(0);
     assert_eq!(AiMachine::visibility(&m, "no-such-item", false), Vis::Show);

@@ -18,6 +18,10 @@ use crate::files::{DirListing, FilesError, FilesPort, MemFiles};
 pub const SPEED_STEP: f32 = 0.05;
 pub const SPEED_MIN: f32 = 0.7;
 pub const SPEED_MAX: f32 = 1.5;
+/// READ ALOUD's own range (the same 50 to 200 percent as Settings > Voice and the engines' clamp), and its presets.
+pub const READ_SPEED_MIN: f32 = 0.5;
+pub const READ_SPEED_MAX: f32 = 2.0;
+pub const SPEED_PRESETS: [f32; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 /// The longest text the box takes (characters).
 pub const MAX_TEXT: usize = 20_000;
 
@@ -67,11 +71,13 @@ pub struct ReadState {
     pub fraction: f32,
     /// The characters of the text that the sentence being said covers.
     pub range: (usize, usize),
+    /// The characters of the word being said (inside `range`, same character offsets, never bytes), when the engine gives timing; `None` draws the sentence only.
+    pub word: Option<(usize, usize)>,
 }
 
 impl ReadState {
     pub fn idle() -> ReadState {
-        ReadState { status: Reading::Idle, chunk: 0, chunks: 0, fraction: 0.0, range: (0, 0) }
+        ReadState { status: Reading::Idle, chunk: 0, chunks: 0, fraction: 0.0, range: (0, 0), word: None }
     }
 
     /// The reading is going on (playing, waiting for a piece, or paused).
@@ -108,6 +114,12 @@ pub trait VoicePort {
     fn read_resume(&mut self);
     /// Stop reading.
     fn read_stop(&mut self);
+    /// The reading speed saved in Settings > Voice (`None`: this host keeps none).
+    fn saved_speed(&mut self) -> Option<f32> {
+        None
+    }
+    /// Keep the reading speed in Settings > Voice (a host that keeps none does nothing; a person without the right to change settings keeps it for this run only).
+    fn save_speed(&mut self, _speed: f32) {}
     /// The language the text looks like, and a warning when `voice` cannot read it (`None`: too little text to tell, or this host does not look).
     fn language_note(&mut self, _text: &str, _voice: &str) -> Option<LanguageNote> {
         None
@@ -141,10 +153,49 @@ pub fn pieces(text: &str) -> Vec<(usize, usize)> {
     out
 }
 
+/// The words of the piece `range` of `text` (characters): runs of non-blank characters, without the marks around them. Offsets count characters, so Indic
+/// letters with their vowel signs and emoji stay whole. Pure: the fakes and the tests use it, and a core that only has a sentence can too.
+pub fn words_in(text: &[char], range: (usize, usize)) -> Vec<(usize, usize)> {
+    let end = range.1.min(text.len());
+    let edge = |c: char| c.is_ascii_punctuation() || matches!(c, '\u{2018}' | '\u{2019}' | '\u{201C}' | '\u{201D}' | '\u{2026}' | '\u{2014}' | '\u{2013}' | '\u{3001}' | '\u{3002}' | '\u{0964}');
+    let mut out = Vec::new();
+    let mut i = range.0.min(end);
+    while i < end {
+        if text[i].is_whitespace() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < end && !text[i].is_whitespace() {
+            i += 1;
+        }
+        let (mut a, mut b) = (start, i);
+        while a < b && edge(text[a]) {
+            a += 1;
+        }
+        while b > a && edge(text[b - 1]) {
+            b -= 1;
+        }
+        if a < b {
+            out.push((a, b));
+        }
+    }
+    out
+}
+
 struct Job {
     ranges: Vec<(usize, usize)>,
     at: usize,
     paused: bool,
+    /// The text, and the word of the sentence being said (only when the fake has word timing on).
+    chars: Vec<char>,
+    word: usize,
+}
+
+impl Job {
+    fn word_range(&self, timed: bool) -> Option<(usize, usize)> {
+        timed.then(|| words_in(&self.chars, self.ranges[self.at]).get(self.word).copied()).flatten()
+    }
 }
 
 struct Mem {
@@ -157,6 +208,8 @@ struct Mem {
     calls: Vec<String>,
     audit: Vec<(String, String)>,
     job: Option<Job>,
+    /// The fake gives the word being said (a real engine without timing gives none).
+    timed: bool,
     done: bool,
     failed: Option<String>,
     /// The voices that read English only (the language note warns for any other language).
@@ -165,6 +218,7 @@ struct Mem {
     /// F-SDK-9965: the file the made-up chooser door holds for the app, and every path the app took (a test reads it to see that only a chosen file was read).
     ticket: Option<String>,
     picked_reads: Vec<String>,
+    saved_speed: Option<f32>,
 }
 
 /// The files of the made-up computer, shared by the clones of one [`MemVoice`].
@@ -219,12 +273,14 @@ impl MemVoice {
             calls: Vec::new(),
             audit: Vec::new(),
             job: None,
+            timed: false,
             done: false,
             failed: None,
             english_only: vec!["local".into()],
             clipboard: None,
             ticket: None,
             picked_reads: Vec::new(),
+            saved_speed: None,
         })), SharedFiles(Rc::new(RefCell::new(MemFiles::new()))))
     }
 
@@ -254,6 +310,11 @@ impl MemVoice {
     pub fn set_allowed(&self, on: bool) {
         self.s().allowed = on;
     }
+    /// Tests: the speed Settings > Voice already holds.
+    pub fn set_saved_speed(&self, v: Option<f32>) {
+        self.s().saved_speed = v;
+    }
+
     pub fn set_output(&self, r: Result<(), &str>) {
         self.s().output = r.map_err(str::to_string);
     }
@@ -263,12 +324,33 @@ impl MemVoice {
         s.job = None;
         s.failed = Some(why.into());
     }
+    /// The fake gives the word being said (`true`) or only the sentence, as an engine without timing does (`false`, the default).
+    pub fn set_word_timing(&self, on: bool) {
+        self.s().timed = on;
+    }
+    /// The word being said ends: the next word of the sentence is said, or the next sentence starts. A paused reading does not move.
+    pub fn step_word(&self) {
+        let more = {
+            let mut s = self.s();
+            match s.job.as_mut() {
+                Some(j) if !j.paused => {
+                    j.word += 1;
+                    j.word >= words_in(&j.chars, j.ranges[j.at]).len()
+                }
+                _ => false,
+            }
+        };
+        if more {
+            self.step();
+        }
+    }
     /// The sentence being said ends: the next one starts, or the reading is done.
     pub fn step(&self) {
         let mut s = self.s();
         let end = match s.job.as_mut() {
             Some(j) if !j.paused => {
                 j.at += 1;
+                j.word = 0;
                 j.at >= j.ranges.len()
             }
             _ => false,
@@ -332,16 +414,26 @@ impl VoicePort for MemVoice {
         }
         let n = ranges.len();
         s.audit.push(("voice.read".into(), format!("{} characters with {voice}", text.chars().count())));
-        s.job = Some(Job { ranges, at: from.min(n - 1), paused: false });
+        s.job = Some(Job { ranges, at: from.min(n - 1), paused: false, chars: text.chars().collect(), word: 0 });
         s.done = false;
         s.failed = None;
         Ok(n)
     }
 
+    fn saved_speed(&mut self) -> Option<f32> {
+        self.s().saved_speed
+    }
+
+    fn save_speed(&mut self, speed: f32) {
+        let mut s = self.s();
+        s.calls.push(format!("save_speed {speed:.2}"));
+        s.saved_speed = Some(speed);
+    }
+
     fn read_state(&mut self) -> ReadState {
         let s = self.0.borrow();
         if let Some(j) = &s.job {
-            return ReadState { status: if j.paused { Reading::Paused } else { Reading::Playing }, chunk: j.at, chunks: j.ranges.len(), fraction: j.at as f32 / j.ranges.len() as f32, range: j.ranges[j.at] };
+            return ReadState { status: if j.paused { Reading::Paused } else { Reading::Playing }, chunk: j.at, chunks: j.ranges.len(), fraction: j.at as f32 / j.ranges.len() as f32, range: j.ranges[j.at], word: j.word_range(s.timed) };
         }
         if let Some(e) = &s.failed {
             return ReadState { status: Reading::Failed(e.clone()), ..ReadState::idle() };
@@ -432,6 +524,84 @@ mod tests {
         assert_eq!(pieces("Hello there. How are you? Fine!"), vec![(0, 12), (12, 25), (25, 31)]);
         assert_eq!(pieces("...  ?!"), vec![]);
         assert_eq!(pieces("one\ntwo"), vec![(0, 4), (4, 7)]);
+    }
+
+    fn spoken(m: &mut MemVoice, text: &str) -> String {
+        let chars: Vec<char> = text.chars().collect();
+        let w = m.read_state().word.expect("a word");
+        chars[w.0..w.1].iter().collect()
+    }
+
+    // F-VOICE-04 (word highlight, test first): a reader that has timings gives the word being said, in characters of the text.
+    #[test]
+    fn a_reader_with_word_timing_gives_the_word_being_said_and_it_advances_word_by_word_into_the_next_sentence() {
+        let text = "Hello, brave world. Next one!";
+        let mut m = MemVoice::demo();
+        m.set_word_timing(true);
+        m.read_start(text, "local", 1.0, 0).unwrap();
+        let said: Vec<String> = (0..4)
+            .map(|_| {
+                let w = spoken(&mut m, text);
+                m.step_word();
+                w
+            })
+            .collect();
+        assert_eq!(said, ["Hello", "brave", "world", "Next"], "the marks around a word are not part of it; a sentence's last word moves on to the next sentence");
+        assert_eq!(m.read_state().chunk, 1, "still in the second sentence");
+        m.step_word();
+        assert_eq!(m.read_state().status, Reading::Done);
+        assert_eq!(m.read_state().word, None, "nothing is said after the end");
+    }
+
+    #[test]
+    fn a_reader_without_timing_gives_the_sentence_only() {
+        let mut m = MemVoice::demo();
+        m.read_start("One two. Three.", "local", 1.0, 0).unwrap();
+        assert_eq!(m.read_state().word, None);
+        assert_eq!(m.read_state().range, (0, 8));
+        m.step_word();
+        assert_eq!(m.read_state().word, None, "still the sentence only after the clock moves");
+    }
+
+    #[test]
+    fn a_paused_reading_keeps_its_word_and_resumes_from_it() {
+        let text = "one two three.";
+        let mut m = MemVoice::demo();
+        m.set_word_timing(true);
+        m.read_start(text, "local", 1.0, 0).unwrap();
+        m.step_word();
+        m.read_pause();
+        let at = m.read_state().word;
+        m.step_word();
+        m.step_word();
+        assert_eq!((m.read_state().word, m.read_state().status), (at, Reading::Paused), "paused: frozen");
+        m.read_resume();
+        m.step_word();
+        assert_eq!(spoken(&mut m, text), "three");
+    }
+
+    #[test]
+    fn word_offsets_count_characters_not_bytes_for_indic_text_and_emoji() {
+        let text = "\u{0BA8}\u{0BAE}\u{0BB8}\u{0BCD}\u{0B95}\u{0BBE}\u{0BB0}\u{0BAE}\u{0BCD} \u{0B89}\u{0BB2}\u{0B95}\u{0BAE}\u{0BCD}\u{0964} \u{1F600} ok.";
+        let chars: Vec<char> = text.chars().collect();
+        let words = words_in(&chars, (0, chars.len()));
+        let got: Vec<String> = words.iter().map(|(a, b)| chars[*a..*b].iter().collect()).collect();
+        assert_eq!(got.len(), 4, "{got:?}");
+        assert_eq!(words[0], (0, 9), "the first word is nine characters (and many more bytes)");
+        assert_eq!(got[1].chars().last(), Some('\u{0BCD}'), "the danda after the second word is not part of it");
+        assert_eq!(got[2], "\u{1F600}");
+        assert_eq!(got[3], "ok");
+        assert!(text.len() > chars.len() * 2, "the text really has multi-byte characters");
+    }
+
+    #[test]
+    fn words_in_stays_inside_its_range_and_copes_with_blank_and_mark_only_text() {
+        let chars: Vec<char> = "  ... -- \n".chars().collect();
+        assert!(words_in(&chars, (0, 100)).is_empty());
+        assert!(words_in(&[], (0, 5)).is_empty());
+        let t: Vec<char> = "alpha beta gamma".chars().collect();
+        assert_eq!(words_in(&t, (6, 10)), vec![(6, 10)]);
+        assert_eq!(words_in(&t, (9, 3)), vec![], "a backwards range has no words");
     }
 
     #[test]

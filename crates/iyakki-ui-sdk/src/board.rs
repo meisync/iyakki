@@ -170,6 +170,19 @@ pub trait BoardPort {
     fn agent_choose(&mut self, _key: &str, _path: &str, _first: &str) -> Result<String, String> {
         Err(NO_AGENTS.into())
     }
+    /// The view a wide pane opens on, as the person chose it (F-SDK-3101): `Some(true)` the columns, `Some(false)` the list, `None` when the port keeps no choice.
+    fn first_view(&mut self) -> Option<bool> {
+        None
+    }
+    /// Keep the person's choice of the view a wide pane opens on (the columns or the list). A preference of the person's, so a read-only board may keep it.
+    fn set_first_view(&mut self, _columns: bool) -> Result<String, String> {
+        Err("This board keeps no choice of the view it opens on.".into())
+    }
+    /// A sentence the host (the AI IDE) has for the person about something it was asked to do (an agent that could not start, and why): once, with whether it
+    /// went well. The app shows it and reads the agents again.
+    fn take_said(&mut self) -> Option<(String, bool)> {
+        None
+    }
     /// What happens to rows that become ready (`ask`, `auto` or `leave`).
     fn ready_policy(&mut self) -> String {
         "ask".into()
@@ -215,6 +228,7 @@ pub const NO_HOST: &str = "This board is not inside the AI IDE, so there is nowh
 #[derive(Default)]
 struct Mem {
     file: String,
+    totals: Option<String>,
     rows: Vec<Row>,
     undo: Vec<Vec<Row>>,
     read_only: bool,
@@ -231,6 +245,8 @@ struct Mem {
     host: bool,
     details: Vec<(String, AgentDetail)>,
     policy: String,
+    first_view: Option<bool>,
+    said: Vec<(String, bool)>,
     /// When set, the port answers `plan_run` with a card showing this line (the core's runner behaviour).
     card: Option<String>,
     /// The token of the card handed out and not yet answered.
@@ -251,6 +267,11 @@ impl MemBoard {
             m.runner = true;
         }
         b
+    }
+
+    /// The host has a sentence for the person (a test of what the port's `take_said` hands the app).
+    pub fn host_says(&self, text: &str, ok: bool) {
+        self.0.borrow_mut().said.push((text.to_string(), ok));
     }
 
     /// A small project: nine rows over the five statuses, two phases, notes, blockers and tests.
@@ -336,6 +357,11 @@ impl MemBoard {
         self.0.borrow_mut().members = m;
     }
 
+    /// The header's totals line as the core writes it (the default is the short one of this fake).
+    pub fn set_totals(&self, t: &str) {
+        self.0.borrow_mut().totals = Some(t.to_string());
+    }
+
     /// Whether a host (the AI IDE) takes hand-offs.
     pub fn set_host(&self, on: bool) {
         self.0.borrow_mut().host = on;
@@ -395,7 +421,7 @@ impl BoardPort for MemBoard {
                 lanes.push(r.status.clone());
             }
         }
-        Ok(Snapshot { name: m.file.clone(), rows: m.rows.clone(), lanes, totals: totals_of(&m.rows), read_only: m.read_only, can_undo: !m.undo.is_empty(), hosted: m.host })
+        Ok(Snapshot { name: m.file.clone(), rows: m.rows.clone(), lanes, totals: m.totals.clone().unwrap_or_else(|| totals_of(&m.rows)), read_only: m.read_only, can_undo: !m.undo.is_empty(), hosted: m.host })
     }
 
     fn move_row(&mut self, id: &str, status: &str, comment: &str) -> Result<String, String> {
@@ -698,6 +724,21 @@ impl BoardPort for MemBoard {
         }
         f.chosen = first.to_string();
         Ok(format!("{first}'s change to {path} goes first."))
+    }
+
+    fn first_view(&mut self) -> Option<bool> {
+        self.0.borrow().first_view
+    }
+
+    fn take_said(&mut self) -> Option<(String, bool)> {
+        let mut m = self.0.borrow_mut();
+        if m.said.is_empty() { None } else { Some(m.said.remove(0)) }
+    }
+
+    fn set_first_view(&mut self, columns: bool) -> Result<String, String> {
+        self.enter(format!("first_view {}", if columns { "columns" } else { "list" }))?;
+        self.0.borrow_mut().first_view = Some(columns);
+        Ok(format!("A wide pane opens on the {}.", if columns { "columns" } else { "list" }))
     }
 
     fn ready_policy(&mut self) -> String {

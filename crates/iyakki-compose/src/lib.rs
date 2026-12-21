@@ -10,6 +10,7 @@
 //! `wire` is idempotent; the first call wins (the installers are one-shot cells).
 
 pub mod frames;
+pub mod cameras_served;
 pub mod rpc;
 
 use std::sync::Arc;
@@ -36,6 +37,10 @@ fn install_env_start() {
     let _ = iyakki_shellenv::install_start(iyakki_shellenv::Start { agent: agent_arc, open_services, web_budget });
     // the tools of the SDK apps open on the screen reach the assistant of this program through the broker the UI socket fills (F-SDK-2480, D-APPTOOLS-01)
     let _ = iyakki_chatrun::apps::app_tools::install_broker_host();
+    // what the built-in apps declare about their assistant tools and skills: one registry, read by the bridge, the tool groups and the skill selection (F-ASSIST-58)
+    for why in iyakki_chatrun::apps::toolreg_builtin::register() {
+        eprintln!("iyakki: a tool declaration was refused: {why}");
+    }
 }
 
 /// Install what the apps are given from the agent (the feature `apps-wiring`, the dev and in-process paths): the real agent facade, the host facts, the file
@@ -123,21 +128,41 @@ fn run_cx_maker(env: &iyakki_shellenv::ShellEnv, core: Arc<std::sync::OnceLock<s
 /// machine's services, the model and the metered chat, exactly as the CHAT tile builds it (moved here from the shell with F-SDK-1360: the core builds it without naming the shell). The accounts are read at each start, so a role or
 /// policy change applies to the next run.
 pub fn core_run_starter(env: &iyakki_shellenv::ShellEnv) -> Arc<dyn iyakki_agent_api::RunStarter> {
+    let cx_for = core_cx_for(env);
+    // F-IDE-94: the AI IDE's task managers are the core's, and so is their runner (it cannot cross the UI socket): built over the same account context
+    iyakki_agent::work_hub::for_data(env.data_dir()).set_core_runs(Arc::new(CoreTaskRuns(cx_for.clone())));
+    Arc::new(iyakki_chatrun::apps::core_run::CoreRunStarter::new(cx_for))
+}
+
+/// The context maker of the core: the account's own session over this environment, kept alive with the core it runs against.
+pub fn core_cx_for(env: &iyakki_shellenv::ShellEnv) -> iyakki_chatrun::apps::core_run::CxFor {
     let accounts = env.store.clone();
     let policy_of: PolicyOf = Arc::new(move |user: &str| accounts.lock().ok().and_then(|s| s.get(user).map(|r| r.policy())));
     let core: Arc<dyn iyakki_core_api::Core> = core_over(env, Arc::new(iyakki_chatrun::apps::StorePolicies(env.store.clone())), Arc::new(iyakki_chatrun::apps::AuditLogSink(env.audit.clone())), policy_of);
     let cell = Arc::new(std::sync::OnceLock::new());
     let _ = cell.set(Arc::downgrade(&core));
-    // the starter keeps the core it runs against alive for as long as it lives
+    // the maker keeps the core it runs against alive for as long as it lives
     let cx_for = run_cx_maker(env, cell);
     let keep = core;
-    let cx_for: iyakki_chatrun::apps::core_run::CxFor = Arc::new(move |u: &str| {
+    Arc::new(move |u: &str| {
         let _ = &keep;
         cx_for(u)
-    });
-    // F-IDE-94: the AI IDE's task managers are the core's, and so is their runner (it cannot cross the UI socket): built over the same account context
-    iyakki_agent::work_hub::for_data(env.data_dir()).set_core_runs(Arc::new(CoreTaskRuns(cx_for.clone())));
-    Arc::new(iyakki_chatrun::apps::core_run::CoreRunStarter::new(cx_for))
+    })
+}
+
+/// My IYAKKI served by the core (KI-24700): for a person's name, the words that name the model (or the reason it cannot run) and the worker, both built in the core
+/// from the account's own context (`iyakki_chatrun::apps::mine_spawn`).
+pub fn mine_hook(env: &iyakki_shellenv::ShellEnv) -> iyakki_ui_rpc::MineHook {
+    mine_hook_over(core_cx_for(env))
+}
+
+/// [`mine_hook`] over a context maker (a test gives its own).
+pub fn mine_hook_over(cx_for: iyakki_chatrun::apps::core_run::CxFor) -> iyakki_ui_rpc::MineHook {
+    let (c1, c2) = (cx_for.clone(), cx_for);
+    iyakki_ui_rpc::MineHook {
+        model: Arc::new(move |user: &str| iyakki_chatrun::apps::mine_spawn::mine_model(&c1(user).ok_or_else(|| format!("there is no account {user}"))?)),
+        start: Arc::new(move |user: &str| iyakki_chatrun::apps::mine_spawn::mine_spawn(&c2(user).ok_or_else(|| format!("there is no account {user}"))?).map(|(w, _)| w)),
+    }
 }
 
 /// The runner and hooks the core gives the task managers it owns (F-IDE-94): made from the account's own session each time, so a role, policy or
@@ -194,6 +219,13 @@ impl iyakki_agent::embedassist::AssistantHost for ChatWindowHost {
     fn card_cleared(&self, user: &str, session: &str, call: &str) {
         self.base.card_cleared(user, session, call)
     }
+    /// KI-49824: the list of the runs that go on is the services host's; without these two the trait defaults listed no turn of the assistant window.
+    fn run_going(&self, user: &str, app: &str, conversation: &str, text: &str, stop: Arc<std::sync::atomic::AtomicBool>, decide: std::sync::mpsc::Sender<(String, iyakki_agent::agent::Verdict)>) {
+        self.base.run_going(user, app, conversation, text, stop, decide)
+    }
+    fn run_over(&self, user: &str, app: &str, conversation: &str) {
+        self.base.run_over(user, app, conversation)
+    }
     /// F-SDK-8600, F-SDK-7410: the kept chat and the external agent runs are the services host's; without these three the trait defaults kept nothing and
     /// ran no external agent on a real device (the same hole KI-3936 was).
     fn keep_chat(&self, user: &str, app: &str, conversation: &str, chat: &iyakki_agent::embedassist::KeptChat) -> Result<(), String> {
@@ -211,6 +243,17 @@ impl iyakki_agent::embedassist::AssistantHost for ChatWindowHost {
     }
     fn keep_approvals(&self, user: &str, on: bool) -> Result<(), String> {
         self.base.keep_approvals(user, on)
+    }
+    /// Lane picfwd (KI-34900, KI-35000): the picture reads are the services host's; without these three the trait defaults (no, none, none) answered on a real device
+    /// and the log said `local not offered`.
+    fn pictures_offered(&self, user: &str) -> bool {
+        self.base.pictures_offered(user)
+    }
+    fn fetch_picture(&self, user: &str, url: &str) -> Option<Result<iyakki_agent::chatpicture::PictureBytes, String>> {
+        self.base.fetch_picture(user, url)
+    }
+    fn read_local_picture(&self, user: &str, path: &str) -> Option<Result<iyakki_agent::chatpicture::PictureBytes, String>> {
+        self.base.read_local_picture(user, path)
     }
     fn account_tools(&self, user: &str, app: &str, conversation: &str, text: &str) -> Option<iyakki_agent::embedassist::AccountTools> {
         let cx = (self.cx_for)(user)?;
@@ -236,7 +279,7 @@ pub fn embedded_assistant_core(env: &iyakki_shellenv::ShellEnv, policy_of: Polic
     let services = real_services(&env.services);
     let cell: Arc<std::sync::OnceLock<std::sync::Weak<dyn iyakki_core_api::Core>>> = Arc::new(std::sync::OnceLock::new());
     let host = Arc::new(ChatWindowHost { base: iyakki_agent::embedassist::ServicesHost { services: services.clone(), chat: env.chat.clone(), policy_of: policy_of.clone() }, cx_for: run_cx_maker(env, cell.clone()) });
-    let core = Arc::new(iyakki_agent::corehandle::AgentCore::new(services).with_assistant(host.clone(), audit).with_embedded_cameras(policy_of));
+    let core = Arc::new(iyakki_agent::corehandle::AgentCore::new(services).with_assistant(host.clone(), audit.clone()).with_shared_media(audit.clone(), policy_of.clone()).with_browser_guards(audit, policy_of.clone()).with_embedded_cameras(policy_of));
     let as_core: Arc<dyn iyakki_core_api::Core> = core.clone();
     let _ = cell.set(Arc::downgrade(&as_core));
     static KEEP: std::sync::Mutex<Vec<Arc<iyakki_agent::corehandle::AgentCore>>> = std::sync::Mutex::new(Vec::new());
@@ -263,7 +306,8 @@ fn core_over(env: &iyakki_shellenv::ShellEnv, policies: Arc<dyn iyakki_core_api:
         iyakki_agent::corehandle::AgentCore::new(services)
             .with_policies(policies)
             .with_assistant(host, audit.clone())
-            .with_media(audit, policy_of.clone())
+            .with_shared_media(audit.clone(), policy_of.clone())
+            .with_browser_guards(audit, policy_of.clone())
             .with_embedded_cameras(policy_of),
     );
     let _ = cell.set(Arc::downgrade(&core));

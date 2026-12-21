@@ -435,7 +435,7 @@ impl Gfx {
     pub fn hit(&mut self, rect: R, ev: Event, label: &str) {
         let rect = R::new(rect.x, rect.y + self.oy, rect.w, rect.h);
         self.note_ink(rect.y, rect.y + rect.h);
-        self.hits.push(Hit { rect, ev, label: label.into(), release: false });
+        self.hits.push(Hit { rect, ev, label: label.into(), release: false, passive: false });
     }
 
     /// F-DEV-26: say what the region just registered is (see [`Gfx::widget_cap`]); nothing is kept unless a capture is on. A field flagged secret
@@ -447,6 +447,14 @@ impl Gfx {
                 let value = if state & 16 != 0 { String::new() } else { value.chars().take(400).collect() };
                 v.push(WidgetNote { rect: R::new(rect.x, rect.y + oy, rect.w, rect.h), name: name.to_string(), role, state, value });
             }
+        }
+    }
+
+    /// KI-31100: a region that is read but takes no press (the shell looks past it when a press lands).
+    pub fn hit_passive(&mut self, rect: R, ev: Event, label: &str) {
+        self.hit(rect, ev, label);
+        if let Some(h) = self.hits.last_mut() {
+            h.passive = true;
         }
     }
 

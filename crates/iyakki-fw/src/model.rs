@@ -116,7 +116,7 @@ impl Preset {
     pub fn explain(self) -> &'static str {
         match self {
             Preset::Ssh => "Lets other computers on your local network open an SSH session, when an SSH server runs on this machine.",
-            Preset::RemoteDesktop => "Lets a browser on your local network (or anywhere, on a cloud machine) open this machine's web desktop. Without it you cannot reach web mode from another device.",
+            Preset::RemoteDesktop => "Keeps TCP 8443 open for a browser on your local network (or anywhere, on a cloud machine), also while no web front end listens. Off by default: Remote access and the boot front end open the port by themselves while they run.",
             Preset::SharedFolders => "Lets your local network reach shared folders (ports 8081-8180, where Shared folders picks its ports).",
             Preset::K3sApi => "Lets other computers on your local network talk to this machine's Kubernetes API. Off keeps the cluster private to this machine.",
             Preset::NodePorts => "Lets your local network reach services the dev cluster publishes on NodePorts. Local use on this machine always works without it.",
@@ -184,7 +184,7 @@ pub const MAX_RULES: usize = 200;
 
 impl Default for Config {
     fn default() -> Config {
-        Config { version: CONFIG_VERSION, enabled: true, rules: Vec::new(), presets: vec![Preset::RemoteDesktop], ping: Ping::Local, trust_containers: true, refresh_minutes: 5, next_id: 1, vpn_local: false, outgoing: crate::outbound::OutConfig::default() }
+        Config { version: CONFIG_VERSION, enabled: true, rules: Vec::new(), presets: vec![], ping: Ping::Local, trust_containers: true, refresh_minutes: 5, next_id: 1, vpn_local: false, outgoing: crate::outbound::OutConfig::default() }
     }
 }
 

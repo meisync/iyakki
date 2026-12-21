@@ -482,8 +482,7 @@ impl ServicesHandle for RemoteServicesHandle {
         <Arc<dyn iyakki_shared::agent::Tools> as Lost>::lost(NOT_SERVED)
     }
     fn system_speaker(&self) -> Box<dyn iyakki_shared::voiceassist::Speaker> {
-        let _ = ();
-        <Box<dyn iyakki_shared::voiceassist::Speaker> as Lost>::lost(NOT_SERVED)
+        self.m_system_speaker()
     }
     fn user_tools(&self, user: &str, policy: iyakki_sec::policy::Policy, host: Arc<dyn iyakki_core_api::HostApi>, mcp: Vec<iyakki_shared::mcp::ServerSpec>, request: Option<&str>, cwd: Option<&Path>) -> Arc<dyn iyakki_shared::agent::Tools> {
         let _ = (user, policy, host, mcp, request, cwd, );
@@ -551,6 +550,9 @@ impl ServicesHandle for RemoteServicesHandle {
     fn fetch_provider_models(&self, provider: &str) -> Result<Vec<String>, String> {
         self.rpc.call::<Result<Vec<String>, String>>("ServicesHandle", 0, "fetch_provider_models", json!([provider])).unwrap_or_else(|e| <Result<Vec<String>, String> as Lost>::lost(&e))
     }
+    fn gemini_ping(&self, user: &str, model: &str, key_ref: &str, tier: iyakki_shared::gemini::Tier) -> Result<String, String> {
+        self.rpc.call::<Result<String, String>>("ServicesHandle", 0, "gemini_ping", json!([user, model, key_ref, tier])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+    }
     fn hw_volume_check(&self, card: u32, device: u32, control: &str) -> Result<String, String> {
         self.rpc.call::<Result<String, String>>("ServicesHandle", 0, "hw_volume_check", json!([card, device, control])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
     }
@@ -571,6 +573,15 @@ impl ServicesHandle for RemoteServicesHandle {
     }
     fn modelhost_remove(&self, id: &str) -> Result<(), String> {
         self.rpc.call::<Result<(), String>>("ServicesHandle", 0, "modelhost_remove", json!([id])).unwrap_or_else(|e| <Result<(), String> as Lost>::lost(&e))
+    }
+    fn modelhost_test(&self, host_id: &str) -> Result<TestReport, String> {
+        self.rpc.call::<Result<TestReport, String>>("ServicesHandle", 0, "modelhost_test", json!([host_id])).unwrap_or_else(|e| <Result<TestReport, String> as Lost>::lost(&e))
+    }
+    fn rag_backend_test(&self, backend: iyakki_shared::rag_ext::ExternalRag) -> Result<String, String> {
+        self.rpc.call::<Result<String, String>>("ServicesHandle", 0, "rag_backend_test", json!([backend])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+    }
+    fn consul_request(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+        self.rpc.call::<Result<(u16, Vec<u8>), String>>("ServicesHandle", 0, "consul_request", json!([method, url, headers, body])).unwrap_or_else(|e| <Result<(u16, Vec<u8>), String> as Lost>::lost(&e))
     }
     fn on_password_change(&self, user: &str, old: &str, new: &str) {
         self.rpc.call::<()>("ServicesHandle", 0, "on_password_change", json!([user, old, new])).unwrap_or_else(|e| <() as Lost>::lost(&e))
@@ -1149,6 +1160,10 @@ pub(crate) fn serve_services(root: &ServicesRoot, reg: &Registry<'_>, method: &s
                 let (x0, ): (String, ) = de(a)?;
                 ser(&t.fetch_provider_models(&x0))
             }
+            "gemini_ping" => {
+                let (x0, x1, x2, x3, ): (String, String, String, iyakki_shared::gemini::Tier, ) = de(a)?;
+                ser(&t.gemini_ping(&x0, &x1, &x2, x3))
+            }
             "hw_volume_check" => {
                 let (x0, x1, x2, ): (u32, u32, String, ) = de(a)?;
                 ser(&t.hw_volume_check(x0, x1, &x2))
@@ -1174,6 +1189,18 @@ pub(crate) fn serve_services(root: &ServicesRoot, reg: &Registry<'_>, method: &s
             "modelhost_remove" => {
                 let (x0, ): (String, ) = de(a)?;
                 ser(&t.modelhost_remove(&x0))
+            }
+            "modelhost_test" => {
+                let (x0, ): (String, ) = de(a)?;
+                ser(&t.modelhost_test(&x0))
+            }
+            "rag_backend_test" => {
+                let (x0, ): (iyakki_shared::rag_ext::ExternalRag, ) = de(a)?;
+                ser(&t.rag_backend_test(x0))
+            }
+            "consul_request" => {
+                let (x0, x1, x2, x3, ): (String, String, Vec<(String, String)>, Vec<u8>, ) = de(a)?;
+                ser(&t.consul_request(&x0, &x1, &x2, &x3))
             }
             "on_password_change" => {
                 let (x0, x1, x2, ): (String, String, String, ) = de(a)?;

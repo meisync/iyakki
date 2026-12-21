@@ -16,6 +16,8 @@ use super::AppCx;
 /// The radio of the signed-in person. The `AppCx` is a clone of the shell's: the port reads the session's person and policy from it on every call.
 pub struct CoreRadioPort {
     cx: AppCx,
+    /// The player's handle, kept for the session.
+    radio: Option<Arc<dyn iyakki_agent_api::RadioApi>>,
     search: Option<Receiver<SearchAnswer>>,
     stop: Option<Receiver<Result<String, String>>>,
     /// Who holds the speaker, when a test puts its own registry in place of the process's.
@@ -24,7 +26,7 @@ pub struct CoreRadioPort {
 
 impl CoreRadioPort {
     pub fn new(cx: &AppCx) -> CoreRadioPort {
-        CoreRadioPort { cx: cx.clone(), search: None, stop: None, gate: None }
+        CoreRadioPort { cx: cx.clone(), radio: None, search: None, stop: None, gate: None }
     }
 
     /// The speaker question answered by `gate` (the registry of a test) instead of the process's own.
@@ -39,6 +41,34 @@ impl CoreRadioPort {
 }
 
 impl SdkRadioPort for CoreRadioPort {
+    fn snapshot(&mut self) -> iyakki_tile_api::radio::RadioSnapshot {
+        // ONE call on a handle kept for the session (not handle, call, release for each of eight reads)
+        let radio = self.radio.get_or_insert_with(|| self.cx.radio()).clone();
+        let s = radio.snapshot();
+        if s.served {
+            return s;
+        }
+        // nobody answered (the core was restarted, or it is an older one): a new handle next time, and the single reads now
+        self.radio = None;
+        let state = self.state();
+        let failure_needs_addon = match &state {
+            RadioState::Failed { why, .. } => self.failure_needs_addon(why),
+            _ => false,
+        };
+        iyakki_tile_api::radio::RadioSnapshot { served: true, cert_problem: self.cert_problem(), active: self.is_active(), paused: self.is_paused(), volume: self.volume(), levels: self.levels(), notice: self.notice(), addon_installed: self.addon_installed(), failure_needs_addon, state }
+    }
+    fn snapshot_reader(&mut self) -> Option<iyakki_ui_sdk::bgradio::SnapshotReader> {
+        // the worker's own handle, kept for its life; an answer nobody served asks for a new one
+        let services = self.cx.services.clone();
+        let mut radio = services.radio();
+        Some(Box::new(move || {
+            let s = radio.snapshot();
+            if !s.served {
+                radio = services.radio();
+            }
+            s
+        }))
+    }
     fn state(&mut self) -> RadioState {
         CxPort(&self.cx).state()
     }
@@ -189,6 +219,15 @@ mod tests {
 
     fn tick(h: &mut Host<RadioApp>) {
         h.event(&UiEvent::Tick);
+    }
+
+    /// Heartbeats until the screen shows what the core's player says: the heartbeat takes the newest answer of the background reader and never
+    /// waits for the core, so the state a test has just seen in the core is on the screen a few heartbeats later, not at the very next one.
+    fn tick_seen(h: &mut Host<RadioApp>, cx: &AppCx) {
+        iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || {
+            h.event(&UiEvent::Tick);
+            *h.app.shown_state() == cx.radio().state()
+        });
     }
 
     fn tap(h: &mut Host<RadioApp>, name: &str) {
@@ -504,7 +543,7 @@ mod tests {
         let mut t = host_with(CoreRadioPort::new(&cx), 1280, 800);
         key(&mut t, UiKey::Enter);
         wait(&cx, |s| matches!(s, RadioState::Failed { .. }));
-        tick(&mut t);
+        tick_seen(&mut t, &cx);
         let shown = texts(&mut t);
         assert!(shown.contains("did not send its full certificate chain"), "{shown}");
         assert!(has_button(&mut t, "Review certificate…"));
@@ -540,7 +579,7 @@ mod tests {
         assert_eq!((pin.host.as_str(), pin.port, pin.sha256.as_str()), ("radios.example.org", 8002, fp.as_str()));
         assert!(audit_has(&cx, "radio.trust") && audit_has(&cx, &iyakki_tile_api::radio::short_fingerprint(&fp)) && !cx.audit.recent(50).iter().any(|l| l.contains(&fp)));
         wait(&cx, |s| matches!(s, RadioState::Playing { .. }));
-        tick(&mut t);
+        tick_seen(&mut t, &cx);
         assert!(row_says(&mut t, "Hello FM", "trusted certificate"));
         assert!(has_button(&mut t, "Forget trust (f)"));
         // forgetting
@@ -550,7 +589,7 @@ mod tests {
         // and the other button of the question also works
         key(&mut t, UiKey::Enter);
         wait(&cx, |s| matches!(s, RadioState::Failed { .. }));
-        tick(&mut t);
+        tick_seen(&mut t, &cx);
         tap(&mut t, "Review certificate…");
         tap(&mut t, "Trust this certificate");
         assert!(pin_of(&cx).is_some());
@@ -563,7 +602,7 @@ mod tests {
         let mut t = host_with(CoreRadioPort::new(&cx), 1280, 800);
         key(&mut t, UiKey::Enter);
         wait(&cx, |s| matches!(s, RadioState::Failed { .. }));
-        tick(&mut t);
+        tick_seen(&mut t, &cx);
         let shown = texts(&mut t);
         assert!(shown.contains("expired") && !has_button(&mut t, "Review certificate…") && shown.contains("cannot be trusted"), "{shown}");
         key(&mut t, UiKey::Char('t'));

@@ -216,6 +216,49 @@ fn release_drops_one_handle_then_a_whole_connection() {
     assert_eq!(host.held_total(), 0);
 }
 
+/// Owner 2026-12-20 (the audit of locks every UI request takes): an object that takes long to end (a page's engine, a stream, a helper program)
+/// was dropped while the registry of ALL connections was locked, so every call that names an object waited for it.
+struct SlowToEnd {
+    /// Bumped when the drop begins.
+    ending: Arc<iyakki_testkit::sync::Counter>,
+    /// The drop is over when the test opens this (or after 3 s, so a registry that is locked meanwhile fails the test and does not hang it).
+    ended: Arc<iyakki_testkit::sync::Watch<bool>>,
+}
+impl Served for SlowToEnd {
+    fn iface(&self) -> &'static str {
+        "A"
+    }
+    fn serve(&self, _reg: &Registry<'_>, _method: &str, _a: Value) -> Result<Value, String> {
+        Ok(Value::Null)
+    }
+}
+impl Drop for SlowToEnd {
+    fn drop(&mut self) {
+        self.ending.bump();
+        let _ = self.ended.wait_quiet(std::time::Duration::from_secs(3), |open| *open);
+    }
+}
+
+#[test]
+fn an_object_that_is_slow_to_end_is_dropped_outside_the_registry_lock() {
+    for whole_connection in [false, true] {
+        let host = Host::new();
+        let (ending, ended) = (Arc::new(iyakki_testkit::sync::Counter::new()), Arc::new(iyakki_testkit::sync::Watch::new(false)));
+        let slow = Registry { host: &host, conn: 4 }.add(Obj::Served(Arc::new(SlowToEnd { ending: ending.clone(), ended: ended.clone() })));
+        let quick = Registry { host: &host, conn: 5 }.add(dummy("A"));
+        std::thread::scope(|s| {
+            s.spawn(|| host.release(4, if whole_connection { None } else { Some(slow) }));
+            ending.wait_at_least(1, "the object is being dropped", std::time::Duration::from_secs(30));
+            let t = std::time::Instant::now();
+            assert!(host.find(5, quick, "A").is_some());
+            let took = t.elapsed();
+            ended.set(true);
+            assert!(took < std::time::Duration::from_millis(500), "another connection's call waited {took:?} for the object to end (whole connection: {whole_connection})");
+        });
+        assert_eq!(host.held(4), 0);
+    }
+}
+
 // Owner bug 37 (Q-IOERROR-DISK-1209): a read that fails with EIO on the pulled disk crosses the core's one call gate, and no page ever
 // sees the raw "I/O error (os error 5)": it gets the one plain sentence. The file layer's fake is the OS error itself (no sleep, no clock).
 struct DiskPulled;

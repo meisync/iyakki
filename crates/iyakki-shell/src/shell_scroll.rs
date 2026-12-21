@@ -52,6 +52,16 @@ pub(super) struct TouchRoute {
     pub(super) swallow: bool,
 }
 
+/// KI-41400: how far (in pixels at scale 1) the button travels before the press is a drag.
+pub(crate) const MOUSE_DRAG_PX: f32 = 6.0;
+
+/// KI-41400: a held primary button over an app that takes the mouse's drag as a finger's.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MouseDrag {
+    pub start: (i32, i32),
+    pub told: bool,
+}
+
 impl Shell {
     /// One finger of a touch screen. Only the open tile that asked for fingers hears it, and only while nothing is drawn over it (the same
     /// test as the pixel scroll); a finger that began on a menu, a card or the top bar is never given on, and a finger given on that is
@@ -102,6 +112,46 @@ impl Shell {
 
     /// The press or right click that follows a finger whose long press the tile answered is dropped (a tap lifted between the tile's 0.5 s
     /// and the shell's 0.6 s would otherwise click a row under the tile's own menu; a longer hold would open the shell's menu on top of it).
+    /// KI-35600: whether the open app (a whole-screen app, signed in, nothing laid over it) wants the right button at this place for itself.
+    pub(super) fn app_owns_right_click(&self, x: i32, y: i32) -> bool {
+        matches!(&self.screen, Screen::App(app, _) if app.owns_right_click(x, y)) && self.scroll_px_direct()
+    }
+
+    /// KI-41400: a drag of the primary button over an app that takes it as a finger's (the SDK graph: pan, move a box, join by the handle). The
+    /// press is noted (the click still goes its own way: a control that answers at the release waits for it); once the pointer has travelled
+    /// [`MOUSE_DRAG_PX`] the finger comes down where the button did and follows, the press that waits is dropped, and the lift ends the finger. A
+    /// press and release without that travel is the click it was.
+    pub(super) fn mouse_drag_event(&mut self, ev: &Event) {
+        match ev {
+            Event::MouseDown(x, y) => {
+                let takes = matches!(&self.screen, Screen::App(app, _) if app.wants_mouse_drag()) && self.scroll_px_direct();
+                self.mouse_drag = takes.then_some(MouseDrag { start: (*x, *y), told: false });
+            }
+            Event::MouseMove(x, y) => {
+                let Some(d) = self.mouse_drag else { return };
+                let s = scale_for(self.size.0, self.size.1);
+                if !d.told {
+                    let travel = ((x - d.start.0) as f32).hypot((y - d.start.1) as f32);
+                    if travel < MOUSE_DRAG_PX * s {
+                        return;
+                    }
+                    self.mouse_drag = Some(MouseDrag { told: true, ..d });
+                    self.deferred_press = None;
+                    self.touch_finger(TouchPhase::Down, d.start.0, d.start.1);
+                }
+                self.touch_finger(TouchPhase::Move, *x, *y);
+            }
+            Event::MouseUp(x, y) => {
+                if let Some(d) = self.mouse_drag.take() {
+                    if d.told {
+                        self.touch_finger(TouchPhase::Up, *x, *y);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     pub(super) fn touch_click_swallowed(&mut self, ev: &Event) -> bool {
         match ev {
             Event::MouseDown(..) | Event::MouseRight(..) if self.touch_route.swallow => {

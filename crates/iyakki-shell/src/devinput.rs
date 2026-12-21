@@ -145,6 +145,8 @@ pub fn events(e: &InputEv) -> Vec<Event> {
             }
             v
         }
+        // KI-48206: Shift+Enter is a line break in the box, never a send: the shell is given the break as text to insert
+        InputEv::Key(n) if iyakki_shared::devmode::input::canonical_key(n).as_deref() == Some("Shift+Enter") => vec![Event::Paste("\n".into())],
         InputEv::Key(n) => match key_of(n) {
             Some(k) => vec![Event::Key(k)],
             // F-DEV-30: a pane chord or an Fn key is an event of its own
@@ -179,6 +181,10 @@ mod tests {
         assert_eq!(key_of("ab"), None);
         assert_eq!(events(&InputEv::Tap(5, 6)), vec![Event::MouseMove(5, 6), Event::MouseDown(5, 6), Event::MouseUp(5, 6)]);
         assert_eq!(events(&InputEv::Text("a\nb".into())), vec![Event::Key(Key::Char('a')), Event::Key(Key::Enter), Event::Key(Key::Char('b'))]);
+        // KI-48206: Shift+Enter is a new line in the box, never a send: the shell gets the line break as text to insert
+        assert!(iyakki_shared::devmode::input::valid_key("Shift+Enter"));
+        assert_eq!(events(&InputEv::Key("shift+enter".into())), vec![Event::Paste("\n".into())]);
+        assert_eq!(events(&InputEv::Key("Enter".into())), vec![Event::Key(Key::Enter)], "a plain Enter still sends");
         let sw = events(&InputEv::Swipe(100, 500, 100, 100, 300));
         assert_eq!(sw.first(), Some(&Event::MouseMove(100, 500)));
         assert_eq!(sw[2], Event::MouseMove(100, 460));

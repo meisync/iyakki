@@ -102,6 +102,7 @@ impl World {
                 hands_off: None,
                 boxes: Default::default(),
                 claude_folder: None,
+                fresh_prompt: None,
             })
         })
     }

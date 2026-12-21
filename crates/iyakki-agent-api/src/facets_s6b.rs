@@ -314,6 +314,8 @@ pub struct ExtRunSpec {
     pub on_usage: Arc<dyn Fn(&str, &str, u64, u64) + Send + Sync>,
     /// Story content only: every tool request is denied and the IDE rules are not added.
     pub no_tools: bool,
+    /// KI-32300: the prompt of a fresh session when the agent no longer has the session in `resume` (the chat's own history and this message); `None`: the message alone.
+    pub fresh_prompt: Option<Arc<dyn Fn() -> String + Send + Sync>>,
 }
 
 /// A run of an external coding agent that carries no tools, as plain data the UI-to-core connection can carry (KI-8027). The core builds the whole
@@ -359,6 +361,7 @@ impl PlainRunReq {
             on_session: std::sync::Arc::new(|_| {}),
             on_usage: std::sync::Arc::new(|_, _, _, _| {}),
             no_tools: true,
+            fresh_prompt: None,
         }
     }
 }

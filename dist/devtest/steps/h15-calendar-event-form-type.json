@@ -1,0 +1,59 @@
+{
+ "name": "h15 (not in the map): CALENDAR, + Event form: a title typed and shown back, Cancel; the month shows no new entry",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CALENDAR"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "+ Event (n)"
+  },
+  {
+   "tap": "+ Event (n)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "New event"
+  },
+  {
+   "type": "Dentist check"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect-text": "Dentist check"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-no-text": "Dentist check"
+  },
+  {
+   "expect-control": "+ Event (n)"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -1,0 +1,235 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/m-chat-list-and-tools.json": {
+   "rows": {
+    "F-SDK-5701": 70,
+    "F-SDK-1700": 70,
+    "F-SDK-9921": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: CHAT opens with its whole toolbar (switch labels, Model, Tools, Earlier, Send), the Group chip cycles state, day, folder and back, the Tools chip cycles all, read, none, pick, all; nothing is typed or sent"
+  },
+  "dist/devtest/steps/m-chat-model-chooser.json": {
+   "rows": {
+    "F-SDK-9913": 70,
+    "F-SDK-7490n": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: CHAT, the Model chip opens the chooser: its groups (Claude, GPT, Gemini, Local; the Try without a key group is not checked) and Manage models; Cancel closes it; Manage models shows the Agents and Models tabs and Close leaves; nothing is chosen, installed or signed in"
+  },
+  "dist/devtest/steps/m-disks-list-and-guard.json": {
+   "rows": {
+    "F-SDK-924": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: DISKS lists the drives with Filter drives and Refresh, marks the boot drive SYSTEM DRIVE, Properties says it cannot be unmounted, ejected or changed, Refresh keeps the list; no Mount, Eject or format is pressed"
+  },
+  "dist/devtest/steps/m-radio-tree-and-player.json": {
+   "rows": {
+    "F-SDK-8701": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: RADIO from Media draws the languages tree, the player card (VOLUME) and Search; Down and Right open a language and Left folds it again; nothing is played"
+  },
+  "dist/devtest/steps/m-sample-edit-pane.json": {
+   "rows": {
+    "F-SDK-104": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SAMPLE, tab Edit: the editor pane shows its file with Undo, Redo and Save and the assistant beside it; nothing is typed or saved"
+  },
+  "dist/devtest/steps/m-sample-files-pane.json": {
+   "rows": {
+    "F-SDK-100": 70,
+    "F-SDK-101": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SAMPLE, tab Files: its own folder lists download and photo, Up, New folder, Rename and Delete are offered, photo/ opens and Up returns, Rename and New folder open their forms with OK and Cancel and Cancel closes them; Delete and OK are never pressed"
+  },
+  "dist/devtest/steps/m-sample-events-pane.json": {
+   "rows": {
+    "F-SDK-194": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SAMPLE, tab Events: the Network, Power and Session lines, the last permission change, the setting-changed line and the Heard list with the foreground event"
+  },
+  "dist/devtest/steps/m-sample-features-and-map.json": {
+   "rows": {
+    "F-IDE-88": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SAMPLE, tab Features shows the ledger and its Import button; tab Map shows the feature map with Search, Reload and its groups; Reload keeps it; Import is not pressed"
+  },
+  "dist/devtest/steps/m-sample-browser-and-media.json": {
+   "rows": {
+    "F-SDK-61": 70,
+    "F-SDK-146": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SAMPLE, tab Browser draws Back, Fwd, Go, Reload and Next with their whole words; tab Media shows Your sound files, Mute and Vol+; nothing is loaded or played"
+  },
+  "dist/devtest/steps/m-sample-notes-assistant.json": {
+   "rows": {
+    "F-SDK-83": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SAMPLE opens on Notes with New note, the assistant strip says Ask the assistant and shows its Model; no message is sent"
+  },
+  "dist/devtest/steps/m-store-setup-sections.json": {
+   "rows": {
+    "F-SDK-1083": 70,
+    "F-SDK-8620": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: STORE, Setup: this machine line, GET STARTED with Node.js, Python 3 and k3s cards with their status words (the Lemonade card shows only with a 6 GB GPU and is not checked) and Install all recommended; nothing is installed"
+  },
+  "dist/devtest/steps/m-store-tabs-installed-publishers.json": {
+   "rows": {
+    "F-SDK-1560": 70,
+    "F-SDK-1082": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: STORE visits Discover, Installed (Type, Updates, View, Search what is installed), Publishers (IYAKKI, Official, apps) and Setup; each draws its own content; nothing is installed or changed"
+  },
+  "dist/devtest/steps/m-store-model-host-guide.json": {
+   "rows": {
+    "F-MODELHOST-01": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: STORE, Setup, Open guide on the Mac GPU card lands on Settings, Models, Model host: Server program, Address, Scan my network, Kept hosts; nothing is added or scanned"
+  },
+  "dist/devtest/steps/m-system-processes-by-service.json": {
+   "rows": {
+    "F-SDK-981": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: SYSTEM, Processes: By service groups the list and Single processes comes back; nothing is stopped or killed"
+  },
+  "dist/devtest/steps/m-ide-git-tab-readonly.json": {
+   "rows": {
+    "F-SDK-7404": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: AI IDE, Git tab: CHANGES and RECENT COMMITS, Clone and Stage all are offered, Connections opens the hosts and This project returns; nothing is staged, committed or cloned"
+  },
+  "dist/devtest/steps/m-widgets-dialog-modal.json": {
+   "rows": {
+    "F-SDK-1260": 70,
+    "F-SDK-803": 70
+   },
+   "needs": [
+    "desktop",
+    "widgets-bench"
+   ],
+   "doc": "m: Widgets bench (SAMPLE with the bench on), Dialogs: a confirm is modal (a tap behind it does not answer), Esc turns it down, a button answers once; the three-region dialog page lists Destructive confirm and Form dialog; the destructive confirm is only opened, never answered"
+  },
+  "dist/devtest/steps/m-widgets-toasts-status.json": {
+   "rows": {
+    "F-SDK-602": 70
+   },
+   "needs": [
+    "desktop",
+    "widgets-bench"
+   ],
+   "doc": "m: Widgets bench, Feedback: toasts queue (Info, Error count 1 then 2 showing) and the status line shows an error in its own room and Clear leaves the room"
+  },
+  "dist/devtest/steps/m-widgets-tabs-and-context-menu.json": {
+   "rows": {
+    "F-SDK-442": 70,
+    "F-SDK-621": 70
+   },
+   "needs": [
+    "desktop",
+    "widgets-bench"
+   ],
+   "doc": "m: Widgets bench: the tab strip shows Overview, Details, History, Settings and an arrow key changes the content; the context menu opens with Rename and Delete and a chosen item (Rename) is reported once; Delete is never chosen"
+  },
+  "dist/devtest/steps/m-settings-fleet-create-dialog.json": {
+   "rows": {
+    "F-SDK-485": 70,
+    "F-SDK-805": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: Settings, Fleet (experimental): this computer's line, Create fleet opens a form with Fleet name, Save and Cancel; Save with empty names says to give a name, Esc closes the form; nothing is created"
+  },
+  "dist/devtest/steps/m-settings-keyboard-and-bluetooth-pages.json": {
+   "rows": {
+    "F-SDK-700": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: Settings, Keyboard (input profile, Trackpad group) and Bluetooth (Status, Paired devices; the controller line needs an adapter and is not checked) are drawn with their own text; no switch is pressed"
+  },
+  "dist/devtest/steps/m-settings-account-page-titles.json": {
+   "rows": {
+    "F-SDK-584": 70,
+    "F-SDK-9933": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: Settings, the left list names the Account pages with plain titles (Overview, Check-ups, Security, Last session log, Account, Vault, Vault state, Encrypted home, Secret providers) and a tap on Vault state, Encrypted home and Secret providers opens a page under the same title; nothing is changed"
+  },
+  "dist/devtest/steps/m-chat-try-a-free-model.json": {
+   "rows": {
+    "F-SDK-9933": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: CHAT with no chat started shows the Try a free model button; a tap opens the model chooser with its groups and Cancel closes it; nothing is sent, chosen or stored"
+  },
+  "dist/devtest/steps/m-settings-shared-folders-page.json": {
+   "rows": {
+    "F-SDK-403": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: Settings, Shared folders: the page draws New share, Receive a package, Share a developer volume and the Media server switch (off) with the Firewall link; nothing is shared, received or switched"
+  },
+  "dist/devtest/steps/m-usage-ranges-and-empty-state.json": {
+   "rows": {
+    "F-SDK-219": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "m: USAGE from Data: the five range tabs, Only me, the five cards and the empty state are drawn, Month and Week switch the range, and no red line says the numbers are not available; nothing is changed"
+  }
+ }
+}

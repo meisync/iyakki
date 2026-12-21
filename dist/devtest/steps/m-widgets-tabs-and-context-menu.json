@@ -1,0 +1,98 @@
+{
+ "name": "m: Widgets bench: the tab strip shows Overview, Details, History, Settings and an arrow key changes the content; the context menu opens with Rename and Delete and a chosen item (Rename) is reported once; Delete is never chosen",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Forms"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "Tab strip and segmented control"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Content of the tab \"Overview\""
+  },
+  {
+   "expect-text": "Details"
+  },
+  {
+   "expect-text": "History"
+  },
+  {
+   "expect-text": "Settings"
+  },
+  {
+   "key": "tab"
+  },
+  {
+   "key": "right"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "Content of the tab \"Details\""
+  },
+  {
+   "tap": "Dialogs"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "Context menu"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "No item chosen yet"
+  },
+  {
+   "tap": "Open menu"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Rename"
+  },
+  {
+   "expect-text": "Delete"
+  },
+  {
+   "tap": "Rename"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "Chose rename"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

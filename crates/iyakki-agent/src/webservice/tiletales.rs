@@ -590,7 +590,7 @@ mod tests {
                 Ok(3)
             }
             fn read_state(&mut self) -> ReadState {
-                ReadState { status: Reading::Playing, chunk: 1, chunks: 3, fraction: 0.33, range: (0, 5) }
+                ReadState { status: Reading::Playing, chunk: 1, chunks: 3, fraction: 0.33, range: (0, 5), word: None }
             }
             fn read_pause(&mut self) {
                 self.seen.lock().unwrap().calls.push("pause");
@@ -740,6 +740,41 @@ mod tests {
             assert!(n.picture_image("x", 1).is_none());
         }
 
+        /// F-SDK-9994 (whole wire, real host, 2026-12-20): the page's end (`CoreTales`) and the host's end (`serve` over the REAL `ServicesTales` with a real
+        /// story folder, the real cartoon drawing and the real picture decoder) are joined by the wire's text only. The pixels that come out are the
+        /// pixels of the kept picture, within 480 by 270 and the SDK limit; a picture that is not there and a person the policy does not allow give none.
+        /// Only the browser that would draw them is not here. To remove: delete this test.
+        #[test]
+        fn the_pixels_of_a_real_kept_picture_cross_the_wire_from_the_real_host_to_the_pages_end() {
+            use iyakki_sdk_tile::kit::Source;
+            use iyakki_sdk_tile::ports::Shared;
+            use iyakki_sdk_tile::tales::{serve, CoreTales};
+            struct Wire(ServicesTales);
+            impl Source for Wire {
+                fn call(&mut self, domain: &str, method: &str, json: &str) -> Result<String, String> {
+                    assert_eq!(domain, "tales");
+                    serve(&mut self.0, method, json)
+                }
+            }
+            let (mut host, _lines) = port("wire");
+            let e = host.save(&parse_story(LONG, true), &StoryOptions { topic: "a fox".into(), ..StoryOptions::default() }).unwrap();
+            host.pictures_make(&e.id).unwrap();
+            let kept = host.picture_image(&e.id, 2).expect("the host decodes picture 2");
+            let mut page = CoreTales::new(Shared::new(Wire(host)));
+            let got = page.picture_image(&e.id, 2).expect("the pixels of picture 2 reach the page");
+            assert_eq!((got.width, got.height, got.seq), (kept.width, kept.height, 2));
+            assert!(got.data == kept.data, "the page holds exactly the pixels the host decoded");
+            assert!(got.check().is_ok() && got.width <= 480 && got.height <= 270, "{}x{}", got.width, got.height);
+            assert!(page.picture_image(&e.id, 9).is_none() && page.picture_image("no-such-story", 1).is_none());
+            // a person the policy does not allow gets none over the same wire
+            let dir = crate::testdir::unique("iyakki-tales-draw", "wire-denied");
+            let mut policy = iyakki_sec::policy::Role::Guest.template();
+            policy.apps.remove(&iyakki_sec::policy::App::Tales);
+            let store = crate::storykit::open_at(&policy, "amy", &dir, dir.join("home"));
+            let mut denied = CoreTales::new(Shared::new(Wire(ServicesTales::new(store, policy, Arc::new(|_, _| {}), || 1))));
+            assert!(denied.picture_image("x", 1).is_none());
+        }
+
         /// F-SDK-9400 / F-SDK-9946 (test first): with the machine's picture models given, the browser tile draws with them (the same shared drawing as the shell), says in words which way
         /// each was made, falls back to the cartoon when the model cannot, and the audit line names the count and the way, never the story.
         #[test]
@@ -859,6 +894,53 @@ mod tests {
             p.write_stop();
             iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || !matches!(p.write_state(), Writing::Working(_)));
             assert!(!matches!(p.write_state(), Writing::Working(_)));
+        }
+
+        /// F-SDK-9400 (Test 70, 2026-12-16): the same writing through the person's REAL chat backend of the core (settings, real HTTP client) and a real loopback socket: the topic
+        /// leaves in the question of one request to the chosen model, the story that grows is the model's answer, it is kept in the real story store of the folder and the audit
+        /// line holds the length of the topic and never the topic.
+        #[test]
+        fn a_story_is_written_by_the_real_chat_backend_over_a_real_socket_and_kept_in_the_real_store() {
+            use crate::providers::{Kind, ProviderCfg};
+            let dir = crate::testdir::unique("iyakki-tales-write", "real-socket");
+            let home = dir.join("home");
+            std::fs::create_dir_all(&home).unwrap();
+            let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+            let svc = crate::services::Services::open(&dir.join("svc"), quick.clone(), quick).unwrap();
+            let (url, seen) = crate::testfix::loopback_model("# The Fox\n\nA fox ran home.\n\nIt was late.\n");
+            {
+                let mut st = svc.settings.lock().unwrap();
+                let mut p = ProviderCfg::new("local", Kind::Compat);
+                p.base_url = Some(url);
+                p.models = vec!["m".into()];
+                st.upsert_provider(p).unwrap();
+                st.set_chat(Some(crate::settings::ModelChoice { provider: "local".into(), model: "m".into() })).unwrap();
+            }
+            let policy = iyakki_sec::policy::Role::Admin.template();
+            let store = crate::storykit::open_at(&policy, "amy", &dir, home);
+            let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+            let l2 = lines.clone();
+            let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(move |a, s| l2.lock().unwrap().push(format!("{a} {s}")));
+            let mut p = ServicesTales::new(store, policy, audit, || 1_792_000_000).with_writer(svc.chat_backend(), Arc::new(Kit(ready())));
+            assert!(p.write_ready().is_ok());
+            p.write_start(&opts()).unwrap();
+            let end = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.write_state() {
+                Writing::Done(s) => Ok(s),
+                Writing::Failed(e) => panic!("{e}"),
+                other => Err(format!("{other:?}")),
+            });
+            assert_eq!(end.title, "The Fox");
+            {
+                let s = seen.lock().unwrap();
+                assert_eq!(s.len(), 1, "one request to the model");
+                assert!(s[0].0.starts_with("POST /v1/chat/completions") && s[0].1.contains("a very private fox"), "{:?}", s[0]);
+            }
+            let said = lines.lock().unwrap().join("|");
+            assert!(said.contains("story.create") && said.contains("topic 18 chars") && !said.contains("private fox"), "{said}");
+            let saved = p.save(&end, &opts()).unwrap();
+            let (back, text) = p.open(&saved.id).unwrap();
+            assert!(back.title == "The Fox" && text.title == "The Fox", "the story is in the real store of the folder");
+            assert!(p.library().iter().any(|e| e.id == saved.id));
         }
 
         #[test]

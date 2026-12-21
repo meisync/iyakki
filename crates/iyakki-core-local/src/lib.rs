@@ -40,6 +40,7 @@ pub mod bootmenu;
 pub mod fanctl;
 pub mod kmodpack;
 pub mod keptlog;
+pub mod vitals;
 pub mod memconf;
 pub mod sbwrite;
 pub mod wifijoin;
@@ -51,6 +52,7 @@ pub mod btaudio;
 pub mod phonelink;
 pub mod phoneprofile;
 pub mod outputstate;
+pub mod pcmdev;
 pub mod portforward;
 pub mod screenfacts;
 // The framebuffer, the screen facts handle and the visible-size rules (moved from the shell and chatrun, F-SDK-1381).
@@ -293,6 +295,9 @@ impl iyakki_core_api::crashlog::CrashLog for LocalCrashLog {
     }
     fn current_file(&self, dir: &Path) -> Option<String> {
         iyakki_storage::crashlog::current_file(dir)
+    }
+    fn previous_file(&self, dir: &Path) -> Option<String> {
+        iyakki_storage::crashlog::previous_file(dir)
     }
     fn has_file(&self, dir: &Path, name: &str) -> bool {
         !name.contains('/') && dir.join(name).exists()

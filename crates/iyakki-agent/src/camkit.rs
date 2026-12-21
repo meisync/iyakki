@@ -167,3 +167,78 @@ pub fn capture(svc: &crate::services::Services, p: &Policy, user: &str, cwd: &st
     Err("could not find a free file name".into())
 }
 
+
+#[cfg(test)]
+mod real_tests {
+    use super::*;
+    use iyakki_sec::policy::Role;
+    use std::sync::Arc;
+
+    /// F-ASSIST-12 (a real file and a real PNG, 2026-12-20): the assistant's `screen_capture` asks the shell for the frame it just drew (the shell is a thread that answers the waiting
+    /// request, as the real shell does through `ScreenCapture::serve`), keeps the picture as a real PNG file in the chat's folder and answers in the form the chat draws. The file
+    /// is read back from disk and decoded by the real decoder: the size and the pixels are the frame's. A second capture in the same second gets its own file name, an account that
+    /// may not write files gets a sentence and no file, a machine with no screen says so, and a damaged frame (the wrong byte count) is refused and leaves no file.
+    /// To remove: delete this test.
+    #[test]
+    fn a_screen_capture_keeps_a_real_png_file_whose_pixels_are_the_frame_and_refuses_what_cannot_be_kept() {
+        let dir = crate::testdir::unique("iyakki-camkit-real", "screen");
+        let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(Duration::from_secs(10)));
+        let svc = Arc::new(Services::open(&dir.join("svc"), quick.clone(), quick).unwrap());
+        let cwd = dir.join("chat");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let policy = Role::Admin.template();
+        // no screen: a sentence, no file
+        assert!(capture(&svc, &policy, "ann", &cwd).unwrap_err().contains("no screen to capture"));
+        assert_eq!(std::fs::read_dir(&cwd).unwrap().count(), 0);
+        svc.screen.set_present(true);
+        // the shell: answers every waiting request of this person with a frame of 6x4 pixels, a gradient so that a wrong picture would show
+        let frame = |w: u32, h: u32, bad: bool| {
+            let mut rgba = Vec::new();
+            for y in 0..h {
+                for x in 0..w {
+                    rgba.extend_from_slice(&[(x * 40) as u8, (y * 60) as u8, 200, 255]);
+                }
+            }
+            if bad {
+                rgba.pop();
+            }
+            crate::screencap::Frame { w, h, rgba }
+        };
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let shape = Arc::new(std::sync::Mutex::new((6u32, 4u32, false)));
+        let (s2, st2, sh2) = (svc.clone(), stop.clone(), shape.clone());
+        let shell = std::thread::spawn(move || {
+            while !st2.load(Ordering::SeqCst) {
+                let (w, h, bad) = *sh2.lock().unwrap();
+                s2.screen.serve("ann", || Some(frame(w, h, bad)));
+                std::thread::yield_now();
+            }
+        });
+        let said = capture(&svc, &policy, "ann", &cwd).unwrap();
+        let path = said.lines().find_map(|l| l.strip_prefix("IMAGE: ")).expect("the chat is told the file").to_string();
+        assert!(said.contains("(6x4)") && said.contains("nothing was hidden") && path.starts_with(&cwd.display().to_string()), "{said}");
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "a real PNG file is on disk");
+        let flat = iyakki_picdecode::lesson::flat_within(&bytes, 512.0, 512).unwrap();
+        assert_eq!((flat.width, flat.height), (6, 4));
+        let px = |x: usize, y: usize| flat.rgba[(y * 6 + x) * 4..(y * 6 + x) * 4 + 4].to_vec();
+        assert_eq!((px(0, 0), px(5, 3)), (vec![0, 0, 200, 255], vec![200, 180, 200, 255]), "the pixels are the frame's");
+        // the same second: its own name, the first file untouched
+        let again = capture(&svc, &policy, "ann", &cwd).unwrap();
+        let path2 = again.lines().find_map(|l| l.strip_prefix("IMAGE: ")).unwrap().to_string();
+        assert_ne!(path, path2);
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        assert_eq!(std::fs::read_dir(&cwd).unwrap().count(), 2);
+        // an account that may not write files: a sentence, no third file
+        let mut readonly = policy.clone();
+        readonly.fs_write.clear();
+        assert!(capture(&svc, &readonly, "ann", &cwd).unwrap_err().contains("may not save files"));
+        // a damaged frame is refused in words and keeps nothing
+        shape.lock().unwrap().2 = true;
+        assert!(capture(&svc, &policy, "ann", &cwd).unwrap_err().contains("empty or damaged"));
+        assert_eq!(std::fs::read_dir(&cwd).unwrap().count(), 2);
+        stop.store(true, Ordering::SeqCst);
+        shell.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

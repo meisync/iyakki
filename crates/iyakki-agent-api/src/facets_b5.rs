@@ -96,7 +96,7 @@ pub trait ServicesFacetB5: Send + Sync {
         _agent: Arc<dyn iyakki_shared::extagent::ExternalAgent>,
         _workspace: PathBuf,
         _model: String,
-        _key: Option<zeroize::Zeroizing<String>>,
+        _key_ref: String,
         _audit: Arc<dyn Fn(&str, &str) + Send + Sync>,
         _on_usage: Arc<dyn Fn(&str, &str, u64, u64) + Send + Sync>,
         _exe: PathBuf,

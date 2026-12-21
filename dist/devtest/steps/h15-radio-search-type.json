@@ -1,0 +1,65 @@
+{
+ "name": "h15: RADIO, Search languages: typed text narrows the list to Tamil, the list returns after clear; no station is played",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RADIO"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Tamil"
+  },
+  {
+   "expect-control": "Telugu"
+  },
+  {
+   "tap": "Search languages"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect-focus": "Search languages"
+  },
+  {
+   "type": "tam"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "tam"
+  },
+  {
+   "expect-control": "Tamil"
+  },
+  {
+   "expect-no-text": "Telugu"
+  },
+  {
+   "clear": "Search languages"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Telugu"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

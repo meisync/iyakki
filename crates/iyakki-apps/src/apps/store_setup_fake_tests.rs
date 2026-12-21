@@ -27,6 +27,9 @@ pub(crate) struct Fake {
     agent: Arc<FakeAgentApi>,
     settings: SettingsRef,
     readable: PathBuf,
+    /// How often the machine's facts (memory, model, uptime: calls into the core) and the quick-install facet were asked for.
+    machine_calls: AtomicUsize,
+    qi_calls: AtomicUsize,
 }
 
 struct Offline;
@@ -53,6 +56,8 @@ impl Fake {
             core: Arc::new(FakeCore::new()),
             agent: Arc::new(FakeAgentApi::default()),
             settings: SettingsRef::of_store(&Arc::new(Mutex::new(store))),
+            machine_calls: AtomicUsize::new(0),
+            qi_calls: AtomicUsize::new(0),
         }
     }
     pub(crate) fn audited(&self, action: &str) -> Vec<String> {
@@ -121,6 +126,7 @@ impl StorePort for Fake {
         unimplemented!("these tests do not reach the workers that record when they are done")
     }
     fn machine_facts(&self) -> iyakki_tile_store::shell::HostFacts {
+        self.machine_calls.fetch_add(1, Ordering::SeqCst);
         let c = self.core();
         let h = c.host();
         iyakki_tile_store::shell::HostFacts { mem_total_kb: h.mem_total_kb(), product_name: h.product_name(), uptime_secs: h.uptime_secs() }
@@ -158,6 +164,7 @@ impl StorePort for Fake {
         unimplemented!("these tests do not read the machine's drivers")
     }
     fn qi(&self) -> Arc<dyn iyakki_tile_api::store_qi::QuickInstall> {
+        self.qi_calls.fetch_add(1, Ordering::SeqCst);
         crate::apps::store_port::install_table();
         Arc::new(crate::apps::store_port::RealQi { b0: self.b0(), agent: self.agent.clone(), core: self.core() })
     }
@@ -292,4 +299,50 @@ fn the_category_colours_are_the_accents_of_the_tiles_they_open() {
     assert_eq!(TILE_ACCENT_HARDWARE, crate::apps::dash::ACCENT);
     assert_eq!(TILE_ACCENT_LINUX, crate::apps::story::ACCENT);
     assert_eq!(Gk::Ai.accent(), TILE_ACCENT_AI);
+}
+
+
+// ---- opening and looking at Quick install must not read the whole machine again at every look (owner report 2026-12-19: slow on the Lenovo and the HP)
+
+#[test]
+fn looking_again_reads_the_slow_facts_of_the_machine_once_not_at_every_look() {
+    let f = Fake::new("ss-slow-once", true);
+    let mut s = setup(&f);
+    let (m0, q0) = (f.machine_calls.load(Ordering::SeqCst), f.qi_calls.load(Ordering::SeqCst));
+    for _ in 0..6 {
+        s.refresh_jobs(&f);
+    }
+    let (m, q) = (f.machine_calls.load(Ordering::SeqCst) - m0, f.qi_calls.load(Ordering::SeqCst) - q0);
+    assert!(m <= 1, "the uptime and the firmware results are read at most once within their cache time, not {m} times in 6 looks");
+    assert!(q <= 6 * 3 + 12, "a look asks the quick-install facet for the jobs and little else: {q} asks in 6 looks");
+}
+
+#[test]
+fn the_cache_of_the_slow_facts_ends_when_a_job_ended_or_the_tab_was_entered_again() {
+    let f = Fake::new("ss-slow-ends", true);
+    let mut s = setup(&f);
+    s.refresh_jobs(&f);
+    let m0 = f.machine_calls.load(Ordering::SeqCst);
+    s.refresh_jobs(&f);
+    assert_eq!(f.machine_calls.load(Ordering::SeqCst), m0, "cached");
+    s.enter(&f);
+    assert!(f.machine_calls.load(Ordering::SeqCst) > m0, "entering the tab reads it again");
+    let m1 = f.machine_calls.load(Ordering::SeqCst);
+    s.forget_slow_facts();
+    s.refresh_jobs(&f);
+    assert!(f.machine_calls.load(Ordering::SeqCst) > m1, "forgetting the cache (a job ended) reads it at the next look");
+}
+
+#[test]
+fn a_slow_probe_does_not_delay_the_next_looks() {
+    // the uptime and the firmware outcomes are the slow part on a real machine (calls into the core); a look inside the cache time never waits for them
+    let f = Fake::new("ss-slow-time", true);
+    let mut s = setup(&f);
+    s.refresh_jobs(&f);
+    let t = std::time::Instant::now();
+    for _ in 0..50 {
+        s.refresh_jobs(&f);
+    }
+    assert!(f.machine_calls.load(Ordering::SeqCst) <= 3, "{}", f.machine_calls.load(Ordering::SeqCst));
+    assert!(t.elapsed() < std::time::Duration::from_secs(20), "fifty looks took {:?}", t.elapsed());
 }

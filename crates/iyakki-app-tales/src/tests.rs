@@ -879,12 +879,14 @@ fn a_saved_story_is_changed_by_a_request_and_the_old_text_is_a_version_to_go_bac
     let mem = MemTales::demo();
     let mut h = saved_open(&mem, "the-brave-teapot");
     assert!(has_control(&h.record(), "Change it") && !names(&h.record()).iter().any(|n| n.starts_with("Versions")));
-    press(&mut h, UiKey::Char('c'));
-    assert!(h.app.wants_keyboard() && has_text(&h.record(), "Change the story"));
-    press(&mut h, UiKey::Enter);
-    assert!(calls_with(&mem, "revise").is_empty(), "an empty request is refused by the form");
-    type_text(&mut h, "make it shorter");
-    press(&mut h, UiKey::Enter);
+    // lane talesui: the Change button asks for the chat on this story instead of the one-line form
+    tap(&mut h, "Change it");
+    assert!(!h.app.wants_keyboard() && !has_text(&h.record(), "What should change?"), "no form opens");
+    assert_eq!(h.app.take_request(), Some(("chat".to_string(), "tale:the-brave-teapot".to_string())));
+    assert_eq!(h.app.take_request(), None, "taken once");
+    assert!(calls_with(&mem, "revise").is_empty());
+    // what the assistant's tool does: the same core call as the old form, and the view shows the changed text
+    tool(&mut h, "tales_revise", r#"{"id":"the-brave-teapot","request":"make it shorter"}"#).unwrap();
     assert_eq!(calls_with(&mem, "revise"), ["revise the-brave-teapot"]);
     h.event(&UiEvent::Tick);
     assert!(h.app.story_text().unwrap().contains("(Changed: make it shorter.)"));
@@ -1030,7 +1032,7 @@ fn a_port_without_the_later_additions_shows_none_of_them() {
     let mut h = Host::new(TalesApp::new(Box::new(Plain(mem.clone()))), Look::default(), Arrangement::single(800, 900), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
     type_text(&mut h, "A long story in Tamil");
     let l = h.record();
-    assert!(!has_text(&l, "Suggested from your idea") && !names(&l).iter().any(|n| n.starts_with("Model:")), "{:?}", names(&l));
+    assert!(!has_text(&l, "Suggested from your idea") && names(&l).iter().any(|n| n == "Model: default") && !names(&l).iter().any(|n| n.starts_with("Keep a story")), "{:?}", names(&l));
     assert_eq!(tool(&mut h, "tales_models", "{}").unwrap_err(), iyakki_ui_sdk::tales::NO_MODELS);
     assert_eq!(tool(&mut h, "tales_revise", r#"{"id":"the-brave-teapot","request":"x"}"#).unwrap_err(), iyakki_ui_sdk::tales::NO_REVISE);
 }
@@ -1585,4 +1587,347 @@ fn the_idea_heading_of_the_wide_write_screen_is_in_the_right_pane_and_not_over_t
         assert!((wy - iy).abs() < 1.0, "the two headings share a row at {w}x{hh}");
         assert!(ix >= wx + wsz * 0.6 * "Who is it for".chars().count() as f32, "Your idea starts at {ix}, over the label that starts at {wx} ({w}x{hh})");
     }
+}
+
+// KI-24300: the screen program opens Tales on a story the core just saved (`story:<id>`), also when the library was read before it was saved.
+#[test]
+fn an_open_item_story_id_puts_that_story_on_the_page_and_an_unknown_id_changes_nothing() {
+    let mem = MemTales::demo();
+    let mut h = host(&mem, 800, 900);
+    h.app.open_item("story:the-brave-teapot");
+    h.record();
+    assert!(tool(&mut h, "tales_story_text", "{}").unwrap().contains("A teapot wanted to see the sea."));
+    h.app.open_item("story:nope");
+    h.app.open_item("something else");
+    h.record();
+    assert!(tool(&mut h, "tales_story_text", "{}").unwrap().contains("A teapot wanted to see the sea."), "still the same story");
+}
+
+// ---- F-TALES word highlight (test first): the word being said is lit inside the lit sentence
+
+/// The rectangles that light the word being said: the same rounded rectangle, with the stronger alpha (`WORD_ALPHA`).
+fn word_rects(l: &DisplayList) -> Vec<iyakki_ui_sdk::geom::Rect> {
+    l.ops.iter().filter_map(|o| if let Op::RoundRect(r, _, c) = o { (c[3] == WORD_ALPHA).then_some(*r) } else { None }).collect()
+}
+
+fn timed_read(w: u32, hh: u32, scale: f32) -> (MemTales, Host<TalesApp>) {
+    let mem = MemTales::demo();
+    mem.set_word_timing(true);
+    let mut h = written(&mem, w, hh);
+    h.text_scale = scale;
+    tap(&mut h, "Read");
+    h.event(&UiEvent::Tick);
+    (mem, h)
+}
+
+#[test]
+fn the_word_being_said_is_lit_inside_the_lit_sentence_moves_with_the_voice_and_goes_out_with_it() {
+    let (mem, mut h) = timed_read(1280, 900, 1.0);
+    // the title "The Moon Boat" is the first piece: its first word is lit, inside the lit title
+    let l = h.record();
+    let (sent, word) = (lit_rects(&l), word_rects(&l));
+    assert_eq!(word.len(), 1, "one word is lit: {word:?}");
+    assert!(sent.iter().any(|s| word[0].x >= s.x - 0.5 && word[0].right() <= s.right() + 0.5 && (word[0].y - s.y).abs() < 1.0), "inside the sentence: {word:?} in {sent:?}");
+    assert!(word[0].w < sent[0].w, "narrower than the sentence");
+    // the word moves right, then into the next piece
+    let mut xs = vec![word[0].x];
+    for _ in 0..2 {
+        mem.step_word();
+        h.event(&UiEvent::Tick);
+        let w = word_rects(&h.record());
+        assert_eq!(w.len(), 1);
+        xs.push(w[0].x);
+    }
+    assert!(xs[1] > xs[0] && xs[2] > xs[1], "the light moves along the line: {xs:?}");
+    // pause keeps it, resume goes on, stop puts it out
+    tap(&mut h, "Pause");
+    let at = word_rects(&h.record());
+    mem.step_word();
+    h.event(&UiEvent::Tick);
+    assert_eq!(word_rects(&h.record()), at, "paused: the word does not move");
+    tap(&mut h, "Resume");
+    tap(&mut h, "Stop reading");
+    assert!(word_rects(&h.record()).is_empty() && lit_rects(&h.record()).is_empty());
+}
+
+#[test]
+fn an_engine_without_timing_draws_the_sentence_light_and_no_word_light() {
+    let mem = MemTales::demo();
+    let mut h = written(&mem, 1280, 900);
+    tap(&mut h, "Read");
+    mem.step();
+    h.event(&UiEvent::Tick);
+    let l = h.record();
+    assert!(!lit_rects(&l).is_empty(), "the sentence is lit");
+    assert!(word_rects(&l).is_empty(), "no timing, no word light");
+    assert!(h.app.message().is_none_or(|m| m.1), "and no error: {:?}", h.app.message());
+}
+
+#[test]
+fn the_lit_word_stays_inside_the_pane_on_wrapped_lines_at_three_sizes_and_text_1x_and_3x() {
+    for (_, w, hh) in SIZES {
+        for scale in [1.0f32, 3.0] {
+            let (mem, mut h) = timed_read(w, hh, scale);
+            for n in 0..9 {
+                h.event(&UiEvent::Tick);
+                let _ = h.record();
+                h.event(&UiEvent::Tick);
+                let l = h.record();
+                let word = word_rects(&l);
+                assert!(!word.is_empty(), "word {n} is lit at {w}x{hh}, text x{scale}");
+                let sent = lit_rects(&l);
+                for r in &word {
+                    assert!(r.x >= -0.5 && r.right() <= w as f32 + 0.5 && r.y >= -0.5 && r.bottom() <= hh as f32 + 0.5, "{r:?} is not on the screen at {w}x{hh}, text x{scale}");
+                    assert!(sent.iter().any(|s| r.x >= s.x - 0.5 && r.right() <= s.right() + 0.5 && r.y >= s.y - 0.5 && r.bottom() <= s.bottom() + 0.5), "{r:?} is not inside a lit sentence at {w}x{hh}, text x{scale}: {sent:?}");
+                }
+                mem.step_word();
+            }
+        }
+    }
+}
+
+// ---- lane talesui (owner, 2026-12-16): one toolbar of icon buttons, and the level bars keep their room
+
+fn title_y(l: &DisplayList) -> f32 {
+    text_line_y(l, "The Moon Boat").expect("the title is drawn").1
+}
+
+
+#[test]
+fn the_story_does_not_move_when_the_level_bars_come_and_go_or_the_reading_is_paused_at_three_sizes() {
+    for (_, w, hh) in SIZES {
+        let (mem, mut h) = reading_with_chips(w, hh, 1.0, false);
+        let playing = title_y(&h.record());
+        // no sound heard for a moment (a gap between sentences, a port that cannot tell): the bars are a flat line, the room stays
+        mem.set_level(0.0);
+        h.event(&UiEvent::Tick);
+        let quiet = title_y(&h.record());
+        mem.set_level(0.6);
+        h.event(&UiEvent::Tick);
+        let loud = title_y(&h.record());
+        tap(&mut h, "Pause");
+        let paused = title_y(&h.record());
+        assert_eq!((playing, quiet, loud, paused), (playing, playing, playing, playing), "{w}x{hh}: the title moved");
+    }
+}
+
+#[test]
+fn pause_and_resume_are_the_same_square_in_the_same_place_and_the_toolbar_is_icons_with_names() {
+    for (_, w, hh) in SIZES {
+        let (_mem, mut h) = reading_with_chips(w, hh, 1.0, false);
+        let l = h.record();
+        let pause = rect_of(&l, "Pause");
+        assert!((pause.w - pause.h).abs() < 0.5, "{w}x{hh}: a square: {pause:?}");
+        assert!(!l.texts().contains(&"Pause"), "{w}x{hh}: the icon alone, no words: {:?}", l.texts());
+        tap(&mut h, "Pause");
+        let resume = rect_of(&h.record(), "Resume");
+        assert_eq!(pause, resume, "{w}x{hh}: Pause and Resume differ");
+        for n in ["Previous sentence", "Next sentence", "Replay", "Stop reading"] {
+            assert!(has_control(&h.record(), n), "{w}x{hh}: {n} missing: {:?}", names(&h.record()));
+        }
+        // the voice and speed buttons keep their full names and show the short value
+        let l = h.record();
+        assert!(has_control(&l, "Voice: This computer") && has_control(&l, "Speed: 1.0x"), "{:?}", names(&l));
+        assert!(l.texts().contains(&"1.0x"), "{:?}", l.texts());
+    }
+}
+
+#[test]
+fn a_saved_story_keeps_the_names_of_save_favourite_pdf_and_delete_and_delete_stays_red() {
+    for (_, w, hh) in SIZES {
+        let mem = MemTales::demo();
+        let mut h = written(&mem, w, hh);
+        assert!(has_control(&h.record(), "Save story"));
+        tap(&mut h, "Save story");
+        let l = h.record();
+        for n in ["Add to favourites", "Make PDF", "Delete story", "Back"] {
+            assert!(has_control(&l, n), "{w}x{hh}: {n} missing: {:?}", names(&l));
+        }
+        assert!(!l.texts().iter().any(|t| ["Make PDF", "Delete story", "Save story"].contains(t)), "icons only: {:?}", l.texts());
+        // the delete button is drawn in the error colour (the same rectangle holds a filled round rectangle that is not the accent)
+        let del = rect_of(&l, "Delete story");
+        let fav = rect_of(&l, "Make PDF");
+        let fill = |r: iyakki_ui_sdk::geom::Rect| l.ops.iter().find_map(|o| if let Op::RoundRect(q, _, c) = o { ((q.x - r.x).abs() < 1.5 && (q.y - r.y).abs() < 1.5 && (q.w - r.w).abs() < 1.5).then_some(*c) } else { None });
+        assert!(fill(del).is_some() && fill(del) != fill(fav), "{w}x{hh}: delete is not red: {:?} {:?}", fill(del), fill(fav));
+        // the toolbar has the same height before and after saving: the story below does not move
+        assert!(del.w > 0.0);
+    }
+}
+
+#[test]
+fn the_story_below_the_toolbar_stays_put_when_the_story_is_saved_and_the_toolbar_wraps_inside_the_pane_on_a_narrow_screen() {
+    for (_, w, hh) in SIZES {
+        for touch in [false, true] {
+            let mem = MemTales::demo();
+            let mut h = written(&mem, w, hh);
+            h.touch = touch;
+            // the answer line ("Saved") may come in above; what is under the toolbar must not move against the toolbar
+            let l0 = h.record();
+            let before = title_y(&l0) - rect_of(&l0, "Read").y;
+            tap(&mut h, "Save story");
+            let l = h.record();
+            assert!((before - (title_y(&l) - rect_of(&l, "Read").y)).abs() < 0.5, "{w}x{hh} touch {touch}: the title moved against the toolbar on saving");
+            for n in l.a11y() {
+                if ["Add to favourites", "Make PDF", "Delete story", "Back", "Read"].contains(&n.name.as_str()) {
+                    assert!(n.rect.x >= -0.5 && n.rect.x + n.rect.w <= w as f32 + 0.5, "`{}` leaves the pane at {w}x{hh}: {:?}", n.name, n.rect);
+                    if touch {
+                        assert!(n.rect.h >= 44.0 - 0.5 && n.rect.w >= 44.0 - 0.5, "`{}` is smaller than a finger at {w}x{hh}: {:?}", n.name, n.rect);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_toolbar_buttons_are_equal_squares_and_the_groups_are_ordered_transport_voice_keep_back_delete() {
+    let (_mem, mut h) = reading_with_chips(1280, 720, 1.0, false);
+    tap(&mut h, "Save story");
+    let l = h.record();
+    let order = ["Pause", "Previous sentence", "Next sentence", "Replay", "Stop reading", "Voice: This computer", "Speed: 1.0x", "Save story"];
+    let xs: Vec<f32> = order.iter().map(|n| rect_of(&l, n).x).collect();
+    assert!(xs.windows(2).all(|p| p[0] < p[1]), "left to right: {xs:?}");
+    let side = rect_of(&l, "Pause").w;
+    for n in ["Previous sentence", "Next sentence", "Replay", "Stop reading", "Save story"] {
+        let r = rect_of(&l, n);
+        assert!((r.w - side).abs() < 0.5 && (r.h - side).abs() < 0.5, "{n}: {r:?} vs {side}");
+    }
+}
+
+#[test]
+fn resting_the_pointer_on_a_toolbar_icon_shows_its_words_as_a_tooltip() {
+    let (_mem, mut h) = reading_with_chips(1280, 720, 1.0, false);
+    let l = h.record();
+    assert!(!l.texts().contains(&"Stop reading"), "the icon alone");
+    let (x, y) = centers(&l, "Stop reading")[0];
+    h.mouse(x, y, Phase::Move, 0);
+    for _ in 0..40 {
+        h.event(&UiEvent::Tick);
+    }
+    assert!(h.record().texts().contains(&"Stop reading"), "{:?}", h.record().texts());
+}
+
+/// F-ASSIST-58: the app declares its assistant tools and its skill once. The declaration is built from `tool_specs`, so a tool added there cannot be left out,
+/// the registry accepts it, the tools that answer a wish carry their words, and the skill names only tools that exist.
+#[test]
+fn the_declaration_covers_every_tool_and_the_registry_accepts_it() {
+    use iyakki_ui_sdk::declare::{Approval, Registry, Source};
+    let d = declaration();
+    let specs = tool_specs();
+    assert_eq!(d.app, "tales");
+    assert_eq!(d.tools.iter().map(|t| t.name.clone()).collect::<Vec<_>>(), specs.iter().map(|s| s.name.clone()).collect::<Vec<_>>(), "one declaration per tool, in order");
+    for (t, s) in d.tools.iter().zip(&specs) {
+        assert_eq!(t.approval == Approval::Asks, s.ask, "{}: the approval is the spec's", t.name);
+        assert!(t.purpose.chars().count() > 8 && !t.purpose.contains('\n'), "{}: {}", t.name, t.purpose);
+    }
+    let save = d.tools.iter().find(|t| t.name == "tales_save").unwrap();
+    assert!(save.purpose.starts_with("Use when the person asks") && save.search_hint().contains("keep the story in Tales"));
+    assert!(d.tools.iter().filter(|t| t.always_load).count() == 0, "the always-loaded wish tools are the core's (tales_story_add), not the app's");
+    let mut r = Registry::new();
+    r.register(d.clone(), Source::Builtin).expect("the registry accepts the Tales declaration");
+    assert!(r.tool("tales__tales_revise").is_some());
+    let skill = &d.skills[0];
+    assert!(skill.markdown.is_ascii() && skill.markdown.contains("tales_story_add") && skill.markdown.contains("tales__tales_pictures_make"));
+    let pick = |q: &str| r.skills_matching(&|_| true, &[], q, 2).into_iter().map(|(n, _)| n).collect::<Vec<_>>();
+    assert_eq!(pick("save this story to Tales"), vec!["tales-stories"]);
+    assert_eq!(pick("tell me a bedtime story"), vec!["tales-stories"]);
+    assert!(pick("what is the weather").is_empty());
+    assert_eq!(UiApp::declaration(&app(&MemTales::demo())), d, "the app trait returns the same declaration");
+}
+
+// ---- 2026-12-17 (owner, Lenovo): no model set up says it once and offers a way out; the Model button always names the model and opens a real chooser
+
+const FOUR: [(u32, u32); 4] = [(360, 740), (800, 480), (1280, 720), (2560, 1600)];
+
+fn count_text(l: &DisplayList, part: &str) -> usize {
+    l.texts().iter().filter(|t| t.contains(part)).count()
+}
+
+#[test]
+fn no_model_is_said_once_with_a_button_that_opens_settings_models_at_four_sizes() {
+    for (w, hh) in FOUR {
+        let mem = MemTales::demo();
+        mem.set_ready(Err(iyakki_ui_sdk::tales::NO_MODEL_YET));
+        let mut h = host(&mem, w, hh);
+        type_text(&mut h, IDEA);
+        ctrl(&mut h, UiKey::Enter);
+        let l = h.record();
+        assert_eq!(count_text(&l, "No chat model is set up"), 1, "said once at {w}x{hh}: {:?}", l.texts());
+        assert!(count_text(&l, "Settings > Models") >= 1);
+        let n = l.a11y().into_iter().find(|n| n.name == "Open Settings > Models").unwrap_or_else(|| panic!("no button at {w}x{hh}: {:?}", names(&l)));
+        assert!(n.rect.x >= -0.5 && n.rect.x + n.rect.w <= w as f32 + 0.5, "the button stays in the pane at {w}x{hh}: {:?}", n.rect);
+        tap(&mut h, "Open Settings > Models");
+        assert_eq!(h.app.take_request(), Some(("settings-classic".to_string(), "tab:models".to_string())));
+    }
+}
+
+#[test]
+fn the_model_button_names_the_default_and_opens_the_chooser_even_when_the_list_is_empty() {
+    for (w, hh) in FOUR {
+        let mem = MemTales::demo();
+        let mut h = host(&mem, w, hh);
+        assert!(has_control(&h.record(), "Model: Built-in writing model"), "{w}x{hh}");
+        tap(&mut h, "Model: Built-in writing model");
+        assert!(h.app.model_picker_open(), "{w}x{hh}");
+    }
+    // a port that lists nothing: the button still says so and the chooser opens on its one row that opens Settings, Models
+    struct Bare(MemTales);
+    impl TalesPort for Bare {
+        fn library(&mut self) -> Vec<StoryEntry> { Vec::new() }
+        fn allowed(&mut self) -> bool { true }
+        fn write_ready(&mut self) -> Result<(), String> { Err(iyakki_ui_sdk::tales::NO_MODEL_YET.into()) }
+        fn open(&mut self, _: &str) -> Result<(StoryEntry, Story), String> { Err("no".into()) }
+        fn set_favourite(&mut self, _: &str, _: bool) -> Result<(), String> { Err("no".into()) }
+        fn delete(&mut self, _: &str) -> Result<(), String> { Err("no".into()) }
+        fn save(&mut self, _: &Story, _: &StoryOptions) -> Result<StoryEntry, String> { Err("no".into()) }
+        fn pdf(&mut self, _: &str) -> Result<String, String> { Err("no".into()) }
+        fn write_start(&mut self, _: &StoryOptions) -> Result<(), String> { Err("no".into()) }
+        fn write_state(&mut self) -> iyakki_ui_sdk::tales::Writing { iyakki_ui_sdk::tales::Writing::Idle }
+        fn write_stop(&mut self) {}
+        fn sound_output(&mut self) -> Result<(), String> { Err("no".into()) }
+        fn consent(&mut self) -> Option<iyakki_ui_sdk::tales::Consent> { None }
+        fn allow_server(&mut self, _: &str) -> Result<(), String> { Ok(()) }
+        fn read_start(&mut self, _: &str, _: usize) -> Result<usize, String> { Err("no".into()) }
+        fn read_state(&mut self) -> iyakki_ui_sdk::tales::ReadState { iyakki_ui_sdk::tales::ReadState::idle() }
+        fn read_pause(&mut self) {}
+        fn read_resume(&mut self) {}
+        fn read_stop(&mut self) {}
+    }
+    let _ = Bare(MemTales::demo());
+    let mut h = Host::new(TalesApp::new(Box::new(Bare(MemTales::demo()))), Look::default(), Arrangement::single(800, 900), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    assert!(has_control(&h.record(), "Model: default"), "{:?}", names(&h.record()));
+    tap(&mut h, "Model: default");
+    assert!(h.app.model_picker_open(), "the chooser opens with nothing to choose, on the row for Settings, Models");
+}
+
+#[test]
+fn a_model_not_in_the_list_is_named_and_the_default_row_reads_default_with_its_name() {
+    let mem = MemTales::demo();
+    let mut h = host(&mem, 800, 900);
+    h.app.set_models_for_test(vec![iyakki_ui_sdk::tales::Model { id: String::new(), label: "Default chat model (GitHub Copilot \u{b7} Claude Haiku 4.5)".into(), agent: false }], "");
+    assert_eq!(h.app.model_label(), "default (GitHub Copilot \u{b7} Claude Haiku 4.5)");
+    h.app.set_models_for_test(vec![], "model:gone/x");
+    assert_eq!(h.app.model_label(), "model:gone/x (not listed)", "never an empty name");
+}
+
+// KI-45504 (2026-12-19, Lenovo): a stored writing model that is no longer listed stayed as `(not listed)`; it falls back to the default and a line says so.
+#[test]
+fn a_stored_model_that_is_no_longer_listed_falls_back_to_the_default_and_says_so() {
+    let mem = MemTales::demo();
+    mem.set_stored_model("model:lab-lemonade/qwen3-8b");
+    let mut h = host(&mem, 800, 900);
+    h.event(&UiEvent::Tick);
+    assert!(!h.app.model_label().contains("not listed"), "{}", h.app.model_label());
+    assert_eq!(h.app.model_label(), "Built-in writing model");
+    let (line, _) = h.app.message().cloned().expect("a line says it");
+    assert!(line.contains("qwen3-8b") && line.contains("no longer listed") && line.contains("default"), "{line}");
+}
+
+#[test]
+fn a_stored_model_that_is_listed_is_kept_without_a_line() {
+    let mem = MemTales::demo();
+    let mut h = host(&mem, 800, 900);
+    h.event(&UiEvent::Tick);
+    assert_eq!(h.app.model_label(), "Built-in writing model");
+    assert!(h.app.message().is_none());
 }

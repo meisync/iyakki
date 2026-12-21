@@ -2490,7 +2490,7 @@ impl PlatformPanel {
 }
 
 /// The part of docs/STORE.md that says where the server program comes from (kept in one place; a test checks it is found).
-fn server_program_docs() -> String {
+pub(crate) fn server_program_docs() -> String {
     const STORE: &str = include_str!("../../../../docs/STORE.md");
     let start = STORE.find("### 13.1 The server program").unwrap_or(0);
     let rest = &STORE[start..];

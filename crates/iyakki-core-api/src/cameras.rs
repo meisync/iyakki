@@ -328,6 +328,77 @@ pub struct CameraGrant {
     pub names: Vec<String>,
 }
 
+/// D-CAM-WEBRTC-1216 (owner 2026-12-16): a camera as a WebRTC source. WHAT: the person's two choices, kept per person by the core. (A) one camera
+/// the Browser's calls and meetings use; (B) a per-camera switch that shares the camera as a live stream. Both are OFF until the person switches them on and
+/// nothing starts by itself: the setting only says what MAY start, and a start still asks the camera card unless the person chose "always for this camera".
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WebrtcSetting {
+    /// This camera is the one the Browser's calls use (a radio: it replaces the one chosen before).
+    BrowserCalls,
+    /// No camera for the Browser's calls (the `camera` argument is ignored).
+    BrowserNone,
+    /// Share this camera as a live stream (its switch on).
+    ShareOn,
+    /// Stop sharing this camera and end every viewer of it.
+    ShareOff,
+    /// Start this camera without asking the card each time ("always for this camera").
+    AlwaysOn,
+    /// Ask the card every time again (the default).
+    AlwaysOff,
+}
+
+impl WebrtcSetting {
+    pub fn word(self) -> &'static str {
+        match self {
+            WebrtcSetting::BrowserCalls => "browser_calls",
+            WebrtcSetting::BrowserNone => "browser_none",
+            WebrtcSetting::ShareOn => "share_on",
+            WebrtcSetting::ShareOff => "share_off",
+            WebrtcSetting::AlwaysOn => "always_on",
+            WebrtcSetting::AlwaysOff => "always_off",
+        }
+    }
+    pub fn from_word(w: &str) -> Option<WebrtcSetting> {
+        [WebrtcSetting::BrowserCalls, WebrtcSetting::BrowserNone, WebrtcSetting::ShareOn, WebrtcSetting::ShareOff, WebrtcSetting::AlwaysOn, WebrtcSetting::AlwaysOff].into_iter().find(|s| s.word() == w)
+    }
+}
+
+/// One camera as the WebRTC settings show it. `state` is a sentence in the words of the page ("Off", "Chosen for the Browser's calls; engine not built here").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebrtcRow {
+    pub id: String,
+    pub name: String,
+    /// The camera the Browser's calls use (at most one row).
+    pub browser: bool,
+    /// The share switch is on.
+    pub share: bool,
+    /// Starts without the card each time.
+    pub always: bool,
+    /// This person may share this camera (their own camera or one plugged into this computer); a camera they may only watch cannot be shared by them.
+    pub may_share: bool,
+    pub state: String,
+}
+
+/// What the WebRTC settings page, the chat tool and the engine hook ask. Names and counts only: never an address, a token or a picture.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebrtcStatus {
+    /// `Some(sentence)` while the web engine of this image has no camera path ([`ENGINE_NOT_BUILT`]); `None` when it has one.
+    pub engine_note: Option<String>,
+    /// `Some(sentence)` while this core has no stream sender ([`SENDER_NOT_BUILT`]); `None` when it has one.
+    pub sender_note: Option<String>,
+    pub rows: Vec<WebrtcRow>,
+    /// How many viewers are connected to the person's streams now (0 while nothing streams).
+    pub viewers: u32,
+    /// The link of the person's live stream while one runs (never shown otherwise).
+    pub link: Option<String>,
+}
+
+/// The honest sentence while the web engine has no camera path (WEB_MEDIA off in the build, F-BROW-72).
+pub const ENGINE_NOT_BUILT: &str = "Engine not built here";
+/// The honest sentence while this core cannot send a camera as a stream.
+pub const SENDER_NOT_BUILT: &str = "Stream sender not built yet";
+
 /// The camera views of the core, as an app embeds them. Every call names the signed-in person; a view belongs to the person who opened
 /// it and to the app that named itself at `open`, and another person's view id is refused like an unknown one.
 pub trait Cameras: Send + Sync {
@@ -446,9 +517,171 @@ pub trait Cameras: Send + Sync {
     fn indicator_names(&self) -> Vec<String> {
         Vec::new()
     }
+    /// D-CAM-WEBRTC-1216 (additive): the person's WebRTC choices for the cameras they may watch, with honest notes about what this build can do. Free: nothing
+    /// starts, no picture is read. A core without the feature answers an empty status.
+    fn webrtc_status(&self, _user: &str) -> WebrtcStatus {
+        WebrtcStatus::default()
+    }
+    /// Change one choice of the person (their own preference; it never starts a camera, a stream or a picture: a start asks the camera card). An id the person
+    /// may not watch, or share, is refused with a sentence. Answers the sentence to tell the person.
+    fn webrtc_set(&self, _user: &str, _camera: &str, _setting: WebrtcSetting) -> Result<String, String> {
+        Err("this core has no camera WebRTC settings".into())
+    }
+    /// The camera the person chose for the Browser's calls, when they may still watch it (the engine hook asks this; free).
+    fn webrtc_browser_camera(&self, user: &str) -> Option<String> {
+        self.webrtc_status(user).rows.into_iter().find(|r| r.browser).map(|r| r.id)
+    }
     /// How many views of the person are open now (allowed or waiting for the card).
     fn open_views(&self, _user: &str) -> usize {
         0
+    }
+    /// The sizes, formats and rates of this computer's USB cameras the person may use (F-CAM-23, additive). Free: the camera is asked what it
+    /// offers, no stream starts and no picture is read. Empty: none, or this core cannot say.
+    fn modes(&self, _user: &str, _app: &str) -> Vec<CameraModes> {
+        Vec::new()
+    }
+    /// The stereo pairs among those cameras (F-CAM-24, additive): a camera whose picture is two eyes side by side, or two cameras that are
+    /// left and right. Free and read-only. Empty: none, or this core cannot say.
+    fn stereo_pairs(&self, _user: &str, _app: &str) -> Vec<StereoInfo> {
+        Vec::new()
+    }
+    /// Choose a mode (and a rate) for a camera or a stereo pair and use it the next time the camera opens (kept until the core restarts);
+    /// with `measure` the camera is opened for about two seconds, the pictures counted and thrown away, and the report says what was asked,
+    /// what the camera granted and what really arrived. Changes a device setting and opens a camera, so the caller asks the person first.
+    fn set_mode(&self, _user: &str, _target: &str, _choice: &ModeChoice, _measure: bool) -> Result<ModeReport, String> {
+        Err("this core has no camera modes".into())
+    }
+}
+
+/// One picture size and format a camera offers, with the pictures-per-second rates it offers for it (fastest first).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ModeInfo {
+    pub width: u32,
+    pub height: u32,
+    /// `MJPEG` or `YUYV`.
+    pub format: String,
+    pub fps: Vec<f32>,
+}
+
+/// What a person asks for when switching a camera's mode (F-CAM-23).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ModeChoice {
+    pub width: u32,
+    pub height: u32,
+    /// `MJPEG` or `YUYV` (any case); empty: the core picks (MJPEG when it offers the rate, since YUYV rarely fits the bus at a big size).
+    pub format: String,
+    pub rate: RateAsk,
+}
+
+/// The rate part of a [`ModeChoice`].
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RateAsk {
+    /// Leave the rate at the camera's own default.
+    Camera,
+    /// The fastest rate the camera offers for the size.
+    Highest,
+    /// This rate; refused (with what is offered) when the camera does not offer it.
+    Fps(f32),
+}
+
+/// The widest and the fastest a choice may ask for (a sanity bound, not what a camera offers).
+pub const MAX_MODE_DIM: u32 = 16384;
+pub const MAX_MODE_FPS: f32 = 480.0;
+
+impl ModeChoice {
+    /// The choice with its format written one way, or the sentence for what is wrong.
+    pub fn checked(&self) -> Result<ModeChoice, String> {
+        if self.width == 0 || self.height == 0 || self.width > MAX_MODE_DIM || self.height > MAX_MODE_DIM {
+            return Err(format!("a picture size is 1 to {MAX_MODE_DIM} pixels each way"));
+        }
+        let format = match self.format.trim().to_ascii_uppercase().as_str() {
+            "" => String::new(),
+            "MJPEG" | "MJPG" | "JPEG" => "MJPEG".to_string(),
+            "YUYV" | "YUY2" => "YUYV".to_string(),
+            _ => return Err("the format is MJPEG or YUYV (or leave it out)".into()),
+        };
+        if let RateAsk::Fps(f) = self.rate {
+            if !f.is_finite() || f <= 0.0 || f > MAX_MODE_FPS {
+                return Err(format!("a rate is more than 0 and at most {MAX_MODE_FPS} pictures a second"));
+            }
+        }
+        Ok(ModeChoice { format, ..self.clone() })
+    }
+}
+
+/// One camera with its modes. `camera` is the id [`Cameras::list`] uses for a USB camera of this computer (`usb:video0`), also for a node
+/// that list shows no row for (the second eye of a stereo camera). `name` is device text.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CameraModes {
+    pub camera: String,
+    pub name: String,
+    pub modes: Vec<ModeInfo>,
+    /// The mode chosen with [`Cameras::set_mode`] and used the next time the camera opens, if any (kept until the core restarts).
+    pub chosen: Option<ModeChoice>,
+}
+
+/// Two eyes found among the cameras: one camera whose picture is both eyes side by side, or two cameras. `id` (`stereo:video0+video2`)
+/// is what [`Cameras::set_mode`] takes. `basis` and `name` are device text and reasoning of the core, shown, not trusted.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StereoInfo {
+    pub id: String,
+    pub name: String,
+    /// `two_devices` or `side_by_side`.
+    pub kind: String,
+    pub left: String,
+    pub right: String,
+    pub basis: String,
+    /// The modes of the whole stream (side by side: the wide size, the eyes are the halves).
+    pub modes: Vec<ModeInfo>,
+}
+
+/// What switching a mode found out (F-CAM-23): what was asked, what the camera said it granted, and how fast pictures really arrived over
+/// a short run (counted and thrown away, never kept or shown).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ModeReport {
+    pub target: String,
+    pub width: u32,
+    pub height: u32,
+    pub format: String,
+    pub asked_fps: Option<f32>,
+    pub granted_fps: Option<f32>,
+    /// Pictures per second measured; None when not measured or fewer than two arrived.
+    pub measured_fps: Option<f32>,
+    /// Two devices only: the right eye's measured rate (`measured_fps` is the left eye's).
+    pub right_measured_fps: Option<f32>,
+    pub frames: u32,
+    pub seconds: f32,
+    pub note: String,
+}
+
+impl ModeReport {
+    /// One sentence for a person or an assistant.
+    pub fn sentence(&self) -> String {
+        let f = |x: f32| if (x - x.round()).abs() < 0.005 { format!("{}", x.round() as u32) } else { format!("{x:.2}") };
+        let mut s = format!("{}: {}x{} {}", self.target, self.width, self.height, self.format);
+        s.push_str(&match self.asked_fps {
+            Some(a) => format!(", asked {}", f(a)),
+            None => ", asked the camera's own rate".into(),
+        });
+        s.push_str(&match self.granted_fps {
+            Some(g) => format!(", camera granted {}", f(g)),
+            None => ", camera did not say what it granted".into(),
+        });
+        match self.measured_fps {
+            Some(m) => {
+                s.push_str(&format!(", measured {m:.1} a second ({} pictures in {:.1} s", self.frames, self.seconds));
+                if let Some(r) = self.right_measured_fps {
+                    s.push_str(&format!("; right eye {r:.1}"));
+                }
+                s.push(')');
+            }
+            None => s.push_str(", not measured"),
+        }
+        if !self.note.is_empty() {
+            s.push_str(&format!(". {}", self.note));
+        }
+        s
     }
 }
 
@@ -574,5 +807,43 @@ mod tests {
         assert_eq!(serde_json::from_str::<CamEvent>(&j).unwrap(), e);
         let c = serde_json::to_string(&PtzCommand::Move { pan: 0.5, tilt: 0.0, zoom: 0.0 }).unwrap();
         assert_eq!(c, "{\"cmd\":\"move\",\"pan\":0.5,\"tilt\":0.0,\"zoom\":0.0}");
+    }
+
+    #[test]
+    fn camera_modes_and_stereo_pairs_are_read_only_additions_that_a_core_without_them_answers_with_nothing_and_a_sentence() {
+        let n = NoCameras;
+        assert!(n.modes("u", "app").is_empty() && n.stereo_pairs("u", "app").is_empty());
+        let c = ModeChoice { width: 1920, height: 1080, format: "MJPEG".into(), rate: RateAsk::Highest };
+        assert!(n.set_mode("u", "usb:video0", &c, true).unwrap_err().contains("no camera modes"));
+    }
+
+    #[test]
+    fn a_mode_choice_checks_its_numbers_and_names_and_has_a_stable_wire_shape() {
+        let ok = ModeChoice { width: 1920, height: 1080, format: "mjpeg".into(), rate: RateAsk::Fps(60.0) };
+        assert_eq!(ok.checked().unwrap().format, "MJPEG", "the format is written one way");
+        assert!(ModeChoice { width: 0, height: 1080, ..ok.clone() }.checked().is_err());
+        assert!(ModeChoice { width: 20000, height: 1080, ..ok.clone() }.checked().is_err());
+        assert!(ModeChoice { format: "H264".into(), ..ok.clone() }.checked().unwrap_err().contains("MJPEG or YUYV"));
+        assert!(ModeChoice { format: String::new(), ..ok.clone() }.checked().is_ok(), "no format: the core picks");
+        assert!(ModeChoice { rate: RateAsk::Fps(0.0), ..ok.clone() }.checked().is_err());
+        assert!(ModeChoice { rate: RateAsk::Fps(f32::NAN), ..ok.clone() }.checked().is_err());
+        assert!(ModeChoice { rate: RateAsk::Fps(500.0), ..ok.clone() }.checked().is_err());
+        let j = serde_json::to_string(&ok).unwrap();
+        assert_eq!(j, "{\"width\":1920,\"height\":1080,\"format\":\"mjpeg\",\"rate\":{\"fps\":60.0}}");
+        assert_eq!(serde_json::from_str::<ModeChoice>(&j).unwrap(), ok);
+        assert_eq!(serde_json::to_string(&RateAsk::Highest).unwrap(), "\"highest\"");
+        assert_eq!(serde_json::from_str::<RateAsk>("\"camera\"").unwrap(), RateAsk::Camera);
+    }
+
+    #[test]
+    fn a_mode_report_reads_as_one_sentence_with_asked_granted_and_measured_apart() {
+        let r = ModeReport { target: "usb:video0".into(), width: 1920, height: 1080, format: "MJPEG".into(), asked_fps: Some(60.0), granted_fps: Some(30.0), measured_fps: Some(29.6), right_measured_fps: None, frames: 60, seconds: 2.0, note: String::new() };
+        let t = r.sentence();
+        assert!(t.contains("1920x1080 MJPEG") && t.contains("asked 60") && t.contains("granted 30") && t.contains("measured 29.6"), "{t}");
+        let un = ModeReport { granted_fps: None, measured_fps: None, asked_fps: None, ..r.clone() };
+        let t = un.sentence();
+        assert!(t.contains("not measured") && t.contains("did not say"), "{t}");
+        let pair = ModeReport { right_measured_fps: Some(29.5), ..r };
+        assert!(pair.sentence().contains("right eye 29.5"));
     }
 }

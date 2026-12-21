@@ -141,6 +141,8 @@ fn a_row_is_edited_switched_off_and_deleted_each_with_its_audit_line() {
     assert_eq!(audits(&mem, "firewall.outgoing.edit").len(), 1);
     assert!(!h.app.0.has_dialog(), "{}", msg(&h));
     key(&mut h, 'd');
+    assert!(h.app.0.has_dialog() && audits(&mem, "firewall.outgoing.delete").is_empty(), "KI-3999: Delete asks first");
+    tap(&mut h, "Yes, remove");
     assert_eq!(audits(&mem, "firewall.outgoing.delete"), vec!["outgoing rule 1"]);
     key(&mut h, 'y');
     assert!(mem.current().outgoing.lists.rules.is_empty(), "the rule is gone");
@@ -227,4 +229,31 @@ fn the_panel_says_what_it_is_and_the_port_checks_a_blocking_default_without_an_a
     o.lists.rules.push(out_rule(1, true, ""));
     o.recount();
     assert!(check_outgoing_lists(&o).is_ok());
+}
+
+/// KI-3999 (D-FABLE-02): Delete in the Outgoing view opens the confirm card naming the row; Cancel changes nothing; each of the three kinds asks.
+#[test]
+fn deleting_an_outgoing_row_asks_names_the_row_and_cancel_changes_nothing() {
+    let (mem, mut h) = outgoing_view();
+    with_outgoing(&mem);
+    h.record();
+    key(&mut h, 'd');
+    assert!(h.app.0.has_dialog(), "a card, not a removal");
+    let l = h.record();
+    assert!(has_hit(&l, "Yes, remove") && has_hit(&l, "Cancel") && has_text(&l, "not applied yet"), "{:?}", hits(&l).iter().map(|x| x.1.name.clone()).collect::<Vec<_>>());
+    press(&mut h, UiKey::Esc);
+    assert!(!h.app.0.has_dialog() && !h.app.0.has_draft(), "Cancel leaves no draft");
+    assert!(audits(&mem, "firewall.outgoing.delete").is_empty() && mem.current().outgoing.lists.rules.len() == 1);
+    // the other kinds ask as well
+    for (i, what) in [(1usize, "forwarding rule"), (2, "port forward")] {
+        let (mem, mut h) = outgoing_view();
+        with_outgoing(&mem);
+        h.record();
+        for _ in 0..i {
+            press(&mut h, UiKey::Down);
+        }
+        key(&mut h, 'd');
+        assert!(h.app.0.has_dialog(), "{what}: Delete asks");
+        assert!(audits(&mem, "firewall.outgoing.delete").is_empty());
+    }
 }

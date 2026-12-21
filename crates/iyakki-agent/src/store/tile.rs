@@ -596,7 +596,7 @@ impl Fetch for TileFetch {
         if self.hosts.iter().any(|h| *h == url.host) {
             return self.inner.get(url);
         }
-        Err(format!("this app may not reach {}", url.host))
+        Err(format!("this app did not declare {} (capabilities.network in app.json), so it may not reach it", url.host))
     }
 
     /// F-SDK-9101: a pinned request (the caller checked `addr` for this name and wants the connection to go there) follows the SAME rules as `get`: the app's own origin is
@@ -609,7 +609,7 @@ impl Fetch for TileFetch {
         if self.hosts.iter().any(|h| *h == url.host) {
             return self.inner.get_pinned(url, addr);
         }
-        Err(format!("this app may not reach {}", url.host))
+        Err(format!("this app did not declare {} (capabilities.network in app.json), so it may not reach it", url.host))
     }
 }
 
@@ -1042,7 +1042,25 @@ impl TileRuntime {
         let bundle = Arc::new(bundle);
         let fetch: Arc<dyn Fetch> = Arc::new(TileFetch { bundle: bundle.clone(), inner: web, hosts: hosts.clone() });
         let own = bundle.manifest.origin_host();
-        let allow = move |h: &str| h == own || hosts.iter().any(|x| x == h);
+        // KI-40402: a host the app never declared is the APP's fault, not the account's policy: the page engine lets the request through to `TileFetch`, which refuses it in
+        // words that name the app, and the refusal is listed for the info panel. A declared host the person's policy does not allow stays the account's refusal.
+        let declared = bundle.manifest.caps.network.clone();
+        let refusals = out.clone();
+        let allow = move |h: &str| {
+            if h == own || hosts.iter().any(|x| x == h) {
+                return true;
+            }
+            if declared.iter().any(|x| x == h) {
+                return false;
+            }
+            if let Ok(mut o) = refusals.lock() {
+                let m = format!("this app did not declare {h}: add it to capabilities.network in app.json (the person sees it when installing)");
+                if o.refused.len() < 50 && !o.refused.contains(&m) {
+                    o.refused.push(m);
+                }
+            }
+            true
+        };
         let limits = Limits { memory_bytes: 96 << 20, wall: std::time::Duration::from_secs(5), ..Limits::default() };
         let page = LivePage::load(&html, &origin, fetch, allow, &SiteData::default(), limits, vec![Box::new(BridgeModule::new(Box::new(host)))]).ok_or("the page engine could not start")?;
         Ok(TileRuntime { page, out, bundle, sdk, origin })

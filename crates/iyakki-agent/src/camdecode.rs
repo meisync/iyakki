@@ -453,7 +453,7 @@ mod tests {
         assert!(d.finish_and_wait(Duration::from_secs(20)), "the program ended its output");
         let got = d.newest().unwrap().unwrap();
         assert_eq!(got, (1, 1, vec![2, 0, 0, 255]), "the newest of two pictures");
-        assert!(AddonVideoDecoder::spawn_with("/nonexistent/iyakki-no-ffmpeg", &[], tag).err().is_some_and(|e| e.contains("add-on")));
+        assert!(AddonVideoDecoder::spawn_with("/nonexistent/iyakki-no-ffmpeg", &[], tag).err().is_some_and(|e| e.contains("cannot start ffmpeg")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -179,6 +179,62 @@ fn the_model_name_goes_back_once_the_error_is_gone() {
     assert!(control(&l, "Model: default").is_some(), "{:?}", names(&l));
 }
 
+// ---- KI-26000 (lane fix26000, 2026-12-16): a refused send is not a model failure ----------------------------------------------------------------------
+
+/// The scripted fake, except that the core refuses every send with `why` (the keyless consent gate of the Kilo AI Gateway).
+struct RefusesSend {
+    inner: SharedAssistant,
+    why: String,
+}
+
+impl AssistantPort for RefusesSend {
+    fn models(&mut self) -> Vec<Choice> {
+        self.inner.models()
+    }
+    fn roles(&mut self) -> Vec<Choice> {
+        self.inner.roles()
+    }
+    fn open(&mut self, cfg: &SessionConfig) -> AssistResult<bool> {
+        self.inner.open(cfg)
+    }
+    fn send(&mut self, _text: &str) -> AssistResult<()> {
+        Err(AssistError::Refused(self.why.clone()))
+    }
+    fn poll(&mut self) -> Vec<ChatEvent> {
+        self.inner.poll()
+    }
+    fn choose(&mut self, model: Option<&str>, role: Option<&str>) -> AssistResult<()> {
+        self.inner.choose(model, role)
+    }
+}
+
+const CONSENT_REFUSAL: &str = "You have not agreed to send anything to Kilo AI Gateway yet (Settings, Models, Try without a key). Nothing was sent.";
+
+#[test]
+fn a_send_refused_by_the_consent_gate_keeps_the_chosen_model_name_on_the_chip() {
+    let (port, _) = SharedAssistant::new(vec![Turn::say("hi")]);
+    let mut v = ChatView::new(Box::new(RefusesSend { inner: port, why: CONSENT_REFUSAL.to_string() }), cfg(), 500);
+    v.open();
+    v.choose(true, "second");
+    let before = v.model_word();
+    assert_ne!(before, "error", "the choice itself is fine");
+    assert!(!v.send("hello"), "the send is refused");
+    assert_eq!(v.model_word(), before, "the Model chip still names the chosen model");
+    assert_ne!(v.model_word(), "error");
+    let l = draw_at(&mut v, 800.0, 480.0);
+    assert!(control(&l, &format!("Model: {before}")).is_some(), "the chip names the model: {:?}", names(&l));
+    assert!(control(&l, "Model: error").is_none(), "no Model: error chip: {:?}", names(&l));
+    assert_eq!(v.error(), Some(CONSENT_REFUSAL), "the refusal line shows the sentence");
+    assert!(l.texts().iter().any(|t| t.contains("Nothing was sent")), "the sentence is drawn: {:?}", l.texts());
+}
+
+#[test]
+fn model_is_matched_as_a_whole_word_in_an_error_sentence() {
+    let mut v = refusing("The model abc is not one of the choices.");
+    v.choose(true, "second");
+    assert_eq!(v.model_word(), "error", "a sentence naming the model is still a model failure");
+}
+
 // ---- D-CHAT-PICK-1 (lane chatpick, 2026-12-07): one short label on the chip, the long words once in a toast ------------------------------------------
 
 fn long_choice() -> Choice {

@@ -1,6 +1,6 @@
 # Manual real-run log, lane t7-pi5, 2026-12-13 (night)
 
-Machine: Raspberry Pi 5 16 GB, dev name `pi5`, 192.168.68.108, image IYAKKI 0.1.0-alpha.12 rpi5-aarch64, core 0.1.0-beta.1, UI program `iyakki-ui`, HDMI 1920x1080, trusted dev computer muthu-amd-2, signed in as admin the whole run (no password typed). Client `target/debug/iyakki dev --device pi5`; `state` read before every input. Evidence: ~/iyakki-work/pi5-t7/ (screenshots).
+Machine: Raspberry Pi 5 16 GB, dev name `pi5`, 192.0.2.108, image IYAKKI 0.1.0-alpha.12 rpi5-aarch64, core 0.1.0-beta.1, UI program `iyakki-ui`, HDMI 1920x1080, trusted dev computer amd-pc, signed in as admin the whole run (no password typed). Client `target/debug/iyakki dev --device pi5`; `state` read before every input. Evidence: ~/iyakki-work/pi5-t7/ (screenshots).
 
 | Step | What was done | What was seen |
 |---|---|---|

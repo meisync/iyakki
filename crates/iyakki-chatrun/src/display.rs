@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+pub use iyakki_core_local::dispdev::handover;
 pub use iyakki_core_local::dispdev::kms;
 pub use iyakki_core_local::dispdev::outputs;
 

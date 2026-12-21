@@ -1,0 +1,41 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 34.25 24.5 15 7ca4f6ff bold Camera
+hit 20 20 80.7 24 800 button Camera
+rrect 104.7 20 80.7 24 12 7ca4f6ff
+rrect 104.7 20 80.7 24 12 00000014
+text 118.95 24.5 15 000000ff bold Stereo
+hit 104.7 20 80.7 24 801 button Stereo
+text 203.65 24.5 15 7ca4f6ff bold Calibrate
+hit 189.4 20 106.799995 24 802 button Calibrate
+rrect 20 52 760 408 12 15171fff
+clip 20 52 760 408
+text 30 62 15 eaedf4ff bold Stereo%3A%20Stereo%20Camera
+rrect 30 88.5 72 24 12 7ca4f6ff
+text 44.25 93 15 000000ff bold Depth
+hit 30 88.5 72 24 700 button Depth
+text 120.25 93 15 7ca4f6ff bold Map
+hit 106 88.5 54.6 24 701 button Map
+text 178.85 93 15 7ca4f6ff bold Setup
+hit 164.6 88.5 72 24 702 button Setup
+rrect 30 116.5 63.3 24 12 7ca4f6ff
+text 44.25 121 15 000000ff bold Left
+hit 30 116.5 63.3 24 703 button Left
+text 111.55 121 15 7ca4f6ff bold Right
+hit 97.3 116.5 72 24 704 button Right
+text 187.55 121 15 7ca4f6ff bold Depth
+hit 173.3 116.5 72 24 705 button Depth
+image 143.4 144.5 513.2 256.6 rgba 16 8 1 Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv8=
+hit 143.4 144.5 513.2 256.6 712 image Picture%3A%20tap%20two%20corners%20of%20a%20box%20to%20measure%20it
+outline 348.68 247.14001 102.640015 51.320007 0 0.5 74d6a0ff
+text 30 405.1 13 eaedf4ff regular Distance%202.01%20m%20%C2%B1%200.06%20m%20%2890%25%20of%20the%20box%20had%20depth%29.%20estimate%20only%3A%20the%20camera%20is%20not%20calibrated%20yet
+text 44.25 430.5 15 7ca4f6ff bold Measure%20the%20centre
+hit 30 426 185.09999 24 706 button Measure%20the%20centre
+rrect 219.09999 426 89.399994 24 12 7ca4f6ff
+text 233.34999 430.5 15 000000ff bold Mark%20it
+hit 219.09999 426 89.399994 24 707 button Mark%20it
+text 326.75 430.5 15 7ca4f6ff bold Find%20objects
+hit 312.5 426 132.9 24 708 button Find%20objects
+text 463.65 430.5 15 7ca4f6ff bold Clear%20box
+hit 449.4 426 106.799995 24 709 button Clear%20box
+endclip

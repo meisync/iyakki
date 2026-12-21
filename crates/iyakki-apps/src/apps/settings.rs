@@ -568,7 +568,7 @@ mod announce_page;
 #[path = "settings_gemini.rs"]
 mod gemini_page;
 #[path = "settings_geminivoice.rs"]
-mod geminivoice_page;
+pub(crate) mod geminivoice_page;
 #[path = "settings_alexa.rs"]
 mod alexa_page;
 #[path = "settings_homelayout.rs"]

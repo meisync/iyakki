@@ -53,7 +53,7 @@ impl SettingsApp {
         }
         if has(Tab::SessionLog) {
             if let Some(u) = self.crash_note(p) {
-                out.push(Attn { tab: Tab::SessionLog, title: format!("The last session ended unexpectedly ({})", iyakki_core_api::memory::wall(u.started).split(' ').next().unwrap_or("")), why: "Open the log to see the last kernel messages before it stopped.".into() });
+                out.push(Attn { tab: Tab::SessionLog, title: format!("The last session ended unexpectedly ({})", iyakki_core_api::memory::wall(u.started).split(' ').next().unwrap_or("")), why: iyakki_core_api::crashlog::unclean_why(&u.file) });
             }
         }
         if has(Tab::Updates) {

@@ -37,13 +37,17 @@ pub(crate) use crate::served_tzlookup::*;
 pub(crate) use crate::served_radio::*;
 pub(crate) use crate::served_ssh_host::*;
 pub(crate) use crate::served_vpn_ssh::*;
+// KI-37401: the setup wizards of the installed apps (served_wizard.rs)
+pub(crate) use crate::served_wizard::*;
+pub(crate) use crate::served_mine::*;
+pub(crate) use crate::served_usage::*;
 // F-IDE-94: the task manager of the connection's own account (served_tasks_open.rs)
 pub(crate) use crate::served_tasks_open::*;
 // KI-8027: a run without tools started from the UI program (served_extrun.rs)
 pub(crate) use crate::served_extrun::*;
 use crate::served_hosts::{bytes_in, down_bytes, read_all, send};
 // the generated trait code calls every hand-written method by `served_apps::c_<Trait>_<fn>`: the job calls of `served_jobs.rs` are re-exported here
-pub(crate) use crate::served_jobs::{c_PlatformApi_apply, c_PlatformApi_apply_with, c_PlatformApi_plan_waiting, c_PlatformApi_private_finish_local, c_PlatformApi_private_repair, c_PlatformApi_private_start_job, c_PlatformApi_private_store_state, c_PlatformApi_upgrade, s_PlatformApi_apply, s_PlatformApi_apply_with, s_PlatformApi_plan_waiting, s_PlatformApi_private_finish_local, s_PlatformApi_private_repair, s_PlatformApi_private_start_job, s_PlatformApi_private_store_state, s_PlatformApi_upgrade};
+pub(crate) use crate::served_jobs::{c_PlatformApi_apply, c_PlatformApi_apply_with, c_PlatformApi_plan_waiting, c_PlatformApi_private_finish_local, c_PlatformApi_private_repair, c_PlatformApi_private_start_job, c_PlatformApi_private_store_state, c_PlatformApi_upgrade, c_RagKit_research_in_core, s_RagKit_research_in_core, s_PlatformApi_apply, s_PlatformApi_apply_with, s_PlatformApi_plan_waiting, s_PlatformApi_private_finish_local, s_PlatformApi_private_repair, s_PlatformApi_private_start_job, s_PlatformApi_private_store_state, s_PlatformApi_upgrade};
 use crate::{de, ser, Lost, Obj, Registry, RemoteServicesFacetB5, RemoteServicesHandle, Rpc, ServicesRoot};
 
 /// How long a poll waits for news before it answers "nothing yet" (the line of the connection is shared by every call of the program).

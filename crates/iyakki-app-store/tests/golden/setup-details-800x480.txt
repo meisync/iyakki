@@ -12,14 +12,17 @@ hit 20 40 63.8 24 1 button Back
 rrect 20 72 220.4 24 8 1c1f28ff
 text 34.5 76.5 15 eaedf4ff bold Choose%20another%20cluster
 hit 20 72 220.4 24 2670 button Choose%20another%20cluster
-text 20 104 14 eaedf4ff regular Runs%20local%20language%20models%20in%20the%20cluster.
-text 20 128.9 14 f0c068ff bold Recommended%3A%20Needed%20by%20the%20assistant%27s%20local%20models
-text 20 157.8 12 7ca4f6ff bold FACTS
-text 20 176 14 acb2c2ff regular Size%20and%20time%3A%20about%20900%20MB
-text 20 194.9 14 acb2c2ff regular Licence%3A%20Apache-2.0
-text 20 213.79999 14 acb2c2ff regular Where%20it%20goes%3A%20this%20computer
-text 20 232.69998 14 acb2c2ff regular Needs%3A%20k3s
-text 20 251.59998 14 acb2c2ff regular On%20this%20machine%3A%20not%20installed
-text 20 270.49997 14 acb2c2ff regular Item%20id%3A%20ollama
-text 20 289.39996 14 acb2c2ff regular Same%20as%20typing%3A%20iyakki%20quick-install%20ollama
+rrect 20 104 150.79999 24 8 1c1f28ff
+text 34.499996 108.5 15 eaedf4ff bold Install%20Ollama
+hit 20 104 150.79999 24 2002 button Install%20Ollama
+text 20 136 14 eaedf4ff regular Runs%20local%20language%20models%20in%20the%20cluster.
+text 20 160.9 14 f0c068ff bold Recommended%3A%20Needed%20by%20the%20assistant%27s%20local%20models
+text 20 189.8 12 7ca4f6ff bold FACTS
+text 20 208 14 acb2c2ff regular Size%20and%20time%3A%20about%20900%20MB
+text 20 226.9 14 acb2c2ff regular Licence%3A%20Apache-2.0
+text 20 245.79999 14 acb2c2ff regular Where%20it%20goes%3A%20this%20computer
+text 20 264.69998 14 acb2c2ff regular Needs%3A%20k3s
+text 20 283.59998 14 acb2c2ff regular On%20this%20machine%3A%20not%20installed
+text 20 302.49997 14 acb2c2ff regular Item%20id%3A%20ollama
+text 20 321.39996 14 acb2c2ff regular Same%20as%20typing%3A%20iyakki%20quick-install%20ollama
 endclip

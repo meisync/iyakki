@@ -57,6 +57,10 @@ impl App for UnservedApp {
             _ => Flow::Stay,
         }
     }
+    /// KI-34700: a fixed message; only a key (Esc) changes it and asks for its own frame. To remove: delete this method.
+    fn idle_redraw_ms(&self) -> u64 {
+        5000
+    }
     fn render(&mut self, g: &mut Gfx, area: R, s: f32, _cx: &AppCx, _tick: u64) {
         crate::fx::empty_state(g, area, s, self.icon, &format!("{} is not available in this UI program yet", self.title), self.what, self.accent);
         g.text(area.x + 24.0 * s, area.y + area.h - 28.0 * s, 13.0 * s, TEXT, "The same app works when the shell runs inside the core (iyakki-ui --in-process).", Face::Sans);

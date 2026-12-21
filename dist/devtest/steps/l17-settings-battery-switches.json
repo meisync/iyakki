@@ -1,0 +1,104 @@
+{
+ "name": "l17: Lenovo Legion Pro 5, Settings, Battery: the real battery's health, cycles, technology, maker, model and adapter are drawn, 'Show the percentage' and 'Low battery warnings' are switched off and on again (restored), then Power is read (no profile is changed)",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Battery"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Health"
+  },
+  {
+   "expect-text": "Charge cycles"
+  },
+  {
+   "expect-text": "Technology"
+  },
+  {
+   "expect-text": "Maker"
+  },
+  {
+   "expect-text": "Model"
+  },
+  {
+   "expect-text": "Power adapter"
+  },
+  {
+   "expect-switch": "Show the percentage=on"
+  },
+  {
+   "tap": "Show the percentage"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-switch": "Show the percentage=off"
+  },
+  {
+   "tap": "Show the percentage"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-switch": "Show the percentage=on"
+  },
+  {
+   "expect-switch": "Low battery warnings=on"
+  },
+  {
+   "tap": "Low battery warnings"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-switch": "Low battery warnings=off"
+  },
+  {
+   "tap": "Low battery warnings"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-switch": "Low battery warnings=on"
+  },
+  {
+   "tap": "Power"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Power profile"
+  },
+  {
+   "expect-text": "Sleep when idle"
+  },
+  {
+   "expect-text": "Closing the lid"
+  },
+  {
+   "expect-text": "Power button"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -1,0 +1,239 @@
+{
+ "name": "h19: MacBook Pro 14,1 (CS8409 codec): Settings, Sound: the volume steps and returns to 70 %, Mute on and off, the output chooser lists the real outputs and returns to Automatic, the microphone chooser lists the CS8409 analog input, a test chime at 30 % volume and a 3 second microphone level check (nothing stored), volume restored",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Sound"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "playing on Speakers/headphones (HDA Intel PCH)"
+  },
+  {
+   "expect-text": "IYAKKI volume"
+  },
+  {
+   "expect-switch": "Mute=off"
+  },
+  {
+   "expect-text": "70 %"
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "expect-text": "65 %"
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "expect-text": "70 %"
+  },
+  {
+   "tap": "Mute"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-switch": "Mute=on"
+  },
+  {
+   "expect-text": "IYAKKI sound is muted."
+  },
+  {
+   "tap": "Mute"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-switch": "Mute=off"
+  },
+  {
+   "tap": "Sound output"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Sound output: Automatic (follows what is connected)"
+  },
+  {
+   "expect-control": "Sound output: Speakers/headphones (HDA Intel PCH) \u00b7 speaker or headphones present"
+  },
+  {
+   "expect-control": "Sound output: HDMI 1 (no monitor) \u00b7 no monitor"
+  },
+  {
+   "tap": "Sound output: Automatic (follows what is connected)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Sound output: Automatic. The next sound plays there."
+  },
+  {
+   "tap": "Microphone"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Microphone: CS8409/CS42L83 Analog"
+  },
+  {
+   "tap": "Microphone: Automatic"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "expect-text": "30 %"
+  },
+  {
+   "tap": "Play a test chime"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "expect-text": "Played a short chime on plughw:0,0"
+  },
+  {
+   "tap": "Test the microphone"
+  },
+  {
+   "wait": 12000
+  },
+  {
+   "expect-text": "works: peak level"
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "expect-text": "70 %"
+  },
+  {
+   "expect-switch": "Mute=off"
+  },
+  {
+   "tap": "Back"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -296,3 +296,18 @@ fn widgets_quiet_hours_are_off_by_default_the_times_are_checked_in_words_and_eve
     act(&mut h, "Quiet hours");
     assert!(!m.state().quiet_on);
 }
+
+/// Lane stocksnews (owner 2026-12-16): the News card is gone, its headlines are behind the news icon of the Stocks widget. The words of the page and of
+/// its chat tools say so, so a person asking for "the news widget" is pointed at the icon (and the switch still works).
+#[test]
+fn widgets_the_news_switch_and_the_chat_tools_say_the_news_is_the_icon_of_the_stocks_widget() {
+    let m = MemWidgets::new();
+    let mut p = WidgetsPanel::new(Box::new(m.clone()));
+    let said = p.run_tool("stock_news", "{}").unwrap();
+    assert!(said.contains("news icon") && said.contains("Stocks"), "{said}");
+    assert!(!said.contains("home screen and needs") || said.contains("popup"), "{said}");
+    let (_m2, mut h) = page();
+    assert!(says(&mut h, "news icon"), "the switch's note names the icon");
+    let status = p.run_tool("desktop_widgets_status", "{}").unwrap();
+    assert!(status.contains("news"), "the status names the news: {status}");
+}

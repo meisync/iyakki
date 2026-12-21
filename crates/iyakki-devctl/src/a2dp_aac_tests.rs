@@ -211,13 +211,13 @@ fn aac_is_offered_only_while_a_backend_says_the_add_on_is_installed() {
     clear_backend();
     assert!(!aac_ready());
     assert_eq!(status_line(), NEEDS_ADDON);
-    assert!(note_line().contains("needs the audio and video add-on"));
+    assert!(note_line().contains("needs Media player (ffmpeg)") && !note_line().contains("audio and video add-on"), "KI-47164: the Bluetooth page names the ffmpeg item, not the browser add-on");
     set_backend(Arc::new(Fb(false)));
     assert!(!aac_ready());
     set_backend(Arc::new(Fb(true)));
     assert!(aac_ready());
     assert!(status_line().contains("available"));
-    assert!(note_line().contains("AAC works"));
+    assert!(note_line().contains("AAC works") && note_line().contains("Media player (ffmpeg)") && !note_line().contains("audio and video add-on"));
     clear_backend();
 }
 

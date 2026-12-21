@@ -51,6 +51,8 @@ pub struct AgentCore {
     vault: crate::contract_local::CoreVault,
     /// The camera views an app embeds (the shell gives it the hub's seams through `with_cameras`).
     cameras: Option<Arc<crate::embedcameras::AgentCameras>>,
+    /// Stereo depth over the same camera views (F-CAM-26).
+    stereo: Option<Arc<iyakki_core_api::stereo::StereoCore>>,
     /// The IDE workspaces that work in the background (F-IDE-162): a view over the core's background runs and jobs.
     workspaces: Arc<crate::workspaces::AgentWorkspaces>,
     /// The events delivered to apps: the engine of the services plus the sources that are looked at when an app asks (`appevent_sources.rs`).
@@ -98,7 +100,9 @@ impl AgentCore {
     /// The embedded camera views of this machine, over the camera hub, the motion watcher and the recorder that the sign-in started
     /// (`embedcameras::from_running`): the same object for every handle over the same services. `policy_of` gives an account's policy.
     pub fn with_embedded_cameras(mut self, policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync>) -> AgentCore {
-        self.cameras = Some(crate::embedcameras::from_running(self.services.dir(), policy_of));
+        let cams = crate::embedcameras::from_running(self.services.dir(), policy_of);
+        self.stereo = Some(crate::embedcameras::stereo_shared(self.services.dir(), &cams));
+        self.cameras = Some(cams);
         self
     }
 
@@ -109,6 +113,26 @@ impl AgentCore {
         // apps that play sound through the SDK (`iyakki.media`, `iyakki.audio`) use the same player (F-SDK-14)
         let _ = crate::store::sdkv2_playback::install_player(media.clone());
         self.media = Some(media);
+        self
+    }
+
+    /// [`with_media`](Self::with_media) for the cores of one program that serve the same installation (the core the UI socket serves, the assistant's
+    /// core, the core of a chat run): they hold ONE player (`embedmedia::shared`, by data folder), made with the first caller's audit sink and policy
+    /// lookup. Without it the split image answered `this core has no media player` (KI-49901, KI-13101).
+    pub fn with_shared_media(mut self, audit: Arc<dyn iyakki_core_api::AuditSink>, policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync>) -> AgentCore {
+        let services = self.services.clone();
+        let media = crate::embedmedia::shared(self.services.dir(), move || crate::embedmedia::AgentMedia::new(Arc::new(crate::embedmedia::ServicesMediaHost { services, policy_of }), audit));
+        let _ = crate::store::sdkv2_playback::install_player(media.clone());
+        self.media = Some(media);
+        self
+    }
+
+    /// The embedded browser of this installation gets the account's host policy and the audit log (F-SDK-63): a host the person's account does not
+    /// list is refused before anything is sent (an account the core does not know may open nothing), and every `browser.embed.*` line goes to the
+    /// audit sink instead of the program log. The browser is one per data folder, so the last caller's hooks serve every handle.
+    pub fn with_browser_guards(self, audit: Arc<dyn iyakki_core_api::AuditSink>, policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync>) -> AgentCore {
+        self.embedded.set_audit(Arc::new(move |user: &str, event: &str, detail: &str| audit.record(user, event, detail)));
+        self.embedded.set_policy(Arc::new(move |user: &str, host: &str| policy_of(user).is_some_and(|p| p.allows_host(host))));
         self
     }
 
@@ -124,7 +148,7 @@ impl AgentCore {
         // the sources look on a clock of the core's own, so what happens while an app is closed waits for it
         let events = Arc::new(crate::appevent_sources::SourcedEvents::new(services.app_events.clone(), crate::appevent_sources::real_inputs(&services)));
         crate::appevent_sources::SourcedEvents::spawn_ticker(&events);
-        AgentCore { resume_env: ResumeEnv::system(), app_actions: crate::appactions_real::AgentActions::new(services.clone()), open_address: crate::openaddr_real::AgentOpenAddress::new(services.clone()), pq: crate::pq_real::AgentPq::new(None, Arc::new(NoAudit)), cloud_drive: crate::gdrive_door::AgentCloudDrive::new(services.clone()), object_door: crate::objectstore_door::AgentObjectDoor::new(services.clone()), host_door: crate::hostdoor_real::new_door(&services), app_events: events, cameras: None, workspaces: crate::workspaces::AgentWorkspaces::new(services.dir()), media: None, embedded: crate::embedbrowser::for_dir(services.dir()), assistant: None, ui_state: iyakki_core_local::uistate::LocalUiState::new(services.dir()), settings, vault: crate::contract_local::CoreVault::new(services.clone()), terminals: crate::terminalfacet::Terminals::shared(services.clone()), file_book: Default::default(), pick_book: Default::default(), shares: crate::foldershare::folder_shares_for(&services), app_files: crate::appfiles_real::AppFilesBook::new(services.clone()), host_jobs: Default::default(), phone: crate::phonefacet::PersonPhone::on_screen(services.dir()), services }
+        AgentCore { resume_env: ResumeEnv::system(), app_actions: crate::appactions_real::AgentActions::new(services.clone()), open_address: crate::openaddr_real::AgentOpenAddress::new(services.clone()), pq: crate::pq_real::AgentPq::new(None, Arc::new(NoAudit)), cloud_drive: crate::gdrive_door::AgentCloudDrive::new(services.clone()), object_door: crate::objectstore_door::AgentObjectDoor::new(services.clone()), host_door: crate::hostdoor_real::new_door(&services), app_events: events, cameras: None, stereo: None, workspaces: crate::workspaces::AgentWorkspaces::new(services.dir()), media: None, embedded: crate::embedbrowser::for_dir(services.dir()), assistant: None, ui_state: iyakki_core_local::uistate::LocalUiState::new(services.dir()), settings, vault: crate::contract_local::CoreVault::new(services.clone()), terminals: crate::terminalfacet::Terminals::shared(services.clone()), file_book: Default::default(), pick_book: Default::default(), shares: crate::foldershare::folder_shares_for(&services), app_files: crate::appfiles_real::AppFilesBook::new(services.clone()), host_jobs: Default::default(), phone: crate::phonefacet::PersonPhone::on_screen(services.dir()), services }
     }
 
     /// The core's app events as one shared handle (the web service gives them to WASM tiles, F-SDK-202).
@@ -162,6 +186,15 @@ impl AgentCore {
         match &self.cameras {
             Some(c) => c.clone(),
             None => Arc::new(iyakki_core_api::NoCameras),
+        }
+    }
+
+    /// The stereo facet over the embedded camera views as a shared handle (F-CAM-34: the UI socket serves it to the UI program's STEREO app); without
+    /// camera views, the quiet handle that says there is no stereo depth.
+    pub fn shared_stereo(&self) -> Arc<dyn iyakki_core_api::Stereo> {
+        match &self.stereo {
+            Some(s) => s.clone(),
+            None => Arc::new(iyakki_core_api::NoStereo),
         }
     }
 
@@ -1082,6 +1115,12 @@ impl Core for AgentCore {
     fn workspaces(&self) -> &dyn iyakki_core_api::Workspaces {
         &*self.workspaces
     }
+    fn stereo(&self) -> &dyn iyakki_core_api::Stereo {
+        match &self.stereo {
+            Some(s) => &**s,
+            None => &iyakki_core_api::NoStereo,
+        }
+    }
     fn cameras(&self) -> &dyn iyakki_core_api::Cameras {
         match &self.cameras {
             Some(c) => &**c,
@@ -1568,6 +1607,31 @@ mod tests {
                 _ => None,
             }
         }
+    }
+
+    /// KI-49505 (found in a QEMU run of the split image, F-SDK-1462): the audit sink of the port lines (`files.port.read` and the others, written through
+    /// `services.browser`) was set only by the web agent's tick in the UI program, so on a machine where the UI is its own program the core wrote none of them.
+    /// `Services::wire_port_audit` is what the core's start calls. Test first (red: no such method).
+    #[test]
+    fn the_core_wires_the_audit_of_the_port_lines_at_its_start_and_a_later_wire_keeps_the_first() {
+        let (core, svc, d) = core_in("portauditwire");
+        let core = core.with_policies(Arc::new(Everyone));
+        let f = d.join("w.txt");
+        std::fs::write(&f, b"abc").unwrap();
+        let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        assert!(!svc.browser.has_audit());
+        let l2 = lines.clone();
+        svc.wire_port_audit(Arc::new(move |u: &str, e: &str, d: &str| l2.lock().unwrap().push(format!("{u} {e} {d}"))));
+        assert!(svc.browser.has_audit());
+        let other = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let o2 = other.clone();
+        svc.wire_port_audit(Arc::new(move |u: &str, e: &str, d: &str| o2.lock().unwrap().push(format!("{u} {e} {d}"))));
+        if core.port_files().read("admin", &f.display().to_string(), 100).is_ok() {
+            let log = lines.lock().unwrap().join("\n");
+            assert!(log.contains("admin files.port.read w.txt 3 bytes"), "{log}");
+            assert!(other.lock().unwrap().is_empty(), "the second wire must not replace the first");
+        }
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

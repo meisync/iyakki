@@ -1,6 +1,6 @@
 # autotest alpha.10 batch F (lane Q8, 2026-11-24); split into sub-row F-ASSIST-47a on 2026-11-24 (lane SC2): this scenario covers the whole visible clause, the API and rule clauses are F-ASSIST-47b.
 row: F-ASSIST-47a
-targets: qemu
+targets: qemu real
 profile: ram
 feature-sha: 31e9227c96e39241
 doc: Settings, Assistant shows the history switch (read only, nothing is changed)
@@ -9,9 +9,8 @@ key s
 wait app=Settings
 skip-unless-button Assistant
 click-sidebar Assistant
-wait app=Settings page="Assistant"
-skip-unless-button Remember on/off
+wait app=Settings text="What the assistant remembers"
 shot page
 expect-not-blank
-expect-text Remember
-expect-page Assistant
+expect-state-text Remember the work of each workspace
+expect-state-text Remember on or off

@@ -121,6 +121,8 @@ mod lemonade_tests;
 #[cfg(test)]
 mod pick_tests;
 #[cfg(test)]
+mod agentpick_tests;
+#[cfg(test)]
 mod models_tests;
 #[cfg(test)]
 mod tests;

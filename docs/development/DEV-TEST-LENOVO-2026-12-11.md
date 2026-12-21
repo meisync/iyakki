@@ -6,7 +6,7 @@ Commands run (all read-only or reversible; shell commands ran as the unprivilege
 
 - `dev info`, `dev status`, `dev state`, `dev doctor [--detail --all]`, `dev diag`, `dev inbox`, `dev touch probe --seconds 3`, `dev config list`, `dev config firewall list`, `dev whoami`, `dev update --status`, `dev patch list`.
 - `dev shell`: `iyakki startup-disk status`, `iyakki net status`, `iyakki net mac show`, `iyakki storage`, `iyakki storage status`, `iyakki doctor --detail`, `iyakki top 5`, `iyakki firewall status`, lsmod, ls /dev/dri /dev/video*, /proc/asound/cards, /sys/class/power_supply.
-- `dev kube`: get nodes, namespaces, pods -A, top nodes, version, auth can-i, quota/limitrange/networkpolicy/rbac of dev-muthu-amd-2; then apply/logs/delete/load/pull of a 100 Mi claim and two short busybox pods in dev-muthu-amd-2 (all removed afterwards; the pushed tars were removed from /tmp/iyakki-dev).
+- `dev kube`: get nodes, namespaces, pods -A, top nodes, version, auth can-i, quota/limitrange/networkpolicy/rbac of dev-amd-pc; then apply/logs/delete/load/pull of a 100 Mi claim and two short busybox pods in dev-amd-pc (all removed afterwards; the pushed tars were removed from /tmp/iyakki-dev).
 
 Findings:
 

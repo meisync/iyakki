@@ -38,6 +38,11 @@ pub fn build(services: &Services, skills: &SkillStore, sessions: &SessionStore, 
         let room = if picked.is_empty() { 2 } else { 1 };
         let extra: Vec<crate::skills::Skill> = skills.select(user, user_msg, 3).into_iter().filter(|s| !picked.iter().any(|p| p.name == s.name)).take(room).collect();
         picked.extend(extra);
+        // the how-to of an app: by the app's own trigger words, or because the app is open (declared once in iyakki-toolreg, F-ASSIST-58)
+        let hidden = &opts.hidden_apps;
+        let mine = crate::skills::app_skills(user_msg, &opts.open_apps, &|a| !hidden.iter().any(|h| h == a), 1);
+        let mine: Vec<crate::skills::Skill> = mine.into_iter().filter(|s| !picked.iter().any(|p| p.name == s.name)).collect();
+        picked.extend(mine);
         info.skills = picked.iter().map(|s| s.name.clone()).collect();
         let block = prompt_block(&picked);
         if !block.is_empty() {
@@ -213,5 +218,20 @@ mod tests {
         assert!(m[0].content.starts_with("SYS\n\nIt is now ") && !m[0].content.contains("meeting"));
         assert_eq!(info, ContextInfo::default());
         assert_eq!(info.summary(), "");
+    }
+
+    #[test]
+    fn an_apps_skill_joins_the_context_when_its_words_are_in_the_request_unless_the_person_may_not_use_the_app() {
+        use iyakki_toolreg::{global, AppDecl, SkillDecl, Source};
+        let svc = world("appskill");
+        global().write().unwrap().register(AppDecl::new("ctxapp").skill(SkillDecl::new("how", "How", "CTXAPP-RULES call ctxapp__go.").triggers(&["widgetry"])), Source::Package).unwrap();
+        let (m, info) = build(&svc, &svc.skills, &svc.sessions, "amy", None, "SYS", &[], "help with widgetry", &ContextOptions::default());
+        assert_eq!(info.skills, vec!["ctxapp-how"]);
+        assert!(m[0].content.contains("CTXAPP-RULES"));
+        let (m, info) = build(&svc, &svc.skills, &svc.sessions, "amy", None, "SYS", &[], "help with widgetry", &ContextOptions { hidden_apps: vec!["ctxapp".into()], ..Default::default() });
+        assert!(info.skills.is_empty() && !m[0].content.contains("CTXAPP-RULES"));
+        let (_, info) = build(&svc, &svc.skills, &svc.sessions, "amy", None, "SYS", &[], "hello", &ContextOptions { open_apps: vec!["ctxapp".into()], ..Default::default() });
+        assert_eq!(info.skills, vec!["ctxapp-how"], "an open app offers its skill with no word");
+        global().write().unwrap().remove("ctxapp");
     }
 }

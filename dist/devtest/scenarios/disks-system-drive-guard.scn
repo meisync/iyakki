@@ -9,25 +9,32 @@ click group Devices & System
 skip-unless-button DISKS
 click DISKS
 wait app="Disks"
+key /
+wait 800
+text zzzq
+wait 800
+shot filtered
+expect-state-text Nothing matches
+key Backspace
+key Backspace
+key Backspace
+key Backspace
+wait 800
+shot cleared
+expect-no-state-text Nothing matches
+key Enter
+key-until Down,Enter SYSTEM DRIVE
 shot list
 expect-not-blank
 expect-state-text SYSTEM DRIVE
 expect-state-text IYAKKI-BOOT
 expect-state-text IYAKKI-DATA
+expect-state-text cannot be unmounted, ejected or changed
 click Properties
 shot properties
-expect-state-text cannot be unmounted, ejected or changed
+expect-state-text Device: /dev/
+expect-state-text Mounted at
+click OK
 click Refresh
 shot refreshed
-expect-state-text SYSTEM DRIVE
-key /
-text zzzq
-shot filtered
-expect-no-state-text SD / eMMC . SYS
-key Backspace
-key Backspace
-key Backspace
-key Backspace
-shot cleared
-expect-state-text SD / eMMC . SYS
 expect-state-text SYSTEM DRIVE

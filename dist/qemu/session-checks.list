@@ -123,12 +123,12 @@ split_s1_host_beyond_power | F-SDK-1303,F-SDK-723 | S1 host beyond the power car
 split_s1_monitors | F-SDK-1303,F-SDK-723 | S1 monitors: Settings Displays shows the width and height of the screen the program's own screenshot has
 split_s1_media_server_switch | F-SDK-1303,F-SDK-723 | S1 media: Shared folders, key m switches the media server on after its question and off; the port the page names listens in the guest, then closes
 split_s1_audio_route | F-SDK-1303,F-SDK-723 | S1 audio route: Settings Sound names a sound card of the guest's /proc/asound/cards
-split_s10_devtools_read | F-SDK-1462,F-SDK-1300 | S10 DEV TOOLS reads `@/path` through the core: formatted content on the page, files.port.read in the audit without the content, /etc/shadow refused in words
-split_s10_pdf_downloads | F-SDK-1462,F-SDK-1300 | S10 PDF lists Downloads through the core and opens a real PDF: files.port.read of its name
-split_s10_skills_file | F-SDK-1462,F-SDK-1300 | S10 SKILLS takes a skill file by path: the core reads it (files.port.read), nothing installed
-split_s10_lab_picture | F-SDK-1462,F-SDK-1300 | S10 LAB takes a picture file as its source: the core reads it (files.port.read of the PNG)
-split_s10_rag_delete | F-SDK-1462,F-SDK-1300 | S10 RAG indexes a document file and deletes it: the file is gone from the disk and the core wrote files.port.remove
-split_s10_doctor_media_folders | F-SDK-1462,F-SDK-1300 | S10 DOCTOR lists the person's media folders through the core: a made folder is named on the page
+split_s10_devtools_read | F-SDK-1462,F-SDK-1300 | S10 DEV TOOLS reads `@/path` through the core: formatted content on the page, files.port.read in the audit without the content, a missing file refused in words (an administrator may read /etc/shadow)
+split_s10_pdf_downloads | F-SDK-1462,F-SDK-1300 | S10 PDF lists Downloads through the core and opens a real PDF: pdf.open of its name in the audit
+split_s10_skills_file | F-SDK-1462,F-SDK-1300 | S10 SKILLS takes a skill file by path: the core reads it (files.port.read), Save adds it (skill.add)
+split_s10_lab_picture | F-SDK-1462,F-SDK-1300 | S10 LAB takes a picture file as its source: the core reads it (files.port.read of the PNG); SKIPs when no model is installed (the page then has no source control)
+split_s10_rag_delete | F-SDK-1462,F-SDK-1300 | S10 RAG lists a document of the person's documents folder and deletes it: the file is gone from the disk and the core wrote files.port.remove
+split_s10_doctor_media_folders | F-SDK-1462,F-SDK-1300 | S10 DOCTOR lists the person's media folders through the core: the share card names a made folder under Another place and saves the diagnostics there
 split_s10_mesh_config | F-SDK-1462,F-SDK-1300 | S10 MESH saves the connection address as administrator: the guest's mesh.json holds it, files.port.config.set mesh in the audit (guest refusal not covered)
 split_s10_linuxwin_usage | F-SDK-1462,F-SDK-1301 | S10 LINUX WINDOW shows a window's use from the core's family_usage; SKIPs when no program can be started in the image
 split_s10_voice_mic_truth | F-SDK-1462,F-SDK-1301 | S10 VOICE asks the core about a hidden T2 microphone: the guest has none, the page shows no T2 explanation
@@ -136,9 +136,6 @@ split_boot_status_file | F-SDK-1481,F-SDK-1840 | the core's early-boot indicator
 split_boot_screen_handover | F-SDK-1482,F-SDK-1840 | the program's boot screen hands over: boot status ready, iyakki-ui (child of process 1) holds the display device, `dev state` shows its screen
 split_uisocket_page_matches_core | F-SDK-1302,F-SDK-1390,F-SDK-1841 | the Developer mode page's UI socket line says on exactly when the socket file exists and the program is connected
 split_web_engine_profile_and_limits | F-SDK-1400,F-SDK-1401,F-SDK-1842 | web engine: the helper is a child of process 1 with the person's profile folder web-profile/admin (0700) as its cwd; tabs beyond eight refused; SKIPs without the optional engine
-split_mode1_frame_page | F-SDK-1425,F-SDK-1846 | mode 1 (frame): /frame/ with the shell policy, a loopback address refused with 403 and an audit line, a made-up view token refused (WRITTEN, NOT RUN; SKIPs on 404)
-split_mode3_connect_window | F-SDK-1425,F-SDK-1847 | mode 3 (local browser): the choice browser is answered openly with the banner mode_connect_missing and an audit line, /connect/download answers 200 or 404 (WRITTEN, NOT RUN; the real window run needs a host browser)
-split_mode_picker | F-SDK-1425,F-SDK-1848 | the mode picker: /modes lists three modes with readiness, set frame, read back, nonsense refused, put back, audit remote.mode.set (WRITTEN, NOT RUN)
 split_s1_media_view_file | F-SDK-1303,F-SDK-723 | S1 media: SAMPLE's Media tab lists a WAV put in the home Audio folder and opens it through the core (written, not run)
 split_s1_browser_view_page | F-SDK-1303,F-SDK-723 | S1 browser: SAMPLE's Browser tab loads a one-line page the guest serves with busybox httpd (written, not run; SKIPs without busybox httpd)
 split_s2902_app_tool_listed | F-SDK-2902,F-SDK-2480 | an open SDK app's chat tools are in the core's tool list under its id and gone after it is left (the assistant calling one needs a scripted model: not written)
@@ -148,3 +145,6 @@ split_web_pixel_stream | F-SDK-1425,F-SDK-1420,F-SDK-1421,F-SDK-1843 | remote cl
 split_web_wrong_token_refused | F-SDK-1425,F-SDK-1421,F-SDK-1844 | remote client refusals: wrong password, no cookie, forged cookie, wrong CSRF and foreign origin are refused and open no session
 split_web_session_limits | F-SDK-1425,F-SDK-1421,F-SDK-1844 | remote client limits: two windows per person, the third refused with web.session.refused, a closed window gives its place back
 split_web_program_killed | F-SDK-1425,F-SDK-1420,F-SDK-1845 | remote client when iyakki-ui is killed: the page's connection ends loudly, the audit has web.session.lost or close, the program returns, a new sign-in gets a picture
+split_mode1_frame_page | F-SDK-1425,F-SDK-1846 | mode 1 (frame): /frame/ with the shell policy, a loopback address refused with 403 and an audit line, a made-up view token refused (WRITTEN, NOT RUN; SKIPs on 404)
+split_mode3_connect_window | F-SDK-1425,F-SDK-1847 | mode 3 (local browser): the choice browser is answered openly with the banner mode_connect_missing and an audit line, /connect/download answers 200 or 404 (WRITTEN, NOT RUN; the real window run needs a host browser)
+split_mode_picker | F-SDK-1425,F-SDK-1848 | the mode picker: /modes lists three modes with readiness, set frame, read back, nonsense refused, put back, audit remote.mode.set (WRITTEN, NOT RUN)

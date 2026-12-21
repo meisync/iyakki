@@ -2651,7 +2651,7 @@ impl StoreTile {
                     }
                 }
                 match &m.state {
-                    iyakki_store_model::store_bundle::MemberState::Skip(why) => lines.push((K::Warn, format!("{why}: left out{}", if m.optional { "" } else { " (the install is refused)" }))),
+                    iyakki_store_model::store_bundle::MemberState::Skip(_) => lines.push((K::Warn, m.left_out_words().unwrap_or_default())),
                     iyakki_store_model::store_bundle::MemberState::Install => {
                         for cl in &m.lines {
                             let t = format!("{}{}{}", if plan.is_some() && cl.is_new { "NEW  " } else { "" }, cl.words, if cl.hard_ask { "  (every use still asks you)" } else { "" });
@@ -2909,6 +2909,7 @@ impl StoreTile {
                 self.set_view(v);
             }
             Event::Tab(manage::TAB_TAGS) if !detail => self.mode = Mode::Tags(Box::new(TagsState { sel: 0 })),
+            Event::Tab(manage::TAB_MANAGE) if !detail => self.open_organise_menu(),
             Event::Tab(manage::TAB_UPDATE_ALL) if !detail => self.ask_update_all(),
             Event::Tab(n) if (manage::TAB_TAG_CHIP..manage::TAB_TAG_CHIP + 200).contains(n) && !detail => {
                 if let Some((t, _)) = self.org.all_tags().get(*n - manage::TAB_TAG_CHIP).cloned() {
@@ -3154,6 +3155,8 @@ impl StoreTile {
             (format!("Sort: {} (s)", self.isort.label()), Event::Tab(230)),
             (format!("Group by: {} (v)", self.iview.label()), Event::Tab(manage::TAB_VIEW)),
             ("Tags (T)".to_string(), Event::Tab(manage::TAB_TAGS)),
+            // KI-31700: rename, move and delete a group, group by, tags and the arrangement file are all in the Organise menu; the chip makes it reachable by touch
+            ("Manage groups (g)".to_string(), Event::Tab(manage::TAB_MANAGE)),
         ];
         for (label, ev) in controls {
             let cw = g.text_width(12.0 * s, &label, Face::Bold) + 17.0 * s;

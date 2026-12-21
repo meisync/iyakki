@@ -88,6 +88,8 @@ const A_NS: u32 = 43;
 const A_KIND: u32 = 44;
 const A_FILTER: u32 = 45;
 const A_START: u32 = 46;
+/// The start of the line said after Start (it goes when the cluster answers as running).
+const START_NOTE: &str = "Starting the dev cluster.";
 const A_ALLOW: u32 = 50;
 const A_APPLY: u32 = 51;
 /// The change buttons of the object page: this number plus the place in `Change::for_kind`.
@@ -217,6 +219,8 @@ fn change_key(c: &Change) -> char {
 
 pub struct K8sApp {
     port: Box<dyn K8sPort>,
+    /// Start was pressed and its line is on the screen until the cluster reads as running.
+    start_note: bool,
     allow: Allow,
     dialog: Option<(Dialog, Ask)>,
     /// F-SDK-811b: the answered card, drawn until its exit is over; `now` is the host clock of the last event or frame.
@@ -310,6 +314,7 @@ impl K8sApp {
             jump_end: false,
             scroll: ScrollArea::new(A_SCROLL),
             status: None,
+            start_note: false,
             last_table: None,
             last_detail: None,
             fwds: Vec::new(),
@@ -450,8 +455,21 @@ impl K8sApp {
         self.clusters.iter().find(|c| c.current)
     }
 
+    /// The clusters' states as they are now (KI-47163, KI-48371): a screen that stays open learns that the dev cluster was stopped
+    /// (the Start button appears) or came up (the button and the `Starting the dev cluster` line go) without being closed and opened again.
+    fn sync_clusters(&mut self) {
+        self.clusters = self.port.clusters();
+        if self.start_note && matches!(self.current().map(|c| &c.state), Some(ClusterState::Running)) {
+            self.start_note = false;
+            if self.status.as_ref().is_some_and(|(t, _)| t.starts_with(START_NOTE)) {
+                self.status = None;
+            }
+        }
+    }
+
     /// Ask the port for the table and show it (the sort and the cursor stay).
     pub fn reload_table(&mut self) {
+        self.sync_clusters();
         let t = self.port.table();
         let sig: Vec<String> = t.columns.iter().map(|c| c.title.clone()).collect();
         if sig != self.cols {
@@ -1237,7 +1255,10 @@ impl K8sApp {
             A_KIND => self.open_picker(Page::Kinds),
             A_FILTER => self.filtering = true,
             A_START => match self.port.start_cluster() {
-                Ok(()) => self.say("Starting the dev cluster. The first start takes a minute or two.", true),
+                Ok(()) => {
+                    self.start_note = true;
+                    self.say(START_NOTE.to_string() + " The first start takes a minute or two.", true);
+                }
                 Err(e) => self.say(e, false),
             },
             A_ALLOW => self.flip_allow(),

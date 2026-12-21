@@ -221,6 +221,9 @@ mod g_facets_b1 {
         fn codecs_policy(&self, user: &str) -> Option<bool> {
             self.rpc.call::<Option<bool>>("AvBuildFacet", self.obj, "codecs_policy", serde_json::json!([user])).unwrap_or_else(|e| <Option<bool> as Lost>::lost(&e))
         }
+        fn request_build(&self) -> Result<(), String> {
+            self.rpc.call::<Result<(), String>>("AvBuildFacet", self.obj, "request_build", serde_json::json!([])).unwrap_or_else(|e| <Result<(), String> as Lost>::lost(&e))
+        }
     }
     /// `HeaderValues` over the connection (object `obj` of the core).
     pub struct RemoteHeaderValues { pub(crate) rpc: Rpc, pub(crate) obj: u64 }
@@ -487,6 +490,9 @@ mod g_facets_b3 {
         fn computer_forget(&self, name: &str) -> Result<String, String> {
             self.rpc.call::<Result<String, String>>("ServicesFacetB3", self.obj, "computer_forget", serde_json::json!([name])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
         }
+        fn wizard_backend(&self, user: &str, audit: AuditLine) -> Arc<dyn WizardBackend> {
+            crate::served_apps::c_ServicesFacetB3_wizard_backend(self, user, audit)
+        }
         fn vpn_manager(&self, user: &str, audit: AuditLine) -> Arc<dyn VpnManager> {
             crate::served_apps::c_ServicesFacetB3_vpn_manager(self, user, audit)
         }
@@ -606,6 +612,15 @@ mod g_facets_b4 {
         }
         fn store(&self) -> Option<Arc<dyn iyakki_agent_api::StoreApi>> {
             match self.rpc.call::<Option<u64>>("ServicesFacetB4", self.obj, "store", serde_json::json!([])) { Ok(Some(id)) => Some(Arc::new(super::g_store_api::RemoteStoreApi::new(self.rpc.clone(), id))), _ => None }
+        }
+        fn usage_source(&self) -> Option<Arc<dyn iyakki_tile_api::usage::UsageSource>> {
+            crate::served_apps::c_ServicesFacetB4_usage_source(self)
+        }
+        fn voice_assistant_model(&self, user: &str) -> Result<String, String> {
+            crate::served_apps::c_ServicesFacetB4_voice_assistant_model(self, user)
+        }
+        fn voice_assistant_start(&self, user: &str) -> Result<Box<dyn MineWorker>, String> {
+            crate::served_apps::c_ServicesFacetB4_voice_assistant_start(self, user)
         }
         fn voice_ready(&self) -> bool {
             self.rpc.call::<bool>("ServicesFacetB4", self.obj, "voice_ready", serde_json::json!([])).unwrap_or_else(|e| <bool as Lost>::lost(&e))
@@ -1155,6 +1170,9 @@ mod g_facets_b6 {
     impl RemoteRagKit { pub(crate) fn new(rpc: Rpc, obj: u64) -> Self { RemoteRagKit { rpc, obj } } }
     impl Drop for RemoteRagKit { fn drop(&mut self) { self.rpc.release(self.obj); } }
     impl RagKit for RemoteRagKit {
+        fn research_in_core(&self, question: &str, k: usize, say: &mut dyn FnMut(&str)) -> iyakki_shared::agenticrag::Ledger {
+            crate::served_apps::c_RagKit_research_in_core(self, question, k, say)
+        }
         fn runs(&self) -> Vec<iyakki_shared::agenticrag::Ledger> {
             self.rpc.call::<Vec<iyakki_shared::agenticrag::Ledger>>("RagKit", self.obj, "runs", serde_json::json!([])).unwrap_or_else(|e| <Vec<iyakki_shared::agenticrag::Ledger> as Lost>::lost(&e))
         }
@@ -1406,6 +1424,18 @@ mod g_facets_h {
         }
         fn set(&self, c: iyakki_shared::gpu_steps::Compute) -> Result<String, String> {
             self.rpc.call::<Result<String, String>>("ComputeBackend", self.obj, "set", serde_json::json!([c])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+        }
+        fn memory_lines(&self) -> Vec<String> {
+            self.rpc.call::<Vec<String>>("ComputeBackend", self.obj, "memory_lines", serde_json::json!([])).unwrap_or_else(|e| <Vec<String> as Lost>::lost(&e))
+        }
+        fn keep_loaded(&self) -> String {
+            self.rpc.call::<String>("ComputeBackend", self.obj, "keep_loaded", serde_json::json!([])).unwrap_or_else(|e| <String as Lost>::lost(&e))
+        }
+        fn set_keep_loaded(&self, word: &str) -> Result<String, String> {
+            self.rpc.call::<Result<String, String>>("ComputeBackend", self.obj, "set_keep_loaded", serde_json::json!([word])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
+        }
+        fn unload_now(&self) -> Result<String, String> {
+            self.rpc.call::<Result<String, String>>("ComputeBackend", self.obj, "unload_now", serde_json::json!([])).unwrap_or_else(|e| <Result<String, String> as Lost>::lost(&e))
         }
     }
 }
@@ -1926,6 +1956,9 @@ mod g_facets_stores {
         }
         fn set_volume(&self, v: u8) {
             self.rpc.call::<()>("RadioApi", self.obj, "set_volume", serde_json::json!([v])).unwrap_or_else(|e| <() as Lost>::lost(&e))
+        }
+        fn snapshot(&self) -> iyakki_tile_api::radio::RadioSnapshot {
+            self.rpc.call::<iyakki_tile_api::radio::RadioSnapshot>("RadioApi", self.obj, "snapshot", serde_json::json!([])).unwrap_or_else(|e| <iyakki_tile_api::radio::RadioSnapshot as Lost>::lost(&e))
         }
         fn state(&self) -> RadioState {
             self.rpc.call::<RadioState>("RadioApi", self.obj, "state", serde_json::json!([])).unwrap_or_else(|e| <RadioState as Lost>::lost(&e))

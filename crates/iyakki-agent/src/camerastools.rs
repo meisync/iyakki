@@ -25,7 +25,7 @@ pub use iyakki_shared::camerastools::{MOTION_RULE, PROMPT_RULE};
 
 
 
-pub const TOOLS: [&str; 18] = ["cameras_saved_view", "cameras_saved_view_set", "camera_listen", "camera_move", "camera_motion_status", "camera_motion_set", "camera_events_list", "camera_zone_set", "cameras_list", "camera_snapshot", "cameras_add", "cameras_remove", "cameras_access", "camera_recording_status", "camera_recording_set", "camera_recordings_list", "camera_export", "camera_recording_limits"];
+pub const TOOLS: [&str; 19] = ["stereo_capture_series", "cameras_saved_view", "cameras_saved_view_set", "camera_listen", "camera_move", "camera_motion_status", "camera_motion_set", "camera_events_list", "camera_zone_set", "cameras_list", "camera_snapshot", "cameras_add", "cameras_remove", "cameras_access", "camera_recording_status", "camera_recording_set", "camera_recordings_list", "camera_export", "camera_recording_limits"];
 
 pub fn is_camera_view_tool(n: &str) -> bool {
     TOOLS.contains(&n)
@@ -51,6 +51,8 @@ pub struct CameraViewTools {
     /// How a network camera is asked whether it can move, and how the tool waits between a move and its stop (tests give their own).
     ptz_probe: crate::embedcameras::PtzProbe,
     pause: Arc<dyn Fn(Duration) + Send + Sync>,
+    /// How the series tool waits between two pictures (tests give their own: no waiting).
+    series_pause: Arc<dyn Fn(Duration) + Send + Sync>,
 }
 
 fn text(args: &Value, k: &str) -> String {
@@ -79,6 +81,8 @@ fn refuse_secrets(args: &Value) -> Result<(), String> {
 pub enum Call {
     List,
     Snapshot(String),
+    /// A series of full-size pictures for the stereo calibration (F-STEREO-08): camera, how many, seconds between two.
+    Series(String, usize, u64),
     Add(NewSpec, bool),
     Remove(String),
     Access(String, Vec<String>),
@@ -137,6 +141,22 @@ pub fn parse(name: &str, args: &Value) -> Result<Call, String> {
             _ => Err("cameras is a list of camera names or ids from cameras_list (an empty list clears the saved choice)".into()),
         },
         "camera_snapshot" => Ok(Call::Snapshot(camera()?)),
+        "stereo_capture_series" => {
+            let c = camera()?;
+            let count = match args.get("count") {
+                None | Some(Value::Null) => 25,
+                Some(v) => match v.as_f64() {
+                    Some(n) if n.fract() == 0.0 && n >= 1.0 && n <= crate::cameras::SERIES_MAX as f64 => n as usize,
+                    Some(_) => return Err(format!("count is a whole number of pictures, at least 1 and at most {} (25 if left out)", crate::cameras::SERIES_MAX)),
+                    None => return Err("count must be a number of pictures (25 if left out)".into()),
+                },
+            };
+            let secs = match args.get("pause_seconds") {
+                None | Some(Value::Null) => 4,
+                Some(v) => v.as_f64().filter(|n| n.fract() == 0.0 && *n >= crate::cameras::SERIES_PAUSE_MIN as f64 && *n <= crate::cameras::SERIES_PAUSE_MAX as f64).map(|n| n as u64).ok_or_else(|| format!("pause_seconds is a whole number of seconds from {} to {} (4 if left out)", crate::cameras::SERIES_PAUSE_MIN, crate::cameras::SERIES_PAUSE_MAX))?,
+            };
+            Ok(Call::Series(c, count, secs))
+        }
         "cameras_add" => {
             let address = text(args, "address");
             if address.contains('@') && address.split("://").nth(1).is_some_and(|r| r.split('/').next().is_some_and(|h| h.contains('@'))) {
@@ -335,7 +355,7 @@ fn status_text(s: &Status) -> String {
 impl CameraViewTools {
     pub fn new(inner: Arc<dyn Tools>, hub: Arc<Hub>, who: Who, svc: Arc<Services>) -> CameraViewTools {
         let ptz_probe = crate::embedcameras::real_probe(hub.env().data.clone());
-        CameraViewTools { inner, hub, who, svc, secret_wait: Duration::from_secs(180), rec: None, motion: None, ptz_probe, pause: Arc::new(std::thread::sleep), sound_route: Arc::new(crate::camsource::MixerRoute), sound_slot: crate::camsource::machine_speaker(), sound: std::sync::Mutex::new(None) }
+        CameraViewTools { inner, hub, who, svc, secret_wait: Duration::from_secs(180), rec: None, motion: None, ptz_probe, pause: Arc::new(std::thread::sleep), series_pause: Arc::new(std::thread::sleep), sound_route: Arc::new(crate::camsource::MixerRoute), sound_slot: crate::camsource::machine_speaker(), sound: std::sync::Mutex::new(None) }
     }
 
     /// Offer the recording tools (the installation's recorder).
@@ -365,6 +385,12 @@ impl CameraViewTools {
         self
     }
 
+    /// Seam for the wait between the pictures of a series (a fake camera, no waiting).
+    pub fn with_series_pause(mut self, pause: Arc<dyn Fn(Duration) + Send + Sync>) -> CameraViewTools {
+        self.series_pause = pause;
+        self
+    }
+
     pub fn with_secret_wait(mut self, d: Duration) -> CameraViewTools {
         self.secret_wait = d;
         self
@@ -375,6 +401,11 @@ impl CameraViewTools {
             Call::Snapshot(c) => {
                 let v = self.hub.resolve(&self.who, &c)?;
                 format!("Save one picture from the camera “{}” in your Pictures folder?{}", show(&v.name), if v.kind == Kind::Usb { " This uses this computer's camera; a red sign shows while it works." } else { "" })
+            }
+            Call::Series(c, count, secs) => {
+                let v = self.hub.resolve(&self.who, &c)?;
+                let day = crate::clock::format(&crate::clock::Zone::system_with(None), crate::clock::now_unix(), "%Y%m%d");
+                format!("Save {count} {} from {} in Pictures/stereo-calibration-{day}? One about every {secs} seconds, full size as the camera sends them (privacy masks still applied), in a new folder; nothing is overwritten. You move the board between pictures and can stop it.{}", if count == 1 { "picture" } else { "pictures" }, show(&v.name), if v.kind == Kind::Usb { " This uses this computer's camera; a red sign shows while it works." } else { "" })
             }
             Call::Add(n, pw) => format!("Save the camera “{}” at {}{}{}. {}", show(&n.name), n.address, if n.user.is_empty() { String::new() } else { format!(", user {}", show(&n.user)) }, if n.allowed.is_empty() { String::new() } else { format!(", also watched by {}", n.allowed.join(", ")) }, if pw { "You will be asked for the password in a masked form; it goes to your vault, not to the assistant." } else { "No password is stored." }),
             Call::Move(c, act) => {
@@ -705,6 +736,19 @@ impl CameraViewTools {
                 let path = self.hub.snapshot(&self.who, &v.id)?;
                 Ok(format!("Saved a picture from “{}”: {}. It is only on this computer.\nIMAGE: {}", show(&v.name), path.display(), path.display()))
             }
+            Call::Series(c, count, secs) => {
+                let v = self.hub.resolve(&self.who, &c)?;
+                let _busy = (v.kind == Kind::Usb).then(|| self.svc.camera.begin(&self.who.user, "taking a series of camera pictures"));
+                self.first_picture(&v.id)?;
+                let done = self.hub.snapshot_series(&self.who, &v.id, count, Duration::from_secs(secs), &*self.series_pause)?;
+                let (name, folder) = (show(&v.name), done.folder.display());
+                let pics = |n: usize| format!("{n} {}", if n == 1 { "picture" } else { "pictures" });
+                Ok(if done.stopped {
+                    format!("The series was stopped after {} of {}: {} from “{name}” are kept in the folder {folder} (stereo-001.jpg ...). They are full size, as the camera sent them, and only on this computer.", done.saved, pics(done.total), pics(done.saved))
+                } else {
+                    format!("Saved {} from “{name}” in the folder {folder} (stereo-001.jpg to stereo-{:03}.jpg). They are full size, as the camera sent them (privacy masks applied), and only on this computer.", pics(done.saved), done.saved)
+                })
+            }
             Call::RecStatus(c) => self.rec_status(c),
             Call::RecSet(c, ch) => {
                 let v = self.hub.resolve(&self.who, &c)?;
@@ -867,6 +911,7 @@ impl Tools for CameraViewTools {
         v.push(ToolDef { spec: spec("cameras_list", "List the cameras the person may watch (USB cameras of this computer and saved network cameras) with their state. No passwords. No approval needed.", json!({"type": "object", "properties": {}})), risk: Risk::Safe, untrusted: true });
         v.push(ToolDef { spec: spec("cameras_saved_view", "Show which cameras the Cameras app opens at once for this person (the choice saved when they pressed Show), by name. No approval needed.", json!({"type": "object", "properties": {}})), risk: Risk::Safe, untrusted: true });
         v.push(ToolDef { spec: spec("cameras_saved_view_set", "Set (up to 4 camera names or ids from cameras_list) or clear (an empty list) the cameras the Cameras app opens at once for this person. Changes only this person's own preference; pictures still ask the person to allow. No approval needed.", json!({"type": "object", "properties": {"cameras": {"type": "array", "items": {"type": "string"}, "description": "Camera names or ids; [] clears the saved choice."}}, "required": ["cameras"]})), risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef { spec: spec("stereo_capture_series", "Save a SERIES of full-size pictures of one camera, one after another, into a new folder Pictures/stereo-calibration-DATE (stereo-001.jpg ...), with a pause so the person can move the calibration board between pictures (default 25 pictures, at most 60; pause 4 seconds, 2 to 10). Pictures are saved exactly as the camera sends them (for a 3D USB camera the side-by-side picture). ONE card asks first, every time; the screen shows 'Picture 7 of 25 - move the board' and the person can stop it. Does not record video.", json!({"type": "object", "properties": {"camera": cam, "count": {"type": "number", "description": "How many pictures, 1 to 60 (25 if left out)."}, "pause_seconds": {"type": "number", "description": "Seconds between pictures, 2 to 10 (4 if left out)."}}, "required": ["camera"]})), risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: spec("camera_snapshot", "Save ONE picture from a camera into the person's Pictures folder (JPEG; the chat shows it). Asks first, every time. Does not record video.", json!({"type": "object", "properties": {"camera": cam}, "required": ["camera"]})), risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: spec("camera_listen", "Play the sound of a network camera that has a microphone on this computer's speaker for `seconds` (5 to 600, default 60), or stop it (action stop). Asks first, every time: the camera's microphone is played aloud here. Nothing is recorded. Needs IYAKKI's sound mixer switched on.", json!({"type": "object", "properties": {"camera": cam, "action": {"type": "string", "enum": ["start", "stop"]}, "seconds": {"type": "number"}}, "required": ["camera"]})), risk: Risk::Ask, untrusted: false });
         v.push(ToolDef { spec: spec("camera_move", "Turn, zoom, stop, send to a saved position or to a place across its range (`to`) a network camera that can move (ONVIF). Asks first, every time: the camera physically moves. A turn lasts `seconds` (0.2 to 3, default 1) and then stops by itself.", json!({"type": "object", "properties": {"camera": cam, "action": {"type": "string", "enum": ["left", "right", "up", "down", "zoom_in", "zoom_out", "stop", "positions", "go_to", "to"]}, "seconds": {"type": "number"}, "position": {"type": "string", "description": "For go_to: a saved position's name from action positions."}, "pan": {"type": "number", "description": "For to: -1 (left) to 1 (right) across the camera's range."}, "tilt": {"type": "number", "description": "For to: -1 (down) to 1 (up)."}, "zoom": {"type": "number", "description": "For to: 0 (wide) to 1 (closest)."}}, "required": ["camera", "action"]})), risk: Risk::Ask, untrusted: false });
@@ -924,6 +969,7 @@ impl Tools for CameraViewTools {
     fn grant_blocker(&self, name: &str, args: &Value) -> Option<String> {
         match name {
             "camera_snapshot" => Some("a picture from a camera asks every time".into()),
+            "stereo_capture_series" => Some("a series of pictures from a camera asks every time".into()),
             "camera_move" => Some("moving a camera asks every time".into()),
             "camera_listen" => Some("playing a camera's sound asks every time".into()),
             "cameras_remove" => Some("removing a camera asks every time".into()),

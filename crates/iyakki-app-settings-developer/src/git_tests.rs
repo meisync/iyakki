@@ -851,3 +851,94 @@ fn delete_with_no_row_chosen_does_not_ask_about_the_first_key_but_a_chosen_key_i
     key(&mut h, 'd');
     assert_eq!(h.app.p.form_open(), Some(&GitForm::DeleteKey("deploy".into())), "a chosen key is asked about");
 }
+
+// ---- D-FABLE-10 (F-SDK-7804): one fingerprint for one host and port, trusted on a hard-ask card in the wizard's test step ----
+
+fn cert(host: &str, port: u16, fp: &str) -> CertView {
+    CertView { host: host.into(), port, fingerprint: fp.into() }
+}
+
+/// The wizard up to the test step with an https address, the test refused (the certificate is not one this computer trusts) and the server showing `c`.
+fn wizard_with_untrusted_cert(url: &str, c: CertView) -> (MemGitKeys, H) {
+    let m = MemGitKeys::new();
+    m.set_certificate(Some(c));
+    let mut h = host(GitPanel::new(Box::new(m.clone())), TALL);
+    key(&mut h, 'a');
+    wizard_to_the_test(&mut h, "lab", url, "tok-1");
+    m.finish_test("", Err("The certificate is not trusted by this computer.".into()));
+    h.tick(100);
+    (m, h)
+}
+
+#[test]
+fn a_certificate_is_trusted_for_one_host_and_port_only_after_a_yes_and_the_yes_is_audited() {
+    let (m, mut h) = wizard_with_untrusted_cert("https://git.lab.example:3443", cert("git.lab.example", 3443, "SHA256:aaaa"));
+    let note = h.app.p.form_note().unwrap();
+    assert!(note.contains("SHA256:aaaa") && note.contains("git.lab.example:3443") && note.contains("the t key"), "{note}");
+    // nothing is pinned by looking
+    key(&mut h, 't');
+    assert!(h.app.p.modal_open() && has_text(&h.record(), "Trust this certificate?"), "a card asks; {:?}", h.record().texts());
+    assert!(has_text(&h.record(), "Nobody"));
+    assert!(m.audit_lines().iter().all(|(a, _)| a != "git.pin"), "no yes yet");
+    confirm(&mut h);
+    assert_eq!(m.audit_lines().iter().filter(|(a, d)| a == "git.pin" && d == "git.lab.example:3443 SHA256:aaaa").count(), 1);
+    assert!(h.app.p.form_note().unwrap().contains("only; a different certificate there is refused"), "{:?}", h.app.p.form_note());
+    enter(&mut h);
+    enter(&mut h);
+    enter(&mut h);
+    assert!(!h.app.p.modal_open());
+    assert!(m.calls().iter().any(|c| c == "pin git.lab.example:3443 SHA256:aaaa"), "{:?}", m.calls());
+}
+
+#[test]
+fn cancel_on_the_certificate_card_pins_nothing_and_the_connection_still_saves_with_the_system_trust() {
+    let (m, mut h) = wizard_with_untrusted_cert("https://git.lab.example:3443", cert("git.lab.example", 3443, "SHA256:aaaa"));
+    key(&mut h, 't');
+    press(&mut h, UiKey::Esc);
+    assert!(m.audit_lines().iter().all(|(a, _)| a != "git.pin"));
+    assert!(!h.app.p.form_note().unwrap().contains("trusted the certificate"), "{:?}", h.app.p.form_note());
+    enter(&mut h);
+    enter(&mut h);
+    enter(&mut h);
+    assert!(m.calls().iter().all(|c| !c.starts_with("pin ")), "{:?}", m.calls());
+    assert!(m.calls().iter().any(|c| c.starts_with("conn-save None lab https://git.lab.example:3443")));
+}
+
+#[test]
+fn no_certificate_card_without_a_certificate_to_look_at_or_for_a_passing_test() {
+    let m = MemGitKeys::new(); // the port cannot show a certificate
+    let mut h = host(GitPanel::new(Box::new(m.clone())), TALL);
+    key(&mut h, 'a');
+    wizard_to_the_test(&mut h, "lab", "https://git.lab.example", "tok-1");
+    m.finish_test("", Err("refused".into()));
+    h.tick(100);
+    key(&mut h, 't');
+    assert!(!has_text(&h.record(), "Trust this certificate?"), "nothing to trust: {:?}", h.record().texts());
+}
+
+#[test]
+fn a_pin_is_for_its_host_and_port_a_wrong_host_a_wrong_port_and_a_changed_certificate_are_refused_with_both_fingerprints() {
+    let pin = Pin { host: "git.lab.example".into(), port: 3443, fingerprint: "SHA256:aaaa".into() };
+    let shown = cert("git.lab.example", 3443, "SHA256:aaaa");
+    assert_eq!(check_pin("https://git.lab.example:3443/api", &pin, &shown), Ok(()));
+    let e = check_pin("https://other.example:3443", &pin, &cert("other.example", 3443, "SHA256:aaaa")).unwrap_err();
+    assert!(e.contains("git.lab.example:3443") && e.contains("other.example:3443"), "{e}");
+    let e = check_pin("https://git.lab.example:8443", &pin, &cert("git.lab.example", 8443, "SHA256:aaaa")).unwrap_err();
+    assert!(e.contains(":3443") && e.contains(":8443"), "{e}");
+    let e = check_pin("https://git.lab.example:3443", &pin, &cert("git.lab.example", 3443, "SHA256:bbbb")).unwrap_err();
+    assert!(e.contains("SHA256:aaaa") && e.contains("SHA256:bbbb") && e.contains("Nothing was replaced"), "{e}");
+    assert_eq!(host_and_port("https://Git.Example/x"), Some(("git.example".into(), 443)));
+    assert_eq!(host_and_port("http://u:p@h:81/"), Some(("h".into(), 81)));
+    assert_eq!(host_and_port("ssh://h"), None);
+}
+
+#[test]
+fn the_port_refuses_to_save_a_pin_when_the_certificate_changed_and_replaces_nothing() {
+    let m = MemGitKeys::new();
+    m.set_certificate(Some(cert("git.lab.example", 3443, "SHA256:bbbb")));
+    let spec = ConnSpec { name: "lab".into(), url: "https://git.lab.example:3443".into(), pin: Some(Pin { host: "git.lab.example".into(), port: 3443, fingerprint: "SHA256:aaaa".into() }), ..Default::default() };
+    let e = m.save_connection(&spec).unwrap_err();
+    assert!(e.contains("changed") && e.contains("SHA256:aaaa") && e.contains("SHA256:bbbb"), "{e}");
+    assert!(m.rows().is_empty(), "nothing was saved");
+    assert!(m.start_test_spec(&spec).is_err());
+}

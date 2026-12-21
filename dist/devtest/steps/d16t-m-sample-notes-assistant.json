@@ -1,0 +1,53 @@
+{
+ "name": "d16t (tolerant, words) m: SAMPLE opens on Notes with New note, the assistant strip says Ask the assistant and shows its Model; no message is sent",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "New"
+  },
+  {
+   "expect-text": "note"
+  },
+  {
+   "expect-text": "Ask"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "assistant"
+  },
+  {
+   "expect-text": "Model:"
+  },
+  {
+   "expect-control": "Ask the assistant"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

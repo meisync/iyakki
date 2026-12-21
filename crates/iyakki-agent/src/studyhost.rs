@@ -10,6 +10,9 @@ impl iyakki_shared::studylesson::LessonHost for Services {
     fn has_image_model(&self) -> bool {
         !self.image_models().is_empty()
     }
+    fn lesson_pictures_on(&self) -> bool {
+        self.settings.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get().learn_lesson_pictures
+    }
     fn generate_image(&self, prompt: &str, size: &str) -> Result<Vec<u8>, String> {
         self.generate_image(None, prompt, size).map(|(_, _, bytes, _)| bytes)
     }

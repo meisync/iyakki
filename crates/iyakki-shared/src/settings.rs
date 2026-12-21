@@ -164,6 +164,8 @@ pub struct Settings {
     pub token_price_cents_per_mtok: u32,
     /// How many days the log of what the assistant's tools did is kept (0 = the default, 3).
     pub tool_log_days: u32,
+    /// How many days of the persistent system log (`log/system-YYYY-MM-DD.log`) are kept (0 = the default, 7; 1 to 90). Changed through the core's `log_keep_days`.
+    pub log_keep_days: u32,
     /// The largest media file a download may fetch, in MB (0 = the default, 2048).
     pub media_download_max_mb: u32,
     /// Seconds of pure thinking (no answer, no tool call) before a model call is abandoned and retried with shorter thinking (0 = the default, 60).
@@ -191,6 +193,9 @@ pub struct Settings {
     /// Settings -> Startup disk -> "Restart into IYAKKI": a restart asked through `iyakki dev reboot` sets the firmware's one-time next boot (`BootNext`) to
     /// IYAKKI's own entry first. Off by default (`startupdisk::before_dev_reboot`).
     pub startup_reboot_into_iyakki: bool,
+    /// Settings -> LEARN -> "Pictures in lessons": the lesson writer may ask the picture model for pictures. Off by default (KI-41300: a picture
+    /// call crashed the image helper of one server and evicted the chat model); off means pictures are drawn by the writing model or left as a plain placeholder.
+    pub learn_lesson_pictures: bool,
 }
 
 
@@ -310,6 +315,9 @@ impl Settings {
         }
         if self.tool_log_days > TOOLLOG_MAX_DAYS {
             return bad(format!("the tool log can be kept for at most {} days", TOOLLOG_MAX_DAYS));
+        }
+        if self.log_keep_days > LOG_KEEP_DAYS_MAX {
+            return bad(format!("the system log can be kept for at most {LOG_KEEP_DAYS_MAX} days"));
         }
         self.agents.validate().map_err(SettingsError::Invalid)?;
         self.voice.validate().map_err(SettingsError::Invalid)?;
@@ -608,3 +616,6 @@ mod tests {
 
 /// The longest the tool log is kept (the agent's `toollog::MAX_DAYS` is the same number).
 pub const TOOLLOG_MAX_DAYS: u32 = 365;
+
+/// The most days of the persistent system log that can be kept (`iyakki_storage::daylog::MAX_KEEP_DAYS` is the same number).
+pub const LOG_KEEP_DAYS_MAX: u32 = 90;

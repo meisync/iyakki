@@ -86,6 +86,7 @@ pub struct SocketCore {
     statuses: NoStatuses,
     assistant: crate::facets::SocketAssistant,
     cameras: crate::facets::SocketCameras,
+    stereo: crate::stereowire::SocketStereo,
     /// The file scope of the core, when the program was given one (it asks the core; without one every path is denied).
     file_scope: Option<std::sync::Arc<dyn iyakki_core_api::FileScope>>,
     /// The core's sound as remote objects, when the program was given them (without them the mixer is silent and the sound facets are the quiet defaults).
@@ -141,7 +142,7 @@ impl SocketCore {
     pub fn new(conn: Connection) -> SocketCore {
         let r = Remote::new(conn);
         let shared = r.connection();
-        SocketCore { settings: SocketSettings { remote: r.settings() }, vault: SocketVault { remote: r.vault() }, flows: SocketFlows { remote: r.flows() }, mixer: NoMixer, statuses: NoStatuses, assistant: crate::facets::SocketAssistant::new(shared.clone()), cameras: crate::facets::SocketCameras::new(shared), file_scope: None, sound: None, app_statuses: None, resume: None, ui: UiFacets::default() }
+        SocketCore { settings: SocketSettings { remote: r.settings() }, vault: SocketVault { remote: r.vault() }, flows: SocketFlows { remote: r.flows() }, mixer: NoMixer, statuses: NoStatuses, assistant: crate::facets::SocketAssistant::new(shared.clone()), cameras: crate::facets::SocketCameras::new(shared.clone()), stereo: crate::stereowire::SocketStereo::new(shared), file_scope: None, sound: None, app_statuses: None, resume: None, ui: UiFacets::default() }
     }
 
     /// Hand the handle the core's file scope (every question is asked of the core; the default denies every path).
@@ -356,6 +357,10 @@ impl Core for SocketCore {
     }
     fn cameras(&self) -> &dyn iyakki_core_api::Cameras {
         &self.cameras
+    }
+    /// F-CAM-34: the stereo depth of the person's allowed camera views, over the same connection (`stereo.*`).
+    fn stereo(&self) -> &dyn iyakki_core_api::Stereo {
+        &self.stereo
     }
     fn file_scope(&self) -> &dyn iyakki_core_api::FileScope {
         match &self.file_scope {

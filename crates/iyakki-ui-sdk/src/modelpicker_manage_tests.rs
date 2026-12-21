@@ -262,3 +262,78 @@ fn joined_takes_agents_from_the_first_port_and_models_from_the_second() {
     assert_eq!(b.borrow().calls, vec!["remove k1"]);
     assert_eq!(a.borrow().models.len(), 3, "the agents port's models are untouched");
 }
+
+// ---- KI-25000: a running install shows a bar and live words, refreshes by itself, and ends in Ready or a failure with Retry ----
+
+use crate::modelmanage::ManageJob;
+
+fn running(percent: Option<u8>, line: &str, elapsed: u64) -> ManageJob {
+    ManageJob { percent, line: line.into(), elapsed_secs: elapsed, tail: vec!["github-copilot: downloading (10 of 40 MB)".into()], failed: None }
+}
+
+fn set_job(m: &Rc<RefCell<MemManage>>, state: &str, job: Option<ManageJob>) {
+    let mut m = m.borrow_mut();
+    let a = m.agents.iter_mut().find(|a| a.id == "copilot").unwrap();
+    a.state = state.into();
+    a.job = job;
+    a.actions = MemManage::allowed(state);
+}
+
+fn bars(l: &DisplayList) -> usize {
+    l.ops.iter().filter(|o| matches!(o, Op::RoundRect(..))).count()
+}
+
+#[test]
+fn a_running_install_shows_a_bar_the_percent_the_step_and_the_elapsed_time_with_a_cancel_button() {
+    for (w, h) in SIZES {
+        let (mut p, m) = setup();
+        tap(&mut p, w, h, "Manage models");
+        let before = bars(&draw(&mut p, w, h));
+        set_job(&m, "Installing", Some(running(Some(25), "Downloading (10 of 40 MB)", 75)));
+        let l = draw(&mut p, w, h);
+        let t = texts(&l);
+        assert!(t.contains("GitHub Copilot \u{b7} Installing") && t.contains("Downloading (10 of 40 MB)") && t.contains("25 %") && t.contains("1 min 15 s"), "{t}");
+        assert!(t.contains("github-copilot: downloading (10 of 40 MB)"), "the last output line: {t}");
+        assert!(bars(&l) > before, "a progress bar is drawn at {w}");
+        assert!(names(&l).iter().any(|n| n == "Cancel the install of GitHub Copilot"), "{:?}", names(&l));
+    }
+}
+
+#[test]
+fn the_dialog_follows_the_job_by_itself_with_no_tap_and_ends_in_ready() {
+    let (mut p, m) = setup();
+    tap(&mut p, 1920.0, 1080.0, "Manage models");
+    set_job(&m, "Installing", Some(running(Some(25), "Downloading (10 of 40 MB)", 5)));
+    assert!(texts(&draw(&mut p, 1920.0, 1080.0)).contains("25 %"));
+    set_job(&m, "Installing", Some(running(Some(80), "Unpacking", 30)));
+    let t = texts(&draw(&mut p, 1920.0, 1080.0));
+    assert!(t.contains("80 %") && t.contains("Unpacking") && !t.contains("25 %"), "{t}");
+    set_job(&m, "Ready", None);
+    let t = texts(&draw(&mut p, 1920.0, 1080.0));
+    assert!(t.contains("GitHub Copilot \u{b7} Ready") && !t.contains("Installing"), "{t}");
+}
+
+#[test]
+fn a_failed_install_says_why_shows_the_last_lines_and_offers_retry_which_goes_to_the_port() {
+    let (mut p, m) = setup();
+    tap(&mut p, 1920.0, 1080.0, "Manage models");
+    let job = ManageJob { percent: None, line: "Failed".into(), elapsed_secs: 40, tail: vec!["npm ERR! first".into(), "npm ERR! last line".into()], failed: Some("the download stopped at 3 of 9 MB".into()) };
+    set_job(&m, "Problem", Some(job));
+    m.borrow_mut().agents.iter_mut().find(|a| a.id == "copilot").unwrap().actions = vec![crate::modelmanage::ManageAction::Retry];
+    let l = draw(&mut p, 1920.0, 1080.0);
+    let t = texts(&l);
+    assert!(t.contains("the download stopped at 3 of 9 MB") && t.contains("npm ERR! last line"), "{t}");
+    assert!(!names(&l).iter().any(|n| n == "Cancel the install of GitHub Copilot"));
+    tap(&mut p, 1920.0, 1080.0, "Retry install of GitHub Copilot");
+    assert_eq!(m.borrow().calls, vec!["retry copilot"]);
+}
+
+#[test]
+fn cancel_goes_to_the_port() {
+    let (mut p, m) = setup();
+    tap(&mut p, 1920.0, 1080.0, "Manage models");
+    set_job(&m, "Installing", Some(running(None, "Starting", 2)));
+    m.borrow_mut().agents.iter_mut().find(|a| a.id == "copilot").unwrap().actions = vec![crate::modelmanage::ManageAction::Cancel];
+    tap(&mut p, 1920.0, 1080.0, "Cancel the install of GitHub Copilot");
+    assert_eq!(m.borrow().calls, vec!["cancel copilot"]);
+}

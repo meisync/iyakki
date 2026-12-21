@@ -84,6 +84,10 @@ impl Hit {
     /// F-DEV-26: the field the keyboard writes into, for `iyakki dev state` (its focus line). Like [`Hit::RELEASE`] it is not an access flag and
     /// never crosses the tile ABI; set it with [`Hit::focused`] after [`Hit::with_state`].
     pub const FOCUSED: u8 = 64;
+    /// KI-31100: a region a screen reader reads that takes no press: the press goes through it to the app (the body of a rich answer, whose words the mouse
+    /// selects). Not an access flag, never crosses the tile ABI; set it with [`Hit::passive`]. To remove: this constant, the method and `Hit::passive` in the
+    /// shell's press lookup.
+    pub const PASSIVE: u8 = 128;
 
     /// A region with no state: what every `Hit` was before state existed.
     pub fn new(action: u32, name: impl Into<String>, role: Role) -> Hit {
@@ -96,6 +100,12 @@ impl Hit {
         self
     }
 
+    /// The region is read but takes no press (see [`Hit::PASSIVE`]); call it after [`Hit::with_state`].
+    pub fn passive(mut self) -> Hit {
+        self.state |= Hit::PASSIVE;
+        self
+    }
+
     /// Say whether the keyboard writes into this region now.
     pub fn focused(mut self, on: bool) -> Hit {
         self.state = if on { self.state | Hit::FOCUSED } else { self.state & !Hit::FOCUSED };
@@ -103,7 +113,7 @@ impl Hit {
     }
 
     pub fn with_state(mut self, state: u8) -> Hit {
-        self.state = (state & 31) | (self.state & (Hit::RELEASE | Hit::FOCUSED));
+        self.state = (state & 31) | (self.state & (Hit::RELEASE | Hit::FOCUSED | Hit::PASSIVE));
         self
     }
 

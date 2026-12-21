@@ -309,10 +309,14 @@ impl Shell {
         };
         // a page that is sliding or popping in: the finished island is kept at rest and put back where it is now (one copy per frame);
         // painting it afresh at every step cost about 90 ms of a 2560x1600 frame
+        // the Look's `island` flag (Classic has none) only governs the launcher pages; the machine page keeps its panel
+        let paint = self.machine || self.look.launcher.island;
         if slide != 0.0 || appicon::island_pop(age, reduced) != 1.0 {
-            appicon::island_moving(g, isl, s, slide);
+            if paint {
+                appicon::island_moving(g, isl, s, slide);
+            }
             isl.x += slide;
-        } else {
+        } else if paint {
             appicon::island(g, isl, s, 1.0);
         }
         if self.machine {

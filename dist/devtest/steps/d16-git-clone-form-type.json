@@ -1,0 +1,62 @@
+{
+ "name": "d16: GIT, Clone from address opens the form (Address, Branch, Folder, the depth options); the Address takes a LOCAL path as typed text (the field has no accessible name: KI-29201, so the map lint refuses this file); Review is never pressed; Cancel closes it and nothing is cloned (no clear step: `clear` empties nothing in a field with no name, the form is left with Cancel)",
+ "steps": [
+  {
+   "tap": "Clone from address\u2026"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "Address"
+  },
+  {
+   "expect-control": "Branch"
+  },
+  {
+   "expect-control": "Folder"
+  },
+  {
+   "expect-control": "Option All of it"
+  },
+  {
+   "expect-control": "Option Only the latest version"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "expect-control": "Review"
+  },
+  {
+   "tap": "Address"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "type": "/home/admin/Repositories/dev16-none.git"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "d16-git-address-typed.png"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "Clone from address\u2026"
+  }
+ ]
+}

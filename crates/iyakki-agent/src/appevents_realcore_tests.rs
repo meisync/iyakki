@@ -112,3 +112,86 @@ fn the_firewall_hook_of_the_core_delivers_one_word_and_refuses_a_sentence_that_n
         assert_eq!(got, ["firewall.changed what=rules", "firewall.changed what=kept"], "only words of the catalogue arrive, never an address");
     });
 }
+
+/// F-SDK-198 (Test 70, 2026-12-16): the person's own `ui-<name>.json` and `access-<name>.json` files, read by the real reader from the data folder of the real core, tell
+/// an app that listens `display.changed` (theme, text size) and `accessibility.changed`, once each, with words only and never the value; another person's files tell nothing.
+#[test]
+fn the_ui_and_access_files_of_the_person_reach_an_app_through_the_real_inputs_as_words_only() {
+    iyakki_testkit::run("appev-real-prefs", |cx| {
+        let fx = iyakki_testkit::fixture::boot::<Real>(cx);
+        let dir = fx.core.services.dir().to_path_buf();
+        std::fs::write(dir.join("ui-kit-ann.json"), r#"{"theme":"dark","size":"normal"}"#).unwrap();
+        std::fs::write(dir.join("access-kit-ann.json"), r#"{"contrast":"normal"}"#).unwrap();
+        let src = SourcedEvents::new(fx.core.services.app_events.clone(), real_inputs(&fx.core.services));
+        for e in ["display.changed", "accessibility.changed"] {
+            src.register("kit-ann", "sample", e, "").unwrap();
+        }
+        src.start("kit-ann", "sample");
+        src.look();
+        assert!(heard(src.poll("kit-ann", "sample", 10)).is_empty(), "the first look only remembers");
+        std::fs::write(dir.join("ui-kit-ann.json"), r#"{"theme":"light","size":"large"}"#).unwrap();
+        std::fs::write(dir.join("access-kit-ann.json"), r#"{"contrast":"high"}"#).unwrap();
+        // another person's file changing is not this person's news
+        std::fs::write(dir.join("ui-kit-bob.json"), r#"{"theme":"dark"}"#).unwrap();
+        src.look();
+        let got = heard(src.poll("kit-ann", "sample", 10));
+        assert!(got.iter().any(|g| g == "display.changed what=theme"), "{got:?}");
+        assert!(got.iter().any(|g| g == "display.changed what=font"), "{got:?}");
+        assert!(got.iter().any(|g| g.starts_with("accessibility.changed")), "{got:?}");
+        assert!(got.iter().all(|g| !g.contains("light") && !g.contains("large") && !g.contains("high") && !g.contains("dark")), "words only, no value: {got:?}");
+        src.look();
+        assert!(heard(src.poll("kit-ann", "sample", 10)).is_empty(), "an unchanged file tells nothing a second time");
+    });
+}
+
+/// F-SDK-204 (Test 70, 2026-12-16): quiet hours are read from the real per-person policy file of the flows (`flows/<person>/channel-policy.json`, written by the real
+/// policy book) and the real inputs tell an app that listens when they go on and off.
+#[test]
+fn quiet_hours_written_by_the_real_policy_book_reach_an_app_through_the_real_inputs() {
+    use iyakki_shared::flows_channel_policy::{Policy, PolicyBook};
+    iyakki_testkit::run("appev-real-quiet", |cx| {
+        let fx = iyakki_testkit::fixture::boot::<Real>(cx);
+        let dir = fx.core.services.dir().to_path_buf();
+        let book = PolicyBook::new(&dir.join("flows").join("kit-ann"));
+        let m = ((iyakki_clock::now_unix().max(0) as u64 / 60) % 1440) as u32;
+        let around = |from: u32| Policy { quiet: Some(((from + 1440 - 5) % 1440, (from + 5) % 1440)), offset_min: 0, ..Policy::default() };
+        book.set_policy(around(m)).unwrap();
+        let src = SourcedEvents::new(fx.core.services.app_events.clone(), real_inputs(&fx.core.services));
+        src.register("kit-ann", "sample", "quiet_hours.changed", "").unwrap();
+        src.start("kit-ann", "sample");
+        src.look();
+        assert!(heard(src.poll("kit-ann", "sample", 10)).is_empty(), "the first look only remembers that quiet hours are on");
+        book.set_policy(around((m + 720) % 1440)).unwrap();
+        src.look();
+        assert_eq!(heard(src.poll("kit-ann", "sample", 10)), ["quiet_hours.changed state=off"]);
+        book.set_policy(around(m)).unwrap();
+        src.look();
+        assert_eq!(heard(src.poll("kit-ann", "sample", 10)), ["quiet_hours.changed state=on"]);
+    });
+}
+
+/// F-SDK-215b (Test 70, 2026-12-16): in the real core, taking a permission away in Settings > Apps access (the engine's `set_permission`, by the person) tells the app, drops the
+/// registration that needed the scope, so a real sign-in is no longer heard; giving it back lets the app register again; another person's copy of the app is not told.
+#[test]
+fn a_permission_taken_away_in_the_real_core_is_told_to_the_app_and_ends_what_needed_it() {
+    iyakki_testkit::run("appev-real-perm", |cx| {
+        let fx = iyakki_testkit::fixture::boot::<Real>(cx);
+        let ev = fx.core.core.app_events();
+        ev.register("kit-ann", "sample", "session.changed", "").unwrap();
+        ev.register("kit-bob", "sample", "session.changed", "").unwrap();
+        ev.start("kit-ann", "sample");
+        ev.start("kit-bob", "sample");
+        let _ = ev.poll("kit-ann", "sample", 10);
+        let _ = ev.poll("kit-bob", "sample", 10);
+        ev.set_permission("kit-ann", "sample", "events.session", false, "person").unwrap();
+        let told = heard(ev.poll("kit-ann", "sample", 10));
+        assert!(told.iter().any(|g| g.starts_with("app.permissions") && g.contains("revoked=events.session") && g.contains("by=person") && g.contains("dropped=session.changed")), "{told:?}");
+        assert!(ev.list("kit-ann", "sample").is_empty(), "the registration ended with its scope");
+        assert!(ev.register("kit-ann", "sample", "session.changed", "").is_err(), "no new registration without the scope");
+        fx.core.sign_in("kit-ann", "kit-ann-pass-1").unwrap();
+        assert!(heard(ev.poll("kit-ann", "sample", 10)).iter().all(|g| !g.contains("session.changed")), "a sign-in is no longer heard");
+        assert!(heard(ev.poll("kit-bob", "sample", 10)).iter().all(|g| !g.starts_with("app.permissions")), "another person's copy is not told");
+        ev.set_permission("kit-ann", "sample", "events.session", true, "person").unwrap();
+        ev.register("kit-ann", "sample", "session.changed", "").unwrap();
+    });
+}

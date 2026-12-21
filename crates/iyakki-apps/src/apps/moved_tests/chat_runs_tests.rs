@@ -132,6 +132,18 @@ use iyakki_chatrun::apps::chat_runs::*;
         assert!(lines[1].starts_with("run-a ·") && !said.contains("run-c"), "{said}");
     }
 
+    /// KI-49824 (red first: the list named only the recorded runs, so the assistant had no id to give `runs_stop`).
+    #[test]
+    fn runs_list_names_the_persons_runs_that_go_on_first_with_the_id_runs_stop_takes() {
+        let (s, t, _a) = rig("listlive");
+        s.live.lock().unwrap().extend([live("run-live", "ada"), live("run-bobs", "bob")]);
+        let said = t.call("runs_list", &json!({})).unwrap();
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(lines.len(), 3, "{said}");
+        assert!(lines[0].starts_with("run-live · going on now ·") && lines[0].ends_with("· p"), "{said}");
+        assert!(lines[1].starts_with("run-b · completed") && !said.contains("run-bobs"), "{said}");
+    }
+
     #[test]
     fn runs_get_reads_one_run_in_the_screens_words_and_says_when_its_record_is_not_intact() {
         let (s, t, _a) = rig("get");

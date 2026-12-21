@@ -187,6 +187,12 @@ rebuild_if_changed() {
 rebuild_if_changed grub2 "$(grep '^BR2_TARGET_GRUB2' "$OUT/.config")" new
 # FFmpeg's decoder list and options decide what the add-on's libraries can do (Buildroot does not notice an option change)
 rebuild_if_changed ffmpeg "$(grep '^BR2_PACKAGE_FFMPEG' "$OUT/.config")" no
+# Mesa's driver list decides which graphics cards the engine can draw on (v3d for the Raspberry Pi 5: WEB_V3D=1, F-BROW-110). In the Pi's
+# web tree a Mesa built before this check existed is rebuilt once (Mesa only, not WebKit: it links Mesa's libraries, it does not contain them);
+# elsewhere the first run only records the options.
+MESA_REBUILD=no
+[ "$VARIANT" = rpi5web ] && MESA_REBUILD=new
+rebuild_if_changed mesa3d "$(grep '^BR2_PACKAGE_MESA3D' "$OUT/.config")" "$MESA_REBUILD"
 PATCH_DIR_LINE="$(grep '^BR2_GLOBAL_PATCH_DIR' "$OUT/.config" || true)"
 KPATCHES="$(cat "$HERE"/board/iyakki/patches/linux/*/*.patch 2>/dev/null || true)"
 case "$PATCH_DIR_LINE" in *board/iyakki/patches*) LNEW=new ;; *) LNEW=no; KPATCHES="" ;; esac

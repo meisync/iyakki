@@ -209,8 +209,9 @@ impl Store {
                 if !(url.starts_with("https://") && cert_trouble) {
                     return Err(e);
                 }
-                let facts = fetch.peer_cert(&url).map_err(|_| e.clone())?;
-                (fetch.get_pinned(&url, catalog::MAX_CATALOG_BYTES, &facts.sha256).map_err(|_| e)?, Some(facts))
+                // the second step's own failure is the one the person needs (KI-16421): the first only said the public check refused the certificate
+                let facts = fetch.peer_cert(&url).map_err(|second| format!("{e}; reading the certificate the server shows failed too: {second}"))?;
+                (fetch.get_pinned(&url, catalog::MAX_CATALOG_BYTES, &facts.sha256).map_err(|second| format!("{e}; reading the store through the certificate it shows failed too: {second}"))?, Some(facts))
             }
         };
         let (c, check) = catalog::Catalog::parse(&String::from_utf8_lossy(&bytes), &self.roots, &[], self.now(), true).map_err(|e| e.to_string())?;

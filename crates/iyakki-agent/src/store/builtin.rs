@@ -9,7 +9,7 @@ use super::catalog::{sha256_hex, Action, Catalog, Entry};
 use super::manifest::{Meta, PriceModel, Pricing, Publisher};
 use crate::skills::{self, Scope};
 
-pub const SKILLS: [(&str, &str); 21] = [
+pub const SKILLS: [(&str, &str); 22] = [
     ("k3s-dev-best-practices", include_str!("../../../../dist/skills/k3s-dev-best-practices.md")),
     ("lang-python", include_str!("../../../../dist/skills/lang-python.md")),
     ("lang-javascript", include_str!("../../../../dist/skills/lang-javascript.md")),
@@ -30,6 +30,7 @@ pub const SKILLS: [(&str, &str); 21] = [
     ("k3s-node-webapp", include_str!("../../../../dist/skills/k3s-node-webapp.md")),
     ("k3s-web-service-patterns", include_str!("../../../../dist/skills/k3s-web-service-patterns.md")),
     ("iyakki-dev-mode", include_str!("../../../../dist/skills/iyakki-dev-mode.md")),
+    ("iyakki-stereo", include_str!("../../../../dist/skills/iyakki-stereo.md")),
     ("iyakki-app-dev-loop", include_str!("../../../../dist/skills/iyakki-app-dev-loop.md")),
 ];
 
@@ -119,6 +120,8 @@ fn skill_item(name: &str, md: &str, categories: &[&str], featured: bool) -> Buil
         "Web services on k3s (any language)".to_string()
     } else if name == "iyakki-dev-mode" {
         "Developer mode: work on a device".to_string()
+    } else if name == "iyakki-stereo" {
+        "Stereo depth: distances, marks, road lines".to_string()
     } else if name == "iyakki-app-dev-loop" {
         "Build an IYAKKI app: the dev loop".to_string()
     } else {
@@ -289,6 +292,17 @@ mod tests {
         // when deploy_build says there is no image builder the assistant must not apply an image that was never built
         assert!(web.contains("neither podman nor docker is installed") && web.contains("ImagePullBackOff") && web.contains("ConfigMap"));
         assert!(node.contains("No podman or docker"));
+    }
+
+    #[test]
+    fn the_stereo_skill_teaches_the_tools_the_calibration_steps_and_the_limits_and_never_the_control_of_anything() {
+        let md = SKILLS.iter().find(|(n, _)| *n == "iyakki-stereo").expect("iyakki-stereo ships").1;
+        let sk = skills::parse(md, Scope::Shared).expect("parses");
+        assert!(sk.triggers.iter().any(|t| t == "stereo") && sk.triggers.iter().any(|t| t == "lane"));
+        for w in ["stereo_distance", "stereo_mark", "stereo_calibrate", "stereo_lines", "stereo_map", "known_m", "estimate until calibrated", "plus-or-minus", "no lines found", "night", "rain", "worn", "glare", "ground plane", "never steer"] {
+            assert!(md.contains(w), "the skill names {w}");
+        }
+        assert!(md.len() < 7000, "short enough to read: {}", md.len());
     }
 
     #[test]

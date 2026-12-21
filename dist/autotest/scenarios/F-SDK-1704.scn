@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: CHAT chips on a real machine: My documents, Agent and Read aloud are switched and put back; the Approvals chip is read, never pressed; the model chooser opens with Ctrl+P and closes with Esc; nothing is sent
-row: F-SDK-1704, F-SDK-9921
+# F-SDK-9921 is not named here: its Feature text now says the switches are checkboxes with a plain label (no on/off word), and the steps below read the old chips ("Agent: on"); this scenario was written for F-SDK-1704 only.
+row: F-SDK-1704
 targets: real
 feature-sha: 2cedd45cb8cdb2b2
 doc: CHAT: the toolbar and footer chips are drawn with their words, My documents, Agent and Read aloud switch and come back, Approvals says Ask first and is left alone, Ctrl+P opens the model chooser and Esc closes it

@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 pub use iyakki_storage::crashlog::{Finished, Session, Unclean, EARLIEST_SANE, LOG_SUBDIR};
+pub use iyakki_storage::daylog::{clamp_keep_days, valid_day, DayRead, DEFAULT_KEEP_DAYS, MAX_KEEP_DAYS, READ_DEFAULT_TAIL, READ_MAX_BYTES};
 
 /// The local time text of a unix second, as the kept log shows it.
 pub fn wall(unix: i64) -> String {
@@ -49,6 +50,16 @@ impl KeptLog {
     /// The finished session before this boot: the newest one that is not the running session.
     pub fn previous_session(&self, running: Option<&Session>) -> Option<Finished> {
         self.last_finished().filter(|f| running.is_none_or(|c| c.boot_id != f.boot_id))
+    }
+    /// The persistent system log (F-SYS-04), size bounded: one `day` (`YYYY-MM-DD`), or without it today and the day that holds the last unclean
+    /// end. Each file gives its last `tail` lines (0: the default). Nothing is hidden here: the caller scrubs credentials.
+    pub fn read_day(&self, day: Option<&str>, tail: usize) -> Result<DayRead, String> {
+        let unclean = self.unclean().map(|u| u.file);
+        iyakki_storage::daylog::read_days(&self.dir, day, tail, unclean.as_deref())
+    }
+    /// The days that have a log, oldest first.
+    pub fn days(&self) -> Vec<String> {
+        iyakki_storage::daylog::list_days(&self.dir).into_iter().map(|d| d.0).collect()
     }
     /// Copy a kept log file (by name) to a new file in `dest_dir`.
     pub fn copy_to(&self, name: &str, dest_dir: &Path, now_unix: i64) -> Result<PathBuf, String> {
@@ -95,10 +106,10 @@ impl Drop for PretendLost {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn dir(name: &str) -> PathBuf {
+    pub(crate) fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("iyakki-keptlog-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
@@ -141,6 +152,28 @@ mod tests {
             assert!(drive_reason(Path::new("/srv/elsewhere/x"), Some(2)).is_none());
         }
         assert!(drive_healthy());
+    }
+
+    #[test]
+    fn the_persistent_log_of_a_day_is_read_bounded_with_the_unclean_day_beside_today() {
+        let d = dir("readday");
+        let k = KeptLog::under(&d);
+        assert!(k.read_day(None, 0).unwrap_err().contains("no persistent system log"));
+        std::fs::create_dir_all(k.dir()).unwrap();
+        std::fs::write(k.dir().join("system-2026-12-15.log"), "=== boot a ===
+the last words
+").unwrap();
+        std::fs::write(k.dir().join("system-2026-12-16.log"), "=== boot b ===
+today line
+").unwrap();
+        std::fs::write(k.dir().join("unclean.json"), "{\"boot_id\":\"a\",\"started\":1,\"last_line\":\"x\",\"uptime_s\":2,\"file\":\"system-2026-12-15.log\",\"audited\":true,\"seen\":false,\"marker\":false}").unwrap();
+        let r = k.read_day(None, 0).unwrap();
+        assert_eq!(r.files, ["system-2026-12-15.log", "system-2026-12-16.log"]);
+        assert!(r.text.contains("the last words") && r.text.contains("today line"));
+        assert_eq!(k.days(), ["2026-12-15", "2026-12-16"]);
+        assert!(k.read_day(Some("2026-12-16"), 1).unwrap().text.contains("today line"));
+        assert!(k.read_day(Some("../x"), 1).is_err());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

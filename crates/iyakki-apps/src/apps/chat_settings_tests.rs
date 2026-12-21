@@ -116,6 +116,24 @@ fn keyboard_choices_are_checked_saved_in_the_machine_settings_and_applied() {
     let _ = std::fs::remove_dir_all(&e.dir);
 }
 
+// Owner 2026-12-17 (HP): two and three fingers on a touch screen turn the pages of Home, on until turned off, reachable by chat.
+#[test]
+fn the_touch_screen_multi_finger_swipe_is_on_until_chat_turns_it_off_checked_previewed_saved_and_said() {
+    let (e, audits) = env("kbd-touchswipe", true);
+    let t = tools(&e, keyboard_entries(&e, std::sync::Arc::new(iyakki_core_fake::FakeCore::new())));
+    policy(&t, &["keyboard_status"], &["keyboard_set"]);
+    assert!(t.call("keyboard_status", &json!({})).unwrap().contains("Two and three fingers on a touch screen turn the groups of Home: on"));
+    assert!(t.refusal("keyboard_set", &json!({"touch_multi_swipe": "yes"})).is_some(), "a switch is true or false");
+    assert!(t.preview("keyboard_set", &json!({"touch_multi_swipe": false})).unwrap().contains("turn the groups of Home: off"));
+    t.call("keyboard_set", &json!({"touch_multi_swipe": false})).unwrap();
+    assert!(!e.settings.lock().unwrap().get().keyboard.touch_multi_swipe_on());
+    assert!(t.call("keyboard_status", &json!({})).unwrap().contains("turn the groups of Home: off"));
+    t.call("keyboard_set", &json!({"touch_multi_swipe": true})).unwrap();
+    assert!(e.settings.lock().unwrap().get().keyboard.touch_multi_swipe_on());
+    assert!(audits.lock().unwrap().iter().any(|a| a.starts_with("settings.keyboard") && a.contains("touch_multi_swipe")));
+    let _ = std::fs::remove_dir_all(&e.dir);
+}
+
 // F-SDK-2462: the on-screen keyboard button is reachable by chat through `keyboard_set` (asks first, administrators), written first.
 #[test]
 fn the_on_screen_keyboard_button_is_set_by_chat_checked_previewed_saved_and_said() {

@@ -13,7 +13,7 @@
 //! * Intentionally quiet in the program (core-internal: the program has no business with them): `AppEvents::listeners`, `wanted`, `set_flag`,
 //!   `fire_wakes`, `has_wakes`, `audit` and `AppActions::audit` (they list every person's apps).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use iyakki_core_api::appactions::{AppActions, PendingAction};
 use iyakki_core_api::apptools::{AppTools, ProgramTool, ToolCall};
@@ -274,12 +274,15 @@ impl AppEvents for RemoteAppEvents {
 
 /// The core's tools-of-open-apps facet as the object `CoreAppTools`.
 pub fn serve_core_app_tools(core: Arc<dyn Core>, audit: AuditFn) -> Obj {
-    Obj::Served(Arc::new(ToolsObj { core, audit }))
+    Obj::Served(Arc::new(ToolsObj { core, audit, told: Mutex::new(std::collections::HashMap::new()) }))
 }
 
 struct ToolsObj {
     core: Arc<dyn Core>,
     audit: AuditFn,
+    /// F-PERF-06: for each person, what the last audited publish said. The program publishes every few seconds; the same list again is not audited again (an audit line is a
+    /// hash-chained disk append, a write on an idle machine). To remove: this field and the `told` lines in `publish`.
+    told: Mutex<std::collections::HashMap<String, String>>,
 }
 
 impl Served for ToolsObj {
@@ -293,10 +296,17 @@ impl Served for ToolsObj {
                 let r = t.publish(&user, &tools);
                 let said = match &r {
                     Ok(n) if *n == tools.len() => format!("{n} tools"),
-                    Ok(n) => format!("{n} of {} tools taken, the rest do not fit", tools.len()),
+                    Ok(n) => {
+                        let left = iyakki_core_api::apptools::select(&tools).dropped;
+                        format!("{n} of {} tools taken, the rest do not fit (left out: {})", tools.len(), iyakki_core_api::apptools::words(&left))
+                    }
                     Err(_) => "refused".to_string(),
                 };
-                (self.audit)("apptools.publish", &format!("{user} {said} via the UI program"));
+                let sig = format!("{said}|{}", serde_json::to_string(&tools).unwrap_or_default());
+                let same = self.told.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(user.clone(), sig.clone()).is_some_and(|old| old == sig);
+                if !same {
+                    (self.audit)("apptools.publish", &format!("{user} {said} via the UI program"));
+                }
                 ser(&r)
             }),
             "next_call" => de::<(String,)>(a).and_then(|(user,)| ser(&t.next_call(&user))),

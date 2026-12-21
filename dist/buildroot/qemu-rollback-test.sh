@@ -20,6 +20,7 @@
 # a store changed shape, for example an alpha.1 or alpha.2 image as OLD). The copies are checked again after boot 4: running the previous version
 # must not remove or change a `.pre-v1` original (it is what a rollback of the DATA would restore).
 #
+# QEMU_MEM (MB, default 1024): the 2026-12 images unpack to 1.6 GB and need QEMU_MEM=4096 ("Initramfs unpacking failed: write error" otherwise).
 # Exit codes: 0 PASS, 1 FAIL, 2 SKIP (an image lacks the `upgrade` stage), 3 not runnable here (no QEMU, missing image files, repack running).
 # Never writes to an image or to a real drive: the disk is a temporary file made with mke2fs -d. Needs qemu-system-x86_64, mke2fs, debugfs, e2fsck.
 set -eu
@@ -40,7 +41,7 @@ mkdir "$W/tree"; cp -r "$FIX"/. "$W/tree/"; printf 'iyakki-persist-ok' > "$W/tre
 IMG="$W/data.img"; truncate -s 96M "$IMG"
 mke2fs -q -t ext4 -L IYAKKI-DATA -d "$W/tree" "$IMG"
 boot() { # $1 = build dir, $2 = selftest stage, $3 = log
-  timeout 180 $QEMU -accel kvm -accel tcg -m 1024 -smp 2 -nographic -no-reboot \
+  timeout 180 $QEMU -accel kvm -accel tcg -m "${QEMU_MEM:-1024}" -smp 2 -nographic -no-reboot \
     -kernel "$1/images/bzImage" -initrd "$1/images/rootfs.cpio.zst" \
     -append "console=ttyS0 iyakki.selftest=$2 iyakki.disk=vda panic=-1" \
     -drive "file=$IMG,format=raw,if=virtio" >"$3" 2>&1 || true
@@ -87,6 +88,9 @@ done
 echo "  after boot 3: $checked files checked, $changed changed by NEW, every changed .json file has its .pre-v1 original${others:+; other files changed (runtime stamps):$others}"
 if [ -n "${REQUIRE_MIGRATION:-}" ] && [ "$changed" -eq 0 ]; then fail "REQUIRE_MIGRATION is set but NEW changed no schema file: this build pair has no migration" "$W/l3"; fi
 migrated="$(cd "$W/snap2" && find . -type f ! -name '*.pre-v1' -name '*.json' | sed 's|^\./||')"
+# the originals as they are NOW (after NEW's boot): boot 4 compares against these. (Against the snapshot before NEW only when OLD has no migration of its
+# own: an OLD that migrates the fixture itself, as every 2026-11 build does, leaves a `.pre-v1` that is older than that snapshot, 2026-12-16.)
+mkdir "$W/pre3"; for f in $migrated; do dump "$f.pre-v1" > "$W/pre3/$(echo "$f" | tr / _)"; done
 echo "boot 3 ok"
 
 echo "--- boot 4: OLD again, on the volume NEW touched (the previous version in the boot menu)"
@@ -99,7 +103,7 @@ dump settings.json | cmp -s - "$W/settings.new" || fail "OLD rewrote settings.js
 # the originals NEW kept are still there and still byte for byte what they were: the previous version did not touch them
 for f in $migrated; do
   dump "$f.pre-v1" >"$W/pre.tmp"
-  if [ -s "$W/pre.tmp" ]; then cmp -s "$W/pre.tmp" "$W/snap2/$f" || fail "$f.pre-v1 changed while the previous version ran" "$W/l4"; fi
+  if [ -s "$W/pre.tmp" ]; then cmp -s "$W/pre.tmp" "$W/pre3/$(echo "$f" | tr / _)" || fail "$f.pre-v1 changed while the previous version ran" "$W/l4"; fi
 done
 echo "boot 4 ok"
 

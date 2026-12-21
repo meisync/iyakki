@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 pub const ASSISTANT_FACET_VERSION: u32 = 1;
 
 /// How many tools one session may carry, and the sizes the core accepts. 32 since 2026-11-29: the Chat app offers more than the old 16, and every
-/// message was refused (KI-1102).
-pub const MAX_TOOLS: usize = 32;
+/// message was refused (KI-1102); 40 since F-ASK-1 (the Chat app's two question tools).
+pub const MAX_TOOLS: usize = 40;
 pub const MAX_TOOL_NAME: usize = 40;
 pub const MAX_TOOL_DESCRIPTION: usize = 400;
 pub const MAX_SCHEMA: usize = 4096;
@@ -41,9 +41,13 @@ pub const APPROVALS_ITEM: &str = "iyakki.approvals";
 /// The reserved name of the context item that is the app's agent switch (F-SDK-7416): `on` or `off`. With `off` the session uses no tool at all.
 pub const AGENT_ITEM: &str = "iyakki.agent";
 
+/// F-ASK-1: the reserved context item a window adds when it can draw the assistant's typed questions (buttons, radio rows, checkboxes, a searchable list): `on`.
+/// Only then is the session offered the tool `ask_user`, so a window that cannot draw a question never gets one the person could not answer.
+pub const QUESTIONS_ITEM: &str = "iyakki.questions";
+
 /// Is this context item one of the reserved ones (a setting of the person, not context)?
 pub fn is_reserved_item(name: &str) -> bool {
-    name == TOOLS_LIMIT_ITEM || name == APPROVALS_ITEM || name == AGENT_ITEM
+    name == TOOLS_LIMIT_ITEM || name == APPROVALS_ITEM || name == AGENT_ITEM || name == QUESTIONS_ITEM
 }
 
 /// How the person's yes is given to the card of an app tool that asks (the usual CHAT screen's Approvals).
@@ -266,6 +270,9 @@ pub enum AssistEvent {
     ToolRequest { call: String, tool: String, args: String },
     /// A card: the person must decide before the call runs.
     Approval { call: String, tool: String, summary: String, detail: String },
+    /// F-ASK-1: the assistant asks the person a typed question (`ask_user`): buttons, radio rows, checkbox rows or a searchable list. The turn waits; the person
+    /// answers with [`Assistant::answer`] on this call (`ok` false skips; `text` is [`crate::askuser::encode_wire`]).
+    Question { call: String, question: crate::askuser::Question },
     /// How a call was decided: `by` is `auto` (a safe tool), `user` or `system` (timeout, denied by policy).
     Decision { call: String, tool: String, approved: bool, by: String },
     /// Run this app tool now and answer with [`Assistant::answer`].
@@ -274,6 +281,8 @@ pub enum AssistEvent {
     Final { text: String },
     Failed { error: String },
     Stopped { reason: String },
+    /// KI-44902: what the latest request offered and cost: `offered` of `total` tools, and its parts in tokens (about, as the core counts them).
+    Budget { offered: u32, total: u32, system: u64, tools: u64, history: u64, outputs: u64 },
 }
 
 impl AssistEvent {
@@ -348,7 +357,7 @@ pub fn check_context(items: &[ContextItem]) -> Result<(), String> {
         if is_reserved_item(&c.name) {
             // a setting of the person, not data: a short word that counts for nothing against the limits of the context
             if c.text.len() > 64 {
-                return Err(format!("the setting `{}` is a short word", c.name));
+                return Err(format!("the setting `{}` is at most 64 characters (this one is {}): name fewer tools", c.name, c.text.len()));
             }
             continue;
         }
@@ -511,10 +520,18 @@ mod tests {
         let mut v: Vec<ContextItem> = (0..MAX_CONTEXT_ITEMS).map(|i| item(&format!("d{i}"), "t")).collect();
         v.extend([item(TOOLS_LIMIT_ITEM, "all"), item(APPROVALS_ITEM, "kept"), item(AGENT_ITEM, "on")]);
         assert!(check_context(&v).is_ok());
-        assert!(check_context(&[item(APPROVALS_ITEM, &"x".repeat(65))]).unwrap_err().contains("short word"));
+        assert!(check_context(&[item(APPROVALS_ITEM, &"x".repeat(65))]).unwrap_err().contains("at most 64 characters"));
         v.push(item("one more", "t"));
         assert!(check_context(&v).is_err(), "the ninth real item is still too many");
         assert!(is_reserved_item(APPROVALS_ITEM) && is_reserved_item(AGENT_ITEM) && !is_reserved_item("iyakki.other"));
+    }
+
+    // KI-40700: a pick of many tools is refused in words that name the cause and the way out
+    #[test]
+    fn a_too_long_tools_pick_is_refused_with_the_limit_and_what_to_do() {
+        let item = |n: &str, t: &str| ContextItem { kind: ContextKind::Other, name: n.into(), text: t.into() };
+        let e = check_context(&[item(TOOLS_LIMIT_ITEM, &"x".repeat(65))]).unwrap_err();
+        assert!(e.contains("at most 64 characters") && e.contains("fewer tools") && !e.contains("short word"), "{e}");
     }
 
     // F-SDK-7501 (written before the call): a core that does not say how long a card has left says nothing, so no countdown is drawn.

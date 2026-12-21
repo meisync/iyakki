@@ -25,7 +25,13 @@ iyakki-usb = { path = "../iyakki-usb", optional = true }
 iyakki-diskcrypt = { workspace = true, optional = true }
 iyakki-disks-model = { path = "../iyakki-disks-model", optional = true }
 iyakki-sysinfo-model = { path = "../iyakki-sysinfo-model" }
+iyakki-depth = { path = "../iyakki-depth" }
+iyakki-stereo = { path = "../iyakki-stereo" }
 iyakki-hwinfo = { workspace = true, optional = true }
 libc = { version = "0.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+iyakki-testkit = { path = "../iyakki-testkit" }
+iyakki-stereo = { path = "../iyakki-stereo", features = ["synth"] }

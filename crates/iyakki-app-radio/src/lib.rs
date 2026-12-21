@@ -187,6 +187,9 @@ enum Mode {
 
 pub struct RadioApp {
     port: Box<dyn RadioPort>,
+    /// The background reader of the player's state (never block the UI thread); asked for at the first heartbeat.
+    bg: Option<iyakki_ui_sdk::bgradio::BgRadio>,
+    bg_asked: bool,
     langs: Vec<Lang>,
     mine: Vec<Station>,
     /// What the last search found; the entry after the languages while there is one.
@@ -308,7 +311,7 @@ impl RadioApp {
         tree.heading = "LANGUAGES".into();
         tree.chosen_detail_muted = true;
         tree.foot_button = Some(("+ Add station (n)".into(), A_ADD));
-        RadioApp { port, langs, mine, found: None, tab, mode: Mode::Browse, dlg: None, dlg_for: String::new(), status: None, peaks: [0.0; BANDS], retry: None, install: false, tree, list, stations: Vec::new(), filter_focus: false, lang_focus: false, snap, sig: (None, true), nav_right: 0.0, drag_nav: false, pointer_x: f32::INFINITY, lazy: true }
+        RadioApp { port, bg: None, bg_asked: false, langs, mine, found: None, tab, mode: Mode::Browse, dlg: None, dlg_for: String::new(), status: None, peaks: [0.0; BANDS], retry: None, install: false, tree, list, stations: Vec::new(), filter_focus: false, lang_focus: false, snap, sig: (None, true), nav_right: 0.0, drag_nav: false, pointer_x: f32::INFINITY, lazy: true }
     }
 
     /// Ask the port for what the screen starts from (the person's stations, the languages, the player).
@@ -625,21 +628,55 @@ impl RadioApp {
     }
 
     // ---- the player
+    /// What the screen shows of the player now (the last snapshot it took).
+    pub fn shown_state(&self) -> &RadioState {
+        &self.snap.state
+    }
+
+    /// The exact state now, in one call of the port (after a press, a key or an action). Answers the background reader took before this are dropped.
     fn refresh_snap(&mut self) {
-        let state = self.port.state();
-        let problem = self.port.cert_problem();
-        let failure_needs_addon = match &state {
-            RadioState::Failed { why, .. } => self.port.failure_needs_addon(why),
-            _ => false,
-        };
-        self.snap = Snap { active: self.port.is_active(), paused: self.port.is_paused(), volume: self.port.volume(), levels: self.port.levels(), notice: self.port.notice(), addon: self.port.addon_installed(), state, problem, failure_needs_addon };
+        let s = self.port.snapshot();
+        if let Some(bg) = &self.bg {
+            bg.invalidate();
+        }
+        self.take_snap(s);
+    }
+
+    fn take_snap(&mut self, s: iyakki_ui_sdk::bgradio::RadioSnapshot) {
+        self.snap = Snap { active: s.active, paused: s.paused, volume: s.volume, levels: s.levels, notice: s.notice, addon: s.addon_installed, state: s.state, problem: s.cert_problem, failure_needs_addon: s.failure_needs_addon };
+    }
+
+    /// The heartbeat's read: the newest answer of the background reader, taken without waiting (the screen keeps what it has when there is none
+    /// yet). A port that cannot be read from another thread (a fake, a WASM tile) is asked directly, once.
+    fn refresh_snap_heartbeat(&mut self) {
+        if !self.bg_asked {
+            self.bg_asked = true;
+            self.bg = self.port.snapshot_reader().and_then(iyakki_ui_sdk::bgradio::BgRadio::start);
+        }
+        match &self.bg {
+            Some(bg) => {
+                if let Some(s) = bg.latest().filter(|s| s.served) {
+                    self.take_snap(s);
+                }
+            }
+            None => self.refresh_snap(),
+        }
     }
 
     /// Ask the port again and follow it: a search that finished, a stop that ended, the add-on that arrived, the row of the station on air.
     fn refresh(&mut self) {
+        self.refresh_from(false)
+    }
+
+    /// `heartbeat`: the periodic look (the player is read through the background reader); otherwise something was pressed and the read is exact.
+    fn refresh_from(&mut self, heartbeat: bool) {
         self.poll_search();
         self.poll_hold();
-        self.refresh_snap();
+        if heartbeat {
+            self.refresh_snap_heartbeat();
+        } else {
+            self.refresh_snap();
+        }
         // back from the installer with the add-on in place: the station that waited is tried again
         if self.retry.is_some() && self.snap.addon {
             if let Some(st) = self.retry.take() {
@@ -1391,7 +1428,12 @@ impl UiApp for RadioApp {
         }
         let flow = self.handle(ev);
         self.update_nav_foot();
-        self.refresh();
+        // a mouse move changes nothing the player says: the heartbeat (and any press, key or action) reads the engine, not every move
+        if matches!(ev, UiEvent::Tick) {
+            self.refresh_from(true);
+        } else if !matches!(ev, UiEvent::Pointer(p) if p.phase == iyakki_ui_sdk::event::Phase::Move) {
+            self.refresh();
+        }
         if matches!(ev, UiEvent::Tick) {
             // the display follows the real levels: up at once, down slowly
             for (p, l) in self.peaks.iter_mut().zip(self.snap.levels) {

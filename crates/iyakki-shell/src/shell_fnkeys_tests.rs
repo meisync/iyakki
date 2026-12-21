@@ -185,6 +185,11 @@ fn the_display_is_drawn_without_stealing_focus_and_the_screen_stays_the_same() {
     let (mut sh, _) = signed_in("fn-osd");
     for (w, h) in [(1280u32, 720u32), (1920, 1080), (1024, 600), (800, 480)] {
         let mut g = Gfx::new(w, h);
+        // the bar settles first (the heartbeat adds the microphone sign once), so the count compared is the steady one
+        sh.render(&mut g);
+        for _ in 0..3 {
+            sh.handle(&Event::Tick);
+        }
         sh.render(&mut g);
         let before = (sh.screen_name(), sh.hits().len());
         press(&mut sh, FnKey::VolumeUp);

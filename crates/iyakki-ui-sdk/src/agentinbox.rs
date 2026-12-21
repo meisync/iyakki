@@ -324,6 +324,30 @@ pub struct StartTemplate {
     pub goal: String,
 }
 
+/// F-MOB-196: the one sentence for what waits for the person, used by the computer's Home, the shell and the phone's inbox alike.
+/// `total` is everything that waits; `at_machine` is the part only the computer may answer (approval cards, blocked runs).
+pub fn waiting_phrase(total: u32, at_machine: u32) -> String {
+    match (total, at_machine) {
+        (0, _) => "Nothing is waiting for you".to_string(),
+        (n, 0) => format!("{n} waiting for you"),
+        (n, m) => format!("{n} waiting for you, {m} only at the computer"),
+    }
+}
+
+/// F-MOB-196: how many runs wait for the person (snoozed ones whose time has not come are not counted) and how many of them only the computer may
+/// answer. The phone's `mobile.waiting` counts the same way.
+pub fn waiting_counts(l: &AgentList, snoozed: &[(String, i64)]) -> (u32, u32) {
+    let mut total = 0;
+    let mut at_machine = 0;
+    for r in l.runs.iter().filter(|r| r.bucket() == Bucket::Waiting && !snoozed.iter().any(|(id, until)| *id == r.id && *until > l.now)) {
+        total += 1;
+        if r.wait() != Wait::Question {
+            at_machine += 1;
+        }
+    }
+    (total, at_machine)
+}
+
 /// What the agent inbox asks of the core, for the signed-in person. Every refusal is a sentence.
 pub trait AgentsPort {
     /// The person's runs over all workspaces, with the core's clock.
@@ -335,6 +359,10 @@ pub trait AgentsPort {
     /// F-MOB-14: how the person's background work is going on this computer, as counts only (what waits for the person, what is blocked, running,
     /// queued, failed, the cost). A port that keeps none says `Unavailable`.
     fn background(&mut self) -> Result<WorkLine, WorkError> {
+        Err(WorkError::Unavailable)
+    }
+    /// F-MOB-194: the computer's role in fleet work, as a word: `master`, `host` (a slave) or `none`. A port that cannot say says `Unavailable`.
+    fn fleet_role(&mut self) -> Result<String, WorkError> {
         Err(WorkError::Unavailable)
     }
     /// The conversation of one run.
@@ -417,9 +445,15 @@ pub struct MemAgents {
     pub log: Vec<String>,
     pub reads: u32,
     background: Option<WorkLine>,
+    fleet_role: Option<String>,
 }
 
 impl MemAgents {
+    /// What the made-up computer says its fleet role is (F-MOB-194); before this call it says nothing.
+    pub fn set_fleet_role(&mut self, word: &str) {
+        self.fleet_role = Some(word.to_string());
+    }
+
     /// What the made-up computer says about its background work (F-MOB-14); before this call it keeps none.
     pub fn set_background(&mut self, line: WorkLine) {
         self.background = Some(line);
@@ -482,6 +516,10 @@ impl MemAgents {
 }
 
 impl AgentsPort for MemAgents {
+    fn fleet_role(&mut self) -> Result<String, WorkError> {
+        self.on()?;
+        self.fleet_role.clone().ok_or(WorkError::Unavailable)
+    }
     fn background(&mut self) -> Result<WorkLine, WorkError> {
         self.on()?;
         self.background.clone().ok_or(WorkError::Unavailable)

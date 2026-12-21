@@ -1,6 +1,6 @@
 # Manual real-run log, lane views-real, 2026-12-13
 
-Pattern of MANUAL-RUN-LOG-sample-real-2026-12-13.md. Machines: Lenovo Legion Pro 5 `lenovo-105` (192.168.68.105, 2560x1600) and Mac mini 2018 `macmini-disk` (192.168.68.102, 3840x2160), both with UI program 71331d025486 (`dev ps`). Dev client `target/debug/iyakki dev --device NAME`; `state` read before input. Widget test bench setting was OFF (left OFF). Nothing was built for the runs. The AMD PC was not used; only the two feature checks ran on a Mac (below).
+Pattern of MANUAL-RUN-LOG-sample-real-2026-12-13.md. Machines: Lenovo Legion Pro 5 `lenovo-105` (192.0.2.105, 2560x1600) and Mac mini 2018 `macmini-disk` (192.0.2.102, 3840x2160), both with UI program 71331d025486 (`dev ps`). Dev client `target/debug/iyakki dev --device NAME`; `state` read before input. Widget test bench setting was OFF (left OFF). Nothing was built for the runs. The AMD PC was not used; only the two feature checks ran on a Mac (below).
 
 Screens (outside the repository): `~/iyakki-work/views-real-run/` (lenovo-v-*.png). Mac mini 4K screenshots timed out ("the display may be busy") on three tries in this pass; `dev state` text is the evidence there.
 
@@ -24,4 +24,4 @@ F-SDK-160 Test 50 -> 70, F-SDK-81 Test 50 -> 70 (notes in the rows). Notes only,
 ## Checks on a Mac
 
 
-Both checks passed on a Mac (MAC_HOST 192.168.68.104): `iyakki-core --test feature_matrix` 5 passed; `iyakki-relcheck --test known_issues` 1 passed; `mcargo --retire` done. `migrate-impl-test.py` run: partial 2599 = docs/development/partial-ceiling.txt 2599.
+Both checks passed on a Mac (MAC_HOST 192.0.2.104): `iyakki-core --test feature_matrix` 5 passed; `iyakki-relcheck --test known_issues` 1 passed; `mcargo --retire` done. `migrate-impl-test.py` run: partial 2599 = docs/development/partial-ceiling.txt 2599.

@@ -870,13 +870,25 @@ mod tests {
             if url.contains("dead") {
                 return Err("connection refused".into());
             }
-            let mut v = Vec::new();
-            for _ in 0..60 {
-                let mut f = vec![0u8; 417];
-                f[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x64]);
-                v.extend(f);
+            // a live station does not end: frames keep coming, paced, for at most ~10 s (a test that forgets `stop` leaks no thread for long).
+            // A short fixed body ended in a few ms and the state went back to Idle before a loaded test machine looked at it (gate 2026-12-20).
+            struct Live(u32);
+            impl std::io::Read for Live {
+                fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                    if self.0 >= 1000 {
+                        return Ok(0);
+                    }
+                    self.0 += 1;
+                    std::thread::park_timeout(Duration::from_millis(10));
+                    let n = out.len().min(417);
+                    out[..n].fill(0);
+                    if n >= 4 {
+                        out[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x64]);
+                    }
+                    Ok(n)
+                }
             }
-            Ok(StreamHead { status: 200, headers: vec![("content-type".into(), "audio/mpeg".into()), ("icy-br".into(), "128".into())], body: Box::new(std::io::Cursor::new(v)) })
+            Ok(StreamHead { status: 200, headers: vec![("content-type".into(), "audio/mpeg".into()), ("icy-br".into(), "128".into())], body: Box::new(Live(0)) })
         }
     }
 

@@ -51,9 +51,18 @@ fn old_program_entry() {
     std::env::set_var("IYAKKI_LRX_ROLE", "new"); // flaky-ok: runs only in the child process the parent test started; no other test shares this environment
     let me = std::env::current_exe().unwrap();
     let args: Vec<String> = ["--exact", "new_program_entry", "--nocapture", "--test-threads=1"].iter().map(|s| s.to_string()).collect();
-    let said = liverestart::perform(&paths_in(&base), &me, &me, "old", 1_000, vec![fd], &args, &liverestart::RealExec);
+    let said = liverestart::perform(&paths_in(&base), &me, &me, "old", 1_000, vec![fd], &args, &RealExecOnly);
     // only reached when the exec failed
     std::fs::write(base.join("exec-failed"), said).unwrap();
+}
+
+/// The real exec, without the check before it and without the dead-man: the new program here is this test binary, which does not answer `--version` (it exits with 101), and
+/// `probe_program` has its own tests (KI-28400); a test must never leave a machine restart armed.
+struct RealExecOnly;
+impl liverestart::Exec for RealExecOnly {
+    fn exec(&self, exe: &std::path::Path, args: &[String]) -> std::io::Error {
+        liverestart::Exec::exec(&liverestart::RealExec, exe, args)
+    }
 }
 
 /// The NEW program: the same process after the exec.

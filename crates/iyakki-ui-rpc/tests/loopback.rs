@@ -78,6 +78,7 @@ fn machine() -> Machine {
         flows: None,
         assistant: None,
         cameras: None,
+            stereo: None,
         rpc: Some(host.clone()),
         appevents: None,
         ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]),
@@ -191,7 +192,7 @@ fn a_chat_run_is_started_polled_and_decided_over_the_socket_and_only_by_its_user
     let starter = Arc::new(FakeRunStarter::new(vec![RunEvent::Model { text: "hi".into(), calls: vec![] }]));
     let table: Arc<dyn ChatRuns> = Arc::new(ChatRunTable::new(starter.clone()));
     let host = Arc::new(Host::new().with_root(Obj::ChatRuns(table)));
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let t = std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap());
     let rpc = Rpc::new(Connection::tcp(addr.as_str(), Duration::from_secs(5)).unwrap());
@@ -226,7 +227,7 @@ fn member_stores_are_served_over_the_socket_and_the_ui_reads_what_the_core_holds
     let addr = l.local_addr().unwrap().to_string();
     let stop = Arc::new(AtomicBool::new(false));
     let host = Arc::new(Host::new().with_root(Obj::InboxApi(inbox.clone())).with_root(Obj::AuditApi(audit.clone())));
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let t = std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap());
     let rpc = Rpc::new(Connection::tcp(addr.as_str(), Duration::from_secs(5)).unwrap());
@@ -260,7 +261,7 @@ fn the_remote_handle_is_real_only_while_the_core_answers() {
     let addr = l.local_addr().unwrap().to_string();
     let stop = Arc::new(AtomicBool::new(false));
     let host = Arc::new(Host::new().with_root(Obj::InboxApi(inbox)));
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, appevents: None, rpc: Some(host), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let t = std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap());
     let h = iyakki_ui_rpc::RemoteServicesHandle::new(Rpc::new(Connection::tcp(addr.as_str(), Duration::from_secs(5)).unwrap()));
@@ -270,7 +271,7 @@ fn the_remote_handle_is_real_only_while_the_core_answers() {
     let l2 = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr2 = l2.local_addr().unwrap().to_string();
     let s3 = stop.clone();
-    let served2 = Served { hello: settings_hello("rpc", RateLimit { calls: 100, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, appevents: None, rpc: Some(Arc::new(Host::new())), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served2 = Served { hello: settings_hello("rpc", RateLimit { calls: 100, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, appevents: None, rpc: Some(Arc::new(Host::new())), ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     let t2 = std::thread::spawn(move || serve(l2, Arc::new(served2), s3).unwrap());
     let none = iyakki_ui_rpc::RemoteServicesHandle::new(Rpc::new(Connection::tcp(addr2.as_str(), Duration::from_secs(5)).unwrap()));
     assert!(!none.is_real(), "a core without the root is not the real services");

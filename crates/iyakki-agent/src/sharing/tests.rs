@@ -1072,3 +1072,31 @@ fn the_real_start_waits_for_the_interface_reports_the_services_reason_and_leaves
     assert!(r.unwrap_err().contains("did not come up"));
     assert_eq!((svc.on.get(), waited.get()), (Some(false), 5));
 }
+
+// F-PERF-05: sharing that is off must not change its status as time passes. The service thread writes status.json (a file, a rename, a journal commit) every time the
+// status differs from the one before; the `updated` clock moved every tick, so an idle machine with sharing OFF rewrote the file every second (measured 2026-12-20 on the QEMU
+// image: status.json rewritten on every sample, dist/release/measure-runtime.sh, idle writes 97 KiB/s).
+#[test]
+fn an_off_status_stays_equal_while_time_passes_so_the_service_writes_nothing() {
+    let mut os = FakeOs::new(machine());
+    let mut m = Manager::new();
+    let first = m.tick(&mut os, &stop_req(1));
+    assert_eq!(first.state, State::Off);
+    os.advance_secs(30);
+    let later = m.tick(&mut os, &stop_req(1));
+    assert_eq!(first, later, "the same request and the same state give the same status: nothing to write");
+    os.advance_secs(30);
+    assert_eq!(first, m.tick(&mut os, &stop_req(1)));
+}
+
+#[test]
+fn a_new_request_while_off_still_changes_the_status_so_the_screen_sees_it() {
+    let mut os = FakeOs::new(machine());
+    let mut m = Manager::new();
+    let first = m.tick(&mut os, &stop_req(1));
+    os.advance_secs(5);
+    let second = m.tick(&mut os, &stop_req(2));
+    assert_ne!(first, second, "the answer to request 2 is written");
+    assert_eq!(second.request_id, 2);
+    assert!(second.updated >= first.updated);
+}

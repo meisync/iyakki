@@ -11,6 +11,7 @@ Evidence goes to `~/iyakki-work/hwtest/<date>/[<device>/]<ID>/`, outside the rep
 | `recipes.py` to `recipes6.py` | earlier recipes (one per row; some ids carry a suffix such as `-live` or `-mm14`) |
 | `recipes_m14.py`, `recipes_m14_hw.py` | batch M14: 31 recipes, ids end in `-m14`; all read-only, none types a secret or changes a setting |
 | `recipes_m14_parse.py` | pure parsers of command output used by batch M14 (no device, no hwcheck import) |
+| `camera-modes.sh` | not a recipe: prints the modes (sizes, formats, rates) of every video node and the stereo pairs of a paired computer, and with `--measure` the rate that really arrives (`iyakki dev shell "iyakki camera-modes"`; F-CAM-23, F-CAM-24); needs a camera plugged in and the CAMERA app closed |
 | `test_m14.py` | unit tests of the batch's logic with canned `iyakki dev` output; no device needed |
 
 Run the tests: `python3 -I -m unittest discover -s dist/hwtest -p test_m14.py`.

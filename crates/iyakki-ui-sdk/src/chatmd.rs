@@ -44,6 +44,8 @@ pub struct DrawLine {
     pub marker: Option<(String, f32)>,
     /// A line of a code block: drawn on a band across the column.
     pub band: bool,
+    /// KI-24400: this line continues the one before (a wrapped line): a copy joins them with a space, not a line break.
+    pub soft: bool,
 }
 
 impl DrawLine {
@@ -205,15 +207,15 @@ pub fn layout(c: &mut dyn Canvas, m: &Metrics, text: &str, body: f32, avail: f32
         let start_gap = if is_code && !was_code { sm } else { 0.0 };
         was_code = is_code;
         match b {
-            Block::Gap => out.push(DrawLine { before: 0.0, x: 0.0, size: body, spans: Vec::new(), marker: None, band: false }),
+            Block::Gap => out.push(DrawLine { before: 0.0, x: 0.0, size: body, spans: Vec::new(), marker: None, band: false, soft: false }),
             Block::Para(t) => {
                 let sp = if markdown { spans(&t, TextStyle::Regular) } else { vec![Span { text: t, style: TextStyle::Regular }] };
                 let mut lines = wrap_spans(c, body, &sp, avail);
                 if lines.iter().all(|l| l.is_empty()) {
                     lines = vec![Vec::new()];
                 }
-                for l in lines {
-                    out.push(DrawLine { before: 0.0, x: 0.0, size: body, spans: l, marker: None, band: false });
+                for (i, l) in lines.into_iter().enumerate() {
+                    out.push(DrawLine { before: 0.0, x: 0.0, size: body, spans: l, marker: None, band: false, soft: i > 0 });
                 }
             }
             Block::Heading(level, t) => {
@@ -225,7 +227,7 @@ pub fn layout(c: &mut dyn Canvas, m: &Metrics, text: &str, body: f32, avail: f32
                 let size = size.max(body);
                 let sp: Vec<Span> = spans(&t, TextStyle::Bold).into_iter().map(|s| Span { style: if s.style == TextStyle::Regular { TextStyle::Bold } else { s.style }, ..s }).collect();
                 for (i, l) in wrap_spans(c, size, &sp, avail).into_iter().enumerate() {
-                    out.push(DrawLine { before: if i == 0 { sm } else { 0.0 }, x: 0.0, size, spans: l, marker: None, band: false });
+                    out.push(DrawLine { before: if i == 0 { sm } else { 0.0 }, x: 0.0, size, spans: l, marker: None, band: false, soft: i > 0 });
                 }
             }
             Block::Item(depth, marker, t) => {
@@ -233,12 +235,12 @@ pub fn layout(c: &mut dyn Canvas, m: &Metrics, text: &str, body: f32, avail: f32
                 let mw = c.measure(body, &marker, TextStyle::Regular).max(c.measure(body, "99.", TextStyle::Regular)) + sm;
                 let sp = spans(&t, TextStyle::Regular);
                 for (i, l) in wrap_spans(c, body, &sp, (avail - mx - mw).max(body)).into_iter().enumerate() {
-                    out.push(DrawLine { before: 0.0, x: mx + mw, size: body, spans: l, marker: (i == 0).then(|| (marker.clone(), mx)), band: false });
+                    out.push(DrawLine { before: 0.0, x: mx + mw, size: body, spans: l, marker: (i == 0).then(|| (marker.clone(), mx)), band: false, soft: i > 0 });
                 }
             }
             Block::Code(t) => {
                 for (i, l) in wrap_code(c, code_size, &t, (avail - 2.0 * sm).max(code_size)).into_iter().enumerate() {
-                    out.push(DrawLine { before: if i == 0 { start_gap } else { 0.0 }, x: sm, size: code_size, spans: vec![Span { text: l, style: TextStyle::Mono }], marker: None, band: true });
+                    out.push(DrawLine { before: if i == 0 { start_gap } else { 0.0 }, x: sm, size: code_size, spans: vec![Span { text: l, style: TextStyle::Mono }], marker: None, band: true, soft: false });
                 }
             }
         }
@@ -257,10 +259,20 @@ pub fn height(m: &Metrics, lines: &[DrawLine]) -> f32 {
 
 /// Draw one line with its top at `y`, in a column that starts at `x` and is `col_w` wide. The code band takes the column's width.
 pub fn draw_line(c: &mut dyn Canvas, th: &Theme, m: &Metrics, l: &DrawLine, x: f32, y: f32, col_w: f32, ink: Color) {
-    let y = y + l.before;
+    draw_band(c, th, m, l, x, y, col_w);
+    draw_text(c, th, l, x, y, ink);
+}
+
+/// KI-24400: the band behind a line of code (nothing for another line); drawn before the selection's highlight so the highlight shows over it.
+pub fn draw_band(c: &mut dyn Canvas, th: &Theme, m: &Metrics, l: &DrawLine, x: f32, y: f32, col_w: f32) {
     if l.band {
-        c.rect(crate::geom::Rect::new(x, y, col_w, m.leading(l.size)), th.well);
+        c.rect(crate::geom::Rect::new(x, y + l.before, col_w, m.leading(l.size)), th.well);
     }
+}
+
+/// KI-24400: the words of a line (its marker and its runs), without the band.
+pub fn draw_text(c: &mut dyn Canvas, th: &Theme, l: &DrawLine, x: f32, y: f32, ink: Color) {
+    let y = y + l.before;
     if let Some((mk, mx)) = &l.marker {
         c.text(x + mx, y, l.size, th.muted, mk, TextStyle::Regular);
     }

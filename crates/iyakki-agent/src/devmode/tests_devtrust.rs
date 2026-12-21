@@ -42,7 +42,8 @@ fn sign_out_ends_full_and_app_trust_and_logs_it_but_keeps_patches_without_asking
     let r = rig("dt-signout");
     put_keys(&r);
     let adm = Role::Admin.template();
-    r.dm.trusted_on(&adm, "root", "laptop", TrustLevel::Everything, TrustFor::Kept).unwrap();
+    // a switch with a time ends at sign-out; one kept "until I switch it off" does not (KI-28700, tests_devkeep)
+    r.dm.trusted_on(&adm, "root", "laptop", TrustLevel::Everything, TrustFor::Hours(12)).unwrap();
     r.dm.trusted_on(&adm, "root", "other", TrustLevel::Patches, TrustFor::Kept).unwrap();
     assert_eq!(r.dm.trusted_end_at_sign_out("root"), 1);
     assert!(r.dm.trusted_for("laptop", "card").is_none() && r.dm.trusted_for("other", "patch").is_some());

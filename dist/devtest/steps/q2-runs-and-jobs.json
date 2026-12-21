@@ -1,0 +1,53 @@
+{
+ "name": "q2: RUNS: the Runs and Jobs tabs, each with its own empty page and the sentence that says how to fill it; nothing is stopped or started",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RUNS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Runs"
+  },
+  {
+   "expect-control": "Jobs"
+  },
+  {
+   "expect-text": "No agent runs yet"
+  },
+  {
+   "tap": "Jobs"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "No detached jobs"
+  },
+  {
+   "tap": "Runs"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "No agent runs yet"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

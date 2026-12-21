@@ -15,7 +15,7 @@ description: Write and update FEATURES.md rows for IYAKKI work: the nine columns
 - **Feature**: one sentence of what exists, in plain words.
 - **Phase** `P0`..`P7`; **Pri** `P0`..`P3`.
 - **Status**: `planned` (0/0), `partial` (anything between), `done` (Impl 100, Test 100, Manual none or passed), `blocked`, `deprecated`.
-- **Impl/Test** `a/b`: Impl = how much of the row's behaviour is written (code written). Test = what was RUN: 0 nothing, 30 parts or fakes, 50 the ceiling for fakes-only, 70 against the real thing in part, 100 a real run. Allowed Test values: 0, 30, 50, 70, 100. Never raise Test for something you did not run.
+- **Impl/Test** `a/b`: Impl = how much of the row's behaviour is written (code written). Test = what was RUN: 0 nothing, 30 parts or fakes, 50 the ceiling for fakes-only, 70 against the real thing in part, 100 a real run. Allowed Test values: 0, 30, 50, 70, 100. QEMU (owner 2026-12-16): a passing run of the gate image in QEMU, driven by the dev client on the real screen, counts as real for SDK and app-level rows (it may give 100); a row whose point is a hardware part still needs that part. Never raise Test for something you did not run.
 - **Manual**: `none`, `needed`, `passed <date> <machine>` or `failed KI-nnn`.
 - **Tests**: backticked test names joined with `<br>`, each of the form `crate::module::test_name` (integration tests: `crate::file::test_name`); each must exist in the source.
 - **Notes**: what was run and where, what was not, the chat tool (or why none), what the row split off.

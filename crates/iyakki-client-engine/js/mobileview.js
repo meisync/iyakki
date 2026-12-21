@@ -25,7 +25,7 @@ const WORDS = {
 export const HOW_OFF = "On the computer: Settings, Remote access, Connect a client, tap this phone's tile and switch on Mobile view. The Remote screen works without it.";
 export const sentence = (m) => WORDS[m && m.code] || ("The computer refused: " + ((m && (m.message || m.code)) || "unknown reason"));
 /** The calls that only read: a repeat of one of these is held back, a write never is. */
-const isRead = (name) => ["agents.agents", "agents.workspaces", "agents.talk", "agents.prefs", "agents.subtasks", "agents.templates", "agents.search_talk", "mobile.scopes"].includes(name);
+const isRead = (name) => ["agents.agents", "agents.workspaces", "agents.talk", "agents.prefs", "agents.subtasks", "agents.templates", "agents.search_talk", "mobile.scopes", "browse.dir", "browse.file", "browse.runs", "features.page", "features.row"].includes(name);
 
 /** `send(obj)` sends a JSON text on the session; `now()` is a clock in ms; `later(fn, ms)` runs fn later; `onFrame(text)` is given a frame that an
  *  answer made (the page draws it); `onAsked(key)` what the person asked for that the page does (`remote:`, `remote:FOLDER`, `app:leave`,
@@ -81,12 +81,13 @@ export function createMobileView({ send, now = () => performance.now(), later = 
     if (st.w.ma_take_said()) for (const s of result().split("\n")) onSaid(s);
   }
 
-  /** Open the view for a pane of `w` by `h` units at the text size `text`; `title` is the computer's name. Gives the first frame. */
-  function open({ title = "Computer", scopes = "work.read work.answer", clock = "", w, h, text = 1 }) {
+  /** Open the view for a pane of `w` by `h` units at the text size `text`; `title` is the computer's name. `tiles` (EXPERIMENTAL, F-MOB-181, F-MOB-188)
+   *  opens on the menu of the phone's tiles (AI IDE, Workspaces, Features) instead of the AI IDE. Gives the first frame. */
+  function open({ title = "Computer", scopes = "work.read work.answer", clock = "", w, h, text = 1, tiles = false }) {
     if (!st.w) throw new Error("the apps module is not loaded");
     if (!has()) throw new Error(WORDS.capability_missing);
     const t0 = now();
-    const frame = call("ma_open", [title.replace(/[\r\n]/g, " "), scopes, clock].join("\n"), w, h, text);
+    const frame = call("ma_open", [title.replace(/[\r\n]/g, " "), scopes, clock, ...(tiles ? ["tiles"] : [])].join("\n"), w, h, text);
     st.open = true; st.refused = null; st.sentAt.clear(); st.lastSent.clear(); st.held.clear();
     st.firstPaintMs = Math.round(now() - t0);
     flush();

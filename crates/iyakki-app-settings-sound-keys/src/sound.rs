@@ -71,6 +71,7 @@ impl SoundPanel {
         let mut adv = vec![
             Spec::switch("mixer", "Sound mixer", "Sounds from several apps can play together instead of one app at a time. It applies from the next sound.", i.mixer),
             Spec::switch("web_mix", "Browser sound through the mixer (experimental)", "Does nothing until the mixer is on; it applies the next time the web engine starts.", i.web_mix),
+            Spec::switch("player", "Player: built-in (new) / aplay (old)", "On: IYAKKI's own player writes to the sound card itself, in the background. Off: the aplay program, as before. If the built-in player cannot open the card, aplay plays.", i.player_builtin),
             Spec::slider("offset", "Highlight timing offset", "Moves the lit word earlier (minus) or later (plus) against the sound.", -500, 500, 25, "ms", i64::from(i.highlight_offset_ms)),
         ];
         for b in &i.boost {
@@ -155,6 +156,7 @@ impl SoundPanel {
                     "volume" | "muted" => "the volume",
                     "mixer" => "the sound mixer",
                     "web_mix" => "the browser's sound route",
+                    "player" => "the sound player",
                     k if k.starts_with("card:") || k.starts_with("cardmute:") => "the volume of a sound card",
                     k if k.starts_with("volmode:") => "the volume control",
                     "offset" => "the highlight timing offset",
@@ -170,6 +172,7 @@ impl SoundPanel {
             "muted" => (Some(("settings.sound.volume", if v != 0 { "muted".into() } else { self.info.volume_pct.to_string() })), self.port.set_muted(v != 0)),
             "mixer" => (Some(("settings.sound.mixer", if v != 0 { "on" } else { "off" }.into())), self.port.set_mixer(v != 0)),
             "web_mix" => (Some(("settings.sound.web_mix", if v != 0 { "on" } else { "off" }.into())), self.port.set_web_mix(v != 0)),
+            "player" => (Some(("settings.sound.player_engine", if v != 0 { "built-in" } else { "aplay" }.into())), self.port.set_player_builtin(v != 0)),
             "offset" => (Some(("settings.sound.highlight_offset", signed.to_string())), self.port.set_highlight_offset(signed as i32)),
             k if k.starts_with("card:") => {
                 let card = k.trim_start_matches("card:").parse::<u32>().unwrap_or(u32::MAX);

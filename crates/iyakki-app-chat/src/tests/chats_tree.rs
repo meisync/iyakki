@@ -168,3 +168,35 @@ fn the_wheel_scrolls_the_list_of_chats_when_the_pointer_is_over_it_even_while_th
     h.event(&UiEvent::Wheel(-60));
     assert!(has(&mut h, "chat number 39"), "the list scrolled under the pointer: {:?}", names(&h.record()));
 }
+
+/// KI-50904 (Pi 5, 2026-12-20): the "Filter chats" box kept the keys whatever was pressed outside it. A press anywhere that is not a text box (the list, its empty
+/// area, the chat page) lets go of it; Tab moves on; the ring is drawn only while the box has the keys. The rule is the SDK host's (`UiApp::blur_text`).
+#[test]
+fn a_press_outside_the_filter_box_gives_the_keys_back_to_the_message_line() {
+    for (x, y, what) in [(60.0, 690.0, "the empty area of the list"), (900.0, 300.0, "the chat page"), (1000.0, 80.0, "the top of the chat page")] {
+        let (mut h, _d) = wide();
+        tap(&mut h, "Filter chats");
+        type_in(&mut h, "bu");
+        assert_eq!(h.app.input(), "", "the box has the keys: {what}");
+        h.mouse(x, y, Phase::Down, 500);
+        h.mouse(x, y, Phase::Up, 560);
+        type_in(&mut h, "hello");
+        assert_eq!(h.app.input(), "hello", "{what}: the text went to the message line");
+        assert_eq!(h.app.ctree.pick.filter(), "bu", "the words typed in the box stay");
+        assert!(!h.app.ctree.pick.filter_ring, "{what}: the box is drawn without its ring");
+    }
+}
+
+#[test]
+fn tab_and_a_press_on_a_chat_row_also_let_go_of_the_filter_box() {
+    let (mut h, _d) = wide();
+    tap(&mut h, "Filter chats");
+    assert!(h.app.ctree.pick.filter_ring || h.app.filter_focus);
+    key(&mut h, UiKey::Tab);
+    type_in(&mut h, "x");
+    assert_eq!(h.app.ctree.pick.filter(), "", "after Tab the box no longer takes text");
+    tap(&mut h, "Filter chats");
+    tap(&mut h, "Group: state");
+    type_in(&mut h, "y");
+    assert_eq!(h.app.ctree.pick.filter(), "", "a press on a chip let go of the box");
+}

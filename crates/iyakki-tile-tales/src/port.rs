@@ -38,7 +38,8 @@ pub struct AgentRunReq {
     pub prompt: String,
     pub system: String,
     pub model: String,
-    pub key: Option<Arc<zeroize::Zeroizing<String>>>,
+    /// The vault REFERENCE of the agent's key (empty: none). The program never reads the key (it holds no unlocked vault, D-SPLIT-03-SECRETS): the core does, when it runs the agent.
+    pub key_ref: String,
     pub audit: Arc<dyn Fn(&str, &str) + Send + Sync>,
     pub on_usage: Arc<dyn Fn(&str, &str, u64, u64) + Send + Sync>,
     pub exe: PathBuf,
@@ -160,8 +161,6 @@ pub trait TalesPort {
     fn agent_model_label(&self, id: &str, model: &str) -> String;
     /// The vault reference of the agent's own key (empty: none).
     fn agent_key_ref(&self, id: &str) -> String;
-    /// The secret named in a vault reference.
-    fn resolve_secret(&self, key_ref: &str) -> Result<zeroize::Zeroizing<String>, String>;
     /// An external agent used as a plain text model for pictures (one request in, one text out).
     fn scene_agent_chat(&self, req: &AgentRunReq) -> Option<Arc<dyn ChatBackend>>;
 

@@ -102,7 +102,12 @@ pub fn mark_done(data: &Path, item: Item, detail: &str) -> Result<(), String> {
 pub fn mark_done_note(data: &Path, item: Item, detail: &str, note: &str) -> Result<(), String> {
     std::fs::create_dir_all(state_dir(data)).map_err(|e| e.to_string())?;
     let note_line = if note.is_empty() { String::new() } else { format!("{note}\n") };
-    std::fs::write(marker(data, item), format!("{}\n{detail}\n{note_line}", crate::clock::now_unix())).map_err(|e| e.to_string())?;
+    {
+        use std::io::Write;
+        let mut f = std::fs::File::create(marker(data, item)).map_err(|e| e.to_string())?;
+        f.write_all(format!("{}\n{detail}\n{note_line}", crate::clock::now_unix()).as_bytes()).map_err(|e| e.to_string())?;
+        f.sync_all().map_err(|e| e.to_string())?; // a stuck boot must not leave an empty marker
+    }
     clear_failure(data, item);
     Ok(())
 }
@@ -450,6 +455,26 @@ pub fn label_with(verb: &str, item: Item, step: usize, total: usize) -> String {
     }
 }
 
+/// The job that repairs an installed item (`iyakki quick-install ITEM --repair`): the same workspace and log as the install, so the jobs list
+/// shows it beside the person's own jobs. Only the NVIDIA GPU driver has a repair of its own (the device plugin's pod and image, KI-45500).
+pub fn repair_spec(item: Item, l: &Launch) -> Spec {
+    Spec {
+        label: format!("Repair {}", item.title()),
+        cmd: Cmd::Argv(vec![l.exe.display().to_string(), "quick-install".into(), item.id().into(), "--data".into(), l.data.display().to_string(), "--repair".into()]),
+        cwd: l.data.clone(),
+        workspace: WORKSPACE.into(),
+    }
+}
+
+/// Start the repair job of `item`; refuses while that item's job runs.
+pub fn start_repair(jobs: &Jobs, owner: &str, item: Item, l: &Launch) -> Result<Job, String> {
+    if jobs.visible(owner, WORKSPACE).iter().any(|j| j.running() && item_of(j) == Some(item)) {
+        return Err(format!("{} is being set up already: its progress is beside the clock in the top bar", item.title()));
+    }
+    std::fs::create_dir_all(&l.data).map_err(|e| format!("{}: {e}", l.data.display()))?;
+    jobs.start(owner, &repair_spec(item, l), &|_: &Path| Ok(()))
+}
+
 /// The job of one step.
 pub fn spec(item: Item, step: usize, total: usize, l: &Launch) -> Spec {
     spec_with("Install", item, step, total, l)
@@ -579,6 +604,17 @@ pub fn install_jobs(jobs: &Jobs, owner: &str) -> Vec<Job> {
     let mut v = jobs.visible(owner, WORKSPACE);
     v.sort_by_key(|j| !j.running());
     v
+}
+
+/// Hides the finished installer jobs of `item` that did not succeed (after Remove, so the card reads "Not installed" and offers Install, not
+/// "Failed" and Retry; KI-47004). A running job is left alone. Returns how many were hidden.
+pub fn forget_failed_installs(jobs: &Jobs, owner: &str, item: Item) -> usize {
+    jobs.visible(owner, WORKSPACE).into_iter().filter(|j| item_of(j) == Some(item) && j.state.finished() && j.state != crate::jobs::State::Succeeded).filter(|j| jobs.dismiss(owner, &j.id).is_ok()).count()
+}
+
+/// The last attempt to install `item` failed (its newest job did not succeed, or its failure record is there): Remove clears that.
+pub fn has_failed_attempt(jobs: &Jobs, data: &Path, owner: &str, item: Item) -> bool {
+    failed_path(data, item).exists() || failed_items(&jobs.visible(owner, WORKSPACE)).contains(&item)
 }
 
 /// Start the jobs that install `target` (and what it needs first). Refuses when an item of the order is being installed already.
@@ -814,7 +850,7 @@ pub fn service_requests(svc: &std::sync::Arc<crate::services::Services>) -> Vec<
     static GPU_DONE: std::sync::Mutex<Vec<Result<String, String>>> = std::sync::Mutex::new(Vec::new());
     out.extend(std::mem::take(&mut *GPU_DONE.lock().unwrap_or_else(|e| e.into_inner())));
     out.extend(std::mem::take(&mut *GRAPH_DONE.lock().unwrap_or_else(|e| e.into_inner())));
-    if GPU_RESTORE.load(std::sync::atomic::Ordering::Relaxed) < 3 && (marked(svc.dir(), Item::GpuVulkan).is_some() || marked(svc.dir(), Item::GpuNvidia).is_some()) && !GPU_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+    if GPU_RESTORE.load(std::sync::atomic::Ordering::Relaxed) < 3 && crate::gpu_steps::restore_wanted(svc.dir()) && !GPU_BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
         let data = svc.dir().to_path_buf();
         let spawned = std::thread::Builder::new().name("iyakki-gpu-restore".into()).spawn(move || {
             let r = crate::gpu_steps::ensure_runtime(Path::new("/"), &data, &mut |a: &[String]| crate::wsexec::Runner::run(&crate::wsexec::System, Path::new("/"), a, &[], Duration::from_secs(120), 64 * 1024, None));
@@ -832,6 +868,14 @@ pub fn service_requests(svc: &std::sync::Arc<crate::services::Services>) -> Vec<
             log::warn!("{msg}");
             out.push(Err(msg));
         }
+    }
+    // Lemonade (KI-50400, KI-50401): once per run of the core, look whether the Lemonade the Store installed reached the NVIDIA card (a container
+    // that came up before the device plugin has none and fills the RAM) and restart it once if not; and unload models nobody used for the
+    // chosen time. Both run on threads of their own; a refusal, or a restart that was needed, comes back here as a line for the screen.
+    {
+        let dir = svc.dir().to_path_buf();
+        crate::lemonade_residency::start_once(svc.dir(), &move || marked(&dir, Item::GpuNvidia).is_some() && crate::gpu::has_nvidia(&crate::gpu::detect(Path::new("/"))));
+        out.extend(crate::lemonade_residency::take_check_results());
     }
     // a refusal is shown on the screen as a toast and is gone after that: write each one to the system log as well (the GPU restore writes its own
     // lines above, with the try number)
@@ -1718,6 +1762,17 @@ pub fn elasticsearch_source() -> crate::dash::connector::SourceConfig {
 /// The Lemonade objects: a namespace labelled as IYAKKI's, a volume claim, one Deployment and a ClusterIP Service. The port is published on
 /// this machine's loopback only (the API has no login), and an init container hands the volume to the image's unprivileged user (10001).
 pub fn lemonade_manifest() -> String {
+    lemonade_manifest_for(std::thread::available_parallelism().map_or(4, |n| n.get()))
+}
+
+/// The CPU limit of the Lemonade pod on a computer with `cpus` logical CPUs: all but two (at least one, at most the table's 6), so a model that is loading or answering cannot take
+/// the whole machine from the screen and the core (KI-37992). The old fixed 6 left nothing on a 4 or 6 CPU laptop.
+pub fn lemonade_cpu_limit(cpus: usize) -> usize {
+    cpus.saturating_sub(2).clamp(1, 6)
+}
+
+/// [`lemonade_manifest`] for a computer with `cpus` logical CPUs.
+pub fn lemonade_manifest_for(cpus: usize) -> String {
     format!(
         "apiVersion: v1
 kind: Namespace
@@ -1781,7 +1836,7 @@ spec:
               cpu: 500m
               memory: 1Gi
             limits:
-              cpu: \"6\"
+              cpu: \"{cpu}\"
               memory: 16Gi
           readinessProbe:
             httpGet:
@@ -1824,7 +1879,8 @@ spec:
 ",
         ns = LEMONADE_NAMESPACE,
         img = LEMONADE_IMAGE,
-        port = crate::lemonade::DEFAULT_PORT
+        port = crate::lemonade::DEFAULT_PORT,
+        cpu = lemonade_cpu_limit(cpus)
     )
 }
 
@@ -2333,8 +2389,16 @@ impl crate::gpu_steps::GpuEnv for RealEnv {
     fn kubectl(&mut self, args: &[&str]) -> crate::wsexec::Out {
         self.k3s.kubectl(args)
     }
+    fn lemonade_upstream(&mut self, timeout: Duration) -> Option<(String, std::sync::Arc<dyn iyakki_proxy::Upstream>)> {
+        // the port is the Deployment's loopback port; the Deployment may be restarting, so the port is not probed here
+        let port = crate::lemonade::local_ports_override().and_then(|o| o.1.first().copied()).unwrap_or(crate::lemonade::local_ports()[0]);
+        Some((format!("http://127.0.0.1:{port}"), std::sync::Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(timeout))))
+    }
     fn request_restart(&mut self) -> Result<(), String> {
         request_after(&self.data, "k3s-restart", &self.user)
+    }
+    fn ctr(&mut self, args: &[&str]) -> crate::wsexec::Out {
+        self.k3s.ctr(args)
     }
 }
 
@@ -2481,14 +2545,19 @@ impl StepEnv for RealEnv {
     }
     fn build_av_addon(&mut self) -> Result<String, String> {
         let k3s = self.k3s.clone();
+        let k3s_logs = self.k3s.clone();
         let kube = move |a: &[&str]| {
             let o = k3s.kubectl(a);
             (o.code == Some(0), o.combined())
         };
+        let logs = move |cap: usize| {
+            let o = k3s_logs.job_log(crate::avbuild::NAMESPACE, crate::avbuild::JOB_NAME, cap);
+            crate::avbuild::LogAnswer { ok: o.code == Some(0), text: o.combined(), truncated: o.truncated }
+        };
         let map = std::fs::read_to_string(std::path::Path::new(crate::avbuild::BRIDGE_DIR).join("versions.map")).unwrap_or_default();
         let lines = std::cell::RefCell::new(Vec::<String>::new());
         let (sleep, say) = (|d: Duration| std::thread::sleep(d), |l: &str| lines.borrow_mut().push(l.to_string()));
-        let cx = crate::avbuild::RunCx { data: &self.data, bridge: std::path::Path::new(crate::avbuild::BRIDGE_DIR), map_text: &map, version: crate::avbuild::IMAGE_VERSION, arch: std::env::consts::ARCH, kubectl: &kube, sleep: &sleep, say: &say, max_polls: 760 };
+        let cx = crate::avbuild::RunCx { data: &self.data, bridge: std::path::Path::new(crate::avbuild::BRIDGE_DIR), map_text: &map, version: crate::avbuild::IMAGE_VERSION, arch: std::env::consts::ARCH, kubectl: &kube, logs: &logs, sleep: &sleep, say: &say, max_polls: 760 };
         let r = crate::avbuild::build(&cx);
         let progress = lines.borrow().join("\n");
         r.map(|m| format!("{progress}\n{m}"))
@@ -2502,8 +2571,9 @@ impl StepEnv for RealEnv {
         crate::avaddon_install::run(&places, true, &|url, file| clis.fetch_admin_file(url, file))
     }
     fn install_cli(&mut self, id: &str) -> Result<String, String> {
-        if let Some(i) = self.clis.installed().into_iter().find(|i| i.id == id) {
-            return Ok(i.version);
+        // recorded AND able to start: a recorded program whose file is empty or damaged is installed again, not trusted
+        if let Some(v) = self.clis.usable_version(id) {
+            return Ok(v);
         }
         self.clis.install(id, &self.user)?;
         let mut last = String::new();
@@ -2962,6 +3032,20 @@ pub fn cli_main(args: &[String]) -> i32 {
             Err(e) => {
                 crate::qprintln!("error: {e}");
                 return 2;
+            }
+        };
+    }
+    if args.iter().any(|a| a == "--repair") {
+        let r = match item {
+            Item::GpuNvidia => crate::gpu_steps::run_nvidia_repair(&mut env, WAIT_FOR_CLUSTER, Duration::from_secs(5)),
+            other => Err(format!("{} has no repair of its own: install it again", other.title())),
+        };
+        return match r {
+            Ok(()) => 0,
+            // a failed repair says so in its log; the item's own record of the last install is left as it was
+            Err(e) => {
+                crate::qprintln!("error: {}", quickinstall_cause::failure_line(&e));
+                1
             }
         };
     }

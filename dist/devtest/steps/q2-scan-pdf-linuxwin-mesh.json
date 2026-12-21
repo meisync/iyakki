@@ -1,0 +1,125 @@
+{
+ "name": "q2: NET SCAN (the network and its mask, Scan, filter tabs with counts), PDF (the viewer with its sentence and no files yet), LINUX WINDOW (Install Linux windows is offered, nothing installed) and MESH (Services, Nodes, Key/Value, Setup; the address is not set); nothing is scanned, opened or installed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "NET SCAN"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Scan (s)"
+  },
+  {
+   "expect-control": "Devices (d)"
+  },
+  {
+   "expect-text": "10.0.2.0/24"
+  },
+  {
+   "expect-text": "Model servers 0"
+  },
+  {
+   "expect-text": "Nothing scanned yet"
+  },
+  {
+   "expect-control": "Risks"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "LINUX WINDOW"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Linux windows"
+  },
+  {
+   "expect-control": "Install Linux windows"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "MESH"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Services"
+  },
+  {
+   "expect-control": "Nodes"
+  },
+  {
+   "expect-control": "Key/Value"
+  },
+  {
+   "expect-control": "Setup"
+  },
+  {
+   "expect-text": "not set"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "PDF"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "PDF viewer"
+  },
+  {
+   "expect-text": "No PDF files in Downloads yet"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -317,7 +317,7 @@ impl DisksTile {
             self.psel = parts.saturating_sub(1);
         }
         self.plan = match self.part() {
-            Some(p) => self.engine.plan_mount(&self.snap, &self.who, &p.name, &MountOpts { read_only: self.read_only, allow_exec: self.allow_exec }),
+            Some(p) => self.engine.plan_mount(&self.snap, &self.who, &p.name, &MountOpts { read_only: self.read_only, allow_exec: self.allow_exec, ..Default::default() }),
             None => Err(String::new()),
         };
         self.unlock_plan = match self.part() {
@@ -502,7 +502,7 @@ impl DisksTile {
             self.say(e, false);
             return;
         }
-        let (who, opts) = (self.who.clone(), MountOpts { read_only: self.read_only, allow_exec: self.allow_exec });
+        let (who, opts) = (self.who.clone(), MountOpts { read_only: self.read_only, allow_exec: self.allow_exec, ..Default::default() });
         self.run("Opening the drive", port, move |d, a| {
             d.mount(&who, &p, &opts, a).map(|m| {
                 let mut t = format!("Opened at {}{}.", m.target, if m.read_only { " (read-only)" } else { "" });
@@ -742,7 +742,7 @@ impl DisksTile {
     /// The typed name matches (what the engine will check again, with the second confirmation).
     pub fn review_typed_ok(&self) -> bool {
         match (&self.modal, self.disk()) {
-            (Modal::Review(r), Some(d)) => check_confirmation_for(d, &r.op, &Confirm { typed: r.field.value.clone(), second: true }).is_ok(),
+            (Modal::Review(r), Some(d)) => check_confirmation_for(d, &r.op, &Confirm { typed: r.field.value.clone(), second: true, ..Default::default() }).is_ok(),
             _ => false,
         }
     }
@@ -757,7 +757,7 @@ impl DisksTile {
             r.error = "The drive is gone.".into();
             return;
         };
-        if let Err(e) = check_confirmation_for(&d, &r.op, &Confirm { typed: r.field.value.clone(), second: true }) {
+        if let Err(e) = check_confirmation_for(&d, &r.op, &Confirm { typed: r.field.value.clone(), second: true, ..Default::default() }) {
             r.error = e;
             r.focus = 0;
             return;
@@ -784,7 +784,7 @@ impl DisksTile {
             r.armed = None;
             return;
         };
-        let confirm = Confirm { typed: r.field.value.clone(), second: true };
+        let confirm = Confirm { typed: r.field.value.clone(), second: true, iyakki_volume: true, ..Default::default() };
         if let Err(e) = check_confirmation_for(&d, &r.op, &confirm) {
             r.error = e;
             r.focus = 0;

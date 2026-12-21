@@ -68,6 +68,7 @@ pub fn what(r: &ShellRequest) -> String {
     let doing = match r.kind.as_str() {
         "power" => "restart or switch off this device",
         "patch" => "patch the running system",
+        "setup" => "install or repair Store software on this device",
         "kube.create" => "make a namespace of its own on this device's cluster",
         "kube.reveal" => "READ the values of a Secret of its namespace back to its computer",
         "kube.delete" => "delete the cluster namespace of an unpaired computer, and everything in it",
@@ -87,6 +88,7 @@ pub fn doing(kind: &str) -> &'static str {
     match kind {
         "power" => "restart or switch off the device",
         "patch" => "patch the running system",
+        "setup" => "install or repair one Store item",
         "kube.create" => "make its namespace on the cluster of this device",
         "kube.reveal" => "read one Secret of its namespace once",
         "kube.delete" => "have its namespace deleted",

@@ -28,6 +28,19 @@ fn lines(path: &Path) -> Vec<String> {
     std::fs::read_to_string(path).map(|t| t.lines().map(str::to_owned).collect()).unwrap_or_default()
 }
 
+/// Runs `f` while holding an exclusive lock (`flock`) on the agent's lock file beside the queue (KI-45902: a message sent while the reader renamed and deleted the file was lost, found by
+/// a real run with concurrent senders). The lock file stays; it holds nothing.
+fn locked<R>(path: &Path, f: impl FnOnce() -> R) -> Result<R, String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("the message queue could not be reached: {e}"))?;
+    }
+    let lock = std::fs::OpenOptions::new().create(true).append(true).open(path.with_extension("lock")).map_err(|e| format!("the message queue could not be reached: {e}"))?;
+    lock.lock().map_err(|e| format!("the message queue could not be reached: {e}"))?;
+    let r = f();
+    let _ = lock.unlock();
+    Ok(r)
+}
+
 /// Leave a message for the running agent `key`. Refused in words: a name that is not plain, an empty or too long text, a control character, a full queue.
 pub fn send(root: &Path, key: &str, text: &str, now: i64) -> Result<(), String> {
     let path = path_of(root, key).ok_or("that is not the name of an agent")?;
@@ -41,16 +54,15 @@ pub fn send(root: &Path, key: &str, text: &str, now: i64) -> Result<(), String> 
     if text.chars().any(|c| c.is_control() && c != '\n') {
         return Err("a message is plain text".into());
     }
-    if lines(&path).len() >= MAX_QUEUED {
-        return Err(format!("{MAX_QUEUED} messages already wait for this agent; it has not read them yet"));
-    }
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("the message could not be kept: {e}"))?;
-    }
-    let line = serde_json::json!({"at": now, "text": text}).to_string();
-    // one write of one whole line to a file opened for append: two senders never interleave inside a line
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| format!("the message could not be kept: {e}"))?;
-    f.write_all(format!("{line}\n").as_bytes()).map_err(|e| format!("the message could not be kept: {e}"))
+    locked(&path, || {
+        if lines(&path).len() >= MAX_QUEUED {
+            return Err(format!("{MAX_QUEUED} messages already wait for this agent; it has not read them yet"));
+        }
+        let line = serde_json::json!({"at": now, "text": text}).to_string();
+        // one write of one whole line to a file opened for append, under the lock: two senders never interleave inside a line and the reader never takes the file between the open and the write
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| format!("the message could not be kept: {e}"))?;
+        f.write_all(format!("{line}\n").as_bytes()).map_err(|e| format!("the message could not be kept: {e}"))
+    })?
 }
 
 /// How many messages wait for the agent `key`.
@@ -64,9 +76,10 @@ pub fn take(root: &Path, key: &str) -> Vec<String> {
     if !path.is_file() {
         return vec![];
     }
-    // claim the file first: a message sent now starts a new file and is read at the next step
+    // claim the file first, under the lock: a message sent now starts a new file and is read at the next step
     let claimed = path.with_extension(format!("taken{}", std::process::id()));
-    if std::fs::rename(&path, &claimed).is_err() {
+    let taken = locked(&path, || std::fs::rename(&path, &claimed).is_ok()).unwrap_or(false);
+    if !taken {
         return vec![];
     }
     let out = lines(&claimed)

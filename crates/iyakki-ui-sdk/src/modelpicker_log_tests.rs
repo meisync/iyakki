@@ -167,7 +167,7 @@ fn a_typed_custom_id_and_a_sign_in_pick_are_named_and_no_token_shaped_text_appea
 #[test]
 fn the_log_sink_gets_the_same_lines() {
     use std::sync::Mutex;
-    static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new()); // flaky-ok: read by this one test only; the sink is installed here and nowhere else
     set_log_sink(|l| SEEN.lock().unwrap().push(l.to_string()));
     let mut p = ModelPicker::new(BASE + 5000);
     p.set_caller("sink-test", "tester");

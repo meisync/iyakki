@@ -307,3 +307,27 @@ fn the_rail_keeps_the_group_name_for_a_screen_reader_and_draws_its_initial_in_a_
     let initial = name.chars().next().unwrap().to_string();
     assert!(l.ops.iter().any(|o| matches!(o, Op::Text { x, y, text, .. } if *text == initial && r.contains(*x + 0.5, *y + 1.0))), "the initial {initial:?} sits in the heading's place");
 }
+
+/// KI-26600: `iyakki dev state` reads the page of an SDK app from `UiApp::page`; SETTINGS names the page on show (empty before one is opened).
+#[test]
+fn settings_says_which_page_is_on_show() {
+    let mut app = SettingsHostApp::with_registry(Registry::new().keep_panels_of(&[])).for_person(true, false);
+    assert_eq!(app.page(), "", "no page is open yet");
+    app.open_page("hostaccess");
+    assert_eq!(app.page(), "Host access", "a page the classic screen shows is named by its title");
+    app.open_page("appevents");
+    assert_eq!(app.page(), "App events", "the next page replaces it");
+}
+
+/// KI-26600: a page that is a panel of the registry is named by the panel's own title; a page the account may not use says nothing it must not.
+#[test]
+fn settings_names_a_panel_page_by_its_title() {
+    let mut app = SettingsHostApp::with_registry(Registry::new()).for_person(true, false);
+    let (id, title) = {
+        let reg = Registry::new();
+        let i = *reg.visible(true, false).first().expect("a panel is offered to an administrator");
+        (reg.panels()[i].id().to_string(), reg.panels()[i].title())
+    };
+    app.open_page(&id);
+    assert_eq!(app.page(), title);
+}

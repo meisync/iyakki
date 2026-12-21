@@ -24,7 +24,7 @@
 use std::collections::VecDeque;
 
 use crate::voicedesk::PauseDetector;
-pub use iyakki_shared::voiceassist::{spoken_form, spoken_form_cap, SAID_SCREEN, SPOKEN_CHARS, AgentEvent, AgentPort, AudioIn, Heard, Ports, Speaker, Stt, TurnLog, Who, Config, DEFAULT_FOLLOW_MS, MIN_CONFIDENCE, MicGlyph, PendingApproval, SPOKEN_MARK, State, Status};
+pub use iyakki_shared::voiceassist::{spoken_form, spoken_form_cap, SAID_SCREEN, SPOKEN_CHARS, AgentEvent, AgentPort, AudioIn, Heard, Ports, Speaker, Stt, TurnLog, Who, Config, DEFAULT_FOLLOW_MS, DEFAULT_IDLE_MS, IDLE_WARN_MS, MIN_CONFIDENCE, MicGlyph, PendingApproval, ConfirmVoice, listen_line, SPOKEN_MARK, State, Status};
 
 /// The title of the one chat thread the voice conversation joins (the chat marks it as a voice thread).
 pub const THREAD_TITLE: &str = "Voice conversation";
@@ -48,7 +48,7 @@ pub const MAX_LISTEN_MS: u64 = 20_000;
 /// How long the microphone waits for the first word of a request (milliseconds).
 pub const FIRST_WORD_MS: u64 = 10_000;
 /// How long an ordinary approval waits for a spoken answer (milliseconds).
-pub const APPROVAL_WAIT_MS: u64 = 20_000;
+pub const APPROVAL_WAIT_MS: u64 = CONFIRM_LISTEN_MS;
 /// How long a "did you say" waits for a yes or no (milliseconds).
 pub const CONFIRM_WAIT_MS: u64 = 10_000;
 /// The longest the agent may think before the assistant stops it (milliseconds).
@@ -56,7 +56,11 @@ pub const THINK_MAX_MS: u64 = 180_000;
 /// Loud time over the echo gate that counts as speaking over the answer (milliseconds).
 pub const BARGE_MS: u64 = 150;
 
-pub const SAID_TAP_ONLY: &str = "That one needs a tap or a key on the screen. A spoken yes is not enough.";
+pub const SAID_TAP_ONLY: &str = "This one needs a tap on the screen. A spoken yes is not enough.";
+/// The short window in which a spoken yes or no is awaited (milliseconds); the page counts it down.
+pub const CONFIRM_LISTEN_MS: u64 = 8_000;
+/// What is said when no clear answer came after one more try.
+pub const SAID_CANCELLED: &str = "Cancelled.";
 
 // ------------------------------------------------------------------------------------------------ ports
 
@@ -131,11 +135,27 @@ pub fn is_no(norm: &str) -> bool {
 /// A tool whose approval a spoken yes can never give: everything on the hard-ask list, and (conservatively, because the approval
 /// event carries no arguments) anything whose name says it deletes, installs, sends, publishes, pays or reaches secrets, the
 /// camera, the screen or a shell.
+/// A strict yes or no for a card: only the exact short words count (a longer sentence, or anything else, is "not clear"). Local-language words cheaply added.
+pub fn confirm_word(norm: &str) -> Option<bool> {
+    match norm {
+        "yes" | "yeah" | "yep" | "ok" | "okay" | "ok go" | "okay go" | "do it" | "yes do it" | "ok do it" | "okay do it" | "haan" | "han" | "aam" | "sari" | "ji haan" => Some(true),
+        "no" | "nope" | "stop" | "cancel" | "no stop" | "nahi" | "nahin" | "illai" | "illa" | "venam" => Some(false),
+        _ => None,
+    }
+}
+
+/// An action that only opens an app, shows something or changes a harmless view; with `ConfirmVoice::Low` a spoken yes may answer its card.
+pub fn is_low_risk(tool: &str) -> bool {
+    !is_hard(tool) && matches!(tool, "app_open" | "app_focus" | "show_image" | "show_svg" | "show_percent" | "feature_show" | "pdf_view_open" | "study_lesson_open" | "quiz_open" | "cameras_saved_view_set")
+}
+
 pub fn is_hard(tool: &str) -> bool {
     if crate::agent::hard_ask(tool, &serde_json::json!({})).is_some() {
         return true;
     }
-    const WORDS: [&str; 24] = ["delete", "remove", "uninstall", "install", "send", "publish", "deploy", "forget", "reset", "wipe", "format", "pay", "vault", "secret", "password", "camera", "screen", "shell", "exec", "sudo", "firmware", "share", "drop", "kill"];
+    // vault, keys, passwords, payments, updates and migrations, trust, developer mode, permissions, deletion, network, firewall, VPN, installs
+    const WORDS: &[&str] = &["delete", "remove", "uninstall", "install", "send", "publish", "deploy", "forget", "reset", "wipe", "format", "pay", "vault", "secret", "password", "camera", "screen", "shell", "exec", "sudo", "firmware", "share", "drop", "kill",
+        "token", "credential", "api_key", "apikey", "update", "migrat", "trust", "devmode", "developer", "permission", "grant", "firewall", "vpn", "network", "wifi", "wireguard", "voice_confirm", "ssh", "domain", "cert"];
     let t = tool.to_lowercase();
     WORDS.iter().any(|w| t.contains(w))
 }
@@ -230,15 +250,28 @@ pub struct Assistant {
     said: String,
     last_answer: String,
     note: String,
+    failed: bool,
     approval: Option<PendingApproval>,
     unclear: u32,
     confirm: Option<String>,
     queue: VecDeque<String>,
+    /// A continuous session runs (see `Config::continuous`) and when it last had something going on (speech heard, thinking, speaking, a card).
+    session: bool,
+    /// The turn in progress was typed (KI-48321): no microphone opens after it (the answer is spoken, then the assistant is idle again).
+    typed: bool,
+    last_active: u64,
+    idle_stopped_s: Option<u64>,
+    /// The microphone session of this turn was opened by the person with Talk (a tap): only then may a spoken yes answer a card.
+    mic_turn: bool,
+    /// Said before the next answer ("Cancelled.").
+    preface: Option<String>,
+    /// What the card asked, for the audit line.
+    asked_line: String,
 }
 
 impl Assistant {
     pub fn new(ports: Ports, cfg: Config, muted: bool) -> Assistant {
-        Assistant { p: ports, cfg, phase: Phase::Idle, muted, now: 0, level: 0.0, heard: String::new(), said: String::new(), last_answer: String::new(), note: String::new(), approval: None, unclear: 0, confirm: None, queue: VecDeque::new() }
+        Assistant { p: ports, cfg, phase: Phase::Idle, muted, now: 0, level: 0.0, heard: String::new(), said: String::new(), last_answer: String::new(), note: String::new(), failed: false, approval: None, unclear: 0, confirm: None, queue: VecDeque::new(), session: false, typed: false, last_active: 0, idle_stopped_s: None, mic_turn: false, preface: None, asked_line: String::new() }
     }
 
     pub fn config_mut(&mut self) -> &mut Config {
@@ -259,7 +292,25 @@ impl Assistant {
                 Phase::Speak { .. } => State::Speaking,
             }
         };
-        Status { state, muted: self.muted, mic_open: self.p.audio.is_open(), level: self.level, heard: self.heard.clone(), said: self.said.clone(), note: self.note.clone(), approval: self.approval.clone(), confirm: self.confirm.clone() }
+        Status { state, muted: self.muted, mic_open: self.p.audio.is_open(), level: self.level, heard: self.heard.clone(), said: self.said.clone(), note: self.note.clone(), failed: self.failed, approval: self.approval.clone(), confirm: self.confirm.clone(), session: self.session, idle_left_ms: self.idle_left(), idle_stopped_s: self.idle_stopped_s, listen_left_ms: self.listen_left() }
+    }
+
+    /// Milliseconds left of the yes-or-no window (the page's countdown).
+    fn listen_left(&self) -> Option<u64> {
+        match &self.phase {
+            Phase::Listen { purpose: Purpose::Approval | Purpose::Confirm, deadline: Some(d), .. } if !self.muted => Some(d.saturating_sub(self.now)),
+            _ => None,
+        }
+    }
+
+    /// Milliseconds before the idle stop (None: no session, or it never stops by itself).
+    fn idle_left(&self) -> Option<u64> {
+        (self.session && self.cfg.idle_ms > 0).then(|| self.cfg.idle_ms.saturating_sub(self.now.saturating_sub(self.last_active)))
+    }
+
+    /// The words of an idle time in milliseconds.
+    fn idle_words(&self) -> String {
+        iyakki_shared::voice::idle_words((self.cfg.idle_ms / 1000) as u32)
     }
 
     fn close_audio(&mut self) {
@@ -279,15 +330,21 @@ impl Assistant {
         self.confirm = None;
         self.unclear = 0;
         self.phase = Phase::Idle;
+        self.session = false;
+        self.typed = false;
+        self.mic_turn = false;
+        self.preface = None;
     }
 
     /// Mute: the microphone is closed at once and stays closed (the caller keeps the state across restarts).
     pub fn set_muted(&mut self, muted: bool) {
         if muted {
+            let keep = self.session;
             self.stop();
-            self.note = "Muted: the microphone is off.".into();
+            self.session = keep;
+            self.info("Muted: the microphone is off.");
         } else {
-            self.note = "Unmuted.".into();
+            self.info("Unmuted.");
         }
         self.muted = muted;
     }
@@ -296,12 +353,24 @@ impl Assistant {
         self.muted
     }
 
+    /// A line of information (not a failure).
+    fn info(&mut self, t: &str) {
+        self.note = t.to_string();
+        self.failed = false;
+    }
+
+    /// A step failed (the microphone, the speech engine, the model, the speaker): the reason in words, shown as `Failed: ...`.
+    fn fail(&mut self, why: &str) {
+        self.note = why.to_string();
+        self.failed = true;
+    }
+
     fn start_listen(&mut self, purpose: Purpose, deadline_ms: Option<u64>) {
         if self.muted {
             return;
         }
         if let Err(e) = self.p.audio.open() {
-            self.note = e;
+            self.fail(&e);
             self.phase = Phase::Idle;
             return;
         }
@@ -313,12 +382,16 @@ impl Assistant {
     pub fn tap(&mut self, now: u64) {
         self.now = now;
         if self.muted {
-            self.note = "Muted: unmute first (the microphone is off).".into();
+            self.info("Muted: unmute first (the microphone is off).");
             return;
         }
         match self.phase {
             Phase::Idle => {
+                self.typed = false;
+                self.mic_turn = true;
                 self.note.clear();
+                self.failed = false;
+                self.begin_session();
                 self.start_listen(Purpose::Request, Some(FIRST_WORD_MS));
             }
             Phase::Listen { purpose, .. } => self.finish_listen(purpose),
@@ -326,10 +399,19 @@ impl Assistant {
                 self.p.speaker.stop();
                 self.queue.clear();
                 self.close_audio();
+                self.mic_turn = true;
                 self.start_listen(Purpose::Request, Some(FIRST_WORD_MS));
             }
             Phase::Think { .. } => self.stop(),
-            Phase::AwaitTap => self.note = "Tap Allow or Deny on the card.".into(),
+            Phase::AwaitTap => self.info("Tap Allow or Deny on the card."),
+        }
+    }
+
+    fn begin_session(&mut self) {
+        if self.cfg.continuous {
+            self.session = true;
+            self.last_active = self.now;
+            self.idle_stopped_s = None;
         }
     }
 
@@ -353,13 +435,22 @@ impl Assistant {
             self.send(&text);
         } else {
             self.phase = Phase::Idle;
-            self.note = "Okay, I did not do anything.".into();
+            self.info("Okay, I did not do anything.");
         }
         true
     }
 
     fn decide(&mut self, yes: bool) {
+        self.decide_as(yes, None);
+    }
+
+    /// Decide the card; `voice` is the (heard word, decision) of a spoken answer, written to the audit log.
+    fn decide_as(&mut self, yes: bool, voice: Option<(&str, &str)>) {
         let Some(a) = self.approval.take() else { return };
+        if let Some((heard, decision)) = voice {
+            let asked = if self.asked_line.is_empty() { a.summary.clone() } else { self.asked_line.clone() };
+            self.p.log.audit(&asked, heard, decision);
+        }
         self.p.speaker.stop();
         self.queue.clear();
         self.close_audio();
@@ -376,9 +467,44 @@ impl Assistant {
         if self.muted || !matches!(self.phase, Phase::Idle) || text.trim().is_empty() {
             return false;
         }
-        self.note = "Something you were waiting for has finished.".into();
+        self.mic_turn = false;
+        self.info("Something you were waiting for has finished.");
         self.p.agent.ask(text);
         self.phase = Phase::Think { since: now };
+        true
+    }
+
+    /// A message the person typed (KI-48321): it goes the way a heard request does (the same agent, tools, cards and spoken answer), with no
+    /// microphone and no read-back question (typed words are exact). A word of control ("stop", "mute") is the control. False when it cannot
+    /// start now (it is thinking, speaking or waits for a card, or it is muted): the caller offers it again.
+    pub fn typed_turn(&mut self, now: u64, text: &str) -> bool {
+        self.now = now;
+        let text = text.trim();
+        if self.muted || text.is_empty() {
+            return false;
+        }
+        match self.phase {
+            Phase::Idle => {}
+            // a session that listens between turns: the typed message takes over from the open microphone
+            Phase::Listen { purpose: Purpose::FollowUp | Purpose::Request, .. } if self.session => self.close_audio(),
+            _ => return false,
+        }
+        if self.approval.is_some() || self.confirm.is_some() {
+            return false;
+        }
+        self.typed = !self.session;
+        if !self.session {
+            self.mic_turn = false;
+        }
+        self.note.clear();
+        self.failed = false;
+        self.heard = text.to_string();
+        let norm = normalize(text);
+        if let Some(c) = control(&norm) {
+            self.do_control(c);
+            return true;
+        }
+        self.send(text);
         true
     }
 
@@ -405,7 +531,8 @@ impl Assistant {
     }
 
     fn follow(&self) -> After {
-        if self.cfg.follow_ms > 0 { After::FollowUp } else { After::Idle }
+        // a typed turn never opens the microphone afterwards: only a tap does
+        if self.cfg.follow_ms > 0 && !self.typed { After::FollowUp } else { After::Idle }
     }
 
     fn after(&mut self, then: After) {
@@ -424,7 +551,7 @@ impl Assistant {
         let pcm = match self.p.audio.take() {
             Ok(p) => p,
             Err(e) => {
-                self.note = e;
+                self.fail(&e);
                 self.phase = Phase::Idle;
                 return;
             }
@@ -446,14 +573,19 @@ impl Assistant {
                 // the window closed on silence: no fuss
                 self.phase = Phase::Idle;
             }
-            Purpose::Approval => self.approval_unclear(),
+            Purpose::Approval => self.approval_unclear(""),
             Purpose::Confirm => {
                 self.confirm = None;
                 self.phase = Phase::Idle;
-                self.note = "I did not hear a yes, so I did nothing.".into();
+                self.info("I did not hear a yes, so I did nothing.");
             }
             Purpose::Request => {
-                self.note = if none { "I did not hear anything. Tap and try again.".into() } else { why.to_string() };
+                if none {
+                    self.info("I did not hear anything. Tap and try again.");
+                } else {
+                    // the speech engine's own reason (a provider's status, no model, no network): shown as a failure
+                    self.fail(why);
+                }
                 self.phase = Phase::Idle;
             }
         }
@@ -503,7 +635,7 @@ impl Assistant {
         match c {
             Control::Stop | Control::Cancel => {
                 self.stop();
-                self.note = "Stopped.".into();
+                self.info("Stopped.");
             }
             Control::Louder => {
                 self.p.speaker.louder();
@@ -534,21 +666,26 @@ impl Assistant {
             self.phase = Phase::Idle;
             return;
         };
-        if is_no(norm) || control(norm) == Some(Control::Stop) || control(norm) == Some(Control::Cancel) {
-            return self.decide(false);
-        }
-        if is_yes(norm) {
-            if !a.voice_ok {
-                // the hard rule (and the default for ordinary asks: spoken approvals are off): a voice cannot approve this, so a TV or a passer-by cannot either
-                self.note = SAID_TAP_ONLY.into();
-                return self.say_one(SAID_TAP_ONLY, After::Tap);
+        match confirm_word(norm) {
+            Some(false) => return self.decide_as(false, Some((norm, "denied by voice"))),
+            Some(true) => {
+                if !a.voice_ok {
+                    // the hard rule (and the setting): a voice cannot approve this, so a TV or a passer-by cannot either
+                    self.p.log.audit(&a.summary, norm, "spoken yes refused: needs a tap on the screen");
+                    self.info(SAID_TAP_ONLY);
+                    return self.say_one(SAID_TAP_ONLY, After::Tap);
+                }
+                return self.decide_as(true, Some((norm, "approved by voice")));
             }
-            return self.decide(true);
+            None => {}
         }
-        self.approval_unclear();
+        if is_no(norm) {
+            return self.decide_as(false, Some((norm, "denied by voice")));
+        }
+        self.approval_unclear(norm);
     }
 
-    fn approval_unclear(&mut self) {
+    fn approval_unclear(&mut self, heard: &str) {
         let tap_only = self.approval.as_ref().is_some_and(|a| !a.voice_ok);
         self.unclear += 1;
         if self.unclear < 2 {
@@ -557,8 +694,9 @@ impl Assistant {
         if tap_only {
             self.say_one("Tap Allow or Deny on the card.", After::Tap);
         } else {
-            self.note = "No clear answer, so I did not do it.".into();
-            self.decide(false);
+            self.info("No clear answer, so I did not do it. Cancelled.");
+            self.preface = Some(SAID_CANCELLED.to_string());
+            self.decide_as(false, Some((heard, "cancelled: no clear answer")));
         }
     }
 
@@ -568,10 +706,30 @@ impl Assistant {
     pub fn tick(&mut self, now: u64) {
         let dt = now.saturating_sub(self.now).min(1000);
         self.now = now;
+        if self.session {
+            // something is going on while it thinks, speaks, waits for a card or hears speech (heard in `tick_listen`)
+            if !matches!(self.phase, Phase::Idle | Phase::Listen { .. }) || self.approval.is_some() || self.confirm.is_some() {
+                self.last_active = now;
+            }
+            if self.cfg.idle_ms > 0 && now.saturating_sub(self.last_active) >= self.cfg.idle_ms {
+                // muted time counts as idle: a muted session still ends at the limit
+                let words = self.idle_words();
+                let secs = self.cfg.idle_ms / 1000;
+                self.stop();
+                self.idle_stopped_s = Some(secs);
+                self.info(&format!("Stopped listening after {words} idle."));
+                return;
+            }
+        }
         if self.muted {
             return;
         }
         match self.phase {
+            Phase::Idle if self.session && self.failed => self.session = false,
+            Phase::Idle if self.session && !self.failed && self.approval.is_none() && self.confirm.is_none() => {
+                // a continuous session listens again without a tap
+                self.start_listen(Purpose::FollowUp, None);
+            }
             Phase::Idle | Phase::AwaitTap => {}
             Phase::Listen { .. } => self.tick_listen(),
             Phase::Think { since } => self.tick_think(since),
@@ -588,12 +746,15 @@ impl Assistant {
         let (purpose, started, deadline) = (*purpose, *started, *deadline);
         let pause = det.tick(level, now);
         let heard = det.has_heard();
+        if heard {
+            self.last_active = now;
+        }
         if pause || (heard && !alive) || now.saturating_sub(started) >= MAX_LISTEN_MS && heard {
             return self.finish_listen(purpose);
         }
         if !alive {
             self.close_audio();
-            self.note = "The microphone stopped. Is it plugged in and not in use by another program?".into();
+            self.fail("The microphone stopped. Is it plugged in and not in use by another program?");
             self.phase = Phase::Idle;
             return;
         }
@@ -601,16 +762,17 @@ impl Assistant {
             self.close_audio();
             match purpose {
                 Purpose::FollowUp => self.phase = Phase::Idle,
+                Purpose::Request if self.session => self.phase = Phase::Idle,
                 Purpose::Request => {
-                    self.note = "I did not hear anything. Tap and try again.".into();
+                    self.info("I did not hear anything. Tap and try again.");
                     self.phase = Phase::Idle;
                 }
                 Purpose::Confirm => {
                     self.confirm = None;
-                    self.note = "I did not hear a yes, so I did nothing.".into();
+                    self.info("I did not hear a yes, so I did nothing.");
                     self.phase = Phase::Idle;
                 }
-                Purpose::Approval => self.approval_unclear(),
+                Purpose::Approval => self.approval_unclear(""),
             }
         }
     }
@@ -620,30 +782,38 @@ impl Assistant {
             match ev {
                 AgentEvent::Approval { id, name, summary } => {
                     let hard = is_hard(&name);
-                    let voice_ok = !hard && self.cfg.spoken_approvals;
+                    let mode = if self.cfg.spoken_approvals { ConfirmVoice::All } else { self.cfg.confirm_voice };
+                    // only a microphone the person opened with Talk in this turn can answer by voice
+                    let voice_ok = self.mic_turn && !self.typed && mode.permits(is_low_risk(&name), hard);
                     self.approval = Some(PendingApproval { id, name, summary: summary.clone(), hard, voice_ok });
                     self.unclear = 0;
                     let ask = if hard {
-                        format!("I would like to {}. This one needs a tap or a key on the screen; a spoken yes is not enough.", lower_first(&summary))
+                        format!("I would like to {}. This one needs a tap on the screen; a spoken yes is not enough.", lower_first(&summary))
                     } else if !voice_ok {
                         format!("I would like to {}. Tap Allow or press Y on the screen; saying no also works.", lower_first(&summary))
                     } else {
                         format!("I would like to {}. Say yes, do it, or no.", lower_first(&summary))
                     };
                     self.said = ask.clone();
+                    self.asked_line = summary.clone();
                     // a hard ask listens too: a spoken no denies it, a spoken yes is refused and points to the tap
-                    return self.say_one(&ask, After::Approval);
+                    return self.say_one(&ask, if self.typed { After::Tap } else { After::Approval });
                 }
                 AgentEvent::Final(text) => {
+                    // an empty answer (a small model that wrote nothing) is said in words, never in silence
+                    let text = if text.trim().is_empty() { "The model did not answer. Please say it again, or type it.".to_string() } else { text };
                     self.p.log.record(Who::Assistant, &text);
                     self.last_answer = text.clone();
-                    let lines = spoken_form(&text);
+                    let mut lines = spoken_form(&text);
+                    if let Some(p) = self.preface.take() {
+                        lines.insert(0, p);
+                    }
                     self.said = lines.join(" ");
                     let f = self.follow();
                     return self.speak(lines, f);
                 }
                 AgentEvent::Failed(e) => {
-                    self.note = e.clone();
+                    self.fail(&e);
                     return self.say_one("Sorry, that did not work. The reason is on the screen.", After::Idle);
                 }
                 AgentEvent::Stopped => {
@@ -654,7 +824,7 @@ impl Assistant {
         }
         if self.now.saturating_sub(since) >= THINK_MAX_MS {
             self.p.agent.cancel();
-            self.note = "That took too long, so I stopped it.".into();
+            self.fail("That took too long, so I stopped it. The model did not answer in time.");
             self.say_one("That is taking too long, so I stopped.", After::Idle);
         }
     }
@@ -663,14 +833,15 @@ impl Assistant {
         let Phase::Speak { then, loud_ms, .. } = self.phase else { return };
         // barge-in: the microphone is gated by what the assistant itself is playing, so its own echo does not count
         let mut loud = loud_ms;
-        if self.cfg.barge_in && self.p.audio.is_open() {
+        // while the question of a card is spoken nothing the microphone hears counts: the window opens only after it ends
+        if self.cfg.barge_in && self.p.audio.is_open() && !matches!(then, After::Approval | After::Confirm) {
             let mic = self.p.audio.level();
             let gate = 0.20 + 1.5 * self.p.speaker.level();
             loud = if mic > gate { loud + dt } else { 0 };
             if loud >= BARGE_MS {
                 self.p.speaker.stop();
                 self.queue.clear();
-                self.note = "Interrupted.".into();
+                self.info("Interrupted.");
                 let purpose = match then {
                     After::Approval => Purpose::Approval,
                     After::Confirm => Purpose::Confirm,
@@ -693,7 +864,7 @@ impl Assistant {
             Some(line) => {
                 if let Err(e) = self.p.speaker.say(&line) {
                     // no voice: the words are on the screen; carry on
-                    self.note = e;
+                    self.fail(&e);
                     self.queue.clear();
                 }
             }

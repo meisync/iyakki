@@ -21,6 +21,9 @@ pub fn list_lines(home: &Home, now: i64) -> Vec<String> {
         if let Some((_, keep)) = dups.iter().find(|(drop, _)| drop.name == d.name) {
             marks.push(format!("DUPLICATE of {} (same device and account; `--prune` merges them)", keep.name));
         }
+        if let Some(m) = super::findbykey::mark(home, d, now) {
+            marks.push(m);
+        }
         let age = now - d.last_used();
         if d.last_used() > 0 && age > GRACE_SECS {
             marks.push(format!("STALE? not used for {} days (`--prune` checks whether it answers)", age / 86400));

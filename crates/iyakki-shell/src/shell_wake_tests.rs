@@ -204,3 +204,96 @@ fn a_detection_opens_the_voice_tile_and_asks_for_the_session_once() {
     }
     assert!(!wl::take_session_request(), "one detection, one request, taken once");
 }
+
+// ---- the top-bar microphone button and its listening mode (F-VOICE-60) ----
+
+fn mic_hit(sh: &mut Shell, g: &mut Gfx) -> Option<iyakki_uikit::ui::Hit> {
+    *g = Gfx::new(1280, 720);
+    sh.render(g);
+    sh.hits().iter().find(|h| h.ev == Event::Tab(gv_impl::MIC)).cloned()
+}
+
+fn mode_hit(sh: &mut Shell, g: &mut Gfx) -> Option<iyakki_uikit::ui::Hit> {
+    *g = Gfx::new(1280, 720);
+    sh.render(g);
+    sh.hits().iter().find(|h| h.ev == Event::Tab(gv_impl::MODE)).cloned()
+}
+
+fn my_iyakki_on(sh: &mut Shell) {
+    sh.env.settings().lock().unwrap().update(|s| s.voice.my_on = true).unwrap();
+    for _ in 0..70 {
+        sh.handle(&Event::Tick);
+    }
+}
+
+#[test]
+fn the_labels_say_the_state_and_the_mode_and_name_the_wake_phrase_experimental() {
+    use gv_impl::{listen_label, mode_label, ListenState::*};
+    assert!(listen_label(Idle, false).contains("idle") && listen_label(Idle, false).contains("by tap"));
+    assert!(listen_label(Listening, false).contains("listening") && listen_label(Listening, false).contains("Tap to stop"));
+    let armed = listen_label(WakeArmed, true);
+    assert!(armed.contains("wake phrase") && armed.contains("experimental") && armed.contains("Tap to listen now"), "{armed}");
+    assert!(mode_label(false).contains("by tap") && mode_label(false).contains("experimental"), "{}", mode_label(false));
+    assert!(mode_label(true).contains("wake phrase (experimental)") && mode_label(true).contains("Switch to tap"), "{}", mode_label(true));
+}
+
+#[test]
+fn the_button_shows_only_while_a_voice_assistant_is_on_and_my_iyakki_alone_is_enough() {
+    let (mut sh, mut g, _mic, _t) = setup("vb-show");
+    for _ in 0..70 {
+        sh.handle(&Event::Tick);
+    }
+    assert!(sh.bar_order().contains(&BarButton::GemVoice), "off by default: the button is there for the default agent (consent first)");
+    my_iyakki_on(&mut sh);
+    assert!(sh.bar_order().contains(&BarButton::GemVoice), "My IYAKKI on: the button is in the top bar");
+    let h = mic_hit(&mut sh, &mut g).expect("the microphone button");
+    assert!(h.rect.y < 100.0, "in the top bar");
+    assert!(h.label.contains("idle") && h.label.contains("by tap"), "{}", h.label);
+    sh.env.settings().lock().unwrap().update(|s| s.voice.my_on = false).unwrap();
+    for _ in 0..70 {
+        sh.handle(&Event::Tick);
+    }
+    assert!(sh.bar_order().contains(&BarButton::GemVoice), "off again: the button stays (My IYAKKI is the default agent, opt-in)");
+}
+
+#[test]
+fn a_tap_with_only_my_iyakki_on_starts_listening_now_by_opening_the_voice_tile() {
+    let (mut sh, _g, _mic, _t) = setup("vb-tap");
+    sh.env.settings().lock().unwrap().update(|s| s.voice.record_cmd = "cat /dev/zero".into()).unwrap();
+    my_iyakki_on(&mut sh);
+    sh.handle(&Event::Tab(gv_impl::MIC));
+    assert_eq!(sh.screen_name(), "app:voice", "the tap opens the Voice tile");
+    for _ in 0..10 {
+        sh.handle(&Event::Tick);
+    }
+}
+
+#[test]
+fn the_mode_badge_says_it_is_experimental_and_switches_to_the_wake_phrase_through_the_settings() {
+    let (mut sh, mut g, _mic, _t) = setup("vb-mode");
+    put_model(&sh);
+    my_iyakki_on(&mut sh);
+    let b = mode_hit(&mut sh, &mut g).expect("the mode badge");
+    assert!(b.label.contains("by tap") && b.label.contains("experimental"), "{}", b.label);
+    sh.handle(&Event::Tab(gv_impl::MODE));
+    assert!(sh.env.voice_settings().my_wake, "stored in the voice settings");
+    assert!(audit_text(&sh).contains("wake-on"), "audited");
+    assert!(sh.toast.as_ref().is_some_and(|t| t.0.contains("EXPERIMENTAL")), "{:?}", sh.toast);
+    assert!(until(&mut sh, |s| s.wake.sign), "the wake listener armed");
+    let h = mic_hit(&mut sh, &mut g).expect("button");
+    assert!(h.label.contains("waiting for the wake phrase (experimental)"), "{}", h.label);
+    sh.handle(&Event::Tab(gv_impl::MODE));
+    assert!(!sh.env.voice_settings().my_wake, "back to tap");
+    assert!(audit_text(&sh).contains("wake-off"));
+}
+
+#[test]
+fn without_a_wake_model_the_mode_stays_on_tap_and_says_why_in_words() {
+    let (mut sh, _g, mic, _t) = setup("vb-nomodel");
+    my_iyakki_on(&mut sh);
+    sh.handle(&Event::Tab(gv_impl::MODE));
+    assert!(!sh.env.voice_settings().my_wake, "stays on tap");
+    let t = sh.toast.as_ref().map(|t| t.0.clone()).unwrap_or_default();
+    assert!(t.contains("no wake phrase model yet") && t.contains("tap"), "{t}");
+    assert_eq!(mic.0.lock().unwrap().opens, 0, "nothing listened");
+}

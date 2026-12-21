@@ -225,6 +225,47 @@ impl WebClient {
         Err(format!("too many redirects (more than {MAX_REDIRECTS})"))
     }
 
+    /// F-CHAT-102: the bytes at an https address for `show_image`, at most `max` of them. The same checks as [`WebClient::get`] (the
+    /// account's host policy, no local, private, loopback or link-local address, also behind a name, the rate limit, at most
+    /// [`MAX_REDIRECTS`] redirects followed by hand and each hop checked again), plus: every hop must be https (plain http is
+    /// refused, also as a redirect target), no cookies are kept, the answer must be a 2xx, and a body (or an announced size) over
+    /// `max` is refused. What the bytes are is for the caller to judge ([`iyakki_web::image::sniff`]).
+    pub fn get_picture(&self, p: &Policy, url: &str, max: usize) -> Result<Vec<u8>, String> {
+        const HTTPS_ONLY: &str = "show_image opens https links only; plain http is refused";
+        // KI-48208: Url::parse cannot read an IPv6 literal (`[::1]` answers "the port ... is not a number"); say what it is instead
+        const IPV6: &str = "show_image does not open IPv6 address literals such as [::1] (local and private addresses are never opened); give the picture's host name";
+        if ipv6_literal(url) {
+            return Err(IPV6.into());
+        }
+        let mut url = Url::parse(url)?.without_fragment();
+        let fetch = self.fetch.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let mb = max.div_ceil(1 << 20);
+        for _ in 0..=MAX_REDIRECTS {
+            if !url.https {
+                return Err(HTTPS_ONLY.into());
+            }
+            self.check(&url, p)?;
+            self.rate()?;
+            let r = fetch.send(&iyakki_web::Request::get(&url)).map_err(|e| format!("{} could not be reached: {e}", url.host))?;
+            if (300..400).contains(&r.status) {
+                let loc = r.location.as_deref().map(str::trim).filter(|l| !l.is_empty()).ok_or_else(|| format!("{} sent a redirect with nowhere to go", url.host))?;
+                if ipv6_literal(loc) {
+                    return Err(IPV6.into());
+                }
+                url = url.join(loc).map_err(|e| format!("the redirect from {} is not usable: {e}", url.host))?.without_fragment();
+                continue;
+            }
+            if !(200..300).contains(&r.status) {
+                return Err(format!("{} answered HTTP {} for the picture", url.host, r.status));
+            }
+            if r.body.len() > max || r.content_length.is_some_and(|n| n > max as u64) {
+                return Err(format!("the picture at {} is over {mb} MB", url.host));
+            }
+            return Ok(r.body);
+        }
+        Err(format!("too many redirects (more than {MAX_REDIRECTS})"))
+    }
+
     /// One GET with one extra request header (the stock bar's key goes in `X-Finnhub-Token`, never in the address, so no log of an
     /// address holds it). Same host policy, local-address and rate checks as [`WebClient::get`]; a redirect is NOT followed (the key must not
     /// travel to another host), it is answered as its status. Returns the status and the body.
@@ -313,6 +354,11 @@ impl WebClient {
         }
         c.insert(key, (Instant::now(), value));
     }
+}
+
+/// Whether an address (absolute, or `//host/...`) names its host as a bracketed IPv6 literal, such as `https://[::1]/x`.
+fn ipv6_literal(s: &str) -> bool {
+    s.trim().split_once("//").is_some_and(|(pre, rest)| (pre.is_empty() || (pre.ends_with(':') && !pre.contains('/'))) && rest.starts_with('['))
 }
 
 pub(crate) fn host_of(url: &str) -> String {
@@ -1239,6 +1285,8 @@ pub fn log_what(svc: &Services, user: &str, name: &str, args: &Value) -> Option<
         "web_research" => Some(("web research (topic not kept)".into(), false)),
         "weather" => Some(("api.open-meteo.com".into(), true)),
         "stock_quote" => Some(("query1.finance.yahoo.com".into(), true)),
+        // F-CHAT-102: a picture link is a web call too; base64 and data addresses are not
+        "show_image" => args.get("data").and_then(Value::as_str).map(str::trim).filter(|d| d.starts_with("https://") || d.starts_with("http://")).map(|d| (iyakki_sec::url_host(d).unwrap_or_else(|| "?".into()), true)),
         "browser_page" => Some((svc.page_snapshot_of(user).and_then(|p| iyakki_sec::url_host(&p.url)).unwrap_or_else(|| "no page".into()), false)),
         _ => None,
     }
@@ -1257,7 +1305,10 @@ pub fn call(name: &str, args: &Value, svc: &Services, p: &Policy, user: &str) ->
     match name {
         "web_search" => {
             let q = s("query").ok_or("missing `query`")?;
-            svc.web.search(p, &Engine::order(preferred_engine(svc, user).as_deref()), q, n("limit").unwrap_or(5) as usize)
+            svc.web.search(p, &Engine::order(preferred_engine(svc, user).as_deref()), q, n("limit").unwrap_or(5) as usize).map_err(|e| match iyakki_shared::webblocked::classify_search_error(&e) {
+                Some(b) => iyakki_shared::webblocked::with_hint(&e, &b),
+                None => e,
+            })
         }
         "web_fetch" => {
             let nav = crate::webresearch::Nav { next: args.get("next").and_then(Value::as_bool).unwrap_or(false), page: n("page") };

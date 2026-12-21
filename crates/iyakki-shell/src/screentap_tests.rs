@@ -15,7 +15,7 @@ const ID: &str = "00112233445566778899aabbccddeeff";
 struct Dir(std::path::PathBuf);
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let d = std::path::PathBuf::from("/tmp").join(format!("iyk-tap-{tag}-{}", std::process::id()));
+        let d = std::path::PathBuf::from("/tmp").join(format!("iyk-screentap-file-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         Dir(d)

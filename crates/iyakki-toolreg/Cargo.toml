@@ -1,0 +1,9 @@
+[package]
+name = "iyakki-toolreg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What an app says about the tools and skills it exposes to the assistant, declared once (app.json section or the app's own code): the types, the checks and the one registry every consumer reads (the MCP bridge, the built-in tool loop, tool search, the Settings tools page, skill selection, the reachability gate). Plain data, no I/O (F-ASSIST-20)."
+
+[dependencies]
+serde_json = "1"

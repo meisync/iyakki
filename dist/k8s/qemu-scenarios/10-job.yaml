@@ -1,0 +1,63 @@
+# A QEMU guest in a k3s pod, to run one set of IYAKKI scenarios against a test image (F-BOOT-66). TEMPLATE: not applied by anything in the repository.
+#
+# Rules that apply when a person or the dev client uses it (docs/development/KVM-IN-PODS.md):
+#   * only in the developer namespace dev-<computer> (kube:write scope; `iyakki dev kube apply -f ...`), never in kube-system or another person's namespace;
+#   * the image is NOT shipped. QEMU is GPL-2.0, so it stays a person-click build or download (the AV add-on pattern: built on the device from pinned
+#     sources in an isolated pod, imported into containerd, no registry). `iyakki-qemu` below is that image: qemu-system-x86_64 + python3 + the scenario
+#     runner (dist/qemu/*.py) and nothing else;
+#   * /dev/kvm comes from the node (the kernel has KVM built in since F-BOOT-66). The pod needs it, so it runs privileged for now (a device plugin
+#     such as the generic-device-plugin would let it ask for `devices.kubevirt.io/kvm: 1` instead and drop `privileged`; that is the planned way);
+#   * one guest at a time: 4 GiB for the guest + a limit of 5 GiB for the pod (QEMU's own memory), 2 CPUs. The host keeps its own 31 GB for the shell and models.
+# Fill in the two {{...}} words (namespace, scenario set) with sed or the dev client before applying.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: qemu-scenarios
+  namespace: "{{NAMESPACE}}"          # dev-<computer>
+  labels:
+    app.kubernetes.io/name: qemu-scenarios
+    app.kubernetes.io/part-of: iyakki-tests
+spec:
+  backoffLimit: 0                     # a failed scenario is a result, not something to retry blindly
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: qemu-scenarios
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      initContainers:
+        # copies the test image (bzImage + rootfs.cpio.zst of a build) from the person's volume into the pod's scratch space, so the original is never written
+        - name: stage-image
+          image: localhost:5000/iyakki-qemu:dev
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "mkdir -p /work/images && cp /images/bzImage /images/rootfs.cpio.zst /work/images/"]
+          volumeMounts:
+            - { name: image-source, mountPath: /images, readOnly: true }
+            - { name: scratch, mountPath: /work }
+      containers:
+        - name: qemu
+          image: localhost:5000/iyakki-qemu:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/iyakki-qemu/run-scenarios.sh"]
+          # the scenario set is a name of dist/qemu/session-checks.list (or `all`); the evidence goes to /work/out and is read with `kubectl logs` and `kubectl cp`
+          args: ["--build", "/work", "--set", "{{SCENARIO_SET}}", "--out", "/work/out", "--ram", "4096", "--smp", "2", "--cpu", "host"]
+          env:
+            - { name: QEMU_ACCEL, value: "kvm" }
+          securityContext:
+            privileged: true          # reaches /dev/kvm and /dev/net/tun; replaced by a device plugin later
+          resources:
+            requests: { cpu: "2", memory: "5Gi" }
+            limits: { cpu: "3", memory: "5Gi" }
+          volumeMounts:
+            - { name: dev-kvm, mountPath: /dev/kvm }
+            - { name: scratch, mountPath: /work }
+      volumes:
+        - name: dev-kvm
+          hostPath: { path: /dev/kvm, type: CharDevice }
+        - name: scratch
+          emptyDir: { sizeLimit: 8Gi }     # the guest's disk image and evidence; use a PVC instead to keep them
+        - name: image-source
+          persistentVolumeClaim: { claimName: test-images }   # created by the person: a folder with bzImage and rootfs.cpio.zst

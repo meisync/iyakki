@@ -55,6 +55,7 @@ pub struct TabStrip
 
 Methods:
 
+- `pub fn with_icons(mut self, icons: &[&str]) -> TabStrip`: Icons for the tabs in order ("" for a tab without one). A tab too narrow for the picture and the words shows the picture alone and keeps its name for the screen reader and for `input click`.
 - `pub fn tabs(action_base: u32, labels: &[&str]) -> TabStrip`: A strip of tabs (the first one chosen).
 - `pub fn segmented(action_base: u32, labels: &[&str]) -> TabStrip`: A segmented control (the first one chosen).
 - `pub fn owns(&self, a: u32) -> bool`

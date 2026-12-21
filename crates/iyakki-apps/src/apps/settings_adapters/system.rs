@@ -563,7 +563,7 @@ impl RealCrash {
         let (dir, log) = (self.dir(), self.env.sys.crashlog());
         match which {
             0 => log.read_unclean(&dir).map(|u| u.file).filter(|f| !f.is_empty() && log.has_file(&dir, f)).or_else(|| log.latest_crash(&dir)),
-            1 => Some("kmsg-previous-1.log".to_string()).filter(|f| log.has_file(&dir, f)),
+            1 => log.previous_file(&dir).or_else(|| Some("kmsg-previous-1.log".to_string()).filter(|f| log.has_file(&dir, f))),
             _ => log.current_file(&dir),
         }
     }

@@ -219,8 +219,10 @@ fn dragging_a_box_moves_it_and_save_writes_the_place_and_undo_puts_it_back() {
     key(&mut h, 's');
     assert_eq!(mem.saved_draft("f1").unwrap().steps[2].y, 220.0);
     assert!(h.app.wants_touch(), "the graph takes the finger's drags");
+    assert!(h.app.wants_mouse_drag(), "KI-41400: and the mouse's drags, as the same gestures");
     key(&mut h, 'l');
     assert!(!h.app.wants_touch());
+    assert!(!h.app.wants_mouse_drag(), "the text view is no graph: a mouse drag there selects text");
 }
 
 #[test]
@@ -729,6 +731,23 @@ fn deleting_a_flow_names_what_goes_asks_first_and_a_flow_with_a_run_going_on_is_
     assert_eq!(calls_of(&mem, "delete_flow"), vec!["f1".to_string(), "f2".to_string()]);
     assert!(!h.app.flows().iter().any(|f| f.id == "f2") && h.app.notice().contains("Deleted f2"));
     assert_eq!(h.app.error(), "");
+}
+
+#[test]
+fn the_refusal_to_delete_a_flow_stays_drawn_over_the_heartbeat_and_replaces_the_old_notice() {
+    // KI-41401: the sentence was set, then the next read of the list (every two seconds) cleared it, so the person saw the old notice and nothing else.
+    let mem = MemFlows::demo();
+    let mut h = host(&mem, 1280, 720);
+    tap(&mut h, "Delete flow");
+    tap_last(&mut h, "Delete the flow");
+    let said = "That flow has a run that goes on. Stop it first.";
+    assert_eq!(h.app.error(), said);
+    assert_eq!(h.app.notice(), "", "the old notice does not stay beside a refusal");
+    for t in [3000, 5000, 9000, 30_000] {
+        h.tick(t);
+        assert_eq!(h.app.error(), said, "still said after the beat at {t} ms");
+        assert!(has_text(&h.record(), said), "and drawn at {t} ms: {:?}", h.record().texts());
+    }
 }
 
 #[test]

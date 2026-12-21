@@ -268,3 +268,34 @@ fn a_kept_chat_is_one_private_file_per_person_read_back_by_a_new_host_through_bo
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+
+const PICFWD_SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"30\"><rect width=\"40\" height=\"30\" fill=\"#c33\"/></svg>";
+
+// Lane picfwd: the whole ask at the level of the Chat tile: `assistant.picture` over the real socket with the window host yields a Ready picture and the audit lines
+// `local asked`, `local drawing.svg WxH`.
+#[test]
+fn a_local_picture_asked_over_the_socket_with_the_window_host_is_ready_and_logged() {
+    use iyakki_core_api::assistant::AnswerPicture as A;
+    let m = machine_with("pfsock", true);
+    let folder = m.data.join("assistant-work").join("x").join("chat");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("drawing.svg");
+    std::fs::write(&file, PICFWD_SVG).unwrap();
+    let (_server, remote) = serve(&m, &["assistant:use"], "pf.sock");
+    let a = remote.assistant();
+    let info = a.open("x", "chat", &spec("chat-1")).expect("a session");
+    let size = std::sync::Mutex::new((0u32, 0u32));
+    match a.picture("x", &info.id, file.to_str().unwrap()) {
+        A::Ready { width, height, rgba } => {
+            // the drawing is rasterised by the core (here 4 times its 40x30): a real picture of the same shape, one RGBA pixel each
+            assert!(width >= 40 && height >= 30 && width * 30 == height * 40, "{width}x{height}");
+            assert_eq!(rgba.len(), (width * height * 4) as usize);
+            *size.lock().unwrap() = (width, height);
+        }
+        other => panic!("not a ready picture: {other:?}"),
+    }
+    let lines = m.audit.0.lock().unwrap().clone();
+    assert!(lines.iter().any(|l| l.contains("assistant.picture") && l.contains("local asked drawing.svg")), "{lines:?}");
+    let (w, h) = *size.lock().unwrap();
+    assert!(lines.iter().any(|l| l.contains(&format!("local drawing.svg {w}x{h}"))), "{lines:?}");
+}

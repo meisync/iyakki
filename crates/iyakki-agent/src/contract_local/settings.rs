@@ -44,6 +44,12 @@ fn keys() -> Vec<Key> {
             get: |s| SettingValue::Int(s.tool_log_days as i64),
             set: |s, v| s.tool_log_days = int(v) as u32,
         },
+        // how many days of the persistent system log are kept (F-SYS-04); the log writer reads settings.json at its start and when the day changes
+        Key {
+            spec: spec("log_keep_days", SettingKind::Int { min: 1, max: iyakki_core_local::keptlog::MAX_KEEP_DAYS as i64 }, SettingValue::Int(iyakki_core_local::keptlog::DEFAULT_KEEP_DAYS as i64), Risk::Change),
+            get: |s| SettingValue::Int(iyakki_core_local::keptlog::clamp_keep_days(s.log_keep_days) as i64),
+            set: |s, v| s.log_keep_days = int(v) as u32,
+        },
         Key {
             spec: spec("media_download_max_mb", SettingKind::Int { min: 0, max: 1_048_576 }, SettingValue::Int(0), Risk::Change),
             get: |s| SettingValue::Int(s.media_download_max_mb as i64),

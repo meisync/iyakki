@@ -653,6 +653,8 @@ pub struct BrowserApp {
     snap: Option<iyakki_shared::webtools::PageSnapshot>,
     /// The assistant's own tab is showing (see `web_agent`).
     agent_view: bool,
+    /// The tab of a waiting sign-in was brought to the front once (Esc may leave it again).
+    handoff_fronted: bool,
     /// Shown inside another app (the AI IDE's Browser tab, see `ide_browser`): this app is then only the built-in reader and
     /// never starts a web engine of its own; a page that needs one is handed to the host in `want_full`, which shows it in the
     /// host's shared engine (the assistant's tab), so there is one helper program per window.
@@ -809,6 +811,7 @@ impl BrowserApp {
             snap_sel: String::new(),
             snap: None,
             agent_view: false,
+            handoff_fronted: false,
             embedded: false,
             want_full: None,
         };
@@ -5676,6 +5679,12 @@ impl App for BrowserApp {
     fn handle(&mut self, ev: &Event, cx: &AppCx) -> Flow {
         if matches!(ev, Event::Tick) {
             super::web_agent::tick(&*cx.browser(), &*cx.browser_jobs(), cx.data_dir(), &cx.audit, &cx.session);
+            // the assistant waits for the person to sign in: its tab comes to the front, with the banner and Done
+            let waiting = super::web_agent::handoff_waiting(&*cx.browser(), &cx.session.user);
+            if waiting && !self.handoff_fronted {
+                self.agent_view = true;
+            }
+            self.handoff_fronted = waiting;
             self.data_check += 1;
             if self.data_check >= 60 {
                 self.data_check = 0;

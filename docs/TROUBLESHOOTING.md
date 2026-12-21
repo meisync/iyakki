@@ -400,17 +400,28 @@ changed and no key or version was written.
 
 **Symptom.** The screen went blank or stopped moving, or the computer restarted by itself or had to be powered off with the button, and you want to know why.
 
-**Where the log is.** From the moment the data volume is mounted, IYAKKI copies the kernel's log to the stick, in both the normal and the lean boot:
-`/var/lib/iyakki/log/kmsg-<boot id>.log` (this boot), `kmsg-previous-1.log` to `-3.log` (the last three boots), and `kmsg-crash-<boot id>.log` (a boot that ended
-unexpectedly, or whose log shows a panic or oops: kept until you delete it). Each line has the date and time when the clock was right, then the kernel's own time in seconds, the level (`<3>` is an error) and the message.
-It is written at most 2 seconds late, and at once for errors and words such as BUG, Oops, panic, Call Trace, hung task, soft lockup and out of memory, so the file ends within about 2 seconds
-of where the computer stopped. The whole folder stays under 64 MB (8 MB per boot); the oldest ordinary files go first, crash files last.
+**Where the log is.** From the moment the data volume is mounted, IYAKKI keeps a persistent system log on it, in both the normal and the lean boot, **one file per local day**:
+`/var/lib/iyakki/log/system-YYYY-MM-DD.log` (for example `system-2026-12-16.log`). The boots of one day share its file: every boot starts with a separator line
+(`=== boot <id> started 2026-12-16 06:20:00 (+05:30) ===`), and a boot that is still running when the day changes goes on in the next day's file after a `continues` line.
+Each kernel line has the date and time of your zone when the clock was right, then the kernel's own time in seconds, the level (`<3>` is an error) and the message.
+Once a minute a **vitals line** is added: `... <6> vitals: load 0.52 0.40 0.31 memavail 5120 MB psi10 cpu 0.00 mem 0.50 io 12.34 up 3600 s` (the load average, the memory still available, the 10-second
+pressure of the processor, memory and disk, and how long the computer has been up). After a freeze the lines before the silence show whether the computer was already struggling and since when.
+Kernel lines are written at most 2 seconds late, and at once for errors and words such as BUG, Oops, panic, Call Trace, hung task, soft lockup and out of memory.
+The last **7 days** are kept (Settings key `log_keep_days`, 1 to 90, changed only through the core's settings, by an administrator); older days are removed when the computer starts and when the day changes.
+The folder stays under 64 MB and a day's file under 8 MB (a file that fills up drops its oldest lines of that day, never the newest; the oldest days go first when the folder is too big, today never). The day that holds the end of a session that
+ended unexpectedly is kept even past the window until you have clicked **I have seen it** (at most 90 days). Files named `kmsg-...` are from earlier versions and are removed once they are older than the window.
 
 **How to read it.**
-* On the computer: Settings -> Overview shows "The last session ended unexpectedly (date)" after such a crash; **Fix it** opens Settings -> Last session log (the last 200 lines; Up/Down, PageUp/PageDown, Home/End scroll;
-  `p` switches between the crashed session, the boot before and this boot; **I have seen it** clears the note, the file stays).
-* In a terminal: `iyakki log kernel --crash` (the newest crash file), `iyakki log kernel --previous`, `iyakki log kernel` (this boot), `iyakki log sessions` (every boot with clean or unclean).
-* On another computer: plug the stick in and open the `IYAKKI-DATA` volume, folder `log`. The audit log has the line `system.unclean-shutdown` with the last kernel line and how long the session had been up.
+* On the computer: Settings -> Overview shows "The last session ended unexpectedly (date)" after such a crash, and under it which day file holds the end; **Fix it** opens Settings -> Last session log (the last 200 lines; Up/Down, PageUp/PageDown, Home/End scroll;
+  `p` switches between the crashed session's day, the day before and today; **I have seen it** clears the note, the file stays).
+* In a terminal: `iyakki log kernel --crash` (the day file of the unexpected end), `iyakki log kernel --previous` (the day before), `iyakki log kernel --day 2026-12-15`, `iyakki log kernel` (today), `iyakki log sessions` (every boot with clean or unclean).
+* **From a paired developer computer** (developer mode, scope `debug`, administrators): `iyakki dev logs --kernel` gives today and the day of the last unclean ending, `iyakki dev logs --kernel --day 2026-12-15 --tail 200` one day and its last 200 lines.
+  The core reads the folder for you (the shell and root accounts of `dev shell` cannot open `/var/lib/iyakki`, and `iyakki dev dmesg` shows only the running boot); the answer is size bounded, credentials are hidden, and the read is in the activity log. The assistant has the same read as the chat tool `system_log_read` (administrators, no card).
+* On another computer: plug the stick in and open the `IYAKKI-DATA` volume, folder `log`. The audit log has the line `system.unclean-shutdown` with the last kernel line, how long the session had been up and the day file.
+
+**What it cannot tell you.** A kernel that dies cannot write its own last words: if the computer froze without printing anything (a hard hang), the log simply stops; the last vitals line and the last kernel lines are the best clue. If the stick the system runs from stops answering after sleep,
+the log stops there too, because it lives on the stick or the data volume beside it. A session also counts as
+"unexpected" when the power was cut by hand, because the computer cannot tell the two apart. Nothing is written while the stick is lost or in error (docs/STORAGE-LOSS.md): those lines are dropped, and a note says how many.
 
 **What it cannot tell you.** A kernel that dies cannot write its own last words: if the computer froze without printing anything (a hard hang), the log simply stops, and the last lines are the best clue. A session also counts as
 "unexpected" when the power was cut by hand, because the computer cannot tell the two apart. Nothing is written while the stick is lost or in error (docs/STORAGE-LOSS.md): those lines are dropped, and a note says how many.

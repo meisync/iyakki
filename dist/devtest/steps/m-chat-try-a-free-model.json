@@ -1,0 +1,65 @@
+{
+ "name": "m: CHAT with no chat started shows the Try a free model button; a tap opens the model chooser with its groups and Cancel closes it; nothing is sent, chosen or stored",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "expect-control": "Try a free model"
+  },
+  {
+   "tap": "Try a free model"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Model chooser"
+  },
+  {
+   "expect-control": "Claude"
+  },
+  {
+   "expect-control": "Local"
+  },
+  {
+   "expect-control": "Manage models"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Try a free model"
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -92,6 +92,28 @@ pub fn installed() -> bool {
     crate::player::find_program(HELPER).is_some_and(|p| crate::player::runs(&p)) || crate::player::available()
 }
 
+/// How long [`installed_cached`] keeps its answer.
+pub const INSTALLED_KEEP: Duration = Duration::from_secs(10);
+
+/// [`installed`], asked of the disk at most once per [`INSTALLED_KEEP`]: what a screen reads at every heartbeat (the walk of the program folders
+/// is about thirty `stat` calls). An install is seen within that time; the installer's own check uses [`installed`].
+pub fn installed_cached() -> bool {
+    static KEPT: std::sync::Mutex<Option<(std::time::Instant, bool)>> = std::sync::Mutex::new(None);
+    installed_kept(&KEPT, std::time::Instant::now(), &installed)
+}
+
+fn installed_kept(kept: &std::sync::Mutex<Option<(std::time::Instant, bool)>>, now: std::time::Instant, ask: &dyn Fn() -> bool) -> bool {
+    if let Some((at, v)) = *kept.lock().unwrap_or_else(|e| e.into_inner()) {
+        if now.saturating_duration_since(at) < INSTALLED_KEEP {
+            return v;
+        }
+    }
+    // asked outside the lock: a slow disk holds nobody else up
+    let v = ask();
+    *kept.lock().unwrap_or_else(|e| e.into_inner()) = Some((now, v));
+    v
+}
+
 /// Start a program, trying again for a moment on "text file busy": a program written a moment ago can still be open for writing
 /// in a child that another thread forked and that has not run its `exec` yet. It passes within milliseconds.
 pub(crate) fn spawn_retry(cmd: &mut Command) -> std::io::Result<Child> {
@@ -343,5 +365,26 @@ mod tests {
         let said = std::fs::read_to_string(&rec).unwrap();
         assert_eq!(said.trim(), "-hide_banner -loglevel error -i pipe:0 -f s16le -ac 2 -ar 48000 pipe:1");
         let _ = std::fs::remove_file(rec);
+    }
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+    #[test]
+    fn the_addon_answer_is_asked_of_the_disk_once_per_keep_time() {
+        let kept = std::sync::Mutex::new(None);
+        let asks = std::cell::Cell::new(0);
+        let ask = || {
+            asks.set(asks.get() + 1);
+            asks.get() > 1
+        };
+        let t0 = std::time::Instant::now();
+        for ms in 0..600u64 {
+            assert!(!installed_kept(&kept, t0 + Duration::from_millis(ms * 16), &ask), "600 heartbeats in under ten seconds: one answer");
+        }
+        assert_eq!(asks.get(), 1);
+        assert!(installed_kept(&kept, t0 + INSTALLED_KEEP, &ask), "after the keep time the disk is asked again, and an install is seen");
+        assert_eq!(asks.get(), 2);
     }
 }

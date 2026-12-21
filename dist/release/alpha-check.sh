@@ -25,6 +25,8 @@ for a in "$@"; do if [ "$NEXT" = layer ]; then LAYER="$a"; NEXT=; continue; fi; 
 case "$LAYER" in ""|core|apps) ;; *) echo "--layer must be core or apps" >&2; exit 2 ;; esac
 if [ "$REL" = 1 ] && { [ "$DRY" = 1 ] || [ "$TESTS" = 0 ] || [ -n "$LAYER" ]; }; then echo "--release needs every layer's tests: no --dry, --no-tests or --layer" >&2; exit 2; fi
 [ "$REL" = 1 ] && export IYAKKI_STAMP_STRICT=1  # a release stamp also covers every crate the layer depends on (dist/scripts/testlayers.py)
+TDIR="$(iyakki_target_dir)"  # KI-42303: the binaries are under CARGO_TARGET_DIR when it is set
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then GUIDIR="$TDIR"; else GUIDIR="$ROOT/crates/iyakki-gui/target"; fi  # the window has its own target folder unless one is shared
 OUT="$ROOT/target/alpha-check"; mkdir -p "$OUT"
 trap iyakki_tmp_clean EXIT
 NAMES=(); RES=(); NOTE=()
@@ -41,7 +43,7 @@ command -v cargo >/dev/null || { echo "cargo not found" >&2; exit 2; }
 
 if [ -z "$LAYER" ]; then  # --layer: only the tests of that layer, none of the cheap checks
 # 1. the checker program (also unit-tested)
-if cargo build -q --locked -p iyakki-relcheck >"$OUT/relcheck-build.log" 2>&1; then CHK="$ROOT/target/debug/iyakki-relcheck"; else cat "$OUT/relcheck-build.log"; rec "iyakki-relcheck builds" FAIL "$OUT/relcheck-build.log"; CHK=; fi
+if cargo build -q --locked -p iyakki-relcheck >"$OUT/relcheck-build.log" 2>&1; then CHK="$TDIR/debug/iyakki-relcheck"; else cat "$OUT/relcheck-build.log"; rec "iyakki-relcheck builds" FAIL "$OUT/relcheck-build.log"; CHK=; fi
 
 if [ -n "$CHK" ]; then
   run "version consistency" version "$CHK" version "$ROOT"
@@ -97,7 +99,7 @@ else
   # 4a. the compatibility charter's gates (docs/development/CORE-COMPATIBILITY-DESIGN.md): versioned surfaces listed, the core API surface only grows, golden fixtures read
   run "compatibility gates (surfaces, core API snapshot, fixtures)" compat dist/release/compat-check.sh
   if cargo build --locked --manifest-path crates/iyakki-gui/Cargo.toml --bin iyakki-desktop >"$OUT/gui-build.log" 2>&1; then
-    rec "window (iyakki-gui) builds" PASS "$(crates/iyakki-gui/target/debug/iyakki-desktop --version 2>&1 | head -n1)"
+    rec "window (iyakki-gui) builds" PASS "$($GUIDIR/debug/iyakki-desktop --version 2>&1 | head -n1)"
   else rec "window (iyakki-gui) builds" FAIL "see $OUT/gui-build.log"; fi
   # 4b. macOS: compiles only (cargo check for the installed apple-darwin targets). A skip (target not installed) warns; a failure FAILS the gate (KI-078 is fixed)
   mac="$(bash dist/release/check-macos.sh 2>&1 | tee "$OUT/macos-check.log" | tail -n1)"
@@ -140,7 +142,7 @@ else
     run "QEMU persistence (data volume survives a reboot)" qemu-persist sh dist/buildroot/qemu-persist-test.sh
     if [ -f "$IMGDIR/iyakki-install-x86_64.img" ]; then
       cargo build -q --locked -p iyakki-usb >/dev/null 2>&1
-      run "QEMU install (iyakki-usb, BIOS and UEFI boots)" qemu-install env IYAKKI_USB="$ROOT/target/debug/iyakki-usb" sh dist/buildroot/qemu-install-test.sh
+      run "QEMU install (iyakki-usb, BIOS and UEFI boots)" qemu-install env IYAKKI_USB="$TDIR/debug/iyakki-usb" sh dist/buildroot/qemu-install-test.sh
     else rec "QEMU install" SKIP "no install image"; fi
   else rec "QEMU smoke tests" SKIP "$([ "$QEMU" = 1 ] && echo 'no images or no qemu' || echo '--no-qemu')"; fi
   # 8. the content of the finished images against legal/image-rules.txt (optional: the images are built elsewhere and do not all pass yet)

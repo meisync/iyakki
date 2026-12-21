@@ -961,6 +961,15 @@ impl Services {
         self.quick.clone()
     }
 
+    /// The core's start wires the audit log to the lines of the SDK apps' ports (`files.port.read` and the others, written through `browser.audit`). The
+    /// sink used to be set only by the web agent's tick, which runs in the UI program, so a core with the UI as its own program wrote none of those lines
+    /// (KI-49505). The first wire stays: a later one (the web agent's tick) does not replace it.
+    pub fn wire_port_audit(&self, sink: Arc<dyn Fn(&str, &str, &str) + Send + Sync>) {
+        if !self.browser.has_audit() {
+            self.browser.set_audit(sink);
+        }
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }
@@ -1199,6 +1208,8 @@ impl Services {
         }
         crate::appevent_sources::vault_changed(&*self.app_events, Some(user), "locked");
         crate::appevent_sources::session_changed(&*self.app_events, user, "signed_out");
+        // F-SDK-63: the person's embedded browser views end with the sign-in (their pages are not kept for the next person at the screen)
+        crate::embedbrowser::for_dir(&self.dir).sessions().end_sessions_of(user);
         // F-SDK-9980: the remembered yes to the live view of the Cameras app lasts until the sign-out (audited when it ends)
         crate::embedcameras::forget_remembered(&self.dir, user);
         // the encrypted home folder closes with the sign-in (F-STORE-05)
@@ -1530,6 +1541,7 @@ impl Services {
         // the person's own home (the one the login runs in) and the token kept in their vault: one place for the chip, the status
         // lookups, the agents' runs and the smoke tests
         let user = self.agent_user.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        c.unbound = user.is_empty();
         if !user.is_empty() {
             let home = crate::extagent::login::login_home(&user, &self.dir);
             c.env = vec![("HOME".into(), home.display().to_string()), ("CLAUDE_CONFIG_DIR".into(), home.join(".claude").display().to_string())];

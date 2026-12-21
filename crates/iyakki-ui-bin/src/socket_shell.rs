@@ -21,6 +21,13 @@ use iyakki_ui_rpc::{RemoteAgentApi, RemoteServicesHandle};
 
 use crate::{connect, NotReady};
 
+/// The program's own resident memory in kB, from the kernel's line about this process (its own numbers, no device); 0 when it cannot be read.
+fn own_memory_kb() -> u64 {
+    // SAFETY: `sysconf` only reads a constant of the system.
+    let page_kb = (unsafe { libc::sysconf(libc::_SC_PAGESIZE) }.max(1024) as u64) / 1024;
+    std::fs::read_to_string("/proc/self/statm").map_or(0, |t| iyakki_apps::nowait::resident_kb(&t, page_kb))
+}
+
 /// The host of a UI program is the core's own, asked over the socket (`RemoteServicesHandle::host`): the machine's name, network status, power,
 /// sleep and WebAssembly runs. A core that has no host to serve answers like a machine that cannot (`can_power` is false) and the power cards say so;
 /// nothing here switches the machine or runs a program by itself.
@@ -96,6 +103,8 @@ pub enum Refused {
 /// Connect, install what the shell is given and build its environment. `tries` connection attempts, `pause` between them (the core opens its socket
 /// as it starts: a program the core starts first waits for it instead of giving up).
 pub fn environment(path: &Path, hwcheck: bool, tries: u32, pause: &dyn Fn()) -> Result<ShellEnv, Refused> {
+    // owner 2026-12-20: the workers of the SDK's jobs never hold the connection the draw thread needs, and the slow-heartbeat line says the memory
+    iyakki_apps::nowait::install(iyakki_ui_rpc::mark_background_thread, own_memory_kb);
     let connected = {
         let mut last = String::new();
         let mut got = None;

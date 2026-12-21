@@ -157,11 +157,19 @@ pub struct ButtonSpec<'a> {
     pub hit: bool,
     /// A Material weight; `None` keeps the skin's own button styles.
     pub variant: Option<ButtonVariant>,
+    /// An icon (by name, see `icons::NAMES`) drawn before the label; `None`: the words only.
+    pub icon: Option<&'a str>,
+    /// Draw the icon alone (the label stays the name for the screen reader); needs `icon`.
+    pub compact: bool,
+    /// A switch: `Some(on)` draws a small switch (track and knob) before the label and sets the checked state of the hit; the label has no ": on" or ": off".
+    pub toggle: Option<bool>,
+    /// The name the screen reader and `dev input click` use when it is not the drawn label (a switch keeps its older "Label: on" name).
+    pub name: Option<&'a str>,
 }
 
 impl<'a> ButtonSpec<'a> {
     pub fn new(label: &'a str, action: u32, primary: bool) -> ButtonSpec<'a> {
-        ButtonSpec { label, action, primary, danger: false, enabled: true, key_hint: None, hit: true, variant: None }
+        ButtonSpec { label, action, primary, danger: false, enabled: true, key_hint: None, hit: true, variant: None, icon: None, compact: false, toggle: None, name: None }
     }
 }
 
@@ -229,10 +237,41 @@ pub fn button_with(c: &mut dyn Canvas, th: &Theme, m: &Metrics, r: Rect, b: &But
         state_layer(c, th, m, r, rad, b.action, ink, false);
     }
     let avail = (r.w - 2.0 * m.gap(Space::Lg) - 2.0 * m.gap(Space::Xxs)).max(0.0);
-    let t = fit(c, size, b.label, TextStyle::Bold, avail);
-    let w = c.measure(size, &t, TextStyle::Bold);
-    let (x, y) = (r.x + ((r.w - w) / 2.0).max(0.0), r.y + ((r.h - size) / 2.0).max(0.0));
-    c.text(x, y, size, ink, &t, TextStyle::Bold);
+    let glyph = glyph_width(m, b);
+    let alone = glyph > 0.0 && b.compact;
+    let side = glyph_side(m);
+    let room = (avail - if glyph > 0.0 { glyph + m.gap(Space::Xs) } else { 0.0 }).max(0.0);
+    // a switch whose words do not fit one line keeps them whole on more lines (a phone at a large text size)
+    let lines = if b.toggle.is_some() && !alone { toggle_lines(c, m, b.label, room) } else { vec![b.label.to_string()] };
+    if lines.len() > 1 {
+        let (gy, step) = (r.y + (r.h - side) / 2.0, m.leading(size));
+        draw_switch(c, th, m, Rect::new(r.x + m.gap(Space::Xs), gy, glyph, side), b.toggle == Some(true), b.enabled, ink);
+        let tx = r.x + m.gap(Space::Xs) + glyph + m.gap(Space::Xs);
+        let mut ly = r.y + ((r.h - step * lines.len() as f32) / 2.0).max(0.0);
+        for l in &lines {
+            c.text(tx, ly, size, ink, l, TextStyle::Bold);
+            ly += step;
+        }
+        return finish_button(c, b, r);
+    }
+    let t = if alone { String::new() } else { fit(c, size, b.label, TextStyle::Bold, room) };
+    let w = if t.is_empty() { 0.0 } else { c.measure(size, &t, TextStyle::Bold) };
+    let whole = if glyph > 0.0 && w > 0.0 { glyph + m.gap(Space::Xs) + w } else { glyph + w };
+    let (mut x, y) = (r.x + ((r.w - whole) / 2.0).max(0.0), r.y + ((r.h - size) / 2.0).max(0.0));
+    if glyph > 0.0 {
+        let gy = r.y + (r.h - side) / 2.0;
+        if let Some(on) = b.toggle {
+            draw_switch(c, th, m, Rect::new(x, gy, glyph, side), on, b.enabled, ink);
+        } else if let Some(name) = b.icon {
+            c.icon_weighted(name, Rect::new(x, gy, glyph, side), ink, m.skin.icon_weight);
+        }
+        x += glyph + m.gap(Space::Xs);
+    }
+    if !t.is_empty() {
+        c.text(x, y, size, ink, &t, TextStyle::Bold);
+    }
+    let w = whole;
+    let x = r.x + ((r.w - whole) / 2.0).max(0.0);
     if let Some(k) = b.key_hint {
         // the hint only when the label and it fit side by side without touching
         let sc = m.size(TypeRole::Caption);
@@ -242,9 +281,17 @@ pub fn button_with(c: &mut dyn Canvas, th: &Theme, m: &Metrics, r: Rect, b: &But
             c.text(kx, r.y + ((r.h - sc) / 2.0).max(0.0), sc, if b.enabled { th.muted } else { th.dim }, k, TextStyle::Regular);
         }
     }
-    let mut hit = Hit { action: b.action, name: b.label.to_string(), role: Role::Button, ..Default::default() };
+    finish_button(c, b, r)
+}
+
+/// The hint of a button and its hit region (shared by the one-line and the wrapped face).
+fn finish_button(c: &mut dyn Canvas, b: &ButtonSpec, r: Rect) -> Rect {
+    let mut hit = Hit { action: b.action, name: b.name.unwrap_or(b.label).to_string(), role: Role::Button, ..Default::default() };
     if !b.enabled {
         hit.state = Hit::DISABLED;
+    }
+    if b.toggle == Some(true) {
+        hit.state |= Hit::CHECKED;
     }
     if let Some(k) = b.key_hint {
         hit.value = k.to_string();
@@ -268,21 +315,96 @@ pub fn button_width(c: &mut dyn Canvas, m: &Metrics, label: &str) -> f32 {
     (c.measure(m.size(TypeRole::Label), label, TextStyle::Bold) + 2.0 * m.gap(Space::Lg) + 2.0 * m.gap(Space::Xxs) + m.line(Line::Normal)).max(m.control_h())
 }
 
+/// The side of the icon or switch in a button: a little more than the label's line, so the picture reads at the person's text size.
+fn glyph_side(m: &Metrics) -> f32 {
+    m.size(TypeRole::Label) * GLYPH_K
+}
+const GLYPH_K: f32 = 1.3;
+/// A switch is this many sides wide.
+const SWITCH_W: f32 = 1.8;
+
+/// The width of the picture in a button (its icon or its switch), or 0 when the button has none.
+fn glyph_width(m: &Metrics, b: &ButtonSpec) -> f32 {
+    if b.toggle.is_some() {
+        glyph_side(m) * SWITCH_W
+    } else if b.icon.is_some() {
+        glyph_side(m)
+    } else {
+        0.0
+    }
+}
+
+/// [`button_width`] for a whole spec: its icon or switch and a gap when it has one; a compact button is a square target. 
+pub fn spec_width(c: &mut dyn Canvas, m: &Metrics, b: &ButtonSpec) -> f32 {
+    let g = glyph_width(m, b);
+    if g > 0.0 && b.compact {
+        return if b.toggle.is_some() { m.control_h().max(g + 2.0 * m.gap(Space::Xs)) } else { m.control_h() };
+    }
+    let base = button_width(c, m, b.label);
+    if g > 0.0 { base + g + m.gap(Space::Xs) } else { base }
+}
+
+/// The lines of a switch's label: one when it fits `room`, else the words wrapped (never cut).
+fn toggle_lines(c: &mut dyn Canvas, m: &Metrics, label: &str, room: f32) -> Vec<String> {
+    let size = m.size(TypeRole::Label);
+    if c.measure(size, label, TextStyle::Bold) <= room || room <= 0.0 {
+        return vec![label.to_string()];
+    }
+    wrap(c, size, TextStyle::Bold, label, room)
+}
+
+/// A small switch: a track (the accent when on, outlined when off) with a knob at the end that tells the state.
+fn draw_switch(c: &mut dyn Canvas, th: &Theme, m: &Metrics, r: Rect, on: bool, enabled: bool, ink: crate::geom::Color) {
+    let lw = m.line(Line::Normal);
+    let rad = r.h / 2.0;
+    let pad = lw.max(r.h / SWITCH_PAD);
+    let knob = r.h - 2.0 * pad;
+    if on {
+        let fill = if enabled { th.accent } else { th.dim };
+        c.rrect(r, rad, fill);
+        c.rrect(Rect::new(r.right() - pad - knob, r.y + pad, knob, knob), knob / 2.0, iyakki_uikit::skins::label_on(th, fill));
+    } else {
+        c.outline(r, rad, lw, if enabled { th.border } else { th.dim });
+        c.rrect(Rect::new(r.x + pad, r.y + pad, knob, knob), knob / 2.0, ink);
+    }
+}
+const SWITCH_PAD: f32 = 6.0;
+
 /// A tool bar that wraps: the buttons left to right at their own width, to a second row when the next does not fit (KI-1071), so no label
 /// is cut at a large text size or on a phone. Each row is `control_h` high. Returns where it ended; `FlowEnd.bottom == area.y` when empty.
 pub fn button_flow(c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect, buttons: &[ButtonSpec]) -> FlowEnd {
     let (h, gap) = (m.control_h(), m.gap(Space::Xs));
     let (mut x, mut y) = (area.x, area.y);
+    let mut row_h = h;
     let mut end = FlowEnd { bottom: area.y, right: area.x, row_y: area.y };
     for b in buttons {
-        let w = button_width(c, m, b.label).min(area.w);
-        if x > area.x && x + w > area.right() + 0.5 {
-            x = area.x;
-            y += h + gap;
+        // an icon button that would not fit the row with its words is drawn as the picture alone (its name is unchanged)
+        let mut b = *b;
+        if !b.compact && b.icon.is_some() && spec_width(c, m, &b) > area.w {
+            b.compact = true;
         }
-        button_with(c, th, m, Rect::new(x, y, w, h), b);
-        end = FlowEnd { bottom: y + h, right: x + w, row_y: y };
+        let b = &b;
+        let w = spec_width(c, m, b).min(area.w);
+        // a switch whose words do not fit a row of its own keeps them on several lines, in a taller row
+        let lines = if b.toggle.is_some() && !b.compact {
+            let room = (w - 2.0 * m.gap(Space::Lg) - 2.0 * m.gap(Space::Xxs) - glyph_width(m, b) - m.gap(Space::Xs)).max(0.0);
+            toggle_lines(c, m, b.label, room).len()
+        } else {
+            1
+        };
+        let bh = h + (lines - 1) as f32 * m.leading(m.size(TypeRole::Label));
+        if (x > area.x && x + w > area.right() + 0.5) || (lines > 1 && x > area.x) {
+            x = area.x;
+            y += row_h + gap;
+            row_h = h;
+        }
+        row_h = row_h.max(bh);
+        button_with(c, th, m, Rect::new(x, y, w, bh), b);
+        end = FlowEnd { bottom: y + bh, right: x + w, row_y: y };
         x += w + gap;
+        if lines > 1 {
+            x = area.right() + 1.0;
+        }
     }
     end
 }

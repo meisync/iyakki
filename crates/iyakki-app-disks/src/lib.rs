@@ -364,7 +364,7 @@ impl DisksApp {
             usb::AttachAnswer::Nothing => self.say(format!("{} is ignored for this plug-in.", card.title), true),
             usb::AttachAnswer::Mount { part, read_only, open_in_files } => {
                 self.say(format!("Opening {} read only.", card.title), true);
-                self.start_job("Opening the drive", Job::Mount { part: part.clone(), opts: MountOpts { read_only, allow_exec: false } });
+                self.start_job("Opening the drive", Job::Mount { part: part.clone(), opts: MountOpts { read_only, allow_exec: false, ..Default::default() } });
                 self.open_when_mounted = (open_in_files && self.job.is_some()).then_some(part);
             }
         }
@@ -466,7 +466,7 @@ impl DisksApp {
     fn derive(&mut self) {
         let part = self.part().cloned();
         self.plan = match &part {
-            Some(p) => self.port.plan_mount(&self.snap, &p.name, &MountOpts { read_only: self.read_only, allow_exec: self.allow_exec }),
+            Some(p) => self.port.plan_mount(&self.snap, &p.name, &MountOpts { read_only: self.read_only, allow_exec: self.allow_exec, ..Default::default() }),
             None => Err(String::new()),
         };
         self.unlock_plan = match &part {
@@ -669,7 +669,7 @@ impl DisksApp {
             self.say(e, false);
             return;
         }
-        let opts = MountOpts { read_only: self.read_only, allow_exec: self.allow_exec };
+        let opts = MountOpts { read_only: self.read_only, allow_exec: self.allow_exec, ..Default::default() };
         self.start_job("Opening the drive", Job::Mount { part: p, opts });
     }
 
@@ -919,7 +919,7 @@ impl DisksApp {
                     form.set_error(Some("The drive is gone."));
                     return;
                 };
-                if let Err(e) = check_confirmation_for(&d, &op, &Confirm { typed: typed.clone(), second: true }) {
+                if let Err(e) = check_confirmation_for(&d, &op, &Confirm { typed: typed.clone(), second: true, ..Default::default() }) {
                     form.set_error(Some(&e));
                     return;
                 }
@@ -995,7 +995,7 @@ impl DisksApp {
             self.say("The drive is gone.", false);
             return;
         };
-        let confirm = Confirm { typed, second: true };
+        let confirm = Confirm { typed, second: true, iyakki_volume: true, ..Default::default() };
         if let Err(e) = check_confirmation_for(&d, &op, &confirm) {
             self.say(e, false);
             return;

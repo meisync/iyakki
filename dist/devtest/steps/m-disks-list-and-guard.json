@@ -1,0 +1,56 @@
+{
+ "name": "m: DISKS lists the drives with Filter drives and Refresh, marks the boot drive SYSTEM DRIVE, Properties says it cannot be unmounted, ejected or changed, Refresh keeps the list; no Mount, Eject or format is pressed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "DISKS"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Filter drives"
+  },
+  {
+   "expect-control": "Refresh"
+  },
+  {
+   "expect-text": "SYSTEM DRIVE"
+  },
+  {
+   "tap": "Properties"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "cannot be unmounted, ejected or changed"
+  },
+  {
+   "tap": "Refresh"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "SYSTEM DRIVE"
+  },
+  {
+   "expect-text": "Filter drives"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

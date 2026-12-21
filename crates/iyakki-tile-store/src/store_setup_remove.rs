@@ -143,6 +143,8 @@ impl Setup {
         }
         if ok {
             self.fixed = false;
+            // the failed install job of this item no longer counts (the core forgot it): read the jobs again before the card is drawn
+            self.refresh_jobs_light(cx);
             self.refresh_facts(cx);
         }
         true

@@ -1,0 +1,12 @@
+[package]
+name = "iyakki-app-stereo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "STEREO as an SDK app (F-CAM-27, F-CAM-28): the distance of things, marks with distances and a top-down road map from a stereo camera, written only against iyakki-ui-sdk over a CameraPort and a StereoPort; the person allows the camera on the Camera page, the Stereo page reads the core's depth."
+
+[dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }
+
+[dev-dependencies]
+iyakki-ui-sdk = { path = "../iyakki-ui-sdk" }

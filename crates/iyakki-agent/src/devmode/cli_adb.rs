@@ -37,7 +37,9 @@ pub(super) fn run(cmd: &str, args: &Args, connect: &dyn Fn() -> Result<DevClient
         "dmesg" => connect().and_then(|c| dmesg(&c, args, out)),
         "doctor" => connect().and_then(|c| doctor(&c, args, out)),
         "logs" if args.has("--system") => connect().and_then(|c| syslog(&c, args, out)),
+        "logs" if args.has("--kernel") => connect().and_then(|c| kernellog(&c, args, out)),
         "status" => connect().and_then(|c| status(&c, out)),
+        "access-log" => connect().and_then(|c| access_log(&c, args, out)),
         "files" | "file" => connect().and_then(|c| files(&c, args, out)),
         "input" => connect().and_then(|c| input(&c, args, out)),
         "update-pack" => update_pack(args, out),
@@ -92,6 +94,22 @@ fn touch_rows(v: &serde_json::Value) -> Vec<String> {
     v["touch"]["lines"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(|l| format!("  touch      {l}")).collect()
 }
 
+/// The firmware rows of `iyakki dev info`: UEFI or BIOS, and the files the kernel cannot load, each with the click that gets it.
+pub(super) fn firmware_lines(v: &Value) -> Vec<String> {
+    let kind = if v["firmware"]["uefi"].as_bool() == Some(true) { "UEFI" } else { "BIOS" };
+    let asked: Vec<&str> = v["firmware"]["missing_files"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
+    // a device that sends the gaps says what is missing NOW (the kernel log keeps a line of the early start after the file became loadable)
+    let Some(gaps) = v["firmware"]["gaps"].as_array() else {
+        return vec![format!("  firmware   {kind} · {}", if asked.is_empty() { "no missing firmware files in the kernel log".to_string() } else { format!("{} firmware file(s) the kernel could not load: {}", asked.len(), asked.join(", ")) })];
+    };
+    if gaps.is_empty() {
+        return vec![format!("  firmware   {kind} · {}", if asked.is_empty() { "no missing firmware files in the kernel log".to_string() } else { format!("no firmware file is missing now ({} asked for earlier in this start and found since, or not needed: {})", asked.len(), asked.join(", ")) })];
+    }
+    let mut lines = vec![format!("  firmware   {kind} · {} firmware file(s) the kernel cannot load: {}", gaps.len(), gaps.iter().filter_map(|g| g["name"].as_str()).collect::<Vec<_>>().join(", "))];
+    lines.extend(gaps.iter().filter_map(|g| g["advice"].as_str()).map(|a| format!("             {a}")));
+    lines
+}
+
 fn info(c: &DevClient, out: &mut dyn FnMut(&str)) -> Result<(), String> {
     let v = c.call("GET", "/v1/dev/info", &[], b"")?;
     let (d, i, k, m) = (&v["device"], &v["image"], &v["kernel"], &v["memory"]);
@@ -106,10 +124,9 @@ fn info(c: &DevClient, out: &mut dyn FnMut(&str)) -> Result<(), String> {
     out(&format!("  taint      {}", if taint.is_empty() { "none".to_string() } else { format!("{} ({})", k["tainted"], taint.join(", ")) }));
     out(&format!("  uptime     {} · load {:.2} {:.2} {:.2} · {} cpu", crate::sysinfo::human_duration(v["uptime_secs"].as_u64().unwrap_or(0)), v["load"][0].as_f64().unwrap_or(0.0), v["load"][1].as_f64().unwrap_or(0.0), v["load"][2].as_f64().unwrap_or(0.0), v["cpus"]));
     out(&format!("  memory     {} total, {} available · swap {} ({} free)", gib(m["total"].as_u64().unwrap_or(0)), gib(m["available"].as_u64().unwrap_or(0)), gib(m["swap_total"].as_u64().unwrap_or(0)), gib(m["swap_free"].as_u64().unwrap_or(0))));
-    out(&format!("  firmware   {} · {}", if v["firmware"]["uefi"].as_bool() == Some(true) { "UEFI" } else { "BIOS" }, match v["firmware"]["missing_files"].as_array() {
-        Some(a) if !a.is_empty() => format!("{} firmware file(s) the kernel could not load: {}", a.len(), a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")),
-        _ => "no missing firmware files in the kernel log".to_string(),
-    }));
+    for l in firmware_lines(&v) {
+        out(&l);
+    }
     for g in v["gpu"].as_array().into_iter().flatten() {
         out(&format!("  gpu        {} driver {} ({}:{}) outputs: {}", s(g, "card"), if s(g, "driver").is_empty() { "none" } else { s(g, "driver") }, s(g, "vendor"), s(g, "device"), g["connected"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" ")).filter(|x| !x.is_empty()).unwrap_or_else(|| "none connected".into())));
     }
@@ -189,6 +206,38 @@ fn syslog(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), S
         if !s(&v, "text").is_empty() {
             out(s(&v, "text"));
         }
+    }
+    Ok(())
+}
+
+/// `iyakki dev logs --kernel [--day YYYY-MM-DD] [--tail N]`: the persistent system log, one file per local day, read by the core (F-SYS-04).
+fn kernellog(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), String> {
+    let mut q: Vec<(&str, &str)> = Vec::new();
+    if let Some(d) = args.get("--day") {
+        q.push(("day", d));
+    }
+    if let Some(t) = args.get("--tail") {
+        q.push(("tail", t));
+    }
+    let v = c.call("GET", "/v1/dev/kernellog", &q, b"")?;
+    if !s(&v, "text").is_empty() {
+        out(s(&v, "text"));
+    }
+    if v["truncated"].as_bool() == Some(true) {
+        out("(older lines left out; use --tail N or --day YYYY-MM-DD)");
+    }
+    Ok(())
+}
+
+fn access_log(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), String> {
+    let n = args.get("--n").unwrap_or("100").to_string();
+    let v = c.call("GET", "/v1/dev/access-log", &[("n", &n)], b"")?;
+    let lines = v["lines"].as_array().cloned().unwrap_or_default();
+    if lines.is_empty() {
+        out("Nothing yet: developer mode has not changed access on this device since the log began.");
+    }
+    for l in lines {
+        out(l.as_str().unwrap_or(""));
     }
     Ok(())
 }
@@ -439,17 +488,46 @@ fn input(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), St
         out("Sent to the shell on the device's screen.");
         return Ok(());
     }
+    // KI-48206: `text --newline-shift` is several requests: the lines, with Shift+Enter between them
+    if p(1) == Some("text") && args.has("--newline-shift") {
+        for b in text_bodies(args)? {
+            c.call("POST", "/v1/dev/input", &[], b.to_string().as_bytes())?;
+        }
+        out("Sent to the shell on the device's screen.");
+        return Ok(());
+    }
     let body = match p(1).ok_or("usage: iyakki dev input tap X Y | key NAME | text 'abc' | swipe X1 Y1 X2 Y2 [MS] | click \"LABEL\"")? {
         "tap" => serde_json::json!({ "kind": "tap", "x": n(2, "X")?, "y": n(3, "Y")? }),
         "swipe" => serde_json::json!({ "kind": "swipe", "x1": n(2, "X1")?, "y1": n(3, "Y1")?, "x2": n(4, "X2")?, "y2": n(5, "Y2")?, "ms": p(6).and_then(|m| m.parse::<u64>().ok()).unwrap_or(300) }),
         "key" => serde_json::json!({ "kind": "key", "name": p(2).ok_or("which key? (Enter, Esc, Tab, Up, Ctrl+c, F5, a)")? }),
         // text that starts with "-" (a PEM key, a flag-like word) is sent after a bare `--`, so it is not read as a flag
-        "text" => serde_json::json!({ "kind": "text", "text": if args.after.is_empty() { args.pos[2..].join(" ") } else { args.after.join(" ") } }),
+        "text" => text_bodies(args)?.remove(0),
         other => return Err(format!("unknown input {other:?}: tap, swipe, key, text, click, wheel, pinch, drag, hold, press, move, release, rightclick, textsize, chord")),
     };
     c.call("POST", "/v1/dev/input", &[], body.to_string().as_bytes())?;
     out("Sent to the shell on the device's screen.");
     Ok(())
+}
+
+/// The requests of `input text`: one request, or with `--newline-shift` the lines as text joined by Shift+Enter.
+pub(super) fn text_bodies(args: &Args) -> Result<Vec<serde_json::Value>, String> {
+    let text = if args.after.is_empty() { args.pos.get(2..).unwrap_or_default().join(" ") } else { args.after.join(" ") };
+    if !args.has("--newline-shift") {
+        return Ok(vec![serde_json::json!({ "kind": "text", "text": text })]);
+    }
+    if text.is_empty() {
+        return Err("usage: iyakki dev input text --newline-shift 'line one\nline two'".into());
+    }
+    let mut out = Vec::new();
+    for (i, line) in text.split('\n').enumerate() {
+        if i > 0 {
+            out.push(serde_json::json!({ "kind": "key", "name": "Shift+Enter" }));
+        }
+        if !line.is_empty() {
+            out.push(serde_json::json!({ "kind": "text", "text": line }));
+        }
+    }
+    Ok(out)
 }
 
 /// F-DEV-28..30: the request of a test gesture or chord (`None`: one of the older inputs). Kept apart so it is tested without a device.
@@ -733,6 +811,9 @@ fn config(c: &DevClient, args: &Args, out: &mut dyn FnMut(&str)) -> Result<(), S
             let action = p(2).ok_or("usage: iyakki dev config provider add|key|remove ID ...")?;
             let id = p(3).ok_or("which provider id?")?;
             let mut body = serde_json::json!({ "action": action, "id": id, "kind": args.get("--kind").unwrap_or(""), "url": args.get("--url").unwrap_or("") });
+            if args.has("--allow-home-http") {
+                body["allow_home_http"] = Value::Bool(true);
+            }
             if matches!(action, "add" | "key") && (args.get("--key-file").is_some() || args.get("--key-env").is_some() || args.has("--key-stdin") || action == "key") {
                 body["key"] = Value::String(read_secret(args)?);
             }
@@ -919,11 +1000,14 @@ pub fn ask_grant(c: &DevClient, kind: &str, minutes: u32, root: bool, why: &str,
                     out(&format!("Waiting for the administrator to approve {} on the device's screen (Settings, Developer mode)...", match kind {
                         "power" => "restart or switch-off",
                         "patch" => "patching the system",
+                        "setup" => "installing or repairing software",
                         _ => "shell access",
                     }));
                     told = true;
                 }
                 if started.elapsed().as_secs() >= wait_secs {
+                    // tell the device, so the card and the banner leave its screen now (KI-28402); best effort
+                    let _ = c.call("POST", "/v1/dev/grant/cancel", &[], serde_json::json!({ "kind": kind }).to_string().as_bytes());
                     return Err("nobody approved it in time (the request is cancelled after two minutes)".into());
                 }
                 std::thread::sleep(Duration::from_secs(1));

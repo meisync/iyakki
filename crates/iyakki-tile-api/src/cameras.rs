@@ -3,7 +3,7 @@
 //! adapts it. The tile never touches the network or a device: it asks for the newest picture of each camera it shows.
 
 /// Where a camera is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     /// A camera plugged into this computer.
     Usb,
@@ -11,7 +11,7 @@ pub enum Kind {
     Network,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
     /// Not asked for yet, or asked and nothing has arrived.
     Connecting,
@@ -48,7 +48,7 @@ impl Status {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CamInfo {
     pub id: String,
     pub name: String,
@@ -77,7 +77,7 @@ pub struct Frame {
 }
 
 /// What the person typed in the form.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct NewCam {
     pub name: String,
     pub address: String,
@@ -86,7 +86,7 @@ pub struct NewCam {
 }
 
 /// How a camera is recorded (F-CAM-03). Recording is off unless the owner turned it on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RecMode {
     Off,
     Continuous,
@@ -94,7 +94,7 @@ pub enum RecMode {
 }
 
 /// A camera's recording setting and state, as the recordings page shows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecInfo {
     pub mode: RecMode,
     /// Weekly windows in words, like `weekdays 08:00-18:00`.
@@ -116,7 +116,7 @@ pub struct RecInfo {
 }
 
 /// A day with recordings: its recorded stretches in milliseconds since 1970.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecDay {
     pub label: String,
     pub day_start_ms: u64,
@@ -137,7 +137,7 @@ pub struct PlayFrame {
     pub next_ms: Option<u64>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RecSeek {
     AtOrAfter,
     After,
@@ -145,7 +145,7 @@ pub enum RecSeek {
 }
 
 /// One line of the camera's log of who looked at what.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AuditRow {
     pub time: String,
     pub who: String,
@@ -154,7 +154,7 @@ pub struct AuditRow {
 }
 
 /// What a recording change asks for; `None` keeps the current value.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecChange {
     pub mode: Option<RecMode>,
     pub windows: Option<Vec<String>>,
@@ -163,7 +163,7 @@ pub struct RecChange {
 }
 
 /// How a camera is watched for motion (F-CAM-04). Off unless the owner turned it on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MotionMode {
     Off,
     /// Only while the camera's picture is on a screen or it is being recorded.
@@ -173,7 +173,7 @@ pub enum MotionMode {
 }
 
 /// A zone or a privacy mask: corners as fractions of the picture (0.0 to 1.0 from the top left).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ShapeInfo {
     pub name: String,
     /// Zones: motion counts only inside include zones, never inside exclude zones. Masks ignore it.
@@ -183,7 +183,7 @@ pub struct ShapeInfo {
 }
 
 /// A camera's motion setting and state, as the motion page shows it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MotionInfo {
     pub mode: MotionMode,
     pub sensitivity: u8,
@@ -209,7 +209,7 @@ pub struct MotionInfo {
 }
 
 /// The limits that hold for the recordings of every camera together (F-CAM-03).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RecLimits {
     /// All recordings together, in MiB (0: no limit).
     pub total_mb: u64,
@@ -222,7 +222,7 @@ pub struct RecLimits {
 }
 
 /// What a motion change asks for; `None` keeps the current value.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MotionChange {
     pub mode: Option<MotionMode>,
     pub sensitivity: Option<u8>,
@@ -235,7 +235,7 @@ pub struct MotionChange {
 }
 
 /// One motion event, as the events list and the timeline marks show it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MotionRow {
     pub id: u64,
     pub start_ms: u64,
@@ -250,7 +250,7 @@ pub struct MotionRow {
 }
 
 /// What listening to a camera's microphone is doing (F-CAM-20).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Listen {
     /// Not listening.
     Off,

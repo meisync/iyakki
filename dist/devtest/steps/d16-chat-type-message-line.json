@@ -1,0 +1,22 @@
+{
+ "name": "d16: CHAT, the message line takes typed text and clear empties it; Send is never pressed, nothing is sent (the toolbar icons are looked at in the screenshots)",
+ "steps": [
+  {"expect-control": "Ask the assistant"},
+  {"expect-control": "Send"},
+  {"expect-control": "New chat"},
+  {"expect-control": "Delete chat"},
+  {"expect-control": "Earlier"},
+  {"expect-control": "File"},
+  {"screenshot": "d16-chat-toolbar-icons.png"},
+  {"tap": "Ask the assistant"},
+  {"expect-focus": "Ask the assistant"},
+  {"type": "dev16 typed line, never sent"},
+  {"wait": 600},
+  {"screenshot": "d16-chat-typed.png"},
+  {"expect-focus": "Ask the assistant"},
+  {"clear": "field"},
+  {"wait": 600},
+  {"screenshot": "d16-chat-cleared.png"},
+  {"expect-control": "Send"}
+ ]
+}

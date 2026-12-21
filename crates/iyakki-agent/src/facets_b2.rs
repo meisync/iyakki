@@ -295,6 +295,18 @@ impl iyakki_agent_api::PowerReadFacet for RealPowerRead {
     }
 }
 
+/// The core's own address rules of the IDE Browser tab (KI-44703).
+pub struct RealIdeBrowser;
+
+impl iyakki_agent_api::IdeAddressFacet for RealIdeBrowser {
+    fn normalize(&self, user: &str, ws: &str, raw: &str) -> Result<String, String> {
+        crate::idebrowser::normalize(user, ws, raw)
+    }
+    fn set_trusted(&self, user: &str, ws: &str, hosts: Vec<String>) {
+        crate::idebrowser::set_trusted(user, ws, hosts)
+    }
+}
+
 impl AgentFacetsB2 for AgentApiImpl {
     fn profile_store(&self) -> &dyn ProfileStoreFacet {
         &RealProfileStore

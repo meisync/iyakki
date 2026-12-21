@@ -143,6 +143,7 @@ fn the_real_backend_keeps_the_choice_in_a_file_and_only_a_real_digest_counts() {
     use iyakki_shared::imagebuildtools::builder_pinned;
     assert!(builder_pinned(&format!("a/b@{DIGEST}")));
     assert!(!builder_pinned("a/b@sha256:") && !builder_pinned("a/b") && !builder_pinned(&format!("a/b@sha256:{}", DIGEST[7..].to_uppercase())));
-    // what this build ships is empty until the owner pins one
-    assert!(!builder_pinned(BUILDER_IMAGE));
+    // what this build ships: the Buildah image the owner approved on 2026-12-19 (Apache-2.0, digest read from the registry), pinned by digest
+    assert!(builder_pinned(BUILDER_IMAGE), "{BUILDER_IMAGE}");
+    assert_eq!(BUILDER_IMAGE, "quay.io/buildah/stable@sha256:e4b804a8393d74c7547f7c222f39c6a69cff3407800d137934e801240ce07dbe");
 }

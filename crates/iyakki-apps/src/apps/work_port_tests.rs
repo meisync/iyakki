@@ -319,3 +319,41 @@ fn an_agents_card_allow_from_a_non_screen_route_is_refused_until_the_switch_is_o
     assert_eq!(synthetic_input(|| p.answer("task-1", "c1", false)), Err(WorkError::Unavailable));
     assert!(take_refusals().is_empty());
 }
+
+/// F-SDK-9995, Test 70 (2026-12-19, AMD host): the Work pane's port over the REAL hub of the core's task managers and the real ledger (files of a data folder), not a table:
+/// two real queued tasks are listed as items, a pause is refused by the real hub in its words, a stop goes through the real hub with the yes the view asked for, the item list follows, another person's port
+/// cannot reach them. Not run: the pane on a screen, a real agent run behind a task (no runner here), the facet calls that this core does not serve.
+#[test]
+fn the_work_pane_port_lists_and_stops_real_tasks_of_the_real_hub_and_a_stranger_reaches_none() {
+    let _data = data("pane"); // the helper keeps the people of this test out of the real home folder
+    let cx = crate::apps::tests::cx_with_admin_store("work-port-pane");
+    let user = cx.session.user.clone();
+    let root = iyakki_agent::testdir::outside_project("iyakki-wp-ws", "pane");
+    std::fs::write(root.join("FEATURES.md"), "# Feature board\n").unwrap();
+    let root = std::fs::canonicalize(&root).unwrap();
+    let m = cx.tasks_facet().open_for(&user, &root, &root.join("FEATURES.md")).unwrap();
+    let a = m.spawn(iyakki_shared::tasks::NewTask { title: "write the docs".into(), goal: "PRIVATE GOAL".into(), ..Default::default() }).unwrap();
+    let b = m.spawn(iyakki_shared::tasks::NewTask { title: "fix the build".into(), goal: "PRIVATE GOAL".into(), ..Default::default() }).unwrap();
+    let mut p = CoreWorkPort::new(crate::agent().host_probe().work(cx.data_dir()), &user);
+    let rows = p.items().unwrap();
+    let (ra, rb) = (rows.iter().find(|r| r.id == format!("task-{a}")).expect("the first task is an item"), rows.iter().find(|r| r.id == format!("task-{b}")).expect("the second task is an item"));
+    assert_eq!((ra.title.as_str(), rb.title.as_str()), ("write the docs", "fix the build"));
+    // the ledger mirrors a task that waits for a place as a queued item that is paused (nobody leases it), and says why it waits
+    assert!(ra.state == "queued" && rb.state == "queued" && ra.paused && rb.paused && ra.waits_for == "waiting for a free place", "{rows:?}");
+    assert!(!format!("{rows:?}").contains("PRIVATE GOAL"), "the goal is not in a row");
+    // the real hub refuses to pause a task that only waits in its queue, in its own words; resuming is not served by this core and says so
+    assert_eq!(p.pause(&ra.id, true), Err(WorkError::Refused("the task is queued".into())));
+    assert!(matches!(p.pause(&ra.id, false), Err(WorkError::Refused(_))));
+    // a stop goes through the real hub and the item leaves the running or waiting rows
+    assert!(p.cancel(&rb.id).unwrap().contains(&rb.id));
+    let stopped = p.items().unwrap();
+    // the ledger shows a task the person stopped as failed, with the reason in words
+    assert_eq!(stopped.iter().find(|r| r.id == rb.id).map(|r| (r.state.as_str(), r.waits_for.as_str())), Some(("failed", "stopped by you")), "{stopped:?}");
+    assert_eq!(stopped.iter().find(|r| r.id == ra.id).map(|r| r.state.as_str()), Some("queued"), "the other item is untouched: {stopped:?}");
+    // a name the core does not have is refused in words; another person reaches none of it
+    assert!(matches!(p.cancel("task-nope"), Err(WorkError::Refused(_))));
+    let mut other = CoreWorkPort::new(crate::agent().host_probe().work(cx.data_dir()), "wp-other");
+    assert!(other.items().unwrap().is_empty());
+    assert!(other.cancel(&ra.id).is_err() && other.pause(&ra.id, true).is_err());
+    forget_user(cx.data_dir(), &user);
+}

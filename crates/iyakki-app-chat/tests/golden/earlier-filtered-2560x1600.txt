@@ -1,12 +1,15 @@
-iyakki-display-list 1 2560 1600
+iyakki-display-list 3 2560 1600
 grad 0 0 2560 1600 16181fff 0b0c11ff
 rect 0 0 360 1600 15171fff
 text 8 14 12 acb2c2ff bold CHATS
+path - 4f8cffff 1.5 M291.875:14.15;L286.02502:20;L291.875:25.85
 text 302.7 12.5 15 4f8cffff bold Hide
-hit 288.2 8 63.8 24 23 button Hide
-rrect 8 38 116 24 8 4f8cffff
-text 22.5 42.5 15 000000ff bold %2B%20New%20chat
-hit 8 38 116 24 10 button %2B%20New%20chat
+hit 264.7 8 87.3 24 23 button Hide
+rrect 8 38 122.1 24 8 4f8cffff
+path - 000000ff 1.5 M32.25:44.15;L32.25:55.85
+path - 000000ff 1.5 M26.4:50;L38.1:50
+text 46 42.5 15 000000ff bold New%20chat
+hit 8 38 122.1 24 10 button %2B%20New%20chat
 rrect 8 70 133.4 24 8 1c1f28ff
 text 22.5 74.5 15 eaedf4ff bold Group%3A%20state
 hit 8 70 133.4 24 39 button Group%3A%20state
@@ -15,9 +18,8 @@ text 32.75 104.5 15 eaedf4ff regular AI%20IDE%20chats
 hit 8 100 145.55 24 41 button AI%20IDE%20chats
 rrect 8 130 344 1425.6 10 0c0e13ff
 rrect 16 138 328 24 6 11131aff
-outline 16 138 328 24 6 2 4f8cffff
+outline 16 138 328 24 6 1 3a3f4eff
 text 26 142.5 15 9ea5b7ff regular Filter%20chats
-rect 26 142.5 2 18 4f8cffff
 hit 16 138 328 24 6000 field Filter%20chats
 rrect 16 168 328 24 6 2e3446ff
 outline 16 168 328 24 6 2 4f8cffff
@@ -55,15 +57,24 @@ line 377.875 24.125 384.625 16.25 1 000000ff
 text 392.75 12.5 15 eaedf4ff regular Chats
 hit 368 8 76.25 24 23 button Chats
 text 368 38 20 eaedf4ff bold New%20chat
-rrect 2248.2 38 72.5 24 8 4f8cffff
-text 2262.7 42.5 15 000000ff bold Close
-hit 2248.2 38 72.5 24 11 button Close
-rrect 2324.7 38 98.6 24 8 4f8cffff
-text 2339.2 42.5 15 000000ff bold New%20chat
-hit 2324.7 38 98.6 24 10 button New%20chat
-rrect 2427.3 38 124.7 24 8 15171fff
+rrect 2177.7 38 96 24 8 4f8cffff
+path - 000000ff 1.5 M2196.49:44.54;L2207.41:55.46
+path - 000000ff 1.5 M2207.41:44.54;L2196.49:55.46
+text 2215.7 42.5 15 000000ff bold Close
+hit 2177.7 38 96 24 11 button Close
+rrect 2277.7 38 122.1 24 8 4f8cffff
+path - 000000ff 1.5 M2301.95:44.15;L2301.95:55.85
+path - 000000ff 1.5 M2296.0999:50;L2307.8:50
+text 2315.7 42.5 15 000000ff bold New%20chat
+hit 2277.7 38 122.1 24 10 button New%20chat
+rrect 2403.8 38 148.2 24 8 15171fff
+path - 9ea5b7ff 1.5 M2421.03:45.32;L2435.07:45.32
+path - 9ea5b7ff 1.5 M2425.71:45.32;L2425.71:42.98;L2430.3901:42.98;L2430.3901:45.32
+path - 9ea5b7ff 1.5 M2422.98:45.32;L2423.76:57.41;L2432.34:57.41;L2433.12:45.32
+path - 9ea5b7ff 1.5 M2426.49:48.44;L2426.49:54.29
+path - 9ea5b7ff 1.5 M2429.61:48.44;L2429.61:54.29
 text 2441.8 42.5 15 9ea5b7ff bold Delete%20chat
-hit 2427.3 38 124.7 24 24 button Delete%20chat
+hit 2403.8 38 148.2 24 24 button Delete%20chat
 rrect 368 71 2184 1521 10 0c0e13ff
 rrect 2471.5 79 72.5 24 8 1c1f28ff
 text 2486 83.5 15 eaedf4ff bold Clear

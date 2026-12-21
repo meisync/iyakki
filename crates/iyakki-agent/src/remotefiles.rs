@@ -915,3 +915,11 @@ pub fn check_remote(p: &str) -> Result<(), String> {
 #[cfg(test)]
 #[path = "remotefiles_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "remotefiles_real_tests.rs"]
+mod real_tests;
+
+#[cfg(test)]
+#[path = "remotefiles_drop_real_tests.rs"]
+mod drop_real_tests;

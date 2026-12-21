@@ -2,10 +2,11 @@
 
 
 
-/// The builder image this build ships, pinned by digest (`name@sha256:<64 hex>`). **The owner's to choose** after a test on a real cluster
-/// (KI-851): empty means none, and `image_build` then refuses in plain words and builds nothing. An administrator may set another one for
-/// this computer with `image_builder_set` (it is written to `<data>/image-builder.json` and wins over this one).
-pub const BUILDER_IMAGE: &str = "";
+/// The builder image this build ships, pinned by digest (`name@sha256:<64 hex>`): Buildah (Apache-2.0), chosen by the owner on 2026-12-19
+/// with its digest read from the registry (KI-851, KI-48393). It is pulled by the dev cluster when a build runs, never shipped in the
+/// image. An administrator may set another one for this computer with `image_builder_set` (it is written to `<data>/image-builder.json`
+/// and wins over this one); every build still asks the person.
+pub const BUILDER_IMAGE: &str = "quay.io/buildah/stable@sha256:e4b804a8393d74c7547f7c222f39c6a69cff3407800d137934e801240ce07dbe";
 
 /// True for a reference pinned by a real digest: `name@sha256:` and 64 lower-case hex digits that are not all zero.
 pub fn builder_pinned(image: &str) -> bool {

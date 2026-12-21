@@ -28,7 +28,7 @@ pub const TOOLS: [&str; 32] = ["browser_badsites_status", "browser_badsites_set"
 pub fn kb_describe(k: &KeyboardSettings) -> String {
     let on = |o: Option<bool>, d: bool| if o.unwrap_or(d) { "on" } else { "off" };
     format!(
-        "Input profile: {}. Function keys: {}. Key repeat: delay {} ms, rate {} per second (0 = the kernel's own). Trackpad tap: {}, natural scrolling: {}, three-finger drag: {}. Home swipe between groups: {} ({} fingers on a touchpad, one finger on a touch screen). Scroll speed: {}%, wheel lines: {}, wheel natural: {}, smooth: {}, momentum: {}. Touch Bar: {}. ISO fix: {}, swap Option/Command: {}. On-screen keyboard button: {}.",
+        "Input profile: {}. Function keys: {}. Key repeat: delay {} ms, rate {} per second (0 = the kernel's own). Trackpad tap: {}, natural scrolling: {}, three-finger drag: {}. Home swipe between groups: {} ({} fingers on a touchpad, one finger on a touch screen). Two and three fingers on a touch screen turn the groups of Home: {}. Scroll speed: {}%, wheel lines: {}, wheel natural: {}, smooth: {}, momentum: {}. Touch Bar: {}. ISO fix: {}, swap Option/Command: {}. On-screen keyboard button: {}.",
         iyakki_shared::inputprofile::label(&k.profile),
         if k.fn_mode.is_empty() { "as the kernel has it" } else { &k.fn_mode },
         k.repeat_delay_ms,
@@ -38,6 +38,7 @@ pub fn kb_describe(k: &KeyboardSettings) -> String {
         on(k.three_finger_drag, false),
         on(k.home_swipe, true),
         k.home_swipe_fingers_n(),
+        on(k.touch_multi_swipe, true),
         k.scroll().speed_pct,
         k.scroll().wheel_lines,
         on(k.wheel_natural, false),
@@ -154,6 +155,9 @@ pub fn kb_apply_args(mut k: KeyboardSettings, a: &Value) -> Result<KeyboardSetti
     if let Some(b) = flag("home_swipe") {
         k.home_swipe = Some(b);
     }
+    if let Some(v) = a.get("touch_multi_swipe") {
+        k.touch_multi_swipe = Some(v.as_bool().ok_or("touch_multi_swipe must be true or false")?);
+    }
     if let Some(n) = a.get("home_swipe_fingers") {
         k.home_swipe_fingers = match n.as_u64() {
             Some(2) => 2,
@@ -185,7 +189,7 @@ pub fn kb_apply_args(mut k: KeyboardSettings, a: &Value) -> Result<KeyboardSetti
     Ok(k)
 }
 
-pub const KB_KEYS: [&str; 16] = ["osk_button","profile", "fn_mode", "repeat_delay_ms", "repeat_rate", "scroll_speed_pct", "wheel_lines", "trackpad_tap", "trackpad_natural", "three_finger_drag", "home_swipe", "home_swipe_fingers", "wheel_natural", "scroll_smooth", "scroll_momentum", "touchbar"];
+pub const KB_KEYS: [&str; 17] = ["osk_button","profile", "fn_mode", "repeat_delay_ms", "repeat_rate", "scroll_speed_pct", "wheel_lines", "trackpad_tap", "trackpad_natural", "three_finger_drag", "home_swipe", "home_swipe_fingers", "touch_multi_swipe", "wheel_natural", "scroll_smooth", "scroll_momentum", "touchbar"];
 
 pub fn keyboard_entries(env: &Env, core: Arc<dyn Core>) -> Vec<Entry> {
     let mut v = Vec::new();
@@ -202,7 +206,7 @@ pub fn keyboard_entries(env: &Env, core: Arc<dyn Core>) -> Vec<Entry> {
             "repeat_rate": {"type": "integer", "description": "2 to 60 per second, 0 = the kernel's own"},
             "scroll_speed_pct": {"type": "integer", "description": "50 to 300"},
             "wheel_lines": {"type": "integer", "description": "1 to 10"},
-            "trackpad_tap": {"type": "boolean"}, "trackpad_natural": {"type": "boolean"}, "three_finger_drag": {"type": "boolean"}, "home_swipe": {"type": "boolean", "description": "a sideways swipe moves between the groups of Home"}, "home_swipe_fingers": {"type": "integer", "enum": [2, 3], "description": "touchpad fingers for the Home swipe"}, "wheel_natural": {"type": "boolean"}, "scroll_smooth": {"type": "boolean"}, "scroll_momentum": {"type": "boolean"},
+            "trackpad_tap": {"type": "boolean"}, "trackpad_natural": {"type": "boolean"}, "three_finger_drag": {"type": "boolean"}, "home_swipe": {"type": "boolean", "description": "a sideways swipe moves between the groups of Home"}, "home_swipe_fingers": {"type": "integer", "enum": [2, 3], "description": "touchpad fingers for the Home swipe"}, "touch_multi_swipe": {"type": "boolean", "description": "two and three fingers moving sideways on a touch screen turn the groups of Home (on unless turned off)"}, "wheel_natural": {"type": "boolean"}, "scroll_smooth": {"type": "boolean"}, "scroll_momentum": {"type": "boolean"},
             "osk_button": {"type": "string", "enum": ["automatic", "on", "off"], "description": "when the small on-screen keyboard button is offered: automatic (only with a touch screen), on (always) or off (never)"},
             "touchbar": {"type": "string", "enum": ["default", "off", "keys", "strip"], "description": TOUCHBAR_CHOICES.join(",")}}});
         v.push(
@@ -883,6 +887,10 @@ pub fn wrap(cx: &RunCx, inner: Arc<dyn Tools>) -> Arc<dyn Tools> {
     entries.extend(super::chat_runs::entries(&CxChat(cx), &env));
     entries.extend(super::chat_widgets::entries(&CxChat(cx), &env));
     entries.extend(super::chat_hostname::entries(&env, CxChat(cx).core()));
+    entries.extend(super::chat_tales_add::entries(cx, &env));
+    entries.extend(super::chat_app_open::entries(cx, &env));
+    entries.extend(super::chat_open_site::entries(cx, &env));
+    entries.extend(super::chat_annotate::entries(cx, &env));
     entries.extend(super::chat_embedbrowser::entries(&CxChat(cx), &env));
     entries.extend(super::chat_embedcameras::entries(&CxChat(cx), &env));
     entries.extend(super::chat_features::entries(&CxChat(cx), &env));
@@ -933,6 +941,10 @@ pub fn prompt_rules(admin: bool) -> String {
     s.push_str(super::chat_runs::PROMPT_RULE);
     s.push_str(super::chat_widgets::PROMPT_RULE);
     s.push_str(super::chat_hostname::PROMPT_RULE);
+    s.push_str(super::chat_tales_add::PROMPT_RULE);
+    s.push_str(super::chat_app_open::PROMPT_RULE);
+    s.push_str(super::chat_open_site::PROMPT_RULE);
+    s.push_str(super::chat_annotate::PROMPT_RULE);
     s.push_str(super::chat_embedbrowser::PROMPT_RULE);
     s.push_str(super::chat_embedcameras::PROMPT_RULE);
     s.push_str(super::chat_features::PROMPT_RULE);

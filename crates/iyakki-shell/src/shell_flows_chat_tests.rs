@@ -44,6 +44,8 @@ fn rig(tag: &str) -> (Shell, Seen, String, String, String, std::sync::MutexGuard
     }
     let mut sh = Shell::new(e);
     login(&mut sh, tag, "fcpass12345");
+    // the usual FLOWS and the usual chat (the flow chip belongs to it) are what these tests drive; the new screens are the default since 2026-12-16
+    go_classic(&sh, tag, &[]);
     let policy = sh.session.as_ref().unwrap().policy.clone();
     let env = FlowEnv::open(&iyakki_agent::services::Services::from_handle(&sh.env.services), tag, &policy).unwrap();
     for f in env.summaries().iter().filter(|f| f.id.starts_with("00-fc-")) {
@@ -154,7 +156,6 @@ fn leaving_flows_keeps_the_flow_as_context_in_the_chat_tile_with_a_chip_that_det
     key(&mut sh, Key::Esc);
     assert_eq!(sh.screen_name(), "launcher");
     // F-SDK-3506: the SDK Chat is the default; the flow chip belongs to the usual chat, so the person went back to it
-    sh.cx_for_test().unwrap().core.app_data().set("fcsticky", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY, "classic-chat").unwrap();
     assert!(sh.open_for_demo("chat"), "{}", sh.screen_name());
     sh.handle(&Event::Tick);
     let mut g = Gfx::new(1280, 720);

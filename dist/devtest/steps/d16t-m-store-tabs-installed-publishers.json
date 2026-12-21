@@ -1,0 +1,89 @@
+{
+ "name": "d16t (tolerant, words) m: STORE visits Discover, Installed (Type, Updates, View, Search what is installed), Publishers (IYAKKI, Official, apps) and Setup; each draws its own content; nothing is installed or changed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Discover"
+  },
+  {
+   "tap": "Installed"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Type"
+  },
+  {
+   "expect-text": "Updates"
+  },
+  {
+   "expect-text": "View:"
+  },
+  {
+   "expect-text": "Search"
+  },
+  {
+   "expect-text": "what"
+  },
+  {
+   "expect-text": "installed"
+  },
+  {
+   "tap": "Publishers"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "IYAKKI"
+  },
+  {
+   "expect-text": "Official"
+  },
+  {
+   "expect-text": "apps"
+  },
+  {
+   "tap": "Setup"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Install"
+  },
+  {
+   "expect-text": "all"
+  },
+  {
+   "expect-text": "recommended"
+  },
+  {
+   "tap": "Discover"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -46,6 +46,8 @@ pub use url::{form_urlencode, SearchEngine, Url};
 #[cfg(test)]
 mod pinned_tests;
 #[cfg(test)]
+mod image_text_tests;
+#[cfg(test)]
 mod doc_serde_tests;
 #[cfg(test)]
 mod fuzzkit;

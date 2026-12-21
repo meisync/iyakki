@@ -18,6 +18,7 @@ serde_json = "1"
 iyakki-zram.workspace = true
 iyakki-drivers.workspace = true
 iyakki-storage.workspace = true
+iyakki-clock.workspace = true
 iyakki-approot = { path = "../iyakki-approot" }
 # F-SDK-1380: the drawing and input toolkit, for the input device layer that moves here (it depends on no iyakki crate, so no cycle)
 iyakki-uikit = { path = "../iyakki-uikit" }
@@ -37,3 +38,4 @@ test-support = []
 
 [dev-dependencies]
 iyakki-core-fake = { workspace = true }
+iyakki-testkit = { path = "../iyakki-testkit" }

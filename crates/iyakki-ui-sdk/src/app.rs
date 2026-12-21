@@ -18,6 +18,11 @@ pub trait UiApp {
     /// The app id (the dock, the launcher and the policy know it by this).
     fn id(&self) -> &'static str;
     fn title(&self) -> String;
+    /// KI-26600: the name of the page, tab or section that shows right now, when the app has them ("Network" in Settings). Developer mode's
+    /// `iyakki dev state` reports it as `page`, so a test step `expect-page Network` can match. Empty: the app has no pages (the default).
+    fn page(&self) -> String {
+        String::new()
+    }
     /// A badge and a status line for this app's dock icon, asked after every event.
     fn dock_status(&self) -> Option<DockStatus> {
         None
@@ -27,6 +32,10 @@ pub trait UiApp {
     fn wants_keyboard(&self) -> bool {
         false
     }
+    /// KI-50904: a press landed outside every text box while [`UiApp::wants_keyboard`] said a box has the keys: let go of it (stop sending it keys and text, draw it
+    /// without its ring). The host asks once per press; a press on a text box is not asked (the app decides, as it always did). The default does nothing, so an
+    /// app that never overrides it behaves as before. To remove: this method and `Host::blur_outside`.
+    fn blur_text(&mut self) {}
     /// The shell opened this app because another app asked for one thing in it (the K8S tile asks the Terminal for a shell in a pod): plain text,
     /// never a secret. The default does nothing.
     fn open_item(&mut self, _item: &str) {}
@@ -73,11 +82,24 @@ pub trait UiApp {
     fn wants_pointer(&self) -> bool {
         false
     }
+    /// KI-31000: True when the app selects text with the mouse (a conversation, a log): the shell then gives it the press of the primary button that
+    /// no control took, the moves while it is held and the lift, as `UiEvent::Pointer` (id 0, in the app's own units), so a drag, a double click and a
+    /// triple click reach the text. No other app is sent a press, and nothing else changes for it. To remove: delete this method, `Host::wants_text_select`
+    /// and the three arms of `SdkAppTile::handle` that read it.
+    fn wants_text_select(&self) -> bool {
+        false
+    }
     /// F-SDK-7908: True when the app wants a right click anywhere in its pane (not only over a picture, as `wants_pointer` does): the shell sends it as
     /// `UiEvent::Pointer` with id `event::SECONDARY`, a press and then a lift, in the app's own units. Nothing else changes for the app (no raw moves, no
     /// primary-button pointer). An app that does not say so costs nothing and behaves as before. To remove: delete this method and the shell's use of it.
     fn wants_secondary(&self) -> bool {
         false
+    }
+    /// KI-31101: an app whose words the person selects says here, for the right-click menu of the shell, whether words are selected now: `Some(true)` offers
+    /// Copy and Select all, `Some(false)` Select all only (the shell carries them out as Ctrl+C and Ctrl+A sent to the app, and adds "Clipboard history" itself);
+    /// `None` (the default) adds nothing. To remove: this method, `Host::text_selected` and `SdkAppTile::context_items`.
+    fn text_selected(&self) -> Option<bool> {
+        None
     }
     /// Files are being dragged over the window (`true`) or left it (`false`) (window mode). An app that draws its own drop overlay (the `drop_overlay`
     /// widget, naming where a drop goes) takes the news and answers `true`; the default answers `false` and the shell draws its own.
@@ -98,6 +120,13 @@ pub trait UiApp {
     /// from a long press). The desktop shell then tells the host every finger of a touch screen (`Host::finger`) and keeps back the wheel steps
     /// the same finger makes, so the list is not scrolled twice; a tap is still the shell's own click. Any other app costs nothing and behaves as before.
     fn wants_touch(&self) -> bool {
+        false
+    }
+    /// KI-41400: true when the app takes a drag of the mouse's primary button as it takes a finger's (`Gesture::DragStart`, `Drag`, `DragEnd` through
+    /// `wants_touch`): a graph that pans, moves a box and joins by its handle. The shell then tells the finger's gestures for the mouse's drag too; a press
+    /// and release without travel stays a click. Only for an app that also says `wants_touch`; a page that scrolls by a finger's drag leaves it off, as its
+    /// mouse drag selects text. Default false.
+    fn wants_mouse_drag(&self) -> bool {
         false
     }
     /// F-SDK-740 (lane W6-1): true when a fast lift of a finger's up or down drag should go on for a while (a page, a list: the host keeps the drag
@@ -138,6 +167,13 @@ pub trait UiApp {
     /// [`UiApp::run_tool`]. The default offers none.
     fn tool_specs(&self) -> Vec<crate::assistant::ToolSpec> {
         Vec::new()
+    }
+    /// What this app says about the tools it offers and the skills that teach the assistant to use them (F-ASSIST-58, [`crate::declare`]): the one-line purpose
+    /// of each tool, the words a person uses, whether it is always loaded, and the app's skills. Build it with [`crate::declare::tools_from_specs`] so it
+    /// follows `tool_specs`. A built-in app is registered with the core's registry at start-up; every consumer (the Claude Code bridge, the built-in loop, tool
+    /// search, the Settings tools page, skill selection) reads that one place. The default declares nothing (the tools are still offered, with no hints).
+    fn declaration(&self) -> crate::declare::AppDecl {
+        crate::declare::AppDecl::default()
     }
     /// Run one of the tools listed by [`UiApp::tool_specs`] (`tool` is the app's own name, `args_json` the arguments as JSON text); the answer is a sentence.
     fn run_tool(&mut self, tool: &str, _args_json: &str) -> Result<String, String> {

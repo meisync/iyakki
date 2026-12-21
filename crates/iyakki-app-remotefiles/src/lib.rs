@@ -158,6 +158,10 @@ pub struct RemoteFilesApp {
     sort: SortBy,
     ascending: bool,
     transfers: Vec<TransferInfo>,
+    /// An upload into the open folder finished: read the folder again as soon as nothing else is pending (F-SDK-2471).
+    relist: bool,
+    /// The uploads already seen finished (so each one reads the folder again once).
+    seen_done: Vec<u64>,
     note: Option<(String, bool)>,
     tick: u64,
     /// The buttons the last frame left out of the tool bar (their label and action): the rows of the More menu.
@@ -183,7 +187,7 @@ impl RemoteFilesApp {
         let mut tlist = ListView::new(A_TLIST, Select::Single);
         tlist.pick.searchable = false;
         tlist.style = ListStyle::Cards;
-        RemoteFilesApp { port, loaded: false, step: Step::Connections, dlg: None, list, tlist, pending: None, session: None, conn: String::new(), path: "/".into(), entries: Vec::new(), sort: SortBy::Name, ascending: true, transfers: Vec::new(), note: None, tick: 0, hidden: Vec::new(), more_open: Vec::new() }
+        RemoteFilesApp { port, loaded: false, step: Step::Connections, dlg: None, list, tlist, pending: None, session: None, conn: String::new(), path: "/".into(), entries: Vec::new(), sort: SortBy::Name, ascending: true, transfers: Vec::new(), relist: false, seen_done: Vec::new(), note: None, tick: 0, hidden: Vec::new(), more_open: Vec::new() }
     }
 
     /// An app over a manager that is not there: what a host shows before it has the core (every call says so in words).
@@ -387,6 +391,21 @@ impl RemoteFilesApp {
 
     fn refresh_transfers(&mut self) {
         self.transfers = self.port.transfers();
+        // an upload that finished into the folder on screen: the listing must show the file, so a second drop of its name asks before it replaces
+        let folder = clean_path(&self.path);
+        for t in self.transfers.iter().filter(|t| !t.download && t.state == State::Done) {
+            if self.seen_done.contains(&t.id) {
+                continue;
+            }
+            self.seen_done.push(t.id);
+            if self.session.is_some() && clean_path(t.remote.rsplit_once('/').map(|(d, _)| d).filter(|d| !d.is_empty()).unwrap_or("/")) == folder {
+                self.relist = true;
+            }
+        }
+        if self.relist && self.pending.is_none() && matches!(self.step, Step::Browse) {
+            self.relist = false;
+            self.go(&folder);
+        }
         if matches!(self.step, Step::Transfers) {
             self.fill_transfers();
         }

@@ -67,6 +67,8 @@ struct State {
     refuse_open: Option<String>,
     /// F-SDK-8303: the core lists no model (an offline computer or none set up); `models` answers empty.
     no_models: bool,
+    /// KI-37600: the list is the one default row with the cost `no model set up`, as the real core lists it when nothing is set up.
+    no_model_set_up: bool,
     /// The people who kept Auto-approve safe.
     kept: Vec<String>,
     /// F-IDE-42: this computer is a trusted dev computer (what the core knows; a test sets it).
@@ -136,6 +138,10 @@ impl FakeAssistant {
     }
 
     /// F-SDK-8303: make `models` answer empty (`true`) or the two test models again (`false`). To remove: delete this method, the field and the check in `models`.
+    pub fn set_no_model_set_up(&self, on: bool) {
+        lock(&self.st).no_model_set_up = on;
+    }
+
     pub fn set_no_models(&self, on: bool) {
         lock(&self.st).no_models = on;
     }
@@ -245,6 +251,9 @@ impl Assistant for FakeAssistant {
     fn models(&self, _: &str) -> Vec<Choice> {
         if lock(&self.st).no_models {
             return Vec::new();
+        }
+        if lock(&self.st).no_model_set_up {
+            return vec![Choice { id: "default".into(), label: "Settings model".into(), cost: iyakki_ui_sdk::assistant::COST_NO_MODEL.into(), ..Default::default() }];
         }
         let mut v = vec![Choice { id: "scripted".into(), label: "Scripted test model".into(), ..Default::default() }, Choice { id: "second".into(), label: "Second test model".into(), ..Default::default() }];
         v.extend(lock(&self.st).extra_models.iter().cloned());

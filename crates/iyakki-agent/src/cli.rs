@@ -129,6 +129,25 @@ const FULL_ONLY: &[&str] = &["detect", "net", "scan", "mkdir", "write", "powerof
 #[path = "cli_linux.rs"]
 mod linux;
 
+/// KI-48204: what to use instead of a command the read-only terminal does not have, in one short sentence.
+pub(crate) fn terminal_hint(cmd: &str) -> String {
+    let t = match cmd {
+        "cd" => "There is no working folder to change: give the full path to list_dir, read_file or write_file.",
+        "find" | "tree" | "du" | "stat" | "file" => "Use list_dir to look at folders and read_file to read a file.",
+        "which" | "whereis" | "type" | "command" => "list_clis shows which command-line tools are installed; cluster_status shows the cluster.",
+        "docker" | "podman" | "buildah" | "nerdctl" => "There is no container engine here and none is to be installed: build the image in the cluster with image_build (image_builder_status first).",
+        "kubectl" | "k3s" | "helm" | "npm" | "node" | "pip" | "python" | "python3" | "make" | "cargo" | "git" | "curl" | "wget" => "Installed tools run with run_command (program and args, the person approves); the k8s_* tools work on the cluster.",
+        "mkdir" | "touch" | "tee" | "cp" | "mv" | "install" => "Files are made with write_file (folders are created by it).",
+        "rm" | "rmdir" => "Files are removed with delete_file.",
+        _ => "",
+    };
+    if t.is_empty() {
+        format!("The terminal runs only: {}, echo, cat, ls, pwd, whoami. For files use list_dir, read_file and write_file; for programs run_command.", crate::textcmd::COMMANDS.join(", "))
+    } else {
+        t.to_string()
+    }
+}
+
 impl Cli {
     pub fn new(user: &str, policy: Policy, host: Arc<dyn HostApi>) -> Cli {
         let home = crate::scope::user_home(user);
@@ -319,7 +338,7 @@ impl Cli {
                     self.dispatch(cmd, rest).map_err(|e| format!("{cmd}: {e}"))?.text
                 });
             } else if readonly {
-                return Err(format!("{cmd}: not available here (the assistant may use: {}, echo, cat, ls, pwd, whoami)", crate::textcmd::COMMANDS.join(", ")));
+                return Err(format!("{cmd}: not available here. {}", terminal_hint(cmd)));
             } else {
                 return Err(format!("{cmd}: cannot be used {}", if i == 0 { "in a pipe" } else { "after a pipe: it does not read input" }));
             }
@@ -568,18 +587,38 @@ impl Cli {
                 out("")
             }
             "ls" => {
-                let p = self.resolve(if rest.is_empty() { "." } else { rest })?;
+                // KI-50902: leading `-x` words are flags (`-a` and `-1` change nothing here, every name is listed one per line; `-l` adds the size), `--` ends them
+                let (mut long, mut path_words, mut flags_over) = (false, Vec::new(), false);
+                for w in rest.split_whitespace() {
+                    if !flags_over && w == "--" {
+                        flags_over = true;
+                    } else if !flags_over && w.len() > 1 && w.starts_with('-') {
+                        for f in w[1..].chars() {
+                            match f {
+                                'l' => long = true,
+                                'a' | 'A' | '1' | 'h' | 'F' | 'p' => {}
+                                other => return Err(format!("ls: unknown option -{other} (this ls knows -l -a -A -1 -h)")),
+                            }
+                        }
+                    } else {
+                        path_words.push(w);
+                    }
+                }
+                let path_text = path_words.join(" ");
+                let p = self.resolve(if path_text.is_empty() { "." } else { &path_text })?;
                 self.readable(&p)?;
-                let mut names: Vec<String> = std::fs::read_dir(&p)
+                let mut entries: Vec<(String, String)> = std::fs::read_dir(&p)
                     .map_err(|e| e.to_string())?
                     .flatten()
                     .map(|e| {
                         let d = e.file_type().is_ok_and(|t| t.is_dir());
-                        format!("{}{}", e.file_name().to_string_lossy(), if d { "/" } else { "" })
+                        let name = format!("{}{}", e.file_name().to_string_lossy(), if d { "/" } else { "" });
+                        let line = if long { format!("{} {:>9} {}", if d { "d" } else { "-" }, e.metadata().map_or(0, |m| m.len()), name) } else { name.clone() };
+                        (name, line)
                     })
                     .collect();
-                names.sort();
-                out(names.join("\n"))
+                entries.sort();
+                out(entries.into_iter().map(|(_, l)| l).collect::<Vec<_>>().join("\n"))
             }
             "cat" => {
                 let p = self.resolve(rest)?;
@@ -848,6 +887,9 @@ pub(crate) mod tests {
     fn sandbox_dirs() -> (PathBuf, PathBuf) {
         let root = std::env::temp_dir().join(format!("iyakki-cli-{}-{:?}", std::process::id(), std::thread::current().id())).join("x");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
+        std::fs::create_dir_all(&root).unwrap();
+        // the real path: on a Mac the temp folder is under /var, a link to /private/var, and the scope check works on real paths (the tests of this file failed there until 2026-12-20)
+        let root = std::fs::canonicalize(&root).unwrap();
         let (mine, other) = (root.join("alice"), root.join("bob"));
         std::fs::create_dir_all(&mine).unwrap();
         std::fs::create_dir_all(&other).unwrap();
@@ -883,7 +925,103 @@ pub(crate) mod tests {
         assert_eq!(c.exec("pwd").text, mine.display().to_string());
     }
 
+    /// KI-48204: a refused line names the tool that does the same, so the model stops trying `cd`, `find`, `which` or `docker` again and again.
+    #[test]
+    fn a_refused_terminal_line_names_the_tool_to_use_instead() {
+        let (mine, _) = sandbox_dirs();
+        let (mut c, _) = cli_with(Role::Admin, &mine);
+        for (line, tool) in [
+            ("cd /home/admin/repo", "list_dir"),
+            ("find . -name package.json", "list_dir"),
+            ("which node", "list_clis"),
+            ("docker build -t web .", "image_build"),
+            ("podman ps", "image_build"),
+            ("kubectl get pods", "run_command"),
+            ("npm install", "run_command"),
+            ("mkdir deploy", "write_file"),
+            ("touch a.txt", "write_file"),
+            ("rm a.txt", "delete_file"),
+        ] {
+            let e = c.run_readonly(line).unwrap_err();
+            assert!(e.contains("not available here") && e.contains(tool), "{line}: {e}");
+            assert!(e.len() < 520, "{line}: the refusal stays short ({} bytes)", e.len());
+        }
+        // a word with no better tool still gets the list of what the terminal has and the three file tools
+        let e = c.run_readonly("frobnicate").unwrap_err();
+        assert!(e.contains("not available here") && e.contains("grep") && e.contains("list_dir") && e.contains("read_file"), "{e}");
+        // the commands that work are not touched
+        assert_eq!(c.run_readonly("echo hi | tr h H").unwrap(), "Hi\n");
+    }
+
     /// KI-5801: a person can remove, copy and move their own files from the command line, inside the folders their account may write, and nowhere else.
+    #[test]
+fn ls_flags_stay_flags_and_never_become_a_path() {
+    // KI-50902 (Pi 5, 2026-12-20): `ls -la` failed with "no such directory: <work folder>/-la"
+    let (mine, _other) = sandbox_dirs();
+    let (mut c, _) = cli_with(Role::User, &mine);
+    assert_eq!(c.exec("ls").text, "a.txt\nsneaky");
+    for flags in ["ls -la", "ls -l -a", "ls -a", "ls -1", "ls -lah", "ls -la ."] {
+        let t = c.exec(flags).text;
+        assert!(!t.contains("no such directory") && !t.contains("-la") && t.contains("a.txt"), "{flags}: {t}");
+    }
+    let long = c.exec("ls -l").text;
+    assert!(long.lines().any(|l| l.contains("a.txt") && l.split_whitespace().count() >= 3), "long format has a size column: {long}");
+    assert!(c.exec("ls -Z").text.contains("unknown option"), "an unknown flag is said, not treated as a path: {}", c.exec("ls -Z").text);
+    assert!(!c.exec("ls -- -la").text.contains("a.txt"), "after `--` a dash word is a path, and there is none of that name");
+}
+
+#[test]
+    fn ls_names_agree_with_the_systems_own_ls_on_a_real_folder_for_every_flag_set() {
+        // KI-50902 / F-CHAT-110 (a real folder and the system's own `ls`, 2026-12-20): the in-process `ls` is run on a REAL folder with plain files, a hidden file, a folder, a program
+        // and a link, and for each flag set it must print every name the computer's own `ls` prints for the same flags (the computer's `ls` is the reference; the order, the long-format
+        // columns and the `/` after a folder differ, so the NAMES are compared as sets without that sign). It may print more: the in-process `ls` shows the hidden file without `-a`
+        // (KI-54000), and marks only folders with `/` for `-F` where the computer's `ls` also marks programs and links. To remove: delete this test.
+        use std::os::unix::fs::PermissionsExt;
+        let (mine, _other) = sandbox_dirs();
+        std::fs::write(mine.join(".hidden"), "h").unwrap();
+        std::fs::write(mine.join("Zed.md"), "z").unwrap();
+        std::fs::create_dir_all(mine.join("docs")).unwrap();
+        std::fs::write(mine.join("run.sh"), "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(mine.join("run.sh"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(mine.join("big.bin"), vec![0u8; 5000]).unwrap();
+        let (mut c, _) = cli_with(Role::User, &mine);
+        let names = |text: &str, long: bool| -> std::collections::BTreeSet<String> {
+            text.lines()
+                .filter(|l| !l.starts_with("total") && !l.trim().is_empty())
+                .map(|l| {
+                    let l = l.split(" -> ").next().unwrap_or(l);
+                    let n = if long { l.split_whitespace().last().unwrap_or("") } else { l.trim() };
+                    n.trim_end_matches(['/', '*', '@', '=', '|']).to_string()
+                })
+                .filter(|n| n != "." && n != "..")
+                .collect()
+        };
+        let mut said = Vec::new();
+        for flags in ["", "-a", "-A", "-1", "-p", "-F", "-l", "-la", "-lh", "-lA"] {
+            let mut sys = std::process::Command::new("ls");
+            if !flags.is_empty() {
+                sys.arg(flags);
+            }
+            let sys = sys.current_dir(&mine).output().unwrap();
+            assert!(sys.status.success(), "the computer's ls ran with {flags:?}");
+            let long = flags.contains('l');
+            let ours = c.exec(&format!("ls {flags}")).text;
+            assert!(!ours.contains("unknown option") && !ours.contains("no such directory"), "ls {flags}: {ours}");
+            let (want, got) = (names(&String::from_utf8_lossy(&sys.stdout), long), names(&ours, long));
+            let missing: Vec<_> = want.difference(&got).collect();
+            if !missing.is_empty() {
+                said.push(format!("ls {flags}: the system's ls names {missing:?} that ours does not"));
+            }
+            if flags.contains('a') || flags.contains('A') {
+                assert!(got.contains(".hidden"), "ls {flags} shows the hidden file: {got:?}");
+            }
+        }
+        assert!(said.is_empty(), "{}", said.join("\n"));
+        // the long format has a size column that is the real size of the real file
+        let long = c.exec("ls -l").text;
+        assert!(long.lines().any(|l| l.contains("big.bin") && l.split_whitespace().any(|w| w == "5000")), "{long}");
+    }
+
     #[test]
     fn rm_cp_mv_and_rmdir_work_on_own_files_only() {
         let (mine, other) = sandbox_dirs();

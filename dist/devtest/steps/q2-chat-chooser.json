@@ -1,0 +1,128 @@
+{
+ "name": "q2: CHAT: the Model chip opens the one chooser (vendor chips All, Claude, GPT, Gemini, Local, Search, the Settings model row, the keyless group with its two services, Manage models with its Agents and Models tabs); Local, the group and Cancel work; nothing is installed, signed in or chosen",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "expect-control": "Role: default"
+  },
+  {
+   "expect-control": "Try a free model"
+  },
+  {
+   "expect-control": "Strategy"
+  },
+  {
+   "tap": "Model: default"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Model chooser"
+  },
+  {
+   "expect-control": "All"
+  },
+  {
+   "expect-control": "Claude"
+  },
+  {
+   "expect-control": "GPT"
+  },
+  {
+   "expect-control": "Gemini"
+  },
+  {
+   "expect-control": "Local"
+  },
+  {
+   "expect-control": "Manage models"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "expect-control": "Settings model"
+  },
+  {
+   "expect-control": "Try without a key \u00b7 2 models"
+  },
+  {
+   "tap": "Try without a key \u00b7 2 models"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Kilo AI Gateway"
+  },
+  {
+   "expect-control": "OVHcloud AI Endpoints"
+  },
+  {
+   "tap": "Local"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Clear"
+  },
+  {
+   "tap": "Manage models"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Back to the models"
+  },
+  {
+   "expect-control": "Agents"
+  },
+  {
+   "expect-control": "Models"
+  },
+  {
+   "tap": "Back to the models"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "expect-control": "Try a free model"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

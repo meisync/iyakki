@@ -57,7 +57,7 @@ impl WidgetsPanel {
         let s = self.port.state();
         self.kit.set(vec![
             Section::new("Widget board", vec![Spec::switch("widgets", "Show the widget board on the home screen", "Clock, calendar and today. Nothing leaves this computer.", s.widgets)]),
-            Section::new("Stock news", vec![Spec::switch("news", "Show stock news on the home screen", "Up to 3 headlines per symbol from Finnhub. Needs the stock bar.", s.news)]),
+            Section::new("Stock news", vec![Spec::switch("news", "Show stock news on the home screen", "Adds a news icon to the Stocks widget: it opens a list of the latest headlines (up to 3 per symbol, from Finnhub). Needs the stock bar.", s.news)]),
             Section::new("Morning brief", vec![
                 Spec::switch("brief", "Make a morning brief", &format!("Once a day from {}, left in your inbox. Needs the stock bar. Not advice.", s.brief_at), s.brief),
                 Spec::switch("aloud", "Read the brief aloud", "Said through your reading voice when the brief is made.", s.brief_aloud),
@@ -399,9 +399,10 @@ impl SettingsPanel for WidgetsPanel {
             "desktop_widgets_status" => {
                 let s = self.port.state();
                 Ok(format!(
-                    "Widget board {}, stock bar {}, watch list {}. Your yes: {}. Finnhub key: {}.",
+                    "Widget board {}, stock bar {}, stock news {} (the news icon of the Stocks widget), watch list {}. Your yes: {}. Finnhub key: {}.",
                     if s.widgets { "on" } else { "off" },
                     if s.stock_bar { "on" } else { "off" },
+                    if s.news { "on" } else { "off" },
                     s.symbols.join(", "),
                     s.consent.as_deref().map_or("not given".to_string(), |d| format!("given on {d}")),
                     match s.key {
@@ -412,8 +413,8 @@ impl SettingsPanel for WidgetsPanel {
                 ))
             }
             "stock_brief" => Ok("The brief is made by the core: make one with the Brief now button, or ask the core's stock_brief tool.".to_string()),
-            "quotes_refresh" => Ok("The core fetches: use the Refresh stocks or Refresh news button on the home screen, or ask the core's quotes_refresh tool.".to_string()),
-            "stock_news" => Ok(format!("Stock news is {}. It shows up to 3 recent headlines per watched symbol on the home screen and needs the stock bar (your yes and your Finnhub key).", if self.port.state().news { "on" } else { "off" })),
+            "quotes_refresh" => Ok("The core fetches: use the Refresh button of the Stocks widget on the home screen (it refreshes the prices and the news), or ask the core's quotes_refresh tool.".to_string()),
+            "stock_news" => Ok(format!("Stock news is {}. The news is the news icon in the header of the Stocks widget on the home screen: it opens a popup with up to 3 recent headlines per watched symbol. It needs the stock bar (your yes and your Finnhub key). There is no News widget of its own any more.", if self.port.state().news { "on" } else { "off" })),
             "desktop_widgets_set" => Err("Changing the widgets asks the person, so the core's own tool of the same name does it.".into()),
             other => Err(format!("this page has no tool {other}")),
         }

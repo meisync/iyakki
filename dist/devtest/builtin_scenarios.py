@@ -311,7 +311,7 @@ def text_size(t):
 #   expect-text REGEX | expect-not-blank | expect-page NAME | skip-unless-button LABEL | restore-click LABEL
 #   scroll down|up [X Y [DISTANCE]]       the mouse wheel (a guarded vertical swipe; the middle of the screen when no place is given)
 #   expect-scrollbar | expect-no-scrollbar | skip-unless-scrollbar     the scrollbar detector on the last shot (`skip-unless` skips a page that does not scroll)
-#   expect-changed                         the last shot differs from the one before it (the wheel moved the page)
+#   expect-changed [MIN]                   the last shot differs from the one before it by more than MIN percent (default 0.05; the wheel moved the page)
 # `restore-click` registers a click that runs at the end even when a check failed.
 
 # Extra verbs (dist/autotest/verbs.py registers them): verb -> fn(t, arg). A scenario file may also carry the autotest headers
@@ -368,6 +368,19 @@ def _register_text(path):
                 t.dev.text(arg)
             elif verb == "click":
                 t.dev.click(arg)
+            elif verb == "key-until":
+                # `key-until KEY[,KEY] REGEX`: press the key (or the keys in turn, e.g. Down,Enter) until the state text matches REGEX (at most six rounds), else the scenario fails
+                key, _, rx = arg.partition(" ")
+                for _n in range(6):
+                    st0 = t.dev.state()
+                    if st0.search(rx.strip()) is not None:
+                        break
+                    for k1 in key.split(","):
+                        t.dev.key(k1)
+                    time.sleep(0.6)
+                else:
+                    if t.dev.state().search(rx.strip()) is None:
+                        raise devui.CheckFailed("key-until: %r never showed %r after six presses" % (key, rx.strip()))
             elif verb == "tap-text":
                 t.dev.tap_text(arg)  # a touch tap on a line of text (a row that is not a button, such as a collapsed CHECK-UP step)
             elif verb == "click-sidebar":
@@ -445,7 +458,8 @@ def _register_text(path):
                 if prev[0] is None:
                     raise devui.CheckFailed("expect-changed needs an earlier shot and a scroll in between")
                 d = t.differs(prev[0], now)
-                t.check("the screen changed", d is not None and d > 0.05, "difference %s" % (None if d is None else round(d, 3)))
+                # `expect-changed MIN` lowers the bar (percent of the picture) for a small change such as a focus ring moving
+                t.check("the screen changed", d is not None and d > (float(arg) if arg else 0.05), "difference %s" % (None if d is None else round(d, 3)))
             elif verb == "restore-click":
                 t.on_restore(lambda a=arg: t.dev.click(a), "click " + arg)
             elif verb in EXTRA_VERBS:

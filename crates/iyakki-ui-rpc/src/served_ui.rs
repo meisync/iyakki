@@ -83,7 +83,7 @@ fn self_terminal(rpc: &crate::Rpc, obj: u64) -> Arc<dyn iyakki_core_api::Termina
 /// Every method of the `Core` trait that the program's handle (`SocketCore`) answers from the core over the socket.
 pub const SERVED: &[&str] = &[
     "app_actions", "app_data", "app_events", "app_status", "app_tools", "assistant", "audio_route",
-    "open_address", "pq_security", "audio_route_at", "braille", "browser", "cameras", "cloud", "cues", "desktop", "file_scope", "files", "flows_view", "home_files", "host", "host_files", "media", "mixer", "monitors", "port_files", "session_resume", "settings_view", "sound", "startup", "terminal", "ui_socket", "vault_view",
+    "open_address", "pq_security", "audio_route_at", "braille", "browser", "cameras", "cloud", "cues", "desktop", "file_scope", "files", "flows_view", "home_files", "host", "host_files", "media", "mixer", "monitors", "port_files", "session_resume", "settings_view", "sound", "startup", "stereo", "terminal", "ui_socket", "vault_view",
 ];
 
 /// Every other method of the `Core` trait: it stays the quiet default of the program, with the reason. (`tests/served_facets.rs` compares both

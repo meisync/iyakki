@@ -1,0 +1,149 @@
+{
+ "name": "d16t (tolerant, words) q2: DASH: the start page with New dashboard, Import, Open, Share, Delete and Sources, the data source of this cluster, and the templates that say what they need; Sources lists the data source with Add, Edit, Connection options, Use as default, Test and Remove, and Add source asks what kind of data source (Prometheus, Elasticsearch, ClickHouse, DuckDB, Neo4j, S3, Kubernetes) before Cancel closes it; nothing is created, tested or deleted",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "DASH"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "New dashboard"
+  },
+  {
+   "expect-control": "Import"
+  },
+  {
+   "expect-control": "Open"
+  },
+  {
+   "expect-control": "Share"
+  },
+  {
+   "expect-control": "Delete"
+  },
+  {
+   "expect-control": "Sources"
+  },
+  {
+   "expect-text": "DASHBOARDS"
+  },
+  {
+   "expect-text": "needs"
+  },
+  {
+   "expect-text": "Prometheus"
+  },
+  {
+   "expect-text": "Local"
+  },
+  {
+   "expect-text": "cluster"
+  },
+  {
+   "expect-text": "(k3s)"
+  },
+  {
+   "expect-text": "Kubernetes"
+  },
+  {
+   "expect-text": "pods"
+  },
+  {
+   "expect-text": "(kube-state-metrics)"
+  },
+  {
+   "tap": "Sources"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Add source"
+  },
+  {
+   "expect-control": "Edit"
+  },
+  {
+   "expect-control": "Connection options"
+  },
+  {
+   "expect-control": "Use as default"
+  },
+  {
+   "expect-control": "Test"
+  },
+  {
+   "expect-control": "Remove"
+  },
+  {
+   "tap": "Add source"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "What"
+  },
+  {
+   "expect-text": "kind"
+  },
+  {
+   "expect-text": "data"
+  },
+  {
+   "expect-text": "source?"
+  },
+  {
+   "expect-text": "Prometheus"
+  },
+  {
+   "expect-text": "DuckDB"
+  },
+  {
+   "expect-text": "Neo4j"
+  },
+  {
+   "expect-text": "Object"
+  },
+  {
+   "expect-text": "storage"
+  },
+  {
+   "expect-text": "Use"
+  },
+  {
+   "expect-text": "read-only"
+  },
+  {
+   "expect-text": "account"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Add source"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

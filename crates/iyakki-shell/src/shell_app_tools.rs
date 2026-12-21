@@ -22,7 +22,14 @@ const TELL_AGAIN_EVERY: u64 = 150;
 pub const OFFER_KEY: &str = "app-tools-offer";
 
 /// F-SDK-7412: the app id under which the shell offers the background list and `app_foreground`.
-pub const BACKGROUND_APP: &str = "shell";
+pub const BACKGROUND_APP: &str = iyakki_core_api::apptools::SHELL_APP;
+
+/// KI-24300: the shell's tool that opens Tales on a saved story.
+pub const TALES_SHOW: &str = "tales_show";
+/// KI-30301: the shell's own tool that puts an app the person may open in front (the core's `app_open` calls it).
+pub const APP_OPEN: &str = "app_open";
+/// KI-48266: the shell's own tool that puts the Browser in front on a web address (the core's `open_site` calls it).
+pub const OPEN_SITE: &str = "open_site";
 
 #[derive(Default)]
 pub(super) struct AppToolsUi {
@@ -70,9 +77,27 @@ impl Shell {
                 push(&mut out, app.as_ref());
             }
         }
+        // KI-24300: the shell's own `tales_show`, offered whether or not Tales is open: the core's `tales_story_add` calls it to put Tales in front on the story it saved
+        if self.session.as_ref().is_some_and(|s| s.policy.allows_app(PApp::Tales)) {
+            out.push(ProgramTool { app: BACKGROUND_APP.to_string(), name: TALES_SHOW.to_string(), description: "Bring Tales to the front on a saved story (id from tales_library_list)".to_string(), schema: "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}".to_string(), ask: true });
+        }
+        // KI-30301: the shell's own `app_open`, offered with nothing open
+        if self.session.is_some() {
+            out.push(ProgramTool { app: BACKGROUND_APP.to_string(), name: APP_OPEN.to_string(), description: "Bring an app the person may open to the front (app id or title)".to_string(), schema: "{\"type\":\"object\",\"properties\":{\"app\":{\"type\":\"string\"}},\"required\":[\"app\"]}".to_string(), ask: true });
+        }
+        // KI-48266: the shell's own `open_site`, for a person whose account may use the Browser
+        if self.session.as_ref().is_some_and(|s| s.policy.allows_app(PApp::Browser)) {
+            out.push(ProgramTool { app: BACKGROUND_APP.to_string(), name: OPEN_SITE.to_string(), description: "Bring the Browser to the front on an https or http address".to_string(), schema: "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}".to_string(), ask: true });
+        }
         // F-SDK-7412: the two tools of the apps in the background are the shell's own, offered while at least one is there
         if !self.bg_is_empty() {
             for t in crate::apps::sdk_background::tool_specs() {
+                out.push(ProgramTool { app: BACKGROUND_APP.to_string(), name: t.name, description: t.description, schema: t.schema, ask: t.ask });
+            }
+        }
+        // F-SHELL-APPTREE: the three tools of the running-apps tree (Shift+Super) are the shell's own, offered after sign-in
+        if self.session.is_some() {
+            for t in crate::apps::sdk_apptree::tool_specs() {
                 out.push(ProgramTool { app: BACKGROUND_APP.to_string(), name: t.name, description: t.description, schema: t.schema, ask: t.ask });
             }
         }
@@ -116,7 +141,18 @@ impl Shell {
         }
     }
 
-    /// Run a call of the assistant in the open app it names.
+    /// The screenless copy of the closed `app`, taken out of the closed list to become its screen; none when there is no copy, when it is another
+    /// person's, or when the app no longer opens as an SDK screen for this person.
+    pub(super) fn take_closed_copy(&mut self, app: PApp, cx: &AppCx) -> Option<Box<dyn App>> {
+        if self.app_tools.closed_user != cx.session.user {
+            return None;
+        }
+        let i = self.app_tools.closed.iter().position(|(p, _)| *p == app)?;
+        crate::apps::sdk_apps::tile_for_in(cx, app, &self.cloud)?;
+        self.app_tools.closed_seen.retain(|p| *p != app);
+        Some(self.app_tools.closed.remove(i).1)
+    }
+
     pub(super) fn run_app_tool_call(&mut self, call: &ToolCall) -> Result<String, String> {
         if self.is_locked() {
             return Err("the screen is locked: the person has to unlock it first".into());
@@ -127,6 +163,57 @@ impl Shell {
         }
         if call.app == BACKGROUND_APP {
             return match call.tool.as_str() {
+                TALES_SHOW => {
+                    let a = crate::apps::sdk_toolargs::Args::parse(&call.args)?;
+                    let id = a.str("id").ok_or("a story id is needed")?.to_string();
+                    if id.is_empty() || id.len() > 120 || id.contains(['/', '\\']) || id.starts_with('.') {
+                        return Err("that is not a story id".into());
+                    }
+                    if !self.session.as_ref().is_some_and(|s| s.policy.allows_app(PApp::Tales)) {
+                        return Err("Tales is not allowed for this account".into());
+                    }
+                    self.open_linked_from_app("tales");
+                    if let (Some(cx), Screen::App(app, _)) = (self.cx(), &mut self.screen) {
+                        app.open_item(&format!("story:{id}"), &cx);
+                    }
+                    mark_stale!(self);
+                    Ok("Tales is in front on the story.".to_string())
+                }
+                OPEN_SITE => {
+                    let a = crate::apps::sdk_toolargs::Args::parse(&call.args)?;
+                    let url = crate::apps::chat_open_site::checked_url(a.str("url").ok_or("an address is needed")?)?;
+                    if !self.session.as_ref().is_some_and(|s| s.policy.allows_app(PApp::Browser)) {
+                        return Err("the Browser is not allowed for this account".into());
+                    }
+                    self.open_linked_from_app("browser");
+                    if let (Some(cx), Screen::App(app, _)) = (self.cx(), &mut self.screen) {
+                        app.open_item(&format!("newtab:{url}"), &cx);
+                    }
+                    mark_stale!(self);
+                    Ok(format!("The Browser is in front on {}.", crate::apps::chat_open_site::host_of(&url)))
+                }
+                APP_OPEN => {
+                    let a = crate::apps::sdk_toolargs::Args::parse(&call.args)?;
+                    let mut want = a.str("app").ok_or("an app id or title is needed")?.trim().to_lowercase();
+                    // KI-36201: BOARD is a tab of the AI IDE, not an app of the policy: it is opened where it lives
+                    let board = want == "board";
+                    if board {
+                        want = "ide".into();
+                    }
+                    let allowed: Vec<PApp> = PApp::ALL.into_iter().filter(|p| self.session.as_ref().is_some_and(|s| s.policy.allows_app(*p))).collect();
+                    let Some(pa) = allowed.iter().copied().find(|p| p.id() == want || p.label().to_lowercase() == want) else {
+                        return Err(format!("there is no app `{want}` you can open; the apps are: {}", allowed.iter().map(|p| p.id()).collect::<Vec<_>>().join(", ")));
+                    };
+                    if board {
+                        // `open_linked_from_app("ide")` is the RUNS jump back to an IDE kept aside; a person asking for the Board opens the IDE itself
+                        self.open(PApp::Ide);
+                    } else {
+                        self.open_linked_from_app(pa.id());
+                    }
+                    mark_stale!(self);
+                    Ok(if board { "ide is in front: the Board is a tab of the AI IDE. The board_* tools (board_view_status, board_undo and the row tools) are there only while a workspace is open in it: open a workspace first, then ask for the tools again.".to_string() } else { format!("{} is in front.", pa.id()) })
+                }
+                "apps_running_tree" | "app_instance_focus" | "app_instance_close" => self.apptree_tool(&call.tool, &call.args),
                 "apps_background_list" => Ok(self.background_words()),
                 "app_foreground" => {
                     let a = crate::apps::sdk_toolargs::Args::parse(&call.args)?;

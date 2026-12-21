@@ -253,6 +253,22 @@ impl VoiceTest {
     }
 }
 
+/// A speech-to-text server found on this computer: its name, its API base (`http://127.0.0.1:13305/api/v1`, with the prefix that server uses) and the ids of
+/// its transcription models (none: it answers but has no speech model).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SttFound {
+    pub name: String,
+    pub base: String,
+    pub models: Vec<String>,
+}
+
+impl SttFound {
+    /// The address the transcription call goes to.
+    pub fn url(&self) -> String {
+        format!("{}/audio/transcriptions", self.base)
+    }
+}
+
 /// What an engine form starts from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EngineForm {
@@ -303,9 +319,23 @@ pub trait VoicePort: AreaPort + JobPort {
     fn start_speak_test(&self, lang: usize) -> Result<(), String>;
     /// Open the voice helper in the person's browser, or disconnect it when it is open.
     fn toggle_helper(&self) -> Result<String, String>;
+    /// Start looking for speech-to-text servers on this computer (a short fixed list of local ports, asked through the core). Never blocks: the answer is read with
+    /// [`VoicePort::take_detected_stt`] on the heartbeat. A port that cannot look says so by answering an empty list at once.
+    fn start_detect_stt(&self) -> Result<(), String> {
+        Ok(())
+    }
+    /// The servers found, once the look has finished (None: still looking, or no look was started).
+    fn take_detected_stt(&self) -> Option<Vec<SttFound>> {
+        Some(Vec::new())
+    }
 }
 
 struct VoiceInner {
+    detected: Vec<SttFound>,
+    detect_hold: bool,
+    detect_started: u32,
+    detect_pending: bool,
+    drafts: Vec<(bool, usize, String, String)>,
     st: VoiceState,
     keys: Vec<String>,
     tests: Vec<VoiceTest>,
@@ -338,7 +368,26 @@ impl MemVoice {
     pub fn new(admin: bool) -> MemVoice {
         let st = VoiceState { status: "Reading aloud with Piper.".into(), ready: true, stt: "none".into(), tts: "Piper (this computer)".into(), auto_send: false, auto_stop: true, keep_listening: false, fix_wording: false, speak_replies: false, align_words: false, pause_ms: 1500, speed_pct: 100, highlight: "Sentence + word".into(), record_cmd: "arecord -q -f S16_LE -r 16000 -c 1 -t raw".into(), play_cmd: "aplay -q".into(), mic: "automatic".into(), may_use: true };
         let speech = HostSpeechMem { engines: vec![("piper".into(), true), ("espeak".into(), true), ("festival".into(), false)], voices: vec!["amy".into(), "ryan".into()], chosen: None, voice: None, helper: Some("not open".into()), rechecks: 0, spoken: vec![] };
-        MemVoice { core: MemCore::new(admin), inner: Arc::new(Mutex::new(VoiceInner { st, keys: vec![], tests: vec![], speech })), refusal: Default::default() }
+        MemVoice { core: MemCore::new(admin), inner: Arc::new(Mutex::new(VoiceInner { detected: vec![], detect_hold: false, detect_started: 0, detect_pending: false, drafts: vec![], st, keys: vec![], tests: vec![], speech })), refusal: Default::default() }
+    }
+    /// The servers the made-up computer answers with when asked for speech-to-text ones.
+    pub fn set_detected(&self, d: Vec<SttFound>) {
+        lock(&self.inner).detected = d;
+    }
+    /// The look stays unfinished until [`MemVoice::release_detect`] (a slow local port).
+    pub fn hold_detect(&self) {
+        lock(&self.inner).detect_hold = true;
+    }
+    pub fn release_detect(&self) {
+        lock(&self.inner).detect_hold = false;
+    }
+    /// How many looks were started.
+    pub fn detects(&self) -> u32 {
+        lock(&self.inner).detect_started
+    }
+    /// The engines saved: (speech to text, kind, target, model).
+    pub fn drafts(&self) -> Vec<(bool, usize, String, String)> {
+        lock(&self.inner).drafts.clone()
     }
     /// The person's account has no voice permission.
     pub fn forbid_use(&self) {
@@ -400,7 +449,23 @@ impl VoicePort for MemVoice {
         })
     }
     fn engine_form(&self, stt: bool) -> EngineForm {
-        EngineForm { kind: 0, target: if stt { "http://127.0.0.1:8080/v1/audio/transcriptions".into() } else { "http://127.0.0.1:8000/v1/audio/speech".into() }, model: String::new(), extra: String::new(), has_key: false }
+        // speech to text has no guessed address: nothing is prefilled until a server was found or the person types one
+        EngineForm { kind: 0, target: if stt { String::new() } else { "http://127.0.0.1:8000/v1/audio/speech".into() }, model: String::new(), extra: String::new(), has_key: false }
+    }
+    fn start_detect_stt(&self) -> Result<(), String> {
+        refused(&self.refusal)?;
+        let mut i = lock(&self.inner);
+        i.detect_started += 1;
+        i.detect_pending = true;
+        Ok(())
+    }
+    fn take_detected_stt(&self) -> Option<Vec<SttFound>> {
+        let mut i = lock(&self.inner);
+        if !i.detect_pending || i.detect_hold {
+            return None;
+        }
+        i.detect_pending = false;
+        Some(i.detected.clone())
     }
     fn save_engine(&self, d: &EngineDraft) -> Result<String, String> {
         refused(&self.refusal)?;
@@ -414,6 +479,7 @@ impl VoicePort for MemVoice {
         if !d.key.is_empty() {
             i.keys.push(d.key.expose().to_string());
         }
+        i.drafts.push((d.stt, d.kind, d.target.clone(), d.model.clone()));
         let words = ["HTTP endpoint", "local command", "browser voice"][d.kind.min(2)].to_string();
         if d.stt {
             i.st.stt = words;
@@ -554,7 +620,12 @@ pub struct WakeState {
     pub counts: String,
     pub cloud_stream: bool,
     pub spoken_approvals: bool,
+    /// Confirm by voice: 0 off, 1 low-risk actions only (the default), 2 all ordinary actions.
+    pub confirm_voice: u8,
     pub echo_cancel: bool,
+    /// Stop listening after being idle for this many seconds (0 never) and whether "never" was confirmed once.
+    pub idle_s: u32,
+    pub idle_never_ok: bool,
 }
 
 /// The switches of the wake phrase page.
@@ -573,6 +644,28 @@ pub trait WakePort: AreaPort {
     fn set(&self, what: WakeSwitch, on: bool) -> Result<(), String>;
     /// Go to the next sensitivity (low, normal, high); the new number.
     fn next_sensitivity(&self) -> Result<u8, String>;
+    /// Go round Confirm by voice (low-risk only, all ordinary, off); the new number (0 off, 1 low, 2 all).
+    fn next_confirm_voice(&self) -> Result<u8, String> {
+        Err("Confirm by voice cannot be changed here.".into())
+    }
+    /// Go round the idle timeout (30 seconds, 1 minute, 5 minutes, never); the new seconds (0 = never). "Never" is refused with [`NEEDS_CONFIRM`] until
+    /// `confirmed` (or an earlier confirmation was saved).
+    fn next_idle(&self, _confirmed: bool) -> Result<u32, String> {
+        Err("The idle timeout cannot be changed here.".into())
+    }
+}
+
+/// The refusal that means "ask the person once, then call again with `confirmed`".
+pub const NEEDS_CONFIRM: &str = "needs confirmation";
+
+/// The idle timeout that follows `s` in the circle 30, 60, 300, never.
+pub fn idle_after(s: u32) -> u32 {
+    match s {
+        30 => 60,
+        60 => 300,
+        300 => 0,
+        _ => 30,
+    }
 }
 
 /// The in-memory wake port: everything off.
@@ -585,7 +678,7 @@ pub struct MemWake {
 
 impl MemWake {
     pub fn new(admin: bool) -> MemWake {
-        let st = WakeState { wake_on: false, my_on: true, muted: false, no_model: None, paused: None, sensitivity: 1, confirm_on: false, counts: "0 wakes checked".into(), cloud_stream: false, spoken_approvals: false, echo_cancel: false };
+        let st = WakeState { wake_on: false, my_on: true, muted: false, no_model: None, paused: None, sensitivity: 1, confirm_on: false, counts: "0 wakes checked".into(), cloud_stream: false, spoken_approvals: false, confirm_voice: 1, echo_cancel: false, idle_s: 60, idle_never_ok: false };
         MemWake { core: MemCore::new(admin), inner: Arc::new(Mutex::new(st)), refusal: Default::default() }
     }
     pub fn now(&self) -> WakeState {
@@ -640,6 +733,29 @@ impl WakePort for MemWake {
         let mut i = lock(&self.inner);
         i.sensitivity = (i.sensitivity.min(2) + 1) % 3;
         Ok(i.sensitivity)
+    }
+    fn next_confirm_voice(&self) -> Result<u8, String> {
+        refused(&self.refusal)?;
+        let mut i = lock(&self.inner);
+        i.confirm_voice = match i.confirm_voice {
+            1 => 2,
+            2 => 0,
+            _ => 1,
+        };
+        Ok(i.confirm_voice)
+    }
+    fn next_idle(&self, confirmed: bool) -> Result<u32, String> {
+        refused(&self.refusal)?;
+        let mut i = lock(&self.inner);
+        let n = idle_after(i.idle_s);
+        if n == 0 && !i.idle_never_ok && !confirmed {
+            return Err(NEEDS_CONFIRM.into());
+        }
+        if n == 0 {
+            i.idle_never_ok = true;
+        }
+        i.idle_s = n;
+        Ok(n)
     }
 }
 
@@ -699,6 +815,14 @@ pub trait GeminiVoicePort: AreaPort {
     fn languages(&self) -> Vec<(String, String)>;
     /// The start shortcuts offered, as names.
     fn shortcuts(&self) -> Vec<String>;
+    /// The key that really starts a session (on an Apple keyboard the stored default `Super+V` is `Ctrl+Alt+V`).
+    fn key_in_force(&self) -> String {
+        self.state().shortcut
+    }
+    /// The words under the Start key row: the key in force and, on an Apple keyboard, why it is not Super+V.
+    fn key_help(&self) -> String {
+        "Starts a session; Esc ends it.".to_string()
+    }
     fn apply(&self, c: &GvChange) -> Result<(), String>;
     /// The person's yes to sending the microphone to Google while a session is open.
     fn give_consent(&self) -> Result<String, String>;
@@ -714,12 +838,17 @@ pub struct MemGeminiVoice {
     inner: Arc<Mutex<GvState>>,
     refusal: Arc<Mutex<Option<String>>>,
     stops: Arc<Mutex<u32>>,
+    mac: Arc<Mutex<bool>>,
 }
 
 impl MemGeminiVoice {
     pub fn new(admin: bool) -> MemGeminiVoice {
         let st = GvState { enabled: false, consent: LiveConsent::Missing, gemini_speaks: false, session_secs: 300, idle_secs: 20, day_cap_secs: 1800, spoken_cap_chars: 600, language: String::new(), shortcut: "Super+V".into(), wake_handoff: false, key_stored: true, session_open: false, meter: "No session today.".into(), card: "While a session is open your microphone goes to Google. Google may use it according to its terms.".into() };
-        MemGeminiVoice { core: MemCore::new(admin), inner: Arc::new(Mutex::new(st)), refusal: Default::default(), stops: Default::default() }
+        MemGeminiVoice { core: MemCore::new(admin), inner: Arc::new(Mutex::new(st)), refusal: Default::default(), stops: Default::default(), mac: Default::default() }
+    }
+    /// Pretend an Apple keyboard is the one in use (the real port reads the input profile).
+    pub fn set_mac_keyboard(&self, on: bool) {
+        *lock(&self.mac) = on;
     }
     pub fn now(&self) -> GvState {
         lock(&self.inner).clone()
@@ -753,6 +882,15 @@ impl GeminiVoicePort for MemGeminiVoice {
     }
     fn languages(&self) -> Vec<(String, String)> {
         [("en-US", "English (US)"), ("hi-IN", "Hindi"), ("ta-IN", "Tamil")].iter().map(|(c, n)| (c.to_string(), n.to_string())).collect()
+    }
+    fn key_in_force(&self) -> String {
+        let s = lock(&self.inner).shortcut.clone();
+        if *lock(&self.mac) && s == "Super+V" { "Ctrl+Alt+V".to_string() } else { s }
+    }
+    fn key_help(&self) -> String {
+        let key = self.key_in_force();
+        let note = if !*lock(&self.mac) { "" } else if lock(&self.inner).shortcut == "Super+V" { " On Mac keyboards Command is Super; Super+V is paste there, so the default is Ctrl+Alt+V (Control+Option+V). Pick another name to change it." } else { " On Mac keyboards Command is Super and Command+V is paste, so a Super-only name does nothing there; Ctrl+Alt+V is the default." };
+        format!("{key} starts a session; Esc ends it. Press K for the next name.{note}")
     }
     fn shortcuts(&self) -> Vec<String> {
         ["Super+V", "Super+G", "Ctrl+Alt+V"].iter().map(|s| s.to_string()).collect()

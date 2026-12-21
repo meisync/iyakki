@@ -312,3 +312,20 @@ fn a_clock_that_runs_with_the_monotonic_one_changes_nothing() {
     h.lock().tick();
     assert_eq!(managed(&h), before);
 }
+
+#[test]
+fn a_kept_trusted_peer_gets_its_whole_network_even_without_the_opt_in_so_a_new_address_after_a_dhcp_renewal_still_gets_in() {
+    let (h, _t, _m) = rig();
+    let w = Want { peers: vec![ip("192.168.50.20"), ip("192.168.50.99")], wide: vec![ip("192.168.50.20")], ..want() };
+    sync(&h, &w, "devmode").unwrap();
+    // the kept computer was handed .77 by the router; the other one only has its own address
+    assert!(allows(&h, "192.168.50.77", 7979) && allows(&h, "192.168.50.99", 7979));
+    assert!(!allows(&h, "192.168.69.77", 7979));
+    // a public address is never allowed, wide or not
+    let pubw = Want { peers: vec![ip("8.8.8.8")], wide: vec![ip("8.8.8.8")], ..want() };
+    sync(&h, &pubw, "devmode").unwrap();
+    assert!(!allows(&h, "8.8.8.9", 7979) && managed(&h).is_empty());
+    // developer mode off: gone
+    sync(&h, &Want { dev_on: false, ..w }, "devmode").unwrap();
+    assert!(managed(&h).is_empty());
+}

@@ -217,6 +217,52 @@ fn is_rule(t: &str) -> bool {
     t.len() >= 3 && (t.chars().all(|c| c == '-') || t.chars().all(|c| c == '*') || t.chars().all(|c| c == '_'))
 }
 
+/// What a line of raw HTML comes to (KI-44701): nothing (a tag alone, such as `<p align="center">` or `<img ...>`), a heading (`<h1>IYAKKI</h1>`)
+/// or its words without the tags.
+enum Html {
+    Skip,
+    Heading(usize, String),
+    Text(String),
+}
+
+/// A line that starts with a tag (`<name`, `</name` or `<!--`) is HTML; a bare `<` in a sentence is not.
+fn html_line(t: &str) -> Option<Html> {
+    let rest = t.strip_prefix('<')?;
+    let c = rest.chars().next()?;
+    if !(c.is_ascii_alphabetic() || c == '/' || c == '!') {
+        return None;
+    }
+    let level = {
+        let b = rest.as_bytes();
+        (b.len() >= 2 && b[0].eq_ignore_ascii_case(&b'h') && (b'1'..=b'6').contains(&b[1])).then(|| (b[1] - b'0') as usize)
+    };
+    let mut out = String::new();
+    let mut chars = t.char_indices().peekable();
+    while let Some((i, ch)) = chars.next() {
+        if ch == '<' {
+            let tail = &t[i + 1..];
+            let is_tag = tail.chars().next().is_some_and(|n| n.is_ascii_alphabetic() || n == '/' || n == '!');
+            if is_tag {
+                if let Some(end) = if tail.starts_with("!--") { tail.find("-->").map(|e| e + 2) } else { tail.find('>') } {
+                    while chars.peek().is_some_and(|&(j, _)| j <= i + 1 + end) {
+                        chars.next();
+                    }
+                    continue;
+                }
+            }
+        }
+        out.push(ch);
+    }
+    let text = out.trim().to_string();
+    Some(if text.is_empty() {
+        Html::Skip
+    } else if let Some(n) = level {
+        Html::Heading(n, text)
+    } else {
+        Html::Text(text)
+    })
+}
+
 fn blocks(md: &str) -> Vec<Block> {
     let mut out = Vec::new();
     let mut code: Option<Vec<String>> = None;
@@ -253,7 +299,15 @@ fn blocks(md: &str) -> Vec<Block> {
             if cells.iter().all(|c| !c.is_empty() && c.chars().all(|ch| ch == '-' || ch == ':')) {
                 continue; // the separator row
             }
-            out.push(Block::Code(vec![cells.join("  │  ")]));
+            // the cells read like the text around them: their marks (bold, code, link syntax) are not shown (KI-44701)
+            let plain: Vec<String> = cells.iter().map(|c| inline(c).into_iter().map(|(t, _)| t).collect::<String>()).collect();
+            out.push(Block::Code(vec![plain.join("  │  ")]));
+        } else if let Some(h) = html_line(t) {
+            match h {
+                Html::Skip => {}
+                Html::Heading(n, text) => out.push(Block::Heading(n, text)),
+                Html::Text(text) => out.push(Block::Para { indent: 0, marker: None, text, quote: false }),
+            }
         } else {
             // a wrapped continuation of a list item keeps its indentation
             out.push(Block::Para { indent: if lead >= 2 { lead / 2 + 1 } else { 0 }, marker: None, text: t.to_string(), quote: false });
@@ -588,6 +642,27 @@ mod tests {
         let t = texts(&l);
         assert_eq!(t.len(), 2, "{t:?}");
         assert!(t[0].contains("Name") && t[0].contains('│') && t[1].contains("Two Sum"));
+    }
+
+    #[test]
+    fn table_cells_are_formatted_like_the_text_around_them() {
+        // KI-44701: a cell showed `**bold**`, `[text](link)` and backticks as typed
+        let (_, l) = lay("| Name | Link |\n|---|---|\n| **Two Sum** | [site](https://x.test) and `code` |\n", 380.0);
+        let t = texts(&l).join("\n");
+        assert!(t.contains("Two Sum") && t.contains("site and code"), "{t}");
+        assert!(!t.contains("**") && !t.contains("](") && !t.contains('`') && !t.contains("https://x.test"), "{t}");
+    }
+
+    #[test]
+    fn raw_html_lines_do_not_show_as_text() {
+        // KI-44701: a README's centred logo block: `<p align="center">`, `<img ...>`, `<h1>` appeared as text
+        let md = "<p align=\"center\">\n  <img src=\"logo.png\" width=\"120\">\n  <h1>IYAKKI</h1>\n</p>\n\nPlain words after.\n";
+        let (_, l) = lay(md, 380.0);
+        let t = texts(&l).join("\n");
+        assert!(!t.contains('<') && !t.contains("align") && !t.contains("logo.png"), "{t}");
+        assert!(t.contains("IYAKKI") && t.contains("Plain words after."), "{t}");
+        let (_, l) = lay("a < b and 2 <3 are not tags, nor is <not a tag", 380.0);
+        assert!(texts(&l).join("").contains("a < b and 2 <3"), "text with a bare < stays");
     }
 
     #[test]

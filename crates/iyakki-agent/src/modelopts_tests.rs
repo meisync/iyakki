@@ -294,7 +294,7 @@ fn list_failures_are_in_plain_words_and_never_cached() {
     assert!(!e.contains("FAKEFAKE"), "{e}");
     let (c, _) = client("nimerr", Kind::Compat, None, 404, "404 page not found");
     let mut cfg = c.cfg.clone();
-    cfg.base_url = Some("http://box.example:8000/v1".into());
+    cfg.base_url = Some("http://localhost:8000/v1".into());
     let fake = Arc::new(Fake { calls: Default::default(), reply: Mutex::new((404, "404 page not found".into())) });
     let c = ProviderClient::new(cfg, Secrets::new(None, fake.clone()), fake);
     let e = fetch_models(&c).unwrap_err();

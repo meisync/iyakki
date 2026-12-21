@@ -14,7 +14,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
     ("Sound and devices", &["sound", "bluetooth", "keyboard", "systemsounds"]),
     ("Network and sharing", &["network", "link", "internetshare", "firewall", "shares", "vpn", "domains", "sshtunnels", "remote", "connect", "machines", "sftp", "clientmode"]),
     ("Models and agents", &["models", "agents", "assistant", "modelrouter", "modelhost", "modelopts", "lemonade", "gemini", "rag", "ragorder"]),
-    ("Apps and voice", &["voice", "browser", "skills", "voicewake", "geminivoice", "alexa", "hostaccess", "appaccess", "appevents", "cameraprivacy"]),
+    ("Apps and voice", &["voice", "browser", "skills", "voicewake", "geminivoice", "alexa", "hostaccess", "appaccess", "appevents", "cameraprivacy", "cameras"]),
     ("Developer", &["developer", "usbc", "gitkeys", "devcluster", "fleet", "registry", "platform", "handsoff"]),
 ];
 
@@ -39,7 +39,7 @@ pub const ICONS: &[(&str, &str)] = &[
     ("models", "chip"), ("agents", "spark"), ("assistant", "chat"), ("modelrouter", "mesh"), ("modelhost", "disks"), ("modelopts", "sliders"), ("lemonade", "lab"),
     ("gemini", "heart"), ("rag", "rag"), ("ragorder", "list"),
     ("voice", "mic"), ("browser", "browser"), ("skills", "skills"), ("voicewake", "wave"), ("geminivoice", "mic"), ("alexa", "speaker"), ("hostaccess", "lock"),
-    ("appaccess", "mouse"), ("appevents", "bell"), ("cameraprivacy", "camera"),
+    ("appaccess", "mouse"), ("appevents", "bell"), ("cameraprivacy", "camera"), ("cameras", "camera"),
     ("developer", "cli"), ("usbc", "usb"), ("gitkeys", "git"), ("devcluster", "k8s"), ("fleet", "devices"), ("registry", "store"), ("platform", "printer"), ("handsoff", "hand"),
 ];
 

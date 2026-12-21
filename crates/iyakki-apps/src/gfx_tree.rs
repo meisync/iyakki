@@ -44,6 +44,12 @@ impl GfxTree {
     }
 
     /// Show `roots` with the open branches `open` and the cursor on row `cursor`, drawn into `area` (pixels) at scale `s`.
+    /// Nothing to show: forget the rows and their rects without drawing the SDK tree's own empty sentence (the page says its own).
+    pub fn clear(&mut self) {
+        self.tv.set_roots(Vec::new());
+        self.rects.clear();
+    }
+
     pub fn draw(&mut self, g: &mut Gfx, area: R, s: f32, roots: Vec<Node>, open: &dyn Fn(&str) -> bool, cursor: usize) {
         // every branch is opened or closed as the page says (the page owns what is open: its rows are read from the disk as folders open)
         fn branches(n: &Node, out: &mut Vec<String>) {

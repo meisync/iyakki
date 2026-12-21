@@ -89,6 +89,10 @@ Public fields:
 - `pub key_hint: Option<&'a str>`: The key that presses it (shown small when the button is wide enough, and the screen reader's value).
 - `pub hit: bool`: Register the hit region (false draws a picture of the button, for a gallery that shows how a skin looks).
 - `pub variant: Option<ButtonVariant>`: A Material weight; `None` keeps the skin's own button styles.
+- `pub icon: Option<&'a str>`: An icon (by name, see `icons::NAMES`) drawn before the label; `None`: the words only.
+- `pub compact: bool`: Draw the icon alone (the label stays the name for the screen reader); needs `icon`.
+- `pub toggle: Option<bool>`: A switch: `Some(on)` draws a small switch (track and knob) before the label and sets the checked state of the hit; the label has no ": on" or ": off".
+- `pub name: Option<&'a str>`: The name the screen reader and `dev input click` use when it is not the drawn label (a switch keeps its older "Label: on" name).
 
 Methods:
 
@@ -122,6 +126,14 @@ The width a button needs for its label at the person's text size: the label, the
 
 ```rust
 pub fn button_width(c: &mut dyn Canvas, m: &Metrics, label: &str) -> f32
+```
+
+### fn `spec_width`
+
+[`button_width`] for a whole spec: its icon or switch and a gap when it has one; a compact button is a square target.
+
+```rust
+pub fn spec_width(c: &mut dyn Canvas, m: &Metrics, b: &ButtonSpec) -> f32
 ```
 
 ### fn `button_flow`
@@ -834,6 +846,14 @@ Files: a soft violet (its header carries an accent no other app's does: `design_
 
 ```rust
 pub const FILES: Color = [190, 150, 240, 255]
+```
+
+### const `STEREO`
+
+STEREO: its own accent, so its header line does not look like CAMERAS or RADIO (`design_tests::each_apps_header_carries_its_own_accent`).
+
+```rust
+pub const STEREO: Color = [235, 130, 190, 255]
 ```
 
 ### const `CALENDAR`

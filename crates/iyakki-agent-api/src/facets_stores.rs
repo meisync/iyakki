@@ -112,6 +112,8 @@ pub trait RadioApi: Send + Sync {
     fn set_retry_wait(&self, d: Duration);
     fn set_streamer(&self, s: Arc<dyn Streamer>);
     fn set_volume(&self, v: u8);
+    /// Everything the Radio screen reads at a heartbeat, in one answer.
+    fn snapshot(&self) -> iyakki_tile_api::radio::RadioSnapshot;
     fn state(&self) -> RadioState;
     fn stop(&self);
     fn volume(&self) -> u8;

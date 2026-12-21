@@ -1,0 +1,143 @@
+{
+ "name": "m: CHAT opens with its whole toolbar (switch labels, Model, Tools, Earlier, Send), the Group chip cycles state, day, folder and back, the Tools chip cycles all, read, none, pick, all; nothing is typed or sent",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Filter chats"
+  },
+  {
+   "expect-control": "+ New chat"
+  },
+  {
+   "expect-control": "My documents"
+  },
+  {
+   "expect-control": "Read aloud"
+  },
+  {
+   "expect-control": "Dictate"
+  },
+  {
+   "expect-control": "Jobs"
+  },
+  {
+   "expect-control": "Chats"
+  },
+  {
+   "expect-control": "Tools: all"
+  },
+  {
+   "expect-control": "Earlier"
+  },
+  {
+   "expect-control": "Send"
+  },
+  {
+   "expect-control": "Group: state"
+  },
+  {
+   "tap": "Group: state"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Group: day"
+  },
+  {
+   "tap": "Group: day"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Group: folder"
+  },
+  {
+   "tap": "Group: folder"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Group: state"
+  },
+  {
+   "tap": "Tools: all"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Tools: read"
+  },
+  {
+   "tap": "Tools: read"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Tools: none"
+  },
+  {
+   "tap": "Tools: none"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Tools: pick"
+  },
+  {
+   "tap": "Tools: pick"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Tools: all"
+  },
+  {
+   "tap": "Earlier"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Close"
+  },
+  {
+   "tap": "Close"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Earlier"
+  },
+  {
+   "expect-control": "Send"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -57,6 +57,12 @@ impl Served for BuildObj {
                 let me = acting(reg)?;
                 ser(&self.facet.codecs_policy(&me).into_iter().collect::<Vec<bool>>())
             }
+            // the person pressed the button after the consent text: the core records the request in its own data folder (the program
+            // is not the one that owns it), for the account signed in
+            "request_build" => {
+                acting(reg)?;
+                ser(&self.facet.request_build())
+            }
             other => Err(format!("{IFACE} has no call {other}")),
         }
     }
@@ -101,6 +107,9 @@ impl AvBuildFacet for RemoteAvBuild {
         *last = Some((Instant::now(), p));
         p
     }
+    fn request_build(&self) -> Result<(), String> {
+        self.rpc.call::<Result<(), String>>(IFACE, self.obj, "request_build", json!([])).unwrap_or_else(Err)
+    }
 }
 
 /// What the program has when the core serves no such object: the consent says why, and no tenant setting is read.
@@ -108,6 +117,9 @@ pub struct RefusingAvBuild(pub String);
 
 impl AvBuildFacet for RefusingAvBuild {
     fn consent(&self, _map_text: &str) -> Result<Vec<String>, String> {
+        Err(self.0.clone())
+    }
+    fn request_build(&self) -> Result<(), String> {
         Err(self.0.clone())
     }
 }

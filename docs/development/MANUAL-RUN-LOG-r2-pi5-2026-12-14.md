@@ -1,6 +1,6 @@
 # Manual real-run log, lane r2-pi5, 2026-12-14
 
-Machine: Raspberry Pi 5 16 GB, dev name `pi5`, 192.168.68.108, image IYAKKI 0.1.0-alpha.12 rpi5-aarch64, core 0.1.0-beta.1, UI program `/usr/bin/iyakki-ui` (the image's own, NOT patched), HDMI 1920x1080, trusted dev computer muthu-amd-2, signed in as admin the whole run (no password typed). Dev home copy `~/iyakki-work/dev-home-pi5`, client of `qemu-current-s1b`. Evidence: ~/iyakki-work/devtest-runs/r2-pi5/pi5/ (runner report.html, results.json, PNGs) and ~/iyakki-work/r2/pi5/.
+Machine: Raspberry Pi 5 16 GB, dev name `pi5`, 192.0.2.108, image IYAKKI 0.1.0-alpha.12 rpi5-aarch64, core 0.1.0-beta.1, UI program `/usr/bin/iyakki-ui` (the image's own, NOT patched), HDMI 1920x1080, trusted dev computer amd-pc, signed in as admin the whole run (no password typed). Dev home copy `~/iyakki-work/dev-home-pi5`, client of `qemu-current-s1b`. Evidence: ~/iyakki-work/devtest-runs/r2-pi5/pi5/ (runner report.html, results.json, PNGs) and ~/iyakki-work/r2/pi5/.
 
 ## State of the Appearance, New screens (experimental) switches at the start (read, none changed by this lane)
 ON: Chat, Settings, Doctor, Cameras, Remote files, Network scan. OFF: Use the new screens everywhere, Editor, Terminal, Calendar, Runs, Widget test bench, Linux window, Developer tools, Hardware check-up, System, Drives, PDF viewer, Paired computers, Document search, Inbox, Tales, Cluster, Model lab, Store, Flows, Git repositories, Dashboard. The Widget test bench is OFF. The read was by screenshot with PageDown (no swipe).

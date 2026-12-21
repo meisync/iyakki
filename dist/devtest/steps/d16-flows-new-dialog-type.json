@@ -1,0 +1,50 @@
+{
+ "name": "d16: FLOWS, New flow opens the Name dialog; the Name field takes typed text (no accessible name: KI-29201, so the map lint refuses this file); Cancel closes it and no flow is made (no clear step: `clear` empties nothing in a field with no name, the form is left with Cancel)",
+ "steps": [
+  {
+   "tap": "New flow"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "Name"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "expect-control": "Make the flow"
+  },
+  {
+   "tap": "Name"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "type": "dev16 not made"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "d16-flows-name-typed.png"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "New flow"
+  }
+ ]
+}

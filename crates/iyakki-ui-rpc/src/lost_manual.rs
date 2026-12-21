@@ -42,6 +42,11 @@ impl Lost for iyakki_shared::voiceassist::Status {
             note: String::new(),
             approval: None,
             confirm: None,
+            failed: false,
+            session: false,
+            idle_left_ms: None,
+            listen_left_ms: None,
+            idle_stopped_s: None,
         }
     }
 }

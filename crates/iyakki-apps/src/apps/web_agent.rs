@@ -47,6 +47,11 @@ pub const TAB_STOP: usize = 3001;
 pub const TAB_TAKE_OVER: usize = 3002;
 pub const TAB_RESUME: usize = 3003;
 pub const TAB_LEAVE: usize = 3004;
+/// The person finished signing in for the assistant (KI-50800).
+pub const TAB_DONE: usize = 3005;
+
+/// The banner sentence while the assistant waits for a sign-in.
+pub const HANDOFF_BANNER: &str = "The assistant is waiting for you to sign in here. Press Done when finished.";
 
 const ACCENT: [u8; 4] = iyakki_uikit::legacy_ink::INK_FF963C_A255;
 
@@ -72,6 +77,11 @@ pub fn tab_of(user: &str) -> Arc<Mutex<AgentTab>> {
 }
 
 /// The person's tab exists (the engine is running).
+/// The assistant waits for a sign-in: the Browser app brings the assistant's tab to the front on its next tick.
+pub fn handoff_waiting(browser: &dyn iyakki_agent_api::BrowserStateApi, user: &str) -> bool {
+    !browser.control_view(user).handoff_host.is_empty()
+}
+
 pub fn alive(user: &str) -> bool {
     tab_of(user).lock().map(|t| t.full.is_some()).unwrap_or(false)
 }
@@ -247,11 +257,18 @@ pub fn render(g: &mut Gfx, area: R, s: f32, browser: &dyn iyakki_agent_api::Brow
 
 /// [`render`] with the label of the button that leaves the view (`None`: no such button, the host has its own way back).
 pub fn render_with(g: &mut Gfx, area: R, s: f32, browser: &dyn iyakki_agent_api::BrowserStateApi, user: &str, leave: Option<&str>) {
-    let ctl = browser.control_view(user);
+    render_ctl(g, area, s, &browser.control_view(user), user, leave);
+}
+
+/// The view over what the core says about the assistant (`ctl`): the banner, its buttons and the live picture.
+pub fn render_ctl(g: &mut Gfx, area: R, s: f32, ctl: &iyakki_shared::browserconsent::ControlView, user: &str, leave: Option<&str>) {
     let t = tab_of(user);
     let mut tab = t.lock().unwrap_or_else(|e| e.into_inner());
     let bh = 46.0 * s;
-    let (col, headline) = if ctl.taken_over {
+    let waiting = !ctl.handoff_host.is_empty();
+    let (col, headline) = if waiting {
+        (ACCENT, format!("{HANDOFF_BANNER} ({})", ctl.handoff_host))
+    } else if ctl.taken_over {
         (ERR, "You took over this tab. The assistant is paused.".to_string())
     } else if ctl.stopped {
         (ERR, "You stopped the assistant.".to_string())
@@ -268,7 +285,9 @@ pub fn render_with(g: &mut Gfx, area: R, s: f32, browser: &dyn iyakki_agent_api:
     g.rect(area.x, area.y + bh - 3.0 * s, area.w, 3.0 * s, [col[0], col[1], col[2], if ctl.active { 255 } else { 120 }]);
     let mut bx = area.x + area.w - 10.0 * s;
     let mut buttons: Vec<(&str, [u8; 4], usize)> = leave.map(|l| (l, MUTED, TAB_LEAVE)).into_iter().collect();
-    if ctl.taken_over || ctl.stopped {
+    if waiting {
+        buttons.push(("Done", OK, TAB_DONE));
+    } else if ctl.taken_over || ctl.stopped {
         buttons.push(("Resume", OK, TAB_RESUME));
     } else {
         buttons.push(("Take over", ACCENT, TAB_TAKE_OVER));
@@ -331,7 +350,8 @@ pub fn handle(ev: &Event, browser: &dyn iyakki_agent_api::BrowserStateApi, user:
     match ev {
         Event::Tab(TAB_STOP) => browser.stop(user),
         Event::Tab(TAB_TAKE_OVER) => browser.take_over(user),
-        Event::Tab(TAB_RESUME) => browser.resume(user),
+        // Done is the person handing the tab back: the core ends the wait and the assistant goes on in this same session
+        Event::Tab(TAB_RESUME | TAB_DONE) => browser.resume(user),
         Event::AreaAt(AREA_AGENT, x, y) => {
             if let Some(f) = tab.full.as_mut() {
                 // the person's own input: it works at once, and it pauses the assistant
@@ -513,6 +533,27 @@ mod tests {
         assert!(handle(&Event::Tab(TAB_STOP), &*svc.browser(), "wa3"));
         assert!(svc.browser().control_view("wa3").stopped);
         assert!(!handle(&Event::Key(Key::Esc), &*svc.browser(), "wa3"), "Esc leaves the view");
+    }
+
+    #[test]
+    fn a_waited_for_sign_in_shows_the_banner_and_done_hands_the_tab_back() {
+        use iyakki_shared::browserconsent::ControlView;
+        let mut g = Gfx::new(900, 600);
+        let waiting = ControlView { handoff_host: "gemini.google.com".into(), ..ControlView::default() };
+        render_ctl(&mut g, R::new(0.0, 0.0, 900.0, 600.0), 1.0, &waiting, "wa4", Some("My tabs"));
+        let labels: Vec<String> = g.hits.iter().map(|h| h.label.to_string()).collect();
+        assert!(labels.iter().any(|l| l == "Done") && !labels.iter().any(|l| l == "Stop" || l == "Take over"), "{labels:?}");
+        assert!(HANDOFF_BANNER.contains("waiting for you to sign in here") && HANDOFF_BANNER.contains("Press Done when finished"));
+        // without a wait the usual buttons stay and there is no Done
+        let mut g = Gfx::new(900, 600);
+        render_ctl(&mut g, R::new(0.0, 0.0, 900.0, 600.0), 1.0, &ControlView::default(), "wa4", None);
+        assert!(!g.hits.iter().any(|h| h.label == "Done"));
+        // Done is handled by the tab (it is the person's hand-back to the core)
+        let mut cx = cx_with_admin_store("webagent-handoff");
+        cx.session.user = "wa4".into();
+        let svc = cx.services.clone();
+        assert!(handle(&Event::Tab(TAB_DONE), &*svc.browser(), "wa4"));
+        assert!(!handoff_waiting(&*svc.browser(), "wa4"));
     }
 
     fn ticker_for(user: &str) -> (crate::apps::AppCx, Ticker) {

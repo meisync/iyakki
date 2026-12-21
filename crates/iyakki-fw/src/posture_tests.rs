@@ -13,13 +13,15 @@ fn open(cfg: &Config, ctx: &Ctx, src: &str, port: u16) -> bool {
 }
 
 #[test]
-fn a_fresh_install_has_no_rule_in_the_list_and_still_lets_the_web_port_in_through_a_preset() {
+fn a_fresh_install_has_no_rule_and_no_preset_so_the_web_port_is_closed_until_a_front_end_listens() {
+    // KI-3987 (D-FABLE-01): TCP 8443 is closed by default; a listener opens it by a rule of its own (`bootrule`, `webrule`)
     let cfg = Config::default();
     assert!(cfg.rules.is_empty(), "the rule list is empty");
-    assert_eq!(cfg.presets, vec![Preset::RemoteDesktop], "one preset is on by default");
+    assert!(cfg.presets.is_empty(), "no preset is on by default");
     let ctx = Ctx::default();
-    for src in ["10.0.2.2", "10.1.2.3", "172.16.0.9", "192.168.1.9", "169.254.7.7"] {
-        assert!(open(&cfg, &ctx, src, REMOTE_PORT), "{src} reaches the web port through the preset");
+    for src in ["10.0.2.2", "10.1.2.3", "172.16.0.9", "192.168.1.9", "169.254.7.7", "203.0.113.9"] {
+        assert!(!open(&cfg, &ctx, src, REMOTE_PORT), "{src} does not reach the web port on a fresh install");
+        assert!(!open(&cfg, &Ctx { cloud: true, ..Ctx::default() }, src, REMOTE_PORT), "{src}: not even on a cloud machine");
     }
 }
 
@@ -36,10 +38,11 @@ fn everything_else_is_dropped_the_default_policy_is_deny() {
 }
 
 #[test]
-fn a_cloud_machine_lets_everybody_reach_the_web_port_and_nothing_else() {
-    let cfg = Config::default();
+fn a_cloud_machine_with_the_preset_switched_on_by_hand_lets_everybody_reach_the_web_port_and_nothing_else() {
+    let mut cfg = Config::default();
+    cfg.set_preset(Preset::RemoteDesktop, true);
     let ctx = Ctx { cloud: true, ..Ctx::default() };
-    assert!(open(&cfg, &ctx, "203.0.113.9", REMOTE_PORT), "a cloud machine serves its sign-in page to anyone (documented: the preset's 'anywhere on a cloud machine')");
+    assert!(open(&cfg, &ctx, "203.0.113.9", REMOTE_PORT), "the manual preset keeps the port open anywhere on a cloud machine");
     assert!(!open(&cfg, &ctx, "203.0.113.9", 22) && !open(&cfg, &ctx, "203.0.113.9", DEV_PORT));
 }
 

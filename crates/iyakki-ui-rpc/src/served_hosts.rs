@@ -193,6 +193,7 @@ pub(crate) fn serve_hosts(root: &ServicesRoot, reg: &Registry<'_>, method: &str,
         "reading_synth" => de::<(SpeakOpts,)>(a).and_then(|(o,)| ser(&add(Arc::new(SynthObj(t.reading_synth(o)))))),
         "lesson_host" => ser(&add(Arc::new(LessonHostObj(t.lesson_host())))),
         "dash_host" => ser(&add(Arc::new(DashHostObj(t.dash_host())))),
+        "system_speaker" => ser(&add(Arc::new(SpeakerObj(Mutex::new(t.system_speaker()))))),
         _ => return None,
     })
 }
@@ -275,6 +276,29 @@ impl Served for StreamerObj {
     }
 }
 
+/// The reading voice of the core (KI-45200): the core says the sentence through its own voice and sound path; the program keeps no text and no sound.
+struct SpeakerObj(Mutex<Box<dyn iyakki_shared::voiceassist::Speaker>>);
+impl Served for SpeakerObj {
+    fn iface(&self) -> &'static str {
+        "Speaker"
+    }
+    fn serve(&self, _reg: &Registry<'_>, method: &str, a: Value) -> Result<Value, String> {
+        let mut s = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match method {
+            "say" => {
+                let (text,): (String,) = de(a)?;
+                ser(&s.say(&text))
+            }
+            "busy" => ser(&s.busy()),
+            "stop" => ser(&s.stop()),
+            "level" => ser(&s.level()),
+            "louder" => ser(&s.louder()),
+            "quieter" => ser(&s.quieter()),
+            other => Err(format!("Speaker has no call {other}")),
+        }
+    }
+}
+
 struct SynthObj(Arc<dyn Synth>);
 impl Served for SynthObj {
     fn iface(&self) -> &'static str {
@@ -309,6 +333,7 @@ impl Served for LessonHostObj {
         match method {
             "study_dir" => ser(&self.0.study().dir),
             "has_image_model" => ser(&self.0.has_image_model()),
+            "lesson_pictures_on" => ser(&self.0.lesson_pictures_on()),
             "generate_image" => {
                 let (prompt, size): (String, String) = de(a)?;
                 ser(&self.0.generate_image(&prompt, &size).map(|b| down_bytes(reg, b)))
@@ -341,9 +366,25 @@ pub(crate) fn kubectl_allowed(args: &[String]) -> Result<(), String> {
     if !KUBECTL_READS.contains(&first) {
         return Err(format!("{NOT_SERVED}: a dashboard may only read from the cluster (get, top, describe, version, cluster-info, api-resources), not `{first}`"));
     }
+    // KI-41403: `get --raw <path>` is one GET of an API path of the same cluster with the same login (the dashboard's metrics panels read
+    // `/apis/metrics.k8s.io/...` and the kubelet's volume statistics this way). Only that shape is served: the verb is `get`, one `--raw`, and its
+    // value is a path under /api/ or /apis/ of plain path characters (no address, no `..`, no query).
+    let raws: Vec<&String> = args.iter().filter(|a| a.as_str() == "--raw" || a.starts_with("--raw=")).collect();
+    if !raws.is_empty() {
+        let bad = |a: &str| format!("{NOT_SERVED}: `{a}` is served only as `get --raw /api/...` or `get --raw /apis/...` with a plain path");
+        let path = match args.iter().position(|a| a.as_str() == "--raw" || a.starts_with("--raw=")) {
+            Some(i) if args[i] == "--raw" => args.get(i + 1).map(String::as_str),
+            Some(i) => args[i].strip_prefix("--raw="),
+            None => None,
+        };
+        let plain = |p: &str| (p.starts_with("/api/") || p.starts_with("/apis/")) && !p.contains("..") && p.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-._".contains(&b));
+        if first != "get" || raws.len() != 1 || !path.is_some_and(plain) {
+            return Err(bad(raws[0]));
+        }
+    }
     for a in args {
         let low = a.to_ascii_lowercase();
-        if ["--kubeconfig", "--server", "-s", "--token", "--as", "--as-group", "--raw", "--insecure-skip-tls-verify", "--certificate-authority", "--client-key", "--client-certificate", "--username", "--password"].iter().any(|f| low == *f || low.starts_with(&format!("{f}="))) {
+        if low != "--raw" && !low.starts_with("--raw=") && ["--kubeconfig", "--server", "-s", "--token", "--as", "--as-group", "--insecure-skip-tls-verify", "--certificate-authority", "--client-key", "--client-certificate", "--username", "--password"].iter().any(|f| low == *f || low.starts_with(&format!("{f}="))) {
             return Err(format!("{NOT_SERVED}: `{a}` would change which cluster or which login is used"));
         }
     }
@@ -423,6 +464,10 @@ impl RemoteServicesHandle {
         Arc::new(RemoteLessonHost { rpc: self.rpc.clone(), obj, study: iyakki_shared::study::StudyStore::new(&dir) })
     }
 
+    pub(crate) fn m_system_speaker(&self) -> Box<dyn iyakki_shared::voiceassist::Speaker> {
+        Box::new(RemoteSpeaker { rpc: self.rpc.clone(), obj: self.obj_of("system_speaker", json!([])) })
+    }
+
     pub(crate) fn m_dash_host(&self) -> Arc<dyn DashHost> {
         Arc::new(RemoteDashHost { rpc: self.rpc.clone(), obj: self.obj_of("dash_host", json!([])) })
     }
@@ -450,6 +495,10 @@ struct RemoteSynth {
     /// What it was made with, kept so a reader of the core can be asked for the same words (`Synth::choice`).
     opts: SpeakOpts,
 }
+struct RemoteSpeaker {
+    rpc: Rpc,
+    obj: u64,
+}
 struct RemoteLessonHost {
     rpc: Rpc,
     obj: u64,
@@ -459,7 +508,7 @@ struct RemoteDashHost {
     rpc: Rpc,
     obj: u64,
 }
-drops!(RemoteCueOut, RemoteUpstream, RemoteStreamer, RemoteSynth, RemoteLessonHost, RemoteDashHost);
+drops!(RemoteCueOut, RemoteUpstream, RemoteStreamer, RemoteSynth, RemoteSpeaker, RemoteLessonHost, RemoteDashHost);
 
 impl CueOut for RemoteCueOut {
     fn ready(&self) -> Result<(), String> {
@@ -533,12 +582,36 @@ impl Synth for RemoteSynth {
     }
 }
 
+impl iyakki_shared::voiceassist::Speaker for RemoteSpeaker {
+    fn say(&mut self, text: &str) -> Result<(), String> {
+        self.rpc.call::<Result<(), String>>("Speaker", self.obj, "say", json!([text]))?
+    }
+    fn busy(&mut self) -> bool {
+        call(&self.rpc, "Speaker", self.obj, "busy", json!([]))
+    }
+    fn stop(&mut self) {
+        let _ = self.rpc.call::<()>("Speaker", self.obj, "stop", json!([]));
+    }
+    fn level(&self) -> f32 {
+        call(&self.rpc, "Speaker", self.obj, "level", json!([]))
+    }
+    fn louder(&mut self) {
+        let _ = self.rpc.call::<()>("Speaker", self.obj, "louder", json!([]));
+    }
+    fn quieter(&mut self) {
+        let _ = self.rpc.call::<()>("Speaker", self.obj, "quieter", json!([]));
+    }
+}
+
 impl LessonHost for RemoteLessonHost {
     fn study(&self) -> &iyakki_shared::study::StudyStore {
         &self.study
     }
     fn has_image_model(&self) -> bool {
         call(&self.rpc, "LessonHost", self.obj, "has_image_model", json!([]))
+    }
+    fn lesson_pictures_on(&self) -> bool {
+        call(&self.rpc, "LessonHost", self.obj, "lesson_pictures_on", json!([]))
     }
     fn generate_image(&self, prompt: &str, size: &str) -> Result<Vec<u8>, String> {
         let id = self.rpc.call::<Result<u64, String>>("LessonHost", self.obj, "generate_image", json!([prompt, size]))??;

@@ -284,7 +284,7 @@ impl Shell {
         if mic {
             v.push(BarButton::Mic);
         }
-        if self.gv.offered || self.gv.open() {
+        if self.voice_button_offered() {
             v.push(BarButton::GemVoice);
         }
         if !self.cloud.fn_keys_off && self.look.topbar.items.contains(&iyakki_uikit::look::BarItem::Volume) {

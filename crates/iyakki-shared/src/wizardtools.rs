@@ -19,6 +19,10 @@ pub trait Backend: Send + Sync {
     fn pending(&self) -> Vec<(String, String, String, String)>;
     fn clear_pending(&self, app: &str, wizard: &str);
     fn env(&self) -> Arc<dyn Env>;
+    /// The environment for the app named, not the app of this backend's own run (a core that serves a program whose run lives there). Defaults to [`Backend::env`].
+    fn env_for(&self, _app: &str) -> Arc<dyn Env> {
+        self.env()
+    }
     /// The run in progress (one per person).
     fn run(&self) -> Arc<Mutex<Option<(String, Run)>>>;
     /// The line for the audit log.

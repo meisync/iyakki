@@ -38,6 +38,7 @@ use std::time::{Duration, Instant};
 use iyakki_agent_api::{HelpersB7, StoryFacet};
 use iyakki_shared::story::{Chunk, Sink, Snapshot, Status, StoryReader, Synth};
 use iyakki_shared::voice::{SpeakOpts, SpeechEngine, VoiceSettings};
+use iyakki_voice_model::dictstream::StreamEvent;
 use iyakki_voice_model::voicedesk::{pick_mic, Capture};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -698,6 +699,48 @@ impl Served for RecordingObj {
                 audit(reg, "recording", &me, &format!("start {p} {}", match &r { Ok(_) => "ok".to_string(), Err(e) => format!("refused: {}", cut(e, 120)) }));
                 ser(&r?)
             }
+            "start_stream" => {
+                let (purpose,): (String,) = de(a)?;
+                let me = acting(reg)?;
+                let r = if purpose == "dictation" { self.start_with(reg, &me, &purpose, true) } else { Err("Only a dictation is turned into words as it goes.".to_string()) };
+                let p = purpose_ok(&purpose).unwrap_or("other");
+                audit(reg, "recording", &me, &format!("start {p} {}", match &r { Ok(_) => "ok".to_string(), Err(e) => format!("refused: {}", cut(e, 120)) }));
+                ser(&r?)
+            }
+            "words" => {
+                // the words that came since the last call: never waits for the engine, and only the account that recorded may ask
+                let (id,): (u64,) = de(a)?;
+                let mut guard = lock(&self.rec);
+                let live = self.live(reg, &mut guard)?;
+                let Some(r) = live.filter(|r| r.id == id) else { return ser(&Vec::<StreamEvent>::new()) };
+                if self.muted_now() {
+                    drop(guard);
+                    self.discard();
+                    return ser(&Vec::<StreamEvent>::new());
+                }
+                ser(&r.capture.take_words())
+            }
+            "finish" => {
+                let (id,): (u64,) = de(a)?;
+                let me = acting(reg)?;
+                let taken = {
+                    let mut guard = lock(&self.rec);
+                    self.live(reg, &mut guard)?;
+                    match guard.take() {
+                        Some(r) if r.id == id => Some(r),
+                        other => {
+                            *guard = other;
+                            None
+                        }
+                    }
+                };
+                let Some(r) = taken else { return Err("That recording is over.".into()) };
+                self.of.gate.release_mic(r.claim);
+                self.on.store(false, Ordering::SeqCst);
+                let outcome = r.capture.finish_words();
+                audit(reg, "recording", &me, &format!("stop {} {}", r.purpose, if outcome.is_ok() { "ok" } else { "failed" }));
+                ser(&outcome?)
+            }
             "mics" => {
                 // the microphones the core lists, so the screen never calls a microphone missing that the core has (KI-3990)
                 acting(reg)?;
@@ -777,6 +820,11 @@ impl Served for RecordingObj {
 
 impl RecordingObj {
     fn start(&self, reg: &Registry<'_>, me: &str, purpose: &str) -> Result<u64, String> {
+        self.start_with(reg, me, purpose, false)
+    }
+
+    /// `streaming`: the dictation is cut at the person's pauses and read phrase by phrase on the core's own threads while the microphone stays on.
+    fn start_with(&self, reg: &Registry<'_>, me: &str, purpose: &str, streaming: bool) -> Result<u64, String> {
         let p = purpose_ok(purpose)?;
         if !reg.policy_of(me)?.voice {
             return Err(NOT_ALLOWED.into());
@@ -799,6 +847,14 @@ impl RecordingObj {
         self.on.store(true, Ordering::SeqCst);
         match recorders.start(&cmd, MAX_RECORD_SECS) {
             Ok(capture) => {
+                let capture: Box<dyn Capture> = if streaming && capture.keeps_sound() && !capture.streams() {
+                    let env = self.of.env.clone();
+                    let transcribe: iyakki_voice_model::dictstream::Transcribe = Arc::new(move |pcm: &[i16]| env.transcribe(pcm));
+                    let cfg = iyakki_voice_model::dictstream::StreamCfg { pause_ms: v.chunk_pause_ms, max_secs: MAX_RECORD_SECS as u32, ..Default::default() };
+                    Box::new(iyakki_voice_model::dictstream::Streamer::new(capture, cfg, transcribe).spawn())
+                } else {
+                    capture
+                };
                 let id = self.ids.fetch_add(1, Ordering::Relaxed) + 1;
                 let slot = Arc::downgrade(&self.rec);
                 let (gate, on) = (self.of.gate.clone(), self.on.clone());
@@ -906,6 +962,18 @@ impl RemoteRecording {
     pub fn start(&self, purpose: &str) -> Result<u64, String> {
         self.rpc.call::<u64>(IFACE_RECORDING, self.obj, "start", json!([purpose]))
     }
+    /// Start a dictation that the core turns into words while it goes on (cut at the person's pauses; the sound never leaves the core).
+    pub fn start_stream(&self, purpose: &str) -> Result<u64, String> {
+        self.rpc.call::<u64>(IFACE_RECORDING, self.obj, "start_stream", json!([purpose]))
+    }
+    /// The words that came since the last call (never waits).
+    pub fn words(&self, id: u64) -> Result<Vec<StreamEvent>, String> {
+        self.rpc.call::<Vec<StreamEvent>>(IFACE_RECORDING, self.obj, "words", json!([id]))
+    }
+    /// End the streamed dictation and take every event not yet taken.
+    pub fn finish(&self, id: u64) -> Result<Vec<StreamEvent>, String> {
+        self.rpc.call::<Vec<StreamEvent>>(IFACE_RECORDING, self.obj, "finish", json!([id]))
+    }
     pub fn level(&self, id: u64) -> f32 {
         self.rpc.call::<f32>(IFACE_RECORDING, self.obj, "level", json!([id])).unwrap_or(0.0)
     }
@@ -936,6 +1004,14 @@ pub(crate) trait CaptureCalls: Send + Sync {
     fn state(&self, id: u64) -> String;
     fn stop(&self, id: u64) -> Result<String, String>;
     fn discard(&self, id: u64) -> Result<(), String>;
+    /// Seamless dictation: the words (and failures) that came since the last call.
+    fn words(&self, _id: u64) -> Vec<StreamEvent> {
+        Vec::new()
+    }
+    /// Seamless dictation: end the recording, cut and read the last phrase, give every event not yet taken.
+    fn finish(&self, _id: u64) -> Result<Vec<StreamEvent>, String> {
+        Err("This recording does not turn the sound into words as it goes.".into())
+    }
 }
 
 impl CaptureCalls for RemoteRecording {
@@ -950,6 +1026,12 @@ impl CaptureCalls for RemoteRecording {
     }
     fn discard(&self, id: u64) -> Result<(), String> {
         RemoteRecording::discard(self, id)
+    }
+    fn words(&self, id: u64) -> Vec<StreamEvent> {
+        RemoteRecording::words(self, id).unwrap_or_default()
+    }
+    fn finish(&self, id: u64) -> Result<Vec<StreamEvent>, String> {
+        RemoteRecording::finish(self, id)
     }
 }
 
@@ -990,6 +1072,11 @@ impl iyakki_voice_model::voicedesk::Recorders for CoreRecorders {
         let id = self.rec.start("dictation")?;
         Ok(Box::new(CoreCapture::new(self.rec.clone(), id)))
     }
+    /// The core cuts the dictation at the person's pauses and reads it while it goes on; the screen only asks for the words.
+    fn start_streaming(&self, _cmd: &str, _max_secs: usize) -> Result<Box<dyn iyakki_voice_model::voicedesk::Capture>, String> {
+        let id = self.rec.start_stream("dictation")?;
+        Ok(Box::new(CoreCapture::streaming(self.rec.clone(), id)))
+    }
 }
 
 /// One recording of the core, seen from the program: a meter, a state and, at the end, words.
@@ -1001,11 +1088,21 @@ struct CoreCapture {
     since: Instant,
     /// The last (level, state) asked of the core: the page asks on every drawn frame.
     seen: Kept<(f32, String)>,
+    /// Seamless dictation: the core turns the sound into words as it goes ([`CoreRecorders::start_streaming`]).
+    streaming: bool,
+    /// When the words were last asked for: the page asks on every beat, the core is asked once in a short while.
+    asked: Mutex<Option<Instant>>,
 }
 
 impl CoreCapture {
     fn new(rec: Arc<dyn CaptureCalls>, id: u64) -> CoreCapture {
-        CoreCapture { rec, id, over: std::sync::atomic::AtomicBool::new(false), since: Instant::now(), seen: Mutex::new(None) }
+        CoreCapture { rec, id, over: std::sync::atomic::AtomicBool::new(false), since: Instant::now(), seen: Mutex::new(None), streaming: false, asked: Mutex::new(None) }
+    }
+
+    pub(crate) fn streaming(rec: Arc<dyn CaptureCalls>, id: u64) -> CoreCapture {
+        let mut c = CoreCapture::new(rec, id);
+        c.streaming = true;
+        c
     }
 
     fn look(&self) -> (f32, String) {
@@ -1045,7 +1142,30 @@ impl iyakki_voice_model::voicedesk::Capture for CoreCapture {
     }
     fn stop_words(self: Box<Self>, _transcribe: &dyn Fn(&[i16]) -> Result<String, String>) -> Result<String, String> {
         self.over.store(true, Ordering::SeqCst);
+        if self.streaming {
+            let words = iyakki_voice_model::dictstream::words_of(&self.rec.finish(self.id)?);
+            return if words.is_empty() { Err(iyakki_voice_model::voicedesk::NO_SPEECH.into()) } else { Ok(words) };
+        }
         self.rec.stop(self.id)
+    }
+    fn streams(&self) -> bool {
+        self.streaming
+    }
+    fn take_words(&mut self) -> Vec<StreamEvent> {
+        if !self.streaming {
+            return Vec::new();
+        }
+        let mut at = lock(&self.asked);
+        if at.as_ref().is_some_and(|t| t.elapsed() < KEEP_FRAME) {
+            return Vec::new();
+        }
+        *at = Some(Instant::now());
+        drop(at);
+        self.rec.words(self.id)
+    }
+    fn finish_words(self: Box<Self>) -> Result<Vec<StreamEvent>, String> {
+        self.over.store(true, Ordering::SeqCst);
+        self.rec.finish(self.id)
     }
     fn cancel(self: Box<Self>) {
         self.over.store(true, Ordering::SeqCst);

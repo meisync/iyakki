@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/d18-settings-appearance-master-switch.json": {
+   "rows": {
+    "F-SDK-7491": 100
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d18: Settings, Appearance: the master switch reads off while the per-app switches are mixed, on sets every app's switch, a per-app switch still works after it, off clears every one"
+  },
+  "dist/devtest/steps/d18-chat-toolbar-names.json": {
+   "rows": {
+    "F-SDK-1701c": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d18: CHAT toolbar buttons present under their names on the real device (icons looked at in a screenshot by hand)"
+  },
+  "dist/devtest/steps/d18-voice-toolbars-names.json": {
+   "rows": {
+    "F-SDK-1700v": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "h13: VOICE, Read aloud, Dictate and Recorder toolbars: the old button names stay beside the icons, the two switches say their state, nothing is pressed that records, reads or deletes"
+  },
+  "dist/devtest/steps/d18-flows-board-flow-button.json": {
+   "rows": {
+    "F-SDK-3021": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d18: FLOWS Board lanes, the flow button round, a run opened and Back"
+  }
+ }
+}

@@ -91,6 +91,7 @@ pub mod markdown;
 pub mod download_open;
 pub mod gemvoice;
 pub(crate) mod model_picker;
+pub(crate) mod agent_choices;
 pub mod chatpic;
 pub mod browser;
 pub mod browser_assist;
@@ -158,6 +159,8 @@ pub mod sample;
 pub mod sdk_apps;
 /// F-SDK-7412: the SDK modules the shell uses for the background apps, reached through this crate (the shell names no SDK crate of its own).
 pub use iyakki_ui_sdk::background as sdk_background;
+pub use iyakki_ui_sdk::apptree as sdk_apptree;
+pub use iyakki_ui_sdk::apppreview as sdk_apppreview;
 pub use iyakki_ui_sdk::toolargs as sdk_toolargs;
 pub(crate) mod settings_adapters;
 pub mod calendar_sdk;
@@ -173,9 +176,21 @@ mod real_apps_b_tests;
 #[cfg(test)]
 mod real_batch3_tests;
 #[cfg(test)]
+mod real_r6_tests;
+#[cfg(test)]
 mod real_t70_lane0_tests;
 #[cfg(test)]
+mod real_t70_s2_tests;
+#[cfg(test)]
+mod real_s70_0_tests;
+#[cfg(test)]
+mod real_w21_tests;
+#[cfg(test)]
+mod real_w2_0_tests;
+#[cfg(test)]
 mod real_t70_tests;
+#[cfg(test)]
+mod real_sdk70z_tests;
 pub mod radio_sdk;
 pub mod runs_sdk;
 pub mod flows_sdk;
@@ -202,6 +217,7 @@ pub mod scan_port;
 mod scan_tests;
 pub mod skills;
 pub mod skills_port;
+pub mod stereo_port;
 pub mod store;
 pub mod unserved;
 pub mod usage;
@@ -348,7 +364,7 @@ pub enum Flow {
 }
 
 pub mod runs_port;
-pub use iyakki_chatrun::apps::{RunCx, browser_data, browser_forms, browser_downloads, chat_port, chat_browser_data, chat_camvision, chat_embedbrowser, chat_appevents, chat_embedcameras, chat_embedmedia, chat_hostname, chat_themes, chat_monitor, chat_devicetest, chat_resume, chat_runs, chat_widgets, chat_settings, chat_settings_assistant, core_run, tool_chain, browser_config, browser_tuning, browser_thumbs, browser_report, site_apps, browser_plugins, browser_badsites, browser_block, chat_soundvoice};
+pub use iyakki_chatrun::apps::{RunCx, browser_data, browser_forms, browser_downloads, chat_port, chat_browser_data, chat_camvision, chat_embedbrowser, chat_appevents, chat_embedcameras, chat_embedmedia, chat_hostname, chat_themes, chat_monitor, chat_devicetest, chat_resume, chat_runs, chat_widgets, chat_settings, chat_settings_assistant, core_run, tool_chain, browser_config, browser_tuning, browser_thumbs, browser_report, site_apps, browser_plugins, browser_badsites, browser_block, chat_soundvoice, chat_open_site};
 #[cfg(test)]
 mod moved_tests;
 
@@ -690,6 +706,26 @@ pub trait App {
     fn unsaved_work(&self) -> Option<Unsaved> {
         None
     }
+    /// F-SHELL-APPTREE: the open instances of this app for the Shift+Super switcher (the tabs of the Browser, the files of the Editor, the sessions of the
+    /// Terminal, the conversations of Chat): id, title and whether closing it would lose work. The default lists none, which makes the app ONE row of the tree,
+    /// so every app works as it is. An app with one instance or none is a single row; with several it is a parent.
+    fn instances(&self) -> Vec<iyakki_ui_sdk::apptree::InstanceInfo> {
+        Vec::new()
+    }
+    /// F-SHELL-APPTREE: bring the instance `id` of [`App::instances`] to the front inside this app. False (the default): the app has no such instance.
+    fn focus_instance(&mut self, _id: &str, _cx: &AppCx) -> bool {
+        false
+    }
+    /// F-SHELL-APPTREE: close the instance `id` of [`App::instances`] (the switcher has asked about unsaved work already). False (the default): not closed.
+    fn close_instance(&mut self, _id: &str, _cx: &AppCx) -> bool {
+        false
+    }
+    /// F-SHELL-APPTREE: this screen shows secrets right now (a password or key field, a vault, a private window): the switcher draws a lock instead of its
+    /// picture and no picture is kept. The built-in tiles answer false while nothing secret is on them; an app that is not one of the built-in tiles is private to the
+    /// switcher whatever it answers (`iyakki_ui_sdk::apppreview::PreviewPolicy`).
+    fn preview_private(&self) -> bool {
+        false
+    }
     /// F-SHELL-69: the tile has sub-pages and its own Esc goes up one level inside it and leaves only from the top. True makes the header's Back (and
     /// a pane's Back) deliver that Esc first, so Back means "up one level" everywhere and leaves the tile from the top level only. The default
     /// (false) leaves at once. To remove: delete this method and `back_steps_up_first` in `shell_volbar.rs`.
@@ -759,6 +795,17 @@ pub trait App {
     /// The app handles the finger's own gestures (drag, swipe, long press; `UiApp::wants_touch` of an SDK app): the shell then gives it
     /// [`Event::Touch`] for the finger of a touch screen, beside the mouse events the finger makes. The default says no.
     fn wants_touch(&self) -> bool {
+        false
+    }
+    /// KI-41400: the app takes a drag of the mouse's primary button as the drag of a finger (`UiApp::wants_mouse_drag`): the shell then tells it
+    /// [`Event::Touch`] down where the button went down, moves, and up where it was let go, once the pointer has travelled a few pixels; a press
+    /// and release without travel stays the click. The default says no.
+    fn wants_mouse_drag(&self) -> bool {
+        false
+    }
+    /// KI-35600: the app wants the right button at this place of the screen for itself (the picture of a remote program: `UiApp::wants_pointer` over its
+    /// `Image` region): the shell then gives it [`Event::MouseRight`] and opens none of its own menu. The default says no.
+    fn owns_right_click(&self, _x: i32, _y: i32) -> bool {
         false
     }
     /// Move the app's own clock on by `ms` without waiting (tests: a long press needs half a second of the app's clock). The default does nothing.
@@ -906,6 +953,8 @@ mod pdf_sdk_tests;
 mod checkup_tests;
 #[cfg(test)]
 mod doctor_tests;
+#[cfg(test)]
+mod idle_net_tests;
 #[cfg(test)]
 mod doctor_manual_tests;
 #[cfg(test)]

@@ -1,0 +1,31 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+rrect 20 20 80.7 24 12 7ca4f6ff
+text 34.25 24.5 15 000000ff bold Camera
+hit 20 20 80.7 24 800 button Camera
+text 118.95 24.5 15 7ca4f6ff bold Stereo
+hit 104.7 20 80.7 24 801 button Stereo
+text 203.65 24.5 15 7ca4f6ff bold Calibrate
+hit 189.4 20 106.799995 24 802 button Calibrate
+rrect 20 52 760 408 12 15171fff
+clip 20 52 760 408
+text 30 62 15 eaedf4ff bold Cameras
+rrect 30 86.5 740 207.5 12 1f222bff
+outline 30 86.5 740 207.5 12 0.5 3a3f4eff
+clip 30 86.5 740 207.5
+text 42 98.5 15 eaedf4ff bold stereo%20%28Stereo%29%20wants%20to%20show%201%20camera%3A%20Stereo%20Camera
+text 42 122.75 13 acb2c2ff regular Live%20pictures%20only.%20Nothing%20is%20recorded%20or%20saved%20by%20the%20view.%20A%20sign%20shows%20while%20it%20is%20open%20and
+text 42 139.65 13 acb2c2ff regular visible.
+endclip
+rrect 30 306 740 24 12 7ca4f6ff
+text 278.2 310.5 15 000000ff bold Allow%20while%20this%20app%20is%20open
+hit 30 306 740 24 601 button Allow%20while%20this%20app%20is%20open
+text 304.3 340.5 15 7ca4f6ff bold Allow%20for%20this%20session
+hit 30 336 740 24 619 button Allow%20for%20this%20session
+text 313 370.5 15 7ca4f6ff bold Allow%20just%20this%20once
+hit 30 366 740 24 641 button Allow%20just%20this%20once
+text 308.65 400.5 15 7ca4f6ff bold Always%20allow%20this%20app
+hit 30 396 740 24 640 button Always%20allow%20this%20app
+text 382.6 430.5 15 7ca4f6ff bold Deny
+hit 30 426 740 24 602 button Deny
+endclip

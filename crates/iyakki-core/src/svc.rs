@@ -181,6 +181,8 @@ impl ServiceEnv {
         let log = Arc::new(AuditLog::new(audit));
         log.flush_notes();
         let audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync> = Arc::new(move |u: &str, e: &str, d: &str| log.record(u, e, d));
+        // the install and start-up bridge's chat tools (F-INST-35): the core's one queue, audited into the same log
+        let _ = crate::installbridge_svc::connect_chat_tools(audit.clone());
         Ok(ServiceEnv { store: iyakki_accounts::UsersRef::of_store(&Arc::new(Mutex::new(store))), audit, services, host })
     }
 }

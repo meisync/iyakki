@@ -58,6 +58,21 @@ impl AvBuildFacet for RealB1 {
         let dir = crate::tenantconfig::enforce::data_dir_from_env()?;
         crate::tenantconfig::enforce::media_codecs_for(&dir, None, user)
     }
+    fn request_build(&self) -> Result<(), String> {
+        let dir = core_data_dir(crate::tenantconfig::enforce::data_dir_from_env());
+        request_build_in(None, &dir)
+    }
+}
+
+/// The core's own data folder: a tenant cloud's (`IYAKKI_TENANT_DATA_DIR`) when it has one, else the device's (`/var/lib/iyakki`, the folder the
+/// install job and the browser add-on read; KI-47003: the device core has no tenant variable).
+pub(crate) fn core_data_dir(tenant: Option<std::path::PathBuf>) -> std::path::PathBuf {
+    tenant.unwrap_or_else(crate::webengine::package_data_dir)
+}
+
+/// Records the "build it here" request in the tenant's data folder, else in the device folder `device` (made when it is not there yet).
+pub(crate) fn request_build_in(tenant: Option<&Path>, device: &Path) -> Result<(), String> {
+    crate::avbuild::write_request(tenant.unwrap_or(device)).map_err(|e| format!("the request could not be recorded in {}: {e}", tenant.unwrap_or(device).display()))
 }
 
 impl HwFirmwareFacet for RealB1 {
@@ -484,6 +499,17 @@ impl AgentFacetsB1 for AgentApiImpl {
     }
     fn wake_request_session(&self) {
         crate::wakelisten::request_session()
+    }
+    fn wake_request_mic(&self, action: &str, text: &str) {
+        if let Some(a) = crate::micmenu::MicAction::parse(action) {
+            crate::micmenu::request_for_tile(a, text)
+        }
+    }
+    fn wake_take_mic_request(&self) -> Option<(String, String)> {
+        crate::micmenu::take_tile_request().map(|(a, t)| (a.name().to_string(), t))
+    }
+    fn wake_take_tool_mic_request(&self) -> Option<String> {
+        crate::micmenu::take_tool_request().map(|a| a.name().to_string())
     }
     fn sound_hold_registry(&self) -> Arc<dyn iyakki_shared::soundhold::HoldRegistry> {
         crate::soundhold::global()

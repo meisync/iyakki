@@ -321,3 +321,78 @@ fn the_core_resumes_recordings_over_the_hub_the_services_make_and_says_so_when_t
     assert!(!iyakki_chatrun::apps::cameras::resume_in_core(&b4, audit, people), "no hub: nothing started, and it says so");
     assert!(without.resumed.lock().unwrap().is_empty());
 }
+
+// ---- KI-28303 / F-SDK-1442: the CAMERAS app of the UI program shows the cameras the CORE serves
+
+use iyakki_agent_api::{CamerasFacet, SharedCameraSource};
+use std::sync::Mutex;
+use iyakki_tile_api::cameras::{CameraSource, Frame};
+
+/// A source the core serves: one USB camera, a still, and a note of the zone drawn.
+struct ServedSource {
+    zones: Mutex<Vec<String>>,
+}
+
+impl CameraSource for ServedSource {
+    fn cameras(&self) -> Vec<api::CamInfo> {
+        vec![api::CamInfo { id: "usb-video0".into(), name: "HP True Vision FHD Camera".into(), kind: api::Kind::Usb, address: String::new(), user: String::new(), status: api::Status::Live, fps: 30.0, size: (640, 480), manage: true, owner: String::new(), allowed: vec![], has_password: false }]
+    }
+    fn view(&self, _id: &str, _big: bool) -> Option<Frame> {
+        Some(Frame { seq: 1, width: 4, height: 2, rgba: Arc::new(vec![200; 4 * 2 * 4]) })
+    }
+    fn snapshot(&self, id: &str) -> Result<String, String> {
+        Ok(format!("/home/root/Pictures/camera-{id}.jpg"))
+    }
+    fn save(&self, _: Option<&str>, _: &api::NewCam, _: Option<&str>) -> Result<String, String> {
+        Ok("saved".into())
+    }
+    fn remove(&self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+    fn people(&self) -> Vec<String> {
+        vec!["root".into()]
+    }
+    fn motion_shape_set(&self, _id: &str, mask: bool, shape: &api::ShapeInfo) -> Result<(), String> {
+        self.zones.lock().unwrap().push(format!("{}{}", if mask { "mask " } else { "zone " }, shape.name));
+        Ok(())
+    }
+}
+
+struct ServedByCore(Arc<ServedSource>);
+
+impl CamerasFacet for ServedByCore {
+    fn source_for(&self, _user: &str, _policy: &iyakki_sec::policy::Policy) -> Option<SharedCameraSource> {
+        Some(self.0.clone())
+    }
+}
+
+#[test]
+fn the_cameras_app_of_a_program_without_a_hub_lists_the_cameras_the_core_serves_and_an_admin_can_manage() {
+    let cx = admin_cx("cams-served");
+    let served = Arc::new(ServedSource { zones: Mutex::new(vec![]) });
+    // the program has no hub of its own (the core's services make none): the core's served source is the one
+    let src = super::source_from(None, &ServedByCore(served.clone()), "root", &Role::Admin.template()).expect("the core serves the cameras");
+    assert!(src.can_manage(), "an administrator can add, change and remove cameras");
+    let mut app = CamerasApp::new(&cx);
+    CamerasApp::with_source(&cx, &*src, |t| {
+        let mut g = Gfx::new(1200, 700);
+        app.0.render(&mut g, R::new(0.0, 46.0, 1200.0, 654.0), 1.0, t, 0);
+    });
+    assert_eq!(app.inner().selected().map(|c| c.name.as_str()), Some("HP True Vision FHD Camera"), "the list stayed empty");
+    assert_eq!(app.inner().shown_ids(), ["usb-video0".to_string()], "the camera is drawn with its picture");
+    // the still and a zone go through the same source, which answers for the person
+    assert_eq!(src.snapshot("usb-video0").as_deref(), Ok("/home/root/Pictures/camera-usb-video0.jpg"));
+    src.motion_shape_set("usb-video0", false, &api::ShapeInfo { name: "Door".into(), include: true, sensitivity: 50, points: vec![(0.1, 0.1), (0.9, 0.1), (0.5, 0.9)] }).unwrap();
+    assert_eq!(*served.zones.lock().unwrap(), vec!["zone Door".to_string()]);
+}
+
+#[test]
+fn a_source_of_this_process_is_kept_and_no_source_at_all_is_none() {
+    let served = Arc::new(ServedSource { zones: Mutex::new(vec![]) });
+    let facet = ServedByCore(served);
+    let local: SharedCameraSource = Arc::new(ServedSource { zones: Mutex::new(vec![]) });
+    let local_ptr = Arc::as_ptr(&local) as *const u8;
+    let got = super::source_from(Some(local), &facet, "root", &Role::Admin.template()).unwrap();
+    assert_eq!(Arc::as_ptr(&got) as *const u8, local_ptr, "the hub of this process is used when there is one");
+    assert!(super::source_from(None, iyakki_agent_api::AgentFacetsB2::cameras(&iyakki_agent_api::FakeAgentApi::default()), "root", &Role::Admin.template()).is_none(), "a core that serves no cameras gives none");
+}

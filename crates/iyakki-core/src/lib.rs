@@ -24,6 +24,7 @@ pub mod keepalive;
 pub mod helpers;
 pub mod uiprocess;
 pub mod uiwatch;
+pub mod uiswap;
 pub mod liverestart;
 pub mod uiprocess_live;
 pub mod livechildren;
@@ -41,6 +42,8 @@ pub mod fleetboot;
 pub mod headlessboot;
 pub use iyakki_core_local::net;
 pub mod cloudnode;
+pub mod installbridge;
+pub mod installbridge_svc;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

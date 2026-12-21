@@ -192,6 +192,7 @@ pub(super) fn result_to_tile(r: sc::StepResult) -> t::StepResult {
         action: match f.action {
             Action::Settings(i) => t::FixAction::Settings(i),
             Action::ExtendDeveloperMode => t::FixAction::ExtendDeveloperMode,
+            Action::Store(i) => t::FixAction::Store(i),
         },
     });
     t::StepResult { id: step_to_tile(r.id), outcome: outcome_to_tile(r.outcome), note: r.note, advice: r.advice, fix, doctor: r.doctor }
@@ -203,6 +204,7 @@ pub(super) fn result_from_tile(r: &t::StepResult) -> sc::StepResult {
         action: match f.action {
             t::FixAction::Settings(i) => Action::Settings(i),
             t::FixAction::ExtendDeveloperMode => Action::ExtendDeveloperMode,
+            t::FixAction::Store(i) => Action::Store(i),
         },
     });
     sc::StepResult { id: step_from_tile(r.id), outcome: outcome_from_tile(r.outcome), note: r.note.clone(), advice: r.advice.clone(), fix, doctor: r.doctor }

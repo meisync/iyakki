@@ -196,6 +196,18 @@ mod tests {
     }
 
     #[test]
+    fn mac_option_delete_deletes_the_word_after_and_command_backtick_switches_windows_like_command_tab() {
+        let opt = Held { option: true, ..Default::default() };
+        assert_eq!(map_chord(Resolved::Mac, opt, Base::Delete), Mapped::Keys(vec![Out::Nav { dir: NavDir::Right, shift: true, ctrl: true }, Out::Delete]));
+        assert_eq!(map_chord(Resolved::Mac, Held { command: true, ..Default::default() }, Base::Delete), Mapped::Pass, "Command+Delete is left alone for now");
+        assert_eq!(map_chord(Resolved::Mac, Held { command: true, ..Default::default() }, Base::Grave), Mapped::Keys(vec![Out::NextPane { back: false }]));
+        assert_eq!(map_chord(Resolved::Mac, Held { command: true, shift: true, ..Default::default() }, Base::Grave), Mapped::Keys(vec![Out::NextPane { back: true }]));
+        assert_eq!(map_chord(Resolved::Pc, opt, Base::Delete), Mapped::Pass);
+        assert_eq!(map_chord(Resolved::Pc, Held { command: true, ..Default::default() }, Base::Grave), Mapped::Pass);
+        assert_eq!(map_chord(Resolved::Mac, Held::default(), Base::Delete), Mapped::Pass);
+    }
+
+    #[test]
     fn old_settings_files_load_with_automatic_and_the_profile_round_trips() {
         let old: KeyboardSettings = serde_json::from_str("{\"fn_mode\":\"media\",\"swap_opt_cmd\":true,\"trackpad_natural\":false}").unwrap();
         assert_eq!(old.profile, "");

@@ -140,3 +140,92 @@ fn hands_off_answers_a_ticked_entry_in_an_http_request_and_asks_for_an_unticked_
     assert!(!ask(call("Bearer plain", "")), "a call with no token is not answered by the secrets box");
     assert!(!answers("http_request", &call("Bearer {{vault:deploy-key}}", ""), &HandsOffScope::default(), Path::new(W), &HandsOffBoxes::default()));
 }
+
+/// Owner decision 2026-12-16: the chat folder's own writes and deletes are Hands-off's alone (the caller checks the mode); the rule here is the scope.
+#[test]
+fn the_chat_folder_rule_covers_write_and_delete_inside_it_and_never_vault_key_or_outside_paths() {
+    let ws = Path::new("/home/p/work/admin/chat-1-2");
+    assert!(chat_folder_action("write_file", &json!({"path": "/home/p/work/admin/chat-1-2/a.md", "content": "x"}), ws));
+    assert!(chat_folder_action("delete_file", &json!({"path": "a.md"}), ws));
+    assert!(chat_folder_action("delete_file", &json!({"path": "/home/p/work/admin/chat-1-2/sub/a.md"}), ws));
+    for bad in ["../a.md", "/home/p/work/admin/chat-1-3/a.md", "/etc/hosts", "", "vault/x", ".ssh/id_rsa", "k.key", "c.pem", "sub/secrets.env"] {
+        assert!(!chat_folder_action("delete_file", &json!({"path": bad}), ws), "{bad}");
+        assert!(!chat_folder_action("write_file", &json!({"path": bad, "content": "x"}), ws), "{bad}");
+    }
+    assert!(!chat_folder_action("delete_file", &json!({"path": "a.md"}), Path::new("/home/p/shop")), "not a chat folder");
+    assert!(!chat_folder_action("delete_file", &json!({"path": "a.md"}), Path::new("")), "no workspace");
+    assert!(!chat_folder_action("k8s_delete", &json!({"path": "a.md"}), ws));
+}
+
+#[test]
+fn an_app_root_counts_as_the_apps_folder_and_another_apps_root_is_refused() {
+    let own = Path::new("/home/p/.data/notes");
+    assert!(is_app_folder(own) && is_app_folder(Path::new("/home/p/work/admin/chat-1-2")));
+    assert!(!is_app_folder(Path::new("/home/p/.data")) && !is_app_folder(Path::new("/home/p/Documents")) && !is_app_folder(Path::new("/home/p/.data/Bad Id")));
+    assert!(chat_folder_action("write_file", &json!({"path": "/home/p/.data/notes/photo/a.png", "content": "x"}), own));
+    assert!(!chat_folder_action("write_file", &json!({"path": "/home/p/Documents/a.md", "content": "x"}), own), "a global location asks");
+    assert!(other_app_folder("write_file", &json!({"path": "/home/p/.data/tales/s.md"}), own).is_some());
+    assert!(other_app_folder("write_file", &json!({"path": "/home/p/.data/notes/a.md"}), own).is_none(), "its own folder");
+    assert!(other_app_folder("write_file", &json!({"path": "/home/p/Documents/a.md"}), own).is_none(), "global: asks, not refused");
+    assert!(other_app_folder("tales_story_add", &json!({"path": "/home/p/.data/tales/s.md"}), own).is_none(), "the send route has its own card");
+}
+
+/// Lenovo 2026-12-17 (KI-32000): the folder the Chat app's agent really runs in is `<data>/assistant-work/<person>/<app>`, defined once by `chat_own_folder`.
+#[test]
+fn the_one_chat_folder_is_the_folder_the_agent_runs_in_and_answers_the_device_paths() {
+    let data = Path::new("/var/lib/iyakki");
+    let ws = chat_own_folder(data, "admin", "chat");
+    assert_eq!(ws, Path::new("/var/lib/iyakki/assistant-work/admin/chat"));
+    assert!(is_app_folder(&ws) && is_chat_folder(&ws));
+    assert!(chat_folder_action("write_file", &json!({"path": "/var/lib/iyakki/assistant-work/admin/chat/notes.txt", "content": "x"}), &ws));
+    assert!(chat_folder_action("Write", &json!({"file_path": "notes.txt", "content": "x"}), &ws));
+    assert!(chat_folder_action("delete_file", &json!({"path": "/var/lib/iyakki/assistant-work/admin/chat/notes.txt"}), &ws));
+    for bad in ["/var/lib/iyakki/work/admin/chat-1797507032-3/notes.txt", "/var/lib/iyakki/assistant-work/admin/other/notes.txt", "/var/lib/iyakki/assistant-work/admin/chat/../x.txt", "/var/lib/iyakki/assistant-work/admin/chat/.ssh/id_rsa"] {
+        assert!(!chat_folder_action("delete_file", &json!({"path": bad}), &ws), "{bad}");
+    }
+    // the layout is exactly <data>/assistant-work/<person>/<app>: another depth or name is not an app folder
+    for not in ["/var/lib/iyakki/assistant-work", "/var/lib/iyakki/assistant-work/admin", "/var/lib/iyakki/assistant-work/admin/chat/sub", "/var/lib/iyakki/other/admin/chat"] {
+        assert!(!is_app_folder(Path::new(not)), "{not}");
+    }
+}
+
+/// KI-50900 (Pi 5, 2026-12-20): the Write tool refused `work/admin/chat-N/x.md` as outside `assistant-work/admin/chat` while `show_svg` and the terminal used
+/// `work/admin/chat-N`. The folder of ONE conversation is `chat_work_folder`: the scratch folder of that conversation when it is a chat's, else the app's own folder.
+#[test]
+fn one_conversation_has_one_work_folder_that_every_tool_agrees_on() {
+    let data = Path::new("/var/lib/iyakki");
+    let ws = chat_work_folder(data, "admin", "chat", "chat-1797793949-1");
+    assert_eq!(ws, Path::new("/var/lib/iyakki/work/admin/chat-1797793949-1"), "the folder show_svg and the terminal already use");
+    assert!(is_chat_folder(&ws) && is_app_folder(&ws));
+    assert!(chat_folder_action("Write", &json!({"file_path": "/var/lib/iyakki/work/admin/chat-1797793949-1/milo-and-the-cloud.md", "content": "x"}), &ws));
+    assert!(chat_folder_action("write_file", &json!({"path": "notes.md", "content": "x"}), &ws));
+    assert!(!chat_folder_action("write_file", &json!({"path": "/var/lib/iyakki/work/admin/chat-1797793949-2/notes.md", "content": "x"}), &ws), "another conversation's folder is not this one");
+    // no usable conversation name (empty, a path, not a chat's): the app's own folder as before
+    for bad in ["", "../x", "a/b", "notes", "chat-1/.."] {
+        assert_eq!(chat_work_folder(data, "admin", "chat", bad), chat_own_folder(data, "admin", "chat"), "{bad:?}");
+    }
+    // the refusal text names the real folder
+    let w = outside_words("/etc/x", &ws);
+    assert!(w.contains("`/etc/x`") && w.contains("/var/lib/iyakki/work/admin/chat-1797793949-1") && w.contains("use a path in or under it"), "{w}");
+}
+
+/// KI-32800: Claude Code's own `Bash` answers only the plain `rm` of files that can be proven to lie in the app's own folder by the words of the command alone.
+#[test]
+fn a_bash_rm_is_answered_in_the_own_folder_only_when_the_words_alone_prove_every_file_lies_inside_it() {
+    let ws = Path::new("/home/p/work/admin/chat-1-2");
+    let bash = |c: &str| chat_folder_action("Bash", &json!({"command": c}), ws);
+    for good in ["rm notes.txt", "rm -f notes.txt", "rm  a.md   b.md", "rm sub/a.md", "rm /home/p/work/admin/chat-1-2/notes.txt", "rm -f -f notes.txt"] {
+        assert!(bash(good), "{good}");
+    }
+    for bad in [
+        "", "rm", "rm -f", "rm -rf notes.txt", "rm -r sub", "rm -fr sub", "rm ../notes.txt", "rm sub/../../x", "rm /etc/hosts", "rm /home/p/work/admin/chat-1-3/a.md", "rm *.txt", "rm n?.txt", "rm [ab].txt", "rm notes.txt; ls", "rm notes.txt && ls", "rm notes.txt | cat",
+        "rm notes.txt > x", "rm $HOME/x", "rm `echo x`", "rm $(echo x)", "rm ~/x", "rm 'a b'", "rm \"a\"", "rm a\\ b", "rm {a,b}", "ls", "cat notes.txt", "mv a b", "sudo rm a", "/bin/rm a", "env rm a", "rm -- a", "rm vault/x", "rm .ssh/id_rsa", "rm k.key", "rm a\nrm /etc/hosts", "rm -f", "rm --recursive sub", "rm .", "rm --no-preserve-root a",
+    ] {
+        assert!(!bash(bad), "{bad:?}");
+    }
+    assert!(!chat_folder_action("Bash", &json!({"command": "rm notes.txt"}), Path::new("/home/p/shop")), "not an app folder");
+    assert!(!chat_folder_action("Bash", &json!({"command": "rm notes.txt"}), Path::new("")), "no workspace");
+    assert!(!chat_folder_action("Bash", &json!({}), ws), "no command");
+    let too_many = format!("rm {}", (0..20).map(|i| format!("f{i}")).collect::<Vec<_>>().join(" "));
+    assert!(!bash(&too_many), "a long list is read by the person");
+}

@@ -24,17 +24,33 @@ pub fn hub_with(cx: &RunCx, usb: Arc<dyn agent::UsbProvider>) -> Arc<dyn std::an
 
 pub fn hub_from(b4: &Arc<dyn iyakki_agent_api::ServicesFacetB4>, audit: &Arc<dyn iyakki_agent_api::AuditApi>, store: &crate::accounts::UsersRef, usb: Arc<dyn agent::UsbProvider>) -> Arc<dyn std::any::Any + Send + Sync> {
     let (audit, store) = (audit.clone(), store.clone());
-    b4.camera_hub(
-            Box::new(usb),
-            Arc::new(move || store.lock().map(|s| s.list().iter().map(|u| u.name.clone()).collect()).unwrap_or_default()),
-            Arc::new(|w, h, d| camera::jpeg::encode_rgba(w, h, d, 88)),
-            Arc::new(|p| camera::own::give_saved(p)),
-            Arc::new(move |u, e, d| audit.record(u, e, d)),
-            &crate::hostname::current("iyakki"),
-        )
+    core_hub(b4, usb, Arc::new(move || store.lock().map(|s| s.list().iter().map(|u| u.name.clone()).collect()).unwrap_or_default()), Arc::new(move |u, e, d| audit.record(u, e, d)))
         // a core that does not serve the cameras to this program (the UI over the socket, D-SPLIT-03-QUIET) has no hub to give: the placeholder
         // stands for "no cameras" and every consumer of it is the core's own, which answers the quiet value
         .unwrap_or_else(|| Arc::new(NoHub))
+}
+
+/// The installation's hub made through the services' camera facet (the first call makes it, later calls give the same one): `people` lists the machine's
+/// accounts, `audit` is the access log's sink. `None` when these services make no hub (the program that talks to the core over the socket). The ONE place the
+/// hub's encoder, saved-picture hook and computer name are named, for the shell, the core's sign-in resume and the core's served cameras.
+pub fn core_hub(b4: &Arc<dyn iyakki_agent_api::ServicesFacetB4>, usb: Arc<dyn agent::UsbProvider>, people: Arc<dyn Fn() -> Vec<String> + Send + Sync>, audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+    b4.camera_hub(Box::new(usb), people, Arc::new(|w, h, d| camera::jpeg::encode_rgba(w, h, d, 88)), Arc::new(|p| camera::own::give_saved(p)), audit, &crate::hostname::current("iyakki"))
+}
+
+/// The person as the hub sees them, from what the core knows of the account: their home and file rules decide where a snapshot may go.
+pub fn who_in(user: &str, policy: &iyakki_sec::policy::Policy, scope: &dyn iyakki_core_api::FileScope, data: &std::path::Path) -> agent::Who {
+    let home = scope.roots(policy, user, data).home;
+    let (p2, u2) = (policy.clone(), user.to_string());
+    let may_write: Arc<dyn Fn(&std::path::Path) -> bool + Send + Sync> = Arc::new(move |dir: &std::path::Path| p2.allows_write(&u2, &dir.display().to_string()));
+    agent::Who { user: user.to_string(), manage: policy.manage_settings, usb_ok: policy.allows_app(iyakki_sec::policy::App::Camera), home, may_write }
+}
+
+/// The CORE's camera source for `user` over this computer's cameras (F-SDK-1442, KI-28303): what the program that talks to the core over the socket is served
+/// as `CoreCameras`. `None` when these services make no hub.
+#[allow(clippy::too_many_arguments)]
+pub fn core_source(b4: &Arc<dyn iyakki_agent_api::ServicesFacetB4>, usb: Arc<dyn agent::UsbProvider>, people: Arc<dyn Fn() -> Vec<String> + Send + Sync>, audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, scope: &dyn iyakki_core_api::FileScope, data: &std::path::Path, user: &str, policy: &iyakki_sec::policy::Policy) -> Option<iyakki_agent_api::SharedCameraSource> {
+    let hub = core_hub(b4, usb, people, audit)?;
+    b4.camera_source(hub, Box::new(who_in(user, policy, scope, data)))
 }
 
 /// The hub of a core that serves no cameras to this program.
@@ -46,7 +62,7 @@ pub struct NoHub;
 /// make no hub (nothing was started).
 pub fn resume_in_core(b4: &Arc<dyn iyakki_agent_api::ServicesFacetB4>, audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, people: Arc<dyn Fn() -> Vec<String> + Send + Sync>) -> bool {
     let usb: Arc<dyn agent::UsbProvider> = system_usb();
-    let Some(hub) = b4.camera_hub(Box::new(usb), people, Arc::new(|w, h, d| camera::jpeg::encode_rgba(w, h, d, 88)), Arc::new(|p| camera::own::give_saved(p)), audit, &crate::hostname::current("iyakki")) else { return false };
+    let Some(hub) = core_hub(b4, usb, people, audit) else { return false };
     b4.camera_resume(hub);
     true
 }
@@ -57,11 +73,7 @@ pub fn hub_for(cx: &RunCx) -> Arc<dyn std::any::Any + Send + Sync> {
 
 /// The signed-in person as the hub sees them: their home and file rules decide where a snapshot may go.
 pub fn who_for(cx: &RunCx) -> agent::Who {
-    let (user, policy, data) = (cx.session.user.clone(), cx.session.policy.clone(), cx.data_dir().to_path_buf());
-    let home = cx.core.file_scope().roots(&policy, &user, &data).home;
-    let (p2, u2) = (policy.clone(), user.clone());
-    let may_write: Arc<dyn Fn(&std::path::Path) -> bool + Send + Sync> = Arc::new(move |dir: &std::path::Path| p2.allows_write(&u2, &dir.display().to_string()));
-    agent::Who { user, manage: policy.manage_settings, usb_ok: policy.allows_app(iyakki_sec::policy::App::Camera), home, may_write }
+    who_in(&cx.session.user, &cx.session.policy, cx.core.file_scope(), cx.data_dir())
 }
 
 /// The assistant's camera tools around `inner`: the installation's recorder (F-CAM-03, whose recording the owner's sign-in resumes, see

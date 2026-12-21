@@ -1,0 +1,54 @@
+# lane dev9 (2026-12-16, Mac mini 2018 macmini-disk): the app events pages of Settings and SAMPLE's Heard log (read only, repeatable)
+name: d9-app-events-pages
+devices: real
+restore: none (read-only)
+doc: Settings, Apps access and App events are pages of their own and App events lists SAMPLE's registrations; SAMPLE, Events shows the Heard log with app foreground and background lines of the lifecycle event, the ones that came while SAMPLE was closed marked (late), and the line Last permission change (F-SDK-189a, 191a, 212a, 215a)
+row: F-SDK-189a F-SDK-191a F-SDK-212a F-SDK-215a
+key s
+wait app=Settings
+skip-unless-button Apps access
+click-sidebar Apps access
+wait app=Settings text=Who used what
+shot apps-access
+expect-not-blank
+expect-state-text Who used what
+expect-state-text Apps access
+skip-unless-button App events
+click-sidebar App events
+wait app=Settings text=sample: app.lifecycle
+shot app-events
+expect-not-blank
+expect-state-text App events
+expect-state-text sample: app.lifecycle · an app came to the front or went to the back
+expect-state-text Take its permission away
+click home
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button SAMPLE
+click SAMPLE
+wait app=SAMPLE
+click Events
+pause 2
+shot sample-events-first
+expect-not-blank
+click Notes
+pause 1
+click Events
+pause 2
+click home
+key s
+wait app=Settings
+click home
+click group Build
+pause 1
+click SAMPLE
+wait app=SAMPLE
+click Events
+pause 3
+shot sample-events
+expect-state-text Heard \(newest last\)
+expect-state-text app settings background
+expect-state-text app sample foreground
+expect-state-text \(late\)
+expect-state-text Last permission change:

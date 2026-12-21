@@ -917,6 +917,12 @@ impl StoreApp {
     pub(crate) fn details_event(&mut self, ev: &UiEvent) -> Flow {
         match ev {
             UiEvent::Action(A_SETUP_CLUSTER) => self.choose_cluster(),
+            UiEvent::Action(a) if (A_SETUP_CARD..A_SETUP_CARD + MAX_SETUP_CARDS as u32).contains(a) => {
+                let id = self.setup_shown().into_iter().nth((*a - A_SETUP_CARD) as usize).map(|c| c.id.clone());
+                if let Some(id) = id {
+                    self.setup_press(&id);
+                }
+            }
             UiEvent::Action(a) if self.setup_card_extra_action(*a) => {}
             UiEvent::Key(UiKey::Esc | UiKey::Left) | UiEvent::Action(A_BACK) => {
                 self.scroll.to_top();
@@ -956,7 +962,12 @@ impl StoreApp {
         if let (Some(n), Some(card)) = (at, self.setup_page.card(&d.id)) {
             if n < MAX_SETUP_CARDS {
                 let remove = format!("Remove {}", card.title);
+                let main = if card.button.chars().count() <= SHORT_BUTTON { format!("{} {}", card.button, card.title) } else { card.button.clone() };
                 let mut specs: Vec<ButtonSpec> = Vec::new();
+                // KI-47004: a card that failed, or is not installed, offers its own button here too (the page had only Remove)
+                if !card.button.is_empty() && !card.blocked && matches!(card.tone, SetupTone::Bad | SetupTone::Plain) {
+                    specs.push(ButtonSpec::new(&main, A_SETUP_CARD + n as u32, false));
+                }
                 for (j, e) in card.extras.iter().enumerate().take(EXTRAS_PER_CARD) {
                     specs.push(ButtonSpec { danger: e.danger, ..ButtonSpec::new(&e.label, A_SETUP_EXTRA + (n * EXTRAS_PER_CARD + j) as u32, false) });
                 }

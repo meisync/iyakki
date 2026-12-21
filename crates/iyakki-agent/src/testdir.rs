@@ -154,7 +154,23 @@ fn compact_name(prefix: &str, tag: &str, pid: u32, n: u32) -> String {
 /// The prefix word and the tag word of a compact folder name.
 fn compact_words(prefix: &str, tag: &str) -> (String, String) {
     let cut = |s: &str, max: usize| -> String { s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(max).collect() };
-    (cut(prefix.strip_prefix("iyakki-").unwrap_or(prefix), 10), cut(tag, 12))
+    // A dash inside the prefix would make the name's first words look like `<word>-<pid>-<counter>` to `sweep_compact` ("keys-core-<pid>-..." read "core" as a process id,
+    // found no such process and removed a live test's folder: gate sweep 2026-12-17, KI-25200 tests), so the prefix keeps none.
+    (cut(prefix.strip_prefix("iyakki-").unwrap_or(prefix), 10).replace('-', "_"), cut(tag, 12))
+}
+
+#[cfg(test)]
+#[test]
+fn a_prefix_with_a_dash_is_never_mistaken_by_the_sweep_for_a_dead_process_and_its_folder_survives() {
+    let a = short("iyakki-keys-core", "sweepdash");
+    let b = short("iyakki-real-assist", "sweepdash");
+    let _other = short("iyakki-sweeper", "x"); // every call sweeps the short root
+    assert!(a.is_dir() && b.is_dir(), "a live test's folder was swept away: {a:?} {b:?}");
+    let name = a.file_name().unwrap().to_string_lossy().to_string();
+    assert_eq!(name.splitn(4, '-').count(), 4, "{name}");
+    assert!(u32::from_str_radix(name.split('-').nth(1).unwrap(), 36).is_ok_and(|p| p == std::process::id()), "the second word is this process: {name}");
+    let _ = std::fs::remove_dir_all(a);
+    let _ = std::fs::remove_dir_all(b);
 }
 
 fn base36(mut v: u32) -> String {

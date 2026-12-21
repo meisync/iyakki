@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: RAG on a real machine: the Documents list, a search over the sample documents, the Evidence page; the Agentic switch is pressed and put back
-row: F-SDK-914, F-SDK-2803
+# F-SDK-2803 not named here: the feature-sha below attests the Feature text of F-SDK-914 only, and the Feature text of F-SDK-2803 is another one (its clauses were never attested by this scenario).
+row: F-SDK-914
 targets: real
 feature-sha: 07c4028b9d42d508
 doc: RAG: the status line counts the indexed documents, Documents lists them with SAMPLE marks, a keyword search returns a cited passage, Evidence says nothing was researched yet; Agentic is switched and put back

@@ -150,7 +150,9 @@ fn the_prompt_evaluates_expressions_in_the_readers_engine_and_shows_values_error
     // the audit line names the host and nothing typed or returned
     let log = cx.audit.recent(60);
     assert!(log.iter().any(|l| l.contains("browser.devtools.eval") && l.contains("a.org")), "{log:?}");
-    assert!(!log.iter().any(|l| l.contains("counter") || l.contains("80") || l.contains("Insp")), "no expression or value in the audit log");
+    // the line starts with the clock (seconds since 1970, ten digits that held "80" for a while: the test failed on the date), so only what follows it is read
+    let said = |l: &String| l.split_once(' ').map_or(l.clone(), |(_, rest)| rest.to_string());
+    assert!(!log.iter().map(said).any(|l| l.contains("counter") || l.contains("80") || l.contains("Insp")), "no expression or value in the audit log: {log:?}");
     // nothing typed or returned reached the buffers the chat agent reads, and the text report does not carry it
     let u = user(&cx);
     let rep = cx.services.devtools().console_report(&u, &iyakki_agent::devtools::Scope::All, "all", 50);

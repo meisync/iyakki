@@ -357,10 +357,8 @@ impl TalesPort for FakePort {
         model.to_string()
     }
     fn agent_key_ref(&self, _id: &str) -> String {
-        String::new()
-    }
-    fn resolve_secret(&self, key_ref: &str) -> Result<zeroize::Zeroizing<String>, String> {
-        Err(format!("no secret {key_ref} in the fake vault"))
+        // a configured agent keeps its key in the vault; this program never holds the unlocked vault (D-SPLIT-03-SECRETS)
+        if self.agent.is_some() { "vault:agent-key".into() } else { String::new() }
     }
     fn scene_agent_chat(&self, _req: &AgentRunReq) -> Option<Arc<dyn ChatBackend>> {
         None
@@ -524,6 +522,19 @@ fn an_agent_is_refused_in_plain_words_when_the_account_may_not_run_commands() {
     app.prefs.agent = Some("claude".into());
     let r = app.agent_request(&port, &[]);
     assert!(r.is_err_and(|e| e.contains("not set up any more")), "the fake has no agent configured");
+}
+
+/// KI-25200: the program has no unlocked vault, so the tile must not read the agent's key: it carries the vault REFERENCE and the core reads the key.
+#[test]
+fn an_agent_run_carries_the_key_reference_not_the_key_and_never_says_the_vault_is_locked() {
+    let mut port = FakePort::new("tales-port-agent-key", STORY);
+    port.commands = true;
+    port.agent = Some(FakeAgent::Writes("a story".into()));
+    let mut app = StoryApp::with_port(&port);
+    app.prefs.agent = Some("claude".into());
+    let r = app.agent_request(&port, &[]);
+    let (req, ..) = r.expect("no vault read here, so no false 'could not be read'").expect("an agent is chosen");
+    assert_eq!(req.key_ref, "vault:agent-key");
 }
 
 #[test]

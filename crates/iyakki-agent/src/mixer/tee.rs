@@ -163,6 +163,14 @@ impl Sink for TeeSink {
     fn stale(&self) -> bool {
         !self.stand_in && self.inner.stale()
     }
+
+    fn paces(&self) -> bool {
+        !self.stand_in && self.inner.paces()
+    }
+
+    fn xruns(&self) -> u64 {
+        self.inner.xruns()
+    }
 }
 
 #[cfg(test)]

@@ -493,7 +493,7 @@ impl p::SharesPort for RealShares {
         self.env.net.agent().helpers_b4().upnp_subscribers(self.env.net.acting_user()).1
     }
     fn media_folders(&self) -> usize {
-        self.env.net.agent().upnp_serve_share_folders(self.env.net.data_root(), self.env.net.acting_user()).len()
+        self.env.net.agent().helpers_b4().upnp_serve_share_folders(self.env.net.data_root(), self.env.net.acting_user()).len()
     }
     fn media_set(&mut self, on: bool) -> Result<String, String> {
         self.env.need_admin().map_err(|_| "Only administrators change the media server.".to_string())?;

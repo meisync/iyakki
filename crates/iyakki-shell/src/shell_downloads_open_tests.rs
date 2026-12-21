@@ -11,6 +11,7 @@ use std::sync::Mutex;
 fn signed_in(tag: &str) -> Shell {
     let (mut sh, _) = shell_with_users(tag);
     login(&mut sh, "root", "rootpass12");
+    go_classic(&sh, "root", &[]); // these tests are about the usual EDIT and the usual dialogs
     assert_eq!(sh.screen_name(), "launcher");
     sh
 }

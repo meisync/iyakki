@@ -169,6 +169,26 @@ fn logs_get_a_tail_and_a_byte_limit_and_the_plan_names_only_the_verb_and_the_kin
 }
 
 #[test]
+fn a_log_longer_than_the_answer_limit_ends_at_a_line_end_and_says_it_was_cut() {
+    // KI-44901: kubectl was asked to stop below the answer limit, so the stream ended mid-line and the filter never said it was cut
+    let p = kube::plan(&args("logs web-1 -n default --tail 2000")).unwrap();
+    let limit: usize = p.argv.iter().find_map(|a| a.strip_prefix("--limit-bytes=")).unwrap().parse().unwrap();
+    assert!(limit > kube::MAX_OUT, "kubectl must be allowed past the limit the filter cuts at, not below it: {limit}");
+    // what kubectl sends when its own byte limit stops it: long lines, the last one cut short
+    let line = "x".repeat(110);
+    let mut text = String::new();
+    while text.len() < limit {
+        text.push_str(&line);
+        text.push('\n');
+    }
+    text.truncate(limit);
+    let (out, cut) = kube::clean_output(&text);
+    assert!(cut && out.contains("cut:"), "the answer says it was cut");
+    let body = out.lines().filter(|l| !l.starts_with("[... cut")).collect::<Vec<_>>();
+    assert!(body.iter().all(|l| l.len() == 110), "every line shown is whole");
+}
+
+#[test]
 fn the_kube_route_needs_the_scope_runs_the_fake_audits_verb_and_kind_and_caps_and_filters_the_answer() {
     let r = rig("kuberoute");
     let k = key("laptop", "root", &[Scope::Kube]);
@@ -522,6 +542,28 @@ fn the_diagnostic_bundle_has_what_a_helper_needs_and_no_secrets() {
     state::clear(&r.dir);
 }
 
+/// KI-50700: the AMD display controller's error line is counted over the whole kernel log and shown with its entry, also when newer errors pushed it out of the newest 30.
+#[test]
+fn the_dmcub_error_of_the_kernel_log_is_reported_as_a_known_issue_pattern_with_its_count_and_newest_line() {
+    let log = [
+        (10.5, "amdgpu 0000:08:00.0: [drm] *ERROR* dc_dmub_srv_log_diagnostic_data: DMCUB error - collecting diagnostic data"),
+        (11.0, "[iyakki ] ui program: service.stop ui: exit status: 0"),
+        (4242.25, "amdgpu 0000:08:00.0: [drm] *ERROR* dc_dmub_srv_log_diagnostic_data: DMCUB error - collecting diagnostic data"),
+        (4243.0, "usb 1-1: device descriptor read/64, error -71"),
+    ];
+    let got = diag::known_issue_lines(log.iter().map(|(t, m)| (*t, *m)));
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(got[0].starts_with("KI-50700: 2 line(s), the AMD display controller reported an error"), "{got:?}");
+    assert!(got[0].contains("newest: [ 4242.250] amdgpu 0000:08:00.0") && got[0].ends_with("DMCUB error - collecting diagnostic data"), "{got:?}");
+    assert!(diag::known_issue_lines([(1.0, "usb 1-1: error -71"), (2.0, "all quiet")]).is_empty(), "other errors are not a known pattern");
+    // every pattern names an entry that exists: open in KNOWN-ISSUES.md, or moved to the fixed list when it closed
+    let (ki, fixed) = (include_str!("../../../../KNOWN-ISSUES.md"), include_str!("../../../../docs/development/KNOWN-ISSUES-FIXED.md"));
+    for (needle, id, words) in diag::KNOWN_PATTERNS {
+        assert!(ki.contains(&format!("* {id} ")) || fixed.contains(&format!("* {id} ")), "{id} is not an entry of KNOWN-ISSUES.md or of the fixed list");
+        assert!(*needle == needle.to_lowercase() && !words.is_empty());
+    }
+}
+
 // ---------------------------------------------------------------------------------------------- the shell's device nodes and environment
 
 #[test]
@@ -668,7 +710,7 @@ fn the_service_table_shows_the_ui_last_resort_and_nothing_before_it_started() {
 fn the_steps_command_reads_the_state_clicks_by_name_types_and_writes_files_only_inside_its_folder() {
     use super::cli_steps::{run_file, screen_from_state, ApiDevice, DirOut};
     use iyakki_ui_sdk::testkit::StepOut;
-    let state = json!({ "app": "settings", "text_hidden": false, "lines": [{ "x": 1, "y": 2, "text": "Wi-Fi" }], "buttons": [{ "label": "Use cluster address", "x": 1, "y": 1, "w": 5, "h": 5, "secret": false }], "text": "long text" });
+    let state = json!({ "app": "settings", "text_hidden": false, "lines": [{ "x": 1, "y": 2, "text": "Wi-Fi" }], "buttons": [{ "label": "Use cluster address", "x": 1, "y": 1, "w": 5, "h": 5, "secret": false }], "focus": { "role": "field", "name": "Title", "value": "" }, "text": "long text" });
     let s = screen_from_state(&state);
     assert_eq!((s.app.as_str(), s.texts.clone(), s.buttons.clone()), ("settings", vec!["Wi-Fi".to_string()], vec!["Use cluster address".to_string()]));
     assert!(!s.json.contains("long text"), "the human text is not repeated in the dump");
@@ -712,4 +754,105 @@ fn a_refusal_of_the_device_fails_the_step_with_its_words() {
     let (text, passed) = run_file(&file, &mut dev, &dir).unwrap();
     assert!(!passed && text.contains("secret field"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- the step words that need the controls and the focus (lane steptype, 2026-12-16): the state of `dev state --json` as the runner reads it
+
+fn rich_state() -> Value {
+    json!({
+        "app": "settings", "page": "Display", "screen": [1280, 800], "focused": "a text field (Title)", "focused_secret": false, "text_hidden": false,
+        "lines": [{ "x": 1, "y": 2, "text": "Tabular figures" }],
+        "buttons": [
+            { "label": "Details", "x": 300, "y": 400, "w": 100, "h": 40, "secret": false },
+            { "label": "Details", "x": 100, "y": 50, "w": 100, "h": 40, "secret": false },
+            { "label": "Code", "x": 10, "y": 10, "w": 50, "h": 20, "secret": true }
+        ],
+        "widgets": [
+            { "role": "switch", "name": "Tabular figures", "value": "on", "text": "", "x": 10, "y": 100, "w": 60, "h": 30, "flags": ["checked"] },
+            { "role": "button", "name": "Details", "value": "", "text": "", "x": 300, "y": 400, "w": 100, "h": 40, "flags": [] },
+            { "role": "button", "name": "Code", "value": "[hidden]", "text": "", "x": 10, "y": 10, "w": 50, "h": 20, "flags": [] }
+        ],
+        "focus": { "role": "field", "name": "Title", "value": "abc" }
+    })
+}
+
+#[test]
+fn the_runner_reads_controls_focus_cards_and_secret_buttons_from_the_state() {
+    use super::cli_steps::detail_from_state;
+    let d = detail_from_state(&rich_state());
+    assert_eq!((d.app.as_str(), d.screen, d.card_open), ("settings", (1280, 800), false));
+    let f = d.focus.clone().unwrap();
+    assert_eq!((f.role.as_str(), f.name.as_str(), f.value.as_str(), f.secret), ("field", "Title", "abc", false));
+    let sw = d.controls.iter().find(|c| c.role == "switch").unwrap();
+    assert_eq!((sw.value.as_str(), sw.flags.clone()), ("on", vec!["checked".to_string()]));
+    // a button over a secret field keeps its flag by place, and the buttons the widgets did not list are still controls
+    assert!(d.controls.iter().find(|c| c.name == "Code").unwrap().secret);
+    assert_eq!(d.controls.iter().filter(|c| c.name == "Details").count(), 2);
+    // the focus is secret when the device says so, whatever its name
+    let mut s = rich_state();
+    s["focused_secret"] = json!(true);
+    assert!(detail_from_state(&s).focus.unwrap().secret);
+    // an approval or a power card
+    let mut s = rich_state();
+    s["buttons"] = json!([{ "label": "Approve", "x": 1, "y": 1, "w": 5, "h": 5, "secret": false }]);
+    assert!(detail_from_state(&s).card_open);
+    let mut s = rich_state();
+    s["buttons"] = json!([{ "label": "Shut down", "x": 1, "y": 1, "w": 5, "h": 5, "secret": false }, { "label": "Restart", "x": 1, "y": 9, "w": 5, "h": 5, "secret": false }]);
+    assert!(detail_from_state(&s).card_open);
+}
+
+#[test]
+fn the_new_words_go_over_the_signed_requests_tap_at_wheel_key_and_text_and_secrets_never_leave() {
+    use super::cli_steps::{run_file, ApiDevice};
+    let dir = std::env::temp_dir().join(format!("iyakki-steps-words-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("s.json");
+    std::fs::write(&file, r#"[{"scroll":"down 4 over Details"},{"tap-nth":"Details#2"},{"expect-switch":"Tabular figures=on"},{"expect-focus":"Title"},{"focus-next":""},{"focus-prev":""},{"key":"Ctrl+Tab"},{"type":"hello"}]"#).unwrap();
+    let seen: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let call = |m: &str, p: &str, b: &[u8]| -> Result<Value, String> {
+        seen.borrow_mut().push(format!("{m} {p} {}", String::from_utf8_lossy(b)));
+        Ok(rich_state())
+    };
+    let shot = || Ok(vec![]);
+    let sleep = |_: u64| {};
+    let mut dev = ApiDevice { call: &call, shot: &shot, sleep: &sleep };
+    let (text, passed) = run_file(&file, &mut dev, &dir).unwrap();
+    assert!(passed, "{text}");
+    let seen = seen.borrow().iter().filter(|l| l.starts_with("POST")).cloned().collect::<Vec<_>>();
+    assert_eq!(
+        seen,
+        vec![
+            r#"POST /v1/dev/input {"dx":0,"dy":-4,"kind":"wheel","x":350,"y":420}"#,
+            r#"POST /v1/dev/input {"kind":"tap","x":350,"y":420}"#,
+            r#"POST /v1/dev/input {"kind":"key","name":"Tab"}"#,
+            r#"POST /v1/dev/input {"kind":"key","name":"BackTab"}"#,
+            r#"POST /v1/dev/input {"kind":"key","name":"Ctrl+Tab"}"#,
+            r#"POST /v1/dev/input {"kind":"text","text":"hello"}"#,
+        ]
+    );
+    // a secret focus: the text is neither sent nor printed
+    let mut sec = rich_state();
+    sec["focused_secret"] = json!(true);
+    sec["focus"] = json!({ "role": "password field", "name": "", "value": "[hidden]" });
+    std::fs::write(&file, r#"[{"type":"hunter2"}]"#).unwrap();
+    let sent: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let call = |m: &str, _: &str, b: &[u8]| -> Result<Value, String> {
+        if m == "POST" {
+            sent.borrow_mut().push(String::from_utf8_lossy(b).to_string());
+        }
+        Ok(sec.clone())
+    };
+    let mut dev = ApiDevice { call: &call, shot: &shot, sleep: &sleep };
+    let (text, passed) = run_file(&file, &mut dev, &dir).unwrap();
+    assert!(!passed && !text.contains("hunter2") && sent.borrow().is_empty(), "{text} {:?}", sent.borrow());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_steps_command_lists_its_words_for_a_runner_to_probe() {
+    assert_eq!(iyakki_ui_sdk::testkit_device::DEVICE_WORDS.len(), 16);
+    for w in ["type", "clear", "scroll", "tap-nth", "expect-switch", "expect-focus", "focus-next", "focus-prev"] {
+        assert!(super::cli_steps::words_text().lines().any(|l| l == w), "{w}");
+    }
 }

@@ -116,7 +116,7 @@ pub fn hosts(c: &Cidr) -> Result<Vec<Ipv4Addr>, DiscoverError> {
     Ok((first..first + count).map(|n| Ipv4Addr::from(n as u32)).collect())
 }
 
-/// A range of hosts typed or derived as From and To (both included): the owner's way to say "192.168.68.2 to 192.168.68.254".
+/// A range of hosts typed or derived as From and To (both included): the owner's way to say "192.168.1.2 to 192.168.1.254".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     from: u32,

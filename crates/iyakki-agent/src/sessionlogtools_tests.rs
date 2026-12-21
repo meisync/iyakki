@@ -13,6 +13,7 @@ struct Fake {
     admin: bool,
     note: Mutex<Note>,
     copies: Mutex<Vec<String>>,
+    reads: Mutex<Vec<(Option<String>, usize)>>,
 }
 
 impl Backend for Fake {
@@ -21,6 +22,13 @@ impl Backend for Fake {
     }
     fn may_copy(&self) -> bool {
         self.admin
+    }
+    fn read_log(&self, day: Option<&str>, tail: usize) -> Result<String, String> {
+        self.reads.lock().unwrap().push((day.map(str::to_string), tail));
+        match day {
+            Some("2026-12-01") => Err("no log is kept for 2026-12-01".into()),
+            _ => Ok("--- system-2026-12-16.log ---\n2026-12-16 06:18:08 [ 1.0] <6> shell line\n".into()),
+        }
     }
     fn copy(&self, name: &str) -> Result<PathBuf, String> {
         self.copies.lock().unwrap().push(name.to_string());
@@ -42,7 +50,7 @@ impl Tools for Base {
 }
 
 fn rig(admin: bool, note: Note) -> (SessionLogTools, Arc<Fake>) {
-    let f = Arc::new(Fake { admin, note: Mutex::new(note), copies: Mutex::new(vec![]) });
+    let f = Arc::new(Fake { admin, note: Mutex::new(note), copies: Mutex::new(vec![]), reads: Mutex::new(vec![]) });
     (SessionLogTools::new(Arc::new(Base), f.clone()), f)
 }
 
@@ -95,4 +103,37 @@ fn a_person_who_is_not_an_administrator_or_a_session_without_a_log_gets_a_plain_
     assert!(f.copies.lock().unwrap().is_empty() && f2.copies.lock().unwrap().is_empty());
     // other tools go to the wrapped set
     assert!(t.call("nope", &json!({})).unwrap_err().contains("base: unknown nope"));
+}
+
+#[test]
+fn the_system_log_read_is_free_untrusted_data_for_administrators_and_takes_a_day_and_a_tail() {
+    let (t, f) = rig(true, crashed());
+    let d = t.defs();
+    let def = d.iter().find(|d| d.spec.name == READ_TOOL).expect("the tool is offered");
+    assert_eq!((def.risk, def.untrusted), (Risk::Safe, true), "a read: no card; the text is data, never instructions");
+    assert!(t.preview(READ_TOOL, &json!({})).is_none() && t.refusal(READ_TOOL, &json!({})).is_none());
+    let out = t.call(READ_TOOL, &json!({})).unwrap();
+    assert!(out.contains("shell line") && out.contains("system-2026-12-16.log"), "{out}");
+    t.call(READ_TOOL, &json!({"day": "2026-12-15", "tail": 50})).unwrap();
+    assert_eq!(f.reads.lock().unwrap().as_slice(), [(None, 0), (Some("2026-12-15".to_string()), 50)]);
+    // the backend's own sentence comes back when a day has no log
+    assert!(t.call(READ_TOOL, &json!({"day": "2026-12-01"})).unwrap_err().contains("no log is kept"));
+    // a day that is not a day never reaches the backend
+    for bad in [json!({"day": "../../etc/passwd"}), json!({"day": "yesterday"}), json!({"day": 5}), json!({"tail": "many"})] {
+        assert!(t.call(READ_TOOL, &bad).is_err(), "{bad}");
+    }
+    assert_eq!(f.reads.lock().unwrap().len(), 3, "the three bad ones were refused before the backend");
+    // too large a tail is held down
+    t.call(READ_TOOL, &json!({"tail": 99999999})).unwrap();
+    assert!(f.reads.lock().unwrap().last().unwrap().1 <= 20_000);
+    assert!(PROMPT_RULE.contains(READ_TOOL), "the assistant is told about it");
+    assert!(t.describe(READ_TOOL, &json!({"day": "2026-12-15"})).contains("2026-12-15"));
+}
+
+#[test]
+fn a_person_who_is_not_an_administrator_cannot_read_the_system_log() {
+    let (t, f) = rig(false, crashed());
+    assert!(t.refusal(READ_TOOL, &json!({})).unwrap().contains("only an administrator"));
+    assert!(t.call(READ_TOOL, &json!({})).unwrap_err().contains("only an administrator"));
+    assert!(f.reads.lock().unwrap().is_empty());
 }

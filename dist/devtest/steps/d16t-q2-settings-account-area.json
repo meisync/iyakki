@@ -1,0 +1,194 @@
+{
+ "name": "d16t (tolerant, words) q2: Settings, the Account area: the page list shows real titles (Vault state, Encrypted home, Secret providers, no raw page ids); Account (signed in, Change password, limits), Vault (unlocked, New secret, no secrets yet), Vault state (key holders), Encrypted home (not encrypted, the button to make it), Secret providers (Add provider), Google Drive (Set the two values) and Google service accounts (Add a key); nothing is typed or changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Account"
+  },
+  {
+   "expect-control": "Vault"
+  },
+  {
+   "expect-control": "Vault state"
+  },
+  {
+   "expect-control": "Encrypted home"
+  },
+  {
+   "expect-control": "Secret providers"
+  },
+  {
+   "expect-control": "Google Drive"
+  },
+  {
+   "expect-control": "Google service accounts"
+  },
+  {
+   "expect-text": "Account"
+  },
+  {
+   "tap": "Account"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Signed"
+  },
+  {
+   "expect-text": "Change"
+  },
+  {
+   "expect-text": "password"
+  },
+  {
+   "expect-text": "Limits"
+  },
+  {
+   "tap": "Vault"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "System"
+  },
+  {
+   "expect-text": "vault"
+  },
+  {
+   "expect-text": "Unlocked"
+  },
+  {
+   "expect-text": "New"
+  },
+  {
+   "expect-text": "secret"
+  },
+  {
+   "expect-text": "secrets"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "Vault state"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Key"
+  },
+  {
+   "expect-text": "holders"
+  },
+  {
+   "expect-text": "vault"
+  },
+  {
+   "tap": "Encrypted home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Not"
+  },
+  {
+   "expect-text": "encrypted"
+  },
+  {
+   "expect-text": "Make"
+  },
+  {
+   "expect-text": "home"
+  },
+  {
+   "expect-text": "encrypted"
+  },
+  {
+   "tap": "Secret providers"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Add"
+  },
+  {
+   "expect-text": "provider"
+  },
+  {
+   "expect-text": "provider"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "Google Drive"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Set"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "two"
+  },
+  {
+   "expect-text": "values"
+  },
+  {
+   "tap": "Google service accounts"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Add"
+  },
+  {
+   "expect-text": "key"
+  },
+  {
+   "expect-text": "service"
+  },
+  {
+   "expect-text": "account"
+  },
+  {
+   "expect-text": "key"
+  },
+  {
+   "expect-text": "set"
+  },
+  {
+   "expect-no-text": "vault_state"
+  },
+  {
+   "expect-no-text": "encrypted_home"
+  },
+  {
+   "expect-no-text": "secret_providers"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

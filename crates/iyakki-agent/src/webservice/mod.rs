@@ -61,6 +61,8 @@ pub(crate) mod tiledash;
 pub(crate) mod tilek8s;
 pub(crate) mod tileremote;
 pub(crate) mod tilescan;
+#[cfg(test)]
+mod tilescan_real_tests;
 pub(crate) mod tiletales;
 pub(crate) mod tilefirewall;
 pub(crate) mod tilecalendar;

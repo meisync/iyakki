@@ -122,6 +122,7 @@ impl Rig {
             on_session: Arc::new(|_| {}),
             on_usage: Arc::new(|_, _, _, _| {}),
             no_tools: false,
+            fresh_prompt: None,
         };
         let h = svc.extagent_facet().start(spec);
         let mut v = vec![];
@@ -350,7 +351,7 @@ fn a_story_run_from_plain_data_starts_the_agent_in_the_core_and_a_missing_key_is
     r.svc.settings.lock().unwrap().update(|s| s.agents.claude.key_ref = "vault:no-such-key".into()).unwrap();
     let _ = std::fs::remove_file(r.bin.join("cfg.txt"));
     match last_event(&f.start_plain(req)) {
-        Some(RunEvent::Failed { error }) => assert!(error.contains("no-such-key") && error.contains("vault"), "{error}"),
+        Some(RunEvent::Failed { error }) => assert!(error.contains("API key of this agent") && error.contains("vault"), "{error}"),
         other => panic!("a key the vault cannot give must fail the run in words: {other:?}"),
     }
     assert!(r.seen("cfg.txt").is_empty(), "the program was not started");

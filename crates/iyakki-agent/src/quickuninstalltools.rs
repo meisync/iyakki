@@ -306,6 +306,9 @@ impl Backend for RealBackend {
             return Err(format!("{}: {why}", item.title()));
         }
         if !u::removable(&self.svc, item) {
+            if crate::quickinstall::has_failed_attempt(&self.svc.jobs, self.svc.dir(), &self.user, item) {
+                return Ok(vec![format!("{} is not installed. Removing clears its failed install attempt, so it reads Not installed with Install; nothing else changes.", item.title())]);
+            }
             return Err(format!("{} is not installed, so there is nothing to remove.", item.title()));
         }
         let svc = self.svc.clone();

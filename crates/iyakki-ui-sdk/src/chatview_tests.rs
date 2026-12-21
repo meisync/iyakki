@@ -510,3 +510,14 @@ fn a_refusal_of_the_before_send_hook_calls_neither_the_ready_nor_the_after_send_
     assert_eq!((v.input.as_str(), sent.get()), ("go", 0), "the text stays in the box and nothing is told");
     assert_eq!(v.error(), Some("Pick the files first."));
 }
+
+#[test]
+fn the_status_line_ends_with_the_tools_offered_and_the_request_parts_once_the_core_said_them() {
+    // KI-44902: the footer of the old tile (`tools: N of M · request ~K (system, tools, chat, outputs)`) in the status line of the SDK Chat
+    let (mut v, _) = view(vec![Turn::say("hi")]);
+    assert_eq!(v.status_line(), "Idle", "no request yet: nothing to say");
+    v.budget_event(74, 1272, 900, 3100, 1200, 1000);
+    assert_eq!(v.status_line(), "Idle \u{b7} tools: 74 of 1272 \u{b7} request ~6.2k (system 900, tools 3.1k, chat 1.2k, outputs 1.0k)");
+    v.budget_event(0, 1272, 900, 0, 50, 0);
+    assert!(v.status_line().contains("tools: 0 of 1272"), "a request that was offered none says so");
+}

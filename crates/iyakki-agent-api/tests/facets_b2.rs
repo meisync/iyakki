@@ -25,6 +25,7 @@ fn the_fake_agent_has_every_b2_facet_and_they_answer_unavailable() {
     let mut ran = false;
     f.proc_owner().as_user("ann", &mut || ran = true);
     assert!(ran, "the fake still runs the closure");
+    assert!(f.cameras().source_for("ann", &iyakki_sec::policy::Role::Admin.template()).is_none(), "a core that serves no cameras gives no source");
     assert!(!f.keyboard_apple().apple_state(Path::new("/x")).driver);
     assert_eq!(f.keyboard_apple().apply_apple(Path::new("/x"), &KeyboardSettings::default()), Ok(vec![]));
     assert_eq!(f.keyboard_apple().apply_saved(&KeyboardSettings::default()), Ok(vec![]));

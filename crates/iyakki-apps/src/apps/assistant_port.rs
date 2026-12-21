@@ -109,6 +109,27 @@ fn choices(v: Vec<api::Choice>) -> Vec<Choice> {
     v.into_iter().map(|c| Choice { id: c.id, label: c.label, provider: c.provider, name: c.name, context: c.context, cost: c.cost, sign_in: c.sign_in }).collect()
 }
 
+/// F-ASK-1: the core's typed question as the SDK's own (the same words, field by field).
+pub(crate) fn ask_question(q: iyakki_core_api::askuser::Question) -> iyakki_ui_sdk::askquestion::AskQuestion {
+    use iyakki_core_api::askuser::AskKind as K;
+    use iyakki_ui_sdk::askquestion::{AskKind, AskOption, AskQuestion};
+    AskQuestion {
+        question: q.question,
+        kind: match q.kind {
+            K::YesNo => AskKind::YesNo,
+            K::Choice => AskKind::Choice,
+            K::Multi => AskKind::Multi,
+            K::List => AskKind::List,
+            K::Text => AskKind::Text,
+        },
+        options: q.options.into_iter().map(|o| AskOption { id: o.id, label: o.label, detail: o.detail }).collect(),
+        multiple: q.multiple,
+        default: q.default,
+        allow_other: q.allow_other,
+        skip: q.skip,
+    }
+}
+
 fn event(e: api::AssistEvent) -> ChatEvent {
     use api::AssistEvent as E;
     match e {
@@ -116,12 +137,14 @@ fn event(e: api::AssistEvent) -> ChatEvent {
         E::Note { text } => ChatEvent::Note(text),
         E::ToolRequest { call, tool, args } => ChatEvent::ToolRequest { call, tool, args },
         E::Approval { call, tool, summary, detail } => ChatEvent::Approval { call, tool, summary, detail },
+        E::Question { call, question } => ChatEvent::Question { call, question: ask_question(question) },
         E::Decision { call, tool, approved, by } => ChatEvent::Decision { call, tool, approved, by },
         E::ToolCall { call, tool, args } => ChatEvent::ToolCall { call, tool, args },
         E::ToolResult { call, tool, ok, text } => ChatEvent::ToolResult { call, tool, ok, text },
         E::Final { text } => ChatEvent::Final(text),
         E::Failed { error } => ChatEvent::Failed(error),
         E::Stopped { reason } => ChatEvent::Stopped(reason),
+        E::Budget { offered, total, system, tools, history, outputs } => ChatEvent::Budget { offered, total, system, tools, history, outputs },
     }
 }
 
@@ -268,5 +291,55 @@ impl AssistantPort for CoreAssistantPort {
 impl Drop for CoreAssistantPort {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+/// F-ASK-1: the SDK's question is the core's, word for word: the reserved item, the answer text and the mapping of every kind.
+#[cfg(test)]
+mod ask_tests {
+    use super::*;
+    use iyakki_core_api::askuser as core;
+    use iyakki_ui_sdk::askquestion::{self as sdk, Outcome};
+
+    #[test]
+    fn the_reserved_item_and_the_answer_text_are_the_same_in_the_core_and_the_sdk() {
+        assert_eq!(iyakki_ui_sdk::assistant::QUESTIONS_ITEM, iyakki_core_api::assistant::QUESTIONS_ITEM);
+        assert!(iyakki_core_api::assistant::is_reserved_item(iyakki_ui_sdk::assistant::QUESTIONS_ITEM));
+        for (o, a) in [
+            (Outcome::Skip, core::Answer::skip()),
+            (Outcome::Ids(vec!["a".into(), "b_c".into()]), core::Answer::ids(&["a", "b_c"])),
+            (Outcome::Text("one two".into()), core::Answer::text("one two")),
+            (Outcome::Ids(vec![]), core::Answer::default()),
+        ] {
+            assert_eq!(sdk::wire(&o), core::encode_wire(&a), "{o:?}");
+            assert_eq!(core::decode_wire(&sdk::wire(&o)), a, "{o:?}");
+        }
+    }
+
+    #[test]
+    fn every_kind_maps_and_the_two_sides_judge_an_answer_alike() {
+        let args = [
+            serde_json::json!({"question": "ok?"}),
+            serde_json::json!({"question": "q", "kind": "choice", "options": [{"id": "a", "label": "A", "detail": "d"}, "B"], "default": "a", "allow_other": true}),
+            serde_json::json!({"question": "q", "kind": "multi", "options": ["A", "B", "C"], "skip": false}),
+            serde_json::json!({"question": "q", "kind": "list", "multiple": true, "options": ["A", "B"]}),
+            serde_json::json!({"question": "q", "kind": "text"}),
+        ];
+        let tries = [Outcome::Skip, Outcome::Ids(vec!["yes".into()]), Outcome::Ids(vec!["a".into()]), Outcome::Ids(vec!["o1".into(), "o2".into()]), Outcome::Ids(vec![]), Outcome::Text("x".into()), Outcome::Ids(vec!["zzz".into()])];
+        for a in args {
+            let q = core::parse(&a).unwrap();
+            let s = ask_question(q.clone());
+            assert_eq!((s.question.as_str(), s.options.len(), s.default.as_str(), s.allow_other, s.skip, s.multiple), (q.question.as_str(), q.options.len(), q.default.as_str(), q.allow_other, q.skip, q.multiple));
+            assert_eq!((s.takes_many(), s.takes_text()), (q.takes_many(), q.takes_text()));
+            for o in &tries {
+                let wire = sdk::wire(o);
+                let theirs = core::validate(&q, &core::decode_wire(&wire));
+                assert_eq!(s.refuse(o).is_none(), theirs.is_ok(), "{a} / {o:?}: sdk {:?} core {:?}", s.refuse(o), theirs);
+            }
+        }
+        let q = core::parse(&serde_json::json!({"question": "q", "kind": "multi", "options": ["Alpha", "Beta"]})).unwrap();
+        let s = ask_question(q.clone());
+        let o = Outcome::Ids(vec!["o1".into(), "o2".into()]);
+        assert_eq!(s.shown(&o), core::shown_reply(&q, &core::decode_wire(&sdk::wire(&o))));
     }
 }

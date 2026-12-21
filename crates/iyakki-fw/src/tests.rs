@@ -299,8 +299,8 @@ fn by_default_new_incoming_connections_are_blocked_and_the_basics_work() {
     assert!(!eval(&rs, &Packet::new_tcp("eth0", public, 22)), "ssh from the internet");
     assert!(!eval(&rs, &Packet::new_tcp("eth0", lan, 22)), "ssh is off until allowed");
     assert!(!eval(&rs, &Packet::new_tcp("eth0", lan, 8081)), "a share is off until allowed");
-    assert!(eval(&rs, &Packet::new_tcp("eth0", lan, 8443)), "web mode from the local network is on by default");
-    assert!(!eval(&rs, &Packet::new_tcp("eth0", public, 8443)), "but not from the internet");
+    assert!(!eval(&rs, &Packet::new_tcp("eth0", lan, 8443)), "web mode is closed by default (KI-3987): a listening front end opens it by a rule of its own");
+    assert!(!eval(&rs, &Packet::new_tcp("eth0", public, 8443)), "and from the internet");
     let mut est = Packet::new_tcp("eth0", public, 40000);
     est.ct = crate::ruleset::CT_ESTABLISHED;
     assert!(eval(&rs, &est), "replies to our own connections");
@@ -532,7 +532,7 @@ fn every_step_of_the_sixty_seconds_is_written_to_the_audit_log_with_who_did_it_w
         assert!(r.e.config().rules.is_empty(), "{who}");
         let log: Vec<(String, String)> = r.audit.lock().unwrap()[first..].to_vec();
         let find = |ev: &str| log.iter().find(|(e, _)| e == ev).map(|(_, d)| d.clone());
-        assert_eq!(find("firewall.apply").as_deref(), Some(format!("{who}: 1 rules, 1 presets; waiting 60 s for Keep").as_str()), "{log:?}");
+        assert_eq!(find("firewall.apply").as_deref(), Some(format!("{who}: 1 rules, 0 presets; waiting 60 s for Keep").as_str()), "{log:?}");
         assert!(log.iter().any(|(e, d)| e == "firewall.revert" && d == "not confirmed within 60 seconds"), "the revert says why: {log:?}");
         assert!(find("firewall.keep").is_none(), "{log:?}");
         // the same again, and this time the person keeps it: the keep line names who
@@ -847,12 +847,14 @@ fn a_change_that_cuts_off_the_remote_desktop_is_taken_back_after_sixty_seconds_w
     let mut r = rig();
     r.e.boot(false);
     let lan = ip("192.168.1.20");
-    // the person works through the remote desktop: its preset is kept, the web port is reachable
-    assert!(r.e.would_allow_tcp(lan, crate::ruleset::REMOTE_PORT), "the default keeps the remote desktop reachable");
+    // the person works through the remote desktop: its preset is switched on (by hand, since it is not on by default), the web port is reachable
+    assert!(!r.e.would_allow_tcp(lan, crate::ruleset::REMOTE_PORT), "closed by default");
     let mut c = r.e.config().clone();
     c.set_preset(Preset::RemoteDesktop, true);
     r.e.propose(c, "admin (remote desktop)").unwrap();
-    assert_eq!(r.e.status(), Status::On, "no change: nothing to confirm");
+    r.e.keep("admin (remote desktop)").ok();
+    assert_eq!(r.e.status(), Status::On, "kept");
+    assert!(r.e.would_allow_tcp(lan, crate::ruleset::REMOTE_PORT));
     // then a change over that very connection switches the preset off: the connection is gone, nobody can press Keep
     let mut c = r.e.config().clone();
     c.set_preset(Preset::RemoteDesktop, false);

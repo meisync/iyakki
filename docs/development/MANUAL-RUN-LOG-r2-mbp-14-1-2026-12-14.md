@@ -1,6 +1,6 @@
 # Manual real-run log, round 2, lane N=3, machine mbp-14-1, 2026-12-14
 
-Machine: MacBook Pro 14,1 (Apple Inc. MacBookPro14,1), dev name `mbp-14-1`, 192.168.68.60, image IYAKKI 0.1.0-beta.1 (variant pc-x86_64, built 2026-12-11), UI program `ui-d7f207ac37ab` at the start (the same as before the round: the UI patch of this round had NOT reached the machine during the first hour of the run), trusted dev computer muthu-amd-2, signed in as admin the whole run (no password typed). Client: copy of `target/debug/iyakki` of the AMD PC, own dev home `~/iyakki-work/dev-home-mbp-14-1`. Scenario output: `~/iyakki-work/devtest-runs/r2-mbp-14-1*` (outside the repository).
+Machine: MacBook Pro 14,1 (Apple Inc. MacBookPro14,1), dev name `mbp-14-1`, 192.0.2.60, image IYAKKI 0.1.0-beta.1 (variant pc-x86_64, built 2026-12-11), UI program `ui-d7f207ac37ab` at the start (the same as before the round: the UI patch of this round had NOT reached the machine during the first hour of the run), trusted dev computer amd-pc, signed in as admin the whole run (no password typed). Client: copy of `target/debug/iyakki` of the AMD PC, own dev home `~/iyakki-work/dev-home-mbp-14-1`. Scenario output: `~/iyakki-work/devtest-runs/r2-mbp-14-1*` (outside the repository).
 
 ## 1. The scenario runner, all built-in scenarios (old UI, SDK Settings is the default screen)
 

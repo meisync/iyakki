@@ -767,3 +767,108 @@ fn an_update_with_a_wasm_migrator_runs_it_in_the_sandbox_from_a_snapshot_and_a_f
     assert!(said.contains("failed") && said.contains("code 9"), "{said:?}");
     assert!(!data.join("settings.v3.json").exists());
 }
+
+// ---------------------------------------------------------------------------------------- the wizard engine over a real install (F-CORE-24)
+
+struct NoTools;
+impl crate::agent::Tools for NoTools {
+    fn defs(&self) -> Vec<crate::agent::ToolDef> {
+        vec![]
+    }
+    fn call(&self, name: &str, _: &serde_json::Value) -> Result<String, String> {
+        Err(format!("inner got {name}"))
+    }
+    fn describe(&self, name: &str, _: &serde_json::Value) -> String {
+        name.into()
+    }
+}
+
+fn wizard_manifest(port: u16, home: &str) -> serde_json::Value {
+    let summary = |id: &str| json!([{"kind": "summary", "id": "s", "title": id, "text": format!("{id} done")}]);
+    json!({
+        "manifest_version": 1,
+        "requires": {"core_interface": ">=0.1 <1", "capabilities_needed": ["notify"]},
+        "capabilities": [{"name": "net.connect", "why": "check the server answers", "param": format!("127.0.0.1:{port}")}, {"name": "files.write", "why": "check the folder", "param": home}, {"name": "notify", "why": "say when done"}],
+        "wizards": [
+            {"id": "setup", "title": "Setup", "trigger": {"on": "on_install"}, "steps": [
+                {"kind": "form", "id": "who", "title": "Who", "fields": [{"id": "name", "label": "Name", "kind": "text", "required": true, "rules": [{"rule": "min_len", "value": 3}]}, {"id": "token", "label": "Token", "kind": "secret"}]},
+                {"kind": "check", "id": "net", "title": "Server reachable", "check": "net.reach", "param": format!("127.0.0.1:{port}")},
+                {"kind": "check", "id": "dir", "title": "Folder", "check": "path.writable", "param": home},
+                {"kind": "check", "id": "cap", "title": "Allowed", "check": "capability.held", "param": "notify"},
+                {"kind": "migration", "id": "mig", "title": "Move data", "migration": "m1"},
+                {"kind": "summary", "id": "done", "title": "Ready", "text": "All set."}]},
+            {"id": "after1", "title": "After 1.x", "trigger": {"on": "on_update", "from": "<2"}, "steps": summary("after1")},
+            {"id": "again", "title": "Again", "trigger": {"on": "reconfigure"}, "steps": summary("again")},
+            {"id": "bye", "title": "Bye", "trigger": {"on": "on_remove"}, "steps": summary("bye")},
+            {"id": "odd", "title": "Odd", "trigger": {"on": "on_install"}, "steps": [{"kind": "teleport", "id": "x"}]}
+        ]
+    })
+}
+
+#[test]
+fn a_wizard_of_a_really_installed_app_runs_its_checks_on_a_real_socket_and_folder_and_moves_real_data() {
+    use crate::wizardtools::{RealBackend, WizardTools, ANSWER, CANCEL, CONTINUE, PENDING, START};
+    use std::sync::{Arc, Mutex};
+    let f = fxb("bundle-wizard-real");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    // the person's own folder as the real core finds it (only looked at, never written)
+    let home = crate::scope::home_root("root", f.svc.dir()).display().to_string();
+    let mig = r#"{"ops":[{"op":"json_rename_key","file":"settings.json","from":"colour","to":"color"}]}"#.to_string();
+    let r = review(&f, bundle_pkg("1.0.0", wizard_manifest(port, &home), &[("migrations/m1.json", mig.clone())]));
+    let rec = install(&f, &r).unwrap();
+    // the install queued the wizards that apply to a fresh install, and only those
+    let waiting = |f: &Fx| crate::store::wizardhook::pending(f.svc.dir(), "root").into_iter().map(|p| p.wizard).collect::<Vec<_>>();
+    assert_eq!(waiting(&f), ["setup", "odd"], "on_update, reconfigure and on_remove do not queue at install");
+    let data = f.store.dir().join("appdata").join(&rec.kind).join(rec.scope.replace('/', "_")).join(&rec.name);
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("settings.json"), r#"{"colour":"red"}"#).unwrap();
+    let audit = Arc::new(Mutex::new(Vec::<String>::new()));
+    let a2 = audit.clone();
+    let be = Arc::new(RealBackend { svc: f.svc.clone(), user: "root".into(), audit: Arc::new(move |w, d| a2.lock().unwrap().push(format!("{w} {d}"))) });
+    let t = WizardTools::new(Arc::new(NoTools), be);
+    use crate::agent::Tools;
+    assert!(t.call(PENDING, &json!({})).unwrap().contains("kit / setup (on_install): Setup"));
+    // the unknown step kind is refused when the run starts, before anything runs
+    let e = t.call(START, &json!({"app": "kit", "wizard": "odd"})).unwrap_err();
+    assert!(e.contains("teleport"), "{e}");
+    // a real run to the end
+    t.call(START, &json!({"app": "kit", "wizard": "setup"})).unwrap();
+    assert!(waiting(&f) == ["odd"], "starting took it off the waiting list");
+    assert_eq!(t.call(ANSWER, &json!({"values": {"name": "ab"}})).unwrap_err(), "name: at least 3 characters");
+    t.call(ANSWER, &json!({"values": {"name": "amy", "token": "s3cret"}})).unwrap();
+    let out = t.call(CONTINUE, &json!({})).unwrap();
+    assert!(out.contains("net.reach passed") && out.contains("All set."), "{out}");
+    assert_eq!(std::fs::read_to_string(data.join("settings.json")).unwrap().replace(char::is_whitespace, ""), r#"{"color":"red"}"#, "the migration moved the real file");
+    assert!(t.call(CONTINUE, &json!({})).unwrap().contains("finished"));
+    let log = audit.lock().unwrap().join("\n");
+    assert!(log.contains("wizard.start kit/setup") && log.contains("wizard.finish") && !log.contains("s3cret"), "{log}");
+    // the same wizard again with nobody listening: the check fails in words, the data is not moved a second time and the run stopped
+    std::fs::write(data.join("settings.json"), r#"{"colour":"blue"}"#).unwrap();
+    drop(listener);
+    t.call(START, &json!({"app": "kit", "wizard": "setup"})).unwrap();
+    t.call(ANSWER, &json!({"values": {"name": "amy"}})).unwrap();
+    let out = t.call(CONTINUE, &json!({})).unwrap();
+    assert!(out.contains("did not answer") || out.contains("stopped"), "{out}");
+    assert_eq!(std::fs::read_to_string(data.join("settings.json")).unwrap(), r#"{"colour":"blue"}"#, "a failed check stops before the migration");
+    // reconfigure and on_remove wizards are started by name
+    for (w, trig) in [("again", "reconfigure"), ("bye", "on_remove")] {
+        let s = t.call(START, &json!({"app": "kit", "wizard": w, "trigger": trig})).unwrap();
+        assert!(s.contains(&format!("{w} done")), "{s}");
+        assert!(t.call(CONTINUE, &json!({})).unwrap().contains("finished"));
+    }
+    // an on_install wizard cannot be started as an update
+    let e = t.call(START, &json!({"app": "kit", "wizard": "setup", "trigger": "on_remove"}));
+    assert!(e.is_err(), "{e:?}");
+    t.call(CANCEL, &json!({})).ok();
+    // an update from 1.0.0 queues the wizard whose from-range names it; one from 2.0.0 does not
+    install(&f, &review(&f, bundle_pkg("2.0.0", wizard_manifest(port, &home), &[("migrations/m1.json", mig.clone())]))).unwrap();
+    assert!(waiting(&f).contains(&"after1".to_string()), "{:?}", waiting(&f));
+    crate::store::wizardhook::clear(f.svc.dir(), "root", "kit", "after1");
+    install(&f, &review(&f, bundle_pkg("2.5.0", wizard_manifest(port, &home), &[("migrations/m1.json", mig)]))).unwrap();
+    assert!(!waiting(&f).contains(&"after1".to_string()), "2.0.0 is not <2");
+    // removing the app takes its waiting wizards with it
+    assert!(!waiting(&f).is_empty());
+    crate::store::wizardhook::forget_app(f.svc.dir(), "root", "kit");
+    assert!(waiting(&f).is_empty());
+}

@@ -162,6 +162,22 @@ impl RunStore {
         n
     }
 
+    /// KI-49824: list a run that is driven elsewhere (a turn of the assistant window) with the runs that go on, under `id` (the id its chat has in the
+    /// list of earlier chats). `cancel` is the run's own stop switch and `decisions` the door of its approvals, so `stop_live` and `decide_pending` reach
+    /// it like any other run. A second call with the same id replaces the first (one turn at a time per conversation). An id that is not a run id is ignored.
+    pub fn live_begin(&self, id: &str, user: &str, prompt: &str, cancel: Arc<std::sync::atomic::AtomicBool>, decisions: std::sync::mpsc::Sender<(String, Verdict)>) {
+        if !valid_id(id) {
+            return;
+        }
+        let run = LiveRun { id: id.into(), user: user.into(), prompt: prompt.chars().take(100).collect(), started: now() as i64, pending: 0, steps: 0, tokens: 0, last: "assistant window".into() };
+        self.live_lock().insert(id.into(), LiveEntry { run, cancel, decisions, approvals: vec![] });
+    }
+
+    /// KI-49824: the run listed with [`live_begin`](RunStore::live_begin) is over.
+    pub fn live_end(&self, id: &str) {
+        self.live_lock().remove(id);
+    }
+
     fn live_update(&self, id: &str, f: impl FnOnce(&mut LiveRun)) {
         if let Some(e) = self.live_lock().get_mut(id) {
             f(&mut e.run);

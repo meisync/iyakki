@@ -988,3 +988,90 @@ fn phone_probe_needs_debug_hands_over_the_lines_and_logs_the_tally_only() {
     let log: Vec<String> = r.dm.activity(30).iter().filter(|x| x.action == "dev.phone.probe").map(|x| format!("{} {}", x.ok, x.detail)).collect();
     assert!(log.iter().any(|l| l.starts_with("false") && l.contains("Result: 0 of 1")), "{log:?}");
 }
+
+// ---------------------------------------------------------------- the persistent system log by day (F-SYS-04): `dev logs --kernel`
+
+fn put_day(r: &Rig, name: &str, text: &str) {
+    wr(&r.dir.join("log").join(name), text);
+}
+
+#[test]
+fn the_persistent_log_is_read_through_the_core_by_day_bounded_scrubbed_and_for_administrators_only() {
+    let r = rig("kernellog");
+    let a = admin();
+    let k = key("laptop", "root", &[Scope::Install, Scope::Debug]);
+    // nothing kept yet: a plain answer
+    let none = call(&r, &k, &a, "GET", "/v1/dev/kernellog", &[], b"").unwrap();
+    assert_eq!(none.status, 404, "{}", String::from_utf8_lossy(&none.body));
+    assert!(String::from_utf8_lossy(&none.body).contains("no persistent system log"));
+    put_day(&r, "system-2026-12-15.log", "=== boot aaaa0001 started 2026-12-15 20:00:00 (+00:00) ===\n2026-12-15 23:58:00 [ 100.000000] <6> usb 1-1: reset\n2026-12-15 23:59:00 [ 160.000000] <6> vitals: load 9.00 8.00 7.00 memavail 100 MB psi10 cpu 80.00 mem 50.00 io 99.00 up 160 s\n");
+    put_day(&r, "system-2026-12-16.log", "=== boot bbbb0002 started 2026-12-16 06:20:00 (+00:00) ===\n2026-12-16 06:20:01 [    1.000000] <6> hello today\n2026-12-16 06:21:00 [    2.000000] <6> token=ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD leaked\n");
+    wr(&r.dir.join("log/unclean.json"), r#"{"boot_id":"aaaa0001","started":1,"last_line":"x","uptime_s":160,"file":"system-2026-12-15.log","audited":true,"seen":false,"marker":false}"#);
+    // the default: the unclean day and today, in that order
+    let seen = std::cell::RefCell::new(Vec::new());
+    let o = call_audited(&r, &k, &a, &|e: &str, d: &str| seen.borrow_mut().push(format!("{e} {d}")), "GET", "/v1/dev/kernellog", &[], b"").unwrap();
+    assert_eq!(o.status, 200, "{}", String::from_utf8_lossy(&o.body));
+    let v = jv(&o);
+    assert_eq!(v["files"], json!(["system-2026-12-15.log", "system-2026-12-16.log"]));
+    let t = v["text"].as_str().unwrap();
+    assert!(t.contains("usb 1-1: reset") && t.contains("psi10 cpu 80.00") && t.contains("hello today"), "{t}");
+    assert!(t.find("usb 1-1").unwrap() < t.find("hello today").unwrap());
+    assert!(!t.contains("ghp_") && t.contains("hidden"), "a credential in the log is hidden: {t}");
+    assert!(r.dm.activity(20).iter().any(|x| x.action == "dev.kernellog" && x.ok), "the read is logged");
+    // one day, last lines only
+    let v = jv(&call(&r, &k, &a, "GET", "/v1/dev/kernellog", &[("day", "2026-12-15"), ("tail", "1")], b"").unwrap());
+    assert_eq!(v["files"], json!(["system-2026-12-15.log"]));
+    assert!(v["text"].as_str().unwrap().contains("vitals") && !v["text"].as_str().unwrap().contains("usb 1-1"), "{v}");
+    assert_eq!(v["truncated"], json!(true));
+    // a day without a log, and a name that is not a day
+    assert_eq!(call(&r, &k, &a, "GET", "/v1/dev/kernellog", &[("day", "2026-12-01")], b"").unwrap().status, 404);
+    for bad in ["../../etc/shadow", "yesterday", "2026-12-1"] {
+        assert_eq!(call(&r, &k, &a, "GET", "/v1/dev/kernellog", &[("day", bad)], b"").unwrap().status, 422, "{bad}");
+    }
+    // not for a plain account, and not without the debug scope
+    let u = userp();
+    let refused = call(&r, &k, &u, "GET", "/v1/dev/kernellog", &[], b"").unwrap();
+    assert_eq!(refused.status, 403);
+    let no_debug = key("phone", "root", &[Scope::Install]);
+    let o = call(&r, &no_debug, &a, "GET", "/v1/dev/kernellog", &[], b"").unwrap();
+    assert_eq!(o.status, 403, "{}", String::from_utf8_lossy(&o.body));
+    assert!(String::from_utf8_lossy(&o.body).contains("debug"));
+}
+
+// ---- `iyakki dev info` and the firmware the kernel cannot load (KI-45501)
+
+#[test]
+fn dev_info_names_the_firmware_that_is_still_missing_with_the_click_that_gets_it() {
+    use iyakki_shared::fwneed::{Gap, Source};
+    let name = "nvidia/595.99.02/gsp_ga10x.bin";
+    let staged = Gap { name: name.into(), driver: "nvidia".into(), source: Source::NvidiaDriver { version: "595.99.02".into() }, staged_at: Some(PathBuf::from("/var/lib/iyakki/gpu/nvidia/595.99.02/stage/firmware").join(name)) };
+    let g = super::debug::firmware_gaps_json(std::slice::from_ref(&staged));
+    assert_eq!(g[0]["name"], name);
+    assert_eq!(g[0]["item"], "gpu-nvidia");
+    assert_eq!(g[0]["on_this_computer"], true);
+    assert!(g[0]["advice"].as_str().unwrap().contains("NVIDIA GPU driver (CUDA)"));
+    let mut v = json!({"firmware": {"uefi": true, "missing_files": [name], "gaps": g}});
+    let lines = super::cli_adb::firmware_lines(&v);
+    assert!(lines[0].contains("UEFI") && lines[0].contains("1 firmware file(s) the kernel cannot load") && lines[0].contains(name), "{lines:?}");
+    assert!(lines.len() == 2 && lines[1].contains("press Install") && lines[1].contains("is on this computer"), "{lines:?}");
+    // the early line stays in the log after the kernel was told where the file is: not "missing" any more
+    v["firmware"]["gaps"] = json!([]);
+    let lines = super::cli_adb::firmware_lines(&v);
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].contains("no firmware file is missing now") && lines[0].contains("1 asked for earlier"), "{lines:?}");
+    // a device that does not send the gaps yet keeps the old wording
+    let old = json!({"firmware": {"uefi": false, "missing_files": [name]}});
+    assert!(super::cli_adb::firmware_lines(&old)[0].contains("1 firmware file(s) the kernel could not load"));
+    assert!(super::cli_adb::firmware_lines(&json!({"firmware": {"uefi": true, "missing_files": [], "gaps": []}}))[0].contains("no missing firmware files in the kernel log"));
+}
+
+#[test]
+fn dev_info_forgets_the_firmware_lines_before_the_install_marker() {
+    use super::debug::{missing_firmware, Kmsg};
+    let rec = |seq: u64, msg: &str| Kmsg { seq, level: 6, us: seq * 1000, msg: msg.into() };
+    let ask = "nvidia 0000:02:00.0: Direct firmware load for nvidia/595.99.02/gsp_ga10x.bin failed with error -2";
+    let marker = format!("{}: /var/lib/iyakki/gpu/nvidia/595.99.02/stage/firmware", iyakki_shared::fwneed::INSTALL_MARKER);
+    assert_eq!(missing_firmware(&[rec(1, ask)]), ["nvidia/595.99.02/gsp_ga10x.bin"]);
+    assert!(missing_firmware(&[rec(1, ask), rec(2, &marker)]).is_empty(), "the boot-time line is history after the install");
+    assert_eq!(missing_firmware(&[rec(1, ask), rec(2, &marker), rec(3, ask)]).len(), 1, "a new failure after the marker counts");
+}

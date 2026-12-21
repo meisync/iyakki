@@ -30,6 +30,7 @@ without its RAM disk after the installer's copy, one wrong script expectation).
 | Script | Proves | Command | Takes |
 |---|---|---|---|
 | `sandbox-net-test.sh` | F-LINAPP-13: the outbound-only network on a real kernel | `dist/qemu/sandbox-net-test.sh target/buildroot-libre` | about 1 minute |
+| `sound-player-test.sh` | F-SND-24: the built-in sound player on a real kernel and an emulated Intel HDA card (a tone through the mixer into the kernel's playback device, no fallback; the guest checks pace, wake-ups, underruns and the mixer thread's processor share, `wav-tone-check.py` finds the tone in the sound file QEMU wrote) | `[CORE=path/to/iyakki] dist/qemu/sound-player-test.sh target/buildroot-mac` | about 1.5 minutes |
 | `boot-prefetch-test.sh` | F-BOOT-30: boot-order recording and the prefetch | `dist/qemu/boot-prefetch-test.sh target/buildroot-libre` | about 2 to 3 minutes |
 | `compressed-memory-test.sh` | F-BOOT-31: the experimental compressed-memory plan at boot | `env IYAKKI_USB=target/debug/iyakki-usb dist/qemu/compressed-memory-test.sh target/buildroot-libre` | about 5 minutes, 6 GB of temporary space |
 | `firewall-boot-test.sh` | F-FW-09: the firewall is applied at boot, before listeners, and `iyakki.firewall=off` skips it for one boot | `dist/qemu/firewall-boot-test.sh target/buildroot-libre` | about 3 minutes |

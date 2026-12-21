@@ -1242,6 +1242,15 @@ impl Selector {
         self.status().device
     }
 
+    /// The hardware device of the chosen output (`plughw:C,D`), whatever players are given as `-D`: what the built-in player opens itself.
+    pub fn hw_target(&self) -> Option<String> {
+        if !self.active.load(Ordering::SeqCst) {
+            return None;
+        }
+        self.status();
+        self.lock().target.clone()
+    }
+
     /// Changes whenever [`device`](Self::device) changes (a player that is running restarts on the new device).
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
@@ -1403,6 +1412,7 @@ pub fn install(prefs: SoundSettings) {
     g.gain.store(prefs.gain(), Ordering::SeqCst);
     // the saved switches apply from boot, not only after they are changed in Settings -> Sound
     crate::mixer::set_enabled(prefs.mixer);
+    crate::mixer::pcm::set_built_in(prefs.player_builtin);
     crate::webmix::set_wanted(prefs.web_mix);
     crate::audiosink::set_highlight_offset_ms(prefs.highlight_offset_ms);
     crate::mixer::set_source_levels(&prefs.source_levels);
@@ -1421,6 +1431,7 @@ pub fn master_generation() -> u64 {
 pub fn apply_prefs(prefs: SoundSettings) {
     MASTER_GEN.fetch_add(1, Ordering::SeqCst);
     crate::mixer::set_enabled(prefs.mixer);
+    crate::mixer::pcm::set_built_in(prefs.player_builtin);
     crate::webmix::set_wanted(prefs.web_mix);
     crate::mixer::set_source_levels(&prefs.source_levels);
     let g = global();

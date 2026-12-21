@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use crate::gitkeys::MemStore;
 
-const NOW: i64 = 1_900_000_000;
+pub(crate) const NOW: i64 = 1_900_000_000;
 
 struct FakeKube(Mutex<Result<String, String>>);
 impl Kube for FakeKube {
@@ -488,4 +488,92 @@ fn a_certificate_close_to_its_end_or_past_it_warns_in_the_inbox_once_the_checks_
     r.store.map.lock().unwrap().clear();
     r.clock.store(end - 29 * 86400 + 7 * 3600, Ordering::SeqCst);
     assert!(r.mgr.tick().iter().any(|d| d.contains("store.local")));
+}
+
+// ------------------------------------------------------------------------------------------- map port: a certificate of choice (F-K8S-40)
+
+fn tls_get(port: u16, trusted_chain_pem: &str, sni: &str) -> Result<String, String> {
+    use rustls::pki_types::{pem::PemObject, CertificateDer};
+    let mut roots = rustls::RootCertStore::empty();
+    for c in CertificateDer::pem_slice_iter(trusted_chain_pem.as_bytes()) {
+        roots.add(c.unwrap()).unwrap();
+    }
+    let cfg = rustls::ClientConfig::builder_with_provider(iyakki_tlsprov::provider()).with_safe_default_protocol_versions().unwrap().with_root_certificates(roots).with_no_client_auth();
+    let conn = rustls::ClientConnection::new(Arc::new(cfg), sni.to_string().try_into().unwrap()).map_err(|e| e.to_string())?;
+    let tcp = TcpStream::connect(("127.0.0.1", port)).map_err(|e| e.to_string())?;
+    tcp.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let mut s = rustls::StreamOwned::new(conn, tcp);
+    write!(s, "GET / HTTP/1.1\r\nHost: {sni}\r\nConnection: close\r\n\r\n").map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    let _ = s.read_to_end(&mut out); // a peer that closes without a close-notify, after the answer
+    let text = String::from_utf8_lossy(&out).to_string();
+    if text.starts_with("HTTP/") { Ok(text) } else { Err(format!("no answer: {text:?}")) }
+}
+
+#[test]
+fn a_generated_certificate_with_names_and_a_validity_serves_https_and_shows_its_fingerprint() {
+    let r = rig("gen");
+    r.clock.store(crate::clock::now_unix(), Ordering::SeqCst);
+    let up = Upstream::start();
+    let made = r.mgr.generate_cert("lab", &["store.local".to_string(), "10.0.0.5".to_string()], 30).unwrap();
+    assert_eq!((made.name.as_str(), made.days), ("lab", 30));
+    assert_eq!(made.names, ["store.local", "10.0.0.5"]);
+    let chain = r.store.map.lock().unwrap().get("domain.lab-chain").cloned().unwrap();
+    assert!(r.store.map.lock().unwrap().contains_key("domain.lab-key"));
+    let der = <rustls::pki_types::CertificateDer as rustls::pki_types::pem::PemObject>::pem_slice_iter(chain.as_bytes()).next().unwrap().unwrap();
+    let want = { use sha2::{Digest, Sha256}; Sha256::digest(der.as_ref()).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":") };
+    assert_eq!(made.fingerprint, want, "the shown fingerprint is the SHA-256 of the certificate");
+    assert!(made.fingerprint.len() == 95 && made.fingerprint.contains(':'));
+    let rows = r.mgr.certs().unwrap();
+    assert!((29..=30).contains(&rows[0].days), "{rows:?}");
+    assert_eq!(r.mgr.cert_fingerprint("lab").unwrap(), made.fingerprint);
+    let https = Route { scheme: Scheme::Https, cert: Some(CertRef::Vault("lab".into())), ..route("store.local", up.port) };
+    r.mgr.save_route(None, https, None).unwrap();
+    let (http, tls) = (free_port(), free_port());
+    on(&r, http, tls);
+    assert!(r.mgr.status().running);
+    // the listener is bound before `on` returns (the test above connects at once too)
+    let body = tls_get(tls, &chain, "store.local").unwrap();
+    assert!(body.contains("upstream saw host=store.local"), "{body}");
+    // a client that does not hold this certificate does not trust it
+    let (other, _) = crate::cloudroute::self_signed_at("store.local", crate::clock::now_unix()).unwrap();
+    assert!(tls_get(tls, &other, "store.local").is_err());
+    assert!(r.audit.lock().unwrap().iter().any(|l| l.starts_with("domains.cert.generate") && l.contains(&made.fingerprint)));
+    assert!(!r.audit.lock().unwrap().iter().any(|l| l.contains("PRIVATE KEY")));
+}
+
+#[test]
+fn generation_checks_the_name_the_names_and_the_validity_and_keeps_nothing_when_refused() {
+    let r = rig("gen2");
+    let h = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(r.mgr.generate_cert("lab", &[], 30).unwrap_err().contains("at least one name"));
+    assert!(r.mgr.generate_cert("lab", &h(&["bad host!"]), 30).unwrap_err().contains("not a host name"));
+    assert!(r.mgr.generate_cert("lab", &h(&["a.local"]), 0).unwrap_err().contains("1 to 825"));
+    assert!(r.mgr.generate_cert("lab", &h(&["a.local"]), 826).unwrap_err().contains("1 to 825"));
+    assert!(r.mgr.generate_cert("lab", &(0..9).map(|i| format!("h{i}.local")).collect::<Vec<_>>(), 30).unwrap_err().contains("at most 8"));
+    assert!(r.mgr.generate_cert("Bad Name", &h(&["a.local"]), 30).unwrap_err().contains("not a certificate name"));
+    assert!(r.store.map.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_certificate_from_files_is_read_by_the_core_checked_and_kept_without_printing_the_key() {
+    let r = rig("files");
+    let d = tmp("files-pem");
+    let (chain, key) = crate::cloudroute::self_signed_at("store.local", NOW).unwrap();
+    let (_, other_key) = crate::cloudroute::self_signed_at("store.local", NOW).unwrap();
+    let (c, k, o) = (d.join("c.pem"), d.join("k.pem"), d.join("o.pem"));
+    std::fs::write(&c, &chain).unwrap();
+    std::fs::write(&k, &key).unwrap();
+    std::fs::write(&o, &other_key).unwrap();
+    let marker = other_key.lines().nth(2).unwrap_or("zz").to_string();
+    let e = r.mgr.import_cert_files("mine", "store.local", c.to_str().unwrap(), o.to_str().unwrap()).unwrap_err();
+    assert!(e.contains("does not belong") && !e.contains(&marker), "{e}");
+    let e = r.mgr.import_cert_files("mine", "store.local", "/nonexistent/c.pem", k.to_str().unwrap()).unwrap_err();
+    assert!(e.contains("could not read"), "{e}");
+    let e = r.mgr.import_cert_files("mine", "store.local", "relative/c.pem", k.to_str().unwrap()).unwrap_err();
+    assert!(e.contains("full path"), "{e}");
+    assert!(r.store.map.lock().unwrap().is_empty());
+    let line = r.mgr.import_cert_files("mine", "store.local", c.to_str().unwrap(), k.to_str().unwrap()).unwrap();
+    assert!(line.contains("valid"), "{line}");
+    assert!(r.store.map.lock().unwrap().contains_key("domain.mine-key"));
 }

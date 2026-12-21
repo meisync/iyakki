@@ -1041,6 +1041,29 @@ fn choices_of(v: Value) -> Vec<Choice> {
     })).collect()).unwrap_or_default()
 }
 
+/// F-ASK-1: the typed question of the core's JSON (the same fields as `iyakki_core_api::askuser::Question`).
+fn question_of(q: &Value) -> Option<iyakki_ui_sdk::askquestion::AskQuestion> {
+    use iyakki_ui_sdk::askquestion::{AskKind, AskOption, AskQuestion};
+    let kind = match q["kind"].as_str()? {
+        "yes_no" => AskKind::YesNo,
+        "choice" => AskKind::Choice,
+        "multi" => AskKind::Multi,
+        "list" => AskKind::List,
+        "text" => AskKind::Text,
+        _ => return None,
+    };
+    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    Some(AskQuestion {
+        question: q["question"].as_str()?.to_string(),
+        kind,
+        options: q["options"].as_array().map(|a| a.iter().map(|o| AskOption { id: s(&o["id"]), label: s(&o["label"]), detail: s(&o["detail"]) }).collect()).unwrap_or_default(),
+        multiple: q["multiple"].as_bool().unwrap_or(false),
+        default: s(&q["default"]),
+        allow_other: q["allow_other"].as_bool().unwrap_or(false),
+        skip: q["skip"].as_bool().unwrap_or(true),
+    })
+}
+
 fn event_of(e: &Value) -> Option<ChatEvent> {
     let t = |k: &str| e[k].as_str().map(str::to_string);
     Some(match e["type"].as_str()? {
@@ -1048,12 +1071,17 @@ fn event_of(e: &Value) -> Option<ChatEvent> {
         "note" => ChatEvent::Note(t("text")?),
         "tool_request" => ChatEvent::ToolRequest { call: t("call")?, tool: t("tool")?, args: t("args")? },
         "approval" => ChatEvent::Approval { call: t("call")?, tool: t("tool")?, summary: t("summary")?, detail: t("detail").unwrap_or_default() },
+        "question" => ChatEvent::Question { call: t("call")?, question: question_of(&e["question"])? },
         "decision" => ChatEvent::Decision { call: t("call")?, tool: t("tool")?, approved: e["approved"].as_bool()?, by: t("by").unwrap_or_default() },
         "tool_call" => ChatEvent::ToolCall { call: t("call")?, tool: t("tool")?, args: t("args")? },
         "tool_result" => ChatEvent::ToolResult { call: t("call")?, tool: t("tool")?, ok: e["ok"].as_bool()?, text: t("text").unwrap_or_default() },
         "final" => ChatEvent::Final(t("text")?),
         "failed" => ChatEvent::Failed(t("error")?),
         "stopped" => ChatEvent::Stopped(t("reason")?),
+        "budget" => {
+            let n = |k: &str| e[k].as_u64().unwrap_or(0);
+            ChatEvent::Budget { offered: n("offered") as u32, total: n("total") as u32, system: n("system"), tools: n("tools"), history: n("history"), outputs: n("outputs") }
+        }
         _ => return None,
     })
 }
@@ -1120,6 +1148,35 @@ impl<S: Source> AssistantPort for CoreAssistant<S> {
         self.with_session("approval_left", json!({"call": call})).ok().and_then(|v| v["left"].as_u64())
     }
 
+    /// KI-34900: the picture of an address or of a path a tool named: the core decides and reads (its permission, its audit line); the pixels come in chunks (a line is 64 KiB).
+    /// A host that does not know the call, no open session or a broken answer offers nothing (the named box stays the picture).
+    fn picture(&mut self, url: &str) -> iyakki_ui_sdk::assistant::PictureAnswer {
+        use iyakki_ui_sdk::assistant::PictureAnswer as P;
+        let mut data: Vec<u8> = Vec::new();
+        let mut size: Option<(u32, u32, usize)> = None;
+        loop {
+            let Ok(v) = self.with_session("picture", json!({"url": url, "offset": data.len()})) else { return P::NotOffered };
+            match v["state"].as_str() {
+                Some("pending") => return P::Pending,
+                Some("failed") => return P::Failed(v["why"].as_str().unwrap_or("the picture could not be shown").to_string()),
+                Some("ready") => {}
+                _ => return P::NotOffered,
+            }
+            let (w, h, total) = (v["width"].as_u64().unwrap_or(0) as u32, v["height"].as_u64().unwrap_or(0) as u32, v["total"].as_u64().unwrap_or(0) as usize);
+            let chunk = iyakki_ui_sdk::list::b64_decode(v["data"].as_str().unwrap_or(""));
+            let bad = chunk.is_none() || v["offset"].as_u64() != Some(data.len() as u64) || total > 64 * 1024 * 1024 || size.is_some_and(|s| s != (w, h, total));
+            let Some(chunk) = chunk.filter(|c| !bad && !(c.is_empty() && total > data.len())) else { return P::Failed("the picture was not readable".into()) };
+            size = Some((w, h, total));
+            data.extend_from_slice(&chunk);
+            if data.len() >= total {
+                if total as u64 != u64::from(w) * u64::from(h) * 4 {
+                    return P::Failed("The picture's bytes do not fit its size.".into());
+                }
+                return P::Ready(Image { format: ImageFormat::Rgba, width: w, height: h, seq: 1, data: std::sync::Arc::new(data) });
+            }
+        }
+    }
+
     fn close(&mut self) {
         if self.with_session("close", json!({})).is_ok() {
             self.session = None;
@@ -1131,6 +1188,62 @@ impl<S: Source> AssistantPort for CoreAssistant<S> {
 mod assistant_tests {
     use super::*;
     use iyakki_ui_sdk::assistant::ToolSpec;
+
+    /// F-ASK-1: a typed question of the core's JSON reaches the view as the SDK's own question; one with a kind nobody knows is dropped, not guessed at.
+    #[test]
+    fn a_question_event_is_read_field_by_field_and_an_unknown_kind_is_dropped() {
+        let e: Value = serde_json::from_str(r#"{"type":"question","call":"q1","question":{"question":"Which?","kind":"choice","options":[{"id":"a","label":"A","detail":"d"},{"id":"b","label":"B"}],"multiple":false,"default":"b","allow_other":true,"skip":false}}"#).unwrap();
+        let Some(ChatEvent::Question { call, question }) = event_of(&e) else { panic!("not a question") };
+        assert_eq!((call.as_str(), question.question.as_str(), question.options.len(), question.default.as_str(), question.allow_other, question.skip), ("q1", "Which?", 2, "b", true, false));
+        assert_eq!(question.options[0].detail, "d");
+        let bad: Value = serde_json::from_str(r#"{"type":"question","call":"q1","question":{"question":"x","kind":"slider"}}"#).unwrap();
+        assert!(event_of(&bad).is_none());
+    }
+
+    /// Lane picdiag (2026-12-17, KI-34900, written before the code): the Chat tile's port asks the core for the picture of a path a tool named (`IMAGE: <path>`) through the door
+    /// (`assistant.picture`, the pixels in chunks); on pack 1216h the port had no such call, so the core was never asked.
+    struct PicHost {
+        log: Vec<String>,
+        rgba: Vec<u8>,
+        state: &'static str,
+    }
+
+    impl Source for PicHost {
+        fn call(&mut self, domain: &str, method: &str, json: &str) -> Result<String, String> {
+            assert_eq!(domain, "assistant");
+            self.log.push(format!("{method} {json}"));
+            let a: Value = serde_json::from_str(json).unwrap();
+            assert_eq!(method, "picture");
+            assert_eq!(a["session"], "as-3");
+            match self.state {
+                "failed" => Ok(r#"{"state":"failed","why":"That picture file is not there."}"#.into()),
+                "not_offered" => Ok(r#"{"state":"not_offered"}"#.into()),
+                _ => {
+                    let off = a["offset"].as_u64().unwrap() as usize;
+                    let end = (off + 8).min(self.rgba.len());
+                    Ok(json!({"state": "ready", "width": 2, "height": 2, "total": self.rgba.len(), "offset": off, "data": iyakki_ui_sdk::list::b64_encode(&self.rgba[off..end])}).to_string())
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_picture_of_a_tool_path_is_asked_of_the_core_through_the_door_in_chunks() {
+        use iyakki_ui_sdk::assistant::PictureAnswer;
+        let path = "/var/lib/iyakki/assistant-work/admin/chat/dot.png";
+        let rgba: Vec<u8> = (0..16).collect();
+        let shared = Shared::new(PicHost { log: Vec::new(), rgba: rgba.clone(), state: "ready" });
+        let mut p = CoreAssistant::new(shared.clone());
+        assert_eq!(p.picture(path), PictureAnswer::NotOffered, "no session yet");
+        p.session = Some("as-3".into());
+        let PictureAnswer::Ready(img) = p.picture(path) else { panic!("not ready") };
+        assert_eq!((img.width, img.height, img.data.as_ref().clone()), (2, 2, rgba));
+        assert_eq!(shared.0.borrow().log.len(), 2, "two chunks of 8 bytes: {:?}", shared.0.borrow().log);
+        shared.0.borrow_mut().state = "failed";
+        assert_eq!(p.picture(path), PictureAnswer::Failed("That picture file is not there.".into()));
+        shared.0.borrow_mut().state = "not_offered";
+        assert_eq!(p.picture(path), PictureAnswer::NotOffered);
+    }
 
     #[derive(Default)]
     struct Host {
@@ -1507,6 +1620,13 @@ mod usage_tests {
     }
 
     /// F-SDK-8300 (test first): the request the core kept is taken once over the door, an answer with none or a refusal is none, and an item that is too long is not taken.
+    #[test]
+    fn a_budget_event_of_the_core_reaches_the_chat_view_as_the_tools_offered_and_the_request_parts() {
+        // KI-44902
+        let e = serde_json::json!({"type": "budget", "offered": 74, "total": 1272, "system": 900, "tools": 3100, "history": 1200, "outputs": 1000});
+        assert_eq!(event_of(&e), Some(ChatEvent::Budget { offered: 74, total: 1272, system: 900, tools: 3100, history: 1200, outputs: 1000 }));
+    }
+
     #[test]
     fn a_request_kept_by_the_core_is_taken_once_and_a_refusal_or_nothing_is_none() {
         use iyakki_ui_sdk::ports::OpenRequestPort;

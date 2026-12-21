@@ -31,6 +31,16 @@ pub trait Upstream: Send + Sync {
     }
 }
 
+/// A closure with the shape of `request` is an upstream too (a test or a small caller needs no type of its own).
+impl<F> Upstream for F
+where
+    F: Fn(&str, &str, &[(String, String)], &[u8]) -> Result<UpstreamResponse, String> + Send + Sync,
+{
+    fn request(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<UpstreamResponse, String> {
+        self(method, url, headers, body)
+    }
+}
+
 /// The start of a streamed response: status and headers now, the body as it arrives.
 pub struct StreamHead {
     pub status: u16,
@@ -421,6 +431,7 @@ pub mod https {
                 "PUT" => with_headers(self.agent.put(url)).send(body),
                 "PATCH" => with_headers(self.agent.patch(url)).send(body),
                 "DELETE" => without_body(self.agent.delete(url)).call(),
+                "HEAD" => without_body(self.agent.head(url)).call(),
                 _ => without_body(self.agent.get(url)).call(),
             }
             .map_err(|e| e.to_string())?;

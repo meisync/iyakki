@@ -40,7 +40,8 @@ struct Revise {
 /// Who writes: the person's model, or an external coding agent (the person's choice, kept in the story preferences).
 enum Writer {
     Own(Arc<dyn ChatBackend>),
-    Agent(Box<AgentRunReq>),
+    /// The checks that wait on the machine (is the agent installed, the key from the vault, the work folder) run on the writing thread, never on the screen's.
+    Agent(String, Box<dyn FnOnce() -> Result<AgentRunReq, String> + Send>),
 }
 
 pub struct CoreTalesPort {
@@ -108,7 +109,35 @@ impl CoreTalesPort {
         let p = Old::story_store(cx).load_prefs();
         match iyakki_story_kit::plan_model(p.model.as_ref(), &Old::text_models(cx), "model") {
             ModelPlan::Chosen(c) => Old::chat_backend_for(cx, c),
-            ModelPlan::SameAsChat { .. } => Old::chat(cx),
+            ModelPlan::SameAsChat { .. } => match self.default_chat().map(|c| c.id) {
+                // 2026-12-17: the model the person chose in the Chat app (a free model or a provider's model) writes when Tales has no choice of its own
+                Some(id) if p.model.is_none() && id.starts_with(iyakki_ui_sdk::assistant::KEYLESS_PREFIX) => Old::keyless_backend(cx, &id).unwrap_or_else(|| Old::chat(cx)),
+                Some(id) if p.model.is_none() && !id.starts_with(super::agent_choices::EXT) && id != "default" => match id.split_once('/') {
+                    Some((provider, model)) => Old::chat_backend_for(cx, ModelChoice { provider: provider.into(), model: model.into() }),
+                    None => Old::chat(cx),
+                },
+                _ => Old::chat(cx),
+            },
+        }
+    }
+
+    /// 2026-12-17 (owner, Lenovo): the model the person chose for the Chat app (its own key, `ext/copilot/...`, `provider/model`, `keyless/...`) when the core still
+    /// lists it: what Tales writes with when the person made no choice of its own. The same list the Chat chip reads, through the core.
+    fn default_chat(&self) -> Option<iyakki_core_api::assistant::Choice> {
+        let (core, user) = (&self.cx.core, &self.cx.session.user);
+        let kept = core.app_data().get(user, super::sdk_apps::CHAT_APP, super::chat_sdk::MODEL_KEY).filter(|k| !k.is_empty() && k != "default")?;
+        core.assistant().models(user).into_iter().find(|c| c.id == kept)
+    }
+
+    /// The words of the default row: `Default chat model (GitHub Copilot . Claude Haiku 4.5)`, or the old settings model, or nothing.
+    fn default_label(&self) -> String {
+        if let Some(c) = self.default_chat() {
+            let name = if c.provider.is_empty() || c.name.is_empty() { c.label } else { format!("{} \u{b7} {}", c.provider, c.name) };
+            return format!("Default chat model ({name})");
+        }
+        match Old::chat_choice(&self.cx) {
+            Some(c) => format!("Default chat model ({} \u{b7} {})", c.provider, c.model),
+            None => "Default chat model".into(),
         }
     }
 
@@ -116,18 +145,29 @@ impl CoreTalesPort {
     fn writer(&self, msgs: &[Message]) -> Result<Writer, String> {
         let cx = &self.cx;
         let p = Old::story_store(cx).load_prefs();
+        let mut p = p;
+        if p.agent.is_none() && p.model.is_none() {
+            // the Chat app's own choice is an agent (GitHub Copilot, Claude Code): it writes, as the same row of the writer chooser would
+            if let Some(a) = self.default_chat().and_then(|c| super::agent_choices::of(&[c]).into_iter().next()) {
+                p.agent = Some(a.agent);
+                p.agent_model = a.model;
+            }
+        }
         let Some(id) = p.agent.clone() else { return Ok(Writer::Own(self.backend())) };
         let Some(label) = Old::agent_label(cx, &id) else { return Err("The coding agent you chose is not set up any more (Settings -> Agents). Choose another writer.".into()) };
         if !Old::may_run_commands(cx) {
             return Err(format!("{label} is off for your account (it may not run commands). Choose another writer."));
         }
-        Old::agent_check(cx, &id).map_err(|fix| format!("{label} is not ready: {fix}"))?;
-        let key_ref = Old::agent_key_ref(cx, &id);
-        let key = if key_ref.is_empty() { None } else { Some(Arc::new(Old::resolve_secret(cx, &key_ref).map_err(|e| format!("The API key `{key_ref}` of {label} could not be read from the vault: {e}."))?)) };
-        let workspace = Old::data_dir(cx).join("tales-agent");
-        std::fs::create_dir_all(&workspace).map_err(|e| format!("{label} has no folder to work in: {e}."))?;
-        let (system, prompt) = (msgs.first().map(|m| m.content.clone()).unwrap_or_default(), msgs.get(1).map(|m| m.content.clone()).unwrap_or_default());
-        Ok(Writer::Agent(Box::new(AgentRunReq { agent: id, workspace, prompt, system, model: p.agent_model.clone(), key, audit: Old::audit_fn(cx), on_usage: Old::usage_fn(cx), exe: crate::apps::linuxwin_port::core_program().unwrap_or_default() })))
+        let (cx, msgs) = (cx.clone(), msgs.to_vec());
+        let name = id.clone();
+        Ok(Writer::Agent(name, Box::new(move || {
+            Old::agent_check(&cx, &id).map_err(|fix| format!("{label} is not ready: {fix}"))?;
+            let key_ref = Old::agent_key_ref(&cx, &id);
+            let workspace = Old::data_dir(&cx).join("tales-agent");
+            std::fs::create_dir_all(&workspace).map_err(|e| format!("{label} has no folder to work in: {e}."))?;
+            let (system, prompt) = (msgs.first().map(|m| m.content.clone()).unwrap_or_default(), msgs.get(1).map(|m| m.content.clone()).unwrap_or_default());
+            Ok(AgentRunReq { agent: id, workspace, prompt, system, model: p.agent_model.clone(), key_ref, audit: Old::audit_fn(&cx), on_usage: Old::usage_fn(&cx), exe: crate::apps::linuxwin_port::core_program().unwrap_or_default() })
+        })))
     }
 
     /// Run the model or the agent on a thread of its own; `revise` says the result is a new version of a saved story.
@@ -150,10 +190,13 @@ impl CoreTalesPort {
                     })
                     .map(|t| t.text),
                 // an agent sends the story so far each time it grows
-                Writer::Agent(req) => {
-                    let h = worker.start_agent(*req);
+                Writer::Agent(_, make) => match make() {
+                    Err(e) => Err(e),
+                    Ok(req) => {
+                    let h = worker.start_agent(req);
                     iyakki_story_kit::follow_run(h.as_ref(), &|| r.stop.load(Ordering::SeqCst), &mut |t| *r.raw.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = t.to_string(), &mut |_| {})
-                }
+                    }
+                },
             };
             *r.done.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(out);
         });
@@ -362,16 +405,17 @@ impl TalesPort for CoreTalesPort {
         let doc = store.load(id)?;
         let now = Old::clock(&self.cx)() as i64;
         let made = Old::story_pdf(&self.cx, &doc.story, &options_of(&doc.entry), &store.load_pictures(id), now)?;
-        let (_, replaced) = store.save_pdf(id, &made.bytes)?;
+        let (path, replaced) = store.save_pdf(id, &made.bytes)?;
         Old::audit(&self.cx, "story.pdf", id);
-        Ok(format!("Saved Stories/{id}/story.pdf ({} page{}){}.", made.pages, if made.pages == 1 { "" } else { "s" }, if replaced { "; the earlier copy was replaced" } else { "" }))
+        // KI-36202: the real, absolute path (the chat's PDF tools accept it as it is); the path relative to the Tales root was "not found, or not allowed" for them
+        Ok(format!("Saved {} ({} page{}){}.", path.display(), made.pages, if made.pages == 1 { "" } else { "s" }, if replaced { "; the earlier copy was replaced" } else { "" }))
     }
 
     fn write_ready(&mut self) -> Result<(), String> {
         // a coding agent the person picked and that is set up writes without a chat model
         let agent_picked = Old::story_store(&self.cx).load_prefs().agent.is_some_and(|a| Old::agent_known(&self.cx, &a));
-        if !agent_picked && Old::text_models(&self.cx).is_empty() && Old::chat_choice(&self.cx).is_none() {
-            return Err("No model yet: pick one in the Model button.".into());
+        if !agent_picked && Old::text_models(&self.cx).is_empty() && Old::chat_choice(&self.cx).is_none() && self.default_chat().is_none() {
+            return Err(iyakki_ui_sdk::tales::NO_MODEL_YET.into());
         }
         Ok(())
     }
@@ -381,7 +425,7 @@ impl TalesPort for CoreTalesPort {
         let writer = self.writer(&msgs)?;
         let who = match &writer {
             Writer::Own(_) => "model".to_string(),
-            Writer::Agent(r) => format!("agent {}", r.agent),
+            Writer::Agent(name, _) => format!("agent {name}"),
         };
         Old::audit(&self.cx, "story.create", &format!("{} {} {} {} pictures off topic {} chars {who}", opts.audience.id(), opts.genre.id(), opts.length.id(), opts.language, opts.topic.chars().count()));
         self.start_run(msgs, writer, None);
@@ -417,12 +461,19 @@ impl TalesPort for CoreTalesPort {
     /// The writers the person may choose: the chat's model, every enabled model and every coding agent that is set up (an agent runs outside the system).
     fn models(&mut self) -> Vec<Model> {
         let cx = &self.cx;
-        let mut v = vec![Model { id: String::new(), label: "Same as chat".into(), agent: false }];
+        let mut v = vec![Model { id: String::new(), label: self.default_label(), agent: false }];
         for (provider, model) in Old::text_models(cx) {
             v.push(Model { id: format!("model:{provider}/{model}"), label: format!("{model} \u{b7} {provider}"), agent: false });
         }
         for e in Old::agent_entries(cx) {
             v.push(Model { id: format!("agent:{}", e.id), label: if e.ready { e.label } else { format!("{} (not ready)", e.label) }, agent: true });
+        }
+        // 2026-12-16: the agents and models the chat chip offers (`Claude Code · Sonnet`), read from the same list of the core: one row for each, after the agent's own
+        let entries: Vec<String> = Old::agent_entries(cx).into_iter().map(|e| e.id).collect();
+        for a in super::agent_choices::offered(cx.core.assistant(), &cx.session.user) {
+            if !a.model.is_empty() && entries.contains(&a.agent) {
+                v.push(Model { id: format!("agent:{}/{}", a.agent, a.model), label: a.label, agent: true });
+            }
         }
         v
     }
@@ -430,6 +481,10 @@ impl TalesPort for CoreTalesPort {
     fn model(&mut self) -> String {
         let p = Old::story_store(&self.cx).load_prefs();
         if let Some(a) = p.agent.filter(|a| Old::agent_known(&self.cx, a)) {
+            let with_model = format!("agent:{a}/{}", p.agent_model);
+            if !p.agent_model.is_empty() && self.models().iter().any(|m| m.id == with_model) {
+                return with_model;
+            }
             return format!("agent:{a}");
         }
         match p.model {
@@ -447,7 +502,10 @@ impl TalesPort for CoreTalesPort {
             p.model = None;
             p.agent = None;
         } else if let Some(a) = id.strip_prefix("agent:") {
-            p.agent = Some(a.to_string());
+            // `agent:<agent>/<model>`: the agent and the model the person chose; `agent:<agent>`: the agent's own choice of model
+            let (agent, model) = a.split_once('/').unwrap_or((a, ""));
+            p.agent = Some(agent.to_string());
+            p.agent_model = model.to_string();
         } else {
             let pair = Old::text_models(&self.cx).into_iter().find(|(pr, mo)| format!("model:{pr}/{mo}") == id);
             let Some((provider, model)) = pair else { return Err("That model is not set up any more.".into()) };
@@ -704,6 +762,21 @@ mod tests {
     use crate::apps::sdk_apps::TalesTile;
     use crate::apps::App;
     use iyakki_ui_sdk::tales::Reading;
+
+    /// KI-36202 (test first): the saved PDF is reported by its real, absolute path, which the chat's PDF tools accept (a path relative to the Tales root was refused by them as
+    /// "not found, or not allowed"), and the note names the real folder.
+    #[test]
+    fn the_pdf_of_a_story_is_reported_by_its_absolute_path_that_exists_and_names_the_real_folder() {
+        let mut p = port_with("tales-sdk-pdf-path", &[]);
+        let e = p.save(&parse_story(STORY, true), &StoryOptions { topic: "a boat".into(), ..StoryOptions::default() }).unwrap();
+        let said = p.pdf(&e.id).unwrap();
+        let path = said.strip_prefix("Saved ").and_then(|r| r.split(" (").next()).unwrap_or("").to_string();
+        let path = std::path::Path::new(&path);
+        assert!(path.is_absolute() && path.is_file() && path.ends_with(format!("{}/story.pdf", e.id)), "{said}");
+        assert!(!said.contains("Downloads"), "{said}");
+        let again = p.pdf(&e.id).unwrap();
+        assert!(again.contains("the earlier copy was replaced") && again.contains(&*path.to_string_lossy()), "{again}");
+    }
 
     #[test]
     fn the_port_reads_the_persons_library_refuses_what_is_not_there_in_words_and_reads_nothing_until_asked() {
@@ -1143,7 +1216,7 @@ mod tests {
     fn the_writer_is_chosen_from_the_list_kept_between_runs_and_refused_in_words_when_it_is_not_there() {
         let mut p = port_with("tales-sdk-models", &[]);
         let list = p.models();
-        assert_eq!((list[0].id.as_str(), list[0].label.as_str(), list[0].agent), ("", "Same as chat", false));
+        assert_eq!((list[0].id.as_str(), list[0].label.as_str(), list[0].agent), ("", "Default chat model", false));
         assert_eq!(p.model(), "", "the chat's model until the person chooses");
         assert!(p.set_model("model:nobody/nothing").unwrap_err().contains("not in the list"));
         assert!(p.set_model("agent:not-an-agent").is_err());
@@ -1228,6 +1301,58 @@ mod tests {
         assert!(p.revise(&saved.id, "make it shorter").unwrap_err().contains("not set up any more"));
     }
 
+    /// 2026-12-16 (owner, Lenovo; written before the code): the writer chooser offers the agents the chat chip offers, one row for each agent and model
+    /// (`Claude Code · Sonnet`), and picking one keeps the agent and its model for the stories. Over the real services of the test, Claude Code switched on.
+    #[test]
+    fn the_writer_chooser_offers_the_agents_and_models_of_the_chat_chip_and_a_pick_keeps_both() {
+        let mut p = port_with("tales-sdk-agentpick", &[]);
+        // the core of the test lists what the chat chip lists: the rows of Claude Code and of Copilot (the same `Choice::model` rows the real host builds)
+        let core = Arc::new(iyakki_core_fake::FakeCore::new());
+        core.assistant_fake().add_model(iyakki_core_api::assistant::Choice::model("ext/claude-code/sonnet", "Claude Code", "Sonnet", 0, "documented list", false));
+        p.port.cx.0.core = core;
+        let rows = p.models();
+        let row = rows.iter().find(|m| m.id.starts_with("agent:claude-code/")).unwrap_or_else(|| panic!("no agent model row: {:?}", rows.iter().map(|m| (&m.id, &m.label)).collect::<Vec<_>>()));
+        assert!(row.agent && row.label.starts_with("Claude Code \u{b7} "), "{}", row.label);
+        let (id, label) = (row.id.clone(), row.label.clone());
+        assert!(rows.iter().any(|m| m.id == "agent:claude-code"), "the agent's own choice of model stays a row");
+        p.set_model(&id).unwrap();
+        let prefs = Old::story_store(&p.cx).load_prefs();
+        assert_eq!(prefs.agent.as_deref(), Some("claude-code"));
+        assert_eq!(format!("agent:claude-code/{}", prefs.agent_model), id, "{label}");
+        assert_eq!(p.model(), id);
+        p.set_model("agent:claude-code").unwrap();
+        assert_eq!(Old::story_store(&p.cx).load_prefs().agent_model, "", "the plain agent row leaves the model to the agent");
+    }
+
+    /// 2026-12-17 (owner, Lenovo; written before the code): the person's chat model is GitHub Copilot (the Chat app's own key), no Tales override. Tales must write
+    /// with it, not say "No model yet", and the first row of the list names it ("Default chat model (GitHub Copilot . Claude Haiku 4.5)").
+    #[test]
+    fn with_no_override_tales_uses_the_chat_model_the_person_chose_even_when_it_is_a_copilot_agent() {
+        let mut p = port_with("tales-sdk-defaultchat", &[]);
+        let user = p.port.cx.session.user.clone();
+        let core = Arc::new(iyakki_core_fake::FakeCore::new());
+        core.assistant_fake().add_model(iyakki_core_api::assistant::Choice::model("ext/copilot/claude-haiku-4.5", "GitHub Copilot", "Claude Haiku 4.5", 0, "", false));
+        p.port.cx.0.core = core;
+        assert!(p.port.cx.settings().lock().unwrap().get().chat.is_none(), "no model of the old settings");
+        assert!(p.write_ready().is_err(), "nothing chosen yet: the person has to choose");
+        p.port.cx.core.app_data().set(&user, crate::apps::sdk_apps::CHAT_APP, crate::apps::chat_sdk::MODEL_KEY, "ext/copilot/claude-haiku-4.5").unwrap();
+        assert_eq!(p.write_ready(), Ok(()), "the chat's Copilot model is a writing model");
+        let rows = p.models();
+        assert_eq!(rows[0].id, "");
+        assert_eq!(rows[0].label, "Default chat model (GitHub Copilot \u{b7} Claude Haiku 4.5)");
+        assert_eq!(p.model(), "", "no override");
+    }
+
+    /// 2026-12-17 (written before the code): with nothing set up anywhere the sentence says where to go, once.
+    #[test]
+    fn with_no_model_anywhere_the_sentence_names_settings_models() {
+        let mut p = port_with("tales-sdk-nomodel", &[]);
+        p.port.cx.0.core = Arc::new(iyakki_core_fake::FakeCore::new());
+        let e = p.write_ready().unwrap_err();
+        assert!(e.contains("Settings > Models") && !e.contains("Model button"), "{e}");
+        assert_eq!(p.models()[0].label, "Default chat model");
+    }
+
     #[test]
     fn the_tile_opens_the_tales_app_and_names_it_like_the_usual_screen() {
         let t = TalesTile::new();
@@ -1276,5 +1401,31 @@ mod tests {
         assert!(run(&mut later, "tales_models", "{}").unwrap().contains("model:home/qwen3: qwen3"), "the list names the model the person set up");
         assert!(run(&mut later, "tales_models", "{}").unwrap().lines().any(|l| l.contains("model:home/qwen3") && l.contains("[in use]")), "the chosen writer is kept between runs");
         drop(later);
+    }
+
+    /// 2026-12-16 (Lenovo): the story the model wrote was not in the Tales Library. After the model-facing save tool the story is in `tales_library_list`, in the
+    /// Library data the screen reads (the same port), and the app can draw its pictures. Real story store over a temp folder; the screen call is recorded.
+    #[test]
+    fn a_story_saved_by_the_chat_tool_is_in_the_tales_library_the_screen_reads_and_can_be_drawn() {
+        use iyakki_chatrun::apps::chat_tales_add::{entries_with, Desk};
+        let p = port_with("tales-sdk-chatadd", &[STORY, "No.", "No.", "No.", "No.", "No.", "No.", "No.", "No."]);
+        let cx = p.port.cx.clone();
+        let store = Old::story_store(&cx);
+        let shown: Arc<Mutex<Vec<String>>> = Arc::default();
+        let (s2, st) = (shown.clone(), store.clone());
+        let env_root = iyakki_testkit::TestRoot::new("tales");
+        let env = iyakki_chatrun::apps::chat_settings::Env { dir: env_root.path().to_path_buf(), user: "admin".into(), admin: true, settings: cx.settings(), audit: Arc::new(|_, _| {}) };
+        let desk = Desk { store: Arc::new(move || Some(st.clone())), tales_allowed: true, now: Arc::new(|| 1_700_000_000), read: Arc::new(|_| Err("no files".into())), show: Arc::new(move |id| { s2.lock().unwrap().push(id.to_string()); Ok(()) }) };
+        let tool = entries_with(&env, desk).remove(0);
+        let said = (tool.call)(&serde_json::json!({"title": "The Adopted City", "text": STORY})).unwrap();
+        assert!(said.contains("Added 'The Adopted City'"), "{said}");
+        let id = shown.lock().unwrap()[0].clone();
+        let mut app = iyakki_app_tales::TalesApp::new(Box::new(CoreTalesPort::new(&cx)));
+        let list = iyakki_ui_sdk::app::UiApp::run_tool(&mut app, "tales_library_list", "{}").unwrap();
+        assert!(list.contains(&id) && list.contains("The Adopted City"), "tales_library_list: {list}");
+        let mut port = CoreTalesPort::new(&cx);
+        assert!(port.library().iter().any(|e| e.id == id && e.title == "The Adopted City"), "the Library data the screen reads");
+        iyakki_ui_sdk::app::UiApp::run_tool(&mut app, "tales_pictures_make", &format!(r#"{{"id":"{id}"}}"#)).unwrap();
+        assert!(!store.load_pictures(&id).is_empty(), "its pictures can be drawn after the save");
     }
 }

@@ -6,9 +6,10 @@ use crate::icons::{arc, circle, closed, curve, dot, open, rrect, Shape};
 use crate::path::Seg;
 
 /// The names this file adds (also answered by `icons::shapes`).
-pub const NAV_NAMES: [&str; 34] = [
+pub const NAV_NAMES: [&str; 39] = [
     "wifi", "network", "bluetooth", "display", "battery", "windows", "palette", "apps", "cloud", "share", "heart", "mouse", "keyboard", "printer", "access", "shield", "clock", "refresh", "archive", "info", "list", "key", "chip", "spark", "wave", "globe",
     "folder", "link", "wall", "hand", "usb", "sliders", "download", "moon",
+    "skip-back", "skip-forward", "gauge", "save", "pdf",
 ];
 
 fn line(a: (f32, f32), b: (f32, f32)) -> Shape {
@@ -111,6 +112,17 @@ pub fn shapes(name: &str) -> Option<Vec<Shape>> {
         "sliders" => vec![line((0.12, 0.3), (0.88, 0.3)), line((0.12, 0.7), (0.88, 0.7)), circle(0.35, 0.3, 0.09), circle(0.65, 0.7, 0.09)],
         "download" => vec![line((0.5, 0.12), (0.5, 0.62)), open(&[(0.3, 0.45), (0.5, 0.65), (0.7, 0.45)]), open(&[(0.15, 0.75), (0.15, 0.88), (0.85, 0.88), (0.85, 0.75)])],
         "moon" => vec![curve(vec![Seg::Move(0.65, 0.12), Seg::Cubic(0.3, 0.15, 0.15, 0.45, 0.3, 0.7), Seg::Cubic(0.45, 0.9, 0.75, 0.88, 0.88, 0.65), Seg::Cubic(0.55, 0.7, 0.45, 0.35, 0.65, 0.12), Seg::Close])],
+        // lane talesui (2026-12-16): the Tales toolbar (previous and next sentence, speed, save, PDF)
+        "skip-back" => vec![line((0.25, 0.2), (0.25, 0.8)), closed(&[(0.8, 0.2), (0.8, 0.8), (0.38, 0.5)])],
+        "skip-forward" => vec![line((0.75, 0.2), (0.75, 0.8)), closed(&[(0.2, 0.2), (0.2, 0.8), (0.62, 0.5)])],
+        "gauge" => vec![arc(0.5, 0.65, 0.4, -0.5, 0.0), line((0.5, 0.65), (0.7, 0.4)), dot(0.5, 0.65, 0.05)],
+        "save" => vec![rrect(0.14, 0.14, 0.72, 0.72, 0.06), rrect(0.3, 0.14, 0.4, 0.24, 0.02), rrect(0.3, 0.56, 0.4, 0.3, 0.02)],
+        "pdf" => vec![
+            closed(&[(0.22, 0.1), (0.62, 0.1), (0.82, 0.3), (0.82, 0.9), (0.22, 0.9)]),
+            open(&[(0.62, 0.1), (0.62, 0.3), (0.82, 0.3)]),
+            line((0.34, 0.55), (0.7, 0.55)),
+            line((0.34, 0.72), (0.7, 0.72)),
+        ],
         _ => return None,
     };
     Some(v)

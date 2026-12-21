@@ -3134,3 +3134,12 @@ fn ide_the_router_panel_shows_the_plan_of_a_run_with_every_steps_status_and_mode
     assert!(g.rgba().iter().any(|b| *b != 0));
     assert_eq!(cur_mut(&mut app).owner(), crate::apps::ide::Owner::RouterPlan);
 }
+
+#[test]
+fn tear_down_that_is_off_without_a_block_still_names_its_reason_and_the_manual_command() {
+    // KI-44700: `Tear down is off: .` with an empty reason
+    let r = off_reason(None, "dev-other");
+    assert!(!r.trim().is_empty() && r.contains("dev-other") && r.contains("kubectl delete namespace dev-other"), "{r}");
+    assert_eq!(off_reason(Some(String::new()), "x"), off_reason(None, "x"), "an empty reason is no reason");
+    assert_eq!(off_reason(Some("no cluster is connected".into()), "x"), "no cluster is connected");
+}

@@ -202,3 +202,92 @@ fn a_frame_opened_over_the_real_server_shows_a_page_fetched_by_the_real_transpor
     let lines = r.machine.audit.lock().unwrap().clone();
     assert!(lines.iter().any(|l| l.starts_with("ann remote.frame.open host=pinned.example")), "{lines:?}");
 }
+
+/// The machine's own half of a frame: the network side is the made-up pinned name (so the loopback page server is reachable), the saving and the audit
+/// are the core's own (`CoreFrameEnv`: the standard folder the core names, the file rules, a real hash-chained audit log in a real folder).
+struct Hybrid {
+    net: FrameMachine,
+    core: iyakki_remote::frameenv::CoreFrameEnv,
+}
+impl FrameEnv for Hybrid {
+    fn host_allowed(&self, host: &str) -> bool {
+        self.net.host_allowed(host)
+    }
+    fn resolve(&self, host: &str) -> Vec<IpAddr> {
+        self.net.resolve(host)
+    }
+    fn audit(&self, who: &str, action: &str, detail: &str) {
+        self.core.audit(who, action, detail);
+    }
+    fn now_ms(&self) -> u64 {
+        0
+    }
+    fn save_download(&self, who: &str, name: &str, bytes: &[u8]) -> Result<String, String> {
+        self.core.save_download(who, name, bytes)
+    }
+}
+
+/// F-SDK-9997 and F-SDK-9574 (lane real7, 2026-12-16, a Mac build host): a link whose answer is a file, over the real server, the real web transport and
+/// a real page server, makes a card (host, name, size, type, never the bytes); a yes saves it through the core's own saving into the standard
+/// download folder of the person's home on a real disk with no execute bit, a second card for the same name never overwrites, and the real audit
+/// log holds host and size only.
+#[test]
+fn a_file_link_over_the_real_transport_is_saved_by_the_core_into_the_standard_download_folder_after_a_yes_and_audited_by_host_and_size_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let pages = Pages::start(vec![
+        ("/", "text/html", br#"<html><head><title>F</title></head><body><a href="/pub/Report.pdf">report</a></body></html>"#.to_vec()),
+        ("/pub/Report.pdf", "application/pdf", b"%PDF the-secret-bytes".to_vec()),
+    ]);
+    let root_guard = iyakki_testkit::TestRoot::new("dl");
+    let root = root_guard.path().to_path_buf();
+    let log = Arc::new(iyakki_accounts::AuditLog::new(&root.join("audit.log")));
+    let home = root.clone();
+    let core = iyakki_remote::frameenv::CoreFrameEnv::new(&root, log.clone()).with_downloads(Arc::new(move |who: &str| home.join("homes").join(who)));
+    let machine = Arc::new(Machine { audit: Mutex::new(Vec::new()) });
+    let frames = Arc::new(RemoteFrame::new(Arc::new(BrowserFetch::default()), Arc::new(Hybrid { net: FrameMachine(machine.clone()), core })));
+    let server = Server::start(Config { addr: "127.0.0.1:0".into(), tls: None }, Arc::new(TestGate(Some(frames)))).unwrap();
+    let r = Rig { server, machine };
+    let (code, head, b) = post(&r, "/api/login", r#"{"user":"ann","password":"right"}"#, "", "");
+    assert_eq!(code, 200);
+    let cookie = head.lines().find_map(|l| l.strip_prefix("Set-Cookie: ")).unwrap().split(';').next().unwrap().to_string();
+    let csrf = serde_json::from_slice::<serde_json::Value>(&b).unwrap()["csrf"].as_str().unwrap().to_string();
+    let (code, _, b) = post(&r, "/frame/open", &format!(r#"{{"address":"http://pinned.example:{}/"}}"#, pages.port), &cookie, &csrf);
+    assert_eq!(code, 200, "{}", String::from_utf8_lossy(&b));
+    let o: serde_json::Value = serde_json::from_slice(&b).unwrap();
+    let (id, view) = (o["id"].as_str().unwrap().to_string(), o["view"].as_str().unwrap().to_string());
+    let doc = String::from_utf8_lossy(&get(&r, &format!("/frame/view?v={view}")).2).into_owned();
+    let go = doc.split("/frame/go?").nth(1).unwrap().split('"').next().unwrap().replace("&amp;", "&");
+    let get_with = |path: &str| {
+        let a = r.server.local_addr();
+        http(&r, &format!("GET {path} HTTP/1.1\r\nHost: {a}\r\nCookie: {cookie}\r\n\r\n"))
+    };
+    assert!(String::from_utf8_lossy(&get_with(&format!("/frame/download?id={id}")).2).contains("\"download\":null"), "no card before a file answered");
+    let (code, _, body) = get(&r, &format!("/frame/go?{go}"));
+    let body = String::from_utf8_lossy(&body).into_owned();
+    assert_eq!(code, 502, "{body}");
+    assert!(body.contains("frame_not_a_page") && !body.contains("the-secret-bytes"));
+    let (code, _, body) = get_with(&format!("/frame/download?id={id}"));
+    let body = String::from_utf8_lossy(&body).into_owned();
+    assert_eq!(code, 200, "{body}");
+    let j: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let c = &j["download"];
+    assert_eq!((c["host"].as_str(), c["file_name"].as_str(), c["content_type"].as_str(), c["bytes"].as_u64()), (Some("pinned.example"), Some("Report.pdf"), Some("application/pdf"), Some(21)));
+    assert!(!body.contains("the-secret-bytes"), "the card never carries the content");
+    let folder = root.join("homes/ann").join(iyakki_approot::default_folder_of(iyakki_approot::StandardUse::BrowserDownload));
+    assert!(!folder.join("Report.pdf").exists(), "nothing is saved before the yes");
+    let card = c["card"].as_str().unwrap().to_string();
+    let answer = format!(r#"{{"id":"{id}","card":"{card}","ok":true}}"#);
+    let (code, _, body) = post(&r, "/frame/download", &answer, &cookie, &csrf);
+    let body = String::from_utf8_lossy(&body).into_owned();
+    assert_eq!(code, 200, "{body}");
+    let done: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!((done["saved"].as_bool(), done["bytes"].as_u64()), (Some(true), Some(21)), "{body}");
+    let saved = folder.join("Report.pdf");
+    assert_eq!(std::fs::read(&saved).unwrap(), b"%PDF the-secret-bytes", "the bytes arrived on the real disk");
+    assert_eq!(std::fs::metadata(&saved).unwrap().permissions().mode() & 0o111, 0, "never executable");
+    assert_eq!(post(&r, "/frame/download", &answer, &cookie, &csrf).0, 403, "a card works once");
+    let audit = std::fs::read_to_string(log.path_buf()).unwrap();
+    assert!(audit.contains(&format!("remote.frame.download\",\"detail\":\"host=pinned.example bytes=21")), "{audit}");
+    assert!(!audit.contains("Report.pdf") && !audit.contains("the-secret-bytes"), "host and size only: {audit}");
+    let _ = std::fs::remove_dir_all(&root);
+}

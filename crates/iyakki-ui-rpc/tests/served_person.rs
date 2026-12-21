@@ -76,6 +76,7 @@ fn machine(host: Host) -> Machine {
         flows: None,
         assistant: None,
         cameras: None,
+            stereo: None,
         rpc: Some(Arc::new(host)),
         appevents: None,
         ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]),

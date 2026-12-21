@@ -58,3 +58,15 @@ for k in ('CORE', 'SDK', 'APPS', 'OTHER'):
         print(line(k, grp[k]))
 short = sum(100 - r[2] for r in rows) / 100
 print(f"Impl shortfall {short:.1f} row-equivalents (96% allows {0.04 * len(rows):.1f}; 99.7% allows {0.003 * len(rows):.1f})")
+
+# the owner's targets: Test SDK 75 (was 80 until 2026-12-20), CORE 85, APPS 85, all by 2026-12-20 23:59 (docs/development/TARGET-2026-12-20.md); the gap is in Test points
+# (one row going 50 -> 70 is 20 points, 70 -> 100 is 30)
+TARGETS = {'SDK': 75.0, 'CORE': 85.0, 'APPS': 85.0}
+print("Targets by 2026-12-20 23:59:")
+for k, goal in TARGETS.items():
+    rs = grp[k]
+    if not rs:
+        continue
+    cur = sum(r[3] for r in rs) / len(rs)
+    need = max(0.0, (goal - cur) * len(rs))
+    print(f"  {k:5s} Test {cur:5.1f}% of {goal:.0f}%  {'MET' if cur >= goal else f'short {goal - cur:4.1f} pts = {need:6.0f} row-points (= {need / 20:5.0f} rows 50->70 or {need / 30:5.0f} rows 70->100)'}")

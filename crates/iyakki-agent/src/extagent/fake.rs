@@ -33,6 +33,13 @@ esac
 for a in "$@"; do printf '%s\n' "$a" >> "$D/args.txt"; done
 pwd > "$D/cwd.txt"
 env > "$D/env.txt"
+if [ -n "$SHELL" ]; then
+  ls -ld "$(dirname "$SHELL")" > "$D/shelldir.txt" 2>&1
+  ls -l "$SHELL" > "$D/shellfile.txt" 2>&1
+  cat "$SHELL" > "$D/shellbody.txt" 2>&1
+  "$SHELL" --norc --noprofile -l -c 'echo shim-ran-$0-$1' arg0 arg1 > "$D/shimout.txt" 2>&1
+  echo "$SHELL" | tr -d '\n' > "$D/shellpath.txt"
+fi
 for last; do :; done
 case "$last" in
   *HANG*)
@@ -64,6 +71,36 @@ cat <<'JSONL'
 {"type":"assistant","message":{"content":[{"type":"text","text":"Done: found a.txt"}]}}
 {"type":"result","subtype":"success","is_error":false,"result":"Done: found a.txt","session_id":"sess-1","total_cost_usd":0.0123,"usage":{"input_tokens":100,"cache_creation_input_tokens":20,"cache_read_input_tokens":30,"output_tokens":40}}
 JSONL
+"#,
+    )
+}
+
+/// A `claude` whose sessions are gone: a `--resume <id>` answers what the real program says when the session file is not there
+/// ("No conversation found with session ID", on the error output and as an `error_during_execution` result, exit 1); a fresh start works and
+/// names the session `sess-fresh`. A prompt with the word NOFRESH fails the same way even without `--resume`. Every start is appended to `calls.txt`
+/// as `resume=<id or ->` and the prompt on the next line.
+pub fn claude_lost_session(dir: &Path) -> PathBuf {
+    script(
+        dir,
+        "claude",
+        r#"#!/bin/sh
+D="__DIR__"
+case "$1" in --version) echo "2.1.999 (Claude Code)"; exit 0;; esac
+R="-"; PREV=""
+for a in "$@"; do if [ "$PREV" = "--resume" ]; then R="$a"; fi; PREV="$a"; done
+for last; do :; done
+P=$(printf '%s' "$last" | tr '\n' '|')
+printf 'resume=%s\n%s\n' "$R" "$P" >> "$D/calls.txt"
+lost() {
+  echo "No conversation found with session ID: $1" >&2
+  echo '{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found with session ID: '"$1"'"],"session_id":"sess-x","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}'
+  exit 1
+}
+if [ "$R" != "-" ]; then lost "$R"; fi
+case "$last" in *NOFRESH*) lost "gone";; esac
+echo '{"type":"system","subtype":"init","session_id":"sess-fresh","model":"m"}'
+echo '{"type":"assistant","message":{"content":[{"type":"text","text":"fresh answer"}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"result":"fresh answer","session_id":"sess-fresh","total_cost_usd":0,"usage":{"input_tokens":1,"output_tokens":1}}'
 "#,
     )
 }

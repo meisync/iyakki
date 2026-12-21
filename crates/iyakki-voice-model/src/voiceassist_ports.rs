@@ -13,6 +13,8 @@ pub enum Cmd {
     Confirm(bool),
     /// The waker's text for a piece of work that ended: asked of the agent and answered aloud when the assistant is free.
     Wake(String),
+    /// A message the person typed (My IYAKKI, KI-48321): asked of the agent like a heard request, answered aloud, no microphone.
+    Typed(String),
     Quit,
 }
 
@@ -23,4 +25,7 @@ pub struct Live {
     pub follow_ms: u64,
     pub pause_ms: u64,
     pub spoken_approvals: bool,
+    pub confirm_voice: crate::voice::ConfirmVoice,
+    /// Seconds of idle after which a session ends by itself (0 = never).
+    pub idle_s: u64,
 }

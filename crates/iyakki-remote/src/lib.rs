@@ -12,6 +12,7 @@ pub mod codec;
 pub mod devconfig;
 pub mod devicekeys;
 pub mod devfw;
+pub mod bootfw;
 pub mod loginfw;
 pub mod fleetfw;
 pub mod devname;

@@ -19,6 +19,7 @@ pub mod facets;
 pub mod ipc;
 pub mod server;
 pub mod socketcore;
+pub mod stereowire;
 
 pub use iyakki_core_api::contract::{AppEventBody, AppEventFeed, negotiate, CallContext, CallError, CallResult, ClientHello, ContractVersion, ErrorCode, EventBatch, Hello, IdempotencyKey, ActionOutcome, Approval, FlowEvent, FlowInfo, Flows, NamedAction, RunId, RunState, RunStatus, Vault, VaultStatus, Negotiated, Resume, Risk, Scope, SettingChange, SettingEvent, SettingKind, SettingSpec, SettingValue, Settings, Transport, CONTRACT_VERSION};
 
@@ -41,10 +42,15 @@ pub struct Request {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Response {
     pub id: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// KI-42404: an explicit `null` is an answer (a call that answers `None`), so it is read as `Some(Null)`; only a missing `ok` is `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub ok: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub err: Option<CallError>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
 }
 
 impl Response {

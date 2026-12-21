@@ -206,11 +206,11 @@ fn moved_tiles_stay_hidden_and_empty_groups_hide_as_before() {
     sh.layout.placed.insert(radio, Group::Home.id().to_string());
     let home = sh.visible_tiles().into_iter().filter(|t| sh.tile_gid(t) == Group::Home.id()).map(|t| t.label).collect::<Vec<_>>();
     assert!(!home.contains(&"RADIO"), "a hidden tile moved to Home stays hidden: {home:?}");
-    // Web & Media holds BROWSER, CAMERAS and PDF, which are remote-safe (no local hardware needed: network cameras, files), so the
-    // group stays; move those three away and the group has nothing to show
+    // Web & Media holds BROWSER, CAMERAS, STEREO and PDF, which are remote-safe (no local hardware needed: network cameras, files), so the
+    // group stays; move those four away and the group has nothing to show
     let chips = |sh: &Shell| sh.groups().iter().map(|x| x.label().to_string()).collect::<Vec<_>>();
     assert!(chips(&sh).contains(&Group::WebMedia.label().to_string()));
-    for remote_safe in ["BROWSER", "CAMERAS", "PDF"] {
+    for remote_safe in ["BROWSER", "CAMERAS", "STEREO", "PDF"] {
         sh.layout.placed.insert(iyakki_shared::layout::sys_key(remote_safe), Group::Home.id().to_string());
     }
     assert!(!chips(&sh).contains(&Group::WebMedia.label().to_string()), "a group whose tiles are all hidden or moved away is not shown");

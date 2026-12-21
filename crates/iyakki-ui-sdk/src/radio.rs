@@ -83,6 +83,21 @@ pub trait RadioPort {
     fn url_needs_addon(&mut self, url: &str) -> bool;
     /// Is this failure text the one that says the audio add-on is missing?
     fn failure_needs_addon(&mut self, why: &str) -> bool;
+    /// Everything the screen reads at a heartbeat, in one answer. The default asks the single calls (a fake, a port of an older core); a port over
+    /// the real core makes it ONE round trip.
+    fn snapshot(&mut self) -> crate::bgradio::RadioSnapshot {
+        let state = self.state();
+        let failure_needs_addon = match &state {
+            RadioState::Failed { why, .. } => self.failure_needs_addon(why),
+            _ => false,
+        };
+        crate::bgradio::RadioSnapshot { served: true, cert_problem: self.cert_problem(), active: self.is_active(), paused: self.is_paused(), volume: self.volume(), levels: self.levels(), notice: self.notice(), addon_installed: self.addon_installed(), failure_needs_addon, state }
+    }
+    /// A reader of the same snapshot that a worker thread may call (see [`crate::bgradio::BgRadio`]): `None` when the port cannot be asked from
+    /// another thread (a fake, a WASM tile); the app then reads `snapshot` itself.
+    fn snapshot_reader(&mut self) -> Option<crate::bgradio::SnapshotReader> {
+        None
+    }
     /// Where the audio add-on is installed (F-SDK-233): the route (the shell page that installs) and the item on it. The app asks the shell to open it
     /// when the person presses Install; the port names it, so the app holds no route of the machine. The default is the media tools of the Store's Setup
     /// page. To remove: delete this method, the Mem field and the app's use of it.
@@ -104,6 +119,10 @@ pub trait RadioPort {
 }
 
 struct Mem {
+    /// A test's stand-in for the core's snapshot call from a worker thread (None: the port is read directly, as a WASM tile is).
+    reader: Option<std::sync::Arc<dyn Fn() -> crate::bgradio::RadioSnapshot + Send + Sync>>,
+    /// How many times the player's levels were read (a test counts what a mouse move costs).
+    level_reads: u32,
     log: Vec<String>,
     state: RadioState,
     active: bool,
@@ -137,6 +156,16 @@ impl Default for MemRadio {
 }
 
 impl MemRadio {
+    /// Tests: the port can be read from a worker thread, and `f` is what the core answers there.
+    pub fn set_reader(&self, f: std::sync::Arc<dyn Fn() -> crate::bgradio::RadioSnapshot + Send + Sync>) {
+        self.0.borrow_mut().reader = Some(f);
+    }
+
+    /// How many times the levels were read so far.
+    pub fn level_reads(&self) -> u32 {
+        self.0.borrow().level_reads
+    }
+
     /// Two small languages, no stations of the person's own, nothing playing, volume 50, the audio add-on in place.
     pub fn new() -> MemRadio {
         let langs = vec![
@@ -148,6 +177,8 @@ impl MemRadio {
 
     pub fn with_languages(langs: Vec<Lang>) -> MemRadio {
         MemRadio(Rc::new(RefCell::new(Mem {
+            reader: None,
+            level_reads: 0,
             log: Vec::new(),
             state: RadioState::Idle,
             active: false,
@@ -257,6 +288,10 @@ impl MemRadio {
 }
 
 impl RadioPort for MemRadio {
+    fn snapshot_reader(&mut self) -> Option<crate::bgradio::SnapshotReader> {
+        let f = self.0.borrow().reader.clone()?;
+        Some(Box::new(move || f()))
+    }
     fn state(&mut self) -> RadioState {
         self.0.borrow().state.clone()
     }
@@ -278,6 +313,7 @@ impl RadioPort for MemRadio {
         self.say(format!("volume {v}"));
     }
     fn levels(&mut self) -> [f32; BANDS] {
+        self.0.borrow_mut().level_reads += 1;
         self.0.borrow().levels
     }
     fn resume(&mut self) -> bool {

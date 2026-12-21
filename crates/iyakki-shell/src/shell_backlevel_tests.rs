@@ -122,7 +122,7 @@ fn same_name_different_effect(hits: &[crate::ui::Hit]) -> Vec<String> {
 #[test]
 fn the_detector_finds_two_buttons_with_one_name_and_different_effects() {
     let r = R::new(0.0, 0.0, 10.0, 10.0);
-    let hit = |label: &str, ev: Event| crate::ui::Hit { rect: r, ev, label: label.into(), release: false };
+    let hit = |label: &str, ev: Event| crate::ui::Hit { rect: r, ev, label: label.into(), release: false, passive: false };
     assert!(same_name_different_effect(&[hit("Back", Event::Tab(1)), hit("Save", Event::Tab(2))]).is_empty());
     assert!(same_name_different_effect(&[hit("Back", Event::Tab(1)), hit("Back", Event::Tab(1))]).is_empty(), "the same effect twice is one meaning");
     assert_eq!(same_name_different_effect(&[hit("Back", Event::Tab(1)), hit("Back", Event::Key(Key::Char('b')))]), vec!["Back".to_string()]);
@@ -163,7 +163,7 @@ fn the_tiles_own_esc_steps_up_like_the_header_back_and_extra_backs_stay_on_the_l
 #[test]
 fn the_detector_compares_only_the_names_the_header_owns_and_is_quiet_on_an_empty_screen() {
     let r = R::new(0.0, 0.0, 10.0, 10.0);
-    let hit = |label: &str, ev: Event| crate::ui::Hit { rect: r, ev, label: label.into(), release: false };
+    let hit = |label: &str, ev: Event| crate::ui::Hit { rect: r, ev, label: label.into(), release: false, passive: false };
     assert!(same_name_different_effect(&[]).is_empty());
     assert!(same_name_different_effect(&[hit("Open", Event::Tab(1)), hit("Open", Event::Tab(2))]).is_empty(), "a list repeats Open by design");
     let two = same_name_different_effect(&[hit("Home", Event::Tab(1)), hit("Home", Event::Tab(2)), hit("Close", Event::Tab(3)), hit("Close", Event::Tab(4)), hit("Close", Event::Tab(5))]);

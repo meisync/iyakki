@@ -218,9 +218,8 @@ fn over_a_real_socket_write_read_list_and_copy_pass_the_servers_own_signature_ch
 }
 
 /// KI-8000: `UreqUpstream::request_full` sends every method it does not know (HEAD) as a GET, so the HEAD that `ObjectStore::exists` signs reaches a real S3
-/// server as a GET signed for HEAD and is refused. Remove the `ignore` when it is fixed.
+/// server as a GET signed for HEAD and is refused. Fixed 2026-12-16 (a HEAD arm in `request_full`); the `ignore` attributes are gone.
 #[test]
-#[ignore = "KI-8000: UreqUpstream sends HEAD as GET"]
 fn a_head_request_reaches_the_server_as_head_and_so_a_write_that_must_not_replace_works() {
     let (port, st) = start();
     let up = UreqUpstream::with_timeout(Duration::from_secs(20));
@@ -231,7 +230,8 @@ fn a_head_request_reaches_the_server_as_head_and_so_a_write_that_must_not_replac
     assert_eq!(s.write("notes/a b.txt", b"y", false), Err(StoreError::Exists));
     s.delete("notes/a b.txt").unwrap();
     assert_eq!(s.delete("notes/a b.txt"), Err(StoreError::NotFound));
-    assert_eq!(st.lock().unwrap().refused, 0);
+    // the one refusal is the unsigned probe at the top of this test; every request the engine signed was accepted
+    assert_eq!(st.lock().unwrap().refused, 1);
 }
 
 #[test]
@@ -247,7 +247,6 @@ fn over_a_real_socket_a_wrong_secret_is_refused_in_words_that_name_no_key() {
 }
 
 #[test]
-#[ignore = "KI-8000: share_link asks exists(), which sends HEAD as GET"]
 fn a_share_link_made_by_the_engine_is_read_over_the_wire_by_anyone_and_a_changed_link_is_not() {
     let (port, _st) = start();
     let s = store(port, SECRET);

@@ -1,0 +1,83 @@
+{
+ "name": "l17: Lenovo Legion Pro 5 (MediaTek hci0), Settings, Bluetooth: the switch powers the controller on (Status On, powered on), Scan opens its dialog and ends, the switch is put back off; nothing is paired or connected",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Bluetooth"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Controller hci0"
+  },
+  {
+   "expect-switch": "Bluetooth switch=off"
+  },
+  {
+   "expect-text": "powered off"
+  },
+  {
+   "tap": "Bluetooth switch"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "expect-switch": "Bluetooth switch=on"
+  },
+  {
+   "expect-text": "powered on"
+  },
+  {
+   "expect-text": "Bluetooth is on."
+  },
+  {
+   "tap-nth": "Scan#2"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "expect-text": "Bluetooth devices"
+  },
+  {
+   "wait": 16000
+  },
+  {
+   "expect-text": "Rescan"
+  },
+  {
+   "tap": "OK"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Bluetooth switch"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-switch": "Bluetooth switch=off"
+  },
+  {
+   "expect-text": "powered off"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

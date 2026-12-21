@@ -7,7 +7,7 @@
 //! To remove: delete this file, its `mod` line, the name in `DOMAINS`, the arm in `real.rs` and `voice` in the chat tile's capabilities.
 
 use super::tiledomain::{args, text, TileDomain};
-use iyakki_ui_sdk::voice::{VoicePort, MAX_TEXT, SPEED_MAX, SPEED_MIN};
+use iyakki_ui_sdk::voice::{VoicePort, MAX_TEXT, READ_SPEED_MAX as SPEED_MAX, READ_SPEED_MIN as SPEED_MIN};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 
@@ -207,6 +207,7 @@ impl VoicePort for ServicesVoice {
         use iyakki_shared::story::Status;
         use iyakki_ui_sdk::voice::Reading;
         let s = self.reader.snapshot();
+        let word = s.word.filter(|(a, b)| matches!(s.status, Status::Playing | Status::Paused) && a < b && *a >= s.range.0 && *b <= s.range.1);
         let status = match s.status {
             Status::Idle => Reading::Idle,
             Status::Buffering => Reading::Buffering,
@@ -215,7 +216,7 @@ impl VoicePort for ServicesVoice {
             Status::Done => Reading::Done,
             Status::Failed(e) => Reading::Failed(e),
         };
-        iyakki_ui_sdk::voice::ReadState { status, chunk: s.chunk, chunks: s.chunks, fraction: s.fraction, range: s.range }
+        iyakki_ui_sdk::voice::ReadState { status, chunk: s.chunk, chunks: s.chunks, fraction: s.fraction, range: s.range, word }
     }
 
     fn read_pause(&mut self) {

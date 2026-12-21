@@ -597,7 +597,15 @@ fn run_fb_once(shell: &mut Shell, fb_path: &str, stop: &AtomicBool, remode: &Ato
     let fb = Framebuffer::open(fb_path)?;
     crate::fb::init_fbset_from_cmdline();
     let t_open = t_start.elapsed();
-    let graphics = GraphicsMode::enter();
+    // a quiet start (the display was already up when this program started, F-SPLIT-60): the console is as the program before left it, no console call
+    let quiet = crate::display::handover::quiet();
+    let graphics = if quiet {
+        log::info!("console: left as it is (the display was already up)");
+        GraphicsMode(None)
+    } else {
+        GraphicsMode::enter()
+    };
+    crate::display::handover::note_open(None, "");
     let t_mode = t_start.elapsed();
     // after a boot screen the console stays in graphics mode for good: going back to text when the shell stops or restarts
     // would make the console set its mode, a visible mode change (and text) on some GPUs
@@ -702,6 +710,10 @@ fn run_fb_once(shell: &mut Shell, fb_path: &str, stop: &AtomicBool, remode: &Ato
                 for ev in input.touch_devices_changed(&held, &touch_keys(&devs), &[]) {
                     let _ = tx.send(ev);
                 }
+                // a finger held still opens the context menu at the hold time, while it is down
+                for ev in input.touch_tick() {
+                    let _ = tx.send(ev);
+                }
                 // the smooth scroll steps due now (about 60 a second while a scroll goes on, none once it settles)
                 for ev in input.scroll_tick() {
                     let _ = tx.send(ev);
@@ -723,7 +735,10 @@ fn run_fb_once(shell: &mut Shell, fb_path: &str, stop: &AtomicBool, remode: &Ato
         let mut first_picture = true;
         let mut stats = FrameStats::new();
         let mut last_look = Instant::now();
+        shell.install_stall_audit();
         while !stop.load(Ordering::Relaxed) && !quit.load(Ordering::Relaxed) {
+            // one round of the loop, timed: 500 ms or more writes one line naming the port call that held the draw thread (KI-37990)
+            let _round = iyakki_shared::stallmark::LoopWatch::begin();
             let mut dirty = false;
             // wait for the next event, but wake for the tick
             // (while the open app wants to know about changes between the beats, such as the word being read aloud, only a few ms)
@@ -760,6 +775,7 @@ fn run_fb_once(shell: &mut Shell, fb_path: &str, stop: &AtomicBool, remode: &Ato
                 // another program takes the screen: it must not find it dark
                 shell.panel_shutdown();
                 apply_blanks(shell, &screen);
+                let _held = iyakki_shared::stallmark::scope_min("external.hand_over", Duration::ZERO);
                 let (result, same_size) = hand_over(&screen, &paused, &idle, fb_path, (w, h), &job, stop);
                 while rx.try_recv().is_ok() {} // whatever was typed before the hand-over
                 crate::external::finish(result);
@@ -844,8 +860,12 @@ fn run_fb_once(shell: &mut Shell, fb_path: &str, stop: &AtomicBool, remode: &Ato
                     let Screen { fb, scene, .. } = &mut *s;
                     let whole = scene.is_empty();
                     fb.present_banded(gfx.rgba(), scene)?;
-                    if whole {
+                    if whole && crate::display::handover::take_quiet_pan() {
+                        // the first whole frame of a quiet start: the monitor already shows this framebuffer (the program before drew on it), no pan
+                        log::info!("fb: no pan (the display was already up); the frame is written in place");
+                    } else if whole {
                         // a whole frame: make sure it is the framebuffer the monitor shows (see `Framebuffer::scan_out`)
+                        log::info!("display step: putting the framebuffer on the monitor begins");
                         if let Err(e) = fb.scan_out() {
                             log::warn!("shell: {e}");
                         }
@@ -857,6 +877,7 @@ fn run_fb_once(shell: &mut Shell, fb_path: &str, stop: &AtomicBool, remode: &Ato
                 last_render = Instant::now();
                 if first_picture {
                     first_picture = false;
+                    crate::display::handover::note_first_frame();
                     // the boot counter of a system update (F-UPD-02): this start reached its first picture, so the boot menu keeps it
                     let data = shell.services_for_demo().dir().to_path_buf();
                     iyakki_apps::tab::spawn(move || {
@@ -1064,6 +1085,26 @@ mod tests {
                 assert!((0..h as usize).step_by(97).all(|y| mem[y * pitch + w as usize * 4..(y + 1) * pitch].iter().all(|&b| b == 0x80)), "{tag}: stride padding untouched");
             }
         }
+    }
+
+    /// F-SPLIT-60 / KI-50700: a program started while the display is already up makes no console call and no pan on the framebuffer device.
+    #[test]
+    fn a_quiet_start_of_the_framebuffer_loop_makes_no_console_call_and_skips_the_first_pan() {
+        let code = include_str!("backend.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let fb = code.split("fn run_fb_once").nth(1).expect("the framebuffer loop");
+        let quiet = fb.find("let graphics = if quiet {").expect("the quiet branch");
+        let enter = fb.find("GraphicsMode::enter()").expect("the boot branch");
+        assert!(quiet < enter && fb[quiet..enter].contains("GraphicsMode(None)"), "quiet: no console is opened, nothing is set and nothing is restored at the end");
+        assert_eq!(fb.matches("GraphicsMode::enter()").count(), 1, "the one console call of the loop is the boot branch");
+        let skip = fb.find("take_quiet_pan()").expect("the first whole frame of a quiet start");
+        let pan = fb.find("fb.scan_out()").expect("the pan of a whole frame");
+        assert!(skip < pan, "the quiet check comes before the pan");
+        assert_eq!(fb.matches("fb.scan_out()").count(), 1);
+        // a line is written BEFORE the pan, so a machine that stops in it leaves evidence
+        let said = fb.find("display step: putting the framebuffer on the monitor begins").expect("the early line");
+        assert!(said < pan);
+        // and the health sign of a restart is given with the first picture
+        assert!(fb.contains("handover::note_first_frame()"));
     }
 
     #[test]

@@ -1,0 +1,125 @@
+{
+ "name": "h15: GIT, Search field and the Clone from address form: text is typed into the named fields (Search, Address, Branch, Folder), shown back, and the dialog is cancelled; nothing is cloned",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "GIT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Hosts"
+  },
+  {
+   "tap": "Search"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "type": "nosuchrepo"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "nosuchrepo"
+  },
+  {
+   "expect-no-text": "hp-demo"
+  },
+  {
+   "clear": "Search"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "hp-demo"
+  },
+  {
+   "tap": "Clone from address\u2026"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Address"
+  },
+  {
+   "expect-control": "Branch"
+  },
+  {
+   "expect-control": "Folder"
+  },
+  {
+   "tap": "Address"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect-focus": "Address"
+  },
+  {
+   "type": "https://example.invalid/owner/repo.git"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect-text": "https://example.invalid/owner/repo.git"
+  },
+  {
+   "tap": "Branch"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect-focus": "Branch"
+  },
+  {
+   "type": "main"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "Folder"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect-focus": "Folder"
+  },
+  {
+   "type": "h15-test-folder"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect-text": "h15-test-folder"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-no-text": "Paste the address as the host shows it"
+  }
+ ]
+}

@@ -138,3 +138,25 @@ fn esc_first_takes_the_ring_away_and_then_leaves_the_run() {
     key_of(&mut h, UiKey::Esc);
     assert!(h.app.open_run().is_none(), "the second Esc goes back to the list");
 }
+
+#[test]
+fn a_drag_over_a_line_of_an_open_run_selects_it_and_ctrl_c_copies_it_and_the_shell_is_told_to_send_the_moves_ki_22201() {
+    use iyakki_ui_sdk::event::Mods;
+    let mem = MemRuns::new();
+    mem.set_rows(list_of(1));
+    mem.set_view(RunView::new("r0", "done", &["answer: alpha beta gamma delta"]));
+    let mut h = host(&mem, 1280, 720);
+    tap(&mut h, "task number 0");
+    // the shell sends the moves of a held press only to an app that says it wants them (Chat says it for its hover; Runs draws none)
+    assert!(h.wants_text_select() && h.wants_hover(), "an app that selects with the mouse is sent the moves while the button is held");
+    let l = h.record();
+    let (x, y) = l.ops.iter().find_map(|o| if let Op::Text { x, y, text, .. } = o { text.contains("alpha").then_some((*x, *y)) } else { None }).expect("the line is drawn");
+    h.mouse(x + 1.0, y + 4.0, Phase::Down, 0);
+    h.mouse(x + 60.0, y + 4.0, Phase::Move, 40);
+    h.mouse(x + 140.0, y + 4.0, Phase::Move, 80);
+    h.mouse(x + 140.0, y + 4.0, Phase::Up, 120);
+    h.record();
+    h.key(UiKey::Char('c'), Mods::CTRL);
+    let got = mem.clipboard().unwrap_or_default();
+    assert!(!got.is_empty(), "Ctrl+C after the drag copied something: {got:?}");
+}

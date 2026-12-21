@@ -2015,6 +2015,8 @@ pub fn autopilot_runner(p: RunnerParts) -> Runner {
         ctx.resume = spec.resume;
         ctx.interjection = spec.interjection.clone();
         ctx.session = spec.task.session.clone();
+        // KI-49811: the task is the agent (the manager registered it under the task's id); the Autopilot must not register a second one for its own run
+        ctx.agent_key = spec.task.id.clone();
         let b = &spec.task.budgets;
         ctx.cfg = crate::autopilot::Config { max_steps: b.max_steps.max(1), max_seconds: b.max_minutes.max(1) * 60, max_tokens: b.max_tokens, ..Default::default() };
         ctx.audit = p.audit.clone();

@@ -1,0 +1,77 @@
+{
+ "name": "d19 (words) apps-dev: Store, Setup, Services: Stop k3s; K8S says the dev cluster is stopped and offers Start; Start brings the pods table back. STOPS THE DEV CLUSTER of the device: run only on a test machine",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Setup"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Services"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Stop k3s"
+  },
+  {
+   "wait": 30000
+  },
+  {
+   "expect-text": "Stopped"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "K8S"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "expect-text": "not"
+  },
+  {
+   "expect-text": "running"
+  },
+  {
+   "expect-text": "stopped"
+  },
+  {
+   "tap": "Start"
+  },
+  {
+   "wait": 60000
+  },
+  {
+   "expect-text": "pods"
+  },
+  {
+   "expect-text": "Running"
+  }
+ ]
+}

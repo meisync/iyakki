@@ -1079,6 +1079,7 @@ impl UiApp for SampleApp {
     fn wants_keyboard(&self) -> bool {
         self.focused
             || self.chat.as_ref().is_some_and(ChatView::wants_keyboard)
+            || (self.pane == Pane::Browser && matches!(self.focus, Focus::Addr | Focus::Find))
             || (self.pane == Pane::Machines && self.machines.as_ref().is_some_and(|m| m.viewing()))
             || (self.pane == Pane::Phone && self.phone.as_ref().is_some_and(|p| p.wants_keyboard()))
             || (self.pane == Pane::Files && self.files.as_ref().is_some_and(|f| f.wants_keyboard()))

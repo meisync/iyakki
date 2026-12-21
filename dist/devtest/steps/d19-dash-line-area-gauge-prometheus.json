@@ -1,0 +1,56 @@
+{
+ "name": "d19 (words) apps-dev: DASH board with a Line, an Area and a Gauge panel over the Cluster Prometheus source (Store, Setup installs Prometheus first); the panels draw time labels and the gauge a number. Panels are made by hand in Edit (see the row notes); this file reads the board 'Apps test panels'",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "DASH"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "tap": "Apps test panels"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "key": "Enter"
+  },
+  {
+   "wait": 8000
+  },
+  {
+   "expect-text": "Prometheus"
+  },
+  {
+   "expect-text": "CPU"
+  },
+  {
+   "expect-text": "memory"
+  },
+  {
+   "expect-text": "Series"
+  },
+  {
+   "tap": "6h"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "tap": "1h"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Series"
+  }
+ ]
+}

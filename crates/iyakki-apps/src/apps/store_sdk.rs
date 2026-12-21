@@ -190,7 +190,7 @@ fn update_card(key: &str, plan: &UpdatePlan) -> UpdateCard {
 
 fn probe_view(p: &Probe) -> StoreProbe {
     // the fingerprint in groups of four for reading aloud and comparing
-    let fp: Vec<String> = p.fingerprint.chars().collect::<Vec<_>>().chunks(4).map(|c| c.iter().collect()).collect();
+    let fp: Vec<String> = p.fingerprint.chars().filter(|c| !c.is_whitespace()).collect::<Vec<_>>().chunks(4).map(|c| c.iter().collect()).collect();
     StoreProbe { name: p.name.clone(), address: p.url.clone(), trust: p.trust.clone(), entries: p.entries, serial: p.serial, fingerprint: fp.join(" "), tls: p.tls.as_ref().map(|t| t.card_line()).unwrap_or_default() }
 }
 
@@ -370,6 +370,14 @@ fn catalog_item(it: &Item, permissions: Vec<String>, new: bool) -> CatalogItem {
     }
 }
 
+/// The card lines of one bundle member: its name, then its own access lines.
+fn member_asks(m: &iyakki_store_model::store_bundle::MemberCard) -> Vec<(String, bool)> {
+    let mut asks = vec![(format!("Also brings {} ({})", m.name(), m.kind), false)];
+    asks.extend(m.left_out_words().map(|w| (w, false)));
+    asks.extend(m.lines.iter().map(|l| (l.words.clone(), l.hard_ask)));
+    asks
+}
+
 /// A review of the store model in the SDK's plain words (the same lines the usual screen's review draws).
 fn review_card(r: &Review) -> ReviewCard {
     let mut vouches = vec![r.verdict.label.clone()];
@@ -378,8 +386,7 @@ fn review_card(r: &Review) -> ReviewCard {
     let mut asks: Vec<(String, bool)> = r.permissions.iter().map(|p| (p.words.clone(), p.sensitive)).collect();
     asks.extend(r.core_lines.iter().map(|l| (l.words.clone(), l.hard_ask)));
     for m in &r.members {
-        asks.push((format!("Also brings {} ({})", m.name(), m.kind), false));
-        asks.extend(m.lines.iter().map(|l| (l.words.clone(), l.hard_ask)));
+        asks.extend(member_asks(m));
     }
     let warnings = r.warnings.clone();
     ReviewCard {
@@ -1149,6 +1156,23 @@ impl StorePort for CoreStorePort {
 mod tests {
     use super::*;
     use crate::apps::sdk_apps::StoreSdkTile;
+
+    fn member(optional: bool, state: iyakki_store_model::store_bundle::MemberState) -> iyakki_store_model::store_bundle::MemberCard {
+        iyakki_store_model::store_bundle::MemberCard { id: "holo".into(), title: String::new(), kind: "hologram".into(), optional, state, lines: vec![], note: String::new() }
+    }
+
+    #[test]
+    fn a_bundle_member_that_will_be_left_out_says_so_on_the_default_card() {
+        use iyakki_store_model::store_bundle::MemberState::{Install, Skip};
+        let skip = member_asks(&member(true, Skip("not supported by this IYAKKI".into())));
+        assert!(skip.iter().any(|(t, _)| t == "not supported by this IYAKKI: left out"), "{skip:?}");
+        let newer = member_asks(&member(true, Skip("needs a newer IYAKKI".into())));
+        assert!(newer.iter().any(|(t, _)| t.contains("needs a newer IYAKKI") && t.contains("left out")), "{newer:?}");
+        let required = member_asks(&member(false, Skip("not supported by this IYAKKI".into())));
+        assert!(required.iter().any(|(t, _)| t.contains("left out") && t.contains("the install is refused")), "{required:?}");
+        let fine = member_asks(&member(true, Install));
+        assert!(fine.iter().all(|(t, _)| !t.contains("left out")), "{fine:?}");
+    }
     use crate::apps::App;
 
     #[test]
@@ -1431,6 +1455,16 @@ mod tests {
     fn the_tile_opens_the_store_app_and_names_it_like_the_usual_screen() {
         let t = StoreSdkTile::new();
         assert_eq!((t.title(), t.help().is_empty()), ("Store", false));
+    }
+
+    #[test]
+    fn a_fingerprint_the_store_already_groups_is_shown_as_the_store_groups_it() {
+        // KI-41200: the store gives eight groups of four with spaces; chunking the text again cut the groups wrongly
+        let own = "D05B 77B4 0F31 2CE2 5290 BE6E 0FE5 D26F";
+        let p = Probe { name: "LAN".into(), id: "lan".into(), key: "k".into(), fingerprint: own.into(), serial: 1, entries: 2, url: "https://store.lan/catalog.json".into(), trust: "t".into(), tls: None };
+        assert_eq!(probe_view(&p).fingerprint, own);
+        let plain = Probe { fingerprint: own.replace(' ', ""), ..p };
+        assert_eq!(probe_view(&plain).fingerprint, own, "an ungrouped one is grouped in fours");
     }
 
     #[test]

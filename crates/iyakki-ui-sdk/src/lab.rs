@@ -63,6 +63,24 @@ impl Source {
     }
 }
 
+/// One picture of the clipboard history, as the list of the Clipboard source shows it (newest first). The history keeps no time of copying, so the row says the
+/// place in the list, the size in pixels and the weight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClipPicture {
+    pub width: u32,
+    pub height: u32,
+    pub bytes: usize,
+}
+
+impl ClipPicture {
+    /// `Picture 2 · 800 x 600 · 1.4 MB`; the first is also `newest`.
+    pub fn row(&self, index: usize) -> String {
+        let kb = self.bytes as f64 / 1024.0;
+        let weight = if kb >= 1024.0 { format!("{:.1} MB", kb / 1024.0) } else { format!("{} KB", kb.round().max(1.0) as u64) };
+        format!("Picture {}{} \u{b7} {} x {} \u{b7} {}", index + 1, if index == 0 { " (newest)" } else { "" }, self.width, self.height, weight)
+    }
+}
+
 /// One question about one picture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VisionJob {
@@ -128,6 +146,8 @@ pub enum Poll {
 /// The sentences a port refuses the later additions with.
 pub const NO_VIDEO_FRAMES: &str = "Taking frames from a video needs ffmpeg, which is installed on request; this screen cannot do it yet.";
 pub const NO_COPY: &str = "This screen cannot copy to the clipboard yet.";
+/// What the Clipboard source says when the history holds no picture (Lane labfix, owner 2026-12-17: it shows a list to pick from; an empty one says what to do).
+pub const CLIPBOARD_EMPTY: &str = "The clipboard holds no picture. Copy a picture, then come back.";
 pub const NO_CLIPBOARD_PICTURE: &str = "The clipboard holds no picture. Copy one first (in the browser, or a screenshot).";
 pub const NO_LOG_CLEAR: &str = "This screen cannot clear the log.";
 /// The most frames a video question takes.
@@ -183,6 +203,17 @@ pub enum VideoPoll {
     Done(Result<VideoOut, String>),
 }
 
+/// Why the Lab can or cannot use a camera (three different sentences, never one "no camera" for all of them; KI-37903).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CameraState {
+    /// A camera is there and the person's account may use it.
+    Ready,
+    /// The core found no camera.
+    NoCamera,
+    /// The person's account has the camera switched off (the Camera app permission).
+    NotAllowed,
+}
+
 /// What the LAB app asks of the rest of the system. Every call that sends something to a provider is the person's own act (the app asked first); an `Err`
 /// is the sentence to show.
 pub trait LabPort {
@@ -190,6 +221,17 @@ pub trait LabPort {
     fn catalogue(&mut self) -> Catalogue;
     /// Is there a camera the person may use?
     fn has_camera(&mut self) -> bool;
+    /// Why not, when there is no usable camera. A port that cannot tell says `NoCamera` for a missing camera.
+    fn camera_state(&mut self) -> CameraState {
+        if self.has_camera() { CameraState::Ready } else { CameraState::NoCamera }
+    }
+    /// The cameras of this computer by their listed names ("video0: HD 4MP WEBCAM"), for the choice when there are several. A port that cannot say gives none and
+    /// the usual camera takes the still.
+    fn cameras(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+    /// The person chose this camera (one of [`LabPort::cameras`]) for the next still; an empty name is the usual one.
+    fn use_camera(&mut self, _name: &str) {}
     /// May this chat model take pictures in (asks the provider's list, nothing is sent).
     fn check_vision(&mut self, provider: &str, model: &str) -> Result<Sees, String>;
     /// The person agreed that pictures or questions may go to this provider on another computer, for this session (the audit line).
@@ -228,6 +270,13 @@ pub trait LabPort {
     fn partial_answer(&mut self) -> Option<String> {
         None
     }
+    /// The pictures the clipboard history holds, newest first (F-LAB clipboard list). `None`: this port cannot list them (the Clipboard source then takes the newest
+    /// one, as before). Only the sizes are given; the pixels stay with the port.
+    fn clipboard_pictures(&mut self) -> Option<Vec<ClipPicture>> {
+        None
+    }
+    /// The picture of the list (0 is the newest) the next question with the Clipboard source is about.
+    fn use_clipboard(&mut self, _index: usize) {}
     /// The person's own files, for the Browse chooser of a picture or video file (`None`: this host has no file browser; the path is typed). Listing is the
     /// core's, under the person's file rules; the app only gets the path the person chose and never reads the file itself.
     fn files(&mut self) -> Option<&mut dyn FilesPort> {
@@ -252,6 +301,11 @@ struct Mem {
     no_files: bool,
     catalogue: Catalogue,
     camera: bool,
+    camera_state: Option<CameraState>,
+    cameras: Vec<String>,
+    camera_name: String,
+    camera_refused: Option<String>,
+    stills: Vec<String>,
     calls: Vec<String>,
     job: Option<Job>,
     /// The polls that answer `Running` before the job ends.
@@ -269,6 +323,9 @@ struct Mem {
     video_reply: Option<Result<String, String>>,
     copied: Vec<String>,
     clipboard_picture: bool,
+    /// The pictures of the pretend clipboard history (`None`: the port cannot list them).
+    clip_list: Option<Vec<ClipPicture>>,
+    clip_chosen: Option<usize>,
 }
 
 /// The in-memory port.
@@ -307,6 +364,7 @@ impl MemLab {
                 chat_other: vec![model("lemonade", Kind::Lemonade, "Llama-3", false, Sees::Unknown, None)],
                 video: vec![],
                 pictures_not_downloaded: 1,
+                vision_default: None,
             };
             s.camera = true;
             m.1 .0.borrow_mut().put("Pictures/chart.png", "png");
@@ -330,6 +388,35 @@ impl MemLab {
     pub fn set_catalogue(&self, c: Catalogue) {
         self.0.borrow_mut().catalogue = c;
     }
+    /// The cameras this fake computer has (names as the camera service lists them); `set_camera(true)` alone is one camera without a name.
+    pub fn set_cameras(&self, names: &[&str]) {
+        let mut s = self.0.borrow_mut();
+        s.cameras = names.iter().map(|n| n.to_string()).collect();
+        s.camera = !names.is_empty();
+    }
+    /// The core refuses the camera at the moment of the still (the access card was refused, or the camera is busy) with this sentence.
+    pub fn refuse_camera(&self, why: &str) {
+        self.0.borrow_mut().camera_refused = Some(why.into());
+    }
+    /// The stills taken so far: the camera chosen for each (empty: the usual one). The pictures themselves are never kept here.
+    pub fn camera_stills(&self) -> Vec<String> {
+        self.0.borrow().stills.clone()
+    }
+    pub fn log_lines(&self) -> Vec<String> {
+        self.0.borrow().log.clone()
+    }
+    /// How many pictures were saved to a file (a still from a camera is held in memory and never saved).
+    pub fn files_written(&self) -> usize {
+        self.0.borrow().saved.len()
+    }
+
+    /// The core says the camera is there but cannot be used for this reason (the permission is off).
+    pub fn set_camera_state(&self, st: CameraState) {
+        let mut s = self.0.borrow_mut();
+        s.camera_state = Some(st);
+        s.camera = st == CameraState::Ready;
+    }
+
     pub fn set_camera(&self, on: bool) {
         self.0.borrow_mut().camera = on;
     }
@@ -372,6 +459,16 @@ impl MemLab {
     pub fn set_clipboard_picture(&self, on: bool) {
         self.0.borrow_mut().clipboard_picture = on;
     }
+    /// The pictures the pretend clipboard history holds (width, height), newest first; the port then lists them.
+    pub fn set_clipboard_pictures(&self, sizes: &[(u32, u32)]) {
+        let mut s = self.0.borrow_mut();
+        s.clip_list = Some(sizes.iter().map(|&(width, height)| ClipPicture { width, height, bytes: width as usize * height as usize * 4 }).collect());
+        s.clipboard_picture = !sizes.is_empty();
+    }
+    /// The list place the last question with the Clipboard source was told to use.
+    pub fn clipboard_chosen(&self) -> Option<usize> {
+        self.0.borrow().clip_chosen
+    }
 
     pub fn copied(&self) -> Vec<String> {
         self.0.borrow().copied.clone()
@@ -389,6 +486,19 @@ impl LabPort for MemLab {
         self.0.borrow().camera
     }
 
+    fn camera_state(&mut self) -> CameraState {
+        let s = self.0.borrow();
+        s.camera_state.unwrap_or(if s.camera { CameraState::Ready } else { CameraState::NoCamera })
+    }
+
+    fn cameras(&mut self) -> Vec<String> {
+        self.0.borrow().cameras.clone()
+    }
+
+    fn use_camera(&mut self, name: &str) {
+        self.0.borrow_mut().camera_name = name.into();
+    }
+
     fn check_vision(&mut self, provider: &str, model: &str) -> Result<Sees, String> {
         let mut s = self.0.borrow_mut();
         s.calls.push(format!("check_vision {provider} {model}"));
@@ -403,6 +513,16 @@ impl LabPort for MemLab {
         self.0.borrow_mut().calls.push(format!("consent {provider}"));
     }
 
+    fn clipboard_pictures(&mut self) -> Option<Vec<ClipPicture>> {
+        self.0.borrow().clip_list.clone()
+    }
+
+    fn use_clipboard(&mut self, index: usize) {
+        let mut s = self.0.borrow_mut();
+        s.clip_chosen = Some(index);
+        s.calls.push(format!("use_clipboard {index}"));
+    }
+
     fn start(&mut self, job: Job) -> Result<(), String> {
         let mut s = self.0.borrow_mut();
         if let Some(d) = &s.down {
@@ -415,6 +535,13 @@ impl LabPort for MemLab {
             if !s.clipboard_picture {
                 return Err(NO_CLIPBOARD_PICTURE.into());
             }
+        }
+        if let Job::Vision(VisionJob { source: Source::Camera, .. }) = &job {
+            if let Some(why) = s.camera_refused.clone() {
+                return Err(why);
+            }
+            let name = s.camera_name.clone();
+            s.stills.push(name);
         }
         let what = match &job {
             Job::Picture(r) => format!("start picture {} on {} {}x{} seed {} steps {:?} negative {:?}: {}", r.model, r.provider, r.width, r.height, r.seed, r.steps, r.negative, r.prompt),
@@ -470,7 +597,8 @@ impl LabPort for MemLab {
                 let remote = s.catalogue.vision.iter().chain(s.catalogue.chat_other.iter()).any(|m| m.provider == v.provider && m.model == v.model && m.remote);
                 match s.vision_reply.clone().unwrap_or(Err("No reply was arranged.".into())) {
                     Ok(text) => {
-                        s.log.push(format!("vision {} / {}  {}  HTTP 200", v.provider, v.model, v.source.label()));
+                        let what = if v.source == Source::Camera { "camera, one still".to_string() } else { v.source.label() };
+                        s.log.push(format!("vision {} / {}  {}  HTTP 200", v.provider, v.model, what));
                         Poll::VisionDone(Ok(VisionOut { provider: v.provider, model: v.model, remote, text, sent: format!("Sending 640x480, 38 KB from {}", v.source.label()), tokens: Some((120, 18)), ms: 900 }))
                     }
                     Err(e) => {

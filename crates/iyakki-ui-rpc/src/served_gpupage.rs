@@ -54,6 +54,11 @@ impl Served for GpuPageObj {
                 self.facet.refresh_async(self.svc.clone().as_any_arc());
                 ser(&true)
             }
+            "take_background" => {
+                acting(reg)?;
+                // the answer of the refresh that ran in this (the core's) process, handed over once
+                ser(&self.facet.take_background())
+            }
             other => Err(format!("{IFACE} has no call {other}")),
         }
     }
@@ -88,5 +93,9 @@ impl GpuPageFacet for RemoteGpuPage {
         if let Err(why) = self.rpc.call::<bool>(IFACE, self.obj, "refresh", json!([])) {
             eprintln!("iyakki-ui: GPU page refresh: {why}");
         }
+    }
+
+    fn take_background(&self) -> Option<iyakki_shared::gpu_steps::Background> {
+        self.rpc.call::<Option<iyakki_shared::gpu_steps::Background>>(IFACE, self.obj, "take_background", json!([])).unwrap_or(None)
     }
 }

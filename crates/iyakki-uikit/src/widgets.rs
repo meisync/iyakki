@@ -522,13 +522,33 @@ impl Form {
 }
 
 
+/// How a confirmation's text is laid out in a box `inner_w` wide (KI-45000): a text that fits one line is the headline as before; a longer one is
+/// wrapped over as many lines as it needs, so the whole sentence (its consequences too) is on the card and is never cut with an ellipsis.
+/// Returns the lines, the size and the line height of the text.
+pub fn confirm_lines(g: &mut Gfx, text: &str, s: f32, inner_w: f32) -> (Vec<String>, f32, f32) {
+    if g.text_width(19.0 * s, text, Face::Bold) <= inner_w {
+        return (vec![text.to_string()], 19.0 * s, 24.0 * s);
+    }
+    (g.wrap(16.0 * s, text, Face::Bold, inner_w), 16.0 * s, 22.0 * s)
+}
+
 /// Yes/No confirmation drawn as a centred dialog with clickable buttons. `y`/Esc work too.
 pub fn render_confirm(g: &mut Gfx, area: R, s: f32, text: &str, yes_label: &str) {
-    let p = crate::fx::modal(g, area, s, 540.0 * s, 170.0 * s, ERR, true);
+    let inner_w = (540.0 * s).min(area.w - 40.0 * s) - 48.0 * s;
+    let (lines, size, lh) = confirm_lines(g, text, s, inner_w);
+    // one line keeps the box it always had; more lines make it taller (the window caps it)
+    let hint_y = 70.0 * s + (lines.len().saturating_sub(1)) as f32 * lh;
+    let p = crate::fx::modal(g, area, s, 540.0 * s, 170.0 * s + (lines.len().saturating_sub(1)) as f32 * lh, ERR, true);
     let (bx, by, bw, bh) = (p.x, p.y, p.w, p.h);
-    let t = g.fit(19.0 * s, text, Face::Bold, bw - 48.0 * s);
-    g.text(bx + 24.0 * s, by + 28.0 * s, 19.0 * s, TEXT, &t, Face::Bold);
-    g.text(bx + 24.0 * s, by + 70.0 * s, 14.0 * s, MUTED, "Press y to confirm, or Esc to cancel.", Face::Sans);
+    if lines.len() == 1 {
+        let t = g.fit(19.0 * s, text, Face::Bold, bw - 48.0 * s);
+        g.text(bx + 24.0 * s, by + 28.0 * s, 19.0 * s, TEXT, &t, Face::Bold);
+    } else {
+        for (i, l) in lines.iter().enumerate() {
+            g.text(bx + 24.0 * s, by + 28.0 * s + i as f32 * lh, size, TEXT, l, Face::Bold);
+        }
+    }
+    g.text(bx + 24.0 * s, by + hint_y, 14.0 * s, MUTED, "Press y to confirm, or Esc to cancel.", Face::Sans);
     g.button(bx + 24.0 * s, by + bh - 58.0 * s, 14.0 * s, yes_label, ERR, Event::Key(Key::Char('y')));
     g.button(bx + 24.0 * s + 150.0 * s, by + bh - 58.0 * s, 14.0 * s, "Cancel", MUTED, Event::Key(Key::Esc));
 }
@@ -908,3 +928,7 @@ pub fn secret_form(title: &str, name: &str, value: Option<&str>) -> Form {
     }
     f
 }
+
+#[cfg(test)]
+#[path = "widgets_confirm_tests.rs"]
+mod confirm_tests;

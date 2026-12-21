@@ -1,0 +1,35 @@
+# lane dev9 (2026-12-16, Mac mini 2018 macmini-disk): the Chat toolbar labels are whole at the real size, on a 640x480 and a 480x360 test surface (F-SDK-1700)
+name: d9-chat-toolbar-labels-three-sizes
+devices: real
+restore: the test surface is put back by the runner; nothing is sent, deleted or changed in Chat
+doc: opens CHAT, checks the toolbar buttons (File, Edit, Earlier, New chat, Delete chat, Chats) are listed whole with a width that holds the label and none ends in an ellipsis at 3840x2160, 640x480 and 480x360 (text size not varied: the client of this lane has no textsize input); no button is pressed
+row: F-SDK-1700
+skip-unless-button dock CHAT
+click dock CHAT
+wait app=Chat
+pause 2
+shot real-size
+expect-not-blank
+expect-button Earlier
+expect-button New chat
+expect-button Delete chat
+expect-button Edit
+expect-button File
+expect-no-state-text (New|Ne|Earli|Dele|Co|Edi)…
+set-size 640x480 seconds=150
+pause 2
+shot surface-640x480
+expect-button Earlier
+expect-button New chat
+expect-button Delete chat
+expect-button Edit
+expect-button File
+expect-button Chats
+expect-no-state-text (Ne|Earli|Dele|Co|Edi)…
+set-size 480x360 seconds=150
+pause 2
+shot surface-480x360
+expect-button Earlier
+expect-button New chat
+expect-button Delete chat
+expect-no-state-text (Ne|Earli|Dele|Co|Edi)…

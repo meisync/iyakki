@@ -198,10 +198,17 @@ pub enum PortalState {
 
 /// A HTTP/1.1 request for the probe (no cookies, no body, connection closed after the answer).
 pub fn probe_request(host: &str, path: &str) -> Result<Vec<u8>, String> {
+    probe_request_at(host, 80, path)
+}
+
+/// The same request for a check address with a port: the `Host` header names the port when it is not 80 (as HTTP asks), so a portal that builds
+/// its sign-in address from `Host` (most do) sends the person to the right port (found with a real portal service, 2026-12-19).
+pub fn probe_request_at(host: &str, port: u16, path: &str) -> Result<Vec<u8>, String> {
     if !host_ok(host) || !path.starts_with('/') || path.chars().any(|c| c.is_control() || c == ' ') {
         return Err("not a probe address".into());
     }
-    Ok(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: iyakki-connectivity-check\r\nAccept: */*\r\nConnection: close\r\n\r\n").into_bytes())
+    let shown = if port == 80 { host.to_string() } else { format!("{host}:{port}") };
+    Ok(format!("GET {path} HTTP/1.1\r\nHost: {shown}\r\nUser-Agent: iyakki-connectivity-check\r\nAccept: */*\r\nConnection: close\r\n\r\n").into_bytes())
 }
 
 /// The status, the Location header and the start of the body of an HTTP answer.
@@ -248,11 +255,11 @@ pub fn classify_probe(probe: Probe, status: u16, location: Option<&str>, body: &
 pub fn probe_once(addr: &str, host: &str, path: &str, probe: Probe, timeout: std::time::Duration) -> PortalState {
     use std::io::{Read, Write};
     use std::net::ToSocketAddrs;
-    let req = match probe_request(host, path) {
+    let Some(sa) = addr.to_socket_addrs().ok().and_then(|mut a| a.next()) else { return PortalState::Unknown("the check address could not be found".into()) };
+    let req = match probe_request_at(host, sa.port(), path) {
         Ok(r) => r,
         Err(e) => return PortalState::Unknown(e),
     };
-    let Some(sa) = addr.to_socket_addrs().ok().and_then(|mut a| a.next()) else { return PortalState::Unknown("the check address could not be found".into()) };
     let mut s = match std::net::TcpStream::connect_timeout(&sa, timeout) {
         Ok(s) => s,
         Err(e) => return PortalState::Unknown(format!("no connection to the check address ({e})")),

@@ -80,3 +80,40 @@ fn stop_on_the_strip_asks_the_port_once_and_the_strip_stays_inside_the_pane_at_e
         }
     }
 }
+
+// KI-45502 (2026-12-19, Lenovo): the chooser's action numbers sat inside the strip's range, so with the Jobs strip present every chooser tap went to the strip.
+fn with_jobs_and_models(m: &MemRunLog) -> Host<EditApp> {
+    let (port, script) = SharedAssistant::new(vec![]);
+    script.borrow_mut().extra_models = vec![iyakki_ui_sdk::assistant::Choice { id: "c1".into(), label: "Claude \u{b7} Sonnet 5.5".into(), ..Default::default() }];
+    let app = EditApp::new(Box::new(home())).with_assistant(Box::new(port)).with_jobs(Box::new(m.clone()));
+    let mut h = host_of(app, 1280, 720);
+    open_todo(&mut h);
+    h.event(&UiEvent::Tick);
+    h
+}
+
+#[test]
+fn with_the_jobs_strip_present_a_tap_in_the_model_chooser_reaches_the_chooser() {
+    let m = MemRunLog::demo();
+    let mut h = with_jobs_and_models(&m);
+    let chip = model_chip(&mut h);
+    tap(&mut h, &chip);
+    assert!(h.app.model_picker_open());
+    tap(&mut h, "Cancel");
+    assert!(!h.app.model_picker_open(), "Cancel closed the chooser (the strip did not take the tap)");
+}
+
+#[test]
+fn the_action_numbers_of_the_panes_do_not_overlap() {
+    let mut bases = [FILES_BASE, EDITOR_BASE, CHAT_BASE, JOBS_BASE, PICKER_BASE];
+    bases.sort_unstable();
+    assert!(bases.windows(2).all(|w| w[1] - w[0] >= 1_000), "{bases:?}");
+}
+
+#[test]
+fn the_assistant_opens_with_its_pane_so_the_model_word_is_not_none_while_models_exist() {
+    let m = MemRunLog::demo();
+    let mut h = with_jobs_and_models(&m);
+    h.event(&UiEvent::Tick);
+    assert!(!model_chip(&mut h).contains("none"), "{}", model_chip(&mut h));
+}

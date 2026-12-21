@@ -1,0 +1,71 @@
+{
+ "name": "d16t (tolerant, words) q2: INBOX from the top bar: Notifications, Tasks and Approvals pages and the buttons for a note (Open, Read, Flag, Calendar, Snooze, Delete, Clear group, Mute source, All read, Clear read); nothing is deleted",
+ "steps": [
+  {
+   "tap": "inbox"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Notifications"
+  },
+  {
+   "expect-control": "Tasks"
+  },
+  {
+   "expect-control": "Approvals"
+  },
+  {
+   "expect-control": "Open"
+  },
+  {
+   "expect-control": "Calendar (c)"
+  },
+  {
+   "expect-control": "Snooze (s)"
+  },
+  {
+   "expect-control": "Mute source (m)"
+  },
+  {
+   "expect-control": "All read (A)"
+  },
+  {
+   "tap": "Tasks"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Tasks"
+  },
+  {
+   "tap": "Approvals"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Approvals"
+  },
+  {
+   "tap": "Notifications"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Notifications"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -25,3 +25,7 @@ Target (owner): SDK Impl 90% by midnight 2026-12-02, 100% by the night of 2026-1
 * Crates that build on macOS (the SDK and the pure Rust crates: `iyakki-ui-sdk`, `iyakki-app-*`, `iyakki-settings-*`, `iyakki-shared`, `iyakki-core-api`, `iyakki-uikit`, `iyakki-approot`, `iyakki-picdecode`, ...) run on the two Apple Silicon Macs: `mcargo "$PWD" test -p <crate>` (the wrapper from the build-host folder) (same arguments as rcargo; it picks the less loaded Mac). Their golden writes land on the Mac: copy back with `scp <user>@<mac>:<mac work folder>/m-<worktree-name>/<path> <path>` (the host is printed on stderr).
 * Linux-only crates (`iyakki-agent`, `iyakki-apps`, `iyakki-shell`, `iyakki-compose`, `iyakki-core` ratchets, anything that needs `--features iyakki-agent/testing`) stay on `rcargo`.
 * If `mcargo` fails to compile a crate for a macOS reason, fall back to `rcargo` for that crate and say so in the report.
+
+## Never block the UI thread (added 2026-12-20)
+
+A change that calls a port, the core, a model, a file or the network from `tick()`, an event handler or a click handler is wrong. Use a background reader or a job with progress, draw from the last data, and test with a deliberately slow fake port. Details and the checklist: docs/development/NEVER-BLOCK-THE-UI.md.

@@ -189,6 +189,9 @@ mod g_facets_b1 { use super::*;
                 let (x0, ): (String, ) = de(a)?;
                 ser(&t.codecs_policy(&x0))
             }
+            "request_build" => {
+                ser(&t.request_build())
+            }
             other => Err(format!("AvBuildFacet has no call {other}")),
         }
     }
@@ -470,6 +473,7 @@ mod g_facets_b3 { use super::*;
                 let (x0, ): (String, ) = de(a)?;
                 ser(&t.computer_forget(&x0))
             }
+            "wizard_backend" => crate::served_apps::s_ServicesFacetB3_wizard_backend(t, reg, a),
             "vpn_manager" => crate::served_apps::s_ServicesFacetB3_vpn_manager(t, reg, a),
             "vpn_on_logout" => {
                 let (x0, ): (String, ) = de(a)?;
@@ -602,6 +606,9 @@ mod g_facets_b4 { use super::*;
             "store" => {
                 ser(&t.store().map(|h| reg.add(Obj::StoreApi(h))))
             }
+            "usage_source" => crate::served_apps::s_ServicesFacetB4_usage_source(t, reg, a),
+            "voice_assistant_model" => crate::served_apps::s_ServicesFacetB4_voice_assistant_model(t, reg, a),
+            "voice_assistant_start" => crate::served_apps::s_ServicesFacetB4_voice_assistant_start(t, reg, a),
             "voice_ready" => {
                 ser(&t.voice_ready())
             }
@@ -1141,6 +1148,7 @@ mod g_facets_b6 { use super::*;
     }
     pub(crate) fn serve_RagKit(t: &Arc<dyn RagKit>, reg: &crate::Registry<'_>, method: &str, a: Value) -> Result<Value, String> {
         match method {
+            "research_in_core" => crate::served_apps::s_RagKit_research_in_core(t, reg, a),
             "runs" => {
                 ser(&t.runs())
             }
@@ -1398,6 +1406,19 @@ mod g_facets_h { use super::*;
             "set" => {
                 let (x0, ): (iyakki_shared::gpu_steps::Compute, ) = de(a)?;
                 ser(&t.set(x0))
+            }
+            "memory_lines" => {
+                ser(&t.memory_lines())
+            }
+            "keep_loaded" => {
+                ser(&t.keep_loaded())
+            }
+            "set_keep_loaded" => {
+                let (x0, ): (String, ) = de(a)?;
+                ser(&t.set_keep_loaded(&x0))
+            }
+            "unload_now" => {
+                ser(&t.unload_now())
             }
             other => Err(format!("ComputeBackend has no call {other}")),
         }
@@ -1956,6 +1977,9 @@ mod g_facets_stores { use super::*;
             "set_volume" => {
                 let (x0, ): (u8, ) = de(a)?;
                 ser(&t.set_volume(x0))
+            }
+            "snapshot" => {
+                ser(&t.snapshot())
             }
             "state" => {
                 ser(&t.state())

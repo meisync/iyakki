@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/l17-settings-battery-switches.json": {
+   "rows": {"F-BATT-04": 100},
+   "needs": ["desktop", "battery"],
+   "doc": "l17: real battery facts and two of the three switches switched and put back; Power read only"
+  },
+  "dist/devtest/steps/l17-store-hardware-gpu-cards.json": {
+   "rows": {"F-GPU-05": 70},
+   "needs": ["desktop", "gpu"],
+   "doc": "l17: Store Setup Hardware names both graphics cards; the GPU cards and their Details pages are opened and left; nothing is installed"
+  },
+  "dist/devtest/steps/l17-sound-mic-choice-level-volume.json": {
+   "rows": {"F-SND-19": 100},
+   "needs": ["desktop", "microphone"],
+   "doc": "l17: the microphone level check, the input choice made and restored, the volume step and back"
+  },
+  "dist/devtest/steps/l17-bluetooth-switch-scan.json": {
+   "rows": {"F-NET-12": 70},
+   "needs": ["desktop", "bluetooth"],
+   "doc": "l17: the real MediaTek controller switched on, scanned and switched off again"
+  },
+  "dist/devtest/steps/l17-gemini-mic-button.json": {
+   "rows": {"F-GEMVOICE-14": 70},
+   "needs": ["desktop", "microphone"],
+   "doc": "l17: the Gemini voice page and the Mic button follow the switch; no session is started"
+  },
+  "dist/devtest/steps/l17-chat-line-icons.json": {
+   "rows": {"F-SDK-1701c": 70},
+   "needs": ["desktop"],
+   "doc": "l17: the Chat buttons keep their names with line icons on a 2560x1600 screen (icons looked at by eye on a screenshot)"
+  },
+  "dist/devtest/steps/l17-camera-app-opens.json": {
+   "rows": {"F-CAM-06": 70},
+   "needs": ["desktop", "camera"],
+   "doc": "l17: the CAMERA tile opens on the integrated camera; no photo, no screenshot"
+  }
+ }
+}

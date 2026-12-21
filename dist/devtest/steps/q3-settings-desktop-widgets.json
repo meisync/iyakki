@@ -1,0 +1,80 @@
+{
+ "name": "q3: Settings, Desktop widgets (a guest of the gate image, the page reached with the wheel only if the list needs it): the Stock bar switch with the Finnhub line that needs your yes, the Widget board, Stock news (up to 3 headlines per symbol, needs the stock bar), the Morning brief (once a day from 07:30, left in the inbox, not advice), Read the brief aloud, the mood line switch that says the headlines go to the chat model, Quiet hours with Quiet from and Quiet to; every switch is off in a fresh account; nothing is turned on",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Desktop widgets"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Off. Needs your yes before anything is sent."
+  },
+  {
+   "expect-switch": "Stock bar on/off=off"
+  },
+  {
+   "expect-control": "Consent card (Stock bar)"
+  },
+  {
+   "expect-switch": "Show the widget board on the home screen=off"
+  },
+  {
+   "expect-text": "Adds a news icon to the Stocks widget"
+  },
+  {
+   "expect-switch": "Show stock news on the home screen=off"
+  },
+  {
+   "expect-text": "Once a day from 07:30, left in your inbox. Needs the stock bar. Not advice."
+  },
+  {
+   "expect-switch": "Make a morning brief=off"
+  },
+  {
+   "expect-text": "Said through your reading voice when the brief is made."
+  },
+  {
+   "expect-switch": "Read the brief aloud=off"
+  },
+  {
+   "expect-text": "Your chat model writes it from the headlines, which go to it. Labelled as its summary, never advice."
+  },
+  {
+   "expect-switch": "One line on the mood of the headlines=off"
+  },
+  {
+   "expect-switch": "Quiet hours=off"
+  },
+  {
+   "expect-control": "Quiet from"
+  },
+  {
+   "expect-control": "Quiet to"
+  },
+  {
+   "expect-control": "Brief now"
+  },
+  {
+   "expect-control": "Brief time"
+  },
+  {
+   "expect-control": "Add symbol"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

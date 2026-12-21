@@ -1,0 +1,83 @@
+{
+ "name": "h15: Settings, Search box: the text is typed into the focused field, the page list narrows to the matches, clear empties the box and the whole list returns; nothing is opened or changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "expect-control": "Overview"
+  },
+  {
+   "expect-control": "Security"
+  },
+  {
+   "type": "keyboard"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "expect-text": "keyboard"
+  },
+  {
+   "expect-text": "5 of 83 pages"
+  },
+  {
+   "expect-no-text": "Check-ups"
+  },
+  {
+   "clear": "Search"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "expect-control": "Check-ups"
+  },
+  {
+   "expect-control": "Security"
+  },
+  {
+   "type": "zzqqxx-no-such-page"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "expect-no-text": "Check-ups"
+  },
+  {
+   "clear": "Search"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Check-ups"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -219,6 +219,82 @@ fn the_server_moves_to_the_cpu_as_a_job_and_the_refresh_is_a_job_too() {
     assert_eq!(h.app.p.take_open(), Some(Open::Tab("models".into())));
 }
 
+// ---- F-AI-23: where a loaded model lives, Keep the model loaded, Unload now
+
+#[test]
+fn the_page_says_where_each_loaded_model_lives_on_the_card_or_in_ram() {
+    let (m, mut h) = lem(true);
+    let l = h.record();
+    assert!(has_text(&l, "In memory") && has_text(&l, "Qwen3-8B (llm) is on GPU: NVIDIA GeForce RTX 4070 Laptop GPU, about 4.9 GB of 8.0 GB."), "{:?}", l.texts());
+    m.set_in_memory(&["Qwen3-8B (llm) is in RAM: about 4.9 GB.", "kokoro (tts) is in RAM."]);
+    beat(&mut h);
+    let l = h.record();
+    assert!(has_text(&l, "Qwen3-8B (llm) is in RAM: about 4.9 GB.") && has_text(&l, "kokoro (tts) is in RAM."), "{:?}", l.texts());
+    m.set_in_memory(&[]);
+    beat(&mut h);
+    assert!(has_text(&h.record(), "No model is loaded: Lemonade uses no memory for models now."));
+}
+
+#[test]
+fn keep_the_model_loaded_steps_through_its_four_times_is_audited_and_is_an_administrators_change() {
+    let (m, mut h) = lem(true);
+    assert!(has_text(&h.record(), "Keep the model loaded") && has_text(&h.record(), "5 min"));
+    // a job: the press never waits for the core; the page shows the new time on the next beat
+    tap(&mut h, "Keep the model loaded");
+    assert!(has_text(&h.record(), "Working: changing how long a model stays loaded"));
+    m.finish(Ok("Keep the model loaded: 15 min.".into()));
+    beat(&mut h);
+    assert!(has_text(&h.record(), "15 min") && h.app.p.status().unwrap().1.contains("Keep the model loaded: 15 min."));
+    key(&mut h, 'k');
+    m.finish(Ok("Keep the model loaded: always.".into()));
+    beat(&mut h);
+    assert_eq!(m.state().keep, "always");
+    key(&mut h, 'k');
+    m.finish(Ok("Keep the model loaded: 2 min.".into()));
+    beat(&mut h);
+    assert_eq!(m.state().keep, "2 min");
+    assert!(has_text(&h.record(), "2 min"));
+    assert!(m.audited().contains(&("settings.lemonade.keep_loaded".to_string(), "15 min".to_string())) && m.audited().contains(&("settings.lemonade.keep_loaded".to_string(), "2 min".to_string())));
+    // not an administrator: the time is shown, the row is no button, the key changes nothing
+    let (m, mut h) = lem(false);
+    assert!(has_text(&h.record(), "5 min") && action_of(&h.record(), "Keep the model loaded").is_none());
+    key(&mut h, 'k');
+    assert_eq!(m.state().keep, "5 min");
+    assert!(m.audited().contains(&("settings.denied".to_string(), "Lemonade".to_string())));
+}
+
+#[test]
+fn unload_now_is_a_job_that_empties_the_memory_and_only_an_administrator_starts_it() {
+    let (m, mut h) = lem(true);
+    tap(&mut h, "Unload now");
+    assert!(m.audited().contains(&("settings.lemonade.unload_all".to_string(), "lemonade".to_string())), "{:?}", m.audited());
+    assert!(has_text(&h.record(), "Working: unloading every model"));
+    m.finish(Ok("Unloaded Qwen3-8B: Lemonade holds no model in memory now.".into()));
+    beat(&mut h);
+    let l = h.record();
+    assert!(has_text(&l, "Lemonade holds no model in memory now.") && has_text(&l, "No model is loaded"), "{:?}", l.texts());
+    // nothing loaded: no button to press
+    assert!(action_of(&l, "Unload now").is_none());
+    let (m, mut h) = lem(false);
+    assert!(action_of(&h.record(), "Unload now").is_none());
+    key(&mut h, 'u');
+    assert_eq!(m.state().in_memory.len(), 1, "nothing was unloaded");
+    assert!(m.audited().contains(&("settings.denied".to_string(), "Lemonade".to_string())));
+}
+
+#[test]
+fn the_page_offers_the_memory_tools_reads_the_status_itself_and_leaves_the_changes_to_the_core() {
+    let (_m, mut h) = lem(true);
+    let names: Vec<String> = h.app.p.tool_specs().into_iter().map(|t| t.name).collect();
+    for n in ["lemonade_memory_status", "lemonade_keep_loaded_set", "lemonade_unload_now"] {
+        assert!(names.iter().any(|x| x == n), "{n} is not offered: {names:?}");
+    }
+    let s = h.app.p.run_tool("lemonade_memory_status", "{}").unwrap();
+    assert!(s.contains("on GPU: NVIDIA GeForce RTX 4070 Laptop GPU") && s.contains("Keep the model loaded: 5 min"), "{s}");
+    assert!(h.app.p.run_tool("lemonade_keep_loaded_set", r#"{"keep":"2"}"#).unwrap_err().contains("core"));
+    assert!(h.app.p.run_tool("lemonade_unload_now", "{}").unwrap_err().contains("core"));
+}
+
 impl MemLemonade {
     fn compute_for_test(&self) -> String {
         LemonadePort::compute(self)

@@ -159,6 +159,9 @@ impl iyakki_agent_api::JobApi for crate::jobs::Jobs {
 
 
 impl iyakki_agent_api::RadioApi for crate::radio::RadioPlayer {
+    fn snapshot(&self) -> iyakki_tile_api::radio::RadioSnapshot {
+        crate::radio::RadioPlayer::snapshot(self)
+    }
     fn cert_problem(&self) -> Option<CertProblem> {
         crate::radio::RadioPlayer::cert_problem(self)
     }

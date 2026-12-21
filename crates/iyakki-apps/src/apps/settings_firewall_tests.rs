@@ -48,6 +48,10 @@ fn rig() -> Rig {
     let be = FakeBackend::default();
     let clock = Arc::new(AtomicI64::new(5_000_000));
     let store = TStore::default();
+    // an install of before TCP 8443 was closed by default, with its Remote desktop preset on: these tests drive the page, not the default (KI-3987)
+    let mut with_preset = Config::default();
+    with_preset.set_preset(Preset::RemoteDesktop, true);
+    *store.0.lock().unwrap() = Some(Saved { config: with_preset, resolved: Default::default() });
     let mut e = Engine::new(Box::new(be.clone()), Box::new(TClock(clock.clone())), Box::new(TDns), Box::new(store.clone()));
     e.boot(false);
     Rig { eng: Arc::new(Mutex::new(e)), be, clock, store }
@@ -370,8 +374,9 @@ fn every_state_is_said_plainly() {
     v.ssh_boot = true;
     assert!(text(&v).contains("iyakki.ssh=1"), "remote diagnostics keeps SSH reachable and says so");
     assert!(status_lines(&v, 3, true).iter().any(|l| l.0.contains("3 change(s) not applied")));
-    let c = Config::default();
-    assert!(presets_line(&c).contains("Remote desktop"));
+    let mut c = Config::default();
+    c.set_preset(Preset::RemoteDesktop, true);
+    assert!(presets_line(&c).contains("Remote desktop"), "KI-3987: the preset is no longer on by default, so it is switched on here");
     let b = Blocked { at: 100, src: "203.0.113.9".parse().unwrap(), proto: 6, dport: 22, count: 3 };
     assert_eq!(blocked_line(&b, 130), "30 s ago  203.0.113.9  tcp port 22  x3");
 }
@@ -477,8 +482,11 @@ fn the_page_opens_in_the_simple_view_with_the_default_kept() {
     let cx = cx_with_admin_store("fw-default");
     let a = SettingsApp::new(&cx);
     assert!(!a.fw.advanced, "simple first");
-    assert!(Config::default().enabled && Config::default().presets == vec![Preset::RemoteDesktop], "default: block incoming, only remote desktop open");
-    let items = fw_simple::items(&Config::default());
+    assert!(Config::default().enabled && Config::default().presets.is_empty(), "default: block incoming, nothing open (KI-3987: TCP 8443 opens only while a front end listens)");
+    assert!(fw_simple::items(&Config::default()).is_empty());
+    let mut older = Config::default();
+    older.set_preset(Preset::RemoteDesktop, true);
+    let items = fw_simple::items(&older);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].title, "Remote desktop");
 }

@@ -55,8 +55,8 @@ fn the_port_opens_for_the_local_networks_only_and_the_audit_line_names_the_port_
     let (h, _t) = rig();
     let ch = sync(&h, Some((32123, T0 + OPEN_SECS)), "sign-in").unwrap();
     assert_eq!(ch, vec![("extlogin.port.open".to_string(), "TCP 32123, local networks only".to_string())], "{ch:?}");
-    assert!(allows(&h, "192.168.68.20", 32123) && allows(&h, "10.1.2.3", 32123));
-    assert!(!allows(&h, "8.8.8.8", 32123) && !allows(&h, "192.168.68.20", 32124) && !allows(&h, "192.168.68.20", 22));
+    assert!(allows(&h, "192.168.52.20", 32123) && allows(&h, "10.1.2.3", 32123));
+    assert!(!allows(&h, "8.8.8.8", 32123) && !allows(&h, "192.168.52.20", 32124) && !allows(&h, "192.168.52.20", 22));
     assert!(h.lock().config().rules.iter().filter(|r| is_login(r)).all(|r| r.expires == T0 + OPEN_SECS));
 }
 
@@ -70,7 +70,7 @@ fn opening_again_is_idempotent_and_a_new_port_replaces_the_old_one() {
     let ch = sync(&h, Some((32200, T0 + OPEN_SECS)), "sign-in").unwrap();
     assert!(ch.iter().any(|c| c.0 == "extlogin.port.close") && ch.iter().any(|c| c.0 == "extlogin.port.open"), "{ch:?}");
     assert_eq!(count(&h), n, "one open set at a time");
-    assert!(!allows(&h, "192.168.68.20", 32123) && allows(&h, "192.168.68.20", 32200));
+    assert!(!allows(&h, "192.168.52.20", 32123) && allows(&h, "192.168.52.20", 32200));
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn closing_removes_every_rule_and_leaves_the_persons_own_and_the_other_services_
 fn the_backstop_time_ends_the_rule_even_when_nobody_closes_it() {
     let (h, t) = rig();
     sync(&h, Some((32123, T0 + OPEN_SECS)), "sign-in").unwrap();
-    assert!(allows(&h, "192.168.68.20", 32123));
+    assert!(allows(&h, "192.168.52.20", 32123));
     t.fetch_add(OPEN_SECS + 1, Ordering::SeqCst);
-    assert!(!allows(&h, "192.168.68.20", 32123), "an expired rule lets nothing in");
+    assert!(!allows(&h, "192.168.52.20", 32123), "an expired rule lets nothing in");
 }

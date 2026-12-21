@@ -10,7 +10,7 @@ pub use iyakki_shared::settingstools_sound::{PROMPT_RULE};
 
 const TAB: &str = "Sound";
 
-pub const TOOLS: [&str; 3] = ["sound_output_status", "sound_output_set", "sound_test"];
+pub const TOOLS: [&str; 5] = ["sound_output_status", "sound_output_set", "sound_test", "sound_player_engine", "sound_player_engine_set"];
 
 /// The longest test tone, milliseconds (the same cap as the Devices panel's Test button).
 pub const TEST_TONE_MS: u64 = 700;
@@ -64,8 +64,56 @@ fn wanted(a: &Value) -> Result<String, String> {
     Ok(if v.eq_ignore_ascii_case("automatic") || v.is_empty() { String::new() } else { v.to_string() })
 }
 
+/// The player engine as text: what is chosen, what plays now, why the built-in player is not in use when it is chosen, the underruns.
+pub(crate) fn describe_engine(st: &crate::mixer::pcm::EngineStatus) -> String {
+    let mut s = format!("Player: {}.", if st.built_in { "built-in (new)" } else { "aplay (old)" });
+    if st.playing_through.is_empty() {
+        s += " Nothing is playing now.";
+    } else {
+        s += &format!(" Playing through {}.", st.playing_through);
+    }
+    if let (true, Some(why)) = (st.built_in, &st.fallback_reason) {
+        s += &format!(" The built-in player is not in use: {why}; aplay plays instead.");
+    }
+    if st.underruns > 0 {
+        s += &format!(" The card ran dry {} time(s) since the start.", st.underruns);
+    }
+    s
+}
+
+fn engine_wanted(a: &Value) -> Result<bool, String> {
+    let v = a.get("engine").and_then(Value::as_str).ok_or("say `engine`: `builtin` (the new player) or `aplay` (the old one)")?;
+    crate::mixer::pcm::engine_word(v).ok_or_else(|| format!("`{}` is not a player: say `builtin` or `aplay`", v.trim()))
+}
+
+fn engine_name(on: bool) -> &'static str {
+    if on { "built-in (new)" } else { "aplay (old)" }
+}
+
+/// `sound_player_engine` (free) and `sound_player_engine_set` (asks every time, administrators): the line "Player: built-in (new) / aplay (old)" of
+/// Settings -> Sound (`docs/development/AUDIO-PLAYER-DESIGN.md`). Same path as the page: `update_sound_in`.
+fn engine_entries(env: &Env) -> Vec<Entry> {
+    let (e, e2) = (env.clone(), env.clone());
+    let schema = json!({"type": "object", "required": ["engine"], "properties": {"engine": {"type": "string", "enum": ["builtin", "aplay"], "description": "`builtin`: IYAKKI's own player writes to the sound card itself. `aplay`: the old path through the aplay program."}}});
+    vec![
+        Entry::read(TAB, "sound_player_engine", "Say which player plays IYAKKI's sound: built-in (new: the core writes to the sound card itself, in the background) or aplay (old), what is playing through which of them now, why the built-in one is not in use when it is chosen, and how often the card ran dry.", no_args(), move |_| Ok(describe_engine(&crate::mixer::pcm::engine_status()))),
+        Entry::change(TAB, "sound_player_engine_set", "Choose the player of IYAKKI's sound: `builtin` (new) or `aplay` (old). The person approves a card first. Sound that is playing moves over after a short gap; when the built-in player cannot open the card, aplay plays and the status says why.", schema, |a| format!("Switch the sound player to {}", engine_wanted(a).map(engine_name).unwrap_or_default()), move |a| {
+            let on = engine_wanted(a)?;
+            crate::services::update_sound_in(&e.settings, |s| s.player_builtin = on)?;
+            e.audit("settings.sound.player_engine", if on { "built-in" } else { "aplay" });
+            Ok(describe_engine(&crate::mixer::pcm::engine_status()))
+        })
+        .admin()
+        .with_preview(move |a| {
+            let now = e2.settings.lock().map(|s| s.get().sound.player_builtin).unwrap_or_default();
+            format!("Now: {}\nAfter: {}", engine_name(now), engine_wanted(a).map(engine_name).unwrap_or_default())
+        })
+        .with_refusal(|a| engine_wanted(a).err()),
+    ]
+}
+
 pub fn entries(env: &Env) -> Vec<Entry> {
-    let mut v = Vec::new();
+    let mut v = engine_entries(env);
     {
         v.push(Entry::read(TAB, "sound_output_status", "Show which sound output IYAKKI plays on and why, whether an output chosen by hand is set aside because its pin has no monitor, and every output with its key and whether a monitor is connected.", no_args(), move |_| Ok(describe(&audioout::global().status()))));
     }
@@ -161,6 +209,34 @@ mod tests {
         for x in [d, d2, d3] {
             let _ = std::fs::remove_dir_all(x);
         }
+    }
+
+    #[test]
+    fn the_player_engine_status_is_free_and_the_switch_asks_administrators_and_is_kept() {
+        // the switch is process-wide: this test owns the sound switches while it runs
+        let _route = crate::mixer::exclusive_route();
+        let r = rig("soundengine", true);
+        let t = tools(&r, entries(&r.env));
+        assert_policy(&t, &["sound_player_engine"], &["sound_player_engine_set"]);
+        assert!(t.call("sound_player_engine", &json!({})).unwrap().starts_with("Player: aplay (old)."), "off until chosen");
+        assert!(t.refusal("sound_player_engine_set", &json!({})).is_some(), "needs engine");
+        assert!(t.refusal("sound_player_engine_set", &json!({"engine": "loud"})).unwrap().contains("not a player"));
+        assert_eq!(t.preview("sound_player_engine_set", &json!({"engine": "builtin"})).unwrap(), "Now: aplay (old)\nAfter: built-in (new)");
+        let said = t.call("sound_player_engine_set", &json!({"engine": "builtin"})).unwrap();
+        assert!(said.starts_with("Player: built-in (new)."), "{said}");
+        assert!(r.env.settings.lock().unwrap().get().sound.player_builtin, "kept in the settings");
+        assert!(crate::mixer::pcm::built_in() && crate::audiosink::mixing(), "the built-in player implies the mixer");
+        t.call("sound_player_engine_set", &json!({"engine": "aplay"})).unwrap();
+        assert!(!r.env.settings.lock().unwrap().get().sound.player_builtin && !crate::mixer::pcm::built_in());
+        // the process-wide switches go back to what a test process starts with before the route is given up
+        crate::mixer::set_enabled(false);
+        // someone who is not an administrator reads the status and is not offered the switch
+        let user = rig("soundengine-user", false);
+        let names: Vec<String> = tools(&user, entries(&user.env)).defs().iter().map(|d| d.spec.name.clone()).collect();
+        assert!(names.iter().any(|n| n == "sound_player_engine") && !names.iter().any(|n| n == "sound_player_engine_set"), "{names:?}");
+        // the status text says why the built-in player is not in use
+        let st = crate::mixer::pcm::EngineStatus { built_in: true, playing_through: "aplay".into(), fallback_reason: Some("cannot open the sound device 0,0: Device or resource busy".into()), underruns: 2 };
+        assert_eq!(describe_engine(&st), "Player: built-in (new). Playing through aplay. The built-in player is not in use: cannot open the sound device 0,0: Device or resource busy; aplay plays instead. The card ran dry 2 time(s) since the start.");
     }
 
     #[test]

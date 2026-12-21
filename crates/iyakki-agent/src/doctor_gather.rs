@@ -132,6 +132,7 @@ pub fn gather(g: &Gather) -> Facts {
         node_ip_present,
         dev_on,
         dev_until: dev.until,
+        dev_trust_until: d.soonest_grant_end(),
         dev_port: dev.port(),
         dev_firewall_hint,
         vault_locked,
@@ -154,6 +155,8 @@ pub fn gather(g: &Gather) -> Facts {
         failed_services,
         graphics_line: graphics.line.clone(),
         graphics_fallback: graphics.fallback,
+        // the same reading `iyakki dev info`, the Hardware firmware list and the NVIDIA install use (KI-45501: DOCTOR said "fine" beside a dead card)
+        firmware_gaps: crate::gpu_steps::firmware_gaps_now(g.dir),
     }
 }
 

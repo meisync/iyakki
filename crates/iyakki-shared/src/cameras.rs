@@ -4,6 +4,8 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use iyakki_core_api::cameras::{CameraModes, ModeChoice, ModeInfo, ModeReport, RateAsk, StereoInfo};
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spec {
     pub id: String,
@@ -91,6 +93,20 @@ pub struct Sound {
 pub trait UsbProvider: Send + Sync {
     fn list(&self) -> Vec<UsbCam>;
     fn open(&self, id: &str) -> Result<Box<dyn Feed>, FeedErr>;
+    /// Every picture node with the sizes, formats and rates it offers (F-CAM-23), ids as in [`UsbProvider::list`] (the video node, `video0`),
+    /// also the nodes `list` shows no row for (the second eye of a stereo camera). Nothing is streamed. Default: none.
+    fn modes(&self) -> Vec<CameraModes> {
+        Vec::new()
+    }
+    /// The stereo pairs among the cameras (F-CAM-24); ids `stereo:video0+video2`. Default: none.
+    fn stereo_pairs(&self) -> Vec<StereoInfo> {
+        Vec::new()
+    }
+    /// Choose a mode for a node (`video0`) or a pair (`stereo:...`), used the next time it opens; with `measure` open it for a moment and
+    /// count what arrives. Default: refused.
+    fn set_mode(&self, _target: &str, _choice: &ModeChoice, _measure: bool) -> Result<ModeReport, String> {
+        Err("this computer's cameras cannot switch modes".into())
+    }
 }
 
 #[cfg(test)]

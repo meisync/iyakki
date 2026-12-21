@@ -491,6 +491,11 @@ fn local_get(port: u16, path: &str) -> Option<(u16, String)> {
     Some((status, body.to_string()))
 }
 
+/// [`local_get`] for the other local-server probes (speech-to-text detection): the same short timeouts, loopback only.
+pub fn local_http_get(port: u16, path: &str) -> Option<(u16, String)> {
+    local_get(port, path)
+}
+
 /// A Lemonade server on a port of this machine: its API base and version. Quick: one connection, short timeouts.
 pub fn probe_local(port: u16) -> Option<(String, Option<String>)> {
     let (status, body) = local_get(port, "/api/v1/health")?;

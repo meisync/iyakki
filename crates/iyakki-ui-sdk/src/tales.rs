@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-pub use crate::voice::{pieces, Consent, ReadState, Reading, VoiceChoice, SPEED_MAX, SPEED_MIN};
+pub use crate::voice::{pieces, words_in, Consent, ReadState, Reading, VoiceChoice, SPEED_MAX, SPEED_MIN};
 pub use iyakki_story_model::{parse_story, Audience, Block, Genre, Length, PictureMode, Story, StoryEntry, StoryOptions, Tone, LANGUAGES, MAX_TOPIC};
 
 /// How a story being written stands.
@@ -79,6 +79,8 @@ pub struct PictureInfo {
 }
 
 /// The sentences a port refuses the later additions with.
+/// What the person reads when no writing model is set up anywhere: one sentence that says where to go (the Tales app also offers a button that opens it).
+pub const NO_MODEL_YET: &str = "No chat model is set up yet. Choose one in Settings > Models.";
 pub const NO_MODELS: &str = "This computer has no other writing model to choose.";
 pub const NO_VOICES: &str = "This computer offers no reading voice to choose from.";
 pub const NO_PREFS: &str = "These choices cannot be kept here.";
@@ -101,7 +103,7 @@ pub trait TalesPort {
     fn delete(&mut self, id: &str) -> Result<(), String>;
     /// Keep a story in the library: its entry.
     fn save(&mut self, story: &Story, opts: &StoryOptions) -> Result<StoryEntry, String>;
-    /// The story as a PDF in the person's Downloads: what to tell them.
+    /// The story as a PDF kept beside the story (the answer carries its full path): what to tell them.
     fn pdf(&mut self, id: &str) -> Result<String, String>;
 
     /// A writing model is set up (`Err` is the sentence that says what to do).
@@ -215,6 +217,8 @@ pub fn reading_text(story: &Story) -> String {
 }
 
 struct Job {
+    chars: Vec<char>,
+    word: usize,
     ranges: Vec<(usize, usize)>,
     at: usize,
     paused: bool,
@@ -235,6 +239,7 @@ struct Mem {
     script: Vec<Block>,
     shown: usize,
     job: Option<Job>,
+    timed: bool,
     done: bool,
     failed: Option<String>,
     more: More,
@@ -301,6 +306,7 @@ impl MemTales {
             script: vec![Block::Heading("The Moon Boat".into()), Block::Para("A boy found a boat made of moonlight. He stepped in and it floated up.".into()), Block::Para("Far above the roofs he met a sleepy owl. They sailed on until morning.".into())],
             shown: 0,
             job: None,
+            timed: false,
             done: false,
             failed: None,
             more: More {
@@ -364,6 +370,10 @@ impl MemTales {
         self.s().more.level = level;
     }
 
+    /// KI-45504: a writing model that was stored earlier and is no longer in the list (the port keeps it as it is).
+    pub fn set_stored_model(&self, id: &str) {
+        self.s().more.model = id.into();
+    }
     pub fn set_allowed(&self, on: bool) {
         self.s().allowed = on;
     }
@@ -408,12 +418,33 @@ impl MemTales {
         self.s().writing = Writing::Failed(why.into());
     }
 
+    /// The fake gives the word being said (`true`) or only the sentence, as an engine without timing does (`false`, the default).
+    pub fn set_word_timing(&self, on: bool) {
+        self.s().timed = on;
+    }
+    /// The word being said ends: the next word of the sentence is said, or the next sentence starts. A paused reading does not move.
+    pub fn step_word(&self) {
+        let more = {
+            let mut s = self.s();
+            match s.job.as_mut() {
+                Some(j) if !j.paused => {
+                    j.word += 1;
+                    j.word >= crate::voice::words_in(&j.chars, j.ranges[j.at]).len()
+                }
+                _ => false,
+            }
+        };
+        if more {
+            self.step();
+        }
+    }
     /// The sentence being said ends: the next one starts, or the reading is done.
     pub fn step(&self) {
         let mut s = self.s();
         let end = match s.job.as_mut() {
             Some(j) if !j.paused => {
                 j.at += 1;
+                j.word = 0;
                 j.at >= j.ranges.len()
             }
             _ => false,
@@ -553,7 +584,7 @@ impl TalesPort for MemTales {
         }
         let n = ranges.len();
         s.audit.push(("story.read".into(), format!("{} characters", text.chars().count())));
-        s.job = Some(Job { ranges, at: from.min(n - 1), paused: false });
+        s.job = Some(Job { chars: text.chars().collect(), word: 0, ranges, at: from.min(n - 1), paused: false });
         s.done = false;
         s.failed = None;
         Ok(n)
@@ -562,7 +593,7 @@ impl TalesPort for MemTales {
     fn read_state(&mut self) -> ReadState {
         let s = self.0.borrow();
         if let Some(j) = &s.job {
-            return ReadState { status: if j.paused { Reading::Paused } else { Reading::Playing }, chunk: j.at, chunks: j.ranges.len(), fraction: j.at as f32 / j.ranges.len() as f32, range: j.ranges[j.at] };
+            return ReadState { status: if j.paused { Reading::Paused } else { Reading::Playing }, chunk: j.at, chunks: j.ranges.len(), fraction: j.at as f32 / j.ranges.len() as f32, range: j.ranges[j.at], word: if s.timed { crate::voice::words_in(&j.chars, j.ranges[j.at]).get(j.word).copied() } else { None } };
         }
         if let Some(e) = &s.failed {
             return ReadState { status: Reading::Failed(e.clone()), ..ReadState::idle() };

@@ -525,3 +525,53 @@ fn a_ctrl_digit_is_a_vendor_chip_in_the_ai_ides_chooser_and_the_app_asks_for_cho
 fn the_second_walk_key_reaches_every_button_and_esc_takes_the_ring_away() {
     iyakki_ui_sdk::walktest::assert_second_key_walk(&mut host(800, 600).0);
 }
+
+/// A home whose files stay closed until the person answers the files card of a newly opened app (the real port refuses reads until then).
+#[derive(Clone)]
+struct Gated(Home, Rc<std::cell::Cell<bool>>);
+
+impl FilesPort for Gated {
+    fn list(&mut self, dir: &str) -> Result<DirListing, FilesError> {
+        self.0.list(dir)
+    }
+    fn read_text(&mut self, path: &str, max: usize) -> Result<String, FilesError> {
+        if !self.1.get() {
+            return Err(FilesError::Refused("edit keeps its files in its own folder and has no permission for your files.".into()));
+        }
+        self.0.read_text(path, max)
+    }
+    fn change(&mut self, c: &Change) -> Result<Ask, FilesError> {
+        self.0.change(c)
+    }
+    fn decide(&mut self, call: &str, approve: bool) -> Result<String, FilesError> {
+        self.0.decide(call, approve)
+    }
+}
+
+#[test]
+fn a_file_asked_for_before_the_files_card_is_answered_opens_once_the_card_is_answered() {
+    // KI-34000: the first chat_edit_open of a session read the file before the person answered the files card, and the file was lost
+    use iyakki_ui_sdk::app::UiApp;
+    let answered = Rc::new(std::cell::Cell::new(false));
+    let app = EditApp::new(Box::new(Gated(home(), answered.clone())));
+    let mut h = host_of(app, 800, 600);
+    h.app.open_item("open:notes/todo.md");
+    assert_eq!(h.app.pane(), Pane::Files, "nothing is shown before the card is answered");
+    assert!(!h.app.note().is_empty(), "the refusal is said while it waits");
+    h.tick(1_000);
+    h.tick(2_500);
+    assert_eq!(h.app.pane(), Pane::Files, "still waiting for the person");
+    answered.set(true);
+    h.tick(4_000);
+    assert_eq!((h.app.pane(), h.app.editor().path.as_str()), (Pane::Editor, "notes/todo.md"), "the file opens by itself after the answer");
+    assert_eq!(h.app.editor().text(), "# Todo\nbuy milk\n");
+    // the wait ends: a card never answered does not keep the editor asking for ever
+    let answered = Rc::new(std::cell::Cell::new(false));
+    let mut h = host_of(EditApp::new(Box::new(Gated(home(), answered.clone()))), 800, 600);
+    h.app.open_item("open:notes/todo.md");
+    h.tick(1_000);
+    h.tick(1_000 + 6 * 60_000);
+    answered.set(true);
+    h.tick(1_000 + 6 * 60_000 + 5_000);
+    assert_eq!(h.app.pane(), Pane::Files, "an old request is dropped");
+}

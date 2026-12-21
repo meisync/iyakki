@@ -1888,3 +1888,22 @@ fn the_dashboards_kubectl_runs_against_a_cluster_that_answers_though_this_progra
     let out = Kubectl::kubectl(&*w.d, &["get", "nodes"]).expect("not 'k3s is stopped'");
     assert!(out.contains("node-1"), "{out}");
 }
+
+#[test]
+fn a_job_log_of_three_megabytes_is_read_whole_and_one_above_the_limit_says_it_was_cut() {
+    // KI-47161: `kubectl` keeps 256 KiB; the add-on build's package log is about 2.7 MB
+    let w = installed_unheld("k3sdev-job-log");
+    let three_mb = "A".repeat(76) + "\n";
+    let big = three_mb.repeat(40_000);
+    assert!(big.len() > 3_000_000);
+    w.run.answer("logs job/av-addon-build", &big);
+    let short = w.d.kubectl(&["-n", "iyakki-avbuild", "logs", "job/av-addon-build"]);
+    assert!(short.truncated && short.stdout.len() == KUBECTL_CAP, "the ordinary kubectl cuts it at {KUBECTL_CAP}");
+    let whole = w.d.job_log("iyakki-avbuild", "av-addon-build", 24 << 20);
+    assert!(!whole.truncated && whole.stdout.len() == big.len(), "the job log is read whole");
+    let cut = w.d.job_log("iyakki-avbuild", "av-addon-build", 1 << 20);
+    assert!(cut.truncated && cut.stdout.len() == 1 << 20);
+    let line = w.run.lines().into_iter().find(|l| l.contains("logs job/av-addon-build")).unwrap();
+    assert!(line.contains("--request-timeout=10s"), "the ordinary call keeps its short limit: {line}");
+    assert!(w.run.lines().iter().any(|l| l.contains("--request-timeout=120s") && l.contains("-n iyakki-avbuild logs job/av-addon-build")), "the log call has longer limits");
+}

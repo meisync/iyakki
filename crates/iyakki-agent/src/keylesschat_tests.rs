@@ -4,7 +4,7 @@
 //! internet.
 
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use iyakki_core_api::assistant::{AssistEvent, Assistant, SessionSpec};
 use iyakki_core_api::AuditSink;
@@ -104,16 +104,16 @@ impl World {
     /// The events of a session until the turn ends (or, with `until_end` false, the ones waiting now).
     fn events(&self, user: &str, session: &str, until_end: bool) -> Vec<AssistEvent> {
         let mut all = Vec::new();
-        let t0 = Instant::now();
-        loop {
+        if !until_end {
+            return self.asst.poll(user, session);
+        }
+        iyakki_testkit::wait::wait_until(Duration::from_secs(20), || {
             let got = self.asst.poll(user, session);
             let ended = got.iter().any(AssistEvent::ends_turn);
             all.extend(got);
-            if !until_end || ended || t0.elapsed() > Duration::from_secs(20) {
-                return all;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+            ended
+        });
+        all
     }
     /// Pick a model, say yes on the card, and read the events that followed.
     fn pick_and_agree(&self, user: &str, session: &str, id: &str) {
@@ -294,6 +294,34 @@ fn an_agent_that_is_not_installed_lists_one_not_installed_row_and_no_models() {
     assert!(copilot[0].cost.contains("Settings, Agents"), "and where to fix it: {:?}", copilot[0].cost);
 }
 
+// KI-35800 (lane clisgone, Lenovo 2026-12-17): after an update and a restart the chooser said `Claude Code Not installed` (and Copilot too) although the
+// program was installed and had been found at boot. A `not installed` answer found at a bad moment stayed in the status cache for good: the chooser
+// listed it and never looked again, only the Settings page did. Listing the choices must look again (the cache throttles it) so the row mends itself.
+#[test]
+fn a_stale_not_installed_answer_is_looked_at_again_when_the_chooser_lists_the_agents() {
+    use std::os::unix::fs::PermissionsExt;
+    let w = world("stale-not-installed");
+    iyakki_testkit::wait::wait_until(std::time::Duration::from_secs(30), || !w.svc.ext_status.busy());
+    // the program IS there: a stand-in in the tools folder the agent lookups search first
+    let bin = w.svc.agents_cfg().extra_bin.clone().expect("the tools folder is searched first");
+    std::fs::create_dir_all(&bin).unwrap();
+    let prog = bin.join("claude");
+    std::fs::write(&prog, "#!/bin/sh\necho '2.1.334 (Claude Code)'\nexit 0\n").unwrap();
+    std::fs::set_permissions(&prog, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // the answer a look at a bad moment left behind
+    w.svc.ext_status.set("claude-code", iyakki_extagentx::Status { installed: false, version: String::new(), auth: iyakki_extagentx::Auth::Unknown, mode: iyakki_extagentx::Mode::Bridged, chip: "not installed".into(), fix: String::new() });
+    // Copilot is known (an unknown status would start a look at every agent, which hides the fault); only Claude Code's answer is stale
+    w.svc.ext_status.set("copilot", iyakki_extagentx::Status { installed: true, version: "1.0".into(), auth: iyakki_extagentx::Auth::SignedIn("alice".into()), mode: iyakki_extagentx::Mode::Bridged, chip: "signed in".into(), fix: String::new() });
+    // the cache looks again at most every 5 seconds per agent, counted from the last look: the answer above was just stored, so say the look was long ago
+    w.svc.ext_status.forget_last_look("claude-code");
+    let first = w.asst.models("alice");
+    assert!(first.iter().any(|c| c.id.starts_with("ext/claude-code/") && c.name == "Not installed"), "the stale answer is listed once: {:?}", first.iter().map(|c| c.id.clone()).collect::<Vec<_>>());
+    // listing started a look on a thread of its own; the next list has its answer
+    // (the chooser looked again and found the program that is there, or this waits out its budget and fails)
+    iyakki_testkit::wait::wait_until(std::time::Duration::from_secs(30), || w.svc.ext_status.get("claude-code").is_some_and(|s| s.installed));
+    assert!(!w.asst.models("alice").iter().any(|c| c.id.starts_with("ext/claude-code/") && c.name == "Not installed"));
+}
+
 // F-SDK-9957 (tests first): another account of an enabled agent is a choice of its own (`ext/<kind>@<label>/default`), so the Chat can be opened on it
 // from Settings, Agents. Only the person's own accounts are listed, and a locked vault lists none.
 #[test]
@@ -409,4 +437,71 @@ fn a_429_reaches_the_classic_run_as_the_guards_sentence() {
     let said = classic_say(&w, "alice", Some(FREE_ID)).unwrap_err();
     assert!(said.contains("too many requests") && said.contains("try again in") && said.contains("90 seconds"), "{said}");
     assert!(said.contains("did not switch to another service"), "{said}");
+}
+
+// KI-37300 (lane modelpick, HP 2026-12-17): the chooser listed no Lemonade model although `model.chat` was lemonade/qwen3-coder-30b. The core listed only the
+// models a provider had announced on its last fetch (`models`); a provider whose list was never saved (or lost the model) gave no row, so the chat model
+// itself, and the provider's default model, could not be picked again after an agent. Written red first.
+fn lemonade_without_a_list(w: &World) {
+    use iyakki_shared::providers::{Kind, ProviderCfg};
+    use iyakki_shared::settings::ModelChoice;
+    let mut st = w.svc.settings.lock().unwrap();
+    st.upsert_provider(ProviderCfg { base_url: Some("http://127.0.0.1:13305/api/v1".into()), ..ProviderCfg::new("lemonade", Kind::Lemonade) }).unwrap();
+    st.set_chat(Some(ModelChoice { provider: "lemonade".into(), model: "qwen3-coder-30b".into() })).unwrap();
+}
+
+#[test]
+fn the_chat_model_of_settings_is_a_row_of_the_chooser_even_when_its_provider_has_no_saved_list() {
+    let w = world("modelpick-chat");
+    lemonade_without_a_list(&w);
+    let models = w.asst.models("alice");
+    let row = choice(&models, "lemonade/qwen3-coder-30b");
+    assert_eq!((row.provider.as_str(), row.name.as_str()), ("lemonade", "qwen3-coder-30b"));
+}
+
+#[test]
+fn a_provider_default_model_and_a_saved_list_are_rows_once_each() {
+    let w = world("modelpick-default");
+    {
+        use iyakki_shared::providers::{Kind, ProviderCfg};
+        let mut st = w.svc.settings.lock().unwrap();
+        st.upsert_provider(ProviderCfg { models: vec!["qwen3-8b".into()], default_model: Some("qwen3-8b".into()), ..ProviderCfg::new("lemonade", Kind::Lemonade) }).unwrap();
+        st.upsert_provider(ProviderCfg { base_url: Some("http://127.0.0.1:9/v1".into()), default_model: Some("big".into()), ..ProviderCfg::new("mine", Kind::Compat) }).unwrap();
+    }
+    let ids: Vec<String> = w.asst.models("alice").into_iter().map(|c| c.id).collect();
+    assert_eq!(ids.iter().filter(|i| *i == "lemonade/qwen3-8b").count(), 1, "{ids:?}");
+    assert!(ids.contains(&"mine/big".to_string()), "{ids:?}");
+}
+
+#[test]
+fn a_chat_can_be_started_on_the_listed_chat_model_after_an_agent_and_back_to_the_settings_model() {
+    let w = world("modelpick-back");
+    lemonade_without_a_list(&w);
+    let s = w.open("alice");
+    w.asst.choose("alice", &s, Some("lemonade/qwen3-coder-30b"), None).expect("the chat model is one of the choices");
+    w.asst.choose("alice", &s, Some("default"), None).expect("and back to the settings model");
+}
+
+// KI-45503: the AI IDE chat with a lemonade-local model chosen answered from the stored keyless choice (kilo) because the run named no free model.
+#[test]
+fn a_chosen_machine_model_is_not_replaced_by_a_stored_free_choice() {
+    use iyakki_shared::providers::{Kind, ProviderCfg};
+    use iyakki_shared::settings::ModelChoice;
+    let w = world("classic-machine-model");
+    let s = w.open("alice");
+    w.pick_and_agree("alice", &s, "keyless/kilo");
+    w.kl.choose("alice", "kilo", "nvidia/nemotron-3.5-lightning:free").unwrap();
+    // without a chat model the stored choice answers (the machine has none)
+    assert_eq!(classic_say(&w, "alice", None).unwrap(), "HELLO-FROM-KILO");
+    // the person picks a lemonade-local model in the chooser: that model answers, nothing goes to the keyless service
+    w.svc.settings.lock().unwrap().update(|st| {
+        st.providers.push(ProviderCfg::new("lemonade-local", Kind::Lemonade));
+        st.chat = Some(ModelChoice { provider: "lemonade-local".into(), model: "Qwen3-VL-4B".into() });
+    }).unwrap();
+    let before = w.posts();
+    let said = classic_say(&w, "alice", None).unwrap_err();
+    assert!(said.contains("No chat model selected"), "the machine backend answered, not kilo: {said}");
+    assert_eq!(w.posts(), before, "nothing was sent to the keyless service");
+    // an explicit free pick still goes to the service
+    assert_eq!(classic_say(&w, "alice", Some(FREE_ID)).unwrap(), "HELLO-FROM-KILO");
 }

@@ -374,6 +374,7 @@ impl ButtonRow {
                 key_hint: b.key_hint.as_deref(),
                 hit,
                 variant: b.variant_in(m),
+                ..ButtonSpec::new("", 0, false)
             };
             let r = widgets::button_with(c, th, m, r, &spec);
             if focus == Some(i) && spec.enabled {

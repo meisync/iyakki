@@ -190,17 +190,17 @@ impl Tools for PendingTools {
         let obj = |props: Value, req: &[&str]| json!({"type": "object", "properties": props, "required": req});
         v.push(spec(
             "wait_for",
-            "Register something to wait for and get woken when it ends: a running job (`job_id`), a background or fleet work item (`work_id`, from the digest or the board), a file that must appear (`file`), a local port that must accept connections (`port`), or a local http address that must answer (`url`, optional `status`). Returns at once; end your turn saying \"Waiting for: ...\" and IYAKKI starts a new turn with the result. Never write \"I'll report back\" without a ticket. `on_done`: one line, what you will do then. `timeout_seconds` (default 3600, at most 21600). `block_seconds` (at most 60) blocks and returns the first work that ended: only for agents that cannot be woken.",
-            obj(json!({"job_id": {"type": "string"}, "work_id": {"type": "string"}, "when_waiting": {"type": "boolean", "description": "with work_id: also wake me when the item waits for the person (an approval card or a block), not only when it ends"}, "file": {"type": "string"}, "port": {"type": "integer"}, "url": {"type": "string"}, "status": {"type": "integer"}, "host": {"type": "string"}, "label": {"type": "string"}, "on_done": {"type": "string"}, "timeout_seconds": {"type": "integer"}, "block_seconds": {"type": "integer"}}), &[]),
+            "Register something to wait for and get woken when it ends: a job (`job_id`), a background or fleet work item (`work_id`), a file that must appear (`file`), a local port that must accept connections (`port`), or a local http address that must answer (`url`, optional `status`). Returns at once; end your turn saying \"Waiting for: ...\" and IYAKKI starts a new turn with the result. Never write \"I'll report back\" without a ticket. `on_done`: one line, what you will do then. `timeout_seconds` (default 3600, at most 21600). `block_seconds` (at most 60) blocks until the first work ends: only for agents that cannot be woken.",
+            obj(json!({"job_id": {"type": "string"}, "work_id": {"type": "string"}, "when_waiting": {"type": "boolean", "description": "with work_id: also wake me when the item waits for the person"}, "file": {"type": "string"}, "port": {"type": "integer"}, "url": {"type": "string"}, "status": {"type": "integer"}, "host": {"type": "string"}, "label": {"type": "string"}, "on_done": {"type": "string"}, "timeout_seconds": {"type": "integer"}, "block_seconds": {"type": "integer"}}), &[]),
             Risk::Safe,
             false,
         ));
-        v.push(spec("pending_list", "List what is pending for this chat or workspace: running and ended tickets (jobs, parallel tasks, waits), their state, how long, the result line and whether the acceptance check passed; and the auto-continue settings.", obj(json!({}), &[]), Risk::Safe, true));
+        v.push(spec("pending_list", "List what is pending for this chat or workspace: running and ended tickets (jobs, parallel tasks, waits) with state, age, result line and acceptance check; and the auto-continue settings.", obj(json!({}), &[]), Risk::Safe, true));
         v.push(spec("pending_cancel", "Stop waiting for a ticket (`id` from pending_list). A job ticket also stops the job. Asks the person first.", obj(json!({"id": {"type": "string"}}), &["id"]), Risk::Ask, false));
         if self.can_check() {
             v.push(spec(
                 "pending_check",
-                "Attach an acceptance check to a running job ticket (`id`, `command`): when the job ends with exit 0, IYAKKI runs the command in the job's folder and reports whether it passed, so \"finished\" means the goal was met, not only that the exit code was 0. Use a test command or a probe (`curl -fsS http://127.0.0.1:8080/health`, `test -f out.bin`). Asks the person first.",
+                "Attach an acceptance check to a running job ticket (`id`, `command`): when the job ends with exit 0, IYAKKI runs the command in the job's folder and reports whether it passed, so \"finished\" means the goal was met. Use a test command or a probe (`curl -fsS http://127.0.0.1:8080/health`, `test -f out.bin`). Asks the person first.",
                 obj(json!({"id": {"type": "string"}, "command": {"type": "string"}}), &["id", "command"]),
                 Risk::Ask,
                 false,
@@ -208,7 +208,7 @@ impl Tools for PendingTools {
         }
         v.push(spec(
             "pending_settings",
-            "Change the waiting settings (`auto_continue` true/false, `separate_thread` true/false, `max_wakes_per_day` 1-500, `max_wait_hours` 1-168). Without arguments it only shows them. Asks the person first.",
+            "Change the waiting settings (`auto_continue`, `separate_thread`, `max_wakes_per_day` 1-500, `max_wait_hours` 1-168); with no arguments it shows them. Asks the person first.",
             obj(json!({"auto_continue": {"type": "boolean"}, "separate_thread": {"type": "boolean"}, "max_wakes_per_day": {"type": "integer"}, "max_wait_hours": {"type": "integer"}}), &[]),
             Risk::Ask,
             false,

@@ -1,0 +1,65 @@
+{
+ "name": "d16t (tolerant, words) m: Settings, Keyboard (input profile, Trackpad group) and Bluetooth (Status, Paired devices; the controller line needs an adapter and is not checked) are drawn with their own text; no switch is pressed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Keyboard"
+  },
+  {
+   "tap": "Keyboard"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Input"
+  },
+  {
+   "expect-text": "profile"
+  },
+  {
+   "expect-text": "Trackpad"
+  },
+  {
+   "expect-control": "Bluetooth"
+  },
+  {
+   "tap": "Bluetooth"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Paired"
+  },
+  {
+   "expect-text": "devices"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

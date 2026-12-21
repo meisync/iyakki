@@ -22,7 +22,7 @@ pub const FRAME_SAMPLES: usize = 1024;
 pub const AAC_SEID: u8 = 2;
 
 /// What the person is told when the add-on that does AAC is not installed.
-pub const NEEDS_ADDON: &str = "Bluetooth AAC needs the audio and video add-on (ffmpeg), which is not installed: SBC is used. Install the add-on in Store to use AAC.";
+pub const NEEDS_ADDON: &str = "Bluetooth AAC needs the media player (ffmpeg), which is not installed: SBC is used. Install Media player (ffmpeg) in Store to use AAC. (This is not the Browser audio and video add-on.)";
 
 /// The settings of one AAC stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,12 +265,12 @@ pub fn aac_ready() -> bool {
 
 /// The short Settings line about AAC (one sentence that fits the audio card).
 pub fn note_line() -> String {
-    if aac_ready() { "AAC works (audio and video add-on).".into() } else { "AAC needs the audio and video add-on (Store); SBC is used.".into() }
+    if aac_ready() { "AAC works (Media player (ffmpeg) is installed).".into() } else { "AAC needs Media player (ffmpeg) from Store; SBC is used.".into() }
 }
 
 /// The sentence about AAC for the assistant: the plain message when the add-on is missing.
 pub fn status_line() -> String {
-    if aac_ready() { "AAC is available (through the audio and video add-on).".into() } else { NEEDS_ADDON.into() }
+    if aac_ready() { "AAC is available (through Media player (ffmpeg)).".into() } else { NEEDS_ADDON.into() }
 }
 
 // ------------------------------------------------------------------------------------------------ receiving

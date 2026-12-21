@@ -296,6 +296,12 @@ pub trait ModelsPort: AreaPort + JobPort {
     fn add_nvidia(&self, key: &Secret) -> Result<String, String>;
     /// The models a chooser offers for a role (of one provider, or of all when `provider` is empty).
     fn candidates(&self, role: ModelRole, provider: &str) -> Vec<Candidate>;
+    /// 2026-12-16: the agents this person has (Claude Code, Copilot CLI and the like, signed in or still to sign in), with their models, as the chat chip lists them:
+    /// one candidate each, the id is the core's own (`ext/<agent>/<model>`). Offered by the chooser of the chat model beside the models of a provider; picking one is
+    /// `choose(role, "", id)`. Default: none (a port of an older core offers no agent).
+    fn agent_candidates(&self, _role: ModelRole) -> Vec<Candidate> {
+        Vec::new()
+    }
     /// Set a role to a candidate (an empty id: the automatic choice, or the built-in embeddings).
     fn choose(&self, role: ModelRole, provider: &str, id: &str) -> Result<String, String>;
     /// F-SDK-8901: the model the person chose to shorten their pending Chat messages (`provider/model`); `None`: automatic (a small local model, else
@@ -308,6 +314,10 @@ pub trait ModelsPort: AreaPort + JobPort {
     fn toggle_routing_machine(&self) -> Result<String, String>;
     /// Switch tool routing off or on for this person.
     fn toggle_routing_mine(&self) -> Result<String, String>;
+    /// Are LEARN lessons allowed to ask the picture model for pictures (machine-wide; off by default, KI-41300)?
+    fn lesson_pictures_on(&self) -> bool;
+    /// Switch that on or off (administrators only).
+    fn toggle_lesson_pictures(&self) -> Result<String, String>;
     fn start_test(&self, id: &str) -> Result<(), String>;
     fn start_chat_test(&self) -> Result<(), String>;
     fn start_detect(&self) -> Result<(), String>;
@@ -336,6 +346,7 @@ struct ModelsInner {
     price: u64,
     routing_machine_off: bool,
     routing_mine_off: bool,
+    lesson_pictures: bool,
     keys: Vec<(String, String)>,
     tests: Vec<String>,
     /// F-SDK-560: the providers "Check my models" was started for.
@@ -344,6 +355,8 @@ struct ModelsInner {
     keyless: Vec<KeylessRow>,
     /// Lane K3: the logins the fake reports (see `signed_in`).
     signed_in: Vec<String>,
+    /// 2026-12-16: the agents the fake offers (see `agent_candidates`).
+    agents: Vec<Candidate>,
 }
 
 /// The in-memory Models port: two providers (a local one without a key and one with a key), a few models each.
@@ -373,12 +386,14 @@ impl MemModels {
             price: 0,
             routing_machine_off: false,
             routing_mine_off: false,
+            lesson_pictures: false,
             keys: vec![],
             tests: vec![],
             checks: vec![],
             models: vec![("local-ollama".into(), vec!["llama3".into(), "qwen3".into()]), ("openai".into(), vec!["gpt-small".into(), "gpt-big".into()])],
             keyless: Vec::new(),
             signed_in: Vec::new(),
+            agents: Vec::new(),
         };
         MemModels { core: MemCore::new(admin), inner: Arc::new(Mutex::new(inner)), refusal: Default::default() }
     }
@@ -389,6 +404,10 @@ impl MemModels {
     /// Lane K2: what the read-only keyless group lists.
     pub fn set_keyless(&self, rows: Vec<KeylessRow>) {
         lock(&self.inner).keyless = rows;
+    }
+    /// 2026-12-16: the agents the port offers beside the models of a provider.
+    pub fn set_agents(&self, agents: Vec<Candidate>) {
+        lock(&self.inner).agents = agents;
     }
     /// Lane K3: no provider at all (the empty list of the page).
     pub fn clear_providers(&self) {
@@ -440,7 +459,7 @@ impl ModelsPort for MemModels {
     fn overview(&self) -> Overview {
         let i = lock(&self.inner);
         Overview {
-            chat: i.chat.clone(),
+            chat: i.chat.as_ref().map(|c| i.agents.iter().find(|a| a.id == *c).map_or_else(|| c.clone(), |a| a.label.clone())),
             embedding: i.embedding.clone(),
             tidy: i.tidy.clone(),
             vision: "automatic".into(),
@@ -560,6 +579,9 @@ impl ModelsPort for MemModels {
         }
         out
     }
+    fn agent_candidates(&self, role: ModelRole) -> Vec<Candidate> {
+        if role == ModelRole::Chat { lock(&self.inner).agents.clone() } else { Vec::new() }
+    }
     fn choose(&self, role: ModelRole, _provider: &str, id: &str) -> Result<String, String> {
         refused(&self.refusal)?;
         let mut i = lock(&self.inner);
@@ -571,7 +593,8 @@ impl ModelsPort for MemModels {
             ModelRole::Shorten => i.shorten = v.clone(),
             ModelRole::Vision => {}
         }
-        Ok(format!("{}: {}.", role.word(), v.unwrap_or_else(|| "automatic".into())))
+        let said = v.map(|v| i.agents.iter().find(|a| a.id == v).map_or(v.clone(), |a| a.label.clone()));
+        Ok(format!("{}: {}.", role.word(), said.unwrap_or_else(|| "automatic".into())))
     }
     fn shorten_model(&self) -> Option<String> {
         lock(&self.inner).shorten.clone()
@@ -592,6 +615,15 @@ impl ModelsPort for MemModels {
         let mut i = lock(&self.inner);
         i.routing_mine_off = !i.routing_mine_off;
         Ok(format!("Tool routing {} for you.", if i.routing_mine_off { "off" } else { "on" }))
+    }
+    fn lesson_pictures_on(&self) -> bool {
+        lock(&self.inner).lesson_pictures
+    }
+    fn toggle_lesson_pictures(&self) -> Result<String, String> {
+        refused(&self.refusal)?;
+        let mut i = lock(&self.inner);
+        i.lesson_pictures = !i.lesson_pictures;
+        Ok(format!("Pictures in LEARN lessons {}.", if i.lesson_pictures { "on" } else { "off" }))
     }
     fn start_test(&self, id: &str) -> Result<(), String> {
         refused(&self.refusal)?;
@@ -717,7 +749,40 @@ pub trait LemonadePort: AreaPort + JobPort {
     fn install_missing_parts(&self, provider: &str, collection: &str) -> Result<String, String>;
     /// F-SDK-560: put the choices back that the last Use all parts replaced.
     fn undo_all_parts(&self) -> Result<String, String>;
+    /// F-AI-23: what the page shows of the server's memory, read ONCE per beat (never while drawing): where it runs its models, one line per model
+    /// in memory with where it lives, and how long an unused model stays. The default is for a port that only knows GPU or CPU.
+    fn state(&self) -> LemState {
+        LemState { compute: self.compute(), in_memory: Vec::new(), keep: "5 min".into() }
+    }
+    /// F-AI-23: change what the server holds in memory, as a job (the answer comes through the port's finished job); the port writes the audit line.
+    fn start_memory(&self, what: MemAct) -> Result<(), String> {
+        let _ = what;
+        Err("This page cannot change what Lemonade holds in memory here; ask the assistant (lemonade_keep_loaded_set, lemonade_unload_now).".into())
+    }
 }
+
+/// F-AI-23: the Lemonade server's memory as the page shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LemState {
+    /// "GPU" or "CPU".
+    pub compute: String,
+    /// "Qwen3-VL-4B (llm) is on GPU: NVIDIA ..., about 3.3 GB of 8.0 GB." per loaded model; empty: none.
+    pub in_memory: Vec<String>,
+    /// "2 min", "5 min", "15 min" or "always".
+    pub keep: String,
+}
+
+/// F-AI-23: the two changes of the server's memory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MemAct {
+    /// Keep an unused model for this time (one of [`KEEP_LABELS`]).
+    Keep(String),
+    /// Unload every model now.
+    UnloadAll,
+}
+
+/// F-AI-23: the four times of `Keep the model loaded`, in the order the row steps through them.
+pub const KEEP_LABELS: [&str; 4] = ["2 min", "5 min", "15 min", "always"];
 
 struct LemInner {
     models: Vec<LemModelRow>,
@@ -728,7 +793,11 @@ struct LemInner {
     used: Vec<(String, LemAction)>,
     /// F-SDK-560: what the Omni calls were ("use_all p/c", "install p/c", "undo").
     omni: Vec<String>,
+    /// F-AI-23: the lines of the models in memory and the chosen time (an index into 2 min, 5 min, 15 min, always).
+    in_memory: Vec<String>,
+    keep: usize,
 }
+
 
 /// The in-memory Lemonade port: one server, a chat model, an embedding model, a speech model and one not downloaded.
 #[derive(Clone)]
@@ -748,7 +817,7 @@ impl MemLemonade {
             m("kokoro", "Text-to-speech", true, false, vec![LemAction::UseVoice, LemAction::Load]),
             m("SD-Turbo", "Image", false, false, vec![LemAction::Pull]),
         ];
-        MemLemonade { core: MemCore::new(admin), inner: Arc::new(Mutex::new(LemInner { models, pulls: vec![], gpu: true, remote: false, allowed: false, used: vec![], omni: vec![] })), refusal: Default::default() }
+        MemLemonade { core: MemCore::new(admin), inner: Arc::new(Mutex::new(LemInner { models, pulls: vec![], gpu: true, remote: false, allowed: false, used: vec![], omni: vec![], in_memory: vec!["Qwen3-8B (llm) is on GPU: NVIDIA GeForce RTX 4070 Laptop GPU, about 4.9 GB of 8.0 GB.".into()], keep: 1 })), refusal: Default::default() }
     }
     /// F-SDK-560: the same server with one Omni collection (`omni-studio`, two parts, one of them missing) as the last model.
     pub fn with_collection(admin: bool) -> MemLemonade {
@@ -759,6 +828,10 @@ impl MemLemonade {
     /// F-SDK-560: what the Omni calls were.
     pub fn omni_calls(&self) -> Vec<String> {
         lock(&self.inner).omni.clone()
+    }
+    /// F-AI-23: the lines of the models in memory, for a test.
+    pub fn set_in_memory(&self, lines: &[&str]) {
+        lock(&self.inner).in_memory = lines.iter().map(|l| l.to_string()).collect();
     }
     pub fn set_remote(&self, on: bool) {
         lock(&self.inner).remote = on;
@@ -847,6 +920,27 @@ impl LemonadePort for MemLemonade {
         refused(&self.refusal)?;
         lock(&self.inner).omni.push("undo".into());
         Ok("The earlier choices are back.".into())
+    }
+    fn state(&self) -> LemState {
+        let i = lock(&self.inner);
+        LemState { compute: if i.gpu { "GPU".into() } else { "CPU".into() }, in_memory: i.in_memory.clone(), keep: KEEP_LABELS[i.keep].into() }
+    }
+    fn start_memory(&self, what: MemAct) -> Result<(), String> {
+        refused(&self.refusal)?;
+        match what {
+            MemAct::Keep(label) => {
+                let at = KEEP_LABELS.iter().position(|l| *l == label).ok_or_else(|| format!("{label} is not one of the four times."))?;
+                self.core.start("changing how long a model stays loaded")?;
+                AreaPort::audit(self, "settings.lemonade.keep_loaded", &label);
+                lock(&self.inner).keep = at;
+            }
+            MemAct::UnloadAll => {
+                self.core.start("unloading every model")?;
+                AreaPort::audit(self, "settings.lemonade.unload_all", "lemonade");
+                lock(&self.inner).in_memory.clear();
+            }
+        }
+        Ok(())
     }
     fn start_compute_toggle(&self) -> Result<(), String> {
         refused(&self.refusal)?;

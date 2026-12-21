@@ -32,7 +32,7 @@ fn the_panel_is_for_administrators_with_its_port_name_a_free_tool_and_a_summary(
     assert_eq!((p.id(), p.port(), p.title().as_str()), ("platform", "PlatformPort", "Platform services"));
     assert!(p.gate().admin_only, "services run on the clusters: for administrators");
     assert!(p.keywords().contains("gitea") && p.keywords().contains("deploy"));
-    assert_eq!(p.tool_specs().iter().map(|t| (t.name.as_str(), t.ask)).collect::<Vec<_>>(), [("platform_services_status", false), ("platform_service_open", false), ("platform_service_backup", true), ("platform_service_upgrade", true), ("platform_service_remove", true), ("platform_service_deploy", true), ("platform_service_connect_workspace", true), ("platform_service_connect", false)]);
+    assert_eq!(p.tool_specs().iter().map(|t| (t.name.as_str(), t.ask)).collect::<Vec<_>>(), [("platform_services_status", false), ("platform_service_open", false), ("platform_service_backup", true), ("platform_service_upgrade", true), ("platform_service_remove", true), ("platform_service_deploy", true), ("platform_service_connect_workspace", true), ("private_store_status", false), ("private_store_manage", true), ("platform_service_build_server", true), ("platform_service_use_server_file", true), ("platform_service_connect", false)]);
     assert!(p.runs_tools());
     assert_eq!(p.summary().unwrap(), "3 services, 2 installed");
 }
@@ -427,12 +427,12 @@ fn deploy_chooses_a_usable_cluster_shows_the_exact_plan_runs_on_a_yes_and_the_en
     key(&mut h, 'd');
     press(&mut h, UiKey::Enter);
     press(&mut h, UiKey::Enter);
-    assert_eq!(m.calls(), vec!["deploy store lab".to_string()]);
-    assert!(status(&h).contains("Deploying store on Lab k3s"), "it says it started: {}", status(&h));
+    assert_eq!(m.calls(), vec!["deploy private-store lab".to_string()]);
+    assert!(status(&h).contains("Deploying private-store on Lab k3s"), "it says it started: {}", status(&h));
     assert!(!m.audit_log().iter().any(|(a, _)| a == "platform.deploy"), "nothing is audited as done before it is done");
     tick(&mut h);
-    assert!(status(&h).contains("Deployed store on Lab k3s"), "the end is said: {}", status(&h));
-    assert!(m.audit_log().contains(&("platform.deploy".to_string(), "store on Lab k3s".to_string())));
+    assert!(status(&h).contains("Deployed private-store on Lab k3s"), "the end is said: {}", status(&h));
+    assert!(m.audit_log().contains(&("platform.deploy".to_string(), "private-store on Lab k3s".to_string())));
     tick(&mut h);
     assert_eq!(m.audit_log().iter().filter(|(a, _)| a == "platform.deploy").count(), 1, "one end is written once");
 }
@@ -465,15 +465,15 @@ fn the_deploy_tool_asks_names_the_service_and_cluster_and_refuses_what_the_page_
     let spec = h.app.p.tool_specs().into_iter().find(|t| t.name == "platform_service_deploy").expect("the tool");
     assert!(spec.ask);
     m.set_admin(false);
-    assert!(h.app.p.run_tool("platform_service_deploy", r#"{"service":"store","cluster":"lab"}"#).unwrap_err().contains("Only administrators"));
+    assert!(h.app.p.run_tool("platform_service_deploy", r#"{"service":"private-store","cluster":"lab"}"#).unwrap_err().contains("Only administrators"));
     m.set_admin(true);
     assert!(h.app.p.run_tool("platform_service_deploy", r#"{"service":"nothing","cluster":"lab"}"#).unwrap_err().contains("nothing"));
-    assert!(h.app.p.run_tool("platform_service_deploy", r#"{"service":"store","cluster":"edge"}"#).unwrap_err().contains("does not answer"));
+    assert!(h.app.p.run_tool("platform_service_deploy", r#"{"service":"private-store","cluster":"edge"}"#).unwrap_err().contains("does not answer"));
     assert!(m.calls().is_empty());
-    let said = h.app.p.run_tool("platform_service_deploy", r#"{"service":"store","cluster":"lab"}"#).unwrap();
-    assert!(said.contains("Deploying store on Lab k3s"), "{said}");
+    let said = h.app.p.run_tool("platform_service_deploy", r#"{"service":"private-store","cluster":"lab"}"#).unwrap();
+    assert!(said.contains("Deploying private-store on Lab k3s"), "{said}");
     tick(&mut h);
-    assert!(m.audit_log().contains(&("platform.deploy".to_string(), "store on Lab k3s".to_string())), "the tool's deploy is audited at its end like the page's");
+    assert!(m.audit_log().contains(&("platform.deploy".to_string(), "private-store on Lab k3s".to_string())), "the tool's deploy is audited at its end like the page's");
 }
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -564,9 +564,9 @@ fn deploy_with_options_asks_the_cluster_then_the_options_of_the_schema_then_a_ca
     options_form(&mut h);
     fill(&mut h, &[F::T("lab-store"), F::S, F::T("20Gi"), F::C(1)]);
     press(&mut h, UiKey::Enter);
-    assert_eq!(m.calls(), vec!["deploy store lab mirror=true,namespace=lab-store,storage_size=20Gi".to_string()]);
+    assert_eq!(m.calls(), vec!["deploy private-store lab mirror=true,namespace=lab-store,storage_size=20Gi".to_string()]);
     tick(&mut h);
-    assert!(m.audit_log().contains(&("platform.deploy".to_string(), "store on Lab k3s".to_string())));
+    assert!(m.audit_log().contains(&("platform.deploy".to_string(), "private-store on Lab k3s".to_string())));
 }
 
 #[test]
@@ -586,7 +586,7 @@ fn leaving_every_option_as_it_is_is_the_usual_deploy() {
     fill(&mut h, &[F::S, F::S, F::S, F::S]);
     assert!(h.app.p.asking());
     press(&mut h, UiKey::Enter);
-    assert_eq!(m.calls(), vec!["deploy store lab".to_string()]);
+    assert_eq!(m.calls(), vec!["deploy private-store lab".to_string()]);
 }
 
 #[test]
@@ -599,12 +599,12 @@ fn the_progress_lines_show_while_a_deploy_runs_and_are_gone_when_it_ends() {
     press(&mut h, UiKey::Enter);
     tick(&mut h);
     let l = h.record();
-    assert!(has_text(&l, "Deploying store on Lab k3s") && has_text(&l, "Copying the images"), "{:?}", l.texts());
+    assert!(has_text(&l, "Deploying private-store on Lab k3s") && has_text(&l, "Copying the images"), "{:?}", l.texts());
     assert!(has_text(&l, "Waiting for the pods"), "{:?}", l.texts());
     m.release_deploy();
     tick(&mut h);
     let l = h.record();
-    assert!(!has_text(&l, "Copying the images") && has_text(&l, "Deployed store on Lab k3s"), "{:?}", l.texts());
+    assert!(!has_text(&l, "Copying the images") && has_text(&l, "Deployed private-store on Lab k3s"), "{:?}", l.texts());
 }
 
 #[test]
@@ -612,12 +612,12 @@ fn the_deploy_tool_takes_options_refuses_a_bad_one_in_words_and_runs_the_same_wa
     let (m, mut h) = page();
     let spec = h.app.p.tool_specs().into_iter().find(|t| t.name == "platform_service_deploy").expect("the tool");
     assert!(spec.ask && spec.schema.contains("options"), "{}", spec.schema);
-    let bad = h.app.p.run_tool("platform_service_deploy", r#"{"service":"store","cluster":"lab","options":{"storage_size":"lots"}}"#).unwrap_err();
+    let bad = h.app.p.run_tool("platform_service_deploy", r#"{"service":"private-store","cluster":"lab","options":{"storage_size":"lots"}}"#).unwrap_err();
     assert!(bad.contains("Storage size"), "{bad}");
     assert!(m.calls().is_empty());
-    let said = h.app.p.run_tool("platform_service_deploy", r#"{"service":"store","cluster":"lab","options":{"storage_size":"20Gi"}}"#).unwrap();
-    assert!(said.contains("Deploying store on Lab k3s"), "{said}");
-    assert_eq!(m.calls(), vec!["deploy store lab storage_size=20Gi".to_string()]);
+    let said = h.app.p.run_tool("platform_service_deploy", r#"{"service":"private-store","cluster":"lab","options":{"storage_size":"20Gi"}}"#).unwrap();
+    assert!(said.contains("Deploying private-store on Lab k3s"), "{said}");
+    assert_eq!(m.calls(), vec!["deploy private-store lab storage_size=20Gi".to_string()]);
 }
 
 // ---- Connect a workspace (F-SDK-9971a): which workspace, the core's plan as a card, a yes connects, audited by names ----
@@ -705,4 +705,313 @@ fn a_platform_link_selects_the_service_and_asks_which_cluster_and_the_manage_lin
     h.app.p.open_item("platform:nothing");
     assert!(!h.app.p.form_open());
     assert!(status(&h).contains("nothing") && status(&h).contains("no service"), "{}", status(&h));
+}
+
+// ---- F-APPS-50 / KI-41001 (tests first): Repair, reset or remove the private store, reachable on this page ------------------------------------------------
+
+const NS: &str = "iyakki-private-store";
+
+/// The page with the private store line chosen (the fifth line) and its state on the cluster `lab` set.
+fn store_page(state: &str) -> (MemPlatform, H) {
+    let (m, mut h) = page();
+    m.set_private("lab", state);
+    choose(&mut h, 4);
+    (m, h)
+}
+
+/// Key m, the first cluster (Lab k3s), and the review card is open.
+fn review(h: &mut H) {
+    key(h, 'm');
+    assert!(h.app.p.form_open(), "the cluster is asked first: {}", status(h));
+    press(h, UiKey::Enter);
+}
+
+#[test]
+fn the_page_offers_repair_reset_or_remove_on_the_private_store_and_reads_its_state_first_changing_nothing() {
+    let (m, mut h) = store_page("partial");
+    review(&mut h);
+    assert!(h.app.p.asking() && !h.app.p.form_open(), "the state review is a card: {}", status(&h));
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("PARTLY INSTALLED") && q.contains("Missing: data volume") && q.contains("Lab k3s"), "{q}");
+    press(&mut h, UiKey::Esc);
+    assert!(m.calls().is_empty(), "reading the state changes nothing");
+    assert_eq!(m.private_state("lab"), "partial");
+}
+
+#[test]
+fn the_manage_key_works_only_on_the_private_store_and_for_an_administrator() {
+    let (m, mut h) = page();
+    choose(&mut h, 0);
+    key(&mut h, 'm');
+    assert!(!h.app.p.form_open() && status(&h).contains("private store"), "another service has no such choice: {}", status(&h));
+    choose(&mut h, 4);
+    m.set_admin(false);
+    key(&mut h, 'm');
+    assert!(!h.app.p.form_open() && status(&h).contains("Only administrators"), "{}", status(&h));
+    assert!(m.audit_log().iter().any(|(a, _)| a == "settings.denied"), "the refusal is audited");
+}
+
+#[test]
+fn repair_asks_with_the_exact_list_runs_on_a_yes_and_is_audited_when_it_is_done() {
+    let (m, mut h) = store_page("partial");
+    review(&mut h);
+    press(&mut h, UiKey::Enter); // choose what to do
+    assert!(h.app.p.form_open(), "the choice of what to do is a form");
+    let l = h.record();
+    assert!(has_text(&l, "Repair"), "Repair is offered for a half-installed store: {:?}", l.texts());
+    fill(&mut h, &[F::S, F::S, F::S, F::S]);
+    assert!(h.app.p.asking() && !h.app.p.form_open());
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("REPAIR") && q.contains("no data is deleted"), "{q}");
+    press(&mut h, UiKey::Esc);
+    assert!(m.calls().is_empty(), "a no changes nothing");
+    review(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::S, F::S, F::S, F::S]);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.calls(), vec!["private repair lab".to_string()]);
+    assert!(!m.audit_log().iter().any(|(a, _)| a == "platform.store.repair"), "nothing is audited as done before it is done");
+    tick(&mut h);
+    assert!(status(&h).contains("repair is done"), "{}", status(&h));
+    assert!(m.audit_log().contains(&("platform.store.repair".to_string(), format!("{NS} on Lab k3s"))));
+    assert_eq!(m.private_state("lab"), "healthy");
+}
+
+#[test]
+fn a_healthy_store_offers_no_repair_and_reset_needs_the_namespace_typed() {
+    let (m, mut h) = store_page("healthy");
+    review(&mut h);
+    assert!(h.app.p.question().unwrap().contains("HEALTHY"));
+    press(&mut h, UiKey::Enter);
+    assert!(!has_text(&h.record(), "Repair: put back"), "a healthy store has nothing to repair: {:?}", h.record().texts());
+    // the first choice is Reset and reinstall; the namespace typed wrong keeps the form and changes nothing
+    fill(&mut h, &[F::S, F::T("nope"), F::S, F::S]);
+    assert!(h.app.p.form_open() && !h.app.p.asking() && status(&h).contains(NS), "{}", status(&h));
+    assert!(m.calls().is_empty());
+    press(&mut h, UiKey::Esc);
+    review(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::S, F::T(NS), F::S, F::C(1)]);
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("RESET") && q.contains(NS) && q.contains("finalizers"), "{q}");
+    press(&mut h, UiKey::Enter);
+    assert!(m.calls().is_empty(), "a danger card does not answer yes on a bare Enter");
+    review(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::S, F::T(NS), F::S, F::C(1)]);
+    press(&mut h, UiKey::Right);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.calls(), vec!["private reset lab force=true".to_string()]);
+    tick(&mut h);
+    assert!(m.audit_log().contains(&("platform.store.reset".to_string(), format!("{NS} on Lab k3s"))));
+    assert!(h.app.p.form_open(), "after a reset the deploy wizard goes on: the cluster is asked again");
+}
+
+#[test]
+fn remove_keeps_the_data_by_default_and_deletes_it_and_the_registry_only_when_chosen() {
+    let (m, mut h) = store_page("healthy");
+    review(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::C(1), F::T(NS), F::S, F::S]); // Remove, keep the data
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("REMOVE") && q.contains("data volume is kept") && q.contains("registry stays"), "{q}");
+    press(&mut h, UiKey::Right);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.calls(), vec!["private remove lab keep-data registry=no".to_string()], "{}", status(&h));
+    tick(&mut h);
+    assert!(m.audit_log().contains(&("platform.store.remove".to_string(), format!("{NS} on Lab k3s"))));
+    assert_eq!(m.private_state("lab"), "none");
+    m.set_private("lab", "healthy");
+    review(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::C(2), F::T(NS), F::C(1), F::S]); // Remove and delete the data, and the registry
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("DELETED") && q.contains("registry is removed"), "{q}");
+    press(&mut h, UiKey::Right);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.calls().last().unwrap(), "private remove lab delete-data registry=yes");
+}
+
+#[test]
+fn a_store_that_is_not_installed_leads_to_deploy_and_a_cluster_that_is_down_is_only_said() {
+    let (m, mut h) = store_page("none");
+    review(&mut h);
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("NOT INSTALLED"), "{q}");
+    press(&mut h, UiKey::Enter);
+    assert!(h.app.p.form_open(), "Deploy is the one thing offered: its cluster question opens");
+    press(&mut h, UiKey::Esc);
+    m.set_private("lab", "down");
+    review(&mut h);
+    assert!(h.app.p.question().unwrap().contains("does not answer"));
+    press(&mut h, UiKey::Enter);
+    assert!(!h.app.p.form_open() && !h.app.p.asking() && m.calls().is_empty(), "a cluster that is down offers nothing to do");
+}
+
+#[test]
+fn a_failed_job_is_said_and_not_audited_as_done() {
+    let (m, mut h) = store_page("partial");
+    m.fail_deploy(Some("the cluster stopped answering"));
+    review(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::S, F::S, F::S, F::S]);
+    press(&mut h, UiKey::Enter);
+    tick(&mut h);
+    assert!(status(&h).contains("stopped answering"), "{}", status(&h));
+    assert!(!m.audit_log().iter().any(|(a, _)| a.starts_with("platform.store.")));
+}
+
+#[test]
+fn the_private_store_links_open_the_state_question_and_the_other_services_manage_link_only_selects() {
+    let (m, mut h) = page();
+    h.app.p.open_item("platform:private-store:manage");
+    assert!(h.app.p.form_open(), "the Store's Repair, reset or remove link asks which cluster, then shows the state (KI-41001)");
+    press(&mut h, UiKey::Enter);
+    assert!(h.app.p.asking() && h.app.p.question().unwrap().contains("NOT INSTALLED"));
+    assert!(m.calls().is_empty());
+}
+
+#[test]
+fn the_chat_tools_read_the_state_free_and_manage_only_after_an_approval_with_the_namespace_for_anything_that_deletes() {
+    let (m, mut h) = store_page("partial");
+    let specs = h.app.p.tool_specs();
+    let status_t = specs.iter().find(|t| t.name == "private_store_status").expect("the state tool");
+    assert!(!status_t.ask, "reading the state is free");
+    let manage = specs.iter().find(|t| t.name == "private_store_manage").expect("the manage tool");
+    assert!(manage.ask, "repair, reset and remove: the person approves a card first");
+    let said = h.app.p.run_tool("private_store_status", r#"{"cluster":"lab"}"#).unwrap();
+    assert!(said.contains("PARTLY INSTALLED") && said.contains("Missing"), "{said}");
+    assert!(h.app.p.run_tool("private_store_status", r#"{"cluster":"nowhere"}"#).unwrap_err().contains("nowhere"));
+    assert!(m.calls().is_empty());
+    // a reset without the namespace typed changes nothing
+    let e = h.app.p.run_tool("private_store_manage", r#"{"cluster":"lab","action":"reset"}"#).unwrap_err();
+    assert!(e.contains(NS), "{e}");
+    assert!(m.calls().is_empty());
+    assert!(h.app.p.run_tool("private_store_manage", r#"{"cluster":"lab","action":"fly"}"#).unwrap_err().contains("fly"));
+    let said = h.app.p.run_tool("private_store_manage", r#"{"cluster":"lab","action":"repair"}"#).unwrap();
+    assert!(said.contains("Working on the private store"), "{said}");
+    tick(&mut h);
+    assert!(m.audit_log().contains(&("platform.store.repair".to_string(), format!("{NS} on Lab k3s"))), "{:?}", m.audit_log());
+    let said = h.app.p.run_tool("private_store_manage", &format!(r#"{{"cluster":"lab","action":"remove","keep_data":false,"confirm_namespace":"{NS}"}}"#)).unwrap();
+    assert!(said.contains("Working"), "{said}");
+    assert_eq!(m.calls().last().unwrap(), "private remove lab delete-data registry=no");
+    m.set_admin(false);
+    assert!(h.app.p.run_tool("private_store_manage", r#"{"cluster":"lab","action":"repair"}"#).unwrap_err().contains("Only administrators"));
+}
+
+// ---- F-APPS-44 (tests first): the server program of the private store: Build now, Choose a binary file, the wrong-CPU message ------------------------------
+
+/// Deploy of the private store on the first cluster up to the plan card, and a yes.
+fn deploy_store(h: &mut H) {
+    key(h, 'd');
+    press(h, UiKey::Enter); // the cluster
+    press(h, UiKey::Enter); // the plan: a yes
+}
+
+#[test]
+fn a_missing_server_program_stops_the_deploy_on_a_card_that_names_what_was_found_and_nothing_is_deployed() {
+    let (m, mut h) = page();
+    m.set_server_missing(Some(true));
+    choose(&mut h, 4);
+    deploy_store(&mut h);
+    assert!(h.app.p.asking() && !h.app.p.form_open(), "a card, not a failed line: {}", status(&h));
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("No static iyakki-store-server for x86_64") && q.contains("aarch64") && q.contains("Build now"), "{q}");
+    assert!(m.calls().is_empty(), "nothing was deployed, built or changed");
+    press(&mut h, UiKey::Esc);
+    assert!(m.calls().is_empty() && !h.app.p.form_open());
+}
+
+#[test]
+fn build_now_shows_the_exact_command_runs_as_a_job_and_the_deploy_continues_by_itself() {
+    let (m, mut h) = page();
+    m.set_server_missing(Some(true));
+    choose(&mut h, 4);
+    deploy_store(&mut h);
+    press(&mut h, UiKey::Enter); // what now
+    assert!(h.app.p.form_open());
+    assert!(has_text(&h.record(), "Build it now"), "{:?}", h.record().texts());
+    fill(&mut h, &[F::S, F::S]);
+    let q = h.app.p.question().unwrap();
+    assert!(q.contains("BUILD") && q.contains("cargo build") && q.contains("WRITES"), "the exact command is shown first: {q}");
+    press(&mut h, UiKey::Esc);
+    assert!(m.calls().is_empty(), "a no builds nothing");
+    deploy_store(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::S, F::S]);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(m.calls(), vec!["build private-store lab".to_string()]);
+    assert!(status(&h).contains("Building iyakki-store-server"), "{}", status(&h));
+    tick(&mut h);
+    assert!(m.audit_log().contains(&("platform.build".to_string(), "iyakki-store-server job 7 succeeded".to_string())));
+    assert_eq!(m.calls(), vec!["build private-store lab".to_string(), "deploy private-store lab".to_string()], "the deploy goes on when the build succeeded");
+    tick(&mut h);
+    assert!(m.audit_log().iter().any(|(a, _)| a == "platform.deploy"));
+}
+
+#[test]
+fn a_chosen_file_for_the_wrong_cpu_or_a_dynamic_one_is_refused_in_words_and_a_good_one_continues_the_deploy() {
+    let (m, mut h) = page();
+    m.set_server_missing(Some(true));
+    choose(&mut h, 4);
+    deploy_store(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::C(1), F::T("/files/wrong-arm")]);
+    assert!(h.app.p.form_open(), "the form stays so the path can be changed");
+    assert!(status(&h).contains("static aarch64") && status(&h).contains("needs x86_64"), "the wrong-CPU message: {}", status(&h));
+    assert!(m.calls().is_empty());
+    press(&mut h, UiKey::Esc);
+    deploy_store(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::C(1), F::T("/files/dynamic")]);
+    assert!(status(&h).contains("dynamically linked"), "{}", status(&h));
+    press(&mut h, UiKey::Esc);
+    deploy_store(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::C(1), F::S]);
+    assert!(h.app.p.form_open() && status(&h).contains("path"), "an empty path keeps the form: {}", status(&h));
+    press(&mut h, UiKey::Esc);
+    deploy_store(&mut h);
+    press(&mut h, UiKey::Enter);
+    fill(&mut h, &[F::C(1), F::T("/files/store-x86")]);
+    assert_eq!(m.calls(), vec!["choose private-store lab /files/store-x86".to_string(), "deploy private-store lab".to_string()]);
+    assert!(m.audit_log().contains(&("platform.choose-binary".to_string(), "iyakki-store-server /files/store-x86".to_string())));
+}
+
+#[test]
+fn when_it_cannot_be_built_here_only_the_file_and_the_docs_are_offered_and_the_docs_change_nothing() {
+    let (m, mut h) = page();
+    m.set_server_missing(Some(false));
+    choose(&mut h, 4);
+    deploy_store(&mut h);
+    assert!(h.app.p.question().unwrap().contains("not possible yet"), "{:?}", h.app.p.question());
+    press(&mut h, UiKey::Enter);
+    assert!(!has_text(&h.record(), "Build it now"), "no Build now when it cannot be built: {:?}", h.record().texts());
+    fill(&mut h, &[F::C(1), F::S]); // the docs
+    assert!(h.app.p.asking() && h.app.p.question().unwrap().contains("section 13"), "{:?}", h.app.p.question());
+    press(&mut h, UiKey::Enter);
+    assert!(m.calls().is_empty() && !h.app.p.form_open());
+}
+
+#[test]
+fn the_chat_tools_build_the_server_or_use_a_file_only_after_an_approval_and_say_why_not() {
+    let (m, mut h) = page();
+    let specs = h.app.p.tool_specs();
+    for n in ["platform_service_build_server", "platform_service_use_server_file"] {
+        assert!(specs.iter().find(|t| t.name == n).unwrap_or_else(|| panic!("tool {n}")).ask, "{n}: the person approves a card first");
+    }
+    m.set_server_missing(Some(true));
+    let e = h.app.p.run_tool("platform_service_use_server_file", r#"{"service":"private-store","cluster":"lab","path":"/files/wrong-arm"}"#).unwrap_err();
+    assert!(e.contains("needs x86_64"), "{e}");
+    assert!(m.calls().is_empty());
+    let said = h.app.p.run_tool("platform_service_use_server_file", r#"{"service":"private-store","cluster":"lab","path":"/files/store-x86"}"#).unwrap();
+    assert!(said.contains("Using /files/store-x86"), "{said}");
+    assert!(m.audit_log().contains(&("platform.choose-binary".to_string(), "iyakki-store-server /files/store-x86".to_string())));
+    m.set_server_missing(Some(true));
+    let said = h.app.p.run_tool("platform_service_build_server", r#"{"service":"private-store","cluster":"lab"}"#).unwrap();
+    assert!(said.contains("Building"), "{said}");
+    m.set_server_missing(Some(false));
+    assert!(h.app.p.run_tool("platform_service_build_server", r#"{"service":"private-store","cluster":"lab"}"#).unwrap_err().contains("not possible"));
+    m.set_admin(false);
+    assert!(h.app.p.run_tool("platform_service_build_server", r#"{"service":"private-store","cluster":"lab"}"#).unwrap_err().contains("Only administrators"));
 }

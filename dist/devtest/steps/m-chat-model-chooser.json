@@ -1,0 +1,110 @@
+{
+ "name": "m: CHAT, the Model chip opens the chooser: its groups (Claude, GPT, Gemini, Local; the Try without a key group is not checked) and Manage models; Cancel closes it; Manage models shows the Agents and Models tabs and Close leaves; nothing is chosen, installed or signed in",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "tap": "Model: default"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Manage models"
+  },
+  {
+   "expect-control": "Claude"
+  },
+  {
+   "expect-control": "GPT"
+  },
+  {
+   "expect-control": "Gemini"
+  },
+  {
+   "expect-control": "Local"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "tap": "Model: default"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "tap": "Manage models"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Agents"
+  },
+  {
+   "expect-control": "Models"
+  },
+  {
+   "expect-control": "Back to the models"
+  },
+  {
+   "tap": "Models"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Back to the models"
+  },
+  {
+   "tap": "Agents"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Close"
+  },
+  {
+   "tap": "Close"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "Model: default"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

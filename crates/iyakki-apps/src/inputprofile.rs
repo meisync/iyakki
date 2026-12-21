@@ -138,6 +138,8 @@ fn base_of(code: u16) -> ip::Base {
         Some(Key::Down) => ip::Base::Down,
         Some(Key::Backspace) => ip::Base::Backspace,
         Some(Key::Tab) => ip::Base::Tab,
+        Some(Key::Delete) => ip::Base::Delete,
+        Some(Key::Char('`')) => ip::Base::Grave,
         _ => ip::Base::Other,
     }
 }
@@ -184,6 +186,7 @@ fn event_of(o: Out) -> Option<Event> {
     Some(match o {
         Out::Ctrl(c) => Event::Key(Key::Ctrl(c)),
         Out::Backspace => Event::Key(Key::Backspace),
+        Out::Delete => Event::Key(Key::Delete),
         Out::Nav { dir, shift, ctrl } => {
             let nav = match dir {
                 NavDir::Left => Nav::Left,

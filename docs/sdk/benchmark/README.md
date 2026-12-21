@@ -23,7 +23,7 @@ Purpose: measure how well a model (or a new team member) builds an IYAKKI app wi
 
 ## Validity of the tasks
 
-`reference/T1.lib.rs`, `T2.lib.rs`, `T3.lib.rs` are solutions of the tasks. They were graded with `grade.py` to prove the tests can be passed (see the results at the end of this page). A solution is made by scaffolding the app with `iyakki new-app`, replacing `src/lib.rs` with the reference file and deleting `tests/starter.rs`.
+`reference/T1.lib.rs`, `T2.lib.rs`, `T3.lib.rs` are solutions of the tasks. They were graded with `grade.py` to prove the tests can be passed (see the results at the end of this page). A solution is made by scaffolding the app with `iyakki new-app`, replacing `src/lib.rs` with the reference file and deleting `tests/starter.rs` and the step test `tests/steps.rs` with its folder `tests/steps` (the scaffold's step test needs a step file for the starter counter, which the reference does not have, KI-39930). Run again for real on a Mac build host on 2026-12-17 by the ignored test `iyakki-agent::newapp::tests::the_three_benchmark_reference_solutions_are_graded_pass_in_a_real_scaffold_and_a_seeded_literal_fails`.
 
 ## Results of the reference solutions
 

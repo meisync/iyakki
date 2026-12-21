@@ -101,6 +101,29 @@ pub struct TileApp {
     console_seen: usize,
 }
 
+/// What a tile app's `iyakki.host.saveFile` does after the person said yes. With no host computer to reach (the OS image), the file is written into the
+/// person's own Downloads folder through the core's files facet; the answer is the sentence the app gets, `Err` when nothing was written.
+fn save_into_files(core: &dyn iyakki_core_api::Core, user: &str, name: &str, text: &str) -> Result<String, String> {
+    use iyakki_core_api::files::{self as f, FileChange};
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.starts_with('.') {
+        return Err("the file name is a plain name, without folders".into());
+    }
+    let files = core.files();
+    // the person said yes on the card; the core still checks the path, the size and links, and writes only inside the person's home
+    if files.list(user, "Downloads").is_err() {
+        let ask = files.change(user, &FileChange::MakeDir { dir: String::new(), name: "Downloads".into() })?;
+        files.decide(user, &ask.call, true)?;
+    }
+    let path = f::join("Downloads", name);
+    let ask = files.change(user, &FileChange::Save { path: path.clone(), text: text.to_string() })?;
+    files.decide(user, &ask.call, true)?;
+    // never say saved on the word of the write alone: read it back
+    match files.read_text(user, &path, f::MAX_READ) {
+        Ok(back) if back == text => Ok(format!("Saved {name} in your Downloads folder.")),
+        _ => Err("the file could not be written into your files".into()),
+    }
+}
+
 impl TileApp {
     pub fn new(entry: TileEntry, cx: &AppCx) -> TileApp {
         let mut a = TileApp { title: entry.title.clone(), user: cx.session.user.clone(), entry, rt: None, err: None, doc: None, layout: None, embeds: Vec::new(), marked: Vec::new(), embed_hover: None, embed_scroll: HashMap::new(), embed_pages: HashMap::new(), scroll: 0.0, content_h: 0.0, view_h: 0.0, focus: None, edit: TextField::new("", false), sel: HashMap::new(), dialog: Dialog::None, toast: None, dirty: true, ticks: 0, stamp: 0, leave: false, host_save: None, pending_ai: None, redraw: false, bar: vec![], dev_build: 0, console_seen: 0 };
@@ -325,21 +348,16 @@ impl TileApp {
         let loaded = store.local_catalogs();
         let lives = store.lifecycle(&cx.session.policy, &self.user, &loaded, &Default::default());
         let id = format!("tile:{}", e.name);
-        let mut c = Card::new(&format!("Remove “{}”?", e.title), ERR).danger();
         match store.find_life(&lives, &id) {
             Ok(l) => {
                 let plan = store.plan_remove(&self.user, &lives, l);
-                for line in plan.summary().lines() {
-                    c = c.line(line, Tone::Normal);
-                }
-                c = c.action(Action::new(if plan.has_data() { "Remove, keep its data" } else { "Remove" }, Key::Char('y'), ERR));
-                if plan.has_data() {
-                    c = c.action(Action::new("Remove and delete its data…", Key::Char('d'), ERR));
-                }
+                let shared = matches!(e.scope, iyakki_shared::skills::Scope::Shared);
+                // KI-40400: for an app installed for everyone the data folder holds one saved copy for each person
+                let copies = if shared { plan.data.first().and_then(|(d, _)| std::fs::read_dir(d).ok()).map_or(0, |r| r.filter_map(Result::ok).count()) } else { 0 };
+                remove_card_for(&e.title, &plan.summary(), plan.has_data(), shared, cx.session.policy.manage_skills, copies)
             }
-            Err(e) => c = c.line(&format!("It cannot be removed here: {e}"), Tone::Bad),
+            Err(m) => Card::new(&format!("Remove “{}”?", e.title), ERR).danger().line(&format!("It cannot be removed here: {m}"), Tone::Bad).action(Action::new("Cancel", Key::Esc, MUTED)),
         }
-        c.action(Action::new("Cancel", Key::Esc, MUTED))
     }
 
     fn do_remove(&mut self, cx: &AppCx, delete_data: bool, typed: &str) {
@@ -587,8 +605,21 @@ impl TileApp {
                 Some(Key::Char('y')) => {
                     let (id, name, text) = (r.id, r.args["name"].as_str().unwrap_or("file.txt").to_string(), r.args["text"].as_str().unwrap_or("").to_string());
                     cx.audit.record(&self.user, "tile.savefile", &format!("{} {name}", self.entry.name));
-                    self.host_save = Some((name, text.into_bytes()));
-                    self.answer(id, true, "saved");
+                    if cx.core.host_files().availability(&self.user).is_ok() {
+                        self.host_save = Some((name, text.into_bytes()));
+                        self.answer(id, true, "saved");
+                    } else {
+                        match save_into_files(cx.core.as_ref(), &self.user, &name, &text) {
+                            Ok(words) => {
+                                self.toast = Some((words, self.ticks + 90));
+                                self.answer(id, true, "saved");
+                            }
+                            Err(e) => {
+                                cx.audit.record(&self.user, "tile.savefile.failed", &format!("{} {name}: {e}", self.entry.name));
+                                self.answer(id, false, &e);
+                            }
+                        }
+                    }
                     return true;
                 }
                 Some(Key::Esc) => {
@@ -1158,5 +1189,86 @@ mod embed_paint_tests {
         let many = TileEmbedData { heading: "h".into(), lines: (0..100).map(|i| format!("row {i}")).collect(), progress: None };
         let t = painted("dash", Some(&many));
         assert!(t.len() > 3 && t.len() < 40, "{}", t.len());
+    }
+}
+
+/// The Remove card of an installed app. KI-40401: an app installed for everyone is not removable by a person who may not do that, and the card says
+/// so up front instead of offering the choices (it used to refuse only after the answer, in a toast). KI-40400: with the choice open, the card says
+/// that deleting the data deletes every person's saved copy (`copies` of them).
+fn remove_card_for(title: &str, summary: &str, has_data: bool, shared: bool, can_shared: bool, copies: usize) -> Card {
+    let mut c = Card::new(&format!("Remove “{title}”?"), ERR).danger();
+    if shared && !can_shared {
+        return c.line("This app is installed for everyone on this computer. Only an operator or an administrator can remove it; ask one of them.", Tone::Bad).action(Action::new("Close", Key::Esc, MUTED));
+    }
+    if shared {
+        c = c.line("This app is installed for everyone: removing it takes it away from every person.", Tone::Warn);
+    }
+    for line in summary.lines() {
+        c = c.line(line, Tone::Normal);
+    }
+    if shared && has_data {
+        let who = if copies == 0 { "every person's saved data".to_string() } else { format!("every person's saved data ({copies} saved cop{})", if copies == 1 { "y" } else { "ies" }) };
+        c = c.line(&format!("Deleting its data deletes {who}, not only yours. Remove, keep its data leaves all of it."), Tone::Warn);
+    }
+    c = c.action(Action::new(if has_data { "Remove, keep its data" } else { "Remove" }, Key::Char('y'), ERR));
+    if has_data {
+        c = c.action(Action::new("Remove and delete its data…", Key::Char('d'), ERR));
+    }
+    c.action(Action::new("Cancel", Key::Esc, MUTED))
+}
+
+#[cfg(test)]
+mod remove_card_tests {
+    use super::*;
+
+    fn text(c: &Card) -> String {
+        c.lines.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join("\n")
+    }
+
+    // KI-40400 (written before the fix)
+    #[test]
+    fn the_card_of_a_shared_app_says_that_deleting_its_data_deletes_every_persons_data() {
+        let c = remove_card_for("Notes", "REMOVE Notes\n", true, true, true, 2);
+        assert!(text(&c).contains("every person's saved data (2 saved copies)"), "{}", text(&c));
+        assert!(c.actions.iter().any(|a| a.label.starts_with("Remove and delete")));
+        let mine = remove_card_for("Notes", "REMOVE Notes\n", true, false, true, 0);
+        assert!(!text(&mine).contains("every person"), "{}", text(&mine));
+    }
+
+    // KI-40401 (written before the fix)
+    #[test]
+    fn a_person_who_may_not_remove_what_is_for_everyone_is_told_up_front_and_offered_no_remove() {
+        let c = remove_card_for("Notes", "REMOVE Notes\n", true, true, false, 2);
+        assert!(text(&c).contains("Only an operator or an administrator can remove it"), "{}", text(&c));
+        assert!(c.actions.iter().all(|a| !a.label.starts_with("Remove")), "{:?}", c.actions.iter().map(|a| a.label.clone()).collect::<Vec<_>>());
+        let own = remove_card_for("Notes", "REMOVE Notes\n", true, false, false, 0);
+        assert!(own.actions.iter().any(|a| a.label == "Remove and delete its data…"));
+    }
+}
+
+#[cfg(test)]
+mod save_file_tests {
+    use super::*;
+
+    #[test]
+    fn with_no_host_computer_a_saved_file_is_written_into_downloads_through_the_core_and_can_be_read_back() {
+        let cx = crate::apps::tests::cx_with_admin_store("tile-save-file");
+        let words = save_into_files(cx.core.as_ref(), "root", "probe-out.txt", "hello").expect("the save is written");
+        assert!(words.contains("Downloads") && words.contains("probe-out.txt"), "{words}");
+        assert_eq!(cx.core.files().read_text("root", "Downloads/probe-out.txt", 1000).unwrap(), "hello", "the file is there, not only said to be");
+        // replacing it again works
+        save_into_files(cx.core.as_ref(), "root", "probe-out.txt", "second").unwrap();
+        assert_eq!(cx.core.files().read_text("root", "Downloads/probe-out.txt", 1000).unwrap(), "second");
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_written_is_an_error_to_the_app_never_saved() {
+        let cx = crate::apps::tests::cx_with_admin_store("tile-save-file-bad");
+        for bad in ["", "a/b.txt", ".hidden", "..", "x\\y"] {
+            let e = save_into_files(cx.core.as_ref(), "root", bad, "t").unwrap_err();
+            assert!(!e.is_empty() && !e.contains("saved"), "{bad:?}: {e}");
+        }
+        assert!(save_into_files(cx.core.as_ref(), "root", "big.txt", &"x".repeat(iyakki_core_api::files::MAX_SAVE + 1)).is_err());
+        assert!(cx.core.files().read_text("root", "Downloads/big.txt", 10).is_err(), "nothing was written");
     }
 }

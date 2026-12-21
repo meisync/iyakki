@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: INBOX task form on a real machine, priority is a choice (Previous/Next) not a text field; nothing is saved (Cancel)
-row: F-SDK-8905, F-SDK-2493
+# F-SDK-2493 not named here: the feature-sha below attests the Feature text of F-SDK-8905 only, and the Feature text of F-SDK-2493 is another one (its clauses were never attested by this scenario).
+row: F-SDK-8905
 targets: real
 feature-sha: 34e57fd2383ef964
 doc: INBOX Tasks: the New task form shows Title, Due, Priority and Notes; the priority goes normal, high, low and back by the choice buttons; Cancel leaves no task

@@ -112,6 +112,21 @@ pub fn walk_key(k: Key, ctrl: bool, shift: bool, alt: bool, wanted: bool) -> Key
     }
 }
 
+/// KI-28001: what a key from outside the key reader (a chord of the dev client) becomes for an app that did not opt in to the second walk key: the plain
+/// Tab (Shift+Tab goes back), as the key reader makes it of a person's Ctrl+Tab. An opted-in app, and every other key, is left as it is.
+pub fn plain_unless_walk(k: Key, wanted: bool) -> Key {
+    match k {
+        Key::CtrlTab { back } if !wanted => {
+            if back {
+                Key::BackTab
+            } else {
+                Key::Tab
+            }
+        }
+        other => other,
+    }
+}
+
 /// A typed character with Alt held (and neither Ctrl nor Super) becomes `Key::Alt` when asked for; anything else stays as it is.
 pub fn alt_key(k: Key, ctrl: bool, alt: bool, meta: bool, wanted: bool) -> Key {
     match k {
@@ -168,7 +183,7 @@ static VOICE_CHORD: std::sync::Mutex<Option<((bool, bool, bool, bool), String)>>
 
 /// The shell sets the chord from the settings every few seconds (`None`: the assistant is off, the key does nothing).
 pub fn set_voice_chord(name: Option<&str>) {
-    let parsed = name.and_then(|n| crate::input_hooks::hooks().valid_shortcut(n).ok()).map(|n| {
+    let parsed = name.and_then(|n| iyakki_shared::geminilive::valid_shortcut(n).ok()).map(|n| {
         let parts: Vec<&str> = n.split('+').collect();
         let (mods, key) = parts.split_at(parts.len() - 1);
         let has = |m: &str| mods.contains(&m);
@@ -180,14 +195,18 @@ pub fn set_voice_chord(name: Option<&str>) {
 fn voice_chord_hit(code: u16, meta: bool, ctrl: bool, alt: bool, shift: bool) -> bool {
     let g = VOICE_CHORD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some((mods, key)) = g.as_ref() else { return false };
-    if *mods != (meta, ctrl, alt, shift) {
+    // the modifiers as the person means them: in the Mac profile Super is Command and Alt is Option by their print (undoing the driver's swap)
+    let mac = crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac;
+    let (sup, opt) = if mac && crate::inputprofile::swap_in_effect() { (alt, meta) } else { (meta, alt) };
+    if *mods != (sup, ctrl, opt, shift) {
         return false;
     }
-    // the Mac profile keeps Command+letter for its own shortcuts (copy, paste, ...)
-    if mods.0 && !mods.1 && !mods.2 && crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac {
+    // the Mac profile keeps Command+letter (and Command+Shift+letter) for its own shortcuts (copy, paste, ...)
+    if mac && mods.0 && !mods.1 && !mods.2 {
         return false;
     }
     match translate(code, false, false) {
+        Some(Key::Char(' ')) => key == "Space",
         Some(Key::Char(c)) => c.to_ascii_uppercase().to_string() == *key,
         Some(Key::F(n)) => format!("F{n}") == *key,
         _ => false,
@@ -399,6 +418,7 @@ impl InputState {
     /// An event of a touch screen, mapped onto the display rectangle `target` of the desktop (`None`: no display owns it).
     /// Positions come out as desktop positions; the pointer follows the finger.
     pub fn feed_touch(&mut self, r: Raw, dev: &crate::touchmap::TouchDev, target: Option<&crate::touchmap::OutRect>) -> crate::touchscreen::TouchOut {
+        self.touches.set_multi_swipe(touch_multi_swipe());
         let out = self.touches.feed(r, dev, target);
         // what the touch screen decided about a sweep, for `iyakki dev pad trace` (a direction, a share of the width and words)
         for n in self.touches.take_notes() {
@@ -406,7 +426,7 @@ impl InputState {
                 None => crate::padtrace::WAITING.to_string(),
                 Some(why) => format!("ignored: {why}"),
             };
-            crate::padtrace::note(crate::padtrace::PadDecision { source: crate::padtrace::SCREEN.into(), fingers: 1, right: n.right, travel_pct: n.travel_pct, outcome, ..Default::default() });
+            crate::padtrace::note(crate::padtrace::PadDecision { source: crate::padtrace::SCREEN.into(), fingers: n.fingers, right: n.right, travel_pct: n.travel_pct, outcome, ..Default::default() });
         }
         for e in &out.events {
             if let Event::MouseMove(x, y) | Event::MouseDown(x, y) | Event::MouseUp(x, y) = e {
@@ -435,6 +455,18 @@ impl InputState {
     /// A touch screen was unplugged: a finger still on it is lifted.
     pub fn touch_gone(&mut self, key: &str) -> Vec<Event> {
         self.touches.gone(key)
+    }
+
+    /// Called every pass of the input loop, fingers or not: a finger held still for the menu time opens the context menu while it is
+    /// still down (`Touches::tick`).
+    pub fn touch_tick(&mut self) -> Vec<Event> {
+        let out = self.touches.tick();
+        for e in &out {
+            if let Event::MouseMove(x, y) | Event::MouseRight(x, y) = e {
+                (self.x, self.y) = (*x, *y);
+            }
+        }
+        out
     }
 
     /// The touch screens held now are `now`, the ones held a moment ago `before`: whatever state a screen that left, or came back under
@@ -548,9 +580,21 @@ impl InputState {
                     self.shift = r.value != 0;
                     // a Shift+click extends a text selection: the shell reads this while it handles the press
                     crate::ui::set_shift_held(self.shift);
+                    // Shift+Super (Super first, then Shift): the running-apps switcher (F-SHELL-APPTREE)
+                    if r.value == 1 && self.meta && !self.ctrl && !self.alt && crate::inputprofile::resolved() != iyakki_shared::inputprofile::Resolved::Mac {
+                        out.push(Event::Fn(crate::fnkeys::FnKey::AppSwitcher, true));
+                        out.push(Event::Fn(crate::fnkeys::FnKey::AppSwitcher, false));
+                    }
                 }
                 29 | 97 => self.ctrl = r.value != 0,
-                125 | 126 => self.meta = r.value != 0,
+                // 125 and 126 are Super whatever the layout calls it (Meta, Logo, Windows, Command); Shift first, then Super, opens the switcher too
+                125 | 126 => {
+                    self.meta = r.value != 0;
+                    if r.value == 1 && self.shift && !self.ctrl && !self.alt && crate::inputprofile::resolved() != iyakki_shared::inputprofile::Resolved::Mac {
+                        out.push(Event::Fn(crate::fnkeys::FnKey::AppSwitcher, true));
+                        out.push(Event::Fn(crate::fnkeys::FnKey::AppSwitcher, false));
+                    }
+                }
                 56 | 100 => {
                     self.alt = r.value != 0;
                     if r.value == 1 {
@@ -602,12 +646,14 @@ impl InputState {
                         out.push(Event::Layout(k));
                     }
                 }
-                // Control+Command+Q (as on a Mac) asks to sign out, Control+Command+L (the owner's habit, next to Super+L) locks the screen,
+                // Control+Command+Q (as on a Mac) locks, Control+Shift+Command+Q asks to sign out, Control+Command+L (the owner's habit, next to Super+L) locks the screen,
                 // in the Mac profile; Control+Option does the same (the Option/Command swap may or may not reach the keyboard). In the PC
                 // profile Control+Windows+Q signs out and Control+Windows+L locks (Super+L below). Command+L alone stays the browser's
                 16 if self.ctrl && r.value == 1 && self.lock_chord_mod() => {
-                    out.push(Event::Fn(crate::fnkeys::FnKey::SignOut, true));
-                    out.push(Event::Fn(crate::fnkeys::FnKey::SignOut, false));
+                    // as macOS: Control+Command+Q locks, Control+Shift+Command+Q signs out; the PC profile keeps Control+Windows+Q for sign out
+                    let key = if crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac && !self.shift { crate::fnkeys::FnKey::Lock } else { crate::fnkeys::FnKey::SignOut };
+                    out.push(Event::Fn(key, true));
+                    out.push(Event::Fn(key, false));
                 }
                 38 if self.ctrl && r.value == 1 && self.lock_chord_mod() => {
                     out.push(Event::Fn(crate::fnkeys::FnKey::Lock, true));
@@ -795,6 +841,17 @@ pub fn request_home_swipe(on: bool, fingers: u8) {
     use std::sync::atomic::Ordering::SeqCst;
     SWIPE_ON.store(on, SeqCst);
     SWIPE_FINGERS.store(if fingers == 2 { 2 } else { 3 }, SeqCst);
+}
+
+static TOUCH_MULTI_SWIPE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Two and three fingers on a touch screen turn the groups of Home (takes effect with the next touch event; on unless turned off).
+pub fn request_touch_multi_swipe(on: bool) {
+    TOUCH_MULTI_SWIPE.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+pub fn touch_multi_swipe() -> bool {
+    TOUCH_MULTI_SWIPE.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 /// (on, fingers) as last requested; the shell asks it too, for the one-finger swipe of a touch screen.
@@ -1711,6 +1768,17 @@ mod tests {
         assert_eq!(walk_key(Key::Char('a'), true, false, false, true), Key::Char('a'));
     }
 
+    /// KI-28001 (test first): a Ctrl+Tab chord of the dev client (`iyakki dev input chord ctrl+tab`) is made as `Key::CtrlTab` for every app, but a real keyboard
+    /// gives an app that did not opt in the plain Tab; the chord must do the same, or it is dropped where a person's keys are not.
+    #[test]
+    fn a_ctrl_tab_chord_is_the_plain_tab_for_an_app_that_did_not_ask_for_the_walk_key() {
+        assert_eq!(plain_unless_walk(Key::CtrlTab { back: false }, false), Key::Tab);
+        assert_eq!(plain_unless_walk(Key::CtrlTab { back: true }, false), Key::BackTab);
+        assert_eq!(plain_unless_walk(Key::CtrlTab { back: false }, true), Key::CtrlTab { back: false }, "an opted-in app gets it as it is");
+        assert_eq!(plain_unless_walk(Key::Tab, false), Key::Tab);
+        assert_eq!(plain_unless_walk(Key::F(6), false), Key::F(6));
+    }
+
     #[test]
     fn the_key_reader_gives_ctrl_tab_to_a_tile_that_asked_and_plain_tab_to_the_rest() {
         let mut st = InputState::new(800, 600);
@@ -2451,6 +2519,133 @@ mod profile_tests {
     }
 
     #[test]
+    fn shift_and_super_together_open_the_app_switcher_in_either_order_on_both_super_keys_and_never_on_a_mac_or_with_ctrl_or_alt() {
+        let _shared = iyakki_testkit::process_lock(iyakki_testkit::names::INPUT);
+        let open = vec![Event::Fn(crate::fnkeys::FnKey::AppSwitcher, true), Event::Fn(crate::fnkeys::FnKey::AppSwitcher, false)];
+        let feed = |st: &mut InputState, code: u16, on: bool| st.feed(Raw { typ: EV_KEY, code, value: on as i32 }, None);
+        profile("pc", None, false);
+        let mut st = InputState::new(100, 100);
+        for (shift, sup) in [(42, 125), (54, 126), (42, 126)] {
+            assert!(feed(&mut st, shift, true).is_empty(), "Shift alone does nothing");
+            assert_eq!(feed(&mut st, sup, true), open, "Shift, then Super ({sup}, Meta or Logo)");
+            feed(&mut st, sup, false);
+            feed(&mut st, shift, false);
+            assert!(feed(&mut st, sup, true).is_empty(), "Super alone does nothing");
+            assert_eq!(feed(&mut st, shift, true), open, "Super, then Shift");
+            feed(&mut st, shift, false);
+            feed(&mut st, sup, false);
+        }
+        // Ctrl or Alt held: the other chords (views, panes, accessibility) own the keys
+        feed(&mut st, 29, true);
+        feed(&mut st, 125, true);
+        assert!(feed(&mut st, 42, true).is_empty());
+        feed(&mut st, 42, false);
+        feed(&mut st, 125, false);
+        feed(&mut st, 29, false);
+        feed(&mut st, 56, true);
+        feed(&mut st, 125, true);
+        assert!(feed(&mut st, 42, true).is_empty());
+        feed(&mut st, 42, false);
+        feed(&mut st, 125, false);
+        feed(&mut st, 56, false);
+        // the Mac profile keeps Command+Shift for its own shortcuts
+        profile("mac", None, true);
+        feed(&mut st, 125, true);
+        assert!(feed(&mut st, 42, true).is_empty(), "Command+Shift is the Mac's");
+        feed(&mut st, 42, false);
+        feed(&mut st, 125, false);
+        profile("pc", None, true);
+    }
+
+    #[test]
+    fn on_a_mac_keyboard_command_v_pastes_and_never_starts_the_voice_assistant_and_ctrl_option_v_does() {
+        let _shared = iyakki_testkit::process_lock(iyakki_testkit::names::INPUT);
+        let voice = vec![Event::Fn(crate::fnkeys::FnKey::VoiceAssist, true)];
+        let mut st = InputState::new(100, 100);
+        // the default as the shell hands it over for a Mac keyboard: Super+V becomes Ctrl+Alt+V
+        profile("mac", None, true);
+        set_voice_chord(Some(&iyakki_shared::geminilive::effective_key("Super+V", true)));
+        hold(&mut st, 125, true); // Command
+        assert_eq!(press(&mut st, 47), vec![Event::Key(Key::Ctrl('v'))], "Command+V is paste");
+        hold(&mut st, 125, false);
+        // a stored Super+V (an old file, or a hand edit) must still be paste on a Mac keyboard
+        set_voice_chord(Some("Super+V"));
+        hold(&mut st, 125, true);
+        assert_eq!(press(&mut st, 47), vec![Event::Key(Key::Ctrl('v'))], "Command+V never starts the assistant");
+        hold(&mut st, 125, false);
+        set_voice_chord(Some("Super+Shift+V"));
+        hold(&mut st, 125, true);
+        hold(&mut st, 42, true);
+        assert!(!press(&mut st, 47).contains(&voice[0]), "Command+Shift+V is paste without format");
+        hold(&mut st, 42, false);
+        hold(&mut st, 125, false);
+        // Control+Option+V (Option is Alt unless the driver swaps)
+        set_voice_chord(Some("Ctrl+Alt+V"));
+        hold(&mut st, 29, true);
+        hold(&mut st, 56, true);
+        assert_eq!(press(&mut st, 47), voice, "Ctrl+Option+V");
+        hold(&mut st, 56, false);
+        // with the driver's swap in effect the Option key arrives as Meta: still Ctrl+Option+V
+        profile("mac", Some(true), true);
+        hold(&mut st, 125, true);
+        assert_eq!(press(&mut st, 47), voice, "Ctrl+Option+V with Option swapped to Meta");
+        hold(&mut st, 125, false);
+        hold(&mut st, 56, true); // that is Command now
+        assert!(!press(&mut st, 47).contains(&voice[0]), "Ctrl+Command+V is not the voice key");
+        hold(&mut st, 56, false);
+        hold(&mut st, 29, false);
+        // a PC keyboard keeps Super+V
+        profile("pc", None, false);
+        set_voice_chord(Some("Super+V"));
+        hold(&mut st, 125, true);
+        assert_eq!(press(&mut st, 47), voice, "Super+V on a PC keyboard");
+        hold(&mut st, 125, false);
+        set_voice_chord(Some("Ctrl+Shift+Space"));
+        hold(&mut st, 29, true);
+        hold(&mut st, 42, true);
+        assert_eq!(press(&mut st, 57), voice, "Ctrl+Shift+Space");
+        hold(&mut st, 42, false);
+        hold(&mut st, 29, false);
+        set_voice_chord(None);
+    }
+
+    #[test]
+    fn the_mac_profile_locks_with_control_command_q_and_signs_out_with_control_shift_command_q() {
+        let lock = vec![Event::Fn(crate::fnkeys::FnKey::Lock, true), Event::Fn(crate::fnkeys::FnKey::Lock, false)];
+        let out = vec![Event::Fn(crate::fnkeys::FnKey::SignOut, true), Event::Fn(crate::fnkeys::FnKey::SignOut, false)];
+        let mut st = InputState::new(100, 100);
+        profile("mac", None, true);
+        hold(&mut st, 29, true);
+        hold(&mut st, 125, true);
+        assert_eq!(press(&mut st, 16), lock, "Control+Command+Q locks, as macOS");
+        assert_eq!(press(&mut st, 38), lock, "Control+Command+L locks too");
+        hold(&mut st, 42, true);
+        assert_eq!(press(&mut st, 16), out, "Control+Shift+Command+Q signs out");
+        hold(&mut st, 42, false);
+        hold(&mut st, 125, false);
+        hold(&mut st, 29, false);
+        profile("pc", None, false);
+        hold(&mut st, 29, true);
+        hold(&mut st, 125, true);
+        assert_eq!(press(&mut st, 16), out, "Control+Windows+Q signs out on a PC keyboard");
+        hold(&mut st, 125, false);
+        hold(&mut st, 29, false);
+    }
+
+    #[test]
+    fn mac_option_delete_and_command_backtick_reach_the_tile() {
+        let mut st = InputState::new(100, 100);
+        profile("mac", None, true);
+        hold(&mut st, 56, true);
+        assert_eq!(press(&mut st, 111), vec![Event::Key(Key::Nav { nav: Nav::Right, shift: true, ctrl: true }), Event::Key(Key::Delete)]);
+        hold(&mut st, 56, false);
+        hold(&mut st, 125, true);
+        assert!(matches!(press(&mut st, 41).as_slice(), [Event::Layout(_)]), "Command+` switches windows");
+        hold(&mut st, 125, false);
+        profile("pc", None, false);
+    }
+
+    #[test]
     fn super_plus_l_locks_the_screen_on_a_pc_keyboard_and_command_l_stays_the_browsers() {
         let lock = vec![Event::Fn(crate::fnkeys::FnKey::Lock, true), Event::Fn(crate::fnkeys::FnKey::Lock, false)];
         let mut st = InputState::new(100, 100);
@@ -2485,16 +2680,19 @@ mod profile_tests {
     }
 
     #[test]
-    fn control_command_q_signs_out_and_control_command_l_locks_in_the_mac_profile() {
+    fn control_command_q_locks_and_control_shift_command_q_signs_out_in_the_mac_profile() {
         let lock = vec![Event::Fn(crate::fnkeys::FnKey::Lock, true), Event::Fn(crate::fnkeys::FnKey::Lock, false)];
         let out = vec![Event::Fn(crate::fnkeys::FnKey::SignOut, true), Event::Fn(crate::fnkeys::FnKey::SignOut, false)];
         let mut st = InputState::new(100, 100);
         profile("mac", None, true);
         hold(&mut st, 125, true); // Command alone: Q does nothing, as before
         assert_eq!(press(&mut st, 16), vec![], "Command+Q does nothing");
-        hold(&mut st, 29, true); // and Control with it asks to sign out
-        assert_eq!(press(&mut st, 16), out, "Control+Command+Q signs out");
+        hold(&mut st, 29, true); // and Control with it locks, as macOS does
+        assert_eq!(press(&mut st, 16), lock, "Control+Command+Q locks");
         assert_eq!(press(&mut st, 38), lock, "Control+Command+L locks");
+        hold(&mut st, 42, true);
+        assert_eq!(press(&mut st, 16), out, "Control+Shift+Command+Q signs out");
+        hold(&mut st, 42, false);
         hold(&mut st, 29, false);
         assert_ne!(press(&mut st, 38), lock, "Command+L alone is still the browser's address bar");
         hold(&mut st, 125, false);
@@ -2516,7 +2714,7 @@ mod profile_tests {
         profile("mac", Some(true), true);
         hold(&mut st, 56, true);
         hold(&mut st, 29, true);
-        assert_eq!(press(&mut st, 16), out, "the swapped Command key");
+        assert_eq!(press(&mut st, 16), lock, "the swapped Command key");
         assert_eq!(press(&mut st, 38), lock, "the swapped Command key locks");
         hold(&mut st, 29, false);
         hold(&mut st, 56, false);
@@ -2526,7 +2724,7 @@ mod profile_tests {
     /// The raw stream a Mac keyboard really sends: scan-code (EV_MSC) and sync events around every key, Command and Control on either
     /// side, the saved swap setting agreeing or not with what the driver does, and an unrecognised keyboard under Automatic.
     #[test]
-    fn control_command_q_signs_out_and_l_locks_for_every_way_a_keyboard_reaches_the_shell() {
+    fn control_command_q_locks_in_the_mac_profile_and_l_locks_for_every_way_a_keyboard_reaches_the_shell() {
         let _shared = iyakki_testkit::process_lock(iyakki_testkit::names::INPUT); // flaky: the process-wide state below is shared with the other tests of this run
         let lock = vec![Event::Fn(crate::fnkeys::FnKey::Lock, true), Event::Fn(crate::fnkeys::FnKey::Lock, false)];
         let out = vec![Event::Fn(crate::fnkeys::FnKey::SignOut, true), Event::Fn(crate::fnkeys::FnKey::SignOut, false)];
@@ -2544,7 +2742,7 @@ mod profile_tests {
                 let mac = choice == "mac" || (choice.is_empty() && apple);
                 let expect = mac || cmd == 125 || cmd == 126;
                 for ctl in [29u16, 97] {
-                    for (code, want) in [(16u16, &out), (38, &lock)] {
+                    for (code, want) in [(16u16, if mac { &lock } else { &out }), (38, &lock)] {
                         let mut st = InputState::new(100, 100);
                         profile(choice, swap, apple);
                         send(&mut st, ctl, 1);
@@ -2557,7 +2755,7 @@ mod profile_tests {
                         let what = format!("choice {choice:?} swap {swap:?} apple {apple} cmd {cmd} ctrl {ctl} key {code}");
                         assert_eq!(&first == want, expect, "{what}: {first:?}");
                         if code == 16 {
-                            assert!(!first.contains(&Event::Fn(crate::fnkeys::FnKey::Lock, true)), "{what}: Q never locks");
+                            assert!(mac || !first.contains(&Event::Fn(crate::fnkeys::FnKey::Lock, true)), "{what}: Q locks only in the Mac profile");
                         } else {
                             assert!(!first.contains(&Event::Fn(crate::fnkeys::FnKey::SignOut, true)), "{what}: L never signs out");
                         }

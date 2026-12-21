@@ -1,0 +1,62 @@
+{
+ "name": "h15: GIT, Search field: typed text narrows the repositories (none match, hp-demo is gone) and the list returns after clear; nothing is cloned",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "GIT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Hosts"
+  },
+  {
+   "expect-control": "Clone from address\u2026"
+  },
+  {
+   "tap": "Search"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "type": "nosuchrepo"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "nosuchrepo"
+  },
+  {
+   "expect-no-text": "hp-demo"
+  },
+  {
+   "clear": "Search"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "hp-demo"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

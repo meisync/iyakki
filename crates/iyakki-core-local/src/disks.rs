@@ -6,7 +6,8 @@
 //! safety rules.
 //!
 //! Rules that hold everywhere:
-//! * the drive that holds the running system (`/`, `/boot`, the `IYAKKI-BOOT` and `IYAKKI-DATA` volumes, swap in use) is never
+//! * the drive that holds the running system (`/`, `/boot`, the volumes mounted for the running system at `/.stage1/boot` and
+//!   `/var/lib/iyakki`, swap in use: decided by what is really in use, never by the label alone) is never
 //!   unmounted, ejected or changed;
 //! * nothing is ever forced: a busy drive is not unmounted, and the people or programs using it are named;
 //! * who may do what follows the role (administrators and operators: any drive; users: removable drives only; guests: none);
@@ -271,12 +272,14 @@ fn base(p: &str) -> &str {
     p.rsplit('/').next().unwrap_or(p)
 }
 
+/// A volume with one of the system's own labels. The label alone never protects it (an old IYAKKI-DATA volume from an earlier install
+/// is only data); it only makes opening it for writing ask for one more confirmation.
 fn is_system_label(l: &str) -> bool {
     l == "IYAKKI-BOOT" || l == "IYAKKI-DATA"
 }
 
 fn is_system_mount(mp: &str) -> bool {
-    iyakki_usb::drives::critical_mount(mp) || mp.starts_with("/var/lib/iyakki") || mp.starts_with("/run/iyakki")
+    iyakki_usb::drives::critical_mount(mp) || mp.starts_with("/var/lib/iyakki") || mp.starts_with("/run/iyakki") || mp == "/.stage1" || mp.starts_with("/.stage1/")
 }
 
 fn fnv(h: &mut u64, s: &str) {
@@ -489,7 +492,7 @@ impl Disks {
                     } else if p.swap_in_use {
                         format!("{} is in use as swap space", p.name)
                     } else {
-                        format!("{} is an IYAKKI system volume ({})", p.name, p.label)
+                        format!("{} is in use by the running system", p.name)
                     };
                     break;
                 }
@@ -508,7 +511,7 @@ impl Disks {
         mountpoints.dedup();
         let space = mountpoints.first().and_then(|m| self.env.space(m));
         let mounted_ro = mounts.first().is_some_and(|m| m.opts.split(',').any(|o| o == "ro"));
-        let system = mountpoints.iter().any(|m| is_system_mount(m)) || is_system_label(&probe.label) || swap;
+        let system = mountpoints.iter().any(|m| is_system_mount(m)) || swap;
         let unlocked = probe.crypt.is_some() && self.env.canonical(&crate::disks_crypt::mapper_path(name)).is_some();
         Part { name: name.to_string(), path: format!("/dev/{name}"), number, start_bytes: start, size_bytes: size, fs: probe.fs, label: probe.label, uuid: probe.uuid, mountpoints, space, mounted_ro, swap_in_use: swap, system, type_name: type_name.unwrap_or_default(), crypt: probe.crypt, unlocked }
     }
@@ -591,6 +594,9 @@ impl Disks {
         }
         let mut forced_ro = None;
         let mut rdonly = opts.read_only;
+        if is_system_label(&p.label) && !opts.read_only && !opts.confirm_iyakki_volume && !d.read_only && !p.fs.read_only_always() {
+            return Err(format!("{} looks like an IYAKKI data volume (an old one that this system is not using). Open it read-only to look at the files, or confirm to open it for writing.", p.name));
+        }
         if d.read_only {
             rdonly = true;
             forced_ro = Some("the drive is write-protected".to_string());

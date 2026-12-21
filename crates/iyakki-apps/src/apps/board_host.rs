@@ -19,6 +19,10 @@ pub struct HostLink {
     acts: Mutex<Vec<HostAct>>,
     /// The IDE's current auto-assign setting as the board's words (`ask`, `auto`, `leave`), written by the IDE on every beat (F-SDK-6202); none before the first.
     policy: Mutex<Option<String>>,
+    /// Whether the IDE holds this workspace read-only (another session has it), written by the IDE on every beat (F-SDK-966).
+    read_only: std::sync::atomic::AtomicBool,
+    /// What the IDE has to say about an act the board handed off (an agent that started, or why it could not), once.
+    said: Mutex<Vec<(String, bool)>>,
 }
 
 impl HostLink {
@@ -34,6 +38,31 @@ impl HostLink {
     /// The IDE says its current auto-assign setting.
     pub fn set_policy(&self, word: &str) {
         *self.policy.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(word.to_string());
+    }
+
+    /// The IDE says whether it holds the workspace read-only.
+    pub fn set_read_only(&self, yes: bool) {
+        self.read_only.store(yes, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The IDE has a sentence for the person about an act it was handed (the newest few are kept).
+    pub fn say(&self, text: &str, ok: bool) {
+        let mut q = self.said.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if q.len() >= 8 {
+            q.remove(0);
+        }
+        q.push((text.to_string(), ok));
+    }
+
+    /// The oldest sentence not yet taken.
+    pub fn take_said(&self) -> Option<(String, bool)> {
+        let mut q = self.said.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if q.is_empty() { None } else { Some(q.remove(0)) }
+    }
+
+    /// Whether the IDE last said the workspace is read-only.
+    pub fn read_only(&self) -> bool {
+        self.read_only.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// What the IDE last said about auto-assign, or none.

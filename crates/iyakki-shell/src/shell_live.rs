@@ -32,7 +32,7 @@ impl Shell {
     }
 
     /// Nothing is drawn over the screen that moves on its own (no card, popover, toast, sign or dialog), whoever signed in.
-    fn overlay_free(&self) -> bool {
+    pub(super) fn overlay_free(&self) -> bool {
         self.session.is_some()
             && !self.ws_active()
             && self.ctx.is_none()

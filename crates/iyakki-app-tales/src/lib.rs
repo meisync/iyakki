@@ -17,7 +17,6 @@
 use iyakki_ui_sdk::app::{Flow, UiApp};
 use iyakki_ui_sdk::canvas::{fit, Canvas, Hit, Role, TextStyle};
 use iyakki_ui_sdk::chatview::wrap;
-use iyakki_ui_sdk::assistant::ToolSpec;
 use iyakki_ui_sdk::cx::UiCx;
 use iyakki_ui_sdk::event::{Mods, UiEvent, UiKey};
 use iyakki_ui_sdk::geom::Rect;
@@ -38,6 +37,8 @@ use iyakki_ui_sdk::widgets::{self, ButtonSpec, ButtonVariant};
 
 mod more;
 mod player;
+mod toolbar;
+pub mod bg;
 #[cfg(all(target_arch = "wasm32", feature = "tile"))]
 mod guest;
 
@@ -64,7 +65,7 @@ pub const HELP: [&str; 5] = [
     "TALES writes a story from your idea: type it in the box, choose who it is for, the kind, the length, the language and the tone, and press Create story (Ctrl+Enter). The model writes it while the page shows it; it gets no tools and cannot touch your files.",
     "A new story is not kept until you press Save story (v). The Library tab lists the saved ones: Enter opens, f makes a favourite, x deletes (asked first).",
     "Read (Space) reads the story aloud with the voice you set in Settings, Voice, and shows the sentence being said; s stops; b and n go to the previous and next sentence, r replays. Text goes to another machine only after you said yes to that machine.",
-    "p makes a PDF of a saved story in Downloads.",
+    "p makes a PDF of a saved story, kept beside the story.",
     "Pictures, the chat that changes a story, saved sound and the model chooser are in the usual screen of Tales; this version does not have them yet.",
 ];
 
@@ -89,6 +90,8 @@ const A_REPLAY: u32 = 17;
 const A_SPEED: u32 = 18;
 const A_VOICE: u32 = 19;
 const A_LEVEL: u32 = 20;
+/// Cancel on the progress row of a story that is being asked for (`bg.rs`).
+const A_CANCEL_START: u32 = 21;
 const A_TABS: u32 = 100;
 const A_AUDIENCE: u32 = 140;
 const A_GENRE: u32 = 170;
@@ -104,11 +107,17 @@ const A_MODEL: u32 = 420;
 const PICKER_BASE: u32 = 2000;
 const _: () = assert!(iyakki_ui_sdk::modelpicker::ACTIONS < 1_000);
 const A_PREF: u32 = 421;
+/// The button under the "no model" banner: open Settings on its Models page.
+const A_SETTINGS: u32 = 425;
+/// The app and the page the shell opens for [`A_SETTINGS`] and the picker's last row (the same as the Chat's).
+const SETTINGS_APP: &str = "settings-classic";
+const SETTINGS_MODELS: &str = "tab:models";
 const A_REVISE: u32 = 430;
 const A_VERSIONS: u32 = 431;
 const A_PICS: u32 = 432;
 const A_AUDIO: u32 = 433;
 const A_REDRAW: u32 = 440;
+#[allow(dead_code)] // the form is no longer opened by Change (chat route); kept for forms to come
 const A_FORM: u32 = 500;
 /// Row `i` of the library is `A_ROW + i`.
 const A_ROW: u32 = 1000;
@@ -129,6 +138,8 @@ const PANEL_SHARE: f32 = 0.45;
 const SENTENCE_LINES: usize = 4;
 /// F-SDK-3111: how strong the accent is behind the sentence being read (of 255); the sentence stays readable in every Look.
 pub(crate) const LIT_ALPHA: u8 = 90;
+/// How strong the accent is behind the word being said (of 255): stronger than the sentence's light.
+pub(crate) const WORD_ALPHA: u8 = iyakki_ui_sdk::multiline::WORD_ALPHA;
 const MESSAGE_LINES: usize = 3;
 /// How often the library and the writing model are looked at again, in the host's milliseconds.
 const LOOK_MS: u64 = 2000;
@@ -150,34 +161,7 @@ fn pick_label<T: Copy>(all: &[T], id: fn(T) -> &'static str, label: fn(T) -> &'s
     })
 }
 
-/// The tools the app offers to the person's assistant: three free reads (the library, the story on the page, a story's text) and an asking tool for every change a
-/// control makes: write, stop writing, open, save, favourite, delete, PDF, read aloud and its pause, resume and stop.
-pub fn tool_specs() -> Vec<ToolSpec> {
-    let none = "{\"type\":\"object\",\"properties\":{}}";
-    let id = "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}";
-    let mut v = vec![
-        ToolSpec::new("tales_library_list", "List the person's saved stories (id, title, genre, words, favourite), newest first", none, false),
-        ToolSpec::new("tales_story_status", "Say what the story page shows: the title, whether the model is still writing, whether it is saved, whether it is being read aloud", none, false),
-        ToolSpec::new("tales_story_text", "Give the text of the story on the page (the title and every paragraph)", none, false),
-        ToolSpec::new(
-            "tales_write",
-            "Ask the writing model for a story from an idea (audience: kids, teens, adults; genre, length and tone by their names on the Write tab; language by name)",
-            "{\"type\":\"object\",\"properties\":{\"idea\":{\"type\":\"string\"},\"audience\":{\"type\":\"string\"},\"genre\":{\"type\":\"string\"},\"length\":{\"type\":\"string\"},\"tone\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"}},\"required\":[\"idea\"]}",
-            true,
-        ),
-        ToolSpec::new("tales_write_stop", "Stop the model writing; what came so far stays", none, true),
-        ToolSpec::new("tales_open", "Open a saved story on the story page (id from tales_library_list)", id, true),
-        ToolSpec::new("tales_save", "Keep the story on the page in the library", none, true),
-        ToolSpec::new("tales_favourite", "Turn the star of the saved story on the page on or off", none, true),
-        ToolSpec::new("tales_pdf", "Make a PDF of the saved story on the page in the person's Downloads", none, true),
-        ToolSpec::new("tales_delete", "Delete a saved story with its text for good (id from tales_library_list)", id, true),
-        ToolSpec::new("tales_read", "Read the story on the page aloud; a voice on another machine asks the person first", none, true),
-        ToolSpec::new("tales_read_control", "Pause, resume or stop the reading aloud, or go to the previous or next sentence, or replay from the first", "{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"description\":\"pause, resume, stop, previous, next or replay\"}},\"required\":[\"action\"]}", true),
-    ];
-    v.extend(more::tools_more());
-    v.extend(player::tools_player());
-    v
-}
+pub use iyakki_ui_sdk::talestools::{declaration, tool_specs};
 
 /// What the page shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -212,7 +196,7 @@ struct Open {
 }
 
 pub struct TalesApp {
-    port: Box<dyn TalesPort>,
+    port: bg::PortSlot,
     view: View,
     tabs: TabStrip,
     idea: MultiLine,
@@ -235,6 +219,10 @@ pub struct TalesApp {
     dlg: Option<Dialog>,
     scroll: ScrollArea,
     route: ScrollRoute,
+    /// Lane talesui: the words of the toolbar buttons, shown after the pointer rests on one or the keyboard focus stays on one.
+    tip: iyakki_ui_sdk::toast::Tooltip,
+    /// Lane talesui: the other app this one asks the shell to open (the Chat on this story), taken once after an event.
+    request: Option<(String, String)>,
     last_look: Option<u64>,
     /// Where each library row was drawn last frame (top, height), so a key can keep the chosen one in view.
     row_at: Vec<(f32, f32)>,
@@ -285,6 +273,27 @@ impl TalesApp {
     /// The app over a port that is not asked yet: the first heartbeat asks. A WASM tile starts like this, because its door to the core opens with the first
     /// event, not while the module is being made (F-SDK-1103).
     pub fn deferred(port: Box<dyn TalesPort>) -> TalesApp {
+        TalesApp::over(bg::PortSlot::plain(port))
+    }
+
+    /// The app over a port that may go to another thread: Create story lends it to a job, so the press never waits for the port (`bg.rs`).
+    pub fn background(port: Box<dyn TalesPort + Send>) -> TalesApp {
+        TalesApp::background_on(port, iyakki_ui_sdk::jobs::Job::new())
+    }
+
+    /// [`TalesApp::background`] with the job (its clock and its workers) given: what a test does.
+    pub fn background_on(port: Box<dyn TalesPort + Send>, job: iyakki_ui_sdk::jobs::Job<bg::Started>) -> TalesApp {
+        let mut app = TalesApp::over(bg::PortSlot::lendable(port, job));
+        app.load();
+        app
+    }
+
+    /// The port is with the job that asks the model for a story (or with one that was cancelled and has not come back yet).
+    pub fn is_starting(&self) -> bool {
+        self.port.is_away()
+    }
+
+    fn over(port: bg::PortSlot) -> TalesApp {
         let mut idea = MultiLine::new(A_TEXT, "Your story idea");
         idea.enter = EnterMode::Newline;
         idea.min_rows = BOX_ROWS;
@@ -319,6 +328,8 @@ impl TalesApp {
             dlg: None,
             scroll: ScrollArea::new(A_SCROLL),
             route: ScrollRoute::new(),
+            tip: iyakki_ui_sdk::toast::Tooltip::new(),
+            request: None,
             last_look: None,
             row_at: Vec::new(),
             hints: Vec::new(),
@@ -350,6 +361,7 @@ impl TalesApp {
         self.ready = self.port.write_ready();
         self.models = self.port.models();
         self.model_id = self.port.model();
+        self.fall_back_from_unlisted_model();
         self.prefs = self.port.prefs();
         self.load_voices();
     }
@@ -432,6 +444,9 @@ impl TalesApp {
     /// Run one of the app's tools (what the person's assistant asked); each calls the function the button calls.
     pub fn run_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
         let args = Args::parse(args_json)?;
+        if self.port.is_away() {
+            return Err(bg::STARTING.into());
+        }
         self.msg = None;
         let said = |me: &TalesApp, ok: &str| match &me.msg {
             Some((m, false)) => Err(m.clone()),
@@ -603,8 +618,11 @@ impl TalesApp {
 
     /// Check the options and ask the model for the story.
     pub fn create(&mut self) {
-        if self.is_writing() {
+        if self.is_writing() || self.port.is_away() {
             return;
+        }
+        if self.port.lender().is_some() {
+            return self.create_in_background();
         }
         if !self.port.allowed() {
             self.say("Tales is not enabled for your account.", false);
@@ -632,6 +650,79 @@ impl TalesApp {
         self.open = Some(Open { story: Story::default(), saved: None, opts, writing: true });
         self.view = View::Story;
         self.scroll.to_top();
+    }
+
+    /// Create story with a port that can be lent (`bg.rs`): the options are checked here, the port's three calls run on a worker, the page is shown now.
+    fn create_in_background(&mut self) {
+        let opts = match self.options().validated() {
+            Ok(o) => o,
+            Err(e) => {
+                self.say(e, false);
+                return;
+            }
+        };
+        // what is being read stops with the start (the port is told on the worker)
+        self.streamed = None;
+        self.job = None;
+        self.state = ReadState::idle();
+        let asked = opts.clone();
+        let lent = self.port.lender().is_some_and(|l| l.lend(bg::ASKING, move |p, ctl| Ok(bg::start_on(p, &asked, &|| ctl.cancelled()))));
+        if !lent {
+            return;
+        }
+        self.msg = None;
+        self.idea.set_focus(false);
+        self.open = Some(Open { story: Story::default(), saved: None, opts, writing: false });
+        self.view = View::Story;
+        self.scroll.to_top();
+    }
+
+    /// The person does not want the story that is being asked for: the Write tab is back now; the port is told to stop when it is home.
+    fn cancel_start(&mut self) {
+        let Some(l) = self.port.lender() else { return };
+        if !l.job.is_running() {
+            return;
+        }
+        l.job.cancel();
+        self.open = None;
+        self.view = View::Home;
+        self.say("Stopped. No story was written.", true);
+    }
+
+    /// The heartbeat while the port is away: when it is home, the answer of the start is acted on.
+    fn poll_start(&mut self) {
+        let Some(over) = self.port.lender().and_then(bg::settled) else { return };
+        match over {
+            // cancelled: whatever the port began is stopped, and the lists are read again
+            None => {
+                self.port.write_stop();
+                self.look();
+            }
+            Some(Ok(bg::Started::Writing)) => {
+                if let Some(o) = self.open.as_mut() {
+                    o.writing = true;
+                }
+            }
+            Some(Ok(bg::Started::Stopped)) => self.start_failed(None),
+            Some(Ok(bg::Started::Refused(e))) | Some(Err(e)) => self.start_failed(Some(e)),
+            Some(Ok(bg::Started::NotReady(e))) => {
+                self.ready = Err(e.clone());
+                self.start_failed(Some(e));
+            }
+        }
+    }
+
+    fn start_failed(&mut self, why: Option<String>) {
+        self.open = None;
+        self.view = View::Home;
+        if let Some(e) = why {
+            self.say(e, false);
+        }
+    }
+
+    /// What the page draws while the port is away: the status line with the seconds.
+    fn start_view(&self) -> Option<iyakki_ui_sdk::jobs::JobView> {
+        self.port.lender_ref().filter(|l| l.is_away()).and_then(|l| l.job.view())
     }
 
     pub fn stop_writing(&mut self) {
@@ -1239,6 +1330,10 @@ impl TalesApp {
     fn draw_write(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, view_w: f32, view_h: f32, origin: (f32, f32)) -> f32 {
         let (body, gap, pad) = (m.size(TypeRole::Body), m.gap(Space::Md), m.gap(Space::Md));
         let mut y = 0.0;
+        // a start that was cancelled is still with the port (`bg.rs`): say why a press does nothing for a moment
+        if self.port.is_away() {
+            y = para(c, m, 0.0, y, view_w, TypeRole::Small, th.muted, TextStyle::Regular, "Finishing the request that was stopped…", 1) + gap;
+        }
         // a writing model has to exist before anything can be written
         if let Err(why) = self.ready.clone() {
             let lines = wrap(c, body, TextStyle::Regular, &why, view_w - BOTH_SIDES * pad);
@@ -1246,6 +1341,8 @@ impl TalesApp {
             widgets::surface(c, th, m, Rect::new(0.0, y, view_w, h), th.card, Radius::Md, false);
             let ny = para(c, m, pad, y + pad, view_w - BOTH_SIDES * pad, TypeRole::Body, th.amber, TextStyle::Regular, &why, lines.len());
             y = ny + pad + gap;
+            // one sentence, and the way out: a button that opens Settings on the Models page
+            y = self.draw_buttons(c, th, m, 0.0, y, view_w, &[("Open Settings > Models".to_string(), A_SETTINGS, None)], false) + gap;
         }
         if view_w >= WIDE_MIN {
             return self.draw_write_wide(c, th, m, y, view_w, view_h, origin);
@@ -1366,37 +1463,14 @@ impl TalesApp {
     fn draw_story(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, view_w: f32) -> f32 {
         let (gap, body) = (m.gap(Space::Md), m.size(TypeRole::Body));
         let mut y = 0.0;
-        let (writing, saved) = (self.is_writing(), self.open.as_ref().and_then(|o| o.saved.clone()));
-        let has_story = self.open.as_ref().is_some_and(|o| !o.story.blocks.is_empty());
-        // the buttons first, so they are in view
-        let active = self.state.active();
-        let paused = self.state.status == Reading::Paused;
-        let play = if active { if paused { "Resume" } else { "Pause" } } else { "Read" };
-        let fav = if saved.as_ref().is_some_and(|e| e.favourite) { "Remove from favourites" } else { "Add to favourites" };
-        let extra = self.story_extra_buttons();
-        let mut specs = vec![ButtonSpec { key_hint: Some("Space"), enabled: active || has_story, ..ButtonSpec::new(play, if active { A_PAUSE } else { A_READ }, true) }];
-        if active {
-            specs.push(ButtonSpec { key_hint: Some("b"), ..ButtonSpec::new("Previous sentence", A_PREV_SENTENCE, false) });
-            specs.push(ButtonSpec { key_hint: Some("n"), ..ButtonSpec::new("Next sentence", A_NEXT_SENTENCE, false) });
-            specs.push(ButtonSpec { key_hint: Some("r"), ..ButtonSpec::new("Replay", A_REPLAY, false) });
-            specs.push(ButtonSpec { key_hint: Some("s"), ..ButtonSpec::new("Stop reading", A_STOP_READ, false) });
+        let writing = self.is_writing();
+        // the model is being asked (`bg.rs`): the line with the seconds and Cancel; the toolbar comes with the story
+        if let Some(v) = self.start_view() {
+            let r = iyakki_ui_sdk::jobs::progress_row(c, th, m, Rect::new(0.0, y, view_w, 0.0), &v, Some(A_CANCEL_START));
+            return r.bottom() + gap;
         }
-        let chips = self.chips();
-        for (label, action, key) in &chips {
-            specs.push(ButtonSpec { key_hint: Some(key), ..ButtonSpec::new(label, *action, false) });
-        }
-        if writing {
-            specs.push(ButtonSpec { key_hint: Some("w"), ..ButtonSpec::new("Stop writing", A_STOP_WRITE, false) });
-        }
-        specs.push(ButtonSpec { key_hint: Some("v"), enabled: has_story && !writing && saved.is_none(), ..ButtonSpec::new("Save story", A_SAVE, false) });
-        if saved.is_some() {
-            specs.push(ButtonSpec { key_hint: Some("f"), ..ButtonSpec::new(fav, A_FAV, false) });
-            specs.push(ButtonSpec { key_hint: Some("p"), ..ButtonSpec::new("Make PDF", A_PDF, false) });
-            specs.push(ButtonSpec { key_hint: Some("x"), danger: true, ..ButtonSpec::new("Delete story", A_DELETE, false) });
-        }
-        specs.extend(extra.iter().map(|(l, a, on)| ButtonSpec { enabled: *on, ..ButtonSpec::new(l, *a, false) }));
-        specs.push(ButtonSpec::new("Back", A_BACK, false));
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, view_w, 0.0), &specs).bottom + gap;
+        // the toolbar first, so it is in view (lane talesui: one row of icon buttons; its height does not change)
+        y = self.draw_toolbar(c, th, m, y, view_w);
 
         // the sentence being said and the progress
         if self.job.is_some() {
@@ -1456,9 +1530,28 @@ impl UiApp for TalesApp {
     fn tool_specs(&self) -> Vec<iyakki_ui_sdk::assistant::ToolSpec> {
         tool_specs()
     }
+    fn declaration(&self) -> iyakki_ui_sdk::declare::AppDecl {
+        declaration()
+    }
     fn run_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
         TalesApp::run_tool(self, tool, args_json)
     }
+    /// KI-24300: `story:<id>` puts a saved story on the page (the core saved it a moment ago, so the library is read again first); anything else is not for Tales.
+    fn open_item(&mut self, item: &str) {
+        let Some(id) = item.strip_prefix("story:") else { return };
+        if self.port.is_away() {
+            return;
+        }
+        self.look();
+        if let Some(i) = self.library.iter().position(|e| e.id == id) {
+            self.sel = i;
+            self.open_entry(i);
+        }
+    }
+    fn take_request(&mut self) -> Option<(String, String)> {
+        self.request.take()
+    }
+
     fn id(&self) -> &'static str {
         ID
     }
@@ -1489,13 +1582,38 @@ impl UiApp for TalesApp {
         true
     }
 
+    /// The bar of a story that is being asked for moves on its own (`bg.rs`).
+    fn wants_frames(&self) -> bool {
+        self.port.is_away()
+    }
+
     fn wants_all_keys(&self) -> bool {
         true
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
         self.route.track(ev, cx.hover.at);
+        if self.port.is_away() {
+            // the port is with a job (`bg.rs`): nothing here may ask it. The heartbeat looks for its return; Cancel, Back and Esc give the start up; the page scrolls.
+            match ev {
+                UiEvent::Tick => {
+                    self.tip.update(cx.hover.action, cx.hover.at);
+                    self.tip.tick();
+                    self.poll_start();
+                }
+                UiEvent::Action(A_CANCEL_START) | UiEvent::Action(A_BACK) | UiEvent::Action(A_STOP_WRITE) | UiEvent::Key(UiKey::Esc) => self.cancel_start(),
+                UiEvent::Action(A_DISMISS) => self.msg = None,
+                UiEvent::Action(a) if self.scroll.owns(*a) => {
+                    self.scroll.action(*a);
+                }
+                UiEvent::Wheel(_) | UiEvent::Gesture(_) | UiEvent::Pointer(_) => self.scroll_event(ev),
+                _ => {}
+            }
+            return Flow::Stay;
+        }
         if matches!(ev, UiEvent::Tick) {
+            self.tip.update(cx.hover.action, cx.hover.at);
+            self.tip.tick();
             if self.pending {
                 self.load();
             }
@@ -1598,7 +1716,8 @@ impl UiApp for TalesApp {
         }
 
         // the answer to the last action
-        if let Some((text, good)) = self.msg.clone() {
+        // the sentence of the banner (no model set up) is said once: the line above the page does not repeat it
+        if let Some((text, good)) = self.msg.clone().filter(|(t, _)| self.ready.as_ref().err() != Some(t) || self.view != View::Home) {
             let top = y;
             y = para(c, &m, x, y, width, TypeRole::Small, if good { th.ok } else { th.err }, TextStyle::Regular, &text, MESSAGE_LINES);
             c.hit(Rect::new(x, top, width, (y - top).max(m.min_target())), Hit::new(A_DISMISS, "Dismiss message", Role::Button).with_value(text));
@@ -1631,8 +1750,11 @@ impl UiApp for TalesApp {
         if self.picker.is_open() {
             self.picker.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
         }
+        self.tip.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
     }
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod bg_tests;

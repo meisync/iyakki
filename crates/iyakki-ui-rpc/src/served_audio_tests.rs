@@ -150,6 +150,10 @@ impl Drop for Machine {
 
 /// A machine with accounts ann (administrator), bob (plain) and gus (guest: voice off), a made-up reader, speaker and microphone.
 fn machine(tag: &str, with_mic: bool) -> Machine {
+    machine_with_audio(tag, with_mic, vec![1, 2, 3, 4])
+}
+
+fn machine_with_audio(tag: &str, with_mic: bool, audio: Vec<i16>) -> Machine {
     let dir = std::env::temp_dir().join(format!("iyakki-audio-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -168,7 +172,7 @@ fn machine(tag: &str, with_mic: bool) -> Machine {
     v.record_cmd = "core-recorder -q".into();
     let env = Arc::new(FakeEnv { v: Mutex::new(v), heard: Mutex::default() });
     let story = Arc::new(FakeStory::default());
-    let rec = with_mic.then(|| Arc::new(FakeRecorders { mics: vec![Mic { id: "hw:1,0".into(), label: "Built in".into(), usb: false }], audio: vec![1, 2, 3, 4], ..Default::default() }));
+    let rec = with_mic.then(|| Arc::new(FakeRecorders { mics: vec![Mic { id: "hw:1,0".into(), label: "Built in".into(), usb: false }], audio, ..Default::default() }));
     let helpers = Arc::new(FakeHelpers { sinks: Mutex::default(), rec });
     let clock = Arc::new(AtomicU64::new(1_000));
     let c2 = clock.clone();
@@ -759,4 +763,99 @@ fn a_core_capture_that_is_cancelled_or_stopped_tells_the_core_exactly_once() {
     let core = Arc::new(CountingCore::default());
     assert!(capture_of(&core).stop().is_err());
     assert_eq!(lock(&core.calls).as_slice(), ["discard 5"]);
+}
+
+// ---- seamless dictation in the core: the recording is cut at pauses and read while it goes on (F-SDK-7510)
+
+use iyakki_voice_model::dictstream::StreamEvent;
+
+/// A second of voice after a quarter of a second of a quiet room (the recording learns the room from its first moments).
+fn a_second_of_voice() -> Vec<i16> {
+    let quiet = std::iter::repeat_n(20i16, 4_000);
+    quiet.chain((0..16_000).map(|i| if (i / 8) % 2 == 0 { 3000 } else { -3000 })).collect()
+}
+
+#[test]
+fn a_streamed_dictation_needs_the_card_gives_events_and_keeps_the_sound_in_the_core() {
+    let m = machine_with_audio("stream", true, a_second_of_voice());
+    m.sign_in(1, "bob");
+    let o = m.recording();
+    assert_eq!(o.serve(&m.reg(1), "start_stream", json!(["dictation"])).unwrap_err(), NO_CARD, "no card, no microphone");
+    o.serve(&m.reg(1), "approve", json!(["dictation"])).unwrap();
+    let id = o.serve(&m.reg(1), "start_stream", json!(["dictation"])).unwrap();
+    assert_eq!(id, json!(1));
+    assert_eq!(o.serve(&m.reg(1), "state", json!([1])).unwrap(), json!("recording"));
+    let none: Vec<StreamEvent> = serde_json::from_value(o.serve(&m.reg(1), "words", json!([1])).unwrap()).unwrap();
+    assert!(none.is_empty(), "nothing has been said yet, and asking never waits");
+    let rest: Vec<StreamEvent> = serde_json::from_value(o.serve(&m.reg(1), "finish", json!([1])).unwrap()).unwrap();
+    assert!(rest.contains(&StreamEvent::Text { n: 1, text: "hello world".into() }), "{rest:?}");
+    assert_eq!(o.serve(&m.reg(1), "state", json!([1])).unwrap(), json!("none"), "the microphone is let go");
+    let a = m.audit_text();
+    assert!(a.contains("bob via the UI program: start dictation ok") && a.contains("bob via the UI program: stop dictation ok"), "{a}");
+    assert!(!a.contains("hello world"), "the words are never in the audit: {a}");
+}
+
+#[test]
+fn a_streamed_dictation_that_is_discarded_is_never_read_and_the_words_call_refuses_another_account() {
+    let m = machine("stream-discard", true);
+    m.sign_in(1, "bob");
+    m.sign_in(2, "ann");
+    let o = m.recording();
+    o.serve(&m.reg(1), "approve", json!(["dictation"])).unwrap();
+    o.serve(&m.reg(1), "start_stream", json!(["dictation"])).unwrap();
+    assert!(o.serve(&m.reg(2), "words", json!([1])).is_err(), "another account cannot read bob's words, and asking ends his recording");
+    assert_eq!(o.serve(&m.reg(1), "state", json!([1])).unwrap(), json!("none"), "the microphone is let go");
+    assert!(m.env.heard.lock().unwrap().is_empty(), "nothing was sent to the engine");
+}
+
+#[test]
+fn the_old_start_still_gives_one_text_at_stop_so_other_users_of_the_recording_are_unchanged() {
+    let m = machine("stream-old", true);
+    m.sign_in(1, "bob");
+    let o = m.recording();
+    o.serve(&m.reg(1), "approve", json!(["dictation"])).unwrap();
+    let id = record(&m, 1, &o, "dictation").unwrap();
+    assert_eq!(o.serve(&m.reg(1), "stop", json!([id])).unwrap(), json!("hello world"));
+}
+
+#[derive(Default)]
+struct StreamingCore {
+    calls: Mutex<Vec<String>>,
+}
+impl CaptureCalls for StreamingCore {
+    fn level(&self, _id: u64) -> f32 {
+        0.2
+    }
+    fn state(&self, _id: u64) -> String {
+        "recording".into()
+    }
+    fn stop(&self, _id: u64) -> Result<String, String> {
+        unreachable!()
+    }
+    fn discard(&self, id: u64) -> Result<(), String> {
+        lock(&self.calls).push(format!("discard {id}"));
+        Ok(())
+    }
+    fn words(&self, id: u64) -> Vec<StreamEvent> {
+        lock(&self.calls).push(format!("words {id}"));
+        vec![StreamEvent::Text { n: 1, text: "so far".into() }]
+    }
+    fn finish(&self, id: u64) -> Result<Vec<StreamEvent>, String> {
+        lock(&self.calls).push(format!("finish {id}"));
+        Ok(vec![StreamEvent::Text { n: 2, text: "the rest".into() }])
+    }
+}
+
+#[test]
+fn a_streaming_core_capture_asks_for_words_and_finishes_without_discarding() {
+    use iyakki_voice_model::voicedesk::Capture;
+    let core = Arc::new(StreamingCore::default());
+    let mut cap: Box<dyn Capture> = Box::new(CoreCapture::streaming(core.clone(), 7));
+    assert!(cap.streams() && !cap.keeps_sound());
+    assert_eq!(cap.take_words(), vec![StreamEvent::Text { n: 1, text: "so far".into() }]);
+    assert_eq!(cap.finish_words().unwrap(), vec![StreamEvent::Text { n: 2, text: "the rest".into() }]);
+    assert_eq!(lock(&core.calls).as_slice(), ["words 7", "finish 7"], "a finished recording is not discarded afterwards");
+    let core = Arc::new(StreamingCore::default());
+    drop(Box::new(CoreCapture::streaming(core.clone(), 8)) as Box<dyn Capture>);
+    assert_eq!(lock(&core.calls).as_slice(), ["discard 8"], "a page that is left lets the microphone go");
 }

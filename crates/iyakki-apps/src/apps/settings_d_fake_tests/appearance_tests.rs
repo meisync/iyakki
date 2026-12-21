@@ -59,19 +59,20 @@ fn pinning_and_unpinning_apps_keeps_the_dock_list_and_stops_at_ten() {
 }
 
 #[test]
-fn the_sdk_version_of_edit_and_cli_is_the_persons_choice_and_audited() {
+fn the_new_screens_of_edit_are_the_default_and_cli_is_the_persons_choice_and_both_are_audited() {
     let p = FakeDevicePort::new(false, "ap-sdk");
     let mut a = app_on(Tab::Appearance);
-    assert!(!p.sdk_app_chosen("edit"));
-    a.handle_appearance(&Key::Char('t'), &p);
+    // owner 2026-12-16: EDIT opens the new screens by default, CLI waits for the person (KI-4040), so the first t goes back and the first T goes forward
     assert!(p.sdk_app_chosen("edit") && !p.sdk_app_chosen("cli"));
+    a.handle_appearance(&Key::Char('t'), &p);
+    assert!(!p.sdk_app_chosen("edit") && !p.sdk_app_chosen("cli"));
     assert!(a.status().is_some_and(|s| s.1 && s.0.contains("next time the app is opened")));
     a.handle_appearance(&Key::Char('T'), &p);
     assert!(p.sdk_app_chosen("cli"));
     a.handle_appearance(&Key::Char('t'), &p);
-    assert!(!p.sdk_app_chosen("edit"));
+    assert!(p.sdk_app_chosen("edit"));
     let audit: Vec<String> = p.audited().into_iter().map(|l| l.1).collect();
-    assert_eq!(audit, ["edit on", "cli on", "edit off"]);
+    assert_eq!(audit, ["edit off", "cli on", "edit on"]);
 }
 
 #[test]

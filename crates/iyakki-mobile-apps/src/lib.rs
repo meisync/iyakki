@@ -10,15 +10,28 @@
 //! * [`ide`]: the AI IDE at phone size over that port: the agent inbox (every run of every workspace, the workspace switcher with its
 //!   progress, one agent's conversation with reply, pause, resume, stop and the answer in place).
 //!
+//! * [`browse`]: the workspace browser (F-MOB-176..180): folders, text previews and the runs of a workspace, read under `work.read`.
+//! * [`features`]: the feature browser (F-MOB-183..187): the computer's feature matrix as pages of rows, one row's detail, and run or open where the core offers a call.
 //! * [`ffi`]: the same as a WebAssembly module with a small C-style interface, served by the computer to its client page.
 //! * [`view`]: the Mobile view of one computer as the page holds it: the AI IDE's phone app under the OS top bar over the link (F-MOB-49).
 //!
 //! The lines ride the client session as `port_call` and `port_answer` (F-MOB-48: `iyakki-remote` `clientsession/port.rs`, the scopes kept
 //! per device in the approval book, the chat tools `mobile_view` and `mobile_scopes`). HOW TO REMOVE: delete this crate, its workspace and
 //! layer lines, `iyakki-apps` `apps/mobile_view.rs` and the `port_call` of the session and the two screens.
+pub mod actions;
+pub mod browse;
+pub mod browse_app;
+pub mod features_app;
+pub mod screens;
+pub mod shell_app;
+pub mod core_side;
+pub mod features;
 pub mod ffi;
 pub mod ide;
+pub mod inbox;
+pub mod questions_app;
 pub mod remote;
+pub mod remote_browse;
 pub mod scope;
 pub mod serve;
 pub mod view;

@@ -1,31 +1,52 @@
-iyakki-display-list 1 800 480
+iyakki-display-list 3 800 480
 grad 0 0 800 480 fef7ffff f7f2faff
 text 20 8 17 1d1b20ff bold Tales
 hit 20 8 760 22.95 0 text Tales
 text 20 38.95 13 1b6b34ff regular Saved%20%22The%20Moon%20Boat%22%20in%20the%20library.
 hit 20 38.95 760 24 13 button Dismiss%20message
 clip 20 64.5 760 395.5
-rrect 20 64.5 63.3 24 12 6750a4ff
-text 34.25 69 15 ffffffff bold Read
-hit 20 64.5 63.3 24 4 button Read
-text 101.55 69 15 5e5a66ff bold Save%20story
-hit 87.3 64.5 115.5 24 8 button Save%20story
-text 221.05 69 15 6750a4ff bold Add%20to%20favourites
-hit 206.8 64.5 176.4 24 9 button Add%20to%20favourites
-text 401.45 69 15 6750a4ff bold Make%20PDF
-hit 387.2 64.5 98.1 24 10 button Make%20PDF
-rrect 489.30002 64.5 132.9 24 12 b3261eff
-text 503.55002 69 15 ffffffff bold Delete%20story
-hit 489.30002 64.5 132.9 24 11 button Delete%20story
-text 640.45 69 15 6750a4ff bold Change%20it
-hit 626.2 64.5 106.799995 24 430 button Change%20it
-text 34.250004 97 15 6750a4ff bold Make%20pictures
-hit 20 92.5 141.6 24 432 button Make%20pictures
-text 179.85 97 15 6750a4ff bold Back
-hit 165.6 92.5 63.3 24 12 button Back
-text 20 124.5 17 1d1b20ff bold The%20Moon%20Boat
-text 20 155.45 14 1d1b20ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
-text 20 182.35 14 1d1b20ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
+rrect 20 64.5 24 24 12 6750a4ff
+path ffffffff - 0 M27.71:69.87;L37.85:76.5;L27.71:83.13;Z
+hit 20 64.5 24 24 4 button Read
+rrect 56 64.5 24 24 12 e6e0e9ff
+path - 5e5a66ff 1.5 M62.15:69.48;L73.85:69.48;Q75.020004:69.48:75.020004:70.65;L75.020004:82.35;Q75.020004:83.520004:73.85:83.520004;L62.15:83.520004;Q60.98:83.520004:60.98:82.35;L60.98:70.65;Q60.98:69.48:62.15:69.48;Z
+path - 5e5a66ff 1.5 M64.490005:69.48;L71.51:69.48;Q71.9:69.48:71.9:69.87;L71.9:73.77;Q71.9:74.16:71.51:74.16;L64.490005:74.16;Q64.1:74.16:64.1:73.77;L64.1:69.87;Q64.1:69.48:64.490005:69.48;Z
+path - 5e5a66ff 1.5 M64.490005:77.67;L71.51:77.67;Q71.9:77.67:71.9:78.06;L71.9:83.130005;Q71.9:83.520004:71.51:83.520004;L64.490005:83.520004;Q64.1:83.520004:64.1:83.130005;L64.1:78.06;Q64.1:77.67:64.490005:77.67;Z
+hit 56 64.5 24 24 8 button Save%20story
+rrect 84 64.5 24 24 12 e8def8ff
+path - 1d1b20ff 1.5 M96:83.325;C88.2:77.475:89.175:70.65:93.075:70.65;C95.025:70.65:96:72.21:96:72.99;C96:72.21:96.975:70.65:98.925:70.65;C102.825:70.65:103.8:77.475:96:83.325;Z
+hit 84 64.5 24 24 9 button Add%20to%20favourites
+rrect 112 64.5 24 24 12 e8def8ff
+path - 1d1b20ff 1.5 M118.54:68.7;L126.34:68.7;L130.23999:72.6;L130.23999:84.3;L118.54:84.3;Z
+path - 1d1b20ff 1.5 M126.34:68.7;L126.34:72.6;L130.23999:72.6
+path - 1d1b20ff 1.5 M120.88:77.475;L127.9:77.475
+path - 1d1b20ff 1.5 M120.88:80.79;L127.9:80.79
+hit 112 64.5 24 24 10 button Make%20PDF
+rrect 140 64.5 24 24 12 e8def8ff
+path - 1d1b20ff 1.5 M146.54001:81.96;L147.70999:78.06;L155.12:70.65;L157.85:73.38;L150.44:80.79;Z
+path - 1d1b20ff 1.5 M153.56:72.21;L156.29001:74.94
+path - 1d1b20ff 1.5 M146.15:83.91;L152:83.91
+hit 140 64.5 24 24 430 button Change%20it
+rrect 168 64.5 24 24 12 e8def8ff
+path - 1d1b20ff 1.5 M173.76:70.26;L186.24:70.26;Q187.8:70.26:187.8:71.82;L187.8:81.18;Q187.8:82.74:186.24:82.74;L173.76:82.74;Q172.2:82.74:172.2:81.18;L172.2:71.82;Q172.2:70.26:173.76:70.26;Z
+path 1d1b20ff - 0 M178.05:74.55;C178.05:75.30389:177.43889:75.915:176.685:75.915;C175.9311:75.915:175.32:75.30389:175.32:74.55;C175.32:73.79611:175.9311:73.185:176.685:73.185;C177.43889:73.185:178.05:73.79611:178.05:74.55;Z
+path - 1d1b20ff 1.5 M172.98:81.57;L178.05:76.89;L181.56:80.01;L183.9:78.06;L187.02:81.18
+hit 168 64.5 24 24 432 button Make%20pictures
+rrect 204 64.5 24 24 12 e8def8ff
+path - 1d1b20ff 1.5 M218.925:70.65;L213.075:76.5;L218.925:82.35
+hit 204 64.5 24 24 12 button Back
+rrect 232 64.5 24 24 12 b3261eff
+path - ffffffff 1.5 M236.98:71.82;L251.02:71.82
+path - ffffffff 1.5 M241.66:71.82;L241.66:69.48;L246.34:69.48;L246.34:71.82
+path - ffffffff 1.5 M238.93:71.82;L239.71:83.91;L248.29001:83.91;L249.07:71.82
+path - ffffffff 1.5 M242.44:74.94;L242.44:80.79
+path - ffffffff 1.5 M245.56:74.94;L245.56:80.79
+hit 232 64.5 24 24 11 button Delete%20story
+rrect 50 69.3 1 14.400001 0 5e5a66ff
+rrect 198 69.3 1 14.400001 0 5e5a66ff
+text 20 96.5 17 1d1b20ff bold The%20Moon%20Boat
+text 20 127.45 14 1d1b20ff regular A%20boy%20found%20a%20boat%20made%20of%20moonlight.%20He%20stepped%20in%20and%20it%20floated%20up.
+text 20 154.35 14 1d1b20ff regular Far%20above%20the%20roofs%20he%20met%20a%20sleepy%20owl.%20They%20sailed%20on%20until%20morning.
 endclip
 rect 0 0 800 480 1d1b2082
 hit 0 0 800 480 260 button Behind%20the%20dialog

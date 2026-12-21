@@ -677,5 +677,67 @@ class WholeRun(unittest.TestCase):
         self.assertIn("not a folder", err.getvalue())
 
 
+@unittest.skipUnless(HAVE_GIT and shutil.which("cargo"), "git and cargo needed")
+class RealCargo(unittest.TestCase):
+    """F-SDK-8001, lane sdk-70-amd-d19: the REAL cargo of this machine run through the toolbox (the stub client runs the Job's script here instead of a cluster).
+    Offline, a crate without dependencies; the target folder is outside the workspace like the claim's."""
+
+    run_tb = WholeRun.run_tb
+
+    def edit(self, path, text):
+        """An edit a person makes later: the file's time is moved 5 s on. The tar of the toolbox keeps whole seconds only, so an edit in the same second as the end of the last build
+        can look unchanged to cargo in a target folder shared by jobs (found by this test as a flake, see KNOWN-ISSUES)."""
+        with open(path, "w") as f:
+            f.write(text)
+        t = os.stat(path).st_mtime + 5
+        os.utime(path, (t, t))
+
+    def setUp(self):
+        WholeRun.setUp(self)
+        self.ws = make_repo({
+            "Cargo.toml": '[package]\nname = "tbdemo"\nversion = "0.1.0"\nedition = "2021"\n',
+            ".gitignore": "target\n",
+            "src/lib.rs": "pub fn two() -> u32 { 2 }\n#[cfg(test)]\nmod t {\n    #[test]\n    fn adds() { assert_eq!(super::two() + 2, 4); }\n}\n",
+        })
+        self.tgt = tempfile.mkdtemp(prefix="tbtarget")
+        self.cenv = {"CARGO_TARGET_DIR": self.tgt, "CARGO_NET_OFFLINE": "true", "CARGO_TERM_COLOR": "never",
+                     # the Job's script moves HOME into the claim; the toolchain stays where it is installed here
+                     "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", os.path.expanduser("~/.rustup")), "CARGO_HOME": os.environ.get("CARGO_HOME", os.path.expanduser("~/.cargo"))}
+
+    def test_a_real_cargo_test_passes_and_a_second_run_is_incremental(self):
+        code, out, err = self.run_tb("cargo", "test", "--offline", env=self.cenv)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("test t::adds ... ok", out)
+        self.assertIn("Compiling tbdemo", out + err)
+        code, out, err = self.run_tb("cargo", "test", "--offline", env=self.cenv)
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("Compiling tbdemo", out + err, "the second run reuses the target folder")
+        self.assertIn("test t::adds ... ok", out)
+
+    def test_a_real_failing_test_and_a_real_compile_error_keep_cargos_exit_code(self):
+        lib = os.path.join(self.ws, "src", "lib.rs")
+        with open(lib) as f:
+            text = f.read()
+        self.edit(lib, text.replace("+ 2, 4", "+ 2, 5"))
+        code, out, err = self.run_tb("cargo", "test", "--offline", env=self.cenv)
+        self.assertEqual(code, 101, out + err)
+        self.assertIn("test t::adds ... FAILED", out)
+        self.edit(lib, "pub fn two() -> u32 { missing() }\n")
+        code, out, err = self.run_tb("cargo", "build", "--offline", env=self.cenv)
+        self.assertEqual(code, 101, out + err)
+        self.assertIn("cannot find function `missing`", out + err)
+
+    def test_what_a_real_cargo_fix_rewrites_in_the_job_comes_back_to_the_workspace(self):
+        lib = os.path.join(self.ws, "src", "lib.rs")
+        with open(lib, "w") as f:
+            f.write("use std::fmt;\npub fn two() -> u32 { 2 }\n")
+        git(self.ws, "commit", "-q", "-am", "unused import")
+        code, out, err = self.run_tb("cargo", "fix", "--offline", "--allow-no-vcs", env=self.cenv)
+        self.assertEqual(code, 0, out + err)
+        with open(lib) as f:
+            self.assertEqual(f.read(), "pub fn two() -> u32 { 2 }\n")
+        self.assertFalse(os.path.exists(os.path.join(self.ws, "target")), "nothing of the build came back into the workspace")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -174,6 +174,8 @@ pub struct MountOpts {
     pub read_only: bool,
     /// "Allow running programs" (administrators only).
     pub allow_exec: bool,
+    /// The person confirmed "this looks like an IYAKKI data volume" (an unused volume with the system's own label opened for writing).
+    pub confirm_iyakki_volume: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -376,6 +378,9 @@ pub struct Mounted {
 pub struct Confirm {
     pub typed: String,
     pub second: bool,
+    /// The person was shown "this looks like an IYAKKI system volume" for a volume with the system's own label that the running
+    /// system does not use, and still wants it changed.
+    pub iyakki_volume: bool,
 }
 
 /// The programs of this feature.

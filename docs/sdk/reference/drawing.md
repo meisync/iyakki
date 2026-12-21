@@ -68,6 +68,7 @@ Methods:
 
 - `pub fn new(action: u32, name: impl Into<String>, role: Role) -> Hit`: A region with no state: what every `Hit` was before state existed.
 - `pub fn on_release(mut self) -> Hit`: The region answers at the release of a short press (call it after [`Hit::with_state`], which sets the access bits afresh).
+- `pub fn passive(mut self) -> Hit`: The region is read but takes no press (see [`Hit::PASSIVE`]); call it after [`Hit::with_state`].
 - `pub fn focused(mut self, on: bool) -> Hit`: Say whether the keyboard writes into this region now.
 - `pub fn with_state(mut self, state: u8) -> Hit`
 - `pub fn with_value(mut self, value: impl Into<String>) -> Hit`
@@ -349,7 +350,7 @@ Public fields:
 
 Methods:
 
-- `pub fn hit_test(&self, x: f32, y: f32) -> Option<&Hit>`: The topmost clickable region at a point (the last one drawn wins).
+- `pub fn hit_test(&self, x: f32, y: f32) -> Option<&Hit>`: The topmost clickable region at a point (the last one drawn wins; a passive region, KI-31100, takes no press and is looked past).
 - `pub fn unclipped_hits(&self) -> Vec<(Rect, Hit)>`: The hit regions that are wholly inside every clip they were drawn in, in drawing order: what is neither cut off nor scrolled out of a window (a region partly hidden by a clip can still be tapped on its visible part, see [`DisplayList::hit_test`]; this is for the checks that want the controls that are fully in view).
 - `pub fn a11y(&self) -> Vec<A11yNode>`: The accessibility tree, in drawing order.
 - `pub fn texts(&self) -> Vec<&str>`: Every text drawn, in order (tests and the screen reader's fallback).
@@ -653,6 +654,7 @@ Methods:
 - `pub fn with_pointer_surface(mut self, on: bool) -> RasterCanvas<'a>`: Regions with the role `Image` report where they were pressed (`UiApp::wants_pointer`): the press is an `Event::Area`, not a row.
 - `pub fn with_hover_probes(mut self, on: bool) -> RasterCanvas<'a>`: Register every clickable region as a hover probe too, so the shell draws again when the pointer enters or leaves one (F-SDK-341).
 - `pub fn with_hit_record(mut self, on: bool) -> RasterCanvas<'a>`: KI-9700: keep the hit regions of the frame for the host WITHOUT making them hover probes (no extra redraws when the pointer crosses an edge): the keyboard walk finds the controls to put its ring on from them, so an app that walks needs them even when it draws no hover.
+- `pub fn with_bar_surface(mut self, on: bool) -> RasterCanvas<'a>`: The scroll bar's region reports where it was pressed (`Event::Area`, the shell makes `AreaAt` of it): for the host that turns the press into the pointer (KI-26001).
 - `pub fn take_hits(&mut self) -> crate::list::DisplayList`: The hit regions of the frame drawn so far, as a list holding only them and their clips (what the host keeps to find what is under the pointer). Empty unless [`RasterCanvas::with_hover_probes`] or [`RasterCanvas::with_hit_record`] was asked for.
 
 ### fn `save_list_png`

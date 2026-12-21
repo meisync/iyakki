@@ -12,6 +12,7 @@
 image /bin/sh busybox
 image sh busybox
 image env busybox
+image ls busybox
 image ip BR2_PACKAGE_IPROUTE2
 image kill busybox
 image ps busybox

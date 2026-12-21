@@ -67,7 +67,7 @@ pub fn start(data_dir: PathBuf, port: u16, on_adopted: Box<dyn FnOnce() + Send>)
     // Remote access Stop may close this page (D-RA-STOP); until then it holds the port until the first administrator exists
     let stopped = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let stop_flag = stopped.clone();
-    let door = iyakki_shared::webaccess::register_boot_door(port, Box::new(move || stop_flag.store(true, std::sync::atomic::Ordering::SeqCst)));
+    let door = iyakki_shared::webaccess::register_adopt_door(port, Box::new(move || stop_flag.store(true, std::sync::atomic::Ordering::SeqCst)));
     std::thread::Builder::new()
         .name("iyakki-adopt".into())
         .spawn(move || {

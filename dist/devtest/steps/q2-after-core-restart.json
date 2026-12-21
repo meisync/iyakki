@@ -1,0 +1,53 @@
+{
+ "name": "q2: AFTER an in-place restart of the core: the same screen with the same person (admin) is still there without a password: the SAMPLE that was open is open again (its pane is the first one), the Settings Vault state says Unlocked with the key holder user:admin, Account says Signed in",
+ "steps": [
+  {
+   "expect-text": "Sample"
+  },
+  {
+   "expect-text": "Notes"
+  },
+  {
+   "tap": "settings"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Vault state"
+  },
+  {
+   "tap": "Vault state"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Unlocked"
+  },
+  {
+   "expect-text": "Key holders: user:admin"
+  },
+  {
+   "tap": "Account"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Signed in"
+  },
+  {
+   "expect-text": "admin"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

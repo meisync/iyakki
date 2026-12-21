@@ -1,0 +1,98 @@
+{
+ "name": "l17: Lenovo Legion Pro 5, Settings, Sound: Test the microphone listens and the page says a peak level (nothing recorded or kept), the Microphone choice lists the capture input and the choice is made and put back to Automatic, the IYAKKI volume goes down one step and back",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Sound"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Sound output"
+  },
+  {
+   "expect-text": "IYAKKI volume"
+  },
+  {
+   "expect-text": "Test the microphone"
+  },
+  {
+   "tap": "Test the microphone"
+  },
+  {
+   "wait": 7000
+  },
+  {
+   "expect-text": "peak level"
+  },
+  {
+   "tap": "Microphone"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Microphone: Automatic"
+  },
+  {
+   "expect-control": "Microphone: ALC287 Analog"
+  },
+  {
+   "tap": "Microphone: ALC287 Analog"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "ALC287 Analog"
+  },
+  {
+   "tap": "Microphone"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Microphone: Automatic"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Automatic"
+  },
+  {
+   "tap": "Decrease IYAKKI volume"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "95 %"
+  },
+  {
+   "tap": "Increase IYAKKI volume"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "100 %"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

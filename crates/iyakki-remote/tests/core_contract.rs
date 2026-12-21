@@ -550,3 +550,53 @@ fn iyakki_dev_events_prints_the_pushed_events_as_they_happen() {
     let e = iyakki_agent::devmode::cli::run(&args, &mut |_| {}).unwrap_err();
     assert!(!e.is_empty());
 }
+
+/// F-SDK-202, Test 70 (2026-12-19, AMD host): a client device hears the machine's app events over the REAL contract: a real paired computer, a real TLS socket on
+/// the loopback to the real core server, the REAL hub of the core (files of the app events under the data folder, the scopes of the signed table), the real
+/// push stream. Nothing is faked on the way. Not run: a real client program on another machine, a WASM tile in a browser.
+#[test]
+fn a_paired_client_registers_hears_what_the_real_hub_emits_by_pull_and_by_push_and_a_computer_without_the_scope_hears_nothing() {
+    use iyakki_core_api::appevents::{payload, AppEvents, Val};
+    let f = fx("appev");
+    f.dm.enable(&admin(), "root", 0).unwrap();
+    f.dm.set_core_enabled(&admin(), "root", true).unwrap();
+    // the client program of the machine is called `ui`: the signed table gives the app `client.ui` the settings events
+    let c = paired(&f, "ui", "root");
+    assert_eq!(code(&c, "appevents", "register", json!({"event": "settings.changed", "filter": ""})), "denied", "a computer without events:read registers nothing");
+    grant(&f, "ui", &[Scope::EVENTS_READ]);
+    ok(&c, "appevents", "register", json!({"event": "settings.changed", "filter": "display."}));
+    // an event the client holds no scope for is refused by the core
+    assert_eq!(code(&c, "appevents", "register", json!({"event": "files.changed", "filter": ""})), "denied");
+    // from now on: nothing yet
+    let start = ok(&c, "appevents", "events", json!({"resume": "latest"}));
+    assert_eq!(start["events"], json!([]));
+    let hub = iyakki_agent::services::Services::from_handle(&f.env.services).app_events.clone();
+    let say = |key: &str| hub.emit("settings.changed", None, payload(&[("setting", Val::Text(key.into()))])).unwrap();
+    assert_eq!(say("sound.volume"), 0, "the filter keeps what the client did not ask for out");
+    assert_eq!(say("display.scale"), 1);
+    let got = ok(&c, "appevents", "events", json!({"resume": {"after": start["next"]}}));
+    let events = got["events"].as_array().unwrap();
+    assert_eq!(events.len(), 1, "{got}");
+    assert_eq!(events[0]["body"]["name"], "settings.changed");
+    assert_eq!(events[0]["body"]["payload"]["setting"], "display.scale", "{got}");
+    // a client that lost its connection asks again with the last number it saw and misses nothing; what it saw is not repeated
+    assert_eq!(say("display.theme"), 1);
+    let again = ok(&c, "appevents", "events", json!({"resume": {"after": got["next"]}}));
+    assert_eq!(again["events"].as_array().unwrap().len(), 1, "{again}");
+    assert_eq!(again["events"][0]["body"]["payload"]["setting"], "display.theme");
+    // pushed over the one open connection: the stream says it is open (first line), the machine changes a setting, the line comes at once
+    let mut said = false;
+    let mut lines: Vec<Value> = vec![];
+    c.push_events(&json!({"domain": "appevents", "call": "events", "args": {"resume": "latest"}, "max_ms": 20000}), &mut |v| {
+        lines.push(v.clone());
+        if !said {
+            said = true;
+            hub.emit("settings.changed", None, payload(&[("setting", Val::Text("display.night".into()))])).unwrap();
+            return true;
+        }
+        v["result"]["events"].as_array().is_none_or(Vec::is_empty)
+    })
+    .unwrap();
+    let last = lines.last().unwrap();
+    assert_eq!(last["result"]["events"][0]["body"]["payload"]["setting"], "display.night", "{lines:?}");
+}

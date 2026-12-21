@@ -75,6 +75,8 @@ where
     #[cfg(test)]
     let roots = crate::testkit::roots::snapshot();
     std::thread::spawn(move || {
+        // owner 2026-12-20: a worker's calls to the core never hold the connection the draw thread needs (`nowait.rs`)
+        crate::nowait::worker_started();
         let _g = tab.map(enter_tab);
         #[cfg(test)]
         let _r = roots.map(|(p, s)| crate::testkit::roots::set(p, s));
@@ -97,6 +99,7 @@ where
         b = b.stack_size(n);
     }
     b.spawn(move || {
+        crate::nowait::worker_started();
         let _g = tab.map(enter_tab);
         #[cfg(test)]
         let _r = roots.map(|(p, s)| crate::testkit::roots::set(p, s));

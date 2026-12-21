@@ -284,7 +284,8 @@ pub fn plan(args: &[String]) -> Result<Plan, String> {
             argv.push(format!("--tail={DEFAULT_TAIL}"));
         }
         if val("--limit-bytes").is_none() {
-            argv.push(format!("--limit-bytes={}", MAX_OUT - 4096));
+            // past the answer limit, so the filter (which cuts at a line end and says so) ends a long log, not kubectl mid-line
+            argv.push(format!("--limit-bytes={}", MAX_OUT + 4096));
         }
     }
     Ok(Plan { verb: verb.to_string(), kinds, argv })

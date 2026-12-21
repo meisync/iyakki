@@ -47,6 +47,10 @@ required-features = ["shell-wiring"]
 iyakki-extagentx.workspace = true
 iyakki-testkit = { path = "../iyakki-testkit" }
 iyakki-app-sample = { path = "../iyakki-app-sample" }
+iyakki-app-tales = { path = "../iyakki-app-tales" }
+iyakki-app-chat = { path = "../iyakki-app-chat" }
+iyakki-app-board = { path = "../iyakki-app-board" }
+iyakki-app-pdf = { path = "../iyakki-app-pdf" }
 iyakki-uikit = { path = "../iyakki-uikit" }
 iyakki-sec.workspace = true
 iyakki-core-fake = { path = "../iyakki-core-fake" }

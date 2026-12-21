@@ -1,0 +1,326 @@
+{
+ "name": "d18: Settings, Appearance: the master switch 'Use the new screens everywhere' (F-SDK-7491): reads off while the per-app switches are mixed, on sets every app's switch on, one per-app switch still works after it and the master reads off, off clears every app's switch",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Appearance"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "scroll": "down 50 at 1500,800"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "scroll": "down 50 at 1500,800"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-switch": "Use the new screens everywhere (experimental)=off"
+  },
+  {
+   "expect-switch": "Board tab (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Calendar (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Cameras (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Chat (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Cluster (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Dashboard (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Developer tools (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Doctor (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Document search (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Drives (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Editor (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Flows (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Git repositories (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Hardware check-up (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Inbox (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Linux window (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Model lab (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Network scan (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Paired computers (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "PDF viewer (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Remote files (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Runs (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Settings (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Store (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "System (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Tales (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Terminal (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Widget test bench (new screens, experimental)=off"
+  },
+  {
+   "tap": "Use the new screens everywhere (experimental)"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-switch": "Use the new screens everywhere (experimental)=on"
+  },
+  {
+   "expect-switch": "Board tab (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Calendar (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Cameras (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Chat (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Cluster (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Dashboard (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Developer tools (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Doctor (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Document search (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Drives (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Editor (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Flows (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Git repositories (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Hardware check-up (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Inbox (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Linux window (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Model lab (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Network scan (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Paired computers (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "PDF viewer (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Remote files (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Runs (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Settings (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Store (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "System (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Tales (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Terminal (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Widget test bench (new screens, experimental)=on"
+  },
+  {
+   "tap": "Terminal (new screens, experimental)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-switch": "Terminal (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Use the new screens everywhere (experimental)=off"
+  },
+  {
+   "tap": "Terminal (new screens, experimental)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-switch": "Terminal (new screens, experimental)=on"
+  },
+  {
+   "expect-switch": "Use the new screens everywhere (experimental)=on"
+  },
+  {
+   "tap": "Use the new screens everywhere (experimental)"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-switch": "Use the new screens everywhere (experimental)=off"
+  },
+  {
+   "expect-switch": "Board tab (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Calendar (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Cameras (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Chat (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Cluster (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Dashboard (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Developer tools (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Doctor (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Document search (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Drives (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Editor (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Flows (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Git repositories (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Hardware check-up (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Inbox (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Linux window (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Model lab (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Network scan (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Paired computers (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "PDF viewer (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Remote files (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Runs (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Settings (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Store (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "System (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Tales (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Terminal (new screens, experimental)=off"
+  },
+  {
+   "expect-switch": "Widget test bench (new screens, experimental)=off"
+  }
+ ]
+}

@@ -1,0 +1,478 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/d16t-m-disks-list-and-guard.json": {
+   "rows": {
+    "F-SDK-924": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-disks-list-and-guard.json: m: DISKS lists the drives with Filter drives and Refresh, marks the boot drive SYSTEM DRIVE, Properties says it cannot be unmounted, ejected or changed, Refresh keeps the list; no Mount, Eject or form"
+  },
+  "dist/devtest/steps/d16t-m-sample-edit-pane.json": {
+   "rows": {
+    "F-SDK-104": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-sample-edit-pane.json: m: SAMPLE, tab Edit: the editor pane shows its file with Undo, Redo and Save and the assistant beside it; nothing is typed or saved"
+  },
+  "dist/devtest/steps/d16t-m-sample-files-pane.json": {
+   "rows": {
+    "F-SDK-100": 70,
+    "F-SDK-101": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-sample-files-pane.json: m: SAMPLE, tab Files: its own folder lists download and photo, Up, New folder, Rename and Delete are offered, photo/ opens and Up returns, Rename and New folder open their forms with OK and Cancel and"
+  },
+  "dist/devtest/steps/d16t-m-sample-events-pane.json": {
+   "rows": {
+    "F-SDK-194": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-sample-events-pane.json: m: SAMPLE, tab Events: the Network, Power and Session lines, the last permission change, the setting-changed line and the Heard list with the foreground event"
+  },
+  "dist/devtest/steps/d16t-m-sample-features-and-map.json": {
+   "rows": {
+    "F-IDE-88": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-sample-features-and-map.json: m: SAMPLE, tab Features shows the ledger and its Import button; tab Map shows the feature map with Search, Reload and its groups; Reload keeps it; Import is not pressed"
+  },
+  "dist/devtest/steps/d16t-m-sample-browser-and-media.json": {
+   "rows": {
+    "F-SDK-61": 70,
+    "F-SDK-146": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-sample-browser-and-media.json: m: SAMPLE, tab Browser draws Back, Fwd, Go, Reload and Next with their whole words; tab Media shows Your sound files, Mute and Vol+; nothing is loaded or played"
+  },
+  "dist/devtest/steps/d16t-m-sample-notes-assistant.json": {
+   "rows": {
+    "F-SDK-83": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-sample-notes-assistant.json: m: SAMPLE opens on Notes with New note, the assistant strip says Ask the assistant and shows its Model; no message is sent"
+  },
+  "dist/devtest/steps/d16t-m-store-setup-sections.json": {
+   "rows": {
+    "F-SDK-1083": 70,
+    "F-SDK-8620": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-store-setup-sections.json: m: STORE, Setup: this machine line, GET STARTED with Node.js, Python 3 and k3s cards with their status words (the Lemonade card shows only with a 6 GB GPU and is not checked) and Install all recommend"
+  },
+  "dist/devtest/steps/d16t-m-store-tabs-installed-publishers.json": {
+   "rows": {
+    "F-SDK-1560": 70,
+    "F-SDK-1082": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-store-tabs-installed-publishers.json: m: STORE visits Discover, Installed (Type, Updates, View, Search what is installed), Publishers (IYAKKI, Official, apps) and Setup; each draws its own content; nothing is installed or changed"
+  },
+  "dist/devtest/steps/d16t-m-store-model-host-guide.json": {
+   "rows": {
+    "F-MODELHOST-01": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-store-model-host-guide.json: m: STORE, Setup, Open guide on the Mac GPU card lands on Settings, Models, Model host: Server program, Address, Scan my network, Kept hosts; nothing is added or scanned"
+  },
+  "dist/devtest/steps/d16t-m-system-processes-by-service.json": {
+   "rows": {
+    "F-SDK-981": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-system-processes-by-service.json: m: SYSTEM, Processes: By service groups the list and Single processes comes back; nothing is stopped or killed"
+  },
+  "dist/devtest/steps/d16t-m-ide-git-tab-readonly.json": {
+   "rows": {
+    "F-SDK-7404": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-ide-git-tab-readonly.json: m: AI IDE, Git tab: CHANGES and RECENT COMMITS, Clone and Stage all are offered, Connections opens the hosts and This project returns; nothing is staged, committed or cloned"
+  },
+  "dist/devtest/steps/d16t-m-settings-fleet-create-dialog.json": {
+   "rows": {
+    "F-SDK-485": 70,
+    "F-SDK-805": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-settings-fleet-create-dialog.json: m: Settings, Fleet (experimental): this computer's line, Create fleet opens a form with Fleet name, Save and Cancel; Save with empty names says to give a name, Esc closes the form; nothing is created"
+  },
+  "dist/devtest/steps/d16t-m-settings-keyboard-and-bluetooth-pages.json": {
+   "rows": {
+    "F-SDK-700": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-settings-keyboard-and-bluetooth-pages.json: m: Settings, Keyboard (input profile, Trackpad group) and Bluetooth (Status, Paired devices; the controller line needs an adapter and is not checked) are drawn with their own text; no switch is presse"
+  },
+  "dist/devtest/steps/d16t-m-settings-account-page-titles.json": {
+   "rows": {
+    "F-SDK-584": 70,
+    "F-SDK-9933": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-settings-account-page-titles.json: m: Settings, the left list names the Account pages with plain titles (Overview, Check-ups, Security, Last session log, Account, Vault, Vault state, Encrypted home, Secret providers) and a tap on Vault"
+  },
+  "dist/devtest/steps/d16t-m-usage-ranges-and-empty-state.json": {
+   "rows": {
+    "F-SDK-219": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of m-usage-ranges-and-empty-state.json: m: USAGE from Data: the five range tabs, Only me, the five cards and the empty state are drawn, Month and Week switch the range, and no red line says the numbers are not available; nothing is changed"
+  },
+  "dist/devtest/steps/d16t-q2-calendar-month-and-clock.json": {
+   "rows": {
+    "F-SDK-226": 70,
+    "F-SDK-3804": 70,
+    "F-SDK-8700": 70,
+    "F-SDK-9996": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-calendar-month-and-clock.json: q2: CALENDAR: the month grid with Today and the previous and next month buttons, the plan of the day (nothing planned), + Event and Alarms; the Clock & alarms tab opens and Calendar comes back; nothin"
+  },
+  "dist/devtest/steps/d16t-q2-radio-languages-and-volume.json": {
+   "rows": {
+    "F-SDK-230": 70,
+    "F-SDK-5702": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-radio-languages-and-volume.json: q2: RADIO: the languages with a count on each, search, the player card at standby with Previous, Play or stop, Next and the volume steps; Tamil opens its stations; nothing is played"
+  },
+  "dist/devtest/steps/d16t-q2-runs-and-jobs.json": {
+   "rows": {
+    "F-SDK-280": 70,
+    "F-SDK-285": 70,
+    "F-SDK-330": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-runs-and-jobs.json: q2: RUNS: the Runs and Jobs tabs, each with its own empty page and the sentence that says how to fill it; nothing is stopped or started"
+  },
+  "dist/devtest/steps/d16t-q2-inbox-tabs.json": {
+   "rows": {
+    "F-SDK-1002": 70,
+    "F-SDK-1003": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-inbox-tabs.json: q2: INBOX from the top bar: Notifications, Tasks and Approvals pages and the buttons for a note (Open, Read, Flag, Calendar, Snooze, Delete, Clear group, Mute source, All read, Clear read); nothing is"
+  },
+  "dist/devtest/steps/d16t-q2-flows-design-run-board.json": {
+   "rows": {
+    "F-SDK-926": 70,
+    "F-SDK-3021": 70,
+    "F-SDK-8400": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-flows-design-run-board.json: q2: FLOWS: the DESIGN, RUN and BOARD pages, the scheduler line (running, needs you, scheduled), Assistant, New flow, From template, Import, the agent-help switches and Assist settings; BOARD shows the"
+  },
+  "dist/devtest/steps/d16t-q2-dash-start-page.json": {
+   "rows": {
+    "F-SDK-3032": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-dash-start-page.json: q2: DASH: the start page with New dashboard, Import, Open, Share, Delete and Sources, the data source of this cluster, and the templates that say what they need; Sources lists the data source with Add"
+  },
+  "dist/devtest/steps/d16t-q2-git-connections-and-clones.json": {
+   "rows": {
+    "F-SDK-947": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-git-connections-and-clones.json: q2: GIT: the local clones list (none yet) with its columns Name, Description and Branch, Refresh, Show log, Add connection and the sentence that says which hosts can be added; nothing is cloned or add"
+  },
+  "dist/devtest/steps/d16t-q2-store-tabs-setup-publishers.json": {
+   "rows": {
+    "F-SDK-1080": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-store-tabs-setup-publishers.json: q2: STORE: Discover, Installed, Publishers, Settings and Setup pages: Installed lists the shipped skills with On and Open, Publishers lists the official publisher, Setup offers Software, Hardware and "
+  },
+  "dist/devtest/steps/d16t-q2-system-overview-processes-mine.json": {
+   "rows": {
+    "F-SDK-6715": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-system-overview-processes-mine.json: q2: SYSTEM: Overview (processor, memory, load, disks, network, host name, about), Processes (the UI program and the core in the list), Agents, Hardware (the machine, kernel, display, input devices) an"
+  },
+  "dist/devtest/steps/d16t-q2-doctor-and-checkup.json": {
+   "rows": {
+    "F-SDK-900": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-doctor-and-checkup.json: q2: DOCTOR: findings (everything checked is fine), Check again, Share diagnostics, Manual tests; CHECK-UP lists its fourteen steps as not done yet with Open DOCTOR and Share result; nothing is run or "
+  },
+  "dist/devtest/steps/d16t-q2-scan-pdf-linuxwin-mesh.json": {
+   "rows": {
+    "F-SDK-923": 70,
+    "F-SDK-925": 70,
+    "F-SDK-960": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-scan-pdf-linuxwin-mesh.json: q2: NET SCAN (the network and its mask, Scan, filter tabs with counts), PDF (the viewer with its sentence and no files yet), LINUX WINDOW (Install Linux windows is offered, nothing installed) and MESH"
+  },
+  "dist/devtest/steps/d16t-q2-voice-lab-learn-rag.json": {
+   "rows": {
+    "F-SDK-1050": 70,
+    "F-SDK-1052": 70,
+    "F-SDK-1061": 70,
+    "F-SDK-7422": 70,
+    "F-SDK-2803": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-voice-lab-learn-rag.json: q2: VOICE (Read aloud: voice, speed, text box, Read, Stop, sentences, Clear, Open file, Paste, Dictate, Recorder), LAB (PICTURE, VISION and VIDEO pages each say in words what is missing; VIDEO names f"
+  },
+  "dist/devtest/steps/d16t-q2-sample-events-lifecycle.json": {
+   "rows": {
+    "F-SDK-191a": 70,
+    "F-SDK-212a": 70,
+    "F-SDK-212": 70,
+    "F-SDK-102": 70,
+    "F-SDK-100": 70,
+    "F-SDK-101": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-sample-events-lifecycle.json: q2: Open RADIO and leave it, then open SAMPLE, Events: the app.lifecycle events of the apps left while SAMPLE was closed are heard and marked late (app radio background), the lines for network, power,"
+  },
+  "dist/devtest/steps/d16t-q2-settings-developer-page.json": {
+   "rows": {
+    "F-SDK-7503": 70,
+    "F-SDK-390": 70,
+    "F-SDK-1390": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-settings-developer-page.json: q2: The top-bar developer-mode button opens Settings on the Developer mode page: Overview, Paired, Activity log, Update and Config, the number of paired computers and log entries, the update line (not"
+  },
+  "dist/devtest/steps/d16t-q2-settings-account-area.json": {
+   "rows": {
+    "F-SDK-584": 70,
+    "F-SDK-502": 70,
+    "F-SDK-521": 70,
+    "F-SDK-9810": 70,
+    "F-SDK-9950c": 70,
+    "F-SDK-9950g": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-settings-account-area.json: q2: Settings, the Account area: the page list shows real titles (Vault state, Encrypted home, Secret providers, no raw page ids); Account (signed in, Change password, limits), Vault (unlocked, New sec"
+  },
+  "dist/devtest/steps/d16t-q2-settings-computer-pages.json": {
+   "rows": {
+    "F-SDK-6713": 70,
+    "F-SDK-526": 70,
+    "F-SDK-380": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-settings-computer-pages.json: q2: Settings, Overview (needs attention, common things), Check-ups, Security (post-quantum key exchange lines), Host name, Time (network time with its last answer), Battery, Startup (services ready) a"
+  },
+  "dist/devtest/steps/d16t-q2-settings-people-pages.json": {
+   "rows": {
+    "F-SDK-525": 70,
+    "F-SDK-9811": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-settings-people-pages.json: q2: Settings, the first More group opens Cloud access, Cloud mode (Mode, Show all AI tools), Notifications (what leaves a note), Matrix account and Announce this device; nothing is changed"
+  },
+  "dist/devtest/steps/d16t-q2-settings-data-pages.json": {
+   "rows": {
+    "F-SDK-9812": 70,
+    "F-SDK-7494": 70,
+    "F-SDK-526": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-settings-data-pages.json: q2: Settings, the second More group opens System update (installed version, compatibility), Memory (compressed memory), Radio (reconnect), Backup and restore (Back up, what goes in the backup), Instal"
+  },
+  "dist/devtest/steps/d16t-q2-before-core-restart.json": {
+   "rows": {
+    "F-SDK-760": 70
+   },
+   "needs": [
+    "desktop",
+    "cycle-only"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-before-core-restart.json: q2: BEFORE an in-place restart of the core: SAMPLE is open on its Events pane with its heard lines; nothing is changed"
+  },
+  "dist/devtest/steps/d16t-q2-after-core-restart.json": {
+   "rows": {
+    "F-SDK-760": 70,
+    "F-SDK-4901": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-after-core-restart.json: q2: AFTER an in-place restart of the core: the same screen with the same person (admin) is still there without a password: the SAMPLE that was open is open again (its pane is the first one), the Setti"
+  },
+  "dist/devtest/steps/d16t-q2-settings-overview-shortcuts.json": {
+   "rows": {
+    "F-SDK-6731": 70,
+    "F-SDK-9660": 70,
+    "F-SDK-7531": 70,
+    "F-SDK-9933": 70,
+    "F-SDK-4303": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-settings-overview-shortcuts.json: q2: Settings, Overview shortcuts open the deep pages: Join WiFi (the connection in use), Choose the AI model (Models in use, the machine's fit line, the Add provider form with the Type drop down and t"
+  },
+  "dist/devtest/steps/d16t-q2-k8s-no-cluster-settings.json": {
+   "rows": {
+    "F-SDK-523": 70,
+    "F-SDK-484": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q2-k8s-no-cluster-settings.json: q2: K8S with no dev cluster says so in words and offers Open Settings, which opens the Settings cluster page (No cluster on this machine, why it cannot be set up, Add vault profile, Look again, where "
+  },
+  "dist/devtest/steps/d16t-q3-settings-desktop-widgets.json": {
+   "rows": {
+    "F-SDK-9999m": 70,
+    "F-SDK-9999c": 70,
+    "F-SDK-9999f": 70,
+    "F-SDK-9999h": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q3-settings-desktop-widgets.json: q3: Settings, Desktop widgets: the stock bar, widget board, stock news, morning brief, read aloud, mood line and quiet hours switches all off in a fresh account with the words that say what each needs"
+  },
+  "dist/devtest/steps/d16t-q3-settings-platform-services.json": {
+   "rows": {
+    "F-SDK-9971a": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q3-settings-platform-services.json: q3: Settings, Platform services (reached with the wheel): the services list, a More menu on each, Read again and the Connect an existing service form with Cancel; nothing is saved"
+  },
+  "dist/devtest/steps/d16t-q3-settings-developer-mode.json": {
+   "rows": {
+    "F-SDK-1390": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q3-settings-developer-mode.json: q3: Settings, Developer mode (reached with the wheel): the four tabs, Update, the second of two Back controls by position, Config with the UI socket switch on and the other switches off by default; no"
+  },
+  "dist/devtest/steps/d16t-q3-settings-assistant-page.json": {
+   "rows": {
+    "F-SDK-2903": 70,
+    "F-SDK-8200": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16t: tolerant (words) variant of q3-settings-assistant-page.json: q3: Settings, Assistant: the memory, stall limit and open apps' tools lines (On, changes still ask) with their controls, and the Waiting section with Retry; nothing is changed"
+  },
+  "dist/devtest/steps/d16-chat-filter-type.json": {
+   "rows": {
+    "F-SDK-5701": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16: CHAT, the Filter chats field takes typed text, the list answers (the one new chat stays or goes), clear brings it back; nothing is sent or deleted"
+  },
+  "dist/devtest/steps/d16-settings-search-type.json": {
+   "rows": {
+    "F-SDK-380": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16: SETTINGS, the Search field takes typed text and the page list narrows (Keyboard goes, Host name stays), clear brings the whole list back; no page is changed"
+  },
+  "dist/devtest/steps/d16-store-search-type.json": {
+   "rows": {
+    "F-SDK-1081": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16: STORE, Installed: the Search what is installed field takes typed text and the list narrows (lang-python stays, lang-rust goes), clear brings it back; Publishers search takes text too; nothing is installed, switched or removed"
+  },
+  "dist/devtest/steps/d16-flows-search-type.json": {
+   "rows": {
+    "F-SDK-1161": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16: FLOWS, the Search field takes typed text and the list narrows (r10 scratch goes for a word nothing matches), clear brings it back; no flow is run, edited or deleted"
+  },
+  "dist/devtest/steps/d16-inbox-tabs-real.json": {
+   "rows": {
+    "F-SDK-1002": 70,
+    "F-SDK-1003": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "d16: INBOX on a real device (tolerant variant of q2-inbox-tabs: the buttons are named Add to calendar, Snooze, Mute source, All read without the key letters; the notes of this machine are not named): the three tabs open and come back, nothi"
+  }
+ }
+}

@@ -126,6 +126,8 @@ impl WizardTools {
     }
 
     fn cont(&self) -> Result<String, String> {
+        // the environment is asked for BEFORE the run slot is locked: the real backend reads the app's name out of that same slot (KI-36100)
+        let env = self.be.env();
         let slot = self.be.run();
         let mut g = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (app, run) = g.as_mut().ok_or("no wizard is open; call wizard_start")?;
@@ -134,7 +136,6 @@ impl WizardTools {
             self.be.audit("wizard.finish", &format!("{app}/{}", run.id()));
             return Ok(show(&run.view(), run.log()));
         }
-        let env = self.be.env();
         run.advance(env.as_ref());
         self.be.audit("wizard.run", &format!("{app}/{} -> {:?}", run.id(), run.state()));
         Ok(show(&run.view(), run.log()))
@@ -318,6 +319,9 @@ impl Backend for RealBackend {
     fn env(&self) -> Arc<dyn Env> {
         let app = self.run().lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().map(|(a, _)| a.clone()).unwrap_or_default();
         Arc::new(RealEnv { svc: self.svc.clone(), user: self.user.clone(), app })
+    }
+    fn env_for(&self, app: &str) -> Arc<dyn Env> {
+        Arc::new(RealEnv { svc: self.svc.clone(), user: self.user.clone(), app: app.to_string() })
     }
     fn run(&self) -> RunSlot {
         runs().lock().unwrap_or_else(std::sync::PoisonError::into_inner).entry(format!("{}|{}", self.svc.dir().display(), self.user)).or_default().clone()

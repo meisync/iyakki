@@ -47,6 +47,13 @@ fn rig(tag: &str) -> Rig {
     for f in ["compat-check.sh", "env.sh"] {
         std::fs::copy(repo_root().join("dist/release").join(f), dir.join("dist/release").join(f)).unwrap_or_else(|e| panic!("copy {f}: {e}"));
     }
+    // the GPU firmware guard (KI-45501) reads the real kernel fragment and agent tests, which this small tree does not hold: it has its own
+    // checks, here it stands for a passing guard so the core-surface gates are what these tests judge
+    std::fs::write(dir.join("dist/release/gpu-firmware-check.sh"), "#!/bin/sh\necho 'gpu-firmware-check: PASS (stand-in of the small test tree)'\n").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir.join("dist/release/gpu-firmware-check.sh"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
     std::fs::copy(repo_root().join(SURF), dir.join(SURF)).expect("copy the real surface file");
     // the stub: log the call, fail when STUB_FAIL_ON is a substring of the arguments
     let stub = "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\ncase \"$*\" in *\"$STUB_FAIL_ON\"*) [ -n \"$STUB_FAIL_ON\" ] && { echo \"stub: $* failed\"; exit 1; };; esac\nexit 0\n";

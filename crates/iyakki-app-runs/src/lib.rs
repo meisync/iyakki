@@ -24,6 +24,7 @@ use iyakki_ui_sdk::geom::Rect;
 use iyakki_ui_sdk::listview::{Item, ListView, Select};
 use iyakki_ui_sdk::runs::{state_of, Pending, RunRow, RunState, RunsPort, MAX_LINES, MAX_PENDING, MAX_RUNS, MAX_SUMMARY};
 pub use iyakki_ui_sdk::runs::MemRuns;
+use iyakki_ui_sdk::selecttext::{SelEvent, SelectableText};
 use iyakki_ui_sdk::size::{Metrics, TypeRole};
 use iyakki_ui_sdk::theme::Theme;
 use iyakki_ui_sdk::tokens::Space;
@@ -95,6 +96,8 @@ enum Screen {
 
 pub struct RunsApp {
     port: Box<dyn RunsPort>,
+    /// KI-36000: the words of the open run the person selects (a drag, Ctrl+A, Ctrl+C, the shell's right-click menu). To remove: this field and the code marked KI-36000.
+    sel: SelectableText,
     rows: Vec<RunRow>,
     list: ListView,
     screen: Screen,
@@ -126,7 +129,7 @@ impl RunsApp {
     /// first event, not while the module is being made.
     pub fn deferred(port: Box<dyn RunsPort>) -> RunsApp {
         let list = ListView::new(LIST_BASE, Select::Single);
-        RunsApp { port, rows: Vec::new(), list, screen: Screen::List, scroll: 0, page: 1, error: String::new(), now: 0, due: 0, filter_focus: false }
+        RunsApp { port, sel: SelectableText::new(), rows: Vec::new(), list, screen: Screen::List, scroll: 0, page: 1, error: String::new(), now: 0, due: 0, filter_focus: false }
     }
 
     /// An app over a port that does not answer: what a host shows before it has the core (it says so in words).
@@ -235,6 +238,7 @@ impl RunsApp {
     fn open(&mut self, id: String) {
         self.screen = Screen::Run { id, status: String::new(), lines: Vec::new(), pending: Vec::new() };
         self.scroll = 0;
+        self.sel.clear();
         self.filter_focus = false;
         self.refresh();
     }
@@ -243,6 +247,7 @@ impl RunsApp {
         if matches!(self.screen, Screen::Run { .. }) {
             self.screen = Screen::List;
             self.scroll = 0;
+            self.sel.clear();
             self.refresh();
         }
     }
@@ -463,8 +468,38 @@ impl UiApp for RunsApp {
         true
     }
 
+    /// KI-36000: Ctrl+A and Ctrl+C reach the app (the shell's menu carries Select all and Copy out as those keys).
+    fn wants_all_keys(&self) -> bool {
+        true
+    }
+
+    /// KI-36000: the mouse selects the words of an open run.
+    fn wants_text_select(&self) -> bool {
+        true
+    }
+
+    /// KI-36000: the shell's right-click menu offers Select all, and Copy while words are selected, over the lines of an open run (it carries them out as Ctrl+A and
+    /// Ctrl+C); the list has no text to select. To remove: this method.
+    fn text_selected(&self) -> Option<bool> {
+        match self.screen {
+            Screen::Run { .. } => Some(self.sel.has_selection()),
+            Screen::List => None,
+        }
+    }
+
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
         self.now = cx.now_ms;
+        // KI-36000: a drag over the lines of an open run selects, Ctrl+A selects all, Ctrl+C copies, Esc clears
+        if matches!(self.screen, Screen::Run { .. }) {
+            match self.sel.event(ev) {
+                SelEvent::Copy(text) => {
+                    self.port.copy(&text);
+                    return Flow::Stay;
+                }
+                SelEvent::Changed | SelEvent::Selected { .. } => return Flow::Stay,
+                SelEvent::None => {}
+            }
+        }
         match ev {
             UiEvent::Tick => {
                 if self.now >= self.due {
@@ -605,10 +640,13 @@ impl UiApp for RunsApp {
                 self.page = fitting.max(1);
                 let mut ly = top;
                 let mut spans: Vec<(usize, f32, f32)> = Vec::new();
-                for r in wrapped.iter().skip(first) {
+                self.sel.begin_window((0.0, 0.0), &m, first, Rect::new(x, top, width, avail));
+                for (n, r) in wrapped.iter().enumerate().skip(first) {
                     if ly + row_h > top + avail {
                         break;
                     }
+                    let soft = n > 0 && wrapped[n - 1].1 == r.1;
+                    self.sel.line(c, &th, (x, ly), body, TextStyle::Regular, &r.0, soft);
                     c.text(x, ly, body, th.text, &r.0, TextStyle::Regular);
                     if !spans.last().is_some_and(|s| s.0 == r.1) {
                         spans.push((r.1, ly, ly));

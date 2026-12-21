@@ -1,0 +1,56 @@
+{
+ "name": "q2: K8S with no dev cluster says so in words and offers Open Settings, which opens the Settings cluster page (No cluster on this machine, why it cannot be set up, Add vault profile, Look again, where writes go, the registry); nothing is started",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "K8S"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Not set up"
+  },
+  {
+   "expect-text": "No dev cluster is set up on this computer"
+  },
+  {
+   "expect-control": "Open Settings"
+  },
+  {
+   "tap": "Open Settings"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "No cluster on this machine"
+  },
+  {
+   "expect-control": "Add vault profile"
+  },
+  {
+   "expect-control": "Look again"
+  },
+  {
+   "expect-text": "Where writes go"
+  },
+  {
+   "expect-text": "Registry"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

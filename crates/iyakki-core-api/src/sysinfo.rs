@@ -174,4 +174,4 @@ mod tests {
 
 // The memory figures, the byte and time words, the roots and the counters of the System page live in the pure leaf crate `iyakki-sysinfo-model`
 // (alpha.9 P6, D-S2-01: the SYSTEM tile crate names the leaf crate and not this one); every item is re-exported here under the old path.
-pub use iyakki_sysinfo_model::{cpu_percent, human_bytes, human_duration, proc_cpu, protected, CpuTimes, DiskCounters, DiskUse, Memory, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC};
+pub use iyakki_sysinfo_model::{cpu_percent, human_bytes, human_duration, io_rates, proc_cpu, thread_rates, ThreadUse, protected, CpuTimes, DiskCounters, DiskUse, Memory, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC};

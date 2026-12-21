@@ -1,0 +1,89 @@
+{
+ "name": "d16: SETTINGS, the Search field takes typed text and the page list narrows (Keyboard goes, Host name stays), clear brings the whole list back; no page is changed",
+ "steps": [
+  {
+   "tap": "dock CHAT"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "settings"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-control": "Search"
+  },
+  {
+   "expect-control": "Keyboard"
+  },
+  {
+   "tap": "Search"
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "type": "host"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "screenshot": "d16-settings-search-host.png"
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "expect-control": "Host name"
+  },
+  {
+   "expect-no-text": "Keyboard"
+  },
+  {
+   "clear": "field"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "type": "zzqqnothing"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "screenshot": "d16-settings-search-nothing.png"
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "clear": "field"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect-control": "Keyboard"
+  },
+  {
+   "expect-control": "Host name"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

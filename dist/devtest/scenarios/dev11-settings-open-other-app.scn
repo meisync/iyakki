@@ -1,0 +1,34 @@
+# lane dev11 (2026-12-16, Mac mini 2018 macmini-disk): a Settings page asks the shell to open another app (F-SDK-4303): Overview, Share diagnostics opens Doctor with the preview; Storage, its More menu, Open DISKS opens Disks; nothing is saved, ejected or changed
+name: dev11-settings-open-other-app
+devices: real
+restore: none (read-only; the Doctor preview is not saved and no drive is touched; the runner returns to Home)
+doc: Settings, Overview, Share diagnostics shows the Doctor app on its Share diagnostics page ("Exactly what will be saved. Nothing is sent anywhere." and a Version section); back to Home, Settings, Storage, the More menu and Open DISKS show the Disks app with its Filter drives field and the internal drive; no Save, Eject, Close drives or Restart is pressed
+row: F-SDK-4303
+key s
+wait app=Settings
+skip-unless-button Overview
+click Overview
+pause 2
+skip-unless-button Share diagnostics
+click Share diagnostics
+wait app=Doctor
+pause 2
+shot doctor-preview
+expect-state-text Exactly what will be saved
+expect-state-text === Version ===
+click home
+wait app=Home
+key s
+wait app=Settings
+click Storage
+pause 2
+skip-unless-button More (Storage)
+click More (Storage)
+pause 1
+skip-unless-button Open DISKS (Storage)
+click Open DISKS (Storage)
+wait app=Disks
+pause 2
+shot disks
+expect-state-text Filter drives
+expect-button Refresh

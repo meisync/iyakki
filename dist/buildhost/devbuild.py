@@ -14,15 +14,16 @@ SIZES = {  # name: (requests cpu, limits cpu, jobs, claim size)
     "lenovo2": ("8", "12", "12", "80Gi"),
     "lenovo-ssd": ("8", "12", "12", "90Gi"),  # the 4 TB install: its claims live on the 400 GiB zstd build volume; the namespace allows 100 Gi of claims, 8 CPUs requested and 12 limit in all
     "lenovo3": ("8", "12", "12", "80Gi"),
-    "iyakki": ("8", "12", "12", "80Gi"),  # the Legion Pro 5 16ARX8 under its device name `iyakki` (192.168.68.105, 2026-12-10); same quota as the other Lenovos  # the Legion Pro 5 16ARX8 (16 cpu, 16 GB), paired as lenovo3 on 2026-12-09; same quota as the other Lenovos
+    "iyakki": ("8", "12", "12", "80Gi"),  # the Legion Pro 5 16ARX8 under its device name `iyakki` (192.0.2.105, 2026-12-10); same quota as the other Lenovos  # the Legion Pro 5 16ARX8 (16 cpu, 16 GB), paired as lenovo3 on 2026-12-09; same quota as the other Lenovos
     "macmini-disk": ("5", "6", "6", "50Gi"),
+    "hp-t7": ("8", "12", "12", "90Gi"),  # the HP Pavilion 16 under its device name hp-t7 (the same machine as hp-test)
     "hp-test": ("8", "12", "12", "90Gi"),  # the namespace quota of a developer cluster is 100 Gi of claims, 8 CPUs requested and 12 limits (the same on every machine): 14 cores and 32 GB RAM, so builds are limited by the quota, not by the machine  # the HP Pavilion 16: 14 cores, 32 GB, 915 GB free (owner 2026-12-03: it can build too)
 }
 # Space rules (no compression yet: the storage class is local-path on the machine's own disk and does not enforce the claim size, so a build could
 # fill the disk that also holds the person's data): refuse to start when the machine has less than FREE_MIN_GB free, and remove the `target` folder
 # before a run when it is above TARGET_CAP_GB. Artifacts are kept small: no debug information and no incremental folders in these Jobs.
-FREE_MIN_GB = {"iyakki": 60, "lenovo-ssd": 100, "lenovo2": 60, "lenovo3": 60, "macmini-disk": 40, "hp-test": 150}
-TARGET_CAP_GB = {"iyakki": 40, "lenovo-ssd": 60, "lenovo2": 40, "lenovo3": 40, "macmini-disk": 6, "hp-test": 80}
+FREE_MIN_GB = {"iyakki": 60, "lenovo-ssd": 100, "lenovo2": 60, "lenovo3": 60, "macmini-disk": 40, "hp-test": 150, "hp-t7": 150}
+TARGET_CAP_GB = {"iyakki": 40, "lenovo-ssd": 60, "lenovo2": 40, "lenovo3": 40, "macmini-disk": 6, "hp-test": 80, "hp-t7": 80}
 IMAGE = "rust:1.99"
 # The claim. On a machine with the compressed build volume (the core's `build_volume_make`, F-SDK-7413) the dev cluster's local-path storage points at it, and a
 # claim made AFTER that lands on it; the old claim `build` stays where it was made. So: the claim is `build-z` when the machine reports the volume mounted

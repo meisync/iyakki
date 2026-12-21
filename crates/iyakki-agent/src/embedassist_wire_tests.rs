@@ -3,7 +3,7 @@
 //! the app's context marked as data, the tool's answer) and what the app would be told, in order, with the approval going through the core.
 
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use iyakki_core_api::assistant::{AppToolSpec, AssistEvent, Assistant, Choice, ContextItem, ContextKind, SessionSpec, ToolApproval};
 use iyakki_core_api::AuditSink;
@@ -34,7 +34,12 @@ struct Host {
     kept_chats: Mutex<Vec<((String, String, String), KeptChat)>>,
     /// F-SDK-7410: the external runs the host was asked to start (`agent model text`), and how many times the built-in backend was asked for.
     ext_runs: Mutex<Vec<String>>,
+    /// KI-34200: the live approval cell each external run was started with (what its bridge reads at every decision).
+    ext_live: Mutex<Vec<Option<Arc<iyakki_shared::livemode::LiveMode>>>>,
     backend_calls: std::sync::atomic::AtomicU64,
+    /// KI-49824: what the host was told of the turns that go on (`+ user app conversation text`, `- user app conversation`) and the stop switch of each.
+    going: Mutex<Vec<String>>,
+    stops: Mutex<Vec<Arc<std::sync::atomic::AtomicBool>>>,
 }
 
 /// The account's own tools, as the CHAT tile has them in miniature: one that reads and one that asks.
@@ -76,6 +81,11 @@ impl AssistantHost for Host {
     }
     fn external_run(&self, run: ExtRun) -> Option<Result<iyakki_shared::agent::RunHandle, String>> {
         self.ext_runs.lock().unwrap().push(format!("{} {} {}", run.agent, run.model, run.text));
+        self.ext_live.lock().unwrap().push(run.limits.live.clone());
+        // KI-32300: what a fresh session would get if the agent lost its own (recorded for the test of it)
+        if let Some(f) = &run.fresh_prompt {
+            self.ext_runs.lock().unwrap().push(format!("FRESH {}", f().replace('\n', "|")));
+        }
         (run.on_session)("vendor-session-1");
         let (tx, rx) = std::sync::mpsc::channel();
         let (dtx, drx) = std::sync::mpsc::channel();
@@ -107,6 +117,13 @@ impl AssistantHost for Host {
     }
     fn card_cleared(&self, _user: &str, session: &str, call: &str) {
         self.cards.lock().unwrap().push(format!("- {session} {call}"));
+    }
+    fn run_going(&self, user: &str, app: &str, conversation: &str, text: &str, stop: Arc<std::sync::atomic::AtomicBool>, _decide: std::sync::mpsc::Sender<(String, iyakki_shared::agent::Verdict)>) {
+        self.going.lock().unwrap().push(format!("+ {user} {app} {conversation} {text}"));
+        self.stops.lock().unwrap().push(stop);
+    }
+    fn run_over(&self, user: &str, app: &str, conversation: &str) {
+        self.going.lock().unwrap().push(format!("- {user} {app} {conversation}"));
     }
     fn keep_chat(&self, user: &str, app: &str, conversation: &str, chat: &KeptChat) -> Result<(), String> {
         let key = (user.to_string(), app.to_string(), conversation.to_string());
@@ -170,24 +187,24 @@ fn say(s: &mut std::net::TcpStream, text: &str) {
 /// Poll until `until` is true of the events so far (or 30 s), handing each event to `each`, which may answer approvals and tool calls.
 fn drive(a: &AgentAssistant, sid: &str, mut each: impl FnMut(&AgentAssistant, &AssistEvent)) -> Vec<AssistEvent> {
     let mut all = Vec::new();
-    let end = Instant::now() + Duration::from_secs(30);
-    while Instant::now() < end {
+    let mut done = false;
+    iyakki_testkit::wait::wait_until(Duration::from_secs(30), || {
         for e in a.poll("alice", sid) {
             each(a, &e);
-            let done = e.ends_turn();
+            done = e.ends_turn();
             all.push(e);
             if done {
-                return all;
+                break;
             }
         }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("no end of turn in {all:?}");
+        done
+    });
+    all
 }
 
 fn setup(script: impl Fn(usize, &Req, &mut std::net::TcpStream) + Send + Sync + 'static) -> (AgentAssistant, Arc<Host>, Arc<Lines>, Arc<Mutex<Vec<Req>>>) {
     let (port, seen) = serve(script);
-    let host = Arc::new(Host { chat: backend(Kind::Ollama, port, "wire-model"), deny: Mutex::new(None), account_for: Mutex::new(None), kept: Mutex::new(Vec::new()), trusted: std::sync::atomic::AtomicBool::new(false), approval_secs: Default::default(), cards: Default::default(), kept_chats: Default::default(), ext_runs: Default::default(), backend_calls: Default::default() });
+    let host = Arc::new(Host { chat: backend(Kind::Ollama, port, "wire-model"), deny: Mutex::new(None), account_for: Mutex::new(None), kept: Mutex::new(Vec::new()), trusted: std::sync::atomic::AtomicBool::new(false), approval_secs: Default::default(), cards: Default::default(), kept_chats: Default::default(), ext_runs: Default::default(), ext_live: Default::default(), backend_calls: Default::default() , going: Default::default(), stops: Default::default() });
     let audit = Arc::new(Lines::default());
     (AgentAssistant::new(host.clone(), audit.clone()), host, audit, seen)
 }
@@ -306,6 +323,31 @@ fn stopping_a_turn_that_waits_for_the_person_ends_it_and_a_new_message_works_aft
     assert!(audit.0.lock().unwrap().join("\n").contains("assistant.cancel sample"));
 }
 
+/// KI-49824 (red first: the host was never told, so the run store listed no run that goes on and nothing but the window's own Stop could stop the turn). A turn
+/// that goes on is told to the host with its stop switch; the switch, set from outside (the run store's stop), ends the turn like the window's Stop; the host is
+/// told when the turn is over, also when the session is closed in the middle of a turn.
+#[test]
+fn a_turn_that_goes_on_is_told_to_the_host_with_its_stop_switch_and_the_switch_ends_it() {
+    let (a, h, _audit, _seen) = setup(|n, _, s| if n == 0 { tool_call(s, "c1", "app_sample_add_note", "{\"text\":\"x\"}") } else { say(s, "Hello again.") });
+    let info = a.open("alice", "sample", &spec()).unwrap();
+    a.send("alice", &info.id, "add x").unwrap();
+    assert_eq!(*h.going.lock().unwrap(), vec!["+ alice sample notes add x".to_string()], "the host knows the turn goes on");
+    let mut stopped = false;
+    let ev = drive(&a, &info.id, |_, e| {
+        if matches!(e, AssistEvent::Approval { .. }) && !stopped {
+            stopped = true;
+            // what the run store's stop does: the switch, nothing of the window
+            h.stops.lock().unwrap()[0].store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    assert!(matches!(ev.last(), Some(AssistEvent::Stopped { .. })), "{ev:?}");
+    assert_eq!(h.going.lock().unwrap().last().map(String::as_str), Some("- alice sample notes"), "the host is told the turn is over");
+    a.send("alice", &info.id, "hello").unwrap();
+    assert_eq!(h.going.lock().unwrap().last().map(String::as_str), Some("+ alice sample notes hello"));
+    a.close("alice", &info.id);
+    assert_eq!(h.going.lock().unwrap().last().map(String::as_str), Some("- alice sample notes"), "a session closed in the middle of a turn: the turn is over");
+}
+
 /// F-SDK-8601 (red first: a poll of a session the core did not know gave an empty list, so the window showed silence). A window that polls a session an
 /// in-place restart lost is told once, in a sentence, that the run ended; the second poll and another person's poll get nothing.
 #[test]
@@ -391,7 +433,7 @@ fn a_chosen_copilot_model_runs_through_the_external_agent_and_never_the_built_in
     a.send("alice", &info.id, "write a haiku").unwrap();
     let ev = drive(&a, &info.id, |_, _| {});
     assert!(matches!(ev.last(), Some(AssistEvent::Final { text }) if text == "the agent answered with claude-sonnet-5.5"), "{ev:?}");
-    assert_eq!(host.ext_runs.lock().unwrap().as_slice(), ["copilot claude-sonnet-5.5 write a haiku"]);
+    assert_eq!(host.ext_runs.lock().unwrap()[0], "copilot claude-sonnet-5.5 write a haiku");
     assert_eq!(host.backend_calls.load(std::sync::atomic::Ordering::SeqCst), 0, "the built-in backend was never asked for");
     // the answer is in the chat's history like any other
     assert_eq!(a.history("alice", &info.id).last().map(|h| h.text.as_str()), Some("the agent answered with claude-sonnet-5.5"));
@@ -807,4 +849,196 @@ mod real_host {
         assert_eq!(svc2.runs.list("alice").len(), 1);
         assert!(!b.open("bob", "sample", &spec()).unwrap().resumed, "another person finds nothing");
     }
+}
+
+// ------------------------------------------------------------------------------------------------ F-ASK-1: the assistant's typed question
+
+fn asks_spec() -> SessionSpec {
+    let mut s = spec();
+    s.context.push(ContextItem { kind: ContextKind::Other, name: iyakki_core_api::assistant::QUESTIONS_ITEM.into(), text: "on".into() });
+    s
+}
+
+fn first_question(ev: &[AssistEvent]) -> (String, iyakki_core_api::askuser::Question) {
+    ev.iter().find_map(|e| if let AssistEvent::Question { call, question } = e { Some((call.clone(), question.clone())) } else { None }).unwrap_or_else(|| panic!("no question in {ev:?}"))
+}
+
+#[test]
+fn a_window_that_draws_questions_gets_ask_user_and_the_turn_waits_for_the_answer() {
+    let q = "{\"question\":\"Add the sessions to your calendar?\",\"kind\":\"yes_no\"}";
+    let (a, _h, audit, seen) = setup(move |n, _, s| if n == 0 { tool_call(s, "q1", "ask_user", q) } else { say(s, "Added them.") });
+    let info = a.open("alice", "sample", &asks_spec()).unwrap();
+    a.send("alice", &info.id, "plan 21 days of yoga").unwrap();
+    let mut asked = false;
+    let ev = drive(&a, &info.id, |a, e| {
+        if let AssistEvent::Question { call, .. } = e {
+            asked = true;
+            a.answer("alice", &info.id, call, true, "id:yes\n").unwrap();
+        }
+        assert!(!matches!(e, AssistEvent::Approval { .. }), "a question is not an approval card: {e:?}");
+    });
+    assert!(asked);
+    let (_, question) = first_question(&ev);
+    assert_eq!((question.question.as_str(), question.kind), ("Add the sessions to your calendar?", iyakki_core_api::askuser::AskKind::YesNo));
+    assert!(matches!(ev.last(), Some(AssistEvent::Final { text }) if text == "Added them."), "{ev:?}");
+    let seen = seen.lock().unwrap();
+    assert!(tool_names(&seen[0]).contains(&"ask_user".to_string()), "{:?}", tool_names(&seen[0]));
+    let b0: Value = serde_json::from_str(&seen[0].body).unwrap();
+    let sys = b0["messages"][0]["content"].as_str().unwrap();
+    assert!(sys.contains("call ask_user with a typed question") && sys.contains("Never write \"yes or no?\""), "the prompt rule: {sys}");
+    assert!(seen[1].body.contains("The person answered: yes."), "the answer reaches the model: {}", seen[1].body);
+    let log = audit.0.lock().unwrap().join("\n");
+    assert!(log.contains("alice assistant.question answered"), "{log}");
+}
+
+#[test]
+fn a_window_that_did_not_say_it_draws_questions_is_not_offered_ask_user() {
+    let (a, _h, _audit, seen) = setup(|_, _, s| say(s, "ok"));
+    let info = a.open("alice", "sample", &spec()).unwrap();
+    a.send("alice", &info.id, "hello").unwrap();
+    drive(&a, &info.id, |_, _| {});
+    assert!(!tool_names(&seen.lock().unwrap()[0]).contains(&"ask_user".to_string()));
+}
+
+#[test]
+fn a_typed_answer_a_skip_and_a_wrong_call_are_handled_and_no_answer_text_is_logged() {
+    let q = "{\"question\":\"Which city?\",\"kind\":\"choice\",\"options\":[\"Chennai\",\"Madurai\"],\"allow_other\":true}";
+    let (a, _h, audit, seen) = setup(move |n, _, s| if n == 0 { tool_call(s, "q1", "ask_user", q) } else { say(s, "Noted.") });
+    let info = a.open("alice", "sample", &asks_spec()).unwrap();
+    a.send("alice", &info.id, "where").unwrap();
+    assert!(a.answer("alice", &info.id, "nope", true, "id:o1\n").is_err(), "no question waits for that call");
+    let ev = drive(&a, &info.id, |a, e| {
+        if let AssistEvent::Question { call, .. } = e {
+            a.answer("alice", &info.id, call, true, "text:Trichy near the river\n").unwrap();
+        }
+    });
+    assert!(matches!(ev.last(), Some(AssistEvent::Final { .. })));
+    assert!(seen.lock().unwrap()[1].body.contains("Trichy near the river"), "the model gets the typed words");
+    let log = audit.0.lock().unwrap().join("\n");
+    assert!(log.contains("assistant.question answered") && !log.contains("Trichy"), "{log}");
+    // a skip
+    let q = "{\"question\":\"Which city?\",\"kind\":\"choice\",\"options\":[\"Chennai\",\"Madurai\"]}";
+    let (a, _h, audit, seen) = setup(move |n, _, s| if n == 0 { tool_call(s, "q1", "ask_user", q) } else { say(s, "Fine.") });
+    let info = a.open("alice", "sample", &asks_spec()).unwrap();
+    a.send("alice", &info.id, "where").unwrap();
+    drive(&a, &info.id, |a, e| {
+        if let AssistEvent::Question { call, .. } = e {
+            a.answer("alice", &info.id, call, false, "skip").unwrap();
+        }
+    });
+    assert!(seen.lock().unwrap()[1].body.contains("skipped"));
+    assert!(audit.0.lock().unwrap().join("\n").contains("assistant.question skipped"));
+}
+
+#[test]
+fn stopping_while_a_question_waits_ends_the_turn() {
+    let q = "{\"question\":\"Sure?\"}";
+    let (a, _h, _audit, _seen) = setup(move |n, _, s| if n == 0 { tool_call(s, "q1", "ask_user", q) } else { say(s, "again") });
+    let info = a.open("alice", "sample", &asks_spec()).unwrap();
+    a.send("alice", &info.id, "go").unwrap();
+    let ev = drive(&a, &info.id, |a, e| {
+        if matches!(e, AssistEvent::Question { .. }) {
+            a.cancel("alice", &info.id).unwrap();
+        }
+    });
+    assert!(matches!(ev.last(), Some(AssistEvent::Stopped { .. })), "{ev:?}");
+}
+
+/// KI-32300 (test first; red: `ExtRun` had no `fresh_prompt`): the run of an external agent carries what a fresh session needs when the agent has lost its
+/// own: this chat's earlier messages and the new one.
+#[test]
+fn the_external_run_carries_this_chats_history_for_a_fresh_session() {
+    let (a, host, _audit, _seen) = setup(|_, _, s| say(s, "built-in answer"));
+    let info = a.open("alice", "sample", &spec()).unwrap();
+    a.choose("alice", &info.id, Some("ext/copilot/claude-sonnet-5.5"), None).unwrap();
+    a.send("alice", &info.id, "write a haiku").unwrap();
+    drive(&a, &info.id, |_, _| {});
+    a.send("alice", &info.id, "retry").unwrap();
+    drive(&a, &info.id, |_, _| {});
+    let runs = host.ext_runs.lock().unwrap().clone();
+    let fresh = runs.iter().filter(|r| r.starts_with("FRESH ")).last().expect("the second run has a fresh prompt");
+    assert!(fresh.contains("Person: write a haiku") && fresh.contains("Assistant: the agent answered with claude-sonnet-5.5") && fresh.ends_with("retry"), "{fresh}");
+}
+
+/// KI-34200 (Lenovo 2026-12-17, test first; red: the run of an external agent started from the assistant's chat had `limits.live == None`, so the bridge never
+/// knew Hands-off was on and asked a card for every write and delete in the chat folder): the live cell of the run follows the person's approvals mode, also
+/// when it is changed while the run goes.
+#[test]
+fn the_external_run_reads_the_approvals_mode_the_person_chose_live() {
+    use iyakki_shared::livemode::Mode;
+    let (a, h, _audit, _seen) = setup(|_, _, s| say(s, "built-in answer"));
+    h.trusted.store(true, std::sync::atomic::Ordering::SeqCst);
+    let info = a.open("alice", "chat", &chat_spec()).unwrap();
+    a.choose("alice", &info.id, Some("ext/copilot/claude-sonnet-5.5"), None).unwrap();
+    a.set_context("alice", &info.id, &[mode_item("handsoff")]).unwrap();
+    a.send("alice", &info.id, "write a note").unwrap();
+    drive(&a, &info.id, |_, _| {});
+    let cell = h.ext_live.lock().unwrap().last().cloned().flatten().expect("the run carries the live approvals cell");
+    assert_eq!(cell.get(), Mode::HandsOff);
+    // a switch after the run began reaches the same cell
+    a.set_context("alice", &info.id, &[mode_item("ask")]).unwrap();
+    assert_eq!(cell.get(), Mode::Ask);
+    a.set_context("alice", &info.id, &[mode_item("session")]).unwrap();
+    assert_eq!(cell.get(), Mode::Auto);
+}
+
+/// F-SDK-84 (lane sdk70z): the tile route of the embedded assistant (`webservice::tileassistant::{plan, run}`) over the REAL `AgentAssistant`, the real streaming
+/// HTTP client and a loopback model server, not the core fake: a tile opens a session with its own tool, the model asks for it, the card carries the tile's name, the
+/// yes goes through the core, the tile's answer reaches the model, and another tile or another person never reaches the session.
+#[test]
+fn a_tile_runs_a_whole_turn_through_the_real_assistant_over_the_wire_for_its_own_sessions_only() {
+    use crate::webservice::tileassistant::{plan, run, Own};
+    let (a, _h, audit, seen) = setup(|n, _, s| if n == 0 { tool_call(s, "c1", "app_tile-a_add_note", "{\"text\":\"eggs\"}") } else { say(s, "Done.") });
+    let mut own = Own::default();
+    let call = |own: &mut Own, who: &str, m: &str, args: &str| plan(m, args).and_then(|r| run(&a, who, "tile-a", own, &r));
+    let open = r#"{"conversation":"main","title":"Tile notes","tools":[{"name":"add_note","description":"adds a note","schema":"{\"type\":\"object\"}","approval":"ask"}]}"#;
+    let id: Value = serde_json::from_str(&call(&mut own, "alice", "open", open).unwrap()).unwrap();
+    let sid = id["id"].as_str().unwrap().to_string();
+    assert_eq!(id["resumed"], false);
+    call(&mut own, "alice", "send", &format!(r#"{{"session":"{sid}","text":"add eggs"}}"#)).unwrap();
+    let mut events: Vec<Value> = Vec::new();
+    let mut card = String::new();
+    iyakki_testkit::wait::wait_until(Duration::from_secs(30), || {
+        let got: Vec<Value> = serde_json::from_str(&call(&mut own, "alice", "poll", &format!(r#"{{"session":"{sid}"}}"#)).unwrap()).unwrap();
+        for e in got {
+            if e["type"] == "approval" {
+                card = e["call"].as_str().unwrap().to_string();
+                assert!(own.cards.contains_key(&card), "the host remembers the words of the card");
+                assert!(own.cards[&card].contains("tile-a"), "{:?}", own.cards);
+                call(&mut own, "alice", "decide", &format!(r#"{{"session":"{sid}","call":"{card}","approve":true}}"#)).unwrap();
+            }
+            if e["type"] == "tool_call" {
+                assert_eq!(e["tool"], "add_note");
+                let c = e["call"].as_str().unwrap();
+                call(&mut own, "alice", "answer", &format!(r#"{{"session":"{sid}","call":"{c}","ok":true,"text":"added eggs"}}"#)).unwrap();
+            }
+            events.push(e);
+        }
+        events.iter().any(|e| e["type"] == "final")
+    });
+    assert!(!card.is_empty(), "the core asked first: {events:?}");
+    assert!(own.cards.is_empty(), "the card is gone after the yes");
+    assert!(events.iter().any(|e| e["type"] == "final" && e["text"] == "Done."), "{events:?}");
+    assert!(seen.lock().unwrap()[1].body.contains("added eggs"), "the tile's answer reached the model");
+    let log = audit.0.lock().unwrap().join("\n");
+    assert!(log.contains("alice assistant.open tile-a") && log.contains("assistant.tool tile-a add_note approved by user"), "{log}");
+    assert!(!log.contains("eggs"), "names only: {log}");
+    // another person, another tile
+    assert!(call(&mut own, "bob", "send", &format!(r#"{{"session":"{sid}","text":"x"}}"#)).is_err(), "another person is refused");
+    assert_eq!(call(&mut Own::default(), "alice", "poll", &format!(r#"{{"session":"{sid}"}}"#)).unwrap_err(), "no such assistant session");
+    call(&mut own, "alice", "close", &format!(r#"{{"session":"{sid}"}}"#)).unwrap();
+    assert!(call(&mut own, "alice", "send", &format!(r#"{{"session":"{sid}","text":"x"}}"#)).is_err());
+}
+
+#[test]
+fn a_run_tells_the_window_what_its_request_offered_and_cost() {
+    // KI-44902: the log line `chat: tokens ... tools_offered=N of M` is also an event of the session, for the window's status line
+    let (a, _h, _audit, _seen) = setup(|_, _, s| say(s, "Hello."));
+    let info = a.open("alice", "sample", &spec()).unwrap();
+    a.send("alice", &info.id, "hi").unwrap();
+    let ev = drive(&a, &info.id, |_, _| {});
+    let b = ev.iter().find_map(|e| if let AssistEvent::Budget { offered, total, system, .. } = e { Some((*offered, *total, *system)) } else { None });
+    let (offered, total, system) = b.unwrap_or_else(|| panic!("no budget event: {ev:?}"));
+    assert!(total >= offered && system > 0, "{offered} of {total}, system {system}");
+    assert!(matches!(ev.last(), Some(AssistEvent::Final { .. })));
 }

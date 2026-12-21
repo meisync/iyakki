@@ -4,7 +4,7 @@
 //! app against it means the same thing as against the device. It records `pulled` (how many frames it handed out per camera), the audit
 //! lines and the snapshots it was asked to save; it never writes a file, so a test can prove that a view writes nothing.
 
-use iyakki_core_api::cameras::{CameraGrant, GrantScope, SWITCHED_OFF, check_spec, clean_name, view_card, CamAction, CamEvent, CamFrame, CamStatus, CameraInfo, Cameras, FrameFormat, MotionMark, Overlay, OverlayShape, PtzCommand, SourceKind, ViewInfo, ViewPhase, ViewSpec, ViewState, MAX_CELLS, MAX_MARKS, MAX_QUEUED_EVENTS, MAX_SHAPES, MAX_VIEWS_PER_APP, MAX_VIEWS_PER_PERSON, NOT_YOURS};
+use iyakki_core_api::cameras::{CameraGrant, GrantScope, CameraModes, ModeChoice, ModeInfo, ModeReport, RateAsk, StereoInfo, SWITCHED_OFF, check_spec, clean_name, view_card, CamAction, CamEvent, CamFrame, CamStatus, CameraInfo, Cameras, FrameFormat, MotionMark, Overlay, OverlayShape, PtzCommand, SourceKind, ViewInfo, ViewPhase, ViewSpec, ViewState, MAX_CELLS, MAX_MARKS, MAX_QUEUED_EVENTS, MAX_SHAPES, MAX_VIEWS_PER_APP, MAX_VIEWS_PER_PERSON, NOT_YOURS};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -21,11 +21,19 @@ pub struct FakeCam {
     pub detail: String,
     pub recording: bool,
     pub motion_watch: bool,
+    /// The sizes and rates the camera offers (a USB camera that can say; empty: it cannot).
+    pub modes: Vec<ModeInfo>,
 }
 
 impl FakeCam {
     pub fn new(id: &str, name: &str, owner: &str) -> FakeCam {
-        FakeCam { id: id.into(), name: name.into(), owner: owner.into(), allowed: Vec::new(), source: SourceKind::Network, ptz: false, status: CamStatus::Live, detail: String::new(), recording: false, motion_watch: false }
+        FakeCam { id: id.into(), name: name.into(), owner: owner.into(), allowed: Vec::new(), source: SourceKind::Network, ptz: false, status: CamStatus::Live, detail: String::new(), recording: false, motion_watch: false, modes: Vec::new() }
+    }
+    /// A USB camera that offers these modes.
+    pub fn with_modes(mut self, modes: Vec<ModeInfo>) -> FakeCam {
+        self.source = SourceKind::Usb;
+        self.modes = modes;
+        self
     }
     pub fn allowing(mut self, people: &[&str]) -> FakeCam {
         self.allowed = people.iter().map(|p| p.to_string()).collect();
@@ -102,6 +110,12 @@ struct State {
     held: Vec<Held>,
     /// The saved choice of cameras per person (owner 2026-12-04).
     saved: BTreeMap<String, Vec<String>>,
+    /// The WebRTC choices per person (D-CAM-WEBRTC-1216), by the rules the real core shares.
+    webrtc: BTreeMap<String, iyakki_core_api::cameras_webrtc::WebrtcChoice>,
+    /// Stereo pairs the test declares, the modes chosen per camera or pair, and the rates a test says were measured.
+    pairs: Vec<StereoInfo>,
+    chosen: BTreeMap<String, ModeChoice>,
+    measured: BTreeMap<String, f32>,
 }
 
 #[derive(Default)]
@@ -200,6 +214,16 @@ impl FakeCameras {
         lock(&self.st).snapshot_fails = why.map(str::to_string);
     }
 
+    /// Declare a stereo pair (both eyes must be cameras the person may watch for it to be listed).
+    pub fn add_pair(&self, pair: StereoInfo) {
+        lock(&self.st).pairs.push(pair);
+    }
+
+    /// The rate a measurement of this camera or pair reports (none set: nothing arrived, as with a camera that never sends).
+    pub fn set_measured(&self, target: &str, fps: f32) {
+        lock(&self.st).measured.insert(target.into(), fps);
+    }
+
     /// The audit lines the core wrote (names only).
     pub fn audit(&self) -> Vec<String> {
         lock(&self.st).audit.clone()
@@ -252,9 +276,92 @@ impl State {
     }
 }
 
+/// The mode a choice names among `modes`, or the sentence for why not (the same refusals as the device: never a quiet other size).
+fn pick_mode(modes: &[ModeInfo], c: &ModeChoice) -> Result<(ModeInfo, Option<f32>), String> {
+    let here: Vec<&ModeInfo> = modes.iter().filter(|m| (m.width, m.height) == (c.width, c.height) && (c.format.is_empty() || m.format == c.format)).collect();
+    let offered = || modes.iter().map(|m| format!("{}x{} {} at {}", m.width, m.height, m.format, m.fps.iter().map(|f| format!("{f}")).collect::<Vec<_>>().join("/"))).collect::<Vec<_>>().join(", ");
+    if here.is_empty() {
+        return Err(format!("the camera does not offer {}x{}; it offers {}", c.width, c.height, offered()));
+    }
+    let mut best: Option<(&ModeInfo, Option<f32>)> = None;
+    for m in here {
+        let rate = match c.rate {
+            RateAsk::Camera => None,
+            RateAsk::Highest => m.fps.iter().copied().fold(None, |a: Option<f32>, f| Some(a.map_or(f, |x| x.max(f)))),
+            RateAsk::Fps(f) => match m.fps.iter().copied().find(|o| (o - f).abs() < 0.5) {
+                Some(o) => Some(o),
+                None => continue,
+            },
+        };
+        let better = best.is_none_or(|(b, br)| rate.unwrap_or(0.0) > br.unwrap_or(0.0) || (rate == br && m.format == "MJPEG" && b.format != "MJPEG"));
+        if better {
+            best = Some((m, rate));
+        }
+    }
+    best.map(|(m, r)| (m.clone(), r)).ok_or_else(|| format!("the camera does not offer that rate at {}x{}; it offers {}", c.width, c.height, offered()))
+}
+
 impl Cameras for FakeCameras {
+    fn modes(&self, user: &str, _app: &str) -> Vec<CameraModes> {
+        let s = lock(&self.st);
+        s.cams.values().filter(|c| c.spec.visible_to(user) && c.spec.source == SourceKind::Usb && !c.spec.modes.is_empty()).map(|c| CameraModes { camera: c.spec.id.clone(), name: clean_name(&c.spec.name), modes: c.spec.modes.clone(), chosen: s.chosen.get(&c.spec.id).cloned() }).collect()
+    }
+
+    fn stereo_pairs(&self, user: &str, _app: &str) -> Vec<StereoInfo> {
+        let s = lock(&self.st);
+        let ok = |id: &str| s.cams.get(id).is_some_and(|c| c.spec.visible_to(user) && c.spec.source == SourceKind::Usb);
+        s.pairs.iter().filter(|p| ok(&p.left) && ok(&p.right)).cloned().map(|mut p| {
+            p.name = clean_name(&p.name);
+            p
+        }).collect()
+    }
+
+    fn set_mode(&self, user: &str, target: &str, choice: &ModeChoice, measure: bool) -> Result<ModeReport, String> {
+        let choice = choice.checked()?;
+        let mut s = lock(&self.st);
+        let (modes, eyes): (Vec<ModeInfo>, Vec<String>) = if let Some(p) = s.pairs.iter().find(|p| p.id == target) {
+            let ok = |id: &str| s.cams.get(id).is_some_and(|c| c.spec.visible_to(user) && c.spec.source == SourceKind::Usb);
+            if !(ok(&p.left) && ok(&p.right)) {
+                return Err(NOT_YOURS.into());
+            }
+            (p.modes.clone(), vec![p.left.clone(), p.right.clone()])
+        } else {
+            match s.cams.get(target) {
+                Some(c) if c.spec.visible_to(user) && c.spec.source == SourceKind::Usb && !c.spec.modes.is_empty() => (c.spec.modes.clone(), vec![target.to_string()]),
+                _ => return Err(NOT_YOURS.into()),
+            }
+        };
+        let (mode, rate) = pick_mode(&modes, &choice)?;
+        for e in &eyes {
+            s.chosen.insert(e.clone(), choice.clone());
+        }
+        s.chosen.insert(target.to_string(), choice.clone());
+        s.audit.push(format!("cameras.mode {target}: {}x{} {}{}", mode.width, mode.height, mode.format, if measure { " (measured)" } else { "" }));
+        let measured = if measure { s.measured.get(target).copied() } else { None };
+        Ok(ModeReport { target: target.into(), width: mode.width, height: mode.height, format: mode.format, asked_fps: rate, granted_fps: if measure { rate } else { None }, measured_fps: measured, right_measured_fps: None, frames: if measured.is_some() { 120 } else { 0 }, seconds: if measure { 2.0 } else { 0.0 }, note: if measure { String::new() } else { "chosen for the next time the camera opens".into() } })
+    }
+
     fn list(&self, user: &str, _app: &str) -> Vec<CameraInfo> {
         lock(&self.st).cams.values().filter(|c| c.spec.visible_to(user)).map(info).collect()
+    }
+
+    fn webrtc_status(&self, user: &str) -> iyakki_core_api::cameras::WebrtcStatus {
+        let s = lock(&self.st);
+        let cams: Vec<CameraInfo> = s.cams.values().filter(|c| c.spec.visible_to(user)).map(info).collect();
+        let may = |id: &str| s.cams.get(id).is_some_and(|c| c.spec.owner == user || c.spec.source == SourceKind::Usb);
+        s.webrtc.get(user).cloned().unwrap_or_default().status(&cams, &may, Default::default())
+    }
+
+    fn webrtc_set(&self, user: &str, camera: &str, setting: iyakki_core_api::cameras::WebrtcSetting) -> Result<String, String> {
+        let mut s = lock(&self.st);
+        let cams: Vec<CameraInfo> = s.cams.values().filter(|c| c.spec.visible_to(user)).map(info).collect();
+        let may = |id: &str| s.cams.get(id).is_some_and(|c| c.spec.owner == user || c.spec.source == SourceKind::Usb);
+        let mut choice = s.webrtc.get(user).cloned().unwrap_or_default();
+        let said = choice.apply(setting, camera, &cams, &may, Default::default())?;
+        let name = cams.iter().find(|c| c.id == camera).map(|c| c.name.clone()).unwrap_or_default();
+        s.webrtc.insert(user.to_string(), choice);
+        s.audit.push(format!("cameras.webrtc {user} {}: {name}", setting.word()));
+        Ok(said)
     }
 
     fn saved_view(&self, user: &str) -> Vec<String> {
@@ -932,5 +1039,76 @@ mod tests {
         assert!(f.decide_scope("amy", &v.id, &snap, GrantScope::Always).is_err());
         assert!(f.decide_scope("bob", &v.id, &snap, GrantScope::Always).is_err(), "another person's view");
         assert!(f.camera_grants("amy").is_empty());
+    }
+    // D-CAM-WEBRTC-1216 (written first): the fake keeps the same WebRTC choices by the same rules as the real core (one shared rule module).
+    #[test]
+    fn the_webrtc_choices_follow_the_shared_rules_per_person() {
+        use iyakki_core_api::cameras::WebrtcSetting as S;
+        let f = rig();
+        assert!(f.webrtc_status("amy").rows.iter().all(|r| r.state == "Off"), "off by default");
+        assert!(f.webrtc_status("amy").engine_note.is_some() && f.webrtc_status("amy").sender_note.is_some());
+        assert!(f.webrtc_set("amy", "front", S::BrowserCalls).unwrap().contains("Engine not built here"));
+        assert_eq!(f.webrtc_browser_camera("amy").as_deref(), Some("front"));
+        assert_eq!(f.webrtc_browser_camera("bob"), None, "per person");
+        f.webrtc_set("amy", "front", S::ShareOn).unwrap();
+        assert!(f.webrtc_status("amy").rows.iter().any(|r| r.id == "front" && r.share));
+        assert!(f.webrtc_set("bob", "yard", S::BrowserCalls).is_err(), "not on bob's list");
+        assert!(f.webrtc_set("bob", "front", S::ShareOn).is_err(), "bob only watches amy's camera");
+        assert!(f.audit().iter().any(|l| l.contains("cameras.webrtc") && l.contains("share_on") && l.contains("Front door")), "{:?}", f.audit());
+        f.webrtc_set("amy", "", S::BrowserNone).unwrap();
+        f.webrtc_set("amy", "front", S::ShareOff).unwrap();
+        assert!(f.webrtc_browser_camera("amy").is_none() && f.webrtc_status("amy").rows.iter().all(|r| !r.share));
+    }
+
+    fn usb_modes() -> Vec<ModeInfo> {
+        vec![ModeInfo { width: 1920, height: 1080, format: "MJPEG".into(), fps: vec![60.0, 30.0] }, ModeInfo { width: 1920, height: 1080, format: "YUYV".into(), fps: vec![5.0] }, ModeInfo { width: 3840, height: 1080, format: "MJPEG".into(), fps: vec![60.0] }]
+    }
+
+    fn stereo_fake() -> FakeCameras {
+        let f = FakeCameras::new();
+        f.add(FakeCam::new("usb:video0", "Stereo Camera (Left)", "ann").with_modes(usb_modes()));
+        f.add(FakeCam::new("usb:video2", "Stereo Camera (Right)", "ann").with_modes(usb_modes()));
+        f.add(FakeCam::new("front", "Front door", "ann"));
+        f.add_pair(StereoInfo { id: "stereo:video0+video2".into(), name: "Stereo Camera".into(), kind: "two_devices".into(), left: "usb:video0".into(), right: "usb:video2".into(), basis: "the names say left and right".into(), modes: usb_modes() });
+        f
+    }
+
+    #[test]
+    fn modes_and_pairs_are_listed_to_the_people_who_may_watch_and_only_usb_cameras_that_can_say() {
+        let f = stereo_fake();
+        let m = f.modes("ann", "chat");
+        assert_eq!(m.iter().map(|c| c.camera.as_str()).collect::<Vec<_>>(), ["usb:video0", "usb:video2"], "the network camera has no modes");
+        assert_eq!(f.stereo_pairs("ann", "chat").len(), 1);
+        assert!(f.modes("bob", "chat").is_empty() && f.stereo_pairs("bob", "chat").is_empty(), "somebody else sees nothing");
+    }
+
+    #[test]
+    fn switching_a_mode_follows_the_device_rules_and_audits_names_only() {
+        let f = stereo_fake();
+        let c = ModeChoice { width: 1920, height: 1080, format: String::new(), rate: RateAsk::Highest };
+        let r = f.set_mode("ann", "usb:video0", &c, true).unwrap();
+        assert_eq!((r.format.as_str(), r.asked_fps, r.granted_fps, r.measured_fps), ("MJPEG", Some(60.0), Some(60.0), None));
+        f.set_measured("usb:video0", 58.9);
+        assert_eq!(f.set_mode("ann", "usb:video0", &c, true).unwrap().measured_fps, Some(58.9));
+        assert!(f.modes("ann", "chat")[0].chosen.is_some());
+        // a rate the camera lacks, a size it lacks, somebody else's camera, a camera with no modes
+        assert!(f.set_mode("ann", "usb:video0", &ModeChoice { rate: RateAsk::Fps(120.0), ..c.clone() }, false).unwrap_err().contains("1920x1080"));
+        assert!(f.set_mode("ann", "usb:video0", &ModeChoice { width: 800, height: 600, ..c.clone() }, false).unwrap_err().contains("800x600"));
+        assert_eq!(f.set_mode("bob", "usb:video0", &c, false).unwrap_err(), NOT_YOURS);
+        assert_eq!(f.set_mode("ann", "front", &c, false).unwrap_err(), NOT_YOURS);
+        assert!(f.set_mode("ann", "usb:video0", &ModeChoice { width: 0, ..c }, false).is_err());
+        assert!(f.audit().iter().any(|l| l == "cameras.mode usb:video0: 1920x1080 MJPEG (measured)"), "{:?}", f.audit());
+        assert!(f.audit().iter().all(|l| !l.contains("http")));
+    }
+
+    #[test]
+    fn switching_a_pair_sets_both_eyes_and_needs_both_eyes_to_be_the_persons() {
+        let f = stereo_fake();
+        let c = ModeChoice { width: 3840, height: 1080, format: "mjpeg".into(), rate: RateAsk::Fps(60.0) };
+        let r = f.set_mode("ann", "stereo:video0+video2", &c, false).unwrap();
+        assert_eq!((r.width, r.asked_fps, r.granted_fps), (3840, Some(60.0), None));
+        let m = f.modes("ann", "chat");
+        assert!(m[0].chosen.is_some() && m[1].chosen.is_some());
+        assert_eq!(f.set_mode("bob", "stereo:video0+video2", &c, false).unwrap_err(), NOT_YOURS);
     }
 }

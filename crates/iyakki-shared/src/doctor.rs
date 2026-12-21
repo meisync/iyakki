@@ -30,6 +30,8 @@ pub enum Action {
     Settings(&'static str),
     /// Developer mode: push its switch-off time four hours on (administrators; audited like the Settings button).
     ExtendDeveloperMode,
+    /// Open the Store at this item (`setup:gpu-nvidia`, what the Store's `open_item` takes): the person presses Install there.
+    Store(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,6 +113,8 @@ pub struct Facts {
     pub dev_on: bool,
     /// When it switches itself off (unix seconds; 0: never).
     pub dev_until: i64,
+    /// The soonest end of a timed trusted-computer switch (unix seconds; 0: none ends by itself).
+    pub dev_trust_until: i64,
     pub dev_port: u16,
     /// The firewall's own sentence when it blocks the developer port (`iyakki_fw::devrules::hint`).
     pub dev_firewall_hint: Option<String>,
@@ -169,6 +173,8 @@ pub struct Facts {
     pub crash_note: Option<String>,
     /// The state of the VPN that is switched on (None: none is).
     pub vpn: Option<crate::vpn_mgr::Light>,
+    /// Firmware files the kernel asked for and still cannot load, each with its source ([`crate::fwneed`]).
+    pub firmware_gaps: Vec<crate::fwneed::Gap>,
 }
 
 /// What the connection test found.
@@ -247,11 +253,16 @@ pub fn firewall_blocks_developer_port(f: &Facts) -> Option<Finding> {
 
 /// Developer mode switches itself off within the hour.
 pub fn developer_mode_ending(f: &Facts) -> Option<Finding> {
-    if !f.dev_on || f.dev_until <= 0 {
+    if !f.dev_on {
         return None;
     }
     let left = f.dev_until - f.now;
-    if left > DEV_SOON_SECS {
+    if f.dev_until <= 0 || left > DEV_SOON_SECS {
+        // a timed trusted-computer switch is the other thing that ends by itself: the computer then asks for every approval again
+        let tl = f.dev_trust_until - f.now;
+        if f.dev_trust_until > 0 && tl <= DEV_SOON_SECS {
+            return Some(finding("dev-trust-ending", Severity::Warning, format!("The trusted-computer switch ends in {}; after that the connected computer is asked about every approval again.", span_words(tl)), String::new(), open("Open Developer mode", "tab:developer")));
+        }
         return None;
     }
     Some(finding("dev-mode-ending", Severity::Warning, format!("Developer mode switches off in {}.", span_words(left)), String::new(), Some(Fix { label: "Keep it on for 4 more hours", action: Action::ExtendDeveloperMode })))
@@ -443,6 +454,27 @@ pub fn vpn_not_connected(f: &Facts) -> Option<Finding> {
     }
 }
 
+/// A device asked the kernel for a firmware file and still does not have it.
+/// The sentences go into the detail; the button opens the Store at the item whose Install gets the file (the person reads the licence and
+/// presses Install there: nothing is downloaded from here). A graphics card without its firmware is a problem (local models fall back to
+/// the processor); another device is a warning; a file nothing carries has no button and is left out.
+pub fn firmware_missing(f: &Facts) -> Option<Finding> {
+    use crate::fwneed::{HARDWARE_ITEM, NVIDIA_ITEM};
+    let gaps: Vec<&crate::fwneed::Gap> = f.firmware_gaps.iter().filter(|g| g.store_item().is_some()).collect();
+    let first = gaps.iter().find(|g| g.is_gpu()).or(gaps.first())?;
+    let detail = gaps.iter().map(|g| g.sentence()).collect::<Vec<_>>().join(" | ");
+    let fix = match first.store_item() {
+        Some(NVIDIA_ITEM) => Some(Fix { label: "Open the NVIDIA GPU driver in the Store", action: Action::Store("setup:gpu-nvidia") }),
+        Some(HARDWARE_ITEM) => Some(Fix { label: "Open Hardware firmware in the Store", action: Action::Store("setup:fw-hardware") }),
+        _ => None,
+    };
+    Some(if first.is_gpu() {
+        finding("firmware-missing", Severity::Problem, "The graphics card cannot start because its firmware is not loaded, so local models run on the processor only.", detail, fix)
+    } else {
+        finding("firmware-missing", Severity::Warning, "A device of this computer is missing its firmware and may not work.", detail, fix)
+    })
+}
+
 /// Services of the startup registry that failed and have no rule of their own above.
 pub fn failed_services(f: &Facts) -> Vec<Finding> {
     f.failed_services
@@ -457,7 +489,7 @@ pub fn failed_services(f: &Facts) -> Vec<Finding> {
 
 /// Every rule, in the order they are listed.
 /// Every single-finding rule, named, in the order the report keeps inside a severity.
-const RULES: [(&str, fn(&Facts) -> Option<Finding>); 24] = [
+const RULES: [(&str, fn(&Facts) -> Option<Finding>); 25] = [
     ("cluster_stopped", cluster_stopped),
     ("node_ip_missing", node_ip_missing),
     ("unexpected_exposure", unexpected_exposure),
@@ -482,6 +514,7 @@ const RULES: [(&str, fn(&Facts) -> Option<Finding>); 24] = [
     ("update_pending", update_pending),
     ("crashed_last_time", crashed_last_time),
     ("vpn_not_connected", vpn_not_connected),
+    ("firmware_missing", firmware_missing),
 ];
 
 /// The names of every rule `check_all` reports (the single rules, then the services rule).

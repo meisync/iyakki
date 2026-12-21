@@ -1,0 +1,65 @@
+{
+ "name": "h15 (not in the map): FLOWS, New flow dialog: a name typed into Name and shown back; Cancel, no flow is made",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "FLOWS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "New flow"
+  },
+  {
+   "tap": "New flow"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Name"
+  },
+  {
+   "expect-control": "Make the flow"
+  },
+  {
+   "tap": "Name"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "h15 typed flow"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect-text": "h15 typed flow"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-no-text": "h15 typed flow"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -46,6 +46,8 @@ pub struct KeyboardSettings {
     pub home_swipe: Option<bool>,
     /// Home swipe: how many fingers on a touchpad make the swipe (2 or 3); 0 = not chosen (3). A touch screen always uses one finger.
     pub home_swipe_fingers: u8,
+    /// Home: two and three fingers moving sideways on a touch screen turn the groups too (one finger always does); None = not chosen (on).
+    pub touch_multi_swipe: Option<bool>,
     /// Trackpad: two-finger scrolling follows the fingers ("natural"); None = not chosen (on, like a phone and a Mac).
     pub trackpad_natural: Option<bool>,
     /// Scrolling speed in percent for the wheel and the trackpad (50 to 300); 0 = not chosen (100).
@@ -173,6 +175,11 @@ impl KeyboardSettings {
     /// Swiping between the groups of Home, on unless turned off.
     pub fn home_swipe_on(&self) -> bool {
         self.home_swipe.unwrap_or(true)
+    }
+
+    /// Two and three fingers on a touch screen turn the groups of Home, on unless turned off.
+    pub fn touch_multi_swipe_on(&self) -> bool {
+        self.touch_multi_swipe.unwrap_or(true)
     }
 
     /// Fingers of the touchpad swipe (3 unless 2 was chosen).

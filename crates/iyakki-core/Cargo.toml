@@ -64,3 +64,4 @@ serde_json = "1"
 
 [dev-dependencies]
 iyakki-relcheck = { path = "../iyakki-relcheck" }
+iyakki-testkit = { path = "../iyakki-testkit" }

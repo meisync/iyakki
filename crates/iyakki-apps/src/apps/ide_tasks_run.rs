@@ -305,18 +305,32 @@ impl IdeApp {
             .filter_map(|id| feats.iter().find(|f| &f.id == id))
             .map(|f| iyakki_shared::tasks::NewTask { title: format!("{} {}", f.id, f.title), goal: if agent.is_empty() { format!("Do board row {}: {}", f.id, f.title) } else { format!("Do board row {}.\n\n{}", f.id, f.task_text()) }, rows: vec![f.id.clone()], agent: agent.to_string(), ..Default::default() })
             .collect();
+        // KI-49811: the Board app was told "asked the IDE" and then heard nothing; every way this ends is said to it, in words
         if list.is_empty() {
+            self.tell_board("No agent was started: the rows asked for are not on the board this IDE has open (it may need to read the file again).", false);
             return;
         }
         let tab = self.active_ws().map(|w| w.main_tab);
         match self.spawn_tasks(list, port) {
             Ok(ids) => {
+                let said = format!("Started {} agent{} on the ready rows.", ids.len(), if ids.len() == 1 { "" } else { "s" });
                 if let (Some(w), Some(t)) = (self.active_mut(), tab) {
                     w.main_tab = t;
-                    w.say(format!("Started {} agent{} on the ready rows.", ids.len(), if ids.len() == 1 { "" } else { "s" }), true);
+                    w.say(said.clone(), true);
                 }
+                self.tell_board(&said, true);
             }
-            Err(e) => self.notice = Some((e, false)),
+            Err(e) => {
+                self.tell_board(&format!("No agent was started: {e}"), false);
+                self.notice = Some((e, false));
+            }
+        }
+    }
+
+    /// Say something to the Board app this IDE hosts (the app shows it and reads its agents again).
+    pub(super) fn tell_board(&self, text: &str, ok: bool) {
+        if let Some(h) = self.active_ws().and_then(|w| w.board_host.as_ref()) {
+            h.link().say(text, ok);
         }
     }
 

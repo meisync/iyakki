@@ -35,11 +35,18 @@ pub const STOP_NEEDS_CARD: &str = "needs the question: this is the only way to r
 /// The question of the card (a computer with no screen), word for word from the owner's decision.
 pub const STOP_CARD: &str = "This is the only way to reach this computer. Closing it locks you out unless you have another way in (a screen, SSH or the dev client). Close it?";
 
+/// Which starter opened a door: the front end of the boot option, or the first-run adopt page (each owns its own firewall rule, D-FABLE-01).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DoorKind {
+    Boot,
+    Adopt,
+}
+
 /// The listeners of the web front end that the switch does not own: the one started at boot (`iyakki.web`, `--web`, `IYAKKI_WEB`) and the one the first-run
 /// adopt page starts. Each registers a way to close it; Stop calls them (KI-3964). Kept as a value so the rules are tested without global state.
 #[derive(Default)]
 pub struct Doors {
-    open: Mutex<Vec<(u64, u16, Box<dyn Fn() + Send + Sync>)>>,
+    open: Mutex<Vec<(u64, u16, DoorKind, Box<dyn Fn() + Send + Sync>)>>,
     next: std::sync::atomic::AtomicU64,
     closed: AtomicBool,
     screen: Mutex<Option<Box<dyn Fn() -> bool + Send + Sync>>>,
@@ -48,17 +55,24 @@ pub struct Doors {
 impl Doors {
     /// The door's number, for [`Doors::forget`].
     pub fn register(&self, port: u16, stop: Box<dyn Fn() + Send + Sync>) -> u64 {
+        self.register_kind(port, DoorKind::Boot, stop)
+    }
+    pub fn register_kind(&self, port: u16, kind: DoorKind, stop: Box<dyn Fn() + Send + Sync>) -> u64 {
         self.closed.store(false, Ordering::SeqCst);
         let id = self.next.fetch_add(1, Ordering::SeqCst);
-        self.open.lock().unwrap_or_else(PoisonError::into_inner).push((id, port, stop));
+        self.open.lock().unwrap_or_else(PoisonError::into_inner).push((id, port, kind, stop));
         id
+    }
+    /// The open doors with the starter of each.
+    pub fn listed(&self) -> Vec<(u16, DoorKind)> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner).iter().map(|(_, p, k, _)| (*p, *k)).collect()
     }
     /// The door closed by itself (the adopt page ended because the first administrator exists): it is no longer listed.
     pub fn forget(&self, id: u64) {
-        self.open.lock().unwrap_or_else(PoisonError::into_inner).retain(|(i, _, _)| *i != id);
+        self.open.lock().unwrap_or_else(PoisonError::into_inner).retain(|(i, _, _, _)| *i != id);
     }
     pub fn ports(&self) -> Vec<u16> {
-        self.open.lock().unwrap_or_else(PoisonError::into_inner).iter().map(|(_, p, _)| *p).collect()
+        self.open.lock().unwrap_or_else(PoisonError::into_inner).iter().map(|(_, p, _, _)| *p).collect()
     }
     pub fn first_port(&self) -> Option<u16> {
         self.ports().first().copied()
@@ -66,8 +80,8 @@ impl Doors {
     /// Close every door; the ports that were closed. A second call closes nothing.
     pub fn close_all(&self) -> Vec<u16> {
         let doors = std::mem::take(&mut *self.open.lock().unwrap_or_else(PoisonError::into_inner));
-        let ports: Vec<u16> = doors.iter().map(|(_, p, _)| *p).collect();
-        for (_, _, stop) in &doors {
+        let ports: Vec<u16> = doors.iter().map(|(_, p, _, _)| *p).collect();
+        for (_, _, _, stop) in &doors {
             stop();
         }
         if !ports.is_empty() {
@@ -100,6 +114,16 @@ fn doors() -> &'static Doors {
 /// A front end that the switch does not own listens on `port` and `stop` closes it. Called by the starter (boot option, adopt page).
 pub fn register_boot_door(port: u16, stop: Box<dyn Fn() + Send + Sync>) -> u64 {
     doors().register(port, stop)
+}
+
+/// The same for the first-run adopt page.
+pub fn register_adopt_door(port: u16, stop: Box<dyn Fn() + Send + Sync>) -> u64 {
+    doors().register_kind(port, DoorKind::Adopt, stop)
+}
+
+/// The open doors and who started each.
+pub fn boot_doors() -> Vec<(u16, DoorKind)> {
+    doors().listed()
 }
 
 /// A door that ended by itself is no longer listed.

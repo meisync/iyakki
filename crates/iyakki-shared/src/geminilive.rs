@@ -88,6 +88,14 @@ pub const LIVE_PATH: &str = "/ws/google.ai.generativelanguage.v1beta.GenerativeS
 pub const DEFAULT_MODEL: &str = "gemini-3.8-live";
 /// The default manual key (owner 2026-11-15); changeable.
 pub const DEFAULT_KEY: &str = "Super+V";
+/// The default on a Mac keyboard (owner 2026-12-16): Command is Super there and Command+V is paste, so the default is Control+Option+V.
+pub const MAC_DEFAULT_KEY: &str = "Ctrl+Alt+V";
+
+/// The start key in force: the stored name, except that the stored default (`Super+V`) becomes [`MAC_DEFAULT_KEY`] while the keyboard is a Mac's.
+/// Any other name is the person's pick and always wins.
+pub fn effective_key(stored: &str, mac_keyboard: bool) -> String {
+    if mac_keyboard && stored == DEFAULT_KEY { MAC_DEFAULT_KEY.to_string() } else { stored.to_string() }
+}
 /// The sample rate the live API takes (16-bit little-endian PCM, mono).
 pub const IN_RATE: u32 = 16_000;
 /// Bytes of audio per second.
@@ -219,12 +227,14 @@ pub fn valid_shortcut(s: &str) -> Result<String, String> {
         out.push(n.to_string());
     }
     let k = key[0];
-    let kn = if k.len() == 1 && k.chars().all(|c| c.is_ascii_alphanumeric()) {
+    let kn = if k.eq_ignore_ascii_case("space") {
+        "Space".to_string()
+    } else if k.len() == 1 && k.chars().all(|c| c.is_ascii_alphanumeric()) {
         k.to_ascii_uppercase()
     } else if k.len() <= 3 && k.to_ascii_uppercase().starts_with('F') && k[1..].parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)) {
         k.to_ascii_uppercase()
     } else {
-        return Err("the last part must be one letter, one digit or F1 to F12 (Esc is the stop key)".into());
+        return Err("the last part must be one letter, one digit, Space or F1 to F12 (Esc is the stop key)".into());
     };
     out.push(kn);
     Ok(out.join("+"))

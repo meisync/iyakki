@@ -113,6 +113,14 @@ pub(crate) struct RealModels {
     job: Job,
 }
 
+impl RealModels {
+    /// The agent this person chose as their chat model (the Chat's key `model` holding an `ext/...` row the core still lists).
+    fn chosen_agent(&self) -> Option<super::super::agent_choices::AgentChoice> {
+        let kept = self.env.core.app_data().get(&self.env.user, super::super::sdk_apps::CHAT_APP, super::super::chat_sdk::MODEL_KEY)?;
+        super::super::agent_choices::offered(self.env.core.assistant(), &self.env.user).into_iter().find(|a| a.id == kept)
+    }
+}
+
 area_port!(RealModels);
 job_port!(RealModels);
 
@@ -282,7 +290,8 @@ impl p::ModelsPort for RealModels {
             (Err(e), _) => format!("automatic: {}", e.message()),
         };
         p::Overview {
-            chat: choice_words(&st.chat),
+            // the agent the person chose (the Chat's own key, the one its chip keeps) is the chat model they see; else the machine's
+            chat: self.chosen_agent().map(|a| a.label).or_else(|| choice_words(&st.chat)),
             embedding: choice_words(&st.embedding),
             tidy: choice_words(&st.tidy),
             vision,
@@ -430,6 +439,13 @@ impl p::ModelsPort for RealModels {
         Ok("NVIDIA NIM added. Testing the key and listing the models; then choose a chat model.".into())
     }
 
+    fn agent_candidates(&self, role: ModelRole) -> Vec<Candidate> {
+        if role != ModelRole::Chat {
+            return Vec::new();
+        }
+        super::super::agent_choices::offered(self.env.core.assistant(), &self.env.user).into_iter().map(|a| Candidate { id: a.id, label: a.label }).collect()
+    }
+
     fn candidates(&self, role: ModelRole, provider: &str) -> Vec<Candidate> {
         let st = self.env.settings_get();
         let Some(pv) = st.providers.iter().find(|x| x.id == provider) else {
@@ -490,7 +506,25 @@ impl p::ModelsPort for RealModels {
             self.env.core.app_data().set(&self.env.user, app, SHORTEN_KEY, id)?;
             return Ok(format!("Shortening model: {id}. The Chat's Compress switch sends your waiting messages there."));
         }
+        // 2026-12-16: an agent as the chat model is the person's own pick, kept where the Chat's chip keeps its pick (so the Chat opens on it); only a row the
+        // core lists for them is kept
+        if role == ModelRole::Chat && id.starts_with(super::super::agent_choices::EXT) {
+            if self.env.guest {
+                return Err("A guest cannot keep a setting.".into());
+            }
+            let Some(a) = super::super::agent_choices::offered(self.env.core.assistant(), &self.env.user).into_iter().find(|a| a.id == id) else {
+                return Err(format!("{id} is not one of the agents listed for you."));
+            };
+            self.env.core.app_data().set(&self.env.user, super::super::sdk_apps::CHAT_APP, super::super::chat_sdk::MODEL_KEY, id)?;
+            return Ok(format!("chat model: {}.", a.label));
+        }
         self.env.need_admin()?;
+        if role == ModelRole::Chat {
+            // a provider's model is the chat model again: an agent pick of the person's own gives way to it
+            if self.chosen_agent().is_some() {
+                self.env.core.app_data().remove(&self.env.user, super::super::sdk_apps::CHAT_APP, super::super::chat_sdk::MODEL_KEY)?;
+            }
+        }
         let split = |s: &str| s.split_once('/').map(|(a, b)| ModelChoice { provider: a.into(), model: b.into() });
         match role {
             ModelRole::Chat => {
@@ -546,6 +580,16 @@ impl p::ModelsPort for RealModels {
         self.env.settings_update(&mut |s| s.no_tool_routing = !s.no_tool_routing)?;
         let off = self.env.settings_get().no_tool_routing;
         Ok(format!("Tool routing {}.", if off { "off: the model is offered every tool (more tokens per request)" } else { "on: the model is offered the tools the chat needs" }))
+    }
+
+    fn lesson_pictures_on(&self) -> bool {
+        self.env.settings_get().learn_lesson_pictures
+    }
+
+    fn toggle_lesson_pictures(&self) -> Result<String, String> {
+        self.env.need_admin()?;
+        self.env.settings_update(&mut |s| s.learn_lesson_pictures = !s.learn_lesson_pictures)?;
+        Ok(format!("Pictures in LEARN lessons {}.", if self.env.settings_get().learn_lesson_pictures { "on: lessons may ask the picture model (a failed call writes the lesson without pictures)" } else { "off: the picture model is not called" }))
     }
 
     fn toggle_routing_mine(&self) -> Result<String, String> {
@@ -819,6 +863,30 @@ impl p::LemonadePort for RealLemonade {
         let next = if be.current() == Compute::Gpu { Compute::Cpu } else { Compute::Gpu };
         self.job.start(if next == Compute::Gpu { "moving Lemonade to the GPU" } else { "moving Lemonade to the CPU" }, move || be.set(next))
     }
+
+    // F-AI-23: where the server runs, what it holds in memory and how long an unused model stays: the core's calls behind the compute object,
+    // read once per beat by the page (the lines themselves are kept by the core and read on a thread of its own)
+    fn state(&self) -> p::LemState {
+        let be = self.env.models.lemonade().lemonade_compute_backend(&self.env.user);
+        p::LemState { compute: if be.current() == iyakki_shared::gpu_steps::Compute::Gpu { "GPU".into() } else { "CPU".into() }, in_memory: be.memory_lines(), keep: be.keep_loaded() }
+    }
+
+    fn start_memory(&self, what: p::MemAct) -> Result<(), String> {
+        self.env.need_admin()?;
+        let be = self.env.models.lemonade().lemonade_compute_backend(&self.env.user);
+        match what {
+            p::MemAct::Keep(label) => {
+                let word = label.clone();
+                self.job.start("changing how long a model stays loaded", move || be.set_keep_loaded(&word))?;
+                self.env.audit("settings.lemonade.keep_loaded", &label);
+            }
+            p::MemAct::UnloadAll => {
+                self.job.start("unloading every model", move || be.unload_now())?;
+                self.env.audit("settings.lemonade.unload_all", "lemonade");
+            }
+        }
+        Ok(())
+    }
 }
 
 // ---- Gemini ---------------------------------------------------------------------------------------------------------------------------------
@@ -1004,11 +1072,10 @@ impl p::ModelHostPort for RealModelHost {
         let h = hosts.get(id).ok_or_else(|| format!("No model host named {id}."))?;
         let ops = self.env.models.modelhost_ops();
         let data = self.env.dir.clone();
-        let key = self.env.models.modelhost_key(&h.id);
         let kube: Arc<dyn Kube + Send + Sync> = self.env.models.modelhost_kube();
         let words = format!("{} {id}", act.word());
         self.job.start(&words, move || match act {
-            p::HostAct::Test => mh::test(&h.target(), key.as_deref(), None, h.public_ok, &Limits::models(), &Limits::chat()).map(|r| r.summary()).map_err(|e| e.message()),
+            p::HostAct::Test => ops.test(&h.id).map(|r| r.summary()),
             p::HostAct::Publish | p::HostAct::Unpublish => {
                 let publish = act == p::HostAct::Publish;
                 let r = if publish { mh::publish(&*kube, &data, &h).map(|_| format!("Published: pods in the cluster call {} (namespace {}). {}", h.cluster_url(), mh::NAMESPACE, mh::NETWORK_POLICY_NOTE)) } else { mh::unpublish(&*kube, &h.id).map(|_| format!("Removed {} from the cluster.", h.id)) };

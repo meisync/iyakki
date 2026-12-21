@@ -142,19 +142,19 @@ impl Answer {
     }
 }
 
-fn row(fields: &[String]) -> String {
+pub(crate) fn row(fields: &[String]) -> String {
     fields.iter().map(|f| esc(f)).collect::<Vec<_>>().join("\t")
 }
 
-fn cells(line: &str) -> Vec<String> {
+pub(crate) fn cells(line: &str) -> Vec<String> {
     line.split('\t').map(unesc).collect()
 }
 
-fn num<T: std::str::FromStr + Default>(c: &[String], i: usize) -> T {
+pub(crate) fn num<T: std::str::FromStr + Default>(c: &[String], i: usize) -> T {
     c.get(i).and_then(|v| v.parse().ok()).unwrap_or_default()
 }
 
-fn word(c: &[String], i: usize) -> String {
+pub(crate) fn word(c: &[String], i: usize) -> String {
     c.get(i).cloned().unwrap_or_default()
 }
 
@@ -339,4 +339,19 @@ pub fn home_digest_line(name: &str, l: &iyakki_ui_sdk::work::WorkLine) -> String
     } else {
         format!("{name}: {}", parts.join(", "))
     }
+}
+
+/// What `mobile.fleet_role` says (F-MOB-194): one word, `master`, `slave` or `none`. The core's `host` is the fleet's word for a slave; any other
+/// word a later core might add is `none`, so the phone never shows a role it does not know.
+pub fn fleet_role_body(word: &str) -> Vec<String> {
+    vec![match word.trim() {
+        "master" => "master",
+        "slave" | "host" => "slave",
+        _ => "none",
+    }
+    .to_string()]
+}
+
+pub fn fleet_role_read(body: &[String]) -> String {
+    body.first().map(|l| unesc(l)).unwrap_or_default()
 }

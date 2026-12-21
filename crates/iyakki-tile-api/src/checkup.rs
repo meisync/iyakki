@@ -119,6 +119,8 @@ pub enum FixAction {
     Settings(&'static str),
     /// Developer mode: push its switch-off time four hours on.
     ExtendDeveloperMode,
+    /// Open the Store at this item (`setup:gpu-nvidia`): the person presses Install there.
+    Store(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

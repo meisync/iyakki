@@ -381,13 +381,18 @@ impl AssistantPort for FakeB {
 pub(crate) struct FakeModelHosts {
     pub removed: Mutex<Vec<String>>,
     pub kubectl: Mutex<Vec<Vec<String>>>,
-    pub keys: Mutex<HashMap<String, String>>,
+    /// The hosts a test was asked for (by id: the core reads the key, this program never does).
+    pub tested: Mutex<Vec<String>>,
     pub remove_refusal: Mutex<Option<String>>,
 }
 
 impl ModelHostOps for FakeModelHosts {
     fn add(&self, n: &iyakki_shared::modelhost::NewHost, _report: &iyakki_shared::modelhost::TestReport) -> Result<iyakki_shared::modelhost::Host, String> {
         Err(format!("the fake keeps nothing ({})", n.nickname))
+    }
+    fn test(&self, host_id: &str) -> Result<iyakki_shared::modelhost::TestReport, String> {
+        self.tested.lock().unwrap().push(host_id.to_string());
+        Err("the fake reaches no host".into())
     }
     fn remove(&self, id: &str) -> Result<(), String> {
         if let Some(e) = self.remove_refusal.lock().unwrap().take() {
@@ -411,9 +416,6 @@ impl ModelHostPort for FakeB {
     }
     fn modelhost_kube(&self) -> Arc<dyn iyakki_shared::modelhost::Kube + Send + Sync> {
         self.mhost.clone()
-    }
-    fn modelhost_key(&self, host_id: &str) -> Option<String> {
-        self.mhost.keys.lock().unwrap().get(host_id).cloned()
     }
 }
 

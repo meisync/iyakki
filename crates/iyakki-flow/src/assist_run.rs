@@ -144,16 +144,26 @@ fn clip(s: &str, n: usize) -> String {
     t
 }
 
+/// The shortest input value that is redacted, in characters: the number `Redactor::add` accepts (KI-1043). A 1 or 2 character value would replace ordinary
+/// letters all over a text and protect nothing, so it stays readable.
+pub const MIN_REDACTED: usize = 3;
+
 fn strings_of(v: &Value, out: &mut Vec<String>) {
     match v {
-        Value::String(s) if s.len() >= 4 => out.push(s.clone()),
+        Value::String(s) if s.chars().count() >= MIN_REDACTED => out.push(s.clone()),
         Value::Array(a) => a.iter().for_each(|x| strings_of(x, out)),
         Value::Object(o) => o.values().for_each(|x| strings_of(x, out)),
         _ => {}
     }
 }
 
-/// The redactor for a run: every input value, so none reaches the model, a stored reason or the audit log.
+/// Names of the declared secret inputs (a flow input of type `secret`) whose value is shorter than [`MIN_REDACTED`] characters: replacement cannot
+/// protect such a value, so the assistant is not used for a run that has one. An empty value holds no secret.
+pub fn short_secret_inputs(run: &Run) -> Vec<String> {
+    run.flow.inputs.iter().filter(|p| p.ty == "secret").filter(|p| run.inputs.get(&p.name).and_then(Value::as_str).is_some_and(|v| !v.is_empty() && v.chars().count() < MIN_REDACTED)).map(|p| p.name.clone()).collect()
+}
+
+/// The redactor for a run: every input value of [`MIN_REDACTED`] characters or more, so none reaches the model, a stored reason or the audit log.
 fn redactor_for(run: &Run) -> Redactor {
     let r = Redactor::new();
     let mut v = Vec::new();
@@ -263,6 +273,14 @@ impl Assistant<'_> {
             Decision::Deny(why) => return Ok(Outcome::Skipped(why)),
             Decision::Ask(why) => return Ok(Outcome::Skipped(format!("{why}; ask for it by hand to go on"))),
             Decision::Allow => {}
+        }
+        // a secret input too short to be protected by replacement: the model is not asked for this run, and the run's notice says why (KI-1043)
+        let short = short_secret_inputs(run);
+        if !short.is_empty() {
+            let why = format!("the assistant was not used for this run: the secret input {} is shorter than {MIN_REDACTED} characters, which cannot be hidden from the model, so the run was not sent to a model", short.join(", "));
+            self.host.audit("flow.assist.skipped", &format!("{flow_id} run {}: {}", run.id, clip(&why, 200)));
+            self.notice(flow_id, &run.id, "The assistant skipped a failed run", &why, "info", false);
+            return Ok(Outcome::Skipped(why));
         }
         let red = redactor_for(run);
         let clis = {

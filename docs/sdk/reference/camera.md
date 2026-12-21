@@ -446,6 +446,30 @@ Methods:
 - `pub fn calls(&self) -> Vec<String>`: The names of the port calls made, in order (`open`, `frame front`, `set_visible false`...), to prove what the view asked for.
 - `pub fn clear_calls(&self)`
 
+## `bgport`  (`crates/iyakki-ui-sdk/src/bgport.rs`)
+
+Ports that never make the UI thread wait (the lag of the Stereo, Cameras and Radio apps, 2026-12-20).
+
+A view calls its port inside `tick()`, on the thread that draws and reads the mouse. A picture is a few megabytes handed over in 40 KB pieces,
+one round trip each, and a call also waits for any lock the core holds, so one slow call froze the screen. [`BgStereo`] and [`BgCameras`] wrap
+the real port (which must be `Send`): a worker thread asks for the pictures (and the wizard's status) at its own pace and keeps ONLY the newest
+result in a mailbox; `frame()` on the wrapper takes what is there and returns at once. Nothing is queued (an older picture is dropped for a newer
+one), the quick reads are tried without waiting (the last answer is given while the worker is mid-call), and the worker ends when the wrapper is
+dropped or when nobody has asked for a picture for a moment (a hidden or closed view). What a person presses (mark, calibrate, snapshot) still
+goes straight to the port, so the answer is exact. The port trait is the same, so an app only wraps its port.
+
+### struct `BgStereo`
+
+A [`StereoPort`] whose `frame` and `guided_status` come from a worker thread (see the module text).
+
+```rust
+pub struct BgStereo
+```
+
+Methods:
+
+- `pub fn new(port: Box<dyn StereoPort + Send>) -> BgStereo`
+
 ## `camadmin`  (`crates/iyakki-ui-sdk/src/camadmin.rs`)
 
 The CAMERAS management port (F-SDK-945): what the Cameras app may ask of the core beyond watching (see [`crate::cameras::CameraPort`]): the saved cameras with their
@@ -542,3 +566,445 @@ Methods:
 - `pub fn exports(&self) -> Vec<(String, u64, u64)>`: The exports that ran: `(camera, from, to)`.
 - `pub fn audit_lines(&self) -> Vec<(String, String)>`: The audit lines the port wrote: `(action, subject)`; never a password.
 - `pub fn calls(&self) -> Vec<String>`: Every call of the app, in order (a read is written too), to see what was asked.
+
+## `stereoview`  (`crates/iyakki-ui-sdk/src/stereoview.rs`)
+
+`StereoView`: the distance of things, marks and a top-down road map as a component an SDK app places in its layout
+(docs/development/UI-SDK.md, "Embedding stereo depth"; rows F-CAM-27, F-CAM-28).
+
+Three tabs. **Depth**: the left or right picture or the depth colour map, with the person's marks and distance labels; tap two corners of a box
+(or "Measure the centre") for its distance, "Mark it" keeps it, "Find objects" marks blobs of equal distance by themselves. **Map**: the lines on
+the ground seen from above (metres ahead and to the side), the marked things, the camera, the lane width and the camera's offset. **Setup**: the
+calibration (baseline, field of view, or a known object) and the plain sentence that distances are estimates until calibrated.
+
+The view never opens a camera: the pictures come from a camera view the person already allowed (the app shows a `CameraView` beside this one).
+Without one, the port's sentence is drawn ("open the camera and allow it"). The arithmetic is the core's; every number is drawn with its error.
+
+What the app does, in four lines:
+```text
+event(Tick(t)):  st.tick(t)                      event(Action): if st.owns(a) { st.action(a) }
+event(Gesture):  st.gesture(&g)                  view: st.draw(c, th, &metrics, rect)
+```
+
+### const `ACTIONS`
+
+How many action numbers a stereo view uses, from the base the app gave it.
+
+```rust
+pub const ACTIONS: u32 = 64
+```
+
+### enum `Tab`
+
+```rust
+pub enum Tab
+```
+
+Variants:
+
+- `Depth`
+- `Map`
+- `Setup`
+
+### enum `Pic`
+
+```rust
+pub enum Pic
+```
+
+Variants:
+
+- `Left`
+- `Right`
+- `Depth`
+
+### struct `StereoView`
+
+```rust
+pub struct StereoView
+```
+
+Public fields:
+
+- `pub focused: bool`
+
+Methods:
+
+- `pub fn new(port: Box<dyn StereoPort>, action_base: u32) -> StereoView`
+- `pub fn owns(&self, action: u32) -> bool`
+- `pub fn tab(&self) -> Tab`
+- `pub fn error(&self) -> Option<&str>`
+- `pub fn note(&self) -> Option<&str>`
+- `pub fn marks(&self) -> &[Mark]`
+- `pub fn reading(&self) -> Option<&Reading>`
+- `pub fn bbox(&self) -> Option<[f32; 4]>`
+- `pub fn known_mm(&self) -> f32`
+- `pub fn map(&self) -> Option<&GroundMap>`
+- `pub fn pair_id(&self) -> Option<String>`: The stereo pair shown now (the detected stereo camera), as its id and its name.
+- `pub fn last_frame(&self) -> Option<&Frame>`: The newest picture the view holds (both eyes and the depth colours), for a component beside it that shows what the camera sees.
+- `pub fn pair_name(&self) -> Option<String>`
+- `pub fn port_mut(&mut self) -> &mut dyn StereoPort`: The port the view was given, for a component beside it that works on the same pair (the calibration wizard).
+- `pub fn forget_calibration(&mut self)`: After a calibration elsewhere: read the calibration again at the next tick.
+- `pub fn tick(&mut self, now_ms: u64)`: The heartbeat (milliseconds): the newest picture about 5 times a second; marks, lines and the map once a second.
+- `pub fn action(&mut self, a: u32) -> bool`
+- `pub fn gesture(&mut self, g: &Gesture) -> bool`: A tap on the picture: the first sets a corner, the second the opposite one and measures the box.
+- `pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect)`
+- `pub fn wheel(&mut self, n: i32) -> bool`: Move to the item above (positive) or below (negative), as the wheel does.
+
+## `stereo`  (`crates/iyakki-ui-sdk/src/stereo.rs`)
+
+The stereo port: what an SDK app is handed so it can show distances, marks and a road map from a stereo camera (see
+[`crate::stereoview::StereoView`]). Like the other ports it holds no device access: the pictures come from a camera view the person already
+allowed (the app shows one beside this view), and the arithmetic is the core's (`iyakki_core_api::stereo`). The types are the SDK's own copies
+of the core's, so this crate depends on no other IYAKKI crate; the host maps them. [`MemStereo`] is the in-memory port for tests and the
+browser preview: scripted answers under the same rules (labels cleaned, a mark limit, a refusal sentence when no camera is open).
+
+### type `StereoResult`
+
+```rust
+pub type StereoResult<T> = Result<T, String>
+```
+
+### const `UNAVAILABLE`
+
+The sentence for a host that has no stereo depth.
+
+```rust
+pub const UNAVAILABLE: &str =
+```
+
+### const `MAX_MARKS`
+
+```rust
+pub const MAX_MARKS: usize = 16
+```
+
+### const `MAX_LABEL`
+
+```rust
+pub const MAX_LABEL: usize = 40
+```
+
+### const `ESTIMATE`
+
+The words the person reads beside a distance that was not calibrated.
+
+```rust
+pub const ESTIMATE: &str =
+```
+
+### struct `Pair`
+
+```rust
+pub struct Pair
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub name: String`
+
+### struct `Calib`
+
+```rust
+pub struct Calib
+```
+
+Public fields:
+
+- `pub focal_px: Option<f32>`
+- `pub focal_width: u32`
+- `pub fov_deg: Option<f32>`
+- `pub baseline_mm: f32`
+- `pub calibrated: bool`
+- `pub note: String`
+
+### struct `Reading`
+
+```rust
+pub struct Reading
+```
+
+Public fields:
+
+- `pub distance_mm: f32`
+- `pub plus_minus_mm: f32`
+- `pub valid_pct: u8`
+- `pub calibrated: bool`
+- `pub note: String`
+
+### struct `Mark`
+
+```rust
+pub struct Mark
+```
+
+Public fields:
+
+- `pub id: u32`
+- `pub label: String`
+- `pub bbox: [f32; 4]`: Left, top, right, bottom, 0.0 to 1.0.
+- `pub distance_mm: Option<f32>`
+- `pub plus_minus_mm: Option<f32>`
+- `pub auto: bool`
+- `pub note: String`
+
+### struct `MapLine`
+
+```rust
+pub struct MapLine
+```
+
+Public fields:
+
+- `pub points: Vec<(f32, f32)>`: (x metres right of the camera, z metres ahead).
+- `pub confidence: f32`
+- `pub dashed: bool`
+- `pub paint: String`
+- `pub start_z_m: f32`
+- `pub end_z_m: f32`
+
+### struct `Lane`
+
+```rust
+pub struct Lane
+```
+
+Public fields:
+
+- `pub left_x_m: f32`
+- `pub right_x_m: f32`
+- `pub width_m: f32`
+- `pub camera_offset_m: f32`
+- `pub at_z_m: f32`
+
+### struct `MapObject`
+
+```rust
+pub struct MapObject
+```
+
+Public fields:
+
+- `pub label: String`
+- `pub x_m: f32`
+- `pub z_m: f32`
+- `pub distance_mm: f32`
+
+### struct `GroundMap`
+
+```rust
+pub struct GroundMap
+```
+
+Public fields:
+
+- `pub ground: bool`
+- `pub camera_height_m: Option<f32>`
+- `pub lines: Vec<MapLine>`
+- `pub lane: Option<Lane>`
+- `pub objects: Vec<MapObject>`
+- `pub calibrated: bool`
+- `pub note: String`
+
+### struct `PicLine`
+
+A line in the picture (points 0.0 to 1.0).
+
+```rust
+pub struct PicLine
+```
+
+Public fields:
+
+- `pub points: Vec<(f32, f32)>`
+- `pub dashed: bool`
+
+### struct `Frame`
+
+One look: both eyes and the depth picture, RGBA images of one size.
+
+```rust
+pub struct Frame
+```
+
+Public fields:
+
+- `pub seq: u64`
+- `pub left: Image`
+- `pub right: Image`
+- `pub depth: Image`
+- `pub near_mm: f32`
+- `pub far_mm: f32`
+
+### struct `CalBoard`
+
+The printed board and the number of pairs of a guided calibration. The default is the board the app prints: 7 x 10 squares (6 x 9 inner
+corners) of 25 mm, and 28 pairs; a person changes it only in the Advanced fold.
+
+```rust
+pub struct CalBoard
+```
+
+Public fields:
+
+- `pub inner_cols: u32`
+- `pub inner_rows: u32`
+- `pub square_mm: f32`
+- `pub pairs: u32`
+
+Methods:
+
+- `pub fn squares(&self) -> (u32, u32)`: Squares across and down as a person counts them on the paper, like `7 x 10`.
+
+### enum `CalPhase`
+
+Where a guided calibration is (the core's `GuidedPhase`).
+
+```rust
+pub enum CalPhase
+```
+
+Variants:
+
+- `Idle`
+- `Asking`: The one card is shown.
+- `Running`: The core takes the pairs itself from the live pictures.
+- `Calibrating`
+- `Done`
+- `Stopped`
+- `Failed`
+
+### struct `CalRun`
+
+What a guided calibration shows now (the core's `GuidedStatus`).
+
+```rust
+pub struct CalRun
+```
+
+Public fields:
+
+- `pub phase: CalPhase`
+- `pub call: Option<String>`: The card to answer while `phase` is `Asking`.
+- `pub card: String`
+- `pub taken: u32`
+- `pub target: u32`
+- `pub line: String`: One line, like `Picture 7 of 28 - hold still`.
+- `pub hints: Vec<String>`
+- `pub refused: Option<String>`: Why the last picture was refused.
+- `pub result: Option<String>`: The result in words, or why it failed.
+- `pub take_more: bool`
+- `pub baseline_mm: Option<f32>`
+- `pub focal_px: Option<f32>`
+- `pub error_px: Option<f32>`
+- `pub mode: Option<String>`: The size of each eye the run reads, in words, like `each eye 800 x 600 pixels`.
+- `pub seen: Option<String>`: While running: how wide the board was seen in the last picture against the width needed, or that none was seen.
+- `pub waiting_reason: Option<String>`: Why the run waits and what comes next, with its countdown: `Waiting for the board: looking again in 3 s`.
+- `pub seconds_to_next: Option<u32>`
+- `pub since_good_s: Option<u32>`: Whole seconds since the last good picture (or the start).
+- `pub waiting_hint: Option<String>`: A gentle hint after 20 s without a board.
+
+Methods:
+
+- `pub fn live(&self) -> bool`: The card is shown or the core is at work (Stop applies).
+
+### trait `StereoPort`
+
+```rust
+pub trait StereoPort
+```
+
+Methods:
+
+- `fn pairs(&mut self) -> StereoResult<Vec<Pair>>  // has a default`: The stereo pairs of this computer's cameras that the person may use. Free.
+- `fn calibration(&mut self, _pair: &str) -> StereoResult<Calib>  // has a default`
+- `fn set_calibration(&mut self, _pair: &str, _c: &Calib) -> StereoResult<Calib>  // has a default`
+- `fn reset_calibration(&mut self, _pair: &str) -> StereoResult<Calib>  // has a default`
+- `fn calibrate_with_known(&mut self, _pair: &str, _bbox: [f32; 4], _known_mm: f32) -> StereoResult<Calib>  // has a default`
+- `fn frame(&mut self, _pair: &str, _after: u64) -> StereoResult<Option<Frame>>  // has a default`: The newest look above `after`; None: nothing new.
+- `fn distance_in(&mut self, _pair: &str, _bbox: [f32; 4]) -> StereoResult<Reading>  // has a default`
+- `fn mark(&mut self, _pair: &str, _label: &str, _bbox: [f32; 4]) -> StereoResult<Mark>  // has a default`
+- `fn auto_mark(&mut self, _pair: &str) -> StereoResult<Vec<Mark>>  // has a default`
+- `fn unmark(&mut self, _pair: &str, _id: u32) -> StereoResult<()>  // has a default`
+- `fn marks(&mut self, _pair: &str) -> Vec<Mark>  // has a default`
+- `fn lines(&mut self, _pair: &str) -> StereoResult<Vec<PicLine>>  // has a default`
+- `fn ground_map(&mut self, _pair: &str) -> StereoResult<GroundMap>  // has a default`
+- `fn guided_start(&mut self, _pair: &str, _board: &CalBoard) -> StereoResult<CalRun>  // has a default`: Start a guided calibration: the core shows ONE card; nothing is looked at before the yes.
+- `fn guided_decide(&mut self, _pair: &str, _call: &str, _yes: bool) -> StereoResult<CalRun>  // has a default`: The person's answer to that card (their own press).
+- `fn guided_status(&mut self, _pair: &str) -> StereoResult<CalRun>  // has a default`: Where the run is. Free.
+- `fn guided_stop(&mut self, _pair: &str) -> StereoResult<CalRun>  // has a default`: Stop: nothing is kept.
+- `fn guided_print(&mut self, _board: &CalBoard, _letter: bool) -> StereoResult<String>  // has a default`: Save the board file to print (A4, or US Letter when `letter`); the sentence says where and how to print it.
+
+### struct `NoStereo`
+
+The port of a host with no stereo depth.
+
+```rust
+pub struct NoStereo
+```
+
+### struct `MemStereo`
+
+The in-memory port: scripted pictures and answers, the core's rules for labels and limits, every call recorded. Clone it: one clone goes to
+the view, the other stays with the test.
+
+```rust
+pub struct MemStereo
+```
+
+Methods:
+
+- `pub fn new() -> MemStereo`
+- `pub fn add_pair(&self, id: &str, name: &str)`
+- `pub fn set_open(&self, open: bool)`: The camera is open (a view the person allowed): `false` makes every read say so.
+- `pub fn set_frame(&self, f: Frame)`
+- `pub fn set_reading(&self, distance_mm: f32, plus_minus_mm: f32)`: What every `distance_in` answers (a plain number, no arithmetic: the arithmetic is the core's).
+- `pub fn set_lines(&self, l: Vec<PicLine>)`
+- `pub fn set_map(&self, m: GroundMap)`
+- `pub fn push_guided(&self, r: CalRun)`: What the next `guided_status` calls answer while a run is running, one each (the core's steps, scripted).
+- `pub fn guided(&self) -> CalRun`: The guided run as the port holds it now.
+- `pub fn calls(&self) -> Vec<String>`
+
+## `stereocalib`  (`crates/iyakki-ui-sdk/src/stereocalib.rs`)
+
+`CalibWizard`: the guided calibration of a stereo camera as a component an SDK app places in its layout (rows F-STEREO-12, F-STEREO-11).
+
+One screen that follows the core's run: first the instructions with **Print board** (the core saves the board file in the person's
+Documents) and ONE **Start calibration**; then the core's ONE card (**Allow** or **Deny**, the person's own press); then the live line
+(`Picture 7 of 28 - hold still`), the counter, what to change and why the last picture was refused, with **Stop**; at the end the result in
+words (baseline, focal length, error), kept by the core for that camera, and **Take more**. The board settings (inner corners, square size,
+number of pairs, paper) are only in the **Advanced** fold; the defaults are the board the app prints (7 x 10 squares of 25 mm, 28 pairs).
+
+The wizard opens no camera and takes no picture: the core watches the camera view the person already allowed and decides every picture.
+
+```text
+event(Tick(t)):  wiz.tick(port, pair, t)          event(Action(a)): if wiz.owns(a) { wiz.action(a, port, pair) }
+view:            wiz.draw(c, th, &metrics, rect, pair_name)
+```
+
+### const `ACTIONS`
+
+How many action numbers the wizard uses, from the base the app gave it.
+
+```rust
+pub const ACTIONS: u32 = 20
+```
+
+### struct `CalibWizard`
+
+```rust
+pub struct CalibWizard
+```
+
+Methods:
+
+- `pub fn new(action_base: u32) -> CalibWizard`
+- `pub fn owns(&self, action: u32) -> bool`
+- `pub fn show_preview(&mut self, frame: Option<&Frame>)`: Show what the camera sees now: the app hands over its stereo view's newest picture (both eyes), or None to show none.
+- `pub fn board(&self) -> &CalBoard`
+- `pub fn run(&self) -> &CalRun`
+- `pub fn error(&self) -> Option<&str>`
+- `pub fn tick(&mut self, port: &mut dyn StereoPort, pair: Option<&str>, now_ms: u64)`: Ask the core where a live run is (about 4 times a second), and once at the start (a run started by chat shows here too).
+- `pub fn action(&mut self, a: u32, port: &mut dyn StereoPort, pair: Option<&str>) -> bool`: A press on one of the wizard's controls; `pair` is the detected stereo camera (None: there is none).
+- `pub fn draw(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, r: Rect, pair_name: Option<&str>)`: Draw the wizard into `r`. `pair_name` is the detected stereo camera's name (None: there is none).

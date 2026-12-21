@@ -15,8 +15,11 @@ use iyakki_ui_sdk::scrollarea::ScrollArea;
 use iyakki_ui_sdk::size::{Metrics, TypeRole};
 use iyakki_ui_sdk::theme::Theme;
 use iyakki_ui_sdk::toolargs::Args;
+use iyakki_ui_sdk::cards::Tone;
 use iyakki_ui_sdk::tokens::{Radius, Space};
-use iyakki_ui_sdk::widgets::{self, ButtonSpec};
+
+use crate::design;
+use iyakki_ui_sdk::widgets::ButtonSpec;
 
 const A_R_BACK: u32 = 8001;
 const A_R_RECORD: u32 = 8002;
@@ -34,8 +37,6 @@ const A_R_SCROLL: u32 = 8300;
 const A_R_ROW: u32 = 8500;
 
 const BOTH_SIDES: f32 = 2.0;
-const MESSAGE_LINES: usize = 3;
-const PERCENT: f32 = 100.0;
 const MINUTE: u32 = 60;
 
 enum Modal {
@@ -83,6 +84,11 @@ pub fn tool_specs() -> Vec<ToolSpec> {
 impl RecPage {
     pub fn open(port: &mut dyn RecorderPort) -> RecPage {
         RecPage { now_ms: 0, list: port.recordings(), sel: 0, recording: port.recording(), secs: 0, level: 0.0, peak: 0.0, playing: port.playing(), msg: None, modal: Modal::None, scroll: ScrollArea::new(A_R_SCROLL) }
+    }
+
+    /// The event that leaves the page (stops a recording): what a tab switch sends.
+    pub fn back() -> UiEvent {
+        UiEvent::Action(A_R_BACK)
     }
 
     pub fn is_recording(&self) -> bool {
@@ -392,28 +398,7 @@ impl RecPage {
     pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect) {
         let g = m.gutter();
         let (x, width) = (area.x + g, (area.w - BOTH_SIDES * g).max(0.0));
-        let gap = m.gap(Space::Md);
-        let mut y = area.y + gap;
-        let spec = ButtonSpec { key_hint: Some("Esc"), ..ButtonSpec::new("Back", A_R_BACK, false) };
-        let bw = widgets::button_width(c, m, "Back").min(width);
-        widgets::button_with(c, th, m, Rect::new(x, y, bw, m.control_h()), &spec);
-        let big = m.size(TypeRole::Large);
-        let tx = x + bw + gap;
-        let t = fit(c, big, "Voice recorder", TextStyle::Bold, (x + width - tx).max(0.0));
-        c.text(tx, y + (m.control_h() - m.leading(big)) / 2.0, big, th.text, &t, TextStyle::Bold);
-        c.hit(Rect::new(tx, y, (x + width - tx).max(0.0), m.control_h()), Hit::new(0, "Voice recorder", Role::Text));
-        y += m.control_h() + gap;
-        if let Some((text, good)) = self.msg.clone() {
-            let cap = m.size(TypeRole::Small);
-            let top = y;
-            for row in wrap(c, cap, TextStyle::Regular, &text, width).iter().take(MESSAGE_LINES) {
-                c.text(x, y, cap, if good { th.ok } else { th.err }, row, TextStyle::Regular);
-                y += m.leading(cap);
-            }
-            c.hit(Rect::new(x, top, width, (y - top).max(m.min_target())), Hit::new(A_R_DISMISS, "Dismiss message", Role::Button).with_value(text));
-            y += gap;
-        }
-        let room = Rect::new(x, y, width, (area.bottom() - y - g).max(0.0));
+        let room = Rect::new(x, area.y, width, (area.bottom() - area.y - g).max(0.0));
         let mut scroll = std::mem::replace(&mut self.scroll, ScrollArea::new(A_R_SCROLL));
         scroll.draw(c, th, m, room, &mut |cc0, view| {
             let mut cc = HitClip::over(cc0, view, m.min_target());
@@ -434,39 +419,48 @@ impl RecPage {
     }
 
     fn content(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
-        let (small, body) = (m.size(TypeRole::Small), m.size(TypeRole::Body));
-        let gap = m.gap(Space::Md);
-        let mut y = 0.0;
-        let state = if self.recording { format!("Recording · {}:{:02} of {}:00", self.secs / MINUTE, self.secs % MINUTE, MAX_RECORD_SECS / MINUTE) } else { "Not recording".to_string() };
-        for l in wrap(c, body, TextStyle::Bold, &state, w) {
-            c.text(0.0, y, body, if self.recording { th.err } else { th.muted }, &l, TextStyle::Bold);
-            y += m.leading(body);
+        let mut y = design::head(c, th, m, 0.0, 0.0, w, "Record only", "Keep the sound as a recording you can play back, rename or delete. Nothing is turned into text.");
+        if let Some((text, good)) = self.msg.clone() {
+            let s = design::Status { icon: if good { "check" } else { "close" }, tone: if good { Tone::Ok } else { Tone::Err }, words: &text, hint: "", dismiss: Some(A_R_DISMISS) };
+            y = design::status(c, th, m, 0.0, y, w, &s) + design::between(m);
         }
-        y += m.gap(Space::Xs);
-        let bar = Rect::new(0.0, y, w, m.gap(Space::Md));
-        c.rrect(bar, bar.h / 2.0, th.well);
-        let f = self.level.clamp(0.0, 1.0);
-        if f > 0.0 {
-            c.rrect(Rect::new(bar.x, bar.y, (bar.w * f).max(bar.h), bar.h), bar.h / 2.0, th.accent);
-        }
-        c.hit(Rect::new(bar.x, bar.y, bar.w, bar.h.max(small)), Hit::new(A_R_LEVEL, "Microphone level", Role::Text).with_value(format!("{} percent", (f * PERCENT).round())));
-        y = bar.bottom() + gap;
+        y = design::card(self, c, th, m, 0.0, y, w, &|s, cc, iw| s.record_card(cc, th, m, iw)) + design::between(m);
+        y = design::card(self, c, th, m, 0.0, y, w, &|s, cc, iw| s.list_card(cc, th, m, iw)) + design::between(m);
+        y
+    }
+
+    fn record_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let (icon, col, state) = if self.recording {
+            ("record", th.err, format!("Recording · {}:{:02} of {}:00", self.secs / MINUTE, self.secs % MINUTE, MAX_RECORD_SECS / MINUTE))
+        } else {
+            ("record", th.muted, "Not recording".to_string())
+        };
+        let mut y = design::state_line(c, th, m, 0.0, w, icon, col, &state);
+        y = design::meter(c, th, m, 0.0, y, w, self.level, 0.0, A_R_LEVEL, "Microphone level", self.recording);
         let rec = self.recording;
         let has = self.selected().is_some();
         let play = self.playing.is_some();
+        let go = ButtonSpec { key_hint: Some("Ctrl+Enter"), icon: Some(if rec { "stop" } else { "record" }), danger: rec, ..ButtonSpec::new(if rec { "Stop" } else { "Start recording" }, if rec { A_R_STOP } else { A_R_RECORD }, !rec) };
+        y = design::big_button(c, th, m, 0.0, y, w, &go) + m.gap(Space::Md);
         let specs = [
-            ButtonSpec { key_hint: Some("Ctrl+Enter"), ..ButtonSpec::new(if rec { "Stop" } else { "Record" }, if rec { A_R_STOP } else { A_R_RECORD }, true) },
-            ButtonSpec { key_hint: Some("Enter"), enabled: has && !rec, ..ButtonSpec::new(if play { "Stop playing" } else { "Play" }, if play { A_R_STOP_PLAY } else { A_R_PLAY }, false) },
-            ButtonSpec { key_hint: Some("n"), enabled: has && !rec, ..ButtonSpec::new("Rename", A_R_RENAME, false) },
-            ButtonSpec { key_hint: Some("x"), enabled: has && !rec, danger: true, ..ButtonSpec::new("Delete", A_R_DELETE, false) },
+            ButtonSpec { key_hint: Some("Enter"), icon: Some(if play { "stop" } else { "play" }), enabled: has && !rec, ..ButtonSpec::new(if play { "Stop playing" } else { "Play" }, if play { A_R_STOP_PLAY } else { A_R_PLAY }, false) },
+            ButtonSpec { key_hint: Some("n"), icon: Some("edit"), enabled: has && !rec, ..ButtonSpec::new("Rename", A_R_RENAME, false) },
+            ButtonSpec { key_hint: Some("x"), icon: Some("trash"), enabled: has && !rec, danger: true, ..ButtonSpec::new("Delete", A_R_DELETE, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
+        design::toolbar(c, th, m, 0.0, y, w, &specs)
+    }
+
+    fn list_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let (small, body) = (m.size(TypeRole::Small), m.size(TypeRole::Body));
+        let gap = m.gap(Space::Md);
+        let count = if self.list.is_empty() { String::new() } else { format!("{} {}", self.list.len(), if self.list.len() == 1 { "recording" } else { "recordings" }) };
+        let mut y = design::label_row(c, th, m, 0.0, 0.0, w, "Recordings", &count);
         if self.list.is_empty() {
-            for l in wrap(c, small, TextStyle::Regular, "No recordings yet. Press Record, speak, then Stop.", w) {
+            for l in wrap(c, small, TextStyle::Regular, "No recordings yet. Press Start recording, speak, then Stop.", w) {
                 c.text(0.0, y, small, th.muted, &l, TextStyle::Regular);
                 y += m.leading(small);
             }
-            return y + gap;
+            return y;
         }
         let row_h = m.min_target().max(m.leading(body) + m.gap(Space::Sm));
         for (i, r) in self.list.iter().enumerate() {
@@ -481,6 +475,6 @@ impl RecPage {
             c.hit(rect, Hit::new(A_R_ROW + i as u32, format!("Recording {}", r.name), Role::ListItem).with_value(format!("{} seconds", r.secs)));
             y += row_h + m.gap(Space::Xs);
         }
-        y + gap
+        y
     }
 }

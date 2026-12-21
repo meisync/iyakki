@@ -22,6 +22,14 @@ frame of a long page is drawn full width and the next one makes room for the bar
 target) a notch. Everything is in logical units from the tokens: the bar is `min_target` wide to be pressed, its drawn part is a thin
 strip in it. One hit region, `Scroll bar` (action `base`), carries the position as its value in words for a screen reader.
 
+### const `BAR_NAME`
+
+The name of the bar's hit region (what a screen reader and the host find it by).
+
+```rust
+pub const BAR_NAME: &str =
+```
+
 ### const `ACTIONS`
 
 How many action numbers a scroll area uses (`base` only: the bar).

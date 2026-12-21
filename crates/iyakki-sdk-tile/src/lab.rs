@@ -5,7 +5,7 @@
 //! The wire is JSON text. A call is the arguments of the method as an object; the answer is an object, or `{"error": sentence}` when the port refused (the sentence is the
 //! port's own and reaches the person in words; the failure of a job that ended travels as `failure`, so it is never taken for a refusal of the call).
 //!
-//! * the machine: `catalogue` -> the model lists (the model crate's serde shape), `has_camera` -> `{yes}`, `check_vision {provider, model}` -> `{sees}`, `consent {provider}`,
+//! * the machine: `catalogue` -> the model lists (the model crate's serde shape), `has_camera` -> `{yes}`, `camera_state` -> `{state}` (ready, none or not_allowed), `check_vision {provider, model}` -> `{sees}`, `consent {provider}`,
 //!   `refresh_models` -> `{message}`, `log` -> `{lines}`, `clear_log`, `copy {text}` -> `{message}`, `save_picture {id}` -> `{message}`;
 //! * a job: `start {job}` where the job is `{kind: "picture", request}` or `{kind: "vision", provider, model, question, source: {kind: file|camera|screen, path?}}`,
 //!   `poll` -> `{state: idle|running|picture|vision, line?, failure?, picture?, vision?}`, `cancel`; the picture is `{id, provider, model, remote, prompt, negative, seed, asked,
@@ -268,6 +268,17 @@ impl<S: DoorSource> LabPort for CoreLab<S> {
         self.ask("has_camera", json!({})).is_ok_and(|v| flag(&v, "yes"))
     }
 
+    fn camera_state(&mut self) -> iyakki_ui_sdk::lab::CameraState {
+        use iyakki_ui_sdk::lab::CameraState;
+        // an older core answers only `has_camera`: the answer then is the plain yes or no
+        match self.ask("camera_state", json!({})).ok().and_then(|v| v.get("state").and_then(Value::as_str).map(str::to_string)).as_deref() {
+            Some("ready") => CameraState::Ready,
+            Some("not_allowed") => CameraState::NotAllowed,
+            Some(_) => CameraState::NoCamera,
+            None => if self.has_camera() { CameraState::Ready } else { CameraState::NoCamera },
+        }
+    }
+
     fn check_vision(&mut self, provider: &str, model: &str) -> Result<Sees, String> {
         let v = self.ask("check_vision", json!({"provider": provider, "model": model}))?;
         serde_json::from_value(v.get("sees").cloned().unwrap_or(Value::Null)).map_err(|_| "The answer was not readable.".to_string())
@@ -336,6 +347,11 @@ pub fn serve(port: &mut dyn LabPort, method: &str, json_args: &str) -> Result<St
     let out: Result<Value, String> = match method {
         "catalogue" => Ok(serde_json::to_value(port.catalogue()).unwrap_or(Value::Null)),
         "has_camera" => Ok(json!({"yes": port.has_camera()})),
+        "camera_state" => Ok(json!({"state": match port.camera_state() {
+            iyakki_ui_sdk::lab::CameraState::Ready => "ready",
+            iyakki_ui_sdk::lab::CameraState::NoCamera => "none",
+            iyakki_ui_sdk::lab::CameraState::NotAllowed => "not_allowed",
+        }})),
         "check_vision" => port.check_vision(&s("provider"), &s("model")).map(|x| json!({"sees": sees_json(x)})),
         "consent" => {
             port.consent(&s("provider"));
@@ -406,6 +422,8 @@ mod tests {
         let (mut p, mut mem) = rig("");
         assert_eq!(p.catalogue(), mem.catalogue());
         assert_eq!(p.has_camera(), mem.has_camera());
+        mem.set_camera_state(iyakki_ui_sdk::lab::CameraState::NotAllowed);
+        assert_eq!(p.camera_state(), iyakki_ui_sdk::lab::CameraState::NotAllowed, "the reason crosses the door");
         let first = mem.catalogue().vision[0].clone();
         assert_eq!(p.check_vision(&first.provider, &first.model), mem.check_vision(&first.provider, &first.model));
         p.consent("remote");

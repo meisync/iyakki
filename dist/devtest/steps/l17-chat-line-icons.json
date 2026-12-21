@@ -1,0 +1,50 @@
+{
+ "name": "l17: Lenovo Legion Pro 5 at 2560x1600, CHAT: the top row buttons (File, Tools, Edit, Earlier, New chat, Delete chat), the model and role chips and the Send button are there by their old names (the icons are checked on a screenshot by eye); nothing is typed or sent",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "expect-control": "File"
+  },
+  {
+   "expect-control": "Tools: all"
+  },
+  {
+   "expect-control": "Edit"
+  },
+  {
+   "expect-control": "Earlier"
+  },
+  {
+   "expect-control": "New chat"
+  },
+  {
+   "expect-control": "Delete chat"
+  },
+  {
+   "expect-control": "Ask the assistant"
+  },
+  {
+   "screenshot": "chat-icons.png"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

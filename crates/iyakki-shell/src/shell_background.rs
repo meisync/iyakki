@@ -86,6 +86,16 @@ impl Shell {
         true
     }
 
+    /// F-SHELL-APPTREE: the app `a` in the background is closed (dropped; what runs without a screen goes on). False: it is not there.
+    pub(super) fn close_held(&mut self, a: PApp) -> bool {
+        let Some(user) = self.bg_user() else { return false };
+        let Some(at) = self.bg.held.iter().position(|(p, _)| *p == a) else { return false };
+        self.bg.held.remove(at);
+        self.bg.reg.bring_front(&user, a.id());
+        self.bg_audit(&user);
+        true
+    }
+
     pub(super) fn bg_is_empty(&self) -> bool {
         self.bg.held.is_empty()
     }

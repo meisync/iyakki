@@ -120,7 +120,7 @@ impl Disks {
         if matches!(inner.fs, Fs::Empty | Fs::Unknown) {
             return Err(undo(format!("The volume unlocked, but what is inside is {} (nothing IYAKKI can open). It is locked again.", if inner.fs == Fs::Empty { "empty" } else { "in a format it does not know" })));
         }
-        let plan = match self.plan_for(&snap, who, d, &inner, &MountOpts { read_only: true, allow_exec: false }) {
+        let plan = match self.plan_for(&snap, who, d, &inner, &MountOpts { read_only: true, allow_exec: false, ..Default::default() }) {
             Ok(pl) => pl,
             Err(e) => return Err(undo(format!("{e} The volume is locked again."))),
         };
@@ -165,7 +165,7 @@ impl Disks {
         Self::own_mounts_only(who, p).or_else(|e| fail(e).map(|_| ()))?;
         self.unmount_part(d, p, audit)?;
         let reopen = |ro: bool| -> Result<Mounted, String> {
-            let plan = self.plan_for(&snap, who, d, &inner, &MountOpts { read_only: ro, allow_exec: false })?;
+            let plan = self.plan_for(&snap, who, d, &inner, &MountOpts { read_only: ro, allow_exec: false, ..Default::default() })?;
             self.run_mount(who, d, &inner, plan, audit)
         };
         match reopen(false) {

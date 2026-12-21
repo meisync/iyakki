@@ -215,3 +215,21 @@ fn the_card_fits_at_the_four_sizes_in_every_state_and_nothing_overlaps() {
         }
     }
 }
+
+#[test]
+fn after_remove_of_a_failed_item_the_card_reads_not_installed_with_install_not_failed_with_retry() {
+    // KI-47004 (MacBook, build k2): DuckDB was Failed; after Remove the card still said Failed / Retry because the failed job stayed in the list
+    let (mut a, cx) = rig("rm-failed", Role::Admin, &[Item::Elasticsearch]);
+    qi::mark_done(cx.data_dir(), crate::apps::store_port::item_from_mirror(Item::Elasticsearch), "up").unwrap();
+    a.setup.failed = vec![Item::Elasticsearch];
+    assert_eq!(a.setup.card(Item::Elasticsearch).state, CardState::Failed);
+    assert_eq!(a.setup.card(Item::Elasticsearch).label, "Retry");
+    a.setup.open_popup(Item::Elasticsearch);
+    press(&mut a, &cx, RM_OPEN + idx(Item::Elasticsearch));
+    press(&mut a, &cx, RM_YES);
+    assert!(matches!(a.setup.rm.as_ref().unwrap().phase, Phase::Done(_)));
+    let c = a.setup.card(Item::Elasticsearch);
+    assert_eq!(c.state, CardState::Missing, "after Remove the state is Not installed");
+    assert_eq!(c.chip, "Not installed");
+    assert_eq!(c.label, "Install");
+}

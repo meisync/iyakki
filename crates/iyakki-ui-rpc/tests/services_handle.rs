@@ -103,6 +103,9 @@ fn a_lost_core_answers_the_quiet_value_of_every_kind_of_method() {
     // not served: the quiet object of the trait, never a success
     assert!(h.ai().provider_check("x").is_err(), "a served accessor answers a failed call with the quiet value of its answer");
     assert!(h.cue_out().ready().is_err());
+    // KI-45200: the reading voice is a served object (the call travels; a lost core says it is closed, not "not served")
+    let e = h.system_speaker().say("test").unwrap_err();
+    assert!(!e.contains("not served"), "the speaker is served over the socket: {e}");
     assert!(h.wake_spawn(None).is_err());
     assert!(h.agent_vault_token("ann", "x").is_none());
     assert!(h.streamer().is_none());

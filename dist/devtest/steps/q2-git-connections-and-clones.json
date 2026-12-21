@@ -1,0 +1,53 @@
+{
+ "name": "q2: GIT: the local clones list (none yet) with its columns Name, Description and Branch, Refresh, Show log, Add connection and the sentence that says which hosts can be added; nothing is cloned or added",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "GIT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Local clones"
+  },
+  {
+   "expect-text": "0 clones"
+  },
+  {
+   "expect-control": "Refresh"
+  },
+  {
+   "expect-control": "Show log"
+  },
+  {
+   "expect-control": "Add connection..."
+  },
+  {
+   "expect-text": "GitHub, GitLab, a Gitea or Forgejo server"
+  },
+  {
+   "expect-text": "No clones yet"
+  },
+  {
+   "expect-text": "Branch"
+  },
+  {
+   "expect-text": "Description"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

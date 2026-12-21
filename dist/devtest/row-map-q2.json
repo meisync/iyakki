@@ -1,0 +1,259 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/q2-chat-chooser.json": {
+   "rows": {
+    "F-SDK-7490": 70,
+    "F-SDK-7490m": 70,
+    "F-SDK-5700": 70,
+    "F-SDK-2441": 70,
+    "F-SDK-8903": 70,
+    "F-SDK-9933": 70,
+    "F-SDK-9912": 70,
+    "F-SDK-9999b": 70,
+    "F-SDK-1704": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: CHAT: the Model chip opens the one chooser (vendor chips All, Claude, GPT, Gemini, Local, Search, the Settings model row, the keyless group with its two services, Manage models with its Agents and Models tabs); Local, the group and Cancel work; nothing is installed, signed in or chosen"
+  },
+  "dist/devtest/steps/q2-calendar-month-and-clock.json": {
+   "rows": {
+    "F-SDK-226": 70,
+    "F-SDK-3804": 70,
+    "F-SDK-8700": 70,
+    "F-SDK-9996": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: CALENDAR: the month grid with Today and the previous and next month buttons, the plan of the day (nothing planned), + Event and Alarms; the Clock & alarms tab opens and Calendar comes back; nothing is added"
+  },
+  "dist/devtest/steps/q2-radio-languages-and-volume.json": {
+   "rows": {
+    "F-SDK-230": 70,
+    "F-SDK-5702": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: RADIO: the languages with a count on each, search, the player card at standby with Previous, Play or stop, Next and the volume steps; Tamil opens its stations; nothing is played"
+  },
+  "dist/devtest/steps/q2-runs-and-jobs.json": {
+   "rows": {
+    "F-SDK-280": 70,
+    "F-SDK-285": 70,
+    "F-SDK-330": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: RUNS: the Runs and Jobs tabs, each with its own empty page and the sentence that says how to fill it; nothing is stopped or started"
+  },
+  "dist/devtest/steps/q2-inbox-tabs.json": {
+   "rows": {
+    "F-SDK-1002": 70,
+    "F-SDK-1003": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: INBOX from the top bar: Notifications, Tasks and Approvals pages and the buttons for a note (Open, Read, Flag, Calendar, Snooze, Delete, Clear group, Mute source, All read, Clear read); nothing is deleted"
+  },
+  "dist/devtest/steps/q2-flows-design-run-board.json": {
+   "rows": {
+    "F-SDK-926": 70,
+    "F-SDK-3021": 70,
+    "F-SDK-8400": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: FLOWS: the DESIGN, RUN and BOARD pages, the scheduler line (running, needs you, scheduled), Assistant, New flow, From template, Import, the agent-help switches and Assist settings; BOARD shows the lanes and its filters; RUN says there is no run yet; From template lists the templates (health check, backup, QA, camera) and Cancel closes it; nothing is created"
+  },
+  "dist/devtest/steps/q2-dash-start-page.json": {
+   "rows": {
+    "F-SDK-3032": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: DASH: the start page with New dashboard, Import, Open, Share, Delete and Sources, the data source of this cluster, and the templates that say what they need; Sources lists the data source with Add, Edit, Connection options, Use as default, Test and Remove, and Add source asks what kind of data source (Prometheus, Elasticsearch, ClickHouse, DuckDB, Neo4j, S3, Kubernetes) before Cancel closes it; nothing is created, tested or deleted"
+  },
+  "dist/devtest/steps/q2-git-connections-and-clones.json": {
+   "rows": {
+    "F-SDK-947": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: GIT: the local clones list (none yet) with its columns Name, Description and Branch, Refresh, Show log, Add connection and the sentence that says which hosts can be added; nothing is cloned or added"
+  },
+  "dist/devtest/steps/q2-store-tabs-setup-publishers.json": {
+   "rows": {
+    "F-SDK-1080": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: STORE: Discover, Installed, Publishers, Settings and Setup pages: Installed lists the shipped skills with On and Open, Publishers lists the official publisher, Setup offers Software, Hardware and Services with the machine's own line; nothing is installed or removed"
+  },
+  "dist/devtest/steps/q2-system-overview-processes-mine.json": {
+   "rows": {
+    "F-SDK-6715": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: SYSTEM: Overview (processor, memory, load, disks, network, host name, about), Processes (the UI program and the core in the list), Agents, Hardware (the machine, kernel, display, input devices) and Mine (nothing is running for the person); nothing is stopped"
+  },
+  "dist/devtest/steps/q2-doctor-and-checkup.json": {
+   "rows": {
+    "F-SDK-900": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: DOCTOR: findings (everything checked is fine), Check again, Share diagnostics, Manual tests; CHECK-UP lists its fourteen steps as not done yet with Open DOCTOR and Share result; nothing is run or shared"
+  },
+  "dist/devtest/steps/q2-scan-pdf-linuxwin-mesh.json": {
+   "rows": {
+    "F-SDK-923": 70,
+    "F-SDK-925": 70,
+    "F-SDK-960": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: NET SCAN (the network and its mask, Scan, filter tabs with counts), PDF (the viewer with its sentence and no files yet), LINUX WINDOW (Install Linux windows is offered, nothing installed) and MESH (Services, Nodes, Key/Value, Setup; the address is not set); nothing is scanned, opened or installed"
+  },
+  "dist/devtest/steps/q2-voice-lab-learn-rag.json": {
+   "rows": {
+    "F-SDK-1050": 70,
+    "F-SDK-1052": 70,
+    "F-SDK-1061": 70,
+    "F-SDK-7422": 70,
+    "F-SDK-2803": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: VOICE (Read aloud: voice, speed, text box, Read, Stop, sentences, Clear, Open file, Paste, Dictate, Recorder), LAB (PICTURE, VISION and VIDEO pages each say in words what is missing; VIDEO names ffmpeg and offers Browse), LEARN (Plans, Quizzes) and RAG (documents indexed, Search, Ask); nothing is read aloud, drawn, asked or indexed"
+  },
+  "dist/devtest/steps/q2-sample-events-lifecycle.json": {
+   "rows": {
+    "F-SDK-191a": 100,
+    "F-SDK-212a": 100,
+    "F-SDK-212": 70,
+    "F-SDK-102": 70,
+    "F-SDK-100": 70,
+    "F-SDK-101": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: Open RADIO and leave it, then open SAMPLE, Events: the app.lifecycle events of the apps left while SAMPLE was closed are heard and marked late (app radio background), the lines for network, power, session, permission change and setting changed are there; the other SAMPLE panes (Terminal with its prompt, Files with its own folder, Cameras, Machines, Phone, Features) say what they have"
+  },
+  "dist/devtest/steps/q2-settings-developer-page.json": {
+   "rows": {
+    "F-SDK-7503": 70,
+    "F-SDK-390": 70,
+    "F-SDK-1390": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: The top-bar developer-mode button opens Settings on the Developer mode page: Overview, Paired, Activity log, Update and Config, the number of paired computers and log entries, the update line (nothing waits for a restart) and Developer mode is on; nothing is switched"
+  },
+  "dist/devtest/steps/q2-settings-account-area.json": {
+   "rows": {
+    "F-SDK-584": 100,
+    "F-SDK-502": 70,
+    "F-SDK-521": 70,
+    "F-SDK-9810": 70,
+    "F-SDK-9950c": 70,
+    "F-SDK-9950g": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: Settings, the Account area: the page list shows real titles (Vault state, Encrypted home, Secret providers, no raw page ids); Account (signed in, Change password, limits), Vault (unlocked, New secret, no secrets yet), Vault state (key holders), Encrypted home (not encrypted, the button to make it), Secret providers (Add provider), Google Drive (Set the two values) and Google service accounts (Add a key); nothing is typed or changed"
+  },
+  "dist/devtest/steps/q2-settings-computer-pages.json": {
+   "rows": {
+    "F-SDK-6713": 70,
+    "F-SDK-526": 70,
+    "F-SDK-380": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: Settings, Overview (needs attention, common things), Check-ups, Security (post-quantum key exchange lines), Host name, Time (network time with its last answer), Battery, Startup (services ready) and Storage (the disk and its mount); nothing is changed"
+  },
+  "dist/devtest/steps/q2-settings-people-pages.json": {
+   "rows": {
+    "F-SDK-525": 70,
+    "F-SDK-9811": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: Settings, the first More group opens Cloud access, Cloud mode (Mode, Show all AI tools), Notifications (what leaves a note), Matrix account and Announce this device; nothing is changed"
+  },
+  "dist/devtest/steps/q2-settings-data-pages.json": {
+   "rows": {
+    "F-SDK-9812": 70,
+    "F-SDK-7494": 70,
+    "F-SDK-526": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: Settings, the second More group opens System update (installed version, compatibility), Memory (compressed memory), Radio (reconnect), Backup and restore (Back up, what goes in the backup), Install to disk; nothing is changed"
+  },
+  "dist/devtest/steps/q2-before-core-restart.json": {
+   "rows": {
+    "F-SDK-760": 70
+   },
+   "needs": [
+    "desktop",
+    "cycle-only"
+   ],
+   "doc": "q2: BEFORE an in-place restart of the core: SAMPLE is open on its Events pane with its heard lines; nothing is changed"
+  },
+  "dist/devtest/steps/q2-after-core-restart.json": {
+   "rows": {
+    "F-SDK-760": 70,
+    "F-SDK-4901": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: AFTER an in-place restart of the core: the same screen with the same person (admin) is still there without a password: the SAMPLE that was open is open again (its pane is the first one), the Settings Vault state says Unlocked with the key holder user:admin, Account says Signed in"
+  },
+  "dist/devtest/steps/q2-settings-overview-shortcuts.json": {
+   "rows": {
+    "F-SDK-6731": 70,
+    "F-SDK-9660": 70,
+    "F-SDK-7531": 70,
+    "F-SDK-9933": 70,
+    "F-SDK-4303": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: Settings, Overview shortcuts open the deep pages: Join WiFi (the connection in use), Choose the AI model (Models in use, the machine's fit line, the Add provider form with the Type drop down and the eye on the API key field, Cancel), Sound and volume (output, IYAKKI volume, sound cards), Bigger text (text size, theme, wallpaper) and Share diagnostics (opens DOCTOR with the preview of what would be saved, closed without saving); nothing is saved or changed"
+  },
+  "dist/devtest/steps/q2-k8s-no-cluster-settings.json": {
+   "rows": {
+    "F-SDK-523": 70,
+    "F-SDK-484": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q2: K8S with no dev cluster says so in words and offers Open Settings, which opens the Settings cluster page (No cluster on this machine, why it cannot be set up, Add vault profile, Look again, where writes go, the registry); nothing is started"
+  }
+ }
+}

@@ -1607,6 +1607,24 @@ Public fields:
 - `pub title: String`
 - `pub goal: String`
 
+### fn `waiting_phrase`
+
+F-MOB-196: the one sentence for what waits for the person, used by the computer's Home, the shell and the phone's inbox alike.
+`total` is everything that waits; `at_machine` is the part only the computer may answer (approval cards, blocked runs).
+
+```rust
+pub fn waiting_phrase(total: u32, at_machine: u32) -> String
+```
+
+### fn `waiting_counts`
+
+F-MOB-196: how many runs wait for the person (snoozed ones whose time has not come are not counted) and how many of them only the computer may
+answer. The phone's `mobile.waiting` counts the same way.
+
+```rust
+pub fn waiting_counts(l: &AgentList, snoozed: &[(String, i64)]) -> (u32, u32)
+```
+
 ### trait `AgentsPort`
 
 What the agent inbox asks of the core, for the signed-in person. Every refusal is a sentence.
@@ -1620,6 +1638,7 @@ Methods:
 - `fn agents(&mut self) -> Result<AgentList, WorkError>`: The person's runs over all workspaces, with the core's clock.
 - `fn workspaces(&mut self) -> Result<Vec<WorkspaceRun>, WorkError>  // has a default`: The person's workspaces that have work in the core (for the switcher: open or not, held or not). A port that cannot say has none.
 - `fn background(&mut self) -> Result<WorkLine, WorkError>  // has a default`: F-MOB-14: how the person's background work is going on this computer, as counts only (what waits for the person, what is blocked, running, queued, failed, the cost). A port that keeps none says `Unavailable`.
+- `fn fleet_role(&mut self) -> Result<String, WorkError>  // has a default`: F-MOB-194: the computer's role in fleet work, as a word: `master`, `host` (a slave) or `none`. A port that cannot say says `Unavailable`.
 - `fn talk(&mut self, _id: &str) -> Result<Vec<TalkLine>, WorkError>  // has a default`: The conversation of one run.
 - `fn tell(&mut self, _id: &str, _text: &str) -> Result<String, WorkError>  // has a default`: Send the run a message (a reply, a correction). The answer says what happened.
 - `fn answer(&mut self, _id: &str, _card: &str, _allow: bool) -> Result<String, WorkError>  // has a default`: The PERSON pressed Allow or Deny on this card. Called for that press only.
@@ -1651,6 +1670,7 @@ Public fields:
 
 Methods:
 
+- `pub fn set_fleet_role(&mut self, word: &str)`: What the made-up computer says its fleet role is (F-MOB-194); before this call it says nothing.
 - `pub fn set_background(&mut self, line: WorkLine)`: What the made-up computer says about its background work (F-MOB-14); before this call it keeps none.
 - `pub fn new() -> MemAgents`
 - `pub fn unavailable() -> MemAgents`: A core that serves no work ledger.

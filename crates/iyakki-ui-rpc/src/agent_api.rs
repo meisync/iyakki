@@ -34,6 +34,8 @@ pub struct RemoteAgentApi {
     ext_login: Arc<dyn iyakki_agent_api::ExtLoginFacet>,
     /// The Browser's graphics settings as the core serves them (`CoreWebGraphics`, KI-1097); a core that serves none refuses in words.
     web_graphics: Arc<dyn iyakki_agent_api::WebGraphicsFacet>,
+    /// The address rules of the IDE's Browser tab as the core serves them (`CoreIdeBrowser`, KI-44703); an error carries the core's own sentence (the core did not give the object).
+    ide_address: Result<Arc<crate::RemoteIdeBrowser>, String>,
     /// The client devices' permissions and red sign (`CoreClientMedia`, KI-1097); a core that serves none refuses in words.
     client_media: Arc<dyn iyakki_agent_api::ClientMediaFacet>,
     /// The wake word's browser-session flag (`CoreBrowserSource`, KI-1097); a core that serves none makes the wake word listen on nothing.
@@ -60,6 +62,8 @@ pub struct RemoteAgentApi {
     host_engines: Arc<dyn iyakki_agent_api::HostEnginesFacet>,
     /// The System tile's "My processes" (`CoreProcOwner`, KI-1097); a core that serves none gives an empty list and refuses a stop.
     proc_owner: Arc<dyn iyakki_agent_api::ProcOwnerFacet>,
+    /// The machine's cameras for the CAMERAS app (`CoreCameras`, F-SDK-1442); a core that serves none gives no source.
+    cameras: Arc<dyn iyakki_agent_api::CamerasFacet>,
     /// The dictation wording fix of the voice pages (`CoreDictFix`, KI-1097); a core that serves none gives no model and refuses the switch.
     dict_fix: Arc<dyn iyakki_agent_api::DictFixFacet>,
     /// Where Lemonade runs its models (`CoreLemonadeCompute`, KI-1097); a core that serves none gives the default (the GPU).
@@ -148,7 +152,7 @@ impl RemoteAgentApi {
                 Arc::new(crate::RefusingPowerRead(why))
             }
         };
-        let probe = RemoteHostProbe { update, ledger, work, handsoff, power, dev: crate::RemoteDevModeApi::connect(&rpc), rpc: rpc.clone(), shares: Default::default(), webengine: webengine.clone() };
+        let probe = RemoteHostProbe { update, ledger, work, handsoff, power, dev: crate::RemoteDevModeApi::connect(&rpc), sharing: crate::RemoteSharing::connect(&rpc).ok(), rpc: rpc.clone(), shares: Default::default(), webengine: webengine.clone() };
         let ext_login: Arc<dyn iyakki_agent_api::ExtLoginFacet> = match crate::RemoteExtLogin::connect(&rpc) {
             Ok(l) => l,
             Err(why) => {
@@ -156,6 +160,7 @@ impl RemoteAgentApi {
                 Arc::new(crate::RefusingExtLogin(why))
             }
         };
+        let ide_address = crate::RemoteIdeBrowser::connect(&rpc);
         let web_graphics: Arc<dyn iyakki_agent_api::WebGraphicsFacet> = match crate::RemoteWebGraphics::connect(&rpc) {
             Ok(w) => w,
             Err(why) => {
@@ -238,6 +243,13 @@ impl RemoteAgentApi {
             Err(why) => {
                 eprintln!("iyakki-ui: speech engines: the core did not give one: {why}");
                 Arc::new(crate::RefusingHostEngines(why))
+            }
+        };
+        let cameras: Arc<dyn iyakki_agent_api::CamerasFacet> = match crate::RemoteCameras::connect(&rpc) {
+            Ok(c) => c,
+            Err(why) => {
+                eprintln!("iyakki-ui: cameras: the core did not give one: {why}");
+                Arc::new(crate::RefusingCameras(why))
             }
         };
         let proc_owner: Arc<dyn iyakki_agent_api::ProcOwnerFacet> = match crate::RemoteProcOwner::connect(&rpc) {
@@ -368,7 +380,7 @@ impl RemoteAgentApi {
                 Arc::new(crate::RefusingBrowserHeaders(why))
             }
         };
-        RemoteAgentApi { b0: ProgramB0 { rpc: rpc.clone(), checkup },  direct_link, browser_headers, keyboard_apple, helpers_b4, helpers_b6, helpers_b7, av_build, ai_profile, scene, story, avaddon, rpc, display, files, store, devmode, probe, webengine, ext_login, hw_firmware, gpu_page, sound_probe, settings, web_graphics, client_media, browser_source, ntp, exec, tool_wraps, workspace_locks, context_intent, host_engines, proc_owner, dict_fix, lemonade_compute, cluster_registry, profile_store, profile_lock }
+        RemoteAgentApi { ide_address, b0: ProgramB0 { quickinstall: crate::RemoteQuickCard::new(&rpc), rpc: rpc.clone(), checkup },  direct_link, browser_headers, keyboard_apple, helpers_b4, helpers_b6, helpers_b7, av_build, ai_profile, scene, story, avaddon, rpc, display, files, store, devmode, probe, webengine, ext_login, hw_firmware, gpu_page, sound_probe, settings, web_graphics, client_media, browser_source, ntp, exec, tool_wraps, workspace_locks, context_intent, host_engines, proc_owner, cameras, dict_fix, lemonade_compute, cluster_registry, profile_store, profile_lock }
     }
 
     /// True while the core answers a call on the files root (one cheap, pure call).
@@ -403,6 +415,8 @@ struct ProgramB0 {
     rpc: Rpc,
     /// What the machine check-up reads, as the core serves it (KI-9172).
     checkup: Arc<dyn iyakki_agent_api::CheckupFacet>,
+    /// The Store card of the browser package is the core's (KI-16420; remove: see served_browser_card.rs).
+    quickinstall: crate::RemoteQuickCard,
 }
 
 impl iyakki_agent_api::B0Facets for ProgramB0 {
@@ -411,6 +425,9 @@ impl iyakki_agent_api::B0Facets for ProgramB0 {
     }
     fn checkup(&self) -> &dyn iyakki_agent_api::CheckupFacet {
         self.checkup.as_ref()
+    }
+    fn quickinstall(&self) -> &dyn iyakki_agent_api::QuickInstallFacet {
+        &self.quickinstall
     }
 }
 
@@ -456,6 +473,19 @@ impl AgentNetwork for RemoteAgentApi {
     }
 }
 impl AgentOther for RemoteAgentApi {
+    /// The typed address of the IDE Browser tab is made by the core, for the account signed in (KI-44703).
+    fn idebrowser_normalize(&self, user: &str, ws: &str, raw: &str) -> Result<String, String> {
+        match &self.ide_address {
+            Ok(a) => iyakki_agent_api::IdeAddressFacet::normalize(a.as_ref(), user, ws, raw),
+            Err(why) => Err(format!("unavailable: {why}")),
+        }
+    }
+    /// The workspace's own hosts are kept by the core, where the assistant's browser tools read them too.
+    fn idebrowser_set_trusted(&self, user: &str, ws: &str, hosts: Vec<String>) {
+        if let Ok(a) = &self.ide_address {
+            iyakki_agent_api::IdeAddressFacet::set_trusted(a.as_ref(), user, ws, hosts)
+        }
+    }
     /// The core's rule decides (it also saw the helper's start): the program asks, it does not guess.
     fn webgraphics_died_at_start(&self, log: &[String], why: &str, ready: bool) -> bool {
         self.webengine.as_ref().is_some_and(|e| e.died_at_start(log, why, ready))
@@ -540,6 +570,9 @@ impl AgentFacetsB1 for RemoteAgentApi {
 impl AgentFacetsB2 for RemoteAgentApi {
     fn proc_owner(&self) -> &dyn iyakki_agent_api::ProcOwnerFacet {
         self.proc_owner.as_ref()
+    }
+    fn cameras(&self) -> &dyn iyakki_agent_api::CamerasFacet {
+        self.cameras.as_ref()
     }
     fn keyboard_apple(&self) -> &dyn iyakki_agent_api::KeyboardAppleFacet {
         self.keyboard_apple.as_ref()
@@ -639,6 +672,8 @@ struct RemoteHostProbe {
     /// What the kernel offers about power, as the core reads it (KI-4027).
     power: Arc<dyn iyakki_agent_api::PowerReadFacet>,
     dev: Option<Arc<crate::RemoteDevModeApi>>,
+    /// Internet sharing as the core serves it (`CoreSharing`, KI-45001); `None` when the core serves none (the page says so in words).
+    sharing: Option<Arc<crate::RemoteSharing>>,
     rpc: Rpc,
     /// The shared folders of the person who asks, as the core keeps them (F-SPLIT-10).
     shares: crate::SharesCache,
@@ -683,6 +718,10 @@ impl iyakki_agent_api::HostProbeFacet for RemoteHostProbe {
     }
     fn power_current(&self, _env: &iyakki_shared::power::PowerEnv) -> Option<iyakki_shared::power::Profile> {
         self.power.power_current()
+    }
+    /// The sharing is the core's whatever data folder the page names (KI-45001).
+    fn sharing_backend(&self, _data: &std::path::Path) -> Option<Arc<dyn iyakki_shared::sharing::control::Backend>> {
+        self.sharing.clone().map(|s| s as Arc<dyn iyakki_shared::sharing::control::Backend>)
     }
     fn lan_addresses(&self) -> Vec<String> {
         self.shares.lan_addresses()

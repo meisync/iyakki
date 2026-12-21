@@ -71,6 +71,9 @@ pub const KEYLESS_GROUP: &str = "Try without a key";
 pub const COST_NO_MODEL: &str = "no model set up";
 /// The start of the cost word of a keyless row the person agreed to (the service row goes on with the limit, `free, limited, 150 of 200 requests left this hour`).
 pub const COST_ON: &str = "free, limited";
+/// F-ASK-1: the reserved context item (`on`) a window adds when it draws the assistant's typed questions; only then does the core offer the session the tool `ask_user`.
+/// Kept equal to `iyakki_core_api::assistant::QUESTIONS_ITEM` by a test in `iyakki-apps`.
+pub const QUESTIONS_ITEM: &str = "iyakki.questions";
 /// The tool of the consent card the core shows when a keyless model is picked before the person agreed to its service.
 pub const KEYLESS_ENABLE_TOOL: &str = "keyless_enable";
 
@@ -114,6 +117,9 @@ pub enum ChatEvent {
     ToolRequest { call: String, tool: String, args: String },
     /// A card: the person decides before the call runs.
     Approval { call: String, tool: String, summary: String, detail: String },
+    /// F-ASK-1: the assistant asks a typed question and waits: the view draws buttons, radio rows, checkboxes or a searchable list and answers with
+    /// [`AssistantPort::answer`] on this call (`ok` false skips; the text is [`crate::askquestion::wire`]).
+    Question { call: String, question: crate::askquestion::AskQuestion },
     Decision { call: String, tool: String, approved: bool, by: String },
     /// Run this app tool now and answer it.
     ToolCall { call: String, tool: String, args: String },
@@ -121,6 +127,8 @@ pub enum ChatEvent {
     Final(String),
     Failed(String),
     Stopped(String),
+    /// KI-44902: what the latest request offered (`offered` of `total` tools) and cost, in tokens; the status line says it.
+    Budget { offered: u32, total: u32, system: u64, tools: u64, history: u64, outputs: u64 },
 }
 
 impl ChatEvent {
@@ -255,6 +263,8 @@ enum Phase {
     Idle,
     Approval(String),
     Answer(String),
+    /// F-ASK-1: a typed question waits for the person.
+    Question(String),
 }
 
 /// The in-memory port: a scripted model, the same approval rules as the core, every decision recorded in `audit`. For tests, the browser
@@ -297,6 +307,8 @@ pub struct ScriptedAssistant {
     /// F-SDK-624d: what the made-up core answers to the ask for a picture, by address (an address not listed is `NotOffered`), and every address the view asked, in order.
     pub pictures: Vec<(String, PictureAnswer)>,
     pub picture_asks: Vec<String>,
+    /// F-ASK-1: the answers the person gave to the typed questions, as `(call, ok, wire text)` (a skip is `ok` false).
+    pub answers: Vec<(String, bool, String)>,
 }
 
 /// The tools of this app that change what the app may do (the approval mode, the agent, the microphone): the policy asks about them every time, in
@@ -304,6 +316,10 @@ pub struct ScriptedAssistant {
 pub const ASK_ALWAYS: [&str; 3] = ["chat_approvals_set", "chat_agent_set", "chat_dictate"];
 
 impl ScriptedAssistant {
+    /// The context the session was last given (lane talesui: a test reads what the chat was told).
+    pub fn context_given(&self) -> Vec<ContextItem> {
+        self.cfg.as_ref().map(|c| c.context.clone()).unwrap_or_default()
+    }
     /// The two "Try without a key" rows a core with no consent given yet lists (Lane K2), shaped as the real core's rows are (typed provider and name, the group the chooser draws them in,
     /// the cost words that say a yes is needed first, the label that joins the three). The conformance harness runs the same shape contract against these and the real core's list.
     pub fn with_keyless_rows(mut self) -> ScriptedAssistant {
@@ -325,6 +341,13 @@ impl ScriptedAssistant {
     /// Queue an event as if the model had produced it (a conversation that goes on while the view looks at it).
     pub fn push_event(&mut self, ev: ChatEvent) {
         self.out.push_back(ev);
+    }
+
+    /// F-ASK-1: the made-up model asks a typed question now (the turn waits until `answer` is called on `call`). The script goes on after the answer.
+    pub fn push_question(&mut self, call: &str, q: crate::askquestion::AskQuestion) {
+        self.pending.insert(call.to_string(), ("ask_user".into(), String::new()));
+        self.out.push_back(ChatEvent::Question { call: call.into(), question: q });
+        self.phase = Some(Phase::Question(call.into()));
     }
 
     fn advance(&mut self) {
@@ -463,6 +486,13 @@ impl AssistantPort for ScriptedAssistant {
         Ok(())
     }
     fn answer(&mut self, call: &str, ok: bool, text: &str) -> AssistResult<()> {
+        if self.phase == Some(Phase::Question(call.to_string())) {
+            self.answers.push((call.to_string(), ok, text.to_string()));
+            self.audit.push(format!("assistant.question {}", if ok { "answered" } else { "skipped" }));
+            self.out.push_back(ChatEvent::Decision { call: call.into(), tool: "ask_user".into(), approved: ok, by: "user".into() });
+            self.advance();
+            return Ok(());
+        }
         if self.phase != Some(Phase::Answer(call.to_string())) {
             return Err(AssistError::Refused("no tool call is waiting for that answer".into()));
         }

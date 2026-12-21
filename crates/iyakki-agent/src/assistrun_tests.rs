@@ -473,6 +473,13 @@ fn a_page_that_changes_is_not_a_loop() {
 }
 
 #[test]
+fn the_image_build_may_take_as_long_as_its_own_polling_and_not_the_default_two_minutes() {
+    // device check 2026-12-19 (Lenovo): the first build took about 2 minutes, the run stopped waiting at 120 s although the Job completed and the image was in the registry
+    assert!(crate::assistrun::tool_timeout("image_build") >= Duration::from_secs(900));
+    assert_eq!(crate::assistrun::tool_timeout("web_fetch"), Duration::from_secs(120));
+}
+
+#[test]
 fn a_stuck_tool_times_out_with_an_error_the_model_can_use() {
     let mut a = std_assist();
     a.tool_timeout_cap = Some(Duration::from_millis(300));
@@ -526,6 +533,36 @@ fn approvals_still_work_with_the_safety_net_and_a_denial_is_final() {
     assert!(ev.iter().any(|e| matches!(e, RunEvent::Approval { name, .. } if name == "write_file")));
     assert!(t.ran.lock().unwrap().is_empty());
     assert!(results(&ev)[0].2.contains("denied"));
+}
+
+/// KI-48315: a write that changes nothing is answered `unchanged` and never reaches a card or the tool.
+struct SameFile(Arc<Reg>);
+impl Tools for SameFile {
+    fn defs(&self) -> Vec<ToolDef> {
+        self.0.defs()
+    }
+    fn call(&self, name: &str, args: &Value) -> Result<String, String> {
+        self.0.call(name, args)
+    }
+    fn describe(&self, name: &str, args: &Value) -> String {
+        self.0.describe(name, args)
+    }
+    fn unchanged(&self, name: &str, args: &Value) -> Option<String> {
+        (name == "write_file" && args["path"] == "/tmp/same").then(|| "unchanged: /tmp/same already has exactly this content".to_string())
+    }
+}
+
+#[test]
+fn a_write_of_unchanged_content_asks_no_one_and_writes_nothing_but_a_changed_one_still_asks() {
+    let b = Scripted::new(vec![calls(vec![call("a", "write_file", json!({"path": "/tmp/same"}))]), calls(vec![call("b", "write_file", json!({"path": "/tmp/other"}))]), say("done")]);
+    let inner = Reg::new(&["write_file"]);
+    let h = start_with(b, Arc::new(SameFile(inner.clone())), vec![Message::system("S"), Message::user("write twice")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    let asked: Vec<&str> = ev.iter().filter_map(|e| if let RunEvent::Approval { id, .. } = e { Some(id.as_str()) } else { None }).collect();
+    assert_eq!(asked, vec!["b"], "only the changed write asks: {ev:?}");
+    let ran = inner.ran.lock().unwrap().clone();
+    assert!(ran.len() == 1 && ran[0].contains("/tmp/other"), "{ran:?}");
+    assert!(results(&ev).iter().any(|(n, ok, t)| n == "write_file" && *ok && t.starts_with("unchanged:")), "{:?}", results(&ev));
 }
 
 // ------------------------------------------------------------------------------------------------ lazy groups
@@ -1957,7 +1994,7 @@ fn a_claim_with_a_failing_check_ends_the_step_with_a_diagnosis_for_the_next_one_
     assert!(notes.contains("still failed after 3 fix attempts") && notes.contains("ImagePullBackOff"), "the note carries the diagnosis: {notes}");
     // real fix attempts (something changed in between) count the same way
     board_call(&t, "board_add", json!({"prefix": "APP", "title": "Check the second app responds"})).unwrap();
-    board_call(&t, "board_update", json!({"id": "F-APP-02", "status": "partial", "comment": "needs F-APP-01 first"})).unwrap();
+    board_call(&t, "board_update", json!({"id": "F-APP-02", "status": "partial", "comment": "needs F-APP-01 first", "override_deps": true})).unwrap();
     for n in 0..4 {
         Tools::begin_step(&*t);
         let r = board_call(&t, "board_update", json!({"id": "F-APP-02", "status": "done", "comment": format!("fix {n}")}));
@@ -1965,7 +2002,8 @@ fn a_claim_with_a_failing_check_ends_the_step_with_a_diagnosis_for_the_next_one_
             assert!(r.is_err(), "{n}: {r:?}");
             board_call(&t, "write_file", json!({"path": format!("fix{n}.yaml")})).unwrap();
         } else {
-            assert!(r.unwrap().contains("parked as pending"), "the fourth failure is the third failed fix");
+            let said = r.unwrap();
+            assert!(said.contains("parked as pending"), "the fourth failure is the third failed fix: {said} / {:?}", row_status(&root, "F-APP-02"));
         }
     }
     let b = crate::featureboard::Board::parse(&std::fs::read_to_string(root.join("FEATURES.md")).unwrap());
@@ -3837,4 +3875,351 @@ fn each_request_reports_where_its_tokens_go_and_routing_off_offers_every_tool() 
     let mut flows = std_assist();
     flows.context_groups.insert(crate::toolblock::Group::Flows);
     assert_eq!(budget(&run(flows)).offered, 3, "the Flows context adds the flow tools");
+}
+
+// ------------------------------------------------------------------------------------------------ F-ASK-1: ask_user waits for the answer
+
+fn blocking() -> Assist {
+    let mut a = std_assist();
+    a.blocking_questions = true;
+    a
+}
+
+fn weekly_call() -> Vec<ToolCall> {
+    vec![call("q1", "ask_user", json!({"question": "How often?", "kind": "choice", "options": [{"id": "d", "label": "Daily"}, {"id": "w", "label": "Weekly"}]}))]
+}
+
+#[test]
+fn ask_user_waits_for_the_typed_answer_and_the_model_reads_it_as_the_result() {
+    let b = Scripted::new(vec![calls(weekly_call()), say("Weekly it is.")]);
+    let t = Reg::new(&["ask_user", "now"]);
+    let assist = blocking();
+    let answers = assist.question_answers.clone();
+    let h = start_with(b.clone(), t.clone(), vec![Message::system("S"), Message::user("plan yoga")], RunLimits::default(), assist);
+    let mut card = None;
+    let ev = drive(&h, |name| {
+        card = Some(name.to_string());
+        answers.lock().unwrap().insert("q1".into(), iyakki_core_api::askuser::encode_wire(&iyakki_core_api::askuser::Answer::ids(&["w"])));
+        Some(Verdict::Approve)
+    });
+    assert_eq!(card.as_deref(), Some("ask_user"));
+    let detail = ev.iter().find_map(|e| if let RunEvent::Approval { name, detail, .. } = e { (name == "ask_user").then(|| detail.clone()) } else { None }).expect("the question is raised as a waiting card");
+    let q: iyakki_core_api::askuser::Question = serde_json::from_str(&detail).unwrap();
+    assert_eq!((q.question.as_str(), q.options.len()), ("How often?", 2));
+    assert!(t.ran.lock().unwrap().is_empty(), "the tool body never runs: the run itself waits");
+    assert_eq!(final_text(&ev), "Weekly it is.", "the turn goes on after the answer, it does not end with the question");
+    assert!(results(&ev).iter().any(|(n, ok, text)| n == "ask_user" && *ok && text == "The person chose: Weekly (id w)."), "{:?}", results(&ev));
+    let second = &b.requests()[1].0;
+    assert!(second.iter().any(|m| m.content.contains("The person chose: Weekly (id w).")), "the model got the answer");
+    assert!(ev.iter().any(|e| matches!(e, RunEvent::Decision { name, approved: true, by, .. } if name == "ask_user" && by == "user")));
+}
+
+#[test]
+fn a_skipped_or_denied_question_tells_the_model_to_go_on_without_asking_again() {
+    let b = Scripted::new(vec![calls(weekly_call()), say("Daily it is.")]);
+    let h = start_with(b.clone(), Reg::new(&["ask_user"]), vec![Message::system("S"), Message::user("plan")], RunLimits::default(), blocking());
+    let ev = drive(&h, |_| Some(Verdict::Deny));
+    assert_eq!(final_text(&ev), "Daily it is.");
+    assert!(results(&ev).iter().any(|(n, _, text)| n == "ask_user" && text.contains("skipped") && text.contains("Do not ask it again")), "{:?}", results(&ev));
+}
+
+#[test]
+fn an_answer_that_is_not_an_option_is_refused_to_the_model_in_words() {
+    let b = Scripted::new(vec![calls(weekly_call()), say("Sorry.")]);
+    let assist = blocking();
+    let answers = assist.question_answers.clone();
+    let h = start_with(b, Reg::new(&["ask_user"]), vec![Message::system("S"), Message::user("plan")], RunLimits::default(), assist);
+    let ev = drive(&h, |_| {
+        answers.lock().unwrap().insert("q1".into(), "id:zzz\n".into());
+        Some(Verdict::Approve)
+    });
+    assert!(results(&ev).iter().any(|(n, ok, text)| n == "ask_user" && !*ok && text.contains("not one of the options")), "{:?}", results(&ev));
+}
+
+#[test]
+fn a_question_nobody_answers_times_out_and_stop_ends_it_at_once() {
+    let b = Scripted::new(vec![calls(weekly_call()), say("Going on.")]);
+    let limits = RunLimits { approval_timeout: Duration::from_millis(300), ..Default::default() };
+    let h = start_with(b, Reg::new(&["ask_user"]), vec![Message::system("S"), Message::user("plan")], limits, blocking());
+    let ev = drive(&h, |_| None);
+    assert!(results(&ev).iter().any(|(n, _, text)| n == "ask_user" && text.contains("did not answer in time")), "{:?}", results(&ev));
+    assert_eq!(final_text(&ev), "Going on.");
+    // Stop while the question waits
+    let b = Scripted::new(vec![calls(weekly_call()), say("never")]);
+    let h = start_with(b, Reg::new(&["ask_user"]), vec![Message::system("S"), Message::user("plan")], RunLimits::default(), blocking());
+    let mut stopped = false;
+    let ev = drive(&h, |_| {
+        if !stopped {
+            stopped = true;
+            h.cancel();
+        }
+        None
+    });
+    assert!(matches!(ev.last(), Some(RunEvent::Stopped { .. })), "{ev:?}");
+}
+
+#[test]
+fn a_malformed_question_is_the_models_error_and_without_the_switch_the_older_behaviour_stays() {
+    let b = Scripted::new(vec![calls(vec![call("q", "ask_user", json!({"question": "x", "kind": "choice", "options": ["only"]}))]), say("ok")]);
+    let ev = run(b, Reg::new(&["ask_user"]), "plan", blocking());
+    assert!(results(&ev).iter().any(|(n, ok, text)| n == "ask_user" && !*ok && text.contains("at least 2")), "{:?}", results(&ev));
+    // the older chat: the question ends the turn as its answer
+    let b = Scripted::new(vec![calls(vec![call("q", "ask_user", json!({"question": "Proceed?"}))])]);
+    let ev = run(b, Reg::new(&["ask_user"]), "plan", std_assist());
+    assert_eq!(final_text(&ev), "Proceed?");
+    assert!(!ev.iter().any(|e| matches!(e, RunEvent::Approval { name, .. } if name == "ask_user")));
+}
+
+// ------------------------------------------------------------------------------------------------ KI-36801: a request that does not fit the context
+
+/// A scripted model that has a name of its own (the limit learned from an error is remembered per model name).
+struct Named(Arc<Scripted>, String);
+
+impl ChatBackend for Named {
+    fn provider_name(&self) -> String {
+        self.1.clone()
+    }
+    fn complete(&self, h: &[Message]) -> Result<String, String> {
+        self.0.complete(h)
+    }
+    fn complete_tools(&self, h: &[Message], t: &[ToolSpec]) -> Result<ModelTurn, String> {
+        self.0.complete_tools(h, t)
+    }
+}
+
+const CTX_ERR: &str = "request (64448 tokens) exceeds the available context size (52736 tokens)";
+
+fn big(name: &str, risk: Risk) -> ToolDef {
+    ToolDef { spec: ToolSpec { name: name.into(), description: format!("{name} {}", "does a thing with many words. ".repeat(60)), schema: json!({"type": "object", "properties": {}}) }, risk, untrusted: false }
+}
+
+fn ctx_tools() -> Arc<Reg> {
+    let mut defs = registry(&["now", "weather", "web_search"]);
+    defs.push(def("ask_user", json!({}), &[], Risk::Safe));
+    defs.push(def("vault_request", json!({}), &[], Risk::Safe));
+    for n in ["pdf_output_status", "pdf_output_set", "keyboard_status", "keyboard_set", "time_set"] {
+        defs.push(big(n, if n.ends_with("set") { Risk::Ask } else { Risk::Safe }));
+    }
+    Arc::new(Reg { defs, delay: Duration::ZERO, ran: Mutex::new(vec![]), out: Box::new(|n, a| Ok(format!("{n} {a}"))), meet: 0, now: Default::default(), most: Default::default() })
+}
+
+#[test]
+fn a_context_exceeded_error_is_retried_once_with_fewer_tool_groups_and_the_chat_says_which() {
+    let inner = Scripted::new(vec![Err(CTX_ERR.into()), say("Done without the Settings tools.")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-retry-model".into()));
+    let t = ctx_tools();
+    // the words load the Settings group: pdf output and a keyboard setting
+    let h = start_with(b, t, vec![Message::system("SYS"), Message::user("what is the pdf output setting and the keyboard setting?")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    let reqs = inner.requests();
+    assert_eq!(reqs.len(), 2, "one retry, no more");
+    assert!(reqs[0].1.contains(&"pdf_output_set".to_string()), "the first request carried the Settings group: {:?}", reqs[0].1);
+    assert!(!reqs[1].1.iter().any(|n| n == "pdf_output_set" || n == "keyboard_set"), "the retry left it out: {:?}", reqs[1].1);
+    for safe in ["ask_user", "vault_request", "web_search", "more_tools"] {
+        assert!(reqs[1].1.contains(&safe.to_string()), "{safe} stays: {:?}", reqs[1].1);
+    }
+    assert_eq!(final_text(&ev), "Done without the Settings tools.");
+    let n = notes(&ev);
+    assert!(n.iter().any(|x| x.starts_with("Some tool groups were left out so the request fits the model's context:") && x.contains("settings") && x.ends_with("ask for them one at a time")), "{n:?}");
+    assert!(!ev.iter().any(|e| matches!(e, RunEvent::Failed { .. })));
+    assert_eq!(crate::contextfit::known_limit("ctx-retry-model"), Some(52736), "remembered for the session");
+}
+
+#[test]
+fn when_the_retry_fails_too_the_run_ends_with_the_error_and_does_not_loop() {
+    let inner = Scripted::new(vec![Err(CTX_ERR.into()), Err(CTX_ERR.into()), say("never")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-twice-model".into()));
+    let h = start_with(b, ctx_tools(), vec![Message::system("SYS"), Message::user("pdf output setting?")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    assert!(inner.requests().len() <= 2, "{}", inner.requests().len());
+    assert!(ev.iter().any(|e| matches!(e, RunEvent::Failed { error } if error.contains("bigger than this model's context window") && error.contains("Settings, Models"))), "{ev:?}");
+}
+
+#[test]
+fn nothing_to_drop_means_the_plain_error_not_a_retry() {
+    let inner = Scripted::new(vec![Err(CTX_ERR.into()), say("never")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-nodrop-model".into()));
+    let h = start_with(b, Reg::new(&["now", "weather", "web_search"]), vec![Message::system("SYS"), Message::user("weather")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    assert_eq!(inner.requests().len(), 1);
+    assert!(ev.iter().any(|e| matches!(e, RunEvent::Failed { .. })));
+}
+
+#[test]
+fn a_limit_learned_earlier_trims_the_groups_before_the_request_is_sent() {
+    crate::contextfit::remember_limit("ctx-known-model", 1500);
+    let inner = Scripted::new(vec![say("fine")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-known-model".into()));
+    let h = start_with(b, ctx_tools(), vec![Message::system("SYS"), Message::user("pdf output setting and keyboard setting?")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    let reqs = inner.requests();
+    assert_eq!(reqs.len(), 1, "no failed request first");
+    assert!(!reqs[0].1.iter().any(|n| n == "pdf_output_set"), "{:?}", reqs[0].1);
+    assert!(reqs[0].1.contains(&"ask_user".to_string()) && reqs[0].1.contains(&"more_tools".to_string()));
+    // a 1500-token window is small: the small profile is already cut to fit (KI-46402), or the groups were left out
+    assert!(notes(&ev).iter().any(|x| x.contains("left out so the request fits") || x.contains("small context window")), "{:?}", notes(&ev));
+    assert_eq!(final_text(&ev), "fine");
+}
+
+#[test]
+fn an_unknown_context_means_nothing_is_dropped() {
+    let inner = Scripted::new(vec![say("ok")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-unknown-model".into()));
+    let h = start_with(b, ctx_tools(), vec![Message::system("SYS"), Message::user("pdf output setting?")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    assert!(inner.requests()[0].1.contains(&"pdf_output_set".to_string()));
+    assert!(notes(&ev).iter().all(|x| !x.contains("left out")));
+}
+
+// ------------------------------------------------------------------------------------------------ KI-46001: small context windows
+
+fn long_system() -> String {
+    format!("{}\nWORKSPACE state line\n{}", crate::toolblock::COMPACT_PROMPT, (0..250).map(|i| format!("RULE{i} {}", "word ".repeat(80))).collect::<Vec<_>>().join("\n"))
+}
+
+#[test]
+fn a_known_small_window_shortens_the_system_text_when_the_tool_groups_alone_cannot_fit_it() {
+    crate::contextfit::remember_limit("ctx-sys-model", 16384);
+    let inner = Scripted::new(vec![say("OK")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-sys-model".into()));
+    let h = start_with(b, Reg::new(&["now", "read_file"]), vec![Message::system(long_system()), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    let reqs = inner.requests();
+    assert_eq!(reqs.len(), 1, "no failed request first");
+    let sys = &reqs[0].0[0].content;
+    assert!(sys.len() / 4 <= 16384 * 9 / 10, "the system text is {} chars", sys.len());
+    assert!(sys.starts_with(crate::toolblock::COMPACT_PROMPT) && sys.contains("WORKSPACE state line"));
+    assert!(notes(&ev).iter().any(|x| x.contains("shortened so the request fits")), "{:?}", notes(&ev));
+    assert_eq!(final_text(&ev), "OK");
+}
+
+#[test]
+fn ki_46402_a_16k_window_keeps_a_real_margin_and_the_tools_still_work() {
+    crate::contextfit::remember_limit("ctx-margin-model", 16384);
+    let inner = Scripted::new(vec![calls(vec![call("c1", "now", json!({}))]), say("OK")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-margin-model".into()));
+    let t = Reg::new(&["now", "read_file"]);
+    let h = start_with(b, t.clone(), vec![Message::system(long_system()), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    let reqs = inner.requests();
+    assert_eq!(reqs.len(), 2, "{ev:?}");
+    for (i, (msgs, names)) in reqs.iter().enumerate() {
+        let tokens = crate::agent::estimate_tokens(msgs);
+        assert!(tokens <= 12_000, "request {i}: {tokens} estimated tokens of a 16384 window (messages only)");
+        assert!(names.contains(&"now".to_string()), "request {i}: the tool is still offered: {names:?}");
+    }
+    assert_eq!(t.ran.lock().unwrap().len(), 1, "the tool ran");
+    assert_eq!(final_text(&ev), "OK");
+}
+
+#[test]
+fn an_error_that_names_the_window_shortens_the_system_text_and_asks_again() {
+    let inner = Scripted::new(vec![Err("request (36766 tokens) exceeds the available context size (16384 tokens)".into()), say("OK")]);
+    let b = Arc::new(Named(inner.clone(), "ctx-sys-err-model".into()));
+    let h = start_with(b, Reg::new(&["now", "read_file"]), vec![Message::system(long_system()), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    let reqs = inner.requests();
+    assert_eq!(reqs.len(), 2, "{ev:?}");
+    assert!(reqs[1].0[0].content.len() < reqs[0].0[0].content.len() / 2);
+    assert_eq!(final_text(&ev), "OK");
+}
+
+#[test]
+fn the_chats_own_timeline_steps_are_not_sent_to_the_model() {
+    let chk = call("check_1", "assistant_check", Value::Null);
+    let hist = vec![Message::system("SYS"), Message::user("hello"), Message::assistant_calls("", vec![chk.clone()]), Message::tool_result(&chk, "a note"), Message::assistant("hi"), Message::user("Reply with the single word OK.")];
+    let inner = Scripted::new(vec![say("OK")]);
+    let h = start_with(inner.clone(), Reg::new(&["now"]), hist, RunLimits::default(), std_assist());
+    drive(&h, |_| Some(Verdict::Approve));
+    let sent = &inner.requests()[0].0;
+    assert!(!sent.iter().any(|m| m.tool_calls.iter().any(|c| c.name == "assistant_check") || m.content == "a note"), "{sent:?}");
+    assert_eq!(sent.len(), 4);
+}
+
+
+// ------------------------------------------------------------------------------------------------ small-window profile (KI-46402)
+
+/// A small model that behaves like the one on the Lenovo: when `assistant_check` is offered it calls it; else it answers OK. It records what it was sent.
+struct LoopModel {
+    name: String,
+    seen: Mutex<Vec<(Vec<Message>, Vec<String>)>>,
+}
+
+impl ChatBackend for LoopModel {
+    fn provider_name(&self) -> String {
+        self.name.clone()
+    }
+    fn complete(&self, _: &[Message]) -> Result<String, String> {
+        Err("plain chat unused".into())
+    }
+    fn complete_tools(&self, h: &[Message], t: &[ToolSpec]) -> Result<ModelTurn, String> {
+        self.seen.lock().unwrap().push((h.to_vec(), t.iter().map(|s| s.name.clone()).collect()));
+        if t.iter().any(|s| s.name == "assistant_check") {
+            return calls(vec![call("loop", "assistant_check", Value::Null)]);
+        }
+        say("OK")
+    }
+}
+
+const MANY: &[&str] = &["now", "read_file", "list_dir", "write_file", "run_command", "ask_user", "web_search", "web_fetch", "web_research", "weather", "browser_open", "radio_play", "calendar_add", "system_info", "settings_get", "k8s_apply", "media_play", "note_add"];
+
+fn small_model(name: &str) -> Arc<LoopModel> {
+    Arc::new(LoopModel { name: name.into(), seen: Mutex::new(vec![]) })
+}
+
+#[test]
+fn ki_46402_a_small_window_answers_a_plain_question_with_a_short_prompt_and_a_few_tools() {
+    crate::contextfit::remember_limit("small-profile-model", 16384);
+    let m = small_model("small-profile-model");
+    let t = Reg::new(MANY);
+    let h = start_with(m.clone(), t.clone(), vec![Message::system(long_system()), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    assert_eq!(final_text(&ev), "OK");
+    let seen = m.seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "one request, no loop: {ev:?}");
+    let (msgs, names) = &seen[0];
+    let sys = crate::agent::estimate_tokens(&msgs[..1]);
+    assert!(sys <= 700, "the system text of a small window is compact: {sys} tokens");
+    assert!(names.len() <= 8, "a few core tools and more_tools: {names:?}");
+    for n in ["read_file", "list_dir", "run_command", "more_tools"] {
+        assert!(names.contains(&n.to_string()), "{n} in {names:?}");
+    }
+    assert!(!names.contains(&"assistant_check".to_string()));
+    assert!(t.ran.lock().unwrap().is_empty(), "no tool ran for a plain question");
+}
+
+#[test]
+fn ki_46402_the_window_of_a_lemonade_model_is_known_before_the_first_request() {
+    // nothing taught this model a window: a local Lemonade model starts from 16384, so the first request is already the small one
+    let m = small_model("lemonade-seed-model-lemonade");
+    let h = start_with(m.clone(), Reg::new(MANY), vec![Message::system(long_system()), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    assert_eq!(final_text(&ev), "OK");
+    let seen = m.seen.lock().unwrap().clone();
+    assert!(seen[0].1.len() <= 8, "{:?}", seen[0].1);
+}
+
+#[test]
+fn ki_46402_more_tools_widens_a_small_window_to_the_groups_of_the_chat() {
+    crate::contextfit::remember_limit("small-widen-model", 16384);
+    let inner = Scripted::new(vec![calls(vec![call("m1", "more_tools", json!({"group": "web"}))]), calls(vec![call("c1", "web_search", json!({"query": "x"}))]), say("done")]);
+    let b = Arc::new(Named(inner.clone(), "small-widen-model".into()));
+    let t = Reg::new(MANY);
+    let h = start_with(b, t.clone(), vec![Message::system(long_system()), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    let ev = drive(&h, |_| Some(Verdict::Approve));
+    assert_eq!(final_text(&ev), "done", "{ev:?}");
+    let reqs = inner.requests();
+    assert!(!reqs[0].1.contains(&"web_search".to_string()));
+    assert!(reqs[1].1.contains(&"web_search".to_string()), "{:?}", reqs[1].1);
+    assert_eq!(t.ran.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn ki_46402_a_large_window_keeps_the_full_chat_offer() {
+    crate::contextfit::remember_limit("big-window-model", 131072);
+    let m = small_model("big-window-model");
+    let h = start_with(m.clone(), Reg::new(MANY), vec![Message::system("SYS"), Message::user("Reply with the single word OK.")], RunLimits::default(), std_assist());
+    drive(&h, |_| Some(Verdict::Approve));
+    let seen = m.seen.lock().unwrap().clone();
+    assert!(seen[0].1.contains(&"web_search".to_string()) && seen[0].1.contains(&"write_file".to_string()), "{:?}", seen[0].1);
 }

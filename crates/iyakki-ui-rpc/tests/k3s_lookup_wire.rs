@@ -73,6 +73,7 @@ fn the_setup_lookup_of_the_split_ui_reaches_the_core_and_brings_the_plan_back() 
         flows: None,
         assistant: None,
         cameras: None,
+            stereo: None,
         rpc: Some(Arc::new(host)),
         appevents: None,
         ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]),

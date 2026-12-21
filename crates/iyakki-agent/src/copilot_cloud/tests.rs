@@ -18,7 +18,9 @@ struct T {
 
 fn setup() -> T {
     let gh = FakeGh::start();
-    let dir = std::env::temp_dir().join(format!("cc-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    // a counter in the name: on a Mac the clock ticks in microseconds, so two tests that start together got the same folder and shared one task book (seen once on the M6, 2026-12-20)
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let dir = std::env::temp_dir().join(format!("cc-{}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     std::fs::create_dir_all(&dir).unwrap();
     let clock = Arc::new(AtomicI64::new(1_000));
     let c2 = clock.clone();

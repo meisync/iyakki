@@ -16,6 +16,7 @@ serde_json = "1"
 
 [dev-dependencies]
 iyakki-tile-example = { path = "../iyakki-tile-example" }
+iyakki-testkit = { path = "../iyakki-testkit" }
 
 [[bin]]
 name = "iyakki-sdk-emulator"

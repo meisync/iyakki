@@ -531,9 +531,6 @@ pub fn report_lines(r: &Report) -> Vec<(u8, String)> {
     for f in &r.driver.missing_firmware {
         v.push((3, format!("Firmware the kernel could not load: {f}")));
     }
-    for l in &r.driver.kernel_lines {
-        v.push((0, format!("  kernel: {l}")));
-    }
     v.push((if r.stage1.is_some() { 1 } else { 0 }, format!("Vulkan for local models: {}", r.stage1.clone().unwrap_or_else(|| "not installed (Store \u{2192} Setup \u{2192} Hardware)".into()))));
     if has_nvidia(&r.gpus) {
         v.push((if r.stage3.is_some() { 1 } else { 0 }, format!("NVIDIA driver (CUDA): {}", r.stage3.clone().unwrap_or_else(|| "not installed (Store \u{2192} Setup \u{2192} Hardware)".into()))));
@@ -547,6 +544,15 @@ pub fn report_lines(r: &Report) -> Vec<(u8, String)> {
     }
     if let Some(t) = &r.last_test {
         v.push((1, format!("Last test prompt: {t}")));
+    }
+    // KI-46303: the kernel lines come last (they can be many and the page does not scroll): a short tail of the newest, with a count
+    const KERNEL_TAIL: usize = 3;
+    let k = &r.driver.kernel_lines;
+    if k.len() > KERNEL_TAIL {
+        v.push((0, format!("  {} earlier kernel lines not shown (Settings \u{2192} System has the log)", k.len() - KERNEL_TAIL)));
+    }
+    for l in &k[k.len().saturating_sub(KERNEL_TAIL)..] {
+        v.push((0, format!("  kernel: {l}")));
     }
     v
 }

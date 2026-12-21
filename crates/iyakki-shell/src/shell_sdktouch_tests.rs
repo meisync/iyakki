@@ -201,3 +201,55 @@ fn a_long_press_over_a_row_reaches_the_app_and_the_shell_adds_no_second_menu_or_
     assert!(!text.contains("Pressed%20button"), "the long press did not click the button");
     assert!(sh.ctx.is_none(), "the shell did not open its own menu over the app's");
 }
+
+/// KI-36000 (written first): the real path. "Runs (new screens)" is the choice `runs`, which opens the small RUNS app (`iyakki-app-runs`), not the full screen; a right
+/// click over the lines of an open run goes to the shell's menu, which asks the tile for its entries: Select all (and Copy once words are selected) must be there,
+/// and the jobs-free list screen adds nothing (only the shell's history entry).
+#[test]
+fn a_right_click_over_the_lines_of_an_open_run_in_the_small_runs_app_offers_select_all_and_copy_ki_36000() {
+    use crate::ctxmenu::{COPY, HISTORY, SELECT_ALL};
+    let _clip = iyakki_testkit::process_lock(iyakki_testkit::names::CLIPBOARD);
+    let (mut sh, _) = shell_with_users("rc36000");
+    login(&mut sh, "root", "rootpass12");
+    choose(&sh, "root", "runs");
+    {
+        use iyakki_shared::agent::RunEvent;
+        let cx = sh.cx_for_test().unwrap();
+        let log = iyakki_shared::runs::RunLog { id: "aaaaaaaaaaaa".into(), session: None, task_id: None, row: None, agent: None, origin: None, user: "root".into(), started: 100, prompt: "tidy my notes".into(), status: "completed".into(), events: vec![RunEvent::Final { text: "I left the file alone.".into() }] };
+        cx.services.runs().save(&log).unwrap();
+    }
+    sh.resize_for_test(1280, 800);
+    sh.open_for_test(PApp::Runs);
+    let mut g = Gfx::new(1280, 800);
+    let ids = |sh: &Shell| -> Vec<String> { sh.context_menu().expect("the menu is open").items.iter().map(|i| i.id.clone()).collect() };
+    // the list screen: nothing to select, only the shell's own entry
+    drawn_text(&mut sh, &mut g);
+    sh.handle(&Event::MouseRight(300, 300));
+    assert_eq!(ids(&sh), vec![HISTORY], "the list has no text to select");
+    sh.handle(&Event::Key(Key::Esc));
+    // open the run, find where a line is drawn
+    sh.handle(&Event::Key(Key::Enter));
+    let frame = drawn_text(&mut sh, &mut g);
+    let line = frame.lines().find(|l| l.starts_with("text") && l.contains("left%20the%20file")).unwrap_or_else(|| panic!("the run's lines are drawn: {frame}"));
+    let n: Vec<&str> = line.split(' ').collect();
+    let (x, y, size): (f32, f32, f32) = (n[1].parse().unwrap(), n[2].parse().unwrap(), n[3].parse().unwrap());
+    sh.handle(&Event::MouseMove((x + 4.0) as i32, (y + size / 2.0) as i32));
+    sh.handle(&Event::MouseRight((x + 4.0) as i32, (y + size / 2.0) as i32));
+    assert_eq!(ids(&sh), vec![COPY, SELECT_ALL, "", HISTORY], "the open run offers Copy and Select all before the shell's history");
+    let pick = |sh: &mut Shell, g: &mut Gfx, id: &str| {
+        sh.render(g);
+        let m = sh.context_menu().expect("the menu is open");
+        let r = m.item_rect(m.index_of(id).unwrap()).unwrap();
+        let (px, py) = (r.x as i32 + 10, (r.y + r.h / 2.0) as i32);
+        sh.handle(&Event::MouseMove(px, py));
+        sh.handle(&Event::MouseDown(px, py));
+    };
+    crate::ui::clipboard::clear();
+    pick(&mut sh, &mut g, SELECT_ALL);
+    drawn_text(&mut sh, &mut g);
+    sh.handle(&Event::MouseRight((x + 4.0) as i32, (y + size / 2.0) as i32));
+    assert!(sh.context_menu().unwrap().is_enabled(sh.context_menu().unwrap().index_of(COPY).unwrap()), "words are selected: Copy is usable");
+    pick(&mut sh, &mut g, COPY);
+    let copied = crate::ui::clipboard::latest().expect("Copy put the words in the copy slot");
+    assert!(copied.contains("left the file alone"), "{copied:?}");
+}

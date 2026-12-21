@@ -205,10 +205,17 @@ def sc_look(c):
         time.sleep(2)
         return preview()
     t0 = max(r["ts"] for r in c.audit())
+    # the Look the person had (a real computer may have its own, 'My look'): read it from the checked choice and put exactly that back at the end
+    mine = [re.search(r'button "Look: ([^"]+)" \[checked\]', C.screen_app(c)[1])]
+    mine = mine[0].group(1) if mine[0] else None
     classic = choose("Look: Classic")
     assert classic and "rounded icons" in classic[0] and "launcher grid" in classic[0] and "dock off" in classic[0], "Look Classic did not change the preview to its own icon shape, launcher and dock: %s" % classic
     default = choose("Look: Default")  # the machine's own default Look: put back whatever was chosen before
     assert default and "squircle icons" in default[0] and "launcher paged" in default[0] and "dock bottom" in default[0], "Look Default's preview: %s" % default
+    if mine and mine not in ("Default", "Classic"):
+        choose("Look: " + mine)
+        back = preview()
+        assert back and back[0] == prev[0], "the Look %r was not put back: the preview was %r, is %r" % (mine, prev[0], back and back[0])
     rows = [r for r in c.audit() if r["ts"] >= t0 and r["action"] == "settings.display.look"]
     details = [r["detail"] for r in rows]
     assert "look Classic" in details and "look Default" in details, "the two Look choices are not both audited as settings.display.look: %s" % details

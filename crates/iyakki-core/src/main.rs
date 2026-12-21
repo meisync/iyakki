@@ -316,6 +316,8 @@ fn real_main() -> ExitCode {
             out_raw!("{}", iyakki_core_local::topreport::text_report(&iyakki_agent::corehandle::LocalHost, &iyakki_agent::sysinfo::SysRoots::real(), n));
             ExitCode::SUCCESS
         }
+        #[cfg(feature = "web")]
+        "camera-modes" => ExitCode::from(iyakki_remote::uicameras::camera_modes_cli(&args[1..]).clamp(0, 255) as u8),
         #[cfg(feature = "shell")]
         "quick-install" => ExitCode::from(iyakki_agent::quickinstall::cli_main(&args[1..]).clamp(0, 255) as u8),
         "browser-package" => ExitCode::from(iyakki_agent::browserpkg_build::cli_main(&args[1..]).clamp(0, 255) as u8),
@@ -388,14 +390,16 @@ fn real_main() -> ExitCode {
                 .find_map(|a| a.strip_prefix("--web=").map(String::from))
                 .or_else(|| args.iter().any(|a| a == "--web").then(|| "1".to_string()))
                 .or_else(|| std::env::var("IYAKKI_WEB").ok());
+            // KI-28401: the program of a live restart (and a rollback) is not `pid1` but must serve the browser access like the boot did
+            if restarted && !pid1 {
+                web_value = iyakki_core::boot::web_setting(web_value, &iyakki_storage::cmdline_text());
+            }
             if pid1 {
                 // /proc must exist before the command line can be read
                 std::env::set_var("PATH", "/usr/sbin:/usr/bin:/sbin:/bin");
                 iyakki_core::boot::mount_pseudo_filesystems();
                 let cmdline = iyakki_storage::cmdline_text();
-                if web_value.is_none() {
-                    web_value = iyakki_core::boot::cmdline_param(&cmdline, "iyakki.web").map(String::from);
-                }
+                web_value = iyakki_core::boot::web_setting(web_value, &cmdline);
                 // Self-tests need the network up when boot returns; a normal start shows the sign-in screen as soon as
                 // storage, input and display are ready and brings up the network and sound in the background.
                 if iyakki_core::boot::cmdline_param(&cmdline, "iyakki.selftest").is_some() {
@@ -472,6 +476,17 @@ fn real_main() -> ExitCode {
                         }
                         let rc = iyakki_usb::install_cli::run(&a);
                         out!("IYAKKI-SELFTEST installhere exit {rc}");
+                        iyakki_core::boot::power_off();
+                    }
+                    // the built-in sound player on a real kernel and a real (emulated) card (dist/qemu/sound-player-test.sh): a tone through the
+                    // mixer into the kernel's playback device for iyakki.testsound seconds; prints check lines and a RESULT line
+                    #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+                    Some("soundplayer") => {
+                        let spec = iyakki_core::boot::cmdline_param(&cmdline, "iyakki.testsound").unwrap_or("60");
+                        let checks: Vec<_> = iyakki_agent::mixer::pcm_selftest::run_on_the_kernel(spec).into_iter().map(|(n, ok, d)| iyakki_core::selfcheck::check(&n, ok, d)).collect();
+                        for l in iyakki_core::selfcheck::lines("soundplayer", &checks) {
+                            out!("{l}");
+                        }
                         iyakki_core::boot::power_off();
                     }
                     // the outbound-only sandbox network on a real kernel (dist/qemu/sandbox-net-test.sh); prints check lines and a RESULT line
@@ -718,6 +733,10 @@ fn real_main() -> ExitCode {
             // network being done a second time. The boot steps above stay inside `if pid1` and must never move down here
             // (tests/live_restart_start.rs reads this file to make sure).
             if pid1 || restarted {
+                // the next live restart or a rollback starts the program with no arguments: the setting travels in the environment (KI-28401)
+                if let Some(v) = web_value.as_deref() {
+                    std::env::set_var("IYAKKI_WEB", v);
+                }
                 let cmdline = iyakki_storage::cmdline_text();
                 #[cfg(not(feature = "shell"))]
                 let _ = &cmdline;
@@ -1327,7 +1346,7 @@ fn rpc_factory(env: &iyakki_shellenv::ShellEnv) -> Option<iyakki_agent::contract
     // paired computer sent only at the trust level the core reads for its name (D-DEV-TRUST-1)
     let press = iyakki_compose::rpc::press_card(env.audit.clone(), env.data_dir());
     let os = iyakki_compose::rpc::ui_os_with_card(std::sync::Arc::new(iyakki_core_local::LocalOs::system()), env.data_dir(), Some(press.clone()));
-    let roots = iyakki_compose::rpc::RpcRoots::new().with_press_card(press).with_audit(env.audit.clone()).with_users(env.store.clone()).with_env(os, env.store.clone()).with_file_scope(std::sync::Arc::new(iyakki_agent::corehandle::LocalFileScope)).with_host(env.host.clone()).with_core(iyakki_compose::rpc::served_core_audited(iyakki_compose::real_services(&env.services), env.store.clone(), std::sync::Arc::new(iyakki_core::svc::ShellAudit({ let a = env.audit.clone(); std::sync::Arc::new(move |u: &str, e: &str, d: &str| a.record(u, e, d)) })))).with_runs(iyakki_compose::core_run_starter(env));
+    let roots = iyakki_compose::rpc::RpcRoots::new().with_press_card(press).with_audit(env.audit.clone()).with_users(env.store.clone()).with_env(os, env.store.clone()).with_file_scope(std::sync::Arc::new(iyakki_agent::corehandle::LocalFileScope)).with_host(env.host.clone()).with_core(iyakki_compose::rpc::served_core_audited(iyakki_compose::real_services(&env.services), env.store.clone(), std::sync::Arc::new(iyakki_core::svc::ShellAudit({ let a = env.audit.clone(); std::sync::Arc::new(move |u: &str, e: &str, d: &str| a.record(u, e, d)) })))).with_runs(iyakki_compose::core_run_starter(env)).with_mine(iyakki_compose::mine_hook(env));
     // the program draws the browser tabs of the pixel-stream mode: it takes its commands from the core's broker over this socket (F-SDK-1421)
     #[cfg(feature = "web")]
     let roots = roots.with_web_sessions(iyakki_websession::global());
@@ -1394,6 +1413,19 @@ fn build_shell_env(headless: bool) -> Result<iyakki_shellenv::ShellEnv, String> 
         let audit = env.audit.clone();
         env.services.k3sdev().set_audit(std::sync::Arc::new(move |u, a, d| audit.record(u, a, d)));
     }
+    // the lines of the SDK apps' ports (`files.port.read` and the others) go into the audit log from the core's start, not only after a web agent tick in the UI program (KI-49505)
+    {
+        let audit = env.audit.clone();
+        if let Some(s) = env.services.as_any().downcast_ref::<iyakki_agent::services::Services>() {
+            s.wire_port_audit(std::sync::Arc::new(move |u, a, d| audit.record(u, a, d)));
+        }
+    }
+    // TCP 8443 is closed by default: the boot front end and the first-run page open it by a rule of their own while they listen (KI-3987)
+    #[cfg(feature = "web")]
+    {
+        let audit = env.audit.clone();
+        iyakki_remote::bootfw::spawn(std::path::PathBuf::from(iyakki_core::boot::DATA_DIR), std::sync::Arc::new(move |a, d| audit.record("system", a, d)));
+    }
     // the port of the sign-in's step 2 is open in the firewall only while that form waits for a code (KI-4010)
     #[cfg(feature = "web")]
     {
@@ -1407,6 +1439,10 @@ fn build_shell_env(headless: bool) -> Result<iyakki_shellenv::ShellEnv, String> 
         {
             let a = env.audit.clone();
             iyakki_core::crashlog::audit_pending(&std::path::Path::new(iyakki_core::boot::DATA_DIR).join(iyakki_core::crashlog::LOG_SUBDIR), &move |event, detail| a.record("system", event, detail));
+        }
+        {
+            let audit = audit.clone();
+            iyakki_agent::providers::set_refusal_audit(std::sync::Arc::new(move |event, detail| audit.record("system", event, detail)));
         }
         iyakki_fw::service::set_audit(std::sync::Arc::new(move |event, detail| audit.record("system", event, detail)));
         // F-SDK-7902: each firewall change is told to the apps that listen, as the app event `firewall.changed` (one word, never a rule)
@@ -1479,7 +1515,14 @@ fn start_ui(cmdline: &str) {
         Ok(false) => {}
         Err(e) => log::warn!("ui program: the UI socket could not be set up: {e}"),
     }
-    let audit: iyakki_core::helpers::Audit = std::sync::Arc::new(|event, detail| log::info!("ui program: {event} {detail}"));
+    // the supervisor's line that the program ended also ends every browser session it drew (the program is started again within a second, which the broker's silence rule
+    // never sees: KI-49501)
+    let audit: iyakki_core::helpers::Audit = std::sync::Arc::new(|event, detail| {
+        log::info!("ui program: {event} {detail}");
+        if event == "service.exit" && detail.starts_with("ui:") {
+            iyakki_websession::global().program_gone("the screen program stopped and was started again");
+        }
+    });
     let _ = std::thread::Builder::new().name("iyakki-ui-watch".into()).spawn(move || {
         // the boot screen lets go of the display BEFORE the program starts drawing (it waits for the splash for up to three seconds, so not on the boot thread)
         desktop_start_steps();
@@ -1499,7 +1542,17 @@ fn start_ui(cmdline: &str) {
             }
             None => exe.clone(),
         };
-        let mut handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone());
+        // a restart of the program (a live push, a crash) is seamless: no boot display sequence, the kept card handle handed on (F-SPLIT-60, KI-50700)
+        let seamless = {
+            let on = iyakki_core::uiswap::enabled(&iyakki_storage::cmdline_text(), std::path::Path::new(iyakki_core::uiswap::OFF_FLAG).exists());
+            if !on {
+                log::info!("ui program: the quiet restart is switched off (iyakki.uiswap=off or {}): every start runs the boot display sequence", iyakki_core::uiswap::OFF_FLAG);
+            }
+            std::sync::Arc::new(iyakki_core::uiswap::Seamless::new(on, iyakki_core::uiswap::PidfdGrab, std::path::Path::new(iyakki_core_local::dispdev::handover::UP_FILE)))
+        };
+        let say = |line: &str| log::info!("ui program: {line}");
+        let (mut swap, swap_clock, mut looks) = (iyakki_core::uiswap::Swap::default(), std::time::Instant::now(), 0u32);
+        let mut handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone(), seamless.clone());
         iyakki_core::uiprocess_live::mark_running(&running);
         keep(&running);
         // the last resort of an image without the shell thread: a bounded retry with a loud status (F-SDK-721)
@@ -1509,13 +1562,40 @@ fn start_ui(cmdline: &str) {
             // a hot push of the UI program: stop this one and start the new file (the supervisor's own restart rules apply to it)
             if let Some(new) = iyakki_core::uiprocess_live::take_restart() {
                 log::info!("ui program: restarting from {}", new.display());
+                // the program it replaces is remembered until the new one has put its first frame on the screen (20 s at most, then that one comes back)
+                swap.pushed(running.clone(), swap_clock.elapsed());
                 drop(handle);
                 running = new;
-                handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone());
+                handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone(), seamless.clone());
                 iyakki_core::uiprocess_live::mark_running(&running);
                 keep(&running);
                 #[cfg(not(feature = "ui-thread"))]
                 last.pushed(unix_secs());
+            }
+            // once a second: keep a duplicate of the program's card handle (the picture then stays when the program ends) and judge a pushed program
+            looks += 1;
+            if seamless.enabled && looks % 5 == 0 {
+                let report = iyakki_core_local::dispdev::handover::read(std::path::Path::new(iyakki_core_local::dispdev::handover::STATUS_FILE));
+                let pid = match handle.state() {
+                    iyakki_core::helpers::State::Running { pid, .. } => Some(pid),
+                    _ => None,
+                };
+                if pid.is_some() && report.as_ref().map(|r| r.pid) == pid {
+                    seamless.keeper.lock().unwrap_or_else(std::sync::PoisonError::into_inner).follow(report.as_ref(), &say);
+                }
+                match swap.tick(swap_clock.elapsed(), report.as_ref(), pid) {
+                    Some(iyakki_core::uiswap::Verdict::Healthy { after }) => log::info!("ui program: the pushed program put its first frame on the screen after {} ms; the one before it is retired", after.as_millis()),
+                    Some(iyakki_core::uiswap::Verdict::RollBack(old)) => {
+                        log::error!("ui program: the pushed program showed no frame in {} s; the one before it is started again ({})", iyakki_core::uiswap::HEALTH_LIMIT.as_secs(), old.display());
+                        drop(handle);
+                        running = old;
+                        handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone(), seamless.clone());
+                        iyakki_core::uiprocess_live::mark_running(&running);
+                        keep(&running);
+                        continue;
+                    }
+                    None => {}
+                }
             }
             if iyakki_core::uiprocess::give_up_falls_back(&handle.state()) {
                 if running != exe {
@@ -1523,7 +1603,7 @@ fn start_ui(cmdline: &str) {
                     log::error!("ui program: the pushed program was given up on; the one of the image is started again");
                     drop(handle);
                     running = exe.clone();
-                    handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone());
+                    handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone(), seamless.clone());
                     iyakki_core::uiprocess_live::mark_running(&running);
                     keep(&running);
                     continue;
@@ -1535,7 +1615,7 @@ fn start_ui(cmdline: &str) {
                 if let iyakki_core::uiwatch::Action::StartAgain { round } = last.tick(unix_secs(), true) {
                     log::error!("ui program: last-resort round {round}: starting it again");
                     drop(handle);
-                    handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone());
+                    handle = iyakki_core::uiprocess::start(running.clone(), fb, audit.clone(), seamless.clone());
                     iyakki_core::uiprocess_live::mark_running(&running);
                     keep(&running);
                 }
@@ -1548,6 +1628,8 @@ fn start_ui(cmdline: &str) {
         #[cfg(feature = "ui-thread")]
         {
             iyakki_core::uiprocess_live::mark_stopped();
+            // the kept card handle is still the card's master: let go of it, or the shell thread could not take the card
+            seamless.keeper.lock().unwrap_or_else(std::sync::PoisonError::into_inner).release("the program was given up on", &say);
             log::error!("ui program: given up on after repeated crashes; the shell runs as a thread of the core instead");
             start_shell_thread();
             drop(handle);
@@ -1895,7 +1977,7 @@ fn start_devmode_watch() {
         let policy_of: std::sync::Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync> = std::sync::Arc::new(move |user: &str| accounts.lock().ok().and_then(|s| s.get(user).map(|r| r.policy())));
         // KI-8024: the host that gives the assistant of every app the account's own tools (the plain embedded host gave an app only its own)
         let (agent, _host) = iyakki_compose::embedded_assistant_core(&env, policy_of, std::sync::Arc::new(iyakki_core::svc::ShellAudit({ let a = env.audit.clone(); std::sync::Arc::new(move |u: &str, e: &str, d: &str| a.record(u, e, d)) })));
-        let facets = iyakki_agent::contract_local::uiserve::Facets { assistant: Some(agent.shared_assistant()), cameras: Some(agent.shared_cameras()), rpc: rpc_factory(&env), bulk: Some(std::sync::Arc::new(iyakki_compose::frames::FrameBulk::new().with_cameras(agent.shared_cameras()))) };
+        let facets = iyakki_agent::contract_local::uiserve::Facets { assistant: Some(agent.shared_assistant()), cameras: Some(agent.shared_cameras()), stereo: Some(agent.shared_stereo()), rpc: rpc_factory(&env), bulk: Some(std::sync::Arc::new(iyakki_compose::frames::FrameBulk::new().with_cameras(agent.shared_cameras()))) };
         let _ = iyakki_agent::contract_local::uiserve::watch_with(core, env.hostname.clone(), std::path::PathBuf::from("/run/iyakki/ui/ui.sock"), facets);
     }
     // "Serve this desktop to browsers" (Settings -> Remote access) follows its switch, in its own thread

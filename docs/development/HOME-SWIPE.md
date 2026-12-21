@@ -47,3 +47,11 @@ Not built yet (no app needs it). The plan: a default method on `App` such as `fn
 Tests use made-up event streams (since 2026-12-06 through a model of the whole path with one clock: a fake kernel, the input thread's pass with the scroll engine, the channel, the main loop and the real shell: `shell_home_realpad_tests.rs`, `shell_home_touchsweep_tests.rs`). The distance, the dominance rule and the slide's feel need a real trackpad (the Lenovo and the MacBook Pro have one) and a touch screen.
 
 Pinch (F-KBD-24): the same trace also gets two lines for a two-finger pinch on the touch screen or the touchpad, `pinch: started on browser` when the fingers begin and `pinch: zoom 1.4x on browser` when they lift (the scale since they landed, the app in front; never a position).
+
+## Two and three fingers on a touch screen (2026-12-17)
+
+Two or three fingers whose middle moves sideways by at least 10 percent of the screen's width (and 160 pixels) turn the groups of Home like one
+finger does (rows F-DISP-16 and F-DISP-17; the setting is Settings, Keyboard, "Two and three fingers swipe on a touch screen", or the chat
+tool `keyboard_set` with `touch_multi_swipe`, on by default). Fingers that move the same way are never a pinch; a pinch needs the spread to
+change by 10 percent and by 5 percent of the screen's width. `iyakki dev pad trace` says `touch screen, two fingers right, N% of the screen's
+width: turned the page`, or why a swipe did not turn it. The one-finger distance is unchanged (KI-37980: the owner judges by feel).

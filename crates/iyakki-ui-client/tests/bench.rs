@@ -38,6 +38,7 @@ fn small_calls_round_trip_and_a_large_block_is_handed_over_equal_and_both_are_me
         flows: None,
         assistant: None,
         cameras: None,
+        stereo: None,
         rpc: None, appevents: None, ctx: CallContext::remote("bench", Transport::LocalSocket, &[Scope::SETTINGS_READ]),
     };
     // SAFETY: getuid cannot fail.
@@ -99,7 +100,7 @@ fn a_peer_that_is_not_root_or_the_ui_user_is_closed_at_once() {
     let path = dir.join("u.sock");
     let listener = UnixListener::bind(&path).unwrap();
     let stop = Arc::new(AtomicBool::new(false));
-    let served = Served { hello: settings_hello("bench", RateLimit { calls: 100, per_ms: 1000 }), settings: Some(Arc::new(FakeSettings::sample())), vault: None, flows: None, assistant: None, cameras: None, rpc: None, appevents: None, ctx: CallContext::remote("bench", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("bench", RateLimit { calls: 100, per_ms: 1000 }), settings: Some(Arc::new(FakeSettings::sample())), vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: None, appevents: None, ctx: CallContext::remote("bench", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     // SAFETY: getuid cannot fail.
     let me = unsafe { libc::getuid() };
     // the UI user is somebody else; a test that runs as root is let in anyway, so it only checks what it can
@@ -138,7 +139,7 @@ fn a_block_is_asked_for_by_name_and_arrives_as_a_memory_file_beside_the_answer_a
     let path = dir.join("u.sock");
     let listener = UnixListener::bind(&path).unwrap();
     let stop = Arc::new(AtomicBool::new(false));
-    let served = Served { hello: settings_hello("bulk", RateLimit { calls: 1000, per_ms: 1000 }), settings: Some(Arc::new(FakeSettings::sample())), vault: None, flows: None, assistant: None, cameras: None, rpc: None, appevents: None, ctx: CallContext::remote("bulk", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("bulk", RateLimit { calls: 1000, per_ms: 1000 }), settings: Some(Arc::new(FakeSettings::sample())), vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: None, appevents: None, ctx: CallContext::remote("bulk", Transport::LocalSocket, &[Scope::SETTINGS_READ]) };
     let (s2, stop2) = (Arc::new(served), stop.clone());
     let server = std::thread::spawn(move || iyakki_ui_client::server::serve_unix_bulk(listener, s2, stop2, None, Some(Arc::new(Frames))).unwrap());
     let mut c = Connection::unix(&path, Duration::from_secs(10)).unwrap();

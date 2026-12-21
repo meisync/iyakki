@@ -1234,6 +1234,17 @@ impl UiApp for RunLogApp {
         true
     }
 
+    /// KI-36000: the shell's right-click menu (what a real mouse and `dev input rightclick` open) never sends the right button to the app, it asks the app for
+    /// entries; over the record or the open log it offers Select all and, while words are selected, Copy (carried out as Ctrl+A and Ctrl+C). The jobs list has
+    /// no text to select and adds nothing. To remove: this method.
+    fn text_selected(&self) -> Option<bool> {
+        match (self.mode, self.open_log.is_some()) {
+            (Mode::Runs, _) => Some(self.sel.has_selection()),
+            (Mode::Jobs, true) => Some(self.log_sel.has_selection()),
+            (Mode::Jobs, false) => None,
+        }
+    }
+
     /// The keyboard walk (F-SDK-284, F-SDK-7495): Tab and Shift+Tab move a focus ring over the buttons and tabs of RUNLOG, Enter or Space press the focused one.
     /// The screen uses no Tab key of its own, and the host does not offer the walk while a text field is in focus ([`UiApp::wants_keyboard`]), so its letter and
     /// Enter keys still work as before. Remove this method (and the test `the_keyboard_walk_reaches_every_button_and_tab`) to turn the walk off.

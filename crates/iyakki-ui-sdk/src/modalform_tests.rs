@@ -304,3 +304,21 @@ fn on_a_narrow_pane_the_browse_button_goes_under_the_box_and_a_long_label_wraps_
     let said = narrow.texts().join(" ");
     assert!(said.contains("Folder to copy") && said.contains("every night"), "the whole label is there: {said}");
 }
+
+// KI-29100: `dev state --widgets` named no focus in the real dialogs (GIT Clone, Calendar + Event, FLOWS New flow) because the text box's region was
+// registered without the focused bit (the app draws it with the caret, the state never said so), and the shell's own field list carries a zero
+// rectangle for an SDK app, so no name could be found by position. The region of the box that has the keyboard now carries the bit, the others not.
+#[test]
+fn the_text_box_that_has_the_keyboard_says_so_in_its_region_and_the_others_do_not_ki_29100() {
+    let mut f = ModalForm::new(0, "Clone from address").text("Address", "", "").text("Branch", "", "").secret("Key", "");
+    let d = draw(&f, 900.0, 600.0, false, 1.0);
+    assert!(hit_named(&d, "Address").1.state & Hit::FOCUSED != 0, "the first box has the keyboard");
+    assert!(hit_named(&d, "Branch").1.state & Hit::FOCUSED == 0, "another box has not");
+    f.set_focus(1);
+    let d = draw(&f, 900.0, 600.0, false, 1.0);
+    assert!(hit_named(&d, "Branch").1.state & Hit::FOCUSED != 0 && hit_named(&d, "Address").1.state & Hit::FOCUSED == 0, "the bit follows the focus");
+    f.set_focus(2);
+    let d = draw(&f, 900.0, 600.0, false, 1.0);
+    let key = hit_named(&d, "Key").1;
+    assert!(key.state & Hit::FOCUSED != 0 && key.state & Hit::SECRET != 0 && key.value.is_empty(), "a secret box says focused and secret and gives nothing");
+}

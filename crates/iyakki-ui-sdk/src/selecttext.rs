@@ -17,7 +17,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::canvas::{Canvas, TextStyle};
-use crate::event::{Gesture, UiEvent, UiKey};
+use crate::event::{Gesture, Phase, UiEvent, UiKey};
 use crate::geom::Rect;
 use crate::size::Metrics;
 use crate::theme::Theme;
@@ -32,6 +32,12 @@ const MEM_MAX: usize = 20_000;
 const SEL_ALPHA: u8 = 110;
 /// How many measured lines are kept between frames.
 const CACHE: usize = 512;
+/// KI-24400: two presses this close in time (milliseconds) and place (pixels) are a double click, and three a triple click.
+const CLICK_MS: u64 = 450;
+const CLICK_PX: f32 = 8.0;
+/// KI-24401: the strength of the highlight of the search matches, and of the current one.
+const MARK_ALPHA: u8 = 100;
+const MARK_CUR_ALPHA: u8 = 210;
 
 /// A place in the text: a line and a character of it (`col` may equal the line's length: the end).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -76,6 +82,15 @@ pub struct SelectableText {
     bounds: Option<Rect>,
     pointer: Option<(f32, f32)>,
     mem: BTreeMap<usize, (Vec<char>, bool)>,
+    /// KI-24400: the last mouse presses (time, place, how many in a row), a mouse button held, a tap to ignore (the tap of a double click) and a long press
+    /// that may still be extended by the held finger (the word picked up and where the finger was).
+    last_press: Option<(u64, f32, f32, u8)>,
+    mouse_down: bool,
+    skip_tap: bool,
+    held: Option<(Pos, Pos, f32, f32)>,
+    /// KI-24401: the search matches (line, character, length) of the whole text and which one is current.
+    marks: Vec<(usize, usize, usize)>,
+    mark_cur: Option<usize>,
     cache: HashMap<(u32, u8, String), std::rc::Rc<Vec<f32>>>,
 }
 
@@ -200,18 +215,65 @@ impl SelectableText {
     /// One line of the text, at `at` (content coordinates, the top left of the line) in the size and style the app draws it in. Draws the selected part's
     /// highlight; the app draws the text itself afterwards.
     pub fn line(&mut self, c: &mut dyn Canvas, th: &Theme, at: (f32, f32), size: f32, style: TextStyle, text: &str, soft: bool) {
+        self.line_spans(c, th, at, size, &[(text, style)], soft);
+    }
+
+    /// KI-24400: a line drawn in several runs of words (bold, code): the runs follow each other from `at`; the line is one line for hit testing, highlight and copy.
+    pub fn line_spans(&mut self, c: &mut dyn Canvas, th: &Theme, at: (f32, f32), size: f32, spans: &[(&str, TextStyle)], soft: bool) {
+        self.line_marked(c, th, at, size, "", spans, soft);
+    }
+
+    /// KI-31100: a line that begins with a list marker the app draws on its own (`•`, `3.`) left of the words: the copy carries the marker and a space before the
+    /// words, and the marker takes no room of its own (every character of it sits at the start of the words, so a press there is a press on the first word).
+    pub fn line_marked(&mut self, c: &mut dyn Canvas, th: &Theme, at: (f32, f32), size: f32, marker: &str, spans: &[(&str, TextStyle)], soft: bool) {
         if self.rows.len() >= MAX_LINES {
             return;
         }
-        let adv = self.advances(c, size, style, text);
+        let mut chars: Vec<char> = Vec::new();
+        let mut adv: Vec<f32> = vec![0.0];
+        if !marker.is_empty() {
+            chars.extend(marker.chars().take(16));
+            chars.push(' ');
+            let n = chars.len();
+            adv.clear();
+            adv.extend((0..n).map(|i| -((n - i) as f32) * 0.01));
+            adv.push(0.0);
+        }
+        let lead = chars.len();
+        let mut offset = 0.0f32;
+        for (text, style) in spans {
+            let room = MAX_LINE_CHARS.saturating_sub(chars.len());
+            if room == 0 {
+                break;
+            }
+            let part: String = text.chars().take(room).collect();
+            let a = self.advances(c, size, *style, &part);
+            for k in 1..a.len() {
+                adv.push(offset + a[k]);
+            }
+            offset += a.last().copied().unwrap_or(0.0);
+            chars.extend(part.chars());
+        }
+        let adv = std::rc::Rc::new(adv);
         let w = adv.last().copied().unwrap_or(0.0);
         let idx = self.rows.len();
         let i = self.base + idx;
         let rect = Rect::new(at.0, at.1, w, size);
-        self.rows.push(Row { text: text.chars().take(MAX_LINE_CHARS).collect(), rect, soft, adv: adv.clone() });
+        self.rows.push(Row { text: chars, rect, soft, adv: adv.clone() });
         // a selection may be longer than the window: what was on screen while it existed is kept for the copy
         if self.sel.is_some() && self.mem.len() < MEM_MAX {
             self.mem.insert(i, (self.rows[idx].text.clone(), soft));
+        }
+        // the search matches, under the selection
+        for (n, (ml, mc, mlen)) in self.marks.iter().enumerate() {
+            if *ml == i {
+                let (x0, x1) = (adv.get(mc + lead).copied().unwrap_or(0.0), adv.get(mc + lead + mlen).copied().unwrap_or(w));
+                if x1 > x0 {
+                    let col = th.amber;
+                    let a = if self.mark_cur == Some(n) { MARK_CUR_ALPHA } else { MARK_ALPHA };
+                    c.rect(Rect::new(at.0 + x0, at.1, x1 - x0, size), [col[0], col[1], col[2], a]);
+                }
+            }
         }
         if let Some((a, b)) = self.range() {
             if i >= a.line && i <= b.line {
@@ -224,6 +286,20 @@ impl SelectableText {
                 }
             }
         }
+    }
+
+    /// KI-24401: the number of the first line of this frame when the lines drawn are not the first of the text (a view that draws only what is on screen finds
+    /// out which line that is while it draws). Only before the first line of the frame.
+    pub fn first_line(&mut self, n: usize) {
+        if self.rows.is_empty() {
+            self.base = n;
+        }
+    }
+
+    /// KI-24401: light the matches of a search under the text: `(line, character, length)` in the whole text, and the one that is the current match.
+    pub fn set_marks(&mut self, marks: Vec<(usize, usize, usize)>, current: Option<usize>) {
+        self.marks = marks;
+        self.mark_cur = current;
     }
 
     // ---- positions and text
@@ -240,6 +316,7 @@ impl SelectableText {
 
     pub fn clear(&mut self) {
         self.sel = None;
+        self.held = None;
         self.drag = None;
         self.pointer = None;
         self.mem.clear();
@@ -297,7 +374,7 @@ impl SelectableText {
         self.remember_rows();
     }
 
-    /// The word under a pane point.
+    /// The word under a pane point (a run of letters and digits; a run of other marks if the press is on one).
     fn select_word(&mut self, x: f32, y: f32) -> bool {
         let Some(p) = self.pos_at(x, y) else { return false };
         let Some(t) = self.row(p.line).map(|r| &r.text) else { return false };
@@ -308,15 +385,60 @@ impl SelectableText {
         if t[i].is_whitespace() {
             return false;
         }
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let same = |a: char, b: char| if word(a) { word(b) } else { !word(b) && !b.is_whitespace() };
         let (mut a, mut b) = (i, i + 1);
-        while a > 0 && !t[a - 1].is_whitespace() {
+        while a > 0 && same(t[i], t[a - 1]) {
             a -= 1;
         }
-        while b < t.len() && !t[b].is_whitespace() {
+        while b < t.len() && same(t[i], t[b]) {
             b += 1;
         }
         self.sel = Some((Pos { line: p.line, col: a }, Pos { line: p.line, col: b }));
+        self.mem.clear();
+        self.remember_rows();
         true
+    }
+
+    /// KI-24400: the paragraph under a pane point: the line and the wrapped lines that belong to it.
+    fn select_paragraph(&mut self, x: f32, y: f32) -> bool {
+        let Some(p) = self.pos_at(x, y) else { return false };
+        let Some(at) = p.line.checked_sub(self.base).filter(|i| *i < self.rows.len()) else { return false };
+        let mut a = at;
+        while a > 0 && self.rows[a].soft {
+            a -= 1;
+        }
+        let mut b = at;
+        while b + 1 < self.rows.len() && self.rows[b + 1].soft {
+            b += 1;
+        }
+        self.sel = Some((Pos { line: self.base + a, col: 0 }, Pos { line: self.base + b, col: self.rows[b].text.len() }));
+        self.mem.clear();
+        self.remember_rows();
+        true
+    }
+
+    /// The start and the end of the word (or the single place) under a pane point, for a selection grown from it.
+    fn word_at(&self, x: f32, y: f32) -> Option<(Pos, Pos)> {
+        let p = self.pos_at(x, y)?;
+        let t = &self.row(p.line)?.text;
+        if t.is_empty() {
+            return Some((p, p));
+        }
+        let i = p.col.min(t.len() - 1);
+        if t[i].is_whitespace() {
+            return Some((Pos { line: p.line, col: i }, Pos { line: p.line, col: i }));
+        }
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let same = |a: char, b: char| if word(a) { word(b) } else { !word(b) && !b.is_whitespace() };
+        let (mut a, mut b) = (i, i + 1);
+        while a > 0 && same(t[i], t[a - 1]) {
+            a -= 1;
+        }
+        while b < t.len() && same(t[i], t[b]) {
+            b += 1;
+        }
+        Some((Pos { line: p.line, col: a }, Pos { line: p.line, col: b }))
     }
 
     // ---- events
@@ -325,7 +447,51 @@ impl SelectableText {
     /// the keyboard's and the pointer's other uses. `None` is not the widget's.
     pub fn event(&mut self, ev: &UiEvent) -> SelEvent {
         match ev {
-            UiEvent::Gesture(Gesture::DragStart { x, y }) if !self.touch && self.over_text(*x, *y) => match self.pos_at(*x, *y) {
+            // KI-24400: the mouse button (a mouse works on a touch-first screen too) and the double and triple click
+            UiEvent::Pointer(p) if p.id == 0 && matches!(p.phase, Phase::Up | Phase::Cancel) => {
+                self.mouse_down = false;
+                SelEvent::None
+            }
+            UiEvent::Pointer(p) if p.id == 0 && p.phase == Phase::Down => {
+                self.mouse_down = true;
+                self.skip_tap = false;
+                let n = match self.last_press {
+                    Some((t, lx, ly, n)) if p.t_ms.saturating_sub(t) <= CLICK_MS && (p.x - lx).abs() <= CLICK_PX && (p.y - ly).abs() <= CLICK_PX => (n + 1).min(3),
+                    _ => 1,
+                };
+                self.last_press = Some((p.t_ms, p.x, p.y, n));
+                if n < 2 || !self.over_text(p.x, p.y) {
+                    return SelEvent::None;
+                }
+                let done = if n == 2 { self.select_word(p.x, p.y) } else { self.select_paragraph(p.x, p.y) };
+                if done {
+                    self.skip_tap = true;
+                    SelEvent::Changed
+                } else {
+                    SelEvent::None
+                }
+            }
+            UiEvent::Gesture(Gesture::Tap { .. }) if self.skip_tap => {
+                self.skip_tap = false;
+                SelEvent::None
+            }
+            UiEvent::Gesture(Gesture::HeldDrag { dx, dy }) | UiEvent::Gesture(Gesture::HeldDragEnd { dx, dy }) if self.held.is_some() => {
+                let Some((w0, w1, x0, y0)) = self.held else { return SelEvent::None };
+                let (fx, fy) = (x0 + dx, y0 + dy);
+                if let Some((a, b)) = self.word_at(fx, fy) {
+                    // grown from the word that was picked up, towards the word under the finger
+                    self.sel = Some(if b <= w0 { (w1, a) } else if a >= w1 { (w0, b) } else { (w0, w1) });
+                    self.mem.clear();
+                    self.remember_rows();
+                }
+                if matches!(ev, UiEvent::Gesture(Gesture::HeldDragEnd { .. })) {
+                    self.held = None;
+                    SelEvent::Selected { x: fx, y: fy }
+                } else {
+                    SelEvent::Changed
+                }
+            }
+            UiEvent::Gesture(Gesture::DragStart { x, y }) if (!self.touch || self.mouse_down) && self.over_text(*x, *y) => match self.pos_at(*x, *y) {
                 Some(p) => {
                     self.drag = Some((p, *x, *y));
                     self.pointer = Some((*x, *y));
@@ -356,6 +522,7 @@ impl SelectableText {
             },
             UiEvent::Gesture(Gesture::LongPress { x, y }) if self.over_text(*x, *y) => {
                 if self.select_word(*x, *y) {
+                    self.held = self.sel.map(|(a, b)| (a, b, *x, *y));
                     SelEvent::Selected { x: *x, y: *y }
                 } else {
                     SelEvent::None

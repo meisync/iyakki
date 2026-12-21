@@ -1,0 +1,56 @@
+{
+ "name": "d16: CALENDAR, + Event opens the form; the Title field takes typed text (the field has no accessible name: KI-29201, so `expect-focus` is empty and the map lint refuses this file); Cancel closes it and nothing is saved (no clear step: `clear` empties nothing in a field with no name, the form is left with Cancel)",
+ "steps": [
+  {
+   "tap": "+ Event (n)"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "Title"
+  },
+  {
+   "expect-control": "Starts at"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "expect-control": "Save"
+  },
+  {
+   "tap": "Title"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "type": "dev16 test entry, not saved"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "d16-calendar-title-typed.png"
+  },
+  {
+   "expect-focus": ""
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "d16-calendar-title-cleared.png"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-control": "+ Event (n)"
+  }
+ ]
+}

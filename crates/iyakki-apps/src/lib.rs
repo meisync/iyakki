@@ -77,6 +77,8 @@ pub mod touchscreen;
 pub mod fnkeys;
 pub mod hostdev;
 pub mod tab;
+/// What the hosting program gives the SDK so the draw thread never waits (worker mark, memory reader). HOW to remove: `nowait.rs`.
+pub mod nowait;
 pub mod touchbar;
 #[cfg(test)]
 mod touchbar_tests;

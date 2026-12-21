@@ -7,6 +7,7 @@ description = "In-memory implementation of the IYAKKI core API for tests: canned
 
 [dependencies]
 iyakki-core-api = { path = "../iyakki-core-api" }
+iyakki-depth = { path = "../iyakki-depth" }
 iyakki-cloudmode.workspace = true
 iyakki-sec.workspace = true
 iyakki-diskcrypt.workspace = true

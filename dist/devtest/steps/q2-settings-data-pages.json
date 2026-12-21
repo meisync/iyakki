@@ -1,0 +1,83 @@
+{
+ "name": "q2: Settings, the second More group opens System update (installed version, compatibility), Memory (compressed memory), Radio (reconnect), Backup and restore (Back up, what goes in the backup), Install to disk; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "More (7)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "System update"
+  },
+  {
+   "expect-control": "Memory"
+  },
+  {
+   "expect-control": "Radio"
+  },
+  {
+   "expect-control": "Backup and restore"
+  },
+  {
+   "expect-control": "Install to disk"
+  },
+  {
+   "tap": "System update"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Installed: IYAKKI"
+  },
+  {
+   "expect-text": "Compatibility:"
+  },
+  {
+   "tap": "Memory"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Compressed memory"
+  },
+  {
+   "tap": "Radio"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Reconnect tries"
+  },
+  {
+   "tap": "Backup and restore"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Back up..."
+  },
+  {
+   "expect-text": "What goes in the backup"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

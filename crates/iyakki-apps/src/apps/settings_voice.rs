@@ -16,8 +16,8 @@ impl SettingsApp {
             // an engine of this computer is chosen on the page itself (Engine, Voice); here it is a command that runs it
             Some(SpeechEngine::Host { .. }) => (0, "http://127.0.0.1:8000/v1/audio/speech".into(), String::new(), String::new(), String::new(), false),
             // Google Gemini is set up on Settings -> Models (key g); saving this form replaces it with the endpoint typed here
-            Some(SpeechEngine::Gemini { .. }) => (0, "http://127.0.0.1:8080/v1/audio/transcriptions".into(), String::new(), String::new(), String::new(), false),
-            None => (0, if stt { "http://127.0.0.1:8080/v1/audio/transcriptions".into() } else { "http://127.0.0.1:8000/v1/audio/speech".into() }, String::new(), String::new(), String::new(), false),
+            Some(SpeechEngine::Gemini { .. }) => (0, String::new(), String::new(), String::new(), String::new(), false),
+            None => (0, if stt { String::new() } else { "http://127.0.0.1:8000/v1/audio/speech".into() }, String::new(), String::new(), String::new(), false),
         };
         let hint = if stt { "whisper-cli -m model.bin -f {wav} -nt -np" } else { "piper -m voice.onnx -f {out}" };
         let f = Form::new(if stt { "Speech-to-text engine" } else { "Text-to-speech engine" })

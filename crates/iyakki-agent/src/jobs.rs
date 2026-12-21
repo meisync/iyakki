@@ -263,16 +263,20 @@ fn last_active(id: &str, pgid: u32, log_modified_ms: u64) -> u64 {
     let mut g = CPU_SEEN.lock().unwrap_or_else(|e| e.into_inner());
     let map = g.get_or_insert_with(Default::default);
     let cpu_at = match group_cpu_ticks(pgid) {
-        Some(t) => {
-            let e = map.entry(id.to_string()).or_insert((t, now));
-            if t > e.0 {
-                *e = (t, now);
-            }
-            e.1
-        }
+        Some(t) => note_cpu(map, id, pgid, t, now),
         None => 0,
     };
     log_modified_ms.max(cpu_at)
+}
+
+/// Record `ticks` of the job `id` running as process group `pgid` at `now` and say when its CPU time last grew. The key holds the group too: job ids ("j1") are only
+/// unique within one person's jobs folder, so two people's jobs (or two job stores in one process) with the same id must not share one reading (it made an idle job look busy).
+fn note_cpu(map: &mut std::collections::HashMap<String, (u64, u64)>, id: &str, pgid: u32, ticks: u64, now: u64) -> u64 {
+    let e = map.entry(format!("{pgid}:{id}")).or_insert((ticks, now));
+    if ticks > e.0 {
+        *e = (ticks, now);
+    }
+    e.1
 }
 
 fn group_alive(pgid: u32) -> bool {
@@ -752,17 +756,29 @@ mod tests {
     }
 
     #[test]
+    fn two_jobs_with_the_same_id_in_different_groups_keep_their_own_cpu_reading() {
+        let mut m = std::collections::HashMap::new();
+        assert_eq!(note_cpu(&mut m, "j1", 100, 50, 1_000), 1_000, "the first look counts as active");
+        assert_eq!(note_cpu(&mut m, "j1", 200, 9_000, 2_000), 2_000, "another group's j1 starts its own reading");
+        assert_eq!(note_cpu(&mut m, "j1", 100, 50, 5_000), 1_000, "no CPU grown in group 100: its sign of work did not move, whatever group 200 did");
+        assert_eq!(note_cpu(&mut m, "j1", 100, 51, 6_000), 6_000, "CPU grew");
+    }
+
+    #[test]
     fn a_silent_idle_job_goes_quiet_while_a_busy_one_and_a_talking_one_stay_active() {
         let t = Tmp::new("quiet");
         let j = t.jobs();
         j.start("alice", &sh(&t, "idle", "sleep 30"), &ok).unwrap();
         j.start("alice", &sh(&t, "busy", "while :; do :; done"), &ok).unwrap();
         j.start("alice", &sh(&t, "talker", "while :; do echo tick; sleep 0.2; done"), &ok).unwrap();
-        // let the shells start first: their own start-up CPU is work, and on a busy machine it lands after the first reading
-        std::thread::sleep(Duration::from_millis(1500));
-        let first: Vec<Job> = ["j1", "j2", "j3"].iter().map(|id| j.get("alice", id).unwrap()).collect();
-        // wait (bounded) until the readings show it: a loaded machine delays the shells, not the meaning of the check
         let read = || -> Vec<Job> { ["j1", "j2", "j3"].iter().map(|id| j.get("alice", id).unwrap()).collect() };
+        // the first reading is taken when the idle shell's own start-up work is over (two quiet seconds), not after a fixed sleep: on a loaded machine the start-up CPU lands late
+        // and would move the idle job's sign of work after a fixed-sleep reading
+        let first: Vec<Job> = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || {
+            let l = read();
+            if l.iter().all(|x| x.running()) && l[0].quiet_secs(now_ms()) >= 2 { Ok(l) } else { Err(format!("{l:?}")) }
+        });
+        // wait (bounded) until the readings show it: a loaded machine delays the shells, not the meaning of the check
         let shows = |l: &[Job]| {
             let now = now_ms();
             l.iter().all(|x| x.running()) && l[0].quiet_secs(now) >= 2 && l[1].last_active_ms > first[1].last_active_ms && l[1].quiet_secs(now) <= 1 && l[2].last_active_ms > first[2].last_active_ms && l[2].quiet_secs(now) <= 1

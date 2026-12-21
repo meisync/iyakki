@@ -1,0 +1,74 @@
+{
+ "name": "m: Settings, the left list names the Account pages with plain titles (Overview, Check-ups, Security, Last session log, Account, Vault, Vault state, Encrypted home, Secret providers) and a tap on Vault state, Encrypted home and Secret providers opens a page under the same title; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Overview"
+  },
+  {
+   "expect-control": "Check-ups"
+  },
+  {
+   "expect-control": "Security"
+  },
+  {
+   "expect-control": "Last session log"
+  },
+  {
+   "expect-control": "Account"
+  },
+  {
+   "expect-control": "Vault"
+  },
+  {
+   "expect-control": "Vault state"
+  },
+  {
+   "expect-control": "Encrypted home"
+  },
+  {
+   "expect-control": "Secret providers"
+  },
+  {
+   "tap": "Vault state"
+  },
+  {
+   "wait": 1800
+  },
+  {
+   "expect-text": "Vault state"
+  },
+  {
+   "tap": "Encrypted home"
+  },
+  {
+   "wait": 1800
+  },
+  {
+   "expect-text": "Encrypted home"
+  },
+  {
+   "tap": "Secret providers"
+  },
+  {
+   "wait": 1800
+  },
+  {
+   "expect-text": "Secret providers"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

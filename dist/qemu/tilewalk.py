@@ -61,6 +61,11 @@ def _is_group(label):
     return label.startswith("group ")
 
 
+def _is_tile(b):
+    """A launcher tile is a big button (176x232 on the 1280x800 guest); the top bar's buttons (IYAKKI menu, inbox, layout, volume...), the page dots and the group arrows are small and are not tiles. A button with no size (a fake) counts."""
+    return getattr(b, "h", 200) >= 100 and getattr(b, "w", 200) >= 100
+
+
 def walk(s, way, has_camera=False):
     """Open every tile of every group of Home and say what happened. Uses the helpers of session_ui (never Esc on Home)."""
     import session_ui as U
@@ -70,7 +75,7 @@ def walk(s, way, has_camera=False):
     for g in groups:
         U.home(s)
         U.click(s, g)
-        names = [b.label for b in U.state(s).buttons if not _is_group(b.label) and b.label not in ("home", "back")]
+        names = [b.label for b in U.state(s).buttons if not _is_group(b.label) and b.label not in ("home", "back") and _is_tile(b)]
         for name in names:
             rec = {"group": g[len("group "):], "tile": name, "opened": False, "app": "", "drew": False, "left": False, "note": ""}
             try:

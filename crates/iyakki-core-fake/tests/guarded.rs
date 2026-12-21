@@ -459,7 +459,7 @@ fn partitioning_needs_system_disk_partition_and_unlocking_needs_system_disk_unlo
     let snap = Snapshot { disks: vec![disk], support: vec![] };
     let admin = Actor::new("root", iyakki_sec::policy::Role::Admin);
     let audit = |_: &str, _: &str| {};
-    let go = Confirm { typed: "sdb".into(), second: true };
+    let go = Confirm { typed: "sdb".into(), second: true, ..Default::default() };
     let op = PartOp::Delete { number: 1 };
     let key = iyakki_diskcrypt::Secret::new("open sesame");
 
@@ -481,7 +481,7 @@ fn partitioning_needs_system_disk_partition_and_unlocking_needs_system_disk_unlo
     f.disk_engine_fake().set_snapshot(snap);
     f.disk_engine_fake().set_key("sdb2", "open sesame");
     assert!(g.disk_engine().apply_partition(&Actor::new("u", iyakki_sec::policy::Role::User), "sdb", &op, &go, &audit).is_err());
-    assert!(g.disk_engine().apply_partition(&admin, "sdb", &op, &Confirm { typed: "x".into(), second: true }, &audit).is_err());
+    assert!(g.disk_engine().apply_partition(&admin, "sdb", &op, &Confirm { typed: "x".into(), second: true, ..Default::default() }, &audit).is_err());
     assert!(g.disk_engine().apply_partition(&admin, "sdb", &op, &go, &audit).is_ok());
     assert!(g.disk_engine().unlock(&admin, "sdb2", &key, &audit).unwrap().read_only);
     assert!(g.disk_engine().lock(&admin, "sdb2", &audit).is_ok());

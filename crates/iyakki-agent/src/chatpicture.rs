@@ -40,6 +40,18 @@ pub fn check_address(url: &str) -> Result<(), String> {
     iyakki_web::Url::parse(url.trim()).map(|_| ()).map_err(|e| format!("That picture address is not fetched: {e}."))
 }
 
+/// The most local pictures (paths of the chat's work folder) one conversation keeps.
+pub const MAX_LOCAL: usize = 64;
+
+/// Lane lvfix2 (KI-32003): is this an absolute path the core may be asked about: it starts at the root, has no control character and no `.` or `..` part, and does not end in a slash.
+pub fn check_local_path(path: &str) -> Result<(), String> {
+    let bad = !path.starts_with('/') || path.len() > 1024 || path.ends_with('/') || path.chars().any(char::is_control) || path.split('/').skip(1).any(|c| c == "." || c == ".." || c.is_empty());
+    if bad {
+        return Err("That picture path is not used: it must be a full path with no . or .. part.".into());
+    }
+    Ok(())
+}
+
 /// The size a picture file claims in its own header, without decoding it. `None`: the header is not one of the four kinds.
 pub fn declared_size(b: &[u8]) -> Option<(u32, u32)> {
     let be = |i: usize| b.get(i..i + 4).map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]));
@@ -90,16 +102,29 @@ const NOT_A_PICTURE: &str = "That is not a picture IYAKKI will take: only PNG, J
 /// Check what the server sent and decode it with the safe decoder. Order: size of the file, the type it says, the bytes' own kind (a label is not proof), the size its header
 /// claims, then the decode (which is also scaled to fit the window). A decoder that fails or panics is a refusal in words.
 pub fn decode(p: &PictureBytes) -> Result<Decoded, String> {
+    decode_with(p, false)
+}
+
+/// [`decode`] for a file of the person's own work folder: a drawing (SVG) is taken too. Never for anything that came from the network (a drawing can hold scripts and links).
+pub fn decode_local(p: &PictureBytes) -> Result<Decoded, String> {
+    decode_with(p, true)
+}
+
+fn decode_with(p: &PictureBytes, allow_svg: bool) -> Result<Decoded, String> {
     if p.bytes.len() > MAX_PICTURE_BYTES {
         return Err(format!("That picture is larger than {} MB: it is not shown.", MAX_PICTURE_BYTES >> 20));
     }
     let ty = p.content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
-    if !matches!(ty.as_str(), "image/png" | "image/jpeg" | "image/jpg" | "image/gif" | "image/webp") {
+    // lane lvfix2: a drawing the chat's own tool saved (`show_svg`) comes from the person's work folder, never from the network; the in-house renderer draws it within the same window size
+    let svg = allow_svg && ty == "image/svg+xml" && sniff(&p.bytes) == Kind::Svg;
+    if !svg && !matches!(ty.as_str(), "image/png" | "image/jpeg" | "image/jpg" | "image/gif" | "image/webp") {
         return Err(NOT_A_PICTURE.into());
     }
-    let (w, h) = declared_size(&p.bytes).ok_or(NOT_A_PICTURE)?;
-    if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE || u64::from(w) * u64::from(h) > MAX_PIXELS {
-        return Err(format!("That picture claims {w} x {h} pixels: pictures are at most {MAX_SIDE} pixels each way and {} million in all.", MAX_PIXELS / 1_000_000));
+    if !svg {
+        let (w, h) = declared_size(&p.bytes).ok_or(NOT_A_PICTURE)?;
+        if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE || u64::from(w) * u64::from(h) > MAX_PIXELS {
+            return Err(format!("That picture claims {w} x {h} pixels: pictures are at most {MAX_SIDE} pixels each way and {} million in all.", MAX_PIXELS / 1_000_000));
+        }
     }
     let bytes = p.bytes.clone();
     let flat = std::panic::catch_unwind(move || iyakki_picdecode::lesson::flat_within(&bytes, SHOWN_SIDE as f32, SHOWN_SIDE)).map_err(|_| "That picture could not be read.".to_string())?;

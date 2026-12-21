@@ -1811,3 +1811,166 @@ F-TESTKIT-15 2026-12-15 new partial row: gate rerun by stress script, Impl 100, 
 F-STORE-11 2026-12-15 new partial row: LAN store certificate pin (card, per-source pin, pinned fetch and engine stream, tool), Impl 90, Test 70
 F-DEV-36 2026-12-15 new partial row: dev input drag steps, rightclick, textsize, media key names; Impl 100, Test 50
 F-REL-16 2026-12-15 new partial row: gate stability (preflight, pre-gate, environment against code, tests-touching), Impl 100, Test 50
+F-SDK-8304a 2026-12-16 new partial row: agents offered by the Settings Chat model chooser and the TALES writer chooser, Impl 100, Test 50
+F-SDK-1700v 2026-12-16 new partial row: the Voice app toolbars as icons (icon buttons, compact buttons, switches, twelve new icons), Impl 100, Test 50
+F-TALES-24 2026-12-16 new partial row: assistant adds a story to Tales from any app (tales_story_add, KI-24300), Impl 100, Test 50
+F-SDK-1701c 2026-12-16 new partial row: the Chat app buttons as line icons (icon face, name kept, icon alone where the words do not fit), Impl 100, Test 50
+F-VOICE-62 2026-12-16 new partial row: word highlight in the SDK VOICE and TALES readers (port, wire, drawing, fallback), Impl 100, Test 50
+F-SDK-8995 2026-12-16 new partial row: select text of any Chat message (double and triple click, touch), Impl 90, Test 50
+F-SDK-8996 2026-12-16 new partial row: find in a long text, Chat Search bar and chat_search tool, Impl 90, Test 50
+F-SYS-11 2026-12-16 new partial row: reading the persistent system log through the core (dev logs --kernel, system_log_read, log_keep_days), Impl 100, Test 50
+F-SDK-8306 2026-12-16 new partial row: My IYAKKI served by the core in the split UI with the Chat's model, Impl 100, Test 50
+F-ASSIST-53 2026-12-16 new partial row: the Gemini Test made by the core that holds the unlocked vault, Impl 100, Test 50
+F-SDK-7490p 2026-12-16 new row: install progress in the Manage models dialog is built and tested with fakes; a real download on a device is not tried
+F-SDK-7490q 2026-12-16 new row: sign-in re-check in the Manage models dialog is built and tested with fakes; a real vendor sign-in is not tried
+F-LAB-05 2026-12-16 new partial row: Lab toolbar icons (KI-25100), Impl 100, Test 50
+F-LAB-06 2026-12-16 new partial row: Lab camera source and chat tool (KI-25101), Impl 80, Test 50
+F-ASSIST-54 2026-12-16 new partial row: keys read in the core for the model-host, RAG, MESH, Agents and Tales actions, Impl 100, Test 50
+F-ASSIST-56 2026-12-16 new partial row: the assistant asks with buttons, rows and a searchable list (ask_user, typed questions, blocking, chat card, chat tools), Impl 100, Test 50
+F-VOICE-63 2026-12-16 new partial row: the top-bar microphone button with the listening mode (tap or experimental wake phrase) and its chat tool, Impl 100, Test 50
+F-DEV-37 2026-12-16 new partial row: row-raise harness (row-map.json, run-rows.py, raise-from-run.py), Impl 100, Test 50
+F-SDK-9999r 2026-12-16 new partial row: every app that has an SDK version opens it by default except the listed seven (OPT_IN), Impl 100, Test 50
+F-BOOT-66 2026-12-16 new partial row: KVM built into the pc kernel and a QEMU pod template (kernel built and booted in QEMU, HP check and a pod run still to do), Impl 80, Test 50
+F-DEV-38 2026-12-16 new partial row: kept trusted computer survives sign-out and timer, firewall follows its network, doctor warns of a timed switch, Impl 100, Test 50
+F-DEV-39 2026-12-16 new partial row: access audit trail of developer mode (port, boot, clock step, address, refusal reason, dev access-log), Impl 100, Test 50
+F-DEV-40 2026-12-16 new partial row: dev client finds a moved paired device by a bounded private-range sweep compared with the saved fingerprint, Impl 100, Test 50
+F-DEV-41 2026-12-16 new partial row: step words type and clear of `iyakki dev steps` with the Home, card and secret-field guards, Impl 100, Test 30
+F-DEV-42 2026-12-16 new partial row: step words scroll and tap-nth in the Rust dev client, Impl 100, Test 30
+F-DEV-43 2026-12-16 new partial row: step words expect-switch, expect-focus, focus-next, focus-prev and the Ctrl+Tab chord fix for apps that did not opt in, Impl 100, Test 30
+F-UPG-11 2026-12-16 new partial row: update pack for a boot volume that still carries GRUB (grubpack.sh and its QEMU test), Impl 100, Test 70
+F-DEV-44 2026-12-16 new partial row: Files own grant answered by the trusted dev computer switch (7 tests run on the Mac host, no device run), Impl 100, Test 50
+F-CHAT-101 2026-12-16 new partial row: show_image tolerant of real model base64 and cut-off errors that say what to do (run on the Mac host only), Impl 100, Test 50
+F-SDK-1702t 2026-12-16 new partial row: Tales icon toolbar and steady level bars (Impl 95, Test 50, Mac host layout tests only)
+F-SDK-1703t 2026-12-16 new partial row: Tales Change opens the Chat on the story (Impl 90, Test 50, Mac host only)
+F-CHAT-104 2026-12-16 new partial row: chat tool app_open and the shell's app_open (tests on a Mac host with fakes, no device run), Impl 100, Test 50
+F-CHAT-105 2026-12-16 new partial row: always-load and search hints for tales_story_add, app_open and tales_save in the Claude Code bridge (Mac host, not run against Claude Code), Impl 100, Test 50
+F-SDK-9999s 2026-12-16 new partial row: one Stocks widget with a news icon and a popup of all headlines (shell tests on the Mac host only, nothing on a device), Impl 100, Test 50
+F-GEMVOICE-9990 2026-12-16 new partial row: keyboard-dependent Gemini voice start key (Mac host unit tests only, nothing on a device), Impl 100, Test 50
+F-KBD-9991 2026-12-16 new partial row: Mac profile map additions, Ctrl+Cmd+Q lock (Mac host unit tests only, nothing on a device), Impl 100, Test 50
+F-ASSIST-58 2026-12-16 new partial row: the app tool and skill registry, the bridge reading it, Tales and app_open declared (tests on a Mac host, no device or Claude Code run), Impl 100, Test 50
+F-ANNOT-01 2026-12-16 new partial row: screen annotation shapes, limits, target resolution and store (shared crate, Mac host in-process tests, nothing drawn on a device), Impl 100, Test 50
+F-ANNOT-02 2026-12-16 new partial row: chat tools screen_highlight, screen_annotate, screen_clear, screen_annotations_status (Mac host with a fake screen, nothing drawn on a device), Impl 100, Test 50
+F-CAM-60 2026-12-16 new partial row: camera WebRTC settings, core facet, chat tools and Cameras page (Impl 95, Test 40, Mac host tests with fakes only, nothing on a device)
+F-CHAT-106 2026-12-16 new partial row: microphone button in the Chat message box (Mac host, in-memory desk and dictation port, no device or real microphone), Impl 100, Test 50
+F-CHAT-107 2026-12-16 new partial row: text selection and copy reach the Chat transcript through the shell tile (Mac host tests, no device), Impl 100, Test 50
+F-VOICE-70 2026-12-17 new partial row: My IYAKKI failed steps shown in words with what to do, audit line (Mac host tests with fakes, nothing on the Lenovo), Impl 100, Test 50
+F-VOICE-71 2026-12-17 new partial row: long error banners wrap on the Voice pages, Dictate keeps text after a speech error (Mac host tests, approximate text measure), Impl 100, Test 50
+F-VOICE-72 2026-12-17 new partial row: Home microphone goes straight to My IYAKKI when Gemini live is not served (Mac host shell rig, no device), Impl 100, Test 50
+F-SDK-9999t 2026-12-17 new partial row: Tales model choice (default chat model incl. Copilot agent, Model button and shared picker, one no-model sentence with Settings button; Mac host, fakes, no device), Impl 100, Test 50
+F-EXTA-20 2026-12-17 new partial row: a chat with Claude Code continues after retry, and a lost vendor session starts one new session with the chat's history (Mac host with a fake claude, Impl 100, Test 50, nothing on a device)
+F-SDK-9999u 2026-12-17 new partial row: news popup per symbol and Open in Browser from the reader (Mac host shell rig and software frame, nothing on a screen), Impl 100, Test 50
+F-SDK-9999v 2026-12-17 new partial row: stock_news with symbol and count (Mac host, fake rig, no model), Impl 100, Test 50
+F-ASSIST-57 2026-12-17 row moved from planned to partial: ask_user offered through the external-agent bridge (Mac host, fake tools through the bridge handle path, no device), Impl 100, Test 50
+F-INST-35 2026-12-17 row moved from planned to partial: install bridge job model, queue, cancel, download limit and events (Mac host, fake step runner, no real install), Impl 40, Test 50
+F-INST-36 2026-12-17 row moved from planned to partial: dependency tree resolver with cycle and missing-need refusal and blocked dependents (Mac host, fake step runner), Impl 50, Test 50
+F-VOICE-78 2026-12-17 new partial row: speech-to-text dialog detects local servers and lists transcription models in the SDK picker (Mac host, fakes, one loopback socket, no device), Impl 100, Test 50
+F-VOICE-82 2026-12-17 new partial row: VOICE three-tab redesign (Mac host, fake ports, display lists; no device view), Impl 100, Test 50
+F-SHELL-72 2026-12-17 new partial row: UI stall diagnostic (Mac host, short real clocks, no device), Impl 100, Test 50
+F-SHELL-73 2026-12-17 new partial row: LAB Refresh off the draw thread (fake blocking read, no real Lemonade), Impl 100, Test 50
+F-INST-39 2026-12-17 new partial row: Lemonade pod CPU limit by machine size (manifest text, no cluster), Impl 100, Test 50
+F-DISP-16 2026-12-17 new partial row: two and three finger swipe on the touch screen turns Home groups (Mac host, synthetic touch sequences, no device), Impl 100, Test 50
+F-DISP-17 2026-12-17 new partial row: a touch with a second finger is never a tap, pinch versus swipe and jitter filter (Mac host, synthetic touch sequences, no device), Impl 100, Test 50
+F-SDK-7430 2026-12-17 new partial row: LAB Browse on the real port (fake core listing, no HP), Impl 100, Test 50
+F-SDK-7431 2026-12-17 new partial row: LAB default vision model and where it runs (fakes, no HP), Impl 100, Test 50
+F-SDK-7432 2026-12-17 new partial row: LAB Screen source PARKED (fakes), Impl 100, Test 50
+F-SDK-7433 2026-12-17 new partial row: LAB clipboard picture list (fake clipboard and real history on a Mac), Impl 100, Test 50
+F-DEVMODE-47 2026-12-18 new partial row: iyakki dev setup and the setup chat tools (fakes, no device), Impl 95, Test 30
+F-MOB-176 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-177 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-178 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-179 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-183 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-184 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-185 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-186 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-187 2026-12-18 new partial row: mobile workspace/feature browser pure part (fake port on a Mac), Impl 100, Test 50
+F-MOB-180 2026-12-18 planned row built on fakes, now partial, Impl 100, Test 50
+F-MOB-182 2026-12-18 planned row built on fakes, now partial, Impl 100, Test 50
+F-MOB-181 2026-12-18 planned row built on fakes, now partial, Impl 100, Test 50
+F-MOB-188 2026-12-18 planned row built on fakes, now partial, Impl 100, Test 50
+F-MOB-92 2026-12-18 planned row met by the F-MOB-154 menu sheet, now partial, Impl 100, Test 50
+F-MOB-190 2026-12-18 new partial row: mobile inbox and master/slave talk (fakes, no phone), Impl 100, Test 50
+F-MOB-191 2026-12-18 new partial row: mobile inbox and master/slave talk (fakes, no phone), Impl 100, Test 50
+F-MOB-192 2026-12-18 new partial row: mobile inbox and master/slave talk (fakes, no phone), Impl 100, Test 50
+F-MOB-193 2026-12-18 new partial row: mobile inbox and master/slave talk (fakes, no phone), Impl 100, Test 50
+F-MOB-194 2026-12-18 planned row now partial: built over fakes (Impl open for the real core side), Test 50
+F-MOB-196 2026-12-18 planned row now partial: built over fakes (Impl open for the real core side), Test 50
+F-MOB-198 2026-12-18 planned row now partial: built over fakes (Impl open for the real core side), Test 50
+F-MOB-195 2026-12-18 planned row now partial: built over fakes (Impl open for the wiring and the phone glue), Test 50
+F-MOB-197 2026-12-18 planned row now partial: built over fakes (Impl open for the wiring and the phone glue), Test 50
+F-INST-37 2026-12-17 row moved from planned to partial: progress strip model (text, percent, count, cancel target, failures) in the UI SDK (Mac host, unit tests only, not drawn), Impl 40, Test 30
+F-DRIVERS-55 2026-12-19 new partial row: one reading of missing firmware for dev info, the Hardware firmware list and DOCTOR (fixtures, not on a device), Impl 100, Test 50
+F-GPU-07 2026-12-19 new partial row: the NVIDIA GSP firmware path kept at every start and checked by Install and Repair (fake machine, not on a device), Impl 100, Test 50
+F-LAB-07 2026-12-19 new partial row: split view on every Lab tab (30% controls, 70% result, stacked when narrow), layout tests on recorded displays, no real screen, Impl 100, Test 50
+F-INST-40 2026-12-19 new partial row: Quick install opens from a cache of the slow facts and shows image pull progress, Impl 100, Test 50
+F-STEREO-03 2026-12-19 new partial row: stereo calibration maths in iyakki-stereo (corner finder, Zhang solver, pair extrinsics) on synthetic boards, no wizard, no real camera, Impl 40, Test 50
+F-STEREO-04 2026-12-19 new partial row: stereo rectification, block and semi-global matching and depth in iyakki-stereo on synthetic pairs, 37.8 ms at 800x600 on a Mac, no real camera pictures, Impl 80, Test 50
+F-INST-41 2026-12-19 new partial row: Quick install repairs a broken recorded program, flushes unpacked files and markers, DuckDB shim name, build request over the core facet, Impl 100, Test 50
+F-K8S-40 2026-12-19 planned -> partial: certificate choice for domain routes (generate for a list of names, load own files) built and tested over loopback with a fake firewall and vault; no second computer on the LAN, no page yet (F-K8S-41, F-K8S-42)
+F-CHAT-102 2026-12-19 planned -> partial: show_image fetches an https link under web_fetch's network rules (8 MB cap, https on every hop, first-bytes check), written test first through the AI IDE with Claude, six tests green on the Mac build host with fakes, Impl 100, Test 50
+F-VOICE-4826 2026-12-19 new partial row: My IYAKKI fits the model window and has the chat's tools (KI-48266), Impl 100, Test 50
+F-ASSIST-4826 2026-12-19 new partial row: open_site opens a page in the Browser app by chat or voice (KI-48266), Impl 100, Test 50
+F-STEREO-07 2026-12-19 new partial row: stereo-calib command-line tool and session maths on synthetic pairs, Impl 100, Test 50
+F-ASSIST-4640 2026-12-19 new partial row: small-window profile of the chat run (KI-46402), Impl 100, Test 50
+F-VOICE-4828 2026-12-19 new partial row: typed message to My IYAKKI (box and voice_mine_say, KI-48321), Impl 100, Test 50
+F-STEREO-08 2026-12-19 planned row started: series of full-size pictures of one camera (Hub::snapshot_series), fake RTSP camera only, Impl 85, Test 50
+F-STEREO-09 2026-12-19 planned row started: chat tool stereo_capture_series (stereo_calibrate not written), Impl 50, Test 30
+F-CAM-23 2026-12-10 new partial row: USB camera frame size and rate (enumerate, request with VIDIOC_S_PARM, granted versus measured), no real camera run yet, Impl 90, Test 50
+F-CAM-24 2026-12-10 new partial row: stereo pairs (two nodes or one side-by-side node), split and open_pair, no real stereo camera yet, Impl 90, Test 50
+F-CAM-25 2026-12-10 new partial row: camera modes and stereo pairs through the camera facet, chat tools camera_modes and camera_mode_set, iyakki camera-modes and the hwtest script, Impl 80, Test 50
+F-CAM-26 2026-12-10 new partial row: Stereo depth, synthetic pairs only, Impl 90, Test 50
+F-CAM-27 2026-12-10 new partial row: UI SDK `StereoPort` with the in-memory `MemStereo`, the widget `StereoView` (picture, depth colours, two taps , synthetic pairs only, Impl 90, Test 50
+F-CAM-28 2026-12-10 new partial row: STEREO app (`iyakki-app-stereo`), synthetic pairs only, Impl 90, Test 50
+F-CAM-29 2026-12-10 new partial row: Object detector for stereo marks, synthetic pairs only, Impl 30, Test 30
+F-CAM-30 2026-12-10 new partial row: Road and track lines and the ground map, synthetic pairs only, Impl 85, Test 50
+F-STEREO-02 2026-12-19 planned to partial: the STEREO app is a launcher tile and reaches the core from the UI program; ruler, depth strip and saved pairs not written; fakes only, Impl 50, Test 30
+F-STEREO-10 2026-12-19 planned to partial: calibrations kept per person and pair in the data folder; distortion and rotation not kept; fakes only, Impl 50, Test 30
+F-STEREO-11 2026-12-19 planned to partial: the guided calibration in the core with one card and the chat tools; synthetic boards only, Impl 75, Test 30
+F-STEREO-12 2026-12-19 planned to partial: the calibration wizard on the STEREO app's Calibrate page; in-memory port only, Impl 65, Test 30
+F-STEREO-13 2026-12-19 new partial row: the guide says the board size in pixels, the eye that missed, the light, and moderate tilt; synthetic pictures only, Impl 80, Test 30
+F-CAM-31 2026-12-19 parked to partial: the STEREO launcher tile; the SAMPLE pane and the wasm tile not done; fake core only, Impl 60, Test 30
+F-CAM-34 2026-12-19 parked to partial: the stereo facet over the UI socket; loopback and fakes only, speed unmeasured, Impl 80, Test 30
+F-VOICE-4830 2026-12-19 new partial row: the drop-down of the top-bar microphone button (Dictate, Read aloud, My IYAKKI); fake core only, not into another app's field, Impl 80, Test 30
+F-VOICE-4831 2026-12-19 new partial row: chat tools voice_mic_menu and voice_mic_menu_run (asks every time); fake backend only, Impl 100, Test 30
+F-VOICE-4832 2026-12-19 new partial row: the Voice tile takes the menu's Dictate and Read aloud request once; fake recorder and engine only, Impl 90, Test 30
+F-VOICE-4840 2026-12-20 new partial row: Confirm by voice (spoken yes or no for low-risk cards, setting and chat tools); fake microphone and recogniser only, Impl 90, Test 30
+F-VOICE-4841 2026-12-20 new partial row: the model of Dictate named and chosen with the SDK picker, chat tools; in-memory port only, Impl 90, Test 30
+F-STEREO-14 2026-12-20 new partial row: the stereo core matches a picture off the shared lock, answers the view's poll at once, paces the guided calibration; fake source and synthetic pictures, Impl 100, Test 30
+F-SDK-8997 2026-12-20 new partial row: background readers for Stereo and Cameras ports, host tick timing, Radio reads on the heartbeat; fake slow ports only, Impl 100, Test 30
+F-SDK-7551 2026-12-20 new partial row: seamless Dictate with a pause choice; fakes only, Impl 90, Test 30
+F-SHELL-74 2026-12-20 new partial row: Shift+Super switcher of the running apps as a tree with keys, mouse, close card, three chat tools and the F1 line; fakes only, Impl 90, Test 50
+F-SHELL-75 2026-12-20 new partial row: small cached pictures of the running apps in that switcher with a lock for private screens, zeroed on close, sign-out and lock; synthetic frames only, Impl 80, Test 50
+F-STEREO-15 2026-12-20 new partial row: stereo calibration finds the board grid by itself, Impl 90, Test 50
+F-SDK-9001 2026-12-20 new partial row: Processes tab and chat tools for disk and thread use (core reads /proc/PID/io and task stats); made-up /proc and in-memory port only, Impl 100, Test 50
+F-SDK-9002 2026-12-20 new partial row: idle disk writes cut (resume files on change or every 30 s, storage probe write every five minutes); fake clocks only, Impl 100, Test 50
+F-SDK-9003 2026-12-20 new partial row: file changes as a callback, hub and in-memory port; no core facet yet, Impl 50, Test 50
+F-SDK-8999 2026-12-20 new partial row: SDK jobs (Job, Pool, Lender, progress row); real threads with made-up slow closures, Impl 100, Test 50
+F-SDK-9000 2026-12-20 new partial row: TALES Create story on a job with progress and Cancel; made-up slow port only, Impl 100, Test 50
+F-SDK-9011 2026-12-20 new partial row: a marked worker thread's calls to the core are started as jobs; real loopback socket, hand-written core, Impl 100, Test 70
+F-SDK-9012 2026-12-20 new partial row: slow-heartbeat line rate limited, with the program's memory and each app's share; made-up memory reader, Impl 100, Test 50
+F-SDK-9013 2026-12-20 new partial row: ratchet of direct port calls in the SDK apps; coarse count, Impl 100, Test 50
+F-SDK-9009 2026-12-20 new partial row: CHAT shortens the pending group on a worker with progress and Cancel; in-memory desk plus the real desk closure on a loopback model, Impl 100, Test 70
+F-SDK-9010 2026-12-20 new partial row: the waiting polls of driven jobs started as core jobs (connection free while a model writes), Impl 100, Test 70
+F-AI-21 2026-12-20 new partial row: Lemonade restarted once after a start when it did not reach the NVIDIA card; fake machine only, Impl 100, Test 50
+F-AI-22 2026-12-20 new partial row: idle unload of Lemonade models, Keep the model loaded, where a model lives, chat tools; fake machine only, Impl 100, Test 50
+F-AI-23 2026-12-20 new partial row: Settings, Lemonade models: where a loaded model lives, Keep the model loaded, Unload now; in-memory port only, Impl 100, Test 50
+F-SPLIT-60 2026-12-20 new partial row: quiet start of the UI program (no boot screen, no pan, no console call, take-over of a running CRTC without a mode set, picture left on stop and crash); fake card only, Impl 100, Test 30
+F-SPLIT-61 2026-12-20 new partial row: the supervisor keeps the card handle, starts every restart quietly, rolls a pushed program back after 20 s without a first frame, display steps on a worker with a limit; real child processes and a fake handle, Impl 100, Test 30
+F-CHAT-108 2026-12-20 new partial row: one work folder per conversation for the external agent, terminal and show_svg (KI-50900); Impl 100, Test 30
+F-CHAT-109 2026-12-20 new partial row: a run that resumes nothing starts from the chat record with tool steps (KI-50901); Impl 100, Test 30
+F-CHAT-110 2026-12-20 new partial row: chat terminal ls flags stay flags (KI-50902); Impl 100, Test 30
+F-CHAT-111 2026-12-20 new partial row: system_pod_busy picks the busiest pod when none is named (KI-50903); Impl 100, Test 30
+F-CHAT-112 2026-12-20 new partial row: a press outside a text box lets go of its focus, SDK host rule and the Chat filter box (KI-50904); Impl 100, Test 30
+F-BROW-113 2026-12-20 new partial row: browser hand-off sign-in for the assistant (banner, Done, two chat tools); fakes and page double only, Impl 100, Test 50
+F-BROW-114 2026-12-20 new partial row: one classified blocked-site result for the web tools with the visible-session hint; unit tests only, Impl 100, Test 50
+F-BROW-115 2026-12-20 new partial row: browser_assistant_session_status; page double only, Impl 100, Test 50
+F-SND-23 2026-12-20 new partial row: level tap for the Radio's bars off the audio thread, readers on atomics; synthetic tones and a fake station, Impl 100, Test 30
+F-RADIO-18 2026-12-20 new partial row: Radio reads its player in one snapshot call through a background reader; gated fake core only, Impl 100, Test 30
+F-SND-24 2026-12-20 new partial row: the permanent player's kernel device sink with blocking period writes and the aplay fallback; fake card only, Impl 100, Test 30
+F-SND-25 2026-12-20 new partial row: player switch (setting, Settings line, chat tools), off by default; fakes only, Impl 100, Test 30
+F-PERF-01 2026-12-20 new partial row: runtime measurement script; QEMU run of the gate image, Impl 100, Test 70
+F-PERF-02 2026-12-20 new partial row: runtime budgets and checker; made-up result files, Impl 100, Test 50
+F-PERF-03 2026-12-20 new partial row: SYSTEM chat tool performance_report; in-memory port, Impl 100, Test 50
+F-PERF-04 2026-12-20 new partial row: UI host event histogram and stats line; injected times, Impl 100, Test 50
+F-PERF-05 2026-12-20 new partial row: idle writes: sharing status stable while off; fake machine, Impl 100, Test 50
+F-PERF-06 2026-12-20 new partial row: idle audit writes: tool publish and time-zone lookup; real socket on a Mac and a unit test, Impl 100, Test 50

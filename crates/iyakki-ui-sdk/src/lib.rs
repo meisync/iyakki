@@ -10,18 +10,29 @@ pub mod app;
 pub mod themecolours;
 #[cfg(feature = "uikit")]
 pub mod browser;
+pub mod askquestion;
 pub mod assistant;
+pub mod declare;
 /// The vault as a tree (entry names, folders, rows, suggestions): the plain model of `iyakki-vault-model`, the same code the real vault uses.
 pub mod vaulttree {
     pub use iyakki_vault_model::*;
 }
 pub mod cameras;
+pub mod bgport;
+pub mod filewatch;
+/// Work on a worker thread with a state the heartbeat polls, a progress row and Cancel (owner 2026-12-20). HOW to remove: delete `jobs.rs` and `jobs_tests.rs`.
+pub mod jobs;
+pub mod stereo;
 /// F-IDE-162: the IDE workspaces that work in the background (list, pause, stop). HOW to remove: delete `workspaces.rs`.
 pub mod workspaces;
 #[cfg(feature = "uikit")]
 pub mod camadmin;
 #[cfg(feature = "uikit")]
 pub mod cameraview;
+#[cfg(feature = "uikit")]
+pub mod stereocalib;
+#[cfg(feature = "uikit")]
+pub mod stereoview;
 pub mod canvas;
 pub mod features;
 /// F-IDE-93: the AI IDE's Background line over the core's work ledger. HOW to remove: delete `work.rs`, `workview.rs`, `workview_tests.rs`.
@@ -75,7 +86,11 @@ pub mod exitchord;
 #[cfg(feature = "uikit")]
 pub mod filesview;
 #[cfg(feature = "uikit")]
+pub mod askcard;
+#[cfg(feature = "uikit")]
 pub mod listview;
+#[cfg(feature = "uikit")]
+pub mod splitview;
 #[cfg(feature = "uikit")]
 pub mod scrollarea;
 #[cfg(feature = "uikit")]
@@ -104,6 +119,7 @@ pub mod recorder;
 pub mod mine;
 #[cfg(feature = "uikit")]
 pub mod tales;
+pub mod talestools;
 #[cfg(feature = "uikit")]
 pub mod system;
 #[cfg(feature = "uikit")]
@@ -161,6 +177,9 @@ pub mod modelpickercfg;
 #[cfg(feature = "uikit")]
 pub mod modelmanage;
 pub mod background;
+/// F-SHELL-APPTREE: the running apps as a tree (Shift+Super), its keys, its chat tools. HOW TO REMOVE: delete `apptree.rs`, `apppreview.rs`, their tests and these lines.
+pub mod apptree;
+pub mod apppreview;
 #[cfg(feature = "uikit")]
 pub mod cx;
 #[cfg(feature = "uikit")]
@@ -186,6 +205,8 @@ pub mod typeface;
 pub mod toolargs;
 #[cfg(feature = "uikit")]
 pub mod radio;
+#[cfg(feature = "uikit")]
+pub mod bgradio;
 #[cfg(feature = "uikit")]
 pub mod doctor;
 #[cfg(feature = "uikit")]
@@ -230,6 +251,7 @@ pub mod dragshape;
 pub mod polyshape;
 #[cfg(feature = "uikit")]
 pub mod jobsview;
+pub mod installstrip;
 #[cfg(feature = "uikit")]
 pub mod pathfield;
 /// F-SDK-9965: the picker view (one file the person chooses, handed to an app once; the app holds no home port).
@@ -240,10 +262,14 @@ pub mod richtext;
 #[cfg(feature = "uikit")]
 pub mod selecttext;
 #[cfg(feature = "uikit")]
+pub mod textsearch;
+#[cfg(feature = "uikit")]
 pub mod table;
 // shared widgets, lane B (docs/development/SDK-MIGRATION-BIG-SCREENS-PLAN.md section 3)
 // icons are paths and need no pixel toolkit: `Canvas::icon` uses them, so the display-list-only build has them too
 pub mod icons;
+pub mod chaticons;
+pub mod talesicons;
 pub mod navicons;
 #[cfg(feature = "uikit")]
 pub mod formrows;
@@ -311,6 +337,9 @@ pub mod conformance;
 mod storex_tests;
 #[cfg(test)]
 mod walk_tests;
+
+#[cfg(test)]
+mod slowtick_tests;
 #[cfg(test)]
 mod setup_tests;
 #[cfg(all(test, feature = "uikit"))]
@@ -338,6 +367,8 @@ mod chatview_phone_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod chatview_tool_line_tests;
 #[cfg(all(test, feature = "uikit"))]
+mod chatview_question_tests;
+#[cfg(all(test, feature = "uikit"))]
 mod machinesview_tests;
 #[cfg(test)]
 mod hostswitch_tests;
@@ -347,6 +378,8 @@ mod scrolltest_tests;
 mod scrollarea_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod hover_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod blur_outside_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod apptool_hook_tests;
 #[cfg(all(test, feature = "uikit"))]
@@ -403,6 +436,10 @@ mod modelpickercfg_pk1_tests;
 mod chatview_keyless_tests;
 #[cfg(test)]
 mod background_tests;
+#[cfg(test)]
+mod apptree_tests;
+#[cfg(test)]
+mod apppreview_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod chatdesk_modes_tests;
 #[cfg(all(test, feature = "uikit"))]
@@ -413,6 +450,8 @@ mod pagemeasure_tests;
 mod fontmetrics_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod cameraview_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod stereoview_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod graphview_tests;
 #[cfg(all(test, feature = "uikit"))]
@@ -478,6 +517,12 @@ mod statustile_tests;
 mod dropoverlay_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod icons_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod iconbar_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod labicons_tests;
+#[cfg(all(test, feature = "uikit"))]
+mod splitview_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod widget_pictures_tests;
 #[cfg(all(test, feature = "uikit"))]
@@ -607,6 +652,10 @@ mod polyshape_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod jobsview_tests;
 #[cfg(all(test, feature = "uikit"))]
+mod jobs_tests;
+#[cfg(test)]
+mod portcalls_tests;
+#[cfg(all(test, feature = "uikit"))]
 mod pathfield_tests;
 #[cfg(all(test, feature = "uikit"))]
 mod pickfile_tests;
@@ -648,4 +697,20 @@ mod browser_download_tests;
 mod chatview_select_tests;
 
 #[cfg(all(test, feature = "uikit"))]
+mod chatview_plain_select_tests;
+
+#[cfg(all(test, feature = "uikit"))]
+mod selecttext_multi_tests;
+
+#[cfg(all(test, feature = "uikit"))]
+mod textsearch_tests;
+
+#[cfg(all(test, feature = "uikit"))]
 mod chatview_picture_tests;
+
+#[cfg(all(test, feature = "uikit"))]
+mod chatview_toolpic_tests;
+
+// kept at the end: the compat scan of this file stops at the first `#[cfg(test)]`, so a test module above `UI_SDK_VERSION` hides it
+#[cfg(test)]
+mod installstrip_tests;

@@ -437,7 +437,7 @@ fn a_rule_is_switched_and_deleted_after_a_question_and_the_value_goes_with_it() 
     key(&mut h, 'x');
     assert!(!m.headers()[0].enabled && said(&h).1 == "Staging is off: kept, but nothing is sent.");
     assert_eq!(last_audit(&m).1, "Custom header rule \u{201C}Staging\u{201D}: off.");
-    tap(&mut h, "Staging on/off");
+    tap(&mut h, "On or off Staging");
     assert!(m.headers()[0].enabled && said(&h).1.contains("X-Api-Key is sent to the sites in its filter"));
     key(&mut h, 'd');
     assert!(h.app.p.asking().unwrap().contains("Its value is removed from your vault too"));
@@ -503,7 +503,7 @@ fn two_rules() -> (MemBrowser, H) {
 fn the_rules_are_a_table_with_named_columns_and_the_value_is_only_ever_its_mask() {
     let (_m, mut h) = two_rules();
     let l = h.record();
-    for cell in ["Staging", "Beta", "X-Beta", "beta.example.org"] {
+    for cell in ["Name", "Header", "Value", "Sites", "State", "Staging", "Beta", "X-Beta", "beta.example.org"] {
         assert!(has_text(&l, cell), "no `{cell}`");
     }
     assert!(!everything(&l).contains(SECRET) && !everything(&l).contains("zzz-value"));
@@ -528,16 +528,15 @@ fn a_button_on_a_row_acts_on_that_row_and_delete_asks_first() {
     let (m, mut h) = two_rules();
     let names = |h: &mut H| iyakki_ui_sdk::list::DisplayList::a11y(&h.record()).into_iter().map(|n| n.name).collect::<Vec<_>>();
     let n = names(&mut h);
-    assert!(n.iter().any(|x| x == "Staging on/off") && n.iter().any(|x| x == "Beta on/off"), "a button on every row: {n:?}");
-    tap(&mut h, "More (Beta)");
-    tap(&mut h, "Delete (Beta)");
+    assert!(n.iter().any(|x| x == "On or off Staging") && n.iter().any(|x| x == "On or off Beta"), "a button on every row: {n:?}");
+    tap(&mut h, "Delete Beta");
     assert!(h.app.p.asking().is_some_and(|t| t.contains("Beta")), "a delete asks first, for that row");
     press(&mut h, UiKey::Esc);
     assert_eq!(m.headers().len(), 2);
-    tap(&mut h, "Beta on/off");
+    tap(&mut h, "On or off Beta");
     let hs = m.headers();
     assert!(hs[0].enabled && !hs[1].enabled, "the button of the second row switched the second rule: {hs:?}");
-    tap(&mut h, "Edit (Staging)");
+    tap(&mut h, "Edit Staging");
     assert!(has_text(&h.record(), "Edit custom header"));
 }
 
@@ -610,19 +609,22 @@ fn tab_and_f6_walk_the_rows_in_the_order_they_are_drawn() {
     assert!(pos("Change the graphics mode") < pos("Search engine") && pos("Search engine") < pos("Add short word"), "{order:?}");
 }
 
+/// KI-37601 (red first: the page drew a card per rule under a `Sort the rules` row). F-SDK-3706: the rules are the SDK table with the columns
+/// Name, Header, Value, Sites and State, a column title that sorts by a tap, a button on every row, and Add and Back under it.
 #[test]
-fn the_custom_headers_are_a_card_per_rule_with_a_switch_an_edit_button_and_a_menu() {
+fn the_custom_headers_are_the_sortable_table_and_not_cards_with_a_sort_row() {
     let (_m, mut h) = two_rules();
     let l = h.record();
-    for n in ["Staging on/off", "Edit (Staging)", "More (Staging)", "Beta on/off", "Add", "Back"] {
+    for n in ["Sort by Name", "Sort by Header", "Sort by Sites", "Sort by State", "Edit Staging", "On or off Staging", "Delete Staging", "Edit Beta", "Add", "Back"] {
         assert!(action_of(&l, n).is_some(), "{n}: {:?}", names(&l));
     }
-    assert!(action_of(&l, "Delete (Staging)").is_none(), "Delete is in the menu");
+    assert!(action_of(&l, "Sort by Value").is_none(), "the value column is never sorted");
+    assert!(action_of(&l, "Sort the rules").is_none() && action_of(&l, "More (Staging)").is_none(), "no card controls: {:?}", names(&l));
     for size in [(1280u32, 720u32), (800, 480), (360, 740)] {
         for scale in [1.0f32, 3.0] {
             let (_m, h0) = two_rules();
             let mut h = scaled_from(h0, size, scale);
-            iyakki_settings_panel::cardcheck::assert_laid_out(&h.record(), size, "headers", 100);
+            assert!(big_enough(&h.record()), "{size:?} x{scale}");
         }
     }
 }
@@ -648,38 +650,24 @@ fn the_full_help_of_every_row_is_one_tap_away_and_one_tap_puts_it_back_to_one_li
     assert!(!has_text(&h.record(), "Scripts run in a sandbox with time and memory limits"));
 }
 
+// F-SET-16, F-SDK-3706: the header rules are put in order by a tap on a column title (the table sorts itself; a second tap turns it round).
 #[test]
-fn esc_closes_the_menu_of_a_header_rule_before_it_goes_back_from_the_headers() {
-    let (_m, mut h) = two_rules();
-    tap(&mut h, "More (Staging)");
-    assert!(action_of(&h.record(), "Delete (Staging)").is_some());
-    assert_eq!(press(&mut h, UiKey::Esc), Flow::Stay);
-    assert!(h.app.p.headers_open() && action_of(&h.record(), "Delete (Staging)").is_none(), "the menu is closed and the headers stay");
-    assert_eq!(press(&mut h, UiKey::Esc), Flow::Stay);
-    assert!(!h.app.p.headers_open(), "the next Esc goes back to the page");
-}
-
-// F-SET-16: the header rules can be put in order again (the sort of the old table), by a choice row that goes round.
-#[test]
-fn the_header_rules_can_be_sorted_by_name_sites_or_state_with_a_row_that_goes_round() {
+fn the_header_rules_are_sorted_by_a_tap_on_a_column_title() {
     let (m, mut h) = two_rules();
     let order = |h: &mut H| {
         let n = names(&h.record());
         let at = |t: &str| n.iter().position(|x| x == t).unwrap_or_else(|| panic!("no {t}: {n:?}"));
-        at("Edit (Beta)") < at("Edit (Staging)")
+        at("Edit Beta") < at("Edit Staging")
     };
     assert!(!order(&mut h), "the order they were added: Staging first");
-    tap(&mut h, "Sort the rules");
+    tap(&mut h, "Sort by Name");
     assert!(order(&mut h), "by name: Beta before Staging");
-    assert!(has_text(&h.record(), "Name"), "the row says the order in words");
-    tap(&mut h, "Sort the rules");
+    tap(&mut h, "Sort by Name");
+    assert!(!order(&mut h), "a second tap turns it round");
+    tap(&mut h, "Sort by Sites");
     assert!(!order(&mut h), "by sites: api.example.org (Staging) comes before beta.example.org");
-    tap(&mut h, "Sort the rules");
-    tap(&mut h, "Sort the rules");
-    assert!(!order(&mut h), "round again to the order added");
     assert_eq!(m.headers().len(), 2, "sorting changes only the view, not the rules");
-    // a sorted page acts on the right rule: switching Beta off turns Beta off
-    tap(&mut h, "Sort the rules");
-    tap(&mut h, "Beta on/off");
+    // a sorted table acts on the right rule: switching Beta off turns Beta off
+    tap(&mut h, "On or off Beta");
     assert!(m.headers().iter().any(|r| r.name == "Beta" && !r.enabled) && m.headers().iter().any(|r| r.name == "Staging" && r.enabled));
 }

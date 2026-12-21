@@ -14,6 +14,9 @@ use iyakki_shared::store_tile::TestReport;
 use crate::UNAVAILABLE_STORE;
 
 /// The audit line of a wrapper: what happened, with whom.
+/// The chat's tool wrappers the core hands to My IYAKKI's voice session (the same chain, not a second list).
+pub type ToolWrapB4 = Arc<dyn Fn(Arc<dyn Tools>) -> Arc<dyn Tools> + Send + Sync>;
+
 pub type AuditLineB4 = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 /// Who the chain is for, and how it audits.
@@ -42,6 +45,9 @@ pub struct RouterParts {
     pub camera_who: Box<dyn Any + Send + Sync>,
     pub os: Arc<dyn iyakki_core_api::Os>,
 }
+
+/// What a core that does not serve My IYAKKI answers (see [`ServicesFacetB4::voice_assistant_model`]).
+pub const MINE_NOT_SERVED: &str = "This core does not serve My IYAKKI.";
 
 /// The wrapper runs of the account tool chain.
 pub trait ServicesFacetB4: Send + Sync {
@@ -126,7 +132,7 @@ pub trait ServicesFacetB4: Send + Sync {
     /// At sign-in: start supervising recordings and the motion watcher over `hub`.
     fn camera_resume(&self, _hub: Arc<dyn Any + Send + Sync>) {}
     /// The hub as the source of the Cameras tile for the person `who` is.
-    fn camera_source(&self, _hub: Arc<dyn Any + Send + Sync>, _who: Box<dyn Any + Send>) -> Option<Arc<dyn iyakki_tile_api::cameras::CameraSource>> {
+    fn camera_source(&self, _hub: Arc<dyn Any + Send + Sync>, _who: Box<dyn Any + Send>) -> Option<crate::SharedCameraSource> {
         None
     }
     /// The usage log of this install as the source of the Usage tile (and the tiles that show a token count).
@@ -140,8 +146,19 @@ pub trait ServicesFacetB4: Send + Sync {
     /// Start the voice assistant ("My IYAKKI") worker of this person: it listens when the microphone is open, answers with the chat's model and the
     /// person's tools (and the assistant's own tool for changing its settings, which only an administrator may use).
     #[allow(clippy::too_many_arguments)]
-    fn voice_assistant_spawn(&self, _user: &str, _policy: Policy, _host: Arc<dyn iyakki_core_api::HostApi>, _mcp: Vec<iyakki_shared::mcp::ServerSpec>, _chat: Arc<dyn iyakki_shared::chat::ChatBackend>, _audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, _recorders: Arc<dyn iyakki_shared::voicedesk::Recorders>) -> Option<Box<dyn MineWorker>> {
+    fn voice_assistant_spawn(&self, _user: &str, _policy: Policy, _host: Arc<dyn iyakki_core_api::HostApi>, _mcp: Vec<iyakki_shared::mcp::ServerSpec>, _chat: Arc<dyn iyakki_shared::chat::ChatBackend>, _audit: Arc<dyn Fn(&str, &str, &str) + Send + Sync>, _recorders: Arc<dyn iyakki_shared::voicedesk::Recorders>, _wrap: Option<ToolWrapB4>) -> Option<Box<dyn MineWorker>> {
         None
+    }
+    /// KI-24700: the words that name the model My IYAKKI of the signed-in `user` answers with, asked of the CORE (it holds the settings, the providers and the Chat's
+    /// kept pick and decides by [`iyakki_shared::minemodel`]: Settings, else the Chat's chip, else the first enabled model), or the reason in words why it cannot
+    /// run (not allowed, no model, no microphone). [`MINE_NOT_SERVED`]: this core does not serve My IYAKKI (the caller then starts the worker itself).
+    fn voice_assistant_model(&self, _user: &str) -> Result<String, String> {
+        Err(MINE_NOT_SERVED.into())
+    }
+    /// KI-24700: start My IYAKKI of `user` IN THE CORE, which builds everything a worker needs from its own state (the account's policy, the machine's host, the MCP
+    /// servers, the microphone and the model of [`ServicesFacetB4::voice_assistant_model`]). The worker is a served object of the core. `Err` is the reason in words.
+    fn voice_assistant_start(&self, _user: &str) -> Result<Box<dyn MineWorker>, String> {
+        Err(MINE_NOT_SERVED.into())
     }
     /// Whether a reading voice exists (Settings -> Voice, or an engine found on this computer): without one the screen reader is silent.
     fn voice_ready(&self) -> bool {
@@ -351,6 +368,10 @@ pub trait HelpersB4: Send + Sync {
     /// "Verify toolkit": the self-test again in the person's Linux apps sandbox with no network; the sentence it saw.
     fn datasci_verify(&self, _data_dir: &std::path::Path, _user: &str) -> Result<String, String> {
         Err(UNAVAILABLE_B4.into())
+    }
+    /// The folders the person shares as Files, the only ones the media server offers (the Media server page counts them before it asks to switch on).
+    fn upnp_serve_share_folders(&self, _data_dir: &std::path::Path, _user: &str) -> Vec<std::path::PathBuf> {
+        Vec::new()
     }
     /// Who follows the media server for changes: the sentence and the rows (peer, service, seconds left).
     fn upnp_subscribers(&self, _user: &str) -> (String, Vec<(String, String, i64)>) {

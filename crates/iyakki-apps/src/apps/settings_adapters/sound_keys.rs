@@ -220,6 +220,7 @@ impl p::SoundPort for RealSound {
             output_line: line,
             mixer: prefs.mixer,
             web_mix: prefs.web_mix,
+            player_builtin: prefs.player_builtin,
             highlight_offset_ms: prefs.highlight_offset_ms,
             boost: cards.into_iter().map(|(id, name)| BoostRow { db: prefs.boosts.get(&id).copied().unwrap_or(0), id, label: name }).collect(),
             cards: mixers,
@@ -253,6 +254,10 @@ impl p::SoundPort for RealSound {
     fn set_mixer(&mut self, on: bool) -> Result<String, String> {
         self.update(&mut |s| s.mixer = on)?;
         Ok(if on { "Sound mixer on: sounds from several apps can play together. It applies from the next sound.".into() } else { "Sound mixer off: one app at a time, as before. It applies from the next sound.".into() })
+    }
+    fn set_player_builtin(&mut self, on: bool) -> Result<String, String> {
+        self.update(&mut |s| s.player_builtin = on)?;
+        Ok(iyakki_app_settings_sound_keys::ports::player_said(on).to_string())
     }
     fn set_web_mix(&mut self, on: bool) -> Result<String, String> {
         let now = self.update(&mut |s| s.web_mix = on)?;
@@ -496,6 +501,7 @@ impl p::KeyboardPort for RealKeyboard {
             "drag3" => i64::from(k.three_finger_drag_on()),
             "swipe" => i64::from(k.home_swipe_on()),
             "swipe_fingers" => i64::from(k.home_swipe_fingers_n()),
+            "touch_swipe" => i64::from(k.touch_multi_swipe_on()),
             "smooth" => i64::from(sc.smooth),
             "momentum" => i64::from(sc.momentum),
             "wheel_natural" => i64::from(sc.wheel_natural),
@@ -535,6 +541,7 @@ impl p::KeyboardPort for RealKeyboard {
                 "natural" => k.trackpad_natural = Some(on),
                 "drag3" => k.three_finger_drag = Some(on),
                 "swipe" => k.home_swipe = Some(on),
+                "touch_swipe" => k.touch_multi_swipe = Some(on),
                 "swipe_fingers" => k.home_swipe_fingers = if value == 3 { 3 } else { 2 },
                 "smooth" => k.scroll_smooth = Some(on),
                 "momentum" => k.scroll_momentum = Some(on),

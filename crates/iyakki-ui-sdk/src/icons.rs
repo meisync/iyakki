@@ -23,10 +23,13 @@ pub struct Shape {
     pub fill: bool,
 }
 
-/// Every icon name. The first 45 are the older toolkit's 41 icons (its volume icon has five states, so here it is `volume-0` to `volume-4`); the last seven are small ones for buttons.
-pub const NAMES: [&str; 52] = [
+/// Every icon name. The first 45 are the older toolkit's 41 icons (its volume icon has five states, so here it is `volume-0` to `volume-4`); the next seven are small ones for buttons and the next twelve are for the Voice toolbars (record, stop, copy, trash, undo, translate, send, play, pause, shorten, formal, chevron-left) the next five for the Lab (picture, eye, video, screen, compare) and `newspaper` for the News icon of the Stocks widget (lane stocksnews).
+pub const NAMES: [&str; 70] = [
     "chat", "rag", "mcp", "cli", "users", "lock", "power", "logout", "settings", "clipboard", "mic", "speaker", "runs", "edit", "browser", "camera", "mesh", "k8s", "radio", "scan", "skills", "usage", "calendar", "system", "media", "ide", "bell", "data", "tales",
     "store", "dash", "flows", "devices", "disks", "lab", "git", "doctor", "checkup", "learn", "home", "volume-0", "volume-1", "volume-2", "volume-3", "volume-4", "close", "check", "plus", "minus", "search", "chevron-right", "chevron-down",
+    "record", "stop", "copy", "trash", "undo", "translate", "send", "play", "pause", "shorten", "formal", "chevron-left",
+    "picture", "eye", "video", "screen", "compare",
+    "newspaper",
 ];
 
 /// The stroke as a share of the side, and the thinnest stroke.
@@ -262,6 +265,28 @@ pub fn shapes(name: &str) -> Option<Vec<Shape>> {
         "search" => vec![circle(0.43, 0.43, 0.26), open(&[(0.62, 0.62), (0.85, 0.85)])],
         "chevron-right" => vec![open(&[(0.35, 0.2), (0.65, 0.5), (0.35, 0.8)])],
         "chevron-down" => vec![open(&[(0.2, 0.35), (0.5, 0.65), (0.8, 0.35)])],
+        "chevron-left" => vec![open(&[(0.65, 0.2), (0.35, 0.5), (0.65, 0.8)])],
+        // the Voice toolbars (lane voiceicons): a recording dot in its ring, a stop square, two sheets, a bin, an arrow turning back, a letter and a
+        // foreign sign, an arrow in flight, a play triangle, two bars, a line that is cut short, a tie
+        "record" => vec![circle(0.5, 0.5, 0.38), dot(0.5, 0.5, 0.2)],
+        "stop" => vec![Shape { fill: true, ..rrect(0.22, 0.22, 0.56, 0.56, 0.06) }],
+        "copy" => vec![rrect(0.34, 0.34, 0.52, 0.56, 0.06), open(&[(0.24, 0.66), (0.14, 0.66), (0.14, 0.1), (0.6, 0.1), (0.6, 0.34)])],
+        "trash" => vec![open(&[(0.14, 0.26), (0.86, 0.26)]), open(&[(0.38, 0.26), (0.38, 0.14), (0.62, 0.14), (0.62, 0.26)]), open(&[(0.24, 0.26), (0.28, 0.88), (0.72, 0.88), (0.76, 0.26)]), open(&[(0.42, 0.42), (0.42, 0.72)]), open(&[(0.58, 0.42), (0.58, 0.72)])],
+        "undo" => vec![open(&[(0.3, 0.16), (0.14, 0.34), (0.32, 0.5)]), curve(vec![Seg::Move(0.14, 0.34), Seg::Line(0.55, 0.34), Seg::Cubic(0.88, 0.34, 0.88, 0.84, 0.55, 0.84), Seg::Line(0.3, 0.84)])],
+        "translate" => vec![open(&[(0.1, 0.22), (0.58, 0.22)]), open(&[(0.34, 0.12), (0.34, 0.22)]), open(&[(0.18, 0.22), (0.3, 0.46), (0.5, 0.58)]), open(&[(0.5, 0.22), (0.34, 0.46), (0.14, 0.58)]), open(&[(0.5, 0.88), (0.66, 0.42), (0.82, 0.88)]), open(&[(0.56, 0.72), (0.76, 0.72)])],
+        "send" => vec![closed(&[(0.1, 0.5), (0.9, 0.14), (0.7, 0.86)]), open(&[(0.1, 0.5), (0.46, 0.56), (0.9, 0.14)])],
+        "play" => vec![Shape { fill: true, ..closed(&[(0.28, 0.16), (0.8, 0.5), (0.28, 0.84)]) }],
+        "pause" => vec![Shape { fill: true, ..rrect(0.24, 0.18, 0.18, 0.64, 0.04) }, Shape { fill: true, ..rrect(0.58, 0.18, 0.18, 0.64, 0.04) }],
+        "shorten" => vec![open(&[(0.12, 0.24), (0.88, 0.24)]), open(&[(0.12, 0.5), (0.7, 0.5)]), open(&[(0.12, 0.76), (0.46, 0.76)])],
+        "formal" => vec![closed(&[(0.3, 0.16), (0.7, 0.16), (0.5, 0.34)]), closed(&[(0.5, 0.34), (0.38, 0.5), (0.5, 0.86), (0.62, 0.5)])],
+        // the Lab toolbars (lane labcam): a picture with a sun and hills, an eye, a film camera, a monitor on a stand, two pictures side by side
+        "picture" => vec![rrect(0.1, 0.18, 0.8, 0.64, 0.08), dot(0.33, 0.4, 0.07), open(&[(0.14, 0.76), (0.4, 0.52), (0.58, 0.68), (0.7, 0.58), (0.86, 0.74)])],
+        "eye" => vec![curve(vec![Seg::Move(0.08, 0.5), Seg::Quad(0.5, 0.08, 0.92, 0.5), Seg::Quad(0.5, 0.92, 0.08, 0.5), Seg::Close]), circle(0.5, 0.5, 0.14)],
+        "video" => vec![rrect(0.08, 0.26, 0.56, 0.48, 0.07), closed(&[(0.64, 0.46), (0.92, 0.3), (0.92, 0.7), (0.64, 0.54)])],
+        "screen" => vec![rrect(0.08, 0.15, 0.84, 0.56, 0.07), open(&[(0.5, 0.71), (0.5, 0.85)]), open(&[(0.3, 0.86), (0.7, 0.86)])],
+        "compare" => vec![rrect(0.08, 0.2, 0.36, 0.6, 0.05), rrect(0.56, 0.2, 0.36, 0.6, 0.05), open(&[(0.46, 0.5), (0.54, 0.5)])],
+        // the News icon of the Stocks widget (lane stocksnews): a sheet, a picture block, two short lines at its right and one long line under both
+        "newspaper" => vec![rrect(0.1, 0.16, 0.8, 0.68, 0.06), Shape { fill: true, ..rrect(0.22, 0.3, 0.2, 0.2, 0.02) }, open(&[(0.52, 0.34), (0.78, 0.34)]), open(&[(0.52, 0.5), (0.78, 0.5)]), open(&[(0.22, 0.68), (0.78, 0.68)])],
         // the Settings navigation's extra glyphs (navicons.rs)
         _ => return crate::navicons::shapes(name),
     };

@@ -686,8 +686,11 @@ pub fn early_boot_critical() -> LatePlan {
     clock_floor_after_data();
     // crash forensics: follow the kernel log into /var/lib/iyakki/log from here on (normal and lean boot alike; docs/TROUBLESHOOTING.md)
     if dir_is_mount_point(&iyakki_storage::read_mounts().unwrap_or_default(), DATA_DIR) {
-        if let Some(u) = crate::crashlog::start(Path::new(DATA_DIR)) {
-            log::warn!("crashlog: the last session ended unexpectedly (up {} s, last line: {}); its kernel log is kept as {}", u.uptime_s, u.last_line, u.file);
+        // the log is kept by the person's local day (their zone, read at each day change), with a vitals line every minute (the readers are the core's: iyakki_core_local::vitals)
+        let env = crate::crashlog::DayEnv::real(Path::new(DATA_DIR), std::sync::Arc::new(iyakki_core_local::vitals::local_offset));
+        let vitals: crate::crashlog::VitalsFn = std::sync::Arc::new(iyakki_core_local::vitals::read);
+        if let Some(u) = crate::crashlog::start_with(Path::new(DATA_DIR), env, Some(vitals)) {
+            log::warn!("crashlog: the last session ended unexpectedly (up {} s, last line: {}); its end is in the day file {}", u.uptime_s, u.last_line, u.file);
         }
     }
     progress(86, HOME_STAGE);
@@ -1302,6 +1305,12 @@ pub fn cmdline_param<'a>(cmdline: &'a str, key: &str) -> Option<&'a str> {
     })
 }
 
+/// The browser access setting: an explicit value (`--web`, `IYAKKI_WEB`) wins, else the boot option `iyakki.web`. Used by the boot AND by the program of
+/// a live restart (KI-28401: the restart path did not read the option, so port 8443 was not served again).
+pub fn web_setting(explicit: Option<String>, cmdline: &str) -> Option<String> {
+    explicit.or_else(|| cmdline_param(cmdline, "iyakki.web").map(String::from))
+}
+
 /// Flush disks and restart the machine.
 #[cfg(not(target_os = "linux"))]
 pub fn reboot() {
@@ -1556,6 +1565,15 @@ fn restore_sound() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_web_setting_comes_from_the_flag_else_the_boot_option_else_nothing() {
+        let cmd = "quiet iyakki.web=0.0.0.0:8443 iyakki.shell=1";
+        assert_eq!(super::web_setting(None, cmd).as_deref(), Some("0.0.0.0:8443"));
+        assert_eq!(super::web_setting(Some("1".into()), cmd).as_deref(), Some("1"));
+        assert_eq!(super::web_setting(None, "quiet").as_deref(), None);
+        assert_eq!(super::web_setting(None, "iyakki.web").as_deref(), Some(""), "the bare option is the default address, as before");
+    }
+
     #[test]
     fn the_boot_step_says_when_optional_drivers_are_needed_and_is_silent_otherwise() {
         let d = std::env::temp_dir().join(format!("iyakki-boot-optpack-{}", std::process::id()));
@@ -2068,8 +2086,8 @@ mod tests {
     fn crash_forensics_start_after_the_data_mount_and_the_power_paths_mark_the_end() {
         let boot = include_str!("boot.rs");
         let early = boot.split("pub fn early_boot_critical").nth(1).unwrap().split("static KERNEL_SECS").next().unwrap();
-        assert!(early.find("mount_data_volume();").unwrap() < early.find("crate::crashlog::start(").unwrap(), "after the data mount");
-        assert!(early.find("crate::crashlog::start(").unwrap() < early.find("crate::storageloss::start();").unwrap());
+        assert!(early.find("mount_data_volume();").unwrap() < early.find("crate::crashlog::start_with(").unwrap(), "after the data mount");
+        assert!(early.find("crate::crashlog::start_with(").unwrap() < early.find("crate::storageloss::start();").unwrap());
         for f in ["pub fn reboot", "pub fn power_off"] {
             let body = boot.split(f).nth(1).unwrap().split("\n}\n").next().unwrap();
             assert!(body.contains("crashlog::finish_clean(") || body.contains("eprintln") || body.contains("err_write"), "{f} marks the session clean before it syncs");

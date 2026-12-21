@@ -237,12 +237,9 @@ impl TalesPort for AppCx {
     fn agent_key_ref(&self, id: &str) -> String {
         self.agents_cfg().cfg_of(id).unwrap_or_default().1
     }
-    fn resolve_secret(&self, key_ref: &str) -> Result<zeroize::Zeroizing<String>, String> {
-        self.secrets().resolve(key_ref, None).map_err(|e| e.to_string())
-    }
     fn scene_agent_chat(&self, req: &AgentRunReq) -> Option<Arc<dyn ChatBackend>> {
         let agent = self.agents_cfg().agent(&req.agent)?;
-        self.services.b5().scene_agent_chat(Arc::from(agent), req.workspace.clone(), req.model.clone(), req.key.as_ref().map(|k| zeroize::Zeroizing::new((***k).clone())), req.audit.clone(), req.on_usage.clone(), req.exe.clone())
+        self.services.b5().scene_agent_chat(Arc::from(agent), req.workspace.clone(), req.model.clone(), req.key_ref.clone(), req.audit.clone(), req.on_usage.clone(), req.exe.clone())
     }
 
     fn image_models(&self) -> Vec<(String, String)> {

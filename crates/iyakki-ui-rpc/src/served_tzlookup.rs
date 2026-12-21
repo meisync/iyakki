@@ -11,7 +11,7 @@
 //! * The answer of `tz_lookup_result` is a list of zero or one zone on the wire (a bare `None` is JSON null, which the socket cannot answer).
 //! * What the screen names: a yes/no choice (`force`). Nothing else crosses; the services asked (ipapi.co, then worldtimeapi.org) are the core's.
 //! * The lookup runs in the core with its own time limit (`tzdetect::LOOKUP_TIMEOUT`), so one hung service never keeps "a lookup is running" for ever.
-//! * Audit: `tz.lookup-start` with the account and the outcome in words; `tz.lookup-result` when a zone was handed over (never the zone, an address or a name of a service).
+//! * Audit: `tz.lookup-start` with the account, only when a lookup started (a "not started" answer is not written, F-PERF-06); `tz.lookup-result` when a zone was handed over (never the zone, an address or a name of a service).
 
 // the names `s_<Trait>_<fn>` and `c_<Trait>_<fn>` are the generator's (dist/split/gen_rpc.py), not Rust's snake case
 #![allow(non_snake_case)]
@@ -43,11 +43,19 @@ fn audit(reg: &Registry<'_>, call: &str, who: &str, what: &str) {
 
 // ---------------------------------------------------------------------------------------------------------------- the core's end
 
+/// F-PERF-06: what the audit says about a start. The program asks every few seconds and nearly every answer is "not started" (automatic is off, one is running or it is not
+/// due): that is no event, and an audit line is a hash-chained disk append (a write on an idle machine). Only a start is written. To remove: this function and its use.
+pub(crate) fn lookup_start_audit(started: bool) -> Option<&'static str> {
+    started.then_some("started")
+}
+
 pub(crate) fn s_B0Services_tz_lookup_start(t: &Arc<dyn B0Services>, reg: &Registry<'_>, a: Value) -> Result<Value, String> {
     let me = acting(reg)?;
     let (force,): (bool,) = de(a)?;
     let started = t.tz_lookup_start(force);
-    audit(reg, "lookup-start", &me, if started { "started" } else { "not started: one is running, automatic is off or it is not due" });
+    if let Some(what) = lookup_start_audit(started) {
+        audit(reg, "lookup-start", &me, what);
+    }
     ser(&started)
 }
 
@@ -148,5 +156,14 @@ mod tests {
         let told = Cell::new(0u32);
         poll_zone(&|| { asked.set(asked.get() + 1); Err("the core went away".to_string()) }, &|_| told.set(told.get() + 1), TICK, Duration::from_secs(5));
         assert_eq!((asked.get(), told.get()), (1, 0));
+    }
+}
+
+#[cfg(test)]
+mod perf_tests {
+    #[test]
+    fn only_a_lookup_that_started_is_audited_not_every_no() {
+        assert_eq!(super::lookup_start_audit(true), Some("started"));
+        assert_eq!(super::lookup_start_audit(false), None, "a start that did not happen is not an event: nothing is written for it");
     }
 }

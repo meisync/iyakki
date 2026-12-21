@@ -9,7 +9,7 @@
 //! for, `k` look for the engines again, `y` say the test sentence, `o` open or close the voice helper in the browser.
 
 use iyakki_settings_panel::{Gate, Open};
-use iyakki_ui_sdk::assistant::ToolSpec;
+use iyakki_ui_sdk::assistant::{Choice, ToolSpec};
 use iyakki_ui_sdk::canvas::Canvas;
 use iyakki_ui_sdk::modalform::ModalForm;
 use iyakki_ui_sdk::size::TypeRole;
@@ -19,7 +19,7 @@ use iyakki_settings_panel::cards::{self as cards, CardSpec, Ink as CInk, Tone as
 use iyakki_settings_panel::rows::{self, Control as SControl, Group, Row as SRow};
 use iyakki_ui_sdk::cards::Tone as BadgeTone;
 use crate::page::{admin_only, note, working, Acts, Body, Meta, Modals, Pg, Status, A_MODAL};
-use crate::ports::{EngineDraft, Secret, VoicePort, VoiceState, VoiceStep, VoiceSwitch, VoiceTest, SPEECH_LANGS};
+use crate::ports::{EngineDraft, Secret, SttFound, VoicePort, VoiceState, VoiceStep, VoiceSwitch, VoiceTest, SPEECH_LANGS};
 
 /// The words the search finds the page by.
 pub const KEYWORDS: &str = "microphone speech voice stt tts speak listen recording speaker dictation pause speed highlight engine whisper piper command echo wording";
@@ -42,6 +42,8 @@ pub enum Act {
     Recheck,
     SpeakTest,
     Helper,
+    /// Look for a speech-to-text server on this computer and pick one of its transcription models.
+    PickStt,
     /// The card of speech engine `n` (a tap on it only says which one it is).
     Pick(usize),
 }
@@ -49,6 +51,8 @@ pub enum Act {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Stt,
+    /// The SDK model chooser over the transcription models found on this computer.
+    SttPick,
     Tts,
     Commands,
 }
@@ -59,11 +63,15 @@ pub struct Voice {
     open: Option<Open>,
     /// The language the voices and the test sentence are shown for (an index into [`SPEECH_LANGS`]).
     lang: usize,
+    /// A look for local speech-to-text servers is running (read on the heartbeat).
+    detecting: bool,
+    /// What the last look found: the chooser's rows are `stt/<server>/<model>` and `stt/other`.
+    found: Vec<SttFound>,
 }
 
 pub fn panel(port: Box<dyn VoicePort>) -> VoicePanel {
     let meta = Meta { id: "voice", aliases: &[], title: "Voice", keywords: KEYWORDS, gate: Gate::EVERYONE, port: "VoicePort", deep_links: &["voice"], tools: tools };
-    Pg::new(meta, crate::AREA, crate::GROUP, Voice { port, status: None, open: None, lang: 0 })
+    Pg::new(meta, crate::AREA, crate::GROUP, Voice { port, status: None, open: None, lang: 0, detecting: false, found: Vec::new() })
 }
 
 fn tools() -> Vec<ToolSpec> {
@@ -73,6 +81,7 @@ fn tools() -> Vec<ToolSpec> {
         ToolSpec::new("voice_engine_status", "List the speech engines found on this computer, which one reads aloud and its voice, for one language. Changes nothing.", r#"{"type":"object","properties":{"language":{"type":"string"}}}"#, false),
         ToolSpec::new("voice_engine_set", "Choose the reading engine of this computer (its id, or automatic) and optionally its voice. The person approves first.", r#"{"type":"object","properties":{"engine":{"type":"string"},"voice":{"type":"string"},"language":{"type":"string"}},"required":["engine"]}"#, true),
         ToolSpec::new("voice_test_sentence", "Say the test sentence of a language with the engine that reads aloud, to hear it. The person approves first.", r#"{"type":"object","properties":{"language":{"type":"string"}}}"#, true),
+        ToolSpec::new("voice_stt_detect", "Look for speech-to-text servers on this computer (a short fixed list of local ports: Lemonade, Ollama and other OpenAI-compatible servers) and list the transcription models each has with the address to use. Changes nothing.", none, false),
         ToolSpec::new("dictation_wording_status", "Say whether dictated text is corrected by the assistant before it lands in the box. Changes nothing.", none, false),
         ToolSpec::new("dictation_wording_set", "Switch the correction of dictated wording on or off. The person approves first.", r#"{"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]}"#, true),
     ]
@@ -95,9 +104,19 @@ impl Voice {
     }
 
     fn engine_form(&self, stt: bool) -> ModalForm {
-        let f = self.port.engine_form(stt);
+        self.engine_form_with(stt, None)
+    }
+
+    /// The engine form; `chosen` is the (address, model) of a model picked from a server found on this computer.
+    fn engine_form_with(&self, stt: bool, chosen: Option<(&str, &str)>) -> ModalForm {
+        let mut f = self.port.engine_form(stt);
+        if let Some((url, model)) = chosen {
+            f.kind = 0;
+            f.target = url.into();
+            f.model = model.into();
+        }
         let kinds: &[&str] = if stt { &["HTTP endpoint (OpenAI-compatible)", "Local command"] } else { &["HTTP endpoint (OpenAI-compatible)", "Local command", "Browser voice"] };
-        let hint = if stt { "whisper-cli -m model.bin -f {wav} -nt -np" } else { "piper -m voice.onnx -f {out}" };
+        let hint = if stt { "http://127.0.0.1:PORT/v1/audio/transcriptions, or: whisper-cli -m model.bin -f {wav} -nt -np" } else { "piper -m voice.onnx -f {out}" };
         let m = ModalForm::new(A_MODAL, if stt { "Speech-to-text engine" } else { "Text-to-speech engine" })
             .choice("Type", kinds, f.kind.min(kinds.len() - 1), "")
             .text("URL or command", &f.target, hint)
@@ -107,6 +126,48 @@ impl Voice {
             m.text("Language hint (optional)", &f.extra, "en")
         } else {
             m.text("Voice (optional)", &f.extra, "alloy, nova, ...")
+        }
+    }
+
+    /// Start the look (it never blocks) and read it at once when the port answered already.
+    fn look_for_stt(&mut self, m: &mut Modals<Kind>) {
+        if self.detecting {
+            return;
+        }
+        self.port.audit("settings.voice.stt.detect", "");
+        if let Err(e) = self.port.start_detect_stt() {
+            return self.say(false, e);
+        }
+        self.detecting = true;
+        self.read_look(m);
+    }
+
+    /// The look has finished: the chooser over the models found, or the form with an honest line when there is nothing to pick.
+    fn read_look(&mut self, m: &mut Modals<Kind>) {
+        let Some(found) = self.port.take_detected_stt() else { return };
+        self.detecting = false;
+        let mut choices = Vec::new();
+        for (i, srv) in found.iter().enumerate() {
+            for (j, model) in srv.models.iter().enumerate() {
+                choices.push(Choice { id: format!("stt/{i}/{j}"), label: format!("{} \u{b7} {model}", srv.name), provider: srv.name.clone(), name: model.clone(), ..Default::default() });
+            }
+        }
+        if choices.is_empty() {
+            let named: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
+            let said = if named.is_empty() {
+                "No speech-to-text server answered on this computer (looked at ports 13305, 8000, 8080 and 11434). Type the address of your server, or a command, yourself.".to_string()
+            } else {
+                format!("{} answered on this computer but lists no speech-to-text model. Type the address yourself, or add a Whisper model to the server first.", named.join(" and "))
+            };
+            self.found = found;
+            m.open_form(Kind::Stt, self.engine_form_with(true, None));
+            return self.say(false, said);
+        }
+        choices.push(Choice { id: "stt/other".into(), label: "Other \u{b7} type the address yourself".into(), provider: "Other".into(), name: "Other (type the address or a command yourself)".into(), ..Default::default() });
+        let group = choices[0].provider.clone();
+        self.found = found;
+        if !m.model_pick(Kind::SttPick, "Speech-to-text model found on this computer", &choices, &group) {
+            m.open_form(Kind::Stt, self.engine_form_with(true, None));
         }
     }
 
@@ -191,6 +252,19 @@ impl Body for Voice {
                 let engines: Vec<String> = h.engines.iter().map(|e| format!("{} ({}): {}{}", e.label, e.id, e.line, if e.chosen { " [chosen]" } else if e.usable { "" } else { " [cannot be used]" })).collect();
                 Ok(format!("Language {}. Reads now: {}. Voice: {} ({} voices). {}{}", h.lang, h.engine, h.voice, h.voices, if engines.is_empty() { "No engine was found.".to_string() } else { engines.join("; ") }, if h.scanning { " The look is still running." } else { "" }))
             }
+            "voice_stt_detect" => {
+                if !self.detecting {
+                    if let Err(e) = self.port.start_detect_stt() {
+                        return Some(Err(e));
+                    }
+                    self.detecting = true;
+                }
+                let Some(found) = self.port.take_detected_stt() else { return Some(Ok("Still looking for speech-to-text servers on this computer; ask again in a moment.".into())) };
+                self.detecting = false;
+                let parts: Vec<String> = found.iter().map(|f| if f.models.is_empty() { format!("{} ({}): no speech-to-text model", f.name, f.base) } else { format!("{} ({}): {} -> {}", f.name, f.base, f.models.join(", "), f.url()) }).collect();
+                self.found = found;
+                Ok(if parts.is_empty() { "No speech-to-text server answered on this computer (looked at ports 13305, 8000, 8080 and 11434).".to_string() } else { parts.join("; ") })
+            }
             "dictation_wording_status" => Ok(if self.port.state().fix_wording { "Dictated text is corrected by the assistant before it lands in the box." } else { "Dictated text is not corrected: it lands in the box as it was heard." }.to_string()),
             "voice_engine_set" | "voice_test_sentence" | "dictation_wording_set" => Err("This asks the person first, so the core's own tool of the same name does it.".into()),
             _ => return None,
@@ -201,7 +275,10 @@ impl Body for Voice {
         &mut self.status
     }
 
-    fn tick(&mut self, _m: &mut Modals<Kind>) {
+    fn tick(&mut self, m: &mut Modals<Kind>) {
+        if self.detecting {
+            self.read_look(m);
+        }
         if let Some(r) = self.port.take_done() {
             self.result(r);
         }
@@ -297,6 +374,9 @@ impl Body for Voice {
                 }
                 self.result(r);
             }
+            // a speech-to-text engine that is not set yet starts with a look at this computer; one that is set opens its form as it was
+            Act::Engine(true) if self.port.engine_form(true).target.is_empty() => self.look_for_stt(m),
+            Act::PickStt => self.look_for_stt(m),
             Act::Engine(stt) => m.open_form(if stt { Kind::Stt } else { Kind::Tts }, self.engine_form(stt)),
             Act::Clear(stt) => {
                 let r = self.port.clear_engine(stt);
@@ -319,6 +399,7 @@ impl Body for Voice {
             return Err("Only an administrator changes the voice engines.".into());
         }
         match k {
+            Kind::SttPick => Ok(String::new()),
             Kind::Commands => {
                 let said = self.port.save_commands(&f.value(0), &f.value(1))?;
                 self.port.audit("settings.voice.commands", "");
@@ -331,6 +412,21 @@ impl Body for Voice {
                 self.port.audit(if stt { "settings.voice.stt" } else { "settings.voice.tts" }, if !stt && d.kind == 2 { "browser" } else { "" });
                 Ok(said)
             }
+        }
+    }
+
+    fn picked(&mut self, k: Kind, id: &str, m: &mut Modals<Kind>) {
+        if k != Kind::SttPick {
+            return;
+        }
+        let at = id.strip_prefix("stt/").and_then(|r| r.split_once('/')).and_then(|(i, j)| Some((i.parse::<usize>().ok()?, j.parse::<usize>().ok()?)));
+        let chosen = at.and_then(|(i, j)| self.found.get(i).and_then(|s| Some((s.url(), s.models.get(j)?.clone(), s.name.clone()))));
+        match chosen {
+            Some((url, model, name)) => {
+                m.open_form(Kind::Stt, self.engine_form_with(true, Some((&url, &model))));
+                self.say(true, format!("{model} on {name}: check the address and Save. A server on this computer needs no key."));
+            }
+            None => m.open_form(Kind::Stt, self.engine_form_with(true, None)),
         }
     }
 
@@ -349,7 +445,7 @@ impl Body for Voice {
         let st = self.status.clone();
         let ci = CInk { th: ink.th, m: ink.m };
         let mut y = ink.status(c, 0.0, 0.0, w, &st);
-        y = working(c, ink, y, w, self.port.busy());
+        y = working(c, ink, y, w, self.port.busy().or_else(|| self.detecting.then(|| "Looking for a speech-to-text server on this computer".to_string())));
         y = ink.para(c, 0.0, y, w, &s.status, iyakki_ui_sdk::size::TypeRole::Body, if s.ready { Tone::Good } else { Tone::Bad }, iyakki_ui_sdk::canvas::TextStyle::Bold);
         if !s.may_use && !admin {
             y = note(c, ink, y, w, "Voice is not enabled for your account: the tests are off.");
@@ -361,6 +457,7 @@ impl Body for Voice {
         stt.push(SRow::new("Test the microphone", "Records a moment and plays it back.", SControl::Chevron, acts.reg(Act::Test(VoiceTest::Mic))));
         stt.push(SRow::new("Test speech to text", "", SControl::Chevron, acts.reg(Act::Test(VoiceTest::Stt))));
         if admin {
+            stt.push(SRow::new("Pick a local speech model", "Looks on this computer for Lemonade and other servers and lists their Whisper models.", SControl::Chevron, acts.reg(Act::PickStt)));
             stt.push(SRow::new("Clear speech-to-text", "Forget the engine and its key.", SControl::Chevron, acts.reg(Act::Clear(true))));
         }
         y = rows::draw(ci, c, 0.0, y, w, &Group::new("Speech to text", stt));

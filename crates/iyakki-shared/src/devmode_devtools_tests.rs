@@ -90,6 +90,33 @@ fn a_widget_has_its_role_value_state_and_whole_text_and_the_focused_field_is_nam
     assert_eq!(s.focused, "", "the old focus line is about classic fields only");
 }
 
+// KI-29100 (written first, seen red): a dialog's text field (the GIT Clone form, the Calendar event form, the FLOWS New flow dialog) is a field of the shell's own
+// list that holds the focus, while its region is described by the app as `field 'Address'` without the focused bit; the focus said `field` with an empty name, so
+// `expect-focus Address` failed. The focus now carries the name of the described field region it lies in, or else the label drawn beside it.
+#[test]
+fn the_focus_of_a_field_the_app_describes_without_the_focused_bit_carries_that_fields_name_ki_29100() {
+    let mut raw = raw_with(vec![(112.0, 204.0, "https://example.org/a.git".to_string())]);
+    raw.hits = vec![("Address".to_string(), rect(100.0, 200.0, 400.0, 32.0)), ("Branch".to_string(), rect(100.0, 250.0, 400.0, 32.0))];
+    raw.widgets = vec![
+        RawWidget { rect: rect(100.0, 200.0, 400.0, 32.0), name: "Address".into(), role: "field".into(), state: 0, value: "https://example.org/a.git".into() },
+        RawWidget { rect: rect(100.0, 250.0, 400.0, 32.0), name: "Branch".into(), role: "field".into(), state: 0, value: String::new() },
+    ];
+    raw.fields = vec![RawField { rect: rect(100.0, 200.0, 400.0, 32.0), focused: true, secret: false }];
+    let s = build(&raw);
+    assert_eq!(s.focus, Some(Focus { role: "field".into(), name: "Address".into(), value: "https://example.org/a.git".into() }));
+    // the second field has the focus: its own name, not the first's
+    raw.fields = vec![RawField { rect: rect(100.0, 250.0, 400.0, 32.0), focused: true, secret: false }];
+    assert_eq!(build(&raw).focus.map(|f| f.name), Some("Branch".to_string()));
+    // a classic field no widget describes takes the label drawn on its row to the left
+    let mut raw = raw_with(vec![(20.0, 14.0, "Title".to_string()), (112.0, 14.0, "Standup".to_string())]);
+    raw.fields = vec![RawField { rect: rect(100.0, 10.0, 300.0, 30.0), focused: true, secret: false }];
+    assert_eq!(build(&raw).focus.map(|f| (f.name, f.value)), Some(("Title".to_string(), "Standup".to_string())));
+    // a password field still gives nothing away, name included
+    let mut raw = raw_with(vec![(20.0, 14.0, "Password".to_string())]);
+    raw.fields = vec![RawField { rect: rect(100.0, 10.0, 300.0, 30.0), focused: true, secret: true }];
+    assert_eq!(build(&raw).focus, Some(Focus { role: "password field".into(), name: String::new(), value: "[hidden]".into() }));
+}
+
 #[test]
 fn a_secret_control_has_no_value_and_a_private_app_gives_names_only() {
     let mut raw = raw_with(vec![]);
@@ -136,6 +163,9 @@ fn key_chords_have_one_spelling_and_what_no_keyboard_makes_here_is_refused() {
         ("shift+tab", "BackTab"),
         ("shift+a", "A"),
         ("shift+left", "Shift+Left"),
+        // KI-48206: a new line in a chat box that sends on Enter
+        ("shift+enter", "Shift+Enter"),
+        ("SHIFT+RETURN", "Shift+Enter"),
         ("ctrl+shift+end", "Ctrl+Shift+End"),
         ("ctrl+alt+3", "Ctrl+Alt+3"),
         ("ctrl+alt+left", "Ctrl+Alt+Left"),

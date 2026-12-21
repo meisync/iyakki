@@ -30,6 +30,31 @@ w.ma_free(p, n);
 if (!result().startsWith('iyakki-display-list')) fail('the view did not draw a display list');
 if (!w.ma_take_out()) fail('the view asked the computer nothing');
 if (!result().split('\n').some((l) => /^call \d+ agents\.agents$/.test(l))) fail('the view did not ask for the runs: ' + result());
+// the phone's tiles (F-MOB-181, F-MOB-188): a fourth line `tiles` opens on the menu, which asks the computer for no runs; a tap on a tile asks for its own call
+{
+  const [p2, n2] = give('Computer\nwork.read work.answer\n12:00\ntiles');
+  w.ma_open(p2, n2, 360, 740, 1);
+  w.ma_free(p2, n2);
+  const frame = result();
+  const said = decodeURIComponent(frame.split('\n').filter((l) => l.startsWith('text ')).map((l) => l.split(' ').pop()).join('\n'));
+  for (const tile of ['AI IDE', 'Workspaces', 'Features']) if (!said.includes(tile)) fail('the tiles menu has no ' + tile + ': ' + said);
+  const tapTile = (frame, name) => {
+    const hit = frame.split('\n').find((l) => l.startsWith('hit ') && decodeURIComponent(l.split(' ').pop()).startsWith(name));
+    if (!hit) fail('no control named ' + name);
+    const [x, y, hw, hh] = hit.split(' ').slice(1, 5).map(Number);
+    const send = (t) => { const [q, m] = give(t); w.ma_input(q, m); w.ma_free(q, m); return result(); };
+    send(`ptr 0 down ${x + hw / 2} ${y + hh / 2} 10`);
+    return send(`ptr 0 up ${x + hw / 2} ${y + hh / 2} 60`);
+  };
+  w.ma_take_out(); // the menu's own questions (the scopes) go first
+  const out0 = result();
+  if (/agents\.agents/.test(out0)) fail('the menu asked for the runs: ' + out0);
+  tapTile(frame, 'Features');
+  if (!w.ma_take_out() || !/^call \d+ features\.page\t\t\t\t0$/m.test(result())) fail('the Features tile did not ask for a page: ' + result());
+  w.ma_open(...give('Computer\nwork.read work.answer\n12:00\ntiles'), 360, 740, 1);
+  tapTile(result(), 'Workspaces');
+  if (!w.ma_take_out() || !/agents\.workspaces/.test(result())) fail('the Workspaces tile did not ask for the workspaces: ' + result());
+}
 if (b) {
   const y = info(b);
   if (JSON.stringify(x.exports) !== JSON.stringify(y.exports)) fail("the committed module's exports differ from a fresh build; run dist/mobile/build-apps.sh");

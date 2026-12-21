@@ -327,6 +327,11 @@ pub fn make_request(cx: &RunCx, id: &str, text: &str, tools: Arc<dyn iyakki_shar
     // a login kept in the person's vault (Copilot): its token goes to this one run as the variable the program reads
     let key = if key_ref.is_empty() { cx.services.agent_vault_token(&cx.session.user, id).map(|(_, t)| t) } else { Some(cx.secrets().resolve(&key_ref, None).map_err(|e| format!("The API key `{key_ref}` could not be read from the vault: {e}. Open Settings → Agents to pick another."))?) };
     let resume = sid.as_ref().and_then(|s| cx.ai().ext_session(s, id));
+    // KI-32300: what a fresh session gets when the agent has lost the old one: this chat's own history (the same `prepare` the built-in run uses) and the message
+    let fresh_prompt: Option<Arc<dyn Fn() -> String + Send + Sync>> = prepare.clone().map(|p| {
+        let (tools3, ask) = (tools.clone(), text.to_string());
+        Arc::new(move || iyakki_shared::assistrun::history_prompt(&p(&tools3.defs()), &ask)) as Arc<dyn Fn() -> String + Send + Sync>
+    });
     let (ai, user) = (cx.ai(), cx.session.user.clone());
     let (tools2, audit, user2) = (tools.clone(), cx.audit.clone(), cx.session.user.clone());
     let (ai2, sid2, aid2) = (ai.clone(), sid.clone(), id.to_string());
@@ -353,6 +358,7 @@ pub fn make_request(cx: &RunCx, id: &str, text: &str, tools: Arc<dyn iyakki_shar
         }),
         on_usage: Arc::new(move |l, m, i, o| ai.usage_record(&user, l, m, i, o)),
         no_tools: false,
+        fresh_prompt,
     })
 }
 
@@ -528,6 +534,15 @@ impl RunStarter for CoreRunStarter {
         system.push_str(&iyakki_shared::bundle_members::preset_note(cx.data_dir(), &cx.session.user));
         // recalling memory and condensing the history happen on the run's own thread, so starting a run never waits
         let mut opts = ContextOptions { use_docs: false, ..Default::default() };
+        // the skills the apps declared (F-ASSIST-58): offered while the app is open on the person's screen, and never for an app the person's role may not use
+        {
+            let mut open: Vec<String> = iyakki_core_api::OfferedTools::listed(&*iyakki_core_api::apptools::shared(), &cx.session.user).into_iter().map(|t| t.app).collect();
+            open.sort();
+            open.dedup();
+            opts.open_apps = open;
+            let reg = iyakki_toolreg::global().read().unwrap_or_else(std::sync::PoisonError::into_inner);
+            opts.hidden_apps = reg.apps().into_iter().filter(|id| iyakki_sec::policy::App::from_id(id).is_some_and(|a| !cx.session.policy.allows_app(a))).map(str::to_string).collect();
+        }
         // a workspace chat: the file scope narrows to the folder and the project kit and its prompt block join (the cluster and the task list are given by name)
         let project = req.project.as_ref().map(|(name, root)| super::chat::ProjectScope { name: name.clone(), root: root.into(), key: format!("ide:{name}"), features: std::path::Path::new(root).join("FEATURES.md"), cluster: cluster.clone() });
         let mut parts = None;

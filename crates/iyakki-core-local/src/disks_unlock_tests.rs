@@ -319,7 +319,7 @@ fn an_unlocked_volume_that_is_not_open_can_be_mounted_with_the_ordinary_plan() {
     d.unmount(&admin(), "sdb1", &sink(&l)).unwrap();
     let snap = d.scan();
     assert!(snap.part("sdb1").unwrap().1.unlocked);
-    let plan = d.plan_mount(&snap, &admin(), "sdb1", &MountOpts { read_only: true, allow_exec: false }).expect("plans as the inner ext4");
+    let plan = d.plan_mount(&snap, &admin(), "sdb1", &MountOpts { read_only: true, allow_exec: false, ..Default::default() }).expect("plans as the inner ext4");
     assert_eq!((plan.dev.as_str(), plan.fstype), ("/dev/mapper/iyakki-sdb1", "ext4"));
     let _ = f;
 }

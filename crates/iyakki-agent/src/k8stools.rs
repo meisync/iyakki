@@ -158,6 +158,10 @@ fn fnv(h: &mut u64, b: &[u8]) {
     }
 }
 
+/// KI-48201: no container engine on this computer is not a dead end. The image is built in the cluster (`image_build`, which needs a builder
+/// image an administrator pinned by digest), so the model is told the next step and not to install an engine.
+pub const NO_ENGINE: &str = "neither podman nor docker is installed on this computer, and the person should not install one: build the image in the cluster instead. Next step: call image_builder_status; if a builder image is set, call image_build with the folder (dir), the app name, its licence (ask the person, never guess) and the port the app listens on, and use the image it returns in the manifest; if no builder image is set, tell the person that an administrator has to pin one by digest (image_builder_set), and stop there; do not install docker or podman, and do not write a summary that says the deployment cannot be done";
+
 /// A short hash of the files under `dir` (names and contents; build output and VCS folders skipped), so each change to the
 /// source is a new tag and the rollout happens.
 pub fn content_tag(dir: &Path) -> String {
@@ -641,7 +645,7 @@ impl K8sTools {
                     if previous {
                         a.push("--previous");
                     }
-                    let o = kc.read(&a);
+                    let o = kc.read_log(&a);
                     if o.ok() {
                         let text = if o.stdout.trim().is_empty() { "(the container wrote nothing to stdout or stderr)".to_string() } else { o.stdout.clone() };
                         if let Ok(f) = write_evidence(dir, &format!("{name}__{c}{}.log", if previous { ".previous" } else { "" }), &text) {
@@ -1114,7 +1118,7 @@ impl K8sTools {
 
     /// (engine, argv, build directory, tag)
     fn build_plan(&self, args: &Value) -> Result<(&'static str, Vec<String>, PathBuf, String), String> {
-        let engine = self.engine().ok_or("neither podman nor docker is installed; install podman (preferred) and try again")?;
+        let engine = self.engine().ok_or(NO_ENGINE)?;
         let dir = crate::workspace::resolve_in(&self.root, arg(args, "dir"))?;
         if !dir.is_dir() {
             return Err(if dir.exists() { crate::scope::explain_io(&std::io::Error::from_raw_os_error(20), &dir.join("Dockerfile"), "build in") } else { crate::scope::explain_io(&std::io::Error::from_raw_os_error(2), &dir, "build in") });
@@ -1199,7 +1203,7 @@ impl K8sTools {
 
     /// (one line for the approval, the commands for the preview)
     fn load_plan(&self, image: &str) -> (String, String) {
-        let Some(engine) = self.engine() else { return ("neither podman nor docker is installed".into(), "install podman first".into()) };
+        let Some(engine) = self.engine() else { return ("neither podman nor docker is installed".into(), "the image is built in the cluster instead: image_builder_status, then image_build".into()) };
         let r = reference(image);
         if self.is_test_image(&r) {
             return ("cannot: test images are never loaded or pushed".into(), "build the runtime image without a target".into());
@@ -1232,7 +1236,7 @@ impl K8sTools {
         if let Some(e) = self.read_only() {
             return Err(e);
         }
-        let engine = self.engine().ok_or("neither podman nor docker is installed; install podman (preferred) and try again")?;
+        let engine = self.engine().ok_or(NO_ENGINE)?;
         let r = reference(arg(args, "image"));
         if r.is_empty() || r.len() > 200 || r.chars().any(|c| c.is_whitespace() || c.is_control()) {
             return Err("give the image reference deploy_build returned".into());
@@ -1496,7 +1500,7 @@ pub fn starter_manifest(name: &str, image: &str, port: u16) -> String {
 
 /// The system prompt line for a workspace chat with a connected cluster.
 pub fn prompt_line(p: &ClusterProfile, ns: &str) -> String {
-    format!("\nA Kubernetes cluster is already connected: {} (namespace {ns}). Use the k8s_* and deploy_* tools (k8s_status first). If deploy_load says there is no registry, offer registry_setup. Never start, install or stop k3s or any cluster, and never try: it is refused. To deploy: keep the Dockerfile, the app files and package.json in ONE folder and pass that folder as dir to deploy_build (a COPY that matches no file is refused before building), then deploy_load, then k8s_apply a manifest and deploy_status; the person approves each write. The namespace {ns} is created for you on the first apply: never write or apply a Namespace manifest; omit metadata.namespace from manifests or use that name. Before pushing, the person can run the unit tests in a container: deploy_build with target=test (a `test` stage in a multi-stage Dockerfile; never deploy an image whose tests failed); after the rollout, run the integration-test image with deploy_run_job. To clean up when the work is done, call k8s_stop_env (stop, keeps data) or k8s_teardown (removes the namespace); never run kubectl delete namespace by hand and never try k8s_delete kind=all. Bugs and failures get their own board row with a B- id (never an F- row): call bug_report with the failing pods so their logs are captured, fix, verify, and attach the passing run.", p.describe())
+    format!("\nA Kubernetes cluster is already connected: {} (namespace {ns}). Use the k8s_* and deploy_* tools (k8s_status first). If deploy_load says there is no registry, offer registry_setup. Never start, install or stop k3s or any cluster, and never try: it is refused. If deploy_build says there is no podman or docker, build in the cluster with image_build (image_builder_status first) and never install an engine. To deploy: keep the Dockerfile, the app files and package.json in ONE folder and pass that folder as dir to deploy_build (a COPY that matches no file is refused before building), then deploy_load, then k8s_apply a manifest and deploy_status; the person approves each write. The namespace {ns} is created for you on the first apply: never write or apply a Namespace manifest; omit metadata.namespace from manifests or use that name. Before pushing, the person can run the unit tests in a container: deploy_build with target=test (a `test` stage in a multi-stage Dockerfile; never deploy an image whose tests failed); after the rollout, run the integration-test image with deploy_run_job. To clean up when the work is done, call k8s_stop_env (stop, keeps data) or k8s_teardown (removes the namespace); never run kubectl delete namespace by hand and never try k8s_delete kind=all. Bugs and failures get their own board row with a B- id (never an F- row): call bug_report with the failing pods so their logs are captured, fix, verify, and attach the passing run.", p.describe())
 }
 
 #[cfg(test)]
@@ -1793,6 +1797,22 @@ mod tests {
         assert!(t.call("deploy_build", &args).unwrap_err().contains("neither podman nor docker"));
     }
 
+    /// KI-48201: with no container engine the build is not a dead end: the answer names the in-cluster route (`image_builder_status`, then
+    /// `image_build`), says not to install docker or podman, and the connected-cluster line of the prompt carries the same step.
+    #[test]
+    fn no_container_engine_points_to_the_in_cluster_build_with_the_next_step() {
+        let root = tmp("noengine");
+        let r = Arc::new(FakeRunner::new(&["kubectl"]));
+        let t = K8sTools::new(r, profile(true), "shop-dev", "Shop", &root, Arc::new(|_, _| {}));
+        for (tool, a) in [("deploy_build", json!({"dir": "app", "image": "web"})), ("deploy_load", json!({"image": "web:1"}))] {
+            let e = t.call(tool, &a).unwrap_err();
+            assert!(e.contains("neither podman nor docker"), "{tool}: {e}");
+            assert!(e.contains("image_builder_status") && e.contains("image_build") && e.contains("do not install docker or podman"), "{tool}: {e}");
+        }
+        let line = prompt_line(&profile(true), "shop-dev");
+        assert!(line.contains("no podman or docker") && line.contains("image_build"), "{line}");
+    }
+
     #[test]
     fn load_imports_into_k3s_without_sudo_and_explains_the_two_fixes_when_root_is_needed() {
         let g = rig("import", true);
@@ -2067,7 +2087,7 @@ mod tests {
         let dir = g.root.join("ev");
         g.t.capture_evidence(&dir, &["web".to_string()], 300, "").unwrap();
         let t = std::fs::read_to_string(dir.join("web-7d9f8-abcde__sidecar.log")).unwrap();
-        assert!(t.starts_with("FIRSTLINE") && t.ends_with("LASTLINE") && t.contains("bytes cut from the middle") && t.len() < crate::bugs::MAX_FILE + 200, "{}", t.len());
+        assert!(t.starts_with("FIRSTLINE") && t.ends_with("LASTLINE") && t.contains("bytes cut from the middle") && t.len() < crate::bugs::MAX_FILE + 200, "len {} start {:?} end {:?}", t.len(), t.chars().take(30).collect::<String>(), t.chars().rev().take(30).collect::<String>());
     }
 
     #[test]

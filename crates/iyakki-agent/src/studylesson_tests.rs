@@ -98,3 +98,101 @@ fn the_placeholder_passes_the_same_sanitiser_as_every_other_drawing() {
     assert!(crate::story::sanitize_svg(&s).is_ok(), "{s}");
     assert_ne!(placeholder_svg("a"), placeholder_svg("b"));
 }
+
+// ---- KI-41300: the lesson writer calls the picture model only when the person switched lesson pictures on ----
+
+mod lesson_pictures {
+    use super::*;
+    use crate::chat::{ChatBackend, Message};
+    use iyakki_shared::studylesson::{generate, Hooks, LessonHost};
+    use std::sync::atomic::{AtomicBool, AtomicUsize};
+    use std::sync::Arc;
+
+    struct Chat;
+    impl ChatBackend for Chat {
+        fn complete(&self, m: &[Message]) -> Result<String, String> {
+            // The lesson text asks for a picture; the drawing request (an SVG) is answered with a small one.
+            if m[0].content.contains("teaching illustration") {
+                return Ok("<svg viewBox=\"0 0 400 240\"><rect width=\"400\" height=\"240\" fill=\"#ffffff\"/></svg>".into());
+            }
+            Ok(REPLY.to_string())
+        }
+    }
+
+    struct Host {
+        st: Arc<StudyStore>,
+        on: bool,
+        model: bool,
+        fail: bool,
+        calls: AtomicUsize,
+    }
+    impl LessonHost for Host {
+        fn study(&self) -> &StudyStore {
+            &self.st
+        }
+        fn has_image_model(&self) -> bool {
+            self.model
+        }
+        fn lesson_pictures_on(&self) -> bool {
+            self.on
+        }
+        fn generate_image(&self, _p: &str, _s: &str) -> Result<Vec<u8>, String> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if self.fail { Err("image helper exited with 139".into()) } else { Ok(b"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 240\"><rect width=\"400\" height=\"240\" fill=\"#ffffff\"/><circle cx=\"200\" cy=\"120\" r=\"50\" fill=\"#3366cc\"/></svg>".to_vec()) }
+        }
+    }
+
+    fn run(tag: &str, on: bool, model: bool, fail: bool) -> (Result<iyakki_shared::studylesson::Lesson, String>, usize, Vec<String>) {
+        let (st, _, _) = store(tag);
+        let p = plan(&st, 2);
+        let host = Host { st: Arc::new(st), on, model, fail, calls: AtomicUsize::new(0) };
+        let stop = AtomicBool::new(false);
+        let mut phases: Vec<String> = Vec::new();
+        let (mut on_text, mut on_pic) = (|_: &_| {}, |_: usize, _: &str, _: &[u8]| {});
+        let mut on_phase = |s: &str| phases.push(s.to_string());
+        let mut h = Hooks { on_text: &mut on_text, on_pic: &mut on_pic, on_phase: &mut on_phase, stop: &stop };
+        let r = generate(&Chat, &host, "amy", &p, 1, 0, &mut h);
+        (r, host.calls.load(std::sync::atomic::Ordering::SeqCst), phases)
+    }
+
+    #[test]
+    fn with_lesson_pictures_off_the_picture_model_is_never_called_even_when_the_server_lists_one() {
+        let (r, calls, _) = run("pic-off", false, true, false);
+        let l = r.unwrap();
+        assert_eq!(calls, 0, "the picture model must not be called");
+        assert!(l.pictures.iter().all(|p| p.how != "image model"), "{:?}", l.pictures);
+    }
+
+    #[test]
+    fn with_lesson_pictures_on_and_a_picture_model_the_model_draws() {
+        let (r, calls, phases) = run("pic-on", true, true, false);
+        let l = r.unwrap();
+        assert!(calls >= 1);
+        assert!(!l.pictures.is_empty(), "{phases:?}");
+        assert_eq!(l.pictures[0].how, "image model");
+    }
+
+    #[test]
+    fn a_failing_picture_call_writes_the_lesson_without_pictures_says_so_once_and_is_not_retried() {
+        let (r, calls, phases) = run("pic-fail", true, true, true);
+        let l = r.unwrap();
+        assert_eq!(calls, 1, "one call, no retry");
+        assert!(l.pictures.is_empty() && l.sections.iter().all(|s| s.pics.is_empty()), "no pictures: {:?}", l.pictures);
+        assert!(l.sections.iter().any(|s| s.text.contains("loop")), "the text stays");
+        let said: Vec<&String> = phases.iter().filter(|p| p.contains("without pictures")).collect();
+        assert_eq!(said.len(), 1, "{phases:?}");
+        assert!(said[0].contains("139"), "the reason is named: {said:?}");
+    }
+}
+
+#[test]
+fn the_lesson_pictures_setting_is_a_dev_config_key_off_by_default_and_a_chat_tool_that_asks() {
+    let def = crate::devmode::config::DEFS.iter().find(|d| d.key == "learn.lesson_pictures").expect("listed in `dev config list`");
+    assert_eq!(def.ty, crate::devmode::config::Ty::Bool);
+    assert!(!iyakki_shared::settings::Settings::default().learn_lesson_pictures, "off by default");
+    let d = crate::study_tools::defs(false);
+    let t = d.iter().find(|d| d.spec.name == "learn_pictures_set").expect("a chat tool");
+    assert_eq!(t.risk, crate::agent::Risk::Ask);
+    assert!(crate::study_tools::NAMES.contains(&"learn_pictures_set"));
+    assert!(crate::study_tools::describe("learn_pictures_set", &serde_json::json!({"on": true})).unwrap().contains("let the lesson writer use"));
+}

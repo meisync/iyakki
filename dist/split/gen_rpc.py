@@ -140,7 +140,7 @@ def main():
             if not m['args'].lstrip().startswith('&self') and not re.match(r'^self:\s*Arc<Self>', m['args'].strip()): why = why or f"{m['fn']} has no `&self` receiver"
             if any(':' not in a and not re.match(r'^&?\s*(mut\s+)?self\b', a) for a in split_args(m['args'])): why = why or f"{m['fn']} has a signature the parser cannot read"
             if m['gen'] and t + '::' + m['fn'] not in unserved and not m.get('manual'): why = why or f"{m['fn']} is generic"
-            if m['cls'] == 'H':
+            if m['cls'] == 'H' and not (m.get('manual') and not handle_of(m['ret'])):
                 h = handle_of(m['ret'])
                 if h and h[2] not in names and (m['body'] or h[0]):
                     # a handle of a trait that is not served: the trait's own default answers, or the quiet value (None / Err) of the answer

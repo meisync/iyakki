@@ -270,3 +270,36 @@ fn a_restart_refused_on_the_card_leaves_one_system_audit_line_and_a_shell_refusa
     assert!(String::from_utf8_lossy(&ask("power").body).contains("pending"));
     assert_eq!(lines.lock().unwrap().len(), 1);
 }
+
+#[test]
+fn a_request_the_computer_cancels_leaves_no_card_no_banner_and_no_pending_entry() {
+    // KI-28402: the dev client gave up after two minutes but the card, the banner and the entry in shell.json stayed (each poll even renewed them)
+    let r = rig("rg-cancel");
+    put_keys(&r);
+    let adm = Role::Admin.template();
+    let laptop = r.dm.keys().into_iter().find(|k| k.name == "laptop").unwrap();
+    let mac = r.dm.keys().into_iter().find(|k| k.name == "shelly").unwrap();
+    let audit = |_: &str, _: &str| {};
+    let post = |k: &DevKey, path: &str, body: &str| call_audited(&r, k, &adm, &audit, "POST", path, &[], body.as_bytes()).unwrap();
+    assert!(String::from_utf8_lossy(&post(&laptop, "/v1/dev/grant/ask", r#"{"kind":"power"}"#).body).contains("pending"));
+    assert!(String::from_utf8_lossy(&post(&mac, "/v1/dev/grant/ask", r#"{"kind":"shell"}"#).body).contains("pending"));
+    assert_eq!(r.dm.shell_pending().len(), 2);
+    // only the computer's own request of that kind goes
+    let c = post(&laptop, "/v1/dev/grant/cancel", r#"{"kind":"shell"}"#);
+    assert_eq!(c.status, 200);
+    assert_eq!(r.dm.shell_pending().len(), 2, "another kind is not cancelled");
+    let c = post(&laptop, "/v1/dev/grant/cancel", r#"{"kind":"power"}"#);
+    assert_eq!(c.status, 200);
+    let left = r.dm.shell_pending();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].computer, "shelly", "the other computer's request stays");
+    assert_eq!(r.dm.shell_banner().as_deref(), Some("SHELL REQUEST from shelly"));
+    let on_disk = std::fs::read_to_string(r.dir.join("devmode/shell.json")).unwrap();
+    assert!(!on_disk.contains("laptop"), "the entry is removed from shell.json too: {on_disk}");
+    // nothing to approve any more; a second request after the cancelled one is a new request that can be answered
+    assert!(r.dm.shell_approve(&adm, "root", "laptop", 5).unwrap_err().contains("no request waiting"));
+    post(&laptop, "/v1/dev/grant/ask", r#"{"kind":"power"}"#);
+    assert!(r.dm.shell_approve(&adm, "root", "laptop", 5).is_ok());
+    // cancelling when nothing waits is harmless
+    assert_eq!(post(&laptop, "/v1/dev/grant/cancel", r#"{"kind":"patch"}"#).status, 200);
+}

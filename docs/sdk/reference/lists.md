@@ -390,7 +390,7 @@ reached by name through [`crate::icons::shapes`] and `Canvas::icon`; the names a
 The names this file adds (also answered by `icons::shapes`).
 
 ```rust
-pub const NAV_NAMES: [&str; 34] = [ , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , ]
+pub const NAV_NAMES: [&str; 39] = [ , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , ]
 ```
 
 ### fn `shapes`

@@ -572,3 +572,50 @@ fn the_driver_is_loaded_with_dynamic_power_management_and_the_slot_is_let_to_sle
     assert!(allow_power_saving(&root).is_empty(), "nothing to change the second time");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ---- guards (KI-45501): vendor firmware is never shipped, and a package without it is not an install
+
+#[test]
+fn a_package_without_gsp_firmware_is_refused_by_the_stage() {
+    let d = tmp("nofw");
+    fake_package(&d.join("x"), NVIDIA_VERSION);
+    std::fs::remove_dir_all(d.join("x/firmware")).unwrap();
+    let l = Layout::new(&d.join("data"));
+    let e = stage(&d.join("x"), &l).unwrap_err();
+    assert!(e.contains("GSP firmware") && e.contains("gsp_"), "{e}");
+    assert!(!l.staged(), "a stage without firmware is not marked as staged");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn no_vendor_gpu_firmware_is_in_the_repository_and_the_image_list_does_not_name_it() {
+    // NVIDIA's GSP files are under NVIDIA's licence: downloaded at the person's click, never in the repository or an image
+    fn walk(dir: &Path, found: &mut Vec<PathBuf>, depth: usize) {
+        if depth > 12 {
+            return;
+        }
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            let p = e.path();
+            let Ok(m) = std::fs::symlink_metadata(&p) else { continue };
+            if m.is_dir() {
+                if !matches!(n.as_str(), "target" | ".git" | "node_modules" | "output" | "dl") && !n.starts_with("target-") {
+                    walk(&p, found, depth + 1);
+                }
+            } else if n.starts_with("gsp_") && n.ends_with(".bin") {
+                found.push(p);
+            }
+        }
+    }
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found = Vec::new();
+    for top in ["crates", "dist", "legal", "docs"] {
+        walk(&root.join(top), &mut found, 0);
+    }
+    assert!(found.is_empty(), "vendor GPU firmware must not be in the repository: {found:?}");
+    let keep = repo_file("dist/buildroot/board/iyakki/pc-firmware.keep");
+    assert!(!keep.lines().any(|l| !l.trim_start().starts_with('#') && (l.contains(NVIDIA_VERSION) || l.contains("gsp_"))), "the image's firmware list must not name NVIDIA's own driver firmware");
+    // and the place it goes to at the click is on the data volume, under the driver version
+    assert_eq!(stage_firmware_dir(Path::new("/var/lib/iyakki"), NVIDIA_VERSION), Layout::new(Path::new("/var/lib/iyakki")).firmware());
+    assert!(Layout::new(Path::new("/var/lib/iyakki")).firmware().join("nvidia").join(NVIDIA_VERSION).starts_with("/var/lib/iyakki/gpu/nvidia"));
+}

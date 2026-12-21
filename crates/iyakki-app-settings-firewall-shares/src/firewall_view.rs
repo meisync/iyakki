@@ -80,6 +80,8 @@ impl FirewallPanel {
                                     Err(e) => self.fail(e),
                                 },
                                 Act::Remove(p, ids) => self.remove(p, &ids),
+                                Act::DeleteRule(id) => self.delete_rule(id),
+                                Act::DeleteOut(kind, id) => self.change_out(kind, id, true),
                             }
                         }
                     }

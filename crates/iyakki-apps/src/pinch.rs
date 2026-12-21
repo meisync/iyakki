@@ -24,13 +24,16 @@ pub struct PinchTracker {
     sent: f64,
     total: f64,
     started: bool,
+    /// The last spread taken as true, and a far-off value seen once that waits for a second like it (a finger mis-read for a frame).
+    last_d: f64,
+    doubt: Option<f64>,
 }
 
 impl PinchTracker {
     /// The fingers landed `d0` apart (any unit; only the ratio counts).
     pub fn new(d0: f64) -> PinchTracker {
         let d0 = d0.max(1e-6);
-        PinchTracker { d0, key_d: d0, sent: 1.0, total: 1.0, started: false }
+        PinchTracker { d0, key_d: d0, sent: 1.0, total: 1.0, started: false, last_d: d0, doubt: None }
     }
 
     /// Whether a pinch has begun (so the gesture is a pinch and no swipe or scroll).
@@ -45,7 +48,23 @@ impl PinchTracker {
 
     /// The fingers are now `d` apart, their middle at `mid`.
     pub fn update(&mut self, d: f64, mid: (i32, i32), out: &mut Vec<Event>) {
-        let d = d.max(1e-6);
+        let mut d = d.max(1e-6);
+        // a spread that jumps to more than three and a half times or under a third of the last one in a single frame is a mis-read until a second frame says the
+        // same (the HP touch screen swung the scale 0.4x to 5.1x); a real quick spread is told one frame later
+        let jump = d / self.last_d;
+        if !(0.3..=3.5).contains(&jump) {
+            match self.doubt.take() {
+                Some(w) if (d / w - 1.0).abs() <= 0.25 => {}
+                _ => {
+                    self.doubt = Some(d);
+                    return;
+                }
+            }
+        } else {
+            self.doubt = None;
+        }
+        self.last_d = d;
+        d = d.max(1e-6);
         self.total = (d / self.d0).clamp(0.001, 100.0);
         if !self.started {
             if self.total < START_RATIO && self.total > 1.0 / START_RATIO {
@@ -105,6 +124,22 @@ mod tests {
         let mut more = Vec::new();
         t.end(&mut more);
         assert!(more.is_empty(), "the end is told once");
+    }
+
+    /// Owner 2026-12-17 (HP): the scale swung from 0.4x to 5.1x within seconds: single frames where one finger was mis-read (or lifting)
+    /// must not move the zoom.
+    #[test]
+    fn single_frame_spikes_of_the_spread_do_not_swing_the_scale() {
+        let mut t = PinchTracker::new(100.0);
+        let mut out = Vec::new();
+        // a real spread to 1.5 times with spikes (a finger mis-read for one frame: 4 times, then a collapse) in between
+        for d in [110.0, 120.0, 500.0, 130.0, 140.0, 20.0, 150.0, 150.0, 600.0, 150.0] {
+            t.update(d, (0, 0), &mut out);
+        }
+        let p = pinches(&out);
+        assert!(!p.is_empty(), "the real spread is still followed: {out:?}");
+        assert!(p.iter().all(|s| (1000..=1600).contains(s)), "no spike reaches the scale: {p:?}");
+        assert!(t.total() > 1.3 && t.total() < 1.6, "{}", t.total());
     }
 
     #[test]

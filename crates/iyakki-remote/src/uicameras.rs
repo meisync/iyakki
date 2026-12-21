@@ -36,6 +36,12 @@ pub fn feed_over(hub: Arc<Hub>, policy_of: Arc<dyn Fn(&str) -> Option<Policy> + 
 
 /// The core's camera feed over `usb` (the machine's cameras): the hub of the installation is made through the services' camera facet. A reason
 /// is returned when no hub could be made, never an empty feed that says nothing.
+/// `iyakki camera-modes [--measure] [--seconds N] [--size WxH]` (F-CAM-23, F-CAM-24; `dist/hwtest/camera-modes.sh`): the video nodes of this
+/// computer with their modes and, on request, the rate that really arrives. The core binary calls it; the code is `iyakki_camio::cli`.
+pub fn camera_modes_cli(args: &[String]) -> i32 {
+    iyakki_camio::cli::cli_main(args)
+}
+
 pub fn core_feed(env: &ShellEnv, usb: Arc<dyn UsbProvider>) -> Result<Arc<dyn CameraFeed>, String> {
     let (audit, store) = (env.audit.clone(), env.store.clone());
     let names = store.clone();

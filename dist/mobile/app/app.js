@@ -451,6 +451,8 @@ function computerSheet(c) {
         parts.push(d);
       } else if (sec.id === 'openas') {
         parts.push(el('h3', sec.title), rlist(sec.title, sec.choices, (ch) => { draft = CM.edit(draft, { view: ch.value }); root(); }));
+      } else if (sec.id === 'tiles') {
+        parts.push(el('h3', sec.title), rlist(sec.title, sec.choices, (ch) => { draft = CM.edit(draft, { tiles: ch.value === 'on' }); root(); }));
       } else if (sec.id === 'connection') {
         parts.push(el('h3', sec.title), rlist(sec.title, sec.choices, (ch) => choose(ch.value, !ch.value ? 'off' : ch.picked ? VP.computerChoice(draft.c, vlist()).mode : 'when')));
         if (sec.use.length) parts.push(rlist('Use it', sec.use, (ch) => choose(VP.computerChoice(draft.c, vlist()).profile, ch.value)));
@@ -602,7 +604,7 @@ async function connectInner(c, token, anyway, panel) {
   // Mobile view shows its Remote screen and says so itself; a computer set to Remote screen, and a panel, are opened as before.
   const panelOf = panel === 'clip' || panel === 'files' ? panel : '';
   const mobile = c.view !== 'screen' && !panelOf;
-  const query = [c.pin ? `pin=${c.pin}` : '', panelOf ? `panel=${panelOf}` : '', mobile ? 'view=mobile' : '', mobile && (c.custom || c.name) ? `name=${encodeURIComponent(CM.barName(c))}` : ''].filter(Boolean).join('&');
+  const query = [c.pin ? `pin=${c.pin}` : '', panelOf ? `panel=${panelOf}` : '', mobile ? 'view=mobile' : '', CM.tilesParam(c, mobile), mobile && (c.custom || c.name) ? `name=${encodeURIComponent(CM.barName(c))}` : ''].filter(Boolean).join('&');
   const url = `https://${addr}/connect` + (query ? `?${query}` : '') + (token ? `#${token}` : '');
   if (shell) shell.open(CM.nameOf(c) || addr, addr, c.pin || '', url);
   else window.open(url, '_blank', 'noopener');

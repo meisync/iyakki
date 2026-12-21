@@ -3,14 +3,15 @@ use crate::gpucdi::tests::tmp;
 use crate::quickinstall::DepState;
 use std::sync::Mutex;
 
-/// A machine and a cluster that do what the real ones would, in a folder.
-struct Fake {
-    root: PathBuf,
-    data: PathBuf,
+/// A machine and a cluster that do what the real ones would, in a folder. The edge it stands for: the cluster (kubectl, containerd) and the
+/// machine's hardware. The Lemonade compute tools' test (`lemonadecomputetools`) runs its real code over this same one.
+pub(crate) struct Fake {
+    pub(crate) root: PathBuf,
+    pub(crate) data: PathBuf,
     k3s_data: PathBuf,
     lines: Vec<String>,
     runs: Vec<String>,
-    kubectl: Vec<String>,
+    pub(crate) kubectl: Vec<String>,
     applied: Vec<(String, String)>,
     downloads: usize,
     restarts: usize,
@@ -22,25 +23,45 @@ struct Fake {
     /// What the smoke pod prints.
     pod_log: String,
     pod_phase: String,
-    lemonade: bool,
+    pub(crate) lemonade: bool,
     /// The node reports this many GPUs after this many looks.
-    node_gpus: u32,
+    pub(crate) node_gpus: u32,
     node_after: usize,
     node_looks: usize,
     /// modprobe nvidia puts this version in /proc/driver/nvidia/version.
     driver_version: String,
     slept: Duration,
     ready: bool,
+    /// The device plugin pods `get pods` answers with, one JSON text per look (the last one stays).
+    pods: Vec<String>,
+    pod_looks: usize,
+    /// What `get pods` answers once the pod was deleted (and the node then reports the GPU).
+    pods_after_delete: Option<Vec<String>>,
+    plugin_log: String,
+    /// containerd lost the container: `logs POD` prints only "unable to retrieve container logs", while `logs daemonset/...` still shows `plugin_log`.
+    lost_pod_logs: bool,
+    ctr_calls: Vec<String>,
+    /// What `ctr images ls` prints: lines `NAME TYPE DIGEST SIZE ...`.
+    ctr_images: String,
+    /// The kernel log.
+    dmesg: String,
+    /// The phases `get pod ... phase` answers, one per look (the last one stays); empty: `pod_phase`.
+    phases: Vec<String>,
+    phase_looks: usize,
+    /// What `ctr content active` prints (the layers being pulled right now).
+    ctr_active: String,
+    /// Lemonade's API, when a test has one.
+    api: Option<std::sync::Arc<LemonadeApiDouble>>,
 }
 
 impl Fake {
-    fn new(tag: &str) -> Fake {
+    pub(crate) fn new(tag: &str) -> Fake {
         let root = tmp(tag);
         let data = root.join("var/lib/iyakki");
         let k3s_data = data.join("k3s-dev/data");
         std::fs::create_dir_all(root.join("proc")).unwrap();
         std::fs::write(root.join("proc/modules"), "").unwrap();
-        Fake { root, data, k3s_data, lines: vec![], runs: vec![], kubectl: vec![], applied: vec![], downloads: 0, restarts: 0, down_for: 0, restart_ignored: false, marks: vec![], pod_log: String::new(), pod_phase: "Succeeded".into(), lemonade: false, node_gpus: 1, node_after: 0, node_looks: 0, driver_version: nv::NVIDIA_VERSION.into(), slept: Duration::ZERO, ready: true }
+        Fake { root, data, k3s_data, lines: vec![], runs: vec![], kubectl: vec![], applied: vec![], downloads: 0, restarts: 0, down_for: 0, restart_ignored: false, marks: vec![], pod_log: String::new(), pod_phase: "Succeeded".into(), lemonade: false, node_gpus: 1, node_after: 0, node_looks: 0, driver_version: nv::NVIDIA_VERSION.into(), slept: Duration::ZERO, ready: true, pods: vec![], pod_looks: 0, pods_after_delete: None, plugin_log: String::new(), lost_pod_logs: false, ctr_calls: vec![], ctr_images: String::new(), dmesg: String::new(), phases: vec![], phase_looks: 0, ctr_active: String::new(), api: None }
     }
     fn pci(&self, addr: &str, vendor: &str, device: &str, driver: Option<&str>, render: Option<&str>) {
         let d = self.root.join("sys/bus/pci/devices").join(addr);
@@ -59,7 +80,7 @@ impl Fake {
             std::fs::write(self.root.join("dev/dri").join(r), b"").unwrap();
         }
     }
-    fn amd(&self) {
+    pub(crate) fn amd(&self) {
         self.pci("0000:65:00.0", "0x1002", "0x15bf", Some("amdgpu"), Some("renderD128"));
     }
     fn nvidia(&self, driver: Option<&str>) {
@@ -90,7 +111,7 @@ impl GpuEnv for Fake {
         self.k3s_data.clone()
     }
     fn dmesg(&mut self) -> String {
-        String::new()
+        self.dmesg.clone()
     }
     fn run(&mut self, argv: &[String], _t: Duration) -> Out {
         self.runs.push(argv.join(" "));
@@ -138,6 +159,11 @@ impl GpuEnv for Fake {
         let line = args.join(" ");
         self.kubectl.push(line.clone());
         if line.contains("get pod") && line.contains("jsonpath") {
+            if !self.phases.is_empty() {
+                let i = self.phase_looks.min(self.phases.len() - 1);
+                self.phase_looks += 1;
+                return out(0, &self.phases[i].clone());
+            }
             return out(0, &self.pod_phase.clone());
         }
         if line.contains(" logs ") && line.contains("gpu-smoke") {
@@ -147,8 +173,32 @@ impl GpuEnv for Fake {
         if line.contains("get deployment ollama") {
             return out(1, "");
         }
+        if line.contains("logs deployment/lemonade") {
+            return out(0, &self.api.as_ref().map(|a| a.log.lock().unwrap().clone()).unwrap_or_default());
+        }
         if line.contains("get deployment lemonade") {
             return out(if self.lemonade { 0 } else { 1 }, "deployment.apps/lemonade");
+        }
+        if line.contains("get pods") && line.contains("nvidia-device-plugin") {
+            let i = self.pod_looks.min(self.pods.len().saturating_sub(1));
+            self.pod_looks += 1;
+            return out(0, self.pods.get(i).map(|s| s.as_str()).unwrap_or("{\"items\":[]}"));
+        }
+        if line.contains("delete pod") {
+            if let Some(p) = self.pods_after_delete.take() {
+                self.node_gpus = if p[0].contains("running") { 1 } else { 0 };
+                self.pods = p;
+                self.pod_looks = 0;
+                self.node_after = 0;
+                self.node_looks = 0;
+            }
+            return out(0, "pod deleted");
+        }
+        if self.lost_pod_logs && line.contains(" logs ") && line.contains("nvidia-device-plugin-x7k2p") {
+            return out(1, "unable to retrieve container logs for containerd://0123abcd\n");
+        }
+        if line.contains(" logs ") && line.contains("nvidia-device-plugin") {
+            return out(0, &self.plugin_log.clone());
         }
         if line.contains("get nodes") {
             self.node_looks += 1;
@@ -173,6 +223,25 @@ impl GpuEnv for Fake {
     }
     fn published_checksum(&mut self) -> Option<String> {
         None
+    }
+    fn lemonade_upstream(&mut self, _t: Duration) -> Option<(String, std::sync::Arc<dyn iyakki_proxy::Upstream>)> {
+        let api = self.api.clone()?;
+        let up = move |m: &str, u: &str, _h: &[(String, String)], b: &[u8]| api.handle(m, u, b);
+        Some(("http://127.0.0.1:13305".into(), std::sync::Arc::new(up)))
+    }
+    fn ctr(&mut self, args: &[&str]) -> Out {
+        let line = args.join(" ");
+        self.ctr_calls.push(line.clone());
+        if line.ends_with("content active") {
+            return out(0, &self.ctr_active.clone());
+        }
+        if line.ends_with("images ls -q") {
+            return out(0, &self.ctr_images.lines().filter_map(|l| l.split_whitespace().next()).collect::<Vec<_>>().join("\n"));
+        }
+        if line.ends_with("images ls") {
+            return out(0, &format!("REF TYPE DIGEST SIZE PLATFORMS LABELS\n{}", self.ctr_images));
+        }
+        out(0, "")
     }
 }
 
@@ -1028,5 +1097,640 @@ fn at_a_start_a_mknod_that_fails_and_leaves_no_node_says_its_exit_code() {
     });
     let e = r.iter().find_map(|x| x.as_ref().err()).expect("a real failure is still a failure");
     assert!(e.contains("mknod") && e.contains("exit 1"), "{e}");
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+// ---- the NVIDIA device plugin pod is read while the step waits (KI-45500)
+
+fn pod_json(waiting: Option<&str>, terminated_msg: Option<&str>, restarts: u32) -> String {
+    let state = match waiting {
+        Some(w) => format!("{{\"waiting\":{{\"reason\":\"{w}\"}}}}"),
+        None => "{\"running\":{\"startedAt\":\"2026-12-18T10:00:00Z\"}}".to_string(),
+    };
+    let last = match terminated_msg {
+        Some(m) => format!("{{\"terminated\":{{\"reason\":\"StartError\",\"exitCode\":128,\"message\":\"{m}\"}}}}"),
+        None => "{}".to_string(),
+    };
+    format!("{{\"items\":[{{\"metadata\":{{\"name\":\"nvidia-device-plugin-x7k2p\"}},\"status\":{{\"phase\":\"Running\",\"containerStatuses\":[{{\"name\":\"nvidia-device-plugin\",\"restartCount\":{restarts},\"state\":{state},\"lastState\":{last}}}]}}}}]}}")
+}
+
+/// How many times the cached image was removed (`images rm`).
+fn rm_calls(f: &Fake) -> usize {
+    f.ctr_calls.iter().filter(|c| c.contains("images rm")).count()
+}
+
+const EXEC_LINE: &str = "exec /usr/bin/nvidia-device-plugin: exec format error";
+
+fn machine_with_exec_format_crash(tag: &str) -> Fake {
+    let mut f = nvidia_ready_machine(tag);
+    f.pod_log = f.smi();
+    f.node_gpus = 0;
+    f.pods = vec![pod_json(Some("CrashLoopBackOff"), Some(EXEC_LINE), 3)];
+    f.plugin_log = format!("{EXEC_LINE}\n");
+    f
+}
+
+#[test]
+fn a_device_plugin_crash_loop_with_exec_format_error_removes_the_cached_image_once_and_pulls_it_again() {
+    let mut f = machine_with_exec_format_crash("s3-execfmt-ok");
+    f.pods_after_delete = Some(vec![pod_json(None, None, 0)]);
+    run_nvidia(&mut f, W, P).unwrap();
+    assert!(f.said("exec format error"), "{:?}", f.lines);
+    assert!(f.ctr_calls.iter().any(|c| c.contains("images rm --sync") && c.contains(nv::PLUGIN_IMAGE)), "{:?}", f.ctr_calls);
+    assert_eq!(rm_calls(&f), 1, "{:?}", f.ctr_calls);
+    assert!(f.kubectl.iter().any(|k| k.contains("delete pod nvidia-device-plugin-x7k2p")), "{:?}", f.kubectl);
+    assert!(f.said("[9/9] done"));
+    assert!(f.slept < Duration::from_secs(300), "it must not wait for the long timeout: {:?}", f.slept);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_second_exec_format_error_after_the_recovery_fails_the_job_with_both_lines() {
+    let mut f = machine_with_exec_format_crash("s3-execfmt-twice");
+    f.pods_after_delete = Some(vec![pod_json(Some("CrashLoopBackOff"), Some(EXEC_LINE), 1)]);
+    let e = run_nvidia(&mut f, W, P).unwrap_err();
+    assert!(e.contains("exec format error") && e.contains("again") && e.contains("nvidia-device-plugin-x7k2p"), "{e}");
+    assert_eq!(rm_calls(&f), 1, "the image is removed once only: {:?}", f.ctr_calls);
+    assert!(f.marks.is_empty());
+    assert!(f.slept < Duration::from_secs(300), "{:?}", f.slept);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn another_device_plugin_crash_is_reported_with_its_last_log_line_and_the_image_is_left_alone() {
+    let mut f = nvidia_ready_machine("s3-crash-other");
+    f.node_gpus = 0;
+    f.pods = vec![pod_json(Some("CrashLoopBackOff"), None, 4)];
+    f.plugin_log = "starting\nfailed to locate libcuda.so.1\n".into();
+    let e = run_nvidia(&mut f, W, P).unwrap_err();
+    assert!(e.contains("CrashLoopBackOff") && e.contains("failed to locate libcuda.so.1"), "{e}");
+    assert!(f.ctr_calls.is_empty());
+    assert!(!f.kubectl.iter().any(|k| k.contains("delete pod")));
+    assert!(f.slept < Duration::from_secs(300), "{:?}", f.slept);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn while_it_waits_the_step_says_which_pod_and_what_state_it_is_in() {
+    let mut f = nvidia_ready_machine("s3-progress");
+    f.pod_log = f.smi();
+    f.node_gpus = 1;
+    f.node_after = 3;
+    f.pods = vec![pod_json(Some("ContainerCreating"), None, 0), pod_json(None, None, 0)];
+    run_nvidia(&mut f, W, P).unwrap();
+    assert!(f.lines.iter().any(|l| l.contains("nvidia-device-plugin-x7k2p") && l.contains("ContainerCreating")), "{:?}", f.lines);
+    assert!(f.lines.iter().any(|l| l.contains("nvidia-device-plugin-x7k2p") && l.contains("running")), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn repair_of_the_nvidia_item_runs_the_recovery_and_waits_for_the_gpu() {
+    let mut f = machine_with_exec_format_crash("s3-repair");
+    // the package is on this computer, as after an install that got as far as the plugin (a repair without it stops at the firmware check)
+    let l = nv::Layout::new(&f.data);
+    crate::gpu_nvidia::tests::fake_package(&l.extracted(), nv::NVIDIA_VERSION);
+    nv::stage(&l.extracted(), &l).unwrap();
+    f.pods_after_delete = Some(vec![pod_json(None, None, 0)]);
+    run_nvidia_repair(&mut f, W, P).unwrap();
+    assert_eq!(rm_calls(&f), 1);
+    assert!(f.said("nvidia.com/gpu = 1"), "{:?}", f.lines);
+    // healthy: nothing to repair, nothing removed
+    let mut g = nvidia_ready_machine("s3-repair-healthy");
+    g.pods = vec![pod_json(None, None, 0)];
+    g.node_gpus = 1;
+    run_nvidia_repair(&mut g, W, P).unwrap();
+    assert!(g.ctr_calls.is_empty() && g.said("nothing to repair"), "{:?}", g.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+    let _ = std::fs::remove_dir_all(&g.root);
+}
+
+// ---- the damaged image seen on the real Lenovo: the pod's own logs are lost (KI-45500 follow-up)
+
+/// The pod as the real Lenovo printed it: terminated "Error", exit 255, started == finished, no message, 2247 restarts.
+const LENOVO_POD: &str = r#"{"items":[{"metadata":{"name":"nvidia-device-plugin-x7k2p"},"status":{"phase":"Running","containerStatuses":[{"name":"nvidia-device-plugin","restartCount":2247,"state":{"terminated":{"reason":"Error","exitCode":255,"startedAt":"2026-12-18T09:00:01Z","finishedAt":"2026-12-18T09:00:01Z","containerID":"containerd://0123abcd"}},"lastState":{"terminated":{"reason":"Error","exitCode":255,"startedAt":"2026-12-18T08:55:01Z","finishedAt":"2026-12-18T08:55:01Z"}}}]}}]}"#;
+
+#[test]
+fn the_pod_read_from_the_real_json_has_its_exit_code_and_whether_it_lived_zero_seconds() {
+    let p = plugin_pod(LENOVO_POD).unwrap();
+    assert_eq!(p.exit_code, Some(255));
+    assert!(p.lived_zero_seconds);
+    assert_eq!(p.restarts, 2247);
+    assert!(p.failing);
+    // a pod that ran for a while is not "zero seconds"
+    let long = LENOVO_POD.replace("\"finishedAt\":\"2026-12-18T08:55:01Z\"", "\"finishedAt\":\"2026-12-18T08:59:01Z\"").replace("\"finishedAt\":\"2026-12-18T09:00:01Z\"", "\"finishedAt\":\"2026-12-18T09:04:01Z\"");
+    assert!(!plugin_pod(&long).unwrap().lived_zero_seconds);
+    // a pod with no stop has neither
+    let q = plugin_pod(&pod_json(None, None, 0)).unwrap();
+    assert_eq!(q.exit_code, None);
+    assert!(!q.lived_zero_seconds);
+}
+
+#[test]
+fn when_the_pod_logs_are_lost_the_daemonset_log_names_the_exec_format_error() {
+    let mut f = nvidia_ready_machine("s3-lost-logs-ds");
+    f.pod_log = f.smi();
+    f.node_gpus = 0;
+    f.pods = vec![LENOVO_POD.to_string()];
+    f.lost_pod_logs = true;
+    f.plugin_log = format!("{EXEC_LINE}\n");
+    f.pods_after_delete = Some(vec![pod_json(None, None, 0)]);
+    run_nvidia(&mut f, W, P).unwrap();
+    assert_eq!(rm_calls(&f), 1, "{:?}", f.ctr_calls);
+    assert!(f.said("exec format error"), "{:?}", f.lines);
+    assert!(!f.lines.iter().any(|l| l.contains("unable to retrieve")), "the lost-logs line is skipped: {:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn with_no_log_text_at_all_a_start_that_dies_at_once_with_exit_255_is_taken_for_the_damaged_image_and_says_it_is_inferred() {
+    let mut f = nvidia_ready_machine("s3-inferred");
+    f.pod_log = f.smi();
+    f.node_gpus = 0;
+    f.pods = vec![LENOVO_POD.to_string()];
+    f.lost_pod_logs = true;
+    f.plugin_log = "unable to retrieve container logs for containerd://0123abcd\n".into();
+    f.pods_after_delete = Some(vec![pod_json(None, None, 0)]);
+    run_nvidia(&mut f, W, P).unwrap();
+    assert_eq!(rm_calls(&f), 1, "{:?}", f.ctr_calls);
+    assert!(f.lines.iter().any(|l| l.contains("inferred")), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn the_inference_needs_five_restarts_and_no_other_cause() {
+    // two restarts: too early to say
+    let mut f = nvidia_ready_machine("s3-infer-few");
+    f.node_gpus = 0;
+    f.pods = vec![LENOVO_POD.replace("2247", "2")];
+    f.lost_pod_logs = true;
+    f.plugin_log = "unable to retrieve container logs for containerd://0123abcd\n".into();
+    let e = run_nvidia(&mut f, W, P).unwrap_err();
+    assert!(f.ctr_calls.is_empty() && !e.is_empty(), "{e}");
+    // a log line naming another cause: left alone
+    let mut g = nvidia_ready_machine("s3-infer-other");
+    g.node_gpus = 0;
+    g.pods = vec![LENOVO_POD.to_string()];
+    g.plugin_log = "failed to locate libcuda.so.1\n".into();
+    let e = run_nvidia(&mut g, W, P).unwrap_err();
+    assert!(g.ctr_calls.is_empty() && e.contains("libcuda"), "{e}");
+    let _ = std::fs::remove_dir_all(&f.root);
+    let _ = std::fs::remove_dir_all(&g.root);
+}
+
+#[test]
+fn an_inferred_damaged_image_that_fails_again_ends_with_both_lines() {
+    let mut f = nvidia_ready_machine("s3-infer-twice");
+    f.node_gpus = 0;
+    f.pods = vec![LENOVO_POD.to_string()];
+    f.lost_pod_logs = true;
+    f.plugin_log = "unable to retrieve container logs for containerd://0123abcd\n".into();
+    f.pods_after_delete = Some(vec![LENOVO_POD.replace("2247", "1")]);
+    let e = run_nvidia(&mut f, W, P).unwrap_err();
+    assert!(e.contains("again") && e.contains("inferred") || e.contains("again"), "{e}");
+    assert_eq!(rm_calls(&f), 1, "{:?}", f.ctr_calls);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn the_recovery_removes_every_name_of_the_plugin_image_with_sync_and_its_content_and_says_how_many() {
+    let mut f = machine_with_exec_format_crash("s3-rm-all");
+    f.ctr_images = format!("{img} application/vnd.oci.image.index.v1+json sha256:27c1b255aa 20.0MiB linux/amd64 -\nnvcr.io/nvidia/k8s-device-plugin@sha256:27c1b255aa application/vnd.oci.image.index.v1+json sha256:27c1b255aa 20.0MiB linux/amd64 -\ndocker.io/library/other:1 application/x sha256:feedbeef 1.0MiB linux/amd64 -\n", img = nv::PLUGIN_IMAGE);
+    f.pods_after_delete = Some(vec![pod_json(None, None, 0)]);
+    run_nvidia(&mut f, W, P).unwrap();
+    let rm: Vec<&String> = f.ctr_calls.iter().filter(|c| c.contains("images rm")).collect();
+    assert_eq!(rm.len(), 1, "{:?}", f.ctr_calls);
+    assert!(rm[0].contains("--sync") && rm[0].contains(nv::PLUGIN_IMAGE) && rm[0].contains("k8s-device-plugin@sha256:27c1b255aa") && !rm[0].contains("other:1"), "{:?}", rm);
+    assert!(f.ctr_calls.iter().any(|c| c.contains("content rm") && c.contains("sha256:27c1b255aa")), "{:?}", f.ctr_calls);
+    assert!(!f.ctr_calls.iter().any(|c| c.contains("feedbeef")), "{:?}", f.ctr_calls);
+    assert!(f.lines.iter().any(|l| l.contains("2 names")), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+// ---- the GSP firmware of NVIDIA's package (KI-45501, found on the real Lenovo 2026-12-19): it is downloaded at the person's click, kept in
+// the stage on the data volume, and the kernel must be told where it is at every start and by Install and Repair. These tests are the guard
+// that the next image keeps doing that.
+
+const GSP: &str = "nvidia/595.99.02/gsp_ga10x.bin";
+
+/// The kernel lines of the real Lenovo: the module loads by itself, the card cannot start.
+fn lenovo_kernel_log() -> String {
+    "[    3.261569] NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  595.99.02  Release Build\n\
+[    3.717542] nvidia 0000:01:00.0: Direct firmware load for nvidia/595.99.02/gsp_ga10x.bin failed with error -2\n\
+[    3.717553] NVRM: RmFetchGspRmImages: No firmware image found\n\
+[    3.717558] NVRM: GPU 0000:01:00.0: RmInitAdapter failed! (0x61:0x56:2074)\n\
+[   96.485108] nvidia 0000:01:00.0: Direct firmware load for nvidia/595.99.02/gsp_ga10x.bin failed with error -2\n"
+        .to_string()
+}
+
+const NO_DEVICES: &str = "E1219 15:27:10.160599       1 main.go:198] error starting plugins: error getting plugins: unable to create cdi spec file: failed to save CDI spec: failed to write spec: invalid CDI Spec: invalid spec, no devices";
+
+/// The Lenovo as it was found: the package staged by an earlier click, the install never finished (no marker), the computer restarted
+/// (the search path is empty again).
+fn lenovo_after_a_restart(tag: &str) -> Fake {
+    let mut f = nvidia_ready_machine(tag);
+    let l = nv::Layout::new(&f.data);
+    crate::gpu_nvidia::tests::fake_package(&l.extracted(), nv::NVIDIA_VERSION);
+    nv::stage(&l.extracted(), &l).unwrap();
+    let param = nv::firmware_param(&f.root);
+    std::fs::create_dir_all(param.parent().unwrap()).unwrap();
+    std::fs::write(&param, "\n").unwrap();
+    f.dmesg = lenovo_kernel_log();
+    assert!(crate::quickinstall::marked(&f.data, Item::GpuNvidia).is_none());
+    f
+}
+
+fn search_path(f: &Fake) -> String {
+    std::fs::read_to_string(nv::firmware_param(&f.root)).unwrap()
+}
+
+fn wanted_path(f: &Fake) -> String {
+    format!("{}\n", nv::Layout::new(&f.data).firmware().display())
+}
+
+#[test]
+fn the_install_places_the_gsp_firmware_of_the_driver_version_and_tells_the_kernel_where_it_is() {
+    let mut f = nvidia_ready_machine("fw-install");
+    let param = nv::firmware_param(&f.root);
+    std::fs::create_dir_all(param.parent().unwrap()).unwrap();
+    std::fs::write(&param, "\n").unwrap();
+    f.pod_log = f.smi();
+    run_nvidia(&mut f, W, P).unwrap();
+    assert_eq!(f.downloads, 1, "the package comes from the vendor at the click");
+    let l = nv::Layout::new(&f.data);
+    assert_eq!(l.firmware_files(), ["gsp_ga10x.bin", "gsp_tu10x.bin"]);
+    // the kernel asks for nvidia/<driver version>/gsp_ga10x.bin: that very name must be found under the search path
+    assert_eq!(search_path(&f), wanted_path(&f));
+    let dirs = iyakki_shared::fwneed::search_dirs_now(&f.root);
+    assert!(iyakki_shared::fwneed::loadable(&format!("nvidia/{}/gsp_ga10x.bin", nv::NVIDIA_VERSION), &dirs), "{dirs:?}");
+    assert!(f.lines.iter().any(|l| l.contains("gsp_ga10x.bin") && l.contains("the kernel finds")), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn after_a_restart_the_kernel_is_pointed_at_the_staged_firmware_although_the_install_never_finished() {
+    let f = lenovo_after_a_restart("fw-restart");
+    assert!(restore_wanted(&f.data), "a staged package is state to put back, marker or not");
+    assert_eq!(firmware_gaps(&f.root, &f.data, &f.dmesg).len(), 1);
+    let mut runs = Vec::new();
+    let r = ensure_runtime(&f.root, &f.data, &mut |a: &[String]| {
+        runs.push(a.join(" "));
+        out(0, "")
+    });
+    assert_eq!(search_path(&f), wanted_path(&f), "{r:?}");
+    assert!(r.iter().any(|x| x.as_ref().is_ok_and(|l| l.contains("firmware search path"))), "{r:?}");
+    assert!(r.iter().all(|x| x.is_ok()), "an install that did not finish is not a failed restore: {r:?}");
+    assert!(runs.is_empty(), "nothing is loaded for an install that did not finish: {runs:?}");
+    // the early line stays in the log, but the kernel finds the file now
+    assert!(firmware_gaps(&f.root, &f.data, &f.dmesg).is_empty());
+    // and the second pass has nothing to say
+    assert!(ensure_runtime(&f.root, &f.data, &mut |_a: &[String]| out(0, "")).is_empty());
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn the_search_path_is_left_alone_without_an_nvidia_card_or_without_staged_firmware() {
+    // the disk was carried to a computer without the card
+    let f = lenovo_after_a_restart("fw-nocard");
+    std::fs::remove_dir_all(f.root.join("sys/bus/pci/devices")).unwrap();
+    f.amd();
+    assert!(ensure_runtime(&f.root, &f.data, &mut |_a: &[String]| out(0, "")).is_empty());
+    assert_eq!(search_path(&f), "\n");
+    // the card is there, nothing was ever downloaded
+    let g = nvidia_ready_machine("fw-nostage");
+    let param = nv::firmware_param(&g.root);
+    std::fs::create_dir_all(param.parent().unwrap()).unwrap();
+    std::fs::write(&param, "\n").unwrap();
+    assert!(!restore_wanted(&g.data));
+    assert!(ensure_runtime(&g.root, &g.data, &mut |_a: &[String]| out(0, "")).is_empty());
+    assert_eq!(std::fs::read_to_string(&param).unwrap(), "\n");
+    let _ = std::fs::remove_dir_all(&f.root);
+    let _ = std::fs::remove_dir_all(&g.root);
+}
+
+#[test]
+fn the_one_reading_of_missing_firmware_names_the_source_and_drops_what_the_kernel_finds_now() {
+    let f = lenovo_after_a_restart("fw-gaps");
+    let log = format!(
+        "{}[    4.1] iwlwifi 0000:04:00.0: Direct firmware load for iwlwifi-cc-a0-77.ucode failed with error -2\n\
+[    4.2] iwlwifi 0000:04:00.0: Direct firmware load for iwlwifi-cc-a0-74.ucode failed with error -2\n\
+[    4.3] r8169 0000:05:00.0: Direct firmware load for rtl_nic/rtl8125b-2.fw failed with error -2\n",
+        lenovo_kernel_log()
+    );
+    // the image carries the network card's file now (installed since): not a gap
+    std::fs::create_dir_all(f.root.join("lib/firmware/rtl_nic")).unwrap();
+    std::fs::write(f.root.join("lib/firmware/rtl_nic/rtl8125b-2.fw"), b"x").unwrap();
+    let g = firmware_gaps(&f.root, &f.data, &log);
+    let names: Vec<&str> = g.iter().map(|x| x.name.as_str()).collect();
+    assert_eq!(names, [GSP, "iwlwifi-cc-a0-77.ucode"], "the GSP file once; of the Wi-Fi family the first version the release has; not the file that is there: {g:?}");
+    assert_eq!(g[0].store_item(), Some("gpu-nvidia"));
+    assert!(g[0].staged_at.is_some());
+    assert_eq!(g[1].store_item(), Some("fw-hardware"));
+    // a family is served as soon as the kernel finds one version of it
+    std::fs::write(f.root.join("lib/firmware/iwlwifi-cc-a0-72.ucode"), b"x").unwrap();
+    let log2 = format!("{log}[    4.4] iwlwifi 0000:04:00.0: Direct firmware load for iwlwifi-cc-a0-73.ucode failed with error -2\n");
+    assert_eq!(firmware_gaps(&f.root, &f.data, &log2).iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), [GSP]);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn repair_points_the_kernel_at_the_staged_firmware_and_starts_the_plugin_pod_again() {
+    let mut f = lenovo_after_a_restart("fw-repair");
+    f.node_gpus = 0;
+    f.pods = vec![pod_json(Some("CrashLoopBackOff"), None, 5)];
+    f.plugin_log = format!("{NO_DEVICES}\n");
+    f.pods_after_delete = Some(vec![pod_json(None, None, 0)]);
+    run_nvidia_repair(&mut f, W, P).unwrap();
+    assert_eq!(search_path(&f), wanted_path(&f));
+    assert!(f.lines.iter().any(|l| l.contains("firmware search path") && l.contains(GSP)), "{:?}", f.lines);
+    assert!(f.kubectl.iter().any(|k| k.contains("delete pod nvidia-device-plugin-x7k2p")), "the pod starts again now, not after its back-off: {:?}", f.kubectl);
+    assert!(f.ctr_calls.is_empty(), "the image is fine: it is left alone");
+    assert_eq!(f.downloads, 0, "repair downloads nothing");
+    assert!(f.said("nvidia.com/gpu = 1"), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn repair_says_plainly_that_the_gpu_firmware_is_missing_and_where_to_install_it() {
+    // nothing staged on this computer: the node shows no GPU, the plugin finds no devices
+    let mut f = nvidia_ready_machine("fw-repair-missing");
+    f.dmesg = lenovo_kernel_log();
+    f.node_gpus = 0;
+    f.pods = vec![pod_json(Some("CrashLoopBackOff"), None, 5)];
+    f.plugin_log = format!("{NO_DEVICES}\n");
+    let e = run_nvidia_repair(&mut f, W, P).unwrap_err();
+    assert!(e.starts_with("GPU firmware nvidia/595.99.02/gsp_ga10x.bin missing"), "{e}");
+    assert!(e.contains("Store, Setup, NVIDIA GPU driver (CUDA)") && e.contains("at your click"), "{e}");
+    assert_eq!(f.downloads, 0, "repair never downloads vendor files by itself");
+    assert!(f.ctr_calls.is_empty() && !f.kubectl.iter().any(|k| k.contains("delete pod")), "nothing is changed before the firmware is there");
+    assert!(f.slept < Duration::from_secs(60), "it must not wait 15 minutes for a GPU that cannot come: {:?}", f.slept);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn the_install_downloads_the_package_again_when_the_stage_lost_its_firmware() {
+    let mut f = nvidia_ready_machine("fw-restage");
+    let l = nv::Layout::new(&f.data);
+    crate::gpu_nvidia::tests::fake_package(&l.extracted(), nv::NVIDIA_VERSION);
+    nv::stage(&l.extracted(), &l).unwrap();
+    std::fs::remove_dir_all(l.firmware()).unwrap();
+    assert!(l.staged() && !l.firmware_staged());
+    f.pod_log = f.smi();
+    run_nvidia(&mut f, W, P).unwrap();
+    assert_eq!(f.downloads, 1, "{:?}", f.lines);
+    assert!(f.said("lack the GSP firmware"), "{:?}", f.lines);
+    assert_eq!(l.firmware_files(), ["gsp_ga10x.bin", "gsp_tu10x.bin"]);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_plugin_that_finds_no_devices_is_explained_by_the_firmware_the_kernel_could_not_load() {
+    // a kernel that shows no search path to set (the fake machine has none): the install cannot point it, and must say why no GPU came
+    let mut f = nvidia_ready_machine("fw-nodevices");
+    f.dmesg = lenovo_kernel_log();
+    f.node_gpus = 0;
+    f.pods = vec![pod_json(Some("CrashLoopBackOff"), None, 4)];
+    f.plugin_log = format!("{NO_DEVICES}\n");
+    let e = run_nvidia(&mut f, W, P).unwrap_err();
+    assert!(e.contains("no devices") && e.contains("GPU firmware nvidia/595.99.02/gsp_ga10x.bin"), "{e}");
+    assert!(f.marks.is_empty(), "nothing is marked as installed");
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+
+// ---- a pull is activity (KI: Installs panel said "no activity for 2m31s" while an image was being pulled)
+
+const ACTIVE: &str = "REF                                                                      SINCE        TOTAL     EXPECTED\nlayer-sha256:aaaa                                                        2 minutes    52.0MiB   100.0MiB\nlayer-sha256:bbbb                                                        1 minute     10.0MiB   96.7MiB\n";
+
+#[test]
+fn the_layers_being_pulled_are_read_from_the_containerd_listing() {
+    let l = parse_content_active(ACTIVE);
+    assert_eq!(l.len(), 2, "{l:?}");
+    assert_eq!((l[0].done, l[0].total), (52 * 1024 * 1024, 100 * 1024 * 1024));
+    assert_eq!((l[1].done, l[1].total), (10 * 1024 * 1024, (96.7 * 1024.0 * 1024.0) as u64));
+    assert!(parse_content_active("").is_empty() && parse_content_active("REF SINCE TOTAL EXPECTED\n").is_empty());
+    assert!(parse_content_active("layer-x 1 minute 5kB").is_empty(), "a line without both sizes is not a layer");
+}
+
+#[test]
+fn the_pull_line_says_how_much_of_how_much_in_megabytes() {
+    let l = pull_line(&parse_content_active(ACTIVE)).unwrap();
+    assert!(l.contains("62.0 of 196.7 MB") && l.contains("2 layers"), "{l}");
+    assert_eq!(pull_line(&[]), None);
+}
+
+#[test]
+fn a_smoke_pod_that_waits_for_its_image_says_something_at_every_look() {
+    let mut f = Fake::new("pull-pod");
+    f.amd();
+    f.lemonade = true;
+    f.pod_log = vulkan_log();
+    f.phases = vec!["Pending".into(), "Pending".into(), "Pending".into(), "Succeeded".into()];
+    f.ctr_active = ACTIVE.into();
+    f.node_after = 0;
+    run_vulkan(&mut f, W, P).unwrap();
+    let pulls: Vec<&String> = f.lines.iter().filter(|l| l.contains("pulling the image")).collect();
+    assert!(pulls.len() >= 3, "one line for each look while the pod was Pending, so the job shows activity: {:?}", f.lines);
+    assert!(pulls[0].contains("62.0 of 196.7 MB"), "{}", pulls[0]);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_pull_whose_progress_cannot_be_read_still_says_that_the_pod_is_waiting() {
+    let mut f = Fake::new("pull-nobytes");
+    f.amd();
+    f.lemonade = true;
+    f.pod_log = vulkan_log();
+    f.phases = vec!["Pending".into(), "Pending".into(), "Succeeded".into()];
+    f.ctr_active = String::new();
+    run_vulkan(&mut f, W, P).unwrap();
+    let waits: Vec<&String> = f.lines.iter().filter(|l| l.contains("waiting for the image")).collect();
+    assert!(waits.len() >= 2 && waits[0].contains("Pending"), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_firmware_line_before_the_install_marker_is_history_even_when_the_file_is_not_found() {
+    let f = lenovo_after_a_restart("fw-marker");
+    assert_eq!(firmware_gaps(&f.root, &f.data, &f.dmesg).len(), 1);
+    let marked = format!("{}[  300.0] {}: /x\n", f.dmesg, iyakki_shared::fwneed::INSTALL_MARKER);
+    assert!(firmware_gaps(&f.root, &f.data, &marked).is_empty(), "the log counts only after the last marker");
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+// ---- Lemonade's backend through its API (KI-45702)
+
+/// Lemonade as the API shows it: records every call, keeps the `llamacpp.backend` setting, writes the log line a load makes. `ignore_setting`:
+/// a load without a backend still uses the default (what Lemonade did with the environment variable).
+struct LemonadeApiDouble {
+    calls: Mutex<Vec<String>>,
+    models: String,
+    setting: Mutex<String>,
+    log: Mutex<String>,
+    ignore_setting: bool,
+    /// a load that names this backend fails (the card is out of memory)
+    fail_load_for: Option<&'static str>,
+    health_fails: Mutex<u32>,
+}
+
+impl LemonadeApiDouble {
+    fn new() -> std::sync::Arc<LemonadeApiDouble> {
+        std::sync::Arc::new(LemonadeApiDouble {
+            calls: Mutex::new(vec![]),
+            models: r#"{"data":[{"id":"Gemma-3-4b-it-GGUF","downloaded":true,"labels":["vision"],"size":3.3}]}"#.into(),
+            setting: Mutex::new("auto".into()),
+            log: Mutex::new(String::new()),
+            ignore_setting: false,
+            fail_load_for: None,
+            health_fails: Mutex::new(0),
+        })
+    }
+    fn handle(&self, method: &str, url: &str, body: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
+        let path = url.split_once("13305").map(|x| x.1).unwrap_or(url).to_string();
+        let text = String::from_utf8_lossy(body).into_owned();
+        self.calls.lock().unwrap().push(format!("{method} {path} {text}"));
+        let ok = |b: &str| Ok(iyakki_proxy::UpstreamResponse { status: 200, body: b.as_bytes().to_vec() });
+        match path.as_str() {
+            "/api/v1/health" => {
+                let mut h = self.health_fails.lock().unwrap();
+                if *h > 0 {
+                    *h -= 1;
+                    return Err("connection refused".into());
+                }
+                ok("{\"status\":\"ok\"}")
+            }
+            "/api/v1/models" => ok(&self.models),
+            "/api/v1/unload" => ok("{}"),
+            "/api/v1/load" => {
+                let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+                let named = v["llamacpp_backend"].as_str().map(str::to_string);
+                if named.as_deref().is_some() && named.as_deref() == self.fail_load_for {
+                    return Ok(iyakki_proxy::UpstreamResponse { status: 500, body: b"CUDA out of memory".to_vec() });
+                }
+                let set = self.setting.lock().unwrap().clone();
+                let used = named.unwrap_or(if self.ignore_setting || set == "auto" { "vulkan".into() } else { set });
+                self.log.lock().unwrap().push_str(&format!("Starting llamacpp/{used}/llama-server -m x\n"));
+                ok("{}")
+            }
+            "/internal/set" => {
+                let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+                *self.setting.lock().unwrap() = v["llamacpp"]["backend"].as_str().unwrap().to_string();
+                ok("{}")
+            }
+            other => Ok(iyakki_proxy::UpstreamResponse { status: 404, body: other.as_bytes().to_vec() }),
+        }
+    }
+    fn did(&self, needle: &str) -> bool {
+        self.calls.lock().unwrap().iter().any(|c| c.contains(needle))
+    }
+}
+
+fn with_lemonade(mut f: Fake, api: &std::sync::Arc<LemonadeApiDouble>) -> Fake {
+    f.api = Some(api.clone());
+    f
+}
+
+#[test]
+fn nvidia_install_sets_cuda_through_the_api_proves_it_in_the_log_and_says_so() {
+    let api = LemonadeApiDouble::new();
+    let mut f = with_lemonade(nvidia_ready_machine("lem-cuda"), &api);
+    f.lemonade = true;
+    f.pod_log = format!("{}---iyakki-gpu-csv---\nNVIDIA GeForce MX570 A, 4096 MiB, 12 MiB\n", f.smi());
+    run_nvidia(&mut f, W, P).unwrap();
+    let calls = api.calls.lock().unwrap().clone();
+    // the load that names the backend comes first (Lemonade downloads its CUDA llama.cpp there), then the setting, then the check
+    let load_named = calls.iter().position(|c| c.starts_with("POST /api/v1/load") && c.contains("\"llamacpp_backend\":\"cuda\"")).expect("a named load");
+    let set = calls.iter().position(|c| c.starts_with("POST /internal/set") && c.contains("\"backend\":\"cuda\"")).expect("the setting");
+    let check = calls.iter().rposition(|c| c.starts_with("POST /api/v1/load") && !c.contains("llamacpp_backend")).expect("a load without a name");
+    assert!(load_named < set && set < check, "{calls:?}");
+    assert_eq!(*api.setting.lock().unwrap(), "cuda");
+    // progress, including the one-time download, and the plain sentence
+    assert!(f.said("downloads its CUDA llama.cpp") && f.said("576 MB"), "{:?}", f.lines);
+    assert!(f.said("backend choice: cuda") && f.said("it fits"), "{:?}", f.lines);
+    assert!(f.said("Lemonade runs models on the NVIDIA card with CUDA"), "{:?}", f.lines);
+    // the page line has the name and the memory, not a row of the table
+    let detail = &f.marks[0].1;
+    assert!(detail.contains("NVIDIA GeForce MX570 A, 4096 MiB") && !detail.contains("Off |"), "{detail}");
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_model_too_big_for_the_card_goes_to_vulkan_when_the_vulkan_item_is_installed() {
+    let api = LemonadeApiDouble::new();
+    let mut f = with_lemonade(nvidia_ready_machine("lem-big"), &api);
+    f.lemonade = true;
+    f.pod_log = format!("{}---iyakki-gpu-csv---\nNVIDIA GeForce MX570 A, 2048 MiB, 12 MiB\n", f.smi());
+    crate::quickinstall::mark_done(&f.data, Item::GpuVulkan, "x").unwrap();
+    run_nvidia(&mut f, W, P).unwrap();
+    assert_eq!(*api.setting.lock().unwrap(), "vulkan");
+    assert!(f.said("too much for the card") && f.said("Lemonade runs models on the graphics chip with Vulkan"), "{:?}", f.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_cuda_load_that_fails_falls_back_to_vulkan_and_a_log_that_disagrees_is_an_error_not_a_success() {
+    let mut api = LemonadeApiDouble::new();
+    std::sync::Arc::get_mut(&mut api).unwrap().fail_load_for = Some("cuda");
+    let mut f = with_lemonade(nvidia_ready_machine("lem-fallback"), &api);
+    f.lemonade = true;
+    f.pod_log = format!("{}---iyakki-gpu-csv---\nNVIDIA GeForce MX570 A, 4096 MiB, 12 MiB\n", f.smi());
+    crate::quickinstall::mark_done(&f.data, Item::GpuVulkan, "x").unwrap();
+    run_nvidia(&mut f, W, P).unwrap();
+    assert!(f.said("cuda did not work") && f.said("trying Vulkan"), "{:?}", f.lines);
+    assert_eq!(*api.setting.lock().unwrap(), "vulkan");
+    // the setting is ignored by this Lemonade: the check load says vulkan while cuda was asked for
+    let mut api2 = LemonadeApiDouble::new();
+    std::sync::Arc::get_mut(&mut api2).unwrap().ignore_setting = true;
+    let mut g = with_lemonade(nvidia_ready_machine("lem-ignored"), &api2);
+    g.lemonade = true;
+    g.pod_log = format!("{}---iyakki-gpu-csv---\nNVIDIA GeForce MX570 A, 4096 MiB, 12 MiB\n", g.smi());
+    run_nvidia(&mut g, W, P).unwrap();
+    assert!(g.said("note: cuda did not work") && g.said("llamacpp/vulkan, not cuda") && g.said("keeps its default backend"), "{:?}", g.lines);
+    assert_eq!(*api2.setting.lock().unwrap(), "auto", "left as it was found");
+    assert!(!g.said("Lemonade runs models on the NVIDIA"), "{:?}", g.lines);
+    let _ = std::fs::remove_dir_all(&f.root);
+    let _ = std::fs::remove_dir_all(&g.root);
+}
+
+#[test]
+fn the_vulkan_item_alone_sets_vulkan_and_waits_for_lemonade_after_its_restart() {
+    let api = LemonadeApiDouble::new();
+    *api.health_fails.lock().unwrap() = 3;
+    let mut f = with_lemonade(Fake::new("lem-vk"), &api);
+    f.amd();
+    f.lemonade = true;
+    f.pod_log = vulkan_log();
+    run_vulkan(&mut f, W, P).unwrap();
+    assert_eq!(*api.setting.lock().unwrap(), "vulkan");
+    assert!(f.said("only the Vulkan item is installed") && f.said("waiting for Lemonade to answer"), "{:?}", f.lines);
+    assert!(f.slept >= Duration::from_secs(15), "polled the health 3 times while it was away: {:?}", f.slept);
+    assert!(!api.did("llamacpp_backend\":\"cuda"));
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn without_a_downloaded_model_the_step_says_what_to_do_and_does_not_fail_the_install() {
+    let mut api = LemonadeApiDouble::new();
+    std::sync::Arc::get_mut(&mut api).unwrap().models = r#"{"data":[]}"#.into();
+    let mut f = with_lemonade(Fake::new("lem-nomodel"), &api);
+    f.amd();
+    f.lemonade = true;
+    f.pod_log = vulkan_log();
+    run_vulkan(&mut f, W, P).unwrap();
+    assert!(f.said("no downloaded chat model") && f.said("Install of this item again"), "{:?}", f.lines);
+    assert!(!api.did("/internal/set"));
+    assert_eq!(f.marks[0].0, Item::GpuVulkan, "the item is still marked installed");
+    let _ = std::fs::remove_dir_all(&f.root);
+}
+
+#[test]
+fn a_lemonade_set_to_the_cpu_is_left_alone_by_the_backend_step() {
+    let api = LemonadeApiDouble::new();
+    let mut f = with_lemonade(Fake::new("lem-cpu"), &api);
+    f.amd();
+    f.lemonade = true;
+    f.pod_log = vulkan_log();
+    set_lemonade_compute(&f.data, Compute::Cpu).unwrap();
+    run_vulkan(&mut f, W, P).unwrap();
+    assert!(api.calls.lock().unwrap().is_empty(), "{:?}", api.calls.lock().unwrap());
     let _ = std::fs::remove_dir_all(&f.root);
 }

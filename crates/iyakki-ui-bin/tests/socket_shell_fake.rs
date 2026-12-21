@@ -28,6 +28,7 @@ fn the_shell_draws_signs_in_and_changes_a_setting_against_a_fake_core_over_a_uni
         flows: None,
         assistant: None,
         cameras: None,
+            stereo: None,
         appevents: None,
         rpc: Some(host),
         ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]),

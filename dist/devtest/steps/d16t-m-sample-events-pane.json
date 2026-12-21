@@ -1,0 +1,68 @@
+{
+ "name": "d16t (tolerant, words) m: SAMPLE, tab Events: the Network, Power and Session lines, the last permission change, the setting-changed line and the Heard list with the foreground event",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Events"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Network"
+  },
+  {
+   "expect-text": "Power"
+  },
+  {
+   "expect-text": "Session"
+  },
+  {
+   "expect-text": "permission"
+  },
+  {
+   "expect-text": "change"
+  },
+  {
+   "expect-text": "setting"
+  },
+  {
+   "expect-text": "changed"
+  },
+  {
+   "expect-text": "Heard"
+  },
+  {
+   "expect-text": "foreground"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

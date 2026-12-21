@@ -117,6 +117,20 @@ pub trait Tools: Send + Sync {
     fn refusal(&self, name: &str, args: &Value) -> Option<String> {
         self.inner_tools().and_then(|t| t.refusal(name, args))
     }
+    /// KI-48315: a call that would change nothing (a `write_file` of the content the file already has): the answer to give the model, with
+    /// no card and no write. `None`: the call is not a no-op.
+    fn unchanged(&self, name: &str, args: &Value) -> Option<String> {
+        self.inner_tools().and_then(|t| t.unchanged(name, args))
+    }
+    /// F-ASSIST-57: this set offers the typed question `ask_user` and the window that draws it answers it: an external agent behind the tool bridge may be offered
+    /// the tool, and its call waits for the person (see [`Tools::take_question_answer`]). `false` by default.
+    fn blocking_questions(&self) -> bool {
+        self.inner_tools().is_some_and(|t| t.blocking_questions())
+    }
+    /// F-ASSIST-57: the person's typed answer to the question of call `call` (the wire text of `iyakki_core_api::askuser`), taken once; `None`: skipped or none.
+    fn take_question_answer(&self, call: &str) -> Option<String> {
+        self.inner_tools().and_then(|t| t.take_question_answer(call))
+    }
     /// The questions waiting for the person that a running call raised (see [`ToolQuestion`]); none by default.
     fn open_questions(&self) -> Vec<ToolQuestion> {
         self.inner_tools().map_or_else(Vec::new, |t| t.open_questions())

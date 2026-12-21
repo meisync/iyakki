@@ -1188,11 +1188,13 @@ impl Tools for ProjectTools {
                 let a: Vec<String> = args.get("args").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
                 crate::devcluster::guard_with(window, connected.as_deref().or(crate::devcluster::active().as_deref()), prog, &a).err()
             }
-            "cluster_start" | "cluster_stop" | "install_cli" if connected.is_some() || window => {
-                if name == "install_cli" && args.get("id").and_then(Value::as_str) != Some("k3s") {
-                    return self.inner.refusal(name, args);
+            // KI-48202: the connected cluster counts whether the project holds a k8s profile or the computer only has one connected
+            "cluster_start" | "cluster_stop" | "install_cli" => {
+                let c = connected.or_else(crate::devcluster::active);
+                match crate::agent::cluster_change_refusal(name, args, c.as_deref(), window) {
+                    Some(why) => Some(why),
+                    None => self.inner.refusal(name, args),
                 }
-                Some(crate::devcluster::block_message(&format!("{} a cluster", match name { "cluster_start" => "start", "cluster_stop" => "stop", _ => "install" }), connected.as_deref().or(crate::devcluster::active().as_deref())))
             }
             _ => self.inner.refusal(name, args),
         }

@@ -23,8 +23,8 @@ use iyakki_ui_sdk::modalform::ModalForm;
 use iyakki_ui_sdk::table::{Column, Row, Table, Tone as TTone};
 use iyakki_ui_sdk::size::TypeRole;
 
-use iyakki_settings_panel::cards::{self as cards, CardSpec, Ink as CInk, Tone as CTone};
-use iyakki_ui_sdk::cards::Tone as BadgeTone;
+use iyakki_settings_panel::cards::{Ink as CInk, Tone as CTone};
+use iyakki_ui_sdk::tokens::Space;
 use iyakki_settings_panel::rows::{self, Control, Group, Row as SRow};
 use crate::desc::{BtnDesc, FormDesc, RowDesc, SectionDesc, RK, SECTIONS};
 use crate::draw::{Ink, Tone};
@@ -50,10 +50,6 @@ enum Act {
     HdrDeleteYes,
     HdrBack,
     /// Go round the order of the header rules.
-    HdrSort,
-    /// A control of the card of rule `i`: 0 choose it, 1 edit, 2 switch it, 3 delete.
-    HdrRule(usize, u8),
-    HdrMenu(usize),
     /// Show the full help under every row, or only its first sentence (KI-4899).
     Details,
 }
@@ -84,17 +80,18 @@ pub struct BrowserPanel {
     pending: Option<Pending>,
     rules: Vec<HeaderRule>,
     rule: Option<String>,
-    hmenu: Option<usize>,
     /// The full help of every row is shown (default: the first sentence only).
     full_help: bool,
-    /// F-SET-16: the order of the header rules: 0 as added, 1 by name, 2 by sites, 3 those on first.
-    sort: u8,
     /// The rules as a table (the chosen row is `fr.sel`).
     table: Table,
 }
 
 /// The action numbers of the rules table (the frame's own are below 3000 and its dynamic ones count up from there).
 const A_TABLE: u32 = 60_000;
+/// The most rows of the table shown at once before it scrolls by itself.
+const TABLE_ROWS: usize = 6;
+/// A row of the table is this many smallest targets high (it holds three buttons, which may stand one under the other on a narrow pane).
+const TABLE_ROW_EM: f32 = 1.6;
 
 /// The first sentence of a help text: the one quiet line under a row's title (the rest is the person's to ask the assistant for).
 fn first_sentence(t: &str) -> String {
@@ -145,7 +142,7 @@ fn audit_of(key: &str, said: &str) -> (&'static str, String) {
 
 impl BrowserPanel {
     pub fn new(port: Box<dyn BrowserPort>) -> BrowserPanel {
-        let mut p = BrowserPanel { port, fr: Frame::new(), snap: Snapshot::default(), view: View::Page, pending: None, rules: Vec::new(), rule: None, hmenu: None, full_help: false, sort: 0, table: Table::new(A_TABLE, Select::Single, vec![Column::weight("name", "Name", 2.0).priority(0), Column::weight("header", "Header", 2.0).priority(1), Column::fixed("value", "Value", 8.0).unsortable().priority(3), Column::weight("sites", "Sites", 3.0).priority(2), Column::fixed("on", "State", 4.0).priority(0)]) };
+        let mut p = BrowserPanel { port, fr: Frame::new(), snap: Snapshot::default(), view: View::Page, pending: None, rules: Vec::new(), rule: None, full_help: false, table: Table::new(A_TABLE, Select::Single, vec![Column::weight("name", "Name", 2.0).priority(0), Column::weight("header", "Header", 2.0).priority(1), Column::fixed("value", "Value", 8.0).unsortable().priority(3), Column::weight("sites", "Sites", 3.0).priority(2), Column::fixed("on", "State", 4.0).priority(0)]) };
         p.refresh();
         p
     }
@@ -179,12 +176,6 @@ impl BrowserPanel {
         if self.view == View::Headers {
             let keep = self.rules.get(self.fr.sel).map(|r| r.id.clone());
             self.rules = self.port.headers();
-            match self.sort {
-                1 => self.rules.sort_by_key(|r| r.name.to_lowercase()),
-                2 => self.rules.sort_by_key(|r| Self::sites_of(r).to_lowercase()),
-                3 => self.rules.sort_by_key(|r| !r.enabled),
-                _ => {}
-            }
             if let Some(i) = keep.and_then(|id| self.rules.iter().position(|r| r.id == id)) {
                 self.fr.sel = i;
             }
@@ -436,21 +427,6 @@ impl BrowserPanel {
             }
             Act::Yes => self.yes(),
             Act::Details => self.full_help = !self.full_help,
-            Act::HdrSort => {
-                self.sort = (self.sort + 1) % 4;
-                self.refresh();
-            }
-            Act::HdrMenu(i) => self.hmenu = if self.hmenu == Some(i) { None } else { Some(i) },
-            Act::HdrRule(i, v) => {
-                self.fr.sel = i;
-                self.hmenu = None;
-                match v {
-                    1 => self.hdr_act(Act::HdrEdit),
-                    2 => self.hdr_act(Act::HdrToggle),
-                    3 => self.hdr_act(Act::HdrDelete),
-                    _ => {}
-                }
-            }
             other => self.hdr_act(other),
         }
     }
@@ -548,31 +524,12 @@ impl BrowserPanel {
         if self.rules.is_empty() {
             y = ink.para(c, 0.0, y, w, "No rules yet. Add one.", TypeRole::Body, Tone::Muted, TextStyle::Regular);
         }
-        if self.rules.len() > 1 {
-            let words = ["As added", "Name", "Sites", "On first"][usize::from(self.sort % 4)];
-            let id = self.fr.reg(Act::HdrSort);
-            y = rows::draw(ci, c, 0.0, y, w, &Group::new("", vec![SRow::new("Sort the rules", "Tap to go round: as added, name, sites, on first.", Control::Choice(words.into()), id)]));
-        }
-        let rules = self.rules.clone();
-        for (i, r) in rules.iter().enumerate() {
-            let edit = self.fr.reg(Act::HdrRule(i, 1));
-            let spec = CardSpec {
-                name: r.name.clone(),
-                badges: vec![(r.header.clone(), BadgeTone::Neutral)],
-                state: format!("{}. Value {HEADER_MASK}. {}", if r.enabled { "On" } else { "Off: kept, nothing is sent" }, Self::sites_of(r)),
-                tone: if r.enabled { CTone::Good } else { CTone::Warn },
-                switch: Some((r.enabled, self.fr.reg(Act::HdrRule(i, 2)))),
-                body: self.fr.reg(Act::HdrRule(i, 0)),
-                buttons: vec![("Edit".into(), edit, true)],
-                menu: self.fr.reg(Act::HdrMenu(i)),
-                menu_items: vec![("Delete".into(), self.fr.reg(Act::HdrRule(i, 3)), true)],
-                menu_open: self.hmenu == Some(i),
-                expanded: false,
-                focused: i == self.fr.sel,
-                details: Vec::new(),
-                progress: None,
-            };
-            y = cards::draw(ci, c, 0.0, y, w, &spec);
+        // F-SDK-3706 (KI-37601): the rules are the SDK table, sortable by a tap on a column title, with a button on every row
+        if !self.rules.is_empty() {
+            let rows = self.rules.len().min(TABLE_ROWS);
+            let h = (rows as f32 + 1.0) * ink.m.min_target() * TABLE_ROW_EM + ink.m.gap(Space::Xl) + ink.m.size(TypeRole::Caption);
+            self.table.draw(c, ink.th, ink.m, Rect::new(0.0, y, w, h));
+            y += h + ink.m.gap(Space::Sm);
         }
         let rs = vec![SRow::new("Add", "A header rule for chosen sites.", Control::Chevron, self.fr.reg(Act::HdrAdd)), SRow::new("Back", "", Control::Chevron, self.fr.reg(Act::HdrBack))];
         rows::draw(ci, c, 0.0, y, w, &Group::new("", rs))
@@ -693,9 +650,6 @@ impl SettingsPanel for BrowserPanel {
         }
         match self.fr.route(ev) {
             Got::Leave => {
-                if self.hmenu.take().is_some() {
-                    return Flow::Stay;
-                }
                 if self.view == View::Headers {
                     self.view = View::Page;
                     return Flow::Stay;

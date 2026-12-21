@@ -36,6 +36,7 @@ pub(crate) fn tools_more() -> Vec<ToolSpec> {
         ToolSpec::new("lab_seed", "Reuse the seed of the picture on show, or go back to a new seed each time (action reuse or new)", &obj("{\"action\":{\"type\":\"string\"}}", "\"action\""), true),
         ToolSpec::new("lab_picture_show", "Show picture n of this session (1 is the oldest)", &obj("{\"n\":{\"type\":\"integer\"}}", "\"n\""), false),
         ToolSpec::new("lab_copy", "Put the words of the picture, the last answer or the log on the person's clipboard (what: words, answer or log)", &obj("{\"what\":{\"type\":\"string\"}}", "\"what\""), true),
+        ToolSpec::new("lab_picture_source", "Choose where the picture for the Vision tab comes from: a file path, or `camera` or `clipboard` (`clipboard:2` is the second picture of the clipboard list, 1 is the newest; the person is asked to allow those on the screen every time, and picks the camera when there are several; a tool never grants them). The screen is parked", &obj("{\"source\":{\"type\":\"string\"}}", "\"source\""), true),
         ToolSpec::new("lab_log_clear", "Forget the session's log lines", &obj("{}", ""), true),
     ]
 }
@@ -308,9 +309,9 @@ impl LabApp {
     }
 
     /// The buttons and results the Picture tab gets from the later additions.
-    pub(crate) fn draw_picture_extras(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
+    /// The Compare, seed and Copy words buttons: controls, so they sit in the controls' column.
+    pub(crate) fn draw_picture_compare(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
         let gap = m.gap(Space::Md);
-        let mut y = y;
         let compare = self.compare_label();
         let has = self.shown.is_some();
         let specs = [
@@ -319,7 +320,13 @@ impl LabApp {
             ButtonSpec::new("New seed", A_NEWSEED, false),
             ButtonSpec { enabled: !self.prompt.is_empty(), ..ButtonSpec::new("Copy words", A_COPY_PROMPT, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
+        widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs.map(crate::labicons::wear)).bottom + gap
+    }
+
+    /// The two pictures side by side and the strip of the session: results, so they sit with the picture.
+    pub(crate) fn draw_picture_gallery(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let mut y = y;
         if self.pair_pics.len() == 2 {
             y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Bold, "Side by side", 1) + m.gap(Space::Xs);
             let half = ((w - gap) / BOTH_SIDES).max(0.0);
@@ -353,11 +360,18 @@ impl LabApp {
         y
     }
 
-    pub(crate) fn draw_vision_extras(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
+    /// The Compare and Copy answer buttons.
+    pub(crate) fn draw_vision_compare(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
         let gap = m.gap(Space::Md);
         let compare = self.compare_label();
         let specs = [ButtonSpec { enabled: self.model_list().len() >= 2, ..ButtonSpec::new(&compare, A_COMPARE, false) }, ButtonSpec { enabled: self.answer.is_some(), ..ButtonSpec::new("Copy answer", A_COPY_ANSWER, false) }];
-        let mut y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
+        widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs.map(crate::labicons::wear)).bottom + gap
+    }
+
+    /// The two answers side by side.
+    pub(crate) fn draw_vision_pair(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let mut y = y;
         if self.pair_answers.len() == 2 {
             y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Bold, "Side by side", 1) + m.gap(Space::Xs);
             let half = ((w - gap) / BOTH_SIDES).max(0.0);
@@ -382,19 +396,19 @@ impl LabApp {
             specs.push(ButtonSpec { enabled: self.log_at + LOG_LINES < self.log.len(), ..ButtonSpec::new("Earlier lines", A_LOG_EARLIER, false) });
             specs.push(ButtonSpec { enabled: self.log_at > 0, ..ButtonSpec::new("Later lines", A_LOG_LATER, false) });
         }
-        widgets::button_flow(c, th, m, Rect::new(0.0, y + m.gap(Space::Xs), w, 0.0), &specs).bottom
+        widgets::button_flow(c, th, m, Rect::new(0.0, y + m.gap(Space::Xs), w, 0.0), &specs.into_iter().map(crate::labicons::wear).collect::<Vec<_>>()).bottom
     }
 
-    pub(crate) fn draw_video_tab(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, origin: (f32, f32)) -> f32 {
+    pub(crate) fn draw_video_controls(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, origin: (f32, f32)) -> f32 {
         let gap = m.gap(Space::Md);
         let mut y = para(c, m, 0.0, 0.0, w, TypeRole::Small, th.muted, TextStyle::Regular, &video_line(&self.cat), MESSAGE_LINES + 1) + gap;
         let model = self.vision_model();
-        let name = model.as_ref().map_or("No model".to_string(), |x| format!("{} on {}", x.model, x.provider));
+        let name = model.as_ref().map_or("No model".to_string(), |x| x.short_name());
         let from = if self.video_path.is_empty() { "none yet".to_string() } else { self.video_path.clone() };
         y = para(c, m, 0.0, y, w, TypeRole::Body, th.text, TextStyle::Regular, &format!("Video: {from}"), 2) + m.gap(Space::Xs);
         let every = format!("Frames: {}", self.every().label());
         let pick = [ButtonSpec::new("Choose a video", A_VIDEO_FILE, false), ButtonSpec::new(&every, A_EVERY, false)];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &pick).bottom + gap;
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &pick.map(crate::labicons::wear)).bottom + gap;
         y = self.draw_box(c, th, m, y, w, Focus::Question, origin);
         let quick: Vec<ButtonSpec> = QUICK.iter().enumerate().map(|(i, (n, _))| ButtonSpec::new(n, A_QUICK + i as u32, false)).collect();
         y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &quick).bottom + gap;
@@ -406,10 +420,19 @@ impl LabApp {
             ButtonSpec { key_hint: Some("m"), enabled: model.is_some(), ..ButtonSpec::new(&model_label, A_MODEL, false) },
             ButtonSpec { key_hint: Some("r"), ..ButtonSpec::new("Read model lists", A_REFRESH, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs.map(crate::labicons::wear)).bottom + gap;
         if let Some(t) = &self.busy {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.accent, TextStyle::Bold, t, MESSAGE_LINES) + gap;
         }
+        y
+    }
+
+    /// The result side of the Video tab: the answer for each frame with its time.
+    pub(crate) fn draw_video_media(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let mut y = 0.0;
+        let busy = self.busy.is_some();
+        let top = y;
         if let Some(o) = &self.video_out {
             y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Bold, &format!("{} frames \u{b7} {} on {} \u{b7} {}", o.frames, o.model, o.provider, iyakki_ui_sdk::lab::ms_text(o.ms)), 2) + m.gap(Space::Xs);
             for (when, text) in &o.answers {
@@ -421,7 +444,10 @@ impl LabApp {
         } else if !busy {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.muted, TextStyle::Regular, "The answers will be here, one for each frame. Choose a video, type a question and press Ask about the frames.", MESSAGE_LINES) + gap;
         }
-        self.draw_log(c, th, m, y, w, origin)
+        if self.video_out.is_some() {
+            c.hit(Rect::new(0.0, top, w, (y - top).max(m.min_target())), Hit::new(0, "Video answers", Role::Text));
+        }
+        y
     }
 
     // ---- the tools
@@ -435,6 +461,33 @@ impl LabApp {
 
     pub(crate) fn run_tool_more(&mut self, tool: &str, args: &Args) -> Result<String, String> {
         match tool {
+            "lab_picture_source" => {
+                if self.busy.is_some() {
+                    return Err("A job runs now; wait for it or stop it.".into());
+                }
+                let src = args.str("source").map(str::trim).filter(|s| !s.is_empty()).ok_or("a source is needed: a file path, camera or clipboard")?.to_string();
+                self.set_tab(1);
+                self.msg = None;
+                let clip = clip_arg(&src)?;
+                let s = match src.to_lowercase().as_str() {
+                    "camera" => Source::Camera,
+                    "screen" if !self.screen_on => return Err(crate::SCREEN_PARKED_WORDS.into()),
+                    "screen" => Source::Screen,
+                    _ if clip.is_some() => {
+                        self.clip_want = clip.flatten();
+                        Source::Clipboard
+                    }
+                    _ => {
+                        self.source = Some(Source::File(src.clone()));
+                        return Ok(format!("The picture is the file {src}."));
+                    }
+                };
+                if s == Source::Camera && !self.has_camera {
+                    return Err(self.no_camera_words().into());
+                }
+                self.choose_source(s);
+                Ok("The person is asked to allow it on the screen; then ask about the picture.".into())
+            }
             "lab_compare_set" => {
                 let kind = args.str("kind").map(|k| k.trim().to_lowercase()).unwrap_or_default();
                 let want = args.str("model").map(|m| m.trim().to_lowercase()).filter(|m| !m.is_empty()).ok_or("a model name is needed")?;
@@ -518,5 +571,23 @@ impl LabApp {
             }
             other => Err(format!("this app has no tool `{other}`")),
         }
+    }
+}
+
+/// Lane labfix: the `source` of a Lab tool when it names the clipboard. `Ok(None)`: it does not; `Ok(Some(None))`: the clipboard, the person picks from the list;
+/// `Ok(Some(Some(i)))`: `clipboard:N` (N from 1, the newest) as the index `i` of the list. A number that is not a positive whole number is refused in words.
+pub(crate) fn clip_arg(src: &str) -> Result<Option<Option<usize>>, String> {
+    let low = src.trim().to_lowercase();
+    let Some(rest) = low.strip_prefix("clipboard") else { return Ok(None) };
+    if rest.trim().is_empty() {
+        return Ok(Some(None));
+    }
+    if !rest.starts_with([':', '#', ' ']) {
+        return Ok(None);
+    }
+    let rest = rest.trim_start_matches([':', '#', ' ']);
+    match rest.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(Some(Some(n - 1))),
+        _ => Err("The clipboard picture is named by its number in the list: clipboard:1 is the newest.".into()),
     }
 }

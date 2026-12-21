@@ -73,3 +73,17 @@ fn the_app_wraps_no_send_and_a_message_that_cannot_go_is_held_before_the_names_a
     assert_ne!(h.app.error(), NAMES_FIRST, "held first: the names are not asked for yet");
     assert!(d.assistant_handle().borrow().seen.is_empty());
 }
+
+// KI-37300 (lane modelpick, HP 2026-12-17): a chat left on an agent (Claude Code) could not go back to the local model, and New chat kept the agent. New chat starts on the
+// person's own chat model (Settings, Models) again; a plain model the person picked is still kept for the next conversation. Written red first.
+#[test]
+fn a_new_conversation_leaves_an_agent_and_starts_on_the_settings_model_but_keeps_a_plain_pick() {
+    let d = MemChatDesk::new();
+    d.set_choice(Some("ext/claude-code/haiku"), Some("coder"));
+    let mut h = host_over(d.clone(), 800, 480);
+    h.app.new_conversation();
+    assert_eq!(d.choice(), (None, Some("coder".to_string())), "the agent is not carried over, the role is");
+    d.set_choice(Some("lemonade/qwen3-coder-30b"), None);
+    h.app.new_conversation();
+    assert_eq!(d.choice().0.as_deref(), Some("lemonade/qwen3-coder-30b"), "a plain model stays the person's pick");
+}

@@ -1,7 +1,9 @@
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use crate::daylog;
 
-fn tmp(tag: &str) -> PathBuf {
+pub(crate) fn tmp(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("iyakki-crashlog-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -96,19 +98,6 @@ fn the_reader_never_waits_for_the_disk_and_the_writer_follows_the_watcher() {
 }
 
 #[test]
-fn one_boots_file_stops_at_eight_megabytes() {
-    let d = tmp("cap");
-    let p = d.join("kmsg-x.log");
-    std::fs::write(&p, vec![b'a'; (MAX_FILE_BYTES - 10) as usize]).unwrap();
-    append_synced(&p, "0123456789ABCDEF\n").unwrap();
-    let len = std::fs::metadata(&p).unwrap().len();
-    assert!(len > MAX_FILE_BYTES && len < MAX_FILE_BYTES + 100);
-    append_synced(&p, "more\n").unwrap();
-    assert_eq!(std::fs::metadata(&p).unwrap().len(), len, "no more is written");
-    let _ = std::fs::remove_dir_all(&d);
-}
-
-#[test]
 fn a_session_json_round_trips_with_awkward_text() {
     let s = Session { boot_id: "ab12".into(), started: 1_792_771_000, cmdline: "a \"quoted\" back\\slash\tTAB".into(), clean: true };
     let back = Session::parse(&s.to_json()).unwrap();
@@ -144,7 +133,7 @@ fn a_session_that_did_not_end_cleanly_is_detected_kept_and_reported_once() {
     std::fs::write(d.join("kmsg-boot0002.log"), "[ 1.0] <6> fine\n").unwrap();
     mark_clean(&d);
     assert_eq!(begin_session(&d, &sess("boot0003", 3_000)), None);
-    assert!(d.join("kmsg-previous-1.log").exists() && d.join("kmsg-crash-boot0001.log").exists());
+    assert!(d.join("kmsg-crash-boot0001.log").exists(), "an earlier version's crash file is left for the age rule, not shifted");
     let hist = std::fs::read_to_string(d.join(SESSIONS_FILE)).unwrap();
     assert!(hist.contains("boot0001\t1000\tunclean\t99") && hist.contains("boot0002\t2000\tclean\t"), "{hist}");
     let txt = sessions_text(&d, Some(&sess("boot0003", 3_000)));
@@ -160,58 +149,6 @@ fn a_clean_boot_that_printed_a_panic_marker_keeps_its_file_as_a_crash_file_witho
     mark_clean(&d);
     assert_eq!(begin_session(&d, &sess("aaaa0002", 20)), None);
     assert!(d.join("kmsg-crash-aaaa0001.log").exists(), "kept until the owner clears it");
-    let _ = std::fs::remove_dir_all(&d);
-}
-
-#[test]
-fn rotation_keeps_three_earlier_boots_and_every_crash_file() {
-    let d = tmp("rot");
-    let mut prev = None::<String>;
-    for i in 1..=6 {
-        let id = format!("boot000{i}");
-        begin_session(&d, &sess(&id, i as i64 * 100));
-        std::fs::write(d.join(format!("kmsg-{id}.log")), format!("[ 1.0] <6> boot {i}\n")).unwrap();
-        mark_clean(&d);
-        prev = Some(id);
-    }
-    begin_session(&d, &sess("boot0007", 700));
-    let names: Vec<String> = dir_files(&d).into_iter().map(|f| f.0).collect();
-    assert_eq!(names, ["kmsg-previous-1.log", "kmsg-previous-2.log", "kmsg-previous-3.log"], "{names:?} ({prev:?})");
-    assert!(std::fs::read_to_string(d.join("kmsg-previous-1.log")).unwrap().contains("boot 6"));
-    assert!(std::fs::read_to_string(d.join("kmsg-previous-3.log")).unwrap().contains("boot 4"));
-    // a crash file survives any number of later boots
-    std::fs::write(d.join("kmsg-crash-old.log"), "[ 1.0] <0> Kernel panic\n").unwrap();
-    for i in 8..=12 {
-        let id = format!("boot{i:04}");
-        std::fs::write(d.join(format!("kmsg-boot{:04}.log", i - 1)), "[ 1.0] <6> x\n").unwrap();
-        mark_clean(&d);
-        begin_session(&d, &sess(&id, i as i64 * 100));
-    }
-    assert!(d.join("kmsg-crash-old.log").exists());
-    assert!(dir_files(&d).iter().filter(|f| f.0.starts_with("kmsg-previous-")).count() <= KEEP_PREVIOUS);
-    let _ = std::fs::remove_dir_all(&d);
-}
-
-#[test]
-fn the_folder_is_bounded_dropping_old_normal_files_before_crash_files() {
-    let d = tmp("bound");
-    let big = vec![b'x'; 1000];
-    for (n, age) in [("kmsg-previous-1.log", 3u64), ("kmsg-previous-2.log", 2), ("kmsg-crash-a.log", 1), ("kmsg-crash-b.log", 4), ("kmsg-previous-3.log", 1)] {
-        std::fs::write(d.join(n), &big).unwrap();
-        let _ = age;
-    }
-    let ages = |n: &str| match n {
-        "kmsg-previous-1.log" => 3,
-        "kmsg-previous-2.log" => 2,
-        "kmsg-previous-3.log" => 1,
-        "kmsg-crash-a.log" => 1,
-        _ => 4,
-    };
-    let gone = enforce_dir_bound(&d, 3500, &ages);
-    assert_eq!(gone, ["kmsg-previous-3.log", "kmsg-previous-2.log"], "oldest normal files first, crash files stay");
-    let gone = enforce_dir_bound(&d, 1500, &ages);
-    assert_eq!(gone, ["kmsg-previous-1.log", "kmsg-crash-a.log"], "crash files only when no normal file is left");
-    assert!(d.join("kmsg-crash-b.log").exists());
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -299,7 +236,7 @@ fn ki_3937_a_clean_restart_leaves_a_marker_the_next_start_reads_and_clears_and_n
     assert_eq!(begin_session(&d, &sess("boot0002", 2_000)), None, "a clean restart is no crash");
     assert!(!d.join(CLEAN_FILE).exists(), "the next start reads the marker and clears it");
     assert!(read_unclean(&d).is_none(), "no 'ended unexpectedly' note");
-    assert!(d.join("kmsg-previous-1.log").exists() && !d.join("kmsg-crash-boot0001.log").exists());
+    assert!(!d.join("kmsg-crash-boot0001.log").exists());
     let hist = std::fs::read_to_string(d.join(SESSIONS_FILE)).unwrap();
     assert!(hist.contains("boot0001\t1000\tclean\t"), "{hist}");
     let _ = std::fs::remove_dir_all(&d);
@@ -396,4 +333,225 @@ fn the_session_record_is_written_whole_and_durably_and_a_longer_old_file_does_no
     assert_eq!(std::fs::read_to_string(&g).unwrap(), "{}");
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2);
     let _ = std::fs::remove_dir_all(&d);
+}
+
+// ---------------------------------------------------------------- F-SYS-04: the log is kept by local day
+
+use std::sync::atomic::AtomicI64;
+
+/// 2026-12-15 23:59:30 UTC, 2026-12-16 00:00:30 UTC, 2026-12-16 06:00:00 UTC.
+const DEC15_235930: i64 = 1_797_379_170;
+const DEC16_000030: i64 = 1_797_379_230;
+const DEC16_0600: i64 = 1_797_400_800;
+const DAY: i64 = 86_400;
+
+fn day_env(clock: &Arc<AtomicI64>, offset: i64, keep: u32) -> DayEnv {
+    let c = clock.clone();
+    DayEnv { clock: Arc::new(move || c.load(Ordering::SeqCst)), offset: Arc::new(move |_| offset), keep: Arc::new(move || keep) }
+}
+
+fn healthy() -> bool {
+    true
+}
+
+fn flush(sh: &Shared) -> bool {
+    sh.round(Duration::from_millis(1), &healthy, &|p, t| append_synced(p, t))
+}
+
+fn day_files(d: &Path) -> Vec<String> {
+    daylog::list_days(d).into_iter().map(|x| daylog::day_file_name(&x.0)).collect()
+}
+
+fn kline(seq: u32, up: u64, text: &str) -> String {
+    format!("6,{seq},{},-;{text}", up * 1_000_000)
+}
+
+#[test]
+fn two_boots_in_one_day_append_to_the_same_day_file_each_after_its_own_separator() {
+    let d = tmp("two-boots");
+    let clock = Arc::new(AtomicI64::new(DEC16_0600));
+    let env = day_env(&clock, 0, 7);
+    let a = Shared::for_days(d.clone(), "aaaa0001", env.clone());
+    a.feed(&kline(1, 5, "first boot line"), Some(DEC16_0600), 5_000_000);
+    assert!(flush(&a));
+    clock.store(DEC16_0600 + 3600, Ordering::SeqCst);
+    let b = Shared::for_days(d.clone(), "bbbb0002", env);
+    b.feed(&kline(1, 4, "second boot line"), Some(DEC16_0600 + 3600), 4_000_000);
+    assert!(flush(&b));
+    assert_eq!(day_files(&d), ["system-2026-12-16.log"], "one file for the day, not one per boot");
+    let t = std::fs::read_to_string(d.join("system-2026-12-16.log")).unwrap();
+    let (i1, i2, l1, l2) = (t.find("=== boot aaaa0001 started 2026-12-16 06:00:00 (+00:00) ===").unwrap(), t.find("=== boot bbbb0002 started 2026-12-16 07:00:00 (+00:00) ===").unwrap(), t.find("first boot line").unwrap(), t.find("second boot line").unwrap());
+    assert!(i1 < l1 && l1 < i2 && i2 < l2, "{t}");
+    assert_eq!(t.matches("=== boot").count(), 2);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_day_rolls_at_local_midnight_with_a_continues_line_and_lines_go_to_the_day_they_were_written() {
+    let d = tmp("midnight");
+    let clock = Arc::new(AtomicI64::new(DEC15_235930));
+    let a = Shared::for_days(d.clone(), "aaaa0001", day_env(&clock, 0, 7));
+    a.feed(&kline(1, 100, "before midnight"), Some(DEC15_235930), 100_000_000);
+    assert!(flush(&a));
+    clock.store(DEC16_000030, Ordering::SeqCst);
+    a.feed(&kline(2, 160, "after midnight"), Some(DEC16_000030), 160_000_000);
+    assert!(flush(&a));
+    assert_eq!(day_files(&d), ["system-2026-12-15.log", "system-2026-12-16.log"]);
+    let (t15, t16) = (std::fs::read_to_string(d.join("system-2026-12-15.log")).unwrap(), std::fs::read_to_string(d.join("system-2026-12-16.log")).unwrap());
+    assert!(t15.contains("before midnight") && !t15.contains("after midnight") && t15.contains("boot aaaa0001 started 2026-12-15 23:59:30"), "{t15}");
+    assert!(t16.starts_with("=== boot aaaa0001 continues 2026-12-16 00:00:30 (+00:00) ==="), "{t16}");
+    assert!(t16.contains("after midnight") && !t16.contains("before midnight"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_day_is_the_local_one_with_the_zone_offset_and_lines_carry_local_time() {
+    let d = tmp("zone");
+    // half past eleven in the evening in UTC is half past four in the morning of the next day at +05:30
+    let clock = Arc::new(AtomicI64::new(DEC15_235930 - 30 * 60));
+    let a = Shared::for_days(d.clone(), "aaaa0001", day_env(&clock, 19_800, 7));
+    a.feed(&kline(1, 10, "hello"), Some(DEC15_235930 - 30 * 60), 10_000_000);
+    assert!(flush(&a));
+    assert_eq!(day_files(&d), ["system-2026-12-16.log"]);
+    let t = std::fs::read_to_string(d.join("system-2026-12-16.log")).unwrap();
+    assert!(t.contains("started 2026-12-16 04:59:30 (+05:30)") && t.contains("2026-12-16 04:59:30 [   10.000000] <6> hello"), "{t}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn old_days_are_removed_when_the_day_changes_and_the_setting_decides_how_many_stay() {
+    let d = tmp("old-days");
+    for n in 1..=9 {
+        std::fs::write(d.join(format!("system-2026-12-{:02}.log", 6 + n)), "old\n").unwrap();
+    } // 12-07 .. 12-15
+    let clock = Arc::new(AtomicI64::new(DEC15_235930));
+    let a = Shared::for_days(d.clone(), "aaaa0001", day_env(&clock, 0, 3));
+    a.feed(&kline(1, 1, "x"), Some(DEC15_235930), 1_000_000);
+    assert!(flush(&a));
+    assert_eq!(day_files(&d), ["system-2026-12-13.log", "system-2026-12-14.log", "system-2026-12-15.log"], "start of the boot's first write keeps today and two earlier days (setting 3)");
+    clock.store(DEC16_000030, Ordering::SeqCst);
+    a.feed(&kline(2, 2, "y"), Some(DEC16_000030), 2_000_000);
+    assert!(flush(&a));
+    assert_eq!(day_files(&d), ["system-2026-12-14.log", "system-2026-12-15.log", "system-2026-12-16.log"], "and again when the day changes");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_current_day_is_never_removed_even_when_the_folder_is_over_its_limit() {
+    let d = tmp("cap-pressure");
+    std::fs::write(d.join("system-2026-12-14.log"), vec![b'o'; 5000]).unwrap();
+    let ps = daylog::prune(&d, "2026-12-16", 7, 100, DEC16_0600, None);
+    assert_eq!(ps, ["system-2026-12-14.log"]);
+    std::fs::write(d.join("system-2026-12-16.log"), vec![b't'; 5000]).unwrap();
+    assert!(daylog::prune(&d, "2026-12-16", 7, 100, DEC16_0600, None).is_empty());
+    assert!(d.join("system-2026-12-16.log").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_vitals_line_goes_into_the_day_file_between_the_kernel_lines() {
+    let d = tmp("vitals");
+    let clock = Arc::new(AtomicI64::new(DEC16_0600));
+    let a = Shared::for_days(d.clone(), "aaaa0001", day_env(&clock, 0, 7));
+    a.feed(&kline(1, 30, "kernel line"), Some(DEC16_0600), 30_000_000);
+    let raw = daylog::RawVitals { loadavg: "1.50 1.00 0.50 2/300 99\n".into(), meminfo: "MemAvailable:  2097152 kB\n".into(), pressure_cpu: "some avg10=0.00 avg60=0 avg300=0 total=0\n".into(), pressure_memory: "some avg10=7.25 avg60=0 avg300=0 total=0\n".into(), pressure_io: "some avg10=0.10 avg60=0 avg300=0 total=0\n".into(), uptime: "61.5 100.0\n".into() };
+    a.feed_vitals(&raw);
+    assert!(flush(&a));
+    let t = std::fs::read_to_string(d.join("system-2026-12-16.log")).unwrap();
+    let v = t.lines().find(|l| l.contains("vitals:")).expect("a vitals line");
+    assert!(v.contains("load 1.50 1.00 0.50") && v.contains("memavail 2048 MB") && v.contains("mem 7.25") && v.contains("up 61 s") && v.starts_with("2026-12-16 06:00:00"), "{v}");
+    assert!(t.find("kernel line").unwrap() < t.find("vitals:").unwrap());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_session_that_died_names_the_day_file_that_holds_its_end_and_the_last_kernel_line_is_not_a_vitals_line() {
+    let d = tmp("unclean-day");
+    let clock = Arc::new(AtomicI64::new(DEC16_0600));
+    let env = day_env(&clock, 0, 7);
+    assert_eq!(begin_session_with(&d, &sess("aaaa0001", DEC16_0600), &env), None);
+    let a = Shared::for_days(d.clone(), "aaaa0001", env.clone());
+    a.feed(&kline(1, 3500, "usb 1-2: reset high-speed USB device"), Some(DEC16_0600), 3_500_000_000);
+    clock.store(DEC16_0600 + 100, Ordering::SeqCst);
+    a.feed_vitals(&daylog::RawVitals { uptime: "3600.0 1.0\n".into(), loadavg: "9.00 8.00 7.00 1/1 1\n".into(), ..Default::default() });
+    assert!(flush(&a));
+    // the machine hangs: no clean marker. The next boot reports it.
+    clock.store(DEC16_0600 + 1800, Ordering::SeqCst);
+    let u = begin_session_with(&d, &sess("bbbb0002", DEC16_0600 + 1800), &env).expect("unclean");
+    assert_eq!((u.boot_id.as_str(), u.file.as_str()), ("aaaa0001", "system-2026-12-16.log"));
+    assert!(u.last_line.contains("usb 1-2: reset") && !u.last_line.contains("vitals"), "{}", u.last_line);
+    assert_eq!(u.uptime_s, 3600, "how long it was up comes from the newest line of any kind, the vitals line");
+    let on_disk = read_unclean(&d).unwrap();
+    assert_eq!(on_disk.file, "system-2026-12-16.log");
+    let lines = std::cell::RefCell::new(Vec::new());
+    audit_pending(&d, &|e, det| lines.borrow_mut().push((e.to_string(), det.to_string())));
+    assert!(lines.borrow()[0].1.contains("system-2026-12-16.log"), "{:?}", lines.borrow());
+    assert_eq!(latest_crash(&d).as_deref(), Some("system-2026-12-16.log"), "the viewer's crash file is the day file");
+    assert_eq!(current_file(&d).as_deref(), Some("system-2026-12-16.log"));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_day_with_an_unseen_unclean_end_stays_past_the_window_until_the_note_is_seen() {
+    let d = tmp("unclean-keep");
+    let clock = Arc::new(AtomicI64::new(DEC15_235930));
+    let env1 = day_env(&clock, 0, 1);
+    begin_session_with(&d, &sess("aaaa0001", DEC15_235930 - 600), &env1);
+    let a = Shared::for_days(d.clone(), "aaaa0001", env1);
+    a.feed(&kline(1, 600, "last words of the dead boot"), Some(DEC15_235930), 600_000_000);
+    assert!(flush(&a));
+    // next day, setting 1: only today would stay, but the day with the unseen end is kept
+    clock.store(DEC16_0600, Ordering::SeqCst);
+    let env2 = day_env(&clock, 0, 1);
+    let u = begin_session_with(&d, &sess("bbbb0002", DEC16_0600), &env2).expect("unclean");
+    assert_eq!(u.file, "system-2026-12-15.log");
+    assert!(d.join("system-2026-12-15.log").exists(), "kept for the person to read");
+    // the next boot after a clean one: the note is seen and the old day follows the rule
+    mark_clean_boot(&d, "bbbb0002");
+    begin_session_with(&d, &sess("cccc0003", DEC16_0600 + 60), &env2);
+    assert!(!d.join("system-2026-12-15.log").exists(), "no longer protected: it goes like any other old day");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_clean_boot_that_printed_a_panic_marker_is_a_clean_session_in_the_history_with_errors() {
+    let d = tmp("marker-day");
+    let clock = Arc::new(AtomicI64::new(DEC16_0600));
+    let env = day_env(&clock, 0, 7);
+    begin_session_with(&d, &sess("aaaa0001", DEC16_0600), &env);
+    let a = Shared::for_days(d.clone(), "aaaa0001", env.clone());
+    a.feed("0,5,6000000,-;Kernel panic - not syncing: test", Some(DEC16_0600), 6_000_000);
+    assert!(flush(&a));
+    mark_clean_boot(&d, "aaaa0001");
+    assert_eq!(begin_session_with(&d, &sess("bbbb0002", DEC16_0600 + 600), &env), None);
+    let hist = std::fs::read_to_string(d.join(SESSIONS_FILE)).unwrap();
+    assert!(hist.contains("aaaa0001\t") && hist.contains("clean-with-errors"), "{hist}");
+    assert!(d.join("system-2026-12-16.log").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_command_line_tool_prints_a_day_and_the_files_by_day() {
+    let data = tmp("cli-day");
+    let dir = data.join(LOG_SUBDIR);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("system-2026-12-15.log"), "=== boot x ===\nyesterday line\n").unwrap();
+    std::fs::write(dir.join("system-2026-12-16.log"), "=== boot x ===\ntoday line\n").unwrap();
+    let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let (t, ok) = cli(&a(&["kernel"]), &data, "x");
+    assert!(ok && t.contains("today line") && !t.contains("yesterday"), "{t}");
+    assert!(cli(&a(&["kernel", "--previous"]), &data, "x").0.contains("yesterday line"));
+    assert!(cli(&a(&["kernel", "--day", "2026-12-15"]), &data, "x").0.contains("yesterday line"));
+    let (t, ok) = cli(&a(&["kernel", "--day", "2026-12-01"]), &data, "x");
+    assert!(!ok && t.contains("no log is kept for 2026-12-01"), "{t}");
+    assert_eq!(previous_file(&dir).as_deref(), Some("system-2026-12-15.log"));
+    assert_eq!(previous_file(&tmp("prev-none")), None);
+    let names: Vec<String> = list_logs(&dir, "x").into_iter().map(|f| f.0).collect();
+    assert_eq!(names, ["system-2026-12-16.log", "system-2026-12-15.log"], "newest day first");
+    // copying a day file works like copying any kept log
+    let home = data.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    assert!(copy_to_folder(&dir, "system-2026-12-15.log", &home, DEC16_0600).is_ok());
+    let _ = std::fs::remove_dir_all(&data);
+    let _ = DAY;
 }

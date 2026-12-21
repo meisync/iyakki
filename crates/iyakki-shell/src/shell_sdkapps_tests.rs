@@ -16,25 +16,31 @@ fn choose(sh: &Shell, user: &str, text: &str) {
 }
 
 #[test]
-fn the_old_screen_opens_until_the_person_chooses_the_sdk_version_and_the_choice_is_per_app() {
+fn the_new_screen_opens_by_default_except_for_the_apps_that_wait_and_the_choice_is_per_app() {
     let (mut sh, _) = shell_with_users("sdkapps-open");
     login(&mut sh, "root", "rootpass12");
-    sh.open_for_test(PApp::Cli);
-    assert!(!hint(&sh).starts_with("SDK version"), "nothing was chosen: {}", hint(&sh));
+    // owner 2026-12-16: EDIT opens the new screens with no choice made; CLI waits for the person (sdkapps::OPT_IN, KI-4040)
     sh.open_for_test(PApp::Edit);
-    assert!(!hint(&sh).starts_with("SDK version"), "{}", hint(&sh));
+    assert!(hint(&sh).starts_with("SDK version"), "EDIT is the new screen by default: {}", hint(&sh));
+    sh.open_for_test(PApp::Cli);
+    assert!(!hint(&sh).starts_with("SDK version"), "CLI waits for the person: {}", hint(&sh));
     choose(&sh, "root", "cli");
     sh.open_for_test(PApp::Cli);
     assert!(hint(&sh).starts_with("SDK version"), "the SDK version of CLI: {}", hint(&sh));
     assert!(matches!(&sh.screen, Screen::App(a, PApp::Cli) if a.title() == "CLI"), "it is the CLI app of the same id");
     sh.open_for_test(PApp::Edit);
-    assert!(!hint(&sh).starts_with("SDK version"), "EDIT was not chosen: {}", hint(&sh));
-    choose(&sh, "root", "edit cli");
-    sh.open_for_test(PApp::Edit);
     assert!(hint(&sh).starts_with("SDK version") && matches!(&sh.screen, Screen::App(a, PApp::Edit) if a.title() == "EDIT"));
-    // taking the choice back opens the old screen again
+    // going back for EDIT opens the usual screen, and CLI is untouched
+    choose(&sh, "root", "cli classic-edit");
+    sh.open_for_test(PApp::Edit);
+    assert!(!hint(&sh).starts_with("SDK version"), "EDIT went back: {}", hint(&sh));
+    sh.open_for_test(PApp::Cli);
+    assert!(hint(&sh).starts_with("SDK version"));
+    // taking every choice back is the default again
     choose(&sh, "root", "");
     sh.open_for_test(PApp::Edit);
+    assert!(hint(&sh).starts_with("SDK version"));
+    sh.open_for_test(PApp::Cli);
     assert!(!hint(&sh).starts_with("SDK version"));
 }
 

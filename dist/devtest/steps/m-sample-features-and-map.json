@@ -1,0 +1,71 @@
+{
+ "name": "m: SAMPLE, tab Features shows the ledger and its Import button; tab Map shows the feature map with Search, Reload and its groups; Reload keeps it; Import is not pressed",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Features"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Features"
+  },
+  {
+   "expect-control": "Import"
+  },
+  {
+   "tap": "Map"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Feature map"
+  },
+  {
+   "expect-control": "Search"
+  },
+  {
+   "expect-control": "Reload"
+  },
+  {
+   "expect-text": "Group"
+  },
+  {
+   "tap": "Reload"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Feature map"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

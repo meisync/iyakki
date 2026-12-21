@@ -53,7 +53,7 @@ fn inked(name: &str, side: u32) -> Vec<bool> {
 
 #[test]
 fn all_forty_one_older_icons_are_there_under_a_name_and_the_names_are_unique() {
-    assert_eq!(NAMES.len(), 52);
+    assert_eq!(NAMES.len(), 70);
     let set: BTreeSet<&str> = NAMES.iter().copied().collect();
     assert_eq!(set.len(), NAMES.len(), "no name twice");
     for n in OLD_ICONS {
@@ -299,5 +299,26 @@ fn an_icon_button_and_an_empty_state_draw_with_the_stroke_of_the_skin_at_three_s
             assert!(with(2.0, f) > with(1.0, f) * 1.5, "{w}x{h}: heavier");
             assert!(with(0.5, f) <= with(1.0, f), "{w}x{h}: lighter or held at the thinnest visible stroke");
         }
+    }
+}
+
+/// Lane stocksnews: the newspaper glyph of the News icon, in the style of the others (line drawing in a unit box, a filled block), inks pixels at
+/// 24 and 48 and is not the same picture as the chat or the clipboard icon.
+#[test]
+fn the_newspaper_glyph_is_a_line_drawing_in_the_unit_box_and_differs_from_its_neighbours() {
+    assert!(NAMES.contains(&"newspaper"));
+    let list = shapes("newspaper").expect("shapes");
+    assert!(list.len() >= 4 && list.iter().any(|s| s.fill) && list.iter().any(|s| !s.fill));
+    for sh in &list {
+        for (x, y) in points(sh) {
+            assert!((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y), "inside the unit box: {x},{y}");
+        }
+    }
+    for side in [24u32, 48] {
+        let a = inked("newspaper", side);
+        let n = a.iter().filter(|b| **b).count();
+        assert!(n > (side * side / 25) as usize && n < (side * side / 2) as usize, "{side}: {n} pixels");
+        assert_ne!(a, inked("chat", side));
+        assert_ne!(a, inked("clipboard", side));
     }
 }

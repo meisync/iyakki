@@ -1,0 +1,221 @@
+{
+ "name": "d16t (tolerant, words) q2: FLOWS: the DESIGN, RUN and BOARD pages, the scheduler line (running, needs you, scheduled), Assistant, New flow, From template, Import, the agent-help switches and Assist settings; BOARD shows the lanes and its filters; RUN says there is no run yet; From template lists the templates (health check, backup, QA, camera) and Cancel closes it; nothing is created",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "FLOWS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "DESIGN"
+  },
+  {
+   "expect-control": "RUN"
+  },
+  {
+   "expect-control": "BOARD"
+  },
+  {
+   "expect-text": "scheduler"
+  },
+  {
+   "expect-text": "running"
+  },
+  {
+   "expect-control": "Assistant"
+  },
+  {
+   "expect-control": "New flow (n)"
+  },
+  {
+   "expect-control": "From template (t)"
+  },
+  {
+   "expect-control": "Import (i)"
+  },
+  {
+   "expect-control": "Agent help on failure: on (o)"
+  },
+  {
+   "expect-control": "Assist settings (G)"
+  },
+  {
+   "expect-text": "workflows"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "BOARD"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Nothing"
+  },
+  {
+   "expect-text": "has"
+  },
+  {
+   "expect-text": "run"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "expect-text": "Scheduled,"
+  },
+  {
+   "expect-text": "Running,"
+  },
+  {
+   "expect-text": "Needs"
+  },
+  {
+   "expect-text": "you,"
+  },
+  {
+   "expect-text": "Failed,"
+  },
+  {
+   "expect-text": "Done"
+  },
+  {
+   "expect-text": "Run"
+  },
+  {
+   "expect-text": "again"
+  },
+  {
+   "expect-text": "Cancel"
+  },
+  {
+   "expect-text": "selected"
+  },
+  {
+   "expect-text": "Clear"
+  },
+  {
+   "expect-text": "selection"
+  },
+  {
+   "expect-text": "NEXT"
+  },
+  {
+   "expect-text": "RUNS"
+  },
+  {
+   "tap": "RUN"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "run"
+  },
+  {
+   "expect-text": "show"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "expect-control": "Close (Esc)"
+  },
+  {
+   "expect-control": "Newer run"
+  },
+  {
+   "expect-control": "Older run"
+  },
+  {
+   "tap": "DESIGN"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "New flow (n)"
+  },
+  {
+   "tap": "From template (t)"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Health"
+  },
+  {
+   "expect-text": "check"
+  },
+  {
+   "expect-text": "every"
+  },
+  {
+   "expect-text": "minute"
+  },
+  {
+   "expect-text": "Nightly"
+  },
+  {
+   "expect-text": "backup"
+  },
+  {
+   "expect-text": "with"
+  },
+  {
+   "expect-text": "retry"
+  },
+  {
+   "expect-text": "login"
+  },
+  {
+   "expect-text": "form"
+  },
+  {
+   "expect-text": "smoke"
+  },
+  {
+   "expect-text": "test"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "person"
+  },
+  {
+   "expect-text": "sleeping?"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "From template (t)"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

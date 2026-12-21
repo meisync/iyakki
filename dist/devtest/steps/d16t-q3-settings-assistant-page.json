@@ -1,0 +1,188 @@
+{
+ "name": "d16t (tolerant, words) q3: Settings, Assistant: the memory line (Remember the work of each workspace, on), the stall limits line, the line that offers the open apps' tools to the assistant (On, changes still ask) with its on or off control, and the Waiting section that says in words that the waiting settings could not be loaded and it does not mean there are none, with Retry; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "scroll": "down 50 at 150,500"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "Assistant"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "What"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "assistant"
+  },
+  {
+   "expect-text": "remembers"
+  },
+  {
+   "expect-text": "Stall"
+  },
+  {
+   "expect-text": "limits:"
+  },
+  {
+   "expect-text": "how"
+  },
+  {
+   "expect-text": "long"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-text": "may"
+  },
+  {
+   "expect-text": "think"
+  },
+  {
+   "expect-text": "stay"
+  },
+  {
+   "expect-text": "silent"
+  },
+  {
+   "expect-text": "Open"
+  },
+  {
+   "expect-text": "apps:"
+  },
+  {
+   "expect-text": "their"
+  },
+  {
+   "expect-text": "tools"
+  },
+  {
+   "expect-text": "for"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "assistant"
+  },
+  {
+   "expect-text": "Offer"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "open"
+  },
+  {
+   "expect-text": "apps'"
+  },
+  {
+   "expect-text": "tools"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "assistant:"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "assistant"
+  },
+  {
+   "expect-text": "may"
+  },
+  {
+   "expect-text": "use"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "tools"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "apps"
+  },
+  {
+   "expect-text": "you"
+  },
+  {
+   "expect-text": "have"
+  },
+  {
+   "expect-text": "open"
+  },
+  {
+   "expect-text": "(changes"
+  },
+  {
+   "expect-text": "still"
+  },
+  {
+   "expect-text": "ask)."
+  },
+  {
+   "expect-control": "Offer apps' tools on or off"
+  },
+  {
+   "expect-control": "Remember on or off"
+  },
+  {
+   "expect-text": "Waiting:"
+  },
+  {
+   "expect-text": "when"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "assistant"
+  },
+  {
+   "expect-text": "says"
+  },
+  {
+   "expect-text": "will"
+  },
+  {
+   "expect-text": "report"
+  },
+  {
+   "expect-text": "back"
+  },
+  {
+   "expect-control": "Retry"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

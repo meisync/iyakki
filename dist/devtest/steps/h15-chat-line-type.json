@@ -1,0 +1,104 @@
+{
+ "name": "h15 (not in the map): CHAT message line: text typed (never sent) seen on a screenshot, the Chat text is private; erased with Backspace",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHAT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Send"
+  },
+  {
+   "type": "hello from the test"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "screenshot": "typed.png"
+  },
+  {
+   "key": "End"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "erased.png"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

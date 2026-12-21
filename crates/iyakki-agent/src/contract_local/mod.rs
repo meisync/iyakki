@@ -25,6 +25,8 @@ pub mod vault;
 
 #[cfg(test)]
 mod conformance_tests;
+#[cfg(test)]
+mod settings_logdays_tests;
 
 pub use appevents::CoreAppEvents;
 pub use consent::CoreConsents;

@@ -667,7 +667,7 @@ impl IdeBrowser {
                 web_agent::handle(ev, &*port.browser(), &self.user);
             }
             // the engine's banner buttons: Stop, Take over, Resume
-            Event::Tab(web_agent::TAB_STOP | web_agent::TAB_TAKE_OVER | web_agent::TAB_RESUME) => {
+            Event::Tab(web_agent::TAB_STOP | web_agent::TAB_TAKE_OVER | web_agent::TAB_RESUME | web_agent::TAB_DONE) => {
                 web_agent::handle(ev, &*port.browser(), &self.user);
             }
             Event::AreaAt(AREA_READER, ..) | Event::Row(_) | Event::FocusAt(..) | Event::Tab(_) if self.mode == EmbedMode::Reader => {

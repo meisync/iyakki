@@ -17,6 +17,8 @@ pub struct AgentChat {
     pub workspace: PathBuf,
     pub model: String,
     pub key: Option<Zeroizing<String>>,
+    /// The vault reference of the agent's key: the core (this process) reads it when the run starts; the UI program only names it (D-SPLIT-03-SECRETS).
+    pub key_ref: String,
     pub audit: Audit,
     pub on_usage: Arc<dyn Fn(&str, &str, u64, u64) + Send + Sync>,
     pub exe: PathBuf,
@@ -33,6 +35,11 @@ impl ChatBackend for AgentChat {
             Some(svc) if self.agent.id() == crate::extagent::CLAUDE_CODE && self.key.is_none() && self.agent.cfg_key_ref().is_empty() => crate::extagent::vaultcred::claude_run_folder(svc, &svc.agent_user_now())?,
             _ => None,
         };
+        let key = match (&self.key, &self.svc) {
+            (Some(k), _) => Some(k.clone()),
+            (None, Some(svc)) if !self.key_ref.is_empty() => Some(iyakki_shared::keyref::resolve_key(&svc.secrets, &self.key_ref, "API key of this agent", "Settings -> Agents")?),
+            _ => None,
+        };
         let req = RunRequest {
             agent: self.agent.clone(),
             workspace: self.workspace.clone(),
@@ -43,7 +50,7 @@ impl ChatBackend for AgentChat {
             tools: Arc::new(NoTools),
             limits: crate::agent::RunLimits { max_seconds: 600, max_steps: 1, ..Default::default() },
             allow_auto: false,
-            key: self.key.clone(),
+            key,
             audit: self.audit.clone(),
             exe: self.exe.clone(),
             on_session: Arc::new(|_| {}),
@@ -52,6 +59,7 @@ impl ChatBackend for AgentChat {
             hands_off: None,
             boxes: Default::default(),
             claude_folder,
+            fresh_prompt: None,
         };
         let h = start(req);
         let text = iyakki_shared::story::follow_agent_run(&h, &|| false, &mut |_| {}, &mut |_| {})?;

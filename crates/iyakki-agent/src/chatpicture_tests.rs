@@ -28,11 +28,14 @@ struct PicHost {
     pages: Mutex<BTreeMap<String, (String, Vec<u8>)>>,
     fetched: Mutex<Vec<String>>,
     offers: bool,
+    /// Lane lvfix2: the pictures of the person's own work folder, by absolute path (`Err` is the sentence of a refusal).
+    local: Mutex<BTreeMap<String, Result<(String, Vec<u8>), String>>>,
+    local_asked: Mutex<Vec<String>>,
 }
 
 impl PicHost {
     fn new(offers: bool) -> Arc<PicHost> {
-        Arc::new(PicHost { pages: Mutex::new(BTreeMap::new()), fetched: Mutex::new(Vec::new()), offers })
+        Arc::new(PicHost { pages: Mutex::new(BTreeMap::new()), fetched: Mutex::new(Vec::new()), offers, local: Mutex::new(BTreeMap::new()), local_asked: Mutex::new(Vec::new()) })
     }
     fn serve(&self, url: &str, content_type: &str, bytes: Vec<u8>) {
         self.pages.lock().unwrap().insert(url.into(), (content_type.into(), bytes));
@@ -51,6 +54,10 @@ impl AssistantHost for PicHost {
     }
     fn pictures_offered(&self, _user: &str) -> bool {
         self.offers
+    }
+    fn read_local_picture(&self, _user: &str, path: &str) -> Option<Result<PictureBytes, String>> {
+        self.local_asked.lock().unwrap().push(path.into());
+        self.local.lock().unwrap().get(path).map(|r| r.clone().map(|(t, b)| PictureBytes { content_type: t, bytes: b }))
     }
     fn fetch_picture(&self, _user: &str, url: &str) -> Option<Result<PictureBytes, String>> {
         if !self.offers {
@@ -284,10 +291,17 @@ impl Fetch for Web {
 }
 
 fn services_world(tag: &str, reply: Response) -> (Arc<Web>, AgentAssistant, String) {
+    let (_data, web, a, id) = services_world_in(tag, reply);
+    (web, a, id)
+}
+
+/// [`services_world`] with the core's data folder too.
+fn services_world_in(tag: &str, reply: Response) -> (std::path::PathBuf, Arc<Web>, AgentAssistant, String) {
     let d = crate::testdir::short("iyakki-chatpic", tag);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let svc = Services::open(&d.join("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
+    let data = d.join("svc");
     let web = Arc::new(Web { seen: Mutex::new(Vec::new()), reply: Mutex::new(reply) });
     svc.web.set_fetch(web.clone());
     svc.web.set_resolver(Arc::new(|h: &str| if h == "internal.example.org" { vec!["10.0.0.7".parse().unwrap()] } else { vec!["93.184.216.34".parse().unwrap()] }));
@@ -310,7 +324,7 @@ fn services_world(tag: &str, reply: Response) -> (Arc<Web>, AgentAssistant, Stri
     }
     let host = Arc::new(ServicesHost { services: svc, chat: Arc::new(NoModel), policy_of });
     let (a, _audit, id) = open(host);
-    (web, a, id)
+    (data, web, a, id)
 }
 
 fn ok_png(bytes: Vec<u8>) -> Response {
@@ -365,4 +379,100 @@ fn a_redirect_to_a_machine_on_this_network_is_refused_at_the_hop_and_never_reque
     a.decide("ann", &id, &call, true).unwrap();
     assert!(failed(settle(&a, &id, url)).contains("local or private"));
     assert_eq!(web.seen.lock().unwrap().len(), 1, "only the first hop was requested");
+}
+
+// Lane lvfix2 (2026-12-17, KI-32003, tests first): the picture a tool saved in the chat's work folder (`IMAGE: /var/lib/iyakki/work/<person>/chat-N/drawing-....svg`) is asked
+// of the core by its absolute path. The core reads it through the person's own file rules (the host), needs no card (the person's own folder, the tool that made it was
+// already allowed), keeps the same size and type checks, and an SVG is drawn by the in-house renderer.
+const WORK: &str = "/var/lib/iyakki/work/ann/chat-1797507032-1/drawing-20261217-033121.svg";
+const SVG: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"80\"><rect width=\"120\" height=\"80\" fill=\"white\"/><circle cx=\"60\" cy=\"40\" r=\"30\" fill=\"red\"/></svg>";
+
+#[test]
+fn a_picture_in_the_work_folder_is_given_by_its_path_with_no_card_and_an_svg_is_drawn() {
+    let h = PicHost::new(true);
+    h.local.lock().unwrap().insert(WORK.into(), Ok(("image/svg+xml".into(), SVG.as_bytes().to_vec())));
+    let (a, audit, id) = open(h.clone());
+    match settle(&a, &id, WORK) {
+        AnswerPicture::Ready { width, height, rgba } => {
+            assert!(width > 0 && height > 0 && rgba.len() == (width * height * 4) as usize, "{width}x{height}");
+            assert!(rgba.chunks(4).any(|p| p[0] > 200 && p[1] < 60 && p[2] < 60), "the red circle is drawn");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(cards(&a, &id).is_empty(), "no card for the person's own folder");
+    assert!(h.fetched.lock().unwrap().is_empty(), "nothing goes to the network");
+    assert!(audit.0.lock().unwrap().iter().any(|l| l.contains("assistant.picture") && l.contains("local")), "{:?}", audit.0.lock().unwrap());
+    let n = h.local_asked.lock().unwrap().len();
+    settle(&a, &id, WORK);
+    assert_eq!(h.local_asked.lock().unwrap().len(), n, "kept: the file is not read again");
+}
+
+#[test]
+fn a_png_in_the_work_folder_is_given_and_what_the_host_refuses_or_is_not_a_picture_is_a_sentence() {
+    let h = PicHost::new(true);
+    let (png_path, secret, junk) = ("/var/lib/iyakki/work/ann/chat-1/p.png", "/home/bob/secret.png", "/var/lib/iyakki/work/ann/chat-1/notes.txt");
+    h.local.lock().unwrap().insert(png_path.into(), Ok(("image/png".into(), png(8, 6))));
+    h.local.lock().unwrap().insert(secret.into(), Err("You may not read that folder.".into()));
+    h.local.lock().unwrap().insert(junk.into(), Ok(("image/png".into(), b"just words".to_vec())));
+    let (a, _audit, id) = open(h.clone());
+    assert!(matches!(settle(&a, &id, png_path), AnswerPicture::Ready { width: 8, height: 6, .. }));
+    assert_eq!(settle(&a, &id, secret), AnswerPicture::Failed("You may not read that folder.".into()));
+    assert!(matches!(settle(&a, &id, junk), AnswerPicture::Failed(w) if w.contains("not a picture")));
+    // a path that is not absolute, or climbs, never reaches the host
+    for bad in ["relative.png", "/var/lib/iyakki/work/ann/../../ann2/x.png", "/a/./b.png"] {
+        assert!(matches!(a.picture("ann", &id, bad), AnswerPicture::Failed(_)), "{bad}");
+    }
+    assert!(h.local_asked.lock().unwrap().iter().all(|p| !p.contains("..") && p.starts_with('/')), "{:?}", h.local_asked.lock().unwrap());
+}
+
+#[test]
+fn a_host_that_reads_no_local_pictures_offers_none_for_a_path() {
+    let h = PicHost::new(true);
+    let (a, _audit, id) = open(h.clone());
+    assert_eq!(a.picture("ann", &id, WORK), AnswerPicture::NotOffered);
+}
+
+#[test]
+fn a_drawing_from_the_network_is_still_refused_only_the_work_folder_may_give_one() {
+    let h = PicHost::new(true);
+    h.local.lock().unwrap().insert(WORK.into(), Ok(("image/svg+xml".into(), SVG.as_bytes().to_vec())));
+    let (a, _audit, id) = open(h.clone());
+    assert!(matches!(settle(&a, &id, WORK), AnswerPicture::Ready { .. }));
+    assert!(failed(allowed_answer(&h, "image/svg+xml", SVG.as_bytes().to_vec())).contains("not a picture"));
+}
+
+/// KI-34202 (lane lvdiag, test first; red: a person whose files policy is only the home and /shared was refused the picture a tool saved in their OWN chat work folder
+/// `<data>/work/<person>/chat-N`, which is outside both): the real host gives the person's own work folders (`work/<person>`, `assistant-work/<person>`) whatever the
+/// policy says, never another person's, and never a file outside them that the policy does not allow.
+#[test]
+fn the_real_host_gives_a_picture_of_the_persons_own_work_folder_even_when_the_policy_reads_only_the_home() {
+    let (data, _web, a, id) = services_world_in("ownwork", ok_png(png(4, 4)));
+    let mine = data.join("work/ann/chat-1");
+    let chat = data.join("assistant-work/ann/chat");
+    let other = data.join("work/bob/chat-1");
+    for d in [&mine, &chat, &other] {
+        std::fs::create_dir_all(d).unwrap();
+        std::fs::write(d.join("p.png"), png(8, 6)).unwrap();
+    }
+    let real = |d: &std::path::Path| std::fs::canonicalize(d).unwrap().join("p.png").display().to_string();
+    assert!(matches!(settle(&a, &id, &real(&mine)), AnswerPicture::Ready { width: 8, height: 6, .. }), "the chat's scratch folder");
+    assert!(matches!(settle(&a, &id, &real(&chat)), AnswerPicture::Ready { width: 8, height: 6, .. }), "the assistant's own folder");
+    assert!(matches!(settle(&a, &id, &real(&other)), AnswerPicture::Failed(w) if w.contains("permission")), "another person's folder is not given");
+}
+
+/// Lane picdiag (2026-12-17, KI-34900, written before the code): every ask for a picture leaves a line, even one the core cannot serve (no session) and one that is
+/// asked by a path before it is read, so the next device pack tells whether the call arrived at all (names only: the file name, never the folder or the content).
+#[test]
+fn a_path_ask_and_an_ask_for_a_session_the_core_does_not_have_both_leave_an_audit_line() {
+    let h = PicHost::new(true);
+    h.local.lock().unwrap().insert(WORK.into(), Ok(("image/svg+xml".into(), SVG.as_bytes().to_vec())));
+    let (a, audit, id) = open(h.clone());
+    settle(&a, &id, WORK);
+    let name = WORK.rsplit('/').next().unwrap();
+    assert!(audit.0.lock().unwrap().iter().any(|l| l.contains("assistant.picture") && l.contains("local asked") && l.contains(name)), "{:?}", audit.0.lock().unwrap());
+    assert!(audit.0.lock().unwrap().iter().all(|l| !l.contains("/var/lib")), "no folder in the log");
+    let n = audit.0.lock().unwrap().len();
+    assert_eq!(a.picture("ann", "no-such-session", WORK), AnswerPicture::NotOffered);
+    let log = audit.0.lock().unwrap().clone();
+    assert!(log.len() > n && log.last().unwrap().contains("assistant.picture") && log.last().unwrap().contains("no session"), "{log:?}");
 }

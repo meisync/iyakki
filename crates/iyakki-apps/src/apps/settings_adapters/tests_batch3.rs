@@ -703,3 +703,43 @@ fn plain_http_with_a_key_on_the_home_network_is_refused_until_the_person_allows_
 fn the_audit_words_of_the_panel_and_the_core_are_the_same() {
     assert_eq!(mp::PLAIN_HTTP_AUDIT_ACTION, iyakki_shared::providers::PLAIN_HTTP_AUDIT_ACTION);
 }
+
+/// 2026-12-16 (owner, Lenovo; written before the code): the agents the chat chip lists (`ext/<agent>/<model>`) are offered by the Chat model chooser of Settings,
+/// Models, and picking one keeps it as the person's chat model in the same place the chip keeps its pick (the Chat app's data), so the Chat opens on it. Only a
+/// row the core lists is kept; a provider model chosen afterwards takes the agent's place; the page names the agent the way the chip does.
+#[test]
+fn the_chat_model_chooser_offers_the_agents_of_the_chat_chip_and_picking_one_is_the_persons_chat_model() {
+    let mut env = world("sb3-agentpick", true);
+    let core = std::sync::Arc::new(iyakki_core_fake::FakeCore::new());
+    core.assistant_fake().add_model(iyakki_core_api::assistant::Choice::model("ext/claude-code/sonnet", "Claude Code", "Sonnet", 0, "documented list", false));
+    core.assistant_fake().add_model(iyakki_core_api::assistant::Choice::model("ext/copilot/default", "GitHub Copilot", "Default model", 0, "", true));
+    env.core = core;
+    let m = models::RealModels::new(&env);
+    let a = m.agent_candidates(mp::ModelRole::Chat);
+    assert_eq!(a.iter().map(|c| (c.id.as_str(), c.label.as_str())).collect::<Vec<_>>(), [("ext/claude-code/sonnet", "Claude Code \u{b7} Sonnet"), ("ext/copilot/default", "GitHub Copilot \u{b7} Default model (sign in first)")]);
+    assert!(m.agent_candidates(mp::ModelRole::Embedding).is_empty(), "an agent does not embed");
+    assert!(m.choose(mp::ModelRole::Chat, "", "ext/nobody/none").unwrap_err().contains("not one of"), "a row the core does not list is refused");
+    m.choose(mp::ModelRole::Chat, "", "ext/claude-code/sonnet").unwrap();
+    let kept = env.core.app_data().get(&env.user, crate::apps::sdk_apps::CHAT_APP, "model");
+    assert_eq!(kept.as_deref(), Some("ext/claude-code/sonnet"), "the chip's own key: the Chat opens on it");
+    assert_eq!(m.overview().chat.as_deref(), Some("Claude Code \u{b7} Sonnet"));
+    // a provider's model chosen afterwards is the chat model again
+    add_provider(&env, "p1", Kind::Ollama);
+    m.choose(mp::ModelRole::Chat, "p1", "alpha").unwrap();
+    assert_eq!(env.core.app_data().get(&env.user, crate::apps::sdk_apps::CHAT_APP, "model"), None);
+    assert_eq!(m.overview().chat.as_deref(), Some("p1/alpha"));
+}
+
+// KI-32200: the page of the UI program reads the start-key words from the same source as the old page (key_row_text), so an Apple keyboard reads the Mac key.
+#[test]
+fn the_real_gemini_voice_port_names_the_mac_key_and_why_on_an_apple_keyboard_and_super_v_on_a_pc() {
+    let env = world("ki32200", true);
+    let g = voice::RealGeminiVoice::new(&env);
+    crate::inputprofile::refresh_from(&iyakki_shared::keyboard::KeyboardSettings { profile: "pc".into(), ..Default::default() }, "");
+    assert_eq!(g.key_in_force(), "Super+V");
+    assert!(g.key_help().starts_with("Super+V starts a session") && !g.key_help().contains("Command"), "{}", g.key_help());
+    crate::inputprofile::refresh_from(&iyakki_shared::keyboard::KeyboardSettings { profile: "mac".into(), ..Default::default() }, "");
+    assert_eq!(g.key_in_force(), "Ctrl+Alt+V");
+    assert!(g.key_help().contains("Command is Super") && g.key_help().contains("paste"), "{}", g.key_help());
+    crate::inputprofile::refresh_from(&iyakki_shared::keyboard::KeyboardSettings { profile: "pc".into(), ..Default::default() }, "");
+}

@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "row": "F-SDK-3122",
+ "feature_sha": "aeec40691af7a207",
+ "title": "LAB: Copy words and Clear log on the shell port",
+ "clauses": [
+  {
+   "id": "lab-picture-first",
+   "text": "the shell port puts text on the person's clipboard (copy) and forgets the session log (clear_log) as the usual screen does, with an audit line",
+   "machines": [
+    "lenovo"
+   ],
+   "steps": [
+    {
+     "do": "On the Lenovo add the lab provider in Settings, Models (a person types the key), open LAB, Picture, choose the remote SD-Turbo, make one picture (Allow the card). Then type words in What the picture should show and press Copy words, then Copy log, then Clear log.",
+     "expect": "Copy words and Copy log each leave a lab.copy audit line with the length only; Clear log empties the session log and leaves a lab.log.clear audit line.",
+     "runner_did": "Opened LAB, Picture, typed the words, pressed Copy words, Copy log and Clear log and read the audit lines (when run through the runner)"
+    }
+   ]
+  }
+ ]
+}

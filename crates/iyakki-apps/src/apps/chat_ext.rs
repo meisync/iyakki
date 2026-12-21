@@ -222,6 +222,14 @@ impl ChatApp {
         }
     }
 
+    /// The index (in `agent_login::AGENTS`) of the agent whose "sign in" fix this error is: the composer row then shows a warning, not an error.
+    /// The caller hands over the chosen agent and the status list (it has the context; this file names the shell context at its entry points only).
+    pub(super) fn sign_in_agent(id: Option<String>, status: &dyn iyakki_agent_api::ExtStatusApi, error: &str) -> Option<usize> {
+        let id = id?;
+        let st = status.get(&id)?;
+        (!st.ready() && st.installed && st.chip == "sign in" && st.fix == error).then(|| crate::agent_login::AGENTS.iter().position(|a| *a == id)).flatten()
+    }
+
     /// "agent: Claude Code · sonnet · session 1a2b3c4d" for the footer.
     pub(super) fn ext_footer(&mut self, cx: &AppCx) -> Option<String> {
         let id = self.ext_id(cx)?;

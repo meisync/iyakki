@@ -55,6 +55,9 @@ pub struct Want {
     pub network_wide: bool,
     /// ssh is open for an OS DEV computer (D-OSDEV-NO-CARDS-1211): TCP 22 from the local networks.
     pub ssh: bool,
+    /// Peers whose whole /24 is allowed whatever `network_wide` says: a computer the person kept trusted ("Keep until I switch it off"),
+    /// whose address may change with a DHCP renewal (KI-28700). Only the paired key can act from that network.
+    pub wide: Vec<IpAddr>,
 }
 
 struct Desired {
@@ -85,6 +88,16 @@ fn desired(w: &Want, now: i64, ipv6: bool) -> Vec<Desired> {
         };
         if !v.iter().any(|x| x.value == d.value && x.comment == d.comment) {
             v.push(d);
+        }
+    }
+    // a kept trusted computer: the whole /24 of its address, whatever the opt-in says (its address may change with a DHCP renewal)
+    for p in &w.wide {
+        if let (IpAddr::V4(a), true) = (p.to_canonical(), is_local(p.to_canonical())) {
+            let o = a.octets();
+            let value = format!("{}.{}.{}.0/24", o[0], o[1], o[2]);
+            if !v.iter().any(|x| x.value == value) {
+                v.push(Desired { ports: w.port.to_string(), kind: Kind::Cidr, value, comment: REASON_NET, expires: exp });
+            }
         }
     }
     if w.pair_until > now {

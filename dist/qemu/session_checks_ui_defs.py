@@ -1536,7 +1536,11 @@ def check_ui_process_socket(s):
     finally:
         s.root("chmod 0700 /run/iyakki/ui; chmod 0600 /run/iyakki/ui/ui.sock")
     need(re.search(r"exit=[1-9]", said), "the peer that is not allowed was not refused: %r" % said[-300:])
-    need("Permission denied" not in said, "the refusal came from the file mode, not from the peer check (the modes were opened): %r" % said[-300:])
+    # the program's own boot screen also tries /dev/fb0 (`splash: ... attempt N: /dev/fb0: Permission denied`, a line of its own since the boot screen is the program's: KI-49504): only
+    # the lines about the connection count here, and the core's own refusal must be there
+    conn = "\n".join(l for l in said.splitlines() if "/dev/fb0" not in l and "splash:" not in l)
+    need("Permission denied" not in conn, "the refusal came from the file mode, not from the peer check (the modes were opened): %r" % conn[-300:])
+    need(re.search(r"core refused|Connection reset by peer", conn), "the unprivileged program was not turned away by the core's peer check: %r" % conn[-300:])
     rc, modes = s.root("ls -ldn /run/iyakki/ui /run/iyakki/ui/ui.sock")
     need("drwx------" in modes and "srw-------" in modes, "the modes were not restored: %s" % modes)
     return "folder %s uid %s, socket %s uid %s, program user %s (pid %d)\nunprivileged peer at the closed folder: %s\nmodes opened for the test, unprivileged `iyakki-ui --socket`: %s\nmodes restored: %s" % (
@@ -1914,7 +1918,7 @@ def _devpage_open(s):
         g._cmd("sendkey f11", 0.8)
     g._cmd("sendkey s", 2.0)
     g._cmd("sendkey slash", 0.5)
-    g._cmd("sendkey ctrl-a", 0.2)
+    g.clear_search()      # Ctrl+A is not select-all in the search box: the text came out as `/developer mode` and matched no page (KI-49504, run of 2026-12-19)
     g.vm.typ("developer mode")
     g._cmd("sendkey down", 0.4)
     g._cmd("sendkey ret", 1.8)
@@ -1965,7 +1969,8 @@ def check_ui_devpage_page_opens(s):
     (the page's heading is drawn letter by letter), so the lines are read off the screen with tesseract, as the pairing code is."""
     st = _devpage_open(s)
     t = s.guest.vm.shot("ui-devpage-page")
-    need(re.search(r"Developer mode: ?On", t, re.I), "the page does not say developer mode is on (the state read the quiet default?): %s" % t[:500])
+    need(re.search(r"Developer mode(: ?On| is on)", t, re.I),   # the page is four tiles now (Paired, Activity, Update, Config: `Developer mode is on`); the old `Developer mode: On` line is gone (KI-49504)
+          "the page does not say developer mode is on (the state read the quiet default?): %s" % t[:500])
     need(re.search(r"Port ?\d+", t), "the page shows no port line: %s" % t[:500])
     return "app %s, page %s\n%s" % (st.app, st.page, "\n".join(l for l in t.splitlines() if re.search(r"Developer mode:|Port ?\d+", l, re.I))[:600])
 

@@ -1,0 +1,218 @@
+{
+ "name": "d16t (tolerant, words) q3: Settings, Desktop widgets (a guest of the gate image, the page reached with the wheel only if the list needs it): the Stock bar switch with the Finnhub line that needs your yes, the Widget board, Stock news (up to 3 headlines per symbol, needs the stock bar), the Morning brief (once a day from 07:30, left in the inbox, not advice), Read the brief aloud, the mood line switch that says the headlines go to the chat model, Quiet hours with Quiet from and Quiet to; every switch is off in a fresh account; nothing is turned on",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Desktop widgets"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Off."
+  },
+  {
+   "expect-text": "Needs"
+  },
+  {
+   "expect-text": "your"
+  },
+  {
+   "expect-text": "yes"
+  },
+  {
+   "expect-text": "before"
+  },
+  {
+   "expect-text": "anything"
+  },
+  {
+   "expect-text": "sent."
+  },
+  {
+   "expect-switch": "Stock bar on/off=off"
+  },
+  {
+   "expect-control": "Consent card (Stock bar)"
+  },
+  {
+   "expect-switch": "Show the widget board on the home screen=off"
+  },
+  {
+   "expect-text": "headlines"
+  },
+  {
+   "expect-text": "per"
+  },
+  {
+   "expect-text": "symbol"
+  },
+  {
+   "expect-text": "from"
+  },
+  {
+   "expect-text": "Finnhub."
+  },
+  {
+   "expect-text": "Needs"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "stock"
+  },
+  {
+   "expect-text": "bar."
+  },
+  {
+   "expect-switch": "Show stock news on the home screen=off"
+  },
+  {
+   "expect-text": "Once"
+  },
+  {
+   "expect-text": "day"
+  },
+  {
+   "expect-text": "from"
+  },
+  {
+   "expect-text": "07:30,"
+  },
+  {
+   "expect-text": "left"
+  },
+  {
+   "expect-text": "your"
+  },
+  {
+   "expect-text": "inbox."
+  },
+  {
+   "expect-text": "Needs"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "stock"
+  },
+  {
+   "expect-text": "bar."
+  },
+  {
+   "expect-text": "Not"
+  },
+  {
+   "expect-text": "advice."
+  },
+  {
+   "expect-switch": "Make a morning brief=off"
+  },
+  {
+   "expect-text": "Said"
+  },
+  {
+   "expect-text": "through"
+  },
+  {
+   "expect-text": "your"
+  },
+  {
+   "expect-text": "reading"
+  },
+  {
+   "expect-text": "voice"
+  },
+  {
+   "expect-text": "when"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "brief"
+  },
+  {
+   "expect-text": "made."
+  },
+  {
+   "expect-switch": "Read the brief aloud=off"
+  },
+  {
+   "expect-text": "Your"
+  },
+  {
+   "expect-text": "chat"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-text": "writes"
+  },
+  {
+   "expect-text": "from"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "headlines,"
+  },
+  {
+   "expect-text": "which"
+  },
+  {
+   "expect-text": "Labelled"
+  },
+  {
+   "expect-text": "its"
+  },
+  {
+   "expect-text": "summary,"
+  },
+  {
+   "expect-text": "never"
+  },
+  {
+   "expect-text": "advice."
+  },
+  {
+   "expect-switch": "One line on the mood of the headlines=off"
+  },
+  {
+   "expect-switch": "Quiet hours=off"
+  },
+  {
+   "expect-control": "Quiet from"
+  },
+  {
+   "expect-control": "Quiet to"
+  },
+  {
+   "expect-control": "Brief now"
+  },
+  {
+   "expect-control": "Brief time"
+  },
+  {
+   "expect-control": "Add symbol"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

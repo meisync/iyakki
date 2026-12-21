@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: INBOX on a real machine, read only: the three pages and their action buttons; nothing is pressed that changes a note, a task or an approval
-row: F-SDK-2484, F-SDK-2492
+# F-SDK-2492 not named here: the feature-sha below attests the Feature text of F-SDK-2484 only, and the Feature text of F-SDK-2492 is another one (its clauses were never attested by this scenario).
+row: F-SDK-2484
 targets: real
 feature-sha: c1600add66cc1c10
 doc: INBOX: Notifications lists the notes with Open, Read or unread, Flag, Snooze, Mute source and Add to calendar, Tasks lists the tasks under a heading with New task, Edit, Next state and Priority, Approvals shows Approve, Reject and Details; the inbox opens from the top bar

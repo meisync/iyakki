@@ -10,6 +10,8 @@ license.workspace = true
 # machine through ports it is handed (the core rule), so the crate has no file, socket or device access of its own.
 
 [dependencies]
+# what an app declares about its assistant tools and skills (F-ASSIST-20): plain data, only serde_json
+iyakki-toolreg = { path = "../iyakki-toolreg" }
 iyakki-uikit = { path = "../iyakki-uikit", optional = true }
 # the editing engine (a text buffer with undo, the highlighter, the line diff and the assistant's edit proposals): plain Rust, no dependencies, no I/O
 iyakki-edit = { path = "../iyakki-edit", optional = true }
@@ -47,4 +49,5 @@ uikit = ["dep:iyakki-uikit", "dep:iyakki-edit", "dep:iyakki-tile-api", "dep:iyak
 conformance = []
 
 [dev-dependencies]
+iyakki-testkit = { path = "../iyakki-testkit" }
 iyakki-uikit = { path = "../iyakki-uikit", features = ["testing"] }

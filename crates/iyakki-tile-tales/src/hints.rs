@@ -88,14 +88,13 @@ impl StoryApp {
         port.agent_check(&id).map_err(|fix| format!("{label} is not ready: {fix}"))?;
         let advisor = port.agent_advisor(&id);
         let key_ref = port.agent_key_ref(&id);
-        let key = if key_ref.is_empty() { None } else { Some(Arc::new(port.resolve_secret(&key_ref).map_err(|e| format!("The API key `{key_ref}` of {label} could not be read from the vault: {e}."))?)) };
         let workspace = port.data_dir().join("tales-agent");
         std::fs::create_dir_all(&workspace).map_err(|e| format!("{label} has no folder to work in: {e}."))?;
         let (system, prompt) = (msgs.first().map(|m| m.content.clone()).unwrap_or_default(), msgs.get(1).map(|m| m.content.clone()).unwrap_or_default());
         let (audit, usage) = (port.audit_fn(), port.usage_fn());
         let model = self.prefs.agent_model.clone();
         let shown = if model.is_empty() { label.clone() } else { format!("{label} · {model}") };
-        let req = AgentRunReq { agent: id.clone(), workspace, prompt, system, model, key, audit, on_usage: usage, exe: std::env::current_exe().unwrap_or_default() };
+        let req = AgentRunReq { agent: id.clone(), workspace, prompt, system, model, key_ref, audit, on_usage: usage, exe: std::env::current_exe().unwrap_or_default() };
         Ok(Some((req, label, shown, advisor)))
     }
 

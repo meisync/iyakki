@@ -304,3 +304,169 @@ fn the_fallback_status_and_the_card_come_from_the_facts_the_shell_was_given_and_
     let (sh, _) = crate::shell::tests::shell_with_users("kms-facts");
     let _ = sh.screen_facts().connectors();
 }
+
+// KI-32201: the 200 ms housekeeping pass used to mark the screen dirty every time, so a quiet screen was drawn and flipped five times a second at 4K.
+#[test]
+fn the_housekeeping_pass_asks_for_a_frame_only_when_something_it_looks_after_changed() {
+    let mut st = Status { kms: true, ..Default::default() };
+    let mut seen = HousekeepingSeen::default();
+    assert!(housekeeping_wants_frame(&mut seen, &st, false, false), "the first look is a change");
+    for pass in 0..50 {
+        assert!(!housekeeping_wants_frame(&mut seen, &st, false, false), "pass {pass}: nothing changed, nothing is drawn");
+    }
+    st.trial_secs = Some(9);
+    assert!(housekeeping_wants_frame(&mut seen, &st, false, false), "the trial countdown moved");
+    assert!(!housekeeping_wants_frame(&mut seen, &st, false, false));
+    assert!(housekeeping_wants_frame(&mut seen, &st, true, false), "a request was carried out");
+    assert!(housekeeping_wants_frame(&mut seen, &st, false, true), "the identify card is up");
+    assert!(housekeeping_wants_frame(&mut seen, &st, false, false), "one more frame takes the identify card away");
+    assert!(!housekeeping_wants_frame(&mut seen, &st, false, false));
+}
+
+// ------------------------------------------------------------------------------------------------ a restart of the UI program (F-SPLIT-60, KI-50700)
+
+use crate::display::kms::ModeInfo;
+
+/// The card as a UI program that ended left it: both displays on, each showing a framebuffer of that program in the planned mode.
+fn card_left_running() -> (FakeDrm, [u32; 2]) {
+    // the plan of a fresh card tells which CRTC each display is on and in which mode
+    let probe = Kms::open(card(), DisplayConfig::default(), 4).unwrap();
+    let outs: Vec<(u32, u32, ModeInfo)> = probe.plan().outputs.iter().map(|o| (o.crtc, o.connector, o.mode)).collect();
+    drop(probe);
+    let mut d = card();
+    let a = d.left_by_another_program(outs[0].0, outs[0].1, outs[0].2);
+    let b = d.left_by_another_program(outs[1].0, outs[1].1, outs[1].2);
+    (d, [a, b])
+}
+
+fn mode_sets(d: &FakeDrm) -> usize {
+    d.log.iter().filter(|l| l.starts_with("set_crtc")).count()
+}
+
+#[test]
+fn at_boot_every_output_gets_its_mode_set_as_before() {
+    // the boot path is unchanged: a card that already shows something is still set up from nothing when the program does not take over
+    let (d, _) = card_left_running();
+    let mut k = Kms::open(d, DisplayConfig::default(), 4).unwrap();
+    assert_eq!(k.taken_over, 0);
+    assert_eq!(mode_sets(k.drm()), 2, "one mode set per output at boot");
+}
+
+#[test]
+fn a_restart_takes_the_running_outputs_over_with_no_mode_set_and_the_old_picture_stays_until_the_first_frame() {
+    let (d, old) = card_left_running();
+    let mut k = Kms::open_with(d, DisplayConfig::default(), 4, true).unwrap();
+    assert_eq!(k.taken_over, 2, "both outputs run the planned mode already");
+    assert_eq!(mode_sets(k.drm()), 0, "no mode set, no CRTC switched off");
+    let on_screen: Vec<u32> = k.drm().shown.values().map(|s| s.0).collect();
+    assert!(old.iter().all(|f| on_screen.contains(f)), "the last picture of the program before is still what the monitors show: {on_screen:?}");
+    // the first frame arrives by a page flip
+    k.present(0, &solid(2560, 1600, [9, 9, 9, 255]), 2560, 1600, None).unwrap();
+    k.present(1, &solid(1920, 1080, [9, 9, 9, 255]), 1920, 1080, None).unwrap();
+    assert_eq!(k.drm().flips, 2);
+    assert_eq!(mode_sets(k.drm()), 0, "still no mode set after the first frames");
+    assert!(k.drm().shown.values().all(|s| !old.contains(&s.0)), "our own frames are on the screen now");
+}
+
+#[test]
+fn the_buffers_of_the_program_before_are_removed_only_after_our_own_frames_and_never_while_shown() {
+    let (d, _) = card_left_running();
+    let mut k = Kms::open_with(d, DisplayConfig::default(), 4, true).unwrap();
+    assert_eq!(k.drm().foreign.len(), 4);
+    for round in 1..=SWEEP_AFTER {
+        assert_eq!(k.drm().foreign.len(), 4, "nothing is removed before every output showed {SWEEP_AFTER} of our frames (round {round})");
+        k.present(0, &solid(2560, 1600, [1, 2, 3, 255]), 2560, 1600, None).unwrap();
+        if round < SWEEP_AFTER {
+            k.present(1, &solid(1920, 1080, [1, 2, 3, 255]), 1920, 1080, None).unwrap();
+        }
+    }
+    assert_eq!(k.drm().foreign.len(), 4, "one output is still a frame short");
+    k.present(1, &solid(1920, 1080, [1, 2, 3, 255]), 1920, 1080, None).unwrap();
+    assert!(k.drm().foreign.is_empty(), "now they are gone");
+    assert_eq!(k.drm().blanked, 0, "no framebuffer was removed while a monitor showed it");
+    assert_eq!(k.drm().log.iter().filter(|l| l.starts_with("sweep_foreign")).count(), 1, "swept once");
+    k.present(0, &solid(2560, 1600, [1, 2, 3, 255]), 2560, 1600, None).unwrap();
+    assert_eq!(k.drm().log.iter().filter(|l| l.starts_with("sweep_foreign")).count(), 1, "and not again");
+}
+
+#[test]
+fn a_restart_on_a_card_that_runs_another_mode_or_is_off_sets_the_mode_only_there() {
+    let probe = Kms::open(card(), DisplayConfig::default(), 4).unwrap();
+    let outs: Vec<(u32, u32, ModeInfo)> = probe.plan().outputs.iter().map(|o| (o.crtc, o.connector, o.mode)).collect();
+    drop(probe);
+    let mut d = card();
+    d.left_by_another_program(outs[0].0, outs[0].1, outs[0].2);
+    // the second display runs another mode than the planned one
+    d.left_by_another_program(outs[1].0, outs[1].1, ModeInfo::make(1280, 720, 60, false));
+    let mut k = Kms::open_with(d, DisplayConfig::default(), 4, true).unwrap();
+    assert_eq!(k.taken_over, 1);
+    assert_eq!(mode_sets(k.drm()), 1, "only the output whose mode differs is set");
+    // and a card with nothing on it (the handle was lost, the kernel switched it off): as at boot
+    let mut k = Kms::open_with(card(), DisplayConfig::default(), 4, true).unwrap();
+    assert_eq!((k.taken_over, mode_sets(k.drm())), (0, 2));
+}
+
+/// A fake card behind a shared record, so that what happens when the `Kms` is dropped or left can be read afterwards.
+struct Recorded(FakeDrm, std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl crate::display::kms::DrmBackend for Recorded {
+    fn name(&self) -> String {
+        self.0.name()
+    }
+    fn resources(&mut self) -> Result<Resources, String> {
+        self.0.resources()
+    }
+    fn connector(&mut self, id: u32) -> Result<Connector, String> {
+        self.0.connector(id)
+    }
+    fn create_buffer(&mut self, w: u32, h: u32) -> Result<Buffer, String> {
+        self.0.create_buffer(w, h)
+    }
+    fn pixels(&mut self, b: &Buffer) -> Result<&mut [u8], String> {
+        self.0.pixels(b)
+    }
+    fn destroy_buffer(&mut self, b: Buffer) {
+        self.1.lock().unwrap().push("destroy_buffer".into());
+        self.0.destroy_buffer(b)
+    }
+    fn set_crtc(&mut self, crtc: u32, fb: u32, connectors: &[u32], mode: Option<&ModeInfo>) -> Result<(), String> {
+        self.1.lock().unwrap().push(if mode.is_some() { "set_crtc on".into() } else { "set_crtc off".into() });
+        self.0.set_crtc(crtc, fb, connectors, mode)
+    }
+    fn page_flip(&mut self, crtc: u32, fb: u32) -> Result<(), String> {
+        self.0.page_flip(crtc, fb)
+    }
+    fn leave(&mut self) {
+        self.1.lock().unwrap().push("leave".into());
+    }
+}
+
+#[test]
+fn stopping_for_a_restart_switches_no_crtc_off_removes_no_buffer_and_keeps_the_mastership() {
+    let rec = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let k = Kms::open(Recorded(card(), rec.clone()), DisplayConfig::default(), 4).unwrap();
+    rec.lock().unwrap().clear();
+    k.leave_picture();
+    assert_eq!(*rec.lock().unwrap(), vec!["leave".to_string()], "the only thing told to the card: keep the mastership and the picture");
+    // the old way (a display loop that ends for another reason) still switches off and removes, as before
+    let k = Kms::open(Recorded(card(), rec.clone()), DisplayConfig::default(), 4).unwrap();
+    rec.lock().unwrap().clear();
+    drop(k);
+    let l = rec.lock().unwrap().clone();
+    assert_eq!(l.iter().filter(|x| *x == "set_crtc off").count(), 2);
+    assert_eq!(l.iter().filter(|x| *x == "destroy_buffer").count(), 4);
+    assert!(!l.contains(&"leave".to_string()));
+}
+
+#[test]
+fn a_crash_of_the_program_leaves_the_picture_too() {
+    let rec = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let r2 = rec.clone();
+    let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let _k = Kms::open(Recorded(card(), r2.clone()), DisplayConfig::default(), 4).unwrap();
+        r2.lock().unwrap().clear();
+        panic!("the shell crashed (made up)");
+    }));
+    assert!(crashed.is_err());
+    assert_eq!(*rec.lock().unwrap(), vec!["leave".to_string()], "no CRTC is switched off on the way down: the next program takes the picture over");
+}

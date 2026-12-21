@@ -13,7 +13,7 @@ fn the_vulkan_smoke_pod_asks_for_the_generic_resource_and_needs_no_privileges() 
 #[test]
 fn the_nvidia_smoke_pod_requests_the_extended_resource() {
     let m = nvidia_smoke_pod();
-    assert!(m.contains("nvidia.com/gpu: 1") && m.contains(crate::gpu_nvidia::CUDA_BASE_IMAGE) && m.contains("command: [\"nvidia-smi\"]"));
+    assert!(m.contains("nvidia.com/gpu: 1") && m.contains(crate::gpu_nvidia::CUDA_BASE_IMAGE) && m.contains("nvidia-smi"));
     assert!(!m.contains("runtimeClassName"), "no NVIDIA runtime class: CDI does it");
 }
 
@@ -131,4 +131,37 @@ fn the_manifests_can_be_dumped_for_a_real_cluster_check() {
     w("lemonade-nvidia.patch.json", lemonade_patch(Gpu::Nvidia, None));
     w("lemonade-unpatch.json", lemonade_unpatch());
     w("lemonade.yaml", crate::quickinstall::lemonade_manifest());
+}
+
+const CSV_MARK: &str = "---iyakki-gpu-csv---";
+
+#[test]
+fn the_nvidia_smoke_pod_also_asks_nvidia_smi_for_name_and_memory_as_csv() {
+    let m = nvidia_smoke_pod();
+    assert!(m.contains("--query-gpu=name,memory.total,memory.used") && m.contains("--format=csv,noheader") && m.contains(CSV_MARK), "{m}");
+    assert!(m.contains("command: [\"sh\", \"-c\"") && !m.contains("privileged"), "{m}");
+}
+
+#[test]
+fn the_csv_query_gives_name_and_memory_instead_of_a_row_of_the_table() {
+    let cards = parse_smi_csv("NVIDIA GeForce MX570 A, 4096 MiB, 12 MiB\n");
+    assert_eq!(cards, vec![SmiCard { name: "NVIDIA GeForce MX570 A".into(), total_mib: 4096, used_mib: 12 }]);
+    assert_eq!(cards[0].words(), "NVIDIA GeForce MX570 A, 4096 MiB");
+    // two cards, a blank line, a line that is not a card
+    let two = parse_smi_csv("NVIDIA RTX 4090, 24564 MiB, 1 MiB\n\nNo devices were found\nNVIDIA L4, 23034 MiB, 0 MiB\n");
+    assert_eq!(two.len(), 2);
+    assert_eq!(two[1].name, "NVIDIA L4");
+    assert!(parse_smi_csv("").is_empty());
+}
+
+#[test]
+fn the_smoke_test_names_the_card_from_the_csv_and_falls_back_to_the_table_row_without_it() {
+    let table = format!("| NVIDIA-SMI {v}   Driver Version: {v}   CUDA Version: 13.3 |\n|   0  NVIDIA GeForce MX570 A         Off |\n00000000:02:00.0 Off | N/A\n", v = crate::gpu_nvidia::NVIDIA_VERSION);
+    let with_csv = format!("{table}{CSV_MARK}\nNVIDIA GeForce MX570 A, 4096 MiB, 12 MiB\n");
+    let seen = smoke_ok(Gpu::Nvidia, &with_csv).unwrap();
+    assert_eq!(seen, "NVIDIA GeForce MX570 A, 4096 MiB", "no table characters in the page line");
+    assert_eq!(smi_card(&with_csv).unwrap().total_mib, 4096);
+    // an older smoke log without the query keeps the old behaviour
+    assert!(smoke_ok(Gpu::Nvidia, &table).unwrap().contains("MX570"));
+    assert_eq!(smi_card(&table), None);
 }

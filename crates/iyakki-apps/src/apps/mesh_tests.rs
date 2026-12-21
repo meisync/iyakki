@@ -58,6 +58,10 @@ fn cx_with_consul(tag: &str, address: Option<&str>) -> (AppCx, Arc<Fake>) {
     let fake = Arc::new(Fake::default());
     let d = temp_dir(&format!("{tag}-svc"));
     cx.services = services_in(&d, fake.clone());
+    // signed in, so the core's vault is open (a locked vault is said as locked, not sent without a token)
+    cx.services.on_login("root", "rootpass12", true);
+    // the saved address is kept by the core, and the core's Consul request reads it from the same services folder: both are over these services
+    cx.core = Arc::new(iyakki_agent::corehandle::AgentCore::new(iyakki_agent::services::Services::from_handle(&cx.services)).with_policies(Arc::new(iyakki_chatrun::apps::StorePolicies(cx.store.clone()))));
     if let Some(a) = address {
         super::mesh_port::save_address(&cx, a).unwrap();
     }

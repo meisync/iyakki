@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: Settings, Account area on a real machine: Vault, Vault state, Encrypted home, Secret providers and Account are read; nothing is pressed
-row: F-SDK-3704, F-SDK-2900
+# F-SDK-2900 not named here: the feature-sha below attests the Feature text of F-SDK-3704 only, and the Feature text of F-SDK-2900 is another one (its clauses were never attested by this scenario).
+row: F-SDK-3704
 targets: real
 feature-sha: 2ed427e3a01e9a05
 doc: Settings Account area: the Vault page lists the system vault with its state and a New secret button, Vault state says whether each vault is unlocked, Encrypted home explains the choice, Secret providers and Account are drawn

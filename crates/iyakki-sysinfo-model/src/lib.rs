@@ -176,6 +176,41 @@ pub fn proc_cpu(before: &[Proc], after: &[Proc], elapsed_secs: f32) -> HashMap<u
         .collect()
 }
 
+/// Disk bytes per second that each process read and wrote between two samples of `/proc/PID/io` (`(read, write)`). A process that is only in
+/// the second sample (just started) or whose counters went back (the pid was reused) is left out, never shown with an invented rate.
+pub fn io_rates(before: &HashMap<u32, DiskUse>, after: &HashMap<u32, DiskUse>, elapsed_secs: f32) -> HashMap<u32, (f64, f64)> {
+    let dt = elapsed_secs.max(0.001) as f64;
+    after
+        .iter()
+        .filter_map(|(pid, now)| {
+            let was = before.get(pid)?;
+            if now.read_bytes < was.read_bytes || now.write_bytes < was.write_bytes {
+                return None;
+            }
+            Some((*pid, ((now.read_bytes - was.read_bytes) as f64 / dt, (now.write_bytes - was.write_bytes) as f64 / dt)))
+        })
+        .collect()
+}
+
+/// One thread of a process: its number, its name (the kernel's 15-letter thread name) and the processor time it used so far, in clock ticks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThreadUse {
+    pub tid: u32,
+    pub name: String,
+    pub ticks: u64,
+}
+
+/// Processor use of each thread between two samples in percent of one processor, busiest first; a thread only in the second sample is left out.
+pub fn thread_rates(before: &[ThreadUse], after: &[ThreadUse], elapsed_secs: f32) -> Vec<(u32, String, f32)> {
+    let prev: HashMap<u32, u64> = before.iter().map(|t| (t.tid, t.ticks)).collect();
+    let mut v: Vec<(u32, String, f32)> = after
+        .iter()
+        .filter_map(|t| Some((t.tid, t.name.clone(), t.ticks.saturating_sub(*prev.get(&t.tid)?) as f32 / TICKS_PER_SEC as f32 / elapsed_secs.max(0.001) * 100.0)))
+        .collect();
+    v.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
+    v
+}
+
 /// Why a process may not be signalled from here, if so.
 pub fn protected(pid: u32) -> Option<&'static str> {
     if pid <= 1 {
@@ -204,6 +239,29 @@ mod tests {
         assert_eq!(human_duration(310), "5m 10s");
         assert_eq!(human_duration(3 * 3600 + 120), "3h 2m");
         assert_eq!(human_duration(86400 * 3 + 4 * 3600), "3d 4h");
+    }
+
+    #[test]
+    fn disk_rates_are_bytes_per_second_and_skip_new_and_reused_processes() {
+        let d = |r, w| DiskUse { read_bytes: r, write_bytes: w };
+        let before: HashMap<u32, DiskUse> = [(1, d(100, 1000)), (2, d(500, 500)), (3, d(900, 900))].into();
+        let after: HashMap<u32, DiskUse> = [(1, d(100, 31_000)), (2, d(100, 600)), (4, d(5, 5)), (3, d(1900, 900))].into();
+        let m = io_rates(&before, &after, 30.0);
+        assert_eq!(m[&1], (0.0, 1000.0), "30000 bytes written in 30 s");
+        assert_eq!(m[&3], (1000.0 / 30.0, 0.0));
+        assert!(!m.contains_key(&2), "counters went back: the pid was reused");
+        assert!(!m.contains_key(&4), "no earlier sample");
+        assert!(io_rates(&before, &after, 0.0).values().all(|v| v.1.is_finite()), "a zero span does not divide by zero");
+    }
+
+    #[test]
+    fn thread_rates_name_the_busiest_thread_first() {
+        let t = |tid, name: &str, ticks| ThreadUse { tid, name: name.into(), ticks };
+        let r = thread_rates(&[t(1, "main", 0), t(5, "audio-out", 100), t(6, "ui-sock", 10)], &[t(1, "main", 5), t(5, "audio-out", 100 + 2 * TICKS_PER_SEC), t(6, "ui-sock", 10), t(9, "new", 50)], 2.0);
+        assert_eq!(r.len(), 3, "a thread with no earlier sample is left out");
+        assert_eq!((r[0].0, r[0].1.as_str()), (5, "audio-out"));
+        assert!((r[0].2 - 100.0).abs() < 0.01, "two seconds of ticks in two seconds: one whole core: {}", r[0].2);
+        assert!(r[1].2 > r[2].2 || r[1].2 == r[2].2);
     }
 
     #[test]

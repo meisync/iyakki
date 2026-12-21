@@ -1959,7 +1959,7 @@ fn a_policy_read_back_with_only_ingress_or_with_a_wide_egress_rule_is_called_wro
     c["spec"]["egress"] = json!([{}]);
     assert!(kubedev::default_deny_problem(&c).is_some(), "an empty rule allows everything");
     let mut d = ok.clone();
-    d["spec"]["egress"] = json!([{ "to": [{ "ipBlock": { "cidr": "192.168.68.0/24" } }] }]);
+    d["spec"]["egress"] = json!([{ "to": [{ "ipBlock": { "cidr": "192.168.52.0/24" } }] }]);
     assert!(kubedev::default_deny_problem(&d).is_some(), "the home network");
     assert!(kubedev::default_deny_problem(&Value::Null).is_some(), "missing");
 }

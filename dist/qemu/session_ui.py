@@ -85,10 +85,18 @@ def open_settings(s, page):
     if state(s).app != "Settings":
         key(s, "s", 1.5)
     key(s, "/", 0.5)
-    key(s, "Ctrl+a", 0.2)
+    # Ctrl+A is not select-all in the Settings search box and a `/` lands in the box when it already has the focus (the box then read '/Computer' and matched no page, lane qemu85
+    # 2026-12-17): forty Backspaces through the monitor empty the box and are harmless on an empty one
+    s.guest.clear_search()
     typ(s, page, 0.6)
-    key(s, "Down", 0.4)
-    key(s, "Enter", 1.6)
+    # the first match is not always the page asked for (`Sound` also finds seven other pages, `Computer` is the page `This computer`): click the item of that exact name when
+    # there is one, else the old way (Down, Enter)
+    rc, _out = s.dev("input", "click", page)
+    if rc != 0:
+        key(s, "Down", 0.4)
+        key(s, "Enter", 1.6)
+    else:
+        time.sleep(1.6)
     st = state(s)
     need(st.app == "Settings", "Settings did not open (saw %s)" % st.app)
     return st

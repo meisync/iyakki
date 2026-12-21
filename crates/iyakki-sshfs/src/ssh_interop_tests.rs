@@ -115,4 +115,51 @@ fn real_openssh_sftp_with_each_cipher() {
             }
         }
     }
+
+    /// F-FILE-14, the two halves the earlier run did not cover: an ECDSA P-521 login key made by `ssh-keygen`, and the in-house RSA host
+    /// key offered to a real OpenSSH client (rsa-sha2-256 and rsa-sha2-512 work, the SHA-1 `ssh-rsa` signature is refused).
+    #[test]
+    #[ignore]
+    fn real_openssh_logs_in_with_a_p521_key_and_accepts_the_rsa_host_key() {
+        let (w, _) = crate::testworld::world("interop-p521-rsa");
+        let kd = w.root.join("k");
+        std::fs::create_dir_all(&kd).unwrap();
+        let rsa = crate::rsakey::RsaHostKey::generate(2048, &mut crate::bignum::SystemFill).unwrap();
+        let der = rsa.to_der();
+        let fp = rsa.fingerprint();
+        for (name, kg) in [("ecdsa521", vec!["-t", "ecdsa", "-b", "521"]), ("ed25519", vec!["-t", "ed25519"])] {
+            let id = kd.join(name);
+            assert!(std::process::Command::new("ssh-keygen").args(["-q", "-N", "", "-f"]).arg(&id).args(&kg).status().unwrap().success());
+            for (host_alg, should_work) in [("rsa-sha2-256", true), ("rsa-sha2-512", true), ("ssh-rsa", false)] {
+                let (_w2, jail) = crate::testworld::world(&format!("interop-p5-{name}-{host_alg}"));
+                let log = Arc::new(Mutex::new(Vec::new()));
+                let gate = Arc::new(G(Mutex::new(vec![jail]), log.clone()));
+                let l = TcpListener::bind("127.0.0.1:0").unwrap();
+                let port = l.local_addr().unwrap().port();
+                let (g2, d2) = (gate.clone(), der.clone());
+                let th = std::thread::spawn(move || {
+                    let (s, a) = l.accept().unwrap();
+                    prepare(&s).unwrap();
+                    let key = KeyPair::from_seed([1; 32], "h");
+                    let rk = crate::rsakey::RsaHostKey::from_der(&d2).unwrap();
+                    let srv = Server { host_key: &key, ec_host: None, rsa_host: Some(&rk), gate: &*g2, peer: a.ip() };
+                    serve(s, &srv, Arc::new(AtomicBool::new(false)))
+                });
+                let mut cmd = std::process::Command::new("sftp");
+                cmd.args(["-P", &port.to_string(), "-i"]).arg(&id).args(["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey", "-o", &format!("HostKeyAlgorithms={host_alg}"), "-v", "-b", "-", "amy@127.0.0.1"]);
+                cmd.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+                let mut child = cmd.spawn().unwrap();
+                use std::io::Write;
+                child.stdin.take().unwrap().write_all(b"ls\n").unwrap();
+                let o = child.wait_with_output().unwrap();
+                let err = String::from_utf8_lossy(&o.stderr);
+                eprintln!("{name} host {host_alg}: success={} audit={:?}", o.status.success(), log.lock().unwrap());
+                assert_eq!(o.status.success(), should_work, "{name} {host_alg}: {err}");
+                if should_work {
+                    assert!(err.contains(&format!("Server host key: ssh-rsa {fp}")), "{name} {host_alg}: fingerprint {fp} not seen: {err}");
+                }
+                let _ = th.join();
+            }
+        }
+    }
 }

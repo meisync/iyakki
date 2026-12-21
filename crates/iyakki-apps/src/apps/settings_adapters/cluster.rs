@@ -21,6 +21,8 @@ use iyakki_shared::k3sdev::{self, Situation as KSituation, Svc};
 use iyakki_shared::kubeprofiles;
 use iyakki_shared::platform_installed as installed;
 use iyakki_shared::regsetup;
+use iyakki_shared::platform_localbin as localbin;
+use iyakki_shared::platform_types::{Arch, BuildState, LocalBinary, Places};
 use iyakki_shared::workspace::{K8sConfig, ProjectConfig, Registry as WsRegistry};
 use iyakki_shared::wsexec::Runner;
 
@@ -966,11 +968,13 @@ impl p::RegistryPort for RealRegistry {
 /// What the cluster runs by name that no installed record covers: `(service id, title, kind, instance)`. A record covers a found workload when it is of the
 /// same service in the same namespace. The name of a found instance is `<workload> in <namespace>`; its state starts with [`p::FOUND_UNMANAGED`].
 fn found_instances(list: Vec<iyakki_shared::platform_types::FoundService>, have: &[iyakki_shared::platform_types::Installed]) -> Vec<(String, String, String, p::PlatformInstance)> {
+    // the core finds the private store's workload as `store` and records the service as `private-store`: one service, not two rows
+    let same = |svc: &str| if svc == "store" { iyakki_shared::privatestore::ID.to_string() } else { svc.to_string() };
     list.into_iter()
-        .filter(|f| !have.iter().any(|i| i.service == f.service && i.namespace == f.namespace))
+        .filter(|f| !have.iter().any(|i| i.service == same(&f.service) && i.namespace == f.namespace))
         .map(|f| {
             let state = format!("{} ({} of {} ready)", p::FOUND_UNMANAGED, f.ready, f.desired);
-            (f.service, f.title, f.kind, p::PlatformInstance { name: format!("{} in {}", f.workload, f.namespace), cluster: f.cluster, state, url: None })
+            (same(&f.service), f.title, f.kind, p::PlatformInstance { name: format!("{} in {}", f.workload, f.namespace), cluster: f.cluster, state, url: None })
         })
         .collect()
 }
@@ -982,7 +986,7 @@ fn found_instances(list: Vec<iyakki_shared::platform_types::FoundService>, have:
 /// The live state of each instance is asked of the core on a worker and kept; the thread that draws never waits for a cluster. Start and stop themselves
 /// run on the calling thread: they are one short call of the core. To remove: this port, `platform_port`, its line in `real_registry` and `tests_platform.rs`.
 pub(crate) fn platform_port(env: &Env) -> Box<dyn p::PlatformPort> {
-    Box::new(RealPlatform { env: env.clone(), api: None, states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default(), job: Worker::default(), progress: Arc::default() })
+    Box::new(RealPlatform { env: env.clone(), api: None, states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default(), job: Worker::default(), progress: Arc::default(), registry_launch: None })
 }
 
 pub(crate) struct RealPlatform {
@@ -999,6 +1003,57 @@ pub(crate) struct RealPlatform {
     job: Worker<Result<p::PlatformFinished, String>>,
     /// What the core said while the deploy ran (the worker writes, the page reads once each line).
     progress: Arc<Mutex<Vec<String>>>,
+    /// A test seam: the program that runs the `quick-install registry` job (`None`: this program).
+    registry_launch: Option<iyakki_shared::quickinstall::Launch>,
+}
+
+/// Why Deploy does nothing for a service the core has no deploy plan for (KI-41002: the row `In-cluster registry` is found running, and the core
+/// answered `unknown service registry`): where it is made, in words.
+pub(crate) fn not_deployable_here(_service: &str) -> String {
+    "This page cannot deploy the in-cluster registry. It is made and removed in Store, Setup (Install Local image registry).".into()
+}
+
+/// Make the in-cluster registry as the detached installer job (the one of Store, Setup, `iyakki quick-install registry`), follow it into `say` and
+/// return when it has ended; an error carries the job's last line (KI-41000, F-APPS-49).
+struct RegistryJob {
+    svc: Arc<dyn iyakki_agent_api::ServicesHandle>,
+    user: String,
+    audit: Arc<dyn iyakki_agent_api::AuditApi>,
+    launch: Option<iyakki_shared::quickinstall::Launch>,
+}
+
+fn make_registry_first(job: RegistryJob, plan: &iyakki_shared::platform_types::Plan, say: &mut dyn FnMut(&str)) -> Result<(), String> {
+    let RegistryJob { svc, user, audit, launch } = job;
+    let env_user = user.as_str();
+    let launch = match launch {
+        Some(l) => l,
+        None => iyakki_shared::quickinstall::Launch::this_program(svc.dir())?,
+    };
+    let target = crate::agent().helpers_b6().deploy_kit().localreg_target(&plan.profile);
+    let managed = svc.k3sdev().layout().kubeconfig().display().to_string() == target.kubeconfig;
+    let args = iyakki_shared::quickinstall::RegistryArgs { target: if managed { None } else { Some(target) }, size_gi: 10, node_port: 0 };
+    let jobs = svc.qi_start_registry(env_user, &args, svc.k3sdev().installed().is_some(), &launch)?;
+    let Some(job) = jobs.last() else { return Err("nothing needed to start".into()) };
+    audit.record(env_user, "platform.registry", &format!("create job {} for {}", job.id, plan.service));
+    say(&format!("Making the local image registry first (job {}, JOBS has the full log)", job.id));
+    let (id, api) = (job.id.clone(), svc.jobs());
+    let started = std::time::Instant::now();
+    let mut last = String::new();
+    loop {
+        let j = api.get(env_user, &id)?;
+        let tail = api.tail(env_user, &id, 1).unwrap_or_default().trim().to_string();
+        if !tail.is_empty() && tail != last {
+            say(&tail);
+            last = tail;
+        }
+        if j.state.finished() {
+            return if j.state == iyakki_shared::jobs::State::Succeeded { say("The registry is ready. Reading the cluster and building the plan again."); Ok(()) } else { Err(match j.last_line.trim().trim_start_matches("error: ") { "" => format!("the registry job {}", j.state.label()), why => why.to_string() }) };
+        }
+        if started.elapsed() > std::time::Duration::from_secs(20 * 60) {
+            return Err("the registry job is still running after 20 minutes; JOBS has its log".into());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
 }
 
 /// How many progress lines of one deploy are kept for the page to read.
@@ -1013,7 +1068,14 @@ impl RealPlatform {
     /// A port over this core (tests).
     #[cfg(test)]
     pub(crate) fn with(env: &Env, api: Arc<dyn iyakki_agent_api::PlatformApi>) -> RealPlatform {
-        RealPlatform { env: env.clone(), api: Some(api), states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default(), job: Worker::default(), progress: Arc::default() }
+        RealPlatform { env: env.clone(), api: Some(api), states: Arc::default(), probe: Worker::default(), seen: Arc::default(), found_probe: Worker::default(), job: Worker::default(), progress: Arc::default(), registry_launch: None }
+    }
+
+    /// The same port with a stand-in program for the registry job (tests).
+    #[cfg(test)]
+    pub(crate) fn with_registry_launch(mut self, l: iyakki_shared::quickinstall::Launch) -> RealPlatform {
+        self.registry_launch = Some(l);
+        self
     }
 
     /// Start a new reading of what the clusters run when the last one is old and none is running.
@@ -1029,12 +1091,78 @@ impl RealPlatform {
     }
 
     fn api(&self) -> Option<Arc<dyn iyakki_agent_api::PlatformApi>> {
+        self.world().map(|(a, _)| a)
+    }
+
+    /// The core and, when this is the real thing, its handles (the jobs it runs and watches, the opaque services the `private_*` calls take).
+    fn world(&self) -> Option<(Arc<dyn iyakki_agent_api::PlatformApi>, Option<iyakki_agent_api::PlatformHandles>)> {
         if let Some(a) = &self.api {
-            return Some(a.clone());
+            return Some((a.clone(), None));
         }
         let (run, cenv) = RealDevCluster::new(&self.env).world()?;
-        self.env.cluster.platform(run, cenv).map(|(a, _)| a)
+        self.env.cluster.platform(run, cenv).map(|(a, h)| (a, Some(h)))
     }
+
+    /// The program a service builds its image from, the places to look and the CPU of the cluster; `None` when the service builds none (F-APPS-44).
+    fn server_ctx(&self, service: &str, cluster: &str) -> Result<Option<ServerCtx>, String> {
+        let (api, plan) = self.deploy_plan(service, cluster, &[])?;
+        let Some(lb) = api.service(service).and_then(|s| s.local_binary) else { return Ok(None) };
+        if plan.mirror.is_none() {
+            return Ok(None);
+        }
+        let want = Arch::parse(&plan.target_arch).unwrap_or_else(Arch::host);
+        let places = Places::real(&api.dir(), &lb);
+        let handles = self.world().and_then(|(_, h)| h);
+        Ok(Some(ServerCtx { api, handles, lb, places, want }))
+    }
+
+    /// What the core reads of the private store in cluster `cluster` (an id of the list; a refused one is the refusal in words): the namespace is the one of the
+    /// store IYAKKI recorded for that cluster, else the usual one. Read only (F-APPS-50).
+    fn private_report(&self, cluster: &str) -> Result<(Arc<dyn iyakki_agent_api::PlatformApi>, Option<iyakki_agent_api::PlatformHandles>, iyakki_shared::privatemanage::Report), String> {
+        self.env.need_admin()?;
+        let (api, handles) = self.world().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        let listed = api.list_profiles();
+        let Some(l) = listed.iter().find(|l| l.id == cluster) else { return Err(format!("There is no cluster {cluster}.")) };
+        if let Some(r) = &l.refusal {
+            return Err(r.clone());
+        }
+        let cref = iyakki_shared::platform_types::ClusterRef::of(&l.profile);
+        let ns = installed::load(&api.dir(), &api.user()).into_iter().find(|i| i.service == iyakki_shared::privatestore::ID && !i.connected && i.cluster.as_ref() == Some(&cref)).map(|i| i.namespace).unwrap_or_else(|| iyakki_shared::privatemanage::DEFAULT_NAMESPACE.to_string());
+        let rep = api.private_store_state(handles.as_ref().map(|h| h.any.clone()), &cref, &ns);
+        Ok((api, handles, rep))
+    }
+}
+
+/// What a deploy that builds its image from a local program needs to look for it.
+struct ServerCtx {
+    api: Arc<dyn iyakki_agent_api::PlatformApi>,
+    handles: Option<iyakki_agent_api::PlatformHandles>,
+    lb: LocalBinary,
+    places: Places,
+    want: Arch,
+}
+
+fn pm_action(a: p::PrivateAction) -> iyakki_shared::privatemanage::Action {
+    use iyakki_shared::privatemanage::{Action, RemoveChoice};
+    match a {
+        p::PrivateAction::Repair => Action::Repair,
+        p::PrivateAction::Reset => Action::Reset,
+        p::PrivateAction::Remove { keep_data, remove_registry } => Action::Remove(RemoveChoice { keep_data, remove_registry }),
+    }
+}
+
+/// Whether the state the core found allows the action; why not, in words.
+fn private_allows(rep: &iyakki_shared::privatemanage::Report, a: p::PrivateAction) -> Result<(), String> {
+    let o = rep.offers();
+    let ok = match a {
+        p::PrivateAction::Repair => o.repair,
+        p::PrivateAction::Reset => o.reset,
+        p::PrivateAction::Remove { .. } => o.remove,
+    };
+    if ok {
+        return Ok(());
+    }
+    Err(format!("The private store is {} on {}: that is not offered now. Nothing was changed.", rep.headline().to_lowercase(), rep.cluster.name))
 }
 
 impl p::PlatformPort for RealPlatform {
@@ -1170,6 +1298,9 @@ impl p::PlatformPort for RealPlatform {
         use iyakki_shared::platform_types::OptKind;
         self.env.need_admin()?;
         let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        if service == "registry" && !iyakki_agent_api::PlatformApi::services(&*api).iter().any(|s| s.id == service) {
+            return Err(not_deployable_here(service));
+        }
         let defs = api.common_options(service);
         if defs.is_empty() {
             return Err(format!("{service} has no options to choose: the core did not name any."));
@@ -1194,7 +1325,11 @@ impl p::PlatformPort for RealPlatform {
 
     fn deploy_preview_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
         let (api, plan) = self.deploy_plan(service, cluster, options)?;
-        Ok(api.preview(&plan))
+        let mut text = api.preview(&plan);
+        if plan.needs_registry {
+            text.push_str(&format!("\n\nFIRST: this cluster has no in-cluster registry yet, and {} is pushed to it. Approving makes the Local image registry first (registry:2, pulled by the cluster from Docker Hub, a 10 Gi volume, port 30500 on this machine only; no cluster restart) as an installer job you can follow in JOBS, and then deploys {} by itself.", plan.title, plan.title));
+        }
+        Ok(text)
     }
 
     fn deploy_with(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<String, String> {
@@ -1205,6 +1340,7 @@ impl p::PlatformPort for RealPlatform {
         let (lines, mut kept) = (self.progress.clone(), self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
         kept.clear();
         drop(kept);
+        let (rj, opts) = (RegistryJob { svc: self.env.svc.clone(), user: self.env.user.clone(), audit: self.env.audit_log.clone(), launch: self.registry_launch.clone() }, options.to_vec());
         self.job.start(&words, move || {
             // the card the panel showed is the approval; what the core says it is doing goes to the page's progress view
             let mut say = |l: &str| {
@@ -1213,6 +1349,19 @@ impl p::PlatformPort for RealPlatform {
                     v.push(l.to_string());
                 }
             };
+            let mut plan = plan;
+            if plan.needs_registry {
+                // the in-cluster registry first, as the detached installer job of Store, Setup; then the plan is made again (it pushes to the registry now) and applied
+                make_registry_first(rj, &plan, &mut say).map_err(|e| format!("Deploying {svc} on {on} did not start: the registry was not made: {e}"))?;
+                let mut given = iyakki_shared::platform_types::Options::default();
+                for (k, v) in &opts {
+                    given.set(k, v);
+                }
+                plan = api.plan(&svc, &plan.profile, &given).map_err(|e| format!("Deploying {svc} on {on} failed after the registry was made: {e}"))?;
+                if plan.needs_registry || !plan.blockers.is_empty() {
+                    return Err(format!("Deploying {svc} on {on} stopped after the registry was made: {}", if plan.blockers.is_empty() { "the cluster still says it has no registry".to_string() } else { plan.blockers.join(" ") }));
+                }
+            }
             api.apply(&plan, true, &mut say).map(|a| p::PlatformFinished { action: "platform.deploy".into(), words: if a.ready { format!("Deployed {svc} on {on}; it is ready.") } else { format!("Deployed {svc} on {on}; it is not ready yet: read again in a minute.") }, detail }).map_err(|e| format!("Deploying {svc} on {on} failed: {e}"))
         }).map_err(|e| e.to_string())?;
         Ok(format!("{words}: it takes a few minutes and the page says when it is done."))
@@ -1245,6 +1394,172 @@ impl p::PlatformPort for RealPlatform {
         self.job.take().map(|r| r.and_then(|x| x))
     }
 
+    fn server_program(&self, service: &str, cluster: &str) -> Result<Option<p::ServerProgram>, String> {
+        let Some(ctx) = self.server_ctx(service, cluster)? else { return Ok(None) };
+        let d = localbin::discover(ctx.api.runner().as_ref(), &ctx.lb, &ctx.places, ctx.want);
+        if d.found.is_some() {
+            return Ok(None);
+        }
+        let build_review = match &d.build {
+            BuildState::Ready(b) => Some(format!(
+                "BUILD {}\nIt compiles the small static server for {} as a background job (JOBS shows it). Nothing is deployed until it has succeeded; then the deploy continues by itself.\n\nCOMMAND\n{}\n\nFOLDER\n{}\n\nWRITES\n{} (inside the source folder's target/ only)\n\nIt needs no network if the crates were fetched before; the first build takes a few minutes.",
+                ctx.lb.file,
+                ctx.want.uname(),
+                b.argv.join(" "),
+                b.cwd.display(),
+                b.output.display()
+            )),
+            BuildState::Missing(_) => None,
+        };
+        Ok(Some(p::ServerProgram { file: ctx.lb.file.to_string(), cpu: ctx.want.uname().to_string(), problem: d.problem(&ctx.lb, &ctx.places.cache), build_review, docs: crate::apps::platform_services::server_program_docs() }))
+    }
+
+    fn server_build(&self, service: &str, cluster: &str) -> Result<String, String> {
+        let Some(ctx) = self.server_ctx(service, cluster)? else { return Err("There is nothing to build: the server program is at hand.".into()) };
+        let d = localbin::discover(ctx.api.runner().as_ref(), &ctx.lb, &ctx.places, ctx.want);
+        let BuildState::Ready(b) = d.build else { return Err(format!("Building here is not possible yet.\n{}", d.problem(&ctx.lb, &ctx.places.cache))) };
+        let Some(h) = ctx.handles else { return Err("Background jobs are not available in this window, so the build cannot be started from here. Run the command yourself.".into()) };
+        let (user, file, words) = (ctx.api.user(), ctx.lb.file, format!("Building {} for {}", ctx.lb.file, ctx.want.uname()));
+        let audit = self.env.audit_log.clone();
+        let lines = self.progress.clone();
+        self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        self.job.start(&words, move || {
+            let spec = iyakki_shared::jobs::Spec { label: format!("Build {file}"), cmd: iyakki_shared::jobs::Cmd::Argv(b.argv.clone()), cwd: b.cwd.clone(), workspace: String::new() };
+            let job = h.jobs.start(&user, &spec, &|_: &std::path::Path| Ok(())).map_err(|e| format!("Could not start the build: {e}"))?;
+            audit.record(&user, "platform.build", &format!("{file} job {}", job.id));
+            let (started, mut last) = (std::time::Instant::now(), String::new());
+            loop {
+                let j = h.jobs.get(&user, &job.id)?;
+                let tail = h.jobs.tail(&user, &job.id, 1).unwrap_or_default().trim().to_string();
+                if !tail.is_empty() && tail != last {
+                    let mut v = lines.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    if v.len() < PROGRESS_KEPT {
+                        v.push(tail.clone());
+                    }
+                    last = tail;
+                }
+                if j.state.finished() {
+                    if j.state != iyakki_shared::jobs::State::Succeeded {
+                        let tail = h.jobs.tail(&user, &job.id, 12).unwrap_or_default();
+                        return Err(format!("Building {file} {}. Nothing was deployed.\n{}", j.state.label(), tail.trim_end()));
+                    }
+                    break;
+                }
+                if started.elapsed() > std::time::Duration::from_secs(60 * 60) {
+                    return Err(format!("The build job {} is still running after an hour; JOBS has its log.", job.id));
+                }
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+            localbin::judge(&b.output, b.arch).map_err(|e| format!("The build finished but its result cannot be used: {e}"))?;
+            Ok(p::PlatformFinished { action: "platform.build".into(), detail: format!("{file} job {} succeeded", job.id), words: format!("Built {file}.") })
+        }).map_err(|e| e.to_string())?;
+        Ok(format!("{words}: the page says when it is done and the deploy goes on by itself."))
+    }
+
+    fn server_choose(&self, service: &str, cluster: &str, path: &str) -> Result<String, String> {
+        let Some(ctx) = self.server_ctx(service, cluster)? else { return Err("There is nothing to choose: the server program is at hand.".into()) };
+        if path.trim().is_empty() {
+            return Err("Type the path of the file first.".into());
+        }
+        let chosen = localbin::expand_typed(path);
+        let found = localbin::adopt(&chosen, &ctx.lb, &ctx.places, ctx.want)?;
+        Ok(format!("Using {} ({}), kept at {}.", chosen.display(), found.arch.uname(), found.path.display()))
+    }
+
+    fn private_review(&self, cluster: &str) -> Result<p::PrivateReview, String> {
+        let (_api, _h, rep) = self.private_report(cluster)?;
+        let o = rep.offers();
+        Ok(p::PrivateReview { cluster: cluster.to_string(), cluster_name: rep.cluster.name.clone(), namespace: rep.namespace.clone(), headline: rep.headline(), text: rep.text(), offers: p::PrivateOffers { deploy: o.deploy, repair: o.repair, reset: o.reset, remove: o.remove, start_cluster: o.start_cluster } })
+    }
+
+    fn private_preview(&self, cluster: &str, action: p::PrivateAction, force: bool) -> Result<String, String> {
+        let (_api, _h, rep) = self.private_report(cluster)?;
+        private_allows(&rep, action)?;
+        let mut text = iyakki_shared::privatemanage::preview(&rep, &pm_action(action));
+        if action == p::PrivateAction::Reset {
+            text.push_str(&format!("\n\nIf the namespace sticks in Terminating, the finalizers of what is left in it {}.", if force { "ARE cleared (only objects in this one namespace)" } else { "are not cleared; the reset stops and says why" }));
+        }
+        Ok(text)
+    }
+
+    fn private_run(&self, cluster: &str, action: p::PrivateAction, typed: &str, force: bool) -> Result<String, String> {
+        let (api, handles, rep) = self.private_report(cluster)?;
+        private_allows(&rep, action)?;
+        if action.destructive() && typed != rep.namespace {
+            return Err(format!("Type the namespace {} exactly to confirm; nothing was changed.", rep.namespace));
+        }
+        let (ns, on) = (rep.namespace.clone(), rep.cluster.name.clone());
+        let detail = format!("{ns} on {on}");
+        let words = format!("Working on the private store on {on}");
+        self.progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let lines = self.progress.clone();
+        let say = move |l: &str| {
+            let mut v = lines.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if v.len() < PROGRESS_KEPT {
+                v.push(l.to_string());
+            }
+        };
+        match action {
+            p::PrivateAction::Repair => {
+                self.job.start(&words, move || {
+                    let mut say = say;
+                    let profile = api.guard_write(&rep.cluster).map_err(|e| format!("The repair did not start: {e}"))?;
+                    let opts = rep.record.as_ref().map(|r| r.options.clone()).unwrap_or_default();
+                    let done = api.private_repair(&rep, &profile, &opts, &mut say).map_err(|e| format!("The repair stopped: {e}"))?;
+                    Ok(p::PlatformFinished { action: "platform.store.repair".into(), detail, words: format!("Repaired the private store on {on}: {}.", if done.is_empty() { "nothing needed to be put back".to_string() } else { done.join("; ") }) })
+                }).map_err(|e| e.to_string())?;
+            }
+            _ => {
+                let Some(h) = handles else { return Err("Background jobs are not available in this window, so this cannot run from here.".into()) };
+                let (pm, launch, audit, reset) = (pm_action(action), self.registry_launch.clone(), self.env.audit_log.clone(), action == p::PrivateAction::Reset);
+                let typed = typed.to_string();
+                self.job.start(&words, move || {
+                    let say = say;
+                    let launch = match launch {
+                        Some(l) => l,
+                        None => iyakki_shared::quickinstall::Launch::this_program(&h.dir)?,
+                    };
+                    let args = api.private_prepare(&rep, &pm, &typed, force)?.ok_or_else(|| "nothing to run".to_string())?;
+                    let user = api.user();
+                    let job = api.private_start_job(h.any.clone(), Some(Arc::new(launch)), &args)?;
+                    audit.record(&user, "platform.store", &format!("{pm:?} job {} namespace {}", job.id, args.namespace));
+                    say(&format!("{} the private store (job {}, JOBS has the full log)", if reset { "Resetting" } else { "Removing" }, job.id));
+                    let started = std::time::Instant::now();
+                    let mut last = String::new();
+                    loop {
+                        let j = h.jobs.get(&user, &job.id)?;
+                        let tail = h.jobs.tail(&user, &job.id, 1).unwrap_or_default().trim().to_string();
+                        if !tail.is_empty() && tail != last {
+                            say(&tail);
+                            last = tail;
+                        }
+                        if j.state.finished() {
+                            if j.state != iyakki_shared::jobs::State::Succeeded {
+                                let why = match j.last_line.trim().trim_start_matches("error: ") {
+                                    "" => format!("the job {}", j.state.label()),
+                                    w => w.to_string(),
+                                };
+                                let hint = if reset && why.contains("still Terminating") { " Choose Reset again and clear the finalizers." } else { "" };
+                                return Err(format!("The {} stopped: {why}.{hint} Nothing outside the namespace was touched and this device's entries were not changed yet.", if reset { "reset" } else { "removal" }));
+                            }
+                            break;
+                        }
+                        if started.elapsed() > std::time::Duration::from_secs(args.wait_secs + 600) {
+                            return Err(format!("The job {} is still running; JOBS has its log.", job.id));
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                    }
+                    say("The cluster side is done. Cleaning this device's entries.");
+                    let want_registry = matches!(pm, iyakki_shared::privatemanage::Action::Remove(c) if c.remove_registry);
+                    let profile = if want_registry { api.guard_write(&rep.cluster).ok() } else { None };
+                    let lines = api.private_finish_local(h.any.clone(), &rep, &pm, profile.as_ref(), &mut |_| {})?;
+                    Ok(p::PlatformFinished { action: if reset { "platform.store.reset" } else { "platform.store.remove" }.into(), detail, words: if reset { format!("The private store on {on} is reset ({}). Deploy goes on.", lines.join("; ")) } else { format!("The private store on {on} is removed ({}).", lines.join("; ")) } })
+                }).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(format!("{words}: the page says when it is done."))
+    }
+
     fn remove(&self, name: &str, delete_data: bool) -> Result<String, String> {
         self.env.need_admin()?;
         let (api, inst) = self.backup_target(name).map_err(|e| e.replace("does not back it up", "does not remove it"))?;
@@ -1261,6 +1576,9 @@ impl RealPlatform {
     fn deploy_plan(&self, service: &str, cluster: &str, options: &[(String, String)]) -> Result<(Arc<dyn iyakki_agent_api::PlatformApi>, iyakki_shared::platform_types::Plan), String> {
         self.env.need_admin()?;
         let api = self.api().ok_or("The core did not answer: the platform services are not available on this machine.")?;
+        if service == "registry" && !iyakki_agent_api::PlatformApi::services(&*api).iter().any(|s| s.id == service) {
+            return Err(not_deployable_here(service));
+        }
         let listed = api.list_profiles();
         let Some(l) = listed.iter().find(|l| l.id == cluster) else { return Err(format!("There is no cluster {cluster}.")) };
         if let Some(r) = &l.refusal {
@@ -1274,11 +1592,14 @@ impl RealPlatform {
             api.validate_options(service, &given)?;
         }
         let plan = api.plan(service, &l.profile, &given)?;
+        // KI-41000: the core's blocker for a missing registry says "Press Create registry", a button this page does not have: this page makes the registry
+        // itself when the person approves (`make_registry_first`), so that blocker is not a refusal here; every other blocker still is
+        let mut plan = plan;
+        if plan.needs_registry {
+            plan.blockers.retain(|b| !b.contains("Create registry"));
+        }
         if !plan.blockers.is_empty() {
             return Err(plan.blockers.join(" "));
-        }
-        if plan.needs_registry {
-            return Err(format!("{} needs the in-cluster registry on {} first: set it up under Clusters, or use the usual Platform services screen.", plan.title, l.profile.name));
         }
         Ok((api, plan))
     }

@@ -56,18 +56,40 @@ fn cli_id(agent: &str) -> Option<&'static str> {
 /// F-SDK-9954: the CLI installer's job as the card shows it. A stop asked by the person is not a failure (no job); the line is the installer's own
 /// progress words (a size in MB), never an address.
 pub(crate) fn install_view(j: &iyakki_shared::clis::Job) -> Option<p::JobView> {
+    install_view_at(j, iyakki_shared::clis::Job::now_secs())
+}
+
+/// KI-25000: the same at a given time (`now`, seconds since 1970). An install that has made no progress for longer than its step allows is shown as stopped
+/// (never as running); a failure keeps the last lines of its output with addresses, tokens and paths taken out; the elapsed time counts from its start.
+pub(crate) fn install_view_at(j: &iyakki_shared::clis::Job, now: u64) -> Option<p::JobView> {
+    // the shared redaction takes tokens and query strings out; an install line shows no address at all
+    let redact_line = |l: &str| -> String { iyakki_shared::diagshare::redact_line(l).split(' ').map(|w| if w.contains("://") { "[address]" } else { w }).collect::<Vec<_>>().join(" ") };
+    let stalled = j.stalled(now);
     let (state, phase) = match (&j.error, j.finished) {
         (Some(e), _) if e == iyakki_shared::clis::INSTALL_STOPPED => return None,
-        (Some(e), _) => (p::JobState::Failed(e.clone()), "Failed".to_string()),
+        (Some(e), _) => (p::JobState::Failed(redact_line(e.lines().find(|l| !l.trim().is_empty()).unwrap_or(e))), "Failed".to_string()),
         (None, true) => (p::JobState::Done, "Installed".to_string()),
+        _ if stalled => (p::JobState::Failed(iyakki_shared::clis::INSTALL_STALLED.to_string()), "Stopped".to_string()),
         _ => {
             let mut c = j.phase.chars();
             (p::JobState::Running, c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default())
         }
     };
     let percent = (j.total > 0).then(|| (j.done.min(j.total) * 100 / j.total) as u8);
-    let line = if j.total > 0 { format!("{} ({} of {} MB)", phase, j.done >> 20, j.total >> 20) } else { phase.clone() };
-    Some(p::JobView { phase, percent, line, code: None, tail: vec![j.describe()], state })
+    let line = match &state {
+        p::JobState::Failed(why) if stalled => why.clone(),
+        _ if j.total > 0 => format!("{} ({} of {} MB)", phase, j.done >> 20, j.total >> 20),
+        _ if j.done > 0 => format!("{} ({} MB)", phase, j.done >> 20),
+        _ => phase.clone(),
+    };
+    let tail = match (&j.error, stalled) {
+        (Some(e), _) => {
+            let lines: Vec<String> = e.lines().filter(|l| !l.trim().is_empty()).map(|l| redact_line(l).chars().take(200).collect()).collect();
+            lines[lines.len().saturating_sub(4)..].to_vec()
+        }
+        _ => vec![redact_line(&j.describe())],
+    };
+    Some(p::JobView { phase, percent, line, code: None, tail, state, elapsed_secs: j.elapsed(now) })
 }
 
 /// F-SDK-9954: the dialog's sign-in as the card shows it, in fixed words: the vendor's own line may hold an address and is never copied.
@@ -82,7 +104,7 @@ pub(crate) fn login_view(j: &crate::agent_login::LoginJob) -> Option<p::JobView>
         Phase::Cancelled => return None,
     };
     let code = j.code.clone().filter(|_| state == p::JobState::Running);
-    Some(p::JobView { phase: phase.into(), percent: None, line: line.into(), code, tail: Vec::new(), state })
+    Some(p::JobView { phase: phase.into(), percent: None, line: line.into(), code, tail: Vec::new(), state, elapsed_secs: 0 })
 }
 
 /// One line of the model chooser: the label, the note, where the line comes from.
@@ -926,5 +948,39 @@ impl p::CamPrivacyPort for RealCamPrivacy {
             return Err(why.to_string());
         }
         self.env.core.cameras().remove_camera_grant(&self.env.user, app)
+    }
+}
+
+// ---- Cameras: WebRTC (D-CAM-WEBRTC-1216) ------------------------------------------------------------------------------------------------------------
+
+/// The Cameras page's port over the core's camera facet: the person's WebRTC choices and the call that changes one. It starts no camera.
+pub(crate) fn camera_webrtc_port(env: &Env) -> Box<dyn p::CamWebrtcPort> {
+    Box::new(RealCamWebrtc { env: env.clone() })
+}
+
+pub(crate) struct RealCamWebrtc {
+    env: Env,
+}
+
+area_port!(RealCamWebrtc);
+
+impl p::CamWebrtcPort for RealCamWebrtc {
+    fn view(&self) -> p::CamWebrtcView {
+        let s = self.env.core.cameras().webrtc_status(&self.env.user);
+        p::CamWebrtcView {
+            engine_note: s.engine_note,
+            sender_note: s.sender_note,
+            rows: s.rows.into_iter().map(|r| p::CamWebrtcRow { id: r.id, name: r.name, browser: r.browser, share: r.share, always: r.always, may_share: r.may_share, state: r.state }).collect(),
+            viewers: s.viewers,
+            link: s.link,
+        }
+    }
+    fn set(&self, camera: &str, setting: &str) -> Result<String, String> {
+        let setting = iyakki_core_api::cameras::WebrtcSetting::from_word(setting).ok_or_else(|| format!("no such setting: {setting}"))?;
+        // R-2: the person's own press at the screen changes it, like every card; a paired computer's press is refused
+        if let Some(why) = crate::card_gate::allow_refusal("camera") {
+            return Err(why.to_string());
+        }
+        self.env.core.cameras().webrtc_set(&self.env.user, camera, setting)
     }
 }

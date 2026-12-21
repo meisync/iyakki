@@ -165,6 +165,7 @@ impl LabPort for FakePort {
             chat_other: vec![model("oa", "text-only", true, Sees::Unknown)],
             video: vec![],
             pictures_not_downloaded: 0,
+            vision_default: None,
         }
     }
     fn check_vision(&self, _c: &Catalogue, _provider: &str, model: &str) -> Result<Sees, String> {

@@ -1,0 +1,93 @@
+{
+  "comment": "Runtime budgets (F-PERF-02): how much the running system may use. Filled from dist/qemu/measure-runtime.py (via dist/release/measure-runtime.sh) plus a margin; every ceiling says where it was measured. A ceiling of null is `no budget` (reported, never passed or failed). A metric the run could not read is `unmeasured`, never `ok`. Raise a ceiling only in a commit that says why. The same ids and ceilings are in crates/iyakki-app-system/src/perf.rs (a test keeps them equal).",
+  "metrics": [
+    {
+      "id": "boot_to_sign_in_s",
+      "label": "kernel clock at the first picture of the sign-in screen",
+      "unit": "s",
+      "max": 9,
+      "measured": 6.17,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "pid1_idle_cpu_pct",
+      "label": "process 1 (the core) at idle, percent of one core",
+      "unit": "%",
+      "max": 6,
+      "measured": 3.55,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "pid1_top_thread_cpu_pct",
+      "label": "busiest thread of process 1 at idle, percent of one core",
+      "unit": "%",
+      "max": 3.5,
+      "measured": 1.69,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "ui_idle_cpu_pct",
+      "label": "the UI program at idle, percent of one core",
+      "unit": "%",
+      "max": 5,
+      "measured": 2.82,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "idle_write_kib_s_total",
+      "label": "bytes written to the disks at idle",
+      "unit": "KiB/s",
+      "max": 150,
+      "measured": 96.84,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "idle_write_kib_s_top_process",
+      "label": "busiest disk writer at idle",
+      "unit": "KiB/s",
+      "max": 40,
+      "measured": 24.98,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "idle_ram_mib",
+      "label": "memory in use at idle",
+      "unit": "MiB",
+      "max": 2200,
+      "measured": 1831.9,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "app_open_ms_max",
+      "label": "slowest of five apps from the click to the first state that shows it",
+      "unit": "ms",
+      "max": 600,
+      "measured": 326,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB; five apps SYSTEM, STORE, EDIT, MEDIA, DOCTOR; includes one dev round trip; ceiling = measured plus margin)"
+    },
+    {
+      "id": "ui_cpu_pointer_pct",
+      "label": "the UI program while the pointer moves over three open apps",
+      "unit": "%",
+      "max": 45,
+      "measured": 27.01,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "ui_event_max_ms",
+      "label": "longest event or heartbeat of the UI while the pointer moves",
+      "unit": "ms",
+      "max": 50,
+      "measured": 0,
+      "source": "measured on QEMU 2026-12-20 (image qemud20-test, 4096 MiB, 2 CPUs, 30 s windows, before the fixes F-PERF-05 and F-PERF-06; ceiling = measured plus margin)"
+    },
+    {
+      "id": "ui_event_p95_ms",
+      "label": "p95 of the UI's events while the pointer moves",
+      "unit": "ms",
+      "max": null,
+      "measured": null,
+      "source": "not measured yet"
+    }
+  ]
+}

@@ -78,7 +78,7 @@ Ordered inside each lane by points per effort (S about a half day, M one to two 
 | Row | Pts | Size | First concrete step |
 |---|---|---|---|
 | F-CORE-26 | 30 | M | Make the picker, template list, theme chooser and extension list of the UI crates call `store::bundle::members_text` / the member reader (KI-943); nested-tile start stays out (needs shell, KI-891). |
-| F-CORE-23 | 30 | M | Add golden fixtures under tests/compat/ for the pattern-A files listed in KI-720 and a rustdoc-scanner test in `iyakki-core-api` compat tests (`compat_surfaces`). |
+| F-CORE-23 | 30 | M | Add golden fixtures under tests/compat/ for the pattern-A files listed in KI-720 (the rustdoc scanner is now the parked row F-CORE-23b, D-FABLE-08). |
 | F-ARCH-06 | 50 | L | Pick the audio/disks/net files of `iyakki-agent` that hold kernel reads (`kernel_single_reader` ratchet list), move one cluster at a time into `iyakki-core-local` as in the `touchrecover` move (git mv, `pub use`, BOUNDARY.md row). |
 | F-ARCH-07 | 50 | L | Same recipe for the rest of the agent's kernel reads (docs/development/CORE-LOCAL-EXTRACTION-PLAN.md lists the order); tighten the ratchet file after each move. |
 | F-SPLIT-06 | 5 | S | Add the test for a new program that fails before reading the handed-over key descriptor (iyakki-agent live-restart module; old program keeps its vaults). |
@@ -242,7 +242,7 @@ Grouped so that one session closes many rows. Everything is code-complete (or wi
 | F-BROX-20 | 30 | D,F | helper reading the codecs message; tenants page line; engine refusing decoders |
 | F-BROX-21 | 30 | B,F | a machine with a VA driver (Mac mini 2014 or HP/Lenovo); Settings switch beside web-tuning |
 | F-CORE-21 | 30 | B* | a build pair with a schema migration, booted under KVM on the PC (KI-750) |
-| F-CORE-23 | 30 | F | open enums, pattern-A golden files, rustdoc scanner (KI-720) |
+| F-CORE-23 | 30 | F | open enums, pattern-A golden files (KI-720; the rustdoc scanner is F-CORE-23b) |
 | F-INST-28 | 30 | B*,B | genimage never run; no aarch64 VM or board booted an installed disk |
 | F-MSG-08 | 30 | F,E | device verification (SAS/QR/cross-signing), key backup, key requests, add-on loader, m.room.encrypted in the sync mirror; a real homeserver |
 | F-QA-06 | 30 | A | 38 REVIEW rows need pins/decisions (D-QA-1: which unpinned items get a pin) |

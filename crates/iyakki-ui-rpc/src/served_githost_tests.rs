@@ -13,7 +13,7 @@ fn conns(tag: &str) -> Conns {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let c = Conns::new(&d, Arc::new(MemStore::default()), Arc::new(|_, _| {}));
-    let base = Connection { id: String::new(), name: "actest".into(), kind: Kind::Gitea, url: "http://192.168.68.100:30300".into(), account: String::new(), method: Method::Token, key: String::new(), token_vault: String::new(), cluster: String::new(), default: false, identity_name: String::new(), identity_email: String::new(), pinned: String::new(), last_test: None };
+    let base = Connection { id: String::new(), name: "actest".into(), kind: Kind::Gitea, url: "http://192.168.52.100:30300".into(), account: String::new(), method: Method::Token, key: String::new(), token_vault: String::new(), cluster: String::new(), default: false, identity_name: String::new(), identity_email: String::new(), pinned: String::new(), last_test: None };
     c.add(base, Some(TOKEN)).unwrap();
     c
 }
@@ -34,7 +34,7 @@ fn the_core_adds_the_token_it_holds_and_answers_the_body_only() {
     let http = FakeGitHttp::default();
     http.answer("/api/v1/user/repos", 200, &[("x-total-count", "1")], "[{\"full_name\":\"ac-test/demo\"}]");
     let c = conns("a");
-    let (r, _) = run(&http, &c, call("http://192.168.68.100:30300/api/v1/user/repos?page=1"));
+    let (r, _) = run(&http, &c, call("http://192.168.52.100:30300/api/v1/user/repos?page=1"));
     let v = r.unwrap();
     assert_eq!(v["ok"][0], 200);
     assert_eq!(v["ok"][2], "[{\"full_name\":\"ac-test/demo\"}]");
@@ -47,7 +47,7 @@ fn a_token_the_ui_puts_in_the_call_is_not_used_and_the_call_has_no_place_for_one
     let http = FakeGitHttp::default();
     http.answer("/api/v1/", 200, &[], "{}");
     let c = conns("b");
-    let (r, _) = run(&http, &c, json!(["GET", "http://192.168.68.100:30300/api/v1/user", [], 0, 0, [["Authorization", "token EVIL"]]]));
+    let (r, _) = run(&http, &c, json!(["GET", "http://192.168.52.100:30300/api/v1/user", [], 0, 0, [["Authorization", "token EVIL"]]]));
     assert!(r.is_ok());
     assert_eq!(http.requests()[0].token.as_deref(), Some(TOKEN));
 }
@@ -56,7 +56,7 @@ fn a_token_the_ui_puts_in_the_call_is_not_used_and_the_call_has_no_place_for_one
 fn an_address_under_no_connection_is_refused_and_nothing_is_sent() {
     let http = FakeGitHttp::default();
     let c = conns("c");
-    for url in ["https://evil.example/api/v1/user", "http://192.168.68.100:30300/other", "http://192.168.68.100:30300/api/v1.evil/x", "http://192.168.68.100:30301/api/v1/user"] {
+    for url in ["https://evil.example/api/v1/user", "http://192.168.52.100:30300/other", "http://192.168.52.100:30300/api/v1.evil/x", "http://192.168.52.100:30301/api/v1/user"] {
         let (r, lines) = run(&http, &c, call(url));
         assert_eq!(r, Err(NOT_A_HOST.to_string()), "{url}");
         assert!(lines.lock().unwrap().is_empty());
@@ -68,7 +68,7 @@ fn an_address_under_no_connection_is_refused_and_nothing_is_sent() {
 fn only_a_read_is_served() {
     let http = FakeGitHttp::default();
     let c = conns("d");
-    let (r, _) = run(&http, &c, json!(["POST", "http://192.168.68.100:30300/api/v1/user", [], 0, 0, []]));
+    let (r, _) = run(&http, &c, json!(["POST", "http://192.168.52.100:30300/api/v1/user", [], 0, 0, []]));
     assert!(r.unwrap_err().starts_with("not served over the UI socket"));
     assert!(http.requests().is_empty());
 }
@@ -78,16 +78,16 @@ fn one_audit_line_names_the_connection_and_host_never_the_address_or_the_token()
     let http = FakeGitHttp::default();
     http.answer("/api/v1/", 200, &[], "{}");
     let c = conns("e");
-    let (_, lines) = run(&http, &c, call("http://192.168.68.100:30300/api/v1/repos/ac-test/demo?secret=1"));
+    let (_, lines) = run(&http, &c, call("http://192.168.52.100:30300/api/v1/repos/ac-test/demo?secret=1"));
     let l = lines.lock().unwrap();
-    assert_eq!(*l, vec![("git.host.read".to_string(), "actest 192.168.68.100".to_string())]);
+    assert_eq!(*l, vec![("git.host.read".to_string(), "actest 192.168.52.100".to_string())]);
 }
 
 #[test]
 fn a_network_failure_is_answered_by_kind() {
     let http = FakeGitHttp::default();
     let c = conns("f");
-    let (r, _) = run(&http, &c, call("http://192.168.68.100:30300/api/v1/user"));
+    let (r, _) = run(&http, &c, call("http://192.168.52.100:30300/api/v1/user"));
     assert_eq!(r.unwrap()["err"][0], "unreachable");
 }
 

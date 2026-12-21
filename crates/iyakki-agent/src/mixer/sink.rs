@@ -43,6 +43,15 @@ pub trait Sink: Send {
     fn stale(&self) -> bool {
         false
     }
+    /// The device paces the writer: `write` blocks until the card has room, so the mixer must not sleep on its own clock model as well
+    /// (the built-in player's kernel device). False: the mixer keeps its lead by the clock (a pipe to `aplay`, a fake).
+    fn paces(&self) -> bool {
+        false
+    }
+    /// Times the card ran dry, as the device itself reported it (0: it does not say).
+    fn xruns(&self) -> u64 {
+        0
+    }
 }
 
 /// The pipe to aplay holds at least this much (the default 64 KB is 340 ms of 48 kHz stereo, hardly more than the mixer's lead).

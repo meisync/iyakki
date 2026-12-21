@@ -109,8 +109,10 @@ impl Which {
         }
     }
 
-    fn ids(self) -> [String; 2] {
-        [format!("push-apps-{}-a", self.tag()), format!("push-apps-{}-b", self.tag())]
+    /// The names a program's stored copy may take. A name the running system started from (or one that cannot be cleared) is skipped, so
+    /// there are three: with two, a start that had both in use, or one stuck folder, left no name to write to.
+    fn ids(self) -> [String; 3] {
+        [format!("push-apps-{}-a", self.tag()), format!("push-apps-{}-b", self.tag()), format!("push-apps-{}-c", self.tag())]
     }
 
     fn path(self) -> &'static str {
@@ -308,14 +310,33 @@ pub fn push(env: &Env, host: &dyn Host, m: &Manifest, by: &str) -> Result<Value,
 fn store(env: &Env, which: Which, file: &Path, size: u64, sha: &str, by: &str, claim: Option<&iyakki_shared::layerpatch::PatchClaim>, verdict: &Option<Verdict>) -> Result<(String, Vec<String>), String> {
     let data = env.data();
     let booted: Vec<String> = iyakki_stage1::parse_active(&std::fs::read_to_string(patches_dir(data).join("booted")).unwrap_or_default());
-    let [a, b] = which.ids();
-    let id = if booted.contains(&a) { b.clone() } else { a.clone() };
-    // an earlier copy of this name that is not in use (a push that was never committed) goes away first
-    if patches_dir(data).join(&id).exists() {
-        super::remove_inner(env, &id, "live-push", false)?;
+    let names = which.ids();
+    // the first name that the running system does not use and whose earlier copy (a push that was never committed) can be taken away
+    // completely: renaming a new folder onto an old one that still holds files fails with "Directory not empty" (ENOTEMPTY)
+    let mut stuck: Vec<String> = Vec::new();
+    let mut chosen: Option<String> = None;
+    for n in &names {
+        if booted.contains(n) {
+            continue;
+        }
+        let dir = patches_dir(data).join(n);
+        if dir.exists() {
+            let _ = super::remove_inner(env, n, "live-push", false);
+            if dir.exists() {
+                if let Err(e) = std::fs::remove_dir_all(&dir) {
+                    stuck.push(format!("{}: {e}", dir.display()));
+                }
+            }
+            if dir.exists() {
+                continue;
+            }
+        }
+        chosen = Some(n.clone());
+        break;
     }
-    // the older copies this one replaces: the other name, and the plain `push-apps` patch when it holds this program
-    let mut drop: Vec<String> = [a, b].into_iter().filter(|i| *i != id).collect();
+    let id = chosen.ok_or_else(|| format!("no name is free for the copy for the next start (in use by the running system or not removable: {})", if stuck.is_empty() { names.join(", ") } else { stuck.join("; ") }))?;
+    // the older copies this one replaces: the other names, and the plain `push-apps` patch when it holds this program
+    let mut drop: Vec<String> = names.iter().filter(|i| **i != id).cloned().collect();
     if read_manifest(&patches_dir(data).join(super::super::cli_push_apps::PATCH_ID)).is_some_and(|m| m.ops.iter().any(|o| o.path == which.path())) {
         drop.push(super::super::cli_push_apps::PATCH_ID.to_string());
     }

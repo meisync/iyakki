@@ -17,7 +17,7 @@ pub struct CoreCamerasAdmin {
 impl CoreCamerasAdmin {
     /// The port over this person's camera source; `None` when the core serves no cameras to this program.
     pub fn new(cx: &AppCx) -> Option<CoreCamerasAdmin> {
-        cx.b4().camera_source(super::cameras::hub_for(cx), Box::new(super::cameras::who_for(cx))).map(|src| CoreCamerasAdmin { src })
+        super::cameras::source_of(cx).map(|src| CoreCamerasAdmin { src })
     }
 
     /// The port over a source made elsewhere (a test hands it a hub's source).
@@ -152,6 +152,41 @@ mod tests {
             }
             p.remove(&id).unwrap();
         }
+    }
+
+    // F-SDK-9301 (strict, real hub and store, 2026-12-20): a camera is saved through the port into the person's real camera store, a free five-corner zone and a mask are added,
+    // a corner of the saved zone is moved by `motion_shape_replace`, and each step is read back from the source with the points exactly as given. The older test above
+    // hedges every step with `if ...is_ok()`; this one fails when a step is refused. No camera hardware: the address is a closed loopback port that is never opened.
+    #[test]
+    fn a_free_zone_and_a_mask_are_saved_moved_and_read_back_through_the_real_camera_store() {
+        let (_cx, src) = source("cams-admin-poly");
+        let mut p = CoreCamerasAdmin::over(Arc::new(src));
+        let cam = NewCam { name: "Yard".into(), address: "rtsp://127.0.0.1:1/y".into(), user: String::new(), allowed: vec![] };
+        p.save(None, &cam, None).expect("the camera is saved in the real store (no password: the test vault is locked)");
+        let id = p.cameras().iter().find(|c| c.name == "Yard").map(|c| c.id.clone()).expect("the camera is listed");
+        let zone = [(0.10, 0.10), (0.60, 0.05), (0.90, 0.40), (0.55, 0.90), (0.05, 0.60)];
+        p.motion_shape_add(&id, false, "Zone 1", true, &zone).expect("a five-corner zone is accepted");
+        p.motion_shape_add(&id, true, "Mask 1", false, &[(0.0, 0.0), (0.3, 0.0), (0.3, 0.3)]).expect("a three-corner mask is accepted");
+        let m = p.motion_info(&id).expect("motion info of the saved camera");
+        let z = m.zones.iter().find(|z| z.name == "Zone 1").expect("the zone is listed");
+        assert_eq!(z.points.len(), 5, "{:?}", z.points);
+        for (got, want) in z.points.iter().zip(zone.iter()) {
+            assert!((got.0 - want.0).abs() < 1e-4 && (got.1 - want.1).abs() < 1e-4, "{:?} vs {:?}", z.points, zone);
+        }
+        assert!(m.masks.iter().any(|z| z.name == "Mask 1" && z.points.len() == 3) && m.zones.iter().all(|z| z.name != "Mask 1"), "{:?} {:?}", m.zones, m.masks);
+        // move one corner of the saved zone: the same shape, the same name, one place changed
+        let mut moved = zone;
+        moved[2] = (0.80, 0.30);
+        p.motion_shape_replace(&id, false, "Zone 1", &moved).expect("a corner is moved in place");
+        let z = p.motion_info(&id).unwrap().zones.into_iter().find(|z| z.name == "Zone 1").unwrap();
+        assert!((z.points[2].0 - 0.80).abs() < 1e-4 && (z.points[2].1 - 0.30).abs() < 1e-4 && z.points.len() == 5, "{:?}", z.points);
+        assert!(p.motion_info(&id).unwrap().zones.iter().filter(|z| z.name == "Zone 1").count() == 1, "replaced, not doubled");
+        // the real source's own rules answer: a shape outside the picture or with two corners is refused in words, a zone that is not there cannot be moved
+        assert!(p.motion_shape_add(&id, false, "Bad", true, &[(0.1, 0.1), (0.2, 0.2)]).is_err());
+        assert!(p.motion_shape_replace(&id, false, "Nowhere", &moved).is_err());
+        p.motion_shape_remove(&id, false, "Zone 1").unwrap();
+        assert!(p.motion_info(&id).unwrap().zones.iter().all(|z| z.name != "Zone 1"));
+        p.remove(&id).unwrap();
     }
 
     // F-SDK-9302: the live still comes from the source's own `view`; a camera that is not there gives no picture (the page falls back to a recorded one).

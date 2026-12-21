@@ -47,6 +47,7 @@ IYAKKI launcher
   ./run.sh test-apps [--no-stamps]   tests of the apps and ui layers (tile crates, iyakki-apps, shell, UI SDK, sample app), same stamps; add `-- FILTER` for a partial run (never stamped)
   ./run.sh test-qemu [--list] [--only NAMES] [BUILD_DIR]   one QEMU boot of an existing image, named checks per row, PASS/FAIL with evidence (opt-in, docs/development/QEMU-TESTS.md)
   ./run.sh test-affected [ARGS]      only the crates your change can break (dist/scripts/test-affected.py: --list, --run, --quick)
+  ./run.sh measure-runtime IMAGE_DIR ROOT_KEY [--client BIN] [--out FILE] [--strict]   idle CPU/writes/RAM, boot, app opens, UI event times in QEMU, judged against dist/release/runtime-budgets.json (docs/development/PERFORMANCE.md)
   ./run.sh release-green [--commit REV] [--image]   the whole green gate on one commit (both layers, flakes vs failures, RESULT.txt + DONE marker, one at a time)
   ./run.sh release-check [--status]  the release-tag gate: alpha-check --release (every test layer green at this tree, run or stamped); --status only reads the stamps
   ./run.sh alpha-check  the gate before an alpha: build, tests, licences, docs links, versions, secrets, QEMU smoke tests (--dry: fast checks only)
@@ -213,6 +214,8 @@ case "${1:-help}" in
     shift; exec dist/release/test-qemu.sh "$@" ;;
   test-affected)
     shift; exec python3 dist/scripts/test-affected.py "$@" ;;
+  measure-runtime)
+    shift; exec dist/release/measure-runtime.sh "$@" ;;
   release-green)
     # the whole green gate on one commit: both layers, flakes told from real failures, RESULT.txt + DONE, one run at a time (dist/release/release-green.sh)
     shift; exec dist/release/release-green.sh "$@" ;;

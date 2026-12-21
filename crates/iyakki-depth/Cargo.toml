@@ -1,0 +1,8 @@
+[package]
+name = "iyakki-depth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "F-CAM-26: stereo depth in plain Rust (std only): block matching on a rectified pair, distance from disparity, boxes and blobs with distances, road and track lines, a ground plane and a top-down map. Estimates only until the camera is calibrated."
+
+[dependencies]

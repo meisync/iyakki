@@ -434,6 +434,10 @@ fn the_keyboard_keeps_each_row_in_the_machines_settings_and_reads_the_index_back
     assert_eq!(k.get("tap"), 0);
     k.set("swipe_fingers", 3).unwrap();
     assert_eq!(k.get("swipe_fingers"), 3);
+    assert_eq!(k.get("touch_swipe"), 1, "two and three fingers on a touch screen turn Home's groups unless turned off");
+    k.set("touch_swipe", 0).unwrap();
+    assert_eq!(f.settings.lock().unwrap().keyboard.touch_multi_swipe, Some(false));
+    assert_eq!(k.get("touch_swipe"), 0);
     k.set("repeat_delay", 2).unwrap();
     assert_eq!(f.settings.lock().unwrap().keyboard.repeat_delay_ms, 300);
     assert_eq!(k.get("repeat_delay"), 2);
@@ -902,8 +906,8 @@ fn appearance_has_a_switch_for_every_id_of_the_sdk_app_list_and_the_page_shows_e
         let key = format!("sdk_{id}");
         let r = rows.iter().find(|r| r.0 == key).unwrap_or_else(|| panic!("the app `{id}` has no switch on the Appearance page"));
         assert!(r.1.ends_with("(new screens, experimental)") && !r.2.is_empty(), "{id}: {r:?}");
-        // F-SDK-7503: only the apps of DEFAULT_ON are on before the person says anything
-        assert_eq!(real.flag(&key), iyakki_shared::sdkapps::DEFAULT_ON.contains(&id), "nothing is chosen until the person says so, except the default apps: {id}");
+        // owner 2026-12-16: the switch shows the state that is in force: on for every app that opens the new screens by default, off only for the apps of OPT_IN
+        assert_eq!(real.flag(&key), iyakki_shared::sdkapps::default_on(id), "the row shows what opens before the person says anything: {id}");
     }
     // the page builds one switch per row under the one section, from the port
     let panel = AppearancePanel::new(real);
@@ -938,7 +942,7 @@ fn every_id_of_the_sdk_app_list_chosen_through_the_appearance_port_opens_its_sdk
         _ => P::ALL.iter().copied().find(|a| a.id() == id).unwrap_or_else(|| panic!("`{id}` is not an app id of the policy")),
     };
     for id in iyakki_shared::sdkapps::IDS {
-        assert_eq!(crate::apps::sdk_apps::tile_for(&cx, app_of(id)).is_some(), iyakki_shared::sdkapps::DEFAULT_ON.contains(&id) || id == "runs", "{id}: the usual screen is the default except for the default apps (RUNS always opens the SDK full screen, F-SDK-330)");
+        assert_eq!(crate::apps::sdk_apps::tile_for(&cx, app_of(id)).is_some(), iyakki_shared::sdkapps::default_on(id) || id == "runs", "{id}: the new screens open by default except for the apps of OPT_IN (RUNS always opens the SDK full screen, F-SDK-330)");
     }
     let mut failed = Vec::new();
     for id in iyakki_shared::sdkapps::IDS {
@@ -957,7 +961,8 @@ fn every_id_of_the_sdk_app_list_chosen_through_the_appearance_port_opens_its_sdk
             failed.push(id);
         }
         real.set_flag(&key, false).unwrap();
-        assert!(crate::apps::sdk_apps::tile_for(&cx, app_of(id)).is_none() || iyakki_shared::sdkapps::DEFAULT_ON.contains(&id), "{id}: off again opens the usual screen");
+        // stricter than before: an app that is on by default goes back to the usual screen too (the word `classic-<id>`), the same as one that waits for the person
+        assert!(crate::apps::sdk_apps::tile_for(&cx, app_of(id)).is_none(), "{id}: off again opens the usual screen");
     }
     assert!(failed.is_empty(), "chosen but still opening the usual screen: {failed:?}");
 }

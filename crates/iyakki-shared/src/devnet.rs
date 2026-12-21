@@ -281,11 +281,7 @@ mod tests {
     use std::net::TcpListener;
 
     fn wait(j: &Job) -> String {
-        let t = Instant::now();
-        while !j.finished() && t.elapsed() < Duration::from_secs(20) {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(j.finished(), "{}", j.text());
+        iyakki_testkit::wait_until(Duration::from_secs(20), || j.finished());
         j.text()
     }
 

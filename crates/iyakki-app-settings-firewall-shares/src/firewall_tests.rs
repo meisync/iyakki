@@ -250,9 +250,30 @@ fn a_rule_can_be_edited_switched_off_and_deleted_each_with_its_audit_line() {
     tap(&mut h, "Save");
     assert_eq!(audits(&mem, "firewall.rule.edit").len(), 1);
     key(&mut h, 'd');
+    assert!(h.app.0.has_dialog() && audits(&mem, "firewall.rule.delete").is_empty(), "KI-3999: Delete asks first");
+    tap(&mut h, "Yes, remove");
     assert_eq!(audits(&mem, "firewall.rule.delete"), vec!["Computer name nas.local"]);
     key(&mut h, 'y');
     assert!(mem.current().rules.is_empty());
+}
+
+/// KI-3999 (D-FABLE-02): Delete in the Advanced view asks with the same card as the simple view, naming the rule; Cancel changes nothing.
+#[test]
+fn deleting_an_advanced_rule_asks_names_the_rule_and_cancel_changes_nothing() {
+    let (mem, mut h) = rules_view();
+    let mut c = FwConfig::default();
+    c.add(FwRule::new(RuleKind::Host, "nas.local"));
+    mem.set_config(c);
+    h.record();
+    key(&mut h, 'd');
+    assert!(h.app.0.has_dialog());
+    let l = h.record();
+    assert!(has_hit(&l, "Yes, remove") && has_hit(&l, "Cancel") && has_text(&l, "nas.local") && has_text(&l, "not applied yet"));
+    press(&mut h, UiKey::Esc);
+    assert!(!h.app.0.has_dialog() && !has_text(&h.record(), "change(s) not applied yet"), "nothing was drafted");
+    assert!(audits(&mem, "firewall.rule.delete").is_empty());
+    key(&mut h, 'x');
+    assert_eq!(audits(&mem, "firewall.rule.toggle").len(), 1, "on/off still needs no card");
 }
 
 #[test]

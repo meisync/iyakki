@@ -1,0 +1,98 @@
+{
+ "name": "q2: STORE: Discover, Installed, Publishers, Settings and Setup pages: Installed lists the shipped skills with On and Open, Publishers lists the official publisher, Setup offers Software, Hardware and Services with the machine's own line; nothing is installed or removed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Discover"
+  },
+  {
+   "expect-control": "Installed"
+  },
+  {
+   "expect-control": "Publishers"
+  },
+  {
+   "expect-control": "Settings"
+  },
+  {
+   "expect-control": "Setup"
+  },
+  {
+   "tap": "Installed"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Type: All"
+  },
+  {
+   "expect-text": "Updates: 0"
+  },
+  {
+   "expect-text": "iyakki-tile-author"
+  },
+  {
+   "expect-text": "Skills"
+  },
+  {
+   "tap": "Publishers"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Official"
+  },
+  {
+   "expect-text": "IYAKKI"
+  },
+  {
+   "tap": "Setup"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Software"
+  },
+  {
+   "expect-control": "Hardware"
+  },
+  {
+   "expect-control": "Services"
+  },
+  {
+   "expect-text": "Install all recommended"
+  },
+  {
+   "expect-text": "GET STARTED"
+  },
+  {
+   "expect-text": "Node.js"
+  },
+  {
+   "expect-text": "k3s"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

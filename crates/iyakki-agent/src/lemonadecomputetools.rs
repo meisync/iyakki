@@ -124,14 +124,30 @@ pub struct RealBackend {
     pub user: String,
 }
 
+/// The backend over a step environment and the data folder that keeps the choice: what the real backend runs, and what the test runs over
+/// the GPU steps' own machine-and-cluster (no second stand-in for the tools).
+pub struct EnvBackend<E> {
+    pub data: std::path::PathBuf,
+    pub env: std::sync::Mutex<E>,
+}
+
+impl<E: crate::quickinstall::StepEnv + Send> Backend for EnvBackend<E> {
+    fn current(&self) -> Compute {
+        crate::gpu_steps::lemonade_compute(&self.data)
+    }
+    fn set(&self, c: Compute) -> Result<String, String> {
+        crate::gpu_steps::set_lemonade_compute(&self.data, c)?;
+        let mut env = self.env.lock().unwrap_or_else(|e| e.into_inner());
+        crate::gpu_steps::apply_lemonade_compute(&mut *env, c)
+    }
+}
+
 impl Backend for RealBackend {
     fn current(&self) -> Compute {
         crate::gpu_steps::lemonade_compute(self.svc.dir())
     }
     fn set(&self, c: Compute) -> Result<String, String> {
-        crate::gpu_steps::set_lemonade_compute(self.svc.dir(), c)?;
-        let mut env = crate::quickinstall::RealEnv::new(self.svc.dir(), &self.user);
-        crate::gpu_steps::apply_lemonade_compute(&mut env, c)
+        EnvBackend { data: self.svc.dir().to_path_buf(), env: std::sync::Mutex::new(crate::quickinstall::RealEnv::new(self.svc.dir(), &self.user)) }.set(c)
     }
 }
 
@@ -140,16 +156,6 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
 
-    struct Fake(Mutex<Compute>);
-    impl Backend for Fake {
-        fn current(&self) -> Compute {
-            *self.0.lock().unwrap()
-        }
-        fn set(&self, c: Compute) -> Result<String, String> {
-            *self.0.lock().unwrap() = c;
-            Ok(format!("now {}", c.word()))
-        }
-    }
     struct Nothing;
     impl Tools for Nothing {
         fn defs(&self) -> Vec<ToolDef> {
@@ -165,15 +171,28 @@ mod tests {
 
     #[test]
     fn the_status_is_free_the_change_asks_and_a_wrong_word_is_refused() {
-        let t = LemonadeComputeTools::new(Arc::new(Nothing), Arc::new(Fake(Mutex::new(Compute::Gpu))));
+        // the real backend code over the GPU steps' machine and cluster: the choice is a real file, the change is a patch of the Deployment
+        let mut machine = crate::gpu_steps::tests::Fake::new("compute-tools");
+        machine.amd();
+        machine.lemonade = true;
+        machine.node_gpus = 0;
+        let (data, root) = (machine.data.clone(), machine.root.clone());
+        let backend = Arc::new(EnvBackend { data: data.clone(), env: Mutex::new(machine) });
+        let t = LemonadeComputeTools::new(Arc::new(Nothing), backend.clone());
         let defs = t.defs();
         assert!(defs.iter().any(|d| d.spec.name == READ_TOOL && d.risk == Risk::Safe));
         assert!(defs.iter().any(|d| d.spec.name == WRITE_TOOL && d.risk == Risk::Ask));
         assert!(t.call(READ_TOOL, &json!({})).unwrap().contains("GPU"));
         assert!(t.refusal(WRITE_TOOL, &json!({"compute": "tpu"})).is_some());
-        assert_eq!(t.call(WRITE_TOOL, &json!({"compute": "cpu"})).unwrap(), "now cpu");
+        assert_eq!(t.call(WRITE_TOOL, &json!({"compute": "cpu"})).unwrap(), "Lemonade uses the CPU; it restarts");
+        assert!(backend.env.lock().unwrap().kubectl.iter().any(|k| k.contains("patch deployment lemonade")), "the Deployment was patched");
+        assert_eq!(crate::gpu_steps::lemonade_compute(&data), Compute::Cpu, "the choice is kept in the data folder");
         assert!(t.call(READ_TOOL, &json!({})).unwrap().contains("CPU"));
+        // back to the GPU on a computer with no GPU step: the choice is kept and the sentence says why nothing moves yet
+        assert!(t.call(WRITE_TOOL, &json!({"compute": "gpu"})).unwrap().contains("no GPU step"));
+        assert!(t.call(READ_TOOL, &json!({})).unwrap().contains("GPU"));
         assert!(!t.pre_approved(WRITE_TOOL) && t.grant_blocker(WRITE_TOOL, &json!({})).is_some());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
 
@@ -183,5 +202,19 @@ impl iyakki_agent_api::ComputeBackend for RealBackend {
     }
     fn set(&self, c: Compute) -> Result<String, String> {
         Backend::set(self, c)
+    }
+    fn memory_lines(&self) -> Vec<String> {
+        crate::lemonade_residency::memory_lines_cached(self.svc.dir())
+    }
+    fn keep_loaded(&self) -> String {
+        crate::lemonade_residency::keep_loaded(self.svc.dir()).label().to_string()
+    }
+    fn set_keep_loaded(&self, word: &str) -> Result<String, String> {
+        let k = crate::lemonade_residency::KeepLoaded::parse(word).ok_or_else(|| format!("`{word}` is not a choice; use 2, 5, 15 (minutes) or always"))?;
+        crate::lemonade_residency::set_keep_loaded(self.svc.dir(), k)?;
+        Ok(format!("Keep the model loaded: {}. {}", k.label(), k.sentence()))
+    }
+    fn unload_now(&self) -> Result<String, String> {
+        crate::lemonade_residency::unload_now(&mut crate::lemonade_residency::RealOps { data: self.svc.dir().to_path_buf(), user: self.user.clone() })
     }
 }

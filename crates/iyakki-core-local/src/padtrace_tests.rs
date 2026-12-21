@@ -110,3 +110,12 @@ fn the_shared_ring_takes_notes_and_answers() {
     assert_eq!(with(|r| r.decisions())[0].outcome, TURNED);
     with(|r| r.clear());
 }
+
+#[test]
+fn a_touch_screen_sweep_with_two_or_three_fingers_says_how_many() {
+    let t = 1_700_000_000u64;
+    let d = PadDecision { unix: t, source: SCREEN.into(), fingers: 2, right: Some(true), travel_pct: 21, states: vec![], outcome: TURNED.into() };
+    assert_eq!(line(&d), "22:13:20 touch screen, two fingers right, 21% of the screen's width: turned the page");
+    let d = PadDecision { fingers: 3, right: Some(false), outcome: "ignored: Home is not the screen shown".into(), ..d };
+    assert_eq!(line(&d), "22:13:20 touch screen, three fingers left, 21% of the screen's width: ignored: Home is not the screen shown");
+}

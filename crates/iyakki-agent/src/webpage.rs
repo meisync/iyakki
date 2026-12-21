@@ -1271,6 +1271,15 @@ pub fn known_feeds(host: &str, path: &str) -> Vec<&'static str> {
 
 /// The plain reason for an error status.
 pub fn status_reason(host: &str, status: u16, url: &str) -> String {
+    let plain = status_reason_plain(host, status, url);
+    // KI-50800: a refusal is classified once (iyakki_shared::webblocked) and the model is told to offer the visible session
+    match iyakki_shared::webblocked::classify_status(host, status, url) {
+        Some(b) => iyakki_shared::webblocked::with_hint(&plain, &b),
+        None => plain,
+    }
+}
+
+fn status_reason_plain(host: &str, status: u16, url: &str) -> String {
     match status {
         401 | 403 => format!("{host} answered HTTP {status}: the site blocks automated readers (or wants a sign-in). It cannot be read from here; try another source"),
         402 => format!("{host} answered HTTP 402: the page is behind a paywall; try another source"),
@@ -1287,6 +1296,14 @@ pub fn status_reason(host: &str, status: u16, url: &str) -> String {
 /// The reason a page that arrived says nothing: a check for robots, a request to switch on JavaScript, a consent form.
 /// Looks at pages with little text only, so a story that merely mentions "captcha" is never refused.
 pub fn wall_reason(host: &str, title: &str, text: &str, chars: usize) -> Option<String> {
+    let plain = wall_reason_plain(host, title, text, chars)?;
+    Some(match iyakki_shared::webblocked::classify_wall(host, title, text, chars) {
+        Some(b) => iyakki_shared::webblocked::with_hint(&plain, &b),
+        None => plain,
+    })
+}
+
+fn wall_reason_plain(host: &str, title: &str, text: &str, chars: usize) -> Option<String> {
     if chars > 600 {
         return None;
     }
@@ -1305,6 +1322,14 @@ pub fn wall_reason(host: &str, title: &str, text: &str, chars: usize) -> Option<
 
 /// A transport error, in words.
 pub fn net_reason(host: &str, err: &str) -> String {
+    let plain = net_reason_plain(host, err);
+    match iyakki_shared::webblocked::classify_net(host, err) {
+        Some(b) => iyakki_shared::webblocked::with_hint(&plain, &b),
+        None => plain,
+    }
+}
+
+fn net_reason_plain(host: &str, err: &str) -> String {
     let e = err.to_lowercase();
     if e.contains("timed out") || e.contains("timeout") {
         format!("{host} did not answer in time")
@@ -1502,6 +1527,13 @@ mod tests {
         assert!(status_reason("a.example", 402, "u").contains("paywall"));
         assert!(status_reason("a.example", 503, "u").contains("server error"));
         assert!(wall_reason("a.example", "Just a moment...", "Checking your browser", 20).unwrap().contains("bot check"));
+        // KI-50800: every refusal carries the same hint to offer the visible session; a plain 404 and a missing host do not
+        for m in [status_reason("wsj.com", 403, "https://wsj.com/x"), status_reason("a.example", 429, "https://a.example/"), status_reason("a.example", 402, "https://a.example/"), wall_reason("britannica.com", "Just a moment...", "Checking your browser", 20).unwrap(), net_reason("a.example", "operation timed out")] {
+            assert!(m.contains("BLOCKED host=") && m.contains("browser_handoff_login") && m.contains("Never solve a captcha"), "{m}");
+        }
+        for m in [status_reason("a.example", 404, "https://a.example/x"), status_reason("a.example", 500, "https://a.example/"), net_reason("a.example", "failed to lookup address"), wall_reason("a.example", "x", "Before you continue to a.example", 20).unwrap()] {
+            assert!(!m.contains("BLOCKED host="), "{m}");
+        }
         assert!(wall_reason("a.example", "", "Please enable JS and disable any ad blocker", 44).unwrap().contains("JavaScript"));
         assert!(wall_reason("a.example", "Before you continue", "We value your privacy", 40).unwrap().contains("consent"));
         assert!(wall_reason("consent.yahoo.com", "", "x", 1).unwrap().contains("consent"));

@@ -315,7 +315,12 @@ impl iyakki_tile_store::setup_svc::SetupSvcPort for AgentSetupSvc {
         self.agent.av_build().consent(map_text)
     }
     fn av_write_request(&self, data: &Path) -> Result<(), String> {
-        self.agent.avbuild_write_request(data)
+        // the core records the request in its own data folder (the facet it serves); a program that holds the agent itself, or whose core could not
+        // write there, writes it in the folder it was given
+        match self.agent.av_build().request_build() {
+            Err(_) => self.agent.avbuild_write_request(data),
+            ok => ok,
+        }
     }
     fn av_confirm_title(&self) -> String {
         iyakki_shared::avbuild::CONFIRM_TITLE.to_string()

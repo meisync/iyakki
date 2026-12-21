@@ -25,29 +25,6 @@ fn on_off(on: bool) -> &'static str {
     }
 }
 
-fn obj(props: &str, required: &str) -> String {
-    format!("{{\"type\":\"object\",\"properties\":{props},\"required\":[{required}]}}")
-}
-
-/// The tools of the later additions. Reads are free; a choice that changes what is written, kept, drawn or played asks.
-pub(crate) fn tools_more() -> Vec<ToolSpec> {
-    let id = "{\"id\":{\"type\":\"string\"}}";
-    vec![
-        ToolSpec::new("tales_hints", "Say what the idea suggests (a length, a language, a kind of story, a tone) that the Write tab would use", &obj("{\"idea\":{\"type\":\"string\"}}", "\"idea\""), false),
-        ToolSpec::new("tales_models", "List the writing models the person may choose from and the one in use", &obj("{}", ""), false),
-        ToolSpec::new("tales_model_set", "Choose the writing model (id from tales_models); an external coding agent runs outside the system", &obj(id, "\"id\""), true),
-        ToolSpec::new("tales_prefs", "Say the two preferences: keep a story when it is written, read it aloud when it is written", &obj("{}", ""), false),
-        ToolSpec::new("tales_prefs_set", "Set the preferences: autosave and read_when_written (true or false)", &obj("{\"autosave\":{\"type\":\"boolean\"},\"read_when_written\":{\"type\":\"boolean\"}}", ""), true),
-        ToolSpec::new("tales_revise", "Ask the writing model to change a saved story (id) as requested; the old text is kept as a version", &obj("{\"id\":{\"type\":\"string\"},\"request\":{\"type\":\"string\"}}", "\"id\",\"request\""), true),
-        ToolSpec::new("tales_versions", "List the earlier texts of a saved story (id), oldest first", &obj(id, "\"id\""), false),
-        ToolSpec::new("tales_version_restore", "Go back to an earlier text of a saved story (id, n from tales_versions); the text now becomes a version too", &obj("{\"id\":{\"type\":\"string\"},\"n\":{\"type\":\"integer\"}}", "\"id\",\"n\""), true),
-        ToolSpec::new("tales_pictures", "List the pictures of a saved story (id)", &obj(id, "\"id\""), false),
-        ToolSpec::new("tales_pictures_make", "Draw the pictures of a saved story (id)", &obj(id, "\"id\""), true),
-        ToolSpec::new("tales_picture_redraw", "Draw one picture of a saved story again (id, n)", &obj("{\"id\":{\"type\":\"string\"},\"n\":{\"type\":\"integer\"}}", "\"id\",\"n\""), true),
-        ToolSpec::new("tales_audio_play", "Play the sound saved with a story (id)", &obj(id, "\"id\""), true),
-    ]
-}
-
 impl TalesApp {
     // ---- hints
     /// Look at the idea again: what it suggests, without what the person removed.
@@ -119,7 +96,31 @@ impl TalesApp {
 
     // ---- the model and the preferences
     pub fn model_label(&self) -> String {
-        self.models.iter().find(|m| m.id == self.model_id).map(|m| m.label.clone()).unwrap_or_default()
+        // the default row reads `default (name)` on the button; a row that is not listed (any more) says so instead of an empty name
+        match self.models.iter().find(|m| m.id == self.model_id) {
+            Some(m) if m.id.is_empty() => m.label.replacen("Default chat model", "default", 1),
+            Some(m) => m.label.clone(),
+            None if self.model_id.is_empty() => "default".into(),
+            None => format!("{} (not listed)", self.model_id),
+        }
+    }
+
+    /// KI-45504: a stored writing model that is no longer listed (a provider or model was removed) falls back to the default chat model, and a line says so.
+    pub(crate) fn fall_back_from_unlisted_model(&mut self) {
+        if self.model_id.is_empty() || self.models.is_empty() || self.models.iter().any(|m| m.id == self.model_id) {
+            return;
+        }
+        let gone = std::mem::take(&mut self.model_id);
+        let default = self.models.iter().find(|m| m.id.is_empty()).or(self.models.first()).cloned();
+        match default {
+            Some(d) if self.port.set_model(&d.id).is_ok() => {
+                self.model_id = d.id;
+                self.say(format!("The writing model {gone} is no longer listed; stories are written with the default chat model."), false);
+            }
+            _ => {
+                self.model_id = gone;
+            }
+        }
     }
 
     pub fn prefs(&self) -> &Prefs {
@@ -133,6 +134,7 @@ impl TalesApp {
             .iter()
             .map(|m| {
                 let mut c = iyakki_ui_sdk::assistant::Choice::new(&m.id, &m.label);
+                c.sign_in = m.label.ends_with("(not ready)") || m.label.contains("(sign in first)");
                 if m.agent {
                     c.provider = "Coding agents".into();
                     c.name = m.label.clone();
@@ -147,19 +149,22 @@ impl TalesApp {
     }
 
     #[cfg(test)]
+    pub(crate) fn set_models_for_test(&mut self, models: Vec<Model>, id: &str) {
+        self.models = models;
+        self.model_id = id.to_string();
+    }
+
+    #[cfg(test)]
     pub(crate) fn model_choices_for_test(&self, models: &[Model]) -> Vec<iyakki_ui_sdk::assistant::Choice> {
         Self::model_choices(models)
     }
 
     pub fn open_models(&mut self) {
-        if self.models.is_empty() {
-            self.say(iyakki_ui_sdk::tales::NO_MODELS, false);
-            return;
-        }
+        // the chooser opens even with nothing to choose: its one row opens Settings, Models
         let choices = Self::model_choices(&self.models);
         let at = self.models.iter().position(|m| m.id == self.model_id).unwrap_or(0);
-        let first = self.models[0].label.clone();
-        if !self.picker.open_named(&choices, at, &first, false) {
+        let first = self.models.first().map_or("Default chat model".to_string(), |m| m.label.clone());
+        if !self.picker.open_named(&choices, at, &first, self.models.len() <= 1) {
             let note = self.picker.note().to_string();
             self.say(note, false);
         }
@@ -187,16 +192,25 @@ impl TalesApp {
             _ => {}
         }
         use iyakki_ui_sdk::modelpicker::Pick;
-        if let Some(Pick::Choice(id) | Pick::Model(id)) = self.picker.take_pick() {
-            if let Some(i) = self.models.iter().position(|m| m.id == id) {
-                self.choose_model(i);
+        match self.picker.take_pick() {
+            Some(Pick::Choice(id) | Pick::Model(id)) => {
+                if let Some(i) = self.models.iter().position(|m| m.id == id) {
+                    self.choose_model(i);
+                }
             }
+            Some(Pick::SameAsChat) => self.choose_model(0),
+            Some(Pick::Settings) => self.request = Some((SETTINGS_APP.to_string(), SETTINGS_MODELS.to_string())),
+            _ => {}
         }
         Flow::Stay
     }
 
     pub fn choose_model(&mut self, i: usize) {
         let Some(m) = self.models.get(i).cloned() else { return };
+        if m.label.ends_with("(not ready)") || m.label.contains("(sign in first)") {
+            self.say(format!("{} needs a key or a sign-in: Settings > Models.", m.label), false);
+            return;
+        }
         match self.port.set_model(&m.id) {
             Ok(()) => {
                 self.model_id = m.id;
@@ -276,8 +290,12 @@ impl TalesApp {
             self.say("The model is still writing.", false);
             return;
         }
-        let form = ModalForm::new(A_FORM, "Change the story").with_submit("Change").text("What should change?", "", "for example: make it shorter, or end it happily").required();
-        self.form = Some(form);
+        // lane talesui (owner, 2026-12-16): changing a story is a talk with the assistant, not a one-line form: the Chat app is opened on this story
+        // (its first message is "Change the story: " with the cursor in the box) and the assistant reads and changes the story with the Tales tools (`tales_story_text`,
+        // `tales_revise`, `tales_pictures_make`), each change asking first. `start_revise` below is still what `tales_revise` calls.
+        if let Some(id) = self.saved_id_open() {
+            self.request = Some(("chat".to_string(), format!("tale:{id}")));
+        }
     }
 
     pub fn start_revise(&mut self, request: &str) {
@@ -392,6 +410,8 @@ impl TalesApp {
             self.dismiss_hint((a - A_HINT) as usize);
         } else if a == A_MODEL {
             self.open_models();
+        } else if a == A_SETTINGS {
+            self.request = Some((SETTINGS_APP.to_string(), SETTINGS_MODELS.to_string()));
         } else if a == A_PREF || a == A_PREF + 1 {
             self.toggle_pref((a - A_PREF) as usize);
         } else if a == A_REVISE {
@@ -440,8 +460,8 @@ impl TalesApp {
     /// The language button and the model and preference buttons: the buttons, their labels and the `y` under them.
     pub(crate) fn setting_labels(&self) -> Vec<(String, u32, Option<&'static str>)> {
         let mut v = vec![(format!("Language: {}", LANGUAGES[self.lang]), A_LANG, Some("l"))];
+        v.push((format!("Model: {}", self.model_label()), A_MODEL, None));
         if !self.models.is_empty() {
-            v.push((format!("Model: {}", self.model_label()), A_MODEL, None));
             v.push((format!("{}: {}", PREF_WORDS[0], on_off(self.prefs.autosave)), A_PREF, None));
             v.push((format!("{}: {}", PREF_WORDS[1], on_off(self.prefs.read_when_written)), A_PREF + 1, None));
         }

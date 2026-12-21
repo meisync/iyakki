@@ -46,6 +46,7 @@ fn machine(serve_roots: bool) -> Machine {
         flows: None,
         assistant: None,
         cameras: None,
+        stereo: None,
         appevents: None,
         rpc: Some(Arc::new(host)),
         ctx: CallContext::remote("ui", Transport::LocalSocket, &[Scope::SETTINGS_READ]),
@@ -101,4 +102,13 @@ fn the_handle_is_real_only_while_the_core_answers_its_files_root() {
     // a core that serves no agent roots is not real either
     let none = machine(false);
     assert!(!AgentFacets::is_real(&*remote(&none)));
+}
+
+/// KI-44703: the IDE Browser tab's typed address goes to the core (a lost core says it is closed; it never says "does not serve this call").
+#[test]
+fn a_typed_address_of_the_ide_browser_tab_is_asked_of_the_core() {
+    use iyakki_agent_api::AgentOther;
+    let lost = RemoteAgentApi::new(Rpc::new(Connection::new(Box::new(std::io::Cursor::new(Vec::new())), Box::new(std::io::sink()))));
+    let e = lost.idebrowser_normalize("ann", "site", "https://example.com").unwrap_err();
+    assert!(!e.contains("does not serve this call"), "the call travels to the core: {e}");
 }

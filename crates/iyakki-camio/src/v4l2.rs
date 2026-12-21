@@ -19,6 +19,9 @@ const BUF_TYPE_VIDEO_CAPTURE: u32 = 1;
 const MEMORY_MMAP: u32 = 1;
 const FIELD_ANY: u32 = 0;
 const FRMSIZE_TYPE_DISCRETE: u32 = 1;
+const FRMIVAL_TYPE_DISCRETE: u32 = 1;
+const FRMIVAL_TYPE_CONTINUOUS: u32 = 2;
+const FRMIVAL_TYPE_STEPWISE: u32 = 3;
 const CTRL_FLAG_DISABLED: u32 = 0x0001;
 
 pub const fn fourcc(s: &[u8; 4]) -> u32 {
@@ -108,6 +111,41 @@ struct FrmSizeEnum {
     reserved: [u32; 2],
 }
 
+/// `struct v4l2_frmivalenum`: discrete `ival` is (numerator, denominator); stepwise is min, max, step, each (numerator, denominator).
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FrmIvalEnum {
+    index: u32,
+    pixel_format: u32,
+    width: u32,
+    height: u32,
+    type_: u32,
+    ival: [u32; 6],
+    reserved: [u32; 2],
+}
+
+/// `struct v4l2_captureparm`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct CaptureParm {
+    capability: u32,
+    capturemode: u32,
+    num: u32,
+    den: u32,
+    extendedmode: u32,
+    readbuffers: u32,
+    reserved: [u32; 4],
+}
+
+/// `struct v4l2_streamparm` (204 bytes): the type, then a 200-byte union of which a capture uses the first 40.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct StreamParm {
+    type_: u32,
+    capture: CaptureParm,
+    rest: [u8; 160],
+}
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct RequestBuffers {
@@ -183,6 +221,9 @@ const VIDIOC_QUERYCAP: u32 = ior::<RawCaps>(0);
 const VIDIOC_ENUM_FMT: u32 = iowr::<FmtDesc>(2);
 const VIDIOC_S_FMT: u32 = iowr::<Format>(5);
 const VIDIOC_REQBUFS: u32 = iowr::<RequestBuffers>(8);
+const VIDIOC_G_PARM: u32 = iowr::<StreamParm>(21);
+const VIDIOC_S_PARM: u32 = iowr::<StreamParm>(22);
+const VIDIOC_ENUM_FRAMEINTERVALS: u32 = iowr::<FrmIvalEnum>(75);
 const VIDIOC_QUERYBUF: u32 = iowr::<Buffer>(9);
 const VIDIOC_QBUF: u32 = iowr::<Buffer>(15);
 const VIDIOC_DQBUF: u32 = iowr::<Buffer>(17);
@@ -289,6 +330,79 @@ fn sizes(fd: &Fd, format: u32) -> Vec<(u32, u32)> {
     out
 }
 
+/// The rates one `VIDIOC_ENUM_FRAMEINTERVALS` answer stands for (see [`super::modes::rates_in_range`] for a range).
+fn rates_of_interval(kind: u32, ival: [u32; 6]) -> Vec<f32> {
+    match kind {
+        FRMIVAL_TYPE_DISCRETE => super::modes::fps_of(ival[0], ival[1]).into_iter().collect(),
+        FRMIVAL_TYPE_CONTINUOUS | FRMIVAL_TYPE_STEPWISE => super::modes::rates_in_range((ival[0], ival[1]), (ival[2], ival[3])),
+        _ => Vec::new(),
+    }
+}
+
+/// Every rate the camera offers for a format and size, fastest first.
+fn rates(fd: &Fd, format: u32, width: u32, height: u32) -> Vec<f32> {
+    let mut out = Vec::new();
+    for i in 0..64 {
+        let mut f: FrmIvalEnum = zeroed();
+        f.index = i;
+        f.pixel_format = format;
+        f.width = width;
+        f.height = height;
+        if fd.ioctl(VIDIOC_ENUM_FRAMEINTERVALS, &mut f).is_err() {
+            break;
+        }
+        out.extend(rates_of_interval(f.type_, f.ival));
+        if f.type_ != FRMIVAL_TYPE_DISCRETE {
+            break;
+        }
+    }
+    out
+}
+
+/// Every size and format with its rates, without streaming.
+fn rated_modes_of(fd: &Fd) -> Vec<super::modes::RatedMode> {
+    let mut out: Vec<super::modes::RatedMode> = Vec::new();
+    for f in formats(fd) {
+        let Some(p) = pix_of(f) else { continue };
+        for (w, h) in sizes(fd, f) {
+            let mode = Mode { pix: p, width: w, height: h };
+            if !out.iter().any(|r| r.mode == mode) {
+                out.push(super::modes::RatedMode::new(mode, rates(fd, f, w, h)));
+            }
+        }
+    }
+    out
+}
+
+/// The capture parameters that ask for `fps` pictures a second (the interval is one over it).
+fn parm_for(fps: f32) -> StreamParm {
+    let (num, den) = super::modes::interval_for(fps);
+    let mut p: StreamParm = zeroed();
+    p.type_ = BUF_TYPE_VIDEO_CAPTURE;
+    p.capture.num = num;
+    p.capture.den = den;
+    p
+}
+
+/// The rate a `VIDIOC_S_PARM` / `VIDIOC_G_PARM` answer says the camera runs at.
+fn granted_of(p: &StreamParm) -> Option<f32> {
+    super::modes::fps_of(p.capture.num, p.capture.den)
+}
+
+/// Ask the camera for `fps` and return the rate it says it granted (it may round, or refuse and keep its own).
+fn set_rate(fd: &Fd, fps: f32) -> Option<f32> {
+    let mut p = parm_for(fps);
+    if fd.ioctl(VIDIOC_S_PARM, &mut p).is_err() {
+        return None;
+    }
+    // most drivers write the granted interval back; one that leaves it as asked or zero is asked again
+    granted_of(&p).or_else(|| {
+        let mut g: StreamParm = zeroed();
+        g.type_ = BUF_TYPE_VIDEO_CAPTURE;
+        fd.ioctl(VIDIOC_G_PARM, &mut g).ok().and_then(|_| granted_of(&g))
+    })
+}
+
 fn control(fd: &Fd, id: u32, name: &str) -> Option<Control> {
     let mut q: QueryCtrl = zeroed();
     q.id = id;
@@ -311,6 +425,7 @@ pub struct V4l2Capture {
     fd: Fd,
     bufs: Vec<MappedBuf>,
     mode: Mode,
+    granted: Option<f32>,
     streaming: bool,
 }
 
@@ -331,13 +446,13 @@ impl Drop for V4l2Capture {
 }
 
 impl V4l2Capture {
-    fn start(fd: Fd, mode: Mode) -> Result<V4l2Capture, String> {
+    fn start(fd: Fd, mode: Mode, granted: Option<f32>) -> Result<V4l2Capture, String> {
         let mut rb = RequestBuffers { count: 4, type_: BUF_TYPE_VIDEO_CAPTURE, memory: MEMORY_MMAP, capabilities: 0, flags: 0, reserved: [0; 3] };
         fd.ioctl(VIDIOC_REQBUFS, &mut rb).map_err(|e| format!("the camera gave no buffers: {e}"))?;
         if rb.count == 0 {
             return Err("the camera gave no buffers".into());
         }
-        let mut cap = V4l2Capture { fd, bufs: Vec::new(), mode, streaming: false };
+        let mut cap = V4l2Capture { fd, bufs: Vec::new(), mode, granted, streaming: false };
         for i in 0..rb.count {
             let mut b: Buffer = zeroed();
             b.index = i;
@@ -364,6 +479,10 @@ impl V4l2Capture {
 impl Capture for V4l2Capture {
     fn mode(&self) -> Mode {
         self.mode
+    }
+
+    fn fps(&self) -> Option<f32> {
+        self.granted
     }
 
     fn next(&mut self, timeout_ms: u32) -> Result<Option<RawFrame>, String> {
@@ -524,12 +643,25 @@ impl Opener for V4l2Opener {
     /// The camera of this machine, cut by the end-of-session hook `camera-device` at sign-out, lock and suspend even when the app that holds
     /// it is alive (D-SESSION-END).
     fn open(&self, dev: &CamDevice, want: Option<Mode>) -> Result<Opened, String> {
-        self.open_device(dev, want).map(|o| super::guarded(o, &super::CAMERA_STOPS))
+        self.open_device(dev, want, None, false).map(|o| super::guarded(o, &super::CAMERA_STOPS))
+    }
+
+    fn rated_modes(&self, dev: &CamDevice) -> Vec<super::modes::RatedMode> {
+        Fd::open(&dev.path).map(|fd| rated_modes_of(&fd)).unwrap_or_default()
+    }
+
+    /// The size, format and rate asked for, chosen from what the camera offers ([`super::modes::plan`]) and asked of it with `VIDIOC_S_PARM`.
+    /// A size that was named is the only one tried (no quiet fall back to a smaller picture: the person asked for this one).
+    fn open_rated(&self, dev: &CamDevice, want: &super::modes::Want) -> Result<Opened, String> {
+        let offered = Fd::open(&dev.path).map(|fd| rated_modes_of(&fd))?;
+        let plan = super::modes::plan(&offered, want)?;
+        let strict = want.width.is_some();
+        self.open_device(dev, Some(plan.mode), plan.fps, strict).map(|o| super::guarded(o, &super::CAMERA_STOPS))
     }
 }
 
 impl V4l2Opener {
-    fn open_device(&self, dev: &CamDevice, want: Option<Mode>) -> Result<Opened, String> {
+    fn open_device(&self, dev: &CamDevice, want: Option<Mode>, fps: Option<f32>, strict: bool) -> Result<Opened, String> {
         let fd = Fd::open(&dev.path)?;
         let mut modes = Vec::new();
         for f in formats(&fd) {
@@ -542,7 +674,10 @@ impl V4l2Opener {
                 }
             }
         }
-        let ladder = candidate_modes(&modes, want);
+        let mut ladder = candidate_modes(&modes, want);
+        if strict {
+            ladder.truncate(1);
+        }
         if ladder.is_empty() {
             return Err("the camera offers neither MJPEG nor YUYV pictures".into());
         }
@@ -577,8 +712,9 @@ impl V4l2Opener {
             // SAFETY: `pix` is the member the kernel fills for a capture format.
             let got = unsafe { f.fmt.pix };
             let mode = Mode { pix: pix_of(got.pixelformat).unwrap_or(want_mode.pix), width: got.width, height: got.height };
+            let granted = fps.and_then(|f| set_rate(&fd_now, f));
             let controls = [(CID_BRIGHTNESS, "Brightness"), (CID_CONTRAST, "Contrast")].iter().filter_map(|(id, n)| control(&fd_now, *id, n)).collect();
-            match V4l2Capture::start(fd_now, mode) {
+            match V4l2Capture::start(fd_now, mode, granted) {
                 Ok(cap) => return Ok(Opened { cap: Box::new(cap), modes, controls }),
                 Err(e) => {
                     first_error.get_or_insert(e);
@@ -706,5 +842,47 @@ mod tests {
         assert!(ladder.iter().all(|m| modes.contains(m)));
         assert_eq!(ladder.len(), ladder.iter().collect::<std::collections::HashSet<_>>().len());
         assert!(candidate_modes(&[], None).is_empty());
+    }
+
+    #[test]
+    fn the_rate_structures_and_request_numbers_match_the_kernel_headers() {
+        assert_eq!(std::mem::size_of::<FrmIvalEnum>(), 52);
+        assert_eq!(std::mem::size_of::<StreamParm>(), 204);
+        assert_eq!(std::mem::size_of::<CaptureParm>(), 40);
+        assert_eq!(VIDIOC_ENUM_FRAMEINTERVALS, 0xC034_564B);
+        assert_eq!(VIDIOC_G_PARM, 0xC0CC_5615);
+        assert_eq!(VIDIOC_S_PARM, 0xC0CC_5616);
+    }
+
+    #[test]
+    fn frame_interval_answers_become_rates_discrete_stepwise_and_continuous() {
+        // discrete: 1/60 s is 60 a second
+        assert_eq!(rates_of_interval(FRMIVAL_TYPE_DISCRETE, [1, 60, 0, 0, 0, 0]), [60.0]);
+        assert_eq!(rates_of_interval(FRMIVAL_TYPE_DISCRETE, [1001, 30000, 0, 0, 0, 0]).len(), 1);
+        assert!(rates_of_interval(FRMIVAL_TYPE_DISCRETE, [0, 30, 0, 0, 0, 0]).is_empty(), "a zero interval is nothing");
+        // stepwise and continuous: min and max interval (the shortest is the fastest), step ignored
+        assert_eq!(rates_of_interval(FRMIVAL_TYPE_STEPWISE, [1, 30, 1, 5, 1, 1]), [30.0, 25.0, 24.0, 15.0, 10.0, 5.0]);
+        assert_eq!(rates_of_interval(FRMIVAL_TYPE_CONTINUOUS, [1, 60, 1, 15, 0, 0]), [60.0, 50.0, 30.0, 25.0, 24.0, 15.0]);
+        assert!(rates_of_interval(99, [1, 30, 0, 0, 0, 0]).is_empty(), "an unknown kind says nothing");
+    }
+
+    #[test]
+    fn a_rate_is_written_into_the_capture_parameters_as_an_interval_and_read_back() {
+        let p = parm_for(60.0);
+        assert_eq!((p.type_, p.capture.num, p.capture.den), (BUF_TYPE_VIDEO_CAPTURE, 1, 60));
+        let p = parm_for(29.97);
+        assert_eq!((p.capture.num, p.capture.den), (1000, 29970));
+        let mut got = parm_for(30.0);
+        assert_eq!(granted_of(&got), Some(30.0));
+        got.capture.num = 0;
+        assert_eq!(granted_of(&got), None, "a driver that answers a zero interval granted nothing we can read");
+    }
+
+    #[test]
+    fn asking_for_a_rate_on_a_device_that_is_not_there_says_so_and_never_panics() {
+        let dev = CamDevice { node: "video9".into(), path: "/nonexistent/video9".into(), name: "x".into(), caps: parse_caps(&[0; 104]).unwrap(), builtin: false, physical: "x".into() };
+        let e = V4l2Opener.open_rated(&dev, &super::super::modes::Want::highest()).err().unwrap();
+        assert!(!e.is_empty());
+        assert!(V4l2Opener.rated_modes(&dev).is_empty());
     }
 }

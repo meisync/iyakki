@@ -118,3 +118,20 @@ fn a_refusal_that_is_not_about_being_ready_stays_a_red_line_and_the_text_stays_i
     assert_eq!(h.app.input(), "hello");
     assert!(h.app.pending().is_empty());
 }
+
+// KI-40602 (written before the fix): a pending group of two messages goes as one turn with a blank line between; the chat is titled from the words of
+// the first message and never glues the second onto it.
+#[test]
+fn a_pending_group_is_titled_with_a_space_between_its_messages_and_never_glued() {
+    let (mut h, d) = offline();
+    send_text(&mut h, "First question: alpha");
+    send_text(&mut h, "Second question: beta");
+    d.set_offline(None);
+    d.script(vec![Turn::say("fine")]);
+    settle(&mut h);
+    let t = h.app.title_words();
+    assert!(t.starts_with("First question: alpha"), "{t}");
+    assert!(!t.contains("alphaSecond"), "{t}");
+    assert_eq!(super::super::title_of("one\n\ntwo"), "one two");
+    assert_eq!(super::super::title_of("  a \t b\nc "), "a b c");
+}

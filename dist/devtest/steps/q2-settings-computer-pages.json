@@ -1,0 +1,119 @@
+{
+ "name": "q2: Settings, Overview (needs attention, common things), Check-ups, Security (post-quantum key exchange lines), Host name, Time (network time with its last answer), Battery, Startup (services ready) and Storage (the disk and its mount); nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Overview"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Needs attention"
+  },
+  {
+   "expect-text": "Common things"
+  },
+  {
+   "tap": "Check-ups"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Last check-up"
+  },
+  {
+   "tap": "Security"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Post-quantum key exchange"
+  },
+  {
+   "tap": "Host name"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Host name now"
+  },
+  {
+   "expect-text": "Lower-case letters"
+  },
+  {
+   "tap": "Time"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Date and time"
+  },
+  {
+   "expect-text": "Network time"
+  },
+  {
+   "expect-text": "Last answer"
+  },
+  {
+   "expect-text": "Time zone"
+  },
+  {
+   "tap": "Battery"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "no battery"
+  },
+  {
+   "tap": "Startup"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "services are ready"
+  },
+  {
+   "expect-text": "Network and Wi-Fi"
+  },
+  {
+   "tap": "Storage"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Where your data is kept"
+  },
+  {
+   "expect-text": "/dev/vda"
+  },
+  {
+   "expect-text": "IYAKKI data"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

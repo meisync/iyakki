@@ -199,7 +199,7 @@ fn old_machine(admin: bool) -> OldMachine {
 fn new_machine(admin: bool) -> MemSystem {
     let mut s = Snapshot::empty();
     s.admin = admin;
-    s.procs = if admin { PROCS.iter().map(|(p, n, u, r)| ProcLine { pid: *p, user: (*u).into(), name: (*n).into(), cpu: 0.0, rss: *r, service: String::new(), protected: String::new() }).collect() } else { Vec::new() };
+    s.procs = if admin { PROCS.iter().map(|(p, n, u, r)| ProcLine { pid: *p, user: (*u).into(), name: (*n).into(), cpu: 0.0, rss: *r, service: String::new(), protected: String::new(), io_read: 0.0, io_write: 0.0 }).collect() } else { Vec::new() };
     s.runs = if admin { vec![run("r1", ME), run("r2", "bob")] } else { vec![run("r1", ME)] };
     s.mine = vec![MineLine { pid: 21, name: "sleep".into(), owner: ME.into(), what: "sleep 60".into(), net: String::new(), protected: String::new() }];
     MemSystem::new(s)

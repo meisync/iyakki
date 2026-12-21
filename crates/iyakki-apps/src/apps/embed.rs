@@ -7,11 +7,12 @@
 //! * **Input.** Clicks and pointer moves inside the rectangle go to the child, and a press there gives it the keyboard. Keys go to the
 //!   child only while it has the keyboard; Esc takes the keyboard back to the host without the child seeing it. Ticks always reach it. If the
 //!   child asks to go back (`Flow::Back`) the host is told it closed.
+//! * Two fingers (a pinch) over the child and a sideways step of a wheel are the child's too (the SDK Board's graph zooms and pans with them).
 //! * The child's own jumps and requests (`take_request`, `take_jump`) are handed to the host to pass on to the shell.
 
 use super::{App, AppCx, Flow};
 use crate::gfx::Gfx;
-use crate::ui::{Event, Hit, Key, R};
+use crate::ui::{Event, Hit, Key, TouchPhase, R};
 
 /// The first `AreaAt` id used for the child's hit regions; the host's own ids stay below it.
 pub const BASE: usize = 0x00E0_0000;
@@ -36,6 +37,10 @@ pub struct Embedded {
     pub focused: bool,
     /// The first `AreaAt` id of this child's hit regions (`BASE` unless a host holds two children at once).
     base: usize,
+    /// A pinch began over the child (KI-42401): its end is the child's too, wherever the fingers lifted.
+    pinching: bool,
+    /// A finger went down over the child (KI-41400): its moves and its lift are the child's too, wherever they are.
+    touching: bool,
 }
 
 /// The part of `a` inside `b`, `None` when they do not overlap.
@@ -46,7 +51,7 @@ pub fn inside(a: R, b: R) -> Option<R> {
 
 impl Embedded {
     pub fn new(app: Box<dyn App>) -> Embedded {
-        Embedded { app, rect: R::new(0.0, 0.0, 0.0, 0.0), hits: Vec::new(), focused: true, base: BASE }
+        Embedded { app, rect: R::new(0.0, 0.0, 0.0, 0.0), hits: Vec::new(), focused: true, base: BASE, pinching: false, touching: false }
     }
 
     /// A child whose hit ids start `step` places after `BASE` (a host that holds two children at once, so their ids never meet).
@@ -58,6 +63,16 @@ impl Embedded {
 
     pub fn title(&self) -> &'static str {
         self.app.title()
+    }
+
+    /// The chat tools of the child (an SDK app that has its ports), with its app id; a host that carries it passes them on (KI-36201).
+    pub fn app_tools(&self) -> Vec<(&'static str, iyakki_ui_sdk::assistant::ToolSpec)> {
+        self.app.app_tools()
+    }
+
+    /// Run one of the child's tools by its own name.
+    pub fn run_app_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
+        self.app.run_app_tool(tool, args_json)
     }
 
     pub fn rect(&self) -> R {
@@ -77,9 +92,19 @@ impl Embedded {
             if self.hits.len() >= MAX_HITS {
                 break;
             }
-            g.hits.push(Hit { rect: r, ev: Event::AreaAt(self.base + self.hits.len(), 0.0, 0.0), label: h.label, release: h.release });
+            g.hits.push(Hit { rect: r, ev: Event::AreaAt(self.base + self.hits.len(), 0.0, 0.0), label: h.label, release: h.release, passive: false });
             self.hits.push(h.ev);
         }
+    }
+
+    /// KI-41400: the child handles the finger's own gestures (`App::wants_touch`).
+    pub fn wants_touch(&self) -> bool {
+        self.app.wants_touch()
+    }
+
+    /// KI-41400: the child takes the mouse's drag as a finger's (`App::wants_mouse_drag`).
+    pub fn wants_mouse_drag(&self) -> bool {
+        self.app.wants_mouse_drag()
     }
 
     /// Is this event one of the child's hit regions?
@@ -106,7 +131,21 @@ impl Embedded {
                 self.focused = true;
                 Some(self.forward(ev, cx))
             }
-            Event::Scroll(_) | Event::ScrollPx(_) if self.focused => Some(self.forward(ev, cx)),
+            Event::Scroll(_) | Event::ScrollPx(_) | Event::ScrollX(_) if self.focused => Some(self.forward(ev, cx)),
+            // KI-42401: two fingers over the child zoom it (the SDK Board's graph); the end of that pinch is its too
+            Event::Pinch { x, y, .. } if self.pinching || self.rect.contains(*x, *y) => {
+                self.pinching = true;
+                Some(self.forward(ev, cx))
+            }
+            Event::PinchEnd { .. } if self.pinching => {
+                self.pinching = false;
+                Some(self.forward(ev, cx))
+            }
+            // KI-41400: a finger (or the mouse's drag told as one) that went down over the child drags in it: pan, move a box, join by the handle
+            Event::Touch(phase, x, y) if self.touching || (*phase == TouchPhase::Down && self.rect.contains(*x, *y)) => {
+                self.touching = matches!(phase, TouchPhase::Down | TouchPhase::Move);
+                Some(self.forward(ev, cx))
+            }
             Event::Key(Key::Esc) if self.focused => {
                 self.focused = false;
                 Some(Out::GaveKeyboard)
@@ -130,3 +169,15 @@ impl Embedded {
         self.app.wants_redraw()
     }
 }
+
+#[cfg(test)]
+impl Embedded {
+    /// Tests: say where the child was last drawn, without drawing it.
+    pub fn set_rect_for_test(&mut self, r: R) {
+        self.rect = r;
+    }
+}
+
+#[cfg(test)]
+#[path = "embed_tests.rs"]
+pub(crate) mod tests;

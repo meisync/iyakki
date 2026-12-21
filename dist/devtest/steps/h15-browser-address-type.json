@@ -1,0 +1,71 @@
+{
+ "name": "h15 (not in the map): BROWSER address bar: text typed (never Enter, nothing loaded) seen on a screenshot, Browser text is private; erased with Backspace",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "BROWSER"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "type": "rust lang"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "screenshot": "typed.png"
+  },
+  {
+   "key": "End"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "screenshot": "erased.png"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

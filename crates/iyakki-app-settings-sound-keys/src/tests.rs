@@ -366,6 +366,20 @@ fn sound_the_microphone_test_needs_a_microphone() {
 }
 
 #[test]
+fn sound_the_player_line_switches_between_the_built_in_player_and_aplay_and_is_audited() {
+    let m = MemSound::new();
+    let mut h = host(Box::new(SoundPanel::new(Box::new(m.clone()))), 1280, 3000);
+    assert!(!m.0.borrow().info.player_builtin, "aplay (old) until chosen");
+    act(&mut h, "Player: built-in (new) / aplay (old)");
+    assert!(m.0.borrow().info.player_builtin);
+    assert!(says(&mut h, "Player: built-in (new)."));
+    assert_eq!(m.0.borrow().base.audits.last().cloned(), Some(("settings.sound.player_engine".to_string(), "built-in".to_string())));
+    act(&mut h, "Player: built-in (new) / aplay (old)");
+    assert!(!m.0.borrow().info.player_builtin);
+    assert_eq!(m.0.borrow().base.audits.last().cloned(), Some(("settings.sound.player_engine".to_string(), "aplay".to_string())));
+}
+
+#[test]
 fn sound_the_advanced_rows_save_the_mixer_the_browser_route_the_offset_and_the_boost() {
     let m = MemSound::new();
     let mut h = host(Box::new(SoundPanel::new(Box::new(m.clone()))), 1280, 3000);
@@ -484,6 +498,8 @@ fn keyboard_choices_switches_and_sliders_are_saved_applied_and_audited() {
     assert_eq!(m.0.borrow().values["mouse_speed"], 105);
     act(&mut h, "Home swipe fingers: 3 fingers");
     assert_eq!(m.0.borrow().values["swipe_fingers"], 3);
+    act(&mut h, "Two and three fingers swipe on a touch screen");
+    assert_eq!(m.0.borrow().values["touch_swipe"], 0, "on to start with, the click turns it off");
     act(&mut h, "Delay: 300 ms");
     assert_eq!(m.0.borrow().values["repeat_delay"], 2);
     act(&mut h, "Function keys: Media keys first (Fn + F-key gives F1 to F12)");
@@ -492,7 +508,8 @@ fn keyboard_choices_switches_and_sliders_are_saved_applied_and_audited() {
     assert_eq!(a[1], ("settings.keyboard".to_string(), "Tap to click=off".to_string()));
     assert_eq!(a[2], ("settings.keyboard".to_string(), "Mouse speed=105".to_string()));
     assert_eq!(a[3].1, "Home swipe fingers=3 fingers");
-    assert_eq!(a[4].1, "Delay=300 ms");
+    assert_eq!(a[4].1, "Two and three fingers swipe on a touch screen=off");
+    assert_eq!(a[5].1, "Delay=300 ms");
 }
 
 // F-SDK-2462: the on-screen keyboard button is a choice (Automatic, Always, Never); written before the row existed.

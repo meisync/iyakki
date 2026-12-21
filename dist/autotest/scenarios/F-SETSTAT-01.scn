@@ -2,7 +2,7 @@
 # Needs a machine with a Bluetooth controller that is switched off. Safety: only clicks on named buttons, no key or text is sent beyond the page search after expect-focus.
 row: F-SETSTAT-01
 targets: real hw:macmini2014
-feature-sha: 771da04c14bc8462
+feature-sha: d34e1c5f24c28c76
 doc: The Settings Bluetooth page draws the answer under its heading: with the radio off a scan asks first, in the quiet accent colour and not as a red error
 clause: 1 the Bluetooth page draws its answer line under the heading; a first step ("Turn Bluetooth on first.") is a quiet line
 not-covered: the scanning progress line and the scan popup (Rescan and OK) are not in this scenario: they need the switch at the top right turned on, which has no label to click, and a tap by coordinates is not used here

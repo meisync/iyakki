@@ -25,6 +25,10 @@ const SWITCH: &str = "resume-after-crash.enabled";
 pub const HANDOVER_SECS: u64 = 120;
 const HANDOVER: &str = "live-handover.json";
 const OPEN: &str = "session-open.json";
+/// A refresh that changes nothing but the time is written at most this often (seconds). A ticket lives [`MAX_AGE`] seconds after its last refresh, so
+/// a third of that keeps every ticket fresh while the machine is idle and writes the disk 15 times less than every two seconds (owner report 2026-12-20:
+/// constant writes on an idle machine; the 132-byte live record and the open marker were rewritten and synced about every 2 seconds).
+pub const REFRESH_SECS: u64 = 30;
 /// F-SDK-4901: the apps each signed-in person has open, kept whatever the developer switch says (see [`Resume::remember_live`]).
 const LIVE: &str = "live-apps.json";
 
@@ -188,6 +192,11 @@ impl Resume {
         if self.boot.is_empty() {
             return Err("the boot id is unknown".into());
         }
+        // the marker is only a sign of life: while the last one is young enough nothing is written
+        let fresh = std::fs::read_to_string(self.dir.join(OPEN)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).is_some_and(|v| v["boot"].as_str() == Some(self.boot.as_str()) && v["seen"].as_u64().is_some_and(|s| now >= s && now - s < REFRESH_SECS));
+        if fresh {
+            return Ok(());
+        }
         let v = serde_json::json!({"boot": self.boot, "seen": now});
         let (p, tmp) = (self.dir.join(OPEN), self.dir.join(format!("{OPEN}.tmp")));
         let res = (|| -> std::io::Result<()> {
@@ -260,6 +269,16 @@ impl Resume {
 
     /// The screen says the person is still here: refresh the record and name them as the person on the screen, keeping the apps and items.
     pub fn touch_live(&self, user: &str, now: u64) -> Result<(), String> {
+        if self.boot.is_empty() || user.is_empty() || user.len() > 64 || user.chars().any(char::is_control) {
+            return Err("nothing is kept for this person".into());
+        }
+        // nothing but the time would change: leave the file alone while the last refresh is young enough (see REFRESH_SECS)
+        let young = std::fs::read_to_string(self.dir.join(LIVE)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).is_some_and(|v| {
+            v["boot"].as_str() == Some(self.boot.as_str()) && v["screen"].as_str() == Some(user) && v["people"][user]["seen"].as_u64().is_some_and(|s| now >= s && now - s < REFRESH_SECS)
+        });
+        if young {
+            return Ok(());
+        }
         self.write_live(user, None, None, now)
     }
 
@@ -271,6 +290,11 @@ impl Resume {
     /// The items alone (the apps kept stay; items of unlisted apps are dropped).
     pub fn update_live_items(&self, user: &str, items: &[(String, String)], now: u64) -> Result<(), String> {
         self.write_live(user, None, Some(items), now)
+    }
+
+    #[cfg(test)]
+    fn live_of_for_test(&self, user: &str) -> Vec<String> {
+        self.live_people().get(user).and_then(|v| v["apps"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())).unwrap_or_default()
     }
 
     /// The person the last refresh of the live record named (the one on the screen), if the record is of this boot.
@@ -605,6 +629,64 @@ mod tests {
         assert!(d.join("live-apps.json").exists());
         // a bad name or an unknown boot writes nothing
         assert!(r.remember_live("", &[], &[], 1).is_err() && Resume::with_boot(&d, "").remember_live("alice", &[], &[], 1).is_err());
+    }
+
+    /// Owner report 2026-12-20 (constant disk writes on an idle machine). Written first (red: both rewrote the file on every call).
+    #[test]
+    fn a_refresh_that_changes_only_the_time_writes_the_file_at_most_every_refresh_secs() {
+        let d = tmp("refresh-throttle");
+        let r = Resume::with_boot(&d, "boot-1");
+        let seen = |f: &str, who: Option<&str>| -> u64 {
+            let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(d.join(f)).unwrap()).unwrap();
+            match who { Some(u) => v["people"][u]["seen"].as_u64().unwrap(), None => v["seen"].as_u64().unwrap() }
+        };
+        r.touch_live("alice", 100).unwrap();
+        r.note_open(100).unwrap();
+        for t in [102, 104, 110, 129] {
+            r.touch_live("alice", t).unwrap();
+            r.note_open(t).unwrap();
+        }
+        assert_eq!((seen(LIVE, Some("alice")), seen(OPEN, None)), (100, 100), "young refreshes wrote nothing");
+        r.touch_live("alice", 100 + REFRESH_SECS).unwrap();
+        r.note_open(100 + REFRESH_SECS).unwrap();
+        assert_eq!((seen(LIVE, Some("alice")), seen(OPEN, None)), (130, 130), "the next refresh is written");
+        // a change is never held back: new apps are written at once, and another person or another boot too
+        r.update_live_apps("alice", &["ide".into()], 131).unwrap();
+        assert_eq!(r.live_of_for_test("alice"), vec!["ide".to_string()]);
+        r.touch_live("bob", 132).unwrap();
+        assert_eq!(seen(LIVE, Some("bob")), 132);
+        // a ticket stays fresh through a whole idle stretch: refreshed every 30 s it is never 90 s old
+        assert!(REFRESH_SECS * 3 <= MAX_AGE);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// F-SDK-9002 (real folder, 2026-12-20): ten idle minutes of one refresh every 2 s are driven against a REAL folder (iyakki-testkit root) and the
+    /// number of times the two files really changed on disk is counted by reading them back after every call. Before the throttle this was 300
+    /// changes of each file; now it is the first write plus one per REFRESH_SECS. Only the time is virtual (the given `now`); the files are real.
+    /// To remove: delete this test; the throttle test above keeps the rule.
+    #[test]
+    fn ten_idle_minutes_of_two_second_refreshes_change_the_real_files_only_once_per_refresh_period() {
+        iyakki_testkit::run("resume-idle-writes", |cx| {
+            let d = cx.root().path().to_path_buf();
+            let r = Resume::with_boot(&d, "boot-1");
+            let read = |f: &str| std::fs::read_to_string(d.join(f)).unwrap_or_default();
+            let (mut live, mut open) = (String::new(), String::new());
+            let (mut live_changes, mut open_changes) = (0u32, 0u32);
+            let start = 1_000u64;
+            let mut t = start;
+            while t < start + 600 {
+                r.touch_live("alice", t).unwrap();
+                r.note_open(t).unwrap();
+                let (l, o) = (read(LIVE), read(OPEN));
+                if l != live { live_changes += 1; live = l; }
+                if o != open { open_changes += 1; open = o; }
+                t += 2;
+            }
+            let most = (600 / REFRESH_SECS + 1) as u32;
+            assert!((1..=most).contains(&live_changes), "{LIVE} changed {live_changes} times in 300 refreshes (at most {most})");
+            assert!((1..=most).contains(&open_changes), "{OPEN} changed {open_changes} times in 300 refreshes (at most {most})");
+            assert!(REFRESH_SECS * 3 <= MAX_AGE, "the ticket never grows older than a refresh period plus the idle step");
+        });
     }
 
     /// F-SDK-4901: the screen refreshes ids and items in separate calls; each keeps the other, and the screen's person is the one named by the last refresh.

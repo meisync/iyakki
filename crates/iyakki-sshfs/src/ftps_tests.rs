@@ -205,7 +205,21 @@ impl Raw {
     }
     /// PASV: the port the server offers.
     fn pasv(&mut self) -> (u16, u16) {
+        // The server answers 425 "try again" when no passive port can be bound at that moment: on a loaded machine another process can hold the number for an instant
+        // (the gate 2026-12-16 saw it once in a long loop of PASV commands, and the next RETR then said 425 instead of 550). A bounded poll asks again; a port that stays
+        // taken is still seen as the refusal, which the test of the full range asserts through `pasv_once`.
+        let (code, text) = wait_for_state(Duration::from_secs(10), || match self.cmd("PASV") {
+            (425, t) if t.contains("try again") => Err(t),
+            other => Ok(other),
+        });
+        Self::offered(code, text)
+    }
+    /// One PASV, no asking again: for the test that the range IS full.
+    fn pasv_once(&mut self) -> (u16, u16) {
         let (code, text) = self.cmd("PASV");
+        Self::offered(code, text)
+    }
+    fn offered(code: u16, text: String) -> (u16, u16) {
         if code != 227 {
             return (code, 0);
         }
@@ -361,7 +375,7 @@ fn paths_cannot_leave_the_folder_by_dots_slashes_links_or_hidden_names() {
     assert_eq!(c.cmd("CDUP").0, 250);
     assert!(c.cmd("PWD").1.contains("\"/\""));
     for bad in ["../top.txt", "/../top.txt", "album/../../top.txt", "//../../Documents/tax.txt", "/etc/passwd", "../../../../etc/passwd", "link_out/tax.txt", "file_link", ".hidden", "/Documents/tax.txt"] {
-        c.pasv();
+        assert_eq!(c.pasv().0, 227, "a passive port for {bad}");
         assert_eq!(c.cmd(&format!("RETR {bad}")).0, 550, "{bad} must not be readable");
         assert_eq!(c.cmd(&format!("SIZE {bad}")).0, 550, "{bad} must not be sized");
     }
@@ -420,7 +434,7 @@ fn data_connections_come_only_from_the_ports_of_the_range_and_only_while_a_trans
     // a second person asking while the port is taken gets a refusal, not another port
     let mut d = Raw::connect(r.port);
     d.login(r.port);
-    let (code, _) = d.pasv();
+    let (code, _) = d.pasv_once();
     assert_eq!(code, 425, "the range is full");
     // a whole transfer over the range works and frees the port again
     let (a, b, bytes) = c.data("RETR song.mp3");

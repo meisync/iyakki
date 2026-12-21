@@ -110,11 +110,10 @@ impl TalesApp {
 
     /// The level bars: they stand as high as the sound is loud while it plays (not while it is paused or waits for a piece).
     pub(crate) fn draw_level(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, view_w: f32) -> f32 {
-        // a port that cannot tell the level (it says 0) draws no bars
-        if self.state.status != Reading::Playing || self.level <= 0.0 {
-            return y;
-        }
-        let level = self.level.clamp(0.0, 1.0);
+        // lane talesui: the room of the bars is ALWAYS there while a reading is on (a flat line of small bars when nothing is heard: a pause, a gap between
+        // sentences, a port that cannot tell the level), so the story below never moves up and down as the bars come and go
+        let sounding = self.state.status == Reading::Playing && self.level > 0.0;
+        let level = if sounding { self.level.clamp(0.0, 1.0) } else { 0.0 };
         let room = m.control_h();
         let bar_w = m.gap(Space::Sm);
         let gap = m.gap(Space::Xs);
@@ -124,7 +123,10 @@ impl TalesApp {
         let x0 = x0 / 2.0;
         for (i, shape) in BAR_SHAPE.iter().enumerate() {
             let h = (room * shape * level).max(bar_w);
-            c.rrect(Rect::new(x0 + i as f32 * (bar_w + gap), y + room - h, bar_w, h), bar_w / 2.0, th.accent);
+            c.rrect(Rect::new(x0 + i as f32 * (bar_w + gap), y + room - h, bar_w, h), bar_w / 2.0, if sounding { th.accent } else { th.dim });
+        }
+        if !sounding {
+            return y + room + m.gap(Space::Md);
         }
         c.hit(Rect::new(x0, y, total, room), Hit::new(A_LEVEL, format!("Sound level: {}%", (level * PERCENT).round()), Role::Text));
         y + room + m.gap(Space::Md)
@@ -135,8 +137,18 @@ impl TalesApp {
     /// The part of a block (its characters) that the sentence being read covers: `base` is where the block starts in the text that is read. White space at both ends is left out.
     fn lit_in(&self, base: usize, text: &str) -> Option<(usize, usize)> {
         self.job.as_ref()?;
+        self.part_in(self.state.range, base, text)
+    }
+
+    /// The part of a block that the word being said covers (the same characters as the sentence's), when the engine gives timing and the word lies in this block.
+    fn word_in(&self, base: usize, text: &str) -> Option<(usize, usize)> {
+        self.job.as_ref()?;
+        self.part_in(self.state.word?, base, text)
+    }
+
+    fn part_in(&self, range: (usize, usize), base: usize, text: &str) -> Option<(usize, usize)> {
         let chars: Vec<char> = text.chars().collect();
-        let (a, b) = self.state.range;
+        let (a, b) = range;
         let (mut a, mut b) = (a.max(base), b.min(base + chars.len()));
         if a >= b {
             return None;
@@ -158,6 +170,8 @@ impl TalesApp {
         let lead = m.leading(size);
         let chars: Vec<char> = text.chars().collect();
         let lit = self.lit_in(base, text);
+        let word = self.word_in(base, text).filter(|w| lit.is_some_and(|l| w.0 >= l.0 && w.1 <= l.1));
+        let word_tint = [th.accent[0], th.accent[1], th.accent[2], WORD_ALPHA];
         let tint = [th.accent[0], th.accent[1], th.accent[2], LIT_ALPHA];
         let pad = m.gap(Space::Xs);
         let mut y = y;
@@ -189,6 +203,16 @@ impl TalesApp {
                 let left = (x0 - pad).max(0.0);
                 let right = (x1 + pad).min(w);
                 c.rrect(Rect::new(left, y, (right - left).max(pad), lead), m.radius(Radius::Sm), tint);
+                // the word being said, on this line when it is on it: the stronger light, from the word's own first letter to its last
+                if let Some((wa, wb)) = word.filter(|(wa, wb)| *wa < at && *wb > s) {
+                    let wf = (wa.max(s) - s).min(line_chars.len());
+                    let wt = (wb.min(at) - s).min(line_chars.len());
+                    let wx0 = if wf == 0 { 0.0 } else { c.measure(size, &line_chars[..wf].iter().collect::<String>(), style) };
+                    let wx1 = c.measure(size, &line_chars[..wt].iter().collect::<String>(), style);
+                    let wl = (wx0 - pad / 2.0).max(0.0);
+                    let wr = (wx1 + pad / 2.0).min(w);
+                    c.rrect(Rect::new(wl, y, (wr - wl).max(pad), lead), m.radius(Radius::Sm), word_tint);
+                }
                 let top = self.lit_at.get().map_or(y, |(t, _)| t);
                 self.lit_at.set(Some((top, y + lead - top)));
             }
@@ -306,10 +330,3 @@ impl TalesApp {
     }
 }
 
-pub(crate) fn tools_player() -> Vec<iyakki_ui_sdk::assistant::ToolSpec> {
-    use iyakki_ui_sdk::assistant::ToolSpec;
-    vec![
-        ToolSpec::new("tales_read_voices", "List the reading voices (id, label, where it runs, speed) and the one in use", "{\"type\":\"object\",\"properties\":{},\"required\":[]}", false),
-        ToolSpec::new("tales_read_voice_set", "Choose the reading voice (id from tales_read_voices) and/or its speed (0.7 to 1.5); a reading that is going on goes on from its sentence with the new voice", "{\"type\":\"object\",\"properties\":{\"voice\":{\"type\":\"string\"},\"speed\":{\"type\":\"number\"}},\"required\":[]}", true),
-    ]
-}

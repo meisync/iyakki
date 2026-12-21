@@ -202,6 +202,66 @@ mod tests {
         assert!(w.line().is_none() && w.sign_in_url().is_none());
     }
 
+    /// A real captive portal and a real open network, as two python HTTP services (F-SDK-2473, 2026-12-19): the check of the person's chosen address
+    /// is a real request over a real socket; the address it finds is then really served.
+    const PORTAL: &str = r#"
+import http.server, socketserver, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        host = self.headers.get("Host")
+        if self.path == "/generate_204":
+            if sys.argv[1].endswith("open"):
+                self.send_response(204); self.end_headers(); return
+            self.send_response(302); self.send_header("Location", "http://" + host + "/login?next=1"); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if self.path.startswith("/login"):
+            b = b"<html><body>Please sign in</body></html>"
+            self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers()
+with socketserver.TCPServer(("127.0.0.1", 0), H) as s:
+    print("PORT", s.server_address[1], flush=True)
+    s.serve_forever()
+"#;
+
+    fn get(addr: &str, path: &str) -> String {
+        use std::io::{Read, Write};
+        let mut c = std::net::TcpStream::connect(addr).expect("the service listens");
+        c.write_all(format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
+        let mut out = String::new();
+        c.read_to_string(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn the_sign_in_check_against_a_real_portal_finds_its_page_and_a_real_open_network_needs_none() {
+        let root = iyakki_testkit::TestRoot::new("portal");
+        let dir = root.dir("data");
+        let Some(portal) = iyakki_testkit::PyHttp::start(&PORTAL.replace("sys.argv[1].endswith(\"open\")", "False"), &root.dir("p")) else { return };
+        let Some(open) = iyakki_testkit::PyHttp::start(&PORTAL.replace("sys.argv[1].endswith(\"open\")", "True"), &root.dir("o")) else { return };
+        let link: Option<LinkJob> = Some(Arc::new(|| Some(LINK.to_string())));
+        // the portal: a redirect to its own login page; the watch keeps the address and the page is really served there
+        std::fs::write(dir.join("wifi-probe.txt"), format!("{} /generate_204\n", portal.addr())).unwrap();
+        let job = probe_job(&dir).expect("the address is a plain host and port");
+        let mut w = LinkWatch::default();
+        settle(&mut w, 100, &link, &Some(job.clone()));
+        settle(&mut w, 104, &link, &Some(job));
+        let url = w.sign_in_url().expect("the real portal's redirect was found");
+        assert_eq!(url, portal.url("/login?next=1"));
+        assert!(w.line().unwrap().contains("wants a sign-in"), "{:?}", w.line());
+        let page = get(&portal.addr(), "/login?next=1");
+        assert!(page.starts_with("HTTP/1.0 200") && page.contains("Please sign in"), "{page}");
+        // the open network answers 204: no sign-in, nothing to open
+        std::fs::write(dir.join("wifi-probe.txt"), format!("{} /generate_204\n", open.addr())).unwrap();
+        let job = probe_job(&dir).unwrap();
+        assert_eq!(job(), PortalState::Open);
+        // nothing listens at the address: the check says it could not tell, never that a sign-in is wanted
+        drop(open);
+        match job() {
+            PortalState::Unknown(why) => assert!(why.contains("no connection"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
     #[test]
     fn the_check_address_comes_only_from_the_file_and_must_be_a_plain_host() {
         let d = std::env::temp_dir().join(format!("iyakki-probe-set-{}", std::process::id()));

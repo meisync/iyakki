@@ -337,3 +337,64 @@ fn media_keys_have_short_names_and_text_sizes_are_words_or_factors() {
         assert_eq!(text_size_level(w), None, "{w}");
     }
 }
+
+/// KI-9701 (D-FABLE-04 a): `input text` is refused in the core when the screen being drawn has no focused text field, so letters are never
+/// read as a page's shortcuts; a key goes through as before, and text into a focused field (a password field too, then by its own rule) works.
+#[test]
+fn text_is_refused_when_no_text_field_has_the_focus_and_a_key_is_not() {
+    use super::state::RawField;
+    let r = rig("devtools-text-focus");
+    let (a, k) = (admin(), key("laptop", "root", &[Scope::Input]));
+    let send = |b: Value| call(&r, &k, &a, "POST", "/v1/dev/input", &[], b.to_string().as_bytes()).unwrap();
+    // no screen is being drawn: nothing to check against, as before
+    assert_eq!(send(json!({"kind":"text","text":"hi"})).status, 200);
+    assert_eq!(input::take(&r.dir), vec![InputEv::Text("hi".into())]);
+    // a screen with no focused field: refused with a plain sentence, nothing queued; a shortcut by `key` is fine
+    let rect = Rect { x: 190.0, y: 135.0, w: 300.0, h: 30.0 };
+    let mut raw = Raw { app: "Settings".into(), page: "Developer mode".into(), size: (1280, 720), fields: vec![RawField { rect, focused: false, secret: false }], ..Default::default() };
+    state::local_heartbeat(&r.dir);
+    state::local_publish(&r.dir, &raw);
+    let o = send(json!({"kind":"text","text":"platform"}));
+    assert_eq!(o.status, 403, "{}", body(&o));
+    assert!(body(&o).contains("No text field has the focus") && body(&o).contains("input key"), "{}", body(&o));
+    assert!(input::take(&r.dir).is_empty(), "nothing reached the page");
+    assert_eq!(send(json!({"kind":"key","name":"p"})).status, 200);
+    assert_eq!(input::take(&r.dir), vec![InputEv::Key("p".into())]);
+    // a focused text field: as before
+    raw.fields[0].focused = true;
+    state::local_publish(&r.dir, &raw);
+    assert_eq!(send(json!({"kind":"text","text":"hello"})).status, 200);
+    assert_eq!(input::take(&r.dir), vec![InputEv::Text("hello".into())]);
+    // a focused password field is a field: the password rule decides, and the sentence of the answer never holds the text
+    raw.fields[0].secret = true;
+    state::local_publish(&r.dir, &raw);
+    input::set_secret_focus(&r.dir, true);
+    let o = send(json!({"kind":"text","text":"hunter2 and more"}));
+    assert_eq!(o.status, 403);
+    assert!(body(&o).contains("password") && !body(&o).contains("hunter2"), "{}", body(&o));
+    input::set_secret_focus(&r.dir, false);
+    state::clear(&r.dir);
+}
+
+/// KI-48206: `iyakki dev input text --newline-shift 'a\nb'` sends the lines as text with a Shift+Enter between them, so a chat box that sends
+/// on Enter gets one message of several lines; without the flag the text goes as one request, as before.
+#[test]
+fn text_with_newline_shift_is_lines_joined_by_shift_enter() {
+    use super::cli_adb::text_bodies;
+    let t = |w: &[&str]| text_bodies(&args(w));
+    assert_eq!(t(&["input", "text", "one line"]).unwrap(), vec![json!({"kind":"text","text":"one line"})]);
+    assert_eq!(t(&["input", "text", "a\nb"]).unwrap(), vec![json!({"kind":"text","text":"a\nb"})], "the old way is kept");
+    assert_eq!(
+        t(&["input", "text", "--newline-shift", "a\nb\n\nc"]).unwrap(),
+        vec![
+            json!({"kind":"text","text":"a"}),
+            json!({"kind":"key","name":"Shift+Enter"}),
+            json!({"kind":"text","text":"b"}),
+            json!({"kind":"key","name":"Shift+Enter"}),
+            json!({"kind":"key","name":"Shift+Enter"}),
+            json!({"kind":"text","text":"c"}),
+        ]
+    );
+    assert_eq!(t(&["input", "text", "--newline-shift", "--", "-x\ny"]).unwrap().len(), 3, "after a bare -- too");
+    assert!(t(&["input", "text", "--newline-shift"]).is_err(), "no text is an error");
+}

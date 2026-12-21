@@ -89,3 +89,41 @@ fn the_phones_work_digest_counts_the_persons_background_work_from_the_real_facet
     let other = digest_read(&ask(work(), "mv-other", "work.read", "call 3 mobile.work_digest", &mut audit).result.unwrap());
     assert_eq!((other.running, other.queued, other.waiting, other.blocked), (0, 0, 0, 0), "another person's phone sees none of it");
 }
+
+/// F-MOB-182 (written before the wiring; red: `port_call_with` did not exist). The two browsers' calls are routed by name to the workspace and
+/// feature ports built over the REAL work facet's workspace list and a files port: the folder comes from the core's workspace, the files from the
+/// files port, no new scope, and a core without the files port says so.
+#[test]
+fn the_browse_and_features_calls_reach_the_real_workspace_list_and_a_files_port_by_name_under_the_read_scope() {
+    let _env = iyakki_testkit::EnvGuard::set(&[("IYAKKI_NO_HOST_HOME", Some("1"))]);
+    let cx = crate::apps::tests::cx_with_admin_store("mobile-view-browse");
+    let user = cx.session.user.clone();
+    let root = iyakki_agent::testdir::outside_project("iyakki-mv-ws", "browse");
+    std::fs::write(root.join("FEATURES.md"), "# Feature board\n").unwrap();
+    let root = std::fs::canonicalize(&root).unwrap();
+    let m = cx.tasks_facet().open_for(&user, &root, &root.join("FEATURES.md")).unwrap();
+    m.spawn(iyakki_shared::tasks::NewTask { title: "write the docs".into(), goal: "PRIVATE GOAL".into(), ..Default::default() }).unwrap();
+    let work = || crate::agent().host_probe().work(cx.data_dir());
+    let space = spaces_read(&ask(work(), &user, "work.read", "call 1 agents.workspaces", &mut Vec::new()).result.unwrap()).remove(0);
+    let rel = space.folder.trim_start_matches('/').to_string();
+    let mut files = iyakki_ui_sdk::files::MemFiles::new();
+    files.put(&format!("{rel}/src/lib.rs"), "pub fn a() {}\n");
+    files.put(&format!("{rel}/FEATURES.md"), "| F-X-1 | One | P1 | planned | P1 | 0/0 | none | — | n |\n");
+    let mut audit: Vec<String> = Vec::new();
+    let mut go = |scopes: &str, line: &str, audit: &mut Vec<String>, files: &mut iyakki_ui_sdk::files::MemFiles| Answer::parse(&port_call_with(work(), files, "", &user, scopes, line, &mut |a, d| audit.push(format!("{a} {d}")))).unwrap();
+    let dir = iyakki_mobile_apps::browse::dir_read(&go("work.read", &format!("call 2 browse.dir\t{}\t", space.session), &mut audit, &mut files).result.unwrap());
+    assert_eq!(dir.entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), vec!["src", "FEATURES.md"]);
+    let f = iyakki_mobile_apps::browse::file_read(&go("work.read", &format!("call 3 browse.file\t{}\tsrc/lib.rs", space.session), &mut audit, &mut files).result.unwrap());
+    assert_eq!(f.text, "pub fn a() {}\n");
+    let page = iyakki_mobile_apps::features::page_read(&go("work.read", "call 4 features.page\t\t\t\t0", &mut audit, &mut files).result.unwrap());
+    assert_eq!(page.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec!["F-X-1"]);
+    // no scope: nothing reaches a port; the audit names the call and the missing scope only
+    assert_eq!(go("", &format!("call 5 browse.dir\t{}\t", space.session), &mut audit, &mut files).result.unwrap_err().0, "scope");
+    assert!(audit.iter().any(|l| l == "mobile.call.refused browse.dir lacks work.read"), "{audit:?}");
+    assert!(audit.iter().any(|l| l == &format!("mobile.call.file {} src/lib.rs", space.session)), "{audit:?}");
+    // a core with no files port says so, and the agent inbox calls still go to the inbox
+    let off = Answer::parse(&port_call_over(work(), &user, "work.read", &format!("call 6 browse.dir\t{}\t", space.session), &mut |_, _| {})).unwrap();
+    assert_eq!(off.result.unwrap_err().0, "unavailable");
+    assert!(ask(work(), &user, "work.read", "call 7 agents.agents", &mut audit).result.is_ok());
+    forget_user(cx.data_dir(), &user);
+}

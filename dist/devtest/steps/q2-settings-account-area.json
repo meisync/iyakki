@@ -1,0 +1,143 @@
+{
+ "name": "q2: Settings, the Account area: the page list shows real titles (Vault state, Encrypted home, Secret providers, no raw page ids); Account (signed in, Change password, limits), Vault (unlocked, New secret, no secrets yet), Vault state (key holders), Encrypted home (not encrypted, the button to make it), Secret providers (Add provider), Google Drive (Set the two values) and Google service accounts (Add a key); nothing is typed or changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Account"
+  },
+  {
+   "expect-control": "Vault"
+  },
+  {
+   "expect-control": "Vault state"
+  },
+  {
+   "expect-control": "Encrypted home"
+  },
+  {
+   "expect-control": "Secret providers"
+  },
+  {
+   "expect-control": "Google Drive"
+  },
+  {
+   "expect-control": "Google service accounts"
+  },
+  {
+   "expect-text": "Account"
+  },
+  {
+   "tap": "Account"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Signed in"
+  },
+  {
+   "expect-text": "Change password"
+  },
+  {
+   "expect-text": "Limits"
+  },
+  {
+   "tap": "Vault"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "System vault"
+  },
+  {
+   "expect-text": "Unlocked"
+  },
+  {
+   "expect-text": "New secret"
+  },
+  {
+   "expect-text": "No secrets yet"
+  },
+  {
+   "tap": "Vault state"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Key holders"
+  },
+  {
+   "expect-text": "My vault"
+  },
+  {
+   "tap": "Encrypted home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Not encrypted"
+  },
+  {
+   "expect-text": "Make my home encrypted"
+  },
+  {
+   "tap": "Secret providers"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Add provider"
+  },
+  {
+   "expect-text": "No provider yet"
+  },
+  {
+   "tap": "Google Drive"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Set the two values"
+  },
+  {
+   "tap": "Google service accounts"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Add a key"
+  },
+  {
+   "expect-text": "No service account key is set"
+  },
+  {
+   "expect-no-text": "vault_state"
+  },
+  {
+   "expect-no-text": "encrypted_home"
+  },
+  {
+   "expect-no-text": "secret_providers"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

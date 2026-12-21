@@ -12,11 +12,17 @@ pub struct ContextOptions {
     pub use_skills: bool,
     /// Skills that are always included, before the one chosen by similarity (at most three pinned): the stack's language skill, the k3s practices.
     pub pinned_skills: Vec<String>,
+    /// The apps open on the person's screen now: an app's declared skill is offered while its app is open (F-ASSIST-58).
+    #[serde(default)]
+    pub open_apps: Vec<String>,
+    /// Apps the person's role may not use: their skills are never offered.
+    #[serde(default)]
+    pub hidden_apps: Vec<String>,
 }
 
 impl Default for ContextOptions {
     fn default() -> Self {
-        Self { window: 12, memory_k: 3, docs_k: 4, use_docs: false, use_skills: true, pinned_skills: Vec::new() }
+        Self { window: 12, memory_k: 3, docs_k: 4, use_docs: false, use_skills: true, pinned_skills: Vec::new(), open_apps: Vec::new(), hidden_apps: Vec::new() }
     }
 }
 

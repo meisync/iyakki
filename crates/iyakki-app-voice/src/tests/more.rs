@@ -279,3 +279,216 @@ fn the_open_file_form_and_the_chooser_stay_inside_the_pane_and_every_control_is_
         }
     }
 }
+
+// ---- F-VOICE-04 (word highlight, test first): the word being said is lit inside the lit sentence
+
+fn chars_of(h: &Host<VoiceApp>, w: (usize, usize)) -> String {
+    h.app.text().chars().skip(w.0).take(w.1 - w.0).collect()
+}
+
+#[test]
+fn the_word_being_said_is_lit_inside_the_sentence_follows_the_reading_and_the_speed_change_and_goes_out_with_it() {
+    let mem = MemVoice::demo();
+    mem.set_word_timing(true);
+    let mut h = host(&mem, 800, 700);
+    type_text(&mut h, TEXT);
+    assert_eq!(h.app.word(), None);
+    ctrl(&mut h, UiKey::Enter);
+    let first = h.app.word().expect("the first word is lit");
+    assert_eq!(chars_of(&h, first), "The");
+    let sentence = h.app.lit().unwrap();
+    assert!(first.0 >= sentence.0 && first.1 <= sentence.1, "the word is inside the sentence");
+    let mut seen = vec!["The".to_string()];
+    for _ in 0..8 {
+        mem.step_word();
+        tick(&mut h);
+        if let Some(w) = h.app.word() {
+            seen.push(chars_of(&h, w));
+        }
+    }
+    assert_eq!(&seen[..6], ["The", "sun", "is", "a", "star", "It"], "the word follows the voice, into the next sentence: {seen:?}");
+    // Slower/Faster restart the sentence with the new speed: the word is lit again from the sentence's reading
+    tap(&mut h, "Slower");
+    assert!(h.app.word().is_some() && h.app.lit().is_some(), "{:?}", mem.calls());
+    // next and previous sentence take the word along
+    press(&mut h, UiKey::Char(']'));
+    let w = h.app.word().unwrap();
+    assert!(w.0 >= h.app.lit().unwrap().0 && w.1 <= h.app.lit().unwrap().1);
+    // a stop puts both out
+    press(&mut h, UiKey::Esc);
+    assert_eq!((h.app.lit(), h.app.word()), (None, None));
+}
+
+#[test]
+fn a_paused_reading_keeps_the_word_lit_where_it_was_and_resume_goes_on_from_it() {
+    let mem = MemVoice::demo();
+    mem.set_word_timing(true);
+    let mut h = host(&mem, 800, 700);
+    type_text(&mut h, TEXT);
+    ctrl(&mut h, UiKey::Enter);
+    mem.step_word();
+    tick(&mut h);
+    tap(&mut h, "Pause");
+    let at = h.app.word();
+    assert_eq!(chars_of(&h, at.unwrap()), "sun");
+    mem.step_word();
+    tick(&mut h);
+    assert_eq!(h.app.word(), at, "paused: the word does not move");
+    tap(&mut h, "Resume");
+    mem.step_word();
+    tick(&mut h);
+    assert_eq!(chars_of(&h, h.app.word().unwrap()), "is");
+}
+
+#[test]
+fn an_engine_without_timing_lights_the_sentence_only_and_draws_no_word() {
+    let mem = MemVoice::demo();
+    let mut h = host(&mem, 800, 700);
+    type_text(&mut h, TEXT);
+    ctrl(&mut h, UiKey::Enter);
+    mem.step_word();
+    tick(&mut h);
+    assert!(h.app.lit().is_some(), "the sentence is lit");
+    assert_eq!(h.app.word(), None, "no timing: no word, and no error shown");
+    assert!(h.app.message().is_none(), "{:?}", h.app.message());
+}
+
+#[test]
+fn the_word_of_a_read_selection_is_where_it_is_in_the_whole_text_and_tamil_words_count_characters() {
+    let mem = MemVoice::demo();
+    mem.set_word_timing(true);
+    let mut h = host(&mem, 800, 700);
+    type_text(&mut h, "Alpha one. Beta two. Gamma three.");
+    select_last_chars(&mut h, "Gamma three.".chars().count());
+    tap(&mut h, "Read selection");
+    assert_eq!(chars_of(&h, h.app.word().unwrap()), "Gamma", "an offset selection: the word is placed in the whole text");
+    h.app.stop_reading();
+    h.app.set_text(TAMIL);
+    ctrl(&mut h, UiKey::Enter);
+    let w = h.app.word().expect("a Tamil word");
+    assert_eq!(chars_of(&h, w), "\u{0B87}\u{0BA4}\u{0BC1}");
+    assert_eq!(w, (0, 3));
+}
+
+#[test]
+fn the_lit_word_is_drawn_over_the_lit_sentence_at_three_sizes_and_text_1x_and_3x() {
+    for (_, w, hh) in SIZES {
+        for scale in [1.0f32, 3.0] {
+            let mem = MemVoice::demo();
+            mem.set_word_timing(true);
+            let mut h = host(&mem, w, hh);
+            h.text_scale = scale;
+            type_text(&mut h, TEXT);
+            let before = h.record().ops.iter().filter(|o| matches!(o, Op::Rect(..))).count();
+            ctrl(&mut h, UiKey::Enter);
+            let sentence_only = {
+                mem.set_word_timing(false);
+                tick(&mut h);
+                h.record().ops.iter().filter(|o| matches!(o, Op::Rect(..))).count()
+            };
+            mem.set_word_timing(true);
+            tick(&mut h);
+            let with_word = h.record().ops.iter().filter(|o| matches!(o, Op::Rect(..))).count();
+            assert!(h.app.lit().is_some() && sentence_only >= before.saturating_sub(1), "the sentence is lit at {w}x{hh} x{scale}");
+            assert!(with_word > sentence_only, "the word adds a light at {w}x{hh} x{scale}: {with_word} vs {sentence_only}");
+        }
+    }
+}
+
+// ---- lane voicespeed 2026-12-17: speed buttons never touch the text, presets, chat tool ----
+
+#[test]
+fn pressing_slower_or_faster_never_adds_a_line_to_the_text_box() {
+    let mem = MemVoice::demo();
+    let mut h = host(&mem, 800, 700);
+    type_text(&mut h, TEXT);
+    assert!(h.app.text().ends_with("hot. Planets go round it."));
+    let before = h.app.text();
+    // a tap (the box still has the keyboard)
+    tap(&mut h, "Slower");
+    tap(&mut h, "Faster");
+    assert_eq!(h.app.text(), before, "a tap changed the text");
+    assert_eq!(h.app.text().lines().count(), 1, "a tap added a line");
+    // the press of a focused button: the host gives the app the action, and the Enter that went with it on some screens is not text
+    h.event(&UiEvent::Action(7));
+    h.event(&UiEvent::Action(8));
+    assert_eq!(h.app.text(), before);
+    // the press of a control takes the keyboard out of the box: the Enter (or space) that comes with a press on some screens starts no line
+    tap(&mut h, "Slower");
+    assert!(!h.app.box_has_keyboard(), "the box kept the keyboard after a press");
+    h.event(&UiEvent::Key(UiKey::Enter));
+    assert_eq!(h.app.text(), before, "an Enter after the press went into the box");
+    assert!(h.app.box_has_keyboard(), "Enter gives the keyboard back to the box, without a line");
+    // typing still works, and a plain Enter in the box is still a new line (the person asked for it)
+    h.event(&UiEvent::Key(UiKey::Enter));
+    assert_eq!(h.app.text(), format!("{before}\n"));
+    tap(&mut h, "Faster");
+    h.event(&UiEvent::Key(UiKey::Char(' ')));
+    assert_eq!(h.app.text(), format!("{before}\n"), "a space after the press went into the box");
+}
+
+#[test]
+fn speed_presets_are_buttons_and_the_active_one_is_marked() {
+    let mem = MemVoice::demo();
+    let mut h = host(&mem, 800, 700);
+    type_text(&mut h, TEXT);
+    let l = h.record();
+    for name in ["0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x"] {
+        assert!(has_control(&l, name) || has_control(&l, &format!("{name} (current)")), "no preset {name}: {:?}", names(&l));
+    }
+    assert!(has_control(&l, "1x (current)"), "{:?}", names(&l));
+    tap(&mut h, "1.25x");
+    assert!((h.app.speed() - 1.25).abs() < 0.001);
+    assert!(has_control(&h.record(), "1.25x (current)"));
+    tap(&mut h, "2x");
+    assert!((h.app.speed() - 2.0).abs() < 0.001, "{}", h.app.speed());
+    tap(&mut h, "0.5x");
+    assert!((h.app.speed() - 0.5).abs() < 0.001, "{}", h.app.speed());
+    assert!(has_text(&h.record(), "Speed 0.50x"));
+    // the steps still work inside the range and stop at its ends
+    tap(&mut h, "Faster");
+    assert!((h.app.speed() - 0.55).abs() < 0.001);
+    tap(&mut h, "2x");
+    tap(&mut h, "Faster");
+    assert!((h.app.speed() - 2.0).abs() < 0.001);
+    // a preset while it reads restarts the sentence at the new speed
+    tap(&mut h, "1x");
+    ctrl(&mut h, UiKey::Enter);
+    tap(&mut h, "1.5x");
+    assert!(calls_with(&mem, "read_start").last().unwrap().contains("local 1.50"), "{:?}", mem.calls());
+}
+
+#[test]
+fn the_speed_tool_takes_the_presets_and_refuses_outside_the_range() {
+    let mem = MemVoice::demo();
+    let mut a = app(&mem);
+    for (s, shown) in [(0.5, "0.50x"), (2.0, "2.00x"), (0.75, "0.75x")] {
+        let r = a.run_tool("voice_read_speed_set", &format!("{{\"speed\":{s}}}")).unwrap();
+        assert!(r.contains(shown), "{r}");
+    }
+    let err = a.run_tool("voice_read_speed_set", "{\"speed\":2.5}").unwrap_err();
+    assert!(err.contains("0.5") && err.contains("2"), "{err}");
+    assert!(a.run_tool("voice_read_speed_set", "{\"speed\":0.3}").is_err());
+}
+
+#[test]
+fn the_speed_is_kept_in_the_voice_settings_and_read_back_when_the_app_opens() {
+    let mem = MemVoice::demo();
+    mem.set_saved_speed(Some(1.5));
+    let mut h = host(&mem, 800, 700);
+    assert!((h.app.speed() - 1.5).abs() < 0.001, "the saved speed is the start");
+    assert!(has_control(&h.record(), "1.5x (current)"));
+    tap(&mut h, "0.75x");
+    tap(&mut h, "Faster");
+    assert_eq!(calls_with(&mem, "save_speed"), ["save_speed 0.75", "save_speed 0.80"]);
+    // another run of the app starts at what was kept; a saved value outside the range is held to it
+    let h2 = host(&mem, 800, 700);
+    assert!((h2.app.speed() - 0.8).abs() < 0.001);
+    mem.set_saved_speed(Some(9.0));
+    assert!((host(&mem, 800, 700).app.speed() - 2.0).abs() < 0.001);
+    // a deferred app (the tile) reads it at its first look
+    mem.set_saved_speed(Some(0.5));
+    let mut d = VoiceApp::deferred(Box::new(mem.clone()));
+    d.look();
+    assert!((d.speed() - 0.5).abs() < 0.001);
+}

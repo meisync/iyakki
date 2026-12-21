@@ -1,0 +1,59 @@
+{
+ "name": "q2: RADIO: the languages with a count on each, search, the player card at standby with Previous, Play or stop, Next and the volume steps; Tamil opens its stations; nothing is played",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RADIO"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Nothing is playing"
+  },
+  {
+   "expect-text": "Search languages"
+  },
+  {
+   "expect-text": "My stations"
+  },
+  {
+   "expect-control": "Tamil"
+  },
+  {
+   "expect-control": "Telugu"
+  },
+  {
+   "expect-control": "Previous"
+  },
+  {
+   "expect-control": "Play or stop"
+  },
+  {
+   "expect-control": "Next"
+  },
+  {
+   "expect-control": "Volume 50%"
+  },
+  {
+   "expect-control": "+ Add station (n)"
+  },
+  {
+   "expect-text": "VOLUME"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

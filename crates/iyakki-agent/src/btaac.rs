@@ -67,7 +67,7 @@ impl Pipe {
             .stdout(Stream::Piped)
             .stderr(Stream::Piped)
             .spawn_retrying(51, std::time::Duration::from_millis(20))
-            .map_err(|e| format!("cannot start the audio and video add-on: {e}"))?;
+            .map_err(|e| format!("cannot start ffmpeg (Media player): {e}"))?;
         let mut stdin = child.stdin.take().ok_or("the audio add-on has no input")?;
         let mut stdout = child.stdout.take().ok_or("the audio add-on has no output")?;
         let mut stderr = child.stderr.take().ok_or("the audio add-on has no error output")?;

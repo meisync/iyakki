@@ -44,9 +44,15 @@ pub struct RunRequest {
     /// KI-3938: the private config folder of this run when Claude Code's login lives in the person's vault. It is the program's `CLAUDE_CONFIG_DIR`;
     /// when the run ends (or this request is dropped on any path) a refreshed credential goes back to the vault and the folder is removed.
     pub claude_folder: Option<iyakki_extagentx::vaultlogin::RunFolder>,
+    /// KI-32300: the prompt of a FRESH session when the vendor no longer has the one in `resume`: the chat's own history and this message. `None`: the message alone.
+    pub fresh_prompt: Option<Arc<dyn Fn() -> String + Send + Sync>>,
 }
 
 /// The rules every external agent gets on top of the PROJECT STATE and skills (the built-in assistant has the same ones).
+/// HP 2026-12-19 (the owner's RealTimeChat prompt): how an outside agent builds and runs a repository in the cluster when the computer has no
+/// container engine. Every tool named here asks the person on its own card.
+pub const CLUSTER_BUILD_RULE: &str = "- To run a repository in k3s: this computer has no docker, podman or buildah and none may be installed; never run npm, pip or a build of the repository on the computer. Write a Dockerfile in its folder, check mcp__iyakki__image_builder_status, then build the image IN THE CLUSTER with mcp__iyakki__image_build (folder, name, port, the licence from the repository); it returns the pinned image name. Then mcp__iyakki__k8s_apply one manifest with that image: a Deployment (restart policy Always, imagePullPolicy IfNotPresent), a PersistentVolumeClaim for the data it keeps, a Service of type NodePort, and its database as its own Deployment with a PersistentVolumeClaim; check with mcp__iyakki__deploy_status and mcp__iyakki__k8s_logs. The map port feature is mcp__iyakki__domain_route_add (to the NodePort), with mcp__iyakki__domain_cert_generate for a self-signed certificate and mcp__iyakki__domains_listener_set to serve it; a custom certificate is loaded by the person in Settings, Domains. Tell the person the address.\n";
+
 pub fn rules(label: &str, mode: Mode) -> String {
     let mut s = format!(
         "\n\nYou are {label}, running inside IYAKKI's AI IDE for the person who is watching this chat.\n\
@@ -59,6 +65,7 @@ pub fn rules(label: &str, mode: Mode) -> String {
     );
     if mode == Mode::Bridged {
         s.push_str("- IYAKKI's tools are the `mcp__iyakki__*` tools. Use mcp__iyakki__k8s_*, mcp__iyakki__deploy_* and mcp__iyakki__run_command for the cluster, containers and other commands; kubectl, k3s, kubeadm, docker rm and sudo are refused in the raw shell. Each action may wait for the person to approve it; if one is denied, do not retry it.\n");
+        s.push_str(CLUSTER_BUILD_RULE);
         s.push_str(&format!("- {}\n", crate::jobtools::EXTERNAL_RULE));
         s.push_str(&format!("- {}\n", crate::pendingtools::EXTERNAL_RULE));
         s.push_str("- To make and publish an IYAKKI app: tile_scaffold, edit the web files, tile_test, then tile_ship (one step: check, pack, sign, publish; the person sees one approval card). Tile apps are plain HTML, CSS and JavaScript, never Rust, Python, Docker or k3s. Keys and tokens are kept by IYAKKI: never ask the person for them. tile_pack, store_validate, store_publish and tile_install_dev exist for single steps.\n");
@@ -113,11 +120,96 @@ pub fn start(req: RunRequest) -> RunHandle {
     let (dtx, drx) = channel();
     let cancel = Arc::new(AtomicBool::new(false));
     let c2 = cancel.clone();
-    std::thread::spawn(move || drive(req, etx, drx, c2));
+    std::thread::spawn(move || drive_with_fallback(req, etx, drx, c2));
     RunHandle { events: erx, decisions: dtx, cancel, pause: None }
 }
 
-fn drive(req: RunRequest, etx: Sender<RunEvent>, drx: std::sync::mpsc::Receiver<(String, crate::agent::Verdict)>, cancel: Arc<AtomicBool>) {
+/// What the vendor's program says when the session of `--resume` is not there (Claude Code: `No conversation found with session ID: <id>`).
+pub fn session_lost(text: &str) -> bool {
+    text.to_ascii_lowercase().contains("no conversation found with session id")
+}
+
+/// The one plain line the chat shows when the vendor's session was gone and a new one was started.
+pub const SESSION_LOST_LINE: &str = "The earlier session of the agent was gone, so I started a new one with this chat's history.";
+
+/// KI-32300: a run that resumes a vendor session the vendor no longer has does not end in a red error. The stale id is dropped, ONE new run
+/// starts with the chat's own history as its prompt, one plain line says so and one audit line (no content, no id) records it. A second failure is shown as it is.
+fn drive_with_fallback(req: RunRequest, etx: Sender<RunEvent>, drx: std::sync::mpsc::Receiver<(String, crate::agent::Verdict)>, cancel: Arc<AtomicBool>) {
+    if req.resume.is_none() {
+        // KI-50901: nothing to resume (a new agent after a model switch, or a turn that failed first): the first prompt is the chat's record, not the bare message
+        let mut req = req;
+        req.prompt = iyakki_shared::assistrun::first_prompt(&req.prompt, None, req.fresh_prompt.as_ref().map(|f| &**f as &dyn Fn() -> String));
+        drive(&req, etx, drx, cancel);
+        return;
+    }
+    // the person's answers to approval cards go to whichever attempt is running
+    let to_run: Arc<std::sync::Mutex<Sender<(String, crate::agent::Verdict)>>> = {
+        let (tx, _rx) = channel();
+        Arc::new(std::sync::Mutex::new(tx))
+    };
+    let (d1tx, d1rx) = channel();
+    *to_run.lock().unwrap_or_else(|e| e.into_inner()) = d1tx;
+    {
+        let to_run = to_run.clone();
+        std::thread::spawn(move || {
+            while let Ok(m) = drx.recv() {
+                let _ = to_run.lock().unwrap_or_else(|e| e.into_inner()).send(m);
+            }
+        });
+    }
+    let lost = AtomicBool::new(false);
+    std::thread::scope(|sc| {
+        let (e1tx, e1rx) = channel();
+        let (req_ref, cancel1) = (&req, cancel.clone());
+        sc.spawn(move || drive(req_ref, e1tx, d1rx, cancel1));
+        while let Ok(ev) = e1rx.recv() {
+            match &ev {
+                RunEvent::Failed { error } if session_lost(error) => lost.store(true, Ordering::SeqCst),
+                RunEvent::Note { text } if session_lost(text) => {}
+                _ => {
+                    let _ = etx.send(ev);
+                }
+            }
+        }
+    });
+    if !lost.load(Ordering::SeqCst) || cancel.load(Ordering::SeqCst) {
+        return;
+    }
+    (req.audit)("extagent.session_lost", &format!("{} resumed a session the agent no longer has; one new session is started with the chat's history", req.agent.label()));
+    let _ = etx.send(RunEvent::Note { text: SESSION_LOST_LINE.into() });
+    let second = RunRequest {
+        agent: req.agent.clone(),
+        workspace: req.workspace.clone(),
+        prompt: req.fresh_prompt.as_ref().map_or_else(|| req.prompt.clone(), |f| f()),
+        system: req.system.clone(),
+        model: req.model.clone(),
+        resume: None,
+        tools: req.tools.clone(),
+        limits: req.limits.clone(),
+        allow_auto: req.allow_auto,
+        key: req.key.clone(),
+        audit: req.audit.clone(),
+        exe: req.exe.clone(),
+        on_session: req.on_session.clone(),
+        on_usage: req.on_usage.clone(),
+        no_tools: req.no_tools,
+        hands_off: req.hands_off.clone(),
+        boxes: req.boxes.clone(),
+        claude_folder: None,
+        fresh_prompt: None,
+    };
+    // the same private config folder (the credential, the sessions folder): it stays with the first request until this function ends
+    let (d2tx, d2rx) = channel();
+    *to_run.lock().unwrap_or_else(|e| e.into_inner()) = d2tx;
+    drive_ref(&req, &second, etx, d2rx, cancel);
+}
+
+fn drive(req: &RunRequest, etx: Sender<RunEvent>, drx: std::sync::mpsc::Receiver<(String, crate::agent::Verdict)>, cancel: Arc<AtomicBool>) {
+    drive_ref(req, req, etx, drx, cancel)
+}
+
+/// One attempt: `req` owns the private config folder, `run` says what to start.
+fn drive_ref(folder_of: &RunRequest, req: &RunRequest, etx: Sender<RunEvent>, drx: std::sync::mpsc::Receiver<(String, crate::agent::Verdict)>, cancel: Arc<AtomicBool>) {
     let t0 = Instant::now();
     let label = req.agent.label();
     let emit = |e: RunEvent| {
@@ -174,11 +266,26 @@ fn drive(req: RunRequest, etx: Sender<RunEvent>, drx: std::sync::mpsc::Receiver<
     (req.audit)("extagent.start", &format!("{label} {} in {} ({})", if req.model.is_empty() { "default model" } else { &req.model }, req.workspace.display(), mode.label()));
     let before = (mode == Mode::Advisor).then(|| snapshot(&req.workspace));
     let mut env = inv.env.clone();
-    if let Some(f) = &req.claude_folder {
+    if let Some(f) = &folder_of.claude_folder {
         // last, so it wins over the home folder's config folder in the settings' environment
         env.push(("CLAUDE_CONFIG_DIR".to_string(), f.config_dir().display().to_string()));
     }
-    let mut sp = match super::proc::spawn(&inv.argv, &req.workspace, &env, inv.stdin.as_deref()) {
+    // KI-34201: on an image whose only shell is BusyBox `sh`, Claude Code would drop SHELL; a private `bash` shim of this run (removed when the run ends) stands in
+    let shim = if env.iter().any(|(k, _)| k == "SHELL") {
+        None
+    } else {
+        super::proc::shim_needed(super::proc::shell_exists).and_then(|sh| match super::proc::ShimDir::create(&std::env::temp_dir(), sh) {
+            Ok(d) => {
+                (req.audit)("extagent.shell_shim", &format!("{label}: this image has only {sh}; its Bash tool runs it through the private shim {} (removed after the run)", d.bash.display()));
+                Some(d)
+            }
+            Err(e) => {
+                (req.audit)("extagent.shell_shim", &format!("{label}: the private bash shim could not be made ({e}); its Bash tool may report no suitable shell"));
+                None
+            }
+        })
+    };
+    let mut sp = match super::proc::spawn(&inv.argv, &req.workspace, &env, inv.stdin.as_deref(), shim.as_ref().map(|d| d.bash.as_path())) {
         Ok(s) => s,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let (_, fix) = super::explain(req.agent.as_ref(), false, &super::Auth::Unknown);

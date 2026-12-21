@@ -39,6 +39,21 @@ fn an_idle_home_screen_is_drawn_about_once_a_second_not_ten_times() {
     assert!(frames <= 25, "an idle Home drew {frames} frames in 300 heartbeats; by reason: {table}");
 }
 
+/// KI-32201: on the Mac mini 2018 (3840x2160) one frame costs about 60 ms of the core, and a calm Home was drawn twice a second by the safety net alone: 12 percent of
+/// a core with nobody there. A change asks for its own frame (the clock minute does, shell.rs:2620), so the net may be rare.
+#[test]
+fn a_calm_home_costs_at_most_three_frames_in_ten_idle_seconds() {
+    let (mut sh, _) = shell_with_users("idle-ki32201");
+    login(&mut sh, "alice", "alicepass1");
+    assert_eq!(sh.screen_name(), "launcher");
+    for _ in 0..40 {
+        sh.handle(&Event::Tick);
+    }
+    let (frames, table) = idle_frames(&mut sh, 300);
+    assert!(frames <= 3, "a calm Home drew {frames} frames in about 10 idle seconds; by reason: {table}");
+    assert!(sh.redraw_interval_ms() >= 5000, "the safety net of a calm Home is {} ms", sh.redraw_interval_ms());
+}
+
 #[test]
 fn a_start_up_strip_that_is_still_busy_keeps_its_own_faster_frames() {
     let (mut sh, _) = shell_with_users("idle2");

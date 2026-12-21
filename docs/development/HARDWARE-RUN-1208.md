@@ -1,7 +1,7 @@
 # Hardware run 2026-12-08 (HP, Lenovo, Pi 5)
 
 **For:** the release owner. **Status:** PARTIAL, stopped early (see "Why it stopped"). Evidence: `~/iyakki-work/hwrun-1208/<machine>/`.
-Machines: hp-test (192.168.68.64, HP Pavilion 16, `dev info` says IYAKKI 0.1.0-alpha.14 built 2026-12-08), lenovo3 (192.168.68.108, Legion Pro 5, alpha.12 built 2026-12-02), pi5 (not reached). Both laptops stayed signed in; nothing was rebooted, updated or signed out.
+Machines: hp-test (192.0.2.64, HP Pavilion 16, `dev info` says IYAKKI 0.1.0-alpha.14 built 2026-12-08), lenovo3 (192.0.2.108, Legion Pro 5, alpha.12 built 2026-12-02), pi5 (not reached). Both laptops stayed signed in; nothing was rebooted, updated or signed out.
 
 | Machine | Check | Row | Result | Evidence |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Machines: hp-test (192.168.68.64, HP Pavilion 16, `dev info` says IYAKKI 0.1.0-a
 | pi5 | All Pi 5 checks | - | NOT RUN | none |
 
 ## Label rule (check 1)
-`iyakki_shared::devmode::access` gives `OS DEV` when any paired computer holds an OS-level scope, `APP DEV`, `DEV · custom`, plain `DEV`. A paired computer with the trusted-computer switch on adds the banner `DEV · TRUSTED COMPUTER <name>`, which the row says keeps its own words, and this is what both screens show (muthu-amd-2 is trusted on both). Our client holds update, power, files:system and kube:write on the HP (OS-level) and update on the Lenovo, so the access label would be `OS DEV`; the trusted banner takes the place of it. Right as designed; the `OS DEV` word itself was not seen on a screen.
+`iyakki_shared::devmode::access` gives `OS DEV` when any paired computer holds an OS-level scope, `APP DEV`, `DEV · custom`, plain `DEV`. A paired computer with the trusted-computer switch on adds the banner `DEV · TRUSTED COMPUTER <name>`, which the row says keeps its own words, and this is what both screens show (amd-pc is trusted on both). Our client holds update, power, files:system and kube:write on the HP (OS-level) and update on the Lenovo, so the access label would be `OS DEV`; the trusted banner takes the place of it. Right as designed; the `OS DEV` word itself was not seen on a screen.
 
 ## Findings
 * The HP's `dev screenshot` and `dev state` first gave a 640x719 picture of a classic shell layer (buttons in 640 space, text in 1920 space) and a few seconds later the real 1920x1200 UI. Screens lag injected input by several seconds. Not reproduced afterwards; noted only.
@@ -35,7 +35,7 @@ The Wi-Fi popup stayed open on the HP after four attempts to close it (tap on x,
 Not run (the lead's later request). Plan: label, Home and tile open and close, Settings Sound / Bluetooth / Wi-Fi / Display read only with a screenshot each, `dev diag`, Pi rows (HDMI sound card, F-SDK-5800 read only); Wi-Fi/Bluetooth popups, fleet screens, Machines tile, stock `+` are NOT-IN-THIS-IMAGE on alpha.12.
 
 ## HP on 1208h
-Machine hp-test (192.168.68.64), signed in as admin, nothing rebooted, updated or signed out, nothing typed into a password field, nothing joined or paired. Evidence: `~/iyakki-work/hwrun-1208/hp-1208h/`. Note: `dev info` on this machine printed `IYAKKI 0.1.0-alpha.14 built 2026-12-08` (uptime 4 min at start), not the 1208h string; the screens do have the 1208h features. Lenovo (task B): `dev --device lenovo3 diag` says image 0.1.0-alpha.12 built 2026-12-02, so NOT-READY: task B skipped.
+Machine hp-test (192.0.2.64), signed in as admin, nothing rebooted, updated or signed out, nothing typed into a password field, nothing joined or paired. Evidence: `~/iyakki-work/hwrun-1208/hp-1208h/`. Note: `dev info` on this machine printed `IYAKKI 0.1.0-alpha.14 built 2026-12-08` (uptime 4 min at start), not the 1208h string; the screens do have the 1208h features. Lenovo (task B): `dev --device lenovo3 diag` says image 0.1.0-alpha.12 built 2026-12-02, so NOT-READY: task B skipped.
 
 | Check | Row | Result | Evidence |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Machine hp-test (192.168.68.64), signed in as admin, nothing rebooted, updated o
 | 4 Settings, Sound, Test | Sound page | PASS for the card and no error: `Play a test chime` started at once (no question card appeared), message `Started: playing a test sound.`; sound itself not heard | `07-sound.png`, `08-chime.png` |
 | 5 Time zone | F-TIME-05 | PASS: zone America/Los_Angeles; `Detect now` showed `Time zone set to America/Los_Angeles (from ipinfo.io).`, zone unchanged | `11-time.png`, `12-detect.png` |
 | 6 Machines tile and chord | F-FLEET-33 | PASS for the top-bar button: list shows hp-test (up, idle) and lenovo3 (up, idle), Escape closes it without switching. Ctrl+Alt+S: NOT-REACHABLE (the dev key names have Ctrl+x but no Alt chords: `ctrl+alt+s` is refused by the client) | `05-machines.png`, `06-ctrlaltS.png` |
-| 7 Dev label | F-DEV-22 | PASS: top bar reads `DEV · TRUSTED COMPUTER muthu-amd-2`; state lists a `developer mode on` button | `01-home.png` |
+| 7 Dev label | F-DEV-22 | PASS: top bar reads `DEV · TRUSTED COMPUTER amd-pc`; state lists a `developer mode on` button | `01-home.png` |
 | 8 Dialog border | dialog border line | PASS by sight on the Add symbol card, the News reader and the Wi-Fi popup: a thin light outline around the panel. A Settings confirm dialog was not opened (the only ones near are Sign out / power) | `02-add-symbol.png`, `04-news.png`, `14-wifi-popup.png` |
 
 ### What `dev state` shows for popups
@@ -59,13 +59,13 @@ Left on Home when done.
 
 ## MacBook Pro on 1208h
 
-Machine: mbp-t7, Apple MacBookPro14,1, 192.168.68.62, signed in as admin, dev mode (trusted computer). Run 2026-12-08, read-mostly, no reboot, no sign-out, no password field touched. Evidence under `~/iyakki-work/hwrun-1208/mbp-1208h/`.
+Machine: mbp-t7, Apple MacBookPro14,1, 192.0.2.62, signed in as admin, dev mode (trusted computer). Run 2026-12-08, read-mostly, no reboot, no sign-out, no password field touched. Evidence under `~/iyakki-work/hwrun-1208/mbp-1208h/`.
 
 Finding first: `dev info` reports `IYAKKI 0.1.0-alpha.14 ... built 2026-12-08`, core 0.1.0-alpha.14, uptime about 2 min, and Home shows no MACHINES tile. So this is not the build with the Machines tile (the withdrawn finding).
 
 | # | Check | Result | Row | Evidence |
 |---|-------|--------|-----|----------|
-| 1 | Top-bar dev label | PASS: `DEV - TRUSTED COMPUTER muthu-amd-2` in the top bar of Home and Settings | none | 01-home.png |
+| 1 | Top-bar dev label | PASS: `DEV - TRUSTED COMPUTER amd-pc` in the top bar of Home and Settings | none | 01-home.png |
 | 2 | Stock panel `+`, Add symbol card, News panel | NOT-REACHABLE: no stock panel on any Home group; Settings, Desktop widgets says the stock bar is Off and needs a consent yes (not given: it would send data) | F-SDK-9999i | 04-widgets.png |
 | 3 | Wi-Fi popup | NOT-REACHABLE: Wi-Fi is joined (wlan0, excellent signal); the picker opens only when not joined, and Settings, Link has no button for it. Nothing joined | F-NET-31 | 02-machine-page.png |
 | 4 | Bluetooth popup | NOT-REACHABLE: controller is powered off, Scan answers `Turn Bluetooth on first.`; radio not switched on, nothing paired | F-NET-19 | 04b-bluetooth-page.png, 04d-bluetooth-popup.png |
@@ -85,8 +85,8 @@ The two GRUB-booted machines (lean packs are refused there) were brought to the 
 
 | Machine | Before | After | Sign-in |
 |---------|--------|-------|---------|
-| lenovo3 (Legion Pro 5, 192.168.68.108) | image alpha.12 (2026-12-02) with older live patches | 1208h programs, patches `lenovo3-iyakki-1208h`, `lenovo3-iyakki-ui-1208h`, `lenovo3-iyakki-audiodec-1208h`; boots to the Sign in screen | NOT DONE: this computer holds no `input:password` scope on lenovo3, so typing at the password field is refused; the owner signs in or grants the scope in Settings, Developer mode. Home, top-bar label and Settings are unchecked there |
-| macmini-disk (Mac mini 2018, 192.168.68.102) | image alpha.11 (2026-12-01) with older live patches | 1208h programs, patches `macmini-disk-iyakki-1208h`, `-iyakki-ui-1208h`, `-iyakki-audiodec-1208h`; signed in, Home shows `DEV - TRUSTED COMPUTER`, Settings opens | done |
+| lenovo3 (Legion Pro 5, 192.0.2.108) | image alpha.12 (2026-12-02) with older live patches | 1208h programs, patches `lenovo3-iyakki-1208h`, `lenovo3-iyakki-ui-1208h`, `lenovo3-iyakki-audiodec-1208h`; boots to the Sign in screen | NOT DONE: this computer holds no `input:password` scope on lenovo3, so typing at the password field is refused; the owner signs in or grants the scope in Settings, Developer mode. Home, top-bar label and Settings are unchecked there |
+| macmini-disk (Mac mini 2018, 192.0.2.102) | image alpha.11 (2026-12-01) with older live patches | 1208h programs, patches `macmini-disk-iyakki-1208h`, `-iyakki-ui-1208h`, `-iyakki-audiodec-1208h`; signed in, Home shows `DEV - TRUSTED COMPUTER`, Settings opens | done |
 
 What stays old: the base image files (the kernel, initrd, GRUB, every file that is not one of the three programs); `dev diag` and Settings still print the old image string (alpha.12 on lenovo3, alpha.11 on the Mac mini) because that string comes from the image, not from the programs. The Lenovo had 16 patches (the limit), so the four newest `lenovo3-iyakki*` alpha.14 patches (12081035, 12080503) were removed first; the Mac mini had room.
 
@@ -94,7 +94,7 @@ Rollback: `iyakki dev --device NAME patch remove ID` for the three `*-1208h` ids
 
 ## Lenovo and HP fleet pairing 2026-12-08
 
-Lane hwfleet. Master lenovo3 (192.168.68.108, 2560x1600), host hp-test (192.168.68.64, 1920x1200), both on the 1208h programs, signed in, group `pairtest`. Neither machine was restarted, updated or signed out. Screenshots are in `~/iyakki-work/hwrun-1208-fleet/` (not in the repo). The dev client cannot send Control + Alt chords, so the Machines tile was reached through the top-bar switcher.
+Lane hwfleet. Master lenovo3 (192.0.2.108, 2560x1600), host hp-test (192.0.2.64, 1920x1200), both on the 1208h programs, signed in, group `pairtest`. Neither machine was restarted, updated or signed out. Screenshots are in `~/iyakki-work/hwrun-1208-fleet/` (not in the repo). The dev client cannot send Control + Alt chords, so the Machines tile was reached through the top-bar switcher.
 
 | # | Step | Result | Evidence |
 |---|------|--------|----------|
@@ -115,7 +115,7 @@ Side effects and mistakes. Both machines now had a pending or running view of ea
 
 ## Phone run 2026-12-08
 
-Phone: Samsung SM-E156B (serial RZCX90NSW5W), the owner's own phone. Only `adb install -r` of the debug APK over the existing app (same debug key, accepted). Nothing uninstalled, no data cleared, no other app touched. APK: `~/iyakki-work/mobile-apk/a15phone/iyakki-mobile-0.1.0-alpha.14-experimental-debug.apk` (sha256 c4fea292deb65b2074a4e773aea9a811eb6db51c70b3e077db1d4f12fd7d9584), built from release/alpha.15 d9a7a0178 by `dist/mobile/build-apk.sh`; the core wasm (`iyakki-mobile-wasm`, 583329 bytes, `check-core.mjs` ok) was built on a Mac with mcargo (192.168.68.104) and copied back with scp; the APK was assembled on the AMD PC (aapt2/d8/apksigner only, no cargo). Page files in the installed APK are byte-identical to the worktree (checked by pulling the APK). Evidence: `~/iyakki-work/hwrun-1208-phone/`.
+Phone: Samsung SM-E156B (serial RZCX90NSW5W), the owner's own phone. Only `adb install -r` of the debug APK over the existing app (same debug key, accepted). Nothing uninstalled, no data cleared, no other app touched. APK: `~/iyakki-work/mobile-apk/a15phone/iyakki-mobile-0.1.0-alpha.14-experimental-debug.apk` (sha256 c4fea292deb65b2074a4e773aea9a811eb6db51c70b3e077db1d4f12fd7d9584), built from release/alpha.15 d9a7a0178 by `dist/mobile/build-apk.sh`; the core wasm (`iyakki-mobile-wasm`, 583329 bytes, `check-core.mjs` ok) was built on a Mac with mcargo (192.0.2.104) and copied back with scp; the APK was assembled on the AMD PC (aapt2/d8/apksigner only, no cargo). Page files in the installed APK are byte-identical to the worktree (checked by pulling the APK). Evidence: `~/iyakki-work/hwrun-1208-phone/`.
 
 | Step | Result | Evidence |
 |---|---|---|

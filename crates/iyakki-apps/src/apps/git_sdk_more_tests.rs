@@ -558,3 +558,5 @@ fn a_web_picture_that_breaks_a_rule_is_never_fetched_or_never_kept() {
     assert!(p.readme_picture("h", "ops/infra", "README.md", "http://img.example.org/x.png").is_none());
     assert!(!p.readme_picture_busy("http://img.example.org/x.png"));
 }
+#[path = "git_sdk_more_tests/real_tests.rs"]
+mod real;

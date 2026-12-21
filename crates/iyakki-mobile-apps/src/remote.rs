@@ -23,7 +23,7 @@ const MAX_TALKS: usize = 32;
 /// What goes between the page and the ports of one computer.
 #[derive(Default)]
 pub struct Link {
-    scopes: ScopeSet,
+    pub(crate) scopes: ScopeSet,
     next: u64,
     out: Vec<String>,
     /// The calls on their way: number, then name and first argument.
@@ -40,6 +40,8 @@ pub struct Link {
     said: Vec<String>,
     /// What the computer said last about its background work (F-MOB-14).
     digest: Option<WorkLine>,
+    /// The answers of the two browsers (F-MOB-180), see `remote_browse`.
+    pub(crate) browse: crate::remote_browse::Kept,
     /// Round trips answered, for the measurements.
     answered: u64,
 }
@@ -56,16 +58,22 @@ impl Link {
         self.scopes
     }
 
-    fn pending(&self, name: &str, arg: &str) -> bool {
+    pub(crate) fn spaces_said(&self) -> Option<Vec<WorkspaceRun>> {
+        self.spaces.clone()
+    }
+
+    pub(crate) fn pending(&self, name: &str, arg: &str) -> bool {
         self.waiting.values().any(|(n, a)| n == name && a == arg)
     }
 
-    fn ask(&mut self, name: &str, args: &[&str]) {
+    pub(crate) fn ask(&mut self, name: &str, args: &[&str]) {
         if self.waiting.len() >= MAX_QUEUE {
             return;
         }
         self.next += 1;
-        self.waiting.insert(self.next, (name.to_string(), args.first().copied().unwrap_or("").to_string()));
+        // the key of a call is its first argument (the run), but a browser's question is told apart by all its arguments (a folder of a workspace)
+        let key = if name.starts_with("browse.") || name.starts_with("features.") { args.join("\t") } else { args.first().copied().unwrap_or("").to_string() };
+        self.waiting.insert(self.next, (name.to_string(), key));
         self.out.push(Call { id: self.next, name: name.to_string(), args: args.iter().map(|a| a.to_string()).collect() }.line());
     }
 
@@ -77,7 +85,7 @@ impl Link {
     }
 
     /// A read: asked once while none is on its way.
-    fn read(&mut self, name: &str, arg: &str) {
+    pub(crate) fn read(&mut self, name: &str, arg: &str) {
         if !self.pending(name, arg) {
             if arg.is_empty() {
                 self.ask(name, &[]);
@@ -139,6 +147,7 @@ impl Link {
                 self.read("agents.agents", "");
                 self.read("agents.talk", &arg);
             }
+            (n, r) if n.starts_with("browse.") || n.starts_with("features.") => self.browse.put(n, &arg, r, &mut self.said),
             (_, Err((_, why))) => self.said.push(why),
             _ => {}
         }

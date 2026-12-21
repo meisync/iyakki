@@ -41,6 +41,7 @@ fn machine(scopes: &[&str], with_domains: bool) -> Machine {
             flows: None,
             assistant: with_domains.then(|| a2 as Arc<dyn iyakki_core_api::Assistant>),
             cameras: with_domains.then(|| c2 as Arc<dyn iyakki_core_api::Cameras>),
+            stereo: None,
             rpc: None,
             appevents: None,
             ctx: CallContext::remote("amy", Transport::LocalSocket, &refs),
@@ -329,6 +330,31 @@ fn a_saved_view_goes_over_the_socket_and_keeping_it_needs_the_consent_scope() {
     assert!(cams.saved_view("u").is_empty());
 }
 
+/// D-CAM-WEBRTC-1216 (written first): the WebRTC choices travel as `cameras.webrtc_status` (free, view scope) and `cameras.webrtc_set` (consent scope).
+#[test]
+fn the_webrtc_choices_go_over_the_socket_and_changing_one_needs_the_consent_scope() {
+    use iyakki_core_api::cameras::WebrtcSetting;
+    use iyakki_core_api::Cameras;
+    let m = machine(&["cameras:view"], true);
+    m.cameras.add(FakeCam::new("front", "Front door", "amy"));
+    let r = Remote::new(Connection::tcp(m.addr.as_str(), Duration::from_secs(20)).unwrap());
+    let cams = iyakki_ui_client::facets::SocketCameras::new(r.connection());
+    assert_eq!(cams.webrtc_status("u").rows.len(), 1, "looking is free");
+    assert!(cams.webrtc_set("u", "front", WebrtcSetting::BrowserCalls).unwrap_err().contains("cameras:consent"));
+    assert!(m.cameras.webrtc_browser_camera("amy").is_none(), "nothing was kept");
+    drop(cams);
+    drop(r);
+    let m = machine(&ALL, true);
+    m.cameras.add(FakeCam::new("front", "Front door", "amy"));
+    let c = core(&m);
+    let cams = c.cameras();
+    cams.webrtc_set("u", "front", WebrtcSetting::BrowserCalls).unwrap();
+    assert_eq!(cams.webrtc_browser_camera("u").as_deref(), Some("front"));
+    assert_eq!(m.cameras.webrtc_browser_camera("amy").as_deref(), Some("front"), "kept in the core, for the signed-in person");
+    cams.webrtc_set("u", "", WebrtcSetting::BrowserNone).unwrap();
+    assert!(m.cameras.webrtc_browser_camera("amy").is_none());
+}
+
 /// An app event feed with nothing in it that still holds the scope of the real one.
 struct EmptyFeed;
 impl AppEventFeed for EmptyFeed {
@@ -357,6 +383,7 @@ fn flows_machine(scopes: &[&str]) -> (String, Arc<AtomicBool>, std::thread::Join
             flows: Some(Arc::new(iyakki_core_fake::contract::FakeFlows::sample())),
             assistant: None,
             cameras: None,
+            stereo: None,
             rpc: None,
             appevents: Some(Arc::new(EmptyFeed)),
             ctx: CallContext::remote("amy", Transport::LocalSocket, &refs),
@@ -442,6 +469,7 @@ fn on_the_screen_programs_door_the_assistant_runs_as_the_person_signed_in_on_tha
             flows: None,
             assistant: Some(a2 as Arc<dyn iyakki_core_api::Assistant>),
             cameras: None,
+            stereo: None,
             rpc: Some(Arc::new(SignedIn("bea"))),
             appevents: None,
             // the listener's own identity is a stand-in that is no account of the machine (the UI door's "ui")
@@ -504,6 +532,28 @@ fn the_time_a_waiting_card_has_left_is_read_from_the_core_over_the_socket() {
     assert_eq!(a.approval_left("u", "as-nobody", &call), None, "a session the connection did not open is no session");
     a.decide("u", &sid, &call, true).unwrap();
     assert_eq!(a.approval_left("u", &sid, &call), None, "an answered card has no time left");
+}
+
+// KI-34202 (Lenovo 2026-12-17, written before the call; red: `SocketAssistant` had no `picture`, so the trait's default `NotOffered` answered and the Chat in the UI
+// program never asked the core for a picture: no picture under `show_svg`, no audit line): the window asks the core for a picture over the socket, in chunks
+// (a line is 64 KiB), and gets the core's own answer: the pixels, the sentence of a refusal, "ask again" or nothing offered; only for a session the connection opened.
+#[test]
+fn the_picture_of_an_address_or_a_path_is_asked_of_the_core_over_the_socket_in_chunks() {
+    use iyakki_core_api::assistant::AnswerPicture as A;
+    let m = machine(&ALL, true);
+    let c = core(&m);
+    let a = c.assistant();
+    let sid = a.open("u", "sample", &spec()).unwrap().id;
+    // 200 x 150 pixels: 120 000 bytes, three chunks of 40 KiB
+    let rgba: Vec<u8> = (0..200u32 * 150 * 4).map(|i| (i % 251) as u8).collect();
+    m.assistant.set_picture("/var/lib/iyakki/work/u/chat-1/drawing.svg", A::Ready { width: 200, height: 150, rgba: rgba.clone() });
+    m.assistant.set_picture("https://example.org/x.png", A::Failed("the person said no".into()));
+    m.assistant.set_picture("/p/wait.png", A::Pending);
+    assert!(a.picture("u", &sid, "/var/lib/iyakki/work/u/chat-1/drawing.svg") == A::Ready { width: 200, height: 150, rgba }, "the pixels arrive whole and in order");
+    assert_eq!(a.picture("u", &sid, "https://example.org/x.png"), A::Failed("the person said no".into()));
+    assert_eq!(a.picture("u", &sid, "/p/wait.png"), A::Pending);
+    assert_eq!(a.picture("u", &sid, "/p/unknown.png"), A::NotOffered);
+    assert_eq!(a.picture("u", "as-nobody", "/p/wait.png"), A::NotOffered, "a session the connection did not open is no session");
 }
 
 // F-SDK-8900 (written before the fields): the typed fields of a model choice cross the socket, and an untyped choice crosses as it always did.

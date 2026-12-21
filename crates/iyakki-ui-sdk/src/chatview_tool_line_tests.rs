@@ -75,7 +75,7 @@ fn a_short_one_line_result_is_unchanged_and_has_no_tap_target() {
         push(&mut v, "count_notes", ToolState::Done, "3 notes");
         let l = draw(&mut v, w, h, touch, s);
         assert!(drawn(&l).contains("Tool count_notes done: 3 notes"), "{w}x{h}");
-        assert!(!drawn(&l).contains('\u{2026}'));
+        assert!(!drawn(&l).contains('\u{2026}'), "{w}x{h}: {}", drawn(&l));
         assert!(hit_of(&l, "count_notes result").is_none(), "nothing to expand");
     }
 }
@@ -142,6 +142,9 @@ use crate::path::Seg;
 
 /// The chevron paths drawn: (first, second, third) points of every three-point open path.
 fn chevrons(l: &DisplayList) -> Vec<[(f32, f32); 3]> {
+    // lane chaticons: the line icons of the buttons (Send, Model...) are not markers of a tool line
+    let buttons: Vec<crate::geom::Rect> = l.ops.iter().filter_map(|o| if let Op::Hit(r, h) = o { (h.role == crate::canvas::Role::Button && !h.name.ends_with(" result")).then_some(*r) } else { None }).collect();
+    let in_button = |p: &[(f32, f32); 3]| buttons.iter().any(|r| p.iter().all(|(x, y)| *x >= r.x - 0.5 && *x <= r.right() + 0.5 && *y >= r.y - 0.5 && *y <= r.bottom() + 0.5));
     l.ops
         .iter()
         .filter_map(|o| match o {
@@ -151,6 +154,7 @@ fn chevrons(l: &DisplayList) -> Vec<[(f32, f32); 3]> {
             },
             _ => None,
         })
+        .filter(|p| !in_button(p))
         .collect()
 }
 

@@ -592,6 +592,20 @@ fn the_pointer_moves_presses_drags_releases_right_clicks_and_scrolls_inside_the_
     assert!(s.pointer.lock().unwrap().iter().all(|e| e.2 == 16 || e.2 == 0));
 }
 
+// KI-35600 (written first, seen red): the right button over the running program's picture is the program's (the shell opens none of its own menu there);
+// over the strip, the buttons, the list of programs or a stopped window it is the shell's.
+#[test]
+fn the_tile_owns_the_right_button_over_the_picture_of_a_running_program_only_ki_35600() {
+    let p = Port::new();
+    let mut t = running(&p);
+    draw(&mut t, &p, 1000, 700, AREA);
+    let v = t.view;
+    let (vx, vy) = (v.x as i32, v.y as i32);
+    assert!(t.owns_right_click(vx + 7, vy + 8), "inside the picture: running {} view {:?}", t.running(), t.view);
+    assert!(!t.owns_right_click(vx - 5, vy + 8), "left of it");
+    assert!(!t.owns_right_click(vx + 7, vy + v.h as i32 + 3), "below it");
+}
+
 #[test]
 fn the_clipboard_is_bridged_only_by_the_two_buttons_or_a_paste_and_as_typed_text_of_at_most_64_kb() {
     let p = Port::new();

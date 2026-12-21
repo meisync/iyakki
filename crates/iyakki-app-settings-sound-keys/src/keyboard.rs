@@ -78,6 +78,7 @@ impl KeyboardPanel {
                 sw("natural", "Natural scrolling (trackpad)", "The page follows your fingers like a phone."),
                 sw("drag3", "Three-finger drag", "Three fingers moving hold the button and drag; lift a finger to drop."),
                 sw("swipe", "Home swipe between groups", "Swipe sideways on the trackpad while Home is shown."),
+                sw("touch_swipe", "Two and three fingers swipe on a touch screen", "Two or three fingers moving sideways on a touch screen turn the groups of Home (one finger always does)."),
                 Spec::choice("swipe_fingers", "Home swipe fingers", "Three-finger drag wins when it is on.", &FINGERS, usize::from(self.port.get("swipe_fingers") == 3)).when(admin),
             ]),
             Section::new("Scrolling", vec![

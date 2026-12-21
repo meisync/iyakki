@@ -23,6 +23,8 @@ text 635.85 44.5 15 d0bcffff bold Tests
 hit 621.6 40 72 24 407 button Tests
 text 34.25 72.5 15 d0bcffff bold Add%20row
 hit 20 68 89.399994 24 610 button Add%20row
+text 127.649994 72.5 15 d0bcffff bold Opens%20on%3A%20List
+hit 113.399994 68 150.29999 24 614 button Opens%20on%3A%20List
 text 20 100 12 cac4d0ff regular FEATURES.md%20%C2%B7%209%20rows%20%C2%B7%2025%25%20done
 outline 20 120.8 304 27 13.5 0.5 cac4d0ff
 outline 20 149.8 304 27 13.5 0.5 cac4d0ff

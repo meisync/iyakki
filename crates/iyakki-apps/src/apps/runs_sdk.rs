@@ -97,6 +97,9 @@ impl RunsPort for CoreRunsPort {
         self.audit("runs.tile.decide", &format!("run={run} call={call} tool={tool} verdict={}", if approve { "approve" } else { "deny" }));
         Ok(())
     }
+    fn copy(&mut self, text: &str) {
+        crate::ui::clipboard::copy(text);
+    }
 }
 
 #[cfg(test)]

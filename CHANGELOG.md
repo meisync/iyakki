@@ -10,6 +10,15 @@ listed in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); an item below is not a promise tha
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-20
+
+A bug-fix and measurement beta after beta.2: the screen no longer waits on slow work in two screens, a quiet UI restart, a built-in sound player (off by default), 30% fewer idle disk writes,
+a runtime measurement script with budgets, a Lemonade idle unload, automatic stereo board detection, a browser sign-in hand-off for the assistant, and about 28 rows raised on real runs. Two namespace
+tests fail on the build computer; no real-hardware run of this exact tree. Details, numbers and what was not verified are in
+[RELEASE-NOTES-0.1.0-beta.3.md](release-notes/RELEASE-NOTES-0.1.0-beta.3.md).
+
+- Hands-off in the SDK Chat: Claude Code writes, reads and deletes in its own chat folder with no card and an `extagent.chat_folder` audit line (KI-32000, KI-34001, KI-34200 closed; verified on a Lenovo with pack1216h, 2026-12-17). Pictures of `show_svg` and `show_image` are still not drawn on the device (KI-34900).
+- The core's HTTP client sends a HEAD request as HEAD (it sent it as a GET, so a real S3 server refused the signature of an existence check, a write that must not replace, a delete and a share link; KI-8000).
 - Developer mode: the red "Port 7979 is blocked" sentence always has a button (KI-19606; with no address in the hint, Allow a computer to pair opens the pairing page). Firewall rules written while the clock is wrong at boot are no longer expired when the time server sets the clock (KI-19605, fix tested with fake clocks only, not yet seen on the MacBook Pro).
 - Camera consent is one behaviour in every app: the camera card offers Always, While this app is open, This session and Just this once; the device core keeps them per app and camera, Settings, Camera privacy lists them with a Revoke button, and the assistant has `camera_consent_status`, `camera_consent_set` and `camera_consent_revoke` (rows F-SDK-8911 to F-SDK-8915). Fixes the Stereo app asking at every open (KI-9160 closed; device run still due, KI-9170).
 

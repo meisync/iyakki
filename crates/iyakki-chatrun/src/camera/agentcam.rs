@@ -89,7 +89,7 @@ impl AgentCamera {
         let dev = self.camera_named(device)?;
         let browser = self.browser().map(|m| Arc::new(super::browsercam::BrowserOpener::new(m)) as Arc<dyn Opener>);
         let o = browser.as_ref().unwrap_or(&self.opener).open(&dev, None).map_err(|e| if e.contains("busy") || e.contains("EBUSY") || e.contains("Device or resource busy") { "the camera is in use (is the CAMERA app open? close it and try again)".to_string() } else { e })?;
-        Ok(Live::start(o.cap))
+        Ok(Live::start_private(o.cap))
     }
 
     /// One settled frame from a freshly opened camera.
@@ -142,7 +142,12 @@ impl CameraBackend for AgentCamera {
     }
 
     fn photo_bytes(&self) -> Result<Vec<u8>, String> {
-        self.grab()?.to_jpeg()
+        match self.grab() {
+            Ok(f) => f.to_jpeg(),
+            // the CAMERA app holds the device: its newest picture is the still (a second open would be refused)
+            Err(e) if e.contains("in use") => super::live::held_still_jpeg().unwrap_or(Err(e)),
+            Err(e) => Err(e),
+        }
     }
 
     fn record_start(&self, dir: &Path, max_secs: u32) -> Result<PathBuf, String> {
@@ -245,13 +250,7 @@ mod tests {
         let v = cam.record_start(&d, 1).unwrap();
         assert!(cam.recording().is_some());
         assert!(cam.photo(&d).unwrap_err().contains("recording"), "one user of the camera at a time");
-        let __wall = std::time::Instant::now();
-        while __wall.elapsed() < std::time::Duration::from_secs(30) {
-            if cam.recording().is_none() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
+        iyakki_testkit::wait_until(Duration::from_secs(30), || cam.recording().is_none());
         assert!(cam.recording().is_none(), "the time limit stopped it");
         let info = crate::camera::avi::parse(&std::fs::read(&v).unwrap()).unwrap();
         assert!(info.frames > 0);
@@ -291,6 +290,30 @@ mod tests {
         let e = cam.photo_from(&d, "nonesuch").unwrap_err();
         assert!(e.contains("no camera called") && e.contains("Desk Camera"), "{e}");
         assert_eq!(opened.lock().unwrap().len(), 3, "nothing was opened for the unknown name");
+    }
+
+    /// An opener that is refused as a webcam held by another program is (V4L2 answers EBUSY); the HP case of KI-37903.
+    struct HeldOpener;
+    impl Opener for HeldOpener {
+        fn open(&self, _dev: &CamDevice, _want: Option<super::super::Mode>) -> Result<super::super::Opened, String> {
+            Err("Device or resource busy (os error 16)".into())
+        }
+    }
+
+    #[test]
+    fn a_camera_the_camera_app_holds_gives_its_newest_picture_to_the_assistant_instead_of_failing() {
+        let m = FakeMachine::new("agentcam-held");
+        m.plug_webcam(0, "HP True Vision HD Camera");
+        let cam = AgentCamera::with(m.presence(), Arc::new(HeldOpener)).without_settling();
+        // the device is refused: the words say it is in use (other tests in this process may hold a camera of their own, so no "nobody holds it" case here)
+        assert!(cam.grab().is_err_and(|e| e.contains("in use")));
+        // the CAMERA app opens the camera and its pictures arrive
+        let held = FakeOpener::default().open(&crate::camera::fake::device("video0", "HP True Vision HD Camera"), None).unwrap();
+        let live = Live::start(held.cap);
+        iyakki_testkit::wait_until(Duration::from_secs(5), || live.frames() >= 2);
+        let jpeg = cam.photo_bytes().expect("the held camera's own picture is taken, not a second open");
+        assert!(crate::camera::jpeg::decode(&jpeg).is_ok());
+        drop(live);
     }
 
     #[test]

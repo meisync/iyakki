@@ -1,6 +1,6 @@
 # Manual real-run log, lane ki9983-device, 2026-12-13
 
-Goal: see the KI-9983 fix (FilesView: Rename and Delete need a chosen row, integration/beta.2 at 6705501d4) work on real devices. Machines: Lenovo `lenovo-105` (192.168.68.105) and Mac mini 2018 `macmini-disk` (192.168.68.102). `state` read before every input.
+Goal: see the KI-9983 fix (FilesView: Rename and Delete need a chosen row, integration/beta.2 at 6705501d4) work on real devices. Machines: Lenovo `lenovo-105` (192.0.2.105) and Mac mini 2018 `macmini-disk` (192.0.2.102). `state` read before every input.
 
 ## Build and push
 - UI program built from a fresh detached worktree of 6705501d4 on the Lenovo build pod (devbuild copy with a `lenovo-105` entry, claim `build-z`, `cargo build --profile device --target x86_64-unknown-linux-musl -p iyakki-ui-bin --features socket-shell --locked`, old binary deleted first, exit 0, 2 m 02 s incremental). Fetched with `dev kube pull build-z --from o2`; sha256 6ba11a03d78a... Nothing was built on the AMD PC or a Mac.

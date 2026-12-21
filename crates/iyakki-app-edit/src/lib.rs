@@ -70,10 +70,24 @@ const FILES_BASE: u32 = 1_000;
 const EDITOR_BASE: u32 = 2_000;
 const CHAT_BASE: u32 = 3_000;
 /// F-SDK-8304: the model chooser of the assistant (`iyakki_ui_sdk::modelpicker`, `ACTIONS` numbers).
-const PICKER_BASE: u32 = 4_000;
+const PICKER_BASE: u32 = 5_000;
 /// The scroll regions of the editor pane (`ScrollRoute`).
 const REGION_EDITOR: u8 = 1;
 const REGION_CHAT: u8 = 2;
+/// KI-45502: the action ranges of the panes (1_000 numbers each) must not overlap, or one pane takes the taps of another.
+const _: () = {
+    let b = [FILES_BASE, EDITOR_BASE, CHAT_BASE, JOBS_BASE, PICKER_BASE];
+    let mut i = 0;
+    while i < b.len() {
+        let mut j = i + 1;
+        while j < b.len() {
+            let d = if b[i] > b[j] { b[i] - b[j] } else { b[j] - b[i] };
+            assert!(d >= 1_000);
+            j += 1;
+        }
+        i += 1;
+    }
+};
 const _: () = assert!(filesview::ACTIONS < 1_000 && editorview::ACTIONS < 1_000 && iyakki_ui_sdk::chatview::ACTIONS < 1_000 && iyakki_ui_sdk::modelpicker::ACTIONS < 1_000);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +98,9 @@ pub enum Pane {
 
 /// The item of another app's request to open a file in the editor: `open:PATH`, a path inside the person's home.
 pub const OPEN_ITEM: &str = "open:";
+
+/// How long a refused request from outside waits for the person to answer the files card (KI-34000).
+const OPEN_WAIT_MS: u64 = 5 * 60_000;
 
 /// A path the app takes from outside: not empty, no control character, no `..`, at most 300 characters (the core checks the rest).
 pub fn check_open_path(path: &str) -> Result<(), String> {
@@ -99,6 +116,7 @@ pub struct EditApp {
     chat: Option<ChatView>,
     chat_seen: usize,
     chat_shown: bool,
+    chat_open_tried: bool,
     /// F-SDK-8304: the assistant's model chooser, the same tree as the Chat app's.
     picker: iyakki_ui_sdk::modelpicker::ModelPicker,
     pane: Pane,
@@ -114,6 +132,9 @@ pub struct EditApp {
     jobs_on: bool,
     /// F-SDK-8300: the requests of other apps to open a file here (the host's port), asked on the host's clock.
     opener: Option<Box<dyn OpenRequestPort>>,
+    /// KI-34000: a file asked for from outside that the files port refused (the person has not answered the files card of this newly opened app yet):
+    /// the path, the clock of the first tick that saw it and of the last try. It is tried again about every second and dropped after `OPEN_WAIT_MS`.
+    waiting_open: Option<(String, Option<u64>, u64)>,
 }
 
 impl EditApp {
@@ -124,6 +145,7 @@ impl EditApp {
             chat: None,
             chat_seen: 0,
             chat_shown: false,
+            chat_open_tried: false,
             picker: {
                 let mut p = iyakki_ui_sdk::modelpicker::ModelPicker::new(PICKER_BASE);
                 p.set_caller("edit", "this_session");
@@ -138,6 +160,7 @@ impl EditApp {
             jobs: None,
             jobs_on: false,
             opener: None,
+            waiting_open: None,
         }
     }
 
@@ -280,6 +303,29 @@ impl EditApp {
     }
 }
 
+impl EditApp {
+    /// The retry of a refused request from outside (KI-34000), once per second for at most `OPEN_WAIT_MS`.
+    fn retry_open(&mut self, now_ms: u64) {
+        let Some((path, since, last)) = self.waiting_open.as_mut() else { return };
+        let since = *since.get_or_insert(now_ms);
+        if now_ms.saturating_sub(since) > OPEN_WAIT_MS {
+            self.waiting_open = None;
+            return;
+        }
+        if now_ms.saturating_sub(*last) < 1000 {
+            return;
+        }
+        *last = now_ms;
+        let path = path.clone();
+        self.files.open_path(&path);
+        if self.files.error().is_none() {
+            self.waiting_open = None;
+            self.note.clear();
+            self.after_files();
+        }
+    }
+}
+
 impl UiApp for EditApp {
     fn id(&self) -> &'static str {
         ID
@@ -302,9 +348,12 @@ impl UiApp for EditApp {
             self.note = why.chars().take(80).collect();
             return;
         }
+        self.waiting_open = None;
         self.files.open_path(path);
         if let Some(e) = self.files.error() {
             self.note = e.chars().take(80).collect();
+            // the files card of a new app may still be open on the person's screen: keep the request and try again (KI-34000)
+            self.waiting_open = Some((path.to_string(), None, 0));
             return;
         }
         self.after_files();
@@ -346,6 +395,7 @@ impl UiApp for EditApp {
                 if let Some(item) = self.opener.as_mut().and_then(|o| o.take()) {
                     self.open_item(&item);
                 }
+                self.retry_open(cx.now_ms);
                 // the jobs are read on the host's clock only while the strip shows
                 if self.jobs_on {
                     if let Some(v) = self.jobs.as_mut() {
@@ -354,6 +404,11 @@ impl UiApp for EditApp {
                 }
                 self.files.tick();
                 if let Some(c) = self.chat.as_mut() {
+                    // KI-45502: the session opens with the pane, so the model word reads the models the core has instead of `none`
+                    if self.pane == Pane::Editor && !self.chat_open_tried {
+                        self.chat_open_tried = true;
+                        c.open();
+                    }
                     c.tick();
                 }
                 self.assistant_reply();

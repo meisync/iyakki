@@ -670,6 +670,30 @@ fn a_long_folder_scrolls_by_wheel_trackpad_finger_and_keys() {
     assert!(s.steps_to_end >= 1, "{s:?}");
 }
 
+/// F-SDK-2471 (lane sdk-70-amd-d19b, found by the real run against a real sshd): when an upload into the open folder finishes, the folder is read again, so the file is
+/// in the list and a second drop of the same name asks before it replaces instead of queueing a copy that the server refuses.
+#[test]
+fn a_finished_upload_into_the_open_folder_is_listed_so_the_next_drop_of_the_same_name_asks() {
+    let mem = MemRemote::new();
+    let mut a = browsing(&mem);
+    assert!(!a.names().contains(&"new.txt".to_string()));
+    a.drop_paths(&["/host/Documents/new.txt".to_string()]);
+    let before = mem.jobs().len();
+    // the server now holds the file and the queue says the upload is done
+    mem.set_folder("/", vec![entry("new.txt", false, 3, 0)]);
+    let mut done = transfer(1, State::Done, 3, 3, "");
+    done.download = false;
+    done.remote = "/new.txt".into();
+    mem.set_transfers(vec![done]);
+    for _ in 0..16 {
+        tick(&mut a);
+    }
+    assert!(mem.jobs().len() > before, "the folder was read again after the upload: {:?}", mem.jobs());
+    assert!(a.names().contains(&"new.txt".to_string()), "{:?}", a.names());
+    a.drop_paths(&["/host/Documents/new.txt".to_string()]);
+    assert!(a.screen_title().contains("Replace"), "{}", a.screen_title());
+}
+
 /// F-SDK-2471 (lane Z): a file dropped on the window is uploaded into the open folder, asks before it replaces, and with no server open says so and uploads nothing.
 #[test]
 fn a_file_dropped_on_the_window_is_uploaded_into_the_open_folder_and_asks_before_it_replaces() {

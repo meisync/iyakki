@@ -74,7 +74,7 @@ pictures back. `Hub` already takes any `H264Support`; the unit tests prove the r
 ## The assistant (`camerastools.rs`)
 
 `cameras_list` (free; names and errors are marked untrusted), `camera_snapshot` (asks every time, no standing grant; a USB camera
-shows the existing red "in use" sign while it works), `cameras_add` (asks; an address with a user name or password and a
+shows the existing red "in use" sign while it works), `stereo_capture_series` (F-STEREO-08/09: one card, then 1 to 60 full-size pictures of one camera, default 25, with 2 to 10 seconds between them, saved exactly as the camera sent them into a new folder `Pictures/stereo-calibration-DATE` as `stereo-001.jpg` ...; the counter line `Picture 7 of 25 - move the board` reaches open views as a status event; `Hub::series_cancel` stops it), `cameras_add` (asks; an address with a user name or password and a
 `password` that is not `true` are refused; `password: true` opens the same masked form as `vault_request`, the person types it,
 it goes to their vault and the assistant learns only "stored"), `cameras_remove` (asks every time), `cameras_access` (asks).
 

@@ -66,8 +66,11 @@ impl SystemPort for CoreSystemPort {
                     name: p.name.clone(),
                     cpu: self.tile.proc_cpu.get(&p.pid).copied().unwrap_or(0.0),
                     rss: p.rss,
-                    service: self.tile.rows.get(&p.pid).and_then(|r| r.label.as_ref()).map(|l| format!("{}/{}", l.ns, l.pod)).unwrap_or_default(),
+                    service: self.tile.rows.get(&p.pid).and_then(|r| r.label.as_ref()).map(|l| format!("{}/{}", l.ns, l.pod)).unwrap_or_else(|| sysinfo::sysprocs::fallback_service(p)),
                     protected: sysinfo::protected(p.pid).unwrap_or("").to_string(),
+                    // the disk rates are read by the core's own port (webservice/tilesystem.rs); this in-process port has no reader for them yet
+                    io_read: 0.0,
+                    io_write: 0.0,
                 })
                 .collect(),
             _ => Vec::new(),
@@ -100,6 +103,7 @@ impl SystemPort for CoreSystemPort {
             sound: self.tile.sound_line.clone(),
             cluster: port.cluster_health(),
             procs,
+            threads: Vec::new(),
             runs: self.tile.live.clone(),
             wasm: self.tile.wasm.clone(),
             mine: port.programs_mine(&self.roots).iter().map(mine_line).collect(),
@@ -219,6 +223,36 @@ mod tests {
         assert!(e.contains("no dev cluster"), "{e}");
         assert!(p.take_pod_busy().is_none(), "nothing was asked");
         assert!(p.copy("a line of the log").is_ok());
+    }
+
+    #[test]
+    fn a_pod_the_cluster_did_not_name_and_the_clusters_own_programs_are_grouped_by_what_they_are_not_all_as_host() {
+        // KI-8401: on a machine whose pod table is empty every process was one `host` group, so a pod could not be asked about.
+        let cx = crate::apps::tests::cx_with_admin_store("system-sdk-groups");
+        let d = crate::apps::tests::temp_dir("system-sdk-groups-sys");
+        let proc = d.join("proc");
+        std::fs::create_dir_all(proc.join("net")).unwrap();
+        std::fs::write(proc.join("stat"), "cpu  100 0 0 800 0 0 0 0 0 0\ncpu0 100 0 0 800 0 0 0 0 0 0\n").unwrap();
+        std::fs::write(d.join("passwd"), "root:x:0:0::/root:/bin/sh\n").unwrap();
+        let uid = "7c1e2f3a-aaaa-4bbb-8ccc-0123456789ab";
+        let cg = format!("0::/kubepods.slice/kubepods-burstable.slice/kubepods-burstable-pod{}.slice/cri-containerd-0123456789abcdef.scope\n", uid.replace('-', "_"));
+        for (pid, name, cgroup) in [(1u32, "iyakki", ""), (7, "coredns", cg.as_str()), (9, "k3s-server", ""), (10, "containerd", ""), (11, "containerd-shim", "")] {
+            let p = proc.join(pid.to_string());
+            std::fs::create_dir_all(&p).unwrap();
+            std::fs::write(p.join("stat"), format!("{pid} ({name}) S 1 0 0 0 0 0 0 0 0 0 10 0 0 0 20 0 1 0 5 1 1000 0\n")).unwrap();
+            std::fs::write(p.join("status"), "Uid:\t0\t0\t0\t0\n").unwrap();
+            std::fs::write(p.join("cmdline"), format!("/usr/bin/{name}\0")).unwrap();
+            std::fs::write(p.join("cgroup"), cgroup).unwrap();
+        }
+        let roots = SysRoots { proc, sys: d.join("sys"), passwd: d.join("passwd") };
+        let mut p = CoreSystemPort::with_roots(&cx, roots, d.join("data"));
+        let s = p.snapshot();
+        let service = |pid: u32| s.procs.iter().find(|x| x.pid == pid).unwrap_or_else(|| panic!("no process {pid}: {:?}", s.procs.iter().map(|x| x.pid).collect::<Vec<_>>())).service.clone();
+        assert_eq!(service(1), "", "the shell is the host's own");
+        assert_eq!(service(7), "pod 7c1e2f3a", "a pod's process with no name from the cluster still shows which pod");
+        assert_eq!(service(9), "k3s");
+        assert_eq!(service(10), "containerd");
+        assert_eq!(service(11), "containerd");
     }
 
     #[test]

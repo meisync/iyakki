@@ -316,3 +316,22 @@ fn a_drag_from_the_handle_that_ends_on_nothing_on_itself_or_on_a_joined_box_join
     let ev = v.gesture(Gesture::DragEnd { dx: rx - sx, dy: ry - sy });
     assert!(matches!(ev, GraphEvent::Refused(ref s) if s.contains("itself")), "{ev:?}");
 }
+
+// KI-41400 (written first, seen red): a box, an arrow and the join handle answer at the release of a short press, so a press that turns into a drag with a
+// mouse (the shell then tells the graph the finger's drag) is not also a tap on the box it started on.
+#[test]
+fn the_boxes_the_arrows_and_the_handle_answer_at_the_release_of_a_short_press_ki_41400() {
+    use crate::canvas::Hit;
+    let mut v = view();
+    v.joinable(true);
+    let l = draw(&mut v, 800.0, 480.0);
+    v.action(action_named(&l, "Step Check"));
+    let l = draw(&mut v, 800.0, 480.0);
+    let states: Vec<(String, u8)> = l.ops.iter().filter_map(|o| if let Op::Hit(_, h) = o { Some((h.name.clone(), h.state)) } else { None }).collect();
+    for name in ["Step Read", "Step Check", "Step Mail", "Join from Check"] {
+        let st = states.iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no {name}: {states:?}")).1;
+        assert!(st & Hit::RELEASE != 0, "{name} answers at the release: state {st}");
+    }
+    assert!(states.iter().filter(|s| s.0.starts_with("Arrow")).all(|s| s.1 & Hit::RELEASE != 0), "{states:?}");
+    assert!(states.iter().any(|s| s.0.starts_with("Arrow")), "the arrows are drawn");
+}

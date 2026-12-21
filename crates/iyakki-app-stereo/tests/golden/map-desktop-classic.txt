@@ -1,0 +1,37 @@
+iyakki-display-list 1 1280 720
+grad 0 0 1280 720 16181fff 0b0c11ff
+rrect 28 28 81.2 24 8 1c1f28ff
+text 42.5 32.5 15 eaedf4ff bold Camera
+hit 28 28 81.2 24 800 button Camera
+rrect 113.2 28 81.2 24 8 7ca4f6ff
+text 127.7 32.5 15 000000ff bold Stereo
+hit 113.2 28 81.2 24 801 button Stereo
+rrect 198.4 28 107.299995 24 8 1c1f28ff
+text 212.9 32.5 15 eaedf4ff bold Calibrate
+hit 198.4 28 107.299995 24 802 button Calibrate
+rrect 28 60 1224 632 8 15171fff
+clip 28 60 1224 632
+text 42 74 15 eaedf4ff bold Stereo%3A%20Stereo%20Camera
+rrect 42 100.5 72.5 24 8 1c1f28ff
+text 56.5 105 15 eaedf4ff bold Depth
+hit 42 100.5 72.5 24 700 button Depth
+rrect 118.5 100.5 55.1 24 8 7ca4f6ff
+text 133 105 15 000000ff bold Map
+hit 118.5 100.5 55.1 24 701 button Map
+rrect 177.6 100.5 72.5 24 8 1c1f28ff
+text 192.1 105 15 eaedf4ff bold Setup
+hit 177.6 100.5 72.5 24 702 button Setup
+rect 42 128.5 1196 528.6 0c0e13ff
+line 42 436.84998 1238 436.84998 1 3a3f4eff
+text 46 423.84998 13 9ea5b7ff regular 5%20m
+line 42 216.59998 1238 216.59998 1 3a3f4eff
+text 46 203.59998 13 9ea5b7ff regular 10%20m
+clip 42 128.5 1196 528.6
+line 496.47998 524.94995 496.47998 128.5 2 eaedf4ff
+line 915.07996 524.94995 915.07996 128.5 2 f0c068ff
+line 632 657.1 640 641.1 1 7ca4f6ff
+line 648 657.1 640 641.1 1 7ca4f6ff
+line 632 657.1 648 657.1 1 7ca4f6ff
+endclip
+text 42 661.1 13 acb2c2ff regular Lane%203.50%20m%20wide%20at%203.0%20m%20ahead%3B%20the%20camera%20is%200.55%20m%20left%20of%20its%20centre.%20estimate%20only%3A%20the%20camera%20is%20not%20calibrated%20yet
+endclip

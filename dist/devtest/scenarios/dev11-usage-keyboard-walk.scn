@@ -1,0 +1,35 @@
+# lane dev11 (2026-12-16, Mac mini 2018 macmini-disk): USAGE walks its range tabs with Tab, Shift+Tab and Enter (F-SDK-284, F-SDK-3803); only a range is chosen, nothing is changed
+name: dev11-usage-keyboard-walk
+devices: real
+restore: none (the range of USAGE is the app's own screen state and the app is left at Home)
+doc: Data group, USAGE: the first Tab puts a focus ring on Day, the second moves it on, Shift+Tab moves it back, and Tab to Month then Enter chooses Month (its empty state is drawn); the ring is read from pixel differences between shots
+row: F-SDK-284, F-SDK-3803
+skip-unless-button group Data
+click group Data
+pause 1
+skip-unless-button USAGE
+click USAGE
+wait app=Usage
+pause 3
+shot start
+expect-button Month
+key tab
+pause 1
+shot ring-first
+expect-changed 0.005
+key tab
+pause 1
+shot ring-second
+expect-changed 0.005
+key shift+tab
+pause 1
+shot ring-back
+expect-changed 0.005
+key tab
+pause 1
+key tab
+pause 1
+key enter
+pause 2
+shot month-chosen
+expect-state-text No usage in this range

@@ -789,6 +789,10 @@ pub trait Core: Send + Sync {
     fn cameras(&self) -> &dyn crate::cameras::Cameras {
         &crate::cameras::NoCameras
     }
+    /// Stereo depth (F-CAM-26 to F-CAM-31): distances, marks and a road map from the pictures of a stereo pair the person already allowed on the camera card.
+    fn stereo(&self) -> &dyn crate::stereo::Stereo {
+        &crate::stereo::NoStereo
+    }
     /// The IDE workspaces that work in the background, in parallel (F-IDE-162): the list with live state, pause and stop of one workspace.
     fn workspaces(&self) -> &dyn crate::workspaces::Workspaces {
         &crate::workspaces::NoWorkspaces

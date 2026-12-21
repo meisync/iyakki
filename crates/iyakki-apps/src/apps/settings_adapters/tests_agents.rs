@@ -67,13 +67,13 @@ fn the_real_assistant_port_switches_the_offer_of_the_open_apps_tools_in_the_core
 fn the_real_registry_opens_a_panel_for_every_page_of_the_agents_and_browser_areas_and_their_aliases() {
     let env = world("sg-registry", true);
     let r = super::real_registry(&env);
-    for tab in ["agents", "assistant", "history", "forget", "stall", "hostaccess", "appaccess", "permissions", "appevents", "events", "cameraprivacy", "privacy", "browser"] {
+    for tab in ["agents", "assistant", "history", "forget", "stall", "hostaccess", "appaccess", "permissions", "appevents", "events", "cameraprivacy", "privacy", "cameras", "webcam", "webrtc", "browser"] {
         assert!(r.find(tab).is_some(), "{tab} opens a panel");
     }
     let mut with: Vec<&str> = r.areas().iter().filter(|a| a.panels > 0).map(|a| a.area).collect();
     with.sort_unstable();
     assert!(with.contains(&"agents") && with.contains(&"browser"));
-    assert_eq!(r.areas().iter().find(|a| a.area == "agents").unwrap().panels, 6);
+    assert_eq!(r.areas().iter().find(|a| a.area == "agents").unwrap().panels, 7);
     assert_eq!(r.areas().iter().find(|a| a.area == "browser").unwrap().panels, 1);
 }
 
@@ -551,7 +551,7 @@ fn the_real_agents_port_says_where_logins_are_kept_and_refuses_what_it_cannot_mo
 fn the_core_installer_job_is_shown_on_the_card_with_a_percent_and_a_stop_is_not_a_failure() {
     use iyakki_app_settings_agents::ports::JobState;
     use iyakki_shared::clis::Job;
-    let job = |phase: &str, done: u64, total: u64, finished: bool, error: Option<&str>| Job { id: "claude-code".into(), phase: phase.into(), done, total, finished, error: error.map(String::from) };
+    let job = |phase: &str, done: u64, total: u64, finished: bool, error: Option<&str>| Job { id: "claude-code".into(), phase: phase.into(), done, total, finished, error: error.map(String::from), started: 0, updated: 0 };
     let v = agents::install_view(&job("downloading", 5 << 20, 20 << 20, false, None)).expect("a running install");
     assert_eq!((v.state.clone(), v.percent), (JobState::Running, Some(25)));
     assert!(v.phase.to_lowercase().contains("downloading") && v.line.contains("5 of 20 MB"), "{v:?}");
@@ -720,4 +720,76 @@ fn the_manage_models_dialog_adds_and_removes_a_local_model_in_the_real_settings_
     assert!(dialog.remove_model("phi-mini").is_ok());
     assert!(!again.models().iter().any(|m| m.id == "phi-mini"), "gone from the real store");
     assert!(dialog.remove_model("phi-mini").is_err(), "once");
+}
+
+// ---- KI-25000: the install of an agent shows real progress, a standing-still install shows as stopped, a failure shows its last lines ----------
+
+fn stamped(phase: &str, done: u64, total: u64, started: u64, updated: u64) -> iyakki_shared::clis::Job {
+    iyakki_shared::clis::Job { id: "github-copilot".into(), phase: phase.into(), done, total, finished: false, error: None, started, updated }
+}
+
+#[test]
+fn a_running_install_shows_percent_bytes_and_the_elapsed_time() {
+    use iyakki_app_settings_agents::ports::JobState;
+    let v = agents::install_view_at(&stamped("downloading", 10 << 20, 40 << 20, 1000, 1070), 1075).expect("a running install");
+    assert_eq!((v.state.clone(), v.percent, v.elapsed_secs), (JobState::Running, Some(25), 75));
+    assert!(v.line.contains("10 of 40 MB"), "{v:?}");
+}
+
+#[test]
+fn an_install_with_no_progress_for_long_is_shown_as_stopped_with_words_never_as_running() {
+    use iyakki_app_settings_agents::ports::JobState;
+    let v = agents::install_view_at(&stamped("downloading", 1 << 20, 40 << 20, 1000, 1010), 1010 + 500).expect("a view");
+    assert_eq!(v.state, JobState::Failed(iyakki_shared::clis::INSTALL_STALLED.into()));
+    assert_eq!(v.phase, "Stopped");
+}
+
+#[test]
+fn a_failed_install_keeps_the_last_lines_of_its_output_without_addresses_or_tokens() {
+    use iyakki_app_settings_agents::ports::JobState;
+    let err = "npm ERR! first\nnpm ERR! could not reach https://registry.example.org/x?token=abcd1234secretvalue\nnpm ERR! Authorization: Bearer ghp_0123456789abcdefghijklmnopqrstuvwxyz12\nnpm ERR! last line";
+    let mut j = stamped("installing", 0, 0, 1000, 1010);
+    j.error = Some(err.into());
+    let v = agents::install_view_at(&j, 1020).unwrap();
+    assert!(matches!(v.state, JobState::Failed(_)));
+    let all = v.tail.join("\n");
+    assert!(all.contains("last line"), "{all}");
+    assert!(!all.contains("ghp_") && !all.contains("abcd1234secretvalue") && !all.contains("registry.example.org"), "{all}");
+    assert!(v.tail.len() <= 5, "{all}");
+}
+
+#[test]
+fn a_finished_install_is_done() {
+    use iyakki_app_settings_agents::ports::JobState;
+    let mut j = stamped("installed", 0, 0, 1000, 1100);
+    j.finished = true;
+    assert_eq!(agents::install_view_at(&j, 5000).unwrap().state, JobState::Done);
+}
+
+// ---- D-CAM-WEBRTC-1216 (written first): the Cameras page over the core's WebRTC choices ----------------------------------------------------------------
+
+#[test]
+fn the_camera_webrtc_port_reads_and_sets_the_persons_choices_through_the_core_and_refuses_a_paired_press() {
+    use iyakki_core_api::Core as _;
+    use iyakki_core_fake::{FakeCam, FakeCore};
+    let mut cx = cx_with_admin_store("sg-camwebrtc");
+    let core = std::sync::Arc::new(FakeCore::new());
+    cx.core = core.clone();
+    let mut env = cx.settings_env();
+    env.admin = false;
+    let user = env.user.clone();
+    core.cameras_fake().add(FakeCam::new("front", "Front door", &user));
+    let port = agents::camera_webrtc_port(&env);
+    let v = port.view();
+    assert_eq!(v.rows.len(), 1);
+    assert!(v.engine_note.is_some() && v.sender_note.is_some() && !v.rows[0].browser);
+    // a paired computer's press is refused and changes nothing; the person's own press sets it through the core
+    let refused = iyakki_core_api::broker::synthetic_input(|| port.set("front", "browser_calls"));
+    assert_eq!(refused.unwrap_err(), crate::card_gate::NEEDS_SCREEN);
+    assert!(core.cameras().webrtc_browser_camera(&user).is_none());
+    assert!(port.set("front", "browser_calls").unwrap().contains("Front door"));
+    assert_eq!(core.cameras().webrtc_browser_camera(&user).as_deref(), Some("front"));
+    assert!(port.view().rows[0].browser);
+    assert!(port.set("front", "dance").is_err(), "an unknown setting is refused");
+    assert!(port.set("nobody", "browser_calls").is_err());
 }

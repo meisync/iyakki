@@ -1,7 +1,7 @@
 //! Which SDK version of an app the person chose (F-SDK-34): EDIT and CLI each have an old screen and a version written on the UI SDK
 //! (`iyakki-app-edit`, `iyakki-app-terminal`). The old screens stay; this is the person's own choice between them, kept as one line of
 //! words in the core's app data (`app` [`APP`], key [`KEY`], for the person), so the shell, the Settings page and the chat tool read
-//! and write the same text. Nothing is chosen until the person says so, except the apps of [`DEFAULT_ON`] (SETTINGS, F-SDK-7503): the old screen is the default of every other app.
+//! and write the same text. Nothing is chosen until the person says so, except the apps that [`default_on`] says (every app of [`IDS`] but the few of [`OPT_IN`], owner 2026-12-16): the old screen stays reachable by the word `classic-<id>`, per app or by the master row.
 
 /// The app data namespace and key the choice is kept under.
 pub const APP: &str = "shell";
@@ -113,7 +113,7 @@ pub fn ids_text() -> &'static str {
 /// The description of the chat tool that says which apps have a version (built from [`INFO`], so it lists every id).
 pub fn read_tool_description() -> &'static str {
     static T: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    T.get_or_init(|| format!("Say which of {} opens as its version written on the UI SDK (experimental) and which as the usual screen.", IDS.iter().map(|i| i.to_uppercase()).collect::<Vec<_>>().join(", ")))
+    T.get_or_init(|| format!("Say which of {} opens with the new screens (experimental) and which with the usual screen.", IDS.iter().map(|i| i.to_uppercase()).collect::<Vec<_>>().join(", ")))
 }
 
 /// The description of the chat tool that switches one app (built from [`INFO`]).
@@ -121,7 +121,7 @@ pub fn set_tool_description() -> &'static str {
     static T: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     T.get_or_init(|| {
         let names = INFO.iter().map(|i| i.1).collect::<Vec<_>>().join(", ");
-        format!("Choose, for any of {names} (ids: {}), the version written on the UI SDK (experimental) or the usual screen. It applies the next time the app is opened. The person approves a card first.", ids_text())
+        format!("Choose, for any of {names} (ids: {}), the new screens (experimental) or the usual screen. It applies the next time the app is opened. The person approves a card first.", ids_text())
     })
 }
 
@@ -130,10 +130,29 @@ pub fn search_words() -> String {
     format!("experimental sdk version {}", IDS.join(" "))
 }
 
-/// The apps whose SDK version is the default (F-SDK-7503, the owner's yes of 2026-12-03): the person has them until they say otherwise, by the word
-/// `classic-<id>` in the kept text. Every other app of [`IDS`] waits for the person's choice. Another app joins by adding its id here (RUNS later; CHAT joined in F-SDK-3506, STORE in F-SDK-9999l, CALENDAR in F-SDK-9996);
-/// to remove: empty this list (the opt-out words then are unknown words and are ignored).
-pub const DEFAULT_ON: [&str; 4] = ["chat", "settings", "store", "calendar"];
+/// The apps of [`IDS`] whose SDK version is NOT the default yet, each with the reason (owner request 2026-12-16: every app that has an SDK version opens it by
+/// default; these stay the person's choice until the reason is gone). The reasons are the open entries of KNOWN-ISSUES.md (KI-4040, KI-1360, KI-4080, KI-1400,
+/// KI-9490, F-SDK-945, F-SDK-330). To bring one into the default: delete its line here (the opt-out word `classic-<id>` then applies to it).
+pub const OPT_IN: [(&str, &str); 7] = [
+    ("cli", "The SDK terminal has no Terminal, CLIs and Connections tabs yet (KI-4040), which the usual command line has."),
+    ("runs", "The small runs screen is not the full timeline; the full RUNS screen is already the SDK one and has no switch (F-SDK-330)."),
+    ("widgets", "A component test bench for developers that opens in place of SAMPLE, not an app a person opens on purpose."),
+    ("cameras", "No add, edit or remove of a saved camera, no recordings and no motion pages yet (F-SDK-945), which the usual screen has."),
+    ("linuxwin", "A graphical program in a window needs the Linux-window base installed, and the screen still shows the install prompt after it succeeded (KI-9490)."),
+    ("tales", "No pictures, no chat that revises a story and no saved sound yet (KI-1400), which the usual screen has."),
+    ("lab", "Pictures are limited to 512 pixels, no compare, no VIDEO tab and no file browser (KI-1360, KI-4080), which the usual screen has."),
+];
+
+/// Whether the SDK version of `id` is the default: an app of [`IDS`] that is not in [`OPT_IN`] (F-SDK-7503 began it with SETTINGS, the owner's request of 2026-12-16 made it
+/// every app that has a version). The person has it until they say otherwise, by the word `classic-<id>` in the kept text.
+pub fn default_on(id: &str) -> bool {
+    IDS.contains(&id) && !OPT_IN.iter().any(|o| o.0 == id)
+}
+
+/// The apps that are the SDK version by default, in the order of [`IDS`].
+pub fn default_ids() -> Vec<&'static str> {
+    IDS.iter().copied().filter(|id| default_on(id)).collect()
+}
 
 /// The word kept when the person went back to the usual screen of an app that is on by default.
 pub fn opt_out_word(id: &str) -> String {
@@ -142,13 +161,13 @@ pub fn opt_out_word(id: &str) -> String {
 
 /// Whether `w` is the opt-out word of an app that is on by default.
 fn is_opt_out(w: &str) -> bool {
-    DEFAULT_ON.iter().any(|d| w == opt_out_word(d))
+    default_ids().iter().any(|d| w == opt_out_word(d))
 }
 
 /// The ids named in the kept text (only known ids, each once, in the order of [`IDS`]), plus the apps that are on by default and not opted out of.
 pub fn chosen(text: Option<&str>) -> Vec<&'static str> {
     let words: Vec<&str> = text.unwrap_or("").split_whitespace().collect();
-    IDS.iter().copied().filter(|id| words.contains(id) || (DEFAULT_ON.contains(id) && !words.contains(&opt_out_word(id).as_str()))).collect()
+    IDS.iter().copied().filter(|id| words.contains(id) || (default_on(id) && !words.contains(&opt_out_word(id).as_str()))).collect()
 }
 
 /// Whether `id` is chosen in the kept text.
@@ -159,15 +178,15 @@ pub fn is_chosen(text: Option<&str>, id: &str) -> bool {
 /// The text to keep after `id` is switched `on` or off; an unknown id is refused.
 pub fn with(text: Option<&str>, id: &str, on: bool) -> Result<String, String> {
     if !IDS.contains(&id) {
-        return Err(format!("only {} have a version on the UI SDK", ids_text()));
+        return Err(format!("only {} have the new screens", ids_text()));
     }
     // the words the person wrote: app ids (only their own explicit choices) and opt-out words; an app on by default is written only when it is opted out of
     let words: Vec<&str> = text.unwrap_or("").split_whitespace().collect();
     let mut now: Vec<&str> = IDS.iter().copied().filter(|i| words.contains(i) && *i != id).collect();
-    let mut outs: Vec<String> = DEFAULT_ON.iter().filter(|d| **d != id && words.contains(&opt_out_word(d).as_str())).map(|d| opt_out_word(d)).collect();
+    let mut outs: Vec<String> = default_ids().iter().filter(|d| **d != id && words.contains(&opt_out_word(d).as_str())).map(|d| opt_out_word(d)).collect();
     if on {
         now.push(IDS.iter().copied().find(|i| *i == id).unwrap_or(IDS[0]));
-    } else if DEFAULT_ON.contains(&id) {
+    } else if default_on(id) {
         outs.push(opt_out_word(id));
     }
     now.sort_by_key(|i| IDS.iter().position(|x| x == i));
@@ -184,7 +203,7 @@ pub fn describe(text: Option<&str>) -> String {
 }
 
 /// The master switch on the Appearance page: its key, its label and its line (the same shape as [`row`]).
-pub const MASTER: (&str, &str, &str) = ("sdk_all", "Use the new screens everywhere (experimental)", "Every app with a version on the UI SDK opens it at once; each app can still be switched back on its own row.");
+pub const MASTER: (&str, &str, &str) = ("sdk_all", "Use the new screens everywhere (experimental)", "Every app that has the new screens opens them at once; each app can still be switched back on its own row.");
 
 /// The text after the master switch turns every app on: every id of [`IDS`], in order (words that are not app ids are kept as they were).
 pub fn set_all(text: Option<&str>) -> String {
@@ -196,7 +215,7 @@ pub fn set_all(text: Option<&str>) -> String {
 /// The text after the master switch turns every app off: no id of [`IDS`] (words that are not app ids are kept as they were).
 pub fn clear_all(text: Option<&str>) -> String {
     let mut words: Vec<String> = text.unwrap_or("").split_whitespace().filter(|w| !IDS.contains(w) && !is_opt_out(w)).map(str::to_string).collect();
-    words.extend(DEFAULT_ON.iter().map(|d| opt_out_word(d)));
+    words.extend(default_ids().iter().map(|d| opt_out_word(d)));
     words.join(" ")
 }
 
@@ -208,6 +227,48 @@ pub fn all_chosen(text: Option<&str>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The apps whose SDK version stays the person's choice (the owner's request of 2026-12-16 made every other app of [`IDS`] the default); the test names them
+    /// as plain words, so a change of the list is a deliberate edit in two places.
+    const STAY_OPT_IN: [&str; 7] = ["cli", "runs", "widgets", "cameras", "linuxwin", "tales", "lab"];
+
+    #[test]
+    fn every_app_that_has_an_sdk_version_opens_it_by_default_except_the_listed_ones_and_each_can_go_back() {
+        for id in IDS {
+            let expected = !STAY_OPT_IN.contains(&id);
+            assert_eq!(is_chosen(None, id), expected, "{id}: the default");
+            assert_eq!(is_chosen(Some(""), id), expected, "{id}: an empty kept text is the default too");
+            // a person's explicit word beats the default both ways
+            assert!(is_chosen(Some(id), id), "{id}: chosen by the person");
+            let back = with(None, id, false).unwrap();
+            assert!(!is_chosen(Some(&back), id), "{id}: the person went back to the usual screen ({back})");
+            // an opt-out of one app leaves every other app as it was
+            for other in IDS.iter().filter(|o| **o != id) {
+                assert_eq!(is_chosen(Some(&back), other), !STAY_OPT_IN.contains(other), "{id} off changed {other}");
+            }
+            let again = with(Some(&back), id, true).unwrap();
+            assert!(is_chosen(Some(&again), id) && !again.contains("classic-"), "{id}: on again leaves no stale word ({again})");
+        }
+        // the list and the reasons the module keeps are the same seven
+        let kept: Vec<&str> = OPT_IN.iter().map(|o| o.0).collect();
+        assert_eq!(kept, STAY_OPT_IN);
+        assert!(OPT_IN.iter().all(|o| IDS.contains(&o.0) && o.1.len() > 20 && o.1.ends_with('.')), "each opt-in app says why in a sentence");
+    }
+
+    #[test]
+    fn the_master_off_sends_every_default_app_back_and_the_master_on_again_brings_them_all_forward() {
+        let off = clear_all(None);
+        for id in IDS {
+            assert!(!is_chosen(Some(&off), id), "{id} is on after the master was turned off ({off})");
+        }
+        assert!(!all_chosen(Some(&off)));
+        let on = set_all(Some(&off));
+        assert_eq!(on, IDS.join(" "));
+        assert!(all_chosen(Some(&on)));
+        // the master reads off by default (the apps that wait for the person are off), the sentence names every app
+        assert!(!all_chosen(None));
+        assert!(describe(None).contains("EDIT: the SDK version") && describe(None).contains("CLI: the usual screen"));
+    }
 
     #[test]
     fn every_id_has_its_words_in_the_same_order() {
@@ -230,11 +291,15 @@ mod tests {
 
     #[test]
     fn nothing_is_chosen_until_the_person_says_so_and_only_known_apps_count() {
-        // F-SDK-7503 / Q-HP-CHECK-1203: SETTINGS and CHAT (F-SDK-3506) are on by default (the owner's yes); every other app waits for the person
-        assert_eq!(chosen(None), vec!["calendar", "chat", "settings", "store"]);
-        assert_eq!(chosen(Some("")), vec!["calendar", "chat", "settings", "store"]);
-        assert_eq!(chosen(Some("cli edit edit nonsense markdown")), vec!["edit", "cli", "calendar", "chat", "settings", "store"]);
-        assert!(is_chosen(Some("cli"), "cli") && !is_chosen(Some("cli"), "edit") && !is_chosen(None, "edit"));
+        // owner 2026-12-16 (before: only SETTINGS, CHAT, STORE and CALENDAR, F-SDK-7503 / F-SDK-3506): every app but the seven of OPT_IN is on by default; those wait for the person
+        let defaults = vec!["edit", "calendar", "chat", "settings", "doctor", "remote", "scan", "devtools", "checkup", "system", "disks", "pdf", "mesh", "rag", "inbox", "k8s", "store", "flows", "git", "dash"];
+        assert_eq!(chosen(None), defaults);
+        assert_eq!(chosen(Some("")), defaults);
+        assert_eq!(default_ids(), defaults);
+        let mut with_cli = defaults.clone();
+        with_cli.insert(1, "cli");
+        assert_eq!(chosen(Some("cli edit edit nonsense markdown")), with_cli);
+        assert!(is_chosen(Some("cli"), "cli") && is_chosen(Some("cli"), "edit") && !is_chosen(None, "cli") && is_chosen(None, "edit"));
     }
 
     #[test]
@@ -244,13 +309,17 @@ mod tests {
         let off = with(Some("cli"), "settings", false).unwrap();
         assert_eq!(off, "cli classic-settings");
         assert!(!is_chosen(Some(&off), "settings") && is_chosen(Some(&off), "cli"));
-        assert_eq!(chosen(Some(&off)), vec!["cli", "calendar", "chat", "store"]);
+        let mut rest = default_ids();
+        rest.retain(|i| *i != "settings");
+        rest.insert(1, "cli");
+        assert_eq!(chosen(Some(&off)), rest);
         // on again: the opt-out word goes, the choice is the default again (no stale word)
         let on = with(Some(&off), "settings", true).unwrap();
         assert_eq!(on, "cli settings");
         assert!(is_chosen(Some(&on), "settings"));
-        // an opt-out word of an app that is not on by default is not a thing
-        assert!(!is_chosen(Some("classic-edit"), "edit"));
+        // an opt-out word of an app that is waiting for the person (not on by default) is not a thing: it never turns that app on or off
+        assert!(!is_chosen(Some("classic-cli"), "cli") && is_chosen(Some("cli classic-cli"), "cli"));
+        assert_eq!(with(None, "cli", false).unwrap(), "", "an app that waits has nothing to opt out of");
         // the sentence says so
         assert!(describe(None).contains("SETTINGS: the SDK version"));
         assert!(describe(Some("classic-settings")).contains("SETTINGS: the usual screen"));
@@ -296,7 +365,8 @@ mod tests {
     #[test]
     fn the_master_switch_off_sends_settings_back_to_the_usual_screen_and_on_brings_it_forward() {
         let off = clear_all(Some(&set_all(None)));
-        assert_eq!(off, "classic-chat classic-settings classic-store classic-calendar");
+        assert_eq!(off, default_ids().iter().map(|d| opt_out_word(d)).collect::<Vec<_>>().join(" "), "one opt-out word for each app that is on by default, in the order of IDS");
+        assert!(off.starts_with("classic-edit classic-calendar classic-chat classic-settings ") && !off.contains("classic-cli"));
         assert!(!is_chosen(Some(&off), "settings") && !is_chosen(Some(&off), "chat") && !all_chosen(Some(&off)));
         assert_eq!(set_all(Some(&off)), IDS.join(" "), "the master on drops the opt-out word");
         assert!(all_chosen(Some(&set_all(Some(&off)))));
@@ -308,7 +378,8 @@ mod tests {
         assert_eq!(a, "cli");
         let b = with(Some(&a), "edit", true).unwrap();
         assert_eq!(b, "edit cli");
-        assert_eq!(with(Some(&b), "edit", false).unwrap(), "cli");
+        // EDIT is on by default now (owner 2026-12-16), so taking it back is written as one opt-out word; CLI waits for the person, so taking it back writes nothing
+        assert_eq!(with(Some(&b), "edit", false).unwrap(), "cli classic-edit");
         assert_eq!(with(Some(&b), "cli", true).unwrap(), "edit cli", "on twice is still on once");
         assert_eq!(with(Some(&b), "cli", false).unwrap(), "edit");
         assert!(with(None, "markdown", true).unwrap_err().contains("edit, cli, calendar, runs, chat, settings, widgets, doctor, cameras, linuxwin, remote, scan, devtools, checkup, system, disks, pdf, mesh, rag, inbox, tales, k8s, lab, store, flows, git and dash"));
@@ -328,11 +399,12 @@ mod tests {
     #[test]
     fn clearing_the_master_removes_every_id_and_keeps_words_that_are_not_apps() {
         let all = set_all(None);
-        // SETTINGS is on by default, so "every app off" has to say so in one word (it is not a stored app id)
-        assert_eq!(clear_all(Some(&all)), "classic-chat classic-settings classic-store classic-calendar");
+        // the apps on by default need one opt-out word each to be off (they are not stored app ids)
+        let outs = default_ids().iter().map(|d| opt_out_word(d)).collect::<Vec<_>>().join(" ");
+        assert_eq!(clear_all(Some(&all)), outs);
         assert!(!all_chosen(Some(&clear_all(Some(&all)))) && chosen(Some(&clear_all(Some(&all)))).is_empty());
-        assert_eq!(clear_all(Some("edit nonsense")), "nonsense classic-chat classic-settings classic-store classic-calendar");
-        assert_eq!(clear_all(None), "classic-chat classic-settings classic-store classic-calendar");
+        assert_eq!(clear_all(Some("edit nonsense")), format!("nonsense {outs}"));
+        assert_eq!(clear_all(None), outs);
     }
 
     #[test]
@@ -342,12 +414,21 @@ mod tests {
         assert!(MASTER.2.ends_with('.') && MASTER.2.len() > 20);
         assert!(row("all").is_none() && rows().len() == IDS.len(), "the master is not a row of the list");
         assert!(!IDS.contains(&"all"), "no app is called all, so the chat tool can use it");
+        // KI-26200 / KI-8040: nothing the person reads says "UI SDK" or "version"
+        let shown = [MASTER.1.to_string(), MASTER.2.to_string(), read_tool_description().to_string(), set_tool_description().to_string(), with(None, "nothing-like-this", true).unwrap_err()];
+        for t in &shown {
+            assert!(!t.contains("UI SDK") && !t.contains("version"), "{t}");
+        }
     }
 
     #[test]
-    fn the_sentence_names_both_apps() {
-        assert_eq!(describe(None), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen.");
-        assert_eq!(describe(Some("cli")), "EDIT: the usual screen. CLI: the SDK version. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen.");
+    fn the_sentence_names_every_app_with_the_version_that_opens() {
+        let sentence = |on: &[&str]| format!("{}.", IDS.iter().map(|id| format!("{}: {}", id.to_uppercase(), if on.contains(id) { "the SDK version" } else { "the usual screen" })).collect::<Vec<_>>().join(". "));
+        assert_eq!(describe(None), sentence(&default_ids()));
+        let mut with_cli = default_ids();
+        with_cli.push("cli");
+        assert_eq!(describe(Some("cli")), sentence(&with_cli));
+        assert!(describe(None).starts_with("EDIT: the SDK version. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version."));
     }
 
     #[test]

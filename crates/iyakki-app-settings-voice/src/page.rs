@@ -28,6 +28,8 @@ pub const A_MODAL: u32 = 2000;
 const A_CANCEL: u32 = 2190;
 const A_LIST: u32 = 2200;
 const A_DYN: u32 = 3000;
+/// The base of the action numbers of the model chooser (it owns `base ..= base + ACTIONS`).
+const A_MODEL: u32 = 5000;
 
 /// The buttons of the frame being drawn: each gets the next action number.
 pub struct Acts<A: Copy>(Vec<A>);
@@ -108,6 +110,8 @@ struct Chooser {
 }
 
 enum Modal {
+    /// The SDK's model chooser (the widget Chat and Settings -> Agents use), for a choice among models; its pick comes back as [`Out::Picked`].
+    Model(Box<iyakki_ui_sdk::modelpicker::ModelPicker>),
     Form(ModalForm),
     Ask(Dialog),
     Pick(Chooser),
@@ -139,6 +143,24 @@ impl<K: Copy> Modals<K> {
             _ => Vec::new(),
         }
     }
+    /// The SDK's model chooser is the open modal.
+    pub fn is_model_pick(&self) -> bool {
+        matches!(self.cur, Some((_, Modal::Model(_))))
+    }
+    /// Open the SDK's model chooser over `choices` with the group `group` open; a pick comes back as [`Out::Picked`] with the choice id, closing it without a
+    /// pick as [`Out::No`]. The first row of the core's default is left out: only the rows given are offered.
+    pub fn model_pick(&mut self, k: K, title: &str, choices: &[iyakki_ui_sdk::assistant::Choice], group: &str) -> bool {
+        use iyakki_ui_sdk::modelpicker::ModelPicker;
+        use iyakki_ui_sdk::modelpickercfg::ModelPickerConfig;
+        let mut p = ModelPicker::new(A_MODEL);
+        p.set_caller("settings-voice", "this_session");
+        p.configure(ModelPickerConfig { title: title.into(), default_row: false, keyless: false, ..ModelPickerConfig::default() });
+        if !p.open_at_group(choices, 0, title, false, group) {
+            return false;
+        }
+        self.cur = Some((k, Modal::Model(Box::new(p))));
+        true
+    }
     pub fn open_form(&mut self, k: K, f: ModalForm) {
         self.cur = Some((k, Modal::Form(f)));
     }
@@ -166,6 +188,33 @@ impl<K: Copy> Modals<K> {
     pub fn feed(&mut self, ev: &UiEvent) -> Out<K> {
         let Some((k, m)) = self.cur.take() else { return Out::None };
         match m {
+            Modal::Model(mut p) => {
+                // the chooser has the keys, the typing, the wheel and its own taps while it is open
+                match ev {
+                    UiEvent::Key(key) => {
+                        p.key(*key);
+                    }
+                    UiEvent::KeyMod(key, mods) => {
+                        p.key_mod(*key, *mods);
+                    }
+                    UiEvent::Text(t) => p.text(t),
+                    UiEvent::Wheel(n) => p.wheel(*n),
+                    UiEvent::Action(a) => {
+                        p.action(*a);
+                    }
+                    _ => {}
+                }
+                use iyakki_ui_sdk::modelpicker::Pick;
+                match p.take_pick() {
+                    Some(Pick::Model(id) | Pick::Choice(id) | Pick::Custom(id)) => Out::Picked(k, id),
+                    Some(_) => Out::No(k),
+                    None if !p.is_open() => Out::No(k),
+                    None => {
+                        self.cur = Some((k, Modal::Model(p)));
+                        Out::None
+                    }
+                }
+            }
             Modal::Form(mut f) => {
                 let r = match ev {
                     UiEvent::Key(key) => f.key(*key),
@@ -250,6 +299,10 @@ impl<K: Copy> Modals<K> {
         let m = cx.metrics();
         let area = Rect::new(0.0, 0.0, w, h);
         match &mut self.cur {
+            Some((_, Modal::Model(p))) => {
+                let g = m.gutter();
+                p.draw(canvas, &th, &m, Rect::new(g, g, (w - 2.0 * g).max(0.0), (h - 2.0 * g).max(0.0)));
+            }
             Some((_, Modal::Form(f))) => f.draw(canvas, &th, &m, area),
             Some((_, Modal::Ask(d))) => d.draw(canvas, &th, &m, area),
             Some((_, Modal::Pick(c))) => {

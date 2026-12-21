@@ -369,6 +369,16 @@ struct UserBrowser {
     active_until: i64,
     doing: String,
     host: String,
+    /// The person is signing in for the assistant in the assistant's own tab (KI-50800).
+    handoff: Option<Handoff>,
+}
+
+/// A sign-in the assistant asked the person to do in the tab they can see: the host only, never a cookie or a value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Handoff {
+    pub host: String,
+    /// The person pressed Done (or the assistant was handed the tab back).
+    pub done: bool,
 }
 
 /// What the BROWSER tab shows about the assistant.
@@ -380,6 +390,9 @@ pub struct ControlView {
     pub host: String,
     pub taken_over: bool,
     pub stopped: bool,
+    /// The host the assistant waits for the person to sign in to (empty: no sign-in is waited for). The tab shows the banner and Done.
+    #[serde(default)]
+    pub handoff_host: String,
 }
 
 type AuditSink = Arc<dyn Fn(&str, &str, &str) + Send + Sync>;
@@ -649,10 +662,50 @@ impl BrowserState {
 
     /// Hand the tab back: the assistant may continue (its approvals are asked again).
     pub fn resume(&self, user: &str) {
+        {
+            let mut g = self.users();
+            let u = g.entry(user.to_string()).or_default();
+            u.taken_over = false;
+            u.stopped = false;
+        }
+        // Done on the banner is the same press: the person hands the tab back
+        self.handoff_finish(user);
+    }
+
+    /// The assistant waits for the person to sign in to `host` in the assistant's own tab (the one session the assistant reads).
+    pub fn handoff_begin(&self, user: &str, host: &str) {
+        self.users().entry(user.to_string()).or_default().handoff = Some(Handoff { host: domain_of(host), done: false });
+        self.audit(user, "browser.agent.handoff", &domain_of(host));
+    }
+
+    /// The person is done signing in. False when nothing was waited for.
+    pub fn handoff_finish(&self, user: &str) -> bool {
+        let host = {
+            let mut g = self.users();
+            match g.get_mut(user).and_then(|u| u.handoff.as_mut()).filter(|h| !h.done) {
+                Some(h) => {
+                    h.done = true;
+                    h.host.clone()
+                }
+                None => return false,
+            }
+        };
+        self.audit(user, "browser.agent.handoff_done", &host);
+        true
+    }
+
+    pub fn handoff_state(&self, user: &str) -> Option<Handoff> {
+        self.users().get(user).and_then(|u| u.handoff.clone())
+    }
+
+    /// The assistant continues: a finished sign-in is taken (the host comes back once). `None` while the person is still signing in or nothing was asked.
+    pub fn handoff_take(&self, user: &str) -> Option<String> {
         let mut g = self.users();
-        let u = g.entry(user.to_string()).or_default();
-        u.taken_over = false;
-        u.stopped = false;
+        let u = g.get_mut(user)?;
+        if u.handoff.as_ref()?.done {
+            return u.handoff.take().map(|h| h.host);
+        }
+        None
     }
 
     /// Sign-out: nothing survives.
@@ -677,7 +730,7 @@ impl BrowserState {
         let now = self.now();
         let g = self.users();
         match g.get(user) {
-            Some(u) => ControlView { active: now < u.active_until && !u.taken_over && !u.stopped, doing: u.doing.clone(), host: u.host.clone(), taken_over: u.taken_over, stopped: u.stopped },
+            Some(u) => ControlView { active: now < u.active_until && !u.taken_over && !u.stopped, doing: u.doing.clone(), host: u.host.clone(), taken_over: u.taken_over, stopped: u.stopped, handoff_host: u.handoff.as_ref().filter(|h| !h.done).map(|h| h.host.clone()).unwrap_or_default() },
             None => ControlView::default(),
         }
     }
@@ -828,3 +881,7 @@ mod tests {
         let _ = run;
     }
 }
+
+#[cfg(test)]
+#[path = "browserconsent_handoff_tests.rs"]
+mod handoff_tests;

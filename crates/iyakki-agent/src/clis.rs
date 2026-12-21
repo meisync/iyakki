@@ -251,6 +251,14 @@ impl CliManager {
         None
     }
 
+    /// The installed version when the program is recorded AND in place, able to start and answering its version; `None` when it is not installed or the
+    /// install is broken (an empty file, a missing link, the wrong processor): then an install must run again, not be skipped.
+    pub fn usable_version(&self, id: &str) -> Option<String> {
+        let i = self.is_installed(id)?;
+        // in place, able to start, and it answers its version question now (the same check Quick install ends with)
+        self.verify_runs(id).ok().map(|_| i.version)
+    }
+
     /// The independent check before Quick install records a program as installed: it is in the record, its link is in the tools folder and
     /// runs here, and it runs `--version` right now. Returns the first line it said (or that it ran when it said nothing).
     pub fn verify_runs(&self, id: &str) -> Result<String, String> {
@@ -491,6 +499,8 @@ impl CliManager {
         let tmp = self.root.join("state.tmp");
         let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp).map_err(|e| e.to_string())?;
         f.write_all(&serde_json::to_vec_pretty(&map).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        // on disk before the rename: a power cut must leave the old record or the new one, never an empty file
+        f.sync_all().map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, self.state_path()).map_err(|e| e.to_string())
     }
 
@@ -517,7 +527,8 @@ impl CliManager {
     }
 
     pub fn running(&self) -> bool {
-        self.jobs.lock().unwrap().values().any(|j| !j.finished && j.error.is_none())
+        let now = Job::now_secs();
+        self.jobs.lock().unwrap().values().any(|j| !j.finished && j.error.is_none() && !j.stalled(now))
     }
 
     /// F-SDK-9956: stop the install of `id` that is running. Only the download can be stopped (the next chunk ends it, nothing is installed); the
@@ -544,7 +555,12 @@ impl CliManager {
         let parent = self.parents.lock().unwrap().get(id).cloned();
         let mut jobs = self.jobs.lock().unwrap();
         let seen = jobs.get_mut(id).map(|j| {
+            let before = (j.phase.clone(), j.done, j.total);
             f(j);
+            // KI-25000: a new step or more bytes is progress; the stamp is what tells a standing-still install from a working one
+            if before != (j.phase.clone(), j.done, j.total) || j.finished || j.error.is_some() {
+                j.updated = Job::now_secs();
+            }
             (j.phase.clone(), j.done, j.total)
         });
         if let (Some(p), Some((phase, done, total))) = (parent, seen) {
@@ -572,10 +588,12 @@ impl CliManager {
         // already on the machine (put there by hand): nothing to download, and the list says "installed" with its version
         if let Some(here) = self.present_elsewhere(id) {
             let mut jobs = self.jobs.lock().unwrap();
-            if jobs.values().any(|j| !j.finished && j.error.is_none()) {
+            // KI-25000: an install that stands still no longer blocks the next one (Retry works)
+            let now = Job::now_secs();
+            if jobs.values().any(|j| !j.finished && j.error.is_none() && !j.stalled(now)) {
                 return Err("another install is still running; wait for it to finish".into());
             }
-            jobs.insert(id.into(), Job { id: id.into(), phase: format!("installed \u{b7} {here}"), done: 0, total: 0, finished: true, error: None });
+            jobs.insert(id.into(), Job { id: id.into(), phase: format!("installed \u{b7} {here}"), done: 0, total: 0, finished: true, error: None, started: 0, updated: 0 });
             drop(jobs);
             if let Some(h) = self.on_installed.lock().unwrap().clone() {
                 h(id);
@@ -589,14 +607,17 @@ impl CliManager {
     fn start_job(self: &Arc<Self>, d: &'static CliDef, streamer: Arc<dyn Streamer>, by: &str) -> Result<(), String> {
         {
             let mut jobs = self.jobs.lock().unwrap();
-            if jobs.values().any(|j| !j.finished && j.error.is_none()) {
+            // KI-25000: an install that stands still no longer blocks the next one (Retry works)
+            let now = Job::now_secs();
+            if jobs.values().any(|j| !j.finished && j.error.is_none() && !j.stalled(now)) {
                 return Err("another install is still running; wait for it to finish".into());
             }
-            jobs.insert(d.id.into(), Job { id: d.id.into(), phase: "starting".into(), done: 0, total: 0, finished: false, error: None });
+            jobs.insert(d.id.into(), Job { id: d.id.into(), phase: "starting".into(), done: 0, total: 0, finished: false, error: None, started: Job::now_secs(), updated: Job::now_secs() });
         }
         let (me, by) = (self.clone(), by.to_string());
         std::thread::Builder::new().name("iyakki-cli-install".into()).spawn(move || {
-            let r = me.run_install(d, &*streamer, &by);
+            // KI-25000: a panic must end the job in words, not leave it running forever
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| me.run_install(d, &*streamer, &by))).unwrap_or_else(|_| Err(iyakki_shared::clis::INSTALL_STALLED.to_string()));
             me.cancels.lock().unwrap().remove(d.id);
             let ok = r.is_ok();
             me.local.lock().unwrap_or_else(|e| e.into_inner()).remove(d.id);
@@ -978,6 +999,8 @@ impl CliManager {
                         Source::Pip(_) | Source::Npm(_) | Source::Python(_) | Source::System | Source::Setting(_) => {}
                     }
                     let _ = std::fs::remove_file(&dl);
+                    // the unpacked files reach the disk before the record says "installed": a stuck boot or power cut must not leave 0-byte programs
+                    sync_tree(&target);
                     if d.id == "nodejs" {
                         self.fit_node(d, st, &target, &tmp)?;
                     }
@@ -1110,7 +1133,7 @@ impl CliManager {
     /// Installs `dep` (needed by `parent`) as a part of the parent's install: its progress shows on the parent's job, and the manager
     /// runs it from then on.
     fn install_dependency(&self, dep: &'static CliDef, parent: &CliDef, st: &dyn Streamer, by: &str) -> Result<(), String> {
-        self.jobs.lock().unwrap().insert(dep.id.into(), Job { id: dep.id.into(), phase: "starting".into(), done: 0, total: 0, finished: false, error: None });
+        self.jobs.lock().unwrap().insert(dep.id.into(), Job { id: dep.id.into(), phase: "starting".into(), done: 0, total: 0, finished: false, error: None, started: Job::now_secs(), updated: Job::now_secs() });
         self.parents.lock().unwrap().insert(dep.id.into(), parent.id.into());
         let r = self.run_install(dep, st, by);
         self.parents.lock().unwrap().remove(dep.id);
@@ -1418,6 +1441,52 @@ fn musl_unavailable(id: &str, machine: &str) -> Option<&'static str> {
     }
 }
 
+/// Flushes every file under `dir` (and the folders) to the disk; best effort.
+fn sync_tree(dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        match e.file_type() {
+            Ok(t) if t.is_dir() => sync_tree(&p),
+            Ok(t) if t.is_file() => {
+                if let Ok(f) = std::fs::File::open(&p) {
+                    let _ = f.sync_all();
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Ok(f) = std::fs::File::open(dir) {
+        let _ = f.sync_all();
+    }
+}
+
+/// A file the kernel cannot start whatever the loader: empty or filled with zeros (an unpack that a power cut or a stuck boot left
+/// without its data: "Exec format error"), or an ELF built for the other processor. A missing file is not this check's business.
+fn damaged_check(path: &Path) -> Result<(), String> {
+    let Ok(mut f) = std::fs::File::open(path) else { return Ok(()) };
+    let Ok(meta) = f.metadata() else { return Ok(()) };
+    if !meta.is_file() {
+        return Ok(());
+    }
+    if meta.len() == 0 {
+        return Err("the file is empty (0 bytes); an install that was cut short left it so. Install it again to replace it.".into());
+    }
+    let mut h = [0u8; 64];
+    let n = f.read(&mut h).unwrap_or(0);
+    if n >= 4 && h[..4] == [0, 0, 0, 0] {
+        return Err("the file is damaged (it starts with zeros); an install that was cut short left it so. Install it again to replace it.".into());
+    }
+    if n >= 20 && &h[..4] == b"\x7fELF" {
+        let machine = u16::from_le_bytes([h[18], h[19]]);
+        let mine: u16 = if std::env::consts::ARCH == "aarch64" { 183 } else { 62 };
+        if machine != 0 && machine != mine {
+            return Err(format!("it is built for another processor (ELF machine {machine}; this one is {}).", std::env::consts::ARCH));
+        }
+    }
+    Ok(())
+}
+
 /// The program interpreter an ELF file asks for (`/lib64/ld-linux-x86-64.so.2`), when it is a 64-bit little-endian ELF that has one.
 pub(crate) fn elf_interpreter(path: &Path) -> Option<String> {
     use std::io::{Seek, SeekFrom};
@@ -1446,6 +1515,7 @@ pub(crate) fn elf_interpreter(path: &Path) -> Option<String> {
 /// Whether the program can be started at all on this system: an ELF file's loader must exist. The message says why in plain words
 /// ("it is built for glibc; this system uses musl").
 pub(crate) fn runnable_check(path: &Path) -> Result<(), String> {
+    damaged_check(path)?;
     let Some(interp) = elf_interpreter(path) else { return Ok(()) };
     if Path::new(&interp).exists() {
         return Ok(());
@@ -1470,7 +1540,9 @@ fn write_duckdb_shim(target: &Path) -> Result<(), String> {
         return Err("the install folder has a quote in its name".into());
     }
     std::fs::create_dir_all(&bin).map_err(|e| e.to_string())?;
-    let shim = bin.join("duckdb.py");
+    // not `duckdb.py`: Python puts the script's own folder first, so a script of that name is imported as the `duckdb` package and the command dies
+    // with "module 'duckdb' has no attribute '__version__'" (MacBook 2026-12-19)
+    let shim = bin.join("duckdb_cli.py");
     std::fs::write(&shim, include_str!("duckdb_shim.py")).map_err(|e| e.to_string())?;
     let wrapper = bin.join("duckdb");
     std::fs::write(&wrapper, format!("#!/bin/sh\nexec '{}' '{}' \"$@\"\n", py.display(), shim.display())).map_err(|e| e.to_string())?;
@@ -1670,6 +1742,18 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("the install never finished: {:?}", m.job(id));
+    }
+
+    /// KI-25000: an install that stands still is not "another install still running": Retry starts a new one, and the stalled job is replaced.
+    #[test]
+    fn a_stalled_install_does_not_block_the_next_one_and_the_job_is_stamped() {
+        let m = manager("stalled", fake(vec![]));
+        let old = Job::now_secs() - 3600;
+        m.jobs.lock().unwrap().insert("claude-code".into(), Job { id: "claude-code".into(), phase: "downloading".into(), done: 1, total: 0, finished: false, error: None, started: old, updated: old });
+        assert!(!m.running(), "a stalled job is not running");
+        m.start_job(def("github-copilot").unwrap(), fake(vec![]), "tester").expect("not blocked by the stalled one");
+        let j = m.job("github-copilot").unwrap();
+        assert!(j.started > 0 && j.updated >= j.started, "{j:?}");
     }
 
     #[test]
@@ -2474,6 +2558,117 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_or_zero_filled_program_and_one_built_for_another_processor_are_refused_in_plain_words() {
+        // the MacBook after a stuck boot: the unpacked ffmpeg was 0 bytes ("Exec format error")
+        let d = tmp("damaged");
+        let empty = d.join("empty");
+        std::fs::write(&empty, b"").unwrap();
+        let e = runnable_check(&empty).unwrap_err();
+        assert!(e.contains("empty") && e.contains("Install it again"), "{e}");
+        let zeros = d.join("zeros");
+        std::fs::write(&zeros, vec![0u8; 4096]).unwrap();
+        assert!(runnable_check(&zeros).unwrap_err().contains("damaged"));
+        // an ELF for the other processor
+        let mut other = fake_elf("/bin/sh");
+        let want: u16 = if std::env::consts::ARCH == "x86_64" { 183 } else { 62 };
+        other[18..20].copy_from_slice(&want.to_le_bytes());
+        let p = d.join("other-arch");
+        std::fs::write(&p, other).unwrap();
+        assert!(runnable_check(&p).unwrap_err().contains("another processor"));
+        // this processor's own machine number is fine
+        let mut own = fake_elf("/bin/sh");
+        let mine: u16 = if std::env::consts::ARCH == "x86_64" { 62 } else { 183 };
+        own[18..20].copy_from_slice(&mine.to_le_bytes());
+        let q = d.join("own-arch");
+        std::fs::write(&q, own).unwrap();
+        assert!(runnable_check(&q).is_ok());
+    }
+
+    #[test]
+    fn a_recorded_program_whose_file_is_empty_is_reported_by_health_and_does_not_count_as_usable() {
+        let d = tmp("health-empty");
+        let m = Arc::new(CliManager::new(&d.join("cli")));
+        let target = m.pkg_dir("ffmpeg").join("latest").join("ffmpeg-x-amd64-static");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("ffmpeg"), b"").unwrap();
+        let bin = m.bin_dir();
+        std::fs::create_dir_all(&bin).unwrap();
+        std::os::unix::fs::symlink(target.join("ffmpeg"), bin.join("ffmpeg")).unwrap();
+        m.store(&[Installed { id: "ffmpeg".into(), version: "7.0.2".into(), reported: String::new(), at: 1, bins: vec!["ffmpeg".into()], verified: true, by: "root".into(), dir: "latest".into(), previous: None }]).unwrap();
+        assert!(m.is_installed("ffmpeg").is_some());
+        assert!(m.health("ffmpeg").unwrap().contains("empty"));
+        assert_eq!(m.usable_version("ffmpeg"), None, "a broken install is not 'already installed'");
+        assert!(m.verify_runs("ffmpeg").is_err());
+    }
+
+    /// KI-47001: the device could not stage a 0-byte file (the restricted dev shell cannot write into the tool folder), so this makes the real files.
+    /// A healthy install is made through the real unpack, then the program is cut to 0 bytes / replaced by an ELF of the other processor on the disk;
+    /// the program is no longer "usable", and installing again replaces it with a whole one.
+    #[test]
+    fn a_zero_byte_or_wrong_processor_file_in_a_tool_folder_is_repaired_by_installing_again() {
+        use std::os::unix::fs::PermissionsExt;
+        let (arch, _, _) = arch().unwrap();
+        let tar = crate::archive::tests::make_tar(&[
+            ("ffmpeg-7.0.2-static/", b'5', "", 0o755),
+            ("ffmpeg-7.0.2-static/ffmpeg", b'0', "#!/bin/sh\necho 'ffmpeg version 7.0.2-static'\n", 0o755),
+            ("ffmpeg-7.0.2-static/ffprobe", b'0', "#!/bin/sh\necho 'ffprobe version 7.0.2-static'\n", 0o755),
+        ]);
+        let xz = crate::xz::make_xz_stored(&tar);
+        let name = format!("ffmpeg-release-{arch}-static.tar.xz");
+        let md5 = {
+            let mut m = crate::xz::Md5::new();
+            m.update(&xz);
+            m.hex()
+        };
+        let url = format!("https://johnvansickle.com/ffmpeg/releases/{name}");
+        let st = fake(vec![(url.clone(), ok(&xz)), (format!("{url}.md5"), ok(format!("{md5}  {name}\n").as_bytes()))]);
+        let m = manager("repair-real", st);
+        m.install("ffmpeg", "root").unwrap();
+        assert!(wait(&m, "ffmpeg").error.is_none());
+        assert_eq!(m.usable_version("ffmpeg").is_some(), true, "a whole install is usable");
+        for (what, bytes, words) in [("empty", Vec::new(), "empty"), ("other processor", {
+            let mut e = fake_elf("/bin/sh");
+            let other: u16 = if std::env::consts::ARCH == "x86_64" { 183 } else { 62 };
+            e[18..20].copy_from_slice(&other.to_le_bytes());
+            e
+        }, "another processor")] {
+            // the damaged file is really on the disk, in the tool folder, with the exec bit as the unpack left it
+            let real = std::fs::canonicalize(m.bin_dir().join("ffmpeg")).unwrap();
+            std::fs::write(&real, &bytes).unwrap();
+            std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(m.usable_version("ffmpeg"), None, "{what}: not 'already installed'");
+            let h = m.health("ffmpeg").unwrap_or_default();
+            assert!(h.contains(words), "{what}: health says why: {h}");
+            let e = m.verify_runs("ffmpeg").unwrap_err();
+            assert!(e.contains(words), "{what}: {e}");
+            // Retry / Install runs the install again (what `install_cli` does when the program is not usable) and the file is whole again
+            m.install("ffmpeg", "root").unwrap();
+            let j = wait(&m, "ffmpeg");
+            assert!(j.error.is_none() && j.finished, "{what}: {j:?}");
+            assert!(m.usable_version("ffmpeg").is_some(), "{what}: usable after the install ran again");
+            let again = std::fs::canonicalize(m.bin_dir().join("ffmpeg")).unwrap();
+            assert!(std::fs::metadata(&again).unwrap().len() > 0, "{what}: the file has its data again");
+            assert_eq!(again.exists(), true);
+        }
+    }
+
+    #[test]
+    fn a_recorded_working_program_is_usable_and_a_missing_record_is_not() {
+        let d = tmp("usable");
+        let m = Arc::new(CliManager::new(&d.join("cli")));
+        assert_eq!(m.usable_version("ffmpeg"), None);
+        let target = m.pkg_dir("ffmpeg").join("latest");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("ffmpeg"), "#!/bin/sh\necho ffmpeg version 7\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(target.join("ffmpeg"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::create_dir_all(m.bin_dir()).unwrap();
+        std::os::unix::fs::symlink(target.join("ffmpeg"), m.bin_dir().join("ffmpeg")).unwrap();
+        m.store(&[Installed { id: "ffmpeg".into(), version: "7.0.2".into(), reported: String::new(), at: 1, bins: vec!["ffmpeg".into()], verified: true, by: "root".into(), dir: "latest".into(), previous: None }]).unwrap();
+        assert_eq!(m.usable_version("ffmpeg").as_deref(), Some("7.0.2"));
+    }
+
+    #[test]
     fn a_program_built_for_another_c_library_is_refused_with_a_plain_message_and_nothing_is_installed() {
         let d = tmp("elf");
         let glibc = d.join("glibc-prog");
@@ -2565,7 +2760,7 @@ mod tests {
         let link = m.bin_dir().join("duckdb");
         assert!(link.exists());
         let wrapper = std::fs::read_to_string(std::fs::canonicalize(&link).unwrap()).unwrap();
-        assert!(wrapper.starts_with("#!/bin/sh\nexec '") && wrapper.contains("venv/bin/python") && wrapper.contains("duckdb.py"), "{wrapper}");
+        assert!(wrapper.starts_with("#!/bin/sh\nexec '") && wrapper.contains("venv/bin/python") && wrapper.contains("duckdb_cli.py") && !wrapper.contains("/duckdb.py"), "{wrapper}");
         assert_eq!(m.extras(), vec![Extra { name: "duckdb".into(), host: Some("-".into()) }]);
         // the newest wheel for musl, not the newest release
         let j: serde_json::Value = serde_json::from_str(r#"{"releases":{
@@ -2580,6 +2775,22 @@ mod tests {
         let m2 = manager("duckdb-latest", st);
         m2.set_target(true, "x86_64");
         assert_eq!(m2.check_latest("duckdb").unwrap(), def("duckdb").unwrap().pin, "pinned to the newest wheel that exists for musl");
+    }
+
+    #[test]
+    fn the_installed_duckdb_program_does_not_shadow_the_duckdb_package_it_imports() {
+        let Ok(_) = run_quiet("python3", &["--version"], 10) else { return };
+        let d = tmp("duckdb-shadow");
+        let target = d.join("t");
+        write_duckdb_shim(&target).unwrap();
+        assert!(!target.join("bin/duckdb.py").exists(), "a script called duckdb.py is imported instead of the package");
+        // a stand-in package in another folder; the installed program must import THAT, not itself
+        let site = d.join("site");
+        std::fs::create_dir_all(&site).unwrap();
+        std::fs::write(site.join("duckdb.py"), "__version__ = '1.3.2'\ndef connect(db=':memory:', read_only=False):\n    raise RuntimeError('not needed')\n").unwrap();
+        let prog = target.join("bin/duckdb_cli.py").display().to_string();
+        let out = run_quiet_env("python3", &[prog.as_str(), "-version"], &[("PYTHONPATH", &site.display().to_string())], 20).unwrap();
+        assert!(out.starts_with("v1.3.2 via Python 3"), "{out}");
     }
 
     #[test]

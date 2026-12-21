@@ -327,9 +327,14 @@ pub fn set_package_data(dir: Option<PathBuf>) {
     }
 }
 
+/// The data folder of the system as this program knows it: the one named with [`set_package_data`], else [`PACKAGE_DATA`].
+pub fn package_data_dir() -> PathBuf {
+    PACKAGE_DATA_DIR.lock().ok().and_then(|d| d.clone()).unwrap_or_else(|| PathBuf::from(PACKAGE_DATA))
+}
+
 /// The helper of the installed optional package, when there is one.
 pub fn installed_package_helper() -> Option<PathBuf> {
-    let dir = PACKAGE_DATA_DIR.lock().ok().and_then(|d| d.clone()).unwrap_or_else(|| PathBuf::from(PACKAGE_DATA));
+    let dir = package_data_dir();
     crate::browserpkg::installed_helper(&dir)
 }
 

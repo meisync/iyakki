@@ -88,6 +88,10 @@ fn the_page_has_the_mobile_view_as_its_own_module_only_when_the_machine_agreed_a
     // the call lines go as the additive message, made by the module, never by hand here; nothing of a call is logged
     assert!(iyakki_client_engine::MOBILEVIEW_JS.contains("t: \"port_call\"") && !iyakki_client_engine::MOBILEVIEW_JS.contains("console."));
     assert!(!PAGE_JS.contains("port_call"), "the page itself makes no call");
+    // F-MOB-181, F-MOB-188 (EXPERIMENTAL): the phone's tiles are asked for with ?tiles=1 only, handed to the module as a flag, and the module opens on them
+    // only when told; the page never turns them on by itself
+    assert!(PAGE_JS.contains("[?&]tiles=1(&|$)") && PAGE_JS.contains("tiles: mobileTiles"), "the tiles come only from the phone app's query");
+    assert!(iyakki_client_engine::MOBILEVIEW_JS.contains("tiles = false") && iyakki_client_engine::MOBILEVIEW_JS.contains("\"tiles\""), "off unless asked");
     assert!(!INDEX.contains("<script>"), "no inline script was added");
 }
 

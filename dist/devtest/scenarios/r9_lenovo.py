@@ -279,11 +279,11 @@ def stock_prompt(t):
         time.sleep(1.0)
         st = t.dev.state()
     add = st.widget("Add symbol", role="button")
-    ref = st.widget("Refresh stocks", role="button")
+    ref = st.widget("Refresh", role="button")
     if add is None or ref is None:
         raise Skip("the home screen shows no stock panel on this machine (the stock widget is off)")
     t.assert_not_blank(t.shot("home", st))
-    t.check("prompt: the stock panel has a small button named Add symbol, left of Refresh stocks, on the same line", add.x + add.w <= ref.x + 2 and abs(add.y - ref.y) <= 3, "%d,%d %dx%d next to %d,%d" % (add.x, add.y, add.w, add.h, ref.x, ref.y))
+    t.check("prompt: the stock panel has a small button named Add symbol, left of Refresh, on the same line", add.x + add.w <= ref.x + 2 and abs(add.y - ref.y) <= 3, "%d,%d %dx%d next to %d,%d" % (add.x, add.y, add.w, add.h, ref.x, ref.y))
     t.check("prompt: it is a pressable size (at least 20 px)", add.w >= 20 and add.h >= 20, "%dx%d" % (add.w, add.h))
     t.check("prompt: no prompt is open before the press", not prompt_is_open(st))
     t.dev.click("Add symbol")

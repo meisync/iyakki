@@ -546,6 +546,14 @@ impl AgentMedia {
     }
 }
 
+/// The one player of an installation (KI-49901, KI-13101): every core handle over the same data folder holds the same object, so the count of open
+/// players is the same from the UI socket and from the assistant, and a switch-off made by chat stops what an app opened. Made with the first
+/// caller's host and audit sink, shared afterwards (as the embedded camera views are, `embedcameras::shared`).
+pub fn shared(data: &std::path::Path, make: impl FnOnce() -> AgentMedia) -> Arc<AgentMedia> {
+    static R: std::sync::OnceLock<Mutex<BTreeMap<PathBuf, Arc<AgentMedia>>>> = std::sync::OnceLock::new();
+    lock(R.get_or_init(Default::default)).entry(data.to_path_buf()).or_insert_with(|| Arc::new(make())).clone()
+}
+
 impl Drop for AgentMedia {
     /// The core going away stops every sound it was playing.
     fn drop(&mut self) {

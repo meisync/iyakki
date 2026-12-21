@@ -26,17 +26,20 @@ pub const USAGE_BASE: &str = "usage: iyakki dev <command>
   screenshot [-o FILE.png]            a picture of the device's screen
   whoami                              the device, the account this computer acts as, and the scopes it holds
   info | ps | dmesg [--follow] [--grep X] | logs --system | status      look at the device (scope debug)
+  logs --kernel [--day YYYY-MM-DD] [--tail N]   the persistent system log of the device, one file per day, kept across restarts (scope debug)
+  access-log [--n N]                                                   every change of developer access on the device, newest first: on/off and why, the port, grants and their end, keys, scopes, firewall, addresses, refusals with a reason word (scope debug)
   doctor [--detail] [--all]                                           the DOCTOR report of the device, with its dev cluster, vault and VPN (scope debug, administrator)
   files ls|stat|push|pull|rm|mkdir PATH       copy files to and from the device (scope files)
-  input tap X Y | key NAME | text 'abc' | swipe X1 Y1 X2 Y2 | click \"LABEL\"    drive the screen (scope input)
+  input tap X Y | key NAME | text 'abc' [--newline-shift] | swipe X1 Y1 X2 Y2 | click \"LABEL\"    drive the screen (scope input)
   input wheel X Y up|down|left|right [N] | pinch X Y FROM% TO% [MS] | hold X Y [MS] | press|move|release X Y
   input drag X1 Y1 X2 Y2 [--hold MS] [--ms MS] [--steps N] [--finger] [--force] | rightclick X Y | textsize WORD | chord ctrl+shift+l | key MediaPlayPause|MediaNext|MediaPrevious|VolumeUp    gestures and key chords for tests (scope input)
   surface WxH [--seconds N] | surface reset    draw on a smaller test surface for a while (scope input)
   state --text-dump | --widgets    every text on the screen, whole; the controls with role and value
   screenshot --scale N [--region X,Y,W,H]    a smaller picture (for big screens)
 {DIAG}
+{SETUP}
   config list | get KEY | set KEY VALUE | export [FILE] | import FILE      settings through a whitelist (scope config)
-  config provider add ID --kind K [--url U] [--key-file F|--key-env V|--key-stdin] | key ID ... | remove ID     (keys are write-only)
+  config provider add ID --kind K [--url U] [--key-file F|--key-env V|--key-stdin] [--allow-home-http] | key ID ... [--allow-home-http] | remove ID     (keys are write-only; --allow-home-http saves a plain-http provider on the home network without the Allow card, only from a Trusted dev computer, audited)
   config firewall list | allow VALUE [--ports P] [--proto tcp|udp|both] [--minutes N] | remove ID | keep | revert
   app info|permissions|clear-data|reset APP | app data APP [KEY] | app config APP get|set|rm KEY [VALUE]  tile apps from developer mode
   shell [--minutes N] [--root] [--reason TEXT] [-- CMD ARGS]    run commands on the device (scope shell + approval on its screen)
@@ -53,7 +56,7 @@ options for every command: --device NAME (default: the first paired), --home DIR
 
 /// The usage text of `iyakki dev` (the base text with the diagnosis commands in place).
 pub fn usage() -> String {
-    USAGE_BASE.replace("{LOOP}", super::cli_loop::USAGE).replace("{DIAG}", &format!("{}\n{}\n{}", super::cli_diag::USAGE, super::cli_follow::USAGE, super::cli_webruns::USAGE))
+    USAGE_BASE.replace("{SETUP}", super::cli_setup::USAGE).replace("{LOOP}", super::cli_loop::USAGE).replace("{DIAG}", &format!("{}\n{}\n{}", super::cli_diag::USAGE, super::cli_follow::USAGE, super::cli_webruns::USAGE))
 }
 
 pub(super) struct Args {
@@ -63,7 +66,7 @@ pub(super) struct Args {
     pub(super) after: Vec<String>,
 }
 
-const WITH_VALUE: [&str; 60] = ["--steps", "--scale", "--region", "--hold", "--ms", "--ssh-port", "--from", "--to", "--subnet", "--port", "--code", "--name", "--as", "--fingerprint", "--device", "--home", "-o", "--default", "--forget", "--rename", "--layer", "--grep", "-n", "--source", "--display", "--record", "--fps", "--minutes", "--reason", "--lines", "--image", "--set", "--kind", "--url", "--key-file", "--key-env", "--ports", "--proto", "--comment", "--file", "--value", "--version", "--variant", "--sign", "--delta-from", "--against", "--bin", "--target", "--seconds", "--max", "--repo", "--base", "--reopen", "--fetch", "--retries", "--since", "--base-record", "--layer-override", "--commit", "--for-layer"];
+const WITH_VALUE: [&str; 63] = ["--day", "--n", "--tail", "--steps", "--scale", "--region", "--hold", "--ms", "--ssh-port", "--from", "--to", "--subnet", "--port", "--code", "--name", "--as", "--fingerprint", "--device", "--home", "-o", "--default", "--forget", "--rename", "--layer", "--grep", "-n", "--source", "--display", "--record", "--fps", "--minutes", "--reason", "--lines", "--image", "--set", "--kind", "--url", "--key-file", "--key-env", "--ports", "--proto", "--comment", "--file", "--value", "--version", "--variant", "--sign", "--delta-from", "--against", "--bin", "--target", "--seconds", "--max", "--repo", "--base", "--reopen", "--fetch", "--retries", "--since", "--base-record", "--layer-override", "--commit", "--for-layer"];
 
 impl Args {
     pub(super) fn parse(a: &[String]) -> Result<Args, String> {
@@ -183,6 +186,9 @@ pub fn run(a: &[String], out: &mut dyn FnMut(&str)) -> Result<(), String> {
     let arg1 = args.pos.get(1).map(String::as_str);
     let connect = || -> Result<DevClient, String> { DevClient::new(&home, home.device(args.get("--device"))?) };
     if let Some(r) = super::cli_adb::run(cmd, &args, &connect, out) {
+        return r;
+    }
+    if let Some(r) = super::cli_setup::run(cmd, &args, &connect, out) {
         return r;
     }
     if let Some(r) = super::cli_ssh::run(cmd, &args, &home, &super::cli_ssh::system_ssh, out) {

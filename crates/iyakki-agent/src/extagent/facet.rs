@@ -126,7 +126,7 @@ impl ExtAgentFacet for RealExtAgents {
                 Err(e) => {
                     let (tx, rx) = std::sync::mpsc::channel();
                     let (dtx, _drx) = std::sync::mpsc::channel();
-                    let _ = tx.send(RunEvent::Failed { error: format!("The API key `{key_ref}` of this agent could not be read from the vault: {e}. Open Settings, Agents to pick another.") });
+                    let _ = tx.send(RunEvent::Failed { error: iyakki_shared::keyref::key_problem("API key of this agent", "Settings -> Agents", &e) });
                     return RunHandle::from_parts(rx, dtx);
                 }
             }
@@ -210,6 +210,7 @@ impl ExtAgentFacet for RealExtAgents {
             no_tools: s.no_tools,
             // the workspace's Hands-off settings, only on a trusted dev computer (F-IDE-39); anything else leaves Hands-off acting as Auto
             claude_folder,
+            fresh_prompt: s.fresh_prompt,
             hands_off: crate::devmode::handsoff::scope_for_run(&crate::devmode::DevMode::open(self.svc.dir()), &workspace).map(|mut sc| {
                 // D-IDE-STRATEGY-1: the teardown box unticked in the Strategy picker answers no namespace card (a workspace set up before it keeps its namespace)
                 if iyakki_shared::strategy_store::StrategyStore::open(crate::devmode::DevMode::open(self.svc.dir()).dir()).teardown(&workspace) == Some(false) {

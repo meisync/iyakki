@@ -159,8 +159,17 @@ fn rig(w: &World, ffmpeg: bool) -> Rig {
     }
 }
 
+/// A screen on its local Lemonade (`home`) for the Vision tab. The list now starts with the servers on the network (Lane labfix, owner 2026-12-17: their GPU is the
+/// point), so a bare `LabApp` would start on `gpu`, which is another computer and asks for a Yes first; the tests that are not about that ask start on `home`
+/// the way a person who has chosen it does (the consent tests choose `gpu` themselves).
 fn app(w: &World) -> LabApp {
-    LabApp::with_rig(&w.cx, rig(w, true))
+    let mut a = LabApp::with_rig(&w.cx, rig(w, true));
+    let home = ("home".to_string(), "Phi-4-Multimodal-GGUF".to_string());
+    if a.cat.vision_choices(a.any_chat).iter().any(|m| (&m.provider, &m.model) == (&home.0, &home.1)) {
+        a.vis_a = Some(home);
+        a.reload(&crate::apps::lab_port::CxPort(&w.cx));
+    }
+    a
 }
 
 fn pump(a: &mut LabApp, cx: &AppCx) {

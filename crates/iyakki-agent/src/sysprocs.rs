@@ -49,15 +49,15 @@ pub fn defs(p: &Policy) -> Vec<ToolDef> {
         ),
         t(
             "system_pod_busy",
-            "What a pod is busy with: its last log lines (secrets hidden, capped) and `kubectl top` numbers. Use it for a pod at high processor use (take the pod name from system_processes). Read only; it shows facts and does not guess a cause.",
-            json!({"type": "object", "properties": {"pod": {"type": "string"}, "namespace": {"type": "string"}}, "required": ["pod"]}),
+            "What a pod is busy with: its last log lines (secrets hidden, capped) and `kubectl top` numbers. Use it for a pod at high processor use. `pod` is optional: left out, the busiest pod right now is chosen and the answer says which. Read only; it shows facts and does not guess a cause.",
+            json!({"type": "object", "properties": {"pod": {"type": "string"}, "namespace": {"type": "string"}}, "required": []}),
         ),
     ]
 }
 
 pub fn describe(name: &str, args: &Value) -> String {
     match name {
-        "system_pod_busy" => format!("look at the log and usage of pod {}", args.get("pod").and_then(Value::as_str).unwrap_or("?")),
+        "system_pod_busy" => format!("look at the log and usage of pod {}", args.get("pod").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or("the busiest pod")),
         _ => "list the busiest processes".into(),
     }
 }
@@ -91,7 +91,21 @@ pub fn call_with(name: &str, args: &Value, roots: &crate::sysinfo::SysRoots, kub
         "system_pod_busy" => {
             let pod = args.get("pod").and_then(Value::as_str).unwrap_or("").trim();
             let ns = args.get("namespace").and_then(Value::as_str).unwrap_or("").trim();
-            busy_for(&**kube, &table, ns, pod)
+            if !pod.is_empty() {
+                return busy_for(&**kube, &table, ns, pod);
+            }
+            // KI-50903: no pod named: the busiest pod right now, and the answer says which one was chosen and why
+            if table.is_empty() {
+                return busy_for(&**kube, &table, ns, pod);
+            }
+            let before = crate::sysinfo::processes(roots);
+            std::thread::sleep(std::time::Duration::from_millis(if cfg!(test) { 5 } else { 700 }));
+            let after = crate::sysinfo::processes(roots);
+            let cpu = crate::sysinfo::proc_cpu(&before, &after, if cfg!(test) { 1.0 } else { 0.7 });
+            let all = rows(&after, &cpu, &table);
+            let all: Vec<_> = all.into_iter().filter(|r| ns.is_empty() || r.label.as_ref().is_some_and(|l| l.ns == ns)).collect();
+            let (pns, ppod, pcpu) = busiest_pod(&all).ok_or("no process belongs to a pod right now, so there is no busiest pod to look at")?;
+            Ok(format!("No pod was named, so I looked at the busiest one: {ppod} in {pns} ({pcpu:.0}% of one core).\n\n{}", busy_for(&**kube, &table, &pns, &ppod)?))
         }
         _ => Err(format!("unknown tool {name}")),
     }

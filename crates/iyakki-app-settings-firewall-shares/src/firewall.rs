@@ -280,6 +280,10 @@ enum Act {
     /// Switch to Open: nothing is blocked.
     Open,
     Remove(Option<Preset>, Vec<u32>),
+    /// Delete a rule of the Advanced view (KI-3999): by id.
+    DeleteRule(u32),
+    /// Delete a row of the Outgoing view (KI-3999): by kind and id.
+    DeleteOut(OutKind, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -658,11 +662,8 @@ impl FirewallPanel {
             },
             'd' => match self.selected_rule() {
                 Some(r) => {
-                    let _ = self.edit(|c| {
-                        c.remove(r.id);
-                    });
-                    self.audit("firewall.rule.delete", &format!("{} {}", r.kind.label(), r.value));
-                    self.ok(format!("Removed the rule for {} (not applied yet: y).", r.value));
+                    let msg = format!("Remove the rule for {} ({})? This is not applied yet: the change waits for Apply, and Revert or Discard brings the rule back.", r.value, r.kind.label());
+                    self.modal = Some(Modal::Confirm(Dialog::ask(A_DIALOG, "Remove", &msg, "Yes, remove", true), Act::DeleteRule(r.id)));
                 }
                 None => self.fail("Choose a rule first."),
             },
@@ -769,9 +770,33 @@ impl FirewallPanel {
                 Some((OutKind::PortForward, id)) => self.open_form(FormKind::PortFwd(Some(id))),
                 None => self.fail("Add a rule first."),
             },
-            'x' | 'd' => {
+            'd' => {
                 let Some((kind, id)) = self.selected_out() else { return self.fail("Choose a row first.") };
-                let del = k == 'd';
+                let what = self.out_what(kind);
+                let name = out_rows(&self.cfg().map(|c| c.outgoing).unwrap_or_default()).into_iter().find(|(k, i, _, _)| *k == kind && *i == id).map(|(_, _, t, _)| t).unwrap_or_default();
+                let msg = format!("Remove the {what} \"{name}\"? This is not applied yet: the change waits for Apply, and Revert or Discard brings it back.");
+                self.modal = Some(Modal::Confirm(Dialog::ask(A_DIALOG, "Remove", &msg, "Yes, remove", true), Act::DeleteOut(kind, id)));
+            }
+            'x' => {
+                let Some((kind, id)) = self.selected_out() else { return self.fail("Choose a row first.") };
+                self.change_out(kind, id, false);
+            }
+            _ => {}
+        }
+    }
+
+    fn out_what(&self, kind: OutKind) -> &'static str {
+        match kind {
+            OutKind::Rule => "outgoing rule",
+            OutKind::Forward => "forwarding rule",
+            OutKind::PortForward => "port forward",
+        }
+    }
+
+    /// Switch a row of the Outgoing view on or off, or delete it (`del`: only after the confirm card).
+    fn change_out(&mut self, kind: OutKind, id: u32, del: bool) {
+        {
+            {
                 let mut on = false;
                 let r = self.edit(|c| {
                     let l = &mut c.outgoing.lists;
@@ -806,11 +831,7 @@ impl FirewallPanel {
                 if let Err(e) = r {
                     return self.fail(e);
                 }
-                let what = match kind {
-                    OutKind::Rule => "outgoing rule",
-                    OutKind::Forward => "forwarding rule",
-                    OutKind::PortForward => "port forward",
-                };
+                let what = self.out_what(kind);
                 if del {
                     self.audit("firewall.outgoing.delete", &format!("{what} {id}"));
                     self.ok(format!("Removed the {what} (not applied yet: y)."));
@@ -819,8 +840,17 @@ impl FirewallPanel {
                     self.ok(format!("The {what} is {} (not applied yet: y).", if on { "on again" } else { "switched off" }));
                 }
             }
-            _ => {}
         }
+    }
+
+    /// Delete a rule of the Advanced view (after the confirm card).
+    fn delete_rule(&mut self, id: u32) {
+        let Some(r) = self.cfg().ok().and_then(|c| c.rules.into_iter().find(|r| r.id == id)) else { return self.fail("That rule is gone already.") };
+        let _ = self.edit(|c| {
+            c.remove(r.id);
+        });
+        self.audit("firewall.rule.delete", &format!("{} {}", r.kind.label(), r.value));
+        self.ok(format!("Removed the rule for {} (not applied yet: y).", r.value));
     }
 
     /// Copy the rules as text, or read copied text back as a draft.

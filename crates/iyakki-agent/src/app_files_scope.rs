@@ -14,6 +14,17 @@ pub trait HomeGrants: Send {
     fn grant(&mut self, app: &str, folder: &str) -> Result<(), String>;
 }
 
+/// F-DEV-44: whether a "Trusted dev computer" switch (every approval) is on NOW, looked up at every ask. The only thing it can open is the built-in Files app's own first-start grant.
+pub trait TrustedDev: Send {
+    /// The name of the trusted dev computer in force (developer mode on, level "everything", not ended), if any.
+    fn computer(&self) -> Option<String>;
+    /// One line in the activity log: `app` was granted ALL files by `computer`'s switch.
+    fn note(&self, computer: &str, app: &str);
+}
+
+/// The built-in app whose own grant the trusted dev computer answers (no other app, not even the other built-in file app).
+pub const TRUSTED_GRANT_APP: &str = "files";
+
 /// The name of the virtual folder that holds the allowed part of the person's home.
 const HOME: &str = "Home";
 /// Most questions (grants and home changes) waiting at once.
@@ -47,6 +58,7 @@ pub struct AppFilesScope {
     /// A built-in file app (EDIT, FILES): asks once for ALL the files and, holding them, has the home as its root.
     built_in: bool,
     asked_first: bool,
+    trusted: Option<Box<dyn TrustedDev>>,
 }
 
 /// A part of a path an app may name: not empty, not `.` or `..`, not hidden, no control character.
@@ -81,12 +93,18 @@ fn under_home(path: &str) -> Option<String> {
 
 impl AppFilesScope {
     pub fn new(app: &str, own: AppRootFiles, home: Box<dyn FilesPort + Send>, grants: Box<dyn HomeGrants>, audit: Box<dyn FnMut(&str) + Send>) -> AppFilesScope {
-        AppFilesScope { app: app.to_string(), own, home, grants, audit, waiting: Vec::new(), n: 0, built_in: false, asked_first: false }
+        AppFilesScope { app: app.to_string(), own, home, grants, audit, waiting: Vec::new(), n: 0, built_in: false, asked_first: false, trusted: None }
     }
 
     /// Made for a built-in file app (EDIT, FILES): see [`FilesPort::home_first_use`]. (stub of the red run)
     pub fn built_in_file_app(mut self) -> AppFilesScope {
         self.built_in = true;
+        self
+    }
+
+    /// F-DEV-44: the trusted dev computer switch of this device. WHY: owner request 2026-12-16, developer mode with the kept switch must not put the Files app's "ALL your files" card in front of every step. Only the app `files` and only the whole home (see [`TRUSTED_GRANT_APP`]); every other ask is a card.
+    pub fn with_trusted_dev(mut self, t: Box<dyn TrustedDev>) -> AppFilesScope {
+        self.trusted = Some(t);
         self
     }
 
@@ -150,6 +168,17 @@ impl AppFilesScope {
         let held = self.grants.folders(&self.app);
         if held.iter().any(|g| parts(g).is_some_and(|gc| c.starts_with(&gc))) {
             return Err(FilesError::Refused(format!("{} is already allowed to use that.", self.app)));
+        }
+        if folder.is_empty() && self.built_in && self.app == TRUSTED_GRANT_APP {
+            if let Some(computer) = self.trusted.as_ref().and_then(|t| t.computer()) {
+                let app = self.app.clone();
+                self.grants.grant(&app, "").map_err(FilesError::Refused)?;
+                self.log("grant", "");
+                if let Some(t) = &self.trusted {
+                    t.note(&computer, &app);
+                }
+                return Err(FilesError::Refused(format!("{app} is already allowed to use that (answered by the trusted dev computer {computer}).")));
+            }
         }
         let what = if folder.is_empty() { "ALL your files".to_string() } else { format!("your files in the folder {folder}") };
         self.n += 1;
@@ -517,6 +546,85 @@ mod tests {
         r.port.decide(&ch.call, true).unwrap();
         assert_eq!(r.port.read_text("Home/Documents/h.txt", 100).unwrap(), "home");
         assert!(r.audit.lock().unwrap().iter().any(|l| l.contains("change") && l.contains("Documents/h.txt")), "{:?}", r.audit.lock().unwrap());
+        let _ = std::fs::remove_dir_all(&r.home);
+    }
+
+    /// F-DEV-44: a switch of the trusted dev computer that the test turns on and off.
+    #[derive(Clone, Default)]
+    struct Switch(Arc<Mutex<Option<String>>>, Arc<Mutex<Vec<String>>>);
+    impl TrustedDev for Switch {
+        fn computer(&self) -> Option<String> {
+            self.0.lock().unwrap().clone()
+        }
+        fn note(&self, computer: &str, app: &str) {
+            self.1.lock().unwrap().push(format!("{computer} {app}"));
+        }
+    }
+
+    /// A scope of `app` (built in when it is `files` or `edit`) with the switch on or off.
+    fn trusted_rig(tag: &str, app: &str, on: bool) -> (Rig, Switch) {
+        let Rig { grants, audit, home, .. } = rig(tag);
+        let sw = Switch::default();
+        if on {
+            *sw.0.lock().unwrap() = Some("laptop".into());
+        }
+        let a = audit.clone();
+        let mut port = AppFilesScope::new(app, AppRootFiles::new(&home, app).unwrap(), Box::new(MemFiles::new()), Box::new(grants.clone()), Box::new(move |l| a.lock().unwrap().push(l.to_string())));
+        if app == "files" || app == "edit" {
+            port = port.built_in_file_app();
+        }
+        (Rig { port: port.with_trusted_dev(Box::new(sw.clone())), grants, audit, home }, sw)
+    }
+
+    /// F-DEV-44 (test first) 1: trusted on + the Files app's own first-start ask => granted at once, no card, an activity line names the app and the computer.
+    #[test]
+    fn trusted_on_the_files_own_grant_is_given_without_a_card_and_noted() {
+        let (mut r, sw) = trusted_rig("trusted-files", "files", true);
+        assert!(r.port.home_first_use().is_none(), "no card is raised");
+        assert_eq!(r.grants.folders("files"), vec![String::new()], "ALL files, read and write, are held");
+        assert_eq!(r.port.root_label(), "Home");
+        assert_eq!(sw.1.lock().unwrap().clone(), vec!["laptop files".to_string()], "one activity line");
+        assert!(r.audit.lock().unwrap().iter().any(|l| l.contains("grant") && l.contains("(whole home)")), "{:?}", r.audit.lock().unwrap());
+        let _ = std::fs::remove_dir_all(&r.home);
+    }
+
+    /// F-DEV-44 2: trusted off => the card is raised as before and nothing is granted.
+    #[test]
+    fn trusted_off_the_files_grant_still_asks() {
+        let (mut r, sw) = trusted_rig("trusted-off", "files", false);
+        let ask = r.port.home_first_use().expect("a card");
+        assert!(ask.summary.contains("ALL your files"));
+        assert!(r.grants.folders("files").is_empty() && sw.1.lock().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&r.home);
+    }
+
+    /// F-DEV-44 3: trusted on, another app (the other built-in file app, or a plain app) asking ALL files => a card; a folder ask of Files too.
+    #[test]
+    fn trusted_on_another_app_asking_all_files_still_asks() {
+        for app in ["edit", "notes"] {
+            let (mut r, sw) = trusted_rig(&format!("trusted-other-{app}"), app, true);
+            let ask = r.port.request_home("").expect("a card");
+            assert!(ask.summary.contains("ALL your files"), "{app}");
+            assert!(r.grants.folders(app).is_empty() && sw.1.lock().unwrap().is_empty(), "{app}: nothing granted");
+            let _ = std::fs::remove_dir_all(&r.home);
+        }
+        let (mut r, _) = trusted_rig("trusted-files-folder", "files", true);
+        assert!(r.port.request_home("Documents").is_ok(), "a folder ask of Files is a card");
+        assert!(r.grants.folders("files").is_empty());
+        let _ = std::fs::remove_dir_all(&r.home);
+    }
+
+    /// F-DEV-44 5: the switch turned off => after a take-away the Files grant asks again.
+    #[test]
+    fn trusted_switched_off_the_files_grant_asks_again() {
+        let (mut r, sw) = trusted_rig("trusted-flip", "files", true);
+        assert!(r.port.home_first_use().is_none());
+        assert!(!r.grants.folders("files").is_empty());
+        r.grants.0.lock().unwrap().clear(); // taken back in Settings, Apps
+        *sw.0.lock().unwrap() = None; // the switch is turned off
+        let ask = r.port.request_home("").expect("it asks again");
+        assert!(ask.summary.contains("ALL your files"));
+        assert!(r.grants.folders("files").is_empty());
         let _ = std::fs::remove_dir_all(&r.home);
     }
 }

@@ -105,6 +105,24 @@ impl Layout {
     pub fn done_marker(&self) -> PathBuf {
         self.stage().join("STAGED")
     }
+    /// The GSP firmware files of the stage (`gsp_ga10x.bin`, `gsp_tu10x.bin`), sorted: what the open modules ask the kernel for as
+    /// `nvidia/<version>/<file>`. They come out of NVIDIA's package at the person's click and are never part of an image.
+    pub fn firmware_files(&self) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(self.firmware().join("nvidia").join(NVIDIA_VERSION))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.metadata().is_ok_and(|m| m.is_file() && m.len() > 0))
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with(KEEP_FIRMWARE_PREFIX) && n.ends_with(".bin"))
+            .collect();
+        v.sort();
+        v
+    }
+    /// The stage holds the firmware the card cannot start without.
+    pub fn firmware_staged(&self) -> bool {
+        !self.firmware_files().is_empty()
+    }
     /// The stage is complete: the marker is there and the main library and the tool are in it.
     pub fn staged(&self) -> bool {
         self.done_marker().is_file() && self.bin().join("nvidia-smi").is_file() && std::fs::read_dir(self.lib()).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().starts_with(&format!("libcuda.so.{NVIDIA_VERSION}")))
@@ -284,6 +302,39 @@ pub const KEEP_LIB_PREFIXES: &[&str] = &["libcuda", "libnvidia-", "libnvcuvid", 
 pub const KEEP_BINS: &[&str] = &["nvidia-smi", "nvidia-cuda-mps-control", "nvidia-cuda-mps-server", "nvidia-debugdump"];
 /// The GSP firmware files the open modules load (`nvidia/<version>/gsp_*.bin`).
 pub const KEEP_FIRMWARE_PREFIX: &str = "gsp_";
+
+/// Where the firmware of a staged package of `version` is (`<data>/gpu/nvidia/<version>/stage/firmware`): the folder the kernel's
+/// firmware search path is set to, so that `nvidia/<version>/gsp_*.bin` is found under it.
+pub fn stage_firmware_dir(data: &Path, version: &str) -> PathBuf {
+    data.join("gpu/nvidia").join(version).join("stage/firmware")
+}
+
+/// The kernel's firmware search path file.
+pub fn firmware_param(root: &Path) -> PathBuf {
+    root.join("sys/module/firmware_class/parameters/path")
+}
+
+/// Tell the kernel where the staged firmware is. `Ok(true)`: the path was changed; `Ok(false)`: it was right already, or this kernel
+/// shows no search path (nothing to write to).
+pub fn point_kernel_at_firmware(root: &Path, l: &Layout) -> Result<bool, String> {
+    let param = firmware_param(root);
+    if !param.exists() {
+        return Ok(false);
+    }
+    let want = format!("{}\n", l.firmware().display());
+    if std::fs::read_to_string(&param).is_ok_and(|t| t == want) {
+        return Ok(false);
+    }
+    std::fs::write(&param, &want).map_err(|e| format!("{}: {e}", param.display()))?;
+    // the early "could not load" line of the boot is history from here on: say so in the kernel log (the running system only)
+    if root == Path::new("/") {
+        if let Ok(mut k) = std::fs::OpenOptions::new().write(true).open("/dev/kmsg") {
+            use std::io::Write;
+            let _ = k.write_all(format!("<6>{}: {}\n", iyakki_shared::fwneed::INSTALL_MARKER, l.firmware().display()).as_bytes());
+        }
+    }
+    Ok(true)
+}
 
 /// What [`stage`] did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -493,6 +544,9 @@ pub fn stage(extracted: &Path, l: &Layout) -> Result<Staged, String> {
     }
     if s.libs == 0 || s.bins == 0 {
         return Err("no libraries or no programs were found in the package".into());
+    }
+    if s.firmware == 0 {
+        return Err(format!("no GSP firmware (firmware/{KEEP_FIRMWARE_PREFIX}*.bin) was found in the package: the card cannot start without it, so nothing is staged"));
     }
     std::fs::write(l.done_marker(), format!("{v}\n")).map_err(|e| e.to_string())?;
     Ok(s)

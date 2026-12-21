@@ -227,6 +227,15 @@ pub const IOCTL_CREATE_DUMB: u64 = iowr(0xB2, std::mem::size_of::<CreateDumb>())
 pub const IOCTL_MAP_DUMB: u64 = iowr(0xB3, std::mem::size_of::<MapDumb>());
 pub const IOCTL_DESTROY_DUMB: u64 = iowr(0xB4, std::mem::size_of::<DestroyDumb>());
 pub const IOCTL_ADDFB2: u64 = iowr(0xB8, std::mem::size_of::<FbCmd2>());
+/// `DRM_IOCTL_GEM_CLOSE` (`_IOW('d', 0x09, struct drm_gem_close)`: a handle and a pad, 8 bytes): lets go of a buffer handle of this open file.
+pub const IOCTL_GEM_CLOSE: u64 = (1u64 << 30) | (8u64 << 16) | ((b'd' as u64) << 8) | 0x09;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct GemClose {
+    pub handle: u32,
+    pub pad: u32,
+}
 
 /// The name a connector has in sysfs (`card0-eDP-1`): the kernel's type table, then the per-type number.
 pub fn connector_name(typ: u32, type_id: u32) -> String {
@@ -300,6 +309,36 @@ pub trait DrmBackend: Send {
     /// Show `fb` on `crtc` from `connectors` in `mode` (`None` switches the CRTC off).
     fn set_crtc(&mut self, crtc: u32, fb: u32, connectors: &[u32], mode: Option<&ModeInfo>) -> Result<(), String>;
     fn page_flip(&mut self, crtc: u32, fb: u32) -> Result<(), String>;
+    /// What `crtc` shows now (its framebuffer and mode), `None` when it is off or the card cannot say. A program that takes the display over from another
+    /// (F-SPLIT-60) asks this before it sets a mode: the same mode already on the CRTC needs no mode set, only a page flip.
+    fn current(&mut self, _crtc: u32) -> Option<Shown> {
+        None
+    }
+    /// Remove the framebuffers and buffer handles on this open file that are not in `keep` (the buffers of the program that held the file before). Only
+    /// called after this program's own frames are on every output. Returns how many framebuffers were removed.
+    fn sweep_foreign(&mut self, _keep: &[Buffer]) -> usize {
+        0
+    }
+    /// The program ends and the picture stays: closing this backend must not drop the mastership (the supervisor keeps the same open file for the next program).
+    fn leave(&mut self) {}
+    /// The descriptor of the card, for the supervisor that keeps a duplicate of it.
+    fn raw_fd(&self) -> Option<i32> {
+        None
+    }
+}
+
+/// What a CRTC shows: see [`DrmBackend::current`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub fb: u32,
+    pub mode: ModeInfo,
+}
+
+/// The same picture timing (the size, the clock, every sync position, the flags): setting `b` on a CRTC that runs `a` changes nothing, so it is not needed.
+/// The name, the type bits and the refresh number some drivers leave at 0 are not part of the timing.
+pub fn same_timing(a: &ModeInfo, b: &ModeInfo) -> bool {
+    (a.clock, a.hdisplay, a.hsync_start, a.hsync_end, a.htotal, a.hskew, a.vdisplay, a.vsync_start, a.vsync_end, a.vtotal, a.vscan, a.flags)
+        == (b.clock, b.hdisplay, b.hsync_start, b.hsync_end, b.htotal, b.hskew, b.vdisplay, b.vsync_start, b.vsync_end, b.vtotal, b.vscan, b.flags)
 }
 
 // ------------------------------------------------------------------------------------------------ the fake
@@ -318,16 +357,42 @@ pub struct FakeDrm {
     pub fail: Option<&'static str>,
     pub flips: usize,
     pub pageflip_supported: bool,
+    /// The mode each CRTC runs now (kept beside `shown`).
+    pub modes_now: HashMap<u32, ModeInfo>,
+    /// Framebuffers another program left on this open file (see [`FakeDrm::left_by_another_program`]).
+    pub foreign: Vec<u32>,
+    /// [`DrmBackend::leave`] was called: the mastership and the picture stay when this backend is dropped.
+    pub left: bool,
+    /// A framebuffer was removed while a CRTC still showed it: on a real card that switches the screen off. Must stay 0.
+    pub blanked: usize,
 }
 
 impl FakeDrm {
     pub fn new(crtc_count: u32, connectors: Vec<Connector>) -> FakeDrm {
-        FakeDrm { crtcs: (1..=crtc_count).map(|i| 40 + i).collect(), connectors, next: 100, bufs: HashMap::new(), fb_of: HashMap::new(), shown: HashMap::new(), log: Vec::new(), fail: None, flips: 0, pageflip_supported: true }
+        FakeDrm { crtcs: (1..=crtc_count).map(|i| 40 + i).collect(), connectors, next: 100, bufs: HashMap::new(), fb_of: HashMap::new(), shown: HashMap::new(), log: Vec::new(), fail: None, flips: 0, pageflip_supported: true, modes_now: HashMap::new(), foreign: Vec::new(), left: false, blanked: 0 }
     }
 
     /// A connector with a list of (w, h, hz) modes, the first being preferred.
     pub fn conn(id: u32, name: &str, connected: bool, modes: &[(u16, u16, u32)], possible: u32) -> Connector {
         Connector { id, name: name.into(), connected, modes: modes.iter().enumerate().map(|(i, m)| ModeInfo::make(m.0, m.1, m.2, i == 0)).collect(), possible_crtcs: possible, current_crtc: 0, mm: (300, 200) }
+    }
+
+    /// The state a UI program that ended left on the card: `crtc` shows a framebuffer of that program on `connector` in `mode`, and a second buffer of it
+    /// (its back buffer) is still on the open file. Returns the framebuffer on the screen.
+    pub fn left_by_another_program(&mut self, crtc: u32, connector: u32, mode: ModeInfo) -> u32 {
+        let (w, h) = mode.size();
+        let mut made = Vec::new();
+        for _ in 0..2 {
+            self.next += 1;
+            let b = Buffer { handle: self.next, fb_id: self.next + 1000, w, h, pitch: w * 4, size: w as u64 * 4 * h as u64 };
+            self.bufs.insert(b.handle, vec![0x55; 16]);
+            self.fb_of.insert(b.fb_id, b);
+            self.foreign.push(b.fb_id);
+            made.push(b.fb_id);
+        }
+        self.shown.insert(crtc, (made[0], vec![connector], mode.size()));
+        self.modes_now.insert(crtc, mode);
+        made[0]
     }
 
     fn check(&mut self, what: &'static str) -> Result<(), String> {
@@ -382,10 +447,12 @@ impl DrmBackend for FakeDrm {
                     return Err("the buffer is smaller than the mode".into());
                 }
                 self.shown.insert(crtc, (fb, connectors.to_vec(), m.size()));
+                self.modes_now.insert(crtc, *m);
                 self.log.push(format!("set_crtc {crtc} fb {fb} {}x{}", m.hdisplay, m.vdisplay));
             }
             None => {
                 self.shown.remove(&crtc);
+                self.modes_now.remove(&crtc);
                 self.log.push(format!("set_crtc {crtc} off"));
             }
         }
@@ -400,6 +467,30 @@ impl DrmBackend for FakeDrm {
         e.0 = fb;
         self.flips += 1;
         Ok(())
+    }
+    fn current(&mut self, crtc: u32) -> Option<Shown> {
+        let fb = self.shown.get(&crtc)?.0;
+        Some(Shown { fb, mode: *self.modes_now.get(&crtc)? })
+    }
+    fn sweep_foreign(&mut self, keep: &[Buffer]) -> usize {
+        let gone: Vec<u32> = self.foreign.drain(..).filter(|f| !keep.iter().any(|b| b.fb_id == *f)).collect();
+        for f in &gone {
+            if self.shown.values().any(|s| s.0 == *f) {
+                self.blanked += 1;
+            }
+            if let Some(b) = self.fb_of.remove(f) {
+                self.bufs.remove(&b.handle);
+            }
+        }
+        self.log.push(format!("sweep_foreign {}", gone.len()));
+        gone.len()
+    }
+    fn leave(&mut self) {
+        self.left = true;
+        self.log.push("leave".into());
+    }
+    fn raw_fd(&self) -> Option<i32> {
+        Some(-1)
     }
 }
 
@@ -424,6 +515,8 @@ pub struct RealDrm {
     maps: HashMap<u32, (*mut u8, usize)>,
     master: bool,
     card: String,
+    /// The picture and the mastership stay when this is dropped ([`DrmBackend::leave`]).
+    keep: bool,
 }
 
 // SAFETY: the mappings are owned by this struct and only reached through &mut self.
@@ -456,7 +549,7 @@ impl RealDrm {
         if fd < 0 {
             return Err(format!("{path}: {}", std::io::Error::last_os_error()));
         }
-        let mut d = RealDrm { fd, maps: HashMap::new(), master: false, card: path.to_string() };
+        let mut d = RealDrm { fd, maps: HashMap::new(), master: false, card: path.to_string(), keep: false };
         let mut cap = GetCap { capability: CAP_DUMB_BUFFER, value: 0 };
         if ioc(fd, IOCTL_GET_CAP, &mut cap).is_err() || cap.value == 0 {
             return Err(format!("{path}: no dumb buffers"));
@@ -469,6 +562,54 @@ impl RealDrm {
         d.master = true;
         Ok(d)
     }
+
+    /// Take over a card handle the supervisor kept from the UI program before this one (F-SPLIT-60): the same open file, so the mastership and the picture
+    /// on the screen are already there and nothing is set. On any failure the handle is let go of completely (mastership dropped, closed), so that a plain
+    /// [`RealDrm::open`] can follow.
+    pub fn adopt(fd: i32, card: &str) -> Result<RealDrm, String> {
+        if let Some(why) = refuse_reason(false) {
+            return Err(why.to_string());
+        }
+        // SAFETY: fcntl on a descriptor number; a number that is not open answers EBADF.
+        if unsafe { libc::fcntl(fd, libc::F_GETFD) } < 0 {
+            return Err(format!("the kept handle {fd} is not open in this program"));
+        }
+        // SAFETY: our own descriptor from here on; it must not leak into the programs this one starts.
+        unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+        let give_up = |why: String| -> String {
+            // SAFETY: an ioctl without argument and a close, both on the descriptor handed to us.
+            unsafe {
+                libc::ioctl(fd, IOCTL_DROP_MASTER as _);
+                libc::close(fd);
+            }
+            why
+        };
+        let mut cap = GetCap { capability: CAP_DUMB_BUFFER, value: 0 };
+        if ioc(fd, IOCTL_GET_CAP, &mut cap).is_err() || cap.value == 0 {
+            return Err(give_up(format!("{card}: the kept handle is not a card with dumb buffers")));
+        }
+        // the open file is the master already (the program before never dropped it); asking again is answered at once and covers a file that lost it
+        // SAFETY: an ioctl without argument.
+        if unsafe { libc::ioctl(fd, IOCTL_SET_MASTER as _) } < 0 {
+            let e = std::io::Error::last_os_error();
+            return Err(give_up(format!("{card}: the kept handle cannot be the DRM master ({e})")));
+        }
+        Ok(RealDrm { fd, maps: HashMap::new(), master: true, card: card.to_string(), keep: false })
+    }
+
+    /// Let go of a kept handle that is not used after all (another card, a display loop that does not drive the card): mastership dropped, closed.
+    pub fn discard(fd: i32) {
+        if TESTING {
+            return;
+        }
+        // SAFETY: an ioctl without argument and a close on the descriptor handed to this program.
+        unsafe {
+            if libc::fcntl(fd, libc::F_GETFD) >= 0 {
+                libc::ioctl(fd, IOCTL_DROP_MASTER as _);
+                libc::close(fd);
+            }
+        }
+    }
 }
 
 impl Drop for RealDrm {
@@ -477,7 +618,7 @@ impl Drop for RealDrm {
             // SAFETY: a mapping this struct made and has not unmapped.
             unsafe { libc::munmap(p.cast(), len) };
         }
-        if self.master {
+        if self.master && !self.keep {
             // SAFETY: an ioctl without argument.
             unsafe { libc::ioctl(self.fd, IOCTL_DROP_MASTER as _) };
         }
@@ -602,7 +743,54 @@ impl DrmBackend for RealDrm {
         let mut p = PageFlip { crtc_id: crtc, fb_id: fb, ..Default::default() };
         ioc(self.fd, IOCTL_PAGE_FLIP, &mut p).map_err(|e| err("PAGE_FLIP", e))
     }
+
+    fn current(&mut self, crtc: u32) -> Option<Shown> {
+        let mut c = CrtcCmd { crtc_id: crtc, ..Default::default() };
+        ioc(self.fd, IOCTL_GETCRTC, &mut c).ok()?;
+        (c.mode_valid != 0 && c.fb_id != 0).then_some(Shown { fb: c.fb_id, mode: c.mode })
+    }
+
+    fn sweep_foreign(&mut self, keep: &[Buffer]) -> usize {
+        // the framebuffers of THIS open file (the kernel lists only those): the ones that are not ours were made by the program before
+        let mut r = CardRes::default();
+        if ioc(self.fd, IOCTL_GETRESOURCES, &mut r).is_err() {
+            return 0;
+        }
+        let mut fbs = vec![0u32; r.count_fbs as usize + 8];
+        let mut r2 = CardRes { fb_id_ptr: fbs.as_mut_ptr() as u64, count_fbs: fbs.len() as u32, ..Default::default() };
+        if ioc(self.fd, IOCTL_GETRESOURCES, &mut r2).is_err() {
+            return 0;
+        }
+        fbs.truncate((r2.count_fbs as usize).min(fbs.len()));
+        let mut removed = 0;
+        for fb in fbs.into_iter().filter(|f| *f != 0 && !keep.iter().any(|b| b.fb_id == *f)) {
+            let mut id = fb;
+            if ioc(self.fd, IOCTL_RMFB, &mut id).is_ok() {
+                removed += 1;
+            }
+        }
+        // their buffer handles: small numbers of this open file (the kernel gives the lowest free one); ours are in `keep` and in the mappings
+        for handle in 1..=SWEEP_HANDLES {
+            if keep.iter().any(|b| b.handle == handle) || self.maps.contains_key(&handle) {
+                continue;
+            }
+            let mut g = GemClose { handle, pad: 0 };
+            let _ = ioc(self.fd, IOCTL_GEM_CLOSE, &mut g);
+        }
+        removed
+    }
+
+    fn leave(&mut self) {
+        self.keep = true;
+    }
+
+    fn raw_fd(&self) -> Option<i32> {
+        Some(self.fd)
+    }
 }
+
+/// How many buffer handles [`RealDrm::sweep_foreign`] looks at: a UI program holds two per display.
+const SWEEP_HANDLES: u32 = 64;
 
 #[cfg(test)]
 #[path = "kms_tests.rs"]

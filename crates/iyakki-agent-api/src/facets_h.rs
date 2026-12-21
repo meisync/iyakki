@@ -39,6 +39,23 @@ pub trait ComputeBackend: Send + Sync {
     fn current(&self) -> iyakki_shared::gpu_steps::Compute;
     /// Keep the choice and apply it to the cluster; the plain result line.
     fn set(&self, c: iyakki_shared::gpu_steps::Compute) -> Result<String, String>;
+    /// F-AI-23: one line per model Lemonade holds in memory with where it lives (on the GPU with the card, or in RAM); empty: none loaded.
+    fn memory_lines(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// F-AI-23: how long an unused model stays in memory ("2 min", "5 min", "15 min", "always").
+    fn keep_loaded(&self) -> String {
+        "5 min".into()
+    }
+    /// F-AI-23: choose the time by its word ("2", "5", "15", "always", or the label "5 min"); the plain result line.
+    fn set_keep_loaded(&self, word: &str) -> Result<String, String> {
+        let _ = word;
+        Err("How long a model stays loaded cannot be changed here.".into())
+    }
+    /// F-AI-23: unload every model from Lemonade's memory now; the plain result line.
+    fn unload_now(&self) -> Result<String, String> {
+        Err("The models cannot be unloaded from here.".into())
+    }
 }
 
 pub trait ServicesHandle: Send + Sync {
@@ -252,6 +269,9 @@ pub trait ServicesHandle: Send + Sync {
     fn detect_local_servers(&self) -> Vec<String>;
     fn enable_keyfile(&self, path: &str) -> Result<(), String>;
     fn fetch_provider_models(&self, provider: &str) -> Result<Vec<String>, String>;
+    /// The Gemini Test: one tiny request, made by the core (only the core holds the unlocked vault; the plain key never crosses to the UI program).
+    /// Refused until `user` has said yes on the consent card.
+    fn gemini_ping(&self, user: &str, model: &str, key_ref: &str, tier: iyakki_shared::gemini::Tier) -> Result<String, String>;
     fn hw_volume_check(&self, card: u32, device: u32, control: &str) -> Result<String, String>;
     fn install_missing_parts(&self, provider: &str, collection: &str) -> Result<Vec<String>, String>;
     fn is_reindexing(&self) -> bool;
@@ -259,6 +279,12 @@ pub trait ServicesHandle: Send + Sync {
     fn lock_system(&self);
     fn modelhost_add(&self, n: &NewHost, report: &TestReport) -> Result<Host, String>;
     fn modelhost_remove(&self, id: &str) -> Result<(), String>;
+    /// Test the saved model host `host_id`: the core reads the host's key (`vault:<id>-key`) from its unlocked vault and makes the requests (KI-25200: this program has no vault).
+    fn modelhost_test(&self, host_id: &str) -> Result<TestReport, String>;
+    /// Test an external RAG backend: the core reads the backend's credential from its unlocked vault and makes the request (KI-25200).
+    fn rag_backend_test(&self, backend: iyakki_shared::rag_ext::ExternalRag) -> Result<String, String>;
+    /// One Consul request for the MESH app (KI-25200): the core adds the ACL token from its unlocked vault, only for the person's saved Consul address; the token never crosses to this program.
+    fn consul_request(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String>;
     fn on_password_change(&self, user: &str, old: &str, new: &str);
     fn parts_undo_available(&self) -> Option<(String, String)>;
     fn preview_cue(&self, cue: Cue, out: Arc<dyn CueOut>) -> Result<String, String>;

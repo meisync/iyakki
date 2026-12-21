@@ -521,3 +521,255 @@ mod consent;
 
 #[path = "embedcameras_view_tests.rs"]
 mod savedview;
+
+#[path = "embedcameras_webrtc_tests.rs"]
+mod webrtc;
+
+#[test]
+fn a_running_series_shows_its_counter_line_as_a_status_event_in_the_open_view_and_the_real_status_comes_back_after() {
+    let (r, _) = rig("series-line", false);
+    let view = open_allowed(&r, "amy", "app", &[&r.id]);
+    let amy = who_in(&r.dir, "amy");
+    let (hub, id) = (r.hub.clone(), r.id.clone());
+    let lines = Arc::new(Mutex::new(Vec::<Vec<CamEvent>>::new()));
+    let (cams, l2, v2) = (r.cams.clone(), lines.clone(), view.clone());
+    // at each pause the app asks for its events, as its draw loop does
+    let done = hub.snapshot_series(&amy, &id, 2, Duration::from_secs(2), &move |_| l2.lock().unwrap().push(cams.events("amy", &v2))).unwrap();
+    assert_eq!(done.saved, 2);
+    let lines = lines.lock().unwrap();
+    let details: Vec<String> = lines.iter().flatten().filter_map(|e| if let CamEvent::Status { detail, .. } = e { Some(detail.clone()) } else { None }).filter(|d| d.starts_with("Picture")).collect();
+    assert_eq!(details, ["Picture 1 of 2 - move the board", "Picture 2 of 2 - move the board"]);
+    let after = r.cams.events("amy", &view);
+    assert!(after.iter().any(|e| matches!(e, CamEvent::Status { detail, .. } if !detail.starts_with("Picture"))), "the real status returns: {after:?}");
+}
+
+/// A USB provider that knows modes, to see the facet's gate and audit (F-CAM-23, F-CAM-24); no device.
+struct ModeUsb {
+    asked: Mutex<Vec<(String, bool)>>,
+}
+
+impl crate::cameras::UsbProvider for ModeUsb {
+    fn list(&self) -> Vec<crate::cameras::UsbCam> {
+        vec![crate::cameras::UsbCam { id: "video0".into(), name: "Stereo\u{7} Camera".into(), builtin: false }]
+    }
+    fn open(&self, _: &str) -> Result<Box<dyn crate::cameras::Feed>, crate::cameras::FeedErr> {
+        Err(crate::cameras::FeedErr::Lost("no stream in this test".into()))
+    }
+    fn modes(&self) -> Vec<iyakki_core_api::cameras::CameraModes> {
+        vec![iyakki_core_api::cameras::CameraModes { camera: "usb:video0".into(), name: "Stereo\u{7} Camera".into(), modes: vec![iyakki_core_api::cameras::ModeInfo { width: 1920, height: 1080, format: "MJPEG".into(), fps: vec![60.0, 30.0] }], chosen: None }]
+    }
+    fn set_mode(&self, target: &str, c: &iyakki_core_api::cameras::ModeChoice, measure: bool) -> Result<iyakki_core_api::cameras::ModeReport, String> {
+        self.asked.lock().unwrap().push((target.into(), measure));
+        Ok(iyakki_core_api::cameras::ModeReport { target: format!("usb:{target}"), width: c.width, height: c.height, format: "MJPEG".into(), asked_fps: Some(60.0), granted_fps: Some(60.0), measured_fps: None, right_measured_fps: None, frames: 0, seconds: 0.0, note: "bad\u{7}note".into() })
+    }
+}
+
+#[test]
+fn modes_and_the_mode_switch_are_for_people_who_may_use_the_usb_cameras_and_are_audited_by_names() {
+    use iyakki_core_api::cameras::{ModeChoice, RateAsk};
+    let dir = std::fs::canonicalize(crate::testdir::unique("embedcam", "modes")).unwrap();
+    let audit = Arc::new(Mutex::new(vec![]));
+    let a2 = audit.clone();
+    let usb = Arc::new(ModeUsb { asked: Mutex::new(vec![]) });
+    let hub = Arc::new(Hub::new(Env {
+        data: dir.join("data"),
+        secrets: Arc::new(Vault::default()),
+        people: Arc::new(|| vec!["amy".into(), "bob".into()]),
+        usb: usb.clone(),
+        h264: Arc::new(NoH264),
+        encode: Arc::new(|_, _, _| JPG.to_vec()),
+        after_save: Arc::new(|_| {}),
+        audit: Arc::new(move |u, e, d| a2.lock().unwrap().push(format!("{u}|{e}|{d}"))),
+        backoff_ms: 30,
+        idle: Duration::from_millis(400),
+    }));
+    let d2 = dir.clone();
+    let who_of: WhoFn = Arc::new(move |u| Who { user: u.into(), manage: false, usb_ok: u == "amy", home: d2.join("home").join(u), may_write: Arc::new(|_| true) });
+    let cams = AgentCameras::new(hub.clone(), who_of, None, None);
+    let c = ModeChoice { width: 1920, height: 1080, format: "mjpeg".into(), rate: RateAsk::Highest };
+    // amy may use the USB cameras: she reads the modes (device text cleaned) and switches one
+    let m = cams.modes("amy", "chat");
+    assert_eq!(m.len(), 1);
+    assert_eq!(m[0].name, "Stereo Camera", "control characters of device text are cut");
+    let r = cams.set_mode("amy", "usb:video0", &c, true).unwrap();
+    assert_eq!(r.note, "badnote");
+    assert_eq!(usb.asked.lock().unwrap().clone(), vec![("video0".to_string(), true)], "the provider got the node, not the usb: id");
+    assert!(audit.lock().unwrap().iter().any(|l| l == "amy|cameras.mode|usb:video0: 1920x1080 MJPEG (measured)"), "{:?}", audit.lock().unwrap());
+    // bob has no right to the USB cameras: nothing listed, nothing switched, no audit of a change, the provider is never asked
+    assert!(cams.modes("bob", "chat").is_empty() && cams.stereo_pairs("bob", "chat").is_empty());
+    assert_eq!(cams.set_mode("bob", "usb:video0", &c, false).unwrap_err(), NOT_YOURS);
+    assert_eq!(usb.asked.lock().unwrap().len(), 1);
+    // a bad choice is refused before the provider
+    assert!(cams.set_mode("amy", "usb:video0", &ModeChoice { width: 0, ..c.clone() }, false).is_err());
+    assert_eq!(usb.asked.lock().unwrap().len(), 1);
+    hub.stop_all();
+}
+
+/// A USB provider with one side-by-side stereo camera showing a synthetic pair (two eyes of 320 x 140 in one 640 x 140 picture); no device.
+struct SbsUsb;
+
+struct SbsFeed(u64);
+impl crate::cameras::Feed for SbsFeed {
+    fn next(&mut self) -> Result<crate::cameras::Picture, crate::cameras::FeedErr> {
+        // no pause of its own: the hub reads as fast as the feed gives, and the test waits on the result (iyakki_testkit::wait_for_state)
+        self.0 += 1;
+        let p = iyakki_core_fake::stereo::boxes_pair(self.0);
+        let mut wide = Vec::with_capacity(p.left.len() * 2);
+        for (l, r) in p.left.chunks_exact(320 * 4).zip(p.right.chunks_exact(320 * 4)) {
+            wide.extend_from_slice(l);
+            wide.extend_from_slice(r);
+        }
+        Ok(crate::cameras::Picture::Rgba { width: 640, height: 140, data: wide })
+    }
+}
+
+impl crate::cameras::UsbProvider for SbsUsb {
+    fn list(&self) -> Vec<crate::cameras::UsbCam> {
+        vec![crate::cameras::UsbCam { id: "video0".into(), name: "Stereo Camera".into(), builtin: false }]
+    }
+    fn open(&self, _: &str) -> Result<Box<dyn crate::cameras::Feed>, crate::cameras::FeedErr> {
+        Ok(Box::new(SbsFeed(0)))
+    }
+    fn stereo_pairs(&self) -> Vec<iyakki_core_api::cameras::StereoInfo> {
+        vec![iyakki_core_api::cameras::StereoInfo { id: "stereo:video0".into(), name: "Stereo Camera".into(), kind: "side_by_side".into(), left: "usb:video0".into(), right: "usb:video0".into(), basis: "a wide picture".into(), modes: vec![] }]
+    }
+}
+
+#[test]
+fn stereo_reads_the_pictures_of_a_camera_view_the_person_allowed_and_nothing_else() {
+    use iyakki_core_api::stereo::Stereo;
+    let dir = std::fs::canonicalize(crate::testdir::unique("embedcam", "stereo")).unwrap();
+    let audit = Arc::new(Mutex::new(vec![]));
+    let a2 = audit.clone();
+    let hub = Arc::new(Hub::new(Env {
+        data: dir.join("data"),
+        secrets: Arc::new(Vault::default()),
+        people: Arc::new(|| vec!["amy".into(), "bob".into()]),
+        usb: Arc::new(SbsUsb),
+        h264: Arc::new(NoH264),
+        encode: Arc::new(|_, _, _| JPG.to_vec()),
+        after_save: Arc::new(|_| {}),
+        audit: Arc::new(move |u, e, d| a2.lock().unwrap().push(format!("{u}|{e}|{d}"))),
+        backoff_ms: 30,
+        idle: Duration::from_millis(400),
+    }));
+    let d2 = dir.clone();
+    let who_of: WhoFn = Arc::new(move |u| Who { user: u.into(), manage: false, usb_ok: u == "amy", home: d2.join("home").join(u), may_write: Arc::new(|_| true) });
+    let cams = Arc::new(AgentCameras::new(hub.clone(), who_of, None, None));
+    let st = stereo_over(&cams);
+    let near = [0.25, 0.35, 0.4, 0.65];
+    // before any view: the sentence says to open the camera; nothing is pulled
+    assert!(st.distance_in("amy", "stereo:video0", near).unwrap_err().contains("not open"));
+    // bob may not use this computer's cameras at all
+    assert_eq!(st.distance_in("bob", "stereo:video0", near).unwrap_err(), NOT_YOURS);
+    assert!(st.distance_in("amy", "stereo:video9", near).unwrap_err().contains("no such stereo pair"));
+    // amy opens a view of the camera: until she allows the card, still nothing
+    let v = cams.open("amy", "stereo", &ViewSpec { cameras: vec!["usb:video0".into()], size: FrameSize::Large, audio: false, label: "Stereo".into() }).unwrap();
+    assert!(st.distance_in("amy", "stereo:video0", near).is_err(), "a view that waits for the card gives no picture");
+    let Some(CamEvent::Approval { call, .. }) = cams.events("amy", &v.id).into_iter().find(|e| matches!(e, CamEvent::Approval { .. })) else { panic!("no card") };
+    cams.decide("amy", &v.id, &call, true).unwrap();
+    st.set_calibration("amy", "stereo:video0", &iyakki_core_fake::stereo::known_calibration()).unwrap();
+    let r = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || st.distance_in("amy", "stereo:video0", near));
+    assert!((r.distance_mm - 2000.0).abs() < 80.0, "{r:?}");
+    // a hidden view pulls nothing: the facet stops reading
+    cams.set_visible("amy", &v.id, false).unwrap();
+    assert!(st.distance_in("amy", "stereo:video0", near).is_err());
+    let l = audit.lock().unwrap();
+    assert!(l.iter().any(|x| x.starts_with("amy|stereo.distance|")) && l.iter().any(|x| x.starts_with("amy|stereo.calibrate|")), "{l:?}");
+    drop(l);
+    cams.close("amy", &v.id);
+    hub.stop_all();
+}
+
+
+/// F-STEREO-10, F-STEREO-11 (written first): the agent's stereo facet keeps a person's calibration in the data folder (a new facet over the same
+/// folder reads it back, another person does not see it) and saves the board to print into the person's Documents, never over a file.
+#[test]
+fn the_agents_stereo_keeps_the_calibration_per_person_and_prints_the_board_into_documents() {
+    use iyakki_core_api::stereo::{GuidedBoard, Stereo};
+    let dir = std::fs::canonicalize(crate::testdir::unique("embedcam", "stereo-keep")).unwrap();
+    let hub = Arc::new(Hub::new(Env {
+        data: dir.join("data"),
+        secrets: Arc::new(Vault::default()),
+        people: Arc::new(|| vec!["amy".into(), "bob".into()]),
+        usb: Arc::new(SbsUsb),
+        h264: Arc::new(NoH264),
+        encode: Arc::new(|_, _, _| JPG.to_vec()),
+        after_save: Arc::new(|_| {}),
+        audit: Arc::new(|_, _, _| {}),
+        backoff_ms: 30,
+        idle: Duration::from_millis(400),
+    }));
+    let d2 = dir.clone();
+    let who_of: WhoFn = Arc::new(move |u| Who { user: u.into(), manage: false, usb_ok: true, home: d2.join("home").join(u), may_write: Arc::new(|_| true) });
+    let cams = Arc::new(AgentCameras::new(hub.clone(), who_of, None, None));
+    let st = stereo_over(&cams);
+    st.set_calibration("amy", "stereo:video0", &iyakki_core_fake::stereo::known_calibration()).unwrap();
+    // a new facet over the same data folder (the core restarted): amy's calibration is still there, bob has none
+    let again = stereo_over(&cams);
+    assert_eq!(again.calibration("amy", "stereo:video0").unwrap().baseline_mm, 100.0);
+    assert!(!again.calibration("bob", "stereo:video0").unwrap().calibrated);
+    // the board to print goes into amy's Documents; a second print does not overwrite the first
+    let said = again.guided_print("amy", &GuidedBoard::default(), false).unwrap();
+    assert!(said.contains("Documents/stereo-board-7x10-25mm-a4.svg"), "{said}");
+    let docs = dir.join("home").join("amy").join("Documents");
+    assert!(std::fs::read_to_string(docs.join("stereo-board-7x10-25mm-a4.svg")).unwrap().contains("<svg"));
+    let said2 = again.guided_print("amy", &GuidedBoard::default(), false).unwrap();
+    assert_ne!(said, said2, "a second board gets a name of its own");
+    assert_eq!(std::fs::read_dir(&docs).unwrap().count(), 2);
+    hub.stop_all();
+}
+
+/// The owner's 3D USB Camera sends 1600 x 600; a view's big picture is capped at 1280 wide, so the halving gave 400 x 300 eyes and the board
+/// was never found (2026-12-19, written first). The guided calibration's source reads the camera's full picture: 800 x 600 eyes.
+struct WideUsb;
+struct WideFeed(u64);
+impl crate::cameras::Feed for WideFeed {
+    fn next(&mut self) -> Result<crate::cameras::Picture, crate::cameras::FeedErr> {
+        self.0 += 1;
+        Ok(crate::cameras::Picture::Rgba { width: 1600, height: 60, data: vec![90; 1600 * 60 * 4] })
+    }
+}
+impl crate::cameras::UsbProvider for WideUsb {
+    fn list(&self) -> Vec<crate::cameras::UsbCam> {
+        vec![crate::cameras::UsbCam { id: "video0".into(), name: "3D USB Camera".into(), builtin: false }]
+    }
+    fn open(&self, _: &str) -> Result<Box<dyn crate::cameras::Feed>, crate::cameras::FeedErr> {
+        Ok(Box::new(WideFeed(0)))
+    }
+    fn stereo_pairs(&self) -> Vec<iyakki_core_api::cameras::StereoInfo> {
+        vec![iyakki_core_api::cameras::StereoInfo { id: "stereo:video0".into(), name: "3D USB Camera".into(), kind: "side_by_side".into(), left: "usb:video0".into(), right: "usb:video0".into(), basis: "a wide picture".into(), modes: vec![] }]
+    }
+}
+
+#[test]
+fn the_guided_calibration_reads_the_cameras_full_picture_and_the_view_keeps_its_capped_one() {
+    use iyakki_core_api::stereo::PairSource;
+    let dir = std::fs::canonicalize(crate::testdir::unique("embedcam", "stereo-full")).unwrap();
+    let hub = Arc::new(Hub::new(Env {
+        data: dir.join("data"),
+        secrets: Arc::new(Vault::default()),
+        people: Arc::new(|| vec!["amy".into()]),
+        usb: Arc::new(WideUsb),
+        h264: Arc::new(NoH264),
+        encode: Arc::new(|_, _, _| JPG.to_vec()),
+        after_save: Arc::new(|_| {}),
+        audit: Arc::new(|_, _, _| {}),
+        backoff_ms: 30,
+        idle: Duration::from_millis(400),
+    }));
+    let d2 = dir.clone();
+    let who_of: WhoFn = Arc::new(move |u| Who { user: u.into(), manage: false, usb_ok: true, home: d2.join("home").join(u), may_write: Arc::new(|_| true) });
+    let cams = Arc::new(AgentCameras::new(hub.clone(), who_of, None, None));
+    let v = cams.open("amy", "stereo", &ViewSpec { cameras: vec!["usb:video0".into()], size: FrameSize::Large, audio: false, label: "Stereo".into() }).unwrap();
+    let Some(CamEvent::Approval { call, .. }) = cams.events("amy", &v.id).into_iter().find(|e| matches!(e, CamEvent::Approval { .. })) else { panic!("no card") };
+    cams.decide("amy", &v.id, &call, true).unwrap();
+    let src = CamPairs(cams.clone());
+    let full = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || src.latest_full("amy", "stereo:video0").and_then(|p| p.ok_or_else(|| "no picture yet".to_string())));
+    assert_eq!((full.width, full.height), (800, 60), "each eye at the camera's own size");
+    let view = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || src.latest("amy", "stereo:video0").and_then(|p| p.ok_or_else(|| "no picture yet".to_string())));
+    assert!(view.width < 800, "the view's picture stays capped: {}", view.width);
+    cams.close("amy", &v.id);
+    hub.stop_all();
+}
+

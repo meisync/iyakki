@@ -1,0 +1,68 @@
+{
+ "name": "d16t (tolerant, words) q2: RUNS: the Runs and Jobs tabs, each with its own empty page and the sentence that says how to fill it; nothing is stopped or started",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RUNS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Runs"
+  },
+  {
+   "expect-control": "Jobs"
+  },
+  {
+   "expect-text": "agent"
+  },
+  {
+   "expect-text": "runs"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "Jobs"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "detached"
+  },
+  {
+   "expect-text": "jobs"
+  },
+  {
+   "tap": "Runs"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "agent"
+  },
+  {
+   "expect-text": "runs"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -32,3 +32,11 @@ computer. Every answer is audited as `extagent.hands_off <tool> answered by Hand
    Original text: the chip: the chat SDK's `ApprovalMode` gets Hands-off, the chat tool `chat_approvals_set` takes `handsoff` (asks, administrators), the built-in assistant's
    loop honours the mode the same way the bridge does.
 4. A real run on a real machine: an agent runs a workspace task end to end with no card, and a card outside the box still appears. Manual `needed`.
+
+## The app's own folder (owner decision 2026-12-16, lane handsoff3, F-IDE-38, F-IDE-165, KI-30200)
+
+* Only Hands-off writes, reads and deletes without a card, and only inside the folder of the app the agent works in: the chat's own folder (`work/<person>/chat-<n>`) or an app root (`<home>/.data/<app>`, the layout and id rule of `iyakki-approot`). Every action is audited by tool and path (`extagent.chat_folder`, names only, never the content).
+* Auto-approve-safe and every other mode ask a card for the same actions. The refusal of an empty or missing `content` before any card stays in every mode.
+* A global location (outside the app's folder, for example the person's shared Files area), a `..` path, a vault, key or secrets path and every never-list call ask a card in Hands-off too.
+* Another app's folder is never written directly: the call is refused (`strategy::other_app_folder`). A file goes to another app through that app's own tool (`app_open`, `tales_story_add` with a `path`), which asks by its own approval class.
+* `delete_file` removes one file or an empty folder inside the write scope. It is on the always-ask list, so Auto never answers it; only the rule above does.

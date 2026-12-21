@@ -11,8 +11,11 @@
 //! v chooses the voice, + and - change the speed, e edits. Every colour is the Look's, every size the skin's; the page scrolls by wheel, trackpad, a finger and keys.
 
 use iyakki_ui_sdk::app::{Flow, UiApp};
+use iyakki_ui_sdk::cards::{self, Tone};
+use iyakki_ui_sdk::tabs::TabStrip;
+use iyakki_ui_sdk::toast::Tooltip;
 use iyakki_ui_sdk::assistant::ToolSpec;
-use iyakki_ui_sdk::canvas::{fit, Canvas, Hit, Role, TextStyle};
+use iyakki_ui_sdk::canvas::{Canvas, Hit, Role, TextStyle};
 use iyakki_ui_sdk::chatview::wrap;
 use iyakki_ui_sdk::cx::UiCx;
 use iyakki_ui_sdk::dictate::DictatePort;
@@ -29,12 +32,13 @@ use iyakki_ui_sdk::scrollroute::ScrollRoute;
 use iyakki_ui_sdk::size::{Metrics, TypeRole};
 use iyakki_ui_sdk::theme::Theme;
 use iyakki_ui_sdk::toolargs::Args;
-use iyakki_ui_sdk::tokens::{Radius, Space};
-use iyakki_ui_sdk::voice::{LanguageNote, MemVoice, ReadState, Reading, VoiceChoice, VoicePort, MAX_TEXT, SPEED_MAX, SPEED_MIN, SPEED_STEP};
-use iyakki_ui_sdk::widgets::{self, ButtonSpec};
+use iyakki_ui_sdk::tokens::Space;
+use iyakki_ui_sdk::voice::{LanguageNote, MemVoice, ReadState, Reading, VoiceChoice, VoicePort, MAX_TEXT, READ_SPEED_MAX as SPEED_MAX, READ_SPEED_MIN as SPEED_MIN, SPEED_PRESETS, SPEED_STEP};
+use iyakki_ui_sdk::widgets::ButtonSpec;
 
 #[cfg(all(target_arch = "wasm32", feature = "tile"))]
 mod guest;
+mod design;
 mod dictatepage;
 mod minepage;
 mod recpage;
@@ -80,15 +84,17 @@ const A_CLEAR: u32 = 5;
 const A_VOICE: u32 = 6;
 const A_SLOWER: u32 = 7;
 const A_FASTER: u32 = 8;
+/// The six speed presets take the actions 40 to 45.
+const A_PRESET: u32 = 40;
 const A_DISMISS: u32 = 9;
 const A_PROGRESS: u32 = 10;
 const A_PREV_S: u32 = 11;
 const A_NEXT_S: u32 = 12;
 const A_OPEN: u32 = 13;
 const A_PASTE: u32 = 14;
-const A_DICTATE: u32 = 15;
-const A_RECORDER: u32 = 16;
-const A_MINE: u32 = 17;
+/// The three tabs take 1000 to 1023 (one per label), the Dictate mode switch 1030 and 1031.
+const A_TABS: u32 = 1000;
+const A_MODES: u32 = 1030;
 /// The first action number of the shell's file chooser (F-SDK-9965; it uses `pathfield::ACTIONS` numbers from here).
 const A_FILE_PICK: u32 = 500;
 const A_DIALOG: u32 = 140;
@@ -105,7 +111,8 @@ const BOTH_SIDES: f32 = 2.0;
 const BOX_ROWS: usize = 6;
 /// The most lines of the sentence being said and of a message.
 const SENTENCE_LINES: usize = 4;
-const MESSAGE_LINES: usize = 3;
+/// A message (a provider's sentence can be long) wraps to the screen width over up to this many rows.
+const MESSAGE_LINES: usize = 8;
 /// How often the voices are looked at again, in the host's milliseconds.
 const LOOK_MS: u64 = 2000;
 /// A share as a percent.
@@ -132,6 +139,7 @@ pub struct VoiceApp {
     voices: Vec<VoiceChoice>,
     voice_i: usize,
     speed: f32,
+    speed_loaded: bool,
     job: Option<Job>,
     state: ReadState,
     msg: Option<(String, bool)>,
@@ -158,13 +166,49 @@ pub struct VoiceApp {
     rec: Option<RecPage>,
     mine_port: Option<Box<dyn MinePort>>,
     mine: Option<MinePage>,
+    /// Where the progress bar and the text box were drawn inside their cards (the card's own corner), turned into the pane's coordinates after the card.
+    bar_rel: Option<Rect>,
+    text_rel: Option<Rect>,
+    /// The hover hints of the picture-only buttons.
+    tip: Tooltip,
 }
+
+/// The three tabs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Read,
+    Dictate,
+    Mine,
+}
+
+impl Tab {
+    fn label(self) -> &'static str {
+        match self {
+            Tab::Read => "Read aloud",
+            Tab::Dictate => "Dictate",
+            Tab::Mine => "My IYAKKI",
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Tab::Read => "speaker",
+            Tab::Dictate => "mic",
+            Tab::Mine => "chat",
+        }
+    }
+}
+
+/// The labels of the Dictate mode switch: speech into text, or the sound kept as a recording.
+const MODES: [&str; 2] = ["Speech to text", "Record only"];
 
 impl VoiceApp {
     /// The app over a port; the voices are looked at once now.
     pub fn new(mut port: Box<dyn VoicePort>) -> VoiceApp {
         let voices = port.voices();
-        VoiceApp::with_voices(port, voices)
+        let mut a = VoiceApp::with_voices(port, voices);
+        a.load_speed();
+        a
     }
 
     /// The app over a port and the voices already known (empty: not asked yet). No call is made on the port.
@@ -176,7 +220,7 @@ impl VoiceApp {
         text.set_max(MAX_TEXT);
         text.placeholder = "Paste or type the text to read aloud".into();
         text.set_focus(true);
-        VoiceApp { port, text, voices, voice_i: 0, speed: 1.0, job: None, state: ReadState::idle(), msg: None, modal: None, dlg: None, scroll: ScrollArea::new(A_SCROLL), route: ScrollRoute::new(), last_look: None, deferred: false, bar: None, bar_down: false, file: None, note: None, note_for: (String::new(), String::new()), dictate_port: None, dictate: None, rec_port: None, rec: None, mine_port: None, mine: None }
+        VoiceApp { port, text, voices, voice_i: 0, speed: 1.0, speed_loaded: false, job: None, state: ReadState::idle(), msg: None, modal: None, dlg: None, scroll: ScrollArea::new(A_SCROLL), route: ScrollRoute::new(), last_look: None, deferred: false, bar: None, bar_down: false, file: None, note: None, note_for: (String::new(), String::new()), dictate_port: None, dictate: None, rec_port: None, rec: None, mine_port: None, mine: None, bar_rel: None, text_rel: None, tip: VoiceApp::tooltip() }
     }
 
     /// The app over a port that is not asked yet: the first heartbeat looks at the voices. A WASM tile starts like this, because its door to the core opens with the first
@@ -211,6 +255,147 @@ impl VoiceApp {
 
     pub fn mine_page(&self) -> Option<&MinePage> {
         self.mine.as_ref()
+    }
+
+    /// The hover hints of every picture-only button of the app (the pages' own are added by them).
+    fn tooltip() -> Tooltip {
+        let mut t = Tooltip::new();
+        for (a, w) in [(A_OPEN, "Open a text file (o)"), (A_PASTE, "Paste from the clipboard (p)"), (A_CLEAR, "Clear the text"), (A_PREV_S, "Previous sentence ([)"), (A_NEXT_S, "Next sentence (])")] {
+            t.tip(a, w);
+        }
+        for (a, w) in DictatePage::tips() {
+            t.tip(a, w);
+        }
+        t
+    }
+
+    // ---- the tabs
+
+    /// The tabs this host can show: Read aloud always; Dictate when it has dictation or a recorder; My IYAKKI when it has the assistant.
+    fn tab_list(&self) -> Vec<Tab> {
+        let mut v = vec![Tab::Read];
+        if self.dictate_port.is_some() || self.rec_port.is_some() {
+            v.push(Tab::Dictate);
+        }
+        if self.mine_port.is_some() {
+            v.push(Tab::Mine);
+        }
+        v
+    }
+
+    fn current_tab(&self) -> Tab {
+        if self.dictate.is_some() || self.rec.is_some() {
+            Tab::Dictate
+        } else if self.mine.is_some() {
+            Tab::Mine
+        } else {
+            Tab::Read
+        }
+    }
+
+    /// The tab strip as it is now (rebuilt every frame from the ports and the page that is open).
+    fn strip(&self) -> TabStrip {
+        let list = self.tab_list();
+        let labels: Vec<&str> = list.iter().map(|t| t.label()).collect();
+        let icons: Vec<&str> = list.iter().map(|t| t.icon()).collect();
+        let mut t = TabStrip::tabs(A_TABS, &labels).with_icons(&icons);
+        t.set_selected(list.iter().position(|x| *x == self.current_tab()).unwrap_or(0));
+        t
+    }
+
+    /// The Dictate mode switch, only when both ways exist and the Dictate tab is open.
+    fn mode_strip(&self) -> Option<TabStrip> {
+        if self.current_tab() != Tab::Dictate || self.dictate_port.is_none() || self.rec_port.is_none() {
+            return None;
+        }
+        let mut t = TabStrip::segmented(A_MODES, &MODES);
+        t.set_selected(usize::from(self.rec.is_some()));
+        Some(t)
+    }
+
+    /// The name of the tab that shows (the page `iyakki dev state` reports).
+    pub fn tab_name(&self) -> &'static str {
+        self.current_tab().label()
+    }
+
+    fn busy_recording(&self) -> bool {
+        self.dictate.as_ref().is_some_and(|p| p.is_recording() || p.is_transcribing()) || self.rec.as_ref().is_some_and(RecPage::is_recording)
+    }
+
+    /// Leave every page that is open (a recording stops and keeps nothing).
+    fn close_pages(&mut self) {
+        if let (Some(p), Some(port)) = (self.dictate.as_mut(), self.dictate_port.as_mut()) {
+            p.event(port.as_mut(), &DictatePage::back());
+        }
+        if let (Some(p), Some(port)) = (self.rec.as_mut(), self.rec_port.as_mut()) {
+            p.event(port.as_mut(), &RecPage::back());
+        }
+        if let (Some(p), Some(port)) = (self.mine.as_mut(), self.mine_port.as_mut()) {
+            p.event(port.as_mut(), &MinePage::back());
+        }
+        self.dictate = None;
+        self.rec = None;
+        self.mine = None;
+    }
+
+    /// Show a tab (`record_only` chooses the way of the Dictate tab; `None` keeps the one that is open, or the first one this host has).
+    pub fn switch_tab(&mut self, t: Tab, record_only: Option<bool>) {
+        if self.busy_recording() {
+            self.say("Stop the recording first, then change the tab.", false);
+            return;
+        }
+        let rec_way = match t {
+            Tab::Dictate => record_only.unwrap_or(self.rec.is_some() || self.dictate_port.is_none()),
+            _ => false,
+        };
+        let same = t == self.current_tab() && (t != Tab::Dictate || rec_way == self.rec.is_some());
+        if same || (t != Tab::Read && !self.tab_list().contains(&t)) {
+            return;
+        }
+        self.close_pages();
+        self.msg = None;
+        let r = match t {
+            Tab::Read => Ok(()),
+            Tab::Dictate if rec_way => self.open_recorder(),
+            Tab::Dictate => self.open_dictate(),
+            Tab::Mine => self.open_mine(),
+        };
+        if let Err(e) = r {
+            self.say(e, false);
+        }
+    }
+
+    /// A tap on a tab or on the mode switch, or an F key. Returns whether it was one.
+    fn tab_event(&mut self, ev: &UiEvent) -> bool {
+        if self.dlg.is_some() || self.file.is_some() || self.dictate.as_ref().is_some_and(DictatePage::in_dialog) {
+            return false;
+        }
+        match ev {
+            UiEvent::Action(A_DISMISS) if self.other_page_open() => {
+                self.msg = None;
+                true
+            }
+            UiEvent::Action(a) if (A_TABS..A_TABS + iyakki_ui_sdk::tabs::ACTIONS).contains(a) => {
+                if let Some(t) = self.tab_list().get((*a - A_TABS) as usize).copied() {
+                    self.switch_tab(t, None);
+                }
+                true
+            }
+            UiEvent::Action(a) if (A_MODES..A_MODES + MODES.len() as u32).contains(a) => {
+                self.switch_tab(Tab::Dictate, Some(*a == A_MODES + 1));
+                true
+            }
+            UiEvent::Key(UiKey::F(n @ 1..=4)) => {
+                match n {
+                    1 => self.switch_tab(Tab::Read, None),
+                    2 => self.switch_tab(Tab::Dictate, Some(false)),
+                    3 => self.switch_tab(Tab::Mine, None),
+                    _ => self.switch_tab(Tab::Dictate, Some(true)),
+                }
+                true
+            }
+            _ => false,
+        }
     }
 
     fn other_page_open(&self) -> bool {
@@ -283,6 +468,15 @@ impl VoiceApp {
         self.dictate.as_ref()
     }
 
+    /// A test's pick in the model picker (the id; empty: back to the chat model).
+    #[cfg(test)]
+    pub(crate) fn pick_dictate_model_for_test(&mut self, id: &str) {
+        if let (Some(page), Some(port)) = (self.dictate.as_mut(), self.dictate_port.as_mut()) {
+            page.apply_model(port.as_mut(), id).unwrap();
+            page.close_picker_for_test();
+        }
+    }
+
     /// Open the Dictate page (nothing is recorded until Record is pressed); a reading stops first.
     pub fn open_dictate(&mut self) -> Result<(), String> {
         if self.dictate_port.is_none() {
@@ -342,7 +536,19 @@ impl VoiceApp {
     }
 
     /// Look at the voices again (the person may have set one up).
+    /// The speed Settings > Voice holds, once.
+    fn load_speed(&mut self) {
+        if self.speed_loaded {
+            return;
+        }
+        self.speed_loaded = true;
+        if let Some(v) = self.port.saved_speed().filter(|v| v.is_finite()) {
+            self.speed = ((v / SPEED_STEP).round() * SPEED_STEP).clamp(SPEED_MIN, SPEED_MAX);
+        }
+    }
+
     pub fn look(&mut self) {
+        self.load_speed();
         let keep = self.voice().map(|v| v.id.clone());
         self.voices = self.port.voices();
         self.voice_i = keep.and_then(|id| self.voices.iter().position(|v| v.id == id)).unwrap_or(0);
@@ -428,6 +634,12 @@ impl VoiceApp {
             _ => None,
         };
         self.text.set_mark(lit);
+        // the word being said, inside that sentence (no timing from the engine: the sentence only)
+        let word = match (&self.job, self.state.active(), self.state.word) {
+            (Some(j), true, Some((a, b))) => Some((j.offset + a, j.offset + b)),
+            _ => None,
+        };
+        self.text.set_word_mark(word);
     }
 
     /// The voice or the speed changed while reading: carry on from this sentence with the new one.
@@ -477,6 +689,15 @@ impl VoiceApp {
         }
     }
 
+    /// Does the text box have the keyboard now?
+    pub fn box_has_keyboard(&self) -> bool {
+        self.text.focus()
+    }
+
+    fn is_preset(&self, p: f32) -> bool {
+        (self.speed - p).abs() < 0.001
+    }
+
     pub fn set_speed(&mut self, v: f32) {
         if !self.voice().is_none_or(|v| v.takes_speed) {
             self.say("This voice has no speed control.", false);
@@ -485,6 +706,7 @@ impl VoiceApp {
         let v = ((v / SPEED_STEP).round() * SPEED_STEP).clamp(SPEED_MIN, SPEED_MAX);
         if (v - self.speed).abs() > 0.001 {
             self.speed = v;
+            self.port.save_speed(v);
             self.restart_here();
         }
     }
@@ -511,6 +733,11 @@ impl VoiceApp {
     /// The language the text looks like, and the warning when the chosen voice cannot read it.
     pub fn language(&self) -> Option<(String, Option<String>)> {
         self.note.as_ref().map(|n| (n.name.clone(), n.warning.clone()))
+    }
+
+    /// The word being said, lit inside the sentence, as character offsets (`None`: nothing is read, or the engine gives no timing).
+    pub fn word(&self) -> Option<(usize, usize)> {
+        self.text.word_mark()
     }
 
     /// The sentence lit in the box, as character offsets.
@@ -736,21 +963,9 @@ impl VoiceApp {
             (UiKey::Char('['), false) => self.jump_sentence(-1),
             (UiKey::Char(']'), false) => self.jump_sentence(1),
             (UiKey::Char('v'), false) => self.open_voices(),
-            (UiKey::Char('d'), false) if self.dictate_port.is_some() => {
-                if let Err(e) = self.open_dictate() {
-                    self.say(e, false);
-                }
-            }
-            (UiKey::Char('r'), false) if self.rec_port.is_some() => {
-                if let Err(e) = self.open_recorder() {
-                    self.say(e, false);
-                }
-            }
-            (UiKey::Char('a'), false) if self.mine_port.is_some() => {
-                if let Err(e) = self.open_mine() {
-                    self.say(e, false);
-                }
-            }
+            (UiKey::Char('d'), false) if self.dictate_port.is_some() => self.switch_tab(Tab::Dictate, Some(false)),
+            (UiKey::Char('r'), false) if self.rec_port.is_some() => self.switch_tab(Tab::Dictate, Some(true)),
+            (UiKey::Char('a'), false) if self.mine_port.is_some() => self.switch_tab(Tab::Mine, None),
             (UiKey::Char('o'), false) => self.open_file_form(),
             (UiKey::Char('p'), false) => {
                 if let Err(e) = self.paste() {
@@ -847,7 +1062,7 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         ToolSpec::new("voice_read_voice_set", "Choose the reading voice by its id (see voice_read_voices)", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
         ToolSpec::new("voice_read_file_open", "Show the file chooser so the PERSON picks a text file for the box of Read aloud (it takes no path: only the file the person chooses and confirms is opened; replaces what is there; it stops a reading)", "{\"type\":\"object\",\"properties\":{}}", true),
         ToolSpec::new("voice_read_paste", "Paste the person's clipboard text into the box of Read aloud at the caret (the Paste button; it stops a reading)", none, true),
-        ToolSpec::new("voice_read_speed_set", "Set the reading speed from 0.7 to 1.5 (a voice with a fixed speed refuses)", "{\"type\":\"object\",\"properties\":{\"speed\":{\"type\":\"number\"}},\"required\":[\"speed\"]}", true),
+        ToolSpec::new("voice_read_speed_set", "Set the reading speed from 0.5 to 2 (a voice with a fixed speed refuses)", "{\"type\":\"object\",\"properties\":{\"speed\":{\"type\":\"number\"}},\"required\":[\"speed\"]}", true),
     ]
 }
 
@@ -942,7 +1157,10 @@ impl VoiceApp {
                 Ok(format!("Pasted {n} characters; the box holds {}.", self.text.text().chars().count()))
             }
             "voice_read_speed_set" => {
-                let v = args.num("speed").ok_or("the speed is a number from 0.7 to 1.5")?;
+                let v = args.num("speed").filter(|v| v.is_finite()).ok_or("the speed is a number from 0.5 to 2")?;
+                if !(f64::from(SPEED_MIN) - 0.001..=f64::from(SPEED_MAX) + 0.001).contains(&v) {
+                    return Err("the speed is a number from 0.5 to 2".into());
+                }
                 self.set_speed(v as f32);
                 match &self.msg {
                     Some((m, false)) => Err(m.clone()),
@@ -960,103 +1178,145 @@ impl VoiceApp {
         job.text.chars().skip(a).take(b.saturating_sub(a)).collect::<String>().trim().to_string()
     }
 
+    /// The page of the Read aloud tab: the heading, then three cards (the text, the reading, the voice and speed). It is drawn inside the scroll area.
     fn draw_page(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, view_w: f32, origin: (f32, f32)) -> f32 {
-        let (body, small) = (m.size(TypeRole::Body), m.size(TypeRole::Small));
-        let (gap, pad) = (m.gap(Space::Md), m.gap(Space::Md));
-        let mut y = 0.0;
-        // a voice has to exist before anything can be read
-        if self.voices.is_empty() {
-            let words = "No reading voice is set up. Kokoro is a natural English voice that runs on this computer; Store, then Setup, sets it up. Voice settings are in Settings.";
-            let lines = wrap(c, body, TextStyle::Regular, words, view_w - BOTH_SIDES * pad);
-            let h = BOTH_SIDES * pad + lines.len() as f32 * m.leading(body);
-            widgets::surface(c, th, m, Rect::new(0.0, y, view_w, h), th.card, Radius::Md, false);
-            let ny = para(c, m, pad, y + pad, view_w - BOTH_SIDES * pad, TypeRole::Body, th.amber, TextStyle::Regular, words, lines.len());
-            y = ny + pad + gap;
+        let between = design::between(m);
+        let p = design::pad(m);
+        let mut y = design::head(c, th, m, 0.0, 0.0, view_w, "Read aloud", "Paste, type or open a text, then hear it in the voice you choose.");
+        let top = y;
+        self.text_rel = None;
+        y = design::card(self, c, th, m, 0.0, y, view_w, &|s, cc, iw| s.text_card(cc, th, m, iw)) + between;
+        if let Some(r) = self.text_rel {
+            self.route.region(REGION_TEXT, Rect::new(origin.0 + p + r.x, origin.1 + top + p + r.y, r.w, r.h));
         }
-        // the voice and the speed
-        let label = self.voice().map_or("No voice".to_string(), |v| format!("Voice: {}", v.label));
-        let spec = ButtonSpec { key_hint: Some("v"), ..ButtonSpec::new(&label, A_VOICE, false) };
-        let bw = widgets::button_width(c, m, &label).min(view_w);
-        widgets::button_with(c, th, m, Rect::new(0.0, y, bw, m.control_h()), &spec);
-        y += m.control_h() + m.gap(Space::Sm);
-        let takes = self.voice().is_none_or(|v| v.takes_speed);
-        if takes {
-            let words = format!("Speed {:.2}x", self.speed);
-            let ny = para(c, m, 0.0, y, view_w, TypeRole::Body, th.text, TextStyle::Regular, &words, 1);
-            let specs = [
-                ButtonSpec { key_hint: Some("-"), enabled: self.speed > SPEED_MIN + 0.001, ..ButtonSpec::new("Slower", A_SLOWER, false) },
-                ButtonSpec { key_hint: Some("+"), enabled: self.speed < SPEED_MAX - 0.001, ..ButtonSpec::new("Faster", A_FASTER, false) },
-            ];
-            y = widgets::button_flow(c, th, m, Rect::new(0.0, ny + m.gap(Space::Xs), view_w, 0.0), &specs).bottom + gap;
-        } else {
-            y = para(c, m, 0.0, y, view_w, TypeRole::Body, th.dim, TextStyle::Regular, "Speed: fixed for this voice", 1) + gap;
+        let top = y;
+        self.bar_rel = None;
+        y = design::card(self, c, th, m, 0.0, y, view_w, &|s, cc, iw| s.play_card(cc, th, m, iw)) + between;
+        if let Some(r) = self.bar_rel {
+            self.bar = Some(Rect::new(origin.0 + p + r.x, origin.1 + top + p + r.y, r.w, r.h));
         }
+        y = design::card(self, c, th, m, 0.0, y, view_w, &|s, cc, iw| s.voice_card(cc, th, m, iw)) + between;
+        y
+    }
 
-        // the text box
-        let h = self.text.height(c, m, view_w);
-        let r = self.text.draw(c, th, m, Rect::new(0.0, y, view_w, h));
+    /// The text card: the count, the box, the picture buttons (open a file, paste, clear) and the language the text looks like.
+    fn text_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let small = m.size(TypeRole::Small);
+        let count = if self.text.is_empty() { String::new() } else { design::counts(&self.text.text()) };
+        let mut y = design::label_row(c, th, m, 0.0, 0.0, w, "Text", &count);
+        let h = self.text.height(c, m, w);
+        let r = self.text.draw(c, th, m, Rect::new(0.0, y, w, h));
         if self.text.line_count() > BOX_ROWS {
-            self.route.region(REGION_TEXT, Rect::new(origin.0 + r.x, origin.1 + r.y, r.w, r.h));
+            self.text_rel = Some(r);
         }
         y += h + gap;
-
+        let active = self.state.active();
+        let specs = [
+            ButtonSpec { key_hint: Some("o"), icon: Some("folder"), compact: true, enabled: !active, ..ButtonSpec::new("Open file", A_OPEN, false) },
+            ButtonSpec { key_hint: Some("p"), icon: Some("clipboard"), compact: true, enabled: !active, ..ButtonSpec::new("Paste", A_PASTE, false) },
+            ButtonSpec { icon: Some("trash"), compact: true, enabled: !self.text.is_empty(), ..ButtonSpec::new("Clear", A_CLEAR, false) },
+        ];
+        y = design::toolbar(c, th, m, 0.0, y, w, &specs);
         // the language the text looks like, and a warning when the chosen voice cannot read it
         if let (Some(n), false) = (self.note.clone(), self.text.is_empty()) {
-            let line = format!("Looks like {}", n.name);
-            y = para(c, m, 0.0, y - gap + m.gap(Space::Xs), view_w, TypeRole::Small, th.muted, TextStyle::Regular, &line, 1);
-            if let Some(w) = &n.warning {
-                y = para(c, m, 0.0, y + m.gap(Space::Xs), view_w, TypeRole::Small, th.amber, TextStyle::Regular, w, MESSAGE_LINES);
-            }
             y += gap;
-        }
-
-        // the sentence being said and the progress
-        if self.job.is_some() {
-            let s = self.sentence();
-            if !s.is_empty() {
-                y = para(c, m, 0.0, y, view_w, TypeRole::Body, th.accent, TextStyle::Bold, &s, SENTENCE_LINES) + m.gap(Space::Xs);
+            let line = format!("Looks like {}", n.name);
+            y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Regular, &line, 1);
+            if let Some(warn) = &n.warning {
+                y = para(c, m, 0.0, y + m.gap(Space::Xs), w, TypeRole::Small, th.amber, TextStyle::Regular, warn, MESSAGE_LINES);
             }
+        }
+        let _ = small;
+        y
+    }
+
+    /// The reading card: what is happening in words with an icon, the sentence and the progress bar while it reads, the big button and the controls around it.
+    fn play_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let (small, gap) = (m.size(TypeRole::Small), m.gap(Space::Md));
+        let active = self.state.active();
+        let paused = self.state.status == Reading::Paused;
+        let has_text = !self.text.is_empty();
+        let sel = self.text.selection().is_some();
+        let (icon, col, words) = if self.voices.is_empty() {
+            ("speaker", th.amber, "No reading voice yet".to_string())
+        } else if self.job.is_some() {
             let status = match self.state.status {
                 Reading::Paused => "Paused",
                 Reading::Buffering => "Getting the next sentence ready",
                 _ => "Reading",
             };
-            let line = format!("{status} · sentence {} of {}", self.state.chunk + 1, self.state.chunks.max(1));
-            y = para(c, m, 0.0, y, view_w, TypeRole::Small, th.muted, TextStyle::Regular, &line, 1);
-            let bar = Rect::new(0.0, y + m.gap(Space::Xs), view_w, m.gap(Space::Md));
+            (if paused { "pause" } else { "speaker" }, if paused { th.muted } else { th.accent }, format!("{status} · sentence {} of {}", self.state.chunk + 1, self.state.chunks.max(1)))
+        } else {
+            ("speaker", th.muted, "Ready to read".to_string())
+        };
+        let mut y = design::state_line(c, th, m, 0.0, w, icon, col, &words);
+        if self.voices.is_empty() {
+            let hint = "Kokoro is a natural English voice that runs on this computer; Store, then Setup, sets it up. Voice settings are in Settings.";
+            y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Regular, hint, MESSAGE_LINES) + gap;
+        }
+        if self.job.is_some() {
+            let s = self.sentence();
+            if !s.is_empty() {
+                y = para(c, m, 0.0, y, w, TypeRole::Body, th.accent, TextStyle::Bold, &s, SENTENCE_LINES) + m.gap(Space::Xs);
+            }
+            let bar = Rect::new(0.0, y + m.gap(Space::Xs), w, m.gap(Space::Md));
             c.rrect(bar, bar.h / 2.0, th.well);
             let f = self.state.fraction.clamp(0.0, 1.0);
             if f > 0.0 {
                 c.rrect(Rect::new(bar.x, bar.y, (bar.w * f).max(bar.h), bar.h), bar.h / 2.0, th.accent);
             }
             let tap = Rect::new(bar.x, bar.y, bar.w, bar.h.max(small));
-            self.bar = Some(Rect::new(origin.0 + tap.x, origin.1 + tap.y, tap.w, tap.h));
+            self.bar_rel = Some(tap);
             c.hit(tap, Hit::new(A_PROGRESS, "Reading progress", Role::Text).with_value(format!("{} percent", (f * PERCENT).round())));
             y = bar.bottom() + gap;
         }
-
-        // the buttons
-        let active = self.state.active();
-        let paused = self.state.status == Reading::Paused;
-        let has_text = !self.text.is_empty();
-        let sel = self.text.selection().is_some();
-        let play = if active { if paused { "Resume" } else { "Pause" } } else { "Read" };
+        let play = if active { if paused { "Resume" } else { "Pause" } } else { "Start reading" };
+        let play_icon = if active && !paused { "pause" } else { "play" };
+        let go = ButtonSpec { key_hint: Some("Ctrl+Enter"), icon: Some(play_icon), enabled: active || has_text, ..ButtonSpec::new(play, if active { A_PAUSE } else { A_PLAY }, true) };
+        y = design::big_button(c, th, m, 0.0, y, w, &go) + gap;
         let specs = [
-            ButtonSpec { key_hint: Some("Ctrl+Enter"), enabled: active || has_text, ..ButtonSpec::new(play, if active { A_PAUSE } else { A_PLAY }, true) },
-            ButtonSpec { enabled: !active && sel, ..ButtonSpec::new("Read selection", A_SELECTION, false) },
-            ButtonSpec { key_hint: Some("Esc"), enabled: active, ..ButtonSpec::new("Stop", A_STOP, false) },
-            ButtonSpec { key_hint: Some("["), enabled: active && self.state.chunk > 0, ..ButtonSpec::new("Previous sentence", A_PREV_S, false) },
-            ButtonSpec { key_hint: Some("]"), enabled: active && self.state.chunk + 1 < self.state.chunks, ..ButtonSpec::new("Next sentence", A_NEXT_S, false) },
-            ButtonSpec { enabled: has_text, ..ButtonSpec::new("Clear", A_CLEAR, false) },
-            ButtonSpec { key_hint: Some("o"), enabled: !active, ..ButtonSpec::new("Open file", A_OPEN, false) },
-            ButtonSpec { key_hint: Some("p"), enabled: !active, ..ButtonSpec::new("Paste", A_PASTE, false) },
-            ButtonSpec { key_hint: Some("d"), enabled: !active, ..ButtonSpec::new("Dictate", A_DICTATE, false) },
-            ButtonSpec { key_hint: Some("r"), enabled: !active, ..ButtonSpec::new("Recorder", A_RECORDER, false) },
-            ButtonSpec { key_hint: Some("a"), enabled: !active, ..ButtonSpec::new("My IYAKKI", A_MINE, false) },
+            ButtonSpec { key_hint: Some("Esc"), icon: Some("stop"), enabled: active, ..ButtonSpec::new("Stop", A_STOP, false) },
+            ButtonSpec { icon: Some("speaker"), enabled: !active && sel, ..ButtonSpec::new("Read selection", A_SELECTION, false) },
+            ButtonSpec { key_hint: Some("["), icon: Some("chevron-left"), compact: true, enabled: active && self.state.chunk > 0, ..ButtonSpec::new("Previous sentence", A_PREV_S, false) },
+            ButtonSpec { key_hint: Some("]"), icon: Some("chevron-right"), compact: true, enabled: active && self.state.chunk + 1 < self.state.chunks, ..ButtonSpec::new("Next sentence", A_NEXT_S, false) },
         ];
-        let specs: Vec<ButtonSpec> = specs.into_iter().filter(|s| (s.action != A_DICTATE || self.dictate_port.is_some()) && (s.action != A_RECORDER || self.rec_port.is_some()) && (s.action != A_MINE || self.mine_port.is_some())).collect();
-        let end = widgets::button_flow(c, th, m, Rect::new(0.0, y, view_w, 0.0), &specs);
-        end.bottom + gap
+        design::toolbar(c, th, m, 0.0, y, w, &specs)
+    }
+
+    /// The voice and speed card: the voice (and where it comes from) as a chip, and the speed.
+    fn voice_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let mut y = design::label_row(c, th, m, 0.0, 0.0, w, "Voice and speed", "");
+        let label = self.voice().map_or("No voice".to_string(), |v| format!("Voice: {}", v.label));
+        let chip = cards::chip(c, th, m, (0.0, y), w, &label, false, A_VOICE);
+        y = chip.bottom();
+        y = para(c, m, 0.0, y + m.gap(Space::Xs), w, TypeRole::Small, th.muted, TextStyle::Regular, "Press the voice to choose another. The default is set in Settings, Voice.", 2) + gap;
+        self.speed_controls(c, th, m, y, w)
+    }
+
+    /// The speed: the number and the buttons that change it (a voice with a fixed speed says so). The six presets sit under the buttons.
+    fn speed_controls(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32) -> f32 {
+        let takes = self.voice().is_none_or(|v| v.takes_speed);
+        if !takes {
+            return para(c, m, 0.0, y, w, TypeRole::Body, th.dim, TextStyle::Regular, "Speed: fixed for this voice", 1);
+        }
+        let words = format!("Speed {:.2}x", self.speed);
+        let ny = para(c, m, 0.0, y, w, TypeRole::Body, th.text, TextStyle::Bold, &words, 1);
+        let specs = [
+            ButtonSpec { key_hint: Some("-"), icon: Some("minus"), enabled: self.speed > SPEED_MIN + 0.001, ..ButtonSpec::new("Slower", A_SLOWER, false) },
+            ButtonSpec { key_hint: Some("+"), icon: Some("plus"), enabled: self.speed < SPEED_MAX - 0.001, ..ButtonSpec::new("Faster", A_FASTER, false) },
+        ];
+        let y = design::toolbar(c, th, m, 0.0, ny + m.gap(Space::Xs), w, &specs) + m.gap(Space::Xs);
+        // the presets: the one that is the speed now is filled and named "(current)"
+        let labels: Vec<String> = SPEED_PRESETS.iter().map(|p| format!("{p}x")).collect();
+        let names: Vec<String> = SPEED_PRESETS.iter().zip(&labels).map(|(p, l)| if self.is_preset(*p) { format!("{l} (current)") } else { l.clone() }).collect();
+        let presets: Vec<ButtonSpec> = SPEED_PRESETS
+            .iter()
+            .enumerate()
+            .map(|(i, p)| ButtonSpec { name: Some(&names[i]), ..ButtonSpec::new(&labels[i], A_PRESET + i as u32, self.is_preset(*p)) })
+            .collect();
+        design::toolbar(c, th, m, 0.0, y, w, &presets)
     }
 }
 
@@ -1094,6 +1354,10 @@ impl UiApp for VoiceApp {
         "Voice".into()
     }
 
+    fn page(&self) -> String {
+        self.tab_name().to_string()
+    }
+
     fn hint(&self) -> String {
         HINT.into()
     }
@@ -1109,7 +1373,7 @@ impl UiApp for VoiceApp {
     }
 
     fn wants_keyboard(&self) -> bool {
-        self.file.as_ref().is_some_and(PickerView::wants_keyboard) || (self.text.wants_keyboard() && self.dlg.is_none())
+        self.file.as_ref().is_some_and(PickerView::wants_keyboard) || (self.text.wants_keyboard() && self.dlg.is_none()) || self.mine.as_ref().is_some_and(MinePage::wants_keyboard)
     }
 
     fn wants_hover(&self) -> bool {
@@ -1121,6 +1385,13 @@ impl UiApp for VoiceApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        self.tip.update(cx.hover.action, cx.hover.at);
+        if matches!(ev, UiEvent::Tick) {
+            self.tip.tick();
+        }
+        if self.tab_event(ev) {
+            return Flow::Stay;
+        }
         if let (Some(page), Some(port)) = (self.dictate.as_mut(), self.dictate_port.as_mut()) {
             match page.event(port.as_mut(), ev) {
                 dictatepage::Out::Close => self.dictate = None,
@@ -1178,21 +1449,6 @@ impl UiApp for VoiceApp {
                 }
             }
             UiEvent::Action(A_DISMISS) => self.msg = None,
-            UiEvent::Action(A_RECORDER) => {
-                if let Err(e) = self.open_recorder() {
-                    self.say(e, false);
-                }
-            }
-            UiEvent::Action(A_MINE) => {
-                if let Err(e) = self.open_mine() {
-                    self.say(e, false);
-                }
-            }
-            UiEvent::Action(A_DICTATE) => {
-                if let Err(e) = self.open_dictate() {
-                    self.say(e, false);
-                }
-            }
             UiEvent::Action(A_PLAY) => self.play(false),
             UiEvent::Action(A_SELECTION) => self.play(true),
             UiEvent::Action(A_PAUSE) => self.pause_toggle(),
@@ -1211,8 +1467,19 @@ impl UiApp for VoiceApp {
                 self.msg = None;
             }
             UiEvent::Action(A_VOICE) => self.open_voices(),
-            UiEvent::Action(A_SLOWER) => self.set_speed(self.speed - SPEED_STEP),
-            UiEvent::Action(A_FASTER) => self.set_speed(self.speed + SPEED_STEP),
+            // a press of a speed control takes the keyboard out of the box (KI-found 2026-12-17): the Enter or space that came with the press on the Lenovo started a line
+            UiEvent::Action(A_SLOWER) => {
+                self.text.set_focus(false);
+                self.set_speed(self.speed - SPEED_STEP);
+            }
+            UiEvent::Action(A_FASTER) => {
+                self.text.set_focus(false);
+                self.set_speed(self.speed + SPEED_STEP);
+            }
+            UiEvent::Action(a) if (A_PRESET..A_PRESET + SPEED_PRESETS.len() as u32).contains(a) => {
+                self.text.set_focus(false);
+                self.set_speed(SPEED_PRESETS[(*a - A_PRESET) as usize]);
+            }
             UiEvent::Action(a) if self.text.owns(*a) => {
                 let o = self.text.event(ev);
                 self.after_box(o);
@@ -1231,19 +1498,6 @@ impl UiApp for VoiceApp {
         let th = cx.colors_with_accent(accent(cx.colors()));
         let m = cx.metrics();
         c.gradient(Rect::new(0.0, 0.0, w, h), th.bg_top, th.bg_bottom);
-        if let Some(page) = self.dictate.as_mut() {
-            page.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
-            return;
-        }
-        if let Some(page) = self.rec.as_mut() {
-            page.now_ms = cx.now_ms;
-            page.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
-            return;
-        }
-        if let Some(page) = self.mine.as_mut() {
-            page.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
-            return;
-        }
         // the file chooser takes the whole pane
         if let Some(f) = &mut self.file {
             f.draw_overlay(c, &th, &m, Rect::new(0.0, 0.0, w, h));
@@ -1255,39 +1509,57 @@ impl UiApp for VoiceApp {
         let gap = m.gap(Space::Md);
         let mut y = gap;
 
-        let big = m.size(TypeRole::Large);
-        let head = fit(c, big, "Read aloud", TextStyle::Bold, width);
-        c.text(x, y, big, th.text, &head, TextStyle::Bold);
-        c.hit(Rect::new(x, y, width, m.leading(big)), Hit::new(0, head, Role::Text));
-        y += m.leading(big) + gap;
-
-        // the answer to the last action
-        if let Some((text, good)) = self.msg.clone() {
-            let top = y;
-            y = para(c, &m, x, y, width, TypeRole::Small, if good { th.ok } else { th.err }, TextStyle::Regular, &text, MESSAGE_LINES);
-            c.hit(Rect::new(x, top, width, (y - top).max(m.min_target())), Hit::new(A_DISMISS, "Dismiss message", Role::Button).with_value(text));
-            y += gap;
+        // the tabs, and under the Dictate tab the way (speech into text, or the sound only)
+        if self.tab_list().len() > 1 {
+            y += self.strip().draw(c, &th, &m, Rect::new(x, y, width, 0.0)) + gap;
         }
-
-        // the page
-        let room = Rect::new(x, y, width, (h - y - g).max(0.0));
-        self.route.region(REGION_PAGE, room);
-        self.bar = None;
-        let mut scroll = std::mem::replace(&mut self.scroll, ScrollArea::new(A_SCROLL));
-        scroll.draw(c, &th, &m, room, &mut |cc0, view| {
-            let mut cc = HitClip::over(cc0, view, m.min_target());
-            self.draw_page(&mut cc, &th, &m, view.w, (room.x, room.y - view.top))
-        });
-        self.scroll = scroll;
-        // only the part of the bar inside the page can be pressed
-        self.bar = self.bar.and_then(|b| {
-            let (top, bottom) = (b.y.max(room.y), b.bottom().min(room.bottom()));
-            (bottom > top).then(|| Rect::new(b.x, top, b.w, bottom - top))
-        });
+        if let Some(modes) = self.mode_strip() {
+            y += modes.draw(c, &th, &m, Rect::new(x, y, width, 0.0)) + gap;
+        }
+        let tab = self.current_tab();
+        // the answer to the last action of the app itself (a refused tab change, a read error)
+        if let Some((text, good)) = self.msg.clone() {
+            let st = design::Status { icon: if good { "check" } else { "close" }, tone: if good { Tone::Ok } else { Tone::Err }, words: &text, hint: "", dismiss: Some(A_DISMISS) };
+            y = design::status(c, &th, &m, x, y, width, &st) + gap;
+        }
+        let body = Rect::new(0.0, y, w, (h - y).max(0.0));
+        match tab {
+            Tab::Dictate => {
+                if let Some(page) = self.dictate.as_mut() {
+                    page.draw(c, &th, &m, body);
+                } else if let Some(page) = self.rec.as_mut() {
+                    page.now_ms = cx.now_ms;
+                    page.draw(c, &th, &m, body);
+                }
+            }
+            Tab::Mine => {
+                if let Some(page) = self.mine.as_mut() {
+                    page.draw(c, &th, &m, body);
+                }
+            }
+            Tab::Read => {
+                // the page
+                let room = Rect::new(x, y, width, (h - y - g).max(0.0));
+                self.route.region(REGION_PAGE, room);
+                self.bar = None;
+                let mut scroll = std::mem::replace(&mut self.scroll, ScrollArea::new(A_SCROLL));
+                scroll.draw(c, &th, &m, room, &mut |cc0, view| {
+                    let mut cc = HitClip::over(cc0, view, m.min_target());
+                    self.draw_page(&mut cc, &th, &m, view.w, (room.x, room.y - view.top))
+                });
+                self.scroll = scroll;
+                // only the part of the bar inside the page can be pressed
+                self.bar = self.bar.and_then(|b| {
+                    let (top, bottom) = (b.y.max(room.y), b.bottom().min(room.bottom()));
+                    (bottom > top).then(|| Rect::new(b.x, top, b.w, bottom - top))
+                });
+            }
+        }
         if let Some(d) = &self.dlg {
             d.run(cx.now_ms);
             d.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
         }
+        self.tip.draw(c, &th, &m, Rect::new(0.0, 0.0, w, h));
     }
 }
 

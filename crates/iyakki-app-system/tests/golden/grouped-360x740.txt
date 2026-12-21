@@ -28,12 +28,15 @@ hit 208.5 72 81.2 24 52 button Number
 rrect 12 100 63.8 24 8 1c1f28ff
 text 26.5 104.5 15 eaedf4ff bold Name
 hit 12 100 63.8 24 53 button Name
-rrect 79.8 100 63.8 24 8 1c1f28ff
-text 94.3 104.5 15 eaedf4ff bold Stop
-hit 79.8 100 63.8 24 60 button Stop
-rrect 147.6 100 63.8 24 8 ff8080ff
-text 162.1 104.5 15 000000ff bold Kill
-hit 147.6 100 63.8 24 61 button Kill
+rrect 79.8 100 124.7 24 8 1c1f28ff
+text 94.3 104.5 15 eaedf4ff bold Disk%20writes
+hit 79.8 100 124.7 24 54 button Disk%20writes
+rrect 208.5 100 63.8 24 8 1c1f28ff
+text 223 104.5 15 eaedf4ff bold Stop
+hit 208.5 100 63.8 24 60 button Stop
+rrect 276.3 100 63.8 24 8 ff8080ff
+text 290.8 104.5 15 000000ff bold Kill
+hit 276.3 100 63.8 24 61 button Kill
 rrect 12 128 168.2 24 8 74d6a0ff
 text 26.5 132.5 15 000000ff bold Single%20processes
 hit 12 128 168.2 24 66 button Single%20processes

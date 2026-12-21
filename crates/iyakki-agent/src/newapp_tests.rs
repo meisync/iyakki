@@ -5,9 +5,10 @@ fn sdk() -> PathBuf {
 }
 
 fn scratch(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("iyakki-newapp-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
+    // A private testkit root; kept past this call (the folder of a finished run is swept by the kit when its process is gone).
+    let root = iyakki_testkit::TestRoot::new(tag);
+    let d = root.path().to_path_buf();
+    std::mem::forget(root);
     d
 }
 
@@ -207,6 +208,59 @@ fn the_generated_app_compiles_writes_its_golden_files_and_passes_its_own_tests()
     let o = run(false);
     let text = String::from_utf8_lossy(&o.stdout).to_string();
     assert!(!o.status.success() && text.contains("frame changed"), "{text}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The real thing for the app-authoring benchmark (F-SDK-185): each reference solution is put into a fresh scaffold of this command, and the real
+/// `docs/sdk/benchmark/grade.py` runs the real `app-check` and the visible and hidden tests with real cargo (offline, the checkout's lock file).
+/// All three must grade `pass`, and a seeded styling number must make the grade fail. Ignored by default (three builds of the SDK).
+#[test]
+#[ignore = "builds three generated crates with cargo and runs the benchmark grader"]
+fn the_three_benchmark_reference_solutions_are_graded_pass_in_a_real_scaffold_and_a_seeded_literal_fails() {
+    let bench = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/sdk/benchmark");
+    let d = scratch("bench");
+    // a target folder of its own: building the scaffold in the checkout's shared folder replaces artifacts of the workspace's own feature set
+    let target = Some(d.join("target").to_string_lossy().to_string());
+    let grade = |task: &str, lib: &str, tag: &str| -> (bool, String) {
+        let (root, _, _) = generate(&format!("bench-{tag}"), Some(&d), Some(&sdk())).unwrap();
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock"), root.join("Cargo.lock")).unwrap();
+        std::fs::write(root.join("src/lib.rs"), lib).unwrap();
+        let _ = std::fs::remove_file(root.join("tests/starter.rs"));
+        // the scaffold's step test needs a step file for the starter counter, which the reference does not have (KI-39930)
+        let _ = std::fs::remove_dir_all(root.join("tests/steps"));
+        let _ = std::fs::remove_file(root.join("tests/steps.rs"));
+        let mut c = std::process::Command::new("python3");
+        c.arg(bench.join("grade.py")).arg(task).arg(&root).env("CARGO_NET_OFFLINE", "true");
+        if let Some(t) = &target {
+            c.env("CARGO_TARGET_DIR", t);
+        }
+        let o = c.output().expect("python3 runs the grader");
+        let text = String::from_utf8_lossy(&o.stdout).to_string();
+        let pass = text.contains("\"pass\": true");
+        let why = if pass {
+            String::new()
+        } else {
+            let mut c = std::process::Command::new("python3");
+            c.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist/sdk/app-check.py")).arg(&root).env("CARGO_NET_OFFLINE", "true");
+            if let Some(t) = &target {
+                c.env("CARGO_TARGET_DIR", t);
+            }
+            c.output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+        };
+        (pass, format!("{text}\n{}\n{why}", String::from_utf8_lossy(&o.stderr)))
+    };
+    for t in ["T1", "T2", "T3"] {
+        let lib = std::fs::read_to_string(bench.join("reference").join(format!("{t}.lib.rs"))).unwrap();
+        let (pass, text) = grade(t, &lib, &t.to_lowercase());
+        assert!(pass, "{t} reference did not grade pass: {text}");
+        assert!(text.contains("\"app_check_problems\": 0"), "{t}: {text}");
+    }
+    // a literal styling number in the drawing code of T3 fails the grade, with the rule named
+    let lib = std::fs::read_to_string(bench.join("reference/T3.lib.rs")).unwrap();
+    let seeded = lib.replacen("fn view(&mut self, c: &mut dyn Canvas, cx: &UiCx) {", "fn view(&mut self, c: &mut dyn Canvas, cx: &UiCx) {\n        let _lit = 14.0_f32;", 1);
+    assert_ne!(seeded, lib, "the seeding point exists in the T3 reference");
+    let (pass, text) = grade("T3", &seeded, "t3seed");
+    assert!(!pass && text.contains("styling-number"), "{text}");
     let _ = std::fs::remove_dir_all(&d);
 }
 

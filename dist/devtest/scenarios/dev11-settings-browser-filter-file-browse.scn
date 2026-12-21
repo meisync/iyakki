@@ -1,0 +1,34 @@
+# lane dev11 (2026-12-16, Mac mini 2018 macmini-disk): Settings, Browser, Add file: the Browse button of the filter-list file field opens the file chooser over the person's files (F-SDK-582); Esc closes the chooser and leaves the form, Esc closes the form; nothing is saved
+name: dev11-settings-browser-filter-file-browse
+devices: real
+restore: none (the form is closed with Esc; nothing is chosen or saved)
+doc: Settings, Browser, a wheel to the uBlock filters group, Add file opens the form `Add a filter list file` with File path; a tap on Browse opens `Choose a file` with Up, New folder, Search, Cancel and Choose and the person's folders; Esc closes the chooser and the form is still there; Esc closes the form
+row: F-SDK-582
+key s
+wait app=Settings
+skip-unless-button Browser
+click Browser
+pause 3
+wheel down 2000 1200 30
+pause 2
+skip-unless-button Add file
+click Add file
+pause 2
+shot form
+expect-state-text Add a filter list file
+expect-state-text File path
+tap-text Browse
+pause 2
+shot chooser
+expect-state-text Choose a file
+expect-state-text Home folder
+expect-state-text New folder
+key escape
+pause 1.5
+shot after-esc
+expect-state-text Add a filter list file
+expect-no-state-text Choose a file
+key escape
+pause 2
+shot form-closed
+expect-no-state-text Add a filter list file

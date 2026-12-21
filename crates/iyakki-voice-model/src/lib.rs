@@ -13,11 +13,13 @@ pub mod hostvoice;
 pub mod voice;
 pub mod hosttts;
 pub mod voicedesk;
+pub mod dictstream;
 pub mod facets;
 pub mod recordings;
 pub mod voiceassist;
 pub mod voiceassist_ports;
 pub mod voicehelper;
+pub mod minemodel;
 
 /// The vault reference of the Gemini key.
 pub const KEY_REF: &str = "vault:gemini-key";

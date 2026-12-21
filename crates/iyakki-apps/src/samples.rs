@@ -41,7 +41,7 @@ pub const SKILLS: [(&str, &str); 3] = [
 
 /// Skills that ship with IYAKKI (unlike the samples they are meant to be kept). Each is added once per name for an account that
 /// manages the system: a marker file per skill means one the person deleted does not come back.
-pub const BUILTIN_SKILLS: [(&str, &str); 21] = [
+pub const BUILTIN_SKILLS: [(&str, &str); 22] = [
     ("k3s-dev-best-practices", include_str!("../../../dist/skills/k3s-dev-best-practices.md")),
     ("lang-python", include_str!("../../../dist/skills/lang-python.md")),
     ("lang-javascript", include_str!("../../../dist/skills/lang-javascript.md")),
@@ -62,6 +62,7 @@ pub const BUILTIN_SKILLS: [(&str, &str); 21] = [
     ("k3s-node-webapp", include_str!("../../../dist/skills/k3s-node-webapp.md")),
     ("k3s-web-service-patterns", include_str!("../../../dist/skills/k3s-web-service-patterns.md")),
     ("iyakki-dev-mode", include_str!("../../../dist/skills/iyakki-dev-mode.md")),
+    ("iyakki-stereo", include_str!("../../../dist/skills/iyakki-stereo.md")),
     ("iyakki-app-dev-loop", include_str!("../../../dist/skills/iyakki-app-dev-loop.md")),
 ];
 

@@ -205,6 +205,24 @@ pub const WEAK_MODEL_NOTE: &str = "This model may not be using its tools well; t
 pub const WITHDRAWN: &str = "[An earlier answer here wrongly said this could not be done; it is left out. The tools listed under TOOLS AVAILABLE NOW can do it.]";
 const CHECK_TOOL: &str = "assistant_check";
 
+/// KI-46001: the chat's own timeline lines (`assistant_check` steps: notes, job results, mode changes) are not part of the conversation. A model
+/// that sees one in its history, above all one with no tools offered, copies it as text (`{"name": "assistant_check", "arguments": null}`).
+/// The steps and their results are left out of what the model is sent.
+pub fn strip_check_steps(history: &[Message]) -> Vec<Message> {
+    let mut ids: Vec<&str> = Vec::new();
+    for m in history {
+        if m.role == Role::Assistant && !m.tool_calls.is_empty() && m.tool_calls.iter().all(|t| t.name == CHECK_TOOL) {
+            ids.extend(m.tool_calls.iter().map(|t| t.id.as_str()));
+        }
+    }
+    history
+        .iter()
+        .filter(|m| !(m.role == Role::Assistant && !m.tool_calls.is_empty() && m.tool_calls.iter().all(|t| t.name == CHECK_TOOL)))
+        .filter(|m| !(m.role == Role::Tool && m.tool_call_id.as_deref().is_some_and(|id| ids.contains(&id))))
+        .cloned()
+        .collect()
+}
+
 /// Result of [`condense`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Condensed {

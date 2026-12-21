@@ -150,6 +150,19 @@ pub trait ProcOwnerFacet: Send + Sync {
     }
 }
 
+/// A camera source that can be held by a served object (the cameras of one person, answered by rules the core applies).
+pub type SharedCameraSource = Arc<dyn iyakki_tile_api::cameras::CameraSource + Send + Sync>;
+
+/// The machine's cameras for the person on the connection (F-SDK-1442, KI-28303). The CORE owns the cameras (the installation's hub: this computer's USB
+/// cameras, the saved network cameras, the recorder and the motion watcher); a program that talks to the core over the socket asks this facet for the
+/// person's source and draws the CAMERAS app over it. The default is "no cameras served": the program then shows an empty list and offers no change.
+pub trait CamerasFacet: Send + Sync {
+    /// The source of `user`, answering by `policy` (the CAMERA app being allowed, the settings rights). `None`: this core serves no cameras.
+    fn source_for(&self, _user: &str, _policy: &Policy) -> Option<SharedCameraSource> {
+        None
+    }
+}
+
 /// The Apple keyboard driver files (`hid-apple`, `applespi`, the Touch Bar): what the kernel has now and writing the person's choice.
 pub trait KeyboardAppleFacet: Send + Sync {
     fn apple_state(&self, _sys: &Path) -> AppleState {
@@ -230,6 +243,17 @@ pub trait PowerReadFacet: Send + Sync {
     }
 }
 
+/// The address rules of the IDE's Browser tab that live in the CORE (KI-44703): what a typed address becomes (the workspace's own hosts get `http://`, a
+/// scheme that runs code is refused) and the list of the workspace's own hosts the assistant's browser tools share. The defaults say it is not served.
+pub trait IdeAddressFacet: Send + Sync {
+    /// The address to open for what `user` typed in the workspace `ws`.
+    fn normalize(&self, _user: &str, _ws: &str, _raw: &str) -> Result<String, String> {
+        Err("unavailable: this core does not serve this call".into())
+    }
+    /// The IDE tells the core which hosts are the workspace's own.
+    fn set_trusted(&self, _user: &str, _ws: &str, _hosts: Vec<String>) {}
+}
+
 /// Wrapping the chat's tool list with a tool family whose backend needs the agent's services.
 pub trait ToolWrapFacet: Send + Sync {
     /// The tools of "make a Linux app image from a root folder" around `inner` (they ask every time). The default leaves `inner` as it is.
@@ -265,6 +289,11 @@ pub trait GpuPageFacet: Send + Sync {
     /// Read the kernel log and ask the managed cluster for its pods on a thread; `iyakki_shared::gpu_steps::take_background` returns the answer once.
     /// `svc` is the services handle (`cx.services.clone()`).
     fn refresh_async(&self, _svc: Arc<dyn Any + Send + Sync>) {}
+    /// The answer of the last [`refresh_async`](GpuPageFacet::refresh_async), once it is there (KI-45703). The default reads the static of this process,
+    /// right when the page and the refresh run in one process; in the UI program the remote facet asks the core, where the refresh ran.
+    fn take_background(&self) -> Option<iyakki_shared::gpu_steps::Background> {
+        iyakki_shared::gpu_steps::take_background()
+    }
 }
 
 struct NoFacetsB2;
@@ -272,6 +301,7 @@ impl ProfileStoreFacet for NoFacetsB2 {}
 impl NtpFacet for NoFacetsB2 {}
 impl StartupDiskFacet for NoFacetsB2 {}
 impl ProcOwnerFacet for NoFacetsB2 {}
+impl CamerasFacet for NoFacetsB2 {}
 impl KeyboardAppleFacet for NoFacetsB2 {}
 impl DictFixFacet for NoFacetsB2 {}
 impl WebGraphicsFacet for NoFacetsB2 {}
@@ -292,6 +322,9 @@ pub trait AgentFacetsB2: Send + Sync {
         &NoFacetsB2
     }
     fn proc_owner(&self) -> &dyn ProcOwnerFacet {
+        &NoFacetsB2
+    }
+    fn cameras(&self) -> &dyn CamerasFacet {
         &NoFacetsB2
     }
     fn keyboard_apple(&self) -> &dyn KeyboardAppleFacet {
@@ -343,6 +376,7 @@ impl ProfileStoreFacet for RecordingFacetsB2 {
 
 impl NtpFacet for RecordingFacetsB2 {}
 impl ProcOwnerFacet for RecordingFacetsB2 {}
+impl CamerasFacet for RecordingFacetsB2 {}
 impl KeyboardAppleFacet for RecordingFacetsB2 {}
 impl DictFixFacet for RecordingFacetsB2 {}
 impl LemonadeComputeFacet for RecordingFacetsB2 {}

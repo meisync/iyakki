@@ -717,6 +717,63 @@ mod real_extras_tests {
         assert!(x.schedules(&p).unwrap().iter().all(|s| s["trigger"]["id"] != "t1"));
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// F-SDK-8300, Test 70 (2026-12-19, AMD host): the `app` domain (a tile asks the editor to open a file) over the REAL machine of a person: the real core's files
+    /// (`AgentCore` as `Files`: a real home folder on disk, real symbolic links, a real big file) and the real account policy, not a table of names. The editor is
+    /// named only for an account that has it, the request is kept once for the Edit tile and a refusal says why in a sentence. Not run: the browser page that follows
+    /// the answer (a real Chrome) and the screen.
+    #[test]
+    fn the_app_domain_over_the_real_machine_opens_a_real_file_of_the_home_once_and_refuses_what_leaves_it() {
+        let (x, p, dir) = rig("appask");
+        let home = crate::scope::home_root_for_writes("ann", x.svc.dir());
+        std::fs::create_dir_all(home.join("notes")).unwrap();
+        std::fs::write(home.join("notes/a.txt"), "hello").unwrap();
+        std::fs::write(home.join("notes/big.txt"), vec![b'x'; 300 * 1024]).unwrap();
+        let outside = dir.join("outside.txt");
+        std::fs::write(&outside, "secret").unwrap();
+        std::os::unix::fs::symlink(&outside, home.join("notes/link.txt")).unwrap();
+        let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let l2 = lines.clone();
+        let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(move |a: &str, s: &str| l2.lock().unwrap().push(format!("{a} {s}")));
+        struct Mute;
+        impl crate::chat::ChatBackend for Mute {
+            fn complete(&self, _h: &[crate::chat::Message]) -> Result<String, String> {
+                Err("no model".into())
+            }
+        }
+        let ctx = super::super::tiledomain::DomainCtx { chat: Arc::new(Mute), runs: Arc::new(crate::runs::RunStore::new(&dir.join("runs"))), audit: audit.clone(), opens: Default::default() };
+        let call = |who: &Principal, m: &str, j: &str| -> Value {
+            let d = x.tile_domain(who, "app", &ctx).expect("a real machine serves the app domain");
+            serde_json::from_str(&d.call(m, j, &*audit).unwrap()).unwrap()
+        };
+        assert_eq!(call(&p, "available", "{}")["apps"], json!(["edit"]));
+        let ok = call(&p, "ask", r#"{"app":"edit","item":"open:notes/a.txt"}"#);
+        assert_eq!(ok["ok"], true, "{ok}");
+        assert_eq!(call(&p, "take_open", "{}")["item"], "open:notes/a.txt");
+        assert_eq!(call(&p, "take_open", "{}")["item"], Value::Null, "the request is given once");
+        for (item, why) in [
+            ("open:notes/missing.txt", "cannot open that"),
+            ("open:../outside.txt", "cannot open that"),
+            ("open:/etc/hostname", "cannot open that"),
+            ("open:notes/link.txt", "cannot open that"),
+            ("open:notes/big.txt", "cannot open that"),
+        ] {
+            let r = call(&p, "ask", &json!({"app": "edit", "item": item}).to_string());
+            assert_eq!(r["ok"], false, "{item}: {r}");
+            assert!(r["error"].as_str().is_some_and(|e| e.contains(why)), "{item}: {r}");
+        }
+        assert_eq!(call(&p, "take_open", "{}")["item"], Value::Null, "a refusal leaves nothing to follow");
+        assert_eq!(call(&p, "ask", r#"{"app":"terminal","item":"open:notes/a.txt"}"#)["error"], "This page can only ask the editor.");
+        // an account without the editor is not offered it
+        let mut q = p.clone();
+        q.policy.apps.retain(|a| *a != iyakki_sec::policy::App::Edit);
+        assert_eq!(call(&q, "available", "{}")["apps"], json!([]));
+        assert_eq!(call(&q, "ask", r#"{"app":"edit","item":"open:notes/a.txt"}"#)["error"], "Your account may not use the editor.");
+        let said = lines.lock().unwrap().join("|");
+        assert!(said.contains("edit.open-from-chat notes/a.txt") && said.contains("edit.open-from-chat refused"), "{said}");
+        assert!(!said.contains("hello"), "the audit names the file, never the words: {said}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// The Mesh tile's Consul connection over the machine's services: the address is the core's `mesh` config, the token lives in the system vault under

@@ -473,6 +473,31 @@ impl Broker {
         self.alive(&st)
     }
 
+    /// The core's supervisor says the screen program ended (it was killed or crashed; it is started again at once). Every session that was open or waiting for it
+    /// ends loudly now: a report to the page and one `web.session.lost` line each. The program's silence rule ([`UI_SILENT`]) cannot see this, because the new program asks for
+    /// work again within a second (KI-49501).
+    pub fn program_gone(&self, why: &str) {
+        let mut g = self.lock();
+        let st = &mut *g;
+        let now = (self.clock)();
+        let mut lines = Vec::new();
+        for (id, s) in st.slots.iter_mut() {
+            if matches!(s.phase, Phase::Pending | Phase::Open) {
+                s.phase = Phase::Closed;
+                s.token = None;
+                s.why = why.to_string();
+                s.reports.push_back(Report::Finished(s.why.clone()));
+                s.closed_at = now;
+                lines.push((s.account.clone(), "web.session.lost".to_string(), format!("session={} {why}", Self::short(id))));
+            }
+        }
+        // what waits for the old program is not kept; only the closes stay
+        let slots = &st.slots;
+        st.cmds.retain(|c| matches!(c.op, Op::Close) || slots.get(&c.session).is_some_and(|s| s.phase != Phase::Closed));
+        drop(g);
+        self.flush(lines);
+    }
+
     // ------------------------------------------------------------------------------------------------ the program's side (served over the UI socket)
 
     /// The program asks for work: everything queued, oldest first (at most 256). Every call is also "I am here".
@@ -638,6 +663,31 @@ mod tests {
         r.tick(UI_SILENT.as_millis() as u64 + 1);
         assert_eq!(r.b.open("bob", None, 800, 600).unwrap_err(), OpenError::UiNotRunning);
         assert!(r.audit().contains("web.session.lost"), "{}", r.audit());
+    }
+
+    /// KI-49501 (test first; red: no `program_gone`). A program that is killed and started again polls again within a second, so the silence rule
+    /// (`UI_SILENT`) never ends the old pages: the core, which supervises the program, says when it died.
+    #[test]
+    fn when_the_supervisor_says_the_program_died_every_open_session_ends_loudly_even_if_it_polls_again_at_once() {
+        let r = rig();
+        r.b.poll();
+        let s = r.open_and_redeem("ann");
+        let pending = r.b.open("bob", None, 800, 600).unwrap();
+        r.b.program_gone("the screen program stopped and was started again");
+        r.b.poll();      // the new program asks for work at once: the silence rule would never fire
+        assert!(!r.b.is_live(&s) && !r.b.is_live(&pending), "both old sessions are over");
+        let a = r.audit();
+        assert!(a.contains("ann web.session.lost") && a.contains("bob web.session.lost") && a.contains("started again"), "{a}");
+        assert!(matches!(r.b.take(&s, "ann", std::time::Duration::from_millis(1)), Ok(v) if v.iter().any(|x| matches!(x, Report::Finished(_)))), "the page is told");
+        // a new sign-in after the restart is a new session
+        assert!(r.b.open("ann", None, 800, 600).is_ok());
+        // nothing open: nothing is said
+        let n = r.audit().matches("web.session.lost").count();
+        let r2 = rig();
+        r2.b.poll();
+        r2.b.program_gone("x");
+        assert_eq!(r2.audit().matches("web.session.lost").count(), 0);
+        assert_eq!(n, 2);
     }
 
     #[test]

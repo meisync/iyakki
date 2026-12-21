@@ -28,4 +28,12 @@ impl MemberCard {
     pub fn name(&self) -> &str {
         if self.title.is_empty() { &self.id } else { &self.title }
     }
+
+    /// The card line for a member that will not be installed ("not supported by this IYAKKI: left out"); `None` for a member that is installed. One wording for every card.
+    pub fn left_out_words(&self) -> Option<String> {
+        match &self.state {
+            MemberState::Skip(why) => Some(format!("{why}: left out{}", if self.optional { "" } else { " (the install is refused)" })),
+            MemberState::Install => None,
+        }
+    }
 }

@@ -185,7 +185,9 @@ impl Decoder {
                     out.extend(pcm);
                 }
                 Err(E::More) => {
-                    if self.finished {
+                    // a frame that is still incomplete after 8 MiB is not a frame; good frames waiting behind it in a big push are
+                    // not a reason to throw anything away
+                    if self.finished || self.buf.len() > 8 << 20 {
                         self.buf.clear();
                     }
                     break;
@@ -194,9 +196,6 @@ impl Decoder {
                     // not a frame after all: look further on
                     self.buf.drain(..1);
                 }
-            }
-            if self.buf.len() > 8 << 20 {
-                self.buf.clear();
             }
         }
         Ok(out)

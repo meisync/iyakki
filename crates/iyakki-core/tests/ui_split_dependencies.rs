@@ -273,7 +273,7 @@ fn the_image_draws_its_boot_screen_from_the_program_and_the_core_keeps_an_indica
     assert!(boot.contains("iyakki_splash::early::run_indicator") && boot.contains("iyakki_splash::early::STATUS_FILE"), "the core runs the early-boot indicator");
     assert!(boot.contains("write_boot_status(Path::new(iyakki_splash::early::STATUS_FILE), iyakki_splash::early::Phase::Ready)"), "the core says ready when its boot work is done");
     let ui = read("crates/iyakki-ui-bin/src/main.rs");
-    let (boot_at, env_at, over_at) = (ui.find("BootScreen::start(").expect("the program starts the boot screen"), ui.find("environment(path").unwrap(), ui.find("boot.hand_over(true)").expect("the program hands the display over"));
+    let (boot_at, env_at, over_at) = (ui.find("BootScreen::for_start(").expect("the program starts the boot screen"), ui.find("environment(path").unwrap(), ui.find("boot.hand_over(true)").expect("the program hands the display over"));
     assert!(boot_at < env_at && env_at < over_at, "the program draws the boot screen before it waits for the core and lets go after its environment is built");
 }
 

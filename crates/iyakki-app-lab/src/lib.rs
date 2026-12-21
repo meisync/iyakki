@@ -29,7 +29,8 @@ use iyakki_ui_sdk::modal::{Dialog, DialogEvent};
 use iyakki_ui_sdk::pathfield::{PathEvent, PathField, PickMode};
 use iyakki_ui_sdk::modalform::{FormEvent, ModalForm};
 use iyakki_ui_sdk::multiline::{EnterMode, MultiLine, Outcome};
-use iyakki_ui_sdk::scrollarea::ScrollArea;
+use iyakki_ui_sdk::scrollarea::{OffsetCanvas, ScrollArea};
+use iyakki_ui_sdk::splitview::split_view;
 use iyakki_ui_sdk::scrollroute::ScrollRoute;
 use iyakki_ui_sdk::size::{Metrics, TypeRole};
 use iyakki_ui_sdk::tabs::TabStrip;
@@ -38,6 +39,7 @@ use iyakki_ui_sdk::tokens::Space;
 use iyakki_ui_sdk::lab::{VideoJob, VideoOut};
 use iyakki_ui_sdk::widgets::{self, ButtonSpec};
 
+mod labicons;
 mod more;
 #[cfg(all(target_arch = "wasm32", feature = "tile"))]
 mod guest;
@@ -64,7 +66,7 @@ pub const HINT: &str = "←→ tab · Enter write · g go · m model · o option
 pub const HELP: [&str; 6] = [
     "LAB tries the models you have. PICTURE makes a picture from words; VISION asks a model about a picture. Nothing is sent anywhere until you press Generate or Ask, and nothing is saved until you press Save.",
     "Picture: type what it should show, press Generate (or Enter in the box). Look adds a style phrase to the words. Model chooses which model draws; Options sets the size, the steps and the seed (leave the seed empty for a new one each time).",
-    "Vision: choose where the picture comes from: a file you may read, the camera or the screen (the camera and the screen are asked about every time), type a question or take one of the four, then Ask.",
+    "Vision: choose where the picture comes from: a file you may read (Browse lists your folders), the camera or a picture of the clipboard (the camera and the clipboard are asked about every time), type a question or take one of the four, then Ask.",
     "A model on another computer is asked about once for this session before anything goes to it. A chat model that is not marked as a vision model may not see pictures; the server's answer decides.",
     "Stop ends the job on screen; a call already sent is not recalled and its answer is dropped. Older and Newer (or [ and ]) look through the pictures of this session; Save puts the shown one in Pictures.",
     "Compare with chooses a second model: the next Generate or Ask runs both, one after the other, and shows the two side by side. Video takes frames from a video file and puts the question to each. Reuse seed keeps the seed of the picture on show; the small pictures under it show the session's others. Copy puts the words, the answer or the log on the clipboard.",
@@ -99,6 +101,17 @@ const A_PICK: u32 = 2000;
 
 // ---- named proportions
 const BOTH_SIDES: f32 = 2.0;
+/// The words when the person says no to the camera, and when the computer has none (lane labcam).
+const CAMERA_NOT_ALLOWED: &str = "The camera was not allowed, so no picture will be taken.";
+const NO_CAMERA: &str = "This computer has no camera the Lab can use.";
+const CAMERA_OFF: &str = "The camera permission is off. Turn it on in Settings, then choose Camera again.";
+
+/// Lane labfix (owner 2026-12-17: "the screen option can be removed, it still uses local lemonade and hangs"): the Screen source is PARKED, not removed. The button is
+/// hidden and the chat tools refuse it in words; the code and its tests stay behind this flag (`LabApp::set_screen_source(true)` turns it on in a test).
+pub const SCREEN_SOURCE_PARKED: bool = true;
+/// What the person (and the assistant) is told when the screen is asked for while the source is parked.
+pub const SCREEN_PARKED_WORDS: &str = "The screen is not a picture source in the Lab for now (it is parked). Choose a file, the camera or the clipboard.";
+
 /// The most lines of a message under the tabs, of the log and of the answer's meta lines.
 const MESSAGE_LINES: usize = 3;
 const LOG_LINES: usize = 6;
@@ -106,6 +119,9 @@ const LOG_LINES: usize = 6;
 const BOX_ROWS: usize = 3;
 /// The picture's height in text sizes of the Large role.
 const PICTURE_ROWS: f32 = 12.0;
+/// The lines of caption under a picture, and the gaps around its caption and buttons, that the picture leaves room for when it takes the height of the window.
+const CAPTION_LINES: f32 = 3.0;
+const CHROME_GAPS: f32 = 3.0;
 /// The regions the wheel can go to besides the page.
 const REGION_PAGE: u8 = 1;
 const REGION_PROMPT: u8 = 2;
@@ -156,6 +172,10 @@ enum Modal {
     File(ModalForm),
     /// The second model of a comparison.
     Compare,
+    /// Which of several cameras takes the still (the names the port listed).
+    PickCamera(Vec<String>),
+    /// Which picture of the clipboard history (the rows the port's list gave) the question is about.
+    PickClipboard(Vec<String>),
     /// Frames of a video would go to a provider on another computer the person has not agreed to yet.
     VideoConsent(Vec<(String, &'static str)>, VideoJob),
 }
@@ -164,6 +184,7 @@ pub struct LabApp {
     port: Box<dyn LabPort>,
     cat: Catalogue,
     has_camera: bool,
+    camera_state: iyakki_ui_sdk::lab::CameraState,
     tabs: TabStrip,
     prompt: MultiLine,
     negative: MultiLine,
@@ -193,6 +214,12 @@ pub struct LabApp {
     route: ScrollRoute,
     /// The host's clock at the last event (the seed of a picture that asked for none).
     now_ms: u64,
+    /// The Screen source is on (off while it is parked: [`SCREEN_SOURCE_PARKED`]).
+    screen_on: bool,
+    /// The clipboard picture the assistant asked for by number (0 is the newest), used once the person has allowed the clipboard.
+    clip_want: Option<usize>,
+    /// The row of the clipboard picture the person picked (shown after `Picture:`).
+    clip_label: Option<String>,
     /// The second model of a comparison, the job waiting for the first to end, how many jobs the pair has and its results.
     compare: Option<(String, String)>,
     queue: Vec<Job>,
@@ -239,7 +266,8 @@ impl LabApp {
             port,
             cat: Catalogue::default(),
             has_camera: false,
-            tabs: TabStrip::tabs(A_TABS, &["Picture", "Vision", "Video"]),
+            camera_state: iyakki_ui_sdk::lab::CameraState::NoCamera,
+            tabs: TabStrip::tabs(A_TABS, &["Picture", "Vision", "Video"]).with_icons(&labicons::TAB_ICONS),
             prompt: boxed(A_PROMPT, "What the picture should show", "Describe the picture"),
             negative: boxed(A_NEGATIVE, "What it should not show", "Optional: what to leave out"),
             question: boxed(A_QUESTION, "Question about the picture", "Ask about the picture"),
@@ -277,6 +305,9 @@ impl LabApp {
             log_at: 0,
             partial: None,
             file_for_video: false,
+            screen_on: !SCREEN_SOURCE_PARKED,
+            clip_want: None,
+            clip_label: None,
             pick: PathField::new(A_PICK, "Path", PickMode::File),
         }
     }
@@ -286,9 +317,11 @@ impl LabApp {
         self.pending = false;
         self.cat = self.port.catalogue();
         self.has_camera = self.port.has_camera();
+        self.camera_state = self.port.camera_state();
+        self.has_camera = self.has_camera && self.camera_state == iyakki_ui_sdk::lab::CameraState::Ready;
         self.log = self.port.log();
         self.pic_model = self.cat.pictures.first().map(|m| (m.provider.clone(), m.model.clone()));
-        self.vis_model = self.cat.vision_choices(false).first().map(|m| (m.provider.clone(), m.model.clone()));
+        self.vis_model = self.default_vision(&self.cat.vision_choices(false));
         self.fill_defaults();
     }
 
@@ -362,12 +395,19 @@ impl LabApp {
         self.steps = d.and_then(|d| d.steps).map(|s| s.to_string()).unwrap_or_default();
     }
 
+    /// The vision model the Lab starts with: the one Settings points at (`model.vision`, else a chat model that sees) when it is in `list`, else the first of the
+    /// list (servers on the network first). A pick in the Lab only changes this app's choice; it never writes a Settings model (KI-37900).
+    fn default_vision(&self, list: &[LabModel]) -> Option<(String, String)> {
+        let named = self.cat.vision_default.as_ref().filter(|(p, m)| list.iter().any(|x| &x.provider == p && &x.model == m)).cloned();
+        named.or_else(|| list.first().map(|m| (m.provider.clone(), m.model.clone())))
+    }
+
     fn reload_models(&mut self) {
         self.cat = self.port.catalogue();
         let keep = |list: &[LabModel], cur: &Option<(String, String)>| cur.as_ref().filter(|(p, m)| list.iter().any(|x| &x.provider == p && &x.model == m)).cloned();
         self.pic_model = keep(&self.cat.pictures, &self.pic_model).or_else(|| self.cat.pictures.first().map(|m| (m.provider.clone(), m.model.clone())));
         let vis = self.cat.vision_choices(self.any_chat);
-        self.vis_model = keep(&vis, &self.vis_model).or_else(|| vis.first().map(|m| (m.provider.clone(), m.model.clone())));
+        self.vis_model = keep(&vis, &self.vis_model).or_else(|| self.default_vision(&vis));
         self.fill_defaults();
     }
 
@@ -439,7 +479,7 @@ impl LabApp {
     fn go_vision(&mut self) {
         let question = clean_text(&self.question.text());
         let Some(source) = self.source.clone() else {
-            self.say("Choose where the picture comes from first: a file, the camera, the screen or the clipboard.", false);
+            self.say("Choose where the picture comes from first: a file, the camera or the clipboard.", false);
             return;
         };
         if question.is_empty() {
@@ -601,7 +641,7 @@ impl LabApp {
             self.say("No model to choose from. Models are installed in Settings \u{2192} Models.", false);
             return;
         }
-        let labels: Vec<String> = list.iter().map(LabModel::label).collect();
+        let labels: Vec<String> = list.iter().map(LabModel::list_label).collect();
         let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         self.dlg = Some(Dialog::choose(A_DIALOG, if self.tab() == Tab::Picture { "Choose a picture model" } else { "Choose a vision model" }, &refs));
         self.modal = Some(Modal::Models);
@@ -640,12 +680,28 @@ impl LabApp {
         self.modal = Some(Modal::File(f));
     }
 
+    /// The sentence for a camera that cannot be used: the permission is off, or none was found.
+    fn no_camera_words(&self) -> &'static str {
+        if self.camera_state == iyakki_ui_sdk::lab::CameraState::NotAllowed { CAMERA_OFF } else { NO_CAMERA }
+    }
+
     fn choose_source(&mut self, s: Source) {
+        if s == Source::Screen && !self.screen_on {
+            self.say(SCREEN_PARKED_WORDS, false);
+            return;
+        }
+        if s == Source::Clipboard {
+            self.clip_label = None;
+        }
+        if s == Source::Camera && !self.has_camera {
+            self.say(self.no_camera_words(), false);
+            return;
+        }
         match s {
             Source::File(_) => self.open_file(),
             Source::Camera | Source::Screen | Source::Clipboard => {
                 let (what, text) = if s == Source::Clipboard {
-                    ("Use the clipboard picture?", "The newest picture on the clipboard will be sent to the model you chose when you press Ask. It is kept in memory only.")
+                    ("Use the clipboard picture?", "A picture you pick from the clipboard will be sent to the model you chose when you press Ask. It is kept in memory only.")
                 } else if s == Source::Camera {
                     ("Use the camera?", "One picture from the camera will be taken now and sent to the model you chose when you press Ask. It is kept in memory only.")
                 } else {
@@ -654,6 +710,50 @@ impl LabApp {
                 self.dlg = Some(Dialog::ask(A_DIALOG, what, text, "Allow", false));
                 self.modal = Some(Modal::Private(s));
             }
+        }
+    }
+
+    /// The person allowed the clipboard: a port that lists its pictures shows the list (or says what to do when there is none); one that cannot list takes the newest.
+    fn allow_clipboard(&mut self) {
+        let Some(list) = self.port.clipboard_pictures() else {
+            self.source = Some(Source::Clipboard);
+            return;
+        };
+        if list.is_empty() {
+            self.clip_want = None;
+            self.say(iyakki_ui_sdk::lab::CLIPBOARD_EMPTY, false);
+            return;
+        }
+        let rows: Vec<String> = list.iter().enumerate().map(|(i, p)| p.row(i)).collect();
+        if let Some(i) = self.clip_want.take() {
+            match rows.get(i) {
+                Some(row) => self.use_clipboard_row(i, row.clone()),
+                None => self.say(format!("The clipboard holds {} picture{}; there is no number {}.", rows.len(), if rows.len() == 1 { "" } else { "s" }, i + 1), false),
+            }
+            return;
+        }
+        let refs: Vec<&str> = rows.iter().map(String::as_str).collect();
+        self.dlg = Some(Dialog::choose(A_DIALOG, "Which picture?", &refs));
+        self.modal = Some(Modal::PickClipboard(rows));
+    }
+
+    fn use_clipboard_row(&mut self, i: usize, row: String) {
+        self.port.use_clipboard(i);
+        self.source = Some(Source::Clipboard);
+        self.say(format!("{row} will be sent when you press Ask."), true);
+        self.clip_label = Some(row);
+    }
+
+    /// The person allowed the camera: one camera takes the still at once; several are asked about (the names the core lists).
+    fn allow_camera(&mut self) {
+        let cams = self.port.cameras();
+        if cams.len() > 1 {
+            let refs: Vec<&str> = cams.iter().map(String::as_str).collect();
+            self.dlg = Some(Dialog::choose(A_DIALOG, "Which camera?", &refs));
+            self.modal = Some(Modal::PickCamera(cams));
+        } else {
+            self.port.use_camera("");
+            self.source = Some(Source::Camera);
         }
     }
 
@@ -725,10 +825,43 @@ impl LabApp {
                 }
             }
             (DialogEvent::Answer(id), Some(Modal::Private(_))) if id == "confirm" => {
-                if let Some(Modal::Private(s)) = self.modal.take() {
-                    self.source = Some(s);
-                }
                 self.dlg = None;
+                if let Some(Modal::Private(s)) = self.modal.take() {
+                    if s == Source::Camera {
+                        self.allow_camera();
+                    } else if s == Source::Clipboard {
+                        self.allow_clipboard();
+                    } else {
+                        self.source = Some(s);
+                    }
+                }
+            }
+            (DialogEvent::Answer(id), Some(Modal::PickCamera(_))) => {
+                let n = Dialog::choice_of(&id);
+                if let Some(Modal::PickCamera(list)) = self.modal.take() {
+                    self.dlg = None;
+                    match n.and_then(|n| list.get(n)) {
+                        Some(name) => {
+                            self.port.use_camera(name);
+                            self.source = Some(Source::Camera);
+                            self.say(format!("The still will be taken with {name} when you press Ask."), true);
+                        }
+                        None => self.say(CAMERA_NOT_ALLOWED, false),
+                    }
+                }
+            }
+            (DialogEvent::Answer(id), Some(Modal::PickClipboard(_))) => {
+                let n = Dialog::choice_of(&id);
+                if let Some(Modal::PickClipboard(rows)) = self.modal.take() {
+                    self.dlg = None;
+                    if let Some((i, row)) = n.and_then(|n| rows.get(n).map(|r| (n, r.clone()))) {
+                        self.use_clipboard_row(i, row);
+                    }
+                }
+            }
+            (DialogEvent::Answer(_) | DialogEvent::Cancel, Some(Modal::Private(Source::Camera) | Modal::PickCamera(_))) => {
+                self.close_modal();
+                self.say(CAMERA_NOT_ALLOWED, false);
             }
             (DialogEvent::Answer(id), Some(Modal::Models)) => {
                 let n = Dialog::choice_of(&id);
@@ -741,6 +874,11 @@ impl LabApp {
             _ => {}
         }
         Flow::Stay
+    }
+
+    /// Turn the parked Screen source on or off (a test of the kept code; the shell never calls it).
+    pub fn set_screen_source(&mut self, on: bool) {
+        self.screen_on = on;
     }
 
     /// Is the file chooser (Browse) open over a file form?
@@ -1014,11 +1152,36 @@ impl LabApp {
         self.log_buttons(c, th, m, y, w)
     }
 
-    fn draw_picture_tab(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, origin: (f32, f32)) -> f32 {
+    /// One tab as a split view: the controls in the left 30%, the result in the right 70% (stacked, controls first, on a narrow window).
+    fn draw_split(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, tab: Tab, view: &iyakki_ui_sdk::scrollarea::View, origin: (f32, f32)) -> f32 {
+        let gap = m.gap(Space::Md);
+        let layout = split_view(Rect::new(0.0, 0.0, view.w, view.h), gap, 0.0);
+        let cw = if layout.stacked { view.w } else { layout.controls.w };
+        let controls_h = match tab {
+            Tab::Picture => self.draw_picture_controls(c, th, m, cw, origin),
+            Tab::Vision => self.draw_vision_controls(c, th, m, cw, origin),
+            Tab::Video => self.draw_video_controls(c, th, m, cw, origin),
+        };
+        let (dx, dy, mw, room) = if layout.stacked { (0.0, controls_h, view.w, None) } else { (layout.media.x, 0.0, layout.media.w, Some(view.h)) };
+        let mut oc = OffsetCanvas { inner: c, dx, dy, w: mw, h: view.h };
+        let media_h = match tab {
+            Tab::Picture => self.draw_picture_media(&mut oc, th, m, mw, room),
+            Tab::Vision => self.draw_vision_media(&mut oc, th, m, mw),
+            Tab::Video => self.draw_video_media(&mut oc, th, m, mw),
+        };
+        // the log belongs to the controls: under them side by side, at the very end when stacked
+        if layout.stacked {
+            self.draw_log(c, th, m, controls_h + media_h, view.w, origin)
+        } else {
+            self.draw_log(c, th, m, controls_h, cw, origin).max(media_h)
+        }
+    }
+
+    fn draw_picture_controls(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, origin: (f32, f32)) -> f32 {
         let gap = m.gap(Space::Md);
         let mut y = 0.0;
         let model = self.picture_model().cloned();
-        let name = model.as_ref().map_or("No model".to_string(), |x| format!("{} on {}", x.model, x.provider));
+        let name = model.as_ref().map_or("No model".to_string(), |x| x.short_name());
         y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Regular, &self.model_line("Model", model.as_ref()), 2) + m.gap(Space::Xs);
         y = self.draw_box(c, th, m, y, w, Focus::Prompt, origin);
         if model.as_ref().is_some_and(|x| x.takes_negative()) {
@@ -1040,17 +1203,29 @@ impl LabApp {
             ButtonSpec { key_hint: Some("s"), enabled: has, ..ButtonSpec::new("Save picture", A_SAVE, false) },
             ButtonSpec { key_hint: Some("r"), ..ButtonSpec::new("Read model lists", A_REFRESH, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs.map(labicons::wear)).bottom + gap;
         if let Some(t) = &self.busy {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.accent, TextStyle::Bold, t, MESSAGE_LINES) + gap;
         }
         if model.is_none() {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.muted, TextStyle::Regular, "No picture model is available. Models are installed in Settings \u{2192} Models (Lemonade: SD-Turbo, SDXL; or a provider that draws).", MESSAGE_LINES + 1) + gap;
         }
+        self.draw_picture_compare(c, th, m, y, w)
+    }
+
+    /// The result side of the Picture tab: the picture at its own proportions, what made it, Older and Newer, the two side by side and the strip of the session.
+    /// With `room` (the height of the window, side by side) the picture takes what the window leaves; without it (stacked) a fixed number of rows.
+    fn draw_picture_media(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, room: Option<f32>) -> f32 {
+        let gap = m.gap(Space::Md);
+        let mut y = 0.0;
+        let rows_h = m.leading(m.size(TypeRole::Large)) * PICTURE_ROWS;
+        let chrome = m.control_h() + m.leading(m.size(TypeRole::Small)) * CAPTION_LINES + gap * CHROME_GAPS;
+        let pic_h = room.map_or(rows_h, |r| (r - chrome).max(rows_h));
         // the picture
         if let Some(i) = self.shown {
             if let Some(p) = self.history.get(i) {
-                let h = m.leading(m.size(TypeRole::Large)) * PICTURE_ROWS;
+                // side by side the box is as big as the window allows but no taller than the picture needs; stacked it is a fixed number of rows
+                let h = if room.is_some() { pic_h.min(w * p.view.height as f32 / p.view.width.max(1) as f32) } else { pic_h };
                 let r = contain(Rect::new(0.0, y, w, h), p.view.width, p.view.height);
                 c.image(r, &p.view);
                 c.hit(r, Hit::new(0, format!("Picture {} of {}: {}", i + 1, self.history.len(), p.prompt), Role::Image));
@@ -1064,30 +1239,32 @@ impl LabApp {
                     ButtonSpec { key_hint: Some("["), enabled: i > 0, ..ButtonSpec::new("Older", A_OLDER, false) },
                     ButtonSpec { key_hint: Some("]"), enabled: i + 1 < self.history.len(), ..ButtonSpec::new("Newer", A_NEWER, false) },
                 ];
-                y = widgets::button_flow(c, th, m, Rect::new(0.0, y + m.gap(Space::Xs), w, 0.0), &walk).bottom + gap;
+                y = widgets::button_flow(c, th, m, Rect::new(0.0, y + m.gap(Space::Xs), w, 0.0), &walk.map(labicons::wear)).bottom + gap;
             }
         } else if self.busy.is_none() {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.muted, TextStyle::Regular, "The picture will be here. Describe it above and press Generate.", MESSAGE_LINES) + gap;
         }
-        y = self.draw_picture_extras(c, th, m, y, w);
-        self.draw_log(c, th, m, y, w, origin)
+        self.draw_picture_gallery(c, th, m, y, w)
     }
 
-    fn draw_vision_tab(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, origin: (f32, f32)) -> f32 {
+    fn draw_vision_controls(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32, origin: (f32, f32)) -> f32 {
         let gap = m.gap(Space::Md);
         let mut y = 0.0;
         let model = self.vision_model();
-        let name = model.as_ref().map_or("No model".to_string(), |x| format!("{} on {}", x.model, x.provider));
+        let name = model.as_ref().map_or("No model".to_string(), |x| x.short_name());
         // the picture to ask about
-        let from = self.source.as_ref().map_or("none yet".to_string(), Source::label);
+        let from = match (&self.source, &self.clip_label) {
+            (Some(Source::Clipboard), Some(row)) => format!("the clipboard, {row}"),
+            (Some(s), _) => s.label(),
+            (None, _) => "none yet".to_string(),
+        };
         y = para(c, m, 0.0, y, w, TypeRole::Body, th.text, TextStyle::Regular, &format!("Picture: {from}"), 2) + m.gap(Space::Xs);
-        let mut srcs = vec![ButtonSpec::new("From a file", A_SRC_FILE, false)];
-        if self.has_camera {
-            srcs.push(ButtonSpec::new("Camera", A_SRC_CAMERA, false));
+        let mut srcs = vec![ButtonSpec::new("From a file", A_SRC_FILE, false), ButtonSpec::new("Camera", A_SRC_CAMERA, false)];
+        if self.screen_on {
+            srcs.push(ButtonSpec::new("Screen", A_SRC_SCREEN, false));
         }
-        srcs.push(ButtonSpec::new("Screen", A_SRC_SCREEN, false));
         srcs.push(ButtonSpec::new("Clipboard", A_SRC_CLIPBOARD, false));
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &srcs).bottom + gap;
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &srcs.into_iter().map(labicons::wear).collect::<Vec<_>>()).bottom + gap;
         y = self.draw_box(c, th, m, y, w, Focus::Question, origin);
         let quick: Vec<ButtonSpec> = QUICK.iter().enumerate().map(|(i, (n, _))| ButtonSpec::new(n, A_QUICK + i as u32, false)).collect();
         y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &quick).bottom + gap;
@@ -1100,7 +1277,7 @@ impl LabApp {
             ButtonSpec::new(if self.any_chat { "Any chat model: on" } else { "Any chat model: off" }, A_ANY_CHAT, false),
             ButtonSpec { key_hint: Some("r"), ..ButtonSpec::new("Read model lists", A_REFRESH, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs.map(labicons::wear)).bottom + gap;
         y = para(c, m, 0.0, y, w, TypeRole::Small, th.muted, TextStyle::Regular, &self.model_line("Model", model.as_ref()), 2) + m.gap(Space::Xs);
         if let Some(t) = &self.busy {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.accent, TextStyle::Bold, t, MESSAGE_LINES) + gap;
@@ -1108,6 +1285,13 @@ impl LabApp {
         if model.is_none() {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.muted, TextStyle::Regular, "No chat model is available that can see pictures. Models are installed in Settings \u{2192} Models.", MESSAGE_LINES) + gap;
         }
+        self.draw_vision_compare(c, th, m, y, w)
+    }
+
+    /// The result side of the Vision tab: the answer as it streams or when it is done, and the two answers side by side.
+    fn draw_vision_media(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let mut y = 0.0;
         if let (Some(t), true) = (&self.partial, self.busy.is_some()) {
             let head = m.size(TypeRole::Label);
             c.text(0.0, y, head, th.muted, "Answer so far", TextStyle::Bold);
@@ -1131,8 +1315,7 @@ impl LabApp {
         } else if self.busy.is_none() {
             y = para(c, m, 0.0, y, w, TypeRole::Body, th.muted, TextStyle::Regular, "The answer will be here. Choose a picture, type a question and press Ask.", MESSAGE_LINES) + gap;
         }
-        y = self.draw_vision_extras(c, th, m, y, w);
-        self.draw_log(c, th, m, y, w, origin)
+        self.draw_vision_pair(c, th, m, y, w)
     }
 }
 
@@ -1156,8 +1339,8 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         ),
         ToolSpec::new(
             "lab_picture_ask",
-            "Ask the chosen vision model about a picture: a file path the person may read, or `camera` or `screen` (the person is asked to allow those every time)",
-            r#"{"type":"object","properties":{"question":{"type":"string"},"source":{"type":"string","description":"a file path, camera, screen or clipboard"}},"required":["question","source"]}"#,
+            "Ask the chosen vision model about a picture: a file path the person may read, or `camera` or `clipboard` (`clipboard:2` is the second picture of the clipboard list; the person is asked to allow those every time)",
+            r#"{"type":"object","properties":{"question":{"type":"string"},"source":{"type":"string","description":"a file path, camera or clipboard (clipboard:N picks the Nth picture of the list, 1 is the newest)"}},"required":["question","source"]}"#,
             true,
         ),
         ToolSpec::new(
@@ -1247,20 +1430,28 @@ impl LabApp {
                     return Err("A job runs now; wait for it or stop it.".into());
                 }
                 let question = args.str("question").ok_or("a question is needed")?.to_string();
-                let src = args.str("source").map(str::trim).filter(|s| !s.is_empty()).ok_or("a source is needed: a file path, camera, screen or clipboard")?.to_string();
+                let src = args.str("source").map(str::trim).filter(|s| !s.is_empty()).ok_or("a source is needed: a file path, camera or clipboard")?.to_string();
                 self.set_tab(1);
                 self.question.set(&question);
                 self.msg = None;
-                match src.to_lowercase().as_str() {
+                let clip = more::clip_arg(&src)?;
+                let kind = if clip.is_some() { "clipboard".to_string() } else { src.to_lowercase() };
+                match kind.as_str() {
                     "camera" | "screen" | "clipboard" => {
-                        let s = match src.to_lowercase().as_str() {
+                        let s = match kind.as_str() {
                             "camera" => Source::Camera,
-                            "clipboard" => Source::Clipboard,
-                            _ => Source::Screen,
+                            "screen" => Source::Screen,
+                            _ => Source::Clipboard,
                         };
-                        if self.source.as_ref() != Some(&s) {
+                        if s == Source::Screen && !self.screen_on {
+                            return Err(SCREEN_PARKED_WORDS.into());
+                        }
+                        if let Some(Some(i)) = clip {
+                            self.clip_want = Some(i);
+                        }
+                        if self.source.as_ref() != Some(&s) || matches!(clip, Some(Some(_))) {
                             if s == Source::Camera && !self.has_camera {
-                                return Err("This computer has no camera the Lab can use.".into());
+                                return Err(self.no_camera_words().into());
                             }
                             self.choose_source(s);
                             return Ok("The person is asked to allow it on the screen; then ask again.".into());
@@ -1486,11 +1677,7 @@ impl UiApp for LabApp {
         scroll.draw(c, &th, &m, room, &mut |cc0, view| {
             let mut cc = HitClip::over(cc0, view, m.min_target());
             let origin = (room.x, room.y - view.top);
-            match tab {
-                Tab::Picture => self.draw_picture_tab(&mut cc, &th, &m, view.w, origin),
-                Tab::Vision => self.draw_vision_tab(&mut cc, &th, &m, view.w, origin),
-                Tab::Video => self.draw_video_tab(&mut cc, &th, &m, view.w, origin),
-            }
+            self.draw_split(&mut cc, &th, &m, tab, &view, origin)
         });
         self.scroll = scroll;
         if let Some(Modal::Options(f) | Modal::File(f)) = &self.modal {

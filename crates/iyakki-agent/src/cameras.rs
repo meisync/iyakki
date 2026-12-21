@@ -213,6 +213,8 @@ struct St {
     small: Option<Frame>,
     big: Option<Frame>,
     latest: Option<Arc<Picture>>,
+    /// The newest picture decoded at full size for a reader that needs every pixel (the guided stereo calibration), by picture number.
+    full: Option<(u64, Frame)>,
     fps: f32,
     size: (u32, u32),
     touched: Instant,
@@ -263,7 +265,31 @@ pub struct Hub {
     share: Arc<crate::camshare::Share>,
     /// The time source of the picture-rate cap and the dark watch: the real clock; a test gives its own with [`Hub::set_clock`].
     now: Clock,
+    /// The picture series running per person (F-STEREO-08): the line the screen shows and whether the person asked to stop.
+    series: Mutex<HashMap<String, SeriesRun>>,
 }
+
+/// One running series of a person.
+struct SeriesRun {
+    camera: String,
+    line: String,
+    cancel: bool,
+}
+
+/// What a finished (or stopped) series left behind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeriesDone {
+    pub folder: PathBuf,
+    pub saved: usize,
+    pub total: usize,
+    /// The person stopped it before the last picture.
+    pub stopped: bool,
+}
+
+/// The most pictures in one series, and the limits of the pause between two of them, in seconds.
+pub const SERIES_MAX: usize = 60;
+pub const SERIES_PAUSE_MIN: u64 = 2;
+pub const SERIES_PAUSE_MAX: u64 = 10;
 
 type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 
@@ -335,7 +361,7 @@ impl Hub {
     pub fn new(env: Env) -> Hub {
         // until a real broker is set, the built-in table decides (the Cameras app holds camera.view) and nothing is logged
         let gate = Gate { broker: Arc::new(Broker::new(Arc::new(MemoryBook::default()), Arc::new(NoCard), Arc::new(NullSink), Arc::new(crate::clock::now_unix))), device: "this computer".into(), app: "cameras".into(), kind: CallerKind::Builtin };
-        Hub { env, streams: Mutex::new(HashMap::new()), last_view: Mutex::new(HashMap::new()), tap: Arc::new(Mutex::new(None)), gate: Mutex::new(gate), gate_set: AtomicBool::new(false), share: Arc::new(crate::camshare::Share::default()), now: Arc::new(Instant::now) }
+        Hub { env, streams: Mutex::new(HashMap::new()), last_view: Mutex::new(HashMap::new()), tap: Arc::new(Mutex::new(None)), gate: Mutex::new(gate), gate_set: AtomicBool::new(false), share: Arc::new(crate::camshare::Share::default()), now: Arc::new(Instant::now), series: Mutex::new(HashMap::new()) }
     }
 
     /// Tests: the rate cap of the small and big pictures and the dark watch read `now` instead of the wall clock.
@@ -540,6 +566,30 @@ impl Hub {
         Ok(f)
     }
 
+    /// The newest picture at the size the camera sends it (no shrink: [`Hub::view`] caps a big picture at [`BIG_W`], which halves a 1600-wide
+    /// side-by-side frame), with the privacy masks for stored pictures applied. The same rights and the same stream as [`Hub::view`]; the
+    /// decoded picture is kept until a newer one arrives. `seq` counts the camera's pictures.
+    pub fn view_full(&self, who: &Who, id: &str) -> Result<Option<Frame>, String> {
+        if self.view(who, id, true)?.is_none() {
+            return Ok(None);
+        }
+        let Some(sh) = self.streams().get(id).cloned() else { return Ok(None) };
+        let (n, pic) = {
+            let st = sh.st();
+            if let Some((k, f)) = st.full.as_ref().filter(|(k, _)| *k == st.pictures) {
+                let _ = k;
+                return Ok(Some(f.clone()));
+            }
+            (st.pictures, st.latest.clone())
+        };
+        let Some(pic) = pic else { return Ok(None) };
+        let Some((w, h, mut rgba)) = convert(&pic, u32::MAX) else { return Err("the camera's picture could not be read".into()) };
+        crate::camdetect::mask_rgba_for_storage(&self.env.data, id, w, h, &mut rgba)?;
+        let f = Frame { seq: n, width: w, height: h, rgba: Arc::new(rgba) };
+        sh.st().full = Some((n, f.clone()));
+        Ok(Some(f))
+    }
+
     /// The newest small picture as a JPEG for a viewer that is not on this screen (a connected client, `clientmedia::HubFeed`): `None` while no
     /// picture newer than `after` exists. It looks through [`Hub::view`], so the one capture the hub runs is shared with every other viewer
     /// (the machine's own view keeps going), the broker decides and the viewer counts as watching.
@@ -587,7 +637,7 @@ impl Hub {
             Some(s) => s.clone(),
             None => {
                 let s = Arc::new(Shared {
-                    st: Mutex::new(St { status: Status::Connecting, seq: 0, small: None, big: None, latest: None, fps: 0.0, size: (0, 0), touched: Instant::now(), pictures: 0, want_big: big, last_small: None, last_big: None, viewed: None, screen_at: None, other_at: None, sound: Vec::new(), sound_rate: 0 }),
+                    st: Mutex::new(St { status: Status::Connecting, seq: 0, small: None, big: None, latest: None, full: None, fps: 0.0, size: (0, 0), touched: Instant::now(), pictures: 0, want_big: big, last_small: None, last_big: None, viewed: None, screen_at: None, other_at: None, sound: Vec::new(), sound_rate: 0 }),
                     stop: AtomicBool::new(false),
                 });
                 m.insert(id.to_string(), s.clone());
@@ -697,6 +747,142 @@ impl Hub {
         self.streams().values().filter(|s| !s.stop.load(Ordering::SeqCst)).count()
     }
 
+    // ------------------------------------------------------------------------------ series (F-STEREO-08)
+
+    fn series_map(&self) -> std::sync::MutexGuard<'_, HashMap<String, SeriesRun>> {
+        self.series.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The camera and the line the screen shows while a series runs for this person, like `Picture 7 of 25 - move the board`.
+    pub fn series_state(&self, user: &str) -> Option<(String, String)> {
+        self.series_map().get(user).map(|r| (r.camera.clone(), r.line.clone()))
+    }
+
+    /// The line only; `None` when no series runs.
+    pub fn series_line(&self, user: &str) -> Option<String> {
+        self.series_state(user).map(|(_, l)| l)
+    }
+
+    /// Stop the person's running series after the picture being waited for; true when one was running.
+    pub fn series_cancel(&self, user: &str) -> bool {
+        self.series_map().get_mut(user).map(|r| r.cancel = true).is_some()
+    }
+
+    /// Save `count` full-size pictures of one camera, one after another, into a NEW folder `stereo-calibration-DATE` of the person's
+    /// Pictures, named `stereo-001.jpg` ... Each picture is one that arrived AFTER the pause (so the board has moved), saved exactly as
+    /// the camera sent it: no shrink, no mirror; the privacy masks the person asked for are applied as for a snapshot. `wait` is the
+    /// pause (a test gives a no-wait one). The approval is the caller's: ONE card for the whole series.
+    pub fn snapshot_series(&self, who: &Who, id: &str, count: usize, pause: Duration, wait: &dyn Fn(Duration)) -> Result<SeriesDone, String> {
+        let name = self.name_of(id);
+        let r = self.series_inner(who, id, count, pause, wait);
+        match &r {
+            Ok(d) => self.audit(&who.user, "camera.series", &format!("{name}: {} of {} pictures in {}{}", d.saved, d.total, d.folder.display(), if d.stopped { " (stopped)" } else { "" })),
+            Err(e) => self.audit(&who.user, "camera.series", &format!("{name}: failed: {e}")),
+        }
+        r
+    }
+
+    fn series_inner(&self, who: &Who, id: &str, count: usize, pause: Duration, wait: &dyn Fn(Duration)) -> Result<SeriesDone, String> {
+        if count == 0 || count > SERIES_MAX {
+            return Err(format!("a series is 1 to {SERIES_MAX} pictures"));
+        }
+        self.watchable(who, id)?;
+        self.broker_allows(who, id)?;
+        let pictures = who.home.join("Pictures");
+        if !(who.may_write)(&pictures) {
+            return Err(format!("your account may not save in {}", pictures.display()));
+        }
+        std::fs::create_dir_all(&pictures).map_err(|e| format!("could not make {}: {e}", pictures.display()))?;
+        // a folder of its own, never an old one: the date, and a number when the day already has a series
+        let day = crate::clock::format(&crate::clock::Zone::system_with(None), crate::clock::now_unix(), "%Y%m%d");
+        let mut folder = pictures.join(format!("stereo-calibration-{day}"));
+        let mut n = 2;
+        loop {
+            match std::fs::create_dir(&folder) {
+                Ok(()) => break,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 1000 => {
+                    folder = pictures.join(format!("stereo-calibration-{day}-{n}"));
+                    n += 1;
+                }
+                Err(e) => return Err(format!("could not make the folder {}: {e}", folder.display())),
+            }
+        }
+        {
+            let mut m = self.series_map();
+            if m.contains_key(&who.user) {
+                let _ = std::fs::remove_dir(&folder);
+                return Err("a series of pictures is already running; stop it or wait for it".into());
+            }
+            m.insert(who.user.clone(), SeriesRun { camera: id.to_string(), line: String::new(), cancel: false });
+        }
+        // the run is cleared on every way out
+        struct Clear<'a>(&'a Hub, String);
+        impl Drop for Clear<'_> {
+            fn drop(&mut self) {
+                self.0.series_map().remove(&self.1);
+            }
+        }
+        let _clear = Clear(self, who.user.clone());
+        let mut saved = 0;
+        let fail = |saved: usize, why: String| -> String {
+            if saved > 0 { format!("{why}; the {saved} picture(s) already saved are in {}", folder.display()) } else { why }
+        };
+        for k in 1..=count {
+            if let Some(r) = self.series_map().get_mut(&who.user) {
+                r.line = format!("Picture {k} of {count} - move the board");
+            }
+            // keep the camera open through the pause (a camera nobody looks at closes by itself)
+            self.view(who, id, false).map_err(|e| fail(saved, e))?;
+            wait(pause);
+            if self.series_map().get(&who.user).is_some_and(|r| r.cancel) {
+                return Ok(SeriesDone { folder, saved, total: count, stopped: true });
+            }
+            // the picture must be one that came AFTER the pause: wait for a picture newer than the one on hand now
+            self.view(who, id, false).map_err(|e| fail(saved, e))?;
+            self.broker_allows(who, id).map_err(|e| fail(saved, e))?;
+            let latest = || self.streams().get(id).and_then(|s| s.st().latest.clone());
+            let before = latest();
+            let t = Instant::now();
+            let pic = loop {
+                match latest() {
+                    Some(p) if before.as_ref().is_none_or(|b| !Arc::ptr_eq(b, &p)) => break p,
+                    _ => {}
+                }
+                if t.elapsed() > Duration::from_secs(5) {
+                    return Err(fail(saved, "no new picture came from the camera in 5 seconds".into()));
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            let bytes = self.picture_bytes(id, &pic).map_err(|e| fail(saved, e))?;
+            let path = folder.join(format!("stereo-{k:03}.jpg"));
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o644).open(&path).map_err(|e| fail(saved, format!("could not save the picture: {e}")))?;
+                f.write_all(&bytes).map_err(|e| fail(saved, format!("could not save the picture: {e}")))?;
+            }
+            (self.env.after_save)(&path);
+            saved += 1;
+        }
+        Ok(SeriesDone { folder, saved, total: count, stopped: false })
+    }
+
+    /// The bytes of a picture for storage: the camera's own JPEG as it came (or the picture encoded once), with the privacy masks the person
+    /// asked to apply to stored pictures black; a picture that cannot be masked is not saved.
+    fn picture_bytes(&self, id: &str, pic: &Picture) -> Result<Vec<u8>, String> {
+        let bytes = match pic {
+            Picture::Jpeg(j) => crate::camdetect::mask_jpeg_for_storage(&self.env.data, id, j.clone(), &*self.env.encode)?,
+            Picture::Rgba { width, height, data } => {
+                let mut d = data.clone();
+                crate::camdetect::mask_rgba_for_storage(&self.env.data, id, *width, *height, &mut d)?;
+                (self.env.encode)(*width, *height, &d)
+            }
+        };
+        if bytes.len() < 4 {
+            return Err("the picture could not be encoded".into());
+        }
+        Ok(bytes)
+    }
+
     // ------------------------------------------------------------------------------ snapshot
 
     /// Save the newest picture as a JPEG in the person's Pictures. One click, one file; the caller shows the indicator.
@@ -720,19 +906,7 @@ impl Hub {
             m.get(id).and_then(|s| s.st().latest.clone())
         };
         let Some(pic) = pic else { return Err("this camera has not shown a picture yet; wait until it is live".into()) };
-        // privacy masks the person asked to apply to stored pictures are black before the snapshot is written; a picture that cannot be
-        // masked is not saved
-        let bytes = match &*pic {
-            Picture::Jpeg(j) => crate::camdetect::mask_jpeg_for_storage(&self.env.data, id, j.clone(), &*self.env.encode)?,
-            Picture::Rgba { width, height, data } => {
-                let mut d = data.clone();
-                crate::camdetect::mask_rgba_for_storage(&self.env.data, id, *width, *height, &mut d)?;
-                (self.env.encode)(*width, *height, &d)
-            }
-        };
-        if bytes.len() < 4 {
-            return Err("the picture could not be encoded".into());
-        }
+        let bytes = self.picture_bytes(id, &pic)?;
         let dir = who.home.join("Pictures");
         if !(who.may_write)(&dir) {
             return Err(format!("your account may not save in {}", dir.display()));

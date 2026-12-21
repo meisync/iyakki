@@ -1748,6 +1748,66 @@ mod tests {
         assert!(matches!(b.mode, Mode::Browse) && b.status_text().unwrap().contains("administrators"));
         let _ = std::fs::remove_dir_all(&dir);
     }
+    /// F-APPSTORE-19 (a real store server over a real socket, 2026-12-20): the portal link of the Add a store form is read by the REAL catalog transport (`HttpFetch` over the real HTTP
+    /// client) from the REAL private store server (`StoreServer` served by `server_http::serve` on a loopback socket), and the key, the name, the entry count and the fingerprint the
+    /// person is asked about come from the catalog that server really signed. Only the address is a stand-in: the https name of the portal is turned into the loopback address by the
+    /// transport under the client (there is no DNS name or public certificate on a test machine). Confirming adds the store with the pin; a link whose server is gone says so in words and
+    /// adds nothing. To remove: delete this test.
+    #[test]
+    fn a_portal_link_is_read_from_a_real_store_server_over_a_real_socket_and_the_card_shows_what_it_really_signed() {
+        use iyakki_agent::store::server::{Config, StoreServer};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        struct ToLoopback(u16, iyakki_proxy::https::UreqUpstream, Mutex<Vec<String>>);
+        impl iyakki_proxy::Upstream for ToLoopback {
+            fn request(&self, m: &str, url: &str, h: &[(String, String)], b: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
+                self.2.lock().unwrap().push(url.to_string());
+                let local = url.replacen("https://portal.example.org", &format!("http://127.0.0.1:{}", self.0), 1);
+                self.1.request(m, &local, h, b)
+            }
+        }
+        let cx = cx("st-portal-real", Role::Admin);
+        let d = temp_dir("portal-real");
+        let _ = std::fs::remove_dir_all(&d);
+        let srv = Arc::new(StoreServer::open(Config::new(&d), &iyakki_agent::pkg::signing_key_hex(&new_signing_key().unwrap())).unwrap());
+        let fingerprint = iyakki_agent::store::server::fingerprint(&srv.catalog_key());
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (s2, st2) = (srv.clone(), stop.clone());
+        let th = std::thread::spawn(move || iyakki_agent::store::server_http::serve(s2, l, st2));
+        let up = Arc::new(ToLoopback(port, iyakki_proxy::https::UreqUpstream::default(), Mutex::new(vec![])));
+        let mut a = StoreApp::new(&cx);
+        a.fetch = Arc::new(iyakki_store_model::store_catalog::HttpFetch(up.clone()));
+        a.switch(Section::Settings);
+        let add = |a: &mut StoreApp, link: &str| {
+            key(a, &cx, Key::Char('a'));
+            key(a, &cx, Key::Tab);
+            for _ in 0..10 {
+                key(a, &cx, Key::Backspace);
+            }
+            typed(a, &cx, link);
+            key(a, &cx, Key::Enter);
+            wait_job(a, &cx);
+        };
+        add(&mut a, "https://portal.example.org/");
+        let Mode::Confirm(Ask::PinStore(p, _)) = &a.mode else { panic!("{:?}", a.status_text()) };
+        assert_eq!((p.fingerprint.as_str(), p.url.as_str()), (fingerprint.as_str(), "https://portal.example.org/catalog.json"), "the key the real server signs with");
+        assert_eq!(up.2.lock().unwrap().clone(), vec!["https://portal.example.org/catalog.json".to_string()], "one read of the catalog and nothing else");
+        assert!(Store::for_services(cx.services.real()).config().sources.is_empty(), "nothing is enabled before the confirmation");
+        key(&mut a, &cx, Key::Char('y'));
+        let cfg = Store::for_services(cx.services.real()).config();
+        assert_eq!((cfg.sources.len(), cfg.sources[0].pin.len(), cfg.sources[0].enabled), (1, 64, true), "{:?}", a.status_text());
+        // the server goes away: a sentence naming the address, and nothing more is added
+        stop.store(true, Ordering::SeqCst);
+        let _ = std::net::TcpStream::connect(("127.0.0.1", port));
+        th.join().unwrap();
+        add(&mut a, "https://portal.example.org/other/");
+        assert!(!matches!(a.mode, Mode::Confirm(_)), "no card for a store that cannot be read");
+        assert!(a.status_text().unwrap_or_default().to_lowercase().contains("could not reach"), "{:?}", a.status_text());
+        assert_eq!(Store::for_services(cx.services.real()).config().sources.len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     // ---- restricted firmware packs (fwpack.rs, docs/RESTRICTED-FIRMWARE.md): the licence step, the audit, the offline folder, the restart
 
     fn real_def(item: iyakki_tile_api::store_qi::Item) -> &'static iyakki_shared::fwpack::Def {

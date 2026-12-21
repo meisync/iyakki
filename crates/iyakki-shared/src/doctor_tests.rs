@@ -294,6 +294,7 @@ fn no_fix_can_do_anything_but_open_a_page_or_extend_developer_mode() {
         match &x.fix {
             Some(Fix { action: Action::Settings(i), .. }) => assert!(i.starts_with("tab:"), "{}: {i}", x.id),
             Some(Fix { action: Action::ExtendDeveloperMode, .. }) => assert_eq!(x.id, "dev-mode-ending"),
+            Some(Fix { action: Action::Store(i), .. }) => assert!(i.starts_with("setup:") && x.id == "firmware-missing", "{}: {i}", x.id),
             None => {}
         }
         assert!(!x.text.is_empty() && x.text.ends_with('.'), "{}: a plain sentence", x.id);
@@ -533,4 +534,72 @@ fn the_normal_report_and_the_full_report_agree_on_the_findings() {
     for id in &plain {
         assert!(full.contains(id), "{id} is in the normal report but not in the full one");
     }
+}
+
+#[test]
+fn a_timed_trusted_computer_switch_about_to_end_is_said_plainly_and_a_kept_one_is_not() {
+    let mut f = fine();
+    f.dev_on = true;
+    f.dev_until = 0;
+    f.dev_trust_until = 0;
+    assert!(developer_mode_ending(&f).is_none());
+    f.dev_trust_until = f.now + 3 * 3600;
+    assert!(developer_mode_ending(&f).is_none(), "plenty of time");
+    f.dev_trust_until = f.now + 25 * 60;
+    let x = developer_mode_ending(&f).unwrap();
+    assert_eq!(x.id, "dev-trust-ending");
+    assert!(x.text.contains("25 minutes") && x.text.contains("trusted") && x.text.contains("asked"), "{}", x.text);
+    // developer mode's own switch-off is the more urgent word
+    f.dev_until = f.now + 10 * 60;
+    assert_eq!(developer_mode_ending(&f).unwrap().id, "dev-mode-ending");
+    f.dev_on = false;
+    assert!(developer_mode_ending(&f).is_none());
+}
+
+// ---- firmware the kernel could not load (KI-45501: DOCTOR said "fine" while the NVIDIA card could not start)
+
+fn gap(name: &str, driver: &str, source: crate::fwneed::Source, staged: bool) -> crate::fwneed::Gap {
+    crate::fwneed::Gap { name: name.into(), driver: driver.into(), source, staged_at: staged.then(|| std::path::PathBuf::from("/var/lib/iyakki/gpu/nvidia/595.99.02/stage/firmware").join(name)) }
+}
+
+#[test]
+fn a_graphics_card_without_its_firmware_is_a_problem_with_a_button_to_the_store_item() {
+    use crate::fwneed::Source;
+    let mut f = fine();
+    f.firmware_gaps = vec![gap("nvidia/595.99.02/gsp_ga10x.bin", "nvidia", Source::NvidiaDriver { version: "595.99.02".into() }, false)];
+    let found = diagnose(&f);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let x = &found[0];
+    assert_eq!((x.id, x.severity), ("firmware-missing", Severity::Problem));
+    assert!(x.text.contains("graphics card") && x.text.contains("firmware"), "{}", x.text);
+    assert!(!x.text.contains("gsp_ga10x"), "the plain sentence carries no file name: {}", x.text);
+    assert!(x.detail.contains("GPU firmware nvidia/595.99.02/gsp_ga10x.bin missing") && x.detail.contains("NVIDIA GPU driver (CUDA)"), "{}", x.detail);
+    assert_eq!(x.fix.as_ref().map(|k| k.action.clone()), Some(Action::Store("setup:gpu-nvidia")));
+    // staged but not looked at: the same problem, the detail says nothing is downloaded again
+    f.firmware_gaps = vec![gap("nvidia/595.99.02/gsp_ga10x.bin", "nvidia", Source::NvidiaDriver { version: "595.99.02".into() }, true)];
+    let x = &diagnose(&f)[0];
+    assert_eq!(x.severity, Severity::Problem);
+    assert!(x.detail.contains("is on this computer") && x.detail.contains("nothing is downloaded again"), "{}", x.detail);
+    // the report is not "fine" and the exit code of `iyakki doctor` follows the severity
+    assert!(report_lines(&diagnose(&f), true).iter().all(|l| !l.contains("Everything checked is fine")));
+}
+
+#[test]
+fn other_missing_firmware_is_a_warning_towards_hardware_firmware_and_a_file_nobody_carries_is_left_out() {
+    use crate::fwneed::Source;
+    let mut f = fine();
+    f.firmware_gaps = vec![gap("iwlwifi-cc-a0-77.ucode", "iwlwifi", Source::LinuxFirmware, false), gap("vendor/odd.bin", "odd", Source::Unknown, false)];
+    let found = diagnose(&f);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].id, found[0].severity), ("firmware-missing", Severity::Warning));
+    assert!(found[0].detail.contains("iwlwifi-cc-a0-77.ucode") && !found[0].detail.contains("vendor/odd.bin"), "{}", found[0].detail);
+    assert_eq!(found[0].fix.as_ref().map(|k| k.action.clone()), Some(Action::Store("setup:fw-hardware")));
+    // a graphics file of linux-firmware is a problem too, towards the same item
+    f.firmware_gaps = vec![gap("amdgpu/gc_11_0_1_pfp.bin", "amdgpu", Source::LinuxFirmware, false)];
+    let x = &diagnose(&f)[0];
+    assert_eq!(x.severity, Severity::Problem);
+    assert_eq!(x.fix.as_ref().map(|k| k.action.clone()), Some(Action::Store("setup:fw-hardware")));
+    // only a file with no known source: nothing to press, nothing said
+    f.firmware_gaps = vec![gap("vendor/odd.bin", "odd", Source::Unknown, false)];
+    assert!(diagnose(&f).is_empty());
 }

@@ -4,10 +4,13 @@
 
 use iyakki_uikit::safeclamp::SafeClamp;
 
+pub mod cli;
 pub mod detect;
 pub mod jpeg;
+pub mod modes;
 pub mod own;
 pub mod pixels;
+pub mod stereo;
 pub mod usb;
 pub mod v4l2;
 
@@ -142,6 +145,11 @@ pub trait Capture: Send {
     /// The next frame, waiting at most `timeout_ms`; `Ok(None)` when none came in time.
     fn next(&mut self, timeout_ms: u32) -> Result<Option<RawFrame>, String>;
     fn set_control(&mut self, id: u32, value: i32) -> Result<(), String>;
+    /// The picture rate the camera said it granted when it was opened (`VIDIOC_S_PARM`), pictures per second; None when no rate was asked
+    /// for or the camera did not say. What really arrives is measured, not read from here ([`modes::measure`]).
+    fn fps(&self) -> Option<f32> {
+        None
+    }
 }
 
 /// The cameras of this machine that are streaming now (what the end-of-session hook `camera-device` cuts).
@@ -153,6 +161,7 @@ pub static CAMERA_STOPS: iyakki_shared::sessionend::StopSet = iyakki_shared::ses
 struct Guarded {
     inner: std::sync::Arc<std::sync::Mutex<Option<Box<dyn Capture>>>>,
     mode: Mode,
+    fps: Option<f32>,
     ended: iyakki_shared::sessionend::StopGuard,
 }
 
@@ -161,6 +170,9 @@ const ENDED: &str = "The camera was switched off because the session ended, the 
 impl Capture for Guarded {
     fn mode(&self) -> Mode {
         self.mode
+    }
+    fn fps(&self) -> Option<f32> {
+        self.fps
     }
     fn next(&mut self, timeout_ms: u32) -> Result<Option<RawFrame>, String> {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -186,6 +198,7 @@ impl Capture for Guarded {
 /// Put an opened camera into `set`, so that cutting the set closes it.
 pub fn guarded(o: Opened, set: &iyakki_shared::sessionend::StopSet) -> Opened {
     let mode = o.cap.mode();
+    let fps = o.cap.fps();
     let inner = std::sync::Arc::new(std::sync::Mutex::new(Some(o.cap)));
     let i2 = inner.clone();
     // a call that waits for a frame holds the lock: it drops the device itself when it returns (it sees the flag)
@@ -194,7 +207,7 @@ pub fn guarded(o: Opened, set: &iyakki_shared::sessionend::StopSet) -> Opened {
             g.take();
         }
     });
-    let cap = Box::new(Guarded { inner, mode, ended });
+    let cap = Box::new(Guarded { inner, mode, fps, ended });
     Opened { cap, modes: o.modes, controls: o.controls }
 }
 
@@ -208,6 +221,23 @@ pub struct Opened {
 /// Opens a camera in a mode (`None`: its best default).
 pub trait Opener: Send + Sync {
     fn open(&self, dev: &CamDevice, want: Option<Mode>) -> Result<Opened, String>;
+
+    /// Every size and format the camera offers with the rates for each (`VIDIOC_ENUM_FRAMESIZES` and `VIDIOC_ENUM_FRAMEINTERVALS`), without
+    /// starting a stream. Empty when this opener cannot say.
+    fn rated_modes(&self, _dev: &CamDevice) -> Vec<modes::RatedMode> {
+        Vec::new()
+    }
+
+    /// Open the camera in a size, a format and a rate (F-CAM-23): the choice is made from [`Opener::rated_modes`] by [`modes::plan`], the
+    /// rate asked of the camera with `VIDIOC_S_PARM`, and [`Capture::fps`] says what it granted. An opener that does not know rates opens
+    /// the size and ignores the rate (and says no rate was granted).
+    fn open_rated(&self, dev: &CamDevice, want: &modes::Want) -> Result<Opened, String> {
+        let plain = match (want.width, want.height) {
+            (Some(width), Some(height)) => Some(Mode { pix: want.pix.unwrap_or(Pix::Mjpeg), width, height }),
+            _ => None,
+        };
+        self.open(dev, plain)
+    }
 }
 
 /// A camera made up in software: a moving test picture with a face-shaped oval, sent as MJPEG or YUYV. For the tests and
@@ -222,6 +252,8 @@ pub mod fake {
         pub controls: Arc<Mutex<Vec<(u32, i32)>>>,
         /// Fail after this many frames (a camera pulled out).
         pub fail_after: Option<u64>,
+        /// What the camera said it granted (the fake grants what was asked).
+        pub granted: Option<f32>,
     }
 
     /// The test picture: a blue-grey wall, a skin-toned oval in the middle and a bar that moves with `n`.
@@ -271,6 +303,9 @@ pub mod fake {
             self.controls.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((id, value));
             Ok(())
         }
+        fn fps(&self) -> Option<f32> {
+            self.granted
+        }
     }
 
     /// Opens [`FakeCapture`]s; remembers what was opened.
@@ -280,6 +315,8 @@ pub mod fake {
         pub controls: Arc<Mutex<Vec<(u32, i32)>>>,
         pub yuyv_only: bool,
         pub fail_after: Option<u64>,
+        /// More modes the fake camera offers (a side-by-side stereo size, for example).
+        pub extra: Vec<Mode>,
     }
 
     impl FakeOpener {
@@ -288,7 +325,9 @@ pub mod fake {
             if self.yuyv_only {
                 vec![m(Pix::Yuyv, 320, 240), m(Pix::Yuyv, 640, 480)]
             } else {
-                vec![m(Pix::Yuyv, 640, 480), m(Pix::Mjpeg, 320, 240), m(Pix::Mjpeg, 640, 360), m(Pix::Mjpeg, 1280, 720)]
+                let mut v = vec![m(Pix::Yuyv, 640, 480), m(Pix::Mjpeg, 320, 240), m(Pix::Mjpeg, 640, 360), m(Pix::Mjpeg, 1280, 720)];
+                v.extend(self.extra.iter().copied());
+                v
             }
         }
     }
@@ -303,7 +342,19 @@ pub mod fake {
                 Control { id: v4l2::CID_BRIGHTNESS, name: "Brightness".into(), min: -64, max: 64, step: 1, default: 0, value: 0 },
                 Control { id: v4l2::CID_CONTRAST, name: "Contrast".into(), min: 0, max: 100, step: 1, default: 50, value: 50 },
             ];
-            Ok(Opened { cap: Box::new(FakeCapture { mode, n: 0, controls: self.controls.clone(), fail_after: self.fail_after }), modes, controls })
+            Ok(Opened { cap: Box::new(FakeCapture { mode, n: 0, controls: self.controls.clone(), fail_after: self.fail_after, granted: None }), modes, controls })
+        }
+
+        fn rated_modes(&self, _dev: &CamDevice) -> Vec<modes::RatedMode> {
+            // a camera like the 1080p60 stereo one: MJPEG fast, YUYV slow; the small ones the tests open stay quick
+            self.modes().into_iter().map(|m| modes::RatedMode::new(m, if m.pix == Pix::Mjpeg { vec![60.0, 30.0] } else { vec![30.0, 15.0] })).collect()
+        }
+
+        fn open_rated(&self, dev: &CamDevice, want: &modes::Want) -> Result<Opened, String> {
+            let plan = modes::plan(&self.rated_modes(dev), want)?;
+            let mut o = self.open(dev, Some(plan.mode))?;
+            o.cap = Box::new(FakeCapture { mode: plan.mode, n: 0, controls: self.controls.clone(), fail_after: self.fail_after, granted: plan.fps });
+            Ok(o)
         }
     }
 

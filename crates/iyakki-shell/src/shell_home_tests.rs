@@ -220,7 +220,7 @@ fn the_pop_runs_about_a_second_after_a_page_change_and_reduced_motion_removes_it
     }
     assert!(frames >= 15 && frames < 60, "{frames} frames while it ran");
     assert!(!sh.home_animating(), "done after a couple of seconds");
-    assert!(sh.home_is_calm() && sh.redraw_interval_ms() == 500, "an idle Home is back to the slow safety net");
+    assert!(sh.home_is_calm() && sh.redraw_interval_ms() == 5000, "an idle Home is back to the slow safety net");
     // reduced motion: no frames asked for, nothing animating, the icons at their final size
     crate::fx::set_reduced_motion(true);
     key(&mut sh, Key::Char('4'));
@@ -324,6 +324,38 @@ fn the_island_is_drawn_over_a_wallpaper_blurred_once_and_high_contrast_keeps_it_
     assert_eq!(a, b, "a solid island has no wallpaper showing through");
     crate::theme::set_current(crate::theme::ThemeId::Dark);
     iyakki_uikit::wallpaper::set_current(iyakki_uikit::wallpaper::Id::Theme);
+}
+
+#[test]
+fn the_island_panel_is_not_drawn_when_the_look_has_no_island() {
+    // KI-44900: the Classic Look says `launcher.island = false`; Home must then draw the tiles on the plain background
+    let (mut sh, mut g) = home();
+    crate::fx::set_reduced_motion(true);
+    key(&mut sh, Key::Char('2'));
+    sh.render(&mut g);
+    assert!(!sh.machine, "page 2 is a group page");
+    let (w, h) = (g.width(), g.height());
+    let isl = launcher::island_rect(w, h, scale_for(w, h), sh.group_items().len());
+    let near = |a: &[u8; 3], b: &[u8; 3]| a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0);
+    // pairs of pixels just outside and just inside the left edge, at several heights
+    let probe = |g: &Gfx, isl: R| {
+        let w = g.width() as usize;
+        let px = |x: f32, y: f32| {
+            let i = (y as usize * w + x as usize) * 4;
+            [g.rgba()[i], g.rgba()[i + 1], g.rgba()[i + 2]]
+        };
+        [0.25f32, 0.4, 0.6, 0.75].iter().map(|f| (px(isl.x - 10.0, isl.y + isl.h * f), px(isl.x + 6.0, isl.y + isl.h * f))).collect::<Vec<_>>()
+    };
+    sh.render(&mut g);
+    let pairs = probe(&g, isl);
+    assert!(pairs.iter().any(|(o, i)| near(o, i) > 6), "with the island on, the panel shows at the edge of its rectangle: {pairs:?}");
+    // the one flag of the Classic Look that is under test (the rest of the Look stays as it was)
+    sh.look.launcher.island = false;
+    assert!(!iyakki_uikit::look::Look::classic().launcher.island);
+    sh.render(&mut g);
+    let pairs = probe(&g, isl);
+    assert!(pairs.iter().all(|(o, i)| near(o, i) <= 3), "with the island off, nothing is painted behind the tiles: {pairs:?}");
+    crate::fx::set_reduced_motion(false);
 }
 
 #[test]

@@ -1,0 +1,89 @@
+{
+ "name": "m: Widgets bench, Feedback: toasts queue (Info, Error count 1 then 2 showing) and the status line shows an error in its own room and Clear leaves the room",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Feedback"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "Toasts"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "0 showing"
+  },
+  {
+   "tap": "Info"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "1 showing"
+  },
+  {
+   "expect-text": "Info number 1"
+  },
+  {
+   "tap": "Error"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "2 showing"
+  },
+  {
+   "tap": "Status line"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Set error"
+  },
+  {
+   "tap": "Set error"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "Error: Could not reach the server"
+  },
+  {
+   "tap": "Clear"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-text": "The line above keeps its room"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

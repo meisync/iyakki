@@ -17,8 +17,14 @@ use crate::k8s::Kube;
 use crate::ocipush::tar_entry;
 
 pub const NAMESPACE: &str = "iyakki-build";
-/// What one build context may weigh (uncompressed tar); the ConfigMap's base64 form stays under the 1 MiB object limit.
-pub const MAX_CONTEXT: usize = 700 * 1024;
+/// What one build context may weigh (uncompressed tar). It travels in parts of [`PART_BYTES`], one ConfigMap each.
+pub const MAX_CONTEXT: usize = 6 * 1024 * 1024;
+/// One part of the context: its base64 form stays well under the 1 MiB object limit of a ConfigMap. The objects are applied server-side,
+/// so no last-applied annotation copies the data (that annotation is limited to 256 KiB: the HP refused the RealTimeChat build on
+/// 2026-12-19 when the client-side apply put it there).
+pub const PART_BYTES: usize = 512 * 1024;
+/// Where the build pod pushes: the registry's own Service (`localhost` inside the pod is the pod itself); nodes pull the loopback address.
+pub const PUSH_REGISTRY: &str = "registry.iyakki-registry.svc.cluster.local:5000";
 pub const MAX_FILES: usize = 400;
 /// The line the job prints with the image digest.
 pub const DIGEST_MARK: &str = "IYAKKI-DIGEST=";
@@ -145,18 +151,30 @@ pub fn manifests(spec: &BuildSpec, ctx: &Context, id: &str) -> Result<String, St
         return Err("a build id is lower-case letters and digits".into());
     }
     let target = format!("{}/{}:{}", spec.registry, spec.repo, spec.tag);
+    // the loopback registry of the node is reached from the pod through its Service; any other registry as given
+    let push = match spec.registry.strip_prefix("localhost:").or_else(|| spec.registry.strip_prefix("127.0.0.1:")) {
+        Some(_) => format!("{PUSH_REGISTRY}/{}:{}", spec.repo, spec.tag),
+        None => target.clone(),
+    };
     // every value that reaches the shell passed `validate`; the script itself is fixed text
     let script = format!(
-        "set -eu; mkdir -p /work && cd /work && tar -xf /ctx/context.tar && buildah --storage-driver vfs bud --isolation chroot -f '{df}' -t '{target}' . && buildah --storage-driver vfs push --tls-verify=false --digestfile /tmp/digest '{target}' && echo {mark}$(cat /tmp/digest)",
+        "set -eu; mkdir -p /work && cd /work && cat /ctx/part-* > /tmp/context.tar && tar -xf /tmp/context.tar && rm -f /tmp/context.tar && buildah --storage-driver vfs bud --isolation chroot -f '{df}' -t '{target}' . && buildah --storage-driver vfs push --tls-verify=false --digestfile /tmp/digest '{target}' 'docker://{push}' && echo {mark}$(cat /tmp/digest)",
         df = spec.dockerfile,
         mark = DIGEST_MARK
     );
-    let b64 = crate::story::base64_encode(&ctx.tar);
-    let cm = json!({
-        "apiVersion": "v1", "kind": "ConfigMap",
-        "metadata": {"name": format!("build-{id}-ctx"), "namespace": NAMESPACE, "labels": {"app.kubernetes.io/managed-by": "iyakki", "iyakki.dev/build": id}},
-        "binaryData": {"context.tar": b64}
-    });
+    let parts: Vec<&[u8]> = if ctx.tar.is_empty() { vec![&[][..]] } else { ctx.tar.chunks(PART_BYTES).collect() };
+    let cms: Vec<Value> = parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            json!({
+                "apiVersion": "v1", "kind": "ConfigMap",
+                "metadata": {"name": format!("build-{id}-ctx-{i}"), "namespace": NAMESPACE, "labels": {"app.kubernetes.io/managed-by": "iyakki", "iyakki.dev/build": id}},
+                "binaryData": {format!("part-{i:03}"): crate::story::base64_encode(p)}
+            })
+        })
+        .collect();
+    let sources: Vec<Value> = (0..cms.len()).map(|i| json!({"configMap": {"name": format!("build-{id}-ctx-{i}")}})).collect();
     let job = json!({
         "apiVersion": "batch/v1", "kind": "Job",
         "metadata": {"name": format!("build-{id}"), "namespace": NAMESPACE, "labels": {"app.kubernetes.io/managed-by": "iyakki", "iyakki.dev/build": id}},
@@ -172,13 +190,21 @@ pub fn manifests(spec: &BuildSpec, ctx: &Context, id: &str) -> Result<String, St
                         "resources": {"requests": {"cpu": "200m", "memory": "256Mi"}, "limits": {"cpu": "2", "memory": "2Gi", "ephemeral-storage": "4Gi"}},
                         "volumeMounts": [{"name": "ctx", "mountPath": "/ctx", "readOnly": true}]
                     }],
-                    "volumes": [{"name": "ctx", "configMap": {"name": format!("build-{id}-ctx")}}]
+                    "volumes": [{"name": "ctx", "projected": {"sources": sources}}]
                 }
             }
         }
     });
     let ns = json!({"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": NAMESPACE, "labels": {"app.kubernetes.io/managed-by": "iyakki"}}});
-    Ok([ns, cm, job].iter().map(|v| serde_json::to_string_pretty(v).unwrap_or_default()).collect::<Vec<_>>().join("\n---\n"))
+    let mut all = vec![ns];
+    all.extend(cms);
+    all.push(job);
+    Ok(all.iter().map(|v| serde_json::to_string_pretty(v).unwrap_or_default()).collect::<Vec<_>>().join("\n---\n"))
+}
+
+/// What the person and the model read after a build: the image app, and the pinned image name a cluster manifest uses.
+pub fn built_sentence(title: &str, built: &Built) -> String {
+    format!("Built {title}: {img}. It is now in Linux apps -> Image apps (Run starts it there). To run it in the cluster instead, put image: {img} in the Deployment of a manifest and apply it with k8s_apply (imagePullPolicy IfNotPresent); the nodes pull it from this computer's registry.", img = built.image)
 }
 
 /// The digest the job printed (`IYAKKI-DIGEST=sha256:<64 hex>`).
@@ -203,9 +229,9 @@ pub fn build(kube: &dyn Kube, spec: &BuildSpec, ctx: &Context, id: &str, apply_f
     let clean = || {
         let _ = std::fs::remove_file(apply_file);
         kube.run(&args(&["-n", NAMESPACE, "delete", "job", &format!("build-{id}"), "--ignore-not-found", "--wait=false"]));
-        kube.run(&args(&["-n", NAMESPACE, "delete", "configmap", &format!("build-{id}-ctx"), "--ignore-not-found"]));
+        kube.run(&args(&["-n", NAMESPACE, "delete", "configmap", "-l", &format!("iyakki.dev/build={id}"), "--ignore-not-found"]));
     };
-    let applied = kube.run(&args(&["apply", "-f", &apply_file.display().to_string()]));
+    let applied = kube.run(&args(&["apply", "--server-side", "--force-conflicts", "--field-manager=iyakki-build", "-f", &apply_file.display().to_string()]));
     if !applied.ok() {
         clean();
         return Err(format!("the cluster refused the build: {}", applied.combined().lines().last().unwrap_or("no answer").trim()));

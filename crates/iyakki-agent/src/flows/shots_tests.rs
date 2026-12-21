@@ -57,3 +57,50 @@ fn a_session_with_no_frame_a_frame_that_cannot_be_read_or_is_not_a_png_gives_non
     assert!(live_shot(&session(Some("/run/live/frame.png")), &files).is_empty(), "not a picture");
     assert!(live_shot(&session(Some("/run/live/frame.jpg")), &files).is_empty(), "only a png is read");
 }
+
+/// Lane s70-1 (2026-12-16): the same helper over REAL files in a real folder, read with `std::fs::read` as the core reads them.
+#[test]
+fn real_png_files_on_disk_become_pictures_and_a_text_file_a_broken_png_and_a_missing_file_are_left_out() {
+    let dir = crate::testdir::short("shots", "real");
+    let sub = dir.join("step");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(sub.join("login.png"), png(6, 3, [1, 2, 3, 255])).unwrap();
+    std::fs::write(sub.join("big.png"), png(1000, 500, [9, 9, 9, 255])).unwrap();
+    std::fs::write(sub.join("broken.png"), b"not a picture").unwrap();
+    std::fs::write(sub.join("notes.txt"), b"text").unwrap();
+    let paths: Vec<String> = ["login.png", "broken.png", "gone.png", "notes.txt", "big.png"].iter().map(|n| sub.join(n).to_string_lossy().to_string()).collect();
+    let v = shots_of(&paths, &|p: &str| std::fs::read(p).map_err(|e| e.to_string()));
+    let names: Vec<&str> = v.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, vec!["login.png", "big.png"], "{names:?}");
+    assert_eq!((v[0].width, v[0].height, &v[0].rgba[..4]), (6, 3, &[1u8, 2, 3, 255][..]));
+    assert!(v[1].width <= 480 && v[1].height <= 480 && v[1].width > 0, "the big picture was shrunk: {}x{}", v[1].width, v[1].height);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// F-SDK-9601 (real files, 2026-12-20): the live picture of a run's browser session read from a REAL frame file in a real folder, the way the core
+/// reads it. The file the engine rewrites is read again at every call (the newest frame wins); a text file named `.png`, a missing file and a
+/// frame that is not a png give nothing; a big frame is shrunk. Only the browser that writes the frame is not here (the file is written by the test).
+/// To remove: delete this test.
+#[test]
+fn the_live_picture_is_read_again_from_the_real_frame_file_at_every_call_and_a_bad_or_missing_file_gives_none() {
+    iyakki_testkit::run("live-shot-real", |cx| {
+        let frame = cx.root().path().join("frame.png");
+        let sess = session(Some(&frame.to_string_lossy()));
+        let read = |p: &str| std::fs::read(p).map_err(|e| e.to_string());
+        assert!(live_shot(&sess, &read).is_empty(), "the engine has not written a frame yet");
+        std::fs::write(&frame, png(8, 4, [1, 2, 3, 255])).unwrap();
+        let first = live_shot(&sess, &read);
+        assert_eq!((first.len(), first[0].name.as_str(), first[0].width, first[0].height), (1, "https://shop.example/cart", 8, 4));
+        assert_eq!(&first[0].rgba[..4], &[1, 2, 3, 255]);
+        std::fs::write(&frame, png(6, 3, [9, 8, 7, 255])).unwrap();
+        let second = live_shot(&sess, &read);
+        assert_eq!((second[0].width, second[0].height, &second[0].rgba[..4]), (6, 3, &[9u8, 8, 7, 255][..]), "the newer frame replaced the older");
+        std::fs::write(&frame, png(1600, 900, [5, 5, 5, 255])).unwrap();
+        let big = live_shot(&sess, &read);
+        assert!(big[0].width.max(big[0].height) <= MAX_SIDE && big[0].width > 0, "shrunk: {}x{}", big[0].width, big[0].height);
+        std::fs::write(&frame, b"half a frame").unwrap();
+        assert!(live_shot(&sess, &read).is_empty(), "a frame that is cut off is no picture");
+        std::fs::remove_file(&frame).unwrap();
+        assert!(live_shot(&sess, &read).is_empty(), "the file is gone");
+    });
+}

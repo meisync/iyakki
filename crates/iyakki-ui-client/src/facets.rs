@@ -49,27 +49,27 @@ pub const CHUNK: usize = 40 * 1024;
 /// How often a subscription looks at the core's queue. The core's facet is pull-only; the wait is here, not in the UI.
 const PUSH_EVERY: Duration = Duration::from_millis(30);
 
-fn invalid(why: &str) -> CallError {
+pub(crate) fn invalid(why: &str) -> CallError {
     CallError::new(ErrorCode::InvalidInput, "transport.bad_request", why)
 }
 
-fn refused(sentence: String) -> CallError {
+pub(crate) fn refused(sentence: String) -> CallError {
     CallError::new(ErrorCode::Denied, "facet.refused", &sentence)
 }
 
-fn no_scope(scope: &str) -> CallError {
+pub(crate) fn no_scope(scope: &str) -> CallError {
     CallError::new(ErrorCode::Denied, "transport.no_scope", &format!("This connection was not given the scope {scope}.")).hint("Pair again and allow it, or ask the person at the machine.")
 }
 
-fn missing(domain: &str) -> CallError {
+pub(crate) fn missing(domain: &str) -> CallError {
     CallError::new(ErrorCode::Unsupported, "transport.no_domain", &format!("This machine does not serve {domain}.")).hint("Read `hello` for the domains it serves.")
 }
 
-fn text<'a>(a: &'a Value, k: &str) -> CallResult<&'a str> {
+pub(crate) fn text<'a>(a: &'a Value, k: &str) -> CallResult<&'a str> {
     a.get(k).and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 64 * 1024 && !s.contains('\0')).ok_or_else(|| invalid(&format!("`{k}` is a text")))
 }
 
-fn flag(a: &Value, k: &str) -> CallResult<bool> {
+pub(crate) fn flag(a: &Value, k: &str) -> CallResult<bool> {
     a.get(k).and_then(Value::as_bool).ok_or_else(|| invalid(&format!("`{k}` is true or false")))
 }
 
@@ -81,11 +81,11 @@ fn opt(a: &Value, k: &str) -> CallResult<Option<String>> {
     }
 }
 
-fn typed<T: DeserializeOwned>(a: &Value, k: &str) -> CallResult<T> {
+pub(crate) fn typed<T: DeserializeOwned>(a: &Value, k: &str) -> CallResult<T> {
     serde_json::from_value(a.get(k).cloned().unwrap_or(Value::Null)).map_err(|e| invalid(&format!("`{k}` is wrong: {e}")))
 }
 
-fn enc<T: serde::Serialize>(v: &T) -> CallResult<Value> {
+pub(crate) fn enc<T: serde::Serialize>(v: &T) -> CallResult<Value> {
     serde_json::to_value(v).map_err(|e| CallError::new(ErrorCode::Internal, "transport.encode", &e.to_string()))
 }
 
@@ -112,6 +112,8 @@ pub struct Conn {
     served: Option<(Option<Arc<dyn Assistant>>, Option<Arc<dyn Cameras>>, String)>,
     /// The person signed in on this connection (set by the serve loop before every call); the assistant and the camera views run as them.
     pub acting: Option<String>,
+    /// The stereo picture being handed over in chunks (`stereo.frame`, F-CAM-34): worked out once, read out by offset.
+    pub(crate) stereo_frame: Option<crate::stereowire::Held>,
 }
 
 impl Default for Conn {
@@ -122,7 +124,7 @@ impl Default for Conn {
 
 impl Conn {
     pub fn new() -> Conn {
-        Conn { sessions: BTreeSet::new(), views: BTreeSet::new(), subscribed: BTreeSet::new(), jobs: Vec::new(), served: None, acting: None }
+        Conn { sessions: BTreeSet::new(), views: BTreeSet::new(), subscribed: BTreeSet::new(), jobs: Vec::new(), served: None, acting: None, stereo_frame: None }
     }
 
     /// The connection is over: the push threads stop and what it opened is closed (nothing keeps pulling from a camera for a gone UI).
@@ -269,6 +271,7 @@ pub fn dispatch(s: &Served, conn: &mut Conn, req: &Request) -> Option<CallResult
     match domain {
         "assistant" => Some(assistant(s, conn, method, &req.args)),
         "cameras" => Some(cameras(s, conn, method, &req.args)),
+        "stereo" => Some(crate::stereowire::stereo(s, conn, method, &req.args)),
         "settings" if method == "subscribe" => Some(settings_subscribe(s, conn)),
         "flows" if method == "subscribe" => Some(feed_subscribe(s, conn, "flows")),
         "appevents" if method == "subscribe" => Some(feed_subscribe(s, conn, "appevents")),
@@ -363,6 +366,25 @@ fn assistant(s: &Served, conn: &mut Conn, method: &str, a: &Value) -> CallResult
         "history" => enc(&core.history(&user, &mine(conn)?)),
         // F-SDK-7501: how long the waiting card of `call` has left; only for a session this connection opened. `left` is null when the core does not say.
         "approval_left" => Ok(json!({"left": core.approval_left(&user, &mine(conn)?, text(a, "call")?)})),
+        // KI-34202: the picture of an address or of a path a tool named (`IMAGE: <path>`): the core decides and reads (its permission, its audit line); only for a session this
+        // connection opened. The pixels go in chunks like a camera frame (a line is 64 KiB); a refusal or "ask again" is a few words.
+        "picture" => {
+            use iyakki_core_api::assistant::AnswerPicture as A;
+            let offset = a.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
+            Ok(match core.picture(&user, &mine(conn)?, text(a, "url")?) {
+                A::NotOffered => json!({"state": "not_offered"}),
+                A::Pending => json!({"state": "pending"}),
+                A::Failed(why) => json!({"state": "failed", "why": why}),
+                A::Ready { width, height, rgba } => {
+                    let total = rgba.len();
+                    if offset > total {
+                        return Err(invalid("`offset` is past the end of the picture"));
+                    }
+                    let end = (offset + CHUNK).min(total);
+                    json!({"state": "ready", "width": width, "height": height, "total": total, "offset": offset, "data": b64_encode(&rgba[offset..end])})
+                }
+            })
+        }
         "close" => {
             let id = mine(conn)?;
             core.close(&user, &id);
@@ -431,6 +453,9 @@ fn cameras(s: &Served, conn: &mut Conn, method: &str, a: &Value) -> CallResult<V
             ok()
         }
         "offers_choices" => enc(&core.offers_choices()),
+        // F-CAM-34: the modes and the stereo pairs of this computer's USB cameras (free and read only; choosing a mode stays with the core's chat tool)
+        "modes" => enc(&core.modes(&user, app()?)),
+        "stereo_pairs" => enc(&core.stereo_pairs(&user, app()?)),
         // D-CAM-CONSENT-ALL-1212: keep a yes without a view's card (the chat tool asked the person on its own card); widening needs the consent scope
         "set_camera_grant" => {
             if !s.ctx.allows(CAMERAS_CONSENT) {
@@ -458,6 +483,15 @@ fn cameras(s: &Served, conn: &mut Conn, method: &str, a: &Value) -> CallResult<V
         // owner 2026-12-04: the person's saved choice of cameras. Looking is the view scope; keeping a choice is for the program that can ask the
         // person (the consent scope), like the open of the machine's own Cameras app.
         "saved_view" => enc(&core.saved_view(&user)),
+        // D-CAM-WEBRTC-1216: looking at the person's WebRTC choices is free (names and counts); changing one is for the program that can ask the person
+        "webrtc_status" => enc(&core.webrtc_status(&user)),
+        "webrtc_set" => {
+            if !s.ctx.allows(CAMERAS_CONSENT) {
+                return Err(no_scope(CAMERAS_CONSENT));
+            }
+            let setting: iyakki_core_api::cameras::WebrtcSetting = typed(a, "setting")?;
+            enc(&core.webrtc_set(&user, a.get("camera").and_then(Value::as_str).unwrap_or(""), setting).map_err(refused)?)
+        }
         "save_view" => {
             if !s.ctx.allows(CAMERAS_CONSENT) {
                 return Err(no_scope(CAMERAS_CONSENT));
@@ -687,6 +721,30 @@ impl Assistant for SocketAssistant {
     fn approval_left(&self, _user: &str, session: &str, call: &str) -> Option<u64> {
         self.call::<Value>("assistant.approval_left", json!({"session": session, "call": call})).ok().and_then(|v| v["left"].as_u64())
     }
+    /// KI-34202: an older core that does not know the call, a session that is not ours, or a core that cannot be reached offers nothing (the named box stays the picture).
+    fn picture(&self, _user: &str, session: &str, url: &str) -> iyakki_core_api::assistant::AnswerPicture {
+        use iyakki_core_api::assistant::AnswerPicture as A;
+        let mut data: Vec<u8> = Vec::new();
+        let mut size: Option<(u32, u32, usize)> = None;
+        loop {
+            let Ok(v) = self.call::<Value>("assistant.picture", json!({"session": session, "url": url, "offset": data.len()})) else { return A::NotOffered };
+            match v["state"].as_str() {
+                Some("pending") => return A::Pending,
+                Some("failed") => return A::Failed(v["why"].as_str().unwrap_or("the picture could not be shown").to_string()),
+                Some("ready") => {}
+                _ => return A::NotOffered,
+            }
+            let (w, h, total) = (v["width"].as_u64().unwrap_or(0) as u32, v["height"].as_u64().unwrap_or(0) as u32, v["total"].as_u64().unwrap_or(0) as usize);
+            let chunk = b64_decode(v["data"].as_str().unwrap_or(""));
+            let bad = chunk.is_none() || v["offset"].as_u64() != Some(data.len() as u64) || total > 64 * 1024 * 1024 || size.is_some_and(|s| s != (w, h, total));
+            let Some(chunk) = chunk.filter(|c| !bad && !(c.is_empty() && total > data.len())) else { return A::Failed("the picture was not readable".into()) };
+            size = Some((w, h, total));
+            data.extend_from_slice(&chunk);
+            if data.len() >= total {
+                return A::Ready { width: w, height: h, rgba: data };
+            }
+        }
+    }
     fn close(&self, _user: &str, session: &str) {
         let _ = self.call::<Value>("assistant.close", json!({"session": session}));
         self.subscribed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(session);
@@ -695,6 +753,8 @@ impl Assistant for SocketAssistant {
 }
 
 /// `Cameras` over a connection (the app name is part of each call; the person is the machine's).
+pub use crate::stereowire::SocketStereo;
+
 pub struct SocketCameras {
     conn: Arc<Mutex<Connection>>,
 }
@@ -732,6 +792,12 @@ impl Cameras for SocketCameras {
     fn offers_choices(&self) -> bool {
         self.call("cameras.offers_choices", json!({})).unwrap_or(false)
     }
+    fn modes(&self, _user: &str, app: &str) -> Vec<iyakki_core_api::cameras::CameraModes> {
+        self.call("cameras.modes", json!({"app": app})).unwrap_or_default()
+    }
+    fn stereo_pairs(&self, _user: &str, app: &str) -> Vec<iyakki_core_api::cameras::StereoInfo> {
+        self.call("cameras.stereo_pairs", json!({"app": app})).unwrap_or_default()
+    }
     fn camera_grants(&self, _user: &str) -> Vec<CameraGrant> {
         self.call("cameras.camera_grants", json!({})).unwrap_or_default()
     }
@@ -746,6 +812,12 @@ impl Cameras for SocketCameras {
     }
     fn save_view(&self, _user: &str, ids: &[String]) -> Result<(), String> {
         self.call::<Value>("cameras.save_view", json!({"cameras": ids})).map(|_| ())
+    }
+    fn webrtc_status(&self, _user: &str) -> iyakki_core_api::cameras::WebrtcStatus {
+        self.call("cameras.webrtc_status", json!({})).unwrap_or_default()
+    }
+    fn webrtc_set(&self, _user: &str, camera: &str, setting: iyakki_core_api::cameras::WebrtcSetting) -> Result<String, String> {
+        self.call("cameras.webrtc_set", json!({"camera": camera, "setting": setting}))
     }
     fn state(&self, _user: &str, view: &str) -> Result<ViewState, String> {
         self.call("cameras.state", json!({"view": view}))

@@ -49,3 +49,17 @@ pub fn cap(text: &str, max: usize) -> String {
     format!("{}\n[... {} bytes cut from the middle ...]\n{}", &text[..head_end], tail_start - head_end, &text[tail_start..])
 }
 
+
+#[cfg(test)]
+mod probe_tests {
+    use super::*;
+
+    #[test]
+    fn a_huge_single_line_log_keeps_its_first_and_last_lines_through_redact_and_cap() {
+        let big = format!("FIRSTLINE\n{}\nLASTLINE", "some log text ".repeat(100_000));
+        let r = redact(&big);
+        assert!(r.starts_with("FIRSTLINE") && r.ends_with("LASTLINE"), "redact changed it: len {} -> {}, end {:?}", big.len(), r.len(), r.chars().rev().take(30).collect::<String>());
+        let c = cap(&r, 200_000);
+        assert!(c.starts_with("FIRSTLINE") && c.ends_with("LASTLINE"), "cap: {:?}", c.chars().rev().take(30).collect::<String>());
+    }
+}

@@ -328,3 +328,29 @@ fn every_required_ask_tool_is_offered_to_the_claude_code_bridge_with_its_card() 
     let set = defs.iter().find(|d| d.spec.name == "desktop_widgets_set").expect("desktop_widgets_set is in the full list");
     assert_eq!(set.risk, iyakki_shared::agent::Risk::Ask, "the watch-list tool keeps its approval card");
 }
+
+// KI-48266: the owner's rule, whatever chat can do My IYAKKI (the voice session started in the core) can do, with the same approvals. The wrap the core gives
+// the worker is applied to the account's base tools, as the worker does, and compared with what the chat tile builds. The listed exceptions are the only differences.
+#[test]
+fn every_chat_tool_is_reachable_from_my_iyakki_with_the_same_approval_except_the_listed_ones() {
+    let (mut cx, h) = agent_cx("chain-mine-parity", |_: &std::path::Path| vec![]);
+    cx.session.policy.manage_settings = true;
+    let home = h.join("own-home-mine");
+    std::fs::create_dir_all(&home).unwrap();
+    let _home = iyakki_testkit::EnvGuard::set(&[("HOME", Some(home.to_str().unwrap()))]);
+    let base = cx.services.user_tools(&cx.session.user, cx.session.policy.clone(), cx.host.clone(), cx.mcp_servers.clone(), None, None);
+    let voice = (iyakki_chatrun::apps::mine_spawn::mine_wrap(&cx))(base);
+    let chat = tile_tools(&cx, "hello");
+    let (v, c) = (without_browser(&voice), without_browser(&chat));
+    let excepted: Vec<&str> = iyakki_chatrun::apps::mine_spawn::NOT_IN_VOICE.iter().map(|(n, _)| *n).collect();
+    let missing: Vec<_> = c.iter().filter(|x| !v.contains(x) && !excepted.contains(&x.0.as_str())).collect();
+    assert!(missing.is_empty(), "in the chat but not (or with another approval) in My IYAKKI: {missing:?}");
+    assert!(iyakki_chatrun::apps::mine_spawn::NOT_IN_VOICE.iter().all(|(_, why)| why.len() > 10), "an exception needs its reason");
+    for n in ["wait_for", "pending_list", "open_site", "app_open"] {
+        assert!(v.iter().any(|(x, _)| x == n), "{n} is reachable by voice");
+    }
+    // never auto-approved by voice: an approval tool asks in the voice session as in the chat
+    for n in ["open_site", "app_open"] {
+        assert_eq!(v.iter().find(|(x, _)| x == n).map(|x| x.1), Some(Risk::Ask), "{n} asks");
+    }
+}

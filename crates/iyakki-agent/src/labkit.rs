@@ -72,6 +72,12 @@ pub fn catalogue(svc: &Services) -> Catalogue {
     order(&mut c.vision);
     order(&mut c.chat_other);
     order(&mut c.video);
+    // lane labfix: the person's vision model (Settings -> Models) is the Lab's default, else the chat model when it sees pictures; the Lab never picks the local one by habit
+    let (setting, chat) = {
+        let g = svc.settings.lock().unwrap_or_else(|e| e.into_inner());
+        (g.get().vision.clone(), g.get().chat.clone())
+    };
+    c.choose_vision_default(setting.map(|s| (s.provider, s.model)), chat.map(|s| (s.provider, s.model)), &|m| crate::providers::model_sees_pictures(m));
     c
 }
 
@@ -226,3 +232,57 @@ impl FrameSource for Ffmpeg {
     }
 }
 
+
+#[cfg(test)]
+mod real_settings_tests {
+    use super::*;
+    use crate::lemonade::{Model, ModelType};
+    use crate::providers::ProviderCfg;
+    use crate::settings::ModelChoice;
+
+    struct Dead;
+    impl iyakki_proxy::Upstream for Dead {
+        fn request(&self, _: &str, _: &str, _: &[(String, String)], _: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
+            Err("offline".into())
+        }
+    }
+
+    fn open(dir: &std::path::Path) -> Arc<Services> {
+        Services::open(&dir.join("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap()
+    }
+
+    fn lem(id: &str, kind: ModelType) -> Model {
+        Model { id: id.into(), kind, recipe: String::new(), checkpoint: String::new(), labels: if kind == ModelType::Vision { vec!["vision".into()] } else { vec![] }, downloaded: true, loaded: false, suggested: false, size_gb: Some(3.0), image_defaults: None }
+    }
+
+    /// KI-39802 on the real settings store: the vision model the person set is written to the settings file on disk, the services are opened again
+    /// from that folder (a restart) and `labkit::catalogue` reads it back as the Lab's default, not the chat model's local one.
+    #[test]
+    fn the_catalogue_names_the_vision_model_saved_in_the_settings_file_after_a_reopen() {
+        let dir = std::env::temp_dir().join(format!("iyakki-labkit-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        {
+            let s = open(&dir);
+            for (id, base, models) in [("lemonade-local", "http://127.0.0.1:39811", vec![lem("Gemma-3-4b-it-GGUF", ModelType::Vision)]), ("lemonade", "http://192.168.50.68:39812", vec![lem("Gemma-4-E2B-it-GGUF", ModelType::Vision)])] {
+                let mut p = ProviderCfg::new(id, Kind::Lemonade);
+                p.base_url = Some(base.into());
+                crate::lemonade::remember(&crate::lemonade::api_base(base), &models);
+                s.settings.lock().unwrap().upsert_provider(p).unwrap();
+            }
+            s.settings.lock().unwrap().update(|x| {
+                x.chat = Some(ModelChoice { provider: "lemonade-local".into(), model: "Gemma-3-4b-it-GGUF".into() });
+                x.vision = Some(ModelChoice { provider: "lemonade".into(), model: "Gemma-4-E2B-it-GGUF".into() });
+            }).unwrap();
+        }
+        assert!(std::fs::read_dir(&dir).unwrap().count() > 0, "the settings were written under the test folder");
+        let s = open(&dir);
+        let c = catalogue(&s);
+        assert_eq!(c.vision_default, Some(("lemonade".to_string(), "Gemma-4-E2B-it-GGUF".to_string())), "the person's vision setting is the Lab default");
+        // the setting removed on disk: the chat model sees pictures, so it is the fallback
+        s.settings.lock().unwrap().update(|x| x.vision = None).unwrap();
+        let c = catalogue(&s);
+        assert_eq!(c.vision_default, Some(("lemonade-local".to_string(), "Gemma-3-4b-it-GGUF".to_string())));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

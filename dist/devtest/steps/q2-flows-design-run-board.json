@@ -1,0 +1,140 @@
+{
+ "name": "q2: FLOWS: the DESIGN, RUN and BOARD pages, the scheduler line (running, needs you, scheduled), Assistant, New flow, From template, Import, the agent-help switches and Assist settings; BOARD shows the lanes and its filters; RUN says there is no run yet; From template lists the templates (health check, backup, QA, camera) and Cancel closes it; nothing is created",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "FLOWS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "DESIGN"
+  },
+  {
+   "expect-control": "RUN"
+  },
+  {
+   "expect-control": "BOARD"
+  },
+  {
+   "expect-text": "scheduler running"
+  },
+  {
+   "expect-control": "Assistant"
+  },
+  {
+   "expect-control": "New flow (n)"
+  },
+  {
+   "expect-control": "From template (t)"
+  },
+  {
+   "expect-control": "Import (i)"
+  },
+  {
+   "expect-control": "Agent help on failure: on (o)"
+  },
+  {
+   "expect-control": "Assist settings (G)"
+  },
+  {
+   "expect-text": "No workflows yet"
+  },
+  {
+   "tap": "BOARD"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Nothing has run yet"
+  },
+  {
+   "expect-text": "Scheduled, Running, Needs you, Failed, Done"
+  },
+  {
+   "expect-text": "Run again"
+  },
+  {
+   "expect-text": "Cancel selected"
+  },
+  {
+   "expect-text": "Clear selection"
+  },
+  {
+   "expect-text": "NEXT RUNS"
+  },
+  {
+   "tap": "RUN"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "No run to show yet"
+  },
+  {
+   "expect-control": "Close (Esc)"
+  },
+  {
+   "expect-control": "Newer run"
+  },
+  {
+   "expect-control": "Older run"
+  },
+  {
+   "tap": "DESIGN"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "New flow (n)"
+  },
+  {
+   "tap": "From template (t)"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Health check every minute"
+  },
+  {
+   "expect-text": "Nightly backup with retry"
+  },
+  {
+   "expect-text": "QA: login form smoke test"
+  },
+  {
+   "expect-text": "Is the person sleeping?"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "From template (t)"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

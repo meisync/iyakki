@@ -368,13 +368,14 @@ pub fn retry_after(headers: &[(String, String)], body: &[u8]) -> Option<u64> {
 pub fn explain(status: u16, body: &[u8], key: &str, tier: Tier) -> String {
     let said: String = serde_json::from_slice::<Value>(body).ok().and_then(|v| v.pointer("/error/message").and_then(Value::as_str).map(str::to_string)).unwrap_or_default();
     let said = crate::providererr::mask_ids(&redact(&said, key));
-    let said: String = said.chars().filter(|c| !c.is_control()).take(160).collect();
+    let said: String = said.chars().filter(|c| !c.is_control()).take(300).collect();
     let l = said.to_ascii_lowercase();
     let head = match status {
         400 if l.contains("api key") => "Google does not accept the key. Type it again in Settings -> Models -> Google Gemini.".to_string(),
         400 if l.contains("location") => "Google Gemini is not offered in this country for this key.".to_string(),
         400 => "Google did not accept the request. Check the model name in Settings -> Models -> Google Gemini.".to_string(),
         401 | 403 => "Google refused the key. Type it again in Settings -> Models -> Google Gemini; the key may be wrong, switched off, or its project may not have access to this model.".to_string(),
+        402 => "Google answered with status 402: this account has no credit left. Open Settings -> Models to pick another model, or top up the Google account.".to_string(),
         404 => "Google does not know that model. Check the model name in Settings -> Models -> Google Gemini.".to_string(),
         413 => "The recording is too big for one request. Record less.".to_string(),
         429 => limit_advice(tier).to_string(),
@@ -384,11 +385,16 @@ pub fn explain(status: u16, body: &[u8], key: &str, tier: Tier) -> String {
     if said.is_empty() { head } else { format!("{head} Google said: {said}") }
 }
 
+/// Why there is no key, in words (never the key): locked, not stored, or turned off. Only the core holds the unlocked vault, so a request is made there.
+fn key_problem(e: &crate::vault::SecretError) -> String {
+    crate::keyref::key_problem("Gemini key", "Settings -> Models -> Google Gemini", e)
+}
+
 /// One `generateContent` request with the 429 rule: wait as Google asked (at most [`MAX_WAIT_SECS`], at most [`MAX_RETRIES`] times),
 /// then say the limit is reached. `sleep` is a parameter so tests do not wait.
 fn generate(model: &str, key_ref: &str, tier: Tier, body: &Value, secrets: &Secrets, up: &dyn Upstream, sleep: &dyn Fn(Duration)) -> Result<Value, String> {
     let url = model_path(model)?;
-    let key = secrets.resolve(key_ref, None::<&LocalVault>).map_err(|e| format!("The Gemini key is not available ({e}). Type it in Settings -> Models -> Google Gemini."))?;
+    let key = secrets.resolve(key_ref, None::<&LocalVault>).map_err(|e| key_problem(&e))?;
     let headers = vec![("Content-Type".to_string(), "application/json".to_string()), ("x-goog-api-key".to_string(), key.to_string())];
     let payload = body.to_string();
     let mut tries = 0;
@@ -603,3 +609,7 @@ pub fn status_text(dir: &Path, user: &str, key_present: bool, settings: &crate::
     .trim_end()
     .to_string()
 }
+
+#[cfg(test)]
+#[path = "gemini_tests.rs"]
+mod tests;

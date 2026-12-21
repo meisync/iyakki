@@ -126,15 +126,15 @@ fn every_line_the_older_tile_says_is_a_named_line_with_its_tone_and_nothing_chan
 }
 
 #[test]
-fn the_screen_is_not_read_at_every_heartbeat_only_at_the_start_when_asked_and_every_half_minute() {
+fn the_screen_is_not_read_at_every_heartbeat_only_at_the_start_when_asked_and_every_three_seconds() {
     let mem = MemFirewall::new(FwFacts::plain_on());
     let mut h = host(&mem, 800, 480);
-    // the first heartbeat sets the clock, the next ones are read when the half minute is over (F-SDK-263: the older tile never read by itself)
-    for ms in [100, 20_000, 29_000] {
+    // the first heartbeat sets the clock, the next ones are read when the three seconds are over (F-SDK-263: the older tile never read by itself)
+    for ms in [100, 1_000, 2_900] {
         h.tick(ms);
     }
-    assert_eq!(mem.reads(), 1, "no read before the half minute is over");
-    for ms in [70_000, 70_100, 70_200] {
+    assert_eq!(mem.reads(), 1, "no read before the three seconds are over");
+    for ms in [7_000, 7_100, 7_200] {
         h.tick(ms);
     }
     assert_eq!(mem.reads(), 2, "one read when it is due, none at the heartbeats after it");

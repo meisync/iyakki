@@ -204,3 +204,350 @@ white, whichever reads better. (Wallpapers are judged by their light/dark flag a
 ```rust
 pub fn text_over_wallpaper(look: &Look, id: wallpaper::Id) -> [u8; 4]
 ```
+
+## `splitview`  (`crates/iyakki-ui-sdk/src/splitview.rs`)
+
+A split view: the controls in a column on the left (30% of the width), the result in an area on the right (70%) that shows it at its own proportions. A
+narrow window (a phone, a small tile) stacks the two, controls on top. Used by every tab of the LAB app (row F-LAB-07); any app can use it.
+
+### const `CONTROLS_SHARE`
+
+The share of the width (without the gap) the controls get when the two sit side by side.
+
+```rust
+pub const CONTROLS_SHARE: f32 = 0.3
+```
+
+### const `STACK_BELOW`
+
+Narrower than this (logical width) the two stack.
+
+```rust
+pub const STACK_BELOW: f32 = 700.0
+```
+
+### struct `SplitLayout`
+
+Where the two parts go.
+
+```rust
+pub struct SplitLayout
+```
+
+Public fields:
+
+- `pub controls: Rect`: The controls: the left column, or the top part when stacked.
+- `pub media: Rect`: The result: the right area, or the part under the controls when stacked.
+- `pub stacked: bool`
+
+### fn `split_view`
+
+Lay out `area` with `gap` between the parts. Side by side both are as tall as `area`; stacked the controls take `controls_h` (limited to the area) and the
+result the rest.
+
+```rust
+pub fn split_view(area: Rect, gap: f32, controls_h: f32) -> SplitLayout
+```
+
+### fn `fit_picture`
+
+The part of `area` a picture of `w` by `h` takes: whole, centred, never stretched.
+
+```rust
+pub fn fit_picture(area: Rect, w: u32, h: u32) -> Rect
+```
+
+## `apptree`  (`crates/iyakki-ui-sdk/src/apptree.rs`)
+
+F-SHELL-APPTREE (owner 2026-12-20): Shift+Super opens a switcher that shows the RUNNING apps as a tree, to switch quickly: the apps are the parents
+and the instances each app lists (the tabs of the Browser, the files of the Editor, the sessions of the Terminal, the conversations of Chat) the
+children. An app that lists none (or one) is a single row, so every existing app works as it is. This file is the model only (no drawing, no core):
+
+* [`RunningApp`] / [`InstanceInfo`]: what the host (the shell) reads from the running apps, per person; the CORE keeps the truth of what runs and the
+shell only asks the apps it holds (everything through the core).
+* [`Switcher`]: the rows, the keys (Up/Down, Left/Right fold and unfold, Enter switch, Delete or X close, Esc leave, type to filter, `/` starts a
+filter that may begin with x), the clicks, and the card that asks before an instance with unsaved work is closed.
+* [`words`], [`tool_specs`], [`run_tool`]: the chat tools `apps_running_tree` (free), `app_instance_focus` and `app_instance_close` (they ask; closing
+something with unsaved work needs `discard`).
+
+The pictures of the rows are `apppreview.rs`. HOW TO REMOVE: delete this file, `apptree_tests.rs`, `apppreview*.rs` and the `mod` lines in lib.rs.
+
+### const `SHORTCUT`
+
+The shortcut of the switcher, as the shortcut registry and the F1 help page write it.
+
+```rust
+pub const SHORTCUT: &str =
+```
+
+### const `HELP_LINE`
+
+The line of the F1 help page (any keyboard layout that reports the Super key as Meta or Logo works the same).
+
+```rust
+pub const HELP_LINE: &str =
+```
+
+### struct `InstanceInfo`
+
+```rust
+pub struct InstanceInfo
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub title: String`
+- `pub dirty: bool`: Closing it would lose work (the app's own answer, the same as the Close card's).
+
+### struct `RunningApp`
+
+```rust
+pub struct RunningApp
+```
+
+Public fields:
+
+- `pub app: String`
+- `pub title: String`
+- `pub current: bool`: The app in front (it is listed first by the host).
+- `pub background: bool`
+- `pub instances: Vec<InstanceInfo>`: What the app lists: none by default (one row), more than one makes the app a parent.
+- `pub private: bool`: The picture of this app is replaced by a lock (it shows secrets).
+
+### struct `Row`
+
+```rust
+pub struct Row
+```
+
+Public fields:
+
+- `pub app: String`
+- `pub instance: Option<String>`: `None`: the app itself.
+- `pub title: String`
+- `pub note: String`
+- `pub depth: u8`
+- `pub expandable: bool`
+- `pub expanded: bool`
+- `pub current: bool`
+- `pub dirty: bool`
+- `pub private: bool`
+
+### enum `TKey`
+
+```rust
+pub enum TKey
+```
+
+Variants:
+
+- `Up`
+- `Down`
+- `Left`
+- `Right`
+- `Enter`
+- `Delete`
+- `Esc`
+- `Backspace`
+- `Char(char)`
+
+### struct `CloseAsk`
+
+The card that asks before something with unsaved work is closed.
+
+```rust
+pub struct CloseAsk
+```
+
+Public fields:
+
+- `pub app: String`
+- `pub instance: Option<String>`
+- `pub what: String`: `Mail has unsaved work`.
+
+### enum `Outcome`
+
+```rust
+pub enum Outcome
+```
+
+Variants:
+
+- `None`
+- `Switch { app: String, instance: Option<String> }`
+- `Close { app: String, instance: Option<String> }`
+- `Ask(CloseAsk)`
+- `Leave`
+
+### struct `Switcher`
+
+```rust
+pub struct Switcher
+```
+
+Methods:
+
+- `pub fn new(apps: Vec<RunningApp>) -> Switcher`
+- `pub fn rows(&self) -> Vec<Row>`
+- `pub fn selected(&self) -> Option<Row>`
+- `pub fn filter(&self) -> &str`
+- `pub fn asking(&self) -> bool`
+- `pub fn ask_card(&self) -> Option<&CloseAsk>`
+- `pub fn cursor(&self) -> usize`
+- `pub fn cancel(&mut self)`
+- `pub fn set_apps(&mut self, apps: Vec<RunningApp>)`: The list changed under the open switcher (an instance closed, an app started): the cursor stays on the same row when it can.
+- `pub fn key(&mut self, k: TKey) -> Outcome`
+- `pub fn click(&mut self, i: usize) -> Outcome`: A click (or a tap of the pointer) on row `i`: switch to it.
+- `pub fn click_close(&mut self, i: usize) -> Outcome`: A click on the close mark of row `i`.
+
+### fn `words`
+
+The tree in words, for the chat tool: one line for each app, one for each instance of an app that lists several.
+
+```rust
+pub fn words(apps: &[RunningApp]) -> String
+```
+
+### trait `Control`
+
+What the tools ask of the host (it owns the running apps).
+
+```rust
+pub trait Control
+```
+
+Methods:
+
+- `fn focus(&mut self, app: &str, instance: Option<&str>) -> Result<String, String>`
+- `fn close(&mut self, app: &str, instance: Option<&str>) -> Result<String, String>`
+
+### fn `tool_specs`
+
+```rust
+pub fn tool_specs() -> Vec<ToolSpec>
+```
+
+### fn `run_tool`
+
+```rust
+pub fn run_tool(apps: &[RunningApp], tool: &str, args: &str, ctl: &mut dyn Control) -> Result<String, String>
+```
+
+## `apppreview`  (`crates/iyakki-ui-sdk/src/apppreview.rs`)
+
+F-SHELL-APPTREE: the small pictures of the running-apps switcher (Shift+Super). The UI program already draws every app; this keeps ONE downscaled
+copy per instance (at most [`THUMB_W`] by [`THUMB_H`], taken by sampling the frame that was drawn anyway, never a full-size copy), refreshed at most
+every [`REFRESH_MS`] while the switcher is visible and at once when the instance stops being the one in front. The switcher only READS the cache,
+through [`SharedPreviews::peek`] (a `try_lock`: a busy cache answers [`Preview::Busy`] and the row shows the icon and the name, never a wait).
+
+PRIVACY: an app that shows secrets (the vault, password and key fields, sign-in, the approval cards of vault, key and update, private browsing)
+is private: nothing of it is kept and the row shows a lock placeholder. An app that nobody listed is private too ([`PreviewPolicy`]: the safe
+default for unknown third-party apps). A picture goes when its instance or app closes, at sign-out and at the lock, and its bytes are zeroed first.
+Pictures never leave the UI program: nothing here is serialisable and no chat tool reads them.
+
+HOW TO REMOVE: delete this file, `apppreview_tests.rs`, the two `mod` lines in lib.rs and the shell's `shell_apptree.rs` calls.
+
+### const `THUMB_W`
+
+```rust
+pub const THUMB_W: u32 = 320
+```
+
+### const `THUMB_H`
+
+```rust
+pub const THUMB_H: u32 = 200
+```
+
+### const `REFRESH_MS`
+
+The least time between two pictures of one instance while the switcher is visible.
+
+```rust
+pub const REFRESH_MS: u64 = 2000
+```
+
+### const `ALWAYS_PRIVATE`
+
+The ids of the screens that show secrets: private whatever else is said (the vault, accounts and keys, sign-in, the update approvals).
+
+```rust
+pub const ALWAYS_PRIVATE: [&str; 8] = [, , , , , , , ]
+```
+
+### struct `Thumb`
+
+```rust
+pub struct Thumb
+```
+
+Public fields:
+
+- `pub w: u32`
+- `pub h: u32`
+- `pub rgba: Vec<u8>`
+
+Methods:
+
+- `pub fn zero(&mut self)`: Overwrite the pixels (before the buffer is freed).
+
+### enum `Preview`
+
+```rust
+pub enum Preview
+```
+
+Variants:
+
+- `None`: No picture yet: the row shows the icon and the name.
+- `Private`: A private app: the row shows a lock.
+- `Busy`: The cache was in use by a writer: the row shows the icon and the name this frame.
+- `Pic(Arc<Thumb>)`
+
+### struct `PreviewCache`
+
+```rust
+pub struct PreviewCache
+```
+
+Methods:
+
+- `pub fn due(&self, a: &str, i: Option<&str>, now: u64) -> bool`: Whether a picture of this instance may be taken now (none yet, or the last one is [`REFRESH_MS`] old).
+- `pub fn offer(&mut self, a: &str, i: Option<&str>, w: u32, h: u32, px: &[u8], now: u64) -> bool`: Offer the frame that was drawn; kept (downscaled) only when due and the instance is not private. True: the picture was taken.
+- `pub fn offer_on_leave(&mut self, a: &str, i: Option<&str>, w: u32, h: u32, px: &[u8], now: u64) -> bool`: The instance stops being the one in front: take the picture whatever the clock says.
+- `pub fn get(&self, a: &str, i: Option<&str>) -> Preview`
+- `pub fn set_private(&mut self, a: &str, i: Option<&str>, p: bool)`: Mark an instance (or the app) private or not; a picture taken before is dropped at once.
+- `pub fn bytes(&self) -> usize`: The bytes of pictures kept.
+- `pub fn drop_instance(&mut self, a: &str, i: &str)`
+- `pub fn drop_app(&mut self, a: &str)`: The app closed: every instance of it.
+- `pub fn clear(&mut self)`: Sign-out and lock: every picture goes, zeroed.
+
+### struct `PreviewPolicy`
+
+Which apps may be pictured at all: the ones that were allowed, and never the secret screens. Unknown ones are private.
+
+```rust
+pub struct PreviewPolicy
+```
+
+Methods:
+
+- `pub fn allow(&mut self, app: &str)`
+- `pub fn private(&self, app: &str) -> bool`
+
+### struct `SharedPreviews`
+
+The cache shared between the program that draws (the writer) and the switcher (the reader).
+
+```rust
+pub struct SharedPreviews(Arc<Mutex<PreviewCache>>)
+```
+
+Methods:
+
+- `pub fn with<R>(&self, f: impl FnOnce(&mut PreviewCache) -> R) -> R`
+- `pub fn peek(&self, a: &str, i: Option<&str>) -> Preview`: Read a picture without ever waiting: a cache in use answers [`Preview::Busy`].
+- `pub fn try_offer(&self, a: &str, i: Option<&str>, w: u32, h: u32, px: &[u8], now: u64) -> bool`: Offer a frame; skipped (false) when the cache is busy or the picture is not due.
+- `pub fn clear(&self)`
+- `pub fn hold_for_test(&self) -> std::sync::MutexGuard<'_, PreviewCache>`: Hold the cache like a slow writer (tests of readers that must never wait).

@@ -17,8 +17,8 @@ pub struct Peer {
     pub gid: u32,
 }
 
-/// Read the peer's credentials from the kernel (`SO_PEERCRED` on Linux, `LOCAL_PEERCRED` and `LOCAL_PEERPID` elsewhere are not used: the
-/// program is for Linux, the macOS build only compiles it).
+/// Read the peer's credentials from the kernel (`SO_PEERCRED` on Linux; elsewhere `getpeereid`, which names the user and group but no process, so the
+/// pid is 0: the program is for Linux, the other systems exist so the core's socket can be tested on a build host).
 #[cfg(target_os = "linux")]
 pub fn peer_of(s: &UnixStream) -> io::Result<Peer> {
     let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
@@ -32,8 +32,13 @@ pub fn peer_of(s: &UnixStream) -> io::Result<Peer> {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn peer_of(_s: &UnixStream) -> io::Result<Peer> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "peer credentials are read on Linux only"))
+pub fn peer_of(s: &UnixStream) -> io::Result<Peer> {
+    let (mut uid, mut gid): (libc::uid_t, libc::gid_t) = (0, 0);
+    // SAFETY: the descriptor is open and both outputs are valid for the call.
+    if unsafe { libc::getpeereid(s.as_raw_fd(), &mut uid, &mut gid) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(Peer { pid: 0, uid, gid })
 }
 
 /// May this peer talk to the core's UI socket? Root and the one user the UI program runs as (the core says which) are let in; nobody else.
@@ -164,6 +169,20 @@ pub fn recv_with_fd(s: &UnixStream, max: usize) -> io::Result<(String, Option<Ow
         return Err(io::Error::new(io::ErrorKind::InvalidData, "more than one descriptor came with the line"));
     }
     Ok((line, got.pop()))
+}
+
+#[cfg(all(test, not(target_os = "linux")))]
+mod tests_other {
+    use super::*;
+
+    #[test]
+    fn the_peer_user_is_read_without_a_process_where_the_kernel_names_no_process() {
+        let (a, _b) = UnixStream::pair().unwrap();
+        let p = peer_of(&a).unwrap();
+        // SAFETY: getuid cannot fail.
+        assert_eq!(p.uid, unsafe { libc::getuid() });
+        assert!(peer_allowed(&p, p.uid) && !peer_allowed(&p, p.uid + 1000) || p.uid == 0);
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]

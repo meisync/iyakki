@@ -112,12 +112,12 @@ impl ServicesFacetB5 for ServicesB5 {
         agent: Arc<dyn iyakki_shared::extagent::ExternalAgent>,
         workspace: std::path::PathBuf,
         model: String,
-        key: Option<zeroize::Zeroizing<String>>,
+        key_ref: String,
         audit: Arc<dyn Fn(&str, &str) + Send + Sync>,
         on_usage: Arc<dyn Fn(&str, &str, u64, u64) + Send + Sync>,
         exe: std::path::PathBuf,
     ) -> Option<Arc<dyn iyakki_shared::chat::ChatBackend>> {
-        Some(Arc::new(crate::scene::agentchat::AgentChat { agent, workspace, model, key, audit, on_usage, exe, svc: Some(self.svc.clone()) }))
+        Some(Arc::new(crate::scene::agentchat::AgentChat { agent, workspace, model, key: None, key_ref, audit, on_usage, exe, svc: Some(self.svc.clone()) }))
     }
     fn media_queue(&self, user: &str) -> Option<Arc<dyn iyakki_agent_api::DownloadQueueApi>> {
         Some(Arc::new(QueueHandle { q: self.svc.media_queue(user), svc: self.svc.clone() }))

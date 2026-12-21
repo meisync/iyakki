@@ -350,6 +350,8 @@ pub struct StatusCache {
     /// Model lists the CLIs printed: (when, models). Kept for [`MODELS_TTL`] and saved in `file`.
     models: std::sync::Mutex<std::collections::BTreeMap<String, (u64, Vec<ModelInfo>)>>,
     file: Option<std::path::PathBuf>,
+    /// KI-37000: the agents whose stored answer was found for a signed-in person's home (and vault); a look made while nobody is bound never replaces it.
+    bound: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 /// A model list a CLI printed is trusted for a day.
@@ -398,6 +400,12 @@ impl StatusCache {
         self.map.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into(), s);
         self.looked.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into(), std::time::Instant::now());
     }
+    /// For tests: forget when `id` was last looked at, as if that was long ago, so the next screen that asks looks again at once
+    /// (a test need not wait out the 5 seconds of [`StatusCache::recheck`]).
+    #[doc(hidden)]
+    pub fn forget_last_look(&self, id: &str) {
+        self.looked.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    }
     pub fn busy(&self) -> bool {
         self.busy.load(std::sync::atomic::Ordering::SeqCst)
     }
@@ -408,6 +416,23 @@ impl StatusCache {
         self.generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.map.lock().unwrap_or_else(|e| e.into_inner()).clear();
         self.looked.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.bound.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    /// KI-37000: keep what a look found. A look made for a signed-in person (their home, their vault) is stored and marked; a look made while the core
+    /// knows nobody (`cfg.unbound`: the process's own home, `HOME=/`) describes nobody, so it never replaces a marked answer (the person's own
+    /// look comes when they are bound; until then the process's answer stands).
+    fn store_found(&self, a: &dyn ExternalAgent, cfg: &AgentsCfg, st: Status) {
+        let id = a.id();
+        if !cfg.unbound {
+            self.set(&id, st);
+            self.bound.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
+            return;
+        }
+        if self.bound.lock().unwrap_or_else(|e| e.into_inner()).contains(&id) {
+            return;
+        }
+        self.set(&id, st);
     }
 
     /// [`invalidate`](Self::invalidate), then look at every agent again with `cfg`.
@@ -455,7 +480,7 @@ impl StatusCache {
                 let gen = me.generation.load(std::sync::atomic::Ordering::SeqCst);
                 let st = detect(a.as_ref(), &crate::wsexec::System, &std::env::temp_dir());
                 if me.generation.load(std::sync::atomic::Ordering::SeqCst) == gen {
-                    me.set(&id, st.clone());
+                    me.store_found(a.as_ref(), &cfg, st.clone());
                 }
                 if let Some(f) = done {
                     f(&st);
@@ -536,7 +561,7 @@ impl StatusCache {
             if self.generation.load(std::sync::atomic::Ordering::SeqCst) != gen {
                 return; // signed in or out meanwhile: this describes the old home
             }
-            self.set(&a.id(), st);
+            self.store_found(a.as_ref(), cfg, st);
         }
     }
 }

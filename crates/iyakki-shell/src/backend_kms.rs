@@ -19,7 +19,14 @@ struct Output {
     front: usize,
     /// Whether a mode has been set on the CRTC (the first frame sets it; later ones flip).
     live: bool,
+    /// Frames of this program shown on it (counted up to [`SWEEP_AFTER`]): the buffers of the program before are removed only after that.
+    presents: u32,
 }
+
+/// A taken-over output has shown this many of our frames before the buffers of the program before are removed: the first flip is carried out at the next
+/// picture of the monitor, and a second and third frame are only accepted by the card once it was (a removed framebuffer that is still shown would switch
+/// the screen off).
+pub const SWEEP_AFTER: u32 = 3;
 
 pub struct Kms<D: DrmBackend> {
     drm: D,
@@ -35,6 +42,10 @@ pub struct Kms<D: DrmBackend> {
     /// Bumped whenever the plan (the list of displays) changed.
     pub generation: u64,
     notes: Vec<String>,
+    /// Outputs taken over as they were (no mode set) whose old buffers are still to be removed.
+    sweep_pending: bool,
+    /// How many outputs the last [`Kms::open_with`] took over without a mode set.
+    pub taken_over: usize,
 }
 
 /// Turn the shell's RGBA frame into XRGB8888 (bytes B, G, R, X) in a buffer with `pitch` bytes per row.
@@ -53,13 +64,32 @@ pub fn rgba_to_xrgb(src: &[u8], w: usize, h: usize, dst: &mut [u8], pitch: usize
 impl<D: DrmBackend> Kms<D> {
     /// Look at the card, plan and show the first (black) frame on every planned output. Errors when nothing can be shown;
     /// the caller then keeps the framebuffer.
-    pub fn open(mut drm: D, cfg: DisplayConfig, max_displays: usize) -> Result<Kms<D>, String> {
+    pub fn open(drm: D, cfg: DisplayConfig, max_displays: usize) -> Result<Kms<D>, String> {
+        Self::open_with(drm, cfg, max_displays, false)
+    }
+
+    /// [`Kms::open`] for a program that starts while the display is already up (`take_over`, F-SPLIT-60): an output whose CRTC already runs the planned
+    /// mode is taken as it is, with the picture that is on it; no mode is set and nothing black is shown, the first frame arrives by a page flip. An output
+    /// that is off or runs another mode gets its mode set as at boot.
+    pub fn open_with(mut drm: D, cfg: DisplayConfig, max_displays: usize, take_over: bool) -> Result<Kms<D>, String> {
         let res = drm.resources()?;
         let conns = Self::read_conns(&mut drm, &res)?;
         let plan = outputs::plan(&res, &conns, &cfg, max_displays)?;
-        let mut k = Kms { drm, res, conns, cfg, plan: Plan::default(), outs: Vec::new(), max_displays, use_flip: true, trial: None, kept: Vec::new(), generation: 0, notes: Vec::new() };
-        k.build(plan)?;
+        let mut k = Kms { drm, res, conns, cfg, plan: Plan::default(), outs: Vec::new(), max_displays, use_flip: true, trial: None, kept: Vec::new(), generation: 0, notes: Vec::new(), sweep_pending: false, taken_over: 0 };
+        k.build_with(plan, take_over)?;
         Ok(k)
+    }
+
+    /// The program ends and the next one takes the display over: nothing is switched off, no buffer is removed and the mastership is not dropped, so the
+    /// last picture stays on the screen (the supervisor keeps the card's open file; the next program removes these buffers after its own first frames).
+    pub fn leave_picture(mut self) {
+        self.outs.clear();
+        self.drm.leave();
+    }
+
+    /// The descriptor of the card, for the report to the supervisor.
+    pub fn raw_fd(&self) -> Option<i32> {
+        self.drm.raw_fd()
     }
 
     fn read_conns(drm: &mut D, res: &Resources) -> Result<Vec<Connector>, String> {
@@ -68,7 +98,12 @@ impl<D: DrmBackend> Kms<D> {
 
     /// Make the buffers for `plan` and show black on every output. On failure nothing is left half done.
     fn build(&mut self, plan: Plan) -> Result<(), String> {
+        self.build_with(plan, false)
+    }
+
+    fn build_with(&mut self, plan: Plan, take_over: bool) -> Result<(), String> {
         self.teardown();
+        let mut taken = 0;
         let mut outs: Vec<Output> = Vec::new();
         for p in &plan.outputs {
             let (w, h) = (p.w() as u32, p.h() as u32);
@@ -99,10 +134,24 @@ impl<D: DrmBackend> Kms<D> {
                     px.fill(0);
                 }
             }
-            outs.push(Output { connector: p.connector, crtc: p.crtc, mode: p.mode, bufs, front: 0, live: false });
+            outs.push(Output { connector: p.connector, crtc: p.crtc, mode: p.mode, bufs, front: 0, live: false, presents: 0 });
         }
         // the first picture: black, with the mode set; the shell's first frame follows at once
         for (o, p) in outs.iter_mut().zip(&plan.outputs) {
+            if take_over {
+                match self.drm.current(o.crtc) {
+                    Some(now) if crate::display::kms::same_timing(&now.mode, &o.mode) => {
+                        log::info!("display step: {} taken over as it is ({}x{}, the picture on it stays); no mode set", p.name, o.mode.hdisplay, o.mode.vdisplay);
+                        o.live = true;
+                        taken += 1;
+                        continue;
+                    }
+                    Some(now) => log::info!("display step: {} runs {}x{} and {}x{} is planned: the mode is set", p.name, now.mode.hdisplay, now.mode.vdisplay, o.mode.hdisplay, o.mode.vdisplay),
+                    None => log::info!("display step: {} is off: the mode is set", p.name),
+                }
+            }
+            // written BEFORE the call: a machine that stops in it leaves this line (KI-50700)
+            log::info!("display step: mode set on {} begins ({}x{})", p.name, o.mode.hdisplay, o.mode.vdisplay);
             if let Err(e) = self.drm.set_crtc(o.crtc, o.bufs[0].fb_id, &[o.connector], Some(&o.mode)) {
                 for o2 in outs.drain(..) {
                     for b in o2.bufs {
@@ -117,6 +166,8 @@ impl<D: DrmBackend> Kms<D> {
         self.plan = plan;
         self.outs = outs;
         self.generation += 1;
+        self.taken_over = taken;
+        self.sweep_pending = taken > 0;
         Ok(())
     }
 
@@ -181,6 +232,14 @@ impl<D: DrmBackend> Kms<D> {
                 self.drm.set_crtc(o.crtc, buf.fb_id, &[o.connector], Some(&o.mode))?;
             }
             o.front = back;
+            o.presents = (o.presents + 1).min(SWEEP_AFTER);
+        }
+        if self.sweep_pending && self.outs.iter().all(|o| o.presents >= SWEEP_AFTER) {
+            // every output shows our own frames now: the buffers the program before left on the card's open file go
+            self.sweep_pending = false;
+            let keep: Vec<Buffer> = self.outs.iter().flat_map(|o| o.bufs).collect();
+            let n = self.drm.sweep_foreign(&keep);
+            log::info!("display step: {n} framebuffer(s) of the program before removed after our own frames were shown");
         }
         Ok(())
     }
@@ -323,6 +382,12 @@ impl<D: DrmBackend> Kms<D> {
 
 impl<D: DrmBackend> Drop for Kms<D> {
     fn drop(&mut self) {
+        if std::thread::panicking() {
+            // a crash of the program: the picture stays for the program that is started next (F-SPLIT-60), nothing is switched off on the way down
+            self.outs.clear();
+            self.drm.leave();
+            return;
+        }
         self.teardown();
     }
 }
@@ -366,6 +431,17 @@ fn is_windowed() -> bool {
 /// Called at the start of the framebuffer loop: when this machine has two displays and may use them, run the display loop
 /// here. Never on a development computer, in a window or in a test (see [`decide`]).
 pub fn maybe_run(shell: &mut crate::shell::Shell, stop: &std::sync::atomic::AtomicBool) -> Outcome {
+    let out = maybe_run_card(shell, stop);
+    // a kept card handle this start did not use (the framebuffer loop goes on, or the card was opened another way) is let go of completely: the
+    // supervisor then closes its own duplicate and nothing keeps a picture on the screen that no program draws
+    if let Some((fd, kept_card)) = crate::display::handover::take_adopt() {
+        log::info!("display step: the kept handle of {kept_card} is not used by this start and is let go of");
+        crate::display::kms::RealDrm::discard(fd);
+    }
+    out
+}
+
+fn maybe_run_card(shell: &mut crate::shell::Shell, stop: &std::sync::atomic::AtomicBool) -> Outcome {
     use crate::memgate::DisplayMode;
     let facts = shell.screen_facts();
     crate::screen::set_facts(facts.clone());
@@ -389,15 +465,38 @@ pub fn maybe_run(shell: &mut crate::shell::Shell, stop: &std::sync::atomic::Atom
         publish_fallback(facts, "no single graphics card has two connected displays");
         return Outcome::NotUsed;
     };
-    let drm = match crate::display::kms::RealDrm::open(&card, is_windowed()) {
-        Ok(d) => d,
-        Err(e) => {
-            log::info!("shell: not taking over the displays ({e}); using the framebuffer");
-            publish_fallback(facts, &e);
-            return Outcome::NotUsed;
+    let quiet = crate::display::handover::quiet();
+    // a quiet start (the display is already up): the card handle the supervisor kept is taken over when there is one, for this card
+    let kept = crate::display::handover::take_adopt().and_then(|(fd, kept_card)| {
+        if kept_card != card {
+            log::info!("display step: the kept handle is of {kept_card}, the displays are on {card}: it is let go of");
+            crate::display::kms::RealDrm::discard(fd);
+            return None;
+        }
+        log::info!("display step: taking over the kept handle of {card} begins");
+        match crate::display::kms::RealDrm::adopt(fd, &card) {
+            Ok(d) => Some(d),
+            Err(e) => {
+                log::warn!("display step: the kept handle could not be taken over ({e}); the card is opened instead");
+                None
+            }
+        }
+    });
+    let drm = match kept {
+        Some(d) => d,
+        None => {
+            log::info!("display step: opening {card} and becoming its master begins");
+            match crate::display::kms::RealDrm::open(&card, is_windowed()) {
+                Ok(d) => d,
+                Err(e) => {
+                    log::info!("shell: not taking over the displays ({e}); using the framebuffer");
+                    publish_fallback(facts, &e);
+                    return Outcome::NotUsed;
+                }
+            }
         }
     };
-    let kms = match Kms::open(drm, DisplayConfig::default(), features.max_displays) {
+    let kms = match Kms::open_with(drm, DisplayConfig::default(), features.max_displays, quiet) {
         Ok(k) => k,
         Err(e) => {
             log::info!("shell: could not set up the displays ({e}); using the framebuffer");
@@ -405,6 +504,7 @@ pub fn maybe_run(shell: &mut crate::shell::Shell, stop: &std::sync::atomic::Atom
             return Outcome::NotUsed;
         }
     };
+    crate::display::handover::note_open(kms.raw_fd(), &card);
     log::info!("shell: {} displays driven by the shell through {card}: {}", kms.plan().outputs.len(), kms.plan().outputs.iter().map(|o| format!("{} {}x{}+{}+{}", o.name, o.w(), o.h(), o.x, o.y)).collect::<Vec<_>>().join(", "));
     Outcome::Ran(run_loop(shell, kms, stop, features.max_displays))
 }
@@ -436,13 +536,19 @@ fn run_loop(shell: &mut crate::shell::Shell, mut kms: Kms<crate::display::kms::R
     let _ = max_displays;
     crate::touchmap::init(&shell.display_dir());
     crate::padtrace::publish_for_dev(); // the sweep trace (`iyakki dev pad trace`) is published from this shell
-    // the text console stays off while the shell owns the screens
-    std::mem::forget(crate::backend::GraphicsMode::enter());
+    // the text console stays off while the shell owns the screens; a quiet start finds it so and makes no console call at all (F-SPLIT-60)
+    if crate::display::handover::quiet() {
+        log::info!("console: left as it is (the display was already up)");
+    } else {
+        log::info!("display step: console graphics mode check begins");
+        std::mem::forget(crate::backend::GraphicsMode::enter());
+    }
     let plan_shared = Mutex::new(kms.plan().clone());
     let (tx, rx) = mpsc::channel::<(Option<usize>, Event)>();
     let pointer: Mutex<(i32, i32)> = Mutex::new((0, 0));
     let quit = AtomicBool::new(false);
     let mut user_loaded: Option<String> = None;
+    let mut first_frame_said = false;
     std::thread::scope(|sc| {
         let (b0, b1) = kms.plan().bounds();
         let (plan_shared, pointer, quit) = (&plan_shared, &pointer, &quit);
@@ -518,6 +624,8 @@ fn run_loop(shell: &mut crate::shell::Shell, mut kms: Kms<crate::display::kms::R
                 for k in keys_before.iter().filter(|k| !devs.iter().any(|d| d.finger_key() == Some(k.as_str()))) {
                     batch.extend(st.touch_gone(k));
                 }
+                // a finger held still opens the context menu at the hold time, while it is down
+                batch.extend(st.touch_tick());
                 {
                     for ev in batch {
                         // the pointer lives on the arrangement: pull it back onto an output and tell the display it is on
@@ -555,6 +663,7 @@ fn run_loop(shell: &mut crate::shell::Shell, mut kms: Kms<crate::display::kms::R
         let mut last_render = Instant::now();
         let mut last_tick = Instant::now();
         let mut last_req = Instant::now();
+        let mut housekeeping = HousekeepingSeen::default();
         let mut last_look = Instant::now();
         let mut seen_gen = u64::MAX;
         let mut seen_calib = 0u64;
@@ -611,21 +720,26 @@ fn run_loop(shell: &mut crate::shell::Shell, mut kms: Kms<crate::display::kms::R
             if last_req.elapsed() >= Duration::from_millis(200) {
                 last_req = Instant::now();
                 let reqs = hub().take_requests();
+                let mut acted = !reqs.is_empty();
                 kms.process_requests(reqs, now);
                 match kms.tick_trial(now) {
-                    Ok(true) => log::info!("shell: the new display settings were not kept; the old ones are back"),
+                    Ok(true) => {
+                        acted = true;
+                        log::info!("shell: the new display settings were not kept; the old ones are back")
+                    }
                     Ok(false) => {}
                     Err(e) => log::warn!("shell: going back to the old display settings failed: {e}"),
                 }
                 for cfg in kms.take_kept() {
+                    acted = true;
                     if let Some(u) = shell.current_user() {
                         let _ = outputs::save(&shell.display_dir(), &u, &cfg);
                     }
                 }
                 let mut st = kms.status(now);
                 st.notes.extend(Vec::<String>::new());
-                hub().set_status(st);
-                dirty = true;
+                hub().set_status(st.clone());
+                dirty |= housekeeping_wants_frame(&mut housekeeping, &st, acted, hub().identifying(now));
             }
             if last_look.elapsed() >= Duration::from_secs(1) {
                 last_look = Instant::now();
@@ -662,20 +776,54 @@ fn run_loop(shell: &mut crate::shell::Shell, mut kms: Kms<crate::display::kms::R
                         crate::screentap::present(shell, f.width(), f.height(), f.rgba());
                     }
                 }
+                let mut shown_all = false;
                 for k in 0..frames.len() {
                     let ptr = ptr_now.filter(|(d, _, _)| *d == k || kms.plan().mirror).map(|(_, lx, ly)| (lx, ly, crate::backend::cursor_scale(frames[k].width(), frames[k].height())));
                     let (w, h) = (frames[k].width() as usize, frames[k].height() as usize);
-                    if let Err(e) = kms.present_shaped(k, frames[k].rgba(), w, h, ptr, shell.pointer()) {
-                        log::warn!("shell: showing a frame failed ({e}); flipping off");
-                        kms.stop_flipping();
+                    match kms.present_shaped(k, frames[k].rgba(), w, h, ptr, shell.pointer()) {
+                        Ok(()) => shown_all = true,
+                        Err(e) => {
+                            log::warn!("shell: showing a frame failed ({e}); flipping off");
+                            kms.stop_flipping();
+                        }
                     }
+                }
+                if shown_all && !first_frame_said {
+                    // the supervisor's health sign of a restart: this program's first frame is on the screen (F-SPLIT-60)
+                    first_frame_said = true;
+                    crate::display::handover::note_first_frame();
+                    log::info!("shell: first frame presented through the card");
                 }
                 ptr_shown = ptr_now;
             }
         }
         quit.store(true, Ordering::Relaxed);
     });
+    if stop.load(Ordering::Relaxed) {
+        // the program was asked to stop (a restart of it, a live push): the picture stays on the screen for the next one
+        log::info!("display step: the program stops and leaves its last picture on the screen (no CRTC switched off, the card is not dropped)");
+        kms.leave_picture();
+    }
     Ok(())
+}
+
+/// What the 200 ms housekeeping pass saw last time.
+#[derive(Default)]
+struct HousekeepingSeen {
+    status: Option<Status>,
+    identify: bool,
+}
+
+/// Whether the housekeeping pass needs a new frame: a request was carried out, what Settings shows changed, or the identify card is up (or just went).
+/// (KI-32201: it used to say yes every pass, which drew and flipped a quiet 4K screen five times a second.)
+fn housekeeping_wants_frame(seen: &mut HousekeepingSeen, st: &Status, acted: bool, identifying: bool) -> bool {
+    let changed = seen.status.as_ref() != Some(st);
+    let card = identifying || seen.identify;
+    if changed {
+        seen.status = Some(st.clone());
+    }
+    seen.identify = identifying;
+    changed || acted || card
 }
 
 #[cfg(test)]

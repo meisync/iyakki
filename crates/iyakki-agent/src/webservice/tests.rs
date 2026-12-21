@@ -174,15 +174,12 @@ struct FakeSource {
 impl ToolSource for FakeSource {
     fn tools_for(&self, _: &Principal) -> Arc<dyn Tools> {
         // the same wrapper the real source adds (`deploy_team_host`), over a backend that records what it was told to apply
-        Arc::new(crate::hostservicetools::TeamHostTools::new(Arc::new(FakeTools { executed: self.executed.clone() }), Arc::new(FakeHostBackend { executed: self.executed.clone() })))
+        Arc::new(crate::hostservicetools::TeamHostTools::new(Arc::new(FakeTools { executed: self.executed.clone() }), Arc::new(FakeTools { executed: self.executed.clone() })))
     }
 }
 
-struct FakeHostBackend {
-    executed: Arc<Mutex<Vec<String>>>,
-}
-
-impl crate::hostservicetools::Backend for FakeHostBackend {
+/// (The same double is the team-host backend: both only record what they were told to apply.)
+impl crate::hostservicetools::Backend for FakeTools {
     fn preview(&self, team: &str, name: &str) -> Result<String, String> {
         Ok(format!("kind: Service\nmetadata: {{name: {name}, namespace: {team}}}"))
     }

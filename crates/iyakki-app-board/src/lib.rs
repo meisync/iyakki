@@ -243,6 +243,7 @@ impl BoardApp {
             detail: AgentDetail::default(),
             policy: "ask".into(),
         };
+        app.columns_first = app.port.first_view().unwrap_or(false);
         app.reload();
         app
     }
@@ -456,6 +457,8 @@ impl BoardApp {
             return;
         }
         self.open = Some(id.to_string());
+        // the List highlights the row whose details are shown, whichever view the press came from (KI-49810); a row the filter hides leaves it where it was
+        self.list.cursor_to(id);
         // inside the AI IDE the IDE's own board model follows the row, so its Board tab's menu and keys act on it (F-SDK-6200); outside, nobody is told
         if self.snap.hosted {
             let _ = self.port.hand_off(&HostAct::Select(id.to_string()));
@@ -683,10 +686,33 @@ impl BoardApp {
         let (th, m) = (*cx.colors(), cx.metrics());
         let body = m.size(TypeRole::Body);
         let mut y = area.y;
-        let t = fit(c, m.size(TypeRole::Caption), &format!("{} \u{b7} {}", self.snap.name, self.snap.totals), TextStyle::Regular, area.w);
+        let cap = m.size(TypeRole::Caption);
         if !self.snap.name.is_empty() {
-            c.text(area.x, y, m.size(TypeRole::Caption), th.muted, &t, TextStyle::Regular);
-            y += m.size(TypeRole::Caption) * ROW_EM;
+            let one = format!("{} \u{b7} {}", self.snap.name, self.snap.totals);
+            if c.measure(cap, &one, TextStyle::Regular) <= area.w || self.snap.totals.is_empty() {
+                let t = fit(c, cap, &one, TextStyle::Regular, area.w);
+                c.text(area.x, y, cap, th.muted, &t, TextStyle::Regular);
+                y += cap * ROW_EM;
+            } else {
+                // KI-48261: too long for one line: the name takes a line and the totals flow over the next ones, whole parts at a time (the Impl and Test numbers
+                // are the end of it and are never the part that is cut off)
+                let mut lines = vec![self.snap.name.clone()];
+                let mut cur = String::new();
+                for part in self.snap.totals.split(" \u{b7} ") {
+                    let next = if cur.is_empty() { part.to_string() } else { format!("{cur} \u{b7} {part}") };
+                    if !cur.is_empty() && c.measure(cap, &next, TextStyle::Regular) > area.w {
+                        lines.push(std::mem::replace(&mut cur, part.to_string()));
+                    } else {
+                        cur = next;
+                    }
+                }
+                lines.push(cur);
+                for line in &lines {
+                    let t = fit(c, cap, line, TextStyle::Regular, area.w);
+                    c.text(area.x, y, cap, th.muted, &t, TextStyle::Regular);
+                    y += cap * ROW_EM;
+                }
+            }
         }
         y += m.gap(Space::Xs);
         if y + self.tabs.height(c, &m, area.w) <= area.bottom() {
@@ -922,6 +948,11 @@ impl UiApp for BoardApp {
         true
     }
 
+    /// KI-41400: the mouse drags the graph as a finger does (pan, move a box, join by the handle).
+    fn wants_mouse_drag(&self) -> bool {
+        true
+    }
+
     fn wants_all_keys(&self) -> bool {
         true
     }
@@ -938,6 +969,11 @@ impl UiApp for BoardApp {
         if matches!(ev, UiEvent::Tick) {
             if self.dialog.is_none() {
                 self.poll_file();
+            }
+            // what the AI IDE has to say about an agent it was asked to start (that it started, or why it could not) is shown, and the agents are read again
+            if let Some((text, ok)) = self.port.take_said() {
+                self.say(&text, ok);
+                self.refresh_extras();
             }
             return Flow::Stay;
         }
@@ -969,6 +1005,8 @@ impl UiApp for BoardApp {
                     }
                 }
             }
+            // KI-42401: a sideways step of a wheel or a trackpad moves the graph sideways, as the up and down step moves it up and down
+            UiEvent::WheelX(n) if self.screen == Screen::Graph => self.gview.pan_by(*n as f32 * GRAPH_STEP, 0.0),
             UiEvent::Gesture(g) if self.screen == Screen::Graph => self.graph_gesture(g),
             UiEvent::Gesture(g) if matches!(self.screen, Screen::Columns | Screen::Phases | Screen::Review | Screen::Agents | Screen::Tests | Screen::Agent) => {
                 self.vscroll.gesture(g);

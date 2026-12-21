@@ -105,6 +105,9 @@ impl DoctorApp {
     }
 }
 
+/// The safety redraw of a settled Doctor (ms), the same as the quiet SDK apps.
+const DOCTOR_IDLE_NET_MS: u64 = 5000;
+
 impl App for DoctorApp {
     fn title(&self) -> &'static str {
         self.tile.title()
@@ -150,6 +153,16 @@ impl App for DoctorApp {
         let held = Held { admin: self.tile.admin };
         let mut pane = Pane { tab: &mut self.manual, port: &held, now: self.parts.now.clone() };
         self.tile.wants_redraw(&Bridge { port: &held, parts: &self.parts, st: &self.st }, &mut pane)
+    }
+    /// KI-34400: nothing on the screen moves once the checks are in (an answer, a key or the manual tab's change asks for its own frame through
+    /// `wants_redraw`); only the dots of "still checking" do. The trait default (100 ms) drew a 4K screen ten times a second for nothing.
+    /// To remove: delete this method.
+    fn idle_redraw_ms(&self) -> u64 {
+        if self.tile.checking {
+            100
+        } else {
+            DOCTOR_IDLE_NET_MS
+        }
     }
     fn render(&mut self, g: &mut Gfx, area: R, s: f32, cx: &AppCx, tick: u64) {
         let port = CxPort(cx);

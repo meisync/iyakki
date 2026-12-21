@@ -32,6 +32,9 @@ use crate::wsexec::{Out, Runner};
 
 pub const REACH_TIMEOUT_SECS: u64 = 3;
 pub const OUTPUT_CAP: usize = 256 * 1024;
+/// A pod log kept for the bug evidence: the runner keeps the head of what is cut, and a crash is written at the END of a log, so the read
+/// is wide enough (up to 2000 lines) and the head-and-tail cut is made afterwards by `bugs::write_evidence`.
+pub const LOG_CAP: usize = 8 * 1024 * 1024;
 
 // ------------------------------------------------------------------------------------------------ the executor
 
@@ -75,6 +78,11 @@ impl Kc {
     /// A short read: 8 s to answer.
     pub fn read(&self, args: &[&str]) -> Out {
         self.kubectl(args, 8, 14)
+    }
+
+    /// A pod log: like `read`, with room for a long log so that its last lines (where a crash is written) are not cut off.
+    pub fn read_log(&self, args: &[&str]) -> Out {
+        self.run.run(&std::env::temp_dir(), &self.argv(args, 8), &self.env(), Duration::from_secs(14), LOG_CAP, None)
     }
 }
 

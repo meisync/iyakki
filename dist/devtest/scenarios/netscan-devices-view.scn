@@ -14,11 +14,11 @@ wait app="Net scan" text=you have not seen before|Nothing new|no devices
 shot devices
 expect-not-blank
 expect-state-text first seen|Nothing|no devices
-expect-state-text Trust \(t\)
-expect-state-text Trust all \(T\)
-expect-state-text Name \(r\)
-expect-state-text Forget \(x\)
-expect-state-text Stop watching \(w\)
+expect-state-text Trust
+expect-state-text Trust all
+expect-state-text Name
+expect-state-text Forget
+expect-state-text Stop watching
 key d
 wait app="Net scan" text=NETWORK
 shot back

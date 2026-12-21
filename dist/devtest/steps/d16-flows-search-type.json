@@ -1,0 +1,71 @@
+{
+ "name": "d16: FLOWS, the Search field takes typed text and the list narrows (r10 scratch goes for a word nothing matches), clear brings it back; no flow is run, edited or deleted",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "FLOWS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Search"
+  },
+  {
+   "expect-control": "New flow"
+  },
+  {
+   "expect-control": "Run"
+  },
+  {
+   "tap": "Search"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "type": "zzqqnothing"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "screenshot": "d16-flows-search-nothing.png"
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "expect-no-text": "r10 scratch"
+  },
+  {
+   "clear": "field"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect-control": "Search"
+  },
+  {
+   "expect-control": "Templates"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

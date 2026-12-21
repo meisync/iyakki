@@ -37,12 +37,16 @@ pub fn entries(cx: &dyn ChatPort, env: &Env) -> Vec<Entry> {
     let mut v = Vec::new();
     {
         let (runs, user) = (cx.runs(), env.user.clone());
-        v.push(Entry::read("Runs", "runs_list", "List the person's recorded agent runs, newest first: id, status, when, tool calls, the first words of the request and the task, agent and row of a task's run. Reads only.", no_args(), move |_| {
+        v.push(Entry::read("Runs", "runs_list", "List the person's agent runs: the ones that go on now first (id, `going on now`, the first words), then the recorded ones, newest first: id, status, when, tool calls, the first words of the request and the task, agent and row of a task's run. Reads only.", no_args(), move |_| {
             let list = runs.list(&user);
-            if list.is_empty() {
+            // KI-49824: the person's runs that go on come first, with the id `runs_stop` takes (a run is recorded only when its turn ends)
+            let going: Vec<String> = runs.live().into_iter().filter(|r| r.user == user).map(|r| format!("{} · going on now · {}", r.id, one_line(&r.prompt, 80))).collect();
+            if list.is_empty() && going.is_empty() {
                 return Ok("No agent runs yet.".into());
             }
-            Ok(list
+            Ok(going
+                .into_iter()
+                .chain(list
                 .iter()
                 .take(LIST_MAX)
                 .map(to_meta)
@@ -50,6 +54,7 @@ pub fn entries(cx: &dyn ChatPort, env: &Env) -> Vec<Entry> {
                     let task = m.task_label();
                     format!("{} · {} · {} UTC · {} tool call{} · {}{}", m.id, m.status, fmt_time(m.started), m.tool_calls, if m.tool_calls == 1 { "" } else { "s" }, one_line(&m.prompt, 80), if task.is_empty() { String::new() } else { format!(" · {task}") })
                 })
+                )
                 .collect::<Vec<_>>()
                 .join("\n"))
         }));

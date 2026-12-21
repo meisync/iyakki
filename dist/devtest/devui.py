@@ -268,9 +268,23 @@ def chord_refusal(chord, st):
     return key_refusal(chord, st)
 
 
+SETTINGS_SIDEBAR_PAGES = ("power",)  # pages of Settings whose name is on the forbidden list but which only show text (KI-26602)
+
+
+def is_settings_sidebar_page(label, st):
+    """True when `label` names a Settings page in the sidebar (x under 320): every button of that name is in the sidebar and Settings is in front.
+    The top-bar Power menu button (or any other place) does not count."""
+    if st is None or st.app.lower() != "settings" or label.strip().lower() not in SETTINGS_SIDEBAR_PAGES:
+        return False
+    same = [b for b in st.buttons if b.label.strip().lower() == label.strip().lower()]
+    return bool(same) and all(b.x < 320 for b in same)
+
+
 def tap_refusal(label, st):
     if st is not None and SIGNED_OUT_APPS.search(st.app) and st.app.lower() != "settings":
         return "the screen shows %r (not signed in)" % st.app
+    if label and is_settings_sidebar_page(label, st):
+        return None
     if label and DANGEROUS_LABELS.search(label):
         return "target %r looks like a power, sign-out or delete action" % label
     return None

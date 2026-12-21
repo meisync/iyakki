@@ -107,3 +107,54 @@ fn an_account_without_the_chat_right_is_refused_at_all_three_doors() {
     }
     assert!(h.accounts.lines().join("\n").contains("chat_"), "the refusals are audited");
 }
+
+/// F-SDK-9942, Test 70 (2026-12-19, AMD host): the doors through a REAL external client: `curl` on the live TLS listener (a real socket and a real handshake, the certificate
+/// of the service not checked as it is the machine's own), login, install of a bundle, then `chat.models`, `chat.send` and a refusal. Only the model is a script.
+/// Not run: a real model, a browser page that holds the bundle.
+#[test]
+fn a_real_curl_calls_the_doors_over_the_live_tls_listener_and_the_wrong_person_and_the_missing_cap_are_refused() {
+    use std::process::{Command, Stdio};
+    if !iyakki_testkit::require_or_skip("curl", Command::new("curl").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())) {
+        return;
+    }
+    let h = harness("tile-host", |_| {});
+    let base = format!("https://127.0.0.1:{}", h.svc.local_addr().port());
+    let curl = |method: &str, path: &str, token: Option<&str>, body: Option<Value>| -> (u16, Value) {
+        let mut a: Vec<String> = vec!["-sk".into(), "-m".into(), "10".into(), "-w".into(), "\n%{http_code}".into(), "-X".into(), method.into(), "-H".into(), "Content-Type: application/json".into()];
+        if let Some(t) = token {
+            a.extend(["-H".into(), format!("Authorization: Bearer {t}")]);
+        }
+        if let Some(b) = body {
+            a.extend(["--data-binary".into(), b.to_string()]);
+        }
+        a.push(format!("{base}{path}"));
+        let out = Command::new("curl").args(&a).output().expect("curl ran");
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        let (b, code) = text.rsplit_once('\n').unwrap_or((&text, "0"));
+        (code.trim().parse().unwrap_or(0), serde_json::from_str(b).unwrap_or(Value::Null))
+    };
+    let login = |name: &str, pw: &str| -> String {
+        let (s, v) = curl("POST", "/api/v1/login", None, Some(json!({"name": name, "password": pw})));
+        assert_eq!(s, 200, "{v}");
+        v["token"].as_str().unwrap().to_string()
+    };
+    let (root, ann) = (login("root", "root-password-1"), login("ann", "ann-password-1"));
+    let index = "<!doctype html><html><body><script src=\"/tiles/bridge.js\"></script></body></html>";
+    let (s, v) = curl("POST", "/api/v1/tile-bundles", Some(&root), Some(json!({"id": "door", "title": "Chat door", "caps": ALL, "files": [{"name": "index.html", "base64": b64(index.as_bytes())}]})));
+    assert_eq!(s, 200, "{v}");
+    let (s, v) = curl("POST", "/api/v1/tile-bundles/door/call", Some(&ann), Some(json!({"call": "chat.models", "args": {}})));
+    assert_eq!(s, 200, "{v}");
+    assert!(v["value"]["models"].is_array(), "{v}");
+    h.script.turns.lock().unwrap().push_back(final_turn("hello over a real socket"));
+    let (s, v) = curl("POST", "/api/v1/tile-bundles/door/call", Some(&ann), Some(json!({"call": "chat.send", "args": {"prompt": "say hello", "tools": "none"}})));
+    assert_eq!(s, 200, "{v}");
+    assert!(v["value"]["id"].as_str().is_some_and(|i| !i.is_empty()), "{v}");
+    iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || h.script.turns.lock().unwrap().is_empty());
+    // no token: refused before the door; a wrong run id: a sentence
+    assert_eq!(curl("POST", "/api/v1/tile-bundles/door/call", None, Some(json!({"call": "chat.models", "args": {}}))).0, 401);
+    let (s, v) = curl("POST", "/api/v1/tile-bundles/door/call", Some(&ann), Some(json!({"call": "chat.stop", "args": {"id": "../x"}})));
+    assert_eq!(s, 400, "{v}");
+    assert!(v.to_string().contains("that is not a run id"), "{v}");
+    let lines = h.accounts.lines().join("\n");
+    assert!(lines.contains("tool=chat_models") && lines.contains("tool=chat_send") && !lines.contains("say hello"), "{lines}");
+}

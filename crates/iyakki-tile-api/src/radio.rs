@@ -154,6 +154,31 @@ pub enum RadioState {
 use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
+/// Everything the Radio screen reads at a heartbeat, in ONE answer of the core (2026-12-20: eight separate reads were about 24 round trips on the
+/// thread that draws). `served` is true only when the player itself answered: a lost or unserved call gives the default, with `served` false, and
+/// the reader asks the old way.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RadioSnapshot {
+    pub served: bool,
+    pub state: RadioState,
+    pub cert_problem: Option<CertProblem>,
+    pub active: bool,
+    pub paused: bool,
+    pub volume: u8,
+    pub levels: [f32; BANDS],
+    pub notice: Option<String>,
+    /// The audio add-on is in place (remembered by the core for a few seconds; not a walk of the program folders per read).
+    pub addon_installed: bool,
+    /// The state is a failure whose text says the audio add-on is missing.
+    pub failure_needs_addon: bool,
+}
+
+impl Default for RadioSnapshot {
+    fn default() -> Self {
+        RadioSnapshot { served: false, state: RadioState::Idle, cert_problem: None, active: false, paused: false, volume: 0, levels: [0.0; BANDS], notice: None, addon_installed: true, failure_needs_addon: false }
+    }
+}
+
 /// What the player may use to carry on when a live station drops (F-RADIO-17): the person's current list (the stations the radio may
 /// move on to, in order) and where to write the audit line of a switch (`action`, `subject`). An empty list means no switching.
 #[derive(Clone, Default)]

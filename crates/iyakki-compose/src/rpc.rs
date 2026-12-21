@@ -25,7 +25,8 @@ pub fn served_core_audited(services: Arc<iyakki_agent::services::Services>, user
     let policies = Arc::new(iyakki_chatrun::apps::StorePolicies(users));
     let for_pq = policies.clone();
     let policy_of: Arc<dyn Fn(&str) -> Option<iyakki_sec::policy::Policy> + Send + Sync> = Arc::new(move |u: &str| for_pq.policy_of(u));
-    Arc::new(iyakki_agent::corehandle::AgentCore::new(services).with_policies(policies).with_pq(policy_of, audit))
+    // the media player of SDK apps (the SAMPLE Media pane reads `core_media` of this core): the installation's one player (KI-13101)
+    Arc::new(iyakki_agent::corehandle::AgentCore::new(services).with_policies(policies).with_pq(policy_of.clone(), audit.clone()).with_shared_media(audit.clone(), policy_of.clone()).with_browser_guards(audit, policy_of))
 }
 
 /// The machine handle the UI program's Settings calls run over: the raw handle behind the broker, as the caller `settings` (a built-in app) for
@@ -71,6 +72,8 @@ pub struct RpcRoots {
     audit: Option<Arc<dyn iyakki_agent_api::AuditApi>>,
     accounts: Option<Arc<dyn iyakki_agent_api::AccountsApi>>,
     runs: Option<Arc<dyn RunStarter>>,
+    /// My IYAKKI of a person, built from the core's own context (KI-24700).
+    mine: Option<iyakki_ui_rpc::MineHook>,
     file_scope: Option<Arc<dyn iyakki_core_api::FileScope>>,
     host: Option<Arc<dyn iyakki_core_api::HostApi>>,
     core: Option<Arc<dyn iyakki_core_api::Core>>,
@@ -87,6 +90,7 @@ pub struct RpcRoots {
     work: Option<Arc<dyn iyakki_agent_api::WorkApi>>,
     handsoff: Option<Arc<dyn iyakki_agent_api::HandsOffFacet>>,
     power_read: Option<Arc<dyn iyakki_agent_api::PowerReadFacet>>,
+    sharing: Option<Arc<dyn iyakki_shared::sharing::control::Backend>>,
     checkup_read: Option<Arc<dyn iyakki_agent_api::CheckupFacet>>,
     build_volume: Option<Arc<dyn iyakki_buildvol::BuildVolume>>,
     direct_link: Option<Arc<dyn iyakki_agent_api::DirectLinkB8>>,
@@ -98,6 +102,8 @@ pub struct RpcRoots {
     audio_gate: Arc<iyakki_ui_rpc::AudioGate>,
     /// The card a press at the screen answers at the core (KI-5958).
     press_card: Option<Arc<iyakki_core_api::guarded::GestureCard>>,
+    /// The machine's cameras (default: the installation's hub over this computer's own cameras; a test gives made-up ones).
+    cameras: Option<Arc<dyn iyakki_agent_api::CamerasFacet>>,
 }
 
 impl RpcRoots {
@@ -187,6 +193,11 @@ impl RpcRoots {
         self.checkup_read = Some(c);
         self
     }
+    /// The sharing backend the core serves (default: the real one over the core's data folder; a test gives a made-up machine). KI-45001.
+    pub fn with_sharing(mut self, b: Arc<dyn iyakki_shared::sharing::control::Backend>) -> RpcRoots {
+        self.sharing = Some(b);
+        self
+    }
     pub fn with_power_read(mut self, p: Arc<dyn iyakki_agent_api::PowerReadFacet>) -> RpcRoots {
         self.power_read = Some(p);
         self
@@ -256,6 +267,18 @@ impl RpcRoots {
         self
     }
 
+    /// Serve My IYAKKI of a person from the core's own context (`iyakki_compose::mine_hook`).
+    pub fn with_mine(mut self, h: iyakki_ui_rpc::MineHook) -> RpcRoots {
+        self.mine = Some(h);
+        self
+    }
+
+    /// The cameras the core serves to the UI program instead of this computer's own (a test gives a made-up machine).
+    pub fn with_cameras(mut self, c: Arc<dyn iyakki_agent_api::CamerasFacet>) -> RpcRoots {
+        self.cameras = Some(c);
+        self
+    }
+
     /// The machine's file rules, for the served forms that judge a path (`ServicesHandle::remote_kit` over the socket).
     pub fn with_file_scope(mut self, f: Arc<dyn iyakki_core_api::FileScope>) -> RpcRoots {
         self.file_scope = Some(f);
@@ -318,7 +341,10 @@ impl RpcRoots {
         let hw_firmware: Option<Arc<dyn iyakki_agent_api::HwFirmwareFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b1::RealB1) as Arc<dyn iyakki_agent_api::HwFirmwareFacet>);
         let gpu_page: Option<Arc<dyn iyakki_agent_api::GpuPageFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b2::RealGpuPage) as Arc<dyn iyakki_agent_api::GpuPageFacet>);
         let checkup_read: Option<Arc<dyn iyakki_agent_api::CheckupFacet>> = svc.map(|_| self.checkup_read.clone().unwrap_or_else(|| Arc::new(iyakki_agent::facets_b0::RealB0)));
+        let quick_card: Option<Arc<dyn iyakki_agent_api::QuickInstallFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b0::RealB0) as Arc<dyn iyakki_agent_api::QuickInstallFacet>);
         let power_read: Option<Arc<dyn iyakki_agent_api::PowerReadFacet>> = svc.map(|_| self.power_read.clone().unwrap_or_else(|| Arc::new(iyakki_agent::facets_b2::RealPowerRead::real())));
+        let sharing: Option<Arc<dyn iyakki_shared::sharing::control::Backend>> = svc.map(|s| self.sharing.clone().unwrap_or_else(|| Arc::new(iyakki_agent::sharing::control::FileBackend { data: s.dir().to_path_buf() })));
+        let ide_browser: Option<Arc<dyn iyakki_agent_api::IdeAddressFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b2::RealIdeBrowser) as Arc<dyn iyakki_agent_api::IdeAddressFacet>);
         let sound_probe: Option<Arc<dyn iyakki_agent_api::SoundProbeFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_s6b::RealSoundProbe) as Arc<dyn iyakki_agent_api::SoundProbeFacet>);
         // the core's own firewall engine and blocked-connection log, as the UI program's Firewall pages read and change it (F-SPLIT-10)
         let firewall: Option<Arc<dyn iyakki_fw::remote::FirewallApi>> = Some(Arc::new(iyakki_fw::remote::LocalFirewall::global()));
@@ -382,6 +408,14 @@ impl RpcRoots {
         // the core's browser-profile store and its screen lock (KI-1097): the vault key never crosses the socket
         let profile_store: Option<Arc<dyn iyakki_agent_api::ProfileStoreFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b2::RealProfileStore) as Arc<dyn iyakki_agent_api::ProfileStoreFacet>);
         let profile_lock: Option<Arc<dyn iyakki_agent_api::ProfileLockFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b3::RealProfileLock) as Arc<dyn iyakki_agent_api::ProfileLockFacet>);
+        // the machine's cameras for the UI program's CAMERAS app: the installation's hub of the core, never a camera opened by the program (F-SDK-1442, KI-28303)
+        let cameras: Option<Arc<dyn iyakki_agent_api::CamerasFacet>> = svc.map(|s| {
+            if let Some(c) = &self.cameras {
+                return c.clone();
+            }
+            let scope: Arc<dyn iyakki_core_api::FileScope> = self.file_scope.clone().unwrap_or_else(|| Arc::new(iyakki_agent::corehandle::LocalFileScope));
+            Arc::new(crate::cameras_served::CoreCameras::real(s.b4(), self.accounts.clone(), self.audit.clone(), scope, s.dir())) as Arc<dyn iyakki_agent_api::CamerasFacet>
+        });
         let helpers_b4: Option<Arc<dyn iyakki_agent_api::HelpersB4>> = svc.map(|_| Arc::new(iyakki_agent::facets_b4::RealHelpersB4) as Arc<dyn iyakki_agent_api::HelpersB4>);
         let helpers_b6: Option<Arc<dyn iyakki_agent_api::HelpersB6>> = svc.map(|_| Arc::new(iyakki_agent::facets_b6::RealHelpersB6) as Arc<dyn iyakki_agent_api::HelpersB6>);
         // the core-owned audio objects: the core's own voice settings, play command, microphone and story reader behind one gate for the whole machine (F-SDK-6710)
@@ -398,7 +432,7 @@ impl RpcRoots {
         let avaddon: Option<Arc<dyn iyakki_agent_api::AvAddonFacet>> = svc.map(|_| Arc::new(iyakki_agent::facets_b3::RealAvAddon) as Arc<dyn iyakki_agent_api::AvAddonFacet>);
         // the Apple keyboard keys follow the core's own saved settings: the screen names no folder and no settings (KI-1097)
         let keyboard_apple: Option<Arc<dyn iyakki_agent_api::KeyboardAppleFacet>> = svc.map(|s| Arc::new(iyakki_agent::facets_b2::SavedKeyboardApple::new(s.clone())) as Arc<dyn iyakki_agent_api::KeyboardAppleFacet>);
-        iyakki_ui_rpc::ServedParts { audio, settings, direct_link, browser_headers, helpers_b4, helpers_b6, helpers_b7, av_build, ai_profile, scene, avaddon, keyboard_apple, profile_store, profile_lock, cluster_registry, lemonade_compute, dict_fix, proc_owner, git, exec, tool_wraps, workspace_locks, context_intent, host_engines, ntp, calendar_store, update_centre, feature_ledger, work, handsoff, build_volume, hw_firmware, gpu_page, power_read, checkup_read, sound_probe, firewall, shares, player, webengine, ext_login, web_graphics, client_media, browser_source, accounts: self.accounts.clone(), file_scope: self.file_scope.clone(), host: self.host.clone(), core: self.core.clone(), core_terminal, secret_store, devmode: Some(Arc::new(iyakki_agent::agentfacets::RealDevMode)), devmode_api: svc.map(|s| iyakki_agent::devmode::facet::open(s.dir())) }
+        iyakki_ui_rpc::ServedParts { audio, settings, direct_link, browser_headers, helpers_b4, helpers_b6, helpers_b7, av_build, ai_profile, scene, avaddon, keyboard_apple, profile_store, profile_lock, cluster_registry, lemonade_compute, dict_fix, proc_owner, git, exec, tool_wraps, workspace_locks, context_intent, host_engines, cameras, ntp, calendar_store, update_centre, feature_ledger, work, handsoff, build_volume, hw_firmware, gpu_page, power_read, sharing, ide_browser, checkup_read, quick_card, sound_probe, firewall, shares, player, webengine, ext_login, web_graphics, client_media, browser_source, accounts: self.accounts.clone(), file_scope: self.file_scope.clone(), host: self.host.clone(), core: self.core.clone(), core_terminal, secret_store, devmode: Some(Arc::new(iyakki_agent::agentfacets::RealDevMode)), devmode_api: svc.map(|s| iyakki_agent::devmode::facet::open(s.dir())) }
     }
 
     /// The names of the roots a host built over these services would register (what a UI can ask for), sorted.
@@ -485,6 +519,9 @@ impl RpcRoots {
             // the platform calls that name the install's services as an `Arc<dyn Any>` are given the core's own (D-SPLIT-03-APPS2)
             let any: Arc<dyn std::any::Any + Send + Sync> = ServicesHandle::as_any_arc(real.clone());
             h = h.with_services(any);
+            if let Some(m) = &self.mine {
+                h = h.with_mine(m.clone());
+            }
             {
                 let real = real.clone();
                 h = h.with_radio_person(Arc::new(move |who: &str| {

@@ -8,7 +8,7 @@ use crate::theme::{self, ThemeId};
 use crate::ui::{TextField, ACCENT_MAIN};
 
 fn hit(x: f32, y: f32, w: f32, h: f32, ev: Event, label: &str) -> Hit {
-    Hit { rect: R::new(x, y, w, h), ev, label: label.into(), release: false }
+    Hit { rect: R::new(x, y, w, h), ev, label: label.into(), release: false, passive: false }
 }
 
 #[derive(Default)]

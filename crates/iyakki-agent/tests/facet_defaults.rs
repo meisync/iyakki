@@ -96,6 +96,17 @@ const ALLOWED: &[&str] = &[
     "ExtLoginFacet::remove_account",
     "ExtLoginFacet::revoke_vaulted",
     "ExtLoginFacet::set_default_account",
+    // My IYAKKI of the split UI (KI-24700): the model line and the start are built from the CORE's own context (the account's policy, the machine's host, the MCP servers, the microphone,
+    // the Chat's kept pick), which the agent's facet does not hold. The core serves them through `iyakki_ui_rpc::MineHook` (`iyakki_compose::mine_hook`, served_mine.rs); a core without the
+    // hook answers MINE_NOT_SERVED and the caller starts the worker itself (`voice_assistant_spawn`, which ServicesB4 does override). Overriding them here would copy the core's state.
+    // The cameras are served by the CORE (`iyakki_compose::cameras_served::CoreCameras`, over the UI socket; KI-28303), because the camera hub, the grants and the vault live there. The
+    // agent's own process has no hub: `AgentFacetsB2::cameras` stays at the "not served" default there, and the CAMERAS app takes the core's source when its own process has none.
+    "AgentFacetsB2::cameras",
+    // `GpuPageFacet::take_background` (KI-45703): its default reads the static of THIS process, which is exactly right for RealGpuPage, because `refresh_async` runs a thread here and fills that static. Only
+    // the UI program's remote facet must ask the core instead, and it overrides it.
+    "GpuPageFacet::take_background",
+    "ServicesFacetB4::voice_assistant_model",
+    "ServicesFacetB4::voice_assistant_start",
 ];
 
 #[test]

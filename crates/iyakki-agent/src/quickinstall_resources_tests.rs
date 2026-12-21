@@ -18,7 +18,7 @@ fn manifest_of(item: Item) -> String {
         Item::Matrix => matrix::manifest(),
         Item::SeaweedFs => objstore::manifest(&objstore::SEAWEEDFS),
         Item::RustFs => objstore::manifest(&objstore::RUSTFS),
-        Item::Lemonade => lemonade_manifest(),
+        Item::Lemonade => lemonade_manifest_for(8), // the table's 6 is the ceiling, reached on 8 or more CPUs
         Item::Ollama => ollama_cluster::manifest(),
         _ => String::new(),
     }

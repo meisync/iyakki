@@ -31,6 +31,11 @@ pub struct AgentsCfg {
     pub vault_logins: std::collections::BTreeMap<String, String>,
     #[serde(skip)]
     pub vault_locked: bool,
+    /// KI-37000: the core knows no signed-in person yet (no home was handed over), so a look at an agent describes the process's own home, not
+    /// anyone's. Such an answer never says "signed out" and never replaces an answer found for a person (filled in by `Services::agents_cfg`,
+    /// never saved).
+    #[serde(skip)]
+    pub unbound: bool,
 }
 
 impl AgentsCfg {

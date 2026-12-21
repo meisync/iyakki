@@ -57,6 +57,21 @@ class GuardTests(unittest.TestCase):
             self.assertIsNotNone(devui.tap_refusal(l, st("Settings")), l)
         self.assertIsNone(devui.tap_refusal("Display", st("Settings")))
 
+    def test_settings_sidebar_page_power_is_allowed_but_the_top_bar_power_is_not(self):
+        # KI-26602: the Settings page named Power (a sidebar entry, x under 320) is read only; the Power menu button stays refused
+        side = st("Settings", "", buttons=[("Display", 20, 200, 260, 40), ("Power", 20, 260, 260, 40)])
+        self.assertIsNone(devui.tap_refusal("Power", side))
+        self.assertIsNone(devui.tap_refusal("power", side))
+        bar = st("Settings", "", buttons=[("Display", 20, 200, 260, 40), ("Power", 2400, 10, 120, 40)])
+        self.assertIsNotNone(devui.tap_refusal("Power", bar))
+        home = st("Home", "", buttons=[("Power", 20, 260, 260, 40)])
+        self.assertIsNotNone(devui.tap_refusal("Power", home))
+        both = st("Settings", "", buttons=[("Power", 20, 260, 260, 40), ("Power", 2400, 10, 120, 40)])
+        self.assertIsNotNone(devui.tap_refusal("Power", both))
+        for l in ("Power menu", "Restart", "Sign out", "Power off"):
+            self.assertIsNotNone(devui.tap_refusal(l, side), l)
+        self.assertIsNotNone(devui.tap_refusal("Power", st("Chat", "", buttons=[("Power", 20, 260, 260, 40)])))
+
 
 class StateTests(unittest.TestCase):
     def test_parse_and_button_lookup(self):
@@ -237,6 +252,35 @@ class StateTextVerbTests(unittest.TestCase):
         state = st("Disks", lines=[(10, 10, "SD / eMMC . MBR")])
         self.assertEqual(self.run_steps(["shot a", "expect-no-state-text SD / eMMC . SYS", "expect-no-state-text MBR"], state),
                          [("no state text 'SD / eMMC . SYS'", True), ("no state text 'MBR'", False)])
+
+    def test_key_until_presses_the_key_until_the_text_shows_and_stops_after_six(self):
+        """A machine with an internal drive first in DISKS: Down moves to the system drive (KI-44000 style scenario fix)."""
+        seq = [st("Disks", lines=[(10, 10, "internal")]), st("Disks", lines=[(10, 10, "SYSTEM DRIVE")])]
+        keys = []
+
+        class Dev:
+            def state(self_inner):
+                return seq[min(len(keys), 1)]
+
+            def key(self_inner, k):
+                keys.append(k)
+        import tempfile as _t
+        with _t.NamedTemporaryFile("w", suffix=".scn", delete=False, dir=tempfile.gettempdir()) as f:
+            f.write("name: keyuntil-test\ndevices: real\nkey-until Down,Enter SYSTEM DRIVE\n")
+            path = f.name
+        try:
+            builtin_scenarios._register_text(path)
+            t = self.T(seq[0])
+            t.dev = Dev()
+            devui.SCENARIOS["keyuntil-test"]["fn"](t)
+            self.assertEqual(keys, ["Down", "Enter"])
+            keys.clear()
+            seq[:] = [st("Disks", lines=[(10, 10, "internal")])] * 2
+            with self.assertRaises(devui.CheckFailed):
+                devui.SCENARIOS["keyuntil-test"]["fn"](t)
+            self.assertEqual(len(keys), 12)
+        finally:
+            os.unlink(path)
 
     def test_r2_kv260_scenarios_are_registered_with_their_rows(self):
         for n, row in (("devtools-json-base64", "F-SDK-912"), ("devtools-hash-regex", "F-SDK-912"), ("netscan-scan-stop-filters", "F-SDK-923"),

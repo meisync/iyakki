@@ -824,6 +824,36 @@ mod autopilot_in_tasks {
         assert!(root.join("note.txt").exists());
     }
 
+    /// KI-49811 (Lenovo 2026-12-19): each task started from the Board was listed twice (`Agent 1 built-in` and `Agent 2 assistant`, the second with no rows): the task
+    /// registered its agent, then its Autopilot registered one more for its own run. One task is one agent, and the Autopilot's steps go to that agent.
+    #[test]
+    fn a_task_run_by_the_autopilot_is_one_agent_in_the_register_and_its_steps_are_on_it() {
+        let root = repo("ap-one-agent");
+        let script = Arc::new(Script(
+            Mutex::new(
+                vec![
+                    turn("", vec![("a1", "board_add", json!({"prefix": "APP", "title": "Write note.txt with a greeting"}))]),
+                    turn("Planned one step.", vec![]),
+                    turn("", vec![("w1", "write_file", json!({"path": "note.txt", "content": "hi\n"}))]),
+                    turn("Wrote note.txt.", vec![]),
+                    turn("Verified: note.txt exists. Done: 1 row. Blocked: none. You: nothing.", vec![]),
+                ]
+                .into(),
+            ),
+            Mutex::new(vec![]),
+        ));
+        let m = Manager::open(&root, &root.join("FEATURES.md"));
+        m.set_runner(autopilot_runner(parts(script)));
+        let id = m.spawn(NewTask { title: "Greeting".into(), goal: "write a greeting file".into(), rows: vec!["F-A-01".into()], ..Default::default() }).unwrap();
+        done(&m, &id);
+        let d = crate::assign::load(&root);
+        let keys: Vec<(&str, &str)> = d.agents.iter().map(|a| (a.key.as_str(), a.engine.as_str())).collect();
+        assert_eq!(d.agents.len(), 1, "one task, one agent: {keys:?}");
+        let a = d.get(&id).expect("the agent of the task is under the task's id");
+        assert_eq!((a.name.as_str(), a.engine.as_str()), ("Agent 1", "built-in"));
+        assert!(!a.steps.is_empty(), "the Autopilot's steps are on the task's agent");
+    }
+
     #[test]
     fn a_tasks_file_tools_refuse_paths_outside_its_tree_even_when_the_model_asks() {
         let root = repo("ap-jail");

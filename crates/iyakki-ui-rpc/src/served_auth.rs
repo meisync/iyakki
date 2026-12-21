@@ -70,7 +70,11 @@ pub(crate) const RULES: &[Rule] = &[
     rule("ServicesFacetB3", "computer_announce", None, &[Claim::Admins(0)]),
     // the VPN and SSH tunnel managers of a person: the name is the bound account's (KI-3971)
     rule("ServicesFacetB3", "vpn_manager", Some(0), &[]),
+    rule("ServicesFacetB3", "wizard_backend", Some(0), &[]),
     rule("ServicesFacetB4", "ssh_tunnels", Some(0), &[]),
+    // My IYAKKI of a person (KI-24700): the name is the bound account's; the core builds the rest from its own state
+    rule("ServicesFacetB4", "voice_assistant_model", Some(0), &[]),
+    rule("ServicesFacetB4", "voice_assistant_start", Some(0), &[]),
     // the CLI tile's saved connections, host keys and keys of one person: the name is held to the account signed in on the connection
     rule("ServicesHandle", "ssh_host", Some(0), &[]),
     // the kubectl prompt of the K8S tile and the read-only shares of volume folders (F-K8S-33, F-SHARE-15): the account is held to the one signed in and

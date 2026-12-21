@@ -21,7 +21,19 @@ const NO: &str = "No: keep my voice on this computer";
 const YES: &str = "Yes: allow sending my microphone to Google while a session is open";
 
 /// The shortcut names the key row steps through (any valid name can be set by the chat tool).
-pub(super) const KEYS: [&str; 5] = ["Super+V", "Super+G", "Ctrl+Alt+V", "Ctrl+Alt+G", "Super+Shift+V"];
+pub(super) const KEYS: [&str; 6] = ["Super+V", "Super+G", "Ctrl+Alt+V", "Ctrl+Alt+G", "Super+Shift+V", "Ctrl+Shift+Space"];
+
+/// The words of the start-key row: the key in force, and on a Mac keyboard why the default is not Super+V.
+/// (There is no microphone start key to offer: the kernel keymap has only KEY_MICMUTE, which is mute and not start.)
+pub(crate) fn key_row_text(stored: &str, mac_keyboard: bool) -> String {
+    let active = iyakki_shared::geminilive::effective_key(stored, mac_keyboard);
+    let note = if mac_keyboard {
+        if stored == iyakki_shared::geminilive::DEFAULT_KEY { " On Mac keyboards Command is Super; Super+V is paste there, so the default is Ctrl+Alt+V (Control+Option+V). Pick another name to change it." } else { " On Mac keyboards Command is Super and Command+V is paste, so a Super-only name does nothing there; Ctrl+Alt+V is the default." }
+    } else {
+        ""
+    };
+    format!("{active} starts a session; Esc ends it. Press K for the next name.{note}")
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GvRow {
@@ -205,7 +217,7 @@ impl SettingsApp {
                 let live = if geminilive::mic_open() { "A session is open: the microphone is open (red sign)." } else { "No session is open." };
                 ("Status (EXPERIMENTAL)".into(), format!("{live} {} {}", geminilive::latency_text(), geminilive::meter_text(&c, &today)))
             }
-            GvRow::Switch => ("Gemini voice assistant (EXPERIMENTAL)".into(), if c.enabled { format!("On. Start it with {} or the microphone button. Key: {}.", c.key, if key_present { "stored" } else { "not stored (Settings -> Models, key g)" }) } else { "Off (the default). Nothing is sent to Google.".into() }),
+            GvRow::Switch => ("Gemini voice assistant (EXPERIMENTAL)".into(), if c.enabled { format!("On. Start it with {} or the microphone button in the top bar (Esc ends a session). Key: {}.", iyakki_shared::geminilive::effective_key(&c.key, crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac), if key_present { "stored" } else { "not stored (Settings -> Models, key g)" }) } else { "Off (the default). Nothing is sent to Google.".into() }),
             GvRow::Consent => ("Your yes to sending the microphone".into(), match gemini::live_consent_state(&p.data_dir(), &p.user()) {
                 ConsentState::Given { date } => format!("Yes, on {date}. The microphone goes to Google only while a session is open. Press C to take it back."),
                 ConsentState::OtherTier { date, .. } => format!("You said yes on {date} for the other tier: the question is asked again. Press C."),
@@ -217,7 +229,7 @@ impl SettingsApp {
             GvRow::DayCap => ("Daily cap of microphone time".into(), format!("{} seconds a day sent to Google (your own cap; Google's free limit is told plainly when reached).", c.day_cap_secs)),
             GvRow::SpokenCap => ("Spoken reply".into(), format!("At most {} characters are read aloud; the rest stays on the screen.", c.spoken_cap_chars)),
             GvRow::Language => ("Language".into(), format!("{}. Press L for the next language, - for the previous; the first choice is automatic. Sent to Gemini as the speech language and told to it in words. The cost guide (tokens Google reported today, a rough guide) is in the status row.", geminilive::language_name(&c.language))),
-            GvRow::Shortcut => ("Start key".into(), format!("{} starts a session; Esc ends it. Press K for the next name.", c.key)),
+            GvRow::Shortcut => ("Start key".into(), key_row_text(&c.key, crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac)),
             GvRow::Wake => ("Wake phrase hand-off (experimental, opt-in)".into(), if c.wake_handoff { "On: the local wake phrase may open a session. Nothing is sent before it is heard.".into() } else { "Off (the default).".into() }),
             GvRow::Stop => ("Stop now".into(), "Closes the microphone at once and ends any open session.".into()),
         }
@@ -260,5 +272,22 @@ impl SettingsApp {
             g.text(r.x + 12.0 * s, y + 40.0 * s, 13.0 * s, MUTED, &l2, Face::Sans);
             y += rh;
         }
+    }
+}
+
+#[cfg(test)]
+mod key_row_tests {
+    use super::*;
+
+    #[test]
+    fn the_start_key_row_shows_the_key_in_force_and_on_a_mac_keyboard_says_why() {
+        let pc = key_row_text("Super+V", false);
+        assert!(pc.starts_with("Super+V starts a session") && !pc.contains("Command"), "{pc}");
+        let mac = key_row_text("Super+V", true);
+        assert!(mac.starts_with("Ctrl+Alt+V starts a session") && mac.contains("Command is Super") && mac.contains("paste"), "{mac}");
+        let picked = key_row_text("Super+G", true);
+        assert!(picked.starts_with("Super+G starts") && picked.contains("does nothing there"), "{picked}");
+        assert!(key_row_text("Ctrl+Alt+G", true).starts_with("Ctrl+Alt+G starts"));
+        assert!(KEYS.contains(&"Ctrl+Shift+Space") && KEYS.iter().all(|k| iyakki_shared::geminilive::valid_shortcut(k).as_deref() == Ok(*k)));
     }
 }

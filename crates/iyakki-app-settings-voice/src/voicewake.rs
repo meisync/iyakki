@@ -17,9 +17,10 @@ use iyakki_settings_panel::rows::{self, Control as SControl, Group, Row as SRow}
 use iyakki_ui_sdk::cards::Tone as BadgeTone;
 use crate::page::{admin_only, Acts, Body, Meta, Modals, Pg, Status};
 use crate::ports::{WakePort, WakeSwitch};
+use iyakki_ui_sdk::mine::idle_words;
 
 /// The words the search finds the page by.
-pub const KEYWORDS: &str = "wake phrase my iyakki listen hands free microphone sensitivity second check cloud sound spoken approvals echo cancellation experimental opt in";
+pub const KEYWORDS: &str = "wake phrase my iyakki listen hands free microphone sensitivity second check cloud sound spoken approvals confirm by voice yes no echo cancellation experimental opt in";
 
 pub type WakePanel = Pg<Wake>;
 
@@ -29,6 +30,8 @@ const SENS: [&str; 3] = ["low", "normal", "high"];
 pub enum Act {
     Switch(WakeSwitch),
     Sensitivity,
+    ConfirmVoice,
+    Idle,
     Back,
 }
 
@@ -37,13 +40,14 @@ pub enum Kind {}
 
 pub struct Wake {
     port: Box<dyn WakePort>,
+    never_armed: bool,
     status: Status,
     open: Option<Open>,
 }
 
 pub fn panel(port: Box<dyn WakePort>) -> WakePanel {
     let meta = Meta { id: "voicewake", aliases: &["wake"], title: "Wake phrase (experimental)", keywords: KEYWORDS, gate: Gate::EVERYONE, port: "WakePort", deep_links: &[], tools: tools };
-    Pg::new(meta, crate::AREA, crate::GROUP, Wake { port, status: None, open: None })
+    Pg::new(meta, crate::AREA, crate::GROUP, Wake { port, never_armed: false, status: None, open: None })
 }
 
 fn tools() -> Vec<ToolSpec> {
@@ -130,6 +134,8 @@ impl Body for Wake {
         Some(match c {
             'M' => Act::Switch(WakeSwitch::Wake),
             'N' => Act::Sensitivity,
+            'V' => Act::ConfirmVoice,
+            'I' => Act::Idle,
             'T' => Act::Switch(WakeSwitch::Confirm),
             'L' => Act::Switch(WakeSwitch::CloudStream),
             'A' => Act::Switch(WakeSwitch::SpokenApprovals),
@@ -139,9 +145,46 @@ impl Body for Wake {
     }
 
     fn act(&mut self, a: Act, _m: &mut Modals<Kind>) {
+        if !matches!(a, Act::Idle) {
+            self.never_armed = false;
+        }
         match a {
             Act::Back => self.open = Some(Open::Tab("voice".into())),
             Act::Switch(w) => self.switch(w),
+            Act::Idle => {
+                if !admin_only(&*self.port, &mut self.status, "Idle timeout") {
+                    return;
+                }
+                let confirmed = std::mem::take(&mut self.never_armed);
+                match self.port.next_idle(confirmed) {
+                    Ok(n) => {
+                        self.port.audit("voice.assistant", &format!("idle-timeout {n} s"));
+                        self.say(true, if n == 0 { "Stop listening after being idle for: never. My IYAKKI keeps the microphone open until you stop it (the red sign stays on).".to_string() } else { format!("Stop listening after being idle for: {}.", idle_words(n)) });
+                    }
+                    Err(e) if e == crate::ports::NEEDS_CONFIRM => {
+                        self.never_armed = true;
+                        self.say(false, "Never keeps the microphone open until you stop it. Press I (or the row) again to confirm, anything else leaves the timeout as it is.");
+                    }
+                    Err(e) => self.say(false, e),
+                }
+            }
+            Act::ConfirmVoice => {
+                if !admin_only(&*self.port, &mut self.status, "Confirm by voice") {
+                    return;
+                }
+                match self.port.next_confirm_voice() {
+                    Ok(n) => {
+                        self.port.audit("voice.assistant", "confirm-by-voice");
+                        let (word, more) = match n {
+                            0 => ("Off", "every approval card needs a tap, a click or a key"),
+                            2 => ("All ordinary actions", "say yes or no after you tapped Talk"),
+                            _ => ("Low-risk actions only", "say yes or no for opening an app or showing something"),
+                        };
+                        self.say(true, format!("Confirm by voice: {word}: {more}. The vault, keys, passwords, payments, updates, trust, developer mode, permissions, deleting, network and installs always need a tap on the screen."));
+                    }
+                    Err(e) => self.say(false, e),
+                }
+            }
             Act::Sensitivity => {
                 if !admin_only(&*self.port, &mut self.status, "Wake phrase") {
                     return;
@@ -172,6 +215,9 @@ impl Body for Wake {
         let ci = CInk { th: ink.th, m: ink.m };
         let mut y = ink.status(c, 0.0, 0.0, w, &st);
         y = ink.para(c, 0.0, y, w, "EXPERIMENTAL, opt-in and off by default. Not tested on real voices yet: it may miss you or wake by mistake.", iyakki_ui_sdk::size::TypeRole::Body, Tone::Warn, iyakki_ui_sdk::canvas::TextStyle::Bold);
+        y = ink.para(c, 0.0, y, w, "The microphone uses My IYAKKI (default) unless Gemini live voice is turned on in Settings -> Gemini voice and served by the core. My IYAKKI answers with the chat model of Settings -> Models, keeps listening after an answer, and stops by itself when idle.", iyakki_ui_sdk::size::TypeRole::Body, Tone::Muted, iyakki_ui_sdk::canvas::TextStyle::Regular);
+        let mode = if s.wake_on { "Listening mode of the top-bar microphone button: by the wake phrase (experimental); a tap on the button still listens now." } else { "Listening mode of the top-bar microphone button: by tap. Choose the wake phrase (experimental) with the switch below or the small badge on the button." };
+        y = ink.para(c, 0.0, y, w, mode, iyakki_ui_sdk::size::TypeRole::Body, Tone::Muted, iyakki_ui_sdk::canvas::TextStyle::Regular);
         let (state, tone) = if s.wake_on {
             if !s.my_on {
                 ("on, but My IYAKKI is off, so nothing listens".to_string(), Tone::Warn)
@@ -213,6 +259,10 @@ impl Body for Wake {
         let sw = |title: &str, sub: &str, on: bool, which: WakeSwitch, acts: &mut Acts<Act>| if admin { SRow::new(title, sub, SControl::Switch(on), acts.reg(Act::Switch(which))) } else { SRow::new(title, sub, SControl::Value(if on { "on" } else { "off" }.into()), 0) };
         let mut rs = Vec::new();
         rs.push(if admin { SRow::new("Wake sensitivity", "How easily the phrase wakes it.", SControl::Choice(SENS[s.sensitivity.min(2) as usize].to_string()), acts.reg(Act::Sensitivity)) } else { SRow::new("Wake sensitivity", "", SControl::Value(SENS[s.sensitivity.min(2) as usize].to_string()), 0) });
+        let cv = ["Off", "Low-risk actions only", "All ordinary actions"][s.confirm_voice.min(2) as usize];
+        rs.push(if admin { SRow::new("Confirm by voice", "Say yes or no after tapping Talk: off, low-risk actions only (default) or all ordinary actions. Vault, keys, payments, updates, deleting and network always need a tap.", SControl::Choice(cv.to_string()), acts.reg(Act::ConfirmVoice)) } else { SRow::new("Confirm by voice", "", SControl::Value(cv.to_string()), 0) });
+        let idle_now = if s.idle_s == 0 { "never".to_string() } else { idle_words(s.idle_s) };
+        rs.push(if admin { SRow::new("Stop listening after being idle for", "30 seconds, 1 minute (default), 5 minutes or never; never asks once.", SControl::Choice(idle_now), acts.reg(Act::Idle)) } else { SRow::new("Stop listening after being idle for", "", SControl::Value(idle_now), 0) });
         rs.push(sw("Wake second check (experimental)", &format!("The speech-to-text engine must hear the words too. {}", s.counts), s.confirm_on, WakeSwitch::Confirm, acts));
         rs.push(sw("Sound to a cloud machine", "A card asks in every session before microphone sound goes to a cloud machine.", s.cloud_stream, WakeSwitch::CloudStream, acts));
         rs.push(sw("Spoken approvals", "A spoken yes can approve an ordinary ask; the hard-ask list always needs a tap or key.", s.spoken_approvals, WakeSwitch::SpokenApprovals, acts));

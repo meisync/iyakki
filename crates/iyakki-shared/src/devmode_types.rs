@@ -72,6 +72,9 @@ pub struct FwWant {
     pub peers: Vec<String>,
     pub pair_until: i64,
     pub network_wide: bool,
+    /// Peers whose whole /24 is allowed (a computer kept trusted: its address may change with a DHCP renewal).
+    #[serde(default)]
+    pub wide: Vec<String>,
 }
 
 /// An open pairing: the code shown on the screen.
@@ -207,7 +210,7 @@ pub mod trusted {
     impl TrustLevel {
         pub fn covers(self, kind: &str) -> bool {
             match self {
-                TrustLevel::Everything => matches!(kind, "shell" | "patch" | "power" | "kube" | "card" | "app"),
+                TrustLevel::Everything => matches!(kind, "shell" | "patch" | "power" | "kube" | "card" | "app" | "setup"),
                 TrustLevel::App => matches!(kind, "patch" | "kube" | "app"),
                 TrustLevel::Patches => kind == "patch",
             }
@@ -231,7 +234,7 @@ pub mod trusted {
     /// Title of the warning card shown before full trust takes effect.
     pub const FULL_TRUST_TITLE: &str = "Turn on full trust?";
     /// The warning card (person-only, like the switch): plain words, no way to skip it.
-    pub const FULL_TRUST_WARNING: &str = "This lets a connected computer answer every question this computer would ask you, so it can change settings, install and remove software and act on your files without you being asked. Use full trust only on a dedicated development or test machine. Do not turn it on for a computer that holds valuable, sensitive or personal data (your own accounts, vault secrets, private files, other people's data). Every answer is written to the audit log. You can switch it off at any time, and it ends when you sign out.";
+    pub const FULL_TRUST_WARNING: &str = "This lets a connected computer answer every question this computer would ask you, so it can change settings, install and remove software and act on your files without you being asked. Use full trust only on a dedicated development or test machine. Do not turn it on for a computer that holds valuable, sensitive or personal data (your own accounts, vault secrets, private files, other people's data). Every answer is written to the audit log. You can switch it off at any time. If you chose Keep until I switch it off, it stays on after sign-out and restart until you switch it off; a switch with a time ends at that time and at sign-out.";
     pub const FULL_TRUST_ON: &str = "Turn on full trust";
     pub const FULL_TRUST_OFF: &str = "Keep it off";
     /// The one-line reminder under the switch while full trust is on.

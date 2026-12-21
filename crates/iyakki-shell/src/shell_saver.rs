@@ -11,6 +11,10 @@
 //!   blank call; the backlight is switched here, with the previous value kept for a restart after a crash.
 
 use crate::stale_stats::mark_stale;
+
+/// KI-32201: how often (ms) a calm Home is drawn by the safety net alone. A change asks for its own frame (the clock's minute does), and one 4K frame costs
+/// about 60 ms of a core on the Mac mini 2018, so the net is rare.
+pub(crate) const CALM_HOME_NET_MS: u64 = 5000;
 use super::*;
 use iyakki_core_api::PanelOp;
 use crate::saver::{self, IdleMachine, Painter, Stage, Token};
@@ -182,10 +186,11 @@ impl Shell {
         match self.saver.m.stage() {
             Stage::Awake | Stage::Dim if self.tick < self.live_until => self.live_every_ms,
             Stage::Awake | Stage::Dim => match &self.screen {
-                // nothing moves and nothing is drawn over the app: it says how rarely the safety redraw has to come
-                Screen::App(app, _) if self.live_clear() => app.idle_redraw_ms(),
+                // nothing moves and nothing is drawn over the app: it says how rarely the safety redraw has to come (the pointer's place does not matter:
+                // a move asks for its own frame; KI-34800 found the 100 ms net kept for hours by a pointer resting in the header)
+                Screen::App(app, _) if self.overlay_free() => app.idle_redraw_ms(),
                 // an idle Home: nothing moves, a change asks for its own frame (KI-092; the clock text is read at each draw)
-                _ if self.home_is_calm() && matches!(self.saver.m.stage(), Stage::Awake) => 500,
+                _ if self.home_is_calm() && matches!(self.saver.m.stage(), Stage::Awake) => CALM_HOME_NET_MS,
                 _ => 100,
             },
             Stage::Saver => 1000,

@@ -90,8 +90,11 @@ fn status_follows_the_sign_in_in_the_order_of_a_real_boot() {
 
     // (b) the person signs in: what was found is void and the lookup runs again with their home
     let user = "tester9x";
+    // the answer of (a) is marked, so "void" is told from a NEW lookup that already ended: with the person's home and no `expect`
+    // file yet that lookup also finds "sign in", and on a busy host it can end before the next line (KI-31300)
+    svc.ext_status.set(CLAUDE_CODE, Status { installed: true, version: "old-answer".into(), auth: Auth::SignedOut, mode: Mode::Bridged, chip: "sign in".into(), fix: "f".into() });
     svc.on_login(user, "pw", false);
-    assert!(svc.ext_status.get(CLAUDE_CODE).is_none_or(|s| s.auth != Auth::SignedOut || svc.ext_status.busy()), "the old answer is void");
+    assert!(svc.ext_status.get(CLAUDE_CODE).is_none_or(|s| s.version != "old-answer"), "the old answer is void");
     wait_idle(&svc.ext_status);
     let cfg = svc.agents_cfg();
     let home = cfg.env.iter().find(|(k, _)| k == "HOME").unwrap().1.clone();
@@ -126,7 +129,7 @@ fn status_follows_the_sign_in_in_the_order_of_a_real_boot() {
     std::fs::create_dir_all(&ws).unwrap();
     let inv = a.invocation(&Plan { workspace: &ws, prompt: "hi", system: "", model: "sonnet", resume: None, mcp_config: None, key: None, max_turns: 3, no_tools: false });
     assert!(inv.env.contains(&("HOME".into(), home.clone())) && inv.env.contains(&("CLAUDE_CONFIG_DIR".into(), format!("{home}/.claude"))), "{:?}", inv.env);
-    let mut sp = proc::spawn(&["/bin/sh".into(), "-c".into(), format!("{} auth status", claude.display())], &ws, &inv.env, None).unwrap();
+    let mut sp = proc::spawn(&["/bin/sh".into(), "-c".into(), format!("{} auth status", claude.display())], &ws, &inv.env, None, None).unwrap();
     let _ = sp.child.wait();
     let seen = std::fs::read_to_string(bin.join("seen.log")).unwrap();
     let last = seen.lines().last().unwrap();
@@ -318,5 +321,83 @@ fn a_check_with_no_home_handed_over_says_so_which_is_the_ki_9060_shape() {
     let l: Vec<String> = iyakki_shared::extagent::signlog::recent().into_iter().filter(|l| l.contains("auth check") && l.contains("env_from=process")).collect();
     assert!(!l.is_empty(), "{:?}", iyakki_shared::extagent::signlog::recent());
     assert!(l.last().unwrap().contains("HOME=(process: ") && l.last().unwrap().contains("nobody is bound to the core yet"), "{l:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- KI-37000 (HP, pack 1216m, 2026-12-17): signed in, yet Chat said `Claude Code: sign in` with `HOME=/` in every check -------------------------------
+
+/// A status look asked from a screen program crosses the connection as JSON, and the fields the person's home and vault login travel in are never
+/// serialised (they are not saved settings). The core looked with the process's own environment (`HOME=/`) and recorded "signed out".
+fn as_the_screen_program_sends_it(cfg: &AgentsCfg) -> AgentsCfg {
+    serde_json::from_value(serde_json::to_value(cfg).unwrap()).unwrap()
+}
+
+fn done_in(cache: &Arc<StatusCache>, cfg: AgentsCfg) -> Status {
+    let (tx, rx) = std::sync::mpsc::channel();
+    cache.refresh_one(cfg, CLAUDE_CODE, Some(Box::new(move |s: &Status| drop(tx.send(s.clone())))));
+    rx.recv_timeout(Duration::from_secs(60)).expect("the look ended")
+}
+
+#[test]
+fn a_look_asked_from_the_screen_program_is_made_in_the_signed_in_persons_home_not_the_cores() {
+    use iyakki_agent_api::ServicesHandle;
+    let dir = tmp("wire");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let claude = fake(&bin);
+    let svc = crate::services::Services::open(&dir.join("svc"), Arc::new(Off), Arc::new(Off)).unwrap();
+    svc.settings.lock().unwrap().update(|s| s.agents.claude.command = claude.display().to_string()).unwrap();
+    svc.on_login("tester9w", "pw", false);
+    wait_idle(&svc.ext_status);
+    let home = svc.agents_cfg().env.iter().find(|(k, _)| k == "HOME").unwrap().1.clone();
+    std::fs::write(bin.join("expect"), &home).unwrap();
+    // what the screen program holds and sends back after "agent.login.finish": the cfg without the skipped fields
+    let sent = as_the_screen_program_sends_it(&svc.agents_cfg());
+    assert!(sent.env.is_empty(), "the wire drops the home (the fault's precondition)");
+    let handle: &dyn ServicesHandle = &*svc;
+    // the answer found at sign-in (before the login file existed) is the old one: forget it, as the finish of a login does
+    handle.ext_status().invalidate();
+    handle.ext_status().refresh_one(sent.clone(), CLAUDE_CODE);
+    let s = wait_for(&svc.ext_status, |s| s.auth != Auth::Unknown);
+    assert!(s.ready() && matches!(s.auth, Auth::SignedIn(_)), "looked in the person's home: {s:?}");
+    // the chooser's recheck and a full refresh from the screen program give the same answer
+    handle.ext_status().invalidate();
+    handle.ext_status().recheck_after(sent.clone(), CLAUDE_CODE, Duration::ZERO);
+    let s = wait_for(&svc.ext_status, |s| s.auth != Auth::Unknown);
+    assert!(s.ready(), "{s:?}");
+    handle.ext_status().refresh(sent);
+    wait_idle(&svc.ext_status);
+    assert!(svc.ext_status.get(CLAUDE_CODE).unwrap().ready());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_look_made_while_nobody_is_bound_never_replaces_the_answer_found_for_a_person() {
+    let dir = tmp("unbound");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let claude = fake(&bin);
+    let home = dir.join("person");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(bin.join("expect"), home.display().to_string()).unwrap();
+    let mut cfg = AgentsCfg::default();
+    cfg.claude.command = claude.display().to_string();
+    cfg.claude.enabled = true;
+    cfg.env = vec![("HOME".into(), home.display().to_string()), ("CLAUDE_CONFIG_DIR".into(), format!("{}/.claude", home.display()))];
+    let cache = Arc::new(StatusCache::default());
+    assert!(done_in(&cache, cfg.clone()).ready(), "found for the person");
+    // the core's own look (no home handed over, process environment): says nothing about the person
+    let mut nobody = cfg.clone();
+    nobody.env.clear();
+    nobody.unbound = true;
+    let _ = done_in(&cache, nobody.clone());
+    assert!(matches!(cache.get(CLAUDE_CODE).unwrap().auth, Auth::SignedIn(_)), "the person's answer stays: {:?}", cache.get(CLAUDE_CODE));
+    // with nothing known yet the unbound look is stored (nobody is signed in: that is the truth)
+    let fresh = Arc::new(StatusCache::default());
+    let _ = done_in(&fresh, nobody);
+    assert_eq!(fresh.get(CLAUDE_CODE).unwrap().auth, Auth::SignedOut, "{:?}", fresh.get(CLAUDE_CODE));
+    // signing in or out forgets the mark: the next look may replace the answer
+    cache.invalidate();
+    assert!(cache.get(CLAUDE_CODE).is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }

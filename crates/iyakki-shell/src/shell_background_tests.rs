@@ -152,9 +152,12 @@ fn the_two_background_tools_are_offered_to_the_core_only_while_an_app_is_in_the_
     let core = Arc::new(FakeCore::new());
     sh.set_core_for_test(core.clone());
     login(&mut sh, "root", "rootpass12");
+    // with the new screens as the default the closed apps fill the core's 150 tools and the two background tools, added last, are cut (KI-26401): the usual screens here
+    crate::shell::tests::go_classic(&sh, "root", &[]);
     let names = |core: &FakeCore| -> Vec<String> { core.app_tools_fake().listed("root").into_iter().map(|t| t.name).collect() };
     tick(&mut sh, 45);
-    assert!(!names(&core).iter().any(|n| n.starts_with("shell__")), "nothing is in the background: no tool");
+    // the shell's own `tales_show` (KI-24300) is offered with the closed apps' tools; the two tools of the background are not
+    assert!(!names(&core).iter().any(|n| n == "shell__apps_background_list" || n == "shell__app_foreground"), "nothing is in the background: no background tool");
     let (app, _t, _k, _w) = counting();
     sh.show_app_for_test(Box::new(app), PApp::Browser);
     key(&mut sh, Key::Ctrl('M'));

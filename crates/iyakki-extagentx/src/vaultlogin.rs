@@ -248,7 +248,7 @@ pub fn revoke_vaulted(agent: &str, vault: Arc<dyn CredVault>, home: &Path, run_r
     if agent != crate::CLAUDE_CODE {
         return Revoked::NotHeld;
     }
-    let mut folder = match RunFolder::prepare(vault, &home.join(".claude"), run_root) {
+    let mut folder = match RunFolder::prepare_as(vault, &home.join(".claude"), run_root, false) {
         Ok(f) => f,
         Err(e) if e.contains("no Claude Code login") => return Revoked::NotHeld,
         Err(e) => return Revoked::Failed(e),
@@ -300,6 +300,9 @@ pub fn for_run(vault: Arc<dyn CredVault>, home: &Path, run_root: &Path) -> Resul
 
 // ------------------------------------------------------------------------------------------------------------------ the run folder
 
+/// Folders of the program's own folder that are made in the person's folder first and linked into every run folder (the conversations).
+const ALWAYS_LINKED: [&str; 1] = ["projects"];
+
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// A private config folder for one Claude Code run. Dropping it (the run ended, panicked or returned early) does the same as [`RunFolder::finish`].
@@ -315,6 +318,11 @@ impl RunFolder {
     /// Make the folder for a run: the vault's credential in it, the person's other Claude Code files linked in. A locked vault or no login in it
     /// is an `Err` in words, and nothing is made.
     pub fn prepare(vault: Arc<dyn CredVault>, real_cfg: &Path, run_root: &Path) -> Result<RunFolder, String> {
+        Self::prepare_as(vault, real_cfg, run_root, true)
+    }
+
+    /// [`RunFolder::prepare`]; `sessions` false (a sign-out: no conversation is made) leaves the person's folder as it is, even when it does not exist.
+    pub fn prepare_as(vault: Arc<dyn CredVault>, real_cfg: &Path, run_root: &Path, sessions: bool) -> Result<RunFolder, String> {
         let loaded = match vault.get(CLAUDE_VAULT) {
             Ok(v) => v,
             Err(VaultErr::Locked) => return Err(format!("Claude Code's login is kept in your vault, and the vault is locked: {UNLOCK}.")),
@@ -330,6 +338,15 @@ impl RunFolder {
         let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(dir.join(CRED_FILE)).map_err(|_| bad())?;
         f.write_all(me.loaded.as_bytes()).map_err(|_| bad())?;
         drop(f);
+        // KI-32300: the conversations of the program live in `projects/`. That folder exists in the person's own folder BEFORE the run and is linked like the
+        // rest, so a session is written straight to the person's folder (never into a folder that is removed, and never depends on the copy-back at the end)
+        for keep in ALWAYS_LINKED.iter().filter(|_| sessions) {
+            let p = real_cfg.join(keep);
+            if std::fs::symlink_metadata(&p).is_err() {
+                let _ = std::fs::create_dir_all(&p);
+                let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o700));
+            }
+        }
         if let Ok(rd) = std::fs::read_dir(real_cfg) {
             for e in rd.flatten() {
                 let n = e.file_name();
@@ -405,11 +422,15 @@ fn copy_over(src: &Path, dst: &Path) -> std::io::Result<()> {
             std::fs::remove_file(dst)?;
         }
         std::fs::create_dir_all(dst)?;
+        // one entry that cannot be copied does not lose its neighbours (KI-32300): all are tried, the first failure is returned
+        let mut first: Option<std::io::Error> = None;
         for e in std::fs::read_dir(src)? {
-            let e = e?;
-            copy_over(&e.path(), &dst.join(e.file_name()))?;
+            let r = e.and_then(|e| copy_over(&e.path(), &dst.join(e.file_name())));
+            if let Err(err) = r {
+                first.get_or_insert(err);
+            }
         }
-        Ok(())
+        first.map_or(Ok(()), Err)
     } else if meta.is_file() {
         let tmp = dst.with_extension("iyakki-new");
         std::fs::copy(src, &tmp)?;

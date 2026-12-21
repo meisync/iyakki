@@ -90,6 +90,20 @@ fn the_list_shows_the_id_the_title_the_status_and_the_progress_and_the_header_th
     }
 }
 
+/// KI-48261 (third try): a narrow pane never cuts the Test number off the header: the name takes a line and the totals the next, whole.
+#[test]
+fn a_narrow_header_wraps_so_the_test_number_is_always_shown() {
+    let totals = "2573 rows \u{b7} 433 done \u{b7} 1923 partial \u{b7} 192 planned \u{b7} Impl 90% \u{b7} Test 58%";
+    for (w, h) in [(360, 740), (800, 480), (1280, 900)] {
+        let mem = MemBoard::demo();
+        mem.set_totals(totals);
+        let mut host = host_look(&mem, Look::default(), w, h);
+        let l = host.record();
+        assert!(has_text(&l, "Test 58%"), "{w}x{h}: {:?}", l.texts());
+        assert!(has_text(&l, "Impl 90%"), "{w}x{h}: {:?}", l.texts());
+    }
+}
+
 #[test]
 fn the_strip_filters_by_status_with_the_arrows_and_the_number_keys_and_keeps_its_place_after_a_read() {
     let mem = MemBoard::demo();
@@ -265,6 +279,7 @@ fn id_title_hint_and_help_are_the_apps_own_words() {
     let a = BoardApp::new(Box::new(MemBoard::demo()));
     assert_eq!((a.id(), a.title().as_str()), ("board", "Board"));
     assert!(a.hint().contains("Enter open") && a.wants_all_keys() && a.wants_hover() && a.wants_touch());
+    assert!(a.wants_mouse_drag(), "KI-41400: the board graph is dragged by the mouse as by a finger");
     assert_eq!(a.help().len(), HELP.len());
 }
 
@@ -1125,6 +1140,21 @@ fn the_graph_starts_fitted_and_zoom_pan_and_fit_work_from_buttons_keys_wheel_and
 }
 
 #[test]
+fn a_sideways_wheel_or_trackpad_step_moves_the_graph_sideways_ki_42401() {
+    let (_mem, mut h) = rich_host();
+    key(&mut h, 'g');
+    h.record();
+    let before = h.app.graph_pan();
+    h.event(&UiEvent::WheelX(2));
+    assert!(h.app.graph_pan().0 > before.0, "a step to the right moves the drawing sideways: {:?} then {:?}", before, h.app.graph_pan());
+    assert_eq!(h.app.graph_pan().1, before.1, "and not up or down");
+    h.event(&UiEvent::WheelX(-2));
+    assert_eq!(h.app.graph_pan(), before, "a step back puts it back");
+    h.event(&UiEvent::WheelX(0));
+    assert_eq!(h.app.graph_pan(), before);
+}
+
+#[test]
 fn a_big_graph_is_fitted_into_the_window_and_zooming_in_makes_its_nodes_big_enough_to_press() {
     let mem = MemBoard::demo();
     let rows: Vec<_> = (0..12)
@@ -1578,4 +1608,90 @@ fn a_submitted_comment_form_moves_the_row_at_once_and_fades_out_after() {
     assert!(has_text(&h.record(), "Why is F-APP-05 partial?"));
     h.tick(9000);
     assert!(!has_text(&h.record(), "Why is F-APP-05 partial?"));
+}
+
+#[test]
+fn a_button_chooses_the_view_a_wide_pane_opens_on_and_the_port_keeps_it_for_the_next_window() {
+    // F-SDK-3101: the choice was reachable only by a chat tool, and the tool kept it in the window alone.
+    let mem = rich();
+    let mut h = host_look(&mem, Look::default(), 1280, 720);
+    h.record();
+    assert_eq!(h.app.screen(), Screen::List);
+    assert!(has_text(&h.record(), "Opens on: List"), "{:?}", names(&h.record()));
+    tap(&mut h, "Opens on: List");
+    assert!(has_text(&h.record(), "Opens on: Columns"), "the button says what it chose");
+    assert!(mem.asked().iter().any(|a| a == "first_view columns"), "{:?}", mem.asked());
+    // a new window over the same port opens on the columns, a narrow one on the list
+    let mut next = Host::new(BoardApp::new(Box::new(mem.clone())), Look::default(), Arrangement::single(1280, 720), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    next.record();
+    assert_eq!(next.app.screen(), Screen::Columns);
+    let mut narrow = Host::new(BoardApp::new(Box::new(mem.clone())), Look::default(), Arrangement::single(360, 740), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    narrow.record();
+    assert_eq!(narrow.app.screen(), Screen::List);
+    // the button turns it back, and the chat tool does the same as the button
+    tap(&mut h, "Opens on: Columns");
+    assert!(has_text(&h.record(), "Opens on: List"));
+    assert!(h.app.run_tool("board_default_view", r#"{"first":"columns"}"#).unwrap().contains("columns"));
+    assert_eq!(mem.asked().iter().filter(|a| a.starts_with("first_view")).count(), 3, "{:?}", mem.asked());
+    let mut again = Host::new(BoardApp::new(Box::new(mem.clone())), Look::default(), Arrangement::single(1280, 720), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    again.record();
+    assert_eq!(again.app.screen(), Screen::Columns);
+}
+
+#[test]
+fn a_port_that_keeps_no_choice_says_so_and_the_choice_holds_for_the_window() {
+    struct Plain(MemBoard);
+    impl iyakki_ui_sdk::board::BoardPort for Plain {
+        fn read(&mut self) -> Result<iyakki_ui_sdk::board::Snapshot, String> {
+            self.0.read()
+        }
+        fn move_row(&mut self, _id: &str, _to: &str, _comment: &str) -> Result<String, String> {
+            Err("no".into())
+        }
+        fn undo(&mut self) -> Result<String, String> {
+            Err("no".into())
+        }
+    }
+    let mut h = Host::new(BoardApp::new(Box::new(Plain(rich()))), Look::default(), Arrangement::single(1280, 720), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+    h.record();
+    let said = h.app.run_tool("board_default_view", r#"{"first":"columns"}"#).unwrap();
+    assert!(said.contains("columns") && said.contains("keeps no choice"), "{said}");
+    assert!(has_text(&h.record(), "Opens on: Columns"));
+}
+
+#[test]
+fn a_press_on_a_graph_node_or_a_column_card_moves_the_lists_highlight_to_the_row_whose_details_open() {
+    // KI-49810: the details were those of the row pressed on the graph, the List kept the highlight on the row chosen before.
+    let (_mem, mut h) = rich_host();
+    h.record();
+    open(&mut h, "F-APP-02");
+    assert_eq!(h.app.list.cursor_id(), Some("F-APP-02"));
+    press(&mut h, UiKey::Esc);
+    key(&mut h, 'g');
+    assert_eq!(h.app.screen(), Screen::Graph);
+    tap(&mut h, "F-APP-05 waiting on F-APP-03");
+    assert_eq!((h.app.screen(), h.app.open_id()), (Screen::Row, Some("F-APP-05")));
+    assert_eq!(h.app.list.cursor_id(), Some("F-APP-05"), "the List highlights the row whose details are shown");
+    // the same from a card of the columns
+    press(&mut h, UiKey::Esc);
+    h.app.goto(Screen::Columns);
+    h.record();
+    let (x, y) = center_of(&h.record(), "F-APP-04");
+    h.mouse(x, y, Phase::Down, 0);
+    h.mouse(x, y, Phase::Up, 60);
+    assert_eq!(h.app.open_id(), Some("F-APP-04"));
+    assert_eq!(h.app.list.cursor_id(), Some("F-APP-04"));
+}
+
+#[test]
+fn what_the_host_says_about_an_agent_it_could_not_start_is_shown_at_the_next_beat() {
+    // KI-49811: "Asked the IDE to start agents" and then nothing, with no sentence why.
+    let (mem, mut h) = rich_host();
+    h.record();
+    mem.host_says("No agent was started: Tasks run commands in their own folder: your account needs the full command-line permission.", false);
+    h.tick(1000);
+    assert!(has_text(&h.record(), "No agent was started: Tasks run commands"), "{:?}", h.record().texts());
+    mem.host_says("Started 1 agent on the ready rows.", true);
+    h.tick(2000);
+    assert!(has_text(&h.record(), "Started 1 agent on the ready rows."));
 }

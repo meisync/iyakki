@@ -213,3 +213,14 @@ fn tab_and_f6_walk_the_model_host_and_the_rag_page_in_the_order_they_are_drawn()
     let pos = |n: &str| order.iter().position(|x| x == n).unwrap_or_else(|| panic!("{n} not in the walk {order:?}"));
     assert!(pos("Search external backends") < pos("Re-embed") && pos("Re-embed") < pos("Index documents"), "{order:?}");
 }
+
+#[test]
+fn the_lesson_pictures_switch_is_off_by_default_an_administrators_row_and_audited() {
+    let (m, mut h) = models(true);
+    assert!(!m.lesson_pictures_on(), "off by default (KI-41300)");
+    tap(&mut h, "Pictures in LEARN lessons");
+    assert!(m.lesson_pictures_on());
+    assert!(m.audited().iter().any(|(a, _)| a == "settings.learn.lesson_pictures"), "{:?}", m.audited());
+    tap(&mut h, "Pictures in LEARN lessons");
+    assert!(!m.lesson_pictures_on());
+}

@@ -393,9 +393,21 @@ impl Terminal for NoTerminal {}
 pub trait RagKit: Send + Sync {
     /// Runs the bounded research loop (plan, search, grade, rewrite, cite) over the account's collections and keeps the ledger of the run.
     /// Blocks: call it from a worker thread.
-    fn research(&self, _question: &str, _k: usize, _model: Option<&dyn iyakki_shared::chat::ChatBackend>) -> iyakki_shared::agenticrag::Ledger {
-        let b = iyakki_shared::agenticrag::Budget::default();
-        iyakki_shared::agenticrag::Ledger::new("", &[], b, String::new())
+    fn research(&self, question: &str, k: usize, _model: Option<&dyn iyakki_shared::chat::ChatBackend>) -> iyakki_shared::agenticrag::Ledger {
+        // KI-37301: the model of a program that reaches the core over the UI socket cannot travel, so this form asks the core to run the loop with
+        // its own model (`research_in_core`); a kit that cannot says so
+        self.research_in_core(question, k, &mut |_| {})
+    }
+    /// The research loop run by the core with the person's chosen model (the model stays in the core; the program sends the question and gets the
+    /// ledger back, `say` gets the progress lines). Blocks: call it from a worker thread. A kit that cannot run it answers a ledger that says so
+    /// (never an empty one that looks like a search that found nothing).
+    fn research_in_core(&self, question: &str, k: usize, _say: &mut dyn FnMut(&str)) -> iyakki_shared::agenticrag::Ledger {
+        use iyakki_shared::agenticrag::{Budget, Ledger, Stop};
+        let mut l = Ledger::new(question, &[], Budget { k, ..Budget::default() }.clamped(), String::new());
+        l.stop = Stop::SearchFailed;
+        l.notes.push("the core did not serve the research loop to this program (the loop takes the model, which stays in the core)".into());
+        l.answer = "The agentic research did not run: this program has no way to start it in the core. Switch Agentic off to use the plain search and Ask, which work.".into();
+        l
     }
     /// The last research runs of the person, newest first.
     fn runs(&self) -> Vec<iyakki_shared::agenticrag::Ledger> {

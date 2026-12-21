@@ -456,6 +456,33 @@ mod tests {
         assert!(note_picture(b"not a picture").is_none());
     }
 
+    /// Test 70 (wave 2 slice 0, 2026-12-16), F-SDK-2806: the stored file of a note is a JPEG, so the leaf decoder runs here on REAL JPEG files (a 48x32 camera still from the
+    /// RTSP test data and a large brand background read from the repository), through the same `note_picture` and the door's answer; pixels are not the made-up kind.
+    #[test]
+    fn a_real_jpeg_file_becomes_the_small_picture_of_a_note_through_the_door() {
+        let small = include_bytes!("../../../iyakki-rtsp/tests/data/test-48x32.jpg");
+        let img = note_picture(small).expect("a real JPEG decodes");
+        assert_eq!((img.width, img.height), (48, 32), "a small picture is not made bigger");
+        assert_eq!(img.data.len(), 48 * 32 * 4);
+        assert!(img.data.chunks(4).any(|p| p[..3] != img.data[..3]), "real pixels, not one flat colour");
+        let big_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist/brand/backgrounds/calm.jpg");
+        let big = std::fs::read(&big_path).unwrap_or_else(|e| panic!("{}: {e}", big_path.display()));
+        let img = note_picture(&big).expect("a large real JPEG decodes");
+        assert!(img.width.max(img.height) <= NOTE_PICTURE_SIDE as u32 && img.width.min(img.height) > 0, "{}x{}", img.width, img.height);
+        assert_eq!(img.data.len(), (img.width * img.height * 4) as usize);
+        // the same bytes through the door of the tile: a port that serves the stored file
+        let i = note_picture(small).unwrap();
+        let mut m = MemInbox::demo();
+        let audit = |_: &str, _: &str| {};
+        let id = j(call_on(&mut m, &audit, "notes", "{}"))["notes"][0]["id"].as_str().unwrap().to_string();
+        m.set_picture(&id, i.clone());
+        let v = j(call_on(&mut m, &audit, "picture", &json!({ "id": id }).to_string()));
+        assert_eq!((v["picture"]["width"].as_u64(), v["picture"]["height"].as_u64()), (Some(48), Some(32)));
+        assert_eq!(iyakki_ui_sdk::list::b64_decode(v["picture"]["data"].as_str().unwrap()).unwrap(), *i.data);
+        // a real file cut short is not a picture
+        assert!(note_picture(&small[..40]).is_none());
+    }
+
     #[test]
     fn the_secret_value_is_in_no_audit_line_and_the_wire_names_every_answer() {
         let lines = Arc::new(Mutex::new(Vec::<String>::new()));

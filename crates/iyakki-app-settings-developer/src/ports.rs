@@ -168,7 +168,7 @@ pub enum TrustLevel {
 
 /// The words of the full-trust warning card (the same words as the shared trusted-computer module; the apps crate has a test that they match).
 pub const FULL_TRUST_TITLE: &str = "Turn on full trust?";
-pub const FULL_TRUST_WARNING: &str = "This lets a connected computer answer every question this computer would ask you, so it can change settings, install and remove software and act on your files without you being asked. Use full trust only on a dedicated development or test machine. Do not turn it on for a computer that holds valuable, sensitive or personal data (your own accounts, vault secrets, private files, other people's data). Every answer is written to the audit log. You can switch it off at any time, and it ends when you sign out.";
+pub const FULL_TRUST_WARNING: &str = "This lets a connected computer answer every question this computer would ask you, so it can change settings, install and remove software and act on your files without you being asked. Use full trust only on a dedicated development or test machine. Do not turn it on for a computer that holds valuable, sensitive or personal data (your own accounts, vault secrets, private files, other people's data). Every answer is written to the audit log. You can switch it off at any time. If you chose Keep until I switch it off, it stays on after sign-out and restart until you switch it off; a switch with a time ends at that time and at sign-out.";
 pub const FULL_TRUST_ON: &str = "Turn on full trust";
 pub const FULL_TRUST_OFF: &str = "Keep it off";
 pub const FULL_TRUST_LINE: &str = "full trust: dedicated machine only, no valuable, sensitive or personal data";
@@ -290,6 +290,56 @@ pub struct ConnSpec {
     pub method: usize,
     pub token: String,
     pub key: String,
+    /// D-FABLE-10 (F-SDK-7804): the person's yes to one certificate of one host and port, given at the wizard's test step (`None`: the system's trust).
+    pub pin: Option<Pin>,
+}
+
+/// The certificate a server showed, as the person compares it (D-FABLE-10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CertView {
+    pub host: String,
+    pub port: u16,
+    /// `SHA256:` and the hex, in pairs.
+    pub fingerprint: String,
+}
+
+/// D-FABLE-10: a pin is the person's yes to ONE certificate fingerprint for ONE host and port. It is given on a hard-ask card in one place only (the test step of
+/// the connection wizard), kept with the connection, and never replaced by itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pin {
+    pub host: String,
+    pub port: u16,
+    pub fingerprint: String,
+}
+
+/// The host and port an address names (https 443, http 80 when none is written).
+pub fn host_and_port(url: &str) -> Option<(String, u16)> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    let auth = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let auth = auth.rsplit('@').next().unwrap_or(auth);
+    let default = match scheme.to_ascii_lowercase().as_str() {
+        "https" => 443,
+        "http" => 80,
+        _ => return None,
+    };
+    let (host, port) = match auth.rsplit_once(':') {
+        Some((h, p)) if !h.ends_with(']') || h.starts_with('[') => (h.trim_matches(['[', ']']).to_ascii_lowercase(), p.parse::<u16>().ok()?),
+        _ => (auth.to_ascii_lowercase(), default),
+    };
+    (!host.is_empty()).then_some((host, port))
+}
+
+/// The one rule of a pin, used by every port before a request or a save: the pin is for this very host and port, and the certificate the server shows now is the
+/// one that was trusted. A changed certificate is refused with both fingerprints; nothing is replaced.
+pub fn check_pin(url: &str, pin: &Pin, shown: &CertView) -> Result<(), String> {
+    let Some((host, port)) = host_and_port(url) else { return Err("The address is not an http or https address, so there is no certificate to trust.".into()) };
+    if (host.as_str(), port) != (pin.host.as_str(), pin.port) {
+        return Err(format!("The certificate you trusted was for {}:{}; this address is {host}:{port}. Look at its certificate and trust it again on the test step.", pin.host, pin.port));
+    }
+    if (shown.host.as_str(), shown.port) != (pin.host.as_str(), pin.port) || shown.fingerprint != pin.fingerprint {
+        return Err(format!("The certificate of {host}:{port} changed. You trusted {}; the server now shows {}. Nothing was replaced. If you know why, look at the new certificate on the test step and trust it on purpose.", pin.fingerprint, shown.fingerprint));
+    }
+    Ok(())
 }
 
 /// F-SDK-7804: a Gitea instance of this computer's cluster (from Platform services): what the wizard lists. The token of it is in the vault and never here.
@@ -345,6 +395,11 @@ pub trait GitKeysPort: AreaPort {
         Err("This connection cannot be tried before it is saved: save it, then press Test.".into())
     }
     fn poll_test(&self) -> Option<(String, Result<String, String>)>;
+    /// D-FABLE-10: the certificate the server of `url` shows now, for the person to compare (the wizard's test step). Looking asks nothing of the person and trusts
+    /// nothing. The default says in words that this page cannot.
+    fn peer_certificate(&self, _url: &str) -> Result<CertView, String> {
+        Err("This page cannot show the certificate of a server yet.".into())
+    }
 }
 
 // ---- USB-C direct link ------------------------------------------------------------------------------------------------------------------
@@ -751,11 +806,18 @@ pub struct MemGitKeys {
     identity_refused: Arc<Mutex<bool>>,
     /// F-SDK-7804: the cluster's Gitea instances the fake lists, and whether it refuses to connect one.
     cluster: Arc<Mutex<(Vec<ClusterInstance>, bool)>>,
+    /// D-FABLE-10: the certificate the fake server shows (`None`: the port cannot show one).
+    cert: Arc<Mutex<Option<CertView>>>,
 }
 
 impl MemGitKeys {
     pub fn new() -> MemGitKeys {
-        MemGitKeys { common: Arc::new(Mutex::new(Common { admin: true, ..Common::default() })), rows: Arc::default(), calls: Arc::default(), test: Arc::default(), spec_test_refused: Arc::default(), qr: Arc::default(), identity_refused: Arc::default(), cluster: Arc::default() }
+        MemGitKeys { common: Arc::new(Mutex::new(Common { admin: true, ..Common::default() })), rows: Arc::default(), calls: Arc::default(), test: Arc::default(), spec_test_refused: Arc::default(), qr: Arc::default(), identity_refused: Arc::default(), cluster: Arc::default(), cert: Arc::default() }
+    }
+
+    /// D-FABLE-10: the certificate `peer_certificate` shows.
+    pub fn set_certificate(&self, c: Option<CertView>) {
+        *lock(&self.cert) = c;
     }
 
     /// F-SDK-7804 (fifth step): the fake port refuses to set the name and email of commits, as the default of the port does.
@@ -946,6 +1008,12 @@ impl GitKeysPort for MemGitKeys {
         if spec.name.is_empty() || spec.url.is_empty() {
             return Err("A connection needs a name and an address.".into());
         }
+        if let Some(pin) = &spec.pin {
+            // D-FABLE-10: the pin is kept only for the host and port it was given for, and only while the server still shows that certificate
+            let shown = self.peer_certificate(&spec.url).map_err(|e| format!("The certificate you trusted could not be checked: {e}"))?;
+            check_pin(&spec.url, pin, &shown)?;
+            self.note(format!("pin {}:{} {}", pin.host, pin.port, pin.fingerprint));
+        }
         let id = spec.id.clone().unwrap_or_else(|| spec.name.to_lowercase());
         let row = GitRow::Conn { id: id.clone(), name: spec.name.clone(), detail: format!("{} . {}", spec.url, spec.account), tested: None, default: false, notes: vec![] };
         let mut rows = lock(&self.rows);
@@ -965,12 +1033,20 @@ impl GitKeysPort for MemGitKeys {
         if lock(&self.spec_test_refused).clone() {
             return Err("This connection cannot be tried before it is saved: save it, then press Test.".into());
         }
+        if let Some(pin) = &spec.pin {
+            let shown = self.peer_certificate(&spec.url).map_err(|e| format!("The certificate you trusted could not be checked: {e}"))?;
+            check_pin(&spec.url, pin, &shown)?;
+        }
         self.note(format!("test-spec {} {} method={} token={}", spec.name, spec.url, spec.method, !spec.token.is_empty()));
         Ok(format!("Testing {}...", spec.name))
     }
 
     fn poll_test(&self) -> Option<(String, Result<String, String>)> {
         lock(&self.test).take()
+    }
+
+    fn peer_certificate(&self, _url: &str) -> Result<CertView, String> {
+        lock(&self.cert).clone().ok_or_else(|| "This page cannot show the certificate of a server yet.".to_string())
     }
 }
 

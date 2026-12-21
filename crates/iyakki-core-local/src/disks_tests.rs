@@ -166,11 +166,11 @@ fn mount_options_per_filesystem_and_role() {
     assert_eq!(hfs.fstype, "hfsplus");
     assert!(hfs.flags.rdonly && hfs.forced_ro.as_deref().unwrap().contains("only ever opened for reading"), "Mac volumes are read-only");
     // the read-only switch and "Allow running programs"
-    let ro = d.plan_mount(&s, &me, "sda1", &MountOpts { read_only: true, allow_exec: false }).unwrap();
+    let ro = d.plan_mount(&s, &me, "sda1", &MountOpts { read_only: true, allow_exec: false, ..Default::default() }).unwrap();
     assert!(ro.flags.rdonly && ro.forced_ro.is_none());
-    let e = d.plan_mount(&s, &me, "sda1", &MountOpts { read_only: false, allow_exec: true }).unwrap_err();
+    let e = d.plan_mount(&s, &me, "sda1", &MountOpts { read_only: false, allow_exec: true, ..Default::default() }).unwrap_err();
     assert!(e.contains("administrator"), "{e}");
-    let ok = d.plan_mount(&s, &admin(), "sda1", &MountOpts { read_only: false, allow_exec: true }).unwrap();
+    let ok = d.plan_mount(&s, &admin(), "sda1", &MountOpts { read_only: false, allow_exec: true, ..Default::default() }).unwrap();
     assert!(!ok.flags.noexec && ok.flags.nosuid && ok.flags.nodev, "nosuid and nodev stay even then");
     // roles
     assert!(d.plan_mount(&s, &who(Role::User), "sda1", &o).is_ok());
@@ -390,7 +390,7 @@ fn the_fingerprint_changes_when_a_drive_appears_or_something_is_mounted() {
 // ---------------------------------------------------------------------------------------------------------------------
 
 fn confirm(typed: &str) -> Confirm {
-    Confirm { typed: typed.into(), second: true }
+    Confirm { typed: typed.into(), second: true, ..Default::default() }
 }
 
 #[test]
@@ -410,7 +410,8 @@ fn the_system_disk_is_refused_by_the_engine_whatever_is_typed() {
 }
 
 #[test]
-fn a_drive_holding_the_iyakki_volumes_is_a_system_disk_even_when_nothing_is_mounted() {
+fn a_stick_with_iyakki_labels_that_the_running_system_does_not_use_is_not_a_system_disk() {
+    // the label alone does not make a volume part of the running system: only a mount the system uses, or swap, does
     let f = machine();
     f.add_disk("sdh", 300_000, true, "/sys/devices/x/usb4/4-1/block/sdh", "Boot", "Stick", 512);
     f.add_part("sdh", "sdh1", 1, 2048, 100_000, sb_fat32("IYAKKI-BOOT"));
@@ -418,11 +419,58 @@ fn a_drive_holding_the_iyakki_volumes_is_a_system_disk_even_when_nothing_is_moun
     let d = f.disks();
     let s = d.scan();
     let disk = s.disk("sdh").unwrap();
-    assert!(disk.system && disk.system_why.contains("IYAKKI system volume"), "{}", disk.system_why);
-    assert!(d.eject(&admin(), "sdh", &|_, _| {}).unwrap_err().contains("cannot be ejected"));
-    assert!(d.mount(&admin(), "sdh1", &MountOpts::default(), &|_, _| {}).unwrap_err().contains("running system"));
-    assert!(d.apply_partition(&admin(), "sdh", &PartOp::NewTable(Table::Gpt), &confirm("sdh"), &|_, _| {}).is_err());
-    assert!(!f.wrote());
+    assert!(!disk.system, "{}", disk.system_why);
+    assert!(d.eject(&admin(), "sdh", &|_, _| {}).is_ok());
+}
+
+/// The Raspberry Pi 5 of 2026-12-17: it runs from an NVMe data volume; its boot FAT volume (on the SD card) is mounted read-only at
+/// /.stage1/boot; the SD card's second partition is an old, unused IYAKKI-DATA volume the owner wants to read.
+fn pi_with_old_sd_volume() -> std::sync::Arc<Fake> {
+    let f = machine();
+    f.add_disk("nvme2n1", 500_000, false, "/sys/devices/platform/pcie/nvme/nvme2/nvme2n1", "", "Pi NVMe", 512);
+    f.add_part("nvme2n1", "nvme2n1p1", 1, 2048, 100_000, sb_fat32("OTHERFAT"));
+    f.add_part("nvme2n1", "nvme2n1p2", 2, 102_048, 300_000, sb_ext4("IYAKKI-DATA"));
+    f.add_mount("nvme2n1p2", "/var/lib/iyakki", "ext4", "rw");
+    f.add_disk("mmcblk1", 600_000, false, "/sys/devices/platform/emmc2/mmc_host/mmc1/mmc1:aaaa/block/mmcblk1", "", "", 512);
+    f.set("/sys/block/mmcblk1/device/type", "SD\n");
+    f.add_part("mmcblk1", "mmcblk1p1", 1, 2048, 100_000, sb_fat32("IYAKKI-BOOT"));
+    f.add_part("mmcblk1", "mmcblk1p2", 2, 102_048, 400_000, sb_ext4("IYAKKI-DATA"));
+    f.add_mount("mmcblk1p1", "/.stage1/boot", "vfat", "ro");
+    f
+}
+
+#[test]
+fn an_unused_data_volume_with_the_system_label_is_not_protected_but_the_live_volumes_are() {
+    let f = pi_with_old_sd_volume();
+    let d = f.disks();
+    let s = d.scan();
+    let sys = |n: &str| s.part(n).unwrap().1.system;
+    assert!(sys("nvme2n1p2"), "the live data volume (mounted at /var/lib/iyakki)");
+    assert!(sys("mmcblk1p1"), "the live boot volume (mounted at /.stage1/boot)");
+    assert!(!sys("mmcblk1p2"), "the old SD volume is not in use: {:?}", s.part("mmcblk1p2").unwrap().1);
+    assert!(s.disk("mmcblk1").unwrap().system, "the card still holds the live boot volume: it cannot be ejected or repartitioned");
+    assert!(d.eject(&admin(), "mmcblk1", &|_, _| {}).is_err());
+    // the live ones stay as they are
+    assert!(d.mount(&admin(), "mmcblk1p1", &MountOpts::default(), &|_, _| {}).unwrap_err().contains("running system"));
+    assert!(d.unmount(&admin(), "mmcblk1p1", &|_, _| {}).unwrap_err().contains("running system"));
+    assert!(d.unmount(&admin(), "nvme2n1p2", &|_, _| {}).unwrap_err().contains("running system"));
+}
+
+#[test]
+fn the_old_volume_opens_read_only_without_programs_and_for_writing_only_after_the_extra_confirmation() {
+    let f = pi_with_old_sd_volume();
+    let d = f.disks();
+    let ro = d.plan_mount(&d.scan(), &admin(), "mmcblk1p2", &MountOpts { read_only: true, ..Default::default() }).unwrap();
+    assert!(ro.flags.rdonly && ro.flags.nosuid && ro.flags.nodev && ro.flags.noexec, "{ro:?}");
+    let m = d.mount(&admin(), "mmcblk1p2", &MountOpts { read_only: true, ..Default::default() }, &|_, _| {}).unwrap();
+    assert!(m.read_only);
+    d.unmount(&admin(), "mmcblk1p2", &|_, _| {}).unwrap();
+    let e = d.plan_mount(&d.scan(), &admin(), "mmcblk1p2", &MountOpts::default()).unwrap_err();
+    assert!(e.contains("looks like an IYAKKI data volume"), "{e}");
+    let w = d.plan_mount(&d.scan(), &admin(), "mmcblk1p2", &MountOpts { confirm_iyakki_volume: true, ..Default::default() }).unwrap();
+    assert!(!w.flags.rdonly && w.flags.noexec && w.flags.nodev && w.flags.nosuid, "{w:?}");
+    // an ordinary volume needs no such confirmation
+    assert!(d.plan_mount(&d.scan(), &admin(), "sda1", &MountOpts::default()).is_ok());
 }
 
 #[test]
@@ -475,7 +523,7 @@ fn the_confirmation_needs_the_name_or_the_serial_tail_and_the_second_button() {
     let op = PartOp::NewTable(Table::Gpt);
     let a = admin();
     for (typed, second, needle) in [("", true, "Type the drive's name (sdc)"), ("sdd", true, "not this drive's name"), ("SERIAL-SDC-9F3B", true, "not this drive's name"), ("3A", true, "not this drive's name"), ("sdc", false, "second confirmation")] {
-        let e = d.apply_partition(&a, "sdc", &op, &Confirm { typed: typed.into(), second }, &sink(&log)).unwrap_err();
+        let e = d.apply_partition(&a, "sdc", &op, &Confirm { typed: typed.into(), second, ..Default::default() }, &sink(&log)).unwrap_err();
         assert!(e.contains(needle), "{typed:?}: {e}");
     }
     assert!(!f.wrote());
@@ -632,8 +680,57 @@ fn real_sfdisk_fsck_fat_and_mtools_accept_the_tables_and_fat32_volumes_the_parti
             assert!(ok && out.contains("hello-from-mtools"), "{name} partition {}: mtools write/read: {out}", i + 1);
         }
     }
+    real_e2fsck_and_dumpe2fs_accept_ext4_volumes_after_our_label_change(&dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// F-DISKS-05, the ext4 half the FAT checks leave out: a volume made by the real `mke2fs` (with the manager's own arguments, and ext4 with
+/// and without the metadata checksum, ext3, ext2), its label changed in place by our rename steps, then read by the real `dumpe2fs` and
+/// checked by the real `e2fsck -fn`: the new label is there and the superblock is still right. Run by the ignored real-tools test above.
+fn real_e2fsck_and_dumpe2fs_accept_ext4_volumes_after_our_label_change(dir: &std::path::Path) {
+    use std::process::Command;
+    let have = |t: &str| Command::new("sh").args(["-c", &format!("command -v {t} >/dev/null || [ -x /usr/sbin/{t} ]")]).status().is_ok_and(|s| s.success());
+    for t in ["mke2fs", "dumpe2fs", "e2fsck"] {
+        if !have(t) {
+            eprintln!("skipped: needs {t}");
+            return;
+        }
+    }
+    let run = |cmd: &str| -> (bool, String) {
+        let o = Command::new("sh").args(["-c", &format!("export PATH=$PATH:/usr/sbin:/sbin; {cmd}")]).output().unwrap();
+        (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+    };
+    let img = dir.join("vol.img");
+    // the first line is the call `RealEnv::mke2fs` makes, argument for argument (the uuid is the one the manager draws)
+    let mgr = "-U 3f1c2a9e-5b7d-4e08-9a41-2c6d8b0e7f15 -m 1 -E nodiscard,lazy_itable_init=1,lazy_journal_init=1,hash_seed=3f1c2a9e-5b7d-4e08-9a41-2c6d8b0e7f15";
+    for (fstype, extra) in [("ext4", mgr), ("ext4", "-O metadata_csum"), ("ext4", "-O ^metadata_csum"), ("ext3", ""), ("ext2", "")] {
+        let (ok, out) = run(&format!("rm -f {i} && mke2fs -q -F -t {fstype} {extra} -L oldname {i} 8M", i = img.display()));
+        assert!(ok, "mke2fs {fstype} {extra}: {out}");
+        let bytes = std::fs::read(&img).unwrap();
+        let f = machine();
+        f.add_part("sda", "sdz1", 9, 0, 16_384, bytes[..4096].to_vec());
+        let d = f.disks();
+        let fs = match fstype {
+            "ext4" => Fs::Ext4,
+            "ext3" => Fs::Ext3,
+            _ => Fs::Ext2,
+        };
+        let steps = d.rename_steps("/dev/sdz1", fs, "newname").unwrap();
+        assert!(!steps.is_empty());
+        for st in &steps {
+            let Step::Write { offset, data, .. } = st else { panic!("a rename of {fstype} is writes only") };
+            let mut all = std::fs::read(&img).unwrap();
+            all[*offset as usize..*offset as usize + data.len()].copy_from_slice(data);
+            std::fs::write(&img, all).unwrap();
+        }
+        let (ok, out) = run(&format!("dumpe2fs -h {} 2>&1", img.display()));
+        assert!(ok && out.contains("Filesystem volume name:   newname"), "{fstype} {extra}: dumpe2fs: {out}");
+        let (ok, out) = run(&format!("e2fsck -fn {} 2>&1", img.display()));
+        assert!(ok && !out.to_lowercase().contains("checksum"), "{fstype} {extra}: e2fsck: {out}");
+        eprintln!("{fstype} {extra}: label newname, e2fsck clean");
+    }
+}
+
 
 #[test]
 fn an_mbr_drive_gets_partitions_with_the_right_type_bytes() {

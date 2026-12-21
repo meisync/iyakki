@@ -501,6 +501,10 @@ impl Disks {
                 plan.audit = audit(&format!(" part={number}"));
             }
         }
+        let own = iyakki_labelled(d, op);
+        if !own.is_empty() {
+            plan.warnings.push(format!("This looks like an IYAKKI system volume ({}): an old one that this system is not using. It will be erased.", own.join(", ")));
+        }
         Ok(plan)
     }
 
@@ -618,6 +622,10 @@ impl Disks {
         }
         if op.destructive() {
             check_confirmation_for(d, op, confirm).map_err(|e| refused(&e))?;
+            let own = iyakki_labelled(d, op);
+            if !own.is_empty() && !confirm.iyakki_volume {
+                return Err(refused(&format!("This looks like an IYAKKI system volume ({}), an old one that this system is not using. Confirm that you mean to erase it. Nothing was changed.", own.join(", "))));
+            }
         }
         let plan = self.plan_in(&snap, who, disk_name, op).map_err(|e| refused(&e))?;
         audit("disks.partition.apply", &plan.audit);
@@ -669,6 +677,17 @@ fn fs_of(f: FormatFs) -> Fs {
         FormatFs::Fat32 => Fs::Fat32,
         FormatFs::Exfat => Fs::Exfat,
         FormatFs::Ntfs => Fs::Ntfs,
+    }
+}
+
+/// The partitions this change would erase that carry one of the system's own labels (they are not in use, or the drive would have been
+/// refused already).
+fn iyakki_labelled(d: &Disk, op: &PartOp) -> Vec<String> {
+    let hit = |p: &&crate::disks::Part| p.label == "IYAKKI-BOOT" || p.label == "IYAKKI-DATA";
+    match op {
+        PartOp::NewTable(_) => d.parts.iter().filter(hit).map(|p| format!("{} {}", p.name, p.label)).collect(),
+        PartOp::Delete { number } | PartOp::Format { number, .. } | PartOp::Resize { number, .. } => d.parts.iter().filter(|p| p.number == *number).filter(hit).map(|p| format!("{} {}", p.name, p.label)).collect(),
+        _ => vec![],
     }
 }
 

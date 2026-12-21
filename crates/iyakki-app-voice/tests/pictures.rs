@@ -29,15 +29,25 @@ fn write_the_pictures() {
     let out = std::path::PathBuf::from(out);
     std::fs::create_dir_all(&out).unwrap();
     for (name, w, h) in SIZES {
-        for page in ["read", "dictate", "recorder", "mine"] {
+        for page in ["read", "dictate", "dictate-text", "dictate-text-large", "recorder", "mine"] {
             let mut a = app();
+            if page.starts_with("dictate-") {
+                a = VoiceApp::new(Box::new(MemVoice::demo())).with_dictate(Box::new(MemDictate::new().with_assist(iyakki_ui_sdk::assist::MemAssist::new())));
+            }
             match page {
                 "dictate" => a.open_dictate().unwrap(),
+                "dictate-text" | "dictate-text-large" => {
+                    a.open_dictate().unwrap();
+                    let _ = iyakki_ui_sdk::app::UiApp::run_tool(&mut a, "voice_dictate_text_set", "{\"text\":\"Hello, this is a short note I dictated this morning.\"}");
+                }
                 "recorder" => a.open_recorder().unwrap(),
                 "mine" => a.open_mine().unwrap(),
                 _ => {}
             }
             let mut host = Host::new(a, Look::default(), Arrangement::single(w, h), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+            if page == "dictate-text-large" {
+                host.text_scale = 2.0;
+            }
             let mut g = Gfx::new(w, h);
             host.draw(&mut RasterCanvas::new(&mut g, R::new(0.0, 0.0, w as f32, h as f32), 1.0));
             g.save_png(&out.join(format!("new-{page}-{name}.png"))).unwrap();

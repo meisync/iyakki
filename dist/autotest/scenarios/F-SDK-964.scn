@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: LEARN on a real machine: Plans and Quizzes pages, the empty-state sentences, the F1 help card; nothing is created
-row: F-SDK-964, F-SDK-2486
+# F-SDK-2486 not named here: the feature-sha below attests the Feature text of F-SDK-964 only, and the Feature text of F-SDK-2486 is another one (its clauses were never attested by this scenario).
+row: F-SDK-964
 targets: real
 feature-sha: dcf373d20b58c188
 doc: LEARN: the Plans and Quizzes pages open on the real core and say what to ask the assistant when empty, F1 shows the help card and Esc closes it

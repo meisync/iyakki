@@ -12,7 +12,7 @@ fn main() {
         }
     };
     match a.mode {
-        Mode::Socket(path) => socket(&path, &a.fb),
+        Mode::Socket(path) => socket(&path, &a.fb, a.quiet, a.kept_card),
         Mode::InProcess => in_process(&a.fb),
     }
 }
@@ -20,7 +20,7 @@ fn main() {
 /// The shell over the core's socket (feature `socket-shell`): exit status 0 after a normal stop, 1 when the core cannot be reached or the screen
 /// fails, 4 when the core serves no object calls.
 #[cfg(feature = "socket-shell")]
-fn socket(path: &std::path::Path, fb: &str) -> ! {
+fn socket(path: &std::path::Path, fb: &str, quiet: bool, kept_card: Option<(i32, String)>) -> ! {
     use iyakki_ui_bin::socket_shell::{environment, Refused};
     use std::sync::atomic::{AtomicBool, Ordering};
     static STOP: AtomicBool = AtomicBool::new(false);
@@ -36,7 +36,16 @@ fn socket(path: &std::path::Path, fb: &str) -> ! {
     iyakki_ui_bin::kmsglog::install();
     iyakki_apps::install_log_sinks();
     // the boot screen first: the core of the image does not draw it (F-SDK-1480); it stays up until the core says ready and the environment is built
-    let boot = iyakki_ui_bin::bootscreen::BootScreen::start(fb, &iyakki_shared::cloudmode::kernel_cmdline());
+    // ...but only at a real boot: a start while the display is already up (a restart of this program, a live push) is quiet: no boot screen, no pan, no
+    // console call, no mode set, and the card handle the core kept is taken over (F-SPLIT-60, KI-50700)
+    if quiet {
+        iyakki_shell::display::handover::set_quiet(true);
+        if let Some((fd, card)) = &kept_card {
+            iyakki_shell::display::handover::set_adopt(*fd, card);
+        }
+        log::info!("ui program: quiet start, the display is already up ({})", if kept_card.is_some() { "the kept card handle is taken over" } else { "no kept card handle" });
+    }
+    let boot = iyakki_ui_bin::bootscreen::BootScreen::for_start(quiet, fb, &iyakki_shared::cloudmode::kernel_cmdline());
     // the core opens its socket while it starts: wait for it, a few seconds at most
     let env = match environment(path, false, 40, &|| std::thread::sleep(std::time::Duration::from_millis(250))) {
         Ok(e) => e,
@@ -85,7 +94,7 @@ fn socket(path: &std::path::Path, fb: &str) -> ! {
 
 /// Without the shell linked in, the program connects, says what the core serves and ends with a status the supervisor reads.
 #[cfg(not(feature = "socket-shell"))]
-fn socket(path: &std::path::Path, _fb: &str) -> ! {
+fn socket(path: &std::path::Path, _fb: &str, _quiet: bool, _kept_card: Option<(i32, String)>) -> ! {
     match iyakki_ui_bin::connect(path) {
         Ok(Ok(c)) => {
             eprintln!("iyakki-ui: core {} serves {}; the object calls answer", c.info.machine, c.info.domains.join(", "));

@@ -52,6 +52,7 @@ fn back_and_home_ask_before_dropping_unsaved_text_in_edit() {
     let (mut sh, _) = shell_with_users("back-edit");
     let mut g = Gfx::new(1280, 720);
     login(&mut sh, "root", "rootpass12");
+    go_classic(&sh, "root", &[]); // the usual EDIT asks before dropping text; the new EDIT has its own test
     sh.open(PApp::Edit);
     sh.render(&mut g);
     assert_eq!(sh.screen_name(), "app:edit");
@@ -117,6 +118,7 @@ fn esc_leaves_every_tile_except_the_five_that_keep_it_and_back_always_leaves() {
     let (mut sh, _) = shell_with_users("back-esc-tiles");
     let mut g = Gfx::new(1280, 720);
     login(&mut sh, "root", "rootpass12");
+    go_classic(&sh, "root", &[]); // the list of tiles that keep Esc is the list of the usual screens (KI-26403: the new GIT stays on Esc)
     for (app, label) in tiles_for_test() {
         sh.open(app);
         if !matches!(sh.screen, Screen::App(..)) {

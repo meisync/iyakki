@@ -1,0 +1,74 @@
+{
+ "name": "h15 (not in the map): STORE, search field (unnamed in dev state): typed text narrows the list to CALENDAR; erased with Backspace",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Installed"
+  },
+  {
+   "tap": "field"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "calend"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "calend"
+  },
+  {
+   "expect-text": "CALENDAR"
+  },
+  {
+   "expect-no-text": "MARKDOWN"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "key": "Backspace"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-no-text": "calend"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

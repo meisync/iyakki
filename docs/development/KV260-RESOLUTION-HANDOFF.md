@@ -3,7 +3,7 @@
 Written 2026-12-13 for the Fable model. Owner's words: "KV260 still not switching resolution" and, earlier, "Do we have to restart after changing resolution? We never do in any OS". The rule: a size change applies AT ONCE on any computer, with a "Keep this size?" confirmation and an automatic revert.
 
 ## The symptom
-- Device: Kria KV260 (dev device `kv260`, 192.168.68.111, aarch64, 4 GB RAM, 4 cpu), image IYAKKI 0.1.0-alpha.16 variant kv260-aarch64 built 2026-12-09, kernel 6.12.40, graphics card0 driver zynqmp-dpsub with one output `card0-DP-1`.
+- Device: Kria KV260 (dev device `kv260`, 192.0.2.111, aarch64, 4 GB RAM, 4 cpu), image IYAKKI 0.1.0-alpha.16 variant kv260-aarch64 built 2026-12-09, kernel 6.12.40, graphics card0 driver zynqmp-dpsub with one output `card0-DP-1`.
 - The monitor gives an EMPTY EDID, so the kernel offers only fallback modes. The owner's monitor supports HD (lane kv260-display, KI-7963, chose 1920x1080 when no mode list exists).
 - Settings > Displays > Size: the owner chose 1024x768 (and tried other sizes). The page says the size is kept for the next start. It applies at once only when Screen features is "Always on" (the shell drives the screen itself); otherwise the picture stays at the size the firmware chose (simple framebuffer, 640x480) and a restart is needed. The owner pressed "Keep this size" once; after the restart the size still did not apply in one try (KV260 restart did not apply 1024x768 because Keep had not been pressed; later reports say "still not switching").
 - Stretched display seen earlier at 1024x768 chosen on a screen drawn at another size.

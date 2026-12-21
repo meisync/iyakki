@@ -72,3 +72,17 @@ fn the_new_program_hands_the_session_over_and_stops_the_copies_of_helpers_the_ol
     assert!(reconcile < first_tick, "copies are stopped before the first round starts the helpers");
 }
 
+
+/// KI-28401: the browser access (port 8443) was read from `iyakki.web` only in the boot block, so a live-restarted program (and a rollback) came
+/// back without it. The setting is now resolved for every program that is process 1, boot or restart, with the same helper, and handed on to the
+/// next exec through `IYAKKI_WEB` (the request path starts the new program with no arguments).
+#[test]
+fn the_browser_access_setting_is_resolved_for_a_restarted_program_too() {
+    let decl = pos("let mut web_value: Option<String> = args");
+    let boot_block = pos("            if pid1 {\n                // /proc must exist before the command line can be read");
+    let between = &MAIN[decl..boot_block];
+    assert!(between.contains("restarted") && between.contains("boot::web_setting("), "a restarted program reads iyakki.web with the boot helper before the boot block:\n{between}");
+    assert!(MAIN[boot_block..].contains("boot::web_setting("), "the boot block uses the same helper");
+    let process_block = pos("            if pid1 || restarted {");
+    assert!(MAIN[process_block..process_block + 900].contains("IYAKKI_WEB"), "the resolved setting is kept in the environment for the next live restart and a rollback");
+}

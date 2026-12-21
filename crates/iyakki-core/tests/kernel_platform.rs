@@ -24,3 +24,24 @@ fn the_hp_plan_records_the_x2apic_finding() {
     let d = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/development/HP-LAPTOP-PLAN.md")).unwrap();
     assert!(d.contains("x2APIC"), "the HP plan must say what the first boot log showed and the x2APIC cause");
 }
+
+/// F-BOOT-66: the HP (Core Ultra 7 155U, vmx present) had no /dev/kvm on 2026-12-16: KVM was built as modules that nothing loads. The kernel has KVM built in,
+/// for both CPU makers, and vhost-net for a QEMU pod's tap network; the same kernel serves the Lenovo and the AMD hosts.
+#[test]
+fn the_x86_kernel_has_kvm_built_in_for_intel_and_amd_and_vhost_net() {
+    let t = fragment();
+    for want in ["CONFIG_VIRTUALIZATION=y", "CONFIG_KVM=y", "CONFIG_KVM_INTEL=y", "CONFIG_KVM_AMD=y", "CONFIG_VHOST_NET=y", "CONFIG_TUN=y", "CONFIG_BRIDGE=y"] {
+        assert!(t.lines().any(|l| l == want), "linux.fragment lacks {want} (a QEMU guest needs /dev/kvm from the start)");
+    }
+    for bad in ["CONFIG_KVM=m", "CONFIG_KVM_INTEL=m", "CONFIG_KVM_AMD=m"] {
+        assert!(!t.lines().any(|l| l == bad), "{bad}: nothing loads these modules, so /dev/kvm would not exist");
+    }
+}
+
+#[test]
+fn the_kvm_pod_template_passes_dev_kvm_and_limits_the_guest() {
+    let p = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist/k8s/qemu-scenarios/10-job.yaml")).unwrap();
+    assert!(p.contains("path: /dev/kvm") && p.contains("CharDevice"), "the pod must get /dev/kvm from the node");
+    assert!(p.contains("limits:") && p.contains("memory: \"5Gi\""), "the pod must carry a memory limit");
+    assert!(p.contains("{{NAMESPACE}}") && p.contains("dev-<computer>"), "the template is for the developer namespace only");
+}

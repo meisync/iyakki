@@ -1,0 +1,92 @@
+{
+ "name": "h15 (not in the map): GIT, Clone from address form: Address, Branch and Folder typed and shown back; Cancel, nothing cloned. The fields report no name as the focus (KI-29100), so no expect-focus",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "GIT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Clone from address\u2026"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Address"
+  },
+  {
+   "expect-control": "Branch"
+  },
+  {
+   "expect-control": "Folder"
+  },
+  {
+   "tap": "Address"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "https://example.invalid/owner/repo.git"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect-text": "https://example.invalid/owner/repo.git"
+  },
+  {
+   "tap": "Branch"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "main"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "tap": "Folder"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "type": "h15-test-folder"
+  },
+  {
+   "wait": 600
+  },
+  {
+   "expect-text": "h15-test-folder"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-no-text": "Paste the address as the host shows it"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -14,6 +14,7 @@ use iyakki_ui_sdk::list::{DisplayList, Op};
 use iyakki_ui_sdk::look::Look;
 
 use super::*;
+use iyakki_ui_sdk::lab::CameraState;
 
 const SIZES: [(&str, u32, u32); 3] = [("360x740", 360, 740), ("800x480", 800, 480), ("1280x720", 1280, 720)];
 
@@ -281,15 +282,17 @@ fn the_camera_and_the_screen_are_asked_about_every_time_and_a_no_keeps_the_old_s
     tap(&mut h, "Camera");
     tap_last(&mut h, "Allow");
     assert_eq!(h.app.source(), Some(&Source::Camera));
+    // the Screen source is parked (lane labfix): its kept code still asks every time when it is switched on
+    h.app.set_screen_source(true);
     tap(&mut h, "Screen");
     assert!(has_text(&h.record(), "Use the screen?"));
     tap_last(&mut h, "Allow");
     assert_eq!(h.app.source(), Some(&Source::Screen));
-    // no camera on the machine: no camera button
+    // no camera on the machine: the button stays and says so in words (lane labcam)
     mem.set_camera(false);
     let mut h = host(&mem, 800, 700);
     press(&mut h, UiKey::Right);
-    assert!(!has_control(&h.record(), "Camera") && has_control(&h.record(), "Screen"));
+    assert!(has_control(&h.record(), "Camera") && !has_control(&h.record(), "Screen"), "the Screen button is parked");
 }
 
 #[test]
@@ -332,7 +335,7 @@ fn any_chat_model_adds_the_models_that_may_not_see_and_the_vision_check_warns() 
     }
     press(&mut h, UiKey::Enter);
     assert_eq!(h.app.vision_model().map(|m| m.model), Some("Llama-3".into()));
-    tap(&mut h, "Screen");
+    tap(&mut h, "Camera");
     tap_last(&mut h, "Allow");
     tap(&mut h, "List the objects");
     key(&mut h, 'g');
@@ -873,8 +876,8 @@ fn the_later_tools_ask_except_showing_a_picture() {
     let t: Vec<(String, bool)> = tool_specs().into_iter().map(|t| (t.name, t.ask)).collect();
     let free: Vec<&str> = t.iter().filter(|(_, a)| !a).map(|(n, _)| n.as_str()).collect();
     assert_eq!(free, ["lab_status", "lab_models", "lab_log", "lab_picture_show"]);
-    assert_eq!(t.len(), 16);
-    assert!(t.iter().filter(|(_, a)| *a).count() == 12);
+    assert_eq!(t.len(), 17);
+    assert!(t.iter().filter(|(_, a)| *a).count() == 13);
     assert_eq!(tool(&mut host(&MemLab::demo(), 800, 700), "lab_compare_set", r#"{"kind":"colour","model":"x"}"#).unwrap_err(), "the kind is picture or vision");
 }
 
@@ -1125,4 +1128,446 @@ fn every_control_of_the_browse_chooser_is_a_finger_target_and_answers_one_tap() 
 #[test]
 fn the_second_walk_key_reaches_every_button_and_esc_takes_the_ring_away() {
     iyakki_ui_sdk::walktest::assert_second_key_walk(&mut host(&MemLab::demo(), 800, 700));
+}
+
+// ---- lane labcam (owner, 2026-12-16; KI-25100, KI-25101): the toolbar is icons, and a still from a camera is a picture source. Written before the code.
+
+fn vision_host(mem: &MemLab, w: u32, hh: u32, scale: f32) -> Host<LabApp> {
+    let mut h = host(mem, w, hh);
+    h.text_scale = scale;
+    press(&mut h, UiKey::Right);
+    h
+}
+
+fn icons_drawn(l: &DisplayList) -> usize {
+    l.ops.iter().filter(|o| matches!(o, Op::Path { .. })).count()
+}
+
+/// Every control of the Vision tab by the name the screen reader and `input click` know it by (they are the names the tab had before the icons).
+const VISION_NAMES: [&str; 11] = ["Picture", "Vision", "Video", "From a file", "Camera", "Clipboard", "Describe this picture", "Read the text", "What is wrong with this screenshot?", "List the objects", "Ask"];
+
+#[test]
+fn the_vision_toolbar_is_icons_and_every_older_name_is_still_there() {
+    let mem = MemLab::demo();
+    let mut h = vision_host(&mem, 1280, 800, 1.0);
+    let l = h.record();
+    for n in VISION_NAMES {
+        assert!(has_control(&l, n), "no control named {n}: {:?}", names(&l));
+    }
+    assert!(names(&l).iter().any(|n| n.starts_with("Model: ")) && has_control(&l, "Stop") && has_control(&l, "Read model lists"), "{:?}", names(&l));
+    // the three tabs, the four sources, Ask, Stop, the model and the refresh each wear a picture
+    assert!(icons_drawn(&l) >= 12, "only {} pictures", icons_drawn(&l));
+    // the words are still drawn at a wide window
+    assert!(has_text(&l, "From a file") && has_text(&l, "Ask"), "{:?}", l.texts());
+}
+
+#[test]
+fn the_picture_and_video_toolbars_wear_icons_too_and_keep_their_names() {
+    let mem = MemLab::demo();
+    let mut h = host(&mem, 1280, 900);
+    let l = h.record();
+    for n in ["Generate", "Stop", "Save picture", "Read model lists"] {
+        assert!(has_control(&l, n), "no control named {n}: {:?}", names(&l));
+    }
+    assert!(icons_drawn(&l) >= 8, "only {} pictures", icons_drawn(&l));
+    assert!(names(&l).iter().any(|n| n.starts_with("Compare with")), "{:?}", names(&l));
+}
+
+#[test]
+fn no_label_of_the_lab_toolbar_is_cut_or_overlapped_from_360x800_to_2560x1600_and_text_1x_to_3x() {
+    for (w, hh) in [(360u32, 800u32), (800, 480), (1280, 720), (2560, 1600)] {
+        for scale in [1.0f32, 2.0, 3.0] {
+            for tab in 0..3 {
+                let mem = MemLab::demo();
+                let mut h = host(&mem, w, hh);
+                h.text_scale = scale;
+                for _ in 0..tab {
+                    press(&mut h, UiKey::Right);
+                }
+                let l = h.record();
+                let btn: Vec<_> = l.a11y().into_iter().filter(|n| matches!(n.role, Role::Button | Role::Tab)).collect();
+                for n in &btn {
+                    assert!(n.rect.x >= -0.5 && n.rect.right() <= w as f32 + 0.5, "`{}` leaves the pane at {w}x{hh} x{scale}: {:?}", n.name, n.rect);
+                }
+                assert!(!l.texts().iter().any(|t| t.ends_with('\u{2026}') && btn.iter().any(|n| labicons::icon_for(&n.name).is_some() && n.name.len() > 3 && n.name.starts_with(t.trim_end_matches('\u{2026}')))), "a label of an icon button is cut at {w}x{hh} x{scale}: {:?}", l.texts());
+                for (i, a) in btn.iter().enumerate() {
+                    for b in btn.iter().skip(i + 1) {
+                        let inter = a.rect.x < b.rect.right() - 0.5 && b.rect.x < a.rect.right() - 0.5 && a.rect.y < b.rect.bottom() - 0.5 && b.rect.y < a.rect.bottom() - 0.5;
+                        assert!(!inter, "`{}` and `{}` overlap at {w}x{hh} x{scale} tab {tab}", a.name, b.name);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_button_with_no_room_for_its_words_is_its_picture_alone_and_still_named() {
+    let mem = MemLab::demo();
+    let mut h = vision_host(&mem, 360, 800, 3.0);
+    let l = h.record();
+    for n in ["From a file", "Camera", "Clipboard"] {
+        let node = l.a11y().into_iter().find(|x| x.name == n).unwrap_or_else(|| panic!("no {n}: {:?}", names(&l)));
+        assert!(node.rect.w <= 360.5, "{n} {:?}", node.rect);
+    }
+}
+
+fn camera_ready(mem: &MemLab, w: u32, hh: u32) -> Host<LabApp> {
+    let mut h = vision_host(mem, w, hh, 1.0);
+    tap(&mut h, "Camera");
+    tap_last(&mut h, "Allow");
+    tap(&mut h, "Describe this picture");
+    h
+}
+
+#[test]
+fn from_a_camera_takes_one_still_from_the_core_and_logs_it_without_the_picture_and_writes_no_file() {
+    let mem = MemLab::demo();
+    mem.set_cameras(&["video0: HD 4MP WEBCAM"]);
+    let mut h = camera_ready(&mem, 1280, 800);
+    assert_eq!(h.app.source(), Some(&Source::Camera));
+    assert!(mem.camera_stills().is_empty(), "nothing is taken before Ask");
+    tap(&mut h, "Ask");
+    settle(&mut h);
+    assert_eq!(mem.camera_stills(), vec![String::new()], "one still, from the usual camera");
+    assert!(h.app.answer().is_some(), "the model answered about the still");
+    let log = mem.log_lines().join("\n");
+    assert!(log.contains("camera, one still"), "{log}");
+    assert!(!log.contains("PNG") && !log.contains("base64") && !log.contains("JFIF"), "no picture in the log: {log}");
+    assert_eq!(mem.files_written(), 0, "the still is held in memory only");
+}
+
+#[test]
+fn with_several_cameras_the_person_chooses_one_and_that_one_takes_the_still() {
+    let mem = MemLab::demo();
+    mem.set_cameras(&["video0: HD 4MP WEBCAM", "video2: USB Document camera"]);
+    let mut h = vision_host(&mem, 1280, 800, 1.0);
+    tap(&mut h, "Camera");
+    tap_last(&mut h, "Allow");
+    assert!(has_text(&h.record(), "Which camera?"), "{:?}", h.record().texts());
+    assert!(has_text(&h.record(), "USB Document camera"));
+    tap_last(&mut h, "video2: USB Document camera");
+    assert_eq!(h.app.source(), Some(&Source::Camera));
+    tap(&mut h, "Describe this picture");
+    tap(&mut h, "Ask");
+    settle(&mut h);
+    assert_eq!(mem.camera_stills(), vec!["video2: USB Document camera".to_string()]);
+}
+
+// ---- lane labcam2 (owner, 2026-12-17; KI-37903): the three reasons a camera cannot be used are three different sentences. Written before the code.
+#[test]
+fn a_camera_the_person_has_switched_off_is_told_as_permission_not_as_no_camera() {
+    let mem = MemLab::demo();
+    mem.set_cameras(&["video0: HP True Vision HD Camera"]);
+    mem.set_camera_state(CameraState::NotAllowed);
+    let mut h = vision_host(&mem, 800, 700, 1.0);
+    tap(&mut h, "Camera");
+    assert!(h.app.source().is_none() && !h.app.asking());
+    let m = h.app.message().cloned().expect("a message");
+    assert!(!m.1 && m.0.contains("permission") && m.0.contains("Settings") && !m.0.contains("no camera"), "{m:?}");
+    // the chat tool says the same
+    let e = h.app.run_tool("lab_picture_source", r#"{"source":"camera"}"#).unwrap_err();
+    assert!(e.contains("permission") && e.contains("Settings"), "{e}");
+}
+
+#[test]
+fn no_camera_found_and_camera_permission_off_are_different_sentences() {
+    let none = MemLab::demo();
+    none.set_camera(false);
+    let mut h = vision_host(&none, 800, 700, 1.0);
+    tap(&mut h, "Camera");
+    let a = h.app.message().cloned().expect("a message").0;
+    let off = MemLab::demo();
+    off.set_camera_state(CameraState::NotAllowed);
+    let mut h2 = vision_host(&off, 800, 700, 1.0);
+    tap(&mut h2, "Camera");
+    let b = h2.app.message().cloned().expect("a message").0;
+    assert_ne!(a, b);
+    assert!(a.contains("no camera"), "{a}");
+}
+
+#[test]
+fn with_no_camera_the_button_says_so_in_words_and_nothing_is_chosen() {
+    let mem = MemLab::demo();
+    mem.set_camera(false);
+    let mut h = vision_host(&mem, 800, 700, 1.0);
+    tap(&mut h, "Camera");
+    assert!(h.app.source().is_none() && !h.app.asking());
+    let m = h.app.message().cloned().expect("a message");
+    assert!(!m.1 && m.0.contains("no camera"), "{m:?}");
+    assert!(mem.camera_stills().is_empty());
+}
+
+#[test]
+fn a_refused_permission_is_said_in_words_and_no_picture_is_kept() {
+    let mem = MemLab::demo();
+    mem.set_cameras(&["video0: HD 4MP WEBCAM"]);
+    // the person says no to the question of the Lab
+    let mut h = vision_host(&mem, 800, 700, 1.0);
+    tap(&mut h, "Camera");
+    tap_last(&mut h, "Cancel");
+    assert!(h.app.source().is_none());
+    assert!(h.app.message().is_some_and(|m| m.0.contains("camera was not allowed")), "{:?}", h.app.message());
+    // the core refuses at the moment of the still (the access card was refused, or the camera is busy)
+    mem.refuse_camera("The camera was not allowed. Nothing was taken.");
+    let mut h = camera_ready(&mem, 800, 700);
+    tap(&mut h, "Ask");
+    settle(&mut h);
+    let m = h.app.message().cloned().expect("a message");
+    assert!(!m.1 && m.0.contains("not allowed"), "{m:?}");
+    assert!(h.app.answer().is_none());
+    assert!(mem.camera_stills().is_empty() && mem.files_written() == 0);
+}
+
+#[test]
+fn the_source_tool_chooses_the_camera_through_the_same_question_and_asks_the_assistant_s_person() {
+    let t: Vec<(String, bool)> = tool_specs().into_iter().map(|t| (t.name, t.ask)).collect();
+    assert!(t.iter().any(|(n, a)| n == "lab_picture_source" && *a), "{t:?}");
+    let mem = MemLab::demo();
+    mem.set_cameras(&["video0: HD 4MP WEBCAM"]);
+    let mut h = host(&mem, 800, 700);
+    let r = tool(&mut h, "lab_picture_source", r#"{"source":"camera"}"#).unwrap();
+    assert!(r.contains("asked"), "{r}");
+    assert!(h.app.asking() && h.app.source().is_none(), "the person's Allow is needed, a tool never grants the camera");
+    tap_last(&mut h, "Allow");
+    assert_eq!(h.app.source(), Some(&Source::Camera));
+    mem.set_camera(false);
+    let mut h = host(&mem, 800, 700);
+    assert!(tool(&mut h, "lab_picture_source", r#"{"source":"camera"}"#).unwrap_err().contains("no camera"));
+    assert!(tool(&mut h, "lab_picture_source", "{}").is_err());
+}
+
+// ---- lane labfix (owner photo from the HP, 2026-12-17): the default vision model, where it runs, the parked Screen source and the clipboard list
+
+/// A catalogue with a model on the local Lemonade, one on a Lemonade on another computer (the GPU server) and one in the cloud; `named` is what the core says is the default.
+fn two_servers(named: Option<(&str, &str)>) -> MemLab {
+    let mem = MemLab::demo();
+    let mut c = mem.clone().catalogue();
+    let base = c.vision[0].clone();
+    let at = |provider: &str, model: &str, remote: bool, place: &'static str| LabModel { provider: provider.into(), model: model.into(), remote, place, ..base.clone() };
+    c.vision = vec![at("lemonade-local", "Gemma-3-4b-it-GGUF", false, "this computer"), at("cloud", "gpt-vision", true, "the internet"), at("lemonade", "Gemma-4-E2B-it-GGUF", true, "the network")];
+    c.vision_default = named.map(|(p, m)| (p.to_string(), m.to_string()));
+    mem.set_catalogue(c);
+    mem
+}
+
+#[test]
+fn the_lab_starts_with_the_vision_model_the_settings_name_and_the_button_says_where_it_runs() {
+    let mem = two_servers(Some(("lemonade", "Gemma-4-E2B-it-GGUF")));
+    let mut h = vision_host(&mem, 1280, 800, 1.0);
+    assert_eq!(h.app.vision_model().map(|m| (m.provider, m.model)), Some(("lemonade".into(), "Gemma-4-E2B-it-GGUF".into())));
+    let l = h.record();
+    assert!(has_control(&l, "Model: Gemma-4-E2B-it-GGUF on lemonade (another computer)"), "{:?}", names(&l));
+}
+
+#[test]
+fn a_named_model_on_this_computer_says_so_and_a_named_model_that_is_not_listed_is_not_used() {
+    let mem = two_servers(Some(("lemonade-local", "Gemma-3-4b-it-GGUF")));
+    let mut h = vision_host(&mem, 1280, 800, 1.0);
+    assert!(has_control(&h.record(), "Model: Gemma-3-4b-it-GGUF on lemonade-local (this computer)"), "{:?}", names(&h.record()));
+    // a setting that is not in the lists: the first of the list, which is the server on the network
+    let mem = two_servers(Some(("lemonade", "Not-there")));
+    let h = vision_host(&mem, 1280, 800, 1.0);
+    assert_eq!(h.app.vision_model().map(|m| m.model), Some("Gemma-4-E2B-it-GGUF".into()));
+    // nothing named: the same first of the list, never the local one by habit
+    let mem = two_servers(None);
+    let h = vision_host(&mem, 1280, 800, 1.0);
+    assert_eq!(h.app.vision_model().map(|m| m.provider), Some("lemonade".into()));
+}
+
+#[test]
+fn the_model_chooser_lists_the_servers_on_the_network_first_says_where_each_runs_and_a_pick_stays_in_the_lab() {
+    let mem = two_servers(Some(("lemonade", "Gemma-4-E2B-it-GGUF")));
+    let mut h = vision_host(&mem, 1280, 900, 1.0);
+    key(&mut h, 'm');
+    let l = h.record();
+    let rows: Vec<String> = l.texts().into_iter().filter(|t| t.contains(" \u{b7} ")).map(String::from).collect();
+    assert!(rows[0].contains("Gemma-4-E2B-it-GGUF") && rows[0].contains("another computer"), "{rows:?}");
+    assert!(rows[1].contains("Gemma-3-4b-it-GGUF") && rows[1].contains("this computer"), "{rows:?}");
+    assert!(rows[2].contains("gpt-vision") && rows[2].contains("the internet"), "{rows:?}");
+    press(&mut h, UiKey::Down);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(h.app.vision_model().map(|m| m.model), Some("Gemma-3-4b-it-GGUF".into()));
+    // the pick is the Lab's own: the port was only asked to read the lists and to check the model, never to change a Settings model (KI-37900)
+    assert!(mem.calls().iter().all(|c| c == "catalogue" || c.starts_with("check_vision")), "{:?}", mem.calls());
+}
+
+#[test]
+fn the_screen_source_is_parked_no_button_and_the_tools_refuse_it_in_words() {
+    let mem = MemLab::demo();
+    let mut h = vision_host(&mem, 1280, 800, 1.0);
+    assert!(!has_control(&h.record(), "Screen") && has_control(&h.record(), "From a file") && has_control(&h.record(), "Camera") && has_control(&h.record(), "Clipboard"));
+    for (t, a) in [("lab_picture_source", r#"{"source":"screen"}"#), ("lab_picture_ask", r#"{"question":"q","source":"Screen"}"#)] {
+        let e = h.app.run_tool(t, a).unwrap_err();
+        assert!(e.contains("screen") && e.contains("parked") && e.contains("camera"), "{e}");
+        assert!(h.app.source().is_none() && !h.app.asking() && !h.app.is_busy());
+    }
+    // the kept code still works when it is switched on
+    h.app.set_screen_source(true);
+    assert!(has_control(&h.record(), "Screen"));
+    assert!(h.app.run_tool("lab_picture_source", r#"{"source":"screen"}"#).unwrap().contains("asked"));
+}
+
+fn three_pictures() -> MemLab {
+    let mem = MemLab::demo();
+    mem.set_clipboard_pictures(&[(800, 600), (640, 480), (1024, 768)]);
+    mem
+}
+
+#[test]
+fn the_clipboard_source_lists_the_pictures_and_the_person_picks_one_with_the_keyboard() {
+    let mem = three_pictures();
+    let mut h = vision_host(&mem, 1280, 900, 1.0);
+    tap(&mut h, "Clipboard");
+    tap_last(&mut h, "Allow");
+    let l = h.record();
+    assert!(has_text(&l, "Which picture?") && has_text(&l, "Picture 1 (newest) \u{b7} 800 x 600") && has_text(&l, "Picture 2 \u{b7} 640 x 480") && has_text(&l, "Picture 3 \u{b7} 1024 x 768"), "{:?}", l.texts());
+    assert_eq!(h.app.source(), None, "nothing is chosen before the pick");
+    press(&mut h, UiKey::Down);
+    press(&mut h, UiKey::Enter);
+    assert_eq!(h.app.source(), Some(&Source::Clipboard));
+    assert_eq!(mem.clipboard_chosen(), Some(1));
+    assert!(has_text(&h.record(), "Picture: the clipboard, Picture 2"), "{:?}", h.record().texts());
+}
+
+#[test]
+fn the_clipboard_list_can_be_picked_by_touch_and_cancel_keeps_the_old_source() {
+    let mem = three_pictures();
+    let mut h = vision_host(&mem, 360, 800, 1.0);
+    tap(&mut h, "Clipboard");
+    tap_last(&mut h, "Allow");
+    tap_last(&mut h, "Cancel");
+    assert_eq!(h.app.source(), None);
+    assert_eq!(mem.clipboard_chosen(), None);
+    tap(&mut h, "Clipboard");
+    tap_last(&mut h, "Allow");
+    tap(&mut h, "Picture 3 \u{b7} 1024 x 768 \u{b7} 3.0 MB");
+    assert_eq!(mem.clipboard_chosen(), Some(2));
+    assert_eq!(h.app.source(), Some(&Source::Clipboard));
+}
+
+#[test]
+fn an_empty_clipboard_history_says_what_to_do() {
+    let mem = MemLab::demo();
+    mem.set_clipboard_pictures(&[]);
+    let mut h = vision_host(&mem, 800, 700, 1.0);
+    tap(&mut h, "Clipboard");
+    tap_last(&mut h, "Allow");
+    assert_eq!(h.app.source(), None);
+    assert_eq!(h.app.message().map(|m| m.0.as_str()), Some("The clipboard holds no picture. Copy a picture, then come back."));
+}
+
+#[test]
+fn the_clipboard_tool_takes_a_number_and_still_asks_the_person_first() {
+    let mem = three_pictures();
+    let mut h = vision_host(&mem, 1280, 900, 1.0);
+    let r = h.app.run_tool("lab_picture_source", r#"{"source":"clipboard:3"}"#).unwrap();
+    assert!(r.contains("asked"), "{r}");
+    assert!(h.app.asking() && h.app.source().is_none() && mem.clipboard_chosen().is_none(), "a tool never grants it");
+    tap_last(&mut h, "Allow");
+    assert_eq!((mem.clipboard_chosen(), h.app.source()), (Some(2), Some(&Source::Clipboard)), "the number skips the list");
+    assert!(h.app.run_tool("lab_picture_source", r#"{"source":"clipboard:9"}"#).is_ok());
+    tap_last(&mut h, "Allow");
+    assert!(h.app.message().is_some_and(|m| !m.1 && m.0.contains("no number 9")), "{:?}", h.app.message());
+    assert!(h.app.run_tool("lab_picture_source", r#"{"source":"clipboard:zero"}"#).unwrap_err().contains("number"));
+    // a file whose name starts with the word is a file
+    assert!(h.app.run_tool("lab_picture_source", r#"{"source":"clipboard-notes.png"}"#).unwrap().contains("file"));
+}
+
+#[test]
+fn a_port_that_cannot_list_the_clipboard_keeps_the_old_newest_picture_source() {
+    let mem = MemLab::demo();
+    mem.set_clipboard_picture(true);
+    let mut h = vision_host(&mem, 800, 700, 1.0);
+    tap(&mut h, "Clipboard");
+    tap_last(&mut h, "Allow");
+    assert_eq!(h.app.source(), Some(&Source::Clipboard));
+    assert_eq!(mem.clipboard_chosen(), None);
+}
+
+// ---- row F-LAB-07, written before the code (TDD-RULE): a split view on every tab. Wide and medium: the controls in the left 30%, the result in the right 70%.
+// Narrow (under about 700 logical pixels): the two stack, controls on top.
+
+/// The most the page keeps free on each side of the content at these sizes.
+const SIDE_GUTTER: f32 = 16.0;
+const SPLIT_WIDE: [(u32, u32); 2] = [(1280, 720), (800, 480)];
+
+/// The part a tab shows the result in, and the control that begins the work: after one run of the tab.
+fn run_tab(tab: usize, w: u32, hh: u32) -> (Host<LabApp>, &'static str, &'static str) {
+    let mem = MemLab::demo();
+    match tab {
+        0 => {
+            let mut h = host(&mem, w, hh);
+            key(&mut h, 'e');
+            type_text(&mut h, "a fox in the snow");
+            tap(&mut h, "Generate");
+            settle(&mut h);
+            (h, "Generate", "Picture 1 of")
+        }
+        1 => {
+            mem.set_cameras(&["video0: HD 4MP WEBCAM"]);
+            let mut h = camera_ready(&mem, w, hh);
+            tap(&mut h, "Ask");
+            settle(&mut h);
+            (h, "Ask", "Answer text")
+        }
+        _ => {
+            let mut h = host(&mem, w, hh);
+            press(&mut h, UiKey::Right);
+            press(&mut h, UiKey::Right);
+            tap(&mut h, "Choose a video");
+            type_text(&mut h, "Videos/clip.mp4");
+            press(&mut h, UiKey::Enter);
+            key(&mut h, 'e');
+            type_text(&mut h, "What moves?");
+            tap(&mut h, "Ask about the frames");
+            settle(&mut h);
+            (h, "Ask about the frames", "Video answers")
+        }
+    }
+}
+
+fn rect_of(l: &DisplayList, start: &str) -> iyakki_ui_sdk::geom::Rect {
+    l.a11y().into_iter().find(|n| n.name.starts_with(start)).unwrap_or_else(|| panic!("no `{start}`: {:?}", names(l))).rect
+}
+
+#[test]
+fn on_every_tab_a_wide_window_has_the_controls_in_thirty_percent_and_the_result_in_seventy() {
+    for tab in 0..3 {
+        for (w, hh) in SPLIT_WIDE {
+            let (mut h, go, result) = run_tab(tab, w, hh);
+            let l = h.record();
+            let (w, ctl, media) = (w as f32, rect_of(&l, go), rect_of(&l, result));
+            let g = 0.3 * w + SIDE_GUTTER; // the controls' share of the content, which starts one gutter in
+            assert!(ctl.right() <= g + 1.0, "tab {tab} {w}: `{go}` {ctl:?} leaves the left 30%");
+            assert!(media.x >= 0.3 * w - 1.0, "tab {tab} {w}: the result {media:?} starts in the controls' column");
+            assert!(media.w > 0.45 * w, "tab {tab} {w}: the result {media:?} does not use the 70%");
+            assert!(media.right() <= w + 1.0, "tab {tab} {w}: the result leaves the window");
+            // every button of the tab sits in the left column (the way through the results, Older and Newer and the strip, belongs to the result)
+            let wide: Vec<_> = l.a11y().into_iter().filter(|n| n.role == Role::Button && n.rect.y > 60.0 && n.rect.right() > g + 1.0 && !matches!(n.name.as_str(), "Older" | "Newer" | "Scroll bar") && !n.name.starts_with("Show picture")).map(|n| format!("{} {:?}", n.name, n.rect)).collect();
+            assert!(wide.is_empty(), "tab {tab} {w}: buttons outside the left 30%: {wide:?}");
+        }
+    }
+}
+
+#[test]
+fn on_every_tab_a_narrow_window_stacks_the_result_under_the_controls() {
+    for tab in 0..3 {
+        let (mut h, go, result) = run_tab(tab, 360, 740);
+        let l = h.record();
+        let (ctl, media) = (rect_of(&l, go), rect_of(&l, result));
+        assert!(media.y > ctl.y, "tab {tab}: the result {media:?} is not under `{go}` {ctl:?}");
+        assert!(media.x < 60.0 && media.right() <= 361.0, "tab {tab}: stacked, the result uses the width: {media:?}");
+    }
+}
+
+#[test]
+fn the_picture_keeps_its_own_proportions_in_the_right_area() {
+    for (w, hh) in SPLIT_WIDE {
+        let (mut h, _, result) = run_tab(0, w, hh);
+        let r = rect_of(&h.record(), result);
+        // the demo picture is 32x24
+        assert!((r.w / r.h - 32.0 / 24.0).abs() < 0.05, "{w}: stretched {r:?}");
+        assert!(r.w > 0.3 * w as f32, "{w}: the picture is small {r:?}");
+    }
 }

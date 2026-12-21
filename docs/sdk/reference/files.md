@@ -1105,3 +1105,151 @@ Methods:
 - `pub fn waiting(entries: &[(&str, bool, u64)]) -> Rc<FakeHostDoor>`: An offer that waits for the person's yes.
 - `pub fn log(&self) -> Vec<String>`
 - `pub fn job_states(&self) -> Vec<(u64, DoorJobState)>`
+
+## `filewatch`  (`crates/iyakki-ui-sdk/src/filewatch.rs`)
+
+File changes as a CALLBACK, not a poll (owner decision 2026-12-20, "what keeps touching my disk").
+
+An app that wants to know when a file or folder changes asks the core once ([`FileWatchPort::subscribe`]) and later takes what happened from a mailbox
+([`FileWatchPort::take`], never blocks, so it is safe in `tick()`; see docs/development/NEVER-BLOCK-THE-UI.md and `bgport`). It does not list the folder
+on every tick and nobody probes with writes. The core feeds a [`WatchHub`] from the kernel's change notifications (the agent's `fnotify::DirWatch`,
+inotify); the hub is plain data driven by an explicit clock, so tests need no sleeps and no inotify:
+
+* events of one path are **coalesced** (a burst of writes is one `Changed`; created then removed is nothing) and held back until the path was quiet for
+[`DEBOUNCE_MS`], so a download that writes for a minute is one event at its end;
+* the hub is **bounded**: [`MAX_WATCHES`] watches in all, [`MAX_PER_APP`] per app, [`MAX_PENDING`] unread events per watch; when a watch overflows, its
+queue becomes ONE [`WatchKind::Rescan`] ("look at the whole place again");
+* a subscription is only taken when the **permission check** the core gives says the app may see that path (the same rules the Files port uses);
+* [`WatchHub::status`] says which watches exist, per app, with their event counts (the chat tool `files_watch_status` answers from it).
+
+### const `DEBOUNCE_MS`
+
+A path must be quiet this long (milliseconds) before its event is handed out.
+
+```rust
+pub const DEBOUNCE_MS: u64 = 200
+```
+
+### const `MAX_WATCHES`
+
+Watches in all, and per app.
+
+```rust
+pub const MAX_WATCHES: usize = 64
+```
+
+### const `MAX_PER_APP`
+
+```rust
+pub const MAX_PER_APP: usize = 16
+```
+
+### const `MAX_PENDING`
+
+Unread events one watch keeps before it says "rescan" instead.
+
+```rust
+pub const MAX_PENDING: usize = 256
+```
+
+### enum `WatchKind`
+
+```rust
+pub enum WatchKind
+```
+
+Variants:
+
+- `Created`
+- `Changed`
+- `Removed`
+- `Rescan`: Too many changes (or the kernel lost some): look at the whole watched place again.
+
+### struct `WatchEvent`
+
+```rust
+pub struct WatchEvent
+```
+
+Public fields:
+
+- `pub path: String`
+- `pub kind: WatchKind`
+
+### struct `WatchId`
+
+```rust
+pub struct WatchId(pub u64)
+```
+
+### struct `WatchStatus`
+
+One line of [`WatchHub::status`].
+
+```rust
+pub struct WatchStatus
+```
+
+Public fields:
+
+- `pub id: WatchId`
+- `pub app: String`
+- `pub path: String`
+- `pub delivered: u64`: Events handed out so far, and events still waiting to be read or to settle.
+- `pub waiting: usize`
+- `pub rescans: u64`
+
+### trait `FileWatchPort`
+
+What an app asks (the SDK port; the core's facet and an in-memory fake implement it).
+
+```rust
+pub trait FileWatchPort
+```
+
+Methods:
+
+- `fn subscribe(&mut self, app: &str, path: &str) -> Result<WatchId, String>`: Watch a file or a folder (and everything below it). Refused in words when the app may not see the path or the limits are used up.
+- `fn take(&mut self, id: WatchId) -> Vec<WatchEvent>`: What happened since the last call; returns at once, in the order the paths settled.
+- `fn unsubscribe(&mut self, id: WatchId)`
+- `fn status(&self) -> Vec<WatchStatus>`
+
+### struct `WatchHub`
+
+The core's side: subscriptions, coalescing, debounce and limits, driven by the caller's clock.
+
+```rust
+pub struct WatchHub
+```
+
+Methods:
+
+- `pub fn new(allow: impl Fn(&str, &str) -> bool + Send + 'static) -> WatchHub`: `allow(app, path)` is the Files port's rule for what an app may see.
+- `pub fn subscribe(&mut self, app: &str, path: &str) -> Result<WatchId, String>`
+- `pub fn unsubscribe(&mut self, id: WatchId)`
+- `pub fn unsubscribe_app(&mut self, app: &str)`: An app closed: all its watches go.
+- `pub fn feed(&mut self, path: &str, kind: WatchKind, now_ms: u64)`: The kernel said something happened at `path` (`now_ms` on the caller's steady clock).
+- `pub fn settle(&mut self, now_ms: u64)`: Move the paths that were quiet for [`DEBOUNCE_MS`] to the mailboxes. Cheap; the core calls it when it wakes (an event, or a slow timer).
+- `pub fn next_due(&self) -> Option<u64>`: When the next path settles (so the core can sleep until then and not tick), or none.
+- `pub fn take(&mut self, id: WatchId) -> Vec<WatchEvent>`
+- `pub fn status(&self) -> Vec<WatchStatus>`
+- `pub fn status_text(&self) -> String`: The words of the chat tool `files_watch_status`.
+
+### struct `MemFileWatch`
+
+The in-memory port for tests: a hub with a clock the test moves.
+
+```rust
+pub struct MemFileWatch
+```
+
+Public fields:
+
+- `pub hub: WatchHub`
+- `pub now_ms: u64`
+
+Methods:
+
+- `pub fn new(allow: impl Fn(&str, &str) -> bool + Send + 'static) -> MemFileWatch`
+- `pub fn happen(&mut self, path: &str, kind: WatchKind)`: A change happens at `path` now.
+- `pub fn advance(&mut self, ms: u64)`

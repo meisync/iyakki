@@ -1,6 +1,6 @@
 # Manual real-run log, lane pi5-real, 2026-12-13
 
-Pattern of MANUAL-RUN-LOG-2026-12-13.md. Machine: Raspberry Pi 5 16 GB (Model B Rev 1.1), dev name `pi5`, 192.168.68.108 (Wi-Fi .58), image IYAKKI 0.1.0-alpha.12 rpi5-aarch64 built 2026-12-03, kernel 6.12.115-iyakki-rpi5, core 0.1.0-beta.1, UI program `iyakki-ui` (the split UI, `--fb /dev/fb0`), trusted dev computer muthu-amd-2. HDMI monitor DELL S3222HN, USB keyboard and mouse, USB "3D USB Camera". Client: `target/debug/iyakki dev --device pi5 ...` from the main checkout. `dev state` was read before every input (one lapse, step 14). Evidence: ~/iyakki-work/pi5-real-run/. Not yet an autotest scenario.
+Pattern of MANUAL-RUN-LOG-2026-12-13.md. Machine: Raspberry Pi 5 16 GB (Model B Rev 1.1), dev name `pi5`, 192.0.2.108 (Wi-Fi .58), image IYAKKI 0.1.0-alpha.12 rpi5-aarch64 built 2026-12-03, kernel 6.12.115-iyakki-rpi5, core 0.1.0-beta.1, UI program `iyakki-ui` (the split UI, `--fb /dev/fb0`), trusted dev computer amd-pc. HDMI monitor DELL S3222HN, USB keyboard and mouse, USB "3D USB Camera". Client: `target/debug/iyakki dev --device pi5 ...` from the main checkout. `dev state` was read before every input (one lapse, step 14). Evidence: ~/iyakki-work/pi5-real-run/. Not yet an autotest scenario.
 
 | Step | Command (all `iyakki dev --device pi5`) | What was seen |
 |---|---|---|

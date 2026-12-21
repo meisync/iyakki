@@ -246,6 +246,31 @@ mod tests {
         assert!(after.contains(&iyakki_ui_sdk::list::esc("Select all")) && after.contains("Copy"), "the menu opened: {after}");
     }
 
+    // KI-36000 (written first, seen red): on the real shell a right click never reaches the tile (the shell opens its own menu and asks the tile for
+    // `context_items`), so the record must offer Copy and Select all there, and the shell's own menu stays where the app has no text to select.
+    // To remove: delete this test and `RunLogApp::text_selected`.
+    #[test]
+    fn the_shells_right_click_menu_over_the_runs_record_offers_copy_and_select_all_and_not_over_the_jobs_list_ki_36000() {
+        use crate::ctxmenu::{COPY, SELECT_ALL};
+        let _clip = iyakki_testkit::process_lock(iyakki_testkit::names::CLIPBOARD);
+        let cx = amy_cx("runlog-sdk-shellmenu");
+        let mut t = RunLogTile::new();
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, 1.0, &cx, 0);
+        let items = t.context_items(300, 200);
+        let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids, vec![COPY, SELECT_ALL], "the record offers Copy and Select all in the shell's menu");
+        assert!(!items[0].enabled, "nothing is selected yet, so Copy is greyed");
+        // the shell carries Select all out as Ctrl+A; Copy is then usable
+        t.handle(&Event::Key(Key::Ctrl('a')), &cx);
+        t.render(&mut g, R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, 1.0, &cx, 0);
+        assert!(t.context_items(300, 200)[0].enabled, "words are selected, Copy is usable");
+        // the jobs list has no text to select: the app adds nothing and the shell's own menu is all there is
+        t.open_item("jobs", &cx);
+        t.render(&mut g, R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, 1.0, &cx, 0);
+        assert!(t.context_items(300, 200).is_empty(), "no text pane, no entries");
+    }
+
     #[test]
     fn the_full_runs_screen_always_opens_and_the_small_one_is_its_own_choice() {
         // F-SDK-330 (written first): there is no `runlog` switch and no older screen; nothing chosen opens the full screen

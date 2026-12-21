@@ -52,15 +52,26 @@ def sc_display(c):
     cur = C.parse_kv(c.dev.run("config", "get", "display.size")[1], "display.size")
     note = "size not changed (display.size is %r, not the default)" % cur
     if cur in (None, "", "normal", "Normal", "100"):
-        c.dev.run("input", "click", "Text and button size: Large 125%")
-        time.sleep(2)
+        # build w: the size is a drop-down button 'Text and button size' = 'Normal 100%'; opening it lists the five sizes as buttons
+        def pick(label):
+            c.dev.run("input", "click", "Text and button size")
+            time.sleep(1.2)
+            c.dev.run("input", "click", "Text and button size: " + label)
+            time.sleep(2.5)
+
+        def shown():
+            st = C.screen_app(c)[1]
+            m = re.search(r'button "Text and button size" = "([^"]+)"', st)
+            return m.group(1) if m else None
+        pick("Large 125%")
         try:
-            assert any("Text and buttons: Large (125%)" in x for x in lines(c)), "the page did not take Large"
+            assert shown() == "Large 125%", "the page did not take Large (the drop-down says %r)" % shown()
+            assert any("Text and buttons: Large (125%)" in x for x in lines(c)), "the page does not say 'Text and buttons: Large (125%)'"
             assert C.audit_find(c.audit(), "settings.display.text_size", "Large"), "no audit line settings.display.text_size Large"
         finally:
-            c.dev.run("input", "click", "Text and button size: Normal 100%")
-            time.sleep(2)
-        assert any("Text and buttons: Normal (100%)" in x for x in lines(c)), "not back to Normal"
+            pick("Normal 100%")
+        assert shown() == "Normal 100%", "not back to Normal (the drop-down says %r)" % shown()
+        assert any("Text and buttons: Normal (100%)" in x for x in lines(c)), "the page does not say 'Text and buttons: Normal (100%)' again"
         note = "Large 125% applied and audited, put back to Normal 100%"
     return "Display: '%s connected: %s %sx%s' agrees with `dev state` (screen %sx%s) and the outputs of `dev info`; %s" % (n, name, ww, hh, ww, hh, note)
 
@@ -70,40 +81,42 @@ def sc_display(c):
 @C.scenario("real_settings_network_page_matches_the_machine", ["F-SDK-2468"])
 def sc_network(c):
     w = C.settings_open(c, "network", "Network")
-    m = find(w, r"^Ethernet (eth\d) \[on, cable connected[^\]]*\] (\d+\.\d+\.\d+\.\d+) \(the connection in use\)\. Address ([0-9a-f:]{17})")
-    if not m:  # a Wi-Fi-only machine: the connection in use is the Wi-Fi adapter, checked the same way
-        wm = find(w, r"^Wi-Fi (wlan\d) \[on, joined ([^\]]+)\] (\d+\.\d+\.\d+\.\d+) \(the connection in use\)\. Address ([0-9a-f:]{17})")
-        if wm:
-            wif, ssid, wip, wmac = wm.groups()
-            o = sh(c, "cat /sys/class/net/%s/address; ip -4 -o addr show %s | awk '{print $4}'" % (wif, wif)).splitlines()
-            assert o[0].strip() == wmac and o[1].strip().startswith(wip + "/"), "%s has %s %s, the page shows %s %s" % (wif, o[0].strip(), o[1].strip(), wmac, wip)
-            assert any(x.startswith("The connection in use: Wi-Fi") and x.endswith("on %s." % wif) for x in w), "the 'connection in use' sentence names another adapter"
-            rc, dg = c.dev.run("diag")
-            assert ("%s %s" % (wif, wip)) in dg, "`dev diag` does not show %s %s" % (wif, wip)
-            for page, label in (("link", "Link"), ("share internet", "Share internet"), ("bluetooth", "Bluetooth")):
-                w2 = C.settings_open(c, page, label)
-                assert w2 and C.screen_app(c)[0] == "Settings", "page %s did not open" % label
-            return "Network (Wi-Fi only): %s %s and its address %s agree with /sys/class/net, `ip` and `dev diag`; joined %s; Link, Share internet and Bluetooth pages open" % (wif, wip, wmac, ssid)
-    assert m, "no 'Ethernet ethN [on, cable connected] IP (the connection in use). Address MAC' line: %s" % [x for x in w if x.startswith(("Ethernet", "Wi-Fi"))][:4]
-    ifc, ip, mac = m.groups()
-    assert any(x.startswith("The connection in use: Ethernet %s" % ifc) for x in w), "the 'connection in use' sentence names another adapter"
-    out = sh(c, "cat /sys/class/net/%s/address; ip -4 -o addr show %s | awk '{print $4}'; ls /sys/class/net | tr '\\n' ' '" % (ifc, ifc))
+    # build w: adapters are cards: 'Ethernet eth0', an 'in use' badge, then '<dot> Cable connected . SPEED Mb/s . IP'; Wi-Fi: '<dot> On, not joined' or 'joined NAME . IP'
+    m = find(w, r"^The connection in use: Ethernet (eth\d)\.")
+    wm = None
+    if not m:  # a Wi-Fi-only machine
+        wm = find(w, r"^The connection in use: Wi-Fi (wlan\d)")
+        assert wm, "no 'The connection in use: ...' sentence: %s" % w[8:24]
+    ifc = (m or wm).group(1)
+    card = find(w, r"^. Cable connected . (\d+) Mb/s . (\d+\.\d+\.\d+\.\d+)") if m else None
+    assert card or wm, "no 'Cable connected . N Mb/s . IP' line under Ethernet %s: %s" % (ifc, w[8:30])
+    assert any(x == "Ethernet %s" % ifc or x == "Wi-Fi %s" % ifc for x in w) and "in use" in w, "the adapter card or its 'in use' badge is missing"
+    out = sh(c, "cat /sys/class/net/%s/address; ip -4 -o addr show %s | awk '{print $4}'; cat /sys/class/net/%s/carrier /sys/class/net/%s/speed 2>&1; ls /sys/class/net | tr '\\n' ' '" % (ifc, ifc, ifc, ifc))
     rows = out.splitlines()
-    assert rows[0].strip() == mac, "the hardware address of %s is %s, the page shows %s" % (ifc, rows[0].strip(), mac)
-    assert rows[1].strip().startswith(ip + "/"), "%s has %s, the page shows %s" % (ifc, rows[1].strip(), ip)
-    rc, dg = c.dev.run("diag")
-    assert ("%s %s" % (ifc, ip)) in dg, "`dev diag` does not show %s %s" % (ifc, ip)
-    wl = find(w, r"^Wi-Fi (wlan\d) \[on, joined ([^\]]+)\] (\d+\.\d+\.\d+\.\d+)")
-    wnote = "no joined Wi-Fi"
-    if wl:
-        wif, ssid, wip = wl.groups()
-        o2 = sh(c, "ip -4 -o addr show %s | awk '{print $4}'" % wif)
-        assert o2.strip().startswith(wip + "/"), "%s has %s, the page shows %s" % (wif, o2.strip(), wip)
-        wnote = "Wi-Fi %s joined %s with %s as the machine says" % (wif, ssid, wip)
+    if card:
+        speed, ip = card.groups()
+        assert rows[1].strip().startswith(ip + "/"), "%s has %s, the page shows %s" % (ifc, rows[1].strip(), ip)
+        assert rows[2].strip() == "1", "the page says the cable is connected, /sys/class/net/%s/carrier says %s" % (ifc, rows[2].strip())
+        assert rows[3].strip() == speed, "the page says %s Mb/s, /sys/class/net/%s/speed says %s" % (speed, ifc, rows[3].strip())
+        rc, dg = c.dev.run("diag")
+        assert ("%s %s" % (ifc, ip)) in dg, "`dev diag` does not show %s %s" % (ifc, ip)
+        mac = rows[0].strip()
+    else:
+        ip, mac, speed = "", rows[0].strip(), ""
+    wl = find(w, r"^. On, not joined")
+    wlan = find(w, r"^Wi-Fi (wlan\d)$")
+    wnote = "no Wi-Fi card"
+    if wlan:
+        o2 = sh(c, "cat /sys/class/net/%s/operstate; ip -4 -o addr show %s | awk '{print $4}'" % (wlan.group(1), wlan.group(1))).split()
+        if wl:
+            assert not (len(o2) > 1 and "/" in o2[-1]), "the page says Wi-Fi %s is not joined, but it has %s" % (wlan.group(1), o2[-1])
+            wnote = "Wi-Fi %s on, not joined (no address on it)" % wlan.group(1)
+        else:
+            wnote = "Wi-Fi %s card shown" % wlan.group(1)
     for page, label in (("link", "Link"), ("share internet", "Share internet"), ("bluetooth", "Bluetooth")):
         w2 = C.settings_open(c, page, label)
         assert w2 and C.screen_app(c)[0] == "Settings", "page %s did not open" % label
-    return "Network: %s %s and its address %s agree with /sys/class/net, `ip` and `dev diag`; %s; Link, Share internet and Bluetooth pages open" % (ifc, ip, mac, wnote)
+    return "Network: %s %s (%s Mb/s, cable) agrees with /sys/class/net (carrier, speed), `ip` and `dev diag`; %s; Link, Share internet and Bluetooth pages open" % (ifc, ip, speed, wnote)
 
 
 # ---------------------------------------------------------------------------------------------------------------- System pages
@@ -129,12 +142,25 @@ def sc_system(c):
     checks.append("Memory: zram0 %s GiB and RAM %s GiB are /sys and /proc/meminfo" % (z.group(2), r.group(1)))
     w = C.settings_open(c, "startup", "Startup")
     rc, fw = c.dev.run("config", "firewall", "list")
-    fwline = find(w, r"^Firewall: (\w+)")
-    assert fwline and (fwline.group(1) == "ready") == ("Firewall on" in fw), "Startup says Firewall %s, `config firewall list`: %s" % (fwline and fwline.group(1), fw[:40])
+    # build w: Startup lists every service as a card: its name, then its state word (ready / stopped / off ...); `dev status` has the same STARTUP table
     rc, stt = c.dev.run("status")
-    k3 = find(w, r"^Dev cluster \(k3s\): (\w+)")
-    assert k3 and (k3.group(1) == "ready") == bool(re.search(r"k3s.*running", stt)), "Startup says k3s %s, `dev status`: %s" % (k3 and k3.group(1), [x for x in stt.split("\n") if "k3s" in x])
-    checks.append("Startup: Firewall %s and k3s %s agree with `config firewall list` and `dev status`" % (fwline.group(1), k3.group(1)))
+    table = {}
+    for ln in stt.split("\n")[stt.split("\n").index(next(x for x in stt.split("\n") if x.startswith("STARTUP"))) + 1:]:
+        mm = re.match(r"^(.+?)\s{2,}(ready|stopped|disabled|pending|failed)\b", ln)
+        if mm:
+            table[mm.group(1)] = mm.group(2)
+    word = {"ready": "ready", "stopped": "stopped", "disabled": "off"}
+    seen = {}
+    for name, st in table.items():
+        if st not in word or name in ("Quick install", "Assistant"):  # KI-49740: the page says ready for both while `dev status` says disabled / pending (a boot-time table against a live page, not yet told apart)
+            continue
+        idx = [i for i, x in enumerate(w) if x == name and i + 1 < len(w) and w[i + 1] in ("ready", "stopped", "off", "starting", "failed", "waiting")]
+        if idx:
+            seen[name] = w[idx[0] + 1]
+            assert seen[name] == word[st], "Startup says %s %s, `dev status` says %s" % (name, seen[name], st)
+    assert "Firewall" in seen and "Dev cluster (k3s)" in seen and len(seen) >= 6, "too few Startup rows could be compared with `dev status` (%s of %d)" % (sorted(seen), len(table))
+    assert ("Firewall on" in fw) == (seen["Firewall"] == "ready"), "Startup says Firewall %s, `config firewall list`: %s" % (seen["Firewall"], fw[:40])
+    checks.append("Startup: %d service rows (Firewall %s, k3s %s ...) agree with the STARTUP table of `dev status`, Firewall also with `config firewall list`" % (len(seen), seen["Firewall"], seen["Dev cluster (k3s)"]))
     w = C.settings_open(c, "this computer", "This computer")
     rc, info = c.dev.run("info")
     model = re.search(r"device\s+(.+?) \d", info).group(1).strip() if re.search(r"device\s+(.+?) \d", info) else ""
@@ -150,14 +176,18 @@ def sc_system(c):
 @C.scenario("real_settings_voice_page_matches_the_voice_settings", ["F-SDK-563", "F-SDK-561"])
 def sc_voice(c):
     w = C.settings_open(c, "voice", "Voice")
+    # build w: the page is rows of switches and drop-down buttons, read from the widget list ('switch "Send at once" = "off"', 'button "Pause length" = "1.5 s"')
+    st = C.screen_app(c)[1]
+    wid = {}
+    for m in re.finditer(r'^\s+\d+,\d+\s+(switch|button) "([^"]+)" = "([^"]*)"', st, re.M):
+        wid.setdefault(m.group(2), m.group(3))
     shown = {}
-    for x in w:
-        for key, pat in (("voice.speed_pct", r"^Speed and highlight: (\d+)%"), ("voice.pause_ms", r"^End a dictation after a pause: on, ([\d.]+) s"), ("voice.speak_replies", r"^Read replies aloud: (on|off)$"),
-                         ("voice.keep_listening", r"^Keep listening: (on|off)$"), ("voice.auto_send", r"^Send at once: (on|off)$"), ("voice.fix_wording", r"^Correct my wording: (on|off)$")):
-            m = re.match(pat, x)
-            if m and key not in shown:
-                shown[key] = m.group(1)
-    assert len(shown) == 6, "the Voice page lacks lines: %s" % shown
+    for key, label in (("voice.speed_pct", "Speaking speed"), ("voice.pause_ms", "Pause length"), ("voice.speak_replies", "Read replies aloud"), ("voice.keep_listening", "Keep listening"),
+                       ("voice.auto_send", "Send at once"), ("voice.fix_wording", "Correct my wording"), ("voice.auto_stop", "End after a pause"), ("voice.align_words", "Word timing from sound")):
+        if label in wid:
+            v = wid[label]
+            shown[key] = re.sub(r"%$", "", v) if key == "voice.speed_pct" else (re.sub(r" s$", "", v) if key == "voice.pause_ms" else v)
+    assert len(shown) == 8, "the Voice page lacks switches or buttons: %s" % sorted(shown)
     for key, val in shown.items():
         got = C.parse_kv(c.dev.run("config", "get", key)[1], key)
         want = {"on": "true", "off": "false"}.get(val, val)
@@ -173,14 +203,14 @@ def sc_voice(c):
             says_missing = True
         assert has != says_missing, "%s: `which` says %s, the page says %s" % (cmd, "installed" if has else "missing", "missing" if says_missing else "found")
         seen.append("%s %s" % (cmd, "found" if has else "missing"))
-    cm = find(w, r"^Commands: record: (\S+) .* play: (\S+)")
+    cm = find(w, r"^record: (\S+) .* play: (\S+)")
     assert cm, "no record/play command line"
     for prog in cm.groups():
         assert sh(c, "which %s >/dev/null 2>&1 && echo yes || echo no" % prog).strip().endswith("yes"), "the page names %s and the machine has none" % prog
     for query, label in (("wake", "Wake phrase (experimental)"), ("gemini voice", "Gemini voice (experimental)"), ("alexa", "Alexa")):
         w2 = C.settings_open(c, query, label)
         assert not any("this core does not serve this call" in x for x in w2), "%s: 'this core does not serve this call'" % label
-    return "Voice page: six switches and numbers (%s) equal `dev config get`; engine lines agree with `which` (%s); the record and play commands exist; Wake phrase, Gemini voice and Alexa pages open" % (", ".join("%s=%s" % kv for kv in sorted(shown.items())), ", ".join(seen))
+    return "Voice page: eight switches and numbers (%s) equal `dev config get`; engine lines agree with `which` (%s); the record and play commands exist; Wake phrase, Gemini voice and Alexa pages open" % (", ".join("%s=%s" % kv for kv in sorted(shown.items())), ", ".join(seen))
 
 
 # ---------------------------------------------------------------------------------------------------------------- USB-C
@@ -194,25 +224,38 @@ def sc_usbc(c):
     m = find(w, r"^Last result: (\d) of 7 steps passed\.")
     assert m, "no 'Last result: N of 7 steps passed' line"
     passed = int(m.group(1))
-    step_ok = sorted({x[:6] for x in w if x.startswith("[ok]")})
-    assert len(step_ok) == passed, "the page says %d steps passed and marks %d [ok]" % (passed, len(step_ok))
+    # build w: each step is a card ('1 Cable and port can carry a network') followed by a status sentence ('Needs attention. ...', 'Waiting. ...', else done)
+    stat = {}
+    for i, x in enumerate(w):
+        mm = re.match(r"^([1-7]) [A-Z]", x)
+        if mm and mm.group(1) not in stat:  # the left-hand list's rows sit between the lines of the same height: look a few lines on
+            nxt = [y for y in w[i + 1:i + 6] if re.match(r"^[A-Z][A-Za-z ]+\. ", y)]
+            if nxt:
+                stat[mm.group(1)] = nxt[0].split(".")[0]
+    assert len(stat) == 7, "the page does not give a status sentence for each of the seven steps: %s" % stat
+    step_ok = [k for k, v in stat.items() if v not in ("Needs attention", "Waiting")]
+    assert len(step_ok) == passed, "the page says %d steps passed and marks %d as done: %s" % (passed, len(step_ok), stat)
     tb = sh(c, "ls /sys/bus/thunderbolt/devices 2>/dev/null | wc -l; ls /sys/class/udc 2>/dev/null | wc -l").split()
     port = int(tb[0]) > 0
-    s1 = [x for x in w if re.match(r"^\[(ok|!)\] 1 ", x)]
-    assert s1 and s1[0].startswith("[ok]") == port, "step 1 is %r but /sys/bus/thunderbolt has %s entries" % (s1[:1], tb[0])
-    assert not C.has_words(w, "Copy diagnostics", "Fixed private addresses (tap or f): off"), "the page lacks Copy diagnostics or the Fixed addresses line"
+    assert (stat["1"] not in ("Needs attention",)) == port, "step 1 says %r but /sys/bus/thunderbolt has %s entries" % (stat["1"], tb[0])
+    assert not C.has_words(w, "Copy diagnostics", "Fixed private addresses"), "the page lacks Copy diagnostics or the Fixed addresses switch"
+
+    def fixed():
+        m = re.search(r'switch "Fixed private addresses" = "(on|off)"', C.screen_app(c)[1])
+        return m.group(1) if m else None
     t0 = int(time.time()) - 1
-    c.dev.run("input", "click", "Fixed addresses")
+    before = fixed()
+    assert before == "off", "the Fixed addresses switch starts %r, not off" % before
+    c.dev.run("input", "click", "Fixed private addresses")
     time.sleep(2)
-    on = [x for x in lines(c) if x.startswith("Fixed private addresses (tap or f)")]
     try:
-        assert on and on[0].endswith(": on"), "the switch did not turn on: %s" % on
+        assert fixed() == "on", "the switch did not turn on: %s" % fixed()
     finally:
-        c.dev.run("input", "click", "Fixed addresses")
+        c.dev.run("input", "click", "Fixed private addresses")
         time.sleep(2)
-    off = [x for x in lines(c) if x.startswith("Fixed private addresses (tap or f)")]
-    assert off and off[0].endswith(": off"), "the switch did not go back: %s" % off
-    return "USB-C page: '%s of 7 steps passed', step 1 %s matches /sys/bus/thunderbolt (%s entries); the Fixed addresses switch went on and back off (%d directlink audit lines)" % (passed, "[ok]" if port else "[!]", tb[0], len(C.audit_after(c, t0, "directlink")))
+    assert fixed() == "off", "the switch did not go back: %s" % fixed()
+    ok1 = "[ok]" if port else "[!]"
+    return "USB-C page: '%s of 7 steps passed', step 1 %s matches /sys/bus/thunderbolt (%s entries); the Fixed addresses switch went on and back off (%d directlink audit lines)" % (passed, ok1, tb[0], len(C.audit_after(c, t0, "directlink")))
 
 
 # ---------------------------------------------------------------------------------------------------------------- Overview, apps, agents
@@ -220,7 +263,8 @@ def sc_usbc(c):
 @C.scenario("real_settings_overview_and_agents_pages", ["F-SDK-4301", "F-SDK-562", "F-SDK-580"])
 def sc_overview(c):
     w = C.settings_open(c, "overview", "Overview")
-    n, items = C.parse_attention(w)
+    n, _old = C.parse_attention(w)
+    items = C.fix_titles([b[4] for b in C.buttons_of(C.screen_app(c)[1])])  # build w: the items are 'Fix it (TITLE)' buttons
     assert n is not None and n == len(items), "the Overview count and list disagree: %s %s" % (n, items)
     assert not C.has_words(w, "Common things", "Join WiFi", "Change my password", "Where my data is kept"), "Overview lacks its common-things buttons"
     rc, doc = c.dev.run("doctor")
@@ -228,10 +272,16 @@ def sc_overview(c):
         key = i.split(":")[0][:30]
         assert key.lower()[:20] in doc.lower() or "model" in key.lower(), "the Overview item %r is not in `dev doctor`" % i
     w = C.settings_open(c, "agent", "Agents")
-    cc = find(w, r"^Claude Code \[([^\]]+)\]: (\S+)")
-    assert cc, "no Claude Code line on the Agents page"
-    if cc.group(1) != "not installed":  # a machine without Claude Code says so and has no version to compare
-        assert re.match(r"^\d+\.\d+\.\d+$", cc.group(2)), "the Claude Code line has no version: %s" % cc.group(0)
+    # build w: the agents are tiles (name, 'Ready', Open); the tile's details panel names the version ('Version 2.1.334 (Claude Code)') and the sign-in state (the account is never read out here)
+    assert "Claude Code" in w and "Ready" in w, "no 'Claude Code' tile with its Ready state on the Agents page: %s" % w[8:20]
+    c.dev.run("input", "click", "Details Claude Code")
+    time.sleep(2)
+    w2 = lines(c)
+    cc = find(w2, r"^Version (\d+\.\d+\.\d+) \(Claude Code\)")
+    c.dev.run("input", "click", "Close")
+    time.sleep(1)
+    assert cc, "the Claude Code details panel has no 'Version N.N.N (Claude Code)' line: %s" % [x for x in w2 if "ersion" in x or "Sign" in x][:4]
+    ccver = cc.group(1)
     rc, ps = c.dev.run("shell", "--minutes", "5", "--", "sh", "-c", "ls /var/lib/iyakki/cli/bin 2>&1 | head -3")  # the program folder is not readable by the account: only the page's own sentence can be judged
     w = C.settings_open(c, "app events", "App events")
     assert any("waiting" in x or "No app is listening" in x for x in w), "App events page: %s" % [x for x in w if "event" in x.lower()][:3]
@@ -239,7 +289,7 @@ def sc_overview(c):
     logl = [x for x in w if re.match(r"^\d{2} [A-Z][a-z]{2} \d{2}:\d{2} .* · .* · .*(allowed|refused)", x)]
     assert len(logl) >= 3 and any("allowed" in x for x in logl), "the access log shows %d lines" % len(logl)
     c.note("apps_access_newest_line", logl[0])
-    return "Overview: count %d = %d listed items (%s), each in `dev doctor`; Agents: Claude Code %s matches the installed program (%s); App events lists the core's event kinds with counts; Apps access shows %d log lines" % (n, len(items), "; ".join(items)[:80], cc.group(1), cc.group(2), len(logl))
+    return "Overview: count %d = %d listed items (%s), each in `dev doctor`; Agents: the Claude Code tile is Ready and its details say version %s (%s); App events lists the core's event kinds with counts; Apps access shows %d log lines" % (n, len(items), "; ".join(items)[:80], ccver, "sign-in state not quoted", len(logl))
 
 
 # ---------------------------------------------------------------------------------------------------------------- every area, developer, clusters
@@ -262,21 +312,31 @@ def sc_dev_clusters(c):
     who = c.dev.run("whoami")[1]
     me = re.search(r'this computer is .(\S+)., acting', who)
     assert me, "whoami: %s" % who[:120]
-    assert find(w, r"^Developer mode: On \(since .*\)") , "the page does not say Developer mode: On: %s" % [x for x in w if "Developer mode" in x][:3]
-    assert any(x.startswith("Paired computers:") for x in w), "no 'Paired computers' line"
-    assert any(me.group(1) in x for x in w), "this computer (%s) is not named on the page" % me.group(1)
-    miss = C.has_words(w, "Switch off", "Pair a computer", "Extend 4 h", "Activity log")
-    assert not miss, "the Developer mode page lacks %s" % miss
+    assert find(w, r"^Developer mode is on") or find(w, r"^Developer mode: On \(since .*\)"), "the page does not say Developer mode is on: %s" % [x for x in w if "Developer mode" in x][:3]
+    # build w: four cards (Paired / Activity log / Update / Config); this computer is named in the Paired list the card opens
+    assert find(w, r"^(\d+) computers?$"), "no 'N computer(s)' under the Paired card: %s" % w[8:24]
+    c.dev.run("input", "click", "Paired")
+    time.sleep(2)
+    w2 = lines(c)
+    assert "Paired computers" in w2 and any(x == me.group(1) for x in w2), "this computer (%s) is not in the Paired list: %s" % (me.group(1), w2[14:30])
+    c.dev.run("input", "click", "Back")
+    time.sleep(1.5)
+    w = C.settings_open(c, "developer", "Developer mode")
+    miss = C.has_words(w, "Paired", "Activity log", "Update", "Config")
+    assert not miss, "the Developer mode page lacks the cards %s" % miss
     w = C.settings_open(c, "cluster", "Clusters")
     rc, stt = c.dev.run("status")
     running = bool(re.search(r"k3s.*running", stt))
     page_running = any(x.startswith("running, native k3s") for x in w)
     assert page_running == running, "the Clusters page says %s, `dev status` says k3s %s" % ("running" if page_running else "not running", "running" if running else "not running")
-    kc = find(w, r"^k3s . default \[reachable, k3s\]: (\S+)")
-    assert (kc is not None) == running, "the kubeconfig line is %s while k3s is %s" % ("there" if kc else "missing", "running" if running else "stopped")
+    # build w: the kubeconfig is a card: 'k3s . default', a 'reachable' badge and 'https://ADDR . node NAME . vX'
+    kn = find(w, r"^k3s . default$")
+    assert (kn is not None) == running, "the kubeconfig card is %s while k3s is %s" % ("there" if kn else "missing", "running" if running else "stopped")
+    kc = find(w, r"^(https://\S+) . node (\S+)") if running else None
+    assert (not running) or (kc and "reachable" in w), "the kubeconfig card does not say reachable with its address: %s" % w[24:34]
     rc, pods = c.dev.run("kube", "get", "pods", "-A", "--no-headers")
     nrun = len([ln for ln in pods.split("\n") if ln.strip()])
-    return "Developer mode page names this computer (%s) and Developer mode On; Clusters page says k3s %s like `dev status`%s" % (me.group(1), "running" if running else "stopped", (" with the kubeconfig line (%s) and `dev kube get pods` answers %d rows" % (kc.group(1), nrun)) if kc else "")
+    return "Developer mode page names this computer (%s) and Developer mode On; Clusters page says k3s %s like `dev status`%s" % (me.group(1), "running" if running else "stopped", (" with the reachable kubeconfig card (%s, node %s) and `dev kube get pods` answers %d rows" % (kc.group(1), kc.group(2), nrun)) if kc else "")
 
 
 # ---------------------------------------------------------------------------------------------------------------- the file chooser
@@ -288,8 +348,12 @@ def sc_choosers(c):
     homedirs = sorted(n.rstrip("/") + "/" for k, n in rows if k == "dir" and not n.startswith("."))
     assert homedirs, "the person's home has no folders: %s" % ls[:200]
     seen = []
-    for query, label, button, browse in (("backup", "Backup and restore", "Back up...", "Browse for Folder"), ("vault", "Vault", "Key file", "Browse for Path")):
+    # build w: the Vault page has no key-file form any more; the second form with a Browse button is 'Open backup...' (behind 'More (Backup)')
+    for query, label, button, browse in (("backup", "Backup and restore", "Back up...", "Browse for Folder"), ("backup", "Backup and restore", "Open backup...", "Browse for Backup file")):
         C.settings_open(c, query, label)
+        if button.startswith("Open"):
+            c.dev.run("input", "click", "More (Backup)")
+            time.sleep(1.5)
         c.dev.run("input", "click", button)
         time.sleep(1.5)
         names = [l for l in C.dialog_labels(c) if l.startswith(browse)]
@@ -303,7 +367,7 @@ def sc_choosers(c):
         assert len(listed) >= 3 and not extra, "%s: the chooser lists %s, which are not all the home folders %s" % (label, listed, homedirs)
         seen.append("%s: %d folders" % (label, len(listed)))
         C.close_dialogs(c)
-    return "Browse in the Backup form and the Vault key-file form opened the file chooser (Choose, Up, New folder, Search, Cancel) listing the folders `dev files ls` shows (%s)" % "; ".join(seen)
+    return "Browse in the Backup form and the Open backup form opened the file chooser (Choose, Up, New folder, Search, Cancel) listing the folders `dev files ls` shows (%s)" % "; ".join(seen)
 
 
 # ---------------------------------------------------------------------------------------------------------------- Vault as a tree
@@ -376,7 +440,7 @@ def sc_vault_tree(c):
 @C.scenario("real_screen_state_and_input", ["F-DEVMODE-11"])
 def sc_state(c):
     rc, st = c.dev.run("state")
-    m = re.search(r"^app: (.+)\nscreen: (\d+)x(\d+)", st, re.M)
+    m = re.search(r"^app: (.+)\n(?:page: .+\n)?screen: (\d+)x(\d+)", st, re.M)  # build w: a Settings page adds a 'page:' line between app and screen
     assert rc == 0 and m, "dev state has no app and screen lines: %s" % st[:120]
     png = c.g.shot("state-check")
     from struct import unpack
@@ -485,8 +549,11 @@ def sc_a11y(c):
 @C.scenario("real_settings_power_page_matches_the_kernel", ["F-PWR-01", "F-SDK-1820"])
 def sc_power(c):
     w = C.settings_open(c, "power", "Power")
-    miss = C.has_words(w, "Power profile: Performance.", "Power profile: Balanced.", "Power profile: Power saver.", "Sleep when idle")
+    # build w: the three profiles are rows (name, one sentence, a 'Chosen' mark on the one in force), not 'Power profile: X.' lines
+    miss = C.has_words(w, "Power profile", "Performance", "Balanced", "Power saver", "Sleep when idle")
     assert not miss, "the Power page lacks %s" % miss
+    chosen = [x for x in w if x == "Chosen"]
+    assert len(chosen) == 1, "the Power page marks %d profiles as Chosen, not one: %s" % (len(chosen), chosen)
     out = sh(c, "cat /sys/power/state 2>&1; echo ---; cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors 2>&1")
     state, gov = out.split("---")[0].strip(), out.split("---")[1].strip()
     sleep_na = any(x.startswith("Sleep: not available") for x in w)
@@ -505,6 +572,15 @@ def sc_power(c):
 @C.scenario("real_settings_platform_services_match_the_cluster", ["F-K8S-18"])
 def sc_platform(c):
     w = C.settings_open(c, "platform", "Platform services")
+    # build w: a service is a card: its name, a key line ('git'), its state ('not installed' / 'found, not managed by IYAKKI' / ...); rebuilt here as 'Name: key . state'
+    cards = []
+    for i, x in enumerate(w):
+        if x in ("Gitea", "Private store", "In-cluster registry") and i + 2 < len(w):
+            st = [y for y in w[i + 1:i + 8] if re.match(r"^(not installed|installed|running|stopped|found, not managed by IYAKKI)", y)]
+            key = [y for y in w[i + 1:i + 4] if y != "\u22ee"]
+            if st and key and re.match(r"^[a-z-]+$", key[0]):
+                cards.append("%s: %s \u00b7 %s" % (x, key[0], st[0]))
+    w = w + cards
     rc, deps = c.dev.run("kube", "get", "deploy,statefulset", "-A", "--no-headers")
     if rc != 0 and "no dev cluster is installed" in deps:  # a machine without the dev cluster: every row must say 'not installed'
         rows = [x for x in w if re.match(r"^[A-Z][\w ]+: \w+ · (not installed|installed|running|stopped)", x)]

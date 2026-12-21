@@ -785,7 +785,7 @@ impl IdeApp {
         tree.refresh();
         let allowed_cli = port.policy().cli == iyakki_sec::policy::CliLevel::Full && ro.is_none();
         let mut board = BoardView::new(&root, &features);
-        let (board_sdk, board_host) = match port.board_sdk_tile() {
+        let (board_sdk, board_host) = match port.board_sdk_tile(&root) {
             Some(app) => (Some(super::embed::Embedded::new_at(app, 1)), Some(super::board_host::register(&root))),
             None => (None, None),
         };
@@ -1191,6 +1191,11 @@ impl IdeApp {
 
     /// The SDK Board app hosted in the Board tab (F-SDK-3100): gives it the events that are its own (its hit regions, the pointer over it, keys while the
     /// Board tab has the keyboard, ticks), takes what it handed off and does it as the usual Board tab does. True when the event was the app's.
+    /// The SDK Board of the open workspace while its tab shows (KI-41400).
+    fn board_tab_child(&self) -> Option<&super::embed::Embedded> {
+        self.active_ws().filter(|w| w.main_tab == MainTab::Board).and_then(|w| w.board_sdk.as_ref())
+    }
+
     pub(super) fn board_sdk_event(&mut self, ev: &Event, port: &dyn IdePortMore) -> bool {
         use super::embed::Out;
         let Some(i) = self.active else { return false };
@@ -1220,6 +1225,7 @@ impl IdeApp {
         // tell the board the setting as it is now (F-SDK-6202), so its policy button never shows a stale one
         if let Some(w) = self.ws.get(i) {
             if let Some(h) = w.board_host.as_ref() {
+                h.link().set_read_only(w.ro.is_some());
                 h.link().set_policy(match w.board.ext.auto {
                     iyakki_shared::tasks::AutoAssign::On => "auto",
                     iyakki_shared::tasks::AutoAssign::Ask => "ask",
@@ -1706,7 +1712,7 @@ impl IdeApp {
                         w.k8s_view().start_flow(flow);
                     }
                     None => {
-                        let why = w.deploy_block(port).unwrap_or_default();
+                        let why = off_reason(w.deploy_block(port), &w.cfg.namespace(&w.meta.name));
                         w.say(format!("Tear down is off: {why}."), false);
                     }
                 }
@@ -2049,7 +2055,7 @@ impl IdeApp {
                     return fail(self, kind, f, format!("Type exactly {ns} to confirm. Nothing was changed."));
                 }
                 let Some(tools) = w.k8s_tools(port) else {
-                    let why = w.deploy_block(port).unwrap_or_else(|| "no cluster".into());
+                    let why = off_reason(w.deploy_block(port), &ns);
                     return fail(self, kind, f, format!("Tear down is off: {why}."));
                 };
                 w.main_tab = MainTab::K8s;
@@ -2078,7 +2084,7 @@ impl IdeApp {
                     _ => {}
                 }
                 let Some(tools) = w.k8s_tools(port) else {
-                    let why = w.deploy_block(port).unwrap_or_else(|| "no cluster".into());
+                    let why = off_reason(w.deploy_block(port), &w.cfg.namespace(&w.meta.name));
                     return fail(self, kind, f, format!("Registry setup is off: {why}."));
                 };
                 if option == "system" && !tools.is_local() {
@@ -2134,7 +2140,7 @@ impl IdeApp {
                     return fail(self, kind, f, "The port is a number from 1 to 65535.".into());
                 }
                 let Some(tools) = w.k8s_tools(port) else {
-                    let why = w.deploy_block(port).unwrap_or_else(|| "no cluster".into());
+                    let why = off_reason(w.deploy_block(port), &ns);
                     return fail(self, kind, f, format!("Deploy is off: {why}."));
                 };
                 let plan = super::ide_deploy::Plan { image, dir, manifest, port: app_port, approve_all: f.choice_idx(5) == 1 };
@@ -3175,6 +3181,18 @@ pub fn render_child(g: &mut Gfx, pane: Pane, f: impl FnOnce(&mut Gfx)) {
 }
 
 impl App for IdeApp {
+    /// KI-36201: BOARD is a tab of this app, not an app of its own, so its chat tools (`board_view_status`, `board_view_filter`, `board_read_again`, `board_undo`, the row tools)
+    /// reached no list while the shell asked only the open app for tools. They are the tools of the open workspace's SDK Board (once it has had its first tick), offered under the
+    /// Board's own app id; a call comes back here and goes to it.
+    fn app_tools(&self) -> Vec<(&'static str, iyakki_ui_sdk::assistant::ToolSpec)> {
+        self.active_ws().and_then(|w| w.board_sdk.as_ref()).map(|b| b.app_tools()).unwrap_or_default()
+    }
+
+    fn run_app_tool(&mut self, tool: &str, args_json: &str) -> Result<String, String> {
+        let b = self.active_mut().and_then(|w| w.board_sdk.as_mut()).ok_or_else(|| format!("this app has no tool {tool}: the Board is not open in a workspace"))?;
+        b.run_app_tool(tool, args_json)
+    }
+
     /// A form, a question, a list or a card drawn over the IDE, in the words it shows (F-A11Y-02): the screen reader says it once when it opens.
     fn dialog_title(&self) -> Option<String> {
         Some(match self.modal.as_ref()? {
@@ -3303,6 +3321,16 @@ impl App for IdeApp {
         }
     }
 
+    /// KI-41400: on the Board tab the SDK Board's graph takes the finger's drags (pan, move a box, join), so the IDE says what the Board says there.
+    fn wants_touch(&self) -> bool {
+        self.board_tab_child().is_some_and(|b| b.wants_touch())
+    }
+
+    /// KI-41400: and the mouse's drag is a finger's there; on another tab it is not.
+    fn wants_mouse_drag(&self) -> bool {
+        self.board_tab_child().is_some_and(|b| b.wants_mouse_drag())
+    }
+
     fn handle(&mut self, ev: &Event, cx: &AppCx) -> Flow {
         let scoped = self.scoped_cx(cx);
         let port: &dyn IdePortMore = &scoped;
@@ -3324,6 +3352,8 @@ impl App for IdeApp {
                 if self.preview.is_some() {
                     self.preview_event(ev, port);
                 }
+                // KI-42401: the SDK Board in the Board tab reads the pointer too (the line a node says on hover); it was answered here and went no further
+                self.board_sdk_event(ev, port);
                 if let Some(g) = self.active.and_then(|i| self.ws.get_mut(i)).filter(|w| w.main_tab == MainTab::Git).and_then(|w| w.gitview.as_mut()) {
                     g.mouse(*x, *y);
                 }
@@ -3837,5 +3867,14 @@ pub(crate) fn rel_in(root: &std::path::Path, v: &str) -> String {
         Ok(p) if p.as_os_str().is_empty() => ".".to_string(),
         Ok(p) => p.display().to_string(),
         Err(_) => v.to_string(),
+    }
+}
+
+/// KI-44700: the sentence after "Tear down is off:" when the kit could not be made. `block` is the reason `deploy_block` gave; when it gave none the
+/// namespace is simply not one this workspace's tools can reach, and the person is told so with the command to run by hand.
+pub(crate) fn off_reason(block: Option<String>, namespace: &str) -> String {
+    match block {
+        Some(why) if !why.trim().is_empty() => why,
+        _ => format!("the cluster tools cannot reach the namespace {namespace} from this workspace. Nothing was changed. To remove it yourself, run: kubectl delete namespace {namespace}"),
     }
 }

@@ -1,0 +1,107 @@
+{
+ "name": "h19: MacBook Pro 14,1: Settings, Display: Brightness steps down twice and back to 100 %; Settings, Bluetooth: the switch turns the controller on and off again (no scan, nothing paired)",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Display"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "100 %"
+  },
+  {
+   "tap": "Decrease Brightness"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "94 %"
+  },
+  {
+   "tap": "Decrease Brightness"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "89 %"
+  },
+  {
+   "tap": "Increase Brightness"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "Increase Brightness"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "Increase Brightness"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Brightness 100%."
+  },
+  {
+   "tap": "Bluetooth"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-switch": "Bluetooth switch=off"
+  },
+  {
+   "expect-text": "powered off"
+  },
+  {
+   "tap": "Bluetooth switch"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "expect-switch": "Bluetooth switch=on"
+  },
+  {
+   "expect-text": "powered on"
+  },
+  {
+   "expect-text": "Bluetooth is on."
+  },
+  {
+   "tap": "Bluetooth switch"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "expect-switch": "Bluetooth switch=off"
+  },
+  {
+   "expect-text": "powered off"
+  },
+  {
+   "tap": "Back"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

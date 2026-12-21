@@ -1,0 +1,212 @@
+{
+ "name": "d16t (tolerant, words) q2: VOICE (Read aloud: voice, speed, text box, Read, Stop, sentences, Clear, Open file, Paste, Dictate, Recorder), LAB (PICTURE, VISION and VIDEO pages each say in words what is missing; VIDEO names ffmpeg and offers Browse), LEARN (Plans, Quizzes) and RAG (documents indexed, Search, Ask); nothing is read aloud, drawn, asked or indexed",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "VOICE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Read"
+  },
+  {
+   "expect-control": "Stop"
+  },
+  {
+   "expect-control": "Previous sentence"
+  },
+  {
+   "expect-control": "Next sentence"
+  },
+  {
+   "expect-control": "Clear"
+  },
+  {
+   "expect-control": "Open file"
+  },
+  {
+   "expect-control": "Paste"
+  },
+  {
+   "expect-control": "Dictate"
+  },
+  {
+   "expect-control": "Recorder"
+  },
+  {
+   "expect-control": "Slower"
+  },
+  {
+   "expect-control": "Faster"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "LAB"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "PICTURE"
+  },
+  {
+   "expect-control": "VISION"
+  },
+  {
+   "expect-control": "VIDEO"
+  },
+  {
+   "expect-text": "picture"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-text": "available"
+  },
+  {
+   "tap": "VISION"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "chat"
+  },
+  {
+   "expect-text": "vision"
+  },
+  {
+   "expect-text": "model"
+  },
+  {
+   "expect-text": "available"
+  },
+  {
+   "tap": "VIDEO"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "ffmpeg"
+  },
+  {
+   "expect-control": "Browse"
+  },
+  {
+   "expect-text": "Frames"
+  },
+  {
+   "expect-text": "evenly"
+  },
+  {
+   "expect-text": "spaced"
+  },
+  {
+   "expect-text": "frames"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "LEARN"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Plans"
+  },
+  {
+   "expect-control": "Quizzes"
+  },
+  {
+   "expect-text": "study"
+  },
+  {
+   "expect-text": "plans"
+  },
+  {
+   "expect-text": "yet"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RAG"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "documents"
+  },
+  {
+   "expect-text": "indexed"
+  },
+  {
+   "expect-control": "Search"
+  },
+  {
+   "expect-control": "Documents"
+  },
+  {
+   "expect-text": "Ask"
+  },
+  {
+   "expect-text": "your"
+  },
+  {
+   "expect-text": "documents"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

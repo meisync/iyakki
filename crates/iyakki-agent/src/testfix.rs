@@ -91,3 +91,47 @@ mod tests {
         });
     }
 }
+
+/// A loopback model server on a real socket that speaks the OpenAI-compatible chat call: answers `answer` with 11 and 4 tokens, or a 500 for a
+/// prompt that holds `fail`. Every request is kept as `(request line, body)`.
+pub(crate) fn loopback_model(answer: &str) -> (String, std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>>) {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<(String, String)>>> = Default::default();
+    let s2 = seen.clone();
+    let answer = answer.to_string();
+    std::thread::spawn(move || {
+        for mut c in l.incoming().flatten() {
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let (head_end, len) = loop {
+                let n = c.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break (0, 0);
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let head = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                    let len = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+                    break (i + 4, len);
+                }
+            };
+            while buf.len() < head_end + len {
+                let n = c.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+            }
+            let text = String::from_utf8_lossy(&buf).to_string();
+            let line = text.lines().next().unwrap_or("").to_string();
+            let body = text.get(head_end..).unwrap_or("").to_string();
+            s2.lock().unwrap().push((line, body.clone()));
+            let (status, out) = if body.contains("fail") { ("500 Internal Server Error", "boom".to_string()) } else { ("200 OK", format!(r#"{{"choices":[{{"message":{{"content":{}}}}}],"usage":{{"prompt_tokens":11,"completion_tokens":4}}}}"#, serde_json::Value::String(answer.clone()))) };
+            let _ = write!(c, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len());
+        }
+    });
+    (format!("http://127.0.0.1:{port}/v1"), seen)
+}
+

@@ -25,8 +25,14 @@ pub const WAKE_STATUS_TOOL: &str = "voice_wake_status";
 pub const BACKENDS_TOOL: &str = "voice_backends";
 pub const SESSION_STATUS_TOOL: &str = "voice_session_settings_status";
 pub const SESSION_SET_TOOL: &str = "voice_session_settings_set";
+pub const CONFIRM_STATUS_TOOL: &str = "voice_confirm_setting";
+pub const CONFIRM_SET_TOOL: &str = "voice_confirm_set";
 pub const WAKE_STATS_TOOL: &str = "voice_wake_stats";
 pub const WAKE_MARK_TOOL: &str = "voice_wake_mark";
+pub const MODE_STATUS_TOOL: &str = "voice_listen_mode";
+pub const MODE_SET_TOOL: &str = "voice_listen_mode_set";
+pub const MIC_MENU_STATUS_TOOL: &str = "voice_mic_menu";
+pub const MIC_MENU_RUN_TOOL: &str = "voice_mic_menu_run";
 
 /// The wake spotter is fed from the microphone by the shell's listener (`wakelisten`), only while the person opted in.
 pub const WAKE_CONNECTED_TO_MICROPHONE: bool = true;
@@ -35,7 +41,7 @@ pub const WAKE_CONNECTED_TO_MICROPHONE: bool = true;
 pub const WAKE_WEIGHTS_FILE: &str = "voice/my-iyakki-wake.iywk";
 
 pub fn is_tool(n: &str) -> bool {
-    n == STATUS_TOOL || n == SET_TOOL || n == WAKE_STATUS_TOOL || n == BACKENDS_TOOL || n == SESSION_STATUS_TOOL || n == SESSION_SET_TOOL || n == WAKE_STATS_TOOL || n == WAKE_MARK_TOOL
+    n == STATUS_TOOL || n == CONFIRM_STATUS_TOOL || n == CONFIRM_SET_TOOL || n == SET_TOOL || n == WAKE_STATUS_TOOL || n == BACKENDS_TOOL || n == SESSION_STATUS_TOOL || n == SESSION_SET_TOOL || n == WAKE_STATS_TOOL || n == WAKE_MARK_TOOL || n == MODE_STATUS_TOOL || n == MODE_SET_TOOL || n == MIC_MENU_STATUS_TOOL || n == MIC_MENU_RUN_TOOL
 }
 
 /// What is known about the model file.
@@ -77,6 +83,22 @@ pub fn session_status_line(spoken_approvals: bool) -> String {
     }
 }
 
+/// The listening mode in plain words (the top-bar microphone button's choice): by tap, or by the experimental wake phrase.
+pub fn listen_mode_line(wake: bool, assistant_on: bool, model_found: bool) -> String {
+    if !assistant_on {
+        return "My IYAKKI is off, so the top-bar microphone button is not offered for it. When it is on, you listen by tap (the button starts listening now).".into();
+    }
+    if wake && model_found {
+        "Listening mode: by the wake phrase (experimental): the microphone listens for \"My IYAKKI\" on every screen (a red sign shows while it does); the button still starts listening now by a tap. voice_listen_mode_set with mode tap goes back.".into()
+    } else if wake {
+        "Listening mode: the wake phrase (experimental) is chosen but there is no wake model file, so nothing listens for it; use the tap on the button instead.".into()
+    } else if model_found {
+        "Listening mode: by tap (tap the top-bar microphone button to listen now). The experimental wake phrase can be chosen with voice_listen_mode_set (mode wake); it asks first.".into()
+    } else {
+        "Listening mode: by tap (tap the top-bar microphone button to listen now). The experimental wake phrase is not available: no wake model file exists yet.".into()
+    }
+}
+
 /// What the tools change (a fake in tests).
 pub trait Backend: Send + Sync {
     fn status(&self) -> String;
@@ -90,6 +112,10 @@ pub trait Backend: Send + Sync {
     fn wake_status(&self) -> String {
         wake_status_line(false, false, false, &ModelState::Missing)
     }
+    /// The listening mode (by tap, or by the experimental wake phrase) in plain words.
+    fn listen_mode(&self) -> String {
+        listen_mode_line(false, false, false)
+    }
     /// The speech-to-text backends, whether each is set up, whether it asks for consent, and which one the voice session uses.
     fn backends_status(&self) -> String {
         "No voice backends are available here.".into()
@@ -102,6 +128,14 @@ pub trait Backend: Send + Sync {
     fn set_spoken_approvals(&self, _on: bool) -> Result<(), String> {
         Err("the spoken approvals setting is not available here".into())
     }
+    /// How Confirm by voice is set, in plain words.
+    fn confirm_status(&self) -> String {
+        iyakki_shared::voice::ConfirmVoice::default().status_line()
+    }
+    /// Save the Confirm by voice choice.
+    fn set_confirm_voice(&self, _m: iyakki_shared::voice::ConfirmVoice) -> Result<(), String> {
+        Err("the Confirm by voice setting is not available here".into())
+    }
     /// Save the wake phrase sensitivity (0 low, 1 normal, 2 high).
     fn set_wake_sensitivity(&self, _s: u8) -> Result<(), String> {
         Err("the wake phrase sensitivity is not available here".into())
@@ -113,6 +147,14 @@ pub trait Backend: Send + Sync {
     /// Save whether the experimental second check of the wake phrase is on.
     fn set_wake_confirm(&self, _on: bool) -> Result<(), String> {
         Err("the wake phrase second check is not available here".into())
+    }
+    /// Whether My IYAKKI is on, for the status line of the microphone menu.
+    fn mic_menu_status(&self) -> String {
+        mic_menu_line(false)
+    }
+    /// Ask the shell to run one choice of the microphone menu (it opens nothing itself).
+    fn mic_menu_run(&self, _a: crate::micmenu::MicAction) -> Result<String, String> {
+        Err("the microphone menu is not available here".into())
     }
     /// The wake phrase counters in one sentence.
     fn wake_stats(&self) -> String {
@@ -168,6 +210,31 @@ pub fn parse_mark(args: &Value) -> Result<crate::wakestats::Count, String> {
 }
 
 /// The argument of `voice_session_settings_set`.
+/// The argument of `voice_listen_mode_set`: `wake` is true, `tap` is false.
+pub fn parse_mode(args: &Value) -> Result<bool, String> {
+    match args.get("mode").and_then(Value::as_str) {
+        Some("wake") => Ok(true),
+        Some("tap") => Ok(false),
+        _ => Err("mode must be \"tap\" or \"wake\"".into()),
+    }
+}
+
+/// The argument of `voice_mic_menu_run`.
+pub fn parse_mic_action(args: &Value) -> Result<crate::micmenu::MicAction, String> {
+    args.get("action").and_then(Value::as_str).and_then(crate::micmenu::MicAction::parse).ok_or_else(|| "action must be \"dictate\", \"read\" or \"my_iyakki\"".to_string())
+}
+
+/// The top-bar microphone menu in plain words.
+pub fn mic_menu_line(assistant_on: bool) -> String {
+    let on = if assistant_on { "My IYAKKI is on." } else { "My IYAKKI is off: choosing it first asks you to turn it on." };
+    format!("The microphone button in the top bar has a small menu with three choices. Dictate: speak and the words are written (the Dictate page of Voice). Read aloud: the text you copied is read with your chosen voice. My IYAKKI: starts listening now, as a plain tap on the button does. {on} Each choice opens the microphone only when you pick it (a red sign shows while it is open), is written to the audit log, and needs the Voice right. The wake phrase stays experimental and off by default. voice_mic_menu_run does a choice and asks every time.")
+}
+
+/// The argument of `voice_confirm_set`: `mode` off, low or all.
+pub fn parse_confirm(args: &Value) -> Result<iyakki_shared::voice::ConfirmVoice, String> {
+    args.get("mode").and_then(Value::as_str).and_then(iyakki_shared::voice::ConfirmVoice::parse).ok_or_else(|| "give `mode` as off, low (low-risk actions only) or all (all ordinary actions)".to_string())
+}
+
 pub fn parse_spoken(args: &Value) -> Result<bool, String> {
     args.get("spoken_approvals").and_then(Value::as_bool).ok_or_else(|| "give `spoken_approvals` as true or false".to_string())
 }
@@ -205,7 +272,37 @@ impl Tools for VoiceAssistantTools {
             risk: Risk::Ask,
             untrusted: false,
         });
+        v.push(ToolDef { spec: ToolSpec { name: CONFIRM_STATUS_TOOL.into(), description: "Say how Confirm by voice is set (off, low-risk actions only, or all ordinary actions) and what always needs a tap on the screen.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef {
+            spec: ToolSpec {
+                name: CONFIRM_SET_TOOL.into(),
+                description: "Set Confirm by voice (`mode`: off, low for low-risk actions only, all for all ordinary actions). The vault, keys, passwords, payments, updates, trust pins, developer mode, permission grants, deleting files, network and installs always need a tap whatever this says. Always asks the person; only a tap or key approves it.".into(),
+                schema: json!({"type": "object", "properties": {"mode": {"type": "string", "enum": ["off", "low", "all"]}}, "required": ["mode"]}),
+            },
+            risk: Risk::Ask,
+            untrusted: false,
+        });
         v.push(ToolDef { spec: ToolSpec { name: WAKE_STATUS_TOOL.into(), description: "Say whether the experimental My IYAKKI wake phrase is opted in, whether a wake model exists and what it was trained on, and whether anything is listening for it.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef { spec: ToolSpec { name: MODE_STATUS_TOOL.into(), description: "Say how the top-bar microphone button listens: by tap (tap to listen now) or by the experimental wake phrase, and whether the wake phrase can work (needs a wake model file).".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef {
+            spec: ToolSpec {
+                name: MODE_SET_TOOL.into(),
+                description: "Choose how the voice assistant listens: `tap` (the top-bar microphone button listens when tapped) or `wake` (the EXPERIMENTAL wake phrase \"My IYAKKI\" listens on every screen, a red sign shows; needs a wake model file, else it stays on tap and says why). The person approves with a tap or key.".into(),
+                schema: json!({"type": "object", "properties": {"mode": {"type": "string", "enum": ["tap", "wake"]}}, "required": ["mode"]}),
+            },
+            risk: Risk::Ask,
+            untrusted: false,
+        });
+        v.push(ToolDef { spec: ToolSpec { name: MIC_MENU_STATUS_TOOL.into(), description: "Say what the top-bar microphone menu offers (Dictate, Read aloud, My IYAKKI) and whether My IYAKKI is on.".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
+        v.push(ToolDef {
+            spec: ToolSpec {
+                name: MIC_MENU_RUN_TOOL.into(),
+                description: "Do one choice of the top-bar microphone menu: `dictate` (speak and the words are written), `read` (read the copied text aloud) or `my_iyakki` (start listening now). The microphone opens, so it asks every time; only a tap or key approves it.".into(),
+                schema: json!({"type": "object", "properties": {"action": {"type": "string", "enum": ["dictate", "read", "my_iyakki"]}}, "required": ["action"]}),
+            },
+            risk: Risk::Ask,
+            untrusted: false,
+        });
         v.push(ToolDef { spec: ToolSpec { name: WAKE_STATS_TOOL.into(), description: "Say how often the experimental wake phrase was heard, dropped by the second check, marked as a false wake or marked as missed (numbers only; nothing is kept of any sound).".into(), schema: json!({"type": "object", "properties": {}}) }, risk: Risk::Safe, untrusted: false });
         v.push(ToolDef {
             spec: ToolSpec {
@@ -232,12 +329,26 @@ impl Tools for VoiceAssistantTools {
         match name {
             STATUS_TOOL => Ok(self.backend.status()),
             WAKE_STATUS_TOOL => Ok(self.backend.wake_status()),
+            MODE_STATUS_TOOL => Ok(self.backend.listen_mode()),
+            MIC_MENU_STATUS_TOOL => Ok(self.backend.mic_menu_status()),
+            MIC_MENU_RUN_TOOL => self.backend.mic_menu_run(parse_mic_action(args)?),
+            MODE_SET_TOOL => {
+                let wake = parse_mode(args)?;
+                self.backend.set_wake(wake)?;
+                Ok(self.backend.listen_mode())
+            }
             BACKENDS_TOOL => Ok(self.backend.backends_status()),
             WAKE_STATS_TOOL => Ok(self.backend.wake_stats()),
             WAKE_MARK_TOOL => {
                 let k = parse_mark(args)?;
                 self.backend.mark_wake(k)?;
                 Ok(self.backend.wake_stats())
+            }
+            CONFIRM_STATUS_TOOL => Ok(self.backend.confirm_status()),
+            CONFIRM_SET_TOOL => {
+                let m = parse_confirm(args)?;
+                self.backend.set_confirm_voice(m)?;
+                Ok(self.backend.confirm_status())
             }
             SESSION_STATUS_TOOL => Ok(self.backend.session_status()),
             SESSION_SET_TOOL => {
@@ -316,6 +427,19 @@ impl Tools for VoiceAssistantTools {
             },
             STATUS_TOOL => "Show the My IYAKKI settings".into(),
             WAKE_STATUS_TOOL => "Show the My IYAKKI wake phrase status".into(),
+            MODE_STATUS_TOOL => "Show how the microphone button listens (tap or wake phrase)".into(),
+            MODE_SET_TOOL => match parse_mode(args) {
+                Ok(true) => "listen by the experimental wake phrase \"My IYAKKI\": the microphone will listen for it on every screen while My IYAKKI is on and not muted (a red sign shows while it does; sound stays in memory and is never saved or sent); it may miss you or wake by mistake".into(),
+                Ok(false) => "listen by tap: the wake phrase goes off and the microphone button listens when tapped".into(),
+                Err(e) => format!("{name} (invalid: {e})"),
+            },
+            MIC_MENU_STATUS_TOOL => "Show what the microphone menu offers".into(),
+            MIC_MENU_RUN_TOOL => match parse_mic_action(args) {
+                Ok(crate::micmenu::MicAction::Dictate) => "Dictate: open the microphone and write what you say (a red sign shows while it is open; a recogniser on another machine asks you first)".into(),
+                Ok(crate::micmenu::MicAction::Read) => "Read aloud: read the text you copied with your chosen voice through the speaker".into(),
+                Ok(crate::micmenu::MicAction::MyIyakki) => "My IYAKKI: start listening now: the microphone opens (a red sign shows while it is open) and keeps listening until you stop it or it is idle".into(),
+                Err(e) => format!("{name} (invalid: {e})"),
+            },
             WAKE_STATS_TOOL => "Show the wake phrase counters".into(),
             WAKE_MARK_TOOL => match parse_mark(args) {
                 Ok(crate::wakestats::Count::FalseWake) => "count one false wake (it woke and nobody said the phrase)".into(),
@@ -324,6 +448,11 @@ impl Tools for VoiceAssistantTools {
             },
             BACKENDS_TOOL => "List the speech-to-text backends".into(),
             SESSION_STATUS_TOOL => "Show the voice session settings".into(),
+            CONFIRM_STATUS_TOOL => "Show how Confirm by voice is set".into(),
+            CONFIRM_SET_TOOL => match parse_confirm(args) {
+                Ok(m) => format!("set Confirm by voice to: {} (the vault, keys, passwords, payments, updates, deleting, network and installs still need a tap on the screen)", m.label()),
+                Err(e) => format!("{name} (invalid: {e})"),
+            },
             SESSION_SET_TOOL => match parse_spoken(args) {
                 Ok(true) => "let a spoken yes approve ordinary asks in a voice session (the hard-ask list still needs a tap or a key)".into(),
                 Ok(false) => "turn spoken approvals off: approvals in a voice session need a tap or a key".into(),
@@ -337,7 +466,10 @@ impl Tools for VoiceAssistantTools {
         match name {
             SET_TOOL => parse(args).err(),
             SESSION_SET_TOOL => parse_spoken(args).err(),
+            CONFIRM_SET_TOOL => parse_confirm(args).err(),
             WAKE_MARK_TOOL => parse_mark(args).err(),
+            MODE_SET_TOOL => parse_mode(args).err(),
+            MIC_MENU_RUN_TOOL => parse_mic_action(args).err(),
             _ => self.inner.refusal(name, args),
         }
     }
@@ -345,15 +477,15 @@ impl Tools for VoiceAssistantTools {
         !is_tool(name) && self.inner.pre_approved(name)
     }
     fn approved_always(&self, name: &str) -> bool {
-        name != SET_TOOL && name != SESSION_SET_TOOL && name != WAKE_MARK_TOOL && self.inner.approved_always(name)
+        name != SET_TOOL && name != SESSION_SET_TOOL && name != CONFIRM_SET_TOOL && name != WAKE_MARK_TOOL && name != MODE_SET_TOOL && name != MIC_MENU_RUN_TOOL && self.inner.approved_always(name)
     }
     fn preview(&self, name: &str, args: &Value) -> Option<String> {
         if is_tool(name) { None } else { self.inner.preview(name, args) }
     }
     fn grant_blocker(&self, name: &str, args: &Value) -> Option<String> {
-        if name == SESSION_SET_TOOL {
+        if name == SESSION_SET_TOOL || name == CONFIRM_SET_TOOL {
             Some("it decides whether a voice can approve actions, so it asks every time".into())
-        } else if name == SET_TOOL {
+        } else if name == SET_TOOL || name == MODE_SET_TOOL || name == MIC_MENU_RUN_TOOL {
             Some("it decides when this computer listens, so it asks every time".into())
         } else { self.inner.grant_blocker(name, args) }
     }
@@ -407,7 +539,7 @@ impl RealBackend {
 impl Backend for RealBackend {
     fn status(&self) -> String {
         let v = self.svc.voice_settings();
-        format!("{} Echo cancellation: {}.", status_line(v.my_on, v.my_muted, v.my_follow_ms), if v.echo_cancel { "on (the assistant's own voice is taken out of what the microphone heard while it spoke)" } else { "off" })
+        format!("{} Voice agent: the microphone, the start key and the Voice tile use My IYAKKI (default) unless Gemini live voice is turned on in Settings -> Gemini voice and served. It keeps listening after an answer and stops by itself when idle; idle timeout: {} (voice_mine_idle_set changes it). Echo cancellation: {}.", status_line(v.my_on, v.my_muted, v.my_follow_ms), iyakki_shared::voice::idle_words(v.my_idle_s), if v.echo_cancel { "on (the assistant's own voice is taken out of what the microphone heard while it spoke)" } else { "off" })
     }
     fn set_on(&self, on: bool) -> Result<(), String> {
         self.admin()?;
@@ -467,11 +599,39 @@ impl Backend for RealBackend {
     fn session_status(&self) -> String {
         session_status_line(self.svc.voice_settings().spoken_approvals)
     }
+    fn confirm_status(&self) -> String {
+        let v = self.svc.voice_settings();
+        let mode = if v.spoken_approvals { iyakki_shared::voice::ConfirmVoice::All } else { v.confirm_voice };
+        mode.status_line()
+    }
+    fn set_confirm_voice(&self, m: iyakki_shared::voice::ConfirmVoice) -> Result<(), String> {
+        self.admin()?;
+        // the older switch would keep forcing "all ordinary": the new choice replaces it
+        self.update(|v| {
+            v.confirm_voice = m;
+            v.spoken_approvals = false;
+        })?;
+        (self.audit)("voice.assistant", &format!("confirm-by-voice-{}", m.key()));
+        Ok(())
+    }
     fn set_spoken_approvals(&self, on: bool) -> Result<(), String> {
         self.admin()?;
         self.update(|v| v.spoken_approvals = on)?;
         (self.audit)("voice.assistant", if on { "spoken-approvals-on" } else { "spoken-approvals-off" });
         Ok(())
+    }
+    fn listen_mode(&self) -> String {
+        let v = self.svc.voice_settings();
+        listen_mode_line(v.my_wake, v.my_on, crate::wakelisten::no_model_text(&crate::wakelisten::load_model(self.svc.dir())).is_none())
+    }
+    fn mic_menu_status(&self) -> String {
+        mic_menu_line(self.svc.voice_settings().my_on)
+    }
+    fn mic_menu_run(&self, a: crate::micmenu::MicAction) -> Result<String, String> {
+        // the person approved the card; the shell takes the request on its next heartbeat and runs it as the menu does (voice right, consent card, audit)
+        (self.audit)("voice.mic_menu", &format!("{} (asked by the assistant, approved)", a.name()));
+        crate::micmenu::request_from_tool(a);
+        Ok(format!("{} was requested; the screen starts it now (the microphone sign shows while it is open).", a.label()))
     }
     fn wake_status(&self) -> String {
         let v = self.svc.voice_settings();
@@ -543,6 +703,10 @@ mod tests {
             self.log.lock().unwrap().push(format!("mark={k:?}"));
             Ok(())
         }
+        fn mic_menu_run(&self, a: crate::micmenu::MicAction) -> Result<String, String> {
+            self.log.lock().unwrap().push(format!("mic={}", a.name()));
+            Ok(a.name().into())
+        }
     }
 
     fn tools() -> (VoiceAssistantTools, Arc<Fake>) {
@@ -593,6 +757,73 @@ mod tests {
         assert!(d.contains("on every screen") && d.contains("red sign") && d.contains("never saved or sent"), "the card says what will listen: {d}");
         assert_eq!(t.call(WAKE_STATUS_TOOL, &json!({})).unwrap(), wake_status_line(false, false, false, &ModelState::Missing));
         assert!(is_tool(WAKE_STATUS_TOOL));
+    }
+
+    #[test]
+    fn the_listen_mode_tools_read_free_and_the_switch_asks_and_is_hard_ask() {
+        let (t, f) = tools();
+        let d = t.defs();
+        let st = d.iter().find(|d| d.spec.name == MODE_STATUS_TOOL).expect("status tool");
+        let se = d.iter().find(|d| d.spec.name == MODE_SET_TOOL).expect("set tool");
+        assert_eq!(st.risk, Risk::Safe);
+        assert_eq!(se.risk, Risk::Ask);
+        assert!(is_tool(MODE_STATUS_TOOL) && is_tool(MODE_SET_TOOL));
+        assert!(crate::agent::hard_ask(MODE_SET_TOOL, &json!({"mode": "wake"})).is_some(), "Auto mode never switches it");
+        assert!(crate::agent::hard_ask(MODE_STATUS_TOOL, &json!({})).is_none());
+        assert!(crate::voiceassist::is_hard(MODE_SET_TOOL), "a spoken yes never approves it");
+        assert!(t.grant_blocker(MODE_SET_TOOL, &json!({})).is_some());
+        assert!(!t.approved_always(MODE_SET_TOOL));
+        assert!(t.refusal(MODE_SET_TOOL, &json!({})).is_some() && t.refusal(MODE_SET_TOOL, &json!({"mode": "loud"})).is_some());
+        assert!(t.refusal(MODE_SET_TOOL, &json!({"mode": "tap"})).is_none());
+        t.call(MODE_SET_TOOL, &json!({"mode": "wake"})).unwrap();
+        t.call(MODE_SET_TOOL, &json!({"mode": "tap"})).unwrap();
+        assert_eq!(*f.log.lock().unwrap(), vec!["wake=true", "wake=false"]);
+        let w = t.describe(MODE_SET_TOOL, &json!({"mode": "wake"}));
+        assert!(w.contains("experimental") && w.contains("red sign"), "{w}");
+        assert!(t.describe(MODE_SET_TOOL, &json!({"mode": "tap"})).contains("tap"));
+        assert_eq!(t.call(MODE_STATUS_TOOL, &json!({})).unwrap(), listen_mode_line(false, false, false));
+    }
+
+    #[test]
+    fn the_mic_menu_tools_read_free_and_the_run_asks_every_time_and_is_hard_ask() {
+        let (t, f) = tools();
+        let d = t.defs();
+        let st = d.iter().find(|d| d.spec.name == MIC_MENU_STATUS_TOOL).expect("status tool");
+        let run = d.iter().find(|d| d.spec.name == MIC_MENU_RUN_TOOL).expect("run tool");
+        assert_eq!(st.risk, Risk::Safe);
+        assert_eq!(run.risk, Risk::Ask);
+        assert!(is_tool(MIC_MENU_STATUS_TOOL) && is_tool(MIC_MENU_RUN_TOOL));
+        assert!(crate::agent::hard_ask(MIC_MENU_RUN_TOOL, &json!({"action": "dictate"})).is_some(), "Auto mode never opens the microphone");
+        assert!(crate::agent::hard_ask(MIC_MENU_STATUS_TOOL, &json!({})).is_none());
+        assert!(crate::voiceassist::is_hard(MIC_MENU_RUN_TOOL), "a spoken yes never approves it");
+        assert!(t.grant_blocker(MIC_MENU_RUN_TOOL, &json!({})).is_some());
+        assert!(!t.approved_always(MIC_MENU_RUN_TOOL));
+        assert!(t.refusal(MIC_MENU_RUN_TOOL, &json!({})).is_some() && t.refusal(MIC_MENU_RUN_TOOL, &json!({"action": "shout"})).is_some());
+        assert!(t.refusal(MIC_MENU_RUN_TOOL, &json!({"action": "read"})).is_none());
+        t.call(MIC_MENU_RUN_TOOL, &json!({"action": "dictate"})).unwrap();
+        t.call(MIC_MENU_RUN_TOOL, &json!({"action": "my_iyakki"})).unwrap();
+        assert_eq!(*f.log.lock().unwrap(), vec!["mic=dictate", "mic=my_iyakki"]);
+        let w = t.describe(MIC_MENU_RUN_TOOL, &json!({"action": "my_iyakki"}));
+        assert!(w.contains("microphone") && w.contains("red sign"), "the card says the microphone opens: {w}");
+        assert!(t.describe(MIC_MENU_RUN_TOOL, &json!({"action": "read"})).contains("aloud"));
+        assert_eq!(t.call(MIC_MENU_STATUS_TOOL, &json!({})).unwrap(), mic_menu_line(false));
+    }
+
+    #[test]
+    fn the_mic_menu_line_names_the_three_choices_and_says_the_wake_phrase_stays_experimental() {
+        let l = mic_menu_line(false);
+        assert!(l.contains("Dictate") && l.contains("Read aloud") && l.contains("My IYAKKI"), "{l}");
+        assert!(l.contains("experimental") && l.contains("off by default"), "{l}");
+    }
+
+    #[test]
+    fn the_listen_mode_line_names_the_mode_and_says_wake_is_experimental() {
+        assert!(listen_mode_line(false, false, true).contains("by tap"));
+        let w = listen_mode_line(true, true, true);
+        assert!(w.contains("by the wake phrase (experimental)"), "{w}");
+        let m = listen_mode_line(true, true, false);
+        assert!(m.contains("no wake model") && m.contains("tap"), "{m}");
+        assert!(listen_mode_line(false, false, true).contains("My IYAKKI is off"));
     }
 
     #[test]
@@ -670,6 +901,25 @@ mod tests {
     }
 
     #[test]
+    fn confirm_by_voice_status_is_free_the_set_asks_and_is_never_voice_approvable_nor_always_allowed() {
+        let f = Arc::new(Fake::default());
+        let t = VoiceAssistantTools::new(Arc::new(Base), f.clone());
+        let d = t.defs();
+        assert_eq!(d.iter().find(|d| d.spec.name == CONFIRM_STATUS_TOOL).unwrap().risk, Risk::Safe);
+        assert_eq!(d.iter().find(|d| d.spec.name == CONFIRM_SET_TOOL).unwrap().risk, Risk::Ask);
+        assert!(crate::agent::hard_ask(CONFIRM_SET_TOOL, &json!({"mode": "all"})).is_some());
+        assert!(crate::voiceassist::is_hard(CONFIRM_SET_TOOL));
+        assert!(t.grant_blocker(CONFIRM_SET_TOOL, &json!({})).is_some());
+        assert!(!t.approved_always(CONFIRM_SET_TOOL));
+        assert!(t.call(CONFIRM_STATUS_TOOL, &json!({})).unwrap().contains("LOW-RISK"), "the default is low-risk only");
+        assert!(t.refusal(CONFIRM_SET_TOOL, &json!({"mode": "everything"})).is_some());
+        assert!(t.refusal(CONFIRM_SET_TOOL, &json!({"mode": "all"})).is_none());
+        assert!(t.describe(CONFIRM_SET_TOOL, &json!({"mode": "off"})).contains("Off"));
+        assert!(t.call(CONFIRM_SET_TOOL, &json!({"mode": "all"})).is_err(), "the fake does not implement it");
+        assert!(PROMPT_RULE.contains("voice_confirm_set"));
+    }
+
+    #[test]
     fn the_session_status_text_says_the_hard_ask_list_is_never_by_voice_in_both_states() {
         for on in [false, true] {
             let s = session_status_line(on);
@@ -707,5 +957,23 @@ mod tests {
         assert!(!t.approved_always(WAKE_MARK_TOOL), "a mark is never approved for good");
         assert!(t.call(WAKE_STATS_TOOL, &json!({})).unwrap().contains("No wake phrase counts"));
         assert!(PROMPT_RULE.contains("voice_wake_stats") && PROMPT_RULE.contains("wake_confirm"));
+    }
+}
+
+#[cfg(test)]
+mod default_agent_tests {
+    #[test]
+    fn the_status_says_which_agent_the_microphone_uses_and_the_idle_timeout() {
+        let src = include_str!("voiceassisttools.rs");
+        assert!(src.contains("My IYAKKI (default) unless Gemini live voice is turned on"));
+        assert_eq!(iyakki_shared::voice::idle_words(0), "never");
+        assert_eq!(iyakki_shared::voice::idle_words(60), "1 minute");
+        assert_eq!(iyakki_shared::voice::idle_words(300), "5 minutes");
+        assert_eq!(iyakki_shared::voice::idle_words(30), "30 seconds");
+        let mut v = iyakki_shared::voice::VoiceSettings::default();
+        assert_eq!(v.my_idle_s, 60);
+        assert!(v.validate().is_ok());
+        v.my_idle_s = 45;
+        assert!(v.validate().is_err(), "only 30, 60, 300 or never");
     }
 }

@@ -203,6 +203,8 @@ pub(crate) fn real_registry(env: &Env) -> iyakki_app_settings::Registry {
             let mut v = iyakki_app_settings_agents::panels_with(agents, assistant, hostaccess, appaccess, appevents);
             // D-CAM-CONSENT-ALL-1212: the Camera privacy page (the kept camera yes answers, a Revoke button on each row), after the five pages
             v.push(iyakki_app_settings_agents::camera_privacy_panel(agents::camera_privacy_port(env)));
+            // D-CAM-WEBRTC-1216: the Cameras page (the camera for the Browser's calls, share as live stream), after Camera privacy
+            v.push(iyakki_app_settings_agents::camera_webrtc_panel(agents::camera_webrtc_port(env)));
             v
         })
         .with_panels(iyakki_app_settings_browser::AREA, iyakki_app_settings_browser::panels_with(browser))
@@ -239,6 +241,10 @@ mod system_people_tests;
 mod tests_batch3;
 #[cfg(test)]
 mod tests_q2;
+// Test 70 lane s70-0 (2026-12-16): real files and a real core behind the ports
+#[cfg(test)]
+#[path = "s70_0_tests.rs"] // named *_tests.rs so the UI ratchets read it as test code; the module path stays tests_s70_0
+mod tests_s70_0;
 // F-SDK-9200: the real registry port
 #[cfg(test)]
 mod tests_registry;

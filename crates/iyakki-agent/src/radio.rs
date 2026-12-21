@@ -259,7 +259,8 @@ struct Inner {
     link: Mutex<Option<MasterLink>>,
     streamer: Mutex<Option<Arc<dyn Streamer>>>,
     retry_wait: Mutex<Duration>,
-    levels: Mutex<[f32; BANDS]>,
+    /// What the bars read: the play thread only copies samples in, a separate thread analyses, readers load atomics (`leveltap.rs`).
+    levels: Arc<crate::leveltap::LevelTap>,
     /// Where AAC decoders come from (`None`: the installed add-on); tests put a fake here.
     aac: Mutex<Option<AacFactory>>,
     /// Divides the waits of the HLS follower (1 in real use).
@@ -303,7 +304,7 @@ type Allow = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 
 impl Default for RadioPlayer {
     fn default() -> Self {
-        RadioPlayer { inner: Arc::new(Inner { state: Mutex::new(RadioState::Idle), generation: AtomicU64::new(0), paused: std::sync::atomic::AtomicBool::new(false), volume: AtomicU8::new(80), link: Mutex::new(None), streamer: Mutex::new(None), retry_wait: Mutex::new(Duration::from_secs(2)), levels: Mutex::new([0.0; BANDS]), aac: Mutex::new(None), hls_scale: std::sync::atomic::AtomicU32::new(1), problem: Mutex::new(None), recover: Mutex::new(None), clock: Mutex::new(Arc::new(crate::radio_recover::RealClock::default())), notice: Mutex::new(None), first_sound: AtomicU64::new(0), net_probe: Mutex::new(real_link_probe()), output: Mutex::new(crate::audioout::output_state()) }) }
+        RadioPlayer { inner: Arc::new(Inner { state: Mutex::new(RadioState::Idle), generation: AtomicU64::new(0), paused: std::sync::atomic::AtomicBool::new(false), volume: AtomicU8::new(80), link: Mutex::new(None), streamer: Mutex::new(None), retry_wait: Mutex::new(Duration::from_secs(2)), levels: crate::leveltap::LevelTap::new(), aac: Mutex::new(None), hls_scale: std::sync::atomic::AtomicU32::new(1), problem: Mutex::new(None), recover: Mutex::new(None), clock: Mutex::new(Arc::new(crate::radio_recover::RealClock::default())), notice: Mutex::new(None), first_sound: AtomicU64::new(0), net_probe: Mutex::new(real_link_probe()), output: Mutex::new(crate::audioout::output_state()) }) }
     }
 }
 
@@ -440,7 +441,32 @@ impl RadioPlayer {
 
     /// The levels of what is playing now, `BANDS` of them (all zero when nothing plays).
     pub fn levels(&self) -> [f32; BANDS] {
-        *self.inner.levels.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.inner.levels.levels()
+    }
+
+    /// Everything the Radio screen reads at a heartbeat, in one answer: the state once, the bars from atomics, the add-on answer remembered
+    /// (`aacpipe::installed_cached`). No lock is held across anything slow.
+    pub fn snapshot(&self) -> iyakki_tile_api::radio::RadioSnapshot {
+        let state = self.state();
+        let active = matches!(state, RadioState::Connecting(_) | RadioState::Playing { .. });
+        let failure_needs_addon = matches!(&state, RadioState::Failed { why, .. } if crate::audiofmt::needs_addon(why));
+        iyakki_tile_api::radio::RadioSnapshot {
+            served: true,
+            cert_problem: self.cert_problem(),
+            active,
+            paused: active && self.inner.paused.load(Ordering::SeqCst),
+            volume: self.volume(),
+            levels: self.levels(),
+            notice: self.notice(),
+            addon_installed: crate::aacpipe::installed_cached(),
+            failure_needs_addon,
+            state,
+        }
+    }
+
+    /// The tap the bars read (its counters say how often the play thread handed sound over and how often it was analysed).
+    pub fn level_tap(&self) -> &Arc<crate::leveltap::LevelTap> {
+        &self.inner.levels
     }
 
     /// Make the radio's volume the master volume: `f(None)` reads it (percent), `f(Some(v))` sets it (and unmutes).
@@ -491,7 +517,7 @@ impl RadioPlayer {
         let playing = matches!(self.state(), RadioState::Playing { .. });
         if playing {
             self.inner.paused.store(true, Ordering::SeqCst);
-            *self.inner.levels.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = [0.0; BANDS];
+            self.inner.levels.clear();
         }
         playing
     }
@@ -516,7 +542,7 @@ impl RadioPlayer {
         self.inner.paused.store(false, Ordering::SeqCst);
         self.inner.generation.fetch_add(1, Ordering::SeqCst);
         *self.inner.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = RadioState::Idle;
-        *self.inner.levels.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = [0.0; BANDS];
+        self.inner.levels.clear();
     }
 
     /// Start (or switch to) a station. `allow` is the account's host policy; `play_cmd` takes WAV on its stdin.
@@ -563,7 +589,7 @@ impl RadioPlayer {
                 Ok(()) => {
                     // a file that has played to its end
                     self.set_state(gen, RadioState::Idle);
-                    *self.inner.levels.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = [0.0; BANDS];
+                    self.inner.levels.clear();
                     return;
                 }
                 Err(StreamEnd::Stopped) => return,
@@ -858,14 +884,11 @@ impl RadioPlayer {
         // the radio's own volume (linked to the master volume, the radio adds none of its own); IYAKKI's volume and mute are
         // applied by the output, once
         let own = if self.link().is_some() { 100 } else { self.volume() };
-        {
-            let fresh = band_levels(pcm, ch as usize, rate);
-            let mut l = self.inner.levels.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            for (o, f) in l.iter_mut().zip(fresh) {
-                // rises at once, falls away smoothly
-                *o = f.max(*o * 0.86);
-            }
+        // the bars: this thread only copies the sound into the tap's ring; the analysis runs on its own thread (`leveltap.rs`)
+        if !self.inner.levels.is_active() && !self.inner.paused.load(Ordering::SeqCst) && self.current(c.gen) {
+            self.inner.levels.activate();
         }
+        self.inner.levels.push(pcm, ch as usize, rate);
         let (out, _, _) = sink.out.as_mut().expect("player started");
         out.set_volume(own);
         if let Err(said) = out.write(pcm) {
@@ -1221,6 +1244,40 @@ mod tests {
         fn open(&self, _url: &str, _h: &[(String, String)]) -> Result<StreamHead, String> {
             Ok(StreamHead { status: 200, headers: vec![("content-type".into(), "audio/mpeg".into())], body: Box::new(Slow) })
         }
+    }
+
+    /// The play thread only hands its sound to the level tap (a copy into a ring); the bands are computed by the analyser thread and read
+    /// from atomics. Stopping zeroes the bars.
+    #[test]
+    fn the_radio_hands_its_sound_to_the_level_tap_and_stop_zeroes_the_bars() {
+        let _route = crate::mixer::pin_command_route();
+        let d = tmp("leveltap");
+        let p = RadioPlayer::default();
+        p.set_streamer(Arc::new(SlowStreamer));
+        p.play(&st("https://r.example.org/live.mp3"), allow_all(), &format!("tee {}", d.join("out.wav").display()));
+        wait_for(&p, |s| matches!(s, RadioState::Playing { .. }));
+        iyakki_testkit::wait_until(Duration::from_secs(60), || p.level_tap().counters().0 >= 8);
+        assert!(p.level_tap().is_active(), "the analyser looks while the radio plays");
+        // the stream is digital silence: analysed, and every band is zero
+        iyakki_testkit::wait_until(Duration::from_secs(60), || p.level_tap().counters().1 >= 2);
+        assert_eq!(p.levels(), [0.0; BANDS]);
+        p.stop();
+        assert!(!p.level_tap().is_active(), "stopping parks the analyser");
+        assert_eq!(p.levels(), [0.0; BANDS]);
+    }
+
+    #[test]
+    fn one_snapshot_says_what_the_eight_reads_say() {
+        let p = RadioPlayer::default();
+        let s = p.snapshot();
+        assert!(s.served);
+        assert_eq!((s.state.clone(), s.active, s.paused, s.volume, s.levels, s.notice.clone(), s.cert_problem.clone()), (p.state(), p.is_active(), p.is_paused(), p.volume(), p.levels(), p.notice(), p.cert_problem()));
+        assert!(!s.failure_needs_addon);
+        *p.inner.state.lock().unwrap() = RadioState::Failed { station: "X".into(), why: crate::audiofmt::NEEDS_AUDIO_ADDON.to_string() };
+        let s = p.snapshot();
+        assert!(s.failure_needs_addon);
+        assert!(!s.active && !s.paused);
+        assert!(!iyakki_tile_api::radio::RadioSnapshot::default().served, "a lost call is told apart from an answer");
     }
 
     #[test]

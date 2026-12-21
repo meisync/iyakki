@@ -1,0 +1,35 @@
+# lane dev9 (2026-12-16, Mac mini 2018 macmini-disk): a permission taken away in Settings, App events reaches SAMPLE
+# ONE-SHOT per machine: no screen button gives the permission back (only the chat tool app_permissions_set, KI-26700), so a second run finds no sharing row and is skipped
+name: d9-app-events-permission-take-away
+devices: real
+restore: none (the permission events.session of SAMPLE stays away: sharing.changed and session.changed registrations end; KI-26700)
+doc: Settings, App events, the row sample: sharing.changed, Take its permission away, the card, Take away: the page says SAMPLE can no longer use the scope and was told; SAMPLE, Events shows Last permission change with by person and a permissions line in the Heard log (F-SDK-213a, 214a)
+row: F-SDK-213a F-SDK-214a
+key s
+wait app=Settings
+skip-unless-button App events
+click-sidebar App events
+wait app=Settings text=sample: app.lifecycle
+tap-text sample: sharing.changed · the screen is being shown to a client device, or the clipboard was used by one (a sign for the person; never the content) · 0 waiting
+pause 1
+click Take its permission away
+wait app=Settings text=Take away the permission
+shot take-away-card
+expect-state-text Take away the permission sharing\.changed
+click Take away
+wait app=Settings text=can no longer use
+shot taken-away
+expect-state-text sample can no longer use events\.session\. It was told
+expect-no-state-text sample: sharing.changed
+click home
+skip-unless-button group Build
+click group Build
+pause 1
+click SAMPLE
+wait app=SAMPLE
+click Events
+pause 3
+shot sample-events
+expect-not-blank
+expect-state-text Last permission change: .*-\[events\.session\] by person
+expect-state-text permissions .*-\[events\.session\] by person

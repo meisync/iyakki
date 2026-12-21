@@ -18,3 +18,4 @@ platform_with
 chat_backend
 chat_backend_for
 flows_jobs
+system_speaker   # KI-45200: the reading voice is a served Speaker object (served_hosts.rs)

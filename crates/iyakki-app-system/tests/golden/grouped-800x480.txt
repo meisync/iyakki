@@ -28,18 +28,21 @@ hit 216.49998 43 81.2 24 52 button Number
 rrect 301.69998 43 63.8 24 8 1c1f28ff
 text 316.19998 47.5 15 eaedf4ff bold Name
 hit 301.69998 43 63.8 24 53 button Name
-rrect 369.5 43 63.8 24 8 1c1f28ff
-text 384 47.5 15 eaedf4ff bold Stop
-hit 369.5 43 63.8 24 60 button Stop
-rrect 437.3 43 63.8 24 8 ff8080ff
-text 451.8 47.5 15 000000ff bold Kill
-hit 437.3 43 63.8 24 61 button Kill
-rrect 505.09998 43 168.2 24 8 74d6a0ff
-text 519.6 47.5 15 000000ff bold Single%20processes
-hit 505.09998 43 168.2 24 66 button Single%20processes
-rrect 20 71 203 24 8 1c1f28ff
-text 34.5 75.5 15 eaedf4ff bold What%20is%20it%20busy%20with
-hit 20 71 203 24 67 button What%20is%20it%20busy%20with
+rrect 369.5 43 124.7 24 8 1c1f28ff
+text 384 47.5 15 eaedf4ff bold Disk%20writes
+hit 369.5 43 124.7 24 54 button Disk%20writes
+rrect 498.2 43 63.8 24 8 1c1f28ff
+text 512.7 47.5 15 eaedf4ff bold Stop
+hit 498.2 43 63.8 24 60 button Stop
+rrect 566 43 63.8 24 8 ff8080ff
+text 580.5 47.5 15 000000ff bold Kill
+hit 566 43 63.8 24 61 button Kill
+rrect 20 71 168.2 24 8 74d6a0ff
+text 34.5 75.5 15 000000ff bold Single%20processes
+hit 20 71 168.2 24 66 button Single%20processes
+rrect 192.2 71 203 24 8 1c1f28ff
+text 206.7 75.5 15 eaedf4ff bold What%20is%20it%20busy%20with
+hit 192.2 71 203 24 67 button What%20is%20it%20busy%20with
 text 20 103 13 acb2c2ff regular sorted%20by%20processor
 clip 20 128.55 760 331.45
 rrect 20 128.55 760 52.450005 6 2e3446ff

@@ -1,0 +1,182 @@
+{
+ "name": "d16t (tolerant, words) q2: Settings, Overview (needs attention, common things), Check-ups, Security (post-quantum key exchange lines), Host name, Time (network time with its last answer), Battery, Startup (services ready) and Storage (the disk and its mount); nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Overview"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Needs"
+  },
+  {
+   "expect-text": "attention"
+  },
+  {
+   "expect-text": "Common"
+  },
+  {
+   "expect-text": "things"
+  },
+  {
+   "tap": "Check-ups"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Last"
+  },
+  {
+   "expect-text": "check-up"
+  },
+  {
+   "tap": "Security"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Post-quantum"
+  },
+  {
+   "expect-text": "key"
+  },
+  {
+   "expect-text": "exchange"
+  },
+  {
+   "tap": "Host name"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Host"
+  },
+  {
+   "expect-text": "name"
+  },
+  {
+   "expect-text": "now"
+  },
+  {
+   "expect-text": "Lower-case"
+  },
+  {
+   "expect-text": "letters"
+  },
+  {
+   "tap": "Time"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Date"
+  },
+  {
+   "expect-text": "and"
+  },
+  {
+   "expect-text": "time"
+  },
+  {
+   "expect-text": "Network"
+  },
+  {
+   "expect-text": "time"
+  },
+  {
+   "expect-text": "Last"
+  },
+  {
+   "expect-text": "answer"
+  },
+  {
+   "expect-text": "Time"
+  },
+  {
+   "expect-text": "zone"
+  },
+  {
+   "tap": "Battery"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "battery"
+  },
+  {
+   "tap": "Startup"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "services"
+  },
+  {
+   "expect-text": "are"
+  },
+  {
+   "expect-text": "ready"
+  },
+  {
+   "expect-text": "Network"
+  },
+  {
+   "expect-text": "and"
+  },
+  {
+   "expect-text": "Wi-Fi"
+  },
+  {
+   "tap": "Storage"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Where"
+  },
+  {
+   "expect-text": "your"
+  },
+  {
+   "expect-text": "data"
+  },
+  {
+   "expect-text": "kept"
+  },
+  {
+   "expect-text": "/dev/vda"
+  },
+  {
+   "expect-text": "IYAKKI"
+  },
+  {
+   "expect-text": "data"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -151,38 +151,33 @@ fn pods_that_ask_for_a_gpu_are_found_by_resource_or_cdi_annotation() {
     assert!(pods_using_gpu("not json").is_empty() && pods_using_gpu("{}").is_empty());
 }
 
-struct FakeUp {
-    models: String,
-    chat: String,
-    status: u16,
-    seen: Mutex<Vec<(String, String)>>,
-}
-
-impl iyakki_proxy::Upstream for FakeUp {
-    fn request(&self, method: &str, url: &str, _h: &[(String, String)], body: &[u8]) -> Result<iyakki_proxy::UpstreamResponse, String> {
-        self.seen.lock().unwrap().push((format!("{method} {url}"), String::from_utf8_lossy(body).into_owned()));
+/// An upstream that answers the model list with `models` and the chat call with `status` and `chat`, noting every request in `seen`.
+fn upstream<'a>(models: &'a str, chat: &'a str, status: u16, seen: &'a Mutex<Vec<(String, String)>>) -> impl iyakki_proxy::Upstream + 'a {
+    move |method: &str, url: &str, _h: &[(String, String)], body: &[u8]| {
+        seen.lock().unwrap().push((format!("{method} {url}"), String::from_utf8_lossy(body).into_owned()));
         if url.ends_with("/models") {
-            return Ok(iyakki_proxy::UpstreamResponse { status: 200, body: self.models.clone().into_bytes() });
+            return Ok(iyakki_proxy::UpstreamResponse { status: 200, body: models.to_string().into_bytes() });
         }
-        Ok(iyakki_proxy::UpstreamResponse { status: self.status, body: self.chat.clone().into_bytes() })
+        Ok(iyakki_proxy::UpstreamResponse { status, body: chat.to_string().into_bytes() })
     }
 }
 
 #[test]
 fn the_test_prompt_picks_a_downloaded_chat_model_and_reports_tokens_per_second() {
-    let up = FakeUp {
-        models: r#"{"data":[{"id":"nomic-embed","downloaded":true,"labels":["embeddings"]},{"id":"Qwen3-0.6B-GGUF","downloaded":false,"labels":[]},{"id":"Llama-3.2-1B-GGUF","downloaded":true,"labels":["hot"]}]}"#.into(),
-        chat: r#"{"choices":[{"message":{"content":"The sky is blue because of Rayleigh scattering."}}],"usage":{"completion_tokens":96}}"#.into(),
-        status: 200,
-        seen: Mutex::new(Vec::new()),
-    };
+    let seen = Mutex::new(Vec::new());
+    let up = upstream(
+        r#"{"data":[{"id":"nomic-embed","downloaded":true,"labels":["embeddings"]},{"id":"Qwen3-0.6B-GGUF","downloaded":false,"labels":[]},{"id":"Llama-3.2-1B-GGUF","downloaded":true,"labels":["hot"]}]}"#,
+        r#"{"choices":[{"message":{"content":"The sky is blue because of Rayleigh scattering."}}],"usage":{"completion_tokens":96}}"#,
+        200,
+        &seen,
+    );
     let t = Mutex::new(vec![100.0, 102.0]);
     let now = || t.lock().unwrap().remove(0);
     let r = test_prompt(&up, "http://127.0.0.1:13305/api/v1", None, &now).unwrap();
     assert_eq!((r.model.as_str(), r.tokens), ("Llama-3.2-1B-GGUF", 96), "not the embeddings model, not the one that is not downloaded");
     assert!((r.tokens_per_second - 48.0).abs() < 1e-9, "{}", r.tokens_per_second);
     assert_eq!(r.line(), "48.0 tokens/s (96 tokens in 2.0 s, model Llama-3.2-1B-GGUF)");
-    let seen = up.seen.lock().unwrap();
+    let seen = seen.lock().unwrap();
     assert_eq!(seen[1].0, "POST http://127.0.0.1:13305/api/v1/chat/completions");
     assert!(seen[1].1.contains("Llama-3.2-1B-GGUF") && seen[1].1.contains(TEST_PROMPT) && seen[1].1.contains("\"stream\":false"));
 }
@@ -197,9 +192,10 @@ fn the_test_prompt_prefers_the_servers_own_timing_and_reports_every_failure_plai
     assert!(parse_test_answer("<html>", "m", 1.0).unwrap_err().contains("not JSON"));
     assert!(parse_test_answer(r#"{"error":{"message":"model not loaded"}}"#, "m", 1.0).unwrap_err().contains("model not loaded"));
     assert!(parse_test_answer(r#"{"choices":[{"message":{"content":""}}]}"#, "m", 1.0).unwrap_err().contains("no text"));
-    let up = FakeUp { models: r#"{"data":[]}"#.into(), chat: String::new(), status: 200, seen: Mutex::new(Vec::new()) };
+    let unseen = Mutex::new(Vec::new());
+    let up = upstream(r#"{"data":[]}"#, "", 200, &unseen);
     assert!(test_prompt(&up, "http://x/v1", None, &|| 0.0).unwrap_err().contains("no downloaded chat model"));
-    let up = FakeUp { models: String::new(), chat: "boom".into(), status: 500, seen: Mutex::new(Vec::new()) };
+    let up = upstream("", "boom", 500, &unseen);
     assert!(test_prompt(&up, "http://x/v1", Some("m"), &|| 0.0).unwrap_err().contains("HTTP 500"));
 }
 
@@ -241,4 +237,26 @@ fn the_report_page_lists_gpus_driver_pods_and_the_last_test() {
     let none = report_lines(&Report::default());
     assert!(none[0].1.contains("No graphics device"));
     assert!(!report_lines(&Report { gpus: vec![gpu_of(AMD, 0x15bf, Some("amdgpu"), true)], ..Default::default() }).iter().any(|(_, l)| l.contains("NVIDIA driver (CUDA)")), "the NVIDIA line only with an NVIDIA GPU");
+}
+
+#[test]
+fn ki_46303_the_fixed_facts_come_before_a_long_kernel_log_which_is_cut_to_a_short_tail_with_a_count() {
+    let r = Report {
+        gpus: vec![gpu_of(NVIDIA, 0x2684, Some("nvidia"), true)],
+        driver: DriverState { nvidia_module_present: true, nvidia_loaded: true, kernel_lines: (0..10).map(|i| format!("NVRM: assertion {i} failed")).collect(), ..Default::default() },
+        pods: vec![GpuPod { namespace: "iyakki-ai".into(), name: "lemonade-1".into(), how: "nvidia.com/gpu x1".into() }],
+        stage1: Some("RADV".into()),
+        stage3: Some("driver 595".into()),
+        ..Default::default()
+    };
+    let lines: Vec<String> = report_lines(&r).into_iter().map(|(_, l)| l).collect();
+    let at = |needle: &str| lines.iter().position(|l| l.contains(needle)).unwrap_or_else(|| panic!("missing `{needle}` in {lines:?}"));
+    let first_kernel = lines.iter().position(|l| l.contains("kernel:")).expect("a kernel line");
+    for fact in ["Vulkan for local models", "NVIDIA driver (CUDA)", "Pod iyakki-ai/lemonade-1"] {
+        assert!(at(fact) < first_kernel, "{fact} comes before the kernel lines: {lines:?}");
+    }
+    let kernel = lines.iter().filter(|l| l.contains("kernel:")).count();
+    assert!(kernel <= 3, "a short tail, got {kernel}: {lines:?}");
+    assert!(lines.iter().any(|l| l.contains("NVRM: assertion 9")), "the newest line is kept");
+    assert!(lines.iter().any(|l| l.contains("7 earlier kernel lines")), "the count of the cut lines: {lines:?}");
 }

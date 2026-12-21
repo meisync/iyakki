@@ -154,3 +154,34 @@ fn settings_decide_what_is_started_and_the_reconciler_follows_them() {
     assert!(r.states().is_empty());
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// F-SPLIT-60: a prepared helper is asked before EVERY start (also the restart after it stopped), gets that start's arguments and inherits the descriptor
+/// handed to it under the same number.
+#[test]
+fn a_prepared_helper_gets_fresh_arguments_and_the_inherited_descriptor_at_every_start() {
+    use std::os::fd::AsRawFd;
+    let root = iyakki_testkit::TestRoot::new("helpers-prepared");
+    let kept = root.join("kept");
+    std::fs::write(&kept, "kept-picture").unwrap();
+    let (audit, log) = recorder();
+    let n = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let n2 = n.clone();
+    let prepare: Prepare = Arc::new(move || {
+        let k = n2.fetch_add(1, Ordering::SeqCst) + 1;
+        // the first start is the plain command; every later one carries a descriptor
+        if k == 1 {
+            return Launch { args: vec!["boot".into(), "none".into()], inherit: None };
+        }
+        let f: std::os::fd::OwnedFd = std::fs::File::open(&kept).unwrap().into();
+        Launch { args: vec![format!("quiet{k}"), f.as_raw_fd().to_string()], inherit: Some(f) }
+    });
+    let script = "if [ \"$2\" = none ]; then printf 'AUDIT\\tgot\\t%s\\n' \"$1\"; else printf 'AUDIT\\tgot\\t%s %s\\n' \"$1\" \"$(cat /proc/self/fd/$2)\"; fi; exit 1";
+    let spec = Spec { name: "prep".into(), program: "sh".into(), args: vec!["-c".into(), script.into(), "sh".into()] };
+    let h = supervise_prepared(spec, Policy { max_rapid: 3, ..fast() }, audit, prepare);
+    assert!(wait(|| matches!(h.state(), State::GaveUp { .. })), "three quick stops end it");
+    let l = log.lock().unwrap().clone();
+    assert!(l.contains(&"got|boot".to_string()), "{l:?}");
+    assert!(l.contains(&"got|quiet2 kept-picture".to_string()), "the restart after a stop was prepared anew and read the inherited descriptor: {l:?}");
+    assert!(l.contains(&"got|quiet3 kept-picture".to_string()), "{l:?}");
+    assert_eq!(n.load(Ordering::SeqCst), 3, "asked once per start");
+}

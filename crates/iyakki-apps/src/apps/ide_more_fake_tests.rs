@@ -317,6 +317,26 @@ fn link_of(app: &IdeApp) -> Arc<super::board_host::HostLink> {
     super::board_host::lookup(&root).expect("the workspace is registered as the board's host")
 }
 
+/// KI-36201 (test first): the Board is a tab of the IDE, so its chat tools are the IDE's to offer: the open workspace's SDK Board, once it has had its first tick, and a call
+/// reaches it; without the choice of the SDK Board the IDE offers none.
+#[test]
+fn the_ide_offers_the_chat_tools_of_its_board_tab_and_runs_a_call_in_it() {
+    use crate::apps::App as _;
+    let (cx, _d, _p, mut app) = opened_with_sdk_board("sdkboard-tools");
+    assert!(app.app_tools().is_empty(), "the Board has no person behind it before its first tick");
+    // the real port forwards the tick to the child, which binds it to the person's ports (the fake port forwards nothing)
+    app.active_mut().unwrap().board_sdk.as_mut().unwrap().handle(&Event::Tick, &cx);
+    let names: Vec<String> = app.app_tools().iter().map(|(_, t)| t.name.clone()).collect();
+    for n in ["board_view_status", "board_view_filter", "board_read_again", "board_undo"] {
+        assert!(names.iter().any(|x| x == n), "{n} is offered: {names:?}");
+    }
+    assert!(app.app_tools().iter().all(|(id, _)| *id == iyakki_app_board::ID));
+    assert!(app.run_app_tool("board_view_status", "{}").is_ok());
+    assert!(app.run_app_tool("no_such_tool", "{}").is_err());
+    let (_cx, _d, _p, plain) = opened("sdkboard-tools-off");
+    assert!(plain.app_tools().is_empty());
+}
+
 #[test]
 fn without_the_choice_the_board_tab_is_the_usual_one_and_nothing_is_registered() {
     let (_cx, _d, _p, app) = opened("sdkboard-off");
@@ -355,6 +375,48 @@ fn what_the_sdk_board_hands_off_is_done_as_the_usual_board_tab_does_it() {
     let w = app.active_ws().unwrap();
     assert!(!w.board_full && w.main_tab == MainTab::Editor, "closed");
     assert!(link.take().is_empty(), "the queue was taken");
+}
+
+/// F-SDK-966: a real workspace is read-only when another session holds it; the IDE tells the hosted Board app, so the app refuses and draws it.
+#[test]
+fn a_workspace_the_ide_holds_read_only_tells_the_hosted_board_so_and_a_taken_over_one_tells_it_again() {
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-ro");
+    app.show_main(MainTab::Board);
+    let link = link_of(&app);
+    app.board_sdk_event(&Event::Tick, &p);
+    assert!(!link.read_only(), "a workspace this session holds is writable");
+    app.active_mut().unwrap().ro = Some(iyakki_shared::workspace::LockInfo { user: "other".into(), session: "elsewhere".into(), pid: 1, host: "h".into(), time: 0, opened: 0, epoch: String::new() });
+    app.board_sdk_event(&Event::Tick, &p);
+    assert!(link.read_only(), "held by another session: read-only");
+    app.active_mut().unwrap().ro = None;
+    app.board_sdk_event(&Event::Tick, &p);
+    assert!(!link.read_only(), "taken over: writable again");
+}
+
+/// KI-49811 (test first): an agent the Board asked for that cannot start is said to the Board in words, and rows the IDE does not know say so too (the Board used to
+/// hear nothing after "Asked the IDE to start agents").
+#[test]
+fn an_agent_that_cannot_start_is_said_to_the_board_in_words_instead_of_nothing() {
+    use iyakki_ui_sdk::board::HostAct;
+    let (cx, base, p) = world("sdkboard-assign-says");
+    let p = p.with_board_sdk();
+    let mut app = IdeApp::new(&cx);
+    let d = project_with_rows(&base, "alpha", Some(2));
+    app.add_and_open("Alpha", &d, &p).unwrap();
+    app.show_main(MainTab::Board);
+    let link = link_of(&app);
+    link.push(HostAct::AssignTo(vec!["F-NOT-ON-THE-BOARD".into()], String::new()));
+    app.board_sdk_event(&Event::Tick, &p);
+    let (said, ok) = link.take_said().expect("the Board is told why nothing started");
+    assert!(!ok && said.contains("not on the board"), "{said}");
+    // a workspace another session holds refuses, and the refusal's words reach the Board
+    let row = "F-ALPHA-00".to_string();
+    app.active_mut().unwrap().ro = Some(iyakki_shared::workspace::LockInfo { user: "other".into(), session: "elsewhere".into(), pid: 1, host: "h".into(), time: 0, opened: 0, epoch: String::new() });
+    link.push(HostAct::AssignTo(vec![row], String::new()));
+    app.board_sdk_event(&Event::Tick, &p);
+    let (said, ok) = link.take_said().expect("a refusal is said");
+    assert!(!ok && said.contains("Read-only"), "{said}");
+    assert!(link.take_said().is_none());
 }
 
 #[test]
@@ -608,4 +670,130 @@ fn a_port_without_a_ledger_and_a_workspace_with_no_other_runs_add_nothing_to_the
     let p2 = p.with_runs(vec![run_of("task-3", "alpha", "running", "")]);
     // the same open workspace, now over a port that has a ledger with only its own run
     assert_eq!(app.board_runs(&p2, 1), (String::new(), vec![]), "only its own run: nothing about others");
+}
+
+/// KI-42401 (F-SDK-3101, test first): the IDE answered a pointer move itself and went no further, so the SDK Board in its Board tab never saw the pointer
+/// (no hover line on a node), and a pinch or a sideways notch was not in the pane's list of events. Through the IDE's own `handle`, as the shell gives them.
+#[test]
+fn the_board_tab_is_told_the_pointer_a_pinch_and_a_sideways_notch_by_the_ides_own_handle() {
+    use super::embed::Embedded;
+    use super::embed::tests::Rec;
+    use crate::apps::App as _;
+    let (cx, _d, _p, mut app) = opened_with_sdk_board("sdkboard-gestures");
+    let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+    {
+        let mut e = Embedded::new(Box::new(Rec(log.clone())));
+        e.set_rect_for_test(crate::ui::R::new(100.0, 100.0, 600.0, 400.0));
+        app.active_mut().unwrap().board_sdk = Some(e);
+    }
+    app.show_main(MainTab::Board);
+    app.handle(&Event::MouseMove(200, 200), &cx);
+    app.handle(&Event::Pinch { scale_milli: 1800, x: 300, y: 300 }, &cx);
+    app.handle(&Event::PinchEnd { scale_milli: 1800 }, &cx);
+    app.handle(&Event::ScrollX(1), &cx);
+    let seen = log.lock().unwrap().clone();
+    assert_eq!(seen, ["MouseMove(200, 200)", "Pinch { scale_milli: 1800, x: 300, y: 300 }", "PinchEnd { scale_milli: 1800 }", "ScrollX(1)"], "the Board tab was told, in order: {seen:?}");
+    // on another tab the pointer is the editor's, not the board's
+    app.show_main(MainTab::Editor);
+    log.lock().unwrap().clear();
+    app.handle(&Event::MouseMove(200, 200), &cx);
+    assert!(log.lock().unwrap().is_empty());
+}
+
+// KI-41400: BOARD in the AI IDE is a tab of the IDE, so the shell asked the IDE (not the Board) whether the mouse's drag is a finger's, and the IDE said no
+// (and gave no finger to the tab). On the Board tab with the SDK Board the IDE now says what the Board says; on another tab it says no.
+#[test]
+fn on_the_sdk_boards_tab_the_ide_takes_the_mouse_drag_as_a_finger_and_gives_it_to_the_board_ki_41400() {
+    use super::App;
+    let (_cx, _d, p, mut app) = opened_with_sdk_board("sdkboard-drag");
+    app.show_main(MainTab::Editor);
+    assert!(!app.wants_mouse_drag() && !app.wants_touch(), "the editor's tab has no graph to drag");
+    app.show_main(MainTab::Board);
+    assert!(app.wants_mouse_drag() && app.wants_touch(), "the Board's graph is dragged by the mouse as by a finger");
+    app.board_sdk_event(&Event::Touch(crate::ui::TouchPhase::Down, 300, 300), &p);
+    assert!(p.seen().preview_events.iter().any(|e| e.contains("Touch")), "the finger reaches the board: {:?}", p.seen().preview_events);
+}
+
+// ---- KI-45520 / KI-48260 (the third try): the Board tab follows the workspace that is open, through a whole sequence
+
+/// A project folder with `n` rows in its FEATURES.md (none when `n` is 0 and `file` is false).
+fn project_with_rows(base: &Path, name: &str, rows: Option<usize>) -> PathBuf {
+    let d = project(base, name);
+    if let Some(n) = rows {
+        let mut t = String::from("# Board\n\n| ID | Feature | Phase | Status | Priority | Notes |\n|---|---|---|---|---|---|\n");
+        for i in 0..n {
+            t.push_str(&format!("| F-{}-{i:02} | Row {i} | P1 | planned | P1 | |\n", name.to_uppercase()));
+        }
+        std::fs::write(d.join("FEATURES.md"), t).unwrap();
+    }
+    d
+}
+
+/// What the open workspace's Board says it shows: after a tick it has bound and read (the fake port forwards nothing, so the test ticks the child).
+fn board_says(app: &mut IdeApp, cx: &AppCx) -> String {
+    use crate::apps::App as _;
+    let b = app.active_mut().unwrap().board_sdk.as_mut().expect("this workspace hosts the SDK Board");
+    b.handle(&Event::Tick, cx);
+    b.handle(&Event::Tick, cx);
+    app.run_app_tool("board_view_status", "{}").unwrap()
+}
+
+/// The person opens A (many rows), then B (4 rows), then C (no file), then goes back to A and B, in one IDE that is never rebuilt, and presses Refresh on the way: every
+/// switch shows the rows of that workspace only; C says it has no file.
+#[test]
+fn the_board_tab_follows_each_switch_of_workspace_in_one_ide_and_refresh_keeps_it() {
+    use crate::apps::App as _;
+    let (cx, base, p) = world("sdkboard-sequence");
+    let p = p.with_board_sdk();
+    let mut app = IdeApp::new(&cx);
+    let a = project_with_rows(&base, "alpha", Some(30));
+    let b = project_with_rows(&base, "beta", Some(4));
+    let c = project_with_rows(&base, "empty", None);
+    for (n, d) in [("Alpha", &a), ("Beta", &b), ("Empty", &c)] {
+        app.add_and_open(n, d, &p).unwrap();
+    }
+    let idx = |name: &str, app: &IdeApp| app.ws.iter().position(|w| w.meta.name == name).unwrap();
+    // the three tiles were made while A was the open one (the person opened them one after another): each still reads its own folder
+    for (name, want) in [("Alpha", "30 of 30 rows"), ("Beta", "4 of 4 rows")] {
+        let i = idx(name, &app);
+        app.activate(i, &p);
+        let said = board_says(&mut app, &cx);
+        assert!(said.contains(want), "{name}: {said}");
+    }
+    let i = idx("Empty", &app);
+    app.activate(i, &p);
+    let said = board_says(&mut app, &cx);
+    assert!(said.contains("0 of 0 rows"), "an empty folder shows no rows: {said}");
+    assert!(said.contains("no features file"), "and says why: {said}");
+    // back and forth, with Refresh in between
+    for (name, want) in [("Alpha", "30 of 30 rows"), ("Beta", "4 of 4 rows"), ("Alpha", "30 of 30 rows"), ("Empty", "0 of 0 rows"), ("Beta", "4 of 4 rows")] {
+        let i = idx(name, &app);
+        app.activate(i, &p);
+        let _ = app.run_app_tool("board_read_again", "{}"); // an empty folder says so
+        let said = board_says(&mut app, &cx);
+        assert!(said.contains(want), "{name} after a refresh: {said}");
+    }
+}
+
+/// The Board tile of a workspace is made for that folder even when something takes the tile's request slot first (the shell's `take_jump` runs on the same tile every
+/// heartbeat): the slot must not carry the folder.
+#[test]
+fn the_board_tile_keeps_its_folder_when_the_shell_polls_for_a_jump_before_the_first_tick() {
+    let (cx, base, p) = world("sdkboard-poll");
+    let p = p.with_board_sdk();
+    let mut app = IdeApp::new(&cx);
+    let a = project_with_rows(&base, "alpha", Some(30));
+    let b = project_with_rows(&base, "beta", Some(4));
+    app.add_and_open("Alpha", &a, &p).unwrap();
+    app.add_and_open("Beta", &b, &p).unwrap();
+    for w in app.ws.iter_mut() {
+        let t = w.board_sdk.as_mut().unwrap();
+        let _ = t.take_request();
+    }
+    let said = board_says(&mut app, &cx);
+    assert!(said.contains("4 of 4 rows"), "{said}");
+    let i = app.ws.iter().position(|w| w.meta.name == "Alpha").unwrap();
+    app.activate(i, &p);
+    let said = board_says(&mut app, &cx);
+    assert!(said.contains("30 of 30 rows"), "{said}");
 }

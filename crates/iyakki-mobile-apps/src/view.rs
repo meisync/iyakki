@@ -7,8 +7,9 @@
 //! with a folder after the colon, the workspace the person asked to open there), `app:leave`, `bar:settings`, `bar:sound`.
 //! HOW TO REMOVE: delete this file, `ffi.rs` and their `mod` lines, and the launcher dependency.
 
-use crate::ide::{IdePhoneApp, ID};
-use crate::remote::{Link, RemoteAgents, Shared};
+use crate::ide::ID;
+use crate::remote::{Link, Shared};
+use crate::shell_app::PhoneShell;
 use crate::scope::ScopeSet;
 use iyakki_app_launcher::chrome::{BarData, BarTap, Chrome};
 use iyakki_ui_sdk::desktop::{Arrangement, MemDock, MemWallpaper};
@@ -25,7 +26,7 @@ const MAX_TITLE: usize = 40;
 
 pub struct PhoneView {
     chrome: Chrome,
-    host: Host<IdePhoneApp>,
+    host: Host<PhoneShell>,
     link: Shared,
     title: String,
     clock: String,
@@ -36,6 +37,15 @@ impl PhoneView {
     /// The view of the computer called `title` for a device that the computer said holds `scopes` (scope words), at a pane of `w` by `h`
     /// units and the person's text size.
     pub fn new(title: &str, scopes: &str, w: f32, h: f32, text_scale: f32) -> PhoneView {
+        PhoneView::open(title, scopes, w, h, text_scale, false)
+    }
+
+    /// The same view opened on a menu of the phone's tiles: the AI IDE, the workspace browser and the feature browser (F-MOB-181, F-MOB-188).
+    pub fn with_tiles(title: &str, scopes: &str, w: f32, h: f32, text_scale: f32) -> PhoneView {
+        PhoneView::open(title, scopes, w, h, text_scale, true)
+    }
+
+    fn open(title: &str, scopes: &str, w: f32, h: f32, text_scale: f32, tiles: bool) -> PhoneView {
         let (w, h) = (if w.is_finite() { w.clamp(PANE_MIN, PANE_MAX) } else { PANE_MIN }, if h.is_finite() { h.clamp(PANE_MIN, PANE_MAX) } else { PANE_MIN });
         let text = if text_scale.is_finite() { text_scale.clamp(TEXT_MIN, TEXT_MAX) } else { TEXT_MIN };
         let title: String = title.chars().filter(|c| !c.is_control()).take(MAX_TITLE).collect();
@@ -45,7 +55,7 @@ impl PhoneView {
         link.borrow_mut().ask_scopes();
         let chrome = Chrome::new(BarData { back: true, ..BarData::os(&title) }, Look::default(), text, w, h);
         let (iw, ih) = chrome.inner_size();
-        let mut host = Host::new(IdePhoneApp::new(Box::new(RemoteAgents::new(link.clone()))), Look::default(), Arrangement::single(iw as u32, ih as u32), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
+        let mut host = Host::new(PhoneShell::new(link.clone(), tiles), Look::default(), Arrangement::single(iw as u32, ih as u32), Box::new(MemDock::knowing(&[ID])), Box::new(MemWallpaper::default()));
         host.touch = true;
         host.text_scale = text;
         host.resize(iw, ih);

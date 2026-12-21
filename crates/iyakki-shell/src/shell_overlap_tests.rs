@@ -20,6 +20,22 @@ fn open_app(sh: &mut Shell, app: PApp) {
     }
 }
 
+/// Renders until two frames in a row give the same click regions, and returns them. A scroll area learns the page's length while it draws, so
+/// the first frame after an app opens or the screen changes size has the bar (or not) of the length it knew before; the next frame has the
+/// right one (one frame of layout lag, not a click region of the toast). The layout must settle within a few frames.
+fn settled_hits(sh: &mut Shell, g: &mut Gfx, what: &str) -> Vec<(String, R)> {
+    let mut last: Option<Vec<(String, R)>> = None;
+    for _ in 0..4 {
+        sh.render(g);
+        let now: Vec<(String, R)> = sh.hits().iter().map(|x| (x.label.clone(), x.rect)).collect();
+        if last.as_ref() == Some(&now) {
+            return now;
+        }
+        last = Some(now);
+    }
+    panic!("{what}: the layout does not settle within four frames");
+}
+
 /// The toast's box, as `fx::toast` draws it.
 fn toast_box(g: &mut Gfx, w: u32, h: u32, s: f32, text: &str) -> R {
     let tw = g.text_width(17.0 * s, text, Face::Sans) + 44.0 * s;
@@ -34,8 +50,7 @@ fn the_toast_has_no_click_regions_and_apps_have_no_global_bottom_bar() {
             let mut g = Gfx::new(w, h);
             open_app(&mut sh, app);
             sh.toast = None;
-            sh.render(&mut g);
-            let plain: Vec<(String, R)> = sh.hits().iter().map(|x| (x.label.clone(), x.rect)).collect();
+            let plain = settled_hits(&mut sh, &mut g, &format!("{app:?} at {w}x{h}"));
             assert!(sh.screen_name().starts_with("app:"), "{app:?} is open at {w}x{h}: {}", sh.screen_name());
             sh.say("AI IDE stopped because of an internal error. Details are in the system log.");
             let s = scale_for(w, h);

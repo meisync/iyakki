@@ -24,6 +24,7 @@ struct World {
     decisions: Vec<(String, bool)>,
     cancels: u32,
     log: Vec<(Who, String)>,
+    audits: Vec<(String, String, String)>,
 }
 
 type W = Arc<Mutex<World>>;
@@ -116,6 +117,9 @@ struct FakeLog(W);
 impl TurnLog for FakeLog {
     fn record(&mut self, who: Who, text: &str) {
         self.0.lock().unwrap().log.push((who, text.to_string()));
+    }
+    fn audit(&mut self, asked: &str, heard: &str, decision: &str) {
+        self.0.lock().unwrap().audits.push((asked.to_string(), heard.to_string(), decision.to_string()));
     }
 }
 
@@ -579,6 +583,44 @@ fn a_failed_run_is_said_briefly_and_shown() {
 }
 
 #[test]
+fn a_provider_error_is_a_failure_with_its_words_and_a_tap_clears_it() {
+    let mut r = rig();
+    r.tap_and_talk("do the thing now", Some(0.9));
+    r.push(AgentEvent::Failed("Google answered with an unexpected status (402). Google said: Your prepayment credits are depleted.".into()));
+    r.run(1500);
+    let st = r.a.status();
+    assert!(st.failed && st.note.contains("402") && st.note.contains("depleted"), "{st:?}");
+    assert_eq!(st.state, State::Idle);
+    r.a.tap(r.t);
+    assert!(!r.a.status().failed && r.a.status().note.is_empty());
+}
+
+#[test]
+fn a_speech_engine_error_is_a_failure_but_no_words_is_only_information() {
+    let mut r = rig();
+    r.w.lock().unwrap().heard.push_back(Err("The speech engine answered with status 401: bad key".into()));
+    r.a.tap(r.t);
+    r.level(0.01);
+    r.run(300);
+    r.level(0.8);
+    r.run(900);
+    r.level(0.01);
+    r.run(2500);
+    let st = r.a.status();
+    assert!(st.failed && st.note.contains("401"), "{st:?}");
+    let mut q = rig();
+    q.a.tap(q.t);
+    q.level(0.01);
+    q.run(300);
+    q.level(0.8);
+    q.run(900);
+    q.level(0.01);
+    q.run(2500);
+    let st = q.a.status();
+    assert!(!st.failed && !st.note.is_empty(), "{st:?}");
+}
+
+#[test]
 fn a_run_that_never_answers_is_stopped() {
     let mut r = rig();
     r.tap_and_talk("do the thing now", Some(0.9));
@@ -640,7 +682,7 @@ fn the_worker_follows_taps_and_the_mute_setting() {
     let ports = Ports { audio: Box::new(FakeAudio(w.clone())), stt: Box::new(FakeStt(w.clone())), speaker: Box::new(FakeSpeaker(w.clone())), agent: Box::new(FakeAgent(w.clone())), log: Box::new(FakeLog(w.clone())) };
     let muted = Arc::new(AtomicBool::new(false));
     let m2 = muted.clone();
-    let worker = spawn(ports, Config::default(), Box::new(move || Live { muted: m2.load(Ordering::SeqCst), follow_ms: 8000, pause_ms: 1500, spoken_approvals: false }), 5);
+    let worker = spawn(ports, Config::default(), Box::new(move || Live { muted: m2.load(Ordering::SeqCst), follow_ms: 8000, pause_ms: 1500, spoken_approvals: false, confirm_voice: ConfirmVoice::Low, idle_s: 60 }), 5);
     let wait = |f: &dyn Fn(&Status) -> bool| {
         let __wall = std::time::Instant::now();
         while __wall.elapsed() < std::time::Duration::from_secs(30) {
@@ -664,7 +706,7 @@ fn the_worker_follows_taps_and_the_mute_setting() {
 #[test]
 fn the_top_bar_glyph_follows_the_real_microphone_and_the_mute_and_the_strongest_worker_wins() {
     use crate::voiceassist::{glyph_of, mic_glyph, new_worker_id, set_worker_glyph, MicGlyph};
-    let st = |mic_open: bool, muted: bool| Status { state: State::Idle, muted, mic_open, level: 0.0, heard: String::new(), said: String::new(), note: String::new(), approval: None, confirm: None };
+    let st = |mic_open: bool, muted: bool| Status { state: State::Idle, muted, mic_open, level: 0.0, heard: String::new(), said: String::new(), note: String::new(), failed: false, approval: None, confirm: None, session: false, idle_left_ms: None, listen_left_ms: None, idle_stopped_s: None };
     assert_eq!(glyph_of(&st(false, false)), MicGlyph::Off);
     assert_eq!(glyph_of(&st(true, false)), MicGlyph::Listening);
     assert_eq!(glyph_of(&st(false, true)), MicGlyph::Muted);
@@ -707,4 +749,377 @@ fn finished_work_is_asked_of_the_agent_and_answered_aloud_only_when_the_assistan
     // empty text: nothing
     let mut e = rig();
     assert!(!e.a.wake_turn(e.t, "  "));
+}
+
+// ------------------------------------------------------------------------------------------------ continuous session and idle stop
+
+fn session_rig(idle_ms: u64) -> Rig {
+    rig_with(Config { continuous: true, idle_ms, ..Config::default() }, false)
+}
+
+#[test]
+fn a_session_stops_itself_at_exactly_the_idle_limit_and_says_so() {
+    let mut r = session_rig(60_000);
+    r.a.tap(r.t);
+    r.level(0.01);
+    r.run(59_900);
+    let st = r.a.status();
+    assert!(st.session && st.mic_open, "still listening one tick before the limit: {st:?}");
+    r.run(100);
+    let st = r.a.status();
+    assert!(!st.session && !st.mic_open, "stopped at the limit: {st:?}");
+    assert_eq!(st.state, State::Idle);
+    assert_eq!(st.note, "Stopped listening after 1 minute idle.");
+    assert!(!st.failed);
+    assert_eq!(st.idle_stopped_s, Some(60));
+    assert_eq!(r.a.status().idle_left_ms, None);
+    // the red sign follows the open microphone: it is off now
+    assert_eq!(glyph_of(&st), MicGlyph::Off);
+}
+
+#[test]
+fn hearing_speech_resets_the_idle_timer() {
+    let mut r = session_rig(60_000);
+    r.a.tap(r.t);
+    r.level(0.01);
+    r.run(40_000);
+    r.level(0.8);
+    r.run(600);
+    r.level(0.01);
+    r.run(55_000);
+    assert!(r.a.status().session, "55 s after the last speech: still on");
+    r.run(6_000);
+    assert!(!r.a.status().session, "stopped 60 s after the last speech");
+}
+
+#[test]
+fn the_override_is_honoured_30_seconds_and_never() {
+    let mut r = session_rig(30_000);
+    r.a.tap(r.t);
+    r.level(0.01);
+    r.run(30_100);
+    let st = r.a.status();
+    assert!(!st.session && st.note == "Stopped listening after 30 seconds idle." && st.idle_stopped_s == Some(30), "{st:?}");
+    let mut n = session_rig(0);
+    n.a.tap(n.t);
+    n.level(0.01);
+    n.run(600_000);
+    let st = n.a.status();
+    assert!(st.session && st.mic_open && st.idle_left_ms.is_none() && st.idle_stopped_s.is_none(), "never means never: {st:?}");
+}
+
+#[test]
+fn it_listens_again_after_the_answer_without_a_tap_and_a_second_question_works() {
+    let mut r = session_rig(60_000);
+    r.tap_and_talk("what time is it", Some(0.9));
+    r.push(AgentEvent::Final("Ten past nine.".into()));
+    r.run(2500);
+    r.level(0.01);
+    r.run(DEFAULT_FOLLOW_MS + 500);
+    let st = r.a.status();
+    assert!(st.session && st.mic_open && st.state != State::Idle, "after the follow-up window it keeps listening: {st:?}");
+    r.talk("and the date", Some(0.9));
+    assert_eq!(r.asked(), vec!["what time is it", "and the date"]);
+}
+
+#[test]
+fn thinking_and_speaking_are_not_idle() {
+    let mut r = session_rig(30_000);
+    r.tap_and_talk("do something long", Some(0.9));
+    r.run(29_000);
+    assert_eq!(r.state(), State::Thinking);
+    r.push(AgentEvent::Final("Done.".into()));
+    r.run(500);
+    r.level(0.01);
+    r.run(20_000);
+    assert!(r.a.status().session, "the timer started again after the answer, not at the tap");
+}
+
+#[test]
+fn the_ten_second_warning_shows_the_time_left() {
+    let mut r = session_rig(60_000);
+    r.a.tap(r.t);
+    r.level(0.01);
+    r.run(40_000);
+    assert!(r.a.status().idle_left_ms.unwrap() > IDLE_WARN_MS);
+    r.run(12_000);
+    let left = r.a.status().idle_left_ms.unwrap();
+    assert!(left <= IDLE_WARN_MS && left >= 7_000, "{left}");
+}
+
+#[test]
+fn muted_time_counts_as_idle_and_the_session_still_stops_at_the_limit() {
+    let mut r = session_rig(60_000);
+    r.a.tap(r.t);
+    r.level(0.01);
+    r.run(20_000);
+    r.a.set_muted(true);
+    assert!(r.a.status().session, "mute keeps the session");
+    assert_eq!(r.state(), State::Muted);
+    r.run(39_900);
+    assert!(r.a.status().session);
+    r.run(200);
+    let st = r.a.status();
+    assert!(!st.session && st.idle_stopped_s == Some(60) && st.note.contains("Stopped listening after 1 minute idle"), "{st:?}");
+    assert!(!st.mic_open);
+}
+
+#[test]
+fn stop_ends_the_session_and_it_does_not_listen_again() {
+    let mut r = session_rig(60_000);
+    r.a.tap(r.t);
+    r.run(500);
+    r.a.stop();
+    r.run(5_000);
+    let st = r.a.status();
+    assert!(!st.session && !st.mic_open && st.state == State::Idle, "{st:?}");
+}
+
+#[test]
+fn without_the_continuous_flag_nothing_changes() {
+    let mut r = rig();
+    r.a.tap(r.t);
+    assert!(!r.a.status().session);
+}
+
+// ------------------------------------------------------------------------------------------------ the same tools as the chat
+
+struct OneTool(&'static str, bool);
+impl crate::agent::Tools for OneTool {
+    fn defs(&self) -> Vec<crate::agent::ToolDef> {
+        vec![crate::agent::ToolDef { spec: crate::chat::ToolSpec { name: self.0.into(), description: "x".into(), schema: serde_json::json!({"type": "object"}) }, risk: if self.1 { crate::agent::Risk::Ask } else { crate::agent::Risk::Safe }, untrusted: false }]
+    }
+    fn call(&self, name: &str, _a: &serde_json::Value) -> Result<String, String> {
+        Ok(format!("ran {name}"))
+    }
+    fn describe(&self, name: &str, _a: &serde_json::Value) -> String {
+        name.to_string()
+    }
+}
+
+struct Plus(Arc<dyn crate::agent::Tools>, &'static str, bool);
+impl crate::agent::Tools for Plus {
+    fn defs(&self) -> Vec<crate::agent::ToolDef> {
+        let mut d = self.0.defs();
+        d.extend(OneTool(self.1, self.2).defs());
+        d
+    }
+    fn call(&self, name: &str, a: &serde_json::Value) -> Result<String, String> {
+        if name == self.1 { Ok(format!("ran {name}")) } else { self.0.call(name, a) }
+    }
+    fn describe(&self, name: &str, a: &serde_json::Value) -> String {
+        self.0.describe(name, a)
+    }
+}
+
+#[test]
+fn the_voice_run_offers_the_chat_chain_on_top_of_the_account_tools_and_keeps_asks_asking() {
+    let base: Arc<dyn crate::agent::Tools> = Arc::new(OneTool("radio_start", false));
+    // the chat's wrappers (here: an app tool that is free and one that asks)
+    let wrap: crate::voiceassist_ports::ToolWrap = Arc::new(|t| Arc::new(Plus(Arc::new(Plus(t, "news__top", false)), "news__send", true)));
+    let tools = crate::voiceassist_ports::voice_run_tools(base.clone(), Some(&wrap));
+    let defs = tools.defs();
+    let names: Vec<&str> = defs.iter().map(|d| d.spec.name.as_str()).collect();
+    assert!(names.contains(&"radio_start") && names.contains(&"news__top") && names.contains(&"news__send"), "{names:?}");
+    let risk = |n: &str| defs.iter().find(|d| d.spec.name == n).unwrap().risk;
+    assert_eq!(risk("news__top"), crate::agent::Risk::Safe, "a free tool runs");
+    assert_eq!(risk("news__send"), crate::agent::Risk::Ask, "an asking tool still asks");
+    assert_eq!(tools.call("news__top", &serde_json::json!({})).unwrap(), "ran news__top");
+    // without the wrapper (a program with no core chain) the account tools are all there is
+    let plain = crate::voiceassist_ports::voice_run_tools(base, None);
+    assert_eq!(plain.defs().len(), 1);
+}
+
+/// KI-48321: a typed message is asked of the agent like a heard one, answered aloud, and never opens the microphone (not for the answer, not for a follow-up).
+#[test]
+fn a_typed_turn_asks_the_agent_answers_aloud_and_never_opens_the_microphone() {
+    let mut r = rig();
+    assert!(r.a.typed_turn(r.t, "  Hello, open the browser and play YouTube Tamil  "));
+    assert_eq!(r.asked(), vec!["Hello, open the browser and play YouTube Tamil"], "typed words are exact: no read-back question for a short or unsure text");
+    assert_eq!(r.state(), State::Thinking);
+    assert!(!r.a.status().mic_open);
+    assert!(r.w.lock().unwrap().log.iter().any(|(w, t)| matches!(w, Who::Person) && t.contains("play YouTube Tamil")), "the turn is logged like a spoken one");
+    r.push(AgentEvent::Final("Opening YouTube for you.".into()));
+    r.run(100);
+    assert_eq!(r.state(), State::Speaking, "the answer is spoken");
+    r.run(3000);
+    assert_eq!(r.state(), State::Idle, "no follow-up window: only a tap opens the microphone");
+    assert!(!r.a.status().mic_open);
+    assert!(r.spoken().join(" ").contains("Opening YouTube"), "{:?}", r.spoken());
+    // a card the tool raised is a card to tap: it does not listen for a spoken answer
+    assert!(r.a.typed_turn(r.t, "open the settings"));
+    r.push(approval("c1", "app_open"));
+    r.run(100);
+    r.run(3000);
+    assert!(!r.a.status().mic_open, "an approval of a typed turn waits for the tap");
+    assert_eq!(r.state(), State::AwaitApproval);
+    assert!(r.a.approve("c1", true));
+    // not now: it is thinking, muted, or the text is empty
+    assert!(!r.a.typed_turn(r.t, "again"), "busy");
+    let mut m = rig_with(Config::default(), true);
+    assert!(!m.a.typed_turn(m.t, "x") && m.w.lock().unwrap().asked.is_empty());
+    let mut e = rig();
+    assert!(!e.a.typed_turn(e.t, "  "));
+    // a control word is the control, not a question for the model
+    let mut c = rig();
+    assert!(c.a.typed_turn(c.t, "stop"));
+    assert!(c.asked().is_empty());
+}
+
+// Lenovo 2026-12-19: the model answered with nothing, the page showed "Idle" and nothing was said. An empty answer is said in words.
+#[test]
+fn an_empty_answer_is_said_in_words_and_not_in_silence() {
+    let mut r = rig();
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(AgentEvent::Final("   ".into()));
+    r.run(100);
+    assert_eq!(r.state(), State::Speaking);
+    let spoken = r.spoken().join(" ");
+    assert!(spoken.contains("did not answer"), "{spoken}");
+    let log = r.w.lock().unwrap().log.clone();
+    assert!(log.iter().any(|(w, t)| *w == Who::Assistant && t.contains("did not answer")), "{log:?}");
+}
+
+// ---------------------------------------------------------------------------------------- confirm by voice (Lenovo 2026-12-20)
+
+fn audits(r: &Rig) -> Vec<(String, String, String)> {
+    r.w.lock().unwrap().audits.clone()
+}
+
+#[test]
+fn the_default_is_low_risk_only_and_open_the_browser_is_confirmed_by_a_spoken_yes_with_a_countdown() {
+    assert_eq!(Config::default().confirm_voice, ConfirmVoice::Low);
+    let mut r = rig();
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(approval("c1", "app_open"));
+    r.run(200);
+    let a = r.a.status().approval.unwrap();
+    assert!(!a.hard && a.voice_ok, "app_open is low risk");
+    r.run(1500);
+    assert!(r.spoken().iter().any(|s| s.contains("Say yes") && !s.contains("Tap Allow")), "{:?}", r.spoken());
+    assert_eq!(r.state(), State::AwaitApproval);
+    assert!(r.a.status().mic_open);
+    let left = r.a.status().listen_left_ms.expect("a countdown shows while the answer is awaited");
+    assert!(left <= CONFIRM_LISTEN_MS && left > 0, "{left}");
+    assert_eq!(iyakki_shared::voiceassist::listen_line(CONFIRM_LISTEN_MS), "Listening for yes or no (8 s)");
+    assert_eq!(iyakki_shared::voiceassist::listen_line(left), format!("Listening for yes or no ({} s)", left.div_ceil(1000)));
+    r.talk("yes", Some(0.9));
+    assert_eq!(r.decisions(), vec![("c1".to_string(), true)]);
+    let au = audits(&r);
+    assert_eq!(au.len(), 1);
+    assert!(au[0].0.contains("do a thing") && au[0].1 == "yes" && au[0].2.contains("approved"), "{au:?}");
+}
+
+#[test]
+fn only_the_exact_words_count_and_local_ones_too() {
+    for (word, want) in [("yeah", Some(true)), ("yep", Some(true)), ("ok go", Some(true)), ("do it", Some(true)), ("OK.", Some(true)), ("haan", Some(true)), ("aam", Some(true)), ("no", Some(false)), ("stop", Some(false)), ("cancel", Some(false)), ("nahi", Some(false)), ("illai", Some(false)), ("sure why not maybe", None), ("approve", None), ("yes and also delete everything", None)] {
+        assert_eq!(confirm_word(&normalize(word)), want, "{word}");
+    }
+}
+
+#[test]
+fn off_means_a_spoken_yes_never_approves_and_all_ordinary_covers_more_than_low_risk() {
+    let mut r = rig_with(Config { confirm_voice: ConfirmVoice::Off, ..Config::default() }, false);
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(approval("c1", "app_open"));
+    r.run(1800);
+    assert!(!r.a.status().approval.unwrap().voice_ok);
+    r.talk("yes", Some(0.9));
+    assert!(r.decisions().is_empty());
+    assert!(r.spoken().iter().any(|s| s.contains("needs a tap on the screen")), "{:?}", r.spoken());
+    // Low: an ordinary but not low-risk tool still needs the tap
+    let mut r = rig();
+    r.tap_and_talk("add a thing", Some(0.9));
+    r.push(approval("c2", "calendar_add"));
+    r.run(1800);
+    assert!(!r.a.status().approval.unwrap().voice_ok);
+    r.talk("yes", Some(0.9));
+    assert!(r.decisions().is_empty());
+    // All ordinary: it counts
+    let mut r = rig_with(Config { confirm_voice: ConfirmVoice::All, ..Config::default() }, false);
+    r.tap_and_talk("add a thing", Some(0.9));
+    r.push(approval("c3", "calendar_add"));
+    r.run(1800);
+    r.talk("yes", Some(0.9));
+    assert_eq!(r.decisions(), vec![("c3".to_string(), true)]);
+}
+
+#[test]
+fn a_vault_or_other_hard_tool_is_never_confirmed_by_voice_even_with_all_ordinary_actions() {
+    for tool in ["vault_request", "vault_secret_get", "http_request_pay", "updates_bundle_open", "updates_check_now", "ssh_login", "domain_route_add", "firewall_open", "vpn_delete", "store_install", "camera_photo", "file_delete", "voice_confirm_set", "trust_pin_set", "permission_grant", "devmode_set", "password_change"] {
+        let mut r = rig_with(Config { confirm_voice: ConfirmVoice::All, ..Config::default() }, false);
+        r.tap_and_talk("do it", Some(0.9));
+        r.push(approval("h1", tool));
+        r.run(1800);
+        let a = r.a.status().approval.unwrap();
+        assert!(!a.voice_ok, "{tool} must not be voice-confirmable");
+        r.talk("yes", Some(0.99));
+        r.talk("do it", Some(0.99));
+        assert!(r.decisions().is_empty(), "{tool}: {:?}", r.decisions());
+        assert!(r.spoken().iter().any(|s| s.contains("needs a tap on the screen")), "{tool}: {:?}", r.spoken());
+        assert!(r.a.approve("h1", true), "the card still works by tap");
+    }
+}
+
+#[test]
+fn the_assistants_own_speech_never_counts_as_the_answer() {
+    let mut r = rig();
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(approval("c1", "app_open"));
+    r.run(200);
+    assert_eq!(r.state(), State::Speaking);
+    // a "yes" is waiting in the recogniser; the computer is playing sound and the microphone hears something loud
+    r.w.lock().unwrap().heard.push_back(Ok(Heard { text: "yes".into(), confidence: Some(0.99) }));
+    r.w.lock().unwrap().speaker_left = 100_000;
+    r.w.lock().unwrap().speaker_level = 0.0;
+    r.level(0.9);
+    r.run(3000);
+    assert_eq!(r.state(), State::Speaking, "no listen window opens while sound is playing out");
+    assert!(r.decisions().is_empty());
+    assert!(r.a.status().listen_left_ms.is_none());
+}
+
+#[test]
+fn a_typed_or_woken_turn_has_no_microphone_so_a_spoken_yes_cannot_confirm() {
+    let mut r = rig();
+    assert!(r.a.typed_turn(r.t, "open the browser"));
+    r.push(approval("c1", "app_open"));
+    r.run(300);
+    assert!(!r.a.status().approval.unwrap().voice_ok, "the person did not open the microphone with Talk in this turn");
+}
+
+#[test]
+fn no_clear_answer_asks_once_more_then_says_cancelled_and_denies_with_an_audit_line() {
+    let mut r = rig();
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(approval("c1", "app_open"));
+    r.run(1800);
+    r.talk("banana", Some(0.9));
+    r.run(1500);
+    assert!(r.spoken().iter().any(|s| s.contains("yes or no")), "{:?}", r.spoken());
+    r.level(0.01);
+    r.run(CONFIRM_LISTEN_MS + 1500);
+    assert_eq!(r.decisions(), vec![("c1".to_string(), false)]);
+    r.push(AgentEvent::Final("Okay, I did not open it.".into()));
+    r.run(300);
+    assert!(r.spoken().iter().any(|s| s.to_lowercase().contains("cancelled")), "{:?}", r.spoken());
+    let au = audits(&r);
+    assert!(au.iter().any(|a| a.2.contains("cancelled")), "{au:?}");
+}
+
+#[test]
+fn a_spoken_no_denies_and_is_audited_and_the_card_still_works_by_tap() {
+    let mut r = rig();
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(approval("c1", "app_open"));
+    r.run(1800);
+    r.talk("no", Some(0.9));
+    assert_eq!(r.decisions(), vec![("c1".to_string(), false)]);
+    assert!(audits(&r)[0].2.contains("denied"));
+    let mut r = rig();
+    r.tap_and_talk("open the browser", Some(0.9));
+    r.push(approval("c2", "app_open"));
+    r.run(1800);
+    assert!(r.a.approve("c2", true));
+    assert_eq!(r.decisions(), vec![("c2".to_string(), true)]);
 }

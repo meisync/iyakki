@@ -231,6 +231,16 @@ impl SkillStore {
     }
 }
 
+/// The skills the apps declared (`iyakki-toolreg`, F-ASSIST-58) that fit a request: those whose trigger words are in `query` and those of an app that is open
+/// now, for apps `visible` lets through only. They are named `<app>-<id>` and shared in scope (they come from the app, not from a person's files).
+pub fn app_skills(query: &str, open: &[String], visible: &dyn Fn(&str) -> bool, k: usize) -> Vec<Skill> {
+    let g = iyakki_toolreg::global().read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    g.skills_matching(visible, open, query, k)
+        .into_iter()
+        .map(|(name, s)| Skill { scope: Scope::Shared, name, description: s.title.clone(), triggers: s.triggers.iter().map(|t| t.to_lowercase()).collect(), body: s.markdown.clone() })
+        .collect()
+}
+
 /// System-prompt block for the chosen skills ("" if none).
 pub fn prompt_block(skills: &[Skill]) -> String {
     if skills.is_empty() {
@@ -356,5 +366,21 @@ mod tests {
         assert_eq!(prompt_block(&[]), "");
         let blk = prompt_block(&[parse(&format!("---\nname: long\ndescription: d\n---\n{}", "word ".repeat(2000)), Scope::Shared).unwrap()]);
         assert!(blk.contains("## Skill: long") && blk.chars().count() < 4300);
+    }
+
+    #[test]
+    fn an_apps_declared_skill_is_offered_by_its_words_and_by_the_app_being_open() {
+        use iyakki_toolreg::{global, AppDecl, SkillDecl, Source};
+        let decl = AppDecl::new("skilltest").skill(SkillDecl::new("how", "How to use it", "Call skilltest__go first.").triggers(&["gizmo"]));
+        global().write().unwrap().register(decl, Source::Package).unwrap();
+        let by_words = app_skills("fix my GIZMO", &[], &|_| true, 3);
+        assert_eq!((by_words.len(), by_words[0].name.as_str(), by_words[0].scope.clone()), (1, "skilltest-how", Scope::Shared));
+        assert_eq!(by_words[0].triggers, vec!["gizmo".to_string()]);
+        assert_eq!(app_skills("hello", &["skilltest".to_string()], &|_| true, 3).len(), 1, "an open app offers it");
+        assert!(app_skills("hello", &["skilltest".to_string()], &|_| false, 3).is_empty(), "never for an app the person may not use");
+        assert!(app_skills("hello", &[], &|_| true, 3).is_empty());
+        // the prompt block names it like any other skill
+        assert!(prompt_block(&by_words).contains("## Skill: skilltest-how") && prompt_block(&by_words).contains("skilltest__go"));
+        global().write().unwrap().remove("skilltest");
     }
 }

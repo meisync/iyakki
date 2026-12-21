@@ -244,9 +244,25 @@ pub struct LabModel {
 impl LabModel {
     /// What a list row says: `SDXL-Base-1.0 · local · 6.9 GB · 1024x1024, 20 steps`.
     pub fn label(&self) -> String {
-        let mut parts = vec![self.model.clone(), format!("on {}", self.provider)];
-        if self.remote {
-            parts.push("remote".into());
+        self.label_with(false)
+    }
+
+    /// The row of a chooser: like [`label`](Self::label) but it always says where the model runs (`another computer`, `this computer`, `the internet`).
+    pub fn list_label(&self) -> String {
+        self.label_with(true)
+    }
+
+    fn label_with(&self, always_where: bool) -> String {
+        // a chooser row can be cut at the end: where it runs comes before the provider's name
+        let mut parts = vec![self.model.clone()];
+        if always_where {
+            parts.push(self.where_words().into());
+            parts.push(format!("on {}", self.provider));
+        } else {
+            parts.push(format!("on {}", self.provider));
+            if self.remote {
+                parts.push("remote".into());
+            }
         }
         if let Some(g) = self.size_gb.filter(|g| *g > 0.0) {
             parts.push(if g >= 1.0 { format!("{g:.1} GB") } else { format!("{} MB", (g * 1024.0).round() as u64) });
@@ -262,6 +278,21 @@ impl LabModel {
             parts.push("may not see pictures".into());
         }
         parts.join(" \u{b7} ")
+    }
+
+    /// Where it runs, in a few plain words: `this computer`, `another computer` (on the network) or `the internet`.
+    pub fn where_words(&self) -> &'static str {
+        match self.place {
+            "the network" => "another computer",
+            "the internet" => "the internet",
+            _ if self.remote => "another computer",
+            _ => "this computer",
+        }
+    }
+
+    /// `Gemma-4-E2B-it-GGUF on lemonade (another computer)`: the name on the Model button.
+    pub fn short_name(&self) -> String {
+        format!("{} on {} ({})", self.model, self.provider, self.where_words())
     }
 
     /// The line next to the Run button: where the picture or the question goes.
@@ -296,16 +327,40 @@ pub struct Catalogue {
     pub video: Vec<LabModel>,
     /// Picture models a Lemonade server knows but has not downloaded.
     pub pictures_not_downloaded: usize,
+    /// The vision model the person's settings point at (`model.vision`, else the chat model when it sees pictures), when it is in the lists above; `None` leaves the
+    /// pick to the first of the list. An older core does not send it.
+    #[serde(default)]
+    pub vision_default: Option<(String, String)>,
+}
+
+/// Lane labfix: how early a place comes in a list (servers on the network first: their GPU is the point; the internet last).
+fn place_rank(m: &LabModel) -> u8 {
+    match m.place {
+        "the network" => 0,
+        "this computer" => 1,
+        _ => 2,
+    }
 }
 
 impl Catalogue {
-    /// The vision list, or with `any_chat` also the other chat models (after the vision ones).
+    /// The vision list, or with `any_chat` also the other chat models (after the vision ones). Inside each of the two parts the servers on the network come first,
+    /// then this computer, then the internet (the order inside a place is kept).
     pub fn vision_choices(&self, any_chat: bool) -> Vec<LabModel> {
         let mut v = self.vision.clone();
+        v.sort_by_key(place_rank);
         if any_chat {
-            v.extend(self.chat_other.iter().cloned());
+            let mut o = self.chat_other.clone();
+            o.sort_by_key(place_rank);
+            v.extend(o);
         }
         v
+    }
+
+    /// Name the default vision model: the person's `model.vision` when it is in the lists, else the Settings chat model when it sees pictures (`sees` says by name) and
+    /// is in the lists, else none (the first of the list is used). A model that is not listed is never named: the Lab would be asking something unreachable.
+    pub fn choose_vision_default(&mut self, setting: Option<(String, String)>, chat: Option<(String, String)>, sees: &dyn Fn(&str) -> bool) {
+        let listed = |c: &Catalogue, pm: &(String, String)| c.vision_choices(true).iter().any(|m| m.provider == pm.0 && m.model == pm.1);
+        self.vision_default = setting.filter(|s| listed(self, s)).or_else(|| chat.filter(|c| sees(&c.1) && listed(self, c)));
     }
 
     pub fn find_picture(&self, provider: &str, model: &str) -> Option<&LabModel> {
@@ -639,6 +694,69 @@ pub fn frame_size(video: (u32, u32)) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lm(provider: &str, model: &str, remote: bool, place: &'static str) -> LabModel {
+        LabModel { provider: provider.into(), kind: Kind::Lemonade, model: model.into(), remote, place, size_gb: None, defaults: None, loaded: false, sees: Sees::Yes, why: String::new() }
+    }
+
+    /// Lane labfix (owner 2026-12-17): the vision list names the computers on the network first (their GPU is the point), then this computer, then the internet; the
+    /// order inside a place stays as it was.
+    #[test]
+    fn the_vision_list_puts_servers_on_the_network_first_then_this_computer_then_the_internet() {
+        let c = Catalogue {
+            vision: vec![lm("lemonade-local", "Gemma-3", false, "this computer"), lm("cloud", "gpt", true, "the internet"), lm("lemonade", "Gemma-4", true, "the network")],
+            chat_other: vec![lm("lemonade-local", "Llama", false, "this computer"), lm("lemonade", "Qwen", true, "the network")],
+            ..Default::default()
+        };
+        let v: Vec<String> = c.vision_choices(true).iter().map(|m| m.model.clone()).collect();
+        assert_eq!(v, ["Gemma-4", "Gemma-3", "gpt", "Qwen", "Llama"]);
+        let first: Vec<String> = c.vision_choices(false).iter().map(|m| m.model.clone()).collect();
+        assert_eq!(first, ["Gemma-4", "Gemma-3", "gpt"]);
+    }
+
+    #[test]
+    fn a_chooser_row_always_says_where_the_model_runs_and_the_old_label_is_unchanged() {
+        assert_eq!(lm("lemonade", "Gemma-4", true, "the network").list_label(), "Gemma-4 \u{b7} another computer \u{b7} on lemonade");
+        assert_eq!(lm("lemonade", "Gemma-4", true, "the network").label(), "Gemma-4 \u{b7} on lemonade \u{b7} remote");
+        assert_eq!(lm("lemonade-local", "G", false, "this computer").list_label(), "G \u{b7} this computer \u{b7} on lemonade-local");
+    }
+
+    /// Lane labfix: where a model runs, in the words of the Model button.
+    #[test]
+    fn a_model_says_where_it_runs_in_a_few_plain_words() {
+        assert_eq!(lm("a", "m", false, "this computer").where_words(), "this computer");
+        assert_eq!(lm("a", "m", true, "the network").where_words(), "another computer");
+        assert_eq!(lm("a", "m", true, "the internet").where_words(), "the internet");
+        assert_eq!(lm("lemonade", "Gemma-4", true, "the network").short_name(), "Gemma-4 on lemonade (another computer)");
+    }
+
+    /// Lane labfix: `model.vision` wins when it is listed; else the chat model if it sees pictures; an unlisted pick is never named.
+    #[test]
+    fn the_default_vision_model_is_the_setting_then_a_chat_model_that_sees_then_none() {
+        let mut c = Catalogue { vision: vec![lm("lemonade-local", "Gemma-3", false, "this computer"), lm("lemonade", "Gemma-4", true, "the network")], chat_other: vec![lm("lemonade", "Llama", true, "the network")], ..Default::default() };
+        let sees = |m: &str| m.contains("Gemma");
+        let pair = |p: &str, m: &str| Some((p.to_string(), m.to_string()));
+        c.choose_vision_default(pair("lemonade", "Gemma-4"), pair("lemonade-local", "Gemma-3"), &sees);
+        assert_eq!(c.vision_default, pair("lemonade", "Gemma-4"), "the vision setting wins over the chat model");
+        c.choose_vision_default(None, pair("lemonade-local", "Gemma-3"), &sees);
+        assert_eq!(c.vision_default, pair("lemonade-local", "Gemma-3"), "no vision setting: the chat model that sees");
+        c.choose_vision_default(None, pair("lemonade", "Llama"), &sees);
+        assert_eq!(c.vision_default, None, "a chat model that cannot see is not a default");
+        c.choose_vision_default(pair("lemonade", "Not-listed"), pair("lemonade", "Llama"), &sees);
+        assert_eq!(c.vision_default, None, "a setting that is not in the lists is not named");
+        c.choose_vision_default(pair("lemonade", "Not-listed"), pair("lemonade-local", "Gemma-3"), &sees);
+        assert_eq!(c.vision_default, pair("lemonade-local", "Gemma-3"), "an unlisted setting falls to the chat model");
+    }
+
+    /// Lane labfix: the default vision model the core names is a wire field an older core does not send.
+    #[test]
+    fn the_default_vision_model_is_optional_on_the_wire() {
+        let c: Catalogue = serde_json::from_str(r#"{"pictures":[],"vision":[],"chat_other":[],"video":[],"pictures_not_downloaded":0}"#).unwrap();
+        assert_eq!(c.vision_default, None);
+        let c = Catalogue { vision_default: Some(("lemonade".into(), "Gemma-4".into())), ..Default::default() };
+        let back: Catalogue = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.vision_default, Some(("lemonade".into(), "Gemma-4".into())));
+    }
 
     fn entry(ts: u64) -> LogEntry {
         LogEntry { ts, tab: "picture".into(), provider: "gpu".into(), model: "sdxl".into(), request: "512x512".into(), status: Some(200), ms: 3100, bytes: 34 * 1024, error: String::new(), notes: vec![] }

@@ -16,6 +16,205 @@ use crate::list::{DisplayList, ListCanvas, Op};
 use crate::tokens::{Line, Radius};
 use crate::refresh::Refresher;
 
+/// An event (or heartbeat) that takes the app longer than this is written to the log with the app's name: the thread that draws and reads the mouse
+/// was busy that long (the lag of Stereo, Cameras and Radio, 2026-12-20).
+pub const SLOW_EVENT_MS: u64 = 50;
+
+static LONGEST: std::sync::Mutex<std::collections::BTreeMap<(&'static str, bool), u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// At most one slow line for each app and kind (heartbeat or event) in this many milliseconds; the ones kept back are counted in the next line.
+pub const SLOW_LINE_EVERY_MS: u64 = 1000;
+/// An app whose heartbeats made the program's memory grow by this much since its last memory line gets a line of its own.
+pub const MEMORY_LINE_STEP_KB: i64 = 16 * 1024;
+
+/// What the host keeps for each app beside the longest times: when its last slow line was written and how many were kept back (per kind), and
+/// how much the program's memory grew while this app's heartbeats ran.
+#[derive(Default)]
+struct AppNote {
+    last_line_ms: [Option<u64>; 2],
+    kept_back: [u32; 2],
+    grown_kb: i64,
+    told_kb: i64,
+}
+
+static NOTES: std::sync::Mutex<std::collections::BTreeMap<&'static str, AppNote>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+static MEMORY_PROBE: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
+
+/// The shell gives the host a way to read how much memory the program holds now (resident, in kB). The SDK reads nothing of the machine itself.
+/// With it, each app's heartbeat is measured (memory before and after) and the slow line says the program's memory and the app's share of
+/// its growth; an app that grows gets a line of its own every [`MEMORY_LINE_STEP_KB`]. All apps of a program share one memory, so the share
+/// is what grew WHILE the app's heartbeat ran: a good hint, not an exact count. Set once.
+pub fn set_memory_probe(f: fn() -> u64) {
+    let _ = MEMORY_PROBE.set(f);
+}
+
+fn memory_kb() -> Option<u64> {
+    MEMORY_PROBE.get().map(|f| f())
+}
+
+/// How much the program's memory grew during this app's heartbeats, in kB (0 without a probe; it can be negative when memory was given back).
+pub fn memory_grown_kb(app: &str) -> i64 {
+    NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().filter(|(a, _)| **a == app).map(|(_, n)| n.grown_kb).sum()
+}
+
+/// The words of a slow line: the app, the time, the lines kept back since the last one, and the memory when a probe is set.
+pub fn slow_line(app: &str, tick: bool, ms: u64, kept_back: u32, memory: Option<(u64, i64)>) -> String {
+    let more = if kept_back > 0 { format!("; {kept_back} more slow ones since the last line") } else { String::new() };
+    let mem = match memory {
+        Some((rss, grown)) => format!("; memory {} MB, {}{} MB during this app's heartbeats", rss / 1024, if grown >= 0 { "+" } else { "" }, grown / 1024),
+        None => String::new(),
+    };
+    format!("iyakki-ui: slow {} in {app}: {ms} ms (the UI thread was busy; a view must read a mailbox, not wait for the core){more}{mem}", if tick { "tick" } else { "event" })
+}
+
+/// Whether a slow line may be written now for this app and kind, and how many were kept back since the last (the rate limit). `None`: keep it back.
+fn slow_line_due(app: &'static str, tick: bool, now_ms: u64) -> Option<u32> {
+    let mut all = NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let n = all.entry(app).or_default();
+    let k = tick as usize;
+    if n.last_line_ms[k].is_some_and(|t| now_ms.saturating_sub(t) < SLOW_LINE_EVERY_MS) {
+        n.kept_back[k] += 1;
+        return None;
+    }
+    n.last_line_ms[k] = Some(now_ms);
+    Some(std::mem::take(&mut n.kept_back[k]))
+}
+
+/// A heartbeat of `app` ran while the program's memory went from `before` to `after` kB: the growth is added to the app's share, and a line
+/// is due (its words are returned) each time the share passed another [`MEMORY_LINE_STEP_KB`].
+fn note_memory(app: &'static str, before: u64, after: u64) -> Option<String> {
+    let mut all = NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let n = all.entry(app).or_default();
+    n.grown_kb += after as i64 - before as i64;
+    if n.grown_kb - n.told_kb >= MEMORY_LINE_STEP_KB {
+        n.told_kb = n.grown_kb;
+        return Some(format!("iyakki-ui: memory: {app} grew by {} MB during its heartbeats (the program holds {} MB)", n.grown_kb / 1024, after / 1024));
+    }
+    None
+}
+
+/// F-PERF-04: the upper edges (microseconds) of the buckets in which the host counts the event times of each app; the last one has no edge.
+const BUCKET_EDGES_US: [u64; 15] = [250, 500, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 128_000, 256_000, 512_000, 1_024_000, 2_048_000, u64::MAX];
+/// A line with the event statistics of every app that had new events is written at most this often (milliseconds).
+pub const STATS_LINE_EVERY_MS: u64 = 30_000;
+
+#[derive(Default, Clone)]
+struct Hist {
+    counts: [u64; 15],
+    total: u64,
+    /// How many events were counted when the stats line of this app was last written.
+    told: u64,
+}
+
+static HIST: std::sync::Mutex<std::collections::BTreeMap<(&'static str, bool), Hist>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+static LAST_STATS_MS: std::sync::Mutex<Option<u64>> = std::sync::Mutex::new(None);
+
+/// What the host knows of the event times of one app and kind: how many, the median and the p95 (the upper edge of the bucket the 95th percent fell in, never above the
+/// longest) and the longest, all in milliseconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EventStat {
+    pub app: String,
+    pub tick: bool,
+    pub count: u64,
+    pub p50_ms: f32,
+    pub p95_ms: f32,
+    pub max_ms: f32,
+}
+
+fn percentile_us(h: &Hist, pct: u64, max_us: u64) -> u64 {
+    let rank = (h.total * pct).div_ceil(100).max(1);
+    let mut cum = 0;
+    for (i, c) in h.counts.iter().enumerate() {
+        cum += c;
+        if cum >= rank {
+            return BUCKET_EDGES_US[i].min(max_us);
+        }
+    }
+    max_us
+}
+
+fn stat_of(app: &str, tick: bool, h: &Hist, max_us: u64) -> EventStat {
+    EventStat { app: app.to_string(), tick, count: h.total, p50_ms: percentile_us(h, 50, max_us) as f32 / 1000.0, p95_ms: percentile_us(h, 95, max_us) as f32 / 1000.0, max_ms: max_us as f32 / 1000.0 }
+}
+
+/// Count one event (or heartbeat) of `app` that took `us` microseconds: the longest time and the histogram are updated. The host calls this for every event it gives an app.
+pub fn record_event_us(app: &'static str, tick: bool, us: u64) {
+    let mut m = LONGEST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let e = m.entry((app, tick)).or_insert(0);
+    *e = (*e).max(us);
+    drop(m);
+    let mut h = HIST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let h = h.entry((app, tick)).or_default();
+    let i = BUCKET_EDGES_US.iter().position(|e| us <= *e).unwrap_or(BUCKET_EDGES_US.len() - 1);
+    h.counts[i] += 1;
+    h.total += 1;
+}
+
+/// The statistics of one app's events (`tick` false) or heartbeats (`tick` true); `None` when none was counted yet.
+pub fn event_stat(app: &str, tick: bool) -> Option<EventStat> {
+    let h = HIST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (_, hist) = h.iter().find(|((a, t), _)| *a == app && *t == tick)?;
+    let max_us = (longest_event_ms(app, tick) * 1000.0).round() as u64;
+    Some(stat_of(app, tick, hist, max_us))
+}
+
+/// The statistics of every app and kind counted so far (what the SYSTEM app's performance report reads).
+pub fn all_event_stats() -> Vec<EventStat> {
+    let keys: Vec<(&'static str, bool)> = HIST.lock().unwrap_or_else(std::sync::PoisonError::into_inner).keys().copied().collect();
+    keys.into_iter().filter_map(|(a, t)| event_stat(a, t)).collect()
+}
+
+/// The words of a stats line; dist/qemu/measure-runtime.py reads this exact shape.
+pub fn stats_line(s: &EventStat) -> String {
+    format!("iyakki-ui: event stats: app={} events={} p50={:.1} p95={:.1} max={:.1}", s.app, s.count, s.p50_ms, s.p95_ms, s.max_ms)
+}
+
+/// Whether a stats line is due: none was written yet, or `every` milliseconds passed since the last.
+pub fn stats_due(last: Option<u64>, now_ms: u64, every: u64) -> bool {
+    last.is_none_or(|t| now_ms.saturating_sub(t) >= every)
+}
+
+/// The stats lines to write now (for the apps with events since the last line), or none when it is too soon.
+fn stats_lines_due(now_ms: u64) -> Vec<String> {
+    let mut last = LAST_STATS_MS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !stats_due(*last, now_ms, STATS_LINE_EVERY_MS) {
+        return Vec::new();
+    }
+    *last = Some(now_ms);
+    drop(last);
+    let mut out = Vec::new();
+    let mut h = HIST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for ((app, tick), hist) in h.iter_mut() {
+        if !*tick && hist.total > hist.told {
+            hist.told = hist.total;
+            let max_us = LONGEST.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&(*app, *tick)).copied().unwrap_or(0);
+            out.push(stats_line(&stat_of(app, *tick, hist, max_us)));
+        }
+    }
+    out
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn note_event_time(app: &'static str, tick: bool, took: std::time::Duration, now_ms: u64) {
+    let us = took.as_micros() as u64;
+    record_event_us(app, tick, us);
+    for line in stats_lines_due(now_ms) {
+        eprintln!("{line}");
+    }
+    if us >= SLOW_EVENT_MS * 1000 {
+        if let Some(kept_back) = slow_line_due(app, tick, now_ms) {
+            let memory = memory_kb().map(|rss| (rss, memory_grown_kb(app)));
+            eprintln!("{}", slow_line(app, tick, us / 1000, kept_back, memory));
+        }
+    }
+}
+
+/// The longest heartbeat (`tick`) or event of an app in this process, in milliseconds (0 when none yet): what the owner reads to see the stalls are gone.
+pub fn longest_event_ms(app: &str, tick: bool) -> f32 {
+    let m = LONGEST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    m.iter().filter(|((a, t), _)| *a == app && *t == tick).map(|(_, us)| *us as f32 / 1000.0).fold(0.0, f32::max)
+}
+
 pub struct Host<A: UiApp> {
     pub app: A,
     pub look: Look,
@@ -230,7 +429,23 @@ impl<A: UiApp> Host<A> {
         let Host { app, look, arrangement, pane, view, touch, text_scale, type_style, dock, wallpaper, now_ms, hover, corner_reserve, .. } = self;
         let flow = {
             let mut cx = UiCx { look, arrangement, pane, view, touch: *touch, text_scale: *text_scale, type_style: *type_style, now_ms: *now_ms, hover: *hover, corner_reserve: *corner_reserve, dock: &mut **dock, wallpaper: &mut **wallpaper };
-            app.event(ev, &mut cx)
+            // a wasm tile has no clock to read here (`Instant::now` traps there): the timing is for the native shell and program only
+            #[cfg(not(target_arch = "wasm32"))]
+            let t = std::time::Instant::now();
+            // the memory is read around a heartbeat only (four a second, not every move of the mouse)
+            #[cfg(not(target_arch = "wasm32"))]
+            let before = if matches!(ev, UiEvent::Tick) { memory_kb() } else { None };
+            let flow = app.event(ev, &mut cx);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                if let (Some(b), Some(a)) = (before, memory_kb()) {
+                    if let Some(line) = note_memory(app.id(), b, a) {
+                        eprintln!("{line}");
+                    }
+                }
+                note_event_time(app.id(), matches!(ev, UiEvent::Tick), t.elapsed(), *now_ms);
+            }
+            flow
         };
         if let Some(st) = app.dock_status() {
             dock.set_status(app.id(), st);
@@ -250,8 +465,22 @@ impl<A: UiApp> Host<A> {
         self.app.wants_keyboard()
     }
 
+    /// KI-50904: a press at (x, y) that is not on a text box of the last frame, while a text box has the keys: the app lets go of it (`UiApp::blur_text`).
+    fn blur_outside(&mut self, x: f32, y: f32) {
+        if !self.app.wants_keyboard() {
+            return;
+        }
+        let on_field = self.last.as_ref().and_then(|l| l.hit_test(x, y)).is_some_and(|h| h.role == crate::canvas::Role::Field);
+        if !on_field {
+            self.app.blur_text();
+        }
+    }
+
     /// A raw pointer: it goes to the app, and the gestures it makes follow; a tap on a hit region of the last frame is its `Action`.
     pub fn pointer(&mut self, p: Pointer) -> Flow {
+        if p.phase == Phase::Down {
+            self.blur_outside(p.x, p.y);
+        }
         self.track_hover(&p);
         let mut flow = self.event(&UiEvent::Pointer(p));
         for g in self.recognizer.feed(&p) {
@@ -266,6 +495,9 @@ impl<A: UiApp> Host<A> {
     pub fn finger(&mut self, x: f32, y: f32, phase: Phase, t_ms: u64) -> Flow {
         let p = Pointer { id: 1, x, y, phase, t_ms };
         let mut flow = Flow::Stay;
+        if phase == Phase::Down {
+            self.blur_outside(x, y);
+        }
         // F-SDK-740: a finger that comes down stops what is still coasting
         if matches!(phase, Phase::Down | Phase::Cancel) {
             self.stop_coast();
@@ -411,6 +643,16 @@ impl<A: UiApp> Host<A> {
         self.app.wants_pointer()
     }
 
+    /// KI-31000: whether the app selects text with the mouse (`UiApp::wants_text_select`).
+    pub fn wants_text_select(&self) -> bool {
+        self.app.wants_text_select()
+    }
+
+    /// KI-31101: whether words are selected in an app that offers the shell's Copy / Select all menu (`UiApp::text_selected`).
+    pub fn text_selected(&self) -> Option<bool> {
+        self.app.text_selected()
+    }
+
     /// F-SDK-7908: whether the app wants a right click anywhere in its pane (`UiApp::wants_secondary`).
     pub fn wants_secondary(&self) -> bool {
         self.app.wants_secondary()
@@ -424,6 +666,11 @@ impl<A: UiApp> Host<A> {
     /// Whether the app handles the finger's gestures (`UiApp::wants_touch`): the shell asks before it sends fingers.
     pub fn wants_touch(&self) -> bool {
         self.app.wants_touch()
+    }
+
+    /// KI-41400: whether the app takes the mouse's drag as a finger's (`UiApp::wants_mouse_drag`).
+    pub fn wants_mouse_drag(&self) -> bool {
+        self.app.wants_mouse_drag()
     }
 
     /// Whether a long press was made since the last call (and forget it).
@@ -440,7 +687,8 @@ impl<A: UiApp> Host<A> {
     /// Whether the app wants pointer moves (`UiApp::wants_hover`): the shell asks before it sends them.
     pub fn wants_hover(&self) -> bool {
         // a skin with state layers (the Material family) draws a hover and a press on every control, so every app of it wants the moves
-        self.app.wants_hover() || crate::skin::Skin::of(&self.look).layers.any()
+        // KI-22201: a drag selects only if the moves of the held button arrive, so an app that selects with the mouse is sent them whether or not it draws a hover
+        self.app.wants_hover() || self.app.wants_text_select() || crate::skin::Skin::of(&self.look).layers.any()
     }
 
     fn gesture(&mut self, g: Gesture, so_far: Flow) -> Flow {

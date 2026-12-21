@@ -679,6 +679,30 @@ fn a_chat_answered_by_an_external_agent_has_a_one_click_chip_back_to_the_built_i
     assert!(cx.audit.recent(10).iter().any(|l| l.contains("chat.agent") && l.contains("builtin")));
 }
 
+/// KI-37300 (HP, pack 1216n): the model chooser took the Settings model back, but New chat (Ctrl-N, the New button) of this Chat tile still started on Claude Code, because only the
+/// SDK Chat app's `new_conversation` had been changed. A chat the person starts leaves the agent for the Settings model when there is one; with none there is nothing to go back to.
+#[test]
+fn a_new_chat_by_the_person_leaves_the_agent_for_the_settings_model_and_keeps_it_when_there_is_no_model() {
+    let (mut app, cx) = with_models("chatext-newchat");
+    cx.settings().lock().unwrap().update(|s| s.chat = Some(iyakki_shared::settings::ModelChoice { provider: "nvidia_ollama".into(), model: "qwen3:8b".into() })).unwrap();
+    app.choose_agent_model(&cx, "claude-code", "haiku".into(), false);
+    assert_eq!(app.ext_id(&cx).as_deref(), Some("claude-code"));
+    assert!(cx.settings().lock().unwrap().get().chat.is_some(), "a Settings model is set");
+    app.handle(&Event::Key(Key::Ctrl('n')), &cx);
+    assert_eq!(app.ext_id(&cx), None, "New chat starts on the Settings model");
+    assert_eq!(cx.settings().lock().unwrap().get().agents.default, None, "and so does the next one");
+    assert_eq!(ChatApp::new().ext_id(&cx), None, "also after a restart of the app");
+    // the New button
+    app.choose_agent(&cx, "claude-code".into());
+    app.handle(&Event::Tab(901), &cx);
+    assert_eq!(app.ext_id(&cx), None);
+    // no built-in model set up: the agent is all there is
+    app.choose_agent(&cx, "claude-code".into());
+    cx.settings().lock().unwrap().update(|s| s.chat = None).unwrap();
+    app.handle(&Event::Key(Key::Ctrl('n')), &cx);
+    assert_eq!(app.ext_id(&cx).as_deref(), Some("claude-code"));
+}
+
 #[test]
 fn the_chip_needs_a_built_in_model_to_go_back_to_and_is_not_offered_while_the_agent_works() {
     let (mut app, cx) = with_models("chatext-chip2");
@@ -814,4 +838,74 @@ fn k3_the_try_a_free_model_button_is_not_on_the_empty_chat_once_a_model_is_set_u
     set_both(&cx, status(false, Auth::Unknown), status(false, Auth::Unknown));
     let g = render_with(&mut app, &cx, 1100, 650);
     assert!(!g.hits.iter().any(|h| h.label == "Try a free model"));
+}
+
+// ------------------------------------------------------------------------------------------------ the composer row keeps a short status (lane chatbar)
+
+/// The long sign-in sentence of the vendors (`login_help`), as the status of a signed-out agent.
+fn long_sign_in(auth: Auth) -> Status {
+    let mut s = status(true, auth);
+    s.fix = "Sign in first: press Login next to Claude Code (the CLI list, Settings → Agents or the model list), or run `claude auth login` in a terminal (add --console to bill an API account), or add an API key from the vault in Settings → Agents. IYAKKI never sees your password.".to_string();
+    s
+}
+
+/// What the status row of the composer shows: the strings drawn on the row of the Model button, left of the chips, and the chips' rectangles.
+fn composer_row(app: &mut ChatApp, cx: &AppCx, w: u32, h: u32, scale: f32) -> (Vec<String>, Vec<(String, crate::ui::R)>, Vec<String>, Option<(String, crate::ui::R)>) {
+    let mut g = crate::gfx::Gfx::new(w, h);
+    g.clear([9, 11, 20, 255]);
+    app.render(&mut g, crate::ui::R::new(0.0, 46.0, w as f32, h as f32 - 46.0), scale, cx, 0);
+    let model = g.hits.iter().find(|x| x.label == "Model ▾" || x.label.starts_with("Choose another model")).expect("the Model button").rect;
+    let chips: Vec<(String, crate::ui::R)> = g.hits.iter().filter(|x| ["Model ▾", "Choose another model", "Built-in", "Read aloud", "Approvals", "Agent", "Ask first", "Stop"].iter().any(|p| x.label.starts_with(p))).map(|x| (x.label.clone(), x.rect)).collect();
+    let icon = g.hits.iter().find(|x| x.label.starts_with("Warning") || x.label.starts_with("Error")).map(|x| (x.label.clone(), x.rect));
+    let chip_labels: Vec<&String> = chips.iter().map(|c| &c.0).collect();
+    let row: Vec<String> = g.text_log.iter().filter(|t| (t.1 - model.y).abs() < 24.0 * scale && !chip_labels.iter().any(|c| **c == t.2)).map(|t| t.2.clone()).collect();
+    let all: Vec<String> = g.text_log.iter().map(|t| t.2.clone()).collect();
+    (row, chips, all, icon)
+}
+
+#[test]
+fn a_signed_out_agent_shows_a_warning_icon_in_the_composer_row_and_the_sentence_only_in_its_tooltip_and_the_body() {
+    for (w, h, scale) in [(1100u32, 650u32, 1.0f32), (420, 650, 1.0), (1100, 650, 2.0), (360, 700, 2.0)] {
+        let (mut app, cx) = fresh("chatbar-short");
+        set_both(&cx, long_sign_in(Auth::SignedOut), long_sign_in(Auth::SignedOut));
+        app.choose_agent(&cx, "claude-code".into());
+        assert!(app.error.as_deref().is_some_and(|e| e.contains("IYAKKI never sees your password")), "the error keeps the whole sentence");
+        let (row, chips, all, icon) = composer_row(&mut app, &cx, w, h, scale);
+        // no text in the composer row but the mark of the icon
+        assert!(row.iter().all(|t| t == "!"), "{w}x{h}@{scale}: only the icon in the row: {row:?}");
+        let Some((label, ir)) = icon else {
+            assert!(w as f32 / scale < 400.0, "{w}x{h}@{scale}: the icon is left out only where the chips take the room");
+            continue;
+        };
+        assert!(label.starts_with("Warning") && label.contains("Sign in first") && label.contains("IYAKKI never sees your password"), "{label}");
+        assert!(all.iter().any(|t| t.contains("Sign in first") || t.contains("Claude Code: sign in")), "{w}x{h}@{scale}: the sentence is in the body: {all:?}");
+        for (b, rb) in &chips {
+            let apart = ir.x + ir.w <= rb.x + 0.5 || rb.x + rb.w <= ir.x + 0.5 || ir.y + ir.h <= rb.y + 0.5 || rb.y + rb.h <= ir.y + 0.5;
+            assert!(apart, "{w}x{h}@{scale}: the icon and {b} overlap: {ir:?} {rb:?}");
+        }
+        for (i, (a, ra)) in chips.iter().enumerate() {
+            for (b, rb) in chips.iter().skip(i + 1) {
+                let apart = ra.x + ra.w <= rb.x + 0.5 || rb.x + rb.w <= ra.x + 0.5 || ra.y + ra.h <= rb.y + 0.5 || rb.y + rb.h <= ra.y + 0.5;
+                assert!(apart, "{w}x{h}@{scale}: {a} and {b} overlap: {ra:?} {rb:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_real_failure_is_an_error_icon_and_another_agent_goes_the_same_way() {
+    let (mut app, cx) = fresh("chatbar-copilot");
+    set_both(&cx, status(true, Auth::SignedIn("claude.ai".into())), long_sign_in(Auth::SignedOut));
+    app.choose_agent(&cx, "copilot".into());
+    let (row, _c, _a, icon) = composer_row(&mut app, &cx, 1100, 650, 1.0);
+    assert!(row.iter().all(|t| t == "!") && icon.is_some_and(|i| i.0.starts_with("Warning")), "{row:?}");
+    let (mut app, cx) = fresh("chatbar-fail");
+    set_both(&cx, status(true, Auth::SignedIn("claude.ai".into())), none_st());
+    app.error = Some("The model did not answer: the connection was refused by the server at the address you set in Settings, so nothing was sent.".into());
+    let (row, _c, _a, icon) = composer_row(&mut app, &cx, 1100, 650, 1.0);
+    assert!(row.iter().all(|t| t == "!") && icon.is_some_and(|i| i.0.starts_with("Error") && i.0.contains("connection was refused")), "{row:?}");
+}
+
+fn none_st() -> Status {
+    status(false, Auth::Unknown)
 }

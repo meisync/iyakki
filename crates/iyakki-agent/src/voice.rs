@@ -555,6 +555,78 @@ pub fn synthesize(engine: &SpeechEngine, text: &str, secrets: &Secrets, upstream
     synthesize_with(engine, text, &SpeakOpts::default(), secrets, upstream)
 }
 
+/// Lemonade's text-to-speech (`/api/v1/audio/speech`, Kokoro through `koko`) takes a `speed` field and ignores it: the sound is the same
+/// length at 0.5 and at 2.0 (measured on the Mac mini 2018, 2026-12-19). IYAKKI makes the speed itself for such a server.
+pub fn server_ignores_speed(engine: &SpeechEngine) -> bool {
+    matches!(engine, SpeechEngine::Http { url, .. } if url.trim_end_matches('/').ends_with("/api/v1/audio/speech"))
+}
+
+/// The speech of `wav` made `speed` times as fast (2.0 is half as long) with the pitch kept (overlap-add with the best-matching
+/// overlap, WSOLA). Mono or interleaved channels. A speed of 1.0, or sound too short to cut, comes back as it is.
+pub fn stretch_wav(wav: &[u8], speed: f32) -> Result<Vec<u8>, String> {
+    let w = parse_wav(wav)?;
+    if !speed.is_finite() || (speed - 1.0).abs() < 0.01 {
+        return Ok(wav.to_vec());
+    }
+    let speed = speed.clamp(0.25, 4.0);
+    let ch = w.channels.max(1) as usize;
+    let len = w.samples.len() / ch;
+    let frame = ((w.rate as usize * 25 / 1000) & !1).max(2); // 25 ms windows, 50 % overlap
+    let hs = frame / 2;
+    let tol = w.rate as usize * 10 / 1000; // the best overlap is looked for within 10 ms either way
+    if len < frame * 4 {
+        return Ok(wav.to_vec());
+    }
+    let mono: Vec<f32> = w.samples.chunks_exact(ch).map(|f| f.iter().map(|&x| x as f32).sum::<f32>() / ch as f32).collect();
+    let target = (len as f32 / speed).round() as usize;
+    let win: Vec<f32> = (0..frame).map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / frame as f32).cos()).collect(); // periodic Hann: overlaps sum to 1
+    let mut out = vec![0f32; (target + 2 * frame) * ch];
+    let (mut k, mut prev): (usize, Option<usize>) = (0, None);
+    loop {
+        let at = k * hs;
+        if at >= target + frame {
+            break;
+        }
+        let nominal = ((at as f32 * speed).round() as usize).min(len.saturating_sub(frame));
+        let start = match prev {
+            None => nominal,
+            Some(p) => {
+                // the sound that would follow the last piece on its own; the piece that fits it best is taken
+                let natural = p + hs;
+                if natural + frame > len {
+                    nominal
+                } else {
+                    let (lo, hi) = (nominal.saturating_sub(tol), (nominal + tol).min(len - frame));
+                    let (mut best, mut best_c) = (nominal.clamp(lo, hi), f32::MIN);
+                    for cand in lo..=hi {
+                        let c: f32 = mono[cand..cand + frame].iter().zip(&mono[natural..natural + frame]).map(|(a, b)| a * b).sum();
+                        if c > best_c {
+                            (best, best_c) = (cand, c);
+                        }
+                    }
+                    best
+                }
+            }
+        };
+        for i in 0..frame {
+            let o = (at + i) * ch;
+            for c in 0..ch {
+                out[o + c] += w.samples[(start + i) * ch + c] as f32 * win[i];
+            }
+        }
+        prev = Some(start);
+        k += 1;
+    }
+    let pcm: Vec<i16> = out[..target * ch].iter().map(|v| v.round().clamp(-32768.0, 32767.0) as i16).collect();
+    let mut b = encode_wav(&pcm, w.rate);
+    if ch != 1 {
+        b[22..24].copy_from_slice(&(ch as u16).to_le_bytes());
+        b[28..32].copy_from_slice(&(w.rate * 2 * ch as u32).to_le_bytes());
+        b[32..34].copy_from_slice(&(2 * ch as u16).to_le_bytes());
+    }
+    Ok(b)
+}
+
 /// [`synthesize`] with a voice and a speed chosen for this request.
 pub fn synthesize_with(engine: &SpeechEngine, text: &str, opts: &SpeakOpts, secrets: &Secrets, upstream: &dyn Upstream) -> Result<Vec<u8>, String> {
     let text = speakable(text);
@@ -574,14 +646,15 @@ pub fn synthesize_with(engine: &SpeechEngine, text: &str, opts: &SpeakOpts, secr
             headers.push(("Content-Type".into(), "application/json".into()));
             let voice = opts.voice.as_deref().filter(|v| !v.trim().is_empty()).or(voice.as_deref()).unwrap_or("alloy");
             let mut body = json!({"model": model, "input": text, "voice": voice, "response_format": "wav"});
-            if (speed - 1.0).abs() > 0.01 {
+            let ignores = server_ignores_speed(engine);
+            if (speed - 1.0).abs() > 0.01 && !ignores {
                 body["speed"] = json!(speed);
             }
             let r = upstream.request("POST", url, &headers, body.to_string().as_bytes())?;
             if !(200..300).contains(&r.status) {
                 return Err(format!("HTTP {}: {}", r.status, String::from_utf8_lossy(&r.body).chars().filter(|c| !c.is_control()).take(160).collect::<String>().trim()));
             }
-            r.body
+            if ignores && (speed - 1.0).abs() > 0.01 { stretch_wav(&r.body, speed).unwrap_or(r.body) } else { r.body }
         }
         SpeechEngine::Command { command } => {
             let dir = private_tempdir("tts")?;
@@ -811,6 +884,69 @@ mod tests {
     }
     fn secrets(m: &Arc<Mock>) -> Secrets {
         Secrets::new(None, m.clone())
+    }
+
+    fn tone_wav(freq: f32, ms: u32, rate: u32) -> Vec<u8> {
+        let n = (rate as usize * ms as usize) / 1000;
+        let pcm: Vec<i16> = (0..n).map(|i| ((i as f32 / rate as f32 * freq * std::f32::consts::TAU).sin() * 9000.0) as i16).collect();
+        encode_wav(&pcm, rate)
+    }
+    fn rising_edges(w: &Wav) -> usize {
+        w.samples.windows(2).filter(|p| p[0] < 0 && p[1] >= 0).count()
+    }
+
+    #[test]
+    fn a_stretched_sound_is_the_asked_fraction_as_long_and_keeps_its_pitch() {
+        let wav = tone_wav(220.0, 2000, 24_000);
+        let base = parse_wav(&wav).unwrap();
+        for speed in [0.5f32, 0.75, 1.25, 1.5, 2.0] {
+            let out = parse_wav(&stretch_wav(&wav, speed).unwrap()).unwrap();
+            assert_eq!((out.rate, out.channels), (24_000, 1));
+            let want = base.samples.len() as f32 / speed;
+            assert!((out.samples.len() as f32 - want).abs() < want * 0.03, "speed {speed}: {} samples, wanted about {want}", out.samples.len());
+            // the pitch stays: cycles per second of sound
+            let hz = rising_edges(&out) as f32 / (out.samples.len() as f32 / out.rate as f32);
+            assert!((hz - 220.0).abs() < 220.0 * 0.04, "speed {speed}: {hz} Hz instead of 220 Hz");
+        }
+        assert_eq!(stretch_wav(&wav, 1.0).unwrap(), wav, "normal speed is left alone");
+        assert_eq!(stretch_wav(&wav, f32::NAN).unwrap(), wav, "a speed that is not a number is left alone");
+        let short = tone_wav(220.0, 10, 24_000);
+        assert_eq!(stretch_wav(&short, 2.0).unwrap(), short, "a sound too short to cut is left alone");
+        assert!(stretch_wav(b"nope", 2.0).is_err());
+    }
+
+    #[test]
+    fn two_channels_are_stretched_together() {
+        let mono = parse_wav(&tone_wav(300.0, 1000, 48_000)).unwrap();
+        let mut wav = encode_wav(&mono.samples.iter().flat_map(|s| [*s, *s]).collect::<Vec<_>>(), 48_000);
+        wav[22] = 2; // two channels
+        let out = parse_wav(&stretch_wav(&wav, 2.0).unwrap()).unwrap();
+        assert_eq!(out.channels, 2);
+        assert!(out.samples.len() % 2 == 0 && (out.samples.len() as f32 - mono.samples.len() as f32).abs() < mono.samples.len() as f32 * 0.06, "{}", out.samples.len());
+        assert!(out.samples.chunks(2).all(|f| f[0] == f[1]), "both channels are cut the same way");
+    }
+
+    #[test]
+    fn a_lemonade_voice_gets_no_speed_field_and_is_stretched_here_while_other_servers_get_the_field_and_no_stretch() {
+        let wav = tone_wav(220.0, 2000, 24_000);
+        let ms_of = |b: &[u8]| { let w = parse_wav(b).unwrap(); w.samples.len() as f32 * 1000.0 / w.rate as f32 };
+        let lemon = SpeechEngine::Http { url: "http://127.0.0.1:13305/api/v1/audio/speech".into(), model: "kokoro-v1".into(), key_ref: None, voice: Some("af_sky".into()), language: None };
+        let other = SpeechEngine::Http { url: "http://tts.lan:8880/v1/audio/speech".into(), model: "kokoro".into(), key_ref: None, voice: None, language: None };
+        assert!(server_ignores_speed(&lemon) && !server_ignores_speed(&other));
+        assert!(!server_ignores_speed(&SpeechEngine::Browser));
+        let reply = wav.clone();
+        let m = mock(move || (200, reply.clone()));
+        let fast = SpeakOpts { voice: None, speed: 2.0, lang: None };
+        let got = synthesize_with(&lemon, "Hello there.", &fast, &secrets(&m), m.as_ref()).unwrap();
+        assert!((ms_of(&got) - 1000.0).abs() < 60.0, "2x of two seconds is about one second, got {} ms", ms_of(&got));
+        assert!(!String::from_utf8_lossy(&m.calls.lock().unwrap()[0].2).contains("speed"), "the server is not asked for a speed it ignores");
+        let slow = SpeakOpts { voice: None, speed: 0.5, lang: None };
+        let got = synthesize_with(&lemon, "Hello there.", &slow, &secrets(&m), m.as_ref()).unwrap();
+        assert!((ms_of(&got) - 4000.0).abs() < 120.0, "0.5x of two seconds is about four seconds, got {} ms", ms_of(&got));
+        let m2 = mock({ let r = wav.clone(); move || (200, r.clone()) });
+        let got = synthesize_with(&other, "Hello there.", &fast, &secrets(&m2), m2.as_ref()).unwrap();
+        assert!((ms_of(&got) - 2000.0).abs() < 5.0, "a server that takes the speed is not stretched again");
+        assert!(String::from_utf8_lossy(&m2.calls.lock().unwrap()[0].2).contains("\"speed\":2.0"));
     }
 
     #[test]

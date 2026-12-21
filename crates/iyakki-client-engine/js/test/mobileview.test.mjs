@@ -207,3 +207,59 @@ test("when the Mobile view is off for this phone the page is told in words and c
   v.onMessage({ t: "port_err", code: "off", message: "x" });
   assert.equal(offs.length, 3, "said again after it was switched on and off again");
 });
+
+// F-MOB-181, F-MOB-188: the phone's tiles. `open({ tiles: true })` hands the module the `tiles` line, so the first frame is the menu of AI IDE,
+// Workspaces and Features; without it the view opens on the AI IDE as before. The new calls travel as port calls like the old ones.
+const tap = (v, frame, name) => {
+  const hit = frame.split("\n").find((l) => l.startsWith("hit ") && decodeURIComponent(l.split(" ").pop()).startsWith(name));
+  assert.ok(hit, `no control named ${name}`);
+  const [x, y, w, h] = hit.split(" ").slice(1, 5).map(Number);
+  v.input(`ptr 0 down ${x + w / 2} ${y + h / 2} 10`);
+  return v.input(`ptr 0 up ${x + w / 2} ${y + h / 2} 60`);
+};
+
+test("opened with tiles the first frame is the menu, and without tiles the view still opens on the AI IDE", async () => {
+  const plain = await rig();
+  plain.v.setCaps(["port.calls"]);
+  const wp = words(plain.v.open({ w: 360, h: 740 }));
+  assert.ok(!wp.includes("Features"), wp);
+  assert.ok(plain.sent.map(nameOf).includes("agents.agents"));
+  const { v, sent } = await rig();
+  v.setCaps(["port.calls"]);
+  const w = words(v.open({ title: "Study", w: 360, h: 740, tiles: true }));
+  for (const tile of ["AI IDE", "Workspaces", "Features"]) assert.ok(w.includes(tile), `${tile} in ${w}`);
+  assert.ok(!sent.map(nameOf).includes("agents.agents"), "the menu asks for no runs");
+});
+
+test("the Workspaces tile asks the computer for its workspaces, then for a folder, and the Features tile for a page", async () => {
+  const { v, sent } = await rig();
+  v.setCaps(["port.calls"]);
+  let f = v.open({ w: 360, h: 740, tiles: true });
+  f = tap(v, f, "Workspaces");
+  assert.ok(words(f).includes("Asking the computer"), words(f));
+  const ws = sent.filter((o) => nameOf(o) === "agents.workspaces").pop();
+  assert.ok(ws, "asked for the workspaces");
+  f = v.onMessage({ t: "port_answer", text: `ok ${idOf(ws)} agents.workspaces\nshop\t1\t0\t0\t0\t0\t\t/home/u/shop` }) || null;
+  const frame = tap(v, v.input("tick 100"), "shop");
+  const dir = sent.filter((o) => nameOf(o) === "browse.dir").pop();
+  assert.ok(dir, "asked for the folder");
+  assert.ok(/^call \d+ browse\.dir\tshop\t$/.test(dir.line), dir.line);
+  const g = await rig();
+  g.v.setCaps(["port.calls"]);
+  const m = g.v.open({ w: 360, h: 740, tiles: true });
+  tap(g.v, m, "Features");
+  const page = g.sent.filter((o) => nameOf(o) === "features.page").pop();
+  assert.ok(page && /^call \d+ features\.page\t\t\t\t0$/.test(page.line), page && page.line);
+  void frame; void f;
+});
+
+test("a refresh of a browser call is held back like any read, and Run is never held", async () => {
+  const { v, sent, advance } = await rig();
+  v.setCaps(["port.calls"]);
+  let f = v.open({ w: 360, h: 740, tiles: true });
+  f = tap(v, f, "Features");
+  const n = sent.filter((o) => nameOf(o) === "features.page").length;
+  assert.equal(n, 1);
+  advance(REFRESH_MS * 2);
+  assert.ok(sent.filter((o) => nameOf(o) === "features.page").length >= 1);
+});

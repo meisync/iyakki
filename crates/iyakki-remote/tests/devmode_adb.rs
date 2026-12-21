@@ -930,3 +930,25 @@ fn dev_touch_probe_prints_the_cores_lines_and_verdict_over_tls_needs_debug_and_r
     assert!(run(&h, &["touch"]).unwrap_err().contains("usage"), "a bare `touch` says how to use it");
     assert!(run(&h, &["help"]).unwrap().join("\n").contains("touch probe"), "the help lists it");
 }
+
+#[test]
+fn dev_logs_kernel_prints_the_persistent_system_log_by_day_over_tls_needs_debug_and_names_a_missing_day() {
+    let f = fx("kernellogcli");
+    f.dm.enable(&admin(), "root", 0).unwrap();
+    let (h, _c) = paired(&f, "laptop", "root");
+    let e = run(&h, &["logs", "--kernel"]).unwrap_err();
+    assert!(e.contains("does not hold the") && e.contains("scope"), "{e}");
+    f.dm.set_scope(&admin(), "root", "laptop", Scope::Debug, true).unwrap();
+    // nothing kept yet
+    assert!(run(&h, &["logs", "--kernel"]).unwrap_err().contains("no persistent system log"));
+    // the folder is the device's own data folder
+    let logdir = f.env.services.dir().join("log");
+    std::fs::create_dir_all(&logdir).unwrap();
+    std::fs::write(logdir.join("system-2026-12-16.log"), "=== boot aaaa0001 started 2026-12-16 06:00:00 (+00:00) ===\n2026-12-16 06:18:08 [ 100.000000] <6> shell line\n2026-12-16 06:19:00 [ 160.000000] <6> vitals: load 9.00 8.00 7.00 memavail 100 MB psi10 cpu 80.00 mem 50.00 io 99.00 up 160 s\n").unwrap();
+    let kl = run(&h, &["logs", "--kernel"]).unwrap().join("\n");
+    assert!(kl.contains("system-2026-12-16.log") && kl.contains("psi10 cpu 80.00") && kl.contains("shell line"), "{kl}");
+    let one = run(&h, &["logs", "--kernel", "--day", "2026-12-16", "--tail", "1"]).unwrap().join("\n");
+    assert!(one.contains("vitals") && !one.contains("shell line") && one.contains("older lines left out"), "{one}");
+    assert!(run(&h, &["logs", "--kernel", "--day", "2026-12-01"]).unwrap_err().contains("no log is kept for 2026-12-01"));
+    assert!(run(&h, &["help"]).unwrap().join("\n").contains("logs --kernel"), "the help lists it");
+}

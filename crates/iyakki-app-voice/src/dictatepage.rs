@@ -6,19 +6,24 @@
 
 use iyakki_ui_sdk::assist::{AssistEvent, Revise, MAX_INSTRUCTION, UNDO_DEPTH};
 use iyakki_ui_sdk::assistant::ToolSpec;
-use iyakki_ui_sdk::canvas::{fit, Canvas, Hit, Role, TextStyle};
+use iyakki_ui_sdk::canvas::{Canvas, Hit, Role, TextStyle};
 use iyakki_ui_sdk::chatview::wrap;
-use iyakki_ui_sdk::dictate::{DictateEvent, DictatePort, EndReason, Mic, EMPTY_LIMIT, MAX_RECORD_SECS, MAX_TRANSCRIPT, NOISE_STOP};
+use iyakki_ui_sdk::dictate::{DictateEvent, DictatePort, EndReason, Mic, NOT_UNDERSTOOD, PAUSE_CHOICES, EMPTY_LIMIT, MAX_RECORD_SECS, MAX_TRANSCRIPT, NOISE_STOP};
 use iyakki_ui_sdk::event::{Mods, UiEvent, UiKey};
 use iyakki_ui_sdk::geom::Rect;
 use iyakki_ui_sdk::hitclip::HitClip;
 use iyakki_ui_sdk::modal::{Dialog, DialogEvent};
+use iyakki_ui_sdk::modelpicker::{ModelPicker, Pick};
+use iyakki_ui_sdk::modelpickercfg::ModelPickerConfig;
 use iyakki_ui_sdk::multiline::{EnterMode, MultiLine, Outcome};
 use iyakki_ui_sdk::scrollarea::ScrollArea;
 use iyakki_ui_sdk::size::{Metrics, TypeRole};
 use iyakki_ui_sdk::theme::Theme;
 use iyakki_ui_sdk::toolargs::Args;
+use iyakki_ui_sdk::cards::Tone;
 use iyakki_ui_sdk::tokens::Space;
+
+use crate::design;
 use iyakki_ui_sdk::widgets::{self, ButtonSpec};
 
 const A_D_BACK: u32 = 7001;
@@ -45,6 +50,14 @@ const A_D_ORIGINAL: u32 = 7021;
 const A_D_READBACK: u32 = 7022;
 /// Say an instruction / Stop listening (F-SDK-7701).
 const A_D_SAY: u32 = 7023;
+/// The three pause choices (Fast, Normal, Patient): 7030 to 7032.
+const A_D_PAUSE: u32 = 7030;
+const MS_PER_SEC: f32 = 1000.0;
+/// The small model button (the SDK's model picker opens), and where the picker's own action numbers start.
+const A_D_MODEL: u32 = 7024;
+const PICKER_BASE: u32 = 20_000;
+/// What the line says when no model of this page is set.
+pub const DEFAULT_MODEL_WORDS: &str = "the chat model of Settings";
 const A_D_INS: u32 = 7400;
 const A_D_DLG: u32 = 7100;
 const A_D_TEXT: u32 = 7200;
@@ -52,10 +65,8 @@ const A_D_SCROLL: u32 = 7300;
 
 const BOTH_SIDES: f32 = 2.0;
 const BOX_ROWS: usize = 8;
-const MESSAGE_LINES: usize = 3;
 /// The most lines of a proposal drawn (the whole text is still applied).
 const PROPOSAL_LINES: usize = 12;
-const PERCENT: f32 = 100.0;
 /// The meter falls to this share of its value at every beat, so a short sound can be seen.
 const FALL: f32 = 0.85;
 /// The most seconds shown in one minute.
@@ -132,6 +143,15 @@ pub struct DictatePage {
     has_say: bool,
     listening: bool,
     say_pending: bool,
+    /// Seamless dictation: the pause that ends a phrase (ms), a phrase is with the speech engine now, how many wait for it, how many could not be read.
+    pause: u32,
+    chunk_busy: bool,
+    behind: usize,
+    unread: usize,
+    /// The model of this page (the correction and the Assistant pane): the host can name it, the one set now (None: the chat model of Settings), and the SDK's picker.
+    model_ok: bool,
+    model: Option<String>,
+    picker: ModelPicker,
 }
 
 pub fn tool_specs() -> Vec<ToolSpec> {
@@ -145,6 +165,10 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         ToolSpec::new("voice_dictate_mic_set", "Choose the microphone by its id (see voice_dictate_status), or auto for the first one found", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
         ToolSpec::new("voice_dictate_keep_set", "Turn Keep listening on or off: after each pause the text is written and it listens again until Stop", on, true),
         ToolSpec::new("voice_dictate_fix_set", "Turn Correct my wording on or off: each chunk is tidied by the person's own model (the text goes to it)", on, true),
+        ToolSpec::new("voice_dictate_pause", "Say the pause of quiet that ends a phrase while dictating (Fast 0.4 s, Normal 0.6 s, Patient 1.0 s); the words are written phrase by phrase while the microphone stays on", none, false),
+        ToolSpec::new("voice_dictate_pause_set", "Choose the pause that ends a phrase: fast, normal or patient (it counts from the next recording)", "{\"type\":\"object\",\"properties\":{\"choice\":{\"type\":\"string\"}},\"required\":[\"choice\"]}", true),
+        ToolSpec::new("voice_dictate_model", "Say which model corrects the wording and answers the Assistant pane (the chat model of Settings unless the person chose another for this page) and which models can be chosen", none, false),
+        ToolSpec::new("voice_dictate_model_set", "Choose the model for correcting and the Assistant pane (model: an id from voice_dictate_model, or chat to go back to the chat model of Settings); a model on another machine still asks before any text is sent", "{\"type\":\"object\",\"properties\":{\"model\":{\"type\":\"string\"}},\"required\":[\"model\"]}", true),
         ToolSpec::new("voice_dictate_copy", "Put the transcript in the person's copy slot (clear true also empties it)", "{\"type\":\"object\",\"properties\":{\"clear\":{\"type\":\"boolean\"}}}", true),
         ToolSpec::new("voice_dictate_revise", "Ask the person's own model to revise the transcript (or the selected part): kind shorter, formal, translate (with language) or say (with instruction); it only proposes, nothing changes until voice_dictate_apply", "{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"instruction\":{\"type\":\"string\"}},\"required\":[\"kind\"]}", true),
         ToolSpec::new("voice_dictate_say", "Listen with the microphone for ONE spoken instruction and put its words in the Assistant's instruction line for the person to check and send (it is not sent by this); a speech engine on another machine asks the person first", none, true),
@@ -158,13 +182,23 @@ pub fn tool_specs() -> Vec<ToolSpec> {
 }
 
 impl DictatePage {
+    /// The event that leaves the page (stops a recording, keeps nothing): what a tab switch sends.
+    pub fn back() -> UiEvent {
+        UiEvent::Action(A_D_BACK)
+    }
+
+    /// The hover hints of the picture-only buttons.
+    pub fn tips() -> [(u32, &'static str); 2] {
+        [(A_D_CANCEL, "Cancel the recording and keep nothing (Esc)"), (A_D_CLEAR, "Clear the transcript")]
+    }
+
     pub fn open(port: &mut dyn DictatePort) -> DictatePage {
         let mut text = MultiLine::new(A_D_TEXT, "Transcript");
         text.enter = EnterMode::Newline;
         text.min_rows = BOX_ROWS;
         text.max_rows = BOX_ROWS;
         text.set_max(MAX_TRANSCRIPT);
-        text.placeholder = "Press Record and speak; the words appear here and you can edit them".into();
+        text.placeholder = "Press Start recording and speak; the words appear here and you can edit them".into();
         let mut ins = MultiLine::new(A_D_INS, "Instruction for the assistant");
         ins.enter = EnterMode::Send;
         ins.min_rows = 1;
@@ -177,12 +211,83 @@ impl DictatePage {
             None => (false, Vec::new()),
         };
         let lang = langs.iter().find(|l| l.as_str() == "English").or(langs.first()).cloned().unwrap_or_default();
-        DictatePage { has_assist, ins, langs, lang, working: None, proposal: None, undo: Vec::new(), corrected: Vec::new(), original_shown: false, wait_consent: None, readback: None, text, mics: port.mics(), mic: None, recording: port.recording(), transcribing: false, secs: 0, level: 0.0, peak: 0.0, keep: port.keep_listening(), fix: port.fix_wording(), msg: None, modal: Modal::None, heard: Vec::new(), last_end: None, scroll: ScrollArea::new(A_D_SCROLL), pending_server: None, empty_streak: 0, has_say, listening: false, say_pending: false }
+        let model_ok = port.model_supported();
+        let model = if model_ok { port.model_id() } else { None };
+        let mut picker = ModelPicker::new(PICKER_BASE);
+        picker.set_caller("voice-dictate", "this_session");
+        DictatePage { has_assist, ins, langs, lang, working: None, proposal: None, undo: Vec::new(), corrected: Vec::new(), original_shown: false, wait_consent: None, readback: None, text, mics: port.mics(), mic: None, recording: port.recording(), transcribing: false, secs: 0, level: 0.0, peak: 0.0, keep: port.keep_listening(), fix: port.fix_wording(), msg: None, modal: Modal::None, heard: Vec::new(), last_end: None, scroll: ScrollArea::new(A_D_SCROLL), pending_server: None, empty_streak: 0, has_say, listening: false, say_pending: false, model_ok, model, picker, pause: port.pause_ms(), chunk_busy: false, behind: 0, unread: 0 }
+    }
+
+    // ---- the model of this page
+
+    /// `Corrects with: <model>` (the page's line by the toggle and in the Assistant header); empty when the host cannot name the model.
+    pub fn model_line(&self) -> String {
+        if !self.model_ok {
+            return String::new();
+        }
+        format!("Corrects with: {}", self.model.as_deref().unwrap_or(DEFAULT_MODEL_WORDS))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn close_picker_for_test(&mut self) {
+        self.picker.close();
+    }
+
+    pub fn model_picker_open(&self) -> bool {
+        self.picker.is_open()
+    }
+
+    /// Open the SDK's model picker with the core's models, the locality chips and the row that goes back to the chat model.
+    fn open_model_picker(&mut self, port: &mut dyn DictatePort) {
+        if !self.model_ok {
+            return;
+        }
+        let choices = port.model_choices();
+        let mut cfg = ModelPickerConfig::default().with_title("Model for correcting and the Assistant").with_default_row(true, "Chat model of Settings").zone_chips(true);
+        for ch in &choices {
+            if let Some(z) = port.model_zone(&ch.id) {
+                cfg = cfg.zone_of(&ch.id, z);
+            }
+        }
+        self.picker.configure(cfg);
+        let at = self.model.as_deref().and_then(|id| choices.iter().position(|c| c.id == id)).unwrap_or(0);
+        if !self.picker.open(&choices, at) {
+            let n = self.picker.note().to_string();
+            self.say(n, false);
+        }
+    }
+
+    /// The person's pick (or, in a test, the id): remembered by the host; an empty id goes back to the chat model.
+    pub fn apply_model(&mut self, port: &mut dyn DictatePort, id: &str) -> Result<(), String> {
+        let id = (!id.trim().is_empty()).then_some(id.trim());
+        port.set_model(id)?;
+        self.model = id.map(str::to_string);
+        self.say(format!("{} The Assistant pane uses it too. A model on another machine asks before any text is sent.", self.model_line()), true);
+        Ok(())
+    }
+
+    fn take_model_pick(&mut self, port: &mut dyn DictatePort) {
+        let r = match self.picker.take_pick() {
+            Some(Pick::Choice(id) | Pick::Model(id) | Pick::Custom(id)) => self.apply_model(port, &id),
+            Some(Pick::SameAsChat) => self.apply_model(port, ""),
+            Some(Pick::Settings) => {
+                self.say("Open Settings, Models to add or change models.", true);
+                Ok(())
+            }
+            _ => Ok(()),
+        };
+        if let Err(e) = r {
+            self.say(e, false);
+        }
     }
 
     // ---- what a test or a tool reads
     pub fn is_recording(&self) -> bool {
         self.recording
+    }
+    /// The pause that ends a phrase, milliseconds.
+    pub fn pause_ms(&self) -> u32 {
+        self.pause
     }
     pub fn is_transcribing(&self) -> bool {
         self.transcribing
@@ -315,6 +420,9 @@ impl DictatePage {
         self.peak = 0.0;
         self.last_end = None;
         self.msg = None;
+        self.chunk_busy = false;
+        self.behind = 0;
+        self.unread = 0;
         self.text.set_focus(false);
         Ok(())
     }
@@ -338,6 +446,19 @@ impl DictatePage {
         self.keep = on;
         self.say(if on { "Keep listening is on: after each pause the text is written and it listens again until you press Stop." } else { "Keep listening is off: each dictation ends on its pause." }, true);
         Ok(())
+    }
+
+    /// Choose the pause that ends a phrase (it counts from the next recording).
+    pub fn set_pause(&mut self, port: &mut dyn DictatePort, ms: u32) -> Result<(), String> {
+        port.set_pause_ms(ms)?;
+        self.pause = ms;
+        let name = PAUSE_CHOICES.iter().find(|c| c.1 == ms).map_or("Custom", |c| c.0);
+        self.say(format!("A pause of {:.1} seconds ends a phrase ({name}); it counts from the next recording.", ms as f32 / MS_PER_SEC), true);
+        Ok(())
+    }
+
+    fn pause_name(&self) -> &'static str {
+        PAUSE_CHOICES.iter().find(|c| c.1 == self.pause).map_or("Custom", |c| c.0)
     }
 
     pub fn set_fix(&mut self, port: &mut dyn DictatePort, on: bool) -> Result<(), String> {
@@ -570,8 +691,21 @@ impl DictatePage {
                         _ => {}
                     }
                 }
+                DictateEvent::Working { .. } => self.chunk_busy = true,
+                DictateEvent::Behind { queued } => self.behind = queued,
+                DictateEvent::NotUnderstood { n, .. } => {
+                    self.chunk_busy = false;
+                    self.unread += 1;
+                    self.append(n, NOT_UNDERSTOOD);
+                }
+                DictateEvent::Settled => {
+                    self.transcribing = false;
+                    self.chunk_busy = false;
+                    self.behind = 0;
+                }
                 DictateEvent::Text { n, text } => {
                     self.transcribing = false;
+                    self.chunk_busy = false;
                     self.empty_streak = 0;
                     self.append(n, &text);
                     self.listen_again(port);
@@ -593,7 +727,13 @@ impl DictatePage {
                 }
                 DictateEvent::Failed(e) => {
                     self.transcribing = false;
-                    self.say(e, false);
+                    self.recording = false;
+                    // the provider's own sentence, and for an account problem what to do; the text area keeps what was captured
+                    let more = match iyakki_ui_sdk::mine::failure_kind(&e) {
+                        iyakki_ui_sdk::mine::FailKind::Billing | iyakki_ui_sdk::mine::FailKind::Auth | iyakki_ui_sdk::mine::FailKind::Rate => " Open Settings > Voice to pick another speech engine, or top up the provider account.",
+                        _ => "",
+                    };
+                    self.say(format!("{e}{more}"), false);
                 }
                 DictateEvent::Fixed { n, text } => {
                     let heard = self.heard.iter().find(|(i, _)| *i == n).map(|(_, h)| h.clone());
@@ -732,6 +872,7 @@ impl DictatePage {
                 self.open_mics(port);
                 Ok(())
             }
+            a if (A_D_PAUSE..A_D_PAUSE + PAUSE_CHOICES.len() as u32).contains(&a) => self.set_pause(port, PAUSE_CHOICES[(a - A_D_PAUSE) as usize].1),
             A_D_KEEP => self.set_keep(port, !self.keep),
             A_D_FIX => self.set_fix(port, !self.fix),
             A_D_COPY => self.copy(port, false).map(|_| ()),
@@ -796,14 +937,34 @@ impl DictatePage {
             self.ins.event(ev);
             return Out::Stay;
         }
+        if self.picker.is_open() {
+            // the chooser has the keys, the typing, the wheel and its own taps while it is open
+            match ev {
+                UiEvent::Key(k) => {
+                    self.picker.key(*k);
+                }
+                UiEvent::KeyMod(k, m) => {
+                    self.picker.key_mod(*k, *m);
+                }
+                UiEvent::Text(t) => self.picker.text(t),
+                UiEvent::Wheel(d) => self.picker.wheel(*d),
+                UiEvent::Action(a) => {
+                    self.picker.action(*a);
+                }
+                _ => {}
+            }
+            self.take_model_pick(port);
+            return Out::Stay;
+        }
         if self.in_dialog() {
             self.dialog_event(port, ev);
             return Out::Stay;
         }
         match ev {
+            UiEvent::Action(A_D_MODEL) => self.open_model_picker(port),
             UiEvent::Action(A_D_BACK) => return self.leave(port),
             UiEvent::Action(A_D_DISMISS) => self.msg = None,
-            UiEvent::Action(a) if (A_D_RECORD..=A_D_CLEAR).contains(a) => self.act(port, *a),
+            UiEvent::Action(a) if (A_D_RECORD..=A_D_CLEAR).contains(a) || (A_D_PAUSE..A_D_PAUSE + PAUSE_CHOICES.len() as u32).contains(a) => self.act(port, *a),
             UiEvent::Action(a) if (A_D_SHORTER..=A_D_SAY).contains(a) => self.assist_act(port, *a),
             UiEvent::Action(a) if self.ins.owns(*a) => {
                 self.text.set_focus(false);
@@ -917,7 +1078,7 @@ impl DictatePage {
                     "not recording".to_string()
                 };
                 let mics: Vec<String> = self.mics.iter().map(|m| format!("{} ({})", m.name, m.id)).collect();
-                Ok(format!("Dictate: {state}; microphone: {}; available: {}; keep listening {}; correct my wording {}; the transcript has {} characters.", self.mic_name(), if mics.is_empty() { "none".to_string() } else { mics.join(", ") }, if self.keep { "on" } else { "off" }, if self.fix { "on" } else { "off" }, self.text.len()))
+                Ok(format!("Dictate: {state}; microphone: {}; available: {}; keep listening {}; pause {}; correct my wording {}; {}; the transcript has {} characters.", self.mic_name(), if mics.is_empty() { "none".to_string() } else { mics.join(", ") }, if self.keep { "on" } else { "off" }, self.pause_name(), if self.fix { "on" } else { "off" }, if self.model_ok { self.model_line() } else { "model: the chat model of Settings".to_string() }, self.text.len()))
             }
             "voice_dictate_start" => {
                 self.record(port)?;
@@ -936,10 +1097,33 @@ impl DictatePage {
                 self.choose_mic(port, if id == "auto" { None } else { Some(id.as_str()) })?;
                 Ok(format!("Microphone: {}.", self.mic_name()))
             }
+            "voice_dictate_pause" => Ok(format!("The pause that ends a phrase is {} ({:.1} s). Choices: Fast 0.4 s, Normal 0.6 s, Patient 1.0 s. The words are written phrase by phrase while the microphone stays on.", self.pause_name(), self.pause as f32 / MS_PER_SEC)),
+            "voice_dictate_pause_set" => {
+                let word = args.str("choice").ok_or("choice is fast, normal or patient")?;
+                let ms = PAUSE_CHOICES.iter().find(|c| c.0.eq_ignore_ascii_case(word.trim())).map(|c| c.1).ok_or("choice is fast, normal or patient")?;
+                self.set_pause(port, ms)?;
+                Ok(format!("The pause that ends a phrase is {} ({:.1} s).", self.pause_name(), self.pause as f32 / MS_PER_SEC))
+            }
             "voice_dictate_keep_set" => {
                 let on = args.bool("on").ok_or("on is true or false")?;
                 self.set_keep(port, on)?;
                 Ok(format!("Keep listening is {}.", if on { "on" } else { "off" }))
+            }
+            "voice_dictate_model" => {
+                if !self.model_ok {
+                    return Err("This VOICE cannot say which model it uses.".into());
+                }
+                let all: Vec<String> = port.model_choices().iter().map(|c| c.id.clone()).collect();
+                Ok(format!("{}. Choices: {}. The Assistant pane uses the same model; one on another machine asks before any text is sent.", self.model_line(), if all.is_empty() { "none listed".to_string() } else { all.join(", ") }))
+            }
+            "voice_dictate_model_set" => {
+                if !self.model_ok {
+                    return Err("This VOICE cannot change its model.".into());
+                }
+                let id = args.str("model").ok_or("give `model` (an id, or chat)")?;
+                let id = if id.eq_ignore_ascii_case("chat") { "" } else { id };
+                self.apply_model(port, id)?;
+                Ok(format!("{}.", self.model_line()))
             }
             "voice_dictate_fix_set" => {
                 let on = args.bool("on").ok_or("on is true or false")?;
@@ -1011,31 +1195,11 @@ impl DictatePage {
 
     // ---- drawing
 
+    /// The page below the tab bar: the heading, the answer to the last action, then three cards (the recording, the transcript, the assistant) that scroll together.
     pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect) {
         let g = m.gutter();
         let (x, width) = (area.x + g, (area.w - BOTH_SIDES * g).max(0.0));
-        let gap = m.gap(Space::Md);
-        let mut y = area.y + gap;
-        let spec = ButtonSpec { key_hint: Some("Esc"), ..ButtonSpec::new("Back", A_D_BACK, false) };
-        let bw = widgets::button_width(c, m, "Back").min(width);
-        widgets::button_with(c, th, m, Rect::new(x, y, bw, m.control_h()), &spec);
-        let big = m.size(TypeRole::Large);
-        let tx = x + bw + gap;
-        let t = fit(c, big, "Dictate", TextStyle::Bold, (x + width - tx).max(0.0));
-        c.text(tx, y + (m.control_h() - m.leading(big)) / 2.0, big, th.text, &t, TextStyle::Bold);
-        c.hit(Rect::new(tx, y, (x + width - tx).max(0.0), m.control_h()), Hit::new(0, "Dictate", Role::Text));
-        y += m.control_h() + gap;
-        if let Some((text, good)) = self.msg.clone() {
-            let cap = m.size(TypeRole::Small);
-            let top = y;
-            for row in wrap(c, cap, TextStyle::Regular, &text, width).iter().take(MESSAGE_LINES) {
-                c.text(x, y, cap, if good { th.ok } else { th.err }, row, TextStyle::Regular);
-                y += m.leading(cap);
-            }
-            c.hit(Rect::new(x, top, width, (y - top).max(m.min_target())), Hit::new(A_D_DISMISS, "Dismiss message", Role::Button).with_value(text));
-            y += gap;
-        }
-        let room = Rect::new(x, y, width, (area.bottom() - y - g).max(0.0));
+        let room = Rect::new(x, area.y, width, (area.bottom() - area.y - g).max(0.0));
         let mut scroll = std::mem::replace(&mut self.scroll, ScrollArea::new(A_D_SCROLL));
         scroll.draw(c, th, m, room, &mut |cc0, view| {
             let mut cc = HitClip::over(cc0, view, m.min_target());
@@ -1046,61 +1210,91 @@ impl DictatePage {
             Modal::Consent(d) | Modal::Mics(d, _) | Modal::AssistConsent(d) | Modal::Lang(d, _) => d.draw(c, th, m, area),
             Modal::None => {}
         }
+        if self.picker.is_open() {
+            self.picker.draw(c, th, m, area);
+        }
     }
 
     fn content(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
-        let (small, body) = (m.size(TypeRole::Small), m.size(TypeRole::Body));
-        let gap = m.gap(Space::Md);
-        let mut y = 0.0;
-        // the indicator: recording or not, the time against the limit, the level
-        let state = if self.recording {
-            format!("Recording · {}:{:02} of {}:00", self.secs / MINUTE, self.secs % MINUTE, MAX_RECORD_SECS / MINUTE)
+        let mut y = design::head(c, th, m, 0.0, 0.0, w, "Dictate", "Speak and watch your words become text. Nothing is recorded until you press Start recording.");
+        if let Some((text, good)) = self.msg.clone() {
+            let s = design::Status { icon: if good { "check" } else { "close" }, tone: if good { Tone::Ok } else { Tone::Err }, words: &text, hint: "", dismiss: Some(A_D_DISMISS) };
+            y = design::status(c, th, m, 0.0, y, w, &s) + design::between(m);
+        }
+        y = design::card(self, c, th, m, 0.0, y, w, &|s, cc, iw| s.record_card(cc, th, m, iw)) + design::between(m);
+        y = design::card(self, c, th, m, 0.0, y, w, &|s, cc, iw| s.transcript_card(cc, th, m, iw)) + design::between(m);
+        if self.has_assist {
+            y = design::card(self, c, th, m, 0.0, y, w, &|s, cc, iw| s.assist_content(cc, th, m, iw, 0.0)) + design::between(m);
+        }
+        y
+    }
+
+    /// The first card: what is happening now (recording with the time against the limit, turning speech into text, or ready), the level, the big button and the options.
+    fn record_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let small = m.size(TypeRole::Small);
+        let (icon, col, state) = if self.recording {
+            ("record", th.err, format!("Recording · Listening · {}:{:02} of {}:00", self.secs / MINUTE, self.secs % MINUTE, MAX_RECORD_SECS / MINUTE))
         } else if self.transcribing {
-            "Turning what was said into text…".to_string()
+            ("edit", th.accent, "Turning what was said into text…".to_string())
         } else {
-            "Not recording".to_string()
+            ("mic", th.muted, "Not recording".to_string())
         };
-        let col = if self.recording { th.err } else { th.muted };
-        for l in wrap(c, body, TextStyle::Bold, &state, w) {
-            c.text(0.0, y, body, col, &l, TextStyle::Bold);
-            y += m.leading(body);
+        let mut y = design::state_line(c, th, m, 0.0, w, icon, col, &state);
+        y = design::meter(c, th, m, 0.0, y, w, self.level, self.peak, A_D_LEVEL, "Microphone level", self.recording);
+        if self.recording && self.behind >= 2 {
+            y = widgets_para(c, th, m, y, w, small, &format!("Catching up: {} phrases are waiting to be turned into text. Nothing is lost.", self.behind));
         }
-        y += m.gap(Space::Xs);
-        let bar = Rect::new(0.0, y, w, m.gap(Space::Md));
-        c.rrect(bar, bar.h / 2.0, th.well);
-        let f = self.level.clamp(0.0, 1.0);
-        if f > 0.0 {
-            c.rrect(Rect::new(bar.x, bar.y, (bar.w * f).max(bar.h), bar.h), bar.h / 2.0, th.accent);
+        if self.recording && self.chunk_busy {
+            y = widgets_para(c, th, m, y, w, small, "… turning your last words into text");
         }
-        let pk = self.peak.clamp(0.0, 1.0);
-        if pk > 0.0 {
-            c.rect(Rect::new(bar.x + (bar.w * pk - m.line(iyakki_ui_sdk::tokens::Line::Normal)).max(0.0), bar.y, m.line(iyakki_ui_sdk::tokens::Line::Normal), bar.h), th.text);
+        if self.unread > 0 {
+            y = widgets_para(c, th, m, y, w, small, &format!("{} not understood: those parts are marked in the transcript; the rest went on.", self.unread));
         }
-        c.hit(Rect::new(bar.x, bar.y, bar.w, bar.h.max(small)), Hit::new(A_D_LEVEL, "Microphone level", Role::Text).with_value(format!("{} percent", (f * PERCENT).round())));
-        y = bar.bottom() + gap;
-        let mic = format!("Microphone: {}", self.mic_name());
-        y = widgets_para(c, th, m, y, w, small, &mic);
-        // the buttons
+        y = widgets_para(c, th, m, y, w, small, &format!("Microphone: {}", self.mic_name())) + m.gap(Space::Xs);
         let rec = self.recording;
-        let specs = [
-            ButtonSpec { key_hint: Some("Ctrl+Enter"), enabled: !self.transcribing, ..ButtonSpec::new(if rec { "Stop" } else { "Record" }, if rec { A_D_STOP } else { A_D_RECORD }, true) },
-            ButtonSpec { key_hint: Some("Esc"), enabled: rec, ..ButtonSpec::new("Cancel recording", A_D_CANCEL, false) },
-            ButtonSpec { key_hint: Some("m"), enabled: !rec, ..ButtonSpec::new("Microphone", A_D_MIC, false) },
-            ButtonSpec { key_hint: Some("k"), ..ButtonSpec::new(if self.keep { "Keep listening: on" } else { "Keep listening: off" }, A_D_KEEP, false) },
-            ButtonSpec { key_hint: Some("f"), ..ButtonSpec::new(if self.fix { "Correct my wording: on" } else { "Correct my wording: off" }, A_D_FIX, false) },
-            ButtonSpec { key_hint: Some("c"), enabled: !self.text.is_empty(), ..ButtonSpec::new("Copy", A_D_COPY, false) },
-            ButtonSpec { key_hint: Some("x"), enabled: !self.text.is_empty(), ..ButtonSpec::new("Copy and clear", A_D_COPY_CLEAR, false) },
-            ButtonSpec { enabled: !self.text.is_empty(), ..ButtonSpec::new("Clear", A_D_CLEAR, false) },
+        let go = if rec {
+            ButtonSpec { key_hint: Some("Ctrl+Enter"), icon: Some("stop"), danger: true, enabled: !self.transcribing, ..ButtonSpec::new("Stop", A_D_STOP, false) }
+        } else {
+            ButtonSpec { key_hint: Some("Ctrl+Enter"), icon: Some("record"), enabled: !self.transcribing, ..ButtonSpec::new("Start recording", A_D_RECORD, true) }
+        };
+        y = design::big_button(c, th, m, 0.0, y, w, &go) + m.gap(Space::Md);
+        let keep_name = if self.keep { "Keep listening: on" } else { "Keep listening: off" };
+        let fix_name = if self.fix { "Correct my wording: on" } else { "Correct my wording: off" };
+        let opts = [
+            ButtonSpec { key_hint: Some("Esc"), enabled: rec, icon: Some("close"), compact: true, ..ButtonSpec::new("Cancel recording", A_D_CANCEL, false) },
+            ButtonSpec { key_hint: Some("m"), enabled: !rec, icon: Some("mic"), ..ButtonSpec::new("Microphone", A_D_MIC, false) },
+            ButtonSpec { key_hint: Some("k"), toggle: Some(self.keep), name: Some(keep_name), ..ButtonSpec::new("Keep listening", A_D_KEEP, false) },
+            ButtonSpec { key_hint: Some("f"), toggle: Some(self.fix), name: Some(fix_name), ..ButtonSpec::new("Correct my wording", A_D_FIX, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &specs).bottom + gap;
-        // the transcript
+        let mut y = design::toolbar(c, th, m, 0.0, y, w, &opts);
+        y = widgets_para(c, th, m, y + m.gap(Space::Xs), w, small, &format!("Pause that ends a phrase: {} ({:.1} s)", self.pause_name(), self.pause as f32 / MS_PER_SEC));
+        let names: Vec<String> = PAUSE_CHOICES.iter().map(|(name, _)| format!("Pause: {name}")).collect();
+        let chips: Vec<ButtonSpec> = PAUSE_CHOICES.iter().zip(&names).enumerate().map(|(i, ((label, ms), name))| ButtonSpec { toggle: Some(self.pause == *ms), name: Some(name.as_str()), ..ButtonSpec::new(label, A_D_PAUSE + i as u32, false) }).collect();
+        y = design::toolbar(c, th, m, 0.0, y, w, &chips);
+        if self.model_ok {
+            let line = self.model_line();
+            y = widgets_para(c, th, m, y + m.gap(Space::Xs), w, small, &line);
+            let b = [ButtonSpec { icon: Some("settings"), compact: true, ..ButtonSpec::new("Model", A_D_MODEL, false) }];
+            y = design::toolbar(c, th, m, 0.0, y, w, &b);
+        }
+        y
+    }
+
+    /// The second card: the transcript with its count and the clipboard buttons.
+    fn transcript_card(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, w: f32) -> f32 {
+        let gap = m.gap(Space::Md);
+        let count = if self.text.is_empty() { String::new() } else { design::counts(&self.text.text()) };
+        let mut y = design::label_row(c, th, m, 0.0, 0.0, w, "Transcript", &count);
         let h = self.text.height(c, m, w);
         self.text.draw(c, th, m, Rect::new(0.0, y, w, h));
         y += h + gap;
-        if self.has_assist {
-            y = self.assist_content(c, th, m, w, y);
-        }
-        y
+        let has = !self.text.is_empty();
+        let clip = [
+            ButtonSpec { key_hint: Some("c"), enabled: has, icon: Some("copy"), ..ButtonSpec::new("Copy", A_D_COPY, false) },
+            ButtonSpec { key_hint: Some("x"), enabled: has, icon: Some("clipboard"), ..ButtonSpec::new("Copy and clear", A_D_COPY_CLEAR, false) },
+            ButtonSpec { enabled: has, icon: Some("trash"), compact: true, ..ButtonSpec::new("Clear", A_D_CLEAR, false) },
+        ];
+        design::toolbar(c, th, m, 0.0, y, w, &clip)
     }
 
     /// The Assistant pane: the chips, the typed instruction, the proposal on the table (nothing changes until Apply), Undo, Show original and Read back.
@@ -1109,36 +1303,52 @@ impl DictatePage {
         let gap = m.gap(Space::Md);
         let mut y = top;
         let part = self.text.selection().is_some();
-        for l in wrap(c, body, TextStyle::Bold, if part { "Assistant (the selected part)" } else { "Assistant" }, w) {
-            c.text(0.0, y, body, th.text, &l, TextStyle::Bold);
-            y += m.leading(body);
-        }
+        y = design::label_row(c, th, m, 0.0, y, w, if part { "Assistant (the selected part)" } else { "Assistant" }, &self.model_line());
         let idle = !self.recording && self.working.is_none();
         let has_text = !self.text.is_empty();
         let translate = format!("Translate to {}", self.lang);
         let show = if self.original_shown { "Show corrected" } else { "Show original" };
-        let specs = [
-            ButtonSpec { enabled: idle && has_text, ..ButtonSpec::new("Shorter", A_D_SHORTER, false) },
-            ButtonSpec { enabled: idle && has_text, ..ButtonSpec::new("Formal", A_D_FORMAL, false) },
-            ButtonSpec { enabled: idle && has_text, ..ButtonSpec::new(&translate, A_D_TRANSLATE, false) },
-            ButtonSpec { enabled: idle, ..ButtonSpec::new("Language", A_D_LANG, false) },
-            ButtonSpec { key_hint: Some("a"), enabled: self.proposal.is_some(), ..ButtonSpec::new("Apply", A_D_APPLY, true) },
-            ButtonSpec { enabled: self.proposal.is_some(), ..ButtonSpec::new("Discard", A_D_DISCARD, false) },
-            ButtonSpec { key_hint: Some("u"), enabled: !self.undo.is_empty() && !self.recording, ..ButtonSpec::new("Undo", A_D_UNDO, false) },
-            ButtonSpec { key_hint: Some("o"), enabled: !self.corrected.is_empty(), ..ButtonSpec::new(show, A_D_ORIGINAL, false) },
-            ButtonSpec { key_hint: Some("b"), enabled: has_text && !self.recording, ..ButtonSpec::new("Read back", A_D_READBACK, false) },
+        let rewrite = [
+            ButtonSpec { enabled: idle && has_text, icon: Some("shorten"), ..ButtonSpec::new("Shorter", A_D_SHORTER, false) },
+            ButtonSpec { enabled: idle && has_text, icon: Some("formal"), ..ButtonSpec::new("Formal", A_D_FORMAL, false) },
+            ButtonSpec { enabled: idle && has_text, icon: Some("translate"), ..ButtonSpec::new(&translate, A_D_TRANSLATE, false) },
+            ButtonSpec { enabled: idle, icon: Some("globe"), compact: true, ..ButtonSpec::new("Language", A_D_LANG, false) },
         ];
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y + m.gap(Space::Xs), w, 0.0), &specs).bottom + gap;
-        let h = self.ins.height(c, m, w);
-        self.ins.draw(c, th, m, Rect::new(0.0, y, w, h));
-        y += h + m.gap(Space::Xs);
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y + m.gap(Space::Xs), w, 0.0), &rewrite).bottom + m.gap(Space::Xs);
+        let review = [
+            ButtonSpec { key_hint: Some("a"), enabled: self.proposal.is_some(), icon: Some("check"), ..ButtonSpec::new("Apply", A_D_APPLY, true) },
+            ButtonSpec { enabled: self.proposal.is_some(), icon: Some("close"), compact: true, ..ButtonSpec::new("Discard", A_D_DISCARD, false) },
+            ButtonSpec { key_hint: Some("u"), enabled: !self.undo.is_empty() && !self.recording, icon: Some("undo"), compact: true, ..ButtonSpec::new("Undo", A_D_UNDO, false) },
+            ButtonSpec { key_hint: Some("o"), enabled: !self.corrected.is_empty(), icon: Some("refresh"), compact: true, ..ButtonSpec::new(show, A_D_ORIGINAL, false) },
+            ButtonSpec { key_hint: Some("b"), enabled: has_text && !self.recording, icon: Some("speaker"), compact: true, ..ButtonSpec::new("Read back", A_D_READBACK, false) },
+        ];
+        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &review).bottom + gap;
+        // the instruction line with its two picture buttons beside it: say it (the microphone) and send it (the arrow); under the line when the line would be too narrow
         let say_label = if self.listening { "Stop listening" } else { "Say an instruction" };
-        let mut send = vec![ButtonSpec { enabled: idle && has_text && !self.ins.is_empty(), ..ButtonSpec::new("Send instruction", A_D_SEND, false) }];
+        let mut send = Vec::new();
         // F-SDK-7701: only an assistant that can listen has the button
         if self.has_say {
-            send.push(ButtonSpec { enabled: self.listening || (!self.recording && !self.transcribing), ..ButtonSpec::new(say_label, A_D_SAY, false) });
+            send.push(ButtonSpec { enabled: self.listening || (!self.recording && !self.transcribing), icon: Some(if self.listening { "stop" } else { "mic" }), compact: true, ..ButtonSpec::new(say_label, A_D_SAY, false) });
         }
-        y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &send).bottom + gap;
+        send.push(ButtonSpec { enabled: idle && has_text && !self.ins.is_empty(), icon: Some("send"), compact: true, ..ButtonSpec::new("Send instruction", A_D_SEND, false) });
+        let side = m.control_h();
+        let beside = (side + m.gap(Space::Xs)) * send.len() as f32;
+        if w >= beside * NARROW_FIELD {
+            let fw = w - beside;
+            let h = self.ins.height(c, m, fw);
+            self.ins.draw(c, th, m, Rect::new(0.0, y, fw, h));
+            let mut bx = fw + m.gap(Space::Xs);
+            for b in &send {
+                widgets::button_with(c, th, m, Rect::new(bx, y, side, side), b);
+                bx += side + m.gap(Space::Xs);
+            }
+            y += h.max(side) + gap;
+        } else {
+            let h = self.ins.height(c, m, w);
+            self.ins.draw(c, th, m, Rect::new(0.0, y, w, h));
+            y += h + m.gap(Space::Xs);
+            y = widgets::button_flow(c, th, m, Rect::new(0.0, y, w, 0.0), &send).bottom + gap;
+        }
         if self.working.is_some() {
             y = widgets_para(c, th, m, y, w, small, "The assistant is working…");
         }
@@ -1185,6 +1395,9 @@ impl DictatePage {
         y
     }
 }
+
+/// The instruction line is put beside its two picture buttons when it is at least this many times as wide as they are together.
+const NARROW_FIELD: f32 = 2.0;
 
 fn widgets_para(c: &mut dyn Canvas, th: &Theme, m: &Metrics, y: f32, w: f32, size: f32, text: &str) -> f32 {
     let mut y = y;

@@ -25,13 +25,15 @@ text 229.74998 47.5 15 6750a4ff bold Number
 hit 215.49998 43 80.7 24 52 button Number
 text 314.44998 47.5 15 6750a4ff bold Name
 hit 300.19998 43 63.3 24 53 button Name
-text 381.75 47.5 15 6750a4ff bold Stop
-hit 367.5 43 63.3 24 60 button Stop
-rrect 434.8 43 63.3 24 12 b3261eff
-text 449.05 47.5 15 ffffffff bold Kill
-hit 434.8 43 63.3 24 61 button Kill
-text 516.35 47.5 15 6750a4ff bold By%20service
-hit 502.09998 43 115.5 24 66 button By%20service
+text 381.75 47.5 15 6750a4ff bold Disk%20writes
+hit 367.5 43 124.2 24 54 button Disk%20writes
+text 509.95 47.5 15 6750a4ff bold Stop
+hit 495.7 43 63.3 24 60 button Stop
+rrect 563 43 63.3 24 12 b3261eff
+text 577.25 47.5 15 ffffffff bold Kill
+hit 563 43 63.3 24 61 button Kill
+text 644.55 47.5 15 6750a4ff bold By%20service
+hit 630.3 43 115.5 24 66 button By%20service
 text 34.25 75.5 15 6750a4ff bold What%20is%20it%20busy%20with
 hit 20 71 202.5 24 67 button What%20is%20it%20busy%20with
 text 20 103 13 49454fff regular sorted%20by%20processor
@@ -39,33 +41,33 @@ clip 20 128.55 760 331.45
 rrect 20 128.55 760 52.450005 12 f3edf7ff
 hit 20 128.55 760 52.450005 100 item init%201
 text 28 136.55 14 1d1b20ff bold init%20%281%29
-text 671.9 139.5 13 49454fff regular 40%25%20%C2%B7%20900.0%20MB
+text 478.85 139.5 13 49454fff regular 40%25%20%C2%B7%20900.0%20MB%20%C2%B7%20read%200%20B%2Fs%20%C2%B7%20write%200%20B%2Fs
 text 28 155.45001 13 5e5a66ff regular root%20%C2%B7%20it%20is%20the%20system%20itself
 rrect 20 185 760 52.450005 12 f3edf7ff
 hit 20 185 760 52.450005 101 item iyakki-core%2038
 text 28 193 14 1d1b20ff bold iyakki-core%20%2838%29
-text 671.9 195.95001 13 49454fff regular 37%25%20%C2%B7%20450.0%20MB
+text 457.4 195.95001 13 49454fff regular 37%25%20%C2%B7%20450.0%20MB%20%C2%B7%20read%200%20B%2Fs%20%C2%B7%20write%202.0%20KB%2Fs
 text 28 211.90001 13 5e5a66ff regular ada
 rrect 20 241.45001 760 52.450005 12 e8def8ff
 outline 20 241.45001 760 52.450005 8 2 6750a4ff
 hit 20 241.45001 760 52.449997 102 item iyakki-ui%2075
 text 28 249.45001 14 1d1b20ff bold iyakki-ui%20%2875%29
-text 671.9 252.40001 13 49454fff regular 34%25%20%C2%B7%20300.0%20MB
+text 478.85 252.40001 13 49454fff regular 34%25%20%C2%B7%20300.0%20MB%20%C2%B7%20read%200%20B%2Fs%20%C2%B7%20write%200%20B%2Fs
 text 28 268.35 13 5e5a66ff regular ada
 rrect 20 297.90002 760 52.450005 12 f3edf7ff
 hit 20 297.90002 760 52.450012 103 item llama-server%20112
 text 28 305.90002 14 1d1b20ff bold llama-server%20%28112%29
-text 671.9 308.85 13 49454fff regular 31%25%20%C2%B7%20225.0%20MB
+text 457.4 308.85 13 49454fff regular 31%25%20%C2%B7%20225.0%20MB%20%C2%B7%20read%200%20B%2Fs%20%C2%B7%20write%205.1%20KB%2Fs
 text 28 324.8 13 5e5a66ff regular root
 rrect 20 354.35004 760 52.450005 12 f3edf7ff
 hit 20 354.35004 760 52.450012 104 item k3s%20149
 text 28 362.35004 14 1d1b20ff bold k3s%20%28149%29
-text 671.9 365.30002 13 49454fff regular 28%25%20%C2%B7%20180.0%20MB
+text 443.1 365.30002 13 49454fff regular 28%25%20%C2%B7%20180.0%20MB%20%C2%B7%20read%200%20B%2Fs%20%C2%B7%20write%20173.6%20KB%2Fs
 text 28 381.25 13 5e5a66ff regular ada%20%C2%B7%20default%2Fk3s-0
 rrect 20 410.80005 760 52.450005 12 f3edf7ff
 hit 20 410.80005 760 49.19998 105 item pipewire%20186
 text 28 418.80005 14 1d1b20ff bold pipewire%20%28186%29
-text 671.9 421.75006 13 49454fff regular 25%25%20%C2%B7%20150.0%20MB
+text 478.85 421.75006 13 49454fff regular 25%25%20%C2%B7%20150.0%20MB%20%C2%B7%20read%200%20B%2Fs%20%C2%B7%20write%200%20B%2Fs
 text 28 437.7 13 5e5a66ff regular ada
 endclip
 rect 0 0 800 480 1d1b2082

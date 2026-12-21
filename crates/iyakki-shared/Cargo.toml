@@ -20,6 +20,7 @@ iyakki-extagentx = { workspace = true }
 iyakki-battery = { workspace = true }
 iyakki-vpn = { path = "../iyakki-vpn" }
 iyakki-schema = { workspace = true }
+iyakki-toolreg = { workspace = true }
 iyakki-netscan = { workspace = true }
 iyakki-devctl = { workspace = true }
 iyakki-wasm = { workspace = true }

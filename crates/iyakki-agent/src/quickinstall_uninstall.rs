@@ -897,7 +897,12 @@ impl UninstallEnv for RealEnv {
                     return say_none("the Lemonade Deployment");
                 }
                 let patch = crate::gpu_workloads::lemonade_unpatch();
-                self.kubectl(&["-n", ns, "patch", "deployment", "lemonade", "--type=strategic", "-p", &patch]).map(|_| "the GPU settings are taken out of Lemonade".into())
+                self.kubectl(&["-n", ns, "patch", "deployment", "lemonade", "--type=strategic", "-p", &patch])?;
+                // Lemonade keeps its own backend setting on its volume (KI-45702): back to the default once it answers again
+                let port = crate::lemonade::local_ports_override().and_then(|o| o.1.first().copied()).unwrap_or(crate::lemonade::local_ports()[0]);
+                let up = iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(30));
+                let note = crate::gpu_lemonade_backend::reset_backend(&up, &format!("http://127.0.0.1:{port}"), &mut |d| std::thread::sleep(d), 36).unwrap_or_else(|e| format!("note: {e}"));
+                Ok(format!("the GPU settings are taken out of Lemonade; {note}"))
             }
         }
     }
@@ -910,6 +915,14 @@ pub fn uninstall_real(svc: &Arc<crate::services::Services>, user: &str, item: It
         return Err(format!("{}: {why}", item.title()));
     }
     if !removable(svc, item) {
+        // Remove of a Failed item that was never installed (a build that failed): nothing to take away, but the failed attempt is forgotten
+        // so the card reads `Not installed` with Install, not `Failed` with Retry and an error (KI-47004)
+        let failed_before = crate::quickinstall::has_failed_attempt(&svc.jobs, svc.dir(), user, item);
+        crate::quickinstall::forget_failed_installs(&svc.jobs, user, item);
+        crate::quickinstall::clear_failure(svc.dir(), item);
+        if failed_before {
+            return Ok(format!("{} was not installed; the failed attempt is cleared.", item.title()));
+        }
         return Err(format!("{} is not installed, so there is nothing to remove.", item.title()));
     }
     let running = svc.jobs.visible(user, WORKSPACE).iter().any(|j| item_of(j) == Some(item) && j.state == crate::jobs::State::Running);
@@ -923,7 +936,13 @@ pub fn uninstall_real(svc: &Arc<crate::services::Services>, user: &str, item: It
     }
     let svc2 = svc.clone();
     let installed = move |i: Item| is_installed(&svc2, i);
-    uninstall(item, o, &installed, &ctx, &mut env)
+    let done = uninstall(item, o, &installed, &ctx, &mut env);
+    if done.is_ok() {
+        // the failed install that came before is over: the card reads "Not installed" with Install, not "Failed" with Retry (KI-47004)
+        crate::quickinstall::forget_failed_installs(&svc.jobs, user, item);
+        crate::quickinstall::clear_failure(svc.dir(), item);
+    }
+    done
 }
 
 /// Names and states only, for the status tool and the page: `(id, title, state word)`.

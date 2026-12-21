@@ -18,6 +18,10 @@ pub fn tool_specs() -> Vec<ToolSpec> {
     vec![
         ToolSpec::new("system_status", "Say how the machine is doing: processor, memory, load, uptime, heat, disks, network, host and the dev cluster", none, false),
         ToolSpec::new("system_processes", "List the busiest processes (administrators; sort is cpu, memory, pid or name; by_service=true groups them by service, one line per pod of the dev cluster; at most 25 lines)", "{\"type\":\"object\",\"properties\":{\"sort\":{\"type\":\"string\"},\"by_service\":{\"type\":\"boolean\"}}}", false),
+        ToolSpec::new("system_processes_io", "Say which processes write to or read from a disk right now, the top writers first (administrators; bytes per second over the last seconds, with memory; at most 25 lines)", none, false),
+        ToolSpec::new("system_top", "Top processes by what the person asks: by is cpu, memory, write or read (administrators; n lines, at most 25; with the owner and the pod or service of each)", "{\"type\":\"object\",\"properties\":{\"by\":{\"type\":\"string\"},\"n\":{\"type\":\"integer\"}}}", false),
+        ToolSpec::new("system_busy_why", "Say what the machine is busy with and whether it is normal for an idle machine: the top processor, disk-writing and memory users with a verdict each, and the busiest threads of process 1 (administrators)", none, false),
+        ToolSpec::new("performance_report", "Say how the machine does against its performance budgets: the core's and the UI's processor use at idle, disk writes, memory, the UI's longest and p95 event time, each with a verdict (over, ok, no budget, unmeasured; administrators)", none, false),
         ToolSpec::new("system_runs", "List the assistant runs going on now (id, person, steps, what each waits for)", none, false),
         ToolSpec::new("system_mine", "List the programs started for the person (pid, name, what, network use)", none, false),
         ToolSpec::new("system_hardware", "List what the kernel found (administrators)", none, false),
@@ -74,7 +78,8 @@ impl SystemApp {
                     "memory" => Sort::Memory,
                     "pid" => Sort::Pid,
                     "name" => Sort::Name,
-                    _ => return Err("The sort is cpu, memory, pid or name.".into()),
+                    "writes" | "disk" => Sort::Write,
+                    _ => return Err("The sort is cpu, memory, pid, name or writes.".into()),
                 };
                 if args.bool("by_service").unwrap_or(false) {
                     let g = self.groups();
@@ -91,6 +96,42 @@ impl SystemApp {
                     lines.push(format!("and {more} more (sort or stop by pid to reach them)"));
                 }
                 Ok(lines.join("\n"))
+            }
+            "system_processes_io" => {
+                if !self.snap.admin {
+                    return Err("Only an administrator sees every process; the programs of the person are in system_mine.".into());
+                }
+                let mut busy: Vec<_> = self.snap.procs.iter().filter(|p| p.io_write > 0.0 || p.io_read > 0.0).collect();
+                busy.sort_by(|a, b| b.io_write.partial_cmp(&a.io_write).unwrap_or(std::cmp::Ordering::Equal).then(b.io_read.partial_cmp(&a.io_read).unwrap_or(std::cmp::Ordering::Equal)));
+                if busy.is_empty() {
+                    return Ok("No process is writing to a disk or reading from one in the last seconds.".into());
+                }
+                let more = busy.len().saturating_sub(MOST);
+                let mut lines: Vec<String> = busy.iter().take(MOST).map(|p| format!("{} {}: write {}/s · read {}/s · {}{}", p.pid, p.name, human_bytes(p.io_write as u64), human_bytes(p.io_read as u64), human_bytes(p.rss), if p.service.is_empty() { String::new() } else { format!(" · {}", p.service) })).collect();
+                if more > 0 {
+                    lines.push(format!("and {more} more that are quieter"));
+                }
+                Ok(lines.join("\n"))
+            }
+            "system_top" => {
+                if !self.snap.admin {
+                    return Err("Only an administrator sees every process; the programs of the person are in system_mine.".into());
+                }
+                let by = super::busy::By::parse(args.str("by").unwrap_or("cpu")).ok_or("The order is cpu, memory, write or read.")?;
+                let n = args.num("n").map_or(10, |n| n.max(1.0) as usize);
+                Ok(super::busy::top(&self.snap, by, n))
+            }
+            "system_busy_why" => {
+                if !self.snap.admin {
+                    return Err("Only an administrator sees every process; the programs of the person are in system_mine.".into());
+                }
+                Ok(self.busy_text())
+            }
+            "performance_report" => {
+                if !self.snap.admin {
+                    return Err("Only an administrator sees every process and so the performance report.".into());
+                }
+                Ok(super::perf::report(&self.snap))
             }
             "system_runs" => {
                 if self.snap.runs.is_empty() {

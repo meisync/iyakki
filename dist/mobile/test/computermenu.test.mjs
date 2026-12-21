@@ -16,7 +16,7 @@ test('the face is one short line: how it connects, no Reached, no addresses', ()
 
 test('the menu keeps every option of the old Settings page, none lost', () => {
   const ids = M.sections({ c: C, vpn: state(), watching: { available: true, on: false } }).map((s) => s.id);
-  assert.deepEqual(ids, ['name', 'details', 'openas', 'connection', 'watching', 'forget']);
+  assert.deepEqual(ids, ['name', 'details', 'openas', 'tiles', 'connection', 'watching', 'forget']);
 });
 
 test('Details holds every address, the fingerprint start and how it opens', () => {
@@ -187,4 +187,33 @@ test('the Name section is first and its limit is 40', () => {
   assert.equal(n.id, 'name');
   assert.equal(n.max, 40);
   assert.equal(M.MAX_NAME, 40);
+});
+
+// F-MOB-181, F-MOB-188: the phone's tiles (the workspace browser and the feature browser) are an EXPERIMENTAL setting of each computer, off by default.
+test('Phone tiles is a labelled experimental setting, off unless chosen, and only offered with the Mobile view', () => {
+  const t = (c) => M.sections({ c, vpn: state(), watching: { available: false } }).find((s) => s.id === 'tiles');
+  const off = t(C);
+  assert.match(off.title, /experimental/i);
+  assert.deepEqual(off.choices.map((x) => [x.value, x.picked]), [['off', true], ['on', false]]);
+  assert.deepEqual(t({ ...C, tiles: true }).choices.map((x) => [x.value, x.picked]), [['off', false], ['on', true]]);
+  assert.equal(t({ ...C, view: 'screen' }), undefined, 'the Remote screen has no tiles');
+});
+
+test('choosing the tiles is a draft that Save keeps and Cancel drops, and only true or false is ever stored', () => {
+  let d = M.draftOf(C, null);
+  d = M.edit(d, { tiles: true });
+  assert.equal(M.isDirty(C, d, state()), true);
+  assert.equal(M.save(C, d, state()).computer.tiles, true);
+  const back = M.edit(d, { tiles: false });
+  assert.equal(M.isDirty(C, back, state()), false, 'back to the stored value is no change');
+  assert.equal(M.edit(M.draftOf(C, null), { tiles: 'yes please' }).c.tiles, true);
+  const on = { ...C, tiles: true };
+  assert.equal(M.save(on, M.edit(M.draftOf(on, null), { tiles: false }), state()).computer.tiles, false);
+});
+
+test('the page is asked for the tiles only for the Mobile view with the setting on', () => {
+  assert.equal(M.tilesParam({ ...C, tiles: true }, true), 'tiles=1');
+  assert.equal(M.tilesParam(C, true), '');
+  assert.equal(M.tilesParam({ ...C, tiles: true }, false), '', 'a panel or the Remote screen never asks for it');
+  assert.equal(M.tilesParam({ ...C, tiles: 'on' }, true), '', 'only true counts');
 });

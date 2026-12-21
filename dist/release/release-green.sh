@@ -193,6 +193,10 @@ elif [ "$IMAGE" != 0 ]; then
   elif [ "${#MISSING[@]}" -gt 0 ]; then VERDICT=FAIL; FAILS+=("image: inputs missing: ${MISSING[*]}")
   elif [ "$IMAGE" = dry ]; then NOTES+=("image (dry run, nothing executed): ${RELIMG[*]}")
   else
+    # the image step runs in this (fresh) worktree: it needs the base trees of the main checkout (2026-12-16: without these links the first gate image stage failed with "has no finished images")
+    for n in buildroot-web buildroot-mac buildroot-src; do
+      [ -e "target/$n" ] || { mkdir -p target && ln -s "$(readlink -f "$MAIN/target/$n")" "target/$n"; }
+    done
     if "${RELIMG[@]}" >"$OUT/release-image.log" 2>&1; then NOTES+=("image: the RELEASE image (no vendor firmware) was built, booted in QEMU and scanned clean: $OUT/release-image")
     else VERDICT=FAIL; FAILS+=("image: release image build, boot test or content scan failed (see $OUT/release-image.log and $OUT/release-image/)"); fi
   fi

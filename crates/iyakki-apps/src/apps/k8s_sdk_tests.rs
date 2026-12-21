@@ -122,12 +122,15 @@ fn the_tile_is_the_k8s_tile_in_name_and_the_sdk_version_opens_only_when_the_pers
     assert_eq!(t.app().page(), iyakki_app_k8s::Page::Browse);
     let core = Arc::new(iyakki_core_fake::FakeCore::new());
     cx.core = core.clone();
-    assert!(!chosen(&cx, "k8s") && tile_for(&cx, P::K8s).is_none(), "the usual screen is the default");
+    // owner 2026-12-16: the new screens are the default; going back is the person's choice
+    assert!(chosen(&cx, "k8s") && tile_for(&cx, P::K8s).is_some(), "the new screens are the default");
+    assert_eq!(tile_for(&cx, P::K8s).unwrap().hint(), iyakki_app_k8s::HINT);
+    let said = set_chosen(&*core, &cx.session.user, "k8s", false).unwrap();
+    assert!(said.contains("K8S: the usual screen"), "{said}");
+    assert!(tile_for(&cx, P::K8s).is_none());
     let said = set_chosen(&*core, &cx.session.user, "k8s", true).unwrap();
     assert!(said.contains("K8S: the SDK version"), "{said}");
     assert_eq!(tile_for(&cx, P::K8s).unwrap().hint(), iyakki_app_k8s::HINT);
-    set_chosen(&*core, &cx.session.user, "k8s", false).unwrap();
-    assert!(tile_for(&cx, P::K8s).is_none());
 }
 
 // ---- the changes (F-SDK-1500): through the model's own actions, behind the switch, asked first, audited

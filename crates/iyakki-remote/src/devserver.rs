@@ -273,6 +273,11 @@ fn connection(stream: TcpStream, peer: SocketAddr, sh: &Shared) {
     let _ = conn.flush();
 }
 
+/// A refused request, with the one-word reason first (`unknown-key`, `clock`, `bad-signature`, `replay`, `unsigned`) so the log can be searched.
+fn refused_with(sh: &Shared, peer: SocketAddr, what: &str, word: &str, why: &str) {
+    sh.dm.log("?", "", what, &format!("{word}: {why} (from {})", peer.ip()), false);
+}
+
 fn refused(sh: &Shared, peer: SocketAddr, what: &str, why: &str) {
     sh.dm.log("?", "", what, &format!("{why} (from {})", peer.ip()), false);
 }
@@ -362,7 +367,7 @@ fn authenticate(req: &Request, peer: SocketAddr, sh: &Shared) -> Result<(iyakki_
             if !sh.fails.allow(&ip) {
                 return Err(Response::error(429, "too many refused requests, wait a minute"));
             }
-            refused(sh, peer, "devmode.auth", &format!("{} {}: {e}", req.method, req.path));
+            refused_with(sh, peer, "devmode.auth", iyakki_agent::devmode::auth::reason_word(&e), &format!("{} {}: {e}", req.method, req.path));
             return Err(Response::error(if e == auth::AuthError::UnknownKey { 403 } else { 401 }, &e.to_string()));
         }
     };
@@ -569,10 +574,16 @@ pub fn watch(env: ShellEnv, tls_dir: PathBuf) -> std::io::Result<std::thread::Jo
         let mut last_fw_error = String::new();
         let mut last_fleet_fw_error = String::new();
         dm.fw_start_reset();
+        dm.note_boot();
+        let mut clock_mark = (std::time::Instant::now(), dm.now());
         // ssh for an OS DEV computer comes back after a restart while developer mode and the pairing exist (D-OSDEV-NO-CARDS-1211)
         dm.ssh_resume();
         let mut sweep = iyakki_agent::devmode::kubeappr::SweepTimer::default();
         loop {
+            // a wall clock that moved against the monotonic one (suspend, a time server): every timer follows it, so say so
+            let (mono, wall) = (clock_mark.0.elapsed().as_secs() as i64, dm.now() - clock_mark.1);
+            dm.note_clock_step(wall - mono);
+            clock_mark = (std::time::Instant::now(), dm.now());
             let on = dm.is_on();
             // a deletion of a developer namespace that the person approved on the device runs by itself (F-K8S-35); it is not tied to
             // developer mode being on, because the approval is the person's own
@@ -600,12 +611,14 @@ pub fn watch(env: ShellEnv, tls_dir: PathBuf) -> std::io::Result<std::thread::Jo
             if running.as_ref().is_some_and(|(_, p)| !on || *p != port) {
                 running = None;
                 log::info!("developer mode: listener stopped");
+                dm.note_listener(false, if !on { "developer mode is off (switched off by hand, by its timer, or not on yet)" } else { "the port was changed" });
             }
             if on && running.is_none() {
                 match start_on(&env, &tls_dir, port) {
                     Ok(s) => {
                         log::info!("developer mode: listening on {} (certificate {})", s.local_addr(), s.fingerprint());
                         last_error.clear();
+                        dm.note_listener(true, &format!("listening on port {port}: developer mode is on"));
                         running = Some((s, port));
                     }
                     Err(e) if e != last_error => {

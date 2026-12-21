@@ -43,6 +43,8 @@ pub enum FnKey {
     AccessRepeat,
     /// The Gemini voice assistant's start key (Super+V by default; EXPERIMENTAL): start a session, or end the open one.
     VoiceAssist,
+    /// Shift+Super (any layout that reports Super as Meta or Logo): the running apps as a tree, to switch quickly (F-SHELL-APPTREE). Keyboard only.
+    AppSwitcher,
     /// KEY_FN: the bare Fn key of a keyboard that reports it as an event of its own. Held, it cycles the Touch Bar strips (F-KBD-22).
     Function,
 }

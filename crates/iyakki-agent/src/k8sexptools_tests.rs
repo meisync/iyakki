@@ -20,6 +20,7 @@ struct Fake {
     kube: Arc<FakeKube>,
     names: Vec<(&'static str, &'static str)>,
     audit: Mutex<Vec<String>>,
+    dev_ns: Mutex<Option<String>>,
 }
 
 impl Backend for Fake {
@@ -31,6 +32,9 @@ impl Backend for Fake {
     }
     fn audit(&self, a: &str, d: &str) {
         self.audit.lock().unwrap().push(format!("{a} {d}"));
+    }
+    fn default_namespace(&self, _id: &str) -> Result<Option<String>, String> {
+        Ok(self.dev_ns.lock().unwrap().clone())
     }
 }
 
@@ -49,7 +53,7 @@ fn rig() -> (K8sExpTools, Arc<Fake>) {
     kube.answer("get customresourcedefinitions widgets.example.com -o json", &crd().to_string());
     kube.answer("get widgets.example.com -A -o json", &json!({"items":[widget("alpha", "shop", true), widget("beta", "empty", false)]}).to_string());
     kube.answer("-n shop get widgets.example.com -o json", &json!({"items":[widget("alpha", "shop", true)]}).to_string());
-    let f = Arc::new(Fake { kube, names: vec![("local", "Dev cluster"), ("lab", "Lab")], audit: Mutex::new(vec![]) });
+    let f = Arc::new(Fake { kube, names: vec![("local", "Dev cluster"), ("lab", "Lab")], audit: Mutex::new(vec![]), dev_ns: Default::default() });
     (K8sExpTools::new(Arc::new(Inner), f.clone()), f)
 }
 
@@ -91,7 +95,7 @@ fn a_bad_name_an_unknown_cluster_an_empty_answer_and_a_cluster_error_are_said_in
     f.kube.fail("get customresourcedefinitions -o json", "error: You must be logged in to the server (Unauthorized)");
     assert!(t.call(TOOL, &json!({})).is_err(), "a cluster error is an error, not an empty list");
     assert!(t.call("other", &json!({})).unwrap_err().contains("inner got other"));
-    let none = K8sExpTools::new(Arc::new(Inner), Arc::new(Fake { kube: Arc::new(FakeKube::new()), names: vec![], audit: Mutex::new(vec![]) }));
+    let none = K8sExpTools::new(Arc::new(Inner), Arc::new(Fake { kube: Arc::new(FakeKube::new()), names: vec![], audit: Mutex::new(vec![]), dev_ns: Default::default() }));
     assert!(none.call(TOOL, &json!({})).unwrap_err().contains("no cluster"));
 }
 
@@ -135,7 +139,7 @@ fn every_decision_of_the_tools_underneath_passes_through_unchanged() {
             vec!["a job".into()]
         }
     }
-    let f = Arc::new(Fake { kube: Arc::new(FakeKube::new()), names: vec![("local", "Dev")], audit: Mutex::new(vec![]) });
+    let f = Arc::new(Fake { kube: Arc::new(FakeKube::new()), names: vec![("local", "Dev")], audit: Mutex::new(vec![]), dev_ns: Default::default() });
     let t = K8sExpTools::new(Arc::new(Deciding), f);
     let a = json!({});
     assert_eq!(t.preview("screen_capture", &a).as_deref(), Some("the card"));
@@ -234,4 +238,26 @@ fn a_cluster_bound_to_a_team_applies_only_when_the_team_rules_say_go_and_a_free_
             _ => assert!(r.unwrap().contains("Applied 1 object") && real_applies == 1 && gate.answer.lock().unwrap().is_empty()),
         }
     }
+}
+
+/// KI-48312 (HP 2026-12-19): a manifest without a namespace landed in `default` while k8s_run and k8s_read looked in the developer namespace.
+#[test]
+fn a_manifest_without_a_namespace_goes_into_the_developer_namespace_and_the_card_and_the_answer_say_so() {
+    let (t, f) = rig();
+    *f.dev_ns.lock().unwrap() = Some("dev-muthu-amd-2".into());
+    f.kube.answer("--dry-run=server", "deployment.apps/web created (server dry run)");
+    f.kube.answer("apply -f", "deployment.apps/web created");
+    let yaml = "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: 0\n";
+    let a = json!({"yaml": yaml});
+    let card = t.preview(APPLY, &a).unwrap();
+    assert!(card.contains("Deployment web in dev-muthu-amd-2") && card.contains("Namespace for objects that name none: dev-muthu-amd-2"), "{card}");
+    let said = t.call(APPLY, &a).unwrap();
+    assert!(said.contains("dev-muthu-amd-2"), "{said}");
+    assert!(f.kube.calls().iter().any(|c| c.contains("-n dev-muthu-amd-2") && c.contains("apply")), "{:?}", f.kube.calls());
+    // a namespace the model names is kept; with no developer namespace the card says `default` in words
+    let own = t.preview(APPLY, &json!({"yaml": yaml, "namespace": "shop"})).unwrap();
+    assert!(own.contains("in shop") && !own.contains("dev-muthu-amd-2"), "{own}");
+    *f.dev_ns.lock().unwrap() = None;
+    let none = t.preview(APPLY, &a).unwrap();
+    assert!(none.contains("default (no developer namespace exists"), "{none}");
 }

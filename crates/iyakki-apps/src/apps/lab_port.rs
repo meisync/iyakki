@@ -8,7 +8,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use iyakki_shared::camtools::CameraBackend;
 use iyakki_shared::lab::{Catalogue, Sees};
+use iyakki_ui_sdk::lab::CameraState;
 use iyakki_tile_lab::pic::PictureCodec;
 
 use super::lab::Rig;
@@ -28,8 +30,49 @@ impl PictureCodec for ShellCodec {
     }
 }
 
+/// The camera the Lab uses: the one the core's camera service holds when it has one, else the machine's own camera code (the CAMERA app's: the same listing and the
+/// same frame source). The UI program has no hub backend of its own (setting one is not served over its socket), which is why LAB said "no camera" on a computer
+/// whose CAMERA app worked (KI-37903).
+pub fn camera_backend_with(hub: Option<Arc<dyn CameraBackend>>, own: impl FnOnce() -> Arc<dyn CameraBackend>) -> Arc<dyn CameraBackend> {
+    hub.unwrap_or_else(own)
+}
+
+/// Why the Lab can or cannot use a camera: none found is told first (a switch cannot help), then the account's permission.
+pub fn camera_state_of(allowed: bool, cameras_found: bool) -> CameraState {
+    if !cameras_found {
+        CameraState::NoCamera
+    } else if !allowed {
+        CameraState::NotAllowed
+    } else {
+        CameraState::Ready
+    }
+}
+
+/// The sentence for a failure of the still: the camera held by another part of the computer is said as such.
+pub fn camera_words(e: &str) -> String {
+    let l = e.to_lowercase();
+    if l.contains("in use") || l.contains("busy") {
+        "The camera is in use by Camera and has sent no picture yet. Close Camera or wait a moment, then try again.".into()
+    } else {
+        e.to_string()
+    }
+}
+
+fn system_camera() -> Arc<dyn CameraBackend> {
+    Arc::new(crate::camera::agentcam::AgentCamera::system())
+}
+
 /// The real port, over the shell's context.
 pub struct CxPort<'a>(pub &'a AppCx);
+
+impl CxPort<'_> {
+    /// Why the Lab can or cannot use a camera now.
+    pub fn camera_state(&self) -> CameraState {
+        let allowed = self.0.session.policy.apps.contains(&iyakki_sec::policy::App::Camera);
+        let found = !camera_backend_with(self.0.services.camera().backend(), system_camera).cameras().is_empty();
+        camera_state_of(allowed, found)
+    }
+}
 
 impl LabPort for CxPort<'_> {
     fn rig(&self) -> Rig {
@@ -45,12 +88,12 @@ impl LabPort for CxPort<'_> {
             vision,
             frames: cx.services.b5().lab_frames_for(&cx.session.user),
             camera: Arc::new(move || {
-                let cam = svc.camera().backend().ok_or("The camera service is not ready yet. Try again in a moment.")?;
+                let cam = camera_backend_with(svc.camera().backend(), system_camera);
                 // the red "camera in use" sign shows while this guard lives
                 let _busy = iyakki_agent_api::CameraBusy::begin(svc.camera(), &user, "taking a picture in LAB");
-                cam.photo_bytes()
+                cam.photo_bytes().map_err(|e| camera_words(&e))
             }),
-            has_camera: Arc::new(move || allowed && svc3.camera().backend().is_some_and(|b| !b.cameras().is_empty())),
+            has_camera: Arc::new(move || allowed && !camera_backend_with(svc3.camera().backend(), system_camera).cameras().is_empty()),
             screen: Arc::new(move || {
                 let f = svc2.screen().request(&user2, std::time::Duration::from_secs(10))?;
                 Ok((f.w, f.h, f.rgba))
@@ -91,5 +134,81 @@ impl LabPort for CxPort<'_> {
     }
     fn audit(&self, action: &str, subject: &str) {
         self.0.audit.record(&self.0.session.user, action, subject);
+    }
+}
+
+#[cfg(test)]
+mod camera_tests {
+    //! KI-37903 (lane labcam2): the HP case. The core's camera service has no backend of its own (the UI program), the machine's camera code lists the
+    //! HP True Vision camera, and the CAMERA app holds it.
+    use super::*;
+    use iyakki_shared::camtools::{CountryInfo, PassportOut};
+    use std::path::{Path, PathBuf};
+
+    struct HpCamera {
+        listed: Vec<String>,
+        photo: Result<Vec<u8>, String>,
+    }
+
+    impl CameraBackend for HpCamera {
+        fn cameras(&self) -> Vec<String> {
+            self.listed.clone()
+        }
+        fn photo(&self, _: &Path) -> Result<PathBuf, String> {
+            Err("no".into())
+        }
+        fn record_start(&self, _: &Path, _: u32) -> Result<PathBuf, String> {
+            Err("no".into())
+        }
+        fn record_stop(&self) -> Result<(Vec<PathBuf>, u64), String> {
+            Err("no".into())
+        }
+        fn recording(&self) -> Option<(PathBuf, f64)> {
+            None
+        }
+        fn photo_bytes(&self) -> Result<Vec<u8>, String> {
+            self.photo.clone()
+        }
+        fn passport(&self, _: &Path, _: &str, _: &str) -> Result<PassportOut, String> {
+            Err("no".into())
+        }
+        fn countries(&self) -> Vec<CountryInfo> {
+            vec![]
+        }
+    }
+
+    fn hp() -> Arc<dyn CameraBackend> {
+        Arc::new(HpCamera { listed: vec!["video0: HP True Vision HD Camera".into()], photo: Ok(vec![0xFF, 0xD8, 0xFF, 0xD9]) })
+    }
+
+    #[test]
+    fn with_no_hub_backend_the_lab_uses_the_machines_own_camera_code_like_the_camera_app() {
+        let cam = camera_backend_with(None, hp);
+        assert_eq!(cam.cameras(), vec!["video0: HP True Vision HD Camera"]);
+        assert_eq!(camera_state_of(true, !cam.cameras().is_empty()), CameraState::Ready);
+        assert!(cam.photo_bytes().is_ok());
+    }
+
+    #[test]
+    fn a_hub_backend_wins_and_is_not_replaced() {
+        let hub: Arc<dyn CameraBackend> = Arc::new(HpCamera { listed: vec![], photo: Err("x".into()) });
+        let cam = camera_backend_with(Some(hub), || panic!("the machine's own code must not be built when the hub has one"));
+        assert!(cam.cameras().is_empty());
+    }
+
+    #[test]
+    fn the_three_reasons_are_three_states() {
+        assert_eq!(camera_state_of(true, true), CameraState::Ready);
+        assert_eq!(camera_state_of(true, false), CameraState::NoCamera);
+        assert_eq!(camera_state_of(false, true), CameraState::NotAllowed);
+        assert_eq!(camera_state_of(false, false), CameraState::NoCamera, "nothing found: a switch cannot help");
+    }
+
+    #[test]
+    fn a_camera_held_by_the_camera_app_is_said_in_words_not_as_a_raw_error() {
+        let w = camera_words("the camera is in use (is the CAMERA app open? close it and try again)");
+        assert!(w.contains("in use by Camera") && !w.contains("CAMERA app open"), "{w}");
+        assert!(camera_words("Device or resource busy (os error 16)").contains("in use by Camera"));
+        assert_eq!(camera_words("the camera sent no picture"), "the camera sent no picture");
     }
 }

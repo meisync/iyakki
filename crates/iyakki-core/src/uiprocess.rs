@@ -61,8 +61,13 @@ pub fn give_up_falls_back(state: &crate::helpers::State) -> bool {
 
 /// Start the program under the supervisor. `restore` is true when this is not the first start of the boot (a restart after a crash is the
 /// supervisor's own, so the first start is the only one that can say false; the program asks the shell's token anyway).
-pub fn start(exe: PathBuf, fb: &str, audit: Audit) -> Handle {
-    crate::helpers::supervise(spec(&exe, Path::new(SOCKET), fb, true), policy(), audit)
+///
+/// `seamless` decides every start anew (F-SPLIT-60, `uiswap`): the first start of a boot shows the boot screen; a start while the display is already up (a
+/// restart after a crash, a live push) is quiet and inherits the card handle the supervisor kept, so the same path serves a push and a crash.
+pub fn start(exe: PathBuf, fb: &str, audit: Audit, seamless: std::sync::Arc<crate::uiswap::Seamless>) -> Handle {
+    let say = audit.clone();
+    let prepare: crate::helpers::Prepare = std::sync::Arc::new(move || seamless.launch(&|line| say("launch", line)));
+    crate::helpers::supervise_prepared(spec(&exe, Path::new(SOCKET), fb, true), policy(), audit, prepare)
 }
 
 #[cfg(test)]

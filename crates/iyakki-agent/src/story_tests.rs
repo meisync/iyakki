@@ -1223,6 +1223,28 @@ use iyakki_shared::speechtime::{Timed, TimingSource};
     }
 
     #[test]
+    fn an_http_engine_is_sent_the_read_aloud_speeds_in_the_openai_speed_field_held_to_half_and_double() {
+        use iyakki_proxy::{Upstream, UpstreamResponse};
+        struct Echo(Mutex<Vec<String>>);
+        impl Upstream for Echo {
+            fn request(&self, _m: &str, _u: &str, _h: &[(String, String)], body: &[u8]) -> Result<UpstreamResponse, String> {
+                self.0.lock().unwrap().push(String::from_utf8_lossy(body).into_owned());
+                Ok(UpstreamResponse { status: 200, body: wav_of(20, 100) })
+            }
+        }
+        let up = Echo(Mutex::new(vec![]));
+        let secrets = crate::vault::Secrets::new(None, Arc::new(Echo(Mutex::new(vec![]))));
+        let e = voice::SpeechEngine::Http { url: "http://127.0.0.1:1/v1/audio/speech".into(), model: "kokoro-v1".into(), key_ref: None, voice: Some("af_sky".into()), language: None };
+        for s in [0.5_f32, 0.7, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 0.1] {
+            voice::synthesize_with(&e, "Hello there.", &SpeakOpts { voice: None, speed: s, lang: None }, &secrets, &up).unwrap();
+        }
+        let sent: Vec<serde_json::Value> = up.0.lock().unwrap().iter().map(|b| serde_json::from_str(b).unwrap()).collect();
+        let speeds: Vec<Option<f64>> = sent.iter().map(|b| b["speed"].as_f64()).collect();
+        assert_eq!(speeds, [Some(0.5), Some(0.7_f32 as f64), Some(0.75), None, Some(1.25), Some(1.5), Some(2.0), Some(2.0), Some(0.5)], "the request body: {sent:?}");
+        assert!(sent.iter().all(|b| b["model"] == "kokoro-v1" && b["response_format"] == "wav"));
+    }
+
+    #[test]
     fn a_local_command_gets_the_voice_and_speed_and_an_http_engine_gets_them_in_the_request() {
         use iyakki_proxy::{Upstream, UpstreamResponse};
         struct Echo(Mutex<Vec<String>>);

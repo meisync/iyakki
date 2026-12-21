@@ -93,6 +93,31 @@ fn a_chat_with_no_words_of_the_person_is_not_listed() {
     assert!(svc.runs.list("amy").is_empty());
 }
 
+/// KI-49824 (red first: a turn of the assistant window was in no list of runs that go on, so `runs_stop`, `system_stop_run` and the Runs and System screens
+/// could not see or stop it). The services host lists the turn in the run store under the id its conversation has in the list of earlier chats; the run
+/// store's stop sets the turn's own stop switch; the end of the turn takes it out of the list; another conversation's end leaves it.
+#[test]
+fn a_turn_that_goes_on_is_a_run_that_goes_on_in_the_run_store_under_the_chats_own_id_and_its_stop_reaches_the_turn() {
+    let (svc, h) = host("live");
+    h.keep_chat("amy", "chat", "chat-1-1", &chat(&[(HistoryRole::User, "hello"), (HistoryRole::Assistant, "Hi")])).unwrap();
+    let id = svc.runs.list("amy")[0].id.clone();
+    assert!(svc.runs.live().is_empty());
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (tx, _rx) = std::sync::mpsc::channel();
+    h.run_going("amy", "chat", "chat-1-1", "and now a long story", stop.clone(), tx);
+    let live = svc.runs.live();
+    assert_eq!(live.len(), 1, "the turn is a run that goes on");
+    assert_eq!((live[0].id.as_str(), live[0].user.as_str(), live[0].prompt.as_str()), (id.as_str(), "amy", "and now a long story"));
+    h.run_over("amy", "chat", "chat-1-2");
+    assert_eq!(svc.runs.live().len(), 1, "another conversation's end leaves it");
+    assert!(!stop.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(svc.runs.stop_live(&id), "the run store's stop finds it");
+    assert!(stop.load(std::sync::atomic::Ordering::SeqCst), "and sets the turn's own stop switch");
+    h.run_over("amy", "chat", "chat-1-1");
+    assert!(svc.runs.live().is_empty(), "the end of the turn takes it out of the list");
+    assert!(!svc.runs.stop_live(&id));
+}
+
 fn iyakki_apps_lines(log: &crate::runs::RunLog) -> Vec<String> {
     log.events.iter().filter_map(|e| if let crate::agent::RunEvent::Model { text, .. } = e { Some(text.clone()) } else { None }).collect()
 }

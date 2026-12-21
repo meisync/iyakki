@@ -141,6 +141,7 @@ const TILES: &[Tile] = &[
     Tile { app: PApp::DevTools, icon: Icon::Edit, label: "DEV TOOLS", sub: "JSON, JWT, QR code", accent: crate::apps::devtools::ACCENT, group: Some(Group::Work) },
     Tile { app: PApp::Remote, icon: Icon::Data, label: "REMOTE FILES", sub: "SFTP, FTPS", accent: crate::apps::remotefiles::ACCENT, group: Some(Group::System) },
     Tile { app: PApp::Cameras, icon: Icon::Camera, label: "CAMERAS", sub: "Live view, photos", accent: crate::apps::cameras::ACCENT, group: Some(Group::WebMedia) },
+    Tile { app: PApp::Stereo, icon: Icon::Camera, label: "STEREO", sub: "Depth, calibration", accent: crate::apps::sdk_apps::STEREO_ACCENT, group: Some(Group::WebMedia) },
     Tile { app: PApp::Pdf, icon: Icon::Data, label: "PDF", sub: "Read, search, copy", accent: crate::apps::pdfview::ACCENT, group: Some(Group::WebMedia) },
     Tile { app: PApp::Auth, icon: Icon::Lock, label: "AUTH", sub: "One-time codes", accent: crate::apps::auth::ACCENT, group: Some(Group::System) },
     Tile { app: PApp::Sample, icon: Icon::Clipboard, label: "SAMPLE", sub: "Built on the UI SDK", accent: crate::apps::sample::ACCENT, group: Some(Group::Work) },
@@ -230,6 +231,9 @@ pub struct Shell {
     /// KI-10603: a press on a region that answers at the release (a switch) waits here with its place; the release inside the region after a short travel
     /// is the click, a swipe is not.
     deferred_press: Option<(Event, R, (i32, i32))>,
+    /// KI-41400: the primary button is held over an app that takes the mouse's drag as a finger's (`App::wants_mouse_drag`): where it went down and
+    /// whether the finger has been told (`shell_scroll.rs`).
+    mouse_drag: Option<scroll_impl::MouseDrag>,
     /// KI-10601: the person and the saved theme choice this program last applied (see `follow_saved_theme`).
     theme_seen: Option<(String, Option<String>)>,
     /// When and where the last press was, and how many in a row (double and triple clicks).
@@ -407,6 +411,8 @@ pub struct Shell {
     app_tools: app_tools_impl::AppToolsUi,
     /// F-SDK-7412: the apps sent to the background (kept running, never drawn, never given a key), `shell_background.rs`.
     bg: background_impl::BackgroundUi,
+    /// F-SHELL-APPTREE: the Shift+Super switcher of the running apps and its pictures, `shell_apptree.rs`.
+    apptree: apptree_impl::AppTreeUi,
 }
 
 /// The numbers behind the bell.
@@ -514,7 +520,7 @@ impl Shell {
         let agent: Arc<dyn iyakki_agent_api::AgentApi> = iyakki_apps::agent_arc();
         assert!(iyakki_agent_api::AgentFacets::is_real(iyakki_apps::agent()), "the agent handle is not the real implementation");
         assert!(env.services.is_real(), "the services handle is not the real implementation");
-        let mut sh = Shell { env, core, agent, list_home: None, resuming: false, resume_tried: false, osguard, acc: Default::default(), hits: Vec::new(), clip: None, hostdlg: None, permpop: None, login: None, clipscan: None, scan_src: None, drag_over: false, drag_app: false, ctx: None, fields: Vec::new(), last_click: None, press: None, deferred_press: None, theme_seen: None, click_run: (0, 0, 0, 0), screen, custom: Vec::new(), custom_at: 0, custom_open: None, session: None, sel: 0, gv: Default::default(), look: Default::default(), pinned: None, dock_focus: None, dock_press: None, dock_moved: false, bar_peek: false, machine: false, anim_at: None, slide: None, group: Group::Home, cgroup: None, layout: Default::default(), lay: Default::default(), mouse: (0, 0), tick: 0, toast: None, size: (1280, 720), probes: Vec::new(), stale: true, watched: false, live: false, live_paint: false, live_rects: Vec::new(), live_every_ms: 100, live_until: 0, want_host_paste: false, host_sync_until: 0, clip_note: ClipNote::None, help: false, shot: Shot::Off, ring: None, last_alarm_check: 0, snoozed: Vec::new(), fg_seen: None, stash: None, badge: Badge::default(), update_count: 0, app_status: Vec::new(), bd: Default::default(), cues: Default::default(), clock: Default::default(), clock_tip: None, clock_text: String::new(), clock_ready: false, devpop: Default::default(), hosts: Default::default(), devprobe: None, brand: Default::default(), installs: Default::default(), battery: Default::default(), loss: Default::default(), list_app: None, crash: None, quick_launch: None, dev_sign: None, devask: Default::default(), tzask: Default::default(), camera: if wants_system_camera(cfg!(test), &cloud) { crate::camera::Presence::system() } else { crate::camera::Presence::none() }, cam_sign: false, cam_views_sign: false, fnk: Default::default(), vol: Default::default(), startup: startup_impl::StartupUi::new(), tbar: Default::default(), osk: Default::default(), tenants: Default::default(), lbar: Default::default(), wifi: None, wifi_maker: None, bt: None, bt_maker: None, cloud: cloud.clone(), panes: Default::default(), views: Default::default(), bksched: Default::default(), saver: Default::default(), lockui: Default::default(), signout: Default::default(), closecard: Default::default(), wake: Default::default(), scroll_rem: 0.0, scroll_rem_at: 0, wid: Default::default(), touch_route: Default::default(), app_tools: Default::default(), bg: Default::default() };
+        let mut sh = Shell { env, core, agent, list_home: None, resuming: false, resume_tried: false, osguard, acc: Default::default(), hits: Vec::new(), clip: None, hostdlg: None, permpop: None, login: None, clipscan: None, scan_src: None, drag_over: false, drag_app: false, ctx: None, fields: Vec::new(), last_click: None, press: None, deferred_press: None, mouse_drag: None, theme_seen: None, click_run: (0, 0, 0, 0), screen, custom: Vec::new(), custom_at: 0, custom_open: None, session: None, sel: 0, gv: Default::default(), look: Default::default(), pinned: None, dock_focus: None, dock_press: None, dock_moved: false, bar_peek: false, machine: false, anim_at: None, slide: None, group: Group::Home, cgroup: None, layout: Default::default(), lay: Default::default(), mouse: (0, 0), tick: 0, toast: None, size: (1280, 720), probes: Vec::new(), stale: true, watched: false, live: false, live_paint: false, live_rects: Vec::new(), live_every_ms: 100, live_until: 0, want_host_paste: false, host_sync_until: 0, clip_note: ClipNote::None, help: false, shot: Shot::Off, ring: None, last_alarm_check: 0, snoozed: Vec::new(), fg_seen: None, stash: None, badge: Badge::default(), update_count: 0, app_status: Vec::new(), bd: Default::default(), cues: Default::default(), clock: Default::default(), clock_tip: None, clock_text: String::new(), clock_ready: false, devpop: Default::default(), hosts: Default::default(), devprobe: None, brand: Default::default(), installs: Default::default(), battery: Default::default(), loss: Default::default(), list_app: None, crash: None, quick_launch: None, dev_sign: None, devask: Default::default(), tzask: Default::default(), camera: if wants_system_camera(cfg!(test), &cloud) { crate::camera::Presence::system() } else { crate::camera::Presence::none() }, cam_sign: false, cam_views_sign: false, fnk: Default::default(), vol: Default::default(), startup: startup_impl::StartupUi::new(), tbar: Default::default(), osk: Default::default(), tenants: Default::default(), lbar: Default::default(), wifi: None, wifi_maker: None, bt: None, bt_maker: None, cloud: cloud.clone(), panes: Default::default(), views: Default::default(), bksched: Default::default(), saver: Default::default(), lockui: Default::default(), signout: Default::default(), closecard: Default::default(), wake: Default::default(), scroll_rem: 0.0, scroll_rem_at: 0, wid: Default::default(), touch_route: Default::default(), app_tools: Default::default(), bg: Default::default(), apptree: Default::default() };
         if cloud.on {
             sh.apply_cloud(cloud);
         }
@@ -558,6 +564,12 @@ impl Shell {
     /// The user store, for tools that need to seed accounts (screenshot demo, provisioning).
     pub fn store_for_demo(&self) -> &crate::accounts::UsersRef {
         &self.env.store
+    }
+
+    /// A draw-loop round of 500 ms or more is written to the audit log as `ui.stall` with its cause (see `iyakki_shared::stallmark`).
+    pub fn install_stall_audit(&self) {
+        let audit = self.env.audit.clone();
+        iyakki_shared::stallmark::set_sink(Some(Arc::new(move |line: &str| audit.record("system", "ui.stall", line))));
     }
 
     pub fn services_for_demo(&self) -> &Arc<dyn iyakki_agent_api::ServicesHandle> {
@@ -1273,6 +1285,8 @@ impl Shell {
         let (audit, who) = (self.env.audit.clone(), user.to_string());
         let rep = iyakki_shared::sessionend::SessionEnd::end_many(&[iyakki_shared::sessionend::global(), &self.wake.ends], &ctx, &|a, d| audit.record(&who, a, d));
         self.wake_apply_end();
+        // the switcher's pictures go with the session, the lock and a suspend (zeroed)
+        self.apptree_forget();
         rep
     }
 
@@ -1399,7 +1413,16 @@ impl Shell {
         }
         // an app whose core object this program is not given (the UI over the core's socket) opens as a screen that says so
         let unserved = crate::apps::unserved::missing(app, &cx).and_then(|what| TILES.iter().find(|t| t.app == app).map(|t| Box::new(crate::apps::unserved::UnservedApp::new(t.label, t.icon, t.accent, what)) as Box<dyn App>));
-        let boxed: Box<dyn App> = if let Some(u) = unserved { u } else { self.make_tile(app, &cx) };
+        // F-SDK-220: the screenless copy of a closed SDK app (it answers the assistant's tools) becomes the screen, so what a tool set while the
+        // app was closed is what the person sees; only while the app still opens as that SDK screen (the person's choice may have changed since)
+        let closed = if unserved.is_none() { self.take_closed_copy(app, &cx) } else { None };
+        let boxed: Box<dyn App> = if let Some(u) = unserved {
+            u
+        } else if let Some(c) = closed {
+            c
+        } else {
+            self.make_tile(app, &cx)
+        };
         self.env.audit.record(&cx.session.user, "app.open", app.id());
         self.custom_open = None;
         self.screen = Screen::App(boxed, app);
@@ -1457,6 +1480,7 @@ impl Shell {
             PApp::HostFiles => Box::new(crate::apps::sdk_apps::HostFilesTile::new()),
             PApp::Files => Box::new(crate::apps::sdk_apps::FilesTile::new()),
             PApp::Machines => Box::new(crate::apps::sdk_apps::MachinesTile::new()),
+            PApp::Stereo => Box::new(crate::apps::sdk_apps::StereoTile::new()),
             PApp::Inbox => Box::new(crate::apps::inbox::InboxApp::new(cx)),
         }
     }
@@ -2315,6 +2339,7 @@ impl Shell {
         if let Event::Touch(phase, x, y) = ev {
             return self.touch_finger(*phase, *x, *y); // a finger for the tile that asked for fingers (`shell_scroll.rs`)
         }
+        self.mouse_drag_event(ev); // the button's drag for the app that takes it as a finger's (`shell_scroll.rs`)
         if self.touch_click_swallowed(ev) {
             return;
         }
@@ -2951,7 +2976,12 @@ impl Shell {
 
     /// Clipboard shortcuts first, then the overlay, then the current screen.
     fn dispatch(&mut self, ev: &Event) {
-        self.dispatch_event(ev);
+        // KI-28001: a Ctrl+Tab chord of the dev client is the plain Tab for an app that did not opt in to the second walk key, as a person's keys are
+        let plain = match ev {
+            Event::Key(k @ Key::CtrlTab { .. }) if !self.app_wants_walk() => Some(Event::Key(crate::input::plain_unless_walk(k.clone(), false))),
+            _ => None,
+        };
+        self.dispatch_event(plain.as_ref().unwrap_or(ev));
         // the next key is read with what the open tile wants: Alt+key as its own key only for a tile that shows another computer's program
         crate::input::set_alt_passthrough(self.app_wants_alt());
         // and Ctrl+Tab as the walk key only for an SDK app that opted in to it (F-SDK-9947)
@@ -2998,6 +3028,8 @@ impl Shell {
             Event::Key(Key::Esc) if self.devask.open && self.session.is_some() => self.devask_event(crate::devask::CLOSE),
             // the Gemini voice assistant: its card's buttons, the microphone button, and Esc ends an open session
             Event::Tab(n) if gv_impl::is_click(*n) && self.session.is_some() => self.gv_event(*n),
+            Event::Key(Key::Esc) if self.gv.consent && self.session.is_some() => self.my_consent(gv_impl::CONSENT_NOT_NOW),
+            Event::Key(Key::Esc) if self.gv.menu && self.session.is_some() => self.gv.menu = false,
             Event::Key(Key::Esc) if self.gv.open() && self.session.is_some() => self.gv_stop(),
             // the battery's countdown and plug-in cards answer on every screen; F4 (or the chip) opens the battery popup
             Event::Tab(crate::batterybar::CANCEL) | Event::Tab(crate::batterybar::CARD_OK) => self.battery_card_event(ev),
@@ -3038,6 +3070,9 @@ impl Shell {
             // the host switch of the top bar: the chip, its list and its question
             Event::Tab(n) if Shell::is_hosts_tab(*n) && self.session.is_some() && self.clip.is_none() => self.hosts_event(ev),
             Event::Key(_) if self.hosts_open() && self.clip.is_none() && !self.help => self.hosts_event(ev),
+            // the running-apps switcher (Shift+Super): its rows and card, and every key while it is open
+            Event::Tab(n) if Shell::is_apptree_tab(*n) && self.session.is_some() && self.clip.is_none() => self.apptree_event(ev),
+            Event::Key(_) | Event::Scroll(_) if self.apptree_open() && self.clip.is_none() => self.apptree_event(ev),
             // the popover takes its keys, clicks and the wheel while it is open
             Event::Key(_) | Event::Tab(_) | Event::Scroll(_) if self.devpop.open && self.session.is_some() && self.clip.is_none() && !self.help => self.handle_devpop(ev),
             // F1 opens the help popup anywhere after sign-in; while it is open it takes every key
@@ -3095,6 +3130,8 @@ impl Shell {
                 self.ctx = None;
                 self.open_clipboard_picker()
             }
+            // KI-35600: the right button over the picture of a program (an app that owns it there) is the program's, not the shell's menu
+            Event::MouseRight(x, y) if self.clip.is_none() && self.app_owns_right_click(*x, *y) => self.route(ev),
             Event::MouseRight(x, y) if self.clip.is_none() && self.layout_right_click(*x, *y) => {}
             Event::MouseRight(x, y) if self.clip.is_none() => self.open_context_menu(*x, *y),
             Event::MouseRight(..) => self.open_clipboard_picker(),
@@ -3639,7 +3676,7 @@ impl Shell {
     fn click_inner(&mut self, x: i32, y: i32) {
         let (w, _) = self.size;
         let s = scale_for(w, self.size.1);
-        let hit = self.hits.iter().rev().find(|h| h.rect.contains(x, y)).cloned();
+        let hit = self.hits.iter().rev().find(|h| !h.passive && h.rect.contains(x, y)).cloned();
         if self.ctx.is_some() && self.ring.is_none() && !self.help && matches!(self.shot, Shot::Off) {
             self.handle_ctx(&Event::MouseDown(x, y));
             return;
@@ -4012,7 +4049,7 @@ impl Shell {
             self.refresh_custom();
         }
         self.sync_look();
-        if self.wid_add_event(ev) || self.wid_reader_event(ev) || self.dock_pointer(ev) || self.board_pointer(ev) || self.wid_pointer(ev) {
+        if self.wid_add_event(ev) || self.wid_news_event(ev) || self.wid_reader_event(ev) || self.dock_pointer(ev) || self.board_pointer(ev) || self.wid_pointer(ev) {
             return;
         }
         if let Event::Key(k) = ev {
@@ -4141,7 +4178,16 @@ impl Shell {
                         BarButton::Clipboard => self.open_clipboard_picker(),
                         BarButton::Network => self.toggle_network_panel(),
                         BarButton::Apps => self.go_home(),
-                        BarButton::GemVoice => self.gv_toggle(),
+                        BarButton::GemVoice => {
+                            let r = self.bar_order().iter().position(|b| *b == BarButton::GemVoice).map(|i| header_button_at(w, s, i));
+                            if r.is_some_and(|r| gv_impl::menu_arrow_rect(r, s).contains(*x, *y)) {
+                                self.gv_event(gv_impl::MENU)
+                            } else if r.is_some_and(|r| gv_impl::badge_rect(r, s).contains(*x, *y)) {
+                                self.gv_mode_toggle()
+                            } else {
+                                self.voice_tap()
+                            }
+                        }
                         BarButton::Hosts => self.hosts_event(&Event::Tab(hostswitch_impl::TAB_CHIP)),
                         BarButton::Views => self.views_tab(views_impl::TAB_CHIP),
                         _ => {
@@ -4416,6 +4462,7 @@ impl Shell {
             self.screen = Screen::Launcher;
             self.app_crashed_with(name, Some(pa));
         }
+        self.apptree_frame(g);
         self.draw_tenants(g, w, h, s);
         if let Some(d) = self.hostdlg.as_mut() {
             d.render(g, R::new(0.0, 0.0, w as f32, h as f32), s, tick);
@@ -4515,6 +4562,7 @@ impl Shell {
             let r = draw_remote_capture_sign(g, w, h, s, &text);
             g.hit(r, Event::Tab(914), "Stop the browser's microphone and camera");
         }
+        self.draw_apptree(g, w, h, s);
         if self.help {
             let (title, lines) = self.help_lines();
             draw_help(g, w, h, s, &title, &lines);
@@ -4825,7 +4873,7 @@ impl Shell {
         };
         lines.push(String::new());
         lines.push("Everywhere".to_string());
-        lines.extend(["F1 · this help".to_string(), "F11 or the Home icon · back to the tiles from any app (the gear opens Settings, the speaker sets the volume)".to_string(), "F9 or the bell · your inbox (notifications, tasks, approvals)".to_string(), "F10 or a click on the name IYAKKI · the IYAKKI menu (About, Quick install, Media player, Mac drivers)".to_string(), "F12 or Print Screen · screenshot to the clipboard (click two corners, or Enter for the whole screen), then save a file or close".to_string(), "Esc · back".to_string(), "Ctrl+V · paste".to_string(), "Ctrl+Shift+V or right-click · clipboard history".to_string()]);
+        lines.extend(["F1 · this help".to_string(), "F11 or the Home icon · back to the tiles from any app (the gear opens Settings, the speaker sets the volume)".to_string(), "F9 or the bell · your inbox (notifications, tasks, approvals)".to_string(), "F10 or a click on the name IYAKKI · the IYAKKI menu (About, Quick install, Media player, Mac drivers)".to_string(), "F12 or Print Screen · screenshot to the clipboard (click two corners, or Enter for the whole screen), then save a file or close".to_string(), "Esc · back".to_string(), crate::apps::sdk_apptree::HELP_LINE.to_string(), "Ctrl+V · paste".to_string(), "Ctrl+Shift+V or right-click · clipboard history".to_string()]);
         (format!("Help — {title}"), lines)
     }
 
@@ -4891,9 +4939,35 @@ impl Shell {
                 }
                 BarButton::GemVoice => {
                     let hover = g.hovered(r);
-                    crate::fx::chrome_button(g, r, s * 2.5, hover || self.gv.open(), crate::fx::CYAN);
-                    g.icon(Icon::Mic, r.x + r.w / 2.0, r.y + r.h / 2.0, 22.0 * s, if self.gv.open() { crate::fx::CYAN } else { MUTED });
-                    g.hit(r, Event::Tab(gv_impl::MIC), "Gemini voice (EXPERIMENTAL)");
+                    let state = self.listen_state();
+                    let wake_mode = self.gv.wake_mode;
+                    // red while a session is open (the microphone is on), as the one red band says; amber while the wake phrase waits
+                    let ink = match state {
+                        gv_impl::ListenState::Listening => ERR,
+                        gv_impl::ListenState::WakeArmed => ACCENT_MAIN,
+                        gv_impl::ListenState::Idle => MUTED,
+                    };
+                    crate::fx::chrome_button(g, r, s * 2.5, hover || state != gv_impl::ListenState::Idle, if state == gv_impl::ListenState::Listening { ERR } else { crate::fx::CYAN });
+                    g.icon(Icon::Mic, r.x + r.w / 2.0, r.y + r.h / 2.0, 22.0 * s, ink);
+                    g.hit(r, Event::Tab(gv_impl::MIC), &gv_impl::listen_label(state, wake_mode));
+                    // the mode badge (T by tap, W by the experimental wake phrase)
+                    let b = gv_impl::badge_rect(r, s);
+                    g.circle(b.x + b.w / 2.0, b.y + b.h / 2.0, b.w / 2.0, if wake_mode { ACCENT_MAIN } else { rgb(60, 66, 80) });
+                    let letter = if wake_mode { "W" } else { "T" };
+                    let bs = b.h * 0.7;
+                    let tw = g.text_width(bs, letter, Face::Bold);
+                    g.text(b.x + (b.w - tw) / 2.0, b.y + (b.h - g.line_height(bs, Face::Bold)) / 2.0, bs, TEXT, letter, Face::Bold);
+                    g.hit(b, Event::Tab(gv_impl::MODE), &gv_impl::mode_label(wake_mode));
+                    // the menu arrow (upper right of the button): Dictate, Read aloud, My IYAKKI
+                    let ar = gv_impl::menu_arrow_rect(r, s);
+                    let cs = ar.h * 0.28;
+                    let (cx0, cy0) = (ar.x + ar.w / 2.0, ar.y + ar.h / 2.0);
+                    let (x0, x1, y0, y1) = (cx0 - cs, cx0 + cs, cy0 - cs * 0.5, cy0 + cs * 0.5);
+                    let ink = if self.gv.menu { crate::fx::CYAN } else { MUTED };
+                    g.line(x0, y0, cx0, y1, 1.8 * s, ink);
+                    g.line(cx0, y1, x1, y0, 1.8 * s, ink);
+                    g.hit(ar, Event::Tab(gv_impl::MENU), &gv_impl::menu_label(self.gv.menu));
+                    self.gv.menu_anchor = Some(R::new(r.x, r.y + g.origin_y(), r.w, r.h));
                     continue;
                 }
                 BarButton::Bell => {
@@ -4975,6 +5049,7 @@ impl Shell {
         self.draw_home_page(g, s, &tiles, &rects, page * cap);
         self.draw_widgets(g, s);
         self.draw_dock(g, s);
+        self.draw_wid_news(g, s);
         self.draw_wid_reader(g, s);
         self.draw_wid_add(g, s);
         if pages > 1 {
@@ -4998,7 +5073,7 @@ impl Shell {
         }
         if top_bar {
         g.set_origin_y(-bar_dy);
-        let hint = format!("←/→ choose · Tab group · m move · PgUp/PgDn page · Enter open{} · s settings · v volume · o sign out", if self.views.model.views.len() > 1 { " · the view chip in the top bar switches" } else { "" }) + if power { " · p power" } else { "" } + if crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac { " · Ctrl+Cmd+Q sign out · Ctrl+Cmd+L lock" } else { " · Super+L lock · Ctrl+Win+Q sign out" } + if self.look.topbar.on { "" } else { " · b show the bar" };
+        let hint = format!("←/→ choose · Tab group · m move · PgUp/PgDn page · Enter open{} · s settings · v volume · o sign out", if self.views.model.views.len() > 1 { " · the view chip in the top bar switches" } else { "" }) + if power { " · p power" } else { "" } + if crate::inputprofile::resolved() == iyakki_shared::inputprofile::Resolved::Mac { " · Ctrl+Cmd+Q lock · Ctrl+Shift+Cmd+Q sign out" } else { " · Super+L lock · Ctrl+Win+Q sign out" } + if self.look.topbar.on { "" } else { " · b show the bar" };
         let host = format!("{}  ·  {}", self.env.hostname, self.env.host.detect_env());
         let host_w = g.text_width(14.0 * s, &host, Face::Sans);
         // the key hint sits in the middle when there is room between the host name and the right edge, otherwise it is shortened to the room
@@ -5647,6 +5722,14 @@ pub(crate) mod tests {
         key(sh, Key::Tab);
         typ(sh, "rootpass12");
         key(sh, Key::Enter);
+    }
+
+    /// The person went back to the usual screens (owner 2026-12-16 made the new screens the default of every app that has them, so a test of a usual screen says so):
+    /// every app that is on by default gets its opt-out word for `user`, except the ids of `keep`, which stay the new screens.
+    pub(crate) fn go_classic(sh: &Shell, user: &str, keep: &[&str]) {
+        use iyakki_shared::sdkapps as s;
+        let words: Vec<String> = s::default_ids().into_iter().filter(|id| !keep.contains(id)).map(s::opt_out_word).collect();
+        sh.cx_for_test().unwrap().core.app_data().set(user, s::APP, s::KEY, &words.join(" ")).unwrap();
     }
 
     pub(crate) fn login(sh: &mut Shell, u: &str, p: &str) {
@@ -6412,7 +6495,7 @@ pub(crate) mod tests {
         sh.set_group(Group::Home);
         assert_eq!(names(&sh), vec!["CHAT", "RAG", "SKILLS", "CALENDAR", "TALES", "VOICE", "LAB", "LEARN"]);
         sh.set_group(Group::WebMedia);
-        assert_eq!(names(&sh), vec!["BROWSER", "RADIO", "MEDIA", "CAMERA", "CAMERAS", "PDF"]);
+        assert_eq!(names(&sh), vec!["BROWSER", "RADIO", "MEDIA", "CAMERA", "CAMERAS", "STEREO", "PDF"]);
         sh.set_group(Group::System);
         assert!(names(&sh).contains(&"USERS"));
         key(&mut sh, Key::Char('o'));
@@ -7457,6 +7540,8 @@ pub(crate) mod tests {
         let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         sh.screen = Screen::App(Box::new(Live(flag.clone())), PApp::Chat);
         sh.render(&mut g);
+        // the first heartbeat after sign-in reads the voice settings once and may ask for one redraw (KI-35101)
+        sh.handle(&Event::Tick);
         sh.take_stale();
         sh.handle(&Event::Tick);
         assert!(!sh.take_stale(), "an idle heartbeat draws nothing");
@@ -7916,6 +8001,11 @@ mod battery_impl;
 mod app_tools_impl;
 #[path = "shell_background.rs"]
 mod background_impl;
+#[path = "shell_apptree.rs"]
+mod apptree_impl;
+#[cfg(test)]
+#[path = "shell_apptree_tests.rs"]
+mod apptree_tests;
 #[path = "shell_restart_card.rs"]
 mod restart_card_impl;
 #[cfg(test)]
@@ -8117,6 +8207,10 @@ mod displays_tests;
 mod fnkeys_tests;
 
 #[cfg(test)]
+#[path = "shell_appmouse_tests.rs"]
+mod appmouse_tests;
+
+#[cfg(test)]
 #[path = "shell_scroll_tests.rs"]
 mod scroll_tests;
 
@@ -8140,6 +8234,9 @@ pub(crate) mod wake_tests;
 #[cfg(test)]
 #[path = "shell_gemvoice_tests.rs"]
 pub(crate) mod gv_tests;
+#[cfg(test)]
+#[path = "shell_micmenu_tests.rs"]
+mod micmenu_tests;
 
 #[cfg(test)]
 #[path = "shell_loginbar_tests.rs"]

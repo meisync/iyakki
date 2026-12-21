@@ -212,6 +212,7 @@ fn a_write_a_read_a_list_and_a_delete_travel_over_a_real_local_socket_signed_and
                         (200, format!("<?xml version=\"1.0\"?><ListBucketResult>{items}<IsTruncated>false</IsTruncated></ListBucketResult>").into_bytes())
                     }
                     "GET" => o.get(&key).map_or((404, b"<Error><Code>NoSuchKey</Code></Error>".to_vec()), |v| (200, v.clone())),
+                    "HEAD" => o.get(&key).map_or((404, vec![]), |_| (200, vec![])),
                     _ => (405, vec![]),
                 }
             };

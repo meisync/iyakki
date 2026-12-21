@@ -90,11 +90,20 @@ impl FakeRunner {
 }
 
 impl Runner for FakeRunner {
-    fn run(&self, cwd: &Path, argv: &[String], env: &[(String, String)], _t: Duration, _cap: usize, sink: Option<Sink>) -> Out {
+    fn run(&self, cwd: &Path, argv: &[String], env: &[(String, String)], _t: Duration, cap: usize, sink: Option<Sink>) -> Out {
         self.calls.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(Call { argv: argv.to_vec(), env: env.to_vec(), cwd: cwd.display().to_string() });
         let line = argv.join(" ");
         let out = self.rules.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(k, _)| line.contains(k.as_str())).map(|(_, o)| o.clone());
-        let out = out.unwrap_or_else(|| Out { code: Some(1), stderr: format!("fake runner: no answer for `{line}`"), ..Default::default() });
+        let mut out = out.unwrap_or_else(|| Out { code: Some(1), stderr: format!("fake runner: no answer for `{line}`"), ..Default::default() });
+        // like the real runner: output is cut at `cap` bytes and the answer says so
+        if out.stdout.len() > cap {
+            let mut at = cap;
+            while !out.stdout.is_char_boundary(at) {
+                at -= 1;
+            }
+            out.stdout.truncate(at);
+            out.truncated = true;
+        }
         if let Some(sk) = sink {
             sk.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push_str(&out.combined());
         }

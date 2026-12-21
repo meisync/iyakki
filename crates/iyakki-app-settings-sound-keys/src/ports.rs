@@ -129,6 +129,8 @@ pub struct SoundInfo {
     pub output_line: String,
     pub mixer: bool,
     pub web_mix: bool,
+    /// Player: built-in (new) / aplay (old).
+    pub player_builtin: bool,
     pub highlight_offset_ms: i32,
     pub boost: Vec<BoostRow>,
     /// The mixer of each sound card that has a volume control.
@@ -158,6 +160,8 @@ pub trait SoundPort: Who {
     fn set_muted(&mut self, muted: bool) -> Result<String, String>;
     fn set_mixer(&mut self, on: bool) -> Result<String, String>;
     fn set_web_mix(&mut self, on: bool) -> Result<String, String>;
+    /// Player: built-in (new) when `on`, aplay (old) when off.
+    fn set_player_builtin(&mut self, on: bool) -> Result<String, String>;
     fn set_highlight_offset(&mut self, ms: i32) -> Result<String, String>;
     fn set_boost(&mut self, card: &str, db: u32) -> Result<String, String>;
     fn set_mic(&mut self, id: &str) -> Result<String, String>;
@@ -211,6 +215,7 @@ impl MemSound {
             output_line: "Sound plays on HDMI: PDM-15T (Automatic).".into(),
             mixer: false,
             web_mix: false,
+            player_builtin: false,
             highlight_offset_ms: 0,
             boost: vec![BoostRow { id: "card0".into(), label: "HDA Intel".into(), db: 0 }],
             cards: vec![CardMix { index: 0, label: "HDA Intel PCH".into(), control: "Master".into(), percent: 60, muted: false }],
@@ -264,6 +269,12 @@ impl SoundPort for MemSound {
         s.base.check()?;
         s.info.mixer = on;
         Ok(if on { "Sound mixer on: sounds from several apps can play together. It applies from the next sound.".into() } else { "Sound mixer off: one app at a time, as before. It applies from the next sound.".into() })
+    }
+    fn set_player_builtin(&mut self, on: bool) -> Result<String, String> {
+        let mut s = self.0.borrow_mut();
+        s.base.check()?;
+        s.info.player_builtin = on;
+        Ok(player_said(on).to_string())
     }
     fn set_web_mix(&mut self, on: bool) -> Result<String, String> {
         let mut s = self.0.borrow_mut();
@@ -510,7 +521,7 @@ pub struct InfoRow {
 /// `profile` 0 automatic, 1 Mac, 2 PC; `fn_mode` 0 not changed, 1 media keys first, 2 F-keys first, 3 automatic; `touchbar` 0 default, 1 IYAKKI strip,
 /// 2 the firmware's keys, 3 off; `strips` an index into the sets of strips; `flip` 0 to 3; `iso` and `swap` 0 not changed, 1 on, 2 off; the switches
 /// 0 or 1; `scroll_speed` and the two pointer speeds a percentage; `wheel_lines`, `repeat_delay` and `repeat_rate` an index into the page's lists.
-pub const KEYS: [&str; 22] = ["osk_button","profile", "fn_mode", "tap", "natural", "drag3", "swipe", "swipe_fingers", "smooth", "momentum", "wheel_natural", "scroll_speed", "wheel_lines", "mouse_speed", "pad_speed", "touchbar", "strips", "flip", "iso", "swap", "repeat_delay", "repeat_rate"];
+pub const KEYS: [&str; 23] = ["osk_button","profile", "fn_mode", "tap", "natural", "drag3", "swipe", "swipe_fingers", "touch_swipe", "smooth", "momentum", "wheel_natural", "scroll_speed", "wheel_lines", "mouse_speed", "pad_speed", "touchbar", "strips", "flip", "iso", "swap", "repeat_delay", "repeat_rate"];
 
 pub trait KeyboardPort: Who {
     /// The value of a setting row (see [`KEYS`]; `repeat_rate` too).
@@ -542,7 +553,7 @@ pub struct MemKeyboard(pub Rc<RefCell<KeyboardMem>>);
 impl MemKeyboard {
     pub fn new() -> MemKeyboard {
         let mut values = std::collections::BTreeMap::new();
-        for (k, v) in [("scroll_speed", 100), ("mouse_speed", 100), ("pad_speed", 100), ("tap", 1), ("natural", 1), ("wheel_lines", 2), ("swipe", 1)] {
+        for (k, v) in [("scroll_speed", 100), ("mouse_speed", 100), ("pad_speed", 100), ("tap", 1), ("natural", 1), ("wheel_lines", 2), ("swipe", 1), ("touch_swipe", 1)] {
             values.insert(k.to_string(), v);
         }
         let info = vec![InfoRow { label: "Input profile".into(), value: "Automatic: PC".into(), warn: false }, InfoRow { label: "Apple keyboard driver".into(), value: "not loaded (no Apple keyboard here, or the driver is missing)".into(), warn: false }];
@@ -588,5 +599,14 @@ impl KeyboardPort for MemKeyboard {
         s.base.check()?;
         s.jobs.push(job.to_string());
         Ok(format!("Started: {job}."))
+    }
+}
+
+/// What the page says after the player switch (the same sentence from the fake and the real port).
+pub fn player_said(on: bool) -> &'static str {
+    if on {
+        "Player: built-in (new). IYAKKI writes to the sound card itself; if it cannot open the card, aplay plays. Sound that is playing moves over after a short gap."
+    } else {
+        "Player: aplay (old). Sound that is playing moves over after a short gap."
     }
 }

@@ -25,6 +25,7 @@ struct Fake {
     /// Why changes are refused on every cluster (None: allowed).
     block: Option<&'static str>,
     audit: Mutex<Vec<String>>,
+    dev_ns: Mutex<Option<String>>,
 }
 
 impl Backend for Fake {
@@ -36,6 +37,9 @@ impl Backend for Fake {
     }
     fn audit(&self, a: &str, d: &str) {
         self.audit.lock().unwrap().push(format!("{a} {d}"));
+    }
+    fn default_namespace(&self, _id: &str) -> Result<Option<String>, String> {
+        Ok(self.dev_ns.lock().unwrap().clone())
     }
     fn may_change(&self, _id: &str) -> Result<(), String> {
         self.block.map_or(Ok(()), |b| Err(b.to_string()))
@@ -62,7 +66,7 @@ fn rig(block: Option<&'static str>) -> (K8sExpTools, Arc<Fake>) {
     kube.answer("scale", "scaled");
     kube.answer("delete", "deleted");
     kube.answer("cordon", "cordoned");
-    let f = Arc::new(Fake { kube, block, audit: Mutex::new(vec![]) });
+    let f = Arc::new(Fake { kube, block, audit: Mutex::new(vec![]), dev_ns: Default::default() });
     (K8sExpTools::new(Arc::new(Inner), f.clone()), f)
 }
 
@@ -189,4 +193,26 @@ fn a_change_the_cluster_refuses_comes_back_with_its_reason() {
     f.kube.fail("rollout restart", "Error from server (Forbidden): deployments.apps \"web\" is forbidden");
     let e = t.call(CHANGE, &json!({"action": "restart", "kind": "deployments", "namespace": "shop", "name": "web"})).unwrap_err();
     assert!(e.contains("failed") && e.contains("Forbidden"), "{e}");
+}
+
+/// KI-48312: the chat could not delete what it made: `deployment` (singular) was "not a kind this screen knows" and no namespace meant an error.
+#[test]
+fn the_chat_deletes_what_it_made_with_the_kind_written_either_way_in_the_developer_namespace_with_a_card() {
+    let (t, f) = rig(None);
+    *f.dev_ns.lock().unwrap() = Some("dev-box".into());
+    for (kind, want) in [("deployment", "Delete deployment rtc"), ("Deployment", "Delete deployment rtc"), ("svc", "Delete service rtc"), ("service", "Delete service rtc"), ("ingress", "Delete ingress rtc"), ("configmap", "Delete configmap rtc"), ("job", "Delete job rtc"), ("cronjob", "Delete cronjob rtc")] {
+        let a = json!({"action": "delete", "kind": kind, "name": "rtc"});
+        let card = t.preview(CHANGE, &a).unwrap_or_else(|| panic!("{kind}: no card: {:?}", t.refusal(CHANGE, &a)));
+        assert!(card.contains(want) && card.contains("In the namespace dev-box"), "{kind}: {card}");
+    }
+    assert!(writes(&f).is_empty(), "the cards send nothing");
+    t.call(CHANGE, &json!({"action": "delete", "kind": "deployment", "name": "rtc"})).unwrap();
+    assert!(writes(&f).iter().any(|c| c.contains("-n dev-box delete deployments rtc")), "{:?}", writes(&f));
+    // a namespace named wins; the system namespaces are never changed by chat
+    t.call(CHANGE, &json!({"action": "delete", "kind": "service", "name": "rtc", "namespace": "shop"})).unwrap();
+    assert!(writes(&f).iter().any(|c| c.contains("-n shop delete services rtc")));
+    let e = t.refusal(CHANGE, &json!({"action": "delete", "kind": "deployment", "name": "coredns", "namespace": "kube-system"})).unwrap();
+    assert!(e.contains("system namespace"), "{e}");
+    // a node or a pod is still not deleted with this action
+    assert!(t.refusal(CHANGE, &json!({"action": "delete", "kind": "node", "name": "n1"})).is_some());
 }

@@ -19,6 +19,11 @@ pub const FLAG_FILE: &str = "/etc/iyakki/live-restart.enabled";
 pub const DIR: &str = "/run/iyakki/live-restart";
 /// The new program must report healthy within this many seconds or the old one is started again.
 pub const HEALTH_SECONDS: u64 = 20;
+/// The outside dead-man (KI-28400): a separate process, left by the old program, acts when no health report exists this long after the exec. It is
+/// later than the new program's own watchdog ([`HEALTH_SECONDS`]) so that in the normal failure case (the program runs but is not healthy) it never acts.
+pub const DEADMAN_SECONDS: u64 = HEALTH_SECONDS + 15;
+/// How long the new program may take to answer `--version` in the check before the exec (a real core answers in well under a second).
+pub const PROBE_SECONDS: u64 = 5;
 const FORMAT: u64 = 1;
 
 /// Where things are (a test uses a scratch folder and a fake `/proc`).
@@ -231,6 +236,83 @@ pub fn prepare(p: &Paths, new_exe: &Path, self_exe: &Path, from_version: &str, n
 pub trait Exec {
     /// Only returns when the exec failed.
     fn exec(&self, exe: &Path, args: &[String]) -> io::Error;
+    /// Before anything changes: does the new program start at all? A program that exits at once or hangs would be process 1 and kill the machine
+    /// (`attempted to kill init`) or leave it with no program (KI-28400). The default accepts (the unit tests' fakes).
+    fn probe(&self, _exe: &Path) -> Result<(), String> {
+        Ok(())
+    }
+    /// After the state file is written and just before the exec: leave something outside this process that acts when the new program never reports.
+    fn guard(&self, _p: &Paths) {}
+}
+
+/// Run `exe --version` with a time limit: it must exit with success within `limit` and print something. Anything else (exits with no output, exits
+/// with an error, does not end in time, cannot be started) is a refusal, and nothing has been changed yet.
+pub fn probe_program(exe: &Path, limit: Duration) -> Result<(), String> {
+    let mut child = std::process::Command::new(exe)
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("the new program cannot be started ({e}); the old one keeps running"))?;
+    let start = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("the new program did not answer `--version` within {} s (it hangs); the old one keeps running", limit.as_secs()));
+            }
+            Err(e) => return Err(format!("the new program could not be watched ({e}); the old one keeps running")),
+        }
+    };
+    let mut out = String::new();
+    if let Some(mut so) = child.stdout.take() {
+        let _ = io::Read::read_to_string(&mut so, &mut out);
+    }
+    if !status.success() {
+        return Err(format!("the new program exits with {status} when asked for its version; the old one keeps running"));
+    }
+    if out.trim().is_empty() {
+        return Err("the new program exits at once and prints nothing (not a core); the old one keeps running".into());
+    }
+    Ok(())
+}
+
+/// The sentinel's shell script (KI-28400, docs/development/LIVE-CORE-DEADMAN.md). It waits `seconds`, then looks: a `healthy` file, a state file that
+/// is gone, `rolled-back` or `healthy` mean nothing to do (the new program runs, or the old one is back). Otherwise the phase is still `exec` or
+/// `starting`: the new program never reported and its own watchdog never acted, so one line goes to `log` and `reboot_cmd` runs. The device then
+/// starts the image's own core; a push never reported healthy is not committed (`commit_real` waits for `healthy`), so the broken core is gone.
+pub fn deadman_script(p: &Paths, seconds: u64, log: &Path, reboot_cmd: &str) -> String {
+    let q = |x: &Path| format!("'{}'", x.display().to_string().replace('\'', "'\\''"));
+    format!(
+        "sleep {seconds}; [ -e {healthy} ] && exit 0; grep -Eq '\"phase\": *\"(exec|starting)\"' {state} 2>/dev/null || exit 0; \
+         echo \"$(date +%s) live restart dead-man: no health report after {seconds} s, phase $(grep -Eo '\"phase\": *\"[a-z-]+\"' {state}); restarting\" >> {log} 2>/dev/null; {reboot_cmd}",
+        healthy = q(&p.healthy()),
+        state = q(&p.state()),
+        log = q(log),
+    )
+}
+
+/// What the real sentinel does when it acts: sync, then restart the machine by any way that works (the new program is not there to ask).
+const DEADMAN_REBOOT: &str = "sync; echo 1 > /proc/sys/kernel/sysrq 2>/dev/null; reboot -f 2>/dev/null; echo s > /proc/sysrq-trigger 2>/dev/null; echo b > /proc/sysrq-trigger";
+
+/// Start the sentinel: its own session (the exec does not touch it), no inherited descriptors worth the name, and never waited for.
+pub fn spawn_deadman(p: &Paths, seconds: u64, log: &Path, reboot_cmd: &str) -> io::Result<u32> {
+    use std::os::unix::process::CommandExt;
+    let mut c = std::process::Command::new("sh");
+    c.arg("-c").arg(deadman_script(p, seconds, log, reboot_cmd)).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    // SAFETY: setsid(2) is async-signal-safe and takes no arguments
+    unsafe {
+        c.pre_exec(|| {
+            #[cfg(target_os = "linux")]
+            libc::setsid();
+            Ok(())
+        });
+    }
+    c.spawn().map(|ch| ch.id())
 }
 
 type Hook = Box<dyn Fn() + Send>;
@@ -258,14 +340,28 @@ impl Exec for RealExec {
         run_before_exec_hooks();
         std::os::unix::process::CommandExt::exec(std::process::Command::new(exe).args(args))
     }
+    fn probe(&self, exe: &Path) -> Result<(), String> {
+        probe_program(exe, Duration::from_secs(PROBE_SECONDS))
+    }
+    fn guard(&self, p: &Paths) {
+        let log = Path::new("/var/lib/iyakki").join("live-restart-deadman.log");
+        if let Err(e) = spawn_deadman(p, DEADMAN_SECONDS, &log, DEADMAN_REBOOT) {
+            log::warn!("live restart: the dead-man could not be started ({e})");
+        }
+    }
 }
 
 /// Prepare and exec. Returns only when something failed (nothing is left half done: the state file is removed again).
 pub fn perform(p: &Paths, new_exe: &Path, self_exe: &Path, from_version: &str, now_unix: u64, secret_fds: Vec<i32>, args: &[String], exec: &dyn Exec) -> String {
+    // a program that exits at once or hangs must never become process 1 (KI-28400): look first, change nothing
+    if let Err(e) = exec.probe(new_exe) {
+        return e;
+    }
     let st = match prepare(p, new_exe, self_exe, from_version, now_unix, secret_fds) {
         Ok(s) => s,
         Err(e) => return e,
     };
+    exec.guard(p);
     let err = exec.exec(Path::new(&st.new_exe), args);
     let _ = std::fs::remove_file(p.state());
     format!("the new program could not be started ({err}); the old one keeps running")
@@ -600,18 +696,12 @@ mod tests {
         std::fs::create_dir_all(&p.dir).unwrap();
         // a normal start: nothing is reported
         assert!(!report_healthy_soon(Paths { dir: p.dir.clone(), proc_root: p.proc_root.clone(), flag: p.flag.clone() }, Duration::from_millis(0)));
-        std::thread::sleep(Duration::from_millis(50));
+        // (no thread is started when the process was not live-restarted, so there is nothing to wait for)
         assert!(!p.healthy().exists());
         // the new program of a live restart: the report is written when the shell thread asks
         note_restarted();
         assert!(report_healthy_soon(Paths { dir: p.dir.clone(), proc_root: p.proc_root.clone(), flag: p.flag.clone() }, Duration::from_millis(0)));
-        let __wall = std::time::Instant::now();
-        while __wall.elapsed() < std::time::Duration::from_secs(30) {
-            if p.healthy().exists() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        iyakki_testkit::wait_until(Duration::from_secs(30), || p.healthy().exists());
         assert!(p.healthy().exists(), "the health file is there");
         RESTARTED.store(false, std::sync::atomic::Ordering::SeqCst);
     }
@@ -720,6 +810,153 @@ mod tests {
         assert!(msg.contains("old one keeps running"), "{msg}");
         assert!(read_state(&p).is_none());
         assert!(!reboot_needed(&p), "a failed exec is not a rollback");
+    }
+
+    fn script_program(s: &Scratch, name: &str, body: &str) -> PathBuf {
+        let f = s.0.join(name);
+        std::fs::write(&f, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+        f
+    }
+
+    /// KI-28400: a stub that exits at once is process 1 of a machine that panics (`attempted to kill init`); a stub that hangs leaves nobody to
+    /// watch. The check before the exec refuses both, and a program that answers `--version` passes.
+    #[test]
+    fn the_check_before_the_exec_refuses_a_program_that_exits_at_once_fails_or_hangs() {
+        let s = Scratch::new("probe");
+        let quick = Duration::from_secs(1);
+        let silent = script_program(&s, "silent", "exit 0");
+        assert!(probe_program(&silent, quick).unwrap_err().contains("prints nothing"));
+        let failing = script_program(&s, "failing", "echo boom; exit 3");
+        assert!(probe_program(&failing, quick).unwrap_err().contains("exits with"));
+        let hanging = script_program(&s, "hanging", "sleep 30"); // flaky-ok: a program that hangs is the case under test; the probe kills it at its limit
+        let t = std::time::Instant::now();
+        assert!(probe_program(&hanging, quick).unwrap_err().contains("hangs"));
+        assert!(t.elapsed() < Duration::from_secs(5), "the hanging stub is killed at the limit"); // flaky-ok: a bound five times the limit, far from the 30 s the stub would hang
+        assert!(probe_program(&s.0.join("missing"), quick).unwrap_err().contains("cannot be started"));
+        let good = script_program(&s, "good", "echo iyakki 1.2.3");
+        assert!(probe_program(&good, quick).is_ok());
+    }
+
+    struct Refusing;
+    impl Exec for Refusing {
+        fn exec(&self, _exe: &Path, _args: &[String]) -> io::Error {
+            panic!("the exec must not be reached when the check refuses")
+        }
+        fn probe(&self, _exe: &Path) -> Result<(), String> {
+            Err("stub exits at once".into())
+        }
+        fn guard(&self, _p: &Paths) {
+            panic!("no sentinel for a refused push")
+        }
+    }
+
+    #[test]
+    fn a_refused_check_changes_nothing_no_state_no_copy_no_exec() {
+        let s = Scratch::new("refused");
+        let p = s.paths(true);
+        let (new, old) = (s.program("new"), s.program("old"));
+        let msg = perform(&p, &new, &old, "1", 1, vec![], &[], &Refusing);
+        assert_eq!(msg, "stub exits at once");
+        assert!(read_state(&p).is_none() && !p.previous().exists());
+    }
+
+    /// The sentinel is started after the state file exists and before the exec (it reads the state), and not for a rollback.
+    #[test]
+    fn the_sentinel_is_started_after_the_state_is_written_and_before_the_exec() {
+        let s = Scratch::new("guarded");
+        let p = s.paths(true);
+        let (new, old) = (s.program("new"), s.program("old"));
+        struct Order(RefCell<Vec<String>>, PathBuf);
+        impl Exec for Order {
+            fn exec(&self, _e: &Path, _a: &[String]) -> io::Error {
+                self.0.borrow_mut().push("exec".into());
+                io::Error::other("returns")
+            }
+            fn guard(&self, _p: &Paths) {
+                self.0.borrow_mut().push(format!("guard state={}", self.1.exists()));
+            }
+        }
+        let ex = Order(RefCell::new(vec![]), p.state());
+        perform(&p, &new, &old, "1", 1, vec![], &[], &ex);
+        assert_eq!(ex.0.borrow().as_slice(), ["guard state=true", "exec"]);
+        let ex2 = Order(RefCell::new(vec![]), p.state());
+        prepare(&p, &new, &old, "1", 2, vec![]).unwrap();
+        rollback(&p, &ex2, &[]);
+        assert_eq!(ex2.0.borrow().as_slice(), ["exec"], "a rollback starts no sentinel");
+    }
+
+    fn run_deadman(s: &Scratch, p: &Paths, setup: impl Fn(&Paths)) -> (bool, String) {
+        let _ = std::fs::remove_dir_all(&p.dir);
+        std::fs::create_dir_all(&p.dir).unwrap();
+        setup(p);
+        let mark = s.0.join("rebooted");
+        let log = s.0.join("deadman.log");
+        let _ = std::fs::remove_file(&mark);
+        let _ = std::fs::remove_file(&log);
+        let script = deadman_script(p, 0, &log, &format!("touch '{}'", mark.display()));
+        assert!(std::process::Command::new("sh").arg("-c").arg(script).status().unwrap().success());
+        (mark.exists(), std::fs::read_to_string(&log).unwrap_or_default())
+    }
+
+    /// KI-28400: the sentinel's decision, run for real with `sh` (the reboot is a `touch`).
+    #[test]
+    fn the_sentinel_restarts_the_device_only_when_the_new_program_never_reported_and_never_rolled_back() {
+        let s = Scratch::new("deadman");
+        let p = s.paths(true);
+        let (new, old) = (s.program("new"), s.program("old"));
+        let prep = |p: &Paths| {
+            prepare(p, &s.program("new"), &s.program("old"), "1", 1, vec![]).unwrap();
+        };
+        let _ = (&new, &old);
+        // hang before any watchdog: phase exec, nothing else
+        let (rebooted, log) = run_deadman(&s, &p, prep);
+        assert!(rebooted, "phase exec and no healthy file: restart");
+        assert!(log.contains("exec") && log.contains("dead-man"), "{log}");
+        // the new program read the state and then hung
+        let (rebooted, _) = run_deadman(&s, &p, |p| {
+            prep(p);
+            begin_as_self(p);
+        });
+        assert!(rebooted, "phase starting and no healthy file: restart");
+        // healthy file
+        let (rebooted, log) = run_deadman(&s, &p, |p| {
+            prep(p);
+            std::fs::write(p.healthy(), b"ok\n").unwrap();
+        });
+        assert!(!rebooted && log.is_empty());
+        // healthy phase
+        assert!(!run_deadman(&s, &p, |p| {
+            prep(p);
+            mark_healthy(p).unwrap();
+            std::fs::remove_file(p.healthy()).unwrap();
+        })
+        .0);
+        // the watchdog rolled back: the old program runs
+        assert!(!run_deadman(&s, &p, |p| {
+            prep(p);
+            rollback(p, &FakeExec::default(), &[]);
+        })
+        .0);
+        // the exec failed and the state was removed again
+        assert!(!run_deadman(&s, &p, |_| {}).0);
+    }
+
+    fn begin_as_self(p: &Paths) {
+        let mut st = read_state(p).unwrap();
+        st.phase = Phase::Starting;
+        write_state(p, &st).unwrap();
+    }
+
+    #[test]
+    fn the_real_sentinel_is_a_separate_process_that_acts_on_its_own() {
+        let s = Scratch::new("deadman-real");
+        let p = s.paths(true);
+        prepare(&p, &s.program("new"), &s.program("old"), "1", 1, vec![]).unwrap();
+        let mark = s.0.join("rebooted");
+        let pid = spawn_deadman(&p, 1, &s.0.join("log"), &format!("touch '{}'", mark.display())).unwrap();
+        assert_ne!(pid, std::process::id());
+        iyakki_testkit::wait_until(Duration::from_secs(10), || mark.exists());
     }
 
     #[test]
@@ -850,6 +1087,15 @@ mod tests {
         assert_eq!(pid_before, pid_after, "an exec keeps the process id");
     }
 
+    /// The real exec and nothing else: the "new program" of this test is a copy of the shell, which does not answer `--version` (dash exits with 2), and the check before the
+    /// exec (`probe_program`, KI-28400) has its own tests; the dead-man sentinel is left out too, a test must never leave a machine restart armed.
+    struct RealExecOnly;
+    impl Exec for RealExecOnly {
+        fn exec(&self, exe: &Path, args: &[String]) -> io::Error {
+            RealExec.exec(exe, args)
+        }
+    }
+
     #[test]
     fn child_entry() {
         if std::env::var("IYAKKI_LR_CHILD").is_err() {
@@ -864,7 +1110,7 @@ mod tests {
         std::env::set_var("IYAKKI_LR_FD", fd.to_string());
         let new = PathBuf::from(std::env::var("IYAKKI_LR_NEW").unwrap());
         let script = std::env::var("IYAKKI_LR_SCRIPT").unwrap();
-        let msg = perform(&p, &new, &new, "test", 1, vec![fd], &[script], &RealExec);
+        let msg = perform(&p, &new, &new, "test", 1, vec![fd], &[script], &RealExecOnly);
         println!("exec returned: {msg}");
     }
 }

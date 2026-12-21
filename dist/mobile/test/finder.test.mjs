@@ -21,20 +21,20 @@ function network(up) {
 }
 
 test('only private ranges are accepted and the size is bounded', () => {
-  for (const ok of ['10.0.0.0/24', '192.168.68.0/24', '172.16.5.0/24', '172.31.255.0/24', '10.8.0.0/22', '192.168.1.7/32']) assert.ok(F.hosts(F.parseCidr(ok)).hosts, ok);
+  for (const ok of ['10.0.0.0/24', '192.168.52.0/24', '172.16.5.0/24', '172.31.255.0/24', '10.8.0.0/22', '192.168.1.7/32']) assert.ok(F.hosts(F.parseCidr(ok)).hosts, ok);
   for (const bad of ['8.8.8.0/24', '172.32.0.0/24', '172.15.0.0/24', '100.64.0.0/24', '1.1.1.1/32', '0.0.0.0/0', '192.169.0.0/24', '11.0.0.0/24']) assert.equal(F.hosts(F.parseCidr(bad)).error, 'private', bad);
   for (const big of ['10.0.0.0/8', '10.0.0.0/21', '192.168.0.0/16']) assert.equal(F.hosts(F.parseCidr(big)).error, 'big', big);
   const g = F.hosts(F.parseCidr('10.1.4.0/22')).hosts;
   assert.deepEqual([g.length, g[0], g[g.length - 1]], [1022, '10.1.4.1', '10.1.7.254']);
-  const s = F.hosts(F.parseCidr('192.168.68.0/24')).hosts;
-  assert.deepEqual([s.length, s[0], s[s.length - 1]], [254, '192.168.68.1', '192.168.68.254']);
+  const s = F.hosts(F.parseCidr('192.168.52.0/24')).hosts;
+  assert.deepEqual([s.length, s[0], s[s.length - 1]], [254, '192.168.52.1', '192.168.52.254']);
   assert.deepEqual(F.hosts(F.parseCidr('192.168.1.7/32')).hosts, ['192.168.1.7']);
-  assert.equal(F.hosts(F.parseCidr('192.168.68.77/24')).hosts.length, 254);
+  assert.equal(F.hosts(F.parseCidr('192.168.52.77/24')).hosts.length, 254);
 });
 
 test('a range is read strictly', () => {
   for (const bad of ['', '10.0.0.0', '10.0.0.0/', '10.0.0.0/33', '10.0.0.0/-1', '10.0.0/24', '10.0.0.256/24', 'ten/24', '10.0.0.0/24 ', '10.0.0.0/24/1', '10.0.0.0/ 24', '::1/64']) assert.equal(F.parseCidr(bad), null, JSON.stringify(bad));
-  assert.equal(F.cidrText(F.parseCidr('192.168.68.5/24')), '192.168.68.0/24');
+  assert.equal(F.cidrText(F.parseCidr('192.168.52.5/24')), '192.168.52.0/24');
   assert.ok(F.isPrivate('10.1.2.3') && F.isPrivate('172.20.0.1') && F.isPrivate('192.168.0.1'));
   assert.ok(!F.isPrivate('127.0.0.1') && !F.isPrivate('169.254.1.1') && !F.isPrivate('100.100.100.100') && !F.isPrivate('224.0.0.1') && !F.isPrivate('nonsense'));
   assert.ok(F.parseRanges('10.8.0.0/24, 192.168.1.0/24').ranges.length === 2);
@@ -45,8 +45,8 @@ test('a range is read strictly', () => {
 });
 
 test('the ranges come from the phone own private addresses as /24s and never a public one', () => {
-  const r = F.rangesOfAddresses(['192.168.68.66', '10.8.0.5', '8.8.4.4', '127.0.0.1', '192.168.68.99', '172.20.1.2', '169.254.3.3']);
-  assert.deepEqual(r.map(F.cidrText), ['192.168.68.0/24', '10.8.0.0/24', '172.20.1.0/24']);
+  const r = F.rangesOfAddresses(['192.168.52.66', '10.8.0.5', '8.8.4.4', '127.0.0.1', '192.168.52.99', '172.20.1.2', '169.254.3.3']);
+  assert.deepEqual(r.map(F.cidrText), ['192.168.52.0/24', '10.8.0.0/24', '172.20.1.0/24']);
   assert.deepEqual(F.rangesOfAddresses([]), []);
 });
 
@@ -61,11 +61,11 @@ test('an answer is read for its five facts and nothing else', () => {
 });
 
 test('a scan looks at every host and port once, 32 at a time, and finds the computers', async () => {
-  const n = network({ '192.168.68.20:8443': answerText('Desk'), '192.168.68.31:9443': answerText('Laptop') });
+  const n = network({ '192.168.52.20:8443': answerText('Desk'), '192.168.52.31:9443': answerText('Laptop') });
   const progress = [];
-  const r = await F.scan({ probe: n.probe, ranges: [F.parseCidr('192.168.68.0/24')], ports: [8443, 9443], cancel: { cancelled: false }, onProgress: (p) => progress.push(p.done) });
+  const r = await F.scan({ probe: n.probe, ranges: [F.parseCidr('192.168.52.0/24')], ports: [8443, 9443], cancel: { cancelled: false }, onProgress: (p) => progress.push(p.done) });
   assert.equal(r.probed, 508);
-  assert.deepEqual(r.found.map((f) => [f.addr, f.name]), [['192.168.68.20:8443', 'Desk'], ['192.168.68.31:9443', 'Laptop']]);
+  assert.deepEqual(r.found.map((f) => [f.addr, f.name]), [['192.168.52.20:8443', 'Desk'], ['192.168.52.31:9443', 'Laptop']]);
   assert.equal(new Set(n.asked).size, 508, 'each host and port once');
   assert.ok(n.asked.every((a) => F.isPrivate(a.split(':')[0])), 'only private addresses');
   assert.ok(n.peak() <= 32 && n.peak() > 1, 'peak ' + n.peak());
@@ -108,22 +108,22 @@ test('a look that fails or answers nonsense is not a computer and the words are 
 const spanOf = (s) => F.spanText(s);
 
 test('the default range is the one /24 of the own address, .2 to .254', () => {
-  for (const [a, t] of [['192.168.68.64', '192.168.68.2 to 192.168.68.254'], ['192.168.68.1', '192.168.68.2 to 192.168.68.254'], ['10.8.0.5', '10.8.0.2 to 10.8.0.254'], ['172.20.3.255', '172.20.3.2 to 172.20.3.254']]) {
+  for (const [a, t] of [['192.168.52.64', '192.168.52.2 to 192.168.52.254'], ['192.168.52.1', '192.168.52.2 to 192.168.52.254'], ['10.8.0.5', '10.8.0.2 to 10.8.0.254'], ['172.20.3.255', '172.20.3.2 to 172.20.3.254']]) {
     const s = F.defaultSpan(a);
     assert.equal(spanOf(s), t, a);
     const h = F.spanHosts(s).hosts;
     assert.deepEqual([h.length, h[0], h[h.length - 1]], [253, ...t.split(' to ')]);
   }
-  const h = F.spanHosts(F.defaultSpan('192.168.68.64'), '192.168.68.64').hosts;
-  assert.ok(h.length === 252 && !h.includes('192.168.68.64') && !h.includes('192.168.68.1') && !h.includes('192.168.68.0') && !h.includes('192.168.68.255'));
+  const h = F.spanHosts(F.defaultSpan('192.168.52.64'), '192.168.52.64').hosts;
+  assert.ok(h.length === 252 && !h.includes('192.168.52.64') && !h.includes('192.168.52.1') && !h.includes('192.168.52.0') && !h.includes('192.168.52.255'));
   for (const p of ['8.8.8.8', '100.64.0.5', '127.0.0.1', '169.254.1.1', 'nonsense']) assert.equal(F.defaultSpan(p), null, p);
 });
 
 test('a typed From and To are private, ordered and at most 1022 hosts', () => {
-  assert.equal(F.spanHosts(F.parseSpan('192.168.68.10', '192.168.68.20').span).hosts.length, 11);
-  assert.equal(F.spanHosts(F.parseSpan('192.168.68.5', '192.168.68.5').span).hosts.length, 1);
-  assert.match(F.parseSpan('192.168.68.20', '192.168.68.10').error, /From must not be after To/);
-  for (const [a, b] of [['8.8.8.1', '8.8.8.9'], ['192.168.68.1', '8.8.8.9'], ['100.64.0.1', '100.64.0.9'], ['172.15.255.250', '172.16.0.5'], ['10.255.255.1', '172.16.0.5']]) assert.match(F.parseSpan(a, b).error, /Only private/, a + b);
+  assert.equal(F.spanHosts(F.parseSpan('192.168.52.10', '192.168.52.20').span).hosts.length, 11);
+  assert.equal(F.spanHosts(F.parseSpan('192.168.52.5', '192.168.52.5').span).hosts.length, 1);
+  assert.match(F.parseSpan('192.168.52.20', '192.168.52.10').error, /From must not be after To/);
+  for (const [a, b] of [['8.8.8.1', '8.8.8.9'], ['192.168.52.1', '8.8.8.9'], ['100.64.0.1', '100.64.0.9'], ['172.15.255.250', '172.16.0.5'], ['10.255.255.1', '172.16.0.5']]) assert.match(F.parseSpan(a, b).error, /Only private/, a + b);
   for (const [a, b] of [['', '10.0.0.5'], ['10.0.0.5', ''], ['10.0.0', '10.0.0.5'], ['10.0.0.5', 'ten'], ['10.0.0.5 ', '10.0.0.9'], ['10.0.0.256', '10.0.1.9']]) assert.match(F.parseSpan(a, b).error, /network range/, a + b);
   assert.equal(F.spanHosts(F.parseSpan('10.0.0.1', '10.0.3.254').span).hosts.length, 1022);
   assert.match(F.spanHosts(F.parseSpan('10.0.0.1', '10.0.4.1').span).error, /too many/);
@@ -132,12 +132,12 @@ test('a typed From and To are private, ordered and at most 1022 hosts', () => {
 });
 
 test('the order of the ranges: saved computer, VPN route, Wi-Fi, tunnel', () => {
-  const src = { saved: ['192.168.68.102'], routes: ['192.168.68.0/22', '10.9.0.0/24'], wifi: ['192.168.1.40'], tunnel: ['10.8.0.6'] };
+  const src = { saved: ['192.168.52.102'], routes: ['192.168.52.0/22', '10.9.0.0/24'], wifi: ['192.168.1.40'], tunnel: ['10.8.0.6'] };
   const c = F.candidates(src);
-  assert.deepEqual(c.map((x) => x.why + ':' + spanOf(x.span)), ['saved:192.168.68.2 to 192.168.68.254', 'route:10.9.0.2 to 10.9.0.254', 'wifi:192.168.1.2 to 192.168.1.254', 'tunnel:10.8.0.2 to 10.8.0.254']);
-  assert.ok(c[0].words.includes('192.168.68.102') && /vpn/i.test(c[1].words));
+  assert.deepEqual(c.map((x) => x.why + ':' + spanOf(x.span)), ['saved:192.168.52.2 to 192.168.52.254', 'route:10.9.0.2 to 10.9.0.254', 'wifi:192.168.1.2 to 192.168.1.254', 'tunnel:10.8.0.2 to 10.8.0.254']);
+  assert.ok(c[0].words.includes('192.168.52.102') && /vpn/i.test(c[1].words));
   const r = F.candidates({ ...src, saved: [] });
-  assert.deepEqual([r[0].why, spanOf(r[0].span)], ['route', '192.168.68.2 to 192.168.68.254']);
+  assert.deepEqual([r[0].why, spanOf(r[0].span)], ['route', '192.168.52.2 to 192.168.52.254']);
   const w = F.candidates({ saved: [], routes: [], wifi: src.wifi, tunnel: src.tunnel });
   assert.deepEqual([w[0].why, w.length], ['wifi', 2]);
   assert.equal(F.candidates({ tunnel: src.tunnel })[0].why, 'tunnel');
@@ -145,10 +145,10 @@ test('the order of the ranges: saved computer, VPN route, Wi-Fi, tunnel', () => 
 
 test('only private /22 to /30 routes count, a saved address inside a route wins, and doubles and public addresses are dropped', () => {
   const bad = ['0.0.0.0/0', '8.8.8.0/24', '100.64.0.0/10', '192.168.0.0/16', '10.0.0.0/8'];
-  const c = F.candidates({ saved: [], routes: bad, wifi: ['192.168.68.64'], tunnel: [] });
+  const c = F.candidates({ saved: [], routes: bad, wifi: ['192.168.52.64'], tunnel: [] });
   assert.deepEqual(c.map((x) => x.why), ['wifi']);
-  const c2 = F.candidates({ saved: ['192.168.70.5'], routes: ['192.168.68.0/22'], wifi: [], tunnel: [] });
-  assert.deepEqual(c2.map((x) => spanOf(x.span)), ['192.168.70.2 to 192.168.70.254', '192.168.68.2 to 192.168.68.254']);
+  const c2 = F.candidates({ saved: ['192.168.70.5'], routes: ['192.168.52.0/22'], wifi: [], tunnel: [] });
+  assert.deepEqual(c2.map((x) => spanOf(x.span)), ['192.168.70.2 to 192.168.70.254', '192.168.52.2 to 192.168.52.254']);
   assert.deepEqual(F.candidates({ saved: ['8.8.8.8'], wifi: ['127.0.0.1'], tunnel: ['100.64.1.1'] }), []);
   const many = Array.from({ length: 9 }, (_, i) => `10.1.${i + 1}.5`);
   const c3 = F.candidates({ saved: many });
@@ -157,8 +157,8 @@ test('only private /22 to /30 routes count, a saved address inside a route wins,
 });
 
 test('a scan of a host list keeps the bounds', async () => {
-  const n = network({ '192.168.68.20:8443': answerText('Desk') });
-  const hs = F.spanHosts(F.defaultSpan('192.168.68.64'), '192.168.68.64').hosts;
+  const n = network({ '192.168.52.20:8443': answerText('Desk') });
+  const hs = F.spanHosts(F.defaultSpan('192.168.52.64'), '192.168.52.64').hosts;
   const r = await F.scan({ probe: n.probe, hosts: hs, ports: [8443], cancel: {} });
   assert.deepEqual([r.probed, r.found.length], [252, 1]);
   assert.ok(n.peak() <= 32);

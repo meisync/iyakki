@@ -80,14 +80,14 @@ fn while_a_change_waits_for_keep_or_undo_the_countdown_is_read_again_every_two_s
     h.tick(2_100);
     assert_eq!(mem.reads(), start + 1);
     assert!(has_text(&h.record(), "keep it within 50 seconds"), "{:?}", h.record().texts());
-    // the change is kept: the app slows down to the half-minute rhythm
+    // the change is kept: the app slows down to the three-second rhythm
     mem.set_facts(facts_with(|_| {}));
     h.tick(4_200);
     assert_eq!(mem.reads(), start + 2);
     assert!(!h.app.waiting());
-    heartbeats(&mut h, 4_300, 30_000, 100);
-    assert_eq!(mem.reads(), start + 2, "no read in the half minute after");
-    h.tick(34_300);
+    heartbeats(&mut h, 4_300, 7_100, 100);
+    assert_eq!(mem.reads(), start + 2, "no read in the three seconds after");
+    h.tick(7_300);
     assert_eq!(mem.reads(), start + 3);
 }
 
@@ -151,4 +151,16 @@ fn a_finger_reads_again_and_opens_the_rules_after_a_change() {
     assert_eq!(mem.reads(), 3);
     tap(&mut h, "Open the rules");
     assert_eq!(mem.opened(), 1);
+}
+
+#[test]
+fn a_rule_added_by_another_route_shows_on_the_open_screen_within_three_seconds_without_a_key_ki_9762() {
+    let mem = MemFirewall::new(facts_with(|_| {}));
+    let mut h = host(&mem, 800, 480);
+    let before = h.app.lines().to_vec();
+    h.tick(100);
+    mem.set_facts(facts_with(|f| f.open_rules += 1));
+    // heartbeats of 100 ms for three seconds: the engine's event may not arrive (the dev route), the timer must still show it
+    heartbeats(&mut h, 200, 3_100, 100);
+    assert_ne!(h.app.lines(), &before[..], "the new rule is on the screen within 3 s");
 }

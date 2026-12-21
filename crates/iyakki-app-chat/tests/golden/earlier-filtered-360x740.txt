@@ -1,27 +1,33 @@
-iyakki-display-list 1 360 740
+iyakki-display-list 3 360 740
 grad 0 0 360 740 16181fff 0b0c11ff
 text 8 8 20 eaedf4ff bold New%20chat
-rrect 8 39 72.5 24 8 4f8cffff
-text 22.5 43.5 15 000000ff bold Close
-hit 8 39 72.5 24 11 button Close
-rrect 84.5 39 98.6 24 8 4f8cffff
-text 99 43.5 15 000000ff bold New%20chat
-hit 84.5 39 98.6 24 10 button New%20chat
-rrect 187.1 39 124.7 24 8 15171fff
-text 201.6 43.5 15 9ea5b7ff bold Delete%20chat
-hit 187.1 39 124.7 24 24 button Delete%20chat
-rrect 8 69 344 663 10 0c0e13ff
-rrect 271.5 77 72.5 24 8 1c1f28ff
-text 286 81.5 15 eaedf4ff bold Clear
-hit 271.5 77 72.5 24 3001 button Clear
-rrect 16 77 249.5 24 6 11131aff
-outline 16 77 249.5 24 6 2 4f8cffff
-text 26 81.5 15 eaedf4ff regular weath
-rect 68.25 81.5 2 18 4f8cffff
-hit 16 77 249.5 24 3000 field Search
-rrect 16 107 328 24 6 1f222bff
-outline 16 107 328 24 6 2 4f8cffff
-text 271.65 112.5 13 9ea5b7ff regular completed
-text 52.5 111.5 15 eaedf4ff regular what%20is%20the%20weather
-hit 16 107 328 24 3008 item what%20is%20the%20weather
+rrect 272 8 24 24 8 4f8cffff
+path - 000000ff 1.5 M278.54:14.54;L289.46:25.46
+path - 000000ff 1.5 M289.46:14.54;L278.54:25.46
+hit 272 8 24 24 11 button Close
+rrect 300 8 24 24 8 4f8cffff
+path - 000000ff 1.5 M312:14.15;L312:25.85
+path - 000000ff 1.5 M306.15:20;L317.85:20
+hit 300 8 24 24 10 button New%20chat
+rrect 328 8 24 24 8 15171fff
+path - 9ea5b7ff 1.5 M332.98:15.32;L347.02:15.32
+path - 9ea5b7ff 1.5 M337.66:15.32;L337.66:12.98;L342.34:12.98;L342.34:15.32
+path - 9ea5b7ff 1.5 M334.93:15.32;L335.71:27.41;L344.29:27.41;L345.07:15.32
+path - 9ea5b7ff 1.5 M338.44:18.439999;L338.44:24.29
+path - 9ea5b7ff 1.5 M341.56:18.439999;L341.56:24.29
+hit 328 8 24 24 24 button Delete%20chat
+rrect 8 41 344 691 10 0c0e13ff
+rrect 271.5 49 72.5 24 8 1c1f28ff
+text 286 53.5 15 eaedf4ff bold Clear
+hit 271.5 49 72.5 24 3001 button Clear
+rrect 16 49 249.5 24 6 11131aff
+outline 16 49 249.5 24 6 2 4f8cffff
+text 26 53.5 15 eaedf4ff regular weath
+rect 68.25 53.5 2 18 4f8cffff
+hit 16 49 249.5 24 3000 field Search
+rrect 16 79 328 24 6 1f222bff
+outline 16 79 328 24 6 2 4f8cffff
+text 271.65 84.5 13 9ea5b7ff regular completed
+text 52.5 83.5 15 eaedf4ff regular what%20is%20the%20weather
+hit 16 79 328 24 3008 item what%20is%20the%20weather
 text 16 710 12 9ea5b7ff regular 1%20of%202

@@ -1,0 +1,51 @@
+iyakki-display-list 1 360 740
+grad 0 0 360 740 16181fff 0b0c11ff
+rrect 12 12 81.2 24 8 1c1f28ff
+text 26.5 16.5 15 eaedf4ff bold Camera
+hit 12 12 81.2 24 800 button Camera
+rrect 97.2 12 81.2 24 8 7ca4f6ff
+text 111.7 16.5 15 000000ff bold Stereo
+hit 97.2 12 81.2 24 801 button Stereo
+rrect 182.4 12 107.299995 24 8 1c1f28ff
+text 196.9 16.5 15 eaedf4ff bold Calibrate
+hit 182.4 12 107.299995 24 802 button Calibrate
+rrect 12 44 336 684 8 15171fff
+clip 12 44 336 684
+text 18 50 15 eaedf4ff bold Stereo%3A%20Stereo%20Camera
+rrect 18 76.5 72.5 24 8 7ca4f6ff
+text 32.5 81 15 000000ff bold Depth
+hit 18 76.5 72.5 24 700 button Depth
+rrect 94.5 76.5 55.1 24 8 1c1f28ff
+text 109 81 15 eaedf4ff bold Map
+hit 94.5 76.5 55.1 24 701 button Map
+rrect 153.6 76.5 72.5 24 8 1c1f28ff
+text 168.1 81 15 eaedf4ff bold Setup
+hit 153.6 76.5 72.5 24 702 button Setup
+rrect 18 104.5 63.8 24 8 7ca4f6ff
+text 32.5 109 15 000000ff bold Left
+hit 18 104.5 63.8 24 703 button Left
+rrect 85.8 104.5 72.5 24 8 1c1f28ff
+text 100.3 109 15 eaedf4ff bold Right
+hit 85.8 104.5 72.5 24 704 button Right
+rrect 162.3 104.5 72.5 24 8 1c1f28ff
+text 176.8 109 15 eaedf4ff bold Depth
+hit 162.3 104.5 72.5 24 705 button Depth
+image 18 290.9 324 162 rgba 16 8 1 Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv9aWlr/Wlpa/1paWv8=
+hit 18 290.9 324 162 712 image Picture%3A%20tap%20two%20corners%20of%20a%20box%20to%20measure%20it
+outline 147.6 355.7 64.8 32.4 0 1 74d6a0ff
+text 18 615.3 13 eaedf4ff regular Distance%202.01%20m%20%C2%B1%200.06%20m%20%2890%25%20of%20the%20box%20had
+text 18 632.2 13 eaedf4ff regular depth%29.%20estimate%20only%3A%20the%20camera%20is%20not
+text 18 649.10004 13 eaedf4ff regular calibrated%20yet
+rrect 18 670 185.59999 24 8 1c1f28ff
+text 32.5 674.5 15 eaedf4ff bold Measure%20the%20centre
+hit 18 670 185.59999 24 706 button Measure%20the%20centre
+rrect 207.59999 670 89.899994 24 8 7ca4f6ff
+text 222.09999 674.5 15 000000ff bold Mark%20it
+hit 207.59999 670 89.899994 24 707 button Mark%20it
+rrect 18 698 133.4 24 8 1c1f28ff
+text 32.5 702.5 15 eaedf4ff bold Find%20objects
+hit 18 698 133.4 24 708 button Find%20objects
+rrect 155.4 698 107.299995 24 8 1c1f28ff
+text 169.9 702.5 15 eaedf4ff bold Clear%20box
+hit 155.4 698 107.299995 24 709 button Clear%20box
+endclip

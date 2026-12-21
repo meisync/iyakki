@@ -1486,6 +1486,11 @@ impl UiApp for StoreApp {
         true
     }
 
+    /// KI-26001: Page Up, Page Down, Home and End scroll the long pages (Setup, Installed, the details) as the rows say; a host gives those keys only to an app that asks.
+    fn wants_all_keys(&self) -> bool {
+        true
+    }
+
     fn wants_keyboard(&self) -> bool {
         self.setup_search_focused()
     }

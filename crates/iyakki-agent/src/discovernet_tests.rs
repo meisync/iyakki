@@ -138,19 +138,19 @@ fn the_cli_help_lists_discover_and_says_it_is_read_only() {
 
 #[test]
 fn the_plan_defaults_to_one_24_of_a_saved_computer_then_this_computers_own_and_follows_from_to_or_a_subnet() {
-    let own = [ip("192.168.68.64")];
+    let own = [ip("192.168.52.64")];
     // a saved computer comes first, this computer's own address is left out of the hosts
     let p = plan(None, None, None, &[ip("10.8.0.9")], &own).unwrap();
     assert!(p.words.contains("10.8.0.2 to 10.8.0.254") && p.words.contains("saved computer"), "{}", p.words);
     assert_eq!((p.hosts.len(), p.hosts[0]), (253, ip("10.8.0.2")));
     // nothing saved: this computer's own /24, and its own address is not looked at
     let q = plan(None, None, None, &[], &own).unwrap();
-    assert_eq!((q.hosts.len(), q.hosts[0], *q.hosts.last().unwrap()), (252, ip("192.168.68.2"), ip("192.168.68.254")));
-    assert!(!q.hosts.contains(&own[0]) && q.words.starts_with("Looking at 192.168.68.2 to 192.168.68.254"));
+    assert_eq!((q.hosts.len(), q.hosts[0], *q.hosts.last().unwrap()), (252, ip("192.168.52.2"), ip("192.168.52.254")));
+    assert!(!q.hosts.contains(&own[0]) && q.words.starts_with("Looking at 192.168.52.2 to 192.168.52.254"));
     // From and To win, and follow the rules
-    let r = plan(None, Some("192.168.68.10"), Some("192.168.68.20"), &[ip("10.8.0.9")], &own).unwrap();
+    let r = plan(None, Some("192.168.52.10"), Some("192.168.52.20"), &[ip("10.8.0.9")], &own).unwrap();
     assert_eq!(r.hosts.len(), 11);
-    assert_eq!(plan(None, Some("192.168.68.20"), Some("192.168.68.10"), &[], &own).unwrap_err(), DiscoverError::BadRange);
+    assert_eq!(plan(None, Some("192.168.52.20"), Some("192.168.52.10"), &[], &own).unwrap_err(), DiscoverError::BadRange);
     assert_eq!(plan(None, Some("8.8.8.1"), Some("8.8.8.9"), &[], &own).unwrap_err(), DiscoverError::NotPrivate);
     assert_eq!(plan(None, Some("10.0.0.1"), Some("10.0.4.1"), &[], &own).unwrap_err(), DiscoverError::TooBig);
     assert_eq!(plan(None, Some("10.0.0.1"), None, &[], &own).unwrap_err(), DiscoverError::BadRange, "one of the two is not enough");

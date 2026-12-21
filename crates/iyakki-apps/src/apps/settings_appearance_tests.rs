@@ -212,16 +212,17 @@ fn the_type_keys_set_line_height_letter_spacing_and_tabular_figures_per_person_a
 fn t_and_capital_t_switch_edit_and_cli_to_their_sdk_versions_and_back_audited_and_the_rows_say_which() {
     let cx = admin("ap-sdk");
     let mut a = SettingsApp::new(&cx).on(Tab::Appearance);
-    assert!(!crate::apps::sdk_apps::chosen(&cx, "edit") && !crate::apps::sdk_apps::chosen(&cx, "cli"), "the usual screens are the default");
+    // owner 2026-12-16: EDIT opens the new screens by default; CLI waits for the person (KI-4040)
+    assert!(crate::apps::sdk_apps::chosen(&cx, "edit") && !crate::apps::sdk_apps::chosen(&cx, "cli"), "EDIT is the default, CLI is not");
     press(&mut a, &cx, 't');
-    assert!(crate::apps::sdk_apps::chosen(&cx, "edit") && !crate::apps::sdk_apps::chosen(&cx, "cli"));
+    assert!(!crate::apps::sdk_apps::chosen(&cx, "edit") && !crate::apps::sdk_apps::chosen(&cx, "cli"), "t takes EDIT back to the usual screen");
     press(&mut a, &cx, 'T');
     assert!(crate::apps::sdk_apps::chosen(&cx, "cli"));
     let log = cx.audit.recent(20).join("\n");
-    assert!(log.contains("settings.display.sdk_apps edit on") && log.contains("settings.display.sdk_apps cli on"), "{log}");
+    assert!(log.contains("settings.display.sdk_apps edit off") && log.contains("settings.display.sdk_apps cli on"), "{log}");
     press(&mut a, &cx, 't');
-    assert!(!crate::apps::sdk_apps::chosen(&cx, "edit") && crate::apps::sdk_apps::chosen(&cx, "cli"), "t again takes EDIT back to the usual screen");
-    assert!(cx.audit.recent(20).join("\n").contains("settings.display.sdk_apps edit off"));
+    assert!(crate::apps::sdk_apps::chosen(&cx, "edit") && crate::apps::sdk_apps::chosen(&cx, "cli"), "t again brings the new EDIT back");
+    assert!(cx.audit.recent(20).join("\n").contains("settings.display.sdk_apps edit on"));
     // the page draws with both rows at the sizes the other pages are held to
     for (w, h) in [(1280, 720), (360, 740)] {
         let g = draw(&mut a, &cx, w, h);
@@ -249,7 +250,7 @@ fn keys_6_to_8_switch_calendar_runs_and_chat_to_their_sdk_versions_and_back_audi
         assert!(crate::apps::sdk_apps::chosen(&cx, id), "{key} switches {id} on");
     }
     // each switch left the others as they were, and EDIT and CLI are untouched
-    assert!(!crate::apps::sdk_apps::chosen(&cx, "edit") && !crate::apps::sdk_apps::chosen(&cx, "cli"));
+    assert!(crate::apps::sdk_apps::chosen(&cx, "edit") && !crate::apps::sdk_apps::chosen(&cx, "cli"));
     press(&mut a, &cx, '7');
     assert!(!crate::apps::sdk_apps::chosen(&cx, "runs") && crate::apps::sdk_apps::chosen(&cx, "calendar") && crate::apps::sdk_apps::chosen(&cx, "chat"));
     let log = cx.audit.recent(40).join("\n");

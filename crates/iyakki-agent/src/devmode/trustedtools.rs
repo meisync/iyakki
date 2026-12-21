@@ -163,7 +163,7 @@ pub fn status(dm: &DevMode, policy: &Policy, name: &str) -> String {
             Some(t) => format!("trusted for {} only ({})", if t.level == TrustLevel::Patches { "patches" } else { "everything" }, until(t.until)),
             None => "asks each time".to_string(),
         };
-        let life = dm.trusted_lifetime(&k.name).map_or(String::new(), |l| format!(" [lifetime: {}]", match l { "forever" => "forever, until revoked", "4h" => "4 hours", _ => "until developer mode is off or sign-out" }));
+        let life = dm.trusted_lifetime(&k.name).map_or(String::new(), |l| format!(" [lifetime: {}]", match l { "forever" => "forever, until revoked", "kept" => "until you switch it off", "4h" => "4 hours", _ => "until developer mode is off or sign-out" }));
         out.push_str(&format!("{}: {line}{life}\n", k.name));
     }
     if out.is_empty() { "No computer is paired.".into() } else { out }

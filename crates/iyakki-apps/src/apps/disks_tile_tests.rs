@@ -800,7 +800,7 @@ fn stick_with_data() -> Fx {
     let mut f = admin();
     let sys = iyakki_disksx::disks_helper::FakeSys::with_programs(&["e2fsck", "resize2fs", "mkfs.exfat", "mkntfs", "ntfsresize"]);
     f.eng.set_tools(Arc::new(iyakki_disksx::disks_fmt::ProcTools::new(sys, "/none")));
-    let (a, c) = (f.app.who.clone(), Confirm { typed: "sdc".into(), second: true });
+    let (a, c) = (f.app.who.clone(), Confirm { typed: "sdc".into(), second: true, ..Default::default() });
     f.app.engine.apply_partition(&a, "sdc", &PartOp::NewTable(Table::Gpt), &c, &|_, _| {}).unwrap();
     f.app.engine.apply_partition(&a, "sdc", &PartOp::Add { size_bytes: Some(40 << 20), fs: Some(FormatFs::Ext4), label: "data".into() }, &c, &|_, _| {}).unwrap();
     f.app.engine.forget();

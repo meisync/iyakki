@@ -210,3 +210,33 @@ fn the_cut_sentence_names_the_connection_and_the_opposite_tool() {
     let s = cut_sentence("Wi-Fi HomeNet on wlan0", "wifi_join for HomeNet again");
     assert_eq!(s, "This will cut the connection you are using now: Wi-Fi HomeNet on wlan0. A chat session has no Revert button, so the change cannot be undone from the chat; to go back, ask for wifi_join for HomeNet again.");
 }
+
+/// F-SDK-3300 (real status file, 2026-12-20): the card of `internet_share_set stop` while sharing is on and devices are connected. The sharing
+/// service's status file is written in the data folder with the same writer the service uses and read back by the card from the real file, so
+/// the number of connected devices is the one on disk. Nothing is made up but the service itself, which is not running.
+/// To remove: delete this test.
+#[test]
+fn stopping_sharing_with_devices_connected_names_how_many_lose_it_from_the_status_file_on_disk() {
+    use iyakki_shared::sharing::{control::write_status, Client, State, Status};
+    let r = rig("sharecut", true);
+    let (c, d) = world("sharecut", SCAN);
+    let t = tools(&r, entries(&r.env, c, reader()));
+    let client = |n: &str, ip: &str| Client { name: n.into(), ip: ip.into(), mac: "aa:bb:cc:dd:ee:ff".into(), expires_in: 600 };
+    let on = |clients: Vec<Client>| Status { state: State::On, uplink: "eth0".into(), downstream: "wlan0 hotspot".into(), clients, ..Status::default() };
+    // no status file at all: sharing is not on, nothing is cut
+    assert!(t.preview("internet_share_set", &json!({"action": "stop"})).unwrap().contains("not on"));
+    write_status(&r.env.dir, &on(vec![client("phone", "10.0.0.2")])).unwrap();
+    let one = t.preview("internet_share_set", &json!({"action": "stop"})).unwrap();
+    assert!(one.contains("This will cut the connection you are using now: the internet shared from eth0 through wlan0 hotspot; 1 connected device loses it at once"), "{one}");
+    assert!(one.contains("no Revert button") && one.contains("internet_share_set with action start"), "{one}");
+    write_status(&r.env.dir, &on(vec![client("phone", "10.0.0.2"), client("laptop", "10.0.0.3"), client("tv", "10.0.0.4")])).unwrap();
+    let three = t.preview("internet_share_set", &json!({"action": "stop"})).unwrap();
+    assert!(three.contains("3 connected devices lose it at once"), "{three}");
+    // the card is words only: no address or name of a device, and the status was not changed by reading it
+    assert!(!three.contains("10.0.0.") && !three.contains("laptop"), "{three}");
+    assert_eq!(iyakki_shared::sharing::control::read_status(&r.env.dir).clients.len(), 3);
+    // sharing that failed or was switched off is not "on": nothing to cut
+    write_status(&r.env.dir, &Status { state: State::Off, ..on(vec![client("phone", "10.0.0.2")]) }).unwrap();
+    assert!(t.preview("internet_share_set", &json!({"action": "stop"})).unwrap().contains("not on"));
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -23,7 +23,8 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 | Crate | sleep | elapsed | port | env | cwd | static | tmpname | stubsleep | attempts | cluster | risky total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | iyakki-accounts | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-agent | 134 / 344 | 61 / 48 | 9 / 115 | 6 / 35 | 0 / 0 | 31 / 26 | 1 / 0 | 18 / 58 | 15 / 0 | 0 / 2 | 275 |
+| iyakki-agent | 132 / 345 | 61 / 49 | 9 / 116 | 6 / 33 | 0 / 0 | 31 / 28 | 1 / 0 | 18 / 61 | 15 / 0 | 0 / 5 | 273 |
+| iyakki-app-chat | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-app-flows | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-app-lab | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-app-learn | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
@@ -32,17 +33,17 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 | iyakki-app-system | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-app-tales | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-approot | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-apps | 127 / 218 | 7 / 38 | 2 / 7 | 0 / 38 | 0 / 0 | 15 / 21 | 2 / 1 | 2 / 25 | 57 / 1 | 0 / 0 | 212 |
+| iyakki-apps | 127 / 218 | 7 / 39 | 2 / 7 | 0 / 38 | 0 / 0 | 15 / 23 | 2 / 1 | 2 / 27 | 57 / 1 | 0 / 0 | 212 |
 | iyakki-archive | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
 | iyakki-battery | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-bindelta | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 3 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 3 |
 | iyakki-board-model | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
 | iyakki-camdetect | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-chatrun | 4 / 2 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 6 |
+| iyakki-chatrun | 3 / 2 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 5 |
 | iyakki-clock | 0 / 0 | 0 / 0 | 0 / 0 | 4 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 4 |
 | iyakki-compose | 0 / 14 | 0 / 1 | 0 / 0 | 0 / 65 | 0 / 0 | 0 / 12 | 0 / 0 | 0 / 8 | 0 / 1 | 0 / 0 | 0 |
 | iyakki-connect | 4 / 1 | 0 / 0 | 1 / 0 | 0 / 2 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 5 |
-| iyakki-core | 2 / 12 | 4 / 3 | 0 / 0 | 1 / 4 | 0 / 0 | 2 / 1 | 0 / 0 | 1 / 23 | 0 / 0 | 0 / 0 | 10 |
+| iyakki-core | 2 / 11 | 4 / 4 | 0 / 0 | 0 / 5 | 0 / 0 | 2 / 1 | 0 / 0 | 1 / 25 | 0 / 0 | 0 / 0 | 9 |
 | iyakki-core-api | 0 / 1 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-core-browser | 0 / 3 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-core-fake | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
@@ -64,14 +65,14 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 | iyakki-proxy | 6 / 2 | 8 / 1 | 2 / 0 | 0 / 0 | 0 / 0 | 1 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 17 |
 | iyakki-qr | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-regex | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
-| iyakki-remote | 73 / 53 | 4 / 15 | 0 / 1 | 1 / 3 | 0 / 0 | 3 / 7 | 0 / 0 | 1 / 2 | 0 / 0 | 0 / 0 | 82 |
+| iyakki-remote | 73 / 53 | 4 / 16 | 0 / 1 | 1 / 3 | 0 / 0 | 3 / 7 | 0 / 0 | 1 / 2 | 0 / 0 | 0 / 0 | 82 |
 | iyakki-rfb | 1 / 3 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
 | iyakki-rtsp | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-schema | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-sdk-emulator | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-sdk-tile | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
 | iyakki-settings-devices | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-shared | 9 / 4 | 1 / 0 | 1 / 0 | 0 / 3 | 0 / 0 | 0 / 4 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 11 |
+| iyakki-shared | 8 / 5 | 1 / 0 | 1 / 0 | 0 / 3 | 0 / 0 | 0 / 5 | 0 / 0 | 0 / 3 | 0 / 0 | 0 / 1 | 10 |
 | iyakki-shell | 27 / 37 | 3 / 7 | 0 / 0 | 0 / 2 | 0 / 0 | 11 / 13 | 0 / 0 | 1 / 2 | 8 / 0 | 0 / 0 | 50 |
 | iyakki-site-apps | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-sshfs | 4 / 7 | 1 / 0 | 1 / 6 | 0 / 0 | 0 / 0 | 1 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 7 |
@@ -89,10 +90,10 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 | iyakki-tile-pdf | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-tile-system | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-tlsprov | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-ui-bin | 0 / 5 | 0 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-ui-client | 0 / 1 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
-| iyakki-ui-rpc | 0 / 5 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
-| iyakki-ui-sdk | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
+| iyakki-ui-bin | 0 / 5 | 0 / 4 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
+| iyakki-ui-client | 0 / 1 | 0 / 2 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1 |
+| iyakki-ui-rpc | 0 / 5 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
+| iyakki-ui-sdk | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
 | iyakki-uikit | 0 / 1 | 2 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 2 |
 | iyakki-usb | 2 / 0 | 1 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 3 |
 | iyakki-usbwrite | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
@@ -100,38 +101,38 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 | iyakki-wasm | 0 / 2 | 2 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 2 |
 | iyakki-web | 4 / 6 | 1 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 6 |
 | iyakki-webview | 4 / 4 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 4 |
-| **all** | 434 / 767 | 114 / 134 | 21 / 129 | 12 / 154 | 0 / 0 | 79 / 119 | 5 / 1 | 23 / 138 | 84 / 3 | 1 / 3 | 773 |
+| **all** | 430 / 768 | 114 / 143 | 21 / 130 | 11 / 153 | 0 / 0 | 78 / 126 | 5 / 1 | 23 / 147 | 84 / 3 | 1 / 6 | 767 |
 
 ## Risky hits
 
-### iyakki-agent (275)
+### iyakki-agent (273)
 
 * `sleep` crates/iyakki-agent/src/accessbroker_tests.rs:77: `std::thread::sleep(Duration::from_millis(1));`
 * `sleep` crates/iyakki-agent/src/accessbroker_tests.rs:117: `std::thread::sleep(Duration::from_millis(20));`
-* `attempts` crates/iyakki-agent/src/agent.rs:3833: `for _ in 0..200 {`
-* `sleep` crates/iyakki-agent/src/agent.rs:3838: `std::thread::sleep(Duration::from_millis(10));`
-* `sleep` crates/iyakki-agent/src/agent.rs:3862: `std::thread::sleep(Duration::from_millis(10));`
+* `attempts` crates/iyakki-agent/src/agent.rs:4231: `for _ in 0..200 {`
+* `sleep` crates/iyakki-agent/src/agent.rs:4236: `std::thread::sleep(Duration::from_millis(10));`
+* `sleep` crates/iyakki-agent/src/agent.rs:4260: `std::thread::sleep(Duration::from_millis(10));`
 * `env` crates/iyakki-agent/src/assistant_wire_tests.rs:96: `std::env::set_var("IYAKKI_TEST_WIRE_KEY", "wire-test-key-0123456789");`
 * `sleep` crates/iyakki-agent/src/assistant_wire_tests.rs:208: `std::thread::sleep(Duration::from_millis(200));`
 * `sleep` crates/iyakki-agent/src/assistant_wire_tests.rs:274: `std::thread::sleep(Duration::from_millis(500));`
 * `sleep` crates/iyakki-agent/src/assistant_wire_tests.rs:286: `std::thread::sleep(Duration::from_millis(50));`
 * `sleep` crates/iyakki-agent/src/assistrun_tests.rs:62: `std::thread::sleep(Duration::from_millis(self.first_delay));`
 * `sleep` crates/iyakki-agent/src/assistrun_tests.rs:65: `std::thread::sleep(Duration::from_millis(*pause));`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:483: `assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:498: `assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:507: `assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:859: `std::thread::sleep(self.pause);`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:1057: `assert!(t0.elapsed() < Duration::from_secs(2));`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:1620: `std::thread::sleep(Duration::from_millis(100));`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:1638: `std::thread::sleep(Duration::from_millis(100));`
-* `attempts` crates/iyakki-agent/src/assistrun_tests.rs:1674: `for _ in 0..200 {`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:1678: `std::thread::sleep(Duration::from_millis(20));`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:2161: `assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:2194: `assert!(t0.elapsed() < Duration::from_secs(1), "{:?}", t0.elapsed());`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:2214: `std::thread::sleep(Duration::from_millis(100));`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:3540: `std::thread::sleep(Duration::from_millis(400));`
-* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:3676: `assert!(t.elapsed() < Duration::from_secs(5));`
-* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:3700: `std::thread::sleep(Duration::from_millis(300));`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:490: `assert!(t0.elapsed() < Duration::from_secs(3), "{:?}", t0.elapsed());`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:505: `assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:514: `assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:896: `std::thread::sleep(self.pause);`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:1094: `assert!(t0.elapsed() < Duration::from_secs(2));`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:1657: `std::thread::sleep(Duration::from_millis(100));`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:1675: `std::thread::sleep(Duration::from_millis(100));`
+* `attempts` crates/iyakki-agent/src/assistrun_tests.rs:1711: `for _ in 0..200 {`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:1715: `std::thread::sleep(Duration::from_millis(20));`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:2199: `assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:2232: `assert!(t0.elapsed() < Duration::from_secs(1), "{:?}", t0.elapsed());`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:2252: `std::thread::sleep(Duration::from_millis(100));`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:3578: `std::thread::sleep(Duration::from_millis(400));`
+* `elapsed` crates/iyakki-agent/src/assistrun_tests.rs:3714: `assert!(t.elapsed() < Duration::from_secs(5));`
+* `sleep` crates/iyakki-agent/src/assistrun_tests.rs:3738: `std::thread::sleep(Duration::from_millis(300));`
 * `sleep` crates/iyakki-agent/src/audiosink_stream.rs:242: `std::thread::sleep(Duration::from_millis(900));`
 * `sleep` crates/iyakki-agent/src/browserlive_tests.rs:31: `std::thread::sleep(Duration::from_millis(700));`
 * `sleep` crates/iyakki-agent/src/browserlive_tests.rs:148: `std::thread::sleep(Duration::from_secs(3));`
@@ -164,8 +165,8 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `stubsleep` crates/iyakki-agent/src/childgone_tests.rs:129: `assert!(crate::clis::run_quiet("sh", &["-c", "sleep 5"], 1).unwrap_err().contains("did not finish"));`
 * `sleep` crates/iyakki-agent/src/clientmedia/card.rs:112: `std::thread::sleep(Duration::from_millis(10));`
 * `sleep` crates/iyakki-agent/src/clientmedia/tests.rs:366: `std::thread::sleep(Duration::from_millis(20));`
-* `env` crates/iyakki-agent/src/clis.rs:1935: `std::env::remove_var("npm_config_prefix");`
-* `env` crates/iyakki-agent/src/clis.rs:2658: `std::env::set_var("PATH", before);`
+* `env` crates/iyakki-agent/src/clis.rs:2019: `std::env::remove_var("npm_config_prefix");`
+* `env` crates/iyakki-agent/src/clis.rs:2869: `std::env::set_var("PATH", before);`
 * `sleep` crates/iyakki-agent/src/cloudfiles.rs:672: `std::thread::sleep(std::time::Duration::from_millis(20));`
 * `tmpname` crates/iyakki-agent/src/cloudlaunch.rs:144: `let e = execute(&l, &p, &std::env::temp_dir().join("iyakki-launch-ro"), &mut |_| panic!("nothing is applied"), &mut |_| panic!("nothing is p`
 * `port` crates/iyakki-agent/src/cloudlisten_h2serve_tests.rs:415: `let dead = TcpListener::bind("127.0.0.1:0").unwrap();`
@@ -177,14 +178,14 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-agent/src/cloudlisten_tests.rs:1922: `std::thread::sleep(Duration::from_millis(200));`
 * `port` crates/iyakki-agent/src/cloudrotate.rs:413: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
 * `port` crates/iyakki-agent/src/cloudvaultlink.rs:183: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
-* `elapsed` crates/iyakki-agent/src/cluster.rs:940: `assert!(t.elapsed() < Duration::from_secs(2));`
-* `static` crates/iyakki-agent/src/contract_local/mod.rs:130: `static HUB: OnceLock<Mutex<HashMap<String, Arc<Core>>>> = OnceLock::new();`
-* `sleep` crates/iyakki-agent/src/contract_local/uiserve.rs:816: `std::thread::sleep(Duration::from_millis(300));`
-* `sleep` crates/iyakki-agent/src/devmode/cli_adb.rs:781: `std::thread::sleep(Duration::from_secs(2));`
-* `sleep` crates/iyakki-agent/src/devmode/cli_adb.rs:851: `std::thread::sleep(Duration::from_secs(1));`
-* `static` crates/iyakki-agent/src/devmode/cli_adb.rs:901: `pub static INTERRUPT: AtomicBool = AtomicBool::new(false);`
-* `sleep` crates/iyakki-agent/src/devmode/cli_adb.rs:1119: `Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(30)),`
-* `static` crates/iyakki-agent/src/devmode/mod.rs:815: `static H: OnceLock<Mutex<Handoff>> = OnceLock::new();`
+* `elapsed` crates/iyakki-agent/src/cluster.rs:949: `assert!(t.elapsed() < Duration::from_secs(2));`
+* `static` crates/iyakki-agent/src/contract_local/mod.rs:132: `static HUB: OnceLock<Mutex<HashMap<String, Arc<Core>>>> = OnceLock::new();`
+* `sleep` crates/iyakki-agent/src/contract_local/uiserve.rs:822: `std::thread::sleep(Duration::from_millis(300));`
+* `sleep` crates/iyakki-agent/src/devmode/cli_adb.rs:862: `std::thread::sleep(Duration::from_secs(2));`
+* `sleep` crates/iyakki-agent/src/devmode/cli_adb.rs:932: `std::thread::sleep(Duration::from_secs(1));`
+* `static` crates/iyakki-agent/src/devmode/cli_adb.rs:982: `pub static INTERRUPT: AtomicBool = AtomicBool::new(false);`
+* `sleep` crates/iyakki-agent/src/devmode/cli_adb.rs:1203: `Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(30)),`
+* `static` crates/iyakki-agent/src/devmode/mod.rs:864: `static H: OnceLock<Mutex<Handoff>> = OnceLock::new();`
 * `sleep` crates/iyakki-agent/src/devmode/tty_tests.rs:111: `std::thread::sleep(Duration::from_millis(400));`
 * `stubsleep` crates/iyakki-agent/src/devmode/tty_tests.rs:138: `let id = exec_tty(&r, &k, &p, sid, "sleep 1; stty size", "24", "80");`
 * `stubsleep` crates/iyakki-agent/src/devmode/tty_tests.rs:148: `let o = call(&r, &k, &p, "POST", "/v1/dev/shell/exec", &[("sid", &s)], b"sleep 1").unwrap();`
@@ -193,7 +194,6 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `attempts` crates/iyakki-agent/src/edittest_tests.rs:123: `for _ in 0..300 {`
 * `sleep` crates/iyakki-agent/src/edittest_tests.rs:128: `std::thread::sleep(std::time::Duration::from_millis(10));`
 * `stubsleep` crates/iyakki-agent/src/edittest_tests.rs:131: `let r = crate::procowner::as_user(&who, || run(&script(&d, "sleep 1; echo 'test x::a ... ok'"), 30, &AtomicBool::new(false)));`
-* `sleep` crates/iyakki-agent/src/embedassist_wire_tests.rs:183: `std::thread::sleep(Duration::from_millis(10));`
 * `elapsed` crates/iyakki-agent/src/embedcameras_tests.rs:113: `assert!(t.elapsed() < Duration::from_secs(8), "no picture; {:?}", r.cams.list(user, "app").first().map(|c| (c.status, c.detail.clone())));`
 * `elapsed` crates/iyakki-agent/src/embedcameras_tests.rs:209: `assert!(t.elapsed() < Duration::from_secs(6), "the stream stayed open with nobody looking");`
 * `sleep` crates/iyakki-agent/src/embedcameras_tests.rs:225: `std::thread::sleep(Duration::from_millis(30));`
@@ -205,8 +205,8 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `elapsed` crates/iyakki-agent/src/embedmedia_tests.rs:522: `assert!(t.elapsed() < iyakki_testkit::BUDGET, "no early picture after play");`
 * `stubsleep` crates/iyakki-agent/src/exec.rs:305: `std::fs::write(&script, "#!/bin/sh\nif [ \"$1\" = sleep ]; then sleep 5; fi\nif [ \"$1\" = fail ]; then echo oops >&2; exit 3; fi\nif [ \"$1`
 * `elapsed` crates/iyakki-agent/src/exec.rs:325: `assert!(t.elapsed() < Duration::from_secs(4));`
-* `elapsed` crates/iyakki-agent/src/extagent/tests.rs:1554: `assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());`
-* `elapsed` crates/iyakki-agent/src/extagent/tests.rs:1565: `assert!(started.elapsed() < Duration::from_secs(5));`
+* `elapsed` crates/iyakki-agent/src/extagent/tests.rs:1654: `assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());`
+* `elapsed` crates/iyakki-agent/src/extagent/tests.rs:1665: `assert!(started.elapsed() < Duration::from_secs(5));`
 * `sleep` crates/iyakki-agent/src/flows/browser_tests.rs:152: `std::thread::sleep(Duration::from_millis(10));`
 * `attempts` crates/iyakki-agent/src/flows/browser_tests.rs:179: `for _ in 0..200 {`
 * `sleep` crates/iyakki-agent/src/flows/browser_tests.rs:184: `std::thread::sleep(Duration::from_millis(10));`
@@ -245,15 +245,14 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-agent/src/hostvoice.rs:285: `std::thread::sleep(Duration::from_millis(200));`
 * `sleep` crates/iyakki-agent/src/hostvoice.rs:300: `std::thread::sleep(Duration::from_millis(200));`
 * `sleep` crates/iyakki-agent/src/instance.rs:87: `std::thread::sleep(std::time::Duration::from_millis(40));`
-* `sleep` crates/iyakki-agent/src/jobs.rs:762: `std::thread::sleep(Duration::from_millis(1500));`
-* `stubsleep` crates/iyakki-agent/src/jobs.rs:871: `let job = j.start("alice", &sh(&t, "sess", "sleep 5"), &ok).unwrap();`
-* `elapsed` crates/iyakki-agent/src/jobs.rs:914: `assert!(t0.elapsed() < Duration::from_secs(5));`
-* `stubsleep` crates/iyakki-agent/src/jobs.rs:982: `j.start("alice", &sh(&t, "dl", "printf '\\033[32mDownloading\\033[0m 10%%\\rDownloading 63%%'; sleep 5"), &ok).unwrap();`
-* `stubsleep` crates/iyakki-agent/src/jobs.rs:1000: `j.start("alice", &sh(&t, "noisy", "i=0; while [ $i -lt 3000 ]; do echo \"line number $i with some padding text\"; i=$((i+1)); done; sleep 1"`
-* `stubsleep` crates/iyakki-agent/src/jobs.rs:1115: `j.start("alice", &sh(&t, "quick", "sleep 0.3"), &ok).unwrap();`
-* `elapsed` crates/iyakki-agent/src/jobs.rs:1122: `assert!(still.running() && t1.elapsed() < Duration::from_secs(5));`
-* `attempts` crates/iyakki-agent/src/jobs.rs:1185: `for _ in 0..100 {`
-* `sleep` crates/iyakki-agent/src/jobs.rs:1190: `std::thread::sleep(std::time::Duration::from_millis(20));`
+* `stubsleep` crates/iyakki-agent/src/jobs.rs:887: `let job = j.start("alice", &sh(&t, "sess", "sleep 5"), &ok).unwrap();`
+* `elapsed` crates/iyakki-agent/src/jobs.rs:930: `assert!(t0.elapsed() < Duration::from_secs(5));`
+* `stubsleep` crates/iyakki-agent/src/jobs.rs:998: `j.start("alice", &sh(&t, "dl", "printf '\\033[32mDownloading\\033[0m 10%%\\rDownloading 63%%'; sleep 5"), &ok).unwrap();`
+* `stubsleep` crates/iyakki-agent/src/jobs.rs:1016: `j.start("alice", &sh(&t, "noisy", "i=0; while [ $i -lt 3000 ]; do echo \"line number $i with some padding text\"; i=$((i+1)); done; sleep 1"`
+* `stubsleep` crates/iyakki-agent/src/jobs.rs:1131: `j.start("alice", &sh(&t, "quick", "sleep 0.3"), &ok).unwrap();`
+* `elapsed` crates/iyakki-agent/src/jobs.rs:1138: `assert!(still.running() && t1.elapsed() < Duration::from_secs(5));`
+* `attempts` crates/iyakki-agent/src/jobs.rs:1201: `for _ in 0..100 {`
+* `sleep` crates/iyakki-agent/src/jobs.rs:1206: `std::thread::sleep(std::time::Duration::from_millis(20));`
 * `stubsleep` crates/iyakki-agent/src/jobtools_tests.rs:108: `assert!(jt.describe("job_start", &json!({"command": "sleep 5", "label": "nap"})).contains("start a detached job “nap”"));`
 * `stubsleep` crates/iyakki-agent/src/jobtools_tests.rs:109: `let pv = jt.preview("job_start", &json!({"command": "sleep 5"})).unwrap();`
 * `stubsleep` crates/iyakki-agent/src/jobtools_tests.rs:110: `assert!(pv.contains("sleep 5") && pv.contains("detached"), "{pv}");`
@@ -271,13 +270,13 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-agent/src/mediaqueue.rs:623: `std::thread::sleep(delay);`
 * `sleep` crates/iyakki-agent/src/mixer/clock.rs:163: `c2.sleep(Duration::from_millis(50));`
 * `sleep` crates/iyakki-agent/src/mixer/clock.rs:185: `let t = std::thread::spawn(move || c3.sleep(Duration::from_secs(10)));`
-* `sleep` crates/iyakki-agent/src/mixer/mod.rs:613: `clock.sleep(written - elapsed - lead);`
-* `static` crates/iyakki-agent/src/mixer/mod.rs:700: `static GLOBAL: OnceLock<Mixer> = OnceLock::new();`
-* `static` crates/iyakki-agent/src/mixer/mod.rs:704: `static LEVELS: Mutex<BTreeMap<String, u32>> = Mutex::new(BTreeMap::new());`
-* `static` crates/iyakki-agent/src/mixer/mod.rs:733: `static ENABLED: AtomicBool = AtomicBool::new(false);`
-* `static` crates/iyakki-agent/src/mixer/mod.rs:775: `static ROUTE_GATE: std::sync::RwLock<()> = std::sync::RwLock::new(());`
-* `static` crates/iyakki-agent/src/mixer/mod.rs:776: `static PINNED_OFF: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);`
-* `static` crates/iyakki-agent/src/mixer/mod.rs:777: `static OWNER: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);`
+* `sleep` crates/iyakki-agent/src/mixer/mod.rs:627: `clock.sleep(written - elapsed - lead);`
+* `static` crates/iyakki-agent/src/mixer/mod.rs:719: `static GLOBAL: OnceLock<Mixer> = OnceLock::new();`
+* `static` crates/iyakki-agent/src/mixer/mod.rs:723: `static LEVELS: Mutex<BTreeMap<String, u32>> = Mutex::new(BTreeMap::new());`
+* `static` crates/iyakki-agent/src/mixer/mod.rs:752: `static ENABLED: AtomicBool = AtomicBool::new(false);`
+* `static` crates/iyakki-agent/src/mixer/mod.rs:797: `static ROUTE_GATE: std::sync::RwLock<()> = std::sync::RwLock::new(());`
+* `static` crates/iyakki-agent/src/mixer/mod.rs:798: `static PINNED_OFF: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);`
+* `static` crates/iyakki-agent/src/mixer/mod.rs:799: `static OWNER: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);`
 * `sleep` crates/iyakki-agent/src/mixer/sink_audioqueue.rs:339: `std::thread::sleep(Duration::from_millis(30));`
 * `elapsed` crates/iyakki-agent/src/mixer/tests.rs:368: `assert!(t0.elapsed() < iyakki_testkit::BUDGET, "the waiting write never finished");`
 * `sleep` crates/iyakki-agent/src/mixer/tests.rs:706: `std::thread::sleep(Duration::from_millis(400));`
@@ -297,13 +296,13 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `attempts` crates/iyakki-agent/src/procowner_tests.rs:56: `for _ in 0..200 {`
 * `sleep` crates/iyakki-agent/src/procowner_tests.rs:61: `std::thread::sleep(std::time::Duration::from_millis(10));`
 * `stubsleep` crates/iyakki-agent/src/procowner_tests.rs:65: `let mut cmd = std::process::Command::new("sleep");`
-* `env` crates/iyakki-agent/src/providers.rs:1182: `std::env::set_var("IYAKKI_TEST_PROVIDER_KEY", "KEY123");`
+* `env` crates/iyakki-agent/src/providers.rs:1219: `std::env::set_var("IYAKKI_TEST_PROVIDER_KEY", "KEY123");`
 * `elapsed` crates/iyakki-agent/src/quiet.rs:579: `assert!(t.elapsed() < Duration::from_secs(3));`
-* `sleep` crates/iyakki-agent/src/radio.rs:1212: `std::thread::sleep(Duration::from_millis(5));`
-* `sleep` crates/iyakki-agent/src/radio.rs:1459: `std::thread::sleep(wait.min(Duration::from_millis(5)));`
-* `sleep` crates/iyakki-agent/src/radio.rs:1492: `std::thread::sleep(Duration::from_millis(5));`
-* `attempts` crates/iyakki-agent/src/radio.rs:1744: `for _ in 0..4000 {`
-* `sleep` crates/iyakki-agent/src/radio.rs:1749: `std::thread::sleep(Duration::from_millis(10));`
+* `sleep` crates/iyakki-agent/src/radio.rs:1235: `std::thread::sleep(Duration::from_millis(5));`
+* `sleep` crates/iyakki-agent/src/radio.rs:1516: `std::thread::sleep(wait.min(Duration::from_millis(5)));`
+* `sleep` crates/iyakki-agent/src/radio.rs:1549: `std::thread::sleep(Duration::from_millis(5));`
+* `attempts` crates/iyakki-agent/src/radio.rs:1801: `for _ in 0..4000 {`
+* `sleep` crates/iyakki-agent/src/radio.rs:1806: `std::thread::sleep(Duration::from_millis(10));`
 * `env` crates/iyakki-agent/src/rag_ext_tests.rs:22: `std::env::set_var("IYAKKI_TEST_EXT_KEY", "EXTKEY");`
 * `static` crates/iyakki-agent/src/ragtools_tests.rs:49: `static WEATHER_EDITION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);`
 * `static` crates/iyakki-agent/src/ragtools_tests.rs:50: `static NEWS_EDITION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);`
@@ -316,8 +315,8 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-agent/src/router_parallel_tests.rs:344: `std::thread::sleep(Duration::from_millis(100));`
 * `sleep` crates/iyakki-agent/src/sandbox/tests.rs:610: `std::thread::sleep(Duration::from_millis(100));`
 * `elapsed` crates/iyakki-agent/src/sandbox/tests.rs:784: `assert!(r.timed_out && t0.elapsed() < Duration::from_secs(5));`
-* `port` crates/iyakki-agent/src/services.rs:2485: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
-* `sleep` crates/iyakki-agent/src/services.rs:2489: `std::thread::sleep(std::time::Duration::from_millis(700));`
+* `port` crates/iyakki-agent/src/services.rs:2497: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
+* `sleep` crates/iyakki-agent/src/services.rs:2501: `std::thread::sleep(std::time::Duration::from_millis(700));`
 * `sleep` crates/iyakki-agent/src/sftp_tests.rs:492: `std::thread::sleep(std::time::Duration::from_secs(150));`
 * `sleep` crates/iyakki-agent/src/sharedfolder_tests.rs:774: `std::thread::sleep(Duration::from_millis(300));`
 * `sleep` crates/iyakki-agent/src/sharedfolder_tests.rs:925: `std::thread::sleep(Duration::from_millis(200));`
@@ -336,17 +335,17 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `static` crates/iyakki-agent/src/story_tests.rs:1055: `static INSTALLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();`
 * `attempts` crates/iyakki-agent/src/story_tests.rs:1122: `for _ in 0..20 {`
 * `sleep` crates/iyakki-agent/src/syssounds_tests.rs:36: `std::thread::sleep(self.delay);`
-* `sleep` crates/iyakki-agent/src/tasks_tests.rs:1227: `std::thread::sleep(Duration::from_millis(150));`
+* `sleep` crates/iyakki-agent/src/tasks_tests.rs:1257: `std::thread::sleep(Duration::from_millis(150));`
 * `sleep` crates/iyakki-agent/src/tenantconfig/localchat_tests.rs:98: `std::thread::sleep(Duration::from_millis(r.delay_ms));`
-* `sleep` crates/iyakki-agent/src/testdir.rs:418: `assert!((0..100).any(|_| claim_port(29990) || { std::thread::sleep(std::time::Duration::from_millis(20)); false }), "its owner is gone");`
-* `sleep` crates/iyakki-agent/src/testdir.rs:488: `std::thread::sleep(std::time::Duration::from_millis(1500)); // all copies hold their ports at the same time`
+* `sleep` crates/iyakki-agent/src/testdir.rs:434: `assert!((0..100).any(|_| claim_port(29990) || { std::thread::sleep(std::time::Duration::from_millis(20)); false }), "its owner is gone");`
+* `sleep` crates/iyakki-agent/src/testdir.rs:504: `std::thread::sleep(std::time::Duration::from_millis(1500)); // all copies hold their ports at the same time`
 * `elapsed` crates/iyakki-agent/src/upnp_serve.rs:1113: `assert!(t0.elapsed() < Duration::from_secs(4), "the connection ended at the deadline: {:?}", t0.elapsed());`
 * `sleep` crates/iyakki-agent/src/upnp_serve.rs:1177: `std::thread::sleep(Duration::from_millis(20));`
 * `sleep` crates/iyakki-agent/src/usage.rs:256: `std::thread::sleep(std::time::Duration::from_millis(15));`
-* `stubsleep` crates/iyakki-agent/src/voice.rs:725: `assert_eq!(split_command(r#"sh -c 'echo "hi there"; sleep 1'"#).unwrap(), vec!["sh", "-c", "echo \"hi there\"; sleep 1"]);`
-* `sleep` crates/iyakki-agent/src/voice.rs:768: `std::thread::sleep(Duration::from_millis(300));`
-* `elapsed` crates/iyakki-agent/src/voice.rs:794: `assert!(!long.is_playing() && t.elapsed() < Duration::from_secs(2));`
-* `elapsed` crates/iyakki-agent/src/voice.rs:879: `assert!(t.elapsed() < Duration::from_secs(5), "returned promptly: {:?}", t.elapsed());`
+* `stubsleep` crates/iyakki-agent/src/voice.rs:798: `assert_eq!(split_command(r#"sh -c 'echo "hi there"; sleep 1'"#).unwrap(), vec!["sh", "-c", "echo \"hi there\"; sleep 1"]);`
+* `sleep` crates/iyakki-agent/src/voice.rs:841: `std::thread::sleep(Duration::from_millis(300));`
+* `elapsed` crates/iyakki-agent/src/voice.rs:867: `assert!(!long.is_playing() && t.elapsed() < Duration::from_secs(2));`
+* `elapsed` crates/iyakki-agent/src/voice.rs:1015: `assert!(t.elapsed() < Duration::from_secs(5), "returned promptly: {:?}", t.elapsed());`
 * `stubsleep` crates/iyakki-agent/src/voicedesk_tests.rs:42: `for custom in ["sh -c 'cat x; sleep 1'", "parecord --raw", "/usr/bin/ffmpeg -f alsa -i default -"] {`
 * `elapsed` crates/iyakki-agent/src/vpn_dns_tests.rs:238: `assert!(t0.elapsed() < Duration::from_secs(2), "stops within a poll interval");`
 * `sleep` crates/iyakki-agent/src/vpn_helper_tests.rs:226: `std::thread::sleep(Duration::from_millis(700));`
@@ -360,12 +359,12 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `static` crates/iyakki-agent/src/webservice/tests.rs:63: `static FAKE_FILES: Mutex<std::collections::BTreeMap<String, String>> = Mutex::new(std::collections::BTreeMap::new());`
 * `static` crates/iyakki-agent/src/webservice/tests.rs:67: `static FAKE_ACCESS: Mutex<(bool, bool, bool, bool)> = Mutex::new((false, false, true, true));`
 * `static` crates/iyakki-agent/src/webservice/tests.rs:68: `static FAKE_SWITCHES: Mutex<(bool, bool, bool, bool)> = Mutex::new((true, false, true, true));`
-* `sleep` crates/iyakki-agent/src/webservice/tests.rs:1308: `std::thread::sleep(Duration::from_millis(200));`
-* `port` crates/iyakki-agent/src/webservice/tests.rs:1559: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
-* `sleep` crates/iyakki-agent/src/webservice/tests.rs:1924: `std::thread::sleep(Duration::from_millis(100));`
-* `elapsed` crates/iyakki-agent/src/webservice/tests.rs:2140: `assert!(t0.elapsed() < Duration::from_millis(1700), "announced after {:?}", t0.elapsed());`
-* `sleep` crates/iyakki-agent/src/webservice/tests.rs:2393: `std::thread::sleep(std::time::Duration::from_millis(700));`
-* `port` crates/iyakki-agent/src/webservice/tests.rs:2527: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
+* `sleep` crates/iyakki-agent/src/webservice/tests.rs:1305: `std::thread::sleep(Duration::from_millis(200));`
+* `port` crates/iyakki-agent/src/webservice/tests.rs:1556: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
+* `sleep` crates/iyakki-agent/src/webservice/tests.rs:1921: `std::thread::sleep(Duration::from_millis(100));`
+* `elapsed` crates/iyakki-agent/src/webservice/tests.rs:2137: `assert!(t0.elapsed() < Duration::from_millis(1700), "announced after {:?}", t0.elapsed());`
+* `sleep` crates/iyakki-agent/src/webservice/tests.rs:2390: `std::thread::sleep(std::time::Duration::from_millis(700));`
+* `port` crates/iyakki-agent/src/webservice/tests.rs:2524: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
 * `sleep` crates/iyakki-agent/src/webservice/tiles_tests.rs:119: `std::thread::sleep(Duration::from_millis(200));`
 * `elapsed` crates/iyakki-agent/src/webservice/tiles_tests.rs:320: `assert!(t.elapsed() < Duration::from_secs(5), "stopped by its budget");`
 * `sleep` crates/iyakki-agent/src/webservice/tiles_tests.rs:1229: `let tabs = []; for (let i = 0; i < 600; i++) { try { tabs = await (await fetch("http://127.0.0.1:" + PORT + "/json")).json(); if (tabs.some(`
@@ -391,25 +390,25 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `attempts` crates/iyakki-apps/src/agent_login_tests.rs:141: `for _ in 0..50 {`
 * `sleep` crates/iyakki-apps/src/agent_login_tests.rs:145: `std::thread::sleep(Duration::from_millis(200));`
 * `stubsleep` crates/iyakki-apps/src/agent_login_tests.rs:334: `std::fs::write(&p, format!("#!/bin/sh\ncase \"$1 $2\" in\n \"auth status\") [ -f '{st}/signedin' ] && echo '{{\"loggedIn\":true,\"authMethod`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:6976: `for _ in 0..24_000 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:6981: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:8609: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:8748: `for _ in 0..4000 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:8753: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:9232: `for _ in 0..2000 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:9237: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:9240: `for _ in 0..2000 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:9245: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:9380: `std::thread::sleep(std::time::Duration::from_millis(100));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:9438: `for _ in 0..400 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:9443: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:9458: `for _ in 0..400 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:9463: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:9904: `for _ in 0..2000 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:9909: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:10493: `std::thread::sleep(std::time::Duration::from_millis(4));`
-* `attempts` crates/iyakki-apps/src/apps/browser.rs:10546: `for _ in 0..40 {`
-* `sleep` crates/iyakki-apps/src/apps/browser.rs:10548: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:6985: `for _ in 0..24_000 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:6990: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:8618: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:8757: `for _ in 0..4000 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:8762: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:9241: `for _ in 0..2000 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:9246: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:9249: `for _ in 0..2000 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:9254: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:9389: `std::thread::sleep(std::time::Duration::from_millis(100));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:9447: `for _ in 0..400 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:9452: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:9467: `for _ in 0..400 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:9472: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:9913: `for _ in 0..2000 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:9918: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:10502: `std::thread::sleep(std::time::Duration::from_millis(4));`
+* `attempts` crates/iyakki-apps/src/apps/browser.rs:10555: `for _ in 0..40 {`
+* `sleep` crates/iyakki-apps/src/apps/browser.rs:10557: `std::thread::sleep(std::time::Duration::from_millis(5));`
 * `attempts` crates/iyakki-apps/src/apps/browser_a11y_tests.rs:41: `for _ in 0..24_000 {`
 * `sleep` crates/iyakki-apps/src/apps/browser_a11y_tests.rs:46: `std::thread::sleep(std::time::Duration::from_millis(5));`
 * `sleep` crates/iyakki-apps/src/apps/browser_consent_live_tests.rs:38: `std::thread::sleep(std::time::Duration::from_millis(4));`
@@ -425,20 +424,20 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `attempts` crates/iyakki-apps/src/apps/browser_navpolicy_tests.rs:20: `for _ in 0..60 {`
 * `sleep` crates/iyakki-apps/src/apps/browser_navpolicy_tests.rs:22: `std::thread::sleep(std::time::Duration::from_millis(5));`
 * `elapsed` crates/iyakki-apps/src/apps/browser_sound.rs:466: `assert!(t0.elapsed() < Duration::from_secs(3));`
-* `attempts` crates/iyakki-apps/src/apps/chat.rs:4548: `for _ in 0..200 {`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4553: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4626: `std::thread::sleep(std::time::Duration::from_millis(300));`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4653: `std::thread::sleep(std::time::Duration::from_millis(250));`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4662: `std::thread::sleep(std::time::Duration::from_millis(250));`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4672: `std::thread::sleep(std::time::Duration::from_millis(250));`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4686: `std::thread::sleep(std::time::Duration::from_millis(250));`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4742: `std::thread::sleep(std::time::Duration::from_millis(250));`
-* `attempts` crates/iyakki-apps/src/apps/chat.rs:4763: `for _ in 0..400 {`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:4768: `std::thread::sleep(std::time::Duration::from_millis(10));`
-* `attempts` crates/iyakki-apps/src/apps/chat.rs:4791: `for _ in 0..400 {`
-* `elapsed` crates/iyakki-apps/src/apps/chat.rs:4805: `assert!(!app.is_speaking() && t.elapsed() < std::time::Duration::from_secs(2));`
-* `attempts` crates/iyakki-apps/src/apps/chat.rs:5959: `for _ in 0..200 {`
-* `sleep` crates/iyakki-apps/src/apps/chat.rs:5964: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-apps/src/apps/chat.rs:4592: `for _ in 0..200 {`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4597: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4670: `std::thread::sleep(std::time::Duration::from_millis(300));`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4697: `std::thread::sleep(std::time::Duration::from_millis(250));`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4706: `std::thread::sleep(std::time::Duration::from_millis(250));`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4716: `std::thread::sleep(std::time::Duration::from_millis(250));`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4730: `std::thread::sleep(std::time::Duration::from_millis(250));`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4786: `std::thread::sleep(std::time::Duration::from_millis(250));`
+* `attempts` crates/iyakki-apps/src/apps/chat.rs:4807: `for _ in 0..400 {`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:4812: `std::thread::sleep(std::time::Duration::from_millis(10));`
+* `attempts` crates/iyakki-apps/src/apps/chat.rs:4835: `for _ in 0..400 {`
+* `elapsed` crates/iyakki-apps/src/apps/chat.rs:4849: `assert!(!app.is_speaking() && t.elapsed() < std::time::Duration::from_secs(2));`
+* `attempts` crates/iyakki-apps/src/apps/chat.rs:6003: `for _ in 0..200 {`
+* `sleep` crates/iyakki-apps/src/apps/chat.rs:6008: `std::thread::sleep(std::time::Duration::from_millis(5));`
 * `sleep` crates/iyakki-apps/src/apps/chat_ask_tests.rs:266: `std::thread::sleep(std::time::Duration::from_millis(5));`
 * `sleep` crates/iyakki-apps/src/apps/chat_assist_tests.rs:37: `std::thread::sleep(Duration::from_millis(*pause));`
 * `sleep` crates/iyakki-apps/src/apps/chat_assist_tests.rs:305: `std::thread::sleep(Duration::from_millis(*pause));`
@@ -530,7 +529,7 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-apps/src/apps/k8s_tile_tests.rs:406: `std::thread::sleep(Duration::from_millis(700));`
 * `sleep` crates/iyakki-apps/src/apps/k8s_tile_tests.rs:408: `std::thread::sleep(Duration::from_millis(100));`
 * `sleep` crates/iyakki-apps/src/apps/k8s_tile_tests.rs:411: `std::thread::sleep(Duration::from_millis(300));`
-* `sleep` crates/iyakki-apps/src/apps/lab_tests.rs:404: `std::thread::sleep(std::time::Duration::from_millis(80));`
+* `sleep` crates/iyakki-apps/src/apps/lab_tests.rs:413: `std::thread::sleep(std::time::Duration::from_millis(80));`
 * `attempts` crates/iyakki-apps/src/apps/mcp_fake_tests.rs:119: `for _ in 0..200 {`
 * `sleep` crates/iyakki-apps/src/apps/mcp_fake_tests.rs:124: `std::thread::sleep(std::time::Duration::from_millis(5));`
 * `attempts` crates/iyakki-apps/src/apps/media.rs:2424: `for _ in 0..300 {`
@@ -542,8 +541,8 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-apps/src/apps/media.rs:3528: `std::thread::sleep(std::time::Duration::from_millis(1200));`
 * `attempts` crates/iyakki-apps/src/apps/media_fake_tests.rs:132: `for _ in 0..500 {`
 * `sleep` crates/iyakki-apps/src/apps/media_fake_tests.rs:137: `std::thread::sleep(std::time::Duration::from_millis(10));`
-* `static` crates/iyakki-apps/src/apps/mod.rs:1037: `static ONCE: std::sync::Once = std::sync::Once::new();`
-* `static` crates/iyakki-apps/src/apps/mod.rs:1143: `static HOME: std::sync::OnceLock<()> = std::sync::OnceLock::new();`
+* `static` crates/iyakki-apps/src/apps/mod.rs:1086: `static ONCE: std::sync::Once = std::sync::Once::new();`
+* `static` crates/iyakki-apps/src/apps/mod.rs:1192: `static HOME: std::sync::OnceLock<()> = std::sync::OnceLock::new();`
 * `sleep` crates/iyakki-apps/src/apps/pdfview.rs:220: `std::thread::sleep(std::time::Duration::from_millis(4));`
 * `sleep` crates/iyakki-apps/src/apps/pdfview.rs:245: `std::thread::sleep(std::time::Duration::from_millis(4));`
 * `attempts` crates/iyakki-apps/src/apps/pdfview.rs:269: `for _ in 0..3000 {`
@@ -586,20 +585,20 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-apps/src/apps/system.rs:344: `std::thread::sleep(Duration::from_millis(50));`
 * `attempts` crates/iyakki-apps/src/apps/system_procs_tests.rs:107: `for _ in 0..500 {`
 * `sleep` crates/iyakki-apps/src/apps/system_procs_tests.rs:112: `std::thread::sleep(std::time::Duration::from_millis(10));`
-* `elapsed` crates/iyakki-apps/src/apps/web_agent.rs:646: `assert!(t.elapsed() < Duration::from_secs(5) && e.contains("signed out"), "{e}");`
+* `elapsed` crates/iyakki-apps/src/apps/web_agent.rs:687: `assert!(t.elapsed() < Duration::from_secs(5) && e.contains("signed out"), "{e}");`
 * `attempts` crates/iyakki-apps/src/devpop_tests.rs:334: `for _ in 0..200 {`
 * `sleep` crates/iyakki-apps/src/devpop_tests.rs:338: `std::thread::sleep(std::time::Duration::from_millis(25));`
 * `static` crates/iyakki-apps/src/external.rs:86: `static ONE_AT_A_TIME: TestLock<()> = TestLock::new(());`
-* `static` crates/iyakki-apps/src/lib.rs:178: `static AGENT: std::sync::OnceLock<std::sync::Arc<dyn iyakki_agent_api::AgentApi>> = std::sync::OnceLock::new();`
-* `static` crates/iyakki-apps/src/lib.rs:209: `static HOST: std::sync::OnceLock<std::sync::Arc<dyn iyakki_core_api::HostFacts>> = std::sync::OnceLock::new();`
-* `static` crates/iyakki-apps/src/lib.rs:235: `static FILE_SCOPE: std::sync::OnceLock<std::sync::Arc<dyn iyakki_core_api::FileScope>> = std::sync::OnceLock::new();`
-* `static` crates/iyakki-apps/src/lib.rs:259: `static RECORDERS: std::sync::OnceLock<std::sync::Arc<dyn iyakki_shared::voicedesk::Recorders>> = std::sync::OnceLock::new();`
-* `static` crates/iyakki-apps/src/lib.rs:297: `static PLAYERS: std::sync::OnceLock<std::sync::Arc<dyn iyakki_shared::voicedesk::Players>> = std::sync::OnceLock::new();`
-* `sleep` crates/iyakki-apps/src/touchscreen.rs:760: `std::thread::sleep(LONG_PRESS + Duration::from_millis(60));`
-* `sleep` crates/iyakki-apps/src/touchscreen.rs:776: `std::thread::sleep(LONG_PRESS + Duration::from_millis(60));`
-* `sleep` crates/iyakki-apps/src/touchscreen.rs:785: `std::thread::sleep(MENU_HOLD + Duration::from_millis(60));`
-* `sleep` crates/iyakki-apps/src/touchscreen.rs:799: `std::thread::sleep(LONG_PRESS + Duration::from_millis(40));`
-* `sleep` crates/iyakki-apps/src/touchscreen.rs:807: `std::thread::sleep(MENU_HOLD + Duration::from_millis(60));`
+* `static` crates/iyakki-apps/src/lib.rs:180: `static AGENT: std::sync::OnceLock<std::sync::Arc<dyn iyakki_agent_api::AgentApi>> = std::sync::OnceLock::new();`
+* `static` crates/iyakki-apps/src/lib.rs:211: `static HOST: std::sync::OnceLock<std::sync::Arc<dyn iyakki_core_api::HostFacts>> = std::sync::OnceLock::new();`
+* `static` crates/iyakki-apps/src/lib.rs:237: `static FILE_SCOPE: std::sync::OnceLock<std::sync::Arc<dyn iyakki_core_api::FileScope>> = std::sync::OnceLock::new();`
+* `static` crates/iyakki-apps/src/lib.rs:261: `static RECORDERS: std::sync::OnceLock<std::sync::Arc<dyn iyakki_shared::voicedesk::Recorders>> = std::sync::OnceLock::new();`
+* `static` crates/iyakki-apps/src/lib.rs:299: `static PLAYERS: std::sync::OnceLock<std::sync::Arc<dyn iyakki_shared::voicedesk::Players>> = std::sync::OnceLock::new();`
+* `sleep` crates/iyakki-apps/src/touchscreen.rs:1187: `std::thread::sleep(LONG_PRESS + Duration::from_millis(60));`
+* `sleep` crates/iyakki-apps/src/touchscreen.rs:1203: `std::thread::sleep(LONG_PRESS + Duration::from_millis(60));`
+* `sleep` crates/iyakki-apps/src/touchscreen.rs:1212: `std::thread::sleep(MENU_HOLD + Duration::from_millis(60));`
+* `sleep` crates/iyakki-apps/src/touchscreen.rs:1279: `std::thread::sleep(LONG_PRESS + Duration::from_millis(40));`
+* `sleep` crates/iyakki-apps/src/touchscreen.rs:1287: `std::thread::sleep(MENU_HOLD + Duration::from_millis(60));`
 
 ### iyakki-archive (1)
 
@@ -613,13 +612,12 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 
 ### iyakki-board-model (1)
 
-* `sleep` crates/iyakki-board-model/src/featureboard.rs:1489: `std::thread::sleep(std::time::Duration::from_millis(20));`
+* `sleep` crates/iyakki-board-model/src/featureboard.rs:1568: `std::thread::sleep(std::time::Duration::from_millis(20));`
 
-### iyakki-chatrun (6)
+### iyakki-chatrun (5)
 
-* `sleep` crates/iyakki-chatrun/src/camera/agentcam.rs:261: `std::thread::sleep(Duration::from_millis(200));`
-* `attempts` crates/iyakki-chatrun/src/camera/agentcam.rs:318: `for _ in 0..40 {`
-* `sleep` crates/iyakki-chatrun/src/camera/agentcam.rs:322: `std::thread::sleep(Duration::from_millis(160));`
+* `attempts` crates/iyakki-chatrun/src/camera/agentcam.rs:341: `for _ in 0..40 {`
+* `sleep` crates/iyakki-chatrun/src/camera/agentcam.rs:345: `std::thread::sleep(Duration::from_millis(160));`
 * `sleep` crates/iyakki-chatrun/src/camera/browsercam.rs:184: `std::thread::sleep(Duration::from_millis(150));`
 * `sleep` crates/iyakki-chatrun/src/camera/browsercam.rs:204: `std::thread::sleep(iyakki_shared::browsermedia::MIN_CAMERA_GAP + Duration::from_millis(30));`
 * `elapsed` crates/iyakki-chatrun/src/camera/browsercam.rs:217: `assert!(e.contains("may not use the camera") && t0.elapsed() < Duration::from_secs(2), "{e}");`
@@ -639,7 +637,7 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-connect/tests/chrome.rs:50: `for(let i=0;i<600;i++){ frames=await ev("window.__frames||0"); if(frames>=+FRAMES) break; await sleep(50); }`
 * `port` crates/iyakki-connect/tests/fake_server.rs:172: `let l = TcpListener::bind("127.0.0.1:0").unwrap();`
 
-### iyakki-core (10)
+### iyakki-core (9)
 
 * `static` crates/iyakki-core/src/display.rs:520: `static FOUND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);`
 * `elapsed` crates/iyakki-core/src/helpers_tests.rs:85: `assert!(t.elapsed() < Duration::from_secs(3));`
@@ -647,8 +645,7 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `sleep` crates/iyakki-core/src/installfinish.rs:172: `if self.sync_hangs { run_bounded(|| { std::thread::sleep(Duration::from_secs(30)); Ok(()) }, limit.min(Duration::from_millis(100))) } else {`
 * `elapsed` crates/iyakki-core/src/installfinish.rs:211: `assert!(t.elapsed() < Duration::from_secs(5), "the restart waited for the dead stick");`
 * `elapsed` crates/iyakki-core/src/installfinish.rs:241: `assert!(t.elapsed() < Duration::from_secs(5));`
-* `env` crates/iyakki-core/src/liverestart.rs:864: `std::env::set_var("IYAKKI_LR_FD", fd.to_string());`
-* `elapsed` crates/iyakki-core/src/storageloss.rs:594: `assert!(t.elapsed() < Duration::from_secs(2));`
+* `elapsed` crates/iyakki-core/src/storageloss.rs:622: `assert!(t.elapsed() < Duration::from_secs(2));`
 * `static` crates/iyakki-core/tests/feature_matrix.rs:89: `static INDEX: OnceLock<Mutex<BTreeMap<String, Arc<BTreeSet<String>>>>> = OnceLock::new();`
 * `sleep` crates/iyakki-core/tests/helpers_real.rs:88: `std::thread::sleep(Duration::from_millis(300));`
 
@@ -689,10 +686,10 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 
 ### iyakki-extagentx (4)
 
-* `attempts` crates/iyakki-extagentx/src/vaultlogin_tests.rs:503: `for _ in 0..50 {`
-* `sleep` crates/iyakki-extagentx/src/vaultlogin_tests.rs:507: `Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(20)),`
-* `attempts` crates/iyakki-extagentx/src/vaultlogin_tests.rs:536: `for _ in 0..50 {`
-* `sleep` crates/iyakki-extagentx/src/vaultlogin_tests.rs:540: `Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(20)),`
+* `attempts` crates/iyakki-extagentx/src/vaultlogin_tests.rs:546: `for _ in 0..50 {`
+* `sleep` crates/iyakki-extagentx/src/vaultlogin_tests.rs:550: `Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(20)),`
+* `attempts` crates/iyakki-extagentx/src/vaultlogin_tests.rs:579: `for _ in 0..50 {`
+* `sleep` crates/iyakki-extagentx/src/vaultlogin_tests.rs:583: `Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(20)),`
 
 ### iyakki-flow (5)
 
@@ -866,13 +863,12 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 
 * `static` crates/iyakki-sdk-tile/tests/wasm32_guest.rs:24: `static BUILT: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();`
 
-### iyakki-shared (11)
+### iyakki-shared (10)
 
-* `sleep` crates/iyakki-shared/src/browserjobs.rs:640: `std::thread::sleep(Duration::from_millis(5));`
 * `sleep` crates/iyakki-shared/src/clientlink/lane_h_process_tests.rs:56: `std::thread::sleep(Duration::from_millis(1500));`
 * `sleep` crates/iyakki-shared/src/clientlink/tests.rs:150: `std::thread::sleep(std::time::Duration::from_millis(300));`
-* `port` crates/iyakki-shared/src/doctor_tests.rs:357: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
-* `elapsed` crates/iyakki-shared/src/doctor_tests.rs:467: `assert!(t.elapsed() < std::time::Duration::from_secs(3));`
+* `port` crates/iyakki-shared/src/doctor_tests.rs:358: `let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();`
+* `elapsed` crates/iyakki-shared/src/doctor_tests.rs:468: `assert!(t.elapsed() < std::time::Duration::from_secs(3));`
 * `sleep` crates/iyakki-shared/src/gitdiscover_tests.rs:97: `Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(20)),`
 * `sleep` crates/iyakki-shared/src/k8sexp_real_tests.rs:120: `std::thread::sleep(std::time::Duration::from_secs(2));`
 * `sleep` crates/iyakki-shared/src/mediaserve.rs:340: `std::thread::sleep(Duration::from_millis(100));`
@@ -889,34 +885,34 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 * `static` crates/iyakki-shell/src/monkey_tests.rs:43: `static STORE_SETUP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };`
 * `static` crates/iyakki-shell/src/monkey_tests.rs:45: `static CAUGHT: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };`
 * `static` crates/iyakki-shell/src/monkey_tests.rs:49: `static ONCE: std::sync::Once = std::sync::Once::new();`
-* `attempts` crates/iyakki-shell/src/shell.rs:6233: `for _ in 0..400 {`
-* `sleep` crates/iyakki-shell/src/shell.rs:6238: `std::thread::sleep(std::time::Duration::from_millis(10));`
-* `sleep` crates/iyakki-shell/src/shell.rs:6992: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-shell/src/shell.rs:7286: `for _ in 0..400 {`
-* `sleep` crates/iyakki-shell/src/shell.rs:7291: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `attempts` crates/iyakki-shell/src/shell.rs:7300: `for _ in 0..20 {`
-* `sleep` crates/iyakki-shell/src/shell.rs:7302: `std::thread::sleep(std::time::Duration::from_millis(5));`
-* `sleep` crates/iyakki-shell/src/shell.rs:7371: `std::thread::sleep(std::time::Duration::from_millis(1100)); // file names carry the second`
-* `stubsleep` crates/iyakki-shell/src/shell.rs:7506: `let body = if die { "sleep 1; exit 1" } else { "read c; exit 0" };`
+* `attempts` crates/iyakki-shell/src/shell.rs:6316: `for _ in 0..400 {`
+* `sleep` crates/iyakki-shell/src/shell.rs:6321: `std::thread::sleep(std::time::Duration::from_millis(10));`
+* `sleep` crates/iyakki-shell/src/shell.rs:7075: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-shell/src/shell.rs:7369: `for _ in 0..400 {`
+* `sleep` crates/iyakki-shell/src/shell.rs:7374: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `attempts` crates/iyakki-shell/src/shell.rs:7383: `for _ in 0..20 {`
+* `sleep` crates/iyakki-shell/src/shell.rs:7385: `std::thread::sleep(std::time::Duration::from_millis(5));`
+* `sleep` crates/iyakki-shell/src/shell.rs:7454: `std::thread::sleep(std::time::Duration::from_millis(1100)); // file names carry the second`
+* `stubsleep` crates/iyakki-shell/src/shell.rs:7591: `let body = if die { "sleep 1; exit 1" } else { "read c; exit 0" };`
 * `elapsed` crates/iyakki-shell/src/shell_cameras_tests.rs:73: `assert!(t.elapsed() < Duration::from_secs(5), "the tile did not start its camera");`
 * `elapsed` crates/iyakki-shell/src/shell_cameras_tests.rs:130: `assert!(t.elapsed() < Duration::from_secs(5), "the tile in a pane did not start its camera");`
 * `elapsed` crates/iyakki-shell/src/shell_cameras_tests.rs:157: `assert!(t.elapsed() < Duration::from_secs(5), "the tile did not look again after the unlock");`
-* `attempts` crates/iyakki-shell/src/shell_flows_chat_tests.rs:169: `for _ in 0..300 {`
-* `sleep` crates/iyakki-shell/src/shell_flows_chat_tests.rs:171: `std::thread::sleep(Duration::from_millis(5));`
-* `sleep` crates/iyakki-shell/src/shell_fnkeys_tests.rs:284: `std::thread::sleep(std::time::Duration::from_millis(2));`
+* `attempts` crates/iyakki-shell/src/shell_flows_chat_tests.rs:170: `for _ in 0..300 {`
+* `sleep` crates/iyakki-shell/src/shell_flows_chat_tests.rs:172: `std::thread::sleep(Duration::from_millis(5));`
+* `sleep` crates/iyakki-shell/src/shell_fnkeys_tests.rs:289: `std::thread::sleep(std::time::Duration::from_millis(2));`
 * `static` crates/iyakki-shell/src/shell_gemvoice_tests.rs:15: `pub(crate) static TURN: M<()> = M::new(());`
 * `sleep` crates/iyakki-shell/src/shell_gemvoice_tests.rs:53: `std::thread::sleep(wait.min(std::time::Duration::from_millis(5)));`
 * `attempts` crates/iyakki-shell/src/shell_gemvoice_tests.rs:183: `for _ in 0..400 {`
 * `sleep` crates/iyakki-shell/src/shell_gemvoice_tests.rs:188: `std::thread::sleep(std::time::Duration::from_millis(10));`
-* `sleep` crates/iyakki-shell/src/shell_gemvoice_tests.rs:278: `std::thread::sleep(std::time::Duration::from_millis(150));`
+* `sleep` crates/iyakki-shell/src/shell_gemvoice_tests.rs:279: `std::thread::sleep(std::time::Duration::from_millis(150));`
 * `sleep` crates/iyakki-shell/src/shell_jobs_tests.rs:19: `std::thread::sleep(Duration::from_millis(33));`
 * `attempts` crates/iyakki-shell/src/shell_lock_tests.rs:318: `for _ in 0..200 {`
 * `sleep` crates/iyakki-shell/src/shell_lock_tests.rs:319: `std::thread::sleep(std::time::Duration::from_millis(10));`
 * `sleep` crates/iyakki-shell/src/shell_lock_tests.rs:385: `std::thread::sleep(std::time::Duration::from_millis(2));`
 * `sleep` crates/iyakki-shell/src/shell_power_tests.rs:172: `std::thread::sleep(std::time::Duration::from_millis(300));`
 * `static` crates/iyakki-shell/src/shell_remote_sign_tests.rs:11: `pub(crate) static TURN: M<()> = M::new(());`
-* `attempts` crates/iyakki-shell/src/shell_saver_tests.rs:558: `for _ in 0..200 {`
-* `sleep` crates/iyakki-shell/src/shell_saver_tests.rs:559: `std::thread::sleep(std::time::Duration::from_millis(10));`
+* `attempts` crates/iyakki-shell/src/shell_saver_tests.rs:562: `for _ in 0..200 {`
+* `sleep` crates/iyakki-shell/src/shell_saver_tests.rs:563: `std::thread::sleep(std::time::Duration::from_millis(10));`
 * `sleep` crates/iyakki-shell/src/shell_signout_tests.rs:232: `std::thread::sleep(std::time::Duration::from_millis(10));`
 * `sleep` crates/iyakki-shell/src/shell_tile_sdk_tests.rs:23: `std::thread::sleep(std::time::Duration::from_millis(10));`
 * `sleep` crates/iyakki-shell/src/shell_tile_tests.rs:191: `std::thread::sleep(std::time::Duration::from_millis(20));`
@@ -945,7 +941,7 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 
 ### iyakki-storage (1)
 
-* `elapsed` crates/iyakki-storage/src/crashlog_tests.rs:75: `assert!(t0.elapsed() < Duration::from_secs(2));`
+* `elapsed` crates/iyakki-storage/src/crashlog_tests.rs:77: `assert!(t0.elapsed() < Duration::from_secs(2));`
 
 ### iyakki-swarm (2)
 
@@ -974,14 +970,10 @@ A hit is `ok` when the file shows the guard (a wall-clock deadline near a sleep,
 
 * `port` crates/iyakki-ui-client/tests/loopback.rs:162: `let l = TcpListener::bind("127.0.0.1:0").unwrap();`
 
-### iyakki-ui-sdk (1)
-
-* `static` crates/iyakki-ui-sdk/src/modelpicker_log_tests.rs:170: `static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());`
-
 ### iyakki-uikit (2)
 
-* `elapsed` crates/iyakki-uikit/src/gfx.rs:2474: `assert!(t.elapsed() < std::time::Duration::from_secs(5), "100 buffers took {:?}", t.elapsed());`
-* `elapsed` crates/iyakki-uikit/src/gfx.rs:2521: `assert!(t.elapsed() < std::time::Duration::from_secs(2));`
+* `elapsed` crates/iyakki-uikit/src/gfx.rs:2482: `assert!(t.elapsed() < std::time::Duration::from_secs(5), "100 buffers took {:?}", t.elapsed());`
+* `elapsed` crates/iyakki-uikit/src/gfx.rs:2529: `assert!(t.elapsed() < std::time::Duration::from_secs(2));`
 
 ### iyakki-usb (3)
 

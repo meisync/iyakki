@@ -1,0 +1,83 @@
+{
+ "name": "d16t (tolerant, words) m: USAGE from Data: the five range tabs, Only me, the five cards and the empty state are drawn, Month and Week switch the range, and no red line says the numbers are not available; nothing is changed",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "USAGE"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "expect-control": "Day"
+  },
+  {
+   "expect-control": "Week"
+  },
+  {
+   "expect-control": "Month"
+  },
+  {
+   "expect-control": "3 months"
+  },
+  {
+   "expect-control": "Year"
+  },
+  {
+   "expect-control": "Only me"
+  },
+  {
+   "expect-text": "TOKENS"
+  },
+  {
+   "expect-text": "CALLS"
+  },
+  {
+   "expect-text": "TOP"
+  },
+  {
+   "expect-text": "MODEL"
+  },
+  {
+   "tap": "Week"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "TOKENS"
+  },
+  {
+   "tap": "Month"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "usage"
+  },
+  {
+   "expect-text": "this"
+  },
+  {
+   "expect-text": "range"
+  },
+  {
+   "expect-no-text": "available"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

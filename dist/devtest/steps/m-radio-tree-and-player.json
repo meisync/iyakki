@@ -1,0 +1,62 @@
+{
+ "name": "m: RADIO from Media draws the languages tree, the player card (VOLUME) and Search; Down and Right open a language and Left folds it again; nothing is played",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RADIO"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "LANGUAGES"
+  },
+  {
+   "expect-text": "VOLUME"
+  },
+  {
+   "expect-text": "Search"
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 500
+  },
+  {
+   "key": "Right"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "LANGUAGES"
+  },
+  {
+   "expect-text": "VOLUME"
+  },
+  {
+   "key": "Left"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "LANGUAGES"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

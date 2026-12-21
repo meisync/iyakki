@@ -1231,4 +1231,44 @@ mod tests {
         run.stop();
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    /// F-SDK-3700, Test 70 (2026-12-19, AMD host): the list of players that follow the media server, read the way the Shared folders panel reads it
+    /// (the core's `HelpersB4::upnp_subscribers` of the person): a REAL server on a real socket, REAL SUBSCRIBE requests from two real client
+    /// sockets (two call-back listeners), the person's server in the real registry. Not a real player (a TV or phone) and not the screen.
+    #[test]
+    fn the_people_list_of_followers_is_read_from_a_real_server_with_real_subscribers_and_goes_with_the_server() {
+        use iyakki_agent_api::HelpersB4;
+        let root = iyakki_testkit::TestRoot::new("followers");
+        std::fs::create_dir_all(root.join("share")).unwrap();
+        std::fs::write(root.join("share/song.mp3"), vec![3u8; 400]).unwrap();
+        let mut c = cfg(root.path(), true);
+        c.folders = vec![root.join("share")];
+        let run = start(c).unwrap();
+        let a = run.http_addr();
+        registry().lock().unwrap().insert("ann".to_string(), run);
+        let facet = crate::facets_b4::RealHelpersB4;
+        // nobody follows yet; another person has no server at all
+        assert_eq!(facet.upnp_subscribers("ann"), ("No player follows the server for changes.".to_string(), vec![]));
+        assert_eq!(facet.upnp_subscribers("bob").1, vec![]);
+        let (l1, l2) = (root.listener(), root.listener());
+        let sub = |cb: SocketAddr, secs: u32| {
+            let (st, head, _) = http(a, &format!("SUBSCRIBE /upnp/cd/event HTTP/1.1\r\nHost: {a}\r\nCALLBACK: <http://{cb}/ev>\r\nNT: upnp:event\r\nTIMEOUT: Second-{secs}\r\n\r\n"));
+            assert_eq!(st, 200, "{head}");
+            head.lines().find_map(|l| l.strip_prefix("SID: ")).expect("a SID").to_string()
+        };
+        let sid1 = sub(l1.local_addr().unwrap(), 120);
+        let _sid2 = sub(l2.local_addr().unwrap(), 600);
+        let (text, list) = facet.upnp_subscribers("ann");
+        assert_eq!(list.len(), 2, "{list:?}");
+        assert!(list.iter().all(|(peer, service, left)| peer == "127.0.0.1" && !service.is_empty() && *left > 0 && *left <= 600), "{list:?}");
+        assert!(list.iter().any(|(_, _, left)| *left > 120) && list.iter().any(|(_, _, left)| *left <= 120), "the minutes left differ by subscription: {list:?}");
+        assert_eq!(text, "2 subscription(s) from 1 player(s): 127.0.0.1.", "two subscriptions of one player are one player");
+        assert!(facet.upnp_subscribers("bob").1.is_empty(), "another person's panel does not list them");
+        // a player leaves: the list follows
+        assert_eq!(http(a, &format!("UNSUBSCRIBE /upnp/cd/event HTTP/1.1\r\nHost: {a}\r\nSID: {sid1}\r\n\r\n")).0, 200);
+        assert_eq!(facet.upnp_subscribers("ann").1.len(), 1);
+        // switching the server off takes the list with it
+        assert!(stop_user("ann"));
+        assert_eq!(facet.upnp_subscribers("ann").0, "No player follows the server for changes.");
+    }
 }

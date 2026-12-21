@@ -1,0 +1,47 @@
+{
+ "name": "d16t (tolerant, words) m: SYSTEM, Processes: By service groups the list and Single processes comes back; nothing is stopped or killed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SYSTEM"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Processes"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "By service (g)"
+  },
+  {
+   "tap": "By service"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Single"
+  },
+  {
+   "expect-text": "processes"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

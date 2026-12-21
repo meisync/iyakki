@@ -17,6 +17,8 @@ const PRIORITIES: [&str; 4] = ["P0", "P1", "P2", "P3"];
 /// The views in the order of their buttons (the first is the list).
 const VIEWS: [(Screen, &str); 8] = [(Screen::List, "List"), (Screen::Columns, "Columns"), (Screen::Table, "Table"), (Screen::Phases, "Phases"), (Screen::Graph, "Graph"), (Screen::Review, "Review"), (Screen::Agents, "Agents"), (Screen::Tests, "Tests")];
 const A_ADD: u32 = A_ACT + 10;
+/// The button that chooses the view a wide pane opens on (F-SDK-3101).
+const A_FIRST: u32 = A_ACT + 14;
 /// The graph's buttons: zoom in, zoom out, fit, the critical path only, all agents, then one chip for each agent (`GRAPH_CHIP` on).
 const A_GRAPH: u32 = 3400;
 const GRAPH_CHIP: u32 = 10;
@@ -581,12 +583,34 @@ impl BoardApp {
         true
     }
 
+    /// The person's choice of the view a wide pane opens on: used from now on in this window and kept by the port for the next time (F-SDK-3101).
+    pub(crate) fn set_first_view(&mut self, columns: bool) -> Result<String, String> {
+        self.columns_first = columns;
+        let said = format!("A wide pane opens on the {}.", if columns { "columns" } else { "list" });
+        match self.port.set_first_view(columns) {
+            Ok(t) => {
+                self.say(&t, true);
+                Ok(t)
+            }
+            Err(e) => {
+                // this board keeps nothing: the choice holds for this window only, and that is said
+                let t = format!("{said} {e}");
+                self.say(&t, true);
+                Ok(t)
+            }
+        }
+    }
+
     pub(crate) fn view_action(&mut self, a: u32) -> bool {
         if self.graph_action(a) || self.agent_action(a) {
             return true;
         }
         if let Some(i) = a.checked_sub(A_VIEW).filter(|i| (*i as usize) < VIEWS.len()) {
             self.goto(VIEWS[i as usize].0);
+            return true;
+        }
+        if a == A_FIRST {
+            let _ = self.set_first_view(!self.columns_first);
             return true;
         }
         if let Some(i) = a.checked_sub(A_SORT).filter(|i| (*i as usize) < SortKey::ALL.len()) {
@@ -767,6 +791,10 @@ impl BoardApp {
             labels.push((label, A_VIEW + i as u32, on, true));
         }
         labels.push(("Add row".into(), A_ADD, false, !self.snap.read_only));
+        // the choice of the view a wide pane opens on sits on the two views it chooses between, so the other screens keep their room
+        if matches!(self.screen, Screen::List | Screen::Columns) {
+            labels.push((format!("Opens on: {}", if self.columns_first { "Columns" } else { "List" }), A_FIRST, false, true));
+        }
         let specs: Vec<ButtonSpec> = labels
             .iter()
             .map(|(l, a, on, en)| {
@@ -1651,14 +1679,8 @@ impl BoardApp {
                 Ok(format!("The graph is at {}%{}{}.", (self.gview.zoom * PERCENT).round(), if self.gcrit { ", only the critical path lit" } else { "" }, self.gagent.as_ref().map_or(String::new(), |k| format!(", {k}'s rows lit"))))
             }
             "board_default_view" => match args.str("first").unwrap_or("").trim() {
-                "columns" => {
-                    self.columns_first = true;
-                    Ok("A wide pane opens on the columns.".into())
-                }
-                "list" => {
-                    self.columns_first = false;
-                    Ok("A wide pane opens on the list.".into())
-                }
+                "columns" => self.set_first_view(true),
+                "list" => self.set_first_view(false),
                 other => Err(format!("there is no choice `{other}`; the choices are columns, list")),
             },
             "board_open_file" => {

@@ -16,6 +16,8 @@ mod embed_browser;
 mod embed_camera;
 #[path = "../../../docs/sdk/recipes/embed_chat.rs"]
 mod embed_chat;
+#[path = "../../../docs/sdk/recipes/embed_stereo.rs"]
+mod embed_stereo;
 #[path = "../../../docs/sdk/recipes/jobs_strip.rs"]
 mod jobs_strip;
 #[path = "../../../docs/sdk/recipes/embed_editor.rs"]
@@ -49,6 +51,7 @@ use iyakki_ui_sdk::app::UiApp;
 use iyakki_ui_sdk::assistant::{SharedAssistant, Turn};
 use iyakki_ui_sdk::browser::MemBrowser;
 use iyakki_ui_sdk::cameras::{CamInfo, MemCameras};
+use iyakki_ui_sdk::stereo::MemStereo;
 use iyakki_ui_sdk::desktop::{Arrangement, MemDock, MemWallpaper};
 use iyakki_ui_sdk::event::{Phase, UiEvent, UiKey};
 use iyakki_ui_sdk::events::{ev_text, MemEvents, RecordingActions};
@@ -127,6 +130,11 @@ fn every_recipe_keeps_the_sdk_rules_at_three_sizes_and_text_3x() {
         let c = MemCameras::new("doorbell-demo");
         c.add(CamInfo::new("door", "Front door"));
         embed_camera::DoorbellApp::new(Box::new(c))
+    });
+    rules("stereo", &|| {
+        let m = MemStereo::new();
+        m.add_pair("stereo:video0", "Stereo Camera");
+        embed_stereo::DepthApp::new(Box::new(m))
     });
     rules("browser", &|| embed_browser::WebApp::new(Box::new(MemBrowser::default().with_page("https://example.test/", "Example", &["Hello"], &[])), "https://example.test/"));
 }

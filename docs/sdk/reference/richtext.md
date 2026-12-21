@@ -152,6 +152,7 @@ Methods:
 - `pub fn word_span(&self, i: usize) -> Option<(usize, usize)>`: Where word `i` starts and ends in the plain text (characters).
 - `pub fn word_rects(&self) -> Vec<(usize, Rect)>`: The rectangle of every word, in the pane's coordinates, as of the last drawing.
 - `pub fn word_at(&self, x: f32, y: f32) -> Option<usize>`: The word nearest a point of the pane (a point above the text is the first word, below it the last); None when there are no words.
+- `pub fn select_click(&mut self, x: f32, y: f32, n: u8) -> bool`: KI-31100: a double click (`n` 2) selects the word at a point, a triple click (`n` 3) the words of its block (a paragraph, a list item, a heading, a quote, a cell run). True when something was selected.
 - `pub fn set_lit(&mut self, words: Option<(usize, usize)>)`: Light the words `first` to `last` (inclusive), or none.
 - `pub fn lit(&self) -> Option<(usize, usize)>`
 - `pub fn selection_words(&self) -> Option<(usize, usize)>`: The words selected (first and last, inclusive).
@@ -243,6 +244,10 @@ Methods:
 - `pub fn follow_edge(&mut self)`: Extend the selection of a held drag to the line that is at the edge now: the start of the first line on screen when the pointer is above, the end of the last when below. The app scrolls and calls this on each step, so the line that comes into view is in the selection.
 - `pub fn line_count(&self) -> usize`: The lines of the last frame (a test).
 - `pub fn line(&mut self, c: &mut dyn Canvas, th: &Theme, at: (f32, f32), size: f32, style: TextStyle, text: &str, soft: bool)`: One line of the text, at `at` (content coordinates, the top left of the line) in the size and style the app draws it in. Draws the selected part's highlight; the app draws the text itself afterwards.
+- `pub fn line_spans(&mut self, c: &mut dyn Canvas, th: &Theme, at: (f32, f32), size: f32, spans: &[(&str, TextStyle)], soft: bool)`: KI-24400: a line drawn in several runs of words (bold, code): the runs follow each other from `at`; the line is one line for hit testing, highlight and copy.
+- `pub fn line_marked(&mut self, c: &mut dyn Canvas, th: &Theme, at: (f32, f32), size: f32, marker: &str, spans: &[(&str, TextStyle)], soft: bool)`: KI-31100: a line that begins with a list marker the app draws on its own (`•`, `3.`) left of the words: the copy carries the marker and a space before the words, and the marker takes no room of its own (every character of it sits at the start of the words, so a press there is a press on the first word).
+- `pub fn first_line(&mut self, n: usize)`: KI-24401: the number of the first line of this frame when the lines drawn are not the first of the text (a view that draws only what is on screen finds out which line that is while it draws). Only before the first line of the frame.
+- `pub fn set_marks(&mut self, marks: Vec<(usize, usize, usize)>, current: Option<usize>)`: KI-24401: light the matches of a search under the text: `(line, character, length)` in the whole text, and the one that is the current match.
 - `pub fn has_selection(&self) -> bool`
 - `pub fn clear(&mut self)`
 - `pub fn pos_at(&self, x: f32, y: f32) -> Option<Pos>`: The character place under a pane point: the line nearest in height, the boundary nearest in width.
@@ -250,3 +255,80 @@ Methods:
 - `pub fn selected_text(&self) -> Option<String>`: The selected text; wrapped lines are joined with a space, other lines with a line break.
 - `pub fn select_all(&mut self)`
 - `pub fn event(&mut self, ev: &UiEvent) -> SelEvent`: One event of the pane. A mouse drag over the text selects it; a long press on a touch screen selects a word; Ctrl+C, Ctrl+A, Esc and a tap are the keyboard's and the pointer's other uses. `None` is not the widget's.
+
+## `textsearch`  (`crates/iyakki-ui-sdk/src/textsearch.rs`)
+
+`TextSearch`: find words in a long text a view lays out (KI-24401). The view hands the widget the lines of its text each frame (`find`), the person types a
+query, and the widget keeps the matches (case ignored), the one that is current, and a request to scroll to it (`take_jump`). It draws a one-row bar
+(the query, "n of m", Previous, Next, Close). It never reads or changes the text; the view draws the highlights (`SelectableText::set_marks`) and does the
+scrolling. Any long-text view can use it: Chat is the first.
+
+```text
+open (Ctrl+F or the Search button)  ->  keys go to `key` first  ->  each frame: `find(&lines)`, then `take_jump()` to scroll, `matches()` to mark
+```
+
+### const `MAX_MATCHES`
+
+The most matches kept (a one-letter query on a long text).
+
+```rust
+pub const MAX_MATCHES: usize = 5000
+```
+
+### const `MAX_QUERY`
+
+The most characters of the query.
+
+```rust
+pub const MAX_QUERY: usize = 200
+```
+
+### const `ACTIONS`
+
+The number of action numbers the bar uses from its base: the field, Previous, Next, Close.
+
+```rust
+pub const ACTIONS: u32 = 4
+```
+
+### struct `Match`
+
+One match: the line it is on and the character it starts at (characters, not bytes) and how many characters it has.
+
+```rust
+pub struct Match
+```
+
+Public fields:
+
+- `pub line: usize`
+- `pub col: usize`
+- `pub len: usize`
+
+### struct `TextSearch`
+
+```rust
+pub struct TextSearch
+```
+
+Methods:
+
+- `pub fn new() -> TextSearch`
+- `pub fn open(&mut self)`
+- `pub fn close(&mut self)`: Close the bar and forget the matches (the words stay for the next time).
+- `pub fn is_open(&self) -> bool`
+- `pub fn query(&self) -> &str`
+- `pub fn set_query(&mut self, q: &str)`
+- `pub fn push_str(&mut self, t: &str)`
+- `pub fn matches(&self) -> &[Match]`
+- `pub fn count(&self) -> usize`
+- `pub fn position(&self) -> Option<usize>`: The current match, 1-based, if there is one.
+- `pub fn current(&self) -> Option<Match>`
+- `pub fn current_index(&self) -> Option<usize>`: The index of the current match in `matches()`.
+- `pub fn label(&self) -> String`: "2 of 5", "No matches", or nothing while the query is empty.
+- `pub fn find(&mut self, lines: &[String])`: Find the query in `lines` (each frame while open; cheap for a screenful). A changed query starts at the first match and asks to scroll to it; the same query on a longer text keeps the place.
+- `pub fn next(&mut self)`
+- `pub fn prev(&mut self)`
+- `pub fn take_jump(&mut self) -> Option<Match>`: The match to scroll to, once, after the current one changed.
+- `pub fn key(&mut self, k: UiKey, shift: bool) -> bool`: A key while the bar is open: typing, Backspace, Enter (next; with `shift` previous), Esc (close). Returns whether the search used it (always false when closed).
+- `pub fn draw(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect, base: u32) -> f32`: Draw the bar in `area` (one row high): the query field, the count, Previous, Next and Close. `base` is the first of [`ACTIONS`] action numbers: field, Previous, Next, Close. Returns the height used.

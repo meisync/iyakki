@@ -44,13 +44,15 @@ pub const TILE_CAPS: [&str; 3] = ["firewall", "dock", "appevents:firewall.change
 /// How often the facts are read again while a change waits for Keep or Undo (the countdown of "keep it within N seconds" moves), and otherwise, in milliseconds of
 /// the host's clock (F-SDK-263: the screen keeps itself fresh; `r` still reads at once).
 const POLL_WAITING_MS: u64 = 2_000;
-const POLL_MS: u64 = 30_000;
+/// KI-9762: a change made by a route that does not reach the engine's event (the developer client's) showed only at the half-minute read; three seconds is cheap (one
+/// read of the facts through the port while the screen is open) and is the time the screen is held to.
+const POLL_MS: u64 = 3_000;
 
 /// The app id the launcher, the dock and the policy know it by.
 pub const ID: &str = "firewall";
 
 /// The port the firewall engine's change is told through (F-SDK-3802): the host tells the screen when it is due, and the tile hands over an app
-/// event with this name. No timer asks for it (the interval is never reached); the half-minute and the Keep or Undo countdown are the heartbeat's.
+/// event with this name. No timer asks for it (the interval is never reached); the three-second read and the Keep or Undo countdown are the heartbeat's.
 pub const ENGINE_PORT: &str = "firewall.changed";
 
 /// The colour of the FIREWALL tile (the older tile's own, so the tile is the same app to the person; the Look may move it for contrast).

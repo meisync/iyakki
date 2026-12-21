@@ -29,7 +29,8 @@ Contents: [Global keys](#global-keys-and-the-help-overlay) · [Launcher](#the-la
 | **Ctrl+V** | Paste the latest copy |
 | **Ctrl+Shift+V** or right-click | Clipboard history; its **Scan QR** button (Ctrl+K) copies text from a QR code held up to the camera (see below) |
 | `o` (launcher) | Sign out, after a small card "Sign out? Open apps close and the vault locks." (Enter or `y` signs out, Esc or `n` stays); the Sign out button in the top bar signs out at once |
-| **Ctrl+Cmd+Q** (Mac profile; Ctrl+Option+Q too) or **Ctrl+Windows+Q** (PC profile) | Sign out from any screen, with the same confirm card |
+| **Ctrl+Shift+Cmd+Q** (Mac profile; Ctrl+Shift+Option+Q too) or **Ctrl+Windows+Q** (PC profile) | Sign out from any screen, with the same confirm card |
+| **Ctrl+Cmd+Q** (Mac profile; Ctrl+Option+Q too) | Lock the screen, as on a Mac |
 | **Ctrl+Cmd+L** (Mac profile; Ctrl+Option+L too) or **Super+L** (PC profile) | Lock the screen |
 | `p` (launcher) | Power menu: anyone signed in at the machine's own screen; over the browser or cloud only if your role allows |
 
@@ -54,7 +55,8 @@ out ask (a small card: Enter or `y` signs out, Esc or `n` stays; a second Esc ne
 | `[` and `]` | Move the chosen tile earlier / later in its group | no, undo with `u` |
 | `p` | Power menu (power off, restart, sleep, lock; only if your role allows) | the menu is the question |
 | `o`, `q` or Esc | Sign out | yes: "Sign out? Open apps close and the vault locks." |
-| Ctrl+Cmd+Q (Mac profile; Ctrl+Option+Q too) or Ctrl+Windows+Q (PC profile) | Sign out from any screen | yes, the same card |
+| Ctrl+Shift+Cmd+Q (Mac profile; Ctrl+Shift+Option+Q too) or Ctrl+Windows+Q (PC profile) | Sign out from any screen | yes, the same card |
+| Ctrl+Cmd+Q (Mac profile) | Lock the screen | yes |
 | Ctrl+Cmd+L (Mac profile; Ctrl+Option+L too) or Super+L (PC profile) | Lock the screen (you stay signed in; the vault closes) | no, a lock only protects |
 | F1 | Help for this screen | no |
 | F7, F8, F9, F10, F11, F12 | Clock, Devices, Inbox, IYAKKI menu, Home, Screenshot | no |
@@ -1118,6 +1120,10 @@ after 5 minutes, off 10 minutes later). There is no lock screen yet (sign out to
 do if the screen stays black: [SCREEN-SAVER.md](SCREEN-SAVER.md).
 
 ## Voice
+
+**Which voice assistant the microphone uses.** The Home microphone, the voice key (Super+V, or Ctrl+Alt+V on the Mac profile) and the Voice tile's Talk use Gemini live voice only when you turned it on in Settings -> Gemini voice and this computer serves it. Otherwise they use **My IYAKKI**, which answers with the chat model of Settings -> Models; the status line says `My IYAKKI (default)` or `Gemini live (experimental)`. My IYAKKI is off on a new install: the first tap opens its page and asks once (`Turn on and start listening`, `Turn on`, `Not now`); nothing listens until you say yes, and nothing is recorded to disk.
+
+**It keeps listening, then stops by itself.** After you start it, My IYAKKI listens, answers and listens again without pressing Talk each time. When nothing has been heard, said or thought for the idle time (1 minute by default) it stops and says `Stopped listening after 1 minute idle.`; the last ten seconds show `Stopping in 8 s: say something to keep going`. Choose 30 seconds, 1 minute, 5 minutes or Never on the My IYAKKI page or in Settings -> Voice (Never asks once and shows `Always listening until you stop it`). Stop, Mute and Turn off work at any time; muted time counts as idle. My IYAKKI can use the same tools as the chat (for example start the radio, or read the top headlines): free ones run, the ones that ask show a card you answer by tapping.
 
 
 **Omni collections.** A Lemonade collection (such as `LMX-Omni-5.5B-Lite`) shows in Settings -> Models as "omni collection" with its parts. **Use all parts** (administrators) sets chat, TALES pictures, speech-to-text and the reading voice to its parts in one step, all or none, and **Undo Use all parts** puts the old choices back; missing parts are listed with their size and installed with **Install missing parts**. See VOICE.md.

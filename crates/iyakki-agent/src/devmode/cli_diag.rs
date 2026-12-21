@@ -184,6 +184,10 @@ pub(super) fn run(cmd: &str, raw: &[String], args: &Args, connect: &dyn Fn() -> 
         "pads" => pads(args, connect, out),
         "kube" => kube(&kube_args(raw), connect, out),
         "state" => connect().and_then(|c| state(&c, args, out)),
+        "steps" if args.has("--words") => {
+            super::cli_steps::print_words(out);
+            Ok(())
+        }
         "steps" => connect().and_then(|c| super::cli_steps::steps(args, &c, out)),
         "inbox" => connect().and_then(|c| inbox(&c, args, out)),
         "diag" => connect().and_then(|c| diag(&c, args, out)),

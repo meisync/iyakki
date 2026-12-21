@@ -31,18 +31,21 @@ fn section_id(g: Gk) -> String {
 pub(crate) struct SetupDriver {
     pub(crate) setup: Setup,
     started: bool,
-    was_running: bool,
+    /// The ids of the jobs that had ended at the last look (`None` before the first): a job that ended since changes what is installed, whatever
+    /// other jobs still run (KI-47007).
+    ended_ids: Option<Vec<String>>,
     special: Option<Special>,
 }
 
 impl SetupDriver {
     pub(crate) fn new() -> SetupDriver {
         install_table();
-        SetupDriver { setup: Setup::new(), started: false, was_running: false, special: None }
+        SetupDriver { setup: Setup::new(), started: false, ended_ids: None, special: None }
     }
 
     fn ensure(&mut self, cx: &dyn TileStorePort) {
         if !self.started {
+            let _m = iyakki_shared::stallmark::scope("setup.enter");
             self.setup.enter(cx);
             self.started = true;
         }
@@ -134,21 +137,26 @@ impl SetupDriver {
     }
 
     pub(crate) fn page(&mut self, cx: &dyn TileStorePort) -> SetupPage {
+        let _m = iyakki_shared::stallmark::scope("setup.page");
         self.ensure(cx);
         self.setup.tick(cx);
         // the jobs are read on every look (the tile reads them on its own beat), and what is installed again when one ended
         self.setup.refresh_jobs(cx);
-        let running = self.setup.jobs.iter().any(|j| j.running());
-        if self.was_running && !running {
+        // a job that ended since the last look changes what is installed, even while another job (a long add-on build) still runs: each item reads
+        // its own record again then (KI-47007; it used to wait for the moment when no job ran at all)
+        let ended: Vec<String> = self.setup.jobs.iter().filter(|j| !j.running()).map(|j| j.id.clone()).collect();
+        if self.ended_ids.as_ref().is_some_and(|before| ended.iter().any(|id| !before.contains(id))) {
+            self.setup.forget_slow_facts();
             self.setup.fixed = false;
             self.setup.latest.clear();
             self.setup.refresh_facts(cx);
         }
-        self.was_running = running;
+        self.ended_ids = Some(ended);
         let m = &self.setup.machine;
         let model = if m.model.is_empty() { "unknown model".to_string() } else { m.model.clone() };
         let machine = format!("{model}, {} GB of memory, {} graphics card{}", m.ram_mb.div_ceil(1024), m.gpus, if m.gpus == 1 { "" } else { "s" });
-        let ds = if self.setup.present(Item::DataScience) { Some(cx.setup_svc().datasci_state(cx.data_dir())) } else { None };
+        // the toolkit's state is read with the slow facts (every ten seconds), not at every look
+        let ds = self.setup.datasci.clone();
         let sections = self
             .setup
             .sections()

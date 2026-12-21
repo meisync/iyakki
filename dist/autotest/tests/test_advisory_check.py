@@ -18,6 +18,12 @@ class AdvisoryCheck(unittest.TestCase):
     def test_stage_release_carries_the_security_section(self):
         self._suite("test-stage-release.sh")
 
+    def test_gate_finds_its_binaries_under_a_shared_cargo_target_dir(self):
+        """KI-42303: alpha-check.sh uses CARGO_TARGET_DIR (iyakki_target_dir in env.sh)."""
+        r = subprocess.run(["bash", os.path.join(ROOT, "dist/release", "test-target-dir.sh")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("failed 0", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

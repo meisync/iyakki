@@ -15,11 +15,11 @@ use serde_json::{json, Value};
 use crate::agent::{Risk, ToolDef, Tools};
 use crate::chat::ToolSpec;
 use crate::cloudroute::{Access, CertRef, Route, RouteTable, Scheme, Target};
-use crate::domains::{access_text, cert_name_for, target_text, ListenerChange, Manager};
+use crate::domains::{access_text, cert_name_for, cert_name_ok as cert_name_for_ok, target_text, ListenerChange, Manager};
 pub use iyakki_shared::domainstools::{PROMPT_RULE};
 
 
-pub const WRITE_TOOLS: [&str; 3] = ["domain_route_add", "domain_route_remove", "domains_listener_set"];
+pub const WRITE_TOOLS: [&str; 5] = ["domain_route_add", "domain_route_remove", "domains_listener_set", "domain_cert_generate", "domain_cert_load"];
 pub const READ_TOOL: &str = "domains_list";
 
 pub fn is_domain_tool(n: &str) -> bool {
@@ -65,6 +65,15 @@ fn reject_secrets(args: &Value) -> Result<(), String> {
         return Err("a value looks like certificate or key text, or is not a short plain setting. Never send keys: use a vault certificate NAME or `trial`; the person imports their own files in Settings, Domains.".into());
     }
     Ok(())
+}
+
+/// Whether one name of a certificate covers a host: the same name, or `*.zone` for exactly one more label.
+fn cert_name_covers(cert_name: &str, host: &str) -> bool {
+    let (c, h) = (cert_name.trim().to_ascii_lowercase(), host.trim().to_ascii_lowercase());
+    match c.strip_prefix("*.") {
+        Some(zone) => h.strip_suffix(zone).and_then(|p| p.strip_suffix('.')).is_some_and(|label| !label.is_empty() && !label.contains('.')),
+        None => c == h,
+    }
 }
 
 impl DomainTools {
@@ -121,8 +130,13 @@ impl DomainTools {
         let route = Route { host, path_prefix: path, target, scheme, listen: None, websocket: flag(args, "websocket")?.unwrap_or(true), redirect_http: false, cert: cert_ref, access, client_ca: None };
         RouteTable { routes: vec![route.clone()], ingress_class: None }.check(&[])?;
         if let (Some(CertRef::Vault(n)), false) = (&route.cert, trial) {
-            if !self.mgr.certs().map(|c| c.iter().any(|r| r.name == *n)).unwrap_or(false) {
+            let rows = self.mgr.certs().unwrap_or_default();
+            let Some(row) = rows.iter().find(|r| r.name == *n) else {
                 return Err(format!("there is no certificate called \"{n}\" in the vault; use `trial` for a self-signed one, or ask the person to import theirs in Settings, Domains"));
+            };
+            // KI-48314: a certificate that does not cover the host fails every handshake; say so before the route is made
+            if !row.names.is_empty() && !row.names.iter().any(|c| cert_name_covers(c, &route.host)) {
+                return Err(format!("the certificate \"{n}\" covers {}, not {}: a browser would refuse the connection. Make one for this name with domain_cert_generate (hosts: [\"{}\"]), or use `trial`, or pick a certificate that covers it", row.names.join(", "), route.host, route.host));
             }
         }
         Ok((route, ns, trial))
@@ -144,6 +158,36 @@ impl DomainTools {
         Ok(c)
     }
 
+    /// The name, the covered names and the validity of a `domain_cert_generate` call, after the manager's own checks.
+    fn cert_request(&self, args: &Value) -> Result<(String, Vec<String>, u32), String> {
+        reject_secrets(args)?;
+        let name = text(args, "name");
+        let hosts: Vec<String> = match args.get("hosts") {
+            Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            Some(Value::String(s)) => s.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+            _ => Vec::new(),
+        };
+        if hosts.is_empty() {
+            return Err("hosts is a list of at least one name or address the certificate covers, for example [\"store.local\", \"192.168.1.20\"]".into());
+        }
+        let days = num(args, "days")?.map(u32::from).unwrap_or(90);
+        let hosts = Manager::check_generate(&name, &hosts, days)?;
+        Ok((name, hosts, days))
+    }
+
+    /// The name, host and the two file paths of a `domain_cert_load` call (paths only; certificate or key text is refused).
+    fn load_request(&self, args: &Value) -> Result<(String, String, String, String), String> {
+        reject_secrets(args)?;
+        let (name, host, c, k) = (text(args, "name"), text(args, "host").to_ascii_lowercase(), text(args, "chain_file"), text(args, "key_file"));
+        if name.is_empty() || host.is_empty() || c.is_empty() || k.is_empty() {
+            return Err("give name (what to call it), host (the name the certificate must cover), chain_file and key_file (full paths of the person's own files)".into());
+        }
+        if !cert_name_for_ok(&name) {
+            return Err(format!("\"{name}\" is not a certificate name (lower-case letters, digits and -, at most 40)"));
+        }
+        Ok((name, host, c, k))
+    }
+
     fn card(&self, name: &str, args: &Value) -> Result<String, String> {
         match name {
             "domain_route_add" => {
@@ -155,10 +199,23 @@ impl DomainTools {
                     target_text(&r.target),
                     ns.map(|n| format!(" (namespace {n})")).unwrap_or_default(),
                     match r.scheme { Scheme::Http => "plain http", Scheme::Https => "https", Scheme::Passthrough => "TLS passed through untouched" },
-                    if trial { " with a new self-signed trial certificate kept in your vault (browsers will warn)" } else { "" },
+                    if trial { " with a new self-signed trial certificate kept in your vault (browsers will warn)".to_string() } else if let Some(CertRef::Vault(n)) = &r.cert { format!(" with the certificate \"{n}\" (it covers {})", self.mgr.certs().ok().and_then(|c| c.into_iter().find(|x| x.name == *n)).map(|x| x.names.join(", ")).filter(|x| !x.is_empty()).unwrap_or_else(|| "names it does not list".into())) } else { String::new() },
                     if r.websocket { "yes" } else { "no" },
                     access_text(r.access),
                     if r.host.ends_with(".local") { "\n• The name ends in .local: while the listener runs it is announced on the local network as another name for this device." } else { "" }
+                ))
+            }
+            "domain_cert_generate" => {
+                let (name, hosts, days) = self.cert_request(args)?;
+                Ok(format!(
+                    "Make a self-signed certificate called \"{name}\".\n• Covers: {}\n• Valid: {days} days\n• Kept in your vault; the key is never shown. After it is made its SHA-256 fingerprint is shown so you can compare it on the other computer.\n• Browsers do not trust a self-signed certificate and warn; use it on a route with scheme https and certificate \"{name}\".",
+                    hosts.join(", ")
+                ))
+            }
+            "domain_cert_load" => {
+                let (name, host, c, k) = self.load_request(args)?;
+                Ok(format!(
+                    "Load your own certificate called \"{name}\" for {host}.\n• The core reads the files {c} (certificate chain) and {k} (private key), checks that the key belongs to the certificate, that it covers {host} and is in date, and keeps both in your vault.\n• The key is never shown or sent anywhere. A route can then use it as certificate \"{name}\"."
                 ))
             }
             "domain_route_remove" => {
@@ -230,7 +287,7 @@ impl DomainTools {
             ));
         }
         match self.mgr.certs() {
-            Ok(c) if !c.is_empty() => out.extend(c.iter().map(|r| format!("certificate {}", r.line()))),
+            Ok(c) if !c.is_empty() => out.extend(c.iter().map(|r| format!("certificate {}{}", r.line(), self.mgr.cert_fingerprint(&r.name).map(|f| format!(" · SHA-256 {f}")).unwrap_or_default()))),
             Ok(_) => {}
             Err(e) => out.push(format!("Certificates could not be listed: {e}")),
         }
@@ -292,6 +349,16 @@ impl Tools for DomainTools {
                 "expires_hours": {"type": "integer", "description": "With open_firewall=true: hours until the opening ends and the listener is switched off. Leave out for no end time."}
             }}),
         ));
+        v.push(ask(
+            "domain_cert_generate",
+            "Make a self-signed certificate for a list of names or addresses (for example the device's name and its LAN address), valid 1 to 825 days (default 90), kept in the vault under `name`. Its SHA-256 fingerprint is returned, never the key. Use it on a route with scheme https and certificate NAME. The person approves a card.",
+            json!({"type": "object", "properties": {"name": {"type": "string", "description": "Lower-case letters, digits and -, at most 40."}, "hosts": {"type": "array", "items": {"type": "string"}, "description": "Names or addresses to cover, at most 8."}, "days": {"type": "integer", "description": "Validity, 1 to 825; 90 by default."}}, "required": ["name", "hosts"]}),
+        ));
+        v.push(ask(
+            "domain_cert_load",
+            "Load the person's OWN certificate for a host from two files on this device (a PEM chain and a PEM key, given by full path; never paste their text): the core checks them and keeps them in the vault under `name`. The key is never shown. Use it on a route with scheme https and certificate NAME. The person approves a card.",
+            json!({"type": "object", "properties": {"name": {"type": "string"}, "host": {"type": "string", "description": "The name the certificate must cover."}, "chain_file": {"type": "string", "description": "Full path of the certificate chain (PEM)."}, "key_file": {"type": "string", "description": "Full path of the private key (PEM)."}}, "required": ["name", "host", "chain_file", "key_file"]}),
+        ));
         v
     }
 
@@ -323,6 +390,17 @@ impl Tools for DomainTools {
             "domains_listener_set" => {
                 let c = self.change(args)?;
                 self.mgr.set_listener(c)
+            }
+            "domain_cert_generate" => {
+                let (name, hosts, days) = self.cert_request(args)?;
+                let m = self.mgr.generate_cert(&name, &hosts, days)?;
+                Ok(format!("Made the self-signed certificate \"{}\" for {} ({} days), kept in your vault. SHA-256 fingerprint: {}\nCompare it on the other computer when its browser warns. Use it with domain_route_add: scheme https, certificate \"{}\".", m.name, m.names.join(", "), m.days, m.fingerprint, m.name))
+            }
+            "domain_cert_load" => {
+                let (name, host, c, k) = self.load_request(args)?;
+                let line = self.mgr.import_cert_files(&name, &host, &c, &k)?;
+                let fp = self.mgr.cert_fingerprint(&name).unwrap_or_default();
+                Ok(format!("Loaded your certificate \"{name}\" for {host}: {line}. SHA-256 fingerprint: {fp}. The key is kept in your vault. Use it with domain_route_add: scheme https, certificate \"{name}\"."))
             }
             _ => self.inner.call(name, args),
         }

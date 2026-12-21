@@ -156,6 +156,8 @@ pub struct JobView {
     pub code: Option<String>,
     pub tail: Vec<String>,
     pub state: JobState,
+    /// KI-25000: seconds since the job started (0: not known).
+    pub elapsed_secs: u64,
 }
 
 pub trait AgentsPort: AreaPort {
@@ -263,6 +265,8 @@ struct AgentsInner {
     /// F-SDK-9954: the install and sign-in jobs: (agent id, is an install, the view).
     jobs: Vec<(String, bool, JobView)>,
     fail_install: Option<String>,
+    /// KI-25001: agents that become signed in and ready at the next `check` (the vendor's sign-in finished outside; only a look at the program shows it).
+    signed_in_at_check: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -302,7 +306,7 @@ fn agent(id: &str, label: &str, installed: bool, bridged: bool, copilot: bool, c
 impl MemAgents {
     pub fn new(admin: bool) -> MemAgents {
         let rows = vec![agent("claude-code", "Claude Code", true, true, false, Some("claude-code")), agent("github-copilot", "GitHub Copilot", false, false, true, Some("github-copilot"))];
-        let inner = AgentsInner { mirror: String::new(), admin, refuse: None, rows, checks: 0, keys: vec!["anthropic-key".into()], key_set: Vec::new(), hold: false, test: TestState::Idle, logins: Vec::new(), storage: vec![("claude-code".into(), "Claude Code login: in a plain file in your home folder (not yet in the vault)".into())], moved: Vec::new(), context: Some(ContextInfo { workspace: "demo".into(), agents_may_add: "ask first".into(), share_external: false }), installs: Vec::new(), customs: Vec::new(), resume: Vec::new(), jobs: Vec::new(), fail_install: None };
+        let inner = AgentsInner { mirror: String::new(), admin, refuse: None, rows, checks: 0, keys: vec!["anthropic-key".into()], key_set: Vec::new(), hold: false, test: TestState::Idle, logins: Vec::new(), storage: vec![("claude-code".into(), "Claude Code login: in a plain file in your home folder (not yet in the vault)".into())], moved: Vec::new(), context: Some(ContextInfo { workspace: "demo".into(), agents_may_add: "ask first".into(), share_external: false }), installs: Vec::new(), customs: Vec::new(), resume: Vec::new(), jobs: Vec::new(), fail_install: None, signed_in_at_check: Vec::new() };
         MemAgents { inner: Arc::new(Mutex::new(inner)), audit: Default::default() }
     }
     pub fn row(&self, id: &str) -> Option<AgentRow> {
@@ -420,6 +424,24 @@ impl MemAgents {
             r.checked = checked;
         }
     }
+    /// KI-25001: the next `check` finds this agent signed in (its sign-in finished outside this page).
+    pub fn signed_in_at_next_check(&self, id: &str) {
+        lock(&self.inner).signed_in_at_check.push(id.into());
+    }
+    /// KI-25001: this agent is installed and not signed in (as after an install).
+    pub fn set_installed(&self, id: &str) {
+        if let Some(r) = lock(&self.inner).rows.iter_mut().find(|r| r.id == id) {
+            r.installed = true;
+            r.version = "1.2.3".into();
+            r.fix = String::new();
+            r.signin = Some(SignIn { signed_out: true, text: "not signed in".into() });
+            r.ready = false;
+        }
+    }
+    /// KI-25001: drop every job (the sign-in window was closed and the shell forgot the job; the row has not been looked at since).
+    pub fn forget_jobs(&self) {
+        lock(&self.inner).jobs.clear();
+    }
     /// Set the words of where each login is kept (what `login_storage` gives).
     pub fn set_storage(&self, rows: &[(&str, &str)]) {
         lock(&self.inner).storage = rows.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
@@ -454,7 +476,14 @@ impl AgentsPort for MemAgents {
         lock(&self.inner).rows.clone()
     }
     fn check(&self) {
-        lock(&self.inner).checks += 1;
+        let mut i = lock(&self.inner);
+        i.checks += 1;
+        for id in std::mem::take(&mut i.signed_in_at_check) {
+            if let Some(r) = i.rows.iter_mut().find(|r| r.id == id) {
+                r.signin = Some(SignIn { signed_out: false, text: "signed in as maria".into() });
+                r.ready = true;
+            }
+        }
     }
     fn install_plan(&self, id: &str) -> Option<String> {
         self.row(id).and_then(|r| r.cli).map(|c| format!("This runs the installer for {c}."))
@@ -466,7 +495,7 @@ impl AgentsPort for MemAgents {
         }
         i.installs.push(id.into());
         i.jobs.retain(|j| !(j.0 == id && j.1));
-        i.jobs.push((id.into(), true, JobView { phase: "Starting".into(), percent: Some(0), line: "Starting the installer".into(), code: None, tail: vec!["installer: started".into()], state: JobState::Running }));
+        i.jobs.push((id.into(), true, JobView { phase: "Starting".into(), percent: Some(0), line: "Starting the installer".into(), code: None, tail: vec!["installer: started".into()], state: JobState::Running, elapsed_secs: 0 }));
         Ok(format!("Installing {id}."))
     }
     fn install_job(&self, id: &str) -> Option<JobView> {
@@ -717,7 +746,7 @@ impl AgentsPort for MemAgents {
             return Ok("Signing out...".into());
         }
         i.jobs.retain(|j| !(j.0 == id && !j.1));
-        i.jobs.push((id.into(), false, JobView { phase: "Waiting for you".into(), percent: None, line: "Waiting for you to finish in the browser".into(), code: Some("ABCD-1234".into()), tail: vec!["login: opened the sign-in page".into()], state: JobState::Running }));
+        i.jobs.push((id.into(), false, JobView { phase: "Waiting for you".into(), percent: None, line: "Waiting for you to finish in the browser".into(), code: Some("ABCD-1234".into()), tail: vec!["login: opened the sign-in page".into()], state: JobState::Running, elapsed_secs: 0 }));
         Ok("The vendor's sign-in opens.".into())
     }
     fn context(&self) -> Option<ContextInfo> {
@@ -1447,5 +1476,120 @@ impl CamPrivacyPort for MemCamPrivacy {
             return Err(format!("{app} holds no kept camera yes."));
         }
         Ok(())
+    }
+}
+
+// ---- Cameras: WebRTC (D-CAM-WEBRTC-1216) ----------------------------------------------------------------------------------------------------------
+
+/// One camera on the Cameras page: its name and the person's WebRTC choices for it. Names and flags only.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CamWebrtcRow {
+    pub id: String,
+    pub name: String,
+    /// The camera the Browser's calls use.
+    pub browser: bool,
+    /// Shared as a live stream (the switch is on).
+    pub share: bool,
+    /// Starts without the camera card each time.
+    pub always: bool,
+    /// The person may share it (their own camera or one plugged into this computer).
+    pub may_share: bool,
+    pub state: String,
+}
+
+/// What the Cameras page shows: the rows and the two honest notes (`Some` while the web engine has no camera path, or no stream sender exists).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CamWebrtcView {
+    pub engine_note: Option<String>,
+    pub sender_note: Option<String>,
+    pub rows: Vec<CamWebrtcRow>,
+    pub viewers: u32,
+    pub link: Option<String>,
+}
+
+/// What the Cameras page asks of the machine: the person's WebRTC choices and one call that changes one. `setting` is one of `browser_calls`, `browser_none`,
+/// `share_on`, `share_off`, `always_on`, `always_off`. The call answers the sentence to show. It starts no camera: a start asks the camera card.
+pub trait CamWebrtcPort: AreaPort {
+    fn view(&self) -> CamWebrtcView;
+    fn set(&self, camera: &str, setting: &str) -> Result<String, String>;
+}
+
+struct CamWebrtcInner {
+    admin: bool,
+    rows: Vec<CamWebrtcRow>,
+    refuse: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct MemCamWebrtc {
+    inner: Arc<Mutex<CamWebrtcInner>>,
+    pub audit: AuditLog,
+}
+
+impl MemCamWebrtc {
+    /// A laptop camera the person may share and a front door they may only watch.
+    pub fn new() -> MemCamWebrtc {
+        let r = |id: &str, name: &str, may: bool| CamWebrtcRow { id: id.into(), name: name.into(), browser: false, share: false, always: false, may_share: may, state: "Off".into() };
+        MemCamWebrtc { inner: Arc::new(Mutex::new(CamWebrtcInner { admin: false, rows: vec![r("web", "Laptop camera", true), r("door", "Front door", false)], refuse: None })), audit: Default::default() }
+    }
+    pub fn browser_camera(&self) -> Option<String> {
+        lock(&self.inner).rows.iter().find(|r| r.browser).map(|r| r.id.clone())
+    }
+    pub fn shared(&self) -> Vec<String> {
+        lock(&self.inner).rows.iter().filter(|r| r.share).map(|r| r.id.clone()).collect()
+    }
+    pub fn always(&self) -> Vec<String> {
+        lock(&self.inner).rows.iter().filter(|r| r.always).map(|r| r.id.clone()).collect()
+    }
+}
+
+impl Default for MemCamWebrtc {
+    fn default() -> Self {
+        MemCamWebrtc::new()
+    }
+}
+
+area_port!(MemCamWebrtc);
+
+impl CamWebrtcPort for MemCamWebrtc {
+    fn view(&self) -> CamWebrtcView {
+        CamWebrtcView { engine_note: Some("Engine not built here".into()), sender_note: Some("Stream sender not built yet".into()), rows: lock(&self.inner).rows.clone(), viewers: 0, link: None }
+    }
+    fn set(&self, camera: &str, setting: &str) -> Result<String, String> {
+        let mut i = lock(&self.inner);
+        if let Some(e) = i.refuse.take() {
+            return Err(e);
+        }
+        let name = i.rows.iter().find(|r| r.id == camera).map(|r| r.name.clone()).unwrap_or_default();
+        let said = match setting {
+            "browser_calls" => {
+                i.rows.iter_mut().for_each(|r| r.browser = r.id == camera);
+                format!("{name} is chosen for the Browser's calls. Engine not built here: pages cannot use it yet.")
+            }
+            "browser_none" => {
+                i.rows.iter_mut().for_each(|r| r.browser = false);
+                "No camera is chosen for the Browser's calls.".to_string()
+            }
+            "share_on" | "share_off" | "always_on" | "always_off" => {
+                let r = i.rows.iter_mut().find(|r| r.id == camera).ok_or("no such camera")?;
+                match setting {
+                    "share_on" => r.share = true,
+                    "share_off" => r.share = false,
+                    "always_on" => r.always = true,
+                    _ => r.always = false,
+                }
+                match setting {
+                    "share_on" => format!("Sharing of {name} is on. Stream sender not built yet: nothing streams."),
+                    "share_off" => format!("Sharing of {name} is off."),
+                    "always_on" => format!("{name} starts without asking the camera card each time."),
+                    _ => format!("{name} asks the camera card every time."),
+                }
+            }
+            other => return Err(format!("no such setting: {other}")),
+        };
+        for r in i.rows.iter_mut() {
+            r.state = if r.browser || r.share { [r.browser.then_some("Chosen for the Browser's calls."), r.share.then_some("Sharing is on.")].into_iter().flatten().collect::<Vec<_>>().join(" ") } else { "Off".into() };
+        }
+        Ok(said)
     }
 }

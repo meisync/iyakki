@@ -34,6 +34,7 @@ fn the_tile_shows_for_each_role_and_opens_the_app() {
     for (user, pass, shown) in [("root", "rootpass12", true), ("oscar", "operpass12", true), ("alice", "alicepass1", true), ("gus", "guestpass1", false)] {
         let (mut sh, _) = shell_with_users(&format!("git-tile-{user}"));
         login(&mut sh, user, pass);
+        go_classic(&sh, user, &[]); // the usual GIT leaves on Esc; the new GIT stays on its first screen (KI-26403)
         if shown {
             assert!(sh.visible_tiles().iter().any(|t| t.label == "GIT"), "{user}");
             sh.set_group(Group::Work);

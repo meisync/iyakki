@@ -27,7 +27,7 @@ already been allowed by the person (through the core) when the invocation arrive
 How many action numbers a chat view uses, from the base the app gave it.
 
 ```rust
-pub const ACTIONS: u32 = 11
+pub const ACTIONS: u32 = 16
 ```
 
 ### const `MODEL_ERROR_WORD`
@@ -111,6 +111,27 @@ Variants:
 - `Error(String)`
 - `Pending(String)`: F-SDK-7496: a message not sent yet (only drawn, never kept in `entries`).
 
+### struct `RequestBudget`
+
+KI-44902: what the latest request offered and cost, for the status line (`tools: 74 of 1272 \u{b7} request ~6.2k (system 0.9k, ...)`).
+
+```rust
+pub struct RequestBudget
+```
+
+Public fields:
+
+- `pub offered: u32`
+- `pub total: u32`
+- `pub system: u64`
+- `pub tools: u64`
+- `pub history: u64`
+- `pub outputs: u64`
+
+Methods:
+
+- `pub fn words(&self) -> String`
+
 ### struct `ChatView`
 
 ```rust
@@ -128,6 +149,8 @@ Public fields:
 - `pub page: bool`: Drawn as a page of its own (the CHAT screen): no panel round it, the column centred and at most 64 text sizes wide, an input field two rows high.
 - `pub footer_chips: Vec<FooterChip>`: The app's chips at the right end of the footer line.
 - `pub paste_action: Option<u32>`: The action of the paste icon in the input field (the app answers it); `None`: no icon.
+- `pub mic_action: Option<u32>`: KI-31001: the microphone icon in the message field (the app's own action; `None` where this window cannot dictate, then nothing is drawn) and whether it listens now.
+- `pub mic_on: bool`
 - `pub copies_to_app: bool`: F-SDK-624a: the app puts what [`ChatView::take_copy`] gives in the person's copy slot (off: the Copy button of a code block says it cannot).
 
 Methods:
@@ -159,6 +182,9 @@ Methods:
 - `pub fn tick(&mut self) -> Vec<ToolInvocation>`: Read what the session says now (every tick while an answer is coming, every tenth tick otherwise) and return the app tool calls.
 - `pub fn approval_countdown(&self) -> Option<String>`: The sentence under the waiting card: when it times out into denied. `None`: no card, or the port does not say.
 - `pub fn pump(&mut self) -> Vec<ToolInvocation>`: Read the events now and return the app tool calls that are ready.
+- `pub fn pending_question(&self) -> Option<&AskQuestion>`: F-ASK-1: the typed question that waits for the person, if any.
+- `pub fn answer_question(&mut self, o: Outcome) -> Result<String, String>`: F-ASK-1: answer the waiting question (a press, a key, the typed words, or the chat tool of a dev client). The answer is shown as the person's reply and sent to the core; `Err` is the sentence why it was not an answer to this question (nothing is sent then).
+- `pub fn answer_question_with(&mut self, ids: &[String], text: &str, skip: bool) -> Result<String, String>`: F-ASK-1: [`ChatView::answer_question`] from the words of a tool call: option ids, typed words, or a skip.
 - `pub fn take_phone_add(&mut self) -> Option<String>`: F-NET-36: the number of the card the person answered "Add to my list" to, once (the app opens its phone screen on it).
 - `pub fn take_try_free(&mut self) -> bool`: Lane K2: did the person use the first screen's "Try a free model" button since the last call? The app then opens its chooser at the group (`ModelPicker::open_at_group`). True once per use. The button sends nothing and stores nothing.
 - `pub fn reload_models(&mut self)`: F-SDK-7490o: ask the core for its models again (something was set up in the Manage models dialog); the model in use keeps its place when it is still listed.
@@ -168,6 +194,15 @@ Methods:
 - `pub fn action(&mut self, a: u32) -> bool`: A hit region of this view was used. Returns whether the action was ours.
 - `pub fn key(&mut self, k: UiKey) -> bool`: A key. Returns whether the view used it (the app then does not). With the field focused every key is the field's; without it only `y` and `n` while an approval card is showing.
 - `pub fn key_mod(&mut self, k: UiKey, m: Mods) -> bool`: A key with a modifier (F-SDK-624a: Ctrl+C copies the words selected in an answer). Returns whether the view used it.
+- `pub fn has_selection(&self) -> bool`: KI-31101: whether any words of the conversation are selected (the right-click menu offers Copy then).
+- `pub fn pointer(&mut self, p: &Pointer) -> bool`: KI-24400: the raw pointer of the mouse (the app forwards it): counts the clicks of a double or triple click and tells which button is held. True when the press selected something.
+- `pub fn pointer_down(&mut self, x: f32, y: f32, t_ms: u64) -> bool`: A press of the primary mouse button at a place at a time (for a test or an app that holds no `Pointer`).
+- `pub fn close_search(&mut self) -> bool`: KI-40301: close the search bar when it is open (the app's Esc closes it before it leaves the chat). Returns whether there was a bar to close.
+- `pub fn open_search(&mut self)`: KI-24401: open the search bar (Ctrl+F, the Search button, the chat tool); the keys are its until the field below is pressed.
+- `pub fn search_open(&self) -> bool`
+- `pub fn search_label(&self) -> String`: "2 of 5", "No matches" or "" (a closed bar, an empty query).
+- `pub fn search_for(&mut self, q: &str)`: Open the search with these words (the chat tool `chat_search`).
+- `pub fn search_entries(&self, q: &str) -> Vec<String>`: The entries of the transcript that hold `q` (case ignored), each as its words cut to one short line (at most twenty). Needs no screen.
 - `pub fn text(&mut self, t: &str) -> bool`: Typed, pasted or composed text for the focused field.
 - `pub fn scroll_page(&mut self, up: bool)`: A page up (towards older lines) or down: ten lines.
 - `pub fn wheel(&mut self, d: i32)`: The wheel over the transcript (positive: towards older lines).
@@ -180,6 +215,7 @@ Methods:
 - `pub fn toast(&mut self, text: &str, kind: Kind)`: D-CHAT-PICK-1: a toast from the app that holds this view (a state sentence that is said once instead of staying on the screen).
 - `pub fn role_word(&self) -> String`: The role the next message goes with, as the Role chip says it.
 - `pub fn hover(&mut self, over: Option<u32>, at: Option<(f32, f32)>)`: Lane M7: the pointer is over the control with this action (`None`: over nothing) at `at`. Its tooltip shows after a short rest.
+- `pub fn set_tip(&mut self, action: u32, text: &str)`: KI-37600: the words of a tooltip for a control the app draws itself (`action` is the app's own number; empty words take the tip away). The pointer is told through [`ChatView::hover`], and the bubble is drawn with the view.
 - `pub fn focus_tip(&mut self, action: Option<u32>)`: Lane M7: the keyboard focus is on the control with this action (`None`: on nothing). The Model chip's tooltip shows under the chip.
 - `pub fn tip_shown(&self) -> Option<String>`: Lane M7: the words of the tooltip that shows now (the whole text, even when the drawn tooltip is cut to a few lines).
 - `pub fn toasts(&self) -> Vec<String>`: Lane M7: the toasts this view has raised and not yet put away, as their words.
@@ -257,6 +293,14 @@ F-SDK-7501: what the card says about the time left before it times out into deni
 pub fn countdown_words(left_secs: u64) -> String
 ```
 
+### const `MIC_NAME`
+
+The name of the microphone button in the message field (the switch of the top row keeps the name "Dictate").
+
+```rust
+pub const MIC_NAME: &str =
+```
+
 ### struct `FooterChip`
 
 One chip the app puts at the right end of the footer line (the CHAT screen's Read aloud, Approvals and Agent chips live there).
@@ -276,6 +320,147 @@ Public fields:
 ```rust
 pub fn wrap(c: &mut dyn Canvas, size: f32, style: TextStyle, s: &str, max_w: f32) -> Vec<String>
 ```
+
+## `askquestion`  (`crates/iyakki-ui-sdk/src/askquestion.rs`)
+
+F-ASK-1: the assistant's typed question as plain data (no drawing): what the core sent ([`AskQuestion`], the same words as `iyakki_core_api::askuser::Question`; a test
+in `iyakki-apps` keeps the two equal), what the person answered ([`Outcome`]) and the small text that goes back to the core ([`wire`]). The card that draws it is
+[`crate::askcard`].
+
+### enum `AskKind`
+
+How the chat asks.
+
+```rust
+pub enum AskKind
+```
+
+Variants:
+
+- `YesNo`
+- `Choice`
+- `Multi`
+- `List`
+- `Text`
+
+### struct `AskOption`
+
+```rust
+pub struct AskOption
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub label: String`
+- `pub detail: String`
+
+### struct `AskQuestion`
+
+```rust
+pub struct AskQuestion
+```
+
+Public fields:
+
+- `pub question: String`
+- `pub kind: AskKind`
+- `pub options: Vec<AskOption>`
+- `pub multiple: bool`
+- `pub default: String`
+- `pub allow_other: bool`
+- `pub skip: bool`
+
+Methods:
+
+- `pub fn yes_no(question: &str) -> AskQuestion`: A yes or no question (a test and the preview build these).
+- `pub fn with_options(question: &str, kind: AskKind, options: &[(&str, &str)]) -> AskQuestion`: A question with options (`(id, label)`): radio rows, checkboxes or a list by `kind`.
+- `pub fn takes_many(&self) -> bool`
+- `pub fn takes_text(&self) -> bool`
+- `pub fn shown(&self, o: &Outcome) -> String`: The words of the person's reply as the transcript shows them.
+- `pub fn refuse(&self, o: &Outcome) -> Option<String>`: Why this outcome is not an answer to this question (`None`: it is).
+
+### enum `Outcome`
+
+What the person answered.
+
+```rust
+pub enum Outcome
+```
+
+Variants:
+
+- `Ids(Vec<String>)`
+- `Text(String)`
+- `Skip`
+
+### fn `wire`
+
+The answer as the small text the core reads (`iyakki_core_api::askuser::encode_wire`; a test in `iyakki-apps` keeps the two equal).
+
+```rust
+pub fn wire(o: &Outcome) -> String
+```
+
+## `askcard`  (`crates/iyakki-ui-sdk/src/askcard.rs`)
+
+F-ASK-1: the card of the assistant's typed question (`ask_user`). The assistant asks, the chat draws the question as Yes and No buttons, radio rows, checkbox rows
+with a Confirm button, or a long list with a search box (the SDK's own [`ListView`]), and the person's pick is the answer: no typing of "yes" or "1".
+
+The view never decides anything: it shows what the core sent ([`AskQuestion`], the same words as `iyakki_core_api::askuser::Question`, a test in `iyakki-apps` keeps
+the two equal) and hands back an [`Outcome`]; `ChatView` sends it to the core as [`wire`] text. Keys: Up and Down move, Space ticks a
+checkbox, Enter answers (or confirms), `y` and `n` answer a yes or no question, Esc skips, typed letters search a long list. Touch: every row and button is at
+least a touch target high; the card is at most [`MAX_CARD_FRAC`] of the pane so the transcript stays visible.
+
+### const `MAX_CARD_FRAC`
+
+The share of the pane the card may take.
+
+```rust
+pub const MAX_CARD_FRAC: f32 = 0.7
+```
+
+### const `SEARCH_FROM`
+
+The most options a `choice` or `multi` card shows as plain rows before it gets a search box too.
+
+```rust
+pub const SEARCH_FROM: usize = 9
+```
+
+### const `ACTIONS`
+
+How many action numbers a card uses from its base.
+
+```rust
+pub const ACTIONS: u32 = A_LIST + crate::listview::ACTIONS
+```
+
+### struct `AskCard`
+
+```rust
+pub struct AskCard
+```
+
+Public fields:
+
+- `pub call: String`
+- `pub q: AskQuestion`
+
+Methods:
+
+- `pub fn new(base: u32, call: &str, q: AskQuestion) -> AskCard`
+- `pub fn owns(&self, a: u32) -> bool`
+- `pub fn take_wants_text(&mut self) -> bool`: The person pressed Other... or the question is a text one: the chat's field should have the keys and the next message is the answer.
+- `pub fn selection(&self) -> Vec<String>`: Whether the card shows a long list (the keys then go to its search first).
+- `pub fn action(&mut self, a: u32) -> Option<Outcome>`: A press of a card control or a list row.
+- `pub fn key(&mut self, k: UiKey) -> (bool, Option<Outcome>)`: A key. `(used, answer)`: whether the card took the key, and the answer it made.
+- `pub fn text_answer(&self, t: &str) -> Option<Outcome>`: Typed words as the answer (only a text question or an Other... row takes them).
+- `pub fn text(&mut self, t: &str) -> bool`: Typed letters search a long list (a card with no search box takes none).
+- `pub fn wheel(&mut self, d: i32) -> bool`
+- `pub fn gesture(&mut self, g: &Gesture) -> bool`
+- `pub fn area(&self) -> Rect`: Where the card was drawn last.
+- `pub fn draw(&mut self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, x: f32, bottom: f32, w: f32, max_h: f32) -> f32`: Draw the card with its bottom edge at `bottom`, in a column `w` wide from `x`, at most `max_h` high; returns the height used.
 
 ## `chatmd`  (`crates/iyakki-ui-sdk/src/chatmd.rs`)
 
@@ -329,6 +514,7 @@ Public fields:
 - `pub spans: Vec<Span>`
 - `pub marker: Option<(String, f32)>`: The list marker, drawn at `marker_x`.
 - `pub band: bool`: A line of a code block: drawn on a band across the column.
+- `pub soft: bool`: KI-24400: this line continues the one before (a wrapped line): a copy joins them with a space, not a line break.
 
 Methods:
 
@@ -373,6 +559,22 @@ Draw one line with its top at `y`, in a column that starts at `x` and is `col_w`
 
 ```rust
 pub fn draw_line(c: &mut dyn Canvas, th: &Theme, m: &Metrics, l: &DrawLine, x: f32, y: f32, col_w: f32, ink: Color)
+```
+
+### fn `draw_band`
+
+KI-24400: the band behind a line of code (nothing for another line); drawn before the selection's highlight so the highlight shows over it.
+
+```rust
+pub fn draw_band(c: &mut dyn Canvas, th: &Theme, m: &Metrics, l: &DrawLine, x: f32, y: f32, col_w: f32)
+```
+
+### fn `draw_text`
+
+KI-24400: the words of a line (its marker and its runs), without the band.
+
+```rust
+pub fn draw_text(c: &mut dyn Canvas, th: &Theme, l: &DrawLine, x: f32, y: f32, ink: Color)
 ```
 
 ## `assistant`  (`crates/iyakki-ui-sdk/src/assistant.rs`)
@@ -493,6 +695,15 @@ The start of the cost word of a keyless row the person agreed to (the service ro
 pub const COST_ON: &str =
 ```
 
+### const `QUESTIONS_ITEM`
+
+F-ASK-1: the reserved context item (`on`) a window adds when it draws the assistant's typed questions; only then does the core offer the session the tool `ask_user`.
+Kept equal to `iyakki_core_api::assistant::QUESTIONS_ITEM` by a test in `iyakki-apps`.
+
+```rust
+pub const QUESTIONS_ITEM: &str =
+```
+
 ### const `KEYLESS_ENABLE_TOOL`
 
 The tool of the consent card the core shows when a keyless model is picked before the person agreed to its service.
@@ -540,12 +751,14 @@ Variants:
 - `Note(String)`
 - `ToolRequest { call: String, tool: String, args: String }`
 - `Approval { call: String, tool: String, summary: String, detail: String }`: A card: the person decides before the call runs.
+- `Question { call: String, question: crate::askquestion::AskQuestion }`: F-ASK-1: the assistant asks a typed question and waits: the view draws buttons, radio rows, checkboxes or a searchable list and answers with [`AssistantPort::answer`] on this call (`ok` false skips; the text is [`crate::askquestion::wire`]).
 - `Decision { call: String, tool: String, approved: bool, by: String }`
 - `ToolCall { call: String, tool: String, args: String }`: Run this app tool now and answer it.
 - `ToolResult { call: String, tool: String, ok: bool, text: String }`
 - `Final(String)`
 - `Failed(String)`
 - `Stopped(String)`
+- `Budget { offered: u32, total: u32, system: u64, tools: u64, history: u64, outputs: u64 }`: KI-44902: what the latest request offered (`offered` of `total` tools) and cost, in tokens; the status line says it.
 
 Methods:
 
@@ -688,13 +901,16 @@ Public fields:
 - `pub approval_left: Option<u64>`: The seconds the waiting card has left before it times out (F-SDK-7501); a test sets and lowers it. `None`: the port says nothing about time.
 - `pub pictures: Vec<(String, PictureAnswer)>`: F-SDK-624d: what the made-up core answers to the ask for a picture, by address (an address not listed is `NotOffered`), and every address the view asked, in order.
 - `pub picture_asks: Vec<String>`
+- `pub answers: Vec<(String, bool, String)>`: F-ASK-1: the answers the person gave to the typed questions, as `(call, ok, wire text)` (a skip is `ok` false).
 
 Methods:
 
+- `pub fn context_given(&self) -> Vec<ContextItem>`: The context the session was last given (lane talesui: a test reads what the chat was told).
 - `pub fn with_keyless_rows(mut self) -> ScriptedAssistant`: The two "Try without a key" rows a core with no consent given yet lists (Lane K2), shaped as the real core's rows are (typed provider and name, the group the chooser draws them in, the cost words that say a yes is needed first, the label that joins the three). The conformance harness runs the same shape contract against these and the real core's list.
 - `pub fn new(script: Vec<Turn>) -> ScriptedAssistant`
 - `pub fn push_script(&mut self, turns: Vec<Turn>)`
 - `pub fn push_event(&mut self, ev: ChatEvent)`: Queue an event as if the model had produced it (a conversation that goes on while the view looks at it).
+- `pub fn push_question(&mut self, call: &str, q: crate::askquestion::AskQuestion)`: F-ASK-1: the made-up model asks a typed question now (the turn waits until `answer` is called on `call`). The script goes on after the answer.
 
 ### const `ASK_ALWAYS`
 
@@ -767,7 +983,7 @@ Methods:
 
 ### fn `tool_names_of`
 
-The tool names in a typed line: split at commas and spaces, only letters, digits and underscores, [`MAX_NAMES`] at most, no repeats.
+The tool names in a typed line: split at commas and spaces, only letters, digits, underscores and hyphens inside a name (an installed tool package is `pkg_<name>` and its name may carry a hyphen; KI-39980), [`MAX_NAMES`] at most, no repeats.
 
 ```rust
 pub fn tool_names_of(text: &str) -> Vec<String>
@@ -993,9 +1209,16 @@ F-SDK-3505: what [`ChatDeskPort::prepare_hook`] hands out.
 pub type PrepareHook = Box<dyn FnMut(&SendOptions) -> DeskResult<()>>
 ```
 
-### trait `ChatDeskPort`
+### type `CompressJob`
 
 The chat desk of this host, for one person. Every refusal is a sentence the app shows; nothing here changes without a call.
+The shortening of a pending group as work for another thread ([`ChatDeskPort::compress_job`]): given "was it cancelled?", it answers the shortened text or a sentence.
+
+```rust
+pub type CompressJob = Box<dyn FnOnce(&dyn Fn() -> bool) -> Result<String, String> + Send>
+```
+
+### trait `ChatDeskPort`
 
 ```rust
 pub trait ChatDeskPort
@@ -1018,6 +1241,7 @@ Methods:
 - `fn now(&mut self) -> u64  // has a default`: The date now, in seconds since the start of 1970, for the age of a conversation in the list (0: this host does not say, and no age is shown).
 - `fn ready_to_send(&mut self) -> Result<(), String>  // has a default`: F-SDK-7496: can a message go now? `Err(why)` means no model is answering, the machine is offline or the host is not ready; the app then keeps the message as PENDING (not lost, not a red line) and sends the group together when this answers `Ok` again. Default: always ready, so a desk that does not know changes nothing. To remove: delete this method, `MemChatDesk::set_offline` and the pending group of `ChatApp`.
 - `fn compress(&mut self, _text: &str) -> Result<String, String>  // has a default`: F-SDK-8302: shorten `text` (the pending group) through a small model: the shortened text, or a sentence why not. The text goes to that model, so the host answers only when the person turned the switch on ([`SWITCH_COMPRESS`]); default: not available. To remove: delete this method and the switch.
+- `fn compress_job(&mut self, _text: &str) -> Option<CompressJob>  // has a default`: Owner 2026-12-20 (KI-50303): the same shortening as a piece of work for ANOTHER thread, so the heartbeat that releases the pending group never waits for the small model (the app runs it as a job, `jobs.rs`, and shows the seconds with Cancel). The closure must not need the port; it is given a question it asks now and then: was this cancelled? `None` (the default): this desk can only shorten inline ([`ChatDeskPort::compress`]).
 - `fn offers(&mut self) -> Vec<&'static str>  // has a default`: Which of the switches ([`SWITCH_DOCUMENTS`], [`SWITCH_READ_ALOUD`]) this host can do. The app draws a chip for each one listed and for no other.
 - `fn voice(&mut self) -> Option<&mut dyn VoicePort>  // has a default`: The voice that reads an answer aloud (the Read aloud switch), `None` when this host has none. The port judges the person's right, asks for the consent when text would leave the machine and writes the audit line.
 - `fn approval_mode(&mut self) -> ApprovalMode  // has a default`: The approval mode now ([`SWITCH_APPROVALS`]).
@@ -1071,7 +1295,8 @@ Methods:
 - `pub fn switches_on(&self) -> Vec<String>`: The switches that are on now.
 - `pub fn refuse_switch(&self, why: Option<&str>)`
 - `pub fn set_offline(&self, why: Option<&str>)`: F-SDK-7496: the made-up desk is offline (`Some(why)`) or back (`None`); see [`ChatDeskPort::ready_to_send`].
-- `pub fn refuse_compress(&self, why: Option<&str>)`: F-SDK-8302: the made-up shortener refuses (`Some(why)`) or works again (`None`).
+- `pub fn compress_takes(&self, ms: u64)`: F-SDK-8302: the made-up shortener refuses (`Some(why)`) or works again (`None`). The made-up shortener takes `ms` from now on, inline and as a job (`compress_job` is offered only when this is set).
+- `pub fn refuse_compress(&self, why: Option<&str>)`
 - `pub fn refuse_runs(&self, why: Option<&str>)`
 - `pub fn offer_hook(&self, on: bool)`: F-SDK-3505: let this desk hand out the detached prepare closure (off by default, so the old path is what the older tests run).
 - `pub fn refuse_prepare(&self, why: Option<&str>)`
@@ -1744,9 +1969,13 @@ Variants:
 - `SignIn`
 - `SignOut`
 - `Test`
+- `Cancel`: KI-25000: stop the install that is running.
+- `Retry`: KI-25000: start the install again after it failed or stopped.
+- `Check`: KI-25001: look at the program again (installed, signed in) now.
 
 Methods:
 
+- `pub fn key(self) -> &'static str`: The short word of the call log of the fake (`install copilot`).
 - `pub fn word(self) -> &'static str`
 
 ### struct `ManageAgent`
@@ -1765,6 +1994,33 @@ Public fields:
 - `pub actions: Vec<ManageAction>`
 - `pub models: Vec<String>`
 - `pub default_model: Option<String>`
+- `pub job: Option<ManageJob>`: KI-25000: the install that runs, failed or stopped, with its progress (none: no job).
+- `pub detail: String`: KI-25001: one line under the state in words (why a sign-in is needed, what the program says, that it keeps looking).
+
+### struct `ManageJob`
+
+KI-25000: one install as the Agents tab draws it: a bar (`percent`, none: no size known), the live step line, the time it has run, the last output
+lines (already scrubbed by the adapter) and, when it ended badly, why in words.
+
+```rust
+pub struct ManageJob
+```
+
+Public fields:
+
+- `pub percent: Option<u8>`
+- `pub line: String`
+- `pub elapsed_secs: u64`
+- `pub tail: Vec<String>`
+- `pub failed: Option<String>`
+
+### fn `elapsed_words`
+
+"75 s" as "1 min 15 s", "12 s" as "12 s".
+
+```rust
+pub fn elapsed_words(s: u64) -> String
+```
 
 ### enum `ModelKind`
 
@@ -2047,3 +2303,72 @@ Methods:
 - `pub fn listening(&self) -> bool`
 - `pub fn calls(&self) -> Vec<String>`
 - `pub fn audit(&self) -> Vec<(String, String)>`
+
+## `installstrip`  (`crates/iyakki-ui-sdk/src/installstrip.rs`)
+
+The progress strip of the install and startup bridge as a pure model (F-INST-37; plan docs/development/INSTALL-BRIDGE-PLAN.md): the job list in,
+the strip beside the clock out: its text ("Installing X, step 2 of 5, 40%", "3 jobs"), its percent, the number of jobs, the job a Cancel
+tap would stop, and a failure that stays until it is dismissed. It reads nothing and draws nothing: the shell converts the core's jobs into
+[`StripJob`]s and draws the [`Strip`]; that drawing is not written yet.
+
+### enum `StripState`
+
+```rust
+pub enum StripState
+```
+
+Variants:
+
+- `Queued`
+- `Running`
+- `Done`
+- `Failed(String)`
+- `Cancelled`
+- `Blocked(String)`
+
+### struct `StripJob`
+
+```rust
+pub struct StripJob
+```
+
+Public fields:
+
+- `pub id: String`
+- `pub title: String`
+- `pub start: bool`: A start-up job reads "Starting", an install "Installing".
+- `pub steps_done: usize`
+- `pub steps: usize`
+- `pub percent: u8`
+- `pub state: StripState`
+
+### struct `Strip`
+
+```rust
+pub struct Strip
+```
+
+Public fields:
+
+- `pub visible: bool`
+- `pub text: String`
+- `pub percent: Option<u8>`: The bar's fill; `None` when there is no running job to measure.
+- `pub count: usize`: Jobs that are waiting or running.
+- `pub cancel: Option<String>`: The job id a Cancel tap stops: only when exactly one job is waiting or running (with several, the tap opens the list).
+- `pub failed: usize`: Failed or blocked jobs that are still shown (not dismissed).
+
+### const `MAX_TEXT`
+
+The most characters the strip's text takes in the bar.
+
+```rust
+pub const MAX_TEXT: usize = 80
+```
+
+### fn `strip`
+
+The strip for these jobs. `dismissed` are the ids of ended jobs the person already closed.
+
+```rust
+pub fn strip(jobs: &[StripJob], dismissed: &[String]) -> Strip
+```

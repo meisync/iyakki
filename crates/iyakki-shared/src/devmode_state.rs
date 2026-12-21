@@ -335,6 +335,7 @@ pub fn build(raw: &Raw) -> Snapshot {
     }
     // the focused element
     let focused_field = raw.fields.iter().find(|f| f.focused);
+    let mut field_label = String::new();
     let (focused, focused_secret) = match focused_field {
         None => (String::new(), false),
         Some(f) if f.secret => ("a password field".to_string(), true),
@@ -349,10 +350,12 @@ pub fn build(raw: &Raw) -> Snapshot {
                 .or_else(|| raw.texts.iter().filter(|t| is_label(&t.2) && t.1 < fy && fy - t.1 < 48.0 && t.0 <= fx + 8.0).min_by(|a, b| (fy - a.1).partial_cmp(&(fy - b.1)).unwrap_or(std::cmp::Ordering::Equal)));
             // the dump says `a text field` for ANY text input, the name after it in brackets when there is one (KI-5800)
             let name: String = best.filter(|_| !private).map(|t| t.2.trim().chars().take(80).collect()).unwrap_or_default();
-            (if name.is_empty() { "a text field".to_string() } else { format!("a text field ({name})") }, false)
+            let shown = if name.is_empty() { "a text field".to_string() } else { format!("a text field ({name})") };
+            field_label = name;
+            (shown, false)
         }
     };
-    let (widgets, focus) = widgets_of(raw, &buttons, &lines, private, focused_field);
+    let (widgets, focus) = widgets_of(raw, &buttons, &lines, private, focused_field, &field_label);
     Snapshot { app: raw.app.clone(), page: raw.page.clone(), size: raw.size, focused, focused_secret, lines, text_hidden: private, buttons, cut, widgets, focus }
 }
 
@@ -369,7 +372,7 @@ fn safe_word(t: &str) -> String {
 
 /// F-DEV-26: the controls with their whole text, and the focused one. Made from the safe lists (`buttons`, `lines`), so nothing that was hidden
 /// there comes back here: a secret control has no value and no text, and a private app gives roles and names only.
-fn widgets_of(raw: &Raw, buttons: &[Button], lines: &[Line], private: bool, focused_field: Option<&RawField>) -> (Vec<Widget>, Option<Focus>) {
+fn widgets_of(raw: &Raw, buttons: &[Button], lines: &[Line], private: bool, focused_field: Option<&RawField>, field_label: &str) -> (Vec<Widget>, Option<Focus>) {
     let mut widgets: Vec<Widget> = Vec::new();
     let mut focus: Option<Focus> = None;
     for b in buttons {
@@ -403,10 +406,24 @@ fn widgets_of(raw: &Raw, buttons: &[Button], lines: &[Line], private: bool, focu
             } else {
                 lines.iter().filter(|l| f.rect.contains(l.x as f32 + 1.0, l.y as f32 + 1.0)).map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ")
             };
-            focus = Some(Focus { role: if f.secret { "password field" } else { "field" }.to_string(), name: String::new(), value });
+            // KI-29100: the field's name is the one its region has in the widget list (the app described it as `field 'Address'`), else the label drawn
+            // beside it; a password field and a private app give no name, as they give no value
+            let name = if f.secret || private {
+                String::new()
+            } else {
+                widgets.iter().filter(|w| w.role == "field" && !w.name.is_empty() && Rect { x: w.x as f32, y: w.y as f32, w: w.w as f32, h: w.h as f32 }.hits(&f.rect)).max_by(|a, b| overlap_area(a, &f.rect).total_cmp(&overlap_area(b, &f.rect))).map(|w| w.name.clone()).unwrap_or_else(|| field_label.to_string())
+            };
+            focus = Some(Focus { role: if f.secret { "password field" } else { "field" }.to_string(), name, value });
         }
     }
     (widgets, focus)
+}
+
+/// The area where a listed widget and a field's rectangle overlap (the widget with the most of it is the field's own region).
+fn overlap_area(w: &Widget, r: &Rect) -> f32 {
+    let (x0, x1) = ((w.x as f32).max(r.x), ((w.x + w.w) as f32).min(r.x + r.w));
+    let (y0, y1) = ((w.y as f32).max(r.y), ((w.y + w.h) as f32).min(r.y + r.h));
+    (x1 - x0).max(0.0) * (y1 - y0).max(0.0)
 }
 
 impl Snapshot {

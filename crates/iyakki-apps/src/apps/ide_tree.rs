@@ -336,7 +336,8 @@ impl Tree {
         let fsz = m.font_ui * s;
         let total = self.len();
         if total == 0 {
-            self.view.draw(g, R::new(list.x, list.y, list.w, 0.0), s, Vec::new(), &|_| false, 0);
+            // KI-48361: the SDK tree would add its own "Nothing here yet." over this sentence: forget the rows, draw only ours
+            self.view.clear();
             let msg = if self.found.is_some() { "No file matches." } else { "This folder is empty. Press n to add a file." };
             let t = g.fit(fsz, msg, Face::Sans, list.w - 2.0 * pad);
             g.text(list.x + pad + 4.0 * s, list.y + 6.0 * s, fsz, super::ide_chrome::dim(), &t, Face::Sans);
@@ -578,6 +579,43 @@ mod tests {
                 assert!(h.1.x + h.1.w <= w + 0.5, "row {} fits {w}", h.2);
             }
             assert!(tree_hits(&g).iter().any(|h| h.2 == "src"), "the folder row is there at width {w}");
+        }
+    }
+
+    /// KI-48361 (test first): an empty workspace folder says ONE thing (the tree's own sentence); the SDK list's "Nothing here yet."
+    /// is not drawn under or over it. Same for a search that matches nothing. Drawn at the real pane size (a 2560x1600 screen).
+    #[test]
+    fn an_empty_folder_and_an_empty_search_each_draw_exactly_one_empty_text() {
+        let d = world("emptytext");
+        let e = d.join("empty-ws");
+        std::fs::create_dir_all(&e).unwrap();
+        for (tag, search) in [("empty folder", false), ("no match", true)] {
+            let mut t = Tree::new(if search { &d } else { &e });
+            if search {
+                t.set_filter("zzzz-no-such-file");
+                assert!(t.found.as_ref().is_some_and(|f| f.is_empty()));
+            }
+            for (w, h, s) in [(560.0f32, 1500.0f32, 1.5f32), (260.0, 400.0, 1.0)] {
+                let mut g = Gfx::new(w as u32, h as u32);
+                g.clear(rgb(8, 11, 26));
+                g.layout_log = Default::default();
+                t.draw(&mut g, R::new(0.0, 0.0, w, h), s, true, CYAN, &|_| None);
+                let empties: Vec<_> = g
+                    .layout_log
+                    .texts
+                    .iter()
+                    .filter(|x| x.3.contains("empty") || x.3.contains("Nothing") || x.3.contains("No file") || x.3.contains("matches"))
+                    .collect();
+                assert_eq!(empties.len(), 1, "{tag} at {w}x{h}: exactly one empty-state text, got {:?}", g.layout_log.texts.iter().map(|x| x.3.clone()).collect::<Vec<_>>());
+                for a in &empties {
+                    for b in &empties {
+                        if a.0 != b.0 {
+                            let (ra, rb) = (a.1, b.1);
+                            assert!(ra.x + ra.w <= rb.x || rb.x + rb.w <= ra.x || ra.y + ra.h <= rb.y || rb.y + rb.h <= ra.y, "the texts overlap: {ra:?} {rb:?}");
+                        }
+                    }
+                }
+            }
         }
     }
 }

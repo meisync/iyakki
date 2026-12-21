@@ -2,6 +2,8 @@
 # Ignored tests that check IYAKKI-made data and IYAKKI clients with the real programs everybody else uses; no root needed, nothing outside a scratch folder is touched.
 #   dist/linux-host/real-tools-tests.sh            see docs/development/LINUX-GATE-HOST.md ("Real tools")
 # iyakki-agent disks_tests: the partition tables (GPT and MBR) and FAT32 volumes our DISKS partition manager writes, read by sfdisk --verify, fsck.fat, blkid and mtools.
+# iyakki-core-local disks_tests (the same test as above): an ext2/3/4 volume made by the real mke2fs, its label changed by our rename steps, read by dumpe2fs and checked by e2fsck -fn.
+# iyakki-sshfs ssh_interop_tests real_openssh_logs_in_with_a_p521: the real OpenSSH sftp client with a P-521 login key and the RSA host key of our server.
 # iyakki-sshfs real_sshd_tests: our own SSH and SFTP client against a real OpenSSH sshd started as the normal user on a free 127.0.0.1 port (own host key, own authorized_keys).
 # iyakki-vt real_ssh_tests: our terminal emulator and pseudo-terminal session driving the real OpenSSH client against the real sshd (command, resize, vi, top, Ctrl+C, exit status).
 # iyakki-sshfs real_vsftpd_tests: our own FTP and explicit-TLS FTPS client against a real vsftpd started as the normal user (anonymous login, throw-away certificate). When vsftpd is
@@ -32,7 +34,8 @@ run() { # crate pattern
   echo "$out" | grep -q "skipped:" && skipped=1
   return 0
 }
-run iyakki-agent real_sfdisk_fsck_fat
+run iyakki-core-local real_sfdisk_fsck_fat
+run iyakki-sshfs real_openssh_logs_in_with_a_p521
 run iyakki-sshfs real_sshd
 run iyakki-sshfs real_vsftpd
 run iyakki-vt real_ssh

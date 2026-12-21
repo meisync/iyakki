@@ -671,6 +671,10 @@ pub struct RepoRow {
     pub size_kb: Option<u64>,
     /// The address to clone over SSH, as the host gave it (empty: the host gave none). Words only, never a key (F-SDK-7484).
     pub ssh_url: String,
+    /// The address to clone over HTTP(S), as the host gave it, with the connection's own scheme and port (empty: the host gave none; the app then builds one from the host name) (KI-26400).
+    pub clone_url: String,
+    /// The address of the repository's page, as the host gave it (empty: the host gave none) (KI-26400).
+    pub web_url: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

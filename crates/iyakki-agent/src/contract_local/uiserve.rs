@@ -49,6 +49,8 @@ pub const FACET_SCOPES: [&str; 7] = [iyakki_ui_client::facets::ASSISTANT_USE, iy
 pub struct Facets {
     pub assistant: Option<Arc<dyn iyakki_core_api::Assistant>>,
     pub cameras: Option<Arc<dyn iyakki_core_api::Cameras>>,
+    /// The stereo depth of the person's allowed camera views (F-CAM-34): the STEREO app of the UI program reads it over the socket.
+    pub stereo: Option<Arc<dyn iyakki_core_api::Stereo>>,
     /// The root objects of the shell's services (F-SPLIT-03), served only when the config's `rpc` switch is on.
     pub rpc: Option<RpcFactory>,
     /// More blocks for `bulk.get` (a display list or a camera frame producer, F-SDK-29 and F-SPLIT-07): asked after the core's own blocks.
@@ -311,10 +313,13 @@ pub fn served_with(core: &Arc<Core>, cfg: &UiSocketConfig, hostname: &str, facet
         }
     }
     if facets.assistant.is_some() {
-        hello.domains.push(domain("assistant", &["models", "roles", "open", "set_context", "choose", "send", "poll", "subscribe", "decide", "answer", "cancel", "history", "close", "approvals_kept", "hands_off_offered", "approval_left"], &["assistant"]));
+        hello.domains.push(domain("assistant", &["models", "roles", "open", "set_context", "choose", "send", "poll", "subscribe", "decide", "answer", "cancel", "history", "close", "approvals_kept", "hands_off_offered", "approval_left", "picture"], &["assistant"]));
     }
     if facets.cameras.is_some() {
-        hello.domains.push(domain("cameras", &["list", "open", "decide", "decide_remember", "decide_scope", "offers_choices", "camera_grants", "set_camera_grant", "remove_camera_grant", "app_closed", "saved_view", "save_view", "state", "set_visible", "frame", "overlay", "snapshot", "ptz", "events", "close"], &[]));
+        hello.domains.push(domain("cameras", &["list", "open", "decide", "decide_remember", "decide_scope", "offers_choices", "modes", "stereo_pairs", "camera_grants", "set_camera_grant", "remove_camera_grant", "app_closed", "saved_view", "save_view", "webrtc_status", "webrtc_set", "state", "set_visible", "frame", "overlay", "snapshot", "ptz", "events", "close"], &[]));
+    }
+    if facets.stereo.is_some() {
+        hello.domains.push(domain("stereo", &["calibration", "set_calibration", "reset_calibration", "calibrate_with_known", "frame", "distance_in", "mark", "auto_mark", "unmark", "marks", "lines", "ground_map", "guided_start", "guided_decide", "guided_status", "guided_stop", "guided_print"], &[]));
     }
     Served {
         hello,
@@ -323,6 +328,7 @@ pub fn served_with(core: &Arc<Core>, cfg: &UiSocketConfig, hostname: &str, facet
         flows: Some(Arc::new(FlowsRef { core: core.clone(), account: cfg.account.clone(), policy })),
         assistant: facets.assistant.clone(),
         cameras: facets.cameras.clone(),
+        stereo: facets.stereo.clone(),
         appevents: Some(Arc::new(AppEventsRef { core: core.clone(), account: cfg.account.clone() })),
         rpc: facets.rpc.as_ref().filter(|_| cfg.rpc).map(|f| f(core)),
         ctx: CallContext::remote(&cfg.account, Transport::LocalSocket, &scopes),
@@ -837,19 +843,22 @@ mod tests {
         let dir = short("g");
         let path = dir.join("ui.sock");
         // the agent's own core has no assistant configured here: the domain is served and says so in the core's words
-        let facets = Facets { assistant: Some(agent.shared_assistant()), cameras: Some(agent.shared_cameras()), rpc: None, bulk: None };
+        let facets = Facets { assistant: Some(agent.shared_assistant()), cameras: Some(agent.shared_cameras()), stereo: Some(agent.shared_stereo()), rpc: None, bulk: None };
         let server = start_with(&core, &cfg(&["assistant:use", "cameras:view"]), "iyakki-test", &path, &facets).unwrap();
         let mut c = Connection::unix(&path, Duration::from_secs(5)).unwrap();
         let hello = c.hello().unwrap();
-        assert!(hello.domains.iter().any(|d| d.domain == "assistant") && hello.domains.iter().any(|d| d.domain == "cameras"));
+        assert!(hello.domains.iter().any(|d| d.domain == "assistant") && hello.domains.iter().any(|d| d.domain == "cameras") && hello.domains.iter().any(|d| d.domain == "stereo"));
         let remote = iyakki_ui_client::socketcore::SocketCore::new(c);
         let spec = SessionSpec { conversation: "main".into(), ..Default::default() };
         assert!(remote.assistant().open("u", "sample", &spec).unwrap_err().contains("no embedded assistant"));
         assert!(remote.cameras().list("u", "sample").is_empty());
+        // F-CAM-34: the stereo domain is served beside the cameras, and without camera views it says so in the core's words
+        assert!(remote.cameras().stereo_pairs("u", "stereo").is_empty());
+        assert!(remote.stereo().calibration("u", "stereo:video0").is_err());
         drop(remote);
         drop(server);
         // the same socket with a working assistant: a session opens and a message goes in; without the scope it is refused
-        let facets = Facets { assistant: Some(fake), cameras: None, rpc: None, bulk: None };
+        let facets = Facets { assistant: Some(fake), cameras: None, stereo: None, rpc: None, bulk: None };
         let server = start_with(&core, &cfg(&["assistant:use"]), "iyakki-test", &path, &facets).unwrap();
         let remote = iyakki_ui_client::socketcore::SocketCore::new(Connection::unix(&path, Duration::from_secs(5)).unwrap());
         let sid = remote.assistant().open("u", "sample", &spec).unwrap().id;
@@ -923,7 +932,7 @@ mod tests {
         let assistant: Arc<dyn iyakki_core_api::Assistant> = Arc::new(crate::embedassist::AgentAssistant::new(host, Arc::new(Quiet)));
         let dir = short("lm");
         let path = dir.join("ui.sock");
-        let facets = Facets { assistant: Some(assistant), cameras: None, rpc: None, bulk: None };
+        let facets = Facets { assistant: Some(assistant), cameras: None, stereo: None, rpc: None, bulk: None };
         let server = start_with(&core, &cfg(&["assistant:use"]), "iyakki-test", &path, &facets).unwrap();
         let remote = iyakki_ui_client::socketcore::SocketCore::new(Connection::unix(&path, Duration::from_secs(5)).unwrap());
         let ids: Vec<String> = remote.assistant().models("ui").into_iter().map(|c| c.id).collect();

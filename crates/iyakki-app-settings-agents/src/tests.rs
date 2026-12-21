@@ -8,7 +8,7 @@ use crate::ports::*;
 use iyakki_ui_sdk::list::Op;
 
 /// The sources of the area that are not tests (the files the rules apply to).
-const SOURCES: [(&str, &str); 11] = [
+const SOURCES: [(&str, &str); 12] = [
     ("lib.rs", include_str!("lib.rs")),
     ("ports.rs", include_str!("ports.rs")),
     ("draw.rs", include_str!("draw.rs")),
@@ -19,6 +19,7 @@ const SOURCES: [(&str, &str); 11] = [
     ("appaccess.rs", include_str!("appaccess.rs")),
     ("appevents.rs", include_str!("appevents.rs")),
     ("camprivacy.rs", include_str!("camprivacy.rs")),
+    ("camwebrtc.rs", include_str!("camwebrtc.rs")),
     ("kit_tests.rs", include_str!("kit_tests.rs")),
 ];
 
@@ -108,6 +109,7 @@ fn makers() -> Vec<(&'static str, Box<dyn Fn() -> Box<dyn SettingsPanel>>)> {
         ("appaccess", Box::new(|| Box::new(crate::appaccess::AppAccessPanel::new(Box::new(MemAppAccess::new(true)))))),
         ("appevents", Box::new(|| Box::new(crate::appevents::AppEventsPanel::new(Box::new(MemAppEvents::new()))))),
         ("cameraprivacy", Box::new(|| Box::new(crate::camprivacy::CamPrivacyPanel::new(Box::new(MemCamPrivacy::new()))))),
+        ("cameras", Box::new(|| Box::new(crate::camwebrtc::CamWebrtcPanel::new(Box::new(MemCamWebrtc::new()))))),
     ]
 }
 

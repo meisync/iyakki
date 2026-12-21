@@ -9,6 +9,7 @@ use std::sync::Arc;
 use super::voice_types::{Fixer, VoicePort as Old};
 use iyakki_ui_sdk::dictate::{Consent, DictateEvent, DictatePort, EndReason, Mic, MAX_RECORD_SECS};
 use iyakki_voice_model::dictfix;
+use iyakki_voice_model::dictstream::{self, StreamCfg, StreamEvent, Streamer};
 use iyakki_voice_model::voicedesk::{self as vd, Capture, PauseDetector, Recorders};
 
 use super::voice_port::CxPort;
@@ -26,6 +27,9 @@ pub struct CoreDictatePort {
     ended: Option<EndReason>,
     heard: Vec<Receiver<Heard>>,
     fixes: Vec<(usize, Receiver<dictfix::Fixed>)>,
+    /// Seamless dictation: the last words of recordings that were ended (read from the capture on a thread of its own), and the number the current recording's chunks count from.
+    finals: Vec<Receiver<Result<Vec<StreamEvent>, String>>>,
+    base: usize,
     own: Vec<DictateEvent>,
     chunks: usize,
     earlier: String,
@@ -39,7 +43,7 @@ impl CoreDictatePort {
     pub fn new(cx: &AppCx) -> CoreDictatePort {
         let rig = CxPort(cx).rig();
         let saved = cx.voice_settings().mic;
-        CoreDictatePort { cx: cx.clone(), recorders: rig.recorders, mic: Some(saved).filter(|m| !m.is_empty()), cap: None, pause: None, peak: 0.0, ended: None, heard: Vec::new(), fixes: Vec::new(), own: Vec::new(), chunks: 0, earlier: String::new(), assist: super::voice_assist_sdk::CoreAssistPort::new(cx), lock: None }
+        CoreDictatePort { cx: cx.clone(), recorders: rig.recorders, mic: Some(saved).filter(|m| !m.is_empty()), cap: None, pause: None, peak: 0.0, ended: None, heard: Vec::new(), fixes: Vec::new(), finals: Vec::new(), base: 0, own: Vec::new(), chunks: 0, earlier: String::new(), assist: super::voice_assist_sdk::CoreAssistPort::new(cx), lock: None }
     }
 
     fn port(&self) -> CxPort<'_> {
@@ -55,6 +59,17 @@ impl CoreDictatePort {
         if !keep {
             // Cancel recording, Back, a sign-out: the capture is TOLD (the core's one closes the microphone only then), not just dropped (KI-21201)
             cap.cancel();
+            return;
+        }
+        // seamless: the words came while it recorded; the last phrase is cut and read on a thread of its own and the page is told when everything is answered
+        if cap.streams() {
+            let (tx, rx) = channel();
+            crate::tab::spawn(move || {
+                let _ = tx.send(cap.finish_words());
+            });
+            self.finals.push(rx);
+            self.ended = Some(why);
+            self.own.push(DictateEvent::Ended(why));
             return;
         }
         // a capture whose sound stays in the core is turned into words by the core's own engine: this program needs none (and has no sound to give one)
@@ -75,6 +90,36 @@ impl CoreDictatePort {
         self.heard.push(rx);
         self.ended = Some(why);
         self.own.push(DictateEvent::Ended(why));
+    }
+
+    /// Wrap a capture that holds its sound so it is read while it goes on; the capture comes back as it was when there is no engine.
+    fn stream(&self, cap: Box<dyn Capture>, pause_ms: u32) -> Result<Box<dyn Capture>, Box<dyn Capture>> {
+        let Some(engine) = self.port().voicedesk().stt_engine() else { return Err(cap) };
+        let desk = std::sync::Mutex::new(self.port().voicedesk());
+        let transcribe: dictstream::Transcribe = Arc::new(move |pcm: &[i16]| desk.lock().unwrap_or_else(std::sync::PoisonError::into_inner).transcribe(&engine, pcm));
+        Ok(Box::new(Streamer::new(cap, StreamCfg { pause_ms, max_secs: MAX_RECORD_SECS, ..StreamCfg::default() }, transcribe).spawn()))
+    }
+
+    /// What the seamless recording said since the last look, as the page's events (the numbers go on across recordings).
+    fn convert(&mut self, events: Vec<StreamEvent>, out: &mut Vec<DictateEvent>) {
+        for e in events {
+            match e {
+                StreamEvent::Working { n } => out.push(DictateEvent::Working { n: self.base + n }),
+                StreamEvent::Behind { queued } => out.push(DictateEvent::Behind { queued }),
+                StreamEvent::NotUnderstood { n, why } => {
+                    self.chunks = self.chunks.max(self.base + n);
+                    out.push(DictateEvent::NotUnderstood { n: self.base + n, why });
+                }
+                StreamEvent::Text { n, text } => {
+                    let n = self.base + n;
+                    self.chunks = self.chunks.max(n);
+                    out.push(DictateEvent::Text { n, text: text.clone() });
+                    self.start_fix(n, &text);
+                    self.earlier.push_str(&text);
+                    self.earlier.push(' ');
+                }
+            }
+        }
     }
 
     fn start_fix(&mut self, n: usize, raw: &str) {
@@ -187,8 +232,11 @@ impl DictatePort for CoreDictatePort {
         let mic = vd::pick_mic(&mics, &saved);
         let v = self.cx.voice_settings();
         let cmd = self.port().record_cmd_for(&v.record_cmd, mic);
-        match self.recorders.start(&cmd, MAX_RECORD_SECS as usize) {
+        match self.recorders.start_streaming(&cmd, MAX_RECORD_SECS as usize) {
             Ok(c) => {
+                // a recording that keeps its sound is cut at the person's pauses and read phrase by phrase on its own threads (the core's own recording does that itself)
+                let c = if c.keeps_sound() && !c.streams() { self.stream(c, v.chunk_pause_ms).unwrap_or_else(|c| c) } else { c };
+                self.base = self.chunks;
                 self.cap = Some(c);
                 self.lock = Some(lock);
                 self.pause = PauseDetector::from_auto(v.auto_stop, v.pause_ms);
@@ -212,11 +260,18 @@ impl DictatePort for CoreDictatePort {
     fn poll(&mut self) -> Vec<DictateEvent> {
         let mut out = std::mem::take(&mut self.own);
         // the microphone
-        if let Some(c) = self.cap.as_mut() {
-            let (alive, full, secs, level, ms) = (c.is_alive(), c.is_full(), c.elapsed().as_secs(), c.level(), c.elapsed().as_millis() as u64);
+        if self.cap.is_some() {
+            let (alive, full, secs, level, ms, streams, words) = {
+                let c = self.cap.as_mut().expect("held");
+                let streams = c.streams();
+                let words = if streams { c.take_words() } else { Vec::new() };
+                (c.is_alive(), c.is_full(), c.elapsed().as_secs(), c.level(), c.elapsed().as_millis() as u64, streams, words)
+            };
             self.peak = level.max(self.peak * 0.97);
             out.push(DictateEvent::Level { level, peak: self.peak, secs: secs as u32 });
-            let paused = alive && self.pause.as_mut().is_some_and(|p| p.tick(level, ms));
+            self.convert(words, &mut out);
+            // a seamless recording goes on through any silence: only Stop, the limit or the microphone ending end it
+            let paused = alive && !streams && self.pause.as_mut().is_some_and(|p| p.tick(level, ms));
             if paused {
                 self.end(EndReason::Pause, true);
             } else if !alive {
@@ -226,6 +281,27 @@ impl DictatePort for CoreDictatePort {
                 self.end(EndReason::Limit, true);
             }
             out.append(&mut self.own);
+        }
+        // the last words of seamless recordings that were ended
+        let mut i = 0;
+        while i < self.finals.len() {
+            match self.finals[i].try_recv() {
+                Ok(r) => {
+                    self.finals.remove(i);
+                    match r {
+                        Ok(events) => {
+                            self.convert(events, &mut out);
+                            out.push(DictateEvent::Settled);
+                        }
+                        Err(e) => out.push(DictateEvent::Failed(e)),
+                    }
+                }
+                Err(TryRecvError::Empty) => i += 1,
+                Err(TryRecvError::Disconnected) => {
+                    self.finals.remove(i);
+                    out.push(DictateEvent::Failed("The speech engine stopped without an answer.".into()));
+                }
+            }
         }
         // the speech that was turned into text
         let mut i = 0;
@@ -282,6 +358,17 @@ impl DictatePort for CoreDictatePort {
         self.port().update_voice(&mut |v| v.keep_listening = on)
     }
 
+    fn pause_ms(&mut self) -> u32 {
+        self.cx.voice_settings().chunk_pause_ms
+    }
+
+    fn set_pause_ms(&mut self, ms: u32) -> Result<(), String> {
+        if !(dictstream::MIN_PAUSE_MS..=dictstream::MAX_PAUSE_MS).contains(&ms) {
+            return Err("The pause must be between 0.3 and 3 seconds.".into());
+        }
+        self.port().update_voice(&mut |v| v.chunk_pause_ms = ms)
+    }
+
     fn fix_wording(&mut self) -> bool {
         self.cx.voice_settings().fix_wording
     }
@@ -292,6 +379,55 @@ impl DictatePort for CoreDictatePort {
 
     fn copy_text(&mut self, text: &str) {
         crate::ui::clipboard::copy(text);
+    }
+
+    // The model of the page is the tidy model of Settings -> Models (`tidy`): `dictfix::target` and the revise call already use it before the chat model, so the
+    // correction and the Assistant pane share it, and the consent card for a model on another machine is unchanged.
+    fn model_supported(&mut self) -> bool {
+        true
+    }
+
+    fn model_id(&mut self) -> Option<String> {
+        let sref = self.cx.settings();
+        let g = sref.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let st = g.get();
+        st.tidy.clone().filter(|t| st.provider(&t.provider).is_some_and(|p| p.enabled)).map(|t| format!("{}/{}", t.provider, t.model))
+    }
+
+    fn model_choices(&mut self) -> Vec<iyakki_ui_sdk::assistant::Choice> {
+        let sref = self.cx.settings();
+        let g = sref.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut out = Vec::new();
+        for p in g.get().providers.iter().filter(|p| p.enabled) {
+            for m in &p.models {
+                let id = format!("{}/{}", p.id, m);
+                if !out.iter().any(|c: &iyakki_ui_sdk::assistant::Choice| c.id == id) {
+                    let mut c = iyakki_ui_sdk::assistant::Choice::new(&id, &id);
+                    c.provider = p.id.clone();
+                    c.name = m.clone();
+                    out.push(c);
+                }
+            }
+        }
+        out
+    }
+
+    fn set_model(&mut self, id: Option<&str>) -> Result<(), String> {
+        let choice = match id {
+            None => None,
+            Some(i) => {
+                let (p, m) = i.split_once('/').ok_or("A model is named provider/model.")?;
+                if !self.model_choices().iter().any(|c| c.id == i) {
+                    return Err(format!("There is no enabled model {i}. Add it in Settings -> Models."));
+                }
+                Some(iyakki_shared::settings::ModelChoice { provider: p.into(), model: m.into() })
+            }
+        };
+        let sref = self.cx.settings();
+        sref.lock().unwrap_or_else(std::sync::PoisonError::into_inner).update(|s| s.tidy = choice.clone()).map_err(|e| e.to_string())?;
+        // the audit line names the model, never any text
+        crate::apps::voice_port::CxPort(&self.cx).record("voice.dictate_model", &choice.as_ref().map_or("chat model".to_string(), |c| format!("{}/{}", c.provider, c.model)));
+        Ok(())
     }
 
     fn assist(&mut self) -> Option<&mut dyn iyakki_ui_sdk::assist::AssistPort> {
@@ -480,6 +616,131 @@ mod tests {
         let mut p = CoreDictatePort::new(&cx);
         let a = p.assist().expect("the shell port offers the assistant");
         assert!(a.languages().iter().any(|l| l == "English"), "the language list comes from the voice desk");
+    }
+
+    /// A recording that turns the sound into words while it goes on (the core's, seen from the screen): the words that came, and the rest at the end.
+    struct Streaming {
+        came: Arc<std::sync::Mutex<Vec<iyakki_voice_model::dictstream::StreamEvent>>>,
+        rest: Vec<iyakki_voice_model::dictstream::StreamEvent>,
+        quiet: bool,
+        secs: u64,
+    }
+    impl Capture for Streaming {
+        fn level(&self) -> f32 {
+            if self.quiet { 0.0 } else { 0.4 }
+        }
+        fn elapsed(&self) -> std::time::Duration {
+            std::time::Duration::from_secs(self.secs)
+        }
+        fn is_full(&self) -> bool {
+            false
+        }
+        fn is_alive(&mut self) -> bool {
+            true
+        }
+        fn keeps_sound(&self) -> bool {
+            false
+        }
+        fn streams(&self) -> bool {
+            true
+        }
+        fn take_words(&mut self) -> Vec<iyakki_voice_model::dictstream::StreamEvent> {
+            std::mem::take(&mut *self.came.lock().unwrap())
+        }
+        fn finish_words(self: Box<Self>) -> Result<Vec<iyakki_voice_model::dictstream::StreamEvent>, String> {
+            Ok(self.rest)
+        }
+        fn stop(self: Box<Self>) -> Result<Vec<i16>, String> {
+            Err("words only".into())
+        }
+    }
+
+    fn streaming(came: &Arc<std::sync::Mutex<Vec<iyakki_voice_model::dictstream::StreamEvent>>>, rest: Vec<iyakki_voice_model::dictstream::StreamEvent>) -> Box<Streaming> {
+        Box::new(Streaming { came: came.clone(), rest, quiet: true, secs: 1 })
+    }
+
+    fn wait_settled(p: &mut CoreDictatePort) -> Vec<DictateEvent> {
+        let mut all = Vec::new();
+        iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || {
+            all.append(&mut p.poll());
+            all.iter().any(|e| matches!(e, DictateEvent::Settled | DictateEvent::Failed(_)))
+        });
+        all
+    }
+
+    #[test]
+    fn words_that_come_while_recording_reach_the_page_and_the_microphone_stays_on_through_a_long_silence() {
+        use iyakki_voice_model::dictstream::StreamEvent as S;
+        let cx = cx_with_admin_store("dictate-sdk-stream-live");
+        let mut p = CoreDictatePort::new(&cx);
+        let came = Arc::new(std::sync::Mutex::new(Vec::new()));
+        p.cap = Some(streaming(&came, vec![]));
+        p.pause = PauseDetector::from_auto(true, 500); // the old pause that ended a whole recording must not end a seamless one
+        came.lock().unwrap().extend([S::Working { n: 1 }, S::Text { n: 1, text: "buy milk".into() }, S::Behind { queued: 3 }, S::NotUnderstood { n: 2, why: "no answer".into() }]);
+        let ev = p.poll();
+        assert!(ev.contains(&DictateEvent::Working { n: 1 }) && ev.contains(&DictateEvent::Text { n: 1, text: "buy milk".into() }) && ev.contains(&DictateEvent::Behind { queued: 3 }) && ev.contains(&DictateEvent::NotUnderstood { n: 2, why: "no answer".into() }), "{ev:?}");
+        for _ in 0..50 {
+            assert!(!p.poll().iter().any(|e| matches!(e, DictateEvent::Ended(_))), "silence never ends a seamless recording");
+        }
+        assert!(p.recording());
+    }
+
+    #[test]
+    fn stop_reads_the_last_phrase_and_settles_without_a_no_words_message() {
+        use iyakki_voice_model::dictstream::StreamEvent as S;
+        let cx = cx_with_admin_store("dictate-sdk-stream-stop");
+        let mut p = CoreDictatePort::new(&cx);
+        let came = Arc::new(std::sync::Mutex::new(Vec::new()));
+        p.cap = Some(streaming(&came, vec![S::Text { n: 2, text: "and eggs".into() }]));
+        came.lock().unwrap().push(S::Text { n: 1, text: "buy milk".into() });
+        let first = p.poll();
+        assert!(first.contains(&DictateEvent::Text { n: 1, text: "buy milk".into() }));
+        p.stop(true);
+        assert!(!p.recording(), "the microphone is let go at once");
+        let ev = wait_settled(&mut p);
+        assert_eq!(ev[0], DictateEvent::Ended(EndReason::Stop));
+        assert!(ev.contains(&DictateEvent::Text { n: 2, text: "and eggs".into() }), "{ev:?}");
+        assert!(ev.contains(&DictateEvent::Settled) && !ev.contains(&DictateEvent::NoWords), "{ev:?}");
+    }
+
+    #[test]
+    fn the_numbers_of_phrases_go_on_across_recordings_so_a_correction_finds_its_phrase() {
+        use iyakki_voice_model::dictstream::StreamEvent as S;
+        let cx = cx_with_admin_store("dictate-sdk-stream-numbers");
+        let mut p = CoreDictatePort::new(&cx);
+        let came = Arc::new(std::sync::Mutex::new(Vec::new()));
+        p.cap = Some(streaming(&came, vec![]));
+        came.lock().unwrap().push(S::Text { n: 1, text: "first recording".into() });
+        p.poll();
+        p.stop(true);
+        wait_settled(&mut p);
+        p.base = p.chunks; // what `start` does
+        p.cap = Some(streaming(&came, vec![]));
+        came.lock().unwrap().push(S::Text { n: 1, text: "second recording".into() });
+        let ev = p.poll();
+        assert!(ev.contains(&DictateEvent::Text { n: 2, text: "second recording".into() }), "{ev:?}");
+    }
+
+    #[test]
+    fn a_seamless_recording_that_is_cancelled_keeps_nothing_and_tells_the_capture() {
+        let cx = cx_with_admin_store("dictate-sdk-stream-cancel");
+        let mut p = CoreDictatePort::new(&cx);
+        let told = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        p.cap = Some(Box::new(Told(told.clone())));
+        p.stop(false);
+        assert_eq!(told_count(&told), 1);
+    }
+
+    #[test]
+    fn the_pause_is_a_voice_setting_with_a_default_of_0_6_seconds_and_a_refused_value_changes_nothing() {
+        let cx = cx_with_admin_store("dictate-sdk-pause");
+        let mut p = CoreDictatePort::new(&cx);
+        assert_eq!(p.pause_ms(), 600, "the old pause that ended a whole dictation was 1500");
+        p.set_pause_ms(400).expect("Fast");
+        assert_eq!((p.pause_ms(), cx.voice_settings().chunk_pause_ms), (400, 400), "the setting is the one the core reads");
+        assert!(p.set_pause_ms(100).is_err() && p.set_pause_ms(5000).is_err());
+        assert_eq!(p.pause_ms(), 400);
+        p.set_pause_ms(600).unwrap();
     }
 
     #[test]

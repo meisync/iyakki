@@ -617,3 +617,140 @@ fn a_small_graphics_card_marks_the_model_servers_and_the_gpu_runtimes_not_recomm
         assert!(c.not_recommended.contains("under 6 GB"), "{id} says why: {c:?}");
     }
 }
+
+// KI-47007: two items, two jobs. A finished job of item A must make A read from its own record even while the job of item B still runs.
+#[cfg(unix)]
+/// The long add-on build of the stub installer: it stays while its own script exists (the test's folder) and the test process lives, so no
+/// fixed time can run out on a slow machine and nothing is left behind.
+#[cfg(unix)]
+const STAY: &str = "until [ ! -e \"$0\" ] || ! kill -0 $PPID 2>/dev/null; do sleep 0.05; done";
+
+#[cfg(unix)]
+fn two_jobs_rig(tag: &str) -> (AppCx, SetupDriver, std::path::PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let cx = cx(tag, Role::Admin);
+    let script = cx.data_dir().join("fake-installer.sh");
+    std::fs::create_dir_all(cx.data_dir()).unwrap();
+    // `exe quick-install ITEM --data D`: Elasticsearch finishes at once, ClickHouse keeps running (the long add-on build of the report)
+    std::fs::write(&script, format!("#!/bin/sh\ncase \"$2\" in clickhouse) {STAY};; *) exit 0;; esac\n")).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut d = driver(&cx, &[]);
+    d.setup.launch = Some(Launch { exe: script.clone(), data: cx.data_dir().join("qi") });
+    (cx, d, script)
+}
+
+#[cfg(unix)]
+fn start_and_wait_for_a(cx: &AppCx, script: &std::path::Path) {
+    let jobs = &cx.services.real().jobs;
+    let l = iyakki_shared::quickinstall::Launch { exe: script.to_path_buf(), data: cx.data_dir().join("qi") };
+    let (a, b) = (crate::apps::store_port::item_from_mirror(Item::Elasticsearch), crate::apps::store_port::item_from_mirror(Item::ClickHouse));
+    aqi::start(jobs, &cx.session.user, b, &|_| true, &l).unwrap();
+    aqi::start(jobs, &cx.session.user, a, &|_| true, &l).unwrap();
+    iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || {
+        let js = aqi::install_jobs(jobs, &cx.session.user);
+        if js.iter().any(|j| aqi::item_of(j) == Some(a) && !j.running()) {
+            assert!(js.iter().any(|j| aqi::item_of(j) == Some(b) && j.running()), "the other job still runs");
+            return Ok(());
+        }
+        Err("the quick job did not end".to_string())
+    });
+}
+
+#[cfg(unix)]
+#[test]
+fn twojobs_an_item_that_finished_reads_installed_while_another_items_job_still_runs() {
+    let (cx, mut d, script) = two_jobs_rig("tj-one");
+    let port = CxPort(&cx);
+    d.page(&port);
+    start_and_wait_for_a(&cx, &script);
+    // the first look sees the job of A running or just ended; the record of A is written by the installer before its job ends
+    aqi::mark_done(cx.services.real().dir(), crate::apps::store_port::item_from_mirror(Item::Elasticsearch), "up").unwrap();
+    let page = d.page(&port);
+    let a = page.card("elasticsearch").expect("A");
+    assert!(a.tone == SetupTone::Good && a.button != "Install", "A reads from its own record: {a:?}");
+    let b = page.card("clickhouse").expect("B");
+    assert!(b.chip.starts_with("Installing"), "B reads its own running job: {b:?}");
+    // and a later look, with B still running, keeps both
+    let page = d.page(&port);
+    assert!(page.card("elasticsearch").unwrap().tone == SetupTone::Good);
+    assert!(page.card("clickhouse").unwrap().chip.starts_with("Installing"));
+}
+
+#[cfg(unix)]
+#[test]
+fn twojobs_after_remove_and_install_again_the_card_reads_installed_with_another_job_running() {
+    let (cx, mut d, script) = two_jobs_rig("tj-rm");
+    let port = CxPort(&cx);
+    let a = crate::apps::store_port::item_from_mirror(Item::Elasticsearch);
+    aqi::mark_done(cx.services.real().dir(), a, "up").unwrap();
+    d.setup.fixed = false;
+    d.setup.refresh_facts(&port);
+    let pg = d.page(&port);
+    assert!(pg.card("elasticsearch").unwrap().tone == SetupTone::Good);
+    // Remove: the record goes, the card reads Not installed
+    let done = cx.services.real().dir().join("quick-install").join("elasticsearch.done");
+    std::fs::remove_file(&done).unwrap_or_else(|e| panic!("{}: {e}", done.display()));
+    d.setup.forget_slow_facts();
+    d.setup.fixed = false;
+    d.setup.refresh_facts(&port);
+    assert_eq!(d.page(&port).card("elasticsearch").unwrap().chip, "Not installed");
+    // Install again while B runs, the installer writes the record, A ends
+    start_and_wait_for_a(&cx, &script);
+    aqi::mark_done(cx.services.real().dir(), a, "up").unwrap();
+    let page = d.page(&port);
+    assert!(page.card("elasticsearch").unwrap().tone == SetupTone::Good, "{:?}", page.card("elasticsearch"));
+    assert!(page.card("clickhouse").unwrap().chip.starts_with("Installing"));
+}
+
+#[cfg(unix)]
+#[test]
+fn twojobs_a_failed_item_after_remove_reads_not_installed_while_another_items_job_runs() {
+    let (cx, mut d, script) = two_jobs_rig("tj-fail");
+    let port = CxPort(&cx);
+    // a failing installer for A (exit 1), B still sleeping
+    std::fs::write(&script, format!("#!/bin/sh\ncase \"$2\" in clickhouse) {STAY};; *) exit 1;; esac\n")).unwrap();
+    d.page(&port);
+    start_and_wait_for_a(&cx, &script);
+    let page = d.page(&port);
+    assert_eq!(page.card("elasticsearch").unwrap().chip, "Failed", "{:?}", page.card("elasticsearch"));
+    assert!(page.card("clickhouse").unwrap().chip.starts_with("Installing"));
+    // Remove of the failed item forgets its failed job; B's job is left alone
+    let a = crate::apps::store_port::item_from_mirror(Item::Elasticsearch);
+    assert_eq!(aqi::forget_failed_installs(&cx.services.real().jobs, &cx.session.user, a), 1);
+    assert_eq!(aqi::forget_failed_installs(&cx.services.real().jobs, &cx.session.user, crate::apps::store_port::item_from_mirror(Item::ClickHouse)), 0, "a running job is never hidden");
+    let page = d.page(&port);
+    assert_eq!(page.card("elasticsearch").unwrap().chip, "Not installed");
+    assert!(page.card("elasticsearch").unwrap().button.starts_with("Install"));
+    assert!(page.card("clickhouse").unwrap().chip.starts_with("Installing"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_item_that_was_never_installed_is_cleared_by_remove_and_reads_not_installed_with_install_and_no_error() {
+    // KI-47004 (MacBook, build p): Remove of a Failed add-on build said `is not installed, so there is nothing to remove` and the card still read Failed / Retry
+    use std::os::unix::fs::PermissionsExt;
+    let (cx, mut d, script) = two_jobs_rig("rm-notinst");
+    std::fs::write(&script, "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let port = CxPort(&cx);
+    d.page(&port);
+    let a = crate::apps::store_port::item_from_mirror(Item::Elasticsearch);
+    let l = iyakki_shared::quickinstall::Launch { exe: script.clone(), data: cx.data_dir().join("qi") };
+    aqi::start(&cx.services.real().jobs, &cx.session.user, a, &|_| true, &l).unwrap();
+    iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || aqi::install_jobs(&cx.services.real().jobs, &cx.session.user).iter().all(|j| !j.running()));
+    let page = d.page(&port);
+    assert_eq!(page.card("elasticsearch").unwrap().chip, "Failed", "{:?}", page.card("elasticsearch"));
+    assert!(page.card("elasticsearch").unwrap().button.starts_with("Retry"));
+    // nothing was ever installed: no `.done` record
+    assert!(!cx.services.real().dir().join("quick-install").join("elasticsearch.done").exists());
+    d.plan_remove(&port, "elasticsearch").expect("a Failed item offers Remove");
+    let said = d.remove(&port, "elasticsearch", false, false).expect("Remove clears the failed attempt, no 'nothing to remove' error");
+    assert!(!said.contains("nothing to remove"), "{said}");
+    let page = d.page(&port);
+    let c = page.card("elasticsearch").unwrap();
+    assert_eq!(c.chip, "Not installed", "{c:?}");
+    assert!(c.button.starts_with("Install"), "{c:?}");
+    assert!(page.notice.as_ref().map(|n| n.1).unwrap_or(true), "no error banner: {:?}", page.notice);
+    // a Retry (install again) of an item that failed keeps working: the failed record is gone, a new job starts
+    aqi::start(&cx.services.real().jobs, &cx.session.user, a, &|_| true, &l).expect("install again");
+}

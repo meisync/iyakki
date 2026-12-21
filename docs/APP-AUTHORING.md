@@ -94,7 +94,7 @@ Use a table for a keypad. `localStorage` exists but lives only while the app is 
 | `iyakki.storage.get(k)`, `set(k, v)`, `remove(k)`, `list()` | `storage` | the app's own data for this person: keys of letters, digits and `. _ : -` (64), values up to 64 KB, 256 KB and 256 keys in all; `QuotaExceeded` past that |
 | `iyakki.ui.toast(text)`, `iyakki.ui.title(text)` | nothing | a short message (200) / a new title in the header (60) |
 | `iyakki.host.openFile()` | `files` | a promise; the person picks a text file (up to 256 KB) from their Uploads folder in a dialog; `{name, text}` |
-| `iyakki.host.saveFile(name, text)` | `files` | a promise; the person is asked and chooses where it is saved; the app never sees a path |
+| `iyakki.host.saveFile(name, text)` | `files` | a promise; the person is asked and chooses where it is saved; the app never sees a path; on a system with no host computer the file goes into the person's Downloads folder, and a write that fails rejects the promise (never `saved` without a file) |
 | `iyakki.clipboard.read()`, `write(text)` | `clipboard` | promises; each asks the person |
 | `iyakki.notify.show(title, body)` | `notifications` | a note in the person's inbox (5 per run) |
 | `iyakki.agent.ask(question)` | `agent` | a promise; the person sees the question and must allow it **every time**; the assistant gets only the question |

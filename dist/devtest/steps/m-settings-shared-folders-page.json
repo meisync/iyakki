@@ -1,0 +1,56 @@
+{
+ "name": "m: Settings, Shared folders: the page draws New share, Receive a package, Share a developer volume and the Media server switch (off) with the Firewall link; nothing is shared, received or switched",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Shared folders"
+  },
+  {
+   "tap": "Shared folders"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "New share…"
+  },
+  {
+   "expect-control": "Receive a package"
+  },
+  {
+   "expect-control": "Share a developer volume…"
+  },
+  {
+   "expect-control": "Media server"
+  },
+  {
+   "expect-control": "Firewall"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Manual real-run log, lane t7-hp, 2026-12-13 (night)
 
-Machine: HP Pavilion Laptop 16-af0xxx, dev name `hp-t7` (192.168.68.54), image IYAKKI 0.1.0-beta.1 (built 2026-12-11, variant pc-x86_64), 1920x1200, signed in as admin, developer mode with the Trusted computer switch. The other HP name (hp-test) was not used. `dev state` was read before every input (app and focused field); no password was typed or read. Widget test bench stayed off. Evidence (screenshots, runner output) is outside the repository in `~/iyakki-work/t7-hp-run/`.
+Machine: HP Pavilion Laptop 16-af0xxx, dev name `hp-t7` (192.0.2.54), image IYAKKI 0.1.0-beta.1 (built 2026-12-11, variant pc-x86_64), 1920x1200, signed in as admin, developer mode with the Trusted computer switch. The other HP name (hp-test) was not used. `dev state` was read before every input (app and focused field); no password was typed or read. Widget test bench stayed off. Evidence (screenshots, runner output) is outside the repository in `~/iyakki-work/t7-hp-run/`.
 
 | # | Step | Result |
 |---|---|---|

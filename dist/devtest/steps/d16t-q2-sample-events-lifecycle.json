@@ -1,0 +1,272 @@
+{
+ "name": "d16t (tolerant, words) q2: Open RADIO and leave it, then open SAMPLE, Events: the app.lifecycle events of the apps left while SAMPLE was closed are heard and marked late (app radio background), the lines for network, power, session, permission change and setting changed are there; the other SAMPLE panes (Terminal with its prompt, Files with its own folder, Cameras, Machines, Phone, Features) say what they have",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "RADIO"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Nothing"
+  },
+  {
+   "expect-text": "playing"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "MEDIA"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Nothing"
+  },
+  {
+   "expect-text": "playing"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Events"
+  },
+  {
+   "tap": "Events"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Heard"
+  },
+  {
+   "expect-text": "(newest"
+  },
+  {
+   "expect-text": "last)"
+  },
+  {
+   "expect-text": "app"
+  },
+  {
+   "expect-text": "radio"
+  },
+  {
+   "expect-text": "background"
+  },
+  {
+   "expect-text": "(late)"
+  },
+  {
+   "expect-text": "app"
+  },
+  {
+   "expect-text": "media"
+  },
+  {
+   "expect-text": "background"
+  },
+  {
+   "expect-text": "(late)"
+  },
+  {
+   "expect-text": "app"
+  },
+  {
+   "expect-text": "sample"
+  },
+  {
+   "expect-text": "foreground"
+  },
+  {
+   "expect-text": "Network:"
+  },
+  {
+   "expect-text": "Power:"
+  },
+  {
+   "expect-text": "Session:"
+  },
+  {
+   "expect-text": "Last"
+  },
+  {
+   "expect-text": "permission"
+  },
+  {
+   "expect-text": "change:"
+  },
+  {
+   "expect-text": "Last"
+  },
+  {
+   "expect-text": "setting"
+  },
+  {
+   "expect-text": "changed:"
+  },
+  {
+   "tap": "Terminal"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "IYAKKI"
+  },
+  {
+   "expect-text": "terminal."
+  },
+  {
+   "expect-text": "admin@iyakki:/home/admin$"
+  },
+  {
+   "expect-control": "Full"
+  },
+  {
+   "expect-control": "Run"
+  },
+  {
+   "tap": "Files"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Its"
+  },
+  {
+   "expect-text": "own"
+  },
+  {
+   "expect-text": "folder"
+  },
+  {
+   "expect-text": "download/"
+  },
+  {
+   "expect-text": "photo/"
+  },
+  {
+   "expect-control": "New folder"
+  },
+  {
+   "expect-control": "Rename"
+  },
+  {
+   "tap": "Cameras"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "cameras"
+  },
+  {
+   "expect-text": "that"
+  },
+  {
+   "expect-text": "you"
+  },
+  {
+   "expect-text": "may"
+  },
+  {
+   "expect-text": "watch."
+  },
+  {
+   "tap": "Features"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "The"
+  },
+  {
+   "expect-text": "ledger"
+  },
+  {
+   "expect-text": "has"
+  },
+  {
+   "expect-text": "nothing"
+  },
+  {
+   "expect-text": "recorded"
+  },
+  {
+   "expect-text": "yet."
+  },
+  {
+   "tap": "Phone"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "phone"
+  },
+  {
+   "expect-text": "chosen"
+  },
+  {
+   "tap": "Events"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Heard"
+  },
+  {
+   "expect-text": "(newest"
+  },
+  {
+   "expect-text": "last)"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -63,6 +63,7 @@ SoundProbeFacet::bluetooth_sound_view  # signed in
 SoundProbeFacet::bluetooth_sound_start # an administrator; a device address word
 SoundProbeFacet::bluetooth_sound_stop  # an administrator
 # The board runner (F-SDK-6201, D-1202-5): served by hand in served_runner.rs (CoreRunner, root call core_runner); commands, plan, run, deny; the screen names a workspace and the word test or coverage, the core reads the project config, the person says yes with a one-time token and the exact line, full terminal level.
+# The cameras (F-SDK-1442, KI-28303): served by hand in served_cameras.rs (CoreCameras, root call core_cameras) over the installation's hub in the core; the account and its rights are the connection's; the CAMERAS app asks it for the list, the pictures, stills, recording, motion and zones.
 # The calendar (F-SDK-8700): served by hand in served_calendar.rs (CoreCalendar, root call core_calendar) over the core store; the account is the connection's, one audit line inside each change.
 # The clock from the network (F-SDK-6713, KI-1097): served by hand in served_ntp.rs (CoreNtp, root call core_ntp); sync_once's closure never crosses, the core sets the clock.
 # The system update centre (F-SDK-7494, KI-3922): served by hand in served_updatecentre.rs (CoreUpdateCentre, root call core_update_centre); data, versions, find_packs, preview, after_boot for anyone signed in; install, rollback, open_file, fetch_file for an administrator; the screen sends no program, time or installer name.
@@ -80,6 +81,7 @@ B0Services::shares_restore           # signed in; the account is the connection'
 # line, wrapped by a guard that refuses every change unless the core's accounts say the person manages the settings
 ServicesFacetB3::vpn_manager         # the core's shared VPN manager of the person, behind the guard; the UI's audit callback is dropped
 ServicesFacetB4::ssh_tunnels         # the same for the SSH tunnels
+ServicesFacetB3::wizard_backend      # KI-37401, served_wizard.rs: the core hands out the wizard backend of the signed-in person (installed, waiting, checks, migrations, five audit lines); the run stays in the program
 # the CLI tile's Connections tab (Connect, Log in, Make key), served_ssh_host.rs: the person is the account of the SshHost object; the core runs the client with
 # its own stored host keys and the vault key; the program's sink, working folder and key store never cross
 SshHost::run                         # a job of the core: every output chunk comes back as a piece of the job, the answer is the client's own
@@ -87,3 +89,7 @@ SshHost::interactive                 # a pseudo-terminal the core keeps; the pro
 SshHost::generate_key                # the core makes the key and keeps the private half in the person's vault; only the public line comes back
 TasksFacet::open_for          # the manager is the core's, one per person and folder (F-IDE-94): the core uses the account of the connection, not the name sent (served_tasks_open.rs)
 ExtAgentFacet::start         # KI-8027: the UI sends plain data (no tools, no key); the core builds the spec and keeps the run as an object the UI polls (served_extrun.rs)
+ServicesFacetB4::voice_assistant_start   # KI-24700: the core starts My IYAKKI of the signed-in person itself (served_mine.rs); the program gets the worker as an object and the status line, or the reason in words
+ServicesFacetB4::voice_assistant_model   # KI-24700: the words that name the model (or the reason it cannot run), decided in the core (served_mine.rs)
+RagKit::research_in_core    # a job on the core (served_jobs.rs): the model stays in the core, the question and the budget cross, each progress line reaches the program's closure, the ledger comes back (KI-37301)
+ServicesFacetB4::usage_source   # KI-28000: the usage log stays in the core; the program holds a source that asks for a range, for the account of the connection (everyone's numbers: administrators) (served_usage.rs)

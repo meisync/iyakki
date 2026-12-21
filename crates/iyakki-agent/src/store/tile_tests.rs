@@ -306,6 +306,42 @@ fn the_network_is_closed_unless_declared_and_the_persons_policy_allows_the_host(
     assert!(web.0.lock().unwrap().is_empty());
 }
 
+// KI-42500 (security triage 2026-12-18, a guard written after the KI-40402 change): the page engine's host hook now lets an undeclared host through so that `TileFetch`
+// can name the app in its refusal. That is safe only while EVERY way a page reaches a host (a script tag, a module import, a stylesheet, a fetch, an image) ends in
+// `TileFetch`. This test names the ways: none of them may ask the real network for a host the app never declared.
+#[test]
+fn no_way_to_reach_an_undeclared_host_asks_the_real_network() {
+    let page = "<link rel=\"stylesheet\" href=\"https://undeclared.example.org/a.css\"><img src=\"https://undeclared.example.org/i.png\">\
+<script src=\"https://undeclared.example.org/s.js\"></script>\
+<script type=\"module\">import 'https://undeclared.example.org/m.js';</script>\
+<script>fetch('https://undeclared.example.org/f'); var x = new XMLHttpRequest(); x.open('GET', 'https://undeclared.example.org/x'); x.send(); import('https://undeclared.example.org/d.js').catch(function () {});</script>";
+    let b = bundle(page, &[], r#"{"id":"t","name":"T","icon":"🧩","capabilities":{"network":["api.example.com"]}}"#);
+    let (mut rt, web) = open(b, &["api.example.com"]);
+    rt.page.advance(1000);
+    let asked = web.0.lock().unwrap().clone();
+    assert!(asked.iter().all(|h| h != "undeclared.example.org"), "the real network was asked for an undeclared host: {asked:?}");
+}
+
+// KI-40402 (written before the fix): a fetch to a host the app did not declare says the APP did not declare it (not that the account may not open it), and the
+// refusal is listed for the info panel with the host.
+#[test]
+fn a_fetch_to_an_undeclared_host_blames_the_app_and_is_listed_as_refused() {
+    let b = bundle("<script>globalThis.r = []; fetch('https://undeclared.example.org/x').then(function () { r.push('ok'); }, function (e) { r.push(String(e.message)); });</script>", &[], r#"{"id":"t","name":"T","icon":"🧩","capabilities":{"network":["api.example.com"]}}"#);
+    let (mut rt, web) = open(b, &["api.example.com"]);
+    rt.page.advance(1000);
+    let said = rt.page.eval("r", "r.join()").unwrap();
+    assert!(said.contains("did not declare undeclared.example.org") && !said.contains("your account"), "{said}");
+    assert!(web.0.lock().unwrap().is_empty(), "the real network was never asked");
+    let refused = rt.out.lock().unwrap().refused.clone();
+    assert!(refused.iter().any(|r| r.contains("undeclared.example.org") && r.contains("capabilities")), "{refused:?}");
+    // a declared host that the account's policy does not allow is still the account's refusal
+    let b = bundle("<script>globalThis.r = []; fetch('https://api.example.com/x').then(function () { r.push('ok'); }, function (e) { r.push(String(e.message)); });</script>", &[], r#"{"id":"t","name":"T","icon":"🧩","capabilities":{"network":["api.example.com"]}}"#);
+    let (mut rt, _) = open(b, &[]);
+    rt.page.advance(1000);
+    let said = rt.page.eval("r", "r.join()").unwrap();
+    assert!(said.contains("your account may not open pages from api.example.com"), "{said}");
+}
+
 #[test]
 fn the_app_has_its_own_origin_and_cannot_make_code_from_text_or_reach_the_bridge_internals() {
     let m = r#"{"id":"t","name":"T","icon":"🧩"}"#;
@@ -473,7 +509,7 @@ fn a_pinned_request_follows_the_same_rules_as_a_plain_one() {
     let a: std::net::IpAddr = "93.184.216.34".parse().unwrap();
     assert_eq!(f.get_pinned(&Url::parse("https://api.example.com/x").unwrap(), a).unwrap().status, 200);
     assert_eq!(*below.0.lock().unwrap(), 1);
-    assert!(f.get_pinned(&Url::parse("https://other.example.com/x").unwrap(), a).unwrap_err().contains("may not reach"));
+    assert!(f.get_pinned(&Url::parse("https://other.example.com/x").unwrap(), a).unwrap_err().contains("did not declare"));
     assert_eq!(*below.0.lock().unwrap(), 1, "the refused host never reached the transport");
     assert_eq!(f.get_pinned(&Url::parse("https://tile-t.iyakki.invalid/").unwrap(), a).unwrap().status, 200);
 }

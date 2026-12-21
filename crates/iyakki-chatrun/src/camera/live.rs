@@ -7,7 +7,7 @@ use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -128,6 +128,19 @@ struct Shared {
     fps100: AtomicU64,
 }
 
+/// The camera the CAMERA app holds open right now (the newest [`Live`] started): a second open of the same device is refused, so another part of the
+/// computer that wants one picture (LAB, the assistant) takes the newest frame of this one instead (KI-37903). Weak: it never keeps a camera open.
+static HELD: Mutex<Vec<Weak<Shared>>> = Mutex::new(Vec::new());
+
+/// One JPEG of the newest picture of the camera that is open now, or `None` when no camera is open or it has sent no picture yet.
+pub fn held_still_jpeg() -> Option<Result<Vec<u8>, String>> {
+    let mut held = HELD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    held.retain(|w| w.strong_count() > 0);
+    // the newest one that is running and has sent a picture
+    let frame = held.iter().rev().filter_map(Weak::upgrade).filter(|s| !s.stop.load(Ordering::Relaxed)).find_map(|s| s.raw.lock().unwrap_or_else(std::sync::PoisonError::into_inner).1.clone())?;
+    Some(frame.to_jpeg())
+}
+
 pub struct Live {
     shared: Arc<Shared>,
     threads: Vec<JoinHandle<()>>,
@@ -221,7 +234,17 @@ fn decode_loop(sh: Arc<Shared>) {
 }
 
 impl Live {
+    /// Start a camera the person is looking at (the CAMERA app): its newest picture can be given to others, see [`held_still_jpeg`].
     pub fn start(cap: Box<dyn Capture>) -> Live {
+        let live = Live::start_private(cap);
+        let mut held = HELD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        held.retain(|w| w.strong_count() > 0);
+        held.push(Arc::downgrade(&live.shared));
+        live
+    }
+
+    /// Start a camera for one use that is not the person's own view (one still for the assistant or LAB): it is never offered to others.
+    pub fn start_private(cap: Box<dyn Capture>) -> Live {
         let mode = cap.mode();
         let shared = Arc::new(Shared {
             stop: AtomicBool::new(false),

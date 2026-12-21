@@ -42,15 +42,23 @@ pub struct Entry {
     /// A reason the call cannot work, found before the person is asked.
     pub refusal: Option<Box<dyn Fn(&Value) -> Option<String> + Send + Sync>>,
     pub call: CallFn,
+    /// A change that is not a Settings change (opening an app, keeping a story): the card may offer "Allow for this session".
+    pub session_grantable: bool,
 }
 
 impl Entry {
     pub fn read(tab: &'static str, name: &'static str, description: &'static str, schema: Value, call: impl Fn(&Value) -> Result<String, String> + Send + Sync + 'static) -> Entry {
-        Entry { tab, name, description, schema, risk: Risk::Safe, admin_only: false, describe: Box::new(move |_| description.split('.').next().unwrap_or(name).to_string()), preview: None, refusal: None, call: Box::new(call) }
+        Entry { tab, name, description, schema, risk: Risk::Safe, admin_only: false, describe: Box::new(move |_| description.split('.').next().unwrap_or(name).to_string()), preview: None, refusal: None, call: Box::new(call), session_grantable: false }
     }
 
     pub fn change(tab: &'static str, name: &'static str, description: &'static str, schema: Value, describe: impl Fn(&Value) -> String + Send + Sync + 'static, call: impl Fn(&Value) -> Result<String, String> + Send + Sync + 'static) -> Entry {
-        Entry { tab, name, description, schema, risk: Risk::Ask, admin_only: false, describe: Box::new(describe), preview: None, refusal: None, call: Box::new(call) }
+        Entry { tab, name, description, schema, risk: Risk::Ask, admin_only: false, describe: Box::new(describe), preview: None, refusal: None, call: Box::new(call), session_grantable: false }
+    }
+
+    /// Marks a tool that asks the first time but is not a Settings change: the card shows the normal choices, including a session grant.
+    pub fn session_grantable(mut self) -> Entry {
+        self.session_grantable = true;
+        self
     }
 
     pub fn admin(mut self) -> Entry {
@@ -152,7 +160,7 @@ impl Tools for SettingsTools {
 
     fn grant_blocker(&self, name: &str, args: &Value) -> Option<String> {
         match self.mine(name) {
-            Some(e) if e.risk == Risk::Ask => Some("a Settings change asks every time".into()),
+            Some(e) if e.risk == Risk::Ask && !e.session_grantable => Some("a Settings change asks every time".into()),
             Some(_) => None,
             None => self.inner.grant_blocker(name, args),
         }

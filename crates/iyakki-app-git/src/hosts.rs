@@ -992,8 +992,12 @@ impl GitApp {
         if host.is_empty() || r.full_name.is_empty() {
             return None;
         }
+        // The host's own answer keeps the scheme and the port of the connection (KI-26400); the name-only build is the fallback.
+        let (own_clone, own_web) = (r.clone_url.trim(), r.web_url.trim());
         let base = if host.contains("://") { host.to_string() } else { format!("https://{host}") };
-        Some((format!("{base}/{}.git", r.full_name), format!("{base}/{}", r.full_name)))
+        let clone = if own_clone.is_empty() { format!("{base}/{}.git", r.full_name) } else { own_clone.to_string() };
+        let page = if own_web.is_empty() { format!("{base}/{}", r.full_name) } else { own_web.to_string() };
+        Some((clone, page))
     }
 
     /// Put the SSH clone address of the open repository, as its host gave it, in the copy slot and say so (F-SDK-7484); a host that gave none is said in words.

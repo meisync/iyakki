@@ -30,7 +30,7 @@ use crate::draw::{Ink, Tone};
 use iyakki_settings_panel::cards::{self as cards, CardSpec, Ink as CInk, Tone as CTone};
 use iyakki_settings_panel::rows::{self, Control as CControl, Group, Row as SRow};
 use iyakki_ui_sdk::cards::Tone as BadgeTone;
-use crate::ports::{ClusterInstance, ConnSpec, GitKeysPort, GitRow};
+use crate::ports::{host_and_port, CertView, ClusterInstance, ConnSpec, GitKeysPort, GitRow, Pin};
 use crate::{AREA, GROUP};
 
 /// The words the search finds the page by (the old page's).
@@ -83,6 +83,8 @@ struct Wizard {
     /// name, the instance, the commits; its token is the one in the vault, so nothing is typed and no test is asked here (the card's Test does it after saving).
     instances: Vec<ClusterInstance>,
     chosen: usize,
+    /// D-FABLE-10: the certificate the server showed after a test that did not pass over https (what the person may look at and trust on purpose).
+    cert: Option<CertView>,
 }
 
 /// The wizard's steps (0 based): kind and name, address and account, sign in, the test of the host's API (step four), and the name and email of commits
@@ -95,6 +97,8 @@ const IDENT_STEP: usize = 4;
 enum GitAsk {
     RemoveRule(String),
     Forget(String, u16),
+    /// D-FABLE-10: trust this one certificate of this one host and port.
+    PinCert(CertView),
 }
 
 /// What a button of a row's card does (the old action of the same name).
@@ -278,7 +282,7 @@ impl GitPanel {
     // ---- F-SDK-7804: the wizard
 
     fn open_wizard(&mut self) {
-        self.wiz = Some(Wizard { spec: ConnSpec { id: None, name: String::new(), kind: 0, url: String::new(), account: String::new(), method: 0, token: String::new(), key: String::new() }, test: WizTest::Idle, ident: (String::new(), String::new()), instances: Vec::new(), chosen: 0 });
+        self.wiz = Some(Wizard { spec: ConnSpec { id: None, name: String::new(), kind: 0, url: String::new(), account: String::new(), method: 0, token: String::new(), key: String::new(), pin: None }, test: WizTest::Idle, ident: (String::new(), String::new()), instances: Vec::new(), chosen: 0, cert: None });
         self.form = Some((self.wizard_form(0), GitForm::Wizard(0)));
     }
 
@@ -328,6 +332,11 @@ impl GitPanel {
                 };
                 note.push(' ');
                 note.push_str(&line);
+                if let Some(p) = &s.pin {
+                    note.push_str(&format!(" You trusted the certificate {} for {}:{} only; a different certificate there is refused.", p.fingerprint, p.host, p.port));
+                } else if let Some(c) = &w.cert {
+                    note.push_str(&format!(" This computer does not trust the certificate of {}:{} (fingerprint {}). Compare it with the one the server's owner gives you; to trust exactly this certificate for this host and port, ask for it with the t key on this step, or go back and fix the address.", c.host, c.port, c.fingerprint));
+                }
                 ModalForm::new(A_FORM, &title("test")).with_note(&note).with_submit(label)
             }
         }
@@ -347,6 +356,15 @@ impl GitPanel {
             1 => {
                 w.spec.url = f.value(0);
                 w.spec.account = f.value(1);
+                // a pin is for one host and port: another address drops it
+                if let (Some(p), Some((h, po))) = (&w.spec.pin, host_and_port(&w.spec.url)) {
+                    if (p.host.as_str(), p.port) != (h.as_str(), po) {
+                        w.spec.pin = None;
+                    }
+                } else if host_and_port(&w.spec.url).is_none() {
+                    w.spec.pin = None;
+                }
+                w.cert = None;
             }
             2 => {
                 w.spec.method = f.choice_of(0);
@@ -512,10 +530,15 @@ impl GitPanel {
         if w.test != WizTest::Running {
             return;
         }
+        let failed = r.is_err();
         w.test = match r {
             Ok(t) => WizTest::Done(true, t),
             Err(e) => WizTest::Done(false, e),
         };
+        // a test that failed over https: look at the certificate the server shows (looking trusts nothing)
+        if failed && w.spec.pin.is_none() && w.spec.url.trim().starts_with("https://") {
+            w.cert = self.port.peer_certificate(w.spec.url.trim()).ok();
+        }
         if let Some((f, GitForm::Wizard(n))) = &self.form {
             if *n == TEST_STEP {
                 let _ = f;
@@ -557,7 +580,7 @@ impl GitPanel {
             }
             GitForm::Wizard(_) => Err("The wizard saves on its last step.".into()),
             GitForm::Conn(id) => {
-                let spec = ConnSpec { id: id.clone(), name: f.value(0), kind: f.choice_of(1), url: f.value(2), account: f.value(3), method: f.choice_of(4), token: f.raw(5), key: f.value(6) };
+                let spec = ConnSpec { id: id.clone(), name: f.value(0), kind: f.choice_of(1), url: f.value(2), account: f.value(3), method: f.choice_of(4), token: f.raw(5), key: f.value(6), pin: None };
                 self.port.save_connection(&spec)
             }
         };
@@ -772,6 +795,13 @@ impl GitPanel {
                         let r = self.port.remove_host_rule(&h);
                         self.done(r);
                     }
+                    GitAsk::PinCert(c) => {
+                        if let Some(w) = self.wiz.as_mut() {
+                            w.spec.pin = Some(Pin { host: c.host.clone(), port: c.port, fingerprint: c.fingerprint.clone() });
+                            self.port.audit("git.pin", &format!("{}:{} {}", c.host, c.port, c.fingerprint));
+                            self.form = Some((self.wizard_form(TEST_STEP), GitForm::Wizard(TEST_STEP)));
+                        }
+                    }
                     GitAsk::Forget(h, p) => {
                         let r = self.port.forget_known(&h, p);
                         if r.is_ok() {
@@ -793,7 +823,17 @@ impl GitPanel {
             }
             return true;
         }
-        if let Some((mut f, kind)) = self.form.take() {
+        if let Some((f, kind)) = self.form.take() {
+            // D-FABLE-10: on the test step, `t` asks whether to trust the certificate the server showed (a hard-ask card; nothing is pinned without a yes)
+            if let (UiEvent::Key(UiKey::Char('t')), GitForm::Wizard(TEST_STEP)) = (ev, &kind) {
+                if let Some(c) = self.wiz.as_ref().and_then(|w| w.cert.clone()).filter(|_| self.wiz.as_ref().is_some_and(|w| w.spec.pin.is_none())) {
+                    let msg = format!("Trust the certificate of {}:{}? Its fingerprint is {}. Nobody else checks it: only say yes if you know this is the server you mean. It is trusted for this host and port only, and a different certificate there is refused later.", c.host, c.port, c.fingerprint);
+                    self.ask = Some((Dialog::ask(A_ASK, "Trust this certificate?", &msg, "Yes, trust it", true), GitAsk::PinCert(c)));
+                }
+                self.form = Some((f, kind));
+                return true;
+            }
+            let mut f = f;
             let r = match ev {
                 UiEvent::Key(k) => f.key(*k),
                 UiEvent::Text(t) => f.text_in(t),

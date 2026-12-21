@@ -122,13 +122,13 @@ fn a_download_must_be_https_and_on_one_of_the_tools_hosts() {
 
 #[test]
 fn a_job_line_shows_the_percentage_and_megabytes_while_it_runs() {
-    let j = Job { id: "ollama".into(), phase: "downloading".into(), done: 50 << 20, total: 100 << 20, finished: false, error: None };
+    let j = Job { id: "ollama".into(), phase: "downloading".into(), done: 50 << 20, total: 100 << 20, finished: false, error: None, started: 0, updated: 0 };
     assert_eq!(j.describe(), "ollama: downloading (50%, 50 of 100 MB)");
 }
 
 #[test]
 fn a_job_line_says_failed_installed_or_just_the_phase_when_it_has_no_size() {
-    let failed = Job { id: "x".into(), phase: "p".into(), done: 0, total: 0, finished: false, error: Some("boom".into()) };
+    let failed = Job { id: "x".into(), phase: "p".into(), done: 0, total: 0, finished: false, error: Some("boom".into()), started: 0, updated: 0 };
     assert_eq!(failed.describe(), "x: failed: boom");
     let done = Job { finished: true, error: None, ..failed.clone() };
     assert_eq!(done.describe(), "x: installed");
@@ -154,4 +154,33 @@ fn a_system_status_round_trips_through_json() {
     let s = SystemStatus { found: true, label: "OpenSSH 9.6p1".into(), path: "/usr/bin/ssh".into(), commands: vec!["ssh".into()], how_to: "apt install openssh-client".into() };
     let back: SystemStatus = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
     assert_eq!(back, s);
+}
+
+// ---- KI-25000: a job that makes no progress is shown as stopped, with the elapsed time ----
+
+fn run_job(phase: &str, started: u64, updated: u64) -> Job {
+    Job { id: "github-copilot".into(), phase: phase.into(), done: 0, total: 0, finished: false, error: None, started, updated }
+}
+
+#[test]
+fn a_running_job_with_no_progress_for_two_minutes_while_downloading_is_stalled() {
+    assert!(!run_job("downloading", 1000, 1100).stalled(1100 + 119));
+    assert!(run_job("downloading", 1000, 1100).stalled(1100 + 121));
+    assert!(run_job("starting", 1000, 1000).stalled(1000 + 200), "the first steps stall by the same rule");
+}
+
+#[test]
+fn a_long_quiet_step_of_the_installer_is_given_the_longer_limit() {
+    let j = run_job("installing @github/copilot with npm (a minute or two)", 1000, 1000);
+    assert!(!j.stalled(1000 + 600), "npm may be quiet for ten minutes");
+    assert!(j.stalled(1000 + 1100));
+}
+
+#[test]
+fn a_finished_failed_or_unstamped_job_is_never_stalled_and_the_elapsed_time_counts_from_the_start() {
+    assert!(!Job { finished: true, ..run_job("installed", 1, 1) }.stalled(1_000_000));
+    assert!(!Job { error: Some("x".into()), ..run_job("p", 1, 1) }.stalled(1_000_000));
+    assert!(!run_job("downloading", 0, 0).stalled(1_000_000), "a job without a stamp (an older core) is not judged");
+    assert_eq!(run_job("downloading", 1000, 1050).elapsed(1075), 75);
+    assert_eq!(run_job("downloading", 0, 0).elapsed(1075), 0);
 }

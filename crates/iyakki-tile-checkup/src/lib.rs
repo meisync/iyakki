@@ -365,6 +365,7 @@ impl CheckupTile {
         match fix.action {
             FixAction::Settings(item) => self.request = Some(("settings".into(), item.into())),
             FixAction::ExtendDeveloperMode => self.request = Some(("settings".into(), "tab:developer".into())),
+            FixAction::Store(item) => self.request = Some(("store".into(), item.into())),
         }
     }
 

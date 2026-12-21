@@ -1,0 +1,86 @@
+{
+ "name": "q2: Settings, the first More group opens Cloud access, Cloud mode (Mode, Show all AI tools), Notifications (what leaves a note), Matrix account and Announce this device; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "More (5)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Cloud access"
+  },
+  {
+   "expect-control": "Cloud mode"
+  },
+  {
+   "expect-control": "Notifications"
+  },
+  {
+   "expect-control": "Matrix account"
+  },
+  {
+   "expect-control": "Announce this device"
+  },
+  {
+   "tap": "Cloud access"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Make me the owner"
+  },
+  {
+   "tap": "Cloud mode"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Show all AI tools"
+  },
+  {
+   "expect-text": "Mode now"
+  },
+  {
+   "expect-text": "Hidden apps"
+  },
+  {
+   "tap": "Notifications"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "What leaves a note"
+  },
+  {
+   "expect-text": "Reminders and alarms"
+  },
+  {
+   "tap": "Announce this device"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "On the local network"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

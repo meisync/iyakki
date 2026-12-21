@@ -32,6 +32,8 @@ pub const DEFAULT_MAX: usize = 20_000;
 pub const MIN_ROWS: usize = 3;
 pub const MAX_ROWS: usize = 10;
 /// Heartbeats for one half of the caret's blink (the host beats about 30 times a second).
+/// How strong the accent is behind the word being said (of 255): stronger than the sentence's light, the letters stay readable in every Look.
+pub const WORD_ALPHA: u8 = 150;
 const BLINK_TICKS: u32 = 15;
 /// The longest text the screen reader is given as the field's value.
 const A11Y_VALUE: usize = 2000;
@@ -126,6 +128,8 @@ pub struct MultiLine {
     drag_from: Option<usize>,
     /// A stretch lit as it is read aloud (character offsets), drawn under the text like a selection and kept in view.
     mark: Option<(usize, usize)>,
+    /// The word being said inside the lit stretch (character offsets), drawn over it in a stronger colour.
+    word_mark: Option<(usize, usize)>,
     /// Undo and redo (F-SDK-601): the text and caret before each step, newest last.
     undo: Vec<(Vec<char>, usize)>,
     redo: Vec<(Vec<char>, usize)>,
@@ -170,6 +174,7 @@ impl MultiLine {
             rows_shown: MIN_ROWS,
             drag_from: None,
             mark: None,
+            word_mark: None,
             undo: Vec::new(),
             redo: Vec::new(),
             run: None,
@@ -261,6 +266,16 @@ impl MultiLine {
             self.mark = mark;
             self.follow = true;
         }
+    }
+
+    /// Light the word being said (characters `from` to `to`) over the lit sentence, or put it out with `None`. It does not scroll: the sentence it is in does.
+    pub fn set_word_mark(&mut self, mark: Option<(usize, usize)>) {
+        self.word_mark = mark.map(|(a, b)| (a.min(self.chars.len()), b.min(self.chars.len()))).filter(|(a, b)| a < b);
+    }
+
+    /// The word that is lit, when one is.
+    pub fn word_mark(&self) -> Option<(usize, usize)> {
+        self.word_mark
     }
 
     /// The stretch that is lit, when one is.
@@ -987,9 +1002,11 @@ impl MultiLine {
         let inner = Rect::new(boxr.x + 1.0, boxr.y + 1.0, (boxr.w - 2.0).max(0.0), (boxr.h - 2.0).max(0.0));
         let (top, sel, cur, focus, blink_on) = (self.top, self.selection(), self.cur, self.focus, (self.blink / BLINK_TICKS) % 2 == 0);
         let mark = self.mark;
+        let word_mark = self.word_mark;
         let mut pieces: Vec<(f32, f32, String)> = Vec::new();
         let mut rects: Vec<Rect> = Vec::new();
         let mut lit: Vec<Rect> = Vec::new();
+        let mut word_lit: Vec<Rect> = Vec::new();
         let mut caret = None;
         for (k, li) in (top..nl.min(top + rows)).enumerate() {
             let y = y0 + k as f32 * lh;
@@ -1007,6 +1024,20 @@ impl MultiLine {
                         let (from, to) = (self.x_of(li, a.max(s)), self.x_of(li, b.min(e)));
                         if to > from {
                             lit.push(Rect::new(x0 + from, y, to - from, lh));
+                        }
+                    }
+                }
+            }
+            if let Some((a, b)) = word_mark {
+                if a <= e && b > s {
+                    if let Some(v) = self.visual_of(li) {
+                        for (f, t) in v.spans(a.max(s), b.min(e)) {
+                            word_lit.push(Rect::new(x0 + f, y, t - f, lh));
+                        }
+                    } else {
+                        let (from, to) = (self.x_of(li, a.max(s)), self.x_of(li, b.min(e)));
+                        if to > from {
+                            word_lit.push(Rect::new(x0 + from, y, to - from, lh));
                         }
                     }
                 }
@@ -1041,6 +1072,11 @@ impl MultiLine {
         c.clipped(inner, &mut |c| {
             for r in &lit {
                 c.rect(*r, th.card_sel);
+            }
+            // the word being said: the accent, over the sentence's light and under the letters
+            let word_col = [th.accent[0], th.accent[1], th.accent[2], WORD_ALPHA];
+            for r in &word_lit {
+                c.rect(*r, word_col);
             }
             for r in &rects {
                 c.rect(*r, th.card_sel);

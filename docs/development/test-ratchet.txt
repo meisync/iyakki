@@ -1,11 +1,11 @@
 # What the test framework wants less of in test code, per crate: `crate category count` (docs/development/TEST-FRAMEWORK.md, "Ratchets").
 # Generated: python3 dist/scripts/test-ratchets.py --write lowers it after a clean-up; a number never rises (the test `test_ratchets` of iyakki-core
 # fails when a crate is above its line). Categories: sleep, setvar, fake, tmpdir, leakallow.
-# Totals when written: sleep 1204, setvar 166, fake 537, tmpdir 1326, leakallow 0
+# Totals when written: sleep 1201, setvar 164, fake 537, tmpdir 1326, leakallow 0
 iyakki-accounts tmpdir 3
 iyakki-agent fake 253
-iyakki-agent setvar 41
-iyakki-agent sleep 478
+iyakki-agent setvar 39
+iyakki-agent sleep 477
 iyakki-agent tmpdir 544
 iyakki-agent-api tmpdir 2
 iyakki-app-chat fake 1
@@ -26,7 +26,7 @@ iyakki-buildvol fake 1
 iyakki-camdetect tmpdir 2
 iyakki-camio tmpdir 3
 iyakki-chatrun fake 1
-iyakki-chatrun sleep 6
+iyakki-chatrun sleep 5
 iyakki-chatrun tmpdir 6
 iyakki-clock setvar 4
 iyakki-clockfloor tmpdir 1
@@ -41,7 +41,7 @@ iyakki-connect sleep 5
 iyakki-connect tmpdir 17
 iyakki-core fake 4
 iyakki-core setvar 5
-iyakki-core sleep 17
+iyakki-core sleep 16
 iyakki-core tmpdir 52
 iyakki-core-api fake 2
 iyakki-core-api sleep 1

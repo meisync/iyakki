@@ -217,6 +217,17 @@ impl std::fmt::Display for AuthError {
     }
 }
 
+/// The one word an audit line gives for a refused request (the reader of the log filters on it).
+pub fn reason_word(e: &AuthError) -> &'static str {
+    match e {
+        AuthError::Missing => "unsigned",
+        AuthError::Clock => "clock",
+        AuthError::Replay => "replay",
+        AuthError::UnknownKey => "unknown-key",
+        AuthError::BadSignature => "bad-signature",
+    }
+}
+
 /// Check a signed request. `known` says whether a key is paired; returns the key on success.
 #[allow(clippy::too_many_arguments)]
 pub fn check(headers: &dyn Fn(&str) -> Option<String>, method: &str, path: &str, query: &[(String, String)], body: &[u8], fp: &str, now: i64, nonces: &Nonces, known: &dyn Fn(&str) -> bool) -> Result<String, AuthError> {

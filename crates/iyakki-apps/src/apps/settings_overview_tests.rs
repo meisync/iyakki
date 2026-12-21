@@ -19,6 +19,22 @@ fn unclean(seen: bool) -> Unclean {
     Unclean { boot_id: "b1".into(), started: 1_792_771_000, last_line: "kernel panic".into(), uptime_s: 42, file: "kmsg-b1.log".into(), audited: false, seen, marker: true }
 }
 
+#[test]
+fn the_unexpected_ending_names_the_day_file_that_holds_its_last_minutes() {
+    use iyakki_core_api::crashlog::unclean_why;
+    assert_eq!(unclean_why(""), "Open the log to see the last kernel messages before it stopped.");
+    let w = unclean_why("system-2026-12-16.log");
+    assert!(w.starts_with("Open the log") && w.ends_with("They are in the day file system-2026-12-16.log."), "{w}");
+    // the page's attention list carries it
+    let p = FakeSys::new(true);
+    let mut u = unclean(false);
+    u.file = "system-2026-12-16.log".into();
+    p.crash.set(|s| s.unclean = Some(u));
+    let a = app(Tab::Overview);
+    let why = a.attention(&p).into_iter().find(|x| x.title.starts_with("The last session ended unexpectedly")).map(|x| x.why).unwrap();
+    assert!(why.contains("system-2026-12-16.log"), "{why}");
+}
+
 fn titles(a: &SettingsApp, p: &FakeSys) -> Vec<String> {
     a.attention(p).into_iter().map(|t| t.title).collect()
 }

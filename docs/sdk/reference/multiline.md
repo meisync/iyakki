@@ -46,6 +46,15 @@ pub const MIN_ROWS: usize = 3
 pub const MAX_ROWS: usize = 10
 ```
 
+### const `WORD_ALPHA`
+
+Heartbeats for one half of the caret's blink (the host beats about 30 times a second).
+How strong the accent is behind the word being said (of 255): stronger than the sentence's light, the letters stay readable in every Look.
+
+```rust
+pub const WORD_ALPHA: u8 = 150
+```
+
 ### const `ACTIONS`
 
 How many action numbers a multi-line input uses from its base.
@@ -123,6 +132,8 @@ Methods:
 - `pub fn focus(&self) -> bool`
 - `pub fn wants_keyboard(&self) -> bool`: For `UiApp::wants_keyboard`: the box has the focus, so a touch shell raises its keyboard.
 - `pub fn set_mark(&mut self, mark: Option<(usize, usize)>)`: The caret as a character number. Light a stretch of the text (characters `from` to `to`, a sentence being read), or put the light out with `None`. A new stretch scrolls into view unless the person scrolled away from it since.
+- `pub fn set_word_mark(&mut self, mark: Option<(usize, usize)>)`: Light the word being said (characters `from` to `to`) over the lit sentence, or put it out with `None`. It does not scroll: the sentence it is in does.
+- `pub fn word_mark(&self) -> Option<(usize, usize)>`: The word that is lit, when one is.
 - `pub fn mark(&self) -> Option<(usize, usize)>`: The stretch that is lit, when one is.
 - `pub fn caret(&self) -> usize`
 - `pub fn selection(&self) -> Option<(usize, usize)>`: The selected characters as (from, to), or none.

@@ -341,10 +341,14 @@ The step file run against a DEVICE (F-SDK-9999n): the JSON file of [`crate::test
 The SDK has no network or disk of its own, so the device is a trait: the `iyakki dev steps FILE` command (in the agent) implements it over
 the paired-device calls (`dev state`, `dev input`, `dev screenshot`), a test implements it with a fake.
 
-What a device can do of the steps: `tap` (the button by its name, as `dev input click`), `type`, `key`, `wait`, `expect-text`,
-`expect-no-text`, `expect-control`, `screenshot`, `dump-tree` (the device's own state JSON). `resize`, `text-scale`, `touch` and `golden` belong
-to the headless host and FAIL here by name, so a file never passes by skipping them. The device hides the text of secret fields, chat,
-inbox, terminal, browser and editors: an `expect-text` there fails and says so.
+What a device can do of the steps: `tap` (the button by its name, as `dev input click`), `tap-nth LABEL#N` (the Nth control of that name, top
+to bottom then left to right), `type` and `clear` (only into a focused plain text field of an app: refused on Home, over an approval or power
+card, and in any secret, password, vault, key or token field, where the text is never printed), `key` (on Home only movement keys), `focus-next` and
+`focus-prev` (Tab, Shift+Tab), `scroll` (`down 5 over LABEL`, `up 3 at X,Y`, the mouse wheel), `wait`, `expect-text`, `expect-no-text`,
+`expect-control`, `expect-switch NAME=on|off` (the real value of a switch or check box), `expect-focus LABEL`, `screenshot`, `dump-tree` (the
+device's own state JSON). `resize`, `text-scale`, `touch`, `golden` and `expect-region` belong to the headless host and FAIL here by name, so a
+file never passes by skipping them. The device hides the text of secret fields, chat, inbox, terminal, browser and editors: an `expect-text`
+there fails and says so. A device that cannot say its controls and focus ([`StepDevice::detail`]) refuses the words that need them: nothing is sent blind.
 
 ### struct `DeviceScreen`
 
@@ -362,6 +366,65 @@ Public fields:
 - `pub text_hidden: bool`: The device gave no text for this screen (secret field, chat, terminal...).
 - `pub json: String`: The device's state as JSON, written by `dump-tree`.
 
+### const `DEVICE_WORDS`
+
+The step words of a device run, in the order the docs and `iyakki dev steps --words` give them.
+
+```rust
+pub const DEVICE_WORDS: [&str; 16] = [, , , , , , , , , , , , , , , ]
+```
+
+### struct `DeviceControl`
+
+One control of the screen as `dev state --json` lists it (a button or a widget the app named).
+
+```rust
+pub struct DeviceControl
+```
+
+Public fields:
+
+- `pub role: String`: `button`, `switch`, `checkbox`, `field`, `tab`, ...
+- `pub name: String`
+- `pub value: String`: What the control says it holds (`on`/`off` of a switch, the text of a field); `[hidden]` for a secret.
+- `pub flags: Vec<String>`: `selected`, `checked`, `disabled`, `expanded`, `focused`.
+- `pub x: i32`
+- `pub y: i32`
+- `pub w: i32`
+- `pub h: i32`
+- `pub secret: bool`: The control is over a secret field (it is never tapped by a step).
+
+### struct `DeviceFocus`
+
+The focused control.
+
+```rust
+pub struct DeviceFocus
+```
+
+Public fields:
+
+- `pub role: String`
+- `pub name: String`
+- `pub value: String`
+- `pub secret: bool`: The device says the field is secret (a password).
+
+### struct `DeviceDetail`
+
+What the device shows, in the detail the words `type`, `clear`, `scroll`, `tap-nth`, `expect-switch` and `expect-focus` need.
+
+```rust
+pub struct DeviceDetail
+```
+
+Public fields:
+
+- `pub app: String`
+- `pub card_open: bool`: An approval card or a Power menu is open (input from a paired computer never answers one).
+- `pub focus: Option<DeviceFocus>`
+- `pub controls: Vec<DeviceControl>`
+- `pub screen: (i32, i32)`
+
 ### trait `StepDevice`
 
 A device that can be driven. Every call goes through the device's own scopes and approvals; a refusal is an `Err` with its words.
@@ -378,6 +441,9 @@ Methods:
 - `fn key(&mut self, name: &str) -> Result<(), String>`
 - `fn wait(&mut self, ms: u64)`
 - `fn screenshot(&mut self) -> Result<Vec<u8>, String>`
+- `fn detail(&mut self) -> Result<DeviceDetail, String>  // has a default`: The controls, the focus and the open cards. A device that cannot say (the default) refuses the words that need it, so nothing is sent blind.
+- `fn tap_at(&mut self, _x: i32, _y: i32) -> Result<(), String>  // has a default`: A tap at a place (`dev input tap X Y`).
+- `fn wheel(&mut self, _x: i32, _y: i32, _dy: i32, _dx: i32) -> Result<(), String>  // has a default`: The wheel at a place: notches up (negative: down) and towards the start (negative: right).
 
 ### fn `run_device_steps`
 

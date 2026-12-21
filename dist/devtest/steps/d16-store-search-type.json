@@ -1,0 +1,104 @@
+{
+ "name": "d16: STORE, Installed: the Search what is installed field takes typed text and the list narrows (lang-python stays, lang-rust goes), clear brings it back; Publishers search takes text too; nothing is installed, switched or removed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Installed"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "lang-rust"
+  },
+  {
+   "expect-control": "Search what is installed"
+  },
+  {
+   "tap": "Search what is installed"
+  },
+  {
+   "expect-focus": "Search what is installed"
+  },
+  {
+   "type": "python"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "screenshot": "d16-store-installed-python.png"
+  },
+  {
+   "expect-focus": "Search what is installed"
+  },
+  {
+   "expect-control": "lang-python"
+  },
+  {
+   "expect-no-text": "lang-rust"
+  },
+  {
+   "clear": "field"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect-control": "lang-rust"
+  },
+  {
+   "tap": "Publishers"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Search publishers"
+  },
+  {
+   "expect-focus": "Search publishers"
+  },
+  {
+   "type": "zzqq"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "screenshot": "d16-store-publishers-zzqq.png"
+  },
+  {
+   "expect-focus": "Search publishers"
+  },
+  {
+   "clear": "field"
+  },
+  {
+   "wait": 900
+  },
+  {
+   "expect-control": "IYAKKI"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

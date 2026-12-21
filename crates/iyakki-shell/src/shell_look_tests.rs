@@ -937,7 +937,7 @@ fn a_press_on_a_region_that_answers_at_the_release_is_a_click_only_after_a_short
     let opened = |sh: &Shell| matches!(sh.screen, Screen::App(_, PApp::Settings));
     assert!(!opened(&sh));
     let r = R::new(100.0, 100.0, 300.0, 60.0);
-    let plant = |sh: &mut Shell| sh.hits.push(crate::ui::Hit { rect: r, ev: Event::Key(Key::Char('s')), label: "test switch".into(), release: true });
+    let plant = |sh: &mut Shell| sh.hits.push(crate::ui::Hit { rect: r, ev: Event::Key(Key::Char('s')), label: "test switch".into(), release: true, passive: false });
     // a swipe that starts on it (finger moves 400 px, lets go far away) does nothing
     plant(&mut sh);
     sh.handle(&Event::MouseDown(150, 130));
@@ -955,4 +955,68 @@ fn a_press_on_a_region_that_answers_at_the_release_is_a_click_only_after_a_short
     sh.handle(&Event::MouseDown(150, 130));
     sh.handle(&Event::MouseUp(152, 131));
     assert!(opened(&sh), "a tap presses it");
+}
+
+/// A recording app for the two tests below: it keeps the events it was given and offers Copy and Select all in the right-click menu.
+struct Recorder(std::rc::Rc<std::cell::RefCell<Vec<Event>>>);
+
+impl crate::apps::App for Recorder {
+    fn title(&self) -> &'static str {
+        "Recorder"
+    }
+    fn icon(&self) -> crate::gfx::Icon {
+        crate::gfx::Icon::Chat
+    }
+    fn accent(&self) -> [u8; 4] {
+        [1, 2, 3, 255]
+    }
+    fn hint(&self) -> String {
+        String::new()
+    }
+    fn handle(&mut self, ev: &Event, _: &crate::apps::AppCx) -> crate::apps::Flow {
+        self.0.borrow_mut().push(ev.clone());
+        crate::apps::Flow::Stay
+    }
+    fn context_items(&mut self, _x: i32, _y: i32) -> Vec<crate::ctxmenu::Item> {
+        use crate::ctxmenu::{Item, COPY, SELECT_ALL};
+        vec![Item::new(COPY, "Copy", "Ctrl+C").enabled(false), Item::new(SELECT_ALL, "Select all", "Ctrl+A")]
+    }
+    fn render(&mut self, _: &mut Gfx, _: R, _: f32, _: &crate::apps::AppCx, _: u64) {}
+}
+
+#[test]
+fn a_press_on_a_passive_region_goes_through_to_the_app_and_a_press_on_a_control_does_not_ki_31100() {
+    let (mut sh, mut g) = fresh("lk-passive-press");
+    sign_in(&mut sh, &mut g, "alice", "alicepass1");
+    sh.render(&mut g);
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    sh.show_app_for_test(Box::new(Recorder(seen.clone())), PApp::Chat);
+    let r = R::new(100.0, 100.0, 300.0, 60.0);
+    sh.hits.push(crate::ui::Hit { rect: r, ev: Event::Row(7), label: "Text".into(), release: false, passive: true });
+    sh.handle(&Event::MouseDown(150, 130));
+    assert!(seen.borrow().iter().any(|e| matches!(e, Event::MouseDown(150, 130))), "the words under a passive region are pressed by the mouse: {:?}", seen.borrow());
+    seen.borrow_mut().clear();
+    sh.hits.push(crate::ui::Hit { rect: r, ev: Event::Row(7), label: "Button".into(), release: false, passive: false });
+    sh.handle(&Event::MouseDown(150, 130));
+    assert!(!seen.borrow().iter().any(|e| matches!(e, Event::MouseDown(..))), "a control takes its press: {:?}", seen.borrow());
+}
+
+#[test]
+fn the_right_click_menu_over_an_app_that_offers_copy_and_select_all_shows_them_with_the_history_and_select_all_reaches_the_app_ki_31101() {
+    let (mut sh, mut g) = fresh("lk-app-menu");
+    sign_in(&mut sh, &mut g, "alice", "alicepass1");
+    sh.render(&mut g);
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    sh.show_app_for_test(Box::new(Recorder(seen.clone())), PApp::Chat);
+    sh.handle(&Event::MouseRight(300, 300));
+    sh.render(&mut g);
+    let m = sh.context_menu().expect("the right click opens the shell menu");
+    let ids: Vec<String> = m.items.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(ids, ["copy", "selall", "", "history"].map(String::from).to_vec(), "{ids:?}");
+    assert!(!m.is_enabled(m.index_of("copy").unwrap()), "Copy waits for a selection");
+    let r = m.item_rect(m.index_of("selall").unwrap()).unwrap();
+    let (x, y) = (r.x as i32 + 10, (r.y + r.h / 2.0) as i32);
+    sh.handle(&Event::MouseMove(x, y));
+    sh.handle(&Event::MouseDown(x, y));
+    assert!(seen.borrow().iter().any(|e| matches!(e, Event::Key(Key::Ctrl('a')))), "Select all is Ctrl+A for the app: {:?}", seen.borrow());
 }

@@ -66,6 +66,19 @@ impl FilesPort for HomeDirect {
     }
 }
 
+/// F-DEV-44: the "Trusted dev computer" switch of this device as the scope sees it (developer mode's own files under the data folder; read at every ask).
+pub(crate) struct DevTrusted(pub(crate) PathBuf);
+
+impl crate::app_files_scope::TrustedDev for DevTrusted {
+    fn computer(&self) -> Option<String> {
+        let dm = crate::devmode::DevMode::open(&self.0);
+        dm.trusted_list().into_iter().find(|t| t.level == crate::devmode::trusted::TrustLevel::Everything).map(|t| t.computer)
+    }
+    fn note(&self, computer: &str, app: &str) {
+        crate::devmode::DevMode::open(&self.0).trusted_note_use(computer, app, &format!("{app} app: ALL your files, read and write"));
+    }
+}
+
 /// A plain id of a person or an app: letters, digits and `-_.`, not starting with a dot, at most 64 characters.
 fn plain_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && !s.starts_with('.') && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
@@ -94,7 +107,7 @@ impl AppFilesBook {
         let (svc, who, id) = (self.services.clone(), user.to_string(), app.to_string());
         // names only: never the text of a file
         let audit = move |line: &str| svc.browser.audit(&who, "app.files", &format!("{id}: {line}"));
-        let scope = AppFilesScope::new(app, own, Box::new(direct), Box::new(ApprovalHomeGrants::new(&data, user)), Box::new(audit));
+        let scope = AppFilesScope::new(app, own, Box::new(direct), Box::new(ApprovalHomeGrants::new(&data, user)), Box::new(audit)).with_trusted_dev(Box::new(DevTrusted(data.clone())));
         Ok(if BUILT_IN_FILE_APPS.contains(&app) { scope.built_in_file_app() } else { scope })
     }
 

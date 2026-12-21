@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-pub use iyakki_core_api::sysinfo::{CpuTimes, DiskCounters, DiskUse, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC, cpu_percent, proc_cpu, protected};
+pub use iyakki_core_api::sysinfo::{CpuTimes, DiskCounters, DiskUse, NetCounters, NetUse, Proc, SysRoots, TICKS_PER_SEC, cpu_percent, io_rates, proc_cpu, protected, thread_rates};
 
 
 
@@ -172,6 +172,22 @@ pub fn processes(r: &SysRoots) -> Vec<Proc> {
 
 
 
+
+/// The threads of one process with their names and processor time (`/proc/<pid>/task/<tid>/stat`); a thread that went away while reading is left out.
+pub fn thread_use(r: &SysRoots, pid: u32) -> Vec<iyakki_core_api::sysinfo::ThreadUse> {
+    let mut out: Vec<_> = std::fs::read_dir(r.proc.join(pid.to_string()).join("task"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let tid = e.file_name().to_string_lossy().parse::<u32>().ok()?;
+            let (name, _s, _pp, ticks, ..) = parse_stat(&read(&e.path().join("stat")))?;
+            Some(iyakki_core_api::sysinfo::ThreadUse { tid, name, ticks })
+        })
+        .collect();
+    out.sort_by_key(|t| t.tid);
+    out
+}
 
 /// Reads the text of `/proc/<pid>/io`; a missing or unreadable file (another person's process, a process that has gone) is `None`.
 pub fn parse_disk_use(text: &str) -> Option<DiskUse> {
@@ -545,6 +561,21 @@ pub mod tests {
         assert_eq!((p[0].ticks, p[0].rss), (600, 5000 * 4096));
         assert_eq!((p[1].name.as_str(), p[1].user.as_str(), p[1].ppid, p[1].ticks), ("my (odd) prog", "nobody", 1, 4000), "a name with brackets and spaces is read whole");
         assert_eq!(p[1].cmd, "", "a kernel-style process has no command line");
+    }
+
+    #[test]
+    fn the_threads_of_a_process_come_with_their_names_and_processor_time() {
+        let r = tests::machine("threads");
+        for (tid, name, ut, st) in [(1u32, "iyakki", 100, 50), (7, "audio out (x)", 4000, 900)] {
+            let d = r.proc.join("1/task").join(tid.to_string());
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("stat"), format!("{tid} ({name}) S 0 1 1 0 -1 4194560 0 0 0 0 {ut} {st} 0 0 20 0 2 0 5 1000 10 0 0\n")).unwrap();
+        }
+        std::fs::create_dir_all(r.proc.join("1/task/junk")).unwrap();
+        let t = thread_use(&r, 1);
+        assert_eq!(t.len(), 2, "{t:?}");
+        assert_eq!((t[1].tid, t[1].name.as_str(), t[1].ticks), (7, "audio out (x)", 4900));
+        assert!(thread_use(&r, 4242).is_empty(), "a process that is not there has no threads");
     }
 
     #[test]

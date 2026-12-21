@@ -14,6 +14,24 @@ use super::state::Snapshot;
 pub const MAX_BUNDLE: usize = 96 * 1024;
 const ERR_WORDS: [&str; 7] = ["error", "fail", "panic", "warn", "denied", "timeout", "oops"];
 
+/// Kernel lines that are the mark of a known issue: the text looked for (lower case), the entry of KNOWN-ISSUES.md and what it means in a few words.
+/// The bundle counts them over the whole kernel log it can read, so one that scrolled out of the newest errors is still reported.
+pub const KNOWN_PATTERNS: [(&str, &str, &str); 1] = [("dmcub error", "KI-50700", "the AMD display controller reported an error (seen in the second before a freeze when the UI program was restarted)")];
+
+/// One line per known-issue pattern found in `msgs` (seconds since boot, text): the entry, how often, what it means and the newest line. Empty when none.
+pub fn known_issue_lines<'a>(msgs: impl IntoIterator<Item = (f64, &'a str)>) -> Vec<String> {
+    let mut hits: Vec<(usize, Option<(f64, &str)>)> = vec![(0, None); KNOWN_PATTERNS.len()];
+    for (at, msg) in msgs {
+        let low = msg.to_lowercase();
+        for (k, (needle, _, _)) in KNOWN_PATTERNS.iter().enumerate() {
+            if low.contains(needle) {
+                hits[k] = (hits[k].0 + 1, Some((at, msg)));
+            }
+        }
+    }
+    KNOWN_PATTERNS.iter().zip(hits).filter_map(|((_, ki, words), (n, newest))| newest.map(|(at, msg)| format!("{ki}: {n} line(s), {words}; newest: [{at:>9.3}] {msg}"))).collect()
+}
+
 /// What the bundle is made of; each part is optional where the device may not have it.
 pub struct Input<'a> {
     pub paths: &'a Paths,
@@ -118,8 +136,16 @@ pub fn bundle(i: &Input) -> String {
         let shell = debug::kmsg(i.paths, 0, "[iyakki ", debug::MAX_RECORDS);
         section(&mut o, "shell frame log (newest 40)");
         lines(&mut o, tail(&shell, 40).iter().map(|k| format!("[{:>9.3}] {}", k.us as f64 / 1e6, k.msg)));
+        let kernel = debug::kmsg(i.paths, 0, "", debug::MAX_RECORDS);
+        section(&mut o, "known issue patterns (kernel log)");
+        let known = known_issue_lines(kernel.iter().map(|k| (k.us as f64 / 1e6, k.msg.as_str())));
+        if known.is_empty() {
+            lines(&mut o, ["(none seen)".to_string()]);
+        } else {
+            lines(&mut o, known);
+        }
         section(&mut o, "recent errors (kernel log, shell log, boot log; newest 30)");
-        let mut errs: Vec<String> = debug::kmsg(i.paths, 0, "", debug::MAX_RECORDS).iter().filter(|k| k.level <= 4 || is_error_line(&k.msg)).map(|k| format!("[{:>9.3}] {}", k.us as f64 / 1e6, k.msg)).collect();
+        let mut errs: Vec<String> = kernel.iter().filter(|k| k.level <= 4 || is_error_line(&k.msg)).map(|k| format!("[{:>9.3}] {}", k.us as f64 / 1e6, k.msg)).collect();
         errs.extend(std::fs::read_to_string(&i.paths.boot_log).unwrap_or_default().lines().filter(|l| is_error_line(l)).map(|l| format!("boot: {l}")));
         lines(&mut o, tail(&errs, 30));
         section(&mut o, "audit log (newest 25)");

@@ -258,6 +258,85 @@ mod tests {
         assert_eq!(seen[1], seen[0]);
     }
 
+    /// F-SDK-9403 and F-SDK-9902 (lane sdk70z): the folder key lives in the person's REAL vault, the one `Services` opens at sign-in and wraps with the sign-in secret (a file on the
+    /// disk, not a made-up map). Only the kernel steps are made up. The key made at the first open is the same after a sign-out and a new sign-in with the password, a person whose vault is
+    /// not open gets a sentence and no folder and no key, and another person's vault does not hold it.
+    #[test]
+    fn the_folder_key_is_kept_in_the_real_vault_of_the_person_and_comes_back_after_a_new_sign_in() {
+        use crate::services::Services;
+        use iyakki_proxy::{Upstream, UpstreamResponse};
+        struct Dead;
+        impl Upstream for Dead {
+            fn request(&self, _: &str, _: &str, _: &[(String, String)], _: &[u8]) -> Result<UpstreamResponse, String> {
+                Err("offline".into())
+            }
+        }
+        let d = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("iyakki-appcont-realvault-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let s = Services::open(&d.join("svc"), Arc::new(Dead), Arc::new(Dead)).unwrap();
+        /// The person's vault as `Services` serves it (the file vault that sign-in opened), the way the core's own call hands it over.
+        struct Of<'a>(&'a Services, &'a str);
+        impl KeyVault for Of<'_> {
+            fn get(&self, name: &str) -> Result<Option<Zeroizing<String>>, String> {
+                match self.0.user_get(self.1, name) {
+                    Ok(v) => Ok(Some(v)),
+                    Err(crate::vault::VaultError::NotFound(_)) => Ok(None),
+                    Err(e) => Err(e.to_string()),
+                }
+            }
+            fn set(&mut self, name: &str, value: &str) -> Result<(), String> {
+                self.0.user_set(self.1, name, value).map_err(|e| e.to_string())
+            }
+        }
+        let (c, log, keys) = fixture("realvault");
+        let home = d.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        // nobody signed in: the core's own call says so in words and makes nothing
+        let e = s.open_app_container("pat", &home, "notes", Some("encrypted")).unwrap_err();
+        assert!(e.contains("vault is not open"), "{e}");
+        s.on_login("pat", "correct horse battery", false);
+        assert!(s.user_vault_unlocked("pat"), "signing in opened pat's vault");
+        c.open_for("notes", Some("encrypted"), &mut Of(&s, "pat")).unwrap();
+        let first = keys.lock().unwrap()[0].clone();
+        assert_eq!(first.len(), 32);
+        assert_eq!(*log.lock().unwrap(), ["make", "attach", "format", "cryptopen", "mkfs ext4", "mount ext4"]);
+        // the key is in the vault FILE, not in the clear anywhere on the disk
+        let hexed: String = first.iter().map(|x| format!("{x:02x}")).collect();
+        fn scan(dir: &Path, needle: &str, hits: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    scan(&p, needle, hits);
+                } else if std::fs::read(&p).map(|b| String::from_utf8_lossy(&b).contains(needle)).unwrap_or(false) {
+                    hits.push(p.display().to_string());
+                }
+            }
+        }
+        let mut hits = Vec::new();
+        scan(&d, &hexed, &mut hits);
+        assert!(hits.is_empty(), "the key must not be readable on the disk: {hits:?}");
+        // sign out and sign in again: the same key opens the folder, nothing is formatted again
+        c.sign_out().unwrap();
+        s.on_logout("pat", false);
+        assert!(!s.user_vault_unlocked("pat"));
+        s.on_login("pat", "correct horse battery", false);
+        log.lock().unwrap().clear();
+        c.open_for("notes", Some("encrypted"), &mut Of(&s, "pat")).unwrap();
+        assert_eq!(*log.lock().unwrap(), ["attach", "cryptopen", "mount ext4"]);
+        assert_eq!(keys.lock().unwrap()[1], first, "the vault gave back the same key after a new sign-in");
+        // a locked vault makes no new key and opens nothing; another person's vault does not hold pat's key
+        c.sign_out().unwrap();
+        s.lock_user_vault("pat");
+        let e = s.open_app_container("pat", &home, "notes", Some("encrypted")).unwrap_err();
+        assert!(e.contains("vault is not open"), "{e}");
+        s.on_login("sam", "another password", false);
+        let (c2, log2, keys2) = fixture("realvault2");
+        c2.open_for("notes", Some("encrypted"), &mut Of(&s, "sam")).unwrap();
+        assert_eq!(log2.lock().unwrap().len(), 6, "sam's first open formats a folder of his own");
+        assert_ne!(keys2.lock().unwrap()[0], first, "sam got a key of his own");
+    }
+
     #[test]
     fn a_plain_app_or_none_opens_nothing_and_a_compressed_one_needs_no_key() {
         let (c, log, _) = fixture("plain");

@@ -16,7 +16,7 @@ You write a small Rust app against ONE crate, `iyakki-ui-sdk`. The same source d
 5. Every control has a name (the visible label) and a role. Use `widgets::button/row/field`, or `Canvas::hit` with a non-empty `Hit.name`.
 6. Every target is at least `m.min_target()` (44 on touch). Nothing leaves the pane at 360x740, 800x480 and 1280x720, at text 1x and 3x. Shorten long text with `canvas::fit`.
 7. Lay out from `c.size()` and `cx.size_class()` (Compact is one column). Never from a pixel constant.
-8. `view` only draws. State lives in the struct. `event` changes state. Poll ports in `UiEvent::Tick`.
+8. `view` only draws. State lives in the struct. `event` changes state. Never wait on the UI thread: a port read or action that can take longer than about 16 ms runs in a background reader or a job (progress bar, Cancel), and `UiEvent::Tick` only takes the newest result and draws it (see docs/development/NEVER-BLOCK-THE-UI.md).
 9. A port can refuse. Show its sentence to the person; never swallow it.
 10. A tool that changes data or the machine is declared with `ask = true`. A read is `ask = false`.
 11. EVERY switch, setting or action a person can use on screen also has a chat tool (a read tool and an asking change tool) that calls the same function as the screen. No control without a tool.

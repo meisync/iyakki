@@ -231,12 +231,29 @@ pub struct RagKitReal {
     user: String,
 }
 
+/// The research the core runs for a program that cannot hand over its model (KI-37301): the loop over `access` with the core's `model`, a start and an
+/// end line of progress, one audit line (the size of the question, never its text) and the run kept in the person's ledger.
+pub(crate) fn research_in_core(access: &dyn crate::agenticrag::Retriever, model: &dyn iyakki_shared::chat::ChatBackend, ledgers: &crate::ragtools::LedgerStore, audit: &dyn Fn(&str, &str), question: &str, k: usize, say: &mut dyn FnMut(&str)) -> iyakki_shared::agenticrag::Ledger {
+    audit("rag.research", &format!("{} chars, run in the core with the chosen model", question.len()));
+    say("Planning the search");
+    let l = crate::agenticrag::research(access, Some(model), &crate::agenticrag::Request { question, collections: &[], budget: crate::agenticrag::Budget { k, ..crate::agenticrag::Budget::default() } }, &std::sync::atomic::AtomicBool::new(false));
+    ledgers.push(&l);
+    say(&format!("Done: {}", l.summary_line()));
+    l
+}
+
 impl iyakki_agent_api::RagKit for RagKitReal {
     fn research(&self, question: &str, k: usize, model: Option<&dyn iyakki_shared::chat::ChatBackend>) -> iyakki_shared::agenticrag::Ledger {
         let access = crate::ragtools::RagAccess::for_services(&self.svc, &self.user);
         let l = crate::agenticrag::research(&access, model, &crate::agenticrag::Request { question, collections: &[], budget: crate::agenticrag::Budget { k, ..crate::agenticrag::Budget::default() } }, &std::sync::atomic::AtomicBool::new(false));
         crate::ragtools::LedgerStore::open(self.svc.dir(), &self.user).push(&l);
         l
+    }
+    fn research_in_core(&self, question: &str, k: usize, say: &mut dyn FnMut(&str)) -> iyakki_shared::agenticrag::Ledger {
+        let access = crate::ragtools::RagAccess::for_services(&self.svc, &self.user);
+        let model = self.svc.chat_backend();
+        let (svc, user) = (self.svc.clone(), self.user.clone());
+        research_in_core(&access, model.as_ref(), &crate::ragtools::LedgerStore::open(self.svc.dir(), &self.user), &move |a, d| svc.browser.audit(&user, a, d), question, k, say)
     }
     fn runs(&self) -> Vec<iyakki_shared::agenticrag::Ledger> {
         crate::ragtools::LedgerStore::open(self.svc.dir(), &self.user).runs()
@@ -581,3 +598,7 @@ impl iyakki_agent_api::RemoteKit for RemoteKitReal {
         self.0.audit(action, subject)
     }
 }
+
+#[cfg(test)]
+#[path = "facets_b6_rag_tests.rs"]
+mod rag_tests;

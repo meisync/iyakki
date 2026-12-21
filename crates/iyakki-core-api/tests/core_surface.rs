@@ -20,12 +20,70 @@
 //! visible change.
 //!
 //! Limits (honest): items behind a non-`pub mod` are not listed (a `pub use` of them is); `impl Trait for Type` bodies are not compared (the
-//! trait fixes their shape); macros that generate items are not seen.
+//! trait fixes their shape); macros that generate items are not seen. A rustdoc-JSON scanner (it needs a nightly compiler) is NOT part of the gate:
+//! the text scanner is the gate (D-FABLE-08), and `no_macro_makes_public_items_the_scanner_cannot_see` fails when a macro of the core API
+//! crates makes items that this list would not show.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 const FILE: &str = "docs/development/core-surface.txt";
+
+/// Names of the `macro_rules!` macros in `src` whose body makes an item (struct, enum, fn, trait, const, static, type, mod, use, impl): the text scanner
+/// does not expand macros, so what they make is not on the surface list. Comments and strings do not count (they are cleaned first).
+fn macros_that_make_items(src: &str) -> Vec<String> {
+    // string literals are emptied first (their words are not code), then comments go
+    let mut plain = String::new();
+    let (mut in_str, mut esc) = (false, false);
+    for ch in src.chars() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if ch == '\\' {
+                esc = true;
+            } else if ch == '"' {
+                in_str = false;
+                plain.push('"');
+            }
+        } else {
+            if ch == '"' {
+                in_str = true;
+            }
+            plain.push(ch);
+        }
+    }
+    let text = clean(&plain);
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(at) = text[from..].find("macro_rules!") {
+        let start = from + at + "macro_rules!".len();
+        let rest = &text[start..];
+        let name: String = rest.trim_start().chars().take_while(|ch| ch.is_alphanumeric() || *ch == '_').collect();
+        let open = rest.find(['{', '(', '[']).map_or(0, |i| start + i);
+        // the body runs to the matching bracket
+        let (mut depth, mut end) = (0i32, text.len());
+        for (i, ch) in text[open..].char_indices() {
+            match ch {
+                '{' | '(' | '[' => depth += 1,
+                '}' | ')' | ']' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = open + i;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let body = &text[open..end];
+        let words: Vec<&str> = body.split(|ch: char| !(ch.is_alphanumeric() || ch == '_')).filter(|w| !w.is_empty()).collect();
+        if words.iter().any(|w| matches!(*w, "struct" | "enum" | "fn" | "trait" | "const" | "static" | "type" | "mod" | "use" | "impl")) && !name.is_empty() {
+            out.push(name);
+        }
+        from = end.max(start);
+    }
+    out
+}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -682,4 +740,30 @@ fn the_scanner_reads_the_shapes_it_is_meant_to() {
     for no in ["HIDDEN", "S.b", "private", "hidden", "tests", "derive Private", "derive S:"] {
         assert!(!text.contains(no), "scanner showed {no:?}:\n{text}");
     }
+}
+
+/// D-FABLE-08: the text scanner is the gate, and its one blind spot (items made by a macro) is closed by this test: a macro in the source of the core
+/// API crates that makes an item fails here until the item is written out by hand or the macro is not used for items.
+#[test]
+fn no_macro_makes_public_items_the_scanner_cannot_see() {
+    let found = macros_that_make_items("macro_rules! plain { ($x:expr) => { $x + 1 }; }\n#[macro_export]\nmacro_rules! make { ($n:ident) => { pub struct $n; impl $n { pub fn new() -> $n { $n } } }; }\nmacro_rules! deep { () => { mod m { pub const K: u8 = 1; } }; }");
+    assert_eq!(found, vec!["make".to_string(), "deep".to_string()], "the detector sees a macro that makes items and not one that makes an expression");
+    assert!(macros_that_make_items("fn f() { let s = \"macro_rules! fake { () => { pub struct X; } }\"; } // macro_rules! also { () => { pub fn y() {} } }").is_empty(), "text in a string or a comment is not a macro");
+    let mut hits = Vec::new();
+    for krate in ["iyakki-core-api", "iyakki-agent-api"] {
+        let mut stack = vec![root().join("crates").join(krate).join("src")];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.extension().is_some_and(|x| x == "rs") && !p.file_name().unwrap().to_string_lossy().contains("test") {
+                    for m in macros_that_make_items(&std::fs::read_to_string(&p).unwrap()) {
+                        hits.push(format!("{krate}: {} in {}", m, p.file_name().unwrap().to_string_lossy()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(hits.is_empty(), "a macro makes items that core-surface.txt would not list (write the items out by hand, or list them in the surface file): {hits:?}");
 }

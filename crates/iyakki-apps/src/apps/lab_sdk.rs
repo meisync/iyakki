@@ -64,15 +64,42 @@ pub struct CoreLabPort {
     kept: VecDeque<Kept>,
     next_id: u64,
     approved: HashSet<String>,
+    /// The background read of the model lists (KI-37991): `true` once it has ended.
+    refreshing: Option<Arc<AtomicBool>>,
+    /// The person's files for the Browse chooser: the same listing the core gives the person's own files, under the person's file rules.
+    files: super::sample::CoreFilesPort,
+    /// The clipboard picture the person picked from the list (memory only; replaced by the next pick): width, height, RGBA.
+    clip_pick: Option<(u32, u32, Vec<u8>)>,
 }
 
 fn not_ready() -> String {
     "The picture service is not ready yet. Try again in a moment.".into()
 }
 
+/// Read the model lists of the Lemonade servers again WITHOUT holding the draw thread: the reads run on one worker thread and the call returns at once with the
+/// honest words. A second call while the reads still run only says so; once they ended, the next catalogue read shows the new lists.
+fn refresh_in_background(state: &mut Option<Arc<AtomicBool>>, ids: Vec<String>, read: Arc<dyn Fn(&str) + Send + Sync>) -> Result<String, String> {
+    if ids.is_empty() {
+        return Ok("No Lemonade server is set up; there is no list to read again.".into());
+    }
+    if state.as_ref().is_some_and(|d| !d.load(Ordering::SeqCst)) {
+        return Ok("Still reading the model lists: a server that is loading a model answers late. Press Refresh again in a moment.".into());
+    }
+    let done = Arc::new(AtomicBool::new(false));
+    *state = Some(done.clone());
+    let n = ids.len();
+    crate::tab::spawn(move || {
+        for id in &ids {
+            read(id);
+        }
+        done.store(true, Ordering::SeqCst);
+    });
+    Ok(format!("Reading the model lists of {n} Lemonade server{} in the background (loading models\u{2026}); press Refresh again in a moment to see them.", if n == 1 { "" } else { "s" }))
+}
+
 impl CoreLabPort {
     pub fn new(cx: &AppCx) -> CoreLabPort {
-        CoreLabPort { cx: cx.clone(), rig: None, job: None, log: lab::Log::default(), kept: VecDeque::new(), next_id: 1, approved: HashSet::new() }
+        CoreLabPort { cx: cx.clone(), rig: None, job: None, log: lab::Log::default(), kept: VecDeque::new(), next_id: 1, approved: HashSet::new(), refreshing: None, files: super::sample::CoreFilesPort { core: cx.core.clone(), user: cx.session.user.clone() }, clip_pick: None }
     }
 
     /// The backends and sources, made once when first needed (the core may not serve them, for example in the UI over the core's socket).
@@ -100,6 +127,17 @@ impl CoreLabPort {
             self.kept.pop_front();
         }
     }
+}
+
+/// The pictures of the clipboard history, newest first (the history is the UI thread's; this is called on it).
+fn clipboard_pictures_now() -> Vec<(u32, u32, Vec<u8>)> {
+    crate::ui::clipboard::entries()
+        .into_iter()
+        .filter_map(|e| match e {
+            crate::ui::clipboard::Entry::Picture { width, height, rgba } => Some((width, height, rgba.as_ref().clone())),
+            crate::ui::clipboard::Entry::Text(_) => None,
+        })
+        .collect()
 }
 
 /// RGBA, straight alpha, of a pixmap (the SDK draws straight RGBA).
@@ -137,7 +175,25 @@ fn straight_rgba(pm: &tiny_skia::Pixmap) -> Vec<u8> {
 }
 
 impl LabPort for CoreLabPort {
+    /// Browse is the person's own files through the core (the Lab reads the chosen path under the same file rules). Before lane labfix this was `None`, and the Lab
+    /// said "Browsing files is not available here" on every real machine.
+    fn files(&mut self) -> Option<&mut dyn iyakki_ui_sdk::files::FilesPort> {
+        Some(&mut self.files)
+    }
+
+    fn clipboard_pictures(&mut self) -> Option<Vec<iyakki_ui_sdk::lab::ClipPicture>> {
+        Some(clipboard_pictures_now().into_iter().map(|(w, h, rgba)| iyakki_ui_sdk::lab::ClipPicture { width: w, height: h, bytes: rgba.len() }).collect())
+    }
+
+    fn use_clipboard(&mut self, index: usize) {
+        self.clip_pick = clipboard_pictures_now().into_iter().nth(index);
+        if self.clip_pick.is_some() {
+            CxPort(&self.cx).audit("lab.clipboard.pick", &format!("picture {}", index + 1));
+        }
+    }
+
     fn catalogue(&mut self) -> Catalogue {
+        let _m = iyakki_shared::stallmark::scope("lab.catalogue");
         CxPort(&self.cx).catalogue()
     }
 
@@ -145,7 +201,17 @@ impl LabPort for CoreLabPort {
         self.rig().map(|r| (r.has_camera)()).unwrap_or(false)
     }
 
+    /// The camera the rig can take a picture with is `Ready`, whatever the machine itself has (the rig is the one place that says which camera the Lab uses: a test
+    /// rig with a camera on a computer with none must not read as "no camera"). When the rig has none, the machine says why: none found, or the account's permission off.
+    fn camera_state(&mut self) -> iyakki_ui_sdk::lab::CameraState {
+        if self.has_camera() {
+            return iyakki_ui_sdk::lab::CameraState::Ready;
+        }
+        CxPort(&self.cx).camera_state()
+    }
+
     fn check_vision(&mut self, provider: &str, model: &str) -> Result<Sees, String> {
+        let _m = iyakki_shared::stallmark::scope("lab.check_vision");
         let cat = CxPort(&self.cx).catalogue();
         CxPort(&self.cx).check_vision(&cat, provider, model)
     }
@@ -156,6 +222,7 @@ impl LabPort for CoreLabPort {
     }
 
     fn start(&mut self, job: Job) -> Result<(), String> {
+        let _m = iyakki_shared::stallmark::scope("lab.start");
         if self.job.is_some() {
             return Err("A job is running already; wait for it or stop it.".into());
         }
@@ -281,14 +348,8 @@ impl LabPort for CoreLabPort {
     fn refresh_models(&mut self) -> Result<String, String> {
         let port = CxPort(&self.cx);
         let ids = port.lemonade_ids();
-        if ids.is_empty() {
-            return Ok("No Lemonade server is set up; there is no list to read again.".into());
-        }
-        let read = port.refresh_lemonade();
-        for id in &ids {
-            read(id);
-        }
-        Ok(format!("Read the model lists of {} Lemonade server{} again.", ids.len(), if ids.len() == 1 { "" } else { "s" }))
+        // the read asks the server over the network and waits for it: a server busy loading a model answers late, so it runs on a worker thread (KI-37991)
+        refresh_in_background(&mut self.refreshing, ids, port.refresh_lemonade())
     }
 
     fn log(&mut self) -> Vec<String> {
@@ -341,7 +402,7 @@ impl CoreLabPort {
                 Some(real)
             }
             Source::Camera => {
-                CxPort(&self.cx).audit("lab.camera", "one picture");
+                CxPort(&self.cx).audit("lab.camera", "camera, one still");
                 None
             }
             Source::Screen => {
@@ -350,7 +411,7 @@ impl CoreLabPort {
             }
             Source::Clipboard => {
                 // the clipboard belongs to the UI thread: the picture is taken here, now, and nothing else of it is kept
-                clip = Some(crate::ui::clipboard::latest_image().ok_or(iyakki_ui_sdk::lab::NO_CLIPBOARD_PICTURE)?);
+                clip = Some(self.clip_pick.clone().or_else(crate::ui::clipboard::latest_image).ok_or(iyakki_ui_sdk::lab::NO_CLIPBOARD_PICTURE)?);
                 CxPort(&self.cx).audit("lab.clipboard", "one picture");
                 None
             }
@@ -535,6 +596,44 @@ mod tests {
         // the catalogue is the core's list (the test core has no models), and cancelling with no job is harmless
         assert!(p.catalogue().pictures.is_empty());
         p.cancel();
+    }
+
+    /// A made-up slow Lemonade: every list read waits until the test lets it go (a server that is loading a model from a slow disk).
+    fn stuck_reads() -> (Arc<dyn Fn(&str) + Send + Sync>, std::sync::mpsc::Sender<()>, Arc<std::sync::Mutex<Vec<String>>>) {
+        let (go, wait) = channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        let read_ids: Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+        let r2 = read_ids.clone();
+        let read: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(move |id: &str| {
+            let _ = wait.lock().unwrap_or_else(|e| e.into_inner()).recv_timeout(iyakki_testkit::BUDGET);
+            r2.lock().unwrap_or_else(|e| e.into_inner()).push(id.to_string());
+        });
+        (read, go, read_ids)
+    }
+
+    #[test]
+    fn refresh_returns_within_a_frame_budget_while_the_server_is_stuck_loading_a_model() {
+        let (read, go, read_ids) = stuck_reads();
+        let mut state = None;
+        let said = refresh_in_background(&mut state, vec!["lemonade-local".into()], read.clone()).unwrap();
+        // it came back while the server's read is still held back: the draw thread did not wait for the server (no clock needed)
+        assert!(read_ids.lock().unwrap_or_else(|e| e.into_inner()).is_empty(), "the draw thread waited for the server");
+        assert!(said.contains("in the background") && said.contains("loading models"), "{said}");
+        // pressed again while the read still waits: an honest word, and no second read is started
+        let again = refresh_in_background(&mut state, vec!["lemonade-local".into()], read).unwrap();
+        assert!(again.starts_with("Still reading"), "{again}");
+        go.send(()).unwrap();
+        until(|| (read_ids.lock().unwrap_or_else(|e| e.into_inner()).len() == 1 && state.as_ref().unwrap().load(Ordering::SeqCst)).then_some(()));
+        assert_eq!(*read_ids.lock().unwrap_or_else(|e| e.into_inner()), ["lemonade-local"]);
+    }
+
+    #[test]
+    fn refresh_with_no_lemonade_server_says_so_and_starts_nothing() {
+        let (read, _go, read_ids) = stuck_reads();
+        let mut state = None;
+        let said = refresh_in_background(&mut state, vec![], read).unwrap();
+        assert!(said.starts_with("No Lemonade server"), "{said}");
+        assert!(state.is_none() && read_ids.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
     }
 
     #[test]
@@ -738,6 +837,49 @@ mod tests {
         release.store(true, Ordering::SeqCst);
         until(|| matches!(slow.poll(), Poll::VisionDone(_)).then_some(()));
         assert_eq!(slow.partial_answer(), None, "nothing is kept once the job ended");
+    }
+
+    #[test]
+    fn browse_is_offered_on_the_real_port_and_lists_the_persons_files_through_the_core() {
+        // owner photo from the HP 2026-12-17: Browse said "Browsing files is not available here"; the real port had no files port
+        let mut cx = crate::apps::tests::cx_with_admin_store("lab-sdk-browse");
+        let core = Arc::new(iyakki_core_fake::FakeCore::new());
+        cx.core = core.clone();
+        let user = cx.session.user.clone();
+        core.file_tree_fake().put_file(&user, "Pictures/fox.jpg", "jpg");
+        let home = crate::apps::tests::temp_dir("lab-sdk-browse-home");
+        let mut p = CoreLabPort::with_rig(&cx, rig_in(&home, true, Arc::new(Vis::default())));
+        let files = p.files().expect("the Lab can browse the person's files on a real host");
+        let top = files.list("").unwrap();
+        assert!(top.entries.iter().any(|e| e.name == "Pictures" && e.is_dir), "{top:?}");
+        assert!(files.list("Pictures").unwrap().entries.iter().any(|e| e.name == "fox.jpg"));
+    }
+
+    #[test]
+    fn the_clipboard_history_lists_its_pictures_newest_first_and_the_picked_one_is_what_is_asked() {
+        let cx = crate::apps::tests::cx_with_admin_store("lab-sdk-cliplist");
+        let home = crate::apps::tests::temp_dir("lab-sdk-cliplist-home");
+        let vis = Arc::new(Vis::default());
+        let mut p = CoreLabPort::with_rig(&cx, rig_in(&home, true, vis.clone()));
+        crate::ui::clipboard::clear();
+        assert_eq!(p.clipboard_pictures(), Some(vec![]), "an empty history is an empty list, not an error");
+        crate::ui::clipboard::copy_image(8, 6, vec![10; 8 * 6 * 4]);
+        crate::ui::clipboard::copy("some words in between");
+        crate::ui::clipboard::copy_image(4, 4, vec![20; 4 * 4 * 4]);
+        let list = p.clipboard_pictures().unwrap();
+        assert_eq!(list.iter().map(|c| (c.width, c.height)).collect::<Vec<_>>(), [(4, 4), (8, 6)], "text is not listed; the newest picture is first");
+        // the older picture is picked: it is the one that goes, though a newer copy came after
+        p.use_clipboard(1);
+        crate::ui::clipboard::copy_image(2, 2, vec![30; 2 * 2 * 4]);
+        let job = Job::Vision(VisionJob { provider: "home".into(), model: "vis".into(), question: "What is it?".into(), source: Source::Clipboard });
+        p.start(job).unwrap();
+        until(|| match p.poll() {
+            Poll::Running(_) => None,
+            other => Some(other),
+        });
+        let sent = vis.0.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(pic::header_size(&sent[0].images[0]), Some((8, 6)), "the picked 8x6 picture was sent");
     }
 
     #[test]

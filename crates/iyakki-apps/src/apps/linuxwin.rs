@@ -99,6 +99,10 @@ impl App for LinuxWinApp {
     fn wants_redraw(&mut self) -> bool {
         self.tile.wants_redraw()
     }
+    /// KI-35600: the right button over the program's picture is the program's.
+    fn owns_right_click(&self, x: i32, y: i32) -> bool {
+        self.tile.owns_right_click(x, y)
+    }
     fn wants_alt(&self) -> bool {
         self.tile.wants_alt()
     }

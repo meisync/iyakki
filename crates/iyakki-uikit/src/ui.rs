@@ -145,6 +145,9 @@ pub struct Hit {
     /// KI-10603: the region answers when the press is let go inside it after a short travel, not at the press (a switch: a swipe that starts on it must
     /// scroll the page, only a tap toggles it).
     pub release: bool,
+    /// KI-31100: a region that is read (a screen reader, `dev state`) but takes no press: the press goes through it to the app below (a rich answer's body, whose
+    /// words the mouse selects).
+    pub passive: bool,
 }
 
 /// How much bigger or smaller than usual the person wants text and buttons (1.0 is the screen's own best guess). Set at sign-in

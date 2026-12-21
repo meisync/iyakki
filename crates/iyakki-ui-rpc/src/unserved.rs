@@ -46,6 +46,13 @@ impl Lost for iyakki_shared::cluster::ClusterState {
         iyakki_shared::cluster::ClusterState::Stopped
     }
 }
+/// A lost snapshot is the default one: `served` false, so the reader knows nobody answered.
+impl Lost for iyakki_tile_api::radio::RadioSnapshot {
+    fn lost(_: &str) -> Self {
+        iyakki_tile_api::radio::RadioSnapshot::default()
+    }
+}
+
 impl Lost for iyakki_tile_api::radio::RadioState {
     fn lost(_: &str) -> Self {
         iyakki_tile_api::radio::RadioState::Idle
@@ -120,3 +127,16 @@ impl Lost for iyakki_shared::privatemanage::Report {
 #[cfg(test)]
 #[path = "unserved_tests.rs"]
 mod tests;
+
+/// A research run of a core that did not answer (KI-37301): a ledger that says the research did not run and why, never one that looks like a search
+/// that found nothing.
+impl Lost for iyakki_shared::agenticrag::Ledger {
+    fn lost(why: &str) -> Self {
+        use iyakki_shared::agenticrag::{Budget, Ledger, Stop};
+        let mut l = Ledger::new("", &[], Budget::default().clamped(), String::new());
+        l.stop = Stop::SearchFailed;
+        l.notes.push(format!("the core did not answer the research: {why}"));
+        l.answer = format!("The agentic research did not run: the core did not answer ({why}). Switch Agentic off to use the plain search and Ask.");
+        l
+    }
+}

@@ -1,0 +1,14 @@
+[package]
+name = "iyakki-stereo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The pure maths of the STEREO app (F-STEREO-03/04): split and rotate the side-by-side frame, rectify, find the checkerboard and calibrate,
+# block matching and semi-global matching to a disparity map, depth and distances. Plain pixel buffers, no dependency at all (not even a
+# workspace crate), no unsafe, no threads, deterministic. Own code instead of OpenCV (owner rule: build in-house).
+[features]
+# The test renderer (module `synth`) for other crates' tests.
+synth = []
+
+[dependencies]

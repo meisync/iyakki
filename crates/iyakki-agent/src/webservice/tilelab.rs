@@ -585,6 +585,239 @@ mod tests {
         assert!(all.contains("lab.vision eye on local") && all.contains("lab.save") && all.contains("lab.refresh") && !all.contains("secret here") && !all.contains("a line of the log"), "{all}");
     }
 
+    /// F-SDK-9402 (real vision backend over a real socket, real picture file, 2026-12-20): the person's REAL picture file is read from a real folder, the services' REAL
+    /// vision backend (`labkit::ServicesBackend`: the provider set in Settings, the real HTTP client and the real chat streamer) sends it to a model server on a real loopback
+    /// socket (the model server is the true edge: a stand-in that answers a line) as the picture bytes in the request body with the question, and the answer comes back once.
+    /// The audit line names the model and the provider, never the question. To remove: delete this test.
+    #[test]
+    fn a_real_picture_file_is_sent_to_a_model_server_on_a_real_socket_by_the_real_vision_backend_and_the_answer_comes_back_once() {
+        use crate::providers::{Kind as PKind, ProviderCfg};
+        use iyakki_ui_sdk::lab::{Catalogue, Job, Kind, LabModel, Poll, Sees, Source, VisionJob};
+        let dir = crate::testdir::unique("iyakki-lab-real", "vision-socket");
+        let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+        let svc = crate::services::Services::open(&dir.join("svc"), quick.clone(), quick).unwrap();
+        let (url, seen) = crate::testfix::loopback_model("A red square.");
+        {
+            let mut cfg = svc.settings.lock().unwrap();
+            let mut pc = ProviderCfg::new("local", PKind::Compat);
+            pc.base_url = Some(url);
+            pc.models = vec!["eye".into()];
+            cfg.upsert_provider(pc).unwrap();
+        }
+        let mut pm = tiny_skia::Pixmap::new(32, 32).unwrap();
+        pm.fill(tiny_skia::Color::from_rgba8(200, 20, 20, 255));
+        let png = pm.encode_png().unwrap();
+        std::fs::create_dir_all(dir.join("Pictures")).unwrap();
+        std::fs::write(dir.join("Pictures").join("red.png"), &png).unwrap();
+        let root = dir.clone();
+        let model = |p: &str, name: &str| LabModel { provider: p.into(), kind: Kind::OpenAi, model: name.into(), remote: false, place: "this computer", size_gb: None, defaults: None, loaded: true, sees: Sees::Yes, why: "listed".into() };
+        let cat = Catalogue { vision: vec![model("local", "eye")], ..Default::default() };
+        struct NoDraw;
+        impl iyakki_shared::lab::PictureBackend for NoDraw {
+            fn draw(&self, _r: &iyakki_ui_sdk::lab::PictureRequest) -> (Result<(Vec<u8>, &'static str), String>, iyakki_shared::providers::ImageTrace) {
+                (Err("no picture model here".into()), Default::default())
+            }
+        }
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let l2 = lines.clone();
+        let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(move |a, s| l2.lock().unwrap().push(format!("{a} {s}")));
+        let rig = LabRig::new(Arc::new(move || cat.clone()), Arc::new(NoDraw), Arc::new(|| false), Arc::new(|_, _| Ok(Sees::Yes))).with_extras(LabExtras {
+            vision: Arc::new(crate::labkit::ServicesBackend(svc.clone())),
+            read_file: Arc::new(move |path| std::fs::read(root.join(path)).map_err(|_| "The file is not there, or you may not open it.".to_string())),
+            save_file: Arc::new(|_, _| Err("not in this test".into())),
+            copy: Arc::new(|_| Ok(())),
+            refresh: Arc::new(|| Ok(String::new())),
+            camera: None,
+            screen: None,
+            clipboard_picture: None,
+        });
+        let mut p = ServicesLab::new(rig, audit);
+        p.start(Job::Vision(VisionJob { provider: "local".into(), model: "eye".into(), question: "what colour is it, secretly".into(), source: Source::File("Pictures/red.png".into()) })).unwrap();
+        let out = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.poll() {
+            Poll::VisionDone(r) => Ok(r),
+            Poll::Running(_) => Err("running".to_string()),
+            other => panic!("{other:?}"),
+        })
+        .expect("the real backend answered");
+        assert_eq!((out.text.as_str(), out.remote), ("A red square.", false));
+        assert!(matches!(p.poll(), Poll::Idle), "the end is given once");
+        {
+            let s = seen.lock().unwrap();
+            assert_eq!(s.len(), 1, "one request reached the socket");
+            assert!(s[0].0.starts_with("POST /v1/chat/completions") && s[0].1.contains("what colour is it, secretly") && s[0].1.contains("iVBORw0KGgo"), "the PNG bytes (base64) are in the request body: {:?}", &s[0].0);
+        }
+        assert!(p.start(Job::Vision(VisionJob { provider: "local".into(), model: "eye".into(), question: "q".into(), source: Source::File("Pictures/none.png".into()) })).unwrap_err().contains("not there"));
+        assert_eq!(seen.lock().unwrap().len(), 1, "nothing was sent for a file that is not there");
+        let all = lines.lock().unwrap().join("|");
+        assert!(all.contains("lab.vision eye on local") && !all.contains("secretly"), "{all}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// F-SDK-6002 (real picture backend over a real socket, 2026-12-20): the LAB port makes a picture through the services' REAL picture backend (`labkit::ServicesBackend`: the
+    /// provider set in Settings, the real HTTP client, the OpenAI-style images call) against a picture server on a real loopback socket (the true edge: a stand-in that answers
+    /// one real PNG as base64). The request carries the prompt and the size; the PNG that comes back is decoded and scaled for the SDK; the end is given once; a server that
+    /// answers an error gives a sentence and no picture. The audit line names the model and the provider, never the prompt. To remove: delete this test.
+    #[test]
+    fn a_picture_is_made_by_the_real_backend_on_a_real_socket_and_a_server_that_fails_gives_a_sentence() {
+        use crate::providers::{Kind as PKind, ProviderCfg};
+        use iyakki_ui_sdk::lab::{Catalogue, ImageDefaults, Job, Kind, LabModel, PictureRequest, Poll, Sees};
+        use std::io::{Read, Write};
+        let mut pm = tiny_skia::Pixmap::new(640, 400).unwrap();
+        pm.fill(tiny_skia::Color::from_rgba8(30, 160, 60, 255));
+        let b64 = iyakki_shared::story::base64_encode(&pm.encode_png().unwrap());
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let seen: Arc<Mutex<Vec<(String, String)>>> = Default::default();
+        let s2 = seen.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                loop {
+                    let n = c.read(&mut chunk).unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                        let len = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+                        if buf.len() >= i + 4 + len {
+                            break;
+                        }
+                    }
+                }
+                let text = String::from_utf8_lossy(&buf).to_string();
+                let body = text.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
+                s2.lock().unwrap().push((text.lines().next().unwrap_or("").to_string(), body.clone()));
+                let (status, out) = if body.contains("explode") { ("500 Internal Server Error", "boom".to_string()) } else { ("200 OK", format!(r#"{{"created":1,"data":[{{"b64_json":"{b64}"}}]}}"#)) };
+                let _ = write!(c, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len());
+            }
+        });
+        let dir = crate::testdir::unique("iyakki-lab-real", "picture-socket");
+        let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+        let svc = crate::services::Services::open(&dir.join("svc"), quick.clone(), quick).unwrap();
+        {
+            let mut cfg = svc.settings.lock().unwrap();
+            let mut pc = ProviderCfg::new("local", PKind::Compat);
+            pc.base_url = Some(format!("http://127.0.0.1:{port}/v1"));
+            pc.models = vec!["sd".into()];
+            cfg.upsert_provider(pc).unwrap();
+        }
+        let model = LabModel { provider: "local".into(), kind: Kind::OpenAi, model: "sd".into(), remote: false, place: "this computer", size_gb: None, defaults: Some(ImageDefaults { width: Some(512), height: Some(512), steps: Some(4) }), loaded: true, sees: Sees::Unknown, why: "listed".into() };
+        let cat = Catalogue { pictures: vec![model], ..Default::default() };
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let l3 = lines.clone();
+        let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(move |a, s| l3.lock().unwrap().push(format!("{a} {s}")));
+        let rig = LabRig::new(Arc::new(move || cat.clone()), Arc::new(crate::labkit::ServicesBackend(svc.clone())), Arc::new(|| false), Arc::new(|_, _| Ok(Sees::Yes)));
+        let mut p = ServicesLab::new(rig, audit);
+        let req = |prompt: &str| PictureRequest { provider: "local".into(), model: "sd".into(), prompt: prompt.into(), negative: None, width: 640, height: 400, steps: Some(4), seed: 7 };
+        p.start(Job::Picture(req("a secret fox"))).unwrap();
+        let pic = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.poll() {
+            Poll::PictureDone(r) => Ok(r),
+            Poll::Running(_) => Err("running".to_string()),
+            other => panic!("{other:?}"),
+        })
+        .expect("the real backend made a picture");
+        assert_eq!(pic.size, (640, 400), "the picture's own size is reported");
+        assert!(pic.view.width <= 512 && pic.view.width > 0 && pic.view.height > 0, "{}x{}", pic.view.width, pic.view.height);
+        assert_eq!(&pic.view.data[0..4], &[30, 160, 60, 255], "the real PNG was decoded");
+        assert!(matches!(p.poll(), Poll::Idle), "the end is given once");
+        {
+            let s = seen.lock().unwrap();
+            assert_eq!(s.len(), 1, "one request reached the socket");
+            assert!(s[0].0.starts_with("POST /v1/images/generations") && s[0].1.contains("a secret fox") && s[0].1.contains("640x400"), "{:?}", s[0]);
+        }
+        // a server that fails: a sentence, no picture, and the port is free again for the next job
+        p.start(Job::Picture(req("explode please"))).unwrap();
+        let e = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.poll() {
+            Poll::PictureDone(r) => Ok(r),
+            Poll::Running(_) => Err("running".to_string()),
+            other => panic!("{other:?}"),
+        })
+        .err()
+        .expect("the failure is told");
+        assert!(!e.is_empty() && !e.contains("explode please"), "{e}");
+        assert!(matches!(p.poll(), Poll::Idle));
+        let all = lines.lock().unwrap().join("|");
+        assert!(all.contains("lab.picture sd on local") && !all.contains("secret fox") && !all.contains("explode"), "{all}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// F-SDK-9402a (real clipboard slot, real vision backend, real socket, 2026-12-20): the picture a person pasted sits in the tile host's REAL per-person slot
+    /// (`tiles::clipboard_image_put`, what the page's paste calls), the services' REAL vision backend sends it to a model server on a real loopback socket as the picture bytes
+    /// in the request body, and another person's empty slot sends nothing. The model server is the true edge: a stand-in that answers a line. Video frames are not covered
+    /// (F-SDK-9402b is parked). To remove: delete this test.
+    #[test]
+    fn a_pasted_picture_in_the_real_slot_is_sent_by_the_real_vision_backend_over_a_real_socket_and_an_empty_slot_sends_nothing() {
+        use crate::providers::{Kind as PKind, ProviderCfg};
+        use iyakki_ui_sdk::lab::{Catalogue, Job, Kind, LabModel, Poll, Sees, Source, VisionJob};
+        let dir = crate::testdir::unique("iyakki-lab-real", "clip-socket");
+        let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+        let svc = crate::services::Services::open(&dir.join("svc"), quick.clone(), quick).unwrap();
+        let (url, seen) = crate::testfix::loopback_model("A blue square.");
+        {
+            let mut cfg = svc.settings.lock().unwrap();
+            let mut pc = ProviderCfg::new("local", PKind::Compat);
+            pc.base_url = Some(url);
+            pc.models = vec!["eye".into()];
+            cfg.upsert_provider(pc).unwrap();
+        }
+        let mut pm = tiny_skia::Pixmap::new(24, 24).unwrap();
+        pm.fill(tiny_skia::Color::from_rgba8(20, 20, 220, 255));
+        let png = pm.encode_png().unwrap();
+        let (me, other) = (format!("clip-me-{}", std::process::id()), format!("clip-other-{}", std::process::id()));
+        assert!(crate::webservice::tiles::clipboard_image_put(&me, &png), "the real slot keeps a real picture");
+        assert!(!crate::webservice::tiles::clipboard_image_put(&other, b"not a picture"), "the real slot refuses bytes that are no picture");
+        let model = |p: &str, name: &str| LabModel { provider: p.into(), kind: Kind::OpenAi, model: name.into(), remote: false, place: "this computer", size_gb: None, defaults: None, loaded: true, sees: Sees::Yes, why: "listed".into() };
+        let cat = Catalogue { vision: vec![model("local", "eye")], ..Default::default() };
+        struct NoDraw;
+        impl iyakki_shared::lab::PictureBackend for NoDraw {
+            fn draw(&self, _r: &iyakki_ui_sdk::lab::PictureRequest) -> (Result<(Vec<u8>, &'static str), String>, iyakki_shared::providers::ImageTrace) {
+                (Err("no picture model here".into()), Default::default())
+            }
+        }
+        let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+        let l2 = lines.clone();
+        let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(move |a, s| l2.lock().unwrap().push(format!("{a} {s}")));
+        let build = |user: String, cat: Catalogue| {
+            let rig = LabRig::new(Arc::new(move || cat.clone()), Arc::new(NoDraw), Arc::new(|| false), Arc::new(|_, _| Ok(Sees::Yes))).with_extras(LabExtras {
+                vision: Arc::new(crate::labkit::ServicesBackend(svc.clone())),
+                read_file: Arc::new(|_| Err("no file".into())),
+                save_file: Arc::new(|_, _| Err("not in this test".into())),
+                copy: Arc::new(|_| Ok(())),
+                refresh: Arc::new(|| Ok(String::new())),
+                camera: None,
+                screen: None,
+                clipboard_picture: Some(Arc::new(move || crate::webservice::tiles::clipboard_image_get(&user).ok_or_else(|| "The clipboard holds no picture: paste one into the page first.".to_string()))),
+            });
+            ServicesLab::new(rig, audit.clone())
+        };
+        let ask = || Job::Vision(VisionJob { provider: "local".into(), model: "eye".into(), question: "what colour, secretly".into(), source: Source::Clipboard });
+        let mut p = build(me.clone(), cat.clone());
+        p.start(ask()).unwrap();
+        let out = iyakki_testkit::wait_for_state(iyakki_testkit::BUDGET, || match p.poll() {
+            Poll::VisionDone(r) => Ok(r),
+            Poll::Running(_) => Err("running".to_string()),
+            other => panic!("{other:?}"),
+        })
+        .expect("the real backend answered");
+        assert_eq!(out.text, "A blue square.");
+        assert!(matches!(p.poll(), Poll::Idle), "the end is given once");
+        {
+            let s = seen.lock().unwrap();
+            assert_eq!(s.len(), 1, "one request reached the socket");
+            assert!(s[0].1.contains("what colour, secretly") && s[0].1.contains("iVBORw0KGgo"), "the pasted PNG (base64) is in the request body");
+        }
+        // another person's slot is empty: a sentence, and nothing reaches the socket
+        let mut q = build(other.clone(), cat);
+        assert!(q.start(ask()).unwrap_err().contains("holds no picture"));
+        assert_eq!(seen.lock().unwrap().len(), 1, "nothing was sent for the empty slot");
+        let all = lines.lock().unwrap().join("|");
+        assert!(all.contains("lab.clipboard one picture") && !all.contains("secretly"), "{all}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// F-SDK-9402 (test first): the camera and the screen as sources of a question. One picture is taken when the page asks (the page's click is the person's yes), the red camera
     /// sign is the camera's own (the grab closure holds it), a camera the policy does not allow or a screen nobody answers is a sentence and nothing is sent, the picture is
     /// made small enough (a big screen), the audit line says `lab.camera` or `lab.screen` and `one picture`, never the question, and the clipboard picture stays at the computer.

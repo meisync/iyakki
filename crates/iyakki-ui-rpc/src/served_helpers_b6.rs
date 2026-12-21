@@ -39,12 +39,19 @@ const STATUS_KEEP: Duration = Duration::from_secs(1);
 const PLAN_KEEP: Duration = Duration::from_secs(5);
 const ZONES_MAX: usize = 64;
 const MAX_WORD: usize = 96;
+const MAX_KEY: usize = 256;
 const MAX_URL: usize = 2048;
 const BAD_WORD: &str = "That installation or capability is not a name this core accepts.";
 
 /// A word the Apps access page names: short, no path, no space.
 fn word_ok(w: &str) -> bool {
     !w.is_empty() && w.len() <= MAX_WORD && w.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:@+".contains(c))
+}
+
+/// An installation key as the core names it (`tile/user/<person>/<app>`): word segments joined by single slashes.
+/// No empty segment, no `.` or `..` segment, no leading or trailing slash, bounded.
+fn key_ok(k: &str) -> bool {
+    k.len() <= MAX_KEY && k.split('/').all(|seg| word_ok(seg) && seg != "." && seg != ".." && !seg.chars().all(|c| c == '.'))
 }
 
 fn audit(reg: &Registry<'_>, call: &str, who: &str, what: &str) {
@@ -95,7 +102,7 @@ impl Served for HelpersObj {
                 let (installation, capability): (String, String) = de(a)?;
                 let me = acting(reg)?;
                 administrator(reg, &me)?;
-                if !word_ok(&installation) || !word_ok(&capability) {
+                if !key_ok(&installation) || !word_ok(&capability) {
                     return ser(&Err::<bool, String>(BAD_WORD.into()));
                 }
                 let r = self.facet.access_revoke(self.svc.dir(), &installation, &capability);
@@ -106,7 +113,7 @@ impl Served for HelpersObj {
                 let (installation, capability, hours): (String, String, Vec<u32>) = de(a)?;
                 let me = acting(reg)?;
                 administrator(reg, &me)?;
-                if !word_ok(&installation) || !word_ok(&capability) || hours.len() > 1 {
+                if !key_ok(&installation) || !word_ok(&capability) || hours.len() > 1 {
                     return ser(&Err::<bool, String>(BAD_WORD.into()));
                 }
                 let r = self.facet.access_limit(self.svc.dir(), &installation, &capability, hours.first().copied());
@@ -380,6 +387,18 @@ mod tests {
         let plan = kit.cloud_plan(&l);
         assert_eq!(plan.blockers, vec!["the core is not there".to_string()]);
         assert_eq!(kit.cloud_preview(&l, &plan), "the core is not there");
+    }
+
+    /// KI-37400: the key of an installed app carries slashes; path tricks stay refused.
+    #[test]
+    fn an_installation_key_keeps_its_slashes_and_refuses_path_tricks() {
+        assert!(key_ok("tile/user/admin/kit"));
+        assert!(key_ok("app.example-1"));
+        for bad in ["", "/tile/user/a/b", "tile/user/a/b/", "tile//a", "tile/../a", "../etc", "tile/./a", "tile/a b", "tile/a\\b", "tile/..."] {
+            assert!(!key_ok(bad), "{bad:?}");
+        }
+        assert!(!key_ok(&format!("a/{}", "x".repeat(MAX_KEY))));
+        assert!(!word_ok("tile/user/admin/kit"), "word_ok stays strict");
     }
 
     #[test]

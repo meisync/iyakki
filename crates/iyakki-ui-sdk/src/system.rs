@@ -27,6 +27,17 @@ pub struct ProcLine {
     pub service: String,
     /// Why it cannot be stopped (process 1, the shell itself), or empty.
     pub protected: String,
+    /// Bytes per second the process read from and wrote to a disk (the kernel's count in `/proc/PID/io`, read by the core), 0 when not known.
+    pub io_read: f64,
+    pub io_write: f64,
+}
+
+/// One thread of process 1 (the core): its name and its processor use in percent of one core.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ThreadLine {
+    pub tid: u32,
+    pub name: String,
+    pub cpu: f32,
 }
 
 /// A program started for a person (the Mine page).
@@ -79,6 +90,8 @@ pub struct Snapshot {
     pub sound: String,
     pub cluster: ClusterHealth,
     pub procs: Vec<ProcLine>,
+    /// The busiest threads of process 1 (the core itself), busiest first (administrators; at most 8).
+    pub threads: Vec<ThreadLine>,
     pub runs: Vec<LiveRun>,
     pub wasm: Vec<WasmTask>,
     pub mine: Vec<MineLine>,
@@ -113,6 +126,7 @@ impl Snapshot {
             sound: String::new(),
             cluster: ClusterHealth::default(),
             procs: Vec::new(),
+            threads: Vec::new(),
             runs: Vec::new(),
             wasm: Vec::new(),
             mine: Vec::new(),
@@ -230,6 +244,8 @@ impl MemSystem {
                 rss: 900_000_000 / (i as u64 + 1),
                 service: if i == 4 { "default/k3s-0".into() } else { String::new() },
                 protected: if i == 0 { "it is the system itself".into() } else { String::new() },
+                io_read: 0.0,
+                io_write: [0.0, 2_048.0, 0.0, 5_120.0, 173_600.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0][i as usize],
             })
             .collect();
         let snap = Snapshot {
@@ -256,6 +272,7 @@ impl MemSystem {
             sound: "sound plays on the built-in speakers".into(),
             cluster: ClusterHealth { installed: true, state: "running".into(), line: "dev cluster running, 6 pods".into(), disk_pct: Some(41), ..ClusterHealth::default() },
             procs,
+            threads: vec![ThreadLine { tid: 33, name: "audio-out".into(), cpu: 92.0 }, ThreadLine { tid: 1, name: "main".into(), cpu: 3.0 }],
             runs: vec![
                 LiveRun { id: "r1".into(), user: "ada".into(), prompt: "Summarise the audit log".into(), started: 0, pending: 1, steps: 7, tokens: 1200, last: "asked to read a file".into() },
                 LiveRun { id: "r2".into(), user: "bob".into(), prompt: "Plan a trip".into(), started: 0, pending: 0, steps: 3, tokens: 300, last: "thinking".into() },

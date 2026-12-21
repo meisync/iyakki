@@ -85,3 +85,30 @@ fn damaged_input_is_skipped_or_refused_and_never_panics() {
     assert_eq!(flac::crc8(b"123456789"), 0xF4);
     assert_eq!(flac::crc16(b"123456789"), 0xFEE8);
 }
+
+/// KI-44300: one push of more than 8 MiB (a whole long file read at once) dropped every sample after the first frames: the guard against a
+/// runaway buffer emptied the buffer while good frames were still in it. The same bytes in small pieces were fine.
+#[test]
+fn one_push_of_more_than_eight_mib_of_good_frames_loses_nothing() {
+    let file = std::fs::read(dir().join("stereo-indep.flac")).unwrap();
+    // metadata blocks end at the block with the "last" bit
+    let mut at = 4;
+    loop {
+        let last = file[at] & 0x80 != 0;
+        let len = (usize::from(file[at + 1]) << 16) | (usize::from(file[at + 2]) << 8) | usize::from(file[at + 3]);
+        at += 4 + len;
+        if last {
+            break;
+        }
+    }
+    let (head, frames) = file.split_at(at);
+    let copies = (9 << 20) / frames.len() + 2;
+    let mut stream = head.to_vec();
+    for _ in 0..copies {
+        stream.extend_from_slice(frames);
+    }
+    assert!(stream.len() > 8 << 20);
+    let one = decode(&file, file.len()).len();
+    assert_eq!(decode(&stream, stream.len()).len(), one * copies, "one push");
+    assert_eq!(decode(&stream, 4096).len(), one * copies, "pieces of 4096");
+}

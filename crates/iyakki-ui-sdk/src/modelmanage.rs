@@ -12,15 +12,37 @@ pub enum ManageAction {
     SignIn,
     SignOut,
     Test,
+    /// KI-25000: stop the install that is running.
+    Cancel,
+    /// KI-25000: start the install again after it failed or stopped.
+    Retry,
+    /// KI-25001: look at the program again (installed, signed in) now.
+    Check,
 }
 
 impl ManageAction {
+    /// The short word of the call log of the fake (`install copilot`).
+    pub fn key(self) -> &'static str {
+        match self {
+            ManageAction::Install => "install",
+            ManageAction::SignIn => "signin",
+            ManageAction::SignOut => "signout",
+            ManageAction::Test => "test",
+            ManageAction::Cancel => "cancel",
+            ManageAction::Retry => "retry",
+            ManageAction::Check => "check",
+        }
+    }
+
     pub fn word(self) -> &'static str {
         match self {
             ManageAction::Install => "Install",
             ManageAction::SignIn => "Sign in",
             ManageAction::SignOut => "Sign out",
             ManageAction::Test => "Test",
+            ManageAction::Cancel => "Cancel the install of",
+            ManageAction::Retry => "Retry install of",
+            ManageAction::Check => "Check again",
         }
     }
 }
@@ -34,6 +56,32 @@ pub struct ManageAgent {
     pub actions: Vec<ManageAction>,
     pub models: Vec<String>,
     pub default_model: Option<String>,
+    /// KI-25000: the install that runs, failed or stopped, with its progress (none: no job).
+    pub job: Option<ManageJob>,
+    /// KI-25001: one line under the state in words (why a sign-in is needed, what the program says, that it keeps looking).
+    pub detail: String,
+}
+
+/// KI-25000: one install as the Agents tab draws it: a bar (`percent`, none: no size known), the live step line, the time it has run, the last output
+/// lines (already scrubbed by the adapter) and, when it ended badly, why in words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManageJob {
+    pub percent: Option<u8>,
+    pub line: String,
+    pub elapsed_secs: u64,
+    pub tail: Vec<String>,
+    pub failed: Option<String>,
+}
+
+/// "75 s" as "1 min 15 s", "12 s" as "12 s".
+pub fn elapsed_words(s: u64) -> String {
+    if s < 60 {
+        format!("{s} s")
+    } else if s < 3600 {
+        format!("{} min {} s", s / 60, s % 60)
+    } else {
+        format!("{} h {} min", s / 3600, (s % 3600) / 60)
+    }
 }
 
 /// Where a model of the Models tab comes from.
@@ -155,6 +203,8 @@ impl MemManage {
             actions: MemManage::allowed(state),
             models: models.iter().map(|s| s.to_string()).collect(),
             default_model: models.first().map(|s| s.to_string()),
+            job: None,
+            detail: String::new(),
         };
         MemManage {
             agents: vec![agent("claude", "Claude Code", "Sign in needed", &["Sonnet", "Opus"]), agent("copilot", "GitHub Copilot", "Not installed", &["GPT"]), agent("gemini", "Gemini CLI", "Ready", &["Pro", "Flash"])],
@@ -175,6 +225,8 @@ impl MemManage {
             "Not installed" => vec![ManageAction::Install],
             "Sign in needed" => vec![ManageAction::SignIn],
             "Ready" => vec![ManageAction::Test, ManageAction::SignOut],
+            "Installing" => vec![ManageAction::Cancel],
+            "Problem" => vec![ManageAction::Retry],
             _ => Vec::new(),
         }
     }
@@ -190,7 +242,7 @@ impl ManagePort for MemManage {
     }
 
     fn agent_action(&mut self, agent: &str, what: ManageAction) -> Result<String, String> {
-        self.calls.push(format!("{} {agent}", what.word().to_lowercase().replace(' ', "")));
+        self.calls.push(format!("{} {agent}", what.key()));
         self.fail()?;
         let a = self.agents.iter_mut().find(|a| a.id == agent).ok_or("That agent is not known.")?;
         let words = match what {
@@ -198,7 +250,11 @@ impl ManagePort for MemManage {
             ManageAction::SignIn => ("Ready", "Signed in."),
             ManageAction::SignOut => ("Sign in needed", "Signed out."),
             ManageAction::Test => (if a.state == "Ready" { "Ready" } else { "Problem" }, "The test answered."),
+            ManageAction::Cancel => ("Not installed", "The install was cancelled."),
+            ManageAction::Retry => ("Installing", "Installing again."),
+            ManageAction::Check => (if a.state == "Ready" { "Ready" } else { "Sign in needed" }, "Checked again."),
         };
+        a.job = None;
         a.state = words.0.into();
         a.actions = MemManage::allowed(words.0);
         Ok(words.1.into())

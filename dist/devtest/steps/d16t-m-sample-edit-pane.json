@@ -1,0 +1,56 @@
+{
+ "name": "d16t (tolerant, words) m: SAMPLE, tab Edit: the editor pane shows its file with Undo, Redo and Save and the assistant beside it; nothing is typed or saved",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Edit"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Resize"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "window"
+  },
+  {
+   "expect-control": "Undo"
+  },
+  {
+   "expect-control": "Redo"
+  },
+  {
+   "expect-control": "Save"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

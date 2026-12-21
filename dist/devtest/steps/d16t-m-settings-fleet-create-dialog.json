@@ -1,0 +1,140 @@
+{
+ "name": "d16t (tolerant, words) m: Settings, Fleet (experimental): this computer's line, Create fleet opens a form with Fleet name, Save and Cancel; Save with empty names says to give a name, Esc closes the form; nothing is created",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "key": "pagedown"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "expect-control": "Fleet (experimental)"
+  },
+  {
+   "tap": "Fleet (experimental)"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "This"
+  },
+  {
+   "expect-text": "computer"
+  },
+  {
+   "expect-text": "Work"
+  },
+  {
+   "expect-text": "from"
+  },
+  {
+   "expect-text": "other"
+  },
+  {
+   "expect-text": "members"
+  },
+  {
+   "tap": "Create fleet"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Create"
+  },
+  {
+   "expect-text": "fleet"
+  },
+  {
+   "expect-text": "Fleet"
+  },
+  {
+   "expect-text": "name"
+  },
+  {
+   "expect-text": "Cancel"
+  },
+  {
+   "expect-text": "Save"
+  },
+  {
+   "tap": "Save"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Give"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "fleet"
+  },
+  {
+   "expect-text": "and"
+  },
+  {
+   "expect-text": "this"
+  },
+  {
+   "expect-text": "computer"
+  },
+  {
+   "expect-text": "name"
+  },
+  {
+   "key": "Escape"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Work"
+  },
+  {
+   "expect-text": "from"
+  },
+  {
+   "expect-text": "other"
+  },
+  {
+   "expect-text": "members"
+  },
+  {
+   "expect-text": "Create"
+  },
+  {
+   "expect-text": "fleet"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

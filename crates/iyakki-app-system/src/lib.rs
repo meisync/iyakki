@@ -28,7 +28,9 @@ use iyakki_ui_sdk::theme::Theme;
 use iyakki_ui_sdk::tokens::{Radius, Space};
 use iyakki_ui_sdk::widgets::{self, ButtonSpec};
 
+mod busy;
 mod chat_tools;
+mod perf;
 pub use chat_tools::tool_specs;
 
 #[cfg(feature = "tile")]
@@ -52,14 +54,14 @@ pub fn accent(th: &Theme) -> [u8; 4] {
     th.ok
 }
 
-pub const HINT: &str = "Tab or 1-5 pages · ↑↓ choose · c m p n sort · k stop · K kill · x stop run · Esc back";
+pub const HINT: &str = "Tab or 1-5 pages · ↑↓ choose · c m p n w sort · k stop · K kill · x stop run · Esc back";
 
 /// Every key and click, one per line (the help popup).
 pub const HELP: [&str; 9] = [
     "SYSTEM shows what this computer is doing: the figures are read about once a second and nothing is kept.",
     "Tab / Shift+Tab or 1 to 5 · next or earlier page (Overview, Processes, Agents, Hardware, Mine)",
     "Overview · processor, memory, load, uptime, heat, disks, network, host, graphics, sound and the dev cluster",
-    "Processes (administrators) · Up / Down choose, c m p n sort by processor, memory, number or name",
+    "Processes (administrators) · Up / Down choose, c m p n w sort by processor, memory, number, name or disk writes",
     "k · ask the chosen process to stop (SIGTERM)    K · kill it (SIGKILL)    Enter or y confirms, Esc or n cancels",
     "Agents · every assistant run going on now, with what it waits for;  x stops the chosen run, X stops every run (yours, or everyone's for administrators)",
     "Hardware (administrators) · what the kernel found, PCI devices with their drivers, loaded drivers; r reads it again",
@@ -139,16 +141,18 @@ pub enum Sort {
     Memory,
     Pid,
     Name,
+    Write,
 }
 
 impl Sort {
-    const ALL: [Sort; 4] = [Sort::Cpu, Sort::Memory, Sort::Pid, Sort::Name];
+    const ALL: [Sort; 5] = [Sort::Cpu, Sort::Memory, Sort::Pid, Sort::Name, Sort::Write];
     fn label(self) -> &'static str {
         match self {
             Sort::Cpu => "processor",
             Sort::Memory => "memory",
             Sort::Pid => "number",
             Sort::Name => "name",
+            Sort::Write => "disk writes",
         }
     }
     fn key(self) -> char {
@@ -157,6 +161,7 @@ impl Sort {
             Sort::Memory => 'm',
             Sort::Pid => 'p',
             Sort::Name => 'n',
+            Sort::Write => 'w',
         }
     }
 }
@@ -346,6 +351,7 @@ impl SystemApp {
             Sort::Memory => v.sort_by(|a, b| b.rss.cmp(&a.rss)),
             Sort::Pid => v.sort_by_key(|p| p.pid),
             Sort::Name => v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.pid.cmp(&b.pid))),
+            Sort::Write => v.sort_by(|a, b| b.io_write.partial_cmp(&a.io_write).unwrap_or(std::cmp::Ordering::Equal).then(b.io_read.partial_cmp(&a.io_read).unwrap_or(std::cmp::Ordering::Equal)).then(b.rss.cmp(&a.rss))),
         }
         v
     }
@@ -370,7 +376,7 @@ impl SystemApp {
         match self.sort {
             Sort::Cpu => g.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal).then(b.rss.cmp(&a.rss))),
             Sort::Memory => g.sort_by(|a, b| b.rss.cmp(&a.rss).then(a.name.cmp(&b.name))),
-            Sort::Pid | Sort::Name => g.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+            Sort::Pid | Sort::Name | Sort::Write => g.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
         }
         g
     }
@@ -401,15 +407,28 @@ impl SystemApp {
         if self.page != Page::Processes || !self.snap.admin {
             return;
         }
-        let Some((ns, pod)) = self.selected_pod() else {
-            self.say("This line is not a pod of the dev cluster.", false);
+        let chosen = self.selected_pod();
+        // one audit line for the question, whichever it is (one place that calls the port: docs/development/ui-port-call-sites.txt)
+        let (action, detail) = match &chosen {
+            Some((ns, pod)) => ("system.pod_busy", format!("{ns}/{pod}")),
+            None => ("system.busy", String::new()),
+        };
+        self.port.audit(action, &detail);
+        let Some((ns, pod)) = chosen else {
+            // not a pod: the same answer the assistant gives (system_busy_why), in the window
+            let t = self.busy_text();
+            self.open_window("What the machine is busy with (select with the mouse, Ctrl+C copies)", &t);
             return;
         };
-        self.port.audit("system.pod_busy", &format!("{ns}/{pod}"));
         match self.port.ask_pod_busy(&ns, &pod) {
             Ok(()) => self.say("Reading the pod's log and usage...", true),
             Err(e) => self.say(format!("Could not read what {pod} is busy with: {e}"), false),
         }
+    }
+
+    /// What the machine is busy with, in words (the text of the chat tool `system_busy_why` and of the button on a line that is not a pod).
+    pub fn busy_text(&self) -> String {
+        busy::busy_why(&self.snap)
     }
 
     /// Open the dev cluster's service log (administrators, while a cluster is installed).
@@ -657,7 +676,7 @@ impl SystemApp {
             UiEvent::Key(UiKey::PageDown) if self.page != Page::Overview => self.choose(self.chosen() + 10),
             UiEvent::Key(UiKey::Home) if self.page != Page::Overview => self.choose(0),
             UiEvent::Key(UiKey::End) if self.page != Page::Overview => self.choose(usize::MAX),
-            UiEvent::Key(UiKey::Char(c @ ('c' | 'm' | 'p' | 'n'))) if self.page == Page::Processes => {
+            UiEvent::Key(UiKey::Char(c @ ('c' | 'm' | 'p' | 'n' | 'w'))) if self.page == Page::Processes => {
                 if let Some(s) = Sort::ALL.iter().find(|s| s.key() == *c) {
                     self.sort = *s;
                 }
@@ -719,7 +738,7 @@ impl SystemApp {
                     if !p.protected.is_empty() {
                         detail = format!("{detail} · {}", p.protected);
                     }
-                    RowData { title: format!("{} ({})", p.name, p.pid), right: format!("{:.0}% · {}", p.cpu, human_bytes(p.rss)), detail, name: format!("{} {}", p.name, p.pid) }
+                    RowData { title: format!("{} ({})", p.name, p.pid), right: format!("{:.0}% · {} · read {}/s · write {}/s", p.cpu, human_bytes(p.rss), human_bytes(p.io_read as u64), human_bytes(p.io_write as u64)), detail, name: format!("{} {}", p.name, p.pid) }
                 })
                 .collect(),
             Page::Agents => self
@@ -1109,6 +1128,7 @@ fn sort_label(s: Sort) -> &'static str {
         Sort::Memory => "Memory",
         Sort::Pid => "Number",
         Sort::Name => "Name",
+        Sort::Write => "Disk writes",
     }
 }
 

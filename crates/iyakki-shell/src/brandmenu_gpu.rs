@@ -38,7 +38,7 @@ impl BrandMenu {
 
     pub(super) fn draw_gpu(&mut self, g: &mut Gfx, body: R, s: f32) {
         // the slow part (kernel log, pods) arrives on its own
-        if let (Some(b), Some(r)) = (iyakki_shared::gpu_steps::take_background(), self.gpu.as_mut()) {
+        if let (Some(b), Some(r)) = (iyakki_apps::agent().gpu_page().take_background(), self.gpu.as_mut()) {
             iyakki_shared::gpu_steps::merge_background(r, &b, std::path::Path::new("/"));
         }
         let lines = self.gpu.as_ref().map(gpu::report_lines).unwrap_or_else(|| vec![(0, "looking...".to_string())]);

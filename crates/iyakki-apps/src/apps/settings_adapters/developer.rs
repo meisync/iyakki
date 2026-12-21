@@ -21,7 +21,7 @@ pub(crate) fn ports(env: &Env) -> (Box<dyn p::DeveloperPort>, Box<dyn p::GitKeys
 
 /// The same over a named firewall engine and block log (the process-wide ones above; a test hands its own). The Developer page's hint is read from them.
 pub(crate) fn ports_with_firewall(env: &Env, fw: iyakki_fw::service::Handle, blocks: Arc<iyakki_fw::blocked::BlockLog>) -> (Box<dyn p::DeveloperPort>, Box<dyn p::GitKeysPort>, Box<dyn p::UsbcPort>) {
-    (Box::new(RealDeveloper { env: env.clone(), fw, blocks }), Box::new(RealGitKeys { env: env.clone(), test: Default::default(), testing: Default::default() }), Box::new(RealUsbc::new(env)))
+    (Box::new(RealDeveloper { env: env.clone(), fw, blocks }), Box::new(RealGitKeys { env: env.clone(), test: Default::default(), testing: Default::default(), seen: Default::default() }), Box::new(RealUsbc::new(env)))
 }
 
 /// F-IDE-105: the Hands-off page's port for this person (the real one: their workspaces from the core's work facet, the Hands-off port of one from the core's
@@ -168,6 +168,10 @@ impl p::DeveloperPort for RealDeveloper {
         let dev = &self.env.dev;
         let d = dev.devmode();
         let (pol, user) = (dev.policy(), dev.user());
+        if let Some(e) = pairing_refusal(a) {
+            self.env.audit("devmode.pair.refused", &e);
+            return Err(e);
+        }
         let scope = |id: &str| Scope::parse(id).ok_or_else(|| format!("`{id}` is not a scope."));
         match a {
             DevAction::Enable { hours } => d.enable(&pol, &user, *hours).map(|s| format!("Developer mode is on (port {}). It switches off {}. Pair a computer with the pairing code.", s.port(), hours_text(*hours))),
@@ -266,6 +270,9 @@ pub(crate) struct RealGitKeys {
     test: super::jobs::Worker<(String, String, iyakki_shared::gitconn::TestReport)>,
     /// The id of the connection the worker is testing (the answer names it, also when the worker stopped without one).
     testing: Mutex<String>,
+    /// D-FABLE-10: the certificate the last test of an address showed (looked at by the worker, never trusted by it), kept for the wizard to show and, after a yes, to pin. The
+    /// screen's thread never asks the network for it.
+    seen: Arc<Mutex<Option<(String, iyakki_shared::gitconn::CertInfo)>>>,
 }
 
 area_port!(RealGitKeys);
@@ -422,13 +429,34 @@ impl p::GitKeysPort for RealGitKeys {
         let key = if method == Method::Ssh { spec.key.trim().to_string() } else { String::new() };
         let token = Some(spec.token.trim()).filter(|t| !t.is_empty());
         let typed = spec.token.trim().to_string();
+        // D-FABLE-10: a pin is kept only for the host and port it was given for and only for the certificate this computer looked at on the test step
+        let pinned = match &spec.pin {
+            None => None,
+            Some(pin) => {
+                let seen = lk(&self.seen).clone();
+                let Some((url, cert)) = seen.filter(|(u, c)| p::host_and_port(u) == p::host_and_port(spec.url.trim()) && c.fingerprint == pin.fingerprint) else {
+                    return Err("The certificate you trusted was not seen on this address. Go back to the test step, test again and trust the certificate shown there.".into());
+                };
+                let (host, port) = p::host_and_port(&url).unwrap_or_default();
+                p::check_pin(spec.url.trim(), pin, &p::CertView { host, port, fingerprint: cert.fingerprint.clone() })?;
+                Some(cert)
+            }
+        };
         let g = self.keys();
         let conns = g.conns();
+        let keep_pin = |c: &Connection| -> Result<(), String> {
+            match &pinned {
+                Some(cert) => conns.trust_cert(&c.id, cert).map_err(|e| format!("{} was saved, but its certificate could not be kept: {e}", c.name)),
+                None => Ok(()),
+            }
+        };
         let said = |c: &Connection, verb: &str| format!("{verb} {} ({}{}). {}", c.name, c.host(), if c.account.is_empty() { String::new() } else { format!(", {}", c.account) }, if c.default { "It is your default for new workspaces." } else { "" });
         match &spec.id {
             None => {
                 let c = Connection { name: spec.name.trim().to_string(), kind, url: spec.url.trim().to_string(), account: spec.account.trim().to_string(), method, key, ..Default::default() };
-                conns.add(c, token).map(|c| said(&c, "Connected")).map_err(|e| scrub(&e, &typed))
+                let c = conns.add(c, token).map_err(|e| scrub(&e, &typed))?;
+                keep_pin(&c)?;
+                Ok(said(&conns.get(&c.id).unwrap_or(c), "Connected"))
             }
             Some(id) => {
                 let mut c = conns.get(id).ok_or("That connection is gone.")?;
@@ -441,6 +469,7 @@ impl p::GitKeysPort for RealGitKeys {
                 c.method = method;
                 c.key = key;
                 conns.update(&c, token).map_err(|e| scrub(&e, &typed))?;
+                keep_pin(&c)?;
                 Ok(said(&conns.get(id).unwrap_or(c), "Saved"))
             }
         }
@@ -498,19 +527,64 @@ impl p::GitKeysPort for RealGitKeys {
         let token = spec.token.trim().to_string();
         let http = self.env.git.wizard_env(Arc::new(self.keys()), None).http;
         let name = c.name.clone();
+        // D-FABLE-10: with a pin the worker asks the host with ONLY the trusted certificate (a file for the one request), and a different certificate is refused with both fingerprints
+        let pin = spec.pin.clone();
+        let pem = match &pin {
+            Some(pin) => {
+                let seen = lk(&self.seen).clone();
+                let Some((_, cert)) = seen.filter(|(u, cc)| p::host_and_port(u) == p::host_and_port(&c.url) && cc.fingerprint == pin.fingerprint) else {
+                    return Err("The certificate you trusted was not seen on this address. Go back one step, test again and trust the certificate shown.".into());
+                };
+                let dir = self.keys().conns().certs_dir();
+                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                let path = dir.join(format!("wizard-test-{}.pem", std::process::id()));
+                std::fs::write(&path, &cert.pem).map_err(|e| e.to_string())?;
+                Some(path)
+            }
+            None => None,
+        };
+        let seen = self.seen.clone();
         let job = move || {
             let r = if !reach {
                 TestReport { error: Some(format!("Your account may not reach {} (the network policy of this account).", c.host())), ..TestReport::blank(&c) }
             } else if token.is_empty() {
                 TestReport { ok: true, notes: vec!["No token to ask the host's API with: the first fetch or push shows if the key works.".into()], ..TestReport::blank(&c) }
             } else {
-                gitconn::test_connection(&*http, &c, &token, None)
+                let mut r = gitconn::test_connection(&*http, &c, &token, pem.as_ref());
+                // an untrusted certificate: look at what the server shows (looking trusts nothing), so the person can compare it
+                if r.tls == gitconn::Tls::Untrusted && r.cert.is_none() {
+                    r.cert = http.peer_cert(&c.url).ok();
+                }
+                if let Some(cert) = &r.cert {
+                    *lk(&seen) = Some((c.url.clone(), cert.clone()));
+                    // a pinned address that now shows another certificate: both fingerprints, nothing replaced
+                    if let (Some(pin), Some((host, port))) = (&pin, p::host_and_port(&c.url)) {
+                        if let Err(e) = p::check_pin(&c.url, pin, &p::CertView { host, port, fingerprint: cert.fingerprint.clone() }) {
+                            r.ok = false;
+                            r.error = Some(e);
+                        }
+                    }
+                }
+                r
             };
+            if let Some(path) = &pem {
+                let _ = std::fs::remove_file(path);
+            }
             (String::new(), c.name.clone(), r)
         };
         self.test.start(&format!("test of {name}"), job)?;
         *self.testing.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = String::new();
         Ok(format!("Testing {name}\u{2026}"))
+    }
+    /// D-FABLE-10: the certificate the last test of this address showed, from the worker's answer (no request is made here).
+    fn peer_certificate(&self, url: &str) -> Result<p::CertView, String> {
+        match lk(&self.seen).clone() {
+            Some((u, c)) if p::host_and_port(&u) == p::host_and_port(url) => {
+                let (host, port) = p::host_and_port(url).unwrap_or_default();
+                Ok(p::CertView { host, port, fingerprint: c.fingerprint })
+            }
+            _ => Err("The server did not show a certificate in the test.".into()),
+        }
     }
     /// The answer of the test once, as the old page said it; the store keeps the result (the row shows it) as it always did. A test of a connection that is not saved has
     /// no id: nothing is recorded, and a certificate the host showed is named by its fingerprint so the person can compare it.
@@ -554,6 +628,10 @@ pub(crate) struct RealUsbc {
 }
 
 area_port!(RealUsbc);
+
+fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 fn lock(m: &Mutex<Shared>) -> std::sync::MutexGuard<'_, Shared> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -719,6 +797,16 @@ fn full_trust_refusal(level: EngineLevel) -> Option<String> {
     (level.needs_warning() && iyakki_core_api::broker::is_paired_computer_input()).then(|| "Full trust can only be turned on by a person at this computer: a key or tap sent from a paired computer cannot answer the warning.".to_string())
 }
 
+/// Opening the pairing window, or the firewall for it, is the person's own press at the device, never a key or tap a paired computer sent,
+/// not even one that holds the "Trusted dev computer" switch (D-FABLE-04, KI-9701). The sentence names the computer.
+fn pairing_refusal(a: &DevAction) -> Option<String> {
+    if !matches!(a, DevAction::StartPairing | DevAction::StartPairingWith { .. } | DevAction::AllowPairingThroughFirewall) || !iyakki_core_api::broker::is_paired_computer_input() {
+        return None;
+    }
+    let by = iyakki_core_api::guarded::press_in_dispatch().flatten().unwrap_or_else(|| "a paired computer".to_string());
+    Some(format!("Pairing another computer can only be started by a person at this computer: a key or tap sent from {by} cannot open the pairing window or its firewall rule."))
+}
+
 #[cfg(test)]
 mod devtrust_tests {
     use super::*;
@@ -730,6 +818,24 @@ mod devtrust_tests {
         let e = iyakki_core_api::broker::synthetic_input(|| (full_trust_refusal(EngineLevel::Everything), full_trust_refusal(EngineLevel::App), full_trust_refusal(EngineLevel::Patches)));
         assert!(e.0.is_some_and(|m| m.contains("person at this computer")));
         assert!(e.1.is_none() && e.2.is_none(), "the app level has no card and stays as before");
+    }
+
+    /// KI-9701 (D-FABLE-04 b): opening the pairing window or the firewall for it is a person's own press at the device; a key or tap that a
+    /// paired computer sent (even a trusted one) is refused with a sentence naming it, and the refusal is audited by the caller.
+    #[test]
+    fn a_paired_computers_key_cannot_open_the_pairing_window_or_its_firewall_rule() {
+        use iyakki_core_api::guarded::GestureCard;
+        let card = GestureCard::new(std::time::Duration::from_secs(1));
+        for a in [DevAction::StartPairing, DevAction::StartPairingWith { scopes: vec!["input".into()] }, DevAction::AllowPairingThroughFirewall] {
+            assert!(pairing_refusal(&a).is_none(), "a person at the screen: {a:?}");
+            let e = iyakki_core_api::broker::synthetic_input(|| card.dispatch_trusted("laptop", || pairing_refusal(&a)));
+            let e = e.unwrap_or_else(|| panic!("{a:?} was not refused"));
+            assert!(e.contains("laptop") && e.contains("person at this computer"), "{e}");
+        }
+        let other = DevAction::CancelPairing;
+        assert!(iyakki_core_api::broker::synthetic_input(|| pairing_refusal(&other)).is_none(), "closing a window is not opening one");
+        let e = iyakki_core_api::broker::synthetic_input(|| pairing_refusal(&DevAction::StartPairing)).unwrap();
+        assert!(e.contains("a paired computer"), "no press to name: {e}");
     }
 
     #[test]

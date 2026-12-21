@@ -40,6 +40,7 @@ run "golden fixtures: extension snapshot and helper frames (iyakki-webview)" car
 run "golden fixtures: data stores, approvals, access log, views (iyakki-agent)" cargo test -q -p iyakki-agent --lib compat_tests
 run "upgrade and rollback harness lint (iyakki-core-api, qemu-rollback-test.sh)" cargo test -q -p iyakki-core-api --test compat_step6
 run "golden fixtures: approval pins (iyakki-shell)" cargo test -q -p iyakki-shell --lib compat_tests
+run "GPU firmware path: placed at the click, found by the kernel after Install, Repair and every start, never shipped (KI-45501)" dist/release/gpu-firmware-check.sh
 run "test hygiene: no test reads the real HOME (iyakki-agent tests/test_hygiene)" cargo test -q -p iyakki-agent --test test_hygiene
 if [ -n "${IYAKKI_HOME_HYGIENE:-}" ]; then run "test hygiene: cargo test leaves the real home folder alone" dist/release/home-hygiene.sh; fi
 if [ "$fail" != 0 ]; then

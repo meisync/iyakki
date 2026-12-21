@@ -16,6 +16,7 @@ use iyakki_ui_sdk::look::Look;
 
 use super::*;
 
+mod layout;
 mod more;
 
 const SIZES: [(&str, u32, u32); 3] = [("360x740", 360, 740), ("800x480", 800, 480), ("1280x720", 1280, 720)];
@@ -121,7 +122,7 @@ fn the_sentence_being_read_is_shown_and_pause_resume_and_stop_work() {
     let mem = MemVoice::demo();
     let mut h = host(&mem, 800, 700);
     type_text(&mut h, TEXT);
-    tap(&mut h, "Read");
+    tap(&mut h, "Start reading");
     assert!(has_text(&h.record(), "The sun is a star."));
     mem.step();
     h.event(&UiEvent::Tick);
@@ -139,7 +140,7 @@ fn the_sentence_being_read_is_shown_and_pause_resume_and_stop_work() {
     assert!(has_text(&h.record(), "sentence 3 of 3"));
     tap(&mut h, "Stop");
     assert!(!h.app.is_reading());
-    assert!(has_control(&h.record(), "Read"));
+    assert!(has_control(&h.record(), "Start reading"));
     assert_eq!(calls_with(&mem, "read_stop").len(), 1);
 }
 
@@ -207,7 +208,7 @@ fn no_voice_at_all_says_so_and_no_sound_output_points_to_settings() {
     let mem = MemVoice::no_voices();
     let mut h = host(&mem, 800, 700);
     let l = h.record();
-    assert!(has_text(&l, "No reading voice is set up"), "{:?}", l.texts());
+    assert!(has_text(&l, "No reading voice yet") && has_text(&l, "Store, then Setup"), "{:?}", l.texts());
     type_text(&mut h, TEXT);
     ctrl(&mut h, UiKey::Enter);
     assert!(has_text(&h.record(), "No reading voice is set up yet."));
@@ -469,7 +470,7 @@ fn the_page_scrolls_by_wheel_trackpad_keys_and_a_finger() {
     let mem = MemVoice::demo();
     let mut h = host(&mem, 800, 200);
     let l = h.record();
-    let (x, y) = centers(&l, "Voice: Kokoro (this computer)").first().copied().unwrap_or_else(|| panic!("{:?}", names(&l)));
+    let (x, y) = centers(&l, "Text to read aloud").first().copied().unwrap_or_else(|| panic!("{:?}", names(&l)));
     let s = check(&mut h, &Probe::new("the page", Rect::new(0.0, l.height * 0.4, l.width, l.height * 0.6)).at(x, y)).unwrap_or_else(|e| panic!("{e}"));
     assert!(s.steps_to_end > 1, "{s:?}");
 }

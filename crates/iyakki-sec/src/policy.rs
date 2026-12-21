@@ -76,10 +76,12 @@ pub enum App {
     Files,
     /// MACHINES (F-FLEET-33): the Machines switcher of the pair group as a tile of its own, opened by Control + Alt + S and the top bar's switch. Not on the home grid.
     Machines,
+    /// STEREO (F-CAM-31): distances, marks and the road map from a stereo camera, and its guided calibration; beside CAMERAS in the Media group.
+    Stereo,
 }
 
 impl App {
-    pub const ALL: [App; 45] = [App::Chat, App::Rag, App::Mcp, App::Cli, App::Users, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files, App::Machines];
+    pub const ALL: [App; 46] = [App::Chat, App::Rag, App::Mcp, App::Cli, App::Users, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Stereo, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files, App::Machines];
 
     /// The app with this id (or lower-case name), `None` for an app that does not exist (any more).
     pub fn from_id(name: &str) -> Option<App> {
@@ -133,6 +135,7 @@ impl App {
             App::HostFiles => "hostfiles",
             App::Files => "files",
             App::Machines => "machines",
+            App::Stereo => "stereo",
         }
     }
 
@@ -404,7 +407,7 @@ impl Role {
                 browser_max_minutes: 20,
             },
             Role::Operator => Policy {
-                apps: set(&[App::Chat, App::Rag, App::Mcp, App::Cli, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files, App::Machines]),
+                apps: set(&[App::Chat, App::Rag, App::Mcp, App::Cli, App::Settings, App::Runs, App::Edit, App::Browser, App::Mesh, App::Radio, App::Scan, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::LinuxWin, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Stereo, App::Pdf, App::Sample, App::Markdown, App::Firewall, App::HostFiles, App::Files, App::Machines]),
                 cli: CliLevel::Full,
                 fs_read: strs(&["{home}", "/shared"]),
                 fs_write: strs(&["{home}", "/shared"]),
@@ -427,7 +430,7 @@ impl Role {
                 browser_max_minutes: 20,
             },
             Role::User => Policy {
-                apps: set(&[App::Chat, App::Rag, App::Mcp, App::Cli, App::Settings, App::Runs, App::Edit, App::Browser, App::Radio, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Pdf, App::Sample, App::Markdown, App::Files]),
+                apps: set(&[App::Chat, App::Rag, App::Mcp, App::Cli, App::Settings, App::Runs, App::Edit, App::Browser, App::Radio, App::Skills, App::Usage, App::Calendar, App::System, App::Media, App::Inbox, App::Ide, App::Data, App::Tales, App::Store, App::Dash, App::Flows, App::Camera, App::Voice, App::K8s, App::Disks, App::Lab, App::Git, App::Doctor, App::Checkup, App::Learn, App::DevTools, App::Auth, App::Remote, App::Cameras, App::Stereo, App::Pdf, App::Sample, App::Markdown, App::Files]),
                 cli: CliLevel::Restricted,
                 fs_read: strs(&["{home}", "/shared"]),
                 fs_write: strs(&["{home}"]),
@@ -641,6 +644,17 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn stereo_is_an_app_of_the_people_who_may_open_cameras_and_a_guest_may_not() {
+        // F-CAM-31: the STEREO tile (depth from a stereo camera, the guided calibration) goes with the CAMERAS tile
+        assert_eq!(App::from_id("stereo"), Some(App::Stereo));
+        assert_eq!((App::Stereo.id(), App::Stereo.label().as_str()), ("stereo", "STEREO"));
+        for r in [Role::Admin, Role::Operator, Role::User, Role::Guest] {
+            assert_eq!(r.template().apps.contains(&App::Stereo), r.template().apps.contains(&App::Cameras), "{r:?}");
+        }
+        assert!(Role::Admin.template().apps.contains(&App::Stereo));
+    }
 
     #[test]
     fn machines_is_an_app_an_administrator_and_an_operator_may_open_and_a_user_and_a_guest_may_not() {

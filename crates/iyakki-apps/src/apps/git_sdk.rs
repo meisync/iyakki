@@ -904,7 +904,7 @@ impl GitPort for CoreGitPort {
                 rows: p
                     .items
                     .into_iter()
-                    .map(|r| sdk::RepoRow { full_name: r.full_name, description: r.description, default_branch: r.default_branch, private: r.private, updated: r.updated, stars: r.stars, license: r.license, archived: r.archived, fork: r.fork, size_kb: r.size_kb, ssh_url: r.ssh_url })
+                    .map(|r| sdk::RepoRow { full_name: r.full_name, description: r.description, default_branch: r.default_branch, private: r.private, updated: r.updated, stars: r.stars, license: r.license, archived: r.archived, fork: r.fork, size_kb: r.size_kb, ssh_url: r.ssh_url, clone_url: r.https_url, web_url: r.web_url })
                     .collect(),
             })
         })
@@ -1284,19 +1284,21 @@ mod tests {
     }
 
     #[test]
-    fn the_git_screen_on_the_sdk_opens_only_when_the_person_chose_it() {
+    fn the_git_screen_on_the_sdk_opens_by_default_and_the_usual_one_when_the_person_went_back() {
         use crate::apps::sdk_apps::{chosen, set_chosen, tile_for};
         use iyakki_sec::policy::App as P;
         let mut cx = cx_with_admin_store("git-sdk-choice");
         cx.session.user = "amy".into();
         let core = std::sync::Arc::new(iyakki_core_fake::FakeCore::new());
         cx.core = core.clone();
-        assert!(!chosen(&cx, "git") && tile_for(&cx, P::Git).is_none(), "the usual screen is the default");
-        set_chosen(&*core, "amy", "git", true).unwrap();
+        // owner 2026-12-16: the new screens are the default (before: the usual screen was, and the person chose the new ones)
+        assert!(chosen(&cx, "git"), "the new screens are the default");
         assert_eq!(tile_for(&cx, P::Git).map(|t| t.title()), Some("GIT"));
         assert_eq!(tile_for(&cx, P::Git).unwrap().hint(), iyakki_app_git::HINT);
         set_chosen(&*core, "amy", "git", false).unwrap();
-        assert!(tile_for(&cx, P::Git).is_none());
+        assert!(!chosen(&cx, "git") && tile_for(&cx, P::Git).is_none(), "going back opens the usual screen");
+        set_chosen(&*core, "amy", "git", true).unwrap();
+        assert_eq!(tile_for(&cx, P::Git).map(|t| t.title()), Some("GIT"));
     }
 }
 

@@ -832,6 +832,15 @@ pub(crate) mod tests {
         let c = Arc::new(Cluster::new(&d.join("cluster"), clis));
         c.assume_machine(true, true);
         c.start().unwrap();
+        // the stand-in k3s runs until it is stopped: stop it whatever happens below (2026-12-20: it was left running after every run of this test,
+        // and, started from `lcargo`, it kept the build lock open so the next build waited for ever)
+        struct StopAtEnd(Arc<Cluster>);
+        impl Drop for StopAtEnd {
+            fn drop(&mut self) {
+                let _ = self.0.stop();
+            }
+        }
+        let _stop = StopAtEnd(c.clone());
         wait_state(&c, ClusterState::Running);
         assert!(c.sandbox_run_io("python", "print(1)", "a\0b", 20, false, &std::sync::atomic::AtomicBool::new(false)).unwrap_err().contains("input"));
         assert!(c.sandbox_run_io("python", "print(1)", &"x".repeat(MAX_STDIN + 1), 20, false, &std::sync::atomic::AtomicBool::new(false)).is_err());

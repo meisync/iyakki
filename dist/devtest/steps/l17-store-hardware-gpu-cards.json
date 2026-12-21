@@ -1,0 +1,125 @@
+{
+ "name": "l17: Lenovo Legion Pro 5 (AMD and NVIDIA), STORE, Setup, Hardware names both graphics cards and the firmware lines; Software, Hardware section shows the three GPU cards and the Lemonade card; two Details pages are opened and left with Back; nothing is installed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Setup"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "tap": "Hardware"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "GRAPHICS"
+  },
+  {
+   "expect-text": "2 graphics cards with a render node."
+  },
+  {
+   "expect-text": "An NVIDIA card"
+  },
+  {
+   "expect-text": "An AMD card"
+  },
+  {
+   "expect-text": "FIRMWARE"
+  },
+  {
+   "tap": "Software"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "AI SERVERS AND MODELS"
+  },
+  {
+   "expect-text": "Lemonade"
+  },
+  {
+   "expect-text": "Running"
+  },
+  {
+   "scroll": "down 30 at 1280,900"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Details GPU for local models (Vulkan)"
+  },
+  {
+   "expect-control": "Details NVIDIA GPU driver (CUDA)"
+  },
+  {
+   "expect-control": "Details AMD GPU compute (ROCm)"
+  },
+  {
+   "tap": "Details GPU for local models (Vulkan)"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "FACTS"
+  },
+  {
+   "expect-text": "Item id: gpu-vulkan"
+  },
+  {
+   "tap-nth": "Back#2"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "scroll": "down 30 at 1280,900"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "Details NVIDIA GPU driver (CUDA)"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "FACTS"
+  },
+  {
+   "expect-text": "Item id: gpu-nvidia"
+  },
+  {
+   "tap-nth": "Back#2"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

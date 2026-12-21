@@ -350,6 +350,14 @@ impl SettingsHostApp {
         self.rail.unwrap_or(w < 720.0)
     }
 
+    /// The height of the page's own title row above the panel (the panel is drawn that far below the top of the right side, through an offset canvas): the draw and the
+    /// pointer events of the page both use it, so a place the page is told is a place in its own drawing (KI-42700: the slider tracks were missed by that much).
+    fn page_head(m: &iyakki_ui_sdk::size::Metrics) -> f32 {
+        let g = m.gutter();
+        let size = m.size(TypeRole::Title);
+        g + m.leading(size) + m.gap(Space::Sm)
+    }
+
     fn left_width(&self, w: f32, em: f32) -> f32 {
         if self.rail_on(w) {
             (em * 4.2).max(60.0)
@@ -394,6 +402,16 @@ impl UiApp for SettingsHostApp {
 
     fn hint(&self) -> String {
         HINT.to_string()
+    }
+
+    /// KI-26600: the title of the page on show (what `iyakki dev state` calls `page`); empty while no page is open. A page the account may not use is
+    /// not named (the screen says it is not offered, and the name would tell what the account cannot see).
+    fn page(&self) -> String {
+        match &self.shown {
+            Shown::Panel(i) => self.registry.panels().get(*i).map(|p| p.title()).unwrap_or_default(),
+            Shown::Classic(item) => self.registry.page_title(item.strip_prefix("tab:").unwrap_or(item)),
+            Shown::Nothing | Shown::Hidden(_) => String::new(),
+        }
     }
 
     /// F-SDK-7521: the search box has the keyboard, or a page has the keys (its own fields and keys); otherwise the host's walk does (Tab leaves the search).
@@ -614,15 +632,18 @@ impl UiApp for SettingsHostApp {
                 if !wide && !self.narrow_page {
                     return Flow::Stay;
                 }
+                // the page is drawn right of the list (when they sit side by side) and below its own title row: a place the page is told is shifted by both
+                let (dx, dy) = (if wide { left_w } else { 0.0 }, Self::page_head(&cx.metrics()));
                 let shifted = match other {
-                    UiEvent::Pointer(p) if wide => {
+                    UiEvent::Pointer(p) => {
                         let mut p = *p;
-                        p.x -= left_w;
+                        p.x -= dx;
+                        p.y -= dy;
                         UiEvent::Pointer(p)
                     }
-                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::Tap { x, y }) if wide => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::Tap { x: x - left_w, y: *y }),
-                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::LongPress { x, y }) if wide => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::LongPress { x: x - left_w, y: *y }),
-                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::DragStart { x, y }) if wide => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::DragStart { x: x - left_w, y: *y }),
+                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::Tap { x, y }) => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::Tap { x: x - dx, y: y - dy }),
+                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::LongPress { x, y }) => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::LongPress { x: x - dx, y: y - dy }),
+                    UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::DragStart { x, y }) => UiEvent::Gesture(iyakki_ui_sdk::event::Gesture::DragStart { x: x - dx, y: y - dy }),
                     e => e.clone(),
                 };
                 // a tap in the page gives the page the keys (KI-13403: after the list had them, Esc in a page's open dialog left Settings instead of closing the dialog)
@@ -714,7 +735,7 @@ impl UiApp for SettingsHostApp {
                 // the page's own title above the panel, with room above it (a panel draws from its own top edge, flush with the bar)
                 let g = m.gutter();
                 let size = m.size(TypeRole::Title);
-                let head = g + m.leading(size) + m.gap(Space::Sm);
+                let head = Self::page_head(&m);
                 let title = panel.title();
                 let line = fit(canvas, size, &title, TextStyle::Bold, (r.w - 2.0 * g).max(0.0));
                 canvas.text(r.x + g, r.y + g, size, th.text, &line, TextStyle::Bold);

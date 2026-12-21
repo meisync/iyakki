@@ -235,3 +235,21 @@ fn the_shared_constants_have_the_values_the_protocol_needs() {
     assert_eq!(DEFAULT_MODEL, "gemini-3.8-live");
     assert!(LIVE_PATH.ends_with("BidiGenerateContent"));
 }
+
+#[test]
+fn the_default_start_key_depends_on_the_keyboard_and_a_picked_key_always_wins() {
+    assert_eq!(effective_key("Super+V", false), "Super+V", "a PC keyboard keeps the default");
+    assert_eq!(effective_key("Super+V", true), "Ctrl+Alt+V", "on a Mac keyboard Command is Super and Command+V is paste");
+    assert_eq!(effective_key(MAC_DEFAULT_KEY, true), "Ctrl+Alt+V");
+    for k in ["Super+G", "Ctrl+Alt+G", "Ctrl+Shift+Space", "Super+Shift+V"] {
+        assert_eq!(effective_key(k, true), k, "a picked key is kept on a Mac keyboard");
+        assert_eq!(effective_key(k, false), k);
+    }
+    assert!(!MAC_DEFAULT_KEY.contains("Super"));
+}
+
+#[test]
+fn a_space_chord_without_super_is_a_valid_start_key() {
+    assert_eq!(valid_shortcut("ctrl+shift+space").unwrap(), "Ctrl+Shift+Space");
+    assert!(valid_shortcut("Ctrl+Spacebar").is_err());
+}

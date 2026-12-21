@@ -195,8 +195,8 @@ fn machine(tag: &str) -> Machine {
     let stop = Arc::new(AtomicBool::new(false));
     let l2 = TcpListener::bind("127.0.0.1:0").unwrap();
     let remote_addr = l2.local_addr().unwrap().to_string();
-    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, rpc: Some(host.clone()), appevents: None, ctx: CallContext::remote("ui", Transport::LocalSocket, &[WireScope::SETTINGS_READ]) };
-    let served2 = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, rpc: Some(host), appevents: None, ctx: CallContext::remote("chat", Transport::Relay, &[WireScope::SETTINGS_READ]) };
+    let served = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: Some(host.clone()), appevents: None, ctx: CallContext::remote("ui", Transport::LocalSocket, &[WireScope::SETTINGS_READ]) };
+    let served2 = Served { hello: settings_hello("rpc", RateLimit { calls: 100_000, per_ms: 1000 }), settings: None, vault: None, flows: None, assistant: None, cameras: None, stereo: None, rpc: Some(host), appevents: None, ctx: CallContext::remote("chat", Transport::Relay, &[WireScope::SETTINGS_READ]) };
     let s2 = stop.clone();
     let thread = Some(std::thread::spawn(move || serve(l, Arc::new(served), s2).unwrap()));
     let s3 = stop.clone();
@@ -1416,7 +1416,7 @@ fn the_program_publishes_the_tools_of_its_open_apps_and_answers_the_calls_the_co
     ann.answer("ann", &got.id, Ok("Page 1 of 3.".into())).unwrap();
     assert_eq!(call.join().unwrap().unwrap(), "Page 1 of 3.");
     let a = lines(&m);
-    assert!(a.iter().any(|l| l.starts_with("apptools.publish ann 2 of 3 tools taken, the rest do not fit via the UI program")), "{a:?}");
+    assert!(a.iter().any(|l| l.starts_with("apptools.publish ann 2 of 3 tools taken, the rest do not fit (left out: pdf__bad name!)")), "{a:?}");
     assert!(a.iter().any(|l| l.starts_with(&format!("apptools.answer ann {} via the UI program: done", got.id))), "{a:?}");
     assert!(!a.iter().any(|l| l.contains("never in a log") || l.contains("Page 1")), "an argument and an answer are never in the log: {a:?}");
 }
@@ -1569,4 +1569,26 @@ fn an_sdk_apps_files_name_the_app_hold_the_person_and_ask_before_the_home() {
     assert!(a.iter().any(|l| l.starts_with("app.files.asked ann") && l.contains("notes") && l.contains("Documents")), "{a:?}");
     assert!(a.iter().any(|l| l.starts_with("app.files.answered ann") && l.contains("edit") && l.contains("yes") && l.contains("done")), "{a:?}");
     assert!(!a.iter().any(|l| l.contains("the private text")), "the text of a save is never in the log: {a:?}");
+}
+
+// F-PERF-06: the program publishes the tools of its open apps every few seconds. Every call wrote an audit line (a hash-chained append: a disk write on an idle machine, 256 tools,
+// about 570 bytes every 5 s, seen on the QEMU image 2026-12-20). The audit now says the list when it CHANGES; the call itself still counts as "the program is there".
+#[test]
+fn publishing_the_same_tools_again_is_audited_once_and_a_changed_list_again() {
+    let m = machine("apptools-same");
+    let ann = remote_app_tools(&signed_in(&m, "ann"), 0);
+    let one = [pdf_tool("pdf_view_status", false), pdf_tool("pdf_view_open", true)];
+    for _ in 0..5 {
+        assert_eq!(ann.publish("ann", &one).unwrap(), 2);
+    }
+    let count = |m: &Machine| lines(m).iter().filter(|l| l.starts_with("apptools.publish ann")).count();
+    assert_eq!(count(&m), 1, "five identical publishes make one audit line: {:?}", lines(&m));
+    assert_eq!(ann.publish("ann", &[pdf_tool("pdf_view_status", false)]).unwrap(), 1);
+    assert_eq!(count(&m), 2, "a different list is audited");
+    assert_eq!(ann.publish("ann", &one).unwrap(), 2);
+    assert_eq!(count(&m), 3, "going back to the first list is a change too");
+    // another person's identical list is her own change, not the first one's
+    let gus = remote_app_tools(&signed_in(&m, "gus"), 0);
+    gus.publish("gus", &one).unwrap();
+    assert_eq!(lines(&m).iter().filter(|l| l.starts_with("apptools.publish gus")).count(), 1);
 }

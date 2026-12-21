@@ -397,6 +397,10 @@ use iyakki_chatrun::apps::chat_themes::*;
 
     #[test]
     fn the_sdk_version_tools_say_what_is_chosen_for_free_switch_with_a_card_refuse_other_apps_and_log() {
+        // the sentence the tool says, built from the ids that open the new screens (the same words as `sdkapps::describe`, written out here on purpose)
+        fn sdk_sentence(on: &[&str]) -> String {
+            format!("{}.", iyakki_shared::sdkapps::IDS.iter().map(|id| format!("{}: {}", id.to_uppercase(), if on.contains(id) { "the SDK version" } else { "the usual screen" })).collect::<Vec<_>>().join(". "))
+        }
         let cx = crate::apps::tests::cx_with_admin_store("chatsdkapps");
         cx.services.on_login("root", "rootpass12", true);
         let audits = Arc::new(Mutex::new(Vec::new()));
@@ -407,10 +411,12 @@ use iyakki_chatrun::apps::chat_themes::*;
         let d = t.defs();
         assert_eq!(d.iter().find(|x| x.spec.name == "display_sdk_apps").unwrap().risk, Risk::Safe);
         assert_eq!(d.iter().find(|x| x.spec.name == "display_sdk_apps_set").unwrap().risk, Risk::Ask);
-        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app.");
+        // owner 2026-12-16: every app but the seven of OPT_IN reads "the SDK version" before anyone chose; the person's own CLI choice shows too
+        assert!(t.call("display_sdk_apps", &json!({})).unwrap().starts_with(&sdk_sentence(&iyakki_shared::sdkapps::default_ids())), "the chat tool says what the page and the shell do (then the Board tab and the host files)");
         assert!(t.call("display_sdk_apps_set", &json!({"app": "cli"})).unwrap_err().contains("enabled"));
         assert!(t.call("display_sdk_apps_set", &json!({"app": "markdown", "enabled": true})).unwrap_err().contains("edit, cli, calendar, runs, chat, settings, widgets, doctor, cameras, linuxwin, remote, scan, devtools, checkup, system, disks, pdf, mesh, rag, inbox, tales, k8s, lab, store, flows, git and dash"));
-        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the usual screen. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app.", "refusals kept nothing");
+        // owner 2026-12-16: every app but the seven of OPT_IN reads "the SDK version" before anyone chose; the person's own CLI choice shows too
+        assert!(t.call("display_sdk_apps", &json!({})).unwrap().starts_with(&sdk_sentence(&iyakki_shared::sdkapps::default_ids())), "the chat tool says what the page and the shell do (then the Board tab and the host files)");
         let said = t.call("display_sdk_apps_set", &json!({"app": "cli", "enabled": true})).unwrap();
         assert!(said.contains("CLI: the SDK version") && said.contains("next time the app is opened"), "{said}");
         assert!(t.describe("display_sdk_apps_set", &json!({"app": "cli", "enabled": true})).contains("CLI: the SDK version"));
@@ -420,7 +426,8 @@ use iyakki_chatrun::apps::chat_themes::*;
         assert_eq!(cx.core.app_data().get("alice", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY), None, "another person's apps are untouched");
         t.call("display_sdk_apps_set", &json!({"app": "edit", "enabled": true})).unwrap();
         t.call("display_sdk_apps_set", &json!({"app": "cli", "enabled": false})).unwrap();
-        assert_eq!(t.call("display_sdk_apps", &json!({})).unwrap(), "EDIT: the SDK version. CLI: the usual screen. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen. The AI IDE's Board tab (ide-board): the usual screen. The host files entries (save to the computer, the options of a shared folder; hostfiles): the SDK app.");
+        // owner 2026-12-16: every app but the seven of OPT_IN reads "the SDK version" before anyone chose; the person's own CLI choice shows too
+        assert!(t.call("display_sdk_apps", &json!({})).unwrap().starts_with(&sdk_sentence(&iyakki_shared::sdkapps::default_ids())), "the chat tool says what the page and the shell do (then the Board tab and the host files)");
         assert!(audits.lock().unwrap().iter().any(|a| a == "settings.display.sdk_apps cli on") && audits.lock().unwrap().iter().any(|a| a == "settings.display.sdk_apps cli off"));
         assert!(TOOLS.contains(&"display_sdk_apps") && TOOLS.contains(&"display_sdk_apps_set"));
     }

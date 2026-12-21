@@ -1,0 +1,143 @@
+# lane dev9 (2026-12-16, Mac mini 2018 macmini-disk): the Git app on a throw-away repository made by dist/devtest/d9_git_fixture.py (d9git, three commits, origin a bare repository on the device's own disk that is two commits ahead)
+# ONE-SHOT per fixture: it commits, amends and branches; run dist/devtest/d9_git_fixture.py again (after `iyakki dev files rm -r` of d9git and d9remote.git in Repositories) to run it twice. Nothing leaves the computer.
+name: d9-git-local-repo-writes
+devices: real
+restore: none (the fixture repository d9git is the test's own; no other repository is touched)
+doc: Git app, d9git: the status line says 2 commits to pull, Amend of a commit that origin/main already has is refused (never a force-push), the diff of a changed file, Stage parts of the chosen file (one of two parts staged), Commit with a paragraph and sign-off, Stage all, Amend and sign off, Ahead 1 behind 2, New branch and Switch with their cards, Fetch of a local-path origin refused in words (F-SDK-947, 1522, 2104)
+row: F-SDK-947 F-SDK-1522 F-SDK-2104
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button GIT
+click GIT
+wait app=GIT
+pause 2
+skip-unless-button d9git
+click d9git
+pause 3
+shot behind
+expect-state-text on main · tracks origin/main
+expect-state-text 2 commits to pull
+expect-state-text M
+click More
+pause 1
+click Amend the last commit
+pause 2
+text x
+click Review
+pause 2
+shot amend-refused
+expect-state-text already on origin/main
+expect-state-text force-push, which this app never does
+click Cancel
+pause 1
+click a.txt
+pause 3
+shot diff
+expect-state-text M \+2 -2
+expect-state-text Side by side
+key Escape
+pause 2
+click More
+pause 1
+click Stage parts of the chosen file
+pause 3
+shot parts
+expect-state-text 0 of 2 chosen
+expect-state-text Part 1: @@ -1,6 \+1,6 @@
+expect-state-text Part 2: @@ -32,7 \+32,7 @@
+click Part 1: @@ -1,6 +1,6 @@
+pause 2
+expect-state-text 1 of 2 chosen
+click Stage chosen parts
+pause 2
+expect-state-text Stage 1 part of a.txt
+expect-state-text The rest of the file stays unstaged
+key Enter
+pause 4
+shot parts-staged
+expect-state-text Staged 1 part of a.txt
+key Escape
+pause 2
+shot one-part-staged
+expect-state-text staged \+ more
+click Commit
+pause 2
+text d9: first part of a.txt
+key Tab
+text Details paragraph under the summary.
+click Review
+pause 3
+shot commit-card
+expect-state-text Commit 1 file on main
+expect-state-text Message: d9: first part of a.txt
+expect-state-text Nothing is pushed
+expect-state-text Commit and sign off
+click Commit and sign off
+pause 6
+shot committed
+expect-state-text Committed [0-9a-f]+ on main
+expect-state-text 1 ahead, 2 behind: pull before you push
+click Stage all
+pause 2
+expect-state-text Stage 2 files
+key Enter
+pause 4
+expect-state-text Staged 2 files
+click More
+pause 1
+click Amend the last commit
+pause 2
+text d9: a.txt and e.txt (amended)
+click Review
+pause 3
+shot amend-card
+expect-state-text Replace the last commit
+expect-state-text 2 files join it
+expect-state-text Amend and sign off
+click Amend and sign off
+pause 6
+shot amended
+expect-state-text Amended: the last commit is now [0-9a-f]+ on main
+expect-state-text 1 ahead, 2 behind: pull before you push
+click More
+pause 1
+click Branches
+pause 3
+click New branch
+pause 2
+text d9-lane
+click Review
+pause 3
+shot branch-card
+expect-state-text Make branch d9-lane from main and switch to it
+click Create and switch
+pause 5
+shot branch-made
+expect-state-text Created d9-lane and switched to it
+key Escape
+pause 2
+expect-state-text on d9-lane
+click More
+pause 1
+click Branches
+pause 3
+click main
+pause 1
+click Switch
+pause 2
+expect-state-text Switch from d9-lane to main
+key Enter
+pause 4
+expect-state-text Switched to main
+key Escape
+pause 2
+expect-state-text on main
+click More
+pause 1
+click Fetch
+pause 2
+key Enter
+pause 4
+shot fetch-refused
+expect-state-text not a repository address

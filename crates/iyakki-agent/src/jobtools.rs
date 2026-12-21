@@ -27,6 +27,43 @@ pub const JOB_TOOLS: [&str; 7] = ["job_start", "job_status", "job_tail", "job_li
 /// The same advice as a line of an external agent's instructions (Claude Code and the others reach the tools as `mcp__iyakki__*`).
 pub const EXTERNAL_RULE: &str = "For anything you expect to take more than about 30 seconds (SDK or emulator installs, big builds, downloads, long test runs, servers) call mcp__iyakki__job_start instead of running it in a foreground shell: a foreground command dies when this session ends, and the person cannot see it. A job runs detached, shows in the Jobs strip with progress and Log and Stop buttons, and survives this chat; it stops when the person signs out unless job_start was given keep_after_sign_out (or job_keep marks it). Do not poll with sleep or until-loops: use mcp__iyakki__job_wait (up to 60 s) or job_status, read output with job_tail, check job_list before starting the same job again.";
 
+/// KI-48322: the package manager and step of a command line that installs or builds third-party code (the sources of a cloned repository)
+/// on this computer: `npm ci`, `yarn install`, `pip install`, `cargo build` ... `None` for anything else.
+pub fn third_party_build(line: &str) -> Option<String> {
+    let words: Vec<&str> = line.split(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|' | '(' | ')')).filter(|w| !w.is_empty()).collect();
+    for (i, w) in words.iter().enumerate() {
+        let prog = w.rsplit('/').next().unwrap_or(w);
+        let rest = &words[i + 1..];
+        let next = rest.iter().take(4).copied();
+        let steps: &[&str] = match prog {
+            "npm" | "yarn" | "pnpm" | "bun" => &["install", "ci", "i", "add", "build", "run"],
+            "pip" | "pip3" | "pipenv" | "poetry" | "uv" => &["install", "sync"],
+            "cargo" => &["build", "install"],
+            "go" => &["build", "install", "get"],
+            "mvn" | "gradle" | "gradlew" => &["install", "build", "package", "assemble"],
+            "bundle" | "composer" => &["install"],
+            _ => continue,
+        };
+        // `npm run test` is not an install or a build; `npm run build` is
+        let hit = next.clone().find(|n| steps.contains(n));
+        if let Some(step) = hit {
+            if step == "run" && !rest.iter().take(4).any(|n| n.starts_with("build") || *n == "compile" || *n == "install") {
+                continue;
+            }
+            return Some(format!("{prog} {step}"));
+        }
+    }
+    None
+}
+
+/// KI-48322: with a cluster connected, installing and building third-party code belongs in a pod (`image_build`, or a build Job in the developer
+/// namespace), not on this computer itself.
+pub fn build_redirect(connected: Option<&str>, line: &str) -> Option<String> {
+    connected?;
+    let step = third_party_build(line)?;
+    Some(format!("`{step}` would run the install or build scripts of a downloaded project on this computer itself, outside a pod. Build it in the cluster instead: image_builder_status, then image_build (a Dockerfile in the folder; the build runs in a pod and the result is an image for deploy_load), or a build Job in your developer namespace. A job here is for your own tools and long downloads"))
+}
+
 pub fn is_job_tool(n: &str) -> bool {
     JOB_TOOLS.contains(&n)
 }
@@ -240,7 +277,8 @@ impl Tools for JobTools {
     fn preview(&self, name: &str, args: &Value) -> Option<String> {
         if name == "job_start" {
             let (cmd, cwd, _) = self.plan(args).ok()?;
-            return Some(format!("{}\nfolder: {}\nIt runs detached and keeps going when the chat ends; you can watch and stop it in the Jobs strip.", cmd.text(), cwd.display()));
+            let note = third_party_build(&cmd.text()).map(|s| format!("\nNOTE: `{s}` runs the scripts of the project's packages ON THIS COMPUTER, in your account, not in a pod (a cloned repository's install and build steps are third-party code). To build it in the cluster instead, say no and use image_build.")).unwrap_or_default();
+            return Some(format!("{}\nfolder: {}\nIt runs detached and keeps going when the chat ends; you can watch and stop it in the Jobs strip.{note}", cmd.text(), cwd.display()));
         }
         if is_job_tool(name) { None } else { self.inner.preview(name, args) }
     }
@@ -261,6 +299,9 @@ impl Tools for JobTools {
         };
         if let Err(e) = guard {
             return Some(e);
+        }
+        if let Some(why) = build_redirect(connected.as_deref(), &cmd.text()) {
+            return Some(why);
         }
         if !self.any_host() {
             return Some("a job can reach any server, so only an account allowed to reach every host may start one".into());

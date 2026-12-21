@@ -360,6 +360,13 @@ pub fn reach<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) -> Vec<
 /// answer, for a device paired by address as well as by name. Nothing an announcement says is trusted: every address it gives goes
 /// through `attempt`, the pinned-certificate check, and a device whose certificate differs is refused.
 pub fn reach_by_key<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) -> Vec<String>, by_key: &dyn Fn(&str) -> Vec<String>, attempt: &mut dyn FnMut(&str) -> Result<T, String>, note: &mut dyn FnMut(&str)) -> Result<T, String> {
+    reach_by_key_sweep(d, home, resolver, by_key, &|_| super::findbykey::Sweep { addrs: vec![], said: String::new() }, attempt, note)
+}
+
+/// [`reach_by_key`] with a last way to find a device that moved: when the name and the key announcement found nothing (a network that blocks
+/// multicast), `sweep` looks at the private network for the saved certificate (`findbykey`). It runs only then, never for a call that
+/// succeeded; every address it returns still goes through `attempt`, the pinned-certificate check.
+pub fn reach_by_key_sweep<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) -> Vec<String>, by_key: &dyn Fn(&str) -> Vec<String>, sweep: &dyn Fn(&Device) -> super::findbykey::Sweep, attempt: &mut dyn FnMut(&str) -> Result<T, String>, note: &mut dyn FnMut(&str)) -> Result<T, String> {
     let named = iyakki_core_local::devscan::is_local_name(&d.host);
     // only an IP address can be replaced by one found in an announcement; a DNS name is the person's own choice
     let is_ip = d.host.parse::<std::net::IpAddr>().is_ok();
@@ -397,25 +404,37 @@ pub fn reach_by_key<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) 
             found.push(ip);
         }
     }
+    let mut swept = false;
+    let mut looked = String::new();
+    if found.is_empty() {
+        let s = sweep(d);
+        looked = s.said;
+        swept = !s.addrs.is_empty();
+        found = s.addrs;
+    }
     if found.is_empty() {
         if let Some((a, _)) = &other {
-            return Err(different_machine(d, a));
+            return Err(with_looked(different_machine(d, a), &looked));
         }
-        return Err(if named {
+        return Err(with_looked(if named {
             if last.is_empty() { format!("cannot find {} on the local network (is the device on, on the same network, and announcing its name?)", d.host) } else { format!("{last}; and {} did not answer on the local network", d.host) }
         } else {
             format!("{last}; no device announcing this device's key was found on the local network either (is developer mode on, and the device on the same network?)")
-        });
+        }, &looked));
     }
     for ip in found.iter().filter(|ip| Some(*ip) != first.as_ref()) {
         match attempt(ip) {
             Ok(v) => {
+                let how = if swept { " (found by looking at the local network)" } else { "" };
                 match &first {
-                    Some(old) => note(&format!("{} moved from {old} to {ip}", d.name)),
-                    None => note(&format!("{} is at {ip}", d.host)),
+                    Some(old) => note(&format!("{} moved from {old} to {ip}{how}", d.name)),
+                    None => note(&format!("{} is at {ip}{how}", d.host)),
                 }
                 if let Some(h) = home {
                     let _ = h.set_moved(&d.name, ip);
+                    if swept {
+                        super::findbykey::record_move(h, &d.name, first.as_deref().unwrap_or(&d.host), ip, crate::clock::now_unix());
+                    }
                 }
                 return Ok(v);
             }
@@ -432,6 +451,11 @@ pub fn reach_by_key<T>(d: &Device, home: Option<&Home>, resolver: &dyn Fn(&str) 
         Some((ip, false)) => Err(different_machine(d, &ip)),
         None => Err(last),
     }
+}
+
+/// The error with what the sweep looked at, when it ran.
+fn with_looked(e: String, looked: &str) -> String {
+    if looked.is_empty() { e } else { format!("{e}; {looked}") }
 }
 
 /// The words the pinned-certificate check uses when the certificate is not the paired one.
@@ -920,7 +944,7 @@ impl DevClient {
         let d = &self.device;
         let mut h = auth::sign_headers(&self.key, method, path, query, body, &d.fingerprint, crate::clock::now_unix())?;
         h.push(("Content-Type".into(), "application/octet-stream".into()));
-        reach_by_key(d, self.home.as_ref(), &resolve_local, &find_by_key, &mut |host| https(host, d.port, Some(&d.fingerprint), method, &target(path, query), &h, body, self.timeout), &mut |n| crate::qeprintln!("{n}"))
+        reach_by_key_sweep(d, self.home.as_ref(), &resolve_local, &find_by_key, &super::findbykey::sweep, &mut |host| https(host, d.port, Some(&d.fingerprint), method, &target(path, query), &h, body, self.timeout), &mut |n| crate::qeprintln!("{n}"))
     }
 
     /// A signed request whose answer is JSON (the device's error sentence on failure).
@@ -948,7 +972,7 @@ impl DevClient {
         let path = "/v1/dev/core/events/stream";
         let mut h = auth::sign_headers(&self.key, "POST", path, &[], text.as_bytes(), &d.fingerprint, crate::clock::now_unix())?;
         h.push(("Content-Type".into(), "application/json".into()));
-        reach_by_key(d, self.home.as_ref(), &resolve_local, &find_by_key, &mut |host| https_stream(host, d.port, Some(&d.fingerprint), "POST", path, &h, text.as_bytes(), Duration::from_secs(30), &mut *on_line), &mut |n| crate::qeprintln!("{n}")).map(|_| ())
+        reach_by_key_sweep(d, self.home.as_ref(), &resolve_local, &find_by_key, &super::findbykey::sweep, &mut |host| https_stream(host, d.port, Some(&d.fingerprint), "POST", path, &h, text.as_bytes(), Duration::from_secs(30), &mut *on_line), &mut |n| crate::qeprintln!("{n}")).map(|_| ())
     }
 
     /// Like [`DevClient::call`] but keeps the status and the JSON of a refusal (for the `have` of a resumable push).

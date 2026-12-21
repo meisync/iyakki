@@ -243,7 +243,7 @@ The engine is read only from a store source the person pinned, over https. A sto
 public roots refuse. The Store therefore pins the server's certificate beside the catalog key, per source.
 
 Serve a test store (on the AMD PC or a Mac; the store server makes its own self-signed identity when it is started with `--tls`, see docs/development/STORE-SERVER.md,
-or use any https server with a self-signed certificate that has the host's IP or name as a subject alternative name):
+or use any https server whose self-signed certificate has the host's IP or name as a subject alternative name and `basicConstraints=CA:FALSE` (a CA certificate is refused as a server certificate, KI-16421; the server must also send a TLS close_notify):
 
 1. Put the engine folder (`browser/aarch64/engine.json`, `engine.tar.zst`, section 9) and a signed `catalog.json` under the server's root.
 2. On the Pi 5, Store, Settings, Add a catalog: type `https://<host>:<port>/`. The card shows two fingerprints: the catalog key's and, as a second line, the

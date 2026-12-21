@@ -43,11 +43,24 @@ pub struct TabStrip {
     selected: usize,
     style: Style,
     changed: Option<usize>,
+    /// An icon name (see `icons::NAMES`) per label, drawn before it; a tab with no room for both is its icon alone (lane labcam).
+    icons: Vec<Option<String>>,
 }
 
 impl TabStrip {
     fn make(base: u32, labels: &[&str], style: Style) -> TabStrip {
-        TabStrip { base, labels: labels.iter().take(MAX_TABS).map(|s| s.to_string()).collect(), selected: 0, style, changed: None }
+        TabStrip { base, labels: labels.iter().take(MAX_TABS).map(|s| s.to_string()).collect(), selected: 0, style, changed: None, icons: Vec::new() }
+    }
+
+    /// Icons for the tabs in order ("" for a tab without one). A tab too narrow for the picture and the words shows the picture alone and keeps its
+    /// name for the screen reader and for `input click`.
+    pub fn with_icons(mut self, icons: &[&str]) -> TabStrip {
+        self.icons = icons.iter().map(|n| if n.is_empty() { None } else { Some(n.to_string()) }).collect();
+        self
+    }
+
+    fn icon_of(&self, i: usize) -> Option<&str> {
+        self.icons.get(i).and_then(|n| n.as_deref())
     }
 
     /// A strip of tabs (the first one chosen).
@@ -138,7 +151,21 @@ impl TabStrip {
         let sl = m.size(TypeRole::Label);
         let h = m.control_h().max(sl + 2.0 * m.gap(Space::Sm));
         let g = if self.style == Style::Segmented { 0.0 } else { m.gap(Space::Xs) };
-        let natural: Vec<f32> = self.labels.iter().map(|l| (c.measure(sl, l, TextStyle::Bold) + 2.0 * m.gap(Space::Lg)).max(m.em(EM_MIN)).min(w)).collect();
+        let side = m.font(m.tokens.glyph());
+        // a tab with a picture is wider by the picture and a gap; when that is more than the strip, the tab is the picture alone (square)
+        let natural: Vec<f32> = self
+            .labels
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let text = (c.measure(sl, l, TextStyle::Bold) + 2.0 * m.gap(Space::Lg)).max(m.em(EM_MIN));
+                if self.icon_of(i).is_none() {
+                    return text.min(w);
+                }
+                let both = text + side + m.gap(Space::Xs);
+                if both <= w { both } else { h.max(side + 2.0 * m.gap(Space::Sm)).min(w) }
+            })
+            .collect();
         // greedy lines
         let mut lines: Vec<Vec<usize>> = vec![Vec::new()];
         let mut used = 0.0;
@@ -196,7 +223,12 @@ impl TabStrip {
         for (i, label) in self.labels.iter().enumerate() {
             let r = Rect::new(area.x + rects[i].x, area.y + rects[i].y, rects[i].w, rects[i].h);
             let on = i == self.selected;
-            let t = fit(c, sl, label, TextStyle::Bold, (r.w - 2.0 * m.gap(Space::Sm)).max(0.0));
+            let side = m.font(m.tokens.glyph());
+            let icon = self.icon_of(i);
+            let full = c.measure(sl, label, TextStyle::Bold);
+            // the picture alone when the words and the picture do not both fit
+            let alone = icon.is_some() && full + side + m.gap(Space::Xs) + 2.0 * m.gap(Space::Sm) > r.w;
+            let t = if alone { String::new() } else { fit(c, sl, label, TextStyle::Bold, (r.w - 2.0 * m.gap(Space::Sm) - if icon.is_some() { side + m.gap(Space::Xs) } else { 0.0 }).max(0.0)) };
             let tw = c.measure(sl, &t, TextStyle::Bold);
             let material = m.skin.controls == ControlStyle::Material;
             let rad = if material { r.h / 2.0 } else { m.tokens.radius_for(Radius::Md, r.h) };
@@ -226,7 +258,14 @@ impl TabStrip {
                     c.rect(Rect::new(r.x, r.bottom() - m.line(Line::Thick), r.w, m.line(Line::Thick)), th.accent);
                 }
             }
-            c.text(r.x + ((r.w - tw) / 2.0).max(0.0), r.y + ((r.h - sl) / 2.0).max(0.0), sl, ink, &t, TextStyle::Bold);
+            let lead = if icon.is_some() { side + if alone { 0.0 } else { m.gap(Space::Xs) } } else { 0.0 };
+            let x0 = r.x + ((r.w - tw - lead) / 2.0).max(0.0);
+            if let Some(n) = icon {
+                c.icon_weighted(n, Rect::new(x0, r.y + (r.h - side) / 2.0, side, side), ink, m.skin.icon_weight);
+            }
+            if !alone {
+                c.text(x0 + lead, r.y + ((r.h - sl) / 2.0).max(0.0), sl, ink, &t, TextStyle::Bold);
+            }
             c.hit(r, Hit::new(self.base + i as u32, label.clone(), Role::Tab).with_state(if on { Hit::SELECTED } else { 0 }));
         }
         used

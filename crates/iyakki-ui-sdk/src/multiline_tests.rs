@@ -429,6 +429,56 @@ fn a_lit_stretch_is_drawn_under_the_text_kept_in_view_and_put_out_with_none() {
     assert_ne!(off.to_text(), lit.to_text());
 }
 
+// F-VOICE-04 (word highlight, test first): the word being said is drawn over the lit sentence, inside it, in a stronger colour, on wrapped lines too.
+fn lit_rects(d: &DisplayList) -> Vec<(Rect, [u8; 4])> {
+    d.ops.iter().filter_map(|o| if let crate::list::Op::Rect(r, c) = o { (r.h > 8.0 && r.w > 6.0).then_some((*r, *c)) } else { None }).collect()
+}
+
+#[test]
+fn the_word_being_said_is_drawn_inside_the_lit_sentence_in_its_own_colour_and_goes_out_with_none() {
+    let mut t = MultiLine::new(BASE, "Text");
+    t.min_rows = 4;
+    t.max_rows = 4;
+    t.set("First one here. The brave little boat sailed on and on and on across the quiet moonlit water.");
+    let sentence = (16, 16 + "The brave little boat sailed on and on and on across the quiet moonlit water.".chars().count());
+    t.set_mark(Some(sentence));
+    let sentence_only = draw(&mut t, 300.0, 400.0, false, 1.0);
+    assert_eq!(t.word_mark(), None);
+    let word = (20, 25);
+    t.set_word_mark(Some(word));
+    assert_eq!(t.word_mark(), Some(word));
+    let with_word = draw(&mut t, 300.0, 400.0, false, 1.0);
+    assert_ne!(with_word.to_text(), sentence_only.to_text());
+    let (before, after) = (lit_rects(&sentence_only), lit_rects(&with_word));
+    assert_eq!(after.len(), before.len() + 1, "one more rectangle: the word\n{before:?}\n{after:?}");
+    let extra: Vec<_> = after.iter().filter(|a| !before.contains(a)).collect();
+    assert_eq!(extra.len(), 1);
+    let (wr, wc) = *extra[0];
+    assert!(before.iter().any(|(r, _)| wr.x >= r.x - 0.5 && wr.right() <= r.right() + 0.5 && (wr.y - r.y).abs() < 1.0), "the word sits inside the sentence's own rectangle on its line: {wr:?}");
+    assert!(before.iter().all(|(_, c)| *c != wc), "the word has a colour of its own");
+    assert_eq!(with_word.a11y().len(), sentence_only.a11y().len(), "the light adds no control");
+    t.set_word_mark(None);
+    assert_eq!(draw(&mut t, 300.0, 400.0, false, 1.0).to_text(), sentence_only.to_text());
+}
+
+#[test]
+fn a_word_that_wraps_over_two_lines_is_drawn_on_both_and_a_word_past_the_end_is_cut() {
+    let mut t = MultiLine::new(BASE, "Text");
+    t.min_rows = 4;
+    t.max_rows = 4;
+    t.set("aaaa bbbb cccc dddd eeee ffff gggg hhhh");
+    t.set_mark(Some((0, 39)));
+    let plain = draw(&mut t, 90.0, 400.0, false, 1.0);
+    t.set_word_mark(Some((0, 39)));
+    let d = draw(&mut t, 90.0, 400.0, false, 1.0);
+    assert!(lit_rects(&d).len() >= lit_rects(&plain).len() + 2, "a word over several lines is lit on each: {} vs {}", lit_rects(&d).len(), lit_rects(&plain).len());
+    t.set_word_mark(Some((30, usize::MAX)));
+    assert_eq!(t.word_mark().map(|w| w.0), Some(30));
+    assert!(t.word_mark().unwrap().1 <= 39);
+    t.set_word_mark(Some((5, 5)));
+    assert_eq!(t.word_mark(), None);
+}
+
 #[test]
 fn a_placeholder_wider_than_the_box_is_cut_with_an_ellipsis_and_a_short_one_is_whole() {
     // F-SDK-7703: the overflow monkey found VOICE's "Paste or type the text to read aloud" clipped mid-letter at 360 wide

@@ -218,6 +218,14 @@ impl ModelPicker {
             let line = fit(c, small, &format!("{} \u{b7} {}", a.name, a.state), TextStyle::Regular, area.w - 2.0 * sm);
             c.text(area.x + sm, y, small, th.text, &line, TextStyle::Regular);
             y += m.leading(small) + xs;
+            if let Some(j) = a.job.as_ref() {
+                y = self.draw_job(c, th, m, area, y, j);
+            }
+            if !a.detail.is_empty() {
+                let d = fit(c, small, &a.detail, TextStyle::Regular, area.w - 2.0 * sm);
+                c.text(area.x + sm, y, small, th.muted, &d, TextStyle::Regular);
+                y += m.leading(small) + xs;
+            }
             let mut labels: Vec<(String, u32)> = Vec::new();
             for &w in &a.actions {
                 let n = self.mm.cmds.len() as u32;
@@ -230,6 +238,32 @@ impl ModelPicker {
                 labels.push((format!("Default model for {}: {d}", a.name), n));
             }
             y = self.mm_buttons(c, th, m, area, y, &labels, false);
+        }
+        y
+    }
+
+    /// KI-25000: the install of one agent under its state line: a bar with the step and the percent (or the time it has run when no size is known),
+    /// the last output lines, and when it ended badly why in words.
+    fn draw_job(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, area: Rect, mut y: f32, j: &crate::modelmanage::ManageJob) -> f32 {
+        let (xs, sm) = (m.gap(Space::Xs), m.gap(Space::Sm));
+        let small = m.size(TypeRole::Small);
+        let elapsed = crate::modelmanage::elapsed_words(j.elapsed_secs);
+        if let Some(why) = j.failed.as_ref() {
+            let w = fit(c, small, why, TextStyle::Regular, area.w - 2.0 * sm);
+            c.text(area.x + sm, y, small, th.err, &w, TextStyle::Regular);
+            y += m.leading(small) + xs;
+        } else {
+            let text = match j.percent {
+                Some(p) => format!("{p} % \u{b7} {elapsed}"),
+                None => elapsed,
+            };
+            let used = crate::cards::progress_bar(c, th, m, Rect::new(area.x + sm, y, (area.w - 2.0 * sm).max(0.0), m.leading(small) * 2.0), &j.line, f32::from(j.percent.unwrap_or(0)) / 100.0, &text, crate::cards::Tone::Accent);
+            y = used.bottom() + xs;
+        }
+        for l in j.tail.iter().rev().take(4).rev() {
+            let t = fit(c, small, l, TextStyle::Regular, area.w - 2.0 * sm);
+            c.text(area.x + sm, y, small, th.muted, &t, TextStyle::Regular);
+            y += m.leading(small) + xs;
         }
         y
     }

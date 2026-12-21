@@ -891,3 +891,56 @@ fn the_deep_links_of_the_old_store_land_on_the_same_pages() {
     h.app.open_item("tool:folder-tidy");
     assert!(matches!(h.app.view_state(), View::Detail(id) if id == "tool:folder-tidy"));
 }
+
+/// The share the page's scroll bar says it is scrolled, from its "N percent" value (None when there is no bar: nothing to scroll).
+fn bar_percent(l: &DisplayList) -> Option<u32> {
+    l.ops.iter().find_map(|o| match o {
+        Op::Hit(_, hit) if hit.name == "Scroll bar" => hit.value.split_whitespace().next().and_then(|n| n.parse().ok()),
+        _ => None,
+    })
+}
+
+/// KI-26001: the host gives Home, End, Page Up and Page Down only to an app that says `wants_all_keys`; Store did not, so on the Setup page (row F-SETUP-06) the long list
+/// moved by the arrow keys and the wheel and by no other key. Every key goes through `Host::key`, the gate every host uses.
+#[test]
+fn the_setup_page_scrolls_with_page_down_page_up_home_and_end_as_the_row_says() {
+    use iyakki_ui_sdk::event::Mods;
+    let (mem, _) = setup_mem(true);
+    let mut h = host(&mem, 800, 300);
+    open_setup(&mut h);
+    h.record();
+    assert_eq!(bar_percent(&h.record()), Some(0), "the list is longer than the pane and starts at the top");
+    assert!(h.wants_all_keys(), "Store asks for the keys beyond the plain ones");
+    h.key(UiKey::PageDown, Mods::NONE);
+    let page = bar_percent(&h.record()).unwrap();
+    assert!(page > 0 && page < 100, "Page Down moves a page, not to the end: {page}");
+    h.key(UiKey::End, Mods::NONE);
+    assert_eq!(bar_percent(&h.record()), Some(100), "End goes to the last tile");
+    h.key(UiKey::PageUp, Mods::NONE);
+    let up = bar_percent(&h.record()).unwrap();
+    assert!(up < 100, "Page Up moves back: {up}");
+    h.key(UiKey::Home, Mods::NONE);
+    assert_eq!(bar_percent(&h.record()), Some(0), "Home goes to the top");
+}
+
+#[test]
+fn the_details_page_of_a_failed_item_offers_the_retry_and_one_that_is_not_installed_offers_install() {
+    // KI-47004 (MacBook, build k2): a Failed item's details page offered only Remove
+    let (mem, s) = setup_mem(true);
+    let mut p = s.clone();
+    p.press("k3s").unwrap();
+    p.confirm_plan().unwrap();
+    s.fail_jobs();
+    let mut h = host(&mem, 1280, 1400);
+    open_setup(&mut h);
+    h.app.setup_details("k3s");
+    assert!(matches!(h.app.view_state(), View::SetupDetails(d) if d.id == "k3s"));
+    let l = h.record();
+    assert!(has_control(&l, "Retry k3s"), "a Failed item's details page offers the retry: {:?}", l.texts());
+    tap(&mut h, "Retry k3s");
+    let plan = h.app.setup_plan_shown().expect("the same plan step as the tile's button").clone();
+    assert!(plan.title.contains("k3s"), "{}", plan.title);
+    // a card that is not installed offers Install on its details page too
+    h.app.setup_details("ollama");
+    assert!(has_control(&h.record(), "Install Ollama"), "{:?}", h.record().texts());
+}

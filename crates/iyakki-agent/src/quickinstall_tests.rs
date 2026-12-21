@@ -859,3 +859,34 @@ fn the_raspberry_pi_5_firmware_item_reads_as_installed_from_its_driver_pack_reco
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn the_lemonade_pod_leaves_two_cpus_to_the_screen_and_the_core() {
+    assert_eq!([lemonade_cpu_limit(1), lemonade_cpu_limit(2), lemonade_cpu_limit(4), lemonade_cpu_limit(8), lemonade_cpu_limit(16)], [1, 1, 2, 6, 6]);
+    let four = lemonade_manifest_for(4);
+    assert!(four.contains("cpu: \"2\"") && !four.contains("cpu: \"6\""), "{four}");
+    assert!(lemonade_manifest_for(8).contains("cpu: \"6\""));
+}
+
+#[test]
+fn removing_an_item_forgets_its_failed_install_jobs_so_the_card_reads_not_installed_again() {
+    // KI-47004: after Remove of a Failed item the card still read `Failed` / `Retry` because the failed install job stayed in the list
+    use std::os::unix::fs::PermissionsExt;
+    let t = Tmp::new("forget-failed");
+    let jobs = Jobs::new(&t.0.join("jobs"));
+    let p = t.0.join("failing-iyakki");
+    std::fs::write(&p, "#!/bin/sh\necho \"error: $2 did not start\"\nexit 1\n").unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let l = Launch { exe: p, data: t.0.join("data") };
+    for item in [Item::DuckDb, Item::Node] {
+        let started = start(&jobs, "alice", item, &|_| true, &l).unwrap();
+        jobs.wait("alice", &started.last().unwrap().id, Duration::from_secs(20)).unwrap();
+    }
+    assert_eq!(failed_items(&install_jobs(&jobs, "alice")).len(), 2, "both attempts failed");
+    assert_eq!(forget_failed_installs(&jobs, "alice", Item::DuckDb), 1);
+    assert_eq!(failed_items(&install_jobs(&jobs, "alice")), [Item::Node], "DuckDB reads as not failed, the other item is untouched");
+    assert_eq!(forget_failed_installs(&jobs, "alice", Item::DuckDb), 0, "nothing more to forget");
+    // a person's other account keeps its own list
+    assert_eq!(forget_failed_installs(&jobs, "bob", Item::Node), 0);
+    assert_eq!(failed_items(&install_jobs(&jobs, "alice")), [Item::Node]);
+}

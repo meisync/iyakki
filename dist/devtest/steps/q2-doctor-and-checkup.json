@@ -1,0 +1,80 @@
+{
+ "name": "q2: DOCTOR: findings (everything checked is fine), Check again, Share diagnostics, Manual tests; CHECK-UP lists its fourteen steps as not done yet with Open DOCTOR and Share result; nothing is run or shared",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "DOCTOR"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Findings"
+  },
+  {
+   "expect-control": "Manual tests (m)"
+  },
+  {
+   "expect-control": "Check again"
+  },
+  {
+   "expect-control": "Share diagnostics"
+  },
+  {
+   "expect-text": "Everything checked is fine"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CHECK-UP"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "14 not done yet"
+  },
+  {
+   "expect-control": "Check again"
+  },
+  {
+   "expect-control": "Share result"
+  },
+  {
+   "expect-control": "Open DOCTOR"
+  },
+  {
+   "expect-text": "Show the test picture"
+  },
+  {
+   "expect-text": "Bluetooth"
+  },
+  {
+   "expect-text": "USB devices"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

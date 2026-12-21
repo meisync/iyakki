@@ -16,7 +16,7 @@ const WAIT: Duration = Duration::from_secs(10);
 const TOKEN: &str = "tok-CANARY-9f3a1c";
 
 fn spec(name: &str, url: &str) -> ConnSpec {
-    ConnSpec { id: None, name: name.into(), kind: 2, url: url.into(), account: String::new(), method: 0, token: TOKEN.into(), key: String::new() }
+    ConnSpec { id: None, name: name.into(), kind: 2, url: url.into(), account: String::new(), method: 0, token: TOKEN.into(), key: String::new(), pin: None }
 }
 
 fn conns(rows: &[GitRow]) -> Vec<(String, String, bool)> {
@@ -227,4 +227,51 @@ fn the_cluster_gitea_is_listed_from_the_platform_records_and_connected_with_its_
     assert!(git.save_cluster_connection("gitea-a", "home").unwrap_err().contains("already a connection called"), "a name is not taken twice");
     let all = format!("{:?}{:?}", git.rows(), f.audit_lines.lock().unwrap());
     assert!(!all.contains("tok_") && !all.contains("CANARY"), "no token is in a row or an audit line: {all}");
+}
+
+// ---- D-FABLE-10 (F-SDK-7804): the real port shows the certificate of an untrusted server and keeps a pin for one host and port ----
+
+fn pem(body: &str) -> iyakki_shared::gitconn::CertInfo {
+    iyakki_shared::gitconn::cert_info(&format!("-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n")).unwrap()
+}
+
+fn tested(git: &dyn iyakki_app_settings_developer::ports::GitKeysPort, s: &ConnSpec) -> Result<String, String> {
+    git.start_test_spec(s).unwrap();
+    let mut got = None;
+    wait_until(WAIT, || {
+        got = git.poll_test();
+        got.is_some()
+    });
+    got.unwrap().1
+}
+
+#[test]
+fn an_untrusted_certificate_is_shown_after_the_test_pinned_for_that_host_and_port_and_a_changed_one_is_refused_with_both_fingerprints() {
+    let (env, f) = world("gc-pin", true);
+    let (_d, git, _u) = developer::ports(&env);
+    let first = pem("AQID");
+    let second = pem("BAUG");
+    f.git_http.fail("/api/v1/user", iyakki_shared::gitconn::NetErr::Tls("self-signed certificate".into()));
+    *f.git_http.cert.lock().unwrap() = Some(Ok(first.clone()));
+    let s = spec("lab", "https://git.lab.example:3443");
+    // looking at the certificate asks the person nothing and trusts nothing
+    let said = tested(&*git, &s).unwrap_err();
+    assert!(said.contains(&first.fingerprint), "{said}");
+    let shown = git.peer_certificate("https://git.lab.example:3443").unwrap();
+    assert_eq!((shown.host.as_str(), shown.port, shown.fingerprint.as_str()), ("git.lab.example", 3443, first.fingerprint.as_str()));
+    assert!(git.peer_certificate("https://git.lab.example:8443").is_err(), "another port: not the one that was looked at");
+    assert!(f.audit_lines.lock().unwrap().iter().all(|(a, _)| !a.contains("connect.trust")), "looking trusts nothing");
+    // a yes for a certificate that was not seen, or for another port, saves nothing
+    let wrong = |fp: &str, host: &str, port: u16| ConnSpec { pin: Some(iyakki_app_settings_developer::ports::Pin { host: host.into(), port, fingerprint: fp.into() }), ..s.clone() };
+    assert!(git.save_connection(&wrong("SHA256:other", "git.lab.example", 3443)).unwrap_err().contains("was not seen"));
+    assert!(git.save_connection(&wrong(&first.fingerprint, "git.lab.example", 8443)).unwrap_err().contains("8443"));
+    assert!(conns(&git.rows()).is_empty(), "nothing saved by a refused pin");
+    // the right yes is kept with the connection and audited by the store
+    git.save_connection(&wrong(&first.fingerprint, "git.lab.example", 3443)).unwrap();
+    assert_eq!(conns(&git.rows()).len(), 1);
+    assert!(f.audit_lines.lock().unwrap().iter().any(|(a, d)| a.contains("connect.trust") && d.contains(&first.fingerprint)));
+    // the server now shows another certificate: refused with both fingerprints
+    *f.git_http.cert.lock().unwrap() = Some(Ok(second.clone()));
+    let said = tested(&*git, &wrong(&first.fingerprint, "git.lab.example", 3443)).unwrap_err();
+    assert!(said.contains(&first.fingerprint) && said.contains(&second.fingerprint) && said.contains("Nothing was replaced"), "{said}");
 }

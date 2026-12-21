@@ -7,13 +7,18 @@ use iyakki_fw::devrules::{sync, Want};
 use iyakki_fw::service::Handle;
 
 /// One look. `last_error` keeps the same failure from being audited every two seconds.
-pub fn tick(dm: &DevMode, h: &Handle, audit: &dyn Fn(&str, &str), last_error: &mut String) {
+pub fn tick(dm: &DevMode, h: &Handle, audit0: &dyn Fn(&str, &str), last_error: &mut String) {
+    // the same lines go to the developer-mode log, so the access log tells why the port was or was not reachable
+    let audit = &|a: &str, d: &str| {
+        audit0(a, d);
+        dm.log("system", "", a, d, !a.ends_with("failed"));
+    };
     // a window on somebody else's computer, or a process that never applied the rules, has no firewall of ours to change
     if !h.lock().managed() {
         return;
     }
     let w = dm.fw_want();
-    let want = Want { dev_on: w.on, until: w.until, port: w.port, peers: w.peers.iter().filter_map(|p| p.parse().ok()).collect(), pair_until: w.pair_until, network_wide: w.network_wide, ssh: w.ssh };
+    let want = Want { dev_on: w.on, until: w.until, port: w.port, peers: w.peers.iter().filter_map(|p| p.parse().ok()).collect(), pair_until: w.pair_until, network_wide: w.network_wide, ssh: w.ssh, wide: w.wide.iter().filter_map(|p| p.parse().ok()).collect() };
     match sync(h, &want, "developer mode") {
         Ok(changes) => {
             last_error.clear();

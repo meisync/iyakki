@@ -48,7 +48,7 @@ fn the_markup_is_read_into_plain_text_and_links() {
     let t = text(DOC);
     assert_eq!(
         t.plain(),
-        "Title\nSub\nSome bold and italic and code text with a guide and https://example.com/x.\nfirst item\nnested item\none\ntwo\n\nlet x = 1;\nrun --now\nlast line"
+        "Title\nSub\nSome bold and italic and code text with a guide and https://example.com/x.\n\u{2022} first item\n\u{2022} nested item\n1. one\n2. two\n\nlet x = 1;\nrun --now\nlast line"
     );
     let links: Vec<(&str, &str)> = t.links().iter().map(|l| (l.text.as_str(), l.url.as_str())).collect();
     assert_eq!(links, [("guide", "https://example.org/guide"), ("https://example.com/x", "https://example.com/x")]);
@@ -71,7 +71,7 @@ fn bold_italic_code_headings_and_lists_are_drawn_in_their_own_faces_and_sizes() 
     assert_eq!(find("Big").3, TextStyle::Bold);
     assert!(ops.iter().any(|o| o.0 == "\u{2022}"), "a bullet mark");
     assert!(ops.iter().any(|o| o.0 == "3."), "the number as written");
-    assert_eq!(t.plain(), "Big\nplain b i j c\nitem\nthird");
+    assert_eq!(t.plain(), "Big\nplain b i j c\n\u{2022} item\n3. third");
 }
 
 #[test]
@@ -315,7 +315,10 @@ fn on_a_touch_screen_a_long_press_selects_the_word_and_says_where_and_a_drag_is_
     assert_eq!(t.gesture(&Gesture::LongPress { x, y }), RichEvent::Selected { x, y });
     assert_eq!(t.selected_text().as_deref(), Some("beta"));
     assert_eq!(t.gesture(&Gesture::LongPress { x: 5000.0, y: 5000.0 }), RichEvent::None);
-    assert_eq!(t.gesture(&Gesture::Tap { x, y }), RichEvent::None);
+    // KI-31100: the body takes no press, so a tap on the text is what clears the selection
+    assert_eq!(t.gesture(&Gesture::Tap { x, y }), RichEvent::Changed);
+    assert_eq!(t.selected_text(), None);
+    assert_eq!(t.gesture(&Gesture::Tap { x, y }), RichEvent::None, "nothing selected: nothing to clear");
 }
 
 #[test]
@@ -460,4 +463,26 @@ fn a_plain_text_is_shown_exactly_as_written_and_cannot_close_its_own_block() {
     assert!(t.plain().contains("'''not"), "three backticks become three apostrophes, the only change: {}", t.plain());
     t.select_all();
     assert_eq!(t.selected_text().as_deref().map(str::trim), Some(t.plain().trim()));
+}
+
+#[test]
+fn the_body_region_is_read_by_a_screen_reader_but_takes_no_press_so_the_mouse_can_select_ki_31100() {
+    let mut t = text("alpha beta\n\n- one\n- two");
+    let l = draw_all(&mut t, 800.0, false, 1.0);
+    let body = l.ops.iter().find_map(|o| if let crate::list::Op::Hit(r, h) = o { (h.name == "Text").then_some((*r, h.clone())) } else { None }).expect("the body region");
+    assert!(body.1.state & crate::canvas::Hit::PASSIVE != 0, "passive");
+    assert!(body.1.value.contains("alpha beta") && body.1.value.contains("\u{2022} one"), "{:?}", body.1.value);
+    assert!(l.hit_test(body.0.x + 2.0, body.0.y + 2.0).is_none(), "a press looks past it");
+}
+
+#[test]
+fn a_double_click_selects_a_word_and_a_triple_click_the_block_with_its_marker_ki_31100() {
+    let mut t = text("alpha beta\n\n- one two\n- three four");
+    draw_all(&mut t, 800.0, false, 1.0);
+    let r = t.word_rects().into_iter().find(|(i, _)| t.word_text(*i) == Some("two")).unwrap().1;
+    assert!(t.select_click(r.x + 1.0, r.y + 2.0, 2));
+    assert_eq!(t.selected_text().as_deref(), Some("two"));
+    assert!(t.select_click(r.x + 1.0, r.y + 2.0, 3));
+    assert_eq!(t.selected_text().as_deref(), Some("one two"));
+    assert!(!t.select_click(-50.0, -50.0, 2), "outside the text");
 }

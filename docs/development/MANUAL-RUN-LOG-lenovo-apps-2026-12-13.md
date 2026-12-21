@@ -1,6 +1,6 @@
 # Manual real-run log, lane lenovo-apps, 2026-12-13
 
-Pattern of MANUAL-RUN-LOG-2026-12-13.md. Machine: Lenovo Legion Pro 5 16ARX8, dev name `lenovo-105` (192.168.68.105), image alpha.12, core 0.1.0-beta.1, 2560x1600, dev client `state` before every input.
+Pattern of MANUAL-RUN-LOG-2026-12-13.md. Machine: Lenovo Legion Pro 5 16ARX8, dev name `lenovo-105` (192.0.2.105), image alpha.12, core 0.1.0-beta.1, 2560x1600, dev client `state` before every input.
 
 | Row | Result | How it was run | What was seen | Not covered | Evidence |
 |---|---|---|---|---|---|

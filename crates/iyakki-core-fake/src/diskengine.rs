@@ -357,12 +357,12 @@ mod tests {
         let audit = |a: &str, d: &str| lines.borrow_mut().push(format!("{a} {d}"));
         let admin = Actor::new("root", Role::Admin);
         let op = PartOp::Delete { number: 1 };
-        assert!(f.apply_partition(&Actor::new("u", Role::User), "sdb", &op, &Confirm { typed: "sdb".into(), second: true }, &audit).unwrap_err().contains("administrator"));
-        assert!(f.apply_partition(&admin, "sdb", &op, &Confirm { typed: String::new(), second: true }, &audit).is_err());
-        assert!(f.apply_partition(&admin, "sdb", &op, &Confirm { typed: "sdb".into(), second: false }, &audit).unwrap_err().contains("second confirmation"));
-        assert!(f.apply_partition(&admin, "sdb", &op, &Confirm { typed: "sdq".into(), second: true }, &audit).unwrap_err().contains("not"));
+        assert!(f.apply_partition(&Actor::new("u", Role::User), "sdb", &op, &Confirm { typed: "sdb".into(), second: true, ..Default::default() }, &audit).unwrap_err().contains("administrator"));
+        assert!(f.apply_partition(&admin, "sdb", &op, &Confirm { typed: String::new(), second: true, ..Default::default() }, &audit).is_err());
+        assert!(f.apply_partition(&admin, "sdb", &op, &Confirm { typed: "sdb".into(), second: false, ..Default::default() }, &audit).unwrap_err().contains("second confirmation"));
+        assert!(f.apply_partition(&admin, "sdb", &op, &Confirm { typed: "sdq".into(), second: true, ..Default::default() }, &audit).unwrap_err().contains("not"));
         assert_eq!(f.scan().disk("sdb").unwrap().parts.len(), 1, "every refusal leaves the drive as it was");
-        let ok = f.apply_partition(&admin, "sdb", &op, &Confirm { typed: "1234".into(), second: true }, &audit).unwrap();
+        let ok = f.apply_partition(&admin, "sdb", &op, &Confirm { typed: "1234".into(), second: true, ..Default::default() }, &audit).unwrap();
         assert!(ok.starts_with("Done: Delete partition 1"));
         assert!(f.scan().disk("sdb").unwrap().parts.is_empty());
         let l = lines.borrow();

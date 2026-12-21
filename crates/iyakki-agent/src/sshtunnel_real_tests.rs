@@ -18,13 +18,8 @@ pub(crate) fn find(name: &str) -> Option<PathBuf> {
 }
 
 pub(crate) fn temp(tag: &str) -> PathBuf {
-    // the key socket path must stay under 100 bytes: use the temp folder only when it is short, else /tmp
-    let base = std::env::temp_dir();
-    let base = if base.as_os_str().len() <= 40 { base } else { PathBuf::from("/tmp") };
-    let d = base.join(format!("iyakki-sr-{}-{tag}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    std::fs::canonicalize(&d).unwrap()
+    // the key socket path must stay under 100 bytes: the test kit's short folder
+    crate::testdir::short("iyakki-sr", tag)
 }
 
 pub(crate) struct Server {
@@ -59,10 +54,11 @@ pub(crate) fn start_sshd(dir: &Path, authorized: &str) -> Option<Server> {
     std::fs::write(
         &cfg,
         format!(
-            "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\nPidFile {}\nUsePAM no\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\nAllowTcpForwarding yes\nPermitTTY no\nLogLevel ERROR\nAllowUsers {user}\n",
+            "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\nPidFile {}\nUsePAM no\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\nAllowTcpForwarding yes\nPermitTTY no\nLogLevel ERROR\nAllowUsers {user}\n{sftp}",
             host.display(),
             auth.display(),
-            dir.join("sshd.pid").display()
+            dir.join("sshd.pid").display(),
+            sftp = ["/usr/lib/openssh/sftp-server", "/usr/libexec/openssh/sftp-server", "/usr/libexec/sftp-server", "/usr/lib/ssh/sftp-server"].iter().find(|p| Path::new(p).is_file()).map(|p| format!("Subsystem sftp {p}\n")).unwrap_or_default()
         ),
     )
     .ok()?;
@@ -249,4 +245,56 @@ fn the_assistants_tools_add_start_list_stop_and_delete_a_tunnel_through_a_real_o
     assert_eq!(tools.call(READ_TOOL, &json!({})).unwrap(), "No SSH tunnels yet.");
     let all = log.lock().unwrap().join("\n");
     assert!(!all.contains("PRIVATE KEY") && !store.map.lock().unwrap().get("ssh.work").map(|k| all.contains(k.lines().nth(1).unwrap_or("zz-none"))).unwrap_or(false), "no key material in the audit log");
+}
+
+/// F-SDK-6301 (lane real7, 2026-12-16): the log of a tunnel that ran against a REAL OpenSSH server tells its story in plain words (switched on, starting,
+/// connected, switched off, stopped) and holds no key text, and a tunnel to a port nothing listens on tells the failure in words.
+#[test]
+fn the_log_of_a_tunnel_run_through_a_real_openssh_server_tells_its_story_and_holds_no_key() {
+    use crate::gitkeys::{GitKeys, MemStore, Session};
+    if !iyakki_testkit::require_or_skip("an ssh client", find("ssh").is_some()) {
+        return;
+    }
+    let dir = temp("log");
+    let audit: crate::gitkeys::AuditFn = Arc::new(|_, _| {});
+    let store = Arc::new(MemStore::default());
+    let keys = Arc::new(GitKeys::new(&dir, store.clone(), audit.clone(), Arc::new(Session::default())));
+    let info = keys.generate("work", "log@example.invalid").unwrap();
+    let srv = start_sshd(&dir, &info.public);
+    if !iyakki_testkit::require_or_skip("an sshd that starts as this user", srv.is_some()) {
+        return;
+    }
+    let srv = srv.unwrap();
+    let (kind, b64) = srv.host_pub.split_once(' ').map(|(a, b)| (a.to_string(), b.to_string())).unwrap();
+    let probe: crate::gitjobs::Probe = Arc::new(move |_, _| Ok(vec![crate::ssh::HostKey { pattern: String::new(), kind: kind.clone(), b64: b64.clone() }]));
+    let mgr = Arc::new(Manager::new(&dir, keys.clone(), probe, Arc::new(runner(&dir)), Arc::new(OsPorts), audit));
+    let target = echo_server();
+    let local = OsPorts.pick().unwrap();
+    let mut t = tunnel(&srv, local, target);
+    t.id = String::new();
+    t.key = "work".into();
+    t.enabled = false;
+    let added = mgr.save(t, false).unwrap();
+    let id = added.id.clone();
+    assert!(mgr.log(&id).is_empty(), "nothing happened yet");
+    let fp = mgr.check_hosts(&mgr.get(&id).unwrap()).into_iter().find_map(|h| match h.check {
+        Ok(crate::gitkeys::HostCheck::New(k)) => k.first().map(|k| k.fingerprint()),
+        _ => None,
+    });
+    mgr.trust("127.0.0.1", srv.port, &fp.expect("the new host key is shown first")).unwrap();
+    mgr.set_enabled(&id, true).unwrap();
+    let t0 = Instant::now();
+    while !matches!(mgr.status(&id).state, State::Connected { .. }) && t0.elapsed() < Duration::from_secs(20) {
+        mgr.tick(2000);
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert!(matches!(mgr.status(&id).state, State::Connected { .. }), "{:?}", mgr.status(&id));
+    mgr.set_enabled(&id, false).unwrap();
+    mgr.tick(2001);
+    let log = mgr.log(&id);
+    for want in ["Switched on.", "Starting the connection.", "Connected.", "Switched off."] {
+        assert!(log.iter().any(|l| l.contains(want)), "{want} missing from {log:?}");
+    }
+    let all = format!("{log:?}");
+    assert!(!all.contains("BEGIN") && !all.contains("PRIVATE") && !all.contains(&srv.host_pub), "no key text in the log: {all}");
 }

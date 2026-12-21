@@ -172,3 +172,100 @@ impl iyakki_proxy::Upstream for Dead {
         Err("offline".into())
     }
 }
+
+/// A real cluster behind `IYAKKI_TEST_KUBECTL` (a command prefix such as `kubectl`, or `ssh <host> kubectl` when the cluster is on another computer;
+/// nothing of it is kept in the repository). `apply -f FILE` is sent as `apply -f -` with the file on standard input, so the file need not exist there.
+struct RealCluster {
+    prefix: Vec<String>,
+}
+
+impl RealCluster {
+    fn from_env() -> Option<Arc<RealCluster>> {
+        let p = std::env::var("IYAKKI_TEST_KUBECTL").ok()?;
+        Some(Arc::new(RealCluster { prefix: p.split_whitespace().map(str::to_string).collect() }))
+    }
+    fn run(&self, args: &[String], stdin: Option<String>) -> Result<String, String> {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let mut c = Command::new(&self.prefix[0]);
+        c.args(&self.prefix[1..]).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = c.spawn().map_err(|e| e.to_string())?;
+        if let Some(mut si) = child.stdin.take() {
+            let _ = si.write_all(stdin.unwrap_or_default().as_bytes());
+        }
+        let o = child.wait_with_output().map_err(|e| e.to_string())?;
+        let out = String::from_utf8_lossy(&o.stdout).to_string();
+        if o.status.success() {
+            Ok(out)
+        } else {
+            Err(String::from_utf8_lossy(&o.stderr).to_string())
+        }
+    }
+}
+
+impl KubePort for RealCluster {
+    fn running(&self) -> bool {
+        self.run(&["get".into(), "--raw".into(), "/readyz".into()], None).is_ok()
+    }
+    fn kubectl(&self, args: &[String]) -> Result<String, String> {
+        if let Some(i) = args.iter().position(|a| a == "-f") {
+            let text = std::fs::read_to_string(&args[i + 1]).map_err(|e| e.to_string())?;
+            let mut a = args.to_vec();
+            a[i + 1] = "-".into();
+            return self.run(&a, Some(text));
+        }
+        self.run(args, None)
+    }
+    fn write_manifest(&self, app: &str, text: &str) -> Result<String, String> {
+        let dir = std::path::PathBuf::from(std::env::var_os("TMPDIR").unwrap_or_else(|| "/var/tmp".into())).join("iyakki-k3s-real");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let f = dir.join(format!("{app}.yaml"));
+        std::fs::write(&f, text).map_err(|e| e.to_string())?;
+        Ok(f.to_string_lossy().to_string())
+    }
+    fn is_local_image(&self, _image: &str) -> bool {
+        false
+    }
+}
+
+/// Run by hand: `IYAKKI_TEST_KUBECTL="kubectl" cargo test -p iyakki-agent --lib sdkv2_k3s -- --ignored real_cluster`.
+#[test]
+#[ignore = "needs a real k3s: set IYAKKI_TEST_KUBECTL"]
+fn real_cluster_the_first_change_makes_the_namespace_with_quota_and_deny_and_reads_restart_and_logs_stay_in_it() {
+    let Some(cl) = RealCluster::from_env() else {
+        panic!("IYAKKI_TEST_KUBECTL is not set");
+    };
+    let app = format!("realrun{}", std::process::id());
+    let ns = namespace_of(&app);
+    let e = K3sEngine { kube: cl.clone() };
+    let w = who(&app);
+    // clean up the namespace whatever happens
+    struct Drop_(Arc<RealCluster>, String);
+    impl Drop for Drop_ {
+        fn drop(&mut self) {
+            let _ = self.0.run(&["delete".into(), "namespace".into(), self.1.clone(), "--wait=false".into()], None);
+        }
+    }
+    let _g = Drop_(cl.clone(), ns.clone());
+
+    let st = e.call(&w, "k3s.status", &json!({})).unwrap();
+    assert_eq!(st["ready"], false, "no namespace before the first change: {st}");
+    assert_eq!(e.call(&w, "k3s.get", &json!({"kind": "deployments"})).unwrap()["items"], json!([]));
+    e.call(&w, "k3s.apply", &json!({"yaml": OK_YAML})).unwrap();
+    let st = e.call(&w, "k3s.status", &json!({})).unwrap();
+    assert_eq!(st["ready"], true, "{st}");
+    let label = cl.run(&["get".into(), "namespace".into(), "-l".into(), format!("iyakki.app={app}"), "-o".into(), "name".into()], None).unwrap();
+    assert_eq!(label.trim(), format!("namespace/{ns}"));
+    let quota = cl.run(&["get".into(), "resourcequota".into(), "app-quota".into(), "-n".into(), ns.clone(), "-o".into(), "jsonpath={.spec.hard.pods}".into()], None).unwrap();
+    assert_eq!(quota, "10");
+    cl.run(&["get".into(), "networkpolicy".into(), "default-deny-ingress".into(), "-n".into(), ns.clone()], None).unwrap();
+    let got = e.call(&w, "k3s.get", &json!({"kind": "deployments"})).unwrap();
+    assert_eq!(got["items"][0]["metadata"]["name"], "web");
+    assert_eq!(got["items"][0]["metadata"]["namespace"], ns);
+    e.call(&w, "k3s.restart", &json!({"name": "web"})).unwrap();
+    let err = e.call(&w, "k3s.restart", &json!({"name": "nothing-by-this-name"})).unwrap_err();
+    assert!(err.message.contains("no workload"), "{}", err.message);
+    // another app sees none of it
+    let other = who(&format!("other{}", std::process::id()));
+    assert_eq!(e.call(&other, "k3s.get", &json!({"kind": "deployments"})).unwrap()["items"], json!([]));
+}

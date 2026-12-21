@@ -48,17 +48,18 @@ pub(crate) trait GeminiPort: BasePort + SecretsPort {
     fn gemini_pinger(&self) -> std::sync::Arc<dyn GeminiPing>;
 }
 
-struct RealGeminiPing(std::sync::Arc<dyn iyakki_agent_api::ServicesHandle>);
+struct RealGeminiPing(std::sync::Arc<dyn iyakki_agent_api::ServicesHandle>, String);
 
 impl GeminiPing for RealGeminiPing {
     fn ping(&self, model: &str, key_ref: &str, tier: iyakki_shared::gemini::Tier) -> Result<String, String> {
-        iyakki_shared::gemini::ping(model, key_ref, tier, &self.0.secrets(), self.0.slow_upstream().as_ref())
+        // the core makes the request: it holds the unlocked vault, this program never does (D-SPLIT-03-SECRETS)
+        self.0.gemini_ping(&self.1, model, key_ref, tier)
     }
 }
 
 impl GeminiPort for AppCx {
     fn gemini_pinger(&self) -> std::sync::Arc<dyn GeminiPing> {
-        std::sync::Arc::new(RealGeminiPing(self.services.clone()))
+        std::sync::Arc::new(RealGeminiPing(self.services.clone(), self.session.user.clone()))
     }
 }
 
@@ -114,6 +115,8 @@ impl RouterPort for AppCx {
 pub(crate) trait ModelHostOps: Send + Sync {
     fn add(&self, n: &iyakki_shared::modelhost::NewHost, report: &iyakki_shared::modelhost::TestReport) -> Result<iyakki_shared::modelhost::Host, String>;
     fn remove(&self, id: &str) -> Result<(), String>;
+    /// Test the saved host `host_id`: the core reads the host's key from its own unlocked vault (this program has none, D-SPLIT-03-SECRETS) and makes the requests.
+    fn test(&self, host_id: &str) -> Result<iyakki_shared::modelhost::TestReport, String>;
 }
 
 struct RealModelHostOps(std::sync::Arc<dyn iyakki_agent_api::ServicesHandle>);
@@ -125,6 +128,9 @@ impl ModelHostOps for RealModelHostOps {
     fn remove(&self, id: &str) -> Result<(), String> {
         self.0.modelhost_remove(id)
     }
+    fn test(&self, host_id: &str) -> Result<iyakki_shared::modelhost::TestReport, String> {
+        self.0.modelhost_test(host_id)
+    }
 }
 
 /// Settings -> Models -> Model host on your network.
@@ -133,8 +139,6 @@ pub(crate) trait ModelHostPort: BasePort {
     fn modelhost_ops(&self) -> std::sync::Arc<dyn ModelHostOps>;
     /// The cluster the host's Service is published in.
     fn modelhost_kube(&self) -> std::sync::Arc<dyn iyakki_shared::modelhost::Kube + Send + Sync>;
-    /// The key of a host, read from the vault (`vault:<id>-key`); none when it has no key or the vault is locked.
-    fn modelhost_key(&self, host_id: &str) -> Option<String>;
 }
 
 impl ModelHostPort for AppCx {
@@ -143,9 +147,6 @@ impl ModelHostPort for AppCx {
     }
     fn modelhost_kube(&self) -> std::sync::Arc<dyn iyakki_shared::modelhost::Kube + Send + Sync> {
         self.k3sdev().modelhost_kube()
-    }
-    fn modelhost_key(&self, host_id: &str) -> Option<String> {
-        self.secrets().resolve(&format!("vault:{host_id}-key"), None).ok().map(|k| k.to_string())
     }
 }
 
@@ -158,7 +159,8 @@ struct RealRagBackendTester(std::sync::Arc<dyn iyakki_agent_api::ServicesHandle>
 
 impl RagBackendTester for RealRagBackendTester {
     fn test(&self, backend: iyakki_shared::rag_ext::ExternalRag) -> Result<String, String> {
-        iyakki_shared::rag_ext::ExtClient::new(backend, self.0.secrets().clone(), self.0.quick_upstream()).test()
+        // the core reads the backend's credential from its unlocked vault and makes the request
+        self.0.rag_backend_test(backend)
     }
 }
 

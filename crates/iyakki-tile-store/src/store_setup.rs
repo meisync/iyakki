@@ -582,6 +582,9 @@ pub fn deploys_to_cluster(item: Item) -> bool {
     matches!(item, Item::Registry | Item::Lemonade | Item::Ollama | Item::VoicePack | Item::DuckDb | Item::Elasticsearch | Item::OpenSearch | Item::Prometheus | Item::ClickHouse | Item::GraphDb | Item::Gitea | Item::Matrix | Item::SeaweedFs | Item::RustFs)
 }
 
+/// How long the slow facts of the Setup page stay as they were read.
+pub const SLOW_TTL: std::time::Duration = std::time::Duration::from_secs(10);
+
 pub struct Setup {
     /// A press on a tile while the page scrolls: the card opens when the pointer is released, unless the press became a drag
     /// that scrolled the page (a finger moving the list must not open what it passes over).
@@ -663,6 +666,12 @@ pub struct Setup {
     pub started: bool,
     pub last_poll: u64,
     pub last_facts: u64,
+    /// When the slow facts (the results of the firmware packs, the camera and the Mac card, the uptime, who is signed in to the coding agents, the toolkit's state) were read;
+    /// they are read again after [`SLOW_TTL`], or when a job ended or the tab was entered (owner report 2026-12-19: Quick install opened slowly on the Lenovo and the HP,
+    /// the whole set was read at every look, each look a dozen calls into the core).
+    pub slow_at: Option<std::time::Instant>,
+    /// What the data science toolkit's card says (`state`, `detail`), read with the slow facts.
+    pub datasci: Option<(String, String)>,
     /// Where each tile is in the content (x, top, w, h), from the last drawing.
     pub spots: Vec<(Item, R)>,
     /// How many columns the last drawing had.
@@ -740,6 +749,8 @@ impl Setup {
             started: false,
             last_poll: 0,
             last_facts: 0,
+            slow_at: None,
+            datasci: None,
             spots: vec![],
             cols: 1,
             follow: false,
@@ -763,6 +774,7 @@ impl Setup {
 
     /// The tab was opened (or came back): read the machine and start reading what is installed.
     pub fn enter(&mut self, cx: &dyn StorePort) {
+        self.forget_slow_facts();
         self.admin = cx.manage_settings();
         if !self.machine_fixed {
             self.machine = Machine::detect(cx);
@@ -813,13 +825,34 @@ impl Setup {
         self.qi_h.as_ref()
     }
 
+    /// Forget what was read slowly: the next look reads it again (a job ended, the tab was entered, something was installed).
+    pub fn forget_slow_facts(&mut self) {
+        self.slow_at = None;
+    }
+
+    /// Read the jobs (cheap: one call) and, when the slow facts are older than [`SLOW_TTL`], those too.
     pub fn refresh_jobs(&mut self, cx: &dyn StorePort) {
-        self.qi_h = Some(cx.qi());
-        self.hw_outcome = cx.qi().hw_outcome(cx.data_dir());
-        self.jobs = cx.qi().install_jobs(&cx.user());
+        self.refresh_jobs_light(cx);
+        if self.slow_at.is_none_or(|t| t.elapsed() >= SLOW_TTL) {
+            self.refresh_slow(cx);
+        }
+    }
+
+    /// What every look needs: the jobs and who failed.
+    pub(crate) fn refresh_jobs_light(&mut self, cx: &dyn StorePort) {
+        let qi = cx.qi();
+        self.jobs = qi.install_jobs(&cx.user());
+        self.qi_h = Some(qi);
         self.failed = qi::failed_items(&self.jobs);
+        self.hw_h = Some(cx.setup_hw());
+    }
+
+    /// What changes rarely and costs calls into the core and reads of the data folder; cached for [`SLOW_TTL`].
+    fn refresh_slow(&mut self, cx: &dyn StorePort) {
+        self.slow_at = Some(std::time::Instant::now());
+        let qi = cx.qi();
+        self.hw_outcome = qi.hw_outcome(cx.data_dir());
         let hw = cx.setup_hw();
-        self.hw_h = Some(hw.clone());
         if self.machine.camera {
             self.camera_outcome = hw.camera_outcome(cx.data_dir());
             self.camera_kept = hw.camera_leftovers(cx.data_dir());
@@ -828,8 +861,9 @@ impl Setup {
             self.mac_outcome = hw.mac_outcome(cx.data_dir());
             self.mac_cache = hw.mac_card_status(cx.data_dir());
         }
+        self.datasci = if self.present(Item::DataScience) { Some(cx.setup_svc().datasci_state(cx.data_dir())) } else { None };
         // the restricted firmware packs' results (a few small files) and how long the machine has been up
-        self.fw_outcomes = self.machine.fw.iter().chain(Item::ALL.iter().filter(|i| i.fw_def().is_some() && cx.qi().fw_installed(cx.data_dir(), **i))).collect::<std::collections::BTreeSet<_>>().into_iter().filter_map(|i| Some((*i, cx.qi().fw_outcome(cx.data_dir(), *i)?))).collect();
+        self.fw_outcomes = self.machine.fw.iter().chain(Item::ALL.iter().filter(|i| i.fw_def().is_some() && qi.fw_installed(cx.data_dir(), **i))).collect::<std::collections::BTreeSet<_>>().into_iter().filter_map(|i| Some((*i, qi.fw_outcome(cx.data_dir(), *i)?))).collect();
         self.uptime = cx.machine_facts().uptime_secs as i64;
         // who is signed in to the two coding agents (from the remembered status; no program runs here)
         let facts = self.facts.as_ref();
@@ -851,6 +885,8 @@ impl Setup {
         let mut changed = false;
         if let Some(f) = self.slot.lock().ok().and_then(|mut x| x.take()) {
             self.facts = Some(f);
+            // what the cards say about the toolkit and the sign-ins depends on the facts
+            self.forget_slow_facts();
             self.refresh_jobs(cx);
             changed = true;
         }
@@ -877,6 +913,9 @@ impl Setup {
             changed |= before != after;
             // something finished (even while another job still runs, such as a long driver install): what is installed changed
             let one_finished = before.0.iter().any(|b| b.1 == qi::JobState::Running && !self.jobs.iter().any(|j| j.id == b.0 && j.running()));
+            if one_finished {
+                self.forget_slow_facts();
+            }
             if one_finished && self.ticks.saturating_sub(self.last_facts) > 5 {
                 self.last_facts = self.ticks;
                 self.fixed = false;

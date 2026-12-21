@@ -317,14 +317,13 @@ impl SettingsApp {
             return;
         }
         let ops = p.modelhost_ops();
-        let (lim_models, lim_chat) = self.mh_limits();
         p.audit("settings.modelhost.action", &format!("{} {}", h.id, ["test", "publish", "unpublish", "cluster-test", "remove"].get(act).unwrap_or(&"?")));
         match act {
             ACT_TEST => {
-                let key = p.modelhost_key(&h.id);
+                let ops = ops.clone();
                 let fp = format!("{}|", h.target().authority());
                 self.start("testing the model host", move || {
-                    JobOut::Mh(MhOut::Tested(fp, mh::test(&h.target(), key.as_deref(), None, h.public_ok, &lim_models, &lim_chat).map_err(|e| e.message()), None))
+                    JobOut::Mh(MhOut::Tested(fp, ops.test(&h.id), None))
                 });
             }
             ACT_PUBLISH | ACT_UNPUBLISH => {

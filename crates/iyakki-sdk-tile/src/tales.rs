@@ -92,7 +92,7 @@ fn reading_key(r: &Reading) -> &'static str {
 
 fn read_state_json(s: &ReadState) -> Value {
     let failure = if let Reading::Failed(e) = &s.status { e.clone() } else { String::new() };
-    json!({"status": reading_key(&s.status), "failure": failure, "chunk": s.chunk, "chunks": s.chunks, "fraction": s.fraction, "range": [s.range.0, s.range.1]})
+    json!({"status": reading_key(&s.status), "failure": failure, "chunk": s.chunk, "chunks": s.chunks, "fraction": s.fraction, "range": [s.range.0, s.range.1], "word": s.word.map(|(a, b)| json!([a, b]))})
 }
 
 fn read_state_of(v: &Value) -> ReadState {
@@ -105,7 +105,8 @@ fn read_state_of(v: &Value) -> ReadState {
         _ => Reading::Idle,
     };
     let range = v.get("range").and_then(Value::as_array).map(|r| (r.first().and_then(Value::as_u64).unwrap_or(0) as usize, r.get(1).and_then(Value::as_u64).unwrap_or(0) as usize)).unwrap_or((0, 0));
-    ReadState { status, chunk: num(v, "chunk") as usize, chunks: num(v, "chunks") as usize, fraction: v.get("fraction").and_then(Value::as_f64).unwrap_or(0.0) as f32, range }
+    let word = v.get("word").and_then(Value::as_array).and_then(|r| Some((r.first()?.as_u64()? as usize, r.get(1)?.as_u64()? as usize))).filter(|(a, b)| a < b);
+    ReadState { status, chunk: num(v, "chunk") as usize, chunks: num(v, "chunks") as usize, fraction: v.get("fraction").and_then(Value::as_f64).unwrap_or(0.0) as f32, range, word }
 }
 
 fn writing_json(w: &Writing) -> Value {
@@ -523,9 +524,14 @@ mod tests {
     #[test]
     fn every_wire_word_for_a_reading_and_a_writing_state_reads_back_as_itself() {
         for r in [Reading::Idle, Reading::Buffering, Reading::Playing, Reading::Paused, Reading::Done, Reading::Failed("no sound".into())] {
-            let s = ReadState { status: r, chunk: 2, chunks: 5, fraction: 0.5, range: (3, 9) };
+            let s = ReadState { status: r, chunk: 2, chunks: 5, fraction: 0.5, range: (3, 9), word: Some((4, 7)) };
             assert_eq!(read_state_of(&read_state_json(&s)), s);
+            let none = ReadState { word: None, ..s };
+            assert_eq!(read_state_of(&read_state_json(&none)), none, "no word stays no word");
         }
+        // a host that knows nothing of words (an older one) sends none: the sentence only
+        assert_eq!(read_state_of(&json!({"status": "playing", "chunk": 1, "chunks": 2, "fraction": 0.1, "range": [0, 5]})).word, None);
+        assert_eq!(read_state_of(&json!({"status": "playing", "range": [0, 5], "word": [2, 1]})).word, None, "a backwards word is dropped");
         let st = Story { title: "T".into(), blocks: vec![iyakki_ui_sdk::tales::Block::Heading("H".into()), iyakki_ui_sdk::tales::Block::Para("P".into())], partial: "par".into() };
         for w in [Writing::Idle, Writing::Working(st.clone()), Writing::Done(st), Writing::Failed("stopped".into())] {
             assert_eq!(writing_of(&writing_json(&w)), w);

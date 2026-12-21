@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "entries": {
+  "dist/devtest/steps/q3-settings-desktop-widgets.json": {
+   "rows": {
+    "F-SDK-9999m": 70,
+    "F-SDK-9999c": 70,
+    "F-SDK-9999f": 70,
+    "F-SDK-9999h": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q3: Settings, Desktop widgets: the stock bar, widget board, stock news, morning brief, read aloud, mood line and quiet hours switches all off in a fresh account with the words that say what each needs and where the headlines go; nothing is turned on"
+  },
+  "dist/devtest/steps/q3-settings-platform-services.json": {
+   "rows": {
+    "F-SDK-9971a": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q3: Settings, Platform services (reached with the wheel): the services list, a More menu on each, Read again and the Connect an existing service form with Cancel; nothing is saved"
+  },
+  "dist/devtest/steps/q3-settings-developer-mode.json": {
+   "rows": {
+    "F-SDK-1390": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q3: Settings, Developer mode (reached with the wheel): the four tabs, Update, the second of two Back controls by position, Config with the UI socket switch on and the other switches off by default; nothing is changed"
+  },
+  "dist/devtest/steps/q3-settings-assistant-page.json": {
+   "rows": {
+    "F-SDK-2903": 70,
+    "F-SDK-8200": 70
+   },
+   "needs": [
+    "desktop"
+   ],
+   "doc": "q3: Settings, Assistant: the memory, stall limit and open apps' tools lines (On, changes still ask) with their controls, and the Waiting section with Retry; nothing is changed"
+  }
+ }
+}

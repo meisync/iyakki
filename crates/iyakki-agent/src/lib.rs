@@ -29,7 +29,12 @@ mod datatools_tests;
 #[doc(hidden)]
 pub mod testdir;
 pub use iyakki_shared::toolblock;
+pub mod contextfit;
+pub mod voicefit;
 pub mod tokenbudget;
+#[cfg(test)]
+#[path = "smalltools_tests.rs"]
+mod smalltools_tests;
 pub mod toolrepair;
 pub use iyakki_shared::screencap;
 
@@ -211,6 +216,7 @@ pub mod aacpipe;
 pub mod audiofmt;
 pub mod hls;
 pub mod radio;
+pub mod leveltap;
 pub mod radio_recover;
 pub mod routeevents;
 pub mod radio_stations;
@@ -353,6 +359,8 @@ mod facets_b2_tests;
 #[cfg(test)]
 mod facets_h_tests;
 #[cfg(test)]
+mod keys_in_core_tests;
+#[cfg(test)]
 mod agentfacets_tests;
 pub use agentapi_gen::AgentApiImpl;
 pub mod storefacets;
@@ -421,6 +429,7 @@ pub mod browserdev;
 pub mod voicedesk;
 pub mod voiceassist;
 pub mod voiceassist_ports;
+pub mod voiceopen;
 pub mod voiceassisttools;
 pub mod passkeys;
 pub mod browserpush;
@@ -437,6 +446,7 @@ pub mod browserpkg_tools;
 pub mod enginelayer;
 pub mod enginelayer_build;
 pub mod browserproxy;
+pub mod micmenu;
 pub mod wakelisten;
 #[cfg(test)]
 #[path = "voiceassist_tests.rs"]
@@ -483,6 +493,9 @@ pub mod webaccel;
 pub mod webacceltools;
 pub mod webgraphicstools;
 pub mod rtschedtools;
+pub mod installbridgetools;
+#[cfg(test)]
+mod installbridgetools_tests;
 #[cfg(test)]
 mod rtschedtools_tests;
 pub mod browsershort;
@@ -524,6 +537,7 @@ pub mod camtls;
 pub mod embedcameras;
 pub mod embedcameras_remember;
 pub mod embedcameras_view;
+pub mod embedcameras_webrtc;
 pub mod camdetect;
 pub mod camerastools;
 pub mod camrec;
@@ -579,11 +593,15 @@ mod sqlmini_tests;
 #[cfg(test)]
 mod sharetools_tests;
 #[cfg(test)]
+mod sharetools_real_tests;
+#[cfg(test)]
 mod updatestools_tests;
 pub mod ollamatools;
 #[cfg(test)]
 mod ollamatools_tests;
 pub mod lemonadecomputetools;
+pub mod lemonade_residency;
+pub mod lemonadememorytools;
 pub use iyakki_shared::hwprofile;
 pub mod hwprofile_svc;
 #[cfg(test)]
@@ -643,6 +661,8 @@ mod sharedvaulttools_tests;
 mod sshtunnel_tests;
 #[cfg(test)]
 mod sshtunnel_real_tests;
+#[cfg(test)]
+mod k8s_forward_real_tests;
 #[cfg(test)]
 mod ssh_real_tests;
 pub mod gitagent;
@@ -774,6 +794,7 @@ pub mod gpu;
 pub mod aiprofile;
 pub use iyakki_shared::aiprofile_remote;
 pub mod gpu_nvidia;
+pub mod gpu_lemonade_backend;
 pub mod gpu_steps;
 pub mod gpu_workloads;
 pub mod gpu_rocm;
@@ -1002,6 +1023,8 @@ mod story_tests;
 pub(crate) mod testfix;
 #[cfg(test)]
 mod appevents_realcore_tests;
+#[cfg(test)]
+mod appevents_mac70_tests;
 #[cfg(test)]
 mod background_state_realcore_tests;
 pub mod sharedvault_builtin;

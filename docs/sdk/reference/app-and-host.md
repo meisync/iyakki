@@ -31,8 +31,10 @@ Methods:
 
 - `fn id(&self) -> &'static str`: The app id (the dock, the launcher and the policy know it by this).
 - `fn title(&self) -> String`
+- `fn page(&self) -> String  // has a default`: KI-26600: the name of the page, tab or section that shows right now, when the app has them ("Network" in Settings). Developer mode's `iyakki dev state` reports it as `page`, so a test step `expect-page Network` can match. Empty: the app has no pages (the default).
 - `fn dock_status(&self) -> Option<DockStatus>  // has a default`: A badge and a status line for this app's dock icon, asked after every event.
 - `fn wants_keyboard(&self) -> bool  // has a default`: True while the app has a text field in focus: the host shows the on-screen keyboard (a touch screen has no other way to type) and takes it away when this turns false. Asked after every event, like [`UiApp::dock_status`].
+- `fn blur_text(&mut self)  // has a default`: KI-50904: a press landed outside every text box while [`UiApp::wants_keyboard`] said a box has the keys: let go of it (stop sending it keys and text, draw it without its ring). The host asks once per press; a press on a text box is not asked (the app decides, as it always did). The default does nothing, so an app that never overrides it behaves as before. To remove: this method and `Host::blur_outside`.
 - `fn open_item(&mut self, _item: &str)  // has a default`: The shell opened this app because another app asked for one thing in it (the K8S tile asks the Terminal for a shell in a pod): plain text, never a secret. The default does nothing.
 - `fn resume_item(&self) -> Option<String>  // has a default`: F-SDK-9979: what this app holds that a restart of the screen program can give back through [`UiApp::open_item`] (the day a calendar shows, the station a radio plays): plain short text the app made itself, never a secret and never typed text (at most 512 bytes, no control characters; the core drops what is longer). The shell hands it to the core with the list of open apps, also for an app in the background, and the new program gives it back to the app through `open_item` when it opens the app again. The default holds nothing. An app that uses it starts its text with `state:` so `open_item` can tell its own text from another app's request.
 - `fn hint(&self) -> String  // has a default`: One line of key help for the header (the shell shows it above the app). Empty: the host uses its own words for the app.
@@ -42,21 +44,240 @@ Methods:
 - `fn changed_by_tick(&self) -> bool  // has a default`: F-SDK-8906: after the last heartbeat (`UiEvent::Tick`), did anything on the screen change? An app that knows its tick changed nothing answers `false` and the shell draws it at the slow one-second net instead of the quarter second (the host also counts every event and every refreshed port as a change, so a `false` can never hide one). The default is `true`: nothing is assumed. To remove: this method, `Host::quiet` and the one-second branch of the tile.
 - `fn wants_hover(&self) -> bool  // has a default`: True when the app draws a hover (a row that lights, a tip) and so wants the pointer's moves. A shell sends the moves, and redraws when the pointer crosses the edge of a control, only to an app that says so: one that does not costs nothing and behaves as before.
 - `fn wants_pointer(&self) -> bool  // has a default`: True when the app wants the raw pointer over its pictures (a remote screen: LINUX WINDOW): a press, a drag and a lift over a region of the role `Image` reach it as `UiEvent::Pointer` (id 0 for the primary button, `event::SECONDARY` for a right click, in the app's own units), and the moves without a button too. Any other app costs nothing and behaves as before.
+- `fn wants_text_select(&self) -> bool  // has a default`: KI-31000: True when the app selects text with the mouse (a conversation, a log): the shell then gives it the press of the primary button that no control took, the moves while it is held and the lift, as `UiEvent::Pointer` (id 0, in the app's own units), so a drag, a double click and a triple click reach the text. No other app is sent a press, and nothing else changes for it. To remove: delete this method, `Host::wants_text_select` and the three arms of `SdkAppTile::handle` that read it.
 - `fn wants_secondary(&self) -> bool  // has a default`: F-SDK-7908: True when the app wants a right click anywhere in its pane (not only over a picture, as `wants_pointer` does): the shell sends it as `UiEvent::Pointer` with id `event::SECONDARY`, a press and then a lift, in the app's own units. Nothing else changes for the app (no raw moves, no primary-button pointer). An app that does not say so costs nothing and behaves as before. To remove: delete this method and the shell's use of it.
+- `fn text_selected(&self) -> Option<bool>  // has a default`: KI-31101: an app whose words the person selects says here, for the right-click menu of the shell, whether words are selected now: `Some(true)` offers Copy and Select all, `Some(false)` Select all only (the shell carries them out as Ctrl+C and Ctrl+A sent to the app, and adds "Clipboard history" itself); `None` (the default) adds nothing. To remove: this method, `Host::text_selected` and `SdkAppTile::context_items`.
 - `fn drop_hover(&mut self, _on: bool) -> bool  // has a default`: Files are being dragged over the window (`true`) or left it (`false`) (window mode). An app that draws its own drop overlay (the `drop_overlay` widget, naming where a drop goes) takes the news and answers `true`; the default answers `false` and the shell draws its own.
 - `fn drop_paths(&mut self, _paths: &[String]) -> Option<String>  // has a default`: Files or folders were dropped on the window (window mode; F-SDK-2701, F-SDK-2471): the paths of the host computer, already resolved by the shell. `None` (the default): the app does not take drops and the shell offers its own import. `Some(note)`: the app took them; `note` says what it did or why not ("" when there is nothing more to say). The app does nothing with a path itself: it hands it to its port, which asks before it replaces anything.
 - `fn wants_alt(&self) -> bool  // has a default`: True when the app sends the Alt key on to something else (a remote program), so the shell leaves Alt chords to it.
 - `fn wants_touch(&self) -> bool  // has a default`: True when the app handles the finger's own gestures (drag, swipe, long press: a list that follows a finger, a pull to refresh, a menu from a long press). The desktop shell then tells the host every finger of a touch screen (`Host::finger`) and keeps back the wheel steps the same finger makes, so the list is not scrolled twice; a tap is still the shell's own click. Any other app costs nothing and behaves as before.
+- `fn wants_mouse_drag(&self) -> bool  // has a default`: KI-41400: true when the app takes a drag of the mouse's primary button as it takes a finger's (`Gesture::DragStart`, `Drag`, `DragEnd` through `wants_touch`): a graph that pans, moves a box and joins by its handle. The shell then tells the finger's gestures for the mouse's drag too; a press and release without travel stays a click. Only for an app that also says `wants_touch`; a page that scrolls by a finger's drag leaves it off, as its mouse drag selects text. Default false.
 - `fn wants_fling(&self) -> bool  // has a default`: F-SDK-740 (lane W6-1): true when a fast lift of a finger's up or down drag should go on for a while (a page, a list: the host keeps the drag going with a speed that dies away, see `Host::finger`). Only for an app whose finger drags scroll; an app that moves a box or a point with a drag must leave it off. Default false.
 - `fn wants_all_keys(&self) -> bool  // has a default`: True when the app reads the modifier keys and the keys it was never given: Ctrl and Alt with a key, Shift with Tab or an arrow, Home, End, Page Up, Page Down and F1 to F12 (`UiEvent::KeyMod`, `UiKey::Home`, ...). Every host (the shell, the browser, the tile) gives those keys only to an app that says so; any other app is given exactly the keys it always was.
 - `fn wants_walk(&self) -> bool  // has a default`: The keyboard walk over the named controls of the screen (F-SDK-284): Tab and Shift+Tab move a focus ring over the buttons, links and tabs of the last frame (a disabled one and a pane-wide backdrop are skipped), Enter or Space use the focused one as a tap does (the app is told the same `Action`), and Esc takes the ring away before it reaches the app. The host does it, so every target walks the same way; an app says yes when a control must not have a key of its own (RUNS: Stop, Approve and Deny are the person's own tap or press). Not offered while the app has a text field in focus ([`UiApp::wants_keyboard`]).
 - `fn wants_walk_keys(&self) -> bool  // has a default`: F-SDK-7495: the second key of the keyboard walk. Ctrl+Tab and F6 (Shift with either goes back) start and move the focus ring over the buttons, links and tabs of the last frame, Enter then uses the focused one and Esc takes the ring away, **even while a text field has the keyboard** (the plain Tab belongs to the field or the screen there, so it cannot be the walk's). The host takes these keys before the app: the app is never told them. An app opts in with this (the default is no: a screen that uses F6 or Ctrl+Tab itself stays as it is). An app that also says [`UiApp::wants_walk`] keeps its Tab walk. Native shell: F6 only (the shell's key reader has no Ctrl+Tab); the tile ABI and the browser give both.
 - `fn refresh_plan(&self) -> Vec<Refresh>  // has a default`: The ports the app wants the host to tell it about, and how often (F-SDK-343): the host sends `UiEvent::Refresh(port)` when one is due (the first time at the first heartbeat, then every `every_ms`, never faster than `refresh::MIN_REFRESH_MS`), so the app does not count heartbeats itself. Asked at every heartbeat: an app changes the plan by changing its state. The default asks for nothing.
 - `fn tool_specs(&self) -> Vec<crate::assistant::ToolSpec>  // has a default`: The chat tools this app offers to the person's assistant while it is open (F-SDK-2480, D-APPTOOLS-01). The shell tells the core the list; the core merges it into the assistant's with the app's id in front of each name, asks on its own card for a tool with `ask`, and sends a call back to [`UiApp::run_tool`]. The default offers none.
+- `fn declaration(&self) -> crate::declare::AppDecl  // has a default`: What this app says about the tools it offers and the skills that teach the assistant to use them (F-ASSIST-58, [`crate::declare`]): the one-line purpose of each tool, the words a person uses, whether it is always loaded, and the app's skills. Build it with [`crate::declare::tools_from_specs`] so it follows `tool_specs`. A built-in app is registered with the core's registry at start-up; every consumer (the Claude Code bridge, the built-in loop, tool search, the Settings tools page, skill selection) reads that one place. The default declares nothing (the tools are still offered, with no hints).
 - `fn run_tool(&mut self, tool: &str, _args_json: &str) -> Result<String, String>  // has a default`: Run one of the tools listed by [`UiApp::tool_specs`] (`tool` is the app's own name, `args_json` the arguments as JSON text); the answer is a sentence.
 - `fn media_key(&mut self, _k: crate::radio::MediaKey) -> bool  // has a default`: A media key of a keyboard or headset (play or pause, next, previous, stop) pressed while this app is open (F-SDK-233): true when the app used it, so the shell's own answer (pause, resume, stop the background player) is skipped. The shell maps its key to [`crate::radio::MediaKey`] and calls this; volume and brightness keys are not media keys and stay the shell's. The default uses none. To remove: delete this method, the Radio app's impl and the shell tile's forward.
 - `fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow`
 - `fn view(&mut self, canvas: &mut dyn Canvas, cx: &UiCx)`: Draw the whole frame. Lay it out from `canvas.size()` and `cx.metrics()`.
+
+## `jobs`  (`crates/iyakki-ui-sdk/src/jobs.rs`)
+
+Work that never makes the UI thread wait (owner, 2026-12-20: pressing Create story in TALES held the mouse until the model answered).
+
+A press must not call a port that can take long (a model, a file, the network, a build) on the thread that draws and reads the mouse. An app
+starts a [`Job`] instead: the closure runs on a worker of a bounded [`Pool`] (never one thread per press), the app asks [`Job::poll`] in its
+heartbeat, which only takes what lies in a mailbox and returns at once, and draws [`progress_row`] while the job runs: a bar, a status line
+with the seconds (`Writing the story... 12 s`) and a Cancel button.
+
+```text
+press:      self.job.start("Writing the story", move |ctl| { ctl.progress(None, "Asking the model"); slow_call() });
+event(Tick): match self.job.poll() { JobState::Done(_) | JobState::Failed(_) => { let r = self.job.take(); ... } _ => {} }
+view:       if let Some(v) = self.job.view() { progress_row(c, th, m, r, &v, Some(A_CANCEL)); }
+Cancel:     self.job.cancel();          // the state is Cancelled at once; the closure sees `ctl.cancelled()`; a late result is dropped
+```
+
+A port that is not built for two threads is LENT to the job and comes home with the result ([`Lender`]): while it is away the app has no
+port to call, so nothing can wait on it. The clock is given ([`Clock`]), so a test moves the time itself. On wasm32 there are no threads:
+the closure runs when the job is started and the first poll has the result (a tile's door to the core is its own matter).
+
+The mailbox is a trait ([`Mailbox`], newest wins) so the frame-request mailbox of the background readers (`bgport.rs`) can stand in for
+[`Latest`]. How to remove: delete `jobs.rs`, `jobs_tests.rs` and the two lines in `lib.rs`.
+
+### trait `Clock`
+
+The time a job reads, in milliseconds from any fixed start.
+
+```rust
+pub trait Clock: Send + Sync
+```
+
+Methods:
+
+- `fn now_ms(&self) -> u64`
+
+### struct `SystemClock`
+
+The machine's steady clock (on wasm32, where it cannot be read, always 0: a job there is over when it is started).
+
+```rust
+pub struct SystemClock
+```
+
+### struct `ManualClock`
+
+A clock a test (or a host that only knows the heartbeat's time) sets by hand.
+
+```rust
+pub struct ManualClock(AtomicU64)
+```
+
+Methods:
+
+- `pub fn new(ms: u64) -> Arc<ManualClock>`
+- `pub fn set(&self, ms: u64)`
+- `pub fn advance(&self, ms: u64)`
+
+### trait `Mailbox`
+
+Where a worker leaves what the UI thread takes: nothing is queued, a newer thing replaces an older one, and taking never waits for work.
+
+```rust
+pub trait Mailbox<T>: Send + Sync
+```
+
+Methods:
+
+- `fn put(&self, v: T)`
+- `fn take(&self) -> Option<T>`
+
+### struct `Latest`
+
+The plain mailbox: one slot.
+
+```rust
+pub struct Latest<T>(Mutex<Option<T>>)
+```
+
+### struct `Pool`
+
+A fixed number of worker threads at most; work beyond that waits in line. A thread is started only when work arrives and none is free.
+
+```rust
+pub struct Pool
+```
+
+Methods:
+
+- `pub fn new(max: usize) -> Arc<Pool>`
+- `pub fn shared() -> Arc<Pool>`: The pool of the process.
+- `pub fn threads(&self) -> usize`: How many worker threads exist now (never more than the pool's size).
+- `pub fn waiting(&self) -> usize`: How much work waits for a free worker.
+- `pub fn submit(&self, task: Task)`
+- `pub fn submit(&self, task: Task)`
+
+### const `SHARED_WORKERS`
+
+The workers of the pool every job uses unless it is given another.
+
+```rust
+pub const SHARED_WORKERS: usize = 4
+```
+
+### fn `set_worker_start`
+
+What every worker thread of every pool runs once when it starts (the shell marks the thread as a background one, so its calls to the core
+never hold the connection the UI thread needs). Set once; a second call is ignored.
+
+```rust
+pub fn set_worker_start(f: fn())
+```
+
+### enum `JobState`
+
+What a job is doing.
+
+```rust
+pub enum JobState<T>
+```
+
+Variants:
+
+- `Idle`
+- `Running {`
+- `Done(T)`
+- `Failed(String)`
+- `Cancelled`
+
+### struct `JobCtl`
+
+What the closure of a job is given: it says how far it is and asks whether it was cancelled.
+
+```rust
+pub struct JobCtl
+```
+
+Methods:
+
+- `pub fn cancelled(&self) -> bool`: The person pressed Cancel (or the job's owner is gone): stop at the next good place.
+- `pub fn progress(&self, fraction: Option<f32>, message: &str)`: Say how far the work is (`None`: unknown) and what it is doing now. Only the newest is kept.
+- `pub fn detached() -> JobCtl`: A control that is never cancelled and whose notes nobody reads (for calling the same closure inline).
+
+### struct `JobView`
+
+What the progress row draws: a running job at one moment.
+
+```rust
+pub struct JobView
+```
+
+Public fields:
+
+- `pub message: String`
+- `pub progress: Option<f32>`
+- `pub elapsed_ms: u64`
+
+Methods:
+
+- `pub fn line(&self) -> String`: `Writing the story... 12 s`
+- `pub fn name(&self) -> String`: What a screen reader says: no dots, the unit in words.
+
+### struct `Job`
+
+One piece of background work and its state, owned by the app (the UI thread). See the module text.
+
+```rust
+pub struct Job<T: Send + 'static>
+```
+
+Methods:
+
+- `pub fn new() -> Job<T>`: A job on the shared pool and the machine's clock.
+- `pub fn with(clock: Arc<dyn Clock>, pool: Arc<Pool>) -> Job<T>`
+- `pub fn start<F>(&mut self, message: &str, f: F) where F: FnOnce(&JobCtl) -> Result<T, String> + Send + 'static,`: Start the work. A job that is still running is cancelled first and its result will never be seen. Returns at once.
+- `pub fn start_into<F>(&mut self, message: &str, out: Arc<dyn Mailbox<Result<T, String>>>, f: F) where F: FnOnce(&JobCtl) -> Result<T, String> + Send + 'static,`: [`Job::start`] with the mailbox the result is left in (the swap point for another mailbox).
+- `pub fn poll(&mut self) -> &JobState<T>`: Take what the worker left, without waiting: call it in the heartbeat. The state after it.
+- `pub fn poll_is_running(&mut self) -> bool`: [`Job::poll`], answering only: is it still running?
+- `pub fn state(&self) -> &JobState<T>`
+- `pub fn is_running(&self) -> bool`
+- `pub fn cancel(&mut self)`: The person cancels: the state is `Cancelled` now, the closure is told, and whatever it still returns is dropped.
+- `pub fn take(&mut self) -> Option<Result<T, String>>`: The result of a job that is over (`Done` or `Failed`), once; the job is `Idle` after it. `None` while it runs, is idle or was cancelled.
+- `pub fn elapsed_ms(&self) -> u64`: How long the job has run (0 when it is not running).
+- `pub fn view(&self) -> Option<JobView>`: What to draw while the job runs (`None` otherwise).
+
+### const `STOPPED_UNEXPECTEDLY`
+
+What a job says when its closure panicked.
+
+```rust
+pub const STOPPED_UNEXPECTEDLY: &str =
+```
+
+### struct `Lender`
+
+A port that is lent to a job and comes home with the result. While it is away [`Lender::home`] gives nothing, so the UI thread cannot wait
+on it; a cancelled job's port still comes home (its result does not). `P` is the port's type with `Send`, for example `dyn TalesPort + Send`.
+
+```rust
+pub struct Lender<P: ?Sized + Send + 'static, R: Send + 'static>
+```
+
+Public fields:
+
+- `pub job: Job<R>`
+
+Methods:
+
+- `pub fn new(port: Box<P>) -> Lender<P, R>`
+- `pub fn with(port: Box<P>, job: Job<R>) -> Lender<P, R>`
+- `pub fn home(&mut self) -> Option<&mut P>`: The port, when it is not lent.
+- `pub fn home_ref(&self) -> Option<&P>`: The port for a read, when it is not lent.
+- `pub fn is_away(&self) -> bool`
+- `pub fn lend<F>(&mut self, message: &str, f: F) -> bool where F: FnOnce(&mut P, &JobCtl) -> Result<R, String> + Send + 'static,`: Lend the port to `f` on a worker. `false` (and nothing started) when the port is still away.
+- `pub fn poll(&mut self) -> &JobState<R>`: Call it in the heartbeat: the port is taken home when it is back, and the job's state is brought up to date. Never waits.
 
 ## `cx`  (`crates/iyakki-ui-sdk/src/cx.rs`)
 
@@ -126,11 +347,164 @@ Methods:
 - `pub fn wallpaper_here(&self) -> wallpaper::Id`: The wallpaper of this pane's screen.
 - `pub fn text_on_wallpaper(&self) -> [u8; 4]`: The colour for text drawn straight on this screen's wallpaper.
 
+## `declare`  (`crates/iyakki-ui-sdk/src/declare.rs`)
+
+What an SDK app declares about the tools and skills it exposes to the assistant (F-ASSIST-58, `iyakki-toolreg`).
+
+An app already lists its tools in [`crate::app::UiApp::tool_specs`] (name, description, schema, ask). The declaration adds what the specs cannot say: the one-line
+purpose "use when the person asks to ...", the words a person uses, the group, whether the tool is always loaded, the capability it needs, and the app's
+skills. [`tools_from_specs`] builds the declaration from the specs, so the two cannot drift apart: a tool added to `tool_specs` is declared at once (with its
+description as the purpose), and only the tools that answer a plain wish need an entry of their own.
+
+### fn `one_line`
+
+The first sentence of a description, on one line, at most [`iyakki_toolreg::MAX_PURPOSE_CHARS`] characters.
+
+```rust
+pub fn one_line(description: &str) -> String
+```
+
+### fn `tools_from_specs`
+
+One declaration per spec, in the specs' order. `extra` holds the tools that say more than the spec does (matched by name): its purpose, words, group,
+`always_load` and `requires` are kept; the schema and the approval come from the spec (`ask` means [`Approval::Asks`]; `extra` may raise it to
+[`Approval::NeverAuto`], never lower it).
+
+```rust
+pub fn tools_from_specs(specs: &[ToolSpec], extra: &[ToolDecl]) -> Vec<ToolDecl>
+```
+
 ## `host`  (`crates/iyakki-ui-sdk/src/host.rs`)
 
 The host: the one piece that drives an app on any target. It owns the app and its context data, turns raw pointers into gestures and
 taps into actions (through the hit regions of the last frame), resizes and moves the pane, and publishes the dock status.
 The desktop shell, the browser preview and the tests all use this same driver, so an app behaves the same everywhere.
+
+### const `SLOW_EVENT_MS`
+
+An event (or heartbeat) that takes the app longer than this is written to the log with the app's name: the thread that draws and reads the mouse
+was busy that long (the lag of Stereo, Cameras and Radio, 2026-12-20).
+
+```rust
+pub const SLOW_EVENT_MS: u64 = 50
+```
+
+### const `SLOW_LINE_EVERY_MS`
+
+At most one slow line for each app and kind (heartbeat or event) in this many milliseconds; the ones kept back are counted in the next line.
+
+```rust
+pub const SLOW_LINE_EVERY_MS: u64 = 1000
+```
+
+### const `MEMORY_LINE_STEP_KB`
+
+An app whose heartbeats made the program's memory grow by this much since its last memory line gets a line of its own.
+
+```rust
+pub const MEMORY_LINE_STEP_KB: i64 = 16 * 1024
+```
+
+### fn `set_memory_probe`
+
+The shell gives the host a way to read how much memory the program holds now (resident, in kB). The SDK reads nothing of the machine itself.
+With it, each app's heartbeat is measured (memory before and after) and the slow line says the program's memory and the app's share of
+its growth; an app that grows gets a line of its own every [`MEMORY_LINE_STEP_KB`]. All apps of a program share one memory, so the share
+is what grew WHILE the app's heartbeat ran: a good hint, not an exact count. Set once.
+
+```rust
+pub fn set_memory_probe(f: fn() -> u64)
+```
+
+### fn `memory_grown_kb`
+
+How much the program's memory grew during this app's heartbeats, in kB (0 without a probe; it can be negative when memory was given back).
+
+```rust
+pub fn memory_grown_kb(app: &str) -> i64
+```
+
+### fn `slow_line`
+
+The words of a slow line: the app, the time, the lines kept back since the last one, and the memory when a probe is set.
+
+```rust
+pub fn slow_line(app: &str, tick: bool, ms: u64, kept_back: u32, memory: Option<(u64, i64)>) -> String
+```
+
+### const `STATS_LINE_EVERY_MS`
+
+A line with the event statistics of every app that had new events is written at most this often (milliseconds).
+
+```rust
+pub const STATS_LINE_EVERY_MS: u64 = 30_000
+```
+
+### struct `EventStat`
+
+What the host knows of the event times of one app and kind: how many, the median and the p95 (the upper edge of the bucket the 95th percent fell in, never above the
+longest) and the longest, all in milliseconds.
+
+```rust
+pub struct EventStat
+```
+
+Public fields:
+
+- `pub app: String`
+- `pub tick: bool`
+- `pub count: u64`
+- `pub p50_ms: f32`
+- `pub p95_ms: f32`
+- `pub max_ms: f32`
+
+### fn `record_event_us`
+
+Count one event (or heartbeat) of `app` that took `us` microseconds: the longest time and the histogram are updated. The host calls this for every event it gives an app.
+
+```rust
+pub fn record_event_us(app: &'static str, tick: bool, us: u64)
+```
+
+### fn `event_stat`
+
+The statistics of one app's events (`tick` false) or heartbeats (`tick` true); `None` when none was counted yet.
+
+```rust
+pub fn event_stat(app: &str, tick: bool) -> Option<EventStat>
+```
+
+### fn `all_event_stats`
+
+The statistics of every app and kind counted so far (what the SYSTEM app's performance report reads).
+
+```rust
+pub fn all_event_stats() -> Vec<EventStat>
+```
+
+### fn `stats_line`
+
+The words of a stats line; dist/qemu/measure-runtime.py reads this exact shape.
+
+```rust
+pub fn stats_line(s: &EventStat) -> String
+```
+
+### fn `stats_due`
+
+Whether a stats line is due: none was written yet, or `every` milliseconds passed since the last.
+
+```rust
+pub fn stats_due(last: Option<u64>, now_ms: u64, every: u64) -> bool
+```
+
+### fn `longest_event_ms`
+
+The longest heartbeat (`tick`) or event of an app in this process, in milliseconds (0 when none yet): what the owner reads to see the stalls are gone.
+
+```rust
+pub fn longest_event_ms(app: &str, tick: bool) -> f32
+```
 
 ### struct `Host`
 
@@ -171,9 +545,12 @@ Methods:
 - `pub fn wants_walk_keys(&self) -> bool`: Whether the app opted in to the second walk key (`UiApp::wants_walk_keys`, F-SDK-7495): a host gives it Ctrl+Tab and F6 and nothing else beyond the plain keys.
 - `pub fn wants_all_keys(&self) -> bool`: Whether the app wants the keys beyond the plain ones (`UiApp::wants_all_keys`): a host with its own key map asks before it maps them.
 - `pub fn wants_pointer(&self) -> bool`: Whether the app wants the raw pointer over its pictures (`UiApp::wants_pointer`).
+- `pub fn wants_text_select(&self) -> bool`: KI-31000: whether the app selects text with the mouse (`UiApp::wants_text_select`).
+- `pub fn text_selected(&self) -> Option<bool>`: KI-31101: whether words are selected in an app that offers the shell's Copy / Select all menu (`UiApp::text_selected`).
 - `pub fn wants_secondary(&self) -> bool`: F-SDK-7908: whether the app wants a right click anywhere in its pane (`UiApp::wants_secondary`).
 - `pub fn wants_alt(&self) -> bool`: Whether the app sends Alt on to a remote program (`UiApp::wants_alt`).
 - `pub fn wants_touch(&self) -> bool`: Whether the app handles the finger's gestures (`UiApp::wants_touch`): the shell asks before it sends fingers.
+- `pub fn wants_mouse_drag(&self) -> bool`: KI-41400: whether the app takes the mouse's drag as a finger's (`UiApp::wants_mouse_drag`).
 - `pub fn take_long_press(&mut self) -> bool`: Whether a long press was made since the last call (and forget it).
 - `pub fn wants_walk(&self) -> bool`: KI-9700: whether the app walks its controls with the keyboard (`UiApp::wants_walk`, or the second walk key): a host that draws on pixels keeps the controls of each frame for the host ([`Host::set_last`]) for such an app, since the ring is found from them.
 - `pub fn wants_hover(&self) -> bool`: Whether the app wants pointer moves (`UiApp::wants_hover`): the shell asks before it sends them.

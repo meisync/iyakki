@@ -87,6 +87,18 @@ pub fn rec_sign_changed(data: &std::path::Path) -> bool {
 
 // ------------------------------------------------------------------------------------------------ the tile's source
 
+/// The camera source of the CAMERAS app (the old tile and the SDK app's "Manage cameras" alike): the one the services of this process make over the
+/// installation's hub, else the one the CORE serves over the socket (`served`, KI-28303: the UI program has no hub of its own and never opens a camera).
+/// `None` when neither is there.
+pub fn source_from(local: Option<iyakki_agent_api::SharedCameraSource>, served: &dyn iyakki_agent_api::CamerasFacet, user: &str, policy: &iyakki_sec::policy::Policy) -> Option<iyakki_agent_api::SharedCameraSource> {
+    local.or_else(|| served.source_for(user, policy))
+}
+
+/// [`source_from`] for the person of `cx`.
+pub fn source_of(cx: &AppCx) -> Option<iyakki_agent_api::SharedCameraSource> {
+    source_from(cx.b4().camera_source(hub_for(cx), Box::new(who_for(cx))), cx.agent.cameras(), &cx.session.user, &cx.session.policy)
+}
+
 
 /// The tile crate's app, as an app of the shell.
 pub struct CamerasApp(iyakki_tile_cameras::CamerasApp);
@@ -97,9 +109,17 @@ impl CamerasApp {
     }
 
     fn with<T>(cx: &AppCx, f: impl FnOnce(&TileCx) -> T) -> T {
-        // no source from the core (the UI over the socket): the tile shows no cameras instead of the program stopping
-        let src: Arc<dyn iyakki_tile_api::cameras::CameraSource> = cx.b4().camera_source(hub_for(cx), Box::new(who_for(cx))).unwrap_or_else(|| Arc::new(iyakki_tile_api::cameras::NoCameras));
-        f(&TileCx { user: cx.session.user.as_str(), manage_settings: cx.session.policy.manage_settings, usage: &super::usage::ShellUsage::of(cx), calendar: &iyakki_tile_api::calendar::NoCalendar, audit: &iyakki_tile_api::NoAudit, remote: &iyakki_tile_api::remote::NoRemote, cameras: &*src, radio: &iyakki_tile_api::radio::NoRadio })
+        // no source at all (the core serves no cameras): the tile shows no cameras instead of the program stopping
+        let src: Arc<dyn iyakki_tile_api::cameras::CameraSource> = match source_of(cx) {
+            Some(s) => s,
+            None => Arc::new(iyakki_tile_api::cameras::NoCameras),
+        };
+        Self::with_source(cx, &*src, f)
+    }
+
+    /// The tile's context over `src` (tests give a made-up source).
+    pub fn with_source<T>(cx: &AppCx, src: &dyn iyakki_tile_api::cameras::CameraSource, f: impl FnOnce(&TileCx) -> T) -> T {
+        f(&TileCx { user: cx.session.user.as_str(), manage_settings: cx.session.policy.manage_settings, usage: &super::usage::ShellUsage::of(cx), calendar: &iyakki_tile_api::calendar::NoCalendar, audit: &iyakki_tile_api::NoAudit, remote: &iyakki_tile_api::remote::NoRemote, cameras: src, radio: &iyakki_tile_api::radio::NoRadio })
     }
 
     /// What the tile did on its last frame (tests).

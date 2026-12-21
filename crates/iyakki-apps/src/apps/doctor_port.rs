@@ -228,6 +228,7 @@ pub fn to_finding(f: &Finding) -> api::Finding {
             action: match x.action {
                 Action::Settings(i) => api::FixAction::Settings(i),
                 Action::ExtendDeveloperMode => api::FixAction::ExtendDeveloperMode,
+                Action::Store(i) => api::FixAction::Store(i),
             },
         }),
     }

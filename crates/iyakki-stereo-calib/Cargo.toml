@@ -1,0 +1,21 @@
+[package]
+name = "iyakki-stereo-calib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "stereo-calib: read left and right pictures of a checkerboard from two folders (or side-by-side frames from one), calibrate both lenses and the pair with iyakki-stereo, print the errors, the baseline and the rotation, write the result as JSON (F-STEREO-03)."
+
+# PNG through tiny-skia and JPEG through iyakki-web, the two decoders the workspace already has (the same pair iyakki-picdecode wraps,
+# without its 2048-pixel shrink: a calibration needs the real pixel size).
+[dependencies]
+iyakki-stereo = { workspace = true }
+iyakki-web = { workspace = true }
+tiny-skia = "0.11"
+
+[dev-dependencies]
+iyakki-testkit = { path = "../iyakki-testkit" }
+iyakki-stereo = { workspace = true, features = ["synth"] }
+
+[[bin]]
+name = "stereo-calib"
+path = "src/main.rs"

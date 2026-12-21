@@ -3,7 +3,7 @@
 Goal: see the KI-9982 fix (Browser page layout uses the real font's advances, integration/beta.2 at 4be99fca2) on the Lenovo `lenovo-105` and the Mac mini 2018 `macmini-disk`. Result: PARTLY done, KI-9982 stays UNPROVEN.
 
 ## What happened
-- Lenovo `lenovo-105` (192.168.68.105): no route to host (ping 100% loss, `dev kube apply` refused) for the whole run, so no build pod, no push, no run there. Needs the machine switched on.
+- Lenovo `lenovo-105` (192.0.2.105): no route to host (ping 100% loss, `dev kube apply` refused) for the whole run, so no build pod, no push, no run there. Needs the machine switched on.
 - Build moved to the Mac mini 2018 pod (claim `build-z`), fresh detached worktree of 4be99fca2, `cargo build --profile device --target x86_64-unknown-linux-musl -p iyakki-ui-bin --features socket-shell`. Two differences from the earlier recipe: (1) `--locked` failed on this HEAD (`cannot update the lock file Cargo.lock`), so the build ran without it (the pod's copy only; the repo Cargo.lock at HEAD looks stale, worth a check); (2) this pod had no musl std, so `rustup target add x86_64-unknown-linux-musl` was run first. Exit 0, 643 s. sha256 be36000d3d10...
 - Fetched with `dev kube pull build-z --from o2 --to ki9982.tar` + `dev files pull`; old `/usr/bin/iyakki-ui` copied as delta base; `push-apps --layer live-ui`: delta 38183 KB, live in 11.1 s; `dev ps` path `/run/iyakki/live/ui-be36000d3d10/iyakki-ui`.
 

@@ -71,7 +71,7 @@ fn the_end_of_a_playing_recording_is_said() {
 fn playing_while_recording_is_refused_by_the_port_in_words() {
     let r = MemRecorder::new();
     let mut t = T::open(&r);
-    t.tap("Record");
+    t.tap("Start recording");
     assert!(t.rp().is_recording());
     t.press(UiKey::Enter);
     assert!(t.rp().playing().is_none(), "nothing plays while the microphone records");
@@ -83,7 +83,7 @@ fn playing_while_recording_is_refused_by_the_port_in_words() {
 fn leaving_while_recording_keeps_what_was_said_and_stops_the_playing() {
     let r = MemRecorder::new();
     let mut t = T::open(&r);
-    t.tap("Record");
+    t.tap("Start recording");
     r.elapse(4);
     t.press(UiKey::Esc);
     assert_eq!(t.rp().names().len(), 3, "the first Esc stops and keeps the recording");

@@ -158,6 +158,8 @@ pub struct MeshApp {
     tops: Vec<(f32, f32)>,
     /// The port has been asked for the saved address (a deferred app does it at its first heartbeat).
     loaded: bool,
+    /// KI-23100: the page a chat tool asked for whose answer was still on its way; the tool's next call collects it instead of asking again (asking again could never finish).
+    pub(crate) tool_wait: Option<(Tab, Mode, String)>,
 }
 
 impl MeshApp {
@@ -174,7 +176,7 @@ impl MeshApp {
         let labels: Vec<&str> = TABS.iter().map(|t| t.1).collect();
         let mut tabs = TabStrip::tabs(A_TABS, &labels);
         tabs.set_selected(TABS.iter().position(|t| t.0 == Tab::Services).unwrap_or(0));
-        MeshApp { port, tab: Tab::Services, mode: Mode::Browse, sel: 0, cluster: None, services: vec![], nodes: vec![], instances: vec![], prefix: String::new(), keys: vec![], address: String::new(), busy: 0, status: None, form: None, confirm: None, fading: None, now: 0, tabs, scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), loaded: false }
+        MeshApp { port, tab: Tab::Services, mode: Mode::Browse, sel: 0, cluster: None, services: vec![], nodes: vec![], instances: vec![], prefix: String::new(), keys: vec![], address: String::new(), busy: 0, status: None, form: None, confirm: None, fading: None, now: 0, tabs, scroll: ScrollArea::new(A_SCROLL), tops: Vec::new(), loaded: false, tool_wait: None }
     }
 
     /// Ask the port for the saved address: with one the first page is loaded now, without one the app opens on Setup.

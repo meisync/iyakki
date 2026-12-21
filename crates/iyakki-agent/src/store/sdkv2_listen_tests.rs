@@ -234,3 +234,95 @@ fn silence_is_a_timeout_and_an_engine_failure_is_unavailable_never_a_made_up_tex
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+/// F-SDK-16 and F-SDK-7701 (the real voice engine path over a real socket, 2026-12-20): `speech.listen` goes through the real bridge, the real [`ListenBackend`], the REAL
+/// [`super::sdkv2_listen_real::VoiceRecogniser`] over the services' voice settings (the engine chosen in Settings, here an HTTP speech endpoint on this computer), the real
+/// registry and the real `voice::transcribe` (the WAV in a multipart request through the real HTTP client) to a speech server on a real loopback socket (the true edge: a stand-in
+/// that answers a line). Only the microphone is made up (a recording that has sound, and one that has none). The words come back as text, the server really got a WAV of the
+/// recording and the model name, a silent recording sends nothing to the server, and a server that fails is `Unavailable`, never made-up text. No microphone was opened.
+/// To remove: delete this test.
+#[test]
+fn the_spoken_words_come_from_the_real_engine_path_over_a_real_socket_and_silence_sends_nothing_and_a_failing_server_is_unavailable() {
+    use std::io::{Read, Write};
+    struct Silent;
+    impl Capture for Silent {
+        fn microphone(&self, _: Option<&str>) -> Result<String, String> {
+            Ok("USB Mic".into())
+        }
+        fn record(&self, _: Option<&str>, _: u64, _: &AtomicBool) -> Result<Pcm, String> {
+            Ok(vec![0i16; 1600])
+        }
+    }
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let seen: Arc<Mutex<Vec<(String, Vec<u8>)>>> = Default::default();
+    let s2 = seen.clone();
+    std::thread::spawn(move || {
+        for mut c in l.incoming().flatten() {
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 8192];
+            loop {
+                let n = c.read(&mut chunk).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let head = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                    let len = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(0);
+                    if buf.len() >= i + 4 + len {
+                        break;
+                    }
+                }
+            }
+            let line = String::from_utf8_lossy(&buf).lines().next().unwrap_or("").to_string();
+            let n = {
+                let mut s = s2.lock().unwrap();
+                s.push((line, buf));
+                s.len()
+            };
+            // the first request is answered, the second makes the server fail
+            let (status, out) = if n == 1 { ("200 OK", r#"{"text":" Open the settings and show me the sound page. "}"#) } else { ("500 Internal Server Error", r#"{"error":{"message":"model crashed"}}"#) };
+            let _ = write!(c, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len());
+        }
+    });
+    let dir = crate::testdir::unique("iyakki-listen-real", "engine-socket");
+    let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(Duration::from_secs(10)));
+    let svc = crate::services::Services::open(&dir.join("svc"), quick.clone(), quick).unwrap();
+    svc.settings
+        .lock()
+        .unwrap()
+        .update(|s| s.voice.stt = Some(crate::voice::SpeechEngine::Http { url: format!("http://127.0.0.1:{port}/v1/audio/transcriptions"), model: "whisper-tiny".into(), key_ref: None, voice: None, language: None }))
+        .unwrap();
+    let engine: Arc<dyn Recogniser> = Arc::new(super::sdkv2_listen_real::VoiceRecogniser::of_services(&svc));
+    assert!(engine.ready().is_ok(), "an engine that stays on this computer is ready");
+    // sound: the words come back as text and the server got a real WAV of the recording with the model name
+    let mut r = rig("realengine", ListenBackend::new(Mic::new(true, 5), engine.clone()));
+    let h = r.listen(json!({"maxSeconds": 10}));
+    let ev = r.wait_for(h, 2);
+    assert_eq!(ev[0], ("result".to_string(), json!({"text": "Open the settings and show me the sound page."})), "{ev:?}");
+    {
+        let s = seen.lock().unwrap();
+        assert_eq!(s.len(), 1);
+        let text = String::from_utf8_lossy(&s[0].1).to_string();
+        assert!(s[0].0.starts_with("POST /v1/audio/transcriptions") && text.contains("whisper-tiny") && text.contains("RIFF") && text.contains("WAVE"), "{}", s[0].0);
+        assert!(s[0].1.len() > 3200, "the 1600 samples of the recording are in the request ({} bytes)", s[0].1.len());
+    }
+    // silence: nothing reaches the server and the app gets a timeout
+    let mut quiet = rig("realsilence", ListenBackend::new(Arc::new(Silent), engine.clone()));
+    let h2 = quiet.listen(json!({}));
+    let ev2 = quiet.wait_for(h2, 1);
+    assert_eq!(ev2[0].0, "error", "{ev2:?}");
+    assert!(ev2[0].1.to_string().contains("Timeout"), "{ev2:?}");
+    assert_eq!(seen.lock().unwrap().len(), 1, "a silent recording is not sent");
+    // the server fails: Unavailable, and no text is made up
+    let mut bad = rig("realfail", ListenBackend::new(Mic::new(true, 5), engine));
+    let h3 = bad.listen(json!({}));
+    let ev3 = bad.wait_for(h3, 1);
+    assert_eq!(ev3[0].0, "error", "{ev3:?}");
+    assert!(ev3[0].1.to_string().contains("Unavailable") && !ev3[0].1.to_string().contains("Open the settings"), "{ev3:?}");
+    assert_eq!(seen.lock().unwrap().len(), 2);
+    for d in [&r.dir, &quiet.dir, &bad.dir, &dir] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

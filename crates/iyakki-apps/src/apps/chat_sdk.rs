@@ -78,24 +78,76 @@ impl CoreChatDeskPort {
     /// F-SDK-8901: the model that shortens the pending group, from the narrowest source to the widest: the person's setting `compress_model`, then
     /// the first model the core's router ranks on THIS computer (the most private zone) that the assistant also lists, then the model the person
     /// picked in the chat, then `None` (the model of Settings). A name the assistant does not list is never used. To remove: delete this method.
+    #[cfg(test)]
     fn compress_model(&self) -> Option<String> {
-        let user = self.user();
-        let listed: Vec<String> = self.cx.core.assistant().models(&user).into_iter().map(|c| c.id).collect();
-        let setting = self.cx.core.app_data().get(&user, super::sdk_apps::CHAT_APP, COMPRESS_MODEL_KEY).filter(|m| listed.contains(m));
-        if setting.is_some() {
-            return setting;
-        }
-        let need = iyakki_core_api::router::RouteNeed { max_zone: Some(iyakki_core_api::router::RouteZone::Computer), ..Default::default() };
-        if let Some(local) = self.cx.os.router().route(&need).ranked.into_iter().find(|m| listed.contains(m)) {
-            return Some(local);
-        }
-        let picked = self.cx.core.app_data().get(&user, super::sdk_apps::CHAT_APP, MODEL_KEY);
-        picked.filter(|m| listed.contains(m))
+        compress_model_of(&self.cx)
     }
 }
 
+/// [`CoreChatDeskPort::compress_model`] over the context alone, so the shortening can run on a worker without the port (KI-50303).
+fn compress_model_of(cx: &AppCx) -> Option<String> {
+    let user = cx.session.user.clone();
+    let listed: Vec<String> = cx.core.assistant().models(&user).into_iter().map(|c| c.id).collect();
+    let setting = cx.core.app_data().get(&user, super::sdk_apps::CHAT_APP, COMPRESS_MODEL_KEY).filter(|m| listed.contains(m));
+    if setting.is_some() {
+        return setting;
+    }
+    let need = iyakki_core_api::router::RouteNeed { max_zone: Some(iyakki_core_api::router::RouteZone::Computer), ..Default::default() };
+    if let Some(local) = cx.os.router().route(&need).ranked.into_iter().find(|m| listed.contains(m)) {
+        return Some(local);
+    }
+    let picked = cx.core.app_data().get(&user, super::sdk_apps::CHAT_APP, MODEL_KEY);
+    picked.filter(|m| listed.contains(m))
+}
+
+/// Shorten `text` through a small model in a conversation of its own (F-SDK-8302), on whatever thread calls it: the port is not needed, only the
+/// context. `cancelled` is asked between the polls; a yes ends the small model's turn. The conversation is closed at the end.
+fn shorten_with(cx: &AppCx, stamp: u64, text: &str, cancelled: &dyn Fn() -> bool) -> Result<String, String> {
+    use iyakki_core_api::assistant::{AssistEvent, SessionSpec};
+    let user = cx.session.user.clone();
+    let assistant = cx.core.assistant();
+    let model = compress_model_of(cx);
+    let spec = SessionSpec { conversation: format!("compress-{stamp}"), title: "Shorten".into(), model: model.clone(), ..Default::default() };
+    let info = assistant.open(&user, super::sdk_apps::CHAT_APP, &spec)?;
+    let prompt = format!("Shorten the text between the markers without losing any request, name, number or file. Answer with the shortened text only.\n<<<\n{text}\n>>>");
+    let run = || -> Result<String, String> {
+        if model.is_some() {
+            assistant.choose(&user, &info.id, model.as_deref(), None)?;
+        }
+        assistant.send(&user, &info.id, &prompt)?;
+        let end = std::time::Instant::now() + COMPRESS_WAIT;
+        loop {
+            for e in assistant.poll(&user, &info.id) {
+                match e {
+                    AssistEvent::Final { text } if text.trim().is_empty() => return Err("The small model answered with nothing.".into()),
+                    AssistEvent::Final { text } => return Ok(text.trim().to_string()),
+                    AssistEvent::Failed { error } => return Err(error),
+                    AssistEvent::Stopped { reason } => return Err(reason),
+                    AssistEvent::Approval { .. } => {
+                        let _ = assistant.cancel(&user, &info.id);
+                        return Err("The small model asked for a permission, so the text was left as written.".into());
+                    }
+                    _ => {}
+                }
+            }
+            if cancelled() {
+                let _ = assistant.cancel(&user, &info.id);
+                return Err("stopped".into());
+            }
+            if std::time::Instant::now() >= end {
+                let _ = assistant.cancel(&user, &info.id);
+                return Err("The small model took too long, so the text was left as written.".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+    };
+    let out = run();
+    assistant.close(&user, &info.id);
+    out
+}
+
 /// The keys of the person's last model and role in the app's data.
-const MODEL_KEY: &str = "model";
+pub(crate) const MODEL_KEY: &str = "model";
 const ROLE_KEY: &str = "role";
 /// The keys of the two switches in the app's data (`1` on).
 const DOCS_KEY: &str = "documents";
@@ -266,6 +318,12 @@ impl ChatDeskPort for CoreChatDeskPort {
         if !self.has_assistant() {
             return Err("No model is answering on this computer yet.".into());
         }
+        // KI-37600: a real core always lists the default row; with nothing set up it is marked, and only a model the person picked in the chat answers then
+        let listed = self.cx.core.assistant().models(&self.user());
+        let none_set_up = listed.first().is_some_and(|c| c.cost == iyakki_ui_sdk::assistant::COST_NO_MODEL);
+        if none_set_up && self.choice().0.is_none_or(|m| m == "default") {
+            return Err("No chat model is chosen. Open Settings, Models to choose one, or pick Try without a key in the Model list.".into());
+        }
         Ok(())
     }
 
@@ -273,44 +331,14 @@ impl ChatDeskPort for CoreChatDeskPort {
     /// own with no tools and no context; the app only asks when the person turned the switch on. The model: see `compress_model`. A card (it cannot
     /// come with no tools) or a failure leaves the text as written and says why. To remove: delete this method and the `SWITCH_COMPRESS` offer.
     fn compress(&mut self, text: &str) -> Result<String, String> {
-        use iyakki_core_api::assistant::{AssistEvent, SessionSpec};
         self.ready_to_send()?;
-        let user = self.user();
-        let assistant = self.cx.core.assistant();
-        let model = self.compress_model();
-        let spec = SessionSpec { conversation: format!("compress-{}", self.stamp), title: "Shorten".into(), model: model.clone(), ..Default::default() };
-        let info = assistant.open(&user, super::sdk_apps::CHAT_APP, &spec)?;
-        let prompt = format!("Shorten the text between the markers without losing any request, name, number or file. Answer with the shortened text only.\n<<<\n{text}\n>>>");
-        let run = || -> Result<String, String> {
-            if model.is_some() {
-                assistant.choose(&user, &info.id, model.as_deref(), None)?;
-            }
-            assistant.send(&user, &info.id, &prompt)?;
-            let end = std::time::Instant::now() + COMPRESS_WAIT;
-            loop {
-                for e in assistant.poll(&user, &info.id) {
-                    match e {
-                        AssistEvent::Final { text } if text.trim().is_empty() => return Err("The small model answered with nothing.".into()),
-                        AssistEvent::Final { text } => return Ok(text.trim().to_string()),
-                        AssistEvent::Failed { error } => return Err(error),
-                        AssistEvent::Stopped { reason } => return Err(reason),
-                        AssistEvent::Approval { .. } => {
-                            let _ = assistant.cancel(&user, &info.id);
-                            return Err("The small model asked for a permission, so the text was left as written.".into());
-                        }
-                        _ => {}
-                    }
-                }
-                if std::time::Instant::now() >= end {
-                    let _ = assistant.cancel(&user, &info.id);
-                    return Err("The small model took too long, so the text was left as written.".into());
-                }
-                std::thread::sleep(std::time::Duration::from_millis(40));
-            }
-        };
-        let out = run();
-        assistant.close(&user, &info.id);
-        out
+        shorten_with(&self.cx, self.stamp, text, &|| false)
+    }
+
+    /// KI-50303: the same shortening for a worker thread (the app's heartbeat used to wait up to a minute for the small model).
+    fn compress_job(&mut self, text: &str) -> Option<iyakki_ui_sdk::chatdesk::CompressJob> {
+        let (cx, stamp, text) = (self.cx.clone(), self.stamp, text.to_string());
+        Some(Box::new(move |cancelled| shorten_with(&cx, stamp, &text, cancelled)))
     }
 
     fn offers(&mut self) -> Vec<&'static str> {
@@ -780,6 +808,23 @@ mod tests {
         assert!(why.to_lowercase().contains("model"), "{why}");
         core.assistant_fake().set_no_models(false);
         assert!(p.ready_to_send().is_ok(), "back again");
+    }
+
+    /// KI-37600 (red first): on a real core with nothing set up the list still has the default row (cost `no model set up`), so the desk said ready and the
+    /// message was sent into the void. It must wait as pending until a model is chosen (the person's pick) or set up.
+    #[test]
+    fn the_real_desk_is_not_ready_when_the_only_row_is_the_default_with_no_model_set_up_until_a_model_is_picked() {
+        let (cx, core) = fake_cx("chat-sdk-ready-none");
+        let mut p = CoreChatDeskPort::new(&cx);
+        core.assistant_fake().set_no_model_set_up(true);
+        let why = p.ready_to_send().unwrap_err();
+        assert!(why.to_lowercase().contains("no chat model") && why.contains("Settings"), "{why}");
+        p.remember(Some("keyless/free"), None);
+        assert!(p.ready_to_send().is_ok(), "a model the person picked answers");
+        p.remember(None, None);
+        assert!(p.ready_to_send().is_err());
+        core.assistant_fake().set_no_model_set_up(false);
+        assert!(p.ready_to_send().is_ok(), "a model is set up");
     }
 
     /// F-SDK-8901 (red first: `compress` answered the default sentence). The real desk shortens through the core's assistant in a conversation of its

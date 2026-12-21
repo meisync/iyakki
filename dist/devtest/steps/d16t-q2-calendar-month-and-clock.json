@@ -1,0 +1,71 @@
+{
+ "name": "d16t (tolerant, words) q2: CALENDAR: the month grid with Today and the previous and next month buttons, the plan of the day (nothing planned), + Event and Alarms; the Clock & alarms tab opens and Calendar comes back; nothing is added",
+ "steps": [
+  {
+   "tap": "group Ask & Create"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "CALENDAR"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Calendar"
+  },
+  {
+   "expect-control": "Clock & alarms"
+  },
+  {
+   "expect-control": "Today"
+  },
+  {
+   "expect-control": "+ Event (n)"
+  },
+  {
+   "expect-control": "Alarms: shown (a)"
+  },
+  {
+   "expect-text": "Mon"
+  },
+  {
+   "expect-text": "Sun"
+  },
+  {
+   "expect-text": "Nothing"
+  },
+  {
+   "expect-text": "planned"
+  },
+  {
+   "tap": "Clock & alarms"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Calendar"
+  },
+  {
+   "tap": "Calendar"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Today"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

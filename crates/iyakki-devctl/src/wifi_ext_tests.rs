@@ -86,6 +86,8 @@ fn a_wep_key_is_five_or_thirteen_characters_or_ten_or_twenty_six_hex_digits() {
 fn the_probe_request_and_answer_are_plain_http() {
     let r = String::from_utf8(probe_request("connectivity.example.net", "/generate_204").unwrap()).unwrap();
     assert!(r.starts_with("GET /generate_204 HTTP/1.1\r\nHost: connectivity.example.net\r\n") && r.ends_with("\r\n\r\n") && r.contains("Connection: close"));
+    let r = String::from_utf8(probe_request_at("10.0.0.1", 8080, "/ok").unwrap()).unwrap();
+    assert!(r.contains("Host: 10.0.0.1:8080\r\n"), "a port that is not 80 is named in Host: {r}");
     assert!(probe_request("bad host", "/x").is_err() && probe_request("h.example", "x").is_err() && probe_request("h.example", "/a b").is_err());
     let (s, loc, body) = parse_http(b"HTTP/1.1 302 Found\r\nLocation: http://login.hotel.example/start?x=1\r\nContent-Length: 0\r\n\r\n").unwrap();
     assert_eq!((s, loc.as_deref(), body.as_str()), (302, Some("http://login.hotel.example/start?x=1"), ""));

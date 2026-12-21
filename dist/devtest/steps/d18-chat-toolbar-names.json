@@ -1,0 +1,59 @@
+{
+ "name": "d18: CHAT toolbar on the real device: every button of the top row, the chat list, the model row and the Send field is there under its old name (the icons are looked at in a screenshot by the person running it); nothing is pressed",
+ "steps": [
+  {
+   "tap": "dock CHAT"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Hide"
+  },
+  {
+   "expect-control": "+ New chat"
+  },
+  {
+   "expect-control": "File"
+  },
+  {
+   "expect-control": "Tools: all"
+  },
+  {
+   "expect-control": "Edit"
+  },
+  {
+   "expect-control": "Earlier"
+  },
+  {
+   "expect-control": "New chat"
+  },
+  {
+   "expect-control": "Delete chat"
+  },
+  {
+   "expect-control": "Model: Kilo AI Gateway"
+  },
+  {
+   "expect-control": "Role: default"
+  },
+  {
+   "expect-control": "Strategy"
+  },
+  {
+   "expect-control": "Send"
+  },
+  {
+   "expect-control": "Paste"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

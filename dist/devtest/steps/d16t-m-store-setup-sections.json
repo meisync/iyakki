@@ -1,0 +1,59 @@
+{
+ "name": "d16t (tolerant, words) m: STORE, Setup: this machine line, GET STARTED with Node.js, Python 3 and k3s cards with their status words (the Lemonade card shows only with a 6 GB GPU and is not checked) and Install all recommended; nothing is installed",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Setup"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "expect-text": "This"
+  },
+  {
+   "expect-text": "machine"
+  },
+  {
+   "expect-text": "GET"
+  },
+  {
+   "expect-text": "STARTED"
+  },
+  {
+   "expect-text": "Node.js"
+  },
+  {
+   "expect-text": "k3s"
+  },
+  {
+   "expect-text": "Install"
+  },
+  {
+   "expect-text": "all"
+  },
+  {
+   "expect-text": "recommended"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

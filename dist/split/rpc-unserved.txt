@@ -13,7 +13,6 @@ TaskMgr::set_runner             # a closure
 DevDeployFacet::deploy          # the signing key never crosses the socket
 VaultRead::user_get             # the plain value of a secret never crosses (D-SPLIT-03-SECRETS)
 ProjectKit::wrap                # wraps the UI's tool chain: not served, wraps nothing
-ServicesFacetB4::usage_source   # a source object of the UI side
 ServicesFacetB5::work_report    # a report object with its own thread
 SpeechKit::recording_sink       # a sink object
 VoiceDeskFacet::command_sink    # a sink object

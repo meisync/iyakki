@@ -23,6 +23,9 @@ use crate::path::Seg;
 use crate::size::Metrics;
 use crate::tokens::{Radius, Space};
 
+/// The name of the bar's hit region (what a screen reader and the host find it by).
+pub const BAR_NAME: &str = "Scroll bar";
+
 /// How many action numbers a scroll area uses (`base` only: the bar).
 pub const ACTIONS: u32 = 1;
 const A_BAR: u32 = 0;
@@ -415,7 +418,7 @@ impl ScrollArea {
         c.rrect(Rect::new(sx, bar.y, strip, bar.h), rad, th.well);
         c.rrect(Rect::new(sx, thumb.y, strip, thumb.h), rad, if self.grab.is_some() { th.accent } else { th.muted });
         let pct = if self.max_offset() > 0.0 { (self.offset / self.max_offset() * PERCENT).round() as u32 } else { 0 };
-        c.hit(bar, Hit { action: self.base + A_BAR, name: "Scroll bar".into(), role: Role::Button, state: 0, value: format!("{pct} percent") });
+        c.hit(bar, Hit { action: self.base + A_BAR, name: BAR_NAME.into(), role: Role::Button, state: 0, value: format!("{pct} percent") });
         self.bar = Some(bar);
     }
 }

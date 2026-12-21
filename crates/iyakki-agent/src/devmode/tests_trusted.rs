@@ -257,3 +257,77 @@ fn pairing_again_under_the_same_name_without_power_says_the_restart_grant_no_lon
     assert!(!r.dm.restart_grant_active("laptop"));
     assert!(acts(&r).iter().any(|l| l.contains("devmode.restart.grant_ended") && l.contains("paired again")));
 }
+
+// F-DEV-44 (test first): the Files app's own first-start grant is answered by the kept "Trusted dev computer" switch, through the real developer-mode files.
+mod files_grant {
+    use super::*;
+    use crate::app_files_scope::{AppFilesScope, HomeGrants};
+    use crate::app_home_grants::ApprovalHomeGrants;
+    use crate::appfiles_real::DevTrusted;
+    use crate::approot_files::AppRootFiles;
+    use iyakki_ui_sdk::files::{FilesPort, MemFiles};
+
+    fn scope(r: &Rig, app: &str) -> AppFilesScope {
+        let home = r.dir.join(format!("home-{app}"));
+        std::fs::create_dir_all(&home).unwrap();
+        let s = AppFilesScope::new(app, AppRootFiles::new(&home, app).unwrap(), Box::new(MemFiles::new()), Box::new(ApprovalHomeGrants::new(&r.dir, "amy")), Box::new(|_: &str| {}));
+        let s = if app == "files" || app == "edit" { s.built_in_file_app() } else { s };
+        s.with_trusted_dev(Box::new(DevTrusted(r.dir.clone())))
+    }
+
+    fn held(r: &Rig, app: &str) -> Vec<String> {
+        ApprovalHomeGrants::new(&r.dir, "amy").folders(app)
+    }
+
+    #[test]
+    fn the_kept_switch_grants_only_the_files_apps_own_first_start_and_writes_one_activity_line() {
+        let r = rig("tr-files-on");
+        put_keys(&r);
+        r.dm.trusted_on(&Role::Admin.template(), "root", "laptop", TrustLevel::Everything, TrustFor::Kept).unwrap();
+        let mut files = scope(&r, "files");
+        assert!(files.home_first_use().is_none(), "no card");
+        assert_eq!(held(&r, "files"), vec![String::new()]);
+        let lines: Vec<String> = acts(&r).into_iter().filter(|l| l.starts_with("dev.trusted.auto") && l.contains("files")).collect();
+        assert_eq!(lines.len(), 1, "{:?}", acts(&r));
+        assert!(lines[0].contains("trusted") && lines[0].contains("ALL your files"), "{}", lines[0]);
+        // every other app, and the other built-in file app, still asks
+        for app in ["edit", "notes"] {
+            let mut s = scope(&r, app);
+            assert!(s.request_home("").is_ok(), "{app} still gets a card");
+            assert!(held(&r, app).is_empty(), "{app}");
+        }
+    }
+
+    #[test]
+    fn with_the_switch_off_or_a_smaller_one_the_files_grant_asks_and_a_switch_turned_off_asks_again() {
+        let r = rig("tr-files-off");
+        put_keys(&r);
+        let adm = Role::Admin.template();
+        let mut s = scope(&r, "files");
+        assert!(s.home_first_use().is_some(), "no switch: a card");
+        r.dm.trusted_on(&adm, "root", "laptop", TrustLevel::Patches, TrustFor::Kept).unwrap();
+        assert!(scope(&r, "files").request_home("").is_ok(), "patches only: a card");
+        r.dm.trusted_on(&adm, "root", "laptop", TrustLevel::App, TrustFor::Kept).unwrap();
+        assert!(scope(&r, "files").request_home("").is_ok(), "app development only: a card");
+        assert!(held(&r, "files").is_empty());
+        r.dm.trusted_on(&adm, "root", "laptop", TrustLevel::Everything, TrustFor::Kept).unwrap();
+        assert!(scope(&r, "files").home_first_use().is_none());
+        assert_eq!(held(&r, "files"), vec![String::new()]);
+        // the switch is turned off and the person takes the grant back: it asks again
+        r.dm.trusted_off(&adm, "root", "laptop").unwrap();
+        let mut book = crate::app_home_grants::BookOf(crate::store::Store::open(&r.dir));
+        iyakki_core_api::appcaps::ApprovalBook::remove(&mut book, "sdk/user/amy/files");
+        assert!(held(&r, "files").is_empty());
+        assert!(scope(&r, "files").request_home("").is_ok(), "asks again");
+        assert!(held(&r, "files").is_empty());
+    }
+
+    #[test]
+    fn the_switch_never_covers_a_vault_key_or_migration_card_nor_a_files_card_by_word() {
+        for lvl in [TrustLevel::Everything, TrustLevel::Patches, TrustLevel::App] {
+            for kind in ["vault", "key", "update-key", "migration", "secret", "files", "home", "pairing", "pairing-firewall"] {
+                assert!(!lvl.covers(kind), "{lvl:?} must not cover {kind}");
+            }
+        }
+    }
+}

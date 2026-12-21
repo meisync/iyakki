@@ -13,7 +13,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use iyakki_agent_api::PlatformApi;
+use iyakki_agent_api::{PlatformApi, RagKit};
 use iyakki_shared::devcluster::ClusterProfile;
 use iyakki_shared::platform_types::{Applied, Options, Plan, UpgradePlan, Wait};
 use iyakki_shared::platform_types::ClusterRef;
@@ -171,6 +171,17 @@ pub(crate) fn s_PlatformApi_private_start_job(t: &Arc<dyn PlatformApi>, reg: &Re
     ser(&t.private_start_job(services, None, &args))
 }
 
+
+/// KI-37301: Agentic research asked from the program. The model stays in the core: the question and the size of the answer cross, the core runs the
+/// loop with the person's chosen model, each progress line reaches the program and the ledger comes back.
+pub(crate) fn s_RagKit_research_in_core(t: &Arc<dyn RagKit>, reg: &Registry<'_>, a: Value) -> Result<Value, String> {
+    let (question, k): (String, usize) = de(a)?;
+    let t = t.clone();
+    job(reg, move |say| t.research_in_core(&question, k, &mut |l| {
+        say(l);
+    }))
+}
+
 // ---------------------------------------------------------------------------------------------------------------- the UI's end (`c_`)
 
 type Remote = crate::RemotePlatformApi;
@@ -214,6 +225,11 @@ pub(crate) fn c_PlatformApi_private_finish_local(s: &Remote, _services: Arc<dyn 
 
 pub(crate) fn c_PlatformApi_private_start_job(s: &Remote, _services: Arc<dyn std::any::Any + Send + Sync>, _launch: Option<Arc<dyn std::any::Any + Send + Sync>>, args: &JobArgs) -> Result<iyakki_shared::jobs::Job, String> {
     s.rpc.call::<Result<iyakki_shared::jobs::Job, String>>("PlatformApi", s.obj, "private_start_job", json!([args]))?
+}
+
+
+pub(crate) fn c_RagKit_research_in_core(s: &crate::RemoteRagKit, question: &str, k: usize, say: &mut dyn FnMut(&str)) -> iyakki_shared::agenticrag::Ledger {
+    finish_job(&s.rpc, s.rpc.call::<u64>("RagKit", s.obj, "research_in_core", json!([question, k])), say)
 }
 
 #[cfg(test)]

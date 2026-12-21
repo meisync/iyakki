@@ -159,3 +159,34 @@ fn the_tls_pin_tool_asks_names_the_fingerprint_and_pins_only_what_the_server_sho
     let _ = CertFacts::default();
     assert!(super::tools::call("store_tls_pin_set", &json!({"id": id, "fingerprint": a.fp}), &f.svc, &u, "bob").is_err());
 }
+
+/// A transport whose public check refuses the certificate, which shows a certificate, and whose read through it fails for its own reason.
+struct Scripted {
+    shows: Result<CertFacts, String>,
+    pinned: Result<Vec<u8>, String>,
+}
+
+impl Fetch for Scripted {
+    fn get(&self, _url: &str, _max: usize) -> Result<Vec<u8>, String> {
+        Err("could not reach 192.0.2.7:8443: invalid peer certificate: UnknownIssuer".into())
+    }
+    fn peer_cert(&self, _url: &str) -> Result<CertFacts, String> {
+        self.shows.clone()
+    }
+    fn get_pinned(&self, _url: &str, _max: usize, _fp: &str) -> Result<Vec<u8>, String> {
+        self.pinned.clone()
+    }
+}
+
+/// KI-16421: the probe returned the FIRST error (`UnknownIssuer`) when the read through the shown certificate failed for another reason, so the person was
+/// told the certificate was unknown when the read had failed on something else.
+#[test]
+fn a_failed_read_through_the_shown_certificate_is_named_not_hidden_behind_the_first_error() {
+    let f = fx("tlspin-second");
+    let facts = CertFacts { sha256: "ab".repeat(32), subject: "192.0.2.7".into(), not_after: "2027-01-01".into() };
+    let e = f.store.probe_private(&Scripted { shows: Ok(facts.clone()), pinned: Err("peer closed connection without sending TLS close_notify".into()) }, "https://192.0.2.7:8443/").unwrap_err();
+    assert!(e.contains("close_notify"), "the real failure is named: {e}");
+    assert!(e.contains("UnknownIssuer"), "the first error is kept for context: {e}");
+    let e = f.store.probe_private(&Scripted { shows: Err("192.0.2.7:8443: connection reset".into()), pinned: Ok(Vec::new()) }, "https://192.0.2.7:8443/").unwrap_err();
+    assert!(e.contains("connection reset"), "{e}");
+}

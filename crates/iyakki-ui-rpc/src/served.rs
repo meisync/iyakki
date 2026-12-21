@@ -80,8 +80,14 @@ pub struct ServedParts {
     pub gpu_page: Option<Arc<dyn iyakki_agent_api::GpuPageFacet>>,
     /// What the kernel offers about power (Settings > Power): served as `CorePowerRead`, read from the core's own `/sys` (KI-4027; remove: see served_power_read.rs).
     pub power_read: Option<Arc<dyn iyakki_agent_api::PowerReadFacet>>,
+    /// Internet sharing (Settings > Network > Share internet): served as `CoreSharing` over the core's own data folder (KI-45001; remove: see served_sharing.rs).
+    pub sharing: Option<Arc<dyn iyakki_shared::sharing::control::Backend>>,
+    /// The address rules of the IDE's Browser tab: served as `CoreIdeBrowser` (KI-44703; remove: see served_ide_browser.rs).
+    pub ide_browser: Option<Arc<dyn iyakki_agent_api::IdeAddressFacet>>,
     /// What the machine check-up reads (the Check-up app): served as `CoreCheckupRead` from the core's own `/sys` and `/proc` (KI-9172; remove: see served_checkup_read.rs).
     pub checkup_read: Option<Arc<dyn iyakki_agent_api::CheckupFacet>>,
+    /// The core's quick-install facet, for the Store card of the browser package (KI-16420; remove: see served_browser_card.rs).
+    pub quick_card: Option<Arc<dyn iyakki_agent_api::QuickInstallFacet>>,
     /// The core's sound probe (Bluetooth sound route, mixer state): served as `CoreSoundProbe` (KI-1097).
     pub sound_probe: Option<Arc<dyn iyakki_agent_api::SoundProbeFacet>>,
     /// The plain calls of `AgentSettings` (time server rules, browser data timer, file rules of the Data page and pickers): served as `CoreSettings` (KI-1097); four methods are not.
@@ -130,6 +136,8 @@ pub struct ServedParts {
     pub profile_lock: Option<Arc<dyn iyakki_agent_api::ProfileLockFacet>>,
     /// The System tile's "My processes": served as `CoreProcOwner`, the account of the connection decides whose (KI-1097).
     pub proc_owner: Option<Arc<dyn iyakki_agent_api::ProcOwnerFacet>>,
+    /// The machine's cameras (the installation's hub: USB cameras, saved cameras, stills, recording, motion and zones): served as `CoreCameras`, the account of the connection decides whose (F-SDK-1442, KI-28303).
+    pub cameras: Option<Arc<dyn iyakki_agent_api::CamerasFacet>>,
     /// The core's Git engine (clone, fetch, pull and push of the Git app, and its address check): served as `CoreGit` and one `CoreGitBatch` for each job, every
     /// call held to the account signed in; the keys and the folders stay in the core (KI-3902).
     pub git: Option<Arc<dyn iyakki_agent_api::GitKit>>,

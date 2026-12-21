@@ -4,6 +4,7 @@ pub mod control;
 pub mod plan;
 pub mod policy;
 pub mod view;
+pub mod wire;
 
 pub use iyakki_hotspot::subnet::Cidr;
 use serde::{Deserialize, Serialize};

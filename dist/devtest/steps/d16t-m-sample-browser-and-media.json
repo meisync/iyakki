@@ -1,0 +1,80 @@
+{
+ "name": "d16t (tolerant, words) m: SAMPLE, tab Browser draws Back, Fwd, Go, Reload and Next with their whole words; tab Media shows Your sound files, Mute and Vol+; nothing is loaded or played",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Browser"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Back"
+  },
+  {
+   "expect-control": "Fwd"
+  },
+  {
+   "expect-control": "Go"
+  },
+  {
+   "expect-control": "Reload"
+  },
+  {
+   "expect-control": "Next"
+  },
+  {
+   "expect-text": "Fwd"
+  },
+  {
+   "expect-text": "Reload"
+  },
+  {
+   "tap": "Media"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Your"
+  },
+  {
+   "expect-text": "sound"
+  },
+  {
+   "expect-text": "files"
+  },
+  {
+   "expect-text": "Mute"
+  },
+  {
+   "expect-text": "Vol+"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

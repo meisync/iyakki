@@ -1,0 +1,98 @@
+{
+ "name": "d18: FLOWS Board over the real engine with one flow (a draft made from the Health check template; its 11 older runs are Done): five lanes with their counts, the flow button goes all flows to Health check and back to all flows, a tap on a run opens it and Back returns to the Board with the same flow chosen; nothing is run, published or deleted (the fixture draft is made by hand, and its deleting would delete the older runs with it)",
+ "steps": [
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "FLOWS"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Board"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Flow: all flows"
+  },
+  {
+   "expect-text": "Scheduled \u00b7 0"
+  },
+  {
+   "expect-text": "Running \u00b7 0"
+  },
+  {
+   "expect-text": "Needs you \u00b7 0"
+  },
+  {
+   "expect-text": "Failed \u00b7 0"
+  },
+  {
+   "expect-text": "Done \u00b7 11"
+  },
+  {
+   "expect-text": "succeeded \u00b7 v3"
+  },
+  {
+   "tap": "Flow: all flows"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Flow: Health check"
+  },
+  {
+   "expect-text": "Done \u00b7 11"
+  },
+  {
+   "tap": "r11"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "Health check \u00b7 r11"
+  },
+  {
+   "expect-text": "Succeeded: 4 of 4 steps done."
+  },
+  {
+   "tap-nth": "Back#2"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Flow: Health check"
+  },
+  {
+   "expect-text": "Done \u00b7 11"
+  },
+  {
+   "tap": "Flow: Health check"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Flow: all flows"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

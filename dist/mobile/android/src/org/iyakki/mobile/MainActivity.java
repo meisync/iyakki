@@ -580,8 +580,8 @@ public final class MainActivity extends Activity {
         }
 
         /**
-         * What the page needs to choose a range: "tunnel 10.8.0.6" and "wifi 192.168.68.64" (the phone's own private addresses on the VPN and on Wi-Fi) and
-         * "route 192.168.68.0/22" (a private /22 to /30 route the VPN added). Only these kinds, only private ranges.
+         * What the page needs to choose a range: "tunnel 10.8.0.6" and "wifi 192.168.52.64" (the phone's own private addresses on the VPN and on Wi-Fi) and
+         * "route 192.168.52.0/22" (a private /22 to /30 route the VPN added). Only these kinds, only private ranges.
          */
         @JavascriptInterface
         public String networks() {

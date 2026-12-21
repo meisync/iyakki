@@ -1,0 +1,119 @@
+{
+ "name": "m: SAMPLE, tab Files: its own folder lists download and photo, Up, New folder, Rename and Delete are offered, photo/ opens and Up returns, Rename and New folder open their forms with OK and Cancel and Cancel closes them; Delete and OK are never pressed",
+ "steps": [
+  {
+   "tap": "group Data"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "group Build"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "SAMPLE"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "tap": "Files"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Its own folder"
+  },
+  {
+   "expect-text": "download"
+  },
+  {
+   "expect-control": "Up"
+  },
+  {
+   "expect-control": "New folder"
+  },
+  {
+   "expect-control": "Rename"
+  },
+  {
+   "expect-control": "Delete"
+  },
+  {
+   "tap": "photo/"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Up"
+  },
+  {
+   "tap": "Up"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "download"
+  },
+  {
+   "expect-text": "photo"
+  },
+  {
+   "tap": "Rename"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-control": "OK"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "tap": "New folder"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-text": "Name of the new folder"
+  },
+  {
+   "expect-control": "OK"
+  },
+  {
+   "expect-control": "Cancel"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "expect-no-text": "Name of the new folder"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

@@ -167,3 +167,20 @@ fn the_pane_buttons_show_their_whole_label_at_every_size() {
         }
     }
 }
+
+// Found 2026-12-20 in a QEMU guest (KI-49825): with the address field focused the app did not say it wants the keyboard, so a touch screen showed no
+// keyboard for the address and `iyakki dev input text` was refused ("No text field has the focus").
+#[test]
+fn the_address_and_find_fields_ask_for_the_keyboard_and_a_tab_does_not() {
+    let mut h = host(800, 480);
+    open_pane(&mut h);
+    assert!(!h.app.wants_keyboard(), "nothing is focused yet");
+    tap(&mut h, ADDR_LABEL);
+    assert!(h.app.wants_keyboard(), "the address field has the focus");
+    tap(&mut h, "View 2");
+    assert!(!h.app.wants_keyboard(), "a tab takes the focus from the field");
+    tap(&mut h, "Find in page");
+    assert!(h.app.wants_keyboard(), "the find field has the focus");
+    tap(&mut h, "Notes");
+    assert!(!h.app.wants_keyboard(), "another pane: the browser's field no longer asks");
+}

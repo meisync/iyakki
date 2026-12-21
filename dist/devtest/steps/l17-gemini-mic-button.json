@@ -1,0 +1,77 @@
+{
+ "name": "l17: Lenovo Legion Pro 5, Settings, Gemini voice (experimental): with the switch on the page says Start it with Super+V or the microphone button and the Mic button is on the screen; the switch is put off (the Mic button goes) and on again; no session is started and no microphone is opened",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Search"
+  },
+  {
+   "expect-focus": "Search"
+  },
+  {
+   "type": "Gemini"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Gemini voice (experimental)"
+  },
+  {
+   "tap": "Gemini voice (experimental)"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "EXPERIMENTAL: off by default"
+  },
+  {
+   "expect-switch": "Gemini voice assistant on/off=on"
+  },
+  {
+   "expect-text": "Start it with Super+V or the microphone button"
+  },
+  {
+   "expect-control": "Mic"
+  },
+  {
+   "tap": "Gemini voice assistant on/off"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-switch": "Gemini voice assistant on/off=off"
+  },
+  {
+   "expect-text": "The Gemini voice assistant is off."
+  },
+  {
+   "tap": "Gemini voice assistant on/off"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-switch": "Gemini voice assistant on/off=on"
+  },
+  {
+   "expect-control": "Mic"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

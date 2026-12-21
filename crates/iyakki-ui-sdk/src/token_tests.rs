@@ -167,6 +167,7 @@ fn widget_code_has_no_styling_numbers_of_its_own() {
         ("scrollarea.rs", include_str!("scrollarea.rs")),
         ("treeview.rs", include_str!("treeview.rs")),
         ("cameraview.rs", include_str!("cameraview.rs")),
+        ("stereoview.rs", include_str!("stereoview.rs")),
         ("graphview.rs", include_str!("graphview.rs")),
         ("audioview.rs", include_str!("audioview.rs")),
         ("barcodeview.rs", include_str!("barcodeview.rs")),

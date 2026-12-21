@@ -57,12 +57,12 @@ impl ToolsMode {
     }
 }
 
-/// The tool names in a typed line: split at commas and spaces, only letters, digits and underscores, [`MAX_NAMES`] at most, no repeats.
+/// The tool names in a typed line: split at commas and spaces, only letters, digits, underscores and hyphens inside a name (an installed tool package is `pkg_<name>` and its name may carry a hyphen; KI-39980), [`MAX_NAMES`] at most, no repeats.
 pub fn tool_names_of(text: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for w in text.split(|c: char| c == ',' || c.is_whitespace()).map(str::trim).filter(|w| !w.is_empty()) {
         let w: String = w.chars().take(64).collect();
-        if w.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && out.len() < MAX_NAMES && !out.contains(&w) {
+        if w.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') && !w.starts_with('-') && out.len() < MAX_NAMES && !out.contains(&w) {
             out.push(w);
         }
     }
@@ -324,6 +324,9 @@ pub type DeskResult<T> = Result<T, DeskError>;
 pub type PrepareHook = Box<dyn FnMut(&SendOptions) -> DeskResult<()>>;
 
 /// The chat desk of this host, for one person. Every refusal is a sentence the app shows; nothing here changes without a call.
+/// The shortening of a pending group as work for another thread ([`ChatDeskPort::compress_job`]): given "was it cancelled?", it answers the shortened text or a sentence.
+pub type CompressJob = Box<dyn FnOnce(&dyn Fn() -> bool) -> Result<String, String> + Send>;
+
 pub trait ChatDeskPort {
     /// The name of the app's `n`th conversation (`chat-1`, `chat-2`, ...). A port whose conversations outlive the app (the core keeps them by name)
     /// adds something of its own so that a new run of the app does not reopen an old one by accident.
@@ -378,6 +381,12 @@ pub trait ChatDeskPort {
     /// host answers only when the person turned the switch on ([`SWITCH_COMPRESS`]); default: not available. To remove: delete this method and the switch.
     fn compress(&mut self, _text: &str) -> Result<String, String> {
         Err("This computer has no small model to shorten a message.".into())
+    }
+    /// Owner 2026-12-20 (KI-50303): the same shortening as a piece of work for ANOTHER thread, so the heartbeat that releases the pending group never
+    /// waits for the small model (the app runs it as a job, `jobs.rs`, and shows the seconds with Cancel). The closure must not need the port; it is
+    /// given a question it asks now and then: was this cancelled? `None` (the default): this desk can only shorten inline ([`ChatDeskPort::compress`]).
+    fn compress_job(&mut self, _text: &str) -> Option<CompressJob> {
+        None
     }
     /// Which of the switches ([`SWITCH_DOCUMENTS`], [`SWITCH_READ_ALOUD`]) this host can do. The app draws a chip for each one listed and for no other.
     fn offers(&mut self) -> Vec<&'static str> {
@@ -478,6 +487,8 @@ struct Mem {
     offline: Option<String>,
     /// F-SDK-8302: the made-up shortener refuses with this sentence.
     refuse_compress: Option<String>,
+    /// The made-up shortener takes this long (and is offered as a job for another thread) when set.
+    compress_ms: Option<u64>,
     dictation: Option<crate::dictation::MemDictation>,
     /// F-SDK-8300: how the made-up host answers `ask_app` (`None`: it does not, the shell handles the request) and what it was asked.
     app_answer: Option<Result<String, String>>,
@@ -630,6 +641,10 @@ impl MemChatDesk {
         self.0.borrow_mut().offline = why.map(str::to_string);
     }
     /// F-SDK-8302: the made-up shortener refuses (`Some(why)`) or works again (`None`).
+    /// The made-up shortener takes `ms` from now on, inline and as a job (`compress_job` is offered only when this is set).
+    pub fn compress_takes(&self, ms: u64) {
+        self.0.borrow_mut().compress_ms = Some(ms);
+    }
     pub fn refuse_compress(&self, why: Option<&str>) {
         self.0.borrow_mut().refuse_compress = why.map(str::to_string);
     }
@@ -682,6 +697,17 @@ impl MemChatDesk {
     pub fn calls(&self) -> Vec<String> {
         self.0.borrow().log.clone()
     }
+}
+
+fn made_up_shortening(offered: &[&'static str], refuse: &Option<String>, text: &str) -> Result<String, String> {
+    if !offered.contains(&SWITCH_COMPRESS) {
+        return Err("This computer has no small model to shorten a message.".into());
+    }
+    if let Some(why) = refuse {
+        return Err(why.clone());
+    }
+    let keep = |w: &&str| !["please", "kindly", "just", "really", "very"].contains(&w.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()));
+    Ok(text.split('\n').map(|l| l.split_whitespace().filter(keep).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n"))
 }
 
 impl ChatDeskPort for MemChatDesk {
@@ -746,16 +772,33 @@ impl ChatDeskPort for MemChatDesk {
 
     /// The made-up shortener: collapses blanks and drops the filler words `please`, `kindly`, `just`, `really` and `very`; it logs `compress`.
     fn compress(&mut self, text: &str) -> Result<String, String> {
+        let (ms, out) = {
+            let mut m = self.0.borrow_mut();
+            m.log.push("compress".into());
+            (m.compress_ms, made_up_shortening(&m.offered, &m.refuse_compress, text))
+        };
+        if let Some(ms) = ms {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+        out
+    }
+
+    /// Offered when `compress_takes` was set: the same made-up shortening after the same wait, on whatever thread runs it; it logs `compress job`.
+    fn compress_job(&mut self, text: &str) -> Option<CompressJob> {
         let mut m = self.0.borrow_mut();
-        m.log.push("compress".into());
-        if !m.offered.contains(&SWITCH_COMPRESS) {
-            return Err("This computer has no small model to shorten a message.".into());
-        }
-        if let Some(why) = &m.refuse_compress {
-            return Err(why.clone());
-        }
-        let keep = |w: &&str| !["please", "kindly", "just", "really", "very"].contains(&w.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()));
-        Ok(text.split('\n').map(|l| l.split_whitespace().filter(keep).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n"))
+        let ms = m.compress_ms?;
+        m.log.push("compress job".into());
+        let out = made_up_shortening(&m.offered, &m.refuse_compress, text);
+        Some(Box::new(move |cancelled| {
+            let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            while std::time::Instant::now() < end {
+                if cancelled() {
+                    return Err("stopped".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            out
+        }))
     }
 
     fn ready_to_send(&mut self) -> Result<(), String> {
@@ -1032,5 +1075,9 @@ impl AssistantPort for WithExtras {
     /// F-SDK-7501: the port's own answer (the default of the trait would say nothing and hide the countdown).
     fn approval_left(&mut self, call: &str) -> Option<u64> {
         self.inner.approval_left(call)
+    }
+    /// KI-34900: the picture of an address or of a path a tool named is the inner port's (the core's) to give; the trait default would hide it (the Lenovo Chat drew only the named box).
+    fn picture(&mut self, url: &str) -> crate::assistant::PictureAnswer {
+        self.inner.picture(url)
     }
 }

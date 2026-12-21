@@ -287,7 +287,7 @@ impl Body for GeminiVoice {
             menu_open: false,
             expanded: true,
             focused: false,
-            details: vec![(if s.enabled { format!("On. Start it with {} or the microphone button. Google key: {}.", s.shortcut, if s.key_stored { "saved" } else { "not saved (add it in Settings, Models)" }) } else { "Off (the default). Nothing is sent to Google.".to_string() }, CTone::Muted)],
+            details: vec![(if s.enabled { format!("On. Start it with {} or the microphone button in the top bar (Esc ends a session). Google key: {}.", self.port.key_in_force(), if s.key_stored { "saved" } else { "not saved (add it in Settings, Models)" }) } else { "Off (the default). Nothing is sent to Google.".to_string() }, CTone::Muted)],
             progress: None,
         };
         y = cards::draw(ci, c, 0.0, y, w, &spec);
@@ -307,11 +307,11 @@ impl Body for GeminiVoice {
         if admin {
             rs.push(SRow::new("Language", "A tap goes to the next language.", SControl::Choice(lang), acts.reg(Act::Language(true))));
             rs.push(SRow::new("Previous language", "", SControl::Chevron, acts.reg(Act::Language(false))));
-            rs.push(SRow::new("Start key", "Starts a session; Esc ends it.", SControl::Choice(s.shortcut.clone()), acts.reg(Act::Key)));
+            rs.push(SRow::new("Start key", &self.port.key_help(), SControl::Choice(self.port.key_in_force()), acts.reg(Act::Key)));
             rs.push(SRow::new("Wake phrase hand-off (experimental, opt-in)", "The local wake phrase may open a session; nothing is sent before it is heard.", SControl::Switch(s.wake_handoff), acts.reg(Act::Wake)));
         } else {
             rs.push(SRow::new("Language", "", SControl::Value(lang), 0));
-            rs.push(SRow::new("Start key", "", SControl::Value(s.shortcut.clone()), 0));
+            rs.push(SRow::new("Start key", &self.port.key_help(), SControl::Value(self.port.key_in_force()), 0));
             rs.push(SRow::new("An administrator changes the settings", "You may take your yes back or stop a session.", SControl::Value(String::new()), 0));
         }
         rs.push(SRow::new("Open Voice", "", SControl::Chevron, acts.reg(Act::Back)));

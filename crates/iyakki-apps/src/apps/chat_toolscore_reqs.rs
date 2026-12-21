@@ -67,6 +67,8 @@ pub(super) const REQS: &[Req] = &[
     Req { id: "restart-grant", group: "system", text: "let my paired MacBook restart this device without asking", want: &["restart_grant", "restart_grant_status"], args: &[], deny: false },
     Req { id: "trusted-computer", group: "system", text: "make my paired MacBook a trusted dev computer so its approvals are answered yes by themselves", want: &["trusted_computer", "trusted_computer_status"], args: &[], deny: false },
     Req { id: "ssh-os-dev", group: "system", text: "is ssh open for my paired dev computer? stop it", want: &["devmode_pairing_ssh_stop", "devmode_pairing_ssh_status"], args: &[], deny: false },
+    Req { id: "setup-repair", group: "system", text: "the NVIDIA GPU driver install in the Store is stuck, repair it", want: &["setup_repair", "setup_status"], args: &[("item", "gpu-nvidia")], deny: false },
+    Req { id: "setup-install", group: "system", text: "install k3s from the Store setup", want: &["setup_install", "setup_status"], args: &[("item", "k3s")], deny: false },
     Req { id: "patch-grant", group: "system", text: "let my paired MacBook patch this device without asking", want: &["patch_grant", "patch_grant_status"], args: &[], deny: false },
     Req { id: "restart-grant-persist", group: "system", text: "keep my paired MacBook allowed to restart this device until I switch it off", want: &["restart_grant"], args: &[], deny: false },
     Req { id: "devmode-remove", group: "system", text: "I do not need the pairing of my old MacBook any more, remove it", want: &["devmode_pairing_remove", "devmode_pairings"], args: &[("computer", "old-macbook")], deny: true },

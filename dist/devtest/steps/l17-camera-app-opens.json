@@ -1,0 +1,44 @@
+{
+ "name": "l17: Lenovo Legion Pro 5 with an integrated UVC camera, CAMERA tile: it opens and offers Photo, Video, Passport, the camera name, 1280x720 MJPEG and the shutter; no photo is taken and no screenshot is made while it is open",
+ "steps": [
+  {
+   "tap": "group Media"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "tap": "CAMERA"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "expect-control": "Photo"
+  },
+  {
+   "expect-control": "Video"
+  },
+  {
+   "expect-control": "Passport"
+  },
+  {
+   "expect-control": "shutter"
+  },
+  {
+   "expect-text": "Integrated Ca"
+  },
+  {
+   "expect-text": "MJPEG"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

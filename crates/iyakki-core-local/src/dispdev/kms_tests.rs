@@ -123,3 +123,55 @@ fn flags_change_how_the_rate_is_worked_out_and_an_unknown_rate_is_none() {
     assert_eq!(timing(345_000, 2720, 0, 0).refresh_hz(), None, "no vtotal");
     assert_eq!(ModeInfo::default().refresh_hz(), None);
 }
+
+// ------------------------------------------------------------------------------------------------ taking the display over (F-SPLIT-60)
+
+#[test]
+fn the_gem_close_number_and_struct_are_the_kernels() {
+    // DRM_IOCTL_GEM_CLOSE = DRM_IOW(0x09, struct drm_gem_close) = 0x40086409 (libdrm)
+    assert_eq!(IOCTL_GEM_CLOSE, 0x4008_6409);
+    assert_eq!(size_of::<GemClose>(), 8);
+    assert_eq!(IOCTL_GETCRTC & 0xff, 0xA1);
+}
+
+#[test]
+fn the_same_timing_ignores_the_name_and_the_refresh_number_and_sees_a_real_difference() {
+    let a = ModeInfo::make(2560, 1600, 60, true);
+    let mut b = a;
+    b.name = [b'x'; DISPLAY_MODE_LEN];
+    b.vrefresh = 0;
+    b.typ = 0;
+    assert!(same_timing(&a, &b), "the name, the type bits and a refresh of 0 are not the timing");
+    assert!(!same_timing(&a, &ModeInfo::make(1920, 1200, 60, false)), "another size");
+    assert!(!same_timing(&a, &ModeInfo::make(2560, 1600, 30, false)), "another rate");
+}
+
+#[test]
+fn the_fake_card_says_what_a_crtc_shows_and_sweeps_only_what_another_program_left() {
+    let mut d = FakeDrm::new(2, vec![FakeDrm::conn(10, "eDP-1", true, &[(2560, 1600, 60)], 0b01)]);
+    assert_eq!(d.current(41), None, "an unused CRTC shows nothing");
+    let mode = ModeInfo::make(2560, 1600, 60, true);
+    let old = d.left_by_another_program(41, 10, mode);
+    assert_eq!(d.current(41), Some(Shown { fb: old, mode }));
+    let mine = d.create_buffer(2560, 1600).unwrap();
+    d.page_flip(41, mine.fb_id).unwrap();
+    assert_eq!(d.sweep_foreign(&[mine]), 2, "both buffers of the program before go");
+    assert_eq!(d.blanked, 0, "nothing that was on the screen was removed");
+    assert_eq!(d.current(41).map(|s| s.fb), Some(mine.fb_id));
+    assert_eq!(d.sweep_foreign(&[mine]), 0, "a second sweep finds nothing");
+    assert!(d.pixels(&mine).is_ok(), "our own buffer is kept");
+}
+
+#[test]
+fn sweeping_a_framebuffer_that_is_still_on_the_screen_is_counted_as_a_blank() {
+    let mut d = FakeDrm::new(1, vec![FakeDrm::conn(10, "eDP-1", true, &[(1920, 1080, 60)], 0b01)]);
+    d.left_by_another_program(41, 10, ModeInfo::make(1920, 1080, 60, true));
+    d.sweep_foreign(&[]);
+    assert_eq!(d.blanked, 1, "the fake tells a sweep that came too early");
+}
+
+#[test]
+fn the_real_card_is_never_adopted_in_a_test() {
+    assert!(RealDrm::adopt(0, "/dev/dri/card0").is_err(), "tests never touch a card, kept handle or not");
+    RealDrm::discard(-1);
+}

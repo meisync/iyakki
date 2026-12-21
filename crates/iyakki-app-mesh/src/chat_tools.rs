@@ -32,6 +32,21 @@ const LOADING: &str = "Still loading from Consul; ask again in a moment.";
 impl MeshApp {
     /// Show a page's data to a tool: ask, take the answers that are in, and report a refusal or a pending answer.
     fn load_for_tool(&mut self, tab: Tab, mode: Mode) -> Result<(), String> {
+        let want = (tab, mode.clone(), self.prefix.clone());
+        // KI-23100: the same page asked for again while its answer was on its way collects that answer; asking again would start the wait over every time
+        if self.tool_wait.as_ref() == Some(&want) {
+            self.poll();
+            if let Some((e, false)) = self.status.clone() {
+                self.tool_wait = None;
+                return Err(e);
+            }
+            if self.busy > 0 {
+                return Err(LOADING.into());
+            }
+            self.tool_wait = None;
+            return Ok(());
+        }
+        self.tool_wait = None;
         self.tab = tab;
         self.mode = mode;
         self.refresh();
@@ -43,6 +58,7 @@ impl MeshApp {
             return Err(e);
         }
         if self.busy > 0 {
+            self.tool_wait = Some(want);
             return Err(LOADING.into());
         }
         Ok(())
@@ -108,34 +124,61 @@ impl MeshApp {
                 if key.trim().is_empty() {
                     return Err("Type the key.".into());
                 }
-                self.tab = Tab::Kv;
-                self.mode = Mode::Browse;
-                self.port.audit("mesh.kv.get", &key);
-                self.ask(Ask::Value(key.clone()));
+                let want = (Tab::Kv, Mode::Browse, key.clone());
+                if self.tool_wait.as_ref() != Some(&want) {
+                    self.tool_wait = None;
+                    self.tab = Tab::Kv;
+                    self.mode = Mode::Browse;
+                    self.port.audit("mesh.kv.get", &key);
+                    self.ask(Ask::Value(key.clone()));
+                }
                 if let Some((e, false)) = self.status.clone() {
+                    self.tool_wait = None;
                     return Err(e);
                 }
                 self.poll();
                 if let Some((e, false)) = self.status.clone() {
+                    self.tool_wait = None;
                     return Err(e);
                 }
                 match &self.mode {
-                    Mode::Value(k, v) if *k == key => Ok(v.clone()),
-                    _ => Err(LOADING.into()),
+                    Mode::Value(k, v) if *k == key => {
+                        self.tool_wait = None;
+                        Ok(v.clone())
+                    }
+                    _ => {
+                        self.tool_wait = Some(want);
+                        Err(LOADING.into())
+                    }
                 }
             }
             "mesh_test" => {
                 if self.address.is_empty() {
                     return Err("No Consul address yet.".into());
                 }
-                self.test_connection();
+                let want = (Tab::Setup, Mode::Browse, "\u{0}test".to_string());
+                if self.tool_wait.as_ref() != Some(&want) {
+                    self.tool_wait = None;
+                    // the check asks the cluster only on the Setup page (KI-23100): a tool called from another page must go there first
+                    self.tab = Tab::Setup;
+                    self.mode = Mode::Browse;
+                    self.cluster = None;
+                    self.test_connection();
+                }
                 self.poll();
                 if let Some((e, false)) = self.status.clone() {
+                    self.tool_wait = None;
                     return Err(e);
                 }
                 match &self.cluster {
-                    Some(c) => Ok(format!("Connected: {} · Consul {} · leader {}", c.datacenter, c.version, c.leader)),
-                    None => Err(LOADING.into()),
+                    Some(c) => {
+                        self.tool_wait = None;
+                        Ok(format!("Connected: {} · Consul {} · leader {}", c.datacenter, c.version, c.leader))
+                    }
+                    None => {
+                        self.tool_wait = Some(want);
+                        Err(LOADING.into())
+                    }
                 }
             }
             "mesh_key_put" => {

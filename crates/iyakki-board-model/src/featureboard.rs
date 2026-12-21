@@ -408,12 +408,16 @@ impl Feature {
         self.tests.len()
     }
 
-    /// What this row waits for: the Depends column, else a leading `Depends: …;` in the notes.
+    /// What this row waits for: the Depends column, else a leading `Depends: …;` in the notes, else the row ids that follow the words `waits for`, `depends on`,
+    /// `needs` or `blocked by` in the notes (the format document's reading of Notes, KI-48262).
     pub fn depends(&self) -> String {
         if !self.depends_cell.is_empty() {
             return self.depends_cell.clone();
         }
-        self.notes.strip_prefix("Depends:").and_then(|r| r.split(';').next()).map(|x| x.trim().to_string()).unwrap_or_default()
+        match self.notes.strip_prefix("Depends:").and_then(|r| r.split(';').next()).map(|x| x.trim().to_string()) {
+            Some(d) => d,
+            None => notes_needs(&self.notes),
+        }
     }
 
     /// Seconds spent: Started to Finished, or to `now` while the row is partial; None when it has not started or has no end.
@@ -426,6 +430,45 @@ impl Feature {
         };
         Some((e - s).max(0))
     }
+}
+
+fn is_row_id(w: &str) -> bool {
+    let b = w.as_bytes();
+    b.len() >= 5 && b[0].is_ascii_uppercase() && w.contains('-') && b[b.len() - 1].is_ascii_digit() && w.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'-')
+}
+
+/// The row ids after the words `waits for`, `wait for`, `depends on`, `needs` or `blocked by` in a Notes cell, joined with `, ` (empty when there are none).
+/// Only ids are taken: words after the phrase that are not ids (and the join words `and`, `&`) end or skip the list.
+fn notes_needs(notes: &str) -> String {
+    let words: Vec<&str> = notes.split_whitespace().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = words[i].trim_matches(|c: char| !c.is_ascii_alphanumeric()).to_ascii_lowercase();
+        let next = words.get(i + 1).map(|n| n.trim_matches(|c: char| !c.is_ascii_alphanumeric()).to_ascii_lowercase()).unwrap_or_default();
+        let skip = match (w.as_str(), next.as_str()) {
+            ("waits" | "wait" | "waiting", "for") | ("depends" | "depend", "on") | ("blocked", "by") => 2,
+            ("needs" | "need", _) => 1,
+            _ => 0,
+        };
+        i += 1;
+        if skip == 0 {
+            continue;
+        }
+        i += skip - 1;
+        while i < words.len() {
+            let t = words[i].trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-');
+            if is_row_id(t) {
+                if !out.iter().any(|o| o == t) {
+                    out.push(t.to_string());
+                }
+            } else if !matches!(t.to_ascii_lowercase().as_str(), "and" | "&" | "") {
+                break;
+            }
+            i += 1;
+        }
+    }
+    out.join(", ")
 }
 
 /// A cell's text as it may be written into a table.
@@ -568,11 +611,16 @@ impl Board {
 
     /// Statuses in lane order: the known ones that occur (or all five when `all`), then others in the order found.
     pub fn statuses(&self, all: bool) -> Vec<String> {
-        let found: Vec<String> = self.features().into_iter().map(|f| f.status).collect();
+        Board::statuses_in(&self.features(), all)
+    }
+
+    /// [`Board::statuses`] over features the caller already has (a big file is parsed into features once, not once per question).
+    pub fn statuses_in(feats: &[Feature], all: bool) -> Vec<String> {
+        let found: Vec<&str> = feats.iter().map(|f| f.status.as_str()).collect();
         let mut out: Vec<String> = STATUSES.iter().filter(|s| all || found.iter().any(|f| f == *s)).map(|s| s.to_string()).collect();
         for f in found {
-            if !out.contains(&f) && !f.is_empty() {
-                out.push(f);
+            if !out.iter().any(|o| o == f) && !f.is_empty() {
+                out.push(f.to_string());
             }
         }
         out
@@ -594,6 +642,24 @@ impl Board {
             return 0;
         }
         (live.iter().filter(|f| f.status == "done").count() * 100 / live.len()) as u32
+    }
+
+    /// The mean `Impl` and `Test` numbers (0..=100, rounded down) over the rows that are not deprecated, for a table whose progress column is an `Impl/Test` column
+    /// (cells `100/60`); `None` when the table has no such cells. The test number of a row with no test part counts as 0.
+    pub fn impl_test_means(&self) -> Option<(u32, u32)> {
+        let c = self.cols.as_ref()?;
+        let pc = c.progress?;
+        let (mut n, mut si, mut st) = (0u32, 0u32, 0u32);
+        for r in &self.rows {
+            let Some((i, t)) = r.cells.get(pc).and_then(|x| x.split_once('/')) else { continue };
+            if r.cells.get(c.status).map(String::as_str) == Some("deprecated") {
+                continue;
+            }
+            n += 1;
+            si += i.trim().trim_end_matches('%').parse::<u32>().unwrap_or(0).min(100);
+            st += t.trim().trim_end_matches('%').parse::<u32>().unwrap_or(0).min(100);
+        }
+        (n > 0).then(|| (si / n, st / n))
     }
 
     /// The totals text for the summary markers, in the order the file already uses (so a file with fewer statuses keeps its form).
@@ -1350,6 +1416,19 @@ mod tests {
         assert_eq!(d.len(), 1, "{d:?}");
         assert_eq!(d[0].1, "| F-B-01 | Third | P3 | planned | P0 | 0% | — |  |");
         assert_eq!(out.lines().count(), SAMPLE.lines().count());
+    }
+
+    #[test]
+    fn the_words_waits_for_depends_on_needs_and_blocked_by_name_what_a_row_waits_for() {
+        let mk = |n: &str, c: &str| Feature { id: "F-T-1".into(), title: String::new(), phase: String::new(), status: "planned".into(), priority: String::new(), progress: None, tests: vec![], files: vec![], criteria: vec![], severity: String::new(), repro: String::new(), logs: vec![], found: String::new(), fix: String::new(), notes: n.into(), blockers_cell: String::new(), started: String::new(), finished: String::new(), depends_cell: c.into(), cells: vec![] };
+        let f = |n: &str| mk(n, "").depends();
+        assert_eq!(f("waits for F-CHAT-102 and F-AI-3, then ships"), "F-CHAT-102, F-AI-3");
+        assert_eq!(f("Done when it depends on F-SDK-9."), "F-SDK-9");
+        assert_eq!(f("needs F-A-01"), "F-A-01");
+        assert_eq!(f("blocked by F-A-01, F-B-02"), "F-A-01, F-B-02");
+        assert_eq!(f("needs a review"), "", "no id, no need");
+        assert_eq!(f("Depends: F-X-1; and more"), "F-X-1", "the leading form is unchanged");
+        assert_eq!(mk("needs F-A-01", "F-Q-1").depends(), "F-Q-1", "the column wins");
     }
 
     #[test]

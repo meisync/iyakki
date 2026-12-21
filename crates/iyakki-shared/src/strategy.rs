@@ -10,7 +10,7 @@
 use crate::livemode::Mode;
 use crate::toolpolicy::{HandsOffBoxes, HandsOffScope};
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The five strategies, in the order the picker lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -122,6 +122,135 @@ fn inside(workspace: &Path, p: &str) -> bool {
     }
     // no workspace known (the built-in loop): only a path relative to it counts, never a whole path
     !q.is_absolute() || (!workspace.as_os_str().is_empty() && q.starts_with(workspace))
+}
+
+/// The folder name under the data directory that holds the work folders of the assistants (`<data>/assistant-work/<person>/<app>`).
+pub const ASSISTANT_WORK: &str = "assistant-work";
+
+/// THE chat's own folder (KI-32000, Lenovo 2026-12-17): the folder an assistant of an app runs in, which is the workspace of the external agent's bridge, the
+/// folder the Hands-off rule answers in and the folder the audit line names. One definition, used by all three (a second "chat folder", `work/<person>/chat-<n>`,
+/// is only where `show_svg` and `show_image` save).
+pub fn chat_own_folder(data: &Path, user: &str, app: &str) -> PathBuf {
+    data.join(ASSISTANT_WORK).join(user).join(app)
+}
+
+/// KI-50900: the ONE work folder of one conversation, which every tool agrees on (file write, read, list and delete, the terminal's cwd, `show_svg` and `show_image`
+/// saves): `<data>/work/<person>/<conversation>` when the conversation is a chat's (`chat-...`, one safe name), else the app's own folder ([`chat_own_folder`]).
+/// To remove: call `chat_own_folder` again in `external_run` (then the external agent and `show_svg` disagree again).
+pub fn chat_work_folder(data: &Path, user: &str, app: &str, conversation: &str) -> PathBuf {
+    let safe = conversation.starts_with("chat-") && conversation.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') && !user.is_empty() && !user.contains('/') && !user.contains("..");
+    if safe { data.join("work").join(user).join(conversation) } else { chat_own_folder(data, user, app) }
+}
+
+/// What the file tools say when a path is outside the work folder: the path, the real folder, and what to do (never a bare "outside the workspace").
+pub fn outside_words(path: &str, workspace: &Path) -> String {
+    format!("`{path}` is outside this chat's work folder, which is {}. Work only inside it: use a path in or under it (a bare file name is saved there).", workspace.display())
+}
+
+/// The own folder of one chat or app, read back from its path: `<...>/assistant-work/<person>/<app>` (exactly that depth), or the scratch folder
+/// `<...>/work/<person>/chat-<n>` that `show_svg` and `show_image` already save into without asking.
+pub fn is_chat_folder(workspace: &Path) -> bool {
+    let named = |p: Option<&Path>| p.and_then(Path::file_name).and_then(|n| n.to_str()).map(str::to_string).unwrap_or_default();
+    let grand = named(workspace.parent().and_then(Path::parent));
+    (named(Some(workspace)).starts_with("chat-") && grand == "work") || (grand == ASSISTANT_WORK && iyakki_approot::id_ok(&named(Some(workspace))))
+}
+
+/// A path that names a secret or a key: the vault, a key or certificate file, an ssh or gpg folder, a secrets file. Never answered without a card.
+fn protected_path(p: &str) -> bool {
+    let l = p.to_lowercase();
+    let parts: Vec<&str> = l.split('/').filter(|c| !c.is_empty()).collect();
+    parts.iter().any(|c| c.contains("vault") || c.contains("secret") || c.contains("credential") || *c == ".ssh" || *c == ".gnupg" || c.starts_with("id_") || c.starts_with(".env"))
+        || ["key", "pem", "p12", "pfx", "crt", "env", "kdbx"].iter().any(|e| l.ends_with(&format!(".{e}")))
+}
+
+/// When the folder and the nearest part of the path that exists are real, the path must really lie in the folder (a link inside it that points
+/// elsewhere is not the chat folder). Nothing on disk to look at (or no folder): the words of the path decide.
+fn really_inside(workspace: &Path, p: &str) -> bool {
+    let Ok(root) = std::fs::canonicalize(workspace) else { return true };
+    let full = if Path::new(p).is_absolute() { Path::new(p).to_path_buf() } else { workspace.join(p) };
+    let mut at = full.as_path();
+    loop {
+        if let Ok(real) = std::fs::canonicalize(at) {
+            return real.starts_with(&root);
+        }
+        match at.parent() {
+            Some(up) => at = up,
+            None => return false,
+        }
+    }
+}
+
+/// The folder of an app: the root of an installed app (`<home>/.data/<app>`, the layout of `iyakki-approot`, whose id rule is reused) or the chat's own
+/// folder. Owner 2026-12-16: each app has its folder; a global location is outside it.
+pub fn is_app_folder(workspace: &Path) -> bool {
+    let named = |p: Option<&Path>| p.and_then(Path::file_name).and_then(|n| n.to_str()).map(str::to_string).unwrap_or_default();
+    is_chat_folder(workspace) || (iyakki_approot::id_ok(&named(Some(workspace))) && named(workspace.parent()) == iyakki_approot::DATA_DIR)
+}
+
+/// Why a write or delete is refused outright: it names the folder of ANOTHER app (`.../.data/<app>/...` that is not the app's own folder). An app hands a
+/// file to another app through that app's own tool (it asks by its own class), never by writing into its folder.
+pub fn other_app_folder(name: &str, args: &Value, workspace: &Path) -> Option<String> {
+    if !(edit_tool(name) || name == "delete_file") {
+        return None;
+    }
+    let p = path_of(args)?;
+    // where the path really points, by its words (`..` resolved against the folder)
+    let mut at = if Path::new(p).is_absolute() { PathBuf::new() } else { workspace.to_path_buf() };
+    for c in Path::new(p).components() {
+        match c {
+            std::path::Component::ParentDir => {
+                at.pop();
+            }
+            std::path::Component::CurDir => {}
+            c => at.push(c.as_os_str()),
+        }
+    }
+    let comps: Vec<&str> = at.to_str()?.split('/').collect();
+    let hit = comps.windows(2).any(|w| w[0] == iyakki_approot::DATA_DIR && iyakki_approot::id_ok(w[1]));
+    (hit && !at.starts_with(workspace)).then(|| {
+        "that is the folder of another app: nothing was changed. Keep the file in your own folder and hand it to the other app through its own tool (it asks the person itself).".to_string()
+    })
+}
+
+/// Owner decision 2026-12-16 (KI-30200): in Hands-off, and only there (the caller checks the mode), a file write or delete that stays inside the folder of
+/// the app the agent works in (the chat's own scratch folder, or an app's root) needs no card (nothing there is the person's own file). Everything
+/// outside the folder (a global location), a `..` path, a vault, key or secrets path and every never-pre-approvable call keeps asking.
+/// `delete_file` is on the always-ask list for every other mode.
+pub fn chat_folder_action(name: &str, args: &Value, workspace: &Path) -> bool {
+    if !is_app_folder(workspace) {
+        return false;
+    }
+    // KI-32800: Claude Code's own shell. A shell line cannot be proven to stay inside a folder in general, so only the plainest line is answered
+    if matches!(name, "Bash" | "job_start") {
+        return args.get("command").and_then(Value::as_str).is_some_and(|c| plain_rm_inside(c, workspace));
+    }
+    let ok = match name {
+        "delete_file" => true,
+        n => edit_tool(n) && never_preapprovable(n, args).is_none() && crate::toolpolicy::hard_ask(n, args).is_none(),
+    };
+    ok && path_of(args).is_some_and(|p| inside(workspace, p) && !protected_path(p) && really_inside(workspace, p))
+}
+
+/// The most operands of a `rm` line that is answered without a card; a longer list is read by the person.
+const MAX_RM_FILES: usize = 8;
+
+/// KI-32800: is this shell line only `rm [-f] FILE...` where the words alone prove that each FILE lies inside the app's own folder? Nothing the shell would
+/// expand or chain is allowed: no quote, backslash, `$`, backtick, brace, bracket, glob, `~`, redirection, pipe, `;`, `&`, line break or `#`; the program is the
+/// bare word `rm` (no path, no wrapper), the only flag `-f`; every FILE passes the same test as `delete_file` (inside, not a vault or key path, really inside
+/// once links are resolved). Everything else keeps asking. A directory is not removed by this line (there is no `-r`).
+pub fn plain_rm_inside(cmd: &str, workspace: &Path) -> bool {
+    if cmd.chars().any(|c| !(c.is_ascii_graphic() || c == ' ') || "'\"\\$`{}[]()*?~<>|;&#!".contains(c)) {
+        return false;
+    }
+    let mut words = cmd.split(' ').filter(|w| !w.is_empty());
+    if words.next() != Some("rm") {
+        return false;
+    }
+    let rest: Vec<&str> = words.skip_while(|w| *w == "-f").collect();
+    if rest.is_empty() || rest.len() > MAX_RM_FILES {
+        return false;
+    }
+    rest.iter().all(|p| !p.starts_with('-') && *p != "." && !p.ends_with("/.") && inside(workspace, p) && !protected_path(p) && really_inside(workspace, p))
 }
 
 /// Accept edits and Plan. `safe` is a call that never changes anything (a read).

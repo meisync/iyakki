@@ -26,6 +26,9 @@ pub struct RasterCanvas<'a> {
     probe: bool,
     /// A region with the role `Image` is a raw pointer surface: the shell gives its presses with their place (`Event::AreaAt`) to an app that wants the pointer.
     pointer_surface: bool,
+    /// The scroll bar's region (named `Scroll bar`) reports where it was pressed, as an `Event::Area` (KI-26001): the shell's click is a bare row without a place, so a
+    /// press below the thumb or on it could not be told apart; the host (`SdkAppTile`) turns the `AreaAt` into the pointer the scroll area reads.
+    bar_surface: bool,
     /// The hit regions and clips of this frame, in the app's units, kept for the host (so it knows what is under the pointer); only when probing.
     rec: Option<std::rc::Rc<std::cell::RefCell<Vec<crate::list::Op>>>>,
     /// Drawn on the whole surface after the frame (see [`Canvas::defer`]); shared with the clipped canvases made from this one.
@@ -55,7 +58,7 @@ impl<'a> RasterCanvas<'a> {
     /// Draw into `area` (pixels) of `g` with `scale` pixels per logical unit.
     pub fn new(g: &'a mut Gfx, area: R, scale: f32) -> RasterCanvas<'a> {
         let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
-        RasterCanvas { g, ox: area.x, oy: area.y, w: area.w / scale, h: area.h / scale, scale, opts: TextOpts::default(), icon_weight: 1.0, probe: false, pointer_surface: false, rec: None, deferred: Default::default(), root: true, _raw: iyakki_uikit::theme::raw_scope() }
+        RasterCanvas { g, ox: area.x, oy: area.y, w: area.w / scale, h: area.h / scale, scale, opts: TextOpts::default(), icon_weight: 1.0, probe: false, pointer_surface: false, bar_surface: false, rec: None, deferred: Default::default(), root: true, _raw: iyakki_uikit::theme::raw_scope() }
     }
 
     /// Regions with the role `Image` report where they were pressed (`UiApp::wants_pointer`): the press is an `Event::Area`, not a row.
@@ -77,6 +80,12 @@ impl<'a> RasterCanvas<'a> {
         if on && self.rec.is_none() {
             self.rec = Some(Default::default());
         }
+        self
+    }
+
+    /// The scroll bar's region reports where it was pressed (`Event::Area`, the shell makes `AreaAt` of it): for the host that turns the press into the pointer (KI-26001).
+    pub fn with_bar_surface(mut self, on: bool) -> RasterCanvas<'a> {
+        self.bar_surface = on;
         self
     }
 
@@ -201,7 +210,7 @@ impl Canvas for RasterCanvas<'_> {
             r0.borrow_mut().push(crate::list::Op::PushClip(r));
         }
         self.g.clipped(R { x, y, w, h }, |g| {
-            let mut inner = RasterCanvas { g, ox, oy, w: cw, h: ch, scale, opts, icon_weight: self.icon_weight, probe, pointer_surface: self.pointer_surface, rec: rec.clone(), deferred: self.deferred.clone(), root: false, _raw: iyakki_uikit::theme::raw_scope() };
+            let mut inner = RasterCanvas { g, ox, oy, w: cw, h: ch, scale, opts, icon_weight: self.icon_weight, probe, pointer_surface: self.pointer_surface, bar_surface: self.bar_surface, rec: rec.clone(), deferred: self.deferred.clone(), root: false, _raw: iyakki_uikit::theme::raw_scope() };
             f(&mut inner);
         });
         if let Some(r0) = &rec {
@@ -243,10 +252,12 @@ impl Canvas for RasterCanvas<'_> {
     }
     fn hit(&mut self, r: Rect, hit: Hit) {
         let (x, y, w, h) = self.px(r);
-        let ev = if self.pointer_surface && hit.role == crate::canvas::Role::Image { Event::Area(hit.action as usize) } else { Event::Row(hit.action as usize) };
+        let ev = if (self.pointer_surface && hit.role == crate::canvas::Role::Image) || (self.bar_surface && (hit.name == crate::scrollarea::BAR_NAME || hit.role == crate::canvas::Role::Slider)) { Event::Area(hit.action as usize) } else { Event::Row(hit.action as usize) };
         // KI-10603: a switch answers at the release of a short press, so a swipe that starts on it scrolls the page (every switch row of every SDK app draws
         // through this one place)
-        if hit.role == crate::canvas::Role::Switch || hit.state & crate::canvas::Hit::RELEASE != 0 {
+        if hit.state & crate::canvas::Hit::PASSIVE != 0 {
+            self.g.hit_passive(R { x, y, w, h }, ev, &hit.name);
+        } else if hit.role == crate::canvas::Role::Switch || hit.state & crate::canvas::Hit::RELEASE != 0 {
             self.g.hit_on_release(R { x, y, w, h }, ev, &hit.name);
         } else {
             self.g.hit(R { x, y, w, h }, ev, &hit.name);

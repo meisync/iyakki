@@ -71,14 +71,15 @@ pub extern "C" fn ma_result_len() -> usize {
 }
 
 /// Open the view ([`PhoneView::new`]) for a pane of `w` by `h` units at the text size `text` (1 to 3). The block is three lines: the
-/// computer's name, the scope words the computer said this device holds, the time for the bar. The answer is the first frame.
+/// computer's name, the scope words the computer said this device holds, the time for the bar; an optional fourth line `tiles` opens on the menu of the phone's tiles ([`PhoneView::with_tiles`], F-MOB-181, F-MOB-188). The answer is the first frame.
 /// # Safety
 /// See [`text_at`].
 #[no_mangle]
 pub unsafe extern "C" fn ma_open(ptr: *const u8, len: usize, w: f32, h: f32, text: f32) -> usize {
     let mut lines = unsafe { text_at(ptr, len) }.lines();
     let (title, scopes, clock) = (lines.next().unwrap_or(""), lines.next().unwrap_or(""), lines.next().unwrap_or(""));
-    let mut made = PhoneView::new(title, scopes, w, h, text);
+    let tiles = lines.next().map(|l| l.trim() == "tiles").unwrap_or(false);
+    let mut made = if tiles { PhoneView::with_tiles(title, scopes, w, h, text) } else { PhoneView::new(title, scopes, w, h, text) };
     made.set_clock(clock);
     let frame = made.frame();
     WORLD.with(|world| world.borrow_mut().view = Some(made));

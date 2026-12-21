@@ -217,7 +217,15 @@ pub fn line(d: &PadDecision) -> String {
     let what = match d.source.as_str() {
         SCROLL => format!("sideways scroll{dir}"),
         FINGERS => format!("{} finger{}{dir}, {}% of the pad", d.fingers, if d.fingers == 1 { "" } else { "s" }, d.travel_pct),
-        SCREEN => format!("touch screen, one finger{dir}, {}% of the screen's width", d.travel_pct),
+        SCREEN => {
+            let n = match d.fingers {
+                0 | 1 => "one finger",
+                2 => "two fingers",
+                3 => "three fingers",
+                _ => "several fingers",
+            };
+            format!("touch screen, {n}{dir}, {}% of the screen's width", d.travel_pct)
+        }
         other => format!("{other}{dir}"),
     };
     let states = if d.states.is_empty() { String::new() } else { format!(" ({})", d.states.join(" -> ")) };

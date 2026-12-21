@@ -330,9 +330,10 @@ impl AgentPort for RunAgent {
                     self.handle = None;
                     return Some(AgentEvent::Failed(error));
                 }
-                Ok(RunEvent::Stopped { .. }) => {
+                Ok(RunEvent::Stopped { reason }) => {
                     self.handle = None;
-                    return Some(AgentEvent::Stopped);
+                    // KI-48266: the person's own stop is a stop; a watchdog, a time or a step limit is a failure the page says in words
+                    return Some(if reason.starts_with("stopped by the user") { AgentEvent::Stopped } else { AgentEvent::Failed(reason) });
                 }
                 Ok(_) => continue,
                 Err(_) => return None,
@@ -385,11 +386,28 @@ impl TurnLog for SessionLog {
         });
         let _ = self.svc.sessions.save(s);
     }
+    fn audit(&mut self, asked: &str, heard: &str, decision: &str) {
+        // the card's words, the one word heard and the decision; never sound
+        self.svc.browser.audit(&self.user, "voice.confirm", &format!("asked: {asked}; heard: {heard}; decision: {decision}"));
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ the worker
 
 
+
+/// The chat's own tool wrappers (the account chain: settings, SSH, VPN, Bluetooth ... and the tools the open SDK apps offer through the broker, such as radio
+/// and the news), handed to the voice session by the core so that it offers the same tool list as the chat and not a second one.
+pub type ToolWrap = Arc<dyn Fn(Arc<dyn crate::agent::Tools>) -> Arc<dyn crate::agent::Tools> + Send + Sync>;
+
+/// The tools of one voice run: the account's tools with the chat's wrappers on top when the core gave them. Every wrapper keeps its rules (a free tool runs,
+/// an asking tool shows its card and a hard-ask tool needs a tap or a key, never a spoken yes).
+pub fn voice_run_tools(base: Arc<dyn crate::agent::Tools>, wrap: Option<&ToolWrap>) -> Arc<dyn crate::agent::Tools> {
+    match wrap {
+        Some(w) => w(base),
+        None => base,
+    }
+}
 
 /// The machine running on its own thread. Dropping the handle stops it and closes the microphone.
 pub struct Worker {
@@ -424,7 +442,7 @@ impl Drop for Worker {
 pub fn spawn(ports: Ports, cfg: Config, live: Box<dyn Fn() -> Live + Send>, tick_ms: u64) -> Worker {
     let (tx, rx): (Sender<Cmd>, Receiver<Cmd>) = channel();
     let l0 = live();
-    let mut a = Assistant::new(ports, Config { pause_ms: l0.pause_ms, follow_ms: l0.follow_ms, spoken_approvals: l0.spoken_approvals, ..cfg }, l0.muted);
+    let mut a = Assistant::new(ports, Config { pause_ms: l0.pause_ms, follow_ms: l0.follow_ms, spoken_approvals: l0.spoken_approvals, confirm_voice: l0.confirm_voice, idle_ms: l0.idle_s * 1000, ..cfg }, l0.muted);
     let status = Arc::new(Mutex::new(a.status()));
     let st = status.clone();
     let wid = crate::voiceassist::new_worker_id();
@@ -433,6 +451,8 @@ pub fn spawn(ports: Ports, cfg: Config, live: Box<dyn Fn() -> Live + Send>, tick
         let mut last_live = 0u64;
         // finished work waits here until the assistant is free; a newer text replaces an older one (the waker's text names everything)
         let mut waiting: Option<String> = None;
+        // typed messages (KI-48321) wait here until the assistant is free, in the order they came
+        let mut typed: std::collections::VecDeque<String> = std::collections::VecDeque::new();
         loop {
             let now = t0.elapsed().as_millis() as u64 + 1;
             match rx.recv_timeout(Duration::from_millis(tick_ms)) {
@@ -450,6 +470,11 @@ pub fn spawn(ports: Ports, cfg: Config, live: Box<dyn Fn() -> Live + Send>, tick
                     a.confirm(yes);
                 }
                 Ok(Cmd::Wake(t)) => waiting = Some(t),
+                Ok(Cmd::Typed(t)) => {
+                    if typed.len() < 5 {
+                        typed.push_back(t);
+                    }
+                }
                 Err(_) => {}
             }
             if now.saturating_sub(last_live) >= 250 {
@@ -462,8 +487,15 @@ pub fn spawn(ports: Ports, cfg: Config, live: Box<dyn Fn() -> Live + Send>, tick
                 c.follow_ms = l.follow_ms;
                 c.pause_ms = l.pause_ms;
                 c.spoken_approvals = l.spoken_approvals;
+                c.confirm_voice = l.confirm_voice;
+                c.idle_ms = l.idle_s * 1000;
             }
             a.tick(now);
+            if let Some(t) = typed.pop_front() {
+                if !a.typed_turn(now, &t) {
+                    typed.push_front(t);
+                }
+            }
             if let Some(t) = waiting.take() {
                 if !a.wake_turn(now, &t) {
                     waiting = Some(t);

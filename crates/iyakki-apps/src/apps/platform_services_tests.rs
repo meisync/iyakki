@@ -346,6 +346,16 @@ fn elf_bytes(machine: u16, interp: bool) -> Vec<u8> {
     b
 }
 
+/// KI-44501: the tests that look for a way to BUILD the server program for the amd64 cluster need a linker for that CPU; on another host (an aarch64 Mac) the
+/// product offers no Build now for a different CPU unless a cross compiler is there, so the test says why it does not run instead of failing.
+fn skip_unless_x86_64_host(test: &str) -> bool {
+    let skip = Arch::host() != Arch::X86_64;
+    if skip {
+        eprintln!("skipped {test}: Build now for an amd64 cluster needs an amd64 linker, which this {} host does not have", Arch::host().uname());
+    }
+    skip
+}
+
 fn host_machine() -> u16 {
     if Arch::host() == Arch::X86_64 {
         62
@@ -422,7 +432,8 @@ fn store_rig_with(tag: &str, nodes: &str, build: Option<Vec<String>>, no_registr
     run.fail("get pvc", 1, "Error from server (NotFound): persistentvolumeclaims not found");
     run.fail("get namespace iyakki-private-store", 1, "Error from server (NotFound): namespaces not found");
     run.fail("get secret private-store", 1, "Error from server (NotFound): secrets not found");
-    run.answer("rustup target list --installed", &format!("{}\n", Arch::host().triple()));
+    // the target to build for is the CLUSTER's (KI-44501), not the machine the test runs on
+    run.answer("rustup target list --installed", &format!("{}\n", if nodes.contains("arm64") { Arch::Aarch64 } else { Arch::X86_64 }.triple()));
     run.answer("podman", "ok");
     answers(&run, "https://127.0.0.1:6443");
     let src = dir.join("src");
@@ -432,7 +443,8 @@ fn store_rig_with(tag: &str, nodes: &str, build: Option<Vec<String>>, no_registr
     std::fs::create_dir_all(dir.join("store-server")).unwrap();
     std::fs::write(dir.join("store-server/source"), src.display().to_string()).unwrap();
     let good = dir.join("good.elf");
-    std::fs::write(&good, elf_bytes(host_machine(), false)).unwrap();
+    // KI-44501: the fake server is built for the architecture the CLUSTER reports, not for the machine the test runs on (an aarch64 Mac against an amd64 fake cluster)
+    std::fs::write(&good, elf_bytes(if nodes.contains("arm64") { 183 } else { 62 }, false)).unwrap();
     let (cx, _d) = crate::apps::tests::cx_with_backend(&format!("sr-{tag}"), iyakki_shared::chat::Unconfigured);
     let runner: Arc<dyn iyakki_shared::wsexec::Runner> = if no_registry { Arc::new(Switch { inner: run.clone(), flag: dir.join("registry-ready") }) } else { run.clone() };
     let pl = Platform {
@@ -480,6 +492,9 @@ fn nothing_changed(r: &SRig) {
 
 #[test]
 fn a_missing_server_program_is_a_card_with_the_fixes_at_hand_at_every_size_and_nothing_was_changed() {
+    if skip_unless_x86_64_host("a_missing_server_program_is_a_card_with_the_fixes_at_hand_at_every_size_and_nothing_was_changed") {
+        return;
+    }
     let mut r = store_rig("card", NODES, None);
     store_to_card(&mut r);
     let t = r.p.text();
@@ -568,6 +583,9 @@ fn choosing_a_file_checks_the_headers_refuses_dynamic_wrong_cpu_and_junk_and_a_g
 
 #[test]
 fn build_now_asks_first_runs_as_a_job_with_a_bar_and_the_deploy_continues_when_it_succeeds() {
+    if skip_unless_x86_64_host("build_now_asks_first_runs_as_a_job_with_a_bar_and_the_deploy_continues_when_it_succeeds") {
+        return;
+    }
     let mut r = store_rig("build", NODES, None);
     r.p.build_override = Some(fake_build(&r));
     store_to_card(&mut r);
@@ -614,6 +632,9 @@ fn build_now_asks_first_runs_as_a_job_with_a_bar_and_the_deploy_continues_when_i
 
 #[test]
 fn a_failed_build_stops_with_the_reason_and_the_last_lines_and_nothing_was_changed() {
+    if skip_unless_x86_64_host("a_failed_build_stops_with_the_reason_and_the_last_lines_and_nothing_was_changed") {
+        return;
+    }
     let mut r = store_rig("buildfail", NODES, Some(vec!["sh".into(), "-c".into(), "echo compiling; echo 'error: boom-line-7' >&2; exit 3".into()]));
     store_to_card(&mut r);
     click(&mut r.p, 1280, 720, "Build now");

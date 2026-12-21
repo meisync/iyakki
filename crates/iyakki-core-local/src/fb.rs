@@ -332,6 +332,8 @@ pub struct Framebuffer {
     pub id: String,
     map: *mut u8,
     len: usize,
+    /// The memory belongs to somebody else (a screen built over a `Vec` for a test): never unmapped.
+    borrowed: bool,
     /// The part of the buffer the monitor shows (top-left); the shell lays out and draws for this size.
     pub width: u32,
     pub height: u32,
@@ -437,7 +439,7 @@ impl Framebuffer {
     /// Like [`Framebuffer::in_memory`], with another stride and pixel layout.
     #[cfg(any(test, feature = "test-support"))]
     pub fn in_memory_as(mem: &mut [u8], width: u32, height: u32, pitch: usize, format: PixelFormat) -> Framebuffer {
-        Framebuffer { _file: std::fs::File::open("/dev/null").ok(), id: "test".into(), map: mem.as_mut_ptr(), len: mem.len(), width, height, pitch, format, info: ScreenInfo::default(), notes: vec![], signature: None, buffer_width: width, buffer_height: height, visible_source: "test".into() }
+        Framebuffer { _file: std::fs::File::open("/dev/null").ok(), id: "test".into(), map: mem.as_mut_ptr(), len: mem.len(), borrowed: true, width, height, pitch, format, info: ScreenInfo::default(), notes: vec![], signature: None, buffer_width: width, buffer_height: height, visible_source: "test".into() }
     }
 
     /// A buffer of `buf` pixels (32 bpp, packed rows) of which the monitor shows the top-left `vis`, in ordinary memory.
@@ -473,6 +475,7 @@ impl Framebuffer {
         }
         Ok(Framebuffer {
             _file: Some(file),
+            borrowed: false,
             id,
             map: map.cast(),
             len,
@@ -508,9 +511,8 @@ impl Framebuffer {
     pub fn release(&mut self) {
         if !self.map.is_null() {
             // the screens of the tests are built over ordinary memory (a Vec of the test), never mapped by `open`: unmapping heap memory
-            // ends the test program with SIGSEGV on a Mac and corrupts the heap anywhere. No test opens a real device, so the tests
-            // never unmap.
-            let borrowed = cfg!(test);
+            // ends the test program with SIGSEGV on a Mac and corrupts the heap anywhere (the flag, not `cfg!(test)`: the shell's tests use this crate built without it)
+            let borrowed = self.borrowed;
             if !borrowed {
                 // SAFETY: unmapping the region mapped in `open`; the pointer is cleared so it is never used again.
                 unsafe { libc::munmap(self.map.cast(), self.len) };
@@ -750,7 +752,7 @@ mod tests {
         // SAFETY: mapping the 4096-byte test file shared and writable.
         let map = unsafe { libc::mmap(std::ptr::null_mut(), 4096, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, file.as_raw_fd(), 0) };
         assert_ne!(map, libc::MAP_FAILED);
-        let mut fb = Framebuffer { _file: Some(file), id: "test".into(), map: map.cast(), len: 4096, width: 4, height: 4, buffer_width: 4, buffer_height: 4, visible_source: String::new(), pitch: 16, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
+        let mut fb = Framebuffer { _file: Some(file), id: "test".into(), map: map.cast(), len: 4096, borrowed: false, width: 4, height: 4, buffer_width: 4, buffer_height: 4, visible_source: String::new(), pitch: 16, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
         let frame = vec![200u8; 4 * 4 * 4];
         assert!(fb.present(&frame).is_ok());
         assert!(!fb.is_released());
@@ -831,7 +833,7 @@ mod tests {
     fn banded_presenting_writes_the_changed_rows_and_updates_the_old_frame() {
         let (w, h) = (4usize, 10usize);
         let mut fbmem = vec![0xEEu8; w * 4 * h];
-        let fb_new = |mem: &mut Vec<u8>| Framebuffer { _file: Some(std::fs::File::open("/dev/null").unwrap()), id: String::new(), map: mem.as_mut_ptr(), len: mem.len(), width: w as u32, height: h as u32, buffer_width: w as u32, buffer_height: h as u32, visible_source: String::new(), pitch: w * 4, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
+        let fb_new = |mem: &mut Vec<u8>| Framebuffer { _file: Some(std::fs::File::open("/dev/null").unwrap()), id: String::new(), map: mem.as_mut_ptr(), len: mem.len(), borrowed: true, width: w as u32, height: h as u32, buffer_width: w as u32, buffer_height: h as u32, visible_source: String::new(), pitch: w * 4, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
         let mut new = vec![10u8; w * 4 * h];
         let mut old: Vec<u8> = Vec::new();
         assert_eq!(fb_new(&mut fbmem).present_banded(&new, &mut old).unwrap(), h, "no old frame: everything is written");
@@ -849,7 +851,7 @@ mod tests {
     fn presenting_a_row_range_equals_presenting_the_whole_frame_and_touches_nothing_else() {
         // tall enough that several bands (threads) are used for the range
         let (w, h) = (6usize, 400usize);
-        let mk = |mem: &mut Vec<u8>| Framebuffer { _file: Some(std::fs::File::open("/dev/null").unwrap()), id: String::new(), map: mem.as_mut_ptr(), len: mem.len(), width: w as u32, height: h as u32, buffer_width: w as u32, buffer_height: h as u32, visible_source: String::new(), pitch: w * 4, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
+        let mk = |mem: &mut Vec<u8>| Framebuffer { _file: Some(std::fs::File::open("/dev/null").unwrap()), id: String::new(), map: mem.as_mut_ptr(), len: mem.len(), borrowed: true, width: w as u32, height: h as u32, buffer_width: w as u32, buffer_height: h as u32, visible_source: String::new(), pitch: w * 4, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
         let mut seed = 12345u32;
         let mut rnd = move || {
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -976,7 +978,7 @@ mod tests {
     fn presenting_rectangles_writes_only_the_changed_stretch_of_each_row_inside_them() {
         let (w, h) = (16usize, 10usize);
         let mut mem = vec![0xEEu8; w * 4 * h];
-        let mk = |mem: &mut Vec<u8>| Framebuffer { _file: Some(std::fs::File::open("/dev/null").unwrap()), id: String::new(), map: mem.as_mut_ptr(), len: mem.len(), width: w as u32, height: h as u32, buffer_width: w as u32, buffer_height: h as u32, visible_source: String::new(), pitch: w * 4, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
+        let mk = |mem: &mut Vec<u8>| Framebuffer { _file: Some(std::fs::File::open("/dev/null").unwrap()), id: String::new(), map: mem.as_mut_ptr(), len: mem.len(), borrowed: true, width: w as u32, height: h as u32, buffer_width: w as u32, buffer_height: h as u32, visible_source: String::new(), pitch: w * 4, format: XRGB, info: ScreenInfo::default(), notes: vec![], signature: None };
         let mut old = vec![10u8; w * 4 * h];
         let mut new = old.clone();
         // pixels changed: (5,2), (7,2) inside the rectangle; (1,2) in the same row but outside it; (6,8) in another rectangle; (12,5) in none

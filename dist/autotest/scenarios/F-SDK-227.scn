@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: CALENDAR on a real machine: month view, next month and Today, the New event form (typed, cancelled), the Alarms switch (put back)
-row: F-SDK-227, F-SDK-224
+# F-SDK-224 not named here: the feature-sha below attests the Feature text of F-SDK-227 only, and the Feature text of F-SDK-224 is another one (its clauses were never attested by this scenario).
+row: F-SDK-227
 targets: real
 feature-sha: c1e63a6da5daf03f
 doc: CALENDAR: the month and the day column are drawn, the arrows and Today move the month, the New event form takes a typed title and closes with Cancel, Alarms is switched and put back

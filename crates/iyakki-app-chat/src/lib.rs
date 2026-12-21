@@ -104,6 +104,8 @@ const A_APPROVALS: u32 = 27;
 const A_AGENT: u32 = 28;
 const A_EDIT: u32 = 29;
 const A_DICT: u32 = 30;
+/// KI-31001: the microphone in the message field (the same switch as the Dictate chip and the tool `chat_dictate`).
+const A_MIC: u32 = 31;
 /// F-SDK-7490: the Cancel button of the role chooser (the model chooser is the SDK's own widget).
 const A_PICK_CANCEL: u32 = 36;
 /// F-SDK-7490: the chips' words, and the text each one puts in the list's filter (empty: everything). A chip is a filter word, nothing more; to take
@@ -135,6 +137,10 @@ const CHATS_TREE_BASE: u32 = 6000;
 /// F-SDK-5700: the ids of the tree's own rows (the others are the index of a model, `g/NAME` for a group and `signin/N` for a model that needs a sign in).
 /// D-CHAT-PICK-1: the AI IDE chats check in the list of chats, and the base of the Strategy picker's actions (a run of `picker::ACTIONS`).
 const A_IDE_CHATS: u32 = 41;
+/// KI-37600: the small warning icon beside the `Not sent` chip (the sentence is in its tooltip and name, never drawn in a line).
+const A_WARN: u32 = 42;
+/// KI-50303: Cancel on the row of a pending group that is being shortened on a worker (`shorten`).
+const A_SHORTEN_CANCEL: u32 = 43;
 /// The width of the Strategy field, in text sizes.
 const STRATEGY_EM: f32 = 11.0;
 const STRATEGY_BASE: u32 = 8000;
@@ -151,6 +157,12 @@ const MAX_SAY: usize = 200;
 const SIDE_EM: f32 = 24.0;
 /// The most characters of the title of a conversation.
 const MAX_TITLE: usize = 80;
+
+/// KI-40602: the title of a conversation from the words of its first turn: line breaks and runs of blanks become one space (a pending group joins its
+/// messages with a blank line, which must not glue them), cut at [`MAX_TITLE`] characters.
+fn title_of(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TITLE).collect()
+}
 /// The ticks between two readings of an earlier conversation that is still running (about two seconds at the shell's heartbeat, like the older tile).
 const FOLLOW_EVERY: u32 = 20;
 /// F-SDK-7496: the ticks between two tries to send a pending group the core refused.
@@ -208,6 +220,10 @@ pub fn tool_specs() -> Vec<ToolSpec> {
         ToolSpec::new("chat_earlier_label", "Give one of the person's earlier conversations a folder and tags (id from chat_earlier_list; an empty folder and no tags take the labels off); the person is asked first", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\"},\"tags\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
         ToolSpec::new("chat_jobs", "List the person's detached jobs (id, name, state); only where the window has the jobs strip", none, false),
         ToolSpec::new("chat_job_stop", "Stop a running detached job by its id (from chat_jobs); the person is asked first", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}", true),
+        ToolSpec::new("chat_search", "Find words in this conversation (case ignored): says how many entries hold them and shows the first lines; the search bar opens with the words so the person sees the matches", "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}", false),
+        // F-ASK-1: the assistant's typed question (buttons, rows, a list): read what waits, and answer it as the person would (for a dev client and automation; the model is blocked on its own question, so it cannot answer for the person)
+        ToolSpec::new("chat_question", "Say which question the assistant is asking the person now (its words, how it is answered and the options with their ids), or that none waits; a free read", none, false),
+        ToolSpec::new("chat_question_answer", "Answer the question the assistant waits on, as the person would by pressing: `ids` the option ids (a comma between them; yes or no for a yes or no question), or `text` the person's own words where the question takes them, or `skip` true. A refusal says why; nothing is sent then", "{\"type\":\"object\",\"properties\":{\"ids\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"skip\":{\"type\":\"boolean\"}}}", false),
     ]
 }
 
@@ -359,6 +375,10 @@ pub struct ChatApp {
     open_pending: bool,
     /// F-SDK-7496: heartbeats to wait before the pending group is tried again after a refusal.
     pending_wait: u32,
+    /// KI-50303 (owner 2026-12-20): the shortening of the pending group runs here, off the thread that draws; `shortening` is the group it was started for
+    /// (the messages as written). To remove: these two fields, `poll_shorten`, `after_shorten`, `A_SHORTEN_CANCEL` and the row in `view`.
+    shorten: iyakki_ui_sdk::jobs::Job<String>,
+    shortening: Option<Vec<String>>,
     /// F-SDK-8302: the Compress switch (never on by itself, never read back from the desk).
     compress_on: bool,
     /// F-SDK-5700: the model chooser as a tree; F-SDK-5701: the list of chats as a tree, grouped by day or by state, and whether the filter field has the keys.
@@ -502,6 +522,8 @@ impl ChatApp {
             read_seen: 0,
             open_pending: false,
             pending_wait: 0,
+            shorten: iyakki_ui_sdk::jobs::Job::new(),
+            shortening: None,
             compress_on: false,
             mp: {
                 // D-CHAT-PICK-1: no heading and no hint line in the Chat (the chips and the list say what this is); the closing line stays
@@ -594,6 +616,17 @@ impl ChatApp {
     /// F-SDK-9303: give the app the Jobs strip: the host hands it the run-log port (the person's own detached jobs, asked of the core). The chip `Jobs` shows
     /// or hides it; while it is shown the jobs are read on the host's clock, while hidden the core is not asked. HOW TO REMOVE: delete this method, the chip,
     /// the two tools `chat_jobs` and `chat_job_stop`, the strip in `view` and the `jobs` fields.
+    /// The job that shortens the pending group, given (its clock and its workers): what a test does.
+    pub fn with_shorten_job(mut self, job: iyakki_ui_sdk::jobs::Job<String>) -> ChatApp {
+        self.shorten = job;
+        self
+    }
+
+    /// The pending group is being shortened on a worker now.
+    pub fn is_shortening(&self) -> bool {
+        self.shortening.is_some()
+    }
+
     pub fn with_jobs(mut self, port: Box<dyn RunLogPort>) -> ChatApp {
         self.jobs = Some(JobsView::new(port, JOBS_BASE));
         self
@@ -728,6 +761,9 @@ impl ChatApp {
     /// F-SDK-7496: at a heartbeat, when the desk can take messages again, the pending group goes together as one turn. A refusal keeps the group and is
     /// tried again after [`PENDING_RETRY`] ticks (so a refusal is not repeated on every tick).
     fn release_pending(&mut self) {
+        if self.shortening.is_some() {
+            return self.poll_shorten();
+        }
         if self.chat.pending.is_empty() || self.chat.busy() {
             return;
         }
@@ -749,16 +785,45 @@ impl ChatApp {
         }
         // F-SDK-8302: with the switch on the group is shortened by the desk's small model first; what was changed is shown beside the original, and a
         // shortener that cannot answer leaves the group as written (said in one line). To remove: delete this block, `compress_on` and the chip.
-        let (mut shown, mut note) = (None, None);
+        let mut short = None;
         if self.compress_on && self.offered.contains(&SWITCH_COMPRESS) {
-            match self.desk.compress(&group) {
-                Ok(short) if !short.trim().is_empty() && short != group => {
-                    self.chat.pending = vec![short.clone()];
-                    shown = Some((group.clone(), short));
-                }
-                Ok(_) => {}
-                Err(e) => note = Some(format!("Not shortened: {}. Sent as written.", say(e.trim_end_matches('.')))),
+            // KI-50303: a desk that can shorten on another thread does; the heartbeat goes on and takes the answer when it is there
+            if let Some(work) = self.desk.compress_job(&group) {
+                self.shorten.start("Shortening your message", move |ctl| work(&|| ctl.cancelled()));
+                self.shortening = Some(original);
+                return;
             }
+            short = Some(self.desk.compress(&group));
+        }
+        self.after_shorten(original, short);
+    }
+
+    /// The heartbeat while the group is being shortened: nothing waits; when the answer is there (and the chat can take a message) the group goes.
+    fn poll_shorten(&mut self) {
+        if self.shorten.poll_is_running() || self.chat.busy() {
+            return;
+        }
+        let Some(original) = self.shortening.take() else { return };
+        // a person's Cancel has no answer: the group goes as written, and says so
+        let short = self.shorten.take().unwrap_or_else(|| Err("stopped".into()));
+        // the person changed the group meanwhile (Edit, Drop, one more message): this shortening is of another text, the next heartbeat starts over
+        if self.chat.pending != original {
+            return;
+        }
+        self.after_shorten(original, Some(short));
+    }
+
+    /// Send the pending group: shortened when `short` has a text, as written otherwise (with a line why when the shortener could not).
+    fn after_shorten(&mut self, original: Vec<String>, short: Option<Result<String, String>>) {
+        let group = original.join("\n\n");
+        let (mut shown, mut note) = (None, None);
+        match short {
+            Some(Ok(short)) if !short.trim().is_empty() && short != group => {
+                self.chat.pending = vec![short.clone()];
+                shown = Some((group.clone(), short));
+            }
+            Some(Ok(_)) | None => {}
+            Some(Err(e)) => note = Some(format!("Not shortened: {}. Sent as written.", say(e.trim_end_matches('.')))),
         }
         if !self.chat.release_pending() {
             self.chat.pending = original;
@@ -783,6 +848,13 @@ impl ChatApp {
 
     /// Start over: a conversation of a new name, the person's files and refusals cleared (the tools mode stays).
     pub fn new_conversation(&mut self) {
+        // KI-37300: an agent chosen for one chat is not carried into the next one; it starts on the person's own model (Settings, Models) again.
+        // A plain model the person picked stays their choice.
+        if let (Some(m), r) = self.desk.choice() {
+            if m.starts_with("ext/") {
+                self.desk.remember(None, r.as_deref());
+            }
+        }
         self.n += 1;
         self.stop_dictation();
         (self.chat, self.hooked) = view_of(&mut *self.desk, self.n, &self.gate);
@@ -944,6 +1016,22 @@ impl ChatApp {
     /// F-SDK-9957: choose the agent account `account` (`claude-code` or `claude-code@work`) for the next message: the core lists it as the choice
     /// `ext/<account>/default` when it is installed, signed in and switched on. Nothing is sent. A name that is not an account, or an account the core does not
     /// list, is said in words and changes nothing.
+    pub fn open_tale(&mut self, id: &str) {
+        let well_formed = !id.is_empty() && id.len() <= 200 && !id.chars().any(|c| c.is_control() || c == ';');
+        if !well_formed {
+            return;
+        }
+        if std::mem::take(&mut self.open_pending) {
+            (self.offered, self.docs_on, self.read_on, self.approvals, self.agent_on) = ChatApp::desk_state(&mut *self.desk);
+            self.agent_line = if self.offered.contains(&SWITCH_AGENT) { self.desk.agent_line() } else { None };
+            self.chat.open();
+        }
+        let note = format!("The person wants to change the Tales story with the id \"{id}\". Read it with tales_story_text (id), change its text with tales_revise (id, request), and draw its pictures with tales_pictures_make or tales_picture_redraw. Ask what should change if it is not clear.");
+        self.chat.set_context(vec![iyakki_ui_sdk::assistant::ContextItem::new(iyakki_ui_sdk::assistant::ContextKind::Other, "Tales story", &note)]);
+        self.chat.focused = true;
+        self.chat.text("Change the story: ");
+    }
+
     pub fn open_account(&mut self, account: &str) {
         let well_formed = !account.is_empty() && account.len() <= 64 && account.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | '@'));
         if !well_formed || account.matches('@').count() > 1 {
@@ -1098,10 +1186,18 @@ impl ChatApp {
                 Err(self.error.clone())
             }
             Ok(t) => {
-                for c in t.chars().map(|c| if c.is_control() { ' ' } else { c }) {
+                // KI-32002: line breaks stay (a copied list was pasted as one run); the message line shows them as a pilcrow
+                let t = t.replace("\r\n", "\n").replace('\r', "\n");
+                for c in t.chars().map(|c| if c == '\n' { c } else if c.is_control() { ' ' } else { c }) {
+                    if c == '\n' && self.chat.input.is_empty() {
+                        continue;
+                    }
                     if self.chat.input.chars().count() < MAX_INPUT {
                         self.chat.input.push(c);
                     }
+                }
+                while self.chat.input.ends_with('\n') {
+                    self.chat.input.pop();
                 }
                 self.error.clear();
                 Ok(())
@@ -1491,6 +1587,15 @@ impl ChatApp {
                 }
                 Ok(v.jobs().iter().map(|j| format!("{}: {} ({})", j.id, j.label, j.state.label())).collect::<Vec<_>>().join("\n"))
             }
+            "chat_search" => {
+                let q = args.str("query").map(str::trim).filter(|q| !q.is_empty()).ok_or("a query is needed (the words to find)")?.to_string();
+                self.chat.search_for(&q);
+                let hits = self.chat.search_entries(&q);
+                if hits.is_empty() {
+                    return Ok("No entries match.".into());
+                }
+                Ok(format!("{} matching entries:\n{}", hits.len(), hits.join("\n")))
+            }
             "chat_job_stop" => {
                 let id = args.str("id").ok_or("an id is needed (see chat_jobs)")?.to_string();
                 let v = self.jobs.as_mut().ok_or("This window has no jobs list.")?;
@@ -1638,6 +1743,27 @@ impl ChatApp {
                 .collect::<Vec<_>>()
                 .join("; ")
             )),
+            "chat_question" => Ok(match self.chat.pending_question() {
+                None => "No question is waiting.".to_string(),
+                Some(q) => {
+                    let how = match q.kind {
+                        iyakki_ui_sdk::askquestion::AskKind::YesNo => "yes or no (ids yes, no)",
+                        iyakki_ui_sdk::askquestion::AskKind::Choice => "one of the options",
+                        iyakki_ui_sdk::askquestion::AskKind::Multi => "any of the options, then Confirm",
+                        iyakki_ui_sdk::askquestion::AskKind::List => if q.multiple { "any of the list" } else { "one of the list" },
+                        iyakki_ui_sdk::askquestion::AskKind::Text => "typed words",
+                    };
+                    let opts: Vec<String> = q.options.iter().take(40).map(|o| format!("{}: {}", o.id, o.label)).collect();
+                    format!("The assistant asks: {} Answer: {how}{}{}.{}", q.question, if q.allow_other { ", or your own words" } else { "" }, if q.skip { ", or skip" } else { "" }, if opts.is_empty() { String::new() } else { format!(" Options: {}{}", opts.join("; "), if q.options.len() > 40 { "; ..." } else { "" }) })
+                }
+            }),
+            "chat_question_answer" => {
+                let ids: Vec<String> = args.str("ids").unwrap_or("").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                let text = args.str("text").unwrap_or("").to_string();
+                let skip = args.bool("skip").unwrap_or(false);
+                let shown = self.chat.answer_question_with(&ids, &text, skip)?;
+                Ok(format!("Answered: {shown}."))
+            }
             "chat_status" => {
                 let n = self.chat.pending.len();
                 let mut say = self.chat.status_line();
@@ -1795,7 +1921,7 @@ impl ChatApp {
                     }
                 }
             }
-            A_DICT => {
+            A_DICT | A_MIC => {
                 let on = !self.dictating;
                 let _ = self.set_dictation(on);
             }
@@ -1827,6 +1953,7 @@ impl ChatApp {
                     self.chat.toast(COMPRESS_PRIVACY, ToastKind::Info);
                 }
             }
+            A_SHORTEN_CANCEL => self.shorten.cancel(),
             A_IDE_CHATS => self.set_ide_chats(!self.show_ide),
             // F-SDK-8902: state, then day, then folder, then state again
             A_GROUP => (self.by_day, self.by_folder) = match (self.by_day, self.by_folder) {
@@ -1937,6 +2064,12 @@ impl UiApp for ChatApp {
             self.open_account(account);
             return;
         }
+        // lane talesui (owner, 2026-12-16): Tales asks for a talk about one of its stories: the box starts with "Change the story: " and has the keyboard, and the
+        // chat is told which story it is and which Tales tools read and change it (the story itself is read with `tales_story_text`, so it is never copied here)
+        if let Some(id) = item.strip_prefix("tale:") {
+            self.open_tale(id);
+            return;
+        }
         let Some(id) = item.strip_prefix("state:thread=") else { return };
         if id.is_empty() || id.contains(';') {
             return;
@@ -1966,13 +2099,37 @@ impl UiApp for ChatApp {
         true
     }
 
+    /// KI-31000: the press, drag and lift of the mouse over the conversation select its words; a finger's long press selects one.
+    fn wants_text_select(&self) -> bool {
+        true
+    }
+
+    fn wants_touch(&self) -> bool {
+        true
+    }
+
+    /// KI-31101: the shell's right-click menu over the chat offers Select all, and Copy while words are selected.
+    fn text_selected(&self) -> Option<bool> {
+        Some(self.chat.has_selection())
+    }
+
+    /// KI-31000: the right button over the conversation opens the menu with Copy and Select all.
+    fn wants_secondary(&self) -> bool {
+        true
+    }
+
     /// F-SDK-7495: F6 and Ctrl+Tab walk the buttons (the plain Tab belongs to the field or the page here).
     fn wants_walk_keys(&self) -> bool {
         true
     }
 
     fn wants_keyboard(&self) -> bool {
-        self.sub_focus() || self.earlier.is_some() || self.picker.is_some() || self.chat.wants_keyboard()
+        self.sub_focus() || self.filter_focus || self.earlier.is_some() || self.picker.is_some() || self.chat.wants_keyboard()
+    }
+
+    /// KI-50904: a press outside every text box gives the keys of the list's filter box back to the message line (the host asks only while a box has them).
+    fn blur_text(&mut self) {
+        self.filter_focus = false;
     }
 
     fn hint(&self) -> String {
@@ -1988,6 +2145,12 @@ impl UiApp for ChatApp {
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {
+        // KI-24400: the mouse's presses count the clicks of a double or triple click in the transcript (the event goes on to the arms below)
+        if let UiEvent::Pointer(p) = ev {
+            if self.chat.pointer(p) {
+                self.settle_rich();
+            }
+        }
         // F-NET-40: while the phone screens are open they have the keys, the taps and the heartbeat
         if self.phone_open {
             if let Some(v) = self.phone.as_mut() {
@@ -2049,6 +2212,8 @@ impl UiApp for ChatApp {
                 self.settle_rich();
                 self.settle();
             }
+            // KI-31000: with fingers on, the open list of earlier conversations is scrolled by a finger's drag (it took only the wheel before)
+            UiEvent::Gesture(g) if (self.earlier.is_some() || self.picker.is_some() || self.chats_shown) && self.list.gesture(g) => {}
             // F-SDK-624a: a mouse drag over an answer selects words, a long press selects one and opens the menu (Copy, Select all)
             UiEvent::Gesture(g) if self.chat.gesture(g) => {
                 self.settle_rich();
@@ -2091,6 +2256,11 @@ impl UiApp for ChatApp {
                     // F-SDK-5701: the filter field of the list of chats has the keys: Esc clears it, then gives the keys back
                     match k {
                         UiKey::Esc if self.ctree.pick.filter().is_empty() => self.filter_focus = false,
+                        // KI-50904: Tab moves on (the box lets go and the key goes to the message line's own Tab)
+                        UiKey::Tab => {
+                            self.filter_focus = false;
+                            self.chat.key(UiKey::Tab);
+                        }
                         k => {
                             self.ctree.key(*k);
                             if let Some(id) = self.ctree.take_activated() {
@@ -2118,6 +2288,8 @@ impl UiApp for ChatApp {
                     if !self.jobs.as_mut().is_some_and(|v| v.key(UiKey::Esc)) {
                         self.jobs_on = false;
                     }
+                } else if *k == UiKey::Esc && self.chat.close_search() {
+                    // KI-40301: Esc closes the Find bar first and does not leave the chat
                 } else if *k == UiKey::Esc {
                     return Flow::Back;
                 } else if *k == UiKey::Enter && self.chat.focused {
@@ -2264,6 +2436,8 @@ impl ChatApp {
         self.chat.reserve_right = cx.corner_reserve;
         self.chat.page = true;
         self.chat.paste_action = Some(A_PASTE);
+        self.chat.mic_action = self.offered.contains(&SWITCH_DICTATE).then_some(A_MIC);
+        self.chat.mic_on = self.dictating;
         c.gradient(Rect::new(0.0, 0.0, w, h + below), th.bg_top, th.bg_bottom);
         let (xs, sm, md) = (m.gap(Space::Xs), m.gap(Space::Sm), m.gap(Space::Md));
         let t = m.control_h();
@@ -2333,8 +2507,10 @@ impl ChatApp {
         if !checks.is_empty() {
             y = check_row(c, &th, &m, Rect::new(area.x, y, area.w, (area.bottom() - y).max(0.0)), &checks, xs, t) + sm;
         }
+        // lane chaticons: every button wears its line icon (the words stay its name); where the words do not fit one row, the icons stand alone
+        // (a slot for the search icon of the search bar, icon name "search", is kept before "File" by lane chatselect)
         for (label, action, on, danger, enabled) in &specs {
-            let mut b = ButtonSpec { variant: Some(if *on { ButtonVariant::Filled } else { ButtonVariant::Tonal }), ..ButtonSpec::new(label, *action, *on) };
+            let mut b = ButtonSpec { variant: Some(if *on { ButtonVariant::Filled } else { ButtonVariant::Tonal }), icon: iyakki_ui_sdk::chaticons::icon_for(label), ..ButtonSpec::new(label, *action, *on) };
             b.danger = *danger;
             b.enabled = *enabled;
             if *danger && *enabled {
@@ -2342,7 +2518,13 @@ impl ChatApp {
             }
             chips.push(b);
         }
-        let widths: Vec<f32> = chips.iter().map(|b| widgets::button_width(c, &m, b.label)).collect();
+        let labelled: f32 = chips.iter().map(|b| widgets::spec_width(c, &m, b) + xs).sum::<f32>() - xs;
+        if labelled + md + c.measure(body, &title, TextStyle::Bold).min(area.w * 0.3) > area.w {
+            for b in chips.iter_mut().filter(|b| b.icon.is_some() && !(self.confirm_delete && b.action == A_DELETE)) {
+                b.compact = true;
+            }
+        }
+        let widths: Vec<f32> = chips.iter().map(|b| widgets::spec_width(c, &m, b)).collect();
         let total: f32 = widths.iter().map(|x| x + xs).sum::<f32>() - xs;
         let title_w = c.measure(body, &title, TextStyle::Bold);
         let row_h = t.max(m.leading(body));
@@ -2390,10 +2572,19 @@ impl ChatApp {
         let rest = |y: f32| Rect::new(area.x, y, area.w, (area.bottom() - y).max(0.0));
         let enough = |y: f32, need: f32| rest(y).h - need >= MIN_ROWS * t;
 
+        // KI-37600: the warning icon's tooltip (the pointer is told to the view, which draws the bubble last)
+        let why = if self.chat.pending.is_empty() { String::new() } else { self.gate.borrow().ready.clone().err().unwrap_or_default() };
+        self.chat.set_tip(A_WARN, &why);
+        self.chat.hover(cx.hover.action, cx.hover.at);
         // F-SDK-8303: the pending messages, each with Edit and Drop, under a count chip
         if self.earlier.is_none() && self.picker.is_none() && !self.chat.pending.is_empty() {
             let room = rest(y).h;
             y += self.pending_strip(c, &th, &m, area, y, room) + sm;
+        }
+        // KI-50303: the group is being shortened on a worker: the line with the seconds and Cancel (which sends it as written)
+        if let Some(v) = self.shorten.view().filter(|_| self.earlier.is_none() && self.picker.is_none()) {
+            let r = iyakki_ui_sdk::jobs::progress_row(c, &th, &m, Rect::new(area.x, y, area.w, 0.0), &v, Some(A_SHORTEN_CANCEL));
+            y += r.h + sm;
         }
 
         // F-SDK-9303: the strip of detached jobs, a band of its own (at most 40 % of what is left, never more than eight rows)
@@ -2475,7 +2666,7 @@ impl ChatApp {
 
     /// What the conversation is called: the first words of the person's first message, or `New chat`.
     fn title_words(&self) -> String {
-        self.chat.entries.iter().find_map(|e| if let Entry::User(t) = e { Some(t.chars().take(MAX_TITLE).collect::<String>()) } else { None }).unwrap_or_else(|| "New chat".to_string())
+        self.chat.entries.iter().find_map(|e| if let Entry::User(t) = e { Some(title_of(t)) } else { None }).unwrap_or_else(|| "New chat".to_string())
     }
 
     /// The list of chats at the left: its heading and Hide, `+ New chat`, then this conversation and the person's earlier ones, a tap on one reads
@@ -2492,11 +2683,14 @@ impl ChatApp {
         let inner = r.inset(md);
         let cap = m.size(TypeRole::Caption);
         c.text(inner.x, inner.y + ((t - cap) / 2.0).max(0.0), cap, th.muted, "CHATS", TextStyle::Bold);
-        let hide_w = widgets::button_width(c, m, "Hide");
-        widgets::button_with(c, th, m, Rect::new(inner.right() - hide_w, inner.y, hide_w, t), &ButtonSpec { variant: Some(ButtonVariant::Text), ..ButtonSpec::new("Hide", A_CHATS, false) });
+        let hide = ButtonSpec { variant: Some(ButtonVariant::Text), icon: iyakki_ui_sdk::chaticons::icon_for("Hide"), ..ButtonSpec::new("Hide", A_CHATS, false) };
+        let hide_w = widgets::spec_width(c, m, &hide);
+        widgets::button_with(c, th, m, Rect::new(inner.right() - hide_w, inner.y, hide_w, t), &hide);
         let mut y = inner.y + t + sm;
-        let nw = widgets::button_width(c, m, "+ New chat").min(inner.w);
-        widgets::button(c, th, m, Rect::new(inner.x, y, nw, t), "+ New chat", A_NEW, true);
+        // the plus of the icon replaces the "+ " of the words; the name stays "+ New chat"
+        let new = ButtonSpec { icon: iyakki_ui_sdk::chaticons::icon_for("New chat"), name: Some("+ New chat"), ..ButtonSpec::new("New chat", A_NEW, true) };
+        let nw = widgets::spec_width(c, m, &new).min(inner.w);
+        widgets::button_with(c, th, m, Rect::new(inner.x, y, nw, t), &new);
         y += t + md;
         // F-SDK-5701: Group by state or by day, then the tree of chats with its filter field
         let group = self.group_word();
@@ -2519,6 +2713,8 @@ impl ChatApp {
         }
         lines.truncate(4);
         let strip = if lines.is_empty() { 0.0 } else { (lines.len() as f32 * m.leading(cap) + xs).min(area.h * 0.35) };
+        // KI-50904: the ring is drawn only while the box has the keys (it was always on)
+        self.ctree.pick.filter_ring = self.filter_focus;
         self.ctree.draw(c, th, m, Rect::new(area.x, area.y, area.w, (area.h - strip).max(0.0)));
         let mut ly = area.bottom() - strip + xs;
         for l in &lines {
@@ -2548,7 +2744,7 @@ impl ChatApp {
         let mut groups: Vec<Vec<Node>> = vec![Vec::new(); order.len()];
         for (i, run) in self.recent.iter().enumerate() {
             // the conversation being had is recorded as a run once it is asked: it is the first row already, not listed twice
-            if !live_seen && run.prompt.chars().take(MAX_TITLE).collect::<String>() == live_words {
+            if !live_seen && title_of(&run.prompt) == live_words {
                 live_seen = true;
                 continue;
             }
@@ -2614,18 +2810,38 @@ impl ChatApp {
         let cw = widgets::button_width(c, m, &count).min(area.w);
         let chip = ButtonSpec { variant: Some(ButtonVariant::Tonal), enabled: false, ..ButtonSpec::new(&count, A_BADGE, false) };
         widgets::button_with(c, th, m, Rect::new(area.x, y, cw, t), &chip);
-        let note = fit(c, small, "These go together, as one message, when sending works again.", TextStyle::Regular, (area.w - cw - sm).max(0.0));
-        c.text(area.x + cw + sm, y + ((t - small) / 2.0).max(0.0), small, th.muted, &note, TextStyle::Regular);
+        // KI-37600: why nothing goes is one small icon (its name and tooltip carry the sentence), not a line
+        let mut lead = cw + sm;
+        if let Some(why) = self.gate.borrow().ready.clone().err() {
+            let d = (t * 0.6).max(small * 1.6).min(t);
+            let r = Rect::new(area.x + lead, y + (t - d) / 2.0, d, d);
+            if r.right() <= area.right() + 0.5 {
+                c.rrect(r, d / 2.0, th.amber);
+                let bw = c.measure(small, "!", TextStyle::Bold);
+                c.text(r.x + (d - bw) / 2.0, r.y + ((d - small) / 2.0).max(0.0), small, th.bg_top, "!", TextStyle::Bold);
+                c.hit(r, iyakki_ui_sdk::canvas::Hit::new(A_WARN, format!("Warning: {why}"), iyakki_ui_sdk::canvas::Role::Button));
+                lead += d + sm;
+            }
+        }
+        let note = fit(c, small, "These go together, as one message, when sending works again.", TextStyle::Regular, (area.w - lead).max(0.0));
+        c.text(area.x + lead, y + ((t - small) / 2.0).max(0.0), small, th.muted, &note, TextStyle::Regular);
         let mut used = t + xs;
         for (i, p) in self.chat.pending.iter().enumerate().take(MAX_PEND_ROWS) {
             if i > 0 && used + t > room - MIN_ROWS * t {
                 break;
             }
             let (edit, drop) = (format!("Edit {}", i + 1), format!("Drop {}", i + 1));
-            let (ew, dw) = (widgets::button_width(c, m, &edit), widgets::button_width(c, m, &drop));
+            let mut eb = ButtonSpec { variant: Some(ButtonVariant::Tonal), icon: iyakki_ui_sdk::chaticons::icon_for("Edit"), ..ButtonSpec::new(&edit, PEND_EDIT_BASE + i as u32, false) };
+            let mut db = ButtonSpec { variant: Some(ButtonVariant::Tonal), danger: true, icon: iyakki_ui_sdk::chaticons::icon_for("Drop"), ..ButtonSpec::new(&drop, PEND_DROP_BASE + i as u32, false) };
+            // the message keeps its room: when the words of the buttons would leave it under 10 text sizes, the buttons are the pictures alone
+            if area.w - widgets::spec_width(c, m, &eb) - widgets::spec_width(c, m, &db) - 2.0 * xs < m.em(10.0) {
+                eb.compact = true;
+                db.compact = true;
+            }
+            let (ew, dw) = (widgets::spec_width(c, m, &eb), widgets::spec_width(c, m, &db));
             let ry = y + used;
-            widgets::button_with(c, th, m, Rect::new((area.right() - dw).max(area.x), ry, dw.min(area.w), t), &ButtonSpec { variant: Some(ButtonVariant::Tonal), danger: true, ..ButtonSpec::new(&drop, PEND_DROP_BASE + i as u32, false) });
-            widgets::button_with(c, th, m, Rect::new((area.right() - dw - xs - ew).max(area.x), ry, ew.min(area.w), t), &ButtonSpec { variant: Some(ButtonVariant::Tonal), ..ButtonSpec::new(&edit, PEND_EDIT_BASE + i as u32, false) });
+            widgets::button_with(c, th, m, Rect::new((area.right() - dw).max(area.x), ry, dw.min(area.w), t), &db);
+            widgets::button_with(c, th, m, Rect::new((area.right() - dw - xs - ew).max(area.x), ry, ew.min(area.w), t), &eb);
             let body = m.size(TypeRole::Body);
             let tw = (area.w - ew - dw - 2.0 * xs).max(0.0);
             let line = fit(c, body, p, TextStyle::Regular, tw);

@@ -135,6 +135,19 @@ pub trait Capture: Send {
         let pcm = self.stop()?;
         transcribe(&pcm)
     }
+    /// Does this capture turn the sound into words while it goes on (seamless dictation, `dictstream`)? Then [`Capture::take_words`] gives the words that came and
+    /// [`Capture::finish_words`] ends it without a gap.
+    fn streams(&self) -> bool {
+        false
+    }
+    /// The words (and failures) that arrived since the last call; never waits.
+    fn take_words(&mut self) -> Vec<crate::dictstream::StreamEvent> {
+        Vec::new()
+    }
+    /// Stop and take every event not yet taken (the last chunk is cut and read).
+    fn finish_words(self: Box<Self>) -> Result<Vec<crate::dictstream::StreamEvent>, String> {
+        Err("This recording does not turn the sound into words as it goes.".into())
+    }
     /// Stop and throw the sound away: nothing is kept and nothing is turned into text (a microphone test).
     fn cancel(self: Box<Self>) {
         drop(self);
@@ -146,6 +159,11 @@ pub trait Recorders: Send + Sync {
     fn mics(&self) -> Vec<Mic>;
     fn product(&self) -> String;
     fn start(&self, cmd: &str, max_secs: usize) -> Result<Box<dyn Capture>, String>;
+    /// [`Recorders::start`] for a dictation that is turned into words while it goes on (seamless dictation, `dictstream`): the capture answers
+    /// [`Capture::streams`]. A recorder that cannot do that gives the usual capture, which the caller wraps if it holds its sound.
+    fn start_streaming(&self, cmd: &str, max_secs: usize) -> Result<Box<dyn Capture>, String> {
+        self.start(cmd, max_secs)
+    }
     /// The person pressed the button that starts a recording for `purpose` (`dictation`, `assistant`). A recorder that keeps the microphone behind the person's
     /// card (the core's, seen from the screen program) takes it as the answer to the card; the usual recorder has no card. Called ONLY from a person's press,
     /// never by a listener that runs on its own: without it such a recorder refuses `start` in words.

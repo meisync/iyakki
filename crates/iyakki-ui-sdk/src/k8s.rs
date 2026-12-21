@@ -775,6 +775,13 @@ impl MemK8s {
     }
 
     /// The cluster cannot be asked: the table says why.
+    /// The state the cluster `key` reads now (a test stops or starts the managed cluster while the screen is open).
+    pub fn set_cluster_state(&self, key: &str, state: ClusterState) {
+        if let Some(c) = self.0.borrow_mut().clusters.iter_mut().find(|c| c.row.key == key) {
+            c.row.state = state;
+        }
+    }
+
     pub fn set_down(&self, why: Option<&str>) {
         self.0.borrow_mut().down = why.map(String::from);
     }

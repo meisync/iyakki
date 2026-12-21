@@ -210,7 +210,9 @@ fn only_the_word_off_stops_the_offer_and_a_padded_off_does_too_and_any_other_wor
 const MANY: usize = 900;
 
 fn choose_pdf(sh: &Shell) {
-    sh.cx_for_test().unwrap().core.app_data().set("root", iyakki_shared::sdkapps::APP, iyakki_shared::sdkapps::KEY, "pdf").unwrap();
+    // the new screens are the default of nearly every app now, and the core takes at most `MAX_TOOLS` (150) tools: the apps before PDF fill that (KI-26401),
+    // so this test keeps only PDF on the new screens
+    go_classic(sh, "root", &["pdf"]);
 }
 
 #[test]
@@ -226,6 +228,38 @@ fn the_tools_of_an_installed_app_that_was_never_opened_are_offered_with_their_as
     assert_eq!(sh.screen_name(), "launcher", "nothing came to the foreground");
     // the chat's own tools and Settings reach the assistant another way and are not offered twice
     assert!(!listed.iter().any(|t| t.name.starts_with("chat__") || t.name.starts_with("settings__")), "{:?}", names(&core));
+}
+
+// F-SDK-220 (seen in a QEMU guest 2026-12-20): USAGE has no older screen and no switch, the shell opened its SDK screen itself, and so the closed
+// app had no screenless copy: `usage_report` was in the assistant's list only while USAGE was in front. Closed, it offers its tools like PDF does,
+// whatever the person chose for the apps that do have a switch.
+#[test]
+fn the_closed_usage_app_offers_its_tools_whatever_the_persons_choice() {
+    let (mut sh, core) = rig("apptools-closed-usage");
+    go_classic(&sh, "root", &["usage"]);
+    tick(&mut sh, MANY);
+    let n = names(&core);
+    assert!(n.contains(&"usage__usage_report".to_string()), "the closed usage app does not offer usage__usage_report: {:?}", n.iter().filter(|x| !x.starts_with("shell__")).take(12).collect::<Vec<_>>());
+    assert_eq!(sh.screen_name(), "launcher", "nothing opened on the screen");
+}
+
+// F-SDK-220: what the assistant set in a closed app is what the person sees when the app is opened: the screenless copy that took the call
+// becomes the screen (before, the opened screen was a new one and the view the tool had set was gone).
+#[test]
+fn opening_a_closed_app_shows_what_its_tool_set_while_it_was_closed() {
+    let (mut sh, core) = rig("apptools-closed-open");
+    tick(&mut sh, MANY);
+    let r = sh.run_app_tool_call(&ToolCall { id: "u1".into(), app: "usage".into(), tool: "usage_view_set".into(), args: "{\"range\":\"year\"}".into() }).unwrap();
+    assert_eq!(r, "The screen shows year for you.");
+    sh.open_for_test(PApp::Usage);
+    let mut g = Gfx::new(1280, 720);
+    sh.render(&mut g);
+    assert_eq!(sh.screen_name(), "app:usage");
+    let r = sh.run_app_tool_call(&ToolCall { id: "u2".into(), app: "usage".into(), tool: "usage_report".into(), args: "{}".into() }).unwrap();
+    assert_eq!(r, "No model calls in the last year for you.", "the opened screen kept the range the tool had set");
+    tick(&mut sh, MANY);
+    let n = names(&core);
+    assert_eq!(n.iter().filter(|x| *x == "usage__usage_report").count(), 1, "the open app is listed once: {n:?}");
 }
 
 #[test]
@@ -275,4 +309,69 @@ fn an_app_the_persons_role_may_not_open_is_not_offered_closed_either() {
     let e = sh.run_app_tool_call(&ToolCall { id: "x".into(), app: "chat".into(), tool: "anything".into(), args: "{}".into() }).unwrap_err();
     assert!(e.contains("not open"), "the Chat app is never a closed app: {e}");
     assert!(core.app_tools_fake().call("root", "chat__anything", "{}").is_err());
+}
+
+// KI-24300: the shell's own tool `tales_show` (offered whether or not Tales is open) brings Tales to the front on a saved story; the core's `tales_story_add` calls it.
+// To remove: delete this test, the `tales_show` arm of `run_app_tool_call` and its entry in `open_app_tools`.
+#[test]
+fn the_shells_tales_show_tool_is_offered_with_nothing_open_and_brings_tales_to_the_front() {
+    let (mut sh, core) = rig("apptools-talesshow");
+    tick(&mut sh, 45);
+    let listed = core.app_tools_fake().listed("root");
+    let t = listed.iter().find(|t| t.name == "shell__tales_show").expect("offered while nothing is open");
+    assert!(t.ask, "a call of the assistant itself asks first");
+    assert!(sh.run_app_tool_call(&ToolCall { id: "x".into(), app: "shell".into(), tool: "tales_show".into(), args: "{}".into() }).is_err(), "an id is needed");
+    let said = sh.run_app_tool_call(&ToolCall { id: "x".into(), app: "shell".into(), tool: "tales_show".into(), args: "{\"id\":\"the-moon-boat\"}".into() }).unwrap();
+    assert!(said.contains("Tales"), "{said}");
+    assert!(matches!(&sh.screen, Screen::App(_, PApp::Tales)), "Tales is in front");
+}
+
+// KI-30301: the shell's own tool `app_open` (offered with nothing open) puts the named app in front; the core's `app_open` calls it.
+// To remove: delete this test, the `app_open` arm of `run_app_tool_call` and its entry in `open_app_tools`.
+#[test]
+fn the_shells_app_open_tool_is_offered_opens_an_allowed_app_by_id_or_title_and_refuses_the_rest() {
+    let (mut sh, core) = rig("apptools-appopen");
+    tick(&mut sh, 45);
+    let listed = core.app_tools_fake().listed("root");
+    let t = listed.iter().find(|t| t.name == "shell__app_open").expect("offered while nothing is open");
+    assert!(t.ask);
+    let call = |sh: &mut Shell, a: &str| sh.run_app_tool_call(&ToolCall { id: "x".into(), app: "shell".into(), tool: "app_open".into(), args: a.into() });
+    assert!(call(&mut sh, "{}").is_err(), "an app is needed");
+    let e = call(&mut sh, "{\"app\":\"nope\"}").unwrap_err();
+    assert!(e.contains("tales") && e.contains("nope"), "the list of valid ids: {e}");
+    let said = call(&mut sh, "{\"app\":\"Tales\"}").unwrap();
+    assert!(said.contains("tales"), "{said}");
+    assert!(matches!(&sh.screen, Screen::App(_, PApp::Tales)), "Tales is in front");
+}
+
+// KI-36201: BOARD is a tab of the AI IDE and has no app id of its own, so `app_open board` was refused ("there is no app `board` you can open"); it now brings the IDE to the front,
+// where the Board tab and its tools are, and the refusal still lists only real ids.
+#[test]
+fn the_shells_app_open_tool_takes_board_to_the_ide_where_the_board_tab_is() {
+    let (mut sh, _core) = rig("apptools-appopen-board");
+    tick(&mut sh, 45);
+    let call = |sh: &mut Shell, a: &str| sh.run_app_tool_call(&ToolCall { id: "x".into(), app: "shell".into(), tool: "app_open".into(), args: a.into() });
+    let said = call(&mut sh, "{\"app\":\"board\"}").unwrap();
+    assert!(said.contains("ide") && said.to_lowercase().contains("board"), "{said}");
+    assert!(matches!(&sh.screen, Screen::App(_, PApp::Ide)), "the IDE is in front: {}", match &sh.screen { Screen::App(_, p) => p.id().to_string(), Screen::Launcher => "launcher".into(), _ => "other".into() });
+}
+
+// KI-48266: the shell's own tool `open_site` (offered with nothing open) puts the Browser in front on an https/http address; the core's `open_site` calls it.
+// To remove: delete this test, the `open_site` arm of `run_app_tool_call` and its entry in `open_app_tools`.
+#[test]
+fn the_shells_open_site_tool_is_offered_brings_the_browser_to_the_front_and_refuses_other_addresses() {
+    let (mut sh, core) = rig("apptools-opensite");
+    tick(&mut sh, 45);
+    let listed = core.app_tools_fake().listed("root");
+    let t = listed.iter().find(|t| t.name == "shell__open_site").expect("offered while nothing is open");
+    assert!(t.ask);
+    let call = |sh: &mut Shell, a: &str| sh.run_app_tool_call(&ToolCall { id: "x".into(), app: "shell".into(), tool: "open_site".into(), args: a.into() });
+    assert!(call(&mut sh, "{}").is_err(), "an address is needed");
+    for bad in ["javascript:alert(1)", "file:///etc/passwd", "ftp://example.org/a", "https://a b.org"] {
+        assert!(call(&mut sh, &format!("{{\"url\":\"{bad}\"}}")).is_err(), "{bad}");
+        assert!(matches!(&sh.screen, Screen::Launcher), "{bad} opened nothing");
+    }
+    let said = call(&mut sh, "{\"url\":\"https://www.youtube.com/results?search_query=tamil+songs\"}").unwrap();
+    assert!(said.contains("www.youtube.com"), "{said}");
+    assert!(matches!(&sh.screen, Screen::App(_, PApp::Browser)), "the Browser is in front");
 }

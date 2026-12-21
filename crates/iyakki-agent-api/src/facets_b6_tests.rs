@@ -35,3 +35,15 @@ fn the_board_answers_only_what_the_person_pressed() {
     assert!(!b.press("x", false), "answered once");
     assert!(b.pending().is_empty());
 }
+
+// KI-37301 (lane modelpick, HP 2026-12-17): RAG with Agentic on ended at once with `0 of 12 searches ... 0 model calls ... stopped: nothing relevant found` while plain Ask
+// answered. A program that reaches the core over the UI socket gets a research kit that has no `research` (the loop takes the model, which cannot travel), and the trait's
+// default answered with an empty ledger that looks like a search that found nothing. It must say what it is. Written red first.
+#[test]
+fn a_research_kit_that_cannot_run_the_loop_says_so_instead_of_reporting_nothing_found() {
+    let l = NoRagKit.research("where is the key", 5, None);
+    assert_eq!(l.stop, iyakki_shared::agenticrag::Stop::SearchFailed, "not 'nothing relevant found': no search was made");
+    assert_eq!(l.question, "where is the key", "the question of the person is kept");
+    assert!(l.answer.contains("not run") && l.answer.contains("plain"), "the answer says the loop did not run and what still works: {:?}", l.answer);
+    assert!(l.notes.iter().any(|n| n.contains("core")), "a note names the reason: {:?}", l.notes);
+}

@@ -311,6 +311,26 @@ fn a_slow_check_that_is_still_going_says_so_and_the_screen_does_not_wait() {
     assert!(!app.tile.checking && app.tile.found.iter().any(|f| f.id == "model-unreachable"));
 }
 
+/// KI-34400: a settled Doctor has nothing that moves; measured on the Mac mini 2018 it was redrawn every 100 ms at 4K (~37 % of a core).
+#[test]
+fn a_settled_doctor_redraws_only_on_the_slow_net_and_a_running_check_keeps_the_fast_one() {
+    let f = fixture_with("idle-net", Role::Admin, healthy(), SlowOut::default(), 1280, 720, 1.0);
+    assert!(!f.app.tile.checking, "settled");
+    assert!(f.app.idle_redraw_ms() >= 1000, "nothing moves: the slow safety net, got {} ms", f.app.idle_redraw_ms());
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let rx = std::sync::Mutex::new(rx);
+    let cx = cx_with_admin_store("doctor-idle-net");
+    let mut p = parts(sick(), SlowOut::default(), tmp("idle-net2"));
+    p.slow = Arc::new(move |_| {
+        let _ = rx.lock().unwrap().recv_timeout(std::time::Duration::from_secs(5));
+        SlowOut::default()
+    });
+    let app = DoctorApp::with_parts(&cx, p);
+    assert!(app.tile.checking);
+    assert!(app.idle_redraw_ms() <= 100, "the dots of \"still checking\" move: got {} ms", app.idle_redraw_ms());
+    tx.send(()).unwrap();
+}
+
 #[test]
 fn it_draws_inside_its_area_at_every_size_and_state() {
     for (w, h, s) in SIZES {
@@ -646,6 +666,7 @@ fn the_plain_findings_of_the_tile_api_mirror_the_shared_ones_word_for_word() {
                 match (&a.action, b.action) {
                     (Action::Settings(x), api::FixAction::Settings(y)) => assert_eq!(*x, y),
                     (Action::ExtendDeveloperMode, api::FixAction::ExtendDeveloperMode) => extends += 1,
+                    (Action::Store(x), api::FixAction::Store(y)) => assert_eq!(*x, y),
                     other => panic!("the action changed in the mirror: {other:?}"),
                 }
             }

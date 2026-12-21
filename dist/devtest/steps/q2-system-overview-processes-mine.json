@@ -1,0 +1,119 @@
+{
+ "name": "q2: SYSTEM: Overview (processor, memory, load, disks, network, host name, about), Processes (the UI program and the core in the list), Agents, Hardware (the machine, kernel, display, input devices) and Mine (nothing is running for the person); nothing is stopped",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "SYSTEM"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-control": "Overview"
+  },
+  {
+   "expect-control": "Processes"
+  },
+  {
+   "expect-control": "Agents"
+  },
+  {
+   "expect-control": "Hardware"
+  },
+  {
+   "expect-control": "Mine"
+  },
+  {
+   "expect-text": "PROCESSOR"
+  },
+  {
+   "expect-text": "MEMORY"
+  },
+  {
+   "expect-text": "LOAD AND UPTIME"
+  },
+  {
+   "expect-text": "Host name"
+  },
+  {
+   "expect-text": "IYAKKI 0.1.0"
+  },
+  {
+   "tap": "Processes"
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "expect-text": "PID"
+  },
+  {
+   "expect-text": "sorted by processor"
+  },
+  {
+   "expect-text": "/usr/bin/iyakki-ui --socket"
+  },
+  {
+   "expect-text": "dropbear"
+  },
+  {
+   "tap": "Agents"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "No agent run is going on"
+  },
+  {
+   "tap": "Hardware"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "architecture: x86_64"
+  },
+  {
+   "expect-text": "kernel: Linux version"
+  },
+  {
+   "expect-text": "INPUT DEVICES"
+  },
+  {
+   "tap": "Mine"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-text": "Nothing is running for you"
+  },
+  {
+   "expect-control": "Stop (k)"
+  },
+  {
+   "tap": "Overview"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "PROCESSOR"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

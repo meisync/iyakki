@@ -64,9 +64,25 @@ pub fn install_board_runner(link: std::sync::Arc<dyn BoardRunnerLink>) -> bool {
     RUNNER.set(link).is_ok()
 }
 
+/// What the board says for an open workspace that has no features file (KI-48260).
+const NO_FILE: &str = "This workspace has no features file yet (FEATURES.md). Add one, or ask in chat to create it.";
+
+struct ReadCache {
+    path: PathBuf,
+    stamp: Option<(std::time::SystemTime, u64)>,
+    name: String,
+    rows: Vec<sdk::Row>,
+    lanes: Vec<String>,
+    totals: String,
+}
+
 pub struct CoreBoardPort {
     cx: Option<AppCx>,
     fixed: Option<PathBuf>,
+    /// The folder of the workspace the IDE has open (KI-45520): the board is that workspace's, never another one's.
+    open: Option<PathBuf>,
+    /// The rows of the file as last read, for the file's modification time and size: read again only when the file changed.
+    cache: Option<ReadCache>,
     read_only: bool,
     /// What the person last chose for rows that become ready (`ask`, `auto` or `leave`); the IDE holds the real setting.
     policy: String,
@@ -77,12 +93,32 @@ pub struct CoreBoardPort {
 impl CoreBoardPort {
     /// The port over the signed-in person's first workspace that has a features file.
     pub fn new(cx: &AppCx) -> CoreBoardPort {
-        CoreBoardPort { cx: Some(cx.clone()), fixed: None, read_only: false, policy: "ask".into(), runner: RUNNER.get().cloned() }
+        CoreBoardPort { cx: Some(cx.clone()), fixed: None, open: None, cache: None, read_only: false, policy: "ask".into(), runner: RUNNER.get().cloned() }
+    }
+
+    /// The port over the folder `root` of the workspace the IDE has open: it reads that workspace's features file only, and says so when there is none.
+    pub fn for_workspace(cx: &AppCx, root: &std::path::Path) -> CoreBoardPort {
+        let mut p = CoreBoardPort::new(cx);
+        p.open = Some(root.to_path_buf());
+        p
     }
 
     /// The port over one features file (tests, and a caller that already knows the file).
     pub fn with_file(path: PathBuf, read_only: bool) -> CoreBoardPort {
-        CoreBoardPort { cx: None, fixed: Some(path), read_only, policy: "ask".into(), runner: None }
+        CoreBoardPort { cx: None, fixed: Some(path), open: None, cache: None, read_only, policy: "ask".into(), runner: None }
+    }
+
+    /// Read-only: the port was opened so, or the IDE that hosts the board holds the workspace read-only (another session has it), or the person cannot write
+    /// the features file (F-SDK-966: a real workspace is read-only in these ways, so the refusal and its words are reachable and drawn).
+    fn is_read_only(&self) -> bool {
+        if self.read_only {
+            return true;
+        }
+        let Ok((root, file)) = self.place() else { return false };
+        if super::board_host::lookup(&root).is_some_and(|l| l.read_only()) {
+            return true;
+        }
+        std::fs::metadata(&file).is_ok_and(|m| m.permissions().readonly())
     }
 
     /// The same port with the core's runner behind its run buttons.
@@ -112,6 +148,10 @@ impl CoreBoardPort {
         if cx.session.user.is_empty() {
             return Err("Sign in to see your board.".into());
         }
+        if let Some(root) = &self.open {
+            let f = ProjectConfig::load(root).unwrap_or_default().features_path(root);
+            return if f.is_file() { Ok((root.clone(), f)) } else { Err(NO_FILE.into()) };
+        }
         let reg = Registry::load(cx.data_dir(), &cx.session.user);
         for w in &reg.items {
             let root = w.root_path();
@@ -140,7 +180,7 @@ impl CoreBoardPort {
 
     /// Load, change, save: the one way every write goes, so a read-only workspace refuses all of them.
     fn write(&mut self, what: &str, detail: &str, f: impl FnOnce(&mut BoardFile) -> Result<String, String>) -> Result<String, String> {
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         let mut file = self.load()?;
@@ -210,6 +250,19 @@ fn kind_word(coverage: bool) -> &'static str {
     }
 }
 
+/// The progress line of the spec (KI-48261): `N rows · D done · P partial · L planned · Impl x% · Test y%`; the Impl and Test means only when the file has an
+/// `Impl/Test` column, else the share done.
+fn totals_line(b: &Board) -> String {
+    let c = b.count_by_status();
+    let n = |k: &str| c.get(k).copied().unwrap_or(0);
+    let mut t = format!("{} rows \u{b7} {} done \u{b7} {} partial \u{b7} {} planned", b.len(), n("done"), n("partial"), n("planned"));
+    match b.impl_test_means() {
+        Some((i, x)) => t.push_str(&format!(" \u{b7} Impl {i}% \u{b7} Test {x}%")),
+        None => t.push_str(&format!(" \u{b7} {}% done", b.percent_done())),
+    }
+    t
+}
+
 fn lanes_of(b: &Board) -> Vec<String> {
     b.statuses(true)
 }
@@ -221,27 +274,34 @@ fn now() -> i64 {
 impl BoardPort for CoreBoardPort {
     fn read(&mut self) -> Result<sdk::Snapshot, String> {
         let (root, path) = self.place()?;
-        let f = BoardFile::load(&path)?;
         let doc = assign::load(&root);
-        let rows: Vec<sdk::Row> = f
-            .board
-            .features()
-            .iter()
-            .map(|x| {
-                let mut r = row_of(x);
-                if let Some((name, _)) = doc.assignee(&x.id) {
-                    r.agent = name.to_string();
-                }
-                r
-            })
-            .collect();
-        let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let totals = format!("{} rows \u{b7} {}% done", f.board.len(), f.board.percent_done());
-        Ok(sdk::Snapshot { name, rows, lanes: lanes_of(&f.board), totals, read_only: self.read_only, can_undo: f.backup_path().is_file(), hosted: super::board_host::lookup(&root).is_some() })
+        // a file that has not changed since the last read is not parsed again: the app looks at the file every few seconds on its frame loop, and a
+        // 3400-row features file takes a while to turn into rows (KI-45520)
+        let stamp = std::fs::metadata(&path).ok().and_then(|m| Some((m.modified().ok()?, m.len())));
+        let cached = self.cache.as_ref().filter(|c| c.path == path && stamp.is_some() && c.stamp == stamp);
+        let (name, mut rows, lanes, totals) = match cached {
+            Some(c) => (c.name.clone(), c.rows.clone(), c.lanes.clone(), c.totals.clone()),
+            None => {
+                let f = BoardFile::load(&path)?;
+                let feats = f.board.features();
+                let rows: Vec<sdk::Row> = feats.iter().map(row_of).collect();
+                let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let (lanes, totals) = (Board::statuses_in(&feats, true), totals_line(&f.board));
+                self.cache = Some(ReadCache { path: path.clone(), stamp, name: name.clone(), rows: rows.clone(), lanes: lanes.clone(), totals: totals.clone() });
+                (name, rows, lanes, totals)
+            }
+        };
+        for r in rows.iter_mut() {
+            if let Some((who, _)) = doc.assignee(&r.id) {
+                r.agent = who.to_string();
+            }
+        }
+        let bak = path.with_file_name(format!("{}.bak", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        Ok(sdk::Snapshot { name, rows, lanes, totals, read_only: self.is_read_only(), can_undo: bak.is_file(), hosted: super::board_host::lookup(&root).is_some() })
     }
 
     fn move_row(&mut self, id: &str, status: &str, comment: &str) -> Result<String, String> {
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         let mut f = self.load()?;
@@ -263,7 +323,7 @@ impl BoardPort for CoreBoardPort {
     }
 
     fn undo(&mut self) -> Result<String, String> {
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         let mut f = self.load()?;
@@ -272,9 +332,16 @@ impl BoardPort for CoreBoardPort {
         Ok("Went back to the version before the last save.".into())
     }
 
+    fn take_said(&mut self) -> Option<(String, bool)> {
+        let (root, _) = self.place().ok()?;
+        super::board_host::lookup(&root)?.take_said()
+    }
+
     fn version(&mut self) -> Result<u64, String> {
         let p = self.path()?;
-        Ok(featureboard::stamp_of(&p).map_or(0, |s| (s.mtime_ns as u64) ^ s.size.rotate_left(17)))
+        // the read-only state is part of the version, so a screen that holds the board reads it again when the IDE takes or gives the workspace (F-SDK-966)
+        let ro = u64::from(self.is_read_only()) << 63;
+        Ok(featureboard::stamp_of(&p).map_or(0, |s| (s.mtime_ns as u64) ^ s.size.rotate_left(17)) ^ ro)
     }
 
     fn add(&mut self, new: &sdk::NewRow) -> Result<String, String> {
@@ -380,7 +447,7 @@ impl BoardPort for CoreBoardPort {
     /// With the core's runner: its card (the exact line and the token). Nothing starts here. A read-only workspace is not even asked.
     fn plan_run(&mut self, coverage: bool) -> Result<Option<sdk::RunPlan>, String> {
         let Some(link) = self.runner.clone() else { return Ok(None) };
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         let (line, token) = link.plan(&self.workspace_name()?, kind_word(coverage))?;
@@ -394,6 +461,23 @@ impl BoardPort for CoreBoardPort {
         let what = if coverage { "The coverage command" } else { "The tests" };
         let last = text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(200).collect::<String>();
         let head = if code == 0 { format!("{what} passed.") } else { format!("{what} failed (exit {code}).") };
+        // KI-42400: what the run printed becomes the stored results (or the stored coverage) the Tests view reads, as the IDE's own run does
+        let stored = match self.place() {
+            Ok((root, _)) if coverage => match iyakki_shared::coverage::parse_any(&text, Some(&root)) {
+                Some(mut c) => {
+                    c.ran_at = now();
+                    iyakki_shared::coverage::save(&root, &c);
+                    "Coverage stored."
+                }
+                None => "The command printed no coverage report, so no coverage was stored.",
+            },
+            Ok((root, _)) => match iyakki_shared::testresults::record_run(&root, &text, "", now()) {
+                Some(_) => "Results stored.",
+                None => "The run printed no test results, so no test results were stored.",
+            },
+            Err(_) => "",
+        };
+        let head = if stored.is_empty() { head } else { format!("{head} {stored}") };
         Ok(if last.is_empty() { head } else { format!("{head} {last}") })
     }
 
@@ -422,7 +506,7 @@ impl BoardPort for CoreBoardPort {
         // no agent named: the F-SDK-6201 path
         if agent.is_empty() {
         // F-SDK-6201: with no IDE hosting this board the agents start through the core's task manager (the same one the IDE's Tasks tab uses; its approvals, limits and audit apply)
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         let (root, file) = self.place()?;
@@ -446,7 +530,7 @@ impl BoardPort for CoreBoardPort {
         }
         // F-SDK-5950: the Copilot CLOUD agent needs no IDE: the core makes the issue on the person's private mirror
         if agent == iyakki_extagentx::COPILOT_CLOUD {
-            if self.read_only {
+            if self.is_read_only() {
                 return Err(READ_ONLY.into());
             }
             let (root, file) = self.place()?;
@@ -506,7 +590,7 @@ impl BoardPort for CoreBoardPort {
     /// IDE does); the rest is the IDE's task manager.
     fn agent_command(&mut self, key: &str, cmd: &sdk::AgentCmd) -> Result<String, String> {
         let (root, _) = self.place()?;
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         if key.starts_with(CLOUD_KEY) && assign::load(&root).get(key).is_some_and(|a| a.kind == "cloud") {
@@ -544,7 +628,7 @@ impl BoardPort for CoreBoardPort {
 
     /// The person's choice of whose change goes first in a file two agents touched; the file the agents read is changed, and the choice is logged.
     fn agent_choose(&mut self, key: &str, path: &str, first: &str) -> Result<String, String> {
-        if self.read_only {
+        if self.is_read_only() {
             return Err(READ_ONLY.into());
         }
         let (root, _) = self.place()?;
@@ -591,7 +675,7 @@ impl CoreBoardPort {
         let Some(link) = super::board_host::lookup(&root) else { return Err(none.into()) };
         let runs_or_starts = matches!(act, sdk::HostAct::RunTests | sdk::HostAct::RunCoverage | sdk::HostAct::AssignReady(_) | sdk::HostAct::AssignTo(..) | sdk::HostAct::AutoAssign(_) | sdk::HostAct::AgentMessage(..))
             || matches!(act, sdk::HostAct::AgentCmd(_, c) if c != 'o');
-        if self.read_only && runs_or_starts {
+        if self.is_read_only() && runs_or_starts {
             return Err(READ_ONLY.into());
         }
         link.push(act.clone());
@@ -816,6 +900,53 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn a_features_file_the_person_cannot_write_is_a_read_only_board_that_refuses_and_says_why() {
+        // F-SDK-966: the shell port set read-only nowhere, so "read-only refused" could not be reached on a real workspace.
+        use std::os::unix::fs::PermissionsExt;
+        let path = file("ro-file");
+        let mut p = CoreBoardPort::with_file(path.clone(), false);
+        assert!(!p.read().unwrap().read_only);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+        assert!(p.read().unwrap().read_only, "the snapshot says so, so the screen draws it");
+        assert_eq!(p.move_row("F-A-01", "done", "").unwrap_err(), READ_ONLY);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), FILE);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!p.read().unwrap().read_only, "writable again: the board is too");
+    }
+
+    #[test]
+    fn an_ide_that_holds_the_workspace_read_only_makes_its_board_read_only() {
+        let path = file("ro-ide");
+        let root = path.parent().unwrap().to_path_buf();
+        let host = super::super::board_host::register(&root);
+        let mut p = CoreBoardPort::with_file(path.clone(), false);
+        assert!(!p.read().unwrap().read_only);
+        let v = p.version().unwrap();
+        host.link().set_read_only(true);
+        assert_ne!(p.version().unwrap(), v, "the version moves, so the open screen reads the board again");
+        assert!(p.read().unwrap().read_only);
+        assert_eq!(p.move_row("F-A-01", "done", "").unwrap_err(), READ_ONLY);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), FILE);
+        host.link().set_read_only(false);
+        assert!(p.move_row("F-A-01", "done", "").is_ok());
+    }
+
+    #[test]
+    fn what_the_ide_says_about_an_agent_start_reaches_the_app_once_and_in_order() {
+        let path = file("said");
+        let root = path.parent().unwrap().to_path_buf();
+        let mut p = CoreBoardPort::with_file(path, false);
+        assert!(p.take_said().is_none(), "no IDE, nothing said");
+        let host = super::super::board_host::register(&root);
+        host.link().say("No agent was started: the limit is two.", false);
+        host.link().say("Started 1 agent on the ready rows.", true);
+        assert_eq!(p.take_said(), Some(("No agent was started: the limit is two.".to_string(), false)));
+        assert_eq!(p.take_said(), Some(("Started 1 agent on the ready rows.".to_string(), true)));
+        assert!(p.take_said().is_none());
+    }
+
+    #[test]
     fn an_unknown_row_a_missing_file_and_nothing_to_undo_are_said_in_words() {
         let path = file("words");
         let mut p = CoreBoardPort::with_file(path.clone(), false);
@@ -833,6 +964,65 @@ mod tests {
         assert!(p.read().unwrap_err().contains("features file"));
         cx.session.user = String::new();
         assert_eq!(CoreBoardPort::new(&cx).read().unwrap_err(), "Sign in to see your board.");
+    }
+
+
+    /// KI-45520: the Board of the AI IDE draws the rows of the workspace that is open, not those of the first workspace in the list that has a file; a workspace with
+    /// no features file says so. The real port, a real registry of three workspaces and the real IDE seam (`IdePortMore::board_sdk_tile`).
+    #[test]
+    fn the_board_shows_the_open_workspace_and_says_so_when_it_has_no_features_file() {
+        use crate::apps::sdk_apps::BoardSdkTile;
+        use crate::apps::App;
+        let mut cx = crate::apps::tests::cx_with_admin_store("board-sdk-two-ws");
+        cx.session.user = "amy".into();
+        let base = crate::apps::tests::temp_dir("board-sdk-ws");
+        let (a, b, c) = (base.join("alpha"), base.join("beta"), base.join("empty"));
+        for d in [&a, &b, &c] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(a.join("FEATURES.md"), FILE).unwrap();
+        let one = "# Board\n\n| ID | Feature | Phase | Status | Priority | Notes |\n|---|---|---|---|---|---|\n| F-B-01 | Only here | P1 | partial | P1 | |\n";
+        std::fs::write(b.join("FEATURES.md"), one).unwrap();
+        let mut reg = Registry::load(cx.data_dir(), "amy");
+        for (n, r) in [("alpha", &a), ("beta", &b), ("empty", &c)] {
+            reg.add(n, r).unwrap();
+        }
+        let ids = |root: &std::path::Path| CoreBoardPort::for_workspace(&cx, root).read().map(|s| s.rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>());
+        assert_eq!(ids(&a).unwrap(), ["F-A-01", "F-A-02"]);
+        assert_eq!(ids(&b).unwrap(), ["F-B-01"], "the second workspace is not drawn with the first one's rows");
+        assert_eq!(ids(&b).unwrap(), ["F-B-01"], "and again after the switch back");
+        assert_eq!(ids(&a).unwrap(), ["F-A-01", "F-A-02"]);
+        let none = ids(&c).unwrap_err();
+        assert!(none.contains("no features file"), "{none}");
+        // the actions go to the open workspace's file too (the name the core's runner knows)
+        assert_eq!(CoreBoardPort::for_workspace(&cx, &b).workspace_name().unwrap(), "beta");
+        // the IDE seam hands the tile of the open workspace (with the person's choice on); the tile reads that workspace's file
+        assert!(crate::apps::ide_port_more::IdePortMore::board_sdk_tile(&cx, &a).is_none(), "the usual Board tab until the person chooses");
+        cx.core.app_data().set("amy", iyakki_shared::sdkapps::APP, crate::apps::board_host::CHOICE_KEY, "on");
+        assert!(crate::apps::ide_port_more::IdePortMore::board_sdk_tile(&cx, &b).is_some());
+        let shown = |root: &std::path::Path| -> (Vec<String>, Option<String>) {
+            let mut s = BoardSdkTile::for_workspace(root);
+            App::open_item(&mut s, "", &cx);
+            (s.app().row_ids(), s.app().status().map(|(m, _)| m.clone()))
+        };
+        assert_eq!(shown(&a).0, ["F-A-01", "F-A-02"]);
+        assert_eq!(shown(&b).0, ["F-B-01"]);
+        let (rows, said) = shown(&c);
+        assert!(rows.is_empty() && said.unwrap().contains("no features file"));
+    }
+
+    /// KI-48261: the header line carries the counts and the Impl and Test means of a file with an `Impl/Test` column.
+    #[test]
+    fn the_header_line_has_the_counts_and_the_impl_and_test_means() {
+        let d = crate::apps::tests::temp_dir("board-sdk-totals");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("FEATURES.md");
+        std::fs::write(&p, "# B\n\n| ID | Feature | Phase | Status | Pri | Impl/Test | Manual | Tests | Notes |\n|---|---|---|---|---|---|---|---|---|\n| F-A-01 | A | P1 | done | P1 | 100/100 | none | | |\n| F-A-02 | B | P1 | partial | P1 | 60/20 | none | | |\n| F-A-03 | C | P1 | planned | P1 | 0/0 | none | | |\n| F-A-04 | D | P1 | deprecated | P1 | 0/0 | none | | |\n").unwrap();
+        let s = CoreBoardPort::with_file(p, false).read().unwrap();
+        assert_eq!(s.totals, "4 rows \u{b7} 1 done \u{b7} 1 partial \u{b7} 1 planned \u{b7} Impl 53% \u{b7} Test 40%");
+        // a plain table keeps the share done
+        let t = CoreBoardPort::with_file(file("totals-plain"), false).read().unwrap().totals;
+        assert_eq!(t, "2 rows \u{b7} 1 done \u{b7} 0 partial \u{b7} 1 planned \u{b7} 50% done");
     }
 
     #[test]
@@ -1098,12 +1288,30 @@ mod tests {
         let mut p = CoreBoardPort::with_file(deps_file("members"), false);
         assert!(p.members().is_empty());
     }
+
+    /// The repository's own FEATURES.md (3400+ rows): the repeat reads the app makes on its frame loop do not stall a frame, and the numbers are the file's (KI-45520).
+    #[test]
+    fn the_repos_own_features_file_loads_with_its_numbers_in_time() {
+        let text = include_str!("../../../../FEATURES.md");
+        let d = crate::apps::tests::temp_dir("board-real");
+        std::fs::write(d.join("FEATURES.md"), text).unwrap();
+        let mut p = CoreBoardPort::with_file(d.join("FEATURES.md"), false);
+        let t = std::time::Instant::now();
+        let s = p.read().unwrap();
+        let cold = t.elapsed();
+        let t = std::time::Instant::now();
+        let again = p.read().unwrap();
+        let took = t.elapsed();
+        assert_eq!(again, s, "an unchanged file gives the same snapshot");
+        let want = text.lines().filter(|l| l.starts_with("| F-")).count();
+        assert_eq!(s.rows.len(), want);
+        assert!(want > 2500);
+        assert!(s.totals.starts_with(&format!("{want} rows \u{b7} ")) && s.totals.contains(" done \u{b7} ") && s.totals.contains("Impl ") && s.totals.contains("Test "), "{}", s.totals);
+        // the first read parses the file (a debug build here, about a tenth of that in the release image); the polls after it must not stall a frame
+        assert!(cold < std::time::Duration::from_millis(2000), "the first read took {cold:?}");
+        assert!(took < std::time::Duration::from_millis(100), "a read of the unchanged file took {took:?}");
+        // a changed file is read again
+        std::fs::write(d.join("FEATURES.md"), text.replacen("\n| F-", "\n| F-ZZ-9999 | Added | P1 | planned | P1 | 0/0 | none | | |\n| F-", 1)).unwrap();
+        assert_eq!(p.read().unwrap().rows.len(), want + 1);
+    }
 }
-
-#[cfg(test)]
-#[path = "board_runner_tests.rs"]
-mod runner_tests;
-
-#[cfg(test)]
-#[path = "board_start_tests.rs"]
-mod start_tests;

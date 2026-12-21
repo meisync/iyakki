@@ -106,6 +106,7 @@ pub(crate) fn live_input_apply(k: &KeyboardSettings) {
         crate::input::request_touchpad(tap);
         crate::input::request_three_finger_drag(k.three_finger_drag_on());
         crate::input::request_home_swipe(k.home_swipe_on(), k.home_swipe_fingers_n());
+        crate::input::request_touch_multi_swipe(k.touch_multi_swipe_on());
         let (mouse, pad) = k.pointer_speeds();
         crate::input::request_pointer_speed(mouse, pad);
         crate::scrolleng::request_config(crate::fnkeys::scroll_config(k.scroll()));
@@ -376,7 +377,7 @@ impl SettingsApp {
     /// One line under a row: what the control does, with an example. None for rows without a control.
     pub(super) fn kbd_help(label: &str) -> Option<&'static str> {
         Some(match label {
-            "Input profile" => "Automatic uses Mac when an Apple keyboard or trackpad is found. Mac: Command is the shortcut key (Command+C copies, Command+Left = Home). PC: Ctrl+C copies. Mac: Ctrl+Cmd+L locks, Ctrl+Cmd+Q signs out.",
+            "Input profile" => "Automatic uses Mac when an Apple keyboard is found. Mac: Command is the shortcut key (Command+C copies, Command+` switches panes). PC: Ctrl+C copies. Ctrl+Cmd+L or Q locks, Ctrl+Shift+Cmd+Q signs out.",
             "What you will see: last key" => "The key you pressed and what IYAKKI understood, e.g. Command+C -> Copy.",
             "What you will see: last scroll" => "Which way the content moved on your last scroll, e.g. Scrolled content up (natural, trackpad).",
             "Function keys" => "What the top row sends first. Example: media keys first makes F10 mute; hold Fn for F10.",

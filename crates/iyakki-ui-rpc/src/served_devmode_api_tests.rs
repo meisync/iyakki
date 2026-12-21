@@ -126,7 +126,7 @@ fn the_types_the_page_needs_cross_as_plain_data() {
     for f in [TrustFor::Kept, TrustFor::Hours(4)] {
         assert_eq!(serde_json::from_value::<TrustFor>(serde_json::to_value(f).unwrap()).unwrap(), f);
     }
-    let w = FwWant { on: true, until: 4, port: 7979, peers: vec!["10.0.0.2".into()], pair_until: 6, network_wide: true, ssh: true };
+    let w = FwWant { on: true, until: 4, port: 7979, peers: vec!["10.0.0.2".into()], pair_until: 6, network_wide: true, ssh: true, wide: vec![] };
     assert_eq!(serde_json::from_value::<FwWant>(serde_json::to_value(&w).unwrap()).unwrap(), w);
     let t = TrustedView { computer: "c".into(), by: "ann".into(), level: TrustLevel::Patches, until: 0 };
     assert_eq!(serde_json::from_value::<TrustedView>(serde_json::to_value(&t).unwrap()).unwrap(), t);

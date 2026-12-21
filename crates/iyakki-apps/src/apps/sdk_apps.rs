@@ -144,8 +144,9 @@ pub(super) fn key_parts(k: &Key) -> Option<(UiKey, Mods)> {
 
 /// F-SDK-7488: how often (ms) the shell has to draw an SDK app whose screen is not moving: only a safety net, since a change asks for its own frame.
 const IDLE_REDRAW_MS: u64 = 250;
-/// F-SDK-8906: the net of an app that says its last tick changed nothing (`UiApp::changed_by_tick`) and that nothing moves: one second.
-const QUIET_REDRAW_MS: u64 = 1000;
+/// F-SDK-8906: the net of an app that says its last tick changed nothing (`UiApp::changed_by_tick`) and that nothing moves: five seconds (KI-32201: it was one
+/// second, 15 percent of a core at 4K on the Mac mini 2018; a change, the clock's minute included, asks for its own frame).
+const QUIET_REDRAW_MS: u64 = 5000;
 
 /// One SDK app as the shell's tile.
 pub struct SdkAppTile<A: UiApp> {
@@ -155,6 +156,10 @@ pub struct SdkAppTile<A: UiApp> {
     make: fn(&AppCx, &str) -> A,
     /// An app whose port must ask the shell to open another place with a detail (Settings -> Firewall) is made with the tile's request slot too.
     make_asked: Option<fn(&AppCx, &str, &Asked) -> A>,
+    /// An app the AI IDE hosts for one workspace folder (Board, Features): made with that folder, which is the tile's own and never rides in the shared request slot
+    /// (the shell's `take_jump` empties that slot every heartbeat, and a tile bound after it lost its folder and drew the first workspace: KI-45520, KI-48260).
+    make_in: Option<fn(&AppCx, &str, &str) -> A>,
+    folder: String,
     bound: bool,
     shape: (u32, u32, f32),
     /// Where the app was drawn last (the pinch is told in screen pixels; the app wants its own units).
@@ -171,6 +176,19 @@ pub struct SdkAppTile<A: UiApp> {
     /// Where the app's picture (a region of the role `Image`) was drawn last, in the app's units: the place a press over it is measured from
     /// (only for an app that says `wants_pointer`).
     surface: Option<iyakki_ui_sdk::geom::Rect>,
+    /// KI-26001: the scroll bars drawn last (the id of the region and its place in pixels): a press on one is told with its place, which the host's scroll area needs
+    /// to tell a click below the thumb from a grab of the thumb.
+    bars: Vec<(usize, R)>,
+    /// F-SDK-443: the slider tracks drawn last (id and place in pixels): a finger that comes down on one drags the slider, not the page.
+    sliders: Vec<(usize, R)>,
+    /// The finger that is down is on a slider track: the host is told the pointer, not the finger.
+    slider_finger: Option<usize>,
+    /// A press on a scroll bar is held: the `AreaAt` the shell repeats while the pointer moves are the drag of the thumb, the lift ends it.
+    bar_held: bool,
+    /// KI-31000: the primary button is down over the text of an app that selects text (`UiApp::wants_text_select`); its lift is given to the app.
+    text_held: bool,
+    /// Lane lvfix2: the pointer moved while a text selection was held, so the highlight must be drawn at the next heartbeat (the shell draws a frame for a plain move only when it crosses a control).
+    drag_dirty: bool,
 }
 
 /// What an app asked the shell to open: the app id, or the app id and a detail with a tab between them (Settings, `tab:firewall`).
@@ -179,7 +197,7 @@ pub(super) type Asked = Arc<std::sync::Mutex<Option<String>>>;
 impl<A: UiApp> SdkAppTile<A> {
     fn with(app: A, look: Look, make: fn(&AppCx, &str) -> A) -> SdkAppTile<A> {
         let host = Host::new(app, look_now(), Arrangement::single(1280, 720), Box::new(MemDock::knowing(&[])), Box::new(MemWallpaper::default()));
-        SdkAppTile { host, look, make, make_asked: None, bound: false, shape: (1280, 720, 1.0), area: R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, started: std::time::Instant::now(), asked: Default::default(), moved: None, finger: false, finger_pane: None, surface: None }
+        SdkAppTile { host, look, make, make_asked: None, make_in: None, folder: String::new(), bound: false, shape: (1280, 720, 1.0), area: R { x: 0.0, y: 0.0, w: 1280.0, h: 720.0 }, started: std::time::Instant::now(), asked: Default::default(), moved: None, finger: false, finger_pane: None, surface: None, bars: Vec::new(), sliders: Vec::new(), slider_finger: None, bar_held: false, text_held: false, drag_dirty: false }
     }
 
     fn bind(&mut self, cx: &AppCx) {
@@ -191,9 +209,10 @@ impl<A: UiApp> SdkAppTile<A> {
         if user.is_empty() {
             return;
         }
-        self.host.app = match self.make_asked {
-            Some(make) => make(cx, &user, &self.asked),
-            None => (self.make)(cx, &user),
+        self.host.app = match (self.make_in, self.make_asked) {
+            (Some(make), _) => make(cx, &user, &self.folder),
+            (None, Some(make)) => make(cx, &user, &self.asked),
+            (None, None) => (self.make)(cx, &user),
         };
         self.host.dock = Box::new(CoreDock { core: cx.core.clone(), cx: cx.clone(), asked: self.asked.clone() });
         self.host.wallpaper = Box::new(CoreWallpaper { core: cx.core.clone(), cx: cx.clone() });
@@ -218,6 +237,26 @@ impl<A: UiApp> SdkAppTile<A> {
         }
         let t_ms = self.started.elapsed().as_millis() as u64;
         let (px, py) = ((x as f32 - self.area.x) / self.shape.2, (y as f32 - self.area.y) / self.shape.2);
+        // F-SDK-443: a finger that comes down on a slider track is the slider's: the app is told the pointer (press, moves, lift) and the page is not dragged by it
+        if self.slider_finger.is_some() {
+            let ph = match phase {
+                TouchPhase::Down | TouchPhase::Move => Phase::Move,
+                TouchPhase::Up => Phase::Up,
+                TouchPhase::Cancel => Phase::Cancel,
+            };
+            if matches!(phase, TouchPhase::Up | TouchPhase::Cancel) {
+                self.slider_finger = None;
+            }
+            self.host.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 1, x: px, y: py, phase: ph, t_ms }));
+            return;
+        }
+        if phase == TouchPhase::Down && !self.finger {
+            if let Some((id, _)) = self.sliders.iter().find(|(_, r)| r.contains(x, y)).copied() {
+                self.slider_finger = Some(id);
+                self.host.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 1, x: px, y: py, phase: Phase::Down, t_ms }));
+                return;
+            }
+        }
         match phase {
             TouchPhase::Down => {
                 if self.finger {
@@ -262,6 +301,10 @@ impl<A: UiApp> App for SdkAppTile<A> {
     fn accent(&self) -> [u8; 4] {
         self.look.accent
     }
+    /// KI-26600: the page the app says is on show (empty for an app without pages), for `iyakki dev state`.
+    fn page(&self) -> String {
+        self.host.app.page()
+    }
     fn hint(&self) -> String {
         // the app's own words when it has them, else the shell's line for the tile
         let h = self.host.app.hint();
@@ -273,6 +316,15 @@ impl<A: UiApp> App for SdkAppTile<A> {
     }
     fn wants_keyboard(&self) -> bool {
         self.host.wants_keyboard()
+    }
+    /// KI-31101: the shell's right-click menu is what a real mouse (and `dev input rightclick`) opens, and it never sends the right button to the tile; an app that
+    /// selects words gets its Copy (while words are selected) and Select all in that menu, carried out as Ctrl+C and Ctrl+A. To remove: this method.
+    fn context_items(&mut self, _x: i32, _y: i32) -> Vec<crate::ctxmenu::Item> {
+        use crate::ctxmenu::{Item, COPY, SELECT_ALL};
+        match self.host.text_selected() {
+            Some(sel) => vec![Item::new(COPY, "Copy", "Ctrl+C").enabled(sel), Item::new(SELECT_ALL, "Select all", "Ctrl+A")],
+            None => Vec::new(),
+        }
     }
     /// F-SDK-7488: the shell draws this app at the frame rate (33 ms) only while the app says something on its screen moves (`UiApp::wants_frames`), and at the
     /// slow safety rate otherwise: an event, a tick that changed something or a pointer move still asks for its own frame. To remove: delete this method (the
@@ -320,6 +372,16 @@ impl<A: UiApp> App for SdkAppTile<A> {
     fn wants_touch(&self) -> bool {
         self.host.wants_touch()
     }
+    /// KI-41400: a mouse drag is a finger's for an app that says so (the SDK graph). To remove: this method, `Host::wants_mouse_drag` and the shell's `mouse_drag_event`.
+    fn wants_mouse_drag(&self) -> bool {
+        self.host.wants_mouse_drag()
+    }
+    /// KI-35600: the right button over the picture of an app that wants the raw pointer (a remote program) is the app's: `Event::MouseRight` reaches it
+    /// there and the shell opens none of its own menu. Elsewhere in the pane the shell's menu stays. To remove: this method and the shell's `app_owns_right_click`.
+    fn owns_right_click(&self, x: i32, y: i32) -> bool {
+        let (px, py) = ((x as f32 - self.area.x) / self.shape.2, (y as f32 - self.area.y) / self.shape.2);
+        self.host.wants_pointer() && self.surface.is_some_and(|r| r.contains(px, py))
+    }
     fn wants_alt(&self) -> bool {
         self.host.wants_alt()
     }
@@ -362,6 +424,10 @@ impl<A: UiApp> App for SdkAppTile<A> {
     fn resume_item(&self) -> Option<String> {
         self.host.app.resume_item()
     }
+    /// Lane lvfix2: a selection of words being dragged is drawn at the next heartbeat (once per change).
+    fn wants_redraw(&mut self) -> bool {
+        std::mem::take(&mut self.drag_dirty)
+    }
     fn take_request(&mut self) -> Option<(String, String)> {
         self.host.app.take_request()
     }
@@ -374,10 +440,42 @@ impl<A: UiApp> App for SdkAppTile<A> {
     fn handle(&mut self, ev: &Event, cx: &AppCx) -> Flow {
         self.bind(cx);
         let flow = match ev {
+            // KI-26001: a press on the scroll bar, with its place: the pointer the scroll area reads (the first is the press, those the shell repeats while the button is
+            // held are the moves of the thumb), and the lift lets go of it
+            Event::AreaAt(id, x, y) if self.bars.iter().any(|(b, _)| b == id) => self.bars.iter().find(|(b, _)| b == id).map(|(_, r)| {
+                let (px, py) = ((r.x + *x - self.area.x) / self.shape.2, (r.y + *y - self.area.y) / self.shape.2);
+                let phase = if self.bar_held { iyakki_ui_sdk::event::Phase::Move } else { iyakki_ui_sdk::event::Phase::Down };
+                self.bar_held = true;
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                self.host.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 0, x: px, y: py, phase, t_ms }))
+            }),
+            Event::MouseUp(x, y) if self.bar_held => {
+                self.bar_held = false;
+                let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                self.host.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 0, x: px, y: py, phase: iyakki_ui_sdk::event::Phase::Up, t_ms }));
+                None
+            }
+            // KI-31000: a press the shell gave to no control (the shell sends `MouseDown` only then), over the pane of an app that selects text, begins a
+            // selection: the host reads it with the moves that follow and the lift, so a drag, a double click and a triple click reach the text
+            Event::MouseDown(x, y) if self.host.wants_text_select() && self.area.contains(*x, *y) => {
+                self.text_held = true;
+                let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                Some(self.host.mouse(px, py, iyakki_ui_sdk::event::Phase::Down, t_ms))
+            }
+            Event::MouseUp(x, y) if self.text_held => {
+                self.text_held = false;
+                self.drag_dirty = true;
+                let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
+                let t_ms = self.started.elapsed().as_millis() as u64;
+                Some(self.host.mouse(px, py, iyakki_ui_sdk::event::Phase::Up, t_ms))
+            }
             // hover (F-SDK-341): only an app that draws one is sent the pointer, in its own units; leaving the pane clears it
             Event::MouseMove(x, y) if self.host.wants_hover() || self.host.wants_pointer() => {
                 if self.moved != Some((*x, *y)) {
                     self.moved = Some((*x, *y));
+                    self.drag_dirty |= self.text_held;
                     let (px, py) = ((*x as f32 - self.area.x) / self.shape.2, (*y as f32 - self.area.y) / self.shape.2);
                     if self.area.contains(*x, *y) {
                         let t_ms = self.started.elapsed().as_millis() as u64;
@@ -465,7 +563,7 @@ impl<A: UiApp> App for SdkAppTile<A> {
         let probe = self.host.wants_hover() || pointer;
         // KI-9700: an app that walks its controls with the keyboard needs the frame's controls too (the ring is found from them), hover or not
         let walk = self.host.wants_walk();
-        let mut rc = RasterCanvas::new(g, area, s).with_hover_probes(probe).with_hit_record(walk).with_pointer_surface(pointer);
+        let mut rc = RasterCanvas::new(g, area, s).with_hover_probes(probe).with_hit_record(walk).with_pointer_surface(pointer).with_bar_surface(true);
         self.host.draw(&mut rc);
         if probe || walk {
             let hits = rc.take_hits();
@@ -474,6 +572,13 @@ impl<A: UiApp> App for SdkAppTile<A> {
             }
             self.host.set_last(hits);
         }
+        // KI-26001: where the scroll bars of this app are (the regions inside its own pane, not another tile's drawn before it)
+        let pane = area;
+        // F-SDK-443: the same for the tracks of the sliders (the role `Slider`): the canvas makes them `Event::Area` too, so a mouse press, the moves the shell repeats and
+        // the lift reach the app as the pointer that its slider drag reads. An app that wants the raw pointer over its pictures has `Area` regions of its own: only its bars.
+        let in_pane = |r: R| r.x >= pane.x - 0.5 && r.y >= pane.y - 0.5 && r.x + r.w <= pane.x + pane.w + 0.5 && r.y + r.h <= pane.y + pane.h + 0.5;
+        self.bars = g.hits.iter().filter(|h| in_pane(h.rect) && (h.label == iyakki_ui_sdk::scrollarea::BAR_NAME || !pointer)).filter_map(|h| if let Event::Area(i) = h.ev { Some((i, h.rect)) } else { None }).collect();
+        self.sliders = g.hits.iter().filter(|h| in_pane(h.rect) && !pointer && h.label != iyakki_ui_sdk::scrollarea::BAR_NAME).filter_map(|h| if let Event::Area(i) = h.ev { Some((i, h.rect)) } else { None }).collect();
     }
 }
 
@@ -585,8 +690,8 @@ pub type UsageTile = SdkAppTile<UsageApp>;
 pub(super) const USAGE_ACCENT: [u8; 4] = iyakki_uikit::legacy_ink::INK_FF82AA;
 
 /// The core's usage log behind the SDK app's port: this person's own numbers, and everyone's for a person whose policy may manage settings
-/// (the same rule the older tile applied). A program that is not given the usage log (the UI over the core's socket) answers `Unavailable`, so
-/// the screen says so in words instead of showing an empty chart.
+/// (the same rule the older tile applied). The UI program over the core's socket is served the log by the core (KI-28000, `served_usage.rs`);
+/// a program that is given none (a core without a usage log) answers `Unavailable`, so the screen says so in words instead of showing an empty chart.
 pub struct CoreUsagePort {
     src: Option<Arc<dyn iyakki_tile_api::usage::UsageSource>>,
     user: String,
@@ -728,7 +833,7 @@ impl Default for SettingsHostTile {
 pub type CamerasTile = SdkAppTile<CamerasApp>;
 
 fn make_cameras(cx: &AppCx, user: &str) -> CamerasApp {
-    let app = CamerasApp::new(Box::new(super::cameras_port::CoreCameraPort::new(cx.core.clone(), user, iyakki_app_cameras::ID)));
+    let app = CamerasApp::new(Box::new(iyakki_ui_sdk::bgport::BgCameras::new(Box::new(super::cameras_port::CoreCameraPort::new(cx.core.clone(), user, iyakki_app_cameras::ID)))));
     // the management side (add, edit, remove, access, certificate, sound, recordings, motion) when the core serves cameras to this program
     match super::cameras_admin_port::CoreCamerasAdmin::new(cx) {
         Some(p) => app.with_admin(Box::new(p)),
@@ -788,6 +893,8 @@ impl Default for RadioTile {
 pub type FilesTile = SdkAppTile<FilesApp>;
 
 /// The header accent of FILES: its own, so no other app's header looks like it (`design_tests::each_apps_header_carries_its_own_accent`).
+/// STEREO has its own colour: beside CAMERAS it shared one, and the header line of two apps must not look alike.
+pub const STEREO_ACCENT: [u8; 4] = iyakki_ui_sdk::themecolours::STEREO;
 pub const FILES_ACCENT: [u8; 4] = iyakki_ui_sdk::themecolours::FILES;
 pub const MACHINES_ACCENT: [u8; 4] = iyakki_ui_sdk::themecolours::MACHINES;
 
@@ -1124,9 +1231,27 @@ fn make_board(cx: &AppCx, _user: &str) -> BoardSdkApp {
     BoardSdkApp::new(Box::new(super::board_sdk::CoreBoardPort::new(cx)))
 }
 
+/// The board of the workspace folder the IDE gave the tile (its own `folder`, not the shell's request slot).
+fn make_board_open(cx: &AppCx, _user: &str, root: &str) -> BoardSdkApp {
+    if root.is_empty() {
+        return BoardSdkApp::new(Box::new(super::board_sdk::CoreBoardPort::new(cx)));
+    }
+    BoardSdkApp::new(Box::new(super::board_sdk::CoreBoardPort::for_workspace(cx, std::path::Path::new(root))))
+}
+
 impl BoardSdkTile {
     pub fn new() -> BoardSdkTile {
         SdkAppTile::with(BoardSdkApp::empty(), Look { title: "BOARD", icon: Icon::Ide, accent: super::ide::ACCENT, hint: iyakki_app_board::HINT }, make_board)
+    }
+}
+
+impl BoardSdkTile {
+    /// The tile for the workspace folder `root` the AI IDE has open (KI-45520): its board reads that folder's features file, not the first workspace's.
+    pub fn for_workspace(root: &std::path::Path) -> BoardSdkTile {
+        let mut t = BoardSdkTile::new();
+        t.make_in = Some(make_board_open);
+        t.folder = root.to_string_lossy().into_owned();
+        t
     }
 }
 
@@ -1136,10 +1261,9 @@ impl Default for BoardSdkTile {
     }
 }
 
-/// The Features app of the AI IDE for one person. The workspace folder the IDE seeded in the request slot (`for_workspace`) is taken out at once, so the
-/// shell never sees it as a request; the ports are the core's (`feature_ledger` and `handsoff` of the host probe).
-fn make_ide_features(cx: &AppCx, user: &str, asked: &Asked) -> super::ide_features_app::IdeFeaturesApp {
-    let workspace = asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
+/// The Features app of the AI IDE for one person. The workspace folder is the tile's own (`for_workspace`, the `folder` field), not in the
+/// request slot the shell empties; the ports are the core's (`feature_ledger` and `handsoff` of the host probe).
+fn make_ide_features(cx: &AppCx, user: &str, workspace: &str) -> super::ide_features_app::IdeFeaturesApp {
     let probe = crate::agent();
     let data = cx.data_dir();
     let features = super::features_port::CoreFeaturesPort::new(probe.host_probe().feature_ledger(data), user);
@@ -1152,21 +1276,21 @@ fn make_ide_features(cx: &AppCx, user: &str, asked: &Asked) -> super::ide_featur
     if workspace.is_empty() {
         return app;
     }
-    let session = std::path::Path::new(&workspace).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let session = std::path::Path::new(workspace).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // F-IDE-130: the agent inbox over the same facet, for the same person
     app.with_background(Box::new(super::work_port::CoreWorkPort::new(probe.host_probe().work(data), user)), &session).with_agents(Box::new(super::work_port::CoreAgentsPort::new(probe.host_probe().work(data), user))).with_work(Box::new(super::work_port::CoreWorkPort::new(probe.host_probe().work(data), user)))
 }
 
 fn make_ide_features_plain(cx: &AppCx, user: &str) -> super::ide_features_app::IdeFeaturesApp {
-    make_ide_features(cx, user, &Asked::default())
+    make_ide_features(cx, user, "")
 }
 
 impl IdeFeaturesTile {
     /// The tile for the workspace folder `workspace` (its whole path; it is only for the Hands-off pane and goes to the core unchanged).
     pub fn for_workspace(workspace: &str) -> IdeFeaturesTile {
         let mut t = SdkAppTile::with(super::ide_features_app::IdeFeaturesApp::empty(), Look { title: "FEATURES", icon: Icon::Ide, accent: super::ide::ACCENT, hint: "Features: the ledger of what was built, and Hands-off" }, make_ide_features_plain);
-        t.make_asked = Some(make_ide_features);
-        *t.asked.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(workspace.to_string());
+        t.make_in = Some(make_ide_features);
+        t.folder = workspace.to_string();
         t
     }
 }
@@ -1296,6 +1420,21 @@ pub(super) fn make_voice(cx: &AppCx, _user: &str) -> VoiceSdkApp {
         let _ = UiApp::run_tool(&mut app, "voice_mine_open", "{}");
         let _ = UiApp::run_tool(&mut app, "voice_mine_talk", "{}");
     }
+    // The top-bar microphone menu: Dictate opens the Dictate page and starts it, Read aloud puts the copied text in the box and reads it. Both go through the
+    // page's own tools (the Voice right, the consent card for a recogniser on another machine, the audit line); a refusal is the page's own sentence.
+    if let Some((action, text)) = crate::agent().wake_take_mic_request() {
+        match action.as_str() {
+            "dictate" => {
+                let _ = UiApp::run_tool(&mut app, "voice_dictate_open", "{}");
+                let _ = UiApp::run_tool(&mut app, "voice_dictate_start", "{}");
+            }
+            "read" => {
+                let _ = UiApp::run_tool(&mut app, "voice_read_text_set", &serde_json::json!({"text": text}).to_string());
+                let _ = UiApp::run_tool(&mut app, "voice_read_start", "{}");
+            }
+            _ => {}
+        }
+    }
     app
 }
 
@@ -1306,7 +1445,8 @@ impl VoiceTile {
 }
 
 fn make_tales(cx: &AppCx, _user: &str) -> TalesSdkApp {
-    TalesSdkApp::new(Box::new(super::tales_sdk::CoreTalesPort::new(cx)))
+    // owner 2026-12-20: Create story lends the port to a worker (iyakki_ui_sdk::jobs), so the press never waits for the core or the model
+    TalesSdkApp::background(Box::new(super::tales_sdk::CoreTalesPort::new(cx)))
 }
 
 impl TalesTile {
@@ -1372,6 +1512,30 @@ impl MachinesTile {
 impl Default for MachinesTile {
     fn default() -> Self {
         MachinesTile::new()
+    }
+}
+
+/// STEREO on the UI SDK (F-CAM-31): the stereo camera's live view, distances, marks and the guided calibration, through the core's cameras and
+/// stereo facets (`stereo_port.rs`); the camera card is the core's, as for CAMERAS. No switch and no older screen.
+pub type StereoTile = SdkAppTile<iyakki_app_stereo::StereoApp>;
+
+fn make_stereo(cx: &AppCx, user: &str) -> iyakki_app_stereo::StereoApp {
+    // pictures and the wizard's status come from worker threads: the thread that draws never waits for the core (iyakki_ui_sdk::bgport)
+    iyakki_app_stereo::StereoApp::new(
+        Box::new(iyakki_ui_sdk::bgport::BgCameras::new(Box::new(super::cameras_port::CoreCameraPort::new(cx.core.clone(), user, iyakki_app_stereo::ID)))),
+        Box::new(iyakki_ui_sdk::bgport::BgStereo::new(Box::new(super::stereo_port::CoreStereoPort::new(cx.core.clone(), user, iyakki_app_stereo::ID)))),
+    )
+}
+
+impl StereoTile {
+    pub fn new() -> StereoTile {
+        SdkAppTile::with(iyakki_app_stereo::StereoApp::empty(), Look { title: "STEREO", icon: Icon::Camera, accent: STEREO_ACCENT, hint: iyakki_app_stereo::HINT }, make_stereo)
+    }
+}
+
+impl Default for StereoTile {
+    fn default() -> Self {
+        StereoTile::new()
     }
 }
 
@@ -1507,6 +1671,10 @@ pub fn tile_for_in(cx: &AppCx, app: iyakki_sec::policy::App, cloud: &iyakki_clou
     if matches!(app, P::Machines) {
         return Some(Box::new(MachinesTile::new()));
     }
+    // F-CAM-31: STEREO has no older screen and no switch
+    if matches!(app, P::Stereo) {
+        return Some(Box::new(StereoTile::new()));
+    }
     // F-SDK-8702: the SDK Radio is the only RADIO; there is no switch and no older screen
     if matches!(app, P::Radio) {
         return Some(Box::new(RadioTile::new()));
@@ -1517,6 +1685,10 @@ pub fn tile_for_in(cx: &AppCx, app: iyakki_sec::policy::App, cloud: &iyakki_clou
     }
     if matches!(app, P::Voice) {
         return Some(Box::new(VoiceTile::new()));
+    }
+    // the SDK USAGE is the only USAGE (no switch, no older screen; the shell opened it itself): named here too, so the closed app keeps offering its tools to the assistant
+    if matches!(app, P::Usage) {
+        return Some(Box::new(UsageTile::new()));
     }
     if !chosen(cx, app.id()) {
         return None;
@@ -1589,6 +1761,14 @@ mod hud_theme_frames_tests;
 #[cfg(test)]
 #[path = "assistant_sdk_tests.rs"]
 mod assistant_sdk_tests;
+
+#[cfg(test)]
+#[path = "store_scroll_tests.rs"]
+mod store_scroll_tests;
+
+#[cfg(test)]
+#[path = "chat_lvfix2_tests.rs"]
+mod chat_lvfix2_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1676,6 +1856,32 @@ mod tests {
         fn view(&mut self, _c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {}
     }
 
+    /// KI-26600: an SDK app that has pages names the one on show, and the shell's tile hands that name to `iyakki dev state`.
+    struct Paged;
+    impl UiApp for Paged {
+        fn id(&self) -> &'static str {
+            "paged"
+        }
+        fn title(&self) -> String {
+            "Paged".into()
+        }
+        fn page(&self) -> String {
+            "Network".into()
+        }
+        fn event(&mut self, _ev: &iyakki_ui_sdk::event::UiEvent, _cx: &mut iyakki_ui_sdk::cx::UiCx) -> iyakki_ui_sdk::app::Flow {
+            iyakki_ui_sdk::app::Flow::Stay
+        }
+        fn view(&mut self, _c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {}
+    }
+
+    #[test]
+    fn the_tile_of_an_sdk_app_reports_the_page_the_app_names() {
+        let tile = SdkAppTile::with(Paged, Look { title: "Paged", icon: Icon::Chat, accent: [0, 0, 0, 255], hint: "" }, |_cx, _user| Paged);
+        assert_eq!(App::page(&tile), "Network", "dev state's page is the app's page");
+        let none = SdkAppTile::with(Mover(false), Look { title: "Mover", icon: Icon::Chat, accent: [0, 0, 0, 255], hint: "" }, |_cx, _user| Mover(false));
+        assert_eq!(App::page(&none), "", "an app without pages says nothing");
+    }
+
     /// F-SDK-7488: the shell draws an open SDK app at the frame rate only while the app says something moves, and at the slow safety rate otherwise.
     #[test]
     fn the_shell_redraws_an_sdk_app_fast_only_while_the_app_says_it_moves() {
@@ -1757,7 +1963,7 @@ mod tests {
         let mut t = SdkAppTile::with(Tells(changed.clone(), moves.clone()), Look { title: "Tells", icon: Icon::Chat, accent: [0, 0, 0, 255], hint: "" }, |_cx, _user| Tells(Default::default(), Default::default()));
         assert_eq!(t.idle_redraw_ms(), 250, "before any heartbeat nothing is known");
         t.host.tick(33);
-        assert_eq!(t.idle_redraw_ms(), 1000, "the tick changed nothing");
+        assert_eq!(t.idle_redraw_ms(), 5000, "the tick changed nothing");
         t.host.event(&iyakki_ui_sdk::event::UiEvent::Key(iyakki_ui_sdk::event::UiKey::Char('x')));
         assert_eq!(t.idle_redraw_ms(), 250, "a key is drawn soon");
         changed.set(true);
@@ -1886,16 +2092,18 @@ mod tests {
     }
 
     #[test]
-    fn the_choice_is_the_persons_own_and_only_edit_and_cli_have_a_version() {
+    fn the_choice_is_the_persons_own_and_only_the_apps_with_a_version_have_one() {
         use iyakki_sec::policy::App as P;
         let (cx, core) = bound_cx("sdkapps-choice");
         let user = cx.session.user.clone();
-        assert!(!chosen(&cx, "cli") && tile_for(&cx, P::Cli).is_none() && tile_for(&cx, P::Edit).is_none(), "the old screen is the default");
+        // owner 2026-12-16: EDIT opens the new screens by default; CLI waits for the person (OPT_IN, KI-4040)
+        assert!(!chosen(&cx, "cli") && tile_for(&cx, P::Cli).is_none() && tile_for(&cx, P::Edit).is_some(), "EDIT is the default, CLI is not");
         let said = set_chosen(&*core, &user, "cli", true).unwrap();
-        assert_eq!(said, "EDIT: the usual screen. CLI: the SDK version. CALENDAR: the SDK version. RUNS: the usual screen. CHAT: the SDK version. SETTINGS: the SDK version. WIDGETS: the usual screen. DOCTOR: the usual screen. CAMERAS: the usual screen. LINUXWIN: the usual screen. REMOTE: the usual screen. SCAN: the usual screen. DEVTOOLS: the usual screen. CHECKUP: the usual screen. SYSTEM: the usual screen. DISKS: the usual screen. PDF: the usual screen. MESH: the usual screen. RAG: the usual screen. INBOX: the usual screen. TALES: the usual screen. K8S: the usual screen. LAB: the usual screen. STORE: the SDK version. FLOWS: the usual screen. GIT: the usual screen. DASH: the usual screen.");
-        assert!(chosen(&cx, "cli") && !chosen(&cx, "edit"));
+        assert_eq!(said, iyakki_shared::sdkapps::describe(Some("cli")), "the sentence says what the person has now: the new screens everywhere but the apps that wait, and CLI");
+        assert!(chosen(&cx, "cli") && chosen(&cx, "edit"));
         assert_eq!(tile_for(&cx, P::Cli).map(|t| t.title()), Some("CLI"));
-        assert!(tile_for(&cx, P::Edit).is_none(), "EDIT was not chosen");
+        set_chosen(&*core, &user, "edit", false).unwrap();
+        assert!(tile_for(&cx, P::Edit).is_none(), "EDIT went back to the usual screen");
         set_chosen(&*core, &user, "edit", true).unwrap();
         assert_eq!(tile_for(&cx, P::Edit).map(|t| t.title()), Some("EDIT"));
         assert!(tile_for(&cx, P::Markdown).is_none(), "an app with no SDK version never gets one");
@@ -2166,6 +2374,335 @@ mod tests {
         assert_eq!(t.app().under.last(), Some(&Some(5)), "the frame drawn after the move knows the control under the pointer");
     }
 
+    /// Records the pointer it is given as (phase, x, y); asks for the press, drag and lift of the mouse over its text when `want` (KI-31000).
+    struct Sel {
+        want: bool,
+        hover: bool,
+        seen: Vec<(iyakki_ui_sdk::event::Phase, f32, f32)>,
+    }
+
+    impl UiApp for Sel {
+        fn id(&self) -> &'static str {
+            "sel"
+        }
+        fn title(&self) -> String {
+            "SEL".into()
+        }
+        fn wants_hover(&self) -> bool {
+            self.hover
+        }
+        fn wants_text_select(&self) -> bool {
+            self.want
+        }
+        fn event(&mut self, ev: &UiEvent, _: &mut iyakki_ui_sdk::cx::UiCx) -> UiFlow {
+            if let UiEvent::Pointer(p) = ev {
+                self.seen.push((p.phase, p.x, p.y));
+            }
+            UiFlow::Stay
+        }
+        fn view(&mut self, c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {
+            c.hit(iyakki_ui_sdk::geom::Rect::new(10.0, 10.0, 100.0, 50.0), iyakki_ui_sdk::canvas::Hit::new(5, "Button", iyakki_ui_sdk::canvas::Role::Button));
+        }
+    }
+
+    fn sel_tile(want: bool) -> SdkAppTile<Sel> {
+        sel_tile_hover(want, true)
+    }
+
+    fn sel_tile_hover(want: bool, hover: bool) -> SdkAppTile<Sel> {
+        fn make(_: &AppCx, _: &str) -> Sel {
+            Sel { want: false, hover: false, seen: vec![] }
+        }
+        let mut t = SdkAppTile::with(Sel { want, hover, seen: vec![] }, Look { title: "SEL", icon: Icon::Clipboard, accent: [1, 2, 3, 255], hint: "" }, make);
+        t.bound = true;
+        t
+    }
+
+    #[test]
+    fn a_press_drag_and_lift_of_the_mouse_over_the_text_of_an_app_that_selects_reach_it_as_the_pointer_in_its_own_units() {
+        use iyakki_ui_sdk::event::Phase;
+        let (cx, _) = bound_cx("sdkapps-textselect");
+        let mut t = sel_tile(true);
+        let area = R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 };
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, area, 2.0, &cx, 0);
+        // a press the shell did not give to a control reaches the tile as MouseDown: pixel (300, 150) is logical (100, 50) at scale 2
+        t.handle(&Event::MouseDown(300, 150), &cx);
+        t.handle(&Event::MouseMove(340, 170), &cx);
+        t.handle(&Event::MouseMove(400, 190), &cx);
+        t.handle(&Event::MouseUp(400, 190), &cx);
+        let seen = &t.app().seen;
+        assert_eq!(seen.first(), Some(&(Phase::Down, 100.0, 50.0)), "{seen:?}");
+        assert!(seen.iter().any(|s| s.0 == Phase::Move && s.1 == 120.0), "the moves while held: {seen:?}");
+        assert_eq!(seen.last(), Some(&(Phase::Up, 150.0, 70.0)), "the lift: {seen:?}");
+    }
+
+    #[test]
+    fn a_drag_over_the_text_of_an_app_that_selects_but_draws_no_hover_still_gets_the_moves_while_held_ki_22201() {
+        use iyakki_ui_sdk::event::Phase;
+        let (cx, _) = bound_cx("sdkapps-textselect-nohover");
+        let mut t = sel_tile_hover(true, false);
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        t.handle(&Event::MouseDown(300, 150), &cx);
+        t.handle(&Event::MouseMove(340, 170), &cx);
+        t.handle(&Event::MouseMove(400, 190), &cx);
+        t.handle(&Event::MouseUp(400, 190), &cx);
+        let seen = &t.app().seen;
+        assert!(seen.iter().filter(|s| s.0 == Phase::Move).count() >= 2, "the moves of a held drag reach the app: {seen:?}");
+        assert_eq!(seen.last(), Some(&(Phase::Up, 150.0, 70.0)), "{seen:?}");
+    }
+
+    /// KI-35600: draws one picture (role `Image`) like a remote screen and asks for the raw pointer; says whether it takes the mouse's drag as a finger's.
+    struct Pic {
+        drag: bool,
+    }
+
+    impl UiApp for Pic {
+        fn id(&self) -> &'static str {
+            "pic"
+        }
+        fn title(&self) -> String {
+            "PIC".into()
+        }
+        fn wants_pointer(&self) -> bool {
+            true
+        }
+        fn wants_mouse_drag(&self) -> bool {
+            self.drag
+        }
+        fn event(&mut self, _: &UiEvent, _: &mut iyakki_ui_sdk::cx::UiCx) -> UiFlow {
+            UiFlow::Stay
+        }
+        fn view(&mut self, c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {
+            c.hit(iyakki_ui_sdk::geom::Rect::new(10.0, 10.0, 100.0, 50.0), iyakki_ui_sdk::canvas::Hit::new(9, "Remote screen", iyakki_ui_sdk::canvas::Role::Image));
+        }
+    }
+
+    fn pic_tile(drag: bool) -> SdkAppTile<Pic> {
+        fn make(_: &AppCx, _: &str) -> Pic {
+            Pic { drag: false }
+        }
+        let mut t = SdkAppTile::with(Pic { drag }, Look { title: "PIC", icon: Icon::Clipboard, accent: [1, 2, 3, 255], hint: "" }, make);
+        t.bound = true;
+        t
+    }
+
+    /// KI-35600 (written first, seen red): the tile says it owns the right button over the app's picture (the remote program's own menu), and nowhere else.
+    #[test]
+    fn the_tile_owns_the_right_button_over_the_picture_of_an_app_that_wants_the_pointer_and_nowhere_else_ki_35600() {
+        let (cx, _) = bound_cx("sdkapps-owns-right");
+        let mut t = pic_tile(false);
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        // the picture is at pixels x 120..320, y 70..170
+        assert!(t.owns_right_click(200, 100), "inside the picture");
+        assert!(!t.owns_right_click(130, 300), "below the picture, the pane around it is the shell's");
+        assert!(!t.owns_right_click(400, 100), "right of the picture");
+        // an app that draws no picture, or that does not want the pointer, owns nothing
+        let mut sel = sel_tile(true);
+        sel.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        assert!(!sel.owns_right_click(200, 100));
+    }
+
+    /// KI-41400: the tile says what its app says about the mouse's drag.
+    #[test]
+    fn the_tile_takes_the_mouse_drag_as_a_fingers_only_when_the_app_says_so_ki_41400() {
+        assert!(pic_tile(true).wants_mouse_drag());
+        assert!(!pic_tile(false).wants_mouse_drag());
+        assert!(!sel_tile(true).wants_mouse_drag());
+    }
+
+    /// F-SDK-443, KI-40800, KI-42100: records the pointer and the gestures it is given; draws one slider track (role `Slider`, action 7) like a Settings row.
+    struct Slide {
+        seen: Vec<(iyakki_ui_sdk::event::Phase, f32, f32)>,
+        gestures: usize,
+    }
+
+    impl UiApp for Slide {
+        fn id(&self) -> &'static str {
+            "slide"
+        }
+        fn title(&self) -> String {
+            "SLIDE".into()
+        }
+        fn wants_touch(&self) -> bool {
+            true
+        }
+        fn wants_hover(&self) -> bool {
+            true
+        }
+        fn event(&mut self, ev: &UiEvent, _: &mut iyakki_ui_sdk::cx::UiCx) -> UiFlow {
+            match ev {
+                UiEvent::Pointer(p) => self.seen.push((p.phase, p.x, p.y)),
+                UiEvent::Gesture(_) => self.gestures += 1,
+                _ => {}
+            }
+            UiFlow::Stay
+        }
+        fn view(&mut self, c: &mut dyn iyakki_ui_sdk::canvas::Canvas, _cx: &iyakki_ui_sdk::cx::UiCx) {
+            c.hit(iyakki_ui_sdk::geom::Rect::new(10.0, 10.0, 100.0, 20.0), iyakki_ui_sdk::canvas::Hit::new(7, "Volume", iyakki_ui_sdk::canvas::Role::Slider));
+        }
+    }
+
+    fn slide_tile() -> SdkAppTile<Slide> {
+        fn make(_: &AppCx, _: &str) -> Slide {
+            Slide { seen: vec![], gestures: 0 }
+        }
+        let mut t = SdkAppTile::with(Slide { seen: vec![], gestures: 0 }, Look { title: "SLIDE", icon: Icon::Clipboard, accent: [1, 2, 3, 255], hint: "" }, make);
+        t.bound = true;
+        t
+    }
+
+    #[test]
+    fn a_press_on_a_slider_track_and_the_moves_the_shell_repeats_and_the_lift_reach_the_app_as_the_pointer_f_sdk_443() {
+        use iyakki_ui_sdk::event::Phase;
+        let (cx, _) = bound_cx("sdkapps-slider-mouse");
+        let mut t = slide_tile();
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        // the track is at pixels x 120..320, y 70..110; the shell tells a press on a region with its place in the region
+        t.handle(&Event::AreaAt(7, 50.0, 20.0), &cx);
+        t.handle(&Event::AreaAt(7, 100.0, 20.0), &cx);
+        t.handle(&Event::MouseUp(220, 90), &cx);
+        let seen = &t.app().seen;
+        assert_eq!(seen.first(), Some(&(Phase::Down, 35.0, 20.0)), "{seen:?}");
+        assert!(seen.iter().any(|s| s.0 == Phase::Move && s.1 == 60.0), "the move while held: {seen:?}");
+        assert_eq!(seen.last().map(|s| s.0), Some(Phase::Up), "{seen:?}");
+    }
+
+    #[test]
+    fn a_finger_that_lands_on_a_slider_track_drags_the_slider_and_the_page_gets_no_drag_of_it_f_sdk_443() {
+        use iyakki_ui_sdk::event::Phase;
+        let (cx, _) = bound_cx("sdkapps-slider-finger");
+        let mut t = slide_tile();
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        t.handle(&Event::Touch(TouchPhase::Down, 170, 90), &cx);
+        t.handle(&Event::Touch(TouchPhase::Move, 220, 92), &cx);
+        t.handle(&Event::Touch(TouchPhase::Move, 270, 92), &cx);
+        t.handle(&Event::Touch(TouchPhase::Up, 270, 92), &cx);
+        let seen = &t.app().seen;
+        assert_eq!(seen.first(), Some(&(Phase::Down, 35.0, 20.0)), "{seen:?}");
+        assert!(seen.iter().any(|s| s.0 == Phase::Move && s.1 == 85.0), "the finger's moves: {seen:?}");
+        assert_eq!(seen.last().map(|s| s.0), Some(Phase::Up), "{seen:?}");
+        assert_eq!(t.app().gestures, 0, "the same finger does not also drag the page");
+    }
+
+    #[test]
+    fn a_finger_that_lands_beside_the_track_is_the_pages_as_before_f_sdk_443() {
+        let (cx, _) = bound_cx("sdkapps-slider-finger-off");
+        let mut t = slide_tile();
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        t.handle(&Event::Touch(TouchPhase::Down, 170, 250), &cx);
+        t.handle(&Event::Touch(TouchPhase::Move, 170, 200), &cx);
+        t.handle(&Event::Touch(TouchPhase::Move, 170, 150), &cx);
+        t.handle(&Event::Touch(TouchPhase::Up, 170, 150), &cx);
+        assert!(t.app().seen.is_empty(), "{:?}", t.app().seen);
+        assert!(t.app().gestures > 0, "a drag off the track still reaches the page");
+    }
+
+    /// F-SDK-443, KI-40800, KI-42100: the whole chain of the real Settings tile on the Keyboard page, as the shell drives it: the slider's track is told with its
+    /// place (`AreaAt`, the press and the moves the shell repeats) and its lift reaches the page as the pointer, so the value follows the mouse; a finger that lands
+    /// on the track does the same through `Event::Touch`.
+    #[test]
+    fn the_scroll_speed_slider_of_the_real_settings_tile_follows_a_mouse_drag_and_a_finger_on_its_track_f_sdk_443() {
+        let (cx, _core) = bound_cx("sdkapps-settings-slider");
+        let mut t = SettingsHostTile::new();
+        let area = R { x: 0.0, y: 0.0, w: 1920.0, h: 1200.0 };
+        let mut g = Gfx::new(1920, 1200);
+        t.render(&mut g, area, 1.0, &cx, 0);
+        t.open_item("tab:keyboard", &cx);
+        let mut g = Gfx::new(1920, 1200);
+        t.render(&mut g, area, 1.0, &cx, 1);
+        let value = |t: &mut SdkAppTile<SettingsHostApp>| -> String {
+            t.host.record().ops.iter().find_map(|o| if let Op::Hit(_, h) = o { (h.name == "Scroll speed" && h.role == iyakki_ui_sdk::canvas::Role::Slider).then(|| h.value.clone()) } else { None }).expect("the Scroll speed slider")
+        };
+        let track = |g: &Gfx| g.hits.iter().find(|h| h.label == "Scroll speed" && matches!(h.ev, Event::Area(_))).map(|h| (h.rect, h.ev.clone())).expect("the track is a region the shell tells the press of");
+        let before = value(&mut t);
+        let (r, ev) = track(&g);
+        let Event::Area(id) = ev else { unreachable!() };
+        // the mouse: press at three quarters of the track, move to a quarter, lift
+        t.handle(&Event::AreaAt(id, r.w * 0.75, r.h / 2.0), &cx);
+        t.render(&mut g, area, 1.0, &cx, 2);
+        let pressed = value(&mut t);
+        assert_ne!(pressed, before, "a press on the track sets the value under the pointer");
+        t.handle(&Event::AreaAt(id, r.w * 0.25, r.h / 2.0), &cx);
+        t.render(&mut g, area, 1.0, &cx, 3);
+        let dragged = value(&mut t);
+        assert_ne!(dragged, pressed, "the move while held carries the value on: {pressed} then {dragged}");
+        t.handle(&Event::MouseUp((r.x + r.w * 0.25) as i32, (r.y + r.h / 2.0) as i32), &cx);
+        // a finger: down at the right end, up at the left end
+        let mut g = Gfx::new(1920, 1200);
+        t.render(&mut g, area, 1.0, &cx, 4);
+        let (r, _) = track(&g);
+        let y = (r.y + r.h / 2.0) as i32;
+        t.handle(&Event::Touch(TouchPhase::Down, (r.x + r.w - 2.0) as i32, y), &cx);
+        t.render(&mut g, area, 1.0, &cx, 5);
+        let right = value(&mut t);
+        t.handle(&Event::Touch(TouchPhase::Move, (r.x + r.w * 0.5) as i32, y), &cx);
+        t.handle(&Event::Touch(TouchPhase::Move, (r.x + 2.0) as i32, y), &cx);
+        t.handle(&Event::Touch(TouchPhase::Up, (r.x + 2.0) as i32, y), &cx);
+        t.render(&mut g, area, 1.0, &cx, 6);
+        let left = value(&mut t);
+        assert_ne!(right, left, "a finger dragged along the track moves the value: {right} then {left}");
+    }
+
+    /// KI-31101: an app that offers the shell's Copy / Select all menu (`UiApp::text_selected`).
+    struct Words(Option<bool>);
+
+    impl UiApp for Words {
+        fn id(&self) -> &'static str {
+            "words"
+        }
+        fn title(&self) -> String {
+            "WORDS".into()
+        }
+        fn text_selected(&self) -> Option<bool> {
+            self.0
+        }
+        fn event(&mut self, _: &UiEvent, _: &mut iyakki_ui_sdk::cx::UiCx) -> UiFlow {
+            UiFlow::Stay
+        }
+        fn view(&mut self, _: &mut dyn iyakki_ui_sdk::canvas::Canvas, _: &iyakki_ui_sdk::cx::UiCx) {}
+    }
+
+    #[test]
+    fn the_right_click_menu_of_the_shell_gets_copy_while_words_are_selected_and_select_all_from_an_app_that_selects_ki_31101() {
+        fn make(_: &AppCx, _: &str) -> Words {
+            Words(None)
+        }
+        let look = || Look { title: "WORDS", icon: Icon::Clipboard, accent: [1, 2, 3, 255], hint: "" };
+        let items = |s: Option<bool>| SdkAppTile::with(Words(s), look(), make).context_items(5, 5).into_iter().map(|i| (i.id, i.enabled)).collect::<Vec<_>>();
+        assert_eq!(items(Some(true)), vec![("copy".to_string(), true), ("selall".to_string(), true)]);
+        assert_eq!(items(Some(false)), vec![("copy".to_string(), false), ("selall".to_string(), true)], "no selection: Copy is greyed");
+        assert!(items(None).is_empty(), "an app that does not select adds nothing to the menu");
+    }
+
+    #[test]
+    fn a_press_outside_the_pane_and_a_lift_that_was_not_ours_are_not_given_to_the_app() {
+        let (cx, _) = bound_cx("sdkapps-textselect-out");
+        let mut t = sel_tile(true);
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        t.handle(&Event::MouseDown(10, 10), &cx);
+        t.handle(&Event::MouseUp(10, 10), &cx);
+        t.handle(&Event::MouseUp(300, 150), &cx);
+        assert!(t.app().seen.iter().all(|s| s.0 != iyakki_ui_sdk::event::Phase::Down && s.0 != iyakki_ui_sdk::event::Phase::Up), "{:?}", t.app().seen);
+    }
+
+    #[test]
+    fn an_app_that_does_not_select_is_sent_no_press_or_lift_as_before() {
+        let (cx, _) = bound_cx("sdkapps-textselect-off");
+        let mut t = sel_tile(false);
+        let mut g = Gfx::new(1280, 720);
+        t.render(&mut g, R { x: 100.0, y: 50.0, w: 400.0, h: 300.0 }, 2.0, &cx, 0);
+        t.handle(&Event::MouseDown(300, 150), &cx);
+        t.handle(&Event::MouseUp(300, 150), &cx);
+        assert!(t.app().seen.iter().all(|s| s.0 == iyakki_ui_sdk::event::Phase::Move), "{:?}", t.app().seen);
+    }
+
     #[test]
     fn an_app_that_does_not_draw_a_hover_is_sent_nothing_and_has_no_probes_as_before() {
         let (cx, _) = bound_cx("sdkapps-nohover");
@@ -2327,6 +2864,32 @@ mod tests {
         assert_eq!(key_parts(&Key::Nav { nav: Nav::End, shift: false, ctrl: true }), Some((UiKey::End, Mods::CTRL)));
         assert_eq!(key_parts(&Key::Backspace), Some((UiKey::Backspace, Mods::NONE)));
     }
+    /// F-CAM-31 (written first): STEREO is a tile of its own (the app `stereo` of the policy, no switch, no older screen) over the core's cameras and
+    /// stereo facets: it opens on the camera page with its three pages and lists the person's stereo camera.
+    #[test]
+    fn the_stereo_tile_opens_with_no_switch_and_lists_the_persons_stereo_camera() {
+        use iyakki_core_api::cameras::{ModeInfo, StereoInfo};
+        use iyakki_core_fake::FakeCam;
+        use iyakki_sec::policy::App as P;
+        let (cx, core) = bound_cx("sdkapps-stereo");
+        let user = cx.session.user.clone();
+        let modes = vec![ModeInfo { width: 1600, height: 600, format: "MJPEG".into(), fps: vec![30.0] }];
+        core.cameras_fake().add(FakeCam::new("usb:video0", "3D USB Camera", &user).with_modes(modes.clone()));
+        core.cameras_fake().add(FakeCam::new("front", "Front door", &user));
+        core.cameras_fake().add_pair(StereoInfo { id: "stereo:video0".into(), name: "3D USB Camera".into(), kind: "side_by_side".into(), left: "usb:video0".into(), right: "usb:video0".into(), basis: "a wide picture".into(), modes });
+        assert_eq!(tile_for(&cx, P::Stereo).map(|t| t.title()), Some("STEREO"), "the STEREO tile opens without any choice");
+        let mut t = StereoTile::new();
+        assert_eq!(t.accent(), STEREO_ACCENT, "STEREO has its own header colour, not the CAMERAS one");
+        draw(&mut t, &cx);
+        assert!(t.bound);
+        t.host.tick(0);
+        let l = t.host.record();
+        for page in ["Camera", "Stereo", "Calibrate"] {
+            assert!(l.texts().iter().any(|x| *x == page), "{page}: {:?}", l.texts());
+        }
+        assert!(l.texts().iter().any(|x| x.contains("3D USB Camera")), "the person's stereo camera is listed: {:?}", l.texts());
+    }
+
     #[test]
     fn a_cameras_tile_lists_the_persons_cameras_asks_before_any_picture_and_saves_a_snapshot_only_after_yes() {
         use iyakki_core_fake::FakeCam;
@@ -2356,13 +2919,22 @@ mod tests {
         }
         assert_eq!(core.cameras_fake().pulled("front"), 0, "nothing is pulled before the question is allowed");
         tap(&mut t, "Allow while this app is open");
-        for ms in (1500..3000).step_by(100) {
+        // the pictures come from a worker thread (BgCameras), so the first one arrives when the thread has run, not after a fixed number of beats (this
+        // failed on the loaded gate machine of 2026-12-20): tick until the port has been asked
+        let mut ms = 1500;
+        iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || {
+            ms += 100;
             t.host.tick(ms);
-        }
-        assert!(core.cameras_fake().pulled("front") > 0);
+            core.cameras_fake().pulled("front") > 0
+        });
         t.host.event(&UiEvent::Key(UiKey::Char('s')));
         assert!(core.cameras_fake().snapshots().is_empty(), "a snapshot asks first");
         t.host.event(&UiEvent::Key(UiKey::Char('y')));
+        iyakki_testkit::wait_until(iyakki_testkit::BUDGET, || {
+            ms += 100;
+            t.host.tick(ms);
+            !core.cameras_fake().snapshots().is_empty()
+        });
         assert_eq!(core.cameras_fake().snapshots(), vec![(user.clone(), "front".to_string())]);
     }
 }

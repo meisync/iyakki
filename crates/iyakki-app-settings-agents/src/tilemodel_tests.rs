@@ -33,7 +33,7 @@ fn row(installed: bool, ready: bool, signin: Option<(bool, &str)>) -> AgentRow {
 }
 
 fn job(state: JobState, pct: Option<u8>) -> JobView {
-    JobView { phase: "Download".into(), percent: pct, line: "line".into(), code: None, tail: Vec::new(), state }
+    JobView { phase: "Download".into(), percent: pct, line: "line".into(), code: None, tail: Vec::new(), state, elapsed_secs: 0 }
 }
 
 #[test]

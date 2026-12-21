@@ -1,6 +1,6 @@
 # Round 2 run log, lane r2-hp-t7 (N=5), 2026-12-14
 
-Machine: HP Pavilion Laptop 16-af0xxx, dev name `hp-t7` (192.168.68.54), image IYAKKI 0.1.0-beta.1 (built 2026-12-11, pc-x86_64), 1920x1200, signed in as admin, developer mode (Trusted computer switch). UI program at the start: `ui-d7f207ac37ab` (the round's UI patch had not arrived; see the end of this log). Client: the dev client of an earlier lane build, own dev home. Evidence (pictures, results.json, report folders) is outside the repository under `~/iyakki-work/r2/hp-t7/` (auto1 .. auto11).
+Machine: HP Pavilion Laptop 16-af0xxx, dev name `hp-t7` (192.0.2.54), image IYAKKI 0.1.0-beta.1 (built 2026-12-11, pc-x86_64), 1920x1200, signed in as admin, developer mode (Trusted computer switch). UI program at the start: `ui-d7f207ac37ab` (the round's UI patch had not arrived; see the end of this log). Client: the dev client of an earlier lane build, own dev home. Evidence (pictures, results.json, report folders) is outside the repository under `~/iyakki-work/r2/hp-t7/` (auto1 .. auto11).
 
 ## The nine runner scenarios fixed by KI-10501 (autotest, `--profile machine hp-t7`)
 

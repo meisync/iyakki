@@ -445,6 +445,11 @@ impl LinuxWinTile {
         self.phase == Phase::Running
     }
 
+    /// KI-35600: whether the right button at this place of the screen is the running program's (inside its picture); the shell then opens no menu of its own.
+    pub fn owns_right_click(&self, x: i32, y: i32) -> bool {
+        self.running() && to_remote(self.view, x, y).is_some()
+    }
+
     /// How many windows the tile has: the one on screen (also while it starts) and the others.
     pub fn windows(&self) -> usize {
         self.parked.len() + usize::from(self.win.is_some() || self.phase == Phase::Starting)

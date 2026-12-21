@@ -453,6 +453,7 @@ impl FlowsApp {
 
     fn fail(&mut self, sentence: &str) {
         self.error = cut(sentence, ERROR_CHARS);
+        self.notice.clear();
     }
 
     /// F-SDK-3021: the runs in the old board's five lanes: a heading with the count, then the runs of that lane in the order the port gave them.
@@ -645,10 +646,16 @@ impl FlowsApp {
 
     fn refresh(&mut self) {
         self.due = self.now + REFRESH_MS;
+        // KI-41401: the beat reads the lists again; a refusal the person has not yet seen the end of (a flow with a run going on was not deleted) stays
+        // until they do something else, unless this very read fails and says its own sentence
+        let standing = std::mem::take(&mut self.error);
         match self.screen {
             Screen::Home => self.read_lists(),
             Screen::Run => self.read_run(),
             Screen::Edit | Screen::Manage | Screen::Assist => {}
+        }
+        if self.error.is_empty() {
+            self.error = standing;
         }
     }
 
@@ -1581,6 +1588,11 @@ impl UiApp for FlowsApp {
     /// The graph (the editor's, a run's) takes drags and pinches of a finger; any other screen does not.
     fn wants_touch(&self) -> bool {
         (matches!(self.screen, Screen::Edit) && self.editor.as_ref().is_some_and(Editor::graph_mode)) || (matches!(self.screen, Screen::Run) && self.run_view == RunView::Graph)
+    }
+
+    /// KI-41400: and the mouse's drags of the same graph (pan, move a box, join by the handle), as the same gestures.
+    fn wants_mouse_drag(&self) -> bool {
+        self.wants_touch()
     }
 
     fn event(&mut self, ev: &UiEvent, cx: &mut UiCx) -> Flow {

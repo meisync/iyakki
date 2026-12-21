@@ -179,6 +179,68 @@ mounted and answers with `k8s.device-plugin.nvidia.com/gpu=<index>` (the vendor 
 a CUDA program in a pod; the vendor Vulkan ICD in a container; the CUDA backend setting of Lemonade (`LEMONADE_LLAMACPP=cuda` is from its documents);
 the PC image booting on a PC at all; the Buildroot package build through `make`.
 
+## 7b. Measured on an Intel iGPU (HP Pavilion 16, Core Ultra 7 155U, Meteor Lake 8086:7d45, 2026-12-19)
+
+One Lemonade (v2026.42.1) with `Gemma-3-4b-it-GGUF` (Q4_K_M, text prompts only, context 4096), 32 GB shared memory, a 4 GB NVIDIA card in the machine
+that no driver binds (only the Intel render node `/dev/dri/renderD128` is present). Numbers are Lemonade's own `timings` from the chat answer
+(non-streaming API call on the device), the same two prompts before and after the Store item "GPU for local models (Vulkan)".
+
+| | CPU (limit 6 cores) | Vulkan, Intel iGPU |
+|---|---|---|
+| Generation, 150 word story (about 175 tokens) | 8.1 tokens/s | 5.0 to 5.3 tokens/s (three runs) |
+| Prompt processing, 1635 tokens | 24 tokens/s (67 s) | 97 tokens/s (16.9 s) |
+| Prompt processing, 22 tokens | 23 tokens/s | 9.8 tokens/s on the first call (warm-up), 28 tokens/s on the next |
+| Model load (first call) | about 7 s | about 7 s (6.1 s in the log) |
+| Pod memory (`kubectl top`) | not sampled | 4.6 GiB with the model loaded |
+| Screen during a run (`dev state`) | not sampled | 0.5 s per answer; llama-server used 7 percent of a core (the work is on the GPU) |
+
+Reading: the iGPU reads a long prompt about four times faster and writes the answer about 40 percent slower (shared memory is the limit on both sides,
+and the Vulkan path pays per token here). For chat with long context or documents Vulkan wins; for short questions with long answers the CPU is faster.
+The Store item took about 3 minutes (the smoke image pulled in 21 s, the device plugin pod ran 4 s after the click, Lemonade was restarted with
+`LEMONADE_LLAMACPP=vulkan` and `iyakki.dev/gpu: 1` 51 s after the click); the node then reports `iyakki.dev/gpu: 8` and Lemonade starts
+`llamacpp/vulkan/llama-server`. Not measured: power, temperature, the Chat app path (the API was called on the device), other models, the removal.
+
+## 7c. Measured on the NVIDIA card of the same HP (GeForce MX570 A class, Ampere GA107 10de:25aa, 4 GB, 2026-12-19)
+
+The Store item "NVIDIA GPU driver (CUDA)" was installed by a click on Install (details read first: about 400 MB, 5 to 15 minutes, the open modules of
+the image, NVIDIA's libraries and GSP firmware downloaded from download.nvidia.com at the click, never shipped). Same Lemonade, same model
+(`Gemma-3-4b-it-GGUF` Q4_K_M, text only, context 4096), same prompts as section 7b; numbers are Lemonade's own `timings`.
+
+Install: click at 08:52:04; about 3 minutes in all. Plugin image pulled in 6 s, smoke image in 19 s, Lemonade restarted by the install about 1 minute
+after the plugin; the node then reported `nvidia.com/gpu: 1` next to `iyakki.dev/gpu: 8`, the device plugin pod ran, `/dev/nvidia0`, `nvidiactl`,
+`nvidia-uvm` existed, Lemonade's start log read `NVIDIA GPU: NVIDIA GeForce MX570 A (compute 8.6, sm_86)` and its system-info `driver_version 595.99.02`.
+The kernel had printed `Direct firmware load for nvidia/595.99.02/gsp_ga10x.bin failed` at boot (nothing on the search path before the click); after
+the click the log line `GPU: firmware search path set to .../stage/firmware` appeared and the card started. The screen and the Store stayed usable.
+
+Two things were needed that the Store item does not do (KI-45702): the item sets `LEMONADE_LLAMACPP=cuda` on the Lemonade Deployment, but this Lemonade
+(2026.42.1) ignores that variable (its setting `llamacpp.backend` was `auto`, `default_backend` stayed `vulkan`), so after the install Lemonade still
+used the Intel Vulkan path (5.2 tokens/s, the same as 7b). A load with `llamacpp_backend: cuda` made Lemonade download its own CUDA llama.cpp
+(`llama-b11395-ubuntu-cuda-sm_86`, 576 MB from GitHub, 84 s, kept on its volume); `POST /internal/set {"llamacpp":{"backend":"cuda"}}` (Lemonade's
+own setting, kept on its volume) then made every later load pick CUDA, also after an unload.
+
+Log forms (KI-45702, device check 2026-12-19): Lemonade 2026.42.1 writes `Using LlamaCpp Backend: cuda` at each load, not a path `llamacpp/cuda/`; older notes and the first code looked for the path only, so a good CUDA load was judged failed and the step fell to Vulkan. The check now reads both forms (the last line wins); the Deployment variable `LEMONADE_LLAMACPP` is still set but names nothing started.
+
+| | CPU (limit 6 cores) | Vulkan, Intel iGPU | CUDA, NVIDIA 4 GB |
+|---|---|---|---|
+| Generation, 150 word story (about 175 tokens) | 8.1 tokens/s | 5.0 to 5.3 tokens/s | 14.7 to 15.3 tokens/s (five runs) |
+| Prompt processing, 2036 tokens (not cached) | not run at this size (24 tokens/s at 1635) | not run at this size (97 tokens/s at 1635) | 851 and 854 tokens/s (2.4 s) |
+| Prompt processing, 22 tokens | 23 tokens/s | 28 tokens/s warm | 30 tokens/s on the first call, 22 to 29 after |
+| Model load | about 7 s | about 7 s | 4 to 6 s (first request after an unload: 8 s in all); one-time CUDA backend download 84 s |
+| Pod memory (`kubectl top`) | not sampled | 4.6 GiB | 0.87 GiB (the model sits in the card) |
+| VRAM (`nvidia-smi`) | | | not measured (KI-45704) |
+| Screen during a run (`dev state`) | not sampled | 0.5 s | 0.65 to 0.73 s per call while a story was generated; the screen stayed responsive |
+
+Reading: on this machine the 4 GB NVIDIA card is the best of the three. Generation is 1.8 times the CPU and 2.9 times the iGPU, and a 2000 token prompt
+takes 2.4 s (the iGPU read 1635 tokens in 16.9 s, the CPU in 67 s). The Gemma-3-4b Q4_K_M model with its vision file and a 4096 context loaded and ran;
+no out-of-memory error, so no smaller model was needed. The Store's "about 2.5 GB usable for models" estimate is conservative for this model (the
+Details text calls the card "too little memory for models of useful size"; a 4 B model at Q4 is useful for chat). Decision: Lemonade left on CUDA.
+Not measured: power, temperature, VRAM, the Chat app path, other models, the removal, a restart of the machine with the install in place.
+
+Since 2026-12-19 (branch next/lemonade-backend, device check pending): the Vulkan and NVIDIA items set the backend the way found by hand above. After the
+smoke test and the Lemonade restart the step loads the first downloaded chat model naming the backend (the one-time CUDA download happens there, a
+progress line says so), sets `/internal/set {"llamacpp":{"backend":...}}`, loads again without a name and checks Lemonade's log for `llamacpp/<backend>/`.
+CUDA is chosen when the card's `memory.total` holds the model (size plus 200 MiB), otherwise Vulkan when that item is installed. Remove sets `auto`.
+
 ## 8. Real-hardware checklist: the RTX 4090 PC
 
 Do the steps in order and write down what each one shows. Part A needs only the PC image as built today. Part B needs the image rebuilt with the
@@ -251,11 +313,30 @@ The `hwreport`; the Quick install logs of both stages (Installer runs, "Copy" or
 | Stage 3: "unpacking failed" | `sh`, `tail` or `xz` missing, or no room in the data folder (needs about 2.5 GB free while unpacking) | free space on the data partition |
 | `modprobe nvidia` fails | module built for another kernel, or Secure Boot refuses unsigned modules | Secure Boot off, or sign the image (docs/SECURE-BOOT.md); `dmesg | grep -i nvrm` |
 | Driver loads, "found no GPU" | GSP firmware not found | `dmesg | grep -i firmware`: the stage must hold `firmware/nvidia/595.99.02/gsp_ga10x.bin`; the firmware path file is `/sys/module/firmware_class/parameters/path` |
+| Plugin pod stops with `invalid CDI Spec: invalid spec, no devices`; kernel log `Direct firmware load for nvidia/595.99.02/gsp_ga10x.bin failed` | the kernel was not told where the staged firmware is (the search path lives in RAM; an install that did not finish used to leave it unset after a restart, KI-45501) | nothing to download when the stage holds the file: press Install on the card again, or `iyakki dev setup repair gpu-nvidia`; from the next image the start does it by itself. `iyakki dev info` and DOCTOR name the file and the Store item |
 | "the loaded driver is X, not the pinned" | the image's modules and the vendor files differ | rebuild the modules from the pinned tag (section 2) |
 | Cluster did not come back with CDI on | k3s restarted before the drop-in was read | `ls <data>/k3s-dev/data/agent/etc/containerd/config-v3.toml.d/`; restart the cluster in Settings, Dev cluster |
 | Plugin pod crash loops | NVML not found in the stage, or the toolkit expected | its log (`kubectl -n kube-system logs ds/nvidia-device-plugin`); `ls <data>/gpu/nvidia/595.99.02/stage/lib64/libnvidia-ml.so.1` |
 | Pod: "NVML: Unknown error" | the CDI spec was lost (a restart) or the nodes are missing | the shell restores them within a minute; `ls /var/run/cdi /dev/nvidia*` |
 | `nvidia-smi` in the pod: driver/library version mismatch | the stage and the loaded module are different versions | run the step again (it re-stages only when the stage is missing: delete `<data>/gpu/nvidia` first) |
+
+### Lemonade says GPU but fills the RAM after a restart of the computer (KI-50400)
+
+Seen on a Legion Pro 5 (RTX 4070 Laptop, 8 GB) on 2026-12-20. After a restart the Lemonade container can come up before the NVIDIA device plugin
+has registered and before the card's CDI specs are written again (they live in RAM). The container then has no NVIDIA libraries. Lemonade still picks
+its CUDA llama.cpp (it reads `/proc/driver/nvidia/gpus`) and its health answer still says `"device": "gpu"`, but the model runs on the CPU and sits in
+RAM: 7 GB and 12.8 tokens/s for Qwen3-VL-4B, where the card gives 78.5 tokens/s and leaves the RAM free.
+
+How to tell: Lemonade's log has `nvidia-smi/NVML detection failed; falling back to /proc/driver/nvidia/gpus`, and `GET /api/v1/system-info` lists the
+card under `devices.nvidia_gpu` without `vram_gb`. A Lemonade that reached the card lists `vram_gb` (7.996 on that machine).
+
+What IYAKKI does: once per start the core reads system-info of the Lemonade the Store installed; when the card has no `vram_gb` it waits for the CDI
+specs, waits for a model that is answering, restarts the Lemonade Deployment once and reads again (the system log line starts with
+`Lemonade after the start`). A card still not reached is a warning that names Repair of the NVIDIA item. By hand: restart the Lemonade pod.
+
+Models also leave memory by themselves: `Keep the model loaded` (Settings, Lemonade models; 2 min, 5 min by default, 15 min, always) unloads a
+model nobody used for that time, and `Unload now` frees everything at once (chat: `lemonade_memory_status`, `lemonade_keep_loaded_set`,
+`lemonade_unload_now`). A model loads again by itself on its next use (about 6 s for a 4B model on that machine).
 
 ## 10. Removing it
 

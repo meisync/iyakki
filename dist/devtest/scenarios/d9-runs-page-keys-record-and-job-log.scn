@@ -1,0 +1,70 @@
+# lane dev9 (2026-12-16, Mac mini 2018 macmini-disk): the RUNS screen pages the record and the job log with Page Up, Page Down, Home and End, and Left and Right still page (F-SDK-325)
+name: d9-runs-page-keys-record-and-job-log
+devices: real
+restore: nothing is deleted, dismissed or stopped; the test surface is put back by the runner
+doc: Runs, a run with 92 tool calls: Home, Page Down, Page Up, End and Left and Right each move the record (the picture changes); Jobs, a job's Log on a small test surface: Page Down and Page Up move the log, Home shows its start, End goes back to Following
+row: F-SDK-325
+skip-unless-button group Build
+click group Build
+pause 1
+skip-unless-button RUNS
+click RUNS
+wait app=Runs
+pause 2
+skip-unless-button Work list, on autopilot
+click Work list, on autopilot
+pause 3
+key Home
+pause 1
+shot top
+expect-state-text 92 tool calls
+key PageDown
+pause 1
+shot page-down
+expect-changed
+key PageDown
+pause 1
+shot page-down-2
+expect-changed
+key PageUp
+pause 1
+shot page-up
+expect-changed
+key End
+pause 1
+shot end
+expect-changed
+key Home
+pause 1
+shot home-again
+expect-changed
+key Right
+pause 1
+shot right
+expect-changed
+key Left
+pause 1
+shot left
+expect-changed
+click Jobs
+pause 2
+set-size 640x300 seconds=150
+pause 2
+skip-unless-button Log
+tap-text Log
+pause 2
+shot log-open
+expect-state-text Following
+key Home
+pause 1
+shot log-home
+expect-state-text Follow
+expect-no-state-text Following
+key PageDown
+pause 1
+shot log-page-down
+expect-changed
+key End
+pause 1
+shot log-end
+expect-state-text Following

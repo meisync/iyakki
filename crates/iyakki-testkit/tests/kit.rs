@@ -4,6 +4,25 @@ use iyakki_testkit::{root::TestRoot, run, sync::Watch, watchdog, TestClock};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// A folder the gate could name: short (the base of test roots must be at most 44 characters), whatever the home folder or the TMPDIR of
+/// this machine is. A `TestRoot` under a long home folder is too long to be a base, so these tests make theirs under /tmp.
+struct ShortGate(std::path::PathBuf);
+impl ShortGate {
+    fn new(tag: &str) -> ShortGate {
+        let p = std::path::PathBuf::from(format!("/tmp/ikg-{}-{tag}", std::process::id()));
+        std::fs::create_dir_all(&p).unwrap();
+        ShortGate(p)
+    }
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for ShortGate {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 #[test]
 fn a_hang_is_caught_by_the_watchdog_with_a_report_and_the_test_fails_instead_of_hanging() {
     let report = watchdog::guarded("hang-selftest", Duration::from_millis(300), || {
@@ -83,7 +102,7 @@ fn two_tests_never_share_a_root_and_a_root_is_short_canonical_outside_every_proj
     assert!(!kept.exists());
     // the base: the folder the gate names comes first, a folder inside a checkout is never used
     let here = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let gate = TestRoot::new("g");
+    let gate = ShortGate::new("g");
     assert_eq!(iyakki_testkit::root::choose_base(Some(gate.path().to_path_buf()), Some(here.join("target/tmp"))), gate.path());
     let b = iyakki_testkit::root::choose_base(None, Some(here.clone()));
     assert!(!b.starts_with(&here) && !b.ancestors().any(|a| a.join("Cargo.toml").exists()), "a TMPDIR inside the checkout is refused: {}", b.display());
@@ -145,7 +164,7 @@ fn the_folder_of_a_test_is_handed_to_it_and_never_searched_for_by_name() {
         assert_eq!(cx.audit().ingest_log(&data.join("audit.log")), 1, "read at the path the test holds: no search, no name to guess");
         assert_eq!(cx.audit().kinds(), vec!["app.install"]);
         // whatever the temp folder is, a short folder named by the gate is the base, and the root of this very run is on the base the environment names
-        let gate = TestRoot::new("gate");
+        let gate = ShortGate::new("gate");
         let long_tmp = cx.root().dir("a/long/build/tree/that/a/release/script/points/TMPDIR/at/target/tmp");
         assert_eq!(iyakki_testkit::root::choose_base(Some(gate.path().to_path_buf()), Some(long_tmp)), gate.path());
         let named = iyakki_testkit::root::choose_base(std::env::var_os(iyakki_testkit::root::SHORT_TMP_VAR).map(Into::into), Some(std::env::temp_dir()));

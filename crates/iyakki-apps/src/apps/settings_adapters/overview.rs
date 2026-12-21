@@ -60,7 +60,7 @@ impl p::OverviewPort for RealOverview {
         if env.admin {
             let dir = env.dir.join(cl::LOG_SUBDIR);
             if let Some(u) = env.sys.crashlog().read_unclean(&dir).filter(|u| !u.seen) {
-                out.push(item("sessionlog", &format!("The last session ended unexpectedly ({})", cl::wall(u.started).split(' ').next().unwrap_or("")), "Open the log to see the last kernel messages before it stopped."));
+                out.push(item("sessionlog", &format!("The last session ended unexpectedly ({})", cl::wall(u.started).split(' ').next().unwrap_or("")), &cl::unclean_why(&u.file)));
             }
         }
         let waiting = o.pending_wizard_count();

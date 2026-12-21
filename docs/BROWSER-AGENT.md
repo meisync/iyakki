@@ -188,6 +188,17 @@ yourself, and tick *keep me signed in*. The assistant's tab uses the same per-pe
 time. For sites that need a code or captcha the assistant hands over to you. For a site with only a password: store it with
 `vault_request` (or Settings → Vault), then ask the assistant to sign in with that vault name.
 
+## Signing in for the assistant (KI-50800)
+
+The assistant's tab is **not** one of your Browser tabs: it is its own engine (the "Assistant tab"), and it shares your profile folder only
+through what the engine saves to disk. A session cookie or a sign-in in an ordinary Browser tab never reaches it. To give the assistant a
+signed-in session, it calls `browser_handoff_login`: its tab comes to the front of the Browser app with the banner "The assistant is waiting
+for you to sign in here. Press Done when finished." and a Done button. You sign in yourself (the assistant never types a password, a code or
+a captcha), press Done, and `browser_handoff_done` lets it go on in that same tab. `browser_assistant_session_status` (free) says which tab it
+uses, the site (host only) and whether it waits for you; it never shows a cookie. When `web_search`, `web_fetch`, `web_research` or `web_feed` is
+refused (HTTP 401/402/403/429, a bot check, a timeout), the result carries one `BLOCKED host=...` hint (`iyakki_shared::webblocked`) so the
+assistant asks you whether to open the page this way instead of giving up.
+
 ## What is not supported
 
 File inputs (the assistant asks you to choose the file); drag and drop; hover-only menus beyond a plain hover; closed shadow roots;

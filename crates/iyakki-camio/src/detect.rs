@@ -221,6 +221,18 @@ impl Presence {
         v
     }
 
+    /// Every picture node, not one per physical camera (a stereo camera that shows one node per eye has two on one USB device, which
+    /// [`Presence::cameras`] counts once), in node order, without the hidden ones and without the browser's camera.
+    pub fn nodes(&self) -> Vec<CamDevice> {
+        let mut all: Vec<CamDevice> = self.known.values().filter_map(|(_, c)| c.clone()).collect();
+        all.sort_by_key(|c| node_number(&c.node));
+        all.retain(|c| {
+            let n = c.name.to_ascii_lowercase();
+            !self.hidden.iter().any(|h| n.contains(h.as_str()))
+        });
+        all
+    }
+
     pub fn available(&self) -> bool {
         !self.cameras().is_empty()
     }
@@ -322,6 +334,23 @@ pub mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(self.dir());
         }
+    }
+
+    #[test]
+    fn two_picture_nodes_of_one_device_are_two_nodes_but_one_camera() {
+        let m = FakeMachine::new("eyes");
+        let cap = CAP_VIDEO_CAPTURE | CAP_STREAMING | CAP_DEVICE_CAPS;
+        m.plug("video0", "81:0", "Stereo Camera (Left)", Some(raw_caps("uvcvideo", "Stereo Camera", cap, CAP_VIDEO_CAPTURE | CAP_STREAMING)));
+        m.plug("video2", "81:2", "Stereo Camera (Right)", Some(raw_caps("uvcvideo", "Stereo Camera", cap, CAP_VIDEO_CAPTURE | CAP_STREAMING)));
+        m.plug_webcam(4, "Other Webcam");
+        let mut p = m.presence();
+        p.scan();
+        assert_eq!(p.cameras().len(), 2, "one per physical camera: the stereo camera once, the webcam once");
+        let nodes: Vec<String> = p.nodes().into_iter().map(|d| d.node).collect();
+        assert_eq!(nodes, ["video0", "video2", "video4"], "every picture node, not the metadata node");
+        p.set_hidden(vec!["other".into()]);
+        assert_eq!(p.nodes().len(), 2, "a hidden camera is left out here too");
+        assert!(Presence::browser().nodes().is_empty());
     }
 
     #[test]

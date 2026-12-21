@@ -444,6 +444,10 @@ mod door {
                 let q = e.path();
                 if q.is_dir() {
                     stack.push(q);
+                } else if q.components().any(|c| c.as_os_str() == "copilot") && q.to_string_lossy().contains("/.cache/copilot/") {
+                    // the vendor CLI's own package cache: a real GitHub Copilot CLI on a Linux machine puts itself there when the person logs in (gate sweep 2026-12-17: its
+                    // browser-use script holds a PRIVATE KEY line of its own). It is not data IYAKKI wrote, and no secret of the test can be in it.
+                    continue;
                 } else if let Ok(bytes) = std::fs::read(&q) {
                     files += 1;
                     let text = String::from_utf8_lossy(&bytes).into_owned();

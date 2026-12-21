@@ -1,0 +1,176 @@
+{
+ "name": "d16t (tolerant, words) q3: Settings, Developer mode (the page is far down the page list: the wheel is used): Paired, Activity log, Update and Config; Update reads the running version and the Trust line, the Back button of the page is the second (lower) of two `Back` controls (tap-nth; the first is the top bar) and leads to the tabs; Config shows the UI socket switch ON (the UI program of this guest is connected on its socket) and the rest of the switches with their off-by-default words; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "scroll": "down 50 at 150,500"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "Developer mode"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "expect-control": "Paired"
+  },
+  {
+   "expect-control": "Activity log"
+  },
+  {
+   "expect-control": "Update"
+  },
+  {
+   "expect-control": "Config"
+  },
+  {
+   "expect-text": "Developer"
+  },
+  {
+   "expect-text": "mode"
+  },
+  {
+   "tap": "Update"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Previous"
+  },
+  {
+   "expect-text": "version"
+  },
+  {
+   "expect-text": "kept"
+  },
+  {
+   "expect-text": "this"
+  },
+  {
+   "expect-text": "image"
+  },
+  {
+   "expect-text": "trusts"
+  },
+  {
+   "expect-text": "newly"
+  },
+  {
+   "expect-text": "paired"
+  },
+  {
+   "expect-text": "computers"
+  },
+  {
+   "expect-text": "default"
+  },
+  {
+   "expect-control": "Retry"
+  },
+  {
+   "tap-nth": "Back#2"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Config"
+  },
+  {
+   "tap": "Config"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Port"
+  },
+  {
+   "expect-text": "7979"
+  },
+  {
+   "expect-text": "(secure)."
+  },
+  {
+   "expect-switch": "Developer mode=on"
+  },
+  {
+   "expect-switch": "UI socket (a UI program on this machine)=on"
+  },
+  {
+   "expect-text": "unix"
+  },
+  {
+   "expect-text": "socket,"
+  },
+  {
+   "expect-text": "network"
+  },
+  {
+   "expect-text": "port."
+  },
+  {
+   "expect-switch": "WASM tiles (experimental)=off"
+  },
+  {
+   "expect-switch": "Core contract channel=off"
+  },
+  {
+   "expect-switch": "Relay=off"
+  },
+  {
+   "expect-text": "The"
+  },
+  {
+   "expect-text": "relay"
+  },
+  {
+   "expect-text": "off"
+  },
+  {
+   "expect-text": "(the"
+  },
+  {
+   "expect-text": "default)"
+  },
+  {
+   "expect-text": "address"
+  },
+  {
+   "expect-text": "set:"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "machine"
+  },
+  {
+   "expect-text": "connects"
+  },
+  {
+   "expect-text": "nowhere)."
+  },
+  {
+   "expect-switch": "Dev image: no cards for secret-class actions=off"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

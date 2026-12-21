@@ -50,7 +50,9 @@ def git(root, *args):
 
 def load_rules(path):
     rules = []
-    for line in open(path):
+    with open(path) as f:
+        lines = f.readlines()
+    for line in lines:
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
@@ -68,7 +70,8 @@ def layer_of(name, rules, default=None):
 
 def workspace_crates(root):
     """name -> directory (relative to root) of every workspace member, read from Cargo.toml (no cargo needed)."""
-    members = tomllib.load(open(os.path.join(root, "Cargo.toml"), "rb")).get("workspace", {}).get("members", [])
+    with open(os.path.join(root, "Cargo.toml"), "rb") as f:
+        members = tomllib.load(f).get("workspace", {}).get("members", [])
     out = {}
     for m in members:
         with open(os.path.join(root, m, "Cargo.toml"), "rb") as f:
@@ -172,7 +175,8 @@ def stamp_dir(root):
 
 def read_stamp(root, group):
     try:
-        return json.load(open(os.path.join(stamp_dir(root), group)))
+        with open(os.path.join(stamp_dir(root), group)) as f:
+            return json.load(f)
     except (OSError, ValueError):
         return None
 

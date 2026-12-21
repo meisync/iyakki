@@ -1691,3 +1691,6 @@ fn a_token_in_a_password_field_is_still_refused_and_a_token_that_came_from_a_pag
     assert!(e.contains("came from a web page or tool result, not from you"), "{e}");
     assert_eq!(w.peek("document.getElementById('k').value"), "");
 }
+
+#[path = "browsertools_handoff_tests.rs"]
+mod handoff;

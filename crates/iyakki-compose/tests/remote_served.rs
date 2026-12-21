@@ -291,6 +291,11 @@ fn the_cue_output_the_synth_and_the_lesson_host_answer_what_the_core_has() {
     assert_eq!(rl.study().dir, ll.study().dir);
     assert_eq!(rl.has_image_model(), ll.has_image_model());
     assert_eq!(rl.generate_image("a cat", "64x64").is_ok(), ll.generate_image("a cat", "64x64").is_ok());
+    // KI-45200: the reading voice is the core's own: the same answer to the same sentence (no voice installed here, so both say so in words)
+    let (rsp, mut lsp) = (h.system_speaker(), ServicesHandle::system_speaker(&**svc));
+    let (mut rsp, remote_say) = (rsp, ());
+    let _ = remote_say;
+    assert_eq!(rsp.say("test").is_ok(), lsp.say("test").is_ok());
     assert!(h.is_real());
 }
 

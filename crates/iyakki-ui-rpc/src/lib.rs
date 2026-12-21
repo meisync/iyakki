@@ -93,6 +93,8 @@ pub mod served_context_intent;
 pub use served_context_intent::{RefusingContextIntent, RemoteContextIntent};
 pub mod served_host_engines;
 pub use served_host_engines::{RefusingHostEngines, RemoteHostEngines};
+pub mod served_cameras;
+pub use served_cameras::{RefusingCameras, RemoteCameras};
 pub mod served_proc_owner;
 pub use served_proc_owner::{RefusingProcOwner, RemoteProcOwner};
 pub mod served_dict_fix;
@@ -124,9 +126,15 @@ pub use served_profile_store::{RefusingProfileStore, RemoteProfileStore};
 pub mod served_profile_lock;
 pub use served_profile_lock::{RefusingProfileLock, RemoteProfileLock};
 pub mod served_power_read;
+pub mod served_browser_card;
+pub use served_browser_card::RemoteQuickCard;
 pub mod served_checkup_read;
 pub use served_checkup_read::{RefusingCheckupRead, RemoteCheckupRead};
 pub use served_power_read::{RefusingPowerRead, RemotePowerRead};
+pub mod served_ide_browser;
+pub use served_ide_browser::RemoteIdeBrowser;
+pub mod served_sharing;
+pub use served_sharing::RemoteSharing;
 pub mod served_lemonade_compute;
 pub use served_lemonade_compute::{RefusingLemonadeCompute, RemoteLemonadeCompute};
 pub mod served_workspace_locks;
@@ -169,10 +177,48 @@ mod served_flows;
 mod served_policy;
 mod served_ssh_host;
 mod served_vpn_ssh;
+mod served_wizard;
+mod served_mine;
+mod served_usage;
+pub use served_mine::MineHook;
 mod served_auth;
 mod served_login;
 mod served_press;
 pub use served_login::{ResumeCheck, TicketClock, TICKET_TTL_MS};
+/// The pause between two asks of a long call (product code; it sits above the test modules).
+fn pause_between_polls() {
+    std::thread::sleep(LONG_CALL_POLL);
+}
+
+thread_local! {
+    static BACKGROUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// This thread is a worker, not the thread that draws (owner 2026-12-20: every call of a worker held the program's one connection for as long as
+/// the core took, so the draw thread's own calls waited behind a store refresh, a kubectl or a test run). From now on EVERY call of this thread to
+/// the core is started as a job of the core and asked for with short polls, like the calls that wait for a model (`long_call`): the connection is
+/// free between the polls, whatever the call is. The workers of `iyakki_ui_sdk::jobs` are marked by the program at start; a thread of an app's own
+/// may mark itself. It costs a second round trip for each call, so the thread that draws is never marked.
+pub fn mark_background_thread() {
+    BACKGROUND.with(|b| b.set(true));
+}
+
+/// Whether [`mark_background_thread`] was called on this thread.
+pub fn on_background_thread() -> bool {
+    BACKGROUND.with(|b| b.get())
+}
+
+/// The pause before poll `n` (0 is the first) of a worker thread's call: most calls are answered in a millisecond, so the first asks come soon
+/// (1, 2, 4, 8, 16 ms) and then at the long call's pace.
+fn background_poll_pause(n: u32) -> std::time::Duration {
+    std::time::Duration::from_millis(1u64 << n.min(5)).min(LONG_CALL_POLL)
+}
+
+/// The pause of a worker thread before ask `n` for its started call (product code; it sits above the test modules).
+fn pause_before_poll(n: u32) {
+    std::thread::sleep(background_poll_pause(n));
+}
+
 #[cfg(test)]
 mod served_auth_audit;
 pub use served_tiles::{RemoteTileRt, RemoteWasmTile};
@@ -405,15 +451,53 @@ impl Rpc {
     /// noticing (D-SPLIT-03-STORE: the store's catalogs are bigger than a line): arguments over [`INLINE_MAX`] are uploaded and named in the call
     /// (`{"$up": id}`), an answer over it is a download the UI reads (`{"$big": id}`).
     pub fn call<T: DeserializeOwned>(&self, iface: &str, obj: u64, method: &str, args: Value) -> Result<T, String> {
+        // KI-45901: the whole call, with the wait for the shared connection, is named in a stall line of the draw loop
+        let _mark = iyakki_shared::stallmark::rpc_scope(iface, method);
         let args = served_press::attach(iface, method, self.with_ticket(iface, method, args)?);
         let spooled = !spool_free(iface, method);
         let (args, _guard) = if spooled { self.spool_args(args)? } else { (args, None) };
-        let v = self.conn.lock().unwrap_or_else(PoisonError::into_inner).call("rpc.call", json!({"obj": obj, "iface": iface, "method": method, "args": args})).map_err(|e| why(&e))?;
+        let body = json!({"obj": obj, "iface": iface, "method": method, "args": args});
+        let v = if long_call(iface, method) {
+            self.call_long(body, false)?
+        } else if waiting_poll(iface, method) {
+            self.call_long(body, true)?
+        } else if on_background_thread() && !spool_free(iface, method) {
+            self.call_long(body, true)?
+        } else { self.conn.lock().unwrap_or_else(PoisonError::into_inner).call("rpc.call", body).map_err(|e| why(&e))? };
         let v = match v.as_object().filter(|o| o.len() == 1).and_then(|o| o.get(BIG)).and_then(Value::as_u64) {
             Some(id) if spooled => serde_json::from_slice(&served_hosts::read_all(self, id)?).map_err(|e| format!("the big answer to {iface}::{method} has the wrong shape: {e}"))?,
             _ => v,
         };
         serde_json::from_value(v).map_err(|e| format!("the answer to {iface}::{method} has the wrong shape: {e}"))
+    }
+
+    /// A call that waits for a model: started as a job and asked for with short polls, the connection locked only for each one.
+    fn call_long(&self, body: Value, quick_first: bool) -> Result<Value, String> {
+        let started = self.conn.lock().unwrap_or_else(PoisonError::into_inner).call("rpc.start", body.clone());
+        let job = match started {
+            Ok(v) => v.get("job").and_then(Value::as_u64).ok_or("the core's answer to a started call has no job number")?,
+            // a core from before the jobs: the call is made as it always was
+            Err(e) if e.message_key.as_str() == "transport.unknown_call" => return self.conn.lock().unwrap_or_else(PoisonError::into_inner).call("rpc.call", body).map_err(|e| why(&e)),
+            Err(e) => return Err(why(&e)),
+        };
+        let until = std::time::Instant::now() + LONG_CALL_LIMIT;
+        let mut asked = 0u32;
+        loop {
+            if quick_first {
+                pause_before_poll(asked);
+                asked += 1;
+            }
+            let r = self.conn.lock().unwrap_or_else(PoisonError::into_inner).call("rpc.poll", json!({ "job": job })).map_err(|e| why(&e))?;
+            if let Some(v) = r.get("done") {
+                return Ok(v.clone());
+            }
+            if std::time::Instant::now() > until {
+                return Err("the core did not answer in time".into());
+            }
+            if !quick_first {
+                pause_between_polls();
+            }
+        }
     }
 
     /// A call that carries an approval the person gave on the card asks the core for the ticket first and sends it as one more argument
@@ -461,6 +545,31 @@ impl Rpc {
 pub(crate) const INLINE_MAX: usize = served_hosts::CHUNK;
 const UP: &str = "$up";
 const BIG: &str = "$big";
+
+/// The calls that wait for a model or another slow thing (KI-41800): a request to the model server, a stream's head or its next bytes, a spoken
+/// text, a drawn picture. They are started as jobs of the core and asked for by short polls, so the one connection of the program is free between
+/// the polls: the media card of each frame and the core watch (every 2 s, five misses end the program) are never queued behind a model.
+fn long_call(iface: &str, method: &str) -> bool {
+    matches!(
+        (iface, method),
+        ("Upstream", "request" | "request_full") | ("Streamer", "open" | "post" | "open_tls") | ("Download", "read") | ("Synth", "synth" | "synth_timed" | "align") | ("LessonHost", "generate_image")
+            // owner 2026-12-20 (KI-50304): a kubectl run and a workspace test or build run take as long as the program they start
+            | ("DashHost", "kubectl" | "kubectl_big") | ("DevCluster", "kubectl") | ("CoreRunner", "run")
+    )
+}
+
+/// The polls that wait in the core for news of a job (a model turn's text, a picture, a camera frame, a command's lines, a sound cue), a quarter
+/// of a second at most each (owner 2026-12-20, KI-50305): the thread that drives the job asks one after the other, so with a plain call the one
+/// connection of the program was held nearly all the time a model wrote, and every call of the draw thread queued behind it (the pointer stood
+/// still in every app). Started as a job like a long call, the connection is locked only for each short ask.
+fn waiting_poll(iface: &str, method: &str) -> bool {
+    method == "poll" && matches!(iface, "ChatBackend" | "PictureBackend" | "VisionBackend" | "FrameSource" | "HostApi" | "Job" | "CoreSound" | "TerminalCall" | "ExtRun")
+}
+
+/// The longest one started call is waited for (the model server's own limit is shorter; this only ends a call whose answer will never come).
+const LONG_CALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(20 * 60);
+/// The pause between two asks for a started call's answer: the connection is free for the others meanwhile.
+const LONG_CALL_POLL: std::time::Duration = std::time::Duration::from_millis(25);
 
 /// The calls that carry the bytes of the others never spool themselves.
 fn spool_free(iface: &str, method: &str) -> bool {
@@ -563,6 +672,8 @@ pub struct CoreSide {
     /// The core's own reader of its recent audit lines (lane CA2, 2026-12-02): the Doctor's slow reads look for an unexpected exposure in them. Set by
     /// the composition root; never taken from a call. Without it the slow reads see no audit lines (no exposure is reported).
     pub audit_recent: Option<AuditRecentHook>,
+    /// My IYAKKI of a person, built from the core's own state (KI-24700, served_mine.rs). Set by the composition root; never taken from a call.
+    pub mine: Option<MineHook>,
 }
 
 /// The core's recent audit lines, newest last: how many to read.
@@ -594,6 +705,12 @@ impl Host {
     /// See [`CoreSide::radio_person`].
     pub fn with_radio_person(self, f: RadioPersonHook) -> Host {
         self.side.lock().unwrap_or_else(PoisonError::into_inner).radio_person = Some(f);
+        self
+    }
+
+    /// See [`CoreSide::mine`].
+    pub fn with_mine(self, hook: MineHook) -> Host {
+        self.side.lock().unwrap_or_else(PoisonError::into_inner).mine = Some(hook);
         self
     }
 
@@ -736,19 +853,21 @@ impl RpcServe for Host {
     }
 
     fn release(&self, conn: u64, obj: Option<u64>) {
+        // owner 2026-12-20: what is released is dropped AFTER the registry of all connections is unlocked (an object may take long to end: a
+        // page's engine, a stream, a helper program; every call that names an object waited for it)
         let mut all = self.conns.lock().unwrap_or_else(PoisonError::into_inner);
         match obj {
             None => {
-                all.remove(&conn);
+                let gone = all.remove(&conn);
                 drop(all);
+                drop(gone);
                 self.screens.lock().unwrap_or_else(PoisonError::into_inner).remove(&conn);
                 self.forget_login(conn);
-                return;
             }
             Some(id) => {
-                if let Some(m) = all.get_mut(&conn) {
-                    m.remove(&id);
-                }
+                let gone = all.get_mut(&conn).and_then(|m| m.remove(&id));
+                drop(all);
+                drop(gone);
             }
         }
     }
@@ -757,3 +876,7 @@ impl RpcServe for Host {
 #[cfg(test)]
 #[path = "lib_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "long_calls_tests.rs"]
+mod long_calls_tests;

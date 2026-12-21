@@ -1,5 +1,6 @@
 # lane r2 hp-t7 2026-12-14: PDF reader on a real machine from the Downloads list (the person placed iyakki-test.pdf in Downloads)
-row: F-SDK-925, F-SDK-1600, F-SDK-998
+# F-SDK-1600, F-SDK-998 not named here: the feature-sha below attests the Feature text of F-SDK-925 only, and the Feature text of F-SDK-1600, F-SDK-998 is another one (its clauses were never attested by this scenario).
+row: F-SDK-925
 targets: real
 feature-sha: ab9d2e93693ddb0f
 doc: PDF: the Downloads list opens a PDF, Next page, Previous page, Zoom in, Zoom out, Fit width, Page list and Find are used, Close returns to the list

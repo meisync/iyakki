@@ -1,0 +1,35 @@
+iyakki-display-list 1 800 480
+grad 0 0 800 480 16181fff 0b0c11ff
+text 34.25 24.5 15 7ca4f6ff bold Camera
+hit 20 20 80.7 24 800 button Camera
+rrect 104.7 20 80.7 24 12 7ca4f6ff
+text 118.95 24.5 15 000000ff bold Stereo
+hit 104.7 20 80.7 24 801 button Stereo
+text 203.65 24.5 15 7ca4f6ff bold Calibrate
+hit 189.4 20 106.799995 24 802 button Calibrate
+rrect 20 52 760 408 12 15171fff
+clip 20 52 760 408
+text 30 62 15 eaedf4ff bold Stereo%3A%20Stereo%20Camera
+text 44.25 93 15 7ca4f6ff bold Depth
+hit 30 88.5 72 24 700 button Depth
+rrect 106 88.5 54.6 24 12 7ca4f6ff
+rrect 106 88.5 54.6 24 12 00000014
+text 120.25 93 15 000000ff bold Map
+hit 106 88.5 54.6 24 701 button Map
+text 178.85 93 15 7ca4f6ff bold Setup
+hit 164.6 88.5 72 24 702 button Setup
+rect 30 116.5 740 295.7 0c0e13ff
+line 30 288.99167 770 288.99167 0.5 3a3f4eff
+text 34 275.99167 13 9ea5b7ff regular 5%20m
+line 30 165.78333 770 165.78333 0.5 3a3f4eff
+text 34 152.78333 13 9ea5b7ff regular 10%20m
+clip 30 116.5 740 295.7
+line 311.2 338.27502 311.2 116.5 1 eaedf4ff
+line 570.2 338.27502 570.2 116.5 1 f0c068ff
+line 392 412.2 400 396.2 0.5 7ca4f6ff
+line 408 412.2 400 396.2 0.5 7ca4f6ff
+line 392 412.2 408 412.2 0.5 7ca4f6ff
+endclip
+text 30 416.2 13 acb2c2ff regular Lane%203.50%20m%20wide%20at%203.0%20m%20ahead%3B%20the%20camera%20is%200.55%20m%20left%20of%20its%20centre.%20estimate%20only%3A%20the%20camera%20is
+text 30 433.1 13 acb2c2ff regular not%20calibrated%20yet
+endclip

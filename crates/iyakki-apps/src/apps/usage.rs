@@ -70,10 +70,18 @@ impl App for UsageApp {
             iyakki_tile_api::Flow::Back => Flow::Back,
         }
     }
+    /// KI-34700: the charts show a fixed log; a key, a tab or a pointer event draws its own frame. No caret, no dots, no clock: the slow net.
+    /// To remove: delete this method.
+    fn idle_redraw_ms(&self) -> u64 {
+        QUIET_NET_MS
+    }
     fn render(&mut self, g: &mut Gfx, area: R, s: f32, cx: &AppCx, tick: u64) {
         Self::with(cx, |t| self.0.render(g, area, s, t, tick));
     }
 }
+
+/// The safety redraw of a screen that only changes on events (ms), the same as Doctor and the quiet SDK apps.
+const QUIET_NET_MS: u64 = 5000;
 
 #[cfg(test)]
 mod tests {

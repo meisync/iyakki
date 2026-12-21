@@ -1316,6 +1316,67 @@ pub struct PlatformOption {
     pub default: String,
 }
 
+/// The id of the private store among the platform services (the core's `privatestore::ID`).
+pub const PRIVATE_STORE: &str = "private-store";
+
+/// What can be done to a private store that is in the state the review found (F-APPS-50): the choices a person is offered, and no others.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PrivateOffers {
+    pub deploy: bool,
+    pub repair: bool,
+    pub reset: bool,
+    pub remove: bool,
+    /// The cluster is down: the page can only say so.
+    pub start_cluster: bool,
+}
+
+/// One thing done to the private store. Reset and Remove delete; only the person's typed namespace allows them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrivateAction {
+    /// Put back only what is missing; no data is deleted.
+    Repair,
+    /// Delete the namespace and start again from nothing (the deploy goes on after it).
+    Reset,
+    /// Remove the store; the data volume is kept unless `keep_data` is false, and the in-cluster registry only goes when `remove_registry` is true.
+    Remove { keep_data: bool, remove_registry: bool },
+}
+
+impl PrivateAction {
+    /// Anything but a repair deletes something.
+    pub fn destructive(&self) -> bool {
+        !matches!(self, PrivateAction::Repair)
+    }
+}
+
+/// The program a service builds its image from (the private store's small static server) when it is not at hand, and what can be done about it (F-APPS-44).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerProgram {
+    /// The file name (`iyakki-store-server`) and the CPU the cluster needs (`x86_64`).
+    pub file: String,
+    pub cpu: String,
+    /// What was looked at and why nothing was used (a wrong CPU or a dynamic file is named), and the ways out, in words.
+    pub problem: String,
+    /// The exact review of Build now (the command, the folder, what it writes); `None`: it cannot be built here yet (the problem says what is missing).
+    pub build_review: Option<String>,
+    /// How the program is made and where it comes from (docs/STORE.md, section 13).
+    pub docs: String,
+}
+
+/// What the core read about the private store in one cluster (read only, nothing was changed to get it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrivateReview {
+    /// The cluster it was read in (an id of [`PlatformPort::clusters`]) and its name.
+    pub cluster: String,
+    pub cluster_name: String,
+    /// The namespace the store lives in: the word the person types before anything is deleted.
+    pub namespace: String,
+    /// NOT INSTALLED, HEALTHY, PARTLY INSTALLED or BROKEN.
+    pub headline: String,
+    /// The state in plain words: what is there, what is missing, what each choice does.
+    pub text: String,
+    pub offers: PrivateOffers,
+}
+
 /// The platform services of the person (the old `platform_services.rs`, read side). The real port is the shell adapter's over the core's `PlatformApi` and the
 /// installed-services file; every change is the port's to refuse in words (the core's approval, a cluster that does not answer).
 pub trait PlatformPort: AreaPort {
@@ -1399,6 +1460,36 @@ pub trait PlatformPort: AreaPort {
     fn connect_workspace(&self, _instance: &str, _workspace: &str, _repo: &str) -> Result<String, String> {
         Err(NOT_OFFERED.into())
     }
+    /// What state the private store is in on cluster `cluster` (an id of [`PlatformPort::clusters`]): not installed, healthy, partly installed (what is there,
+    /// what is missing) or broken (why), and which of Repair, Reset and Remove make sense. Reads only that cluster and changes nothing (F-APPS-50).
+    fn private_review(&self, _cluster: &str) -> Result<PrivateReview, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// The exact list of what `action` will do to the private store on `cluster` and what it keeps, in words (the card shows it), or why the state does not
+    /// allow it. `force` also clears the finalizers of what is left when a reset finds the namespace stuck.
+    fn private_preview(&self, _cluster: &str, _action: PrivateAction, _force: bool) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Do `action` on the private store of `cluster` as the preview said. Anything that deletes needs `typed` to be the namespace, exactly. Runs on a
+    /// worker (a reset or a removal is a detached job of the core and takes minutes); the end is read with [`PlatformPort::take_finished`].
+    fn private_run(&self, _cluster: &str, _action: PrivateAction, _typed: &str, _force: bool) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Whether the program `service` builds its image from is at hand for the cluster `cluster` (it is found shipped, in the cache or built): `None`; else what is
+    /// missing and what can be done (F-APPS-44). A service that builds no program of its own is always `None`.
+    fn server_program(&self, _service: &str, _cluster: &str) -> Result<Option<ServerProgram>, String> {
+        Ok(None)
+    }
+    /// Build the program as a background job of the core (the review the card showed was approved); its end is read with [`PlatformPort::take_finished`] as the
+    /// action `platform.build`.
+    fn server_build(&self, _service: &str, _cluster: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
+    /// Use the file the person typed the path of: its ELF headers are read (static, the cluster's CPU; it is never run), a copy is kept, the words say what it is.
+    /// A file for the wrong CPU, a dynamic one and a file that is not a program are refused in words.
+    fn server_choose(&self, _service: &str, _cluster: &str, _path: &str) -> Result<String, String> {
+        Err(NOT_OFFERED.into())
+    }
     /// The progress lines of the deploy that runs now, since the last call (each once): what the core says it is doing.
     fn take_progress(&self) -> Vec<String> {
         Vec::new()
@@ -1422,6 +1513,10 @@ struct PlatformState {
     hold: bool,
     held: Option<Result<PlatformFinished, String>>,
     workspaces: Vec<String>,
+    /// The private store of each cluster (by its id): `healthy`, `partial`, `down`; a cluster not in the list has none installed.
+    private: Vec<(String, String)>,
+    /// The server program is missing: whether it can be built here.
+    server_missing: Option<bool>,
 }
 
 /// The in-memory platform: Gitea with one running instance, the private store with a stopped one and one service that is not installed.
@@ -1440,7 +1535,7 @@ impl MemPlatform {
         m.st().services = vec![
             svc("gitea", "Gitea", "git hosting", "Your own git server with issues and pull requests.", vec![inst("gitea-main", "Lab k3s", "running", Some("http://lab.local:3000"))]),
             svc("registry", "Container registry", "image registry", "Keeps the container images of your builds.", vec![inst("registry-1", "This machine", "stopped", None)]),
-            svc("store", "Private store", "app store", "Your own catalog of apps for your computers.", vec![]),
+            svc("private-store", "Private store", "app store", "Your own catalog of apps for your computers.", vec![]),
         ];
         let cl = |id: &str, n: &str, r: Option<&str>| PlatformCluster { id: id.into(), name: n.into(), refusal: r.map(str::to_string) };
         m.st().workspaces = vec!["notes".into(), "site".into()];
@@ -1474,6 +1569,23 @@ impl MemPlatform {
     pub fn release_deploy(&self) {
         let mut s = self.st();
         s.finished = s.held.take();
+    }
+    /// The private store of cluster `id` is in this state: `healthy`, `partial` (the data volume is missing), `down` (the cluster does not answer) or
+    /// `none` (not installed).
+    pub fn set_private(&self, id: &str, state: &str) {
+        let mut s = self.st();
+        s.private.retain(|(c, _)| c != id);
+        if state != "none" {
+            s.private.push((id.to_string(), state.to_string()));
+        }
+    }
+    /// The server program of the private store is not at hand (`Some(true)`: it can be built here, `Some(false)`: it cannot; `None`: it is at hand).
+    pub fn set_server_missing(&self, can_build: Option<bool>) {
+        self.st().server_missing = can_build;
+    }
+    /// The state words of the private store of cluster `id` (`none` when it is not installed).
+    pub fn private_state(&self, id: &str) -> String {
+        self.st().private.iter().find(|(c, _)| c == id).map(|(_, w)| w.clone()).unwrap_or_else(|| "none".into())
     }
     /// The changes the page asked for, in words ("stop gitea-main", "start registry-1").
     pub fn calls(&self) -> Vec<String> {
@@ -1648,6 +1760,101 @@ impl PlatformPort for MemPlatform {
             s.finished = Some(end);
         }
         Ok(format!("Deploying {service} on {name}: it takes a few minutes and the page says when it is done."))
+    }
+    fn server_program(&self, service: &str, _cluster: &str) -> Result<Option<ServerProgram>, String> {
+        let s = self.st();
+        let (true, Some(can)) = (service == PRIVATE_STORE, s.server_missing) else { return Ok(None) };
+        let problem = format!("No static iyakki-store-server for x86_64 was found.\n- /cache/iyakki-store-server is a static aarch64 build, but this cluster needs x86_64{}", if can { "\nIt can be built here: `cargo build --release` (Build now)." } else { "\nBuilding it here is not possible yet. Missing:\n- the musl target" });
+        Ok(Some(ServerProgram { file: "iyakki-store-server".into(), cpu: "x86_64".into(), problem, build_review: can.then(|| "BUILD iyakki-store-server\nCOMMAND\ncargo build --release --target x86_64-unknown-linux-musl -p iyakki-store-server\nFOLDER\n/src\nWRITES\n/src/target".to_string()), docs: "THE SERVER PROGRAM (docs/STORE.md, section 13)\nA FROM scratch image holds one static program.".into() }))
+    }
+    fn server_build(&self, service: &str, cluster: &str) -> Result<String, String> {
+        self.base.gate()?;
+        let mut s = self.st();
+        if service != PRIVATE_STORE || s.server_missing != Some(true) {
+            return Err("Building here is not possible yet; see what is missing.".into());
+        }
+        s.calls.push(format!("build {service} {cluster}"));
+        s.server_missing = None;
+        s.finished = Some(Ok(PlatformFinished { action: "platform.build".into(), detail: "iyakki-store-server job 7 succeeded".into(), words: "Built iyakki-store-server.".into() }));
+        Ok("Building iyakki-store-server for x86_64 (job 7): the page says when it is done.".into())
+    }
+    fn server_choose(&self, service: &str, cluster: &str, path: &str) -> Result<String, String> {
+        self.base.gate()?;
+        let mut s = self.st();
+        if service != PRIVATE_STORE || s.server_missing.is_none() {
+            return Err("There is nothing to choose: the program is at hand.".into());
+        }
+        match path {
+            "/files/wrong-arm" => Err("/files/wrong-arm is a static aarch64 build, but this cluster needs x86_64: build or download the x86_64 one.".into()),
+            "/files/dynamic" => Err("/files/dynamic is dynamically linked: a FROM scratch image has no loader for it.".into()),
+            p if p.starts_with("/files/") => {
+                s.calls.push(format!("choose {service} {cluster} {p}"));
+                s.server_missing = None;
+                Ok(format!("Using {p} (x86_64)."))
+            }
+            p => Err(format!("{p} is not a file I can read.")),
+        }
+    }
+    fn private_review(&self, cluster: &str) -> Result<PrivateReview, String> {
+        let s = self.st();
+        let Some(c) = s.clusters.iter().find(|c| c.id == cluster) else { return Err(format!("There is no cluster {cluster}.")) };
+        if let Some(r) = &c.refusal {
+            return Err(r.clone());
+        }
+        let ns = "iyakki-private-store".to_string();
+        let word = s.private.iter().find(|(id, _)| id == cluster).map(|(_, w)| w.as_str()).unwrap_or("none");
+        let (headline, text, offers) = match word {
+            "healthy" => ("HEALTHY", format!("Private store in namespace {ns} on {}\nThe namespace, the server, the address and the data volume are there. Nothing needs fixing.", c.name), PrivateOffers { reset: true, remove: true, ..Default::default() }),
+            "partial" => ("PARTLY INSTALLED", format!("Private store in namespace {ns} on {}\nThere: namespace, server, address\nMissing: data volume\nRepair puts back only what is missing and keeps the data.", c.name), PrivateOffers { repair: true, reset: true, remove: true, ..Default::default() }),
+            "down" => ("BROKEN", format!("The cluster {} does not answer. Nothing was changed.", c.name), PrivateOffers { start_cluster: true, ..Default::default() }),
+            _ => ("NOT INSTALLED", format!("Nothing of the private store is in {}. Deploy it to begin.", c.name), PrivateOffers { deploy: true, ..Default::default() }),
+        };
+        Ok(PrivateReview { cluster: cluster.into(), cluster_name: c.name.clone(), namespace: ns, headline: headline.into(), text, offers })
+    }
+    fn private_preview(&self, cluster: &str, action: PrivateAction, force: bool) -> Result<String, String> {
+        let r = self.private_review(cluster)?;
+        let allowed = match action {
+            PrivateAction::Repair => r.offers.repair,
+            PrivateAction::Reset => r.offers.reset,
+            PrivateAction::Remove { .. } => r.offers.remove,
+        };
+        if !allowed {
+            return Err(format!("The private store is {} on {}: that is not offered now.", r.headline.to_lowercase(), r.cluster_name));
+        }
+        let ns = &r.namespace;
+        Ok(match action {
+            PrivateAction::Repair => format!("REPAIR the private store in namespace {ns} on {}. Only what is missing is put back; no data is deleted.", r.cluster_name),
+            PrivateAction::Reset => format!("RESET the private store: the namespace {ns} on {} is deleted with its data, then the deploy goes on.{}", r.cluster_name, if force { " If it sticks in Terminating, the finalizers of what is left in it are cleared." } else { "" }),
+            PrivateAction::Remove { keep_data, remove_registry } => format!("REMOVE the private store from namespace {ns} on {}. {} {}", r.cluster_name, if keep_data { "The data volume is kept." } else { "The data volume is DELETED with everything else." }, if remove_registry { "The in-cluster registry is removed too." } else { "The in-cluster registry stays." }),
+        })
+    }
+    fn private_run(&self, cluster: &str, action: PrivateAction, typed: &str, force: bool) -> Result<String, String> {
+        self.base.gate()?;
+        self.private_preview(cluster, action, force)?;
+        let r = self.private_review(cluster)?;
+        if action.destructive() && typed != r.namespace {
+            return Err(format!("Type the namespace {} exactly to confirm; nothing was changed.", r.namespace));
+        }
+        let (word, call) = match action {
+            PrivateAction::Repair => ("repair", format!("private repair {cluster}")),
+            PrivateAction::Reset => ("reset", format!("private reset {cluster} force={force}")),
+            PrivateAction::Remove { keep_data, remove_registry } => ("remove", format!("private remove {cluster} {} registry={}", if keep_data { "keep-data" } else { "delete-data" }, if remove_registry { "yes" } else { "no" })),
+        };
+        let mut s = self.st();
+        s.calls.push(call);
+        s.progress = vec![format!("Reading the namespace {}", r.namespace), format!("Working on the {word}")];
+        let end = match s.deploy_fails.clone() {
+            Some(e) => Err(e),
+            None => {
+                s.private.retain(|(c, _)| c != cluster);
+                if word == "repair" {
+                    s.private.push((cluster.to_string(), "healthy".into()));
+                }
+                Ok(PlatformFinished { action: format!("platform.store.{word}"), detail: format!("{} on {}", r.namespace, r.cluster_name), words: format!("The private store {} is done on {}.", match word { "repair" => "repair", "reset" => "reset", _ => "removal" }, r.cluster_name) })
+            }
+        };
+        s.finished = Some(end);
+        Ok(format!("Working on the private store on {}: the page says when it is done.", r.cluster_name))
     }
     fn take_progress(&self) -> Vec<String> {
         std::mem::take(&mut self.st().progress)

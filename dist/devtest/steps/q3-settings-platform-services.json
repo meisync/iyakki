@@ -1,0 +1,86 @@
+{
+ "name": "q3: Settings, Platform services (the page is far down the page list: the wheel is used): the two services Gitea and Private store with their kind and `not installed`, a More menu on each, Read again, and Connect an existing service opens the form (Address with an example, Access token kept in the vault and never shown, Where it runs, Namespace, Cancel and Save); Cancel closes it and nothing is saved",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "scroll": "down 50 at 150,500"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "tap": "Platform services"
+  },
+  {
+   "wait": 6000
+  },
+  {
+   "expect-control": "Read again"
+  },
+  {
+   "expect-control": "Gitea"
+  },
+  {
+   "expect-control": "Private store"
+  },
+  {
+   "expect-control": "More (Gitea)"
+  },
+  {
+   "expect-control": "More (Private store)"
+  },
+  {
+   "expect-text": "not installed"
+  },
+  {
+   "tap": "Connect an existing service"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Connect to a service that already runs"
+  },
+  {
+   "expect-text": "https://git.example.org"
+  },
+  {
+   "expect-text": "made in the service; it goes to your vault and is never shown"
+  },
+  {
+   "expect-text": "Outside any cluster"
+  },
+  {
+   "expect-control": "Namespace"
+  },
+  {
+   "expect-control": "Save"
+  },
+  {
+   "tap": "Cancel"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "expect-no-text": "Connect to a service that already runs"
+  },
+  {
+   "expect-control": "Connect an existing service"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

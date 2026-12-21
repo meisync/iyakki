@@ -28,6 +28,7 @@ iyakki-audiodec = { workspace = true }
 iyakki-dash = { workspace = true, features = ["testing"] }
 
 [dependencies]
+iyakki-toolreg = { workspace = true }
 # every app has its own folder in the person's home (F-APPFS-01): the assistant's app_data tools and the standard home folders of a new account (F-SDK-9104, F-SDK-2465)
 iyakki-approot = { path = "../iyakki-approot" }
 log.workspace = true

@@ -61,7 +61,7 @@ pub trait IdePortMore: IdePort {
     /// The facet that builds the deploy tools of a workspace's cluster.
     fn b5(&self) -> Arc<dyn ServicesFacetB5>;
     /// The BOARD app written on the UI SDK when the person chose it for the IDE's Board tab (`board_host::CHOICE_KEY`), else `None` (the usual Board tab).
-    fn board_sdk_tile(&self) -> Option<Box<dyn App>> {
+    fn board_sdk_tile(&self, _workspace: &std::path::Path) -> Option<Box<dyn App>> {
         None
     }
     /// The core's work ledger for the signed-in person, read only here: the Board tab lists the runs of the person's other workspaces (F-IDE-108).
@@ -126,8 +126,8 @@ impl IdePortMore for CxIde<'_> {
     fn features_tile(&self, workspace: &std::path::Path) -> Option<Box<dyn App>> {
         (!strip_hidden_by_testing() && !self.0.session.user.is_empty()).then(|| Box::new(super::sdk_apps::IdeFeaturesTile::for_workspace(&workspace.to_string_lossy())) as Box<dyn App>)
     }
-    fn board_sdk_tile(&self) -> Option<Box<dyn App>> {
-        super::board_host::chosen(&*self.0.core, &self.0.session.user).then(|| Box::new(super::sdk_apps::BoardSdkTile::new()) as Box<dyn App>)
+    fn board_sdk_tile(&self, workspace: &std::path::Path) -> Option<Box<dyn App>> {
+        super::board_host::chosen(&*self.0.core, &self.0.session.user).then(|| Box::new(super::sdk_apps::BoardSdkTile::for_workspace(workspace)) as Box<dyn App>)
     }
     fn work_port(&self) -> Option<Box<dyn iyakki_ui_sdk::work::WorkPort>> {
         (!self.0.session.user.is_empty()).then(|| Box::new(super::work_port::CoreWorkPort::new(self.0.agent.host_probe().work(self.0.data_dir()), &self.0.session.user)) as Box<dyn iyakki_ui_sdk::work::WorkPort>)
@@ -328,8 +328,8 @@ impl IdePortMore for AppCx {
     fn features_tile(&self, workspace: &std::path::Path) -> Option<Box<dyn App>> {
         CxIde(self).features_tile(workspace)
     }
-    fn board_sdk_tile(&self) -> Option<Box<dyn App>> {
-        CxIde(self).board_sdk_tile()
+    fn board_sdk_tile(&self, workspace: &std::path::Path) -> Option<Box<dyn App>> {
+        CxIde(self).board_sdk_tile(workspace)
     }
     fn work_port(&self) -> Option<Box<dyn iyakki_ui_sdk::work::WorkPort>> {
         CxIde(self).work_port()
@@ -723,8 +723,8 @@ mod fake_impls {
                 Box::new(m) as Box<dyn iyakki_ui_sdk::work::WorkPort>
             })
         }
-        fn board_sdk_tile(&self) -> Option<Box<dyn crate::apps::App>> {
-            self.board_sdk.then(|| Box::new(crate::apps::sdk_apps::BoardSdkTile::new()) as Box<dyn crate::apps::App>)
+        fn board_sdk_tile(&self, workspace: &std::path::Path) -> Option<Box<dyn crate::apps::App>> {
+            self.board_sdk.then(|| Box::new(crate::apps::sdk_apps::BoardSdkTile::for_workspace(workspace)) as Box<dyn crate::apps::App>)
         }
         fn agent(&self) -> Arc<dyn AgentApi> {
             self.agent.clone().expect("this test did not give the fake an agent (FakeIdeMore::with_agent)")

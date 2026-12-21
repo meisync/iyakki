@@ -32,6 +32,8 @@ pub enum Out {
     Ctrl(char),
     Nav { dir: NavDir, shift: bool, ctrl: bool },
     Backspace,
+    /// The Delete key (forward delete).
+    Delete,
     /// The pane-switch chord of Ctrl+Alt+Tab (Shift goes back).
     NextPane { back: bool },
 }
@@ -205,7 +207,10 @@ pub enum Base {
     Up,
     Down,
     Backspace,
+    Delete,
     Tab,
+    /// The key left of 1 (Command+` switches windows on a Mac).
+    Grave,
     Other,
 }
 
@@ -229,7 +234,7 @@ pub fn map_chord(profile: Resolved, h: Held, base: Base) -> Mapped {
             Base::Down => Mapped::Keys(vec![Out::Nav { dir: NavDir::End, shift: h.shift, ctrl: true }]),
             // select to the start of the line, then delete the selection
             Base::Backspace => Mapped::Keys(vec![Out::Nav { dir: NavDir::Home, shift: true, ctrl: false }, Out::Backspace]),
-            Base::Tab => Mapped::Keys(vec![Out::NextPane { back: h.shift }]),
+            Base::Tab | Base::Grave => Mapped::Keys(vec![Out::NextPane { back: h.shift }]),
             _ => Mapped::Pass,
         };
     }
@@ -237,6 +242,8 @@ pub fn map_chord(profile: Resolved, h: Held, base: Base) -> Mapped {
         Base::Left => Mapped::Keys(vec![Out::Nav { dir: NavDir::Left, shift: h.shift, ctrl: true }]),
         Base::Right => Mapped::Keys(vec![Out::Nav { dir: NavDir::Right, shift: h.shift, ctrl: true }]),
         Base::Backspace => Mapped::Keys(vec![Out::Nav { dir: NavDir::Left, shift: true, ctrl: true }, Out::Backspace]),
+        // select the word after, then delete the selection
+        Base::Delete => Mapped::Keys(vec![Out::Nav { dir: NavDir::Right, shift: true, ctrl: true }, Out::Delete]),
         _ => Mapped::Pass,
     }
 }
@@ -288,13 +295,14 @@ pub fn meaning(profile: Resolved, h: Held, base: Base) -> Option<&'static str> {
             Base::Up => Some("Top of the document"),
             Base::Down => Some("Bottom of the document"),
             Base::Backspace => Some("Delete to the start of the line"),
-            Base::Tab => Some("Next pane"),
+            Base::Tab | Base::Grave => Some("Next pane"),
             _ => None,
         },
         (Resolved::Mac, _) if h.option => match base {
             Base::Left => Some("Word left"),
             Base::Right => Some("Word right"),
             Base::Backspace => Some("Delete the word before"),
+            Base::Delete => Some("Delete the word after"),
             _ => None,
         },
         (_, Base::Letter(c)) if h.control => by_letter(c, h.shift),

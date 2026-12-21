@@ -20,6 +20,10 @@ fi
 case ":${GIT_CEILING_DIRECTORIES:-}:" in *":$TMPDIR:"*) ;; *) export GIT_CEILING_DIRECTORIES="${GIT_CEILING_DIRECTORIES:+$GIT_CEILING_DIRECTORIES:}$TMPDIR" ;; esac
 # Disk guard (2026-11-12: a full disk crashed the editor and the agents): incremental compile data grew to hundreds of GB, so the release
 # scripts compile without it, and a build refuses to start when the disk holds less than IYAKKI_MIN_FREE_GB (default 40) free.
+# 2026-12-18 (KI-42303): where cargo puts the binaries. With CARGO_TARGET_DIR set (a shared build disk) they are NOT under the checkout's target/.
+iyakki_target_dir() {
+  case "${CARGO_TARGET_DIR:-}" in "") echo "$ROOT/target" ;; /*) echo "$CARGO_TARGET_DIR" ;; *) echo "$ROOT/$CARGO_TARGET_DIR" ;; esac
+}
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 iyakki_free_gb() { df -Pk "${1:-$ROOT}" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}'; }
 iyakki_require_free_disk() {

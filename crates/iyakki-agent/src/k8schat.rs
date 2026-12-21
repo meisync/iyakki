@@ -80,10 +80,34 @@ fn pick(be: &dyn Backend, args: &Value) -> Result<Cluster1, String> {
     }
 }
 
+/// KI-48312: a kind written the way a person or model writes it: plural, singular (`deployment`), the API name (`Deployment`) or kubectl's short name (`svc`, `cm`, `ing`).
+pub fn lenient_kind(k: &str) -> Option<Kind> {
+    let k = k.trim().to_lowercase();
+    if let Some(x) = Kind::from_resource(&k) {
+        return Some(x);
+    }
+    let short = match k.as_str() {
+        "po" => "pods",
+        "deploy" => "deployments",
+        "sts" => "statefulsets",
+        "ds" => "daemonsets",
+        "rs" => "replicasets",
+        "svc" => "services",
+        "ing" => "ingresses",
+        "cm" => "configmaps",
+        "pvc" => "persistentvolumeclaims",
+        "sa" => "serviceaccounts",
+        "ns" => "namespaces",
+        "no" => "nodes",
+        other => other,
+    };
+    Kind::ALL.iter().copied().find(|x| x.resource() == short || x.api_kind().to_lowercase() == short || x.resource().strip_suffix('s') == Some(short) || x.resource().strip_suffix("es") == Some(short))
+}
+
 fn kind_of(args: &Value, default: Option<Kind>) -> Result<Kind, String> {
     match Some(text(args, "kind")).filter(|k| !k.is_empty()) {
         None => default.ok_or_else(|| "give the kind (pods, deployments, services ...)".to_string()),
-        Some(k) => Kind::from_resource(k).ok_or_else(|| format!("`{k}` is not a kind of object this screen knows (try pods, deployments, services, nodes, namespaces)")),
+        Some(k) => lenient_kind(k).ok_or_else(|| format!("`{k}` is not a kind of object this screen knows (try pods, deployments, services, ingresses, configmaps, jobs, nodes, namespaces)")),
     }
 }
 
@@ -189,9 +213,13 @@ pub fn read(be: &dyn Backend, name: &str, args: &Value) -> Result<String, String
 /// The model's action for a `k8s_change` call, with the cluster it is for.
 fn parse(be: &dyn Backend, args: &Value) -> Result<(Cluster1, Action), String> {
     let c = pick(be, args)?;
-    let (ns, name) = (text(args, "namespace").to_string(), text(args, "name").to_string());
+    let (mut ns, name) = (text(args, "namespace").to_string(), text(args, "name").to_string());
     if name.is_empty() {
         return Err("give the object's name".into());
+    }
+    // KI-48312: no namespace named: the developer namespace of this computer, the one apply, k8s_run and k8s_read use
+    if ns.is_empty() && !matches!(text(args, "action"), "cordon" | "uncordon") {
+        ns = be.default_namespace(&c.id)?.unwrap_or_default();
     }
     let action = text(args, "action");
     let kind = |default: Option<Kind>| kind_of(args, default);
@@ -208,6 +236,12 @@ fn parse(be: &dyn Backend, args: &Value) -> Result<(Cluster1, Action), String> {
         other => return Err(format!("`action` is restart, scale, delete_pod, cordon, uncordon or delete, not `{other}`")),
     };
     a.validate()?;
+    // the system namespaces of the cluster are never changed by chat (the objects a chat makes live in the person's own namespaces)
+    if let Action::Restart { ns, .. } | Action::Scale { ns, .. } | Action::DeletePod { ns, .. } | Action::Delete { ns, .. } = &a {
+        if ["kube-system", "kube-public", "kube-node-lease"].contains(&ns.as_str()) {
+            return Err(format!("`{ns}` is a system namespace of the cluster: the chat changes objects in the developer namespace and the person's own namespaces only"));
+        }
+    }
     if !matches!(a, Action::Cordon { .. } | Action::Uncordon { .. }) && matches!(&a, Action::Restart { ns, .. } | Action::Scale { ns, .. } | Action::DeletePod { ns, .. } | Action::Delete { ns, .. } if ns.is_empty()) {
         return Err("give the object's `namespace`".into());
     }
@@ -222,7 +256,11 @@ pub fn card(be: &dyn Backend, args: &Value) -> Result<String, String> {
         Confirm::TypeName(n) => format!("\nThis removes `{n}` for good; your yes here is the confirmation (the screen asks for the name typed)."),
         Confirm::Click => String::new(),
     };
-    Ok(format!("{}\nOn the cluster “{}”.\n{}{extra}", a.title(), c.name, a.warning(true)))
+    let ns_line = match &a {
+        Action::Restart { ns, .. } | Action::Scale { ns, .. } | Action::DeletePod { ns, .. } | Action::Delete { ns, .. } => format!("\nIn the namespace {ns}."),
+        _ => String::new(),
+    };
+    Ok(format!("{}\nOn the cluster “{}”.{ns_line}\n{}{extra}", a.title(), c.name, a.warning(true)))
 }
 
 /// Run an approved change. The result is the model's own one-line result.

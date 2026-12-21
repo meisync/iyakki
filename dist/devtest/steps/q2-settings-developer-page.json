@@ -1,0 +1,47 @@
+{
+ "name": "q2: The top-bar developer-mode button opens Settings on the Developer mode page: Overview, Paired, Activity log, Update and Config, the number of paired computers and log entries, the update line (nothing waits for a restart) and Developer mode is on; nothing is switched",
+ "steps": [
+  {
+   "tap": "developer mode on"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Developer mode is on"
+  },
+  {
+   "expect-control": "Paired"
+  },
+  {
+   "expect-control": "Activity log"
+  },
+  {
+   "expect-control": "Update"
+  },
+  {
+   "expect-control": "Config"
+  },
+  {
+   "expect-text": "1 computer"
+  },
+  {
+   "expect-text": "entries"
+  },
+  {
+   "expect-text": "nothing waits for a restart"
+  },
+  {
+   "expect-text": "Overview"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

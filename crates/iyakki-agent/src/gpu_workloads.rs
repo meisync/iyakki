@@ -165,7 +165,7 @@ spec:
   containers:
     - name: nvidia-smi
       image: {img}
-      command: [\"nvidia-smi\"]
+      command: [\"sh\", \"-c\", \"nvidia-smi && echo {mark} && nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader\"]
       resources:
         limits:
           {res}: 1
@@ -173,8 +173,45 @@ spec:
         ns = NAMESPACE,
         m = managed(),
         img = crate::gpu_nvidia::CUDA_BASE_IMAGE,
-        res = NVIDIA_RESOURCE
+        res = NVIDIA_RESOURCE,
+        mark = CSV_MARK
     )
+}
+
+/// The line the NVIDIA smoke pod prints between the table of `nvidia-smi` and its CSV query.
+pub const CSV_MARK: &str = "---iyakki-gpu-csv---";
+
+/// One card as `nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader` says it (`NVIDIA GeForce MX570 A, 4096 MiB, 12 MiB`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SmiCard {
+    pub name: String,
+    pub total_mib: u64,
+    pub used_mib: u64,
+}
+
+impl SmiCard {
+    /// Name and memory for the page and the marker.
+    pub fn words(&self) -> String {
+        format!("{}, {} MiB", self.name, self.total_mib)
+    }
+}
+
+/// The cards of the CSV text (lines that are not `name, N MiB, N MiB` are skipped).
+pub fn parse_smi_csv(text: &str) -> Vec<SmiCard> {
+    let mib = |t: &str| t.trim().strip_suffix("MiB").and_then(|n| n.trim().parse::<u64>().ok());
+    text.lines()
+        .filter_map(|l| {
+            let mut p = l.rsplitn(3, ',');
+            let used = mib(p.next()?)?;
+            let total = mib(p.next()?)?;
+            Some(SmiCard { name: p.next()?.trim().to_string(), total_mib: total, used_mib: used })
+        })
+        .collect()
+}
+
+/// The first card of a smoke log that has the CSV part.
+pub fn smi_card(log: &str) -> Option<SmiCard> {
+    parse_smi_csv(log.split_once(CSV_MARK)?.1).into_iter().next()
 }
 
 /// The pod a smoke test creates, by path.
@@ -199,6 +236,9 @@ pub fn smoke_ok(g: Gpu, log: &str) -> Result<String, String> {
         }
         Gpu::Nvidia => {
             if log.contains("NVIDIA-SMI") && log.contains(crate::gpu_nvidia::NVIDIA_VERSION) {
+                if let Some(c) = smi_card(log) {
+                    return Ok(c.words());
+                }
                 let name = log.lines().find(|l| l.contains("NVIDIA GeForce") || l.contains("NVIDIA RTX") || l.contains("NVIDIA A") || l.contains("NVIDIA L")).map(|l| l.trim().trim_matches('|').trim().to_string());
                 Ok(name.unwrap_or_else(|| format!("nvidia-smi answered (driver {})", crate::gpu_nvidia::NVIDIA_VERSION)))
             } else if log.contains("NVIDIA-SMI") {

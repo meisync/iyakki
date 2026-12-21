@@ -431,6 +431,47 @@ mod tests {
         assert!(j(d.call("lesson_write", &format!(r#"{{"plan":"{}","n":1,"level":0}}"#, plan.id), &a))["error"].as_str().unwrap().contains("LEARN app on the computer"));
     }
 
+    /// F-SDK-3603 (whole wire over real study files, 2026-12-20): the tile's end (`CoreLessons`, what the WASM tile carries) and the host's end (`LearnDomain` over the real
+    /// `StudyLessons` and a real `StudyStore` on disk) are joined by the wire's text only. A saved lesson written in the study files crosses to the page, a tick of a day
+    /// reaches the same file the chat reads, a write and a question are refused in the words the person reads, and an unknown plan or day is none. Nothing is made up
+    /// but the empty plan port beside it. To remove: delete this test.
+    #[test]
+    fn the_tiles_end_reads_a_saved_lesson_and_ticks_a_day_through_the_wire_over_the_real_study_files() {
+        use iyakki_sdk_tile::kit::Source;
+        use iyakki_sdk_tile::lesson::CoreLessons;
+        use iyakki_sdk_tile::ports::Shared;
+        use iyakki_shared::studylesson::{Lesson, Section};
+        use iyakki_ui_sdk::lesson::LessonPort;
+        struct Wire(LearnDomain);
+        impl Source for Wire {
+            fn call(&mut self, domain: &str, method: &str, json: &str) -> Result<String, String> {
+                assert_eq!(domain, "learn");
+                self.0.call(method, json, &|_: &str, _: &str| {})
+            }
+        }
+        let dir = crate::testdir::unique("iyakki-learn-lessons", "wire");
+        let st = Arc::new(iyakki_shared::study::StudyStore::new(&dir.join("study")));
+        let spec = iyakki_shared::study::PlanSpec { topic: "Loops".into(), unit: "days".into(), count: 1, start: Some("2026-10-15".into()), sessions: vec![("Day one".into(), "notes".into())], ..Default::default() };
+        let plan = st.create_plan("amy", &spec, 1_792_000_000, &iyakki_clock::Zone::utc()).unwrap();
+        let lesson = Lesson { plan: plan.id.clone(), session: 1, level: 0, created: 1, sections: vec![Section { title: "Explanation".into(), text: "A loop repeats.".into(), pics: vec![] }], pictures: vec![], qa: vec![] };
+        st.save_lesson("amy", &plan.id, 1, &lesson, &[]).unwrap();
+        let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(|_, _| {});
+        let host = LearnDomain::new(Box::new(Bare)).with_lessons(Box::new(StudyLessons::new(st.clone(), "amy", audit)));
+        let mut tile = CoreLessons::new(Shared::new(Wire(host)));
+        let got = tile.saved(&plan.id, 1).expect("the saved lesson crosses the wire");
+        assert_eq!((got.sections.len(), got.sections[0].text.as_str()), (1, "A loop repeats."));
+        assert!(tile.saved(&plan.id, 2).is_none() && tile.saved("no-such-plan", 1).is_none(), "a day or a plan that is not there is none");
+        tile.set_done(&plan.id, 1, true).unwrap();
+        assert!(st.plans("amy")[0].sessions[0].done, "the tick reached the study file the chat reads");
+        tile.set_done(&plan.id, 1, false).unwrap();
+        assert!(!st.plans("amy")[0].sessions[0].done, "and back");
+        for e in [tile.model_ready().unwrap_err(), tile.write(&plan.id, 1, 0).unwrap_err(), tile.ask(&plan.id, 1, "why?").unwrap_err()] {
+            assert!(e.contains("LEARN app on the computer"), "{e}");
+        }
+        assert!(tile.poll().is_empty(), "nothing is being written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// F-SDK-7705 (test first): the pictures of a saved lesson are drawn by the web service (through the leaf decoder `iyakki-picdecode`), the pixels travel as plain RGBA
     /// on the existing `lesson_picture` call (no new image format), a picture of a lesson that is not there, a name that leaves the lesson's folder and bytes that are no
     /// picture are none, and a picture of the lesson being written (not saved yet) is drawn too.
@@ -543,6 +584,48 @@ mod tests {
             let got = events(&mut p, |e| matches!(e, LessonEvent::AskDone(_)));
             assert!(got.iter().any(|e| matches!(e, LessonEvent::AskDone(Ok(_)))), "{got:?}");
             assert_eq!(st.lesson("amy", &plan, 1).unwrap().qa.len(), 1, "the question is kept with the lesson");
+        }
+
+        /// F-SDK-7704 (real chat backend over a real socket, 2026-12-20): the same lesson writer, but its chat is the services' REAL chat backend talking HTTP over a real loopback
+        /// socket to a model server (the loopback model is the true edge: a model is not on this computer). The request that reaches the socket names the plan's topic, the
+        /// answer grows into the lesson and is saved as the real study file; a question is a second request and is kept with the lesson. To remove: delete this test.
+        #[test]
+        fn a_lesson_is_written_and_a_question_answered_by_the_real_chat_backend_over_a_real_socket_and_kept_in_the_real_study_files() {
+            use crate::providers::{Kind, ProviderCfg};
+            let dir = crate::testdir::unique("iyakki-learn-write", "real-socket");
+            let st = Arc::new(iyakki_shared::study::StudyStore::new(&dir.join("study")));
+            let spec = iyakki_shared::study::PlanSpec { topic: "Loops".into(), unit: "days".into(), count: 1, start: Some("2026-10-15".into()), sessions: vec![("Day one".into(), "notes".into())], ..Default::default() };
+            let plan = st.create_plan("amy", &spec, 1_792_000_000, &iyakki_clock::Zone::utc()).unwrap();
+            let quick: Arc<dyn iyakki_proxy::Upstream> = Arc::new(iyakki_proxy::https::UreqUpstream::with_timeout(std::time::Duration::from_secs(10)));
+            let svc = crate::services::Services::open(&dir.join("svc"), quick.clone(), quick).unwrap();
+            let (url, seen) = crate::testfix::loopback_model("## Explanation\nA **loop** repeats work.\n## Recap\nLoops repeat.");
+            {
+                let mut cfg = svc.settings.lock().unwrap();
+                let mut pc = ProviderCfg::new("local", Kind::Compat);
+                pc.base_url = Some(url);
+                pc.models = vec!["m".into()];
+                cfg.upsert_provider(pc).unwrap();
+                cfg.set_chat(Some(crate::settings::ModelChoice { provider: "local".into(), model: "m".into() })).unwrap();
+            }
+            let audit: Arc<dyn Fn(&str, &str) + Send + Sync> = Arc::new(|_, _| {});
+            let mut p = StudyLessons::new(st.clone(), "amy", audit).with_writer(svc.chat_backend(), Arc::new(Host(st.clone())), Arc::new(Kit(ready())));
+            let plan_id = plan.id.clone();
+            p.write(&plan_id, 1, 0).unwrap();
+            let got = events(&mut p, |e| matches!(e, LessonEvent::Done(_)));
+            let Some(LessonEvent::Done(Ok(l))) = got.iter().find(|e| matches!(e, LessonEvent::Done(_))) else { panic!("{got:?}") };
+            assert_eq!(l.sections[0].text, "A loop repeats work.");
+            assert_eq!(st.lesson("amy", &plan_id, 1).unwrap().sections.len(), 2, "the lesson is the real file of the study folder");
+            {
+                let s = seen.lock().unwrap();
+                assert_eq!(s.len(), 1, "one request to the model");
+                assert!(s[0].0.starts_with("POST /v1/chat/completions") && s[0].1.contains("Loops"), "{:?}", s[0]);
+            }
+            p.ask(&plan_id, 1, "why does it stop?").unwrap();
+            let got = events(&mut p, |e| matches!(e, LessonEvent::AskDone(_)));
+            assert!(got.iter().any(|e| matches!(e, LessonEvent::AskDone(Ok(_)))), "{got:?}");
+            assert_eq!(seen.lock().unwrap().len(), 2, "the question is a second request");
+            assert!(seen.lock().unwrap()[1].1.contains("why does it stop?"));
+            assert_eq!(st.lesson("amy", &plan_id, 1).unwrap().qa.len(), 1, "the question is kept with the lesson");
         }
 
         #[test]

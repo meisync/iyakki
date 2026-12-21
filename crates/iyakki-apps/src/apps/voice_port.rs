@@ -6,11 +6,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use iyakki_agent_api::pending::PendingWaker;
-use iyakki_agent_api::{DirectVoice, MineWorker, SpeechKit, VoiceDeskFacet};
+use iyakki_agent_api::{DirectVoice, SpeechKit, VoiceDeskFacet};
 use iyakki_shared::dictfix;
 use iyakki_shared::voice::{SpeechEngine, VoiceSettings};
 use iyakki_shared::voicedesk::Recorders;
-use super::voice_types::{Fixer, VoicePort};
+use super::voice_types::{Fixer, Spawned, VoicePort};
 
 use super::AppCx;
 
@@ -107,10 +107,31 @@ impl VoicePort for CxPort<'_> {
     fn pending_waker(&self) -> Option<Box<dyn PendingWaker>> {
         self.0.pendingapi().pending_waker(&self.0.session.user, "", None)
     }
-    fn spawn_assistant(&self, recorders: Arc<dyn Recorders>) -> Option<Box<dyn MineWorker>> {
+    fn spawn_assistant(&self, recorders: Arc<dyn Recorders>) -> Result<Spawned, String> {
+        // the core starts it (the split UI program has no agent, and its own copy of the start answered nothing: KI-24700); a core that does not serve it
+        // answers `Ok(None)` and the worker is made here as before
+        let user = &self.0.session.user;
+        match self.0.b4().voice_assistant_model(user) {
+            Ok(model) => return Ok(Spawned { worker: self.0.b4().voice_assistant_start(user)?, model }),
+            Err(e) if e == iyakki_agent_api::facets_b4::MINE_NOT_SERVED => {
+                if !self.0.services.is_real() {
+                    return Err("This core did not serve My IYAKKI (the assistant runs in the core). Update the core, then try again.".into());
+                }
+            }
+            Err(e) => return Err(e),
+        }
+        // the program that holds the agent itself (one program): the same model rule as the core's
+        let chip = self.0.core.app_data().get(&self.0.session.user, "chat", "model");
+        let facts = iyakki_shared::minefacts::facts(self.0.settings().lock().unwrap_or_else(|e| e.into_inner()).get(), chip);
+        let pick = iyakki_shared::minemodel::pick(&facts)?;
+        let chat = if pick.named { self.0.chat_backend_for(iyakki_shared::settings::ModelChoice { provider: pick.provider.clone(), model: pick.model.clone() }) } else { self.0.chat.clone() };
         let audit = self.0.audit.clone();
         let audit_line: Arc<dyn Fn(&str, &str, &str) + Send + Sync> = Arc::new(move |u, a, d| audit.record(u, a, d));
-        self.0.b4().voice_assistant_spawn(&self.0.session.user, self.0.session.policy.clone(), self.0.host.clone(), self.0.mcp_servers.clone(), self.0.chat.clone(), audit_line, recorders)
+        self.0
+            .b4()
+            .voice_assistant_spawn(&self.0.session.user, self.0.session.policy.clone(), self.0.host.clone(), self.0.mcp_servers.clone(), chat, audit_line, recorders, None)
+            .map(|worker| Spawned { worker, model: pick.line() })
+            .ok_or_else(|| "The assistant could not be started: this computer's speech or agent part is not available.".to_string())
     }
     fn tile_recording(&self) -> Arc<dyn Fn(bool) + Send + Sync> {
         Arc::new(iyakki_shared::wakeshare::set_tile_recording)

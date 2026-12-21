@@ -1,49 +1,62 @@
-iyakki-display-list 1 360 740
+iyakki-display-list 3 360 740
 grad 0 0 360 740 16181fff 0b0c11ff
 text 12 8 17 eaedf4ff bold Tales
 hit 12 8 336 22.95 0 text Tales
 text 12 38.95 13 74d6a0ff regular Drew%202%20pictures.
 hit 12 38.95 336 24 13 button Dismiss%20message
 clip 12 64.5 336 663.5
-rrect 12 64.5 63.8 24 8 f0c068ff
-text 26.5 69 15 000000ff bold Read
-hit 12 64.5 63.8 24 4 button Read
-rrect 79.8 64.5 116 24 8 15171fff
-text 94.3 69 15 9ea5b7ff bold Save%20story
-hit 79.8 64.5 116 24 8 button Save%20story
-rrect 12 92.5 220.4 24 8 1c1f28ff
-text 26.5 97 15 eaedf4ff bold Remove%20from%20favourites
-hit 12 92.5 220.4 24 9 button Remove%20from%20favourites
-rrect 236.4 92.5 98.6 24 8 1c1f28ff
-text 250.9 97 15 eaedf4ff bold Make%20PDF
-hit 236.4 92.5 98.6 24 10 button Make%20PDF
-rrect 12 120.5 133.4 24 8 ff8080ff
-text 26.5 125 15 000000ff bold Delete%20story
-hit 12 120.5 133.4 24 11 button Delete%20story
-rrect 149.4 120.5 107.299995 24 8 1c1f28ff
-text 163.9 125 15 eaedf4ff bold Change%20it
-hit 149.4 120.5 107.299995 24 430 button Change%20it
-rrect 260.69998 120.5 63.8 24 8 1c1f28ff
-text 275.19998 125 15 eaedf4ff bold Back
-hit 260.69998 120.5 63.8 24 12 button Back
-text 12 152.5 17 eaedf4ff bold The%20Little%20Lantern
-text 12 183.45 14 eaedf4ff regular Once%20a%20small%20lantern%20lived%20on%20a%20hill.%20It
-text 12 202.34999 14 eaedf4ff regular was%20afraid%20of%20the%20dark.
-text 12 229.24998 14 eaedf4ff regular One%20night%20a%20moth%20came%20and%20sat%20on%20its%20glass.
-text 12 248.14998 14 eaedf4ff regular They%20became%20friends.
-text 12 275.05 13 acb2c2ff bold Pictures
-text 12 296.59998 13 acb2c2ff regular 2%20pictures%20for%202%20paragraphs%3A%20100%25%20of%20the%20story
-text 12 314.14996 13 acb2c2ff regular is%20covered%20by%20pictures.
-text 12 335.69998 14 eaedf4ff regular 1.%20Once%20a%20small%20lantern%20lived%20on%20a%20hill.%20It
-text 12 354.59998 14 eaedf4ff regular %28drawn%2C%20built-in%29
-text 12 377.49997 14 eaedf4ff regular 2.%20One%20night%20a%20moth%20came%20and%20sat%20on%20its%20gla
-text 12 396.39996 14 eaedf4ff regular %28drawn%2C%20built-in%29
-rrect 12 419.29996 98.6 24 8 1c1f28ff
-text 26.5 423.79996 15 eaedf4ff bold Redraw%201
-hit 12 419.29996 98.6 24 441 button Redraw%201
-rrect 114.6 419.29996 98.6 24 8 1c1f28ff
-text 129.1 423.79996 15 eaedf4ff bold Redraw%202
-hit 114.6 419.29996 98.6 24 442 button Redraw%202
-text 12 451.29996 13 acb2c2ff bold Picture%20log
-text 12 472.84995 13 acb2c2ff regular Drew%202%20pictures.
+rrect 12 64.5 24 24 8 f0c068ff
+path 000000ff - 0 M19.71:69.87;L29.85:76.5;L19.71:83.13;Z
+hit 12 64.5 24 24 4 button Read
+rrect 48 64.5 24 24 8 15171fff
+path - 9ea5b7ff 1.5 M54.15:69.48;L65.85:69.48;Q67.020004:69.48:67.020004:70.65;L67.020004:82.35;Q67.020004:83.520004:65.85:83.520004;L54.15:83.520004;Q52.98:83.520004:52.98:82.35;L52.98:70.65;Q52.98:69.48:54.15:69.48;Z
+path - 9ea5b7ff 1.5 M56.49:69.48;L63.510002:69.48;Q63.9:69.48:63.9:69.87;L63.9:73.77;Q63.9:74.16:63.510002:74.16;L56.49:74.16;Q56.1:74.16:56.1:73.77;L56.1:69.87;Q56.1:69.48:56.49:69.48;Z
+path - 9ea5b7ff 1.5 M56.49:77.67;L63.510002:77.67;Q63.9:77.67:63.9:78.06;L63.9:83.130005;Q63.9:83.520004:63.510002:83.520004;L56.49:83.520004;Q56.1:83.520004:56.1:83.130005;L56.1:78.06;Q56.1:77.67:56.49:77.67;Z
+hit 48 64.5 24 24 8 button Save%20story
+rrect 76 64.5 24 24 8 f0c068ff
+path - 000000ff 1.5 M88:83.325;C80.2:77.475:81.175:70.65:85.075:70.65;C87.025:70.65:88:72.21:88:72.99;C88:72.21:88.975:70.65:90.925:70.65;C94.825:70.65:95.8:77.475:88:83.325;Z
+hit 76 64.5 24 24 9 button Remove%20from%20favourites
+rrect 104 64.5 24 24 8 1c1f28ff
+path - eaedf4ff 1.5 M110.54:68.7;L118.34:68.7;L122.24:72.6;L122.24:84.3;L110.54:84.3;Z
+path - eaedf4ff 1.5 M118.34:68.7;L118.34:72.6;L122.24:72.6
+path - eaedf4ff 1.5 M112.88:77.475;L119.9:77.475
+path - eaedf4ff 1.5 M112.88:80.79;L119.9:80.79
+hit 104 64.5 24 24 10 button Make%20PDF
+rrect 132 64.5 24 24 8 1c1f28ff
+path - eaedf4ff 1.5 M138.54001:81.96;L139.70999:78.06;L147.12:70.65;L149.85:73.38;L142.44:80.79;Z
+path - eaedf4ff 1.5 M145.56:72.21;L148.29001:74.94
+path - eaedf4ff 1.5 M138.15:83.91;L144:83.91
+hit 132 64.5 24 24 430 button Change%20it
+rrect 168 64.5 24 24 8 1c1f28ff
+path - eaedf4ff 1.5 M182.925:70.65;L177.075:76.5;L182.925:82.35
+hit 168 64.5 24 24 12 button Back
+rrect 196 64.5 24 24 8 ff8080ff
+path - 000000ff 1.5 M200.98:71.82;L215.02:71.82
+path - 000000ff 1.5 M205.66:71.82;L205.66:69.48;L210.34:69.48;L210.34:71.82
+path - 000000ff 1.5 M202.93:71.82;L203.71:83.91;L212.29001:83.91;L213.07:71.82
+path - 000000ff 1.5 M206.44:74.94;L206.44:80.79
+path - 000000ff 1.5 M209.56:74.94;L209.56:80.79
+hit 196 64.5 24 24 11 button Delete%20story
+rrect 42 69.3 1 14.400001 0 9ea5b7ff
+rrect 162 69.3 1 14.400001 0 9ea5b7ff
+text 12 124.5 17 eaedf4ff bold The%20Little%20Lantern
+text 12 155.45 14 eaedf4ff regular Once%20a%20small%20lantern%20lived%20on%20a%20hill.%20It
+text 12 174.35 14 eaedf4ff regular was%20afraid%20of%20the%20dark.
+text 12 201.25 14 eaedf4ff regular One%20night%20a%20moth%20came%20and%20sat%20on%20its%20glass.
+text 12 220.15 14 eaedf4ff regular They%20became%20friends.
+text 12 247.04999 13 acb2c2ff bold Pictures
+text 12 268.59998 13 acb2c2ff regular 2%20pictures%20for%202%20paragraphs%3A%20100%25%20of%20the%20story
+text 12 286.15 13 acb2c2ff regular is%20covered%20by%20pictures.
+text 12 307.7 14 eaedf4ff regular 1.%20Once%20a%20small%20lantern%20lived%20on%20a%20hill.%20It
+text 12 326.6 14 eaedf4ff regular %28drawn%2C%20built-in%29
+text 12 349.5 14 eaedf4ff regular 2.%20One%20night%20a%20moth%20came%20and%20sat%20on%20its%20gla
+text 12 368.4 14 eaedf4ff regular %28drawn%2C%20built-in%29
+rrect 12 391.3 98.6 24 8 1c1f28ff
+text 26.5 395.8 15 eaedf4ff bold Redraw%201
+hit 12 391.3 98.6 24 441 button Redraw%201
+rrect 114.6 391.3 98.6 24 8 1c1f28ff
+text 129.1 395.8 15 eaedf4ff bold Redraw%202
+hit 114.6 391.3 98.6 24 442 button Redraw%202
+text 12 423.3 13 acb2c2ff bold Picture%20log
+text 12 444.84998 13 acb2c2ff regular Drew%202%20pictures.
 endclip

@@ -16,7 +16,7 @@
 
 use iyakki_sdk_tile::kit::Source;
 use iyakki_sdk_tile::ports::Shared;
-use iyakki_ui_sdk::system::{ClusterHealth, DiskLine, LiveRun, MineLine, ProcLine, Snapshot, SystemPort, WasmTask};
+use iyakki_ui_sdk::system::{ClusterHealth, DiskLine, LiveRun, MineLine, ProcLine, Snapshot, SystemPort, ThreadLine, WasmTask};
 use serde_json::{json, Value};
 
 /// The door refused or did not answer.
@@ -116,7 +116,8 @@ fn snapshot_of(v: &Value) -> Snapshot {
             last_restart_reason: text(&c, "last_restart_reason"),
             checked_at: i64_of(&c, "checked_at"),
         },
-        procs: list(v, "procs").iter().map(|p| ProcLine { pid: u64_of(p, "pid") as u32, user: text(p, "user"), name: text(p, "name"), cpu: f64_of(p, "cpu") as f32, rss: u64_of(p, "rss"), service: text(p, "service"), protected: text(p, "protected") }).collect(),
+        procs: list(v, "procs").iter().map(|p| ProcLine { pid: u64_of(p, "pid") as u32, user: text(p, "user"), name: text(p, "name"), cpu: f64_of(p, "cpu") as f32, rss: u64_of(p, "rss"), service: text(p, "service"), protected: text(p, "protected"), io_read: f64_of(p, "io_read"), io_write: f64_of(p, "io_write") }).collect(),
+        threads: list(v, "threads").iter().map(|t| ThreadLine { tid: u64_of(t, "tid") as u32, name: text(t, "name"), cpu: f64_of(t, "cpu") as f32 }).collect(),
         runs: list(v, "runs").iter().map(|r| LiveRun { id: text(r, "id"), user: text(r, "user"), prompt: text(r, "prompt"), started: i64_of(r, "started"), pending: u64_of(r, "pending") as usize, steps: u64_of(r, "steps") as usize, tokens: u64_of(r, "tokens"), last: text(r, "last") }).collect(),
         wasm: list(v, "wasm").iter().map(|w| WasmTask { id: u64_of(w, "id"), user: text(w, "user"), entry: text(w, "entry"), bytes: u64_of(w, "bytes") as usize, started: i64_of(w, "started") }).collect(),
         mine: list(v, "mine").iter().map(|m| MineLine { pid: u64_of(m, "pid") as u32, name: text(m, "name"), owner: text(m, "owner"), what: text(m, "what"), net: text(m, "net"), protected: text(m, "protected") }).collect(),
@@ -214,8 +215,8 @@ mod tests {
                 "disks": [{ "label": "Data disk", "free": 120, "total": 500 }], "net": [125.0, 40.0], "disk_io": [2.0, 1.0], "mac": null,
                 "host_name": "iyakki-30ed15", "about": "IYAKKI", "gpu": ["AMD Radeon"], "sound": "speakers",
                 "cluster": { "installed": true, "state": "running", "line": "dev cluster running", "failed_reason": "", "data_bytes": 1000, "disk_pct": 41, "restarts": 2, "last_restart_reason": "update", "checked_at": 1800000000 },
-                "procs": [{ "pid": 1, "user": "root", "name": "init", "cpu": 0.5, "rss": 4096, "service": "", "protected": "it is the system itself" }],
-                "runs": [{ "id": "r1", "user": "ada", "prompt": "Summarise", "started": 5, "pending": 1, "steps": 7, "tokens": 1200, "last": "thinking" }],
+                "procs": [{ "pid": 1, "user": "root", "name": "init", "cpu": 0.5, "rss": 4096, "service": "", "protected": "it is the system itself", "io_read": 10.0, "io_write": 177766.4 }],
+                "threads": [{ "tid": 33, "name": "audio-out", "cpu": 92.0 }], "runs": [{ "id": "r1", "user": "ada", "prompt": "Summarise", "started": 5, "pending": 1, "steps": 7, "tokens": 1200, "last": "thinking" }],
                 "wasm": [{ "id": 3, "user": "ada", "entry": "tile", "bytes": 2048, "started": 9 }],
                 "mine": [{ "pid": 2201, "name": "python3", "owner": "ada", "what": "python3 build.py", "net": "2 connections", "protected": "" }],
                 "hardware": ["00:00.0 host bridge"]
@@ -241,6 +242,8 @@ mod tests {
         assert_eq!((s.disks[0].label.as_str(), s.disks[0].free, s.net, s.disk_io), ("Data disk", 120, (125.0, 40.0), (2.0, 1.0)));
         assert_eq!((s.cluster.state.as_str(), s.cluster.disk_pct, s.cluster.data_bytes, s.cluster.restarts, s.cluster.checked_at), ("running", Some(41), Some(1000), 2, 1_800_000_000));
         assert_eq!((s.procs[0].pid, s.procs[0].protected.as_str()), (1, "it is the system itself"));
+        assert_eq!((s.procs[0].io_read, s.procs[0].io_write), (10.0, 177766.4), "the disk rates reach the app");
+        assert_eq!((s.threads[0].name.as_str(), s.threads[0].cpu), ("audio-out", 92.0), "the core's busiest thread reaches the app");
         assert_eq!((s.runs[0].id.as_str(), s.runs[0].pending, s.runs[0].tokens), ("r1", 1, 1200));
         assert_eq!((s.wasm[0].id, s.wasm[0].bytes), (3, 2048));
         assert_eq!((s.mine[0].pid, s.mine[0].net.as_str()), (2201, "2 connections"));

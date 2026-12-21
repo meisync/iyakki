@@ -439,7 +439,9 @@ impl ServicesHandle for Services {
         self.devtools.clone()
     }
     fn ext_status(&self) -> Arc<dyn iyakki_agent_api::ExtStatusApi> {
-        Arc::new(self.ext_status.clone())
+        // KI-37000: the screen program sends its settings copy back with every look, and the person's home and vault login are never serialised;
+        // the core looks with its own current settings
+        Arc::new(CoreExtStatus { svc: self.arc() })
     }
     fn secret_requests(&self) -> Arc<dyn iyakki_agent_api::SecretRequestsApi> {
         self.secret_requests.clone()
@@ -607,6 +609,10 @@ impl ServicesHandle for Services {
     fn fetch_provider_models(&self, provider: &str) -> Result<Vec<String>, String> {
         Services::fetch_provider_models(self, provider)
     }
+    fn gemini_ping(&self, user: &str, model: &str, key_ref: &str, tier: iyakki_shared::gemini::Tier) -> Result<String, String> {
+        iyakki_shared::gemini::allowed(Services::dir(self), user)?;
+        iyakki_shared::gemini::ping(model, key_ref, tier, &self.secrets, Services::slow_upstream(self).as_ref())
+    }
     fn hw_volume_check(&self, card: u32, device: u32, control: &str) -> Result<String, String> {
         Services::hw_volume_check(self, card, device, control)
     }
@@ -624,6 +630,24 @@ impl ServicesHandle for Services {
     }
     fn modelhost_add(&self, n: &NewHost, report: &TestReport) -> Result<Host, String> {
         iyakki_agent_api::ServicesB7::modelhost_add(self, n, report)
+    }
+    fn modelhost_test(&self, host_id: &str) -> Result<TestReport, String> {
+        use iyakki_shared::modelhost::{Hosts, Limits};
+        let h = Hosts::new(Services::dir(self)).get(host_id).ok_or_else(|| format!("No model host named {host_id}."))?;
+        // a host without a key is tested without one; a locked or turned-off vault is said in words and nothing is sent
+        let key = match self.secrets.resolve(&format!("vault:{host_id}-key"), None) {
+            Ok(k) => Some(k),
+            Err(iyakki_shared::vault::SecretError::NotFound(_)) => None,
+            Err(e) => return Err(iyakki_shared::keyref::key_problem("model host key", "Settings -> Models -> Model host", &e)),
+        };
+        iyakki_shared::modelhost::test(&h.target(), key.as_ref().map(|k| k.as_str()), None, h.public_ok, &Limits::models(), &Limits::chat()).map_err(|e| e.message())
+    }
+    fn rag_backend_test(&self, backend: iyakki_shared::rag_ext::ExternalRag) -> Result<String, String> {
+        iyakki_shared::rag_ext::ExtClient::new(backend, self.secrets.clone(), Services::quick_upstream(self)).test()
+    }
+    fn consul_request(&self, method: &str, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+        let saved = std::fs::read_to_string(Services::dir(self).join("mesh.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v["address"].as_str().map(str::to_string)).unwrap_or_default();
+        iyakki_shared::keyref::consul_request(&self.secrets, &saved, Services::quick_upstream(self).as_ref(), method, url, headers, body)
     }
     fn modelhost_remove(&self, id: &str) -> Result<(), String> {
         iyakki_agent_api::ServicesB7::modelhost_remove(self, id)
@@ -791,4 +815,50 @@ impl ServicesHandle for Services {
         iyakki_agent_api::ServicesB6::router_panel_over(&self.arc(), backend)
     }
     // GEN-END
+}
+
+/// KI-37000: the status cache as the screen program reaches it. The settings it sends with a look (`AgentsCfg`) lost the person's home, the vault
+/// login and the unbound flag on the wire (they are never saved, so never serialised); a look made from that copy used the core's own environment
+/// (`HOME=/`) and recorded "signed out" for a person who had just signed in. Every look here uses the core's current `agents_cfg()` instead.
+struct CoreExtStatus {
+    svc: Arc<Services>,
+}
+
+impl iyakki_agent_api::ExtStatusApi for CoreExtStatus {
+    fn set_models(&self, id: &str, list: Vec<iyakki_extagentx::ModelInfo>) {
+        self.svc.ext_status.set_models(id, list)
+    }
+    fn set_models_at(&self, id: &str, list: Vec<iyakki_extagentx::ModelInfo>, at: u64) {
+        self.svc.ext_status.set_models_at(id, list, at)
+    }
+    fn cli_models(&self, id: &str) -> Option<Vec<iyakki_extagentx::ModelInfo>> {
+        self.svc.ext_status.cli_models(id)
+    }
+    fn get(&self, id: &str) -> Option<iyakki_extagentx::Status> {
+        self.svc.ext_status.get(id)
+    }
+    fn set(&self, id: &str, s: iyakki_extagentx::Status) {
+        self.svc.ext_status.set(id, s)
+    }
+    fn busy(&self) -> bool {
+        self.svc.ext_status.busy()
+    }
+    fn invalidate(&self) {
+        self.svc.ext_status.invalidate()
+    }
+    fn refresh(&self, _sent: iyakki_shared::extagentcfg::AgentsCfg) {
+        self.svc.ext_status.refresh(self.svc.agents_cfg())
+    }
+    fn reset(&self, _sent: iyakki_shared::extagentcfg::AgentsCfg) {
+        self.svc.ext_status.reset(self.svc.agents_cfg())
+    }
+    fn recheck(&self, _sent: iyakki_shared::extagentcfg::AgentsCfg, id: &str) {
+        self.svc.ext_status.recheck(self.svc.agents_cfg(), id)
+    }
+    fn recheck_after(&self, _sent: iyakki_shared::extagentcfg::AgentsCfg, id: &str, min: std::time::Duration) {
+        self.svc.ext_status.recheck_after(self.svc.agents_cfg(), id, min)
+    }
+    fn refresh_one(&self, _sent: iyakki_shared::extagentcfg::AgentsCfg, id: &str) {
+        self.svc.ext_status.refresh_one(self.svc.agents_cfg(), id, None)
+    }
 }

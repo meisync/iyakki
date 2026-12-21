@@ -1448,3 +1448,60 @@ fn a_deferred_radio_takes_the_state_back_before_its_first_heartbeat() {
     assert_eq!(a.tab_name(), "Beta");
     assert_eq!(a.resume_item().as_deref(), Some("state:tab=Beta;station=Beta One"));
 }
+
+/// A mouse move costs the player no reads of the engine: the levels, state and the rest are read on the heartbeat (the lag of 2026-12-20: eight reads
+/// of the audio engine's locks at every move of the mouse, and the dial and bars stuttered when the engine was busy).
+#[test]
+fn a_mouse_move_does_not_read_the_player_but_a_tick_and_a_press_do() {
+    let (mut h, p) = host(900, 600);
+    h.tick(10);
+    let base = p.level_reads();
+    for i in 0..50 {
+        h.event(&UiEvent::Pointer(iyakki_ui_sdk::event::Pointer { id: 0, x: 100.0 + i as f32, y: 100.0, phase: Phase::Move, t_ms: 20 + i }));
+    }
+    assert_eq!(p.level_reads(), base, "50 moves read the player {} times", p.level_reads() - base);
+    h.tick(100);
+    assert!(p.level_reads() > base, "the heartbeat still follows the player");
+}
+
+/// Never block the UI thread: with a port that a worker can read, the heartbeat makes NO call of the port (the levels counter of the fake stands
+/// still over 200 heartbeats while the "core" is stuck), the screen follows the worker's newest answer when it comes, and a press reads the port
+/// once, exactly, and drops what was read before it.
+#[test]
+fn the_heartbeat_reads_the_player_through_the_background_reader_and_a_press_reads_it_exactly() {
+    use iyakki_testkit::sync::Counter;
+    use iyakki_testkit::wait::{wait_until, BUDGET};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    let p = MemRadio::new();
+    let (go, calls) = (Arc::new(Counter::new()), Arc::new(AtomicU64::new(0)));
+    let (g, c) = (go.clone(), calls.clone());
+    p.set_reader(Arc::new(move || {
+        let n = c.fetch_add(1, Ordering::SeqCst) + 1;
+        g.wait_at_least(n, "the test lets the core answer", BUDGET);
+        iyakki_ui_sdk::bgradio::RadioSnapshot { served: true, volume: 77, active: true, state: RadioState::Playing { station: "Beta One".into(), title: String::new(), kbps: 128 }, ..Default::default() }
+    }));
+    let mut h = host_over(p.clone(), 1280, 720);
+    h.event(&UiEvent::Tick); // the first heartbeat loads the lists and starts the reader
+    let base = p.level_reads();
+    // no clock: the reader is parked on `go` (released only below), so a heartbeat that waited for the core would hang until BUDGET and fail there
+    for _ in 0..200 {
+        h.event(&UiEvent::Tick);
+    }
+    assert_eq!(p.level_reads(), base, "a heartbeat made a call of the port on the UI thread");
+    assert_ne!(h.app.snap.volume, 77, "nothing answered yet: the screen keeps what it had");
+    // the core answers: the next heartbeats show it
+    for _ in 0..1000 {
+        go.bump();
+    }
+    wait_until(BUDGET, || {
+        h.event(&UiEvent::Tick);
+        h.app.snap.volume == 77
+    });
+    assert!(h.app.snap.active);
+    assert_eq!(p.level_reads(), base, "still no call of the port from the heartbeat");
+    // a key is a press: ONE exact read of the port (the fake says volume 50, nothing playing), and the reader's older answer is dropped
+    key(&mut h, UiKey::Down);
+    assert_eq!(p.level_reads(), base + 1, "a press reads the player once");
+    assert_eq!(h.app.snap.volume, 50);
+}

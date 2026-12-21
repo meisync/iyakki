@@ -238,6 +238,38 @@ pub struct ProviderClient {
     options_dir: Option<std::path::PathBuf>,
 }
 
+/// Where a refused send is told to the audit log (`set_refusal_audit`, wired by the core); the lines are also kept for a test to read.
+static REFUSAL_SINK: std::sync::OnceLock<Arc<dyn Fn(&str, &str) + Send + Sync>> = std::sync::OnceLock::new();
+static REFUSALS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+pub fn set_refusal_audit(f: Arc<dyn Fn(&str, &str) + Send + Sync>) {
+    let _ = REFUSAL_SINK.set(f);
+}
+
+#[cfg(test)]
+pub(crate) fn take_refusal_audit() -> Vec<(String, String)> {
+    std::mem::take(&mut *REFUSALS.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+}
+
+/// One audit line for a send that was refused because it would have put a key on plain http to another computer: the provider id and the host,
+/// never the key. Said once per provider and host.
+fn note_plain_http_refusal(cfg: &ProviderCfg) {
+    let host = cfg.base().ok().and_then(|b| iyakki_sec::url_host(&b)).unwrap_or_default();
+    let detail = format!("{} ({host})", cfg.id);
+    let mut g = REFUSALS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if g.iter().any(|(_, d)| *d == detail) {
+        return;
+    }
+    if g.len() >= 50 {
+        g.remove(0);
+    }
+    g.push(("provider.plain_http_refused".to_string(), detail.clone()));
+    drop(g);
+    if let Some(f) = REFUSAL_SINK.get() {
+        f("provider.plain_http_refused", &detail);
+    }
+}
+
 impl ProviderClient {
     pub fn new(cfg: ProviderCfg, secrets: Secrets, upstream: Arc<dyn Upstream>) -> ProviderClient {
         ProviderClient { cfg, secrets, upstream, options_dir: None }
@@ -261,6 +293,11 @@ impl ProviderClient {
     }
 
     pub(crate) fn headers(&self) -> Result<Vec<(String, String)>, String> {
+        // a provider saved before the rule: the key never goes on plain http to another computer (D-FABLE-06, KI-6522)
+        if let Some(why) = self.cfg.plain_http_key_refusal() {
+            note_plain_http_refusal(&self.cfg);
+            return Err(why.into());
+        }
         let key = self.key()?;
         let mut h = vec![("Content-Type".to_string(), "application/json".to_string())];
         match (self.cfg.kind, key) {
@@ -1193,6 +1230,37 @@ mod tests {
         c.2.iter().find(|(n, _)| n.eq_ignore_ascii_case(k)).map(|(_, v)| v.clone())
     }
 
+    /// KI-6522 (D-FABLE-06): a provider saved before the rule still loads, but a request that would carry its key over plain http to another
+    /// computer is refused before it is sent, with the sentence the save form uses.
+    #[test]
+    fn an_old_saved_provider_with_a_key_over_plain_http_to_another_computer_sends_nothing() {
+        let up = |base: &str, ack: bool| {
+            let (mut c, m) = client(Kind::OpenAi, Some(base), Some("k"), |_, _| (200, r#"{"data":[{"id":"m1"}]}"#.into()));
+            c.cfg.plain_http_ack = ack;
+            (c, m)
+        };
+        for base in ["http://192.168.1.50:8080/v1", "http://nas.local:8080/v1", "http://example.org/v1", "http://10.1.2.3/v1"] {
+            let (c, m) = up(base, false);
+            let e = c.list_models().unwrap_err();
+            assert!(e.contains("must use https://") && e.contains("remove the key"), "{base}: {e}");
+            assert!(m.calls.lock().unwrap().is_empty(), "{base}: nothing was sent");
+        }
+        // an acknowledged home-network provider (the person's Allow) is not this hole; a public host never is
+        let (c, m) = up("http://192.168.1.50:8080/v1", true);
+        assert!(c.list_models().is_ok() && m.calls.lock().unwrap().len() == 1);
+        let (c, m) = up("http://example.org/v1", true);
+        assert!(c.list_models().is_err() && m.calls.lock().unwrap().is_empty());
+        // this computer, https, and no key all send
+        for (base, key) in [("http://localhost:8080/v1", true), ("http://127.0.0.1:8080/v1", true), ("https://api.example.org/v1", true), ("http://192.168.1.50:8080/v1", false)] {
+            let (c, m) = client(Kind::OpenAi, Some(base), key.then_some("k"), |_, _| (200, r#"{"data":[{"id":"m1"}]}"#.into()));
+            assert!(c.list_models().is_ok(), "{base}");
+            assert_eq!(m.calls.lock().unwrap().len(), 1, "{base}");
+        }
+        // the refusal is audited once per provider and host, without the key
+        let lines = take_refusal_audit();
+        assert!(lines.iter().any(|l| l.0 == "provider.plain_http_refused" && l.1.contains("192.168.1.50")) && lines.iter().all(|l| !l.1.contains("KEY123")), "{lines:?}");
+    }
+
     fn convo() -> Vec<Message> {
         vec![Message::system("be brief"), Message::user("hi"), Message::assistant("hello"), Message::user("2+2?")]
     }
@@ -1200,10 +1268,10 @@ mod tests {
     #[test]
     fn story_lemonade_picture_trace_has_what_was_sent_and_got_and_no_secret() {
         use crate::lemonade::{ImageDefaults, Model, ModelType};
-        let base = "http://gpu.example:13305/api/v1";
+        let base = "http://localhost:13305/api/v1";
         crate::lemonade::remember(base, &[Model { id: "SDXL-Base-1.0".into(), kind: ModelType::Image, recipe: "sd-cpp".into(), checkpoint: String::new(), labels: vec!["image".into()], downloaded: true, loaded: true, suggested: false, size_gb: Some(6.9), image_defaults: Some(ImageDefaults { width: Some(1024), height: Some(1024), steps: Some(20) }) }]);
         let png = "iVBORw0KGgowMDAw";
-        let (c, m) = client(Kind::Lemonade, Some("http://gpu.example:13305"), Some("k"), move |meth, url| match (meth, url) {
+        let (c, m) = client(Kind::Lemonade, Some("http://localhost:13305"), Some("k"), move |meth, url| match (meth, url) {
             ("GET", u) if u.ends_with("/health") => (200, r#"{"status":"ok","all_models_loaded":[{"model_name":"SDXL-Base-1.0","backend_url":"http://127.0.0.1:8001"}]}"#.into()),
             (_, u) if u.contains("/images/") => (200, format!(r#"{{"data":[{{"b64_json":"{png}"}}]}}"#)),
             _ => (404, "{}".into()),
@@ -1231,7 +1299,7 @@ mod tests {
         let last: Value = serde_json::from_str(&m.calls.lock().unwrap().last().unwrap().3).unwrap();
         assert_eq!(last["negative_prompt"], "blurry");
         // a server error: status and its own text come back, an echoed key is hidden
-        let (c2, _) = client(Kind::Lemonade, Some("http://gpu.example:13305"), Some("k"), |_, _| (500, r#"{"error":{"message":"out of memory for KEY123"}}"#.into()));
+        let (c2, _) = client(Kind::Lemonade, Some("http://localhost:13305"), Some("k"), |_, _| (500, r#"{"error":{"message":"out of memory for KEY123"}}"#.into()));
         let (r, t) = c2.generate_image_traced("SDXL-Base-1.0", "a fox", "512x512", &ImageParams::default());
         assert!(r.unwrap_err().contains("out of memory"));
         assert_eq!(t.status, Some(500));
@@ -1379,9 +1447,9 @@ mod tests {
         let (c, m) = client(Kind::OpenRouter, None, Some("k"), |_, _| (200, r#"{"choices":[{"message":{"content":"ok"}}]}"#.into()));
         c.chat("anthropic/claude-3.5-sonnet", &convo()).unwrap();
         assert_eq!(m.calls.lock().unwrap()[0].1, "https://openrouter.ai/api/v1/chat/completions");
-        let (c, m) = client(Kind::Compat, Some("http://lan:8000/v1/"), Some("k"), |_, _| (200, r#"{"choices":[{"message":{"content":"ok"}}]}"#.into()));
+        let (c, m) = client(Kind::Compat, Some("http://localhost:8000/v1/"), Some("k"), |_, _| (200, r#"{"choices":[{"message":{"content":"ok"}}]}"#.into()));
         c.chat("my-model", &convo()).unwrap();
-        assert_eq!(m.calls.lock().unwrap()[0].1, "http://lan:8000/v1/chat/completions", "trailing slash handled");
+        assert_eq!(m.calls.lock().unwrap()[0].1, "http://localhost:8000/v1/chat/completions", "trailing slash handled");
         assert!(ProviderCfg::new("x", Kind::Compat).base().is_err(), "compat requires a URL");
     }
 

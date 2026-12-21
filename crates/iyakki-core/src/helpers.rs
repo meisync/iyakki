@@ -25,6 +25,18 @@ pub struct Spec {
     pub args: Vec<String>,
 }
 
+/// What one start of a helper adds to its [`Spec`]: decided right before every start (the first, and each restart), see [`supervise_prepared`].
+#[derive(Debug, Default)]
+pub struct Launch {
+    /// Arguments after the ones of the spec.
+    pub args: Vec<String>,
+    /// A descriptor the helper inherits under the same number (everything else of the core stays close-on-exec). Closed here after the start.
+    pub inherit: Option<std::os::fd::OwnedFd>,
+}
+
+/// Asked right before every start of a prepared helper.
+pub type Prepare = Arc<dyn Fn() -> Launch + Send + Sync>;
+
 /// How hard to try.
 #[derive(Clone, Copy, Debug)]
 pub struct Policy {
@@ -90,8 +102,35 @@ pub fn supervise(spec: Spec, policy: Policy, audit: Audit) -> Handle {
     let stop = Arc::new(AtomicBool::new(false));
     let state = Arc::new(Mutex::new(State::Waiting { starts: 0 }));
     let (s2, st2) = (stop.clone(), state.clone());
-    let thread = std::thread::Builder::new().name(format!("iyakki-svc-{}", spec.name)).spawn(move || run(&spec, policy, &audit, &s2, &st2, None)).ok();
+    let thread = std::thread::Builder::new().name(format!("iyakki-svc-{}", spec.name)).spawn(move || run(&spec, policy, &audit, &s2, &st2, None, None)).ok();
     Handle { stop, state, thread }
+}
+
+/// [`supervise`] for a helper whose command depends on the moment it is started: `prepare` is asked before EVERY start (the first one and each restart
+/// after a crash), and what it answers is added to the spec for that start only. The UI program uses it (F-SPLIT-60): its first start of a boot shows the
+/// boot screen, every later one is quiet and inherits the kept card handle.
+pub fn supervise_prepared(spec: Spec, policy: Policy, audit: Audit, prepare: Prepare) -> Handle {
+    let stop = Arc::new(AtomicBool::new(false));
+    let state = Arc::new(Mutex::new(State::Waiting { starts: 0 }));
+    let (s2, st2) = (stop.clone(), state.clone());
+    let thread = std::thread::Builder::new().name(format!("iyakki-svc-{}", spec.name)).spawn(move || run(&spec, policy, &audit, &s2, &st2, None, Some(prepare))).ok();
+    Handle { stop, state, thread }
+}
+
+/// The command of one start: the spec, plus what `launch` adds. The inherited descriptor loses its close-on-exec flag in the child only.
+fn command(spec: &Spec, launch: &Launch) -> Command {
+    let mut c = Command::new(&spec.program);
+    c.args(&spec.args).args(&launch.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if let Some(fd) = &launch.inherit {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::process::CommandExt;
+        let raw = fd.as_raw_fd();
+        // SAFETY: runs in the child between fork and exec; fcntl is async-signal-safe and touches only the child's descriptor table.
+        unsafe {
+            c.pre_exec(move || if libc::fcntl(raw, libc::F_SETFD, 0) < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) });
+        }
+    }
+    c
 }
 
 /// F-SDK-4902: supervise a helper the OLD core started and that still runs as a child of this process (a live restart is an exec of the same process 1, so it is
@@ -102,7 +141,7 @@ pub fn supervise_adopting(spec: Spec, policy: Policy, audit: Audit, adopted: cra
     let stop = Arc::new(AtomicBool::new(false));
     let state = Arc::new(Mutex::new(State::Waiting { starts: 0 }));
     let (s2, st2) = (stop.clone(), state.clone());
-    let thread = std::thread::Builder::new().name(format!("iyakki-svc-{}", spec.name)).spawn(move || run(&spec, policy, &audit, &s2, &st2, Some(adopted))).ok();
+    let thread = std::thread::Builder::new().name(format!("iyakki-svc-{}", spec.name)).spawn(move || run(&spec, policy, &audit, &s2, &st2, Some(adopted), None)).ok();
     Handle { stop, state, thread }
 }
 
@@ -229,7 +268,7 @@ fn tail_text(tail: &Tail) -> String {
     format!(" (it said: {})", joined.chars().take(400).collect::<String>())
 }
 
-fn run(spec: &Spec, policy: Policy, audit: &Audit, stop: &AtomicBool, state: &Mutex<State>, adopted: Option<crate::liverestart::ChildRec>) {
+fn run(spec: &Spec, policy: Policy, audit: &Audit, stop: &AtomicBool, state: &Mutex<State>, adopted: Option<crate::liverestart::ChildRec>, prepare: Option<Prepare>) {
     let (mut starts, mut rapid, mut wait) = (0u32, 0u32, policy.first_pause);
     // F-SDK-4902: a helper of the old core is watched first; when it ends the ordinary loop below starts the supervisor's own
     if let Some(rec) = adopted.filter(|r| adopted_alive(std::path::Path::new("/proc"), r)) {
@@ -259,7 +298,11 @@ fn run(spec: &Spec, policy: Policy, audit: &Audit, stop: &AtomicBool, state: &Mu
     }
     while !stop.load(Ordering::SeqCst) {
         let began = Instant::now();
-        let mut child = match Command::new(&spec.program).args(&spec.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        let launch = prepare.as_ref().map(|p| p()).unwrap_or_default();
+        let spawned = command(spec, &launch).spawn();
+        // the child has its copy of an inherited descriptor now (or the start failed): the supervisor's copy for this start is closed
+        drop(launch);
+        let mut child = match spawned {
             Ok(c) => c,
             Err(e) => {
                 audit("service.start-failed", &format!("{}: {e}", spec.name));

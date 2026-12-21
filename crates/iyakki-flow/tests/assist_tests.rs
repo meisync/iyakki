@@ -482,6 +482,35 @@ fn the_model_is_never_given_an_input_value() {
     assert!(!audits.contains(&token), "{audits}");
 }
 
+/// KI-1043 (D-FABLE-03): a three character input is redacted from what the model sees, and a short secret input keeps the run away from the model
+/// with a sentence (the run's notice and an audit line), without the value.
+#[test]
+fn a_three_character_input_never_reaches_the_model_and_a_short_secret_input_switches_the_assistant_off_for_that_run() {
+    let w = World::new("assist-short", copilot());
+    let o = w.e.engine.start_run(StartRequest::new("fl").inputs(json!({"api": "zqx"}))).unwrap();
+    w.e.finish(&o.run_id);
+    w.e.host.propose(Ok(HealProposal { diagnosis: "the word zqx is refused".into(), patch: None, cents: 0 }));
+    w.tick();
+    let ctx = w.e.host.heal_requests.lock().unwrap()[0].context.clone();
+    assert!(!ctx.contains("zqx"), "{ctx}");
+    assert!(!w.e.host.audit_lines().join("\n").contains("zqx"));
+    // a secret-marked input of two characters cannot be protected by replacement: the model is not asked
+    let w = World::new("assist-short-secret", copilot());
+    let mut r = w.run();
+    r.flow.inputs = vec![iyakki_flow::model::Param { name: "pin".into(), ty: "secret".into(), ..Default::default() }];
+    r.inputs = json!({"pin": "42"});
+    w.propose_url();
+    let reg = w.e.engine.registry();
+    let t = FakeTrial(TrialState::Passed("x".into()));
+    let o = w.assistant(&reg, &t).suggest_for_run(&r, true).unwrap();
+    assert!(matches!(&o, Outcome::Skipped(s) if s.contains("pin") && s.contains("shorter than 3 characters") && s.contains("not sent to a model")), "{o:?}");
+    assert!(w.e.host.heal_requests.lock().unwrap().is_empty(), "the model was not asked");
+    assert!(w.book.list("fl").is_empty());
+    let audits = w.e.host.audit_lines();
+    assert!(audits.iter().any(|l| l.starts_with("flow.assist.skipped fl") && l.contains("pin")) && !audits.join("\n").contains("42"), "{audits:?}");
+    assert!(w.e.host.notices.lock().unwrap().iter().any(|n| n.body.contains("pin") && n.run_id == r.id), "the run's notice says why");
+}
+
 #[test]
 fn approving_puts_the_change_in_the_draft_and_the_ordinary_publish_makes_it_a_version() {
     let w = World::new("assist-approve", copilot());

@@ -270,4 +270,41 @@ mod download_tests {
             assert!(!downloads(&d, "alice").join("f.zip").exists());
         }
     }
+
+    /// F-SDK-9997a, a real service (2026-12-19): the person's own transport (the HTTP client behind the limits, the filter and the known-bad list)
+    /// asks a real HTTP server (python's `http.server` in a process of its own) for a real file, a redirect and a missing file.
+    #[test]
+    fn a_download_from_a_real_http_server_is_saved_whole_follows_a_redirect_and_says_404() {
+        let root = iyakki_testkit::TestRoot::new("dlreal");
+        let www = root.dir("www");
+        let bytes: Vec<u8> = (0..200_000u32).map(|i| (i.wrapping_mul(31) >> 3) as u8).collect();
+        std::fs::write(www.join("pack.zip"), &bytes).unwrap();
+        let script = format!("{}\n", iyakki_testkit::realsvc::STATIC_FILES);
+        let Some(svc) = iyakki_testkit::PyHttp::start(&script, root.path()) else { return };
+        // the served folder is root/www (made by `start`): the file is already in it
+        let dir = root.dir("data");
+        let e = for_dir(&dir);
+        let said = e.shared.save_download("alice", "demo", &svc.url("/pack.zip")).unwrap();
+        assert!(said.contains("Downloads/pack.zip"), "{said}");
+        assert_eq!(std::fs::read(downloads(&dir, "alice").join("pack.zip")).unwrap(), bytes, "every byte of the real answer");
+        // a second save never covers the first
+        e.shared.save_download("alice", "demo", &svc.url("/pack.zip")).unwrap();
+        assert!(downloads(&dir, "alice").join("pack (1).zip").exists());
+        // a folder address makes python redirect to the address with a slash: the redirect is followed
+        std::fs::create_dir_all(www.join("sub")).unwrap();
+        std::fs::write(www.join("sub").join("index.html"), b"<p>hi</p>").unwrap();
+        let said = e.shared.save_download("alice", "demo", &svc.url("/sub")).unwrap();
+        assert!(said.contains("Saved to"), "{said}");
+        // a file that is not there: the real 404 is said and nothing is written
+        let err = e.shared.save_download("alice", "demo", &svc.url("/nothing.zip")).unwrap_err();
+        assert!(err.contains("404"), "{err}");
+        assert!(!downloads(&dir, "alice").join("nothing.zip").exists());
+        // the account policy still comes first: the real server is never asked for a host the account may not reach
+        e.set_policy(Arc::new(|_, h| h != "127.0.0.1"));
+        assert!(e.shared.save_download("alice", "demo", &svc.url("/pack.zip")).unwrap_err().contains("may not open files"));
+        // a stopped server: the connection failure is said, not a made-up file
+        drop(svc);
+        e.set_policy(Arc::new(|_, _| true));
+        assert!(e.shared.save_download("alice", "demo", "http://127.0.0.1:9/x.zip").is_err());
+    }
 }

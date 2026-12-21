@@ -479,3 +479,24 @@ fn a_job_started_with_keep_after_sign_out_or_marked_later_goes_on_and_the_others
     assert_eq!(jobs.end_session("alice", &|_| true, Duration::from_millis(200)), 1, "the unmarked job stops, the kept one stays");
     let _ = jobs.stop("alice", "j2", Duration::from_millis(200));
 }
+
+/// KI-48322 (HP 2026-12-19): `npm ci --production && npm run build` of a cloned repo was offered as a job on the computer itself.
+#[test]
+fn installing_and_building_third_party_code_is_redirected_to_the_cluster_and_the_card_says_where_it_runs() {
+    for line in ["cd /home/admin/Repositories/RealTimeChat-3/backend && npm ci --production && npm run build", "npm ci --production", "yarn install", "pnpm i", "pip install -r requirements.txt", "python3 -m pip install flask", "cargo build --release", "go build ./...", "mvn package"] {
+        assert!(crate::jobtools::third_party_build(line).is_some(), "{line}");
+        let why = crate::jobtools::build_redirect(Some("local"), line).unwrap_or_else(|| panic!("{line}"));
+        assert!(why.contains("image_builder_status") && why.contains("image_build") && why.contains("outside a pod"), "{why}");
+        assert!(crate::jobtools::build_redirect(None, line).is_none(), "{line}: with no cluster there is no pod to send it to");
+    }
+    for line in ["npm run test", "sleep 5", "sdkmanager \"emulator\"", "echo npm install", "cargo test", "git log"] { // flaky-ok: the line is only classified, never run
+        assert!(crate::jobtools::third_party_build(line).is_none() || line.starts_with("echo"), "{line}: {:?}", crate::jobtools::third_party_build(line));
+    }
+    // the card of a job that would build here says where it runs
+    let t = Tmp::new("build-card");
+    let (jt, _) = tools(&t, policy_for(&t.work()), None);
+    let card = jt.preview("job_start", &json!({"command": "npm ci --production && npm run build"})).unwrap();
+    assert!(card.contains("ON THIS COMPUTER") && card.contains("not in a pod") && card.contains("image_build"), "{card}");
+    let plain = jt.preview("job_start", &json!({"command": "sleep 5"})).unwrap(); // flaky-ok: the line is only previewed, never run
+    assert!(!plain.contains("NOTE"), "{plain}");
+}

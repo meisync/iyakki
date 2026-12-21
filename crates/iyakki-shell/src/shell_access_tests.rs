@@ -411,7 +411,8 @@ fn tiles_that_draw_without_labelled_controls_are_a_known_shrinking_list() {
 #[test]
 fn tiles_with_a_control_that_has_no_usable_name_are_a_known_shrinking_list() {
     use iyakki_sec::policy::App as PApp;
-    const THIN: &[&str] = &[];
+    // the new EDIT (the default since 2026-12-16) names its two text-size buttons `A-` and `A+` only (KI-26402)
+    const THIN: &[&str] = &["edit: \"A+\" Row(4)", "edit: \"A-\" Row(3)"];
     let mut sh = signed_in("acc-unnamed");
     let mut g = Gfx::new(1280, 720);
     let mut found: Vec<String> = Vec::new();

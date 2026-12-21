@@ -1,0 +1,68 @@
+{
+ "name": "d16t (tolerant, words) m: STORE, Setup, Open guide on the Mac GPU card lands on Settings, Models, Model host: Server program, Address, Scan my network, Kept hosts; nothing is added or scanned",
+ "steps": [
+  {
+   "tap": "group Devices & System"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "tap": "STORE"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "Setup"
+  },
+  {
+   "wait": 3500
+  },
+  {
+   "expect-control": "Open guide Use a Mac's GPU (Apple Silicon)"
+  },
+  {
+   "tap": "Open guide"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "expect-text": "Model"
+  },
+  {
+   "expect-text": "host"
+  },
+  {
+   "expect-text": "Server"
+  },
+  {
+   "expect-text": "program"
+  },
+  {
+   "expect-text": "Address"
+  },
+  {
+   "expect-text": "Scan"
+  },
+  {
+   "expect-text": "network"
+  },
+  {
+   "expect-text": "Kept"
+  },
+  {
+   "expect-text": "hosts"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

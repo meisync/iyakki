@@ -212,6 +212,67 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// F-APPSTORE-14 (the hosted folder read over a real socket, 2026-12-20): the folder that `check_hosting` passes is served by a plain static HTTP server on a loopback socket (what
+    /// the owner's web host will do), and a device reads it with the REAL catalog transport (`HttpFetch` over the real HTTP client) and the real verification: the catalog is signed
+    /// by the pinned test root, so it says Official; the package comes over the socket and matches its size and SHA-256; a package changed after signing is refused; an older catalog
+    /// uploaded over a newer one is not taken (the device keeps the highest serial it saw and shows its copy with a warning); a catalog signed by a key that is not a root is never Official. A generated throw-away key only, never the official one; the real hosting, the real key and the
+    /// review stay the owner's. To remove: delete this test.
+    #[test]
+    fn the_hosted_folder_is_read_over_a_real_socket_by_the_real_transport_and_a_changed_package_or_an_older_catalog_is_refused() {
+        use crate::store_catalog::{fetch_remote, HttpFetch};
+        use std::io::{Read, Write};
+        use std::sync::Arc;
+        let root = new_signing_key().unwrap();
+        let roots = Roots::parse(&roots_line("root-test", &public_key_hex(&root), NOW - YEAR, NOW + 5 * YEAR).unwrap());
+        let host = dir("sock-host");
+        let device = dir("sock-device");
+        publish(&host, &root, 5, NOW + YEAR, b"package bytes", b"package bytes");
+        assert!(check_hosting(&host, &roots, 4, NOW).ok(), "the folder is fit to upload");
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let served = host.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = [0u8; 2048];
+                let n = c.read(&mut buf).unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string();
+                let name = line.split(' ').nth(1).unwrap_or("/").trim_start_matches('/').to_string();
+                let (status, body) = match (name.contains(".."), std::fs::read(served.join(&name))) {
+                    (false, Ok(b)) if !name.is_empty() => ("200 OK", b),
+                    _ => ("404 Not Found", b"no".to_vec()),
+                };
+                let _ = write!(c, "HTTP/1.1 {status}\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let _ = c.write_all(&body);
+            }
+        });
+        let fetch = HttpFetch(Arc::new(iyakki_proxy::https::UreqUpstream::default()));
+        let url = format!("http://127.0.0.1:{port}/catalog.json");
+        let l1 = fetch_remote("official", &url, &fetch, &device, &roots, &[], NOW).unwrap();
+        assert!(matches!(l1.check.signer, CatalogSigner::Official(ref id) if id == "root-test"), "{:?}", l1.check.signer);
+        assert_eq!((l1.catalog.serial, l1.catalog.entries.len()), (5, 1));
+        let pkg = l1.origin.fetch_package(&l1.catalog.entries[0], &fetch).unwrap();
+        assert_eq!(pkg, b"package bytes", "the package came over the socket and matched its SHA-256");
+        // a package swapped on the web host after signing: refused, never installed
+        std::fs::write(host.join("alpha.iyp"), b"package BYTES").unwrap();
+        let bad = l1.origin.fetch_package(&l1.catalog.entries[0], &fetch).unwrap_err();
+        assert!(!bad.is_empty(), "{bad}");
+        std::fs::write(host.join("alpha.iyp"), b"package bytes").unwrap();
+        // an older catalog (serial 3) uploaded over the newer one: the device has seen 5 and refuses it
+        publish(&host, &root, 3, NOW + YEAR, b"package bytes", b"package bytes");
+        let older = fetch_remote("official", &url, &fetch, &device, &roots, &[], NOW).unwrap();
+        assert_eq!(older.catalog.serial, 5, "the older catalog was not taken: the device shows its copy of serial 5");
+        assert!(older.check.warnings.iter().any(|w| w.contains("Could not refresh")), "{:?}", older.check.warnings);
+        // a catalog signed by a key that is not a pinned root: never Official
+        let other = new_signing_key().unwrap();
+        publish(&host, &other, 9, NOW + YEAR, b"package bytes", b"package bytes");
+        let device2 = dir("sock-device2");
+        let stranger = fetch_remote("official", &url, &fetch, &device2, &roots, &[], NOW).unwrap();
+        assert!(matches!(stranger.check.signer, CatalogSigner::Unknown(_)), "{:?}", stranger.check.signer);
+        for d in [host, device, device2] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
     #[test]
     fn bad_roots_lines_are_named() {
         let k = public_key_hex(&new_signing_key().unwrap());

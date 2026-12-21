@@ -1,0 +1,122 @@
+{
+ "name": "d16t (tolerant, words) q2: Settings, the first More group opens Cloud access, Cloud mode (Mode, Show all AI tools), Notifications (what leaves a note), Matrix account and Announce this device; nothing is changed",
+ "steps": [
+  {
+   "key": "s"
+  },
+  {
+   "wait": 3000
+  },
+  {
+   "tap": "More (5)"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "Cloud access"
+  },
+  {
+   "expect-control": "Cloud mode"
+  },
+  {
+   "expect-control": "Notifications"
+  },
+  {
+   "expect-control": "Matrix account"
+  },
+  {
+   "expect-control": "Announce this device"
+  },
+  {
+   "tap": "Cloud access"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Make"
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "owner"
+  },
+  {
+   "tap": "Cloud mode"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "Show"
+  },
+  {
+   "expect-text": "all"
+  },
+  {
+   "expect-text": "tools"
+  },
+  {
+   "expect-text": "Mode"
+  },
+  {
+   "expect-text": "now"
+  },
+  {
+   "expect-text": "Hidden"
+  },
+  {
+   "expect-text": "apps"
+  },
+  {
+   "tap": "Notifications"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "What"
+  },
+  {
+   "expect-text": "leaves"
+  },
+  {
+   "expect-text": "note"
+  },
+  {
+   "expect-text": "Reminders"
+  },
+  {
+   "expect-text": "and"
+  },
+  {
+   "expect-text": "alarms"
+  },
+  {
+   "tap": "Announce this device"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-text": "the"
+  },
+  {
+   "expect-text": "local"
+  },
+  {
+   "expect-text": "network"
+  },
+  {
+   "tap": "home"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "expect-control": "group Build"
+  }
+ ]
+}

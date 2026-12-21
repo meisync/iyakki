@@ -24,11 +24,49 @@ pub struct CoreVoicePort {
     reader: Arc<dyn StoryReader>,
     /// F-SDK-9970c: the last level asked and when (the bars ask on every drawn frame; the core is asked at most every 50 ms).
     level: Option<(std::time::Instant, f32)>,
+    /// A reading that plays without ever giving a word is noted once in the log.
+    note: NoWordNote,
+}
+
+/// The word being said, in characters of the text, only while the reading plays or is paused and only when it lies inside the sentence (a word the reader
+/// reports outside it, or backwards, is dropped: the sentence alone is lit).
+pub(crate) fn word_of(live: bool, range: (usize, usize), word: Option<(usize, usize)>) -> Option<(usize, usize)> {
+    word.filter(|(a, b)| live && a < b && *a >= range.0 && *b <= range.1)
+}
+
+/// How many looks at a playing reading without a word pass before it is taken that the voice gives no word timing (the start of a sentence has none for a moment).
+const NO_WORD_LOOKS: u32 = 40;
+
+/// Notes, once, that a reading plays without word timing.
+#[derive(Default)]
+pub(crate) struct NoWordNote {
+    waited: u32,
+    done: bool,
+}
+
+impl NoWordNote {
+    /// One look at the reading: `true` exactly once, when it has played for a good while without a word.
+    pub(crate) fn poll(&mut self, playing: bool, has_word: bool) -> bool {
+        if has_word {
+            self.waited = 0;
+            self.done = true; // the voice does give words: nothing to note
+            return false;
+        }
+        if !playing || self.done {
+            return false;
+        }
+        self.waited += 1;
+        if self.waited >= NO_WORD_LOOKS {
+            self.done = true;
+            return true;
+        }
+        false
+    }
 }
 
 impl CoreVoicePort {
     pub fn new(cx: &AppCx) -> CoreVoicePort {
-        CoreVoicePort { cx: cx.clone(), reader: crate::new_reader(), level: None }
+        CoreVoicePort { cx: cx.clone(), reader: crate::new_reader(), level: None, note: NoWordNote::default() }
     }
 
     /// F-SDK-9970c: how loud the sound being read is now, 0 to 1, from the reader's own audio (the core's reader answers the same through its `level` call in the UI program).
@@ -150,8 +188,33 @@ impl VoicePort for CoreVoicePort {
         Ok(n)
     }
 
+    fn saved_speed(&mut self) -> Option<f32> {
+        Some(CxPort(&self.cx).voice_settings().speed_pct as f32 / 100.0)
+    }
+
+    /// The speed of Settings > Voice (the same 50 to 200 percent); a person who may not change settings keeps the speed for this run only.
+    fn save_speed(&mut self, speed: f32) {
+        let cx = CxPort(&self.cx);
+        if !cx.manage_settings() || !speed.is_finite() {
+            return;
+        }
+        let pct = ((speed * 100.0).round() as u32).clamp(50, 200);
+        if cx.voice_settings().speed_pct == pct {
+            return;
+        }
+        match cx.update_voice(&mut |v| v.speed_pct = pct) {
+            Ok(()) => cx.record("voice.speed_saved", &format!("{pct} percent")),
+            Err(e) => log::warn!("reading speed not saved: {e}"),
+        }
+    }
+
     fn read_state(&mut self) -> ReadState {
         let s = self.reader.snapshot();
+        let live = matches!(s.status, Status::Playing | Status::Paused);
+        let word = word_of(live, s.range, s.word);
+        if self.note.poll(matches!(s.status, Status::Playing), word.is_some()) {
+            log::info!("reading aloud: this voice gives no word timing, so only the sentence is lit");
+        }
         let status = match s.status {
             Status::Idle => Reading::Idle,
             Status::Buffering => Reading::Buffering,
@@ -160,7 +223,7 @@ impl VoicePort for CoreVoicePort {
             Status::Done => Reading::Done,
             Status::Failed(e) => Reading::Failed(e),
         };
-        ReadState { status, chunk: s.chunk, chunks: s.chunks, fraction: s.fraction, range: s.range }
+        ReadState { status, chunk: s.chunk, chunks: s.chunks, fraction: s.fraction, range: s.range, word }
     }
 
     fn read_pause(&mut self) {
@@ -208,6 +271,77 @@ mod tests {
     }
 
     #[test]
+    fn the_reading_speed_is_kept_in_settings_voice_as_percent_and_read_back_held_to_half_and_double() {
+        let cx = crate::apps::tests::cx_with_admin_store("voice-sdk-speed");
+        let mut p = CoreVoicePort::new(&cx);
+        assert_eq!(p.saved_speed(), Some(1.0), "the default of Settings > Voice is 100 percent");
+        p.save_speed(1.25);
+        assert_eq!(CxPort(&cx).voice_settings().speed_pct, 125);
+        assert_eq!(p.saved_speed(), Some(1.25));
+        p.save_speed(2.0);
+        assert_eq!(CxPort(&cx).voice_settings().speed_pct, 200);
+        p.save_speed(9.0);
+        assert_eq!(CxPort(&cx).voice_settings().speed_pct, 200, "held to the range of the setting");
+        p.save_speed(f32::NAN);
+        assert_eq!(CxPort(&cx).voice_settings().speed_pct, 200);
+        p.save_speed(0.5);
+        assert_eq!(CxPort(&cx).voice_settings().speed_pct, 50);
+    }
+
+    // F-VOICE-04 / KI-24600 (test first): the word the core's reader says reaches the app, only while it is true and only inside the sentence.
+    #[test]
+    fn the_word_the_reader_says_reaches_the_app_inside_its_sentence_and_nothing_else_does() {
+        use iyakki_story_model::{Snapshot, Status, StoryReader};
+        use std::sync::Mutex;
+        struct Said(Mutex<Snapshot>);
+        impl StoryReader for Said {
+            fn snapshot(&self) -> Snapshot {
+                self.0.lock().unwrap().clone()
+            }
+        }
+        let snap = |status: Status, range: (usize, usize), word: Option<(usize, usize)>| Snapshot { status, chunk: 1, unit: 0, range, chunks: 3, fraction: 0.3, ready: 1, word, word_exact: false, timing: Default::default() };
+        let said = Arc::new(Said(Mutex::new(snap(Status::Playing, (10, 30), Some((15, 20))))));
+        let cx = crate::apps::tests::cx_with_admin_store("voice-sdk-word");
+        let mut p = CoreVoicePort::new(&cx);
+        p.set_reader_for_test(said.clone());
+        assert_eq!(p.read_state().word, Some((15, 20)), "the word of the reader, in characters");
+        assert_eq!(p.read_state().range, (10, 30));
+        for (st, range, word, want, why) in [
+            (Status::Paused, (10, 30), Some((15, 20)), Some((15, 20)), "paused: frozen where it was"),
+            (Status::Playing, (10, 30), None, None, "no timing: the sentence only"),
+            (Status::Playing, (10, 30), Some((20, 15)), None, "a backwards word is dropped"),
+            (Status::Playing, (10, 30), Some((8, 12)), None, "a word outside the sentence is dropped"),
+            (Status::Idle, (10, 30), Some((15, 20)), None, "nothing plays: no word"),
+            (Status::Done, (10, 30), Some((15, 20)), None, "finished: no word"),
+        ] {
+            *said.0.lock().unwrap() = snap(st, range, word);
+            assert_eq!(p.read_state().word, want, "{why}");
+        }
+    }
+
+    #[test]
+    fn a_reading_that_never_gets_a_word_is_noted_once_and_a_word_clears_the_wait() {
+        let mut n = NoWordNote::default();
+        let mut logged = 0;
+        for _ in 0..200 {
+            if n.poll(true, false) {
+                logged += 1;
+            }
+        }
+        assert_eq!(logged, 1, "noted once, not on every look");
+        assert!(!n.poll(true, true), "a word is nothing to note");
+        let mut m = NoWordNote::default();
+        for _ in 0..10 {
+            assert!(!m.poll(true, false), "a short wait (the start of a sentence) is not noted");
+        }
+        assert!(!m.poll(true, true));
+        for _ in 0..10 {
+            assert!(!m.poll(true, false));
+        }
+        assert!(!NoWordNote::default().poll(false, false), "nothing playing, nothing to note");
+    }
+
+    #[test]
     fn the_tile_opens_the_voice_app_and_names_it_like_the_usual_screen() {
         let t = VoiceTile::new();
         assert_eq!((t.title(), t.help().is_empty()), ("Voice", false));
@@ -221,6 +355,23 @@ mod tests {
         assert!(crate::apps::sdk_apps::make_voice(&cx, "admin").has_dictate());
         assert!(crate::apps::sdk_apps::make_voice(&cx, "admin").open_recorder().is_ok(), "the recorder page opens (nothing records until Record is pressed)");
         assert!(crate::apps::sdk_apps::make_voice(&cx, "admin").open_mine().is_ok(), "the My IYAKKI page opens (the microphone stays closed until Talk)");
+    }
+
+    /// The microphone menu (test first): a Dictate request left by the shell makes the Voice tile open on its Dictate page (nothing records until the
+    /// page's own start), a Read request hands the copied text to Read aloud, and either request is taken once so a later tile never acts by itself.
+    #[test]
+    fn a_microphone_menu_request_is_taken_once_by_the_voice_tile_which_opens_dictate_or_read() {
+        let cx = crate::apps::tests::cx_with_admin_store("voice-sdk-micmenu");
+        let _ = crate::agent().wake_take_mic_request();
+        crate::agent().wake_request_mic("dictate", "");
+        let app = crate::apps::sdk_apps::make_voice(&cx, "admin");
+        assert!(app.dictate_page().is_some(), "the Dictate page is open");
+        assert!(crate::agent().wake_take_mic_request().is_none(), "taken once");
+        crate::agent().wake_request_mic("read", "Read this to me.");
+        let _app = crate::apps::sdk_apps::make_voice(&cx, "admin");
+        assert!(crate::agent().wake_take_mic_request().is_none(), "the read request was taken too");
+        let plain = crate::apps::sdk_apps::make_voice(&cx, "admin");
+        assert!(plain.dictate_page().is_none(), "no request, no page opened by itself");
     }
 
     #[test]

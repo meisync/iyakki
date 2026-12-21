@@ -34,7 +34,11 @@ pub const ROUTES: &[(&str, &str, Option<Scope>)] = &[
     ("GET", "/v1/dev/ps", Some(Scope::Debug)),
     ("GET", "/v1/dev/dmesg", Some(Scope::Debug)),
     ("GET", "/v1/dev/syslog", Some(Scope::Debug)),
+    // the persistent system log, one file per local day on the data volume (F-SYS-04), read by the core because the shell account cannot open that folder
+    ("GET", "/v1/dev/kernellog", Some(Scope::Debug)),
     ("GET", "/v1/dev/status", Some(Scope::Debug)),
+    // every change of developer access, newest first (on and off and why, port, grants, keys, scopes, firewall, addresses, refusals), read only
+    ("GET", "/v1/dev/access-log", Some(Scope::Debug)),
     ("GET", "/v1/dev/state", Some(Scope::Debug)),
     // the core counts what a touch panel sends for a few seconds (read only, KI-4045)
     ("GET", "/v1/dev/touch/probe", Some(Scope::Debug)),
@@ -63,6 +67,13 @@ pub const ROUTES: &[(&str, &str, Option<Scope>)] = &[
     ("POST", "/v1/dev/work/plan/accept", Some(Scope::Work)),
     ("POST", "/v1/dev/work/plan/reject", Some(Scope::Work)),
     ("POST", "/v1/dev/work/kill", Some(Scope::Work)),
+    // the Store's Setup items through the core (F-DEVMODE-47): looking needs `debug`, changing needs `config` (and, for install and repair, the `setup` approval)
+    ("GET", "/v1/dev/setup/list", Some(Scope::Debug)),
+    ("GET", "/v1/dev/setup/status", Some(Scope::Debug)),
+    ("GET", "/v1/dev/setup/log", Some(Scope::Debug)),
+    ("POST", "/v1/dev/setup/install", Some(Scope::Config)),
+    ("POST", "/v1/dev/setup/repair", Some(Scope::Config)),
+    ("POST", "/v1/dev/setup/stop", Some(Scope::Config)),
     ("POST", "/v1/dev/kube", Some(Scope::Kube)),
     // changes inside the namespace of this computer only (scope kube:write, never implied by kube)
     ("POST", "/v1/dev/kubew", Some(Scope::KubeWrite)),
@@ -95,6 +106,8 @@ pub const ROUTES: &[(&str, &str, Option<Scope>)] = &[
     ("POST", "/v1/dev/app/revoke", Some(Scope::Config)),
     // the scope depends on what is asked for (shell or power): checked inside
     ("POST", "/v1/dev/grant/ask", None),
+    // a computer takes back its own waiting request (the client gave up): no scope needed, it can only remove its own
+    ("POST", "/v1/dev/grant/cancel", None),
     ("POST", "/v1/dev/shell/open", Some(Scope::Shell)),
     ("POST", "/v1/dev/shell/exec", Some(Scope::Shell)),
     ("GET", "/v1/dev/shell/read", Some(Scope::Shell)),
@@ -241,6 +254,8 @@ pub fn handle(cx: &Ctx, method: &str, path: &str, q: &dyn Fn(&str) -> String, bo
         }
         "/v1/dev/info" => {
             let mut v = debug::info(cx.paths, cx.hostname);
+            // what is missing now, with the click that gets it: the reading DOCTOR and the Store share (KI-45501)
+            v["firmware"]["gaps"] = debug::firmware_gaps_json(&crate::gpu_steps::firmware_gaps_now(cx.dm.data_dir()));
             // the compat report (F-CORE-19): which versions of what are here, who is connected, which deprecated names were used
             let admin = cx.admin();
             let rep = crate::compatreport::report(if admin { crate::compatreport::peers(cx.dm.data_dir(), &cx.dm.keys(), cx.dm.now()) } else { vec![] });
@@ -351,6 +366,25 @@ pub fn handle(cx: &Ctx, method: &str, path: &str, q: &dyn Fn(&str) -> String, bo
                 Err(e) => Some(Out::err(422, &e)),
             }
         }
+        "/v1/dev/kernellog" => {
+            if !cx.admin() {
+                return Some(cx.refuse(&action, "the system log is for administrator accounts"));
+            }
+            let day = q("day");
+            match debug::kernellog(cx.dm.data_dir(), &day, num(&q("tail")).unwrap_or(0) as usize) {
+                Ok(v) => {
+                    cx.log(&action, if day.is_empty() { "today and the unclean day" } else { &day }, true);
+                    Some(Out::json(200, &v))
+                }
+                Err((status, e)) => Some(Out::err(status, &e)),
+            }
+        }
+        "/v1/dev/access-log" => {
+            let n = num(&q("n")).unwrap_or(100).clamp(1, 1000) as usize;
+            let lines: Vec<String> = cx.dm.access_log(n).iter().map(|a| a.line()).collect();
+            cx.log(&action, "", true);
+            Some(Out::json(200, &serde_json::json!({ "lines": lines, "text": lines.join("\n") })))
+        }
         "/v1/dev/status" => {
             let v = debug::status(cx.paths, cx.dm.data_dir(), &cx.firewall_file);
             cx.log(&action, "", true);
@@ -362,10 +396,17 @@ pub fn handle(cx: &Ctx, method: &str, path: &str, q: &dyn Fn(&str) -> String, bo
         "/v1/dev/input" => Some(input_route(cx, &action, body)),
         "/v1/dev/surface" => Some(surface_route(cx, &action, body)),
         "/v1/dev/grant/ask" => Some(grant_route(cx, &action, body)),
+        "/v1/dev/grant/cancel" => {
+            let kind = serde_json::from_slice::<Value>(body).ok().and_then(|v| v["kind"].as_str().map(String::from)).unwrap_or_else(|| "shell".into());
+            let gone = cx.dm.grant_cancel(&cx.key.name, &kind);
+            cx.log(&action, &kind, true);
+            Some(Out::json(200, &serde_json::json!({ "cancelled": gone })))
+        }
         p if p.starts_with("/v1/dev/shell/") => Some(shell_route(cx, &action, p, q, body)),
         p if p.starts_with("/v1/dev/forward/") => Some(forward_route(cx, &action, p, q, body)),
         p if p.starts_with("/v1/dev/update/") => Some(update_route(cx, &action, p, q, body)),
         p if p.starts_with("/v1/dev/patch/") => Some(patch_route(cx, &action, p, q, body)),
+        p if p.starts_with("/v1/dev/setup/") => Some(setup_route(cx, &action, p, q)),
         p if p.starts_with("/v1/dev/power/") => Some(power_route(cx, &action, p)),
         p if p.starts_with("/v1/dev/config/") || p.starts_with("/v1/dev/app/") => Some(config_route(cx, &action, p, q, body)),
         _ => None,
@@ -513,6 +554,15 @@ fn input_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
     if input::approval_card(cx.dm.data_dir()) {
         return cx.refuse(action, input::APPROVAL_SENTENCE);
     }
+    // KI-9701: text goes to a field, never to a page that would read it as shortcuts (`input key` is for shortcuts). Checked here, in the core,
+    // against the state `dev state` reports; when no screen is being drawn there is nothing to check against and nothing to misread.
+    if matches!(ev, InputEv::Text(_)) && super::state::alive(cx.dm.data_dir()) {
+        match super::state::fetch(cx.dm.data_dir(), super::api_diag::SCREEN_WAIT_MS) {
+            Ok(snap) if snap.focused.is_empty() => return cx.refuse(action, "No text field has the focus. Click a field first, or use `input key` for a shortcut."),
+            Ok(_) => {}
+            Err(e) => return cx.refuse(action, &format!("Text was not sent because the screen could not say whether a text field has the focus: {e}")),
+        }
+    }
     if input::secret_focus(cx.dm.data_dir()) && !(cx.key.has(Scope::InputPassword) && scopes::check(cx.key, cx.policy, Scope::InputPassword).is_ok()) {
         return cx.refuse(action, "a password field has focus on the device: input is refused unless the computer holds the input:password scope");
     }
@@ -613,7 +663,7 @@ fn config_route(cx: &Ctx, action: &str, path: &str, q: &dyn Fn(&str) -> String, 
         }
         "/v1/dev/config/provider" => {
             // the key travels in the body and is never echoed or logged
-            let r = json_body().and_then(|v| super::config::provider(svc, cx.policy, &v));
+            let r = json_body().and_then(|v| super::config::provider(svc, cx.policy, &v, who, cx.dm.trusted_for(who, "shell").is_some(), cx.audit));
             reply(r, &|v| v.as_object().map(|o| o.iter().filter(|(k, _)| *k != "key").map(|(k, x)| format!("{k}={}", x.as_str().map(str::to_string).unwrap_or_else(|| x.to_string()))).collect::<Vec<_>>().join(" ")).unwrap_or_default(), true)
         }
         "/v1/dev/config/call" => {
@@ -643,6 +693,84 @@ fn config_route(cx: &Ctx, action: &str, path: &str, q: &dyn Fn(&str) -> String, 
     }
 }
 
+/// The Store's Setup items (F-DEVMODE-47). The jobs are the ones a click in the Store starts, owned by the computer's account; `install` and `repair`
+/// need the `setup` approval (a card on the device's own screen, or the computer's trust level); nothing privileged runs here.
+fn setup_route(cx: &Ctx, action: &str, path: &str, q: &dyn Fn(&str) -> String) -> Out {
+    use super::setup;
+    let (data, owner) = (cx.dm.data_dir().to_path_buf(), cx.key.account.clone());
+    let name = q("item");
+    let item = || setup::parse_item(&name);
+    let fail = |e: String| {
+        cx.log(action, &format!("refused: {}", e.chars().take(150).collect::<String>()), false);
+        Out::err(422, &e)
+    };
+    let changes = matches!(path, "/v1/dev/setup/install" | "/v1/dev/setup/repair" | "/v1/dev/setup/stop");
+    if changes && !cx.policy.manage_settings {
+        return cx.refuse(action, "installing and repairing software needs an administrator account");
+    }
+    match path {
+        "/v1/dev/setup/list" => {
+            let v = setup::list(&data, &owner);
+            let items: Vec<Value> = v.as_array().into_iter().flatten().map(|i| json!({"item": i["item"], "line": setup::status_line(i)})).collect();
+            cx.log(action, "", true);
+            Out::json(200, &json!({ "items": items }))
+        }
+        "/v1/dev/setup/status" => match item() {
+            Ok(i) => {
+                let mut v = setup::status(&data, &owner, i);
+                v["line"] = json!(setup::status_line(&v));
+                cx.log(action, i.id(), true);
+                Out::json(200, &v)
+            }
+            Err(e) => fail(e),
+        },
+        "/v1/dev/setup/log" => match item().and_then(|i| setup::log(&data, &owner, i, q("lines").parse().unwrap_or(60)).map(|t| (i, t))) {
+            Ok((i, t)) => {
+                cx.log(action, i.id(), true);
+                Out::json(200, &json!({ "item": i.id(), "log": t }))
+            }
+            Err(e) => fail(e),
+        },
+        "/v1/dev/setup/stop" => match item().and_then(|i| setup::stop(&data, &owner, i)) {
+            Ok(v) => {
+                cx.did(action, &format!("{} stopped", name));
+                Out::json(200, &v)
+            }
+            Err(e) => fail(e),
+        },
+        "/v1/dev/setup/install" | "/v1/dev/setup/repair" => {
+            let i = match item() {
+                Ok(i) => i,
+                Err(e) => return fail(e),
+            };
+            let by = if let Some(g) = cx.dm.shell_grant_kind(&cx.key.name, "setup") {
+                if g.once {
+                    cx.dm.grant_used_once(&cx.key.name, "setup");
+                }
+                format!("approved by {}", g.by)
+            } else if cx.dm.trusted_for(&cx.key.name, "setup").is_some() {
+                cx.dm.trusted_note_use(&cx.key.name, "setup", "install or repair software");
+                "trusted computer switch".to_string()
+            } else {
+                return cx.refuse(action, "not approved: ask for the approval first (the administrator confirms on the device's screen)");
+            };
+            let launch = match setup::this_launch(&data) {
+                Ok(l) => l,
+                Err(e) => return fail(e),
+            };
+            let r = if path.ends_with("install") { setup::install(&data, &owner, i, &launch) } else { setup::repair(&data, &owner, i, &launch) };
+            match r {
+                Ok(v) => {
+                    cx.did(action, &format!("{} ({by})", i.id()));
+                    Out::json(200, &v)
+                }
+                Err(e) => fail(e),
+            }
+        }
+        _ => Out::err(404, "not found"),
+    }
+}
+
 fn grant_json(st: &super::grants::ShellStatus) -> Value {
     use super::grants::ShellStatus as S;
     match st {
@@ -660,6 +788,7 @@ fn grant_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
     let need = match kind {
         "shell" => Scope::Shell,
         "patch" => Scope::Update,
+        "setup" => Scope::Config,
         _ => Scope::Power,
     };
     if let Err(e) = scopes::check(cx.key, cx.policy, need) {
@@ -684,6 +813,7 @@ fn grant_route(cx: &Ctx, action: &str, body: &[u8]) -> Out {
             let what = match kind {
                 "power" => "restart or switch off",
                 "patch" => "patch the system",
+                "setup" => "install or repair software",
                 _ => "run commands",
             };
             cx.log(&format!("dev.{kind}.denied"), &format!("refused: {what}"), false);

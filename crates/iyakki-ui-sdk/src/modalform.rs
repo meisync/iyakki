@@ -927,7 +927,8 @@ impl ModalForm {
                     }
                     // KI-19101: the box is registered BEFORE the eye (the last region drawn at a point wins), so a tap on the eye reaches the eye
                     let hit = Hit::new(a(F_BOX), f.label.clone(), Role::Field);
-                    c.hit(input, if secret { hit.with_state(Hit::SECRET) } else { hit.with_value(f.string().chars().take(256).collect::<String>()) });
+                    // KI-29100: the region says whether the box has the keyboard, so `dev state` names the focus after the box
+                    c.hit(input, if secret { hit.with_state(Hit::SECRET).focused(focused) } else { hit.with_value(f.string().chars().take(256).collect::<String>()).focused(focused) });
                     if secret {
                         let b = Rect::new(input.right() - eye_w, input.y, eye_w, input.h);
                         draw_eye(c, b, open, th.muted);

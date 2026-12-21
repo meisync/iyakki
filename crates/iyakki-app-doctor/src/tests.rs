@@ -1073,3 +1073,12 @@ fn a_finger_drag_scrolls_the_text_of_the_bundle_inside_the_share_dialog() {
     let s = check(&mut h, &Probe::new("the bundle", iyakki_ui_sdk::geom::Rect::new(l.width * 0.1, l.height * 0.3, l.width * 0.8, l.height * 0.4))).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(s.touch, Touch::Dragged, "the bundle in the dialog takes the finger's drags");
 }
+
+#[test]
+fn a_fix_towards_the_store_opens_the_store_at_the_item_and_installs_nothing() {
+    let mem = MemDoctor::new(true, vec![finding("firmware-missing", Severity::Problem, "The graphics card cannot start: its firmware is missing.", Some(("Open the NVIDIA GPU driver in the Store", FixAction::Store("setup:gpu-nvidia"))))]);
+    let mut a = app(&mem);
+    a.do_fix(0);
+    assert_eq!(a.take_request(), Some(("store".to_string(), "setup:gpu-nvidia".to_string())));
+    assert_eq!(a.take_request(), None, "taken once");
+}

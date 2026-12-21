@@ -85,3 +85,14 @@ fn a_patch_built_without_a_record_stays_as_before_and_a_bad_request_is_said_in_w
     let e = build(&s, &["--record", &new, "--for-layer", "sidebar"]).unwrap_err();
     assert!(e.contains("sidebar"), "{e}");
 }
+
+/// KI-41700 (found 2026-12-18 on the real Mac mini 2014: `iyakki dev access-log --n 6` printed all 34 lines): the usage line shows `--n N`,
+/// but only `-n` took a value, so `--n 6` became a bare flag, the number a positional word and the log was asked for its default 100 lines.
+#[test]
+fn the_access_log_line_count_is_read_from_its_spaced_flag() {
+    let a = args(&["access-log", "--n", "6"]);
+    assert_eq!(a.get("--n"), Some("6"));
+    assert_eq!(a.pos, vec!["access-log"], "the count must not become a positional word");
+    let b = args(&["access-log", "--n=3"]);
+    assert_eq!(b.get("--n"), Some("3"));
+}

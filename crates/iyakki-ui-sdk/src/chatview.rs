@@ -14,14 +14,17 @@
 //! An app tool runs in the app, never in the view: the view hands out a [`ToolInvocation`] and the app answers it. A tool that asks has
 //! already been allowed by the person (through the core) when the invocation arrives.
 
-use crate::assistant::{AssistError, AssistantPort, Choice, ChatEvent, ContextItem, SessionConfig, Speaker, COST_NO_MODEL, KEYLESS_ENABLE_TOOL, KEYLESS_GROUP, KEYLESS_PREFIX};
+use crate::askcard::{self, AskCard, AskQuestion, Outcome};
+use crate::assistant::{AssistError, AssistantPort, Choice, ChatEvent, ContextItem, ContextKind, SessionConfig, Speaker, COST_NO_MODEL, QUESTIONS_ITEM, KEYLESS_ENABLE_TOOL, KEYLESS_GROUP, KEYLESS_PREFIX};
 use crate::canvas::{fit, Canvas, Hit, Role, TextStyle};
 use std::collections::BTreeSet;
 use crate::chatmd::{self, DrawLine};
 use crate::assistant::PictureAnswer;
 use crate::richtext::{self, RichEvent, RichText};
 use crate::ctxmenu::{ContextMenu, MenuEvent, MenuItem};
-use crate::event::{Gesture, Mods, UiKey};
+use crate::event::{Gesture, Mods, Phase, Pointer, UiEvent, UiKey};
+use crate::selecttext::{SelEvent, SelectableText};
+use crate::textsearch::{self, TextSearch};
 use crate::scrollroute::{steps, DragWheel, WHEEL_LINES};
 use crate::geom::Rect;
 use crate::size::{Metrics, SizeClass, TypeRole};
@@ -31,14 +34,45 @@ use crate::toast::{Kind, Toasts, Tooltip};
 use crate::widgets::{self, ButtonSpec, ButtonVariant};
 
 /// How many action numbers a chat view uses, from the base the app gave it.
-pub const ACTIONS: u32 = 11;
+pub const ACTIONS: u32 = 16;
 /// F-SDK-624a: the answers with a link, a quote, a rule or a table are drawn with the SDK rich text; its action numbers follow this far from the base, and
 /// the newest `MAX_RICH` of such answers are drawn so (an older one falls back to the chat's own lines).
+/// KI-31100: two presses this close in time (milliseconds) and place (units) are a double click, and three a triple click (as `selecttext`).
+const CLICK_MS: u64 = 450;
+const CLICK_PX: f32 = 8.0;
 const RICH_AT: u32 = 100;
 const MAX_RICH: usize = 6;
 
 /// F-SDK-624d: the most pictures of one conversation the view asks the core for (a model that writes a hundred addresses cannot make the core fetch them all).
 const MAX_PICS: usize = 4;
+
+/// KI-32003: the most pictures of tools one conversation asks the core for besides the [`MAX_PICS`] of answers (the person's own files, made by tools they allowed).
+const MAX_TOOL_PICS: usize = 12;
+/// KI-32003: the most pictures one tool result shows.
+const MAX_PICS_PER_TOOL: usize = 4;
+
+/// KI-32003: the absolute paths a finished tool's text names after `IMAGE: ` (one per line, no `.` or `..` part), in order, without repeats.
+fn tool_pictures(text: &str) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for l in text.lines() {
+        let Some(p) = l.strip_prefix("IMAGE: ") else { continue };
+        let p = p.trim();
+        let ok = p.starts_with('/') && !p.ends_with('/') && !p.chars().any(char::is_control) && !p.split('/').skip(1).any(|c| c.is_empty() || c == "." || c == "..");
+        if ok && !v.iter().any(|x| x == p) && v.len() < MAX_PICS_PER_TOOL {
+            v.push(p.to_string());
+        }
+    }
+    v
+}
+
+/// KI-32003: a path as the address of a markdown picture (a space, a bracket or a percent sign would end or change it), and back.
+fn encode_path(p: &str) -> String {
+    p.replace('%', "%25").replace(' ', "%20").replace('(', "%28").replace(')', "%29")
+}
+
+fn decode_path(u: &str) -> String {
+    u.replace("%20", " ").replace("%28", "(").replace("%29", ")").replace("%25", "%")
+}
 
 /// F-SDK-624d: where one picture of an answer is: the core is asked, it arrived, or the ask is over (not offered, refused, unusable).
 enum PicState {
@@ -63,6 +97,9 @@ const A_RESUME: u32 = 8;
 const A_TRY_FREE: u32 = 9;
 /// F-NET-36 (D-BT-PHONE-2): "Add to my list" on the card of a phone tool for a number that is not in the person's list.
 const A_ADD_LIST: u32 = 10;
+/// KI-24401: the Search button, and the first of the search bar's own action numbers (field, Previous, Next, Close: `textsearch::ACTIONS`).
+const A_SEARCH: u32 = 11;
+const A_SEARCH_BAR: u32 = 12;
 /// Lane M7 (owner, 2026-12-03): the Model and the Role chips take at most this share of the row; a longer name or error is cut inside the chip
 /// (its full words are the tooltip).
 const CHIP_MAX_FRAC: f32 = 0.5;
@@ -76,6 +113,8 @@ const A_TOASTS: u32 = ACTIONS;
 /// F-SDK-8601: the first words of the sentence the core gives a window whose session it no longer knows (`LOST_SESSION` of the core's embedded assistant). A
 /// failure that starts with them is a restart, not a model error: the view offers Resume instead of only showing it.
 pub const LOST_SESSION_PREFIX: &str = "The core was restarted";
+/// KI-24401: a match the search scrolls to is put this share of the transcript's height below its top.
+const JUMP_FRAC: f32 = 0.33;
 /// The lines a Page Up or Page Down moves the transcript.
 const PAGE_LINES: usize = 10;
 /// The longest message the field takes.
@@ -84,6 +123,8 @@ pub const MAX_INPUT: usize = 2000;
 const MAX_ENTRIES: usize = 200;
 /// KI-8026: the action numbers of the finished-tool lines follow this far from the base (one per tool line drawn, at most `MAX_ENTRIES`); a tap shows or folds the whole result.
 const TOOL_AT: u32 = 4000;
+/// F-ASK-1: the action numbers of the assistant's question card follow this far from the base (`askcard::ACTIONS` of them).
+const ASK_AT: u32 = 4400;
 /// KI-8026: a finished tool draws as one line, its first line cut at this many characters.
 const TOOL_LINE_CHARS: usize = 160;
 
@@ -125,6 +166,28 @@ pub enum Entry {
     Pending(String),
 }
 
+/// KI-44902: what the latest request offered and cost, for the status line (`tools: 74 of 1272 \u{b7} request ~6.2k (system 0.9k, ...)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RequestBudget {
+    pub offered: u32,
+    pub total: u32,
+    pub system: u64,
+    pub tools: u64,
+    pub history: u64,
+    pub outputs: u64,
+}
+
+/// One thousand, for the short "12.8k" way of writing a count.
+const KILO: u64 = 1000;
+
+impl RequestBudget {
+    pub fn words(&self) -> String {
+        let k = |n: u64| if n >= KILO { format!("{:.1}k", n as f64 / KILO as f64) } else { n.to_string() };
+        let sum = self.system + self.tools + self.history + self.outputs;
+        format!("tools: {} of {} \u{b7} request ~{} (system {}, tools {}, chat {}, outputs {})", self.offered, self.total, k(sum), k(self.system), k(self.tools), k(self.history), k(self.outputs))
+    }
+}
+
 pub struct ChatView {
     port: Box<dyn AssistantPort>,
     cfg: SessionConfig,
@@ -134,6 +197,8 @@ pub struct ChatView {
     partial: String,
     busy: bool,
     approval: Option<Approval>,
+    /// F-ASK-1: the typed question the assistant waits on (buttons, rows or a list), until it is answered, skipped, times out or the turn ends.
+    question: Option<AskCard>,
     /// Seconds the waiting card has left before it times out (F-SDK-7501), as the port last said.
     approval_left: Option<u64>,
     pub input: String,
@@ -148,6 +213,8 @@ pub struct ChatView {
     run_start: Option<u32>,
     run_end: Option<u32>,
     stopped: bool,
+    /// KI-44902: the latest request's tools offered and token parts, as the core said them; the status line ends with them.
+    budget: Option<RequestBudget>,
     /// F-SDK-8601: the last run ended with the core's "the core was restarted" sentence (see [`ChatView::resume`]).
     lost: bool,
     error: Option<String>,
@@ -186,6 +253,9 @@ pub struct ChatView {
     pub footer_chips: Vec<FooterChip>,
     /// The action of the paste icon in the input field (the app answers it); `None`: no icon.
     pub paste_action: Option<u32>,
+    /// KI-31001: the microphone icon in the message field (the app's own action; `None` where this window cannot dictate, then nothing is drawn) and whether it listens now.
+    pub mic_action: Option<u32>,
+    pub mic_on: bool,
     /// The host's check just before a message goes (F-SDK-311): `Err(sentence)` refuses it, the sentence is shown and the text stays in the field.
     before_send: Option<BeforeSend>,
     /// F-SDK-3505: the ready and after-send hooks (see [`ReadyHook`], [`AfterSend`]). To remove: these two fields, their setters and `submit`.
@@ -201,6 +271,8 @@ pub struct ChatView {
     copy_out: Option<String>,
     /// F-SDK-624a: how many of `rich` the last drawing used, and the menu a long press on a word of an answer opens (Copy, Select all).
     rich_used: usize,
+    /// KI-31100: the last mouse presses counted for the rich answers (time, place, clicks in a row).
+    rich_click: Option<(u64, f32, f32, u8)>,
     menu: ContextMenu,
     /// F-SDK-624d: the pictures of the answers by address.
     pics: Vec<(String, PicState)>,
@@ -208,6 +280,12 @@ pub struct ChatView {
     tool_open: BTreeSet<String>,
     /// KI-8026: the call behind each tap target of the last drawing (the action number is `TOOL_AT` plus the place in this list).
     tool_taps: Vec<String>,
+    /// KI-24400: the selection of plain lines (the person's words, an answer without links, tool lines, errors), the number of entries it was made over (a shorter
+    /// transcript clears it), KI-24401: the search bar, and whether the keys are the bar's (the field below has them otherwise).
+    sel: SelectableText,
+    sel_entries: usize,
+    search: TextSearch,
+    search_focus: bool,
 }
 
 /// F-SDK-624a: a link of an answer that the person pressed (the view opens nothing; the app decides).
@@ -246,7 +324,7 @@ pub fn countdown_words(left_secs: u64) -> String {
 
 impl ChatView {
     pub fn new(port: Box<dyn AssistantPort>, cfg: SessionConfig, action_base: u32) -> ChatView {
-        ChatView { port, cfg, base: action_base, opened: false, entries: Vec::new(), partial: String::new(), busy: false, approval: None, approval_left: None, input: String::new(), pending: Vec::new(), status_line_shown: false, run_start: None, run_end: None, stopped: false, lost: false, focused: false, error: None, model_error: None, toasted: BTreeSet::new(), noted_model: None, toasts: Toasts::new(action_base + A_TOASTS), tip: Tooltip::new(), chip_at: None, models: Vec::new(), roles: Vec::new(), model_at: None, role_at: None, try_free: false, phone_add: None, keyless_before: None, scroll_back: 0, drag: DragWheel::new(), ticks: 0, ready: Vec::new(), reserve_right: 0.0, page: false, footer_chips: Vec::new(), paste_action: None, before_send: None, ready_hook: None, after_send: None, poll_busy: POLL_BUSY, poll_idle: POLL_IDLE, copies_to_app: false, link: None, rich: (0..MAX_RICH as u32).map(|i| RichText::new(action_base + RICH_AT + i * richtext::ACTIONS)).collect(), copy_out: None, rich_used: 0, menu: ContextMenu::new(action_base + RICH_AT + MAX_RICH as u32 * richtext::ACTIONS), pics: Vec::new(), tool_open: BTreeSet::new(), tool_taps: Vec::new() }
+        ChatView { port, cfg, base: action_base, opened: false, entries: Vec::new(), partial: String::new(), busy: false, approval: None, question: None, approval_left: None, input: String::new(), pending: Vec::new(), status_line_shown: false, run_start: None, run_end: None, stopped: false, budget: None, lost: false, focused: false, error: None, model_error: None, toasted: BTreeSet::new(), noted_model: None, toasts: Toasts::new(action_base + A_TOASTS), tip: Tooltip::new(), chip_at: None, models: Vec::new(), roles: Vec::new(), model_at: None, role_at: None, try_free: false, phone_add: None, keyless_before: None, scroll_back: 0, drag: DragWheel::new(), ticks: 0, ready: Vec::new(), reserve_right: 0.0, page: false, footer_chips: Vec::new(), paste_action: None, mic_action: None, mic_on: false, before_send: None, ready_hook: None, after_send: None, poll_busy: POLL_BUSY, poll_idle: POLL_IDLE, copies_to_app: false, link: None, rich: (0..MAX_RICH as u32).map(|i| RichText::new(action_base + RICH_AT + i * richtext::ACTIONS)).collect(), copy_out: None, rich_used: 0, rich_click: None, menu: ContextMenu::new(action_base + RICH_AT + MAX_RICH as u32 * richtext::ACTIONS), pics: Vec::new(), tool_open: BTreeSet::new(), tool_taps: Vec::new(), sel: SelectableText::new(), sel_entries: 0, search: TextSearch::new(), search_focus: false }
     }
 
     /// The action number of the Send button: an app that must do something just before a message goes (the chat desk tells its port what goes with it)
@@ -275,6 +353,10 @@ impl ChatView {
     /// The message of the person, from the Enter key or the Send button: held when the ready hook says no, else sent and the after-send hook told. Returns
     /// whether the line is to be emptied (it went or it was held); false puts the text back in the field.
     fn submit(&mut self, text: &str) -> bool {
+        // F-ASK-1: words typed while a question waits are its answer when the question takes words (a text question, or an Other... row)
+        if let Some(o) = self.question.as_ref().and_then(|q| q.text_answer(text)) {
+            return self.answer_question(o).is_ok();
+        }
         if !text.trim().is_empty() && !self.busy {
             if let Some(ready) = self.ready_hook.as_mut() {
                 if ready().is_err() {
@@ -317,7 +399,7 @@ impl ChatView {
 
     /// Whether an action number belongs to this view.
     pub fn owns(&self, action: u32) -> bool {
-        (self.base..self.base + ACTIONS).contains(&action) || (self.base + RICH_AT..self.base + RICH_AT + MAX_RICH as u32 * richtext::ACTIONS).contains(&action) || (self.base + TOOL_AT..self.base + TOOL_AT + MAX_ENTRIES as u32).contains(&action) || self.menu.owns(action)
+        (self.base..self.base + ACTIONS).contains(&action) || (self.base + A_SEARCH_BAR..self.base + A_SEARCH_BAR + textsearch::ACTIONS).contains(&action) || (self.base + RICH_AT..self.base + RICH_AT + MAX_RICH as u32 * richtext::ACTIONS).contains(&action) || (self.base + TOOL_AT..self.base + TOOL_AT + MAX_ENTRIES as u32).contains(&action) || (self.base + ASK_AT..self.base + ASK_AT + askcard::ACTIONS).contains(&action) || self.menu.owns(action)
     }
 
     pub fn busy(&self) -> bool {
@@ -366,7 +448,9 @@ impl ChatView {
     /// toast; any other one stays the refusal line.
     fn set_error(&mut self, s: String, model: bool) {
         self.error = Some(s.clone());
-        if model || s.to_ascii_lowercase().contains("model") {
+        // KI-26000: the word `model` as a whole word only; `Models` (a Settings page named in a consent refusal) is not a model failure
+        let names_model = s.split(|c: char| !c.is_alphanumeric()).any(|w| w.eq_ignore_ascii_case("model"));
+        if model || names_model {
             if self.toasted.insert(s.clone()) {
                 self.toasts.push(&s, Kind::Error);
             }
@@ -383,17 +467,25 @@ impl ChatView {
         }
     }
 
+    /// F-ASK-1: the session config as the port gets it: the app's own, plus the reserved item that says this view draws the assistant's typed questions.
+    fn port_cfg(&self) -> SessionConfig {
+        let mut cfg = self.cfg.clone();
+        cfg.context.retain(|c| c.name != QUESTIONS_ITEM);
+        cfg.context.push(ContextItem { kind: ContextKind::Other, name: QUESTIONS_ITEM.into(), text: "on".into() });
+        cfg
+    }
+
     /// Open the session once (the first tick, send or context change). A refusal is shown and tried again at the next message.
     fn ensure_open(&mut self) -> bool {
         if self.opened {
             return true;
         }
-        let mut opened = self.port.open(&self.cfg);
+        let mut opened = self.port.open(&self.port_cfg());
         // a model or role the person chose earlier may be gone (a provider switched off): the session opens with the default instead of not at all
         if matches!(&opened, Err(AssistError::Refused(w)) if w.contains("not one of the choices")) && (self.cfg.model.is_some() || self.cfg.role.is_some()) {
             self.cfg.model = None;
             self.cfg.role = None;
-            opened = self.port.open(&self.cfg);
+            opened = self.port.open(&self.port_cfg());
         }
         match opened {
             Ok(resumed) => {
@@ -447,6 +539,7 @@ impl ChatView {
         self.opened = false;
         self.busy = false;
         self.approval = None;
+        self.question = None;
         if !self.ensure_open() {
             // refused: put back what was on screen under the refusal, which `fail` pushed
             let refusal = std::mem::take(&mut self.entries);
@@ -477,7 +570,7 @@ impl ChatView {
         }
         self.cfg.context = items;
         if self.opened {
-            if let Err(e) = self.port.set_context(&self.cfg.context) {
+            if let Err(e) = self.port.set_context(&self.port_cfg().context) {
                 self.fail(e);
             }
         }
@@ -517,6 +610,19 @@ impl ChatView {
     /// F-SDK-7500: one line that always says what the assistant is doing: `Idle`, `Thinking, 12 s`, `Waiting for you: tool, 12 s` (a card is open) or
     /// `Stopped, 12 s` (the person pressed Stop, or the run failed). The time stops when the run ends. Heartbeats come about ten a second ([`TICKS_PER_SECOND`]).
     pub fn status_line(&self) -> String {
+        let state = self.state_line();
+        match self.budget.as_ref() {
+            Some(b) => format!("{state} \u{b7} {}", b.words()),
+            None => state,
+        }
+    }
+
+    /// The core said what the latest request offered and cost (KI-44902).
+    pub(crate) fn budget_event(&mut self, offered: u32, total: u32, system: u64, tools: u64, history: u64, outputs: u64) {
+        self.budget = Some(RequestBudget { offered, total, system, tools, history, outputs });
+    }
+
+    fn state_line(&self) -> String {
         let secs = || {
             let start = self.run_start.unwrap_or(self.ticks);
             self.run_end.unwrap_or(self.ticks).wrapping_sub(start) / TICKS_PER_SECOND
@@ -524,6 +630,7 @@ impl ChatView {
         if self.busy {
             match &self.approval {
                 Some(a) => format!("Waiting for you: {}, {} s", a.tool, secs()),
+                None if self.question.is_some() => format!("Waiting for your answer, {} s", secs()),
                 None => format!("Thinking, {} s", secs()),
             }
         } else if self.stopped && self.run_start.is_some() {
@@ -577,6 +684,7 @@ impl ChatView {
                 self.fail(e);
             }
             self.approval = None;
+            self.question = None;
             self.read_events();
             self.run_ended(true);
         }
@@ -606,6 +714,12 @@ impl ChatView {
             self.read_events();
         }
         self.refresh_clock();
+        // KI-24400: a drag held at the top or the bottom edge of the transcript scrolls it and the selection follows
+        let edge = self.sel.edge();
+        if edge != 0 {
+            self.scroll_back = if edge < 0 { self.scroll_back.saturating_add(1) } else { self.scroll_back.saturating_sub(1) };
+            self.sel.follow_edge();
+        }
         std::mem::take(&mut self.ready)
     }
 
@@ -640,13 +754,30 @@ impl ChatView {
             match ev {
                 ChatEvent::Partial(t) => self.partial = t,
                 ChatEvent::Note(t) => self.entries.push(Entry::Note(t)),
+                // the tool line of ask_user is not shown: the question and the person's answer are the transcript
+                ChatEvent::ToolRequest { tool, .. } if tool == "ask_user" => {}
                 ChatEvent::ToolRequest { call, tool, args } => self.entries.push(Entry::Tool { call, tool, state: ToolState::Asked, text: args }),
+                ChatEvent::Question { call, question } => {
+                    // the question is the assistant's line; the card under it takes the keys (a text question gives them to the field)
+                    self.entries.push(Entry::Assistant(question.question.clone()));
+                    self.focused = question.kind == askcard::AskKind::Text;
+                    // the turn goes on while the question waits (a window that came back to a running conversation shows it as running)
+                    self.busy = true;
+                    self.question = Some(AskCard::new(self.base + ASK_AT, &call, question));
+                }
                 ChatEvent::Approval { call, tool, summary, detail } => {
                     // the field gives up the focus, so `y` and `n` answer the card at once (tap the field to type again)
                     self.focused = false;
                     self.approval = Some(Approval { call, tool, summary, detail });
                 }
-                ChatEvent::Decision { call, tool, approved, .. } => {
+                ChatEvent::Decision { call, tool, approved, by } => {
+                    // the core ended a question nobody answered (a time-out): the card goes and the transcript says so
+                    if self.question.as_ref().is_some_and(|q| q.call == call) {
+                        self.question = None;
+                        if by == "system" {
+                            self.entries.push(Entry::Note("The question timed out.".into()));
+                        }
+                    }
                     if self.approval.as_ref().is_some_and(|a| a.call == call) {
                         self.approval = None;
                     }
@@ -684,10 +815,12 @@ impl ChatView {
                     self.partial.clear();
                     self.entries.push(Entry::Note(r));
                 }
+                ChatEvent::Budget { offered, total, system, tools, history, outputs } => self.budget_event(offered, total, system, tools, history, outputs),
             }
             if ends {
                 self.busy = false;
                 self.approval = None;
+                self.question = None;
                 let was_stopped = self.stopped;
                 self.run_ended(was_stopped);
             }
@@ -712,6 +845,34 @@ impl ChatView {
             }
             self.read_events();
         }
+    }
+
+    /// F-ASK-1: the typed question that waits for the person, if any.
+    pub fn pending_question(&self) -> Option<&AskQuestion> {
+        self.question.as_ref().map(|c| &c.q)
+    }
+
+    /// F-ASK-1: answer the waiting question (a press, a key, the typed words, or the chat tool of a dev client). The answer is shown as the person's reply and sent to
+    /// the core; `Err` is the sentence why it was not an answer to this question (nothing is sent then).
+    pub fn answer_question(&mut self, o: Outcome) -> Result<String, String> {
+        let Some(card) = self.question.as_ref() else { return Err("no question is waiting".into()) };
+        if let Some(why) = card.q.refuse(&o) {
+            return Err(why);
+        }
+        let (call, shown) = (card.call.clone(), card.q.shown(&o));
+        self.question = None;
+        self.entries.push(Entry::User(shown.clone()));
+        if let Err(e) = self.port.answer(&call, !matches!(o, Outcome::Skip), &askcard::wire(&o)) {
+            self.fail(e);
+        }
+        self.read_events();
+        Ok(shown)
+    }
+
+    /// F-ASK-1: [`ChatView::answer_question`] from the words of a tool call: option ids, typed words, or a skip.
+    pub fn answer_question_with(&mut self, ids: &[String], text: &str, skip: bool) -> Result<String, String> {
+        let o = if skip { Outcome::Skip } else if !text.trim().is_empty() { Outcome::Text(text.trim().to_string()) } else { Outcome::Ids(ids.to_vec()) };
+        self.answer_question(o)
     }
 
     /// F-NET-36: "Add to my list" on the card of an unlisted number: nothing is sent (the call is denied), the transcript says where to add the number,
@@ -825,11 +986,22 @@ impl ChatView {
             self.menu_event(ev);
             return true;
         }
+        if self.question.as_ref().is_some_and(|q| q.owns(a)) {
+            let o = self.question.as_mut().and_then(|q| q.action(a));
+            if let Some(o) = o {
+                let _ = self.answer_question(o);
+            } else if self.question.as_mut().is_some_and(|q| q.take_wants_text()) {
+                self.focused = true;
+            }
+            return true;
+        }
         if (self.base + TOOL_AT..self.base + TOOL_AT + MAX_ENTRIES as u32).contains(&a) {
             if let Some(call) = self.tool_taps.get((a - self.base - TOOL_AT) as usize).cloned() {
                 if !self.tool_open.remove(&call) {
                     self.tool_open.insert(call);
                 }
+                // the lines move: a selection of lines by number would point at others
+                self.sel.clear();
             }
             return true;
         }
@@ -847,7 +1019,23 @@ impl ChatView {
             return true;
         }
         match a - self.base {
-            A_FIELD => self.focused = true,
+            A_FIELD => {
+                self.focused = true;
+                self.search_focus = false;
+            }
+            A_SEARCH => self.open_search(),
+            n if (A_SEARCH_BAR..A_SEARCH_BAR + textsearch::ACTIONS).contains(&n) => match n - A_SEARCH_BAR {
+                0 => {
+                    self.search_focus = true;
+                    self.focused = false;
+                }
+                1 => self.search.prev(),
+                2 => self.search.next(),
+                _ => {
+                    self.search.close();
+                    self.search_focus = false;
+                }
+            },
             A_SEND => {
                 let t = std::mem::take(&mut self.input);
                 if !self.submit(&t) {
@@ -874,6 +1062,9 @@ impl ChatView {
         if self.menu.is_open() {
             let ev = self.menu.key(k);
             self.menu_event(ev);
+            return true;
+        }
+        if self.search.is_open() && self.search_focus && self.search.key(k, false) {
             return true;
         }
         if self.focused {
@@ -904,6 +1095,21 @@ impl ChatView {
             }
             return true;
         }
+        // F-ASK-1: the keys of the assistant's question (arrows, Space, Enter, y and n, Esc skips, letters search a long list)
+        if let Some(card) = self.question.as_mut() {
+            let (used, o) = card.key(k);
+            let wants = card.take_wants_text();
+            if wants {
+                self.focused = true;
+            }
+            if let Some(o) = o {
+                let _ = self.answer_question(o);
+                return true;
+            }
+            if used || wants {
+                return true;
+            }
+        }
         if self.approval.is_some() {
             match k {
                 // the card of a number that is not in the list asks for the button "Send once": a key is not that answer
@@ -924,6 +1130,15 @@ impl ChatView {
 
     /// A key with a modifier (F-SDK-624a: Ctrl+C copies the words selected in an answer). Returns whether the view used it.
     pub fn key_mod(&mut self, k: UiKey, m: Mods) -> bool {
+        // KI-24401: Ctrl+F opens the search; Shift+Enter is Previous while it is open
+        if m.ctrl && !m.alt && matches!(k, UiKey::Char(c) if c.eq_ignore_ascii_case(&'f')) {
+            self.open_search();
+            return true;
+        }
+        if self.search.is_open() && self.search_focus && k == UiKey::Enter && m.shift && !m.ctrl && !m.alt {
+            self.search.prev();
+            return true;
+        }
         if m.ctrl && !m.alt && matches!(k, UiKey::Char(c) if c.eq_ignore_ascii_case(&'c')) {
             if let Some(t) = self.selected_in_answer() {
                 self.deliver_copy(t);
@@ -933,9 +1148,118 @@ impl ChatView {
         false
     }
 
+    /// KI-31101: whether any words of the conversation are selected (the right-click menu offers Copy then).
+    pub fn has_selection(&self) -> bool {
+        self.selected_in_answer().is_some()
+    }
+
     /// The words selected in an answer drawn by the rich text (the one answer that holds a selection).
     fn selected_in_answer(&self) -> Option<String> {
-        self.rich.iter().take(self.rich_used).find_map(|r| r.selected_text().filter(|t| !t.is_empty()))
+        self.rich.iter().take(self.rich_used).find_map(|r| r.selected_text().filter(|t| !t.is_empty())).or_else(|| self.sel.selected_text().filter(|t| !t.is_empty()))
+    }
+
+    /// KI-24400: the raw pointer of the mouse (the app forwards it): counts the clicks of a double or triple click and tells which button is held. True when the
+    /// press selected something.
+    pub fn pointer(&mut self, p: &Pointer) -> bool {
+        // KI-31000: a right click over the conversation opens the menu (Copy where something is selected, and Select all) where the pointer is
+        if p.id == crate::event::SECONDARY {
+            if p.phase == Phase::Up && !self.menu.is_open() {
+                let mut items = Vec::new();
+                if self.selected_in_answer().is_some() {
+                    items.push(MenuItem::new("copy", "Copy"));
+                }
+                items.push(MenuItem::new("all", "Select all"));
+                self.menu.open_at(p.x, p.y, items);
+            }
+            return false;
+        }
+        // KI-31100: the clicks of the mouse are counted here for the answers drawn by the rich text too (the plain lines count their own)
+        let rich_n = if p.id == 0 && p.phase == Phase::Down {
+            let n = match self.rich_click {
+                Some((t, lx, ly, n)) if p.t_ms.saturating_sub(t) <= CLICK_MS && (p.x - lx).abs() <= CLICK_PX && (p.y - ly).abs() <= CLICK_PX => (n + 1).min(3),
+                _ => 1,
+            };
+            self.rich_click = Some((p.t_ms, p.x, p.y, n));
+            n
+        } else {
+            1
+        };
+        if rich_n >= 2 {
+            for k in 0..self.rich_used.min(self.rich.len()) {
+                if self.rich[k].select_click(p.x, p.y, rich_n) {
+                    self.sel.clear();
+                    for (j, r) in self.rich.iter_mut().enumerate() {
+                        if j != k {
+                            r.clear_selection();
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
+        if self.sel.event(&UiEvent::Pointer(*p)) == SelEvent::Changed {
+            self.clear_rich_selections();
+            return true;
+        }
+        false
+    }
+
+    /// A press of the primary mouse button at a place at a time (for a test or an app that holds no `Pointer`).
+    pub fn pointer_down(&mut self, x: f32, y: f32, t_ms: u64) -> bool {
+        self.pointer(&Pointer { id: 0, x, y, phase: Phase::Down, t_ms })
+    }
+
+    fn clear_rich_selections(&mut self) {
+        for r in self.rich.iter_mut() {
+            r.clear_selection();
+        }
+    }
+
+    /// KI-40301: close the search bar when it is open (the app's Esc closes it before it leaves the chat). Returns whether there was a bar to close.
+    pub fn close_search(&mut self) -> bool {
+        if !self.search.is_open() {
+            return false;
+        }
+        self.search.close();
+        self.search_focus = false;
+        true
+    }
+
+    /// KI-24401: open the search bar (Ctrl+F, the Search button, the chat tool); the keys are its until the field below is pressed.
+    pub fn open_search(&mut self) {
+        self.search.open();
+        self.search_focus = true;
+        self.focused = false;
+    }
+
+    pub fn search_open(&self) -> bool {
+        self.search.is_open()
+    }
+
+    /// "2 of 5", "No matches" or "" (a closed bar, an empty query).
+    pub fn search_label(&self) -> String {
+        self.search.label()
+    }
+
+    /// Open the search with these words (the chat tool `chat_search`).
+    pub fn search_for(&mut self, q: &str) {
+        self.open_search();
+        self.search.set_query(q);
+    }
+
+    /// The entries of the transcript that hold `q` (case ignored), each as its words cut to one short line (at most twenty). Needs no screen.
+    pub fn search_entries(&self, q: &str) -> Vec<String> {
+        let q = q.trim().to_lowercase();
+        if q.is_empty() {
+            return Vec::new();
+        }
+        self.entries
+            .iter()
+            .map(entry_text)
+            .filter(|t| t.to_lowercase().contains(&q))
+            .take(20)
+            .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect())
+            .collect()
     }
 
     /// Put words in the app's copy slot, or say that this window cannot (never a dead key).
@@ -958,6 +1282,8 @@ impl ChatView {
                 "all" => {
                     if let Some(r) = self.rich.iter_mut().take(self.rich_used).find(|r| r.selection_words().is_some()) {
                         r.select_all();
+                    } else {
+                        self.sel.select_all();
                     }
                 }
                 _ => {}
@@ -967,16 +1293,26 @@ impl ChatView {
 
     /// Typed, pasted or composed text for the focused field.
     pub fn text(&mut self, t: &str) -> bool {
-        if !self.focused {
-            return false;
+        if self.search.is_open() && self.search_focus {
+            self.search.push_str(t);
+            return true;
         }
+        if !self.focused {
+            return self.question.as_mut().is_some_and(|q| q.text(t));
+        }
+        // KI-32002: a pasted text keeps its line breaks (a copied list pasted back was "1. Apple2. Banana"): carriage returns become line breaks, none starts the message, and the
+        // ones at the end are dropped (a text that comes as a lone Enter is not a line break of the message)
+        let t = t.replace("\r\n", "\n").replace('\r', "\n");
         for c in t.chars().filter(|c| !c.is_control() || *c == '\n') {
-            if c == '\n' {
+            if c == '\n' && self.input.is_empty() {
                 continue;
             }
             if self.input.chars().count() < MAX_INPUT {
                 self.input.push(c);
             }
+        }
+        while self.input.ends_with('\n') {
+            self.input.pop();
         }
         true
     }
@@ -988,6 +1324,10 @@ impl ChatView {
 
     /// The wheel over the transcript (positive: towards older lines).
     pub fn wheel(&mut self, d: i32) {
+        // a long list of a waiting question takes the wheel; every other question leaves it to the transcript
+        if self.question.as_ref().is_some_and(|q| q.q.kind == askcard::AskKind::List) && self.question.as_mut().is_some_and(|q| q.wheel(d)) {
+            return;
+        }
         self.scroll_back = (self.scroll_back as i64 + WHEEL_LINES * steps(d)).max(0) as usize;
     }
 
@@ -1000,6 +1340,7 @@ impl ChatView {
         for k in 0..self.rich_used.min(self.rich.len()) {
             match self.rich[k].gesture(g) {
                 RichEvent::Selected { x, y } => {
+                    self.sel.clear();
                     for (j, r) in self.rich.iter_mut().enumerate() {
                         if j != k {
                             r.clear_selection();
@@ -1009,6 +1350,7 @@ impl ChatView {
                     return true;
                 }
                 RichEvent::Changed => {
+                    self.sel.clear();
                     for (j, r) in self.rich.iter_mut().enumerate() {
                         if j != k {
                             r.clear_selection();
@@ -1018,6 +1360,22 @@ impl ChatView {
                 }
                 _ => {}
             }
+        }
+        // KI-24400: the same for the plain lines (a mouse drag selects, a long press selects a word and opens the menu, a held finger grows it)
+        match self.sel.event(&UiEvent::Gesture(*g)) {
+            SelEvent::Selected { x, y } => {
+                self.clear_rich_selections();
+                self.menu.open_at(x, y, vec![MenuItem::new("copy", "Copy"), MenuItem::new("all", "Select all")]);
+                return true;
+            }
+            SelEvent::Changed => {
+                self.clear_rich_selections();
+                return true;
+            }
+            _ => {}
+        }
+        if self.question.as_mut().is_some_and(|q| q.gesture(g)) {
+            return true;
         }
         match self.drag.feed(g) {
             Some(n) => {
@@ -1108,6 +1466,12 @@ impl ChatView {
         self.tip.update(over, at);
     }
 
+    /// KI-37600: the words of a tooltip for a control the app draws itself (`action` is the app's own number; empty words take the tip away). The pointer
+    /// is told through [`ChatView::hover`], and the bubble is drawn with the view.
+    pub fn set_tip(&mut self, action: u32, text: &str) {
+        self.tip.tip(action, text);
+    }
+
     /// Lane M7: the keyboard focus is on the control with this action (`None`: on nothing). The Model chip's tooltip shows under the chip.
     pub fn focus_tip(&mut self, action: Option<u32>) {
         let at = if action == Some(self.base + A_MODEL) { self.chip_at } else { None };
@@ -1139,33 +1503,54 @@ impl ChatView {
         }
         let inner = area.inset(md);
         let small = m.size(TypeRole::Small);
-        let top = inner.y;
+        let mut top = inner.y;
+        // KI-24400: the plain lines drawn this frame are registered again below
+        self.sel.begin_window((0.0, 0.0), m, 0, area);
+        if self.entries.len() < self.sel_entries {
+            self.sel.clear();
+        }
+        self.sel_entries = self.entries.len();
+        // KI-24401: the search bar takes the first row
+        let bar_at = self.search.is_open().then(|| Rect::new(inner.x, top, inner.w, t));
+        if bar_at.is_some() {
+            top += t + xs;
+        }
 
         // ---- the input row at the bottom: the field (with the paste icon in it) and Send or Stop; Send goes under the field when the field would
         // be left too narrow. The host may keep a corner of the pane for a button of its own (the on-screen keyboard's): nothing of the row goes
         // under it.
         let (btn_label, btn_action) = if self.busy { ("Stop", self.base + A_STOP) } else { ("Send", self.base + A_SEND) };
         // F-SDK-7500: Send and Stop share one width (the wider of the two words), so the button and the field never move when the assistant starts or ends
-        let send_w = widgets::button_width(c, m, "Send").max(widgets::button_width(c, m, "Stop")).max(widgets::button_width(c, m, btn_label)).min(inner.w);
+        // lane chaticons: the button wears its line icon (send, stop) before its word; Send goes under the field (as before) when the field would lose room
+        // for its hint and the paste icon in it
+        let icon_of = |l: &'static str| ButtonSpec { icon: crate::chaticons::icon_for(l), ..ButtonSpec::new(l, 0, false) };
+        let (send_spec, stop_spec) = (icon_of("Send"), icon_of("Stop"));
         let row_w = (inner.w - self.reserve_right.clamp(0.0, inner.w * 0.4)).max(0.0);
-        let stacked = row_w - send_w - sm < m.em(FIELD_MIN_EM);
+        let send_w = widgets::spec_width(c, m, &send_spec).max(widgets::spec_width(c, m, &stop_spec)).min(inner.w);
+        let hint_w = c.measure(m.size(TypeRole::Body), "Ask the assistant", TextStyle::Regular) + 2.0 * md + t;
+        let stacked = row_w - send_w - sm < m.em(FIELD_MIN_EM).max(hint_w);
+        let face = ButtonSpec { icon: crate::chaticons::icon_for(btn_label), ..ButtonSpec::new(btn_label, btn_action, !self.busy) };
         let field_h = if self.page { 2.0 * t } else { t };
+        // KI-32002: the field is one line: the line breaks of a pasted text show as a pilcrow (the text itself keeps them)
+        let shown = self.input.replace('\n', " \u{b6} ");
         let input_row = if stacked {
             let by = (inner.bottom() - t).max(top);
             let fy = (by - field_h - sm).max(top);
             let fr = Rect::new(inner.x, fy, inner.w, field_h);
-            widgets::field(c, th, m, fr, "Ask the assistant", &self.input, self.focused, self.base + A_FIELD);
+            widgets::field(c, th, m, fr, "Ask the assistant", &shown, self.focused, self.base + A_FIELD);
             self.paste_icon(c, th, m, fr);
-            widgets::button(c, th, m, Rect::new(inner.x, by, send_w.min(row_w), t), btn_label, btn_action, !self.busy);
+            self.mic_icon(c, th, m, fr);
+            widgets::button_with(c, th, m, Rect::new(inner.x, by, send_w.min(row_w), t), &face);
             Rect::new(inner.x, fy, inner.w, by + t - fy)
         } else {
             let input_row = Rect::new(inner.x, (inner.bottom() - field_h).max(top), inner.w, field_h);
             let field_w = (row_w - send_w - sm).max(0.0);
             let fr = Rect::new(input_row.x, input_row.y, field_w, field_h);
-            widgets::field(c, th, m, fr, "Ask the assistant", &self.input, self.focused, self.base + A_FIELD);
+            widgets::field(c, th, m, fr, "Ask the assistant", &shown, self.focused, self.base + A_FIELD);
             self.paste_icon(c, th, m, fr);
+            self.mic_icon(c, th, m, fr);
             let b = Rect::new(input_row.x + field_w + sm, input_row.bottom() - t, send_w.min((row_w - field_w - sm).max(0.0)), t);
-            widgets::button(c, th, m, b, btn_label, btn_action, !self.busy);
+            widgets::button_with(c, th, m, b, &face);
             input_row
         };
         let mut bottom = input_row.y - xs;
@@ -1178,17 +1563,25 @@ impl ChatView {
         let mut left: Vec<ButtonSpec> = Vec::new();
         let (model_label, role_label) = (format!("Model: {}", self.model_word()), format!("Role: {}", self.role_word()));
         // Lane CT1: the Model chip is always there (the owner, on a Lenovo with no model set up: no chip at all was the bug); with no model it says "none"
-        left.push(ButtonSpec { variant: Some(ButtonVariant::Tonal), ..ButtonSpec::new(&model_label, self.base + A_MODEL, false) });
+        left.push(ButtonSpec { variant: Some(ButtonVariant::Tonal), icon: crate::chaticons::icon_for("Model"), ..ButtonSpec::new(&model_label, self.base + A_MODEL, false) });
         if !self.roles.is_empty() {
-            left.push(ButtonSpec { variant: Some(ButtonVariant::Tonal), ..ButtonSpec::new(&role_label, self.base + A_ROLE, false) });
+            left.push(ButtonSpec { variant: Some(ButtonVariant::Tonal), icon: crate::chaticons::icon_for("Role"), ..ButtonSpec::new(&role_label, self.base + A_ROLE, false) });
         }
         if self.lost {
-            left.insert(0, ButtonSpec { variant: Some(ButtonVariant::Filled), ..ButtonSpec::new("Resume", self.base + A_RESUME, false) });
+            left.insert(0, ButtonSpec { variant: Some(ButtonVariant::Filled), icon: crate::chaticons::icon_for("Resume"), ..ButtonSpec::new("Resume", self.base + A_RESUME, false) });
         }
-        let right: Vec<ButtonSpec> = self.footer_chips.iter().map(|k| ButtonSpec { variant: Some(if k.on { ButtonVariant::Filled } else { ButtonVariant::Tonal }), ..ButtonSpec::new(&k.label, k.action, k.on) }).collect();
+        let right: Vec<ButtonSpec> = self.footer_chips.iter().map(|k| ButtonSpec { variant: Some(if k.on { ButtonVariant::Filled } else { ButtonVariant::Tonal }), ..ButtonSpec { icon: crate::chaticons::icon_for(&k.label), ..ButtonSpec::new(&k.label, k.action, k.on) } }).collect();
         // Lane M7: the choosers take at most half the row; a longer name or error is cut inside the chip, never pushes the others out
-        let lw: Vec<f32> = left.iter().map(|b| widgets::button_width(c, m, b.label).min(chip_cap)).collect();
-        let rw: Vec<f32> = right.iter().map(|b| widgets::button_width(c, m, b.label).min(inner.w)).collect();
+        // lane chaticons: a chip wears its icon only where its words still fit whole beside it (an icon never costs a word its end)
+        let mut left = left;
+        let mut right = right;
+        for (b, cap) in left.iter_mut().map(|b| (b, chip_cap)).chain(right.iter_mut().map(|b| (b, inner.w))) {
+            if b.icon.is_some() && widgets::spec_width(c, m, b) > cap && widgets::button_width(c, m, b.label) <= cap {
+                b.icon = None;
+            }
+        }
+        let lw: Vec<f32> = left.iter().map(|b| widgets::spec_width(c, m, b).min(chip_cap)).collect();
+        let rw: Vec<f32> = right.iter().map(|b| widgets::spec_width(c, m, b).min(inner.w)).collect();
         let status_w = 0.0;
         let chips_w = |ws: &[f32]| ws.iter().sum::<f32>() + xs * ws.len().saturating_sub(1) as f32;
         let show_status = false;
@@ -1294,6 +1687,13 @@ impl ChatView {
                 bottom -= h + m.gap(Space::Xs);
             }
         }
+        // F-ASK-1: the assistant's question: its card is the person's to answer, at most MAX_CARD_FRAC of the pane
+        if let Some(mut card) = self.question.take() {
+            let room = ((bottom - top) * askcard::MAX_CARD_FRAC).max(0.0);
+            let h = card.draw(c, th, m, inner.x, bottom, inner.w, room);
+            bottom -= h + sm;
+            self.question = Some(card);
+        }
         // the approval card
         if let Some(a) = self.approval.clone() {
             let size = m.size(TypeRole::Body);
@@ -1336,6 +1736,8 @@ impl ChatView {
         let lh = m.leading(size);
         let gap = m.gap(Space::Md);
         let mut blocks: Vec<Bubble> = Vec::new();
+        // the words of each block that go to the rich text widget when they hold more than plain words (index as `blocks`)
+        let mut srcs: Vec<Option<String>> = Vec::new();
         self.tool_taps.clear();
         for e in &self.entries {
             let open = matches!(e, Entry::Tool { call, .. } if self.tool_open.contains(call));
@@ -1347,13 +1749,23 @@ impl ChatView {
                 }
             }
             blocks.push(b);
+            srcs.push(if let Entry::Assistant(t) | Entry::User(t) = e { Some(t.clone()) } else { None });
+            // KI-32003: the pictures a finished tool names (`IMAGE: <path>`) are drawn under its line, each as a block of its own that the rich text widget draws
+            if let Entry::Tool { state: ToolState::Done, text, .. } = e {
+                for path in tool_pictures(text) {
+                    let name = path.rsplit('/').next().unwrap_or("picture").to_string();
+                    blocks.push(bubble_of(c, m, &Entry::Note(format!("Picture: {name}")), size, log.w, false));
+                    srcs.push(Some(format!("![{}]({})", name.replace(['[', ']'], ""), encode_path(&path))));
+                }
+            }
         }
         for p in &self.pending {
             blocks.push(bubble_of(c, m, &Entry::Pending(p.clone()), size, log.w, false));
+            srcs.push(None);
         }
         if !self.partial.is_empty() {
             blocks.push(bubble_of(c, m, &Entry::Assistant(self.partial.clone()), size, log.w, false));
-        } else if self.busy && self.approval.is_none() {
+        } else if self.busy && self.approval.is_none() && self.question.is_none() {
             blocks.push(bubble_of(c, m, &Entry::Note("Assistant is working...".into()), size, log.w, false));
         }
         if blocks.is_empty() && self.error.is_none() {
@@ -1389,15 +1801,18 @@ impl ChatView {
                 }
             }
             // D-CHAT-PICK-1: the toasts and the tooltip are drawn on the first screen too (a toast raised before the first message was never seen)
+            if let Some(r) = bar_at {
+                self.search.draw(c, th, m, r, self.base + A_SEARCH_BAR);
+            }
             self.toasts.draw(c, th, m, area);
             self.tip.draw(c, th, m, area);
             return;
         }
         // F-SDK-624a: the newest answers with a link, a quote, a rule or a table go to the rich text widget
+        let mut rich_src: Vec<Option<String>> = vec![None; blocks.len()];
         {
             // F-SDK-624d: the person's own messages go to the rich text too when they hold a link, a quote, a rule or a table
-            let mut texts: Vec<Option<&str>> = self.entries.iter().map(|e| if let Entry::Assistant(t) | Entry::User(t) = e { Some(t.as_str()) } else { None }).collect();
-            texts.extend(self.pending.iter().map(|_| None));
+            let mut texts: Vec<Option<&str>> = srcs.iter().map(|t| t.as_deref()).collect();
             if !self.partial.is_empty() {
                 texts.push(Some(self.partial.as_str()));
             } else if blocks.len() > texts.len() {
@@ -1422,7 +1837,7 @@ impl ChatView {
                     if self.rich[slot].has_picture(n) {
                         continue;
                     }
-                    if let Some(img) = want_picture(self.port.as_mut(), &mut self.pics, &mut self.toasts, &url, &name) {
+                    if let Some(img) = want_picture(self.port.as_mut(), &mut self.pics, &mut self.toasts, &decode_path(&url), &name) {
                         self.rich[slot].set_picture(n, img);
                     }
                 }
@@ -1430,12 +1845,72 @@ impl ChatView {
                 let r = &mut self.rich[slot];
                 blocks[i].h = if mine { r.layout_height(c, m, user_w) + 2.0 * user_pad } else { r.layout_height(c, m, inner_w) };
                 blocks[i].rich = Some(slot);
+                if let Some(src) = rich_src.get_mut(i) {
+                    *src = Some(t.to_string());
+                }
                 slot += 1;
             }
             self.rich_used = slot;
         }
         let total: f32 = blocks.iter().map(|b| b.h + gap).sum::<f32>() - if blocks.is_empty() { 0.0 } else { gap };
         let max_px = (total - log.h).max(0.0);
+        // the number of the first plain line of each message (the selection and the marks count the plain lines of the whole transcript)
+        let mut first_plain = Vec::with_capacity(blocks.len());
+        let mut plain_n = 0usize;
+        for b in &blocks {
+            first_plain.push(plain_n);
+            if b.rich.is_none() {
+                plain_n += b.lines.len();
+            }
+        }
+        // KI-24401: find the words in the lines as drawn (the words of an answer with links in its own text), mark the plain ones, and scroll to the current one
+        let mut marks: Vec<(usize, usize, usize)> = Vec::new();
+        let mut mark_cur = None;
+        if self.search.is_open() {
+            let mut slines: Vec<String> = Vec::new();
+            let mut smap: Vec<(usize, Option<usize>, f32)> = Vec::new();
+            let mut off = 0.0f32;
+            for (i, b) in blocks.iter().enumerate() {
+                match (&b.rich, rich_src.get(i).and_then(|s| s.as_ref())) {
+                    (Some(_), Some(src)) => {
+                        for l in src.lines() {
+                            slines.push(l.to_string());
+                            smap.push((i, None, off));
+                        }
+                    }
+                    _ => {
+                        let mut ly = off;
+                        for (k, l) in b.lines.iter().enumerate() {
+                            slines.push(l.text());
+                            smap.push((i, Some(first_plain[i] + k), ly + l.before));
+                            ly += l.before + m.leading(l.size);
+                        }
+                    }
+                }
+                off += b.h + gap;
+            }
+            self.search.find(&slines);
+            let cur = self.search.current_index();
+            for (n, mt) in self.search.matches().iter().enumerate() {
+                if let Some((_, Some(g), _)) = smap.get(mt.line) {
+                    if cur == Some(n) {
+                        mark_cur = Some(marks.len());
+                    }
+                    marks.push((*g, mt.col, mt.len));
+                }
+            }
+            if let Some(mt) = self.search.take_jump() {
+                if let Some((_, _, at)) = smap.get(mt.line) {
+                    let want = (at - log.h * JUMP_FRAC).clamp(0.0, max_px);
+                    self.scroll_back = ((max_px - want) / lh).round().max(0.0) as usize;
+                }
+            }
+        }
+        self.sel.set_marks(marks, mark_cur);
+        // the bar is drawn once the matches are known, so its count is this frame's
+        if let Some(r) = bar_at {
+            self.search.draw(c, th, m, r, self.base + A_SEARCH_BAR);
+        }
         let max_back = (max_px / lh).ceil() as usize;
         self.scroll_back = self.scroll_back.min(max_back);
         let back_px = (self.scroll_back as f32 * lh).min(max_px);
@@ -1443,8 +1918,13 @@ impl ChatView {
         let mut y = log.y - max_px + back_px;
         let (padx, pady) = (m.gap(Space::Md), m.gap(Space::Sm));
         let rich = &mut self.rich;
+        let sel = &mut self.sel;
+        sel.begin_window((0.0, 0.0), m, 0, log);
+        let mut bi = 0usize;
         c.clipped(log, &mut |cc| {
             for b in &blocks {
+                let at = bi;
+                bi += 1;
                 if y + b.h >= log.y && y <= log.bottom() {
                     let x = log.x;
                     let (tx, mut ty) = match b.tone {
@@ -1473,9 +1953,17 @@ impl ChatView {
                         y += b.h + gap;
                         continue;
                     }
-                    for l in &b.lines {
-                        chatmd::draw_line(cc, th, m, l, tx, ty, col_w, ink);
-                        ty += l.before + m.leading(l.size);
+                    // KI-24400: each line is registered with the selection (its highlight is drawn under the words), then drawn
+                    for (k, l) in b.lines.iter().enumerate() {
+                        let lead = m.leading(l.size);
+                        chatmd::draw_band(cc, th, m, l, tx, ty, col_w);
+                        if ty + l.before + lead >= log.y && ty + l.before <= log.bottom() {
+                            sel.first_line(first_plain[at] + k);
+                            let spans: Vec<(&str, TextStyle)> = l.spans.iter().map(|sp| (sp.text.as_str(), sp.style)).collect();
+                            sel.line_marked(cc, th, (tx + l.x, ty + l.before), l.size, l.marker.as_ref().map_or("", |(m, _)| m.as_str()), &spans, l.soft);
+                        }
+                        chatmd::draw_text(cc, th, l, tx, ty, ink);
+                        ty += l.before + lead;
                     }
                     if let Some((action, name, open)) = &b.tap {
                         // the same chevron icons the tree rows use: right when folded, down when open
@@ -1505,10 +1993,31 @@ impl ChatView {
                 widgets::button(c, th, m, Rect::new(log.right() - w - bar_w - xs, (log.bottom() - t - xs).max(log.y), w, t), label, self.base + A_NEWEST, true);
             }
         }
+        // KI-24401: the Search button floats at the top right of the transcript while the bar is closed (like Newest at the bottom)
+        if !self.search.is_open() && !blocks.is_empty() {
+            let bar_w = if max_px > 0.0 { m.line(Line::Thick) } else { 0.0 };
+            crate::icons::icon_button(c, th, m, Rect::new((log.right() - t - bar_w - xs).max(log.x), log.y, t, t), "search", "Search", self.base + A_SEARCH);
+        }
         // Lane M7: the toasts and the chip tooltip are drawn last, over the view (they take no room, so nothing moves when they show)
         self.toasts.draw(c, th, m, area);
         self.tip.draw(c, th, m, area);
         self.menu.draw(c, th, m, area);
+    }
+
+    /// KI-31001: the microphone inside the input field, left of the paste icon (or in its place without one): one press starts or stops dictation, through the
+    /// app's own action. It wears the error colour while it listens and says so as a checked state. Nothing is drawn without `mic_action` or in a field too narrow.
+    fn mic_icon(&self, c: &mut dyn Canvas, th: &Theme, m: &Metrics, field: Rect) {
+        let Some(action) = self.mic_action else { return };
+        let side = m.control_h();
+        let slots = if self.paste_action.is_some() { 2.0 } else { 1.0 };
+        let r = Rect::new(field.right() - slots * (side + m.gap(Space::Xs)), field.y + m.gap(Space::Xs), side, side);
+        if field.w <= side * (PASTE_ROOM + slots - 1.0) {
+            return;
+        }
+        crate::widgets::surface(c, th, m, r, th.button, crate::tokens::Radius::Md, false);
+        let g = m.font(m.tokens.glyph()).min(r.w).min(r.h);
+        c.icon_weighted("mic", Rect::new(r.x + (r.w - g) / 2.0, r.y + (r.h - g) / 2.0, g, g), if self.mic_on { th.err } else { th.text }, m.skin.icon_weight);
+        c.hit(r, Hit::new(action, MIC_NAME, Role::Button).with_state(if self.mic_on { Hit::CHECKED } else { 0 }));
     }
 
     /// The paste icon at the top right inside the input field (an icon button of the app's: the action is its own).
@@ -1522,6 +2031,8 @@ impl ChatView {
     }
 }
 
+/// The name of the microphone button in the message field (the switch of the top row keeps the name "Dictate").
+pub const MIC_NAME: &str = "Dictate by voice";
 /// The field must be this many times wider than the paste icon for the icon to show.
 const PASTE_ROOM: f32 = 3.0;
 /// How wide the conversation column of a page-style view is, in text sizes.
@@ -1553,7 +2064,7 @@ enum Tone {
 fn want_picture(port: &mut dyn AssistantPort, pics: &mut Vec<(String, PicState)>, toasts: &mut Toasts, url: &str, name: &str) -> Option<crate::canvas::Image> {
     let i = match pics.iter().position(|(u, _)| u == url) {
         Some(i) => i,
-        None if pics.len() >= MAX_PICS => return None,
+        None if pics.len() >= if url.starts_with('/') { MAX_PICS + MAX_TOOL_PICS } else { MAX_PICS } => return None,
         None => {
             pics.push((url.to_string(), PicState::Asking));
             pics.len() - 1

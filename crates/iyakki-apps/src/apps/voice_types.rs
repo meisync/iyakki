@@ -16,6 +16,12 @@ use iyakki_voice_model::facets::{MineWorker, PendingWaker, SpeechKit, VoiceDeskF
 use iyakki_voice_model::voice::{SpeechEngine, VoiceSettings};
 use iyakki_voice_model::voicedesk::Recorders;
 
+/// A started My IYAKKI session worker and the model it answers with (`provider/model` and where the choice came from).
+pub struct Spawned {
+    pub worker: Box<dyn MineWorker>,
+    pub model: String,
+}
+
 /// The accent colour of the VOICE app.
 pub const ACCENT: [u8; 4] = iyakki_uikit::fx::TEAL;
 
@@ -104,7 +110,8 @@ pub trait VoicePort {
 
     /// My IYAKKI: the pending-work waker and the session worker (None: this core does not serve one).
     fn pending_waker(&self) -> Option<Box<dyn PendingWaker>>;
-    fn spawn_assistant(&self, recorders: Arc<dyn Recorders>) -> Option<Box<dyn MineWorker>>;
+    /// The session worker and the words that name the model it answers with, or the reason in words why none could be started (KI-24700).
+    fn spawn_assistant(&self, recorders: Arc<dyn Recorders>) -> Result<Spawned, String>;
 
     /// The wake listener is told whether this tile records (it gives the microphone up while it does), as a function the tile keeps.
     fn tile_recording(&self) -> Arc<dyn Fn(bool) + Send + Sync>;

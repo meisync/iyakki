@@ -331,7 +331,7 @@ impl Engine {
         let mut moved = 0;
         let ids: Vec<(u32, i64)> = self.written.iter().map(|(a, b)| (*a, *b)).collect();
         for (id, exp) in ids {
-            let mut shift = |c: &mut Config| {
+            let shift = |c: &mut Config| {
                 for r in c.rules.iter_mut().filter(|r| r.id == id && r.expires == exp) {
                     r.expires = exp + step;
                 }

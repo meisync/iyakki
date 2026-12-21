@@ -630,15 +630,11 @@ mod tests {
         let j2 = jobs.clone();
         let t = std::thread::spawn(move || j2.call("ann", Op::State, Duration::from_secs(5)));
         let mut got = Vec::new();
-        for _ in 0..200 {
-            got = jobs.take("bob");
-            assert!(got.is_empty(), "bob cannot take ann's job");
+        iyakki_testkit::wait_until(Duration::from_secs(5), || {
+            assert!(jobs.take("bob").is_empty(), "bob cannot take ann's job");
             got = jobs.take("ann");
-            if !got.is_empty() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !got.is_empty()
+        });
         assert_eq!(got.len(), 1);
         jobs.complete(got[0].id, Reply::Json("{}".into()));
         assert_eq!(t.join().unwrap(), Ok(Reply::Json("{}".into())));
@@ -648,9 +644,7 @@ mod tests {
         // fail_all answers waiters
         let j3 = jobs.clone();
         let t = std::thread::spawn(move || j3.call("ann", Op::State, Duration::from_secs(5)));
-        while jobs.pending_for("ann") == 0 {
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        iyakki_testkit::wait_until(Duration::from_secs(5), || jobs.pending_for("ann") != 0);
         jobs.fail_all("ann", "signed out");
         assert_eq!(t.join().unwrap(), Err("signed out".to_string()));
     }

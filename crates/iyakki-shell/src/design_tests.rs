@@ -24,6 +24,8 @@ fn signed_in() -> Shell {
     }
     sh.handle(&Event::Key(Key::Enter));
     assert_eq!(sh.screen_name(), "launcher");
+    // these tests are about the usual screens (the new screens are the default since 2026-12-16)
+    crate::shell::tests::go_classic(&sh, "root", &[]);
     sh
 }
 

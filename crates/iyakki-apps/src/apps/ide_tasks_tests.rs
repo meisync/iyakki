@@ -482,12 +482,13 @@ fn claude_code_tasks_each_run_in_their_own_tree_with_their_own_session_and_never
     let bin = w.base.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let script = bin.join("claude");
-    // logs "<task id> <args>" per call; the session id it reports is derived from the folder it runs in, so a session of one task
+    // logs "<task id> <args>" per call, cut to 3000 characters so a line is ONE small append: the two tasks run at the same time, and a line as long as the whole system prompt
+    // was written in several pieces that the other task's line could land in the middle of (the log then had a torn line and a task seemed to have run once); the session id it reports is derived from the folder it runs in, so a session of one task
     // resumed in another would show
     std::fs::write(
         &script,
         format!(
-            "#!/bin/sh\ncase \"$1\" in --version) echo 2.1.0; exit 0;; auth) echo '{{\"loggedIn\":true}}'; exit 0;; esac\nid=$(basename $(dirname \"$PWD\"))\nline=$(echo \"$id $PWD $*\" | tr '\\n' ' '); printf '%s\\n' \"$line\" >> {d}/calls.log\ncat <<JSONL\n{{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"sess-$id\",\"model\":\"m\"}}\n{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Answered in words.\",\"session_id\":\"sess-$id\",\"total_cost_usd\":0.01,\"usage\":{{\"input_tokens\":10,\"output_tokens\":5}}}}\nJSONL\n",
+            "#!/bin/sh\ncase \"$1\" in --version) echo 2.1.0; exit 0;; auth) echo '{{\"loggedIn\":true}}'; exit 0;; esac\nid=$(basename $(dirname \"$PWD\"))\nline=$(echo \"$id $PWD $*\" | tr '\\n' ' ' | cut -c1-3000); printf '%s\\n' \"$line\" >> {d}/calls.log\ncat <<JSONL\n{{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"sess-$id\",\"model\":\"m\"}}\n{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Answered in words.\",\"session_id\":\"sess-$id\",\"total_cost_usd\":0.01,\"usage\":{{\"input_tokens\":10,\"output_tokens\":5}}}}\nJSONL\n",
             d = bin.display()
         ),
     )
@@ -991,7 +992,11 @@ fn ide_a_workspace_asked_for_through_the_core_is_shown_on_the_tick_and_a_new_wai
     let mut app = IdeApp::new(&w.cx);
     open(&mut app, &w.cx, "Alpha", &d);
     let user = w.cx.session.user.clone();
-    // the other workspace has a task in the core and no IDE window (no runner in this test: it waits in its queue)
+    // the runner is a process-wide slot: hold it with a runner that only waits until its run is dropped, so a sibling test's runner (one that raises a card) can never pick this task up
+    let _r = fake(Arc::new(|_spec, _etx, _cancel, drx| {
+        let _ = drx.recv_timeout(Duration::from_secs(60)); // ends when the run's handle is dropped
+    }));
+    // the other workspace has a task in the core and no IDE window (its runner only waits: the task never asks for a person)
     let m = w.cx.tasks_facet().open_for(&user, &other, &other.join("FEATURES.md")).unwrap();
     m.spawn(iyakki_shared::tasks::NewTask { title: "elsewhere".into(), goal: "work elsewhere".into(), ..Default::default() }).unwrap();
     m.shutdown();

@@ -2293,16 +2293,26 @@ impl K3sDev {
 
     /// [`K3sDev::kubectl`] with a larger output limit (the dashboards read every pod of the cluster).
     pub fn kubectl_cap(&self, args: &[&str], cap: usize) -> Out {
+        self.kubectl_with(args, cap, Duration::from_secs(20), 10)
+    }
+
+    /// The whole log of a Job (KI-47161): the add-on build hands its package back through it (about 2.7 MB of base64), far above
+    /// [`KUBECTL_CAP`]. A larger output limit and longer limits for this one call; `Out::truncated` tells when even `cap` was too small.
+    pub fn job_log(&self, namespace: &str, job: &str, cap: usize) -> Out {
+        self.kubectl_with(&["-n", namespace, "logs", &format!("job/{job}")], cap, Duration::from_secs(300), 120)
+    }
+
+    fn kubectl_with(&self, args: &[&str], cap: usize, limit: Duration, request_secs: u64) -> Out {
         let backend = self.installed().map(|s| s.backend).unwrap_or_default();
         let kc = self.layout.kubeconfig().display().to_string();
         let mut argv: Vec<String> = match backend {
             Backend::Native => vec![self.layout.bin().display().to_string(), "kubectl".into(), "--kubeconfig".into(), kc.clone()],
             Backend::Podman => vec!["podman".into(), "exec".into(), self.inst.pod_name.clone(), "kubectl".into()],
         };
-        argv.push("--request-timeout=10s".into());
+        argv.push(format!("--request-timeout={request_secs}s"));
         argv.extend(args.iter().map(|s| s.to_string()));
         let env: Vec<(String, String)> = if backend == Backend::Native { vec![("KUBECONFIG".into(), kc)] } else { vec![] };
-        self.run.run(&self.layout.root, &argv, &env, Duration::from_secs(20), cap, None)
+        self.run.run(&self.layout.root, &argv, &env, limit, cap, None)
     }
 
     /// The in-cluster registry of an older install is a NodePort Service, open to the network without a password: convert it (Service
